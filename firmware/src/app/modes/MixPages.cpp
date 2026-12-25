@@ -77,7 +77,7 @@ int MixPages::view() const {
 int MixPages::off() const { return page_ == SendA || page_ == SendB ? view() : page_ == Pump ? (int)OFF_DUCK : page_ == Filter ? (int)OFF_PUNCH : page_ == Comp ? (int)OFF_COMP : (int)OFF_EQ; }
 
 const char* MixPages::name() const {
-    static const char* const kNames[PAGES] = {"MIX", "EQ", "FILTER", "", "", "MIX", "EQ", "COMP", "PUMP"};
+    static const char* const kNames[PAGES] = {"MIX", "SCOPE", "EQ", "FILTER", "", "", "MIX", "EQ", "COMP", "PUMP"};
     return page_ == SendA || page_ == SendB ? fxViewName(view()) : kNames[page_];
 }
 
@@ -132,10 +132,10 @@ void MixPages::whyNot(const Bind& b) const {
     }
 }
 
-bool MixPages::laneKnob(Page page, int i) { return page == Theatre || page == LaneEq || (i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB)); }
+bool MixPages::laneKnob(Page page, int i) { return page == Theatre || page == Scope || page == LaneEq || (i == FxMode::kKnobs - 1 && (page == Pump || page == SendA || page == SendB)); }
 
 MixPages::Run MixPages::runOf(int page) {
-    static constexpr Run kRuns[] = {{Theatre, 2, Place::Mix}, {Filter, 1, Place::Colour}, {SendA, 2, Place::Fx}, {Whole, 4, Place::Mix}};   // count-ok: the pages of each
+    static constexpr Run kRuns[] = {{Theatre, 3, Place::Mix}, {Filter, 1, Place::Colour}, {SendA, 2, Place::Fx}, {Whole, 4, Place::Mix}};   // count-ok: the pages of each
     static_assert(kRuns[3].first + kRuns[3].n == PAGES, "every page is behind a key");
     const Run* r = kRuns;
     while (page >= r->first + r->n) ++r;
@@ -293,6 +293,7 @@ void MixPages::reset() {
         return;
     }
     static constexpr struct { uint8_t from, n, from2, n2; } kOf[PAGES] = {   // count-ok: the page's one or two stretches of its effect's values
+        {0, 0, 0, 0},
         {0, 0, 0, 0},
         {0, 0, 0, 0},
         {kPunchAmount, 2, kPunchDrive, 3},   // count-ok: AMOUNT and RESO; DRIVE, BITS and RATE

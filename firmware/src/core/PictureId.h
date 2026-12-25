@@ -31,5 +31,6 @@ constexpr UnitId House = 64;      // STEP as a house (gfx/pages/House.cpp); 62 i
 constexpr UnitId LampRoom = 68;   // LAMP; 65 to 67 are the effects' own (staged)
 constexpr UnitId FoldCliff = 70;  // CREASE (staged)
 constexpr UnitId Chapel = 72;     // SINGER, and its cast (staged); 71 is the effect itself
+constexpr UnitId OpenWater = 73;  // SCOPE, beside MIX (gfx/scenes/Scope.h)
 }  // namespace unit
 }  // namespace core

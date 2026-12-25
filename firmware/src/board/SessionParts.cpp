@@ -181,6 +181,8 @@ constexpr Part kSongs[] = {
     {"RUSH HOUR", kSongSecs, [](Panel& p) { song(p, "RUSH HOUR"); }, fillHalf, 1000},
     {"FAULT LINE", kSongSecs, [](Panel& p) { song(p, "FAULT LINE"); }, fillHalf, 1000},
     {"SUNDAY RADIO", kSongSecs, [](Panel& p) { song(p, "SUNDAY RADIO"); }, fillHalf, 1000},
+    {"KITE SEASON", kSongSecs, [](Panel& p) { song(p, "KITE SEASON"); }, fillHalf, 1000},   // (the two that may take more than others: tools/board_cost.py STARTER_MORE)
+    {"LEMON SODA", kSongSecs, [](Panel& p) { song(p, "LEMON SODA"); }, fillHalf, 1000},
 };
 constexpr Part kChords[] = {
     {"1 LANE", 20, lanes<1>}, {"2 LANES", 20, lanes<2>}, {"3 LANES", 20, lanes<3>}, {"4 LANES", 20, lanes<4>}, {"5 LANES", 20, lanes<5>}, {"6 LANES", 20, lanes<6>},

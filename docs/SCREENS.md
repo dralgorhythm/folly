@@ -14,7 +14,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | two sliders | COLOUR | by engine, below | by engine, below | yes | yes |
 | ring with a dot (left) | MOD | MOVERS, ONE MOVER | MOVERS, ONE MOVER | yes | yes |
 | ring with a dot (middle) | FX | FIRST, SECOND, THIRD | FIRST, SECOND, THIRD | yes | yes |
-| double ring | MIX | MIX, EQ | MIX, EQ | yes | yes |
+| double ring | MIX | MIX, SCOPE, EQ | MIX, SCOPE, EQ | yes | yes |
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
 | M (top right row) | DECK | HAND, SONG, CHANGES | HAND, SONG, CHANGES | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
@@ -51,4 +51,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 47. Deepest key: 4 faces (soft ceiling 3).
+Screens: 48. Deepest key: 4 faces (soft ceiling 3).

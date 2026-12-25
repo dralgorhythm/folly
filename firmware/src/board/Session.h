@@ -22,11 +22,7 @@ namespace board {
 constexpr const char* kHandsHome = "_HANDS";   // (a song's path has room for ten letters)
 constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "E": the builds after the first on a card that compares them. They wait in _next; the session before installs each
-#if DBOY_PACKED_PANEL
-constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too
-#else
-constexpr int kPackedCode = 1;   // the pages and scenes, and what the keys do on them: every build
-#endif
+constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too, in every build since K13
 
 enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds, Engines, Chords, Grains, GrainsUp, AtOnce };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
                                                                   // (D02); DemoV0: the demo play-through's project

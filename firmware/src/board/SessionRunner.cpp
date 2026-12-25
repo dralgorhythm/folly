@@ -8,6 +8,7 @@
 #include "app/ProjectFile.h"
 #include "app/Toasts.h"
 #include "audio/AudioEngine.h"
+#include "board/BoardServices.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
 #include "board/Device.h"
@@ -157,6 +158,9 @@ static void partOpens(uint32_t now) {
     if (a.max > gS->partMax) gS->partMax = a.max;
     audioEngine.stats.max = 0;
     audioEngine.late.gapMax = 0;
+#if DBOY_BOARD_SESSION
+    board::longestHold = {};
+#endif
 #if DBOY_AUDIO_AHEAD
     audioEngine.behindMax = 0;
     audioEngine.busy.max = 0;
@@ -177,7 +181,7 @@ static void partLine(uint32_t now) {
     const perf::BlockStats& a = audioEngine.stats;
     const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - gS->partBlocks;
     const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget), avg = blocks ? (uint32_t)((a.sum - gS->partSum) * 1000u / blocks / budget) : 0;
-    char what[40], t[480];
+    char what[40], t[540];
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
     n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d rung_avg_x10=%lu",
@@ -188,6 +192,10 @@ static void partLine(uint32_t now) {
 #if DBOY_AUDIO_AHEAD   // how long after its turn a block was done: over 726 us it borrowed, over 1,451 it was late. And how long renders ran without a pause
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " behind_us_max=%lu busy_us_max=%lu", (unsigned long)(audioEngine.behindMax / (SystemCoreClock / 1000000u)),
                                           (unsigned long)(audioEngine.busy.max / (SystemCoreClock / 1000000u)));
+#endif
+#if DBOY_BOARD_SESSION   // the longest the audio was held, and the code after the call that held it: addr2line on the build's ELF names it
+    if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " hold_us_max=%lu hold_from=%08lx", (unsigned long)(board::longestHold.cycles / (SystemCoreClock / 1000000u)),
+                                          (unsigned long)(uintptr_t)board::longestHold.from);
 #endif
     if (gRun->parts == SessionParts::Slots && blocks && (size_t)n < sizeof(t))   // the cost model's unit x100 (a plain voice), any amp of the scene's with it: the first part says how much that is
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu", (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));

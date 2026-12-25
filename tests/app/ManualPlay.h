@@ -922,6 +922,7 @@ void readMix() {
     r.at("is a paper theatre");
     r.press("MIX"); r.sounded(); r.lane(2); r.is(r.ui->sel() == 1 && r.sounded() == 1, "a lane key picks its lane, and you hear it while nothing plays");
     r.at("the stage turns gold");
+    r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::Scope && r.knob("PAN"), "SCOPE, with MIX's knobs");
     r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::LaneEq && r.knob("MID"), "the lane's EQ");
     r.with("SHIFT", "MIX"); r.is(r.ui->wholeMix() && r.knob("WIDTH"), "gold"); r.press("MIX"); r.is(!r.ui->wholeMix(), "the lane again");
     r.is(r.knob("PAN"), "the lane's"); r.hold("KNOBS"); r.is(r.knob("WIDTH") && !r.knob("PAN"), "everything's"); r.letGo("KNOBS"); r.is(r.knob("PAN"), "and the lane's again");

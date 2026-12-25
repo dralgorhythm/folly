@@ -88,10 +88,10 @@ def firmware_command(build):
 
 
 def objects(build):
-    objs = []
-    for d, _, files in os.walk(os.path.join(build, "CMakeFiles")):
-        objs += [os.path.join(d, f) for f in files if f.endswith(".obj") and not SKIP.search(os.path.join(d, f))]
-    return sorted(objs)
+    """What the build compiles now. Not every object in its folder: a source file deleted since leaves its own there, and linked, it defines things twice."""
+    jobs = json.load(open(os.path.join(build, "compile_commands.json")))
+    objs = [os.path.join(j["directory"], re.search(r" -o (\S+\.obj)", j["command"])[1]) for j in jobs]
+    return sorted(o for o in objs if not SKIP.search(o))
 
 
 def toolchain(build):

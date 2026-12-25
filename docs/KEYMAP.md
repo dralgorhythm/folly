@@ -118,7 +118,7 @@ The device's messages say what happened; this page says how. Every page key open
 | F (top right row) | press | anywhere | opens PROJECTS; again: the page before |
 | D | press | anywhere | opens SOUNDS; again: the page before |
 | D | press | SOUNDS | back to the page before |
-| double ring | press | anywhere | opens MIX (MIX, EQ); again: the page before |
+| double ring | press | anywhere | opens MIX (MIX, SCOPE, EQ); again: the page before |
 | double ring | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | double ring | SHIFT + | anywhere | the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's |
 | sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: the page before |
