@@ -275,6 +275,24 @@ void testFactoryPhrases() {
     g_factory = 0;
 }
 
+void testUnmutedInTheBar() {   // muted over the bar line and let go inside the bar: it plays on at once, and what is picked by then is what plays
+    g = Opts{};
+    Run r;
+    const auto mute = [](Run& x, int on) { x.tp.landings.push(core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)kLane, 0, (uint16_t)on}); };
+    mute(r, 1);
+    int last = -1;
+    r.play(3, [&](Run& x) {
+        if (x.tp.gstep == last) return;
+        last = x.tp.gstep;
+        if (last == 4) mute(r, 0);        // (lands on step 5)
+        if (last == 20) mute(r, 1);
+        if (last == 28) x.pj->grounds[0].lanes[kLane].phrase = kB;
+        if (last == 36) mute(r, 0);
+    });
+    std::vector<uint32_t> want;
+    for (int s : {6, 9, 12, 15, 16, 19, 41}) want.push_back((uint32_t)(s * kStep));
+    CHECK(same("unmuted", r.ticks(kLane, 3 * kBar), want), "an unmuted phrase lane plays from the step it is let go on");
+}
 }   // namespace
 
 int main() {
@@ -284,6 +302,7 @@ int main() {
     testLengthAndRate();
     testLandsOnBar();
     testLandsNow();
+    testUnmutedInTheBar();
     testMissing();
     testEnergyThins();
     testEarly();
