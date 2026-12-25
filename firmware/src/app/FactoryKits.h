@@ -44,6 +44,7 @@ struct FactoryKitDef {
     uint16_t sound0;     // its sounds in kKitSounds, lane 1 first; the lanes after them have none: silent in a song made from the kit, their own when it is swapped in (app/Kit.h)
     uint16_t fx0;        // its effects in kKitFx
     uint8_t nSounds;
+    uint8_t nStarter;    // the first of them, that the Starters were written for: a lane a Starter plays past them is silent (app/Starters.cpp)
     uint8_t nFx;
     uint8_t group;       // kKitGroups (app/Kit.h)
 };

@@ -83,6 +83,7 @@ ROLE_BANDS = {"kick": (0, 250), "snare": (500, 6000), "hat": (3000, 20000), "rid
 AIR = {"pad"}                               # design 16.8: Air lanes may share a band
 ALTS = (3, 4)                               # design 16.7a: 3 to 4 alternates per role in a kit (E2)
 DEFAULT_ROOT = 60                           # a Starter lane's root when its brief names none (tools/starters.py)
+BASS_ROOT = 36                              # a bass no Starter lane plays: the C its role plays from (app/Roles.h)
 
 
 def lab(args, stdin=None):
@@ -404,7 +405,7 @@ def kit_lints(data, engs, colour):
     for k in kits:
         b = own.get(k["id"], {"lanes": []})
         for i, snd in enumerate(k["sounds"]):
-            note = b["lanes"][i].get("root", DEFAULT_ROOT) if i < len(b["lanes"]) else DEFAULT_ROOT
+            note = b["lanes"][i].get("root", DEFAULT_ROOT) if i < len(b["lanes"]) else BASS_ROOT if snd["role"] == "bass" else DEFAULT_ROOT
             if b.get("card_kit") and snd["role"].upper() in ROOTED + ("TOM",):   # its roots are written as heard (tools/starters.py)
                 note -= tuned_by(snd, engs[snd["sound"].split("/")[0].upper()])
             want[(k["id"], i)] = note
