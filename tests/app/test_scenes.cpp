@@ -99,8 +99,21 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     uint32_t songMs = 0;
     // An effect that keeps time with the song (EffectDesc::place) has a song that goes on, and catches as its EVERY and LENGTH say. It starts at beat 13.8:
     // walkHeard looks at its last picture before beat 16, where every EVERY has its catch.
+    // LAMP turns as fast as SPEED says, after WEIGHT's time, for as long as the lane sounds; CREASE is folded by a hit, and unfolds as UNFOLD and TIME say.
+    float rate = -1.0f;
     void song() {
         const fx::lane::Record& e = r.sound(lane).slots.rec[0];
+        constexpr int kFirst = 2, kSecond = 3, kThird = 4;   // SPEED, WEIGHT; FOLD, UNFOLD, TIME (tests/core/ids/lane_fx.ids)
+        const auto real = [&](int k) { return fx::lane::find(e.effect)->real(e.v, k).x; };
+        if (e.effect == core::unit::LaneLamp && r.sv.laneNow[lane] > 0.01f) {
+            const float speed = real(kFirst);
+            rate = rate < 0.0f ? speed : rate + (speed - rate) * std::min(1.0f, (float)kTickMs * 0.001f / (0.3f * real(kSecond)));
+            r.sv.sweepNow = fmodf(r.sv.sweepNow + rate * (float)kTickMs * 0.001f, 1.0f);
+        }
+        if (e.effect == core::unit::LaneCrease) {
+            const float ride = expf(-(float)(r.sv.now - r.tp.hitAtMs[lane]) / real(kThird)), way = (float)e.v[kSecond] * 0.001f, much = fabsf(way);
+            r.sv.levelNow = (float)e.v[kFirst] * 0.001f * (1.0f - much + much * (way >= 0.0f ? ride : 1.0f - ride));
+        }
         if (e.effect != core::unit::LaneStutter || !r.tp.playing) return;
         constexpr int kEvery = 3, kLength = 4;   // its values (tests/core/ids/lane_fx.ids)
         constexpr float kEverys[] = {1, 2, 4, 8, 16}, kLengths[] = {0.5f, 1, 2, 3, 4};
@@ -178,6 +191,7 @@ int moves(const char* name, Rig& r, int lane, int most, const std::function<void
     r.sv.active[lane] = 0;
     r.tp.playing = r.sound(lane).slots.rec[0].effect != core::unit::LaneStutter;   // (its record turns for as long as the song goes)
     if (!r.tp.playing) r.sv.sweepNow = 0.0f;
+    if (r.sound(lane).slots.rec[0].effect == core::unit::LaneLamp) r.sound(lane).slots.rec[0].v[2] = 0;   // count-ok: SPEED (a lighthouse turns on through the night; at 0 it stands, and then all of it has to)
     for (int i = 0; before && i < 400; ++i) f.pass(Film::kFrameMs), f.look();   // (a runner on its way to a knob gets on picture by picture, and so does a hill that sinks)
     f.pass(20000);
     f.look();
@@ -361,8 +375,8 @@ void slotUp(Rig& r, const fx::lane::EffectDesc& d, int model) {
 std::string slotName(const fx::lane::EffectDesc& d, int model) { return std::string("FX ") + d.name + " " + d.params[fx::lane::MODEL].list[model]; }
 // RESONATOR's bottles, CRUSH's ground, AMP's iron, PHASER's bushes and STUTTER's petals are the lane's sound itself and glide to it picture by picture; the ground comes up whole with a hit
 bool isTheSound(const fx::lane::EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp || d.id == core::unit::LanePhaser || d.id == core::unit::LaneStutter || d.id == core::unit::LaneResonator; }
-// ... and so do the knobs of BAD LINE's wharf and ICE's ship
-bool glidesTo(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneBadLine || d.id == core::unit::LaneIce; }
+// ... and so do the knobs of BAD LINE's wharf, ICE's ship, LAMP's lens and CREASE's rock
+bool glidesTo(const fx::lane::EffectDesc& d) { return isTheSound(d) || d.id == core::unit::LaneBadLine || d.id == core::unit::LaneIce || d.id == core::unit::LaneLamp || d.id == core::unit::LaneCrease; }
 int aliveSlot(const fx::lane::EffectDesc& d, int model) {
     Rig r;
     slotUp(r, d, model);
