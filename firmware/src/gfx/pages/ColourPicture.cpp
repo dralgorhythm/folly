@@ -35,7 +35,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
     const float loud = level < -48.0f ? 0.0f : 1.0f + (level < 0.0f ? level / 48.0f : level / 24.0f);
     const float sunk = f.duck * part(v, col::DUCK);
     const FilterShape s(v[col::FILTER], v[col::RESO]);
-    const uint32_t c = mix(kEmber, acc, nearest(170.0f * drive)), hot = mix(kWhite, c, nearest(125.0f + 45.0f * m.heard));
+    const uint32_t c = mix(kEmber, acc, nearest(220.0f * drive)), hot = mix(kWhite, c, nearest(125.0f + 45.0f * m.heard));
     const Surface live{m, kPerDb * level - kDeepest * sunk, (5.0f + 9.0f * m.heard * loud) * (1.0f + 0.9f * drive), {drive, part(v, col::BITS), part(v, col::RATE)}};
     const float env = f.plays ? thrownNow(m, (float)v[col::ENV_DECAY]) : 1.0f;
     int16_t* const ys = gColumns.a;
@@ -49,8 +49,8 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
     }
     float left = repeats;
     for (int i = 1; i <= 4 && left > 0.0f; ++i, left *= 0.35f + 0.5f * repeats) {   // count-ok: as many as are to be told apart
-        const float lit = scenes::ringing(m, 150.0f, 190.0f, room.repeatMs * (float)i), size = sqrtf(left) * (1.0f + 0.3f * lit);
-        for (int side = -1; side <= 1; side += 2) pool(cv, x + (float)(side * i) * 112.0f, 92.0f * size, 27.0f * size, mix(kWhite, acc, nearest(120.0f * lit)), 80 + nearest(175.0f * lit));
+        const float lit = scenes::ringing(m, 150.0f, 190.0f, room.repeatMs * (float)i), size = sqrtf(left);
+        for (int side = -1; side <= 1; side += 2) pool(cv, x + (float)(side * i) * 112.0f, 92.0f * size, 27.0f * size, mix(kWhite, acc, nearest(120.0f * lit)), 80 + nearest(90.0f * lit));
     }
     const float struck = scenes::ringing(m, 70.0f, 200.0f);
     shines(cv, x, 112.0f * body * (1.0f + 0.35f * struck), 33.0f * body * (1.0f + 0.35f * struck), mix(kWhite, acc, nearest(85.0f + 60.0f * struck)));
@@ -61,8 +61,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
         Surface low = live;
         low.lift = kPerDb * level - kDeepest * room.deepest * part(v, col::DUCK);
         low.tone(s);
-        low.shape();
-        for (int i = 6; i < kWidth; i += 16) cv.fill(i, ys[i], 6, kStep, room.ducker);
+        for (int i = 6; i < kWidth; i += 15) cv.fill(i, clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i / kStep] / 256.0f + low.lift), kHigh, kLow), 2 * kStep, kStep, room.ducker);   // (still, whatever rolls through the tone over it)
     }
     const uint32_t waits = mix(kScreenBg, acc, 80);
     if (s.on && reach != 0.0f) live.strand(cv, s, reach, 0.0f, waits);
@@ -79,7 +78,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
         const int at = clampi(nearest((acrossOf(s.hz) + thrown / kOctavesShown) * (float)kWidth), 14, kWidth - 15), r = 9 + nearest(7.0f * struck);
         cv.fill(at - r, ys[at] - r, 2 * r, 2 * r, kWhite, 255, r);
     }
-    if (wait && f.active >= 0) says(cv, "TURN FILTER TO HEAR RESO AND ENV");
+    if (wait && f.active >= 1 && f.active <= 3) says(cv, "TURN FILTER TO HEAR RESO AND ENV");
 }
 
 // The sampler's GRIT: the same surface, worn. What went in is the thin line where the two differ.
@@ -96,8 +95,9 @@ void drawGrit(Canvas& cv, const UiFrameState& f, const int16_t* pg, bool loops, 
     worn.tone(open);
     worn.shape();
     worn.line(cv, 5, mix(kWhite, c, 140), c, 0x34);
-    if (f.active == COMPAND && pg[BITS] == 16) says(cv, "TURN BITS TO HEAR COMPAND");
-    if (f.active == LOOP_ERR && !loops) says(cv, "SET PLAY TO LOOP TO HEAR LOOP ERR");
+    // (f.active is a place on the page: app::Ui::knobOrder has them in another order than app/Params.cpp)
+    if (f.active == 2 && pg[BITS] == 16) says(cv, "TURN BITS TO HEAR COMPAND");
+    if (f.active == 6 && !loops) says(cv, "SET PLAY TO LOOP TO HEAR LOOP ERR");
     if (f.active == MIX && pg[BITS] == 16 && pg[RATE] == 127 && !(pg[DRIFT] | pg[LOOP_ERR] | pg[WOW] | pg[CLIP])) says(cv, "TURN ANOTHER KNOB TO HEAR MIX");
 }
 
@@ -122,9 +122,9 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     int16_t* const ys = gColumns.a;
     const auto hill = [&](float part_, int thick, uint32_t ink, int alpha) {
         for (int x = 0; x < kWidth; ++x) ys[x] = (int16_t)nearest(kFoot - top * part_ * high((float)x));
-        cv.curve(0, ys, kWidth, thick, ink, nearest(kFoot) + 3, acc, alpha);
+        cv.curve(40, ys + 40, nearest(x4) - 40, thick, ink, nearest(kFoot) + 3, mix(acc, 0x8a3c50, 90), alpha);   // (red in it: amber over the night's sea is mud)
     };
-    hill(1.0f, 5, mix(kWhite, acc, nearest(90.0f + 60.0f * m.heard)), 0x38);
+    hill(1.0f, 5, mix(kWhite, acc, nearest(10.0f + 150.0f * m.heard)), 0x38);
     const float age = (float)m.past[0], at = age < ms[0] ? 40.0f + (x1 - 40.0f) * age / ms[0] : age < ms[0] + ms[1] ? x1 + (x2 - x1) * (age - ms[0]) / ms[1] : x2 + kHeld * (1.0f - expf((ms[0] + ms[1] - age) * 0.002f));
     if (const int r = nearest(13.0f * m.heard); r > 0) {
         const int x = nearest(at);
@@ -132,10 +132,10 @@ void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     }
     if (pg[VEL_SENS] > 0) hill(1.0f - 0.8f * (float)pg[VEL_SENS] * kAll, kStep, mix(kWhite, acc, 40), 0);
     const float struck = scenes::ringing(m, 70.0f, 200.0f);
-    shines(cv, 480.0f + 6.2f * (float)(pg[PAN] - 64), 112.0f * (1.0f + 0.35f * struck), 33.0f * (1.0f + 0.35f * struck), mix(kWhite, acc, nearest(85.0f + 60.0f * struck)));
+    shines(cv, 480.0f + 6.2f * (float)(pg[PAN] - 64), 112.0f * (1.0f + 0.35f * struck), 33.0f * (1.0f + 0.35f * struck), mix(mix(kWhite, acc, 85), kStepOff, nearest(130.0f + 125.0f * struck)));   // an ember until a hit
     for (int l = 0, x = kWidth - 40; pg[CHOKE] && l < kLanes; ++l) {
         if (!samplerOf(ui.project(), l) || ui.project().sounds[l].params[lanePageIndex(PG_SAMP) * kParamsPerPage + CHOKE] != pg[CHOKE]) continue;
-        cv.fill(x - 15, 99 + 38 * pg[CHOKE], 30, 30, kPartHex[l], 255, 15);
+        cv.fill(x - 15, 204 + 30 * pg[CHOKE], 30, 30, kPartHex[l], 255, 15);
         x -= 40;
     }
 }

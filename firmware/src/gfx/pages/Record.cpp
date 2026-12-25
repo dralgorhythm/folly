@@ -4,17 +4,16 @@
 
 namespace gfx::page {
 
-// REC, on the beach late at night: the input's level is a string of lamps with the threshold as a post among them, and the take grows out of the water,
-// its upper half in the light and its lower half the reflection
+// REC, on the beach late at night: the input's level is light on the far edge of the sea with the threshold as a post in it, and the take grows out of the
+// water, its upper half in the light and its lower half the reflection
 
 static constexpr int kPx = art::kPx;
 
-// A take over the water line `mid`, a column an art pixel wide: from `lo` down to it, and its reflection from there to `hi`
-static void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c) {
-    int16_t* const line = gColumns.a + kWidth / 2;   // (free: a take has a third as many columns)
+void reflect(Canvas& cv, int x, int mid, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked) {
+    int16_t* const line = gColumns.a + kWidth / 2;
     for (int i = 0; i < n; ++i) line[i] = (int16_t)mid;
-    cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(c, kStepOff, 150), kPx);
-    cv.columns(x, lo, line, pick, n, c, mix(kWhite, c, 170), kPx);
+    cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(picked, kStepOff, 95), kPx);
+    cv.columns(x, lo, line, pick, n, c, picked, kPx);
 }
 
 void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
@@ -51,7 +50,9 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if ((r.state == REC_TAKING || r.state == REC_DONE) && r.data && r.frames > 1) {
         int16_t *const lo = gColumns.a, *const hi = gColumns.b;
         uint8_t* const pick = gColumns.pick;
-        const uint32_t span = r.frames > r.rate * 4 ? r.frames : r.rate * 4;   // four seconds, then the whole take
+        uint32_t span = r.rate * 4;   // four seconds, and twice as many each time it is full; the whole take once it is done
+        while (r.state == REC_TAKING && r.frames > span) span *= 2;
+        if (r.state == REC_DONE && r.frames > span) span = r.frames;
         const int cols = mw / kPx, wrote = (int)((uint64_t)r.frames * (uint32_t)cols / span);
         for (int x = 0; x < cols; ++x) {
             const uint32_t a = (uint32_t)((uint64_t)x * span / (uint32_t)cols), b = (uint32_t)((uint64_t)(x + 1) * span / (uint32_t)cols);
@@ -63,7 +64,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             hi[x] = (int16_t)(mid + (x & 1 ? down * 3 / 4 / kPx * kPx : down));   // (ripples)
             pick[x] = r.state == REC_TAKING && x + 2 >= wrote;   // what is being written is bright
         }
-        reflect(cv, mx, mid, lo, hi, pick, cols, acc);
+        reflect(cv, mx, mid, lo, hi, pick, cols, acc, mix(kWhite, acc, 170));
     }
     if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
     else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " WAITS FOR THE FIRST SOUND" : GLYPH_REC " STARTS");

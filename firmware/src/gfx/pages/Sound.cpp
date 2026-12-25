@@ -23,7 +23,7 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     if (!lib.count) return;
     const SampleItem& smp = lib.items[clampi(pg[0], 0, lib.count - 1)];
     if (!smp.data || !smp.length) { footer(cv, (Text().add(smp.name).add("   (not loaded)")).c_str()); return; }
-    const int W = kWidth, H = kMainH, x0 = 30, w = W - 60, mid = H / 2 + 8;
+    constexpr int kStep = scenes::kPx, W = kWidth, x0 = 30, w = W - 60, mid = (kMainH / 2 + 8 + kMainTop) / kStep * kStep;
     const float amp = 112.0f / 32767.0f * (1.0f + 0.12f * scenes::ringing(f.moves, 60.0f, 260.0f) + 0.03f * f.moves.heard * scenes::swaying(f.moves.runMs, 1300));   // a hit swells it
     float s0 = (float)pg[1] / 127.0f, s1 = (float)pg[2] / 127.0f;
     if (s1 < s0 + 0.004f) s1 = s0 + 0.004f;
@@ -31,16 +31,15 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     double loopX = 0, loopLap = 0;
     const bool haveLoop = pg[3] == 2 && ui.shownLoop(loopS, loopE, loopX, loopLap, ui.shownValue(PG_LOOP, LP_XFADE), pg[0]) && loopE > loopS && smp.length;
     if (haveLoop) { s0 = (float)loopS / (float)smp.length; s1 = (float)loopE / (float)smp.length; }
-    const bool loop = pg[3] == 2, rev = pg[6] == 1;
+    const bool rev = pg[6] == 1;
     const int T = kMainTop;
-    constexpr int kMarkY = 34, kMarkH = 290;   // the lines over the wave: from under the label to over the footer
-    const auto xAt = [&](float at) { return x0 + scenes::nearest(at * (float)w); };
-    if (loop) cv.fill(xAt(s0), T + kMarkY, xAt(s1) - xAt(s0), kMarkH, acc, 0x22);
+    constexpr int kMarkY = 81, kMarkH = 207;   // the lines over the wave stand in the water: sky and sand are left alone
+    const auto xAt = [&](float at) { return x0 + scenes::nearest(at * (float)w / (float)kStep) * kStep; };
     const uint32_t n = smp.length;
     int16_t *const lo16 = gColumns.a, *const hi16 = gColumns.b;
     uint8_t* const pick = gColumns.pick;
-    for (int x = 0; x < w; ++x) {
-        const uint32_t a = (uint32_t)((uint64_t)n * (uint32_t)x / (uint32_t)w), b0 = (uint32_t)((uint64_t)n * (uint32_t)(x + 1) / (uint32_t)w), b = b0 > a + 1 ? b0 : a + 1;
+    for (int x = 0; x < w / kStep; ++x) {
+        const uint32_t a = (uint32_t)((uint64_t)n * (uint32_t)x * kStep / (uint32_t)w), b0 = (uint32_t)((uint64_t)n * (uint32_t)(x + 1) * kStep / (uint32_t)w), b = b0 > a + 1 ? b0 : a + 1;
         const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
         int lo = 0, hi = 0;
         for (uint32_t i = a; i < b && i < n; i += stride) {
@@ -48,13 +47,12 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
             if (v < lo) lo = v;
             if (v > hi) hi = v;
         }
-        const float at = (float)x / (float)w;
-        const int hh = (int)((float)(hi - lo) * amp);
-        lo16[x] = (int16_t)(T + mid - scenes::nearest((float)hi * amp));
-        hi16[x] = (int16_t)(lo16[x] + (hh > 1 ? hh : 1));
+        const float at = (float)(x * kStep) / (float)w;
+        lo16[x] = (int16_t)(mid - scenes::nearest((float)hi * amp / (float)kStep) * kStep - kStep);
+        hi16[x] = (int16_t)(mid - scenes::nearest((float)lo * amp / (float)kStep) * kStep);
         pick[x] = at >= s0 && at <= s1 ? 0 : 1;   // dim outside the playing region
     }
-    cv.columns(x0, lo16, hi16, pick, w, acc, 0x6a6058);
+    reflect(cv, x0, mid, lo16, hi16, pick, w / kStep, acc, 0x6a6058);
     if (haveLoop && loopX > 0) {   // where the end melts into the start: the one goes as the other comes, by CURVE (audio/Sampler.cpp)
         const int fw = scenes::nearest((float)loopX / (float)smp.length * (float)w), curve = ui.shownValue(PG_LOOP, LP_CURVE), foot = T + kMarkY + kMarkH;
         for (const bool comes : {false, true}) {
@@ -67,13 +65,13 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     }
     if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n; f.moves.heard > 0.0f && s1 > s0) {   // the light that goes over it, at the sample's own pitch
         const float way = haveLoop ? gone - (s1 - s0) * floorf(gone / (s1 - s0)) : gone;
-        if (way < s1 - s0) cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, T + mid - 130, 8, 260, kWhite, scenes::nearest(150.0f * f.moves.heard), 4);
+        if (way < s1 - s0) cv.fill(xAt(rev ? s1 - way : s0 + way) - 4, mid - 130, 8, 260, kWhite, scenes::nearest(150.0f * f.moves.heard), 4);
     }
     // START is named at the top of its line and END at the foot of its own, so they stay apart however close the lines are
     constexpr int kNameH = 24;
     const auto mark = [&](float at, int y, const char* name, int nameY) {
         const int x = xAt(at);
-        cv.fill(x - 1, y, 2, kMarkH - kNameH, 0xd8805e);
+        cv.fill(x - kStep, y, kStep, kMarkH - kNameH, 0xd8805e);
         const bool left = x + 8 + Canvas::measure(F::kDisplay600_16, name) > W - 16;
         cv.text(F::kDisplay600_16, left ? x - 8 : x + 8, nameY, name, kCellText, left ? Align::Right : Align::Left);
     };
@@ -167,7 +165,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         namespace col = engines::colour;
         if (ui.part() == pj.fx.comp[kFxDuckSource]) v[col::DUCK] = 0;   // the source never ducks itself
         if (pos < 0) ui.easedColour(v);
-        drawColour(cv, f, v, {(float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, ui.pattern())), (float)pj.fx.comp[kFxDuckDepth] * 0.01f, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]}, acc);
+        drawColour(cv, f, v, {(float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, ui.pattern())), (float)pj.fx.comp[kFxDuckDepth] * 0.01f, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]}, kPartHex[ui.part()]);
         return;
     }
     {
@@ -233,7 +231,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         drawSampAmp(cv, ui, f, pg, acc);
     } else if (page == PG_GRIT) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
-        drawGrit(cv, f, pg, ui.shownValue(PG_SMP, 3) == 2, acc);
+        drawGrit(cv, f, pg, ui.shownValue(PG_SMP, 3) == 2, kPartHex[ui.part()]);
     }
     drawSoundLabel(cv, ui, f);
 }
