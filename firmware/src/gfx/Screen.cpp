@@ -284,12 +284,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
     }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
-#if DBOY_HOUSE
     const bool house = pl == Place::Step;   // (STEPS and NOTES; the Tracker has no key there)
     const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
-#else
-    const int faces = ui.faces() > 1 ? ui.faces() : 0, face = ui.face();
-#endif
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     constexpr int kMarksX = 436, kCapsW = 2 * kSideGap + kSideW + kMoreW;   // the lanes stand in one place on every page and the name grows to the left; only a head too long for that moves them
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
@@ -460,9 +456,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
-#if DBOY_HOUSE
     if (ui.mode() == Mode::Step && !ui.tracker()) return page::houseBackdrop();
-#endif
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
@@ -496,7 +490,7 @@ void drawToast(Canvas& cv, const Ui& ui) {
     const Mode md = ui.mode();
     const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
     const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
-    const bool roof = DBOY_HOUSE && md == Mode::Step;   // (over the house's rooms it would hide a lane)
+    const bool roof = md == Mode::Step;   // (over the house's rooms it would hide a lane)
     if (roof) {   // over the two dormers the bar on show is not one of
         constexpr int kLeft = 393, kRight = 753;   // their middles (gfx/pages/House.cpp)
         bx = (ui.stepPage() / 2 < 2 ? kRight : kLeft) - bw / 2;   // count-ok: two halves a bar, two bars a side

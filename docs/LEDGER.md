@@ -41,7 +41,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 18432 | 12288 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 12 KB let SWITCHYARD in, the World and its two songs (#1612). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| FLASH | 18432 | 8192 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | the debug mailbox (19.3 KB of 32). With `DBOY_SOUND_IN_SRAM` it goes, and PRISM's and FM's code lies here (30.7 KB): what they grow by must fit in the last 1.3 KB |
@@ -64,9 +64,8 @@ one takes a reason in the pull request.
 |---|---:|---|
 | PLAY playhead | 102 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
 | PLAY worlds | 61 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
-| STEP playhead | 24 | the BAR capsule's beat |
 | tracker playhead | 61 | two full strips (the playing row moves), the BAR capsule's beat |
-| HOUSE new song | 50 | STEP as a house (staged, `DBOY_HOUSE`; its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
+| HOUSE new song | 50 | STEP as a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
 | HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |

@@ -284,9 +284,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNO
 option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the last face of INFO" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
-# STEP as a house (gfx/pages/House.cpp, #1690): in place of its STEPS and CHORD faces, which are then left out.
-option(DBOY_HOUSE "STEP as a house: a room for each lane, a window for each step (staged: not timed on the board, docs/board_checks/house.md)" OFF)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_HOUSE=$<BOOL:${DBOY_HOUSE}>)
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is one MPU region, less the
