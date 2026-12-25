@@ -9,7 +9,7 @@ fast code in the `embedded-perf` skill.
 - **Processor:** the dearest songs take about half of it on average, and on card K12 their worst block took 75 to 97%. A block may
   now borrow from the next, so the average limits what fits, and the load control thins the sound by the average too.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
-- **Flash:** under 1 KB over its floor, so whatever adds code must bring its own room. A build for a card has only 2 KB free.
+- **Flash:** nearly all of what lies over its floor is given out, so whatever adds code brings its own room. What is free today, and for whom: the issue labelled `queue`.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
 - **Screen:** on card K12 none of 74 pages took more than 33 ms for a picture. One picture did while presets were scrolled (106 ms).
 
@@ -93,7 +93,7 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
 - The load control uses the spare block (`DBOY_AHEAD_LOAD`, ON since #1680; `audio/AheadLoad.h`): one dear block costs no effect. It takes something away when blocks run near to being late,
-  or when the sound takes 75% of the processor over a fifth of a second, and gives it back at 65%. No late block on K12. Playing it by hand is owed on K15.
+  or when the sound takes 75% of the processor over a fifth of a second, and gives it back at 65%. No late block on K12. What a hand feels of it is still to be tried (#1206).
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
@@ -193,4 +193,4 @@ now is in the issue labelled `queue`.
 - What AXI memory and flash cost a line. Both are fitted.
 - A player's own start, without a board session.
 - The SDRAM from cold and at 60 °C (#71). Current draw and heat.
-- Anything merged after card K12's build (851f1e45), until the next card is in the log.
+- Anything merged after the build of the last card in the log.
