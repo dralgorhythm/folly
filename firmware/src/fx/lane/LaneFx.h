@@ -1,7 +1,7 @@
 #ifndef __FX_LANE_LANE_FX_H
 #define __FX_LANE_LANE_FX_H
 
-// The effects a lane holds: any effect, in any order, cap::kLaneFx of them, after COLOUR and before the lane's fader and sends.
+// C5 (with fx/FxModels.h), the effects a lane holds: any effect, in any order, cap::kLaneFx of them, after COLOUR and before the lane's fader and sends.
 //
 // An effect is a registry row and one .cpp. It writes nothing but the effect (100% wet), over the buffers it is handed; WET, the order, the fades,
 // the clearing of its line, its sleep and what a mover adds are the host's (LaneChain), so they are the same for every effect. Two targets: an
@@ -9,7 +9,11 @@
 //
 // A lane keeps its effects in fixed records and the order beside them: a record's step locks and movers stay with their effect when it changes place.
 //
-// Contract notes, against the review on #1238. Ids are new ones, not the shared effects' (core/Id.h FxDelay ...): a ParamId is {unit, value} and a
+// Every struct here that an effect fills or is handed grows at the end only: a member is added last, with a default that means "as before", and
+// none is moved, retyped or removed (docs/ARCHITECTURE.md, "Adding instead of changing"), so an effect written today compiles tomorrow. The classes at
+// the end of this file (Unit, LaneFxPool, LaneChain) are the host: no effect names them.
+//
+// Contract notes. Ids are new ones, not the shared effects' (core/Id.h FxDelay ...): a ParamId is {unit, value} and a
 // lane's DELAY has a value list of its own. The chain is stereo in and out, because a lane is (PRISM, a stereo sample); a line is mono, so at
 // WET 100% an effect says itself how wide it is. Lines are one pool of one size: any effect can have any unit, and a line is cleared 2 KB a block.
 #include <stdint.h>
@@ -85,6 +89,8 @@ struct EffectDesc {
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter: a model of the board says whether it is right (tests/qemu/lane_costs.cpp), until a card has timed it (#1239)
     const Preset*   presets; uint8_t nPresets;
 
+    // PROVISIONAL, the next four (usesAmp, lite, liteCost, turn): AMP is the one effect that has them. The lending (fx::FxAmp, LaneFxPool) is the host's own
+    // arrangement, and `turn` is shaped by what AMP needed: a second effect may still change them
     bool  usesAmp = false;                     // its `line` is one of the amps the pool has to lend (LaneFxPool::setAmps); while none is free the lane plays without it
     // A cheaper way to sound nearly the same, for the governor, which takes it before it takes the effect. nullptr: it has none
     void  (*lite)(void* state, bool on) = nullptr;
