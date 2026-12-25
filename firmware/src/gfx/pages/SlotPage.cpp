@@ -128,11 +128,11 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     s.tone = part(kTone);
     s.luck = v[kLuck];
     // What becomes of each band is what the sound says; if all of it is lost, or nothing runs that could say it, the same deal is worked out here. Where nothing has
-    // sounded for a while nothing is lost: every house comes home
-    constexpr uint32_t kSoundsMs = 700;
+    // sounded for a while nothing is lost, and every house comes home, but a knob being turned shows what it would do
+    constexpr uint32_t kShowsMs = 1500;
     float some = 0.0f;
     if (f.tp.playing) for (int k = 0; k < kBands; ++k) some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
-    if (f.tp.playing && some <= 0.0f && f.moves.past[0] < kSoundsMs) {
+    if (some <= 0.0f && ((f.tp.playing && f.moves.past[0] < kShowsMs) || f.turnMs < kShowsMs)) {
         const float beat = f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
         const fx::lane::badline::Odds odds = fx::lane::badline::odds(v);
         for (int k = 0; k < kBands; ++k) {

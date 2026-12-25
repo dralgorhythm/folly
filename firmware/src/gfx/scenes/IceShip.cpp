@@ -92,7 +92,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
                 if (slow >= 0.0f) low = fmaxf(low, expf(-slow * (1.0f / 190.0f)));
             }
             const uint8_t core = (uint8_t)(CORE + nearest(4.0f * tip * strong));
-            const int soft = nearest((2.0f + 8.0f * v) * low * strong), thick = tip > 0.3f ? (v > 0.5f) + (v > 0.8f) : 0;
+            const int soft = nearest((2.0f + 7.0f * v) * low * strong), thick = tip > 0.3f ? (v > 0.5f) + (v > 0.8f) : 0;
             if (soft) run(a - soft, a + wide + soft, y, (uint8_t)(GLOW + nearest(2.0f * low)));
             run(a, a + wide + thick, y, core);
             if (n != was && n % 3 == 1) twig = 3 + nearest(5.0f * v), twigX = last, out = x > last ? 1 : -1;   // a fork that goes on where the crack turns
@@ -134,9 +134,9 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
         bar((float)y.mast, (float)y.up + 2.0f, 2.0f * (float)y.half, 1.0f, 0xf4f0e0);
     }
     // the pennant at her tallest mast is in the lane's colour. It flies while the lane sounds and a little after, so she is never a picture of a ship
-    for (int i = 0; i < 6; ++i) {   // count-ok: its pieces, each a little later than the one before
-        const float in = (float)i, wave = in * 0.45f * swaying(moves.runMs / 66u * 66u, 1300, -0.75f * in);
-        bar(1.4f + 2.6f * in + 1.3f, (float)kMasts[1].top + 1.0f + wave - 0.35f * in, 2.6f, 5.4f - 0.7f * in, i ? mix(0xfff4e0, lane, 40) : lane);
+    for (int i = 0; i < 4; ++i) {   // count-ok: its pieces, each a little later than the one before
+        const float in = 3.0f * (float)i;
+        bar(3.0f + in, (float)kMasts[1].top + 0.15f * in * swaying(moves.runMs / 66u * 66u, 1300, -0.25f * in), 3.0f, 5.0f - 0.3f * in, lane);
     }
     cv.figure(nearest((hullX - 58.0f * k) * kPx), nearest((keel - 79.0f * k) * kPx), kHull.w, kHull.h, *cast, kHull.x, kHull.y, lane, mix(0xfff0c0, 0xf0c070, nearest(255.0f * hit)), 0, 255, 0, 0, nearest(256.0f * k));
 
@@ -159,7 +159,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     // what lands throws up a little ice, and so does what sets off again
     const auto chips = [&](float x, float since, float strong) {
         if (since <= 0.0f || since >= 550.0f || strong < 0.05f) return;
-        for (int i = 0; i < 10; ++i) {   // count-ok: chips
+        for (int i = 0; i < 9; ++i) {   // count-ok: chips
             const float t = since * 0.001f, y = (float)kOurs + up - (float)(86 + i * 85 % 115) * t * (0.4f + 0.6f * strong) + 330.0f * t * t;   // count-ok: art pixels a second
             const int big = (1 + (i % 3 == 0)) * kPx;
             if (y < (float)kOurs + up + 4.0f) cv.fill(nearest((x + (float)(i * 79 % 190 - 95) * t) * kPx), nearest(y * kPx), big, big, i % 3 ? kWhite : lane, alphaOf(strong));

@@ -118,7 +118,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     // the lighthouse, and its beam
-    const int beam = 25 * nearest(6.0f * scenes::ringing(f.moves, 210.0f, 260.0f));   // (in sixths: it is as wide as the page)
+    const int beam = nearest(150.0f * scenes::ringing(f.moves, 210.0f, 260.0f));
     cv.figure(kLightX - 57, kLine + 3, kLight.w, kLight.h * 3 / 4, cast, kLight.x, kLight.y + kLight.h / 4, acc, up, Canvas::kUpset, 110, 3 + swing, sway);
     const uint32_t air = mix(0xf0b468, 0x2c3860, beam);   // the air round it takes the light, from the sky's own colour up
     if (beam > 8) cv.figure(kLampX - 8 * kPx, kLampY - 8 * kPx, kGlowing.w, kGlowing.h, cast, kGlowing.x, kGlowing.y, air, air);
@@ -262,12 +262,12 @@ void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc
             const float along = apart * (float)k;
             const int x = nearest(along) + side * v[4] / 8;   // count-ok: WIDTH, and how much of it
             if (x > kWidth) break;
-            const bool lit = x < ran && x > ran - 90;   // a hit runs along the row
+            const int lit = 85 * nearest(3.0f * fmaxf(1.0f - fabsf((float)(x - ran + 45)) * (1.0f / 38.0f), 0.0f));   // a hit runs along the row: it comes up in one blade as it leaves the last
             const int tall = most - most * (127 - v[5]) / 160 * x / kWidth;
             const float leans = ((0.03f + 0.0022f * (float)v[1]) * sinf(along * (0.004f + 0.00016f * (float)v[0]) - swum) + spring) / (float)kPx;
             for (int up = 0; up < tall; up += kStep) {
                 const int wide = (4 - 3 * up / tall) * kPx, high = tall - up < kStep ? tall - up : kStep;
-                cv.fill(x + nearest(leans * (float)up) * kPx - wide / 2, bed - up - high, wide, high, lit ? kWhite : mix(tones[side], 0x204048, 90 + 160 * up / tall), side ? seen / 2 : seen);
+                cv.fill(x + nearest(leans * (float)up) * kPx - wide / 2, bed - up - high, wide, high, mix(kWhite, mix(tones[side], 0x204048, 90 + 160 * up / tall), lit), side ? seen / 2 : seen);
             }
         }
 }
@@ -320,7 +320,7 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
         constexpr struct { uint32_t c; int next; } kSand[] = {{0x585640, 48}, {0x84744c, 9}, {0xb09868, 0}};   // its shade, the sand, its lit edge: as tools/art/chorus_sea.py has them
         for (const auto& s : kSand) {
             cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, s.c, s.c, kPx);
-            for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + s.next < kHeight ? lo[i] + s.next : kHeight);
+            for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + s.next);
         }
     }
     // the dry sound, a stroke with each hit, and the boat over it

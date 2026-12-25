@@ -79,12 +79,14 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     constexpr float kFollowed = 3.6f * 30.0f / (2.0f * kPi);   // art pixels a picture, at its quickest, as pixels times Hz
     const float followed = kFollowed / fmaxf(0.05f * exp2f(7.0f * g.wind), 0.05f), goes = fminf(far_, followed), blurred = unit(1.0f - 1.3f * followed / fmaxf(g.depth * kReach * octave, 1.0f));
     // The effect sleeps in a lane's rests, and what it tells then is old. So the sweep goes on here at RATE as long as the lane plays, and once the effect tells again it
-    // draws level with that, never quicker than a cloud may go
+    // draws level with that by going a little quicker or slower: a cloud never stops for it, or turns back
     const float told = 2.0f * unit(to.place) - 1.0f;
-    if (const uint32_t ms = moves.runMs - g.ranMs; ms < 1000u) g.turn += (float)ms * 0.001f * to.rateHz;
+    const uint32_t ms = moves.runMs - g.ranMs;
+    const float on_ = ms < 1000u ? (float)ms * 0.001f * to.rateHz : 0.0f;
+    g.turn += on_;
     g.ranMs = moves.runMs;
     if (told != g.told || heard.opened()) {
-        const float up = asinf(told) * (0.5f / kPi), off = (told < g.told ? 0.5f - up : up) - g.turn, most = 3.0f * frames / (2.0f * kPi * fmaxf(goes, 1.0f));
+        const float a = fabsf(told), side = 0.25f - sqrtf(1.0f - a) * (0.25f - 0.0326f * a), up = told < 0.0f ? -side : side, off = (told < g.told ? 0.5f - up : up) - g.turn, most = on_ > 0.0f ? 0.6f * on_ : 0.02f * frames;
         const float way_ = (off - floorf(off + 0.5f)) * part(0.8f);
         g.turn += heard.opened() ? way_ : fmaxf(-most, fminf(most, way_));
         g.told = told;

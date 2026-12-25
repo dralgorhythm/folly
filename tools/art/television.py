@@ -14,10 +14,11 @@ def room():
     # the window: four panes, night, stars, and the wind pump out there
     p.rect(8, 42, 58, 90, FR); p.rect(11, 45, 55, 87, NI); glass = (p.xx >= 11) & (p.xx < 55); p.m((p.yy >= 68) & (p.yy < 87) & glass, NI2); p.dither((p.yy >= 64) & (p.yy < 68) & glass, NI2, 2)
     p.m((p.yy >= 82 - 2 * np.sin(p.xx / 6.)) & (p.yy < 87) & glass, DK)
-    for x, y in ((16, 50), (24, 58), (38, 49), (48, 55), (28, 70), (18, 75), (51, 73)): p.a[y, x] = STAR
-    for y in range(63, 84): d = (y - 63) * .17; p.a[y, int(44 - d)] = p.a[y, int(46 + d)] = DK   # its tower, its wheel, its tail
-    for y in (69, 76): p.rect(44 - (y - 63) // 6, y, 47 + (y - 63) // 6, y + 1, DK)
-    p.m(p.ell(44.5, 60.5, 5, 5) & ~(p.ell(44.5, 60.5, 3.4, 3.4) & ((p.xx + p.yy) % 2 == 0)), DK); p.rect(48, 59, 53, 61, DK); p.rect(51, 58, 54, 62, DK)
+    for x, y in ((16, 50), (24, 58), (38, 49), (52, 49), (28, 70), (18, 75), (51, 73)): p.a[y, x] = STAR
+    for y in range(62, 84): d = 1.6 + (y - 62) * .14; p.a[y, int(42 - d)] = p.a[y, int(42 + d)] = DK   # as CONSTELLATION has it: its tower with a step or two,
+    for y in (66, 71, 77): p.rect(int(42 - (1.6 + (y - 62) * .14)), y, int(43 + (1.6 + (y - 62) * .14)), y + 1, DK)
+    blade = np.sin(8 * np.arctan2(p.yy - 57.5, p.xx - 41.5) + .4) > -.2; p.m(p.ell(41.5, 57.5, 6.2, 6.2) & (blade | p.ell(41.5, 57.5, 4, 4)), DK)   # its wheel,
+    p.rect(46, 57, 50, 58, DK); p.m(p.poly([(48, 57), (53, 54), (53, 61), (48, 58)]), DK)   # and the vane that flares
     p.rect(31, 45, 34, 87, FR); p.rect(11, 65, 55, 67, FR)
     p.rect(7, 89, 59, 92, W1); p.rect(7, 89, 59, 90, W2); p.rect(8, 42, 58, 43, W1)
     # the floor, and a rug as red as the roof

@@ -193,7 +193,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     s.turned += turn;
     // after STOP it runs down, as a record does, with what lies on it
     if (to.playing) s.pace = turn / ms;
-    else s.pace = fabsf(s.pace) < 0.000006f ? 0.0f : s.pace * powf(0.95f, frames), s.turned += s.pace * ms;
+    else s.pace *= powf(0.95f, frames), s.turned += s.pace * ms;
     if (gone > 0.0f || to.peakDb > -60.0f) {
         const int step = (int)(4.0f * s.at) % kSteps;
         const float loud = unit((to.peakDb + 40.0f) * (1.0f / 30.0f));

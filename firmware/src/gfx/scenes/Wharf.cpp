@@ -18,7 +18,6 @@ struct State {
     float luck, gust;   // where the gust of a new deal has got to: houses
     float gone;         // the pieces on the wire: how far, of one
     uint32_t ranMs, pictures;
-    uint8_t dark[BadLine::kBands];   // the steps of dim it is drawn at
 };
 State gState;
 
@@ -93,10 +92,9 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
         if (veil > s.lost[i] || heard.opened() || !moves.running || (moves.runMs + 33u * (uint32_t)(i / 2)) % 132u < (uint32_t)heard.dtMs()) s.lost[i] += (veil - s.lost[i]) * part(0.3f);
         s.stuck[i] += (to.stuck[i] - s.stuck[i]) * quick;
         most = fmaxf(most, s.stuck[i]);
-        // A lost house is dark in two pictures, its walls are still seen; they come back over a quarter of a second, or short pieces would have it blink
-        s.dim[i] = heard.opened() ? 1.0f - s.goal[i] : fmaxf(fminf(1.0f - s.goal[i], s.dim[i] + heard.dtMs() * (1.0f / 66.0f)), s.dim[i] - heard.dtMs() * (1.0f / 250.0f));
-        if (turn) s.dark[i] = (uint8_t)nearest(4.0f * s.dim[i]);   // (in four steps: each sends the house again)
-        figure({kHouse.x, kHouse.y, kHouse.w, (int16_t)(kTall[i] + 17)}, (kFirst + kEach * i - 1) * kPx, (kQuay - 20 - kTall[i]) * kPx, kNight, 0, 50 * s.dark[i]);
+        // A lost house is dark in four pictures, its walls are still seen; they come back over a quarter of a second, or short pieces would have it blink
+        s.dim[i] = heard.opened() ? 1.0f - s.goal[i] : fmaxf(fminf(1.0f - s.goal[i], s.dim[i] + heard.dtMs() * (1.0f / 120.0f)), s.dim[i] - heard.dtMs() * (1.0f / 250.0f));
+        figure({kHouse.x, kHouse.y, kHouse.w, (int16_t)(kTall[i] + 17)}, (kFirst + kEach * i - 1) * kPx, (kQuay - 20 - kTall[i]) * kPx, kNight, 0, 50 * nearest(4.0f * s.dim[i]));   // (in four steps: each sends the house again)
     }
 
     // the lamps along the wharf: a pool of light each, which touch as the bands go together. SWIRL has the top four's sway, each in its own time
