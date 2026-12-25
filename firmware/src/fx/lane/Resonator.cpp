@@ -240,7 +240,7 @@ float level(const void* p, int k) { return k >= 0 && k < kStrings ? ((const Stat
 
 float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (1.0f / (float)kNotes); }   // NOTE on its travel
 
-float cost(const int16_t*) { return 0.93f; }   // 0.89 to 1.00 on the emulator with its slow memory counted (tests/qemu/lane_costs.cpp), until the board has timed it (#1239)
+float cost(const int16_t*) { return 1.2f; }   // measured on the board (card K16); 0.89 to 1.00 counted
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT

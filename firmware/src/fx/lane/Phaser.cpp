@@ -120,7 +120,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
 
 float sweep(const void* p) { return 0.5f + 0.5f * lean::fastSinCycles(((const State*)p)->phase); }
 
-float cost(const int16_t*) { return 0.83f; }
+float cost(const int16_t*) { return 1.45f; }   // measured on the board (card K16); 0.83 counted
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE
