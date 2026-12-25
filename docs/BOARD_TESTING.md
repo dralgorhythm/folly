@@ -129,8 +129,13 @@ it, run by run by its name; `K13C` is `DBOY_PLATE_FETCH` with the run `reverbs` 
 has the runs `new effects gov` (BAD LINE and ICE on one lane and on three of VENDING MACHINE and MIRROR BALL), `new pages gov` (the knock's page and FINDS open while VENDING MACHINE plays), `new world gov` (SWITCHYARD's depot in VENDING MACHINE and RUSH HOUR, every lane with steps riding it, then its knobs turned) and `new engine gov` (every synth lane of the full mix on STRING's PIPE, then on BOW's CELLO, REED and FLUTE, then its Starter FERRY REEL). `K14B` is `DBOY_SMALL_SOUND` alone and `K14C` is main as it is, with the same runs: the two give that option's price, and K14 against K14B says what the new pages and effects cost while nobody uses them.
 `K14D` is `DBOY_SDRAM_BL1` with the full mix and `all at once`, held against K14C. The card needs the pictures of every new place (`make_sd_content.py --knock --finds --bad-line --ice --ride --bow`). In the run by hand FINDS.TXT is written as in a release; a knock left on the card is not read back in any session. Limits as K13's.
 
-**K15** (table `kK15`, #1680): `K15` has everything new switched on (`DBOY_HOUSE`, `DBOY_BAD_LINE`, `DBOY_ICE`, `DBOY_COMB`, `DBOY_BOW`, `DBOY_RIDE`, `DBOY_SDRAM_BL1`, those that are not on in main by then) and is played by hand first, FINDS and the knock at the top. Its `new pages gov` also looks at STEP on RUSH HOUR, lane by lane and with its knobs turned.
+**K15** (table `kK15`, #1680): `K15` has everything new switched on (`DBOY_HOUSE`, `DBOY_BAD_LINE`, `DBOY_ICE`, `DBOY_COMB`, `DBOY_BOW`, `DBOY_RIDE`, `DBOY_SDRAM_BL1`, those that are not on in main by then). Its run by hand is skipped (`K15 next=1` in NEMRUN.TXT): nothing waits for it. Its `new pages gov` also looks at STEP on RUSH HOUR, lane by lane and with its knobs turned.
 `K15B` is main with nothing staged, `K15C` the last commit before the sound's code was compiled for size (#1709). Both play the ten runs in which that was dear on K14 and nothing else, so B against C is its price; then the release. Limits as K14's, but `busy_us_max` up to 6,000 with `DBOY_AHEAD_LOAD`.
+
+**K16** (table `kK16`, #1776): what a player gets, one build and then the release. The dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
+(`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEP, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song
+in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
+Limits: 0 late blocks, no crash, no run skipped, `keep_pass_ms_max` as on K15.
 
 ### Staged changes (A/B builds)
 
@@ -180,7 +185,7 @@ SWO or a hardware reset needs a bodge wire (NRST at R30, SWO at the MCU's PB3 pi
    `reset=HWrst` needs the NRST bodge. A hot-plug erase failed once on the original bring-up; if the probe cannot attach,
    install by SD card (Tier 0), which always recovers the board. `tools/board_script.py` already resets by SYSRESETREQ, so it
    needs no NRST.
-3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`) and keep the ELF of the flashed build.
+3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`; `DBOY_SOUND_IN_SRAM` leaves it out) and keep the ELF of the flashed build.
 4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
    `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
 5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples per function).
