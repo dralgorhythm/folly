@@ -309,18 +309,21 @@ void turnTwo(Panel& p, int n) { for (int k = 0; k < 2; ++k) p.ui.turn(k, (n / kS
 void throwAndLetGo(Panel& p, int n) { if (n % 2 == 0) throwKnobs(p); else p.ui.keyUp(app::Key::StepK); }
 #define DBOY_HANDS(name) {name, 12, [](Panel& p) { song(p, name); twoKnobs(p); }, turnTwo, 20}, {name " TEMP", 15, play, throwAndLetGo, 2000}
 constexpr Part kHands[] = {DBOY_HANDS("TWO WEATHERS"), DBOY_HANDS("VENDING MACHINE"), DBOY_HANDS("SUNDAY RADIO"), DBOY_HANDS("MIRROR BALL")};
-// K14: BAD LINE and ICE on the two heaviest Starters. (A build without the effect plays the song as it is)
-template <int Lanes> void effectOn(Panel& p, const char* name, core::UnitId id) {
-    song(p, name);
-    for (int l = 0; l < Lanes; ++l) {
-        fx::lane::Settings s = {};
-        put(s.rec[0], id, 0);
-        p.pj.sounds[l].slots = s;
-    }
+// K17: each lane effect's place on the FX page, on the first lane of the heaviest Starter, its knobs turned one after another while the song plays (#1798). (A build
+// without the effect leaves the slot free)
+template <int Model> void placeOf(Panel& p, core::UnitId id) {
+    song(p, "VENDING MACHINE");
+    laneTap(p.ui, 0);
+    fx::lane::Settings s = {};
+    put(s.rec[0], id, Model);
+    p.pj.sounds[0].slots = s;
+    page(p, app::Key::ModK);
 }
-#define DBOY_EFFECT(name, fx, id) {name ", " fx, 15, [](Panel& p) { effectOn<1>(p, name, id); }}, {name ", " fx " 3", 15, [](Panel& p) { effectOn<3>(p, name, id); }}
-constexpr Part kNewFx[] = {DBOY_EFFECT("VENDING MACHINE", "BAD LINE", core::unit::LaneBadLine), DBOY_EFFECT("VENDING MACHINE", "ICE", core::unit::LaneIce),
-                           DBOY_EFFECT("MIRROR BALL", "BAD LINE", core::unit::LaneBadLine), DBOY_EFFECT("MIRROR BALL", "ICE", core::unit::LaneIce)};
+void turnPage(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / kSweep) % 2 ? -1 : 1); }
+#define DBOY_PLACE(name, id, model) {name "'S PLACE", 15, [](Panel& p) { placeOf<model>(p, core::unit::id); }, turnPage, 30}
+constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0), DBOY_PLACE("DELAY", LaneDelay, 0), DBOY_PLACE("CHORUS", LaneChorus, 0), DBOY_PLACE("COMB", LaneChorus, 2), DBOY_PLACE("ROOM", LaneRoom, 0),
+                           DBOY_PLACE("AMP", LaneAmp, 0), DBOY_PLACE("PHASER", LanePhaser, 0), DBOY_PLACE("STUTTER", LaneStutter, 0), DBOY_PLACE("RESONATOR", LaneResonator, 0),
+                           DBOY_PLACE("BAD LINE", LaneBadLine, 0), DBOY_PLACE("ICE", LaneIce, 0), DBOY_PLACE("LAMP", LaneLamp, 0), DBOY_PLACE("CREASE", LaneCrease, 0), DBOY_PLACE("SINGER", LaneSinger, 0)};
 // ... the knock's page and FINDS: INFO's third and last face; and STEP. (A build without them stays on the face it has)
 void face(Panel& p, int right) {
     page(p, app::Key::Info);
@@ -331,7 +334,6 @@ void findsPage(Panel& p) { face(p, 3); play(p); }
 void hitLanes(Panel& p, int n) { laneTap(p.ui, n % cap::kLanes); }
 void stepPage(Panel& p) { song(p, "RUSH HOUR"); page(p, app::Key::Sub); }   // the fastest Starter; every lane is looked at in turn
 void nextLane(Panel& p, int) { tap(p.ui, app::Key::Down); }
-void turnStep(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / kSweep) % 2 ? -1 : 1); }
 void turnFinds(Panel& p, int n) {   // FIND through the place, and every so often PLACE to the next picture
     constexpr int kFind = 1, kPlace = 0, kStay = 12;
     p.ui.turn(n % kStay ? kFind : kPlace, (n / (4 * kStay)) % 2 ? -1 : 1);   // count-ok: the four places, there and back
@@ -341,7 +343,7 @@ constexpr Part kNewPages[] = {
     {"FINDS", 24, findsPage, turnFinds, 250},
     {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
     {"STEP, LANE BY LANE", 30, stepPage, nextLane, 1500},
-    {"STEP, TURNED", 24, play, turnStep, 30},
+    {"STEP, TURNED", 24, play, turnPage, 30},
 };
 // ... SWITCHYARD in a Starter: the depot in the slot no lane plays, every lane that has steps riding it, its page open. (A build without RIDE plays the song as it is)
 void turnDepot(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4); }   // each knob through its travel, and back the next time round
