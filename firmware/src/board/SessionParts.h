@@ -22,7 +22,7 @@ class PartTour {
     // Retune: the synth lanes on MODAL, still, then every knob of all of them moved in one block, over and over (#1603).
     // Hands: two knobs turned fast on each of the four densest Starters, then TEMP held, its knobs thrown, and let go.
     // NewFx: BAD LINE and ICE on one lane and on three of the two heaviest Starters. NewPages: the knock's page and FINDS over the heaviest.
-    // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands.
+    // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence.
     // Random: hands at random (board/RandomHands.h), a minute a part. Part n has the seed `first` + n in its name, and plays on in the song the one before left.
     explicit PartTour(Kind k, int first = 0) : kind_(k), first_(first) {}
     static int count(Kind k);
