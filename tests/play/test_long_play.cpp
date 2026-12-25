@@ -568,12 +568,14 @@ struct Player {
             const bool sh = b % 3 == 0;
             std::vector<uint8_t> was[kCardSlots];
             { const HeapOpen own; for (int s = 0; s < kCardSlots; ++s) was[s] = sv.card[s]; }
+            static Project left;
+            { const HeapOpen own; copyClean(*pj, *tp, sv, left); }
             if (sh) press(Key::Shift);
             tap(Key::Ok);
             if (sh) lift(Key::Shift);
             if (ui->asking()) { run(300); tap(Key::Ok); }
             const HeapOpen own;
-            for (int s = 0; sh && s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s);   // (a load fills one too, with the song that left)
+            for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s, sh ? nullptr : &left);
         }
         else if (kind < 100) run(2500);
         else if (kind < 106) {   // TEMP: knobs turned in one hold, sent home, kept as a card of its own or left to MORPH's pedal
@@ -770,16 +772,19 @@ struct Player {
         fail(t);
     }
 
-    // Slot `s` was just written: read back, it plays what the song here does
-    void savedPlays(int s) {
+    // Slot `s` was just written: read back, it plays what the song here does. A load writes one too, for the song that `left` (#1902): all of it but its name, which the slot gives
+    void savedPlays(int s, const Project* left = nullptr) {
         static Project now, then;
-        copyClean(*pj, *tp, sv, now);
+        if (left) now = *left; else copyClean(*pj, *tp, sv, now);
         MemSource src(sv.card[s]);
         int missing = 0;
         if (!readProject(src, *exportRoom, then, lib.get(), &missing)) { fail("the song saved cannot be read"); return; }
         const std::string apart = playApart(now, then);
-        ++reached["a saved song played"];
-        if (!apart.empty()) fail("saved and loaded, it plays other notes: " + apart);
+        ++reached[left ? "a song that left played" : "a saved song played"];
+        if (!apart.empty()) fail((left ? "the song a load left has other notes in its slot: " : "saved and loaded, it plays other notes: ") + apart);
+        if (!left) return;
+        memcpy(now.name, then.name, sizeof(now.name));
+        if (projectMark(now) != projectMark(then)) fail("the song a load left is another in its slot");
     }
     // The demo from its row, and how loud each lane is under its key
     void demoLanes(float* peak) {
@@ -965,13 +970,15 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
 // A slot's kit comes off it, or the slot goes, and the kit's name stayed in the song (#1650)
 // SWAP on the depot, and one of the two doors let go at once (#1723)
 // The REC screen left with a take running, then a knob: the song is kept (#1870)
+// A load gives a new song with notes in it a slot of its own (#1920)
 bool foundBefore() {
     return session(73002, {{146, 29359, 51092, 31868, 477}, {97, 12452, 45507, 51696, 22786}, {119, 44412, 1018, 39370, 16066}, {153, 12630, 3869, 3110, 43419}, {146, 36178, 41435, 3799, 11663},
                            {27, 48289, 65297, 18988, 46616}, {120, 3579, 6198, 48083, 36501}, {114, 20479, 42393, 55172, 25667}}, false) &&
            session(9601, {{145, 55725, 22458, 7135, 9447}, {86, 1897, 3055, 58429, 28615}, {148, 38137, 62813, 38987, 982}, {85, 55812, 42059, 14065, 24185}, {144, 48898, 1743, 2758, 54083},
                           {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}}, false) &&
            session(651, {{15, 63347, 41626, 25800, 11648}}, false) &&
-           session(9, {{154, 1, 1, 400, 1}, {0, 3, 2, 5, 0}});
+           session(9, {{154, 1, 1, 400, 1}, {0, 3, 2, 5, 0}}) &&
+           session(8002, {{62, 25498, 63324, 34105, 33246}, {74, 32737, 21603, 965, 36306}, {97, 48683, 50974, 43782, 59433}}, false);
 }
 int shrink(uint32_t seed, int n) {
     std::vector<Act> v = actsOf(seed, n);
