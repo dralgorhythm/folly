@@ -1,3 +1,4 @@
+#include "app/KeyMap.h"
 #include "app/StepNote.h"
 #include "gfx/pages/Page.h"
 #include "worlds/Registry.h"
@@ -136,6 +137,7 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
 static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li) {
     const LaneHead& ln = g.lanes[li];
     Text t;
+    bool noWorld = false;   // the lane waits for a World its slot has not got: nothing to keep, and the key that chooses one
     if (loopRuns(pj, ln, li)) {
         t.add("A LOOP IN SYNC");
     } else {
@@ -143,6 +145,7 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
             case SRC_WORLD: {
                 const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
                 t.add(w ? w->name : "NO WORLD YET");
+                noWorld = !w;
                 upper(t);
                 break;
             }
@@ -158,7 +161,10 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
         // the key after it, said as long as there is room for: a long name keeps its own letters first
         const int room = kTrackX - 22 - Canvas::measure(F::kDisplay600_16, t.c_str());
         const char* const keys[] = {playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS IT" : GLYPH_DOT GLYPH_FORK " CHANGES", playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS" : ""};
-        for (const char* const k : keys)
+        Text choose;
+        choose.add(GLYPH_DOT).add(keymap::capOf(Key::Osc1)).add(" CHOOSES ONE");
+        if (noWorld) { if (Canvas::measure(F::kDisplay600_16, choose.c_str()) <= room) t.add(choose.c_str()); }
+        else for (const char* const k : keys)
             if (Canvas::measure(F::kDisplay600_16, k) <= room) { t.add(k); break; }
     }
     cv.text(F::kDisplay600_16, 12, kMainTop - 21, t.c_str(), kRoVal);

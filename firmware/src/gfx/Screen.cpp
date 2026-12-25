@@ -58,8 +58,9 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui) {
     for (int i = 0; i < kLanes; ++i)
         if (plays(i)) more.ch(' ').num(i + 1);
     const bool mine = plays(ui.sel());
+    if (ui.worldPage().choosing()) { page::whose(cv, ui); return; }   // (the chooser says who would play the World it is on, not this one's lanes)
     page::whose(cv, ui, more.c_str());
-    if (mine || ui.worldPage().choosing()) return;
+    if (mine) return;
     Text key;
     key.add(GLYPH_FORK " LETS IT PLAY LANE ").num(ui.sel() + 1);
     page::footer(cv, key.c_str());
