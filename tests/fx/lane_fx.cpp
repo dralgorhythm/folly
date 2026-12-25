@@ -281,8 +281,16 @@ int main(int argc, char** argv) {
                 if (b == 5000) { lane.put(1, nullptr, 0); lane.lay(); }
             });
             printf("     %-7s sharpest corner %.4f, in block %d\n", at(e)->name, h.jump, h.when);
-            float own = 0.0f;
-            for (const EffectDesc* d : {at(e), other}) if (rich(*d)) { Lane still; still.put(0, d, 1000); still.lay(); own = std::max(own, play(still, SINE, 5.0f).jump); }
+            float own = 0.0f;   // held, and twice in a row, as `other` is for a while above
+            for (const EffectDesc* d : {at(e), other}) {
+                if (!rich(*d)) continue;
+                Lane still;
+                still.put(0, d, 500);
+                still.put(1, d, 300);
+                still.s.swap(0, 1);
+                still.lay();
+                own = std::max(own, play(still, SINE, 5.0f).jump);
+            }
             if (own > 0.0f) { printf("     its own, held: %.4f\n", own); if (h.jump < 1.2f * own) continue; }
             if (h.jump > moved) { moved = h.jump; where = at(e)->name; }
         }
