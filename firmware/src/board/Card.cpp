@@ -2227,7 +2227,13 @@ bool Card::keepEarlierWork(int which) {
             if (!lookBoth(to, f)) return false;
             if (newest(f) < 0 && !someoneElses(f)) break;
         }
-        if (to == kCardSlots) { put_ = app::Toast::WorkNoSlot; return true; }
+        if (to == kCardSlots) {   // (no page opens that one, but nothing else has the song)
+            char kept[32];
+            strcpy(kept, ownPath("KEPT.DBP"));
+            if (!copySong(path, kept)) { f_unlink(kept); return false; }
+            put_ = app::Toast::WorkNoSlot;
+            return true;
+        }
     }
     const app::Left was = left_;
     starts(to, bytes, nullptr);

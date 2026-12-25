@@ -256,6 +256,8 @@ def check_data(data, engs, colour, main=None):
                     errs.append("%s: pitch %r, the engine's shift and TUNE do not make a C: a %s follows the key" % (tag, pitch, s["role"]))
         elif tune and FOLLOW[s["role"]] != "free" and values_of(s, eng)[names_.index(tune)] % 120:
             errs.append("%s: %s %d is not a C (a multiple of 120): a %s follows the key" % (tag, tune, values_of(s, eng)[names_.index(tune)], s["role"]))
+        elif s["role"] == "bass" and any(p["name"] == "TUNE" and p["lo"] < 0 and v < 0 for p, v in zip(eng["params"], values_of(s, eng))):
+            errs.append("%s: a bass's TUNE in semitones is not under 0: ROOT is its octave already, and what falls under the engine's lowest note folds up, so a line loses its shape" % tag)
     return errs
 
 
@@ -745,6 +747,7 @@ def self_test():
         ("a mover to another engine's point", dict(good, id=ID_HI - 9, name="Plant I", movers=[{"wave": "SINE", "hz": 1, "to": "FM INDEX", "depth": 300}])),
         ("a chord on one string", dict(good, id=ID_HI - 6, name="Plant F", role="chord", sound="STRING/PLUCK", set={})),
         ("a tagged sample tuned twice", dict(next(p for p in data["presets"] if p["id"] == 474), id=ID_HI - 7, name="Plant G", set={"SAMPLE": 7, "TUNE": -30})),
+        ("a bowed bass tuned down", dict(good, id=ID_HI - 10, name="Plant J", role="bass", sound="BOW/CELLO", set={"TUNE": -120}, colour={})),
         ("a tom off the key", dict(good, id=ID_HI - 5, name="Plant E", role="tom", sound="Drum/TOM", set={"TUNE A": 450})),
     ]
     missed = 0

@@ -60,7 +60,7 @@ LOCK is written to all the same.
 **A file the firmware did not make is not written over.** A slot, or the kept work, whose files are not songs this build can read counts as somebody
 else's (another firmware's, a newer Folly's), and a save there is refused. A file that does not read beside one that does is a damaged save of ours, and
 the next save replaces it. Takes, exports and new presets only get a name that is free. The other names inside `MY FOLLY` (`PRESETS/INDEX.PIX`,
-`PRESET.JNL`, `CRASH.DBP`, and the unit's own `.TXT` files below) are the firmware's and are replaced; `CRASH.TXT` is added to.
+`PRESET.JNL`, `CRASH.DBP`, `KEPT.DBP`, and the unit's own `.TXT` files below) are the firmware's and are replaced; `CRASH.TXT` is added to.
 
 **What a computer leaves for itself is not read:** names that begin with a dot, and hidden and system files. A Mac puts a `._NAME.KIT` beside each
 `NAME.KIT`, and they sort first.
@@ -124,7 +124,7 @@ whether it was edited.
   the screen says so.
 - The device remembers which kept work it loaded or wrote last. The first keep over any other one (another card, a start with SHIFT) first keeps
   of that song what a load would have kept (`keepEarlierWork`): changes to a slot's song beside that slot, a written new song in the first free one. It says so,
-  and says when every slot is taken and the song is let go. (`KEPT.DBP` on a card is an older build's, from such a time: renamed `PROJn.DBP`, it loads.)
+  and says when every slot is taken. Then the song is in `KEPT.DBP` alone, one at a time: renamed `PROJn.DBP` on a computer, it loads.
 - With `DBOY_CRASH_GUARD`, a crash restarts into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
   copied to `CRASH.DBP`, which no keep reaches (renamed `PROJn.DBP` on a computer, it loads), and the demo set starts.
 
