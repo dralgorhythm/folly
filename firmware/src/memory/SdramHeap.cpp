@@ -38,7 +38,7 @@ void sdramHeapEnable() {
 void sdramHeapSeal() { gSealed = true; }
 LateAllocs sdramHeapLate() { return gLate; }
 size_t sdramHeapBytesUsed() { return gNext - kBase; }
-size_t sdramHeapBytesFree() { return gEnd - gNext; }
+size_t sdramHeapBytesFree() { return gEnabled ? gEnd - gNext : 0; }
 bool inSdram(const void* p) { return (uintptr_t)p >= kBase && (uintptr_t)p < gEnd; }
 
 }  // namespace memory
