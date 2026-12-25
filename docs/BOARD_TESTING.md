@@ -131,6 +131,11 @@ Limits: 0 late blocks, no crash, no run skipped.
 (`new effects gov`, #1798); `views` and `engine views`; another hour of hands, seeds 60 to 119. `K17B` is there for what still waits for a card at the cut, on seven of the runs; without it the card goes on to the release.
 Limits: 0 late blocks, no picture over 33 ms, main's average no higher than K14's.
 
+**K18** (table `kK18`): the next candidate, short, then the release. `projects first` opens PROJECTS before anything is written and `saves and loads` after a keep, each at its own start: the first new file of a start and the first look at PROJECTS
+may each read all the card's clusters, which K17's log showed as one pass of 456 ms. Then songs saved and loaded while one plays, a press at a time; SOUNDS with the card's whole library (`sound lists`, #1873); the effects, the songs and `moves` again;
+half an hour of hands, seeds 120 to 149. The runs that save songs play in `_HANDS`, as the hands do.
+Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`).
+
 ### Staged changes (A/B builds)
 
 `main` builds the firmware, once an hour, with all the options that are OFF turned ON together (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.

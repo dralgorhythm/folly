@@ -227,6 +227,23 @@ int main() {
             check(all ? p.categories == folders : p.rows > 50, p.name + ": " + std::to_string(p.categories) + " of " + std::to_string(folders) + " categories, " + std::to_string(p.rows) + " rows");   // count-ok: a sweep of sixty
         }
     }
+    {   // songs saved and loaded while one plays: each press does its work, and the song goes on
+        Rig r;
+        r.sv.canKeepPlaying = true;
+        makeDemo(*r.pj);
+        const std::vector<PartSeen> parts = playParts(r, board::PartTour::Saves);
+        for (const PartSeen& p : parts) {
+            const bool keep = p.name == "KEPT WHILE IT PLAYS";
+            check(p.playing && (keep || p.place == Place::Memory), p.name + ": plays, on PROJECTS");
+            if (p.name.rfind("SAVE ", 0) == 0) check(p.name == "SAVE " + p.song, p.name + ": saved " + p.song);
+            if (p.name.rfind("LOAD ", 0) == 0) check(p.song == "KITE SEASON" || p.song == "VENDING MACHINE", p.name + ": " + p.song);
+        }
+        check(r.sv.playKeeps > 0 && !r.sv.card[0].empty() && !r.sv.card[1].empty(), "a keep, and two songs on the card");
+        Rig o;
+        makeDemo(*o.pj);
+        playParts(o, board::PartTour::Opens);
+        check(!o.sv.card[0].empty(), "PROJECTS first, then a song saved");
+    }
     {   // every synth lane on the engine the part names
         Rig r;
         makeStressProject(*r.pj);
