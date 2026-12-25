@@ -4,7 +4,7 @@ The beam's under side is where gfx/scenes/SnowPorch.cpp hangs its cords (kBeam);
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import pets
 SKY0, SKY1, SKY2, HILL, WOOD0, WOOD1, TREE, TREE2, SNOW0, SNOW1, SNOW2, BEAM0, BEAM1, BEAM2, WARM, ROOF = range(16)
-PAL = [0x2e4258, 0x3c546a, 0x50697e, 0x64809a, 0x1a1a22, 0x2a2830, 0x263648, 0x344a5e, 0x8aa2b8, 0xb4c6d4, 0xe4ecee, 0x241c1c, 0x3a2c28, 0x5a463a, 0xf0b45c, 0x4a3038]
+PAL = [0x2e4258, 0x3c546a, 0x50697e, 0x64809a, 0x1a1a22, 0x2a2830, 0x263648, 0x344a5e, 0x8098b8, 0xa5b5d6, 0xe4ecee, 0x241c1c, 0x3a2c28, 0x5a463a, 0xf0b45c, 0x4a3038]
 BEAM = 26
 def paint():
     p = Pic(PAL); X = np.arange(W); p.a[:] = SKY0

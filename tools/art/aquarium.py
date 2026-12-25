@@ -29,8 +29,13 @@ def paint():
     # the frame round the glass, a gleam down one side of it, and the light it throws into the room
     for x in (X0 - 3, X1): p.rect(x, Y0 - 3, x + 3, Y1 + 3, FRAME); p.rect(x, Y0 - 3, x + 1, Y1 + 3, FRAME1)
     p.rect(X0 - 3, Y0 - 3, X1 + 3, Y0, FRAME); p.rect(X0 - 3, Y0 - 3, X1 + 3, Y0 - 2, FRAME1); p.rect(X0 - 3, Y1, X1 + 3, Y1 + 4, FRAME); p.rect(X0 - 3, Y1, X1 + 3, Y1 + 1, FRAME1)
-    for q in range(0, 30): p.a[34 + q, X1 - 8 - q // 5] = W4; p.a[34 + q, X1 - 12 - q // 5] = W3
-    p.rect(0, Y1 + 4, W, H, ROOM1); p.rect(0, Y1 + 9, W, Y1 + 13, BENCH); p.rect(0, Y1 + 9, W, Y1 + 10, FRAME1); p.dither((p.yy >= Y1 + 13) & (p.yy < Y1 + 19), ROOM, 2); p.m(p.yy >= Y1 + 19, ROOM)
+    # the room in the glass: a tall window behind us, one shade over the water, cut by its bars, and leaning as the shafts do
+    up = {W0: W1, W1: W2, W2: W3, W3: W4, W4: RAY, SAND0: SAND1, WEED0: WEED1}
+    for y in range(38, 96):
+        for x in range(284, 306):
+            q = x + (y - 38) * .12
+            if 286 <= q < 304 and not 294 <= q < 296 and (y - 38) % 20 < 18 and (y < 80 or (x + y) & 1): p.a[y, x] = up.get(int(p.a[y, x]), int(p.a[y, x]))
+    p.rect(0, Y1 + 4, W, H, ROOM1); p.rect(36, Y1 + 4, 284, Y1 + 5, W2); p.dither((p.yy >= Y1 + 5) & (p.yy < Y1 + 8) & (np.abs(p.xx - 160) < 118), FRAME, 2); p.rect(0, Y1 + 9, W, Y1 + 13, BENCH); p.rect(0, Y1 + 9, W, Y1 + 10, FRAME1); p.dither((p.yy >= Y1 + 13) & (p.yy < Y1 + 19), ROOM, 2); p.m(p.yy >= Y1 + 19, ROOM)
     p.clean(1); return p
 def cast():
     names = ['ink', 'sheen', 'white', 'fur', 'rust', 'fish', 'fish1', 'eye', 'nose', 'cream', 'glow2', 'grey']
