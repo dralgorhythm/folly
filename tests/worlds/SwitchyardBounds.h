@@ -1,4 +1,4 @@
-// SWITCHYARD's bounds, from the trial Jordan picked (its tests/keep.js, and the lab that listened to 23 breaks), written down before the kernel
+// SWITCHYARD's bounds, from the trial it was picked from (its tests/keep.js, and the lab that listened to 23 breaks), written down before the kernel
 // was checked against them. A kernel that misses one is wrong, not the number.
 #pragma once
 

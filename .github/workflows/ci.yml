@@ -1,6 +1,6 @@
 name: CI
 
-# A light gate on pull requests, everything on main once an hour (Jordan, 2026-12-24: "useful, impactful tests", "a fundamentally lighter harness").
+# A light gate on pull requests, everything on main once an hour.
 #   T0 changes   every run, seconds: maps the diff to tiers (tools/ci_changes.py). A docs-only PR stops here.
 #   T1 gate      any change that is not docs-only: the host tests that share one build of the firmware, and the content's data (check_all --quick).
 #   T1 rest      main only: the tests that need a build of their own or are slow, every sound measured (check_all --part rest; tools/test_part.py says which and why).

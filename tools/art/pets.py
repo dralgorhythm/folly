@@ -1,4 +1,4 @@
-"""Jordan's three, for any scene's cast sheet, drawn from their photos:
+"""The house's three animals, for any scene's cast sheet, drawn from photos:
   Fern   a deep red golden retriever: a long feathered tail, gold on the chest and the backs of the legs, ears a shade darker than the coat
   Milo   black and white, and his face is halved: black round his right eye, which is cloudy, white round the other, a dark one; both ears black,
          a white collar and bib, white legs, a black saddle with a white notch behind the shoulder, a black tail
