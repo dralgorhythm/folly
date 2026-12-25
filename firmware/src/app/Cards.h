@@ -100,7 +100,7 @@ struct CardDef {
 
 // The deck itself (kDeck, its keys, cardId("M01")) is in app/Deck.h: a file that names a card or walks the deck includes that, so a new or
 // changed card does not compile every file that only lands cards again. Both are defined in app/Deck.cpp.
-const CardDef* deckCard(uint16_t id);   // the deck's card with that id, or null
+const CardDef* deckCard(uint16_t id);   // the deck's card with that id, or null: also for an id of another build's deck (app/Deck.h)
 
 // A project's own cards (Project::minted, made by app/Mint.h). Their ids start far above the deck's and are never used twice in a project.
 constexpr uint16_t kMintBase = 0x4000;

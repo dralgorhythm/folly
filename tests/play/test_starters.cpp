@@ -186,7 +186,7 @@ int main() {
 
     float worst = 0;
     int phraseLanes = 0;
-    bool dealt[kDeckCards + 1] = {};   // by card id: some Starter deals it
+    bool dealt[kDeckCards] = {};   // by a card's place in the deck: some Starter deals it
     for (const StarterDef& s : kStarters) {
         const char* name = deckCard(s.card)->name;
         makeNewProject(pj);
@@ -202,20 +202,22 @@ int main() {
         CHECK(g.prog.length == s.chords.n && g.prog.rate == s.chords.rate && memcmp(g.prog.slots, s.chords.prog, sizeof(ChordSlot) * s.chords.n) == 0,
               "%s: the Ground carries its progression", name);
         const FactoryKitDef* kit = factoryKit(s.kit);
-        CHECK(kit && (s.nLanes <= kit->nSounds || s.cardKit), "%s: its kit %d exists and has a sound for every lane it plays, or the card's has", name, s.kit);
+        CHECK(kit && (s.nLanes <= kit->nStarter || s.cardKit), "%s: its kit %d exists and has a sound for every lane it plays, or the card's has", name, s.kit);
         if (!kit) continue;
         static Kit k;
         CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
+        auto fills = [&](int l) { return l < kit->nStarter || (l >= s.nLanes && l < kit->nSounds); };   // (a line past the sounds it was written for waits for its card kit)
         for (int l = 0; l < cap::kLanes; ++l) {
-            CHECK((pj.sounds[l].engine != core::kNoUnit) == (l < kit->nSounds), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
+            if (!fills(l)) factoryKitSound(*kit, cap::kLanes, k.sounds[l]);
+            CHECK((pj.sounds[l].engine != core::kNoUnit) == fills(l), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
             if (l < s.nLanes) k.sounds[l].colour[engines::colour::LEVEL] = kStarterLanes[s.lane0 + l].bare;   // the Starter's mix over its kit
             CHECK(!memcmp(pj.sounds[l].params, k.sounds[l].params, sizeof k.sounds[l].params) &&
                       !memcmp(pj.sounds[l].colour, k.sounds[l].colour, sizeof k.sounds[l].colour) && pj.sounds[l].voices == k.sounds[l].voices,
                   "%s: lane %d plays its kit's sound", name, l + 1);
-            CHECK((*soundName(pj.sounds[l].engine, pj.sounds[l].preset, pj.sounds[l].role) != 0) == (l < kit->nSounds) &&
+            CHECK((*soundName(pj.sounds[l].engine, pj.sounds[l].preset, pj.sounds[l].role) != 0) == fills(l) &&
                       strcmp(soundName(pj.sounds[l].engine, pj.sounds[l].preset, pj.sounds[l].role), "PRISM"),
                   "%s: lane %d is called by its preset or its role, and an empty lane by nothing (B11)", name, l + 1);
-            CHECK(pj.sounds[l].role == (l < kit->nSounds ? (uint8_t)kKitSounds[kit->sound0 + l].role : 0), "%s: lane %d carries its kit sound's role", name, l + 1);
+            CHECK(pj.sounds[l].role == (fills(l) ? (uint8_t)kKitSounds[kit->sound0 + l].role : 0), "%s: lane %d carries its kit sound's role", name, l + 1);
         }
         for (int l = 0; l < kit->nSounds; ++l) {
             static Sound sound;
@@ -317,7 +319,7 @@ int main() {
             if (!id) continue;
             CHECK(c && c->suit != CardSuit::Starter, "%s: hand card %d is a Dare or a Move", name, id);
             if (!c) continue;
-            dealt[id] = true;
+            dealt[c - kDeck] = true;
             pj = before;
             int at = 0;          // a card that plays the last bars again lands when it has heard them
             bool fill = false;   // and one that turns FILL's last chord is heard with FILL held
@@ -352,7 +354,7 @@ int main() {
         printf("%-16s %3d BPM, %d lanes, %5.2f of %d voice units\n", name, s.bpm, s.nLanes, cost, kVoiceBudget);
     }
     int reached = 0;
-    for (int i = 0; i < kDeckCards; ++i) reached += dealt[kDeck[i].id];
+    for (int i = 0; i < kDeckCards; ++i) reached += dealt[i];
     printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
     CHECK(phraseLanes > 0, "some Starter names a phrase");
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);

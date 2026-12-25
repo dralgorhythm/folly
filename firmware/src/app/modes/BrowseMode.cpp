@@ -31,28 +31,15 @@ const char* BrowseMode::catName(int c) const {
 
 UnitId BrowseMode::engineFilter() const { return eng_ <= 0 ? core::kNoUnit : presetEngineAt(eng_ - 1); }
 
-bool BrowseMode::listed(int id) const {
-    const UnitId e = engineFilter();
-    return (e == core::kNoUnit || presetEngine(id) == e) && (cat_ == 0 || presetRole(id) == (int)soundRoleAt(cat_ - 1));
-}
-
 bool BrowseMode::any(int cat) const {
-    if (p_.isSamplerPart(p_.curSound())) {
-        for (int i = 0; i < p_.samples().count; ++i) if (sampleIn(i, cat)) return true;
-        return false;
-    }
-    const UnitId e = engineFilter();
-    for (int k = 0; k < presetCount(); ++k) {
-        const int id = presetIdAt(k);
-        if ((e == core::kNoUnit || presetEngine(id) == e) && (cat == 0 || presetRole(id) == (int)soundRoleAt(cat - 1))) return true;
-    }
-    return false;
+    rows();
+    return cat == 0 ? rowsCats_ != 0 : (rowsCats_ >> cat & 1) != 0;
 }
 
 void BrowseMode::show(int id) {
-    if (!listed(id)) eng_ = cat_ = asked_ = 0;
-    for (int i = 0, n = count(); i < n; ++i)
-        if (item(i) == id) { idx_ = i; return; }
+    const int at = presetPlaceOf(id);
+    if (rows().rowOf(at) < 0) eng_ = cat_ = asked_ = 0;
+    if (const int row = rows().rowOf(at); row >= 0) idx_ = row;
 }
 
 void BrowseMode::emptyLine(Text& why, Text& todo) const {
@@ -63,18 +50,39 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     todo.add(GLYPH_KNOB).add(" + TYPE MAKES IT A SYNTH LANE");
 }
 
-bool BrowseMode::sampleIn(int i, int cat) const {
-    const SampleItem& it = p_.samples().items[i];
-    return (cat == 0 || it.cat == cat) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
+const SampleRows& BrowseMode::rows() const {
+    static_assert(kMaxSampleCats <= 64 && soundRoleCount() < 64, "rowsCats_ has a bit for each");
+    static_assert(kPresetCap + kPresetBuiltins <= kMaxSamples, "SampleRows has a bit for each");
+    const SampleLib& lib = p_.samples();
+    const bool smp = p_.isSamplerPart(p_.curSound());
+    const int now[4] = {smp, cat_, smp ? srole_ : eng_, smp ? lib.count : (int)presetsStamp()};   // count-ok: rowsOf_
+    if (!memcmp(now, rowsOf_, sizeof now)) return rows_;
+    memcpy(rowsOf_, now, sizeof now);
+    rowsCats_ = 0;
+    if (!smp) {
+        const UnitId e = engineFilter();
+        rows_.make(presetCount(), [&](int k) {
+            const PresetRow p = presetRowAt(k);
+            if (e != core::kNoUnit && p.engine != e) return false;
+            const int cat = soundRoleIndex(p.role) + 1;
+            rowsCats_ |= 1ull << cat;
+            return cat_ == 0 || cat == cat_;
+        });
+        return rows_;
+    }
+    const int role = srole_ <= 0 ? 0 : (int)soundRoleAt(srole_ - 1);
+    rows_.make(lib.count, [&](int i) {
+        const SampleItem& it = lib.items[i];
+        if (role && it.role != role) return false;
+        rowsCats_ |= 1ull << it.cat;
+        return cat_ == 0 || it.cat == cat_;
+    });
+    return rows_;
 }
 
 int BrowseMode::sampleRow(int i) const {
-    if (i < 0) return 0;
-    if (srole_ <= 0) return cat_ == 0 ? i : p_.samples().catPlace(i);
-    int n = 0;
-    for (int k = 0; k < p_.samples().count; ++k)
-        if (sampleIn(k, cat_)) { if (k == i) return n; ++n; }
-    return 0;
+    const int row = rows().rowOf(i);
+    return row < 0 ? 0 : row;
 }
 
 // ---- KITS: the factory's (flash), then the card's (the bank read at start-up)
@@ -305,31 +313,15 @@ void BrowseMode::loadAlt(bool now) {
 }
 
 int BrowseMode::count() const {
-    int n = 0;
     if (alts_) { const HotSet* h = p_.card().hotSet(); return h && altRole() ? h->count(altRole()) : 0; }
     if (kits_) return allKits() + (bank() ? 1 : 0);   // (with a bank: and the KEEP row)
-    if (p_.isSamplerPart(p_.curSound())) {
-        if (srole_ <= 0) return p_.samples().catSize(cat_);
-        for (int i = 0; i < p_.samples().count; ++i) n += sampleIn(i, cat_);
-        return n;
-    }
-    for (int k = 0; k < presetCount(); ++k) n += listed(presetIdAt(k));
-    return n;
+    return rows().count();
 }
 
 int BrowseMode::item(int row) const {
-    int n = 0;
     if (kits_ || alts_) return row >= 0 && row < count() ? row : -1;
-    if (p_.isSamplerPart(p_.curSound())) {
-        for (int i = 0; i < p_.samples().count; ++i)
-            if (sampleIn(i, cat_)) { if (n == row) return i; ++n; }
-    } else {
-        for (int k = 0; k < presetCount(); ++k) {
-            const int id = presetIdAt(k);
-            if (listed(id)) { if (n == row) return id; ++n; }
-        }
-    }
-    return -1;
+    const int at = rows().at(row);
+    return p_.isSamplerPart(p_.curSound()) ? at : presetIdAt(at);
 }
 
 bool BrowseMode::sounds() const { return !kits_ && !alts_ && !p_.isSamplerPart(p_.curSound()); }
@@ -343,15 +335,12 @@ void BrowseMode::hears(int id, uint32_t now) {
 }
 
 const NearField& BrowseMode::field() const {
-    const int now[3] = {sounds() ? eng_ : -1, sounds() ? cat_ : -1, presetCount()};   // count-ok: fieldOf_
+    const int now[3] = {sounds() ? eng_ : -1, sounds() ? cat_ : -1, (int)presetsStamp()};   // count-ok: fieldOf_
     if (!memcmp(now, fieldOf_, sizeof now)) return field_;
     memcpy(fieldOf_, now, sizeof now);
-    int id = -1, k = 0, row = -1;   // (build asks for the rows in order: one walk over the presets, not one a row)
-    const auto bright = [&](int r) {
-        for (; row < r; ++k) if (listed(presetIdAt(k))) { id = presetIdAt(k); ++row; }
-        return presetBright(id);
-    };
-    field_.build(sounds() ? count() : 0, bright, [&](int) { return presetLength(id); });
+    PresetRow p{};
+    const auto bright = [&](int r) { p = presetRowAt(rows_.at(r)); return (int)p.bright; };
+    field_.build(sounds() ? count() : 0, bright, [&](int) { return (int)p.length; });   // (asked for right after its BRIGHT)
     return field_;
 }
 
@@ -378,7 +367,7 @@ void BrowseMode::open() {
     kits_ = false;
     alts_ = false;
     heardN_ = 0;
-    fieldOf_[2] = -1;   // (count-ok: the presets may be another card's)
+    fieldOf_[2] = -1;   // (count-ok: the hand starts on the sound, not where it left the field)
     if (!smp_) {
         const int pi = p_.curSound(), on = p_.undoing().beside.loaded[pi];
         const uint8_t lane = p_.project().sounds[pi].role, does = isSoundRole(lane) || on < 0 ? lane : (uint8_t)presetRole(on);
@@ -386,8 +375,7 @@ void BrowseMode::open() {
             if ((uint8_t)soundRoleAt(c - 1) == does && any(c)) cat_ = asked_ = c;
         const Sound& so = p_.project().sounds[pi];
         const bool plays = on >= 0 && presetLoad(on) && soundIsPreset(so.engine, so.params, so.colour, so.movers, on);   // (a card preset is read to compare)
-        for (int i = 0, n = plays ? count() : 0; i < n; ++i)
-            if (item(i) == on) { idx_ = i; break; }
+        if (const int row = plays ? rows().rowOf(presetPlaceOf(on)) : -1; row >= 0) idx_ = row;
         return;
     }
     if (!p_.samples().count) return;

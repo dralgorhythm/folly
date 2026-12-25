@@ -914,7 +914,7 @@ void pedalBlock() {
 }
 constexpr int kPedalRuns = 2400;   // a bar at 140 BPM: the song is one long, so it goes round once
 // hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in a song as big as they get (every
-// Ground in use, its lock pool full): a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back.
+// Ground in use, its lock pool full): a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back: while the song plays, and stopped.
 struct HoldClock : HostServices {
     int depth = 0;
     uint32_t from = 0, longest = 0;
@@ -1090,24 +1090,31 @@ void holdPrepare() {
 }
 void holdRun() {
     const uint32_t was = app::projectMark(holdPj);
-    holdUi->keyDown(app::Key::Play);
-    holdUi->keyUp(app::Key::Play);
-    holdFor(400);
-    holdUi->keyDown(app::Key::Info);   // (a press opens the gesture, as OK on the kit's row does)
-    holdUi->keyUp(app::Key::Info);
-    holdUi->undoing().name("KIT", true);
-    holdUi->undoing().lands("KIT", true);
-    holds->longest = 0;
-    app::postKitSwap(holdPj, holdTp, *holds, holdKit, core::LandGrid::Step);
-    holdFor(700);
-    bool back = false;
-    for (int i = 0; i < 3 && !back; ++i) {   // (what the panel cleared after the landing can be a gesture of its own)
-        holdUi->keyDown(app::Key::SongK);
-        holdUi->keyUp(app::Key::SongK);
-        holdFor(200);
-        back = app::projectMark(holdPj) == was;
+    bool back = true;
+    uint32_t longest = 0;
+    for (const app::Key first : {app::Key::Play, app::Key::Stop}) {   // the kit lands while the song plays, and while it is stopped
+        holdUi->keyDown(first);
+        holdUi->keyUp(first);
+        holdFor(400);
+        holdUi->keyDown(app::Key::Info);   // (a press opens the gesture, as OK on the kit's row does)
+        holdUi->keyUp(app::Key::Info);
+        holdUi->undoing().name("KIT", true);
+        holdUi->undoing().lands("KIT", true);
+        holds->longest = 0;
+        const app::KitPost at = app::postKitSwap(holdPj, holdTp, *holds, holdKit, core::LandGrid::Step);
+        holdFor(700);
+        back = back && at == (first == app::Key::Play ? app::KitPost::Posted : app::KitPost::Landed) && app::projectMark(holdPj) != was;
+        bool undone = false;
+        for (int i = 0; i < 3 && !undone; ++i) {   // (what the panel cleared after the landing can be a gesture of its own)
+            holdUi->keyDown(app::Key::SongK);
+            holdUi->keyUp(app::Key::SongK);
+            holdFor(200);
+            undone = app::projectMark(holdPj) == was;
+        }
+        back = back && undone;
+        if (holds->longest > longest) longest = holds->longest;
     }
-    holdLongest = back ? holds->longest : 0xFFFFFF;   // (a run that did not take it back measured something else)
+    holdLongest = back ? longest : 0xFFFFFF;   // (a run that did not take it back measured something else)
 }
 // hold.pedal: the same for MORPH's pedal, which has all the values TEMP can hold and moves them every pass of the main loop while the song plays. Every
 // block the audio waits for the panel is a block that can come late, however light it is (#1164).

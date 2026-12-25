@@ -58,6 +58,12 @@ file format to the browser, reads that row. No list elsewhere has to learn about
 | an effect is built | `fx/lane/LaneFx.h`; `fx/lane/Crush.cpp`, the shortest | `tests/fx/lane_fx.cpp` |
 | a place is painted | `docs/PLACES.md`; `tools/art/README.md` | `tests/build/film`, which films a page |
 
+**A row grows at its end.** From the first release on, every struct in a contract header that a unit fills or is handed (the rows `WorldDesc`, `EngineDesc` and `EffectDesc`, what they are made of,
+such as `ParamDef`, `PageDef`, `WorldKnob` and the presets, and what the host passes, such as `WorldIn`, `FaceIn`, `HitCtx`, `ModIn`, `Song` and `Place`) gains a member only as the last one, with a
+default that means "as before", and no member is moved, retyped or removed. Rows are written by position, so that is what keeps a unit written today compiling tomorrow, and meaning the same.
+A part a header marks **provisional** is the exception: one unit uses it so far, and the second may still change it. The headers say which. Today: RIDE and HANDS in `World.h`,
+`HitCtx::samples`, and `usesAmp`, `lite`, `liteCost` and `turn` in `EffectDesc`.
+
 What such a unit is promised, and what it must never do, stands at the head of its contract. The three rules that surprise people: a World uses whole numbers only, so that it plays the same
 everywhere; nothing in the audio interrupt allocates; and an id, once given, is never changed or used again, because songs store it.
 

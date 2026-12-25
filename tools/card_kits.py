@@ -11,7 +11,7 @@
     tools/card_kits.py --self-test  planted faults are each reported
 
 A kit: name (at most 15 capitals, each once), group (where it stands on KITS: CLUB, BEATS, POP, TAPE or HANDS), starter (the Starter whose lanes it follows, "S03": its sounds have that Starter's roles in lane
-order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py), and ten sounds at most, lane 1 first, each:
+order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py), and ten sounds, lane 1 first, each:
     role, voices     as a factory kit's
     preset           a factory engine preset by id (content/engines/presets.json), or
     sound            "ENGINE/PRESET", an engine's own, or
@@ -64,7 +64,7 @@ class Source:
         self.fw = starters.firmware()
         self.starters = {c["key"]: c for c in starters.starters(json.load(open(starters.DECK)))}
         factory = json.load(open(starters.KITS))
-        self.lanes = {k: [s["role"] for s in starters.kit_by_id(factory, c["brief"]["kit"])["sounds"]] for k, c in self.starters.items()}
+        self.lanes = {k: [s["role"] for s in starters.written(starters.kit_by_id(factory, c["brief"]["kit"]))] for k, c in self.starters.items()}
         self.names = {k["name"] for k in factory["kits"]}
         self.sampler = int(re.search(r"\bSampler = (\d+)", open(os.path.join(REPO, "firmware/src/core/Id.h")).read()).group(1))
         self.bank = int(re.search(r"kKitBank\s*= (\d+)", open(os.path.join(REPO, "firmware/src/core/capacity/Kits.h")).read()).group(1))
@@ -153,8 +153,8 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
             errs.append("%s: group is one of %s" % (tag, ", ".join(starters.KIT_GROUPS[1:])))
         errs += ["%s: %s" % (tag, e) for e in starters.fx_sets(k.get("fx", {}), src.fw)[1]]
         sounds = k.get("sounds") or []
-        if not 1 <= len(sounds) <= starters.LANES:
-            errs.append("%s: sounds is a list of 1..%d" % (tag, starters.LANES))
+        if len(sounds) != starters.LANES:
+            errs.append("%s: a kit has %d sounds, one for every lane of the song it is given to" % (tag, starters.LANES))
         want = src.lanes.get(k.get("starter"))
         if want is None or [s.get("role") for s in sounds[:len(want)]] != want:
             errs.append("%s: its first lanes are Starter %s's roles, in order: %s" % (tag, k.get("starter"), ", ".join(want or ["no such Starter"])))

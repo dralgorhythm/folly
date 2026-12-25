@@ -56,7 +56,7 @@ h3.sub{margin:34px 0 0}
 .guide button.tile{line-height:1.22;padding:4px 0 6px;border:2px solid transparent;border-radius:var(--edge);text-align:center}
 button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
 .guide button.tile.on{border-color:var(--red);color:var(--red)}
-.next{color:inherit;text-decoration:none} .next svg{opacity:.8} :is(.next,.open) span{text-decoration:underline;text-underline-offset:3px}
+.next{color:inherit;text-decoration:none} .next svg{opacity:.8} :is(.next,.pack.open) span{text-decoration:underline;text-underline-offset:3px}
 .cards{display:grid;gap:14px;margin-top:16px}
 .card{display:grid;grid-template-columns:72px 1fr;gap:0 16px} .card.own div{display:contents}
 .cd{width:100%;max-width:150px;grid-row:1/3} .card b{align-self:end}
@@ -128,6 +128,8 @@ button.tile b{text-decoration:underline;text-underline-offset:3px;text-decoratio
 .les .pic[aria-pressed=true]~ol li:not(.now){opacity:.7}
 .les.open{grid-template-columns:minmax(0,1fr)}
 .les.open ol{display:block}
+.les .far{display:none;margin:6px 0 0} .les.open .far{display:block}
+.les:target{scroll-margin-top:16px}
 .les.open .pic+div{margin-top:9px}
 .inst{display:grid;gap:16px 34px;margin-top:14px}
 .inst div{display:grid;grid-template-columns:128px 1fr;gap:0 16px;align-items:center} .inst p{line-height:1.36}

@@ -4,7 +4,7 @@
 
 <p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a>.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
 
-<p align="center"><b><a href="https://fouronthefjord.org/folly/online.html">Play it in your browser</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-yours">Put it on yours</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-one">Add a world</a></b></p>
+<p align="center"><b><a href="https://fouronthefjord.org/folly/online.html">Play online</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-yours">Put it on yours</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-one">Add a world</a></b></p>
 
 ## Worlds
 

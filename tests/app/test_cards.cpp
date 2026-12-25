@@ -371,9 +371,29 @@ int main() {
     for (int k = 0; k < kCardDos; ++k) if (!(verbs >> k & 1)) printf("CardDo %d: no card of the deck that lands here does it\n", k);
     ok(verbs == (1u << kCardDos) - 1u, "every kind of move has been under a refused card");
 
-    // ---- the deck: every card resolves, ids run 1..N
+    // ---- the deck: every card resolves by its number. Main's run 1..N, each on the place of its number
     bool ids = true;
-    for (int i = 0; i < kDeckCards; ++i) ids &= deckCard((uint16_t)(i + 1)) == &kDeck[i];
-    ok(ids && !deckCard(0) && !deckCard((uint16_t)(kDeckCards + 1)), "the deck's ids run 1..N");
+    for (int i = 0; i < kDeckCards; ++i) ids &= deckCard(kDeck[i].id) == &kDeck[i] && (i >= kDeckRun || kDeck[i].id == i + 1);
+    ok(ids && kDeckRun > 0 && !deckCard(0) && !deckCard((uint16_t)(kDeckRun + 1)), "the deck's ids run 1..N, and each card is found by its own");
+    // ... and a build that is not main's adds its own after them, numbered from the kept range in any order (tools/id_ranges.py CARDS_KEPT):
+    // those are found too, and a number no card has is null, wherever it lies.
+    {
+        const CardDef own[] = {{1, CardSuit::Dare, CardSlot::None, 0, 0, 0, "a", "", ""}, {2, CardSuit::Dare, CardSlot::None, 0, 0, 0, "b", "", ""},
+                               {3, CardSuit::Dare, CardSlot::None, 0, 0, 0, "c", "", ""}, {10417, CardSuit::Dare, CardSlot::None, 0, 0, 0, "d", "", ""},
+                               {10000, CardSuit::Dare, CardSlot::None, 0, 0, 0, "e", "", ""}};
+        const int n = 5, run = deckRun(own, n);   // count-ok: the rows above
+        bool found = run == 3;                    // count-ok: main's part of them
+        for (int i = run; i < n; ++i) found &= ownCard(own + run, n - run, own[i].id) == &own[i];
+        bool none = true;
+        for (const int id : {0, 1, 3, 4, 5, 9999, 10001, 10416, 10418, 10999, 11000, (int)kMintBase - 1, (int)kMintBase, 0xFFFF}) none &= !ownCard(own + run, n - run, (uint16_t)id);
+        ok(found && none && underMints(own, n), "a deck with cards of its own after main's: the run ends where they begin, each is found by its number, and no other number finds one");
+        bool real = true;   // this build's deck: a kept number finds a card only if a card has it (on main, none)
+        for (int id = 10000; id <= 10999; ++id) {   // count-ok: tools/id_ranges.py CARDS_KEPT
+            const CardDef* has = nullptr;
+            for (int i = 0; i < kDeckCards; ++i) if (kDeck[i].id == id) has = &kDeck[i];
+            real &= deckCard((uint16_t)id) == has;
+        }
+        ok(real, "a kept number finds this deck's card of that number, or none");
+    }
     return done();
 }

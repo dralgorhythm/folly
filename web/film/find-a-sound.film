@@ -24,7 +24,7 @@ bars 1
 say Press {OK} to keep it.
 press OK
 bars 2
-say Changed your mind? {UNDO} brings the old one back.
+say Changed your mind? {UNDO}, the S on the right, brings the old one back.
 press UNDO
 bars 2
 cut
