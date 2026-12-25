@@ -145,7 +145,7 @@ Run the same scene on both, keep both `NEMDIAG.TXT` files, and log them. When B 
 to ON and moves its check from `docs/board_checks/` to the log; the next change to that code takes the option out.
 
 Each staged option has a file in [board_checks/](board_checks/README.md) that says what decides it and what that waits for
-(`tools/board_checks.py --list`). These are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_FILL_LOAD`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID`, `DBOY_RECOVERY_DRILL` and `DBOY_CRASH_DRILL`.
+(`tools/board_checks.py --list`). These are tools, not choices: `DBOY_BOARD_SESSION`, `DBOY_DEBUG_HOOK`, `DBOY_FILL_LOAD`, `DBOY_SEQ_CYCLES`, `DBOY_SDRAM_TEST`, `DBOY_LCD_ID`, `DBOY_RECOVERY_DRILL` and `DBOY_CRASH_DRILL`.
 `DBOY_CPU_520` is ON and has an OFF side worth keeping: 550 MHz ran in K0, without the boost bit.
 
 `tools/board_checks.py` (in `check_all.sh` and CI) holds the open checks to the log. The log gives a staged option's verdict right after its name, `DBOY_X`: pass, fail
@@ -177,7 +177,7 @@ SWO or a hardware reset needs a bodge wire (NRST at R30, SWO at the MCU's PB3 pi
    `reset=HWrst` needs the NRST bodge. A hot-plug erase failed once on the original bring-up; if the probe cannot attach,
    install by SD card (Tier 0), which always recovers the board. `tools/board_script.py` already resets by SYSRESETREQ, so it
    needs no NRST.
-3. Build with the debug hook (on by default, `DBOY_DEBUG_HOOK`; `DBOY_SOUND_IN_SRAM` leaves it out) and keep the ELF of the flashed build.
+3. Build with the debug hook (`-DDBOY_DEBUG_HOOK=ON`; PRISM, FM and COLOUR then run from flash, as a player's build does not) and keep the ELF of the flashed build.
 4. `tools/board_script.py tools/board/smoke.txt` (boots, answers PLAY, fits its audio budget, two screenshots), then
    `tools/board_script.py -c "boot; status; cycles 5"`. `board_script.py -h` lists every command.
 5. Profiles: `tools/board_bench.py` (load per preset), `tools/board_profile.py OUT.json --play` (PC samples per function).
@@ -233,3 +233,6 @@ The raw logs of each card are kept outside the repository, by the card's name.
 | 2026-12-25 | K15 acaa9f31, K15B against K15C | The sound's code compiled for size, second form (#1709) | Fails its limits and stays in: nothing was late, and there is no room to undo it. Average up to 3.1 points higher (limit 2.5): PUNCH TAPE 43.8 / 40.7, HALL SIZE 42.2 / 39.2, SONG KNOBS AND PEDAL 56.0 / 53.2. Peaks: SUNDAY RADIO 94.2 / 86.1 (limit 5), PUNCH TAPE 92.0 / 80.2, PRESETS SCROLLED 117.4 / 106.1 (limit 10). Over 33 parts 1.1 points on average, 3.7 at the peak. What lifts SUNDAY RADIO's peak is to be found, and only that put back at speed (#1176) |
 | 2026-12-25 | K15 acaa9f31, K15 against K15B | SDRAM bursts of one word (#71) | No gain, option taken out: with it (and all that is new) 33 parts cost what they cost without, 0.0 points on average |
 | 2026-12-25 | K15 acaa9f31, K15, `new pages gov` | STEP as a house (#1690) | `DBOY_HOUSE`: pass, on in its own change: 0 late, pictures 28.2 ms at most (limit 33). STEP LANE BY LANE on RUSH HOUR 28.4 / 100.2, one block over its own time and none late; STEP TURNED 28.0 / 60.9. By hand and eye: owed (#1206) |
+| 2026-12-25 | K16 f285f0d3, two builds (K16 what a player gets, K16B the same with the sound's code in SRAM, LAMP and CREASE), 26 runs by itself, all completed | Every load and part; an hour of random hands; faults | **No crash. 0 late blocks in all 20 runs of songs, tours and loads.** The hour of hands had 13,697 late in 34 of its 60 parts, gaps of 1.8 to 5.7 ms: with a card on the table the panel walked the whole sample list while it held the audio (#1850, mended). Average / peak load, K16: full mix 36.2 / 78.1, songs 30.1 / 79.4, SUNDAY RADIO 36.6 / 69.9, VENDING MACHINE 39.8 / 66.5, MIRROR BALL 45.5 / 78.4, with twelve effects KITE SEASON 51.3 / 122.4 (2 blocks over their own time). Every synth lane on BOW against PIPE: CELLO 33.4 / 30.4, REED 32.1, FLUTE 30.9, all peaks under PIPE's 74.7; CELLO FROM SILENCE 24.0 / 61.6. That settles BOW but for hands and ears (#1206) |
+| 2026-12-25 | K16 f285f0d3, K16B against K16 | PRISM, FM and COLOUR run from RAM_D2 and RAM_D3 (#1176) | `DBOY_SOUND_IN_SRAM`: pass, now the only build. On the runs it is judged by, averages move by -0.3 to +0.1 points (limit 0.5) and peaks by -1.3 to +1.2 (limit 2), 0 late, and it starts. Elsewhere the most is SONG KNOBS AND PEDAL, 56.3 / 55.3 on average, and +3.6 at one peak of the `slots` tour, where others fall by as much. The picture comes 11 ms later (1,043 ms) |
+| 2026-12-25 | K16 f285f0d3, every run | A song that lands trades only what its bar reads (#1773, #1790) | Pass. `step` at most 101,753 cycles (limit 125,000; K15 up to 189,000), 0 late in the Starter runs. Peaks with twelve effects: VENDING MACHINE 94.3, MIRROR BALL 115.2, KITE SEASON 122.4 (K14: 108.7, 131.5, 124.9). By hand: owed (#1206) |

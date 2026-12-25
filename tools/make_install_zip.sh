@@ -10,7 +10,7 @@ mkdir -p "$(dirname "$out")"
 out=$(cd "$(dirname "$out")" && pwd)/$(basename "$out")
 build=firmware/build-release
 commit=$(tools/commit.sh)
-cmake -S firmware -B "$build" -DDBOY_DEBUG_HOOK=OFF >/dev/null
+cmake -S firmware -B "$build" >/dev/null
 cmake --build "$build" -j8 >/dev/null
 if [ ! -e content/data/banks/BANKS.NPK ]; then   # the bank pack is not in git: its baker is one of the host programs
     cmake -S tests -B tests/build >/dev/null
