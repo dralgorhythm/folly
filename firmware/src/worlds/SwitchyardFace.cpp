@@ -169,7 +169,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     if (door >= 0) {
         const Tram& m = t[door];
         const float flick = p.piece <= kStep / 2 ? 1.0f - 0.7f * (float)(p.into % p.piece) / (float)p.piece : 1.0f;
-        light(c, in, kFloorLight, (kFirstX + kApart * door) * kPx, (kFoot + 3) * kPx + px(m.y), m.back ? kTailLight : kHeadlight, (0.3f + 0.4f * loud) * flick, 202 + (int)(54.0f * loud));
+        light(c, in, kFloorLight, (kFirstX + kApart * door) * kPx, (kFoot + 3) * kPx + px(m.y), m.back ? kTailLight : gfx::mix(kHeadlight, kLivery[m.id][1], 220), (0.3f + 0.4f * loud) * flick, 202 + (int)(54.0f * loud));
     }
     if (before >= 0 && t[before].y > 0.0f) draw(c, in, t[before]);
     if (door >= 0) draw(c, in, t[door]);
