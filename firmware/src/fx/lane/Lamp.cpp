@@ -24,11 +24,10 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{SPEED, WEIGHT, BEND, NEAR, WIDTH, D
 constexpr int kRing = 1024, kMask = kRing - 1, kSides = 2;
 struct State {
     float sr, speed, speedTo, ease, bend, near, width, drive, drum, phase, under, underSpeed, split, low, low2, dull[kSides], back[kSides], amp[kSides], shut[kSides], lowAmp;
-    float driveTo;
+    float driveTo, bendTo, nearTo, widthTo, drumTo, g;
     int32_t w;
     uint32_t now;
-    bool set;
-    float g;
+    bool set, woke;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "LAMP's state");
 DBOY_COLD void start(void* p, void*, float sr) { ((State*)p)->sr = sr; }
@@ -41,14 +40,15 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     State& s = *(State*)p;
     s.speedTo = real(v, SPEED).x / s.sr;
     s.ease = 1.0f / (0.3f * real(v, WEIGHT).x * s.sr);
-    s.bend = (float)v[BEND] * 0.0000011f * s.sr;
-    s.near = (float)v[NEAR] * 0.001f;
-    s.width = (float)v[WIDTH] * 0.00035f;
+    s.bendTo = (float)v[BEND] * 0.0000011f * s.sr;
+    s.nearTo = (float)v[NEAR] * 0.001f;
+    s.widthTo = (float)v[WIDTH] * 0.00035f;
     s.driveTo = 1.0f + (float)v[DRIVE] * 0.007f;
-    s.drum = (float)v[DRUM] * 0.0006f;
+    s.drumTo = (float)v[DRUM] * 0.0006f;
     if (s.set) return;
     s.set = true;
-    s.drive = s.driveTo;
+    s.g = s.drive = s.driveTo;
+    s.bend = s.bendTo; s.near = s.nearTo; s.width = s.widthTo; s.drum = s.drumTo;
     s.speed = s.underSpeed = s.speedTo;
     s.split = corner(420.0f, s.sr);
     s.lowAmp = 1.0f;
@@ -65,10 +65,16 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     if (s.speedTo == 0.0f && s.speed * s.sr < 0.25f) s.phase += 0.0015f * ((s.phase > 0.5f ? 1.0f : 0.0f) - s.phase);   // it comes to rest facing you
     s.under += s.underSpeed * (float)n;
     s.under -= (float)(int)s.under;
+    constexpr float kEase = 0.02f;   // a knob's way, a block
+    s.drive += kEase * (s.driveTo - s.drive);
+    s.bend += kEase * (s.bendTo - s.bend);
+    s.near += kEase * (s.nearTo - s.near);
+    s.width += kEase * (s.widthTo - s.width);
+    s.drum += kEase * (s.drumTo - s.drum);
+    if (s.woke) s.lowAmp = 1.0f + s.drum * lean::fastSinCycles(s.under);
     float low = s.low, low2 = s.low2, lowAmp = s.lowAmp;
     const float dLow = (1.0f + s.drum * lean::fastSinCycles(s.under) - lowAmp) * inv;
-    s.drive += 0.06f * (s.driveTo - s.drive);
-    const float g0 = s.g > 0.0f ? s.g : s.drive, dg = (s.drive - g0) * inv;
+    const float g0 = s.g, dg = (s.drive - g0) * inv;
     s.g = s.drive;
     float g = g0;
     const int late = (int)(0.0012f * s.sr);
@@ -87,6 +93,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     for (int k = 0; k < kSides; ++k) {
         const float turn = s.phase + (k ? s.width : 0.0f), c = lean::fastSinCycles(turn + 0.25f), sn = lean::fastSinCycles(turn);
         const float to = 0.0012f * s.sr + s.bend * sn, ampTo = 1.0f - 0.5f * s.near * (1.0f - c) + 0.12f * s.near, shutTo = 0.97f - 0.38f * s.near * (1.0f - c);
+        if (s.woke) { s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; }   // (a hit after a sleep finds the lens where it is now)
         float d = s.back[k], a = s.amp[k], z = s.dull[k], h = s.shut[k];
         const float dd = (to - d) * inv, da = (ampTo - a) * inv, dh = (shutTo - h) * inv;
         float* o = k ? or_ : ol;
@@ -95,12 +102,13 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
             const int whole = (int)d;
             const float f = d - (float)whole, y0 = ring[(s.w + i - whole) & kMask], y1 = ring[(s.w + i - whole - 1) & kMask];
             z += h * (y0 + f * (y1 - y0) - z);
-            const float y = z * a + under[i];
+            const float y = 1.05f * (z * a + under[i]);
             pk = fmaxf(pk, fabsf(y));
             o[i] = y;
         }
         s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; s.dull[k] = z;
     }
+    s.woke = false;
     s.w = (s.w + n) & kMask;
     s.low = low; s.low2 = low2; s.lowAmp = lowAmp;
     return pk + 0.0f * (low + low2);
@@ -114,6 +122,9 @@ void place(void* p, const Place& at) {   // the lens goes on turning while the l
         s.speed = s.speedTo + left * (s.speed - s.speedTo);
         s.phase += gone * s.speedTo;
         s.phase -= (float)(int)s.phase;
+        s.under += gone * 0.83f * s.speedTo;
+        s.under -= (float)(int)s.under;
+        s.woke = true;
     }
     s.now = at.now;
 }

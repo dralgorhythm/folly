@@ -1,5 +1,6 @@
 #include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/Match.h"
 #include "fx/lane/Resonator.h"
 #include "lean/LeanDsp.h"
 
@@ -26,17 +27,17 @@ const uint8_t kPages[1][cap::kPageKnobs] = {{NOTE, CHORD, VOWEL, SAY, OPEN, HOLD
 constexpr int kFormants = 3, kVowels = 5, kStep = 4;
 constexpr float kAt[kVowels][kFormants] = {{800, 1150, 2900}, {400, 1700, 2600}, {350, 2200, 3000}, {450, 800, 2830}, {325, 700, 2530}};    // A E I O U: tenor to alto, Hz
 constexpr float kLoud[kVowels][kFormants] = {{1.0f, 0.55f, 0.22f}, {1.0f, 0.35f, 0.25f}, {1.0f, 0.3f, 0.28f}, {1.0f, 0.45f, 0.12f}, {1.0f, 0.3f, 0.08f}};
-struct Formant { float g, gTo, loud, loudTo, a1, a2, a3, s1, s2; };
+struct Formant { float g, loud, a1, a2, a3, s1, s2; };
 struct State {
-    float sr, phase[kStrings], inc[kStrings], incTo[kStrings], wave[2], pull;
+    float sr, phase[kStrings], inc[kStrings], incTo[kStrings];
     Formant f[kFormants];
-    float vowel, say, open, fall, breath, said, loud, slow, voice, high, bright, last[2];
+    float vowel, say, open, fall, breath, said, loud, voice, high, bright, last[2];
+    Match match;
     uint32_t noise;
-    int32_t wait;
     bool set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "SINGER's state");
-DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.noise = 22222; for (int k = 0; k < kStrings; ++k) s.phase[k] = 0.23f * (float)k; }
+DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.noise = 22222; s.match.start(); for (int k = 0; k < kStrings; ++k) s.phase[k] = 0.23f * (float)k; }
 DBOY_COLD Real real(const int16_t* v, int k) { return k == HOLD ? Real{expo(v[HOLD], 30.0f, 3000.0f), In::Ms} : Real{}; }
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
@@ -74,7 +75,10 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     }
     float inv[kStrings];
     for (int k = 0; k < kStrings; ++k) { s.inc[k] += 0.04f * (s.incTo[k] - s.inc[k]); inv[k] = 1.0f / s.inc[k]; }
-    float pk = 0.0f;
+    const float g0 = s.match.gain;
+    s.match.step(n);
+    const float dg = (s.match.gain - g0) / (float)n;
+    float pk = 0.0f, trim = g0;
     for (int i = 0; i < n; i += kStep) {
         float top = 0.0f, hi = 0.0f;
         for (int j = i; j < i + kStep; ++j) { const float x = 0.5f * (l[j] + r[j]); top = fmaxf(top, fabsf(x)); s.high += 0.15f * (x - s.high); hi = fmaxf(hi, fabsf(x - s.high)); }
@@ -101,15 +105,18 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             }
             s.voice += 2.0f * dv;
             const float side = 0.06f * (w[0] - w[1]);
-            const float ll = (y + side) * s.voice * 0.95f, rr = (y - side) * s.voice * 0.95f;
+            trim += 2.0f * dg;
+            const float v = s.voice * 0.95f;
+            if (j == i) s.match.hear(0.5f * (l[j] + r[j]), y * v);
+            const float ll = (y + side) * v * trim, rr = (y - side) * v * trim;
             pk = fmaxf(pk, fmaxf(fabsf(ll), fabsf(rr)));
             ol[j] = 0.5f * (ll + s.last[0]); or_[j] = 0.5f * (rr + s.last[1]);
             ol[j + 1] = s.last[0] = ll; or_[j + 1] = s.last[1] = rr;
         }
     }
-    return pk + 0.0f * (s.f[0].s1 + s.f[1].s1 + s.f[2].s1 + s.high);
+    return pk + 0.0f * (s.f[0].s1 + s.f[1].s1 + s.f[2].s1 + s.high + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.11f; }
+float cost(const int16_t*) { return 1.13f; }
 void place(void* p, const Place& at) {
     State& s = *(State*)p;
     if (!at.hit) return;

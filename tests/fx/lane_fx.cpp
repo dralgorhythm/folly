@@ -48,6 +48,9 @@ float source(int kind, int i, uint32_t& rng) {
 // its steps, or its clipping, are the effect: corners and new harmonics are no fault there
 bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 
+// a fold makes new harmonics and a choir sings its own: those count for no fault either, but only as far as they are there with nothing moved
+bool rich(const EffectDesc& d) { return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease; }
+
 struct Lane {
     std::unique_ptr<fx::FxAmp[]> amps{new fx::FxAmp[cap::kLaneFx]};
     int8_t holder[cap::kLaneFx];
@@ -58,6 +61,7 @@ struct Lane {
     Settings s = {};
     Song song;
     double at = 0.0;       // samples since PLAY
+    bool hit = false;      // the lane strikes a note in this block
     bool playing = false;  // (then only an effect that plays with the bar hears the difference)
     Lane() {
         for (int i = 0; i < cap::kLaneFx; ++i) { amps[i].prepare(kSr); holder[i] = LaneFxPool::kFreeAmp; }
@@ -72,7 +76,7 @@ struct Lane {
     void lay() { chain.set(s, song); }
     void block(float* l, float* r, bool sounding) {
         pool->step();
-        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing};
+        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing, hit, (uint32_t)at};
         at += kBlock;
         if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
         was = sounding;
@@ -277,6 +281,9 @@ int main(int argc, char** argv) {
                 if (b == 5000) { lane.put(1, nullptr, 0); lane.lay(); }
             });
             printf("     %-7s sharpest corner %.4f, in block %d\n", at(e)->name, h.jump, h.when);
+            float own = 0.0f;
+            for (const EffectDesc* d : {at(e), other}) if (rich(*d)) { Lane still; still.put(0, d, 1000); still.lay(); own = std::max(own, play(still, SINE, 5.0f).jump); }
+            if (own > 0.0f) { printf("     its own, held: %.4f\n", own); if (h.jump < 1.2f * own) continue; }
             if (h.jump > moved) { moved = h.jump; where = at(e)->name; }
         }
         printf("     the worst: %s. A sample dropped from this sine is %.2f\n", where, 0.3f);
@@ -304,23 +311,33 @@ int main(int argc, char** argv) {
                 const EffectDesc& d = *at(e);
                 const std::string name = d.params[MODEL].list[m];
                 if (edgy(d) || name == "LORES") continue;   // steps are what they are for
-                for (int p = kOwn; p < d.nParams; ++p) {
+                for (int p = rich(d) && d.nModels > 1 ? (int)MODEL : (int)kOwn; p < d.nParams; ++p) {
                     const std::string knob = d.params[p].name;
                     if (knob == "TIME" || knob == "DELAY" || knob == "SIZE") continue;   // two slide like tape; one dips on purpose
-                    Lane lane;
-                    lane.put(0, &d, 1000);
-                    lane.s.rec[0].v[MODEL] = (int16_t)m;
-                    lane.lay();
-                    std::vector<float> out;
-                    uint32_t rng = 7;
-                    for (int b = 0; b < 2800; ++b) {
-                        if (b >= 1400 && b % 100 == 0) { lane.s.rec[0].v[p] = b % 200 ? d.params[p].hi : d.params[p].lo; lane.lay(); }
-                        float l[kBlock], r[kBlock];
-                        for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
-                        lane.block(l, r, true);
-                        out.insert(out.end(), l, l + kBlock);
+                    const auto run = [&](int held) {   // -1: thrown
+                        Lane lane;
+                        lane.put(0, &d, 1000);
+                        lane.s.rec[0].v[MODEL] = (int16_t)m;
+                        if (held >= 0) lane.s.rec[0].v[p] = (int16_t)held;
+                        lane.lay();
+                        std::vector<float> out;
+                        uint32_t rng = 7;
+                        for (int b = 0; b < 2800; ++b) {
+                            if (held < 0 && b >= 1400 && b % 100 == 0) { lane.s.rec[0].v[p] = b % 200 ? d.params[p].hi : d.params[p].lo; lane.lay(); }
+                            float l[kBlock], r[kBlock];
+                            for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
+                            lane.block(l, r, true);
+                            out.insert(out.end(), l, l + kBlock);
+                        }
+                        return above(out);
+                    };
+                    float a = run(-1);
+                    if (rich(d)) {
+                        float own = -200.0f;
+                        for (int k = 0; k <= 8; ++k) own = std::max(own, run(d.params[p].lo + (d.params[p].hi - d.params[p].lo) * k / 8));   // count-ok: nine places of the knob
+                        printf("     %s %s: %.0f dB, held %.0f\n", name.c_str(), knob.c_str(), a, own);
+                        if (a < own + (p == MODEL ? 8.0f : 2.0f)) continue;   // (halfway to another MODEL is a third sound)
                     }
-                    const float a = above(out);
                     if (a > -60.0f) printf("     %s %s: %.0f dB\n", name.c_str(), knob.c_str(), a);
                     if (a > worst) { worst = a; where = name + " " + knob; }
                 }
@@ -773,16 +790,16 @@ int main(int argc, char** argv) {
             held.put(0, at(e), 1000);
             if (at(e)->id == core::unit::LaneDelay) held.s.rec[0].v[kOwn] = 0;   // TIME, its shortest
             held.lay();
-            float last = 0.0f, before = 0.0f, corner = 0.0f;
+            float last = 0.0f, before = 0.0f, corner = 0.0f, own = 0.0f;   // (own: half a second after)
             for (int b = 0; b < 6000; ++b) {
                 if (b == 1000 || b == 4000) { held.s.rec[0].v[WET] = b == 4000 ? 1000 : 0; held.lay(); }
                 float l[kBlock] = {}, r[kBlock] = {};
                 const bool plays = b < 1200 || b >= 3000;   // silent while the effect falls asleep
                 if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = source(SINE, b * kBlock + i, rng);
                 held.block(l, r, plays);
-                for (float v : l) { if (b > 3500) corner = std::max(corner, std::fabs(v - 2.0f * last + before)); before = last; last = v; }
+                for (float v : l) { const float c = std::fabs(v - 2.0f * last + before); if (b > 4800 && rich(*at(e))) own = std::max(own, c); else if (b > 3500) corner = std::max(corner, c); before = last; last = v; }
             }
-            if (corner > 0.01f) { smooth = false; printf("     %s: a corner of %.3f\n", at(e)->name, corner); }
+            if (corner > std::max(0.01f, 1.2f * own)) { smooth = false; printf("     %s: a corner of %.3f\n", at(e)->name, corner); }
         }
         ok(same, "a lock on a hit that rings on is the same in every bar");
         ok(smooth, "WET opened under a sound that came while the effect slept: no click");
@@ -924,6 +941,57 @@ int main(int argc, char** argv) {
         const bool full = pool->inUse() == cap::kLaneFxRunning;
         for (LaneChain& c : lanes) c.clear();
         ok(sane && full && pool->inUse() == 0, "more effects than there is room for: the rest play dry, and every unit comes back");
+    }
+    if (const EffectDesc* d = find(core::unit::LaneCrease)) {   // a note that starts sets the folds going, however loud it is: UNFOLD right lands folded and smooths, left the other way
+        const auto folded = [&](int unfold, float* soon, float* late) {
+            Lane lane;
+            lane.put(0, d, 1000);
+            lane.s.rec[0].v[kOwn] = 1000; lane.s.rec[0].v[kOwn + 1] = (int16_t)unfold; lane.s.rec[0].v[kOwn + 2] = 300;   // count-ok: FOLD, UNFOLD, TIME (0.12 s)
+            lane.lay();
+            play(lane, SINE, 1.0f, [&](int b) {
+                lane.hit = b == 700;
+                if (b == 720) *soon = lane.chain.level(0, 0);
+                if (b == 1300) *late = lane.chain.level(0, 0);
+            });
+        };
+        float soon[2] = {}, late[2] = {};
+        folded(1000, &soon[0], &late[0]);
+        folded(-1000, &soon[1], &late[1]);
+        printf("     CREASE's folds 15 ms and 0.4 s after an even note's start: %.2f %.2f, UNFOLD left %.2f %.2f\n", soon[0], late[0], soon[1], late[1]);
+        ok(soon[0] > 0.6f && late[0] < 0.1f && soon[1] < 0.35f && late[1] > 0.6f, "CREASE folds with every note that starts, though none is louder than the last");
+    }
+    if (const EffectDesc* d = find(core::unit::LaneSinger)) {
+        Lane lane;
+        lane.put(0, d, 1000);
+        lane.s.rec[0].v[kOwn + 3] = 500;   // count-ok: SAY, a vowel
+        lane.lay();
+        float was = 0.0f;
+        bool said = true;
+        play(lane, PAD, 1.0f, [&](int b) {
+            lane.hit = b % 200 == 100;
+            if (b % 200 == 0) { const float at = lane.chain.level(0, 4); said = said && (b == 0 || std::fabs(at - (was >= 0.79f ? 0.0f : was + 0.2f)) < 0.01f); was = at; }   // count-ok: how far VOWEL is, of five
+        });
+        ok(said, "SINGER says the next vowel with every note that starts");
+    }
+    if (const EffectDesc* d = find(core::unit::LaneLamp)) {   // nothing turned, bent or driven: the two parts come back together as they were
+        float worst = 0.0f;
+        for (const double hz : {60.0, 150.0, 250.0, 420.0, 600.0, 1000.0, 2500.0, 5000.0}) {
+            Lane lane;
+            lane.put(0, d, 1000);
+            for (int i = kOwn; i < d->nParams; ++i) lane.s.rec[0].v[i] = 0;
+            lane.lay();
+            double in = 0, out = 0;
+            for (int b = 0; b < 4000; ++b) {
+                float l[kBlock], r[kBlock], x[kBlock];
+                for (int i = 0; i < kBlock; ++i) x[i] = l[i] = r[i] = (float)(0.05 * std::sin(6.283185307 * hz / kSr * (b * kBlock + i)));
+                lane.block(l, r, true);
+                for (int i = 0; b > 2000 && i < kBlock; ++i) { in += x[i] * x[i]; out += l[i] * l[i]; }
+            }
+            const float up = (float)(10.0 * std::log10(out / in));
+            printf("     LAMP at rest, %4.0f Hz: %+.1f dB\n", hz, up);
+            worst = std::max(worst, std::fabs(up));
+        }
+        ok(worst < 1.0f, "LAMP with its knobs down leaves the sound as it was");
     }
     {   // one block that is not a number: each effect is dropped, and is back on a clean line once the pool has cleared it
         bool well = true;

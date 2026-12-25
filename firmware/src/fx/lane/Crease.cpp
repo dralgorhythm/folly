@@ -1,5 +1,6 @@
 #include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
 // CREASE for one lane: a wavefolder that every hit moves through its folds. The lane's sound is brought to one loudness, bent over FOLD times and given its own
@@ -25,16 +26,16 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[kModels][cap::kPageKnobs] = {{FOLD, UNFOLD, TIME, LEAN, EDGE, KEEP_LOW, TONE, WET}, {FOLD, UNFOLD, TIME, LEAN, EDGE, KEEP_LOW, TONE, WET}};
 constexpr int kStep = 4;
-constexpr float kMostFolds = 8.0f, kQuiet = 0.002f, kHit = 1.35f, kSteep = 0.26f;
+constexpr float kMostFolds = 8.0f, kQuiet = 0.002f, kSteep = 0.26f;
 struct State {
     float sr, fold, unfold, fall, lean, edge, keep, tone, half;
-    float loud, slow, ride, gain, at, low, side, lp, dc, steep, sub, flip, turned, in;
-    int32_t wait;
+    float loud, ride, gain, at, low, side, lp, dc, steep, sub, flip, turned, in;
+    float leanTo, edgeTo, keepTo, toneTo, halfTo;
+    Match match;
     bool up, set;
-    float leanTo, edgeTo, keepTo, toneTo;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "CREASE's state");
-DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.flip = s.turned = 1.0f; s.gain = 0.25f; }
+DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.flip = s.turned = 1.0f; s.gain = 0.25f; s.match.start(); }
 DBOY_COLD Real real(const int16_t* v, int k) {
     switch (k) {
         case TIME: return {expo(v[TIME], 30.0f, 3000.0f), In::Ms};
@@ -52,10 +53,10 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.edgeTo = (float)v[EDGE] * 0.001f;
     s.keepTo = v[KEEP_LOW] == 0 ? 0.0f : corner(real(v, KEEP_LOW).x, s.sr);
     s.toneTo = corner(real(v, TONE).x, s.sr);
-    s.half = v[MODEL] == HALF ? 1.0f : 0.0f;
+    s.halfTo = v[MODEL] == HALF ? 1.0f : 0.0f;
     if (s.set) return;
     s.set = true;
-    s.lean = s.leanTo; s.edge = s.edgeTo; s.keep = s.keepTo; s.tone = s.toneTo;
+    s.half = s.halfTo; s.lean = s.leanTo; s.edge = s.edgeTo; s.keep = s.keepTo; s.tone = s.toneTo;
 }
 inline float round1(float x) { return x - (float)lean::floorInt(x); }
 // Places are in rounds: 0 at 0, up to 1 at a quarter. The sine's and the triangle's antiderivatives
@@ -65,9 +66,14 @@ inline float tri(float q) { const float r = round1(q + 0.25f) - 0.5f; return 1.0
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
     float pk = 0.0f, at = s.at, low = s.low, lp = s.lp, dc = s.dc, sub = s.sub, turned = s.turned, gain = s.gain, in = s.in;
-    s.keep += 0.1f * (s.keepTo - s.keep);
-    s.tone += 0.1f * (s.toneTo - s.tone);
-    const float tone = s.tone, keep = s.keep;
+    float tone = s.tone, keep = s.keep;
+    s.keep += 0.02f * (s.keepTo - s.keep);
+    s.tone += 0.02f * (s.toneTo - s.tone);
+    const float dTone = (s.tone - tone) * (float)kStep / (float)n, dKeep = (s.keep - keep) * (float)kStep / (float)n;
+    const float trim0 = s.match.gain;
+    s.match.step(n);
+    const float dTrim = (s.match.gain - trim0) / (float)n;
+    float trim = trim0;
     float edge = s.edge, soft = 1.0f - edge, overA = soft * overSin(at) + edge * overTri(at);
     for (int i = 0; i < n; i += kStep) {
         constexpr float kEase = 0.012f;
@@ -77,8 +83,11 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             soft = 1.0f - edge;
             overA = soft * overSin(at) + edge * overTri(at);
         }
+        tone += dTone;
+        keep += dKeep;
         const float dLean = kEase * 0.25f * (s.leanTo - s.lean);
         float lean = s.lean;
+        s.half += s.halfTo > s.half ? fminf(0.002f, s.halfTo - s.half) : fmaxf(-0.002f, s.halfTo - s.half);   // (another MODEL: 45 ms)
         s.lean += 4.0f * dLean;
         float top = 0.0f;
         for (int j = i; j < i + kStep; ++j) top = fmaxf(top, fabsf(l[j] + r[j]));
@@ -104,7 +113,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
                 if (sub > 0.04f) { if (!s.up) { s.up = true; s.flip = -s.flip; } }
                 else if (sub < -0.04f) s.up = false;
                 turned += 0.02f * (s.flip - turned);
-                u = 1.6f * fabsf(sub) * turned + 0.4f * u * turned;
+                u += s.half * ((1.6f * fabsf(sub) + 0.4f * u) * turned - u);
             }
             gain += dg;
             loud += dl;
@@ -119,17 +128,19 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             overA = over;
             dc += 0.001f * (y - dc);
             lp += tone * ((y - dc) * loud * 0.8f - lp);
-            const float o = lp + low;
+            trim += dTrim;
+            const float o = lp * trim + low;
             pk = fmaxf(pk, fabsf(o));
+            if (j == i) s.match.hear(0.92f * (x - low), lp);   // (a little under: what it shares with the lane adds up at half WET)
             const float side = 0.5f * (l[j] - r[j]);   // what the ears don't share goes past the fold
             ol[j] = o + side; or_[j] = o - side;
         }
         s.steep = fmaxf(s.steep, steep / (gain + 0.01f));
     }
     s.at = at; s.low = low; s.lp = lp; s.dc = dc; s.sub = sub; s.turned = turned; s.gain = gain; s.in = in;
-    return pk + 0.0f * (s.at + low + lp + dc + sub);
+    return pk + 0.0f * (s.at + low + lp + dc + sub + s.match.in + s.match.out);
 }
-float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.06f : 0.92f; }
+float cost(const int16_t* v) { return v[MODEL] == HALF ? 1.25f : 1.05f; }
 void place(void* p, const Place& at) { if (at.hit) ((State*)p)->ride = 1.0f; }
 float level(const void* p, int k) { return k == 0 ? (((const State*)p)->gain - 0.25f) * (2.0f / kMostFolds) : 0.0f; }
 const Preset kPresets[] = {

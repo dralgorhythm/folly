@@ -46,6 +46,7 @@ struct Rig {
             for (int i = 0; i < kBlock; ++i) l[p][i] = r[p][i] = (mask >> p) & 1u ? 0.2f * std::sin(0.02f * (float)(p + 2) * (float)(at + i)) : 0.0f;
         }
         s->apply(f, bpm);
+        s->setPlace(0.0f, true, kBlock);
         if (s->active()) s->process(pl, pr, gain, mask, ol, orr, kBlock);
         out.insert(out.end(), ol, ol + kBlock);
         at += kBlock;
@@ -146,6 +147,17 @@ int main() {
         a.s->setLane(5, fx::lane::Settings());
         a.play(1, 0.3f);
         ok(dry && (a.s->ampHeld() & 1), "... and the other way round");
+    }
+    {   // a note's start reaches the effects of the lane that struck it, and no other's
+        Rig a;
+        for (int p : {1, 2}) a.put(p, unit::LaneCrease, 1000);
+        a.play(6, 4.0f);
+        const float before = std::max(a.s->lanes().level(1, 0, 0), a.s->lanes().level(2, 0, 0));
+        a.s->struck(1u << 2);
+        a.play(6, 0.001f);
+        a.s->struck(0);
+        a.play(6, 0.02f);
+        ok(before < 0.15f && a.s->lanes().level(1, 0, 0) < 0.15f && a.s->lanes().level(2, 0, 0) > 0.3f, "a note that starts is heard by its own lane's effects");
     }
     {   // the shared REVERB hears the lane with its effect on it
         Rig a;

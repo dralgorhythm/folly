@@ -978,7 +978,7 @@ target_link_libraries(lane_fx_next PRIVATE fw_dsp_float)
 add_test(NAME lane_fx_next COMMAND lane_fx_next)
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
+target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1 DBOY_CREASE=1)   # (CREASE is the one that hears a note start)
 target_compile_options(lane_rack PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_rack PRIVATE fw_dsp_float)
 add_test(NAME lane_rack COMMAND lane_rack)
