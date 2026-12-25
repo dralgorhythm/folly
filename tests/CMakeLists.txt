@@ -744,6 +744,7 @@ add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp 
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
+target_compile_definitions(audio_test PRIVATE DBOY_LANE_NOTES=1)   # what a lane plays, told to its effects (fx/lane/LaneFx.h Place): no player's build asks yet
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
@@ -968,8 +969,8 @@ target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
-add_executable(lane_fx_next fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the two that are not switched on yet (#1612)
-target_compile_definitions(lane_fx_next PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_LAMP=1 DBOY_CREASE=1)
+add_executable(lane_fx_next fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the three that are not switched on yet (#1612)
+target_compile_definitions(lane_fx_next PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_LAMP=1 DBOY_SINGER=1 DBOY_CREASE=1)
 target_compile_options(lane_fx_next PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx_next PRIVATE fw_dsp_float)
 add_test(NAME lane_fx_next COMMAND lane_fx_next)
