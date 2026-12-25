@@ -117,9 +117,9 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
         const float lick = 0.62f + 0.38f * sinf((float)(m.runMs % 6283u) * 0.007f + (float)((k * 5) % 7));
         const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), top = clampi(ys[i] - tall, kHigh, kLow);
         if (ys[i] <= top || ys[i] >= kLow) continue;
-        const int half = (ys[i] - top) / 2 / kStep * kStep;   // a tongue: broad at its foot
-        cv.fill(i - kStep, ys[i] - half, 3 * kStep, half, c, 170);
-        cv.fill(i, top / kStep * kStep, kStep, ys[i] - half - top / kStep * kStep, c, 170);
+        const int half = (ys[i] - top) / 2 / kStep * kStep, foot = ys[i] - half, tip = top / kStep * kStep;   // a tongue: broad at its foot
+        cv.fill(i - kStep, foot, 3 * kStep, half, c, 170);
+        cv.fill(i, tip, kStep, foot - tip, c, 170);
     }
 }
 

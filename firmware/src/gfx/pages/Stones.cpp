@@ -103,22 +103,18 @@ struct Meadow {
         if (b < h && lit.from <= 0.0f) glow(x, y - b, 15, nearest(230.0f * lit.bright));   // where the light has got to
         if (a > 0) glow(x, y - a, 15, nearest(230.0f * lit.bright));
     }
-    Figure figure(const StonesSeen::Stone& s, int rows) const {   // the sheet's, as much of it as stands out
-        const int16_t k = s.shape & 3, h = (int16_t)rows;
-        return shown != Shown::Tune ? Figure{(int16_t)(4 + 22 * k), 4, kBoulderW, h} : slim() ? Figure{(int16_t)(146 + 10 * k), 50, 8, h} : Figure{(int16_t)(4 + 17 * k), 50, 15, h};
-    }
-    Figure alight(const StonesSeen::Stone& s, int rows) const {   // ... full of the lane's light
-        Figure f = figure(s, rows);
-        f.x = (int16_t)(f.x + (shown != Shown::Tune ? 90 : slim() ? 42 : 70));
-        return f;
+    Figure figure(const StonesSeen::Stone& s, int rows, bool lit) const {   // the sheet's, as much of it as stands out; `lit`: full of the lane's light
+        static constexpr struct { int16_t x, each, lit, y, w; } kSheet[] = {{4, 22, 90, 4, kBoulderW}, {146, 10, 42, 50, 8}, {4, 17, 70, 50, 15}};
+        const auto& f = kSheet[shown != Shown::Tune ? 0 : slim() ? 1 : 2];
+        return {(int16_t)(f.x + f.each * (s.shape & 3) + (lit ? f.lit : 0)), f.y, f.w, (int16_t)rows};
     }
     // One stone at its foot, its mark on it, and all of it alight for a moment as it sounds
     void draw(const StonesSeen::Stone& s, int x, int y, int size, float awake, const Lit& lit, float light) const {
         const int px = art::kPx, n = rows(s, size);
         const int16_t k = s.shape & 3;
         const bool tune = shown == Shown::Tune;
-        const Figure fig = figure(s, n);
-        const Figure full = alight(s, n);
+        const Figure fig = figure(s, n, false);
+        const Figure full = figure(s, n, true);
         const int w = (fig.w * size >> 8) * px, tall = (n * size >> 8) * px;
         cv.fill(x - w / 2 + px, y - 4, w + 3 * px, 3 * px, 0x080c10, 150, 4);   // its shadow, away from the moon
         if (light > 0.0f) glow(x, tune ? y - tall + 8 * px : y - tall * 3 / 5, tune ? 57 : tall * 3 / 4, nearest(190.0f * light));
@@ -143,7 +139,7 @@ struct Meadow {
         const float awake = next < 0 ? scenes::between(0.6f, 0.3f, seen.shine) : kAwake[order < 3 ? order : 3];
         if (twin) {
             const float h = (float)(p.y - top(s));
-            if (shown == Shown::Tune) { const int z = size(s, 1.0f); stand(alight(s, rows(s, z)), p.x, p.y - nearest(100.0f * stray), lane, kWhite, z, twin / 2); }   // its ghost rises off it
+            if (shown == Shown::Tune) { const int z = size(s, 1.0f); stand(figure(s, rows(s, z), true), p.x, p.y - nearest(100.0f * stray), lane, kWhite, z, twin / 2); }   // its ghost rises off it
             else {
                 const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
                 cv.fill(t.x - 4, t.y - nearest(h * (0.15f + 0.7f * stray)), 9, nearest(h * (0.15f + 0.7f * stray)), lane, twin, 3);

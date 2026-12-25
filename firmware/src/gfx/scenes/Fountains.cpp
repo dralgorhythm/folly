@@ -96,8 +96,8 @@ void row(Canvas& cv, const Row& r, const Moves& moves) {
     }
     // the part a knob moves: its valves are open
     if (r.turned < 0) return;
-    const int low = theatre::columnOf(theatre::kLowHz), high = theatre::columnOf(theatre::kHighHz), x0 = r.turned == 0 ? kLeft : r.turned == 1 ? low : high, x1 = r.turned == 0 ? low : r.turned == 1 ? high : kRight;
-    cv.fill(x0 * kPx, base * kPx, (x1 - x0) * kPx, 2 * kPx, kBrass);
+    const int edges[] = {kLeft, theatre::columnOf(theatre::kLowHz), theatre::columnOf(theatre::kHighHz), kRight}, *const x = edges + r.turned;
+    cv.fill(x[0] * kPx, base * kPx, (x[1] - x[0]) * kPx, 2 * kPx, kBrass);
 }
 
 }  // namespace
