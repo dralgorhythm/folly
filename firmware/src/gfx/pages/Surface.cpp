@@ -86,7 +86,7 @@ void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha
         for (int i = 0; i < n; ++i) from[i] = ys[i];
         for (int k = 0; k < 3; ++k) {   // count-ok: the falls
             for (int i = 0; i < n; ++i) {
-                const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 2 + 5 * k) & 15] * 2 * kStep;
+                const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 5 + i / 80 * 5 + 5 * k) & 15] * kStep;
                 foot[i] = (int16_t)(y > floor_ ? floor_ : y < from[i] ? from[i] : y);
             }
             cv.columns(left, from, foot, pick, n, fill, fill, kStep, alpha * (3 - k) / 3 + 12 * (2 - k));
@@ -113,10 +113,13 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
     if (drive <= 0.0f) return;
     const float flare = 0.5f + 0.5f * m.heard;   // taller where a hit is
     const int16_t* const ys = gColumns.a;
-    for (int i = left + 7, k = 0; i < kWidth; i += every, ++k) {
+    for (int i = left + 2 * kStep, k = 0; i < kWidth; i += every, ++k) {
         const float lick = 0.62f + 0.38f * sinf((float)(m.runMs % 6283u) * 0.007f + (float)((k * 5) % 7));
         const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), top = clampi(ys[i] - tall, kHigh, kLow);
-        if (ys[i] > top && ys[i] < kLow) cv.fill(i - 2, top, 5, ys[i] - top, c, 170, 2);
+        if (ys[i] <= top || ys[i] >= kLow) continue;
+        const int half = (ys[i] - top) / 2 / kStep * kStep, foot = ys[i] - half, tip = top / kStep * kStep;   // a tongue: broad at its foot
+        cv.fill(i - kStep, foot, 3 * kStep, half, c, 170);
+        cv.fill(i, tip, kStep, foot - tip, c, 170);
     }
 }
 
