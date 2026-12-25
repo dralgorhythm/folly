@@ -7382,6 +7382,55 @@ static void testSourceChoice() {
         r.turn(0, 1);
         ok(h.source == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
     }
+    {   // the review's findings (PR 1917): the first click is part of the visit; a lane written by anything else ends it; another knob finds
+        // the page the SOURCE knob was left on; a phrase the lane had before waits for its bar too
+        Rig r;
+        r.home();
+        Ground& g = r.pj->grounds[r.tp.pat];
+        LaneHead& h = g.lanes[0];
+        h.source = SRC_STEPS;
+        const LaneHead own = h;
+        r.key(Key::Osc2);
+        r.turn(0, 1);
+        ok(h.source == SRC_EUCLID, "one click, and the hand rests: EUCLID");
+        r.sv.now += 3000; r.ui->tick();
+        r.turn(0, -1);
+        ok(same(h, own), "one click back");
+        r.key(Key::SongK);
+        ok(same(h, own), "UNDO after a visit that ended where it began leaves the lane there: source " + std::to_string(h.source));
+        r.key(Key::Lane); r.key(Key::Osc2);
+        r.turn(0, 5);
+        r.sv.now += 3000; r.ui->tick();
+        r.ui->turn(1, 1);   // KIND
+        r.sv.now += 3000; r.ui->tick();
+        r.key(Key::SongK);
+        ok(same(h, own), "one click to PHRASE, then KIND: one UNDO takes both: source " + std::to_string(h.source));
+        // somebody else writes the lane between two turns of one stay on the page
+        r.key(Key::Lane); r.key(Key::Osc2);
+        r.turn(0, 1); r.turn(0, -1);
+        h.len = 32;   // (as LENGTH on HOME, a load or UNDO would)
+        r.ui->tick();
+        r.turn(0, 1); r.turn(0, -1);
+        ok(h.source == SRC_STEPS && h.len == 32, "what the choice kept of a lane that was written since is let go: LENGTH " + std::to_string(h.len));
+        h = own;
+        r.ui->tick();
+        // another knob before the hand has rested
+        const int hits = h.euK;
+        for (int k = 0; k < 5; ++k) r.ui->turn(0, 1);
+        r.ui->turn(1, 1);
+        ok(h.source == SRC_PHRASE && h.euK == hits, "SOURCE to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.source));
+        // a phrase the lane already names
+        const uint16_t named = h.phrase;
+        r.turn(0, -5);
+        r.key(Key::Lane);
+        h.phrase = named;   // (a lane that played a phrase once, as a song loads it)
+        r.key(Key::Osc2);
+        ok(h.source == SRC_STEPS && phraseAt(*r.pj, h.phrase), "(on STEPS, a phrase still named)");
+        r.key(Key::Play);
+        r.run(40);
+        r.turn(0, 5);
+        ok(h.source == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase the lane had before waits for its bar line too");
+    }
     {   // a World's stop by its own name
         Rig r;
         r.home();

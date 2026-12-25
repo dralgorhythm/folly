@@ -33,6 +33,7 @@ class SourceMode final : public ModeController {
     // SOURCE, KIND and PHRASE turned one after the other are one choice: one step of UNDO, and a source passed on the way never plays the lane
     uint32_t visit(const Bind& b) const override { return b.id == Src || b.id == Kind || b.id == Pick ? pick_.visit() : 0; }
     void rest() override;
+    void before(int enc);   // a knob of this page is about to turn
     void settle();   // each pass, before every input: SOURCE lands once the hand rests, and a choice ends where its lane, Ground or page is left
     // The lane has taken a phrase that the song has not reached yet (it starts on the bar line): what it plays is still what was there
     bool waitsForBar(int lane) const { return waitLane_ == lane; }
@@ -55,13 +56,16 @@ class SourceMode final : public ModeController {
    private:
     void keepSteps();           // the lane's own steps as a phrase of this project
     void take(int bankIndex);   // the lane plays the bank's phrase `bankIndex` (kept in the project), from the next bar line
+    void open();                // a choice begins, from the lane as it is
+    bool turned(const Bind& b, int d);   // apply's own work
     void landOn(int place);     // the lane's source becomes `place`, new to it in this choice
     void waitFor(int lane);     // lane's phrase starts on the next bar line
     int shown(const LaneHead& h) const { return pick_.on() ? pick_.at(sourcePlace(h)) : sourcePlace(h); }   // where the knob is: ahead of the lane until it lands
     static constexpr int kMostPlaces = 5;   // SOURCE's places after the first (the cpp's own list checks it)
     Panel& p_;
     Picker<LaneHead, kMostPlaces> pick_;   // each source the choice has been through, as the lane was on it: going back gives all of it back, its length too
-    int8_t pickLane_ = -1, pickGround_ = -1, pickAt_ = -1;   // whose choice it is, and where it last landed (UNDO moves the lane from there)
+    int8_t pickLane_ = -1, pickGround_ = -1;   // whose choice it is
+    LaneHead last_{};           // that lane as the choice last left it: any other is somebody else's writing, and the choice is over
     int8_t waitLane_ = -1;      // the lane whose phrase waits for the bar, -1: none
     int16_t waitStep_ = 0;      // the playhead as last seen since it was taken
     uint8_t face_ = SOURCE;

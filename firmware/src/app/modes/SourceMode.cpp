@@ -106,7 +106,7 @@ void SourceMode::landOn(int to) {
                 const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
                 const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
                 take(first < 0 ? 0 : first);
-            }
+            } else waitFor(p_.ps.sel);   // (the phrase it had: that too starts on the bar line)
             break;
         default: h.source = SRC_STEPS; break;
     }
@@ -130,7 +130,7 @@ void SourceMode::rest() {
     } else {
         landOn(to);
     }
-    pickAt_ = (int8_t)to;
+    last_ = h;
     p_.undoing().more();
 }
 
@@ -141,10 +141,33 @@ void SourceMode::settle() {
         if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waitLane_ = -1;
         else waitStep_ = at;
     }
-    if (!pick_.on()) return;
-    const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat, here = p_.ps.mode == Mode::Source;
-    if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // (a page key let go at once still gets what the knob was turned to)
-    if (!same || !here || (!pick_.turning() && sourcePlace(p_.lane()) != pickAt_)) pick_.end();   // (UNDO took the lane elsewhere: the next turn is a new choice)
+    const bool here = p_.ps.mode == Mode::Source;
+    if (pick_.on()) {
+        const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat;
+        if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // (a page key let go at once still gets what the knob was turned to)
+        // Something else has written the lane (UNDO, REDO, a load, a key): what the choice kept is of a lane that is no more
+        if (!same || !here || memcmp(&p_.lane(), &last_, sizeof last_)) pick_.end();
+    }
+    if (here && !pick_.on()) open();   // on its page the choice is open before the first click, which is part of it (one UNDO)
+}
+
+void SourceMode::open() {
+    const LaneHead& h = p_.lane();
+    pick_.begin(sourcePlace(h), h);
+    pickLane_ = (int8_t)p_.ps.sel;
+    pickGround_ = (int8_t)p_.transport().pat;
+    last_ = h;
+}
+
+// A knob is about to turn, before the page's bindings are read for it: the choice is open, and a knob that is not SOURCE's finds the page
+// of the source the knob was left on (KIND, not the HITS that stood there a moment ago)
+void SourceMode::before(int enc) {
+    settle();
+    if (!pick_.turning()) return;
+    Bind b[8];   // count-ok: bindings' signature
+    for (Bind& k : b) k = Bind();
+    bindings(b);
+    if (b[enc].id != Src) rest();
 }
 
 // Nine dots + three bars: the lane's own steps become a phrase of this project, one more on the PHRASE knob of every lane. The lane plays on as it
@@ -337,18 +360,20 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 }
 
 bool SourceMode::apply(const Bind& bd, int d) {
+    if (!pick_.on()) open();
     if (bd.id != Src) rest();   // (KIND and PHRASE turn the phrase of the source the knob was left on)
-    if (!visit(bd) && bd.id != Src) pick_.end();   // another knob: the choice is made
+    const bool chooses = visit(bd) != 0;
+    const bool took = turned(bd, d);
+    if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // (KIND, PHRASE: the choice's own writing)
+    else pick_.end();   // another knob: the choice is made
+    return took;
+}
+
+bool SourceMode::turned(const Bind& bd, int d) {
     LaneHead& h = p_.lane();
     const int sg = d > 0 ? 1 : -1;
     switch (bd.id) {
         case Src: {   // the name moves with every click; the lane takes it once the hand rests (rest)
-            if (!pick_.on()) {
-                pick_.begin(sourcePlace(h), h);
-                pickLane_ = (int8_t)p_.ps.sel;
-                pickGround_ = (int8_t)p_.transport().pat;
-                pickAt_ = (int8_t)sourcePlace(h);
-            }
             pick_.turn(clampi(shown(h) + sg, 0, kPlaces - 1), p_.clock().nowMs());
             return true;
         }

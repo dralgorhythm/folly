@@ -576,6 +576,7 @@ void Ui::turn(int enc, int detents) {
     deleteAsked_ = -1;
     letAskGo();
     toasts_.pressed();
+    if (ps.mode == Mode::Source) sourceMode_.before(enc);   // (its choice is open from the first click, and lands before another knob's bindings are read)
     Bind b[8];
     bindings(b);
     if (!stepMode_.reach(b[enc])) return;
