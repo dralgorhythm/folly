@@ -64,9 +64,9 @@ void mound(gfx::Canvas& c, int r, int col, int h8, uint32_t light, int lit, int 
     c.curve(x0, ys, n, A::kPx, kEdge, y, body, 255);
     c.fill(x0, y, n, A::kPx, kEdge);
     for (int i = 0; i < n; ++i) ys[i] = (int16_t)(ys[i] + 2);
-    constexpr int kOver = 72;   // the light goes round a heap while the sun passes over it, this far to either side
-    const int in = h > 1 ? 2 * A::kPx : A::kPx, past = sunX - (x0 + half), way = past < -kOver ? 0 : past > kOver ? 2 * kOver : past + kOver;
-    const int from = in + A::snap((half - in) * way / (2 * kOver));
+    constexpr int kOver = 36;   // while the sun is this near over a heap, its light lies on the middle: left, middle, right
+    const int in = h > 1 ? 2 * A::kPx : A::kPx, past = sunX - (x0 + half), way = past < -kOver ? 0 : past > kOver ? 2 : 1;
+    const int from = in + A::snap((half - in) * way / 2);
     c.curve(x0 + from, ys + from, half - in, 1, top, y - (h > 1 ? A::kPx : 0), top, 255);
 }
 

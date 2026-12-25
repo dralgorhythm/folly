@@ -94,18 +94,9 @@ void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     }
 }
 
-// What stands by a flash catches it: the painting's reeds and strands round (x, y), again in warmer colours, fading with it.
-gfx::Backdrop gLit[cap::kWorldChannels];   // (each is drawn after this has returned)
-void catchLight(gfx::Canvas& c, const gfx::Backdrop& still, int i, int x, int y, int flash, uint32_t light) {
-    constexpr int kOut = 14, kAcross = 2 * kOut + 1;   // art px
-    const int ax = x / A::kPx - kOut, ay = y / A::kPx - kOut;
-    static constexpr struct { uint8_t at; uint32_t c; } kInk[] = {{0, 0x080810}, {9, 0x3a593a}, {12, 0x7b9a5a}};   // the painting's own: strands and edges, reeds in the dark, reeds
-    gfx::Backdrop& b = gLit[i];
-    b = still;
-    for (const auto& k : kInk) b.pal[k.at] = gfx::rgb565(gfx::mix(light, k.c, 40 * flash));
-    b.hash ^= (uint32_t)(i * kFlashSteps + flash) * 0x01000193u ^ light;
-    c.picture(ax * A::kPx, ay * A::kPx, kAcross, kAcross, b, ax, ay, A::kPx);
-}
+// The painting's strands and reeds beside each home that lie in tiles its glow already draws: a flash lights them, and they fade with it.
+constexpr struct { uint8_t fly, x, y, h; } kReeds[] = {   // art px
+    {1, 71, 100, 12}, {1, 67, 104, 13}, {1, 69, 112, 5}, {2, 120, 106, 6}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
 
 // The moon: its phase is the cycle's place (new at CYCLE, full at the turn), a lit side over a dark disc, a pixel moon on the backdrop's halo.
 void moon(gfx::Canvas& c, uint16_t cycle) {
@@ -128,20 +119,6 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const int awake = in.rest < kRestTicks ? kRestTicks - in.rest : 0;   // after STOP the last flash dies down, and the glows with it
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     moon(c, in.cycle);
-    for (int k = 0; k < 2 * n; ++k) {   // what the flashes light first, then the flies over it
-        const int i = k % n;
-        int x, y;
-        whereIs(s, i, x, y);
-        const int since = s.lastFlash[i] + in.rest, flash = since < (int)kFlashTicks ? kFlashSteps - since * kFlashSteps / (int)kFlashTicks : 0;
-        if (k < n) {
-            if (flash && i % 7 && in.still) catchLight(c, *in.still, i, x, y, flash, in.lane[i] ? in.lane[i] : kMid);   // (the first and the last hang by the tall pines, which stay dark)
-            continue;
-        }
-        const int swell = ((int)(s.phase[i] >> 24) * kSwellSteps >> 8) * awake / kRestTicks;
-        cluster(c, i, x, y, swell, flash, in.lane[i]);
-        if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
-        else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);
-    }
     if (in.knobs[kCoupling] > 20) {   // the threads: bright while the swarm is pulling together
         const uint32_t col = in.readings[0] >= 0x8000 ? 0xf0e078 : 0x8a8a48;
         for (const auto& p : kPairs)
@@ -160,6 +137,17 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         if (in.channel >= n) { x = kHome[in.channel][0]; y = kHome[in.channel][1]; }
         static constexpr int8_t kRing[16][2] = {{42, 0}, {39, 16}, {30, 30}, {16, 39}, {0, 42}, {-16, 39}, {-30, 30}, {-39, 16}, {-42, 0}, {-39, -16}, {-30, -30}, {-16, -39}, {0, -42}, {16, -39}, {30, -30}, {39, -16}};
         for (const auto& d : kRing) c.fill(A::snap(x + d[0]) - A::kPx, A::snap(y + d[1]), 3 * A::kPx, 2 * A::kPx, mineIn(in), 230);
+    }
+    for (int i = 0; i < n; ++i) {
+        int x, y;
+        whereIs(s, i, x, y);
+        const int since = s.lastFlash[i] + in.rest, flash = since < (int)kFlashTicks ? kFlashSteps - since * kFlashSteps / (int)kFlashTicks : 0;
+        const int swell = ((int)(s.phase[i] >> 24) * kSwellSteps >> 8) * awake / kRestTicks;
+        for (const auto& r : kReeds)
+            if (r.fly == i && s.here[i] >= kArrive) c.fill(r.x * A::kPx, r.y * A::kPx, A::kPx, r.h * A::kPx, in.lane[i] ? in.lane[i] : kMid, 50 * flash);
+        cluster(c, i, x, y, swell, flash, in.lane[i]);
+        if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
+        else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);
     }
 }
 
