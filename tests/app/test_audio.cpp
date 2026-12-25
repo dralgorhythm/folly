@@ -2384,7 +2384,7 @@ static void testSlotNotes(SampleLib* lib) {
         item.root = (uint8_t)root;
         smp.role = (uint8_t)role;
         midiIn((uint8_t)midi::Type::NoteOn, 12, key, 100);
-        r.run(40);
+        r.run(100);
         return (int)n[0];
     };
     int drum = 1;
