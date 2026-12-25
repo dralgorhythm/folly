@@ -1,8 +1,8 @@
 # The knock (#1155)
 
-**Waits for:** K15, #1155
+**Waits for:** #1206 (by hand; holds nothing)
 
-**So far:** BY HAND ONLY: the numbers of card 14 pass (0 late with the page open over a song, 602 pictures in 20 s, 26 ms at most). The step by hand was not played: K15's sheet has it near the top
+**So far:** the numbers of card 14 pass (0 late with the page open over a song, 602 pictures in 20 s, 26 ms at most). The step by hand was walked on the host, not on the board
 
 **Check:** By hand, 3 min: INFO, then the right arrow twice, with the song stopped. Listen for three knocks, then knock back on the lane keys: a slow rhythm, a fast one, all ten keys at once. Knock again while it answers. PLAY in the middle of an answer; STOP. Leave the page in the middle of an answer
 

@@ -1,14 +1,14 @@
 # SWITCHYARD, the World lanes ride (#1612) *staged* `DBOY_RIDE`
 
-**Waits for:** K15, #1674
+**Waits for:** K15 (its log)
 
-**So far:** the numbers of card 14 pass (0 late; VENDING MACHINE 41 to 44 of a block on average with the depot, 40 without; peaks 85 at most, RUSH HOUR 94). RUSH HOUR, DOORS HELD was not reached (#1750 mends the run), and nobody has said how the doors feel
+**So far:** the numbers of card 14 pass (0 late; VENDING MACHINE 41 to 44 of a block on average with the depot, 40 without; peaks 85 at most, RUSH HOUR 94). RUSH HOUR, DOORS HELD was not reached (#1750 mends the run), and a listener heard nothing wrong with it
 
 **What it is:** a World with no hits of its own (`worlds/Switchyard.cpp`): the lanes that are ABOARD play their own two bars in its order. Every tram is a beat, and two that swap doors swap in the music. ABOARD is a knob on its page, and three bars, as the World is picked, puts every drum lane on. While it plays with its page open, lane keys 1 to 8 are its doors: a door held keeps its tram coming, in pieces of CUT. Key 9 swaps two, the two that are held if two are; key 10 sends everyone home. With nine dots held the ten are lanes again
 
 **Its set:** two Starters on kits of their own wait in `content/staged/ride` (`tools/staged_content.py`): WRONG STOP on SLEEPER CAR, a slow one in BELFRY whose drums never come home (NIGHT LINE), and DEPOT CAT on TROLLEY BELL. A build with the option on has DEPOT CAT as PROJECTS' last of RINK: every drum lane, a whole break in SYNC and a plucked line are aboard from the first bar, the bass, the organ and the chimes stay at home. The card needs `tools/make_sd_content.py DIR --ride` for the kits. When the option goes on for good they move to the content files, and `content/data/owed_sets.txt` loses its line
 
-**Check:** the run `new world gov` against `vending gov` and RUSH HOUR in `songs`; its parts DOORS HELD have CUT at 1/32, two doors held and a third in and out, FILL over the last ten seconds. Then a build with the option on, and its card made with `make_sd_content.py --ride` for its two pictures. By hand, on VENDING MACHINE and RUSH HOUR: WORLD, SWITCHYARD, three bars, PLAY.
+**Check:** the run `new world gov` against `vending gov` and RUSH HOUR in `songs`; its parts DOORS HELD have CUT at 1/32, two doors held and a third in and out, FILL over the last ten seconds. Then a build with the option on, and its card made with `make_sd_content.py --ride` for its two pictures. By hand, when somebody can (#1206), on VENDING MACHINE and RUSH HOUR: WORLD, SWITCHYARD, three bars, PLAY.
 1. Hold a door for a bar and let go, at CUT 1 BEAT and at 1/32. Then a second door while the first is down
 2. Tap a door on the beat, a little before it and a little after it, at the song's own pace and at 160 BPM
 3. SWAP with nothing held, SWAP with two doors held, HOME

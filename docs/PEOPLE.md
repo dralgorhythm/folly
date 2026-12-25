@@ -12,7 +12,7 @@ Each has an outline nobody else has, that you can tell filled in with one colour
 | **You** | a drop: all coat, short legs, a mop on top | dark mop, mustard coat, teal scarf (Fern's harness is the same teal) | curious, never quite still: up on your toes, heels dug in, a hand on Fern | the knock page, the beach, the boat |
 | **The smith** | a boulder with two great arms | a kerchief in the lane's colour, dark curls, blue sleeves, a dark apron, big pale mitts | minds her work: shuts her eyes at each blow, then rests the hammer on her shoulder | AMP |
 | **The cellist** | a long bend | a silver cloud of hair, a teal jumper, a plum skirt | lost in it: eyes shut, leaning with the bow | BOW |
-| **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: the coat hangs still, about once in eight seconds the lantern goes up, is held, and comes down | DELAY |
+| **The keeper** | a post | a long green coat, a white beard like a wave, a lantern held out | patient: the coat hangs still, about once in eight seconds a hit has the lantern go up, be held, and come down; with nothing played it hangs low | DELAY |
 | **The postie** | a ball on two boots | a red coat, a blue cap, straw hair, a bag as large as the coat | always on the round: walks the treble's path to the tower and home, and waves at either end. In the village by hand, as tall as a cottage's wall and in its colours (`tools/art/world_pets.py`) | RINGING |
 
 You are seen from behind or turned away: a cheek and a nose at most, never an eye or a mouth. Where Fern goes with a person, that person is you. A
@@ -45,6 +45,9 @@ says which where the nearest is wrong.
 - **Quick there, slow back.** A blow is one falling picture and then held for two; the way back starts fast and slows toward the top. No movement is a jump between two poses: a pose
   is worked out from a number, so paint as many between as the sheet has room for, and let the scene ease that number, not count pictures.
 - **An interrupted movement goes on from where it is.** A quick next hit finds the hammer half way up, so on fast hits she taps.
+- **An arm that follows something live** (a bow, a string, a pipe) is drawn live by the painter's own rule: the shoulder fixed to the trunk, the elbow found
+  from the hand, the same lamp and tones (`gfx/scenes/NextDoor.cpp`). Painted poses are for people who hold still, step, or swing through a set way of
+  their own, like the smith.
 - **Waiting is alive.** They breathe, a pixel and slowly, and after a while do one small thing of their own. By the time sounded, never by the hits.
 
 ## Before anyone is shown

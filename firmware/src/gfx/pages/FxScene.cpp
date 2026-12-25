@@ -32,7 +32,7 @@ static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each re
 // ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit, and a boat is an echo: always the same one again, each smaller and further out, and its sail lights up as it sounds. TIME is how far apart they sail,
 // FEEDBACK how many come, RETURN how large the first is. SPREAD pulls what the water mirrors out of line, and with PINGPONG every other one sails the other way in a
 // row of its own. TONE is the daylight: low, the lake lies dark and the boats go into the dusk, the far ones first; MOD sets water and boats rocking, HPF is the
-// mist that lies on the water. On our side the keeper holds up a lantern at every hit. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
+// mist that lies on the water. On our side the keeper holds up a lantern to a boat that sets out, now and then. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
 constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kGlowing = {243, 1, 17, 17};
 constexpr Figure kKeeper = {104, 72, 29, 51}, kLanding = {104, 125, 56, 17};
 constexpr struct { int8_t x, y; } kHeld[] = {{25, 38}, {25, 34}, {26, 31}, {26, 27}, {26, 24}, {26, 20}, {26, 16}};   // the keeper's lantern, low to high: one window beside the other
@@ -131,7 +131,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);   // the lamp itself
-    // the keeper, on the end of a landing. An old man takes his time: one slow act in three (Moves::slow) the lantern goes up, is held, and comes down
+    // the keeper, on the end of a landing. An old man takes his time: at one hit in many (every third slow act, Moves::slow) the lantern goes up, is held, and comes down; with nothing played it hangs low
     constexpr int kStandX = 14 * kPx, kStandY = 99 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
     constexpr float kRaised = 1000.0f, kLowers = 1500.0f;   // ms
     const float act = f.moves.slow.n % 3 == 1 ? (float)f.moves.slow.ms : (float)Moves::kSlowMs;
