@@ -35,7 +35,9 @@
 #include "app/Harmony.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
+#include "engines/Bow.h"
 #include "engines/Drum.h"
+#include "engines/Fm.h"
 #include "engines/Prism.h"
 #include "app/OldSynth.h"
 #include "app/ProjectFile.h"
@@ -1073,10 +1075,10 @@ static void testSampler() {
     // instrument switch
     r.tap(7); r.key(Key::PartK); r.turn(3, -1);
     ok(partEd(*r.pj, 7).type == PT_SAMPLER && has(r.toast(), GLYPH_KNOB " + TURN CHANGES TYPE"), "INSTRUMENT needs the knob key");
-    r.farTurn(3, -1);
-    ok(r.pj->sounds[7].engine == core::unit::Prism && r.val(0) == "ALL" && r.ui->browseCount() > 0 && r.val(3) == "SYNTH", "INSTRUMENT turns the lane's sound into a PRISM");
+    r.farTurn(3, 1);
+    ok(r.pj->sounds[7].engine == core::unit::Prism && r.val(0) == "ALL" && r.ui->browseCount() > 0 && r.val(3) == "PRISM", "TYPE turns the lane's sound into a PRISM");
     r.key(Key::Flt1); ok(r.ui->page() == enginePage("OSC"), "and EXCITE now opens the oscillator face");
-    r.home(); r.key(Key::PartK); r.farTurn(3, 1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
+    r.home(); r.key(Key::PartK); r.farTurn(3, -1); ok(partEd(*r.pj, 7).type == PT_SAMPLER, "and back"); r.home();
     // copy/paste: the rhythm and steps, never the sound (a lane owns its sound)
     r.tap(7); const int st8 = r.lane(8).smpParam(PG_SMP, 1); r.lane(7).smpParam(PG_SMP, 1) = 33; r.lane(7).st[5].ov = 1; r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
@@ -2956,13 +2958,13 @@ static void testReviewFindings() {
     }
     {   // a part made a CATHODE keeps at most 5 voices, undo gives 8 back
         Rig r;
-        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::PartK); r.farTurn(3, -1);
+        partEd(*r.pj, 7).voices = 8; r.tap(7); r.key(Key::PartK); r.farTurn(3, 1);
         ok(partEd(*r.pj, 7).type == PT_CATHODE && partEd(*r.pj, 7).voices == 5, "sampler with 8 voices made a CATHODE: 5 voices");
         r.key(Key::SongK); ok(partEd(*r.pj, 7).type == PT_SAMPLER && partEd(*r.pj, 7).voices == 8, "undo: a sampler with 8 again");
     }
     {   // the long toast is not cut
         Rig r;
-        r.tap(6); r.key(Key::PartK); r.farTurn(3, 1);
+        r.tap(6); r.key(Key::PartK); r.farTurn(3, -1);
         ok(r.toast() == "LANE 7 NOW SAMPLER", "the full toast: " + r.toast());
     }
     {   // the degrade toast
@@ -4063,7 +4065,7 @@ static void testSlices() {
     {   // the other lanes: a table for a file of another length is cut again without taking the undo with it
         Rig r;
         r.tap(0);
-        static_cast<Panel&>(*r.ui).switchEngine(8, true);
+        static_cast<Panel&>(*r.ui).switchEngine(8, core::unit::Sampler);
         auto l = r.lane(8);
         l.smpParam(PG_SLC, SLC_MODE) = SLICE_SYNC;
         l.smpParam(PG_SLC, SLC_GRID) = 1;
@@ -4089,10 +4091,10 @@ static void testSlices() {
         for (int i = 0; i < want; ++i) if (r.lib->items[i].role == role) want = i;
         so.role = role;
         so.trim = 77;
-        static_cast<Panel&>(*r.ui).switchEngine(8, true);
+        static_cast<Panel&>(*r.ui).switchEngine(8, core::unit::Sampler);
         ok(r.lane(8).sample() == want && so.trim != 77, "a new sampler lane plays the first sample of its role, at a start level");
         so.trim = 77;
-        static_cast<Panel&>(*r.ui).switchEngine(8, false);
+        static_cast<Panel&>(*r.ui).switchEngine(8, core::unit::Prism);
         Sound bare;
         makeSound(bare, core::unit::Prism, engines::paramsOf);
         ok(so.engine == core::unit::Prism && so.trim < 0 && memcmp(so.params, bare.params, sizeof so.params) != 0, "and a new synth lane PRISM's start");
@@ -4957,25 +4959,188 @@ static void testRecordFixes() {
     }
 }
 
+static constexpr int kTypes = 8;   // TYPE's stops after SAMPLER: clicks enough to be at the end from anywhere
+
+// TYPE with the knob key held: every engine, on a start that suits the lane, and the way back
+static void testTypes() {
+    const auto pass = [](Rig& r, int ms) { for (int t = 0; t < ms; t += 10) { r.sv.now += 10; r.ui->tick(); } };
+    const auto same = [](const Project& a, const Project& b) { return !memcmp(&a, &b, sizeof(Project)); };
+    constexpr int kLane = 4;
+    const auto open = [&](Rig& r) {
+        r.memory(); r.turn(4, kEmptyRow - r.ui->slot()); r.okLoad();
+        r.tap(kLane);
+        Sound& so = r.pj->sounds[kLane];
+        Sound own;
+        enginePreset(own, core::unit::Fm, "BASS");
+        so.engine = own.engine;
+        memcpy(so.params, own.params, sizeof so.params);
+        so.trim = -35;
+        so.colour[engines::colour::FILTER] = -220;
+        so.voices = 3;
+        for (int g : {0, 0, 5}) for (int i = 0; i < 4; ++i) { Ground& at = r.pj->grounds[g]; at.steps[stepPos(kLane, i)].flags |= kStepOn; setLock(at, stepPos(kLane, i), (uint8_t)(i + 1), (int16_t)(100 + i)); }
+        setLock(r.pj->grounds[0], stepPos(kLane, 0), kLockColour, 300);
+        setLock(r.pj->grounds[0], stepPos(kLane - 1, 0), 2, 300);
+        markLocks(r.pj->grounds[0], kLane);
+        r.key(Key::PartK);
+        pass(r, 1000);
+    };
+    {
+        bool all = true;
+        int synths = 0;
+        for (int i = 0; i < engines::count(); ++i) {
+            bool on = false;
+            for (int k = 0; k < presetEngineCount(); ++k) on |= presetEngineAt(k) == engines::at(i)->id;
+            all &= on;
+            ++synths;
+        }
+        ok(all && synths == presetEngineCount() && synths == kTypes, "TYPE has every engine there is");
+        for (int k = 0; k < presetEngineCount(); ++k)
+            for (int role = 0; role < kRoleCount; ++role) {
+                int16_t v[cap::kSoundParams], trim = 0, loud = 0;
+                ok(engineStart(presetEngineAt(k), (uint8_t)role, v, trim, loud) && trim < 60 && loud > 0, (std::string("a start for ") + engineName(presetEngineAt(k))).c_str());
+                const UnitId e = presetEngineAt(k);
+                ok(e != core::unit::Fm || v[engines::fm::CHORD] == engines::fm::kOff, "FM starts on one note: the lane may play chords");
+                ok(e != core::unit::Bow || role != (int)Role::Bass || !v[engines::bow::TUNE], "a BOW bass starts at its ROOT");
+            }
+    }
+    {   // every stop, and back to where it began
+        Rig r; open(r);
+        ok(r.val(3) == "FM", "TYPE names the engine: " + r.val(3));
+        const Project before = *r.pj;
+        const auto kept = [&](const char* at) {
+            const Sound &a = before.sounds[kLane], &b = r.pj->sounds[kLane];
+            bool colour = true;
+            for (int i = 0; i < cap::kColourParams; ++i) colour &= i == engines::colour::LOUD || a.colour[i] == b.colour[i];
+            ok(colour && !memcmp(a.movers, b.movers, sizeof a.movers) && !memcmp(&a.slots, &b.slots, sizeof a.slots) && !memcmp(before.grounds[0].steps, r.pj->grounds[0].steps, sizeof before.grounds[0].steps),
+               std::string("notes, COLOUR, movers and effects stay on ") + at);
+            int first = 0;
+            ok(findLocks(r.pj->grounds[0], stepPos(kLane, 0), &first) == (b.engine == a.engine ? 2 : 1) && r.pj->grounds[0].locks[first + (b.engine == a.engine)].key == kLockColour && findLocks(r.pj->grounds[0], stepPos(kLane - 1, 0), &first) == 1, "a COLOUR lock stays, and another lane's");
+        };
+        r.ui->keyDown(Key::Spare);
+        r.turn(3, -kTypes);
+        pass(r, 400);
+        ok(r.ui->isSamplerPart(kLane) && r.val(3) == "SAMPLER", "all the way left, the sampler: " + r.val(3));
+        for (int k = 0; k < presetEngineCount(); ++k) {
+            r.turn(3, 1);
+            const UnitId to = presetEngineAt(k);
+            ok(r.val(3) == engineName(to), "the name moves with the click: " + r.val(3));
+            pass(r, 400);
+            const Sound& so = r.pj->sounds[kLane];
+            ok(so.engine == to, std::string("the lane is ") + engineName(to));
+            kept(engineName(to));
+            if (to == core::unit::Fm) ok(same(before, *r.pj) && has(r.toast(), "LANE 5 NOW FM"), "on the way, its own engine is its own sound again, locks and all: " + r.toast());
+            else ok(has(r.toast(), (std::string(engineName(to)) + ", 8 LOCKS LOST").c_str()), "the locks that go are said: " + r.toast());
+        }
+        // a lane key to hear it, the knob key let go and held again: one choice still
+        r.ui->keyUp(Key::Spare); r.tap(kLane); pass(r, 2000);
+        r.farTurn(3, -1); pass(r, 2000);
+        ok(r.pj->sounds[kLane].engine == core::unit::Grain, "one back");
+        r.key(Key::SongK); pass(r, 1000);
+        ok(same(before, *r.pj), "one UNDO takes the whole choice back: " + r.toast());
+        ok(r.val(3) == "FM", "and TYPE says so");
+        r.farTurn(3, 1); pass(r, 400);
+        ok(r.pj->sounds[kLane].engine == core::unit::Modal, "TYPE goes on from there");
+        r.key(Key::SongK);
+        ok(same(before, *r.pj), "and back");
+    }
+    {   // the choice of another page is an UNDO of its own
+        Rig r; open(r);
+        Project was = *r.pj;
+        r.key(Key::Osc1); pass(r, 100);
+        ok(r.label(0) == "WORLD", "WORLD's first knob: " + r.label(0));
+        r.turn(0, 1); pass(r, 400);
+        ok(!same(was, *r.pj), "a World is in");
+        was = *r.pj;
+        r.key(Key::PartK);
+        r.ui->keyDown(Key::Spare); r.turn(3, 1); pass(r, 400); r.ui->keyUp(Key::Spare);
+        ok(r.pj->sounds[kLane].engine == core::unit::Modal, "and TYPE after it");
+        r.key(Key::SongK);
+        ok(same(was, *r.pj), "one UNDO takes TYPE back, and the World stays: " + r.toast());
+    }
+    {   // a quick turn: what it passes never starts
+        Rig r; open(r);
+        const Project before = *r.pj;
+        r.ui->keyDown(Key::Spare);
+        const int steps[] = {1, 1, 1, 1, -1, -1, -1, -1, -1, -1};
+        for (int d : steps) { r.turn(3, d); pass(r, 50); ok(same(before, *r.pj), "nothing changes while it turns"); }
+        r.turn(3, 1); r.turn(3, 1); pass(r, 400);
+        ok(same(before, *r.pj), "past them and home: nothing has changed");
+        r.key(Key::Left);
+        ok(r.ui->mode() == Mode::Browse, "still on SOUNDS");
+    }
+    {   // another lane, or leaving the page, with a turn still to land: it lands first, on its own lane
+        Rig r; open(r);
+        const Project before = *r.pj;
+        r.ui->keyDown(Key::Spare); r.turn(3, 1); r.tap(kLane + 1); r.ui->keyUp(Key::Spare); pass(r, 400);
+        ok(r.pj->sounds[kLane].engine == core::unit::Modal && !memcmp(&r.pj->sounds[kLane + 1], &before.sounds[kLane + 1], sizeof(Sound)), "it lands on the lane it was turned for");
+        r.tap(kLane);
+        r.farTurn(3, -1); pass(r, 400);
+        ok(r.pj->sounds[kLane].engine == core::unit::Fm, "a later choice starts anew");
+        r.key(Key::SongK); r.key(Key::SongK); pass(r, 1000);
+        ok(same(before, *r.pj), "and two UNDOs are where it began: " + r.toast());
+    }
+    {   // a lane of no sound, and a card with no samples
+        Rig r; open(r);
+        r.pj->sounds[kLane].engine = core::kNoUnit;
+        pass(r, 1000);
+        ok(r.val(3) == "NONE", "no sound: " + r.val(3));
+        r.farTurn(3, 2); pass(r, 400);
+        ok(r.pj->sounds[kLane].engine == core::unit::Prism, "TYPE gives it one");
+        const int n = r.lib->count;
+        r.lib->count = 0;
+        r.farTurn(3, -1); pass(r, 100);
+        ok(has(r.toast(), "NO SAMPLES"), "a sampler with nothing to play says so: " + r.toast());
+        r.lib->count = n;
+    }
+    {   // as many voices as the CPU has for it, and what was there comes back
+        Rig r; open(r);
+        r.pj->sounds[kLane].engine = core::unit::Sampler;
+        defaultSampler(r.pj->sounds[kLane].params);
+        r.pj->sounds[kLane].voices = 8;
+        for (Ground& g : r.pj->grounds) clearLaneEngineLocks(g, kLane);
+        pass(r, 1000);
+        r.ui->keyDown(Key::Spare);
+        for (int k = 0; k < kTypes; ++k) {
+            r.turn(3, 1); pass(r, 300);
+            const Sound& so = r.pj->sounds[kLane];
+            ok(so.voices == 1 || partCost(*r.pj, kLane) + fxCostOf(*r.pj) <= (float)kVoiceBudget, (std::string("it fits the CPU: ") + engineName(so.engine)).c_str());
+            if (so.voices < lim::voicesMax(false)) ok(has(r.toast(), "VOICES CUT"), "and the screen says it has fewer: " + r.toast());
+        }
+        r.turn(3, -kTypes); pass(r, 300);
+        ok(r.pj->sounds[kLane].voices == 8, "the sampler has its eight again");
+    }
+    {   // the ROOT follows the engine's octave and comes back exactly
+        Rig r; open(r);
+        r.pj->sounds[kLane].role = (uint8_t)Role::Bass;
+        for (Ground& g : r.pj->grounds) g.lanes[kLane].root = (uint8_t)lim::kRoot.lo;
+        pass(r, 1000);
+        const Project before = *r.pj;
+        r.ui->keyDown(Key::Spare);
+        for (int k = 0; k < kTypes; ++k) { r.turn(3, 1); pass(r, 300); }
+        for (int k = 0; k < kTypes; ++k) { r.turn(3, -1); pass(r, 300); if (r.pj->sounds[kLane].engine == core::unit::Fm) break; }
+        ok(same(before, *r.pj), "ROOT at its lowest, the role and the voices come back as they were");
+    }
+}
+
 // What the screens call the synth
 static void testNames() {
     Rig r;
     r.key(Key::PartK);
-    ok(r.val(3) == "SYNTH", "FILE's INSTRUMENT says SYNTH");
+    ok(r.val(3) == engineName(r.pj->sounds[r.ui->sel()].engine), "SOUNDS' TYPE names the lane's engine");
     r.turn(3, 1);
     ok(has(r.toast(), GLYPH_KNOB " + TURN CHANGES TYPE"), "(the other way)");
     r.home();
-    r.tap(7); r.key(Key::PartK); r.turn(3, -1);
-    ok(has(r.toast(), GLYPH_KNOB " + TURN CHANGES TYPE"), "the toast asks for a synth");
-    r.farTurn(3, -1);
-    ok(has(r.toast(), "LANE 8 NOW SYNTH") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
+    r.tap(7); r.key(Key::PartK); r.turn(3, 1);
+    ok(has(r.toast(), GLYPH_KNOB " + TURN CHANGES TYPE"), "the toast asks for the knob key");
+    r.farTurn(3, 1);
+    ok(has(r.toast(), "LANE 8 NOW PRISM") && !has(r.toast(), "CATHODE") && partEd(*r.pj, 7).type == PT_CATHODE, "and says so");
     r.key(Key::SongK);
-    ok(has(r.toast(), "UNDONE: LANE 8 MADE A SYNTH"), "the undo too: " + r.toast());
+    ok(has(r.toast(), "UNDONE: LANE 8 MADE PRISM"), "the undo too: " + r.toast());
     r.home();
     r.tap(1);
     r.ui->keyDown(Key::Shift); r.ui->turn(2, 1); r.ui->keyUp(Key::Shift);
     r.ui->keyDown(Key::Shift); r.ui->turn(2, -1); r.ui->keyUp(Key::Shift);
-    ok(!has(r.toast(), "CATHODE") && has(r.toast(), "A SYNTH"), "SOUND's toast: " + r.toast());
+    ok(!has(r.toast(), "CATHODE") && has(r.toast(), "MADE PRISM"), "SOUND's toast: " + r.toast());
 }
 
 // What a panel with stops needs: how far apart a knob's values are, so a drag can go to the nearer one (web/src/web_api.cpp wb_knob_to)
@@ -5928,7 +6093,7 @@ static void testLaneRole() {
         ok(role(r, kBass) == Role::Bass && follows(r, kBass) == Follow::Chord, "EMPTY SONG's lane 5 is a bass, on the chord");
         r.tap(kBass);
         r.key(Key::PartK);
-        r.farTurn(3, 1);   // TYPE
+        r.farTurn(3, -kTypes);   // TYPE
         ok(r.ui->isSamplerPart(kBass) && r.lane(kBass).sample() == 4 && role(r, kBass) == Role::Bass, "TYPE to SAMPLER: a bass still, on the card's bass");
         rest(r);
     };
@@ -5983,10 +6148,10 @@ static void testLaneRole() {
         Rig r;
         for (int i = 0; i < r.lib->count; ++i) r.lib->items[i].role = 0;
         r.pj->sounds[0].role = (uint8_t)Role::Lead;
-        static_cast<Panel&>(*r.ui).switchEngine(0, true);
+        static_cast<Panel&>(*r.ui).switchEngine(0, core::unit::Sampler);
         ok(role(r, 0) == Role::None, "a lead lane made a sampler on a card with no lead has no role");
         r.pj->sounds[1].role = (uint8_t)Role::Snare;
-        static_cast<Panel&>(*r.ui).switchEngine(1, true);
+        static_cast<Panel&>(*r.ui).switchEngine(1, core::unit::Sampler);
         ok(role(r, 1) == Role::Snare, "a drum lane stays its drum");
     }
     {   // LANE ROLE, the lane's own, beside ROLE, which narrows the list
@@ -7171,7 +7336,7 @@ static void testTempNewSound() {
             r.turn(0, 1);
             r.key(Key::Ok);
         } else {
-            static_cast<Panel&>(*r.ui).switchEngine(0, true);
+            static_cast<Panel&>(*r.ui).switchEngine(0, core::unit::Sampler);
         }
         ok(r.tp.temp.voided != voided, "the new sound lets TEMP's tweak go");
         const Sound loaded = so;
@@ -8077,6 +8242,7 @@ int main() {
     testSampleBrowser();
     testRecordFixes();
     testNames();
+    testTypes();
     testFxLocks();
     testLightHasNoEdge();
     testRootFollowsKey();

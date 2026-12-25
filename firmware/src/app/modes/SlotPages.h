@@ -66,9 +66,8 @@ class SlotPages final : public ModeController {
 
    private:
     // What the picker keeps of an effect it passes: its values, the Grounds it is off in, a bit each, and the lane's movers on it, each in its own slot.
-    // Its steps' locks are in locks_.
+    // Its steps' locks are in Panel::heldLocks().
     struct Held { Record r; uint16_t offIn = 0; Mover movers[cap::kMovers] = {}; };
-    struct HeldLock { StepLock lock; uint8_t ground; int8_t effect; };   // `effect`: its place on EFFECT's way
     struct Presets { int n, at; bool own; };   // the choices PRESET goes through, which of them is on (-1: none), and whether the first is YOUR OWN
     Settings& slots(int lane) const;           // the song's
     Record& at(int lane, int place) const;
@@ -106,8 +105,6 @@ class SlotPages final : public ModeController {
     int16_t choice_ = Effect;
     static constexpr int kMostEffects = 16;   // count-ok: the registry's, with room (tests/app/test_slot_pages.cpp holds it)
     Picker<Held, kMostEffects> pick_;
-    HeldLock locks_[cap::kGrounds * cap::kGroundLocks];   // of every effect the visit has passed
-    int nLocks_ = 0;
     UnitId picked_ = core::kNoUnit;         // what the visit put there last: something else is UNDO's
     int8_t dark_ = 0;                       // the effect on show that can't be had, 0: the one in the place is
     mutable Text on_;                       // the lanes why() names: its message points here

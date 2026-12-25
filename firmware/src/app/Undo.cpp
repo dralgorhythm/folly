@@ -85,6 +85,7 @@ void Undo::open(uint32_t run) {
     tag_ = Tag{};
     tag_.kit = tp_.songKit.epoch();
     tag_.opened = ++opens_;
+    if (!(run & kRunKnob) && (run & 0xff) == kRunPick) { pickRun_ = run; pickIn_ = opens_; }
     tag_.at = lastAt_;
     tag_.from = tag_.landed = seenLanded_;
     with_.clear();
@@ -92,6 +93,23 @@ void Undo::open(uint32_t run) {
     own_ = true;
     wide_ = false;
     ground_ = tp_.pat < kGrounds ? tp_.pat : 0;
+}
+
+// A choice goes on after a press that changed nothing (a lane key to hear it, the knob key let go and held again): it is the same gesture still.
+bool Undo::resumes(uint32_t run) {
+    if (!run || run != pickRun_ || !j_.undos() || j_.redos()) return false;
+    const Tag& last = j_.undoTag();
+    if (last.opened != pickIn_ || last.kind != Kind::Edit || last.kit != tp_.songKit.epoch()) return false;
+    tag_ = last;
+    tag_.at = lastAt_;
+    j_.reopen();
+    j_.undoTag().at = lastAt_;
+    with_.clear();
+    run_ = run;
+    own_ = true;
+    wide_ = false;
+    ground_ = tp_.pat < kGrounds ? tp_.pat : 0;
+    return true;
 }
 
 void Undo::land() {

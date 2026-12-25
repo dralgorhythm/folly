@@ -105,7 +105,7 @@ public:
         if (!goesOn) {
             follow();
             finish();
-            open(run);
+            if (!resumes(run)) open(run);
         }
         at_ = 0;
     }
@@ -296,6 +296,7 @@ private:
     }
 
     void open(uint32_t run);
+    bool resumes(uint32_t run);
     void landIf() { if (tp_.landed != seenLanded_) land(); }
     void land();
     void follow();
@@ -371,6 +372,7 @@ private:
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     int postedAt_ = -1;   // the gestures there were when a change was last posted
     uint32_t opens_ = 0, postedIn_ = 0;
+    uint32_t pickRun_ = 0, pickIn_ = 0;   // the last choice that went on (kRunPick), and the gesture it is
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0, seenSong_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
