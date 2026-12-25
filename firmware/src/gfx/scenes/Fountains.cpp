@@ -31,19 +31,34 @@ struct Row {
     uint32_t dark, body, core, foam;
     float* high;            // its jets, in Glide
 };
-// `move`(k, where jet k stands, where it should): on its way
-template <class Height, class Move>
-void row(Canvas& cv, const Row& r, const Moves& moves, const Height& heightAt, const Move& move) {
+// The jet that begins at `x`, and how far off the next one does
+struct Jet { float w, step, cx; };
+Jet jetAt(const Row& r, float x) {
+    const float q = x / (float)(kWidth / kPx), w = r.wide - r.narrower * q;
+    return {w, w + r.gap - 0.25f * r.gap * q, floorf(x + 0.5f * w) + 0.5f};
+}
+float firstOf(const Row& r) { return (float)kLeft - (r.near ? 0.0f : 2.0f); }
+// `move`(k, its middle, how high it stands): each jet on its way, once a picture
+template <class Move>
+void lift(const Row& r, const Move& move) {
+    float x = firstOf(r);
+    for (int k = 0;; ++k) {
+        const Jet j = jetAt(r, x);
+        if (j.cx >= (float)kRight) break;
+        move(k, j.cx, r.high[k]);
+        x += j.step;
+    }
+}
+void row(Canvas& cv, const Row& r, const Moves& moves) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     enum { Mist, Stem, Bow, Core, Foot, Crest, Drops, kLayers };
     for (int layer = 0; layer < (r.near && moves.running ? kLayers : Drops); ++layer) {
         if (layer == Core && !moves.running) continue;   // the water stands: no light on its way up, no drop in the air
-        float x = (float)kLeft - (r.near ? 0.0f : 2.0f);
+        float x = firstOf(r);
         for (int k = 0;; ++k) {
-            const float q = x / (float)(kWidth / kPx), w = r.wide - r.narrower * q, step = w + r.gap - 0.25f * r.gap * q, cx = floorf(x + 0.5f * w) + 0.5f;
+            const auto [w, step, cx] = jetAt(r, x);
             if (cx >= (float)kRight) break;   // half a jet is none
-            if (layer == 0) move(k, r.high[k], heightAt(cx));
             const float h = r.high[k], top = (float)r.base - h, from = x - 0.5f * (step - w);
             const float run = (float)(moves.runMs % 100000u) * 0.0021f + (float)k * 0.37f, on = run - floorf(run);
             for (int c = nearest(from); c < nearest(from + step); ++c) {
@@ -100,17 +115,23 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
     // a hit lifts the near jets half of what is left a picture, and the far ones by turns, every other jet in one picture and the rest in the next
     const float rises = heard.opened() ? 1.0f : 1.0f - powf(0.5f, heard.dtMs() * 0.03f);
     ++g.n;
-    row(cv, {108, 9.5f, 3.0f, 4.5f, open, false, 0x5c6890, 0x8c9cbc, 0xc0cce0, 0xdce4ec, g.far}, moves, [&](float x) {
+    const Row far = {108, 9.5f, 3.0f, 4.5f, open, false, 0x5c6890, 0x8c9cbc, 0xc0cce0, 0xdce4ec, g.far};
+    lift(far, [&](int k, float x, float& at) {
+        if (!heard.opened() && !(((uint32_t)k + g.n) & 1)) return;
         const int i = (int)pitchAt(x);
         float db = -90.0f;
         for (int l = 0; l < cap::kLanes; ++l) db = fmaxf(db, ten.at(l, i) + to.lanes[l].gain);
-        return tall(db, 30.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, 8.0f, 66.0f);
-    }, [&](int k, float& at, float want) { if (heard.opened() || ((uint32_t)k + g.n) & 1) at = want; });
+        at = tall(db, 30.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, 8.0f, 66.0f);
+    });
+    row(cv, far, moves);
     const uint32_t c = to.lanes[to.shown].c;
-    row(cv, {143, 15.0f, 5.0f, 4.0f, to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, 90), g.near}, moves, [&](float x) {
+    const Row near = {143, 15.0f, 5.0f, 4.0f, to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, 90), g.near};
+    lift(near, [&](int, float x, float& at) {
         const int i = (int)pitchAt(x);
-        return tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 16.0f, 84.0f);
-    }, [&](int, float& at, float want) { at = want > at ? at + (want - at) * rises : want; });
+        const float want = tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 16.0f, 84.0f);
+        at = want > at ? at + (want - at) * rises : want;
+    });
+    row(cv, near, moves);
 }
 
 }  // namespace gfx::scenes
