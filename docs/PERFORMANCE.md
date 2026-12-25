@@ -183,7 +183,7 @@ now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with every staged page on.
+- **No SDRAM behind the packed code.** It has 896 KB, and with every feature on (LAMP and CREASE too) it fills all but 29 KB. The next 128 KB would come out of the samples' room. A card build has them already (`PACKED_BYTES`, `firmware/CMakeLists.txt`).
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** The debug mailbox has the rest of RAM_D2. `DBOY_SOUND_IN_SRAM` (staged) leaves the mailbox out and runs PRISM, FM and COLOUR from both, cached: 21.7 KB of flash back with every option on (counted), its load for a card to say (`board_checks/sound-in-sram.md`).
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 

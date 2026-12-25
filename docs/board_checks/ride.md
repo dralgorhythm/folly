@@ -1,8 +1,8 @@
 # SWITCHYARD, the World lanes ride (#1612) *staged* `DBOY_RIDE`
 
-**Waits for:** K15 (its log)
+**Waits for:** #1612: its numbers pass, the option goes on in its own change
 
-**So far:** the numbers of card 14 pass (0 late; VENDING MACHINE 41 to 44 of a block on average with the depot, 40 without; peaks 85 at most, RUSH HOUR 94). RUSH HOUR, DOORS HELD was not reached (#1750 mends the run), and a listener heard nothing wrong with it
+**So far:** card 15 passes too, DOORS HELD with it: RUSH HOUR 28.3 / 75.3, VENDING MACHINE 40.8 / 67.3, DEPOT CAT 36.9 / 71.3, RUSH HOUR with the depot 93.6 at most, 0 late, pictures 30 ms at most. Before it, the numbers of card 14 pass (0 late; VENDING MACHINE 41 to 44 of a block on average with the depot, 40 without; peaks 85 at most, RUSH HOUR 94). RUSH HOUR, DOORS HELD was not reached (#1750 mends the run), and a listener heard nothing wrong with it
 
 **What it is:** a World with no hits of its own (`worlds/Switchyard.cpp`): the lanes that are ABOARD play their own two bars in its order. Every tram is a beat, and two that swap doors swap in the music. ABOARD is a knob on its page, and three bars, as the World is picked, puts every drum lane on. While it plays with its page open, lane keys 1 to 8 are its doors: a door held keeps its tram coming, in pieces of CUT. Key 9 swaps two, the two that are held if two are; key 10 sends everyone home. With nine dots held the ten are lanes again
 

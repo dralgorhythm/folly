@@ -211,14 +211,11 @@ foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_
     endif()
 endforeach()
 
-# The external memory (#71): its burst length as ST sets it up, and a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
-option(DBOY_SDRAM_BL1 "SDRAM burst length 1 instead of 2 (staged: not yet verified on the board)" OFF)
+# The external memory (#71): a test of all 16 MB at every start under each read timing. See board/SdramTest.h.
 option(DBOY_SDRAM_TEST "TEST BUILDS ONLY: test the whole SDRAM at start-up, six read settings, ~20 s" OFF)
-foreach(_opt DBOY_SDRAM_BL1 DBOY_SDRAM_TEST)
-    if(${_opt})
-        target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
-    endif()
-endforeach()
+if(DBOY_SDRAM_TEST)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SDRAM_TEST=1)
+endif()
 
 # The keys are read when an expander's line says so, and no more on a 50 ms timer (#74). See board/Input.h PadLine.
 option(DBOY_KEY_LEVEL "Read a keypad while its interrupt line is low (staged: not yet verified on the board)" OFF)
@@ -259,11 +256,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
-option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
-if(DBOY_BOW)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
-endif()
 # RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2), and SWITCHYARD, the world that gives one (#1612)
 option(DBOY_RIDE "SWITCHYARD, a World: lanes ride its trams, two bars' beats in another order (staged: not timed on the board, docs/board_checks/ride.md)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
@@ -272,10 +264,14 @@ if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
-# Two more effects a lane can hold (fx/lane/Lamp.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
+# Three more effects a lane can hold (fx/lane/Lamp.cpp, Singer.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
 option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
 if(DBOY_LAMP)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LAMP=1)
+endif()
+option(DBOY_SINGER "SINGER, a lane effect: the lane talks and voices sing along (staged: not timed on the board, docs/board_checks/singer.md)" OFF)
+if(DBOY_SINGER)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SINGER=1)
 endif()
 option(DBOY_CREASE "CREASE, a lane effect: a wavefolder that moves with every note (staged: not timed on the board, docs/board_checks/crease.md)" OFF)
 if(DBOY_CREASE)
@@ -300,7 +296,10 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_HOUSE=$<BOOL:${DBOY_HOU
 # eighths at its start that the heap keeps (memory/Mpu.cpp): 896 KB of 1 MB; the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too" ON)
 set(PACKED_BYTES 917504)   # how much of it is used: docs/PERFORMANCE.md
-set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld)
+if(DBOY_BOARD_SESSION)
+    set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
+endif()
+set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld)
 if(DBOY_PACKED_PANEL)
     list(APPEND _packed ${PLAT}/packed_panel.ld)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)

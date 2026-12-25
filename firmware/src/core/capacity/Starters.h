@@ -8,13 +8,10 @@
 namespace cap {
 
 constexpr int kStagedStarters = 0      // the Starters that come with a staged option (content/staged):
-#if DBOY_BOW
-    + 1   // FERRY REEL
-#endif
 #if DBOY_RIDE
     + 2   // DEPOT CAT, WRONG STOP
 #endif
     ;
-constexpr int kStarters       = 31 + kStagedStarters;   // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
+constexpr int kStarters       = 32 + kStagedStarters;   // the deck's Starters (app/Starters.h): a row each on PROJECTS, after DEMO
 
 }  // namespace cap
