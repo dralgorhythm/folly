@@ -427,7 +427,6 @@ int holdBars(uint8_t h) {
     return kHoldBars[h * kHolds / 128];
 }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // SandpileFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // SandpileFace.cpp too (the WORLD page, U04)
 
 // What the hand steps through (World.h KnobStop).
@@ -449,7 +448,7 @@ const WorldDesc kDesc = {
     {"GRAIN", "SLIP", "SLIDE", "SLUMP"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets,
     Ear::Deaf, 0, stop,
 };

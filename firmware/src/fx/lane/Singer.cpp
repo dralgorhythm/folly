@@ -165,9 +165,10 @@ void place(void* p, const Place& at) {
     s.said += s.say;
     if (s.said >= (float)kVowels) s.said -= (float)kVowels;
 }
-float level(const void* p, int k) {   // the four voices, the vowel, 0 to 1 round them all, and the lane's own voice
+float level(const void* p, int k) {   // the four voices, the vowel, 0 to 1 round them all, the lane's own voice, and the notes played over 128, 0 for none
     const State& s = *(const State*)p;
     if (k < kSingers) return s.voice * s.voices;
+    if (k > kSingers + 1) return (float)s.notes[(k - kSingers - 2) % Place::kNotes] * (1.0f / 128.0f);
     if (k > kSingers) return s.voice * (1.0f - s.voices);
     const float at = (s.vowel + s.said) * (1.0f / (float)kVowels);
     return at - (float)(int)at;

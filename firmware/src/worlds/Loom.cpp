@@ -174,7 +174,6 @@ Tick crossAt(uint32_t pick, int warp) {
     return (Tick)(pos * (int)kFlight / (kWarps - 1));
 }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // LoomFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                 // LoomFace.cpp
 
 // What the hand steps through (World.h KnobStop).
@@ -200,7 +199,7 @@ const WorldDesc kDesc = {
     {"WARP 1", "WARP 2", "WARP 3", "WARP 4", "WARP 5", "WARP 6", "WARP 7", "WARP 8"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets,
     Ear::Deaf, 0, stop,
 };

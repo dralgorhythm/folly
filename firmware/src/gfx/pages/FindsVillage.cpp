@@ -107,7 +107,7 @@ void there(const Thing& a) {
 
 }  // namespace
 
-const FindScene kFindsVillage = {core::unit::FindsVillage, kLooks, kBackToFront, 0x181830, 0x141c30, 87, 92, seen, gone, around, there};
+const FindScene kFindsVillage = {core::unit::FindsVillage, kLooks, kBackToFront, 0x181830, 0x141c30, 87, 92, seen, gone, around, there, {{170, 93, 6}, {195, 96, 8}, {222, 94, 5}, {205, 91, 6}, {180, 98, 5}}};
 
 }  // namespace gfx::page
 #endif

@@ -29,5 +29,5 @@ Composition rules learnt: the frame floats (U05), so compose all 540 rows, with 
 the capsules; the live layer's colours are fixed in the face code, so a palette that moves
 far from them (e.g. a pink desert under orange clay dunes) needs the face's colours retuned in the same change.
 
-Landing a new backdrop changes the WORLD screen goldens and `tests/board/backdrops/frames.txt`, which are hot files:
-take an integrator slot, then copy the baked `.nbd` to `tests/board/backdrops/<world>.nbd` and the card set.
+Landing a new backdrop changes its page's screen goldens; `tests/board/backdrops/frames.txt` only for the five pictures
+listed in it (`tests/board/test_backdrop.cpp` holds the raster to them). Copy the baked `.nbd` to `tests/board/backdrops/<world>.nbd` and the card set.

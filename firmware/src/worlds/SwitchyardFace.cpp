@@ -107,18 +107,6 @@ KnobStop stop(const uint8_t* k, int knob) {
 }
 const char* why(const uint8_t*, uint8_t channel, uint8_t) { return channel == kNoChannel ? nullptr : "MAKES NO HITS"; }   // (a lane that plays it, where one that rides it plays its own)
 
-// The small face: eight doors, each as bright as its tram is home, the one that plays lit
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    const int step = a.w / kDoors, wide = step * 3 / 5, tall = a.h / 3, y = a.y + (a.h - tall) / 2;
-    if (wide < 4) return;
-    const int playing = s.from == kNone ? -1 : s.now / kBeat % kDoors;
-    for (int d = 0; d < kDoors; ++d) {
-        const int id = tramAt(s.order, d), x = a.x + d * step + (step - wide) / 2, out = d == playing ? tall / 3 : 0;
-        c.fill(x, y + out, wide, tall, d == playing ? accent : kLivery[id][0], d == playing ? 255 : 150, wide / 4);
-    }
-}
-
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
     if (!in.cast) return;

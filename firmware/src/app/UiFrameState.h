@@ -33,6 +33,7 @@ struct TransportView {
     uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
     uint16_t chordBar = 0;   // the chord heard: its bar in the progression, its degree and ChordFlags (app/Transport.h)
     uint8_t chordDegree = 0, chordFlags = 0;
+    float through(int steps) const { return playing && shownStep >= 0 ? ((float)(shownStep % steps) + (float)stepPart / 256.0f) / (float)steps : 0.0f; }   // how far it is in every `steps` steps, 0 to 1; stopped 0
 };
 
 // What the player asked for that has not happened yet: it waits for the bar line (core/Landing.h) or, a Ground, for the end of the one playing.

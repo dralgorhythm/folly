@@ -293,13 +293,10 @@ void testFace() {
         in.knobs = s.knobs;
         in.channel = fill < 0 ? 0 : kNoChannel;
         in.lane[0] = 0xC8602E;
-        for (bool page : {false, true}) {
-            c.begin(0);
-            if (page) owls::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
-            else owls::kDesc.draw(copy, c, WorldRect{300, 100, 360, 340}, 0xFF8040);
-            CHECK(!c.overflowed(), "a drawing overflowed the arena");
-            for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) { c.raster(strip, y0, 16); for (uint16_t p : strip) lit += p != 0; }
-        }
+        c.begin(0);
+        owls::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+        CHECK(!c.overflowed(), "the face overflowed the arena");
+        for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) { c.raster(strip, y0, 16); for (uint16_t p : strip) lit += p != 0; }
     }
     CHECK(lit > 0, "the face drew nothing");
 }

@@ -306,8 +306,8 @@ static void testFace() {
     s.mischief = 64;
     TimedHit h[64];
     for (Tick t = 0; t < 4 * kTicksPerBar + 7; ++t) worlds::tick(s, t, h, 64);
-    const WorldRect area{300, 100, 360, 340}, page{0, 0, gfx::kWidth, gfx::kHeight};
-    size_t worstDraw = 0, worstFace = 0;
+    const WorldRect page{0, 0, gfx::kWidth, gfx::kHeight};
+    size_t worstFace = 0;
     for (int garble = 0; garble < 2; ++garble) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
@@ -321,20 +321,17 @@ static void testFace() {
             memset(st->pos, 0xFF, sizeof st->pos);
             memset(st->vel, 0xFF, sizeof st->vel);
         }
-        for (int which = 0; which < 2; ++which) {
-            c.begin(0);
-            FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xF0A030, {0xc8602e}};
-            if (which) traffic::kDesc.face(in, c, page);
-            else traffic::kDesc.draw(copy, c, area, 0xF0A030);
-            CHECK(!c.overflowed(), "%s overflowed the arena", which ? "scene" : "face");
-            (which ? worstFace : worstDraw) = std::max(which ? worstFace : worstDraw, c.used());
-            int lit = 0;
-            for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
-                c.raster(strip, y0, 16);
-                for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
-            }
-            CHECK(lit > 0, "the %s drew nothing", which ? "scene" : "face");
+        c.begin(0);
+        FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xF0A030, {0xc8602e}};
+        traffic::kDesc.face(in, c, page);
+        CHECK(!c.overflowed(), "the face overflowed the arena");
+        worstFace = std::max(worstFace, c.used());
+        int lit = 0;
+        for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
+            c.raster(strip, y0, 16);
+            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
         }
+        CHECK(lit > 0, "the face drew nothing");
     }
     // cars move inside a step, not once a step: a quarter of the way through it the scene has changed, with no flag, sheep or step in between
     uint32_t sig[2][gfx::kHeight / 20 * (gfx::kWidth / 32)];
@@ -348,7 +345,7 @@ static void testFace() {
         for (Tick t = 0; t < cap::kTicksPerStep / 4; ++t) worlds::tick(s, cap::kTicksPerStep + 1 + t, h, 64);
     }
     CHECK(memcmp(sig[0], sig[1], sizeof sig[0]) != 0, "a car stands still inside its step");
-    printf("  face: %zu B of commands a frame; scene: %zu B (24 cars, the sheep)\n", worstDraw, worstFace);
+    printf("  face: %zu B of commands a frame (24 cars, the sheep)\n", worstFace);
 }
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run

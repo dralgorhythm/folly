@@ -1,6 +1,7 @@
 // World backdrops (gfx/Backdrop.h, issue V01): the stored format, the Canvas drawing live marks over one, and board::Lcd on the fake bus.
 //   - the worlds' backdrops (Fireflies, Sandpile, Loom, Traffic), baked by tools/bake_backdrop.py, rasterise bit-identical to the visual package's PNGs: the frame
-//     hashes in backdrops/frames.txt come from the PNGs themselves, not from the stored files. Checked whole, and as the panel receives it
+//     hashes in backdrops/frames.txt come from the PNGs themselves, not from the stored files. Five pictures hold the raster to that; the other files
+//     need no row there (the screens' goldens show them). Checked whole, and as the panel receives it
 //     (32-px tiles across 3-px art pixels).
 //   - A backdrop plus a moving mark sends exactly the tiles whose pixels changed, and only those are rastered; an unchanged frame sends
 //     none; a new backdrop is looked at everywhere.
