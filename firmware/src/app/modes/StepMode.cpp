@@ -12,9 +12,6 @@
 
 namespace app {
 
-bool StepMode::trackerOn() const { return p_.ps.mode == Mode::Step && sub_ == 2; }
-bool StepMode::follows() const { return Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role) != Follow::Free; }
-bool StepMode::inScaleNow() const { return follows() || (scale_ && p_.project().scale > 0 && !p_.isSamplerPart(p_.ps.sel)); }
 
 // What a step's number counts in an octave: a KEY lane's degrees, a CHORD lane's tones, else semitones
 int StepMode::notesAnOctave() const {
@@ -57,15 +54,7 @@ int StepMode::slideMs() const {
 void StepMode::bindings(Bind b[8]) const {
     const bool smp = p_.isSamplerPart(p_.ps.sel);
     const bool sliced = smp && p_.soundValue(p_.ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF;
-    if (sub_ == 2) {
-        setBind(b, 0, BD::Velocity); setBind(b, 1, BD::Gate); setBind(b, 2, BD::Prob);
-        setBind(b, 4, TrNote); setBind(b, 5, TrOctave);
-        if (!smp) { setBind(b, 3, TrInScale); setBind(b, 6, BD::Chord); setBind(b, 7, BD::Inversion); }
-        else {
-            setBind(b, 6, B::StepSample);
-            if (sliced) setBind(b, 7, StepSlice);
-        }
-    } else if (sub_ == 1 && smp) {
+    if (sub_ == 1 && smp) {
         // a drum lane's second view: the sample per step (a sample lock, SMP:0)
         setBind(b, 0, B::Root, 1); setBind(b, 4, B::StepSample); setBind(b, 5, BD::Pitch); setBind(b, 6, BD::Velocity); setBind(b, 7, BD::Prob);
         if (sliced) setBind(b, 1, StepSlice);
@@ -84,20 +73,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     const LaneHead& ln = p_.lane();
     const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
-    const bool smp = p_.isSamplerPart(p_.ps.sel), follows = this->follows();
     switch (bd.id) {
-        case TrNote: noteWords(pj, p_.pattern(), p_.ps.sel, note(), c); c.warn = stop_ != 0; return true;
-        case TrOctave: {
-            const int n = note();
-            c.label.add("OCTAVE");
-            const int m = smp ? -1 : stepPitch(pj, ln, p_.project().sounds[p_.ps.sel].role, n);
-            if (follows && m < 0) c.value.sgn(floorDiv(ln.base + n, notesAnOctave()));
-            else if (smp) c.value.sgn(n / 12);
-            else c.value.num(floorDiv(m, 12) - 1);
-            c.warn = stop_ != 0;
-            return true;
-        }
-        case TrInScale: c.label.add("IN SCALE"); c.value.add(inScaleNow() ? "ON" : "OFF"); c.idleExempt = true; c.dis = pj.scale == 0 || follows; if (c.dis) c.why = follows ? Toast::AlwaysInKey : Toast::NeedsScale; return true;   // a lane setting: lit even on an empty step
         case StepNudge: {   // how far off its line it plays, in percent of a step
             const int m = p_.step(p_.ps.sel, p_.ps.cursor).micro;
             c.label.add("NUDGE");
@@ -154,9 +130,6 @@ bool StepMode::apply(const Bind& bd, int d) {
     Ground& g = p_.pattern();
     const int sg = signOf(d);
     switch (bd.id) {
-        case TrNote: move(d, false); return true;
-        case TrOctave: move(sg, true); return true;
-        case TrInScale: scale_ = d > 0; return true;
         case StepNudge: { StepCore& s = p_.step(p_.ps.sel, p_.ps.cursor); s.micro = (int8_t)clampi(s.micro + d, lim::kMicro.lo, lim::kMicro.hi); return true; }
         case StepRatchet: {
             StepCore& s = p_.step(p_.ps.sel, p_.ps.cursor);
@@ -206,12 +179,10 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
     const Ground& g = p_.pattern();
     switch (bd.id) {
-        case TrNote: case TrOctave: value = note(); lo = lim::kNote.lo; hi = lim::kNote.hi; return true;
         case StepNudge: value = stepAt(g, p_.ps.sel, p_.ps.cursor).micro; lo = lim::kMicro.lo; hi = lim::kMicro.hi; return true;
         case StepRatchet: value = ratchet(stepAt(g, p_.ps.sel, p_.ps.cursor)); lo = 1; hi = cap::kRatchets; return true;
         case StepWindow: value = windowStop(stepAt(g, p_.ps.sel, p_.ps.cursor)); lo = 0; hi = kWindowStops - 1; return true;
         case StepPlays: value = condStop(stepAt(g, p_.ps.sel, p_.ps.cursor).cond); lo = 0; hi = kCondStops - 1; return true;
-        case TrInScale: value = scale_ ? 1 : 0; lo = 0; hi = 1; return true;
         case StepSlice: {
             const SliceMap* m = findSlices(p_.project(), lockValue(g, pos, Panel::kSampleKey, (int16_t)p_.laneSample(p_.ps.sel)));
             value = lockValue(g, pos, (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
@@ -223,7 +194,6 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool StepMode::gap(const Bind& bd, float& g) const {
     switch (bd.id) {
-        case TrOctave: g = 0.25f; return true;   // (twelve of the 48)
         case StepSlide: g = 0.0f; return true;   // (it glides)
         case B::StepSample: {
             const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickStep)));
@@ -234,7 +204,7 @@ bool StepMode::gap(const Bind& bd, float& g) const {
     }
 }
 
-// The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace). The tracker's note/slice knobs have no bar (they use place()).
+// The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace).
 float StepMode::bar(const Bind& bd) const {
     if (bd.id == StepSlide) return travelOf(slideDef(), slideDef().hi, slideMs());
     return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : -1.0f;
@@ -254,12 +224,11 @@ void StepMode::lengthen(int dir) {
     p_.dirty();
 }
 
-// the tracker's keys first (there UP and DOWN are rows); then OK toggles the cursor's step, SHIFT + an arrow moves the cursor. The arrows alone are the faces (Ui::stepFace)
+// the house's keys first (StepHouse.cpp); then OK toggles the cursor's step, SHIFT + an arrow moves the cursor. The arrows alone are the faces (Ui::stepFace)
 bool StepMode::key(Key k) {
-    if (trackerOn() && trackerKey(k)) return true;
     if (house() && houseKey(k)) return true;
     switch (k) {
-        case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;   // (the tracker's OK is trackerKey's)
+        case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;
         case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)
             if (p_.ps.held.on && !p_.ps.shift && !p_.ps.lockOn) { lengthen(k == Key::Right ? 1 : -1); return true; }
             if (!p_.ps.shift) return false;
@@ -275,10 +244,8 @@ bool StepMode::key(Key k) {
     }
 }
 
-// The faces in the panel map's order (Views.cpp): STEPS, TRACKER, CHORD (a sampler lane: SAMPLES). sub_ keeps its old numbers (the web state reads them).
 void StepMode::setFace(int f) {
-    sub_ = f;   // STEPS, NOTES (2, the tracker, has no way in from the panel)
-    if (sub_ == 2) enter();
+    sub_ = f;
     p_.dirty();
 }
 

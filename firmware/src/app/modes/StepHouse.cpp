@@ -22,8 +22,17 @@ bool barIsNew(float at, float ms) { return inBar(at) * ms < (float)kReachMs; }  
 int lastHalf(const LaneHead& ln) { return ln.len ? (ln.len - 1) / kHalf : 0; }
 }  // namespace
 
-bool StepMode::house() const { return p_.ps.mode == Mode::Step && sub_ != 2; }
+bool StepMode::house() const { return p_.ps.mode == Mode::Step; }
 bool StepMode::onMusic() const { return house() && p_.transport().playing && !away_; }
+void StepMode::fix() {
+    keep();
+    if (house() && (!sub_ || p_.ps.lockIdx != p_.ps.cursor)) p_.ps.closeLock();   // (a step's lock is open on the pages it is turned on: here NOTES, for its SLIDE, until the frame leaves it)
+}
+void StepMode::touch(const Bind& bd) {
+    const bool edits = bd.id == B::Table ? (bindDesc(bd.bd).flags & BF_STEP_EDIT) != 0   // a field knob that edits the step says so in its row
+                                         : bd.id == B::StepSample || bd.id == StepSlice || (bd.id >= StepNudge && bd.id <= StepPlays);
+    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn;   // a turn on an empty step is heard: the note drawn there goes on
+}
 bool StepMode::isDown(int idx) const {
     for (const Down& d : down_) if (d.on && d.idx == idx) return true;
     return false;

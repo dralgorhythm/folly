@@ -19,10 +19,6 @@ void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c) 
     if (m >= 0) noteName(c.dest, m, pj);
 }
 
-int stepChordSize(const Project& pj, const Ground& g, int lane, int chord) {
-    return chord && followOf(pj, g, lane) == Follow::Chord ? stackNotes(g.prog.stack) : kChords[chord].count;
-}
-
 void stepChordName(const Project& pj, const Ground& g, int lane, int note, int chord, Str<16>& out) {
     if (chord && followOf(pj, g, lane) == Follow::Chord) { out.add("CHORD"); return; }
     if (kChords[chord].count < kTriad) { out.add(kChords[chord].name); return; }

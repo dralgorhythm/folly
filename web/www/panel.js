@@ -301,29 +301,13 @@ const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowD
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
 const kbd = (k) => `<kbd>${k}</kbd>`;
 const KEYBOARD_HELP = `<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can use others with it. <b>Keyboard</b>: ${kbd(1)} to ${kbd(0)} lanes, ${kbd("Space")} play, ${kbd("Esc")} stop, ${kbd("Enter")} OK, ${kbd("Backspace")} clear, ${kbd(".")} print, ${kbd("+")} ${kbd("-")} lane up and down, arrows, ${kbd("Shift")}, ` +
-  Object.entries(KEYMAP).filter(([k]) => /^[a-z]$/.test(k)).map(([k, name]) => `${kbd(k.toUpperCase())} ${keyName(name).toLowerCase()}`).join(" ") +
-  `. <b>In the tracker</b> the letters are a piano: ${kbd("A")} to ${kbd("K")}, with ${["W", "E", "T", "Y", "U"].map(kbd).join(" ")} for the black keys, write a note and go down a row. ${kbd("Z")} ${kbd("X")} move an octave, ${kbd("Enter")} held with the arrows moves a note, ${kbd("L")} leaves`;
-// The tracker on a computer keyboard: the bench's piano (app-bench.js PIANO), a key a note on the cursor's step and then a row down. It goes in through the firmware's own OK and NOTE knob
-// (wb_tracker_note), so this is only a faster way of pressing them. C is the C of the lane's root; a sampler lane's is its pitch 0.
-const TRACKER_PIANO = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
-let plateNow = null, pianoOctave = 0;
+  Object.entries(KEYMAP).filter(([k]) => /^[a-z]$/.test(k)).map(([k, name]) => `${kbd(k.toUpperCase())} ${keyName(name).toLowerCase()}`).join(" ");
+let plateNow = null;
 const plateState = (a) => {
   const was = plateNow?.mode;
   plateNow = readState(a);
   if (plateNow.mode !== was) document.getElementById("pageName").textContent = pageName(plateNow.mode);
 };   // (web-state.js, loaded before this: the values by name)
-const inTracker = () => plateNow && plateNow.mode === MODE.Step && plateNow.stepView === 2;
-const isPianoKey = (letter) => letter === "z" || letter === "x" || TRACKER_PIANO[letter] !== undefined;
-function trackerPiano(letter, byName, h) {
-  const say = (t) => { document.getElementById("panelHint").textContent = t; };
-  if (letter === "z" || letter === "x") { pianoOctave = Math.max(-2, Math.min(2, pianoOctave + (letter === "x" ? 1 : -1))); say("piano octave " + (pianoOctave > 0 ? "+" : "") + pianoOctave); return; }
-  const n = TRACKER_PIANO[letter];
-  const root = plateNow.root, smp = plateNow.laneSampler === 1;
-  const offset = (smp ? 0 : Math.floor(root / 12) * 12 - root) + n + 12 * pianoOctave;
-  if (Math.abs(offset) > 24) { say("that note is more than two octaves from the lane's root: Z and X move the piano"); return; }
-  h.send({ cmd: "trackerNote", offset });
-  byName.DOWN.send(true); byName.DOWN.send(false);
-}
 function plateKeyboard(byName, h) {
   if (plateKeyboard.on) return;
   plateKeyboard.on = true;
@@ -332,12 +316,6 @@ function plateKeyboard(byName, h) {
   const name = (e) => (e.code.startsWith("Key") ? KEYMAP[e.code.slice(3).toLowerCase()] : e.code.startsWith("Digit") ? KEYMAP[e.code.slice(5)] : e.code === "Space" ? KEYMAP[" "] : e.code.startsWith("Shift") ? "SHIFT" : KEYMAP[e.key]);
   window.addEventListener("keydown", (e) => {
     if (!active(e) || (e.key === "Escape" && document.querySelector("#menu:popover-open"))) return;   // (Escape closes the menu first)
-    const letter = e.code.startsWith("Key") ? e.code.slice(3).toLowerCase() : "";
-    if (inTracker() && !e.shiftKey && !held.has(e.code) && isPianoKey(letter)) {   // (a key held down repeats: one note, and never the panel key under it)
-      e.preventDefault(); h.startAudio();
-      if (!e.repeat) trackerPiano(letter, byName, h);
-      return;
-    }
     // Tab has reached a key of the plate: Enter and Space press that one (a click never focuses a key, so the mouse leaves them as they are)
     const focused = (e.key === " " || e.key === "Enter") && Object.keys(byName).find((n) => byName[n].el === document.activeElement && byName[n].send);
     const n = focused || name(e), k = n && byName[n];

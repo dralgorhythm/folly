@@ -148,7 +148,7 @@ void keys(Place place, int face) {
 }
 
 // A key one page answers in its own way has that page's row, and where the key's usual name would be wrong there, a name of its own: else the
-// key map says it does what it does anywhere (it said LANE UP on every list, and STEP BACK for the tracker's SHIFT + an arrow: 2026-12-22)
+// key map says it does what it does anywhere (it said LANE UP on every list, and STEP BACK where SHIFT + an arrow picked a lane: 2026-12-22)
 void ownKeys(Place place, int face, int lane) {
     const Where here = whereOf(place, face);
     const Spot s{place, face, false, lane};
