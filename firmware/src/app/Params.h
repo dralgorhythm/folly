@@ -114,6 +114,11 @@ constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the facto
 // applyPresetFx can use it (also from the audio interrupt).
 int presetCount();
 int presetIdAt(int k);                         // the k-th preset of the list: by whose, then by number
+struct PresetRow { int id; core::UnitId engine; uint8_t role, bright, length; };
+PresetRow presetRowAt(int k);                  // the k-th with what a list asks of each (id -1: past the end). By its number each of these is a search, ten looks at
+                                               // slow memory: a walk down the list asks by place (#1884)
+int presetPlaceOf(int id);                     // where on the list it stands (-1: it is not)
+uint32_t presetsStamp();                       // another number each time something on the list changes
 bool presetExists(int id);
 const char* presetName(int id);                // "" for a number that is not on the list
 core::UnitId presetEngine(int id);                   // the engine it is for; kNoUnit for a number that is not on the list
