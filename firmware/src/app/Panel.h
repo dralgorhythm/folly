@@ -207,7 +207,8 @@ class Panel {
     ToastCenter& toasts() { return toasts_; }
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
     bool slotInfo(int slot, SlotInfo& out) const { return cardSlots_.info(slot, out); }   // as last read: settle() reads the card first on PROJECT
-    void refreshCard() { cardSlots_.refresh(); }
+    void refreshCard() { cardSlots_.readAgain(); }
+    bool readSlot() { return cardSlots_.readOne(); }   // once a pass of the main loop. False: all were read
 
     // ---- what a mode asks of the whole panel: the shell (app::Ui) owns the active mode and the mode controllers, so it answers these
     virtual void setMode(Mode m, int page = -1) = 0;

@@ -558,7 +558,7 @@ int main() {
         board::wavesSettled(now);
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
-        if (!board::nextKit()) checkCardPiece();
+        if (!board::nextKit() && (board::card.reading() || !ui->readSlot())) checkCardPiece();   // (the card's kits, then its songs' names, then the check)
         keepPresetIndex();
         const bool due = now - lastSamples >= 200;
         if (due && !rendering) { lastSamples = now; board::loadNeededWaves(); }

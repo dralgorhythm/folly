@@ -4,9 +4,10 @@
 #include "app/roles/CardStore.h"
 
 // The SD card's project slots as last read, split out of Ui: what each of the kCardSlots slots holds (name, tempo ...) and whether it holds
-// anything. The PROJECT screen draws from this, not from the card, so a redraw never touches the SD: the card is read once (lazily, on the first
-// query, or by refresh()), and after that only the slot a save, an undo or a delete has changed is read again (refresh(i)). Ui calls refresh(i) at
-// each of those, and refresh() when the card may have changed outside it. It works over the CardStore slotInfo call. Main loop only. Header only.
+// anything. The PROJECT screen draws from this, not from the card, so a redraw never touches the SD. All of them in one go kept the keys waiting for a quarter to half a second (card K17, #1893),
+// so the main loop reads them one a pass from the start on (readOne()); a query before that is done reads the rest at once. After that only the slot a save,
+// an undo or a delete has changed is read again (refresh(i)). Ui calls refresh(i) at each of those, and readAgain() when the card may have changed outside it.
+// It works over the CardStore slotInfo call. Main loop only. Header only.
 namespace app {
 
 class CardSlots {
@@ -16,15 +17,19 @@ public:
     // One slot, after a change to it: thirty slots are not read again for that.
     void refresh(int i) { has_[i] = card_.slotInfo(i, info_[i]); }
 
-    // Every slot, read afresh.
-    void refresh() {
-        for (int i = 0; i < kCardSlots; ++i) has_[i] = card_.slotInfo(i, info_[i]);
-        read_ = true;
+    // Every slot is to be read afresh, by readOne() or by the next query. Until then they are what they were.
+    void readAgain() { next_ = 0; }
+
+    // The next slot that was not read yet. False: there is none, and the card was not touched.
+    bool readOne() {
+        if (next_ == kCardSlots) return false;
+        refresh(next_++);
+        return true;
     }
 
-    // The slot as last read; false: it is empty. The first query reads the card.
+    // The slot as last read; false: it is empty. A query reads what was not read yet.
     bool info(int i, SlotInfo& out) {
-        if (!read_) refresh();
+        ensureRead();
         if (!has_[i]) return false;
         out = info_[i];
         return true;
@@ -37,8 +42,8 @@ public:
         return true;
     }
 
-    // Read every slot if they were never read: what the first info() query would have done, ahead of a frame that draws them.
-    void ensureRead() { if (!read_) refresh(); }
+    // Read every slot that was not read yet: what an info() query does, ahead of a frame that draws them.
+    void ensureRead() { while (readOne()) {} }
 
     // Where the shelf opens with no song of its own in memory: the player's first one; none saved yet: the first new song.
     int first() {
@@ -54,7 +59,7 @@ private:
     CardStore& card_;
     SlotInfo info_[kCardSlots];
     bool has_[kCardSlots] = {};
-    bool read_ = false;
+    int next_ = 0;   // the first that was not read yet
 };
 
 }   // namespace app
