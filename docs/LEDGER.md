@@ -76,7 +76,7 @@ one takes a reason in the pull request.
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 11 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 153 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
-| MIX theatre | 255 | MIX itself: ten lanes struck twice a second, the one in front with DELAY and REVERB at half, a harder case than a song (one filmed had a mean of 131); mean 186 |
+| MIX theatre | 185 | MIX itself: ten lanes struck twice a second, the one in front with DELAY and REVERB at half, a harder case than a song (three filmed ones are under it); mean 118 |
 | MIX filter | 148 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 174 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
 | MIX comp | 84 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
