@@ -14,7 +14,7 @@ is any good is decided by listening.
 |---|---|---|
 | **Engine** | As many presets as it has different things to say (24 to 32 is a guide) over at least four roles; every list choice and every knob used by at least one; one kit built on it | What it does that no other engine here does. At least a third of the presets could not be made on another engine |
 | **Engine knob or mode** | Two presets that would lose their character without it | Turn the knob back to its default and the sound falls apart |
-| **Effect or effect model** | One kit that lands with it, and three sounds in that kit that feed it | You hear the effect in the first bar, and it is part of the music |
+| **Effect or effect model** | At least three sounds in the card's kits that hold it, in one kit or spread over several, each on a lane its song plays | You hear the effect in the first bar, and it is part of the music |
 | **World** | Four world presets; a Starter or the demo that plays the world; one kit voiced for its channels | Four different grooves, not one groove at four speeds |
 | **Card** | A place in the hand of a Starter where its change is heard at once | What the line on the card promises |
 | **Way of playing or sequencing** (listening, slices, takes, lean, morph) | One Starter or demo Ground that uses it from bar one, and two kits or phrases that set it up | That it can be touched and does something |

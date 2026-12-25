@@ -921,7 +921,7 @@
     {"id": 74, "key": "S31", "suit": "starter", "name": "Second Hand", "pack": "attic",
      "line": "Somebody's Sunday, cut to fit.",
      "plain": "Strings and piano records, cut up. 94 BPM.",
-     "brief": {"bpm": 94, "swing": "none", "world_a": null, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "none", "kit": 1, "card_kit": "SPINNING HORN", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 4, "hand": ["M18", "M14", "M23", "M13", "D01"],
+     "brief": {"bpm": 94, "swing": "none", "world_a": null, "world_b": null, "loud": -22.25, "energy": "mid", "poles": "none", "kit": 1, "card_kit": "SPINNING HORN", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I"], "rate": 1}, "bars": 4, "hand": ["M18", "M14", "M23", "M13", "D01"],
                "lanes": [
                  {"hits": "X.....x...x.....X.....x...x...z.", "len": 32, "when": "-.....+...!.....-.....+...!...!.", "lean": 0, "level": 43, "bare": 54},
                  {"hits": "....X.......X.......X.......X.yz", "len": 32, "when": "....-.......-.......-.......-.+!", "lean": 2, "level": 2, "bare": 17},
