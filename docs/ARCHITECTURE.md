@@ -4,18 +4,19 @@ Read this first if you have just cloned it. It says where things are and how a p
 
 ## One codebase, three builds
 
-Only `main.cpp`, `board/`, `codec/`, `memory/`, `audio/AudioEngine` and the MIDI sockets know the hardware; nothing else under `firmware/src` does. The rest is compiled for the board (`firmware/CMakeLists.txt`), for the
+Only `main.cpp`, `board.cpp`, `Global.h`, `board/`, `codec/`, `memory/`, `audio/AudioEngine` and the MIDI sockets know the hardware; nothing else under `firmware/src` does. The rest is compiled for the board (`firmware/CMakeLists.txt`), for the
 tests on your computer (`tests/CMakeLists.txt`) and for the browser (`web/CMakeLists.txt`). So nearly all work is done and proved without a Drumboy.
 
 ## Two loops
 
 **The audio interrupt** makes 32 samples at a time, one block ahead of what is heard, and must be done in 0.73 ms. It never waits, allocates, reads the card or draws.
+A World lives in both: its `tick` runs here, and its `face` is drawn in the main loop from a copy.
 **The main loop** does all the rest: keys, knobs, the screen, the card. The interrupt can stop it anywhere, so the two share data only in the ways `docs/HARDWARE_AUDIT.md` lists (rule 12).
 
 A hit, from its cause to the socket (`Instrument::render`, `audio/Instrument.cpp`):
 
 1. **The sequencer** (`app/Sequencer.cpp`) moves the clock and asks what each lane plays: its own steps, a Euclid rhythm, a phrase, another lane, or a **World** (`worlds/`), which proposes hits by rules of its own.
-2. Each hit becomes a note event (`core/NoteEvent.h`): when, how hard, which note (`app/Harmony.h`).
+2. Each hit becomes a note event (`core/NoteEvent.h`): when, how hard, which note. The sequencer applies the harmony (`app/Harmony.h`) and the step's own settings, and hands the instrument a `NoteStart` (`app/Sequencer.h`).
 3. **An engine** (`engines/`), or the sampler (`audio/Sampler.cpp`), renders the lane's voices, and **COLOUR** (`engines/Colour.cpp`) shapes their sum: filter, drive, level, pan.
 4. **The lane's three effects** (`fx/lane/`) follow, then its fader and its sends.
 5. **The mix** (`fx/FxSection.h`): PUMP pushes lanes down under a kick, the two shared effects come back in, then the filter over everything, EQ, COMP, and last the limiter.
@@ -36,7 +37,8 @@ A press or a turn goes the other way round:
 | `firmware/src/app` | the song and everything done to it: sequencer, harmony, cards, UNDO, files. `modes/`: what the keys and knobs do on each page |
 | `firmware/src/worlds`, `engines`, `fx/lane` | the open collections: a file each, and a row in the folder's registry |
 | `firmware/src/audio`, `fx`, `cost` | the instrument round them: voices, sampler, mix, load control |
-| `firmware/src/gfx` | drawing: `pages/` a file a page, `scenes/` the places behind the sounds and effects |
+| `firmware/src/gfx`, `views` | drawing: `pages/` a file a page, `scenes/` the places behind the sounds and effects, `views/` the page a World is drawn on |
+| `firmware/src/lean`, `perf` | the fast maths the engines use, and the counter that times them |
 | `firmware/src/board`, `memory`, `codec`, `midi`, `storage` | the Drumboy itself: screen, keys, card, sockets |
 | `firmware/platform`, `firmware/dsp` | other people's code: ST's drivers and FatFs; the amp, compressor and reverb cores inherited from Nemesis |
 | `content` | what ships as data: presets, kits, cards, Starters, phrases, sample packs, pictures |
@@ -52,7 +54,7 @@ file format to the browser, reads that row. No list elsewhere has to learn about
 | To see how | Read | Then |
 |---|---|---|
 | a World is built | `worlds/World.h`, the contract; `worlds/Fireflies.cpp`, a short one; `worlds/FirefliesFace.cpp`, its drawing | `tests/worlds/test_fireflies.cpp` |
-| an engine is built | `engines/Engine.h`; `engines/Drum.cpp`, the shortest | `tests/engines/test_drum.cpp` |
+| an engine is built | `engines/Engine.h`; `engines/Drum.cpp`, a short one | `tests/engines/test_drum.cpp` |
 | an effect is built | `fx/lane/LaneFx.h`; `fx/lane/Crush.cpp`, the shortest | `tests/fx/lane_fx.cpp` |
 | a place is painted | `docs/PLACES.md`; `tools/art/README.md` | `tests/build/film`, which films a page |
 
