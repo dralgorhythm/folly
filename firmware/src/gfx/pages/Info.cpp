@@ -157,7 +157,7 @@ static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t 
 }
 
 static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
-    constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896, kBar = cap::kStepsPerBar, kViewSteps = 8 * kBar, kStepW = kW / kViewSteps;
+    constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896, kBar = cap::kStepsPerBar;
     constexpr int kGap = 4, kShelfY = 404;
     const Project& pj = ui.project();
     const Progression& pg = ui.pattern().prog;
@@ -167,6 +167,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int len = chordLooks(pj, pg, looks), cur = ui.harmonyCursor();
     const bool berth = len < cap::kChordSlots;
     const int total = looks[len - 1].at + looks[len - 1].steps, all = total + (berth ? kBar : 0);
+    // how much of it is in view: up to four bars (and the berth) the boats are drawn large, then eight bars across
+    const int kStepW = all <= 5 * kBar ? 11 : 7, kViewSteps = kW / kStepW / kBar * kBar;
     // the night, the hills and the water: the place's picture (Screen.cpp begins the frame with it); with none on the card, a plain night
     const Backdrop* const cast = views::backdropOf(core::unit::Jetty + gfx::kCast);
     if (!views::backdropOf(core::unit::Jetty)) {
@@ -223,8 +225,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int deckTo = clampi(xOf(all) + 12, kX, kX + kW + 16);
     cv.pushClip(0, 62, kWidth, kShelfY - 62);
     // A boat's mast stands near its bow, on the left (a slim one's in its middle); its lanterns hang to the mast's two sides in turn, 5 px a semitone
-    const auto slimAt = [&](int i) { return (i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - (looks[i].at - looks[i].push) < 6; };   // (steps: under a beat and a half)
+    const auto slimAt = [&](int i) { return ((i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - (looks[i].at - looks[i].push)) * kStepW < 60; };   // (px: no room for a lantern on each side of its mast)
     const auto mastAt = [&](int i) { const int x = art::snap(xOf(looks[i].at - looks[i].push) + 1); return slimAt(i) ? x + (looks[i].steps * kStepW - kGap) / (2 * kA) * kA : x + 11 * kA; };
+    const auto lampAt = [&](int i) { return slimAt(i) ? mastAt(i) : art::snap(xOf(i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - kGap) - 7 * kA; };   // its bass lamp's pole, near its stern
     const auto hangX = [&](int i, int k) { return mastAt(i) + (slimAt(i) ? 0 : k & 1 ? 5 * kA : -5 * kA); };
     const auto hangY = [](int note) { return clampi(250 - note * 5, 138, kDeck - 20); };
     // the jetty: a pile a bar (a World gives no bars: a pile a boat) with the bar's number by it, then the deck over them
@@ -236,9 +239,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         if ((st < total || (st == total && berth)) && x + 36 <= kX + kW) {
             Text n;
             n.num(st / kBar + 1);
-            const int nx = x + 12, to = nx + Canvas::measure(F::kMono400_16, n.c_str());
-            bool room = true;   // (a slim boat's mast, or one that comes early, stands where the number would: the pile says it alone)
-            for (int i = 0; i < len; ++i) room = room && (mastAt(i) < nx - 4 || mastAt(i) > to + 3);
+            const int nx = x + 15, to = nx + Canvas::measure(F::kMono400_16, n.c_str());
+            bool room = true;   // (a mast or a lamp's pole stands where the number would: the pile says it alone)
+            for (int i = 0; i < len; ++i) room = room && (mastAt(i) < nx - 4 || mastAt(i) > to + 3) && (lampAt(i) < nx - 4 || lampAt(i) > to + 3);
             if (room) cv.text(F::kMono400_16, nx, kDeck + 4 * kA - 1, n.c_str(), st < total ? kDim : kOffText);
         }
     }
@@ -283,7 +286,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const bool last = cur == len && i == len - 1;   // (from the NEXT berth the knobs turn the last boat: its rim says so)
         const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
         // its rope, from its own pile to its stern: the pile is where its line is, so a boat that comes early strains at it
-        art::dots(cv, art::snap(xOf(c.at)) + kA, kDeck + 4 * kA, xa + kA, kHullY, kA, c.push ? 0xb8b2cc : kWoodLit, c.push ? 255 : 150);
+        art::dots(cv, art::snap(xOf(c.at)) + kA, kDeck + 4 * kA, c.push < 0 ? xa : xa + kA, kHullY, kA, c.push ? 0xb8b2cc : kWoodLit, c.push ? 255 : 150);
         drawHull(cv, cast, xa, xb, mine ? kCardStock : kHull, on ? kWarm : mine ? kWhite : last ? kCardStock : kRim);
         if (c.borrow && mine) cv.fill(xa + 6 * kA, kHullY + kHullH - 3 * kA, xb - xa - 12 * kA, kA, kAmber);
         Str<12> roman;
@@ -323,7 +326,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         // its bass: the round lamp on a pole at its stern, higher for a higher note, a dark heart when it is not the chord's root. A slim boat shows it only then
         const bool slash = mod(c.bass - c.root, 12) != 0;
         if (!slim || slash) {
-            const int bx = slim ? mx : xb - 7 * kA, by = art::snap(300 - mod(c.bass, 12) * 2);
+            const int bx = lampAt(i), by = art::snap(300 - mod(c.bass, 12) * 2);
             const uint32_t body = on ? kWarm : mod(c.bass, 12) == 0 ? kHome : kPaper;
             cv.fill(bx, by, kA, kHullY - by, kMast);
             if (cast) cv.figure(bx - 4 * kA, by - 4 * kA, kLamp.w, kLamp.h, *cast, kLamp.x, kLamp.y, body, mix(kWhite, body, 128));
