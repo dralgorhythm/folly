@@ -109,6 +109,7 @@ const std::vector<View>& budgetViews() {
             r.key(Key::Grit);
         }, nullptr},
         // MIX's own pages, a hand on each while the lane plays
+        {"MIX theatre", [](Rig& r) { r.pj->sounds[0].colour[engines::colour::DELAY] = 500; r.pj->sounds[0].colour[engines::colour::REVERB] = 500; r.key(Key::Mixer); }, loudThenQuiet},   // the page itself, all ten lanes heard
         {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
         {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
         {"MIX comp", [](Rig& r) { r.mixPage(MixPages::Comp); r.ui->turn(7, 100); r.ui->turn(0, -40); }, loudThenQuiet},
@@ -121,7 +122,7 @@ const std::vector<View>& budgetViews() {
         {"FX chorus", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.key(Key::ModK); }, nullptr},
         {"FX crush", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); r.key(Key::ModK); }, nullptr},
         {"FX amp", [](Rig& r) { r.holds(0, 0, core::unit::LaneAmp); r.key(Key::ModK); }, nullptr},
-        {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, nullptr},
+        {"FX phaser", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.sweepNow = 0.5f + 0.5f * sinf((float)f * 0.0823f); }},
         {"FX stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }, nullptr},
         {"FX resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.3f * expf(-(float)(f % 15) * 33.0f / 150.0f); }},
         {"FX bad line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }, nullptr},

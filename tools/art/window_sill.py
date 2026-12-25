@@ -23,8 +23,8 @@ def window():
     for r, y in enumerate((93, 98, 103)):
         x = X0 - (r % 2) * 7
         while x < X1:
-            n = int(9 + R.random() * 9); p.m(w & (p.xx >= x) & (p.xx < x + n - 1) & (p.yy >= y) & (p.yy < y + 4), HILL if (x * 7 + r) % 5 else FAR); x += n
-    p.m(w & (p.yy == 91), FAR)
+            n = int(7 + R.random() * 6); p.m(w & (p.xx >= x) & (p.xx < x + n - 1) & (p.yy >= y) & (p.yy < y + 4), HILL if (x + r) % 3 else FAR); x += n
+    p.m(w & (p.yy == 91), SKY2)   # dry stone, capped by the light: the wall FINDS has
     out = p.a.copy()
     for x in (8, 24, 296, 312): p.rect(x, 0, x + 1, SILL, WALL1)
     for x in (X0 - 8, X1): p.rect(x, 0, x + 8, SILL, FR0)   # the frame, lit on the side to the sun

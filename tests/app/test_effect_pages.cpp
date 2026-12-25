@@ -38,8 +38,8 @@ Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.
     r.key(Key::ModK);
     r.tp.playing = playing;
     r.sv.laneNow[0] = playing ? 0.5f : 0.0f;
-    if (knob >= 0) r.ui->turn(knob, to > 0 ? -1 : 1);
-    return shot(r, knob >= 0 ? 15 : 29);   // (a knob's turn shows for 600 ms)
+    if (knob >= 0) r.key(Key::Spare), r.ui->turn(knob, to > fx::lane::find(effect)->params[value].lo ? -1 : 1);
+    return shot(r, knob >= 0 ? 19 : 29);   // count-ok: while the knob's value is still up
 }
 void write(const std::string& path, const Shot& px) {
     std::ofstream f(path, std::ios::binary);
@@ -74,7 +74,7 @@ int main(int argc, char** argv) {
                 if (at == fx::lane::kNoValue) continue;
                 const std::string knob = d->params[at].name;
                 if (own && playing && (knob == "TIME" || knob == "UNFOLD" || knob == "VOWEL" || knob == "SAY" || knob == "HOLD")) continue;   // the sound itself says what these do; with none, a knob that turns shows how it would be
-                const int moved = differ(page(id, at, d->params[at].lo, playing, levelAt(playing), model, own ? k : -1), page(id, at, d->params[at].hi, playing, levelAt(playing), model, own ? k : -1));
+                const int moved = differ(page(id, at, d->params[at].lo, playing, levelAt(playing), model, k), page(id, at, d->params[at].hi, playing, levelAt(playing), model, k));
                 CHECK(moved > kSeen, "%s %s, %s: from end to end %d art pixels", d->name, d->params[at].name, playing ? "playing" : "standing still", moved);
             }
             if (argc > 1) write(std::string(argv[1]) + "/" + d->name + (playing ? "_playing.ppm" : "_still.ppm"), page(id, -1, 0, playing, levelAt(playing), model));

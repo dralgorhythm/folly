@@ -313,7 +313,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.chordBar = tp_.chordBar;
     f.tp.chordDegree = tp_.chordDegree;
     f.tp.chordFlags = tp_.chordFlags;
-    if (tp_.playing && f.tp.bpm) {
+    if (tp_.playing && f.tp.bpm && f.tp.shownStep == lastShown_) {   // (a step that came since tick() is at its start)
         const uint32_t stepMs = 60000u / f.tp.bpm / cap::kStepsPerBeat, gone = clock_.nowMs() - shownAt_;
         if (gone < 2 * stepMs) f.tp.stepPart = (uint8_t)(gone < stepMs ? gone * 256 / stepMs : 255);   // (a clock from outside that stands still: on its step)
     }

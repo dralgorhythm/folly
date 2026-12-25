@@ -8,7 +8,7 @@
 // The paper theatre: where the effects of one lane (FX), of the whole mix (MIX) and of one effect alone are shown. The mountains are the sound: a
 // ridge is a row of heights, low pitches at the left and high ones at the right. The same things mean the same on every page:
 //   the front ridge    the sound now
-//   the same ridge again, a step to the side, paler   an echo of it (DELAY)
+//   the same ridge again, a step to the side, hazier  an echo of it (DELAY)
 //   thin banks between them   what still rings (REVERB)
 //   a bar on two ropes   COMP: nothing gets past it
 //   the sun            the lane that presses this one (PUMP)
@@ -32,8 +32,8 @@ class Stage {
     explicit Stage(Canvas& cv);
     // One sheet of cut paper, `h` its heights over `base`, kAcross of them, cut at kTallest: its foot is in shade, and what stands before it throws a
     // shadow on it. `rim`: whether the flank to the sun has a lit edge. [lit0, lit1): the columns
-    // whose edge is gold, the part a knob moves.
-    struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; };
+    // whose edge is gold, the part a knob moves. `rim` 2: its whole edge is lit, where it is higher than `flat`. `calm`: less shade, it stays in the background
+    struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; bool calm = false; int flat = 2; };
     void ridge(const uint8_t* h, const Paper& p, int base = kBase);
     // The front ridge: the same, with snow over `snow` and DRIVE's heat in its edge (0..1).
     void front(const uint8_t* h, const Paper& p, float heat, int snow);

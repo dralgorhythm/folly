@@ -29,7 +29,7 @@ struct State {
     uint8_t held[kPlaces];      // 0..255: how much of it is a catch's
     uint8_t loud[kSteps];       // 0..255, a sixteenth each
     float lamp[kLamps];
-    float turned, nudge, perTurn;   // the record: turns, turns still to go by hand, beats a turn
+    float turned, nudge, perTurn, pace;   // the record: turns, turns still to go by hand, beats a turn, turns a ms
     float at, share, size, length, fade, tone, wet, away, glow, lit, mouth;
     int32_t speed, step, caught;    // ... the sixteenth being heard, and which of EVERY's rounds the last catch was in
     uint32_t ms;
@@ -191,6 +191,9 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
         s.beat[(int)(wrapped(s.turned + u * turn, 1.0f) * (float)kPlaces) & (kPlaces - 1)] = (uint16_t)((int)(256.0f * b) % (256 * kBeats));
     }
     s.turned += turn;
+    // after STOP it runs down, as a record does, with what lies on it
+    if (to.playing) s.pace = turn / ms;
+    else s.pace = fmaxf(fabsf(s.pace) - 1.6e-7f * ms, 0.0f) * (s.pace < 0.0f ? -1.0f : 1.0f), s.turned += s.pace * ms;   // (a second and a half from its quickest)
     if (gone > 0.0f || to.peakDb > -60.0f) {
         const int step = (int)(4.0f * s.at) % kSteps;
         const float loud = unit((to.peakDb + 40.0f) * (1.0f / 30.0f));
