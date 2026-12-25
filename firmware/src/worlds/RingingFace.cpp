@@ -91,16 +91,23 @@ const char* const kMethodName[kMethods] = {"PLAIN HUNT", "PLAIN BOB", "GRANDSIRE
 const char* const kStage[kMaxBells + 1] = {"", "", "", "SINGLES", "MINIMUS", "DOUBLES", "MINOR", "TRIPLES", "MAJOR"};
 
 // A bell of `wa` art px wide in a slot centred on cx, hanging under the beam: crown, waist, flared lip. Up: it has just
-// struck and is swung mouth up (the lip on top), with the sound leaving it: rings of brackets, one more ring half a
+// struck and is swung mouth up (the lip on top), then comes down by way of its side, with the sound leaving it: rings of brackets, one more ring half a
 // step, each fainter than the last, in the colour of the lane that plays it (0: none does, and no sound leaves).
+constexpr int kSideTicks = 14;   // when it is on its side again
 void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t sound) {
     const int x = A::snap(cx - wa * A::kPx / 2), y = beamY + A::kPx, h = (wa + 1) * A::kPx;
     const int crown = wa / 2 > 1 ? wa / 2 : 1, cxs = x + (wa - crown) / 2 * A::kPx;
-    const int lipY = up ? y + A::kPx : y + h - A::kPx, crownY = up ? y + h - A::kPx : y + A::kPx;
+    const bool side = up && age >= kSideTicks, over = up && !side;
+    const int lipY = over ? y + A::kPx : y + h - A::kPx, crownY = over ? y + h - A::kPx : y + A::kPx;
     c.fill(x + A::kPx, y + 2 * A::kPx, (wa - 2) * A::kPx, h - 3 * A::kPx, up ? kBronzeLit : kBronze);
     c.fill(x + (wa - 2) * A::kPx, y + 2 * A::kPx, A::kPx, h - 3 * A::kPx, kBronzeLit);   // the light falls from the right
-    c.fill(cxs, crownY, crown * A::kPx, A::kPx, kBronzeDk);
-    c.fill(x, lipY, wa * A::kPx, A::kPx, up ? kBronzeLit : kBronzeDk);
+    if (side) {   // its mouth to the right, and the lip a little past the middle: on its way down
+        c.fill(x, y + 3 * A::kPx, A::kPx, h - 5 * A::kPx, kBronzeDk);
+        c.fill(x + (wa - 1) * A::kPx, y + A::kPx, A::kPx, h - A::kPx, kBronzeLit);
+    } else {
+        c.fill(cxs, crownY, crown * A::kPx, A::kPx, kBronzeDk);
+        c.fill(x, lipY, wa * A::kPx, A::kPx, up ? kBronzeLit : kBronzeDk);
+    }
     if (up) {
         c.fill(x - 2 * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
         c.fill(x + (wa + 1) * A::kPx, y + h / 2, A::kPx, A::kPx, kRope);
@@ -108,11 +115,11 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t 
         const int rings = 1 + age * kRings / cap::kTicksPerStep, mid = y + h / 2;
         for (int k = 0; sound && k < rings && k < kRings; ++k) {
             const int off = (3 + 2 * k) * A::kPx, alpha = 230 - 70 * k;
-            for (int side = -1; side <= 1; side += 2) {   // "(" on the left, ")" on the right
-                const int edge = side < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
+            for (int way = -1; way <= 1; way += 2) {   // "(" on the left, ")" on the right
+                const int edge = way < 0 ? x - off : x + wa * A::kPx + off - A::kPx;
                 c.fill(edge, mid - A::kPx, A::kPx, 3 * A::kPx, sound, alpha);
-                c.fill(edge - side * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
-                c.fill(edge - side * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
+                c.fill(edge - way * A::kPx, mid - 3 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
+                c.fill(edge - way * A::kPx, mid + 2 * A::kPx, A::kPx, 2 * A::kPx, sound, alpha);
             }
         }
     }

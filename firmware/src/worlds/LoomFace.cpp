@@ -120,7 +120,7 @@ void warpThreads(gfx::Canvas& c, int mine, uint32_t lane) {
 }
 
 // A band the shuttle has just sounded: its threads ring above the fell in the colour of the lane that plays it, and the light runs down them.
-constexpr int kRingTicks = 16;
+constexpr int kRingTicks = 16, kWindTicks = 4 * cap::kTicksPerStep;
 void ring(gfx::Canvas& c, int w, int fell, uint32_t lane, int since) {
     const int lit = A::snap(72 * (kRingTicks - since) / kRingTicks);   // px above the fell
     const int x = kLx0 + w * kBand + 9, y = fell - lit > kWarpTop ? fell - lit : kWarpTop;
@@ -236,14 +236,15 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const int row = (int)(s.pick % kRowsShown), on = s.sub + in.rest, u = on < cap::kTicksPerStep ? on : cap::kTicksPerStep - 1;   // after STOP the shuttle lands
     const int flown = !s.begun ? 0 : (int)((core::Tick)u < kFlight ? (core::Tick)u : kFlight);   // of kFlight: the shuttle's way across the shed
 
-    // the cloth as woven; on the first pick of a bar the last bar's cloth winds down behind the beam, that pick on top of it
+    // the cloth as woven; over the first beat of a bar the last bar's cloth winds down behind the beam, the new picks on top of it
     uint8_t rows[kRowsShown];
     int n = s.begun ? row + 1 : 0, down = 0;
-    if (s.begun && !row && s.pick) {
+    const int wound = row * cap::kTicksPerStep + on + 1;
+    if (s.begun && wound < kWindTicks && s.pick >= (uint32_t)kRowsShown) {
         n = kRowsShown;
-        for (int k = 0; k < n; ++k) rows[k] = s.cloth[(k + 1) % kRowsShown];
-        const int go = (u + 1) * 256 / cap::kTicksPerStep, soft = go * go * (768 - 2 * go) >> 16;   // eased both ends
-        down = (kRowsShown - 1) * kRowH * soft / 256;
+        for (int k = 0; k < n; ++k) rows[k] = s.cloth[(row + 1 + k) % kRowsShown];
+        const int left = 256 - wound * 256 / kWindTicks;
+        down = (kRowsShown - 1) * kRowH * (256 - (left * left >> 8)) / 256 - row * kRowH;   // it slows as the beam fills
     } else {
         for (int k = 0; k < n; ++k) rows[k] = s.cloth[k];
     }
