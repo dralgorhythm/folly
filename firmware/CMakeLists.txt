@@ -256,11 +256,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
-if(STAGED_INCLUDE)   # their Starters
-    target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
-endif()
-
 # Three more effects a lane can hold (fx/lane/Lamp.cpp, Singer.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
 option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
 if(DBOY_LAMP)
