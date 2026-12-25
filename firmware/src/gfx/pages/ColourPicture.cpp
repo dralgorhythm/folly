@@ -85,6 +85,7 @@ void drawColour(Canvas& cv, const UiFrameState& f, const int16_t* v, const Colou
 void drawGrit(Canvas& cv, const UiFrameState& f, const int16_t* pg, bool loops, uint32_t acc) {
     enum { BITS, COMPAND, RATE, DRIFT, LOOP_ERR, WOW, CLIP, MIX };   // app/Params.cpp
     constexpr float kAll = 1.0f / 127.0f;
+    harbour(cv);
     const FilterShape open(0, 0);
     const uint32_t c = mix(kEmber, acc, pg[CLIP]);
     Surface worn{f.moves, -44.0f, 22.0f + 14.0f * f.moves.heard, {0.0f, (float)(16 - pg[BITS]) / 15.0f, (float)(127 - pg[RATE]) * kAll, (float)pg[COMPAND] * kAll, (float)pg[LOOP_ERR] * kAll, (float)pg[WOW] * kAll, (float)pg[CLIP] * kAll, (float)pg[MIX] * kAll}};
@@ -107,6 +108,7 @@ void drawGrit(Canvas& cv, const UiFrameState& f, const int16_t* pg, bool loops, 
 void drawSampAmp(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* pg, uint32_t acc) {
     enum { ATTACK, DECAY, SUSTAIN, RELEASE, VEL_SENS, LEVEL, PAN, CHOKE };   // app/Params.cpp
     constexpr float kFoot = 368.0f, kTall = 250.0f, kAll = 1.0f / 127.0f, kHeld = 230.0f;
+    harbour(cv);
     const Moves& m = f.moves;
     const float ms[3] = {(float)envMs(pg[ATTACK]), (float)envMs(pg[DECAY]), (float)envMs(pg[RELEASE])};   // count-ok: the three times
     const float x1 = 40.0f + 44.0f * scenes::turns(ms[0]), x2 = x1 + 8.0f + 44.0f * scenes::turns(ms[1]), x3 = x2 + kHeld, x4 = x3 + 8.0f + 44.0f * scenes::turns(ms[2]);

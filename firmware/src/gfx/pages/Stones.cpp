@@ -198,15 +198,15 @@ struct Meadow {
         if (seen.mist[0] < seen.mist[1] - 0.05f || seen.mist[3] > seen.mist[2] + 0.05f) band(seen.mist[0], seen.mist[3], raised ? 70 : 30);
         if (seen.mist[2] - seen.mist[1] > 0.5f) band(seen.mist[1], seen.mist[2], 58);   // (no RANGE: the stones' tops say BASE)
     }
-    void ripple() const {   // on the grass, from the stone that sounded
-        constexpr float kRippleMs = 700.0f;
-        if (last < 0 || hitMs > kRippleMs) return;
+    void ripple() const {   // the light on the grass, at the stone that sounded
+        constexpr float kRippleMs = 480.0f;
+        if (last < 0 || hitMs >= kRippleMs) return;
         const Spot p = at(seen.stone[last].at);
-        const float u = hitMs / kRippleMs, w = 30.0f + 95.0f * sqrtf(u);
-        const int n = nearest(w * 1.1f), alpha = nearest(230.0f * (1.0f - u) * (1.0f - u));
-        for (int k = 0; k < n; ++k) {
-            const float a = 2.0f * scenes::kPi * (float)k / (float)n;
-            cv.fill(art::snap(p.x + nearest(w * cosf(a))), art::snap(p.y + nearest(w * 0.3f * sinf(a))), art::kPx, art::kPx, mix(kWhite, lane, 170), alpha);
+        constexpr int kRows = 5;
+        const int alpha = 90 - 30 * (int)(3.0f * hitMs / kRippleMs);   // flat, and out in three steps
+        for (int k = -kRows; k <= kRows; ++k) {
+            const int half = art::snap(nearest(60.0f * sqrtf(1.0f - (float)(k * k) / (float)((kRows + 1) * (kRows + 1)))));
+            cv.fill(art::snap(p.x) - half, art::snap(p.y) + k * art::kPx, 2 * half, art::kPx, mix(kWhite, lane, 70), alpha);
         }
     }
     // The light: over in an arc, down on the next stone as it sounds. On a held note it rests until two steps before. Under a turning knob, where the

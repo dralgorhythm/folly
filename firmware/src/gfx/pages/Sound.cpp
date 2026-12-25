@@ -33,6 +33,7 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     if (haveLoop) { s0 = (float)loopS / (float)smp.length; s1 = (float)loopE / (float)smp.length; }
     const bool rev = pg[6] == 1;
     const int T = kMainTop;
+    harbour(cv);
     constexpr int kMarkY = 81, kMarkH = 207;   // the lines over the wave stand in the water: sky and sand are left alone
     const auto xAt = [&](float at) { return x0 + scenes::nearest(at * (float)w / (float)kStep) * kStep; };
     const uint32_t n = smp.length;

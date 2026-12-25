@@ -46,6 +46,7 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     const int struck = off || !f.tp.playing ? -1 : f.hitSlice & 0x7f, held = edit ? clampi(ui.sliceSel(), 0, m.count - 1) : pg[SLC_SLICE] > 0 && !off ? (pg[SLC_SLICE] - 1) % m.count : -1;
     const bool flipped = f.hitSlice & 0x80;
     const float random = off ? 0.0f : (float)pg[SLC_RANDOM] / 127.0f, turned = off ? 0.0f : (float)pg[SLC_REVRND] / 127.0f, lit = f.moves.heard;
+    harbour(cv);
     int16_t *const los = gColumns.a, *const his = gColumns.b;
     memset(gColumns.pick, 0, (size_t)kWide);
     const uint32_t n = smp.length;

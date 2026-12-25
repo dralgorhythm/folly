@@ -16,6 +16,8 @@ void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, i
     for (uint32_t i = from; i < to && i < length; i += step) { const int v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
 }
 
+void harbour(Canvas& cv) { cv.fill(266 * kPx, 41 * kPx, 4 * kPx, 4 * kPx, 0xf0c070); }
+
 void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked) {
     int16_t* const line = gColumns.a + kWidth / 2;
     for (int i = 0; i < n; ++i) {   // the louder side stands over the water: cuts and loops are set by it
@@ -30,6 +32,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const RecStatus& r = ui.recording();
     const RecSettings& s = ui.recSettings();
     static const char* const kState[4] = {"READY", "WAITING FOR SOUND", "RECORDING", "TAKE DONE"};   // count-ok: one word a recorder state
+    harbour(cv);
     cv.text(F::kDisplay700_22, 32, 99, kState[r.state > 3 ? 0 : r.state], r.state == REC_TAKING ? kWarn : acc, Align::Left, 35);
     {
         Text t;

@@ -16,6 +16,7 @@ struct Glide {
     float all[kTones], lane[kTones];
     float far[kMostFar], near[kMostNear];   // how high each jet stands
     uint32_t n;                             // pictures
+    float runs;                             // 1 while it plays
 };
 Glide gGlide;
 
@@ -106,8 +107,10 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
     Glide& g = gGlide;
     const float way = heard.opened() ? 1.0f : 1.0f - powf(0.6f, heard.dtMs() * 0.03f);
     for (int i = 0; i < kTones; ++i) g.all[i] += (to.all[i] - g.all[i]) * way, g.lane[i] += (to.lane[i] - g.lane[i]) * way;
+    g.runs += ((moves.running ? 1.0f : 0.0f) - g.runs) * way;   // a fountain nobody plays runs low, and a step dimmer; what a knob does to it stays as tall
+    const float runs = 0.6f + 0.4f * g.runs;
     // a dB of a knob is seen more than one of the sound: the sound has it too, but it may be silent there
-    const auto tall = [](float db, float size, float tone, float each, float least, float most) { return fminf(fmaxf(least + size * unit((db + 62.0f) * (1.0f / 46.0f)) + each * tone, 2.0f), most); };
+    const auto tall = [&](float db, float size, float tone, float each, float least, float most) { return fminf(fmaxf(least + runs * size * unit((db + 62.0f) * (1.0f / 46.0f)) + each * tone, 2.0f), most); };
     const auto pitchAt = [](float x) { return fminf(fmaxf(x * ((float)Heard::kSpan / (float)(kWidth / kPx)), 0.0f), (float)(Heard::kSpan - 1)); };
     const auto heardAt = [&](int i) { return fmaxf(fmaxf(heard.now(2 * i), heard.now(2 * i + 1)), fmaxf(heard.rest(2 * i), heard.rest(2 * i + 1))); };
     // everything's row is the pale one, up on the terrace behind the lane's; with no lane shown it stands in front, as big as theirs
@@ -124,8 +127,8 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
         at = tall(db, 30.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, 8.0f, 66.0f);
     });
     row(cv, far, moves);
-    const uint32_t c = to.lanes[to.shown].c;
-    const Row near = {to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, 90), g.near};
+    const uint32_t c = mix(to.lanes[to.shown].c, 0x101428, nearest(255.0f * (0.5f * runs + 0.5f))), foam = 210 - nearest(120.0f * g.runs);
+    const Row near = {to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, foam), g.near};
     lift(near, [&](int, float x, float& at) {
         const int i = (int)pitchAt(x);
         const float want = tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 16.0f, 84.0f);
