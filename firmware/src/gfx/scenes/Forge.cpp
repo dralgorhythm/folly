@@ -29,6 +29,7 @@ struct Glide {
     float thick[Heard::kSpan];
     int blow, lean;      // which of the two this one is, and how far she bends for it
     uint32_t sinceMs;
+    float awake;         // 1 while she strikes; the fire burns down while she waits
 };
 Glide gGlide;
 
@@ -114,8 +115,8 @@ void glow(Canvas& cv, const Backdrop& still, float drive) {
         cv.picture(f.x * kPx, f.y * kPx, f.w, f.h, lit, f.x, f.y, kPx);
 }
 
-void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
-    const float t = (float)(runMs % 1000000u) * 0.001f, tall = (float)kHearthTall * (0.32f + 0.60f * a.drive) * (0.25f + 0.75f * a.wet);
+void fire(Canvas& cv, const Amp& a, uint32_t runMs, float awake) {
+    const float t = (float)(runMs % 1000000u) * 0.001f, tall = (float)kHearthTall * (0.32f + 0.60f * a.drive) * (0.25f + 0.75f * a.wet) * awake;
     static constexpr uint32_t kFlame[] = {0xc83c28, 0xf08430, 0xffd060};
     for (int i = 0; i < 3; ++i) {   // count-ok: the outer flame to the heart
         const float part = 1.0f - 0.29f * (float)i, half = (float)kHearthHalf * 0.86f * (0.55f + 0.45f * part);
@@ -182,12 +183,14 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
         return between(g.thick[(int)at], g.thick[(int)at + 1], at - floorf(at)) * sqrtf(unit(end + 0.1f));
     };
 
-    if (still) glow(cv, *still, g.a.drive * (0.4f + 0.6f * g.a.wet));
+    const bool strikes = moves.past[0] < 1700u;
+    go(g.awake, strikes ? 1.0f : 0.62f, strikes ? way : 0.12f * way);
+    if (still) glow(cv, *still, g.a.drive * (0.4f + 0.6f * g.a.wet) * g.awake);
     const uint32_t litLane = mix(0xffe8d0, lane, 110);
     const auto stands = [&](const Figure& f, int x, int y) { if (cast) cv.figure(x * kPx, y * kPx, f.w, f.h, *cast, f.x, f.y, lane, litLane); };
     stands(kTiny, 228, 61);   // on the sill, so behind the sides of a large room
     room(cv, g.a.cab);
-    fire(cv, g.a, moves.runMs);
+    fire(cv, g.a, moves.runMs, g.awake);
     // the smith: she strikes on the hits, always at one place, and bends to where the iron is there
     if (moves.past[0] < g.sinceMs || heard.opened()) {
         const int row = nearest((float)kBench - thickAt(kStrike));

@@ -228,7 +228,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     // you, your lantern and your dog
     const float flare = floorf(6.0f * scenes::ringing(f.moves, 280.0f, 900.0f, 0.0f, frozen) + 0.5f) / 6.0f;
     const int bx = 408, by = 333 + nearest(5.0f * sinf(time * 0.9f) + 3.0f * turn.spring()), lx = bx + 52 * kPx, ly = by + 6 * kPx;
-    if (flare > 0.0f) glow(lx, ly, 290.0f, 150.0f * flare, mix(kLamp, acc, 120));
+    if (flare > 0.0f) glow(lx, ly, 290.0f, 235.0f * flare, mix(kLamp, acc, 185));
     // she is half asleep: by the time sounded, never by a hit, her head drifts to one shore and then the other, breathing, and now and then the tail goes over once
     const float gaze = sinf(time * 0.42f), aside = fabsf(gaze) < 0.5f ? 0.0f : (fabsf(gaze) - 0.5f) * (gaze > 0.0f ? 2.0f : -2.0f);
     const int dx = bx + 31 * kPx, dy = by + 10 * kPx, wags = sinf(time * 0.6f) > 0.8f, looks = aside > 0.25f ? 1 : aside < -0.25f ? -1 : 0;
@@ -255,19 +255,19 @@ constexpr Figure kFishFig[] = {{8, 4, 14, 8}, {26, 4, 14, 8}}, kTurtle = {4, 22,
 void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, float octaves, int bed) {
     constexpr int kPx = scenes::kPx, kStep = 5 * kPx;
     const float apart = 45.0f * exp2f(0.7f * octaves), swum = (float)(f.moves.runMs % 6283u) * 0.002f, spring = 0.1f * scenes::Turn{f.turnMs, f.turnWay}.spring();   // (two waves before it wraps)
-    const int most = 60 + 200 * abs(v[3]) / 127, seen = 150 + v[7] * 105 / 127, ran = (int)f.moves.past[0] * 4 / 5;
+    const int most = 72 + 188 * abs(v[3]) / 127, seen = 150 + v[7] * 105 / 127, ran = (int)f.moves.past[0] * 4 / 5;
     const uint32_t tones[2] = {acc, 0xf0d8a8};   // count-ok: left, right
     for (int side = 1; side >= 0; --side)   // count-ok: right, left
         for (int k = 1;; k += v[3] < 0 ? 2 : 1) {
             const float along = apart * (float)k;
             const int x = nearest(along) + side * v[4] / 8;   // count-ok: WIDTH, and how much of it
             if (x > kWidth) break;
-            const int lit = 85 * nearest(3.0f * fmaxf(1.0f - fabsf((float)(x - ran + 45)) * (1.0f / 38.0f), 0.0f));   // a hit runs along the row: it comes up in one blade as it leaves the last
+            const int lit = 85 * nearest(3.0f * fmaxf(1.0f - fabsf((float)(x - ran + 45)) * (1.0f / 32.0f), 0.0f));   // a hit runs along the row: it comes up in one blade as it leaves the last
             const int tall = most - most * (127 - v[5]) / 160 * x / kWidth;
             const float leans = ((0.03f + 0.0022f * (float)v[1]) * sinf(along * (0.004f + 0.00016f * (float)v[0]) - swum) + spring) / (float)kPx;
             for (int up = 0; up < tall; up += kStep) {
                 const int wide = (4 - 3 * up / tall) * kPx, high = tall - up < kStep ? tall - up : kStep;
-                cv.fill(x + nearest(leans * (float)up) * kPx - wide / 2, bed - up - high, wide, high, mix(kWhite, mix(tones[side], 0x204048, 90 + 160 * up / tall), lit), side ? seen / 2 : seen);
+                cv.fill(x + nearest(leans * (float)up) * kPx - wide / 2, bed - up - high, wide, high, mix(kWhite, mix(tones[side], 0x204048, 90 + 160 * up / tall), up + kStep >= tall ? 90 + lit * 160 / 255 : 2 * up > tall ? lit : 0), side ? seen / 2 : seen);
             }
         }
 }

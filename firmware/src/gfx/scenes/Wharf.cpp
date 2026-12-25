@@ -33,7 +33,7 @@ void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, 
     const auto part = [&](float left) { return heard.opened() ? 1.0f : 1.0f - powf(left, frames); };
     const float way = part(0.62f), quick = part(0.4f);
     for (int i = 0; i < 7; ++i) (&s.loss)[i] += ((&to.loss)[i] - (&s.loss)[i]) * way;   // count-ok: the knobs
-    // LUCK deals the houses again, behind a gust that runs along the wharf
+    // LUCK deals the houses again, behind a gust that runs along the wharf, and STOP brings them home behind one
     if (heard.opened()) s.luck = to.luck, s.gust = 99.0f;
     if (s.gust > (float)BadLine::kBands + 1.0f && s.luck != to.luck) s.luck = to.luck, s.gust = -1.0f;
     if (s.gust < 99.0f) s.gust += 0.6f * frames;

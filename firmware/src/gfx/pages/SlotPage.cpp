@@ -112,7 +112,7 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
 }
 
 void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kLoss = 2, kRepeat = 3, kPiece = 4, kTogether = 5, kSwirl = 6, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kLoss = 2, kPiece = 4, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     constexpr int kBands = scenes::BadLine::kBands;
     static_assert(kBands == fx::lane::badline::kBands, "a house a band");
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneBadLine);
@@ -120,16 +120,11 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::BadLine s;
     s.wet = part(fx::lane::WET);
-    s.loss = part(kLoss);
-    s.repeat = part(kRepeat);
-    s.piece = part(kPiece);
-    s.together = part(kTogether);
-    s.swirl = part(kSwirl);
-    s.tone = part(kTone);
-    s.luck = v[kLuck];
+    for (int k = kLoss; k <= kTone; ++k) (&s.loss)[k - kLoss] = part(k);   // (BadLine has them in the same order)
+    constexpr uint32_t kShowsMs = 1500;
+    s.luck = f.tp.playing || f.turnMs < kShowsMs ? v[kLuck] : -1.0f;
     // What becomes of each band is what the sound says; if all of it is lost, or nothing runs that could say it, the same deal is worked out here. Where nothing has
     // sounded for a while nothing is lost, and every house comes home, but a knob being turned shows what it would do
-    constexpr uint32_t kShowsMs = 1500;
     float some = 0.0f;
     if (f.tp.playing) for (int k = 0; k < kBands; ++k) some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
     if (some <= 0.0f && ((f.tp.playing && f.moves.past[0] < kShowsMs) || f.turnMs < kShowsMs)) {
@@ -146,17 +141,12 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
 }
 
 void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kDistance = 2, kBend = 3, kEcho = 4, kShore = 5, kWidthOf = 6, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kDistance = 2, kShore = 5, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
     const auto part = [&](int k) { return (float)v[k] / (float)d.params[k].hi; };
     scenes::Ice s;
     s.wet = part(fx::lane::WET);
-    s.far = part(kDistance);
-    s.bend = part(kBend);
-    s.echo = part(kEcho);
-    s.shore = part(kShore);
-    s.width = part(kWidthOf);
-    s.keepLow = part(kKeepLow);
+    for (int k = kDistance; k <= kKeepLow; ++k) (&s.far)[k - kDistance] = part(k);   // (Ice has them in the same order)
     s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
     const Heard heard = hear(ui, f, 0x4a00u, ui.part());
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);

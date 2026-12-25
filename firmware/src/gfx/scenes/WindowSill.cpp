@@ -134,13 +134,8 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     const auto part = [&](float left) { return opened ? 1.0f : 1.0f - powf(left, frames); };
     const auto go = [&](float& v, float where, float left) { v += (where - v) * part(left); };
     const auto glide = [&](float& v, float where) { const float d = (where - v) * part(0.5f); v += opened ? d : fmaxf(-most, fminf(most, d)); };   // art pixels
-    go(s.fill, 0.06f + 0.88f * to.note, 0.45f);
-    go(s.far, to.ring, 0.6f);
-    go(s.tone, to.tone, 0.6f);
-    go(s.width, to.width, 0.6f);
-    go(s.cut, to.lowCut, 0.6f);
-    go(s.wet, to.wet, 0.6f);
-    go(s.pipe, to.pipes ? 1.0f : 0.0f, 0.5f);
+    const float knobs[] = {0.06f + 0.88f * to.note, to.ring, to.tone, to.width, to.lowCut, to.wet, to.pipes ? 1.0f : 0.0f};   // as State has them, from `fill`
+    for (int i = 0; i < 7; ++i) go((&s.fill)[i], knobs[i], 0.57f);   // count-ok: the knobs
     const bool struck = moves.running && moves.past[0] < 110u;   // count-ok: ms a breath lasts
     go(s.push, struck ? 1.0f : 0.12f + 0.12f * sinf((float)(moves.runMs % 6283u) * 0.001f), struck ? 0.55f : 0.88f);
     const float strong = sqrtf(s.wet);
@@ -157,7 +152,8 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     float sings[Sill::kBottles];   // in eighths, so that a quiet one is not sent again
     for (int k = 0; k < Sill::kBottles; ++k) {
         glide(s.tall[k], fmaxf(24.0f, 63.0f - 1.1f * (float)to.up[k]));
-        go(s.ring[k], unit(to.level[k]), to.level[k] > s.ring[k] ? 0.25f : 0.75f);
+        const float now = sqrtf(unit(to.level[k]));   // (so that a quiet lane's light the boards too)
+        go(s.ring[k], now, now > s.ring[k] ? 0.25f : 0.80f);
         glide(s.x[k], 144.0f + ((float)k - 1.5f) * (26.0f + 21.0f * s.width));
         sings[k] = (float)nearest(8.0f * s.ring[k] * strong) * (1.0f / 8.0f);
     }
@@ -165,7 +161,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     // the light they throw over the table, away from the sun: further and stronger as they sing
     const float far = (16.0f + 30.0f * s.far) * (0.2f + 0.8f * strong), low = 0.75f + 0.25f * s.tone;
     for (int k = 0; k < Sill::kBottles; ++k) {
-        const float w = halfOf(k, s.tall[k], s.pipe), n = far * (0.45f + 0.55f * s.ring[k]);
+        const float w = halfOf(k, s.tall[k], s.pipe), n = far * (0.50f + 0.35f * s.ring[k]);
         const uint32_t lit = shade(lane, k & 1 ? 0.9f : 0.76f, 1.0f, 0x3c2e14);
         for (int j = 0; (float)j < n; ++j) {
             const float q = (float)j / n, end = q < 0.8f ? 1.0f : sqrtf(fmaxf(0.0f, 1.0f - (q - 0.8f) * (q - 0.8f) * 25.0f));

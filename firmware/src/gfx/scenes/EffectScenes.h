@@ -138,7 +138,7 @@ struct BadLine {
     float loss = 0.3f, repeat = 0.2f, piece = 0.4f, together = 0.0f, swirl = 0.0f, tone = 1.0f, wet = 1.0f;   // each 0..1 on its travel
     float through[kBands] = {1, 1, 1, 1, 1, 1, 1, 1};   // 0..1: how much of a band comes through
     float stuck[kBands] = {};                           // 0..1: it hangs
-    float luck = 0.0f;                                  // whatever says which deal it is
+    float luck = 0.0f;                                  // whatever says which deal it is; another one below 0 when nothing plays, and every house comes home
 };
 void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, const BadLine& to, const Moves& moves);
 
