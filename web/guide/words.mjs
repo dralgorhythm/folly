@@ -34,7 +34,7 @@ export const rooms = { HALL: "large, smooth", PLATE: "dense, bright", ROOM: "sma
 
 // What a lane can hold on FX
 export const laneEffects = {
-  DELAY: "its own echo", ROOM: "close walls", CHORUS: "two, drifting", CRUSH: "crumbles", AMP: "loud, in a box",
+  DELAY: "its own echo", ROOM: "close walls", CHORUS: "drifts, or combs", CRUSH: "crumbles", AMP: "loud, in a box",
   PHASER: "a slow sweep", STUTTER: "says it again", RESONATOR: "rings in key", "BAD LINE": "drops out", ICE: "cracks far off",
 };
 
@@ -74,10 +74,10 @@ export const left = {
   KNOBS: ["Knobs", "hold: a level up", plain],
 };
 export const right = {
-  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], MIX: ["Mix", "", page],
+  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], DECK: ["Deck", "hold: your cards", page],
   WORLD: ["World", "", sound], SOURCE: ["Source", "who plays it", sound], STEP: ["Step", "write steps", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
-  MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], DECK: ["Deck", "hold: your cards", sound],
+  MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
-  SHIFT: ["Shift", "hold: names", plain],
+  SHIFT: ["Shift", "a key's other job", plain],
 };
