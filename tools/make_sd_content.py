@@ -13,8 +13,8 @@
     FOLLY/BD/bdNNNNN.nbd          each world's scenery, NNNNN its unit id in core/Id.h (tests/board/backdrops, baked by bake_backdrop.py; the browser's and the tests' copy too),
                                   and INFO's evening shore and FINDS' places by their numbers in core/PictureId.h (content/art, made by tools/art)
 All but the firmware image is in FOLLY, and nothing of the player's ever is: an update replaces that folder whole (docs/INSTALL.txt). Theirs, never in a
-release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--bad-line] [--ice] [--ride] [--bow]
---bad-line, --ice: for a build with that effect (staged), its place (content/art/wharf*.nbd, iceship*.nbd); --ride: SWITCHYARD's (switchyard*.nbd) and its kit; --bow: BOW's (bow*.nbd), its presets and its kit (content/staged/bow, tools/staged_content.py); --house: STEP as a house, its picture"""
+release: /MY FOLLY (songs, sounds, settings, kits), /PHRASES, /Sample. A missing piece is an error, never a smaller card. Usage: make_sd_content.py <out dir> [--ride] [--bow]
+--ride: for a build with that World (staged), SWITCHYARD's (switchyard*.nbd) and its kit; --bow: BOW's (bow*.nbd), its presets and its kit (content/staged/bow, tools/staged_content.py); --house: STEP as a house, its picture"""
 import json, os, re, shutil, sys
 import card_files
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -39,7 +39,7 @@ shore = [("evening", "evening"), ("porch", "porch")] + [(f"finds_{place}", f"fin
 for f, unit in shore:   # the evening shore, which is HOME's ground too, and FINDS' places
     for cast, over in (("", 0), ("_cast", 1000)):
         shutil.copy(f"{ROOT}/content/art/{f}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[unit] + over:05d}.nbd")
-for option, place in (("--bad-line", "wharf"), ("--ice", "iceship"), ("--ride", "switchyard"), ("--bow", "bow")):
+for option, place in (("--ride", "switchyard"), ("--bow", "bow")):
     for cast, over in (("", 0), ("_cast", 1000)) if option in sys.argv else ():
         shutil.copy(f"{ROOT}/content/art/{place}{cast}.nbd", f"{out}/FOLLY/BD/bd{units[place] + over:05d}.nbd")
 if "--house" in sys.argv:   # STEP as a house (its cat is on the Loom's sheet)

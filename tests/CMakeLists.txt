@@ -542,18 +542,16 @@ add_test(NAME theatre COMMAND theatre_test)
 # The effects' own places (gfx/scenes/EffectScenes.h).
 add_executable(effect_scenes_test app/test_effect_scenes.cpp ../firmware/src/gfx/Spectrum.cpp ../firmware/src/gfx/Heard.cpp ../firmware/src/gfx/Moves.cpp ../firmware/src/gfx/scenes/Television.cpp ../firmware/src/gfx/scenes/Forge.cpp ../firmware/src/gfx/scenes/CiderPress.cpp ../firmware/src/gfx/scenes/SunField.cpp ../firmware/src/gfx/scenes/Fountains.cpp ../firmware/src/gfx/scenes/Lavender.cpp ../firmware/src/gfx/scenes/Orchard.cpp ../firmware/src/gfx/scenes/WindowSill.cpp ../firmware/src/gfx/scenes/Wharf.cpp ../firmware/src/gfx/scenes/IceShip.cpp ../firmware/src/gfx/scenes/Theatre.cpp ../firmware/src/gfx/scenes/TheatrePlay.cpp ../firmware/src/gfx/Ensemble.cpp ../firmware/src/gfx/scenes/Shapes.cpp ../firmware/src/gfx/Canvas.cpp ../firmware/src/gfx/Backdrop.cpp ../firmware/src/gfx/FontBits.cpp ../firmware/src/gfx/fonts/Fonts.cpp)
 target_include_directories(effect_scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(effect_scenes_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1)
 # float-cast-overflow: a number that is none (the root of less than nothing) becomes column 0 on the board and far off the page here, so only this sees it
 target_compile_options(effect_scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter -fsanitize=float-cast-overflow -fno-sanitize-recover=float-cast-overflow)
 target_link_options(effect_scenes_test PRIVATE -fsanitize=float-cast-overflow)
 add_test(NAME effect_scenes COMMAND effect_scenes_test)
-# BAD LINE, ICE and COMB, staged effects, on their pages
-add_executable(staged_effects_test app/test_staged_effects.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-target_include_directories(staged_effects_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-with_engines(staged_effects_test)
-target_compile_definitions(staged_effects_test PRIVATE DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
-target_compile_options(staged_effects_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME staged_effects COMMAND staged_effects_test)
+# BAD LINE, ICE and COMB on their pages: every knob moves the place
+add_executable(effect_pages_test app/test_effect_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(effect_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(effect_pages_test)
+target_compile_options(effect_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME effect_pages COMMAND effect_pages_test)
 
 # A set's big moments (gfx/Moments.h): nothing jumps or blinks, and each comes once.
 add_executable(moments_test app/test_moments.cpp ../firmware/src/gfx/Moments.cpp)
@@ -907,7 +905,7 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1 DBOY_HOUSE=1)   # what K15 plays
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BOW=1 DBOY_RIDE=1 DBOY_HOUSE=1)   # what K15 plays
 target_include_directories(session_views_test BEFORE PRIVATE ${SETS_INCLUDE})
 add_test(NAME session_views COMMAND session_views_test)
 
@@ -969,11 +967,6 @@ target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
-add_executable(lane_fx_wave fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the two that are not switched on yet (#1612)
-target_compile_definitions(lane_fx_wave PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1)
-target_compile_options(lane_fx_wave PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
-target_link_libraries(lane_fx_wave PRIVATE fw_dsp_float)
-add_test(NAME lane_fx_wave COMMAND lane_fx_wave)
 add_executable(lane_rack fx/lane_rack.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)   # the slots in the section: only their lane, before the fader and the sends
 target_include_directories(lane_rack PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_definitions(lane_rack PRIVATE FX_HALF_RATE=1)
