@@ -8,7 +8,7 @@
 // its key colours in the lane's. No sheet on the card: the scene plays without its figures.
 namespace gfx {
 
-constexpr core::UnitId kCast = 1000;   // over every unit's id: a file number, never a unit
+constexpr core::UnitId kCast = 1000;   // a file number, never a unit: unit ids stop short of it in both of their ranges (core/Id.h; tests/core/check_ids.py holds it)
 struct Figure { int16_t x, y, w, h; };   // its window of the sheet, in stored pixels
 
 }  // namespace gfx

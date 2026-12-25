@@ -722,6 +722,7 @@ ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch s
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
+MusicElsewhere: This Ground has no steps yet. {{key:FACE BACK}} and {{key:FACE ON}} on HOME go to the Ground it names.
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
 ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes on to its `EQ`, and there {{key:CLEAR}} puts it back.

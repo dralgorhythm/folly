@@ -18,7 +18,8 @@ header wins and this skill gets fixed.
 - **One `.cpp` per unit** (plus `<World>Face.cpp` for a world's drawing). Code added to a
   shared file changed GCC's inlining and slowed the old path 2-14% on M7 code.
 - **A descriptor row** in the kind's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`), keyed by a new **append-only `UnitId`**
-  (`core/Id.h`). Never reuse, renumber or remove an id; CI's id check fails if you do.
+  (`core/Id.h`). Never reuse, renumber or remove an id; CI's id check fails if you do. Until main gives the unit its number,
+  it takes one from 20000..20999 (`docs/CHANGING.md`, "Numbers").
   Parameters are `ParamId {unit, index}`; indices only grow.
 - **No counts.** Sizes come from `core/Capacity.h` (`cap::kWorldBytes`, `cap::kVoiceBytes`,
   `cap::kListenPoints`, …). A named `constexpr` for a table inside your own file is fine; a

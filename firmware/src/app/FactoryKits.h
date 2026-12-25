@@ -41,7 +41,7 @@ struct __attribute__((packed)) KitFx {
 struct FactoryKitDef {
     uint8_t id;          // stable, append-only (a Starter's brief names it)
     const char* name;    // as the kit's name on the device
-    uint16_t sound0;     // its sounds in kKitSounds, lane 1 first; the lanes after them are silent
+    uint16_t sound0;     // its sounds in kKitSounds, lane 1 first; the lanes after them have none: silent in a song made from the kit, their own when it is swapped in (app/Kit.h)
     uint16_t fx0;        // its effects in kKitFx
     uint8_t nSounds;
     uint8_t nStarter;    // the first of them, that the Starters were written for: a lane a Starter plays past them is silent (app/Starters.cpp)
