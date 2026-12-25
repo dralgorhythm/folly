@@ -100,15 +100,17 @@ float Ui::placeOf(const Bind& b, float* stop) const {
     }
 }
 
+// The two below hold the audio while they look, once a picture: a sample knob is left out, and BROWSE, whose knobs move a list. No card moves a sample and no
+// song holds one (knobAt), and its place takes walks of the whole sample list: milliseconds, with a full card.
 void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the eight knobs
-    if (!tp_.knobs.n) return;
+    if (!tp_.knobs.n || ps.mode == Mode::Browse) return;
     float now[8];   // count-ok: the eight knobs
     const AudioHold hold(engine_);   // (the values are put back before the audio goes on)
     const KnobLog& log = tp_.knobs;
     for (int i = 0; i < log.n; ++i) wasHeld_[i] = log.k[i].home;
     for (int atHome = 0; atHome < 2; ++atHome) {   // count-ok: as it is, then at home; after each the two change places
         for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
-            const float at = knobBar(b[i]);
+            const float at = sampleKnob(b[i]) < 0 ? knobBar(b[i]) : -1.0f;
             if (!atHome) now[i] = at;
             else if (at >= 0.0f && at != now[i] && home[i] < 0.0f) home[i] = at < 1.0f ? at : 1.0f;
         }
@@ -124,12 +126,12 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the ei
 // Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)
 void Ui::cardHomes(const Bind* b, float* out) const {
     for (int i = 0; i < 8; ++i) out[i] = -1.0f;   // count-ok: the eight knobs
-    if (ps.lockOn || !tp_.cards.any()) return;
+    if (ps.lockOn || ps.mode == Mode::Browse || !tp_.cards.any()) return;
     float now[8];   // count-ok: the same
-    for (int i = 0; i < 8; ++i) now[i] = placeOf(b[i], nullptr);   // count-ok: the same
+    for (int i = 0; i < 8; ++i) now[i] = sampleKnob(b[i]) < 0 ? placeOf(b[i], nullptr) : -1.0f;   // count-ok: the same
     {
         const AudioHold hold(engine_);
-        tp_.cards.beneath(pj_, [&] { for (int i = 0; i < 8; ++i) out[i] = placeOf(b[i], nullptr); });   // count-ok: the same
+        tp_.cards.beneath(pj_, [&] { for (int i = 0; i < 8; ++i) if (now[i] >= 0.0f) out[i] = placeOf(b[i], nullptr); });   // count-ok: the same
     }
     for (int i = 0; i < 8; ++i) if (now[i] < 0.0f || fabsf(out[i] - now[i]) < 1e-4f) out[i] = -1.0f;   // count-ok: the same
 }
