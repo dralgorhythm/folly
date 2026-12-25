@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The checks that need no board. A pull request waits for --quick and the ARM build; main runs the rest once an hour (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it: before a release
-#   tools/check_all.sh --quick   what a pull request waits for: the host tests that share one build of the firmware, and the content's data
+#   tools/check_all.sh --quick   what a pull request waits for: the host tests that share one build of the firmware, and the content's data; every sound measured too when it changes a
+#                                preset, a kit or a sample
 #   tools/check_all.sh --text    only what reads files and needs nothing built: seconds (tools/merge_pr.py runs it on the tree a merge would make)
 #   tools/check_all.sh --part rest   what --quick leaves to main: the tests that need a build of their own or are slow (tools/test_part.py names them),
 #                                every sound measured, the checkers' own self-tests. Run it when you change one of those
@@ -67,6 +68,11 @@ measure_sounds() { measure_presets; measure_places; python3 tools/kept.py clean;
 self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
+if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
+    step "every sound, because this changes a preset, a kit or a sample (its place, its LOUD and its level follow from it)"
+    runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)
+    measure_sounds
+fi
 if [ "$part" = rest ]; then
     step "every sound (content/engines, content/kits, content/packs: each one's level and place)"; measure_sounds
     step "the checkers' own tests"; self_tests
