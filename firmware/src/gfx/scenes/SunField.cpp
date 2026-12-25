@@ -28,17 +28,17 @@ Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
-// The sun's light on the sky round it, `rx` by `ry`: level bars as our clouds are, each as warm as the sky's next band down (tools/art/sun_field.py) and ending somewhere else
+// The sun's light on the sky round it, `rx` by `ry`: level bars as our clouds are, each ending somewhere else. Rose over the blue of the sky's bands (tools/art/sun_field.py), gold over the rest
 void light(Canvas& cv, float rx, float ry, int alpha) {
-    static constexpr uint32_t kWarm[] = {0xb48a78, 0xfe9a6d, 0xffc070, 0xffd8a0};
+    static constexpr uint32_t kWarm[] = {0xc06c8c, 0xe08088, 0xffc070, 0xffd8a0};
     static constexpr uint8_t kEnds[] = {60, 88, 70, 100, 78, 94, 64};
-    constexpr int kTop = 20, kHills = 95, kBar = 3;
+    constexpr int kTop = 20, kSky = 18, kHills = 95, kBar = 3;
     for (int y = kTop, k = 0; y < kHills; y += kBar, ++k) {
         const float d = ((float)y + 1.5f - kSunY) / ry;
         if (d * d >= 1.0f) continue;
         const float half = 0.01f * rx * sqrtf(1.0f - d * d);
         const int x0 = nearest(kSunX - half * kEnds[k % 7]), x1 = nearest(kSunX + half * kEnds[(k + 3) % 7]);
-        cv.fill(x0 * kPx, y * kPx, (x1 - x0) * kPx, kBar * kPx, kWarm[(y - kTop) / 20], alpha);
+        cv.fill(x0 * kPx, y * kPx, (x1 - x0) * kPx, kBar * kPx, kWarm[(y - kSky) / 20], alpha);
     }
 }
 
@@ -116,7 +116,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     const float r = 16.0f + 2.5f * g.loud;
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
     const float far = sqrtf(g.follow);   // (so that the first of it is seen past the sun's own rim)
-    light(cv, 15.5f + 62.5f * far, 15.5f + 28.5f * far, 80);
+    light(cv, 15.5f + 56.5f * far, 15.5f + 28.5f * far, 80);
     const float swells = 2.0f * g.loud * g.follow;
     light(cv, 15.0f + 25.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 110);
     for (int i = 0; i < 12; ++i) {   // count-ok: rays, short wedges on its rim, longer with a kick
