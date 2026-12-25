@@ -153,6 +153,7 @@ void Ui::midiControl(const midi::Control& c) {
         if (infoDown_) infoUsed_ = true;
         return;
     }
+    wireTouched();
     undo_.begin(clock_.nowMs(), midiRun(c.what, c.index + c.slot * cap::kLanes));
     switch (c.what) {
         case midi::Ctl::LoadSlot:
@@ -198,6 +199,7 @@ void Ui::chordKeys(const NoteSet& down) {
     if (s == ChordKeys::Say::None || exportSess_.running()) return;
     const FoundChord c = chordOf(chordKeys_.chord(), pj_.key, pj_.scale);
     if (!c.ok() || c.degree > lim::kChordDegree.hi) { if (s != ChordKeys::Say::Hold) say(Toast::NoChordInKey); return; }
+    wireTouched();
     if (s != ChordKeys::Say::Hold) undo_.begin(clock_.nowMs());   // (a chord is a gesture; held on, it is still that one)
     playChord(c.degree, c.borrow, s == ChordKeys::Say::Hold);
 }

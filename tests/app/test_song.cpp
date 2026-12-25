@@ -434,6 +434,13 @@ static void testSongKit() {
         r.ring = true;
         r.stop(); r.go(400);
         ok(r.plays(2), "STOP: its last notes ring out on it");
+        r.sv.lib = r.lib.get();   // (the kept file names its samples)
+        ++r.pj->bpm;              // (something to keep)
+        r.sv.now += 900; r.go(1);
+        *copy = *was;
+        ++copy->bpm;
+        MemSink own;
+        ok(r.plays(2) && writeProject(*copy, own, r.sv.lib) && r.sv.work == own.bytes, "and what is kept meanwhile has the player's own (#1871)");
         r.ring = false; r.go(2);
         ok(same(*r.pj, *was) && !r.tp.songKit.on, "and the player's own are back when they have");
         r.play(2); r.to(0);

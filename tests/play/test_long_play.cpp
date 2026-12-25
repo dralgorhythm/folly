@@ -1,7 +1,8 @@
 // The whole instrument played at random, for as long as you like: the panel, the sequencer, the sound engine, the effects, the screen, MIDI, the
 // recorder, EXPORT and a card that is pulled, fills up and hands back damaged files. Built with the address and undefined-behaviour checks. After
 // every action the song must be valid (sanitize changes nothing in it), the sound finite and no louder than full scale, the audio let go of, and no
-// memory taken (the board's heap is sealed after start-up). Every song saved plays the same notes once it is loaded. After STOP everything falls silent,
+// memory taken (the board's heap is sealed after start-up). Every song saved plays the same notes once it is loaded. Now and then it is stopped and the
+// hands come off: the card has the song then, as a power cut would find it. After STOP everything falls silent,
 // every MIDI note sent is ended, UNDO to the start and REDO to the end give the same song, it comes back from the card as it was, and the demo
 // loaded then sounds on every lane as on a fresh start.
 //
@@ -265,6 +266,7 @@ struct Player {
     uint64_t samples = 0;
     std::mt19937 noise{1};
     std::string at;   // the action being played
+    std::vector<uint8_t> started;   // the song it began on, which the card need not have
     bool bad = false;
     bool waits = false;   // the hands go to the shores and to STEP's held keys
 
@@ -318,6 +320,7 @@ struct Player {
         ui->startedOn({(int16_t)kDemoRow, false});
         { gfx::Canvas cv(arena.data(), arena.size()); gfx::drawScreen(cv, *ui); }   // (and the pictures' tables)
         pass(8);
+        { MemSink song; writeProject(*pj, song, lib.get()); started = song.bytes; }
         at = "the start, before any action: the test's own setup";
         check();
     }
@@ -699,6 +702,15 @@ struct Player {
                 if (c % 3 == 0) { ui->slot_ = slot; for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { tap(Key::Ok); run(50); } }
             }
         }
+        else if (kind < 155) {   // the REC screen left with a take running, done or waited for, which keeps it
+            press(Key::Shift); tap(Key::Rec); lift(Key::Shift);
+            turn(2, a % 3 ? -1 : 1);   // (CAPTURE: at once, or at the first sound)
+            tap(Key::Rec);
+            run(200 + c % 800);
+            if (b % 3 == 0) tap(Key::Rec);
+            tap(kOpens[b % kOpenKeys]);
+            ++reached["REC left with a take"];
+        }
         else {   // SOURCE: LILT and LEAN
             lane(b % kLanes, 15);
             tap(Key::Lane);
@@ -710,6 +722,41 @@ struct Player {
         if (ui->exporting() && x.wait % 3 == 0) { tap(Key::Stop); run(20); }
         if (x.wait % 3 == 0) draw();
         check();
+    }
+
+    // STOP, hands off: what the next start finds on the card is the song, without what a card, TEMP or a slot's kit has on it (Ui::keepWork, #1870 to #1872)
+    void rest() {
+        if (ui->exporting()) return;
+        const bool out = sv.pulled, full = sv.saveFails;
+        sv.saveFails = false;
+        if (tp->playing) tap(Key::Stop);
+        else if (full) tap(Key::Shift);   // (a card that refused is asked again at the next key)
+        if (tp->playing) return;
+        run(1000);   // (hands rest for 0.8 s)
+        if (out) { sv.pulled = false; ui->cardNews(Toast::None); run(1000); }   // pushed back in (main.cpp, cardStartedAgain)
+        sv.pulled = out;
+        sv.saveFails = full;
+        static Project now;
+        if (performing(*tp)) copyClean(*pj, *tp, sv, now);
+        else now = *pj;   // (Panel::clean: a Ground fits its length to its lanes only once no REDO is there)
+        MemSink song;
+        { const HeapOpen own; writeProject(now, song, lib.get()); }
+        ++reached["the card looked at after STOP"];
+        const std::vector<uint8_t>& card = sv.work.empty() ? started : sv.work;
+        if (song.bytes == card) return;
+        static Project kept;
+        {
+            const HeapOpen own;
+            MemSource a(card), b(song.bytes);
+            if (!readProject(a, *exportRoom, kept, lib.get()) || !readProject(b, *exportRoom, now, lib.get())) { fail("stopped and left alone, the card has a song that cannot be read"); return; }
+        }
+        if (projectMark(kept) == projectMark(now)) return;   // (a phrase of the library's that no lane plays is not the player's: app/ProjectMark.h)
+        size_t i = 0;
+        while (((const uint8_t*)&kept)[i] == ((const uint8_t*)&now)[i]) ++i;
+        char t[240];
+        snprintf(t, sizeof t, "stopped and left alone, the card has %s song from byte %zu: %s (recorder %d, TEMP held %d, waiting %d, kit waiting %d)", sv.work.empty() ? "no" : "another", i, where(i).c_str(),
+                 ui->recording().state, ui->tempHeld(), tempPending(tp->temp), kitPending(tp->kit));
+        fail(t);
     }
 
     // Slot `s` was just written: read back, it plays what the song here does
@@ -834,9 +881,13 @@ struct Player {
     }
 };
 
-bool session(uint32_t seed, const std::vector<Act>& v) {
+constexpr int kRestEach = 4;   // a rest after one action in so many: most of a session plays on
+bool session(uint32_t seed, const std::vector<Act>& v, bool rests = true) {
     Player p(seed);
-    for (size_t i = 0; i < v.size() && !p.bad; ++i) p.play(v[i], (int)i);
+    for (size_t i = 0; i < v.size() && !p.bad; ++i) {
+        p.play(v[i], (int)i);
+        if (rests && !p.bad && v[i].wait % kRestEach == 0) p.rest();
+    }
     if (!p.bad) p.finish();
     return !p.bad;
 }
@@ -899,12 +950,14 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
 // What long plays found and shrank, played again: a slot's kit lands over a card that then goes, and all of it is undone and done again (#1469)
 // A slot's kit comes off it, or the slot goes, and the kit's name stayed in the song (#1650)
 // SWAP on the depot, and one of the two doors let go at once (#1723)
+// The REC screen left with a take running, then a knob: the song is kept (#1870)
 bool foundBefore() {
     return session(73002, {{146, 29359, 51092, 31868, 477}, {97, 12452, 45507, 51696, 22786}, {119, 44412, 1018, 39370, 16066}, {153, 12630, 3869, 3110, 43419}, {146, 36178, 41435, 3799, 11663},
-                           {27, 48289, 65297, 18988, 46616}, {120, 3579, 6198, 48083, 36501}, {114, 20479, 42393, 55172, 25667}}) &&
+                           {27, 48289, 65297, 18988, 46616}, {120, 3579, 6198, 48083, 36501}, {114, 20479, 42393, 55172, 25667}}, false) &&
            session(9601, {{145, 55725, 22458, 7135, 9447}, {86, 1897, 3055, 58429, 28615}, {148, 38137, 62813, 38987, 982}, {85, 55812, 42059, 14065, 24185}, {144, 48898, 1743, 2758, 54083},
-                          {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}}) &&
-           session(651, {{15, 63347, 41626, 25800, 11648}});
+                          {102, 11566, 39025, 62147, 60807}, {148, 22007, 34954, 19550, 20303}, {41, 3376, 58326, 43577, 56907}, {144, 51506, 27358, 12672, 41999}, {106, 58909, 17668, 31001, 15258}}, false) &&
+           session(651, {{15, 63347, 41626, 25800, 11648}}, false) &&
+           session(8, {{154, 1, 1, 400, 1}, {0, 3, 2, 5, 0}});
 }
 int shrink(uint32_t seed, int n) {
     std::vector<Act> v = actsOf(seed, n);
