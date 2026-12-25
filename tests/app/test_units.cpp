@@ -13,6 +13,7 @@
 #include "app/Params.h"
 #include "core/Id.h"
 #include "engines/Registry.h"
+#include "fx/lane/LaneFx.h"
 #include "gfx/Canvas.h"
 #include "gfx/scenes/Scene.h"
 #include "worlds/Registry.h"
@@ -161,6 +162,13 @@ void world(const worlds::WorldDesc& d) {
 int main() {
     for (int i = 0; i < engines::count(); ++i) engine(*engines::at(i));
     for (int i = 0; i < worlds::count(); ++i) world(*worlds::at(i));
+    // A number no row has: every registry says "not in this build" and reads no table by it. These are the ends of the range kept for builds
+    // that are not main's and of its cast sheets' file numbers (tools/id_ranges.py), main's own cast numbers, and the last 16-bit id.
+    for (const int id : {1000, 1999, 20000, 20999, 21000, 21999, 0xFFFF}) {
+        const core::UnitId u = (core::UnitId)id;
+        ++checks;
+        if (engines::find(u) || worlds::find(u) || fx::lane::find(u)) { ++fails; printf("FAIL id %d: a registry of main's has a row for it\n", id); }
+    }
     printf("units: %d engines, %d Worlds, %d checks, %d failed\n", engines::count(), worlds::count(), checks, fails);
     return fails ? 1 : 0;
 }

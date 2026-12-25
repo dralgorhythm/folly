@@ -14,6 +14,10 @@ constexpr UnitId kNoUnit = 0;   // "missing": silent, and kept as-is on save. Ne
 // line (mark it `// retired`) so its id is never handed out again. tests/core/check_ids.py holds this list to main's.
 // The numbers of pictures that are no unit (a place of FINDS, an effect's scene) come from the same run of numbers and are in core/PictureId.h,
 // which only the drawing code includes: a new id here or there is above every id in both (check_ids.py reads the two as one list).
+// Whose a number is (docs/CHANGING.md, "Numbers"; tools/id_ranges.py): main's ids are 1..999, given out one by one. A build that is not main's
+// (a fork, a branch that waits for its numbers) takes its ids from 20000..20999, any of them, so that no song of one build names another
+// build's unit. Those need not rise, and a pull request to main is refused while it holds one. 1000..1999 and 21000..21999 are no unit's:
+// they are the file numbers of the units' cast sheets (gfx/Cast.h).
 namespace unit {
 constexpr UnitId Cathode = 1;      // the synth's sound pages (OSC1 .. MOD); the Cathode engine row keeps it after the cutover
 constexpr UnitId SoundGlobal = 2;   // a sound's GLOBAL page (today a part's)
