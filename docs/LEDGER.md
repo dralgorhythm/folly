@@ -98,12 +98,12 @@ one takes a reason in the pull request.
 | PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
 | PRISM filter | 178 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
-| PRISM amp | 10 | a bead on the envelope |
+| PRISM amp | 8 | a bead on the envelope |
 | PRISM filter 2 | 199 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
-| PRISM grit | 194 | as PRISM osc 2 |
+| PRISM grit | 193 | as PRISM osc 2 |
 | DRUM excite | 113 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 113 | as DRUM excite |
-| DRUM more | 81 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
+| DRUM more | 80 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
 | METAL body | 149 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
