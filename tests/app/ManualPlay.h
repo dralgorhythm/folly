@@ -293,15 +293,12 @@ void readPlayIt() {
     const int rest = r.tp.energy;
     r.bars(1); r.hold("FILL"); r.wait(1900); r.is(r.tp.energy > rest, "the band lifts");
     r.letGo("FILL"); r.bars(2); r.is(r.tp.energy == rest, "and comes back down");
-    r.at("5. Turn {{knob:HOME/ENERGY}}");
-    const std::string was = r.says("ENERGY");
-    r.turnTo("ENERGY", "BREAK", -1); r.bars(1); r.is(r.tp.energy == EN_BREAK, "down to the bones");
-    r.turnTo("ENERGY", was.c_str()); r.bars(1); r.is(r.tp.energy == rest, "and up again");
-    r.at("6. Press {{key:FACE ON}}");
+    r.at("5. Press {{key:FACE ON}}");
     r.press("FACE ON"); r.is(r.tp.pat == 0 && r.tp.nextPat == 1, "the next part waits");
     r.bars(r.ground().bars + 1); r.is(r.tp.pat == 1, "then takes over");
-    r.at("7. Press {{key:WORLD}}");
-    r.press("WORLD"); r.is(r.ui->mode() == Mode::World, "the world on show");
+    r.at("6. Tap lane key 3");
+    r.lane(3); r.press("WORLD"); r.is(r.ui->mode() == Mode::World && r.head().source == SRC_WORLD, "a world on show, and lane 3 is its");
+    r.turn("COUPLING", 45); r.bars(2);   // (and up goes COUPLING, the next line)
     r.at("You cannot break it");
     r.press("PROJECTS");
     while (r.ui->slot() > kDemoRow) r.turn("ROW", -1);
@@ -312,39 +309,18 @@ void readPlayIt() {
 void readFirstBeat() {
     Reader r("first");
     r.at("1. Open {{key:PROJECTS}}");
-    r.press("PROJECTS");
-    r.is(r.ui->slot() == kNewRow, "the page opens on the first new song");
-    r.turn("ROW", 1); r.is(r.ui->slot() == kNewRow + 1, "and ROW goes on to the next");
-    r.turn("ROW", -1);
-    r.turn("PACK", 1); r.is(r.ui->slot() == kNewRow + packFirst(1), "PACK goes to the next pack's first");
-    r.turn("PACK", -1); r.is(r.ui->slot() == kNewRow && kStarterPackCount == 6, "and back: six of them");
-    r.at("2. Each is a Starter");
-    for (int i = 0; i < kDeckCards && name(r) != "BARE BONES"; ++i) {   // (the one it calls the plainest)
-        if (i) { r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", 1); }
-        r.press("OK"); r.is(!r.tp.playing, "OK loads it and waits");
-        r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", i ? -1 : 1); r.press("PLAY"); r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", i ? 1 : -1);   // (another one, and back)
-        r.press("PLAY");
-    }
-    r.is(name(r) == "BARE BONES" && r.home(), "Bare Bones is one of the new songs, and Folly goes home with it");
-    r.is(r.tp.playing && r.hits(1) && r.hits(2) && r.hits(3) && !r.hits(4), "a kick, a snare and a hat play");
-    r.at("3. Tap a lane key to pick a drum");
-    r.lane(1);
-    r.press("STEP");
-    const bool second = r.on(1, 2);
-    r.lane(2); r.is(r.on(1, 2) != second, "lane key 2 turns step 2 on or off");
-    r.lane(2); r.is(r.on(1, 2) == second, "and back");
-    const bool ninth = r.on(1, 9), first = r.on(1, 1);
-    r.press("FACE ON"); r.lane(1); r.is(r.on(1, 9) != ninth, "the next eight: lane key 1 is step 9");
-    r.lane(1);
-    r.press("FACE BACK"); r.lane(1); r.is(r.on(1, 1) != first, "and back");
-    r.lane(1);
-    r.at("4. Press {{key:HOME}}, pick another lane");
-    r.press("HOME");
-    r.lane(2);
-    r.press("SOURCE");
-    const int hits = r.hits(2);
-    const std::string shown = r.turn("HITS", 1);
-    r.is(r.hits(2) == hits + 1 && atoi(shown.c_str()) == hits + 1, "the lane gets that many hits: " + std::to_string(r.hits(2)) + ", HITS " + shown);
+    r.press("PROJECTS"); r.is(r.ui->slot() == kNewRow, "the page opens on the first new song");
+    r.turn("ROW", -1); r.is(r.ui->slot() == kEmptyRow, "the empty song is one step before it");
+    r.press("OK"); r.press("HOME"); r.press("PLAY"); r.is(r.tp.playing && !r.hits(1) && !r.hits(2) && !r.hits(3), "it plays, and there is nothing in it");
+    r.at("2. Tap lane key 1");
+    r.lane(1); r.press("STEP"); r.lane(1); r.lane(5);
+    r.press("FACE ON"); r.lane(1); r.lane(5);
+    r.is(r.hits(1) == 4 && r.on(1, 1) && r.on(1, 5) && r.on(1, 9) && r.on(1, 13), "a kick on every beat");
+    r.at("3. Press {{key:HOME}}, tap lane key 3");
+    r.press("HOME"); r.lane(3); r.press("SOURCE");
+    r.turnTo("HITS", "7"); r.is(r.hits(3) == 7, "the lane gets that many hits: " + std::to_string(r.hits(3)));
+    r.at("4. Tap lane key 2");
+    r.lane(2); r.turnTo("HITS", "2"); r.turnTo("ROTATE", "4"); r.is(r.hits(2) == 2 && r.on(2, 5) && r.on(2, 13), "two hits that answer the kick");
     r.at("5. Want another sound?");
     r.press("SOUNDS");
     const Sound sound = r.snd();
@@ -361,6 +337,22 @@ void readFirstBeat() {
     r.at("7. Did the world play something good?");
     r.bars(3);
     r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
+    r.at("Rather begin with something?");
+    r.press("STOP");
+    r.press("PROJECTS");
+    while (r.ui->slot() < kNewRow) r.turn("ROW", 1);
+    r.turn("ROW", 1); r.is(r.ui->slot() == kNewRow + 1, "and ROW goes on to the next");
+    r.turn("ROW", -1);
+    r.turn("PACK", 1); r.is(r.ui->slot() == kNewRow + packFirst(1), "PACK goes to the next pack's first");
+    r.turn("PACK", -1); r.is(r.ui->slot() == kNewRow && kStarterPackCount == 6, "and back: six of them");
+    for (int i = 0; i < kDeckCards && name(r) != "BARE BONES"; ++i) {   // (the one it calls the plainest)
+        if (i) { r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", 1); }
+        r.press("OK"); r.is(!r.tp.playing, "OK loads it and waits");
+        r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", i ? -1 : 1); r.press("PLAY"); r.press("STOP"); r.press("PROJECTS"); r.turn("ROW", i ? 1 : -1);   // (another one, and back)
+        r.press("PLAY");
+    }
+    r.is(name(r) == "BARE BONES" && r.home(), "Bare Bones is one of the new songs, and Folly goes home with it");
+    r.is(r.tp.playing && r.hits(1) && r.hits(2) && r.hits(3) && !r.hits(4), "a kick, a snare and a hat play");
 }
 
 void readKeep() {
@@ -1412,7 +1404,7 @@ void everyGestureIsTold() {
 
 void playTheManual() {
     Rig().ui->phrases();   // (a host's own bank of phrases, made on first use)
-    readPanel(); readPlayIt(); readFirstBeat(); readKeep();
+    readPlayIt(); readFirstBeat(); readKeep(); readPanel();
     readHome(); readStep(); readSource(); readWorlds(); readEnergy(); readHarmony();
     readSounds(); readEngines(); readPrism(); readSampler(); readRecording(); readColour(); readMovers();
     readMix(); readFx(); readPerform();

@@ -107,8 +107,8 @@ function buildPlate(h) {
   lab("DRUMBOY", 966, 270, "big"); lab("PRO EDITION", 965, 677);
   const hint = document.createElement("div");
   hint.id = "panelHint";
-  hint.textContent = matchMedia("(hover:none)").matches ? "Press a key to see what it is. Drag a knob up or down to set it."
-    : "Hover a key to see what it is. Drag a knob up or down. The wheel, or the arrow keys on a clicked knob, turn it one step.";
+  hint.textContent = matchMedia("(hover:none)").matches ? "Press \u25b7 to hear the demo. Press a key to see what it is. Drag a knob up or down to set it."
+    : "Press \u25b7 to hear the demo. Hover a key to see what it is. Drag a knob up or down. The wheel, or the arrow keys on a clicked knob, turn it one step.";
 
   // LINE ▽ △ turn the master volume (the same as the slider in the header); SYNC and MIDI have nothing to do on the web
   const tri = (x, y, up, fn, title) => {
@@ -180,11 +180,13 @@ function buildPlate(h) {
   for (const [k, x, y, face, name] of KEYS) {
     const b = el("key", face + `<span class="nm">${label(name)}</span>`, x, y, 92, 92, "button");
     b.dataset.key = name;
-    byName[name] = { el: b, k, send: (d) => h.send({ cmd: "key", k, down: d }) };
+    byName[name] = { el: b, k, send: (d) => { b.classList.remove("first"); h.send({ cmd: "key", k, down: d }); } };
     b.title = keyName(name); b.setAttribute("aria-label", keyName(name));
     b.addEventListener("pointerenter", () => (hint.textContent = tipOf(name)));
     byName[name].hold = holding(b, name, byName[name].send);
   }
+  // the way in: until PLAY has been pressed once, it says so (play.css)
+  byName.PLAY.el.classList.add("first");
   LAYER_X.forEach((x, i) => {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
     b.style.setProperty("--i", i); b.dataset.key = "LAYER " + (i + 1); b.title = "Lane " + (i + 1); b.setAttribute("aria-label", b.title);
@@ -220,7 +222,7 @@ function buildPlate(h) {
       if (lastY === null) return;
       if (startBar >= 0) {
         // (a finger on a phone has little room above the top knobs: to the side counts as well, and the way is shorter)
-        const way = ev.pointerType === "touch" ? (startY - ev.clientY + ev.clientX - startX) / KNOB_TOUCH_PX : (startY - ev.clientY) / KNOB_DRAG_PX;
+        const way = ev.pointerType === "touch" ? gently((startY - ev.clientY + ev.clientX - startX) / KNOB_TOUCH_PX) : (startY - ev.clientY) / KNOB_DRAG_PX;
         const to = Math.min(1, Math.max(0, startBar + way));
         showKnob(i, to);
         h.send({ cmd: "knob", enc: i, to });
@@ -266,7 +268,8 @@ const pageName = (mode) => { const m = Object.keys(MODE).find((k) => MODE[k] ===
 // bar clock). The left bar is the master peak (the louder side) with the board's thresholds, up fast and down slowly.
 let ledBits = -1;
 // A knob's travel, the way a pot's has stops, and how far a drag has to go for all of it
-const KNOB_SWEEP = 270, KNOB_DRAG_PX = 160, KNOB_TOUCH_PX = 120;
+const KNOB_SWEEP = 270, KNOB_DRAG_PX = 160, KNOB_TOUCH_PX = 200;
+const gently = (way) => Math.sign(way) * Math.abs(way) ** 1.5;   // (a thumb: small near where it went down, so the first try is not a leap)
 const plateKnob = [];
 function showKnob(i, bar) {
   const k = plateKnob[i];

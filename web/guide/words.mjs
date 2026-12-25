@@ -49,18 +49,18 @@ export const cards = {
   Trapdoor: ["trap", "Kick and snare fall out for one bar."],
 };
 
-// Films (web/film): the line under each lesson's title, in the order to watch them
+// Films (web/film): the line under each lesson's title and its chapter in the manual, in the order to watch them
 export const lessons = {
-  "play-it": ["The first minute", "Play, tap along, fill."],
-  "make-a-beat": ["Make a beat", "Kick, hat and clap."],
-  "find-a-sound": ["Find a sound", "Try them in the song."],
-  "give-a-lane-to-a-world": ["Add a world", "Print what you like."],
-  "break-and-build": ["Break and build", "ENERGY down, then up."],
-  "an-effect-that-moves": ["Add an effect", "And let its knob move."],
-  "find-its-place": ["Place it in the mix", "To the side, further back."],
-  "throw-an-echo": ["Throw an echo", "While you hold a key."],
-  "play-a-card": ["Play a card", "One rule, and back again."],
-  "change-songs": ["Change songs", "Without stopping."],
+  "play-it": ["The first minute", "Play, tap along, fill.", "play"],
+  "make-a-beat": ["Make a beat", "Kick, hat and clap.", "first"],
+  "find-a-sound": ["Find a sound", "Try them in the song.", "sounds"],
+  "give-a-lane-to-a-world": ["Add a world", "Print what you like.", "worlds"],
+  "break-and-build": ["Break and build", "ENERGY down, then up.", "energy"],
+  "an-effect-that-moves": ["Add an effect", "And let its knob move.", "fx"],
+  "find-its-place": ["Place it in the mix", "To the side, further back.", "mix"],
+  "throw-an-echo": ["Throw an echo", "While you hold a key.", "fx"],
+  "play-a-card": ["Play a card", "One rule, and back again.", "perform"],
+  "change-songs": ["Change songs", "Without stopping.", "projects"],
 };
 
 // The keys in the order they sit, three to a row: name on the page, a few words, and the colour of their part in the first drawing

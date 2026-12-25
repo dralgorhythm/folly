@@ -5,7 +5,7 @@ press HOME
 press PLAY
 bars 1
 roll
-say Hold {FX}, and press a lane key while you hold it. That lane goes into the echo until you let go.
+say Hold {FX}, the middle ring with a dot, and press a lane key. That lane goes into the echo until you let go.
 hold FX
 wait 0.3
 hold LANE 2

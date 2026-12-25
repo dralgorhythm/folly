@@ -2,7 +2,7 @@
 """Writes web/www/install.html from docs/INSTALL.txt, so the page and the instructions in the download cannot say different things.
     make_install_page.py             write the page
     make_install_page.py --check     write nothing; fail if the page is not what the text makes, or if a page calls this release a beta (tools/check_all.sh)"""
-import glob, html, os, re, sys
+import glob, html, json, os, re, subprocess, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 read = lambda name: open(os.path.join(ROOT, name), encoding="utf-8").read()
@@ -40,6 +40,14 @@ for b in blocks:
         out.append("    <p>%s</p>" % html.escape(" ".join(lines)))
 close()
 
+# the start page's three drawings of the job (web/guide/draw.mjs)
+SHOWN = {"i-copy": "Copy the card", "i-put": "Add two things", "i-on": "Switch on"}
+drawn = subprocess.run(["node", "--input-type=module", "-e", f'import D from "./web/guide/draw.mjs"; console.log(JSON.stringify({json.dumps(list(SHOWN))}.map((n) => D[n]())))'],
+                       cwd=ROOT, capture_output=True, text=True)
+if drawn.returncode:
+    sys.exit("FAILED: install page: web/guide/draw.mjs drew nothing (Node 22 or newer is needed)\n" + drawn.stderr)
+put = '  <div class="put">' + "".join(f"<figure>{svg}<figcaption>{says}</figcaption></figure>" for svg, says in zip(json.loads(drawn.stdout), SHOWN.values())) + "</div>"
+
 page = """<!doctype html>
 <html lang="en">
 <head>
@@ -54,16 +62,18 @@ page = """<!doctype html>
 <header id="bar" class="menubar"></header>
 <main id="top" class="wrap">
   <section class="heading"><h1>Install Folly</h1></section>
+%s
   <section class="box">
     <p>The firmware, every preset and wavetable, and these instructions. Your samples are already on your Drumboy's card and are not changed. Read the steps below first.</p>
     <p class="btns"><a class="btn go" id="download" href="%s" download>Download Folly %s</a></p>
   </section>
 %s
+  <section class="box"><h2 class="box-head">It is on. Now what?</h2><p><a href="index.html#play-it">The first minute</a>, as a film. Then <a href="manual.html#play">the manual</a>.</p></section>
 </main>
 <script src="site.js"></script>
 </body>
 </html>
-""" % (ZIP, VERSION, "\n".join(out))
+""" % (put, ZIP, VERSION, "\n".join(out))
 PAGE = "web/www/install.html"
 if "--check" not in sys.argv:
     open(os.path.join(ROOT, PAGE), "w", encoding="utf-8").write(page)
