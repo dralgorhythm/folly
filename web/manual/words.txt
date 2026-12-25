@@ -320,14 +320,20 @@ ROUND: The number of the Round that {{key:SHIFT}} with {{key:PRINT}} deals.
 KIT: The sounds the picked part plays on: YOURS, a factory kit, or a kit on the card.
 
 [INFO]
+CHORD: Which chord of the key this one is. Past the seventh come the same seven borrowed from the parallel key.
+STACK: How tall the chord is. For one chord: GROUND'S, or its own FIFTH, SUS2, SUS4, TRIAD, SEVENTH, NINTH, SIXTH or ADD9. For the whole Ground: TRIAD, SEVENTH or NINTH. On a minor chord whose ninth would clash, NINTH plays the eleventh; NINTH b9 keeps the clash.
+BARS: How long this chord lasts, from a beat to four bars. Until you turn it, the Ground's RATE.
+PUSH: Where its change lands: on its line, a sixteenth or an eighth early, or a sixteenth late.
+BASS: The note a bass plays under it: its root, another of its notes, or HOLD for the note under the chord before.
+VOICING: Which of its notes is lowest. NEAR picks the turn closest to the chord before, and says which.
+SPREAD: How far apart the notes sit: for one chord, or GROUND'S for what the whole Ground has.
+OCTAVE: This chord an octave down or up.
 KEY: The song's home note.
 SCALE: The notes that belong to the song.
-STACK: How tall the chords are: TRIAD, SEVENTH or NINTH. On a minor chord whose ninth would clash, NINTH plays the eleventh; NINTH b9 keeps the clash.
-SPREAD: How far apart their notes sit.
-RATE: How many bars each chord lasts.
-LENGTH: How many chords before they come round.
+RATE: How many bars a chord lasts when it has no length of its own.
 WANDER: The chance that a near relative plays instead.
 ADVANCE: What moves the chords on: the BAR, or one voice of world A or B.
+TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line comes home.
 CLOCK: Who keeps time: INT is Folly, MIDI and SYNC are the sockets.
 TEMP RELEASE: What letting go of TEMP does: PUNCH snaps home, GLIDE slides.
 TEMP LAND: Where it lands: the next 16TH, BEAT or BAR.

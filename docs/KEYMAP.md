@@ -18,7 +18,7 @@ The device's messages say what happened; this page says how. Every page key open
 | large ring | hold | anywhere | record for as long as it is held |
 | + | press | anywhere | the lane before |
 | + | press | a list | the row above |
-| + | press | HARMONY | the slot's chord a degree up |
+| + | press | HARMONY | a copy of the chord you stand at is tied up after it, and you stand at the copy (sixteen at most) |
 | + | SHIFT + | STEP | the bar after |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
@@ -27,7 +27,7 @@ The device's messages say what happened; this page says how. Every page key open
 | dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar |
 | − | press | anywhere | the lane after |
 | − | press | a list | the row below |
-| − | press | HARMONY | the slot's chord a degree down |
+| − | press | HARMONY | the chord you stand at is untied, and the ones after it close up (one always stays) |
 | − | SHIFT + | STEP | the bar before |
 | ◁ | press | anywhere | the page before of the key on show, and round |
 | ◁ | press | HOME | the Ground before |
@@ -36,12 +36,12 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | WORLD | the lane's other world (A or B) |
 | ◁ | press | FX | the lane's effect before, in the order the sound goes through them |
 | ◁ | press | SOUNDS | the category before |
-| ◁ | SHIFT + | HARMONY | the slot cursor back one slot |
+| ◁ | press | HARMONY | a walk back along the jetty, a chord at a time, and stopped it is heard; off its start, INFO's page before (nine dots: that page from anywhere) |
 | three bars | press | anywhere | HOME, SOURCE, MIX, MOD: open the sound of the lane picked |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
 | three bars | SHIFT + | SOURCE | keep the lane's own steps as a phrase of this song (MINE 1 to 8), for any lane's PHRASE knob |
 | three bars | press | STEP | the step under the cursor on or off |
-| three bars | press | HARMONY | BORROW the slot's chord from the parallel scale, or put it back in key |
+| three bars | press | HARMONY | BORROW the chord you stand at from the parallel scale, or put it back in key |
 | three bars | SHIFT + | HARMONY | TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I |
 | three bars | press | SOURCE | a phrase from a MIDI file with chords: they become the Ground's chords (any other: as anywhere) |
 | three bars | twice | anywhere | INFO's SETUP: the demo plays by itself; the first touch gives the song back as it was, and does nothing else |
@@ -69,7 +69,8 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | press | WORLD | the lane's other world (A or B) |
 | ▷ | press | FX | the lane's effect after |
 | ▷ | press | SOUNDS | the category after |
-| ▷ | SHIFT + | HARMONY | the slot cursor on one slot |
+| ▷ | SHIFT + | HARMONY | INFO's page after, and round |
+| ▷ | press | HARMONY | a walk on along the jetty, to the NEXT berth past the last chord; off its end, INFO's page after (nine dots: that page from anywhere) |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | hold | anywhere | + a lane key: copy that lane (on FX: its effect in the same place). The lane picked stays |
 | C | SHIFT + | anywhere | copy the whole Ground |
@@ -106,7 +107,8 @@ The device's messages say what happened; this page says how. Every page key open
 | F (left) | hold | anywhere | a fill while held; lane keys accent |
 | F (left) | SHIFT + | anywhere | drain Energy to the bar line while held |
 | S (left) | hold | anywhere | TEMP: knobs turned while held go home when it is let go |
-| ring with a line | hold | anywhere | KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix). On a page with nothing above, a click is a twentieth of the knob, and on a sample knob the next folder |
+| ring with a line | hold | anywhere | KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground). On a page with nothing above, a click is a twentieth of the knob, and on a sample knob the next folder |
+| ring with a line | press | HARMONY | a level up, and stay: KEY, SCALE, WANDER, ADVANCE, TURNAROUND and the whole Ground's STACK, SPREAD and RATE; again: the knobs of the chord you stand at |
 | ring with a line | press | FX | a level up, and stay: the top knobs pick the effect, its model, a preset and its place; again: done |
 | ring with a line | press | WORLD | a level up, and stay: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
 | ring with a line | press | MIX'S PAGES | a level up, and stay: the effect's model, its presets and how loud it comes back, on the top knobs; again: down |
@@ -147,7 +149,7 @@ The device's messages say what happened; this page says how. Every page key open
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
 | I | press | anywhere | opens INFO (HARMONY, SETUP, EVENING, FINDS); again: the page before |
-| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the slot at the cursor, and the lanes that play chords sound it while the key is down |
+| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the chord where you stand on HARMONY, and the lanes that play chords sound it while the key is down |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
@@ -157,8 +159,8 @@ The device's messages say what happened; this page says how. Every page key open
 | lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
 | lane keys 1-10 | press | DECK HAND | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
 | lane keys 1-10 | SHIFT + | DECK HAND | the hand's card lands or lifts now |
-| lane keys 1-10 | press | HARMONY | keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the slot at the cursor, and the lanes that play chords sound it while the key is down |
-| lane keys 1-10 | SHIFT + | HARMONY | the chord plays now |
+| lane keys 1-10 | press | HARMONY | keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the chord where you stand and you step on (at the NEXT berth one more is tied up), and the lanes that play chords sound it while the key is down |
+| lane keys 1-10 | SHIFT + | HARMONY | playing, the chord plays now; stopped, you go to that chord of the jetty |
 | lane keys 1-10 | press | STEP | STEPS: 1 to 8 are the eight steps on show, on or off. NOTES: ten notes from BASE (stopped: written at the cursor, which moves on past it when you let go; REC: written where played, as long as held) |
 | lane keys 1-10 | hold | STEP | STEPS: a step, or several: the knobs change those alone, and so do the arrows (longer, shorter), + and − (an octave; on a sliced lane four slices), C, P and the small ring; another lane key plays on |
 | lane keys 1-10 | SHIFT + | STEP | select the lane |

@@ -215,8 +215,8 @@ struct Rig {
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
     // INFO's SETUP list (its face two; HARMONY is face one, H04a)
-    void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) key(Key::Right); }
-    void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) key(Key::Left); }
+    void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) shiftKey(Key::Right); }
+    void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) shiftKey(Key::Left); }
     void file() { key(Key::PartK); }
     // the keys as tests written before the panel map pressed them: STEP's key cycled its faces (in the old order), a sound key opened its page
     // MIX, on one of the pages beside it (app/modes/MixPages.h)
@@ -2202,45 +2202,107 @@ static void testOldLfo() {
     ok(s.params[pr::LFO_DEPTH] == 300, "and is one step with it");
 }
 
-// HARMONY (H04a): INFO's face one. Its knobs, the slot keys, and the arrows to SETUP.
+// HARMONY, the jetty (#1923): INFO's face one. You stand at a chord: the arrows walk, + and - tie up and untie, the knobs are that chord's own, and the knob
+// key's level is the key and the whole Ground's. Off the jetty's ends, and with nine dots, the arrows are INFO's pages.
 static void testHarmony() {
     Rig r;
     r.key(Key::Info);
     ok(r.ui->mode() == Mode::Info && r.ui->face() == 0, "INFO opens on HARMONY");
-    static const char* const kLabels[] = {"KEY", "SCALE", "STACK", "SPREAD", "RATE", "LENGTH", "WANDER", "ADVANCE"};
+    static const char* const kLabels[] = {"CHORD", "STACK", "BARS", "PUSH", "BASS", "VOICING", "SPREAD", "OCTAVE"};
+    static const char* const kUpper[] = {"KEY", "SCALE", "WANDER", "ADVANCE", "TURNAROUND", "STACK", "SPREAD", "RATE"};
     bool labels = true;
     for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kLabels[i];
-    ok(labels, "HARMONY's knobs: KEY SCALE STACK SPREAD / RATE LENGTH WANDER ADVANCE");
+    ok(labels, "HARMONY's knobs are the chord you stand at: CHORD STACK BARS PUSH / BASS VOICING SPREAD OCTAVE");
+    r.pj->key = 9; r.pj->scale = 2;   // A minor
     Progression& pg = r.pj->grounds[r.tp.pat].prog;
-    r.turn(5, 3 - pg.length); ok(pg.length == 3, "LENGTH sets the slots in use");
-    r.turn(2, 1); ok(pg.stack == 1, "STACK: a seventh");
-    r.turn(4, 1); ok(pg.rate == 2, "RATE: two bars a chord");
-    const int d0 = pg.slots[0].degree;
-    r.key(Key::Up); ok(pg.slots[0].degree == (d0 + 1) % 7, "+ steps the slot's chord");
-    r.shiftKey(Key::Right); ok(r.ui->harmonySlot() == 1 && r.ui->face() == 0, "SHIFT + ▷ moves the slot cursor, not the face");
-    const int d1 = pg.slots[1].degree;
-    r.key(Key::Down); ok(pg.slots[1].degree == (d1 + 6) % 7 && pg.slots[0].degree == (d0 + 1) % 7, "− steps the cursor's slot only");
-    r.key(Key::Ok); ok(pg.slots[1].flags & kSlotBorrow, "OK borrows the slot");
+    pg.length = 3; pg.stack = 0; pg.rate = 1;
+    for (int i = 0; i < 3; ++i) { pg.slots[i].degree = (uint8_t)i; pg.slots[i].flags = 0; pg.own[i] = ChordOwn{}; }
+    // the walk, and what + and - do
+    r.key(Key::Right); ok(r.ui->harmonyCursor() == 1 && r.ui->face() == 0, "the right arrow walks to the next chord, not to the next page");
+    r.key(Key::Up);
+    ok(pg.length == 4 && pg.slots[2].degree == 1 && pg.slots[3].degree == 2 && r.ui->harmonyCursor() == 2 && has(r.toast(), "CHORD 3 TIED UP"), "+ ties up a copy after it and you stand at the copy: " + r.toast());
+    r.key(Key::SongK); ok(pg.length == 3 && pg.slots[2].degree == 2, "one UNDO unties it");
+    r.key(Key::Down);
+    ok(pg.length == 2 && pg.slots[0].degree == 0 && has(r.toast(), "UNTIED"), "- unties the chord you stand at: " + r.toast());
+    r.key(Key::SongK); ok(pg.length == 3 && pg.slots[1].degree == 1 && pg.slots[2].degree == 2, "and UNDO ties it up again where it was");
+    r.ui->harmonyJump(1);
+    r.key(Key::Ok); ok(pg.slots[1].flags & kSlotBorrow, "OK borrows the chord you stand at");
     r.key(Key::Ok); ok(!(pg.slots[1].flags & kSlotBorrow), "and again puts it back in key");
-    r.shiftKey(Key::Left); r.shiftKey(Key::Left); ok(r.ui->harmonySlot() == 2, "the cursor goes round inside LENGTH");
-    r.turn(5, -2); ok(pg.length == 1 && r.ui->harmonySlot() == 0, "a shorter progression pulls the cursor in");
-    r.turn(6, 1); ok(pg.wander > 0, "WANDER");
+    // its own knobs
+    r.turn(0, 1); ok(pg.slots[1].degree == 2 && r.val(0) == "C", "CHORD: the next of the scale: " + r.val(0));
+    for (int i = 0; i < 5; ++i) r.turn(0, 1);
+    ok(pg.slots[1].degree == 0 && (pg.slots[1].flags & kSlotBorrow) && r.val(0) == "A", "past VII the borrowed ones: A major in A minor: " + r.val(0));
+    r.turn(0, -1); ok(pg.slots[1].degree == 6 && !(pg.slots[1].flags & kSlotBorrow), "and back");
+    ok(r.val(1) == "GROUND'S", "STACK: as the Ground stacks, until it is turned");
+    for (int i = 0; i < 5; ++i) r.turn(1, 1);
+    ok(pg.own[1].stack == CK_SEVENTH + 1 && r.val(1) == "SEVENTH" && pg.own[0].stack == 0, "STACK: a seventh on this chord alone: " + r.val(1));
+    ok(r.val(2) == "1 BAR", "BARS shows the Ground's RATE until it is turned: " + r.val(2));
+    r.turn(2, -1); ok(pg.own[1].beats == 2 && r.val(2) == "HALF A BAR", "BARS: half a bar");
+    r.turn(2, -1); r.turn(2, -1); ok(pg.own[1].beats == 1 && r.val(2) == "A BEAT", "and a beat at the least: " + r.val(2));
+    for (int i = 0; i < 9; ++i) r.turn(2, 1);
+    ok(pg.own[1].beats == cap::kChordBeats && r.val(2) == "4 BARS", "four bars at the most: " + r.val(2));
+    r.turn(3, -1); r.turn(3, -1); r.turn(3, -1);
+    ok(pg.own[1].push == lim::kChordPush.hi && r.val(3) == "1/8 EARLY", "PUSH: left is earlier, an eighth at the most: " + r.val(3));
+    r.turn(3, 1); r.turn(3, 1); r.turn(3, 1); r.turn(3, 1);
+    ok(pg.own[1].push == lim::kChordPush.lo && r.val(3) == "1/16 LATE", "and a sixteenth late: " + r.val(3));
+    r.turn(4, 1); ok(pg.own[1].bass == 1 && has(r.val(4), "3RD"), "BASS: the chord's third under it: " + r.val(4));
+    for (int i = 0; i < 6; ++i) r.turn(4, 1);
+    ok(pg.own[1].bass == kBassHold && has(r.val(4), "HOLD"), "its last stop holds the bass of the chord before: " + r.val(4));
+    ok(has(r.val(5), "NEAR"), "VOICING: led from the chord before, and it says where that came out: " + r.val(5));
+    r.turn(5, 1); r.turn(5, 1); ok(ownInv(pg.own[1]) == 2 && r.val(5) == "1ST INV", "or pinned: " + r.val(5));
+    r.turn(6, 1); r.turn(6, 1); ok(ownSpread(pg.own[1]) == 2 && r.val(6) == "OPEN", "SPREAD of its own: " + r.val(6));
+    r.turn(7, 1); ok(ownOctave(pg.own[1]) == 1 && r.val(7) == "HIGH", "OCTAVE: " + r.val(7));
+    r.turn(7, -1); r.turn(7, -1); ok(ownOctave(pg.own[1]) == -1 && ownSpread(pg.own[1]) == 2 && ownInv(pg.own[1]) == 2, "one of the three leaves the other two alone");
+    r.key(Key::SongK); ok(ownOctave(pg.own[1]) != -1 && ownSpread(pg.own[1]) == 2, "UNDO takes the OCTAVE turn back, and no other knob's");
+    // the NEXT berth
+    r.key(Key::Right); r.key(Key::Right);
+    ok(r.ui->harmonyCursor() == 3 && r.ui->harmonySlot() == 2, "past the last chord, the NEXT berth: the knobs stay on the last chord");
+    r.tap(4);
+    ok(pg.length == 4 && pg.slots[3].degree == 4 && pg.own[3].beats == 0 && r.ui->harmonyCursor() == 4, "a lane key there ties up one more, and you stand at the berth after it");
+    r.ui->harmonyJump(0); r.tap(5);
+    ok(pg.slots[0].degree == 5 && r.ui->harmonyCursor() == 1, "at a chord a lane key writes it, and you step on");
+    r.ui->keyDown(Key::Shift); r.tap(2); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 2 && pg.slots[2].degree == 2, "nine dots + a lane key, stopped: to that chord, and nothing written");
+    pg.length = cap::kChordSlots;
+    r.ui->harmonyJump(cap::kChordSlots);
+    ok(r.ui->harmonyCursor() == cap::kChordSlots - 1, "sixteen chords: there is no berth past them");
+    r.key(Key::Up); ok(pg.length == cap::kChordSlots && has(r.toast(), "SIXTEEN"), "and + says so: " + r.toast());
+    pg.length = 1; r.key(Key::Down); ok(pg.length == 1 && has(r.toast(), "ONE CHORD STAYS"), "the last chord can't be untied: " + r.toast());
+    // the level above: a tap of the knob key stays there
+    r.key(Key::Spare);
+    labels = true;
+    for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kUpper[i];
+    ok(labels, "the knob key: KEY SCALE WANDER ADVANCE / TURNAROUND and the Ground's STACK SPREAD RATE");
+    r.turn(5, 1); ok(pg.stack == 1, "the Ground's STACK: a seventh");
+    r.turn(7, 1); ok(pg.rate == 2, "RATE: two bars a chord");
+    r.turn(2, 1); ok(pg.wander > 0, "WANDER");
+    r.turn(4, 1); ok(pg.turnaround == 1 && r.val(4) == "ON", "TURNAROUND");
     Ground& g = r.pj->grounds[r.tp.pat];
-    r.turn(7, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
+    r.turn(3, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
     g.worlds[0].type = core::unit::Fireflies; g.worlds[1].type = core::unit::Sandpile;
     const int inA = worlds::find(core::unit::Fireflies)->channels, inB = worlds::find(core::unit::Sandpile)->channels;
-    r.turn(7, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(4).dis && r.val(7) == "A FLY 1", "ADVANCE: world A's first channel; RATE is then dimmed: " + r.val(7));
-    for (int i = 0; i < inA; ++i) r.turn(7, 1);
-    ok(pg.world == 1 && pg.channel == 0 && r.val(7).substr(0, 2) == "B ", "past A's channels, B's: " + r.val(7));
-    for (int i = 0; i < inB + 3; ++i) r.turn(7, 1);
+    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(7).dis && r.val(3) == "A FLY 1", "ADVANCE: world A's first channel; RATE is then dimmed: " + r.val(3));
+    for (int i = 0; i < inA; ++i) r.turn(3, 1);
+    ok(pg.world == 1 && pg.channel == 0 && r.val(3).substr(0, 2) == "B ", "past A's channels, B's: " + r.val(3));
+    for (int i = 0; i < inB + 3; ++i) r.turn(3, 1);
     ok(pg.world == 1 && pg.channel == inB - 1, "and it stops on B's last");
+    r.key(Key::Spare);
+    ok(r.label(0) == "CHORD" && r.cell(2).dis && r.cell(3).dis, "the knob key again: the chord's knobs, and with a World moving the chords BARS and PUSH are dimmed");
+    r.turn(2, 1); ok(has(r.toast(), "WORLD"), "and say why: " + r.toast());
+    r.key(Key::Spare);
     g.worlds[1].type = core::kNoUnit;
-    ok(r.val(7) == "NOTHING", "a world that has gone moves nothing, and ADVANCE says so");
-    r.turn(7, -1); ok(pg.advance == ADV_BAR && r.val(7) == "BAR" && !r.cell(4).dis, "a turn down brings BAR and RATE back");
+    ok(r.val(3) == "NOTHING", "a world that has gone moves nothing, and ADVANCE says so");
+    r.turn(3, -1); ok(pg.advance == ADV_BAR && r.val(3) == "BAR" && !r.cell(7).dis, "a turn down brings BAR and RATE back");
+    r.key(Key::Spare);
+    pg.turnaround = 0;
     r.shiftKey(Key::Ok); ok(pg.turnaround == 1 && !(pg.slots[0].flags & kSlotBorrow) && has(r.toast(), "TURNAROUND ON"), "SHIFT + three bars: TURNAROUND, and no BORROW");
     r.key(Key::SongK); ok(pg.turnaround == 0, "one UNDO takes it back");
-    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK" && r.label(1) != "SCALE", "▷: the SETUP list, CLOCK first (KEY and SCALE are HARMONY's)");
+    // INFO's other pages
+    pg.length = 2; r.ui->harmonyJump(0);
+    r.shiftKey(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK", "nine dots + the right arrow: the SETUP list, from anywhere on the jetty");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
+    r.key(Key::Right); r.key(Key::Right); ok(r.ui->face() == 0 && r.ui->harmonyCursor() == 2, "two chords: two steps to the NEXT berth");
+    r.key(Key::Right); ok(r.ui->face() == 1, "and off the jetty's end, SETUP");
+    r.key(Key::Left); ok(r.ui->face() == 0, "the left arrow there: HARMONY again");
 }
 
 // HARMONY, stopped: a chord that is written is heard. The lanes that play chords sound it while the key is down, a lane of one voice its root, the
@@ -2269,11 +2331,11 @@ static void testHarmonyHeard() {
     const std::vector<int> root4 = on(5);
     ok(root4.size() == 1 && root1.size() == 1 && ((root4[0] - root1[0]) % 12 + 12) % 12 == 5, "lane key 4: the IV, a fourth over the I (in any octave)");
     r.rec.ons.clear();
-    r.key(Key::Up); r.run(4); ok(pg.slots[2].degree == 1 && r.rec.ons.size() == 4, "+ changes the slot and the new chord is heard: " + std::to_string(r.rec.ons.size()));
+    r.turn(0, 1); r.ui->tick(); r.run(4); ok(pg.slots[2].degree == 1 && r.rec.ons.size() == 4, "the CHORD knob changes the chord you stand at and the new chord is heard: " + std::to_string(r.rec.ons.size()));
     r.rec.ons.clear();
-    r.shiftKey(Key::Left); r.run(4);
+    r.key(Key::Left); r.run(4);
     const std::vector<int> back = on(5);
-    ok(r.ui->harmonySlot() == 1 && back.size() == 1 && back[0] == root4[0], "the slot cursor moved: that slot's chord is heard");
+    ok(r.ui->harmonySlot() == 1 && back.size() == 1 && back[0] == root4[0], "a step along the jetty: the chord reached is heard");
     r.rec.ons.clear();
     r.shiftKey(Key::Ok); r.run(4); ok(pg.turnaround == 1 && r.rec.ons.empty(), "TURNAROUND is the Ground's: nothing is heard");
     r.lane(5).h.pitch = r.lane(6).h.pitch = r.lane(7).h.pitch = (uint8_t)Follow::Free;
@@ -2909,9 +2971,10 @@ static void testSongNames() {
 
 static void testProjectFile() {
     Rig r;
-    r.harmony(); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY: T1 KEY, T2 SCALE");
+    r.harmony(); r.key(Key::Spare); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY, a level up: T1 KEY, T2 SCALE");
     r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
+    r.key(Key::Spare);
     r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
     toRow(*r.ui, 2); ok(r.ui->slot() == 2 && r.val(4) == "3 EMPTY", "+ and - pick card slot 3: " + r.val(4));
     r.key(Key::Ok); ok(has(r.toast(), "SLOT 3 IS EMPTY"), "loading an empty slot says so");
@@ -2963,7 +3026,7 @@ static void testSilentKnobs() {
                 return s;
             };
             const auto s0 = snap();
-            const auto turns = [&](int by) { if (q.ui->mode() == Mode::Mixer) q.turn(k, by); else q.farTurn(k, by); };   // (there nine dots shows other knobs)
+            const auto turns = [&](int by) { if (q.ui->mode() == Mode::Mixer || q.ui->mode() == Mode::Info) q.turn(k, by); else q.farTurn(k, by); };   // (there the knob key shows other knobs)
             turns(1);
             bool changed = snap() != s0;
             if (!changed) { turns(-1); changed = snap() != s0; }

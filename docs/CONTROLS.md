@@ -53,7 +53,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · BARS G1 · TEMPO G1 · ROUND |
 | DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |
-| INFO | HARMONY | any | KEY · SCALE · STACK · SPREAD | RATE · LENGTH · WANDER · *ADVANCE* |
+| INFO | HARMONY | any | CHORD · STACK · BARS · PUSH | BASS · VOICING · SPREAD · OCTAVE |
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |

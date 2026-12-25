@@ -215,7 +215,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int rowPlaySlot() const { return rowMode_.playSlot(); }   // where PLAY would start the song
     RowItem rowPicked() const { return rowMode_.picked(); }   // and the change picked in it (app/RowEdit.h); at -1: none
     int handCursor() const { return tableMode_.cursor(); }   // TABLE: the hand slot picked
-    int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the progression's slot cursor
+    int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the chord its knobs turn
+    int harmonyCursor() const { return harmonyMode_.cursor(); }   // ... and where you stand: that chord, or the length for the NEXT berth
+    bool harmonyUpper() const { return harmonyMode_.upper(); }
+    void harmonyJump(int boat) { harmonyMode_.jump(boat); }
     const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null
     float laneLoud(int lane) const { return status_.laneLoud(lane); }
     const MixPages& mixPages() const { return mixerMode_.pages(); }   // the pages beside MIX: which is on show (Theatre: MIX itself)
@@ -597,7 +600,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again, bool stays = false, int key = -1);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
-    int hearChord(int degree, bool borrow, int key);   // stopped: the lanes that play chords sound it, while lane key `key` is down (-1: a step long). How many lanes
+    void hearSlot();   // HARMONY, stopped: the chord you stand at
+    int hearChord(int degree, bool borrow, int key, int slot = cap::kChordSlots);   // stopped: the lanes that play chords sound it, while lane key `key` is down (-1: a step long). How many lanes
     ChordKeys chordKeys_;
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key

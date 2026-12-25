@@ -52,6 +52,10 @@
     X(TurnaroundOn, "TURNAROUND ON")                        \
     X(TurnaroundOff, "TURNAROUND OFF")                      \
     X(NoChordInKey, "NO CHORD IN KEY")                      \
+    X(ChordTied, "CHORD # TIED UP")                         \
+    X(ChordUntied, "CHORD # UNTIED")                        \
+    X(NoBerthLeft, "SIXTEEN CHORDS AT MOST")                \
+    X(OneChordStays, "ONE CHORD STAYS")                     \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
     X(ReadOnly, "@ IS ONLY SHOWN")                           \
     /* the transport, patterns and lanes */                 \

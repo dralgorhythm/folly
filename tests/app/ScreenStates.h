@@ -237,7 +237,7 @@ struct Rig {
         if (d.nPresets) memcpy(to.v, d.presets[0].v, sizeof(int16_t) * d.nParams);
     }
     void stepNext() { key(Key::Sub); }   // STEP: STEPS, then NOTES, and round
-    void nextFace() { key(ui->place() == Place::Step ? Key::Sub : Key::Right); }   // the arrows move a page's faces, and STEP its own
+    void nextFace() { if (ui->place() == Place::Info) shiftKey(Key::Right); else key(ui->place() == Place::Step ? Key::Sub : Key::Right); }   // the arrows move a page's faces; STEP has its own key, and on INFO they walk HARMONY: nine dots with them
     void soundPage(int pg) {
         const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
         if (p == Place::Count) return;
@@ -544,7 +544,7 @@ inline const ScreenStateList& screenStates() {
              r.mixPage(MixPages::SendA); r.ui->turn(1, 40); r.ui->turn(3, 40); r.ui->turn(4, 60);
              r.struckLane(r.ui->part(), 530);
          }},
-        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.key(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.shiftKey(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the frame on III, and the word over it
             int li = 0;
             while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
@@ -651,26 +651,26 @@ inline const ScreenStateList& screenStates() {
             r.ui->tick();
         }},
 #if DBOY_KNOCK
-        {"evening", [](Rig& r) { r.key(Key::Info); r.key(Key::Right); r.key(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's third: three knocks from the other shore, and yours
+        {"evening", [](Rig& r) { r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's third: three knocks from the other shore, and yours
 #endif
 #if DBOY_FINDS
         {"finds", [](Rig& r) {   // INFO's last: a light for each thing found
              for (int id : {2, 3, 5, 6, 8, 9, 13, 14, 16, 19, 21, 25, 26, 32}) r.sv.finds += std::to_string(id) + " NIGHT BUS\n";
              r.ui->readControllers();
              r.key(Key::Info); r.ui->turn(0, 0);
-             for (int i = 0; i < 3; ++i) r.key(Key::Right);
+             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.ui->turn(1, 1);
          }},
 #endif
-        {"harmony", [](Rig& r) {   // INFO's face one (H04a): A minor, four chords, the third borrowed; the second sounding, the third dealt next
+        {"harmony", [](Rig& r) {   // INFO's face one, the jetty (#1923): A minor, four boats, the third borrowed and where you stand; the second sounding
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
             pg.length = 4; pg.stack = 1;
             const uint8_t deg[] = {0, 5, 2, 4};
             for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
             pg.slots[2].flags = app::kSlotBorrow;
-            r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.key(Key::Info); r.key(Key::Right); r.key(Key::Right);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.chordBar = 1; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
             r.ui->tick();
         }},
         {"harmony_played", [](Rig& r) {   // a chord played over the second slot: drawn dimmer, with what the slot holds; lanes 3 and 8 play the chords
@@ -695,6 +695,34 @@ inline const ScreenStateList& screenStates() {
             r.key(Key::Info);
             r.ui->tick();
         }},
+        {"harmony_own", [](Rig& r) {   // chords with their own: a beat, half a bar, two bars; one pushed an eighth, a sus4, a seventh over its third, a held bass, one pinned wide and high
+            r.pj->key = 5; r.pj->scale = 1;   // F major: its B is a flat
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 6; pg.stack = 0;
+            const uint8_t deg[] = {0, 3, 4, 5, 1, 4}, beats[] = {8, 2, 2, 0, 1, 3};
+            for (int i = 0; i < 6; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; pg.own[i] = app::ChordOwn{}; pg.own[i].beats = beats[i]; }
+            pg.own[1].stack = app::CK_SEVENTH + 1; pg.own[1].bass = 1;
+            pg.own[2].bass = app::kBassHold;
+            pg.own[3].push = 2; pg.own[3].stack = app::CK_SUS4 + 1;
+            pg.own[5].voice = app::ownVoice(2, 3, 1);
+            r.key(Key::Info); r.key(Key::Right);
+            r.ui->tick();
+        }},
+        {"harmony_upper", [](Rig& r) {   // the knob key tapped: the knobs are the key, the scale and the whole Ground's
+            r.pj->key = 9; r.pj->scale = 2;
+            r.key(Key::Info);
+            r.key(Key::Spare);
+            r.ui->tick();
+        }},
+        {"harmony_sixteen", [](Rig& r) {   // sixteen chords, no berth left: the view has gone with you to the last boat
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = cap::kChordSlots; pg.stack = 0;
+            for (int i = 0; i < cap::kChordSlots; ++i) { pg.slots[i].degree = (uint8_t)(i * 3 % 7); pg.slots[i].flags = 0; pg.own[i] = app::ChordOwn{}; }
+            r.key(Key::Info);
+            for (int i = 1; i < cap::kChordSlots; ++i) r.key(Key::Right);
+            r.ui->tick();
+        }},
         {"harmony_turn", [](Rig& r) {   // TURNAROUND on, its V sounding; Sandpile's GRAIN moves the chords
             r.pj->key = 9; r.pj->scale = 2;
             app::Ground& g = r.pj->grounds[r.tp.pat];
@@ -704,7 +732,7 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn; r.tp.queuedSlot = 2;
             r.ui->tick();
         }},
-        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.key(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
+        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.shiftKey(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);
              int row = 0;

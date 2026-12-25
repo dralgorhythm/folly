@@ -140,7 +140,7 @@ std::string facts() {
             cells("SOURCE " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD PLAY", "world_fireflies"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+            {"WORLD PLAY", "world_fireflies"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())
