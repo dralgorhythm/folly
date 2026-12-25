@@ -155,9 +155,7 @@ int main() {
     sweep({string::kDesc, 64, 3, 0}, true);
     sweep({drum::kDesc, 64, 3, 0}, false);
     sweep({grain::kDesc, 384, 1, 128}, false);
-#if DBOY_BOW
     sweep({bow::kDesc, 64, 3, 0}, true);
-#endif
     for (int i = 0; i < engines::count(); ++i) if (!(swept >> i & 1)) printf("uncosted %s\n", engines::at(i)->name);
     colourStages();
     return 0;
