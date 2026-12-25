@@ -26,4 +26,4 @@ The first lines of every other tool say what it does and how to call it. By name
 | `prs.py` | one preset file: show, check, make |
 | `cathode_*`, `prism_translate.cpp`, `factory_prism.py` | how the retired engine's sounds became PRISM's. Done once |
 | `long_play.sh` | random play under the sanitizers |
-| `make_*`, `pack_image.py`, `release_check.py`, `zip_same.sh` | a release: `docs/RELEASE.md` |
+| `make_*`, `pack_image.py`, `squeeze.cpp`, `release_check.py`, `zip_same.sh` | a release: `docs/RELEASE.md` |
