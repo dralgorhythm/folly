@@ -47,7 +47,7 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
   after every STOP (once the work in memory has been kept, and not if PLAY is pressed first), the firmware rewrites it with:
   `cpufreq_boost`, `tcm_axi_shared`, FP mode at boot (`fpdscr`) and inside the audio interrupt (`isr_fpscr`), audio load
   (last, average since boot, worst block), overruns, `late_blocks` (blocks played before they were ready, whatever kept them: `overruns` counts only slow
-  renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block), I2S errors, degrade level, LCD frame time (last and slowest since boot),
+  renders) and `block_gap_us_max` (the longest from one block's start to the next's; 726 is a block; a card build's `part` lines add `hold_us_max`, the longest the panel held the sound, and `hold_from`, the address that did: `addr2line` on the build's ELF names it), I2S errors, degrade level, LCD frame time (last and slowest since boot),
   tiles sent, free SDRAM, where the stack lives (`stack_at`: 0x2002... DTCM, 0x2405... AXI) and the least stack ever left
   free (`stack_free_min`, bytes; 0 = it reached its bottom), which codec registers did not hold their init value
   (`codec_readback`, 0 = all held; see `codec/Dac.h`) and some of the staged options the build was made with (`staged ...`: the card's clock, 520 MHz, the display pass, `audio_ahead`, `ahead_load`, `fill_load`), plus the card test's result (`soak ...`, below),

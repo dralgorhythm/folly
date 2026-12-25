@@ -24,12 +24,20 @@ class EngineControl {
     virtual void insertOn(int lane, bool on) {}
 };
 
+#if DBOY_BOARD_SESSION   // a card's log names the longest hold (board/BoardServices.cpp)
+inline const void* gHeldFrom = nullptr;
+#endif
 // The audio held for the scope: `{ const AudioHold hold(engine); ...edit the sequencer must see whole... }`. The one way to hold it, so a hold
 // can never be left open by an early return, and every copy the audio interrupt reads goes through the same rule. Never inlined:
 // tools/pack_image.py finds what runs in a hold by these two calls.
 class AudioHold {
    public:
-    __attribute__((noinline)) explicit AudioHold(EngineControl& e) : e_(e) { e_.holdAudio(true); }
+    __attribute__((noinline)) explicit AudioHold(EngineControl& e) : e_(e) {
+#if DBOY_BOARD_SESSION
+        if (!gHeldFrom) gHeldFrom = __builtin_return_address(0);   // (the outermost)
+#endif
+        e_.holdAudio(true);
+    }
     __attribute__((noinline)) ~AudioHold() { e_.holdAudio(false); }
     AudioHold(const AudioHold&) = delete;
     AudioHold& operator=(const AudioHold&) = delete;

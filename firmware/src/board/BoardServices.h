@@ -12,5 +12,11 @@ void fillPhrases(const app::Project& pj);   // the phrase bank for this project'
 void beginKits();
 bool nextKit();
 void allKits();   // the rest at once
+// Card builds only: the longest hold of the audio (app::AudioHold) since it was last cleared, and the code that held it.
+struct LongestHold {
+    uint32_t cycles = 0;
+    const void* from = nullptr;
+};
+extern LongestHold longestHold;
 
 }  // namespace board
