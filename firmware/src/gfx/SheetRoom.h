@@ -10,7 +10,8 @@ namespace gfx {
 // first seen took it then.
 class SheetRoom {
    public:
-    explicit SheetRoom(size_t bytes) : bytes_(bytes), next_(first()) { first() = this; }
+    // (inline in the static constructor that calls it: a scene's own code is packed, and nothing packed is there yet)
+    [[gnu::always_inline]] explicit SheetRoom(size_t bytes) : bytes_(bytes), next_(first()) { first() = this; }
     SheetRoom(const SheetRoom&) = delete;
     SheetRoom& operator=(const SheetRoom&) = delete;
     uint8_t* px() const { return px_; }

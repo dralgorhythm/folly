@@ -259,11 +259,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
-option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
-if(DBOY_BOW)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
-endif()
 # RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2), and SWITCHYARD, the world that gives one (#1612)
 option(DBOY_RIDE "SWITCHYARD, a World: lanes ride its trams, two bars' beats in another order (staged: not timed on the board, docs/board_checks/ride.md)" OFF)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
@@ -272,10 +267,14 @@ if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
-# Two more effects a lane can hold (fx/lane/Lamp.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
+# Three more effects a lane can hold (fx/lane/Lamp.cpp, Singer.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
 option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
 if(DBOY_LAMP)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LAMP=1)
+endif()
+option(DBOY_SINGER "SINGER, a lane effect: the lane talks and voices sing along (staged: not timed on the board, docs/board_checks/singer.md)" OFF)
+if(DBOY_SINGER)
+    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SINGER=1)
 endif()
 option(DBOY_CREASE "CREASE, a lane effect: a wavefolder that moves with every note (staged: not timed on the board, docs/board_checks/crease.md)" OFF)
 if(DBOY_CREASE)
