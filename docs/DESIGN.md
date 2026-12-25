@@ -47,7 +47,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T9 | The names: Starters, Dares, Moves; the worlds' names; EXCITE, BODY, COLOUR |
 | T12a | COLOUR has the same eight knobs on every lane |
 | T14 | The right light bar is a bar clock, not a second meter |
-| T17 | The arrows move between a page's faces; the page's key again goes home |
+| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps, once the house is in); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold (Jordan, 2026-12-24) |
 | T23 | PUNCH: one knob over the whole mix |
 | T24 | THROW: hold FX and press a lane key, and the lane spills into the echo |
 | T25a | CHORUS is a choice for a send slot, not a third send |
@@ -78,7 +78,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 11, 11.2, 11.3 | The depth rule. One key is one place; its first face is the most visual and playable; pressing the key again goes home. One face is best, three is a soft ceiling (`cap::kFacesPerKey`). 11.3 is the key map |
 | 11.4, 11.5 | Where cut pages went, and the tests that hold the rule |
 | 12, 12.1, 12.1a | Effects: three slots of a lane's own (#1193, in place of the two inserts), two shared send slots, one PUNCH on the mix. An effect holds several models and one runs at a time; the eight knobs mean the same in every model, CHARACTER is the model's own |
-| 12.2 | How effects are played: THROW, PUNCH. The FX desk and SLOTS are gone: FX is one lane's slots, MIX and the pages beside it everything shared (#1193) |
+| 12.2 | How effects are played: THROW, PUNCH. The FX desk and SLOTS are gone: FX is one lane's slots, and SHIFT + FX the two effects every lane shares |
 | 12.3 | Every effect that is awake fits in 5 units together; an amp is priced as lanes. Measured costs: `docs/LEDGER.md` |
 | 13 | A project is one file that holds all it plays, so only loading reads the card |
 | 13.1 | The song row: Grounds in the order they play, how many times, and the changes that land inside them |

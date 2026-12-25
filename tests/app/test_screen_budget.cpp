@@ -109,7 +109,7 @@ const std::vector<View>& budgetViews() {
         }, nullptr},
         // MIX's own pages, a hand on each while the lane plays
         {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
-        {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(4 + f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
+        {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
         {"MIX comp", [](Rig& r) { r.mixPage(MixPages::Comp); r.ui->turn(7, 100); r.ui->turn(0, -40); }, loudThenQuiet},
         {"MIX pump page", [](Rig& r) { for (int i = 1; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = 600; r.ui->layerDown(3); r.ui->layerUp(3); r.mixPage(MixPages::Pump); }, loudThenQuiet},
         {"MIX delay", [](Rig& r) { r.mixPage(MixPages::SendA); r.ui->turn(1, 60); }, nullptr},

@@ -16,9 +16,10 @@ void lane(Rig& r, int i) { r.ui->layerDown(i); wait(r, 40); r.ui->layerUp(i); }
 std::string knob(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].label.c_str(); }   // count-ok: the eight knobs
 std::string value(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].value.c_str(); }   // count-ok: the eight knobs
 
+void whole(Rig& r, Key k) { down(r, Key::Shift); tap(r, k); up(r, Key::Shift); }   // everything's half of a page
 void upALevel() {
     Rig r; start(r);
-    r.key(Key::Mixer); for (int i = 0; i < MixPages::SendA; ++i) r.key(Key::Right);
+    whole(r, Key::ModK);
     const std::string below = knob(r, 0);
     tap(r, Key::Spare);
     const std::string above = knob(r, 0);
@@ -165,10 +166,22 @@ void worldFace() {
     down(r, Key::Mixer); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->face() == b, "MIX borrowed from WORLD B: back on B");
     wait(r, 400); tap(r, Key::Mixer); tap(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->face() == b, "MIX opened and closed again: back on B");
 }
+void wholeMix() {   // everything's half of a page: again, borrow and the lane's half
+    Rig r; start(r);
+    r.key(Key::Osc1); whole(r, Key::ModK); ok(r.ui->wholeMix() && r.ui->keyPlace() == Place::Fx, "nine dots + FX: the shared effects");
+    r.key(Key::Right); const int b = r.ui->mixPages().page(); ok(b == MixPages::SendB, "EFFECT B");
+    down(r, Key::Mixer); wait(r, 400); ok(!r.ui->wholeMix(), "MIX held: the lane's"); r.ui->turn(0, 1); up(r, Key::Mixer);
+    ok(r.ui->wholeMix() && r.ui->mixPages().page() == b, "... let go: back on EFFECT B");
+    whole(r, Key::ModK); ok(r.ui->mode() == Mode::World, "the same twice: the page before");
+    down(r, Key::Shift); down(r, Key::Grit); wait(r, 400); up(r, Key::Shift); ok(r.ui->wholeMix(), "COLOUR's half held"); r.ui->turn(0, 3); up(r, Key::Grit);
+    ok(r.ui->mode() == Mode::World, "... let go: back on WORLD");
+    whole(r, Key::Mixer); r.key(Key::Mixer); ok(!r.ui->wholeMix() && r.ui->mode() == Mode::Mixer, "from the whole mix to the lane"); r.key(Key::Mixer); ok(r.ui->mode() == Mode::World, "... and again: still the way back");
+    whole(r, Key::Mixer); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); ok(r.ui->soloing() && r.ui->wholeMix(), "nine dots + a lane key: solo, on the gold pages too");
+}
 void ontoAnotherPage() {
     Rig r; start(r);
-    r.key(Key::Mixer); for (int i = 0; i < MixPages::Filter; ++i) r.key(Key::Right);
-    down(r, Key::Spare); wait(r, 50); while (r.ui->face() != MixPages::SendA) { r.key(Key::Right); wait(r, 50); }
+    whole(r, Key::Grit);
+    down(r, Key::Spare); wait(r, 50); whole(r, Key::ModK); wait(r, 50);
     const std::string up_ = knob(r, 0);
     up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) != up_, "the knob key held onto another page: up a level there, and down on release");
 }
@@ -275,10 +288,15 @@ void strip() {
     Rig r; start(r);
     for (int l = 0; l < kLanes; ++l) {
         down(r, Key::Shift); lane(r, l); up(r, Key::Shift);
-        r.key(Key::Lane); r.key(Key::Flt1);
-        const int page = r.ui->page(); int n = 0; bool lanes = true;
-        do { r.key(Key::Right); lanes = lanes && r.ui->sel() == l; ++n; } while (r.ui->page() != page && n < 20);   // count-ok: more pages than a sound has
-        ok(lanes && n >= 3 && n < 20, "the arrows go round EXCITE, BODY and COLOUR, on one lane");
+        for (const Key k : {Key::Flt1, Key::Flt2, Key::Grit, Key::Mixer, Key::ModK}) {
+            r.key(Key::Lane); r.key(k);
+            const Place at = r.ui->keyPlace();
+            const int n = r.ui->faces();
+            bool stays = true;
+            for (int i = 1; i <= n; ++i) { r.key(Key::Right); stays = stays && r.ui->keyPlace() == at && r.ui->sel() == l && r.ui->face() == i % n; }
+            ok(stays, (std::string("the arrows go round the pages of one key, on one lane: ") + viewOf(at).name).c_str());
+            if (n == 1) ok(r.ui->toast() && strstr(r.ui->toast(), "ONE PAGE"), (std::string("... or say there is one: ") + viewOf(at).name).c_str());
+        }
     }
 }
 void places() {

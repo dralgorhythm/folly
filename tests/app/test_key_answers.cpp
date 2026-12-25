@@ -34,7 +34,7 @@ std::string did(Rig& r) {
     std::string s((const char*)r.pj, sizeof(Project));
     memset(&s[offsetof(Project, loops)], 0, sizeof(r.pj->loops));   // (worked out by the device)
     for (int i = 0; i < kTableSlots; ++i) s += " " + std::to_string(r.tp.cards.idAt((CardSlot)i));   // (not its bytes: the gaps between its fields hold anything)
-    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
+    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), (int)r.ui->wholeMix(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
     return s;
 }
 std::string said(Rig& r) { return r.ui->toast() ? r.ui->toast() : ""; }

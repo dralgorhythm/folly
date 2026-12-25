@@ -39,8 +39,8 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     static constexpr uint32_t kGround[] = {0x101228, 0x181a36, 0x202244};   // it lightens to the right, as the sounds do (each a step the panel has)
     constexpr int kShades = sizeof kGround / sizeof *kGround;
     for (int k = 0; k < kShades; ++k) cv.fill(kFieldX + kFieldW * k / kShades, kFieldY, kFieldW - kFieldW * k / kShades, kFieldH, kGround[k]);
-    cv.text(F::kMono400_16, kFieldX - 10, kFieldY, "LONG", kDim, Align::Right);
-    cv.text(F::kMono400_16, kFieldX - 10, kFieldY + kFieldH - 22, "SHORT", kDim, Align::Right);
+    cv.text(F::kMono400_16, kFieldX - 14, kFieldY, "LONG", kDim, Align::Right);
+    cv.text(F::kMono400_16, kFieldX - 14, kFieldY + kFieldH - 22, "SHORT", kDim, Align::Right);
     cv.text(F::kMono400_16, kFieldX, kFieldY + kFieldH + 3, "DARK", kDim);
     cv.text(F::kMono400_16, kFieldX + kFieldW, kFieldY + kFieldH + 3, "BRIGHT", kDim, Align::Right);
 

@@ -277,7 +277,7 @@ static int heardNote(const Project& pj, const Ui& ui, int note) {
 // pebbles, STRAY grows a dim twin beside each, and FILL's answer is there too, dim until FILL lifts the lane.
 // `heard`: the page's second face, NOTES. Whatever plays the lane, its hits stand in a row, each as tall as the note it sounds is high.
 void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, bool heard) {
-    constexpr int kX = 24, kY = kMainTop + 14;
+    constexpr int kX = 24, kY = kMainTop + 28;
     const Project& pj = ui.project();
     const Ground& g = ui.pattern();
     const int li = ui.sel();

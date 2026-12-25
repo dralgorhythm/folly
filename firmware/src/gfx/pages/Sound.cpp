@@ -88,25 +88,17 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     footer(cv, t.c_str());
 }
 
-// the label over the picture: LANE n · the face · preset (or SAMPLER) · why it is silent, while the rest plays
-static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+// the label over the picture: whose and where (Page.cpp whose) · preset (or SAMPLER) · why it is silent, while the rest plays
+static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const Project& pj = ui.project();
-    Str<4> lno;
-    lno.num(ui.part() + 1);
     Text v;
-    v.add(GLYPH_DOT).add(faceOf(ui.place(), pj.sounds[ui.part()].engine, ui.face()).name);
     if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
     else if (pj.sounds[ui.part()].engine == core::unit::Cathode && pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
     if (f.tp.playing && !f.sounding) {   // why the picture stands still
         if (!ui.laneHeard(ui.part())) v.add(GLYPH_DOT "MUTED");
         else if (!lanePlaysOn(pj, ui.pattern(), ui.part())) v.add(GLYPH_DOT "NO NOTES");
     }
-    upper(v);
-    auto wide = [](const char* s) { return Canvas::measure(F::kDisplay600_16, s, kLs06); };
-    if (views::backdropOf(pj.sounds[ui.part()].engine)) cv.fill(15, 90, wide("LANE ") + wide(lno.c_str()) + wide(v.c_str()) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
-    int x = 24 + cv.text(F::kDisplay600_16, 24, 95, "LANE ", kDim, Align::Left, kLs06);
-    x += cv.text(F::kDisplay600_16, x, 95, lno.c_str(), acc, Align::Left, kLs06);
-    cv.text(F::kDisplay600_16, x, 95, v.c_str(), kDim, Align::Left, kLs06);
+    whose(cv, ui, v.c_str());
 }
 
 // A descriptor face (U02 #157). An engine's own faces are gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
@@ -203,7 +195,7 @@ constexpr scenes::Lfo kLfoOf[] = {scenes::Lfo::Sine, scenes::Lfo::Tri, scenes::L
 void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const int W = kWidth, H = kMainH, T = kMainTop;
     const int page = ui.page();
-    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, f, acc); return; }
+    if (isDescFace(page)) { drawDescFace(cv, ui, f, acc); drawSoundLabel(cv, ui, f); return; }
     int16_t pg[cap::kPageKnobs];
     for (int i = 0; i < cap::kPageKnobs; ++i) { const PageKnob k = pageKnob(page, i); pg[i] = (int16_t)ui.shownValue(k.page, k.param); }   // an open step lock shows in the picture too
     if (const SceneDraw scene = samplerOf(ui.project(), ui.part()) ? samplerScene(page) : nullptr) {
@@ -216,7 +208,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         scene(cv, in, kPartHex[ui.part()]);
         if (smp && (!smp->data || !smp->length)) footer(cv, (Text().add(smp->name).add("   (not loaded)")).c_str());
-        drawSoundLabel(cv, ui, f, acc);
+        drawSoundLabel(cv, ui, f);
         return;
     }
     // grid
@@ -243,7 +235,7 @@ void drawSound(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (ui.lockPos() < 0) ui.easedPage(pg, page);
         drawGrit(cv, f, pg, ui.shownValue(PG_SMP, 3) == 2, acc);
     }
-    drawSoundLabel(cv, ui, f, acc);
+    drawSoundLabel(cv, ui, f);
 }
 
 }  // namespace gfx::page

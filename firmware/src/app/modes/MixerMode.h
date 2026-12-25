@@ -27,11 +27,12 @@ class MixerMode final : public ModeController {
 
     const MixPages& pages() const { return pages_; }
     void level(bool on) { pages_.level(on); }   // (app/KeyFeel.h)
-    int face() const { return pages_.page(); }   // MIX, then its pages
-    void setFace(int f) { pages_.open(f); }
-    TheatreKnobs* theatre() { return face() ? nullptr : &theatre_; }   // null: another page is on show
-    const TheatreKnobs* theatre() const { return face() ? nullptr : &theatre_; }
-    bool laneKnob(int i) const { return face() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(i); }   // the lane's own: held lanes turn it together
+    int face() const { return pages_.page() - pages_.run().first; }   // among the pages behind its key
+    void open(int page) { pages_.open(page); }   // a MixPages::Page
+    void step(int way) { pages_.step(way); }
+    TheatreKnobs* theatre() { return pages_.beside() ? nullptr : &theatre_; }   // null: another page is on show
+    const TheatreKnobs* theatre() const { return pages_.beside() ? nullptr : &theatre_; }
+    bool laneKnob(int i) const { return pages_.beside() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(i); }   // the lane's own: held lanes turn it together
     int sub() const { return 0; }   // (one view; the web state still reads it until X07)
 
    private:

@@ -11,7 +11,7 @@ next grains.
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
 | CC 85 | the first shared effect on or off (DELAY, unless you change it) | 0–63 off, 64–127 on |
 | CC 86 | the second shared effect on or off (REVERB, unless you change it) | 0–63 off, 64–127 on |
-| CC 87 | FILTER on everything, as MIX shows it with KNOBS held; its MODEL makes it REPEAT or TAPE | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
+| CC 87 | FILTER on everything, as SHIFT + COLOUR shows it; its MODEL makes it REPEAT or TAPE | 64 is the centre (off). FILTER: below closes a low-pass, above opens a high-pass. REPEAT: above loops what just played, below the same as triplets. TAPE: below stops the tape, above makes it wobble |
 | CC 20–29 | THROW lane 1–10 into the first shared effect | thrown while 64–127; 0–63 lets it go |
 | CC 52–61 | THROW lane 1–10 into the second | the same |
 | CC 89 | MORPH: a pedal between the song at home and what the last TEMP hold turned | 0 home, 127 all the way |

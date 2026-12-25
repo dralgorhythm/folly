@@ -1,5 +1,7 @@
 #include "gfx/pages/Page.h"
 
+#include <string.h>
+
 #include "app/LaneNotes.h"
 
 namespace gfx::page {
@@ -166,6 +168,30 @@ int textTopFromBaseline(const Font& f, int baseline) { return baseline - f.ascen
 
 void caption(Canvas& cv, const char* s) {   // top right: the top left is the PART label
     cv.text(F::kDisplay600_16, kWidth - 24, kMainTop + textTopFromBaseline(F::kDisplay600_16, 28), s, kDim, Align::Right);
+}
+
+// "LANE 3 · COLOUR", in the lane's colour; "MIX · COLOUR", in gold; a step's lock open, that step's. WORLD's two are the Ground's. The page of a key with
+// several says its name after the key's, and `more` is what a page adds. (STEP says it in its own drawing; HOME, DECK and the lists are not a lane's.)
+void whose(Canvas& cv, const Ui& ui, const char* more) {
+    const Place p = ui.keyPlace();
+    if (p != Place::World && p != Place::Source && p != Place::Excite && p != Place::Body && p != Place::Colour && p != Place::Fx && p != Place::Mix && p != Place::Movers) return;
+    const bool whole = ui.wholeMix();
+    Text who, where;
+    if (whole) who.add("MIX");
+    else if (p == Place::World) who.add("GROUND ").num(ui.transport().pat + 1);
+    else who.add("LANE ").num(ui.sel() + 1);
+    if (ui.lockOpen() && !whole) who.add(" STEP ").num(ui.lockIdx() + 1);
+    const char* const key = viewOf(p).name;
+    if (!whole || p != Place::Mix) where.add(GLYPH_DOT).add(key);
+    const char* const face = whole ? wholeFaceOf(p, ui.face()).name : faceOf(p, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+    if ((p == Place::Mix || (whole && p == Place::Fx) || p == Place::Source || p == Place::Excite || p == Place::Body || p == Place::Colour) && strcmp(face, key) && !(whole && p == Place::Colour)) where.add(GLYPH_DOT).add(face);
+    where.add(more);
+    upper(where);
+    const uint32_t ink = whole ? MixPages::kEverything : ui.lockOpen() ? kLock : p == Place::World ? kCapInk : kPartHex[ui.sel()];
+    const int w = Canvas::measure(F::kDisplay600_16, who.c_str(), kLs06);
+    cv.fill(15, 90, w + Canvas::measure(F::kDisplay600_16, where.c_str(), kLs06) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
+    cv.text(F::kDisplay600_16, 24, 95, who.c_str(), ink, Align::Left, kLs06);
+    cv.text(F::kDisplay600_16, 24 + w, 95, where.c_str(), kCapInk, Align::Left, kLs06);
 }
 
 void footer(Canvas& cv, const char* s) {

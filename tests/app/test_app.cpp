@@ -215,7 +215,11 @@ struct Rig {
     void file() { key(Key::PartK); }
     // the keys as tests written before the panel map pressed them: STEP's key cycled its faces (in the old order), a sound key opened its page
     // MIX, on one of the pages beside it (app/modes/MixPages.h)
-    void mixPage(int page) { while (ui->mode() != Mode::Mixer) key(Key::Mixer); while (ui->face() != page) key(Key::Right); }
+    void mixPage(int page) {   // by its keys: the page's own, nine dots with it for everything's half, then the arrows
+        const MixPages::Run run = MixPages::runOf(page);
+        if (ui->mode() != Mode::Mixer || ui->mixPages().run().first != run.first) { const Key k = viewOf(run.key).key; if (page >= MixPages::Filter) shiftKey(k); else key(k); }
+        while (ui->mixPages().page() != page) key(Key::Right);
+    }
     void stepNext() { if (ui->mode() != Mode::Step) key(Key::Sub); else key(Key::Left); }   // (the old cycle STEPS, CHORD, TRACKER is the arrows backwards)
     // the old page keys: a sampler lane's pages, or on a synth lane the engine's face of that name (its place's first face if it has none)
     void soundKey(Key k) {
@@ -1422,15 +1426,15 @@ static void testTheatreReach() {   // what issue 1188 promises of the way there
     r.ui->layerDown(4); r.ui->layerUp(4);
     r.ui->turn(5, 60);
     ok(r.pj->sounds[4].colour[engines::colour::DUCK] == 600, "the bass pumps, from HOME in two presses and one turn");
-    for (const Key way : {Key::Right, Key::Left})
-        for (int i = 1; i <= 3; ++i) {   // count-ok: presses
-            Rig s;
-            s.home();
-            s.key(Key::Mixer);
-            for (int k = 0; k < i; ++k) s.key(way);
-            ok(s.ui->face() == (way == Key::Right ? i : MixPages::PAGES - i), "each page is three presses from the stage at most: " + std::to_string(s.ui->face()));
-        }
-    ok(MixPages::PAGES - 1 <= 2 * 3, "and no page is left out");   // count-ok: three each way
+    for (int page = 0; page < MixPages::PAGES; ++page) {
+        Rig s;
+        s.home();
+        const MixPages::Run run = MixPages::runOf(page);
+        if (page >= MixPages::Filter) s.shiftKey(viewOf(run.key).key); else s.key(viewOf(run.key).key);
+        const int at = page - run.first, back = run.n - at;
+        for (int k = 0; k < std::min(at, back); ++k) s.key(at <= back ? Key::Right : Key::Left);
+        ok(s.ui->mixPages().page() == page && std::min(at, back) <= 2, "its key and two arrows at most: page " + std::to_string(page));
+    }
 }
 
 static void testTheatreLayers() {
@@ -1473,7 +1477,7 @@ static void testTheatreLayers() {
     r.farTurn(4, 2);   // COMP
     rests();
     r.shiftKey(Key::Ok);
-    ok(r.ui->mode() == Mode::Mixer && r.ui->face() == MixPages::Comp, "nine dots + three bars: the page of the gold knob turned last");
+    ok(r.ui->mode() == Mode::Mixer && r.ui->mixPages().page() == MixPages::Comp, "nine dots + three bars: the page of the gold knob turned last");
     r.key(Key::Mixer);
     r.key(Key::Mixer);
     if (r.ui->mode() != Mode::Mixer) r.key(Key::Mixer);
@@ -2628,6 +2632,7 @@ static void testMorph() {
     {   // the song is what the same hands make of it with no pedal there, whatever the pedal does meanwhile
         Rig a, b;
         hold(a); hold(b);
+        for (Rig* r : {&a, &b}) r->key(Key::Lane);   // (the hands stay off the knobs the pedal has)
         a.ui->undoing().start(); b.ui->undoing().start();
         uint32_t seed = 7;
         const auto dice = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
@@ -5126,6 +5131,10 @@ static void testFxLocks() {
         r.mixPage(MixPages::Comp);
         r.turn(0, -2);
         ok(a.st[2].lockValue(fxk(FX_COMP, 1), -1) == r.pj->fx.comp[1] - 2, "COMP THRESH locks on the step");
+        r.key(Key::Sub);
+        ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "STEP: the step, its lock still open");
+        r.shiftKey(Key::Mixer); r.key(Key::Mixer);
+        ok(r.ui->mode() == Mode::Mixer && !r.ui->wholeMix() && r.ui->lockOpen(), "from everything's half to the lane's, and the lock stays");
         r.key(Key::Mixer);
         ok(r.ui->mode() == Mode::Step && r.ui->lockOpen(), "the MIX key again with a lock open goes back to the step, the lock still open");
         r.key(Key::Clear);
@@ -8775,17 +8784,19 @@ static void testCardHomes() {
         const Project was = *r.pj;
         const auto swaps = [&](CardDo w) { for (int i = 0; i < kDeck[d].nFx; ++i) if (kDeck[d].fx(i).what == w) return true; return false; };
         const bool open = swaps(CardDo::Swap) || swaps(CardDo::TurnChords);   // (these say nothing: Cards.h, beneath)
-        for (int p = 0; p < kViewCount; ++p) {
-            const ViewRow& v = viewOf((Place)p);
+        for (int p = 0; p < 2 * kViewCount; ++p) {   // every key's page, then everything's half of it
+            const ViewRow& v = viewOf((Place)(p % kViewCount));
+            const bool whole = p >= kViewCount;
+            if (whole && !wholeFacesOf(v.place)) continue;
             for (int face = 0;; ++face) {
                 *r.pj = was;
                 r.tp.cards.home(*r.pj);
                 if (!r.tp.cards.land(*r.pj, kDeck[d].id, ctx)) break;
                 r.home();
-                if (v.place != Place::Home) r.key(v.key);
+                if (whole) r.shiftKey(v.key); else if (v.place != Place::Home) r.key(v.key);
                 if (face >= r.ui->faces()) break;
                 for (int i = 0; i < face; ++i) r.key(Key::Right);
-                if (r.ui->place() != v.place) break;
+                if (r.ui->keyPlace() != v.place) break;
                 std::unique_ptr<Project> held(new Project(*r.pj));
                 const UiFrameState f = frame(r);
                 ok(!memcmp(held.get(), r.pj, sizeof(Project)), std::string(kDeck[d].name) + ": looking under it changes nothing");
