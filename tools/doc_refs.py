@@ -4,7 +4,7 @@
     tools/doc_refs.py              exit 1 on a finding, each with its file, line and what to do
     tools/doc_refs.py --self-test  planted faults are each reported
 
-Two rules, over the code, tests, tools and docs that git tracks (change-manifest entries are history and are left alone):
+Two rules, over the code, tests, tools and docs that git tracks:
     design ids   "design L12", "design 14.3", "(design 12.2, T24)": each has a row in docs/DESIGN.md
     paths        docs/NAME.md exists, and nothing sends the reader to research/, board/NAME.md or /mnt/project-files, which only the project's own threads see
 """
@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESIGN = "docs/DESIGN.md"
 SCOPE = re.compile(r"^(firmware/src/|tests/|tools/|web/(src|tools|test)/|docs/|README\.md$|AGENTS\.md$|\.claude/)")
 # docs/BOARD_TESTING.md keeps where each card's raw log lies: evidence for a result that is written beside it.
-SKIP = re.compile(r"^(tests/ref/|docs/manifest/|tools/(doc_refs|ci_changes)\.py$|docs/DESIGN\.md$)")
+SKIP = re.compile(r"^(tests/ref/|tools/(doc_refs|ci_changes)\.py$|docs/DESIGN\.md$)")
 OUTSIDE_OK = re.compile(r"^(docs/BOARD_TESTING\.md$|docs/INSPIRATION\.md$)")
 TEXT = re.compile(r"\.(h|cpp|c|inc|py|sh|md|txt|play|cmake|mjs|js|def)$")
 

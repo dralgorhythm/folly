@@ -1,1 +1,0 @@
-| 2026-12-24 | #1603, #1588 taken back | LEDGER kernel `resolver.note` 1,620 -> 3,221 instructions; `stress.retune` and `resolver.idle` go back down | The interrupt compares two sounds a block again, as #1580 left it: with the main loop naming them, some changes a song makes by itself came late | the performance order, #1560 |

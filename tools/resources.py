@@ -7,7 +7,7 @@
 It measures nothing of its own. The gates (docs/LEDGER.md) hold each number on every pull request; this puts today's in one place, with the commit they are of, for
 whoever plans a feature or an audit. Run it for an audit, a card or a release; a feature's pull request leaves the table alone. No check wants the table fresh: read its date, and run this when it matters. The words around the table are written by hand.
 """
-import os, re, subprocess, sys
+import os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 import arm_check
@@ -37,7 +37,7 @@ def flash(options):
     elf = os.path.join(out, "dboy_cathode.elf")
     if os.path.exists(elf):
         os.remove(elf)   # (it links again, and says its sizes)
-    subprocess.run(["cmake", "-S", ROOT + "/firmware", "-B", out, "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache", *options], check=True, capture_output=True)
+    subprocess.run(["cmake", "-S", ROOT + "/firmware", "-B", out, *([f"-DCMAKE_{x}_COMPILER_LAUNCHER=ccache" for x in ("C", "CXX")] if shutil.which("ccache") else []), *options], check=True, capture_output=True)
     log = subprocess.run(["cmake", "--build", out, f"-j{max(1, os.cpu_count() // 2)}"], capture_output=True, text=True).stdout
     found = re.findall(r"^ *FLASH: +(\d+) B", log, re.M)
     if len(found) < 2:   # (the link's own table comes first, without what is packed)

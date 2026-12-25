@@ -1,1 +1,0 @@
-| 2026-12-23 | #1541 | New goldens: `step_slide`, `step_slide_chord`, `step_slide_arp`, and `tests/play/golden/slide.hits`. None that was there moved | SLIDE has a knob on STEP, and the pages draw which notes go on into the next | issue #1484 |

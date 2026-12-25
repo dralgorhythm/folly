@@ -89,7 +89,7 @@ def self_test():
                 return git("rev-parse", "HEAD").strip()
             a = commit("tests/x.cpp", "1")
             b = commit("docs/LEDGER.md", "1")
-            c = commit("docs/manifest/x.md", "1")
+            c = commit("docs/x.md", "1")
             e = commit("docs/NOTES.md", "1")
             f = commit("research/plan.md", "1")
             assert host_hash(a) != host_hash(b), "the ledger is a host input"

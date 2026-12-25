@@ -1,6 +1,6 @@
 // PRISM's old LFO as a mover (app/OldLfo.h, W100): each destination and each shape, FREE and from the note, on one held note, against the engine's own
 // LFO. Also what keeps it: a locked or moved LFO knob, and a lane with no mover free.
-// `prism_lfo_test DIR`: every preset of a folder that uses one, how far it lands from how it was (the figures in docs/manifest/).
+// `prism_lfo_test DIR`: every preset of a folder that uses one, how far it lands from how it was.
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>

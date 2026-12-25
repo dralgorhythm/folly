@@ -1,1 +1,0 @@
-| 2026-12-23 | One home for the manifest (#1500) | The first line of `tests/audio/golden/index.txt` and `golden/fw/index.txt`, a comment, names `docs/manifest/`; no sound moved. The table of 12-19 to 12-21 left the tree with `docs/CHANGE_MANIFEST.md` (in git at `33d15ff8`) | A frozen table nobody reads, 10,000 words, and a second home for the rules | Issue 1500 |

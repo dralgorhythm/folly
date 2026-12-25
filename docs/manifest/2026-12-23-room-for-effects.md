@@ -1,1 +1,0 @@
-| 2026-12-23 | #1476, room for a player's effects | `world_constellation` (screen): the star over the playhead is a little dimmer, 738 pixels | Night Map's lanes now start a few 24ths of a step apart, so the star was lit some milliseconds sooner when the picture is taken | issue #1476, 2026-12-23 |
