@@ -2,9 +2,8 @@
 
 A build that is not main's (a fork, a branch that still waits for its numbers) takes a number from a kept range, so it can never be one
 main gives out later and a song from one build never names another build's thing. Main never holds a kept number: for_main() says when a
-tree is headed there. The checks that hold this import it: tests/core/check_ids.py (units and pictures), tools/engine_presets.py (presets).
-Cards and Starters have no kept numbers yet: the deck is looked up by position (app/Deck.cpp). 10000..10999 are theirs once it is not
-(under app/Cards.h kMintBase, from which a number is a card the player made)."""
+tree is headed there. The checks that hold this import it: tests/core/check_ids.py (units, pictures and presets), tools/engine_presets.py,
+tools/deck.py (cards and Starters)."""
 import json
 import os
 
@@ -12,6 +11,7 @@ UNITS_MAIN = (1, 999)          # core/Id.h and core/PictureId.h: given out by wh
 UNITS_KEPT = (20000, 20999)    # the same two lists, in a build that is not main's
 CAST = 1000                    # gfx/Cast.h kCast: a unit's cast sheet is the picture file numbered its id + CAST, so the CAST numbers above each range are never a unit's
 PRESETS_KEPT = (32600, 32767)  # the end of the factory's second range (app/PresetFile.h, docs/PRESETS_AND_WAVETABLES.md)
+CARDS_KEPT = (10000, 10999)    # content/deck/cards.json, after main's 1..N: under app/Cards.h kMintBase (16384), from which a number is a card the player made
 
 
 def within(v, r):

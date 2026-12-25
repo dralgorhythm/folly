@@ -186,7 +186,7 @@ int main() {
 
     float worst = 0;
     int phraseLanes = 0;
-    bool dealt[kDeckCards + 1] = {};   // by card id: some Starter deals it
+    bool dealt[kDeckCards] = {};   // by a card's place in the deck: some Starter deals it
     for (const StarterDef& s : kStarters) {
         const char* name = deckCard(s.card)->name;
         makeNewProject(pj);
@@ -317,7 +317,7 @@ int main() {
             if (!id) continue;
             CHECK(c && c->suit != CardSuit::Starter, "%s: hand card %d is a Dare or a Move", name, id);
             if (!c) continue;
-            dealt[id] = true;
+            dealt[c - kDeck] = true;
             pj = before;
             int at = 0;          // a card that plays the last bars again lands when it has heard them
             bool fill = false;   // and one that turns FILL's last chord is heard with FILL held
@@ -352,7 +352,7 @@ int main() {
         printf("%-16s %3d BPM, %d lanes, %5.2f of %d voice units\n", name, s.bpm, s.nLanes, cost, kVoiceBudget);
     }
     int reached = 0;
-    for (int i = 0; i < kDeckCards; ++i) reached += dealt[kDeck[i].id];
+    for (int i = 0; i < kDeckCards; ++i) reached += dealt[i];
     printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
     CHECK(phraseLanes > 0, "some Starter names a phrase");
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);

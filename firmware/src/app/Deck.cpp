@@ -9,7 +9,7 @@ CardFx CardDef::fx(int i) const {
     return CardFx{(CardDo)f.what, (CardTarget)f.target, f.index, f.ramp, f.by, f.arg};
 }
 const CardDef* deckCard(uint16_t id) {
-    return id >= 1 && id <= kDeckCards && kDeck[id - 1].id == id ? &kDeck[id - 1] : nullptr;   // ids run 1..N (deck.py checks)
+    return findCard(kDeck, kDeckCards, kDeckRun, id);   // main's ids run 1..N (deck.py checks); a build's own follow them
 }
 
 }  // namespace app

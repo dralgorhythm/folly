@@ -41,10 +41,10 @@ A song stores the number of each thing it uses, so a number never changes meanin
 |---|---|---|
 | Units (`core/Id.h`) and pictures (`core/PictureId.h`), one run of numbers | 1 to 999: the next free one | 20000 to 20999 |
 | Factory presets (`content/engines/presets.json`) | the blocks in `docs/PRESETS_AND_WAVETABLES.md` | 32600 to 32767 |
-| Cards and Starters (`content/deck/cards.json`) | the next one: a card's number is its place in the deck | none yet; 10000 to 10999 once the deck can hold them |
+| Cards and Starters (`content/deck/cards.json`) | 1 to N, the next one: a card of main's lies on the place of its number | 10000 to 10999, after main's cards |
 
 **While your work is not on main, take any number from the last column.** Pick one at random, so that two people seldom pick the same. That goes for a fork you keep and for a branch you mean
-to send us. Every check passes with it on your machine and in your fork. A pull request to main is refused while it holds one (`core_id_lists`): ask for main's numbers
+to send us. Every check passes with it on your machine and in your fork. A pull request to main is refused while it holds one (`core_id_lists`, `tools/deck.py check`): ask for main's numbers
 in the pull request, and a maintainer gives you the next free ones. Once your unit is on main, your build takes main's number for it: the check lets a name move from a kept number
 to one of main's, and no other way.
 
@@ -54,7 +54,7 @@ CI tells main from a build of your own by whether the repository is a GitHub for
 main's number, and a song saved with the old one does not follow: there is no table of old numbers. Choose the unit again in the songs you want to keep. A preset costs less: a song holds its sounds whole, so only the sound's name is lost.
 
 - 1000 to 1999 and 21000 to 21999 are no unit's: a scene's figures are the picture file numbered its unit + 1000 (`gfx/Cast.h`).
-- **Cards have no kept numbers yet.** A card of your own takes main's next number, and a song that holds it names another card once main has one there. 10000 to 10999 are theirs when the deck can look one up.
+- A card or a Starter of your own goes after main's in `cards.json`, in any order among your own. Its key (`M31`) is not stored anywhere and changes when main gives it a number.
 - Lists stored by position have none either: the enums named in `tests/core/check_ids.py`, and the knobs of an engine that is main's (`tests/core/ids`). A new entry in one of those comes to main first.
 
 `tools/id_ranges.py` holds the ranges for the checks.
