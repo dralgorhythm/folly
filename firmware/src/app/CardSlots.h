@@ -17,13 +17,13 @@ public:
     // One slot, after a change to it: thirty slots are not read again for that.
     void refresh(int i) {
         look(i);
-        info_[i].left = has_[i] && card_.hasLeft(i, info_[i].save);
+        lookForLeft(i);
     }
     // ... and not whether it was left with changes, which nobody asks before the first load (a start)
     void look(int i) {
-        const uint32_t was = info_[i].save;
-        has_[i] = card_.slotInfo(i, info_[i]);
-        if (has_[i] && was && info_[i].save != was) ++other_[i];
+        SlotInfo now = info_[i];
+        const bool has = ask(i, now);
+        holds(i, has, now);
     }
     // A number for what is in the slot: a song that came from there is not of that tape any more once this has moved without it (Beside::tape). One byte:
     // the journal keeps only the bytes a gesture changed.
@@ -55,12 +55,15 @@ public:
     }
 
     // Every slot is to be read afresh, by readOne() or by the next query. A picture drawn meanwhile (info() const) has them as they were.
-    void readAgain() { next_ = 0; }
+    void readAgain() { toLook_ = toRead_ = kAll; }
 
     // The next slot that was not read yet. False: there is none, and the card was not touched.
     bool readOne() {
-        if (next_ == kCardSlots) return false;
-        refresh(next_++);
+        if (!toRead_) return false;
+        const int i = __builtin_ctz(toRead_);
+        has(i);
+        if (info_[i].unread) toRead_ &= ~(1u << i);
+        else lookForLeft(i);
         return true;
     }
 
@@ -89,18 +92,41 @@ public:
         return kNewRow;
     }
 
-    // Whether the slot holds anything. One that was not read yet is read, and no other.
+    // Whether the slot holds anything. One that was not looked at yet is, and no other. A card that does not answer (it is out, or has a fault) says nothing
+    // about it: the slot stays as it was, or the song in memory would be of no slot any more. The card's return reads all of them again.
     bool has(int i) {
-        if (i >= next_) refresh(i);
+        if (toLook_ >> i & 1) {
+            SlotInfo now = info_[i];
+            const bool has = ask(i, now);
+            if (now.unread) { info_[i].unread = true; toLook_ &= ~(1u << i); }
+            else holds(i, has, now);
+        }
         return has_[i];
     }
 
 private:
+    bool ask(int i, SlotInfo& out) {
+        out.unread = false;
+        return card_.slotInfo(i, out);
+    }
+    void holds(int i, bool has, const SlotInfo& now) {
+        if (has && info_[i].save && now.save != info_[i].save) ++other_[i];
+        has_[i] = has;
+        info_[i] = now;
+        toLook_ &= ~(1u << i);
+    }
+    void lookForLeft(int i) {
+        info_[i].left = has_[i] && card_.hasLeft(i, info_[i].save);
+        toRead_ &= ~(1u << i);
+    }
+
+    static_assert(kCardSlots < 32, "a bit a slot");
+    static constexpr uint32_t kAll = (1u << kCardSlots) - 1;
     CardStore& card_;
     SlotInfo info_[kCardSlots];
     bool has_[kCardSlots] = {};
     uint8_t other_[kCardSlots] = {};
-    int next_ = 0;   // the first that was not read yet
+    uint32_t toLook_ = kAll, toRead_ = kAll;   // a bit a slot: not looked at yet; and not whether it was left with changes
 };
 
 }   // namespace app

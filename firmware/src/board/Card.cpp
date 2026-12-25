@@ -1778,12 +1778,11 @@ bool lookBoth(int slot, SlotFile f[2], uint32_t save = 0) {   // count-ok: a slo
 
 // A slot nobody saved to with files in it all the same: another firmware's songs, or a newer Folly's. Beside a whole song of ours such a file is a damaged save.
 bool someoneElses(const SlotFile f[2]) { return newest(f) < 0 && (f[0].other || f[1].other); }   // count-ok: a slot's two files
-}  // namespace
 
-bool Card::slotInfo(int slot, SlotInfo& out) {
-    if (!mounted()) return false;
-    SlotFile f[2];
-    if (!lookBoth(slot, f)) return false;
+bool songIn(int slot, SlotInfo& out) {
+    SlotFile f[2];   // count-ok: a slot's two files
+    out.unread = !lookBoth(slot, f);
+    if (out.unread) return false;
     const int which = newest(f);
     out.other = someoneElses(f);
     if (which < 0) return false;
@@ -1797,6 +1796,15 @@ bool Card::slotInfo(int slot, SlotInfo& out) {
     if (ok) headerInfo(h, out);
     out.save = f[which].save;
     return ok;
+}
+}  // namespace
+
+bool Card::slotInfo(int slot, SlotInfo& out) {
+    const bool in = mounted(), readOnly = readOnly_;
+    const bool has = in && songIn(slot, out);
+    if (mounted() && readOnly_ == readOnly) return has;
+    out.unread = true;   // (it is out, or had a fault on the way: an older save beside the newest may be all that was read)
+    return false;
 }
 
 uint32_t Card::songCrc(const Project& pj, const SampleLib& lib, uint32_t* bytes) {

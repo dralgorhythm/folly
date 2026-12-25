@@ -169,6 +169,7 @@ class HostServices : public app::Services {
     void previewOver() override { ++previewsOver; }
     bool slotInfo(int slot, app::SlotInfo& out) override {
         ++slotReads;
+        out.unread = pulled;
         if (pulled || card[slot].empty()) return false;
         MemSource src(card[slot]);
         app::ProjectHeader h;

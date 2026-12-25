@@ -474,7 +474,7 @@ int main() {
     midi::setChannel(0);   // every channel: the lanes' table picks
     midi::start();         // DIN MIDI in on USART1
     midi::startOut();      // DIN MIDI out on USART6: before the audio, which sends on it
-    if (gRun) board::allKits();   // (a session's run measures: nothing of the start goes on behind it)
+    if (gRun) { board::allKits(); ui->cardSlots().ensureRead(); }   // (a session's run measures: nothing of the start goes on behind it)
     board::sessionMeasure();   // before the audio: nothing interrupts it
     bootAt("lanes");
     dac.initialize();      // also starts the I2S DMA

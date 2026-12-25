@@ -157,6 +157,31 @@ static void testBootWritesNothing() {
     printf("  card: a start writes nothing\n");
 }
 
+// A slot read with one transfer of it failing twice: what it holds, or that nobody knows. Never "empty", nor the older save beside the newest one (#1893)
+static void testSlotUnread() {
+    baseCard();
+    CHECK(boot());
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.saveSlot(2, *pj, *lib)); }
+    CHECK(boot());
+    SlotInfo good;
+    sd::resetCounts();
+    CHECK(board::card.slotInfo(2, good) && !good.unread);
+    const long transfers = sd::stats.transfers;
+    long unread = 0, wrong = 0;
+    for (long n = 0; n < transfers; ++n) {
+        CHECK(boot());
+        sd::faults.transferFails = n;
+        sd::faults.transferHangs = n + 1;   // (and the second try)
+        SlotInfo si;
+        const bool has = board::card.slotInfo(2, si);
+        sd::faults = sd::Faults{};
+        if (si.unread) unread += !has;
+        else if (!has || si.save != good.save) ++wrong;
+    }
+    printf("  card: a slot read, each of its %ld transfers failing twice: %ld unread, %ld wrong\n", transfers, unread, wrong);
+    CHECK(unread > 0 && wrong == 0);
+}
+
 static void testSaves() {
     baseCard();
     CHECK(boot());
@@ -3322,6 +3347,7 @@ void testCard() {
     presetMem = new PresetInfo[kPresetCap];
     testBootWritesNothing();
     testSaves();
+    testSlotUnread();
     testSessionLog();
     testSessionNextBuild("K11");
     testSessionLeavesARelease({"K12", "K12B", "K12C", "PLAY"});

@@ -21,10 +21,13 @@ struct FakeSv : CardStore {
     bool has[kCardSlots] = {};
     SlotInfo info[kCardSlots] = {};
     int reads = 0;
-    bool slotInfo(int slot, SlotInfo& out) override {
+    bool out = false;   // the card is not there
+    bool slotInfo(int slot, SlotInfo& si) override {
         ++reads;
+        si.unread = out;
+        if (out) return false;
         if (!has[slot]) return false;
-        out = info[slot];
+        si = info[slot];
         return true;
     }
     void put(int slot, const char* name, int bpm) {
@@ -118,7 +121,33 @@ static void pieceTests() {
     ok(c.info(29, si) && sv.reads == 2 * kCardSlots, "a query reads the rest, and no slot twice");
     c.readAgain();
     sv.deleteSlot(29);
-    ok(!c.has(29) && sv.reads == 2 * kCardSlots + 1, "one slot asked for before its turn is read then, and no other");
+    ok(!c.has(29) && !c.has(29) && sv.reads == 2 * kCardSlots + 1, "one slot asked for before its turn is read then, once, and no other");
+    while (c.readOne()) {}
+    ok(sv.reads == 3 * kCardSlots, "and not again in its turn");
+}
+
+// The card out before the slots were read again: what they hold is not known, and stays as it was
+static void cardOutTests() {
+    FakeSv sv;
+    sv.put(3, "A", 120);
+    sv.info[3].save = 7;
+    CardSlots c(sv);
+    c.ensureRead();
+    const uint8_t tape = c.tape(3);
+    c.readAgain();
+    sv.out = true;
+    ok(c.has(3) && c.tape(3) == tape && !c.has(4), "a slot asked for while the card is out holds what it held");
+    int passes = 0;
+    while (c.readOne()) ++passes;
+    SlotInfo si;
+    ok(passes == kCardSlots && c.info(3, si) && std::string(si.name) == "A" && c.tape(3) == tape, "and so after every slot had its turn");
+    sv.out = false;
+    sv.info[3].save = 8;
+    c.readAgain();
+    ok(c.has(3) && c.tape(3) != tape, "the card back in with another song there: the slot is read, and is another tape");
+    sv.out = true;
+    c.refresh(3);
+    ok(!c.has(3), "after a save, a delete or a song that was to come to it, a slot that does not answer has none");
 }
 
 static void refreshAllTests() {
@@ -142,6 +171,7 @@ int main() {
     listingTests();
     refreshTests();
     pieceTests();
+    cardOutTests();
     refreshAllTests();
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;
