@@ -904,6 +904,9 @@ add_subdirectory(play)
 if(TARGET long_play_test)
     add_dependencies(long_play_test card_kit_files)
 endif()
+if(TARGET kit_swap_test)
+    add_dependencies(kit_swap_test card_kit_files)
+endif()
 
 # The effects section on the stress scene in the board's effects configuration (tests/fx/fx_cost.cpp): the DSP in float, the cores at half
 # rate as the board has them, single-precision literals. A cost bench (ns here, instructions under callgrind) and the render a

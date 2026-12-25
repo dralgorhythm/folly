@@ -27,7 +27,9 @@ struct Kit {
 
 // The project's sounds and effects (and its factory kit id) as a kit named `name`.
 void kitOf(const Project& pj, const char* name, Kit& out);
-// Kit `k` onto the project: every lane's sound and the effects. What the player set on the lane stays: its MIDI channel and note, and its
+// Whether the kit has a sound for the lane. Many have fewer than ten: put on a song, they leave the other lanes the sounds they have.
+inline bool kitHas(const Kit& k, int lane) { return k.sounds[lane].engine != core::kNoUnit; }
+// Kit `k` onto the project: the sounds it has and the effects. What the player set on the lane stays: its MIDI channel and note, and its
 // mute (a performance state, like a Ground's). A lane whose engine changes loses its engine locks in every Ground (they named the old
 // engine's values), as setEngine. Bounded (a pass over each Ground's lock pool at most once a lane), no allocation, no card: the main loop
 // under an AudioHold, or the sequencer at a landing.
@@ -43,6 +45,9 @@ bool laneEffectFits(const Project& pj, int lane, int record);
 LockLoss dropLaneEffects(Project& pj, int lane);
 // The parts of those for a landing (app/KitSwap.h), which clears locks in the Grounds that can play before the main loop sees it land:
 void putKitSound(Sound& s, const Sound& in);                  // `in` onto `s`, keeping the lane's MIDI channel, note and mute
+// The kit's sounds onto the song's, and its effects. A lane it has none for keeps its own (`home`: takes that one's), less the lane effects there is no room for
+// beside the kit's. Returns the records that lost theirs.
+LockLoss putKitPart(Project& pj, const Kit& k, const Kit* home = nullptr);
 LockLoss kitEngineLanes(const Project& pj, const Kit& k);     // the lanes whose engine and the records whose effect `k` changes
 void clearEngineLocks(Ground& g, LockLoss lanes);             // the locks those lost, and the off marks of the effects: one pass over the pool, however many lanes
 

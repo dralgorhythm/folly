@@ -314,7 +314,7 @@ The big one is the sound you hear, and an amber ring means it is only on trial. 
 ### Kits and alternates
 Turn the first knob to the left, past `ALL`.
 
-- `KITS` changes all ten sounds at once, on the bar, and brings the effects that go with them. Your rhythms stay. They stand in groups, `CLUB`, `BEATS`, `POP`, `TAPE` and `HANDS`, with your own last, in `YOURS`. The second knob, `GROUP`, goes from one to the next.
+- `KITS` changes all ten sounds at once, on the bar, and brings the effects that go with them. Your rhythms stay. A small kit leaves the lanes it has no sound for as they are. They stand in groups, `CLUB`, `BEATS`, `POP`, `TAPE` and `HANDS`, with your own last, in `YOURS`. The second knob, `GROUP`, goes from one to the next.
 - `ALTERNATES` offers other sounds for the same job, picked to suit the kit.
 
 With {{key:SHIFT}}, {{key:OK}} swaps at the next step instead of on the bar.
