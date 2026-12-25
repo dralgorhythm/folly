@@ -105,7 +105,7 @@ int main() {
     { Rig r; dealDemo(*r.pj); for (int i = 0; i < kLanes && sampler < 0; ++i) if (r.ui->isSamplerPart(i)) sampler = i; }
     for (int lane : {0, sampler})
         for (int v = 0; v < (int)Place::Count; ++v)
-            for (int f = 0; f < kFacesPerKey; ++f)
+            for (int f = 0; f < 2 * kFacesPerKey; ++f)
                 for (int k = 0; k < 3; ++k) everyKnob({lane, v, f, k == 1, k == 2});   // count-ok: plain, choosing, a step's lock
     ok(refused > 500 && taken > 500, "both kinds of knob were met");
     ok(kept(false) > 0, "a turn is kept in a take");

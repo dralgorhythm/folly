@@ -156,7 +156,7 @@ void everyInput() {
     for (int lane = 0; lane < kLaneKinds; ++lane)
         for (int playing = 0; playing < 2; ++playing)
             for (int v = 0; v < (int)Place::Count; ++v)
-                for (int f = 0; f < kFacesPerKey; ++f) {
+                for (int f = 0; f < 2 * kFacesPerKey; ++f) {
                     { Rig r; prepare(r, lane, false); if (!viewOf((Place)v).built || !open(r, v, f)) continue; }
                     if (lane != Synth && !ofLane((Place)v)) continue;
                     song = (Place)v == Place::Deck && f > 0;   // (an empty one has nothing to turn)
