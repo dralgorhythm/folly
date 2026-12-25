@@ -9,8 +9,8 @@ namespace fx {
 // Dattorro's plate (J. Audio Eng. Soc. 1997) at 44.1 kHz: his input allpasses x 1.48 (lines 0-3), then a loop of our own: 4-6 arm A (allpass,
 // allpass, delay), 7-9 arm B, 10 the pre-delay (its length is set apart). The loop's allpasses are short on purpose. An allpass holds the
 // frequencies it resonates at up to 4x as long as it is, so they go round the loop less often and outlive the rest: with one of 4,436 samples
-// here the tail rang every 119 ms (PLATE) and 40 ms (ROOM) and sagged. Lengths, gain and taps are from a search at equal tail length
-// (docs/manifest/2026-12-22-plate-loop.md); tests/fx/fx_tails.cpp holds the result.
+// here the tail rang every 119 ms (PLATE) and 40 ms (ROOM) and sagged. Lengths, gain and taps are from a search at equal tail length;
+// tests/fx/fx_tails.cpp holds the result.
 static const float kLen[] = {210, 158, 561, 410, 841, 934, 7986, 1011, 1000, 8445};
 static const float kSizeMax = 1.5f;                       // PLATE spans 0.7..1.5 of the table (the HALL's SIZE range); ROOM 0.25..0.5, times grow_
 static const float kPreMaxMs = 200.0f;

@@ -1,1 +1,0 @@
-| 2026-12-24 | #1722, CHANGES with no song yet | DECK's CHANGES face names what it needs (a Ground in the song) and what makes changes (large ring, then play); it showed the same four ways as SONG. New golden: deck-changes-empty | The face said nothing about changes | Jordan, the polish of every page |

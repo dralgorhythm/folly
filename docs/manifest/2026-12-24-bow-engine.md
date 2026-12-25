@@ -1,1 +1,0 @@
-| 2026-12-24 | #1612 | New goldens `tests/engines/golden/bow_*.wav`: the four presets of BOW, a staged engine. No sound that was there before moves; the engine is in no build unless `DBOY_BOW` is on | A golden holds each engine's presets | The wave after K13 (#1612) |
