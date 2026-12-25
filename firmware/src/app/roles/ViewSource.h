@@ -22,11 +22,9 @@ class ViewSource {
     virtual const v10::WorldSetup& worldSetup(int slot) const = 0;
     // The lane a slot's channel is heard on (the first, when several tap it), or -1: none plays it, or none that is heard.
     virtual int worldLane(int slot, int channel) const = 0;
-#if DBOY_RIDE
     // How lately a lane that rides a slot's world (LaneHead RIDE) was struck, in the Ground on show (pattern()): 255 as it is, 0 a quarter of a second later.
     virtual uint8_t worldLoud(int slot) const = 0;
     virtual bool plays() const = 0;   // the transport runs
-#endif
     virtual uint16_t rest() const { return 0; }   // worlds::FaceIn::rest
     // The Energy playing now, 0..cap::kRanks-1 (stopped: the Ground's resting level).
     virtual uint8_t worldEnergy() const = 0;

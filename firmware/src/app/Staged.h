@@ -8,9 +8,6 @@
 #ifndef DBOY_FINDS
 #define DBOY_FINDS 1   // app/Finds.h
 #endif
-#ifndef DBOY_RIDE
-#define DBOY_RIDE 0    // a lane reads its steps in a World's order (worlds/World.h `ride`), staged (docs/board_checks/ride.md)
-#endif
 #ifndef DBOY_HOUSE
 #define DBOY_HOUSE 0   // STEP as a house (gfx/pages/House.cpp, app/modes/StepHouse.cpp), staged (docs/board_checks/house.md)
 #endif
