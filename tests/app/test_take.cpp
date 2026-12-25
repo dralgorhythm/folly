@@ -146,7 +146,7 @@ static void testTake() {
             ok(r.tp.playing && !r.tp.songPlaying && r.ui->taking() && !r.ui->stepRecording(), "REC + PLAY on an empty song page: a song is being made, and no step is written");
             to(r, 36);
             mute(r, 2);   // the second time round Ground 1, now: step 37
-            r.ui->keyDown(Key::Lane); r.tap(1); r.ui->keyUp(Key::Lane);   // the double ring and a lane key: Ground 2 next
+            r.ui->keyDown(Key::Lane); r.tap(1); r.ui->keyUp(Key::Lane);   // L and a lane key: Ground 2 next
             to(r, 70);    // Ground 2, step 6
             mute(r, 2);
             r.tp.nextPat = 0;

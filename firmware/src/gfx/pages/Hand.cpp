@@ -87,7 +87,7 @@ static void cardPlace(Canvas& cv, int x, int y, int w, int h, const char* name, 
     if (name) cv.text(F::kDisplay600_16, x + w / 2, y + h / 2 - 9, name, c, Align::Center, kLs06);
 }
 
-// The double ring held (design L15, section 11 rule 5: a hold is a peek): the table's three cards big on top, the hand fanned below, one card per lane
+// DECK's key held (design L15, section 11 rule 5: a hold is a peek): the table's three cards big on top, the hand fanned below, one card per lane
 // key (its number under it). A card on its way to the table is there already, faint in its waiting mark, and one that lifts has the mark. A card on
 // the table is raised and ringed in the hand (its key lifts it).
 // `cursor`: the hand slot DECK's HAND face has picked (-1: the held peek has none).

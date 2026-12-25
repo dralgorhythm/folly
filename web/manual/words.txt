@@ -196,7 +196,7 @@ PUMP: How far the lane steps back when the kick lands.
 DELAY: How much goes to the first shared effect, a delay unless you change it.
 REVERB: How much goes to the second shared effect, a reverb unless you change it.
 
-[MIX KNOBS HELD]
+[WHOLE MIX MIX]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
 WIDTH: The whole mix, from mono to extra wide.
 LOW: The low notes of everything.
@@ -206,7 +206,7 @@ LENGTH: How long the lanes take to come back after a kick.
 INTO REVERB: How much of the delay goes on into the reverb.
 MAIN: The volume of everything.
 
-[MIX FILTER]
+[WHOLE MIX FILTER]
 FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off.
 RESO: Rings at the filter's edge.
 DRIVE: Warm at first, then dirty, about as loud as before.
@@ -214,11 +214,16 @@ BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
 
 [MIX EQ]
-LOW: The bass, up or down. The top row is the lane you picked, the bottom row everything.
+LOW: The lane's bass, up or down.
+MID: The same for its middle.
+HIGH: The same for its top.
+
+[WHOLE MIX EQ]
+LOW: The bass of everything, up or down.
 MID: The same for the middle.
 HIGH: The same for the top.
 
-[MIX COMP]
+[WHOLE MIX COMP]
 THRESH: How loud the mix gets before it's held down.
 RATIO: How firmly it's held.
 ATTACK: How soon it takes hold. Slower lets the front of each hit through.
@@ -227,14 +232,15 @@ LOW CUT: Keeps the bass from setting it off.
 MAKE-UP: Turns the result back up.
 COMP: How much of it you hear. All the way down is off.
 
-[MIX PUMP]
+[WHOLE MIX PUMP]
 PUSHED BY: The lane that pushes the others down each time it plays.
 LENGTH: How long the others take to come back up.
 FOLLOW: Softer hits push less.
 DEPTH: Scales every lane's PUMP at once.
 PUMP: How far the lane you picked goes down.
 
-[MIX EFFECT A]
+[WHOLE MIX EFFECT A]
+DELAY: How much of the lane you picked goes in.
 TIME: The time between echoes, short to long. The lengths that follow the tempo stand between the shortest free times and the longest.
 FEEDBACK: How many times the echo comes back.
 TONE: How bright the echoes are.
@@ -243,7 +249,8 @@ MOD: A slow wobble in the echoes.
 LOW CUT: Keeps low notes out of the echoes.
 SMEAR: The model's own knob, under its own name: PINGPONG's is CROSS, TAPE's is AGE.
 
-[MIX EFFECT B]
+[WHOLE MIX EFFECT B]
+REVERB: How much of the lane you picked goes in.
 SIZE: How big the room is.
 DECAY: How long it lasts. Its top stop is FREEZE.
 DAMP: How soon it loses its treble.
@@ -643,6 +650,9 @@ SPRING: The twang of an old amp.
 CLOUD: A wash with an octave shimmering above it.
 
 [messages]
+OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
+NoWholeMix: This page is always one lane's or one Ground's. The whole mix is {{key:SHIFT}} with {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}.
+StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
 HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
@@ -652,7 +662,7 @@ NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can 
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
-ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes to the effects' pages, and there {{key:CLEAR}} puts one back.
+ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes to `EQ`, and there {{key:CLEAR}} puts it back.
 NoPageBeside: Everything these two do is on their knob. The other gold knobs each have a page.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs and press {{key:COPY}} first.

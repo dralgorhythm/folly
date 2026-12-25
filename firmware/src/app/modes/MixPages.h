@@ -3,23 +3,32 @@
 
 #include "app/Fmt.h"
 #include "app/modes/ModeController.h"
+#include "app/modes/Views.h"
 
 namespace app {
 
 class FxMode;
 
-// The pages beside MIX, a full page for each thing that is done to every lane. The arrows go through them and round again; MixerMode owns them. The last knob is how much: of the lane on show where there is a share of its own (its PUMP, its send), else of all.
+// MIX's pages: the lane's stage and its EQ, then a full page for each thing that is done to every lane, behind nine dots and the key of the lane's own; MixerMode owns them. The last knob is how much: of the lane on show where there is a share of its own (its PUMP, its send), else of all.
 // The three bars go up a level where there is one: the MODEL, and what is set once and left. A page shows only the knobs its model hears.
 class MixPages final : public ModeController {
    public:
-    enum Page : uint8_t { Theatre, Filter, Eq, Comp, Pump, SendA, SendB, PAGES };   // MIX's faces (app/modes/Views.cpp kMix): Theatre is MIX itself
+    // The lane's half first: MIX itself, and its EQ. Then everything's, by the key each stands behind with nine dots (Views.cpp wholeFaces): COLOUR, FX, MIX
+    enum Page : uint8_t { Theatre, LaneEq, Filter, SendA, SendB, Whole, Eq, Comp, Pump, PAGES };
+    struct Run { Page first; uint8_t n; Place key; };   // the pages behind one key: the arrows go round in them
+    static Run runOf(int page);
+    static int wholeOf(Place key);   // the first page of everything's half of that key's place, or -1: it has none
     enum Tag : int16_t { Model = B::Mode + 3, Time, Preset };   // Model: arg the send slot, what it holds and that effect's model (app/FxKinds.h). Time: DELAY's MODE and TIME. Preset: the effect's knobs by a name (app/FxPresets.h)
     static constexpr uint32_t kEverything = 0xf4c868;    // gold: the bar of a value every lane shares
 
     MixPages(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
 
     void open(int page);
+    void step(int way) { const Run r = run(); open(r.first + (page_ - r.first + way + r.n) % r.n, way); }
     Page page() const { return page_; }
+    Run run() const { return runOf(page_); }
+    bool whole() const { return page_ >= Filter; }                       // everything's half
+    bool beside() const { return page_ != Theatre && page_ != Whole; }   // not the stage
     bool choosing() const { return up_; }
     // Where the page's knobs stand on the panel: place i has knob order()[i] of knobs(). nullptr: as knobs() lists them
     const uint8_t* order() const;
@@ -44,6 +53,7 @@ class MixPages final : public ModeController {
     bool key(Key k) override;
 
    private:
+    void open(int page, int way);
     struct Knob;
     const Knob* knobs() const;   // the page's eight
     const char* name() const;
