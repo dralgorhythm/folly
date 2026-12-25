@@ -406,6 +406,7 @@ void sanitize(Ground& g) {
     clampTo(p.stack, lim::kStack.lo, lim::kStack.hi);
     clampTo(p.spread, lim::kSpread.lo, lim::kSpread.hi);
     for (WorldSetup& w : g.worlds) {   // the type stays as it is: an id this build lacks is a silent placeholder, saved back untouched
+        if (w.type == core::unit::Transport) w.type = core::kNoUnit;   // but world zero, which builds before #640 could put here: it plays nothing and has no page, so the slot is empty
         for (uint8_t& k : w.knobs) clampTo(k, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
         clampTo(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
         clampTo(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi);

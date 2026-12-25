@@ -242,7 +242,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         for (int x = 0; x < n; ++x) {
             int v = cellAt(s, r, x);
             if (flying) v -= bit(s.fell, r - 1, x, n) + bit(s.fell, r + 1, x, n) + bit(s.fell, r, x - 1, n) + bit(s.fell, r, x + 1, n);
-            int h8 = (v < kFull ? v : kFull) << 8, lit = slide ? kWakeAlpha[ageOf(r, x)] : 0;
+            int h8 = (v < kFull ? v : kFull) * 256, lit = slide ? kWakeAlpha[ageOf(r, x)] : 0;
             uint32_t light = slide;
             if (flying && bit(s.fell, r, x, n)) h8 += ((kFull << 8) - h8) * (air - s.dust) / (air + 1);   // it slumps while its grains fly
             if (s.dropAge < kLandTicks && r * kSide + x == s.lastDrop && v) {   // a landing lights its heap, which springs up and settles

@@ -294,7 +294,7 @@ inline void checkGolden(const std::string& file, const std::vector<float>& x, do
 // reason in the pull request.
 struct DepthWaiver { const char* engine; const char* reason; };
 constexpr DepthWaiver kDepthWaivers[] = {
-    {"CATHODE", "it keeps all 72 of its values (full fidelity, Jordan 2026-12-19), so GLOBAL is a fourth BODY face until its MIDI CH and CLOCK move to the project"},
+    {"CATHODE", "it keeps all 72 of its values (full fidelity), so GLOBAL is a fourth BODY face until its MIDI CH and CLOCK move to the project"},
 };
 inline const char* depthWaiver(const char* engine) {
     for (const DepthWaiver& w : kDepthWaivers)

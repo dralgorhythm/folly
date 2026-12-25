@@ -853,7 +853,233 @@ static void testFirmwareRows() {
     ok(onCard > 0, "(some Starters play a card kit: " + std::to_string(onCard) + ")");
 }
 
+static Panel& panel(Rig& r) { return *r.ui; }   // (what a page asks of the shell)
+static void tapKey(Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); }
+// Song 3 is in memory: chosen while stopped, or landed on the bar line.
+static void bringIn(Rig& r, bool playing) {
+    if (playing && !r.tp.playing) { r.play(r.tp.pat); r.to(5); }
+    r.load(3);
+    if (playing) { r.to(16); r.block(); r.block(); }
+}
+
+// What the panel held of the last song does not reach the next: the open lock, a page the lane no longer has, what MORPH sweeps, the tags of BROWSE, the
+// Ground on show and the song EXPORT makes. PROJECTS gives way to HOME. The same stopped and on the bar line, and UNDO goes back to the Ground it was on.
+static void testPanelForgets(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    {
+        Rig r;
+        r.made->sounds[2].preset = 41;
+        ok(r.sv.saveSlot(3, *r.made), "(the new song is on the card)");
+        r.tp.pat = 3;
+        r.ui->exportSession().setSong(3);
+        r.ui->ps.sel = 5;
+        panel(r).setMode(Mode::Sound, PG_SMP);
+        r.pj->sounds[5].engine = core::unit::Sampler;
+        r.ui->settle();
+        r.ui->ps.openLock(3, 5, 0);
+        const int stops = r.sv.stops, looks = r.sv.waveLooks, fresh = r.tp.song.fresh;
+        bringIn(r, playing);
+        ok(r.isNew() && r.ui->loadedSlot() == 3 && !r.ui->edited(), "(the new song is in, nothing unsaved)" + how);
+        ok(!r.ui->ps.lockOn, "the open lock is closed" + how);
+        const int page = r.ui->ps.page;
+        panel(r).ensurePage();
+        ok(r.ui->ps.page == page && page != PG_SMP, "the page is one the lane has in the new song" + how);
+        ok(r.ui->browseLoaded(2) == 41, "BROWSE's tags are the new song's" + how);
+        ok(r.ui->exportSession().song() == kRowSong, "EXPORT makes the new song, which has a row" + how);
+        if (playing) ok(r.sv.waveLooks > looks, "the new song's waves are looked for at once");
+        else ok(r.sv.stops > stops && r.tp.song.fresh != fresh && r.tp.pat == 0, "what rang is let go, the set's level starts again, and it is on its first Ground");
+        r.ui->ps.openLock(r.tp.pat, 5, 0);
+        tapKey(r, Key::SongK);
+        if (playing) { r.to(r.tp.gstep / 16 * 16 + 16); r.block(); r.block(); }
+        ok(!r.ui->ps.lockOn, "the lock opened in it is closed as UNDO brings the old one back" + how);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.pat == 3, "UNDO is back on the Ground it was left on: " + std::to_string(r.tp.pat) + how);
+        ok(r.ui->browseLoaded(2) == r.pj->sounds[2].preset && r.ui->loadedSlot() != 3, "with its own tags and slot" + how);
+        if (playing) ok(r.sv.songsLanded == 2 && r.sv.waveLooks > looks + 1, "and its samples and waves are asked for again");
+    }
+    {   // the change made, then UNDO and REDO stopped: each song on the Ground it was on
+        Rig r;
+        r.made->rowLen = 0;
+        ok(r.sv.saveSlot(3, *r.made), "(a song with no row: it starts on its first Ground)");
+        r.tp.pat = 3;
+        bringIn(r, playing);
+        ok(r.ui->rowCursor() == 0, "SONG starts at its first slot" + how);
+        if (r.tp.playing) { tapKey(r, Key::Stop); for (int b = 0; b < 8; ++b) r.block(); }
+        tapKey(r, Key::SongK);
+        ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.pat == 3, "UNDO, stopped: the Ground it was left on: " + std::to_string(r.tp.pat) + how);
+        r.ui->keyDown(Key::Shift); tapKey(r, Key::SongK); r.ui->keyUp(Key::Shift);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.pat == 0, "REDO: the new song on its first: " + std::to_string(r.tp.pat) + how);
+    }
+    {   // from PROJECTS, by the row itself
+        Rig r;
+        if (playing) { r.play(); r.to(5); }
+        tapKey(r, Key::File);
+        toRow(*r.ui, 3);
+        tapKey(r, Key::Ok);
+        if (playing) { r.to(16); r.block(); r.block(); }
+        ok(r.isNew() && r.ui->mode() == Mode::Play, "HOME is next, where PLAY is the next press" + how);
+    }
+    {   // a knob TEMP turned in the old song is not MORPH's in the new one
+        Rig r;
+        r.ui->ps.sel = 1;
+        panel(r).setMode(Mode::Sound);
+        r.ui->keyDown(Key::StepK);
+        for (int i = 0; i < 12; ++i) r.ui->turn(0, 1);
+        r.ui->keyUp(Key::StepK);
+        const auto pedal = [&](int cc) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)midi::ControlMap::kMorphCC, (uint8_t)cc}); r.ui->midiKnobs(); };
+        pedal(0); pedal(64);
+        ok(r.ui->tempHeld(), "(MORPH has a knob in the old song) " + r.toast());
+        pedal(0);
+        for (int b = 0; b < 8; ++b) r.block();
+        bringIn(r, playing);
+        ok(r.isNew(), "(the new song is in)" + how);
+        pedal(64);
+        ok(!r.ui->tempHeld() && has(r.toast(), "TURN KNOBS WITH TEMP"), "MORPH has nothing of the old one's to move: " + r.toast() + how);
+    }
+}
+
+// What a load says is the same stopped and playing, the worst first: an older save, samples that are not there, sounds converted, a kit a slot names.
+static void testLoadSays(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    const auto second = [](Rig& r) { for (int b = 0; b < 4000 && !has(r.toast(), "NO KIT"); ++b) { r.sv.now += 20; r.ui->tick(); } return r.toast(); };
+    { Rig r; r.sv.fellBack = true; bringIn(r, playing); ok(has(r.toast(), "OLDER SAVE LOADED"), "the save before the damaged one: " + r.toast() + how); }
+    { Rig r; r.sv.peekMissing = 2; bringIn(r, playing); ok(has(r.toast(), "SAMPLES MISSING: 2"), "samples that are not on the card: " + r.toast() + how); }
+    {
+        Rig r;
+        r.sv.lastBusy = kNoToast;
+        bringIn(r, playing);
+        ok(r.sv.lastBusy == Toast::Loading && has(r.toast(), "NEW ONE LOADED"), "LOADING while the card is read, then its name: " + r.toast() + how);
+    }
+    {   // a song from before CATHODE went
+        Rig r;
+        std::vector<uint8_t>& file = r.sv.card[3];
+        file.resize(1u << 20);
+        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k6_song.nmpj", "rb");
+        file.resize(f ? fread(file.data(), 1, file.size(), f) : 0);
+        if (f) fclose(f);
+        bringIn(r, playing);
+        ok(has(r.toast(), "3 OLD SOUNDS CONVERTED"), "old sounds turned to today's: " + r.toast() + how);
+    }
+    {
+        Rig r;
+        rowKitSet(*r.made, 0, "NOT THERE");
+        ok(r.sv.saveSlot(3, *r.made), "(a song whose row names a kit)");
+        bringIn(r, playing);
+        const std::string said = second(r);
+        ok(has(said, "NO KIT NOT THERE"), "a kit the card has none of is told second: " + said + how);
+    }
+}
+
+// UNDO on the bar line has the old song at the level it had, and in no slot if its own was deleted meanwhile. One of the firmware's own goes by its name.
+static void testUndoOnTheBar() {
+    Rig r;
+    r.pj->loud = 80;
+    r.made->loud = 60;
+    ok(r.sv.saveSlot(3, *r.made) && r.sv.saveSlot(6, *r.pj), "(both on the card)");
+    r.load(6);
+    r.tp.song.set = 90;
+    r.tp.song.match = 5;
+    bringIn(r, true);
+    ok(r.isNew() && r.tp.song.match == -30, "(the new song is turned to the set's level) " + std::to_string(r.tp.song.match));
+    ok(r.sv.deleteSlot(6), "(the old one's slot is emptied)");
+    r.ui->refreshCard();
+    tapKey(r, Key::SongK);
+    r.to(32); r.block(); r.block();
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.tp.song.match == 5, "the old song is as loud as it was, not matched anew: " + std::to_string(r.tp.song.match));
+    ok(r.ui->loadedSlot() == kNoSlot, "and is from no slot now: " + std::to_string(r.ui->loadedSlot()));
+    for (const bool playing : {false, true}) {
+        Rig f;
+        if (playing) { f.play(); f.to(5); }
+        tapKey(f, Key::File);
+        toRow(*f.ui, kDemoRow);
+        tapKey(f, Key::Ok);
+        if (playing) { f.to(16); f.block(); f.block(); }
+        const std::string name = f.pj->name;
+        tapKey(f, Key::SongK);
+        if (playing) { f.to(f.tp.gstep / 16 * 16 + 16); f.block(); f.block(); }
+        ok(name != "OLD ONE" && !strcmp(f.pj->name, "OLD ONE") && has(f.toast(), ("LOAD OF " + name).c_str()), "UNDO names the firmware's own song: " + f.toast());
+    }
+}
+
+// The same song in two slots: loaded from one, then the other, and the first one's slot deleted. UNDO leads to a slot that has gone, and REDO is from the second
+// again: never half of one number and half of the other (#1844). A kept work file that names a row there is not is from no slot.
+static void testRedoToASlot(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    Rig r;
+    ok(r.sv.saveSlot(4, *r.made) && r.sv.saveSlot(6, *r.made) && r.sv.saveSlot(7, *r.pj), "(two slots with one song, and another)");
+    r.load(4);
+    if (playing) { r.play(); r.to(5); }
+    r.load(6);
+    if (playing) { r.to(32); r.block(); r.block(); }
+    ok(r.ui->loadedSlot() == 6, "(the second is in) " + std::to_string(r.ui->loadedSlot()) + how);
+    ok(r.sv.deleteSlot(4), "(the first one's slot is emptied)");
+    r.ui->refreshCard();
+    const auto tap = [&](bool again) {
+        if (again) r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::SongK);
+        if (again) r.ui->keyUp(Key::Shift);
+        if (playing) { r.to(r.tp.gstep / 16 * 16 + 16); r.block(); r.block(); }
+    };
+    tap(false);
+    ok(r.ui->loadedSlot() == kNoSlot, "UNDO: from no slot, it has gone: " + std::to_string(r.ui->loadedSlot()) + how);
+    tap(true);
+    ok(r.ui->loadedSlot() == 6, "REDO: from the second slot: " + std::to_string(r.ui->loadedSlot()) + how);
+    if (playing) return;
+    r.ui->startedOn({-250, false});
+    ok(r.ui->loadedSlot() == kNoSlot, "a kept work file with a row there is not: from no slot, " + std::to_string(r.ui->loadedSlot()));
+}
+
+// STOP in the pass between the press and the bar line, with the change posted already: it gives up its line, and is made as stopped. A load, and an UNDO.
+static void testStopOnTheWay() {
+    {
+        Rig r;
+        r.play(); r.to(5);
+        r.load(3);
+        r.to(9);
+        ok(r.tp.song.waits(), "(the song has its bar line)");
+        tapKey(r, Key::Stop);
+        for (int b = 0; b < 8; ++b) r.block();
+        ok(!r.tp.playing && r.isNew() && r.ui->loadedSlot() == 3 && !r.sv.songWaiting && r.ui->slot() == 3, "STOP with the change posted: it loads as it does stopped: " + r.toast());
+        ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None && r.sv.songsLanded == 0, "and nothing is left for a bar line");
+        r.sink.lanes.assign(r.sink.lanes.size(), 0);
+        r.play(); r.to(40);
+        ok(r.all(0, 40, kNew) && r.isNew(), "PLAY plays it, over the next bar line too");
+    }
+    for (const bool again : {false, true}) {
+        Rig r;
+        bringIn(r, true);
+        const auto back = [&](bool redo) {
+            if (redo) r.ui->keyDown(Key::Shift);
+            tapKey(r, Key::SongK);
+            if (redo) r.ui->keyUp(Key::Shift);
+        };
+        if (again) { back(false); r.to(32); r.block(); r.block(); }   // (UNDO has landed: REDO is what goes back now)
+        const std::string what = again ? "REDO" : "UNDO", from = r.pj->name;
+        r.to(r.tp.gstep + 3);
+        back(again);
+        ok(r.tp.song.waits() && from == r.pj->name, "(" + what + " waits for its line) " + r.toast());
+        tapKey(r, Key::Stop);
+        for (int b = 0; b < 8; ++b) r.block();
+        ok(!r.tp.song.waits() && r.tp.rowNext == RowNext::None && from != r.pj->name && has(r.toast(), again ? "REDONE" : "UNDONE"), what + ", then STOP before the line: made as stopped: " + r.toast());
+        const int undos = r.ui->undoing().undos();
+        ok(undos == (again ? 1 : 0) && r.ui->undoing().redos() == (again ? 0 : 1), "once");
+        r.sink.lanes.assign(r.sink.lanes.size(), 0);
+        r.play(); r.to(20);
+        ok(r.all(0, 20, again ? kNew : kOld), "and that song plays on over the bar line");
+        r.ui->turn(0, 1);
+        for (int b = 0; b < 8; ++b) r.block();
+        ok(r.ui->undoing().undos() == undos + 1, "the journal has the next turn of a knob");
+    }
+}
+
 int main() {
+    testPanelForgets(false);
+    testPanelForgets(true);
+    testLoadSays(false);
+    testLoadSays(true);
+    testStopOnTheWay();
+    testUndoOnTheBar();
+    testRedoToASlot(false);
+    testRedoToASlot(true);
     testSecondThoughts();
     testFirmwareRows();
     testOnKit(true);

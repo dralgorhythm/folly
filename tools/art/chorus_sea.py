@@ -4,13 +4,13 @@ The surface is at SURFACE and the shoals swim under it, right of the page's list
 import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *
 SKY0, SKY1, SUN, FOAM, B0, B1, B2, B3, B4, B5, ROCK, KELP, KELP1, SAND, SAND1, CORAL = range(16)
-PAL = [0x88b8c4, 0xc8dccc, 0xfff0c8, 0xe0f4ec, 0x4ca8ac, 0x348c9c, 0x24708a, 0x1a5474, 0x143e5c, 0x102e48, 0x1c4460, 0x2c7060, 0x1c5454, 0xb09868, 0x84744c, 0xd86c5c]
+PAL = [0xc49c98, 0xf0c490, 0xfff0c8, 0xe0f4ec, 0x4ca8ac, 0x348c9c, 0x24708a, 0x1a5474, 0x143e5c, 0x585640, 0x1c4460, 0x2c7060, 0x1c5454, 0xb09868, 0x84744c, 0xd86c5c]
 SURFACE = 34
 def paint():
     p = Pic(PAL); p.a[:] = SKY0; R = rng(12)
     for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= 16 + 2 * k) & (p.yy < 18 + 2 * k), SKY1, lv)
-    p.m(p.yy >= 22, SKY1); p.m(p.ell(284, 26, 10, 10) & (p.yy < SURFACE), SUN)
-    for x0, y, n in ((120, 20, 40), (138, 17, 20), (214, 24, 30), (20, 22, 44)): p.rect(x0, y, x0 + n, y + 2, FOAM); p.rect(x0 + 6, y - 2, x0 + n - 8, y, FOAM)
+    p.m(p.yy >= 22, SKY1); p.m(p.ell(284, SURFACE - 1, 9.5, 9.5) & (p.yy < SURFACE), SUN)   # late: it is half down, as over all our water
+    for x0, y, n in ((120, 20, 40), (138, 17, 20), (214, 24, 30), (20, 22, 44)): p.rect(x0, y, x0 + n, y + 2, SKY1); p.rect(x0 + 6, y - 2, x0 + n - 8, y, SUN)
     for y0, c in ((SURFACE, B0), (SURFACE + 12, B1), (SURFACE + 34, B2), (SURFACE + 62, B3), (SURFACE + 92, B4), (SURFACE + 118, B5)):
         if y0 > SURFACE:
             for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= y0 + 2 * k) & (p.yy < y0 + 2 * k + 2), c, lv)
@@ -22,9 +22,9 @@ def paint():
     for cx, top in ((16, 88), (286, 92), (304, 74)):   # stacks of rock at both sides
         for y in range(top - 20, 152):
             w = 5 + (y - top + 20) * .16 + 2 * math.sin(y * .5 + cx); p.rect(int(cx - w), y, int(cx + w), y + 1, ROCK); p.rect(int(cx - w), y, int(cx - w) + 2, y + 1, B3)
-    floor = 144 + wobble(W, 4, 3, 5); p.m(p.ridge(floor), SAND); p.m(p.ridge(floor + 3), SAND1)
-    for y in range(148, 180, 3):
-        for _ in range(9): x = int(R.integers(0, W)); p.rect(x, y, x + int(R.integers(5, 16)), y + 1, SAND)
+    floor = 144 + wobble(W, 4, 3, 5); p.m(p.ridge(floor), SAND); p.m(p.ridge(floor + 3), SAND1); p.dither(p.ridge(floor + 14), B5, 2); p.m(p.ridge(floor + 17), B5)   # the sand: its lit edge, the sand, its shade, as FxScene.cpp has it
+    for y in range(150, 160, 4):
+        for _ in range(4): x = int(R.integers(0, W)); p.rect(x, y, x + int(R.integers(12, 34)), y + 1, SAND)
     def weed(x, h, seed, c, c1):
         for k in range(h):
             xx = x + int(round(2.6 * math.sin(k * .16 + seed))); p.rect(xx, 150 - k, xx + 2, 151 - k, c)

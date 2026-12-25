@@ -6956,7 +6956,7 @@ static void testPartClosesLock() {
     ok(!r.cell(0).lock, "the cell is the part's own value, not a lock");
 }
 
-// FILL's response by role (L13, Jordan's pick 2026-12-20): kicks hold the floor (accent, no roll) on every factory project and the demo set;
+// FILL's response by role (L13): kicks hold the floor (accent, no roll) on every factory project and the demo set;
 // the stress scene keeps every lane rolling, its worst case.
 static void testKickHoldsTheFloor() {
     static Project pj;

@@ -11,8 +11,8 @@
 // last 1.5 s: a quarter at 40 BPM). Turning the knob right of the centre grabs the slice that just played and loops it: a quarter, an
 // eighth, a sixteenth, a thirty-second, by where the knob sits. The slice begins on a hit (the newest one that has a whole slice behind it and
 // is not a tail: `hit`), and plays in time with it, so a short one is a sound and not the gap between two; with no hit it is what just played.
-// A slice much louder or quieter than the mix has been (a kick's body round and round, a hat alone) is brought to within kOver and kUnder of it. Left of the centre is the same four as triplets (two thirds as long; Jordan
-// 2026-12-20). Turning further while it loops rolls to the shorter slice from the same grab point, or a newer hit's when there is next to nothing at that one; the centre lets go and the mix comes
+// A slice much louder or quieter than the mix has been (a kick's body round and round, a hat alone) is brought to within kOver and kUnder of it. Left of the centre is the same four as triplets (two thirds as long).
+// Turning further while it loops rolls to the shorter slice from the same grab point, or a newer hit's when there is next to nothing at that one; the centre lets go and the mix comes
 // straight back.
 //
 // One crossfade (kFade) covers every seam: the grab (dry to the loop), each wrap (the head restarts kFade before the grab point, so it runs

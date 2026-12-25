@@ -16,7 +16,7 @@
 namespace app::keymap {
 
 // What is printed on a key: `print` as the screen draws it (a letter, or the symbol's glyph), `panel` its name in web/www/panel.js, whose drawings were
-// measured from photographs of the panel (ctest keymap holds the two tables together; the top right key is M on Jordan's unit, R on the
+// measured from photographs of the panel (ctest keymap holds the two tables together; the top right key is M on the unit we test on, R on the
 // two units in Randomwaves' photographs), `words` for a page without the glyphs.
 struct Cap {
     Key key;

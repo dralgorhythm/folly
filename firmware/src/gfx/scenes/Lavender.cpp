@@ -11,7 +11,7 @@ constexpr int kAcross = kWidth / kPx, kHorizon = 98, kFront = 148;   // the fiel
 constexpr int kNotches = 3;                                          // what six stages make
 constexpr float kApart = 1.9f, kReach = 1.6f;                        // octaves: from one of them to the next, and a whole DEPTH's way from CENTRE
 
-struct Glide { float wind, depth, centre, feedback, width, corner, wet, place, tall[Heard::kSpan / 4]; };
+struct Glide { float wind, depth, centre, feedback, width, corner, wet, turn, told, tall[Heard::kSpan / 4]; float shade[2]; uint32_t ranMs, pictures; };   // count-ok: the middle cloud's and the others'. turn: where the sweep is, in cycles; told: what the effect last said of it, -1..1; shade: the way the clouds had gone when their shade was last moved
 Glide gGlide;
 Backdrop gBud;   // the field in bud
 
@@ -63,7 +63,6 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     const float open = columnAt(700.0f);   // TONE's lowest; its highest is over what the field reaches
     go(g.corner, (float)kAcross - ((float)kAcross - open) * log2f(20000.0f / fmaxf(to.corner, 100.0f)) * (1.0f / 4.84f));
     go(g.wet, to.wet);
-    g.place += (to.place - g.place) * part(0.3f);
 
     // the smoke of the house: up while there is no wind, and away with it
     const float puffs = (float)(moves.runMs % 1000000u) * 0.0004f, on = puffs - floorf(puffs);
@@ -78,9 +77,27 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     const float octave = (float)kAcross / log2f(spectrum::kTo / spectrum::kFrom), far_ = g.depth * kReach * octave;
     // No picture moves them further than the eye follows: the quicker the sweep, the shorter their way, and the softer the shade
     constexpr float kFollowed = 3.6f * 30.0f / (2.0f * kPi);   // art pixels a picture, at its quickest, as pixels times Hz
-    const float followed = kFollowed / fmaxf(0.05f * exp2f(7.0f * g.wind), 0.05f), swept = (2.0f * g.place - 1.0f) * fminf(far_, followed), blurred = unit(1.0f - 1.3f * followed / fmaxf(g.depth * kReach * octave, 1.0f));
+    const float followed = kFollowed / fmaxf(0.05f * exp2f(7.0f * g.wind), 0.05f), goes = fminf(far_, followed), blurred = unit(1.0f - 1.3f * followed / fmaxf(g.depth * kReach * octave, 1.0f));
+    // The effect sleeps in a lane's rests, and what it tells then is old. So the sweep goes on here at RATE as long as the lane plays, and once the effect tells again it
+    // draws level with that by going a little quicker or slower: a cloud never stops for it, or turns back
+    const float told = 2.0f * unit(to.place) - 1.0f;
+    const uint32_t ms = moves.runMs - g.ranMs;
+    const float on_ = ms < 1000u ? (float)ms * 0.001f * to.rateHz : 0.0f;
+    g.turn += on_;
+    g.ranMs = moves.runMs;
+    if (told != g.told || heard.opened()) {
+        const float a = fabsf(told), side = 0.25f - sqrtf(1.0f - a) * (0.25f - 0.0326f * a), up = told < 0.0f ? -side : side, off = (told < g.told ? 0.5f - up : up) - g.turn, most = on_ > 0.0f ? 0.6f * on_ : 0.02f * frames;
+        const float way_ = (off - floorf(off + 0.5f)) * part(0.8f);
+        g.turn += heard.opened() ? way_ : fmaxf(-most, fminf(most, way_));
+        g.told = told;
+    }
+    g.turn -= floorf(g.turn);
+    const float swept = goes * sinf(2.0f * kPi * g.turn);
     float at[kNotches];
     for (int i = 0; i < kNotches; ++i) at[i] = g.centre + swept + (float)(i - 1) * kApart * octave;
+    // Their shade is as wide as the field, and soft: the middle cloud's moves in one picture, the others' in the next
+    g.shade[++g.pictures % 2u] = at[1];
+    if (heard.opened()) g.shade[0] = g.shade[1] = at[1];
     const float hard = g.feedback, half = (22.0f + 9.0f * hard) * unit(5.0f * g.wet), soft = 5.0f * (1.0f - hard) + 7.0f * blurred;
 
     // the field: in bud right of TONE, and that edge is broken
@@ -90,12 +107,14 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     // on it the sun between two clouds, which FEEDBACK brings out, and each cloud's shade, the larger the more FEEDBACK. The rows are
     // seen through both. The clouds are one ear and the ground the
     // other: WIDTH slides the shade away from under its cloud
-    const float other = 46.0f * g.width, halfway = 0.5f * kApart * octave, grown = 0.85f + 0.35f * hard;
+    float under[kNotches];   // where on the field it lies
+    for (int i = 0; i < kNotches; ++i) under[i] = 46.0f * g.width + g.shade[i % 2] + at[i] - at[1];
+    const float halfway = 0.5f * kApart * octave, grown = 0.85f + 0.35f * hard;
     const auto patch = [&](const Figure& f, float x, int y, float alpha) {   // (its middle is the sheet's)
         if (cast && alpha > 0.01f) figure(cv, *cast, f, x - 0.5f * grown * (float)f.w, y, f.h, nearest(255.0f * alpha), 0, nearest(256.0f * grown)); };
-    for (int i = -1; i < kNotches; ++i) patch(kSun, other + at[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118, 0.36f * hard * g.wet);
+    for (int i = -1; i < kNotches; ++i) patch(kSun, under[i < 0 ? 0 : i] + (i < 0 ? -halfway : halfway), i & 1 ? 110 : 118, 0.36f * hard * g.wet);
     for (int i = 0; i < kNotches; ++i) {
-        patch(kShade[i], other + at[i], kClouds[i].shade, (0.46f + 0.10f * hard) * (1.0f - 0.35f * blurred) * g.wet);
+        patch(kShade[i], under[i], kClouds[i].shade, (0.46f + 0.10f * hard) * (1.0f - 0.35f * blurred) * g.wet);
     }
     // the clouds that make it. With WET they thin out, their towers first
     const float rises = g.depth * unit(2.0f * g.wet - 0.4f);
@@ -111,7 +130,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     constexpr int kBushes = Heard::kSpan / 4, kEach = kAcross / kBushes;
-    const auto shaded = [&](float x) { float d = 1000.0f; for (const float n : at) d = fminf(d, fabsf(x - n - other)); return d; };
+    const auto shaded = [&](float x) { float d = 1000.0f; for (const float n : under) d = fminf(d, fabsf(x - n)); return d; };
     for (int k = 0; k < kBushes; ++k) {
         float db = -90.0f;
         for (int i = 8 * k; i < 8 * k + 8; ++i) db = fmaxf(db, fmaxf(heard.now(i), heard.rest(i)));
