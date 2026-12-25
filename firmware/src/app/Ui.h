@@ -710,7 +710,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void ownSounds() { if (!tp_.playing) kitHome(); }   // (stopped, the kit may still ring out: gone before a hand changes a sound)
     void touched() { ++uncoverId_; keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
     void wireTouched() { if (!tp_.playing) touched(); }   // the same over MIDI (playing, a controller that never rests may not put off the keep every 20 s)
-    void letGo() { keepDue_ = unsavedDue_ = true; keepAt_ = clock_.nowMs(); }   // a key came up, which may be what changes the song (MUTE held 0.9 s): kept after that too
+    void letGo() { if (clock_.nowMs() - touchedAt_ >= kKeepMs) touched(); }   // a key came up after the keep its press was due: that may be what changes the song (MUTE held 0.9 s)
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
