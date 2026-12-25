@@ -1071,7 +1071,323 @@ static void testStopOnTheWay() {
     }
 }
 
+static std::vector<uint8_t> bytesOf(Rig& r, const Project& song) {
+    MemSink sink;
+    ok(writeProject(song, sink, r.sv.lib), "(it can be written)");
+    return sink.bytes;
+}
+static std::vector<uint8_t> leftIn(const Rig& r, int slot) {
+    const std::vector<uint8_t>& l = r.sv.left[slot];
+    return l.size() < 4 ? std::vector<uint8_t>() : std::vector<uint8_t>(l.begin() + 4, l.end());
+}
+static std::string saidIn(Rig& r, int ms) {
+    std::string out, last;
+    for (int t = 0; t < ms; t += 20) {
+        for (int i = 0; i < 20; ++i) r.block();
+        if (const std::string s = r.toast(); !s.empty() && s != last) out += "[" + s + "]", last = s;
+    }
+    return out;
+}
+static void lands(Rig& r) {   // the song that waits does
+    const auto was = r.tp.song.landed;
+    for (int bar = 0; bar < 8 && r.tp.song.landed == was; ++bar) r.to(r.tp.gstep / 16 * 16 + 16);
+    r.block(); r.block();
+}
+static void turnBack(Rig& r, bool playing, bool again) {
+    if (again) r.ui->keyDown(Key::Shift);
+    tapKey(r, Key::SongK);
+    if (again) r.ui->keyUp(Key::Shift);
+    if (playing) lands(r);
+}
+static void bring(Rig& r, bool playing, int slot) {
+    r.load(slot);
+    if (playing) lands(r);
+}
+static void change(Rig& r) { r.ui->turn(1, 1); }   // (HOME's TEMPO)
+
+// A song of a slot that another takes the place of keeps its changes on its own tape (#1864): loaded again it has them, and once more it is as saved.
+// No slot is ever taken for it, a save makes one song of the two, and a song of no slot is only spoken of.
+static void testTapesRemember(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    const auto started = [&](Rig& r) {   // OLD ONE is slot 1's, with a change
+        snprintf(r.pj->name, sizeof r.pj->name, "OLD ONE");
+        int missing = 0;
+        ok(r.sv.saveSlot(0, *r.pj) && r.sv.loadSlot(0, *r.pj, missing), "(saved, and as a load gives it)");
+        ok(r.sv.saveSlot(0, *r.pj) && r.sv.loadSlot(0, *r.pj, missing), "(this one was made by hand: saved as a load gives it)");
+        r.sv.canKeepPlaying = true;
+        r.ui->startedOn({0, false});
+        if (playing) { r.play(); r.to(2); }
+    };
+    {
+        Rig r;
+        started(r);
+        const std::vector<uint8_t> saved = r.sv.card[0];
+        bring(r, playing, 3);
+        ok(!has(saidIn(r, 6000), "CHANGES") && !r.sv.leftWrites, "a song that was only listened to is left without a word" + how);
+        bring(r, playing, 0);
+        change(r);
+        const std::vector<uint8_t> old = bytesOf(r, r.ui->clean());
+        ok(r.ui->edited() && old != saved, "(it has a change)");
+        r.sv.leftLate = true;
+        bring(r, playing, 3);
+        ok(r.isNew(), "(the new song is in: " + std::string(r.pj->name) + r.toast() + ")" + how);
+        ok(has(saidIn(r, 3000), "NEW ONE LOADED") && !r.sv.leftWrites, "(the card is not done with the other)");
+        r.sv.leftLate = false;
+        const std::string words = saidIn(r, 3000);
+        ok(has(words, "OLD ONE CHANGES KEPT"), "it says that the other's changes are kept: " + words + how);
+        ok(leftIn(r, 0) == old && r.sv.card[0] == saved && r.sv.card[1].empty(), "beside its own slot, whole, and no slot is taken" + how);
+        SlotInfo si;
+        ok(r.ui->slotInfo(0, si) && si.left, "PROJECTS knows" + how);
+        change(r);
+        saidIn(r, 25000);
+        bring(r, playing, 0);
+        const std::string back = r.toast();
+        ok(has(back, "OLD ONE WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "its tape brings it with them: " + back + how);
+        ok(r.ui->edited() && r.ui->unsaved() && r.ui->loadedSlot() == 0, "and no save has them yet" + how);
+        saidIn(r, 6000);
+        const int writes = r.sv.leftWrites;
+        bring(r, playing, 0);
+        ok(has(r.toast(), "OLD ONE AS SAVED") && bytesOf(r, r.ui->clean()) == saved && !r.ui->edited(), "once more is the save: " + r.toast() + how);
+        ok(!has(saidIn(r, 6000), "KEPT") && r.sv.leftWrites == writes && leftIn(r, 0) == old, "with the other face as it was, not written again" + how);
+        bring(r, playing, 0);
+        ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "and round again" + how);
+        saidIn(r, 6000);
+        turnBack(r, playing, false);
+        ok(bytesOf(r, r.ui->clean()) == saved && !r.ui->edited(), "UNDO of that is the saved one" + how);
+        turnBack(r, playing, true);
+        ok(bytesOf(r, r.ui->clean()) == old && r.ui->edited() && r.ui->loadedSlot() == 0, "REDO the changed one" + how);
+        if (playing) { tapKey(r, Key::Stop); r.block(); }
+        tapKey(r, Key::File);
+        toRow(*r.ui, 0);
+        r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+        ok(r.sv.card[0] == old && r.ui->slotInfo(0, si) && !si.left, "a save makes one of the two: " + r.toast() + how);
+        bring(r, false, 3);
+        bring(r, false, 0);
+        ok(has(r.toast(), "OLD ONE LOADED"), "and the tape says so: " + r.toast() + how);
+    }
+    {   // changed while the next one waits for its bar
+        Rig r;
+        started(r);
+        if (playing) {
+            r.load(3);
+            change(r);
+            r.to(16); r.block(); r.block();
+            ok(r.isNew() && has(saidIn(r, 6000), "OLD ONE CHANGES KEPT"), "a change made while a load waits for its bar counts");
+        }
+    }
+    {   // the card takes nothing; and a song that is of no slot
+        Rig r;
+        started(r);
+        change(r);
+        r.sv.saveFails = true;
+        bring(r, playing, 3);
+        const std::string words = saidIn(r, 6000);
+        ok(has(words, "OLD ONE NOT SAVED"), "a card that takes nothing: " + words + how);
+        r.sv.saveFails = false;
+        saidIn(r, 3000);
+        turnBack(r, playing, false);
+        saidIn(r, 3000);
+        turnBack(r, playing, true);
+        ok(has(saidIn(r, 6000), "OLD ONE CHANGES KEPT"), "REDO takes it away as a load does, and this time it is kept" + how);
+        ok(r.sv.saveSlot(4, *r.pj), "");
+        r.ui->refreshCard();
+        tapKey(r, Key::File);
+        toRow(*r.ui, kDemoRow);
+        tapKey(r, Key::Ok);
+        if (playing) lands(r);
+        ok(r.ui->loadedSlot() == kDemoRow, "(the demo)");
+        change(r);
+        const int writes = r.sv.leftWrites;
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && r.sv.leftWrites == writes, "a song of the firmware's own: as ever" + how);
+    }
+    {   // UNDO leads back to a song whose slot has another by now
+        Rig r;
+        started(r);
+        change(r);
+        const std::vector<uint8_t> old = bytesOf(r, r.ui->clean());
+        bring(r, playing, 3);
+        saidIn(r, 3000);
+        ok(r.sv.saveSlot(0, *r.made), "(another song goes to slot 1)");
+        r.ui->refreshCard();
+        SlotInfo si;
+        ok(r.ui->slotInfo(0, si) && !si.left, "what the old one was left with is not that song's" + how);
+        turnBack(r, playing, false);
+        ok(bytesOf(r, r.ui->clean()) == old && r.ui->loadedSlot() == kNoSlot, "UNDO brings it back, of no slot" + how);
+        const int writes = r.sv.leftWrites;
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "OLD ONE NOT SAVED") && r.sv.leftWrites == writes, "and it is not put beside a song that is not it" + how);
+    }
+    if (!playing) {   // the slot is deleted, and comes back
+        Rig r;
+        started(r);
+        change(r);
+        const std::vector<uint8_t> old = bytesOf(r, r.ui->clean());
+        bring(r, false, 3);
+        saidIn(r, 6000);
+        tapKey(r, Key::File);
+        toRow(*r.ui, 0);
+        tapKey(r, Key::Clear); saidIn(r, 500); tapKey(r, Key::Clear);
+        SlotInfo si;
+        ok(!r.ui->slotInfo(0, si) && r.sv.card[0].empty(), "deleted, both of it: " + r.toast());
+        tapKey(r, Key::SongK);
+        ok(r.ui->slotInfo(0, si) && si.left, "UNDO brings back both");
+        bring(r, false, 0);
+        ok(bytesOf(r, r.ui->clean()) == old, "with its changes");
+    }
+}
+// A tape of the firmware's own the player wrote notes into takes the first free slot when another song comes, and is of that slot from then on. One that was
+// only played with never does, and a full shelf says so (#1864).
+static void writes(Rig& r, int step = 3) {   // a note of the player's
+    change(r);
+    StepCore& s = r.pj->grounds[0].steps[step];
+    s.flags ^= kStepOn;
+    r.ui->undoing().more();
+    for (int i = 0; i < 40; ++i) r.block();
+}
+static void testWrittenTape(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    const auto started = [&](Rig& r, int row) {   // slot 1 has a song; the tape of that row is in memory
+        ok(r.sv.saveSlot(0, *r.pj), "");
+        r.sv.canKeepPlaying = true;
+        r.ui->refreshCard();
+        r.ui->startedOn({0, false});
+        tapKey(r, Key::File);
+        toRow(*r.ui, row);
+        tapKey(r, Key::Ok);
+        if (playing) { r.play(); r.to(2); }
+        ok(r.ui->loadedSlot() == row && !r.ui->edited(), "(the tape is in)");
+        saidIn(r, 3000);
+    };
+    const auto shelf = [](Rig& r) { int n = 0; for (const auto& c : r.sv.card) n += !c.empty(); return n; };
+    {   // knobs, a mute, the tempo, another sound: it is that tape still
+        for (int row = kDemoRow; row < 0; ++row) {
+            Rig r;
+            started(r, row);
+            const int had = shelf(r);
+            change(r);
+            r.ui->turn(0, 5);
+            r.pj->sounds[2].mute ^= 1;
+            r.pj->sounds[1].params[0] += 1;
+            r.pj->grounds[1].lanes[0].len = 7;
+            ok(r.ui->edited(), "(changed)");
+            bring(r, playing, 3);
+            const std::string words = saidIn(r, 6000);
+            ok(has(words, "NOT SAVED") && shelf(r) == had, "a tape that was played with takes no slot: " + std::string(factoryProjectName(row - kDemoRow)) + " " + words + how);
+            if (row == kDemoRow + 3) row = -2;   // (the demo, the empty one, two Starters and the last)
+        }
+    }
+    {
+        Rig r;
+        started(r, kNewRow);
+        const int had = shelf(r);
+        const std::string name = r.pj->name;
+        writes(r);
+        const std::vector<uint8_t> mine = bytesOf(r, r.ui->clean());
+        r.sv.leftLate = true;
+        bring(r, playing, 3);
+        ok(shelf(r) == had, "(not on the card yet)");
+        SlotInfo si;
+        ok(r.ui->slotInfo(1, si) && si.name == name, "PROJECTS has it in the first free slot at once" + how);
+        r.sv.leftLate = false;
+        const std::string words = saidIn(r, 3000);
+        ok(has(words, (name + " KEPT: SLOT 2").c_str()), "and it is said: " + words + how);
+        ok(shelf(r) == had + 1 && r.sv.card[1] == mine, "whole" + how);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == 1 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == mine, "UNDO brings it back as the song of that slot" + how);
+        turnBack(r, playing, true);
+        ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had + 1, "left again it takes no second one" + how);
+        turnBack(r, playing, false);
+        writes(r);
+        const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "CHANGES KEPT") && shelf(r) == had + 1 && leftIn(r, 1) == more && r.sv.card[1] == mine, "changed and left again: beside that slot, as any song of one" + how);
+        if (playing) { tapKey(r, Key::Stop); r.block(); }
+        tapKey(r, Key::File); toRow(*r.ui, kNewRow); tapKey(r, Key::Ok);
+        ok(r.ui->loadedSlot() == kNewRow, "(the same tape once more)");
+        writes(r, 5);
+        if (playing) { r.play(); r.to(2); }
+        bring(r, playing, 3);
+        const std::string second = saidIn(r, 6000);
+        ok(has(second, " 2 KEPT: SLOT 3") && shelf(r) == had + 2, "a second song from one tape has a number: " + second + how);
+    }
+    {   // written while the next one waits for its bar; and the device started with it, so nobody has seen the tape as it was dealt
+        Rig r;
+        started(r, kNewRow);
+        r.ui->startedOn({(int16_t)kNewRow, true});
+        change(r);
+        const int had = shelf(r);
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had, "over a power-off, a tape that was played with is that tape" + how);
+        Rig q;
+        started(q, kNewRow);
+        q.ui->startedOn({(int16_t)kNewRow, true});
+        q.load(3);
+        if (playing) { writes(q); q.to(16); q.block(); q.block(); ok(has(saidIn(q, 6000), "KEPT: SLOT 2"), "a note while the next one waits counts"); }
+    }
+    {   // the power went between the song's slot and the kept work: it is there already
+        Rig r;
+        started(r, kNewRow);
+        writes(r);
+        ok(r.sv.saveSlot(5, r.ui->clean()), "(it got its slot)");
+        r.ui->refreshCard();
+        const int had = shelf(r);
+        r.ui->startedOn({(int16_t)kNewRow, true});
+        bring(r, playing, 3);
+        ok(!has(saidIn(r, 6000), "KEPT") && shelf(r) == had, "a song that a slot has just so takes no second one" + how);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == 5, "and it is that slot's" + how);
+    }
+    {   // the card takes nothing: UNDO brings it back as it was, and the next time it is kept
+        Rig r;
+        started(r, kNewRow);
+        writes(r);
+        const int had = shelf(r);
+        r.sv.saveFails = true;
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), "NOT SAVED") && shelf(r) == had, "a card that takes nothing" + how);
+        r.sv.saveFails = false;
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO: from its tape, and no slot has it" + how);
+        saidIn(r, 3000);
+        turnBack(r, playing, true);
+        ok(has(saidIn(r, 6000), "KEPT: SLOT 2"), "REDO keeps it" + how);
+    }
+    {   // every slot taken; and another firmware's file is no free slot
+        Rig r;
+        for (int i = 1; i < kCardSlots; ++i) ok(r.sv.saveSlot(i, i == 3 ? *r.made : *r.pj), "");
+        started(r, kNewRow);
+        writes(r);
+        const auto had = r.sv.card[7];
+        bring(r, playing, 3);
+        const std::string words = saidIn(r, 6000);
+        ok(has(words, "NO EMPTY SLOT") && has(words, "NOT KEPT") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
+        turnBack(r, playing, false);
+        ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO still has it" + how);
+    }
+}
+// Another song is chosen in the pass the last one landed in: the one that left is out of the second project before that is read over
+static void testKeepsInTime() {
+    Rig r;
+    ok(r.sv.saveSlot(0, *r.pj) && r.sv.saveSlot(6, *r.made), "(three songs on the card)");
+    r.ui->startedOn({0, false});
+    change(r);
+    const std::vector<uint8_t> old = bytesOf(r, r.ui->clean());
+    r.play(); r.to(5);
+    r.load(3);
+    while (r.tp.song.settled == r.tp.song.landed && r.tp.gstep < 40) { r.seq->process(32, r.sv.now); ++r.sv.now; if (r.tp.song.landed == r.tp.song.settled) r.ui->tick(); }
+    ok(r.tp.song.settled != r.tp.song.landed, "(half in)");
+    r.load(6);
+    saidIn(r, 3000);
+    ok(leftIn(r, 0) == old, "a second load at once loses nothing");
+}
+
 int main() {
+    testTapesRemember(false);
+    testTapesRemember(true);
+    testWrittenTape(false);
+    testWrittenTape(true);
+    testKeepsInTime();
     testPanelForgets(false);
     testPanelForgets(true);
     testLoadSays(false);

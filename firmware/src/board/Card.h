@@ -126,7 +126,7 @@ class Card {
     bool slotInfo(int slot, app::SlotInfo& out);
     bool saveSlot(int slot, const app::Project& pj, const app::SampleLib& lib);
     uint32_t songCrc(const app::Project& pj, const app::SampleLib& lib, uint32_t* bytes);   // of the file a save would write, and its size
-    bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing);
+    bool loadSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, bool left = false);   // `left`: as it was left (beginLeft)
     bool deleteSlot(int slot);
     // The work in memory, kept over a power-off (design L17): /MY FOLLY/WORK.DBP and WORK.BAK, taken in turn as a slot's two files are, so a
     // power cut during one leaves the one before it. loadWork: Damaged when there is a file and neither holds up. It uses `pj` and `scratch` both.
@@ -138,6 +138,13 @@ class Card {
     enum class Keep : uint8_t { Idle, More, Done, Failed };
     bool beginKeep(const app::Project& pj, const app::WorkPlace& at, const app::SampleLib& lib);
     Keep keepSome();
+    // A slot's song that a load left with changes no save holds, by keepSome too: to LEFTn.DBP and .BAK, taken in turn, with the save it was made from. Once
+    // the slot holds another save it is not looked at any more, and is written over (app::CardStore::keepLeft). At a card not yet checked the check comes first.
+    void beginLeft(int slot, const app::Project& song, const app::SampleLib& lib, bool fresh = false);
+    bool slotHas(int slot, const app::Project& pj, const app::SampleLib& lib);   // its newest save is just this song
+    app::Left leftEnds(bool now);
+    bool leftGoes() const { return leftGoes_; }   // what keepSome is at is such a song
+    bool hasLeft(int slot, uint32_t save = 0);   // of that save (0: of the one the slot has now)
     Work loadWork(app::Project& pj, app::Project& scratch, const app::SampleLib& lib, app::WorkPlace& at, int& missing);
     // The whole-card check the first write needs, about `reads` reads of the card at a time and writing nothing: a call a main-loop pass after every start of
     // the card, so that no write stalls for it (seconds on a big card). A write that comes sooner does the rest at once. True: it is not done yet.
@@ -186,6 +193,15 @@ class Card {
     bool start();             // the card, the volume, and nothing known about either
     bool startAfterFault();
     void dropKeep();          // whoever needs the kept work's files takes them: what was half written goes
+    void letGoKeep();         // ... at once
+    void dropLeft();
+    bool begin(const app::Project& pj, const app::SampleLib& lib, int slot, const void* mark);
+    void starts(int slot, uint32_t bytes, const void* mark);
+    Keep leftIs(app::Left how);
+    app::Left left_ = app::Left::Failed;            // how the last one went
+    bool leftGoes_ = false, leftsRead_ = false;
+    uint32_t lefts_ = 0;      // the slots with a LEFTn file, a bit each
+    static_assert(app::kCardSlots <= 32, "a bit a slot");
     static void allocateOnce();   // what the card check and the phrases need later
     bool mounted_ = false, readOnly_ = false, checked_ = false;
     bool starting_ = false;   // start() is finishing a preset replace: a fault in it is not a reason to start again
@@ -203,7 +219,7 @@ class Card {
         bool is(uint32_t g, uint32_t c) const { return g == generation && c == crc; }
     } workSeen_;   // the kept work this device loaded or wrote last
     bool keepEarlierWork(int which);
-    bool setAside_ = false;   // ... has put a song in a slot: for news()
+    app::Toast put_ = app::kNoToast;   // ... where it put a song, or that it could not: for news()
     bool writeSlot(int slot, const app::Project& pj, const app::SampleLib& lib, const app::WorkPlace* at);
     bool readSlot(int slot, app::Project& pj, app::Project& scratch, const app::SampleLib& lib, int& missing, app::WorkPlace* at);
     bool indexTried_ = false;                  // keepIndex has had its try since the card started

@@ -1860,9 +1860,24 @@ static void testEarlierWork() {
     CHECK(works(10, false));
     CHECK(boot() && works(11) && works(12) && loaded(2) == -1);   // what a slot has as well needs no other
     for (int s = 2; s < kCardSlots; ++s) { project(s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
-    CHECK(boot() && works(13) && works(14));   // every slot taken
+    CHECK(boot() && works(13) && works(14) && board::card.news() == Toast::WorkNoSlot);   // every slot taken: it says so, and nothing is written where no page looks
     FILINFO fi;
-    CHECK(f_stat("MY FOLLY/KEPT.DBP", &fi) == FR_OK && fi.fsize > 0 && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
+    CHECK(f_stat("MY FOLLY/KEPT.DBP", &fi) != FR_OK && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
+    CHECK(problems(true) == 0);
+
+    // the same line as a load draws (app::SongLoads::goes): a tape of the firmware's own that was only played with is let go, and a song of a slot stays beside that
+    const auto keeps = [](int mark, WorkPlace at) { project(mark); return board::card.keepWork(*pj, at, *lib); };
+    const auto left = [](int slot) { int missing = 0; return board::card.loadSlot(slot, *pj, *scratch, *lib, missing, true) ? pj->bpm - 60 : -1; };
+    baseCard();
+    CHECK(boot());
+    for (int s : {0, 3}) { project(9 + s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
+    CHECK(keeps(1, {-5, true, true}) && boot() && keeps(2, {-5, true, false}) && loaded(1) == -1 && board::card.news() == Toast::None);
+    CHECK(boot() && keeps(3, {3, true}) && loaded(1) == 2 && board::card.news() == Toast::WorkSetAside);
+    CHECK(boot() && keeps(4, {3, false}) && loaded(2) == -1 && left(3) == 3 && loaded(3) == 12 && board::card.news() == Toast::WorkSetAside);
+    CHECK(keeps(5, {3, true}));
+    strcpy(pj->name, "ANOTHER");   // (that row of this card has another song meanwhile)
+    pj->bpm = 80;
+    CHECK(board::card.saveSlot(3, *pj, *lib) && boot() && keeps(6, {0, false}) && loaded(2) == 5 && left(3) == -1);
     CHECK(problems(true) == 0);
 
     // whenever the power goes, the song is the kept one or in the slot
@@ -1876,6 +1891,157 @@ static void testEarlierWork() {
     });
     printf("  power cuts, an earlier song given a slot: %ld cuts, %ld lost, %ld unclean\n", runs, lost, unclean);
     CHECK(runs > 0 && lost == 0 && unclean == 0);
+}
+
+// A slot's song that a load left with changes (#1864): a piece a pass into two files of its own, taken in turn, beside the slot's, and good for as long as
+// the slot holds the save it was made from. Whenever the power goes, each of the songs is the old one or the new one.
+static void testLeft() {
+    using Keep = board::Card::Keep;
+    const auto start = [] { const bool up = boot(); board::card.checkSome(board::Card::kAllOfIt); return up; };
+    const auto resumes = [] { WorkPlace at; int missing = 0; return board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded ? pj->bpm - 60 : -1; };
+    long worst = 0;
+    const auto rest = [&] {
+        Keep k;
+        do {
+            const long was = sd::stats.sectorsRead + sd::stats.sectorsWritten;
+            k = board::card.keepSome();
+            worst = std::max(worst, (long)(sd::stats.sectorsRead + sd::stats.sectorsWritten) - was);
+        } while (k == Keep::More);
+        return k;
+    };
+    const auto leaves = [&](int slot, int m) { project(m); board::card.beginLeft(slot, *pj, *lib); project(50); rest(); return board::card.leftEnds(false); };
+    const auto left = [](int slot) {
+        int missing = 0;
+        const bool there = board::card.hasLeft(slot), read = board::card.loadSlot(slot, *pj, *scratch, *lib, missing, true);
+        CHECK(there == read);
+        return read ? pj->bpm - 60 : -1;
+    };
+    baseCard();
+    CHECK(start() && left(0) == -1);
+    CHECK(leaves(0, 2) == Left::Failed && left(0) == -1);   // of an empty slot there is none
+    for (int m : {8, 9}) { project(m); CHECK(board::card.saveSlot(0, *pj, *lib)); }
+    CHECK(leaves(0, 2) == Left::Kept && left(0) == 2 && loaded(0) == 9);
+    CHECK(worst < 20);   // (as a keep's: no pass of the main loop waits for more)
+    long wrote = sd::stats.sectorsWritten;
+    CHECK(leaves(0, 2) == Left::Same && sd::stats.sectorsWritten == wrote);
+    CHECK(leaves(0, 3) == Left::Kept && leaves(0, 4) == Left::Kept && left(0) == 4 && loaded(0) == 9);
+    CHECK(start() && left(0) == 4 && loaded(0) == 9);
+    // the work wants the card meanwhile: playing it comes back later, at a stop what is left of the other is done first
+    project(5);
+    board::card.beginLeft(0, *pj, *lib);
+    CHECK(board::card.keepSome() == Keep::More && board::card.leftGoes() && board::card.leftEnds(false) == Left::OnItsWay);
+    project(6);
+    CHECK(!board::card.beginKeep(*pj, {0, true}, *lib) && board::card.leftGoes());
+    CHECK(board::card.keepWork(*pj, {0, true}, *lib) && !board::card.leftGoes() && board::card.leftEnds(false) == Left::Kept);
+    CHECK(left(0) == 5 && resumes() == 6);
+    // a refused write leaves the one before it
+    project(7);
+    board::card.beginLeft(0, *pj, *lib);
+    while (board::card.leftGoes() && sd::stats.sectorsWritten == wrote) board::card.keepSome(), wrote = sd::stats.sectorsWritten;
+    sd::faults.writeRejected = 1;
+    CHECK(rest() == Keep::Failed && board::card.leftEnds(false) == Left::Failed);
+    sd::faults = sd::Faults{};
+    CHECK(start() && left(0) == 5);
+    // a delete takes both, and UNDO of it (the same song into the empty slot) brings both back; another song there has neither
+    CHECK(board::card.deleteSlot(0) && left(0) == -1 && loaded(0) == -1);
+    project(9);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && left(0) == 5 && loaded(0) == 9);
+    CHECK(board::card.deleteSlot(0));
+    project(10);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && left(0) == -1 && loaded(0) == 10);
+    // and a save makes one of the two, the very same song too
+    CHECK(leaves(0, 11) == Left::Kept && left(0) == 11);
+    project(10);
+    CHECK(board::card.saveSlot(0, *pj, *lib) && left(0) == -1);
+    CHECK(problems(true) == 0);
+
+    // a song of no slot yet goes to an empty one, a piece a pass as well, and to no other
+    const auto takes = [&](int slot, int m) { project(m); board::card.beginLeft(slot, *pj, *lib, true); project(50); rest(); return board::card.leftEnds(false); };
+    CHECK(takes(1, 20) == Left::Kept && loaded(1) == 20 && left(1) == -1);
+    CHECK(takes(1, 21) == Left::Failed && loaded(1) == 20);
+    CHECK(worst < 20);
+    project(20);
+    CHECK(board::card.slotHas(1, *pj, *lib) && !board::card.slotHas(0, *pj, *lib) && !board::card.slotHas(2, *pj, *lib));
+    CHECK(leaves(1, 22) == Left::Kept && left(1) == 22 && loaded(1) == 20);
+    project(23);   // a save, a delete meanwhile: that song is in first
+    board::card.beginLeft(2, *pj, *lib, true);
+    CHECK(board::card.deleteSlot(2) && loaded(2) == -1 && !board::card.leftGoes());
+    project(23);
+    board::card.beginLeft(2, *pj, *lib, true);
+    project(24);
+    CHECK(board::card.saveSlot(2, *pj, *lib) && loaded(2) == 24 && !board::card.leftGoes());
+    CHECK(problems(true) == 0);
+
+    // what it costs: nothing before somebody asks, and one look at the folder where there is none
+    baseCard();
+    CHECK(start());
+    for (int s = 0; s < kCardSlots; ++s) { project(s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
+    const auto reads = [&](auto&& what) { CHECK(start()); const long was = sd::stats.sectorsRead; what(); return sd::stats.sectorsRead - was; };
+    const auto slots = [] { SlotInfo si; for (int s = 0; s < kCardSlots; ++s) CHECK(board::card.slotInfo(s, si)); };
+    const auto both = [&] { SlotInfo si; for (int s = 0; s < kCardSlots; ++s) if (board::card.slotInfo(s, si)) board::card.hasLeft(s, si.save); };
+    const auto bothOf = [&](long& a, long& b) { a = reads(slots); b = reads(both); };
+    long slotsOnly, none, slotsOnly30, all;
+    bothOf(slotsOnly, none);
+    for (int s = 0; s < kCardSlots; ++s) CHECK(leaves(s, s + 1) == Left::Kept);
+    bothOf(slotsOnly30, all);
+    for (int s = 0; s < kCardSlots; ++s) CHECK(left(s) == s + 1 && loaded(s) == s);
+    printf("  PROJECTS' thirty slots: %ld sectors read, %ld with a look for songs as they were left, %ld and %ld with thirty of those\n", slotsOnly, none, slotsOnly30, all);
+    CHECK(none - slotsOnly < 20);
+
+    // whenever the power goes: the load over a changed song, whose tape has an older change
+    baseCard();
+    CHECK(start());
+    for (int m : {8, 9}) { project(m); CHECK(board::card.saveSlot(0, *pj, *lib)); }
+    CHECK(leaves(0, 1) == Left::Kept);
+    project(2);
+    CHECK(board::card.keepWork(*pj, {0, true}, *lib));
+    const sd::Image base = sd::copy();
+    long lost = 0, unclean = 0, slot = 0, before = 0, after = 0;
+    long runs = sweep(base, [&] { start(); resumes(); leaves(0, 2); project(3); board::card.keepWork(*pj, {4, false}, *lib); project(4); board::card.keepWork(*pj, {4, true}, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!boot()) { ++lost; return; }
+        const int l = left(0), w = resumes();
+        if (l == 1) ++before; else if (l == 2) ++after; else ++lost;
+        if (l != 2 && w != 2) ++lost;
+        if (loaded(0) != 9) ++slot;
+    });
+    printf("  power cuts, a load over a changed song: %ld cuts, %ld the older change, %ld the last one, %ld lost, %ld slots touched, %ld unclean\n", runs, before, after, lost, slot, unclean);
+    CHECK(before > 0 && after > 0 && lost == 0 && slot == 0 && unclean == 0);
+
+    // ... and a load over a song the player wrote and never saved: it is the kept work, or in its slot, whole
+    long wrong = 0, only = 0;
+    before = after = unclean = 0;
+    baseCard();
+    CHECK(start());
+    project(9);
+    CHECK(board::card.saveSlot(0, *pj, *lib));
+    project(2);
+    CHECK(board::card.keepWork(*pj, {-5, true}, *lib));
+    const sd::Image fresh = sd::copy();
+    runs = sweep(fresh, [&] { start(); resumes(); takes(1, 2); project(3); board::card.keepWork(*pj, {0, false}, *lib); project(4); board::card.keepWork(*pj, {0, true}, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        if (!start()) { ++wrong; return; }
+        const int s = loaded(1), w = resumes();
+        if (s == -1) ++before; else if (s == 2) ++after; else ++wrong;
+        if (s != 2 && w != 2) ++wrong;
+        if (s == 2 && w == 2) ++only;
+        if (loaded(0) != 9) ++wrong;
+        SlotInfo si;
+        if (s == -1 && (board::card.slotInfo(1, si) || si.other || takes(1, 2) != Left::Kept)) ++wrong;   // (and the slot is as empty as it was)
+    });
+    printf("  power cuts, a load over a song of no slot: %ld cuts, %ld the kept work alone, %ld in its slot (%ld in both), %ld wrong, %ld unclean\n", runs, before, after, only, wrong, unclean);
+    CHECK(before > 0 && after > 0 && wrong == 0 && unclean == 0);
+
+    // ... and a save over a song with one: the save before with its change, or the new one alone
+    wrong = before = after = unclean = 0;
+    runs = sweep(base, [&] { start(); project(12); board::card.saveSlot(0, *pj, *lib); }, [&](long, int) {
+        if (problems(false)) ++unclean;
+        const bool up = boot();
+        const int l = up ? left(0) : -2, s = up ? loaded(0) : -2;
+        if (s == 9 && l == 1) ++before; else if (s == 12 && l == -1) ++after; else ++wrong;
+    });
+    printf("  power cuts, a save over it: %ld cuts, %ld as before, %ld saved, %ld wrong, %ld unclean\n", runs, before, after, wrong, unclean);
+    CHECK(before > 0 && after > 0 && wrong == 0 && unclean == 0);
 }
 
 static void testWorkSetAside() {
@@ -3151,6 +3317,7 @@ void testCard() {
     testReadsInPieces();
     testWorkSetAside();
     testEarlierWork();
+    testLeft();
     testReviewCases();
     testAttackCases();
     testFolderGrowth();

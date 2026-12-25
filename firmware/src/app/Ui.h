@@ -490,16 +490,17 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void songKits();
     // What a change of song asks of the panel (SongHost, app/SongLoads.h)
     bool songEdited() override { return edited(); }
+    bool leftEdited(const Project& song) const override { return saveMarked_ && projectMark(song) != undo_.beside.mark; }
     bool songMayWait() const override { return !takeHas() && !show_.on; }
     void songStops() override { stop(); }
     void songLeaves() override;
-    void songLoaded() override;
-    void songLanded() override;
+    void songLoaded(bool asLeft) override;
+    void songLanded(bool asLeft) override;
     void songTurnedBack() override;
     void otherSong();
     SongLoads songs_{*this, *this};
     void saveSlot() override;
-    void copyName(const char* of, Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const override;
     int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
     void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
@@ -702,6 +703,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t oldAt_ = 0;
     bool oldGoesOn_ = false;
     void markSaved() { undo_.beside.mark = projectMark(clean()); saveMarked_ = true; unsaved_ = unsavedDue_ = false; }
+    void markEdited() { undo_.beside.mark = ~undo_.beside.mark; unsaved_ = true; }   // (after markSaved: what the slot holds is not this)
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
     // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).

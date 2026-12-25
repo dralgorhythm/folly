@@ -18,6 +18,9 @@ struct SlotInfo {
     uint8_t usedPatterns;   // Grounds with a step on
     uint8_t songs;          // 0: songs went with the SONG key (L11); kept so the PROJECT list's layout holds until X05 redraws it
     uint16_t bpm;
+    uint32_t save = 0;      // which save it is: another one, of this song or any other, has another number
+    bool left = false;      // the card has the song as it was left, too (keepLeft)
+    bool other = false;     // an empty slot all the same not free: files of another firmware's are in it
 };
 
 constexpr int kCardSlots = 30;
@@ -26,7 +29,11 @@ constexpr int kCardSlots = 30;
 struct WorkPlace {
     int16_t slot = 0;       // Ui::loadedSlot
     bool edited = false;    // work no slot has
+    bool nudged = false;    // ... of a tape of the firmware's own with no note of the player's in it (app/NotesMark.h): not worth a slot
 };
+
+// How keeping a song on its tape as it was left went (keepLeft). Same: the card had just that already.
+enum class Left : uint8_t { OnItsWay, Kept, Same, Failed };
 
 // How keeping a kit went. Taken: a kit that came with the release or from a computer has the name. Full: the bank holds no more.
 enum class KitKept : uint8_t { Kept, Taken, Full, Failed };
@@ -47,6 +54,14 @@ class CardStore {
     // Nobody hears how it ended: the next STOP keeps the work whatever became of it.
     virtual bool keepsPlaying() { return false; }
     virtual bool keepPlaying(const Project& pj, const WorkPlace& at) { return false; }
+    // A song of `slot` that another takes the place of, with changes no save holds: beside the slot's own files, never over them, until the slot is saved to.
+    // Stopped or playing, and nobody waits for it: `pj` is copied before this returns, and leftEnds says how it went (`now`: what is left of it is done first).
+    // `fresh`: to the slot itself, which is empty: the song has no tape yet.
+    virtual void keepLeft(int slot, const Project& pj, bool fresh) {}
+    virtual Left leftEnds(bool now) { return Left::Failed; }
+    virtual bool hasLeft(int slot, uint32_t save) { return false; }     // there is one, of that save (SlotInfo::save)
+    virtual const Project* peekLeft(int slot, int& missing) { return nullptr; }   // as peekSlot
+    virtual bool slotHas(int slot, const Project& pj) { return false; }   // what that slot holds is just this song
     virtual Toast cardProblem() { return kNoToast; }   // why the card is not being written to, for the screen (None: it is)
     virtual bool loadFellBack() { return false; }        // the last load's newest save was damaged: this is the one before it
     virtual void loadFactory(int i, Project& pj) { makeFactoryProject(i, pj, kits()); }

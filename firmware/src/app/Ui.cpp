@@ -1687,13 +1687,15 @@ void Ui::otherSong() {
     ensurePage();
     fixPage();
 }
-void Ui::songLanded() {
+void Ui::songLanded(bool asLeft) {
     morph_.clear();
     takeKept_ = takeLost_ = takeSlots_ = 0;
     syncLoaded();
     undo_.beside.ground = 0;
     otherSong();
     markSaved();
+    if (asLeft) markEdited();
+    undo_.beside.notes = undo_.beside.slot < 0 ? notesMark(pj_) : 0;
     songCame();
 }
 void Ui::songTurnedBack() {
@@ -1732,7 +1734,7 @@ void Ui::songLeaves() {
     performersHome(pj_, tp_, engine_);
 }
 
-void Ui::songLoaded() {
+void Ui::songLoaded(bool asLeft) {
     engine_.stopAllSound();
     tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
     tp_.song.loud = tp_.song.set = 0;
@@ -1740,7 +1742,7 @@ void Ui::songLoaded() {
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
     tp_.nextPat = -1;
-    songLanded();
+    songLanded(asLeft);
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 
@@ -1756,16 +1758,16 @@ void Ui::cardNews(Toast why) {
 void Ui::startedOn(const WorkPlace& at) {
     static_assert(kCardSlots <= INT8_MAX, "Beside::slot holds every one");
     const bool row = at.slot >= kDemoRow && at.slot < kCardSlots;   // (the file may be damaged)
-    if (row && at.slot >= 0) cardSlots_.refresh(at.slot);
+    if (row && at.slot >= 0) cardSlots_.look(at.slot);
     undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
     if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
         for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
+    undo_.beside.notes = 0;
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
     keptSlot_ = undo_.beside.slot;
     keptEdited_ = at.edited;
-    unsaved_ = at.edited;
-    if (at.edited) undo_.beside.mark = ~undo_.beside.mark;   // (what the slot holds is not this)
+    if (at.edited) markEdited();
     undo_.start();
     songCame();
 }
@@ -1776,7 +1778,7 @@ void Ui::keepPlaying(uint32_t now) {
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
     if (mark == playMark_) return;
-    if (card_.keepPlaying(song, {(int16_t)undo_.beside.slot, mark != undo_.beside.mark})) {
+    if (card_.keepPlaying(song, {(int16_t)undo_.beside.slot, mark != undo_.beside.mark, songs_.nudged(song)})) {
         playMark_ = mark;
         keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
     }
@@ -1800,11 +1802,12 @@ void Ui::keepWork(uint32_t now) {
     }
     if (!keepDue_ || now - keepAt_ < kKeepMs) return;
     keepDue_ = false;
+    songs_.knowsTape();
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
     const bool is = mark != undo_.beside.mark;
     if (mark == keptMark_ && undo_.beside.slot == keptSlot_ && is == keptEdited_) return;
-    if (card_.keepWork(song, {(int16_t)undo_.beside.slot, is})) {
+    if (card_.keepWork(song, {(int16_t)undo_.beside.slot, is, songs_.nudged(song)})) {
         keptMark_ = playMark_ = mark;
         keptSlot_ = undo_.beside.slot;
         keptEdited_ = is;
@@ -1866,8 +1869,9 @@ void Ui::saveSlot() {
         if (!pick || why != Toast::SlotNotOurs || i >= kCardSlots) { say(why); return; }
         slot_ = i;   // (nobody chose the slot that had something else in it)
     }
-    undo_.beside.slot = i;
     cardSlots_.refresh(i);
+    undo_.beside.slot = i;
+    undo_.beside.tape = cardSlots_.tape(i);
     markSaved();
     undo_.saved(i);
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);
@@ -2113,6 +2117,7 @@ void Ui::undoNow(bool again) {
         }
         oldAt_ = now;
     }
+    if (song) songs_.goes();
     if (song) kitHome();
     if (song) {
         engine_.quiet();
@@ -2170,7 +2175,7 @@ void Ui::undoNow(bool again) {
     ensurePage();
     fixPage();
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
-    if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
+    songs_.onTape();   // an undo can lead to a slot that has since gone
     undo_.settled();
 #if DBOY_FINDS
     finds_.undone(pj_, again);

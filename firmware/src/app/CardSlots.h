@@ -15,7 +15,40 @@ public:
     explicit CardSlots(CardStore& card) : card_(card) {}
 
     // One slot, after a change to it: thirty slots are not read again for that.
-    void refresh(int i) { has_[i] = card_.slotInfo(i, info_[i]); }
+    void refresh(int i) {
+        look(i);
+        info_[i].left = has_[i] && card_.hasLeft(i, info_[i].save);
+    }
+    // ... and not whether it was left with changes, which nobody asks before the first load (a start)
+    void look(int i) {
+        const uint32_t was = info_[i].save;
+        has_[i] = card_.slotInfo(i, info_[i]);
+        if (has_[i] && was && info_[i].save != was) ++other_[i];
+    }
+    // A number for what is in the slot: a song that came from there is not of that tape any more once this has moved without it (Beside::tape). One byte:
+    // the journal keeps only the bytes a gesture changed.
+    uint8_t tape(int i) const { return i >= 0 ? other_[i] : 0; }
+
+    // The first empty one, kCardSlots if none is.
+    int firstFree() {
+        ensureRead();
+        int i = 0;
+        while (i < kCardSlots && (has_[i] || info_[i].other)) ++i;
+        return i;
+    }
+    // `song` is on its way to that empty slot (CardStore::keepLeft): it is of that tape from now on, and refresh(i) says whether it came to it.
+    void takes(int i, const Project& song) {
+        ++other_[i];
+        has_[i] = true;
+        info_[i] = SlotInfo();   // (no save: the next look is not another one's)
+        memcpy(info_[i].name, song.name, sizeof(info_[i].name));
+        info_[i].bpm = song.bpm;
+    }
+    int named(const char* name) {   // the slot of that name, -1: none
+        ensureRead();
+        for (int i = 0; i < kCardSlots; ++i) if (has_[i] && !strcmp(info_[i].name, name)) return i;
+        return -1;
+    }
 
     // Every slot is to be read afresh, by readOne() or by the next query. A picture drawn meanwhile (info() const) has them as they were.
     void readAgain() { next_ = 0; }
@@ -57,11 +90,13 @@ public:
         if (i >= next_) refresh(i);
         return has_[i];
     }
+    bool has(int i) const { return has_[i]; }   // (as last read)
 
 private:
     CardStore& card_;
     SlotInfo info_[kCardSlots];
     bool has_[kCardSlots] = {};
+    uint8_t other_[kCardSlots] = {};
     int next_ = 0;   // the first that was not read yet
 };
 

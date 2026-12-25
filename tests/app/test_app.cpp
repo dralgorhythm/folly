@@ -2874,7 +2874,7 @@ static void testProjectFile() {
     r.okLoad();
     ok(r.pj->bpm == bpm && laneEd(*r.pj, 0, 0).root == root && partEd(*r.pj, 0).pages[PG_FLT1][1] == cut &&
            laneEd(*r.pj, 0, 7).sample() != 3, "OK loads it back: tempo, lanes, sounds, samples");
-    ok(has(r.toast(), "PROJECT 3 LOADED"), "says what was loaded: " + r.toast());
+    ok(has(r.toast(), "PROJECT 3 AS SAVED"), "says what was loaded: " + r.toast());
     r.key(Key::SongK); ok(r.pj->bpm == 77 && laneEd(*r.pj, 0, 0).root == 30, "UNDO undoes the load");
     r.okLoad();
     // UNDO never touches a file: a save over the slot stays saved
@@ -7944,7 +7944,7 @@ static void testExportNear() {
     r.turn(4, 1); ok(r.ui->slot() == 6, "with a song in the last slot no row is passed: " + r.val(4));
 }
 
-// A load tells of the song it leaves when no save holds what changed in it (a name alone is a change)
+// A load keeps what no save holds of the song it leaves, on that song's tape, and tells of it (a name alone is a change)
 static void testLeavesUnsaved() {
     Rig r;
     const auto row = [&](int to) { r.key(Key::File); toRow(*r.ui, to); };
@@ -7959,7 +7959,7 @@ static void testLeavesUnsaved() {
     r.turn(4, rowOfSong("BELL TOWER") - r.ui->slot()); r.key(Key::Ok);
     ok(has(r.toast(), "BELL TOWER LOADED"), "what comes in is told first: " + r.toast());
     const std::string then = second();
-    ok(then == name + " NOT SAVED", "then what was left behind: " + then);
+    ok(then == name + " CHANGES KEPT", "then that the one left behind has its changes: " + then);
     r.key(Key::SongK); second();
     ok(r.pj->name == name, "UNDO brings it back, with its name");
     r.key(Key::File); r.key(Key::Ok);

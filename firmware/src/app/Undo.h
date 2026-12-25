@@ -44,10 +44,12 @@ namespace app {
 struct Beside {
     int16_t loaded[kSounds] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // the preset each sound last loaded in BROWSE (the list's tags)
     uint32_t mark = 0;         // projectMark as last loaded, dealt or saved
+    uint32_t notes = 0;        // notesMark of the firmware's own tape it came from; 0: not looked up yet (SongLoads::wrote)
     int32_t ground = 0;        // the Ground the song was left on (written at a load: the next one starts on its first)
     // Where the song came from; below 0: one of the firmware's own (kDemoRow, kNewRow and on). One byte: the panel writes kNoSlot over it when the slot has
     // gone, and the journal keeps only the bytes a gesture changed, so of a longer number REDO would bring back a part (#1844).
     int8_t slot = kNoSlot;
+    uint8_t tape = 0;          // CardSlots::tape of it then
     static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
 };
 
@@ -209,6 +211,12 @@ public:
         j_.mark(tag_);
     }
     const Project& gone() const { return *gone_; }
+    void spend(int slot) {   // the deletes from `slot` (-1: every one) can no longer be taken back
+        for (int i = 0; i < j_.undos(); ++i) {
+            Tag& t = j_.undoTagAt(i);
+            if (t.kind == Kind::Delete && (slot < 0 || t.slot == slot)) t.kind = Kind::Spent;
+        }
+    }
 
     // The song in memory is about to go for another (nothing is away any more): what a TEMP hold left is a gesture of its own, before the one
     // that takes the song, and the Ground it is left on goes back with it.
@@ -348,13 +356,6 @@ private:
     void take(size_t from, size_t to, bool rest) { owned(from, to, rest ? Look::Rest : Look::Hot); }
     void compare(size_t from, size_t to, bool rest, const uint8_t* as);
     void joins(size_t from, size_t to, const uint8_t* as);   // the last gesture, which it follows from
-
-    void spend(int slot) {   // the deletes from `slot` (-1: every one) can no longer be taken back
-        for (int i = 0; i < j_.undos(); ++i) {
-            Tag& t = j_.undoTagAt(i);
-            if (t.kind == Kind::Delete && (slot < 0 || t.slot == slot)) t.kind = Kind::Spent;
-        }
-    }
 
     Project& pj_;
     Transport& tp_;
