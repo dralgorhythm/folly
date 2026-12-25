@@ -400,7 +400,7 @@ void Instrument::syncParts() {
     const int goal = governor_.level() > level_ ? governor_.level() : level_;
     // most blocks: nothing moved, and nobody asks for a pass
     const uint32_t banksGen = banks_ ? banks_->gen() : 0u;
-    if (!looked_ && !syncAll_ && !slotsMoved_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ && goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_) return;
+    if (!looked_ && !syncAll_ && !slotsMoved_ && !owed_ && fx_.ampHeld() == seenHeld_ && level_ == seenLevel_ && goal == seenGoal_ && banksGen == banksSeen_ && snd::idle(*pj_) == seenIdle_) return;
     if (!looked_ && !syncAll_) res_.still();   // (another reason brings this pass: the values are as they were)
     // the degrade ladder is rebuilt when what it is made of changes; the governor keeps its level (held to the new ladder), so a
     // knob turned under load does not hand the CPU back all at once
@@ -408,26 +408,32 @@ void Instrument::syncParts() {
     snd::setAmpHeld(*pj_, fx_.ampHeld());   // which parts' amps run (the cost of an amp waiting for a slot is nothing)
     const uint8_t heldMoved = snd::ampHeld(*pj_) ^ seenHeld_;
     seenHeld_ = snd::ampHeld(*pj_);
+    // Ten new sounds at once (a song or a kit landed): what each costs is asked by the load control alone, so while it takes nothing they are
+    // priced one a block from the next one on, and the ladder is built after the last
+    const bool rests = !(level_ | goal) && !syncAll_, later = rests && landed_;
+    const uint32_t due = later ? 0u : rests ? owed_ & (0u - owed_) : owed_;   // (the lowest bit, or all)
     for (int i = 0; i < kSounds; ++i) {
         const uint8_t amp = (uint8_t)snd::ampModel(*pj_, i);
         const int16_t trim = sound(i).trim;
         changed[i] = amp != seenAmp_[i] || trim != seenTrim_[i] || ((heldMoved >> i) & 1) || ((moved_ >> i) & 1) || ((slotsMoved_ >> i) & 1);
-        if (!changed[i]) continue;
+        const uint32_t bit = 1u << i;
+        if (!changed[i] && !(due & bit)) continue;
         seenAmp_[i] = amp;
         seenTrim_[i] = trim;
-        const bool whole = syncAll_ || (res_.dirty(i) & ~Resolver::kColourWords);
-        if (whole) desc_[i] = partDesc(*pj_, i, sound(i));
-        else recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
-        if (whole || ((slotsMoved_ >> i) & 1)) {
+        const bool whole = syncAll_ || (due & bit) || (res_.dirty(i) & ~Resolver::kColourWords);
+        if (whole && later) { desc_[i].voices = sound(i).voices; owed_ |= bit; }   // (all that is read of it with nothing taken)
+        else if (whole) { desc_[i] = partDesc(*pj_, i, sound(i)); owed_ &= ~bit; }
+        else if (!(owed_ & bit)) recolourDesc(*pj_, i, sound(i), desc_[i]);   // (a card can move every lane's filter in one block: ten patches not compiled only to cost the same)
+        if (!(owed_ & bit) && (whole || ((slotsMoved_ >> i) & 1))) {
             fx::lane::Units u = fx::lane::unitsOf(fx_.lanes().settings(i), slotOpened_[i]);
             for (int k = 0; k < cap::kLaneFx; ++k) if ((offOf(i) >> k) & 1) u.full[k] = u.lite[k] = 0.0f;
             cost::setSlots(desc_[i], u.full, u.lite, u.last);
         }
-        anyChanged = true;
+        anyChanged |= changed[i];
     }
     const uint8_t fxMask = fxDesc(*pj_).fx;   // the shared effects in use
     bool ladderMoved = false;
-    if (anyChanged || fxMask != seenFx_ || snd::idle(*pj_) != seenIdle_) {
+    if (!owed_ && (due || anyChanged || fxMask != seenFx_ || snd::idle(*pj_) != seenIdle_)) {
         seenFx_ = fxMask;
         seenIdle_ = snd::idle(*pj_);
         uint32_t h = cost::kSignatureSeed;
