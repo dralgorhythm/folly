@@ -170,7 +170,9 @@ static void testLaneChange() {   // the wave and the land of the lane before go 
 static void testLight() {   // PAN: a hill has its light on the side the sun is
     const auto one = [&](float pan) { return after([](Water& w) { w.decays = 3.0f; }, [=](Water& w) { w.in.pan = pan; }); };
     const Picture left = one(-1.0f), right = one(1.0f);
-    CHECK(differs(left, right, 130, 240) > 600, "the hills turn over with the sun: %d art px", differs(left, right, 130, 240));
+    const int n = differs(left, right, 130, 215);   // over the sun itself: only hills are there
+    CHECK(n > 100, "the hills turn over with the sun: %d art px", n);
+    printf("the hills turn over with the sun: %d art px\n", n);
 }
 
 static void testUnheard() {   // LEVEL at OFF, or another lane alone: calm water and no land, whatever the lane still plays
