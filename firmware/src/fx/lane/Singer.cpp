@@ -24,14 +24,14 @@ const ParamDef kDefs[kParams] = {
     {"BREATH", 0, 1000, 150, core::Display::Permille, 0, nullptr},
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{NOTE, CHORD, VOWEL, SAY, OPEN, HOLD, BREATH, WET}};
-constexpr int kFormants = 3, kVowels = 5, kStep = 4;
+constexpr int kFormants = 3, kVowels = 5, kStep = 4, kEars = 2;
 constexpr float kAt[kVowels][kFormants] = {{800, 1150, 2900}, {400, 1700, 2600}, {350, 2200, 3000}, {450, 800, 2830}, {325, 700, 2530}};    // A E I O U: tenor to alto, Hz
 constexpr float kLoud[kVowels][kFormants] = {{1.0f, 0.55f, 0.22f}, {1.0f, 0.35f, 0.25f}, {1.0f, 0.3f, 0.28f}, {1.0f, 0.45f, 0.12f}, {1.0f, 0.3f, 0.08f}};
 struct Formant { float g, loud, a1, a2, a3, s1, s2; };
 struct State {
     float sr, phase[kStrings], inc[kStrings], incTo[kStrings];
     Formant f[kFormants];
-    float vowel, say, open, fall, breath, said, loud, voice, high, bright, last[2];
+    float vowel, say, open, fall, breath, said, loud, voice, high, bright, last[kEars];
     Match match;
     uint32_t noise;
     bool set;
@@ -86,7 +86,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         s.bright += 0.01f * (hi / (top + 0.002f) - s.bright);
         const float dv = (s.loud - s.voice) * (1.0f / (float)kStep);
         for (int j = i; j < i + kStep; j += 2) {
-            float w[2] = {};
+            float w[kEars] = {};
             for (int k = 0; k < kStrings; ++k) {
                 float& ph = s.phase[k];
                 ph += s.inc[k];
