@@ -230,8 +230,8 @@ inline int kindChord(int scale, int degree, int kind, int* iv) {   // iv: kMaxCh
         case CK_SUS4: iv[1] = 5; iv[2] = 7; return kTriad;
         case CK_SEVENTH: return kSeventh;
         case CK_NINTH: easeNinth(iv); return kNinth;
-        case CK_SIXTH: iv[3] = 9; return kSeventh;
-        case CK_ADD9: iv[3] = 14; return kSeventh;
+        case CK_SIXTH: iv[kTriad] = 9; return kSeventh;
+        case CK_ADD9: iv[kTriad] = 14; return kSeventh;
         default: return kTriad;
     }
 }
