@@ -1,8 +1,8 @@
 # SCOPE, the page beside MIX
 
-**Waits for:** K17 (its picture times), then #1206 (by eye; holds nothing)
+**Waits for:** #1206 (by eye; holds nothing)
 
-**So far:** seen on the host and in films at the board's pace. It redraws 121 tiles a picture on average and 193 at most in the screen budget, MIX beside it 185 at most
+**So far:** its picture times pass (log of 2026-12-25: 28.1 ms at most, still or turning, and no block late). Seen on the host and in films at the board's pace. It redraws 121 tiles a picture on average and 193 at most in the screen budget, MIX beside it 185 at most
 
 **What it is:** a lane's last two bars as land over the sea, and its wave held still in the water in front (`gfx/scenes/Scope.cpp`, `gfx/Trace.cpp`). It compares the sound with itself for up to 170 lags a picture, in the main loop and out of SDRAM, so its thinking is as open as its drawing
 
