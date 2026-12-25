@@ -1760,7 +1760,7 @@ int newest(const SlotFile f[2]) {
 }
 
 // Both files of a slot. Of a song as it was left, those made from `save` (0: from the save the slot has now, which is looked up).
-bool lookBoth(int slot, SlotFile f[2], uint32_t save = 0) {
+bool lookBoth(int slot, SlotFile f[2], uint32_t save = 0) {   // count-ok: a slot's two files
     if (slot >= kLeftSlots && !save) {
         if (!lookAt(slot - kLeftSlots, 0, f[0]) || !lookAt(slot - kLeftSlots, 1, f[1])) return false;
         const int now = newest(f);
