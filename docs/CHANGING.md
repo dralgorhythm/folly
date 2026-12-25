@@ -20,13 +20,13 @@ Then edit, build, and run the test in the row. An edit to one `.cpp` builds in s
 | What a knob on a page does | the page's `bindings()` in `app/modes/`. A setting several pages turn is a row of `kBindDescs` (`app/Bindings.cpp`) and `BD` (`app/Binding.h`) | `controls`, `panel_modes`, then `screens_golden` |
 | Add a page | one row of `FOLLY_MODES`; its comment says the rest | `views`, `keymap` |
 | An engine's knob | its enum in `engines/<Engine>.h`; a row of `kParamDefs` and a place on a `PageDef` in the `.cpp`. Append: files store the index, and `tests/core/ids/<engine>.ids` lists them | `engines_test_<engine>`, `param_ids`, `tools/engine_presets.py check` |
-| Add an engine, a World or an effect a lane can hold | an id in `core/Id.h` (which one: "Numbers", below), a file, a row in the folder's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`): the `add-a-kernel` skill has the rules and the tests it carries | `units` (it names what a new engine or World still lacks), its own test in `tests/engines`, `tests/worlds` or `tests/fx/lane_fx.cpp`, `core_id_lists` |
+| Add an engine, a World or an effect a lane can hold | an id in `core/Id.h` (which one: "Numbers", below), a file, a row in the folder's `Registry.cpp` (effects: `kEffects` in `fx/lane/LaneFx.cpp`): the `add-a-kernel` skill has the rules and the tests it carries. Its place on the screen is a second row, by its id, in a second table: an engine's in `gfx/scenes/Scenes.cpp`, an effect's in `kPlaces` (`gfx/pages/SlotPage.cpp`); a World's is the `face` in its own row. Without one it plays all the same: an effect's page shows the empty place, an engine's pages their knobs and no scene. An engine that plays samples is also named in `playsSample()` (`core/Id.h`), which the model reads because it links no registry | `units` (it names what a new engine or World still lacks), its own test in `tests/engines`, `tests/worlds` or `tests/fx/lane_fx.cpp`, `core_id_lists`; `grain_samples` (it fails while `playsSample()` and the engines' rows disagree) |
 | A picture that is no unit (a place, an effect's scene) | a number in `core/PictureId.h`: on main above every id there and in `core/Id.h`, in a build of your own one of the kept ones ("Numbers", below); its file in `tests/board/backdrops` by the same name, and a row in `web/src/PictureNames.h` | `core_id_lists` |
 | A World's preset | its enum in `worlds/<World>.h`, a `kPreset` row in the `.cpp`, inside the bounds in `tests/worlds/<World>Bounds.h` | `worlds_test_<world>` |
 | Add a model to a shared effect (SHIFT + FX: DELAY, REVERB, CHORUS) | a row at the end of its list in `fx/FxModels.h`, its enum and code in `fx/Fx<Effect>.*`, its drawing in `gfx/pages/FxScene.cpp` | the build stops at each place still missing one; `fx_models` |
 | A factory preset | `content/engines/presets.json` (its number: "Numbers", below), then `python3 tools/engine_presets.py gen` | `tools/engine_presets.py check` (an `E4` line gives its loudness and the one its role wants) |
 | A card | `content/deck/cards.json`, then `python3 tools/deck.py gen` | `tools/deck.py check` |
-| Add a Starter | `docs/SONGWRITING.md` first. Then a card with a `brief` at the end of `content/deck/cards.json` (the header of `tools/starters.py` explains every field), the starter count in its `suits`, `cap::kStarters`; then `tools/deck.py gen` and `tools/starters.py gen` | `tools/starters.py check`, `starters` (it breaks, builds and peaks), then `screens_golden` for the list on PROJECTS |
+| Add a Starter | `docs/SONGWRITING.md` first. Then a card with a `brief` at the end of `content/deck/cards.json` (the header of `tools/starters.py` explains every field); then `tools/deck.py gen` and `tools/starters.py gen`, which also writes how many there are (`cap::kStarters`): the card is the one thing written by hand | `tools/starters.py check`, `starters` (it breaks, builds and peaks), then `screens_golden` for the list on PROJECTS |
 | A kit for the card | how it plays: `docs/SONGWRITING.md`. `content/kits/card.json`, then `tools/card_kits.py trim` | `tools/card_kits.py check` |
 | A sample pack | `content/packs/<NAME>/src/samples.json`, then `tools/sample_pack.py build content/packs/<NAME>`; a row in `THIRD_PARTY_NOTICES.md` | `tools/sample_pack.py check` |
 | Add a saved setting | below | `project_file_v10` |
@@ -55,7 +55,7 @@ main's number, and a song saved with the old one does not follow: there is no ta
 
 - 1000 to 1999 and 21000 to 21999 are no unit's: a scene's figures are the picture file numbered its unit + 1000 (`gfx/Cast.h`).
 - A card or a Starter of your own goes after main's in `cards.json`, in any order among your own. Its key (`M31`) is not stored anywhere and changes when main gives it a number.
-  A Starter needs the rest of its row too ("Add a Starter", above: `cap::kStarters`, its phrases). When you merge main in and it brought new cards, they land after yours: move yours
+  A Starter needs the rest of its row too ("Add a Starter", above: its phrases, and `tools/starters.py gen`). When you merge main in and it brought new cards, they land after yours: move yours
   back to the end and give them the next free keys.
 - Lists stored by position have none either: the enums and tables named in `tests/core/check_ids.py` (a lane's source, a scale, a loop's length ...), and the knobs of an engine that is main's (`tests/core/ids`). A new entry goes at the end of its list, and comes to main first: `core_id_lists` refuses one put in the middle, and a row of main's that changed.
 
@@ -72,7 +72,7 @@ main's number, and a song saved with the old one does not follow: there is no ta
 | Flash | the floor and the growth a pull request may add (LEDGER, "Regions"). For scale, linked on 2026-12-22: an engine 6 to 11 KB (PRISM 36), a World 3 to 8, an engine's scene 3 to 6 | the FLASH line of `arm_check.py` |
 | Fast memory | `cap::kVoiceBytes` a voice, `cap::kPatchBytes` a sound, `cap::kWorldBytes` a World (`core/Capacity.h`) | the unit's own test fails over it |
 | Screen | the view's row in LEDGER, "Screens", in tiles a frame while playing | `run_tests.py tests/build -R screen_budget` |
-| Places | `cap::kStarters` is always the number there are: raise it by one with each Starter. Every page key has its pages, three faces at most by preference (`cap::kFacesPerKey`) | the build, `views`, `keymap` |
+| Places | `cap::kStarters` is always the number there are: `tools/starters.py gen` writes it. Every page key has its pages, three faces at most by preference (`cap::kFacesPerKey`) | the build, `views`, `keymap` |
 
 Over a limit, make it cheaper first. Raising one takes the reason in the pull request, and a kernel ceiling is the integrator's to raise.
 
