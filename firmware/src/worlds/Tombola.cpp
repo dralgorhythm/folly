@@ -297,7 +297,6 @@ int balls(uint8_t b) { return 1 + b * kMaxBalls / 128; }
 int32_t ballRadius(int i) { return kRadii[i & (kMaxBalls - 1)]; }
 uint8_t edgeValue(int e) { return (uint8_t)((e < 0 ? 0 : e >= kEdges ? kEdges - 1 : e) * 127 / (kEdges - 1)); }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // TombolaFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TombolaFace.cpp too (the WORLD page)
 
 // What the hand steps through (World.h KnobStop).
@@ -329,7 +328,7 @@ const WorldDesc kDesc = {
     {"TERRA", "WOAD", "OCHRE", "SAGE", "PLUM", "ROSE", "SLATE", "CREAM"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets, Ear::Listens, 0, stop,
 };
 

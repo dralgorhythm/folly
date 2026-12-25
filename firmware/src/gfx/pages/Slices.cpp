@@ -11,7 +11,7 @@
 namespace gfx::page {
 namespace {
 
-constexpr int kLeft = 30, kWide = kWidth - 2 * kLeft, kRow = kMainTop + kMainH / 2 + 8, kTopY = kMainTop + 34, kTall = 290;
+constexpr int kStep = scenes::kPx, kLeft = 30, kWide = kWidth - 2 * kLeft, kRow = (kMainTop + kMainH / 2 + 8) / kStep * kStep, kTopY = kMainTop + 81, kTall = 207;   // (the row of them, and the water they lie in)
 constexpr uint32_t kCut = 0xe2a44c, kMutedC = 0x5a5044, kAsleep = 0x6a6058;
 
 // What is a step in the sound and glides here: how much of its place a piece fills (BEATS, FIT), and how brightly each is lit and how far it has turned round
@@ -26,6 +26,7 @@ uint8_t toward(uint8_t at, float to, float share) {
     const float d = to * 255.0f - (float)at, step = d * share;
     return (uint8_t)(fabsf(d) < 2.0f || share >= 1.0f ? to * 255.0f : (float)at + (fabsf(step) < 1.0f ? (d < 0.0f ? -1.0f : 1.0f) : step));
 }
+int onGrid(float x) { return scenes::nearest(x / (float)kStep) * kStep; }
 float inUnit(float x) { return x < 0.0f ? 0.0f : x > 1.0f ? 1.0f : x; }
 
 }  // namespace
@@ -45,33 +46,28 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     const int struck = off || !f.tp.playing ? -1 : f.hitSlice & 0x7f, held = edit ? clampi(ui.sliceSel(), 0, m.count - 1) : pg[SLC_SLICE] > 0 && !off ? (pg[SLC_SLICE] - 1) % m.count : -1;
     const bool flipped = f.hitSlice & 0x80;
     const float random = off ? 0.0f : (float)pg[SLC_RANDOM] / 127.0f, turned = off ? 0.0f : (float)pg[SLC_REVRND] / 127.0f, lit = f.moves.heard;
+    harbour(cv);
     int16_t *const los = gColumns.a, *const his = gColumns.b;
     memset(gColumns.pick, 0, (size_t)kWide);
     const uint32_t n = smp.length;
-    const auto reach = [&](uint32_t from, uint32_t to16, int& lo, int& hi) {   // the lowest and highest of a stretch
-        const uint32_t step = (to16 - from) / 8 > 1 ? (to16 - from) / 8 : 1;
-        for (uint32_t i = from; i < to16 && i < n; i += step) { const int v = smp.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
-    };
     float at = 0.0f;   // SYNC: where in the loop the song is, 0 to 1
     bool rides = false, back = false;
     if (f.tp.playing && f.tp.gstep >= 0) {
         const int steps = beats * 4;
         uint32_t step = (uint32_t)f.tp.gstep;
         float part = (float)f.tp.stepPart / 256.0f;
-#if DBOY_RIDE
         const uint32_t asked = rideAsked(ui.lane(), f.tp.rideAway);
         rides = rideOf(ui.lane()) != 0 && pg[SLC_MODE] == SLICE_SYNC;
         back = asked & worlds::kRideBack;
         step = riddenPlace(step, asked & worlds::kRideStep, (uint32_t)steps);
         if (asked & worlds::kRideTwice) part = fmodf(part, 0.5f);
         if (back) part = 1.0f - part;
-#endif
         at = ((float)(step % (uint32_t)steps) + part) / (float)steps;
     }
     const int hop = m.count % 5 ? 5 : 7;   // RND REV turns them round in an order that skips about
     for (int k = 0; k < m.count; ++k) {
         const uint32_t s0 = m.s[k].start, s1 = k + 1 < m.count ? m.s[k + 1].start : n;
-        const int xa = (int)((float)s0 / (float)n * kWide), xb = k + 1 < m.count ? (int)((float)s1 / (float)n * kWide) : kWide, wide = xb - xa;
+        const int xa = onGrid((float)s0 / (float)n * kWide), xb = k + 1 < m.count ? onGrid((float)s1 / (float)n * kWide) : kWide, wide = xb - xa;
         if (wide < 1 || s1 <= s0) continue;
         const bool on = k == struck;
         const float turnedRound = !off && m.s[k].flags & SLICE_REVERSE ? 1.0f : 0.0f, quick = exp2f((float)m.s[k].pitch / 12.0f), fills = off ? 1.0f : g.fills / quick;   // SLICE EDIT's REVERSE and PITCH: higher is over sooner
@@ -83,20 +79,20 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         const float loose = (0.65f * random + 0.35f * sqrtf(random)) * (1.0f - 0.8f * glow) * (26.0f + 0.18f * (float)(k * 98 & 255)) * (k % 2 ? -1.0f : 1.0f) + 4.0f * lit * scenes::swaying(f.moves.runMs, 2200, 0.9f * (float)k);
         const int mid = kRow + scenes::nearest(loose);
         const float amp = (108.0f + 26.0f * glow) / 32767.0f * (off ? 1.0f : 0.15f + 0.85f * (float)m.s[k].level / 127.0f);
-        const float per = (float)(s1 - s0) / ((float)wide * fills);
-        const int seen = fills < 1.0f ? (int)((float)wide * fills + 0.5f) : wide;
-        for (int x = 0; x < seen; ++x) {
+        const float per = (float)(s1 - s0) * (float)kStep / ((float)wide * fills);   // a column
+        const int seen = onGrid(fills < 1.0f ? (float)wide * fills : (float)wide), cols = seen / kStep;
+        for (int x = 0; x < cols; ++x) {
             int lo = 0, hi = 0, lo2 = 0, hi2 = 0;
             const uint32_t a = s0 + (uint32_t)((float)x * per), b = s0 + (uint32_t)((float)(x + 1) * per) + 1;
-            if (way < 1.0f) reach(a, b, lo, hi);
-            if (way > 0.0f) reach(s1 - (b - s0) + 1 > s0 ? s1 - (b - s0) + 1 : s0, s1 - (a - s0), lo2, hi2);
+            if (way < 1.0f) stretch(smp.data, a, b, n, lo, hi);
+            if (way > 0.0f) stretch(smp.data, s1 - (b - s0) + 1 > s0 ? s1 - (b - s0) + 1 : s0, s1 - (a - s0), n, lo2, hi2);
             const float l = (float)lo + (float)(lo2 - lo) * way, h = (float)hi + (float)(hi2 - hi) * way;
-            los[x] = (int16_t)(mid - scenes::nearest(h * amp));
-            his[x] = (int16_t)(mid - scenes::nearest(l * amp) + 1);
+            los[x] = (int16_t)(mid - scenes::nearest(h * amp) - kStep);
+            his[x] = (int16_t)(mid - scenes::nearest(l * amp));
         }
         const uint32_t own = off || m.s[k].flags & SLICE_MUTED ? kAsleep : held >= 0 && k != held && !on ? mix(kAsleep, acc, 150) : acc;
         if (glow > 0.0f || k == held) cv.fill(kLeft + xa, kTopY, wide, kTall, acc, scenes::nearest(70.0f * glow) + (k == held ? 26 : 0));
-        cv.columns(kLeft + xa, los, his, gColumns.pick, seen > 1 ? seen - (seen > 6) : 1, mix(kWhite, own, scenes::nearest(170.0f * glow)), own);
+        reflect(cv, kLeft + xa, mid, los, his, gColumns.pick, cols, mix(kWhite, own, scenes::nearest(170.0f * glow)), own);
         if (on && lit > 0.0f) {   // the light goes over it as the ear does
             float p = (float)f.hitAgeMs * 0.001f * rate * quick * (pitched ? speed : 1.0f) / (float)(s1 - s0);
             const float here = (at * (float)n - (float)s0) / (float)(s1 - s0);
@@ -108,10 +104,10 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     const bool soon = grid && m.count != grid;   // GRID's lines are there at once, the cuts when they are made
     const int count = soon ? grid : m.count;
     for (int k = 0; k < count; ++k) {
-        const auto place = [&](int i) { return i >= count ? kLeft + kWide : kLeft + (soon ? i * kWide / grid : (int)((float)m.s[i].start / (float)n * kWide)); };
+        const auto place = [&](int i) { return i >= count ? kLeft + kWide : kLeft + (soon ? i * kWide / grid : onGrid((float)m.s[i].start / (float)n * kWide)); };
         const int x = place(k);
         const bool on = edit && k == held;
-        cv.fill(x, kTopY, on ? 2 : 1, kTall, !soon && m.s[k].flags & SLICE_MUTED ? kMutedC : kCut, on ? 255 : off ? 60 : 170);
+        cv.fill(x, kTopY, on ? 2 * kStep : kStep, kTall, !soon && m.s[k].flags & SLICE_MUTED ? kMutedC : kCut, on ? 255 : off ? 45 : 90);
         Str<8> no;
         no.num(k + 1);
         if (on || (!off && count <= 16 && x + 6 + Canvas::measure(F::kDisplay600_16, no.c_str()) <= place(k + 1))) {   // (a slice too thin for its number has none)
@@ -123,9 +119,9 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         cv.fill(kLeft + scenes::nearest(at * (float)kWide) - 7, kTopY + kTall - 13, 14, 14, kCut, 255, 7);
     }
     if (!grid && !off && !edit) {   // SENS: what reaches over the two lines is cut at
-        const int far = 137 - pg[SLC_SENS], seen = f.active == SLC_SENS ? 190 : 50;
-        cv.fill(kLeft, kRow - far, kWide, 2, kWhite, seen);
-        cv.fill(kLeft, kRow + far, kWide, 2, kWhite, seen);
+        const int far = 137 - pg[SLC_SENS];
+        const bool turns = f.active == SLC_SENS;   // else only where it stands, beside them
+        for (const int y : {kRow - far, kRow + far}) cv.fill(0, y, turns ? kLeft + kWide : kLeft - kStep, kStep, kWhite, turns ? 190 : 130);
     }
     Text t;
     t.add(smp.name).add("   ").num(m.count).add(" SLICES   ").num(beats).add(beats == 1 ? " BEAT = " : " BEATS = ").fixed(beats * 60.0 / secs, 1).add(" BPM");

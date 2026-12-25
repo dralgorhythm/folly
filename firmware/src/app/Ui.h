@@ -172,12 +172,10 @@ class Ui : public Panel, public ViewSource {
     const WorldMode& worldPage() const { return worldMode_; }
     gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
-#if DBOY_RIDE
     uint8_t worldLoud(int slot) const override;
     int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
     bool handLights(uint16_t& keys) const;   // the lights it gives them. False: the keys are not its own now
     bool plays() const override { return tp_.playing; }
-#endif
     bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
@@ -221,6 +219,8 @@ class Ui : public Panel, public ViewSource {
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
+    static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
+    uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }   // since the table's card there was put there; no more once it lies
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's HAND face is on screen: the lane keys are the hand's cards
     bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // SONG or CHANGES: the same page (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
@@ -376,6 +376,8 @@ class Ui : public Panel, public ViewSource {
     MoverTrail moverTrail_;
     bool handOn() const;   // a knob was turned a moment ago: what it moved is there at once
     mutable Chase chase_;
+    uint32_t laidAt_[kTableSlots] = {};       // when the table's card in each slot last became another
+    uint16_t table_[kTableSlots] = {};
     mutable SongRoll roll_;   // where the song page has its roll (moved on as it is drawn)
     gfx::MoveClock moves_;   // UiFrameState::moves
     uint32_t mixHitAt_ = 0;  // ... the last hit of any lane it went by
@@ -506,6 +508,7 @@ class Ui : public Panel, public ViewSource {
     void saysLoaded(bool fellBack, int missing, int reset, int lost);    // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void songWhole() { if (tp_.song.settled != tp_.song.landed) songTick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
     SongNeed songNeeds(const Project& next, int ground, bool row) const;
     void songStages();
     void saysUnread(int slot);   // why that slot could not be read
@@ -712,12 +715,10 @@ class Ui : public Panel, public ViewSource {
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
     void noteKey(int key);
-#if DBOY_RIDE
     void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
     void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }
     uint16_t pageKeys_ = 0;              // the lane keys that went down on a page of steps or lanes, and are not up yet
     int8_t handSlot_ = -1;               // whose they are now
-#endif
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
     uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up

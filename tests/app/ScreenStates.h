@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <initializer_list>
@@ -59,7 +61,7 @@ inline std::string lowered(std::string s) {
 }
 
 // The backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the worlds' and the engines' scenes draw
-// over them. frames.txt lists them, each named as its world or engine is, so a new one is a file and a line there. A build with a staged page has its
+// over them. Each is named as its world or engine is, so a new one is only a file there. A build with a staged page has its
 // pictures too (content/art), as its card does.
 inline const gfx::BackdropShelf& testBackdrops() {
     static gfx::BackdropShelf shelf;
@@ -77,15 +79,16 @@ inline const gfx::BackdropShelf& testBackdrops() {
         shelf.world[shelf.count++] = id;
         return true;
     };
-    std::ifstream list(dir + "frames.txt");
-    for (std::string file_, hash; list >> file_ >> hash;) {
-        add(dir + file_ + ".nbd", pictureNamed(file_));
-    }
+    std::vector<std::string> names;
+    for (const auto& f : std::filesystem::directory_iterator(dir))
+        if (f.path().extension() == ".nbd") names.push_back(f.path().stem().string());
+    std::sort(names.begin(), names.end());   // (a folder's own order differs from machine to machine)
+    for (const std::string& name : names) add(dir + name + ".nbd", pictureNamed(name));
     struct Staged { const char* name; bool on, cast = true; };
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS},
-        {"switchyard", DBOY_RIDE}, {"lamproom", DBOY_LAMP, false}, {"foldcliff", DBOY_CREASE, false}, {"house", DBOY_HOUSE, false},
+        {"lamproom", DBOY_LAMP, false}, {"chapel", DBOY_SINGER}, {"foldcliff", DBOY_CREASE, false}, {"house", DBOY_HOUSE, false},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -830,6 +833,7 @@ inline const ScreenStateList& screenStates() {
         {"world_tombola", [](Rig& r) { r.starter("S07", 2, 8 * 375); }},
         {"world_traffic", [](Rig& r) { r.starter("S08", 1, 8 * 375); }},
         // choosing (B10): over the scene playing; a slot's first world on a lane of steps, which three bars will give it; one that hears a lane
+        {"world_switchyard", [](Rig& r) { r.starter("S33", 0, 18 * 375); }},   // DEPOT CAT, its drums aboard: two trams have swapped doors
         {"world_owls", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.play(5 * 375); }},   // your two beats said, theirs begun
         {"world_owls_asleep", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kAwake] = 0; r.ui->layerDown(7); r.ui->layerUp(7); r.play(5 * 375); }},   // LITTLE's lane: the title says what wakes it
         {"world_owls_cut", [](Rig& r) { owlsAt(r, worlds::owls::kFirstAnswer); r.pj->grounds[0].worlds[0].knobs[worlds::owls::kTurn] = 127; r.pj->grounds[0].worlds[0].cycle = 1; r.play(5 * 375); }},   // CYCLE ends before their turn

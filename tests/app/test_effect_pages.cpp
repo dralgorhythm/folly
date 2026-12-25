@@ -1,6 +1,6 @@
 // BAD LINE, ICE and CHORUS's COMB on their pages: each has its place, every knob of it moves the place while the song plays
 // and while it stands still, and what BAD LINE does to a band is seen, whether the sound says it or the page works it out.
-// LAMP and CREASE are held to it too in a build that has them (staged).
+// LAMP, SINGER and CREASE are held to it too in a build that has them (staged).
 // test_effect_scenes.cpp picks at the places themselves. `effect_pages_test DIR` leaves a picture of each there.
 #include "ScreenStates.h"
 
@@ -10,17 +10,17 @@ int fails = 0;
 #define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
 
 using Shot = std::vector<uint16_t>;
-Shot shot(Rig& r) {
+Shot shot(Rig& r, int at = 29) {   // that many pictures on
     static uint8_t arena[gfx::kFrameArenaBytes];
     Shot px((size_t)gfx::kWidth * gfx::kHeight);
-    for (int i = 0; i < 30; ++i) {   // a second on, and what glides is there
+    for (int i = 0; i <= at; ++i) {   // a second, and what glides is there
         r.sv.now += 33;
         r.ui->tick();
         gfx::Canvas cv(arena, sizeof(arena));
         r.ui->settle();
         gfx::drawScreen(cv, *r.ui);
         CHECK(!cv.overflowed(), "the page fits its list");
-        if (i == 29) for (int y = 0; y < gfx::kHeight; y += 20) cv.raster(&px[(size_t)y * gfx::kWidth], y, 20);
+        if (i == at) for (int y = 0; y < gfx::kHeight; y += 20) cv.raster(&px[(size_t)y * gfx::kWidth], y, 20);
     }
     return px;
 }
@@ -38,8 +38,8 @@ Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.
     r.key(Key::ModK);
     r.tp.playing = playing;
     r.sv.laneNow[0] = playing ? 0.5f : 0.0f;
-    if (knob >= 0) r.key(Key::Spare), r.ui->turn(knob, to > 0 ? -1 : 1);
-    return shot(r);
+    if (knob >= 0) r.ui->turn(knob, to > 0 ? -1 : 1);
+    return shot(r, knob >= 0 ? 15 : 29);   // (a knob's turn shows for 600 ms)
 }
 void write(const std::string& path, const Shot& px) {
     std::ofstream f(path, std::ios::binary);
@@ -55,12 +55,15 @@ int main(int argc, char** argv) {
 #if DBOY_LAMP
         core::unit::LaneLamp,
 #endif
+#if DBOY_SINGER
+        core::unit::LaneSinger,
+#endif
 #if DBOY_CREASE
         core::unit::LaneCrease,
 #endif
     }) {
         const int model = id == core::unit::LaneChorus ? kComb : 0;
-        const bool own = id == core::unit::LaneLamp || id == core::unit::LaneCrease;   // their scenes go by the sound's own levels
+        const bool own = id == core::unit::LaneLamp || id == core::unit::LaneSinger || id == core::unit::LaneCrease;   // their scenes go by the sound's own levels
         const auto levelAt = [&](bool playing) { return own && playing ? 0.3f : 0.0f; };
         const fx::lane::EffectDesc* const d = fx::lane::find(id);
         CHECK(d, "effect %d is in this build", (int)id);
@@ -70,7 +73,7 @@ int main(int argc, char** argv) {
                 const int at = d->pages[model][k];
                 if (at == fx::lane::kNoValue) continue;
                 const std::string knob = d->params[at].name;
-                if (own && playing && (knob == "TIME" || knob == "UNFOLD")) continue;   // the sound itself says what these do; with none, a knob that turns shows how it would be
+                if (own && playing && (knob == "TIME" || knob == "UNFOLD" || knob == "VOWEL" || knob == "SAY" || knob == "HOLD")) continue;   // the sound itself says what these do; with none, a knob that turns shows how it would be
                 const int moved = differ(page(id, at, d->params[at].lo, playing, levelAt(playing), model, own ? k : -1), page(id, at, d->params[at].hi, playing, levelAt(playing), model, own ? k : -1));
                 CHECK(moved > kSeen, "%s %s, %s: from end to end %d art pixels", d->name, d->params[at].name, playing ? "playing" : "standing still", moved);
             }

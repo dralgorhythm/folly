@@ -18,7 +18,7 @@
 //     (state, knobs, tick, heard), so CYCLE loops exactly whenever its input loops. Noise is drawn
 //     from rnd(seed, ...) by tick (core/Random.h), never from a stream.
 //  5. A world never sees samples, seconds, BPM, Project, Energy or another world's state.
-//  6. draw() reads a copy the host published, never live state, and clamps every index it derives.
+//  6. face() reads a copy the host published, never live state, and clamps every index it derives.
 //  7. A world that rolls keeps one channel's hits at least kMinHitGap apart: the host passes at most
 //     cap::kHitsPerChannelPerStep a step and drops the rest.
 //
@@ -40,7 +40,7 @@
 // What a row may add for its page (WorldDesc, null or 0 where a world has no use for it): `stop`, the settings of a knob; `glides`, which of
 // those a face sees move between two settings; `why`, the reason a channel is silent, held by its test to be true of every setting.
 //
-// RIDE (additive, staged as DBOY_RIDE). A lane that rides a world reads its own steps in the order the world's `ride` gives: what a step holds
+// RIDE (additive). A lane that rides a world reads its own steps in the order the world's `ride` gives: what a step holds
 // (on or off, note, velocity, gate, locks, slice) comes from the step named; conditions, chance, a card's mask and chords stay the clock's.
 //  a. `ride` is pure and integer, proposes no hits, and is called from the audio interrupt with in.heard null.
 //  b. It is asked for a step before the tick that starts it has run, and a step ahead of that: whatever decides step s is in the state by the
@@ -51,7 +51,7 @@
 //  e. The host may ask again on a line that has begun (a key that came a little late): what it answers then is played again from there, once a
 //     line, where the step or its direction (kRideStep, kRideBack) is another. How often it plays, or how long a piece is, waits for the next line.
 //
-// HANDS (additive, staged as DBOY_RIDE): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
+// HANDS (additive): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
 // What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
 #pragma once
 #include <stdint.h>
@@ -82,7 +82,6 @@ struct WorldHit {
     uint8_t rank;      // 0 .. cap::kRanks-1
 };
 
-#if DBOY_RIDE
 // The lane keys a hand holds. A change of them counts from a step line: the next, or the one just gone when it is hardly over (the host says which).
 struct Hand {
     static constexpr int  kKeys = 8;         // the lane keys that can be held
@@ -93,7 +92,6 @@ struct Hand {
     int key(int i) const { return (int)(keys >> 4 * i & 15) - 1; }
     int count() const { int n = 0; while (n < kKeys && keys >> 4 * n & 15) ++n; return n; }
 };
-#endif
 
 struct WorldIn {
     Tick            tick;       // world time: the transport tick plus the slot's lead (bar-aligned: tick % kTicksPerBar == 0 on a bar line)
@@ -103,10 +101,8 @@ struct WorldIn {
     const WorldHit* heard;      // the input bus: this tick's hits of the followed lane, in world time (null if none)
     uint8_t         nHeard;
     bool            shyMischief = false;   // MISCHIEF as it was before 2026-12-22, for a song saved then: a world that made its own bolder keeps the old one (C2, additive)
-#if DBOY_RIDE
     const Hand*     hand = nullptr;        // what is held on its page, null: nothing
     uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each (tick() alone is told)
-#endif
 };
 
 struct WorldOut {
@@ -137,12 +133,10 @@ struct FaceIn {
     const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
     uint32_t       hears;                     // the colour of the lane it hears, 0: none
     uint16_t       rest = 0;                  // stopped: the ticks the song would have run since, up to two seconds of them; 0 while it plays. The state is as STOP left it (no slot ticks while stopped): a scene adds this to its ages, and so comes to rest
-#if DBOY_RIDE
     uint8_t        loud = 0;                  // how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
     Tick           now = 0;                   // the last tick in the state copy
     const Hand*    hand = nullptr;            // WorldIn::hand
-#endif
 };
 constexpr uint8_t kNoChannel = 0xFF;
 constexpr int kRestTicks = kTicksPerBeat;    // a scene is still when `rest` is this long: Ui.cpp holds that the slowest tempo reaches it
@@ -174,11 +168,8 @@ struct WorldDesc {
     // Called by the host on a bar line (PLAY, a type change, a Ground landing). Knobs as tick() gets them.
     void (*reset)(void* st, uint32_t seed, const uint8_t* knobs);
     void (*tick )(void* st, const WorldIn&, WorldOut&);                            // audio interrupt
-    // Two drawings, two jobs (main loop, on a copy; either may be null):
-    //   draw: the small face, laid out in any `area` it is given: a lane-grid cell, the WORLD page's fallback, the kernel goldens.
-    //   face: the WORLD page's scene, over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like the
-    //         backdrop it sits on: `area` is the full page today and the scene ignores it. Null: the page draws `draw` instead.
-    void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
+    // The WORLD page's scene, required (main loop, on a copy), over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like
+    // the backdrop it sits on: `area` is the full page today and the scene ignores it.
     void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
     // What the WORLD page offers when it is chosen (B10, additive to C2)
     const WorldPreset* preset = nullptr;                // its knobs' defaults are one of them
@@ -190,13 +181,11 @@ struct WorldDesc {
     // Why the channel a player looks at says nothing, in a few words for the page's title, or null: it is silent for a reason the setup holds. Pure
     // (additive to C2). `cycle`: CYCLE in bars, 0 off
     const char* (*why)(const uint8_t* knobs, uint8_t channel, uint8_t cycle) = nullptr;
-#if DBOY_RIDE
     // Which step a lane that RIDES this world reads at the step starting on in.tick (additive to C2; the rules are above). Null: no lane can ride it.
     uint16_t  (*ride)(const void* st, const WorldIn& in) = nullptr;
     // The lights in the lane keys on tick in.tick, a bit each, from a copy of the state. Pure, and of the knobs, the tick and the hand alone: the rest of `in` is empty. Not null also means the lane keys are the world's own while its page is
     // on show and the song plays (HANDS): the page's keys light as `lights` says, and nine dots held gives the lanes back.
     uint16_t  (*lights)(const void* st, const WorldIn& in) = nullptr;
-#endif
 };
 
 // What `ride` answers. 0 is the lane as written: a world needs no place to count from, and one that sends everything home is right in a Ground of any length.
