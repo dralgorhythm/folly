@@ -1005,6 +1005,7 @@ int main(int argc, char** argv) {
                 choir.block(l, r, true);
                 for (int i = 0; b > 1000 && i < kBlock; ++i) out.push_back(l[i] + r[i]);
             }
+            for (size_t i = 0; i < 4; ++i) ok(std::lround(choir.chain.level(0, 6 + (int)i) * 128.0f) == (i < played.size() ? played[i] : 0), "SINGER tells its page the notes played");   // count-ok: as many as a chord has
             float in = 1e9f, not_in = 0.0f;
             for (int m = 45; m < 80; ++m) {   // count-ok: the notes looked at
                 double a = 0, q = 0;
