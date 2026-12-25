@@ -176,7 +176,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.chorus.comb | 3666 | the same on COMB: one line in tune, its FEEDBACK evened to the loudness of what came in |
 | fx.lane.bad_line | 4365 | BAD LINE: eight bands, each lost, stuck or let through a piece at a time, playing with the bar |
 | fx.lane.ice | 4268 | ICE: a row of 88 all-passes at a quarter of the rate, and its echo |
-| fx.lane.lamp | 4871 | LAMP: the high part from the lens and the low from the drum under it, both turning, SPEED on its way |
+| fx.lane.lamp | 5103 | LAMP: the high part from the lens and the low from the drum under it, both turning, SPEED on its way |
 | fx.lane.crease | 6307 | CREASE: the folds, each note unfolding them, and its loudness kept |
 | fx.lane.crease.half | 7245 | the same on HALF, an octave down |
 | fx.lane.singer | 8075 | SINGER: the lane and four voices through three formants, at half the rate |
