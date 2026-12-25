@@ -12,7 +12,7 @@ Turning SENS or GRID cuts the sample again, a moment after the knob stops. UNDO 
 
 ## Playing
 
-**STEP.** A step plays the slice of its place in the lane: step 3 plays slice 3, so the rhythm picks where the loop is chopped. On STEP's SAMPLES face STEP SLICE locks a slice. A step can lock RANDOM and RND REV too, and every other sampler knob: pitch, filter, level, reverse.
+**STEP.** A step plays the slice of its place in the lane: step 3 plays slice 3, so the rhythm picks where the loop is chopped. STEP SLICE, on STEP's NOTES, gives a step a slice of its own; so do + and − with the step held, four slices at a time. A step can lock RANDOM and RND REV too, and every other sampler knob: pitch, filter, level, reverse.
 
 **SYNC.** The loop runs on the song's clock whatever the lane's rhythm. Each slice falls at its own place in the beats, so the feel stays at any tempo, and swing bends the steps it falls in. The lane's steps still work as an overlay: a step's locks reach the slices it holds, STEP SLICE replaces them, and PROB can drop them. STOP and MUTE end it.
 
