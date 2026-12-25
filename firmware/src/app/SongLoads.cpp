@@ -5,17 +5,18 @@
 #include "app/ProjectFile.h"
 #include "app/Row.h"
 #include "app/Toasts.h"
+#include "core/Cold.h"
 
 namespace app {
 
 SongLoads::SongLoads(Panel& panel, SongHost& host)
-    : p(panel), host_(host), pj_(panel.project()), tp_(panel.transport()), card_(panel.card()), engine_(panel.engine()), cardSlots_(panel.cardSlots()),
-      undo_(panel.undoing()), toasts_(panel.toasts()) {}
+    : p(panel), host_(host), pj_(panel.project()), tp_(panel.transport()), card_(panel.card()), engine_(panel.engine()),
+      undo_(panel.undoing()) {}
 
 void SongLoads::load() {
     const int i = p.slot_;
     SlotInfo si;
-    if (i >= 0 && !cardSlots_.info(i, si)) {
+    if (i >= 0 && !p.cardSlots().info(i, si)) {
         p.say(Toast::SlotEmpty, i + 1);
         return;
     }
@@ -53,7 +54,7 @@ void SongLoads::saysUnread(int slot) {
     else p.say(Toast::SlotUnreadable, slot + 1);
 }
 // What UNDO calls a song load: the slot's number, or the name of one of the firmware's own (slot under 0).
-static const char* loadLabel(Str<40>& lab, int slot, const char* name) {
+DBOY_COLD static const char* loadLabel(Str<40>& lab, int slot, const char* name) {
     if (slot < 0) lab.add("LOAD OF ").add(name);
     else lab.add("LOAD OF SLOT ").num(slot + 1);
     return lab.c_str();
@@ -71,9 +72,9 @@ void SongLoads::says(bool fellBack, int missing, int reset, int lost) {
     else if (missing) p.say(Toast::SamplesMissing, missing);
     else if (reset) p.say(converted, lost ? lost : reset);
     else p.say(Toast::Loaded, pj_.name);
-    if (reset && (fellBack || missing)) toasts_.then({converted, lost ? lost : reset});
-    else if (left_.size()) toasts_.then({Toast::SongNotSaved, 0, 0, left_.c_str()});
-    if (const char* kit = kitMissing()) toasts_.then({Toast::SlotKitMissing, 0, 0, kit});
+    if (reset && (fellBack || missing)) p.toasts().then({converted, lost ? lost : reset});
+    else if (left_.size()) p.toasts().then({Toast::SongNotSaved, 0, 0, left_.c_str()});
+    if (const char* kit = kitMissing()) p.toasts().then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
 // ---- a song chosen while another plays (app/SongSwap.h). Not while a take is being recorded or a song is made by playing it (those stop
@@ -255,7 +256,7 @@ void SongLoads::cameBack(const Next& n) {
     otherIsOld_ = again;
     host_.songTurnedBack();
     engine_.wavesChanged();
-    if (undo_.beside.slot >= 0 && !cardSlots_.has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;
+    if (undo_.beside.slot >= 0 && !p.cardSlots().has((int)undo_.beside.slot)) undo_.beside.slot = kNoSlot;
     undo_.settled();
     card_.songLanded();
     p.say(again ? Toast::Redone : Toast::Undone, t.name.c_str());

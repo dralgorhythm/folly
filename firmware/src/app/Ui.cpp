@@ -1713,18 +1713,14 @@ void Ui::songLeaves() {
 }
 
 void Ui::songLoaded() {
-    syncLoaded();
     engine_.stopAllSound();
     tp_.song.match = 0;   // (a song loaded while stopped plays as it was saved)
     tp_.song.loud = tp_.song.set = 0;
     tp_.song.fresh = (uint8_t)(tp_.song.fresh + 1);
     tp_.pat = 0;   // (a song begins on its first Ground, wherever the last one was left)
     rowMode_.songLoaded();
-    undo_.beside.ground = 0;
     tp_.nextPat = -1;
-    otherSong();
-    markSaved();
-    songCame();
+    songLanded();
     if (ps.mode == Mode::ProjectM) setMode(Mode::Play);   // the song is what comes next: HOME, where PLAY is the next press
 }
 

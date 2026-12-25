@@ -1,12 +1,12 @@
 #pragma once
 #include <stdint.h>
 
-#include "app/CardSlots.h"
 #include "app/Fmt.h"
 #include "app/SongSwap.h"
-#include "app/ToastCenter.h"
 #include "app/Transport.h"
 #include "app/Undo.h"
+#include "app/roles/CardStore.h"
+#include "app/roles/EngineControl.h"
 
 // A song coming in, split out of Ui: one loaded from a slot while stopped, one chosen while another plays (it waits beside that one and takes its
 // place on a bar line, app/SongSwap.h), and the change of song UNDO or REDO turns back the same way. This holds the song that waits, posts it once
@@ -76,9 +76,7 @@ class SongLoads {
     Transport& tp_;
     CardStore& card_;
     EngineControl& engine_;
-    CardSlots& cardSlots_;
     Undo& undo_;
-    ToastCenter& toasts_;
     Next next_;
     Str<16> left_;   // the song a load leaves with changes that no save holds
     // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
