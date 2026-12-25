@@ -16,10 +16,7 @@ void Ui::findsTick() {
     finds_.tick(in, tp_, !quiet);
     const uint32_t now = clock_.nowMs();
     findsMode_.porch(DBOY_PORCH && finds_.across());
-    if (onFinds() && !findsMode_.inPlace()) dirty();   // (its water moves)
-    else if (onFinds())
-        for (int i = firstOf(kFindRows[findsMode_.picked()].place), n = 0; n < kFindsAPlace; ++i, ++n)
-            if (finds_.found(i) && findsMode_.moving(i, now)) { dirty(); break; }
+    if (onFinds()) dirty();   // (its water moves)
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;

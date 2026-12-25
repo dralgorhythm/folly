@@ -7,7 +7,6 @@ namespace gfx::page {
 // SAVE PRESET: the sleeve it is about to press (its role's colour and picture; the print follows the name as it is typed, so each name its
 // own sleeve, as BROWSE will show it) and its label: what it saves as, the name in type, the role, voices, lane and effects.
 void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    (void)f;
     const Project& pj = ui.project();
     const int part = ui.part();
     cv.text(F::kDisplay700_22, 32, 99, "SAVE PRESET", acc, Align::Left, 35);
@@ -19,7 +18,7 @@ void drawSave(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     for (int i = 0; i < 20 && name[i]; ++i) h = (h ^ (uint8_t)name[i]) * 16777619u;   // count-ok: the name's twenty places
     s.seed = (uint16_t)(h ^ (h >> 16));
     constexpr int kSw = 220, kSx = 44, kSy = 146;
-    drawDisc(cv, kSx + kSw + 4, kSy + kSw / 2, 100, s.col, -1);
+    drawDisc(cv, kSx + kSw + 4, kSy + kSw / 2, 100, s.col, f.tp.through(cap::kStepsPerBar));   // (the lane's own sound: it plays)
     drawSleeve(cv, kSx, kSy, kSw, s, 255);
     // the label
     const int lx = 404, ly = 146, lw = 524, lh = 214;

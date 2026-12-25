@@ -134,6 +134,8 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
 #endif
     if (page.onShore()) shore(cv, ui);
     else if (const Backdrop* const sheet = views::backdropOf(in.art + kCast)) {
+        constexpr uint32_t kShimmer = 0xd08478;
+        glints(cv, in.glint, kGlints, (float)(now % 628319u) * 0.001f, 0, kShimmer, kShimmer);
         uint8_t there = 0;
         for (int i = 0; i < kFindsAPlace; ++i) there = (uint8_t)(there | ui.finds().found(first + i) << i);
         for (const bool standing : {false, true})

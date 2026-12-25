@@ -18,7 +18,7 @@
 //     (state, knobs, tick, heard), so CYCLE loops exactly whenever its input loops. Noise is drawn
 //     from rnd(seed, ...) by tick (core/Random.h), never from a stream.
 //  5. A world never sees samples, seconds, BPM, Project, Energy or another world's state.
-//  6. draw() reads a copy the host published, never live state, and clamps every index it derives.
+//  6. face() reads a copy the host published, never live state, and clamps every index it derives.
 //  7. A world that rolls keeps one channel's hits at least kMinHitGap apart: the host passes at most
 //     cap::kHitsPerChannelPerStep a step and drops the rest.
 //
@@ -136,7 +136,7 @@ struct FaceIn {
     const gfx::Backdrop* still;               // the world's own picture, as it lies under the scene, or null: a scene may show a part of it in other colours
     const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
     uint32_t       hears;                     // the colour of the lane it hears, 0: none
-    uint16_t       rest = 0;                  // stopped: the ticks the song would have run since, up to two seconds of them; 0 while it plays. The state is as STOP left it: a scene adds this to its ages, and so comes to rest
+    uint16_t       rest = 0;                  // stopped: the ticks the song would have run since, up to two seconds of them; 0 while it plays. The state is as STOP left it (no slot ticks while stopped): a scene adds this to its ages, and so comes to rest
 #if DBOY_RIDE
     uint8_t        loud = 0;                  // how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
@@ -145,8 +145,8 @@ struct FaceIn {
 #endif
 };
 constexpr uint8_t kNoChannel = 0xFF;
-constexpr int kRestTicks = kTicksPerBeat;    // a scene is still when `rest` is this long: two seconds are never fewer (30 BPM)
-inline uint8_t aged(uint8_t age, uint32_t rest) { return age + rest > 255 ? 255 : (uint8_t)(age + rest); }   // one of a state's ages, `rest` later
+constexpr int kRestTicks = kTicksPerBeat;    // a scene is still when `rest` is this long: Ui.cpp holds that the slowest tempo reaches it
+inline uint8_t aged(uint8_t age, uint32_t rest) { return age + rest > 255 ? 255 : (uint8_t)(age + rest); }   // one of a state's ages, `rest` later: for an age counted in ticks, never in steps or pictures
 
 // A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.
 struct WorldPreset { const char* name; uint8_t knobs[kKnobs]; };
@@ -174,11 +174,8 @@ struct WorldDesc {
     // Called by the host on a bar line (PLAY, a type change, a Ground landing). Knobs as tick() gets them.
     void (*reset)(void* st, uint32_t seed, const uint8_t* knobs);
     void (*tick )(void* st, const WorldIn&, WorldOut&);                            // audio interrupt
-    // Two drawings, two jobs (main loop, on a copy; either may be null):
-    //   draw: the small face, laid out in any `area` it is given: a lane-grid cell, the WORLD page's fallback, the kernel goldens.
-    //   face: the WORLD page's scene, over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like the
-    //         backdrop it sits on: `area` is the full page today and the scene ignores it. Null: the page draws `draw` instead.
-    void (*draw )(const void* st, gfx::Canvas&, WorldRect area, uint32_t accent);
+    // The WORLD page's scene, required (main loop, on a copy), over the world's backdrop and within its LEDGER Screens row. Laid out in page pixels like
+    // the backdrop it sits on: `area` is the full page today and the scene ignores it.
     void (*face )(const FaceIn&, gfx::Canvas&, WorldRect area);
     // What the WORLD page offers when it is chosen (B10, additive to C2)
     const WorldPreset* preset = nullptr;                // its knobs' defaults are one of them

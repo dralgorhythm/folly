@@ -147,7 +147,7 @@ static void drawKeys(Canvas& cv, const Project& pj, const int* notes, int n, uin
 // outlined. Under them the Ground's progression as a piano roll, a panel per slot with its chord's notes at their heights: the slot
 // cursor outlined, a BORROW slot's notes amber, the slot sounding lit. At the foot a keyboard, its dots the key's notes, holding down the
 // chord that sounds (stopped: the picked slot's), voiced as SPREAD voices it.
-static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
+static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896;
     const Project& pj = ui.project();
     const Progression& pg = ui.pattern().prog;
@@ -213,6 +213,10 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
         for (int k = 0; k < n; ++k)
             cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 2 - kNoteH, pw - 16, kNoteH, on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
         if (i == cur) cv.stroke(x, ry, pw, rh, 2, on ? kInk : acc, false, 255, 6);
+        if (on && pg.advance != ADV_WORLD) {   // along its foot, how much of it has gone: full, and the next one sounds (a World gives no notice)
+            const int rate = pg.rate ? pg.rate : 1;
+            cv.fill(x + 8, ry + rh - 5, (int)((float)(pw - 16) * ((float)(tp.chordBar % rate) + f.tp.through(cap::kStepsPerBar)) / (float)rate), 3, kSounding);
+        }
         // its numeral, and its name where both fit (a narrow panel: the scale's row above has the names)
         const char* const also = borrow ? "BORROW" : name.c_str();
         const int romanW = Canvas::measure(F::kDisplay600_16, roman.c_str());
@@ -229,8 +233,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 // INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
 // 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
-void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState&, uint32_t acc) {
-    if (ui.face() == 0) { drawHarmony(cv, ui, acc); return; }
+void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.face() == 0) { drawHarmony(cv, ui, f, acc); return; }
 #if DBOY_KNOCK
     if (ui.onKnock()) {
         KnockScene s;

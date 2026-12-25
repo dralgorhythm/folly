@@ -159,14 +159,6 @@ void paw(gfx::Canvas& c, int since) {
 }
 }   // namespace
 
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const int r = 6, pad = 12;
-    if (a.w < 6 * pad || a.h < 4 * pad) return;
-    const Stage g{a.x + 2 * pad, a.w - 5 * pad, a.y + a.h - 2 * pad, a.h - 4 * pad, r, 6, false};
-    c.fill(a.x + pad, g.floor + A::kPx, a.w - 2 * pad, A::kPx, kFaint);
-    rolls(*static_cast<const State*>(st), c, g, accent, nullptr);
-}
-
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State s = atRest<State>(in, kDesc);
     constexpr Stage kBoard{129, 645, 393, 270, 15, 11, true};   // render.py's X0 and BASE, up to the cat

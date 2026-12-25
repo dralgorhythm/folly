@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start-up picture (design section 18): the word folly in stone by a pond, under an arch of the eight world emblems.
+"""The start-up picture (design section 18): the word folly in stone by a pond, under an arch of the ten world emblems, in the woods of FIREFLIES, with SOURCE's ruin on its hill.
 
     tools/art/splash.py            writes content/art/splash.png and splash.nbd (the scenery) and firmware/src/gfx/SplashArt.cpp (its tables)
     tools/art/splash.py --check    exits 1 if any of them is not what this script writes
@@ -7,7 +7,7 @@
 The scenery is baked: one 320 x 180 picture on the 3 px art grid, at most 16 exact RGB565 colours, in the backdrop format (gfx/Backdrop.h).
 It lives on the card (FOLLY/BD/SPLASH.NBD, from content/art/splash.nbd by make_sd_content.py), not in flash: until the card is mounted,
 or with no file, gfx/Splash.cpp draws the plain mark instead, the word from the grid below on the night sky. What changes is drawn live from
-the tables written here: the moon at its phase, its path on the water, the eight lantern stones as start-up lights them, their reflections.
+the tables written here: the moon at its phase, its path on the water, the ten lantern stones as start-up lights them, their reflections.
 This file is the one source of the emblems (ICONS) and their colours: a new world adds its grid and colour here.
 Deterministic: the same script writes the same bytes. Needs Pillow and numpy."""
 import math, os, random, sys
@@ -17,12 +17,16 @@ from PIL import Image
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 from bake_backdrop import bake, colour_problem, frame_hash   # noqa: E402
+from evening import pine   # noqa: E402
 
 AW, AH, PX = 320, 180, 3
 WATER_Y = 118                 # the waterline, in art px
 MOON = (282, 24, 9)           # centre and radius, art px
 ARCH = (154, WATER_Y - 10, 112, 86)   # centre, radius across and up, art px
 STONE = 15                    # a lantern stone's side, art px; its emblem is 11 x 11, 2 in
+
+RUIN = 63                     # the left wall of SOURCE's ruin, on the hill behind the word
+PINES = ((5, 128, 84, 1), (20, 122, 46, 1), (315, 128, 88, -1), (302, 121, 40, -1))   # those near us, as in FIREFLIES: column, foot, height, the side to the light
 
 def q(c):
     r, g, b = (c >> 16) & 255, (c >> 8) & 255, c & 255
@@ -53,17 +57,20 @@ ICONS = [
                              ".#.+.....#.", ".#....+..#.", "..#######..", "..........."]),
     ("Loom", 0xA0C050, [".##.##.##..", "+##++++##+.", "+##++++##+.", ".##.##.##..", "++++##++++.", "++++##++++.", ".##.##.##..",
                         "+##++++##+.", "+##++++##+.", ".##.##.##..", "..........."]),
+    ("Switchyard", 0x58B878, [".....#.....", "..#######..", ".#########.", ".#+++#+++#.", ".#+++#+++#.", ".#+++#+++#.", ".#########.",
+                              ".####+####.", ".#########.", "..##...##..", "###########"]),
     ("Aftershock", 0x40A8A8, ["....###....", "...#++##...", "...#+####..", "...#####...", "....###....", "...........", ".#.......#.",
                               "..#.....#..", "...........", "###########", "....#.#...."]),
     ("Constellation", 0x5888E0, [".........#.", "........#+#", ".........#.", "...........", "....#...#..", "...#+#.#...", "...##.#+#..",
                                  ".#.....#...", "#+#........", ".#.........", "..........."]),
     ("Tombola", 0x9070D0, ["...#####...", "..#.....#..", ".#.......#.", "#.........#", "#....##...#", "#...#++#..#", "#...####..#",
                            ".#...##..#.", "..#.....#..", "...#####...", "..........."]),
+    ("Owls", 0xB868C8, ["..#.....#..", "..###.###..", ".#########.", ".#+++#+++#.", ".#+o+#+o+#.", ".#+++#+++#.", ".####o####.",
+                        "..#######..", ".+++++++++.", "...####+#..", ".......+..."]),
     ("Ringing", 0xD070A8, [".....#.....", "....###....", "...###+#...", "...###+#...", "...###+#...", "...####+...", "..#####+#..",
                            ".#######+#.", "###########", "...........", ".....#....."]),
 ]
 WORD_SCALE = 4                # art px a cell of the word
-LIGHT_ORDER = [0, 7, 1, 6, 2, 5, 3, 4]   # start-up lights the arch from both feet; the top two close it
 
 
 class Art:
@@ -98,7 +105,21 @@ def pond_spans():
         if r > l: spans[y] = (l, r)
     return spans
 
-def ripple(y):
+class Boxes:   # the evening shore's painter's way of calling a box: its two corners
+    def __init__(self, art): self.art = art
+    def rect(self, x0, y0, x1, y1, c): self.art.rect(int(x0), int(y0), int(x1 - x0), int(y1 - y0), c)
+
+def ridge(x): return int(96 + 6 * math.sin(x / 41 + .6) + 3 * math.sin(x / 15))
+
+def ruin(art):
+    """SOURCE's old tower and the arch beside it (stone_circle.py), far off and dark, its edge to the moon lit"""
+    x, y = RUIN, ridge(RUIN + 6) + 2
+    art.rect(x, y - 17, 9, 17, P["CAST"])
+    for k, h in ((0, 2), (3, 3), (7, 1)): art.rect(x + k, y - 17 - h, 2, h, P["CAST"])   # its broken top
+    art.rect(x + 8, y - 18, 1, 18, P["REFL"])
+    art.rect(x + 9, y - 9, 8, 2, P["CAST"]); art.rect(x + 15, y - 9, 2, 10, P["CAST"]); art.rect(x + 16, y - 9, 1, 10, P["REFL"])
+
+def ripple(y):   # (gfx/Splash.cpp drawReflection has the same)
     return int(round(1.5 * math.sin(y / 2.6)))
 
 def scenery():
@@ -108,7 +129,11 @@ def scenery():
     for _ in range(48):
         x, y = random.randrange(AW), random.randrange(80)
         if math.hypot(x - MOON[0], y - MOON[1]) > MOON[2] + 6: art.px(x, y, P["STAR"])
-    for x in range(AW): art.rect(x, int(96 + 6 * math.sin(x / 41 + .6) + 3 * math.sin(x / 15)), 1, AH, P["RIDGE"])
+    for i in (1, 2, 3):   # where two bands of the sky meet
+        for x in range(0, AW, 2): art.px(x + i % 2, 13 + i * 16, P[f"SKY{i}"])
+    ruin(art)
+    for x in range(AW): art.rect(x, ridge(x), 1, AH, P["RIDGE"])
+    for x in list(range(0, 78, 5)) + list(range(238, AW, 5)): pine(Boxes(art), x, ridge(x) + 3, 7 + x * 37 % 6, P["RIDGE"])   # the wood's far edge
     for x in range(AW): art.rect(x, int(WATER_Y - 6 + 2 * math.sin(x / 23) + 1.2 * math.sin(x / 7)), 1, AH, P["HILL"])
     spans = pond_spans()
     for y, (l, r) in spans.items(): art.rect(l, y, r - l, 1, P["POND"])
@@ -127,6 +152,7 @@ def scenery():
         if r == 0 or WORD[ch][r - 1][k] != "#": art.rect(X, Y, s, 1, P["LIT"])
     for x in range(x0 - 6, x0 + W + 6, 3): art.rect(x, WATER_Y - 2 - (x % 2), 2, 2, P["MOSS"])
     for rx in (24, 28, 31, 292, 296): art.rect(rx, WATER_Y - 10 - rx % 5, 1, 12 + rx % 4, P["MOSS"])   # reeds
+    for x, base, h, side in PINES: pine(Boxes(art), x, base, h, P["CAST"], P["RIPPLE"], side)
     src = art.a.copy()   # the word's reflection: every other row, rippled, in one dim colour
     word = {q(P[c]) for c in ("STONE", "LIT", "SHADE", "AGE")}
     for k, y in enumerate(range(WATER_Y + 1, AH)):
@@ -154,8 +180,7 @@ def masks(rows):
     m = []
     for row in rows:
         assert len(row) == 11
-        bits = lambda ch: sum(1 << k for k, b in enumerate(row) if b == ch)
-        m.append((bits("#"), bits("+"), bits("o")))
+        m.append(sum("#+o".find(b) + 1 << 2 * k for k, b in enumerate(row)))
     return m
 
 def word_rows(s):
@@ -177,17 +202,15 @@ def cpp(spans):
     (x0, y0), (W, rows) = word_origin(s), word_rows(s)
     L.append(f"const Word kWord = {{{x0}, {y0}, {s}, {W}, {{" + ", ".join(f"0x{m:x}ull" for m in rows) + "}};   // the plain mark's word")
     L.append("")
-    L.append("const Span kPond[kPondRows] = {   // [left, right) art px, from the waterline down; equal: no water on that row")
+    L.append("const Span kPond[kPondRows] = {   // art px, from the waterline down; no water on a row: they meet")
     for y in range(WATER_Y, AH):
-        l, r = spans.get(y, (0, 0))
-        L.append(f"    {{{l}, {r}}},")
+        l, r = spans.get(y, (AW // 2, AW // 2))
+        L.append(f"    {{{l}, {AW - r}}},")
     L += ["};", ""]
-    L.append("const int8_t kRipple[kPondRows] = {" + ", ".join(str(ripple(y)) for y in range(WATER_Y, AH)) + "};")
-    L.append("const int16_t kCos[kPhases] = {" + ", ".join(str(int(round(256 * math.cos(2 * math.pi * i / 256)))) for i in range(256)) + "};")
     L.append("const Stone kStones[kStoneCount] = {")
     for (name, col, rows), (x, y) in zip(ICONS, stones()):
-        L.append(f"    {{{x}, {y}, {hx(col)}, {{" + ", ".join(f"{{0x{a:03x}, 0x{b:03x}, 0x{c:03x}}}" for a, b, c in masks(rows)) + f"}}}},   // {name}")
-    L += ["};", "const uint8_t kLightOrder[kStoneCount] = {" + ", ".join(map(str, LIGHT_ORDER)) + "};", "", "}  // namespace splash", "}  // namespace gfx", ""]
+        L.append(f"    {{{x}, {y}, {hx(col)}, {{" + ", ".join(f"0x{m:06x}" for m in masks(rows)) + f"}}}},   // {name}")
+    L += ["};", "", "}  // namespace splash", "}  // namespace gfx", ""]
     return "\n".join(L)
 
 def main():

@@ -38,7 +38,6 @@ class FindsMode final : public ModeController {
     float clockOf(int row, uint32_t now) const;
     float shown(int row, uint32_t now) const;    // 0..1: coming up, since it was told
     float fresh(int row, uint32_t now) const;    // 1..0: its light on the shore, new
-    bool moving(int row, uint32_t now) const;    // its picture may be another one now
 
    private:
     static constexpr float kRound = 20.0f, kMoves = 5.0f;   // seconds

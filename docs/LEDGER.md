@@ -26,7 +26,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
    A real shrink lowers the line, with the reason. The share and the hot code in flash are reported, not gated:
    cached flash is as fast for a hot loop (K0, K3B, K6C).
 
-ITCM hot bytes placed: 9080 B
+ITCM hot bytes placed: 11172 B
 
 Samples' room, at least: 4700 KB
 
@@ -41,7 +41,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 <!-- tools/mem_ratchet.py reads this table: region, floor (free bytes, or -), growth per PR (bytes). -->
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
-| FLASH | 18432 | 14848 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 14.5 KB let BAD LINE, ICE and COMB in, in one switch (#1612). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
+| FLASH | 18432 | 14848 | 18 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` needs 15 KB, also with every place and sound of card K14 in (measured 2026-12-24), and the other 3 KB are for more runs. A kernel is about 3 KB. The growth is 8 KB again (8192) with the next pull request that touches this row: 14.5 KB let BAD LINE, ICE and COMB in, in one switch, and then BOW with its page, sounds and song (#1612). While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
 | RAM_D1 | 24576 | 30720 | 24 KB floor; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | the debug mailbox (19.3 KB of 32). With `DBOY_SOUND_IN_SRAM` it goes, and PRISM's and FM's code lies here (30.7 KB): what they grow by must fit in the last 1.3 KB |
@@ -69,8 +69,9 @@ one takes a reason in the pull request.
 | HOUSE new song | 50 | STEP as a house (staged, `DBOY_HOUSE`; its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
-| HOUSE stairs | 53 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
-| HOUSE slices | 43 | a sample that plays its slices by itself (SYNC), and hits of its own over it; mean 20 |
+| HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
+| HOUSE short | 51 | the same on a lane of eleven steps: the other lanes' windows move on behind an edge each time it begins again; mean 23 |
+| HOUSE slices | 46 | a sample that plays its slices by itself (SYNC), and hits of its own over it, their light a quarter of a second long; mean 20 |
 | HOUSE lanes | 326 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 11 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
@@ -97,17 +98,19 @@ one takes a reason in the pull request.
 | PRISM osc 2 | 193 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
 | PRISM filter | 178 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
-| PRISM amp | 10 | a bead on the envelope |
+| PRISM amp | 8 | a bead on the envelope |
 | PRISM filter 2 | 199 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
-| PRISM grit | 194 | as PRISM osc 2 |
+| PRISM grit | 193 | as PRISM osc 2 |
 | DRUM excite | 113 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 113 | as DRUM excite |
-| DRUM more | 81 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
+| DRUM more | 80 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
 | MODAL body | 145 | the autumn pond (gfx/scenes): the mallet falls, six rings light one after another and dim each over its own decay, the koi leaps and swims back |
 | FM excite | 57 | the tank (gfx/scenes/Aquarium): two jellyfish and the chord's small ones open and close, a hit lifts them and shakes their hems, fish go round the reef, two cats watch |
-| METAL body | 149 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
-| GRAIN cloud | 63 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
-| STRING body | 78 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
+| METAL body | 147 | the porch in the snow (gfx/scenes): the hit swings the chimes in turn, two lanterns light the air round them over their DECAY, two banks of mist drift, the hare crosses now and then |
+| GRAIN cloud | 61 | the field (gfx/scenes): rain falls into the wheat, a gust bows one clump after another, crows glide over; with SCAN up the clouds drift too |
+| BOW hand | 117 | the window next door: she bows with every note, and the curtain breathes (gfx/scenes/NextDoor.cpp) |
+| BOW bright | 308 | the same while a hand turns BRIGHT: the lamp's light goes over the room and the wall; 76 at the mean |
+| STRING body | 77 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
 | WORLD fireflies | 33 | the BAR capsule's beat; the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 114 | the hopper slides to the marked heap and its grain falls; every grain the dam holds pulls the rope round the pile tighter, all of it in one picture (mean 11), and the release drops it; a wave throws a grain to each neighbour, slumps and lights the heaps it crossed; the lizard follows the hopper; the sun glides over |
 | SAMPLER sample | 92 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
@@ -118,7 +121,7 @@ one takes a reason in the pull request.
 | SOURCE ring | 111 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |
 | SOURCE phrase | 70 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
-| SOUNDS trial | 25 | the ring round the sound on trial opens with each note it plays; the field stays (mean 5) |
+| SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
 | SOUNDS turn | 123 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
@@ -224,6 +227,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.fm | 2325 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
+| engine.bow | 3724 | Bow engine, CELLO (two delay lines with the bow between them, coefficients twice a block), one lane re-struck every 8 blocks |
+| engine.bow.start | 6345 | As above, every block a note from silence, the lowest the lines hold: seven lanes that start together pay it seven times |
 | engine.grain | 20852 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 11890 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6047 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
@@ -252,8 +257,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | song.land.ground | 29760 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane), the main loop's first piece the others |
 | stress.card | 140835 | The stress scene when a card that closes every lane's filter lands on a downbeat: every lane costed again, the governor's ladder and ten COLOUR patches in one block |
 | stress.replay | 149318 | The same song when a card makes every lane repeat its last bar: the landing and the first steps read back from the hit ring. No dearer than the busiest step |
-| stress.knobs | 180585 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000, because two knobs move in a block and none in the two blocks before a line |
-| stress.pedal | 244201 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. With the governor on, the worst block of the scene with chords is 109% of a block, estimated at 1.95 cycles an instruction (songs take 1.6 to 2.1) |
+| stress.knobs | 174440 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000, because two knobs move in a block and none in the two blocks before a line |
+| stress.pedal | 236011 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. With the governor on, the worst block of the scene with chords is 109% of a block, estimated at 1.95 cycles an instruction (songs take 1.6 to 2.1) |
 | hold.longest | 14094 | The longest the panel holds the audio interrupt off while a song plays, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
 | hold.pedal | 21314 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
 | pass.pedal | 130876 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
@@ -274,14 +279,14 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.prism.va.hicut | 6224 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
 | engine.prism.va.grit | 10113 | PRISM, VA: SAW BASS through GRIT (engines/PrismGrit.h): BITS 8, RATE 220, COMPAND 1000, DRIFT, LOOP ERR and WOW 500 (CATHODE's character; the converter 0.15 u, mu-law 0.13 u at this rate), the stage out of line in ITCM, its captures in flash |
 | engine.prism.pwm | 5779 | PRISM, PWM: PWM PAD (three-pulse ensemble, the SVF low-pass), as above |
-| engine.prism.supersaw | 2934 | PRISM, SUPERSAW: HYPER (seven saws), as above |
+| engine.prism.supersaw | 3038 | PRISM, SUPERSAW: HYPER (seven saws), as above |
 | engine.prism.supersaw.stack | 3359 | PRISM, SUPERSAW with STACK 4 on the square (CATHODE's unison, VA's mixed-wave loop, 0.31 u a member), as above |
 | engine.prism.wavetable | 4324 | PRISM, WAVETABLE: GLASS (integrated table, two frames read and differenced), as above |
 | engine.prism.wavetable.card | 4989 | PRISM, WAVETABLE on a card bank: GLASS with BANK 0, its 64 frames of 256 in the SDRAM store (audio/WaveBanks.h; an integrated saw), as above |
 | engine.prism.wavetable.card2 | 6837 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
 | engine.prism.fold | 3792 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
 | engine.prism.chip | 3379 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
-| engine.prism.additive | 6333 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.additive | 6056 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
 | engine.prism.formant | 4919 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
 | engine.prism.pd | 5065 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
 

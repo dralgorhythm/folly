@@ -1,0 +1,22 @@
+# What the start page plays when BOW is tapped.
+title BOW
+press PROJECTS
+turn ROW to EMPTY SONG
+press OK
+wait .5
+press LANE 7
+press SOUNDS
+turn ENGINE to BOW
+turn ROLE to LEAD
+turn SCROLL by 1
+wait .5
+press OK
+wait .4
+press HOME
+wait 3
+roll
+hold LANE 7
+wait 2.6
+let LANE 7
+wait 1.2
+cut

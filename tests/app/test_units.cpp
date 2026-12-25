@@ -150,7 +150,7 @@ void world(const worlds::WorldDesc& d) {
     if (d.face && d.presets) comesToRest(d);
     const auto need = [&](bool there, Part part, const char* missing) { has(there, d.id, d.name, part, missing); };
     need(d.presets > 0 && distinct(d.presets, [&](int i) { return d.preset[i].name; }), Part::Presets, "no presets, or two of one name: kPreset, kPresets in its kDesc");
-    need(d.draw && d.face, Part::Face, "no draw (the lane cell) or no face (the WORLD page's scene) in its kDesc");
+    need(d.face != nullptr, Part::Face, "no face (the WORLD page's scene) in its kDesc");
     uint8_t own[worlds::kKnobs];
     for (int k = 0; k < worlds::kKnobs; ++k) own[k] = d.knob[k].def;
     ++checks;

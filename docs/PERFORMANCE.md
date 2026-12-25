@@ -36,7 +36,7 @@ Of `b26f8e61`, 2026-12-24. Memory: counted. Songs: modelled on a full card, load
 | Where | Used | Free | Floor | Over the floor |
 |---|---:|---:|---:|---:|
 | FLASH | 871.4 KB of 896.0 KB | 24.6 KB | 24.0 KB | 0.6 KB |
-| ITCMRAM (its limit is `gen_itcm.py --budget`) | 58.0 KB of 63.8 KB | 5.8 KB |  |  |
+| ITCMRAM (its limit is `gen_itcm.py --budget`) | 59.7 KB of 63.8 KB | 4.1 KB |  |  |
 | DTCMRAM | 114.2 KB of 128.0 KB | 13.8 KB | 8.0 KB | 5.8 KB |
 | RAM_D1 | 275.0 KB of 320.0 KB | 45.0 KB | 24.0 KB | 21.0 KB |
 | RAM_D2 (the debug mailbox) | 19.3 KB of 32.0 KB | 12.7 KB |  |  |
@@ -168,7 +168,7 @@ block (`--cold`), and the board lies between the two (1be0264c; the last row fa6
 
 | Way | Back | Mean | Mean, cold | Dearest block, average | State |
 |---|---:|---:|---:|---:|---|
-| Most of the sound's code compiled for size, with an ITCM list of its own | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | on, but for the sampler, GRAIN's voice, TAPE and PUNCH's recorder: card K14 timed the first two 19% and 13% dearer, a song's mean up to 4.5 points (limit 2.5). At speed again they take 3.7 KB back, and at most 1.8 points are left (estimated from K14's log; K15 confirms). Takes no SDRAM |
+| Most of the sound's code compiled for size, with an ITCM list of its own | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | on, but for the sampler, GRAIN's voice, TAPE and PUNCH's recorder: card K14 timed the first two 19% and 13% dearer, a song's mean up to 4.5 points (limit 2.5). At speed again they take 3.7 KB back, and card K15 still timed a mean up to 3.1 points more, PRISM's lanes and AMP first: PRISM's two loops are at speed again and its voice and AMP's model run from ITCM (#1176; a later card times it). Takes no SDRAM |
 | A third of the sound's code packed and run from SDRAM (#1608) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | no. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
 | Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | no, as the second |
 | The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM do not fit beside this one in the 896 KB kept (#1597) |
@@ -183,7 +183,7 @@ now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with every staged page on.
+- **No SDRAM behind the packed code.** It has 896 KB, and with every feature on (LAMP and CREASE too) it fills all but 29 KB. The next 128 KB would come out of the samples' room. A card build has them already (`PACKED_BYTES`, `firmware/CMakeLists.txt`).
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** The debug mailbox has the rest of RAM_D2. `DBOY_SOUND_IN_SRAM` (staged) leaves the mailbox out and runs PRISM, FM and COLOUR from both, cached: 21.7 KB of flash back with every option on (counted), its load for a card to say (`board_checks/sound-in-sram.md`).
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 

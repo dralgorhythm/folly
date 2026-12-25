@@ -1,8 +1,4 @@
-// Sandpile face: the pile seen from above, one block per cell, brighter the more grains it holds; a dammed
-// cell (four or more, waiting for the release) is full and swells; the last grain's cell is ringed, and a wave
-// throws dust (a ring round the square) for a 16th. The square is static between grains, so a frame changes one
-// cell at a time while the pile loads and all of it only on a release: the cheap drawing design L19 asks for.
-// The designed desert scene is the view stream's (U04); this face keeps the kernel's state legible.
+// Sandpile face: the pile in its desert.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -12,27 +8,6 @@
 
 namespace worlds {
 namespace sandpile {
-
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    const int n = s.n < 1 ? 1 : s.n > kSide ? kSide : s.n;   // a copy: clamp what we index with
-    constexpr int kPad = 12;
-    const int room = (a.w < a.h ? a.w : a.h) - 2 * kPad;
-    const int pitch = room / n;
-    if (pitch < 4) return;
-    const int x0 = a.x + (a.w - pitch * n) / 2, y0 = a.y + (a.h - pitch * n) / 2;
-    if (s.dust < cap::kTicksPerStep) c.stroke(x0 - 4, y0 - 4, pitch * n + 8, pitch * n + 8, 2, accent, true, 200 - s.dust * 6, 6);
-    for (int r = 0; r < n; ++r)
-        for (int x = 0; x < n; ++x) {
-            const int v = cellAt(s, r, x);
-            const bool dammed = v >= 4;
-            const int inset = dammed ? 1 : 4;
-            const int alpha = dammed ? 255 : 40 + 52 * v;
-            c.fill(x0 + x * pitch + inset, y0 + r * pitch + inset, pitch - 2 * inset, pitch - 2 * inset, accent, alpha, pitch / 6);
-        }
-    const int ld = s.lastDrop % kSide, lr = s.lastDrop / kSide;
-    if (ld < n && lr < n) c.stroke(x0 + ld * pitch, y0 + lr * pitch, pitch, pitch, 2, accent, false, 255, pitch / 6);
-}
 
 // ---- the WORLD page's scene (U04): the visual package's desert at dusk (worlds/sandpile/render.py), over its backdrop. The pile is a field of cells
 // in perspective under the gantry; a cell is a heap a step taller a grain, dark when low and golden at three, when one more topples it.
@@ -62,7 +37,7 @@ constexpr int kWakeTicks = 2 * cap::kTicksPerStep;    // how long the avalanche'
 constexpr int kDrainTicks = cap::kTicksPerStep;       // an age each of these, the oldest ground first
 constexpr int kWakeAlpha[] = {0, 90, 170, 255};       // how much of the lane's colour its sand has, by its age on the path (0: not on it)
 constexpr int kHopperY = 120;        // the hopper's mouth: it hangs clear of the page's name
-constexpr uint32_t kRopeC = 0xf6e0b0, kRopeShade = 0xa8744a;
+constexpr uint32_t kRopeC = 0xe2bc88, kRopeShade = 0xa8744a;
 constexpr uint32_t kEdge = 0x4a2630, kPad = 0x8a4a4c, kGrainC = 0xfff0b8, kMuteC = 0xc4bcc0;
 constexpr uint32_t kBody[kFull] = {0x9a5038, 0xcc6c3a, 0xe8a844, 0xf6e2b0};   // a mound of one, two, three grains; dammed
 constexpr uint32_t kTop[kFull] = {0xb8684a, 0xec9650, 0xffdc80, 0xffffff};
@@ -229,10 +204,13 @@ int ropeSlack(const State& s, const FaceIn& in) {
 }
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
-    const State& s = *static_cast<const State*>(in.st);
+    State s = *static_cast<const State*>(in.st);   // a copy, older by the time since STOP: what is in the air comes down, and what is lit goes out
+    s.dropAge = aged(s.dropAge, in.rest);
+    s.dust = aged(s.dust, in.rest);
+    s.flung = aged(s.flung, in.rest);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const int n = s.n < 1 ? 1 : s.n > kSide ? kSide : s.n;   // a copy: clamp what we index with
-    const int lo = (kSide - n) / 2, u = (int)((s.sub + cap::kTicksPerStep) % cap::kTicksPerStep);
+    const int lo = (kSide - n) / 2, u = (int)((s.sub + cap::kTicksPerStep) % cap::kTicksPerStep) + in.rest;
     const auto cellR = [&](uint8_t cell) { const int r = cell / kSide; return lo + (r < n ? r : n / 2); };
     const auto cellC = [&](uint8_t cell) { const int x = cell % kSide; return lo + (x < n ? x : n / 2); };
     sun(c, in.cycle);
@@ -314,7 +292,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int r = cellR(s.aim), to = siteX(r, cellC(s.aim));
         const int go = s.aimAge || u >= kSlideTicks ? 256 : u * 256 / kSlideTicks, soft = go * go * (768 - 2 * go) >> 16;   // eased both ends
         const int start = s.aimAge ? 0 : kSlideTicks;
-        const int fall = s.aimIn == 1 && u > start ? (u - start) * 256 / (cap::kTicksPerStep - start) : 0;
+        const int fall = s.aimIn == 1 && u > start && u < cap::kTicksPerStep ? (u - start) * 256 / (cap::kTicksPerStep - start) : 0;
         row8 += ((r << 8) - row8) * soft / 256;
         hopper(c, from + (to - from) * soft / 256, fall, siteY(r) - kTerrace[r], sand);
     }

@@ -1,6 +1,4 @@
-// Traffic face: the ring road as a stadium, one mark per car round it (red while it brakes or stands), the flags as
-// ticks across the road that flash when a car passes, and the sheep (Mischief) as a pale mark in front of the car that
-// braked for it. Cars move a cell a step, so a frame changes only the marks: the cheap drawing design L19 asks for.
+// Traffic face: the ring road from above, with its flags, its cars and the sheep (Mischief).
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -17,47 +15,7 @@ namespace A = gfx::art;
 int clampRoad(int L) { return L < kMinRoad ? kMinRoad : L > kMaxRoad ? kMaxRoad : L; }
 int clampCars(int n) { return n < 0 ? 0 : n > kMaxCars ? kMaxCars : n; }
 bool stopped(uint8_t v) { return (v & kSpeedMask) == 0 || (v & kBraked); }
-
-// A point at `q` (Q16 of the way round) on a stadium inside (x, y, w, h): along the top left to right, round the right
-// end, back along the bottom, round the left end.
-void stadium(int x, int y, int w, int h, uint32_t q, int& px, int& py) {
-    const int r = h / 2, straight = w - h > 0 ? w - h : 0;
-    const uint32_t per = (uint32_t)(2 * straight + 4 * r);   // half-ends as two straight-ish legs of 2r each: cheap and readable
-    const uint32_t s = (uint32_t)(((uint64_t)q * per) >> 16);
-    if (s < (uint32_t)straight) { px = x + r + (int)s; py = y; return; }
-    if (s < (uint32_t)(straight + 2 * r)) { const int k = (int)s - straight; px = x + w - r + (k < r ? k : 2 * r - k) * 3 / 4; py = y + k; return; }
-    if (s < (uint32_t)(2 * straight + 2 * r)) { px = x + w - r - ((int)s - straight - 2 * r); py = y + h; return; }
-    const int k = (int)s - 2 * straight - 2 * r;
-    px = x + r - (k < r ? k : 2 * r - k) * 3 / 4;
-    py = y + h - k;
-}
 }   // namespace
-
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    constexpr int kPad = 12;
-    const int x = a.x + kPad, y = a.y + kPad, w = a.w - 2 * kPad, h = a.h - 2 * kPad;
-    if (w < 24 || h < 12) return;
-    const int L = clampRoad(s.road), n = clampCars(s.n);
-    c.stroke(x, y, w, h, 2, accent, true, 90, h / 2);
-    const int flags = s.flags < 1 ? 1 : s.flags > (int)kChannels ? (int)kChannels : (int)s.flags;
-    for (int j = 0; j < flags; ++j) {   // the flags across the road; one that waved in the last 16th is bright
-        int fx, fy;
-        stadium(x, y, w, h, (uint32_t)flagCell(j, flags, L) * 65536u / (uint32_t)L, fx, fy);
-        c.fill(fx - 2, fy - 10, 4, 20, accent, s.wave[j] < cap::kTicksPerStep ? 255 : 70);
-    }
-    for (int i = 0; i < n; ++i) {
-        int px, py;
-        stadium(x, y, w, h, (uint32_t)(s.pos[i] % L) * 65536u / (uint32_t)L, px, py);
-        const bool red = stopped(s.vel[i]);
-        c.fill(px - 4, py - 4, 8, 8, red ? 0xE04030 : accent, 255, 4);
-    }
-    if (s.sheepAge < kSheepSteps) {
-        int px, py;
-        stadium(x, y, w, h, (uint32_t)(s.sheepAt % L) * 65536u / (uint32_t)L, px, py);
-        c.fill(px - 5, py - 5, 10, 10, 0xF2E6CA, 220, 5);
-    }
-}
 
 // ---- the WORLD page's scene: the visual package's felt countryside (worlds/traffic/render.py), over its backdrop. The ring
 // road is the two straights, left to right along the top, right to left along the bottom, through the tunnels at the ends.
@@ -248,10 +206,13 @@ int lastPast(const State& s, int n, int L, int cell, int u) {
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
-    const State& s = *static_cast<const State*>(in.st);
+    State s = *static_cast<const State*>(in.st);
+    for (uint8_t& age : s.wave) age = aged(age, in.rest);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const int L = clampRoad(s.road), n = clampCars(s.n), flags = sensors(in.knobs[kSensors]);
-    const int u = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep);   // the tick of the step the state is as of
+    const int on = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep) + in.rest;   // the tick of the step the state is as of,
+    const auto by = [](int tick) { return tick < cap::kTicksPerStep ? tick : cap::kTicksPerStep; };   // and after STOP every car rolls to the end of it
+    const int u = by(on);
     if (in.channel < kChannels) crossing(c, in.channel < flags ? poleOf(in.channel, flags) : in.channel, mineIn(in), in.channel < flags);
     stitches(c, L, flags);
     sign(c, limit(in.knobs[kLimit]));
@@ -272,7 +233,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int at = ringOf(noseOf(s, i, L, u), L, flags), file = i == n - 1 && (n & 1) ? 0 : i & 1 ? kAbreast : -kAbreast;
         int x, y, dir;
         spot(at, x, y, dir);
-        const int len = (at - ringOf(noseOf(s, i, L, u - A::kSmearTicks), L, flags) + kRing) % kRing;
+        const int len = (at - ringOf(noseOf(s, i, L, by(on - A::kSmearTicks)), L, flags) + kRing) % kRing;
         A::smear(c, x - dir * (kCarW - 3), y + file, dir, len, 15, kCarCol[i % kCarCols]);   // LIMIT's speed, seen
         car(c, x, y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);
         const int past = at % kStraight;   // its nose is out of one tunnel and its tail still going into the other
@@ -284,7 +245,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (s.sheepAge >= 1 && s.sheepAge < kSheepSteps) {
         int x, y, dir;
         spot(ringOf((s.sheepAt % L) << 8, L, flags), x, y, dir);
-        if (x > kRx0 + kMouth && x < kRx1 - kMouth) sheep(c, x + dir * kSheepW / 2, y, dir, (s.sheepAge - 1) * cap::kTicksPerStep + u);
+        if (x > kRx0 + kMouth && x < kRx1 - kMouth) sheep(c, x + dir * kSheepW / 2, y, dir, (s.sheepAge - 1) * cap::kTicksPerStep + on);
     }
     c.popClip();
 }

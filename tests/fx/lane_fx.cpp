@@ -48,8 +48,8 @@ float source(int kind, int i, uint32_t& rng) {
 // its steps, or its clipping, are the effect: corners and new harmonics are no fault there
 bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 
-// a fold makes new harmonics: those count for no fault either, but only as far as they are there with nothing moved
-bool rich(const EffectDesc& d) { return d.id == core::unit::LaneCrease; }
+// a fold makes new harmonics and a choir sings its own: those count for no fault either, but only as far as they are there with nothing moved
+bool rich(const EffectDesc& d) { return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease; }
 
 struct Lane {
     std::unique_ptr<fx::FxAmp[]> amps{new fx::FxAmp[cap::kLaneFx]};
@@ -61,6 +61,7 @@ struct Lane {
     Settings s = {};
     Song song;
     double at = 0.0;       // samples since PLAY
+    uint8_t notes[Place::kNotes] = {};   // what it strikes
     bool hit = false;      // the lane strikes a note in this block
     bool playing = false;  // (then only an effect that plays with the bar hears the difference)
     Lane() {
@@ -76,7 +77,8 @@ struct Lane {
     void lay() { chain.set(s, song); }
     void block(float* l, float* r, bool sounding) {
         pool->step();
-        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing, hit, (uint32_t)at};
+        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing, hit, (uint32_t)at, {notes[0], notes[1], notes[2], notes[3]}};   // count-ok: Place::kNotes
+
         at += kBlock;
         if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
         was = sounding;
@@ -967,6 +969,59 @@ int main(int argc, char** argv) {
         folded(-1000, &soon[1], &late[1]);
         printf("     CREASE's folds 15 ms and 0.4 s after an even note's start: %.2f %.2f, UNFOLD left %.2f %.2f\n", soon[0], late[0], soon[1], late[1]);
         ok(soon[0] > 0.6f && late[0] < 0.1f && soon[1] < 0.35f && late[1] > 0.6f, "CREASE folds with every note that starts, though none is louder than the last");
+    }
+    if (const EffectDesc* d = find(core::unit::LaneSinger)) {   // a note that starts says the next vowel, with SAY back at 0 the mouth is VOWEL's again, and the voices sing in the song's scale
+        Lane lane;
+        lane.put(0, d, 1000);
+        lane.s.rec[0].v[kOwn + 3] = 500;   // count-ok: SAY, a vowel
+        lane.lay();
+        float was = 0.0f;
+        bool said = true;
+        play(lane, PAD, 1.0f, [&](int b) {
+            lane.hit = b % 200 == 100;
+            if (b % 200 == 0) { const float at = lane.chain.level(0, 4); said = said && (b == 0 || std::fabs(at - (was >= 0.79f ? 0.0f : was + 0.2f)) < 0.01f); was = at; }   // count-ok: how far VOWEL is, of five
+        });
+        lane.s.rec[0].v[kOwn + 3] = 0;   // count-ok: SAY
+        lane.hit = false;
+        lane.lay();
+        play(lane, PAD, 0.5f);
+        const float home = lane.chain.level(0, 4);   // count-ok: the vowel
+        ok(said && (home < 0.01f || home > 0.99f), "SINGER says the next vowel with every note that starts, and none with SAY down");
+        // the harmony alone over a sound without pitch, by the notes the lane is said to play: how strong a note is among the sixteen semitones round it
+        const auto sings = [&](std::vector<int> played, int harmony, std::vector<int> wanted) {
+            Lane choir;
+            choir.song = {120, 2, 2};   // D MINOR
+            choir.put(0, d, 1000);
+            choir.s.rec[0].v[kOwn] = 1000;
+            choir.s.rec[0].v[kOwn + 1] = (int16_t)harmony;
+            choir.s.rec[0].v[kOwn + 6] = 0;   // count-ok: BREATH
+            for (size_t i = 0; i < played.size(); ++i) choir.notes[i] = (uint8_t)played[i];
+            choir.lay();
+            uint32_t rng = 7;
+            Sound out;
+            for (int b = 0; b < 2800; ++b) {
+                float l[kBlock], r[kBlock];
+                for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * std::sin(6.2831853f * 60.0f * (float)i / kSr) + 0.1f * (float)(int32_t)(rng = rng * 1664525u + 1013904223u) / 2147483648.0f;
+                choir.block(l, r, true);
+                for (int i = 0; b > 1000 && i < kBlock; ++i) out.push_back(l[i] + r[i]);
+            }
+            for (size_t i = 0; i < 4; ++i) ok(std::lround(choir.chain.level(0, 6 + (int)i) * 128.0f) == (i < played.size() ? played[i] : 0), "SINGER tells its page the notes played");   // count-ok: as many as a chord has
+            float in = 1e9f, not_in = 0.0f;
+            for (int m = 45; m < 80; ++m) {   // count-ok: the notes looked at
+                double a = 0, q = 0;
+                const double hz = 440.0 * std::pow(2.0, (m - 69) / 12.0);
+                for (size_t i = 0; i < out.size(); ++i) { const double h = 0.5 - 0.5 * std::cos(6.283185307 * i / out.size()), w = 6.283185307 * hz / kSr * i; a += h * out[i] * std::cos(w); q += h * out[i] * std::sin(w); }
+                const float e = (float)std::hypot(a, q);
+                bool want = false, harmonic = false;
+                for (int x : wanted) { want = want || x == m; harmonic = harmonic || m == x + 12 || m == x + 19 || m == x + 24 || m == x + 28; }   // count-ok: its harmonics
+                if (want) in = std::min(in, e); else if (!harmonic) not_in = std::max(not_in, e);
+            }
+            const float over = 20.0f * std::log10(in / not_in);
+            printf("     SINGER, HARMONY %d over %d: the notes it should sing stand %.0f dB over any other\n", harmony, played.empty() ? 0 : played[0], over);
+            return over > 6.0f;
+        };
+        const bool lead = sings({62}, 3, {62, 65, 57, 50}), next = sings({64}, 3, {64, 67, 58, 52}), chord = sings({50, 53, 57}, 0, {62, 65, 69}), drum = sings({}, 3, {62, 65, 57, 50});
+        ok(lead && next && chord && drum, "SINGER's voices are a triad of the scale on the note played, a chord's own notes an octave up, and the key's chord on a drum");
     }
     if (const EffectDesc* d = find(core::unit::LaneLamp)) {   // nothing turned, bent or driven: the two parts come back together as they were
         float worst = 0.0f;

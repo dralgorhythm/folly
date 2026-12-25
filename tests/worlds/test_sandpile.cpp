@@ -331,8 +331,8 @@ static void testFace() {
     start(s, &sandpile::kDesc, 3, preset(sandpile::kFill));
     TimedHit h[64];
     for (Tick t = 0; t < kPhrase - 20; ++t) worlds::tick(s, t, h, 64);
-    const WorldRect area{300, 100, 360, 340}, page{0, 0, gfx::kWidth, gfx::kHeight};
-    size_t worstDraw = 0, worstFace = 0;
+    const WorldRect page{0, 0, gfx::kWidth, gfx::kHeight};
+    size_t worstFace = 0;
     for (int garble = 0; garble < 2; ++garble) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
@@ -343,22 +343,19 @@ static void testFace() {
             st->dust = st->dropAge = 0;
             st->aim = 254;
         }
-        for (int which = 0; which < 2; ++which) {
-            c.begin(0);
-            FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xE0A040, {0xc8602e}};
-            if (which) sandpile::kDesc.face(in, c, page);
-            else sandpile::kDesc.draw(copy, c, area, 0xE0A040);
-            CHECK(!c.overflowed(), "%s overflowed the arena", which ? "scene" : "face");
-            (which ? worstFace : worstDraw) = std::max(which ? worstFace : worstDraw, c.used());
-            int lit = 0;
-            for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
-                c.raster(strip, y0, 16);
-                for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
-            }
-            CHECK(lit > 0, "the %s drew nothing", which ? "scene" : "face");
+        c.begin(0);
+        FaceIn in{copy, s.knobs, {}, 0, kNoChannel, 0, 0xE0A040, {0xc8602e}};
+        sandpile::kDesc.face(in, c, page);
+        CHECK(!c.overflowed(), "the face overflowed the arena");
+        worstFace = std::max(worstFace, c.used());
+        int lit = 0;
+        for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
+            c.raster(strip, y0, 16);
+            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
         }
+        CHECK(lit > 0, "the face drew nothing");
     }
-    printf("  face: %zu B of commands per frame, scene %zu B\n", worstDraw, worstFace);
+    printf("  face: %zu B of commands per frame\n", worstFace);
 }
 
 // The avalanche's path, for the page: the last wave's cells at its front, the ones before it older, none lost, all in the band it began in.
