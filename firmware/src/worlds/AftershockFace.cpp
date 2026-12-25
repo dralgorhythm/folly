@@ -94,15 +94,18 @@ void burst(gfx::Canvas& c, const Stage& g, int x, int vel, int since, uint32_t c
         }
 }
 
-void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col) {
+void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col, int alpha) {
     y -= g.r;   // it stands on the floor, not in it
-    A::disc(c, x, y, g.r, gfx::mix(0x101814, col, 110), 255, true);
-    A::disc(c, x - A::kPx / 2, y - A::kPx / 2 - 1, g.r - A::kPx, col, 255, true);
-    c.fill(x - g.r / 2, y - g.r / 2 - 1, A::kPx, A::kPx, kGlint);
+    const int r = g.r - A::kPx;
+    A::disc(c, x + 2, y + 2, r, 0x101814, alpha / 2, true);   // its shade on the slate: the window is up on the left
+    x -= A::kPx; y -= 2;
+    A::disc(c, x, y, r, gfx::mix(0x101814, col, 110), alpha, true);
+    A::disc(c, x - 1, y - 2, r - A::kPx / 2, col, alpha, true);
+    c.fill(x - r / 2, y - r / 2 - 1, A::kPx, A::kPx, kGlint, alpha);
 }
 
 // `lanes`: a colour a channel (0: no lane plays it), or none for the small face, which is all accent.
-void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, const uint32_t* lanes, int mine = kNoChannel, uint32_t lane = 0) {
+void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, const uint32_t* lanes, int mine = kNoChannel, uint32_t lane = 0, int rest = 0) {
     uint8_t k[kKnobs];
     for (int i = 0; i < kKnobs; ++i) k[i] = s.knobs[i] & 127;   // a copy: clamp everything derived from it
     const int px = scaleOf(g, k);
@@ -132,33 +135,35 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
     }
 
     for (const Pulse& b : s.p) {
-        if (!b.wQ8 || !b.gap) continue;
+        if (!b.wQ8 || !b.gap || rest >= kRestTicks) continue;
         const int since = b.wait > b.gap ? 0 : b.gap - b.wait, x = across(g, px, b.age), last = across(g, px, b.age - since);
         if (x < g.x0 || x > g.x0 + g.span + g.r) continue;
         const int ch = channelOf(b.bounce ? b.bounce - 1 : 0);
         if (since < kBurstTicks && (!b.bounce || s.quiet[ch] == since))   // the hit it heard, in plain chalk; then each echo that sounded
             burst(c, g, last, b.vel & 127, since, b.bounce ? chalkOf(lanes, ch, accent) : kChalk);
-        ball(c, g, x, g.floor - lift(height(g, px, b.vel & 127, b.gap), since * 1024 / b.gap), chalkOf(lanes, channelOf(b.bounce), accent));
+        ball(c, g, x, g.floor - lift(height(g, px, b.vel & 127, b.gap), since * 1024 / b.gap), chalkOf(lanes, channelOf(b.bounce), accent), 255 - 255 * rest / kRestTicks);
     }
 }
 
-// The chalk cat's paw, batting at the ball.
+// The chalk cat's arm, thrown out from the shoulder to bat at the ball: row by row, black board under a chalk edge, the toes marked.
 void paw(gfx::Canvas& c, int since) {
-    static constexpr int8_t kRow[][2] = {{2, 9}, {1, 10}, {0, 11}, {0, 10}, {2, 8}};   // each row's first and last column
-    const int x = 789 + (since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0) * 5, y = 351;
-    for (int r = 0; r < (int)(sizeof kRow / sizeof kRow[0]); ++r) {
-        c.fill(x + kRow[r][0] * A::kPx, y + r * A::kPx, (kRow[r][1] - kRow[r][0]) * A::kPx, A::kPx, kFaint);
-        if (r && r < 4) c.fill(x + (kRow[r][0] + 1) * A::kPx, y + r * A::kPx, (kRow[r][1] - kRow[r][0] - 1) * A::kPx, A::kPx, kChalk);   // count-ok: inside the outline
+    static constexpr uint8_t kRow[][2] = {{15, 21}, {12, 21}, {8, 20}, {2, 17}, {1, 14}, {0, 11}, {0, 8}, {0, 7}, {1, 6}};   // each row's first and last column
+    constexpr int kRows = sizeof kRow / sizeof kRow[0], kToes = 5;
+    const int back = since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0, x = 768 + 5 * back, y = 327;
+    for (int r = 0; r < kRows; ++r) {
+        const int to = kRow[r][1] * A::kPx < 822 - x ? kRow[r][1] * A::kPx : 822 - x, from = kRow[r][0] * A::kPx;   // (drawn back, it goes in under his chest)
+        c.fill(x + from, y + r * A::kPx, to - from, A::kPx, kChalk, 225);
+        if (r >= kToes && r % 2) c.fill(x + from, y + r * A::kPx, 3 * A::kPx, A::kPx, kFaint);
     }
-    for (int i = 0; i < 3; ++i) c.fill(x - 24 - 9 * i, y - 12 + 9 * i, 3 * A::kPx, A::kPx, kChalk, 200);   // count-ok: three strokes of its swing
+    for (int i = 0; i < 3; ++i) c.fill(x + 18 - 9 * i, y - 3 + 5 * i, 3 * A::kPx, A::kPx, kChalk, 200);   // count-ok: three strokes of its swing
 }
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
-    const State& s = *static_cast<const State*>(in.st);
+    const State s = atRest<State>(in, kDesc);
     constexpr Stage kBoard{129, 645, 393, 270, 15, 11, true};   // render.py's X0 and BASE, up to the cat
     if (s.flared < kPawTicks) paw(c, s.flared);
-    rolls(s, c, kBoard, in.accent, in.lane, in.channel, mineIn(in));
+    rolls(s, c, kBoard, in.accent, in.lane, in.channel, mineIn(in), in.rest);
 }
 
 }   // namespace aftershock
