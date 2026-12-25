@@ -82,10 +82,8 @@ has the release's files among those: with a `/FOLLY` beside them the old ones ar
 `PHRASES/FACTORY`, a kit or sample of the same name), without one they are used. A library sound the board itself wrote is the player's and wins
 (`byTheBoard`: the board's files all carry one date).
 
-**`/MY FOLLY` was `/CATHODE`** until 2026-12-23. The first start with a card that has the old folder checks the whole card, then renames it, once
-(`Card::settleHome`). A power cut inside the rename leaves two names on one folder, and the next start takes the old one away. A card that will not take
-the name goes on under the old one, and the next start tries again. With both folders on it, the songs in `/CATHODE` move to their own row or the first
-free one; its kept work, sounds and kits stay there. `testOldFolder` cuts the power at every write of it.
+**`/MY FOLLY` was `/CATHODE`** on test cards before the first release. The first start with such a card checks all of it, then renames the folder, once
+(`Card::settleHome`; `testOldFolder` cuts the power at every write of it).
 
 **Projects** are two files taken in turn, `PROJn.DBP` and `PROJn.BAK`. A save reads the newest all the way through, then overwrites the older one (or
 the newest, if it turns out damaged); a mark at the end of the file counts the saves. The newest whole file is the project, and a load says so if it had

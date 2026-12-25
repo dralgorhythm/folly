@@ -1,6 +1,7 @@
 #include "gfx/pages/Sleeve.h"
 
 #include "gfx/ArtPixel.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
 
@@ -115,19 +116,18 @@ void drawSleeve(Canvas& cv, int x, int y, int w, const Sleeve& s, int dim) {
     cv.fill(x + 2, y + w - 2 - u / 2, w - 4, u / 2, mix(deep, 0x000000, 200));   // the worn foot
 }
 
-// The record half out of the big sleeve, its label the sleeve's colour; it turns (a mark on the label) while it is on and the transport runs.
-void drawDisc(Canvas& cv, int cx, int cy, int r, uint32_t col, int turn) {
+// The record half out of the big sleeve, its label the sleeve's colour, printed with two bars; `turn`: in rounds. It turns while a lane has it and the transport runs.
+void drawDisc(Canvas& cv, int cx, int cy, int r, uint32_t col, float turn) {
     art::disc(cv, cx, cy, r, 0x0b0907);
     for (int k = 1; k < 4; ++k) {   // count-ok: three grooves
         art::disc(cv, cx, cy, r - k * r / 5, 0x1d1915);
         art::disc(cv, cx, cy, r - k * r / 5 - 3, 0x0b0907);
     }
     art::disc(cv, cx, cy, r / 3, col);
+    const float dx = sinf(6.2831853f * turn), dy = cosf(6.2831853f * turn);
+    for (int k = 9; k < r / 3 - 3; k += 3)   // the bars, from its middle out: with two, one is always clear of the sleeve
+        for (int s = -1; s <= 1; s += 2) cv.fill(cx + s * scenes::nearest((float)k * dx) - 3, cy - s * scenes::nearest((float)k * dy) - 3, 6, 6, kCardInk);
     art::disc(cv, cx, cy, 3, 0x0b0907);
-    if (turn >= 0) {
-        static constexpr int8_t kDx[8] = {0, 7, 10, 7, 0, -7, -10, -7}, kDy[8] = {-10, -7, 0, 7, 10, 7, 0, -7};
-        cv.fill(cx + kDx[turn & 7] * r / 40 - 3, cy + kDy[turn & 7] * r / 40 - 3, 6, 6, kCardInk);
-    }
 }
 
 }  // namespace gfx::page

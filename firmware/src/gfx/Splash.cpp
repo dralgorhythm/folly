@@ -1,6 +1,7 @@
 #include "gfx/Splash.h"
 
 #include "gfx/Backdrop.h"
+#include "gfx/scenes/Shapes.h"
 
 // The live half of the start-up picture: everything here is a fill on the 3 px art grid, so it sits in the baked scenery as one craft.
 namespace gfx {
@@ -40,9 +41,13 @@ void disc(Canvas& cv, int cx, int cy, int r, uint32_t c, int alpha) {
     }
 }
 
+// The water on art row y, [l, r); none: they are equal
+struct Water { int l, r; };
+Water waterAt(int y) { const Span& s = kPond[y - kWaterY]; return {s.l, kWidth / kArt - s.in}; }
+
 // the lit fraction, 0..256
 int drawMoon(Canvas& cv, uint8_t phase) {
-    const int c = kCos[phase];
+    const int c = scenes::nearest(256.0f * cosf((float)phase * (6.2831853f / (float)kPhases)));
     disc(cv, kMoonX, kMoonY, kMoonR + 4, kMoonRim, 128);
     for (int y = -kMoonR; y < kMoonR; ++y) {
         const int w = isqrt(4 * kMoonR * kMoonR - (2 * y + 1) * (2 * y + 1)) / 2;
@@ -68,7 +73,7 @@ void drawGlade(Canvas& cv, int frac) {
     if (frac < 10) return;
     int k = 0;
     for (int y = kWaterY + 2; y < kRows; y += 3, ++k) {
-        const Span sp = kPond[y - kWaterY];
+        const Water sp = waterAt(y);
         if (sp.r <= sp.l) continue;
         const int half = (30 + 9 * k) * (35 * 256 + 65 * frac) / (10 * 100 * 256);
         const uint32_t col = k < 6 ? kGlade : mix(kPondC, kGlade, 140);
@@ -84,8 +89,8 @@ uint32_t emblemColour(const Stone& st, bool on, int kind) {   // kind 0 fill, 1 
 
 // The runs of one emblem row: f(column, length, kind), kind 0 the colour, 1 its lit edge, 2 a dark lamp
 template <typename F>
-void runs(const EmblemRow& row, F f) {
-    auto kindAt = [&](int k) { return (row.fill >> k & 1) ? 0 : (row.lit >> k & 1) ? 1 : (row.dark >> k & 1) ? 2 : -1; };
+void runs(EmblemRow row, F f) {
+    auto kindAt = [&](int k) { return (int)(row >> 2 * k & 3) - 1; };
     for (int k = 0; k < kEmblem;) {
         const int kind = kindAt(k);
         int n = 1;
@@ -136,9 +141,9 @@ void drawReflection(Canvas& cv, const Stone& st, bool on) {
     for (int r = -1; r <= kStone; ++r) {
         const int ry = 2 * kWaterY - (st.y + r);
         if (ry <= kWaterY || ry >= kRows || (ry - kWaterY) % 2) continue;
-        const Span sp = kPond[ry - kWaterY];
+        const Water sp = waterAt(ry);
         if (sp.r <= sp.l) continue;
-        stoneRow(cv, st, on, r, ry, kRipple[ry - kWaterY], sp.l, sp.r, [](uint32_t c) { return mix(c, kPondC, 128); });
+        stoneRow(cv, st, on, r, ry, scenes::nearest(1.5f * sinf((float)ry / 2.6f)), sp.l, sp.r, [](uint32_t c) { return mix(c, kPondC, 128); });
     }
 }
 
@@ -192,7 +197,7 @@ void drawSplash(Canvas& cv, const SplashState& s) {
     if (gScenery) drawGlade(cv, frac);
     else drawWord(cv);
     bool on[kStoneCount] = {};
-    for (int i = 0; i < s.lit && i < kStoneCount; ++i) on[kLightOrder[i]] = true;
+    for (int i = 0; i < s.lit && i < kStoneCount; ++i) on[i & 1 ? kStoneCount - 1 - i / 2 : i / 2] = true;   // from both feet: the top two close the arch
     if (gScenery)
         for (int i = 0; i < kStoneCount; ++i) drawReflection(cv, kStones[i], on[i]);
     for (int i = 0; i < kStoneCount; ++i) drawStone(cv, kStones[i], on[i]);

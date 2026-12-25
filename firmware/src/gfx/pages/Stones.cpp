@@ -103,15 +103,20 @@ struct Meadow {
         if (b < h && lit.from <= 0.0f) glow(x, y - b, 15, nearest(230.0f * lit.bright));   // where the light has got to
         if (a > 0) glow(x, y - a, 15, nearest(230.0f * lit.bright));
     }
+    Figure figure(const StonesSeen::Stone& s, int rows, bool lit) const {   // the sheet's, as much of it as stands out; `lit`: full of the lane's light
+        static constexpr struct { int16_t x, each, lit, y, w; } kSheet[] = {{4, 22, 90, 4, kBoulderW}, {146, 10, 42, 50, 8}, {4, 17, 70, 50, 15}};
+        const auto& f = kSheet[shown != Shown::Tune ? 0 : slim() ? 1 : 2];
+        return {(int16_t)(f.x + f.each * (s.shape & 3) + (lit ? f.lit : 0)), f.y, f.w, (int16_t)rows};
+    }
     // One stone at its foot, its mark on it, and all of it alight for a moment as it sounds
     void draw(const StonesSeen::Stone& s, int x, int y, int size, float awake, const Lit& lit, float light) const {
         const int px = art::kPx, n = rows(s, size);
-        const int16_t k = s.shape & 3, h = (int16_t)n;
+        const int16_t k = s.shape & 3;
         const bool tune = shown == Shown::Tune;
-        const Figure fig = !tune ? Figure{(int16_t)(4 + 22 * k), 4, kBoulderW, h} : slim() ? Figure{(int16_t)(146 + 10 * k), 50, 8, h} : Figure{(int16_t)(4 + 17 * k), 50, 15, h};
-        const Figure full = {(int16_t)(fig.x + (!tune ? 90 : slim() ? 42 : 70)), fig.y, fig.w, h};
+        const Figure fig = figure(s, n, false);
+        const Figure full = figure(s, n, true);
         const int w = (fig.w * size >> 8) * px, tall = (n * size >> 8) * px;
-        cv.fill(x - w / 2 - px, y - 4, w + 3 * px, 3 * px, 0x080c10, 150, 4);
+        cv.fill(x - w / 2 + px, y - 4, w + 3 * px, 3 * px, 0x080c10, 150, 4);   // its shadow, away from the moon
         if (light > 0.0f) glow(x, tune ? y - tall + 8 * px : y - tall * 3 / 5, tune ? 57 : tall * 3 / 4, nearest(190.0f * light));
         stand(fig, x, y, lane, kWhite, size);
         if (struck > 0.0f && light > 0.0f) stand(full, x, y, mix(kWhite, lane, nearest(120.0f * struck)), kWhite, size, nearest(200.0f * struck * struck));
@@ -131,10 +136,10 @@ struct Meadow {
         int order = 0;   // how many come before it
         if (next >= 0) for (int k = next; k != i; k = (k + 1) % seen.count) ++order;
         constexpr float kAwake[] = {0.75f, 0.6f, 0.45f, 0.3f};   // the next ones' marks wake in turn
-        const float awake = next < 0 ? 0.6f : kAwake[order < 3 ? order : 3];
+        const float awake = next < 0 ? scenes::between(0.6f, 0.3f, seen.shine) : kAwake[order < 3 ? order : 3];
         if (twin) {
             const float h = (float)(p.y - top(s));
-            if (shown == Shown::Tune) cv.fill(p.x - 6, top(s) - nearest(100.0f * stray), 12, nearest(100.0f * stray + 0.5f * h), lane, twin, 3);   // it rises off the stone
+            if (shown == Shown::Tune) { const int z = size(s, 1.0f); stand(figure(s, rows(s, z), true), p.x, p.y - nearest(100.0f * stray), lane, kWhite, z, twin / 2); }   // its ghost rises off it
             else {
                 const Spot t = shown == Shown::Ring ? at(s.at, 0.84f) : Spot{p.x + nearest(room() * 0.45f), p.y, 1.0f};
                 cv.fill(t.x - 4, t.y - nearest(h * (0.15f + 0.7f * stray)), 9, nearest(h * (0.15f + 0.7f * stray)), lane, twin, 3);
@@ -182,29 +187,35 @@ struct Meadow {
     void mist(bool raised) const {
         const int z = size(seen.stone[0], 1.0f);
         auto level = [&](float pitch) { return kFoot - nearest(tuned(pitch) * (float)z * (1.0f / 256.0f)) * art::kPx; };
-        auto band = [&](float from, float to, int alpha) {
-            const int y0 = level(to), y1 = level(from);
-            cv.fill(0, y0 - 6, kWidth, y1 - y0 + 12, lane, alpha / 2);
-            cv.fill(0, y0, kWidth, y1 - y0 > 3 ? y1 - y0 : 3, lane, alpha);
+        auto band = [&](float from, float to, int alpha) {   // level wisps, each ending somewhere else on the meadow
+            static constexpr uint8_t kEnds[] = {102, 36, 66, 18, 84, 48};
+            constexpr int kWisp = 4 * art::kPx;
+            for (int y = level(to), y1 = level(from), k = 0; y < y1; y += kWisp, ++k) {
+                const int left = kEnds[k % 6], right = kEnds[(k + 2) % 6];
+                cv.fill(left, y, kWidth - left - right, y1 - y < kWisp ? y1 - y : kWisp, lane, alpha);
+            }
         };
         if (seen.mist[0] < seen.mist[1] - 0.05f || seen.mist[3] > seen.mist[2] + 0.05f) band(seen.mist[0], seen.mist[3], raised ? 70 : 30);
-        band(seen.mist[1], seen.mist[2], 58);
+        if (seen.mist[2] - seen.mist[1] > 0.5f) band(seen.mist[1], seen.mist[2], 58);   // (no RANGE: the stones' tops say BASE)
     }
-    void ripple() const {   // on the grass, from the stone that sounded
-        constexpr float kRippleMs = 700.0f;
-        if (last < 0 || hitMs > kRippleMs) return;
+    void ripple() const {   // the light on the grass, at the stone that sounded
+        constexpr float kRippleMs = 480.0f;
+        if (last < 0 || hitMs >= kRippleMs) return;
         const Spot p = at(seen.stone[last].at);
-        const float u = hitMs / kRippleMs, w = 30.0f + 95.0f * sqrtf(u);
-        const int n = nearest(w * 1.1f), alpha = nearest(230.0f * (1.0f - u) * (1.0f - u));
-        for (int k = 0; k < n; ++k) {
-            const float a = 2.0f * scenes::kPi * (float)k / (float)n;
-            cv.fill(art::snap(p.x + nearest(w * cosf(a))), art::snap(p.y + nearest(w * 0.3f * sinf(a))), art::kPx, art::kPx, mix(kWhite, lane, 170), alpha);
+        constexpr int kRows = 5;
+        const int alpha = 90 - 30 * (int)(3.0f * hitMs / kRippleMs);   // flat, and out in three steps
+        for (int k = -kRows; k <= kRows; ++k) {
+            const int half = art::snap(nearest(60.0f * sqrtf(1.0f - (float)(k * k) / (float)((kRows + 1) * (kRows + 1)))));
+            cv.fill(art::snap(p.x) - half, art::snap(p.y) + k * art::kPx, 2 * half, art::kPx, mix(kWhite, lane, 70), alpha);
         }
     }
     // The light: over in an arc, down on the next stone as it sounds. On a held note it rests until two steps before. Under a turning knob, where the
     // stones go away beneath it, it comes after them.
     void light(uint32_t turnMs) const {
-        if (last < 0) return;
+        if (last < 0) {   // stopped: it goes out where it is
+            if (seen.shine > 0.05f) burn(nearest(seen.lightX), nearest(seen.lightY));
+            return;
+        }
         const StonesSeen::Stone &a = seen.stone[last], &b = seen.stone[next];
         const Spot p = at(a.at), q = at(b.at);
         const float rest = shown == Shown::Tune ? clampf(a.holds, 0.0f, gap > 2.0f ? gap - 2.0f : gap * 0.2f) : 0.0f;
@@ -214,7 +225,8 @@ struct Meadow {
             constexpr float kOut = 160.0f;
             if (u < 0.5f) { x1 = x0 + kOut; y1 = y0 - 10.0f; } else { x0 = x1 - kOut; y0 = y1 - 10.0f; }
         }
-        const float high = clampf(26.0f + 0.16f * (fabsf(x1 - x0) + fabsf(y1 - y0)) + 0.03f * ms, 24.0f, 96.0f);
+        const float d = fabsf(y1 - y0), touches = fmaxf(fminf(y0, y1) - 9.0f - (float)sky, 0.0f) + 0.25f * d;   // an arc no higher than this stays under `sky`
+        const float high = fminf(touches, clampf(26.0f + 0.16f * (fabsf(x1 - x0) + d) + 0.03f * ms, 24.0f, 96.0f));
         auto on = [&](float v) {
             v = v < 0.0f ? 0.0f : v;
             const float y = y0 + (y1 - y0) * v - 4.0f * high * v * (1.0f - v) - 9.0f;
@@ -230,8 +242,11 @@ struct Meadow {
             const Spot t = on(u - clampf(21.0f / (ms + 1.0f), 0.016f, 0.16f) * (float)k);
             art::disc(cv, t.x + dx, t.y + dy, 9 - k, mix(kWhite, lane, 255 - 45 * k), 220 - 34 * k, true);
         }
-        glow(to.x + dx, to.y + dy, 27, 130);
-        art::disc(cv, to.x + dx, to.y + dy, 9, kWhite, 255, true);
+        burn(to.x + dx, to.y + dy);
+    }
+    void burn(int x, int y) const {
+        glow(x, y, 27, nearest(130.0f * seen.shine));
+        art::disc(cv, x, y, 9, kWhite, nearest(255.0f * seen.shine), true);
     }
     void drawAll(uint32_t turnMs) {
         find();
@@ -326,6 +341,7 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, b
              heard ? kHeard : Heights{seen.low, seen.high - seen.low > 1.0f ? seen.high - seen.low : 1.0f, 26.0f / (float)kTall},
              strayAlpha(ln, pj.sounds[li]), (float)ln.stray / (float)lim::kStray.hi, heard ? 120 : !ph ? 100 : chords ? 200 : 178, !plays ? -1.0f : ph ? around((float)ln.rotate + at * rate, (float)n) : at, 15000.0f / ((float)(f.tp.bpm ? f.tp.bpm : 120) * rate),
              scenes::struckFor((float)f.hitAgeMs), (float)f.hitAgeMs};
+    ease(seen.shine, plays ? 1.0f : 0.0f, plays ? 1.0f : 0.6f * seen.part);
     if (spreads) m.mist(ui.transport().energy > g.rest);
     m.drawAll(f.turnMs);
 
