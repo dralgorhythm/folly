@@ -33,7 +33,7 @@ class Stage {
     // One sheet of cut paper, `h` its heights over `base`, kAcross of them, cut at kTallest: its foot is in shade, and what stands before it throws a
     // shadow on it. `rim`: whether the flank to the sun has a lit edge. [lit0, lit1): the columns
     // whose edge is gold, the part a knob moves.
-    struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; };
+    struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; bool calm = false; int flat = 2; };
     void ridge(const uint8_t* h, const Paper& p, int base = kBase);
     // The front ridge: the same, with snow over `snow` and DRIVE's heat in its edge (0..1).
     void front(const uint8_t* h, const Paper& p, float heat, int snow);
