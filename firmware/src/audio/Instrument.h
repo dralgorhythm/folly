@@ -462,6 +462,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t struck_ = 0;           // a bit per part with a hit since the last block's glideLevels
+    uint32_t starts_ = 0;           // the same for the lanes' effects, each told once (struck_ may stand for two blocks)
     uint32_t sounding_ = 0;         // a bit per part that rendered anything into its buffers this block
     uint32_t wrote_ = ~0u;          // a bit per part whose partL_ and partR_ may hold anything but zeros
 

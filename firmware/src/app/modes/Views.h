@@ -47,6 +47,8 @@ inline int enginePageOf(int page) { return (page - kFaceEngine) % kFacePagesMax;
 const engines::PageDef* enginePages(UnitId engine, int* count);   // the pages of an engine's row (kFaceEngine + i is pages[i]); null, 0 for none
 int facesOf(Place p, UnitId engine);                  // 1 when the place has no extra faces
 Face faceOf(Place p, UnitId engine, int face);        // face 0..facesOf-1
+int wholeFacesOf(Place p);                            // the pages of everything's half of a place (nine dots and its key), 0 where only a lane has one
+Face wholeFaceOf(Place p, int face);
 
 extern const ViewRow kViews[];
 extern const int kViewCount;

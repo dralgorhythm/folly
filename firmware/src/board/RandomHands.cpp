@@ -30,7 +30,10 @@ void RandomHands::holdLanes() {   // a chord, one key after the other
 }
 void RandomHands::turnKnobs() {   // a lane, a page, one of its faces, and up to three knobs there, slow or fast
     if (roll(2)) lane(roll(cap::kLanes), 1);
+    const bool whole = roll(3) == 0;   // nine dots with it: everything's half, where the page has one
+    if (whole) down(Key::Shift);
     tap(page());
+    if (whole) up(Key::Shift);
     for (int n = roll(3); n > 0; --n) tap(roll(3) ? Key::Right : Key::Left);
     for (int n = 1 + roll(3); n > 0; --n) turns(roll(kKnobs), 4 + roll(22), (roll(2) ? 1 : -1) * (1 + roll(4)));
 }

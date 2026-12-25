@@ -152,7 +152,7 @@ int Instrument::allocNote(int part, int midi, bool live) {
 bool Instrument::queue(const Ev& e) {
     if (nev_ >= kChordNotes) return false;
     ev_[nev_++] = e;
-    if (e.on) struck_ |= 1u << e.part;
+    if (e.on) { struck_ |= 1u << e.part; starts_ |= 1u << e.part; }
     return true;
 }
 
@@ -165,7 +165,7 @@ void Instrument::endPreview() {
     previewPart_ = -1;
 }
 
-DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun()); }
+DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames); }
 
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
 DBOY_COLD void Instrument::takeTrial() {
@@ -631,6 +631,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         lanes_->hit(part, (float)vel / 127.0f);
         movers_.hit(part, (uint8_t)vel, 0);
         movers_.begin(part, *sampler_[part].noteMove(sh));
+        starts_ |= 1u << part;
         if (seq_) seq_->handHeard(part, vel);
         m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, false, sh, 0};
         if (!sm) keepKey(m, vel, pitch);   // (a slice is a lock on a step, not its note: not written)
@@ -1263,7 +1264,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
-        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
+        if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; starts_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
     }
@@ -1734,6 +1735,8 @@ void Instrument::render(float* left, float* right, int frames) {
     const float match = rendering_ ? 1.0f : matchGain_;   // (a song is exported as it is)
     const float main = pj_->master / 127.0f * kMasterScale * match;
     if (main != main_ || memcmp(partGain_, partGoal_, sizeof partGain_) != 0) glideLevels(frames, main);
+    fx_.struck(starts_);
+    starts_ = 0;
     if (!seq_->soundsLanded()) struck_ = 0;   // (a step line that changed the sounds: the next block binds their levels, for these hits)
     sounding_ = 0;
     for (int p = 0; p < kSounds; ++p) {
