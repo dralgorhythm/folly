@@ -1885,9 +1885,9 @@ static void testEarlierWork() {
     CHECK(works(10, false));
     CHECK(boot() && works(11) && works(12) && loaded(2) == -1);   // what a slot has as well needs no other
     for (int s = 2; s < kCardSlots; ++s) { project(s); CHECK(board::card.saveSlot(s, *pj, *lib)); }
-    CHECK(boot() && works(13) && works(14) && board::card.news() == Toast::WorkNoSlot);   // every slot taken: it says so, and nothing is written where no page looks
+    CHECK(boot() && works(13) && works(14) && board::card.news() == Toast::WorkNoSlot);   // every slot taken: it says so, and the song is in a file beside them
     FILINFO fi;
-    CHECK(f_stat("MY FOLLY/KEPT.DBP", &fi) != FR_OK && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
+    CHECK(f_stat("MY FOLLY/KEPT.DBP", &fi) == FR_OK && fi.fsize > 0 && loaded(kCardSlots - 1) == kCardSlots - 1 && resumes() == 14);
     CHECK(problems(true) == 0);
 
     // the same line as a load draws (app::SongLoads::goes): a tape of the firmware's own that was only played with is let go, and a song of a slot stays beside that

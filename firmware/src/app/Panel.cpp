@@ -34,9 +34,7 @@ bool Panel::laneHasContent(int ln) const {
 }
 
 // Where a lane starts after a change of instrument (design 16.7a): a sound to play at once, at its role's loudness in the mix.
-constexpr const char* kPrismStart = "PD KEYS";
-constexpr int kPrismStartTrim = -160;    // 0.1 dB: its lead phrase (tools/phrase_level.py) against the lead target
-constexpr int kPrismStartLoud = 16, kSamplerStartLoud = 18;   // COLOUR LOUD: PD KEYS measured with it; the middle of the sample packs' (content/kits/card.json)
+constexpr int kSamplerStartLoud = 18;   // COLOUR LOUD: the middle of the sample packs' (content/kits/card.json). An engine's start: app/Params.h engineStart
 // From the packs' level of a role (tools/sample_pack.py LEVELS, where each file's own offset puts it) to the role's level in a song
 // (content/engines/presets.json "targets"), 0.1 dB.
 static int samplerStartTrim(uint8_t role) {
@@ -60,30 +58,39 @@ static int startSample(const SampleLib& lib, uint8_t role) {
     return 0;
 }
 
-// A synth lane is PRISM's start; a sampler (no registry row until X04's phase 2) takes today's lane pages and GLOBAL page.
-void Panel::switchEngine(int ln, bool sampler) {
-    Sound& so = pj_.sounds[ln];
-    Str<40> lab;
-    lab.add("LANE ").num(ln + 1).add(sampler ? " MADE A SAMPLER" : " MADE A SYNTH");
-    undo_.name(lab.c_str(), true);   // (its locks go in every Ground)
-    const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's locks together)
-    laneSoundGoes(tp_, ln);
-    so.engine = sampler ? core::unit::Sampler : core::unit::Prism;
-    so.preset = -1;
-    so.colour[engines::colour::LOUD] = sampler ? kSamplerStartLoud : kPrismStartLoud;
+// (A sampler has no registry row until X04's phase 2: it takes today's lane pages and GLOBAL page.)
+void Panel::startOf(Sound& s, UnitId engine) const {
+    const bool sampler = engine == core::unit::Sampler;
+    s.engine = engine;
+    s.preset = -1;
     if (sampler) {
-        defaultSampler(so.params);
-        so.params[kSampleKey] = (int16_t)startSample(samples(), so.role);
-        sampleGivesRole(ln, -1);   // (a card with no sample for the lane's role)
-        so.trim = (int16_t)samplerStartTrim(so.role);   // (the old one matched the old sound)
-    } else {
-        so.trim = (int16_t)kPrismStartTrim;
-        Sound fresh;
-        enginePreset(fresh, core::unit::Prism, kPrismStart);
-        memcpy(so.params, fresh.params, sizeof(so.params));
-    }
-    so.voices = (uint8_t)clampi(so.voices, 1, lim::voicesMax(sampler));
-    for (Ground& g : pj_.grounds) clearLaneEngineLocks(g, ln);
+        const int sample = startSample(samples(), s.role);
+        defaultSampler(s.params);
+        s.params[kSampleKey] = (int16_t)sample;
+        const uint8_t own = sample < samples().count ? samples().items[sample].role : 0;
+        if (isSoundRole(own)) s.role = own;
+        else if (roleDesc(s.role).autoFollow != Follow::Free) s.role = 0;   // (a card with no sample for the lane's role)
+        s.trim = (int16_t)samplerStartTrim(s.role);   // (the old one matched the old sound)
+        s.colour[engines::colour::LOUD] = kSamplerStartLoud;
+    } else engineStart(engine, s.role, s.params, s.trim, s.colour[engines::colour::LOUD]);
+    s.voices = (uint8_t)clampi(s.voices, 1, lim::voicesMax(sampler));
+}
+
+void Panel::soundTurns(int ln, UnitId engine) {
+    Str<40> lab;
+    lab.add("LANE ").num(ln + 1).add(" MADE ").add(engineName(engine));
+    undo_.name(lab.c_str(), true);   // (its locks go in every Ground)
+    clearKitLocks(pj_, engine_, (LockLoss)1 << ln);
+}
+
+void Panel::switchEngine(int ln, UnitId engine) {
+    Sound to = pj_.sounds[ln];
+    startOf(to, engine);
+    soundTurns(ln, engine);
+    const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's head together)
+    laneSoundGoes(tp_, ln);
+    rootFollows(ln, to, false);
+    pj_.sounds[ln] = to;
     undo_.beside.loaded[ln] = -1;
 }
 
