@@ -16,6 +16,10 @@ constexpr int kKnockRings = 8;      // rings on the water at once
 constexpr int kShoreLights = 32;    // on our side: each hit of yours lights one, and they stay on
 constexpr int kEveningSteps = 4;    // the evening gets darker with every eight of them: a step sends the whole picture again, so there are few
 
+// Lines of evening light that come and go on still water, art pixels: `far` over row `split`, `near` from there on
+struct Glint { uint16_t x; uint8_t y, w; };
+void glints(Canvas& cv, const Glint* g, int n, float t, int split, uint32_t far, uint32_t near);
+
 struct KnockScene {
     const Backdrop* cast = nullptr;   // the figures' sheet; none on the card: only the lights show
     uint32_t ms = 0;                  // a clock, for the smoke, the water and the fireflies
