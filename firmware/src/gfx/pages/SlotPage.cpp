@@ -141,17 +141,12 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
 }
 
 void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kDistance = 2, kBend = 3, kEcho = 4, kShore = 5, kWidthOf = 6, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kDistance = 2, kShore = 5, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
     const auto part = [&](int k) { return (float)v[k] / (float)d.params[k].hi; };
     scenes::Ice s;
     s.wet = part(fx::lane::WET);
-    s.far = part(kDistance);
-    s.bend = part(kBend);
-    s.echo = part(kEcho);
-    s.shore = part(kShore);
-    s.width = part(kWidthOf);
-    s.keepLow = part(kKeepLow);
+    for (int k = kDistance; k <= kKeepLow; ++k) (&s.far)[k - kDistance] = part(k);   // (Ice has them in the same order)
     s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
     const Heard heard = hear(ui, f, 0x4a00u, ui.part());
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
