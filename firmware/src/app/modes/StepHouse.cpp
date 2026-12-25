@@ -1,6 +1,5 @@
 #include "app/modes/StepMode.h"
 
-#if DBOY_HOUSE
 #include "app/Fmt.h"
 #include "app/Panel.h"
 #include "app/Slides.h"
@@ -372,4 +371,3 @@ bool StepMode::knobHome(const Bind& b) {
 }
 
 }  // namespace app
-#endif

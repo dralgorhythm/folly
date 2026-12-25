@@ -25,7 +25,7 @@ STEPS = MEASURING + ["phrase_card", "web_state"]   # what the gate's steps after
 
 
 # the tests here whose files don't carry their name: a pull request that edits a test runs it
-FILES = {"audio_golden_fused": "test_audio_golden", "play_race": "test_race", "screen_budget_house": "test_screen_budget", "films": "film"}
+FILES = {"audio_golden_fused": "test_audio_golden", "play_race": "test_race", "films": "film"}
 
 
 def edited(paths, rest):

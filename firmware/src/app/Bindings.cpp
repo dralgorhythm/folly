@@ -108,11 +108,7 @@ static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.ad
 
 // ---- what a cell says besides its value
 static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.why = Toast::NeedsArpMode; }
-#if DBOY_HOUSE
 constexpr Toast kLedChord = Toast::BarsChordSets;
-#else
-constexpr Toast kLedChord = Toast::NeedsPitchOnKey;
-#endif
 static void dimWithoutChord(const BindCtx& x, int, Cell& c) { c.dis = !x.ex.chord || groundsChord(x); if (c.dis) c.why = x.ex.chord ? kLedChord : Toast::NeedsChord; }
 static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x.midiLane].midiCh; if (c.dis) c.why = Toast::NeedsMidiChannel; }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }

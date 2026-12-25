@@ -41,7 +41,7 @@ void loudThenQuiet(Rig& r, int f) { for (float& l : r.sv.laneNow) l = expf(-(flo
 void mixThenQuiet(Rig& r, int f) { loudThenQuiet(r, f); for (float& l : r.sv.laneNow) l *= 0.2f; }   // all ten at once as loud as the limiter lets a mix be
 
 const std::vector<View>& budgetViews() {
-#if DBOY_HOUSE   // the build with STEP as a house (screen_budget_house_test): its page alone
+#if BUDGET_HOUSE   // STEP as a house, by itself (screen_budget_house_test)
     static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); r.sv.now += 300; r.ui->tick(); };   // (the room has opened: HOUSE lanes counts that)
     static const auto full = [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
         makeDemo(*r.pj);
@@ -62,7 +62,6 @@ const std::vector<View>& budgetViews() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
-        {"STEP playhead", [](Rig& r) { r.stepNext(); }, nullptr},
         {"tracker playhead", [](Rig& r) { for (int i = 0; i < 3; ++i) r.stepNext(); }, nullptr},
         {"FILTER turn", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}}); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
         // PRISM's pages on a lane that plays: the wave swells with each note, the filter opens and falls back, a bead rides the envelope and the LFO
