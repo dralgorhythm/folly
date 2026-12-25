@@ -287,8 +287,9 @@ void farLamp() {
         listen(r, 3000);
         const std::string on = std::string(place) + ": ";
         sounds(r);
+        ok(lampOver(r, 3000).empty(), on + "nothing while the place comes to rest");
         const std::vector<uint16_t> before = picture(r);
-        ok(lampOver(r, 11000).empty(), on + "nothing for a good while");
+        ok(lampOver(r, 8000).empty(), on + "nothing for a good while");
         const std::vector<uint32_t> at = lampOver(r, 5000);
         ok(at.size() == 3, on + "it knocks three times, not " + std::to_string(at.size()));   // count-ok: the clave's three
         if (at.size() == 3) {   // count-ok
