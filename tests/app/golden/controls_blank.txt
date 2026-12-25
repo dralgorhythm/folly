@@ -28,6 +28,7 @@ blank FX/EMPTY B1
 blank FX/EMPTY B2
 blank FX/EMPTY B3
 blank FX/EMPTY B4
+blank FX/ICE B3
 blank FX/PHASER B3
 blank FX/RESONATOR B2
 blank FX/ROOM B2

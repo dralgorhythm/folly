@@ -259,20 +259,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# Two more effects a lane can hold (fx/lane/BadLine.cpp, Ice.cpp; #1612), each on its own: they wait for card K14.
-option(DBOY_BAD_LINE "BAD LINE, a lane effect: pieces of the sound go missing or stick (staged: not timed on the board, docs/board_checks/bad-line.md)" OFF)
-if(DBOY_BAD_LINE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BAD_LINE=1)
-endif()
-option(DBOY_ICE "ICE, a lane effect: a crack that crosses a frozen lake (staged: not timed on the board, docs/board_checks/ice.md)" OFF)
-if(DBOY_ICE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_ICE=1)
-endif()
-option(DBOY_COMB "COMB, a third MODEL of the CHORUS a lane holds (staged: not timed on the board, docs/board_checks/comb.md)" OFF)
-if(DBOY_COMB)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_COMB=1)
-endif()
-
 # BOW, an engine: a string that is bowed, a reed, a flute (engines/Bow.cpp; #1612).
 option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the board, docs/board_checks/bow.md)" OFF)
 if(DBOY_BOW)

@@ -101,7 +101,7 @@ static void drawField(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const uint32_t rung = f.hitAgeMs < ui.heardAgeMs() ? f.hitAgeMs : ui.heardAgeMs();
     const float s = trying || mine ? scenes::struckFor((float)rung) : 0;
     if (s > 0) {
-        const int r = 14 + (int)(16 * (1 - s) + 0.5f);
+        const int wide = 14 + (int)(16 * (1 - s) + 0.5f), most = on.x - kFieldX + 8, r = wide < most ? wide : most;   // (it stays off LONG and SHORT)
         cv.stroke(on.x - r, on.y - r, 2 * r, 2 * r, 3, edge, false, (int)(255 * s), 6);
     }
     if (!mine) cv.fill(on.x - 8, on.y - 8, 16, 16, on.c, 255, 3);
