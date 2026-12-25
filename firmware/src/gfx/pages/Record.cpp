@@ -16,9 +16,12 @@ void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, i
     for (uint32_t i = from; i < to && i < length; i += step) { const int v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
 }
 
-void reflect(Canvas& cv, int x, int mid, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked) {
+void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked) {
     int16_t* const line = gColumns.a + kWidth / 2;
-    for (int i = 0; i < n; ++i) line[i] = (int16_t)mid;
+    for (int i = 0; i < n; ++i) {   // the louder side stands over the water: cuts and loops are set by it
+        const int up = mid - lo[i], down = hi[i] - mid, most = up > down ? up : down;
+        line[i] = (int16_t)mid, lo[i] = (int16_t)(mid - most), hi[i] = (int16_t)(mid + (i & 1 ? most * 3 / 4 / kPx * kPx : most));   // (ripples)
+    }
     cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(picked, kStepOff, 95), kPx);
     cv.columns(x, lo, line, pick, n, c, picked, kPx);
 }
@@ -67,7 +70,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             stretch(r.data, a, b, r.frames, mn, mxv);
             const int up = mxv * (H / 2) / 32768 / kPx * kPx, down = -mn * (H / 2) / 32768 / kPx * kPx;
             lo[x] = (int16_t)(mid - (x < wrote && up < kPx ? kPx : up));
-            hi[x] = (int16_t)(mid + (x & 1 ? down * 3 / 4 / kPx * kPx : down));   // (ripples)
+            hi[x] = (int16_t)(mid + down);
             pick[x] = r.state == REC_TAKING && x + 2 >= wrote;   // what is being written is bright
         }
         reflect(cv, mx, mid, lo, hi, pick, cols, acc, mix(kWhite, acc, 170));

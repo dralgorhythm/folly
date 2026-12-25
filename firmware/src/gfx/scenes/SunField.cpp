@@ -28,22 +28,17 @@ Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
-// The sun's light on the air round it: a lens, `rx` by `ry`, in each of the sky's bands (tools/art/sun_field.py) about as pale as the next one down
+// The sun's light on the sky round it, `rx` by `ry`: level bars as our clouds are, each as warm as the sky's next band down (tools/art/sun_field.py) and ending somewhere else
 void light(Canvas& cv, float rx, float ry, int alpha) {
-    static constexpr struct { int y; uint32_t c; } kBands[] = {{20, 0x9095aa}, {38, 0xfe9a6d}, {61, 0xffc888}, {81, 0xffdcb0}, {110, 0}};
-    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    const int half = nearest(rx);
-    memset(gColumns.pick, 0, (size_t)(2 * half));
-    for (int i = 0; i < 2 * half; ++i) {
-        const float d = ((float)(i - half) + 0.5f) / (float)half;
-        const int up = nearest(ry * sqrtf(1.0f - d * d));
-        lo[i] = (int16_t)(((int)kSunY - up) * kPx);
-        hi[i] = (int16_t)(((int)kSunY + up) * kPx);
-    }
-    for (size_t k = 0; k + 1 < sizeof kBands / sizeof *kBands; ++k) {
-        cv.pushClip(kLeft * kPx, kBands[k].y * kPx, (kRight - kLeft) * kPx, (kBands[k + 1].y - kBands[k].y) * kPx);
-        cv.columns(((int)kSunX - half) * kPx, lo, hi, gColumns.pick, 2 * half, kBands[k].c, kBands[k].c, kPx, alpha);
-        cv.popClip();
+    static constexpr uint32_t kWarm[] = {0xb48a78, 0xfe9a6d, 0xffc070, 0xffd8a0};
+    static constexpr uint8_t kEnds[] = {60, 88, 70, 100, 78, 94, 64};
+    constexpr int kTop = 20, kHills = 95, kBar = 3;
+    for (int y = kTop, k = 0; y < kHills; y += kBar, ++k) {
+        const float d = ((float)y + 1.5f - kSunY) / ry;
+        if (d * d >= 1.0f) continue;
+        const float half = 0.01f * rx * sqrtf(1.0f - d * d);
+        const int x0 = nearest(kSunX - half * kEnds[k % 7]), x1 = nearest(kSunX + half * kEnds[(k + 3) % 7]);
+        cv.fill(x0 * kPx, y * kPx, (x1 - x0) * kPx, kBar * kPx, kWarm[(y - kTop) / 20], alpha);
     }
 }
 
@@ -121,9 +116,9 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     const float r = 16.0f + 2.5f * g.loud;
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
     const float far = sqrtf(g.follow);   // (so that the first of it is seen past the sun's own rim)
-    light(cv, 15.5f + 50.5f * far, 15.5f + 26.5f * far, 66);
+    light(cv, 15.5f + 62.5f * far, 15.5f + 28.5f * far, 80);
     const float swells = 2.0f * g.loud * g.follow;
-    light(cv, 15.0f + 21.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 102);
+    light(cv, 15.0f + 25.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 110);
     for (int i = 0; i < 12; ++i) {   // count-ok: rays, short wedges on its rim, longer with a kick
         const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), foot = r - 1.0f, runs = 5.0f + 8.0f * g.loud;
         for (float d = 0.0f; d < runs; d += 1.0f) {
