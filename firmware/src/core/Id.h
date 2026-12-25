@@ -57,7 +57,8 @@ constexpr UnitId LaneBadLine = 58;   // fx/lane/BadLine.cpp (#1612)
 constexpr UnitId LaneIce = 59;
 constexpr UnitId Switchyard = 62;   // world (#1612); 60 and 61 are pictures
 constexpr UnitId Bow = 63;   // engines/Bow.cpp (#1612); 64 is a picture
-constexpr UnitId LaneLamp = 65;     // fx/lane/Lamp.cpp (#1612); 66 is kept for an effect, 68 to 70 for pictures
+constexpr UnitId LaneLamp = 65;     // fx/lane/Lamp.cpp (#1612); 68 to 70 are kept for the three pictures
+constexpr UnitId LaneSinger = 66;
 constexpr UnitId LaneCrease = 67;
 }  // namespace unit
 

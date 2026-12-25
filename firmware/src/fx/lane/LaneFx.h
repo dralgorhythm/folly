@@ -53,9 +53,10 @@ struct Song {
 
 // Where the song is as a block starts, in beats since PLAY, round and round in kPlaceBeats (four bars), and what the lane does there. `hit`: it strikes a note in
 // this block (a glide from one held note to the next is none); told once, as the block starts, wherever in it the note does. `now`: a clock in samples, which goes on while
-// the effect sleeps, stands while no lane holds an effect with place(), and wraps, so 0 is a time like any other
+// the effect sleeps, stands while no lane holds an effect with place(), and wraps, so 0 is a time like any other. `notes`: the MIDI notes the lane struck
+// last, kNotes of them at most and the rest 0: a chord's together, all 0 on a drum or a sound with no known pitch
 constexpr float kPlaceBeats = 16.0f;   // count-ok: four bars of four
-struct Place { float beat = 0.0f; bool playing = false; bool hit = false; uint32_t now = 0; };
+struct Place { float beat = 0.0f; bool playing = false; bool hit = false; uint32_t now = 0; static constexpr int kNotes = 4; uint8_t notes[kNotes] = {}; };
 
 struct EffectDesc {
     UnitId          id;

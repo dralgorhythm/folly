@@ -1264,6 +1264,8 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
             driftHit(p, hit, ns.tick);
             h = sampler_[p].start(hit, cap_[p], offset);
         }
+        if (h >= 0 && fx_.lanes().timed())   // (a sample with a known note, played as fast as the hit plays it)
+            tellNote(p, hit.smp->root && !hit.smp->chord ? (int)((float)hit.smp->root + 12.0f * lean::fastLog2((float)hit.step * (float)sr_ / (float)hit.smp->rate) + 0.5f) : 0, (uint32_t)ns.tick, 0);
         if (h >= 0) { recolour(); lanes_->hit(p, ns.vel01); moverHit(p, ns); movers_.begin(p, *sampler_[p].noteMove(h)); struck_ |= 1u << p; starts_ |= 1u << p; }   // COLOUR's filter envelope follows the lane's latest hit (with the step's own ENV lock, which came just before it)
         if (h < 0) return sent ? (sentBits | kNoInternal) : -1;
         return (h & ((1 << kSentShift) - 1)) | sentBits;
@@ -1406,11 +1408,19 @@ bool Instrument::slideNote(int p, Note& n) {
     return true;
 }
 
+// The lane's effects that play along hear which notes it plays: those struck within `within` of each other are a chord
+void Instrument::tellNote(int p, int midi, uint32_t at, uint32_t within) {
+    const RoleDesc& role = roleDesc(sound(p).role);
+    fx_.sound(p, sound(p).role && role.autoFollow == Follow::Free ? 0 : midi, at - soundAt_[p] <= within);
+    soundAt_[p] = at;
+}
+
 void Instrument::startLaneNote(const Ev& e) {
     const int p = e.part;
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
     n.at = e.live ? (uint32_t)clock_ + (uint32_t)e.offset : (uint32_t)e.tick;
+    if (fx_.lanes().timed()) tellNote(p, n.midi, n.at, n.live ? (uint32_t)(0.03f * (float)sr_) : 0);
     if (slideNote(p, n)) return;
     trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;

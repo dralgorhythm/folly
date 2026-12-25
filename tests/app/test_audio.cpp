@@ -2349,6 +2349,28 @@ static void testSlotLock(SampleLib* lib) {
     ok(apart(9, 4) < 1e-3, "and the next hit is dry again: " + std::to_string(apart(9, 4)));
 }
 
+// What a lane plays reaches the effects that play along (fx::lane::Place::notes): a step's note, a chord's together, nothing of a drum's
+static void testSlotNotes(SampleLib* lib) {
+    InstRig r(lib);
+    Project& pj = *r.pj;
+    makeNewProject(pj);
+    makeSound(pj.sounds[0], core::unit::Fm, engines::paramsOf);
+    pj.sounds[0].role = 0;
+    pj.sounds[0].slots.rec[0].effect = core::unit::LaneStutter;   // (any that asks for its place)
+    for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(pj.grounds[0], 0, s).flags = 0;
+    const uint8_t* n = r.inst->effects().lanes().notes(0);
+    r.run(4);
+    const auto play = [&](std::initializer_list<int> keys) {
+        for (int k : keys) r.inst->midiNoteOn(0, k, 100);
+        r.run(8);
+        for (int k : keys) r.inst->midiNoteOff(0, k);
+        r.run(400);
+        return std::to_string(n[0]) + " " + std::to_string(n[1]) + " " + std::to_string(n[2]) + " " + std::to_string(n[3]);
+    };
+    const std::string one = play({62}), chord = play({50, 53, 57}), again = play({64});
+    ok(one == "62 0 0 0" && chord == "50 53 57 0" && again == "64 0 0 0", "a lane's effects hear its notes: " + one + " | " + chord + " | " + again);
+}
+
 // A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
 static void testSlotsOfALoadedSong(SampleLib* lib) {
     InstRig r(lib);
@@ -4360,6 +4382,7 @@ int main() {
     testLaneSlots(&lib);
     testSlotPan(&lib);
     testSlotLock(&lib);
+    testSlotNotes(&lib);
     testSlotMove(&lib);
     testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);

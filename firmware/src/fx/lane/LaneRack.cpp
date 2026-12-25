@@ -51,11 +51,20 @@ bool LaneRack::ringing() const {
 
 void LaneRack::process(int lane, float* l, float* r, int n, bool sounding) {
     pool_.place.hit = (hits_ >> lane) & 1u;
+    memcpy(pool_.place.notes, notes_[lane], sizeof notes_[lane]);
     chain_[lane].process(l, r, n, sounding, (before_ >> lane) & 1u);
     look(lane);
 }
 
+void LaneRack::sound(int lane, int midi, bool with) {
+    uint8_t* n = notes_[lane];
+    if (!with) memset(n, 0, sizeof notes_[lane]);
+    for (int k = 0; k < Place::kNotes; ++k)
+        if (!n[k] || n[k] == midi) { n[k] = (uint8_t)(midi > 0 && midi < 128 ? midi : 0); return; }
+}
+
 DBOY_COLD void LaneRack::clear() {
+    memset(notes_, 0, sizeof notes_);
     for (LaneChain& c : chain_) c.clear();
     pool_.wipe();   // (a new song's effects are there from its first hit)
     for (int l = 0; l < cap::kLanes; ++l) look(l);
