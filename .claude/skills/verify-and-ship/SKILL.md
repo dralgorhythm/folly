@@ -24,7 +24,8 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
    ```sh
    tools/check_all.sh --quick     # the host tests that share one build of the firmware, and the content's data
    ```
-   Working on a staged option, a scene or a preset's level? Run the test that is about it too (the gate adds one whose source you edited): `REST` in
+   A changed preset, kit or sample adds three minutes: every sound is measured, and `tools/sound_places.py gen` rewrites the places that moved.
+   Working on a staged option or a scene? Run the test that is about it too (the gate adds one whose source you edited): `REST` in
    `tools/test_part.py` names what the gate leaves to `main`, and `tools/check_all.sh --part rest` is all of it.
 4. **ARM gate** (any firmware code; 5.5 min the first time on 4 cores: it fetches 600 MB, builds twice and counts both; after that the compile and about 2 min):
    ```sh
