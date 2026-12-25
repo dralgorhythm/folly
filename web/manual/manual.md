@@ -220,14 +220,16 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it. HOME says wh
 
 - `STEPS`: what you wrote.
 - `EUCLID`: a number of hits, spread evenly.
-- `WORLD A` and `WORLD B`: one of the two worlds in this Ground.
-- `FOLLOW`: another lane's hits.
+- `WORLD A` and `WORLD B`: one of the two worlds in this Ground. The knob says the world's own name, with `A` or `B` beside it.
+- `FOLLOW LANE`: another lane's hits.
 - `PHRASE`: a ready-made part that fits the key, or one of your own. On a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, for any lane in this song: turn {{knob:SOURCE PHRASE/KIND}} to the kind of lane it came from, then {{knob:SOURCE PHRASE/PHRASE}}.
 
 {{screen:SOURCE EUCLID|With EUCLID}}
 {{screen:SOURCE WORLD A|With a world}}
 {{screen:SOURCE PHRASE|With a phrase}}
-{{screen:SOURCE FOLLOW|Following a lane}}
+{{screen:SOURCE FOLLOW LANE|Following a lane}}
+
+Turn the knob as far as you like: the lane goes on playing what it played until your hand rests, so the sources you pass are never heard. However many you try, one press of {{key:UNDO}} gives the lane back as it was before you touched the knob. So does turning back: a lane that tried a phrase and returns to `STEPS` has all its steps, at their own length.
 
 ### The whole lane, early or late
 {{knob:SOURCE/LEAN}} pulls the whole lane early or late, up to half a step each way. A snare a little late drags; a hat a little early pushes. The steps keep their own {{knob:STEP/NUDGE}}.
@@ -243,7 +245,7 @@ Every lane has a source, and {{key:SOURCE}} is where you choose it. HOME says wh
 {{knob:SOURCE WORLD A/COMBINE}} decides who wins. `WORLD` plays the world alone. `BOTH` plays everything. `AGREE` plays only where the two meet. `SILENCE` lets your steps punch holes in the world.
 
 ### Keep what you heard
-{{key:PRINT}} takes what the lane just played and makes it the lane's steps. There is nothing to arm: hear it, like it, press it. It keeps one whole time round the Ground, so let it come round once first.
+{{key:PRINT}} takes what the lane just played and makes it the lane's steps. There is nothing to arm: hear it, like it, press it. It keeps one whole time round the Ground, so let it come round once first. A phrase you have just chosen starts on the bar line, and until then there is nothing of it to keep: the screen says so.
 
 ## worlds | The worlds
 

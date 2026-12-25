@@ -129,11 +129,14 @@ std::string facts() {
         r.key(Key::Osc2);
         r.ui->turn(0, -100);
         for (std::string last;; r.ui->turn(0, 1)) {
+            r.sv.now += 200;   // the hand rests, and the lane takes the source the knob is on
+            r.ui->tick();
             r.ui->settle();
             Cell c[8];   // count-ok: as above
             r.ui->cells(c);
-            if (last == c[0].value.c_str()) break;
-            last = c[0].value.c_str();
+            const std::string at = c[0].tag.n == 1 ? std::string("WORLD ") + c[0].tag.c_str() : c[0].value.c_str();   // (a World's stop: A or B beside the knob's name, the World's own as its value)
+            if (last == at) break;
+            last = at;
             cells("SOURCE " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {

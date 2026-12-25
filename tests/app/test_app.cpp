@@ -246,7 +246,9 @@ struct Rig {
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
     void hold(int i, uint32_t ms) { ui->layerDown(i); sv.now += ms; ui->tick(); ui->layerUp(i); }
     void lockStep(int i, Key page) { ui->layerDown(i); key(page); ui->layerUp(i); }   // a step's key held and a page's pressed: that page, on the step's lock
-    void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); }
+    // (SOURCE's own knob: the hand then rests, and the lane takes the source. A test of the wait turns `ui` itself.)
+    void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); if (ui->mode() == Mode::Source && e == 0 && ui->face() == 0) rests(); }
+    void rests() { sv.now += 200; ui->tick(); }
     void farTurn(int e, int n) { ui->keyDown(Key::Spare); turn(e, n); ui->keyUp(Key::Spare); }   // with the knob key held
     LaneEd ln() { return laneEd(*pj, tp.pat, ui->sel()); }
     LaneEd lane(int i) { return laneEd(*pj, tp.pat, i); }
@@ -7284,6 +7286,90 @@ static void testSoundLandsInItsRegister() {
     load(kFmPluck);
 }
 
+// Issue 1908: SOURCE's knob is a choice, not six switches. The lane takes a source only once the hand rests, a World's stop says the World's name,
+// every turn of one visit is one step of UNDO, turning back gives the lane back whole (issue 1899: its own length too), and PRINT waits for
+// a phrase that has not reached its bar line.
+static void testSourceChoice() {
+    const auto same = [](const LaneHead& a, const LaneHead& b) { return !memcmp(&a, &b, sizeof a); };
+    {   // sources passed on the way never play the lane
+        Rig r;
+        r.home();
+        Ground& g = r.pj->grounds[r.tp.pat];
+        LaneHead& h = g.lanes[0];
+        h.source = SRC_STEPS;
+        h.len = 48;
+        stepAt(g, 0, 40).flags = kStepOn;
+        const LaneHead own = h;
+        r.key(Key::Osc2);
+        int seen = 0;
+        for (int k = 0; k < 5; ++k) { r.ui->turn(0, 1); r.sv.now += 20; r.ui->tick(); seen += h.source != SRC_STEPS; }
+        ok(seen == 0 && same(h, own), "five quick clicks through EUCLID, the worlds and FOLLOW LANE: the lane plays its steps all the way");
+        ok(r.val(0) == "PHRASE" && r.cell(0).pend, "the knob is ahead of the lane, and marked so: " + r.val(0));
+        r.rests();
+        ok(h.source == SRC_PHRASE && phraseAt(*r.pj, h.phrase) && !r.cell(0).pend, "the hand rests: the lane takes the phrase");
+        ok(h.len != own.len, "(this phrase is another length: " + std::to_string(h.len) + ")");
+        for (int k = 0; k < 5; ++k) r.ui->turn(0, -1);
+        r.rests();
+        ok(same(h, own) && stepOn(stepAt(g, 0, 40)), "back on STEPS in the same visit: the lane as it was, 48 steps long, its far step there");
+        r.turn(0, 5);
+        ok(h.source == SRC_PHRASE, "and the phrase again");
+        r.key(Key::SongK);
+        ok(same(h, own), "one UNDO for the whole visit");
+    }
+    {   // SOURCE, then PHRASE more than once, seconds apart: still one UNDO
+        Rig r;
+        r.home();
+        LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+        h.source = SRC_STEPS;
+        const LaneHead own = h;
+        r.key(Key::Osc2);
+        r.turn(0, 5);
+        int pick = -1;
+        for (int k = 0; k < 8; ++k) if (r.label(k) == "PHRASE") pick = k;
+        ok(pick > 0, "PHRASE has its knob");
+        const uint16_t first = h.phrase;
+        r.sv.now += 3000; r.ui->tick();
+        r.ui->turn(pick, 1);
+        r.sv.now += 3000; r.ui->tick();
+        r.ui->turn(pick, 1);
+        ok(h.source == SRC_PHRASE && h.phrase != first, "another phrase, tried at leisure");
+        r.key(Key::SongK);
+        ok(same(h, own), "one UNDO gives back the lane from before the knob was touched: source " + std::to_string(h.source));
+        r.turn(0, 1);
+        ok(h.source == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
+    }
+    {   // a World's stop by its own name
+        Rig r;
+        r.home();
+        r.pj->grounds[r.tp.pat].worlds[0].type = core::unit::Fireflies;
+        r.pj->grounds[r.tp.pat].lanes[0].source = SRC_STEPS;
+        r.key(Key::Osc2);
+        r.turn(0, 2);
+        ok(r.val(0) == "FIREFLIES" && std::string(r.cell(0).tag.c_str()) == "A", "WORLD A's stop says FIREFLIES, with A beside the knob's name: " + r.val(0));
+        r.turn(0, 1);
+        ok(r.val(0) == "NO WORLD YET" && std::string(r.cell(0).tag.c_str()) == "B", "an empty one says so: " + r.val(0));
+        r.turn(0, 1);
+        ok(r.val(0) == "FOLLOW LANE", "and a follower follows a lane: " + r.val(0));
+    }
+    {   // PRINT keeps what was heard, so it waits for the phrase's bar line
+        Rig r;
+        r.home();
+        LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+        h.source = SRC_STEPS;
+        r.key(Key::Play);
+        r.run(40);
+        r.key(Key::Osc2);
+        r.turn(0, 5);
+        ok(h.source == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase taken while the song plays waits for the bar line");
+        r.key(Key::Add);
+        ok(has(r.toast(), "NOT HEARD YET") && h.source == SRC_PHRASE, "PRINT before it: nothing printed, and a word why: " + r.toast());
+        for (int b = 0; b < 4000 && r.ui->source().waitsForBar(0); ++b) { r.run(8); r.sv.now += 6; r.ui->tick(); }
+        ok(!r.ui->source().waitsForBar(0), "the bar comes");
+        r.key(Key::Add);
+        ok(has(r.toast(), "PRINTED") && h.source == SRC_STEPS, "then PRINT prints it: " + r.toast());
+    }
+}
+
 // F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
 // steps, source STEPS, one undo; a chord phrase's hits print as chord locks
 static void testPhrasePrint() {
@@ -8146,6 +8232,7 @@ int main() {
     testCategoriesAsWalked();
     testListenMarks();
     shippedPresets();   // the library, as the card would give it
+    testSourceChoice();
     testPhrasePrint();
     testSoundLandsInItsRegister();
     testBrowseEngines();
