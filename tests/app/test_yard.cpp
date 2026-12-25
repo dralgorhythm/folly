@@ -447,7 +447,7 @@ void loopOnItsPage() {
         r->ui->frame(u);
         const uint32_t a = u.tp.rideAway & 0xffu;
         int lo = gfx::kWidth, hi = -1;
-        const int row = gfx::page::kMainTop + 34 + 290 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
+        const int row = gfx::page::kMainTop + 81 + 207 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
         const auto lit = [&](int x) { return now[(size_t)row * gfx::kWidth + x] == kBall; };
         for (int x = 1; x < gfx::kWidth - 1; ++x) if (lit(x - 1) && lit(x) && lit(x + 1)) { lo = std::min(lo, x); hi = std::max(hi, x); }   // (a cut's line is thinner)
         const int g = u.tp.gstep, step = (g - g % 32 + (g % 32 + (int)(a & 31)) % 32) % steps;   // count-ok: two bars of steps
