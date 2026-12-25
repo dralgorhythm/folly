@@ -21,7 +21,7 @@ namespace memory {
 constexpr uintptr_t kSdram = 0xC0000000u;
 constexpr size_t kSdramBytes = 16u * 1024u * 1024u;
 
-void sdramHeapEnable();               // call after Sdram_Initialize()
+void sdramHeapEnable();               // call after memory::unpack(): the heap ends in what that copied on
 size_t sdramHeapBytesUsed();
 size_t sdramHeapBytesFree();
 void sdramHeapSeal();                 // start-up is over

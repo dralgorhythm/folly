@@ -21,7 +21,9 @@ BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Ha
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 32768  # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
-SDRAM_END, MPU_RBAR, MPU_RASR = 0xC1000000, 0xE000ED9C, 0xE000EDA0
+SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
+ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
+GIVEN_MOST = 8          # steps (memory/Packed.h, kGivenSteps)
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
@@ -40,7 +42,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
-    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SlotList|Songs|Twelve|Vending)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
+    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SampleLists|Saves|Opens|SlotList|Songs|Twelve|Vending)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
     (r"^(I2C_ITError|UART_Start_Receive_IT|UART_RxISR_16BIT_FIFOEN)$", "ST's drivers, for an I2C slave and for words of 9 bits: the board has neither, so nobody. (They work from SDRAM too, only later)"),
 ]
 EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")
@@ -287,7 +289,7 @@ def named(elf):
 
 
 def unpacked(elf):
-    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM or RAM_D1 has something else; instructions it took; the two registers of the MPU region it sets last)"""
+    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM or RAM_D1 has something else; instructions it took; {MPU region it sets: its two registers})"""
     import unicorn as u
     from unicorn import arm_const as r
     at = symbols(elf)
@@ -304,6 +306,12 @@ def unpacked(elf):
         if ran[0] > STUCK:
             uc.emu_stop()
     mu.hook_add(u.UC_HOOK_BLOCK, block)
+    regions = {}
+
+    def region(uc, _access, _at, _size, value, _):
+        number, base = struct.unpack("<II", uc.mem_read(MPU_RNR, 8))
+        regions[number] = base, value & 0xFFFFFFFF
+    mu.hook_add(u.UC_HOOK_MEM_WRITE, region, begin=MPU_RASR, end=MPU_RASR + 3)
     stop = at["Error_Handler"] & ~1   # what it calls when the checksum is wrong
     mu.hook_add(u.UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=stop, end=stop)
     back = 0x24050000   # it returns here (behind RAM_D1's 320 KB), and the run ends
@@ -311,22 +319,26 @@ def unpacked(elf):
     mu.reg_write(r.UC_ARM_REG_LR, back | 1)
     mu.emu_start(at[UNPACK] | 1, back)
     if mu.reg_read(r.UC_ARM_REG_PC) != back:
-        return b"", ran[0], (0, 0)
+        return b"", ran[0], {}
     got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
     copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in COPIED)
-    return got if got.startswith(copied) else b"", ran[0], tuple(struct.unpack("<I", mu.mem_read(a, 4))[0] for a in (MPU_RBAR, MPU_RASR))
+    return got if got.startswith(copied) else b"", ran[0], regions
 
 
-def sealed(rbar, rasr):
-    """[start, end) of what an MPU region covers read-only (ARMv7-M, B3.5): its size is a power of two, and a bit each switches its eighths off. None if it is off or can be written"""
-    if not rasr & 1 or rasr >> 24 & 7 not in (5, 6, 7):
-        return None
-    size = 2 << (rasr >> 1 & 31)
-    on = [n for n in range(8) if not rasr >> 8 + n & 1]
-    if not on or on != list(range(on[0], on[-1] + 1)):
-        return None
-    base = rbar & -size & 0xFFFFFFFF
-    return base + on[0] * size // 8, base + (on[-1] + 1) * size // 8
+def mapped(regions):
+    """What the MPU makes of the steps at the end of the SDRAM: (those that can't be written, those that are neither that nor ordinary memory). ARMv7-M, B3.5: a region's size is a
+    power of two, a bit each switches its eighths off, and of two regions over one address the higher number counts"""
+    def of(a):
+        kind = ORDINARY   # (region 4, which mpuConfigure() sets)
+        for _, (rbar, rasr) in sorted(regions.items()):
+            size = 2 << (rasr >> 1 & 31)
+            into = a - (rbar & -size & 0xFFFFFFFF)
+            if rasr & 1 and 0 <= into < size and not rasr >> 8 + into * 8 // size & 1:
+                kind = rasr >> 16
+        return kind
+    kinds = {a: of(a) for a in range(SDRAM_END - (2 << 20), SDRAM_END, STEP)}
+    shut = [a for a, k in kinds.items() if k >> 8 & 7 in (5, 6, 7)]
+    return shut, [a for a, k in kinds.items() if k != ORDINARY and a not in shut]
 
 
 def check(elf):
@@ -380,12 +392,13 @@ def check(elf):
         ci = "GITHUB_ACTIONS" in os.environ
         print("FAIL unicorn is not installed" if ci else "packed: its unpacking is NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
-    got, ran, region = unpacked(elf)
-    kept = SDRAM_END - at["PACKED_BYTES"], SDRAM_END
-    if got and (at["_siitcm"], sealed(*region)) != (kept[0], kept):   # (the heap ends where they start: memory/SdramHeap.cpp)
-        covers = sealed(*region)
-        print(f"FAIL the packed part is {kept[0]:#x} to {kept[1]:#x}, and what the memory protection unit keeps from being written is "
-              + (f"{covers[0]:#x} to {covers[1]:#x}" if covers else "nothing") + " (memory/Mpu.cpp, mpuSealPacked)")
+    got, ran, regions = unpacked(elf)
+    starts = SDRAM_END - at["PACKED_BYTES"]
+    runs = min(at["_spacked"] & -STEP, starts + GIVEN_MOST * STEP)   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
+    shut, odd = mapped(regions)
+    if got and (at["_siitcm"] != starts or shut != list(range(runs, SDRAM_END, STEP)) or odd):
+        print(f"FAIL the packed part is {starts:#x} to {SDRAM_END:#x}, all of it from {runs:#x} on is run and read, and what the memory protection unit keeps from being written is "
+              + (f"{len(shut)} steps of 16 KB from {shut[0]:#x} to {shut[-1] + STEP:#x}" if shut else "nothing") + (f"; {len(odd)} steps from {odd[0]:#x} on are not the heap's kind of memory" if odd else "") + " (memory/Mpu.cpp, mpuSealPacked)")
         return 1
     if ran > STUCK:
         print(f"FAIL the firmware's unpacking (memory/Packed.cpp) does not end: {ran // 3 / 1e6:.0f} M instructions")

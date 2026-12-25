@@ -30,7 +30,7 @@ Card card;
 
 using namespace app;
 
-constexpr size_t kReserveBytes = 256u * 1024u;     // SDRAM left free: nothing is taken after start-up (memory/SdramHeap.h), so this is the ledger's floor and no more
+constexpr size_t kReserveBytes = 32u * 1024u;      // SDRAM left free, for an allocation after start-up that should not be there (memory/SdramHeap.h; `late_allocs` in the log). Past it the board stops. It was 256 KB: 171 runs of cards K13 to K17 took none of it
 // each of the two audition buffers: 3 s at 48 kHz. A longer sample previews its first 3 s (perf audit W15: 2 x 512k frames held 2 MB of SDRAM
 // the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
 constexpr size_t kAuditionFrames = 3u * 48000u;
@@ -414,7 +414,7 @@ static void readTags(SampleLib& lib, int first, const char* dirPath) {
     strncat(path, kTagsFile, sizeof(path) - strlen(path) - 1);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
     constexpr size_t kBuf = 1024;
-    char* buf = new char[kBuf];   // for the read only: no lasting RAM
+    char* buf = new char[kBuf];   // (SDRAM gives nothing back: the card is indexed once, before the samples take the rest)
     size_t have = 0;
     while (buf) {
         UINT got = 0;
@@ -1479,7 +1479,7 @@ int Card::loadKitAlts(app::KitAlts& alts, int* skipped) {
     if (!mounted() || f_open(&gFile, shipped(path, "KITS/ALTS.TXT"), FA_READ) != FR_OK) return 0;
     constexpr UINT kMax = 8192;   // (the factory's is about 2 KB)
     const UINT size = f_size(&gFile) < kMax ? (UINT)f_size(&gFile) : kMax;
-    char* text = new char[size + 1];   // for the read only: no lasting RAM
+    char* text = new char[size + 1];   // (SDRAM gives nothing back: read once, before the samples take the rest)
     UINT got = 0;
     const bool ok = f_read(&gFile, text, size, &got) == FR_OK;
     f_close(&gFile);

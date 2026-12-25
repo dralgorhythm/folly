@@ -556,6 +556,9 @@ void Ui::heldForKnob() {
 void Ui::turn(int enc, int detents) {
     if (enc < 0 || enc >= 8 || detents == 0 || exportSess_.running()) return;
     if (showTook(kShowKnobs + enc, true)) return;
+#if DBOY_BOARD_SESSION
+    gLastControl = 100 + enc;
+#endif
     if (turnSpent(enc)) return;
     songs_.whole();
     ownSounds();
@@ -937,6 +940,9 @@ void Ui::stop() {
 // keys
 
 void Ui::keyDown(Key k) {
+#if DBOY_BOARD_SESSION
+    gLastControl = (int)k;
+#endif
     if (showTook((int)k, true)) return;
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
