@@ -247,7 +247,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         lcd.resetSplit();
         phase = 1;
         gS->views = ViewTour(gRun->load & board::LoadWorlds ? ViewTour::Worlds : gRun->scene == SessionScene::Engines ? ViewTour::Engines : ViewTour::Views);
-        if (gRun->parts != SessionParts::None) gS->parts = PartTour((PartTour::Kind)((int)gRun->parts - (int)SessionParts::Songs), gRun->first);
+        if (gRun->parts != SessionParts::None) gS->parts.begin((PartTour::Kind)((int)gRun->parts - (int)SessionParts::Songs), gRun->first);
         gS->viewFrom = gS->lastNudge = gS->lastLine = now;
         gS->viewOverruns = audioEngine.stats.overruns;
         gS->viewLate = audioEngine.late.count;

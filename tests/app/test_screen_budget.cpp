@@ -53,6 +53,7 @@ const std::vector<View>& budgetViews() {
         {"HOUSE demo", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, nullptr},
         {"HOUSE full", [](Rig& r) { full(r); lane(r, 3); }, nullptr},
         {"HOUSE stairs", [](Rig& r) { full(r); r.lane(3).arp = {1, 3, 3, 80}; r.pj->sounds[3].colour[engines::colour::SLIDE] = 90; lane(r, 3); }, nullptr},   // ... and an arpeggio of three octaves
+        {"HOUSE short", [](Rig& r) { full(r); r.lane(3).len = 11; lane(r, 3); }, nullptr},   // ... of eleven steps: the other lanes' windows move on each time it begins again
         {"HOUSE slices", [](Rig& r) { full(r); r.page(8, lanePageIndex(PG_SLC))[SLC_MODE] = SLICE_SYNC; lane(r, 8); for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); } }, nullptr},   // a loop that plays its slices by itself, and hits of its own
         {"HOUSE lanes", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, [](Rig& r, int f) { if (f % 15 == 14) r.key(Key::Down); }},   // from lane to lane, two a second
     };
@@ -79,6 +80,8 @@ const std::vector<View>& budgetViews() {
         {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
         {"METAL body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }, nullptr},
         {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
+        {"BOW hand", [](Rig& r) { r.engine(core::unit::Bow, Key::Flt1, 0); }, nullptr},
+        {"BOW bright", [](Rig& r) { r.engine(core::unit::Bow, Key::Flt2, 0); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(1, f / 40 % 2 ? 1 : -1); }},   // the lamp goes up and down
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         {"SAMPLER sample", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); }, nullptr},
         {"SAMPLER filter", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT); r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 90; }, nullptr},

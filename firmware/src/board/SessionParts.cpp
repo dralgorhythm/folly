@@ -231,6 +231,9 @@ constexpr SlotLoad kSlotLoads[] = {
 #if DBOY_LAMP
     {"LAMP", 1, 0, {core::unit::LaneLamp}},
 #endif
+#if DBOY_SINGER
+    {"SINGER", 1, 0, {core::unit::LaneSinger}},
+#endif
 #if DBOY_CREASE
     {"CREASE", 1, 0, {core::unit::LaneCrease}},
 #endif
@@ -490,7 +493,7 @@ bool PartTour::random(app::Ui& ui, app::Transport& tp, uint32_t now) {
         ended_ = false;
         if (++at_ >= kRandomParts) return false;
         snprintf(name_, sizeof(name_), "HANDS %d", first_ + at_);
-        hands_ = RandomHands((uint32_t)(first_ + at_));
+        hands_.begin((uint32_t)(first_ + at_));
         started_ = true;
         from_ = now;
         steps_ = 0;

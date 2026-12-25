@@ -1,6 +1,6 @@
 # The load control on the block made ahead, by hand (#1164, #1427)
 
-**Waits for:** K15 (its log)
+**Waits for:** #1206 (by hand; holds nothing). Its numbers pass on card 15
 
 **Check:** `DBOY_AHEAD_LOAD` is ON: card K12B passed it by its numbers. In the runs, read `late_blocks`, `busy_us_max` and `behind_us_max` of the parts with effects. By hand, when somebody can (#1206), twelve lane effects: AMP, ROOM and ROOM on four lanes of MIRROR BALL, two minutes of playing with FX open. Then VENDING MACHINE, and back to MIRROR BALL while it plays, with effects on three lanes.
 
