@@ -399,9 +399,28 @@ void fromSilence(Panel& p) {   // CELLO let go at once, so every note starts fro
 constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL_ON("CELLO", core::unit::Bow), {"CELLO, PRESS AND PLACE", 15, excitePage, drive, 20},
                                DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow), {"CELLO FROM SILENCE", 15, fromSilence},
                                {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000}};   // its Starter, every lane on (a build without it plays the demo)
+// SOUNDS on a lane that plays a sample, over the fastest Starter: its rows are the card's whole library, some thousands (#1873)
+void sampleSounds(Panel& p) {
+    song(p, "RUSH HOUR");
+    int lane = 0;
+    while (lane < cap::kLanes && p.pj.sounds[lane].engine != core::unit::Sampler) ++lane;
+    if (lane == cap::kLanes) app::makeSound(p.pj.sounds[lane = 0], core::unit::Sampler, engines::paramsOf);   // (without the card's kit no lane may play one)
+    laneTap(p.ui, lane);
+    page(p, app::Key::PartK);
+}
+constexpr int kBankKnob = 0, kCategoryKnob = 1, kScrollKnob = 4;   // count-ok: SOUNDS' knobs
+void scrollList(Panel& p, int n) { sweep(p, kScrollKnob, n); }
+void turnCategory(Panel& p, int n) { sweep(p, kCategoryKnob, n); }   // from one end of the folders to the other, and back
+void oneRole(Panel& p) { sampleSounds(p); for (int i = 0; i < kSweep; ++i) p.ui.turn(kCategoryKnob, -1); p.ui.turn(kBankKnob, 1); }   // CATEGORY at ALL, so every sample is asked for its role
+void roles(Panel& p, int n) { if (n % kSweep == kSweep - 1) p.ui.turn(kBankKnob, 1); else scrollList(p, n); }
+constexpr Part kSampleLists[] = {
+    {"SOUNDS, ONE CATEGORY", 30, sampleSounds, scrollList, 100},
+    {"SOUNDS, CATEGORIES", 36, sampleSounds, turnCategory, 300},
+    {"SOUNDS, ONE ROLE", 36, oneRole, roles, 100},
+};
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kSampleLists)};   // by PartTour::Kind
 
 }  // namespace
 
