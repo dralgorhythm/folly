@@ -673,6 +673,28 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
             r.ui->tick();
         }},
+        {"harmony_played", [](Rig& r) {   // a chord played over the second slot: drawn dimmer, with what the slot holds; lanes 3 and 8 play the chords
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 4; pg.stack = 0;
+            const uint8_t deg[] = {0, 5, 2, 4};
+            for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
+            for (int l = 0; l < app::kLanes; ++l) r.lane(l).pitch = (uint8_t)(l == 2 || l == 7 ? app::Follow::Chord : app::Follow::Free);
+            r.key(Key::Info);
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 3; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2;
+            r.ui->tick();
+        }},
+        {"harmony_stopped", [](Rig& r) {   // stopped: the keys write. Eight chords, the fourth borrowed (too narrow for the word: its name), no lane plays them
+            r.pj->key = 9; r.pj->scale = 2;
+            app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+            pg.length = 8; pg.stack = 0;
+            const uint8_t deg[] = {0, 5, 2, 4, 0, 3, 6, 4};
+            for (int i = 0; i < 8; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
+            pg.slots[3].flags = app::kSlotBorrow;
+            for (int l = 0; l < app::kLanes; ++l) r.lane(l).pitch = (uint8_t)app::Follow::Free;
+            r.key(Key::Info);
+            r.ui->tick();
+        }},
         {"harmony_turn", [](Rig& r) {   // TURNAROUND on, its V sounding; Sandpile's GRAIN moves the chords
             r.pj->key = 9; r.pj->scale = 2;
             app::Ground& g = r.pj->grounds[r.tp.pat];

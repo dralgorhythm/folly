@@ -101,9 +101,12 @@ project that cannot be read takes one press more and has no undo.
 - It names the save it was made from. Once the slot holds another save it is ignored, and written over the next time. So a save makes one song of the two
   with one write, and a delete takes both. UNDO of the delete writes the very same save again, and the changes are that song's again.
 - PROJECTS loads the changed song first, and the same tape once more loads the saved one. COPY takes the saved one.
-- Changes made to the saved one do not go over the changes the tape already has: they are NOT SAVED, and the kept work's mark says which of the two it
-  came of (`WorkPlace::bits`).
-- A song from no slot (a Starter, the DEMO) has no tape: UNDO brings it back until the power goes.
+- Changes made to the saved one do not go over the changes the tape already has: with notes written it takes a free slot, as below, and without them it
+  is NOT SAVED. The kept work's mark says which of the two it came of (`WorkPlace::bits`).
+- A tape of the firmware's own (a Starter, the DEMO, NEW SONG) that the player wrote notes into takes the first free slot instead, under its name or that
+  with a number, and is the song of that slot from then on: UNDO brings it back as that. What counts as written is one function (`app/NotesMark.h`): steps, notes,
+  chords, a changed phrase, a new Ground, the song's slots and what was recorded over them. Knobs, mutes, tempo and a swapped sound do not, and such a tape
+  is only in UNDO until the power goes, as is any song with every slot taken. The screen says which.
 
 **What is written is the song without its performers** (`app/Performers.h`). A card on the table and a held TEMP write into the song in memory, so a save
 is made from a copy on which both have gone home: what plays does not move. A load and a new song do the same in memory first, clear the table, and drop
@@ -119,8 +122,9 @@ whether it was edited.
   the main loop. So a power cut costs about the last 20 s, more if the hands never rested or TEMP was held, and nothing after a STOP.
 - The next start loads it. SHIFT held at power-on starts the demo set instead and leaves the files alone. If neither file reads, the demo set loads and
   the screen says so.
-- The device remembers which kept work it loaded or wrote last. The first keep over any other one (another card, a start with SHIFT) first copies that
-  song into a free slot and says so, unless a slot holds it already (`keepEarlierWork`); with every slot taken, to `KEPT.DBP`.
+- The device remembers which kept work it loaded or wrote last. The first keep over any other one (another card, a start with SHIFT) first keeps
+  of that song what a load would have kept (`keepEarlierWork`): changes to a slot's song beside that slot, a written new song in the first free one. It says so,
+  and says when every slot is taken. Then the song is in `KEPT.DBP` alone, one at a time: renamed `PROJn.DBP` on a computer, it loads.
 - With `DBOY_CRASH_GUARD`, a crash restarts into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
   copied to `CRASH.DBP`, which no keep reaches (renamed `PROJn.DBP` on a computer, it loads), and the demo set starts.
 

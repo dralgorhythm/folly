@@ -100,9 +100,11 @@ void mpuConfigure() {
 }
 
 void mpuSealPacked() {
-    // A region is a power of two, on a multiple of itself: the smallest that holds the packed part, whose lowest eighths are the heap's (region 4).
-    constexpr uint32_t region = 2u << sizeField(kPackedBytes), heaps = region - kPackedBytes, end = kSdram + kSdramBytes;
-    static_assert(heaps % (region / 8) == 0 && end % region == 0, "PACKED_BYTES (firmware/CMakeLists.txt): 4 to 8 eighths of a power of two");
+    // A region is a power of two, on a multiple of itself, and has a switch for each eighth. The smallest that holds the packed part is shut, but for the
+    // eighths at its start that are the heap's (region 4); a region over the next eighth opens what else is the heap's there.
+    constexpr uint32_t region = 2u << sizeField(kPackedBytes), eighth = region / 8, end = kSdram + kSdramBytes;
+    static_assert(end % region == 0 && kPackedBytes % kGivenStep == 0 && kGivenStep >= eighth / 8, "PACKED_BYTES (firmware/CMakeLists.txt) is in steps of 16 KB, up to 1 MB");
+    const uint32_t open = region - kPackedBytes + (uint32_t)packedGiven(), whole = open / eighth;
     cleanBeforeDma((const void*)(end - kPackedBytes), kPackedBytes);
 #ifdef DBOY_SOUND_IN_SRAM
     // Code lies there now (memory/Packed.cpp). It was written while neither was cached, so nothing of it waits in the D-cache. The first 2 KB of SRAM4 stay region 2's.
@@ -110,10 +112,8 @@ void mpuSealPacked() {
     setRegion(6, 0x30000000, 32 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false);
     setRegion(8, 0x38000000, 16 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, 1);
 #endif
-    setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (1u << heaps / (region / 8)) - 1);   // (not execute-never: code runs from it)
-    // Over its start, what was only copied on: the heap's again, like region 4. The steps that are not given stay region 7's.
-    static_assert((end - kPackedBytes) % (kGivenStep * kGivenSteps) == 0, "a region starts on a multiple of its size");
-    setRegion(9, end - kPackedBytes, kGivenStep * kGivenSteps, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true, (uint8_t)(0xFF << packedGiven() / kGivenStep));
+    setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)((1u << whole) - 1));   // (not execute-never: code runs from it)
+    setRegion(9, end - region + whole * eighth, eighth, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true, (uint8_t)(0xFF << open % eighth / (eighth / 8)));
     SCB_InvalidateICache();   // (with its own barriers)
 }
 

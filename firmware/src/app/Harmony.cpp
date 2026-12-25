@@ -152,6 +152,15 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
 }
 
+// Stopped, HARMONY writes a chord and the lanes play it: the chord a lane key's note sounds in (sounding()), until PLAY deals the progression's.
+DBOY_COLD void Harmony::hear(int a) {
+    chord_.degree = (uint8_t)((a & 7) < lim::kChordDegree.hi + 1 ? a & 7 : 0);
+    chord_.flags = a & core::kChordTapBorrow ? kChordBorrow : 0;
+    chord_.pscale = 0xff;
+    chord_.serial = nextSerial();
+    publish();
+}
+
 bool Harmony::dealLine(core::Tick at, int gi) {
     if (queued_.at == at && queued_.ground == gi) return false;   // (a world hit run ahead dealt it already)
     deal(queued_, gi, at, chord_.ground == gi ? &chord_ : nullptr, 0);

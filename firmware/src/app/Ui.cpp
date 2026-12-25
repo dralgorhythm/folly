@@ -10,6 +10,7 @@
 
 
 #include "app/Cards.h"
+#include "app/ChordSound.h"
 #include "app/Fmt.h"
 #include "app/FxParams.h"
 #include "app/KitSwap.h"
@@ -1268,7 +1269,7 @@ void Ui::chordKey(int key) {
     }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
-    playChord(degree, false, false, true);
+    playChord(degree, false, false, true, key);
 }
 
 static const char* chordName(int degree) {
@@ -1276,7 +1277,7 @@ static const char* chordName(int degree) {
     return kNumerals[clampi(degree, 0, lim::kChordDegree.hi)];
 }
 // A chord of the key, from a lane key or a MIDI keyboard (app/ChordKeys.h). Playing, it lands: with REC, in the slot it replaces too.
-void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
+void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     Str<40> lab, name;
     name.add(chordName(degree));
     if (borrow) name.add(" BORROWED");
@@ -1285,7 +1286,7 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
         harmonyMode_.writeSlot(degree, borrow);
-        say(Toast::NameWritten, name.c_str());
+        say(hearChord(degree, borrow, key) ? Toast::NameWritten : Toast::NameWrittenUnheard, name.c_str());
         return;
     }
     const bool rec = recOn(), slot = rec && !taking();   // (over the song the chord is the song's, placed where it lands: the progression stays)
@@ -1298,6 +1299,41 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays) {
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
     say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, name.c_str());
+}
+
+// HARMONY, stopped: a chord that is written is heard. Every lane that plays chords and is not muted sounds its BASE in it, and the first whose
+// sound can hold three notes the triad (app/ChordSound.h): five lanes at most, as many note starts in one block as two hands' taps.
+int Ui::hearChord(int degree, bool borrow, int key) {
+    constexpr int kHeardLanes = 5, kTriad = 3;   // count-ok: the ring holds sixteen taps
+    LiveHit c{LiveHit::kChord, (uint8_t)kLiveVel, keyFrame_, keyBlock_, 0};   // (a velocity as the player's own taps have: no hit, but the hand's)
+    c.notch = (int8_t)(degree | (borrow ? core::kChordTapBorrow : 0));
+    tp_.live.push(c);
+    int lanes = 0;
+    bool stacked = false;
+    for (int li = 0; li < kLanes && lanes < kHeardLanes; ++li) {
+        if (!laneHeard(li) || Harmony::followOf(pattern().lanes[li], pj_.sounds[li].role) != Follow::Chord) continue;
+        ++lanes;
+        const bool stack = !stacked && rootOnly(pj_.sounds[li], samples(), (const Lock*)nullptr, 0) == RootOnly::No;
+        stacked |= stack;
+        for (int k = 0; k < (stack ? kTriad : 1); ++k) {
+            LiveHit h{(uint8_t)li, (uint8_t)kLiveVel, keyFrame_, keyBlock_, 0};
+            h.notch = (int8_t)k;
+            if (key >= 0) h.key = (uint8_t)key;
+            tp_.live.push(h);
+        }
+    }
+    if (lanes && key >= 0) keysPlay_ |= (uint16_t)(1u << key);
+    return lanes;
+}
+
+// The page's own answer to a key. HARMONY, stopped: the slot the key moved to or changed is heard (TURNAROUND is the Ground's, not a slot's).
+bool Ui::pageKey(Key k) {
+    if (!controller().key(k)) return false;
+    if (onChords() && !tp_.playing && !(k == Key::Ok && ps.shift)) {
+        const ChordSlot& s = pattern().prog.slots[harmonyMode_.slot()];
+        hearChord(s.degree, (s.flags & kSlotBorrow) != 0, -1);
+    }
+    return true;
 }
 
 void Ui::throwsOver() {
@@ -1701,6 +1737,7 @@ void Ui::songLanded(bool asLeft) {
     otherSong();
     markSaved();
     if (asLeft) markEdited();
+    undo_.beside.notes = undo_.beside.slot < 0 || undo_.beside.apart ? notesMark(pj_) : 0;
     songCame();
 }
 void Ui::songTurnedBack() {
@@ -1767,10 +1804,11 @@ void Ui::startedOn(const WorkPlace& at) {
     undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
     if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
         for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
+    undo_.beside.notes = at.apart && (!at.edited || at.nudged) ? notesMark(pj_) : 0;   // (0 there: it has notes the saved one has not)
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
     undo_.beside.apart = at.apart;
-    kept_ = {undo_.beside.slot, at.edited, at.apart};
+    kept_ = {undo_.beside.slot, at.edited, at.apart, at.nudged};
     if (at.edited) markEdited();
     undo_.start();
     songCame();
@@ -1782,7 +1820,7 @@ void Ui::keepPlaying(uint32_t now) {
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
     if (mark == playMark_) return;
-    if (card_.keepPlaying(song, place(mark))) {
+    if (card_.keepPlaying(song, place(song, mark))) {
         playMark_ = mark;
         keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
     }
@@ -1806,9 +1844,10 @@ void Ui::keepWork(uint32_t now) {
     }
     if (!keepDue_ || now - keepAt_ < kKeepMs) return;
     keepDue_ = false;
+    songs_.knowsTape();
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
-    const WorkPlace at = place(mark);
+    const WorkPlace at = place(song, mark);
     if (mark == keptMark_ && at.slot == kept_.slot && at.bits() == kept_.bits()) return;
     if (card_.keepWork(song, at)) {
         keptMark_ = playMark_ = mark;
@@ -2178,7 +2217,7 @@ void Ui::undoNow(bool again) {
     ensurePage();
     fixPage();
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
-    if (!onItsTape()) undo_.beside.slot = kNoSlot;   // an undo can lead to a slot that has since gone
+    songs_.onTape();   // an undo can lead to a slot that has since gone
     undo_.settled();
 #if DBOY_FINDS
     finds_.undone(pj_, again);

@@ -167,6 +167,15 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         } else t.add(GLYPH_DOT "NOTHING MOVES THEM");
     }
     else t.add(GLYPH_DOT "EVERY ").num(pg.rate).add(pg.rate == 1 ? " BAR" : " BARS");
+    {   // who plays them, where the line has room: the lanes whose notes are the chord's (SOURCE's NOTES face sets it)
+        Text who;
+        int n = 0;
+        for (int li = 0; li < kLanes; ++li)
+            if (Harmony::followOf(ui.pattern().lanes[li], pj.sounds[li].role) == Follow::Chord) { who.ch(' ').num(li + 1); ++n; }
+        Text w;
+        w.add(GLYPH_DOT).add(n == 0 ? "NO LANE PLAYS THEM" : n == 1 ? "LANE" : "LANES").add(who.c_str()).add(n == 0 ? "" : n == 1 ? " PLAYS THEM" : " PLAY THEM");
+        if (224 + Canvas::measure(F::kMono400_16, t.c_str()) + Canvas::measure(F::kMono400_16, w.c_str()) <= kX + kW) t.add(w.c_str());
+    }
     cv.text(F::kDisplay600_16, kX, 102, "CHORDS", kDim, Align::Left, kLs04);
     cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
     // the scale's seven chords
@@ -203,22 +212,37 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         // WANDER and a tapped chord sound something else than the slot holds: the sounding panel shows what sounds
         const int degree = on ? tp.chordDegree : sl.degree;
         const bool borrow = on ? (tp.chordFlags & kChordBorrow) != 0 : (sl.flags & kSlotBorrow) != 0;
+        // ... and says what the slot holds: it comes back the next time round. A chord played over it (not WANDER's, not the FILL's V) is drawn dimmer
+        const bool other = on && !(tp.chordFlags & kChordTurn) && (degree != sl.degree || borrow != ((sl.flags & kSlotBorrow) != 0));
+        const bool played = other && !(tp.chordFlags & kChordWandered);
         const int scale = borrow ? parallelScale(pj.scale) : pj.scale;
         Str<12> roman, name;
         chordLabels(pj, scale, degree, pg.stack, roman, name);
         int notes[kMaxChordNotes];
         const int n = chordKeys(pj, pg, scale, degree, notes);
         const int x = kX + i * (pw + tg);
-        cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x141630, 60) : 0x141630, 255, 6);
+        cv.fill(x, ry, pw, rh, on ? mix(kSounding, 0x141630, played ? 24 : 60) : 0x141630, 255, 6);
         for (int k = 0; k < n; ++k)
-            cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 2 - kNoteH, pw - 16, kNoteH, on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
+            cv.fill(x + 8, kFoot - (notes[k] - kKeysLo) * 2 - kNoteH, pw - 16, kNoteH, played ? mix(borrow ? kAmber : kSounding, 0x141630, 130) : on && !borrow ? kSounding : borrow ? kAmber : i == cur ? kCardStock : kCardLine, 255, 2);
         if (i == cur) cv.stroke(x, ry, pw, rh, 2, on ? kInk : acc, false, 255, 6);
         if (on && pg.advance != ADV_WORLD) {   // along its foot, how much of it has gone: full, and the next one sounds (a World gives no notice)
             const int rate = pg.rate ? pg.rate : 1;
             cv.fill(x + 8, ry + rh - 5, (int)((float)(pw - 16) * ((float)(tp.chordBar % rate) + f.tp.through(cap::kStepsPerBar)) / (float)rate), 3, kSounding);
         }
         // its numeral, and its name where both fit (a narrow panel: the scale's row above has the names)
-        const char* const also = borrow ? "BORROW" : name.c_str();
+        Str<24> lent;   // a BORROW slot: its name, and the word where both fit
+        lent.add("BORROW ").add(name.c_str());
+        const int romanW0 = Canvas::measure(F::kDisplay600_16, roman.c_str());
+        const char* const also = borrow && 10 + romanW0 + 12 + Canvas::measure(F::kMono400_16, lent.c_str()) + 10 <= pw ? lent.c_str() : name.c_str();
+        if (other) {
+            Str<12> r0, n0;
+            chordLabels(pj, sl.flags & kSlotBorrow ? parallelScale(pj.scale) : pj.scale, sl.degree, pg.stack, r0, n0);
+            Str<24> holds;
+            holds.add("SLOT HOLDS ").add(r0.c_str());
+            const char* h = holds.c_str();
+            if (Canvas::measure(F::kMono400_16, h) + 20 > pw) h += 5;   // (a narrow panel: HOLDS III)
+            if (Canvas::measure(F::kMono400_16, h) + 20 <= pw) cv.text(F::kMono400_16, x + 10, ry + 26, h, kInk);
+        }
         const int romanW = Canvas::measure(F::kDisplay600_16, roman.c_str());
         cv.text(F::kDisplay600_16, romanW + 20 <= pw ? x + 10 : x + (pw - romanW) / 2, ry + 5, roman.c_str(), kInk);
         if (10 + romanW + 12 + Canvas::measure(F::kMono400_16, also) + 10 <= pw) cv.text(F::kMono400_16, x + pw - 10, ry + 4, also, borrow ? kAmber : kDim, Align::Right);

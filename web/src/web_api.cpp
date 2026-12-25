@@ -283,7 +283,9 @@ struct WebServices : HostServices {
     }
     void storeLeft() override {
         HostServices::storeLeft();
-        if (leftHow == Left::Kept) changed.insert(leftFile(leftTo));
+        if (leftHow != Left::Kept) return;
+        if (leftFresh) changed.insert(songFile(leftTo));
+        changed.insert(leftFile(leftTo));
     }
     bool deleteSlot(int slot) override {
         if (unreadable(slot) || !HostServices::deleteSlot(slot)) return false;

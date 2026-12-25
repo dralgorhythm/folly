@@ -69,7 +69,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool debugLoadPreset(int part, int id);
     // For the debug hook: set a synth part's VOICES directly (the MIXER knob's setting), 1..8.
     void debugSetVoices(int part, int n);
-    bool pageKey(Key k) { return controller().key(k); }   // the page on screen has its own answer to the key, given now (app/KeyMap.h has a row for each)
+    bool pageKey(Key k);   // the page on screen has its own answer to the key, given now (app/KeyMap.h has a row for each)
     void keyDown(Key k);
     void keyUp(Key k);
     bool recWaits() const { return recLatched_ && !tp_.playing; }   // REC was tapped while stopped: it records from PLAY on
@@ -249,7 +249,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
-    void keepAgain() override { keptMark_ = ~keptMark_; keepDue_ = true; }   // what the last stop kept did not get to the card after all
+    void keepAgain() override { kept_.slot = INT16_MIN; keepDue_ = true; }   // what the last stop kept did not get to the card after all
     void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
@@ -500,7 +500,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void otherSong();
     SongLoads songs_{*this, *this};
     void saveSlot() override;
-    void copyName(const char* of, Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const override;
     int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
     void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
@@ -596,7 +596,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void throwsOver();   // all of them let go: the run is over, or another song is in memory
     void throwKey(int lane);
     void chordKey(int key);   // INFO held + a lane key (H04b)
-    void playChord(int degree, bool borrow, bool again, bool stays = false);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
+    void playChord(int degree, bool borrow, bool again, bool stays = false, int key = -1);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
+    int hearChord(int degree, bool borrow, int key);   // stopped: the lanes that play chords sound it, while lane key `key` is down (-1: a step long). How many lanes
     ChordKeys chordKeys_;
     Temp::Edit tempTurn(const Bind* bd, int d, const TempEdit* to = nullptr, uint16_t group = 0);   // a turn of `bd` by `d`, `to` set to `d`, or neither: MORPH at `d`. `group`: MIX lanes whose knob turns along. TEMP held keeps what it moved
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
@@ -729,7 +730,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Toast cardSaid_ = kNoToast;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     WorkPlace kept_{kNoSlot};   // ... and its place then
-    WorkPlace place(uint32_t mark) const { return {undo_.beside.slot, mark != undo_.beside.mark, undo_.beside.apart}; }
+    WorkPlace place(const Project& song, uint32_t mark) const {
+        const bool is = mark != undo_.beside.mark;
+        return {undo_.beside.slot, is, undo_.beside.apart, is && songs_.nudged(song)};
+    }
     void keepPlaying(uint32_t now);
     uint32_t wireFrom_ = 0;   // the first of the changes over MIDI since the last keep
     uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there

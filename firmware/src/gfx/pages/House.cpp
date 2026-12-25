@@ -496,11 +496,13 @@ struct House {
                     t.num(cut->count).add(" SLICES");
                 } else if (follow == Follow::Key) {
                     t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
-                } else {   // the chord it plays now, or starts on
+                } else {   // the chord it plays now; stopped, or looking at another bar than the music's, the chord the bar in the room starts under
                     const Progression& pg = g.prog;
-                    const bool borrow = playing() ? (f.tp.chordFlags & kChordBorrow) != 0 : (pg.slots[0].flags & kSlotBorrow) != 0;
+                    const bool now = playing() && !still;
+                    const ChordSlot& sl = pg.slots[pg.advance == ADV_WORLD ? 0 : bar / (pg.rate ? pg.rate : 1) % clampi(pg.length, 1, cap::kChordSlots)];   // (a World moves them when it likes: the first)
+                    const bool borrow = now ? (f.tp.chordFlags & kChordBorrow) != 0 : (sl.flags & kSlotBorrow) != 0;
                     Str<12> roman, name;
-                    chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, playing() ? f.tp.chordDegree : pg.slots[0].degree, pg.stack, roman, name);
+                    chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, now ? f.tp.chordDegree : sl.degree, pg.stack, roman, name);
                     t.add("CHORD ").add(name.c_str());
                 }
                 cv.text(F::kDisplay600_16, kNameX, y * kPx + 32, t.c_str(), kSoft, Align::Right, 0, kNameX - 12);
