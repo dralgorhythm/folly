@@ -136,6 +136,7 @@ SECTIONS
     _spacked = .;
     INCLUDE packed_code_choice.ld
     . = ALIGN(4);
+    _packed_code = ABSOLUTE(.) - _siitcm;   /* bytes: all up to here is code, and packed as such (memory/PackedForm.h) */
     */src/app/Factory*.cpp.*(.rodata .rodata.*)
     */src/app/Starters.cpp.*(.rodata .rodata.*)
     */src/app/DemoSet.cpp.*(.rodata .rodata.*)
