@@ -34,7 +34,7 @@ constexpr int kLeft = 80, kBar = 5, kRowW = kSampleBars * kBar;
 constexpr uint32_t kLazy = 100;         // ms: what moves less than two pixels in that long is drawn again only that often
 constexpr float kOctaves = 9.965784f;   // 20 Hz to 20 kHz, the page's width
 constexpr Figure kRuns[] = {{6, 2, 43, 21}, {52, 4, 43, 23}, {98, 3, 43, 23}, {144, 2, 43, 25}}, kSits = {193, 1, 26, 29}, kLooksUp[] = {{225, 0, 25, 30}, {257, 0, 25, 30}}, kLies[] = {{6, 32, 37, 21}, {46, 32, 37, 21}};
-constexpr Figure kSunFig = {178, 34, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
+constexpr Figure kSunFig = {178, 33, 45, 45}, kKiteFig = {233, 34, 23, 33}, kFires[] = {{6, 74, 24, 30}, {34, 74, 24, 30}, {62, 74, 24, 30}, {90, 74, 24, 30}};
 constexpr Figure kLogs = {126, 97, 26, 7}, kTent = {160, 78, 41, 26}, kStake = {211, 81, 18, 43}, kBall = {234, 84, 8, 8}, kGate = {248, 82, 31, 22}, kPaw = {288, 87, 5, 5};
 // You at the kite, a window every kHoldStep: waiting (a breath, the wind in the scarf), letting the string up further and further, hauling it in
 constexpr Figure kHolds = {8, 137, 22, 39};
@@ -48,6 +48,15 @@ float clampf(float x, float lo, float hi) { return x < lo ? lo : x > hi ? hi : x
 // A figure whose foot stands at (x, y), its middle at x.
 void stand(Canvas& cv, const Backdrop& cast, const Figure& f, int x, int y, uint32_t c, uint32_t lit, int size = 256, int flip = 0, int moves = 0, int phase = 0) {
     cv.figure(x - (f.w * size >> 8) * kPx / 2, y - (f.h * size >> 8) * kPx, f.w, f.h, cast, f.x, f.y, c, lit, flip, 255, moves, phase, size);
+}
+
+// A shadow on the sand, away from the sun: `rows` of it from (x, y), `w` wide and narrower further out, all in art pixels
+void shade(Canvas& cv, int x, int y, int w, int rows) {
+    constexpr int kSunAt = 215;
+    for (int k = 0; k < rows; ++k) {
+        const int n = w * (rows + 1 - k) / (rows + 1);
+        cv.fill((x + (k + 1) * (x - kSunAt) / 64 - n / 2) * kPx, (y + k) * kPx, n * kPx, kPx, kRock, 90);
+    }
 }
 
 // The surf's edge on the sand: it comes and goes by itself, and a hit sends it further up.
@@ -129,6 +138,9 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     }
     surf(cv, in.moves.every(kLazy));
     // what END does, and the stakes
+    constexpr int kFeet = kSand / kPx;
+    for (const int at : {xs, xe}) shade(cv, at / kPx, kFeet, 3, 6);
+    if (v[PLAY] == 0) shade(cv, xe / kPx + 11, kFeet, 8, 3);
     if (v[PLAY] == 0) stand(cv, cast, kBall, xe + 33, kSand, lane, kLit);
     else if (v[PLAY] == 1) stand(cv, cast, kGate, xe + 45, kSand, lane, kLit);
     else {
@@ -147,8 +159,9 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const bool back = !(in.moves.slow.n & 1), runs = gone < 1.0f, faces = runs ? back : back != left;
     const float u = strides(gone), at = back ? 1.0f - u : u;
     const int x = xs + nearest(at * far), way = nearest(fabsf(u * far));
-    if (runs) stand(cv, cast, kRuns[way / 27 & 3], x, kSand + 6, lane, kLit, 256, faces ? Canvas::kMirror : 0);
-    else fernSits(cv, cast, x, kSand + 6, in.turnMs, faces);   // turned round to where she came from
+    shade(cv, x / kPx, kFeet, 26, 2);
+    if (runs) stand(cv, cast, kRuns[way / 27 & 3], x, kSand, lane, kLit, 256, faces ? Canvas::kMirror : 0);
+    else fernSits(cv, cast, x, kSand, in.turnMs, faces);   // turned round to where she came from
 }
 
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) { beachMix(cv, in, lane, 0.0f, 0.0f); }
@@ -220,6 +233,9 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     surf(cv, slow);
     // the camp: a tent, the fire with sparks over it, and Fern, who looks up at the kite now and then and else lies there wagging
     constexpr int kFireX = 330, kKiteFoot = 597;
+    shade(cv, 40, 142, 40, 6);
+    shade(cv, 154, 142, 28, 3);
+    shade(cv, 199, 142, 13, 6);
     stand(cv, cast, kTent, 120, kSand + 6, lane, kLit);
     const int big = 84 + v[DRIVE] * 200 / 127 + nearest(40.0f * turn.spring() + 60.0f * hit + 9.0f * swaying(ms, 700)), glow = 42 + v[DRIVE] * 3 / 4 + nearest(24.0f * hit);
     for (int i = 0; i < 3; ++i) cv.fill(kFireX - glow - (v[DRIVE] & 3) + i * 15, kSand + 6 + i * 6, 2 * glow - i * 30, 2 * kPx, kFlame, 130 - 30 * i);   // count-ok: its light on the sand
@@ -240,7 +256,7 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     stand(cv, cast, {(int16_t)(kHolds.x + pose * kHoldStep), kHolds.y, kHolds.w, kHolds.h}, kKiteFoot, kSand + 6, lane, kLit);
     const int hx = kKiteFoot - kHolds.w * kPx / 2 + kHand[pose].x * kPx, hy = kSand + 6 - kHand[pose].up * kPx;
     const float wide = 24.0f + 42.0f * flies;
-    const int kx = 768 + nearest(wide * swaying(ms, 5200) + 14.0f * swaying(ms, 1900) + 54.0f * turn.spring() + 30.0f * hit), ky = 282 - nearest(144.0f * flies + (15.0f + 15.0f * flies) * swaying(ms, 2600, 1.2f) + 33.0f * hit + 24.0f * fabsf(turn.spring()));
+    const int kx = 768 + nearest(wide * swaying(ms, 5200) + 14.0f * swaying(ms, 1900) + 54.0f * turn.spring() + 30.0f * hit), ky = 282 - nearest(108.0f * flies + (15.0f + 15.0f * flies) * swaying(ms, 2600, 1.2f) + 33.0f * hit + 24.0f * fabsf(turn.spring()));
     constexpr int kKnots = 20;
     for (int i = 1; i <= kKnots; ++i) {   // the string hangs a little, and draws tight as the kite pulls
         const float u = (float)i / (float)kKnots;

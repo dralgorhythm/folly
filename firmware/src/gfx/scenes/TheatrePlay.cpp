@@ -155,7 +155,6 @@ struct Lane {
     const Back* rings = nullptr;
     int rail = 0;                 // the bar's row, 0: none
     bool mixed = false;           // it goes through the mix's own
-    bool veiled = false;          // ... with a lane in front: its mist is no brighter than the evening
     float sinks = 0.0f;           // dB: how much further down it goes between its hits than what is kept of it, so that a hit stands out
     float peak = 0.0f;
     float a[2 * kSpan] = {};
@@ -296,7 +295,7 @@ struct Lane {
                 const float torn = 1.3f * sinf(0.071f * of) + 0.9f * sinf(0.173f * of) + 0.4f * sinf(0.41f * of);
                 up[x] = in > 0.0f ? (uint8_t)whole(((float)h[x] + torn) * in * (2.0f - in) - tears + 0.3f, 0, 10) : (uint8_t)0;   // count-ok: art pixels
             }
-            stage.bank(up, kBase - 11 - nearest((9.0f + 12.0f * amount) * (float)n), n, veiled ? mix(kHaze, theatre::mist(n), 140) : theatre::mist(n));   // count-ok: a step up the stage, in art pixels
+            stage.bank(up, kBase - 11 - nearest((9.0f + 12.0f * amount) * (float)n), n, theatre::mist(n));   // count-ok: a step up the stage, in art pixels
         }
     }
 };
@@ -353,7 +352,6 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     s.mixed = true;
     go(g.sinks, w.playing ? kSinks : 0.0f, way);
     s.sinks = g.sinks;
-    s.veiled = !w.all;
     float tone[kTones];
     for (int i = 0; i < kTones; ++i) tone[i] = (1.0f + kMore) * g.tone[i];
     float all[kSpan], add[kSpan];

@@ -1,26 +1,38 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
 
-// REC, on the beach late at night: the input's level is a string of lamps with the threshold as a post among them, and the take grows out of the water,
-// its upper half in the light and its lower half the reflection
+// REC, on the beach late at night: the input's level is light on the far edge of the sea with the threshold as a post in it, and the take grows out of the
+// water, its upper half in the light and its lower half the reflection
 
 static constexpr int kPx = art::kPx;
 
-// A take over the water line `mid`, a column an art pixel wide: from `lo` down to it, and its reflection from there to `hi`
-static void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, uint8_t* pick, int n, uint32_t c) {
-    int16_t* const line = gColumns.a + kWidth / 2;   // (free: a take has a third as many columns)
-    for (int i = 0; i < n; ++i) line[i] = (int16_t)mid;
-    cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(c, kStepOff, 150), kPx);
-    cv.columns(x, lo, line, pick, n, c, mix(kWhite, c, 170), kPx);
+void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi) {
+    const uint32_t step = to > from + 24 ? (to - from) / 12 : 1;
+    lo = hi = 0;
+    for (uint32_t i = from; i < to && i < length; i += step) { const int v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+}
+
+void harbour(Canvas& cv) { cv.fill(266 * kPx, 41 * kPx, 4 * kPx, 4 * kPx, 0xf0c070); }
+
+void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked) {
+    int16_t* const line = gColumns.a + kWidth / 2;
+    for (int i = 0; i < n; ++i) {   // the louder side stands over the water: cuts and loops are set by it
+        const int up = mid - lo[i], down = hi[i] - mid, most = up > down ? up : down;
+        line[i] = (int16_t)mid, lo[i] = (int16_t)(mid - most), hi[i] = (int16_t)(mid + (i & 1 ? most * 3 / 4 / kPx * kPx : most));   // (ripples)
+    }
+    cv.columns(x, line, hi, pick, n, mix(c, kStepOff, 95), mix(picked, kStepOff, 95), kPx);
+    cv.columns(x, lo, line, pick, n, c, picked, kPx);
 }
 
 void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const RecStatus& r = ui.recording();
     const RecSettings& s = ui.recSettings();
     static const char* const kState[4] = {"READY", "WAITING FOR SOUND", "RECORDING", "TAKE DONE"};   // count-ok: one word a recorder state
+    harbour(cv);
     cv.text(F::kDisplay700_22, 32, 99, kState[r.state > 3 ? 0 : r.state], r.state == REC_TAKING ? kWarn : acc, Align::Left, 35);
     {
         Text t;
@@ -29,7 +41,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     // the level is light on the far edge of the water, from the left up to the headland; too hot, and the lighthouse shows it
     const int mx = 32, mw = kWidth - 64, far = 690, hy = 222;
-    auto toX = [&](float db) { return mx + jr((db + 60.0f) / 60.0f * far) / kPx * kPx; };
+    auto toX = [&](float db) { return mx + scenes::nearest((db + 60.0f) / 60.0f * far) / kPx * kPx; };
     const float level = ui.recLevel(), db = level > 0.001f ? 20.0f * log10f(level) : -60.0f;
     cv.fill(mx, hy, far, kPx, kStepB4);
     static constexpr int8_t kGlint[] = {4, 2, 6, 1, 3, 5, 2, 4, 1, 5, 3, 2};
@@ -51,19 +63,20 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if ((r.state == REC_TAKING || r.state == REC_DONE) && r.data && r.frames > 1) {
         int16_t *const lo = gColumns.a, *const hi = gColumns.b;
         uint8_t* const pick = gColumns.pick;
-        const uint32_t span = r.frames > r.rate * 4 ? r.frames : r.rate * 4;   // four seconds, then the whole take
+        uint32_t span = r.rate * 4;   // four seconds, and twice as many each time it is full; the whole take once it is done
+        while (r.state == REC_TAKING && r.frames > span) span *= 2;
+        if (r.state == REC_DONE && r.frames > span) span = r.frames;
         const int cols = mw / kPx, wrote = (int)((uint64_t)r.frames * (uint32_t)cols / span);
         for (int x = 0; x < cols; ++x) {
             const uint32_t a = (uint32_t)((uint64_t)x * span / (uint32_t)cols), b = (uint32_t)((uint64_t)(x + 1) * span / (uint32_t)cols);
-            int mn = 0, mxv = 0;
-            const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
-            for (uint32_t i = a; i < b && i < r.frames; i += stride) { const int v = r.data[i]; if (v < mn) mn = v; if (v > mxv) mxv = v; }
+            int mn, mxv;
+            stretch(r.data, a, b, r.frames, mn, mxv);
             const int up = mxv * (H / 2) / 32768 / kPx * kPx, down = -mn * (H / 2) / 32768 / kPx * kPx;
             lo[x] = (int16_t)(mid - (x < wrote && up < kPx ? kPx : up));
-            hi[x] = (int16_t)(mid + (x & 1 ? down * 3 / 4 / kPx * kPx : down));   // (ripples)
+            hi[x] = (int16_t)(mid + down);
             pick[x] = r.state == REC_TAKING && x + 2 >= wrote;   // what is being written is bright
         }
-        reflect(cv, mx, mid, lo, hi, pick, cols, acc);
+        reflect(cv, mx, mid, lo, hi, pick, cols, acc, mix(kWhite, acc, 170));
     }
     if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
     else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " WAITS FOR THE FIRST SOUND" : GLYPH_REC " STARTS");

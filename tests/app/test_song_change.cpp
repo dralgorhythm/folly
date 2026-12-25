@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -324,6 +325,50 @@ static void testClockStays() {
         r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
         r.to(60);
         ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->clock == stage, "and so does the old one, after UNDO");
+    }
+}
+
+// A hand in the pass after the line, before the main loop has brought the rest (#1808): the song is whole before the press or the turn does anything.
+static void testHandAtOnce() {
+    const auto landing = [](Rig& r) {   // to the pass where the song has landed and the panel has not come round
+        r.load(3);
+        for (int b = 0; b < 2000000 && r.tp.song.settled == r.tp.song.landed; ++b) {
+            r.seq->process(32, r.sv.now);
+            r.sv.now += 1;
+            if (r.tp.song.settled == r.tp.song.landed) r.ui->tick();
+        }
+        ok(r.tp.song.settled != r.tp.song.landed, "(the song has landed, half in)");
+    };
+    {
+        Rig r;
+        constexpr int kLocks = 32;   // count-ok: more than the line leaves room for (songswap::needs)
+        for (int i = 0; i < kLocks; ++i) setLock(r.pj->grounds[0], stepPos(4, i), lockKey(PG_SMP, 0), (int16_t)(i + 1));
+        r.play(); r.to(3);
+        r.ui->layerDown(4); r.ui->layerUp(4);
+        r.ui->keyDown(Key::Copy); r.ui->keyUp(Key::Copy);
+        landing(r);
+        r.ui->keyDown(Key::Paste); r.ui->keyUp(Key::Paste);
+        const Ground& g = r.pj->grounds[r.tp.pat];
+        int there = 0;
+        for (int i = 0; i < g.nLocks; ++i) there += g.locks[i].value > 0 && g.locks[i].value <= kLocks;
+        ok(there == kLocks, "PASTE as a song lands keeps every lock: " + std::to_string(there) + " of " + std::to_string(kLocks));
+        const std::unique_ptr<Project> as(new Project(*r.pj));
+        sanitize(*r.pj);
+        ok(!memcmp((const void*)as.get(), (const void*)r.pj.get(), sizeof(Project)), "and the song is valid as it stands");
+        r.ui->tick();
+        there = 0;
+        for (int i = 0; i < g.nLocks; ++i) there += g.locks[i].value > 0 && g.locks[i].value <= kLocks;
+        ok(there == kLocks, "a pass later they are there still");
+        r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "UNDO takes back the paste alone: the song that came is whole");
+    }
+    const std::function<void(Ui&)> hands[] = {[](Ui& u) { u.layerDown(2); }, [](Ui& u) { u.turn(0, 1); }, [](Ui& u) { u.keyDown(Key::Shift); }};
+    for (const auto& hand : hands) {
+        Rig r;
+        r.play(); r.to(3);
+        landing(r);
+        hand(*r.ui);
+        ok(r.tp.song.settled == r.tp.song.landed, "a lane key, a knob or a key finds the song whole");
     }
 }
 
@@ -826,6 +871,7 @@ int main() {
     testSetHolds();
     testLoudness();
     testClockStays();
+    testHandAtOnce();
     testSamplesLate();
     testLastSlot();
     testReadFails();
