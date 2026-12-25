@@ -216,7 +216,7 @@ On a sampler lane, {{knob:STEP/STEP SAMPLE}} gives one step a sample of its own.
 
 {{shot:source_euclid|A lane fed by EUCLID: four hits in sixteen steps.}}
 
-Every lane has a source, and {{key:SOURCE}} is where you choose it.
+Every lane has a source, and {{key:SOURCE}} is where you choose it. HOME says who plays the lane you picked, in a line over the rows, with the key that changes it or keeps what it played. WORLD lists the lanes its world plays.
 
 - `STEPS`: what you wrote.
 - `EUCLID`: a number of hits, spread evenly.

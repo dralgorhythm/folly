@@ -1,3 +1,4 @@
+#include "app/KeyMap.h"
 #include "app/StepNote.h"
 #include "gfx/pages/Page.h"
 #include "worlds/Registry.h"
@@ -131,6 +132,44 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
     }
 }
 
+// Who plays the picked lane, and the key that changes that or keeps what it played: one line left of the embers, over the first row.
+// (The fork key is nowhere else on HOME, and a lane's source was the thing a newcomer could not find.)
+static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li) {
+    const LaneHead& ln = g.lanes[li];
+    Text t;
+    bool noWorld = false;   // the lane waits for a World its slot has not got: nothing to keep, and the key that chooses one
+    if (loopRuns(pj, ln, li)) {
+        t.add("A LOOP IN SYNC");
+    } else {
+        switch (ln.source) {
+            case SRC_WORLD: {
+                const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
+                t.add(w ? w->name : "NO WORLD YET");
+                noWorld = !w;
+                upper(t);
+                break;
+            }
+            case SRC_FOLLOW: t.add("FOLLOWS LANE ").num(ln.follow + 1); break;
+            case SRC_PHRASE: {
+                const Phrase* ph = phraseAt(pj, ln.phrase);
+                t.add(ph ? ph->name : "NO PHRASE YET");
+                break;
+            }
+            case SRC_EUCLID: t.add("A RHYTHM"); break;
+            default: t.add("YOUR STEPS"); break;
+        }
+        // the key after it, said as long as there is room for: a long name keeps its own letters first
+        const int room = kTrackX - 22 - Canvas::measure(F::kDisplay600_16, t.c_str());
+        const char* const keys[] = {playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS IT" : GLYPH_DOT GLYPH_FORK " CHANGES", playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS" : ""};
+        Text choose;
+        choose.add(GLYPH_DOT).add(keymap::capOf(Key::Osc1)).add(" CHOOSES ONE");
+        if (noWorld) { if (Canvas::measure(F::kDisplay600_16, choose.c_str()) <= room) t.add(choose.c_str()); }
+        else for (const char* const k : keys)
+            if (Canvas::measure(F::kDisplay600_16, k) <= room) { t.add(k); break; }
+    }
+    cv.text(F::kDisplay600_16, 12, kMainTop - 21, t.c_str(), kRoVal);
+}
+
 void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Ground& pat = ui.pattern();
     const Project& pj = ui.project();
@@ -138,6 +177,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const float swing = (float)swingOf(pj, pat) * 0.01f;
     const auto gridOf = [&](int n, uint32_t first) { const float pitch = (float)(kTrackW + 3) / (float)n; return Grid{n, pitch, swing * pitch, first}; };
     drawEmbers(cv, f, gridOf(cap::kStepsPerBar, 0), pj.master);
+    drawWhoPlays(cv, pat, pj, ui.sel());
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& ln = pat.lanes[li];
         const bool mute = !ui.laneHeard(li);   // (or a solo leaves it out)

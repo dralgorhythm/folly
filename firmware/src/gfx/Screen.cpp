@@ -44,6 +44,28 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     names::sign(cv, acc, t.c_str());
 }
 
+// WORLD's label says which lanes the world plays, and for a picked lane it does not play, the key that gives it one: the page looked like
+// the place to hand a lane over and never said it was SOURCE's.
+static void drawWorldLanes(Canvas& cv, const Ui& ui) {
+    const int slot = ui.worldPage().slot();
+    if (emptySlot(ui)) { page::whose(cv, ui); return; }
+    const Ground& g = ui.pattern();
+    const auto plays = [&](int i) { return g.lanes[i].source == SRC_WORLD && g.lanes[i].world == slot; };
+    int n = 0;
+    for (int i = 0; i < kLanes; ++i) n += plays(i);
+    Text more;
+    more.add(n == 0 ? GLYPH_DOT "NO LANE YET" : n == 1 ? GLYPH_DOT "LANE" : GLYPH_DOT "LANES");   // (short: the scene moves under every tile of it)
+    for (int i = 0; i < kLanes; ++i)
+        if (plays(i)) more.ch(' ').num(i + 1);
+    const bool mine = plays(ui.sel());
+    if (ui.worldPage().choosing()) { page::whose(cv, ui); return; }   // (the chooser says who would play the World it is on, not this one's lanes)
+    page::whose(cv, ui, more.c_str());
+    if (mine) return;
+    Text key;
+    key.add(GLYPH_FORK " LETS IT PLAY LANE ").num(ui.sel() + 1);
+    page::footer(cv, key.c_str());
+}
+
 // A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was.
 // While that lasts both places stand still: the first picture's list is held, and each one after it moves only the edge, so all that has to go out is the
 // strip the edge has crossed. A turn or a press meanwhile is a new list (UiFrameState::uncoverId).
@@ -546,7 +568,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
-    if (ui.mode() != Mode::Sound) page::whose(cv, ui);   // (EXCITE, BODY and COLOUR add to it: gfx/pages/Sound.cpp)
+    if (ui.mode() == Mode::World) drawWorldLanes(cv, ui);
+    else if (ui.mode() != Mode::Sound) page::whose(cv, ui);   // (EXCITE, BODY and COLOUR add to it: gfx/pages/Sound.cpp)
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);

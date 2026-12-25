@@ -521,6 +521,10 @@ struct House {
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
+            } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
+                for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
+                if (!any)
+                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A WORLD OR A PHRASE PLAY IT", kSoft, Align::Center);
             }
             y += kOpen;
         }
