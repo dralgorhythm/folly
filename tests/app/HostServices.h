@@ -289,6 +289,10 @@ class HostServices : public app::Services {
     void slotOn(int slot, bool on) override { slotOff = on ? slotOff & ~(1u << slot) : slotOff | (1u << slot); }
     void insertOn(int lane, bool on) override { insertOff = on ? insertOff & ~(1u << lane) : insertOff | (1u << lane); }
     void stopAllSound() override { ++stops; }
+    int waveLooks = 0;   // wavesChanged
+    void wavesChanged() override { ++waveLooks; }
+    app::Toast lastBusy = app::kNoToast;   // busy: the last thing the screen said before a slow card operation
+    void busy(app::Toast msg) override { lastBusy = msg; }
     int held = 0, holds = 0;   // holdAudio: open now, and how many times
     void holdAudio(bool h) override { held += h ? 1 : -1; holds += h; }
 };
