@@ -35,7 +35,7 @@ A new engine, effect, World or card also needs something that shows it off: `too
 
 ## What it may cost
 
-The limits, and where to read what is left today. `docs/PERFORMANCE.md` says what is left today and how sure that is; `docs/LEDGER.md` holds the limits and the reasons; the `embedded-perf` skill, how to write to them.
+`docs/PERFORMANCE.md` says what is left today and how sure that is; `docs/LEDGER.md` holds the limits and the reasons; the `embedded-perf` skill, how to write to them.
 
 | Budget | Limit | Read it with |
 |---|---|---|
