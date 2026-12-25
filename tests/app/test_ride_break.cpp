@@ -1,4 +1,4 @@
-// WHOLE BREAKS on SWITCHYARD (staged, DBOY_RIDE): a loop in SYNC goes where the trams go (app/Sequencer.cpp syncLane), heard through the whole instrument.
+// WHOLE BREAKS on SWITCHYARD (#1612): a loop in SYNC goes where the trams go (app/Sequencer.cpp syncLane), heard through the whole instrument.
 //   ctest --test-dir tests/build -R ride_break
 #include <math.h>
 #include <stdio.h>
