@@ -9,13 +9,13 @@ only the main loop runs) behind the firmware image, and checks it.
                                        but what the linker made, or the memory protection unit does not guard exactly that part (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
                                        is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
 
-The packed form: a CRC-32, then LZMA (Python's own, no header). memory/Packed.cpp is the other end: change both or neither.
+The packed form: a CRC-32, then what tools/squeeze.cpp makes, which this builds with the machine's own C++ compiler. memory/PackedForm.h is what both ends share.
 """
-import argparse, importlib.util, lzma, os, re, struct, subprocess, sys, tempfile, zlib
+import argparse, importlib.util, os, re, shutil, struct, subprocess, sys, tempfile, zlib
 
 import stack_check
 
-LC, LP, PB = 3, 1, 1
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EARLY = r"^_GLOBAL__sub_I_|(IRQHandler|Fault_Handler|NMI_Handler|SysTick_Handler|HAL_\w+Callback|Error_Handler)$"   # the interrupts, and the static constructors, which run before the unpacking
 BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Handler$|^Error_Handler$"   # what else runs, or can, while ITCM is still empty
 UNPACK = "_ZN6memory6unpackEv"
@@ -59,11 +59,22 @@ def content(elf):
         return open(f.name, "rb").read()
 
 
+def squeeze(raw, code, folder):
+    """The packed form of `raw`, whose first `code` bytes are code. The tool is built once in each build folder."""
+    tool = os.path.join(folder, "squeeze")
+    made_of = [os.path.join(ROOT, f) for f in ("tools/squeeze.cpp", "firmware/src/memory/PackedForm.h")]
+    if not os.path.exists(tool) or os.path.getmtime(tool) < max(map(os.path.getmtime, made_of)):
+        cxx = os.environ.get("HOST_CXX") or next(filter(shutil.which, ("c++", "g++", "clang++")), None)
+        if not cxx:
+            sys.exit("FAIL no C++ compiler for this machine (c++, g++ or clang++): tools/squeeze.cpp packs the image. HOST_CXX names one")
+        subprocess.run([cxx, "-std=c++17", "-O2", "-I", os.path.join(ROOT, "firmware/src"), "-o", tool, made_of[0]], check=True)
+    return subprocess.run([tool, str(code)], input=raw, stdout=subprocess.PIPE, check=True).stdout
+
+
 def pack(elf):
     path = os.path.splitext(elf)[0] + ".bin"
     raw, image, at = content(elf), open(path, "rb").read(), symbols(elf)
-    packed = struct.pack("<I", zlib.crc32(raw)) + lzma.compress(raw, lzma.FORMAT_RAW, filters=[
-        {"id": lzma.FILTER_ARMTHUMB}, {"id": lzma.FILTER_LZMA1, "preset": 9 | lzma.PRESET_EXTREME, "lc": LC, "lp": LP, "pb": PB}])
+    packed = struct.pack("<I", zlib.crc32(raw)) + squeeze(raw, at["_packed_code"], os.path.dirname(os.path.abspath(elf)))
     start = at["g_pfnVectors"]
     if start + len(image) != at["_sidata"] + at["_edata"] - at["_sdata"]:
         sys.exit("FAIL something follows .data in the image: memory/Packed.cpp looks for the packed part there")

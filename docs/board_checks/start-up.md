@@ -5,3 +5,4 @@
 **Check:** `boot_at` in NEMDIAG.TXT of the second start with the same card (the first one may read every preset), and the panel at power-on, ten times, two of them after a minute without power.
 
 **Pass:** `picture` at most 1,143 (K10's). `presets` less than 100 after `scenes`. The picture comes up each time, with no stripes and no wrong colours: the panel is reset as before, but the waits before it are filled with more work. A player's start (no board session) plays its first sound under 2 s after power-on.
+From K18 on the packed form is another one (`memory/PackedForm.h`), about as quick to read (estimated): `picture` at most 30 ms after K17's.
