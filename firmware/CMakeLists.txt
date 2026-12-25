@@ -293,7 +293,10 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FIN
 # eighths at its start that the heap keeps (memory/Mpu.cpp): 896 KB of 1 MB; the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too" ON)
 set(PACKED_BYTES 917504)   # how much of it is used: docs/PERFORMANCE.md
-set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld)
+if(DBOY_BOARD_SESSION)
+    set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
+endif()
+set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld)
 if(DBOY_PACKED_PANEL)
     list(APPEND _packed ${PLAT}/packed_panel.ld)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
