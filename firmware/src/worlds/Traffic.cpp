@@ -246,7 +246,6 @@ int sensors(uint8_t k) { return 1 + k * kChannels / 128; }
 int flagCell(int j, int flags, int L) { return (2 * j + 1) * L / (2 * flags); }
 uint32_t brakeQ16(uint8_t m) { return (uint32_t)m * 258; }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // TrafficFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TrafficFace.cpp too (the WORLD page)
 
 // What the hand steps through (World.h KnobStop).
@@ -269,7 +268,7 @@ const WorldDesc kDesc = {
     {"FLAG 1", "FLAG 2", "FLAG 3", "FLAG 4"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets,
     Ear::Deaf, 0, stop,
 };

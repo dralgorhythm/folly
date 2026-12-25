@@ -254,21 +254,13 @@ static void testFace() {
     start(s, &tombola::kDesc, 3, preset(tombola::kCartwheel));
     TimedHit h[64];
     for (Tick t = 0; t < 2 * kTicksPerBar + 30; ++t) worlds::tick(s, t, h, 64);
-    const WorldRect area{300, 100, 360, 340}, page{0, 0, gfx::kWidth, gfx::kHeight};
+    const WorldRect page{0, 0, gfx::kWidth, gfx::kHeight};
     int lit = 0;
-    size_t small = 0, scene = 0;
+    size_t scene = 0;
     for (int g = 0; g < 2; ++g) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
         if (g) garble(copy);
-        c.begin(0);
-        tombola::kDesc.draw(copy, c, area, 0x9070D0);
-        CHECK(!c.overflowed(), "small face overflowed the arena");
-        small = std::max(small, c.used());
-        for (int y0 = area.y; y0 < area.y + area.h; y0 += 16) {
-            c.raster(strip, y0, 16);
-            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
-        }
         FaceIn in{};
         in.st = copy;
         in.knobs = s.knobs;
@@ -276,9 +268,12 @@ static void testFace() {
         tombola::kDesc.face(in, c, page);
         CHECK(!c.overflowed(), "scene overflowed the arena");
         scene = std::max(scene, c.used());
-        for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) c.raster(strip, y0, 16);
+        for (int y0 = 0; y0 + 16 <= gfx::kHeight; y0 += 16) {
+            c.raster(strip, y0, 16);
+            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
+        }
     }
-    CHECK(lit > 0, "the small face drew nothing");
+    CHECK(lit > 0, "the face drew nothing");
 
     // The scene while playing: tiles (32 x 20, the board's) whose signature moves from one frame to the next, at 30 fps and 120 BPM.
     constexpr int kTw = 32, kTh = 20, kTx = gfx::kWidth / kTw, kTy = gfx::kHeight / kTh;
@@ -306,7 +301,7 @@ static void testFace() {
         }
     }
     CHECK(worst <= bounds::kSceneTilesMax, "the scene moved %d tiles in a frame", worst);
-    printf("  face: %zu B small, %zu B scene; scene tiles a frame while playing: %d mean, %d worst\n", small, scene, total / frames, worst);
+    printf("  face: %zu B; tiles a frame while playing: %d mean, %d worst\n", scene, total / frames, worst);
 }
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run

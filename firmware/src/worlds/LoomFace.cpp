@@ -1,7 +1,4 @@
-// Loom faces. `draw` (any rect): the drawdown of this bar of picks, one column a warp, woven rows filled and the
-// coming ones faint, the pick being thrown outlined. `face` (the WORLD page): the visual package's cottage loom
-// over its backdrop. The cloth grows up
-// from the breast beam one weft row a pick, and the full cloth winds down behind the beam at each bar of picks; each
+// Loom face: the visual package's cottage loom over its backdrop. The cloth grows up from the breast beam one weft row a pick, and the full cloth winds down behind the beam at each bar of picks; each
 // warp band's run of raised picks is one float, full colour with a bright cap at the fell and muted once settled; the
 // heddles of the lifted bands stand up. The shuttle flies across the shed laying the weft behind it, and reaches each
 // lifted band on the tick it sounds: there the band's float rises and its threads light in the colour of the lane that
@@ -25,25 +22,6 @@ Draft safe(Draft d) {   // a copy of the state may be anything: clamp what the d
     return d;
 }
 }   // namespace
-
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    constexpr int kPad = 8;
-    const int cw = (a.w - 2 * kPad) / kWarps, rh = (a.h - 2 * kPad) / kRowsShown;
-    if (cw < 2 || rh < 2) return;
-    const int x0 = a.x + (a.w - cw * kWarps) / 2, y0 = a.y + (a.h - rh * kRowsShown) / 2;
-    const int now = s.begun ? (int)(s.pick % kRowsShown) : -1;
-    const Draft d = safe(s.d);
-    const uint32_t barStart = s.pick - (uint32_t)(now < 0 ? 0 : now);
-    for (int r = 0; r < kRowsShown; ++r) {
-        const bool woven = r <= now;
-        const uint8_t row = woven ? s.cloth[r] : liftedAt(d, barStart + (uint32_t)r);
-        const int y = y0 + (kRowsShown - 1 - r) * rh;   // the cloth grows upward from the beam
-        for (int w = 0; w < kWarps; ++w)
-            if (row >> w & 1) c.fill(x0 + w * cw + 1, y + 1, cw - 2, rh - 2, accent, woven ? 230 : 60);
-    }
-    if (now >= 0) c.stroke(x0 - 2, y0 + (kRowsShown - 1 - now) * rh - 1, cw * kWarps + 4, rh + 2, 2, accent, false, 255, 2);
-}
 
 namespace {
 namespace A = gfx::art;

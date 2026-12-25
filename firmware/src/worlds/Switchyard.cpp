@@ -359,7 +359,7 @@ const WorldPreset kPreset[kPresets] = {
 const WorldDesc kDesc = {
     core::unit::Switchyard, "Switchyard",
     {{"SHUNT", 80}, {"TURNED", 0}, {"CUT", 48}, {"HOME", 64}},
-    0, {}, {"AWAY"}, sizeof(State), reset, tick, draw, face,
+    0, {}, {"AWAY"}, sizeof(State), reset, tick, face,
     kPreset, kPresets, Ear::Deaf, 0, stop, 0, why, ride, lights,
 };
 

@@ -264,7 +264,6 @@ uint16_t courseRows(uint8_t m, uint8_t w) {   // a plain lead's lead head, and t
     return (uint16_t)(order * len);
 }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // RingingFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                    // RingingFace.cpp
 
 // What the hand steps through (World.h KnobStop).
@@ -287,7 +286,7 @@ const WorldDesc kDesc = {
     {"1", "2", "3", "4", "5", "6", "7", "8"},   // bell 1 (the treble) .. 8 with TAP on BELLS, place 1 (the lead) .. 8 on PLACES
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets, Ear::Listens, 0, stop,
 };
 

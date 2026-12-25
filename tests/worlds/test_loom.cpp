@@ -323,27 +323,21 @@ static void testFaces() {
             st->pick = 0xFFFFFFFFu;
             st->sinceSlip = 0;
         }
-        for (int which = 0; which < 2; ++which) {
-            c.begin(0);
-            if (which) {
-                FaceIn in{};
-                in.st = copy;
-                in.knobs = s.knobs;
-                in.readings[0] = 65535;
-                in.channel = kNoChannel;
-                loom::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
-            } else {
-                loom::kDesc.draw(copy, c, WorldRect{300, 100, 360, 340}, 0xA0C050);
-            }
-            CHECK(!c.overflowed(), "face %d overflowed the arena", which);
-            int lit = 0;
-            for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
-                c.raster(strip, y0, 16);
-                for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
-            }
-            CHECK(lit > 0, "face %d drew nothing", which);
-            if (!garble) printf("  %s: %zu B of commands per frame\n", which ? "scene" : "small face", c.used());
+        c.begin(0);
+        FaceIn in{};
+        in.st = copy;
+        in.knobs = s.knobs;
+        in.readings[0] = 65535;
+        in.channel = kNoChannel;
+        loom::kDesc.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+        CHECK(!c.overflowed(), "the face overflowed the arena");
+        int lit = 0;
+        for (int y0 = 0; y0 < gfx::kHeight; y0 += 16) {
+            c.raster(strip, y0, 16);
+            for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
         }
+        CHECK(lit > 0, "the face drew nothing");
+        if (!garble) printf("  face: %zu B of commands per frame\n", c.used());
     }
 }
 
