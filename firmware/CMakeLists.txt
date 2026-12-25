@@ -279,18 +279,13 @@ target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FIN
 
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
-# Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is one MPU region, less the
+# Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is one MPU region, less the
 # eighths at its start that the heap keeps (memory/Mpu.cpp): 896 KB of 1 MB; the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too" ON)
 set(PACKED_BYTES 917504)   # how much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()
-set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld)
-if(DBOY_PACKED_PANEL)
-    list(APPEND _packed ${PLAT}/packed_panel.ld)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
-endif()
+set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
 # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
 # uses too, an interrupt's above all, stays in flash with that code. A file listed by function keeps
