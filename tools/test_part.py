@@ -15,7 +15,7 @@ left 718 of 2,146 objects; of the 2,300 pull request runs of the nine days befor
 import os, re, sys
 
 REST = {
-    "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race"],
+    "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race", "world_pages"],
     "compiled for half the rate": ["bank_preset"],
     "rounded as the board rounds": ["audio_golden_fused"],
     "slow": ["films", "lane_fx"],
