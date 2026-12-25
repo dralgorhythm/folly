@@ -2899,11 +2899,6 @@ void Ui::tapStep(int idx) {
     dirty();
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-
-// The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
-// 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-// WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 constexpr uint32_t kRestMs = 2000;   // how long a World takes to come to rest after STOP
 uint16_t Ui::rest() const {
     if (tp_.playing) return 0;
@@ -2911,6 +2906,11 @@ uint16_t Ui::rest() const {
     return (uint16_t)((ago < kRestMs ? ago : kRestMs) * (uint32_t)tempoHeard(pj_, tp_, pattern().bpm) * core::kTicksPerBeat / 60000);
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+// The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
+// 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
+// WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPulseMs = 300;       // past the end of a pulse (gfx/scenes/Shapes.h struckFor), so its last frame is drawn
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
@@ -2924,7 +2924,7 @@ bool Ui::movesBetweenSteps() const {
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
-    return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0;
+    return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0 || ran_;
 }
 
 // Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER, EQ and COMP all of them.
@@ -3175,8 +3175,10 @@ void Ui::tick() {
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();
     if (tp_.playing) { playedAt_ = now; played_ = true; }
-    const bool resting = (ps.mode == Mode::World || ps.mode == Mode::Source) && played_ && now - playedAt_ < kRestMs + 100;   // (a picture more, for the last of it)
-    if ((tp_.playing || byHand || resting || moves_.at(now).running) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    const bool resting = (ps.mode == Mode::World || ps.mode == Mode::Source) && played_ && now - playedAt_ < kRestMs;
+    const bool runs = resting || moves_.at(now).running;
+    if ((tp_.playing || byHand || runs || ran_) && movesBetweenSteps()) dirty();   // (main.cpp's frame limit paces it; tiles that did not change are not sent)
+    ran_ = runs;   // (once more when it ends: the picture in which all of it lies still)
 #if DBOY_HOUSE
     if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();   // (a frame more, for the last of it)
 #endif
