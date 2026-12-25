@@ -249,7 +249,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
-    void keepAgain() override { keptMark_ = ~keptMark_; keepDue_ = true; }   // what the last stop kept did not get to the card after all
+    void keepAgain() override { kept_.slot = INT16_MIN; keepDue_ = true; }   // what the last stop kept did not get to the card after all
     void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
@@ -500,7 +500,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void otherSong();
     SongLoads songs_{*this, *this};
     void saveSlot() override;
-    void copyName(const char* of, Str<16>& out) const;
+    void copyName(const char* of, Str<16>& out) const override;
     int tape_ = -1;   // the slot C held (-1: none)
     void deleteSlot() override;
     void copySlot() override;    // C on a saved song: the one on the card, whatever is in memory
@@ -729,7 +729,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Toast cardSaid_ = kNoToast;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     WorkPlace kept_{kNoSlot};   // ... and its place then
-    WorkPlace place(uint32_t mark) const { return {undo_.beside.slot, mark != undo_.beside.mark, undo_.beside.apart}; }
+    WorkPlace place(const Project& song, uint32_t mark) const {
+        const bool is = mark != undo_.beside.mark;
+        return {undo_.beside.slot, is, undo_.beside.apart, is && songs_.nudged(song)};
+    }
     void keepPlaying(uint32_t now);
     uint32_t wireFrom_ = 0;   // the first of the changes over MIDI since the last keep
     uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there

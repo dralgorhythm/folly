@@ -720,6 +720,8 @@ EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one 
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
+SongNoSlot: The new song you just left found every slot taken. {{key:UNDO}} brings it back until you switch off. Then save it over a song you can lose.
+WorkNoSlot: You started with another song, and the card still had one that you never saved. Every slot was taken, so it is gone.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
 MusicElsewhere: This Ground has no steps yet. {{key:FACE BACK}} and {{key:FACE ON}} on HOME go to the Ground it names.
@@ -742,7 +744,7 @@ WorkUnreadable: The song you were on could not be read, so the demo is playing. 
 CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.
 CrashDemo: Folly restarted twice in a row, and the song may be the reason. A copy is on the card as MY FOLLY/CRASH.DBP, and your saved songs are still on {{key:PROJECTS}}.
 WorkNotKept: Save the song yourself, then check the card in a computer.
-WorkSetAside: You started with another song, and the card still had one that you never saved. It is in the first free place on {{key:PROJECTS}} now.
+WorkSetAside: You started with another song, and the card still had one that you never saved. It is on {{key:PROJECTS}} now: a new song in the first free place, changes to one of yours on its own tape.
 SlotUnreadable: The file is damaged. Look for the song in your backup of the card.
 SlotNotDeleted: The card refused. Check it in a computer.
 PickASlotFirst: Turn {{knob:PROJECTS/ROW}} to one of your own songs, then clear it. The demo and the new songs live in the firmware and always stay.
