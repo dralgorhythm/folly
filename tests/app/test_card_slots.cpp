@@ -1,5 +1,5 @@
 // CardSlots on the host, against a fake CardStore with an in-memory card: the lazy first read, the slot listing (empty slots, names, tempo), reading
-// one slot again after a save, a delete, and a load (which reads nothing), the card read afresh after a change outside the UI, and that
+// one slot again after a save, a delete, and a load (which reads nothing), the slots read one a pass, the card read afresh after a change outside the UI, and that
 // a query never reads the card again. Run: ctest --test-dir tests/build
 #include <stdio.h>
 #include <string.h>
@@ -21,15 +21,18 @@ struct FakeSv : CardStore {
     bool has[kCardSlots] = {};
     SlotInfo info[kCardSlots] = {};
     int reads = 0;
-    bool slotInfo(int slot, SlotInfo& out) override {
+    bool out = false;   // the card is not there
+    bool slotInfo(int slot, SlotInfo& si) override {
         ++reads;
+        si.unread = out;
+        if (out) return false;
         if (!has[slot]) return false;
-        out = info[slot];
+        si = info[slot];
         return true;
     }
     void put(int slot, const char* name, int bpm) {
         has[slot] = true;
-        memset(&info[slot], 0, sizeof info[slot]);
+        info[slot] = {};
         strncpy(info[slot].name, name, sizeof info[slot].name - 1);
         info[slot].bpm = (uint16_t)bpm;
     }
@@ -50,8 +53,9 @@ static void listingTests() {
     sv.put(5, "HOUSE", 124);
     CardSlots c(sv);
     ok(sv.reads == 0, "building it reads nothing");
-    ok(!c.has(0), "before the first read no slot is known to hold anything");
+    const CardSlots& drawn = c;
     SlotInfo si;
+    ok(!drawn.info(0, si) && sv.reads == 0, "a picture before the first read has every slot empty, and does not touch the card");
     ok(c.info(0, si) && std::string(si.name) == "TECHNO" && si.bpm == 140, "slot 0 lists its name and tempo");
     ok(sv.reads == kCardSlots, "the first query reads the whole card, once");
     ok(c.has(0) && c.has(5) && !c.has(1), "has() says which slots hold a project");
@@ -99,26 +103,75 @@ static void refreshTests() {
     ok(c.info(2, si) && sv.reads == 0, "a load changes no slot, so no slot is read again");
 }
 
+// The main loop's way: one slot a pass, so that no pass waits for thirty (#1893)
+static void pieceTests() {
+    FakeSv sv;
+    sv.put(0, "A", 120);
+    sv.put(29, "Z", 90);
+    CardSlots c(sv);
+    SlotInfo si;
+    for (int i = 0; i < kCardSlots; ++i) ok(c.readOne() && sv.reads == i + 1, "a pass reads one slot");
+    ok(!c.readOne() && sv.reads == kCardSlots, "and none when all were read");
+    ok(c.info(0, si) && c.info(29, si) && c.first() == 0 && sv.reads == kCardSlots, "PROJECTS then opens without the card");
+    c.readAgain();
+    sv.deleteSlot(0);
+    for (int i = 0; i < 10; ++i) c.readOne();
+    const CardSlots& drawn = c;
+    ok(!drawn.info(0, si) && drawn.info(29, si), "half way through another reading, a picture has the rest as it was");
+    ok(c.info(29, si) && sv.reads == 2 * kCardSlots, "a query reads the rest, and no slot twice");
+    c.readAgain();
+    sv.deleteSlot(29);
+    ok(!c.has(29) && !c.has(29) && sv.reads == 2 * kCardSlots + 1, "one slot asked for before its turn is read then, once, and no other");
+    while (c.readOne()) {}
+    ok(sv.reads == 3 * kCardSlots, "and not again in its turn");
+}
+
+// The card out before the slots were read again: what they hold is not known, and stays as it was
+static void cardOutTests() {
+    FakeSv sv;
+    sv.put(3, "A", 120);
+    sv.info[3].save = 7;
+    CardSlots c(sv);
+    c.ensureRead();
+    const uint8_t tape = c.tape(3);
+    c.readAgain();
+    sv.out = true;
+    ok(c.has(3) && c.tape(3) == tape && !c.has(4), "a slot asked for while the card is out holds what it held");
+    int passes = 0;
+    while (c.readOne()) ++passes;
+    SlotInfo si;
+    ok(passes == kCardSlots && c.info(3, si) && std::string(si.name) == "A" && c.tape(3) == tape, "and so after every slot had its turn");
+    sv.out = false;
+    sv.info[3].save = 8;
+    c.readAgain();
+    ok(c.has(3) && c.tape(3) != tape, "the card back in with another song there: the slot is read, and is another tape");
+    sv.out = true;
+    c.refresh(3);
+    ok(!c.has(3), "after a save, a delete or a song that was to come to it, a slot that does not answer has none");
+}
+
 static void refreshAllTests() {
     FakeSv sv;
     sv.put(0, "A", 120);
     CardSlots c(sv);
     SlotInfo si;
-    c.refresh();   // an explicit refresh before any query counts as the first read
-    ok(sv.reads == kCardSlots && c.has(0), "refresh() reads every slot");
+    c.ensureRead();
+    ok(sv.reads == kCardSlots && c.has(0), "ensureRead() reads every slot");
     c.info(0, si);
     ok(sv.reads == kCardSlots, "...and a query after it does not read the card again");
     sv.put(7, "B", 99);
     sv.has[0] = false;   // the card changed outside the UI
-    ok(c.has(0) && !c.has(7), "a change outside is not seen by itself");
-    c.refresh();
-    ok(!c.has(0) && c.has(7) && c.info(7, si) && std::string(si.name) == "B", "refresh() reads the card afresh");
+    ok(c.has(0) && !c.has(7), "a change outside is not seen by itself");   // (all were read)
+    c.readAgain();
+    ok(c.info(7, si) && std::string(si.name) == "B" && !c.has(0) && c.has(7), "after readAgain() a query reads the card afresh");
     ok(sv.reads == 2 * kCardSlots, "...every slot once");
 }
 
 int main() {
     listingTests();
     refreshTests();
+    pieceTests();
+    cardOutTests();
     refreshAllTests();
     printf("%d checks, %d failures\n", checks, fails);
     return fails ? 1 : 0;

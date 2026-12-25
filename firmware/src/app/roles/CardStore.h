@@ -21,6 +21,7 @@ struct SlotInfo {
     uint32_t save = 0;      // which save it is: another one, of this song or any other, has another number
     bool left = false;      // the card has the song as it was left, too (keepLeft)
     bool other = false;     // an empty slot all the same not free: files of another firmware's are in it
+    bool unread = false;    // the card did not answer (it is out, or has a fault): what the slot holds is not known
 };
 
 constexpr int kCardSlots = 30;
@@ -50,7 +51,7 @@ static_assert(sizeof(kCardTextFile) / sizeof(kCardTextFile[0]) == (size_t)CardTe
 class CardStore {
    public:
     virtual ~CardStore() {}
-    virtual bool slotInfo(int slot, SlotInfo& out) = 0;  // false: the slot is empty
+    virtual bool slotInfo(int slot, SlotInfo& out) = 0;  // false: the slot is empty, or `out.unread`
     virtual bool saveSlot(int slot, const Project& pj) = 0;
     // The work in memory, kept for the next start in a file of its own (design L17): never a slot. Called while stopped only. False: it was not kept.
     virtual bool keepWork(const Project& pj, const WorkPlace& at) { return false; }

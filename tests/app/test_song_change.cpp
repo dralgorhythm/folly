@@ -1108,6 +1108,27 @@ static void bring(Rig& r, bool playing, int slot) {   // PROJECTS and OK, where 
 }
 static void change(Rig& r) { r.ui->turn(1, 1); }   // (HOME's TEMPO)
 
+// The card comes back and goes again before its slots were read once more, then an UNDO: the song is still of its slot (#1893)
+static void testCardOutAgain() {
+    for (const bool walked : {false, true}) {
+        Rig r;
+        r.load(3);
+        for (int i = 0; i < 400; ++i) r.block();
+        const int was = r.ui->loadedSlot();
+        change(r);
+        r.ui->refreshCard();
+        r.sv.pulled = true;
+        while (walked && r.ui->readSlot()) {}
+        turnBack(r, false, false);
+        ok(was >= 0 && r.ui->loadedSlot() == was, "the card out: an UNDO does not take the song off its slot");
+        r.sv.pulled = false;
+        r.ui->refreshCard();
+        while (r.ui->readSlot()) {}
+        turnBack(r, false, true);
+        ok(r.ui->loadedSlot() == was, "and nor does a REDO with the card back in");
+    }
+}
+
 // A song of a slot that another takes the place of keeps its changes on its own tape (#1864): loaded again it has them, and once more it is as saved.
 // No slot is ever taken for it, a save makes one song of the two, and a song of no slot is only spoken of.
 static void testTapesRemember(bool playing) {
@@ -1213,6 +1234,7 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 3000);
         ok(r.sv.saveSlot(0, *r.made), "(another song goes to slot 1)");
         r.ui->refreshCard();
+        while (r.ui->readSlot()) {}
         SlotInfo si;
         ok(r.ui->slotInfo(0, si) && !si.left, "what the old one was left with is not that song's" + how);
         turnBack(r, playing, false);
@@ -1578,6 +1600,7 @@ int main() {
     testLastSlot();
     testReadFails();
     testPulled();
+    testCardOutAgain();
     testStopMeanwhile();
     testTapePlays();
     printf("song change: %d checks, %d failed\n", checks, fails);
