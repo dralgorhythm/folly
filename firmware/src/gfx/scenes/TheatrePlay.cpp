@@ -244,7 +244,7 @@ struct Lane {
         s.aside = 17 * n;   // count-ok: a step to the side, in art pixels
         cut(a, kSpan, s, h);
         const uint32_t e = mix(0xff7846, mixed ? mix(kHaze, far, 40 + 40 * n) : mix(0xfcbe88, far, n == 1 ? 0 : n == 2 ? 115 : 217), nearest(64.0f * hot));
-        stage.ridge(h, {e, mix(0xfffce2, e, 90 + nearest(150.0f * unit(loudest / 36.0f))), loudest > 16.0f ? 2 : 1});
+        stage.ridge(h, {e, mix(0xfffce2, e, 90 + nearest(150.0f * unit(loudest / 36.0f))), 1});
     }
     void swim(Stage& stage, const Back& b, uint32_t far) {   // a chorus: two copies beside the sound, to and fro
         for (int n = 1; n <= 2; ++n) {   // count-ok: the two copies
