@@ -47,6 +47,7 @@
 #include "fx/FxPunch.h"
 #include "fx/MixGrit.h"
 #include "fx/FxTone.h"
+#include "fx/lane/LaneChain.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/LaneScope.h"
 #include "fx/lane/LaneStrip.h"
