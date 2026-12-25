@@ -81,20 +81,17 @@ inline const gfx::BackdropShelf& testBackdrops() {
     for (std::string file_, hash; list >> file_ >> hash;) {
         add(dir + file_ + ".nbd", pictureNamed(file_));
     }
-    struct Staged { const char* name; bool on; };
+    struct Staged { const char* name; bool on, cast = true; };
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"bow", DBOY_BOW},
-        {"switchyard", DBOY_RIDE},
+        {"switchyard", DBOY_RIDE}, {"lamproom", DBOY_LAMP, false}, {"foldcliff", DBOY_CREASE, false}, {"house", DBOY_HOUSE, false},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
             const std::string path = tests + "../content/art/" + name + ".nbd";
-            if (p.on && !add(path, pictureNamed(name))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
+            if (p.on && (p.cast || name == p.name) && !add(path, pictureNamed(name))) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
         }
-#if DBOY_HOUSE   // (one picture, with no cast)
-    if (const std::string path = tests + "../content/art/house.nbd"; !add(path, core::unit::House)) { printf("%s is not a stored picture\n", path.c_str()); exit(1); }
-#endif
     return shelf;
 }
 
