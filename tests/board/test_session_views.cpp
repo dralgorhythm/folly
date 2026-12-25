@@ -234,6 +234,10 @@ int main() {
         Rig r;
         r.sv.canKeepPlaying = true;
         makeDemo(*r.pj);
+        playParts(r, board::PartTour::Opens);   // (K18's order: its song is in slot 1 when the next run saves there)
+        SlotInfo si;
+        check(r.ui->slotInfo(0, si) && !strcmp(si.name, "DEMO"), "PROJECTS first, then a song saved");
+        makeDemo(*r.pj);
         const std::vector<PartSeen> parts = playParts(r, board::PartTour::Saves);
         for (const PartSeen& p : parts) {
             const bool keep = p.name == "KEPT WHILE IT PLAYS";
@@ -241,13 +245,10 @@ int main() {
             if (p.name.rfind("SAVE ", 0) == 0) check(p.name == "SAVE " + p.song, p.name + ": saved " + p.song);
             if (p.name.rfind("LOAD ", 0) == 0) check(p.song == "KITE SEASON" || p.song == "VENDING MACHINE", p.name + ": " + p.song);
         }
-        check(r.sv.playKeeps > 0 && !r.sv.card[0].empty() && !r.sv.card[1].empty(), "a keep, and two songs on the card");
+        const auto named = [&](int slot, const char* name) { return r.ui->slotInfo(slot, si) && !strcmp(si.name, name); };
+        check(r.sv.playKeeps > 0 && named(0, "KITE SEASON") && named(1, "VENDING MACHINE"), "a keep, and two songs on the card, one over what was there");
         check(!r.sv.left[0].empty() && !r.sv.left[1].empty(), "both were left with changes");
-        check(!r.sv.card[2].empty() && !r.sv.card[3].empty(), "and Starters with new notes are in the slots after them");
-        Rig o;
-        makeDemo(*o.pj);
-        playParts(o, board::PartTour::Opens);
-        check(!o.sv.card[0].empty(), "PROJECTS first, then a song saved");
+        check(named(2, "KITE SEASON 2") && named(5, "KITE SEASON 5"), "and Starters with new notes are in the four slots after them");
     }
     {   // every synth lane on the engine the part names
         Rig r;
