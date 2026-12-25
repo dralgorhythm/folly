@@ -156,12 +156,9 @@ void forge(Canvas& cv, const Backdrop* still, const Backdrop* cast, uint32_t lan
     Glide& g = gGlide;
     const float frames = heard.dtMs() * 0.03f, way = heard.opened() ? 1.0f : 1.0f - powf(0.65f, frames), up = heard.opened() ? 1.0f : 1.0f - powf(0.4f, frames);
     const auto go = [](float& v, float where, float part) { v += (where - v) * part; };
-    go(g.a.drive, to.drive, way);
-    for (int i = 0; i < kTones; ++i) go(g.a.tone[i], to.tone[i], way);
-    go(g.a.presence, to.presence, way);
-    go(g.a.levelDb, to.levelDb, way);
     go(g.a.cab, to.cab, heard.opened() ? 1.0f : 1.0f - powf(0.82f, frames));
-    go(g.a.wet, to.wet, way);
+    for (float Amp::*const knob : {&Amp::drive, &Amp::presence, &Amp::levelDb, &Amp::wet}) go(g.a.*knob, to.*knob, way);
+    for (int i = 0; i < kTones; ++i) go(g.a.tone[i], to.tone[i], way);
 
     // the iron: as thick as each pitch is loud, and as the tone knobs make it
     float loud[Heard::kSpan];
