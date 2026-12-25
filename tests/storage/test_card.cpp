@@ -1934,6 +1934,26 @@ static void testLeft() {
     CHECK(!board::card.beginKeep(*pj, {0, true}, *lib) && board::card.leftGoes());
     CHECK(board::card.keepWork(*pj, {0, true}, *lib) && !board::card.leftGoes() && board::card.leftEnds(false) == Left::Kept);
     CHECK(left(0) == 5 && resumes() == 6);
+    // which of a tape's two songs the work came of is kept with it
+    for (const app::WorkPlace at : {app::WorkPlace{0, false, true}, app::WorkPlace{0, true, true}, app::WorkPlace{0, true, false}}) {
+        CHECK(board::card.keepWork(*pj, at, *lib));
+        app::WorkPlace back;
+        int missing = 0;
+        CHECK(board::card.loadWork(*pj, *scratch, *lib, back, missing) == board::Card::Work::Loaded && pj->bpm - 60 == 6 && back.slot == 0 && back.edited == at.edited && back.apart == at.apart);
+    }
+    // at a card not looked at yet it waits for that, and nothing holds the panel; whoever can't wait has the check first
+    for (int now = 0; now < 2; ++now) {
+        CHECK(boot());
+        project(5 + now);
+        board::card.beginLeft(0, *pj, *lib);
+        const long read = sd::stats.sectorsRead;
+        for (int i = 0; i < 5; ++i) CHECK(board::card.keepSome() == Keep::More);   // count-ok: a few passes
+        CHECK(sd::stats.sectorsRead == read && board::card.leftGoes());
+        if (now) { CHECK(board::card.leftEnds(true) == Left::Kept && left(0) == 6); continue; }
+        while (board::card.checkSome()) {}
+        CHECK(rest() != Keep::Failed && board::card.leftEnds(false) == Left::Same);
+    }
+    CHECK(leaves(0, 5) == Left::Kept);
     // a refused write leaves the one before it
     project(7);
     board::card.beginLeft(0, *pj, *lib);

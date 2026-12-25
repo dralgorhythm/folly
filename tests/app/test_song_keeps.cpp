@@ -229,13 +229,15 @@ struct Session {
                 const int from = r.ui->loadedSlot();
                 const bool edited = r.ui->edited(), left = r.sv.hasLeft(s, r.sv.saveOf(s)) && !(edited && from == s);
                 const Bytes was = left ? Bytes(r.sv.left[s].begin() + 4, r.sv.left[s].end()) : slots[s];
+                const Bytes tapeHad = from >= 0 && r.sv.hasLeft(from, r.sv.saveOf(from)) ? r.sv.left[from] : Bytes();   // (as it was left before)
                 sure(Key::Ok, false);
                 static Project back;
                 if (edited && from >= 0) {
                     if (!r.sv.hasLeft(from, r.sv.saveOf(from))) fail("the song left has no changes on its tape");
                     else {
                         load(Bytes(r.sv.left[from].begin() + 4, r.sv.left[from].end()), back, r.lib);
-                        if (fileOf(back, r.lib) != before) fail("the changes on its tape are not what was left: " + parts(fileOf(back, r.lib), before));
+                        // (one that came of the saved song does not go over the changes that were there: test_song_change.cpp has when)
+                        if (fileOf(back, r.lib) != before && r.sv.left[from] != tapeHad) fail("the changes on its tape are not what was left: " + parts(fileOf(back, r.lib), before));
                     }
                 }
                 load(was, back, r.lib);

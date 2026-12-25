@@ -7,7 +7,7 @@ next grains.
 
 | Message | Does | Values |
 |---|---|---|
-| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. During a take or an export, what plays stops first | 0–29 (slots 1–30); higher is ignored |
+| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs (as saved, and with your changes) a second one for the same slot brings the same again. During a take or an export, what plays stops first | 0–29 (slots 1–30); higher is ignored |
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
 | CC 85 | the first shared effect on or off (DELAY, unless you change it) | 0–63 off, 64–127 on |
 | CC 86 | the second shared effect on or off (REVERB, unless you change it) | 0–63 off, 64–127 on |

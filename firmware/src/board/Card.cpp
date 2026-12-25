@@ -1702,7 +1702,7 @@ struct SlotMark {
 struct WorkMark {
     char magic[4];
     int16_t slot, spare;   // (spare: a Starter's place in marks before every Starter had a row)
-    enum : uint32_t { Saved, Edited, Nudged } edited;   // (append-only) Nudged: app::WorkPlace::nudged. An older Folly reads it as edited
+    uint32_t bits;   // WorkPlace::bits
 };
 // In the same place of a song as it was left: the save of its slot that it was made from. One made from another is nobody's any more.
 struct LeftMark {
@@ -1711,7 +1711,7 @@ struct LeftMark {
 };
 static_assert(sizeof(LeftMark) == sizeof(WorkMark), "either one, before the mark");
 WorkMark workMark(const WorkPlace& at) {
-    return {{'W', 'O', 'R', 'K'}, at.slot, 0, !at.edited ? WorkMark::Saved : at.nudged ? WorkMark::Nudged : WorkMark::Edited};
+    return {{'W', 'O', 'R', 'K'}, at.slot, 0, at.bits()};
 }
 constexpr const char* kSlotExt[2] = {".DBP", ".BAK"};
 
@@ -1868,7 +1868,7 @@ bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& li
 }
 bool Card::begin(const Project& pj, const SampleLib& lib, int slot, const void* mark) {
     dropKeep();
-    if (!gKeepBytes || !mounted() || readOnly_ || !beginWrite()) return false;
+    if (!gKeepBytes || !mounted() || readOnly_ || (slot == kWorkSlot && !beginWrite())) return false;
     const uint32_t bytes = encodeProject(pj, gKeepBytes, kKeepBytes - (uint32_t)(sizeof(WorkMark) + sizeof(SlotMark)), &lib);
     if (bytes) starts(slot, bytes, mark);
     return bytes != 0;
@@ -1896,7 +1896,10 @@ app::Left Card::leftEnds(bool now) {
     if (now) dropLeft();
     return left_;
 }
-void Card::dropLeft() { while (leftGoes_ && keepSome() == Keep::More) {} }
+void Card::dropLeft() {
+    if (leftGoes_ && !checked_ && !beginWrite()) letGoKeep();
+    while (leftGoes_ && keepSome() == Keep::More) {}
+}
 bool Card::hasLeft(int slot, uint32_t save) {
     if (!mounted()) return false;
     if (!leftsRead_) {   // (the folder is read once: a card without any is not asked thirty times)
@@ -1935,6 +1938,10 @@ void Card::letGoKeep() {
 Card::Keep Card::keepSome() {
     if (gKeep.step == KeepJob::Idle) return Keep::Idle;
     if (gKeep.volume != gVolume || !mounted() || readOnly_) { letGoKeep(); return Keep::Failed; }
+    if (leftGoes_ && !checked_) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
+        if (!looked_) return Keep::More;
+        if (!beginWrite()) { letGoKeep(); return Keep::Failed; }
+    }
     bool ok = true;
     switch (gKeep.step) {
         case KeepJob::Slot: {   // which save it is of
@@ -2205,15 +2212,16 @@ bool Card::keepEarlierWork(int which) {
     }
     f_close(&gFile);
     if (!ok) return false;
-    WorkMark w = {{}, -1, 0, WorkMark::Edited};
+    WorkMark w = {{}, -1, 0, WorkPlace{-1, true}.bits()};
     if (work.marked && work.projectBytes > sizeof(w)) {
         bytes = work.projectBytes - (uint32_t)sizeof(w);
         memcpy(&w, gKeepBytes + bytes, sizeof(w));
     }
-    if (w.edited == WorkMark::Saved || w.edited == WorkMark::Nudged) return true;
+    const WorkPlace at = WorkPlace::of(w.slot, w.bits);
+    if (!at.edited || at.nudged) return true;
     app::SlotInfo a, b;
     int to = kLeftSlots + w.slot;
-    if (w.slot < 0 || w.slot >= kCardSlots || !slotInfo(w.slot, a) || !slotInfo(kWorkSlot, b) || strcmp(a.name, b.name) != 0) {   // (nor, if the row has another song)
+    if (w.slot < 0 || w.slot >= kCardSlots || !slotInfo(w.slot, a) || !slotInfo(kWorkSlot, b) || strcmp(a.name, b.name) != 0 || (at.apart && hasLeft(w.slot))) {   // (nor, if the row has another song, or other changes)
         for (to = 0; to < kCardSlots; ++to) {
             SlotFile f[2];   // count-ok: a slot's two files
             if (!lookBoth(to, f)) return false;
@@ -2249,7 +2257,7 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
             WorkMark w;
             ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
                  memcmp(w.magic, "WORK", 4) == 0;
-            if (ok) *at = {w.slot, w.edited != WorkMark::Saved};
+            if (ok) *at = WorkPlace::of(w.slot, w.bits);
             if (ok) workSeen_ = {f[which].generation, f[which].crc};
         }
         f_close(&gFile);

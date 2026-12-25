@@ -1765,8 +1765,8 @@ void Ui::startedOn(const WorkPlace& at) {
     undo_.beside.notes = 0;
     markSaved();
     keptMark_ = playMark_ = undo_.beside.mark;
-    keptSlot_ = undo_.beside.slot;
-    keptEdited_ = at.edited;
+    undo_.beside.apart = at.apart;
+    kept_ = {undo_.beside.slot, at.edited, at.apart, at.nudged};
     if (at.edited) markEdited();
     undo_.start();
     songCame();
@@ -1778,7 +1778,7 @@ void Ui::keepPlaying(uint32_t now) {
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
     if (mark == playMark_) return;
-    if (card_.keepPlaying(song, {(int16_t)undo_.beside.slot, mark != undo_.beside.mark, songs_.nudged(song)})) {
+    if (card_.keepPlaying(song, place(song, mark))) {
         playMark_ = mark;
         keptMark_ = ~mark;   // the files are changing under what the last stop kept: the next stop writes, whatever became of this
     }
@@ -1805,12 +1805,11 @@ void Ui::keepWork(uint32_t now) {
     songs_.knowsTape();
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
-    const bool is = mark != undo_.beside.mark;
-    if (mark == keptMark_ && undo_.beside.slot == keptSlot_ && is == keptEdited_) return;
-    if (card_.keepWork(song, {(int16_t)undo_.beside.slot, is, songs_.nudged(song)})) {
+    const WorkPlace at = place(song, mark);
+    if (mark == keptMark_ && at.slot == kept_.slot && at.bits() == kept_.bits()) return;
+    if (card_.keepWork(song, at)) {
         keptMark_ = playMark_ = mark;
-        keptSlot_ = undo_.beside.slot;
-        keptEdited_ = is;
+        kept_ = at;
         keepFailed_ = false;
     } else if (const Toast why = card_.cardProblem(); why != Toast::None && why != cardSaid_ && !keepFailed_) {
         keepFailed_ = true;
@@ -1872,6 +1871,7 @@ void Ui::saveSlot() {
     cardSlots_.refresh(i);
     undo_.beside.slot = i;
     undo_.beside.tape = cardSlots_.tape(i);
+    undo_.beside.apart = false;
     markSaved();
     undo_.saved(i);
     say(had ? Toast::OverwroteSlot : Toast::SavedToSlot, i + 1);

@@ -30,6 +30,7 @@ class SongHost {
     virtual void songTurnedBack() = 0;        // ... and that one was UNDO's or REDO's
     virtual void undoNow(bool again) = 0;
     virtual void copyName(const char* of, Str<16>& out) const = 0;   // that name, or with a number if a slot has it
+    virtual void keepAgain() = 0;             // the work on its way to the card may not have got there
 
    protected:
     ~SongHost() {}
@@ -39,7 +40,9 @@ class SongLoads {
    public:
     SongLoads(Panel& panel, SongHost& host);
 
-    void load();   // the slot the panel points at (Panel::slot_): now, or on a bar line if something plays
+    // The slot the panel points at (Panel::slot_): now, or on a bar line if something plays. `wire`: a Program Change asks, and one sent twice brings
+    // the same of a slot's two songs twice, where a press again brings the other.
+    void load(bool wire = false);
     void tick();   // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
     // UNDO or REDO of the change of song `t`, while playing and with the other song still beside this one: it is on its way back. False: not so.
@@ -47,8 +50,8 @@ class SongLoads {
     bool posted() const { return next_.posted; }   // one has its bar line
     void saysUnread(int slot);                     // why that slot could not be read
     // The song in memory goes for another. With changes no save holds, a song of a slot stays on the card beside that as it is (CardStore::keepLeft), and a tape
-    // of the firmware's own that the player wrote notes into takes the first free slot and is of that slot from then on. Any other is lost to all but UNDO.
-    // The screen says which, once the load has had its say.
+    // of the firmware's own that the player wrote notes into takes the first free slot and is of that slot from then on. Any other is lost to all but UNDO, and
+    // so is one that would go over the changes its tape has already (Beside::apart). The screen says which, once the load has had its say.
     void goes();
     bool nudged(const Project& song) const { return ofFirmware() && !wrote(song); }   // it is still the tape it came from, for all its knobs
     void knowsTape();   // ... which has to be known by then, while the card's room is free
@@ -60,6 +63,7 @@ class SongLoads {
     struct Next {
         bool on = false, posted = false;
         bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
+        bool wire = false;
         int16_t slot = 0;
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
@@ -70,13 +74,14 @@ class SongLoads {
     };
 
     bool besides() const;   // a load goes in beside the song that plays
-    void loadBeside(int slot);
+    void loadBeside(int slot, bool wire);
     int stepsLeft() const;
     void names(int slot, const char* name);                              // a song load, as UNDO calls it
     void says(Face face, bool fellBack, int missing, int reset, int lost);   // what a load says once it is in
-    Face faceOf(int slot);
+    Face faceOf(int slot, bool wire);
     const Project* reads(int slot, Face& face, int& missing);
-    void cameFrom(int slot);
+    void cameFrom(int slot, Face face);
+    int goesTo() const;   // the slot the song in memory may be left beside, kNoSlot: none
     void leaves(const Project& song, int slot);
     bool ofFirmware() const { return undo_.beside.slot < 0 && undo_.beside.slot != kNoSlot; }
     bool wrote(const Project& song) const { return ofFirmware() && notesMark(song) != undo_.beside.notes; }

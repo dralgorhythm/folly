@@ -249,7 +249,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int lockIdx() const { return ps.lockIdx; }
     // At start-up, before the first tick: the project in memory came from `at` (the work kept at the last stop, or the demo).
     void startedOn(const WorkPlace& at);
-    void keepAgain() { keptMark_ = ~keptMark_; keepDue_ = true; }   // what the last stop kept did not get to the card after all
+    void keepAgain() override { keptMark_ = ~keptMark_; keepDue_ = true; }   // what the last stop kept did not get to the card after all
     void cardNews(Toast why);   // no card, one that was pulled, one that cannot be read or written: at the start, or when it happens
     int slot() const { return slot_; }
     int nameCursor() const { return projectMode_.names() ? projectMode_.nameCursor() : -1; }   // PROJECTS: the place in the loaded song's name (-1: another row)
@@ -725,10 +725,14 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
     void keepWork(uint32_t now);
-    bool keepDue_ = false, keepFailed_ = false, keptEdited_ = false;
+    bool keepDue_ = false, keepFailed_ = false;
     Toast cardSaid_ = kNoToast;   // the last cardNews()
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
-    int keptSlot_ = kNoSlot;
+    WorkPlace kept_{kNoSlot};   // ... and its place then
+    WorkPlace place(const Project& song, uint32_t mark) const {
+        const bool is = mark != undo_.beside.mark;
+        return {undo_.beside.slot, is, undo_.beside.apart, is && songs_.nudged(song)};
+    }
     void keepPlaying(uint32_t now);
     uint32_t wireFrom_ = 0;   // the first of the changes over MIDI since the last keep
     uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there
