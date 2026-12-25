@@ -4,7 +4,6 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-#if DBOY_CREASE
 // CREASE's place. The sky, the sea, the house and the pines are the backdrop. The rock is a sheet worked out anew for each picture, a column at a time: what lies
 // `q` art pixels under the turf is pushed up by how far that column is folded, less the deeper it lies, and how steeply it then slopes is how light it is.
 namespace gfx::scenes {
@@ -270,4 +269,3 @@ void foldCliff(Canvas& cv, uint32_t lane, bool opened, float dtMs, const Crease&
 }
 
 }  // namespace gfx::scenes
-#endif

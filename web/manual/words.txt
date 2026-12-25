@@ -176,6 +176,26 @@ SHORE: How long that takes, in time with the song.
 WIDTH: How far the left and the right are apart.
 KEEP LOW: Keeps the low end where it was, so a kick stays on the beat.
 
+[FX LAMP]
+WET: How much of it you hear, against the sound as it came in.
+SPEED: How fast the lamp turns. All the way left it stands still.
+WEIGHT: How long it takes to reach a new SPEED. Heavy to the right.
+BEND: How far the pitch rises as the beam comes and falls as it goes.
+DEPTH: How much louder and brighter it is when it points at you.
+WIDTH: How far the left and the right ear stand apart.
+DRIVE: How hot the lamp runs, from clean to growling.
+LOW TURN: How much the low end turns with it. Left, a bass stands still.
+
+[FX CREASE]
+WET: How much of it you hear, against the sound as it came in.
+FOLD: How many times the sound is folded over.
+UNFOLD: Right, every note lands folded and smooths out. Left, it starts smooth and folds up. In the middle the folds stand.
+TIME: How long a note takes to do it.
+LEAN: Folds one side more than the other, so it sounds hollow or full.
+EDGE: How sharp the creases are.
+KEEP LOW: Keeps the low end unfolded, so a bass stays firm.
+TONE: How bright the folds are.
+
 [MIX CHORUS]
 CHORUS: How much of the lane goes into it.
 RATE: How fast the copies drift, from one slow sweep in ten seconds to a flutter.

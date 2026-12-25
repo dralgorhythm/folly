@@ -16,10 +16,12 @@ fxdelay 9a23ac6e
 fxdelay_cast 403e3c23
 fxreverb c218bd0c
 fxreverb_cast 66632e3b
+foldcliff a617e001
 grain a08d29ac
 grain_cast 60904708
 iceship 5d15270a
 iceship_cast b4ddf653
+lamproom 27451a44
 lavender 4b29f032
 lavender_cast a852ef1b
 loom d9a29fec

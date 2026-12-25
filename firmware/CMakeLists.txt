@@ -272,15 +272,6 @@ if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
-# Two more effects a lane can hold (fx/lane/Lamp.cpp, Crease.cpp; #1612), each on its own: they wait for a card to prove their room (#1176).
-option(DBOY_LAMP "LAMP, a lane effect: a speaker that turns, in a lighthouse (staged: not timed on the board, docs/board_checks/lamp.md)" OFF)
-if(DBOY_LAMP)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_LAMP=1)
-endif()
-option(DBOY_CREASE "CREASE, a lane effect: a wavefolder that moves with every note (staged: not timed on the board, docs/board_checks/crease.md)" OFF)
-if(DBOY_CREASE)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CREASE=1)
-endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
 option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's" ON)

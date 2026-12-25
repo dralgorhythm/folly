@@ -21,6 +21,7 @@ std::map<std::string, int> seen;
 bool allowed(const std::string& page, const gfx::TextFit::Found& f) {
     if (f.what == "cut") return true;                                                               // a name longer than its place; the pages' own words: text_cuts.txt
     if (f.what == "outside" && page == "DECK") return f.at.x0 < 0 || f.at.x1 > gfx::kWidth;           // the song's roll runs off both sides of the glass
+    if (f.what == "tight" && page == "WORLD") return f.text.size() == 1 && isdigit((unsigned char)f.text[0]);   // RINGING's mark on its way down to the next row of bells
     if (f.what == "beside" && page == "STEP") return f.text.find('_') != std::string::npos;          // the tracker's rows are 20 px, and "C_1" goes below its line
     if ((f.what == "covered" || f.what == "struck") && page == "SOURCE") return f.text.size() == 1 && isdigit((unsigned char)f.text[0]);   // the bell numbers on RINGING's card, scenery behind the lane's pass
     return false;

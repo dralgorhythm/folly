@@ -278,7 +278,9 @@
   "STUTTER",
   "RESONATOR",
   "BAD LINE",
-  "ICE"
+  "ICE",
+  "LAMP",
+  "CREASE"
 ],
 "models": {
   "DELAY": [["DIGITAL", "SMEAR"], ["PINGPONG", "CROSS"], ["TAPE", "AGE"], ["LORES", "CRUSH"], ["REVERSE", "SWELL"], ["PITCH", "INTERVAL"]],

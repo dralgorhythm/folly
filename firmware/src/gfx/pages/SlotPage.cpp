@@ -162,7 +162,6 @@ void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
 
 constexpr uint32_t kLookMs = 1500;   // a knob that turns while nothing sounds is shown for so long, and then the place comes to rest
 
-#if DBOY_LAMP
 void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kSpeed = 2, kWeight = 3, kBend = 4, kDepth = 5, kWidthOf = 6, kDrive = 7, kLow = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const int lane = ui.part();
@@ -180,9 +179,7 @@ void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     const Heard heard = hear(ui, f, 0x4b00u, lane);
     scenes::lampRoom(cv, views::backdropOf(core::unit::Forge + kCast), heard.opened(), heard.dtMs(), s, f.moves);
 }
-#endif
 
-#if DBOY_CREASE
 void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kModel = 1, kFold = 2, kUnfold = 3, kTime = 4, kLean = 5, kEdge = 6, kKeepLow = 7, kTone = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const int lane = ui.part();
@@ -204,7 +201,6 @@ void creaseCliff(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     const Heard heard = hear(ui, f, 0x4d00u, lane);
     scenes::foldCliff(cv, kPartHex[lane], heard.opened(), heard.dtMs(), s, f.moves);
 }
-#endif
 
 void lake(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_DELAY, v); }
 void fjord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) { drawLanePlace(cv, ui, f, SLOT_REVERB, v); }
@@ -223,12 +219,8 @@ constexpr EffectPlace kPlaces[] = {
     {core::unit::LaneResonator, core::unit::Sill, resonatorSill},
     {core::unit::LaneBadLine, core::unit::Wharf, badLineWharf},
     {core::unit::LaneIce, core::unit::IceShip, iceSea},
-#if DBOY_LAMP
     {core::unit::LaneLamp, core::unit::LampRoom, lampRoom},
-#endif
-#if DBOY_CREASE
     {core::unit::LaneCrease, core::unit::FoldCliff, creaseCliff},
-#endif
 };
 const EffectPlace* placeOf(const Ui& ui) {
     const fx::lane::EffectDesc* const d = ui.slotPages().onShow();

@@ -85,7 +85,7 @@ inline const gfx::BackdropShelf& testBackdrops() {
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS}, {"bow", DBOY_BOW},
-        {"switchyard", DBOY_RIDE}, {"lamproom", DBOY_LAMP, false}, {"foldcliff", DBOY_CREASE, false}, {"house", DBOY_HOUSE, false},
+        {"switchyard", DBOY_RIDE}, {"house", DBOY_HOUSE, false},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -533,6 +533,8 @@ inline const ScreenStateList& screenStates() {
         {"fx_resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.sv.levelNow = 0.2f; r.key(Key::ModK); }},
         {"fx_bad_line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }},
         {"fx_ice", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); r.key(Key::ModK); }},
+        {"fx_lamp", [](Rig& r) { r.holds(0, 0, core::unit::LaneLamp); r.sv.sweepNow = 0.12f; r.key(Key::ModK); }},
+        {"fx_crease", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrease); r.sv.levelNow = 0.35f; r.key(Key::ModK); }},
         {"fx_comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }},
         {"fx_choosing", [](Rig& r) { r.key(Key::ModK); r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.sv.now += 1000; r.ui->tick(); }},   // an empty place, EFFECT turned once
         {"fx_preset", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Spare); r.ui->turn(2, 1); }},

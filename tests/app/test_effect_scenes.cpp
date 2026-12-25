@@ -348,7 +348,7 @@ int main() {
     {
         scenes::Crease c;
         c.now = 0.8f;
-        Place p("foldcliff", 11, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::foldCliff(cv, 0xd85c70, h.opened(), h.dtMs(), c, m); }, true);
+        Place p("foldcliff", 11, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::foldCliff(cv, 0xd85c70, h.opened(), h.dtMs(), c, m); });
         turnAll(p, {{"FOLD", &c.folds, 1.0f, 8.0f}, {"LEAN", &c.lean, -1.0f, 1.0f}, {"EDGE", &c.edge, 0.0f, 1.0f}, {"CREASE-KEEP LOW", &c.keepLow, 0.0f, 1.0f}, {"CREASE-TONE", &c.tone, 1.0f, 0.0f},
                     {"CREASE-WET", &c.wet, 0.0f, 1.0f}, {"HALF", &c.half, 0.0f, 1.0f}, {"how folded it is", &c.now, 0.0f, 1.0f}});
         CHECK(p.used < 8u * 1024u, "CREASE leaves the page's own things %zu B of the list", sizeof arena - p.used);
@@ -357,7 +357,7 @@ int main() {
         scenes::Lamp c;
         c.sweep = 0.12f;
         const Place smithy("forge_cast", 0, nullptr);
-        Place p("lamproom", 12, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lampRoom(cv, &smithy.still, h.opened(), h.dtMs(), c, m); }, true);
+        Place p("lamproom", 12, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lampRoom(cv, &smithy.still, h.opened(), h.dtMs(), c, m); });
         turnAll(p, {{"WEIGHT", &c.weight, 0.0f, 1.0f}, {"LAMP-BEND", &c.bend, 0.0f, 1.0f}, {"DEPTH", &c.depth, 0.0f, 1.0f}, {"LAMP-WIDTH", &c.width, 0.0f, 1.0f}, {"LAMP-DRIVE", &c.drive, 0.0f, 1.0f},
                     {"LOW TURN", &c.low, 0.0f, 1.0f}, {"LAMP-WET", &c.wet, 0.0f, 1.0f}, {"the lens", &c.sweep, 0.0f, 0.98f}});
         // The sound's sweep stands while the lane sleeps, and is then where it would have been: the lens turns in every picture, and never by a leap

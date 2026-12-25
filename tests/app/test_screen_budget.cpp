@@ -125,6 +125,8 @@ const std::vector<View>& budgetViews() {
         {"FX resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.3f * expf(-(float)(f % 15) * 33.0f / 150.0f); }},
         {"FX bad line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }, nullptr},
         {"FX ice", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); r.key(Key::ModK); }, nullptr},
+        {"FX lamp", [](Rig& r) { r.holds(0, 0, core::unit::LaneLamp); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.sweepNow = fmodf((float)f * 33.0f / 1000.0f * 1.2f, 1.0f); }},
+        {"FX crease", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrease); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.45f * expf(-(float)(f % 15) * 33.0f / 260.0f); }},
         {"FX comb", [](Rig& r) { r.holds(0, 0, core::unit::LaneChorus); r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = 2; r.key(Key::ModK); }, nullptr},
         {"FX empty", [](Rig& r) { r.key(Key::ModK); }, nullptr},
         // HARMONY: eight ninth chords a bar each, so a bar line moves the panel, the pad and the keys at once

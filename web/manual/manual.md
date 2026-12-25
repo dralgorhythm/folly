@@ -519,6 +519,8 @@ To turn a knob for several lanes together, hold their lane keys. The page stays 
 {{knobs:FX/RESONATOR}}
 {{knobs:FX/BAD LINE}}
 {{knobs:FX/ICE}}
+{{knobs:FX/LAMP}}
+{{knobs:FX/CREASE}}
 
 ### Make an effect move
 An effect's knobs go wherever a sound's knobs go. Set a delay's `WET` to nothing, lock it higher on one step, and one snare gets the echo while the rest stay dry ({{ref:step}}). Turn one while you record the song, and the turn is kept ({{ref:song}}). Teach it to a controller ({{ref:midi}}).
@@ -527,7 +529,7 @@ Movers reach them too ({{ref:movers}}): `WET` on every effect, and the knobs tha
 
 `STUTTER` keeps time with the song: at the end of every bar, or of every four, it catches the lane and says the same bit again and again. A lane that is silent just then gets its last hit back. Lock its `WET` on a step to choose the moment yourself.
 
-`CHORUS` has a third `MODEL`, `COMB`: whatever plays rings at one note, in the song's key. Turn `NOTE` while drums play and they sing. `BAD LINE` drops pieces of the sound like a phone in a tunnel, and `ICE` sends each hit across a frozen lake, the high notes first.
+`CHORUS` has a third `MODEL`, `COMB`: whatever plays rings at one note, in the song's key. Turn `NOTE` while drums play and they sing. `BAD LINE` drops pieces of the sound like a phone in a tunnel, and `ICE` sends each hit across a frozen lake, the high notes first. `LAMP` is a speaker that turns, like the light in a lighthouse: turn `SPEED` and it takes its time to get there. `CREASE` folds the sound like paper, and every note opens the fold or closes it.
 
 The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL`, and what it sends to the two shared effects has gone through them first.
 
