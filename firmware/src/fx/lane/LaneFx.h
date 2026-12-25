@@ -9,9 +9,9 @@
 //
 // A lane keeps its effects in fixed records and the order beside them: a record's step locks and movers stay with their effect when it changes place.
 //
-// EffectDesc, Song and Place grow at the end only: a member is added last, with a default that means "as before", and none is moved, retyped or
-// removed (docs/ARCHITECTURE.md, "Adding instead of changing"), so an effect written today compiles tomorrow. The classes at the end of this
-// file (Unit, LaneFxPool, LaneChain) are the host: no effect names them.
+// Every struct here that an effect fills or is handed grows at the end only: a member is added last, with a default that means "as before", and
+// none is moved, retyped or removed (docs/ARCHITECTURE.md, "Adding instead of changing"), so an effect written today compiles tomorrow. The classes at
+// the end of this file (Unit, LaneFxPool, LaneChain) are the host: no effect names them.
 //
 // Contract notes. Ids are new ones, not the shared effects' (core/Id.h FxDelay ...): a ParamId is {unit, value} and a
 // lane's DELAY has a value list of its own. The chain is stereo in and out, because a lane is (PRISM, a stereo sample); a line is mono, so at
@@ -89,7 +89,8 @@ struct EffectDesc {
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter: a model of the board says whether it is right (tests/qemu/lane_costs.cpp), until a card has timed it (#1239)
     const Preset*   presets; uint8_t nPresets;
 
-    // PROVISIONAL: AMP is the one effect that borrows, and the lending (fx::FxAmp, LaneFxPool) is the host's own arrangement, which a second may still change
+    // PROVISIONAL, the next four (usesAmp, lite, liteCost, turn): AMP is the one effect that has them. The lending (fx::FxAmp, LaneFxPool) is the host's own
+    // arrangement, and `turn` is shaped by what AMP needed: a second effect may still change them
     bool  usesAmp = false;                     // its `line` is one of the amps the pool has to lend (LaneFxPool::setAmps); while none is free the lane plays without it
     // A cheaper way to sound nearly the same, for the governor, which takes it before it takes the effect. nullptr: it has none
     void  (*lite)(void* state, bool on) = nullptr;

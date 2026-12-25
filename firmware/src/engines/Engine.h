@@ -2,8 +2,9 @@
 #define __ENGINES_ENGINE_H
 
 // C3, the engine unit. Frozen since its second engine (DRUM, then METAL). A change to this header goes through the architecture reviewer, and
-// an engine that does not fit it says so in its pull request rather than bending it. EngineDesc, HitCtx and ModIn grow at the end only: a member
-// is added last, with a default that means "as before", and none is moved, retyped or removed (docs/ARCHITECTURE.md, "Adding instead of changing"),
+// an engine that does not fit it says so in its pull request rather than bending it. Every struct here that an engine fills or is handed (and
+// core/ParamDef.h's) grows at the end only: a member is added last, with a default that means "as before", and none is moved, retyped or removed
+// (docs/ARCHITECTURE.md, "Adding instead of changing"),
 // so an engine written today compiles tomorrow. How the header came to this shape is in git's history of this file.
 //
 // An engine is a table row plus one .cpp. It never allocates, never touches SD, and sees no sample offsets: the host splits a block at event
@@ -50,8 +51,8 @@ struct ListenPoint {
 struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
 // bend: octaves, signed, 0 at rest: the MIDI wheel's (audio/Instrument.cpp scales it) and what moves the lane's PITCH, added up by the host. An
 // engine with kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
-// t: the lane's sample clock at this segment's start. An engine with lane-wide state that moves with time (CATHODE's free-running LFO) advances
-// it by t minus the t it last saw, so a lane rendered once per distinct patch in one segment moves it once.
+// t: the lane's sample clock at this segment's start, for what moves with time across a lane's notes. PRISM's LFO FREE sets a new note's
+// phase from it, so every note of the lane is on one wave, however many patches the lane is rendered with in a segment.
 // samples: the sample library, for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is the sampler's own and not part of this
 // contract; GRAIN is the one engine that reads it, and a second may still change what an engine is handed here.
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
@@ -119,7 +120,7 @@ struct EngineDesc {
     // inside that window on every preset. Read only when a voice must be taken or the governor ends quiet tails (audio/VoicePool.h), never
     // per sample. A row that leaves it out is null: unknown, which the host takes as 1.
     float (*level  )(const void* voice);
-    PresetRows presets = {};                    // presetRows(kPresets). Last member: a row that leaves it out has none. Never read in the audio interrupt
+    PresetRows presets = {};                    // presetRows(kPresets). A row that leaves it out has none. Never read in the audio interrupt
 };
 
 static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");

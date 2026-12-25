@@ -1,6 +1,6 @@
 // C2: the world contract. Frozen, but for RIDE and HANDS below: one World answers those so far, and they are marked provisional.
-// WorldDesc, WorldIn and FaceIn grow at the end only: a member is added last, with a default, and none is moved, retyped or removed
-// (docs/ARCHITECTURE.md, "Adding instead of changing"), so a World written today compiles tomorrow.
+// Every struct here that a World fills or is handed grows at the end only: a member is added last, with a default, and none is moved,
+// retyped or removed (docs/ARCHITECTURE.md, "Adding instead of changing"), so a World written today compiles tomorrow.
 //
 // A world is a small integer simulation that proposes hits on up to cap::kWorldChannels channels and
 // publishes cap::kReadings readings. It is a descriptor row plus one .cpp (the kernel, float-poisoned)
@@ -85,7 +85,7 @@ struct WorldHit {
     uint8_t rank;      // 0 .. cap::kRanks-1
 };
 
-// The lane keys a hand holds. A change of them counts from a step line: the next, or the one just gone when it is hardly over (the host says which).
+// The lane keys a hand holds (HANDS: provisional). A change of them counts from a step line: the next, or the one just gone when it is hardly over (the host says which).
 struct Hand {
     static constexpr int  kKeys = 8;         // the lane keys that can be held
     static constexpr Tick kHeld = ~(Tick)0;
@@ -104,8 +104,8 @@ struct WorldIn {
     const WorldHit* heard;      // the input bus: this tick's hits of the followed lane, in world time (null if none)
     uint8_t         nHeard;
     bool            shyMischief = false;   // MISCHIEF as it was before 2026-12-22, for a song saved then: a world that made its own bolder keeps the old one (C2, additive)
-    const Hand*     hand = nullptr;        // what is held on its page, null: nothing
-    uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each (tick() alone is told)
+    const Hand*     hand = nullptr;        // what is held on its page, null: nothing (HANDS: provisional)
+    uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each (tick() alone is told; HANDS: provisional)
 };
 
 struct WorldOut {
@@ -136,10 +136,10 @@ struct FaceIn {
     const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
     uint32_t       hears;                     // the colour of the lane it hears, 0: none
     uint16_t       rest = 0;                  // stopped: the ticks the song would have run since, up to two seconds of them; 0 while it plays. The state is as STOP left it (no slot ticks while stopped): a scene adds this to its ages, and so comes to rest
-    uint8_t        loud = 0;                  // how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
+    uint8_t        loud = 0;                  // (RIDE: provisional) how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
     Tick           now = 0;                   // the last tick in the state copy
-    const Hand*    hand = nullptr;            // WorldIn::hand
+    const Hand*    hand = nullptr;            // WorldIn::hand (HANDS: provisional)
 };
 constexpr uint8_t kNoChannel = 0xFF;
 constexpr int kRestTicks = kTicksPerBeat;    // a scene is still when `rest` is this long: Ui.cpp holds that the slowest tempo reaches it
