@@ -123,7 +123,7 @@ static void drawSounds(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (int k = 0; k < kSounds; ++k)
         if (!samplerOf(ui.project(), k) && ui.browseOn(k, id)) { s.tag.add(s.tag.empty() ? "ON L" : " L").num(k + 1); s.on = true; }
     const bool trying = ui.trying() == here && !ui.browseOn(here, id);
-    drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, (s.on || trying) && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
+    drawDisc(cv, kDiscX, kY + kW / 2, kDiscR, s.col, s.on || trying ? f.tp.through(cap::kStepsPerBar) : 0.0f);
     drawSleeve(cv, kX, kY, kW, s, 255);
     if (trying) sleeveTag(cv, kX + kW + 8, kY - 2, GLYPH_OK " KEEPS IT", kAmber);   // on trial: it goes home unless it is kept
     else if (s.on) sleeveTag(cv, kX + kW + 8, kY - 2, s.tag.c_str(), kGood);
@@ -193,7 +193,7 @@ void drawBrowse(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     Sleeve s;
     if (n > 0 && sleeveOf(sel, s)) {
-        drawDisc(cv, kDiscX, kBigY + kBig / 2, kDiscR, s.col, s.on && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
+        drawDisc(cv, kDiscX, kBigY + kBig / 2, kDiscR, s.col, s.on ? f.tp.through(cap::kStepsPerBar) : 0.0f);
         drawSleeve(cv, kBigX, kBigY, kBig, s, 255);
         nameUnder(cv, s, kWidth / 2, 304, kWidth - 2 * kBigX + 200);
         if (!s.tag.empty()) sleeveTag(cv, kBigX + kBig + 8, kBigY - 2, s.tag.c_str(), s.on ? kGood : acc);

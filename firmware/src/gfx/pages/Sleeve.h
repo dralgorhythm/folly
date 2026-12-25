@@ -22,7 +22,7 @@ struct Sleeve {
 };
 uint32_t roleColour(int role);
 void drawSleeve(Canvas& cv, int x, int y, int w, const Sleeve& s, int dim);
-void drawDisc(Canvas& cv, int cx, int cy, int r, uint32_t col, int turn);
+void drawDisc(Canvas& cv, int cx, int cy, int r, uint32_t col, float turn);
 
 }  // namespace gfx::page
 

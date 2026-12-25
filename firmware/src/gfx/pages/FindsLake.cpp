@@ -140,7 +140,7 @@ void there(const Thing& a) {
 
 }  // namespace
 
-const FindScene kFindsLake = {core::unit::FindsLake, kLooks, kBackToFront, 0x1a2046, 0x2e3866, 84, 92, seen, gone, around, there};
+const FindScene kFindsLake = {core::unit::FindsLake, kLooks, kBackToFront, 0x1a2046, 0x2e3866, 84, 92, seen, gone, around, there, {{85, 105, 7}, {110, 108, 6}, {140, 104, 8}, {170, 110, 7}, {195, 106, 6}}};
 
 }  // namespace gfx::page
 #endif
