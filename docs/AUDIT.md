@@ -54,7 +54,7 @@ One cause is one finding, however many symptoms it has. About 15 findings; small
 | **2** | Helps | Rewards a first touch | Can be saved and played again the same |
 | **3** | You'd choose it for the sound or feel | You keep playing with it | Builds into a longer piece |
 
-Then answer in one line: are the three in balance, and which is weakest? Scores are judgement; what needs an ear is Jordan's.
+Then answer in one line: are the three in balance, and which is weakest? Scores are judgement; what needs an ear is the owner's.
 
 ## Prevention: every report ends with it
 

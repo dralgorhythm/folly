@@ -254,6 +254,10 @@ With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is s
 
 > About Aftershock: It makes no sound without a lane to listen to. When you choose it, it starts on the first lane that plays; {{knob:WORLD/HEARS}} moves it to another.
 
+> About Switchyard: It has no hits of its own. When you choose it, every drum lane gets on, and plays its own steps in the order the trams stand. `ABOARD`, the last knob, takes the lane you are on off the trams, or puts it back.
+
+> The doors: While the song plays and Switchyard's page is open, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. Hold {{key:SHIFT}}, and the ten keys are lanes again.
+
 ## energy | Energy and FILL
 
 Every hit in Folly has a rank, from the ones that hold the beat up to the ones that only decorate it. **Energy** decides how many ranks you hear. {{knob:HOME/ENERGY}} sets where the Ground rests: `BREAK`, `GROUND`, `LIFT` or `PEAK`. At `PEAK` your steps and phrases also play harder.

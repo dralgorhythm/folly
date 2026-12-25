@@ -6,7 +6,6 @@
 // A lit lamp over a door: this tram is home. The depot is the backdrop, the trams, their letters and the lights its cast sheet (tools/art/switchyard.py).
 #include "worlds/Switchyard.h"
 
-#if DBOY_RIDE
 #include <math.h>
 
 #include "gfx/Canvas.h"
@@ -179,4 +178,3 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
 
 }   // namespace switchyard
 }   // namespace worlds
-#endif

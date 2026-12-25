@@ -16,7 +16,7 @@ namespace app {
 // Three bars opens CHOOSE over the scene (B10): the top knobs become WORLD, PRESET, SEED and HEARS (and QUANTIZE its GRID), so a world is picked by looking at it. An
 // empty slot is always choosing. Three bars again closes it, and gives the world to the selected lane if no lane plays it yet. All that the top knobs
 // change from one opening to the next is one step of UNDO (visit), and each world passed on the way keeps the settings it was left with (app/Picker.h).
-// A world that lanes ride (World.h `ride`; staged, DBOY_RIDE) plays no hits: the lanes keep their own and read them in its order. So CHANNEL's place is ABOARD, the selected
+// A world that lanes ride (World.h `ride`) plays no hits: the lanes keep their own and read them in its order. So CHANNEL's place is ABOARD, the selected
 // lane on or off; three bars puts the drums on, if nobody rides yet; CYCLE goes by whole rounds of its order; and QUANTIZE has nothing to do, and says so.
 class WorldMode final : public ModeController {
    public:
@@ -42,9 +42,7 @@ class WorldMode final : public ModeController {
     Choices choices() const;        // the names to choose from: of the worlds, or of the presets, whichever knob turned last
     const char* choiceName(int i) const;
     int gives() const;              // the lane three bars gives this world to, or -1: a lane plays it already, or there is no world, or one that lanes ride
-#if DBOY_RIDE
     int boards() const;             // how many lanes three bars puts on a world that lanes ride: 0 when one is on it
-#endif
 
     void level(bool on);            // the choosing knobs shown, or put away: what was only looked at changes nothing (app/KeyFeel.h)
 
@@ -59,10 +57,8 @@ class WorldMode final : public ModeController {
     Presets presets() const;
     int hearable(int from, int dir) const;   // the next lane from `from` this slot may hear, or -1
     void done();
-#if DBOY_RIDE
     uint32_t boarding() const;      // ... and which
     bool rides() const;             // the slot holds a world that lanes ride
-#endif
 
     Panel& p_;
     static constexpr int kMostWorlds = 30;   // count-ok: the registry's, with room (WorldMode.cpp holds it)

@@ -308,9 +308,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.repLeft = d ? 1 : tp_.repLeft;
     f.tp.shownStep = tp_.shownStep;
     f.tp.shownPass = tp_.shownPass;
-#if DBOY_RIDE
     f.tp.rideAway = tp_.rideAway;
-#endif
     f.tp.groundSteps = (uint16_t)(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar);
     f.tp.gstep = tp_.gstep;
     f.tp.chordBar = tp_.chordBar;
@@ -394,7 +392,6 @@ int Ui::glowStep(int lane) const {
     return at && age < (uint32_t)(kGlowSteps * kGlowMs) ? kGlowSteps - (int)age / kGlowMs : 0;
 }
 
-#if DBOY_RIDE
 int Ui::handsOn() const {
     if (ps.mode != Mode::World || !tp_.playing) return -1;
     const int s = worldMode_.slot();
@@ -427,7 +424,6 @@ uint8_t Ui::worldLoud(int slot) const {
         if (const uint32_t at = tp_.hitAtMs[li]; at && rideOf(pattern().lanes[li]) == slot + 1 && clock_.nowMs() - at < since) since = clock_.nowMs() - at;
     return (uint8_t)((kLoudMs - since) * 255 / kLoudMs);
 }
-#endif
 
 uint32_t Ui::glowSteps() const {
     uint32_t all = 0;
@@ -2796,13 +2792,11 @@ void Ui::layerDown(int i) {
     if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's HAND on screen: the hand's cards, after every held key
     if (onChords() && i < kLanes) { chordKey(i); return; }   // HARMONY on screen: its chords, with nothing held
     if (findsKey(i)) return;
-#if DBOY_RIDE
     if (ps.mode == Mode::World && !ps.shift && i < kLanes) {   // a World that has the lane keys has them while it plays; stopped they pick lanes, and those still down at PLAY are its from there
         handKeys();
         pageKeys_ |= (uint16_t)(1u << i);
         if (handSlot_ >= 0) { handPush(i, false); return; }
     }
-#endif
     if (tracker()) { stepMode_.layerDown(i); return; }
 #if DBOY_HOUSE
     if (stepMode_.house()) {
@@ -2833,12 +2827,10 @@ void Ui::layerUp(int i) {
         h.up = true;
         tp_.live.push(h);
     }
-#if DBOY_RIDE
     if (pageKeys_ >> i & 1) {
         pageKeys_ &= (uint16_t)~(1u << i);
         if (handSlot_ >= 0) handPush(i, true);
     }
-#endif
     if (showTook(kShowLanes + i, false)) return;
     if (lanesHeld_ >> i & 1) {
         lanesHeld_ &= (uint16_t)~(1u << i);
@@ -3056,9 +3048,7 @@ void Ui::tick() {
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     worldMode_.settle();
-#if DBOY_RIDE
     handKeys();
-#endif
     slotPages_.tick();
 #if DBOY_HOUSE
     stepMode_.follow();

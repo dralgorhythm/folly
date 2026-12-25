@@ -18,6 +18,8 @@ Turning SENS or GRID cuts the sample again, a moment after the knob stops. UNDO 
 
 **MIDI.** On a sliced lane alone on its channel the keys play the slices from the lane's note up. Lanes sharing a channel, as the drum lanes do on 10 by default, have one note each, so that lane plays its first slice: give it a channel of its own.
 
+Aboard SWITCHYARD (WORLD) a SYNC loop goes where the trams go, a line at a time. It may start part-way into a slice, with a 2 ms fade, plays a turned tram backwards, and answers a held door in pieces of CUT. With every tram at home it is the loop off the trams, sample for sample.
+
 With PLAY on LOOP a STEP slice loops inside itself, with the LOOP page's fade (docs/LOOPS.md); SYNC slices play once.
 
 A lane's slices cut each other, so a chopped loop is one voice. Notes of a chord start together and all sound.
