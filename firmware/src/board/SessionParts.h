@@ -25,6 +25,13 @@ class PartTour {
     // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence.
     // Random: hands at random (board/RandomHands.h), a minute a part. Part n has the seed `first` + n in its name, and plays on in the song the one before left.
     explicit PartTour(Kind k, int first = 0) : kind_(k), first_(first) {}
+    void begin(Kind k, int first = 0) {   // from the start, in place
+        kind_ = k;
+        first_ = first;
+        at_ = -1;
+        ended_ = true;
+        started_ = false;
+    }
     static int count(Kind k);
 
     // Once a pass of the main loop. True when a part has just ended: name() says which one, until the next pass.
@@ -40,7 +47,7 @@ class PartTour {
     bool random(app::Ui& ui, app::Transport& tp, uint32_t now);
     Kind kind_;
     int first_ = 0;
-    RandomHands hands_{0};
+    RandomHands hands_;
     char name_[12] = {};
     int at_ = -1;
     bool ended_ = true, started_ = false;
