@@ -113,7 +113,6 @@ void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from,
     const int len = progLength(p);
     const uint32_t pos = from ? from->pos + (uint32_t)((at - from->at) / (core::Tick)cap::kTicksPerStep) : startPos;
     const int bar = (int)(pos / cap::kStepsPerBar);
-    if (from == &chord_ && chord_.pscale != pj_.scale) dealTones(chord_);   // (its bass, for a chord that holds it: BASS HOLD)
     int slot;
     core::Tick start;
     if (p.advance == ADV_WORLD) {
@@ -141,6 +140,7 @@ void Harmony::deal(HeardChord& c, int gi, core::Tick at, const HeardChord* from,
     c.pos = pos;
     c.ground = (uint8_t)gi;
     c.slot = (uint8_t)slot;
+    if (p.own[slot].bass == kBassHold && from == &chord_ && chord_.pscale != pj_.scale) dealTones(chord_);   // (BASS HOLD: the bass under the chord before)
     own(c, p, slot, from);
     c.pscale = 0xff;   // (its tones: on the first note that needs them, chordAt)
     c.serial = nextSerial();

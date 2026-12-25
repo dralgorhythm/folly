@@ -410,22 +410,35 @@ inline int progSteps(const Progression& p) {
     for (int i = 0, len = progLength(p); i < len; ++i) n += slotSteps(p, i);
     return n;
 }
-// (a chord is a beat at least and a push two steps at most, so pushed changes keep their order)
-inline int slotPush(const Progression& p, int i) { return progLength(p) < 2 ? 0 : p.own[i].push; }
 struct ChordSpot { uint8_t slot; uint16_t into, left; };   // `into` steps since its change, `left` until the next
-// The chord sounding `pos` steps into the progression (it comes round)
+// The chord sounding `pos` steps into the progression (it comes round). A chord is a beat at least and a push two steps at most, so pushed
+// changes keep their order. (One pass for the lengths, one for the place: the sequencer asks on every bar line.)
 inline ChordSpot chordSpot(const Progression& p, uint32_t pos) {
-    const int len = progLength(p), total = progSteps(p), at = (int)(pos % (uint32_t)total);
-    int slot = -1, start = 0, next = -1, line = 0;
+    const int len = progLength(p), bar = (p.rate > 0 ? p.rate : 1) * cap::kStepsPerBar;
+    int16_t line[cap::kChordSlots + 1];   // where each chord's line is, and the round's end
+    int total = 0;
+    bool plain = true;   // every chord the Ground's RATE long and on its line
     for (int i = 0; i < len; ++i) {
-        const int c = line - slotPush(p, i);
-        if (c <= at) { slot = i; start = c; }
-        else if (next < 0) next = c;
-        line += slotSteps(p, i);
+        const ChordOwn& o = p.own[i];
+        line[i] = (int16_t)total;
+        total += o.beats ? o.beats * cap::kStepsPerBeat : bar;
+        plain = plain && !o.beats && !o.push;
     }
-    const int first = -slotPush(p, 0) + total;   // the first chord's change, next round
-    if (slot < 0) { slot = len - 1; start = total - slotSteps(p, slot) - slotPush(p, slot) - total; }   // (the first is late: the last one, still)
-    if (first <= at) { slot = 0; start = first; next = len > 1 ? total + slotSteps(p, 0) - slotPush(p, 1) : first + total; }   // (the first is early)
+    line[len] = (int16_t)total;
+    const int at = (int)(pos % (uint32_t)total);
+    if (plain || len < 2) {
+        const int slot = plain ? at / bar : 0;
+        return {(uint8_t)slot, (uint16_t)(at - line[slot]), (uint16_t)(line[slot + 1] - at)};
+    }
+    int slot = -1, start = 0, next = -1;
+    for (int i = 0; i < len; ++i) {
+        const int c = line[i] - p.own[i].push;
+        if (c <= at) { slot = i; start = c; }
+        else { next = c; break; }
+    }
+    const int first = total - p.own[0].push;   // the first chord's change, next round
+    if (slot < 0) { slot = len - 1; start = line[slot] - p.own[slot].push - total; }   // (the first is late: the last one, still)
+    if (first <= at) { slot = 0; start = first; next = total + line[1] - p.own[1].push; }   // (the first is early)
     else if (next < 0) next = first;
     return {(uint8_t)slot, (uint16_t)(at - start), (uint16_t)(next - at)};
 }
