@@ -35,7 +35,9 @@
 #include "app/Harmony.h"
 #include "app/Roles.h"
 #include "engines/ColourParams.h"
+#include "engines/Bow.h"
 #include "engines/Drum.h"
+#include "engines/Fm.h"
 #include "engines/Prism.h"
 #include "app/OldSynth.h"
 #include "app/ProjectFile.h"
@@ -4996,6 +4998,9 @@ static void testTypes() {
             for (int role = 0; role < kRoleCount; ++role) {
                 int16_t v[cap::kSoundParams], trim = 0, loud = 0;
                 ok(engineStart(presetEngineAt(k), (uint8_t)role, v, trim, loud) && trim < 60 && loud > 0, (std::string("a start for ") + engineName(presetEngineAt(k))).c_str());
+                const UnitId e = presetEngineAt(k);
+                ok(e != core::unit::Fm || v[engines::fm::CHORD] == engines::fm::kOff, "FM starts on one note: the lane may play chords");
+                ok(e != core::unit::Bow || role != (int)Role::Bass || !v[engines::bow::TUNE], "a BOW bass starts at its ROOT");
             }
     }
     {   // every stop, and back to where it began
@@ -5037,6 +5042,20 @@ static void testTypes() {
         ok(r.pj->sounds[kLane].engine == core::unit::Modal, "TYPE goes on from there");
         r.key(Key::SongK);
         ok(same(before, *r.pj), "and back");
+    }
+    {   // the choice of another page is an UNDO of its own
+        Rig r; open(r);
+        Project was = *r.pj;
+        r.key(Key::Osc1);
+        ok(r.label(0) == "WORLD", "WORLD's first knob: " + r.label(0));
+        r.turn(0, 1); pass(r, 400);
+        ok(!same(was, *r.pj), "a World is in");
+        was = *r.pj;
+        r.key(Key::PartK);
+        r.ui->keyDown(Key::Spare); r.turn(3, 1); pass(r, 400); r.ui->keyUp(Key::Spare);
+        ok(r.pj->sounds[kLane].engine == core::unit::Modal, "and TYPE after it");
+        r.key(Key::SongK);
+        ok(same(was, *r.pj), "one UNDO takes TYPE back, and the World stays: " + r.toast());
     }
     {   // a quick turn: what it passes never starts
         Rig r; open(r);

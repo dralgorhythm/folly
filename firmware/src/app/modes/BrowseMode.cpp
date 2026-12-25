@@ -1,4 +1,5 @@
 #include "core/capacity/Kits.h"
+#include "core/Cold.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>
@@ -361,7 +362,11 @@ uint32_t BrowseMode::visit(const Bind& b) const { return b.id == Instrument && p
 void BrowseMode::choosing() {
     const bool here = p_.ps.mode == Mode::Browse && !kits_ && !alts_;
     if (type_.on()) {
-        if (!here || typeLane_ != p_.curSound() || typeIs_ != p_.sound().engine || typeIn_ != typeStamp()) { type_.end(); away_ = false; }
+        if (!here || typeLane_ != p_.curSound() || typeIs_ != p_.sound().engine || typeIn_ != typeStamp()) {
+            if (here && typeIs_ != p_.sound().engine && p_.undoing().redos()) open();   // (UNDO: the list goes back to the lane's sound with it)
+            type_.end();
+            away_ = false;
+        }
         else if (type_.due(p_.clock().nowMs())) rest();
     }
     if (!here || !p_.ps.knobKey || type_.on()) return;
@@ -371,18 +376,18 @@ void BrowseMode::choosing() {
     typeIn_ = typeStamp();
 }
 
-void BrowseMode::Own::onto(Sound& s) const {
-    s.engine = engine;
-    s.preset = preset;
-    s.trim = trim;
-    s.colour[engines::colour::LOUD] = loud;
-    s.voices = voices;
-    s.role = role;
-    s.stacks = stacks;
-    memcpy(s.params, params, sizeof s.params);
+DBOY_COLD void BrowseMode::engineOf(Sound& s, const Sound& from) {
+    Sound to = s;
+    memcpy(&to, &from, offsetof(Sound, colour));
+    to.colour[engines::colour::LOUD] = from.colour[engines::colour::LOUD];
+    to.priority = s.priority;
+    to.mute = s.mute;
+    to.midiCh = s.midiCh;
+    to.midiNote = s.midiNote;
+    s = to;
 }
 
-void BrowseMode::rest() {
+DBOY_COLD void BrowseMode::rest() {
     if (!type_.turning()) return;
     const UnitId to = typeAt(type_.land());
     p_.dirty();
@@ -393,34 +398,27 @@ void BrowseMode::rest() {
     if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
     int16_t& loaded = p_.undoing().beside.loaded[ln];
     if (!away_) {
-        own_.engine = so.engine;
-        own_.preset = so.preset;
-        own_.trim = so.trim;
-        own_.loud = so.colour[engines::colour::LOUD];
-        own_.loaded = loaded;
-        own_.voices = so.voices;
-        own_.role = so.role;
-        own_.stacks = so.stacks;
-        memcpy(own_.params, so.params, sizeof own_.params);
+        own_.sound = so;
+        ownLoaded_ = loaded;
         for (int g = 0; g < cap::kGrounds; ++g) own_.head[g] = {pj.grounds[g].lanes[ln].root, pj.grounds[g].lanes[ln].gate};
         p_.heldLocks().clear();
         lost_ = p_.heldLocks().keep(pj, (LockLoss)1 << ln, 0);
     }
-    const bool back = to == own_.engine;
+    const bool back = to == own_.sound.engine;
     Sound next = so;
-    own_.onto(next);   // (from the lane's own each time: what it passed leaves no trace)
+    engineOf(next, own_.sound);   // (from the lane's own each time: what it passed leaves no trace)
     if (!back) p_.startOf(next, to);
     p_.soundTurns(ln, to);
     {
         const AudioHold hold(p_.engine());   // (the instrument reads the engine, its values and the lane's head together)
         laneSoundGoes(p_.transport(), ln);
         for (int g = 0; g < cap::kGrounds; ++g) { LaneHead& h = pj.grounds[g].lanes[ln]; h.root = own_.head[g].root; h.gate = own_.head[g].gate; }
-        own_.onto(so);
+        engineOf(so, own_.sound);
         p_.rootFollows(ln, next, false);
         so = next;
     }
     const bool all = !back || p_.heldLocks().giveBack(pj, p_.engine(), 0);
-    loaded = back ? own_.loaded : (int16_t)-1;
+    loaded = back ? ownLoaded_ : (int16_t)-1;
     away_ = !back;
     typeIs_ = to;
     const int voices = so.voices;
@@ -433,7 +431,10 @@ void BrowseMode::rest() {
     const char* const name = engineName(to);
     if (!all) p_.say(Toast::PatternLocksFull);
     else if ((to == core::unit::Sampler || core::playsSample(to)) && !p_.samples().count) p_.say(Toast::NoSamplesOnCard);
-    else if (!back && lost_) p_.say(Toast::NameLocksLost, name, lost_);
+    else if (!back && lost_) {
+        p_.say(Toast::NameLocksLost, name, lost_);
+        if (cut) p_.toasts().then({Toast::VoicesCut, so.voices});
+    }
     else if (cut) p_.say(Toast::VoicesCut, so.voices);   // (the page names the engine)
     else p_.say(Toast::LaneNow, name, ln + 1);
 }

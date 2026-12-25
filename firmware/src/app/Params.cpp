@@ -18,6 +18,7 @@
 #include "engines/Grain.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
+#include "engines/Prism.h"
 #include "engines/String.h"
 
 namespace app {
@@ -180,23 +181,28 @@ static_assert(kEngineRows <= kPresetBuiltins, "the built-in block is full");
 
 // engineStart: for each engine, by role, which of its own presets, and that one's trim on the role's phrase, 0.1 dB (tools/card_levels.py; the rows are
 // set by hand). An engine whose presets have none of the role has the nearest it can do.
-struct Start { int16_t row, trim; };
-struct Starts { UnitId engine; Start of[soundRoleCount()]; };
-#define STARTS(u, ...) {core::unit::u, {__VA_ARGS__}}
-const Starts kStarts[] = {
+struct Starts {
+    static constexpr int kTrim = 5;   // count-ok: the tool's step, 0.1 dB, so a trim fits a byte
+    UnitId engine;
+    int8_t row[soundRoleCount()] = {}, trim[soundRoleCount()] = {};
+    constexpr Starts(UnitId e, const int (&v)[2 * soundRoleCount()]) : engine(e) {
+        for (int i = 0; i < soundRoleCount(); ++i) { row[i] = (int8_t)v[2 * i]; trim[i] = (int8_t)(v[2 * i + 1] / kTrim); }
+    }
+};
+#define STARTS(u, ...) Starts(core::unit::u, {__VA_ARGS__})
+constexpr Starts kStarts[] = {
     // KICK, SNARE, HAT, RIDE, PERC, TOM, BASS, CHORD, LEAD, PAD
-    STARTS(Prism, 0, -75, 0, -125, 0, -300, 0, -295, 0, -220, 0, -85, 0, -105, 0, -200, 0, -160, 0, -305),
+    STARTS(Prism, 8, -75, 8, -125, 8, -300, 8, -295, 8, -220, 8, -85, 0, -20, 8, -200, 8, -160, 1, -350),
     STARTS(Drum, 0, -110, 1, -130, 1, -295, 1, -300, 3, -270, 3, -140, 0, -120, 3, -205, 3, -210, 3, -305),
     STARTS(Metal, 3, -65, 3, -110, 0, -110, 2, -250, 3, -205, 3, -70, 3, -105, 4, -120, 4, -140, 4, -210),
-    STARTS(Fm, 1, -55, 2, -145, 2, -310, 0, -370, 2, -235, 2, -105, 1, -35, 3, -175, 2, -185, 3, -265),
+    STARTS(Fm, 1, -55, 2, -145, 2, -310, 0, -370, 2, -235, 2, -105, 1, -35, 3, -235, 2, -185, 3, -335),
     STARTS(Modal, 0, 0, 2, -60, 2, -220, 4, -270, 1, -145, 0, -5, 3, -145, 3, -190, 3, -205, 4, -215),
     STARTS(String, 1, -75, 3, -65, 3, -225, 0, -280, 3, -155, 3, -20, 1, -105, 0, -125, 0, -130, 2, -235),
     STARTS(Grain, 2, -15, 3, -95, 3, -265, 3, -265, 2, -155, 2, -20, 1, -135, 1, -200, 0, -110, 0, -260),
-    STARTS(Bow, 1, -45, 2, -145, 3, -300, 3, -305, 2, -235, 0, -75, 1, -85, 0, -160, 0, -160, 0, -315),
+    STARTS(Bow, 1, -45, 2, -145, 3, -300, 3, -305, 2, -235, 0, -55, 1, -95, 0, -145, 0, -160, 0, -295),
 };
 #undef STARTS
-constexpr const char* kPrismStart = "PD KEYS";
-constexpr int kPrismStartLoud = 16;   // COLOUR LOUD: measured with it
+int prismStartLoud(int row) { return row == 0 ? 18 : row == 1 ? 10 : 16; }   // COLOUR LOUD of SAW BASS, PWM PAD and PD KEYS: measured as the rows' is
 
 const EnginePreset* builtinRow(int id) {
     const int row = id - kPresetBuiltinFirst;
@@ -370,19 +376,24 @@ bool engineStart(UnitId engine, uint8_t role, int16_t params[cap::kSoundParams],
     const Starts* from = nullptr;
     for (const Starts& s : kStarts) if (s.engine == engine) from = &s;
     if (!d || !from) return false;
-    const Start& s = from->of[soundRoleIndex(isSoundRole(role) ? role : (int)Role::Lead)];   // (a lane of no role plays one note, as a lead's middle)
-    const int16_t* v = nullptr;
-    if (engine == core::unit::Prism) { v = engines::presetValues(*d, kPrismStart); loud = kPrismStartLoud; }
+    const int at = soundRoleIndex(isSoundRole(role) ? role : (int)Role::Lead);   // (a lane of no role plays one note, as a lead's middle)
+    const int row = from->row[at];
+    const int16_t* v = engines::prism::kPresets[row].v;
+    if (engine == core::unit::Prism) loud = (int16_t)prismStartLoud(row);
     else {
-        int row = 0;
-        while (kEnginePresets[row].engine != engine) ++row;
-        v = kEnginePresets[row + s.row].v;
-        loud = kEnginePresets[row + s.row].loud;
+        const EnginePreset* p = kEnginePresets;
+        while (p->engine != engine) ++p;
+        p += row;
+        v = p->v;
+        loud = p->loud;
     }
-    if (!v) return false;
     for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < d->nParams ? v[i] : 0;
-    if (roleDesc(role).autoFollow != Follow::Free) tuneToC(d->params, d->nParams, params);
-    trim = s.trim;
+    if (engine == core::unit::Fm) params[engines::fm::CHORD] = engines::fm::kOff;   // (the lane's notes may be a chord already)
+    if (roleDesc(role).autoFollow != Follow::Free) {
+        tuneToC(d->params, d->nParams, params);
+        if (engine == core::unit::Bow) params[engines::bow::TUNE] = 0;   // (homeRoot doesn't count its octaves: a bass would play two under its home)
+    }
+    trim = (int16_t)(from->trim[at] * Starts::kTrim);
     return true;
 }
 

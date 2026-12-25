@@ -26,7 +26,6 @@ PRISM, VEL_CUT = 25, 15   # core/Id.h, engines/Prism.h
 PM_LEVEL, LEVEL, TOL, TRIM = 16, 4, 1.0, (-600, 60)   # app/PresetFile.h, engines/Colour.h, dB, COLOUR LEVEL's range
 STARTS = re.compile(r"STARTS\((\w+)((?:, -?\d+)+)\)")   # engineStart: an engine, and (preset row, trim) for each role of SOUND_ROLES
 SOUND_ROLES = ("Kick", "Snare", "Hat", "Ride", "Perc", "Tom", "Bass", "Chord", "Lead", "Pad")   # app/Roles.h soundRoleAt
-PRISM_START, PRISM_LOUD = "PD KEYS", 16   # app/Params.cpp kPrismStart, kPrismStartLoud
 ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+)(?:, (-?\d+))?((?:, \d+)*)\)")   # (the rest: its place, tools/sound_places.py)
 
 
@@ -94,8 +93,12 @@ def trims():
     for unit, cells in STARTS.findall(src):
         e = engs[unit.upper()]
         for r, row in zip(SOUND_ROLES, starts(cells)[::2], strict=True):
-            v = next(p for p in e["presets"] if p["name"] == PRISM_START) if unit == "Prism" else e["presets"][row]
-            add((unit, r, "start"), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, v["v"], flat)
+            v, names = list(e["presets"][row]["v"]), [p["name"] for p in e["params"]]
+            if unit == "Fm":   # as engineStart
+                v[names.index("CHORD")] = 0
+            if unit == "Bow" and r in ("Tom", "Bass", "Chord", "Lead", "Pad"):
+                v[names.index("TUNE")] = 0
+            add((unit, r, "start"), r.lower(), e["id"], 3 if r in ("Chord", "Pad") else 1, v, flat)
     for ns, unit, i, r, _, _ in ROW.findall(src):
         if i.isdigit():
             e = engs[ns.upper()]

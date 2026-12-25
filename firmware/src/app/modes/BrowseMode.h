@@ -84,15 +84,8 @@ class BrowseMode final : public ModeController {
 
    private:
     struct Passed {};                     // (what a lane passes on the way has nothing of the player's to keep)
-    // What a change of engine takes from the lane, as the player had it
-    struct Own {
-        UnitId engine;
-        int16_t preset, trim, loud, loaded;
-        uint8_t voices, role, stacks;
-        int16_t params[cap::kSoundParams];
-        struct { uint8_t root, gate; } head[cap::kGrounds];
-        void onto(Sound& s) const;
-    };
+    struct Own { Sound sound; struct { uint8_t root, gate; } head[cap::kGrounds]; };   // a lane as the player had it
+    static void engineOf(Sound& s, const Sound& from);   // what a change of engine takes from a sound, back: all but COLOUR, movers, effects, and the lane's own mute and MIDI
     void choosing();                      // each pass, before every input: what TYPE is at lands once the hand rests, and a choice ends where its lane is left
     uint32_t typeStamp() const;           // another song or kit since
     static UnitId typeAt(int at) { return at <= 0 ? core::unit::Sampler : presetEngineAt(at - 1); }
@@ -135,6 +128,7 @@ class BrowseMode final : public ModeController {
     mutable uint64_t rowsCats_ = 0;       // the categories with something in them, a bit each (a synth lane's 0: a sound of no role, in ALL alone)
     Picker<Passed, 15> type_;             // count-ok: the engines, with room (typeAt: tests/app/test_app.cpp holds it)
     Own own_{};                           // while away_: the lane's own sound
+    int16_t ownLoaded_ = -1;              // its tag in the list (Beside::loaded)
     bool away_ = false;
     int lost_ = 0;                        // the steps' locks that wait with it
     int8_t typeLane_ = -1;
