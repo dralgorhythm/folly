@@ -281,7 +281,7 @@ void stepKept() {   // leaving STEP by its own key and coming back: on the step 
     r.key(Key::Lane); r.pj->grounds[0].lanes[r.ui->sel()].source = SRC_STEPS;
     r.key(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
     const int at = r.ui->cursor();
-    r.key(Key::Sub); ok(r.ui->mode() == Mode::Play, "STEP again: HOME");
+    r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME");
     r.key(Key::Sub); ok(at == 7 && r.ui->cursor() == at, "STEP once more: the step it was left on");
 }
 void strip() {

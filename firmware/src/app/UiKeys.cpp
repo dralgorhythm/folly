@@ -256,7 +256,6 @@ void Ui::verbTap(Key k) {
 }
 // A lane key right after the verb: as with L, which of the two comes up first says what was meant
 void Ui::verbPress(int i) {
-#if DBOY_HOUSE
     if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
         if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed note, then the next)
@@ -264,7 +263,6 @@ void Ui::verbPress(int i) {
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }
         return;
     }
-#endif
     if (!holds_.verbDid && holds_.rolled < 0 && clock_.nowMs() - holds_.verbAt < feel::kGroundsMs) {
         holds_.rolled = (int8_t)i;
         holds_.verbUsed = false;
@@ -319,7 +317,6 @@ void Ui::emptyGroundKey() {
 void Ui::knobHome(int enc, const Bind& b, const char* name) {
     if (holds_.homed >> enc & 1) return;
     holds_.homed |= (uint8_t)(1u << enc);
-#if DBOY_HOUSE
     if (stepMode_.house()) {
         undo_.begin(clock_.nowMs());
         undo_.name(name);
@@ -327,7 +324,6 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
         dirty();
         return;
     }
-#endif
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     const KnobRef k = ps.lockOn || ps.mode == Mode::Step ? KnobRef{} : knobOf(b);
     LearnedSpot s;
@@ -361,7 +357,7 @@ const uint8_t* Ui::knobOrder() const {
         kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
     const Row* r = nullptr;
     const Place p = place();
-    if (p == Place::Step) r = tracker() ? &kTracker : face() == 2 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
+    if (p == Place::Step) r = tracker() ? &kTracker : stepMode_.sub() == 1 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
     else if (p == Place::Source && face() == 1) r = &kNotes;
     else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;

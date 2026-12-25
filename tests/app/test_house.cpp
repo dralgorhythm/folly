@@ -1,4 +1,4 @@
-// STEP as a house (DBOY_HOUSE, gfx/pages/House.cpp): every knob of the page is seen in the picked lane's room, on a drum, a synth and a sampler lane; a
+// STEP as a house (gfx/pages/House.cpp): every knob of the page is seen in the picked lane's room, on a drum, a synth and a sampler lane; a
 // turned bar, a short lane and a lane a world plays are drawn whole. `house_test DIR` leaves a picture of each there.
 #include "ScreenStates.h"
 
