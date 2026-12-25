@@ -3,6 +3,7 @@
 #include "app/Starters.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
 
@@ -144,17 +145,18 @@ static uint32_t tapeColour(int i, const char* name) {
     return kPartHex[h % kSounds];
 }
 
-static void drawReel(Canvas& cv, int cx, int cy, int r, int turn) {
+static void drawReel(Canvas& cv, int cx, int cy, int r, float turn) {   // turn: in rounds
     art::disc(cv, cx, cy, r, 0x5a4232);                      // the tape wound on it
     art::disc(cv, cx, cy, r * 11 / 20, kCardStock);          // the hub
     art::disc(cv, cx, cy, r / 4, kCardInk);
-    static constexpr int8_t kDx[4] = {0, 6, 0, -6}, kDy[4] = {-6, 0, 6, 0};   // count-ok: a quarter turn a mark
-    const int k = turn < 0 ? 0 : turn & 3;
-    cv.fill(cx + kDx[k] * r / 18 - 2, cy + kDy[k] * r / 18 - 2, 4, 4, kCardInk);
+    for (int k = 0; k < 3; ++k) {   // count-ok: its three teeth
+        const float at = 6.2831853f * (turn + (float)k / 3.0f), out = (float)r * 0.4f;
+        cv.fill(cx + scenes::nearest(out * sinf(at)) - 2, cy - scenes::nearest(out * cosf(at)) - 2, 4, 4, kCardInk);
+    }
 }
 
 static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const char* kind, const char* name, const char* line, uint32_t lineC,
-                     bool empty, int turn) {
+                     bool empty, float turn) {
     cv.fill(x + 5, y + 6, w, h, 0x000000, 110, 12);                       // its shadow
     cv.fill(x, y, w, h, empty ? 0x221c17 : kCardInk, 255, 12);             // the shell
     cv.stroke(x, y, w, h, 2, 0x0b0907, false, 255, 12);
@@ -175,7 +177,7 @@ static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const
     cv.fill(wx, wy, ww, 44, 0x0b0907, 255, 20);
     if (!empty) cv.fill(wx + 40, wy + 30, ww - 80, 6, 0x3a2a1e);           // the tape between them
     drawReel(cv, wx + 30, wy + 22, 18, turn);
-    drawReel(cv, wx + ww - 30, wy + 22, 18, turn < 0 ? turn : turn + 1);
+    drawReel(cv, wx + ww - 30, wy + 22, 18, turn + 0.17f);
 }
 
 void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
@@ -227,9 +229,10 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     Place cur;
     placeOf(sel, cur);
     const bool loaded = ui.rowLoaded(sel);
+    constexpr int kTurnSteps = 8;   // a round of its reels
     constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 134;
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
-             loaded && f.tp.playing && f.tp.shownStep >= 0 ? f.tp.shownStep / 2 : -1);
+             loaded && f.tp.playing && f.tp.shownStep >= 0 ? ((float)(f.tp.shownStep % kTurnSteps) + (float)f.tp.stepPart / 256.0f) / (float)kTurnSteps : 0.0f);
     if (ui.nameCursor() >= 0 && cur.has) {   // the place CHARACTER turns: a bar under it, past the name's end too
         Str<24> upTo;
         for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');

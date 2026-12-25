@@ -2914,6 +2914,7 @@ bool Ui::movesBetweenSteps() const {
     if (m == Mode::Step && !tracker()) return true;             // the light crossing the room
 #endif
     if (onSong() && songOn()) return true;                      // the light crossing the sheet
+    if (m == Mode::ProjectM) return projectMode_.sub() == 0 && rowLoaded(slot());   // its reels
     if (m == Mode::Browse) return browseMode_.sounds() && (clock_.nowMs() - tp_.hitAtMs[sel()] < kPulseMs || clock_.nowMs() - browseMode_.heardAt() < kPulseMs);   // the ring round the sound on trial
     if (m == Mode::Source) return true;   // the world that plays the lane, or the light going from stone to stone
     if (m != Mode::Sound || (p != Place::Excite && p != Place::Body && p != Place::Colour)) return false;
@@ -3172,6 +3173,10 @@ void Ui::tick() {
     if (stepMode_.house() && now - stepMode_.openedAt() < StepMode::kOpenMs + 50) dirty();   // (a frame more, for the last of it)
 #endif
     if (roll_.gliding() && onSong()) dirty();
+    for (int s = 0; s < kTableSlots; ++s) {
+        if (const uint16_t id = tp_.cards.idAt((CardSlot)s); id != table_[s]) { table_[s] = id; laidAt_[s] = now; }
+        if (onTable() && now - laidAt_[s] < kLayMs + 50) dirty();   // (a frame more, for the last of it)
+    }
     if (byHand != byHand_) { byHand_ = byHand; dirty(); }
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {
