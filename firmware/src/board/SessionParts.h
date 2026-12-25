@@ -22,9 +22,9 @@ class PartTour {
     // Retune: the synth lanes on MODAL, still, then every knob of all of them moved in one block, over and over (#1603).
     // Hands: two knobs turned fast on each of the four densest Starters, then TEMP held, its knobs thrown, and let go.
     // NewFx: each lane effect's place on the FX page, its knobs turned, over the heaviest Starter. NewPages: the knock's page and FINDS over the heaviest.
-    // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence.
+    // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence, the card's bowed basses, and a lane through every engine by TYPE.
     // Lists: SOUNDS on a lane that plays a sample, over a song, with the card's whole library: a category scrolled, category after category, then one role's sounds (#1873).
-    // Saves: songs saved and loaded on PROJECTS while one plays, a press by itself every few seconds, so that a part's longest pass is that press; before them a keep, so that
+    // Saves: songs saved and loaded on PROJECTS while one plays, a press by itself every few seconds, so that a part's longest pass is that press; then songs left with changes and with new notes (#1864). Before them a keep, so that
     // the card has been written to when PROJECTS opens. Opens: PROJECTS first, before anything is written, then a save. Both in the hands' own folder.
     // Random: hands at random (board/RandomHands.h), a minute a part. Part n has the seed `first` + n in its name, and plays on in the song the one before left.
     explicit PartTour(Kind k, int first = 0) : kind_(k), first_(first) {}

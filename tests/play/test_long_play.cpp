@@ -301,6 +301,7 @@ struct Player {
 #endif
         sv.seed = seed * 2654435761u + 1;
         sv.canKeepPlaying = seed & 2;
+        sv.packEvery = 8;
         sv.inst = inst.get();
         for (int s = 0; s < 3; ++s) { makeFactoryProject((int)((seed + (uint32_t)s) % kFactoryProjects), *copy); sv.saveSlot(s, *copy); }
         memset(outNotes, 0, sizeof outNotes);
@@ -572,7 +573,7 @@ struct Player {
             if (sh) lift(Key::Shift);
             if (ui->asking()) { run(300); tap(Key::Ok); }
             const HeapOpen own;
-            for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s);
+            for (int s = 0; sh && s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s);   // (a load fills one too, with the song that left)
         }
         else if (kind < 100) run(2500);
         else if (kind < 106) {   // TEMP: knobs turned in one hold, sent home, kept as a card of its own or left to MORPH's pedal
@@ -847,6 +848,8 @@ struct Player {
 
     void finish() {
         at = "the end";
+        reached["a song kept a part a pass while it played"] += sv.packed;
+        if (sv.packTorn) fail("a song kept while it played is not all of one moment");
         for (int i = 0; i < 400 && ui->exporting(); ++i) { press(Key::Stop); pass(1); lift(Key::Stop); }
         if (ui->exporting()) fail("EXPORT does not end");
         for (int i = 0; i < 128; ++i) { for (int ch = 0; ch < 16; ++ch) { if (!(i % 4) && ch == 0) pass(2); send(midi::Type::NoteOff, ch, i, 0); if (ch % 8 == 7) pass(1); } }

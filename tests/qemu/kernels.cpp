@@ -1454,13 +1454,20 @@ void swayRun(float depth) {
         for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) swayLanes->renderInput(l, inL + i, inL + i, outL + i, outR + i, audio::EngineLanes::kSeg);
     }
 }
-// pass.keep: that song copied, compared and packed to be kept while it plays (Ui::keepPlaying, Card::beginKeep): the longest step of a keep, all in one pass.
+// pass.keep: that song copied and compared, then packed a part a pass, to be kept while it plays (Ui::keepPlaying, Card::beginKeep): the longest of those passes.
 void passKeepRun() {
     const uint32_t from = HoldClock::ticks();
     const app::Project& song = holdUi->clean();
     const uint32_t mark = app::projectMark(song);
-    const uint32_t bytes = app::encodeProject(song, (uint8_t*)&songKitPj, sizeof(songKitPj), &stressLib);   // (whose rows have run: the emulated board has no room for one more)
-    passLongest = mark && bytes > 64 * 1024 ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;   // (a smaller song measured something else)
+    uint32_t longest = (from - HoldClock::ticks()) & 0xFFFFFF;
+    app::v10::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));   // (whose rows have run: the emulated board has no room for one more)
+    for (bool more = true; more;) {
+        const uint32_t part = HoldClock::ticks();
+        more = app::packMore(pack, song, &stressLib);
+        const uint32_t took = (part - HoldClock::ticks()) & 0xFFFFFF;
+        if (took > longest) longest = took;
+    }
+    passLongest = mark && pack.bytes() > 64 * 1024 ? longest : 0xFFFFFF;   // (a smaller song measured something else)
 }
 struct Kernel {
     const char* name;

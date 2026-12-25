@@ -396,9 +396,31 @@ void fromSilence(Panel& p) {   // CELLO let go at once, so every note starts fro
     allOn(p, core::unit::Bow, "CELLO");
     for (app::Sound& s : p.pj.sounds) if (s.engine == core::unit::Bow) s.params[engines::bow::RELEASE] = 5;
 }
+// The bowed basses of the card's library (a build or a card without them leaves CELLO there)
+void cardBasses(Panel& p) {
+    constexpr int kFirst = 32009, kBasses = 6;   // ids-ok: content/engines, Arco Night to Reed Buzz Bass
+    allOn(p, core::unit::Bow, "CELLO");
+    int n = 0;
+    for (app::Sound& s : p.pj.sounds) {
+        const int id = kFirst + n % kBasses;
+        if (s.engine != core::unit::Bow || !app::presetLoad(id) || !app::applyPresetSound(s.engine, s.params, s.colour, id, &s.trim)) continue;
+        app::applyPresetMovers(s.movers, id);
+        ++n;
+    }
+    app::refreshIdle(p.pj);
+}
+// SOUNDS, KNOBS held and TYPE turned: a lane through every engine there is and back, each long enough to start, while the song plays (#1900)
+constexpr int kTypeKnob = 3, kTypeSecs = 24, kTypeMs = 500;   // count-ok: SOUNDS' TYPE
+void typeHeld(Panel& p) { song(p, "KITE SEASON"); laneTap(p.ui, 4); page(p, app::Key::PartK); p.ui.keyDown(app::Key::Spare); }   // count-ok: a synth lane
+void everyType(Panel& p, int n) {
+    const int stops = app::presetEngineCount();
+    if (n == kTypeSecs * 1000 / kTypeMs - 1) p.ui.keyUp(app::Key::Spare);
+    else p.ui.turn(kTypeKnob, n / stops % 2 ? 1 : -1);
+}
 constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL_ON("CELLO", core::unit::Bow), {"CELLO, PRESS AND PLACE", 15, excitePage, drive, 20},
                                DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow), {"CELLO FROM SILENCE", 15, fromSilence},
-                               {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000}};   // its Starter, every lane on (a build without it plays the demo)
+                               {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000},   // its Starter, every lane on (a build without it plays the demo)
+                               {"THE CARD'S BOWED BASSES", 15, cardBasses}, {"TYPE, EVERY ENGINE", kTypeSecs, typeHeld, everyType, kTypeMs}};
 // SOUNDS on a lane that plays a sample, over the fastest Starter: its rows are the card's whole library, some thousands (#1873)
 void sampleSounds(Panel& p) {
     song(p, "RUSH HOUR");
@@ -425,19 +447,32 @@ void toRow(Panel& p, int row) {
     page(p, app::Key::File);
     for (int n = 0; n < app::kFactoryProjects + app::kCardSlots && p.ui.slot() != row; ++n) p.ui.turn(kRowKnob, p.ui.slot() < row ? 1 : -1);
 }
-void press(Panel& p, bool save) {
-    const auto once = [&] { if (save) shiftTap(p.ui, app::Key::Ok); else tap(p.ui, app::Key::Ok); };
-    once();
-    if (p.ui.asking()) once();   // (it would replace a song, or lose an edit)
+void press(Panel& p, int n, int at, bool save) {   // in step `at`, and once more in the next where the panel asks (it would replace a song): at once is a bounce to it
+    if (n % kSaveEvery != at && !(n % kSaveEvery == at + 1 && p.ui.asking())) return;
+    if (save) shiftTap(p.ui, app::Key::Ok);
+    else tap(p.ui, app::Key::Ok);
     play(p);
 }
 void saveInto(Panel& p, int n, int slot) {   // (the list ends at the first empty slot, and EXPORT is after it: never past that one)
     if (n % kSaveEvery == 0) toRow(p, slot);
-    if (n % kSaveEvery == kSaveEvery / 2) press(p, true);
+    press(p, n, kSaveEvery / 2, true);
 }
 void loadTwo(Panel& p, int n, int a, int b) {
     if (n % kSaveEvery == 0) toRow(p, n / kSaveEvery % 2 ? b : a);
-    if (n % kSaveEvery == kSaveEvery / 2) press(p, false);
+    press(p, n, kSaveEvery / 2, false);
+}
+// The song in memory gets a knob turned, then the other one is loaded: its changes go on a tape of its own beside its slot, and come back with it (#1864)
+void leaveChanged(Panel& p, int n) {
+    if (n % kSaveEvery == 0) { page(p, app::Key::Flt1); p.ui.turn(0, n / kSaveEvery % 4 < 2 ? 3 : -3); }
+    if (n % kSaveEvery == 1) toRow(p, n / kSaveEvery % 2);
+    press(p, n, kSaveEvery - 2, false);
+}
+// A Starter gets a note of the player's on STEP, then a song of a slot is loaded: the Starter takes the first free slot (#1864)
+void leaveWritten(Panel& p, int n) {
+    const int at = n % (2 * kSaveEvery);
+    if (at < kSaveEvery) loadTwo(p, at, starterRow("KITE SEASON"), 0);
+    if (at == kSaveEvery - 1) { page(p, app::Key::Sub); laneTap(p.ui, 2); }   // count-ok: a step
+    if (at >= kSaveEvery) loadTwo(p, at - kSaveEvery, 1, 1);
 }
 void openOnce(Panel& p, int n) { if (n == kSaveEvery / 2) page(p, app::Key::File); }
 constexpr Part kSaves[] = {
@@ -447,6 +482,8 @@ constexpr Part kSaves[] = {
     {"SAVE VENDING MACHINE", 30, [](Panel& p) { song(p, "VENDING MACHINE"); }, [](Panel& p, int n) { saveInto(p, n, 1); }, 1000},
     {"LOAD SAVED SONGS", 60, play, [](Panel& p, int n) { loadTwo(p, n, 0, 1); }, 1000},
     {"LOAD STARTERS", 60, play, [](Panel& p, int n) { loadTwo(p, n, starterRow("KITE SEASON"), starterRow("VENDING MACHINE")); }, 1000},
+    {"SONGS LEFT WITH CHANGES", 56, play, leaveChanged, 1000},
+    {"NEW NOTES, LEFT", 48, play, leaveWritten, 1000},
 };
 constexpr Part kOpens[] = {
     {"PROJECTS FIRST", 12, play, openOnce, 1000},

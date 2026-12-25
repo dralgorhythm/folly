@@ -85,6 +85,19 @@ constexpr int kFileHeaderBytes = 36;
 // `paramsOf`: the registries (engines and COLOUR). A sound's values are written up to its engine's count, so a later firmware that appends a
 // parameter gives it its default; an engine this build lacks keeps every value. `lib`: the samples' lasting names go into SMPL (null: none).
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib = nullptr);
+// The same a part a call (a Ground, at most), for a song that is kept while it plays (#1661): the main loop goes round in between. Nothing may change the song meanwhile.
+class ProjectPack {
+   public:
+    ProjectPack() {}
+    ProjectPack(uint8_t* out, uint32_t room) : out_(out), room_(room) {}
+    bool more(const Project& pj, ParamsOf paramsOf, const SampleLib* lib);   // false: that was all of it
+    uint32_t bytes() const { return bytes_; }   // the file's size, once it is; 0: it did not fit
+
+   private:
+    uint8_t* out_ = nullptr;
+    uint32_t room_ = 0, n_ = 0, crc_ = 0, bytes_ = 0;
+    int part_ = 0, sections_ = 0, grounds_ = 0;
+};
 // Reads into `scratch` and copies it to `out` only when the whole file is good (magic, version, frame, size, CRC). Missing sections and fields
 // take makeProject's defaults; everything is then sanitized. `lib`: the samples on this card, looked up by SMPL's names and renumbered;
 // `missing` counts the names this card lacks (their slices and loop points are dropped).
@@ -97,6 +110,7 @@ bool readHeader(ByteSource& in, FileHeader& h);   // the 36 header bytes, checke
 void headerInfo(const FileHeader& h, SlotInfo& out);
 
 }  // namespace v10
+bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib);   // ProjectPack::more with the registries
 using ProjectHeader = v10::FileHeader;   // what the slot list reads (readHeader, headerInfo)
 
 }  // namespace app

@@ -171,6 +171,7 @@ bool readProject(ByteSource& in, Project& scratch, Project& out, const SampleLib
     return ok;
 }
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeProject(pj, out, room, engines::paramsOf, lib); }
+bool packMore(v10::ProjectPack& pack, const Project& pj, const SampleLib* lib) { return pack.more(pj, engines::paramsOf, lib); }
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, const SampleLib* lib) { return v10::encodeKit(k, out, room, engines::paramsOf, lib); }
 bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, int* missing) {
     if (!v10::readKit(in, scratch, out, engines::paramsOf, lib, missing)) return false;
@@ -1138,57 +1139,92 @@ void putKit(Out& o, const Sound* sounds, ParamsOf paramsOf, int* sections) {
     });
 }
 
-void putBody(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds) {
-    section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
-    putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
-    section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx, fxMoved(pj)); });
-    for (int i = 0; i < cap::kGrounds; ++i) {
-        if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) continue;
+// The body, a part a call: what comes before the Grounds, each Ground, and what comes after them in three. False: `part` is past the last.
+constexpr int kTailParts = 3;
+bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib, int* sections, int* grounds, int part) {
+    if (part == 0) {
+        section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
+        putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx, fxMoved(pj)); });
+        return true;
+    }
+    if (const int i = part - 1; i < cap::kGrounds) {
+        if (!memcmp(&pj.grounds[i], &blank(), sizeof(Ground))) return true;
         section(o, kTagGround, sections, [&](Out& s) { putGround(s, pj.grounds[i], i, pj); });
         bool plays = false;
         for (int l = 0; l < cap::kLanes && !plays; ++l) plays = lanePlaysOn(pj, pj.grounds[i], l);
         *grounds += plays;   // (a Starter sets all its Grounds up; the slot list counts the ones with something in them)
+        return true;
     }
-    section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });
-    section(o, kTagLoops, sections, [&](Out& s) { putLoops(s, pj); });
-    section(o, kTagSamples, sections, [&](Out& s) { putSamples(s, pj, lib); });
-    bool phrases = false;
-    for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
-    if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
-    if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (LOOP can be set before the first slot is; with neither, the file is as before)
-    if (rowNamesKit(pj)) section(o, kTagRowKits, sections, [&](Out& s) { putRowKits(s, pj); });   // (a song on its own sounds and the factory's is the file it was)
-    if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
-    bool deck = pj.mints != 0;   // (the count outlives its cards: a number is never used twice)
-    for (const MintedCard& m : pj.minted) deck = deck || m.id;
-    if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // (after META in the file: the hand is checked against it by sanitize, not by order)
+    switch (part - 1 - cap::kGrounds) {
+        case 0:
+            section(o, kTagSlices, sections, [&](Out& s) { putSlices(s, pj); });
+            section(o, kTagLoops, sections, [&](Out& s) { putLoops(s, pj); });
+            section(o, kTagSamples, sections, [&](Out& s) { putSamples(s, pj, lib); });
+            break;
+        case 1: {
+            bool phrases = false;
+            for (const Phrase& ph : pj.phrases) phrases = phrases || ph.id;
+            if (phrases) section(o, kTagPhrases, sections, [&](Out& s) { putPhrases(s, pj); });
+            break;
+        }
+        case kTailParts - 1: {
+            if (pj.rowLen || pj.rowLoop) section(o, kTagRow, sections, [&](Out& s) { putRow(s, pj); });   // (LOOP can be set before the first slot is; with neither, the file is as before)
+            if (rowNamesKit(pj)) section(o, kTagRowKits, sections, [&](Out& s) { putRowKits(s, pj); });   // (a song on its own sounds and the factory's is the file it was)
+            if (pj.rowLen && pj.moves.n) section(o, kTagMoves, sections, [&](Out& s) { putMoves(s, pj); });
+            bool deck = pj.mints != 0;   // (the count outlives its cards: a number is never used twice)
+            for (const MintedCard& m : pj.minted) deck = deck || m.id;
+            if (deck) section(o, kTagDeck, sections, [&](Out& s) { putDeck(s, pj); });   // (after META in the file: the hand is checked against it by sanitize, not by order)
+            break;
+        }
+        default: return false;
+    }
+    return true;
 }
 
 }  // namespace
 
-// The body `body(out, &sections, &grounds)` writes, and then the header before it. The file's size; 0: it does not fit.
-template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, int group, Body&& body) {
-    if (room < (uint32_t)kFileHeaderBytes) return 0;
-    int sections = 0, grounds = 0;
-    Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
-    body(b, &sections, &grounds);
-    if (!b.ok) return 0;
+// The header, once the `bytes` after it are there. The file's size.
+static uint32_t putHead(uint8_t* out, uint32_t bytes, uint32_t crc, const char* nameIn, int bpm, int group, int sections, int grounds) {
     Out o(out, (uint32_t)kFileHeaderBytes);
     o.raw("NMPJ", 4);
     o.u16(kFormatVersion);
     o.u16(sections);
-    o.u32((uint32_t)kFileHeaderBytes + b.n);
-    o.u32(crc32(b.mem, b.n));
+    o.u32((uint32_t)kFileHeaderBytes + bytes);
+    o.u32(crc);
     char name[sizeof(Project::name)] = {};
     memcpy(name, nameIn, (size_t)textLen(nameIn, (int)sizeof(name) - 1));
     o.raw(name, sizeof(name));
     o.u16(bpm);
     o.u8(grounds);
     o.u8(group);
-    return o.n + b.n;
+    return o.n + bytes;
+}
+// The body `body(out, &sections, &grounds)` writes, and then the header before it. The file's size; 0: it does not fit.
+template <class Body> static uint32_t encodeFile(uint8_t* out, uint32_t room, const char* nameIn, int bpm, int group, Body&& body) {
+    if (room < (uint32_t)kFileHeaderBytes) return 0;
+    int sections = 0, grounds = 0;
+    Out b(out + kFileHeaderBytes, room - (uint32_t)kFileHeaderBytes);
+    body(b, &sections, &grounds);
+    return b.ok ? putHead(out, b.n, crc32(b.mem, b.n), nameIn, bpm, group, sections, grounds) : 0;
 }
 
 uint32_t encodeProject(const Project& pj, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {
-    return encodeFile(out, room, pj.name, pj.bpm, 0, [&](Out& o, int* sections, int* grounds) { putBody(o, pj, paramsOf, lib, sections, grounds); });
+    ProjectPack pack(out, room);
+    while (pack.more(pj, paramsOf, lib)) {}
+    return pack.bytes();
+}
+bool ProjectPack::more(const Project& pj, ParamsOf paramsOf, const SampleLib* lib) {
+    if (room_ < (uint32_t)kFileHeaderBytes) return false;
+    uint8_t* const body = out_ + kFileHeaderBytes;
+    Out o(body, room_ - (uint32_t)kFileHeaderBytes);
+    o.n = n_;
+    const bool more = putPart(o, pj, paramsOf, lib, &sections_, &grounds_, part_++);
+    if (!o.ok) return false;
+    crc_ = crc32(body + n_, o.n - n_, crc_);
+    n_ = o.n;
+    if (!more) bytes_ = putHead(out_, n_, crc_, pj.name, pj.bpm, 0, sections_, grounds_);
+    return more;
 }
 
 uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf, const SampleLib* lib) {

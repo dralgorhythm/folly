@@ -474,7 +474,7 @@ int main() {
     midi::setChannel(0);   // every channel: the lanes' table picks
     midi::start();         // DIN MIDI in on USART1
     midi::startOut();      // DIN MIDI out on USART6: before the audio, which sends on it
-    if (gRun) board::allKits();   // (a session's run measures: nothing of the start goes on behind it)
+    if (gRun) { board::allKits(); ui->cardSlots().ensureRead(); }   // (a session's run measures: nothing of the start goes on behind it)
     board::sessionMeasure();   // before the audio: nothing interrupts it
     bootAt("lanes");
     dac.initialize();      // also starts the I2S DMA
@@ -523,7 +523,7 @@ int main() {
         board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
 #endif
 #if DBOY_DEBUG_HOOK
-        board::soakStep(*project, *scratchProject, *samples);
+        if (!board::card.packing()) board::soakStep(*project, *scratchProject, *samples);   // (it reads its slot through the scratch project: not under a song being kept)
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
         if (wasSoaking && !board::soakStatus.running && !gRun) board::writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT (a session's block has it already)
         wasSoaking = board::soakStatus.running != 0;
@@ -570,7 +570,7 @@ int main() {
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
         DBOY_PASS_DID("audition");
-        if (!board::nextKit()) checkCardPiece();
+        if (!board::nextKit() && (board::card.reading() || !ui->readSlot())) checkCardPiece();   // (the card's kits, then its songs' names, then the check)
         keepPresetIndex();
         DBOY_PASS_DID("kits");
         const bool due = now - lastSamples >= 200;

@@ -1108,6 +1108,27 @@ static void bring(Rig& r, bool playing, int slot) {   // PROJECTS and OK, where 
 }
 static void change(Rig& r) { r.ui->turn(1, 1); }   // (HOME's TEMPO)
 
+// The card comes back and goes again before its slots were read once more, then an UNDO: the song is still of its slot (#1893)
+static void testCardOutAgain() {
+    for (const bool walked : {false, true}) {
+        Rig r;
+        r.load(3);
+        for (int i = 0; i < 400; ++i) r.block();
+        const int was = r.ui->loadedSlot();
+        change(r);
+        r.ui->refreshCard();
+        r.sv.pulled = true;
+        while (walked && r.ui->readSlot()) {}
+        turnBack(r, false, false);
+        ok(was >= 0 && r.ui->loadedSlot() == was, "the card out: an UNDO does not take the song off its slot");
+        r.sv.pulled = false;
+        r.ui->refreshCard();
+        while (r.ui->readSlot()) {}
+        turnBack(r, false, true);
+        ok(r.ui->loadedSlot() == was, "and nor does a REDO with the card back in");
+    }
+}
+
 // A song of a slot that another takes the place of keeps its changes on its own tape (#1864): loaded again it has them, and once more it is as saved.
 // No slot is ever taken for it, a save makes one song of the two, and a song of no slot is only spoken of.
 static void testTapesRemember(bool playing) {
@@ -1213,6 +1234,7 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 3000);
         ok(r.sv.saveSlot(0, *r.made), "(another song goes to slot 1)");
         r.ui->refreshCard();
+        while (r.ui->readSlot()) {}
         SlotInfo si;
         ok(r.ui->slotInfo(0, si) && !si.left, "what the old one was left with is not that song's" + how);
         turnBack(r, playing, false);
@@ -1542,7 +1564,40 @@ static void testKeepsInTime() {
     ok(leftIn(r, 0) == old, "a second load at once loses nothing");
 }
 
+// The song is packed for the card a part a pass while it plays (#1661): whatever a hand does in between, the card gets the song of the moment it was copied.
+static void testKeptOfOneMoment() {
+    struct Hand { const char* does; void (*fn)(Rig&); };
+    const Hand hands[] = {
+        {"a knob", [](Rig& r) { change(r); }},
+        {"notes", [](Rig& r) { writes(r); }},
+        {"another Ground", [](Rig& r) { midi::Control c; c.what = midi::Ctl::Ground; c.index = 1; r.ui->midiControl(c); }},
+        {"a take", [](Rig& r) { tapKey(r, Key::Rec); r.to(r.tp.gstep + 2); change(r); r.to(r.tp.gstep + 2); change(r); tapKey(r, Key::Rec); }},
+        {"another song", [](Rig& r) { r.load(3); }},
+        {"a changed song left, and UNDO", [](Rig& r) { change(r); r.load(3); lands(r); tapKey(r, Key::SongK); lands(r); }},
+        {"a change and a save", [](Rig& r) { writes(r); change(r); tapKey(r, Key::File); r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); }},
+    };
+    for (const Hand& h : hands) for (int at = 1; at < 20; at += 3) {
+        Rig r;
+        ok(r.sv.saveSlot(0, *r.pj), "");
+        r.ui->startedOn({0, false});
+        r.pj->rowLoop = 1;
+        r.sv.canKeepPlaying = true;
+        r.sv.packEvery = 1;
+        r.play(); r.to(2);
+        change(r);
+        for (int i = 0; i < 400000 && !r.sv.packing; ++i) r.block();
+        ok(r.sv.packing, "(a keep has begun)");
+        const std::vector<uint8_t> moment = r.sv.packMoment;
+        for (int i = 0; i < at; ++i) r.ui->tick();
+        const bool half = r.sv.packing;
+        h.fn(r);
+        saidIn(r, 1000);
+        ok(half && !r.sv.packTorn && r.sv.packed, std::string("a song half packed, then ") + h.does + ": what the card gets is one moment's, after " + std::to_string(at) + " parts");
+    }
+}
+
 int main() {
+    testKeptOfOneMoment();
     testTapesRemember(false);
     testTapesRemember(true);
     testWrittenTape(false);
@@ -1578,6 +1633,7 @@ int main() {
     testLastSlot();
     testReadFails();
     testPulled();
+    testCardOutAgain();
     testStopMeanwhile();
     testTapePlays();
     printf("song change: %d checks, %d failed\n", checks, fails);
