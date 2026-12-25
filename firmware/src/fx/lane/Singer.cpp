@@ -3,7 +3,8 @@
 #include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
 #include "fx/lane/Match.h"
-#include "fx/lane/Resonator.h"
+#include "fx/lane/Singer.h"
+#include "fx/lane/Steps.h"
 #include "lean/LeanDsp.h"
 
 // SINGER for one lane: a talkbox and a choir in one mouth. The lane's own sound, driven till it buzzes, and four voices on harmony notes go through the same three formants, as loud
@@ -17,11 +18,11 @@ const char* const kModelNames[] = {"CHOIR"};
 const char* const kHarmonyNames[] = {"OCTAVES", "THIRD", "FIFTH", "TRIAD", "SEVENTH", "BELOW"};
 constexpr int kOct = 7;
 // Steps of a seven-note scale from the note the lane plays, one a voice; and what each step of a chord moves by
-constexpr int8_t kSteps[][kStrings] = {{0, -7, 7, 0}, {2, -5, 0, -7}, {4, -3, 0, -7}, {0, 2, -3, -7}, {2, 4, 6, -7}, {-2, -5, -7, 0}};   // count-ok: as named
+constexpr int8_t kSteps[][kSingers] = {{0, -7, 7, 0}, {2, -5, 0, -7}, {4, -3, 0, -7}, {0, 2, -3, -7}, {2, 4, 6, -7}, {-2, -5, -7, 0}};   // count-ok: as named
 constexpr int8_t kMoved[] = {7, 2, 4, 7, 6, -7};   // count-ok: the same
 constexpr int kHarmonies = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
 static_assert(kHarmonies == (int)(sizeof(kHarmonyNames) / sizeof(kHarmonyNames[0])) && kHarmonies == (int)sizeof(kMoved), "a name and a move for each");
-static_assert(Place::kNotes == kStrings, "a voice for each note of a chord");
+static_assert(Place::kNotes == kSingers, "a voice for each note of a chord");
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 700, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
@@ -39,7 +40,7 @@ constexpr float kAt[kVowels][kFormants] = {{800, 1150, 2900}, {400, 1700, 2600},
 constexpr float kLoud[kVowels][kFormants] = {{1.0f, 0.55f, 0.22f}, {1.0f, 0.35f, 0.25f}, {1.0f, 0.3f, 0.28f}, {1.0f, 0.45f, 0.12f}, {1.0f, 0.3f, 0.08f}};
 struct Formant { float g, loud, a1, a2, a3, s1, s2; };
 struct State {
-    float sr, phase[kStrings], inc[kStrings], incTo[kStrings];
+    float sr, phase[kSingers], inc[kSingers], incTo[kSingers];
     Formant f[kFormants];
     float vowel, say, open, fall, breath, said, loud, voice, high, bright, last[kEars];
     float voices, voicesTo, dc, tilt;
@@ -50,7 +51,7 @@ struct State {
     bool set;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "SINGER's state");
-DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.noise = 22222; s.match.start(); for (int k = 0; k < kStrings; ++k) s.phase[k] = 0.23f * (float)k; }
+DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.noise = 22222; s.match.start(); for (int k = 0; k < kSingers; ++k) s.phase[k] = 0.23f * (float)k; }
 DBOY_COLD Real real(const int16_t* v, int k) { return k == HOLD ? Real{expo(v[HOLD], 30.0f, 3000.0f), In::Ms} : Real{}; }
 int stepped(int note, int steps, const Song& song) {   // that many steps of the scale from a note; one between two steps stays as far over the lower
     const int row = scaleRow(song), pc = (note + 120 - song.key) % 12, by = chordStep(row, steps < 0 ? steps + 2 * kOct : steps);   // count-ok: semitones, ten octaves
@@ -58,14 +59,16 @@ int stepped(int note, int steps, const Song& song) {   // that many steps of the
     while (at < kOct - 1 && semis(row, at + 1) <= pc) ++at;
     return note + semis(row, at + by) - semis(row, at) - (steps < 0 ? 24 : 0);   // count-ok: the two octaves again
 }
-void tune(State& s) {   // the notes the voices are to sing
+int sung(int k, int harmony, const uint8_t* played, const Song& song) {   // the note voice k sings
     int n = 0;
-    while (n < Place::kNotes && s.notes[n]) ++n;
-    for (int k = 0; k < kStrings; ++k) {
-        int note = n > 1 ? stepped(s.notes[k % n], kMoved[s.harmony], s.song) : stepped(n ? s.notes[0] : kRootNote + 12 + s.song.key, kSteps[s.harmony][k], s.song);   // count-ok: an octave
-        while (note > 84) note -= 12;   // count-ok: a soprano's C, an octave
-        s.incTo[k] = 440.0f * lean::fastExp2(((float)note - 69.0f) * (1.0f / 12.0f)) * (1.0f + 0.0022f * (float)(k - 1)) * 2.0f / s.sr;   // (they sing at half the rate)
-    }
+    while (n < Place::kNotes && played[n]) ++n;
+    int note = n > 1 ? stepped(played[k % n], kMoved[harmony], song) : stepped(n ? played[0] : kRootNote + 12 + song.key, kSteps[harmony][k], song);   // count-ok: an octave
+    while (note > 84) note -= 12;   // count-ok: a soprano's C, an octave
+    return note;
+}
+void tune(State& s) {
+    for (int k = 0; k < kSingers; ++k)
+        s.incTo[k] = 440.0f * lean::fastExp2(((float)sung(k, s.harmony, s.notes, s.song) - 69.0f) * (1.0f / 12.0f)) * (1.0f + 0.0022f * (float)(k - 1)) * 2.0f / s.sr;   // (they sing at half the rate)
 }
 DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     State& s = *(State*)p;
@@ -81,7 +84,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     if (s.set) return;
     s.set = true;
     s.voices = s.voicesTo;
-    for (int k = 0; k < kStrings; ++k) s.inc[k] = s.incTo[k];
+    for (int k = 0; k < kSingers; ++k) s.inc[k] = s.incTo[k];
 }
 inline float edge(float t, float dt, float inv) {   // what rounds a saw's corner
     if (t < dt) { t *= inv; return t + t - t * t - 1.0f; }
@@ -106,8 +109,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         const float q = k == 0 ? 0.14f : 0.09f;   // one over how sharp
         f.a1 = 1.0f / (1.0f + f.g * (f.g + q)); f.a2 = f.g * f.a1; f.a3 = q * f.loud;
     }
-    float inv[kStrings];
-    for (int k = 0; k < kStrings; ++k) { s.inc[k] += 0.04f * (s.incTo[k] - s.inc[k]); inv[k] = 1.0f / s.inc[k]; }
+    float inv[kSingers];
+    for (int k = 0; k < kSingers; ++k) { s.inc[k] += 0.04f * (s.incTo[k] - s.inc[k]); inv[k] = 1.0f / s.inc[k]; }
     const float g0 = s.match.gain;
     s.match.step(n);
     const float dg = (s.match.gain - g0) / (float)n;
@@ -120,7 +123,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         const float dv = (s.loud - s.voice) * (1.0f / (float)kStep);
         for (int j = i; j < i + kStep; j += 2) {
             float w[kEars] = {};
-            for (int k = 0; k < kStrings; ++k) {
+            for (int k = 0; k < kSingers; ++k) {
                 float& ph = s.phase[k];
                 ph += s.inc[k];
                 if (ph >= 1.0f) ph -= 1.0f;
@@ -162,9 +165,10 @@ void place(void* p, const Place& at) {
     s.said += s.say;
     if (s.said >= (float)kVowels) s.said -= (float)kVowels;
 }
-float level(const void* p, int k) {   // the four voices, then the vowel, 0 to 1 round them all
+float level(const void* p, int k) {   // the four voices, the vowel, 0 to 1 round them all, and the lane's own voice
     const State& s = *(const State*)p;
-    if (k < kStrings) return s.voice * s.voices;
+    if (k < kSingers) return s.voice * s.voices;
+    if (k > kSingers) return s.voice * (1.0f - s.voices);
     const float at = (s.vowel + s.said) * (1.0f / (float)kVowels);
     return at - (float)(int)at;
 }
@@ -177,6 +181,9 @@ const Preset kPresets[] = {   // WET, MODEL, VOICES, HARMONY, VOWEL, SAY, OPEN, 
     {"GHOST CHOIR", {500, 0, 1000, 0, 900, 150, 200, 800, 600}},
 };
 }  // namespace
+DBOY_COLD void singerNotes(const int16_t* v, const Song& song, const uint8_t* played, uint8_t* notes) {
+    for (int k = 0; k < kSingers; ++k) notes[k] = (uint8_t)sung(k, v[HARMONY], played, song);
+}
 extern const EffectDesc kSinger;
 constexpr EffectDesc kSinger = {core::unit::LaneSinger, "SINGER", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), 4, 0.2f,
     {{VOICES, 1000}, {VOWEL, 1000}, {OPEN, 1000}, {HOLD, 1000}}, start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),

@@ -4,6 +4,7 @@
 #include "audio/WaveBanks.h"
 #include "audio/HostRows.h"
 #include "engines/Points.h"
+#include "fx/lane/Steps.h"
 #include "engines/ColourParams.h"
 
 #include <string.h>
@@ -168,6 +169,11 @@ void Instrument::endPreview() {
 DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames); }
 
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
+Follow Instrument::followOf(int lane, int role) const {   // what the lane's PITCH means, with a sound of that role on it
+    const Follow f = (Follow)pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[lane].pitch;
+    return f == Follow::Auto ? roleDesc((uint8_t)role).autoFollow : f;
+}
+
 DBOY_COLD void Instrument::takeTrial() {
     trialStep_ = kTrialRests;
     endPreview();
@@ -201,8 +207,7 @@ DBOY_COLD void Instrument::takeTrial() {
     if (to >= 0) {
         const LaneHead& h = pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[to];
         const auto base = [&](int root, uint8_t role) {   // the note the lane's 0 is
-            const Follow f = (Follow)h.pitch == Follow::Auto ? roleDesc(role).autoFollow : (Follow)h.pitch;
-            return f == Follow::Free ? root : laneTonic(root, pj_->key);
+            return followOf(to, role) == Follow::Free ? root : laneTonic(root, pj_->key);
         };
         trialShift_ = (int8_t)(base(rootWith(h, pj_->sounds[to], t.sound, engines::paramsOf), t.sound.role) - base(h.root, pj_->sounds[to].role));
     }
@@ -366,6 +371,7 @@ void Instrument::findMoved() {
     const uint8_t from = (uint8_t)(tp_->song.landed + tp_->kit.landed + tp_->songKit.on);
     landed_ = from != soundsFrom_;   // another song or kit since the last block
     soundsFrom_ = from;
+    if (fx::lane::kLaneNotes && (landed_ || heardRun_ != tp_->playGen)) { heardRun_ = tp_->playGen; forgetNotes(~0u); }
     const bool watched = watched_ > 0;
     if (watched) watched_ = (uint8_t)(watched_ - 1);
     const bool every = everywhere_ || res_.laid() || nev_ > 0 || (!watched && (step ? !lookedAhead_ : soon)) || wasStep_ || landed_ || syncAll_ || binding_ > 0 || tp_->temp.spread || tp_->temp.gliding || found_;
@@ -481,6 +487,7 @@ void Instrument::syncParts() {
             else if (type_[i] != kTypeUnset) for (int k = 0; k < kNotes; ++k) if (notes_[i][k].voice >= 0) endLaneNote(i, k);   // an engine row: its notes end; one still to start is the new one's
             if ((leaving_ >> i) & 1u) lanes_->leave(i, last_[i][0], last_[i][1]);
             type_[i] = kind;
+            forgetNotes(1u << i);
         }
         const bool redo = changed[i] || ladderMoved;
         if (redo) {
@@ -1408,17 +1415,18 @@ bool Instrument::slideNote(int p, Note& n) {
     return true;
 }
 
-// The lane's effects that play along hear which notes it plays: those struck within `within` of each other are a chord
+// The lane's effects that play along hear which notes it plays (fx::lane::Place): those struck within `within` of each other are a chord. A strum's share a tick
 void Instrument::tellNote(int p, int midi, uint32_t at, uint32_t within) {
-    const RoleDesc& role = roleDesc(sound(p).role);
-    fx_.sound(p, sound(p).role && role.autoFollow == Follow::Free ? 0 : midi, at - soundAt_[p] <= within);
+    const int role = sound(p).role;
+    fx_.sound(p, role && followOf(p, role) == Follow::Free ? 0 : midi, at - soundAt_[p] <= within);
     soundAt_[p] = at;
 }
 
-void Instrument::tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within) {   // a sample with a known note, played as fast as the hit plays it
-    if (!fx_.lanes().timed()) return;
+void Instrument::tellHit(int p, const SampleHit& hit, uint32_t at, uint32_t within) {   // a sample's note, played as fast as the hit plays it
+    if (!hearsNotes()) return;
     const SampleItem& it = *hit.smp;
-    tellNote(p, it.root && !it.chord ? (int)((float)it.root + 12.0f * lean::fastLog2((float)(hit.step * sr_) / (float)it.rate) + 0.5f) : 0, at, within);
+    const int note = it.root ? it.root : followOf(p, sound(p).role) != Follow::Free ? fx::lane::kRootNote + pj_->key : 0;   // (untagged, on KEY or CHORD: it is taken to be the key's own)
+    tellNote(p, note ? (int)((float)note + 12.0f * lean::fastLog2((float)(hit.step * sr_) / (float)it.rate) + 0.5f) : 0, at, within);
 }
 
 void Instrument::startLaneNote(const Ev& e) {
@@ -1426,7 +1434,7 @@ void Instrument::startLaneNote(const Ev& e) {
     Note& n = notes_[p][e.note];
     if (!n.used || n.gen != e.gen) return;
     n.at = e.live ? (uint32_t)clock_ + (uint32_t)e.offset : (uint32_t)e.tick;
-    if (fx_.lanes().timed()) tellNote(p, n.midi, n.at, n.live ? kTogether : 0);
+    if (hearsNotes()) tellNote(p, n.midi, n.at, n.live ? kTogether : 0);
     if (slideNote(p, n)) return;
     trimNotes(p, cap_[p] - 1);   // room for this one
     float vel = e.vel;

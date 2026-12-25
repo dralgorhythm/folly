@@ -1,6 +1,6 @@
-#include "app/Theory.h"
 #include "core/Cold.h"
 #include "fx/lane/Resonator.h"
+#include "fx/lane/Steps.h"
 #include "lean/LeanDsp.h"
 
 // RESONATOR for one lane: four strings tuned to a chord of the song's key, and what the lane plays strikes them all. A hat, a snare or a noise sings the
@@ -11,21 +11,6 @@
 // the other: what rings goes on, at the new note.
 namespace fx {
 namespace lane {
-static constexpr int kSeven = 7;
-// How many semitones over the key `step` steps of its scale are. No scale is set: MAJOR's, as its chords are. A scale of five or six has no step for every
-// one of a chord's seven, so a step in the chord takes the next one up
-static constexpr int kMajor = 1;   // app/Theory.h kScales' row
-int scaleRow(const Song& song) { return song.scale > 0 && song.scale < app::kScaleCount ? song.scale : kMajor; }
-static int stepsIn(int row) { return app::kScales[row].count; }
-int semis(int row, int step) {
-    const int n = stepsIn(row);
-    int oct = 0;
-    while (step < 0) { step += n; --oct; }
-    while (step >= n) { step -= n; ++oct; }
-    return 12 * oct + app::kScales[row].deg[step];
-}
-int chordStep(int row, int seventh) { return (seventh / kSeven) * stepsIn(row) + ((seventh % kSeven) * stepsIn(row) + kSeven - 1) / kSeven; }
-
 namespace {
 
 enum Param : uint8_t { NOTE = kOwn, CHORD, RING, TONE, WIDTH, LOW_CUT, kParams };

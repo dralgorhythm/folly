@@ -41,7 +41,8 @@ class LaneRack {
     uint32_t struck() const { return struck_; }
     // A note of the lane's has started: one more of the chord that came last (`with`), or the first of the next. 0: it has no pitch
     void sound(int lane, int midi, bool with);
-    const uint8_t* notes(int lane) const { return notes_[lane]; }
+    void forget(int lane) { for (uint8_t& n : notes_[kLaneNotes ? lane : 0]) n = 0; }   // what it struck is of another run or sound
+    const uint8_t* notes(int lane) const { return notes_[kLaneNotes ? lane : 0]; }
     bool timed() const { return timed_; }   // some lane holds an effect that asks for it
     void at(int in) { hits_ = in ? 0 : struck_; pool_.place = place_; pool_.place.now += (uint32_t)in; pool_.place.beat += (float)in * song_.bpm / (60.0f * pool_.sampleRate()); if (pool_.place.beat >= kPlaceBeats) pool_.place.beat -= kPlaceBeats; }
     void step() { pool_.step(); }            // once a block that runs, before the lanes
@@ -63,7 +64,7 @@ class LaneRack {
     Song song_;
     Place place_;
     bool timed_ = false;
-    uint8_t notes_[cap::kLanes][Place::kNotes] = {};
+    uint8_t notes_[kLaneNotes ? cap::kLanes : 1][Place::kNotes] = {};
     uint32_t busy_ = 0, before_ = 0, struck_ = 0, hits_ = 0, clock_ = 0;
 };
 

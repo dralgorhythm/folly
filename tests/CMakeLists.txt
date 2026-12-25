@@ -743,6 +743,7 @@ add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp 
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
+target_compile_definitions(audio_test PRIVATE DBOY_LANE_NOTES=1)   # what a lane plays, told to its effects (fx/lane/LaneFx.h Place): no player's build asks yet
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes

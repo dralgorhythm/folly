@@ -41,6 +41,7 @@ class FxSection {
     void setPlace(float beat, bool playing, int frames) { rack_->setPlace(beat, playing, frames); }   // LaneRack::setPlace, before process()
     void struck(uint32_t lanes) { rack_->struck(lanes); }
     void sound(int lane, int midi, bool with) { rack_->sound(lane, midi, with); }   // LaneRack::sound
+    void forget(int lane) { rack_->forget(lane); }
     void setKey(uint8_t key, uint8_t scale) { rack_->setSong({rack_->song().bpm, key, scale}); }   // the song's, for the lanes' effects: once a block, a compare while it stays
     // What the CPU governor has taken from the effects (bit n = cost::Action n; cost/Degrade.h): the shared ones in `fxMask`, each part's amp in
     // `ampMask[p]`. The settings stay as they are; the effect is bypassed (faded out and not run) until the ladder gives it back.
