@@ -64,7 +64,7 @@
     */src/app/Finds.cpp.*(.text .text.* .rodata.*9kFindRowsE)
     */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
-    /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp, Take.cpp or CardTable::trade:
+    /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp or CardTable::trade:
        nearly all of each runs while the audio is held (undo alone 5.5 KB). */
     */src/app/Bindings.cpp.*(.text .text.*)
     */src/app/StepNote.cpp.*(.text .text.*)
