@@ -2,6 +2,7 @@
    packed_code.ld's. */
     /* Not UiMarks.cpp: it holds the audio for every frame. */
     */src/app/Ui.cpp.*(.text .text.*)
+    */src/app/SongLoads.cpp.*(.text .text.*)
     */src/app/UiMidi.cpp.*(.text .text.*)
     */src/app/UiFinds.cpp.*(.text .text.*)
     */src/app/UiKnock.cpp.*(.text .text.*)
