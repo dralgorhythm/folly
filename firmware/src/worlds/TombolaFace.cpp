@@ -29,7 +29,7 @@ constexpr int kCx = 420, kCy = 261, kRh = 144;
 constexpr int kMaxCols = 2 * kRh + 2 * A::kPx;   // the widest shape a column fill draws
 constexpr uint32_t kPaper[3] = {0xf4ead4, 0xe2d4b6, 0xcbb994};   // lit, middle, shaded facets
 constexpr uint32_t kEdge = 0x6a5a44, kEdgeShade = 0x8a7a5e, kRust = 0xd8582e, kPin = 0xf4ead4;
-constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a;
+constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a, kCoffee = 0x5a3820, kRing = 0x8a6444;
 constexpr uint32_t kBead[kMaxBalls] = {0xc4623e, 0x5a7aa4, 0xd4a03e, 0x6e9468, 0x8e5e86, 0xc87a8a, 0x66788e, 0xe0d2b0};   // the channel names
 constexpr uint8_t kFacetTone[kEdges] = {2, 2, 1, 0, 0, 1};   // facet behind wall e, by how it faces the window (top left)
 constexpr int kGlowTicks = kTicksPerBeat / 2;   // how long a struck wall glows
@@ -236,6 +236,12 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (in.channel >= n && in.channel < kMaxBalls) {   // the bead the lane hears is not in the drum (BALLS): it waits on the cloth
         constexpr Pt kWaits{654, 402};
         bead(c, kWaits, ballRadius(in.channel) * kRh / kRadius, kBead[in.channel], 0, 1, 0, mineIn(in));
+    }
+    if (glow) {   // the table shakes: a ring goes out in the coffee
+        constexpr int kX = 118, kY = 166, kSteps = 3;
+        const int r = (3 + 2 * (s.hitAge * kSteps / kGlowTicks)) * A::kPx;
+        A::disc(c, kX, kY, r, kRing);
+        A::disc(c, kX, kY, r - A::kPx, kCoffee);
     }
     crane(c, kCraneX, kCraneY, s.hop < kHopTicks);
     if (in.pets) {   // Tiny asleep on the cloth, breathing

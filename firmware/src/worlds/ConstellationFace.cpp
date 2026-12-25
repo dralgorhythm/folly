@@ -144,7 +144,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect area) {
             c.fill(x, y, 3, 3, kStarC, 235);
         }
     });
-    c.fill(lx, l.y0 - 12, 3, l.h + 36, kLineC, 170);   // the line, and its lantern at the foot
+    constexpr int kFalls = 5;
+    for (int i = 0; i < kFalls; ++i) c.fill(lx, l.y0 - 12 + (l.h + 36) * i / kFalls, 3, (l.h + 36) / kFalls + 1, kLineC, 200 - 32 * i);   // the line, a light that falls from the sky, and its lantern at the foot
     for (int q = 0; q < 4; ++q)   // count-ok: the lantern's four glints (a soft disc read as a bubble)
         c.fill(lx + (q & 1 ? 12 : -12), l.y0 + l.h + 33 + (q & 2 ? 12 : -12), A::kPx, A::kPx, kEmber, 140);
     c.fill(lx - 6, l.y0 + l.h + 27, 15, 15, 0x3a2a20);

@@ -96,9 +96,12 @@ void burst(gfx::Canvas& c, const Stage& g, int x, int vel, int since, uint32_t c
 
 void ball(gfx::Canvas& c, const Stage& g, int x, int y, uint32_t col, int alpha) {
     y -= g.r;   // it stands on the floor, not in it
-    A::disc(c, x, y, g.r, gfx::mix(0x101814, col, 110), alpha, true);
-    A::disc(c, x - A::kPx / 2, y - A::kPx / 2 - 1, g.r - A::kPx, col, alpha, true);
-    c.fill(x - g.r / 2, y - g.r / 2 - 1, A::kPx, A::kPx, kGlint, alpha);
+    const int r = g.r - A::kPx;
+    A::disc(c, x + 2, y + 2, r, 0x101814, alpha / 2, true);   // its shade on the slate: the window is up on the left
+    x -= A::kPx; y -= 2;
+    A::disc(c, x, y, r, gfx::mix(0x101814, col, 110), alpha, true);
+    A::disc(c, x - 1, y - 2, r - A::kPx / 2, col, alpha, true);
+    c.fill(x - r / 2, y - r / 2 - 1, A::kPx, A::kPx, kGlint, alpha);
 }
 
 // `lanes`: a colour a channel (0: no lane plays it), or none for the small face, which is all accent.
@@ -146,13 +149,13 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
 void paw(gfx::Canvas& c, int since) {
     static constexpr uint8_t kRow[][2] = {{15, 21}, {12, 21}, {8, 20}, {2, 17}, {1, 14}, {0, 11}, {0, 8}, {0, 7}, {1, 6}};   // each row's first and last column
     constexpr int kRows = sizeof kRow / sizeof kRow[0], kToes = 5;
-    const int back = since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0, x = 759 + 5 * back, y = 327;
+    const int back = since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0, x = 768 + 5 * back, y = 327;
     for (int r = 0; r < kRows; ++r) {
         const int to = kRow[r][1] * A::kPx < 822 - x ? kRow[r][1] * A::kPx : 822 - x, from = kRow[r][0] * A::kPx;   // (drawn back, it goes in under his chest)
-        c.fill(x + from, y + r * A::kPx, to - from, A::kPx, kChalk);
+        c.fill(x + from, y + r * A::kPx, to - from, A::kPx, kChalk, 225);
         if (r >= kToes && r % 2) c.fill(x + from, y + r * A::kPx, 3 * A::kPx, A::kPx, kFaint);
     }
-    for (int i = 0; i < 3; ++i) c.fill(x - 3 - 9 * i, y - 3 + 9 * i, 3 * A::kPx, A::kPx, kChalk, 200);   // count-ok: three strokes of its swing
+    for (int i = 0; i < 3; ++i) c.fill(x + 18 - 9 * i, y - 3 + 5 * i, 3 * A::kPx, A::kPx, kChalk, 200);   // count-ok: three strokes of its swing
 }
 }   // namespace
 
