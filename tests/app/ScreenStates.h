@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+#include <filesystem>
 #include <fstream>
 #include <functional>
 #include <initializer_list>
@@ -59,7 +61,7 @@ inline std::string lowered(std::string s) {
 }
 
 // The backdrops the card holds, preloaded for the host (V01's baked test files, tests/board/backdrops): the worlds' and the engines' scenes draw
-// over them. frames.txt lists them, each named as its world or engine is, so a new one is a file and a line there. A build with a staged page has its
+// over them. Each is named as its world or engine is, so a new one is only a file there. A build with a staged page has its
 // pictures too (content/art), as its card does.
 inline const gfx::BackdropShelf& testBackdrops() {
     static gfx::BackdropShelf shelf;
@@ -77,15 +79,16 @@ inline const gfx::BackdropShelf& testBackdrops() {
         shelf.world[shelf.count++] = id;
         return true;
     };
-    std::ifstream list(dir + "frames.txt");
-    for (std::string file_, hash; list >> file_ >> hash;) {
-        add(dir + file_ + ".nbd", pictureNamed(file_));
-    }
+    std::vector<std::string> names;
+    for (const auto& f : std::filesystem::directory_iterator(dir))
+        if (f.path().extension() == ".nbd") names.push_back(f.path().stem().string());
+    std::sort(names.begin(), names.end());   // (a folder's own order differs from machine to machine)
+    for (const std::string& name : names) add(dir + name + ".nbd", pictureNamed(name));
     struct Staged { const char* name; bool on, cast = true; };
     static const Staged kStaged[] = {
         {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
         {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS},
-        {"switchyard", DBOY_RIDE}, {"lamproom", DBOY_LAMP, false}, {"foldcliff", DBOY_CREASE, false},
+        {"switchyard", DBOY_RIDE}, {"lamproom", DBOY_LAMP, false}, {"chapel", DBOY_SINGER}, {"foldcliff", DBOY_CREASE, false},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -941,8 +944,10 @@ inline const ScreenStateList& screenStates() {
             int n = 0;
             const engines::PageDef* pages = enginePages(id, &n);
             for (int p = 0; p < n; ++p)
-                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p]))
+                if (pages[p].group == engines::Group::Body && gfx::hasScene(id, pages[p])) {
                     all.push_back({lowered(engines::at(i)->name) + "_body_play", [id](Rig& r) { r.engine(id, Key::Flt2, 0); r.struckLane(3, 80); }});
+                    break;   // the first of them: PRISM's AMP has its own state
+                }
         }
         // the sampler's two, a snare 80 ms in
         all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});

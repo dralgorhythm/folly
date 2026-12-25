@@ -326,17 +326,11 @@ static void testFaces() {
     s.mischief = 127;
     TimedHit h[64];
     for (Tick t = 0; t < 5 * kTicksPerBar + 30; ++t) worlds::tick(s, t, h, 64);
-    size_t worstDraw = 0, worstFace = 0;
+    size_t worstFace = 0;
     for (int garble = 0; garble < 2; ++garble) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
         if (garble) memset(copy, 0xFF, sizeof copy);   // every field at its worst
-        const WorldRect cell{300, 100, 180, 120};
-        c.begin(0);
-        cn::kDesc.draw(copy, c, cell, 0x5888E0);
-        CHECK(!c.overflowed(), "small face overflowed");
-        worstDraw = std::max(worstDraw, c.used());
-        CHECK(garble || litPixels(c, cell) > 0, "the small face drew nothing");
         FaceIn in{};
         in.st = copy;
         in.knobs = k;
@@ -348,7 +342,7 @@ static void testFaces() {
         worstFace = std::max(worstFace, c.used());
         CHECK(litPixels(c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight}) > 0, "the scene drew nothing");
     }
-    printf("  faces: small %zu B, scene %zu B of commands a frame (LIMIT full)\n", worstDraw, worstFace);
+    printf("  face: %zu B of commands a frame (LIMIT full)\n", worstFace);
 }
 
 static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run

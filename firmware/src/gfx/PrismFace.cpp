@@ -722,8 +722,8 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     if (!ring) {
         const int hx = x0 + iround(hold / total * (float)w);
         art::dots(cv, hx, ceilY, hx, floorY, 12, kDim);
-        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // over the line (beside it where the page's name is), on the side with room
-        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 25, "KEY UP", kInk, left ? Align::Right : Align::Left);
+        const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // over the line (beside it where the hold is short), clear of the page's name, on the side with room
+        cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 19, "KEY UP", kInk, left ? Align::Right : Align::Left);
         constexpr int kMost = kWidth - x0 - 39;   // (at the far right it stays on the page)
         if (in.cast) waits(cv, in, hx + 39 < kMost ? hx + 39 : kMost, Canvas::kMirror);
     }
@@ -736,8 +736,8 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     const int lo = v[px::LOW_CUT] > 20 ? fx(v[px::LOW_CUT]) : x0, hi = v[px::HI_CUT] > 0 ? fx(v[px::HI_CUT]) : x0 + w;
     constexpr int by = kIce + 6;
     if (hi > lo) cv.fill(lo, by, hi - lo, 3 * kPx, mix(in.acc, kIceDark, 130));
-    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 21, kPx, 30, kInk);   // a cut that is on stands up as a post
-    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 21, kPx, 30, kInk);
+    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 9, kPx, 21, kInk);   // a cut that is on stands up as a post
+    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 9, kPx, 21, kInk);
     line(cv, x0, "THE BAND THE CUTS LET INTO THE FILTER", kDim);
 }
 

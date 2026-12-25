@@ -1,4 +1,4 @@
-/* tools/board_cost.py --itcm: 184 functions, about 59392 B, that the songs' dearest blocks waited for */
+/* tools/board_cost.py --itcm: 184 functions, about 59392 B, that the songs' dearest blocks waited for, and its ITCM_KEPT */
 *(.text._ZN2fx10readLine16EPKsiiffPfi)
 *(.text._ZN2fx4Duck3hitEi)
 *(.text._ZN2fx4Duck6struckEPfii)
@@ -11,6 +11,7 @@
 *(.text._ZN2fx4lane9LaneChain6settleEv)
 *(.text._ZN2fx4lane9LaneChain7processEPfS2_ibb)
 *(.text._ZN2fx4lane9LaneScope7runningEi)
+*(.text._ZN2fx5FxAmp7processEPKfS2_PfS3_iRf)
 *(.text._ZN2fx6FxComp7processEPfS1_i)
 *(.text._ZN2fx6FxTone7processEPfS1_i)
 *(.text._ZN2fx7FxDelay7processEPKfS2_PfS3_i)
@@ -120,6 +121,7 @@
 *(.text._ZN7engines5prism12_GLOBAL__N_13ex2Ef)
 *(.text._ZN7engines5prism12_GLOBAL__N_14sin1Ef)
 *(.text._ZN7engines5prism12_GLOBAL__N_15incOfEf)
+*(.text._ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i)
 *(.text._ZN7engines5prism12_GLOBAL__N_17heardOfERKNS_5ModInE)
 *(.text._ZN7engines6colour12_GLOBAL__N_19runEitherILi2EEEvRNS0_5StateERKNS0_5PatchEPKfS9_PfSA_i)
 *(.text._ZN7engines6colour3hitERNS0_5StateERKNS0_5PatchEfRKNS0_5DriftE)

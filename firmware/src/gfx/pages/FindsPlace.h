@@ -6,6 +6,7 @@
 #include "app/Staged.h"
 
 #if DBOY_FINDS
+#include "gfx/KnockFace.h"
 #include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
@@ -39,6 +40,7 @@ struct Thing {   // one of them, about to be drawn
     const Look& look() const;
 };
 
+constexpr int kGlints = 5;
 struct FindScene {
     core::UnitId art;             // its picture; its things are on the sheet kCast after it
     const Look* looks;            // in the order of kFindRows
@@ -49,6 +51,7 @@ struct FindScene {
     void (*missing)(const Thing&);   // not found yet
     void (*around)(const Thing&);    // found: what it does to the place, its light, its shadow. All of these come before
     void (*stands)(const Thing&);    // ... the things
+    Glint glint[kGlints];         // where its water shimmers, whatever has been found
 };
 extern const FindScene kFindsBeach, kFindsVillage, kFindsWoods, kFindsLake;
 

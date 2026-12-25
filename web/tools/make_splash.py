@@ -6,7 +6,7 @@ tests/app/render_screens.cpp draws gfx::drawSplash with the firmware's own code.
 import os, subprocess, tempfile
 from PIL import Image
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-STATE = "splash-200-8"             # the moon's phase the goldens use (mark_ready), and every stone lit (gfx::splash::kStoneCount)
+STATE = "splash-200-10"            # the moon's phase the goldens use (mark_ready), and every stone lit (gfx::splash::kStoneCount)
 
 with tempfile.TemporaryDirectory() as tmp:
     subprocess.run([f"{ROOT}/tests/build/render_shots", tmp, STATE], check=True, stdout=subprocess.DEVNULL)
