@@ -50,8 +50,9 @@ static void listingTests() {
     sv.put(5, "HOUSE", 124);
     CardSlots c(sv);
     ok(sv.reads == 0, "building it reads nothing");
-    ok(!c.has(0), "before the first read no slot is known to hold anything");
+    const CardSlots& drawn = c;
     SlotInfo si;
+    ok(!drawn.info(0, si) && sv.reads == 0, "a picture before the first read has every slot empty, and does not touch the card");
     ok(c.info(0, si) && std::string(si.name) == "TECHNO" && si.bpm == 140, "slot 0 lists its name and tempo");
     ok(sv.reads == kCardSlots, "the first query reads the whole card, once");
     ok(c.has(0) && c.has(5) && !c.has(1), "has() says which slots hold a project");
@@ -112,8 +113,12 @@ static void pieceTests() {
     c.readAgain();
     sv.deleteSlot(0);
     for (int i = 0; i < 10; ++i) c.readOne();
-    ok(!c.has(0) && c.has(29), "half way through another reading, the rest is what it was");
+    const CardSlots& drawn = c;
+    ok(!drawn.info(0, si) && drawn.info(29, si), "half way through another reading, a picture has the rest as it was");
     ok(c.info(29, si) && sv.reads == 2 * kCardSlots, "a query reads the rest, and no slot twice");
+    c.readAgain();
+    sv.deleteSlot(29);
+    ok(!c.has(29) && sv.reads == 2 * kCardSlots + 1, "one slot asked for before its turn is read then, and no other");
 }
 
 static void refreshAllTests() {
@@ -127,7 +132,7 @@ static void refreshAllTests() {
     ok(sv.reads == kCardSlots, "...and a query after it does not read the card again");
     sv.put(7, "B", 99);
     sv.has[0] = false;   // the card changed outside the UI
-    ok(c.has(0) && !c.has(7), "a change outside is not seen by itself");
+    ok(c.has(0) && !c.has(7), "a change outside is not seen by itself");   // (all were read)
     c.readAgain();
     ok(c.info(7, si) && std::string(si.name) == "B" && !c.has(0) && c.has(7), "after readAgain() a query reads the card afresh");
     ok(sv.reads == 2 * kCardSlots, "...every slot once");
