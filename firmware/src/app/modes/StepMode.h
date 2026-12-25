@@ -49,7 +49,6 @@ class StepMode final : public ModeController {
     void layerDown(int i);                            // a layer key is a lane here
     void touch(const Bind& bd);                                 // a knob is about to turn: one that edits the cursor's step puts a note on it first
 
-#if DBOY_HOUSE
     // ---- the house (StepHouse.cpp): STEPS and NOTES under the hands
     bool house() const;                               // this mode is on it
     bool onMusic() const;                             // ... and goes with the song
@@ -72,7 +71,6 @@ class StepMode final : public ModeController {
     bool knobHome(const Bind& b);                     // false: this knob has no start here
     template <class F>
     void eachOther(F&& f);                            // the other steps held with the one the cursor is on (Ui.cpp, its one caller: Panel is whole there)
-#endif
 
    private:
     int slidePos() const;    // SLIDE: the step under the finger, or the open lock's, as a pool position; -1: the lane's own value
@@ -90,7 +88,6 @@ class StepMode final : public ModeController {
     void snap(const char* label, bool fresh);
     StepCore& begin();
 
-#if DBOY_HOUSE
     static constexpr int kHeldKeys = 8;               // the lane keys that are steps
     uint32_t openedAt_ = 0u - kOpenMs;                // when the picked lane last became another
     struct Down { bool on, used; uint8_t idx, lane, pat; uint32_t at; };
@@ -116,7 +113,6 @@ class StepMode final : public ModeController {
     int shown_ = -1;                                  // the song's step on show, and since when
     uint32_t shownAt_ = 0;
     bool away_ = false;                               // a hand has stopped the page
-#endif
 
     Panel& p_;
     int sub_ = 0;

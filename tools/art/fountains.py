@@ -43,7 +43,13 @@ def paint():
     for v in (129, 133, 138, 145):
         for u in range(v * 7 % 37, W, 37): p.rect(u, v, u + 11, v + 1, RIPPLE)
     p.rect(0, NEAR, W, NEAR + 1, RIPPLE); p.rect(0, 149, W, 151, STONE); p.rect(0, 151, W, 154, ROOF); p.rect(0, 154, W, H, NIGHT)
-    for _ in range(90): u, v = R.randint(0, W), R.randint(157, H); p.rect(u, v - 2, u + 1, v, TREE)
+    # the lawn before it, and the path to the house
+    p.rect(0, 157, W, H, TREE); half = 26 + 1.1 * (p.yy - 154); path = (p.yy >= 154) & (np.abs(p.xx + .5 - 160) < half); p.m((p.yy >= 157) & (np.abs(p.xx + .5 - 160) < half + 1), LEAF)
+    for _ in range(130):
+        u, v = R.randint(0, W - 2), R.randint(159, H)
+        if abs(u + 1 - 160) > 30 + 1.1 * (v - 154): p.rect(u, v, u + 2, v + 1, LEAF)
+    p.m(path, ROOF)
+    for v in (160, 165, 172): p.m(path & (p.yy == v), WATER)
     curtain(p, CLOTH, LIT, SHADE, LAMP)
     return p
 if __name__ == '__main__': paint().save(sys.argv[1])

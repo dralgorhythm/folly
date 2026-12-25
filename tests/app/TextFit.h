@@ -89,6 +89,8 @@ struct TextFit {
     static Box shown(Box b, Box clip) {
         if (b.y0 < clip.y0) b.y0 = clip.y0, b.r = 0;
         if (b.y1 > clip.y1) b.y1 = clip.y1, b.r = 0;
+        if (clip.x0 > 0 && b.x0 < clip.x0) b.x0 = clip.x0, b.r = 0;
+        if (clip.x1 < kWidth && b.x1 > clip.x1) b.x1 = clip.x1, b.r = 0;
         return b;
     }
     // Something a text could be in: not a hairline, nor a band right across the glass

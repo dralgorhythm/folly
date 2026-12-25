@@ -23,7 +23,7 @@ bars 12
 6.1.0 key Shift up
 6.2.0 key Stop tap          # STOP, and PLAY again a beat later: a new run (gstep from 0, the queue emptied)
 6.3.0 key Play tap
-7.1.0 key Sub tap           # STEP again: home
+7.1.0 key Lane tap          # home
 7.1.0 turn 6 -1             # LENGTH, on HOME
 7.1.0 key Right tap              # P3 queued (SHIFT + right twice on HOME: design L9 gave SHIFT + lane key to silent select)
 7.1.0 key Right tap

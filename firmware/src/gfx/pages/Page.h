@@ -84,12 +84,8 @@ int slcMode(const Project& pj, int lane);
 inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
 // Where the playhead is on a lane's own steps, its RATE, the world it rides and all (-1: stopped)
 inline float stepSounding(const TransportView& tp, const LaneHead& ln) {
-#if DBOY_RIDE
     if (!tp.playing || tp.shownStep < 0 || !ln.len) return -1.0f;
     return app::stepSounding(ln, riddenPlace(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.rideAway, tp.groundSteps), tp.shownPass, tp.groundSteps);
-#else
-    return tp.playing && tp.shownStep >= 0 && ln.len ? app::stepSounding(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.shownPass, tp.groundSteps) : -1.0f;
-#endif
 }
 // ACCENT (LILT) in a picture: how loud, 1..127, a hit of `vel` on the lane's step `i` shows in the pass being played (stopped: the first from PLAY)
 struct Lift {
@@ -132,6 +128,13 @@ int fitText(Canvas& cv, int x, int y, int w, const char* s, uint32_t c, Align a 
 int wrapLines(const Font& f, int w, const char* s);   // how many lines wrapText would take
 int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a);
 void drawTabs(Canvas& cv, int right, int y, const char* const* names, int n, int on, uint32_t acc);
+// The lighthouse on the sampler's beach by night (tools/art/beach.py) has its lamp lit
+void harbour(Canvas& cv);
+// A sound over the water line `mid`, `n` columns an art pixel wide: from `lo` down to it and `hi` under it. The louder side stands, its reflection lies there. `picked`: the colour of the
+// columns `pick` marks. The upper half of gColumns.a is its own to use.
+void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked);
+// The lowest and highest (0 at least) of a stretch of a sound, looked at in a dozen places
+void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi);
 int tabsWidth(const char* const* names, int n);
 int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);
@@ -141,11 +144,7 @@ void footer(Canvas& cv, const char* s);
 // the pages, a file each
 void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-#if DBOY_HOUSE
-void drawHouse(Canvas&, const Ui&, const UiFrameState&, uint32_t);   // STEP as a house (staged): it takes the place of STEPS and CHORD
 const Backdrop* houseBackdrop();
-#endif
-void drawTracker(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);

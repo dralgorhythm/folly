@@ -25,7 +25,7 @@ def paint():
     p.rect(268, 43, 290, 47, STONE1); p.rect(268, 43, 284, 44, STONE); p.rect(286, 41, 291, 60, STONE1); p.rect(286, 41, 287, 60, STONE); p.rect(290, 41, 291, 46, SKY2)
     p.m(p.ell(277.5, 53, 7.6, 6.5) & (p.yy < 50) & (p.yy >= 46), SKY3); p.rect(260, 37, 262, 41, WARM); p.rect(259, 50, 263, 58, DARK)
     # the meadow: three even greens, lighter towards the middle, their borders soft
-    ground = p.yy >= HORIZON + 3; p.m(ground, GRASS0)
+    ground = p.yy >= HORIZON + 3 - 9 * np.exp(-((X - 160) / 62.) ** 2); p.m(ground, GRASS0)
     for rx, ry, c in ((172, 58, GRASS1), (122, 37, GRASS2)):
         for k, lv in enumerate((1, 2, 3)): p.dither(ground & p.ell(160, 104, rx - 5 * k, ry - 2 * k), c, lv)
         p.m(ground & p.ell(160, 104, rx - 15, ry - 6), c)
