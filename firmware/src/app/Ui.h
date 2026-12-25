@@ -506,6 +506,7 @@ class Ui : public Panel, public ViewSource {
     void saysLoaded(bool fellBack, int missing, int reset, int lost);    // what it says once it is in
     Str<16> leftName_;   // the song a load leaves with changes that no save holds
     void songTick();     // every pass: posts the song that waits once its samples are in, finishes the one that has landed
+    void songWhole() { if (tp_.song.settled != tp_.song.landed) songTick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
     SongNeed songNeeds(const Project& next, int ground, bool row) const;
     void songStages();
     void saysUnread(int slot);   // why that slot could not be read
