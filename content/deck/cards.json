@@ -1,6 +1,6 @@
 {
   "about": "The factory deck (design section 6, L15, L16; issue C02). Text and effects; each Starter's brief is the Ground it makes and the kit it deals (C03, tools/starters.py). Ids are stable and append-only. Checked by tools/deck.py.",
-  "suits": {"starter": 32, "dare": 13, "move": 30},
+  "suits": {"starter": 34, "dare": 13, "move": 30},
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
@@ -965,6 +965,69 @@
                   "4": {"hits": "X_______________........x_______", "len": 32, "root": 35, "notes": [0, 2], "gate": 127, "lean": 1},
                   "5": {"hits": "X_______________________________X_______________________________", "len": 64, "root": 47, "pitch": "key", "notes": [4, 3], "gate": 127, "lean": 4},
                   "7": {"hits": "........................x___x_x_........................x_______", "len": 64, "root": 83, "gate": 120, "notes": [4, 3, 1, 0], "lean": 3},
-                  "8": {"hits": "x_____x_x___x___x_______........x_____x_x___x___x_______........", "len": 64, "root": 59, "gate": 120, "notes": [4, 5, 4, 2, 0, 3, 5, 3, 1, 0], "lean": 2}}}]}}
+                  "8": {"hits": "x_____x_x___x___x_______........x_____x_x___x___x_______........", "len": 64, "root": 59, "gate": 120, "notes": [4, 5, 4, 2, 0, 3, 5, 3, 1, 0], "lean": 2}}}]}},
+    {"id": 76, "key": "S33", "suit": "starter", "name": "Depot Cat", "pack": "rink", "line": "It knows every stop and pays for none.", "plain": "Switchyard on A swaps the drums' beats. 122 BPM, G lydian.",
+     "brief": {"bpm": 122, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Shift Change"}, "world_b": null, "loud": -22.75, "energy": "mid", "poles": "Haunt + Dust", "kit": 1, "card_kit": "TROLLEY BELL", "key": "G", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vii", "iii"], "rate": 1}, "bars": 4, "hand": ["M04", "D06", "M20", "M23", "M18"],
+      "lanes": [
+        {"aboard": "A", "hits": "X..o......x..x..X.....x..x....xy", "len": 32, "when": "-..+......-..+..-.....-..+....+!", "level": 35, "bare": 30},
+        {"aboard": "A", "hits": "....X..o......X....oX.......X.oz", "len": 32, "when": "....-..!......-....+-.......-.+!", "lean": 1, "level": -15, "bare": 0},
+        {"aboard": "A", "hits": "..x.x.xo..x.x.x...xox.x.o.x.x.xx", "len": 32, "when": "..-.+.-!..-.+.-...-!+.-.!.-.+.-!", "lean": -1, "accent": -15, "level": 60, "bare": 10},
+        {"aboard": "A", "hits": "............X.x...........x.....", "len": 32, "when": "............-.-...........+.....", "lean": -1, "level": 20, "bare": 10},
+        {"aboard": "A", "hits": "............................................x.................y.", "len": 64, "when": "............................................-.................!.", "level": 20, "bare": 20},
+        {"hits": "X__x__x...x_x...X__x__x...x_..x.X__x__x...x_x...X_x_..x_x_..x_x_", "len": 64, "root": 31, "gate": 28, "notes": [0, 0, 2, 0, 1, 0, 0, 2, 0, -1, 0, 0, 2, 0, 1, 0, 1, 2, 1, 0, -1], "when": "-..-..-...+.!...-..-..-...+...!.-..-..-...+.!...-.-...-.+...+.!.", "lean": 1, "level": 10, "bare": 25},
+        {"hits": "X_______________X_________..x_x_X_______________X_________..x_x_", "len": 64, "root": 55, "chord": "MAJ7", "gate": 120, "when": "............................+.!.............................+.!.", "lean": 3, "level": -40, "bare": 40},
+        {"aboard": "A", "phrase": "EIGHT DOORS", "root": 55, "when": "..-..+-....+..-...-+.-.+..-.+-!.", "lean": 2, "level": -10, "bare": 45},
+        {"hits": "x___x_x_____........x___x_x_____x___x_x___x_........x_______....", "len": 64, "root": 67, "gate": 110, "notes": [6, 5, 4, 5, 4, 3, 5, 3, 1, 3, 4], "when": "-...-.-.............+...+.+.....-...-.-...-.........-...........", "lean": 3, "level": 20, "bare": 40},
+        {"aboard": "A", "hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -60, "bare": 0}
+      ],
+      "parts": [
+        {"energy": "high", "progression": {"chords": ["iii", "II", "I", "II"], "rate": 1},
+         "lanes": {
+           "1": {"aboard": "A", "hits": "X..oX.....x.Xx..X...X.x..x..X.xy", "len": 32, "when": "-..--.....-.-+..-...-.-..+..-.+!"},
+           "3": {"aboard": "A", "hits": "x.x.x.xxx.x.x.2.x.xox.x.x.xxx.2x", "len": 32, "when": "-.-.-.-+-.-.-.-.-.-+-.-.-.-+-.-!", "lean": -1, "accent": -15},
+           "6": {"hits": "X_x_..x_x_.xx_x_X_x_..x_x_.xx_x_X_x_..x_x_.xx_x_X_x_..x_x_x_x_xx", "len": 64, "root": 31, "gate": 28, "notes": [0, 0, 2, 0, -1, 0, 1, 0, 0, 2, 0, -1, 0, 1, 0, 0, 2, 0, -1, 0, 1, 0, 0, 2, 1, 0, 1, 2, 1], "lean": 1},
+           "9": {"hits": "x_____x_x___x_x_x_____x_x_______x_____x_x___x_x_x___x_______....", "len": 64, "root": 67, "gate": 110, "notes": [4, 5, 6, 7, 6, 5, 3, 5, 4, 5, 6, 8, 7, 6, 5], "lean": 3}
+         }},
+        {"energy": "low", "progression": {"chords": ["I", "vii"], "rate": 2},
+         "lanes": {
+           "1": null,
+           "4": null,
+           "2": {"aboard": "A", "hits": "....o.........x.....x.......x.oo", "len": 32, "when": "....!.........+.....+.......+.!!", "lean": 2},
+           "6": {"hits": "X_______________________....x_x_X_______________________........", "len": 64, "root": 31, "gate": 120, "notes": [0, 2, 0, 0], "lean": 1},
+           "9": {"hits": "x_______x___x___x___________....x_______x___x___x___________....", "len": 64, "root": 67, "gate": 120, "notes": [4, 5, 6, 4, 3, 4, 5, 3], "lean": 3}
+         }}
+      ]}},
+    {"id": 77, "key": "S34", "suit": "starter", "name": "Wrong Stop", "pack": "belfry", "line": "You slept past yours. So did the driver.", "plain": "Switchyard on A never comes home. 98 BPM, E harmonic minor.",
+     "brief": {"bpm": 98, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Night Line"}, "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Haunt + Dust", "kit": 15, "card_kit": "SLEEPER CAR", "key": "E", "scale": "HARM MIN", "progression": {"chords": ["iv", "V", "VI", "i"], "rate": 1}, "bars": 4, "hand": ["M20", "M25", "D10", "M12", "M29"],
+      "lanes": [
+        {"aboard": "A", "hits": "X.....x.x..x....X..o..x..x.x...y", "len": 32, "when": "-.....+.-..-....-..!..-..-.+...+", "level": 10, "bare": 23, "pan": 0},
+        {"aboard": "A", "hits": "....X.......X..o....X..o....X.oz", "len": 32, "when": "....-.......-..+....-..!......+!", "lean": 2, "level": -30, "bare": -57, "pan": 4},
+        {"aboard": "A", "hits": "x.x.x.xxx...x.x.x.x.xx.xx.x.x.2x", "len": 32, "when": "-.-...-+-...-...-...-+.-..-.+.-.", "lean": -1, "accent": -20, "level": 60, "bare": -12, "pan": 30},
+        {"hits": "X___..x_x_x_....X___..x_x___..x_X___..x_x_x_....X_______x_....x_", "len": 64, "root": 28, "gate": 100, "notes": [0, 0, 2, 3, 0, 0, 2, 1, 0, 0, 1, 2, 0, 3, 1], "when": "........-.+.............-.....+.........-.+.............-.....+.", "lean": 1, "level": -30, "bare": -32, "pan": 0},
+        {"hits": "X_____________..X_____________..X_____________..X_________..x_x_", "len": 64, "root": 52, "chord": "MIN", "gate": 127, "when": "............................................................+.!.", "lean": 3, "level": 45, "bare": -42, "pan": -30},
+        {"aboard": "A", "phrase": "LAST LAMPS", "root": 64, "when": "-.+..-.!-..+.-+.-.+...-.-+.!.-.+", "lean": 2, "level": 0, "bare": -22, "pan": 35},
+        {"hits": "..x___x_x___......x___..x_x___....x___x_x___......x_x___x_____..", "len": 64, "root": 64, "gate": 110, "notes": [5, 4, 3, 6, 5, 4, 5, 4, 2, 3, 1, 2], "when": "..-...-.-.........-.....-.-.......+...+.+.........+.+...+.......", "lean": 2, "level": 45, "bare": -22, "pan": -8},
+        {"aboard": "A", "hits": "............x___....................................y___........", "len": 64, "root": 52, "gate": 127, "notes": [2, 2], "when": "............-.......................................+...........", "level": 50, "bare": 8, "pan": 45},
+        {"aboard": "A", "hits": "........................................x...................y...", "len": 64, "when": "........................................-...................+...", "level": 60, "bare": 8, "pan": -60},
+        {"aboard": "A", "hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": -30, "bare": -300, "pan": 0}
+      ],
+      "parts": [
+        {"energy": "high", "progression": {"chords": ["i", "VI", "iv", "V"], "rate": 1},
+         "lanes": {
+           "1": {"aboard": "A", "hits": "X..x..x.x..x.x..X..x..x.xx.x..xy", "len": 32, "when": "-..+..-.-..+.+..-..+..-.-+.+..-!"},
+           "3": {"aboard": "A", "hits": "x.xxx.xxx.2xx.xxx.xxxx.xxxx.x.2x", "len": 32, "lean": -1, "accent": -20},
+           "4": {"hits": "X_x_..x_x_x_..x_X_x_..x_x___..x_X_x_..x_x_x_..x_X_x_..x_x_..x_x_", "len": 64, "root": 28, "gate": 80, "notes": [0, 0, 3, 2, 0, 1, 0, 0, 2, 3, 1, 0, 0, 3, 2, 0, 1, 0, 0, 1, 2, 0, 1], "lean": 1},
+           "7": {"hits": "..x_x_x___x_....x_____x_x_x_......x_x_x___x_....x_____x___x___..", "len": 64, "root": 64, "gate": 110, "notes": [1, 2, 4, 6, 7, 6, 4, 2, 1, 2, 3, 5, 6, 4, 1], "lean": 2}
+         }},
+        {"energy": "low", "progression": {"chords": ["iv", "i"], "rate": 2},
+         "lanes": {
+           "1": null,
+           "3": null,
+           "10": null,
+           "2": {"aboard": "A", "hits": "............x...............x..o", "len": 32, "lean": 3},
+           "4": {"hits": "X_______________________....x_x_X_______________________........", "len": 64, "root": 28, "gate": 127, "notes": [0, 2, 1, 0], "lean": 1},
+           "7": {"hits": "..x_____x_x_________..............x_____x___x_______............", "len": 64, "root": 64, "gate": 120, "notes": [5, 4, 3, 3, 1, 2], "lean": 3}
+         }}
+      ]}}
   ]
 }

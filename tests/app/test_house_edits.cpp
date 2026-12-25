@@ -1,4 +1,4 @@
-// Every edit the tracker, STEPS and CHORD can make, on STEP as a house (DBOY_HOUSE): the tracker's hands on one song and the house's on another leave
+// Every edit the tracker, STEPS and CHORD can make, on STEP as a house: the tracker's hands on one song and the house's on another leave
 // the same steps, and one UNDO takes each back. The tracker goes when this holds (#1690).
 #include "ScreenStates.h"
 
@@ -29,7 +29,7 @@ struct Hands : Rig {
     void tap(int i) { ui->layerDown(i); wait(60); ui->layerUp(i); wait(60); }
     void turn(int enc, int d) { ui->turn(enc, d); wait(60); }
     StepMode& mode() { return const_cast<StepMode&>(ui->stepMode()); }
-    void tracker() { mode().setFace(1); wait(60); }
+    void tracker() { mode().setFace(2); wait(60); }
     void ok(Key k) { ui->keyDown(Key::Ok); press(k); ui->keyUp(Key::Ok); wait(60); }   // three bars held, and an arrow
     void rows(int n) { for (int i = 0; i < n; ++i) press(Key::Down); }
     // the house: step i's key held while `f` is done, on STEPS or on NOTES
@@ -112,9 +112,9 @@ void everyKnob() {
         };
         std::set<std::pair<int, int>> house = on(0);
         CHECK(h.mode().house(), "STEPS is the house's");
-        for (const auto& k : on(2)) house.insert(k);
+        for (const auto& k : on(1)) house.insert(k);
         CHECK(h.mode().house(), "NOTES too");
-        for (const auto& k : on(1)) CHECK(kKeys.count(k.first) || house.count(k), "lane %d: the tracker's knob %d/%d is in the house", way, k.first, k.second);
+        for (const auto& k : on(2)) CHECK(kKeys.count(k.first) || house.count(k), "lane %d: the tracker's knob %d/%d is in the house", way, k.first, k.second);
     }
 }
 
