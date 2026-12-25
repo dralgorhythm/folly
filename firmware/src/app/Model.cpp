@@ -33,7 +33,6 @@ void defaultMidi(LaneMidi midi[kLanes]) {
 namespace app {
 namespace v10 {
 
-#if DBOY_RIDE
 uint32_t rideAsked(const LaneHead& h, uint32_t away) {
     const int s = rideOf(h);
     return s && canRide(h) ? away >> 8 * (s - 1) & 0xff : 0;   // count-ok: a byte a slot
@@ -43,7 +42,6 @@ float riddenPlace(const LaneHead& h, float place, uint32_t away, int len) {
     const uint32_t by = rideAsked(h, away) & worlds::kRideStep;
     return by ? place + (float)((int)riddenPlace((uint32_t)whole, by, (uint32_t)len) - whole) : place;
 }
-#endif
 
 namespace {
 
@@ -391,9 +389,7 @@ void sanitize(Ground& g) {
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
         if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
-#if DBOY_RIDE
         if (rideOf(h) > cap::kWorldSlots) setRide(h, 0);
-#endif
     }
     Progression& p = g.prog;
     for (ChordSlot& c : p.slots) {

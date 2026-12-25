@@ -84,12 +84,8 @@ int slcMode(const Project& pj, int lane);
 inline int leanPx(const Project& pj, const LaneHead& ln, int lane, int pitch) { return leanOf(pj, ln, lane) * pitch / cap::kTicksPerStep; }
 // Where the playhead is on a lane's own steps, its RATE, the world it rides and all (-1: stopped)
 inline float stepSounding(const TransportView& tp, const LaneHead& ln) {
-#if DBOY_RIDE
     if (!tp.playing || tp.shownStep < 0 || !ln.len) return -1.0f;
     return app::stepSounding(ln, riddenPlace(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.rideAway, tp.groundSteps), tp.shownPass, tp.groundSteps);
-#else
-    return tp.playing && tp.shownStep >= 0 && ln.len ? app::stepSounding(ln, (float)tp.shownStep + (float)tp.stepPart * (1.0f / 256.0f), tp.shownPass, tp.groundSteps) : -1.0f;
-#endif
 }
 // ACCENT (LILT) in a picture: how loud, 1..127, a hit of `vel` on the lane's step `i` shows in the pass being played (stopped: the first from PLAY)
 struct Lift {
@@ -148,11 +144,7 @@ void footer(Canvas& cv, const char* s);
 // the pages, a file each
 void drawPlay(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawStepMode(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-#if DBOY_HOUSE
-void drawHouse(Canvas&, const Ui&, const UiFrameState&, uint32_t);   // STEP as a house (staged): it takes the place of STEPS and CHORD
 const Backdrop* houseBackdrop();
-#endif
-void drawTracker(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSound(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
