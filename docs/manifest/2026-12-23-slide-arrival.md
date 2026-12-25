@@ -1,1 +1,0 @@
-| 2026-12-23 | #1100 | After a slide, a scene that follows the lane's sound (an empty slot's hill, CRUSH, AMP, PHASER) glides from the shape it stood in to the sound of now in about 0.1 s. A hit on a page at rest shows at once, as before. No screen golden moves | It jumped there in one picture | Design thread, from the films of #1478 |

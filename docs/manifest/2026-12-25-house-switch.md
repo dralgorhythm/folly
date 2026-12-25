@@ -1,2 +1,0 @@
-
-| 2026-12-24 | STEP is the house (#1690) | Screens: STEP's and the tracker's views go, HOUSE stays; goldens of STEP, 24 redrawn, 11 of the tracker gone; `controls_blank.txt`: five of SAMPLES and TRACKER go, three come back as NOTES on a sampler lane, whose knobs are the same | STEPS and NOTES are one page, and it does what STEPS, TRACKER, CHORD and SAMPLES did (`house_edits`) | Jordan, 2026-12-24: "close enough ... Then keep moving forward", and "Yes, once the house passes" to the tracker's going |

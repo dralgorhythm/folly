@@ -1,1 +1,0 @@
-| 2026-12-24 | #1722, COLOUR's light on the ground | The lamp on the ground (PAN, LEVEL) is brightest in its middle and lets the water or the grass show through; the sampler's envelope page too | It lay on the drum's grass as a flat disc | Jordan, the polish of every page |

@@ -1,1 +1,0 @@
-| 2026-12-24 | GRAIN renders whole control blocks, its reading loop in steps that don't wait for each other | exact.txt: 26 GRAIN cases | The same cloud and the same curve through the samples, added up in another order. The 30 Starters with the card's kits: 14 the same to the bit, the rest 101 to 158 dB under the music | Issue 1523 |

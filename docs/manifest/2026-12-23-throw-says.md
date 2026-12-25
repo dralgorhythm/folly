@@ -1,1 +1,0 @@
-| 2026-12-23 | A throw says where the lane goes (#1203) | None | The pill says THROW DELAY and the message LANE 4 INTO DELAY, by whatever the effect is; a controller that switches a shared effect says its name too. SEND A and SEND B were on no page any more | A player hears where it goes under the name MIX has |

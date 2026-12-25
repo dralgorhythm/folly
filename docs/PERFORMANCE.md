@@ -31,32 +31,32 @@ Elsewhere, point to them: a copied number is wrong within a day.
 A feature's pull request leaves it alone, or two of them collide on it. Nothing checks that it is fresh, so read its commit first.
 
 <!-- tools/resources.py writes from here -->
-Of `b26f8e61`, 2026-12-24. Memory: counted. Songs: modelled on a full card, load control off, every lane sounding.
+Of `81abbeda2`, 2026-12-25. Memory: counted. Songs: modelled on a full card, load control off, every lane sounding.
 
 | Where | Used | Free | Floor | Over the floor |
 |---|---:|---:|---:|---:|
-| FLASH | 871.4 KB of 896.0 KB | 24.6 KB | 24.0 KB | 0.6 KB |
-| ITCMRAM (its limit is `gen_itcm.py --budget`) | 59.7 KB of 63.8 KB | 4.1 KB |  |  |
-| DTCMRAM | 114.2 KB of 128.0 KB | 13.8 KB | 8.0 KB | 5.8 KB |
-| RAM_D1 | 275.0 KB of 320.0 KB | 45.0 KB | 24.0 KB | 21.0 KB |
+| FLASH | 866.1 KB of 896.0 KB | 29.9 KB | 18.0 KB | 11.9 KB |
+| ITCMRAM (its limit is `gen_itcm.py --budget`) | 60.2 KB of 63.8 KB | 3.6 KB |  |  |
+| DTCMRAM | 114.3 KB of 128.0 KB | 13.7 KB | 8.0 KB | 5.7 KB |
+| RAM_D1 | 287.9 KB of 320.0 KB | 32.1 KB | 24.0 KB | 8.1 KB |
 | RAM_D2 (the debug mailbox) | 19.3 KB of 32.0 KB | 12.7 KB |  |  |
 | RAM_D3 | 0.0 KB of 16.0 KB | 16.0 KB |  |  |
-| PACKED: the end of the SDRAM, what flash holds packed | 687.9 KB of 896.0 KB | 208.1 KB |  |  |
-| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 887.4 KB | 8.6 KB | | |
-| Stack, the deepest path the code has | 11.9 KB of 16.0 KB | 4.1 KB | 3.0 KB | 1.1 KB |
-| SDRAM: what a full card leaves the samples | 10,172.0 KB of 15,488.0 KB | 5,316.0 KB | 5,120.0 KB | 196.0 KB |
+| PACKED: the end of the SDRAM, what flash holds packed | 812.8 KB of 896.0 KB | 83.2 KB |  |  |
+| FLASH, the same with a board session (`DBOY_BOARD_SESSION`) | 882.7 KB | 13.3 KB | | |
+| Stack, the deepest path the code has | 12.0 KB of 16.0 KB | 4.0 KB | 3.0 KB | 1.0 KB |
+| SDRAM: what a full card leaves the samples | 10,803.0 KB of 15,488.0 KB | 4,685.0 KB | 4,650.0 KB | 35.0 KB |
 
 | Song | Mean of a block | Dearest block | Could be added to every block | Lanes | Sampler | Effects | Sequencer | The rest |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| KITE SEASON | 52% | 75% | 18% | 21.0 | 10.7 | 11.2 | 6.2 | 2.5 |
-| SUNDAY RADIO | 47% | 69% | 21% | 6.6 | 19.8 | 16.9 | 0.8 | 2.6 |
-| VENDING MACHINE | 46% | 67% | 25% | 20.6 | 10.3 | 12.3 | 0.6 | 2.4 |
-| LOW TIDE | 45% | 59% | 26% | 10.2 | 13.3 | 18.4 | 0.9 | 2.2 |
-| LONG CABLE | 43% | 67% | 23% | 0.6 | 13.9 | 25.3 | 0.9 | 2.6 |
-| STRESS | 31% | 68% | 43% | 8.6 | 8.3 | 11.0 | 0.4 | 2.7 |
-| FULL MIX | 35% | 72% | 39% | 8.7 | 8.3 | 14.7 | 0.5 | 2.6 |
-| DEMO SONG | 16% | 36% | 53% | 1.1 | 4.2 | 5.2 | 3.0 | 2.0 |
-| The middle of the 31 Starters, column by column | 34% | 57% | 36% |  |  |  |  |  |
+| KITE SEASON | 48% | 70% | 22% | 20.8 | 8.2 | 10.7 | 6.2 | 2.4 |
+| VENDING MACHINE | 44% | 63% | 29% | 18.8 | 7.1 | 14.7 | 0.5 | 2.5 |
+| LAST CAROUSEL | 41% | 56% | 30% | 10.7 | 9.2 | 18.4 | 0.4 | 2.2 |
+| MIRROR BALL | 40% | 63% | 29% | 14.1 | 9.0 | 13.2 | 0.9 | 2.5 |
+| LOW TIDE | 39% | 52% | 32% | 9.8 | 8.7 | 18.3 | 0.5 | 2.1 |
+| STRESS | 28% | 62% | 46% | 8.5 | 6.0 | 10.8 | 0.4 | 2.4 |
+| FULL MIX | 31% | 66% | 42% | 8.5 | 6.0 | 14.3 | 0.4 | 2.2 |
+| DEMO SONG | 14% | 34% | 56% | 1.1 | 3.3 | 4.8 | 2.7 | 2.0 |
+| The middle of the 34 Starters, column by column | 30% | 49% | 40% |  |  |  |  |  |
 <!-- to here -->
 
 A floor is free room that no pull request may use (LEDGER). DTCMRAM's free part lies under the stack. PACKED is reserved whether or not it is used, and is not in the

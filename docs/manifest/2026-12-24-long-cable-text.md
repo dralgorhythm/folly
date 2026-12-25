@@ -1,1 +1,0 @@
-| 2026-12-24 | #1634 | Long Cable says it has "effects on most of its lanes", on the device and in the manual | It said "all six lane effects", and there are eight; a count goes stale | Found on a cold read of the manual |

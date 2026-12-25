@@ -1,1 +1,0 @@
-| 2026-12-23 | FX pages | STUTTER has its place, a gramophone in an orchard: golden fx_stutter is new; fx_empty, fx_choosing, fx_dark, fx_place and fx_preset count one effect more in the picker. FX stutter's tile budget is 160 | An effect needs its page before it can land (#1421) | Claude, design review yes |
