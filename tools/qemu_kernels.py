@@ -134,7 +134,7 @@ def run(build):
 UNIT = 5300              # instructions a block of one voice unit (the plain lean voice's row, before it was retired)
 OFF, OFF_SHARE = 0.15, 0.2   # units, share: what cost() may be off by, whichever is more
 OFF_COLOUR = 0.1         # units: the same for COLOUR, whose parts are small
-TIMED = {"LAMP": 1.33, "CREASE": 1.5, "PHASER": 1.75, "RESONATOR": 1.29}   # an effect that a card timed dearer than it counts: by how much (K16, docs/BOARD_TESTING.md). Its cost() says the card's
+TIMED = {"LAMP": 1.33, "CREASE": 1.5, "PHASER": 1.75, "RESONATOR": 1.29, "SINGER": 1.2}   # an effect that a card timed dearer than it counts: by how much (K16, SINGER on K17, docs/BOARD_TESTING.md). Its cost() says the card's
 WORTH = 0.03             # units: a rung that claims less is folded into the next (app/CostBridge.cpp kWorth)
 
 
