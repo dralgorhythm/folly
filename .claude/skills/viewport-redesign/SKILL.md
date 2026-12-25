@@ -49,7 +49,7 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
 4. **World faces are cheap drawings** (L19): a static frame plus at most about 16 small moving
    marks, redrawn only where they moved. **Effects have places too** (`gfx/scenes/`): FX's three slots each show their
    effect's, and MIX is the paper theatre, its ridges the lanes' real sound (`gfx/scenes/Theatre.h`, `fx/lane/LaneScope.h`).
-   What moves answers the sound or the hand, smoothly.
+   What moves answers the sound or the hand, smoothly. Light, motion, neighbours and the checks before a scene goes in: `docs/PLACES.md`.
 5. **Eight knobs keep zero-latency eye-to-hand binding**: four top, four bottom, values
    transient while turning.
 6. **Face one is played, not read**: it draws the page's state (a EUCLID ring, a phrase roll, a

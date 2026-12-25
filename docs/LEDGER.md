@@ -67,8 +67,9 @@ one takes a reason in the pull request.
 | HOUSE new song | 50 | STEP as a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
-| HOUSE stairs | 53 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
-| HOUSE slices | 43 | a sample that plays its slices by itself (SYNC), and hits of its own over it; mean 20 |
+| HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
+| HOUSE short | 51 | the same on a lane of eleven steps: the other lanes' windows move on behind an edge each time it begins again; mean 23 |
+| HOUSE slices | 46 | a sample that plays its slices by itself (SYNC), and hits of its own over it, their light a quarter of a second long; mean 20 |
 | HOUSE lanes | 326 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 234 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 11 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |

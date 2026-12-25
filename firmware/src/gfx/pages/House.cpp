@@ -1,5 +1,7 @@
 #include "gfx/pages/Page.h"
 
+#include <string.h>
+
 #include "app/ChordSound.h"
 #include "app/Slides.h"
 #include "app/StepNote.h"
@@ -50,7 +52,7 @@ void drawPaper(Canvas& cv, int x, int y, int w, int h, const Paper& p) {
     constexpr uint32_t kEnds = 0x7a5a58, kEyes = 0x7a4028, kMark = 0xd8d0e4;
     const uint32_t ends = p.chance ? p.col : mix(0xffffff, p.col, 60);   // (its two ends alone are a World's hit: lighter, or the wall has them)
     const uint32_t rest = mix(ends, kRoom, p.faint ? 60 : 140 + p.vel * 115 / 127);
-    const uint32_t body = p.lit ? mix(0xffffff, rest, 64) : rest, heart = p.lit ? kHeart : mix(0xffffff, rest, p.faint ? 12 : 40 + p.vel * 76 / 127);
+    const uint32_t body = p.lit ? mix(0xffffff, rest, 64) : rest, heart = p.lit ? kHeart : mix(0xffffff, rest, p.faint ? 12 : 20 + p.vel * 38 / 127);
     const int wide = p.chance >= 100 || (p.lit && !p.chance) ? w : p.chance * w / 100;
     if (p.marked) cv.stroke(x * kPx - kPx, y * kPx - kPx, (w + 2) * kPx, (h + 2) * kPx, kPx, kMark, false, 255, kPx * (w < 7 ? 1 : 3));
     for (int r = 0, n = 1; r < h; r += n) {   // paper on hoops, a run of like rows at a time
@@ -99,6 +101,7 @@ struct House {
     const bool smp = samplerOf(pj, sel), steps = playsOwnSteps(own);
     bool bare = false;    // the room just opened, before its lanterns are in
     int bar = 0;          // of the picked lane
+    const int16_t* old = nullptr;   // every small room's first step, where it is not this moment's: the way they were, while the next go over them
     float at = -1.0f;     // where it sounds, in its steps; -1: nothing does in this picture
     int low = 0, rows = 12;   // the lowest note in the open room, and how many semitones it is high
     // a sliced sampler lane: its height is which slice, and in SYNC the loop plays them all by itself
@@ -220,14 +223,28 @@ struct House {
         return gone >= 0.0f && gone < held && (float)f.hitAgeMs < gone * stepMs(pj, g, sel) + 120.0f && !(steps && left(s));
     }
 
+    // The step in the first window of a lane that is not picked. The window under the playhead is the one that sounds, whatever the lanes' lengths;
+    // a lane at a pace of its own shows its bar
+    int begins(int lane) const {
+        const LaneHead& ln = g.lanes[lane];
+        const int now = playing() && ownRate(ln) == ownRate(own) ? (int)stepSounding(f.tp, ln) : -1;
+        return mod(now >= 0 ? now - (int)at + first() : first(), ln.len ? ln.len : 1);
+    }
+
+    // Its light on the wall outlasts it (`far` 2 the wide round, 1 the near one): a short note is seen too
+    bool glows(int i, const StepCore& s, int far) const {
+        constexpr float kWideMs = 120.0f, kNearMs = 250.0f;   // since it was struck
+        const float gone = (at - (float)i) * stepMs(pj, g, sel);
+        return sounds(i, s) || (gone >= 0.0f && gone < (far == 2 ? kWideMs : kNearMs) && (float)f.hitAgeMs < gone + 120.0f && !(steps && left(s)));
+    }
+
     // a lane that is not picked: a window a step, lit as it plays
     void thin(int lane, int y) const {
         const LaneHead& ln = g.lanes[lane];
         const int n = ln.len ? ln.len : 1;
         const bool mine = playsOwnSteps(ln), sampler = samplerOf(pj, lane), muted = !ui.laneHeard(lane);
         const int now = playing() ? (int)stepSounding(f.tp, ln) : -1;
-        // the window under the playhead is the one that sounds, whatever the lanes' lengths; a lane at a pace of its own shows its bar
-        const int shift = now >= 0 && ownRate(ln) == ownRate(own) ? now - (int)at + first() : first();
+        const int shift = old ? old[lane] : begins(lane);
         put(cv, 0x3a2742, kWall + 1, y - 1, kWide - 3, 1);
         for (int q = 0; q < kCols; ++q) {
             const int i = mod(shift + q, n), x = kX + q * kEach + 2;
@@ -264,7 +281,7 @@ struct House {
             const uint32_t body = lit ? mix(0xffffff, rest, 64) : rest;
             put(cv, body, a + 1, y - kTall / 2, w - 2, kTall);
             put(cv, body, a, y - kTall / 2 + 1, w, kTall - 2);
-            put(cv, lit ? kHeart : mix(0xffffff, rest, 40 + st.c.vel * 76 / 127), a + 1, y - light / 2, w - 2, light);
+            put(cv, lit ? kHeart : mix(0xffffff, rest, 20 + st.c.vel * 38 / 127), a + 1, y - light / 2, w - 2, light);
         }
     }
 
@@ -387,7 +404,7 @@ struct House {
         for (int far = 2; playing() && !arps && !bare && far > 0; --far)
             for (int i = back; i <= now && i < own.len; ++i) {
                 const StepView st = stepOf(i);
-                if (!st.on || !sounds(i, st.c) || (cut && sliceMuted(i, st))) continue;
+                if (!st.on || !glows(i, st.c, far) || (cut && sliceMuted(i, st))) continue;
                 int notes[kMaxChordNotes];
                 const int n = notesOf(i, st, notes), gate = gateLen(st.c.gate), more = gate > kGatePerStep ? (gate - kGatePerStep) * kEach / kGatePerStep / 2 : 0;
                 drawLight(cv, kX + (i - from) * kEach + 7 + more, (middle(notes[0], fl) + middle(notes[n - 1], fl)) / 2, more, far * (4 + 5 * st.c.vel / 127) + 3, y0 + 3, fl, far == 2 ? 0x4e2e3a : 0x7a443a);
@@ -532,8 +549,13 @@ struct House {
     }
 };
 
-// The bar on show, and the one that was there until a moment ago
-struct Shown { int lane = -1, bar = 0, before = 0; uint32_t since = 0; };
+// What the rooms show, and what they showed until a moment ago: the picked lane's bar, and the first step in every other lane's room (they move on
+// together where a lane that is no whole bar long begins again)
+struct Shown {
+    int lane = -1, bar = 0, before = 0;
+    int16_t begins[kLanes] = {}, begun[kLanes] = {};
+    uint32_t since = 0;
+};
 }  // namespace
 
 const Backdrop* houseBackdrop() { return views::backdropOf(core::unit::House); }
@@ -544,8 +566,14 @@ void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc)
     h.at = stepSounding(f.tp, h.own);
     h.bar = ui.stepPage() / 2;   // (it goes with the music: StepMode::follow)
     h.fit();
-    if (shown.lane != h.sel || !ui.stepMode().onMusic()) shown = {h.sel, h.bar, h.bar, f.nowMs - kTurnMs};
-    else if (shown.bar != h.bar) shown = {h.sel, h.bar, shown.bar, f.nowMs};
+    int16_t begins[kLanes];
+    for (int l = 0; l < kLanes; ++l) begins[l] = (int16_t)(l == h.sel ? 0 : h.begins(l));
+    const bool turned = shown.bar != h.bar || memcmp(begins, shown.begins, sizeof begins);
+    if (shown.lane != h.sel || !h.playing() || !ui.stepMode().onMusic()) shown.before = h.bar, shown.since = f.nowMs - kTurnMs;
+    else if (turned) shown.before = shown.bar, memcpy(shown.begun, shown.begins, sizeof begins), shown.since = f.nowMs;
+    shown.lane = h.sel;
+    shown.bar = h.bar;
+    memcpy(shown.begins, begins, sizeof begins);
     const uint32_t gone = f.nowMs - shown.since, open = f.nowMs - ui.stepMode().openedAt();
     const int top = kTop * kPx - kPx, tall = (kLanes * kThin + kOpen) * kPx;
     h.roof();
@@ -568,12 +596,13 @@ void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc)
         cv.pushClip(edge, top, kWidth - edge, tall);
         House was = h;
         was.bar = shown.before;
+        was.old = shown.begun;
         was.at = -1.0f;
         was.rooms();
         cv.popClip();
     }
     h.names();
-    if (const Backdrop* const sheet = views::backdropOf(core::unit::Loom + kCast)) Pets{sheet, f.moves}.draw(cv, pets::kTinyNaps, f.tp.playing, 6 * kPx, (131 + 13) * kPx);
+    if (const Backdrop* const sheet = views::backdropOf(core::unit::Loom + kCast)) Pets{sheet, f.moves}.draw(cv, pets::kTinyNaps, f.tp.playing, 4 * kPx, (131 + 13) * kPx);
 }
 
 }  // namespace gfx::page

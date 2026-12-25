@@ -14,7 +14,13 @@ class RandomHands {
    public:
     static constexpr uint32_t kEveryMs = 40;   // a press, a turn or a wait each
 
-    explicit RandomHands(uint32_t seed) : rng_(seed * 2654435761u + 1u) {}   // count-ok: Knuth's multiplier
+    void begin(uint32_t seed) {   // in place: a copy of the plan is 300 B of the main loop's stack
+        rng_ = seed * 2654435761u + 1u;   // count-ok: Knuth's multiplier
+        done_ = 0;
+        keys_ = 0;
+        lanes_ = 0;
+        at_ = count_ = waits_ = 0;
+    }
     void step(app::Ui& ui, app::Transport& tp);   // every kEveryMs
     void letGo(app::Ui& ui);                      // every key that is down goes up
     uint32_t done() const { return done_; }       // presses and turns so far
@@ -43,7 +49,7 @@ class RandomHands {
 
     void act(app::Ui& ui, app::Transport& tp, const Act& a);
 
-    uint32_t rng_, done_ = 0;
+    uint32_t rng_ = 1, done_ = 0;
     uint64_t keys_ = 0;     // down now, a bit each
     uint16_t lanes_ = 0;
     int at_ = 0, count_ = 0, waits_ = 0;
