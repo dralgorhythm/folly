@@ -5,7 +5,7 @@
     tools/deck.py gen                               writes firmware/src/app/DeckTable.inc, the deck the firmware plays (app/Cards.h)
     tools/deck.py --self-test                       planted faults are each reported
 
-Checks: ids 1..N, stable keys, suit sizes; text fits the card face; Starters carry a brief for C03 and no effects;
+Checks: ids 1..N (then, in a build that is not main's, its own from the kept range: tools/id_ranges.py), stable keys, suit sizes; text fits the card face; Starters carry a brief for C03 and no effects;
 Dares and Moves sit in one table slot (when, what, where) that matches what they do; every effect is an L16 kind
 whose names exist in the firmware (COLOUR's ParamDefs, the world's own knobs); and the plain line names each
 effect's target role and its action, so the words predict the change (T8). Only a Dare may act by words alone
@@ -15,7 +15,7 @@ The face limits are provisional until the DECK page is drawn (viewport-redesign)
 import copy, json, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import registry  # noqa: E402
+import id_ranges, registry  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
@@ -84,7 +84,7 @@ def phrase_names():
         return set(re.findall(r'"name": "([^"]+)"', fh.read()))
 
 
-def check(deck, params, knobs):
+def check(deck, params, knobs, main=None):
     errs = []
     cards = deck.get("cards", [])
     names = [(c.get("name") or "").upper() for c in cards]
@@ -97,8 +97,15 @@ def check(deck, params, knobs):
     if set(suits) != set(PREFIX):
         errs.append("suits must be exactly %s" % sorted(PREFIX))
     ids = [c.get("id") for c in cards]
-    if ids != list(range(1, len(cards) + 1)):
-        errs.append("ids must run 1..%d in order (append-only, never renumbered)" % len(cards))
+    run = 0   # main's cards, each on the place of its number; a build that is not main's adds its own after them (tools/id_ranges.py)
+    while run < len(ids) and ids[run] == run + 1:
+        run += 1
+    own = ids[run:]
+    lo, hi = id_ranges.CARDS_KEPT
+    if any(isinstance(i, bool) or not isinstance(i, int) or not id_ranges.within(i, id_ranges.CARDS_KEPT) for i in own) or len(set(own)) != len(own):
+        errs.append("ids must run 1..N in order (append-only, never renumbered); a build that is not main's adds its own cards after them, numbered %d..%d, each once (after a merge of main: move your own to the end, and give them the next free keys)" % (lo, hi))
+    elif own and (id_ranges.for_main() if main is None else main):
+        errs.append("card %s: %d..%d are kept for builds that are not main's. Ask for main's numbers in the pull request (docs/CHANGING.md, Numbers)" % (", ".join(map(str, own)), lo, hi))
     seen = {}
     for c in cards:
         tag = "card %s (%s)" % (c.get("id"), c.get("name"))
@@ -350,6 +357,26 @@ def self_test(deck, params, knobs):
             print("reported: %s" % name)
         else:
             print("FAILED: not reported: %s" % name); bad += 1
+    # A card of a build that is not main's: after main's, numbered from the kept range. Fine there, refused on the way to main.
+    def own(d, at=None, n=id_ranges.CARDS_KEPT[0] + 417):
+        c = dict(copy.deepcopy(by_key(d, "D01")), id=n, key="D%02d" % (d["suits"]["dare"] + 1), name="Plant %d" % len(d["cards"]))
+        d["cards"].insert(len(d["cards"]) if at is None else at, c)
+        d["suits"]["dare"] += 1
+        return d
+    kept = {
+        "a kept card headed for main": (own(copy.deepcopy(deck)), True, True),
+        "a kept card among main's": (own(copy.deepcopy(deck), at=len(deck["cards"]) - 1), False, True),
+        "a kept number twice": (own(own(copy.deepcopy(deck))), False, True),
+        "a number past the kept ones": (own(copy.deepcopy(deck), n=id_ranges.CARDS_KEPT[1] + 1), False, True),
+        "a kept card in a build of its own, refused": (own(copy.deepcopy(deck)), False, False),
+        "two kept cards in a build of their own, refused": (own(own(copy.deepcopy(deck)), n=id_ranges.CARDS_KEPT[0]), False, False),
+    }
+    for name, (d, main, want) in kept.items():
+        errs = check(d, params, knobs, main)
+        if bool(errs) == want:
+            print("reported: %s" % name if want else "passes: %s" % name.replace(", refused", ""))
+        else:
+            print("FAILED: %s: %s" % (name if not want else "not reported: " + name, "; ".join(errs[:3]))); bad += 1
     return bad
 
 
