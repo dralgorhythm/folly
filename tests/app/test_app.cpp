@@ -1,8 +1,11 @@
 // The panel's behaviour on the host: a port of the mockup's test suite (scratchpad t.js) to the C++ app core. Screen checks live in
 // test_screen.cpp. Run: ctest --test-dir tests/build
 #include <math.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <memory>
@@ -7536,6 +7539,68 @@ static void testCardHomes() {
     ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
 }
 
+// A walk of the sample list takes the board about a millisecond with a full card, so none may run while the audio is held. The samples nobody picks here
+// can't be read during a hold: a walk ends the test and says on which page.
+static char* shutAt = nullptr;
+static size_t shutSize = 0;
+static char shutWhere[96] = "";
+static void testNoWalkInAHold() {
+    std::unique_ptr<Rig> r(new Rig);
+    SampleLib& lib = *r->lib;
+    const int own = lib.count;
+    for (int c = 0; c < 6; ++c) lib.addCategory(("FULL" + std::to_string(c)).c_str());
+    for (int i = own; i < kMaxSamples; ++i) { lib.items[i] = lib.items[i % own]; lib.items[i].cat = (uint8_t)(lib.catCount - 1 - i % 6); }
+    lib.count = kMaxSamples;
+    const uintptr_t page = (uintptr_t)sysconf(_SC_PAGESIZE), from = ((uintptr_t)&lib.items[own + 64] + page - 1) / page * page, to = (uintptr_t)&lib.items[kMaxSamples] / page * page;
+    shutAt = (char*)from;
+    shutSize = to - from;
+    const auto was = signal(SIGSEGV, [](int) {
+        static const char kSay[] = "FAIL a walk of the sample list while the audio is held: ";
+        if (write(1, kSay, sizeof kSay - 1) < 0 || write(1, shutWhere, strlen(shutWhere)) < 0 || write(1, "\n", 1) < 0) _exit(2);
+        _exit(1);
+    });
+    r->sv.onHold = [](bool h) { mprotect(shutAt, shutSize, h ? PROT_NONE : PROT_READ | PROT_WRITE); };
+    Panel& p = *r->ui;
+    int smp = 0;
+    while (smp < kLanes - 1 && !isSampler(*r->pj, smp)) ++smp;
+    p.selectLane(smp);
+    ok(isSampler(*r->pj, smp), "a lane plays a sample");
+    const CardCtx ctx{0, 0, nullptr};
+    HeldKnob& song = r->tp.knobs.k[0];   // the song holds the lane's level
+    song.off = (uint32_t)((char*)&r->pj->sounds[smp].params[1] - (char*)r->pj);
+    song.wide = 2;
+    song.home = (int16_t)(r->pj->sounds[smp].params[1] + 1);
+    int pages = 0;
+    for (int with = 0; with < 2; ++with) {   // the song's knob, then a card
+        r->tp.knobs.n = with == 0;
+        if (with) for (int d = 0; d < kDeckCards && !r->tp.cards.any(); ++d) r->tp.cards.land(*r->pj, kDeck[d].id, ctx);
+        ok(!with || r->tp.cards.any(), "a card lies on the table");
+        for (int at = 0; at < kViewCount; ++at)
+            for (int face = 0;; ++face) {
+                const ViewRow& v = viewOf((Place)at);
+                r->home();
+                if (v.place != Place::Home) r->key(v.key);
+                if (face >= r->ui->faces()) break;
+                for (int i = 0; i < face; ++i) r->key(Key::Right);
+                if (r->ui->keyPlace() != v.place) break;
+                ok(r->ui->sel() == smp, "it stays on the lane");
+                snprintf(shutWhere, sizeof shutWhere, "%s %d, %s", v.name, face + 1, with ? "a card on the table" : "the song holds a knob");
+                for (int big = 0; big < 2; ++big) {   // big: with the knob key held, a sample knob is a folder
+                    if (big) r->ui->keyDown(Key::Spare);
+                    UiFrameState f;
+                    r->ui->settle();
+                    r->ui->frame(f);
+                    for (int i = 0; i < 8; ++i) { r->turn(i, 1); r->turn(i, -1); }
+                    if (big) r->ui->keyUp(Key::Spare);
+                    ++pages;
+                }
+            }
+    }
+    ok(pages > 60 && r->sv.holds > 60, "it looked at " + std::to_string(pages) + " pages");
+    r->sv.onHold = nullptr;
+    signal(SIGSEGV, was);
+}
+
 // LISTEN's marks: on every engine, each knob a live point moves carries one while it plays, off the knob's own place, and nothing else does.
 static void testListenMarks() {
     for (int e = 0; e < engines::count(); ++e) {
@@ -7707,6 +7772,7 @@ int main() {
     testExportNear();
     testGritTurnsOneWay();
     testCardHomes();
+    testNoWalkInAHold();
     testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();

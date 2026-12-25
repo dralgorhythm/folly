@@ -134,6 +134,7 @@ def run(build):
 UNIT = 5300              # instructions a block of one voice unit (the plain lean voice's row, before it was retired)
 OFF, OFF_SHARE = 0.15, 0.2   # units, share: what cost() may be off by, whichever is more
 OFF_COLOUR = 0.1         # units: the same for COLOUR, whose parts are small
+TIMED = {"LAMP": 1.33, "CREASE": 1.5}   # an effect that a card timed dearer than it counts: by how much (K16, docs/BOARD_TESTING.md). Its cost() says the card's
 WORTH = 0.03             # units: a rung that claims less is folded into the next (app/CostBridge.cpp kWorth)
 
 
@@ -154,7 +155,7 @@ def wrong_costs(out):
     bad = [f"{e}: no row in tests/qemu/costs.cpp" for e in re.findall(r"^uncosted (.+)$", out, re.M)]
     last = None
     for engine, preset, case, said, counted in re.findall(r"^cost ([^|]+)\|([^|]+)\|([^|]+)\|(\d+)\|(\d+)$", out, re.M):
-        said, is_ = int(said) / 1000, int(counted) / UNIT
+        said, is_ = int(said) / 1000, int(counted) / UNIT * TIMED.get(engine, 1.0)
         name = f"{engine} {preset}, {case}"
         if abs(said - is_) > (OFF_COLOUR if engine == "COLOUR" else max(OFF, OFF_SHARE * is_)):
             bad.append(f"{name}: cost() says {said:.2f} units, it counts {is_:.2f}")
