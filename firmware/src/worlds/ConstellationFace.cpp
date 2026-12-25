@@ -56,24 +56,6 @@ int litBy(const State& s, int index, int rest = 0) {   // the channel this star 
 }
 }   // namespace
 
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {   // the small face: the line's sector, its stars, the line crossing it
-    const State& s = *static_cast<const State*>(st);
-    constexpr int kPad = 8;
-    if (a.w < 4 * kPad || a.h < 4 * kPad) return;
-    const int sky = s.sky < skies() ? s.sky : 0, sps = s.sps < 1 ? 1 : s.sps > 8 ? 8 : s.sps;
-    const int at = s.at % (skyRow(sky).sectors * sps);
-    const Layout l{a.x + kPad, a.w - 2 * kPad, a.y + kPad, a.h - 2 * kPad};
-    int n, first;
-    const Star* stars = sectorStars(sky, at / sps, n, &first);
-    for (int j = 0; j < n; ++j) {
-        if (channelOf(stars[j].lat, 0) < 0) continue;   // the middle strip (the small face has no knobs)
-        const int x = l.x0 + stars[j].place * l.w / 256, y = l.y0 + (45 - stars[j].lat) * l.h / 90;
-        const int d = stars[j].mag <= kMid ? 4 : 2;
-        c.fill(x - d / 2, y - d / 2, d, d, accent, litBy(s, first + j) >= 0 ? 255 : 90);
-    }
-    c.fill(l.x0 + (at % sps) * l.w / sps, l.y0, 2, l.h, accent, 160);
-}
-
 // ---- the WORLD page's scene: the visual package's block-print night (worlds/constellation), over its backdrop. Sector ticks along the
 // top (the line's sector in rust), the strip's edges as dotted rules, the lane's strip between finer dotted rules, the stars by brightness, a sounded star
 // a glow in its lane's colour that fades, the line with its lantern, a shooting star when Mischief throws one. The farmhouse has one

@@ -1,4 +1,4 @@
-// Ringing faces. Both draw the ringers' own diagram: the lead now ringing, row under row, worked out from the copy's lead
+// Ringing face: the ringers' own diagram, the lead now ringing, row under row, worked out from the copy's lead
 // head, with the treble's path in red, the followed bell's in blue and the row ringing now marked. The lead is static
 // for a whole lead (8 to 16 rows), so a frame changes the row mark and the striking bell only: the cheap drawing L19 asks
 // for, with nothing scrolling (audit 04: "move the highlight").
@@ -59,23 +59,6 @@ void path(gfx::Canvas& c, const Lead& d, int bell, int x0, int px, int y0, int p
 }
 
 }   // namespace
-
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    Lead d;
-    work(s, d);
-    constexpr int kPad = 8;
-    const int px = (a.w - 2 * kPad) / d.n, py = (a.h - 2 * kPad) / d.len;
-    if (px < 4 || py < 3) return;
-    const int x0 = a.x + kPad + px / 2, y0 = a.y + kPad + py / 2, dot = (px < py ? px : py) / 3 + 1;
-    c.fill(a.x + kPad, y0 + d.now * py - py / 2, px * d.n, py, accent, 48, 2);
-    for (int r = 0; r < d.len; ++r)
-        for (int p = 0; p < d.n; ++p) {
-            const int b = d.rows[r][p];
-            const bool treble = b == 0, hit = r == d.struckRow && p == d.struck;
-            c.fill(x0 + p * px - dot / 2, y0 + r * py - dot / 2, dot, dot, accent, hit ? 255 : treble ? 220 : 50 + 12 * b);
-        }
-}
 
 namespace {
 namespace A = gfx::art;

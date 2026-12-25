@@ -101,20 +101,6 @@ int toSay(const State& s, int owl) {
 
 }   // namespace
 
-// The small face: the four on their beam, each bright as it sings, and the mouse on its way.
-void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    constexpr int kPad = 12;
-    const int w = a.w - 2 * kPad, size = w / 8 < a.h / 3 ? w / 8 : a.h / 3, y = a.y + a.h * 2 / 3;
-    if (size < 4) return;
-    c.fill(a.x + kPad, y, w, 2, accent, 120);
-    for (int i = 0; i < kChannels; ++i)
-        c.fill(a.x + kPad + w * (2 * i + 1) / (2 * kChannels) - size / 2, y - size, size, size, accent, s.sung[i] < kSingLoud ? 255 : 70, size / 2);
-    const int t = turnTicks(s.set[(s.phase == kCall ? s.at : s.at ^ 1) & 1] & 3), at = s.now < 0 ? 0 : s.now;
-    const int gone = s.phase == kCall && at < t ? at : s.phase == kAnswer && at < 2 * t ? (at < t ? t : 2 * t - at) : 0;
-    c.fill(a.x + kPad + (w - 6) * gone / t, y - 4, 6, 4, accent);
-}
-
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State& s = *static_cast<const State*>(in.st);
     const int x0 = between(kSits, along(in.knobs[kTurn])), manners = stopAt(kManners, in.knobs[kManners] & 127), awake = stopAt(kAwake, in.knobs[kAwake] & 127) + 1;

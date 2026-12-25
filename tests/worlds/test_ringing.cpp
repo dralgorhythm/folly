@@ -354,7 +354,7 @@ static void testReadingsMove() {
 static void testRegistry() {
     CHECK(find(core::unit::Ringing) == &ringing::kDesc, "registry row");
     CHECK(ringing::kDesc.stateBytes <= cap::kWorldBytes && ringing::kDesc.channels <= cap::kWorldChannels, "caps");
-    CHECK(ringing::kDesc.face && ringing::kDesc.draw, "both drawings");
+    CHECK(ringing::kDesc.face, "its face");
 }
 
 static void testFaces() {
@@ -378,18 +378,17 @@ static void testFaces() {
             for (int p = 0; p < 8; ++p) st->leadHead[p] = (uint8_t)(200 + p);
         }
         c.begin(0);
-        ringing::kDesc.draw(copy, c, WorldRect{40, 60, 200, 160}, 0xD070A8);
         FaceIn in{copy, s.knobs, {}, 0, 2, 0, 0xD070A8};
         in.readings[1] = 40000;
         ringing::kDesc.face(in, c, WorldRect{0, 0, (int16_t)gfx::kWidth, 540});
-        CHECK(!c.overflowed(), "faces overflowed the arena");
+        CHECK(!c.overflowed(), "the face overflowed the arena");
         used = std::max(used, c.used());
         for (int y0 = 0; y0 < 540; y0 += 16) {
             c.raster(strip, y0, 16);
             for (int i = 0; i < gfx::kWidth * 16; ++i) lit += strip[i] != 0;
         }
     }
-    CHECK(lit > 0, "the faces drew nothing");
+    CHECK(lit > 0, "the face drew nothing");
     printf("  faces: %zu B of commands per frame (both)\n", used);
 }
 

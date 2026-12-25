@@ -173,24 +173,6 @@ FACE_COLD int speedOf(const Ball& b, int vRef) {
 }
 }   // namespace
 
-FACE_COLD void draw(const void* st, gfx::Canvas& c, WorldRect a, uint32_t accent) {
-    const State& s = *static_cast<const State*>(st);
-    const int r = (a.w < a.h ? a.w : a.h) / 2 - 12;
-    if (r <= 8) return;
-    const int cx = a.x + a.w / 2, cy = a.y + a.h / 2;
-    Pt p[kEdges];
-    corners(p, cx, cy, r);
-    const bool glow = s.hitAge < kGlowTicks;
-    for (int e = 0; e < kEdges; ++e) seg(c, p[e], p[(e + 1) % kEdges], glow && s.hitEdge == e ? 6 : 3, glow && s.hitEdge == e ? kRust : accent);
-    arrow(c, cx, cy, heading(s), r / 3, A::kPx);
-    const int n = s.n < 1 ? 1 : s.n > kMaxBalls ? kMaxBalls : s.n;
-    for (int i = 0; i < n; ++i) {
-        const Pt q = toScreen(s.b[i], cx, cy, r);
-        const int d = 2 * (ballRadius(i) * r / kRadius) + 2;
-        c.fill(q.x - d / 2, q.y - d / 2, d, d, kBead[i], 255, d / 2);
-    }
-}
-
 FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const State s = atRest<State>(in, kDesc);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is

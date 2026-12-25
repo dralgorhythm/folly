@@ -38,11 +38,11 @@ static void sigil(Canvas& cv, int x, int y, int px, uint16_t id, uint32_t c, uin
             }
 }
 
-// One card at (x, y), w x h. `big`: the table's size, with what the card does. `lit`: on the table (from the hand: raised and ringed).
-static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, bool big, bool lit, uint32_t acc) {
+// One card at (x, y), w x h. `big`: the table's size, with what the card does. `lit`: on the table (from the hand: raised and ringed). `up`: how far over its place it still is; its shadow lies there already.
+static void drawCard(Canvas& cv, int x, int y, int w, int h, const CardDef& d, bool big, bool lit, uint32_t acc, int up = 0) {
     const uint32_t band = slotColour(d.slot);
     const int bandH = big ? 30 : 22;
-    cv.fill(x + 3, y + 4, w, h, 0x000000, 90, 4);                       // its shadow on the table
+    cv.fill(x + 3, y + 4 + up, w, h, 0x000000, 90, 4);                  // its shadow on the table
     cv.fill(x, y, w, h, kCardInk, 255, 4);                              // the inked edge
     cv.fill(x + 3, y + 3, w - 6, h - 6, kCardStock, 255, 2);            // the stock
     cv.fill(x + 3, y + h - 9, w - 6, 6, kCardShade);                    // a worn foot
@@ -95,6 +95,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
     const Project& pj = ui.project();
     const CardTable& table = ui.transport().cards;
     constexpr int kTop = 92, kBigW = 216, kBigH = 196, kBigGap = 24;
+    constexpr uint32_t kFalls = 18, kRaised = 12;
     constexpr int kHandTop = 304, kCardW = 90, kCardH = 108, kPitch = 95;
     static constexpr const char* kSlotName[] = {"WHEN", "WHAT", "WHERE"};
     static_assert(sizeof(kSlotName) / sizeof(kSlotName[0]) == kTableSlots, "a name per table slot");
@@ -106,7 +107,9 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
         CardDef own;
         const CardDef* d = cardOf(pj, comes ? comes : table.idAt((CardSlot)s), own);
         const int x = sx0 + s * (kBigW + kBigGap);
-        if (d) drawCard(cv, x, kTop, kBigW, kBigH, *d, true, false, acc);
+        const uint32_t ms = ui.laid(s);   // one that has just come falls the last of its way
+        const int up = (int)(kFalls - kFalls * ms * ms / (Ui::kLayMs * Ui::kLayMs));
+        if (d) drawCard(cv, x, kTop - up, kBigW, kBigH, *d, true, false, acc, up);
         else {
             const bool any = offers(cv, pj, (CardSlot)s, x, kTop, kBigW, kBigH);
             cardPlace(cv, x, kTop, kBigW, kBigH, any ? nullptr : kSlotName[s], kDim);
@@ -123,9 +126,10 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
         const int centre2 = 2 * i - (cap::kHandSlots - 1);                    // the fan: cards drop toward the ends
         const int x = hx0 + i * kPitch, y = kHandTop + centre2 * centre2 / 16;
         const bool down = d && d->slot != CardSlot::None && table.idAt(d->slot) == id;
-        if (d) drawCard(cv, x, down ? y - 12 : y, kCardW, kCardH, *d, false, down, acc);
+        const int top = down ? y - (int)(kRaised * ui.laid((int)d->slot) / Ui::kLayMs) : y;
+        if (d) drawCard(cv, x, top, kCardW, kCardH, *d, false, down, acc);
         else cardPlace(cv, x, y, kCardW, kCardH, nullptr, kOffText);
-        if (i == cursor) cv.stroke(x - 5, (down ? y - 12 : y) - 5, kCardW + 10, kCardH + 10, 2, kInk, true, 255, 6);   // the slot picked: a dashed frame round it
+        if (i == cursor) cv.stroke(x - 5, top - 5, kCardW + 10, kCardH + 10, 2, kInk, true, 255, 6);   // the slot picked: a dashed frame round it
         Str<4> no;
         no.num(i + 1);
         cv.text(F::kMono600_18, x + kCardW / 2, kPillY - 27, no.c_str(), d ? kCapInk : kDim, Align::Center);
