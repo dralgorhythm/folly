@@ -232,8 +232,9 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     const bool loaded = ui.rowLoaded(sel);
     constexpr int kTurnSteps = 8;   // a round of its reels
     constexpr int kTapeW = 460, kTapeH = 192, kTapeX = (kWidth - kTapeW) / 2, kTapeY = 134;
+    const float back = f.tp.playing && f.tp.shownPass ? 1.0f : 0.0f;   // every second pass of the Ground winds it back
     drawTape(cv, kTapeX, kTapeY, kTapeW, kTapeH, cur.col, cur.kind.c_str(), cur.name.c_str(), cur.line.c_str(), cur.lineC, !cur.has,
-             loaded ? f.tp.through(kTurnSteps) : 0.0f, loaded ? scenes::nearest((float)kGoesOver * f.tp.through(f.tp.groundSteps)) : 0);
+             loaded ? fabsf(back - f.tp.through(kTurnSteps)) : 0.0f, loaded ? scenes::nearest((float)kGoesOver * fabsf(back - f.tp.through(f.tp.groundSteps))) : 0);
     if (ui.nameCursor() >= 0 && cur.has) {   // the place CHARACTER turns: a bar under it, past the name's end too
         Str<24> upTo;
         for (int k = 0; k < ui.nameCursor(); ++k) upTo.ch(k < cur.name.size() ? cur.name.c_str()[k] : ' ');
