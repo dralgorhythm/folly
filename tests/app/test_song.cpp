@@ -314,7 +314,7 @@ static void testPlayLooksAhead() {
     r.pj->row[0].ground = (uint8_t)empty;
     r.tp.pat = 0;
     r.key(Key::Play);
-    ok(has(r.toast(), "NOTHING TO PLAY"), "the song starts on an empty Ground: " + r.toast());
+    ok(has(r.toast(), "IS EMPTY, YOUR MUSIC IS IN"), "the song starts on an empty Ground: " + r.toast());
     r.key(Key::Stop);
 }
 

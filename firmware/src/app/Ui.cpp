@@ -831,6 +831,24 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     }
 }
 
+bool Ui::groundSounds(int at) const {
+    const Ground& g = pj_.grounds[at];
+    for (int l = 0; l < kLanes; ++l) if (lanePlaysOn(pj_, g, l) || (loopRuns(pj_, g.lanes[l], l) && laneHeard(l))) return true;
+    return false;
+}
+
+// Ground `at` is empty and the song is not: which Ground has something, the nearest, and the one before rather than the one after. False: nothing said.
+bool Ui::sayEmpty(int at) {
+    if (!groundEmpty(pj_, pj_.grounds[at])) return false;
+    for (int by = 1; by < kGrounds; ++by)
+        for (const int g : {at - by, at + by})
+            if (g >= 0 && g < kGrounds && !groundEmpty(pj_, pj_.grounds[g])) {
+                say(Toast::MusicElsewhere, at + 1, g + 1);
+                return true;
+            }
+    return false;
+}
+
 void Ui::selectPattern(int p) {
     p = clampi(p, 0, kGrounds - 1);
     ps.closeLock();
@@ -1326,10 +1344,8 @@ void Ui::pressKey(Key k) {
             }
             if (tp_.playing) { stop(); break; }
             start();
-            bool any = false;
-            const Ground& g = tp_.songPlaying ? pj_.grounds[pj_.row[tp_.startRow].ground] : pattern();   // (the one that starts, not the one on show)
-            for (int l = 0; l < kLanes; ++l) any = any || lanePlaysOn(pj_, g, l) || (loopRuns(pj_, g.lanes[l], l) && laneHeard(l));
-            if (!any) say(Toast::NothingToPlay);
+            const int g = tp_.songPlaying ? pj_.row[tp_.startRow].ground : tp_.pat;   // (the one that starts, not the one on show)
+            if (!groundSounds(g) && !sayEmpty(g)) say(Toast::NothingToPlay);
             break;
         }
         case Key::Stop:
@@ -2798,6 +2814,7 @@ void Ui::tick() {
     if (deleteAsked_ >= 0 && now - deleteAskedAt_ >= kDeleteAskMs) { deleteAsked_ = -1; dirty(); }
     if (tp_.patChanges != seenPatChanges_) {   // the sequencer switched pattern: a lock on the old one closes
         seenPatChanges_ = tp_.patChanges;
+        if (tp_.playing && !tp_.songPlaying && !groundSounds(tp_.pat)) sayEmpty(tp_.pat);   // (the music stops here: say why. In a song an empty Ground is a rest)
         ps.closeLock();
         fixPage();
         dirty();
