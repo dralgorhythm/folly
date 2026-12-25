@@ -519,6 +519,8 @@ struct House {
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
+            } else if (!laneHits(g, sel)) {   // an empty room: the other way to fill it, which no page named
+                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A WORLD OR A PHRASE PLAY IT", kSoft, Align::Center);
             }
             y += kOpen;
         }

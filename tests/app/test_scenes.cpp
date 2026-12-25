@@ -701,8 +701,9 @@ int homeRuns() {
             scene(r, px);
             int top = 0, n = 0, sum = 0;
             const size_t bed = (size_t)(kBed - kFrom) * gfx::kWidth;
-            for (size_t i = 0; i < bed; ++i) top = std::max(top, px[i] >> 11);
-            for (size_t i = 0; i < bed; ++i) if ((px[i] >> 11) >= top - kNear) ++n, sum += (int)(i % gfx::kWidth);
+            constexpr size_t kEmbersX = 232;   // count-ok: where the embers begin (Play.cpp kTrackX); left of them stands the line that says who plays the lane
+            for (size_t i = 0; i < bed; ++i) if (i % gfx::kWidth >= kEmbersX) top = std::max(top, px[i] >> 11);
+            for (size_t i = 0; i < bed; ++i) if (i % gfx::kWidth >= kEmbersX && (px[i] >> 11) >= top - kNear) ++n, sum += (int)(i % gfx::kWidth);
             return sum / n;
         };
         r.pj->bpm = r.pj->grounds[0].bpm = fast ? 160 : 60;
