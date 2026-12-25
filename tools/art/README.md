@@ -7,7 +7,7 @@ cheap and checkable: **source → art grid → bake → firmware preview → che
    painter on the 320x180 art grid), or any outside image (Gemini, a sketch) reduced by
    `prep.py SRC OUT.png` (16:9 crop, area-average to the grid, ≤16 colours or a `--palette` of hex codes, lone pixels cleaned). Every painter keeps the world's anchors where its face draws (`worlds/<World>Face.cpp`).
    An outside picture that nearly works can be fixed rather than redrawn: `lift_bed.py` is Sandpile's (a pale bed under
-   the dunes, the hopper's wire).
+   the dunes, the hopper's wire), and `desert.py` takes its painted fence away and paints the lizard's rock.
 2. **Bake.** `tools/bake_backdrop.py` is the format's gate: 960x540, ≤16 exact RGB565 colours, ≤40 KB stored.
 3. **Preview.** `preview.py WORLD SRC.png OUT` draws the WORLD page with the firmware's own raster (`render_screens`,
    live marks and frame included): judge that, never the bare backdrop.
@@ -21,7 +21,7 @@ cheap and checkable: **source → art grid → bake → firmware preview → che
    | busyness | mean neighbour step < 0.06 | calm ground for moving marks |
 5. **Review** against the brief (docs/DESIGN.md 16.11: the three poles), side by side with today's, on the device render.
 
-People and animals come from `people.py` and `pets.py`, never from a painter's own shapes: docs/PEOPLE.md says who our people are and how one is built.
+People and animals come from `people.py`, `pets.py` and `lizard.py`, never from a painter's own shapes: docs/PEOPLE.md says who our people are and how one is built.
 
 Composition rules learnt: the frame floats (U05), so compose all 540 rows, with the interesting parts between and below
 the capsules; the live layer's colours are fixed in the face code, so a palette that moves

@@ -184,7 +184,7 @@ now is in the issue labelled `queue`.
 ## Room that nobody uses yet
 
 - **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with every staged page on.
-- **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
+- **RAM_D3, 16 KB, and 13 KB of RAM_D2.** The debug mailbox has the rest of RAM_D2. `DBOY_SOUND_IN_SRAM` (staged) leaves the mailbox out and runs PRISM, FM and COLOUR from both, cached: 21.7 KB of flash back with every option on (counted), its load for a card to say (`board_checks/sound-in-sram.md`).
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
 ## What nobody has measured

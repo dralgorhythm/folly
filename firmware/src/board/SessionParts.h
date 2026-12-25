@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "app/Ui.h"
+#include "board/RandomHands.h"
 #include "fx/lane/LaneFx.h"
 
 // What a board session plays to load the audio (board/Session.h LoadSongs, LoadChords, LoadMoves): one part after another, each with a line of its own in
@@ -14,7 +15,7 @@ class PartTour {
     // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
     // AtOnce: every knob a song can hold gliding on ten busy lanes, then the MORPH pedal sweeping as many again as TEMP can hold: the dearest a player can ask for.
     // Vending, Mirror: the two heaviest Starters, every lane on; one song a run, so the run's split by lane and effect is that song's.
-    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Reverbs, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine };
+    enum Kind : uint8_t { Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Reverbs, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Random };
     // Slots: a lane's own effects (fx/lane/LaneFx.h) over the scene as it plays, one kind at a time and then on more lanes: slotLoad().
     // Twelve: the three densest Starters, every lane on, AMP, ROOM and ROOM on the first four lanes: as many effects as a song may run (#1427).
     // Reverbs: PLATE, ROOM and CLOUD on the full mix, the song stopped over a tail, SIZE turned, MODEL changed (#1599).
@@ -22,7 +23,8 @@ class PartTour {
     // Hands: two knobs turned fast on each of the four densest Starters, then TEMP held, its knobs thrown, and let go.
     // NewFx: BAD LINE and ICE on one lane and on three of the two heaviest Starters. NewPages: the knock's page and FINDS over the heaviest.
     // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence.
-    explicit PartTour(Kind k) : kind_(k) {}
+    // Random: hands at random (board/RandomHands.h), a minute a part. Part n has the seed `first` + n in its name, and plays on in the song the one before left.
+    explicit PartTour(Kind k, int first = 0) : kind_(k), first_(first) {}
     static int count(Kind k);
 
     // Once a pass of the main loop. True when a part has just ended: name() says which one, until the next pass.
@@ -30,10 +32,16 @@ class PartTour {
     bool started() const { return started_; }   // this pass opened a part: what is measured starts here
     const char* name() const;
     int at() const { return at_; }
+    uint32_t presses() const { return hands_.done(); }   // Random: the part's keys and turns
     bool done() const { return at_ >= count(kind_); }
 
    private:
+    static constexpr int kRandomParts = 10, kRandomSecs = 60;   // count-ok: a run of ten minutes: one that hangs leaves the other runs
+    bool random(app::Ui& ui, app::Transport& tp, uint32_t now);
     Kind kind_;
+    int first_ = 0;
+    RandomHands hands_{0};
+    char name_[12] = {};
     int at_ = -1;
     bool ended_ = true, started_ = false;
     uint32_t from_ = 0;

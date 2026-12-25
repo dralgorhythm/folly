@@ -62,7 +62,7 @@
 *(.text._ZN3app9Sequencer7deliverEym)
 *(.text._ZN3app9Sequencer7processEim)
 *(.text._ZN3app9Sequencer8energizeEmm)
-*(.text._ZN3app9Sequencer9phraseForEim)
+*(.text._ZN3app9Sequencer9phraseForEi)
 *(.text._ZN3app9Sequencer9readTempoEb)
 *(.text._ZN3app9Sequencer9stepLanesEmyimm)
 *(.text._ZN3app9laneMutedERKNS_3v107ProjectERKNS_9TransportEi)
