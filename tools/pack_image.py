@@ -22,6 +22,8 @@ UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 32768  # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
+ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
+GIVEN_MOST = 8          # steps (memory/Packed.h, kGivenSteps)
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
@@ -323,18 +325,20 @@ def unpacked(elf):
     return got if got.startswith(copied) else b"", ran[0], regions
 
 
-def sealed(regions):
-    """The steps at the end of the SDRAM that the MPU keeps from being written (ARMv7-M, B3.5): a region's size is a power of two, a bit each switches its eighths off, and of two
-    regions over one address the higher number counts"""
-    def shut(a):
-        found = False
+def mapped(regions):
+    """What the MPU makes of the steps at the end of the SDRAM: (those that can't be written, those that are neither that nor ordinary memory). ARMv7-M, B3.5: a region's size is a
+    power of two, a bit each switches its eighths off, and of two regions over one address the higher number counts"""
+    def of(a):
+        kind = ORDINARY   # (region 4, which mpuConfigure() sets)
         for _, (rbar, rasr) in sorted(regions.items()):
             size = 2 << (rasr >> 1 & 31)
             into = a - (rbar & -size & 0xFFFFFFFF)
             if rasr & 1 and 0 <= into < size and not rasr >> 8 + into * 8 // size & 1:
-                found = rasr >> 24 & 7 in (5, 6, 7)
-        return found
-    return [a for a in range(SDRAM_END - (2 << 20), SDRAM_END, STEP) if shut(a)]
+                kind = rasr >> 16
+        return kind
+    kinds = {a: of(a) for a in range(SDRAM_END - (2 << 20), SDRAM_END, STEP)}
+    shut = [a for a, k in kinds.items() if k >> 8 & 7 in (5, 6, 7)]
+    return shut, [a for a, k in kinds.items() if k != ORDINARY and a not in shut]
 
 
 def check(elf):
@@ -389,11 +393,12 @@ def check(elf):
         print("FAIL unicorn is not installed" if ci else "packed: its unpacking is NOT CHECKED here, unicorn is not installed (CI's ARM job checks it)")
         return int(ci)
     got, ran, regions = unpacked(elf)
-    starts, runs = SDRAM_END - at["PACKED_BYTES"], at["_spacked"] & -STEP   # (what stands before _spacked was only copied on: the heap has it, up to the last whole step)
-    shut = sealed(regions)
-    if got and (at["_siitcm"] != starts or shut != list(range(runs, SDRAM_END, STEP))):
+    starts = SDRAM_END - at["PACKED_BYTES"]
+    runs = min(at["_spacked"] & -STEP, starts + GIVEN_MOST * STEP)   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
+    shut, odd = mapped(regions)
+    if got and (at["_siitcm"] != starts or shut != list(range(runs, SDRAM_END, STEP)) or odd):
         print(f"FAIL the packed part is {starts:#x} to {SDRAM_END:#x}, all of it from {runs:#x} on is run and read, and what the memory protection unit keeps from being written is "
-              + (f"{len(shut)} steps of 16 KB from {shut[0]:#x} to {shut[-1] + STEP:#x}" if shut else "nothing") + " (memory/Mpu.cpp, mpuSealPacked)")
+              + (f"{len(shut)} steps of 16 KB from {shut[0]:#x} to {shut[-1] + STEP:#x}" if shut else "nothing") + (f"; {len(odd)} steps from {odd[0]:#x} on are not the heap's kind of memory" if odd else "") + " (memory/Mpu.cpp, mpuSealPacked)")
         return 1
     if ran > STUCK:
         print(f"FAIL the firmware's unpacking (memory/Packed.cpp) does not end: {ran // 3 / 1e6:.0f} M instructions")

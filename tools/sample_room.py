@@ -97,7 +97,7 @@ def start_up(elf):
         why = f" ({e})"
     pc = mu.reg_read(r.UC_ARM_REG_PC) & ~1
     heap = read(first(END))
-    if heap > first(r"^_spacked$"):
+    if heap > first(r"^_spacked$") & -16384:   # (the memory protection unit opens whole steps)
         sys.exit(f"FAIL the heap ends at {heap:#x}, in what the main loop runs and reads from SDRAM (memory::packedGiven())")
     return spends[-1][0] if spends else 0, heap - SDRAM, spends, "" if pc == end else named(pc) + why
 
