@@ -61,6 +61,7 @@ struct SessionState {
     int nudges = 0;
     bool seen = false;
     char report[24576];
+    char partLine[700];
     char tourText[16384];
 };
 static SessionState* gS = nullptr;
@@ -187,7 +188,8 @@ static void partLine(uint32_t now) {
     const perf::BlockStats& a = audioEngine.stats;
     const uint32_t budget = audioEngine.budgetCycles(), blocks = a.count - gS->partBlocks;
     const uint32_t most = (uint32_t)((uint64_t)a.max * 1000u / budget), avg = blocks ? (uint32_t)((a.sum - gS->partSum) * 1000u / blocks / budget) : 0;
-    char what[40], t[700];
+    char what[40];
+    char (&t)[sizeof(gS->partLine)] = gS->partLine;   // (not on the stack: the parts press keys from the same function)
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
     n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d rung_avg_x10=%lu",

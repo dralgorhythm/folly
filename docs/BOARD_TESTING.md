@@ -132,9 +132,10 @@ Limits: 0 late blocks, no crash, no run skipped.
 Limits: 0 late blocks, no picture over 33 ms, main's average no higher than K14's.
 
 **K18** (table `kK18`): the next candidate, short, then the release. `projects first` opens PROJECTS before anything is written and `saves and loads` after a keep, each at its own start: the first new file of a start and the first look at PROJECTS
-may each read all the card's clusters, which K17's log showed as one pass of 456 ms. Then songs saved and loaded while one plays, a press at a time; SOUNDS with the card's whole library (`sound lists`, #1873); the effects, the songs and `moves` again;
-half an hour of hands, seeds 120 to 149. The runs that save songs play in `_HANDS`, as the hands do.
-Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`).
+may each read all the card's clusters, which K17's log showed as one pass of 456 ms. Then songs saved and loaded while one plays, a press at a time, left with changes and with new notes (#1864); SOUNDS with the card's whole library (`sound lists`, #1873); the effects, the songs and `moves` again, SINGER and CREASE
+in `slots`, and BOW's card basses and TYPE through every engine in `new engine gov` (#1900); half an hour of hands, seeds 120 to 149. The runs that save songs play in `_HANDS`, as the hands do.
+Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`). `boot_at` says at most 430 for
+`unpacked`; `sdram_free_kb` is 31 or 32 and `late_allocs` 0 in every run (#1176).
 
 ### Staged changes (A/B builds)
 
