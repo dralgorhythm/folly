@@ -1,5 +1,6 @@
 #include "core/Cold.h"
 #include "fx/lane/LaneFx.h"
+#include "fx/lane/Match.h"
 #include "lean/LeanDsp.h"
 
 // LAMP for one lane: a speaker that turns, as the lamp of a lighthouse does. The high part comes from the lens: nearer it is louder, brighter and a little sharp, away it is
@@ -26,12 +27,13 @@ constexpr float kSlept = 128.0f;   // samples: process() takes 64 at most, so a 
 struct State {
     float sr, speed, speedTo, ease, bend, near, width, drive, drum, phase, under, underSpeed, split, low, low2, dull[kSides], back[kSides], amp[kSides], shut[kSides], lowAmp;
     float driveTo, bendTo, nearTo, widthTo, drumTo, g;
+    Match match;   // of what DRIVE makes, before anything turns: a loud lane driven hard fell by 4 dB
     int32_t w;
     uint32_t now;
     bool set, placed, woke;
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "LAMP's state");
-DBOY_COLD void start(void* p, void*, float sr) { ((State*)p)->sr = sr; }
+DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.match.start(); }
 DBOY_COLD Real real(const int16_t* v, int k) {
     if (k == SPEED) return {v[SPEED] == 0 ? 0.0f : expo(v[SPEED], 0.3f, 9.0f), In::Hz};
     if (k == WEIGHT) return {expo(v[WEIGHT], 0.05f, 6.0f), In::Sec};
@@ -77,12 +79,16 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const float dLow = (1.0f + s.drum * lean::fastSinCycles(s.under) - lowAmp) * inv;
     const float g0 = s.g, dg = (s.drive - g0) * inv;
     s.g = s.drive;
-    float g = g0;
+    float g = g0, trim = s.match.gain;
+    s.match.step(n, 0.1f);
+    const float dTrim = (s.match.gain - trim) * inv;
     const int late = (int)(0.0012f * s.sr);
     float under[64];   // count-ok: the longest process()
     for (int i = 0; i < n; ++i) {
         g += dg;
-        const float x = lean::tanhFast(0.5f * g * (l[i] + r[i])) / (1.0f + 0.85f * (g - 1.0f));
+        trim += dTrim;
+        const float in = 0.5f * (l[i] + r[i]), hot = lean::tanhFast(g * in) / (1.0f + 0.5f * (g - 1.0f)), x = hot * trim;
+        if ((i & 3) == 0) s.match.hear(in, hot);
         low += s.split * (x - low);
         low2 += s.split * (low - low2);
         lowAmp += dLow;
@@ -90,10 +96,11 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         under[i] = lows[(s.w + i - late) & kMask] * lowAmp;
         ring[(s.w + i) & kMask] = x - low2;
     }
+    const float lift = 0.35f * s.near * fminf(1.0f, s.speed * s.sr * 3.3f);   // what turning away takes, on average; at rest it faces you
     float pk = 0.0f;
     for (int k = 0; k < kSides; ++k) {
         const float turn = s.phase + (k ? s.width : 0.0f), c = lean::fastSinCycles(turn + 0.25f), sn = lean::fastSinCycles(turn);
-        const float to = 0.0012f * s.sr + s.bend * sn, ampTo = 1.0f - 0.5f * s.near * (1.0f - c) + 0.12f * s.near, shutTo = 0.97f - 0.38f * s.near * (1.0f - c);
+        const float to = 0.0012f * s.sr + s.bend * sn, ampTo = 1.0f - 0.5f * s.near * (1.0f - c) + lift, shutTo = 0.97f - 0.38f * s.near * (1.0f - c);
         if (s.woke) { s.back[k] = to; s.amp[k] = ampTo; s.shut[k] = shutTo; }   // (a hit after a sleep finds the lens where it is now)
         float d = s.back[k], a = s.amp[k], z = s.dull[k], h = s.shut[k];
         const float dd = (to - d) * inv, da = (ampTo - a) * inv, dh = (shutTo - h) * inv;
@@ -112,9 +119,9 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.woke = false;
     s.w = (s.w + n) & kMask;
     s.low = low; s.low2 = low2; s.lowAmp = lowAmp;
-    return pk + 0.0f * (low + low2);
+    return pk + 0.0f * (low + low2 + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 0.86f; }
+float cost(const int16_t*) { return 0.90f; }
 void place(void* p, const Place& at) {   // the lens goes on turning while the lane is quiet and the effect sleeps
     State& s = *(State*)p;
     const float gone = (float)(at.now - s.now);
