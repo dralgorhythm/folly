@@ -32,13 +32,12 @@ def paint():
 INK, INK1, BEAK, STAR0, SOCK, SOCK1, PALE, COAT, DEEP, FEATHER, VEST, STEM = range(4, 16)
 def cast():
     p = Sheet([0x1a1820, 0x34323f, 0xe0a048, 0xfff6e0, 0xd8683c, 0xa84428, 0xeae4e4, 0xa8481f, 0x74301c, 0xe0994e, 0x2c9490, 0x8a7a48])
-    # the cloud, 104 by 48: LANE its body, LIT where the evening catches it, SHADE its wet underside
-    puffs = ((18, 34, 15, 10), (36, 24, 17, 15), (58, 18, 20, 16), (80, 26, 16, 13), (94, 35, 11, 8), (50, 34, 30, 11), (76, 36, 22, 9))
-    m = np.zeros((H, W), bool)
-    for x, y, rx, ry in puffs: m |= p.ell(x + 2, y + 2, rx, ry)
-    m &= p.yy < 46; p.m(m, LANE)
-    for x, y, rx, ry in puffs[:5]: e = p.ell(x + 2, y + 2, rx, ry); p.m(e & ~p.ell(x + 4, y + 5, rx, ry), LIT); p.m(p.ell(x + 4, y + 5, rx - 1, ry - 1) & e, LANE)
-    p.m(m & (p.yy > 36 + 2.4 * np.sin(p.xx * .22)), SHADE); p.dither(m & (p.yy > 32 + 2.4 * np.sin(p.xx * .22)) & (p.yy <= 36 + 2.4 * np.sin(p.xx * .22)), SHADE, 2)
+    # the cloud, 104 by 48. The sun is under the horizon, so its light lies on the underside (LIT); the tops are the evening's (LANE), with shade between the puffs
+    puffs = ((18, 34, 15, 10), (94, 35, 11, 8), (80, 26, 16, 13), (36, 24, 17, 15), (58, 18, 20, 16), (30, 37, 14, 8), (54, 35, 21, 10), (78, 37, 17, 8))
+    m = np.zeros((H, W), bool); foot = 43 + 1.6 * np.sin(p.xx * .22)
+    for x, y, rx, ry in puffs:
+        e = p.ell(x + 2, y + 2, rx, ry) & (p.yy < 46); m |= e; p.m(e, SHADE); p.m(e & p.ell(x + 1, y, rx - .5, ry - 1.2), LANE)
+    p.m(m & (p.yy > foot - 5), LIT)
     # a drop that falls, 5 by 12, and its splash, 13 by 6
     p.m(p.poly([(114, 13), (116, 4), (118, 13)]) | p.ell(116, 13, 2.4, 2.6), LANE); p.rect(115, 11, 116, 14, LIT)
     for dx, h in ((-6, 3), (-3, 5), (3, 5), (6, 3)): p.rect(130 + dx, 14 - h, 131 + dx, 16 - h, LIT)
