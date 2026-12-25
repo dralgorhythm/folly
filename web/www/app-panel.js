@@ -3,8 +3,8 @@ import { $ } from "./app-dom.js";
 
 const mb = (n) => (n / 1e6).toFixed(1);
 
-// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound
-export function createPanel({ engine, startAudio }) {
+// engine: {send, ready, requestFrame()}   startAudio(): the first key press starts the sound   sent(m): what the panel told the firmware
+export function createPanel({ engine, startAudio, sent }) {
   const mctx = $("#meter").getContext("2d");
   let peakHold = 0;
 
@@ -14,7 +14,7 @@ export function createPanel({ engine, startAudio }) {
 
   // A press before the engine is up has nothing to work on. PLAY is kept, as whoever pressed it is waiting to hear something, until STOP or a second PLAY takes it back.
   function send(m) {
-    if (engine.ready) { engine.send(m); return; }
+    if (engine.ready) { engine.send(m); sent(m); return; }
     if (dead || m.cmd !== "key" || !m.down) return;
     if (m.k === plateKeys.PLAY.k) playWhenReady = !playWhenReady;
     else if (m.k === plateKeys.STOP.k) playWhenReady = false;

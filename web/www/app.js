@@ -2,7 +2,7 @@
 //   app-engine.js   the engine worker and its port          app-audio.js    the audio graph          app-export.js   EXPORT's files to the computer
 //   app-keep.js     the songs kept in this browser
 //   app-player.js   the bench's note patterns and piano     app-library.js  the preset list         app-verdicts.js the listening verdicts
-//   app-panel.js    the meter, the screen and the plate     app-bench.js    the bench's controls
+//   app-panel.js    the meter, the screen and the plate     app-bench.js    the bench's controls          app-lesson.js   the lesson to play along with
 // Each part owns its state and is told what it needs; nothing is shared but what is passed. (A module script: it runs when the page is parsed, after the classic scripts before it.)
 import { $, BENCH, toast } from "./app-dom.js";
 import { createEngine } from "./app-engine.js";
@@ -13,6 +13,7 @@ import { createPlayer } from "./app-player.js";
 import { createLibrary } from "./app-library.js";
 import { createVerdicts } from "./app-verdicts.js";
 import { createPanel } from "./app-panel.js";
+import { createLesson } from "./app-lesson.js";
 import { createBench, pianoLights } from "./app-bench.js";
 
 let audioOn = "audio off";   // what the strip says of the sound once the engine is up
@@ -28,6 +29,7 @@ function showSong(name) {   // the song's name as a title: the firmware's letter
 // ---- the parts
 const exporter = createExporter();
 const keeper = createKeeper({ send: (m) => engine.send(m), toast });
+const lesson = createLesson({ toast });
 const engine = createEngine({
   keep: keeper.here,
   handlers: {
@@ -44,9 +46,10 @@ const engine = createEngine({
       if (BENCH) return;
       if (!master.matches(":active")) master.value = readState(m.state).master;
       showSong(m.song);
+      lesson.frame(m);
     },
     loading: (m) => panel.loading(m),
-    error: (m) => { console.error(m.msg); if (!engine.ready) { panel.failed("Folly did not load. Reload the page to try again, or use a current Chrome, Edge, Firefox or Safari."); $("#audioState").textContent = "did not load"; return; } toast("engine error: " + m.msg.split("\n")[0], 6000); },
+    error: (m) => { console.error(m.msg); if (!engine.ready) { lesson.close(); panel.failed("Folly did not load. Reload the page to try again, or use a current Chrome, Edge, Firefox or Safari."); $("#audioState").textContent = "did not load"; return; } toast("engine error: " + m.msg.split("\n")[0], 6000); },
   },
 });
 const audio = createAudio({
@@ -60,7 +63,7 @@ const audio = createAudio({
   onUnderruns: (n) => { $("#audioState").textContent = "audio on · underruns " + n; },
   onFail: (e) => toast("The sound did not start: " + e.message + ". Press again.", 6000),
 });
-const panel = createPanel({ engine, startAudio: () => audio.start() });
+const panel = createPanel({ engine, startAudio: () => audio.start(), sent: lesson.sent });
 const player = createPlayer({ engine, audio, target: { category: () => library.current()?.cat, id: () => library.selId }, lights: pianoLights });
 const library = createLibrary({ choose: (id, play) => bench.selectId(id, play), verdicts: { verdictOf: (id) => verdicts.verdictOf(id), markHtml: (id) => verdicts.markHtml(id) } });
 const verdicts = createVerdicts({ library, context: () => ({ mode: player.settings.mode, register: player.settings.reg }), choose: (id, play) => bench.selectId(id, play), toast });
@@ -94,6 +97,7 @@ function wire() {
   if ($("#start")) $("#start").onclick = () => audio.start();   // (Online Folly has no such button: its first key starts the sound)
   $("#master").oninput = (e) => engine.send({ cmd: "master", v: +e.target.value });
   keeper.wire();
+  lesson.wire();
   setInterval(panel.tick, 80);
   if (BENCH) bench.wire();
 }
@@ -109,4 +113,4 @@ window.Nemesis = {
 };
 
 wire();
-if (!engine.start()) { noEngineNote(); panel.failed(""); $("#audioState").textContent = "no sound here"; if (BENCH) $("#start").style.display = "none"; }
+if (!engine.start()) { noEngineNote(); lesson.close(); panel.failed(""); $("#audioState").textContent = "no sound here"; if (BENCH) $("#start").style.display = "none"; }

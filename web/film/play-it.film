@@ -18,12 +18,12 @@ press LANE 9
 wait 0.8
 press LANE 9
 bars 2
-say Hold {FILL}, the F on the left, for a bar. The band lifts. Let go, and it lands on the one.
+say Hold {FILL}[, the F on the left,] for a bar. The band lifts. Let go, and it lands on the one.
 hold FILL
 bars 1
 let FILL
 bars 2
-say Press {FACE ON}, beside the three bars. The next part waits for the bar line, then comes in.
+say Press {FACE ON}[, beside the three bars]. The next part waits for the bar line, then comes in.
 press FACE ON
 bars 5
 say Tap {LANE 3}, then press {WORLD}. These fireflies are playing that lane.

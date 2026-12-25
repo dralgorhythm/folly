@@ -32,12 +32,13 @@ async function ev(e) {
 }
 const until = async (e, ms = 8000, what = e) => { const t0 = Date.now(); for (;;) { if (await ev(e)) return true; if (Date.now() - t0 > ms) { ok(false, "timed out waiting for: " + what); return false; } await sleep(40); } };
 // `kept`: with what the page kept there the last time; else as a first visit (web/www/keep.js)
-async function goto(page, kept = false) {
+async function goto(page, kept = false, firstVisit = false) {
   if (!kept && page === "online.html") {
     await call("Page.navigate", { url: "about:blank" });   // (the page that is left keeps its song as it goes)
     await until("location.href === 'about:blank'");
     await call("Storage.clearDataForOrigin", { origin: new URL(base).origin, storageTypes: "indexeddb" });
   }
+  if (page === "online.html") { const seen = await call("Page.addScriptToEvaluateOnNewDocument", { source: `if (window === top) try { ${firstVisit ? "localStorage.removeItem" : "localStorage.setItem"}("folly-lesson-play-it", 1) } catch {}` }); if (goto.was) await call("Page.removeScriptToEvaluateOnNewDocument", { identifier: goto.was }); goto.was = seen.identifier; }   // (who has been here has had the lesson)
   problems.length = 0; await ev("window.__leaving = 1"); await call("Page.navigate", { url: new URL(page, base).href }); await until("!window.__leaving && document.readyState === 'complete'"); }   // (the mark goes with the old page: its readyState says nothing about the new one)
 // after a click that leaves the page: the new page is the one asked for and has loaded (its menu comes from site.js, at the end of the body: on a slow
 // host the address changes well before it is there, #62)
@@ -259,10 +260,10 @@ async function onlinePage() {
 
 // The panel folded for a phone (web/www/play.css): everything is in the window and big enough, nothing lies on anything else, the ten lanes are one row, and
 // with "All keys" out every key of the instrument is there. A key added to the panel and forgotten in play.css fails here.
-async function folded(w, h) {
-  const name = `online, phone ${w}x${h}`;
-  await viewport(w, h, true); await goto("online.html"); await wide(name);
-  const look = () => ev(`[...document.querySelectorAll("#plate .key, #plate .enc, #plate .bezel, #allKeys, #more")].map((e) => { const r = e.getBoundingClientRect(); return { n: e.dataset.key || e.id || "screen", x: r.x, y: r.y, w: r.width, h: r.height, enc: e.classList.contains("enc"), lane: e.classList.contains("step") }; }).filter((r) => r.w)`);
+async function folded(w, h, along = false) {
+  const name = `online, phone ${w}x${h}${along ? ", with the lesson" : ""}`;
+  await viewport(w, h, true); await goto("online.html", false, along); await wide(name);
+  const look = () => ev(`[...document.querySelectorAll("#plate .key, #plate .enc, #plate .bezel, #allKeys, #more, #along")].map((e) => { const r = e.getBoundingClientRect(); return { n: e.dataset.key || e.id || "screen", x: r.x, y: r.y, w: r.width, h: r.height, enc: e.classList.contains("enc"), lane: e.classList.contains("step") }; }).filter((r) => r.w)`);
   const sound = (all, what, least) => {
     const out = all.filter((r) => r.x < -0.5 || r.y < -0.5 || r.x + r.w > w + 0.5 || r.y + r.h > h + 0.5).map((r) => r.n);
     ok(out.length === 0, `${name}, ${what}: all of it is in the window: ${out.join(" ")}`);
@@ -274,16 +275,69 @@ async function folded(w, h) {
     const lanes = all.filter((r) => r.lane);
     ok(lanes.length === 10 && lanes.every((r) => r.y === lanes[0].y), `${name}, ${what}: the ten lanes are one row`);
   };
+  if (along) {   // (no step's words are longer than the room the strip has, or the panel would jump under the thumb)
+    const tall = await ev(`(async () => { const p = document.querySelector("#alongSays"), was = p.innerHTML, h = [p.parentNode.offsetHeight]; for (const s of (await (await fetch("lesson-play-it.json")).json()).steps) { p.textContent = s.say.replace(/\\{key \\d+\\}/g, "[k] World").replace(/[{}]/g, ""); h.push(p.parentNode.offsetHeight, p.parentNode.scrollHeight); } p.innerHTML = was; return h; })()`);
+    ok(tall.every((x) => x === tall[0]), `${name}: every step's words have room: ${tall.join(" ")}`);
+  }
   const played = await look();
-  sound(played, "folded", 36);
+  const least = along ? 32 : 36;   // (the words take a row's worth of the room)
+  sound(played, "folded", least);
   ok(played.filter((r) => r.enc).length === 8, name + ": the eight knobs are out");
   await click("#allKeys");
   const all = await look();
-  sound(all, "all keys", 36);
+  sound(all, "all keys", least);
   const lost = (await ev("Object.keys(plateKeys)")).filter((n) => !all.some((r) => r.n === n));
   ok(lost.length === 0, name + ": every key and knob is there with all keys out: " + lost.join(" "));
   await click('[data-key="WORLD"]');
   ok(await ev(`!document.querySelector("#plate").classList.contains("open")`), name + ": choosing a page folds the keys again");
+}
+
+// The first minute, played along with (web/www/app-lesson.js): each step waits for what it asks, lights it, and goes on after it
+async function lessonPage() {
+  const said = () => text("#alongSays"), at = (n) => until(`document.querySelector("#alongAt").textContent === "${n} of 6"`, 20000, `step ${n} of the lesson`);
+  const lit = (...keys) => until(`[...document.querySelectorAll("#plate .wanted")].map((e) => e.dataset.key || e.id).join() === ${JSON.stringify(keys.join())}`, 3000, keys.join() + " to be lit");
+  const open = `document.body.classList.contains("along") && document.querySelector("#along").getBoundingClientRect().height > 20`;
+  for (const [w, h] of [[393, 727], [360, 640], [844, 390], [667, 330]]) await folded(w, h, true);
+  for (const [w, h, phone] of [[393, 727, true], [1280, 720, false]]) {
+    const name = `lesson, ${w}x${h}`, pic = (n) => shot(`lesson_${w}_${n}`);
+    await viewport(w, h, phone); await goto("online.html", false, true); await frames();
+    ok(await ev(open), name + ": a first visit has it");
+    ok(await ev(`(() => { const p = document.querySelector("#plate").getBoundingClientRect(); return p.bottom <= innerHeight + 0.5 && p.right <= innerWidth + 0.5; })()`), name + ": the whole panel is in the window under it");
+    await lit("PLAY"); await pic(1);
+    await click('[data-key="PLAY"]');
+    await at(2); await lit("LAYER 2", "LAYER 9"); await pic(2);
+    await click('[data-key="LAYER 2"]'); await lit("LAYER 9");
+    await click('[data-key="PLAY"]'); await lit("PLAY");
+    ok(/^First, press .*Play\.$/.test(await said()), name + ": stopped, it says to play first: " + await said());
+    await click('[data-key="PLAY"]'); await lit("LAYER 9");
+    await click('[data-key="LAYER 9"]');
+    await at(3); await lit("FILL");
+    await click('[data-key="FILL"]'); await sleep(200);
+    await lit("FILL"); await pic(3);   // (a tap is not a bar)
+    await click('[data-key="FILL"]', 1500);
+    await at(4); await lit("RIGHT"); await pic(4);
+    await click('[data-key="RIGHT"]');
+    await at(5); await lit("LAYER 3"); await pic(5);
+    await click('[data-key="LAYER 3"]');
+    if (phone) { await lit("allKeys"); await click("#allKeys"); }
+    await lit("WORLD"); await pic("5b");
+    await click('[data-key="WORLD"]');
+    await at(6); await lit("T3"); await pic(6);
+    if (phone) await click("#allKeys");
+    await click('[data-key="HOME"]'); await lit(phone ? "allKeys" : "WORLD");
+    if (phone) await click("#allKeys");
+    await click('[data-key="WORLD"]'); await lit("T3");
+    await drag('[data-key="T3"]', -150);
+    await until(`document.querySelector("#alongSkip").textContent === "Done"`, 20000, "the lesson's end");
+    await lit(); await pic("end");
+    await click("#alongSkip");
+    ok(!await ev(open), name + ": Done closes it");
+    await click("#more"); await click("#alongAgain");
+    ok(await ev(open), name + ": the menu has it again");
+    await click("#alongSkip");
+    ok(!await ev(open) && await ev(`localStorage.getItem("folly-lesson-play-it") === "1"`), name + ": Skip closes it, and it stays closed");
+    ok(problems.length === 0, name + ": the console is clean: " + problems.join(" | "));
+  }
 }
 
 // What the player makes is there when the page is opened again, goes into a copy and comes out of one
@@ -540,7 +594,7 @@ async function freshTab() {
   const tab = targets?.find((t) => t.type === "page");
   if (!tab) throw new Error(chrome.exitCode !== null ? `Chrome exited (${chrome.exitCode}) before its debug port opened` : `Chrome's debug port ${port} did not open in 30 s`);
   await attach(tab.id);
-  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
+  for (const [name, fn] of [["start", startPage], ["online", onlinePage], ["lesson", lessonPage], ["kept", keptPage], ["hands", () => hands({ root, call, ev, ok, goto, viewport, freshTab })], ["export", exportPanel], ["bench", benchPage], ["install", installPage], ["manual", manualPage], ["credits", creditsPage]]) {
     if (only && only !== name) continue;
     try { await fn(); } catch (e) { ok(false, name + " page stopped: " + e.message); }
   }
