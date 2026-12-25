@@ -39,11 +39,12 @@ public:
     void takes(int i, const Project& song) {
         ++other_[i];
         has_[i] = true;
-        info_[i] = SlotInfo();
+        info_[i] = SlotInfo();   // (no save: the next look is not another one's)
         memcpy(info_[i].name, song.name, sizeof(info_[i].name));
         info_[i].bpm = song.bpm;
     }
-    int named(const char* name) const {   // the slot of that name, -1: none
+    int named(const char* name) {   // the slot of that name, -1: none
+        ensureRead();
         for (int i = 0; i < kCardSlots; ++i) if (has_[i] && !strcmp(info_[i].name, name)) return i;
         return -1;
     }

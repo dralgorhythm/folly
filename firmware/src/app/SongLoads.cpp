@@ -69,9 +69,9 @@ void SongLoads::cameFrom(int slot) {
 }
 
 void SongLoads::goes() {
+    knowsTape();   // (whether it is needed or not: REDO brings back only what the load changed of it)
     foundAgain();
     if (!host_.songEdited()) return;
-    knowsTape();
     if (wrote(p.clean()) && takesSlot(pj_)) {
         promised(p.clean());
         undo_.saved(undo_.beside.slot);   // (as a save: the name it got and its slot stay, whatever is undone)

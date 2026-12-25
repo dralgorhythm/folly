@@ -357,7 +357,6 @@ private:
     void compare(size_t from, size_t to, bool rest, const uint8_t* as);
     void joins(size_t from, size_t to, const uint8_t* as);   // the last gesture, which it follows from
 
-
     Project& pj_;
     Transport& tp_;
     EngineControl& engine_;

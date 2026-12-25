@@ -51,7 +51,7 @@ class SongLoads {
     // The screen says which, once the load has had its say.
     void goes();
     bool nudged(const Project& song) const { return ofFirmware() && !wrote(song); }   // it is still the tape it came from, for all its knobs
-    void knowsTape();
+    void knowsTape();   // ... which has to be known by then, while the card's room is free
     void onTape();   // the song in memory is back: if its slot has gone since, or never got it, it is of none
 
    private:
@@ -105,7 +105,7 @@ class SongLoads {
     Str<16> left_;             // the song a load left with changes, until the screen has said what became of it
     int8_t leftTo_ = kNoSlot;  // the slot it is on its way to
     int8_t leftAt_ = kNoSlot;  // ... or was
-    Toast tell_ = kNoToast;  // what became of it
+    Toast tell_ = kNoToast;    // what became of it
     bool full_ = false;        // it had no slot to go to
     // A song that was given a slot of its own: the row it came from (kNoSlot: none was), and its mark. One that did not get there goes back to that row if UNDO brings it.
     struct Given { uint32_t mark = 0; int8_t row = kNoSlot; } fresh_, lost_;
