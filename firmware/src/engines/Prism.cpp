@@ -39,7 +39,10 @@ constexpr int kO2 = kOscs - 1;        // OSC 2's phase beside a model other than
 // Control-rate and edit-time code, compiled for size: it runs once per 16 samples or once per knob change, and flash is the scarcer resource.
 #if defined(__GNUC__) && !defined(__clang__)
 #define PRISM_COLD __attribute__((noinline, optimize("Os")))
+// Its two hottest loops, which card K15 timed a fifth dearer when the file was compiled for size (#1176): for speed.
+#define PRISM_HOT __attribute__((noinline, flatten, optimize("O2")))
 #else
+#define PRISM_HOT __attribute__((noinline))
 #define PRISM_COLD __attribute__((noinline))
 #endif   // phases a voice keeps: SUPERSAW's saws, or VA's two oscillators and their two sync masters
 
@@ -685,7 +688,7 @@ inline int everyOf(float top) { return top <= kAddQuarter ? 4 : top <= kAddHalf 
 constexpr float kMid2[4] = {-0.006260577f, 0.037912394f, -0.140649825f, 0.608883458f};
 constexpr float kMid4[4] = {-0.005765220f, 0.036478517f, -0.138793743f, 0.608002762f}, kSide4[2 * 4] = {-0.004431749f, 0.028953532f, -0.119048447f, 0.869652376f, 0.290035424f, -0.085170302f, 0.023754946f, -0.003857003f};   // halfway, and a quarter of the way (three quarters: mirrored)
 static_assert(kAddPast <= kPdPast, "the points are kept where PD keeps its steps");
-__attribute__((noinline)) void addBlock(Voice& v, float* buf) {
+PRISM_HOT void addBlock(Voice& v, float* buf) {
     const Block& b = v.b;
     const uint32_t inc = b.inc[0];
     uint32_t ph = v.ph[0];
@@ -1339,7 +1342,7 @@ template <int kType, bool kKnee>
 __attribute__((noinline)) float bodyLoop(Voice& v, const Patch& P, int mode, const float* __restrict in, float* __restrict out) { return bodyRun<kType, kKnee>(v, P, mode, in, out); }
 // The low-pass most voices play, each multiply and add an instruction of its own: a fused one keeps the M7 waiting for its sum, and this filter's
 // sums follow each other (card K12, 16 samples: 701 cycles fused, 524 apart; the ladder above is as fast fused).
-__attribute__((noinline, optimize("fp-contract=off"))) float lowPassLoop(Voice& v, const Patch& P, const float* __restrict in, float* __restrict out) {
+__attribute__((noinline, optimize("O2", "fp-contract=off"))) float lowPassLoop(Voice& v, const Patch& P, const float* __restrict in, float* __restrict out) {
     return bodyRun<kLp, false>(v, P, kLp, in, out);
 }
 template <int kType>
