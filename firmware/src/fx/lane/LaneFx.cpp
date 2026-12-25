@@ -13,10 +13,25 @@
 namespace fx {
 namespace lane {
 
-extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce;
+extern const EffectDesc kDelay, kRoom, kChorus, kCrush, kAmp, kPhaser, kStutter, kResonator, kBadLine, kIce, kLamp, kCrease;
+
+// Not switched on yet (#1612, docs/board_checks/lamp.md, crease.md)
+#ifndef DBOY_LAMP
+#define DBOY_LAMP 0
+#endif
+#ifndef DBOY_CREASE
+#define DBOY_CREASE 0
+#endif
 
 // The registry: append a row, in the order the choosing face lists them.
-static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator, &kBadLine, &kIce};
+static const EffectDesc* const kEffects[] = {&kDelay, &kRoom, &kChorus, &kCrush, &kAmp, &kPhaser, &kStutter, &kResonator, &kBadLine, &kIce,
+#if DBOY_LAMP
+    &kLamp,
+#endif
+#if DBOY_CREASE
+    &kCrease,
+#endif
+};
 int count() { return (int)(sizeof(kEffects) / sizeof(kEffects[0])); }
 const EffectDesc* at(int i) { return kEffects[i]; }
 const EffectDesc* find(UnitId id) {
