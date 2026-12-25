@@ -55,6 +55,8 @@ main's number, and a song saved with the old one does not follow: there is no ta
 
 - 1000 to 1999 and 21000 to 21999 are no unit's: a scene's figures are the picture file numbered its unit + 1000 (`gfx/Cast.h`).
 - A card or a Starter of your own goes after main's in `cards.json`, in any order among your own. Its key (`M31`) is not stored anywhere and changes when main gives it a number.
+  A Starter needs the rest of its row too ("Add a Starter", above: `cap::kStarters`, its phrases). When you merge main in and it brought new cards, they land after yours: move yours
+  back to the end and give them the next free keys.
 - Lists stored by position have none either: the enums named in `tests/core/check_ids.py`, and the knobs of an engine that is main's (`tests/core/ids`). A new entry in one of those comes to main first.
 
 `tools/id_ranges.py` holds the ranges for the checks.

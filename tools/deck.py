@@ -103,7 +103,7 @@ def check(deck, params, knobs, main=None):
     own = ids[run:]
     lo, hi = id_ranges.CARDS_KEPT
     if any(isinstance(i, bool) or not isinstance(i, int) or not id_ranges.within(i, id_ranges.CARDS_KEPT) for i in own) or len(set(own)) != len(own):
-        errs.append("ids must run 1..N in order (append-only, never renumbered); a build that is not main's adds its own cards after them, numbered %d..%d, each once" % (lo, hi))
+        errs.append("ids must run 1..N in order (append-only, never renumbered); a build that is not main's adds its own cards after them, numbered %d..%d, each once (after a merge of main: move your own to the end, and give them the next free keys)" % (lo, hi))
     elif own and (id_ranges.for_main() if main is None else main):
         errs.append("card %s: %d..%d are kept for builds that are not main's. Ask for main's numbers in the pull request (docs/CHANGING.md, Numbers)" % (", ".join(map(str, own)), lo, hi))
     seen = {}
