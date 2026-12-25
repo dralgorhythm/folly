@@ -102,7 +102,7 @@ const moving = (name, still) => {   // a film that runs without its sound while 
   return `<img src="${still}" alt="" width="960" height="540" loading="lazy">`;
 };
 const eight = (name) => {
-  const row = read("docs/CONTROLS.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).find((c) => c[2] === name), screen = words.knobs[name];
+  const row = read("docs/CONTROLS.md").split("\n").map((l) => l.split("|").map((c) => c.trim())).find((c) => c[2] === name || `${c[1]}/${c[2]}` === name), screen = words.knobs[name];
   const names = row ? [row[4], row[5]].flatMap((r) => r.split(" \u00b7 ").map((k) => k.replace(/ \d+$/, ""))) : [];
   if (names.length !== 8) { wrong.push(`docs/CONTROLS.md has no page ${name} with eight knobs`); return ""; }
   const four = (list) => `<ul>${list.map((k) => `<li>${drawn(`k-${slug(k)}`, `the knob ${k}`, "e-next")}<b>${k}</b></li>`).join("")}</ul>`;
