@@ -11,6 +11,7 @@
 #include "BoardClock.h"
 #include "core/Capacity.h"
 #include "fx/FxAmp.h"
+#include "fx/lane/LaneChain.h"
 #include "fx/lane/LaneFx.h"
 
 namespace {
