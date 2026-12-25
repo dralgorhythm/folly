@@ -127,11 +127,13 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
     s.swirl = part(kSwirl);
     s.tone = part(kTone);
     s.luck = v[kLuck];
-    // What becomes of each band is what the sound says; if nothing runs that could, or all of it is lost, the same deal is worked out here
+    // What becomes of each band is what the sound says; if all of it is lost, or nothing runs that could say it, the same deal is worked out here. Where nothing has
+    // sounded for a while nothing is lost: every house comes home
+    constexpr uint32_t kSoundsMs = 700;
     float some = 0.0f;
     if (f.tp.playing) for (int k = 0; k < kBands; ++k) some += s.through[k] = ui.slotLevel(lane, record, k), s.stuck[k] = ui.slotLevel(lane, record, kBands + k);
-    if (some <= 0.0f) {
-        const float beat = f.tp.playing && f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
+    if (f.tp.playing && some <= 0.0f && f.moves.past[0] < kSoundsMs) {
+        const float beat = f.tp.gstep >= 0 ? (float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) / (float)cap::kStepsPerBeat : 0.0f;   // count-ok: fx::lane::kPlaceBeats
         const fx::lane::badline::Odds odds = fx::lane::badline::odds(v);
         for (int k = 0; k < kBands; ++k) {
             const auto fate = fx::lane::badline::dealt(odds, (int)(beat / d.real(v, kPiece).x), k);

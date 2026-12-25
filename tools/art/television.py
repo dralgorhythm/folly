@@ -11,11 +11,14 @@ def room():
     p = Pic(ROOM); SX, SY, SW, SH = SCREEN
     for y in range(-2, 120, 11):   # the logs, a crack here and there
         p.rect(0, y, W, y + 11, LOG1); p.rect(0, y + 1, W, y + 3, LOG2); p.rect(0, y + 9, W, y + 11, LOG0); p.m((p.yy == y + 6) & (((p.xx + y * 7) // 14) % 9 == 0), LOG0)
-    # the window: four panes, night, stars, and the telescope's mast out there
+    # the window: four panes, night, stars, and the wind pump out there
     p.rect(8, 42, 58, 90, FR); p.rect(11, 45, 55, 87, NI); glass = (p.xx >= 11) & (p.xx < 55); p.m((p.yy >= 68) & (p.yy < 87) & glass, NI2); p.dither((p.yy >= 64) & (p.yy < 68) & glass, NI2, 2)
     p.m((p.yy >= 82 - 2 * np.sin(p.xx / 6.)) & (p.yy < 87) & glass, DK)
     for x, y in ((16, 50), (24, 58), (38, 49), (48, 55), (28, 70), (18, 75), (51, 73)): p.a[y, x] = STAR
-    p.rect(44, 58, 45, 84, DK); p.m(p.poly([(39, 60), (50, 55), (51, 58), (40, 63)]), DK); p.rect(31, 45, 34, 87, FR); p.rect(11, 65, 55, 67, FR)
+    for y in range(63, 84): d = (y - 63) * .17; p.a[y, int(44 - d)] = p.a[y, int(46 + d)] = DK   # its tower, its wheel, its tail
+    for y in (69, 76): p.rect(44 - (y - 63) // 6, y, 47 + (y - 63) // 6, y + 1, DK)
+    p.m(p.ell(44.5, 60.5, 5, 5) & ~(p.ell(44.5, 60.5, 3.4, 3.4) & ((p.xx + p.yy) % 2 == 0)), DK); p.rect(48, 59, 53, 61, DK); p.rect(51, 58, 54, 62, DK)
+    p.rect(31, 45, 34, 87, FR); p.rect(11, 65, 55, 67, FR)
     p.rect(7, 89, 59, 92, W1); p.rect(7, 89, 59, 90, W2); p.rect(8, 42, 58, 43, W1)
     # the floor, and a rug as red as the roof
     p.rect(0, 120, W, H, LOG0)
@@ -23,6 +26,10 @@ def room():
     for y, o in ((121, 0), (132, 30), (147, 12)):
         for x in range(o, W, 64): p.rect(x, y, x + 1, y + 10, DK)
     p.m(p.ell(160, 158, 150, 17), W0); p.m(p.ell(160, 158, 140, 14) & ~p.ell(160, 158, 134, 12.4), W1)
+    # the set's own light on the boards and the rug, in flat steps: it is the only lamp here, and shines past the stand, not under it
+    lit = {LOG0: FR, W0: W1, W1: W2}; near, far = p.ell(161, 150, 112, 26), p.ell(161, 150, 140, 31); was = p.a.copy(); out = (p.yy > 158) | (abs(p.xx - 162) > 88)
+    for a, b in lit.items(): p.m((was == a) & (p.yy > 120) & far & out, b)
+    for a, b in ((LOG0, W0), (W0, W2)): p.m((was == a) & (p.yy > 122) & near & out, b)
     # the stand, its shade, and the box on it
     p.m(p.ell(161.5, 165.5, 104, 5), FR); p.rect(74, 142, 80, 166, FR); p.rect(244, 142, 250, 166, FR); p.rect(64, 139, 260, 146, W0); p.rect(64, 139, 260, 140, W1); p.rect(66, 145, 258, 146, DK)
     box = p.poly([(66, 30), (69, 27), (255, 27), (258, 30), (258, 138), (66, 138)]); p.m(box, W1); p.m(box & (p.yy < 30), W3); p.m(box & (p.yy >= 30) & (p.yy < 32), W2); p.m(box & (p.xx < 69), W2)

@@ -150,7 +150,7 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
         const uint32_t c = mix(0xfff6d6, 0xec6040, nearest(255.0f * s.tone));
         const int y = nearest(82.0f - 24.0f * s.tone);
         for (int i = 0; i < 2; ++i) cv.figure((kSunX - kGlow[i].w / 2) * kPx, (y - kGlow[i].h / 2) * kPx, kGlow[i].w, kGlow[i].h, *cast, kGlow[i].x, kGlow[i].y, c, c, 0, i ? 56 : 41);   // count-ok: its two glows
-        cv.figure((kSunX - kSun.w / 2) * kPx, (y - kSun.h / 2) * kPx, kSun.w, kSun.h, *cast, kSun.x, kSun.y, c, c);
+        cv.figure((kSunX - kSun.w / 2) * kPx, (y - kSun.h / 2) * kPx, kSun.w, kSun.h, *cast, kSun.x, kSun.y, mix(0xfffae8, c, 150), 0);
         cv.figure(kHillsX * kPx, kHillsY * kPx, kHills.w, kHills.h, *cast, kHills.x, kHills.y, 0, 0);
     }
 

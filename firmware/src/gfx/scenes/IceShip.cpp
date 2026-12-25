@@ -115,7 +115,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     px[0] = 0 | 1 << 4;   // the sheet's keys (gfx/Cast.h): nothing here has them
     px[1] = 2 | 3 << 4;
     const auto ink = [&](int i, uint32_t c, float on) { gIce.pal[i] = rgb565(mix(c, 0x3a7484, nearest(255.0f * on * (0.12f + 0.88f * s.wet)))); };
-    for (int i = 0; i < 3; ++i) ink(GLOW + i, lane, 0.5f + 0.25f * (float)i), ink(OLD + i, mix(lane, kWhite, 50), 0.5f + 0.25f * (float)i);   // count-ok: three steps
+    for (int i = 0; i < 3; ++i) ink(GLOW + i, mix(kWhite, lane, 34), 0.5f + 0.25f * (float)i), ink(OLD + i, mix(lane, kWhite, 50), 0.5f + 0.25f * (float)i);   // count-ok: three steps
     for (int i = 0; i < 5; ++i) ink(CORE + i, kWhite, 0.5f + 0.125f * (float)i);   // count-ok: five
     gIce.px = px;
     gIce.w = kAcross;
@@ -132,6 +132,11 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     for (const Yard& y : kYards) {
         bar((float)y.mast, (float)y.up + 1.0f, 2.0f * (float)y.half, 3.6f, 0xb8a890);
         bar((float)y.mast, (float)y.up + 2.0f, 2.0f * (float)y.half, 1.0f, 0xf4f0e0);
+    }
+    // the pennant at her tallest mast is in the lane's colour. It flies while the lane sounds and a little after, so she is never a picture of a ship
+    for (int i = 0; i < 6; ++i) {   // count-ok: its pieces, each a little later than the one before
+        const float in = (float)i, wave = in * 0.45f * swaying(moves.runMs / 66u * 66u, 1300, -0.75f * in);
+        bar(1.4f + 2.6f * in + 1.3f, (float)kMasts[1].top + 1.0f + wave - 0.35f * in, 2.6f, 5.4f - 0.7f * in, i ? mix(0xfff4e0, lane, 40) : lane);
     }
     cv.figure(nearest((hullX - 58.0f * k) * kPx), nearest((keel - 79.0f * k) * kPx), kHull.w, kHull.h, *cast, kHull.x, kHull.y, lane, mix(0xfff0c0, 0xf0c070, nearest(255.0f * hit)), 0, 255, 0, 0, nearest(256.0f * k));
 

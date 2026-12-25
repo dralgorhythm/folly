@@ -117,9 +117,14 @@ void fire(Canvas& cv, const Amp& a, uint32_t runMs) {
         const float part = 1.0f - 0.29f * (float)i, half = (float)kHearthHalf * 0.86f * (0.55f + 0.45f * part);
         const int x0 = kHearthX - (int)half, x1 = kHearthX + (int)half + 1;
         sheet(cv, x0, x1, kFlame[i], kFlame[i], [&](int x, float& lo, float& hi) {
-            const float u = (float)(x - kHearthX) / half, licks = 1.0f + 0.10f * sinf((float)x * 0.55f + t * 7.0f * part) + 0.08f * sinf((float)x * 0.23f - t * 5.0f);
+            const float u = (float)(x - kHearthX) / half;
+            float licks = 0.36f * powf(fmaxf(1.0f - u * u, 0.0f), 0.5f);   // the bed; out of it stand tongues that lean, part and meet, each in its own time
+            for (int k = 0; k < 4; ++k) {   // count-ok: tongues
+                const float own = (float)k * 2.1f, at = -0.60f + 0.40f * (float)k + 0.11f * sinf(t * (2.3f + 0.4f * (float)k) + own), side = (u - at) * (u < at ? 3.6f : 2.8f + 0.8f * sinf(t * 3.1f + own));
+                licks = fmaxf(licks, (k == 1 || k == 2 ? 1.0f : 0.74f) * (1.0f + 0.16f * sinf(t * (5.2f - 0.5f * (float)k) + 1.7f * own)) * (1.0f - powf(fabsf(side), 0.85f)));   // count-ok: the two in the middle
+            }
             hi = (float)kBench;   // (behind the iron)
-            lo = (float)kHearthFoot - tall * part * licks * powf(fmaxf(1.0f - u * u, 0.0f), 0.6f);
+            lo = (float)kHearthFoot - tall * part * licks;
             return (uint8_t)0;
         });
     }

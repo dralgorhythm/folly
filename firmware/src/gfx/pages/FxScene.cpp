@@ -118,13 +118,13 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     // the lighthouse, and its beam
-    const int beam = nearest(150.0f * scenes::ringing(f.moves, 210.0f, 260.0f));
+    const int beam = 25 * nearest(6.0f * scenes::ringing(f.moves, 210.0f, 260.0f));   // (in sixths: it is as wide as the page)
     cv.figure(kLightX - 57, kLine + 3, kLight.w, kLight.h * 3 / 4, cast, kLight.x, kLight.y + kLight.h / 4, acc, up, Canvas::kUpset, 110, 3 + swing, sway);
     const uint32_t air = mix(0xf0b468, 0x2c3860, beam);   // the air round it takes the light, from the sky's own colour up
     if (beam > 8) cv.figure(kLampX - 8 * kPx, kLampY - 8 * kPx, kGlowing.w, kGlowing.h, cast, kGlowing.x, kGlowing.y, air, air);
     cv.figure(kLightX - 57, kLine + 6 - kLight.h * kPx, kLight.w, kLight.h, cast, kLight.x, kLight.y, acc, up);
     for (int part = 0; part < 2 && beam > 8; ++part) {   // count-ok: its beam, a cone and a brighter one in it, a row at a time
-        const int half = part ? 5 : 12, axis = kLampY / kPx;
+        const int half = part ? 5 : 11, axis = kLampY / kPx;   // (a row more would light another row of tiles)
         for (int r = -half; r <= half; ++r) {
             const int x = kLampX + 5 * kPx + (kWidth - kLampX) * (r < 0 ? -r : r) / (half + 1) / kPx * kPx;
             cv.fill(x, (axis + r) * kPx, kWidth - x, kPx, kLamp, beam * (part ? 2 : 3) / 5);
@@ -205,7 +205,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const Figure& b = kBanks[k & 1];
         const float drifts = (float)((f.moves.runMs + 33u * (uint32_t)k) / 100u * 100u % 6000000u) * 0.001f;   // (ten times a second is enough for fog, and not all of it at once)
         const float cut = v[6] / 127.0f, mist = floorf(6.0f * lit + 0.5f) / 6.0f;   // (a bank is wide: it takes the light in sixths)
-        const int from = nearest((3.0f + 42.0f * mod) * sinf(drifts * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
+        const int from = nearest((9.0f + 36.0f * mod) * sinf(drifts * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
         for (int e = k < 1; e >= 0 && (k < 2 || k == 3 || k == 5); --e) {   // count-ok: the thin of it (near by), then the thick, sliding past each other
             const int bs = 8 * nearest((36.0f * n + 11.0f) * (e ? 1.0f : 0.78f) * (0.8f + 0.5f * cut)), bw = (b.w * bs >> 8) * kPx, bh = (b.h * bs >> 8) * kPx;
             cv.figure(edge + (side ? -70 : 70) - bw / 2 + (e ? from : -from), y + nearest(21.0f * n) - bh - (e ? rise : rise / 2), b.w, b.h, cast, b.x, b.y, mix(answer, fogDim, nearest(180.0f * mist * (0.4f + 0.6f * strong))), mix(answer, mix(kFogTop, fogDim, 60), nearest(180.0f * mist)), side ? Canvas::kMirror : 0, e ? 70 + nearest(60.0f * cut) : 105 + nearest(85.0f * cut), 0, 0, bs);
@@ -227,7 +227,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     }
     // you, your lantern and your dog
     const float flare = floorf(6.0f * scenes::ringing(f.moves, 280.0f, 900.0f, 0.0f, frozen) + 0.5f) / 6.0f;
-    const int bx = 408, by = 333 + nearest(2.0f * sinf(time * 0.9f) + 3.0f * turn.spring()), lx = bx + 52 * kPx, ly = by + 6 * kPx;
+    const int bx = 408, by = 333 + nearest(5.0f * sinf(time * 0.9f) + 3.0f * turn.spring()), lx = bx + 52 * kPx, ly = by + 6 * kPx;
     if (flare > 0.0f) glow(lx, ly, 290.0f, 150.0f * flare, mix(kLamp, acc, 120));
     // she is half asleep: by the time sounded, never by a hit, her head drifts to one shore and then the other, breathing, and now and then the tail goes over once
     const float gaze = sinf(time * 0.42f), aside = fabsf(gaze) < 0.5f ? 0.0f : (fabsf(gaze) - 0.5f) * (gaze > 0.0f ? 2.0f : -2.0f);
@@ -317,10 +317,10 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
             hi[i] = kHeight;
             lo[i] = (int16_t)(438 - high - nearest(9.0f * sinf((float)i * 0.045f) + 5.0f * sinf((float)i * 0.11f + 1.0f)) / kPx * kPx);
         }
-        constexpr uint32_t kSand[] = {0x84744c, 0xb09868};   // the whole of it, then its lit edge
-        for (const uint32_t c : kSand) {
-            cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, c, c, kPx);
-            for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + 9);
+        constexpr struct { uint32_t c; int next; } kSand[] = {{0x585640, 48}, {0x84744c, 9}, {0xb09868, 0}};   // its shade, the sand, its lit edge: as tools/art/chorus_sea.py has them
+        for (const auto& s : kSand) {
+            cv.columns(0, lo, hi, gColumns.pick, kWidth / kPx, s.c, s.c, kPx);
+            for (int i = 0; i < kWidth / kPx; ++i) hi[i] = (int16_t)(lo[i] + s.next < kHeight ? lo[i] + s.next : kHeight);
         }
     }
     // the dry sound, a stroke with each hit, and the boat over it
