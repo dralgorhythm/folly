@@ -182,7 +182,6 @@ uint32_t driftQ8(uint8_t d) {
     return (uint32_t)(256 + (off > kDriftDead || off < -kDriftDead ? off * 3 / 2 : 0));
 }
 
-void draw(const void* st, gfx::Canvas& c, WorldRect area, uint32_t accent);   // AftershockFace.cpp
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                 // AftershockFace.cpp
 
 // What the hand steps through (World.h KnobStop).
@@ -207,7 +206,7 @@ const WorldDesc kDesc = {
     {"FIRST", "SECOND", "TAIL"},
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
-    reset, tick, draw, face,
+    reset, tick, face,
     kPreset, kPresets, Ear::Needs, 0, stop,
 };
 
