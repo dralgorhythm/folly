@@ -103,7 +103,7 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
         }
     }
     // and on what stands round it: the snow under it, and the inner edge of the post beside it
-    const int seen = 40 + nearest(80.0f * level);
+    const int seen = 70 + nearest(110.0f * level);
     round(cv, x, kFloor - 30, 1.6f * wide, 15.0f, shine, seen);
     cv.fill(x < kMiddle ? 42 : kWidth - 48, y - 63, 2 * kPx, 126, shine, seen);
     cv.figure(x - (kLantern.w * size >> 8) * kPx / 2, y - (18 * size >> 8) * kPx, kLantern.w, kLantern.h, cast, kLantern.x, kLantern.y, paper, light, 0, 255, 0, 0, size);
