@@ -235,9 +235,11 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 int16_t ys[128];   // count-ok: wider than any step on HOME, and m stops at it
                 const int m = w < 128 ? w : 128;
                 for (int k = 0; k < m; ++k) ys[k] = (int16_t)(y + sh / 2 + (w / 2 - k));
-                cv.pushClip(x, y, w, sh);
-                cv.curve(x, ys, m, 5, mix(lc, kStepOff, 140 * ga / 255));
-                cv.popClip();
+                constexpr int kThick = 5;
+                const bool tall = w + kThick > sh;   // (on a long step it would leave the cell; two clips are more of the frame's list than the line is)
+                if (tall) cv.pushClip(x, y, w, sh);
+                cv.curve(x, ys, m, kThick, mix(lc, kStepOff, 140 * ga / 255));
+                if (tall) cv.popClip();
             } else if (!itself) {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }

@@ -187,6 +187,8 @@ void Lcd::start(const gfx::Canvas& frame) {
     strip1_ = 0;
     if (frame_) first_ = true;   // the last frame is not all out: what the panel shows is a mix, so all of this one goes
     frame_ = &frame;
+    if (frame.used() > split.mostList) split.mostList = (uint32_t)frame.used();
+    if (frame.overflowed()) ++split.lost;
     strip_ = 0;
     went_ = false;
     sent_ = rastered_ = px_ = 0;
