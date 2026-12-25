@@ -248,10 +248,13 @@ int lastPast(const State& s, int n, int L, int cell, int u) {
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
-    const State& s = *static_cast<const State*>(in.st);
+    State s = *static_cast<const State*>(in.st);
+    for (uint8_t& age : s.wave) age = aged(age, in.rest);
     (void)a;   // the scene is laid out on the full screen, as its backdrop is
     const int L = clampRoad(s.road), n = clampCars(s.n), flags = sensors(in.knobs[kSensors]);
-    const int u = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep);   // the tick of the step the state is as of
+    const int on = (int)((s.t + cap::kTicksPerStep - 1) % cap::kTicksPerStep) + in.rest;   // the tick of the step the state is as of,
+    const auto by = [](int tick) { return tick < cap::kTicksPerStep ? tick : cap::kTicksPerStep; };   // and after STOP every car rolls to the end of it
+    const int u = by(on);
     if (in.channel < kChannels) crossing(c, in.channel < flags ? poleOf(in.channel, flags) : in.channel, mineIn(in), in.channel < flags);
     stitches(c, L, flags);
     sign(c, limit(in.knobs[kLimit]));
@@ -272,7 +275,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         const int at = ringOf(noseOf(s, i, L, u), L, flags), file = i == n - 1 && (n & 1) ? 0 : i & 1 ? kAbreast : -kAbreast;
         int x, y, dir;
         spot(at, x, y, dir);
-        const int len = (at - ringOf(noseOf(s, i, L, u - A::kSmearTicks), L, flags) + kRing) % kRing;
+        const int len = (at - ringOf(noseOf(s, i, L, by(on - A::kSmearTicks)), L, flags) + kRing) % kRing;
         A::smear(c, x - dir * (kCarW - 3), y + file, dir, len, 15, kCarCol[i % kCarCols]);   // LIMIT's speed, seen
         car(c, x, y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);
         const int past = at % kStraight;   // its nose is out of one tunnel and its tail still going into the other
@@ -284,7 +287,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     if (s.sheepAge >= 1 && s.sheepAge < kSheepSteps) {
         int x, y, dir;
         spot(ringOf((s.sheepAt % L) << 8, L, flags), x, y, dir);
-        if (x > kRx0 + kMouth && x < kRx1 - kMouth) sheep(c, x + dir * kSheepW / 2, y, dir, (s.sheepAge - 1) * cap::kTicksPerStep + u);
+        if (x > kRx0 + kMouth && x < kRx1 - kMouth) sheep(c, x + dir * kSheepW / 2, y, dir, (s.sheepAge - 1) * cap::kTicksPerStep + on);
     }
     c.popClip();
 }

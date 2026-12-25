@@ -132,12 +132,15 @@ struct FaceIn {
     const gfx::Backdrop* still;               // the world's own picture, as it lies under the scene, or null: a scene may show a part of it in other colours
     const gfx::Backdrop* cast;                // the world's own sheet of figures (gfx/Cast.h), or null
     uint32_t       hears;                     // the colour of the lane it hears, 0: none
+    uint16_t       rest = 0;                  // stopped: the ticks the song would have run since, up to two seconds of them; 0 while it plays. The state is as STOP left it (no slot ticks while stopped): a scene adds this to its ages, and so comes to rest
     uint8_t        loud = 0;                  // how lately a lane that rides it was struck, whatever its level: 255 as it is, 0 a quarter of a second later
     bool           plays = false;             // the transport runs (stopped, the state is as STOP left it)
     Tick           now = 0;                   // the last tick in the state copy
     const Hand*    hand = nullptr;            // WorldIn::hand
 };
 constexpr uint8_t kNoChannel = 0xFF;
+constexpr int kRestTicks = kTicksPerBeat;    // a scene is still when `rest` is this long: Ui.cpp holds that the slowest tempo reaches it
+inline uint8_t aged(uint8_t age, uint32_t rest) { return age + rest > 255 ? 255 : (uint8_t)(age + rest); }   // one of a state's ages, `rest` later: for an age counted in ticks, never in steps or pictures
 
 // A preset is a name and the four knob values; the host owns CYCLE/MISCHIEF/QUANTIZE.
 struct WorldPreset { const char* name; uint8_t knobs[kKnobs]; };

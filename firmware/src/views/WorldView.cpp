@@ -31,6 +31,7 @@ struct State {
     gfx::Pets pets;              // sheet null: not on the card
     uint32_t hears;              // FaceIn::hears
     const char* why;             // WorldDesc::why, or null
+    uint16_t rest;               // FaceIn::rest
     uint8_t loud;                // FaceIn::loud
     bool plays;
 };
@@ -76,6 +77,7 @@ void frame(const app::ViewSource& ui, void* st) {
     s.pets = {backdropOf(core::unit::Loom + gfx::kCast), ui.moves()};
     const uint8_t ear = ui.worldSetup(slot).hear;
     s.hears = ear < cap::kLanes ? app::kPartHex[ear] : 0;
+    s.rest = ui.rest();
     s.why = s.v.desc && s.v.desc->why ? s.v.desc->why(ui.worldSetup(slot).knobs, s.channel, ui.worldSetup(slot).cycle) : nullptr;
     s.loud = ui.worldLoud(slot);
     s.plays = ui.plays();
@@ -99,7 +101,7 @@ void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
 
 void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect a) {
     if (d->face) {
-        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr, s.bd, backdropOf(d->id + gfx::kCast), s.hears};
+        worlds::FaceIn in{s.v.state, s.v.knobs, {}, s.v.cycle, s.channel, s.v.mischiefFired, kAccent, {}, {}, s.pets.sheet ? &s.pets : nullptr, s.bd, backdropOf(d->id + gfx::kCast), s.hears, s.rest};
         memcpy(in.lane, s.lane, sizeof in.lane);
         memcpy(in.part, s.part, sizeof in.part);
         for (int i = 0; i < cap::kReadings; ++i) in.readings[i] = s.v.readings[i];
