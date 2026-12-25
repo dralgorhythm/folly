@@ -375,6 +375,7 @@
     X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
+    X(PrintAfterTheBar, "NOT HEARD YET: PRINT AFTER THE BAR LINE") \
     X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
     X(NotOnSteps, "LANE # PLAYS @: " GLYPH_FORK ", SOURCE TO STEPS") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \

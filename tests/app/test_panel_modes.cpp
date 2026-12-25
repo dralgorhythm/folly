@@ -533,6 +533,7 @@ int main() {
         h.source = SRC_STEPS;
         h.phrase = 0;
         for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
+        sm.rest();   // (the hand rests: the lane takes it)
         ok(h.source == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
         ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
            "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
@@ -597,7 +598,7 @@ int main() {
         ok(tp.landings.empty(), "PHRASE alone waits for the bar line");
         tp.playing = 0;
         // WORLD A: COMBINE and the lane's CHANNEL (which world the slot holds is the WORLD page's to choose)
-        while (SourceMode::sourcePlace(h) != 2) sm.apply(bindAt(sm, 0), -1);   // (WORLD A)
+        while (SourceMode::sourcePlace(h) != 2) { sm.apply(bindAt(sm, 0), -1); sm.rest(); }   // (WORLD A)
         ok(h.world == 0 && bindAt(sm, 1).id == SourceMode::Combine && bindAt(sm, 2).id == SourceMode::Channel, "a world lane's knobs: COMBINE CHANNEL");
         WorldSetup& w = pj.grounds[tp.pat].worlds[0];
         w.type = core::kNoUnit;
@@ -682,7 +683,7 @@ int main() {
         wm.key(Key::Ok);
         for (int i = 0; i <= worlds::places(); ++i) pick(-1);
         ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to EMPTY");
-        while (h.source != SRC_STEPS) sm.apply(bindAt(sm, 0), -1);
+        while (h.source != SRC_STEPS) { sm.apply(bindAt(sm, 0), -1); sm.rest(); }
         ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
     }
 

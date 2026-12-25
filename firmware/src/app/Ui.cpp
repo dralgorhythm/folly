@@ -576,6 +576,7 @@ void Ui::turn(int enc, int detents) {
     deleteAsked_ = -1;
     letAskGo();
     toasts_.pressed();
+    if (ps.mode == Mode::Source) sourceMode_.before(enc);   // (its choice is open from the first click, and lands before another knob's bindings are read)
     Bind b[8];
     bindings(b);
     if (!stepMode_.reach(b[enc])) return;
@@ -1539,6 +1540,7 @@ void Ui::addKey() {
     }
     const HitRing* ring = status_.hitRing();
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
+    if (sourceMode_.waitsForBar(li)) { say(Toast::PrintAfterTheBar); return; }   // (its new phrase has not played a note: PRINT would keep what nobody heard)
     Ground& g = pj_.grounds[gi];
     PrintPlan plan;
     const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
@@ -2810,6 +2812,7 @@ void Ui::tick() {
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
     worldMode_.settle();
+    sourceMode_.settle();
     handKeys();
     slotPages_.tick();
     stepMode_.follow();

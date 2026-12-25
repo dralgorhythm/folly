@@ -121,12 +121,17 @@ class Reader : public Rig {
         return says(label);
     }
     std::string turnTo(const char* label, const char* value, int dir = 1) {   // until it says that
+        // (SOURCE's stop for a World says the World's own name, and A or B beside the knob's. Only there: PITCH's tag is what AUTO means, another stop's name)
+        const bool byTag = !strcmp(label, "SOURCE");
+        const auto there = [&](const std::string& v) { return has(v, value) || (byTag && "WORLD " + tagged(label) == value); };
         std::string v = says(label);
-        for (int i = 0; i < 200 && knob(label) && !has(v, value); ++i) v = turn(label, dir);
-        is(has(v, value), std::string(label) + " can be turned to " + value + ": " + v);
+        for (int i = 0; i < 200 && knob(label) && !there(v); ++i) v = turn(label, dir);
+        is(there(v), std::string(label) + " can be turned to " + value + ": " + v);
+        rest(200);   // the hand rests: a knob that waits for that (SOURCE) has taken it, and the page shows what it brought
         return v;
     }
     std::string says(const char* label) { return place(label) < 0 ? "" : cells_[place(label)].value.c_str(); }
+    std::string tagged(const char* label) { return place(label) < 0 ? "" : cells_[place(label)].tag.c_str(); }   // the word beside the knob's name
     bool dim(const char* label) { return place(label) < 0 || cells_[place(label)].dis; }
     bool knob(const char* label) { return place(label) >= 0; }
 
@@ -580,13 +585,27 @@ void readSource() {
     r.press("PROJECTS"); r.press("OK");
     r.at("Every lane has a source");
     r.press("SOURCE"); r.is(r.ui->mode() == Mode::Source, "its page");
-    for (const char* s : {"EUCLID", "WORLD A", "WORLD B", "FOLLOW", "PHRASE"}) r.turnTo("SOURCE", s);
+    for (const char* s : {"EUCLID", "WORLD A", "WORLD B", "FOLLOW LANE", "PHRASE"}) r.turnTo("SOURCE", s);
     r.at("keeps them as `MINE 1`");
     r.turnTo("SOURCE", "STEPS", -1);
     if (!r.hits(1)) { r.press("STEP"); r.lane(1); r.press("SOURCE"); }
     r.with("SHIFT", "OK"); r.is(has(toast(r), "MINE 1"), "kept");
     r.lane(2); r.turnTo("SOURCE", "PHRASE");
     r.turnTo("KIND", "KICK", -1); r.turnTo("PHRASE", "MINE 1"); r.is(has(r.says("PHRASE"), "MINE 1"), "and another lane can play it: " + r.says("PHRASE"));
+    r.at("Turn the knob as far as you like");
+    {
+        r.lane(1);
+        const LaneHead own = r.ground().lanes[0];
+        const int hits = r.hits(1);
+        int passed = 0;
+        for (int k = 0; k < 5; ++k) { r.turn("SOURCE", 1); passed += r.ground().lanes[0].source != own.source; }
+        r.is(!passed, "the sources passed are never the lane's");
+        r.wait(200); r.is(r.ground().lanes[0].source == SRC_PHRASE, "the hand rests, and the lane takes it");
+        r.turnTo("SOURCE", "STEPS", -1); r.is(!memcmp(&r.ground().lanes[0], &own, sizeof own) && r.hits(1) == hits, "turned back: all its steps, at their own length");
+        r.turnTo("SOURCE", "EUCLID"); r.wait(2000); r.turnTo("SOURCE", "PHRASE"); r.wait(2000); r.turn("PHRASE", 1); r.wait(2000);
+        r.press("UNDO"); r.is(!memcmp(&r.ground().lanes[0], &own, sizeof own), "one UNDO, however many were tried");
+        r.lane(2);
+    }
     r.at("pulls the whole lane early or late");
     for (const char* s : {"STEPS", "EUCLID", "WORLD A", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LEAN"), std::string("whatever plays it: ") + s); }
     r.turn("LEAN", 60); r.is(r.says("LEAN") == "+50%", "half a step late: " + r.says("LEAN"));

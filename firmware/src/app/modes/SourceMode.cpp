@@ -12,12 +12,14 @@
 #include "app/Theory.h"
 #include "app/Toasts.h"
 #include "app/modes/WorldMode.h"
+#include "worlds/Registry.h"
 
 namespace app {
 
 namespace {
 enum Place : uint8_t { P_STEPS, P_EUCLID, P_WORLD_A, P_WORLD_B, P_FOLLOW, P_PHRASE, kPlaces };
-const char* const kPlaceNames[kPlaces] = {"STEPS", "EUCLID", "WORLD A", "WORLD B", "FOLLOW", "PHRASE"};
+const char* const kPlaceNames[kPlaces] = {"STEPS", "EUCLID", "WORLD A", "WORLD B", "FOLLOW LANE", "PHRASE"};
+static_assert(kPlaces - 1 == 5, "SourceMode::kMostPlaces: a place of the picker for every source");   // count-ok: the header's constant, checked
 const char* const kRateNames[kPhraseRates] = {"NORMAL", "HALF", "DOUBLE"};
 const char* const kCombineNames[kCombines] = {"WORLD", "BOTH", "AGREE", "SILENCE"};
 const char* const kOnFillNames[] = {"OFF", "ACCENT", "ROLL", "BOTH"};
@@ -76,7 +78,98 @@ void SourceMode::take(int bi) {
         p_.say(Toast::TooManyWaiting);
         return;
     }
+    if (!now) waitFor(p_.ps.sel);
+    else waits_ &= (uint16_t)~(1u << p_.ps.sel);   // (at once: it is heard at the next step)
     p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
+}
+
+void SourceMode::waitFor(int lane) {
+    const Transport& tp = p_.transport();
+    if (!tp.playing) return;   // (stopped, it is there at once)
+    waits_ |= (uint16_t)(1u << lane);
+    waitStep_ = tp.shownStep;
+}
+
+// The lane's source becomes `place` for the first time in this choice: what turning the knob there did before it waited for the hand
+void SourceMode::landOn(int to) {
+    LaneHead& h = p_.lane();
+    switch (to) {
+        case P_EUCLID: h.source = SRC_EUCLID; break;
+        case P_WORLD_A: case P_WORLD_B: h.source = SRC_WORLD; h.world = (uint8_t)(to == P_WORLD_B); break;
+        case P_FOLLOW:
+            if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)
+            h.source = SRC_FOLLOW;
+            break;
+        case P_PHRASE:
+            h.source = SRC_PHRASE;
+            if (!phraseAt(p_.project(), h.phrase)) {   // a lane new to phrases starts on the first of its sound's kind (a PAD, which has none: a chord's; no role: the bank's first)
+                const uint8_t role = p_.sound().role;
+                const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
+                const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
+                take(first < 0 ? 0 : first);
+            } else waitFor(p_.ps.sel);   // (the phrase it had: that too starts on the bar line)
+            break;
+        default: h.source = SRC_STEPS; break;
+    }
+    fitHits(h);   // (a phrase may have been shorter than the rhythm before it)
+}
+
+// The hand has rested on a source, or something else is about to happen: the lane takes it. One the choice has been on before comes back whole,
+// as the lane was on it, so STEPS has the length it had before a phrase cut the lane to its own (issue 1899).
+void SourceMode::rest() {
+    if (!pick_.turning()) return;
+    LaneHead& h = p_.lane();
+    if (memcmp(&h, &last_, sizeof last_)) { pick_.end(); return; }   // (another song, UNDO or a load came first: the click was for a lane that is gone)
+    const int from = sourcePlace(h), to = pick_.land();
+    p_.dirty();
+    if (to == from) return;
+    pick_.keep(from, h);
+    const LaneHead* const was = pick_.kept(to);
+    if (was && (was->source != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // (a phrase the project has let go since is taken afresh)
+        const AudioHold hold(p_.engine());   // (the sequencer reads the head: all of it, or none)
+        h = *was;
+        if (h.source == SRC_PHRASE) waitFor(p_.ps.sel);
+    } else {
+        landOn(to);
+    }
+    last_ = h;
+    p_.undoing().more();
+}
+
+void SourceMode::settle() {
+    const Transport& tp = p_.transport();
+    if (waits_) {   // until the playhead is in another bar, or has gone round (a Ground of one bar)
+        const int16_t at = tp.shownStep;
+        if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waits_ = 0;
+        else waitStep_ = at;
+    }
+    const bool here = p_.ps.mode == Mode::Source;
+    if (pick_.on()) {
+        const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat;
+        if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // (a page key let go at once still gets what the knob was turned to)
+        // Something else has written the lane (UNDO, REDO, a load, a key): what the choice kept is of a lane that is no more
+        if (!same || !here || memcmp(&p_.lane(), &last_, sizeof last_)) pick_.end();
+    }
+    if (here && !pick_.on()) open();   // on its page the choice is open before the first click, which is part of it (one UNDO)
+}
+
+void SourceMode::open() {
+    const LaneHead& h = p_.lane();
+    pick_.begin(sourcePlace(h), h);
+    pickLane_ = (int8_t)p_.ps.sel;
+    pickGround_ = (int8_t)p_.transport().pat;
+    last_ = h;
+}
+
+// A knob is about to turn, before the page's bindings are read for it: the choice is open, and a knob that is not SOURCE's finds the page
+// of the source the knob was left on (KIND, not the HITS that stood there a moment ago)
+void SourceMode::before(int enc) {
+    settle();
+    if (!pick_.turning()) return;
+    Bind b[8];   // count-ok: bindings' signature
+    for (Bind& k : b) k = Bind();
+    bindings(b);
+    if (b[enc].id != Src) rest();
 }
 
 // Nine dots + three bars: the lane's own steps become a phrase of this project, one more on the PHRASE knob of every lane. The lane plays on as it
@@ -125,8 +218,16 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case Src:
             c.label.add("SOURCE");
-            c.value.add(sourceName(sourcePlace(h)));
-            c.bar = sourcePlace(h) / (float)(kPlaces - 1);
+        {   // a World's stop says which World it is here; the knob is ahead of the lane until the hand rests, and says so
+            const int at = shown(h);
+            if (at == P_WORLD_A || at == P_WORLD_B) {   // the World by its own name, and which of the Ground's two beside the knob's
+                const worlds::WorldDesc* const w = worlds::find(p_.pattern().worlds[at == P_WORLD_B].type);
+                if (w) c.value.upper(w->name); else c.value.add("NO WORLD YET");
+                c.tag.add(at == P_WORLD_B ? "B" : "A");
+            } else c.value.add(sourceName(at));
+            c.pend = at != sourcePlace(h);
+            c.bar = at / (float)(kPlaces - 1);
+        }
             return true;
         case Kind: {
             const Phrase* ph = phraseAt(p_.project(), h.phrase);
@@ -243,7 +344,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     const LaneHead& h = p_.lane();
     lo = 0;
     switch (bd.id) {
-        case Src: value = sourcePlace(h); hi = kPlaces - 1; return true;
+        case Src: value = shown(h); hi = kPlaces - 1; return true;
         case Rate: value = rateOf(h); hi = kPhraseRates - 1; return true;
         case Combine: value = h.combine; hi = kCombines - 1; return true;
         case Target: value = h.follow; hi = kLanes - 1; return true;
@@ -261,30 +362,21 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 }
 
 bool SourceMode::apply(const Bind& bd, int d) {
+    if (!pick_.on()) open();
+    if (bd.id != Src) rest();   // (KIND and PHRASE turn the phrase of the source the knob was left on)
+    const bool chooses = visit(bd) != 0;
+    const bool took = turned(bd, d);
+    if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // (KIND, PHRASE: the choice's own writing)
+    else pick_.end();   // another knob: the choice is made
+    return took;
+}
+
+bool SourceMode::turned(const Bind& bd, int d) {
     LaneHead& h = p_.lane();
     const int sg = d > 0 ? 1 : -1;
     switch (bd.id) {
-        case Src: {
-            const int to = clampi(sourcePlace(h) + sg, 0, kPlaces - 1);
-            switch (to) {
-                case P_EUCLID: h.source = SRC_EUCLID; break;
-                case P_WORLD_A: case P_WORLD_B: h.source = SRC_WORLD; h.world = (uint8_t)(to == P_WORLD_B); break;
-                case P_FOLLOW:
-                    if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)
-                    h.source = SRC_FOLLOW;
-                    break;
-                case P_PHRASE:
-                    h.source = SRC_PHRASE;
-                    if (!phraseAt(p_.project(), h.phrase)) {   // a lane new to phrases starts on the first of its sound's kind (a PAD, which has none: a chord's; no role: the bank's first)
-                        const uint8_t role = p_.sound().role;
-                        const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
-                        const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
-                        take(first < 0 ? 0 : first);
-                    }
-                    break;
-                default: h.source = SRC_STEPS; break;
-            }
-            fitHits(h);   // (a phrase may have been shorter than the rhythm before it)
+        case Src: {   // the name moves with every click; the lane takes it once the hand rests (rest)
+            pick_.turn(clampi(shown(h) + sg, 0, kPlaces - 1), p_.clock().nowMs());
             return true;
         }
         case Kind: {
