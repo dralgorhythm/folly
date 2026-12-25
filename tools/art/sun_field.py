@@ -31,6 +31,7 @@ def paint():
     tip = 149 - np.array([2 + 3 * ((q * 7) % 5) / 4 + (4 if (q * 11) % 17 < 2 else 0) for q in range(W)]); p.m(p.ridge(np.round(tip)), LOW)
     p.m(p.ridge(np.round(tip + 4)), DEEP); p.rect(0, 162, W, H, DARK)
     for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= 156 + 2 * k) & (p.yy < 158 + 2 * k), DARK, lv)
+    p.m(p.ell(291, 146, 10, 2), DEEP)   # Milo's shadow
     curtain(p, CLOTH, LITC, SHADEC, HEM)
     return p
 def face(s, x0, y0, n, R, turn, big):

@@ -1,4 +1,4 @@
-// SWITCHYARD (#1612): the promises of the trial Jordan picked, on the kernel. What the page shows is what is heard; beat 1 stays and like swaps with
+// SWITCHYARD (#1612): the promises of the trial it was picked from, on the kernel. What the page shows is what is heard; beat 1 stays and like swaps with
 // like; no order comes twice in a row; home is home; a turned knob answers at once; what a step plays is settled before the sequencer asks. Then
 // what every World holds: exact CYCLE loops, MISCHIEF as the only noise, a garbled copy, and goldens per preset x 3 seeds x 16 bars.
 #include <stdio.h>
@@ -578,7 +578,7 @@ int main() {
     testGroove();
     const std::string here = __FILE__;
     testGoldens(here.substr(0, here.find_last_of('/') + 1) + "golden/switchyard_orders.golden");
-    testFace(here.substr(0, here.find_last_of('/') + 1) + "../../content/art/");
+    testFace(here.substr(0, here.find_last_of('/') + 1) + "../board/backdrops/");
     printf("switchyard: %s (%d bytes of state)\n", g_fail ? "FAIL" : "ok", (int)sizeof(State));
     return g_fail ? 1 : 0;
 }

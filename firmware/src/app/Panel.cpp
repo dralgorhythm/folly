@@ -27,12 +27,6 @@ void Panel::say(const ToastMsg& m) {
 
 int Panel::curLaneIndex() const { return ps.sel; }   // (the sound is the selected lane's, so its sampler pages are that lane's)
 
-int Panel::trackerRows() const {
-    int n = 1;
-    for (int i = 0; i < kLanes; ++i) n = pattern().lanes[i].len > n ? pattern().lanes[i].len : n;
-    return n;
-}
-
 bool Panel::laneHasContent(int ln) const {
     if (lanePlaysOn(pj_, pattern(), ln)) return true;
     for (int i = 0; i < pattern().lanes[ln].len; ++i) if (stepOn(step(ln, i))) return true;   // (steps under a sound this build lacks are there to take, though silent)

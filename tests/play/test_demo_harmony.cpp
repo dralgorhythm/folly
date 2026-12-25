@@ -1,5 +1,5 @@
-// The demo set's harmony (D03; feel test 7's three harmony checks, demo-plan.md section 1a, design 14.7): each Ground's progression as Jordan
-// approved it (T33 as amended: Ground 1 Am D Am G, 1b Am G F G, the break F G Am G, Ground 3 Am F C G), heard on the sequencer alone.
+// The demo set's harmony (D03; feel test 7's three harmony checks, demo-plan.md section 1a, design 14.7): each Ground's progression
+// (T33 as amended: Ground 1 Am D Am G, 1b Am G F G, the break F G Am G, Ground 3 Am F C G), heard on the sequencer alone.
 // (a) every STAB note is a tone of its bar's chord, (b) BASS's first hit of each bar is that chord's root, (c) the STAB's top voice moves by at
 // most a minor third from one chord to the next (voice-led, SPREAD unchanged: a step, never a leap; Am to G shares no tone, and the voicing
 // window from the lane's tonic rules out the whole-tone way down, so three semitones is the closest there). STRAY is 0 on both lanes, so nothing is exempt.

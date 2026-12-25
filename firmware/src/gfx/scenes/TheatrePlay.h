@@ -53,6 +53,7 @@ constexpr float kOff = -60.0f;
 struct Whole {
     const Player* lanes = nullptr;   // cap::kLanes of them
     int picked = 0;
+    bool playing = false;
     bool all = false;                // the knob key held: everything, in gold. Else the lane picked stands in front
     Play play;                       // the picked lane's own knobs, and the moves and `pumps` of both layers (not its `dip`)
     float duck = 0.0f;               // how far PUMP's hits press now, 0..1

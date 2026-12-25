@@ -12,7 +12,7 @@ namespace app {
 
 // What a synth step's stored note means on screen (H04c, design 14.5): on a FREE lane semitones over ROOT, snapped to the project scale; on
 // a KEY lane a scale degree counted from BASE ("III"); on a CHORD lane a tone of whatever chord sounds ("3RD"), so it has no fixed pitch.
-// AUTO is what it means for the lane's sound (Harmony::followOf by its `role`). One home for the knob, the STEPS grid and the tracker.
+// AUTO is what it means for the lane's sound (Harmony::followOf by its `role`). One home for the knob and the page.
 
 // The MIDI note the step plays, or -1 on a CHORD lane (it follows the chord).
 inline int stepPitch(const Project& pj, const LaneHead& ln, uint8_t role, int note) {
@@ -49,11 +49,10 @@ inline bool stepDegree(const Project& pj, const LaneHead& ln, uint8_t role, int 
     return true;
 }
 
-// The NOTE knob's words, on STEP and the tracker: a following lane's degree or chord tone, a FREE one's semitones, and what plays
+// The NOTE knob's words, on STEP: a following lane's degree or chord tone, a FREE one's semitones, and what plays
 void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c);
 
 // A chord step of a synth lane (StepNote.cpp). `chord` is what is stored, a row of kChords; what plays is that chord only while the lane has no key to stay in.
-int stepChordSize(const Project& pj, const Ground& g, int lane, int chord);   // how many notes it plays, so how many voices it wants
 void stepChordName(const Project& pj, const Ground& g, int lane, int note, int chord, Str<16>& out);   // what kind it is: "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"
 int nextStepChord(const Project& pj, const Ground& g, int lane, int note, int chord, int dir);   // the next one up or down that sounds different, or `chord`
 

@@ -18,7 +18,7 @@
 //   - which Grounds?        L held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
 //   - which note?           STEP, a lane that follows the harmony: the key of the note at the cursor; playing, of the step that sounds
 //   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
-//   - which lane, and did it play?  everywhere else (the tracker's keys are lanes, and STEP's with SHIFT): the selected lane is on; a lane
+//   - which lane, and did it play?  everywhere else (and on STEP with SHIFT): the selected lane is on; a lane
 //                           still thrown blinks slowly; a lane that plays flips for a moment
 // A held key with a question of its own is a row above the page's (DECK's key and MUTE are).
 //
@@ -66,7 +66,7 @@ struct LedView {
     int sel = 0;                             // the selected lane
     const volatile uint32_t* hitAtMs = nullptr;   // when each lane last played (Transport::hitAtMs), cap::kLanes of them
     // the step keys
-    bool stepGrid = false;                   // STEP's grid is on screen (not the tracker)
+    bool stepGrid = false;                   // STEP's grid is on screen
     bool lockOnPage = false;                 // a lock is open on a sound or FX page
     const Ground* ground = nullptr;          // the Ground on screen
     int stepPage = 0, len = 0, cursor = 0;   // the selected lane's page of steps, its length, the cursor step
@@ -94,10 +94,8 @@ struct LedView {
     uint16_t finds = 0;                      // ... and which of its things have been found
 #endif
     bool tableFace = false;                  // DECK's HAND is on screen
-#if DBOY_RIDE
     bool world = false;                      // a World has the lane keys (Ui::handsOn)
     uint16_t worldKeys = 0;                  // ... and its lights
-#endif
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
     uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
     // the other keys that hand the lane keys a job while held

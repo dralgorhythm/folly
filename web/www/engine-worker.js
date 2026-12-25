@@ -119,7 +119,7 @@ function named(name, bytes, fn) {   // a file into the module: its name and its 
 const giveKept = (name, bytes) => { if (!named(name, bytes, M._wb_keep_give)) console.warn(name + " does not read here; it stays in the storage"); };
 let opened = false;   // the last time's files are in: what changes from here on is the player's
 let touched = 0;      // when a hand last moved something that is not kept yet
-const HANDS = new Set(["key", "layer", "turn", "knob", "trackerNote", "master"]), REST_MS = 700;
+const HANDS = new Set(["key", "layer", "turn", "knob", "master"]), REST_MS = 700;
 // The firmware keeps the song at a stop, as a card needs. A tab can go at any moment, and a page that is closing gets no time to write: so the song is also
 // kept whenever the hands have rested, playing or not.
 function lookForWork() {
@@ -216,7 +216,6 @@ onmessage = async (e) => {
       case "layer": M._wb_layer(m.i, m.down ? 1 : 0); break;
       case "turn": M._wb_turn(m.enc, m.d); break;
       case "knob": M._wb_knob_to(m.enc, m.to); break;
-      case "trackerNote": M._wb_tracker_note(m.offset); break;
       case "keepNow": if (opened) { M._wb_keep_now(); await keep(); } break;
       case "copyOut": M._wb_keep_now(); await keep(); postMessage({ ev: "copy", blob: await Keep.copyOut() }); break;
       case "copyIn":

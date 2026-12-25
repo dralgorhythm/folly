@@ -30,7 +30,7 @@ def paint():
     R = rng(5)
     for _ in range(34):
         x, y = int(R.integers(0, W)), int(R.integers(22, 50)); p.a[y, x] = SK3
-    p.m(p.ridge(np.round(80 + wobble(W, 3, 3, 3))), LEAF); p.m(p.ridge(np.round(86 + wobble(W, 2, 8, 6))), TREE2)
+    p.dither(p.ridge(np.round(74 + wobble(W, 5, 11, 2))), LEAF, 2); p.m(p.ridge(np.round(80 + wobble(W, 3, 3, 3))), LEAF); p.m(p.ridge(np.round(86 + wobble(W, 2, 8, 6))), TREE2)
     p.rect(70, 75, 82, 86, TREE); p.m(p.poly([(68, 75), (76, 69), (84, 75)]), TREE); p.rect(74, 78, 76, 81, LAMP)     # a house far off, up late
     for x, foot, r, seed in ((112, 88, 7, 4), (134, 88, 9, 9), (204, 88, 10, 6)): tree(p, x, foot, r, seed, False)
     for x, foot, r, seed in ((0, 98, 29, 1), (308, 100, 33, 2)): tree(p, x, foot, r, seed, True)

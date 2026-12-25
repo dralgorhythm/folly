@@ -234,7 +234,6 @@ void laneEffects(Project& pj, uint32_t seed) {
     }
 }
 
-#if DBOY_RIDE
 // SWITCHYARD in slot A of every Ground, with the lanes that can aboard: its doors are for the hands (Player::doors)
 void depot(Project& pj, uint32_t seed) {
     std::mt19937 rng(seed + 1723);
@@ -246,7 +245,6 @@ void depot(Project& pj, uint32_t seed) {
         for (LaneHead& h : g.lanes) if (canRide(h) && rng() % 4) setRide(h, 1);
     }
 }
-#endif
 
 // Every block's sound in a hash that goes on from block to block, for hearing() to compare two plays of one session.
 bool everywhere = false;
@@ -283,9 +281,7 @@ struct Player {
         tp->song.other = other.get();
         makeFactoryProject(seed % 3 ? 0 : (int)(seed / 3 % kFactoryProjects), *pj);
         if (!(seed & 1)) laneEffects(*pj, seed);
-#if DBOY_RIDE
         if (seed % 4 == 3) depot(*pj, seed);
-#endif
         hotSet.init(hotRoom.get(), cap::kHotSet);
         hotSet.fill(*pj, cardFiles().alts);
         sv.hot = &hotSet;
@@ -382,6 +378,7 @@ struct Player {
         if (gLateAllocs != late) { fail("memory taken to draw"); gLateAllocs = late; }
     }
     void check() {
+        if (const int s = ui->loadedSlot(); s >= kCardSlots || (s < kDemoRow && s != kNoSlot)) fail("the song is from a row there is not: " + std::to_string(s));
         static Project now;
         now = *pj;
         if (tp->songKit.on) putKitPart(now, *tp->songKit.home);   // (the song's kit is on: the player's own sounds are what a save writes, and what the locks are for)
@@ -466,7 +463,6 @@ struct Player {
         for (int k = 0; k < kLanes; ++k) if (held >> k & 1) sealed([&] { ui->layerUp(k); });
     }
 
-#if DBOY_RIDE
     // The ten lane keys on SWITCHYARD's page, down and up at any moment while it plays: doors held, SWAP and HOME among them, sometimes CUT turned under them
     void doors(const Act& x) {
         std::mt19937 rng((uint32_t)x.a << 16 | x.b);
@@ -484,7 +480,6 @@ struct Player {
         for (int k = 0; k < kLanes; ++k) if (held >> k & 1) { sealed([&] { ui->layerUp(k); }); pass((int)(rng() % 6)); }
     }
     bool hasDepot() const { return pj->grounds[tp->pat].worlds[0].type == core::unit::Switchyard; }
-#endif
 
     void play(const Act& x, int i) {
         const int a = x.a, b = x.b, c = x.c, kind = x.what % 156;
@@ -494,9 +489,7 @@ struct Player {
         at = t;
         if (loud) { printf("%s on %s %d%s\n", t, ui->mode() == Mode::Save ? "SAVE" : viewOf(ui->place()).name, ui->face() + 1, tp->playing ? ", playing" : ""); fflush(stdout); }
         ++acts;
-#if DBOY_RIDE
         if (kind < 40 && a % 3 && hasDepot()) doors(x); else
-#endif
         if (kind < 40 && a % 3 && waits) { if (b & 1) shore(x); else steps(x); } else
         if (kind < 22) for (int n = a % 5; n >= 0; --n) { turn(b % 8, (c >> n) % 9 - 4); pass(3); }
         else if (kind < 30) { if (a & 1) press(Key::Shift); for (int n = 0; n < 3; ++n) turn((b >> n) % 8, (c >> n) % 7 - 3); if (a & 1) lift(Key::Shift); }

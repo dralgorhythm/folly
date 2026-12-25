@@ -27,7 +27,7 @@ namespace app {
 // Ten lanes, one sound each (1, 2, 3 and 5 are recordings with the card in: cardDrums): 1 KICK, 2 CLAP (Drum); 3 HAT, 4 RIDE (Metal); 5 PERC (sampler); 6 TOM (Modal); 7 BASS, 8 STAB (Cathode);
 // 9 BELL (FM); 10 AIR (sampler). Four 4-bar Grounds: 1 "loose" 100 swung, 1b "build" 116, 2 "break" (no kick, the relative major's chords),
 // 3 "tight" 124 straight. World A is Fireflies (HAT both ways, RIDE, BELL), world B Sandpile (PERC the trickle, TOM the avalanches as
-// marimba runs). Jordan's sound brief (demo-plan.md section 1a): the drums DRIFT and the hat runs 12 against 16 while the set is loose, and
+// marimba runs). The sound brief: the drums DRIFT and the hat runs 12 against 16 while the set is loose, and
 // both straighten in Ground 3, where BASS, STAB and AIR pump under the kick (DUCK). The lanes the set brings in later start muted. Cathode and sampler sounds come from DEMO V0 (lanes 1, 2, 4, 5 there) until those engines are registry rows (X04 phase 2).
 // Boot loads it when there is no project (L17). D03 and D04 grow it; the script is tests/play/scripts/demo.play.
 namespace {
@@ -48,7 +48,7 @@ constexpr uint32_t kSandpileSeed = 4865;
 constexpr int kSwing58 = 16, kSwing54 = 8;
 constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cutoff (of 1000) and how far Sandpile TENSION opens it
 // The mix: COLOUR LEVEL in 0.1 dB per lane, from renders of each lane alone on the lean voice, the board's (never the plain host render_song: it
-// plays every engine row as a sine). 2026-12-22, after Jordan heard it as harsh and unbalanced: the kick leads but isn't the whole mix, HAT and
+// plays every engine row as a sine). 2026-12-22, after it was heard as harsh and unbalanced: the kick leads but isn't the whole mix, HAT and
 // RIDE hold the top, and BELL (darker, lower, nearer the middle) no longer fills 1 to 8 kHz by itself.
 constexpr int16_t kLevel[kDemoLanes] = {-80, -83, -20, -91, 60, 60, 60, -117, -148, -85};
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
@@ -107,7 +107,7 @@ void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int n
     }
 }
 
-// The Ground's progression: four chords a bar each, as degrees of A minor (0 is I). BORROW takes the chord from A major (Jordan, T33 as
+// The Ground's progression: four chords a bar each, as degrees of A minor (0 is I). BORROW takes the chord from A major (T33 as
 // amended 2026-12-20: Ground 1 Am D Am G, 1b Am G F G, the break F G Am G (F Lydian's float on A minor's notes), Ground 3 Am F C G).
 void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot = -1) {
     Progression& p = g.prog;
@@ -260,7 +260,7 @@ void demoGround(Ground& g, int which) {
     }
 }
 
-// The four drums the set opens with, as recordings from our packs (Jordan chose them by ear, 2026-12-23, #1550). Each lane keeps its place, sends, DUCK
+// The four drums the set opens with, as recordings from our packs (chosen by ear, #1550). Each lane keeps its place, sends, DUCK
 // and DRIFT, and stands as loud as the sound it had (tests/app/test_demo_drums.cpp). With any of the four not on the card, or no card in, the set
 // plays the firmware's own: a kit is heard whole or not at all.
 [[gnu::noinline]] void cardDrums(Project& pj) {

@@ -25,18 +25,19 @@ RENDERS = r"^AudioEngine::"
 ENGINE = r"^engines::.*::"
 ACTS = r"(?!.*\) const)"   # not a const function: those are what drawing calls, and ask only for a number
 PANEL = "setMode|goBack|selectLane|selectPattern|settle|ensurePage|pressKey|loadSlot|saveSlot|deleteSlot|exportSong|playHand|openSaveMode|browseReselect|refreshSlices"
-# STEP's pointers are the clock's alone (the Tracker's three aside). Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
-ASKS_NOTHING = r"StepMode::(?!(key|trackerKey|okUp|layerDown)\()"
+# STEP's pointers are the clock's alone. Taken for PANEL's, settle() would call itself round through every page, and the search never ends.
+ASKS_NOTHING = "StepMode::"
 QUIET = ["StepHouse.cpp", "StepMode.cpp"]   # ... which these files have to keep true
 CALLS = [   # (who calls through a pointer, whom it can reach); demangled names, without return types
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
     (r"^gfx::.*::play\(", ENGINE + r"(compile|start|render|tail)\("),
-    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
+    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar|visit)\("),
     (r"^app::(?!" + ASKS_NOTHING + r")\w+Mode::" + ACTS, r"^app::Ui::(" + PANEL + r")\("),   # app/Panel.h
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
-    (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
+    (r"^app::SongLoads::(load|tick|landed|cameBack)\(", r"^app::Ui::(song(Edited|MayWait|Stops|Leaves|Loaded|Landed|TurnedBack)|undoNow|setMode)\("),   # app/SongLoads.h SongHost
+    (r"^app::(Ui|Panel|SongLoads|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
     (RENDERS, r"^audio::Instrument::(render|beginBlock)\("),
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink
@@ -190,7 +191,7 @@ def main():
     for f in QUIET:
         with open(os.path.join(MODES, f), encoding="utf-8") as fh:
             if m := re.search(rf"\bp_\.({PANEL})\(", fh.read()):
-                sys.exit(f"FAIL {f} calls Panel::{m[1]}: name its function in ASKS_NOTHING in tools/stack_check.py")
+                sys.exit(f"FAIL {f} calls Panel::{m[1]}: take STEP out of ASKS_NOTHING in tools/stack_check.py")
     image, size = Image(a.elf), stack_size(a.elf)
     lost = image.link()
     if lost:

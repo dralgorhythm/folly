@@ -8,7 +8,7 @@
 // The paper theatre: where the effects of one lane (FX), of the whole mix (MIX) and of one effect alone are shown. The mountains are the sound: a
 // ridge is a row of heights, low pitches at the left and high ones at the right. The same things mean the same on every page:
 //   the front ridge    the sound now
-//   the same ridge again, a step to the side, paler   an echo of it (DELAY)
+//   the same ridge again, a step to the side, hazier  an echo of it (DELAY)
 //   thin banks between them   what still rings (REVERB)
 //   a bar on two ropes   COMP: nothing gets past it
 //   the sun            the lane that presses this one (PUMP)
@@ -32,8 +32,8 @@ class Stage {
     explicit Stage(Canvas& cv);
     // One sheet of cut paper, `h` its heights over `base`, kAcross of them, cut at kTallest: its foot is in shade, and what stands before it throws a
     // shadow on it. `rim`: whether the flank to the sun has a lit edge. [lit0, lit1): the columns
-    // whose edge is gold, the part a knob moves.
-    struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; };
+    // whose edge is gold, the part a knob moves. `rim` 2: its whole edge is lit, where it is higher than `flat`. `calm`: less shade, it stays in the background
+    struct Paper { uint32_t c, edge; int rim = 1; int lit0 = 0, lit1 = 0; bool calm = false; int flat = 2; };
     void ridge(const uint8_t* h, const Paper& p, int base = kBase);
     // The front ridge: the same, with snow over `snow` and DRIVE's heat in its edge (0..1).
     void front(const uint8_t* h, const Paper& p, float heat, int snow);
@@ -64,7 +64,7 @@ void under(float* a, int n);                                   // a range that w
 int columnOf(float hz, float wide = 1.0f);                     // where a pitch stands
 
 // Behind the ridges (so before them): the sun, `up` 0..1 on its way, `warm` 0..1 in `c`.
-inline uint32_t mist(int k) { return mix(0xf0e2e2, 0xfffaf2, 41 * (k - 1)); }   // the paper of strip `k`, from 1
+inline uint32_t mist(int k) { return mix(0xe4b4a4, 0xf0cdb8, 80 * (k - 1)); }   // the paper of strip `k`, from 1: the evening is on it, so that the sun stays the brightest
 void sun(Canvas& cv, float up, float warm, uint32_t c);
 // Over them: COMP's bar, its lower side at row `y`; it lights where `h` pushes against it. `h` may be null. Over the hem it hangs behind the curtain.
 int barAt(float comp, float top);                              // the row it hangs at: let go, it goes up behind the curtain. `top`: the height it holds at 1

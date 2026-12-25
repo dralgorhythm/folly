@@ -26,9 +26,11 @@ def paint():
         p.dither(box & (p.yy >= y0 - 2) & (p.yy < y0), c, 2); p.m(box & (p.yy >= y0), c)
     p.m(box & p.ell(x + 32, y + 9, 5, 5), MOON)
     for a, b in ((5, 4), (13, 9), (19, 3), (41, 14)): p.a[y + b, x + a] = MOON
-    p.m(box & p.ridge(y + h - 8 - 5 * np.sin(np.arange(W) / 11.)), NIGHT)
-    for a, t in ((4, 12), (9, 16), (14, 11), (37, 13), (42, 17)): p.m(box & p.poly([(x + a, y + h - 6 - t), (x + a - 4, y + h), (x + a + 4, y + h)]), NIGHT)
-    p.rect(x + 14, y + h - 7, x + 16, y + h - 5, MOON)                                     # a house over there is still up
+    for a, wide, t in ((0, 11, 9), (9, 9, 12), (17, 10, 8), (26, 9, 11), (34, 13, 9)):   # the town's roofs, as STRING has them, and its steeple
+        p.m(box & p.poly([(x + a - 1, y + h - t + 5), (x + a + wide / 2, y + h - t), (x + a + wide + 1, y + h - t + 5), (x + a + wide + 1, y + h), (x + a - 1, y + h)]), NIGHT)
+    p.rect(x + 11, y + h - 15, x + 13, y + h - 8, NIGHT); p.rect(x + 28, y + h - 14, x + 30, y + h - 8, NIGHT)
+    p.m(box & p.poly([(x + 39, y + h - 23), (x + 36, y + h - 12), (x + 42, y + h - 12)]), NIGHT); p.rect(x + 37, y + h - 12, x + 42, y + h, NIGHT)
+    for a, b in ((5, 4), (14, 5), (19, 3), (31, 5)): p.a[y + h - b, x + a:x + a + 2] = MOON   # someone there is still up
     p.rect(x + w // 2 - 1, y, x + w // 2 + 1, y + h, T1); p.rect(x, y + h // 2 - 3, x + w, y + h // 2 - 1, T1)
     p.rect(x - 8, y + h + 1, x + w + 8, y + h + 6, T1); p.rect(x - 8, y + h + 5, x + w + 8, y + h + 7, T0); p.rect(x - 8, y + h + 1, x + w + 8, y + h + 2, W3)   # the sill
     # the hearth: a hood of stone, an arch of set stones, and what the fire lights of them

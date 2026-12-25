@@ -170,14 +170,12 @@ bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int s
     h.sliceTail = h.mode == 2 ? 0.0 : 0.006 * h.smp->rate;           // (a slice that loops never reaches its end)
     h.start = h.reverse ? (s.start > h.sliceTail ? s.start - h.sliceTail : 0.0) : s.start;
     h.end = h.reverse ? end : (end + h.sliceTail < h.length - 1 ? end + h.sliceTail : h.length - 1);
-#if DBOY_RIDE
     if (from) {   // part-way in: what is left of it, from there. (One that goes against its loop is as far from its other end)
         constexpr float kEdge = 0.002f;
         const double at = (double)m.frames * from / kLoopParts;
         (h.reverse ? h.end : h.start) = h.reverse == ((how & HIT_LOOP_BACK) != 0) ? at : s.start + end - at;
         if (h.attack < kEdge) h.attack = kEdge;   // (no zero crossing there)
     }
-#endif
     h.cutLane = (uint8_t)(laneIndex + 1);
     if (sounds::smp(smp, PG_SLC, SLC_FIT) == FIT_PITCH && h.smp->rate && bpm > 0) {   // the whole loop lasts its beats: faster or slower, like a record
         const int b = sounds::smp(smp, PG_SLC, SLC_BEATS);

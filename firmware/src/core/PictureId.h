@@ -27,8 +27,8 @@ constexpr UnitId Orchard = 53;    // STUTTER, and its cast
 constexpr UnitId Sill = 56;       // RESONATOR, and its cast
 constexpr UnitId Wharf = 60;      // BAD LINE, and its cast (staged, as IceShip)
 constexpr UnitId IceShip = 61;    // ICE, and its cast
-constexpr UnitId House = 64;      // STEP as a house (gfx/pages/House.cpp); 62 is a world, 63 an engine. Tiny is on the Loom's sheet (staged, DBOY_HOUSE)
-constexpr UnitId LampRoom = 68;   // LAMP; 65 to 67 are the effects' own (staged, as House)
+constexpr UnitId House = 64;      // STEP as a house (gfx/pages/House.cpp); 62 is a world, 63 an engine. Tiny is on the Loom's sheet
+constexpr UnitId LampRoom = 68;   // LAMP; 65 to 67 are the effects' own (staged)
 constexpr UnitId FoldCliff = 70;  // CREASE (staged)
 constexpr UnitId Chapel = 72;     // SINGER, and its cast (staged); 71 is the effect itself
 }  // namespace unit

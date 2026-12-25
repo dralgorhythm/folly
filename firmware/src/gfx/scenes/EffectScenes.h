@@ -73,7 +73,8 @@ struct Eq {
     int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
 };
 // `ten`, null: no lane is shown, `heard` is everything, and its row stands in front alone.
-void fountains(Canvas& cv, const Heard& heard, const Ensemble* ten, const Eq& to, const Moves& moves);
+void block(Canvas& cv, float x, float y, float w, float h, uint32_t c);   // ... in art pixels, on the nearest of the screen's (CiderPress.cpp)
+void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to, const Moves& moves);
 
 // PHASER, core::unit::Lavender and its cast (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
 // shadow: low pitches left, high ones right, and the front row stands as tall as each pitch sounds and lower in the shade. RATE is the wind, seen in the
@@ -141,7 +142,7 @@ struct BadLine {
     float loss = 0.3f, repeat = 0.2f, piece = 0.4f, together = 0.0f, swirl = 0.0f, tone = 1.0f, wet = 1.0f;   // each 0..1 on its travel
     float through[kBands] = {1, 1, 1, 1, 1, 1, 1, 1};   // 0..1: how much of a band comes through
     float stuck[kBands] = {};                           // 0..1: it hangs
-    float luck = 0.0f;                                  // whatever says which deal it is
+    float luck = 0.0f;                                  // whatever says which deal it is; another one below 0 when nothing plays, and every house comes home
 };
 void wharf(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& heard, const BadLine& to, const Moves& moves);
 

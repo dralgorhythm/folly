@@ -95,9 +95,9 @@ void Stage::rim(const uint8_t* y, const Paper& p) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int x = 0; x < kAcross; ++x) {
         const int l = x > kLook ? x - kLook : 0, r = x + kLook < kAcross ? x + kLook : kAcross - 1, falls = y[r] - y[l];   // over 0: down to the right
-        const bool turned = x >= p.lit0 && x < p.lit1, sunny = x < kSun - kUnder ? falls > 0 : x > kSun + kUnder ? falls < 0 : true;
+        const bool turned = x >= p.lit0 && x < p.lit1, sunny = p.rim > 1 || (x < kSun - kUnder ? falls > 0 : x > kSun + kUnder ? falls < 0 : true);
         const int l1 = x ? y[x - 1] : y[x], r1 = x + 1 < kAcross ? y[x + 1] : y[x], next = l1 > r1 ? l1 : r1;
-        int end = kBase - y[x] > kFlat && p.rim && (sunny || turned) ? y[x] + (turned ? 2 : 1) : y[x];   // count-ok: art pixels
+        int end = kBase - y[x] > p.flat && p.rim && (sunny || turned) ? y[x] + (turned ? 2 : 1) : y[x];   // count-ok: art pixels
         if (end > y[x] && sunny && next > end) end = next;
         lo[x] = (int16_t)rows(y[x]);
         hi[x] = (int16_t)rows(end < top_[x] ? end : top_[x] > y[x] ? top_[x] : y[x]);
@@ -149,7 +149,7 @@ void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
         lo[x] = (int16_t)rows(shade[x]);
         hi[x] = (int16_t)rows(shade[x] < top_[x] ? top_[x] : shade[x]);
     }
-    const uint32_t dark = mix(kNight, p.c, kShade);
+    const uint32_t dark = mix(kNight, p.c, p.calm ? kShade / 2 : kShade);
     seen(x0, x1, dark, dark);
     rim(y, p);
     for (int x = x0; x < x1; ++x) if (y[x] < top_[x]) top_[x] = y[x];

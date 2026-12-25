@@ -5,7 +5,7 @@ the backdrop, for the shock that lights them as it passes."""
 import sys; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from pk import *; from PIL import ImageDraw; import cast as C
 S0, S1, S2, S3, S4, S5, S6, I0, I1, I2, I3, SNW, SN1, FAR, FARL, DK = range(16)
-PAL = [0x1c3450, 0x28506c, 0x3c7488, 0x6c9c9c, 0xb4b49c, 0xecb884, 0xf8d098, 0x28586e, 0x3a7086, 0x5c98a4, 0x90c0c0, 0xe4f0ec, 0x9cc4c8, 0x34586c, 0xc8a890, 0x0c2230]
+PAL = [0x1c3450, 0x28506c, 0x3c7488, 0x6c9c9c, 0xb4b49c, 0xecb884, 0xfff0c4, 0x28586e, 0x3a7086, 0x5c98a4, 0x90c0c0, 0xe4f0ec, 0x9cc4c8, 0x34586c, 0xc8a890, 0x0c2230]
 FAR_ICE, NEAR = 80, 108   # the first row of the ice, and the first the old cracks are lit in
 PAGE = 150   # the page's scene ends here: below, under the lower capsules, the backdrop is all there is
 def bank(p):   # our side under that, as gfx/scenes/IceShip.cpp has it (edgeAt, kLayers) with KEEP LOW where it starts
@@ -22,7 +22,7 @@ def scenery():
         if i:
             for k, l in ((0, 1), (2, 2), (4, 3)): p.dither((p.yy >= y - 6 + k) & (p.yy < y - 4 + k), i, l)
     for x0, x1, y, c in ((26, 92, 44, S2), (40, 80, 45, S3), (214, 300, 51, S3), (228, 280, 52, S4), (120, 176, 62, S5)): p.rect(x0, y, x1, y + 1, c)
-    p.m(p.ell(236, FAR_ICE - 3, 8, 8), S6)   # the sun, half down
+    p.m(p.ell(236, FAR_ICE - 9, 15, 13), S5); p.m(p.ell(236, FAR_ICE - 9, 9.5, 9.5), S6)   # the sun, half down behind the hills, over its light on the ice
     r = np.interp(X, [0, 24, 58, 82, 110, 140, 200, 262, 286, 304, 320], [62, 60, 66, 70, 74, 76, 77, 72, 66, 62, 60]) + wobble(W, 1.6, 5, 30); m = p.ridge(r) & (p.yy < FAR_ICE); p.m(m, FAR); slope = np.roll(r, -3) - r
     p.m(m & (slope[None, :] < -.2) & (p.yy < r[None, :] + 6), FARL); p.m(p.edge(m, -1, 0), SN1)
     p.rect(0, FAR_ICE, W, H, I2); p.rect(0, FAR_ICE, W, FAR_ICE + 1, SNW)

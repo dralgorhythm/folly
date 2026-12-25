@@ -48,9 +48,9 @@ int siteY(int r) { return r < 0 ? kRows[0] - 12 : r >= kSide ? kRows[kSide - 1] 
 
 bool bit(const uint8_t* rows, int r, int x, int n) { return r >= 0 && r < n && x >= 0 && x < n && (rows[r] >> x & 1); }
 
-// A heap `h8` grains tall (Q8) on display cell (r, c): a cone of sand, a step taller a grain, lit on the sun's side, with an edge so neighbours stay
+// A heap `h8` grains tall (Q8) on display cell (r, c): a cone of sand, a step taller a grain, lit on the side of the sun, which stands over `sunX`, with an edge so neighbours stay
 // apart; `lit` (0..255) of `light` in it.
-void mound(gfx::Canvas& c, int r, int col, int h8, uint32_t light, int lit) {
+void mound(gfx::Canvas& c, int r, int col, int h8, uint32_t light, int lit, int sunX) {
     if (h8 <= 0) return;
     const int h = h8 > (kFull - 1) << 8 ? kFull : (h8 + 255) >> 8, tall = h8 * kTerrace[r] >> 8;
     const int half = A::snap(kSpan16[r] / 16 * 7 / 16), y = A::snap(siteY(r)), x0 = A::snap(siteX(r, col)) - half;
@@ -63,9 +63,11 @@ void mound(gfx::Canvas& c, int r, int col, int h8, uint32_t light, int lit) {
     const uint32_t body = gfx::mix(light, kBody[h - 1], lit * 3 / 4), top = gfx::mix(0xffffff, gfx::mix(light, kTop[h - 1], lit), lit / 4);
     c.curve(x0, ys, n, A::kPx, kEdge, y, body, 255);
     c.fill(x0, y, n, A::kPx, kEdge);
-    for (int i = 0; i < half; ++i) ys[i] = (int16_t)(ys[i] + 2);
-    const int in = h > 1 ? 2 * A::kPx : A::kPx;
-    c.curve(x0 + in, ys + in, half - in, 1, top, y - (h > 1 ? A::kPx : 0), top, 255);
+    for (int i = 0; i < n; ++i) ys[i] = (int16_t)(ys[i] + 2);
+    constexpr int kOver = 36;   // while the sun is this near over a heap, its light lies on the middle: left, middle, right
+    const int in = h > 1 ? 2 * A::kPx : A::kPx, past = sunX - (x0 + half), way = past < -kOver ? 0 : past > kOver ? 2 : 1;
+    const int from = in + A::snap((half - in) * way / 2);
+    c.curve(x0 + from, ys + from, half - in, 1, top, y - (h > 1 ? A::kPx : 0), top, 255);
 }
 
 // The print a heap leaves in the sand: an oval in art pixels, as wide as its cell. Under a heap its rim shows.
@@ -97,9 +99,11 @@ void clod(gfx::Canvas& c, int x, int y, int size, int alpha = 255, uint32_t col 
 }
 
 // The sun: one day a cycle, up on the left and down on the right, faint at both ends, so the loop's end is a sunset and never a jump back.
+constexpr int kFrom = 200, kFar = 520;   // where it comes up, and how far it goes
+int sunAt(int cycle) { return kFrom + (kFar * (cycle >> 4) >> 12); }
 void sun(gfx::Canvas& c, int cycle) {
-    constexpr int kFrom = 200, kFar = 520, kLow = 196, kHigh = 62, kDawn = 65536 / 16;
-    const int t = cycle >> 4, x = kFrom + (kFar * t >> 12), y = kLow - (kHigh * 4 * t * (4096 - t) >> 24);
+    constexpr int kLow = 196, kHigh = 62, kDawn = 65536 / 16;
+    const int t = cycle >> 4, x = sunAt(cycle), y = kLow - (kHigh * 4 * t * (4096 - t) >> 24);
     const int edge = cycle < 32768 ? cycle : 65535 - cycle, lit = edge >= kDawn ? 255 : edge * 255 / kDawn;
     A::disc(c, x, y, 39, 0xf8c070, 46 * lit / 255, true);
     A::disc(c, x, y, 30, 0xfad890, 110 * lit / 255, true);
@@ -238,7 +242,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         for (int x = 0; x < n; ++x) {
             int v = cellAt(s, r, x);
             if (flying) v -= bit(s.fell, r - 1, x, n) + bit(s.fell, r + 1, x, n) + bit(s.fell, r, x - 1, n) + bit(s.fell, r, x + 1, n);
-            int h8 = (v < kFull ? v : kFull) << 8, lit = slide ? kWakeAlpha[ageOf(r, x)] : 0;
+            int h8 = (v < kFull ? v : kFull) * 256, lit = slide ? kWakeAlpha[ageOf(r, x)] : 0;
             uint32_t light = slide;
             if (flying && bit(s.fell, r, x, n)) h8 += ((kFull << 8) - h8) * (air - s.dust) / (air + 1);   // it slumps while its grains fly
             if (s.dropAge < kLandTicks && r * kSide + x == s.lastDrop && v) {   // a landing lights its heap, which springs up and settles
@@ -247,7 +251,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
                 lit = in.lane[kGrain] ? 255 * left / kLandTicks : 0;
                 h8 += 160 * left * left / (kLandTicks * kLandTicks);
             }
-            mound(c, lo + r, lo + x, h8, light, lit);
+            mound(c, lo + r, lo + x, h8, light, lit, sunAt(in.cycle));
         }
     const int now = s.toppled <= 4 ? kSlip : s.toppled <= 16 ? kSlide : kSlump;
     const uint32_t thrown = in.lane[now] && in.lane[now] == in.part[now] ? kGrainC : kMuteC;   // a wave nobody hears throws grey grains

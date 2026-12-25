@@ -16,9 +16,18 @@ def paint():
         p.dither((p.yy >= y0 - 3) & (p.yy < y0), c, 1); p.dither((p.yy >= y0 - 1) & (p.yy < y0), c, 2); p.m(p.yy >= y0, c)
     for x, y in ((14, 22), (39, 27), (118, 21), (171, 26), (232, 22), (247, 30), (312, 25)): p.a[y, x] = STONE
     for x0, x1, y in ((18, 60, 38), (30, 48, 39), (150, 214, 40), (168, 198, 41), (92, 112, 46), (306, 320, 47)): p.rect(x0, y, x1, y + 1, S3 if y < 44 else S4)          # thin clouds
-    # hills and the town behind the shed, two tones
-    p.m(p.ridge(45 + 6 * np.sin(np.arange(W) / 33. + 1.2) + 2.2 * np.sin(np.arange(W) / 11.)), S2)
-    p.m(p.ridge(52 + 3 * np.sin(np.arange(W) / 21. + 3)), S1)
+    # the town behind the shed, a row of roofs, and its spire (STRING's roofs look out over the same one, tools/art/rooftops.py)
+    for c, foot, step, seed in ((S1, 50, 15, 3),):
+        q = rng(seed); x = -4
+        while x < W:
+            n = int(q.integers(step - 4, step + 5)); h = int(q.integers(0, 4)); top = foot - h
+            for i in range(n): p.rect(x + i, top - round(min(i, n - 1 - i) * .55), x + i + 1, 113, c)          # a steep gable
+            if q.random() < .5: p.rect(x + 2, top - 4, x + 4, top, c)
+            x += n
+    for y in range(30, 50): n = 1 if y < 40 else 3; k = max(0, (y - 30) // 4 if y < 40 else 2); p.rect(226 - k, y, 227 + k, y + 1, S1)
+    for y0 in (33, 36):                                                                       # the wires the trams run on, in from the town over a pole on the ridge to the tower
+        for x in range(270): t = x % 135 / 135.; p.a[round(y0 + 16 * t * (1 - t)), x] = NIGHT
+    p.rect(134, 32, 136, 50, INK); p.rect(130, 33, 140, 34, INK); p.rect(131, 36, 139, 37, INK)
     # the shed: a long slate roof, its ridge in the last light, glass set in it
     p.rect(0, 50, 260, 68, L0)
     for y in range(52, 67, 3): p.rect(0, y, 260, y + 1, NIGHT); [p.a.__setitem__((slice(y - 2, y), x), NIGHT) for x in range((y * 5) % 9, 260, 9)]
@@ -60,10 +69,10 @@ def paint():
     d = ((abs(p.xx - c + .5) < 7) & (p.yy >= 92) & (p.yy < FOOT)) | p.ell(c - .5, 92, 7, 7) & (p.yy < 92)          # its door, and light in it
     p.m(d, INK); e = np.roll(d, 1, 0) & (abs(p.xx - c + .5) < 5.5) & (p.yy < FOOT); p.m(e, S4); p.m(e & (p.yy < 97), WARM); p.m(e & ((p.xx == c - 1) | (p.yy == 97)), INK)
     p.rect(x0 + 5, 78, x0 + 9, 85, INK); p.rect(x1 - 9, 78, x1 - 5, 85, INK); p.rect(x1 - 8, 79, x1 - 6, 84, S3)
-    # right of it, the evening goes on: far shore, one tree
+    # right of it, the evening goes on: far shore, two pines
     p.m((p.xx >= 260) & (p.xx < x0) & (p.yy >= 70) & (p.yy < FOOT), B0); p.m((p.xx >= 260) & (p.xx < x0) & (p.yy == 70), L1); p.m((p.xx >= 260) & (p.xx < x0) & (p.yy >= 60) & (p.yy < 70), S1)
     r = p.xx >= x1; p.m(r & (p.yy >= 58) & (p.yy < FOOT), S1)
-    p.m(r & (p.yy >= 86) & (p.yy < FOOT), NIGHT); p.m(p.ell(316, 80, 9, 12) & r, NIGHT); p.m(p.ell(312, 88, 7, 8) & r, NIGHT); p.m(p.ell(314, 76, 5, 6) & r & ((p.xx + p.yy) % 3 == 0), L0)
+    p.m(r & (p.yy >= 86) & (p.yy < FOOT), NIGHT); [p.rect(max(x1, x - (y - top) // 3 + (y - top) % 5 // 3), y, x + (y - top) // 3 + 1 - (y - top) % 5 // 3, y + 1, NIGHT) for x, top in ((311, 72), (318, 64)) for y in range(top, 90)]
     # the yard: setts, a rail pair to every door, a dark kerb in front
     g = p.yy >= FOOT; p.m(g, G0); p.dither(g & (p.yy < 124), G1, 1); p.dither(g & (p.yy < 119), G1, 2); p.dither(g & (p.yy >= 138), NIGHT, 1); p.dither(g & (p.yy >= 142), NIGHT, 2)
     y = FOOT + 3; gap = 2                                                             # setts, seen from low down: rows closer together the further off, and only where they catch the light

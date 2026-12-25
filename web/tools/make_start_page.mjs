@@ -55,6 +55,7 @@ const caps = D.caps();
 const keys = (mine, isLeft) => {
   const names = facts.keys.filter((k) => k.left === isLeft).map((k) => k.name);
   known("key", names, mine);
+  if (!isLeft && Object.keys(mine).join() !== names.join()) wrong.push(`the keys right of the screen sit in the order ${names.join(", ")}`);
   return Object.entries(mine).map(([n, [name, says, colour]], i) => `<div class="cap" style="--c:${colour}"><svg viewBox="0 0 56 56" aria-hidden="true"><rect class="w" x="5" y="5" width="47" height="47" rx="9"/>${caps[i % caps.length]}<g transform="translate(9 9) scale(.38)">${face(n)}</g></svg><b>${name}</b><span>${says}</span></div>`).join("");
 };
 
@@ -69,7 +70,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 // ---- the Worlds, with the Starter that plays each
 const starters = cards.filter((c) => c.suit === "starter");
-const plays = facts.worlds.filter((w) => w.channels.length);
+const plays = facts.worlds.filter((w) => w.knobs.every(Boolean));   // (not Transport: it has readings only)
 known("World", plays.map((w) => w.name), words.worlds);
 const starterOf = (name) => read(`web/film/world-${slug(name)}.film`).match(/^starter (.+)$/m)?.[1];
 const world = (w) => {

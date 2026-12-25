@@ -28,10 +28,10 @@ void easedPunch(const Ui& ui, int16_t v[kPunchValues]) {
 // The mix's filter as that page's knobs say it: MODEL, CUTOFF, RESO, DRIVE (gfx/scenes/Beach.cpp)
 void beachOf(const int16_t mix[kPunchValues], int16_t v[cap::kSoundParams]) {
     constexpr float kLeast = 0.5f, kMost = 14.0f, kTop = 127.0f;   // what its RESO goes through
-    const FilterShape s(fx::punchFilter(punchAmount(mix[kPunchAmount])), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), mix[kPunchReso]) * 10.0));
+    const FilterShape s(fx::punchFilter(punchAmount(mix[kPunchAmount])), scenes::nearest((float)fxReal(fxDef(FX_PUNCH, kPunchReso), mix[kPunchReso]) * 10.0f));
     v[0] = s.highPass ? 2 : 0;   // count-ok: its models, low pass and high pass
     while (v[1] < (int)kTop && cutHz(v[1]) < s.hz) ++v[1];
-    v[2] = (int16_t)clampi(jr((s.q - kLeast) * kTop / kMost), 0, (int)kTop);   // count-ok: RESO
+    v[2] = (int16_t)clampi(scenes::nearest((s.q - kLeast) * kTop / kMost), 0, (int)kTop);   // count-ok: RESO
     v[3] = mix[kPunchDrive];   // count-ok: DRIVE, the fire
 }
 
@@ -69,7 +69,7 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
     }
     if (f.active >= 0 && f.active < theatre::kTones) e.turned = (ui.wholeMix() ? theatre::kTones : 0) + f.active;   // (LOW, MID, HIGH: its first three knobs)
-    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), &ten, e, f.moves);
+    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e, f.moves);
 }
 
 void easedComp(const Ui& ui, int16_t v[kCompValues]) {
