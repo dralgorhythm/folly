@@ -132,7 +132,9 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (pj.rowLoop) cv.fill(kX, kY + kH + 3, g.bars * kBar - 4, 3, acc);   // and round again
         Mutes all;
         for (uint16_t& m : all.at) m = now;
-        drawSheet(cv, pj, f.tp.pat, kX, 0, -1, 0, nullptr, false, all, pj.grounds[f.tp.pat].rest);
+        const bool plays = f.tp.playing && f.tp.shownStep >= 0 && !would;   // then the Ground is heard, and its sheet goes by as a song's do
+        const int step = plays ? f.tp.shownStep : 0;
+        drawSheet(cv, pj, f.tp.pat, kX, step / kSteps % g.bars, plays ? step % kSteps : -1, f.tp.stepPart, plays ? f.track : nullptr, false, all, plays ? f.energy : g.rest);
         if (would) cv.fill(kX, kSheetY, kSheetW, kSheetH, kScreenBg, kFaint);
         t.add("GROUND ").num(f.tp.pat + 1);
         cv.text(F::kDisplay600_16, kX + 14, kSheetY + 14, t.c_str(), kCardInk, Align::Left, kLs06);

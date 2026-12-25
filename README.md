@@ -74,9 +74,9 @@ python3 tools/run_tests.py tests/build -j4
 
 ## Add one
 
-Worlds, engines, effects, Starters, cards, kits and presets are all open collections. A new world is one file and one line: the clock comes in, your rules run, hits go out.
+Worlds, engines, effects, Starters, cards, kits and presets are all open collections. A new world is its rules, its drawing and one line in a list: the clock comes in, your rules run, hits go out.
 
-**[How to add one](docs/CHANGING.md)** says what to edit for each kind, and which test tells you it is right. [CONTRIBUTING](CONTRIBUTING.md) says what we can take.
+**[How Folly is put together](docs/ARCHITECTURE.md)** shows the way round the code. **[How to add one](docs/CHANGING.md)** says what to edit for each kind, and which test tells you it is right. [CONTRIBUTING](CONTRIBUTING.md) says what we can take.
 
 <details>
 <summary>More for builders</summary>
