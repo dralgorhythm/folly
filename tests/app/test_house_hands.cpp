@@ -1,4 +1,4 @@
-// A player's timing on STEP as a house (DBOY_HOUSE): every thing the page does, done quickly, slowly, with either finger up first, stopped and while the
+// A player's timing on STEP as a house: every thing the page does, done quickly, slowly, with either finger up first, stopped and while the
 // song plays, ends in the same steps as when it is done calmly, and one UNDO takes it back. Then the sloppy ones: two fingers in the wrong order, a key or
 // a knob a little behind the music.
 #include "ScreenStates.h"

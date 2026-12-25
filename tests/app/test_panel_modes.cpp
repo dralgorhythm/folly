@@ -327,8 +327,8 @@ int main() {
 
     // The tracker's field knobs all say BF_STEP_EDIT, so their first turn begins the step's edit (StepMode::touch): an unflagged row there would
     // edit an empty step with no undo snapshot
-    step.setFace(1);
-    ok(step.sub() == 2, "STEP's second face is the tracker");
+    step.setFace(2);
+    ok(step.sub() == 2, "the tracker, until it goes (#1690)");
     for (int i = 0; i < 8; ++i) {
         const Bind b = bindAt(step, i);
         if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "tracker knob " + std::to_string(i + 1) + " is a step edit");

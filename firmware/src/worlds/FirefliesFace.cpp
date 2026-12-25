@@ -94,6 +94,10 @@ void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     }
 }
 
+// The painting's strands and reeds beside each home that lie in tiles its glow already draws: a flash lights them, and they fade with it.
+constexpr struct { uint8_t fly, x, y, h; } kReeds[] = {   // art px
+    {1, 71, 107, 5}, {1, 67, 107, 10}, {1, 69, 112, 5}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
+
 // The moon: its phase is the cycle's place (new at CYCLE, full at the turn), a lit side over a dark disc, a pixel moon on the backdrop's halo.
 void moon(gfx::Canvas& c, uint16_t cycle) {
     constexpr int R = kMoonR / A::kPx;   // 12 art px
@@ -139,6 +143,8 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         whereIs(s, i, x, y);
         const int since = s.lastFlash[i] + in.rest, flash = since < (int)kFlashTicks ? kFlashSteps - since * kFlashSteps / (int)kFlashTicks : 0;
         const int swell = ((int)(s.phase[i] >> 24) * kSwellSteps >> 8) * awake / kRestTicks;
+        for (const auto& r : kReeds)
+            if (r.fly == i && s.here[i] >= kArrive) c.fill(r.x * A::kPx, r.y * A::kPx, A::kPx, r.h * A::kPx, in.lane[i] ? in.lane[i] : kMid, 50 * flash);
         cluster(c, i, x, y, swell, flash, in.lane[i]);
         if (flash) reflect(c, x, y, 256 * flash / kFlashSteps, in.lane[i]);
         else if (swell * 4 >= 3 * kSwellSteps) reflect(c, x, y, 64, 0);

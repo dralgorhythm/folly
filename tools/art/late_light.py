@@ -48,6 +48,7 @@ def traffic(p):
         w = p.ell((x0 + x1) / 2 - .5, y - 5.5, 5, 3.3) & (old != BLACK); p.m(w, CREAM); p.m(w & (p.edge(w, 1, 0) | p.edge(w, 0, 1)), PALE)
     for x, y, r in ((263, 69, 7.5), (278, 75, 5.5)):
         crown = p.ell(x, y, r, r * .92); p.m(crown, DEEP); p.m(crown & p.ell(x - 1.2, y - 1.4, r - .8, r * .8), LEAF); p.m(crown & p.ell(x - 2.2, y - 2.8, r * .58, r * .5), GRASS); p.m(crown & p.ell(x - 2.8, y - 3.8, r * .3, r * .24), LAWN)
+    p.m(box(204, 70, 232, 78) & np.isin(p.a, (CREAM, BLACK)), POND)   # the glints are drawn live: they drift
     return p
 
 def sandpile(p):

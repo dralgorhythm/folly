@@ -61,7 +61,7 @@ int main() {
             for (int f = 0; f < faces; ++f) {
                 const bool whole = f >= own;
                 if (f == own) r.shiftKey(row.key);
-                else if (f && (!fx || whole)) r.key(Key::Right);
+                else if (f && (!fx || whole)) r.nextFace();
                 if (fx && f && !whole) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
                 r.ui->settle();
                 Screen s;
