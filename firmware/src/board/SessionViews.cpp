@@ -16,6 +16,7 @@ constexpr View kViews[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 0, 50, 40},
     {"STRING BODY", 5, app::Key::Flt2, 0, 0, false, 0, 50, 40},
     {"MIX PUMP", 6, app::Key::Mixer, 3, 0, false, 3, 50, 40, true},
+    {"SCOPE", 6, app::Key::Mixer, 1, 0, false, 0, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
 constexpr int8_t kOnWorldLane = 8;

@@ -39,6 +39,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | WHOLE MIX | EFFECT A | any | TIME · FEEDBACK · TONE · SPREAD | MOD · SMEAR · LOW CUT · DELAY 1 |
 | WHOLE MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
+| MIX | SCOPE | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
 | MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | — · — · — · — |
 | WHOLE MIX | MIX | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
 | WHOLE MIX | EQ | any | LOW · MID · HIGH · — | — · — · — · — |

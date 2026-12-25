@@ -745,7 +745,7 @@ int Ui::face() const {
     if (p == Place::Step) return stepMode_.sub();
     if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return slotPages_.place();     // the lane's three places
-    if (p == Place::Mix) return mixerMode_.face();     // the lane's stage and its EQ, or everything's pages behind one key
+    if (p == Place::Mix) return mixerMode_.face();     // the lane's stage, its SCOPE and its EQ, or everything's pages behind one key
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
     if (p == Place::Source) return sourceMode_.face(); // SOURCE, NOTES
     if (p == Place::Movers) return moversMode_.face(); // all four, the one turned last

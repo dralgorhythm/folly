@@ -139,6 +139,7 @@ const Backdrop* mixBackdrop(const Ui& ui) {
     const MixPages& p = ui.mixPages();
     switch (p.page()) {
         case MixPages::Theatre: case MixPages::Whole: return theatre::inColour(views::backdropOf(core::unit::Theatre), ui.knobShift() || ui.wholeMix() ? theatre::kGold : kPartHex[ui.sel()]);
+        case MixPages::Scope: return views::backdropOf(core::unit::OpenWater);
         case MixPages::SendA: case MixPages::SendB: return views::backdropOf(kUnits[p.view()]);
         case MixPages::LaneEq: return theatre::inColour(views::backdropOf(core::unit::Fountains), kPartHex[ui.sel()]);
         case MixPages::Eq: return onStage(core::unit::Fountains);
