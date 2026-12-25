@@ -215,6 +215,8 @@
     X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
     X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
     X(Loaded, "@ LOADED")                                   \
+    X(LoadedLeft, "@ WITH YOUR CHANGES")                    \
+    X(LoadedSaved, "@ AS SAVED")                            \
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
@@ -223,6 +225,7 @@
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SongNotSaved, "@ NOT SAVED")                          \
+    X(SongLeft, "@ CHANGES KEPT")                           \
     X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \

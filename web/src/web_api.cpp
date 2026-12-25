@@ -264,9 +264,10 @@ struct WebServices : HostServices {
 
     // ---- what the player keeps. The memory here is the card; the page copies every change to the browser's storage and gives it back at the next start
     // (web/www/keep.js, wb_kept_next and wb_keep_give). A file has the name it would have on a card, more or less:
-    //   SONG00..29, WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT
+    //   SONG00..29, LEFT00..29 (that song as it was left, with changes no save holds), WORK (the song as it was left), KIT/<name>, PRS/<file>, REC/<n>, MIDI.TXT, FINDS.TXT, KNOCK.TXT
     std::set<std::string> changed;
     static std::string songFile(int slot) { char n[8]; snprintf(n, sizeof(n), "SONG%02d", slot); return n; }
+    static std::string leftFile(int slot) { char n[8]; snprintf(n, sizeof(n), "LEFT%02d", slot); return n; }
     static std::string takeFile(int n) { char f[12]; snprintf(f, sizeof(f), "REC/%04d", n); return f; }
     // A song a newer Folly wrote is no song to this one, but it is the player's: its slot is left alone, as the board leaves a file that is not its own
     bool unreadable(int slot) {
@@ -277,7 +278,12 @@ struct WebServices : HostServices {
         notOurs = unreadable(slot) ? slot : -1;
         if (!HostServices::saveSlot(slot, pj)) return false;
         changed.insert(songFile(slot));
+        changed.insert(leftFile(slot));
         return true;
+    }
+    void storeLeft() override {
+        HostServices::storeLeft();
+        if (leftHow == Left::Kept) changed.insert(leftFile(leftTo));
     }
     bool deleteSlot(int slot) override {
         if (unreadable(slot) || !HostServices::deleteSlot(slot)) return false;
@@ -658,7 +664,7 @@ EMSCRIPTEN_KEEPALIVE int wb_kit_add(const uint8_t* data, int n) {
 EMSCRIPTEN_KEEPALIVE int wb_kit_alts(const uint8_t* text, int n) { return n > 0 && W->alts.parse((const char*)text, (size_t)n) > 0 ? 1 : 0; }
 
 // ---- what the player keeps (WebServices::changed): the page takes every file that changed, and gives them all back at the next start.
-// Giving comes after the samples and the kits of the release and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, WORK; then wb_keep_open.
+// Giving comes after the samples and the kits of the release and before wb_presets_ready, in this order: REC, PRS, KIT, the texts, SONG, LEFT, WORK; then wb_keep_open.
 static std::string gKeptName;
 static std::vector<uint8_t> gKept;
 // The next file that changed since the page last asked, or null; wb_kept_data and wb_kept_size are its bytes, none when it was deleted
@@ -672,6 +678,7 @@ EMSCRIPTEN_KEEPALIVE const char* wb_kept_next() {
     gKept.clear();
     const std::string kind = gKeptName.substr(0, 4), rest = gKeptName.size() > 4 ? gKeptName.substr(4) : "";
     if (kind == "SONG") gKept = sv.card[atoi(rest.c_str())];
+    else if (kind == "LEFT") gKept = sv.left[atoi(rest.c_str())];
     else if (kind == "WORK") {   // the slot it came from and whether it was edited since, then the song
         gKept = {(uint8_t)sv.workAt.slot, (uint8_t)((uint16_t)sv.workAt.slot >> 8), (uint8_t)sv.workAt.edited, 0};
         gKept.insert(gKept.end(), sv.work.begin(), sv.work.end());
@@ -705,6 +712,12 @@ EMSCRIPTEN_KEEPALIVE int wb_keep_give(const char* file, const uint8_t* data, int
         if (slot < 0 || slot >= kCardSlots) return 0;
         sv.card[slot].assign(data, data + n);
         return sv.unreadable(slot) ? 0 : 1;
+    }
+    if (kind == "LEFT") {
+        const int slot = atoi(rest.c_str());
+        if (slot < 0 || slot >= kCardSlots) return 0;
+        sv.left[slot].assign(data, data + n);
+        return 1;
     }
     if (kind == "WORK") {
         if (n < 4) return 0;

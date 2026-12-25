@@ -35,7 +35,7 @@ bool reopen() {
     for (const char* kind : {"REC/", "PRS/"})
         for (const auto& f : store) if (f.first.substr(0, 4) == kind) wb_keep_give(f.first.c_str(), f.second.data(), (int)f.second.size());
     wb_presets_ready();
-    for (const char* kind : {"KIT/", "MIDI", "FIND", "SONG", "WORK"})
+    for (const char* kind : {"KIT/", "MIDI", "FIND", "SONG", "LEFT", "WORK"})
         for (const auto& f : store) if (f.first.substr(0, 4) == kind) wb_keep_give(f.first.c_str(), f.second.data(), (int)f.second.size());
     return wb_keep_open() != 0;
 }
@@ -120,6 +120,25 @@ int main() {
     ok(at >= 0 && W->sv.kitBank.own(at), "the kit is back, and is still the player's to replace");
     ok(W->sv.controllers == "CC 20 = TEMPO\n" && W->presets.files["0450.PRS"].size() == 3, "and so are the controllers and the preset");
     ok(take().empty(), "what was given back is not written again");
+
+    // another song is loaded over one with changes, and the page is closed at once: its tape has them the next time
+    const auto loads = [](int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; W->ui->midiControl(c); };
+    ok(W->sv.saveSlot(5, demo), "(a second song)");
+    loads(4);
+    wb_turn(0, 5);
+    const Bytes changed = fileOf(W->ui->clean());
+    loads(5);
+    wb_keep_now();
+    ok(take().count("LEFT04") == 1, "a song a load left with changes is kept");
+    reopen();
+    ok(fileOf(*W->pj) == fileOf(demo), "the next visit opens on the other");
+    loads(4);
+    ok(fileOf(*W->pj) == changed && W->ui->edited() && W->sv.card[4] == song, "and the first one's tape brings it as it was left");
+    loads(4);
+    ok(!W->ui->edited(), "once more, as it was saved");
+    ok(W->sv.deleteSlot(5), "");
+    render(2);
+    take();
 
     // deleted is deleted
     ok(W->sv.dropKit(at) && W->sv.deleteSlot(4) && W->presets.removeFile("0450.PRS"), "a kit, a song and a preset are deleted");

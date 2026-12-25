@@ -197,7 +197,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
     }
     drawRuns(cv, 224, 101, 704, 22, runs, nRuns);
     // what a place is: its kind, its name, its line, its colour, and whether it holds anything
-    struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true; };
+    struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true, left = false; };
     auto placeOf = [&](int i, Place& p) {
         if (i < 0) {
             p.name.add(factoryProjectName(i - kDemoRow));
@@ -215,6 +215,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         } else {
             SlotInfo si;
             p.has = ui.slotInfo(i, si);
+            p.left = p.has && si.left;
             p.kind.add("SLOT ").num(i + 1);
             if (p.has) {
                 p.name.add(ui.rowLoaded(i) ? ui.project().name : si.name);   // (the loaded song's as it is being typed)
@@ -242,10 +243,11 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         const int w = Canvas::measure(F::kDisplay700_22, cur.name.c_str(), kLs02), x = kTapeX + kTapeW / 2 - w / 2 + Canvas::measure(F::kDisplay700_22, upTo.c_str(), kLs02);
         cv.fill(x, kTapeY + 78, Canvas::measure(F::kDisplay700_22, at[0] == ' ' ? "M" : at, 0), 3, kCardInk);
     }
-    if (loaded) {
-        const char* tag = ui.unsaved() ? "LOADED" GLYPH_DOT "NOT SAVED" : "LOADED";
+    if (loaded || cur.left) {   // (a song left with changes: the next load brings it with them, and the one after as it was saved)
+        const bool warn = !loaded || ui.unsaved();
+        const char* tag = !loaded ? "NOT SAVED" : ui.unsaved() ? "LOADED" GLYPH_DOT "NOT SAVED" : cur.left ? "LOADED" GLYPH_DOT "AS SAVED" : "LOADED";
         const int tw = Canvas::measure(F::kDisplay600_16, tag, kLs06) + 20;
-        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 6, tw, 26, ui.unsaved() ? kWarn : kGood, 255, 3);
+        cv.fill(kTapeX + kTapeW - tw + 10, kTapeY - 6, tw, 26, warn ? kWarn : kGood, 255, 3);
         cv.text(F::kDisplay600_16, kTapeX + kTapeW - tw / 2 + 10, kTapeY - 4, tag, kDark, Align::Center, kLs06);
     }
     // the shelf

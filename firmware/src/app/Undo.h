@@ -48,6 +48,7 @@ struct Beside {
     // Where the song came from; below 0: one of the firmware's own (kDemoRow, kNewRow and on). One byte: the panel writes kNoSlot over it when the slot has
     // gone, and the journal keeps only the bytes a gesture changed, so of a longer number REDO would bring back a part (#1844).
     int8_t slot = kNoSlot;
+    uint8_t tape = 0;          // CardSlots::tape of it then
     static_assert(kNoSlot >= INT8_MIN && kNoSlot < kDemoRow, "the firmware's rows fit, and none of them is kNoSlot");
 };
 

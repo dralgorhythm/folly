@@ -33,6 +33,7 @@ public:
     void turned() { if (ofPage_) { drop(); ofPage_ = false; } }
     // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it.
     void then(const ToastMsg& m) { toastInto(next_, m); }
+    bool waits() const { return !next_.empty(); }   // one of those has not been up yet
     // The toast showing, null when there is none (never said, or it has run out).
     const char* toast(uint32_t now) const { return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str(); }
 

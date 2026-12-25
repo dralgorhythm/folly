@@ -94,6 +94,15 @@ them leaves two names on one chain, which is what the check refuses.
 a copy in memory of the last song deleted, made from what a load would give. It is gone with the power, or once another song is saved to that slot. A
 project that cannot be read takes one press more and has no undo.
 
+**A song of a slot keeps its changes on its own tape** (#1864). A load over a song that came from a slot and has changes no save holds writes it to
+`LEFTn.DBP` and `LEFTn.BAK`, taken in turn, beside `PROJn`'s two and never over them (`Card::beginLeft`).
+
+- Written like the kept work, in pieces nobody waits for. Until it is on the card the kept work is still that song, so no moment has neither.
+- It names the save it was made from. Once the slot holds another save it is ignored, and written over the next time. So a save makes one song of the two
+  with one write, and a delete takes both. UNDO of the delete writes the very same save again, and the changes are that song's again.
+- PROJECTS loads the changed song first, and the same tape once more loads the saved one. COPY takes the saved one.
+- A song from no slot (a Starter, the DEMO) has no tape: UNDO brings it back until the power goes.
+
 **What is written is the song without its performers** (`app/Performers.h`). A card on the table and a held TEMP write into the song in memory, so a save
 is made from a copy on which both have gone home: what plays does not move. A load and a new song do the same in memory first, clear the table, and drop
 what still waited for a bar line; UNDO of the load brings the song back with its cards. `ctest -R performers` holds every table card to it.

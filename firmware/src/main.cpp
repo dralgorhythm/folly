@@ -228,12 +228,13 @@ void device::workKept() {
 static void keepPiece() {
     using Keep = board::Card::Keep;
     if (board::card.reading()) return;   // a sample somebody is waiting for goes first
+    const bool left = board::card.leftGoes();   // (not the work: how it goes is leftEnds')
     const uint32_t t0 = HAL_GetTick();
     Keep k;
     do k = board::card.keepSome(); while (k == Keep::More && gKeep.atStop && HAL_GetTick() - t0 < 10);
     if (k == Keep::Idle) return;
     (gKeep.atStop ? gKeep.inPass : gKeep.inPlayPass) = true;
-    if (k == Keep::More) return;
+    if (k == Keep::More || left) return;
     if (!gKeep.atStop) ++(k == Keep::Done ? gKeep.playing : gKeep.playingFailed);
     else if (k == Keep::Done) workKept();
     else gKeep.whole = true, ui->keepAgain();
