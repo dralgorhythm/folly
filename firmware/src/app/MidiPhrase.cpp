@@ -145,8 +145,8 @@ bool hasDrums(const Reader& track) {
 // ---- the file's chords: the one each bar sounds longest, for as many bars as a progression has slots
 constexpr int kPcs = 12;   // pitch classes
 struct Bars {
-    uint32_t heard[cap::kChordSlots][kPcs];   // ticks each pitch class sounds in the bar
-    int8_t low[cap::kChordSlots][kPcs];       // the lowest note of that class
+    uint32_t heard[cap::kPhraseChords][kPcs];   // ticks each pitch class sounds in the bar
+    int8_t low[cap::kPhraseChords][kPcs];       // the lowest note of that class
     uint32_t on[kNoteMax + 1];                // where a sounding note started, + 1 (0: not sounding)
     uint8_t struck[cap::kPhraseSteps];        // notes that start on each step
     uint32_t end;
@@ -156,7 +156,7 @@ struct Bars {
 // `pitch` sounded from `from` to `to`, into its bars. A bar's second half counts half: where the chord changes inside a bar, the first has it.
 void sounded(Bars& b, int pitch, uint32_t from, uint32_t to, uint32_t barTicks) {
     const int pc = pitch % kPcs;
-    for (uint32_t bar = from / barTicks; bar < (uint32_t)cap::kChordSlots && bar * barTicks < to; ++bar) {
+    for (uint32_t bar = from / barTicks; bar < (uint32_t)cap::kPhraseChords && bar * barTicks < to; ++bar) {
         const uint32_t lo = bar * barTicks, mid = lo + barTicks / 2, hi = lo + barTicks;
         const uint32_t a = from > lo ? from : lo, z = to < hi ? to : hi;
         const uint32_t first = a < mid ? (z < mid ? z : mid) - a : 0, second = z > mid ? z - (a > mid ? a : mid) : 0;
@@ -173,7 +173,7 @@ bool readChords(const Reader& track, uint32_t division, int key, int scale, bool
         if (n.ch == kDrumChannel) continue;
         uint32_t& on = b.on[n.pitch];
         if (on) { sounded(b, n.pitch, on - 1, n.t, barTicks); on = 0; if (n.t > b.end) b.end = n.t; }
-        if (!n.vel || n.t >= barTicks * cap::kChordSlots) continue;
+        if (!n.vel || n.t >= barTicks * cap::kPhraseChords) continue;
         on = n.t + 1;
         const uint32_t s = (n.t + stepTicks / 2) / stepTicks;
         if (s < (uint32_t)cap::kPhraseSteps && b.struck[s] < kTriad) ++b.struck[s];
@@ -181,9 +181,9 @@ bool readChords(const Reader& track, uint32_t division, int key, int scale, bool
     int hits = 0, chords = 0;
     for (const uint8_t k : b.struck) { hits += k > 0; chords += k == kTriad; }
     if (!asked && chords * 2 <= hits) return false;
-    ChordSlot bar[cap::kChordSlots] = {};
+    ChordSlot bar[cap::kPhraseChords] = {};
     int bars = (int)((b.end + barTicks - 1) / barTicks), known = -1;
-    bars = clampi(bars, 0, cap::kChordSlots);
+    bars = clampi(bars, 0, cap::kPhraseChords);
     for (int i = 0; i < bars; ++i) {
         uint32_t most = 0;
         for (const uint32_t h : b.heard[i]) most = h > most ? h : most;

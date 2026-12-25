@@ -126,8 +126,8 @@ class Finds {
     uint32_t songEnds_ = 0, rowGiven_ = 0;   // Transport::songEnds as last seen; the song's row as it came in, as one number
     int8_t tapGround_ = -1;
     uint64_t taps_[cap::kLanes] = {};   // the steps tapped in on that Ground: a bit each
-    uint8_t borrowGiven_[cap::kGrounds] = {};   // a bit per slot of its progression that was borrowed when the song came in
-    static_assert(cap::kChordSlots <= 8 && cap::kMaxSteps <= 64, "a bit per slot, a bit per step");
+    uint16_t borrowGiven_[cap::kGrounds] = {};   // a bit per slot of its progression that was borrowed when the song came in
+    static_assert(cap::kChordSlots <= 16 && cap::kMaxSteps <= 64, "a bit per slot, a bit per step");
     static_assert(kFinds <= 32, "untold_ has a bit per row");
 };
 

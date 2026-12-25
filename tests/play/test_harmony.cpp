@@ -452,6 +452,80 @@ void testAutoByRole() {
 
 }   // namespace
 
+
+// A chord's own length, push, stack, voicing and bass (#1923): Am and F half a bar each, C a bar, G a bar and pushed an eighth early.
+void ownChords(app::Project& pj) {
+    g_opts = Opts{};
+    makeBand(pj);
+    app::Ground& g = pj.grounds[0];
+    app::Progression& p = g.prog;
+    p.own[0].beats = 2;
+    p.own[1].beats = 2;
+    p.own[3].push = 2;
+    p.own[0].stack = app::CK_SUS2 + 1;
+    p.own[1].voice = app::ownVoice(1 + 1, 0, 0);   // first inversion, pinned
+    p.own[1].bass = 1;                             // F over A
+    p.own[2].bass = app::kBassHold;                // C over the A before it
+    p.own[2].voice = app::ownVoice(0, 0, 1);       // an octave up
+    pj.sounds[kBass].role = (uint8_t)app::Role::Bass;
+    for (int i = 0; i < g.lanes[kBass].len; i += 2) on(g, kBass, i);   // the bass on every eighth: it finds a pushed change
+    for (int i = 0; i < g.lanes[kPad].len; i += 4) {                   // the pad on every beat
+        on(g, kPad, i);
+        app::setLock(g, app::stepPos(kPad, i), (uint8_t)(app::kLockStep + app::LS_CHORD), 1);
+    }
+}
+void testOwn() {
+    {   // the line of chords by itself
+        app::Project* pj = new app::Project;
+        ownChords(*pj);
+        const app::Progression& p = pj->grounds[0].prog;
+        CHECK(app::progSteps(p) == 8 + 8 + 16 + 16, "half a bar, half a bar, a bar, a bar: %d steps", app::progSteps(p));
+        const int want[] = {0, 0, 1, 1, 2, 2, 2, 3 /* step 28: before the push */, 3, 3, 3, 3};
+        const int step[] = {0, 7, 8, 15, 16, 24, 29, 30, 32, 47, 48 + 30, 48 + 47};
+        int wrong = 0;
+        for (int i = 0; i < 12; ++i) wrong += app::chordSpot(p, (uint32_t)step[i]).slot != want[i];
+        CHECK(wrong == 0, "%d steps of the line name the wrong chord", wrong);
+        const app::ChordSpot a = app::chordSpot(p, 20), b = app::chordSpot(p, 31);
+        CHECK(a.slot == 2 && a.into == 4 && a.left == 10, "C, four steps in, ten before G's early change: %d %d %d", a.slot, a.into, a.left);
+        CHECK(b.slot == 3 && b.into == 1 && b.left == 17, "G, a step after its change: %d %d %d", b.slot, b.into, b.left);
+        delete pj;
+    }
+    Run r(ownChords);
+    r.play(6);
+    const app::Progression& p = r.pj->grounds[0].prog;
+    const auto slotAt = [&](uint32_t tick) { return (int)app::chordSpot(p, tick / (uint32_t)cap::kTicksPerStep).slot; };
+    // the bass: the root, but A under F (its third) and still A under C (HOLD)
+    int wrong = 0, bassN = 0, early = 0;
+    for (const Note& n : r.lane(kBass)) {
+        const int s = slotAt(n.tick), want = s == 1 || s == 2 ? kKeyA : rootPc(kLoop[s], kMinor);
+        ++bassN;
+        wrong += app::mod(n.pitch, 12) != want;
+        early += s == 3 && (n.tick / (uint32_t)cap::kTicksPerStep) % 48 == 30;
+    }
+    CHECK(bassN >= 6 * 8 && wrong == 0, "bass: %d of %d notes not the chord's bass note", wrong, bassN);
+    CHECK(early >= 2, "the pushed G is under the bass an eighth before its bar line (%d times)", early);
+    // the pad: sus2 on Am, F with A at the bottom, C an octave up, changing with the chords
+    int off = 0, padN = 0, sus = 0, low = 127, cLow = 127, gLow = 127;
+    for (const Note& n : r.lane(kPad)) {
+        const int s = slotAt(n.tick), root = rootPc(kLoop[s], kMinor), pc = app::mod(n.pitch - root, 12);
+        ++padN;
+        if (s == 0) { off += pc != 0 && pc != 2 && pc != 7; sus += pc == 2; }
+        else off += !inChord(n.pitch, chordPcs(kLoop[s], kMinor));
+        if (s == 1 && n.pitch < low) low = n.pitch;
+        if (s == 2 && n.pitch < cLow) cLow = n.pitch;
+        if (s == 3 && n.pitch < gLow) gLow = n.pitch;
+    }
+    CHECK(padN >= 6 * 4 * 3 && off == 0, "pad: %d of %d notes off its chord", off, padN);
+    CHECK(sus >= 4, "the first chord is a sus2 (%d seconds)", sus);
+    CHECK(app::mod(low, 12) == kKeyA, "F in its first inversion has A at the bottom (%d)", low);
+    CHECK(cLow >= kPadRoot + 12 && gLow < kPadRoot + 12, "C is an octave up (%d), G is not (%d)", cLow, gLow);
+    // a song from before: no chord has anything of its own, and nothing above changes it
+    Run old(makeBand);
+    bool plain = true;
+    for (const app::ChordOwn& o : old.pj->grounds[0].prog.own) plain = plain && !o.beats && !o.push && !o.stack && !o.voice && !o.bass;
+    CHECK(plain, "a new Ground's chords have nothing of their own");
+}
+
 int main() {
     testSamplerFollows();
     testAutoByRole();
@@ -463,6 +537,7 @@ int main() {
     testWorldAdvance();
     testTurnaround();
     testTap();
+    testOwn();
     printf("harmony: %d failed\n", fails);
     return fails ? 1 : 0;
 }

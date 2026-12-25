@@ -683,7 +683,7 @@ void CardTable::harmonyHome(Project& pj, Ground& g, const CardMove& m) {
 
 void CardTable::turn(Progression& pr, int n, int by) {   // the first `n` slots, `by` places toward the start
     const Progression was = pr;
-    for (int i = 0; i < n; ++i) pr.slots[i] = was.slots[(i + by) % n];
+    for (int i = 0; i < n; ++i) { pr.slots[i] = was.slots[(i + by) % n]; pr.own[i] = was.own[(i + by) % n]; }
 }
 
 uint32_t CardTable::mixOf(uint32_t a, uint32_t b) {   // never 0, so a reseed always moves the seed

@@ -198,7 +198,7 @@ static_assert(kSliceMaps <= 255 && kLoopFits <= 255 && kSlices <= 255, "slice an
 // Section versions. A section's payload changes meaning: its version moves and an older reader skips it. Appending a field does not.
 constexpr uint16_t kSectionVersion = 1;
 // The size of one table record as written now (a reader takes what it knows of a longer one and defaults what a shorter one lacks).
-constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2;
+constexpr int kStepBytes = 10, kLockBytes = 8, kMoverBytes = 14, kSlotBytes = 2 + 2 * cap::kFxValues, kSliceBytes = 7, kChordSlotBytes = 2, kChordOwnBytes = 5;
 enum LockKind : uint8_t { LK_PARAM, LK_STEP, LK_SLOT };   // append-only: a lock names a ParamId, a step extra (LockStep), or a value of the lane's own effect (index: record * kSlotStride + value; the unit is the effect)
 constexpr int kSkipChunk = 64;
 
@@ -609,6 +609,9 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.fitted);   // W69, appended (an older file's Grounds keep the BARS they have)
         r.u8(g.plainPeak);   // #1149, appended (an older file's Grounds keep the PEAK they had)
         r.u32(g.laneFxOff);   // #1240, appended
+        r.u8(cap::kChordSlots);   // #1923, appended: what each chord has of its own (an older file's are a bar each, stacked as the Ground says)
+        r.u8(kChordOwnBytes);
+        for (const ChordOwn& o : p.own) { r.u8(o.beats); r.u8((uint8_t)o.push); r.u8(o.stack); r.u8(o.voice); r.u8(o.bass); }
     });
     o.u8(cap::kLanes);
     for (const LaneHead& h : g.lanes)
@@ -686,6 +689,14 @@ void getGround(Cur& c, Project& pj) {
         g.fitted = (uint8_t)r.u8(0);
         g.plainPeak = r.u8(1) != 0;
         g.laneFxOff = r.u32(0);
+        const int owns = r.u8(0), ownBytes = r.u8(0);
+        for (int i = 0; i < owns && ownBytes > 0; ++i) {
+            Cur s = r.sub((uint32_t)ownBytes);
+            ChordOwn o{};
+            o.beats = (uint8_t)s.u8(0); o.push = (int8_t)s.u8(0); o.stack = (uint8_t)s.u8(0); o.voice = (uint8_t)s.u8(0); o.bass = (uint8_t)s.u8(0);
+            if (i < cap::kChordSlots) p.own[i] = o;
+            s.skip();
+        }
         r.skip();
     }
     const int lanes = c.u8(0);

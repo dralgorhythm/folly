@@ -176,7 +176,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::ProgStack, "STACK", REF(U8, x.g.prog.stack), lim::kStack.lo, lim::kStack.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showStack},
     {BD::ProgSpread, "SPREAD", REF(U8, x.g.prog.spread), lim::kSpread.lo, lim::kSpread.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSpread},
     {BD::ProgRate, "RATE", REF(U8, x.g.prog.rate), lim::kChordRate.lo, lim::kChordRate.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showRate, dimRate},
-    {BD::ProgLength, "LENGTH", REF(U8, x.g.prog.length), 1, cap::kChordSlots, BF_PLACE, 0.0f, 0, 1, nullptr, showLength},
+    {BD::ProgLength, "LENGTH", REF(U8, x.g.prog.length), 1, cap::kPhraseChords, BF_PLACE, 0.0f, 0, 1, nullptr, showLength},
     {BD::ProgWander, "WANDER", REF(U8, x.g.prog.wander), lim::kWander.lo, lim::kWander.hi, BF_FINE | BF_PCT, 100.0f},
     // HOME: the selected lane's COLOUR filter, LEVEL's neighbour: left closes a low pass, right a high pass, the middle is open
     {BD::LaneFilter, "FILTER", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE, 2000.0f, -1000, 20, nullptr, showFilter},

@@ -207,7 +207,7 @@ void Finds::groundCame(const Project& pj, const SampleLib& lib, int ground) {
     in.sparse = in.played = (LaneBits)~0u;
     in.ground = ground;
     borrowGiven_[ground] = 0;
-    for (int s = 0; s < cap::kChordSlots; ++s) if (pj.grounds[ground].prog.slots[s].flags & kSlotBorrow) borrowGiven_[ground] = (uint8_t)(borrowGiven_[ground] | 1u << s);
+    for (int s = 0; s < cap::kChordSlots; ++s) if (pj.grounds[ground].prog.slots[s].flags & kSlotBorrow) borrowGiven_[ground] = (uint16_t)(borrowGiven_[ground] | 1u << s);
     for (int r = 0; r < kFinds; ++r) given_[ground][r] = kFindRows[r].when == FindRow::Kept ? kFindRows[r].lanes(in) : 0;
     rests();
 }

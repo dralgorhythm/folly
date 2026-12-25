@@ -218,6 +218,29 @@ inline int stackedChord(int scale, int degree, int stack, int* out) {
     return n;
 }
 
+// A chord's own STACK (the jetty, #1923): what it is made of, whatever the Ground stacks. Stored + 1 (app/Model.h ChordOwn::stack), append-only.
+// The sus chords, the sixth, the added ninth and the bare fifth are counted from the root, so their names are true on every degree.
+enum ChordKind : uint8_t { CK_FIFTH, CK_SUS2, CK_SUS4, CK_TRIAD, CK_SEVENTH, CK_NINTH, CK_SIXTH, CK_ADD9 };
+constexpr int kChordKinds = 8;
+inline int kindChord(int scale, int degree, int kind, int* iv) {   // iv: kMaxChordNotes; returns its notes
+    diatonicChord(scale, degree, kMaxChordNotes, iv);
+    switch (kind) {
+        case CK_FIFTH: iv[1] = 7; return 2;
+        case CK_SUS2: iv[1] = 2; iv[2] = 7; return kTriad;
+        case CK_SUS4: iv[1] = 5; iv[2] = 7; return kTriad;
+        case CK_SEVENTH: return kSeventh;
+        case CK_NINTH: easeNinth(iv); return kNinth;
+        case CK_SIXTH: iv[3] = 9; return kSeventh;
+        case CK_ADD9: iv[3] = 14; return kSeventh;
+        default: return kTriad;
+    }
+}
+// What a bass plays under a chord whose root is `root`: the pitch class `pc`, at the nearest place to the root (a third above it, a fifth below)
+inline int bassBy(int root, int pc) {
+    const int d = mod(pc - root, 12);
+    return root + (d > 6 ? d - 12 : d);
+}
+
 // A chord tone counted from the root (0 root, 1 third, 2 fifth...), past the top an octave up, below 0 an octave down: what a
 // CHORD lane's stored number means. Semitones above the root.
 inline int chordTone(const int* iv, int n, int index) {

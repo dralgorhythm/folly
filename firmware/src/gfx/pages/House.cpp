@@ -499,7 +499,7 @@ struct House {
                 } else {   // the chord it plays now; stopped, or looking at another bar than the music's, the chord the bar in the room starts under
                     const Progression& pg = g.prog;
                     const bool now = playing() && !still;
-                    const ChordSlot& sl = pg.slots[pg.advance == ADV_WORLD ? 0 : bar / (pg.rate ? pg.rate : 1) % clampi(pg.length, 1, cap::kChordSlots)];   // (a World moves them when it likes: the first)
+                    const ChordSlot& sl = pg.slots[pg.advance == ADV_WORLD ? 0 : chordSpot(pg, (uint32_t)(bar * cap::kStepsPerBar)).slot];   // (a World moves them when it likes: the first)
                     const bool borrow = now ? (f.tp.chordFlags & kChordBorrow) != 0 : (sl.flags & kSlotBorrow) != 0;
                     Str<12> roman, name;
                     chordLabels(pj, borrow ? parallelScale(pj.scale) : pj.scale, now ? f.tp.chordDegree : sl.degree, pg.stack, roman, name);

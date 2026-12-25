@@ -90,7 +90,7 @@ static void testRoundTrip() {
 
 // A Ground saved before Ground::flatNinths plays its MIN9 steps as it did; one with none takes the smoother ninth from its first.
 static void testOldNinths() {
-    constexpr int kCut = 7;   // count-ok: flatNinths, and what came after it: fitted, plainPeak, laneFxOff
+    constexpr int kCut = 7 + 2 + cap::kChordSlots * 5;   // count-ok: flatNinths, and what came after it: fitted, plainPeak, laneFxOff, the chords' own (#1923)
     int min9 = 0;
     while (app::kChords[min9].count != app::kNinth) ++min9;
     for (int chord : {min9, 1}) {

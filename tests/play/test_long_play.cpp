@@ -970,7 +970,7 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
 // A slot's kit comes off it, or the slot goes, and the kit's name stayed in the song (#1650)
 // SWAP on the depot, and one of the two doors let go at once (#1723)
 // The REC screen left with a take running, then a knob: the song is kept (#1870)
-// A load gives a new song with notes in it a slot of its own (#1920)
+// A load gives a new song with notes in it a slot of its own (#1923)
 bool foundBefore() {
     return session(73002, {{146, 29359, 51092, 31868, 477}, {97, 12452, 45507, 51696, 22786}, {119, 44412, 1018, 39370, 16066}, {153, 12630, 3869, 3110, 43419}, {146, 36178, 41435, 3799, 11663},
                            {27, 48289, 65297, 18988, 46616}, {120, 3579, 6198, 48083, 36501}, {114, 20479, 42393, 55172, 25667}}, false) &&
