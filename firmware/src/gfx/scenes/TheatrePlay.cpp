@@ -44,7 +44,7 @@ struct {
 
 // The mix's knobs glide to where they are turned
 struct Glide {
-    float filter = 0.0f, tone[kTones] = {}, repeat = 0.0f, tape = 0.0f, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, main = 1.0f, up = 0.0f;   // `up`: the sun
+    float filter = 0.0f, tone[kTones] = {}, repeat = 0.0f, tape = 0.0f, width = 1.0f, comp = 0.0f, lengthMs = 0.0f, sun = 0.0f, into = 0.0f, main = 1.0f, up = 0.0f, sinks = 0.0f;   // `up`: the sun
     struct { int16_t gain = 0; int8_t pan = 0, fore = 0; } lane[kLanes];   // in 1/64 dB; hundredths: how far left or right, how far in front
 };
 Glide gGlide;
@@ -156,7 +156,7 @@ struct Lane {
     int rail = 0;                 // the bar's row, 0: none
     bool mixed = false;           // it goes through the mix's own
     bool veiled = false;          // ... with a lane in front: its mist is no brighter than the evening
-    float sinks = 0.0f;           // dB: how much further down it goes between its hits than what is kept of it
+    float sinks = 0.0f;           // dB: how much further down it goes between its hits than what is kept of it, so that a hit stands out
     float peak = 0.0f;
     float a[2 * kSpan] = {};
     uint8_t h[kAcross] = {}, front[kAcross] = {};
@@ -296,7 +296,7 @@ struct Lane {
                 const float torn = 1.3f * sinf(0.071f * of) + 0.9f * sinf(0.173f * of) + 0.4f * sinf(0.41f * of);
                 up[x] = in > 0.0f ? (uint8_t)whole(((float)h[x] + torn) * in * (2.0f - in) - tears + 0.3f, 0, 10) : (uint8_t)0;   // count-ok: art pixels
             }
-            stage.bank(up, kBase - 11 - nearest((9.0f + 12.0f * amount) * (float)n), n, veiled ? mix(kHaze, theatre::mist(n), 110) : theatre::mist(n));   // count-ok: a step up the stage, in art pixels
+            stage.bank(up, kBase - 11 - nearest((9.0f + 12.0f * amount) * (float)n), n, veiled ? mix(kHaze, theatre::mist(n), 140) : theatre::mist(n));   // count-ok: a step up the stage, in art pixels
         }
     }
 };
@@ -332,6 +332,7 @@ void play(Canvas& cv, const Heard& heard, const Play& p) {
 void openWith(const Ensemble& ten, int lane, float was[kSpan]) { for (int i = 0; i < kSpan; ++i) was[i] = ten.at(lane, i); }
 
 void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w) {
+    constexpr float kSinks = 4.0f;   // dB: enough to tell a hit from what is left of it, and the lane still stands beside the others
     constexpr float kSize = 44.0f, kNear = 18.0f, kRow = 5.0f;   // a lane's height for a sound of -22 dB, how much more the one in front has, a step up the stage
     Glide& g = gGlide;
     const float way = share(0.6f, ten.dtMs());
@@ -350,7 +351,8 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     const float duck = fmaxf(w.duck, 0.8f * g.sun);
     Lane s(heard, w.play);
     s.mixed = true;
-    s.sinks = 9.0f;
+    go(g.sinks, w.playing ? kSinks : 0.0f, way);
+    s.sinks = g.sinks;
     s.veiled = !w.all;
     float tone[kTones];
     for (int i = 0; i < kTones; ++i) tone[i] = (1.0f + kMore) * g.tone[i];
@@ -413,10 +415,11 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         if (rail) for (int i = 0; i < kSpan; ++i) s.a[i] = fminf(s.a[i], (float)(kBase - rail));
         cut(s.a, kSpan, stand(l), s.h);
         bend(s.h);
-        const uint32_t c = w.all ? mix(kHaze, mix(kDusk, w.lanes[l].c, 61), nearest(9.0f * fminf(rows, 7.0f))) : mix(kHaze, mix(kDusk, w.lanes[l].c, 140), 90 + nearest(11.0f * fminf(rows, 8.0f)));   // the further back, the more evening is in it
+        const float back = fminf(rows, 8.0f);   // the further back, the more evening is in it; behind a lane in front they stand well away from it
+        const uint32_t c = mix(kHaze, mix(kDusk, w.lanes[l].c, w.all ? 61 : 115), w.all ? nearest(9.0f * fminf(back, 7.0f)) : 60 + nearest(12.0f * back));
         Stage::Paper paper{c, mix(c, mix(0xffd8a0, c, w.all ? 170 : 110), part(plain))};
-        paper.rim = (w.all && plain < 1.0f && rows < 5.5f) || w.turned >= 0;
-        paper.calm = !w.all;   // (the furthest lie in the haze: no light on them)
+        paper.rim = (w.all && plain < 1.0f && rows < 5.5f) || w.turned >= 0;   // (the furthest lie in the haze, and all of them behind a lane in front: no light on them)
+        paper.calm = !w.all;
         lights(paper, w.turned, s.stand.wide);
         stage.ridge(s.h, paper);
         rows += soft(high[l] / 9.0f);

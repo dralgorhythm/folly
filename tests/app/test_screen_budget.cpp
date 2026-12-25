@@ -111,6 +111,7 @@ const std::vector<View>& budgetViews() {
             r.key(Key::Grit);
         }, nullptr},
         // MIX's own pages, a hand on each while the lane plays
+        {"MIX theatre", [](Rig& r) { r.pj->sounds[0].colour[engines::colour::DELAY] = 500; r.pj->sounds[0].colour[engines::colour::REVERB] = 500; r.key(Key::Mixer); }, loudThenQuiet},   // the page itself, all ten lanes heard
         {"MIX filter", [](Rig& r) { r.mixPage(MixPages::Filter); r.ui->turn(0, -40); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(0, f / 40 % 2 ? 1 : -1); }},
         {"MIX eq", [](Rig& r) { r.mixPage(MixPages::Eq); }, [](Rig& r, int f) { mixThenQuiet(r, f); if (f % 8 == 0) r.ui->turn(f / 80 % 3, f / 40 % 2 ? 1 : -1); }},
         {"MIX comp", [](Rig& r) { r.mixPage(MixPages::Comp); r.ui->turn(7, 100); r.ui->turn(0, -40); }, loudThenQuiet},

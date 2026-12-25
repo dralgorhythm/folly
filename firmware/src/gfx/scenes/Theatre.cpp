@@ -149,7 +149,7 @@ void Stage::ridge(const uint8_t* h, const Paper& p, int base) {
         lo[x] = (int16_t)rows(shade[x]);
         hi[x] = (int16_t)rows(shade[x] < top_[x] ? top_[x] : shade[x]);
     }
-    const uint32_t dark = mix(kNight, p.c, p.calm ? kShade / 3 : kShade);
+    const uint32_t dark = mix(kNight, p.c, p.calm ? kShade / 2 : kShade);
     seen(x0, x1, dark, dark);
     rim(y, p);
     for (int x = x0; x < x1; ++x) if (y[x] < top_[x]) top_[x] = y[x];
