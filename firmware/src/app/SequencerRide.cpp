@@ -23,7 +23,7 @@ void Sequencer::askRide(core::Tick line) {
             early_ &= (uint16_t)~ridersOf(s);   // (as in rideAgain)
         }
         for (int k = 0; k < 2; ++k) ride_[s][k] = worlds_.ride(s, line + (core::Tick)k * cap::kTicksPerStep);   // count-ok: this line and the next
-        away |= (uint32_t)(ride_[s][0] & worlds::kRideStep) << 8 * s;   // count-ok: a byte a slot
+        away |= (ride_[s][0] & 0xffu) << 8 * s;   // count-ok: a byte a slot
     }
     tp_.rideAway = (uint16_t)away;
 }
@@ -53,6 +53,7 @@ double Sequencer::intoStep(uint64_t at) const {
 
 // PLAY: what is down plays from the first line
 void Sequencer::handsAtPlay() {
+    for (int16_t& at : loopNext_) at = kNowhere;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         Fingers& f = fingers_[s];
         worlds_.hold(s, worlds::Hand{});
@@ -74,8 +75,10 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     int n = 0;
     for (uint32_t k = f.down; k; k >>= 4) if ((k & 15) != mine) { down |= (k & 15) << n; n += 4; }   // count-ok: a nibble a key
     // A second finger a moment later: the line has been played again, and is not once more. The first door has the first turn then, as was heard
-    if (!h.up) down = down && late && (rode_ & kPlayedAgain) ? down | mine << n : down << 4 | mine;
-    else if (down == f.down) return;
+    if (!h.up) {
+        f.fresh = true;
+        down = down && late && (rode_ & kPlayedAgain) ? down | mine << n : down << 4 | mine;
+    } else if (down == f.down) return;
     f.down = down;
     if (!runs) { handsAtPlay(); return; }
     const core::Tick line = core::tickOf((uint32_t)tp_.gstep, 0);
@@ -83,12 +86,15 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     if (down) {
         f.keys = down;
         f.due = down != held.keys || held.let != Hand::kHeld;   // (not one that came and went between two lines)
+        f.fresh &= f.due;
         if (!f.due || !late) return;
         takeHand(s, line);
     } else {
-        if (f.due) return;   // (let go again before its line came: one turn)
-        held.let = line + (core::Tick)into - worlds::kLateKey;   // (let go a little after a line, it was meant for that line)
-        if (held.let < held.from) held.let = held.from;
+        if (f.due && f.fresh) return;   // (let go again before its line came: one turn)
+        f.due = false;                  // (the last of several let go together: what waited was only the others' going)
+        const core::Tick let = line + (core::Tick)into - worlds::kLateKey;   // (let go a little after a line, it was meant for that line)
+        if (let < held.from && !f.tap) held = f.was;
+        held.let = let < held.from ? held.from : let;
         worlds_.hold(s, held);
     }
     if (late) again_ |= (uint8_t)(1u << s);
@@ -96,8 +102,12 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
 
 void Sequencer::takeHand(int s, core::Tick line) {
     Fingers& f = fingers_[s];
+    const worlds::Hand held = worlds_.hand(s);
+    const bool again = held.from == line;
+    if (!again) f.was = held;
+    f.tap = f.fresh || (again && f.tap);
     worlds_.hold(s, worlds::Hand{f.keys, line, f.down ? worlds::Hand::kHeld : line});
-    f.due = false;
+    f.due = f.fresh = false;
 }
 
 // The order changed on the line just gone (HANDS): the lanes that ride and read another step now play the line again, from here. One dear thing of its own in a
@@ -120,7 +130,10 @@ void Sequencer::rideAgain(uint32_t nowMs) {
     riders |= lanes;
     for (int li = 0; li < kLanes; ++li) {
         const uint32_t with = 1u << li | followers_[li];
-        if (lanes >> li & 1) back |= with;
+        if (lanes >> li & 1) {
+            back |= with;
+            loopNext_[li] = kLate;
+        }
         if (riders >> li & 1) ahead |= with;
     }
     // what they had queued from the line on goes, or from the next one where this one stands, and what has begun on it ends

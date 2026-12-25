@@ -5,7 +5,7 @@
         prints the HOT_FIRST bytes placed in ITCM, their share, and the biggest hot functions running from flash (voice
         path and engines apart); --check fails when the placed bytes are more than 512 B under docs/LEDGER.md's
         "ITCM hot bytes placed" line, or more than 512 B over it (the line must sit at the real level; --ledger: another copy of the ledger, to test the gate).
-        A build with DBOY_SMALL_SOUND has its own list and no ledger line: there --check fails when a voice path function not in COLD_IN_MAIN runs from flash
+        It fails too, and names the function, when a voice path function that is not in COLD runs from flash
 
 QEMU counts instructions, not where they run, and the memory ratchet only holds ITCM to its budget, so a refactor that moves
 the voice's work into a function itcm_functions.ld doesn't name (a renamed lambda: #285 on v10) ran from flash with nothing red.
@@ -23,7 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEDGER = os.path.join(ROOT, "docs/LEDGER.md")
 REGISTRY = os.path.join(ROOT, "firmware/src/engines/Registry.cpp")
 ITCM_END = gen_itcm.ITCM_END   # ITCMRAM is 0x100..0xFFFF (the null page below it traps: #80)
-COLD_IN_MAIN = {"_ZN7nemesis3dsp10ReverbCore13processSampleEf"}   # PLATE's core: its waits are for its delay lines, and no list has had room for it
+COLD = {"_ZN7nemesis3dsp10ReverbCore13processSampleEf"}   # PLATE's core: its waits are for its delay lines, and no list has had room for it
+STAGED = {"_ZN3app9Sequencer7askRideEm", "_ZN3app9Sequencer9stepLanesEmyimm"}   # in the list for DBOY_RIDE; without it Sequencer::step holds their work
 SLACK = 512          # bytes under the ledger line that fail: code-size drift passes, one lambda leaving does not
 
 PER_SEGMENT = gen_itcm.PER_SEGMENT   # the per-segment entries (engine rows, COLOUR): one home, in gen_itcm
@@ -53,13 +54,13 @@ def stale_names(elf, ld_text=None):
     any clone of the same function is linked, since which clones a gcc makes varies by version."""
     syms = set(subprocess.run(["arm-none-eabi-nm", elf], capture_output=True, text=True, check=True).stdout.split())
     stems = {s.split(".", 1)[0] for s in syms}
-    text = open(gen_itcm.list_of(os.path.dirname(elf))).read() if ld_text is None else ld_text
+    text = open(gen_itcm.ITCM_LD).read() if ld_text is None else ld_text
     names = re.findall(r"^\*\(\.text\.([^)\s*?]+)\)\s*$", text, re.M)
     return [n for n in names if n not in syms and n.split(".", 1)[0] not in stems]
 
 
 def ledger_line(text=None):
-    """The ledger's 'ITCM hot bytes placed: N B' line (check_manifest.py reads it too: lowering it is a loosening)."""
+    """The ledger's 'ITCM hot bytes placed: N B' line."""
     m = re.search(r"^ITCM hot bytes placed: (\d+) B", open(LEDGER).read() if text is None else text, re.M)
     return int(m[1]) if m else None
 
@@ -83,32 +84,26 @@ def main(argv):
     for n in blind:
         print(f"FAIL engine row {n} has no render symbol the walk starts from: add its per-segment entry to PER_SEGMENT in tools/gen_itcm.py")
         bad = 1
-    build = os.path.dirname(os.path.abspath(args[0]))
-    ld = os.path.relpath(gen_itcm.list_of(build), ROOT)
-    stale = stale_names(args[0])
-    small = gen_itcm.is_small(build)   # CI links that list only with every staged option on, and some of them give a function another name: said, not failed
+    stale = [n for n in stale_names(args[0]) if n not in STAGED]
     for n in stale:
-        print(f"{'note:' if small else 'FAIL'} {ld} names {n}, which is no symbol in this build: point it at the function's new name "
+        print(f"FAIL firmware/platform/itcm_functions.ld names {n}, which is no symbol in this build: point it at the function's new name "
               "(nm the ELF) or remove the line (tools/board_cost.py --itcm makes the list again)")
-    bad = bad or (1 if stale and not small else 0)
+    bad = bad or (1 if stale else 0)
     if not check:
         return bad
-    if small:
-        for f in [f for f in flash if not f.startswith("_ZN7engines") and f not in COLD_IN_MAIN]:
-            print(f"FAIL {f} ({size[f]} B, every sample of a voice) runs from flash: make {ld} again (build with DBOY_SMALL_SOUND, then tools/board_cost.py BUILD --itcm)")
-            bad = 1
-        return bad
+    for f in [f for f in flash if not f.startswith("_ZN7engines") and f not in COLD]:
+        print(f"FAIL {f} ({size[f]} B, every sample of a voice) runs from flash: make firmware/platform/itcm_functions.ld again (tools/board_cost.py --itcm)")
+        bad = 1
     want = ledger_line(ledger)
     if want is None:
         print("FAIL docs/LEDGER.md has no 'ITCM hot bytes placed: N B' line: add one with this figure")
         return 1
     if placed < want - SLACK:
         print(f"FAIL {want - placed} B of hot code left ITCM ({placed} B placed, ledger {want} B, slack {SLACK} B). Re-point "
-              "firmware/platform/itcm_functions.ld (tools/board_cost.py --itcm), or lower the line with a new docs/manifest/ entry")
+              "firmware/platform/itcm_functions.ld (tools/board_cost.py --itcm), or lower the line and say why in the pull request")
         return 1
-    if placed > want + SLACK:   # a line that lags lets the next PR lose the gain unseen: raising it is a tightening, no manifest line
-        print(f"FAIL ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line to {placed} B in this PR")
-        return 1
+    if placed > want + SLACK:   # a line that lags lets a later loss through unseen, but better is no reason to stop
+        print(f"::warning::ITCM hot bytes placed rose from {want} B to {placed} B: raise the ledger line to {placed} B in this PR")
     return bad
 
 

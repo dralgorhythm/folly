@@ -53,7 +53,7 @@ float bout(uint32_t ms, uint32_t from, uint32_t to) {
     return s * s;
 }
 
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
+void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha) {
     constexpr int kHalf = 216;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     static const uint8_t pick[2 * kHalf] = {};
@@ -64,7 +64,7 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c) {
         lo[half + i] = lo[half - 1 - i] = (int16_t)(cy - h);
         hi[half + i] = hi[half - 1 - i] = (int16_t)(cy + h);
     }
-    cv.columns(cx - half, lo, hi, pick, 2 * half, c, c);
+    cv.columns(cx - half, lo, hi, pick, 2 * half, c, c, 1, alpha);
 }
 
 Passing::Passing(int first, uint32_t runMs, float loud) {

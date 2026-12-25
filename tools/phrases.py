@@ -14,8 +14,9 @@ files of phrases, content/made/phrases/FACTORYn.PHR, which make_sd_content.py pu
 A phrase: id (stable, append-only, 1..999: card and kept phrases take 1000 up), name (the device's, capitals, at most 11 characters),
 kind (a phrase KIND, app/Roles.h: kick snare hat perc bass chord lead arp), pole (Dust, Haunt or Glitch: design 16.11), for (the Starter
 that deals it, its card key, as the 16.11 table lists), builtin (true: compiled in, as is any a Starter's lane names; one of each KIND, at most BUILTIN_MAX), and its steps:
-    hits    one character a step, its length the phrase's (1..64): X accent, x hit, o ghost, 2 3 4 a ratchet of that many, . rest, and _ to
-            hold the note before it one step more (app/Model.h gateOf: past four steps, whole steps)
+    hits    one character a step, its length the phrase's (1..64): X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit every 2nd
+            time round, z one every 4th (a turnaround, as in a Starter's hits), . rest, and _ to hold the note before it one step more
+            (app/Model.h gateOf: past four steps, whole steps)
     notes   one per hit, repeated: scale degrees on a lead (it follows the key), chord tones on a bass, chord or arp (they follow the chord).
             Drum kinds carry none. A chord phrase's hits play the whole chord (F02 voices a CHORD-kind phrase as the lane's chord)
     micro   one per hit, repeated: ticks late (+) or early (-), lim::kMicro; prob the same in %; gate the hit's gate in 32nds of a step
@@ -35,7 +36,7 @@ BUILTIN_MAX = 12   # phrases compiled in (the flash freeze): the rest are card f
 KINDS = {"kick": "Kick", "snare": "Snare", "hat": "Hat", "perc": "Perc", "bass": "Bass", "chord": "Chord", "lead": "Lead", "arp": "Arp"}
 PITCHED = {"bass", "chord", "lead", "arp"}
 POLES = ("Dust", "Haunt", "Glitch")
-HITS, HOLD = set("Xxo234."), "_"
+HITS, HOLD = set("Xxo234yz."), "_"
 MAX_STEPS, NAME, ID_HI = 64, 11, 999          # core/Capacity.h kPhraseSteps, app/Model.h kPhraseName - 1, the factory's ids
 NOTE, MICRO, PROB, GATE, MAX_HOLD = (-24, 24), (-12, 11), (0, 100), (1, 127), 63   # app/Model.h lim::
 POLE_SHARE = (0.28, 0.39)                     # design 16.11: about a third each
@@ -164,7 +165,7 @@ def self_test(data, deck):
         "bad kind": lambda d: ph(d, 0).__setitem__("kind", "pad"),
         "bad pole": lambda d: ph(d, 0).__setitem__("pole", "Sparkle"),
         "no such Starter": lambda d: ph(d, 0).__setitem__("for", "S99"),
-        "bad hit": lambda d: ph(d, 0).__setitem__("hits", "x..y"),
+        "bad hit": lambda d: ph(d, 0).__setitem__("hits", "x..q"),
         "too long": lambda d: ph(d, 0).__setitem__("hits", "x" * 65),
         "no hits": lambda d: ph(d, 0).__setitem__("hits", "...."),
         "hold after a rest": lambda d: ph(d, lead).__setitem__("hits", "X.__"),

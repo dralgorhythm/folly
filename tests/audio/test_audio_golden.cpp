@@ -2,22 +2,23 @@
 // Scenes: the factory projects through the whole instrument, the sampler alone, each effect, a chord on each PRISM model, and the PRISM
 // presets of the library.
 //
-// Two builds of this file (tests/CMakeLists.txt). audio_golden_test builds the DSP with -ffp-contract=off, so the arithmetic cannot depend on
-// an inlining context, and its gate is exact: a scene passes when its render is bit-identical to the golden (the FNV-1a hash of every float).
-// audio_golden_fw_test keeps the production flags (contraction on, as on the board) and passes a scene that moved when the SNR of its stored
-// windows against the render is at least 60 dB. The tolerance is the index's last column ("exact" or dB; DBOY_AUDIO_GOLDEN_TOL for a new
-// scene). Every scene that is not bit-identical is printed with its SNR, so a reviewer can tell arithmetic drift (about 100 dB: a 1e-5
-// change of one filter coefficient) from a change in the sound (well under 60). A scene with no golden, a golden with no scene (a rename),
-// a NaN or Inf, or a silent render fails.
+// The host tests round a*b+c twice (-ffp-contract=off, tests/CMakeLists.txt), so the arithmetic cannot depend on an inlining context, and the
+// gate is exact: a scene passes when its render is bit-identical to the golden (the FNV-1a hash of every float). The tolerance is the index's
+// last column ("exact" or dB; DBOY_AUDIO_GOLDEN_TOL for a new scene). Every scene that is not bit-identical is printed with the SNR of its stored
+// windows, so a reviewer can tell arithmetic drift (about 100 dB: a 1e-5 change of one filter coefficient) from a change in the sound (well
+// under 60). A scene with no golden, a golden with no scene (a rename), a NaN or Inf, or a silent render fails.
+//
+// audio_golden_fused_test is this file and the sound code with a*b+c rounded once, as the board does it, against the same goldens at 60 dB
+// (DBOY_AUDIO_GOLDEN_FUSED): where one rounding against two drifts apart, in a feedback loop say, it fails. It runs on main (tools/test_part.py)
+// and rewrites nothing.
 //
 // The exact hashes hold for one host (x86-64) and one glibc: makeParams calls libm, whose last bits change between versions. CI's runner
-// image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate with a manifest line. The index
+// image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate. The index
 // records the toolchain the goldens were made on. Never compare these hashes with WASM or ARM.
 //
-//   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens (keeping each scene's tolerance); the same for
-//                                                          audio_golden_fw_test. A changed golden needs a file in docs/manifest/
-//                                                          (tools/check_manifest.py, in CI). When the gate fails in CI, the quick job
-//                                                          uploads the runner's regenerated goldens as the artifact "audio-golden".
+//   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens (keeping each scene's tolerance). A changed golden needs its
+//                                                          reason in the pull request. When the gate fails in CI, the job uploads the
+//                                                          runner's regenerated goldens as the artifact "audio-golden".
 //   tests/build/audio_golden_test SCENE                     renders only the scenes whose name starts with SCENE
 #include <math.h>
 #include <stdint.h>
@@ -285,7 +286,11 @@ double snrDb(const std::vector<float>& ref, const std::vector<float>& got) {
 
 int main(int argc, char** argv) {
     shippedPresets();
+#ifdef DBOY_AUDIO_GOLDEN_FUSED
+    const bool update = false;
+#else
     const bool update = getenv("DBOY_UPDATE_GOLDEN") != nullptr;
+#endif
     const char* only = argc > 1 ? argv[1] : nullptr;
     std::string madeOn;
     std::map<std::string, Golden> golden = readIndex(madeOn), next;
@@ -318,13 +323,17 @@ int main(int argc, char** argv) {
             if (f) fclose(f);
             continue;
         }
-        if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and a file in docs/manifest/)\n", sc.name.c_str()); ++fails; continue; }
+        if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and why in the pull request)\n", sc.name.c_str()); ++fails; continue; }
         const Golden& g = it->second;
         if (g.frames != frames) { printf("FAIL %s: %zu frames, the golden has %zu\n", sc.name.c_str(), frames, g.frames); ++fails; continue; }
         if (g.hash == h) continue;   // bit-identical
         std::vector<float> ref;
         const double snr = readWindows(sc.name, ref) ? snrDb(ref, w) : -INFINITY;
+#ifdef DBOY_AUDIO_GOLDEN_FUSED
+        const double tol = std::isinf(g.tolDb) ? DBOY_AUDIO_GOLDEN_FUSED : g.tolDb;
+#else
         const double tol = g.tolDb;
+#endif
         ++moved;
         if (snr >= tol) printf("moved %s: not bit-identical, SNR %.1f dB against the golden (passes at %.0f dB)\n", sc.name.c_str(), snr, tol);
         else if (std::isinf(tol)) { printf("FAIL %s: not bit-identical, SNR %.1f dB against the golden (the gate is exact)\n", sc.name.c_str(), snr); ++fails; }
@@ -334,7 +343,7 @@ int main(int argc, char** argv) {
         for (const auto& [name, g] : golden)
             if (!seen.count(name)) {
                 if (update) { remove((dir() + "/" + name + ".f32").c_str()); continue; }
-                printf("FAIL %s: a golden with no scene (removed or renamed: DBOY_UPDATE_GOLDEN=1, and a file in docs/manifest/)\n", name.c_str());
+                printf("FAIL %s: a golden with no scene (removed or renamed: DBOY_UPDATE_GOLDEN=1, and why in the pull request)\n", name.c_str());
                 ++fails;
             }
     }
@@ -342,7 +351,7 @@ int main(int argc, char** argv) {
         if (only) for (const auto& [name, g] : golden) if (!next.count(name)) next[name] = g;
         FILE* f = fopen((dir() + "/index.txt").c_str(), "w");
         if (!f) { printf("FAIL cannot write %s/index.txt\n", dir().c_str()); return 1; }
-        fprintf(f, "# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs a file in docs/manifest/\n");
+        fprintf(f, "# scene frames fnv1a64 tolerance (exact, or an SNR in dB): tests/audio/test_audio_golden.cpp. A change here needs its reason in the pull request\n");
         fprintf(f, "# toolchain %s\n", here.c_str());
         for (const auto& [name, g] : next) {
             if (std::isinf(g.tolDb)) fprintf(f, "%s %zu %016llx exact\n", name.c_str(), g.frames, (unsigned long long)g.hash);

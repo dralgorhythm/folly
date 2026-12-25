@@ -32,8 +32,10 @@ static_assert(CLOUD == fx::kReverbModelCount - 1, "a kind of skyline for each re
 // ---- DELAY (tools/art/delay_lake.py): a lake at dusk that hands every hit back. The lighthouse is the hit, and a boat is an echo: always the same one again, each smaller and further out, and its sail lights up as it sounds. TIME is how far apart they sail,
 // FEEDBACK how many come, RETURN how large the first is. SPREAD pulls what the water mirrors out of line, and with PINGPONG every other one sails the other way in a
 // row of its own. TONE is the daylight: low, the lake lies dark and the boats go into the dusk, the far ones first; MOD sets water and boats rocking, HPF is the
-// mist that lies on the water. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
+// mist that lies on the water. On our side the keeper holds up a lantern at every hit. MODEL is the boat: clean sails, TAPE an old one with a ribbed sail that pales with AGE, LORES one of coarser and coarser pixels.
 constexpr Figure kBoats[2][3] = {{{4, 4, 44, 52}, {4, 60, 28, 32}, {4, 96, 17, 19}}, {{54, 4, 44, 52}, {54, 60, 28, 32}, {54, 96, 17, 19}}}, kLight = {190, 1, 38, 65}, kGlowing = {243, 1, 17, 17};
+constexpr Figure kKeeper = {104, 72, 29, 51}, kLanding = {104, 125, 56, 17};
+constexpr struct { int8_t x, y; } kHeld[] = {{25, 38}, {25, 34}, {26, 31}, {26, 27}, {26, 24}, {26, 20}, {26, 16}};   // the keeper's lantern, low to high: one window beside the other
 constexpr Figure kBalloon[] = {{178, 4, 7, 10}, {164, 4, 11, 15}, {146, 4, 15, 20}, {124, 4, 19, 25}};
 // TIME as the lake shows it: another MODE's, a click away, slides there in six pictures. (At either end of the list a turn may have changed
 // nothing, so there it is just where it is.)
@@ -47,7 +49,7 @@ float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
 
 // `ms`: from one echo to the next
 void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
-    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 48, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
+    constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 8, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468, kWorn = 0x9890ac;
     const int model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
     const float beat = 60000.0f / (float)bpm, window = beat * cap::kStepsPerBar / cap::kStepsPerBeat;
@@ -55,8 +57,8 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     const scenes::Turn turn{f.turnMs, f.turnWay};
     const int swing = nearest(15.0f * v[5] / 127.0f), sway = (int)(f.moves.runMs / 60) & 31;
     const float worn = model == TAPE ? own : 0.0f, rocks = (float)v[5] / 127.0f, blows = (float)(f.moves.runMs % 1256637u) * 0.0025f;
-    // a short TIME takes more of the lake than its share, or its boats would lie in a heap
-    const float gap = 560.0f * powf(ms / window, 0.62f);
+    // a short TIME takes far more of the lake than its share, or its boats would lie in a heap, and at a long one there is still room for what FEEDBACK brings
+    const float gap = 167.0f * powf(ms / window, 0.253f);
     struct Boat { float level, size; int x, foot; } boat[kMost + 1];   // [0]: the lighthouse, where the sound comes from
     boat[0] = {1.0f, 1.0f, kLightX, kLine};
     int n = 0;
@@ -104,7 +106,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
             coarse[px] = cast;
             coarse[px].art = (uint8_t)px;
             const int tall = clampi(nearest(156.0f * whole / (float)px), 5, e.h), size = (tall * 256 + e.h - 1) / e.h, high = tall * px, left = x - (e.w * size >> 8) * px / 2;   // (whole rows, or its hull's last is lost)
-            const int sy = side ? e.h / 4 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;
+            const int sy = side ? e.h * (k > 1 ? 5 : 2) / 8 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;   // (the far ones are only touched in: water that moves is what this page costs)
             const auto sail = [&](int off, int a) { cv.figure(left + off, y, e.w, e.h - sy, coarse[px], e.x, e.y + sy, c, l, flip | (about ? Canvas::kMirror : 0), a, side ? 3 + swing : 0, sway + k, size); };
             if (own > 0.02f && model != TAPE && model != PINGPONG && model != LORES)   // SMEAR, SWELL: what it drags along
                 for (int g = model == DIGITAL ? 1 : 2; g; --g) sail(-nearest((float)g * 27.0f * own), alpha / (1 + g));
@@ -129,6 +131,16 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         }
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);   // the lamp itself
+    // the keeper, on the end of a landing. An old man takes his time: one slow act in three (Moves::slow) the lantern goes up, is held, and comes down
+    constexpr int kStandX = 14 * kPx, kStandY = 99 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
+    constexpr float kRaised = 1000.0f, kLowers = 1500.0f;   // ms
+    const float act = f.moves.slow.n % 3 == 1 ? (float)f.moves.slow.ms : (float)Moves::kSlowMs;
+    const float way = act < kRaised ? act / kRaised : act < kLowers ? 1.0f : fmaxf(1.0f - (act - kLowers) / ((float)Moves::kSlowMs - kLowers), 0.0f), held = way * way * (3.0f - 2.0f * way);
+    const int pose = nearest((float)(kHolds - 1) * held);
+    cv.figure(0, kStandY + (kKeeper.h - 6) * kPx, kLanding.w, kLanding.h, cast, kLanding.x, kLanding.y, acc, up);
+    const uint32_t shines = mix(0xf0b468, 0x1c2846, nearest(150.0f * held));
+    if (pose) cv.figure(kStandX + (kHeld[pose].x - 8) * kPx, kStandY + (kHeld[pose].y - 8) * kPx, kGlowing.w, kGlowing.h, cast, kGlowing.x, kGlowing.y, shines, shines);
+    cv.figure(kStandX, kStandY, kKeeper.w, kKeeper.h, cast, kKeeper.x + pose * (kKeeper.w + 1), kKeeper.y, acc, up);
 }
 
 // ---- REVERB (tools/art/reverb_fjord.py): a fjord at night, in fog, and you in a boat on it. Later is farther off. A hit is the
@@ -138,10 +150,11 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
 // ember, the far ones first, LOW CUT the fog lying on the water, MOD how it drifts, RETURN how bright
 // the answers are. MODEL is what stands on the shores: a cathedral (DIFFUSE: more of them behind), a shipyard's steel (DIFFUSION), a village (EARLY:
 // how large its near houses are), pylons and their wire (TENSION: how level it hangs), clouds that let stars go up (SHIMMER).
-// The dog in the boat is half asleep: nothing here hurries.
+// The dog in the boat is half asleep, and you stroke her: nothing here hurries.
 constexpr Figure kShores[] = {{0, 0, 112, 36}, {0, 36, 112, 36}, {0, 72, 112, 36}, {0, 108, 112, 36}, {0, 144, 112, 34}}, kHomes[] = {{118, 104, 112, 36}, {118, 140, 112, 36}, {230, 104, 88, 36}, {230, 140, 88, 36}}, kBanks[] = {{118, 0, 200, 27}, {118, 30, 200, 27}}, kGlow = {118, 63, 61, 34};
 constexpr uint32_t kDogCoat = 0xa8481f;   // as DOG in tools/art/reverb_fjord.py
-constexpr Figure kBoat = {190, 59, 60, 34}, kDog = {262, 71, 15, 15}, kDogLooks = {280, 66, 17, 10}, kDogFaces = {300, 66, 17, 10}, kDogTail[] = {{282, 86, 16, 7}, {300, 80, 10, 15}};
+constexpr Figure kHull = {190, 57, 60, 15}, kLantern = {240, 73, 10, 18}, kDog = {252, 57, 15, 15}, kDogLooks = {268, 57, 17, 10}, kDogFaces = {286, 57, 17, 10}, kDogTail[] = {{268, 68, 16, 7}, {304, 57, 10, 15}};
+constexpr Figure kStrokes[] = {{190, 74, 23, 22}, {214, 74, 23, 22}, {252, 77, 23, 22}, {277, 77, 23, 22}};   // you, a hand going over her back
 static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
 // `loud`: how much more a hit lights than the shared REVERB's at its loudest (1: that)
 void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, float loud = 1.0f) {
@@ -226,7 +239,9 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     put(kDog, dx, dy);
     put(h, hx, hy, looks < 0 ? Canvas::kMirror : 0);
     if (!looks) for (int e = 0; e < 2; ++e) cv.fill(hx + (6 + 4 * e) * kPx, hy + 3 * kPx, kPx, kPx, kDogCoat);   // count-ok: her two eyes, the lids half down
-    put(kBoat, bx, by);
+    put(kStrokes[nearest(1.5f - 1.5f * cosf(time * 0.8f))], bx + 12 * kPx, by - kPx);
+    put(kLantern, bx + 49 * kPx, by);
+    put(kHull, bx, by + 18 * kPx);
     if (flare > 0.0f) cv.fill(lx - 6, ly - 6, 12, 15, kWhite, nearest(255.0f * flare));
 }
 

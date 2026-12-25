@@ -25,7 +25,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # every folder of CATHODE presets: the library the card is given (tests/CMakeLists.txt DBOY_PRESET_MORE, less PRISM's own), then the candidates
-FOLDERS = ["presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "royksopp", "delerium", "voice", "candidates"]
+FOLDERS = ["presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "candidates"]
 FIRMWARE = ("builtin", "factory")   # rows with no file: the removal PR moves these into the firmware
 
 

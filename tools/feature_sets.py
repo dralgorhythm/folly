@@ -17,8 +17,8 @@ The features come from the firmware, so a new row is covered with nothing to edi
     world W               a Starter or the demo plays it (a world preset is an example itself: `list` names those nobody plays, and none is owed)
     card KEY              a Starter or the demo has it in its hand
 A setting counts only where it can be heard (NEEDS: a filter 2 knob on a sound whose filter 2 is off shows nothing).
-content/data/owed_sets.txt holds what today's features still owe, one a line, sorted. It only shrinks: a line added to it needs a change manifest
-entry (tools/check_manifest.py). That an example is good is for ears."""
+content/data/owed_sets.txt holds what today's features still owe, one a line, sorted. It only shrinks: a line added to it needs its
+reason in the pull request. That an example is good is for ears."""
 import glob, json, os, re, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -122,7 +122,17 @@ def deck_sets(world, cards, demo):
     dealt = [k for b in briefs for k in b.get("hand", [])] + sorted(set(re.findall(r'cardId\("(\w+)"\)', demo)))
     out = {f"world {w}": sum(n for (x, _), n in plays.items() if x == w) for w in world}
     out.update({f"card {c['key']}": dealt.count(c["key"]) for c in cards if c["suit"] != "starter"})
+    out.update({f"playing {way}": n for way, n in ways(briefs).items()})
     return out
+
+
+WAYS = ("arp", "euclid", "follow", "phrase", "rotate", "speed", "strum", "world")   # a brief's lane fields that are a way of playing (tools/starters.py)
+
+
+def ways(briefs):
+    """{way of playing: how many lanes of a Starter play it}, its later parts included."""
+    lanes = [ln for b in briefs for ln in b.get("lanes", []) + [x for p in b.get("parts", []) for x in p["lanes"].values()] if ln]
+    return {w: sum(w in ln for ln in lanes) for w in WAYS}
 
 
 def read(lab=True):
@@ -169,6 +179,7 @@ def self_test(t):
     unread = next(iter(t["world"]))
     for what, got, want in (("a new world", planted(world=dict(t["world"], Newcomer=["First"])), "world Newcomer"),
                             ("a new card", planted(cards=[*t["cards"], {"key": "M99", "suit": "move"}]), "card M99"),
+                            ("a way of playing no Starter uses", planted(cards=[c for c in t["cards"] if c["suit"] != "starter"]), "playing euclid"),
                             ("a new knob", planted(engs=with_param({"name": "NEW KNOB", "lo": 0, "hi": 9, "def": 0})), "NEW KNOB"),
                             ("a new list value", planted(engs=with_param({"name": "NEW LIST", "lo": 0, "hi": 1, "def": 0, "list": ["ON", "OFF"]})), "NEW LIST OFF"),
                             ("a new COLOUR knob", planted(colour=t["colour"] + [{"name": "NEW HUE", "lo": 0, "hi": 9, "def": 0}]), "colour NEW HUE"),

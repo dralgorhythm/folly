@@ -196,10 +196,24 @@ static double luminance(uint32_t c) {
     return 0.2126 * lin(c >> 16) + 0.7152 * lin(c >> 8) + 0.0722 * lin(c);
 }
 
+// A dark brown is olive on this panel: rounded to 5-6-5 bits its green comes out on top (0x14100c is shown as 16, 16, 8)
+static void groundsAreNotOlive() {
+    using namespace gfx::page;
+    const uint32_t grounds[] = {kScreenBg, kLine, kStepOff, kStepB4, kTabLine, kRowNow, kCapFill, kShoreLight};
+    for (const uint32_t c : grounds) {
+        const uint16_t p = gfx::rgb565(c);
+        const int r = (p >> 11) * 255 / 31, g = (p >> 5 & 63) * 255 / 63, b = (p & 31) * 255 / 31;
+        char hex[8];
+        snprintf(hex, sizeof hex, "%06x", (unsigned)c);
+        ok(g <= std::max(r, b), std::string("a dark ground whose green is strongest on the panel: ") + hex);
+    }
+}
+
 static void themeIsReadable() {
     using namespace gfx::page;
     const struct { const char* name; uint32_t ink, paper; double least; } pairs[] = {
         {"kInk", kInk, kScreenBg, 7}, {"kRoVal", kRoVal, kScreenBg, 7}, {"kDim", kDim, kScreenBg, 4.5}, {"kWarn", kWarn, kScreenBg, 4.5},
+        {"a lane's name on HOME", gfx::mix(kRoVal, kShoreLight, kHomeName), kShoreLight, 4.5},
         {"kOffText", kOffText, kScreenBg, 3}, {"a knob that is off", gfx::mix(kCapInk, kCapFill, kOpacityOff), kCapFill, 4.5},
         {"a card's name", kCardInk, kCardStock, 7}, {"a card's line", kCardLine, kCardStock, 4.5},
         {"a WHEN band", kCardInk, slotColour(app::CardSlot::When), 3}, {"a WHAT band", kCardInk, slotColour(app::CardSlot::What), 3},
@@ -213,6 +227,7 @@ static void themeIsReadable() {
 
 int main() {
     themeIsReadable();
+    groundsAreNotOlive();
     const std::string dir = DBOY_GOLDEN_DIR;
     const bool update = getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") && *getenv("DBOY_UPDATE_GOLDEN") != '0';
     shippedPresets();   // the library, as the card would give it

@@ -72,7 +72,7 @@ All of these were played by a script on the real panel code. It finds dead ends 
 | Songs to start from | Five projects on its card | Three | 31 Starters in six packs, and a demo |
 | Kits | Five on its card | Not counted | 56: 15 built in, 41 on the card |
 | Sounds | 2,500 samples on its card | 200 presets | 486 preset files on the card, and 420 samples in eight packs, all free to share |
-| Ready-made parts | Seven fill types | Euclid rhythms | 68 phrases, and 43 cards to play over a song |
+| Ready-made parts | Seven fill types | Euclid rhythms | 132 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.
 

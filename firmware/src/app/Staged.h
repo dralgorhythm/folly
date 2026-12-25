@@ -3,10 +3,10 @@
 #pragma once
 
 #ifndef DBOY_KNOCK
-#define DBOY_KNOCK 0   // app/Knock.h, staged (docs/board_checks/knock.md)
+#define DBOY_KNOCK 1   // app/Knock.h
 #endif
 #ifndef DBOY_FINDS
-#define DBOY_FINDS 0   // app/Finds.h, staged (docs/board_checks/finds.md)
+#define DBOY_FINDS 1   // app/Finds.h
 #endif
 #ifndef DBOY_RIDE
 #define DBOY_RIDE 0    // a lane reads its steps in a World's order (worlds/World.h `ride`), staged (docs/board_checks/ride.md)

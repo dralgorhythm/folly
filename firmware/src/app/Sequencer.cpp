@@ -1593,13 +1593,43 @@ DBOY_COLD int Sequencer::pickSlice(const SliceMap& m, int li, int stepIx, int po
 
 // A lane in SYNC: the loop runs on the song's clock, not the lane's rhythm. Each slice falls where it falls in the loop, so the loop keeps its feel at any tempo.
 // The lane's own steps (as on screen) still count: a step's locks reach the slices it holds, a locked slice replaces them, its PROB can drop them.
+// Aboard a World (RIDE) the loop goes where the World says, a line at a time, and backwards when it is turned: where that is not straight on, the slice that is under
+// way there starts part-way in, so nothing is missing and nothing of the old place rings on.
 static constexpr double kOnTheGrid = 0.05;   // of a step. A slice this early was cut at the zero crossing before its beat: it plays at its own time, but is that beat's
+// ... and aboard, where the loop does not go straight on from there, one this early is that beat's too and waits for the line. A drummer pushes a hit by up to 18 ms (the
+// kits' breaks), and the loop would come in past its attack; the place it leaves ends that much sooner
+static constexpr double kPushed = DBOY_RIDE ? 0.11 : kOnTheGrid;
 
 DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const SliceMap* m = findSlices(pj_, laneSample(li));
     if (!m || !m->frames) return;
     const int steps = kSliceBeats[clampi(laneSlice(li, SLC_BEATS), 0, kSliceBeatChoices - 1)] * 4;
-    const int pos = tp_.gstep % steps;
+    int from = tp_.gstep % steps;   // where in the loop this line is, in steps
+    double early = 0.0, span = 1.0, last = 1.0;   // a slice is this line's from `early` before it to `last` after that. `span`: how much of the step plays
+    bool jumps = false, back = false;
+#if DBOY_RIDE
+    const LaneHead& h = gr_->lanes[li];
+    const bool rides = rideOf(h) && canRide(h);
+    if (rides) {
+        const uint16_t* asked = ride_[rideOf(h) - 1];   // this line's, and the next one's as it looks now
+        const uint32_t a = asked[0];
+        const auto goes = [](uint32_t place, uint32_t to, int len) __attribute__((noinline)) { return (int)riddenPlace(place, to & worlds::kRideStep, (uint32_t)len); };
+        rode_ |= (uint16_t)(1u << li);
+        laneStep = goes(tp_.shownStep, a, gr_->bars * cap::kStepsPerBar) % h.len;
+        back = a & worlds::kRideBack;
+        from = goes((uint32_t)tp_.gstep, a, steps);
+        const int way = back ? kLoopTurned : 0, next = (from + (back ? steps - 1 : 1)) % steps;
+        jumps = loopNext_[li] != from + way;
+        const bool late = loopNext_[li] == kLate;   // (the step begins with the key, so the next one is a jump: back in time)
+        if (jumps) sink_.sliceCut(laneSound(li), li);
+        if (a & worlds::kRideTwice) span = 0.5;
+        const bool on = !late && !((a & (worlds::kRideTwice | worlds::kRideBack)) | (asked[1] & worlds::kRideBack)) && goes((uint32_t)tp_.gstep + 1, asked[1], steps) == next;
+        loopNext_[li] = on || (back && span == 1.0 && !late) ? (int16_t)(next + way) : kNowhere;
+        if (jumps || back) early = kPushed;
+        last = span + early - (on ? 0.0 : kPushed);
+        from += back;   // (backwards it is read from the step's end)
+    }
+#endif
     const core::Tick tick = core::tickOf((uint32_t)tp_.gstep, 0);
     const core::TickPos stepAt = posOf(tick);
     // swing moves the odd steps late, which stretches an even step and squeezes an odd one: the tick clock places the slices on that map, so they
@@ -1641,6 +1671,9 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         if (ns) reserve(e, sl, ns);
         e.note.slice = (int8_t)k;
         e.note.sliceRev = rev;
+#if DBOY_RIDE
+        if (back) e.note.sliceRev ^= HIT_FLIPPED | HIT_LOOP_BACK;
+#endif
         e.pos = stepAt + (core::TickPos)(at * (double)kPosPerStep + 0.5);
         e.note.tick = core::tickAt(e.pos);
         e.gate = (uint32_t)(len * (double)kPosPerStep);
@@ -1659,23 +1692,39 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const int nowProb = stepRead(li, now).prob;
     const uint8_t sliceKey = lockKey(PG_SLC, SLC_SLICE);
     using core::purpose::Probability;
-    if (stepLockValue(li, now, sliceKey, 0) > 0) {
-        if (nowProb >= 100 || chance(li, Probability, 0, nowProb, 100)) fire(now, 0, 0, 0.0, 1.0);
-        else probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
-    }
-    for (int k = 0; k < m->count; ++k) {
-        const double place = (double)m->s[k].start * steps / m->frames;
-        const int at = (int)place;
-        if (at % steps != pos) continue;
-        const int own = (int)(place + kOnTheGrid) > at ? after : now;
-        if (stepLockValue(li, own, sliceKey, 0) > 0) continue;   // that step plays its own slice instead
-        const int ownProb = stepRead(li, own).prob;
-        if (ownProb < 100 && !chance(li, Probability, (uint32_t)k + 1, ownProb, 100)) {
-            probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
-            continue;
+    const auto placeOf = [&](int k) { return k < m->count ? (double)m->s[k].start * steps / m->frames : (double)steps; };
+    for (double turn = 0.0; turn < 1.0; turn += span, jumps = true, early = kPushed, last = span) {   // (once, or each half of a step that plays twice: the same half)
+#if DBOY_RIDE
+        e.note.sliceAt = 0;
+#endif
+        if (stepLockValue(li, now, sliceKey, 0) > 0) {
+            if (nowProb >= 100 || chance(li, Probability, 0, nowProb, 100)) fire(now, 0, 0, turn, span);
+            else probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
         }
-        const double next = k + 1 < m->count ? (double)m->s[k + 1].start * steps / m->frames : (double)steps;
-        fire(own, k, (uint32_t)k + 1, place - at, next - place);
+        for (int k = 0; k < m->count; ++k) {
+            const double place = placeOf(k), next = placeOf(k + 1);
+            double at = (back ? from - next : place - from) + early;   // from here on, the way the loop goes
+            if (at < 0.0) at += steps;
+            if (at >= steps) at -= steps;
+            double len = next - place;
+            const bool in = at >= last;
+            if (in) {   // it does not start here: is it under way?
+                len += at - early - steps;
+                if (!jumps || len <= early) continue;
+                at = early;
+            }
+            const int own = at - early + kOnTheGrid >= 1.0 ? after : now;
+            if (stepLockValue(li, own, sliceKey, 0) > 0) continue;   // that step plays its own slice instead
+            const int ownProb = stepRead(li, own).prob;
+            if (ownProb < 100 && !chance(li, Probability, (uint32_t)k + 1, ownProb, 100)) {
+                probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Probability);
+                continue;
+            }
+#if DBOY_RIDE
+            e.note.sliceAt = in ? (uint8_t)(from * kLoopParts / steps) : (uint8_t)0;   // (part-way in: where the line is. Backwards from the loop's end that is 256, 0 in a byte: the end is where a turned slice starts)
+#endif
+            fire(own, k, (uint32_t)k + 1, turn + (at > early ? at - early : 0.0), len);
+        }
     }
     Lock fxl[kLocksPerStep];
     int nf = 0;

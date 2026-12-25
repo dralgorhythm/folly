@@ -98,4 +98,4 @@ header wins and this skill gets fixed.
 2. Write the property tests and bounds; then the kernel, one preset at a time.
 3. Host tests green → WASM parity → QEMU instruction count → slice-report delta in the PR.
 4. If a bound fails, the kernel is wrong, not the bound. A preset that sounds right and breaks one: the bound changes in a pull
-   request of its own with a file in `docs/manifest/`, and the sound's owner or the audit reviews it: no check sees a bound that got looser.
+   request of its own that says why, and the sound's owner or the audit reviews it: no check sees a bound that got looser.

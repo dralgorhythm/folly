@@ -51,11 +51,11 @@ file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMA
 file(GLOB FATFS_SRCS CONFIGURE_DEPENDS ${PLAT}/FatFs/src/*.c ${PLAT}/FatFs/App/*.c ${PLAT}/FatFs/Target/*.c)
 
 # -Os on the code that is never in the audio path (the UI, graphics, board drivers, MIDI, the codec setup, ST's HAL, FatFs): about 88 KB of flash, and
-# it does not fit without. The engine, the audio functions and the ITCM list keep -O2 (T5, 2026-10-28).
+# it does not fit without. What the audio interrupt runs has a rule of its own, further down ("Most of what the audio interrupt runs").
 # The worlds are at -Os too, faces and kernels: a kernel ticks 96 times a beat, one a block at most, so it is no part of the dearest block
 # (72 scenes of tests/qemu/scenes.cpp, 2026-12-22: 6.9 KB back, the dearest block +0.0% in the middle scene, +1.0% in the worst).
-# DBOY_ISR_APP: the files of app/ where the audio interrupt spends its time. They keep -O2 like the engines; the glob
-# below had them at -Os from when app/ was only the UI (QEMU 2026-12-21: seq.step 18,011 -> 15,473 at -O2). What is cold inside them is marked
+# DBOY_ISR_APP: the files of app/ where the audio interrupt spends its time. They are built like the engines and
+# not like the rest of app/ (the glob below). What is cold inside them is marked
 # DBOY_COLD (core/Cold.h). Harmony.cpp and WorldSlots.cpp run there too, but once a step or a note:
 # at -Os they cost a block at most 0.12% (QEMU 2026-12-22), for 2 KB.
 set(DBOY_ISR_APP Sequencer.cpp)
@@ -151,8 +151,7 @@ foreach(_f ${DSP_FX_SRCS})
 endforeach()
 set_source_files_properties(${FLOAT_CONST_SRCS} PROPERTIES COMPILE_OPTIONS "-fsingle-precision-constant")
 # They are cold too (start-up, the main loop, what it calls; the I2S callbacks only call AudioEngine::onBlock), but the line above
-# replaces its options, so -Os goes back on here. ~5 KB. SongExport.cpp too: it drives an export in main-loop slices (the instrument it
-# runs keeps -O2).
+# replaces its options, so -Os goes back on here. ~5 KB. SongExport.cpp too: it drives an export in main-loop slices.
 set_property(SOURCE ${DBOY_DEVICE_SRCS} ${CMAKE_CURRENT_SOURCE_DIR}/src/audio/SongExport.cpp APPEND PROPERTY COMPILE_OPTIONS -Os)
 
 target_compile_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
@@ -172,21 +171,19 @@ endforeach()
 target_compile_options(dboy_cathode.elf PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-tree-pre>)
 set_property(SOURCE ${PRE_SRCS} APPEND PROPERTY COMPILE_OPTIONS -ftree-pre)
 
-# The other way to room in flash, beside DBOY_PACKED_SOUND: most of what the audio interrupt runs is compiled for size too. It takes no SDRAM. Two things keep it
-# from being dear (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
-# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more). So do FM's chords and COLOUR with a mover on it. And where a voice or the mix is made of small functions, they
-# are still put inline up to a size. Smaller code also lets more of it fit in ITCM, so it has a list of its own: platform/small_sound/itcm_functions.ld.
-option(DBOY_SMALL_SOUND "Compile most of the sound code for size (staged: waits for a card)" OFF)
-if(DBOY_SMALL_SOUND)
-    set(_small ${_audio_srcs} ${DSP_FX_SRCS})
-    foreach(_isr ${DBOY_ISR_APP})
-        list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
-    endforeach()
-    list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|GampEffect)\\.cpp")
-    set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
-    list(FILTER _small INCLUDE REGEX "/(Drum|EngineLanes|Instrument|Metal|Modal|Sampler)\\.cpp")
-    set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
-endif()
+# Most of what the audio interrupt runs is compiled for size too (47 KB of flash, #1176, card K14). Two things keep it from being dear
+# (tools/board_cost.py; everything at a plain -Os gave 66 KB and cost 13 points of a block with effects on four lanes). The effects whose loops
+# are small functions called for every sample stay at -O2: at -Os they are calls, and ROOM even grows (ICE took 60% more). So do FM's chords and COLOUR with a mover
+# on it. The sampler, GRAIN's voice and TAPE are at -O2 because card K14 timed them 13 to 20% dearer than the counts said. And where a voice (BOW, DRUM, METAL,
+# MODAL) or the mix is made of small functions, they are still put inline up to a size.
+set(_small ${_audio_srcs} ${DSP_FX_SRCS})
+foreach(_isr ${DBOY_ISR_APP})
+    list(APPEND _small ${CMAKE_CURRENT_SOURCE_DIR}/src/app/${_isr})
+endforeach()
+list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crush|Delay|Ice|LaneFx|Room)\\.cpp|/(Colour|Duck|Fm|FxAmp|FxDelay|FxPlate|FxSection|FxTape|GampEffect|Grain|Sampler)\\.cpp")
+set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
+list(FILTER _small INCLUDE REGEX "/(Bow|Drum|EngineLanes|Instrument|Metal|Modal)\\.cpp")
+set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
 
 # Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
 # between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
@@ -232,8 +229,8 @@ if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
 endif()
 # The load control spends that spare block too: it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
-option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD (staged: not yet timed on the board)" OFF)
-if(DBOY_AHEAD_LOAD)
+option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD" ON)
+if(DBOY_AHEAD_LOAD AND DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AHEAD_LOAD=1)
 endif()
 
@@ -257,7 +254,7 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# Two more effects a lane can hold (fx/lane/BadLine.cpp, Ice.cpp; #1612), each on its own: they wait for the flash DBOY_PACKED_SOUND frees (#1608).
+# Two more effects a lane can hold (fx/lane/BadLine.cpp, Ice.cpp; #1612), each on its own: they wait for card K14.
 option(DBOY_BAD_LINE "BAD LINE, a lane effect: pieces of the sound go missing or stick (staged: not timed on the board, docs/board_checks/bad-line.md)" OFF)
 if(DBOY_BAD_LINE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BAD_LINE=1)
@@ -276,53 +273,43 @@ option(DBOY_BOW "BOW, an engine: friction and breath (staged: not timed on the b
 if(DBOY_BOW)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_BOW=1)
 endif()
+# RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2), and SWITCHYARD, the world that gives one (#1612)
+option(DBOY_RIDE "SWITCHYARD, a World: lanes ride its trams, two bars' beats in another order (staged: not timed on the board, docs/board_checks/ride.md)" OFF)
+target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
 include(${CMAKE_CURRENT_SOURCE_DIR}/staged.cmake)
-if(STAGED_INCLUDE)   # its Starter, FERRY REEL
+if(STAGED_INCLUDE)   # their Starters
     target_include_directories(dboy_cathode.elf BEFORE PRIVATE ${STAGED_INCLUDE})
 endif()
 
 # A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's (staged: not timed on the board, not tried on people yet)" OFF)
+option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNOCK}>)
 
 
 # Things a player finds by trying what the instrument can do (app/Finds.h).
-option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the third face of INFO (staged)" OFF)
+option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the last face of INFO" ON)
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
 
-# RIDE: a lane reads its own steps in the order a world gives (worlds/World.h `ride`, C2). The groundwork for SWITCHYARD: no world gives an order yet.
-option(DBOY_RIDE "RIDE: a lane reads its steps in a world's order (staged: no world rides yet, and its cost is not measured on the board)" OFF)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_RIDE=$<BOOL:${DBOY_RIDE}>)
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
-# Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13), and with DBOY_PACKED_SOUND part of the sound's. PACKED_BYTES is one MPU region, less the
+# Also the code that only the main loop runs, run from there (K10 and K12 passed; DBOY_PACKED_PANEL adds more: K13). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is one MPU region, less the
 # eighths at its start that the heap keeps (memory/Mpu.cpp): 896 KB of 1 MB; the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 option(DBOY_PACKED_PANEL "Pack the lamps and the rest of the panel's helpers too" ON)
-option(DBOY_PACKED_SOUND "Pack the sound code that songs seldom wait for too, and run it from SDRAM (waits for a card)" OFF)
 set(PACKED_BYTES 917504)   # how much of it is used: docs/PERFORMANCE.md
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld)
 if(DBOY_PACKED_PANEL)
     list(APPEND _packed ${PLAT}/packed_panel.ld)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_PANEL=1)
 endif()
-set(_sound "")
-if(DBOY_PACKED_SOUND)
-    set(_sound ${PLAT}/packed_sound.ld)
-endif()
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed} ${_sound})
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
 # Its files are linked last. The linker keeps an inline function in the first object that has it, so one that code outside the list
 # uses too, an interrupt's above all, stays in flash with that code. A file listed by function keeps
 # its place: its inline functions stay in flash with the rest of it. (That is GNU ld with COMDAT groups; LTO would keep no such order.)
 get_target_property(_all dboy_cathode.elf SOURCES)
 set(_choice "")
-set(_choice_sound "")
-foreach(_p ${_packed} ${_sound})
+foreach(_p ${_packed})
     file(READ ${_p} _text)
-    if(_p IN_LIST _sound)
-        string(APPEND _choice_sound "${_text}")
-    else()
-        string(APPEND _choice "${_text}")
-    endif()
+    string(APPEND _choice "${_text}")
     file(STRINGS ${_p} _lines REGEX "^ *\\*/(dsp/)?src/.*\\(\\.text ")
     foreach(_l ${_lines})
         string(REGEX REPLACE "^ *\\*/((dsp/)?src/[^(]*)\\(.*" "\\1" _g "${_l}")
@@ -332,7 +319,6 @@ foreach(_p ${_packed} ${_sound})
     endforeach()
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
-file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_sound_choice.ld CONTENT "${_choice_sound}" @ONLY)   # (empty without DBOY_PACKED_SOUND; tools/board_cost.py reads it too)
 list(REMOVE_ITEM _all ${_last})
 set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -372,13 +358,9 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPE
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set(_itcm ${PLAT})
-if(DBOY_SMALL_SOUND)
-    set(_itcm ${PLAT}/small_sound)   # (tools/gen_itcm.py list_of() looks for it there too)
-endif()
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${_itcm}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/packed_sound_choice.ld")
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
-    -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${_itcm} -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
+    -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD

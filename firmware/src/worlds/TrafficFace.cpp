@@ -77,7 +77,9 @@ constexpr int kCarCols = sizeof(kCarCol) / sizeof(kCarCol[0]);
 constexpr int kCarW = 42, kCarH = 27;   // a car on screen
 constexpr int kMouth = 54;              // the tunnel's arch over the road at either end: no sheep there
 constexpr int kAbreast = 14;            // how far either side of the stitches the two files drive
-constexpr int kRangTicks = 14;          // how long a car, its line and its flag stay lit after a pass
+constexpr int kRangTicks = 14;          // how long a line and its flag stay lit after a pass
+constexpr int kWornTicks = 36;          // how long the car wears the light on from there: long enough for the eye to find it
+constexpr int kGlow = 3;                // how wide that light starts, art px; it draws in to one before it ends
 constexpr int kChimeArcs = 2;   // dotted arcs a waving flag rings
 constexpr uint32_t kCream = 0xf2e6ca, kInk = 0x1c1816, kGlass = 0x2a3040, kNoLane = 0x9a9484;   // kNoLane: a flag no lane hears
 
@@ -128,16 +130,17 @@ constexpr Part kCar[] = {
     {27, 6, 6, 15, kGlassInk, 255, 0, 0}, {9, 6, 3, 15, kGlassInk, 255, 0, 0},
     {39, 6, 3, 3, kHead, 255, 0, 0}, {39, 18, 3, 3, kHead, 255, 0, 0}, {0, 6, 3, 4, kTail, 255, 0, 0}, {0, 17, 3, 4, kTail, 255, 0, 0},
 };
-// Its nose at x, its middle at y, on the pixel and not the art pixel: a glide snapped to 3 px stutters. `rang`: the colour it lights in, or 0.
-void car(gfx::Canvas& c, int x, int y, int dir, uint32_t col, bool braking, uint32_t rang) {
+// Its nose at x, its middle at y, on the pixel and not the art pixel: a glide snapped to 3 px stutters. `rang`: the colour it lights in, or 0,
+// `glow` px wide.
+void car(gfx::Canvas& c, int x, int y, int dir, uint32_t col, bool braking, uint32_t rang, int glow) {
     const int left = dir > 0 ? x - kCarW : x, top = y - kCarH / 2;
-    if (rang) c.fill(left - 6, top - 3, kCarW + 12, kCarH + 6, rang, 255, 6);   // the lane's colour round the car that played it
+    if (rang) c.fill(left - glow, top + 3 - glow, kCarW + 2 * glow, kCarH - 6 + 2 * glow, rang, 255, glow);   // the lane's colour round the car that played it
     const uint32_t pal[] = {0x1a1a14, kInk, rang ? 0xffffffu : kCream, col, 0xffffff, 0x000000, kGlass, 0xfff0c0, braking ? 0xff4030u : 0x7a2a22u};
     sprite(c, left, top, dir, kCarW, kCar, sizeof kCar / sizeof kCar[0], pal);
     if (braking) c.fill(dir > 0 ? left - 6 : left + kCarW, top + 6, 6, kCarH - 12, 0xff3020, 130);   // the brake lights' glow
 }
 
-// The line across the road at pole p, in the flag's colour; solid and bright while the car that crossed it sounds.
+// The line across the road at pole p, in the flag's colour; solid and bright as a car crosses it and sounds.
 void line(gfx::Canvas& c, int p, uint32_t col, bool rang) {
     int x, y, dir;
     spot(kPoleS[p], x, y, dir);
@@ -254,13 +257,15 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     sign(c, limit(in.knobs[kLimit]));
     if (in.pets) herd(c, *in.pets);
     uint32_t rang[kMaxCars] = {};
+    uint8_t glows[kMaxCars] = {};
     for (int j = 0; j < flags; ++j) {
         const uint32_t col = in.lane[j] ? in.lane[j] : kNoLane;
-        const bool lit = in.lane[j] && s.wave[j] < kRangTicks;
-        line(c, poleOf(j, flags), col, lit);
-        flag(c, poleOf(j, flags), col, lit);
-        const int who = lit ? lastPast(s, n, L, flagCell(j, flags, L), u) : -1;
-        if (who >= 0) rang[who] = col;
+        const bool passed = in.lane[j] && s.wave[j] < kRangTicks, heard = in.lane[j] && in.lane[j] == in.part[j];   // Energy holds a pass back: the flag waves, no more
+        const int glow = heard && s.wave[j] < kWornTicks ? A::kPx * (1 + kGlow * (kWornTicks - 1 - s.wave[j]) / kWornTicks) : 0;
+        line(c, poleOf(j, flags), col, passed && heard);
+        flag(c, poleOf(j, flags), col, passed);
+        const int who = glow ? lastPast(s, n, L, flagCell(j, flags, L), u) : -1;
+        if (who >= 0 && glow > glows[who]) { rang[who] = col; glows[who] = (uint8_t)glow; }   // two flags in quick succession: the later one's
     }
     c.pushClip(kRx0 - 6, 0, kStraight + 12, gfx::kHeight);   // into the tunnel mouths
     for (int i = 0; i < n; ++i) {
@@ -269,11 +274,11 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         spot(at, x, y, dir);
         const int len = (at - ringOf(noseOf(s, i, L, u - A::kSmearTicks), L, flags) + kRing) % kRing;
         A::smear(c, x - dir * (kCarW - 3), y + file, dir, len, 15, kCarCol[i % kCarCols]);   // LIMIT's speed, seen
-        car(c, x, y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i]);
+        car(c, x, y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);
         const int past = at % kStraight;   // its nose is out of one tunnel and its tail still going into the other
         if (past < kCarW + 12) {
             spot((at - past + kRing - 1) % kRing, x, y, dir);
-            car(c, x + dir * (past + 1), y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i]);
+            car(c, x + dir * (past + 1), y + file, dir, kCarCol[i % kCarCols], stopped(s.vel[i]), rang[i], glows[i]);
         }
     }
     if (s.sheepAge >= 1 && s.sheepAge < kSheepSteps) {

@@ -8,6 +8,9 @@ namespace app {
 static constexpr int kHopsMax = 8192;     // a hop is 5 ms, longer for a sample past 40 s
 static constexpr int kCandidates = 128;
 static constexpr int kLookBack = 6;       // hops: 30 ms
+static constexpr int kEars = 2;           // what a hop is measured by: how much the wave moves, and how loud its low end is
+static constexpr float kLowHz = 200.0f;   // under this a kick is heard that a ringing hat hides
+static constexpr float kLowShare = 0.6f;  // how much a rise down there counts: it swells and rings where an attack jumps
 static constexpr int kLeadInUnder = 50;     // quieter than the loudest by this, 34 dB, it is the room before the sound
 static float* gOnset = nullptr;           // slicerInit (the SDRAM heap on the board)
 
@@ -76,24 +79,33 @@ int detectSlices(const int16_t* d, uint32_t n, uint32_t rate, int sens, int grid
     if (n / hop >= kHopsMax) hop = n / (kHopsMax - 1) + 1;
     const int hops = (int)(n / hop);
     if (hops < 8) return 1;
-    // how much the wave moves in each hop (the difference weighs the top end, where an attack shows), on a log scale, then its rise over the last hops
+    // how much the wave moves in each hop (the difference weighs the top end, where an attack shows), and beside it how loud its low end is, for a kick under a
+    // hat. Both on a log scale, then the larger rise over the last hops
     float* e = gOnset;
-    for (int h = 0; h < hops; ++h) {
-        float sum = 0.0f;
-        const uint32_t a = (uint32_t)h * hop, b = a + hop;
-        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) { const float v = (float)(d[i] - d[i - 1]); sum += v * v; }
-        e[h] = logf(1.0f + sum / (float)hop);
-    }
+    const float slow = 6.2832f * kLowHz / (float)rate;
+    float once = 0.0f, low = 0.0f;   // (two gentle filters, one after the other)
     // Against the loudest of the hops before the last: an attack is split over two hops, and a low note's period is longer than a hop, so a low note peaks hop after
     // hop. It takes more than one period's look back not to cut on every cycle
-    float back[kLookBack + 2] = {};
+    float back[kEars][kLookBack + 2] = {};
     for (int h = 0; h < hops; ++h) {
-        const float now = e[h];
-        float ref = 0.0f;
-        for (int k = 2; k < kLookBack + 2; ++k) if (back[k] > ref) ref = back[k];
-        for (int k = kLookBack + 1; k > 0; --k) back[k] = back[k - 1];
-        back[1] = now;
-        e[h] = now > ref ? now - ref : 0.0f;
+        float sum[kEars] = {};
+        const uint32_t a = (uint32_t)h * hop, b = a + hop;
+        for (uint32_t i = a > 0 ? a : 1; i < b; ++i) {
+            const float v = (float)(d[i] - d[i - 1]);
+            sum[0] += v * v;
+            once += slow * ((float)d[i] - once);
+            low += slow * (once - low);
+            sum[1] += low * low;
+        }
+        e[h] = 0.0f;
+        for (int w = 0; w < kEars; ++w) {
+            const float now = logf(1.0f + sum[w] / (float)hop) * (w ? kLowShare : 1.0f);
+            float ref = 0.0f;
+            for (int k = 2; k < kLookBack + 2; ++k) if (back[w][k] > ref) ref = back[w][k];
+            for (int k = kLookBack + 1; k > 0; --k) back[w][k] = back[w][k - 1];
+            back[w][1] = now;
+            if (now - ref > e[h]) e[h] = now - ref;
+        }
     }
     // a peak of that rise, well over what is around it. A quiet SENS asks for a big jump
     const float sq = 1.0f - (float)(sens < 0 ? 0 : sens > 127 ? 127 : sens) / 127.0f;

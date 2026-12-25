@@ -1,6 +1,6 @@
 # A quick tap during a load or a save (#1626)
 
-**Waits for:** K14
+**Waits for:** #1206 (by hand; holds nothing)
 
 **Check:** By hand, song stopped: load a large song from PROJECTS and, while it loads, tap one drum key quickly about ten times, at different moments; the same while a song is being saved. Then, with nothing loading, tap ten keys as fast as you can and hold one for a second
 

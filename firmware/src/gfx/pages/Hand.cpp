@@ -99,8 +99,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
     static constexpr const char* kSlotName[] = {"WHEN", "WHAT", "WHERE"};
     static_assert(sizeof(kSlotName) / sizeof(kSlotName[0]) == kTableSlots, "a name per table slot");
     constexpr int kUnder = kCapTopY + kCapH + 2;
-    cv.fill(0, kUnder, kWidth, kTop - 6 - kUnder, kScreenBg);   // (the page's own name goes with it)
-    cv.fill(0, kTop - 6, kWidth, kPillY - kTop, kScreenBg, 235);
+    coverWithShore(cv, kUnder, kPillY - 6);   // (the page's own name goes with it)
     const int sx0 = (kWidth - kTableSlots * kBigW - (kTableSlots - 1) * kBigGap) / 2;
     for (int s = 0; s < kTableSlots; ++s) {
         const uint16_t comes = f.wait.card[s];

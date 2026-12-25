@@ -20,7 +20,8 @@ struct __attribute__((packed)) StarterLane {
     int16_t level;        // COLOUR LEVEL when it starts a song, 0.1 dB: the Starter's mix (the sound's trim is only its role's loudness)
     int16_t bare;         // ... on its factory kit, when it names a card kit the card does not have (StarterDef::cardKit)
     int8_t pan;           // where it stands on the card's kit, -100..100: a kit leaves PAN to the player, and a song has a stage
-    uint8_t source, world, channel, combine;   // Source; a world source's slot, channel and Combine
+    uint8_t source, world, channel, combine;   // Source; a world source's slot, channel and Combine. No world: EUCLID's hits and rotation, the lane FOLLOW
+                          // follows, a phrase's ROTATE and (combine) RATE, or a chord's STRUM; combine is then the lane's ARP: mode, rate << 3, octaves - 1 << 6
     uint8_t len, root, gate, pitch;            // steps, MIDI root, gate in 32nds of a step, app::Follow
     int8_t base;
     uint8_t range;
@@ -33,7 +34,7 @@ struct __attribute__((packed)) StarterLane {
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;
     uint16_t phrase;      // the factory phrase it plays (app/FactoryPhrases.h id, SOURCE = PHRASE), 0 none
-    uint8_t rate;         // PhraseRate its own steps play at (SOURCE's RATE)
+    uint8_t rate;         // PhraseRate its own steps play at (SOURCE's RATE), and over its bits the slot it rides, as LaneHead::rates has them
 };
 
 struct StarterWorld {

@@ -75,7 +75,7 @@ How a page is drawn, what it may cost, and how to try it before it is flashed. W
   first recording and moves only the edge (`Canvas::hold`).
 - **The LCD pixel stream is a golden**: a host build of `Lcd` against a fake bus records
   `(window, pixels)`; a display-path change that alters it is a behaviour change.
-- A changed screen is a deliberate pixel change: regenerate, add a file in `docs/manifest/`,
+- A changed screen is a deliberate pixel change: regenerate, say why in the pull request,
   review the PGM diff (`verify-and-ship`).
 - A new or changed knob shows up in `docs/CONTROLS.md` (`ctest -R controls`); a blank or unexplained greyed knob
   fails unless already listed (`tests/app/golden/controls_blank.txt`, which only shrinks).

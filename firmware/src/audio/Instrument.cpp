@@ -614,7 +614,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (!makeHit(smp, nullptr, 0, sm ? 0 : pitch, (float)vel, *lib_, sr_, hit, pj_->key)) return;
         if (sm) {
             const int k = ((pitch % sm->count) + sm->count) % sm->count;
-            if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, false, bpm(), r.lane)) return;
+            if ((sm->s[k].flags & SLICE_MUTED) || !applySlice(hit, smp, *sm, k, 0, bpm(), r.lane)) return;
             tp_->hitSlice[r.lane] = (uint8_t)k;
         } else {
             loopHit(r.lane, smp, hit);
@@ -1243,7 +1243,11 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
         bool played = makeHit(ln, locks, nLocks, pitch, ns.vel01 * 127.0f, *lib_, sr_, hit, pj_->key);
         if (played && ns.slice >= 0) {   // (the table may have changed since the note was queued: then nothing, not the whole sample)
             const SliceMap* sm = findSlices(*pj_, (int)(hit.smp - lib_->items));
-            played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev != 0, bpm(), ns.lane);
+#if DBOY_RIDE
+            played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev, bpm(), ns.lane, ns.sliceAt);
+#else
+            played = sm && applySlice(hit, ln, *sm, ns.slice, ns.sliceRev, bpm(), ns.lane);
+#endif
             tp_->hitSlice[ns.lane] = (uint8_t)(ns.slice | (hit.reverse ? 0x80 : 0));
         } else if (played) {
             loopHit(ns.lane, ln, hit);

@@ -103,9 +103,9 @@ def cast():
     p.m(p.ell(x + 5, y + 13, 5.4, 4), STEEL); p.m(p.ell(x + 4, y + 12, 4, 2.4), STEELL); p.rect(x + 4, y + 17, x + 6, y + 20, STEELL)
     a = p.a[80:110, :52]; ys, xs = np.nonzero(a); FIG['arm'] = (int(xs.min()), int(ys.min()) + 80, int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1))
     for k in range(2):
-        s = pets.Pose(96, 44); paw(s, k == 1); light, pets.LIGHT = pets.LIGHT, {}; FIG['paw%d' % k] = tuple(int(v) for v in pets.stamp(p, s, 60 + 100 * k, 90, C)); pets.LIGHT = light
-    s = pets.Pose(96, 44); s.limb([(117, 40, 17), (73, 28, 14.5), (35, 17, 11), (14, 13, 11)], 'k'); light, pets.LIGHT = pets.LIGHT, {}      # the shade under it
-    FIG['shade'] = tuple(int(v) for v in pets.stamp(p, s, 60, 136, dict(k=LANE))); pets.LIGHT = light
+        s = pets.Pose(96, 44); paw(s, k == 1); s.lit = False; FIG['paw%d' % k] = tuple(int(v) for v in pets.stamp(p, s, 60 + 100 * k, 90, C))
+    s = pets.Pose(96, 44); s.limb([(117, 40, 17), (73, 28, 14.5), (35, 17, 11), (14, 13, 11)], 'k'); s.lit = False      # the shade under it
+    FIG['shade'] = tuple(int(v) for v in pets.stamp(p, s, 60, 136, dict(k=LANE)))
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4)); c = cast(); c.save(sys.argv[2]); [print(n, *v) for n, v in FIG.items()]

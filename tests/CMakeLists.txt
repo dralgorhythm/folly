@@ -7,12 +7,13 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Release)
 endif()
 
-# Fused multiply-add, as the target (Cortex-M7 VFMA) and Apple Silicon (where the goldens began) both contract a*b+c. Baseline x86-64 has no FMA, so
-# there the same source rounds differently: 4 waveform pixels on osc1/osc-bank and the fast-tan error past its limit (#61). Every x86-64 CPU a
-# runner or a laptop has had since 2013 does FMA.
+# One rounding for every host program: a*b+c is a multiply and then an add, as in the browser, so no inlining changes a result and the exact
+# sound goldens hold on the build every test shares. The board fuses the two (Cortex-M7 VFMA): audio_golden_fused holds that to the same goldens.
+# -mfma: the code that asks for a fused step by name has one, as on the board.
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
     add_compile_options(-mfma)
 endif()
+add_compile_options(-ffp-contract=off)
 
 # A function and a table a section each, so that a program can be linked without what it cannot reach (card_kit and preset_lab, below)
 add_compile_options(-ffunction-sections -fdata-sections)
@@ -53,14 +54,21 @@ option(DBOY_BOW "BOW, its presets and its Starter in every host program, as a fi
 if(DBOY_BOW)
     add_compile_definitions(DBOY_BOW=1)
 endif()
+option(DBOY_RIDE "SWITCHYARD and its Starter in every host program, as a firmware with the option has them (as for DBOY_BOW)" OFF)
+if(DBOY_RIDE)
+    add_compile_definitions(DBOY_RIDE=1)
+endif()
 include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/staged.cmake)
 if(STAGED_INCLUDE)
     include_directories(BEFORE ${STAGED_INCLUDE})
 endif()
-staged_tables(BOW_INCLUDE ${CMAKE_BINARY_DIR}/staged_bow bow)   # for the tests that always build with DBOY_BOW
+# for the tests that always build with DBOY_BOW, with DBOY_RIDE, with both
+staged_tables(BOW_INCLUDE ${CMAKE_BINARY_DIR}/staged_bow bow)
+staged_tables(RIDE_INCLUDE ${CMAKE_BINARY_DIR}/staged_ride ride)
+staged_tables(SETS_INCLUDE ${CMAKE_BINARY_DIR}/staged_sets bow ride)
 add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
-    DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/royksopp:${CMAKE_CURRENT_SOURCE_DIR}/../content/delerium:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
+    DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/downtempo:${CMAKE_CURRENT_SOURCE_DIR}/../content/ambient:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
 add_executable(midi_test midi/test_midi.cpp)
 target_include_directories(midi_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 find_package(Threads REQUIRED)
@@ -267,7 +275,6 @@ add_test(NAME chord_keys COMMAND chord_keys_test)
 # The knock (app/Knock.h), a staged option: it waits, and answers what was played back
 add_executable(knock_test app/test_knock.cpp ../firmware/src/app/Knock.cpp)
 target_include_directories(knock_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(knock_test PRIVATE DBOY_KNOCK=1)
 target_compile_options(knock_test PRIVATE -Wall -Wextra)
 add_test(NAME knock COMMAND knock_test)
 # Phrases from Standard MIDI Files (F05 #311, app/MidiPhrase.*) and their fuzzer (tests/fuzz/fuzz_midi.cpp, under ASan and UBSan).
@@ -315,7 +322,7 @@ add_test(NAME screens_golden COMMAND screens_golden_test)
 add_executable(knock_page_test app/test_knock_page.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(knock_page_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(knock_page_test)
-target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
+target_compile_definitions(knock_page_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(knock_page_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_page COMMAND knock_page_test)
 
@@ -323,7 +330,7 @@ add_test(NAME knock_page COMMAND knock_page_test)
 add_executable(porch_test app/test_porch.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(porch_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(porch_test)
-target_compile_definitions(porch_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
+target_compile_definitions(porch_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(porch_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME porch COMMAND porch_test)
 
@@ -354,7 +361,7 @@ add_test(NAME first_time COMMAND first_time_test)
 add_executable(finds_test app/test_finds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(finds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(finds_test)
-target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_KNOCK=1 DBOY_FINDS=1)
+target_compile_definitions(finds_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(finds_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME finds COMMAND finds_test)
 
@@ -399,6 +406,7 @@ add_test(NAME song_keeps COMMAND song_keeps_test)
 
 # RIDE, staged (DBOY_RIDE): a lane reads its steps in a world's order (C2 `ride`; tests/app/test_ride.cpp brings the world)
 add_executable(ride_test app/test_ride.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(ride_test BEFORE PRIVATE ${RIDE_INCLUDE})
 target_include_directories(ride_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(ride_test)
 target_compile_definitions(ride_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_RIDE=1)
@@ -406,6 +414,7 @@ target_compile_options(ride_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME ride COMMAND ride_test)
 # ... and SWITCHYARD, the World they ride, on its page
 add_executable(yard_test app/test_yard.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(yard_test BEFORE PRIVATE ${RIDE_INCLUDE})
 target_include_directories(yard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(yard_test)
 target_compile_definitions(yard_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_RIDE=1)
@@ -496,8 +505,9 @@ add_executable(screen_budget_house_test app/test_screen_budget.cpp board/FakeLcd
     $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_keys_test app/test_house_keys.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+add_executable(house_hands_test app/test_house_hands.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_edits_test app/test_house_edits.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-foreach(_t screen_budget_house house house_keys house_edits)
+foreach(_t screen_budget_house house house_keys house_hands house_edits)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)
     target_compile_definitions(${_t}_test PRIVATE $<$<STREQUAL:${_t},screen_budget_house>:DBOY_LCD_FAKE_BUS=1> $<$<STREQUAL:${_t},screen_budget_house>:BUDGET_HOUSE=1> DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
@@ -626,10 +636,17 @@ add_test(NAME demo_drums COMMAND demo_drums_test)
 # the knock (DBOY_KNOCK) is heard across the water in every Starter, on a small speaker too
 add_executable(knock_level_test app/test_knock_level.cpp ${_render_srcs})
 target_include_directories(knock_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-target_compile_definitions(knock_level_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1)
 target_link_libraries(knock_level_test PRIVATE fw_dsp)
 target_compile_options(knock_level_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME knock_level COMMAND knock_level_test)
+# RIDE, staged (DBOY_RIDE): a whole break that rides SWITCHYARD, as it is heard
+add_executable(ride_break_test app/test_ride_break.cpp ${_render_srcs})
+target_include_directories(ride_break_test BEFORE PRIVATE ${RIDE_INCLUDE})
+target_include_directories(ride_break_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_definitions(ride_break_test PRIVATE DBOY_RIDE=1)
+target_link_libraries(ride_break_test PRIVATE fw_dsp)
+target_compile_options(ride_break_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME ride_break COMMAND ride_break_test)
 # Songs saved by the builds that have been on a card open and sound the same (O2).
 add_executable(old_songs_test app/test_old_songs.cpp ${_render_srcs})
 target_include_directories(old_songs_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
@@ -652,7 +669,7 @@ target_compile_options(kit_card PRIVATE -Wall -Wextra -Wno-unused-parameter)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(_repo ${CMAKE_CURRENT_SOURCE_DIR}/..)
 set(_card_python ${Python3_EXECUTABLE})
-if(DEFINED ENV{SLICES})   # one slice of the build (tools/ccache_slice.sh) links nothing, so there is no tool here to run
+if(DEFINED ENV{COMPILE_ONLY})   # warm.yml links nothing, so there is no tool here to run
   set(_card_python true)
 endif()
 file(GLOB _pack_tags CONFIGURE_DEPENDS ${_repo}/content/packs/*/Sample/*/TAGS.TXT)
@@ -688,6 +705,7 @@ add_executable(fastmath_check lean/fastmath_check.cpp)
 target_include_directories(fastmath_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(fastmath_check PRIVATE fw_dsp)
 target_compile_options(fastmath_check PRIVATE -Wall -Wextra)
+set_property(SOURCE lean/fastmath_check.cpp APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=fast)   # its limits are the board's: a*b+c in one rounding
 add_test(NAME lean_fastmath COMMAND fastmath_check)
 
 include(ref/ref.cmake)   # the CATHODE reference for the translator (host only)
@@ -765,39 +783,34 @@ target_compile_options(web_state PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 
 # The audio render goldens (tests/audio/test_audio_golden.cpp): the factory projects, the sampler, each effect, library presets through the
-# lean voice, in the firmware's audio configuration. Two builds of the same scenes:
-#   audio_golden     the DSP, lean and fx sources built again with -ffp-contract=off, so no inlining context can change the arithmetic:
-#                    gated bit for bit (tests/audio/golden). A behaviour-preserving change leaves it identical. Host x86-64 and one glibc only.
-#   audio_golden_fw  the production flags (contraction on, as the board): a 60 dB sanity gate that prints every scene that moved
-#                    (tests/audio/golden/fw).
-# Only these targets get -ffp-contract=off: the screen goldens and the fastmath limits assume FMA contraction. DBOY_UPDATE_GOLDEN=1 rewrites
-# the goldens (and needs a file in docs/manifest/).
+# lean voice, in the firmware's audio configuration, bit for bit. A change that keeps behaviour leaves them identical. Host x86-64 and one glibc
+# only. DBOY_UPDATE_GOLDEN=1 rewrites them (and needs its reason in the pull request).
 set(AUDIO_GOLDEN_SRCS audio/test_audio_golden.cpp ${_engine_srcs} ${FW_MODEL_SRCS} ${FW_ENGINES}
     ../firmware/src/app/Sequencer.cpp ../firmware/src/app/SequencerRide.cpp ../firmware/src/app/Harmony.cpp ../firmware/src/app/WorldSlots.cpp ../firmware/src/app/MidiExport.cpp ../firmware/src/app/Slicer.cpp ../firmware/src/app/Looper.cpp ../firmware/src/app/ProjectFile.cpp ../firmware/src/app/MidiMap.cpp
     ../firmware/src/audio/Sampler.cpp ../firmware/src/audio/Instrument.cpp ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp
     ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp)
-add_library(fw_dsp_exact STATIC ${FW_DSP_SRCS})
-target_link_libraries(fw_dsp_exact PUBLIC fw_dsp_config)
-target_compile_options(fw_dsp_exact PRIVATE -ffp-contract=off)
-foreach(_g audio_golden audio_golden_fw)
-    add_executable(${_g}_test ${AUDIO_GOLDEN_SRCS})
-    target_include_directories(${_g}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
-    target_compile_options(${_g}_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-    add_test(NAME ${_g} COMMAND ${_g}_test)
-endforeach()
+add_executable(audio_golden_test ${AUDIO_GOLDEN_SRCS})
+target_include_directories(audio_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(audio_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_compile_definitions(audio_golden_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden" DBOY_AUDIO_GOLDEN_TOL="exact")
-target_compile_options(audio_golden_test PRIVATE -ffp-contract=off)
-target_link_libraries(audio_golden_test PRIVATE fw_dsp_exact)
-target_compile_definitions(audio_golden_fw_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden/fw" DBOY_AUDIO_GOLDEN_TOL="60")
-target_link_libraries(audio_golden_fw_test PRIVATE fw_dsp)
-# The exact tier for engines and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2): the engine sources built again with -ffp-contract=off
-# and -O2 whatever the build type, hashed bit for bit (tests/engines/golden/exact.txt). Host x86-64 and one g++/glibc only, as audio_golden;
-# the toleranced WAV goldens (engines_test_drum) stay the cross-target gate.
+target_link_libraries(audio_golden_test PRIVATE fw_dsp)
+add_test(NAME audio_golden COMMAND audio_golden_test)
+# The same scenes rounded as the board rounds them, against the same goldens at 60 dB
+add_library(fw_dsp_fused STATIC ${FW_DSP_SRCS})
+target_link_libraries(fw_dsp_fused PUBLIC fw_dsp_config)
+target_compile_options(fw_dsp_fused PRIVATE -ffp-contract=fast)
+add_executable(audio_golden_fused_test ${AUDIO_GOLDEN_SRCS})
+target_include_directories(audio_golden_fused_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_compile_options(audio_golden_fused_test PRIVATE -ffp-contract=fast -Wall -Wextra -Wno-unused-parameter)
+target_compile_definitions(audio_golden_fused_test PRIVATE DBOY_AUDIO_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/audio/golden" DBOY_AUDIO_GOLDEN_TOL="exact" DBOY_AUDIO_GOLDEN_FUSED=60.0)
+target_link_libraries(audio_golden_fused_test PRIVATE fw_dsp_fused)
+add_test(NAME audio_golden_fused COMMAND audio_golden_fused_test)
+# The same for each engine and COLOUR (tests/engines/exact_engines.cpp, audit A1-F2; tests/engines/golden/exact.txt). The toleranced WAV goldens
+# (engines_test_drum) stay the cross-target gate, and a staged engine's only one until it is on.
 add_executable(engine_exact_test engines/exact_engines.cpp ../firmware/src/app/SampleLib.cpp ${_engine_srcs})
 target_include_directories(engine_exact_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/engines ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_options(engine_exact_test PRIVATE -O2 -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(engine_exact_test PRIVATE DBOY_BOW=1)   # the staged engine too
-target_link_libraries(engine_exact_test PRIVATE fw_dsp_exact)
+target_compile_options(engine_exact_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(engine_exact_test PRIVATE fw_dsp)
 add_test(NAME engine_exact COMMAND engine_exact_test)
 # The factory presets' bench (C08 #336): tools/engine_presets.py reads the engines through it (dump) and renders its lints with it. Not a test.
 add_executable(preset_lab engines/preset_lab.cpp ../firmware/src/app/SampleLib.cpp ../firmware/src/audio/WaveBanks.cpp ${_engine_srcs})
@@ -830,7 +843,7 @@ add_test(NAME engine_lanes COMMAND engine_lanes_test)
 include(kernels.cmake)   # firmware/src/core, worlds, engines: one test per tests/<folder>/test_*.cpp, also built for WASM
 # The append-only id check (tests/core/check_ids.py): its rules on built-in cases, then every committed id list held to main's.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-# CI's docs rule (tools/ci_changes.py): the ledger and manifest count as host inputs, other docs don't.
+# CI's docs rule (tools/ci_changes.py): the ledger and the manual count as host inputs, other docs don't.
 add_test(NAME ci_changes_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/ci_changes.py --self-test)
 add_test(NAME core_id_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/core/check_ids.py --self-test)
 add_test(NAME bake_backdrop_rules COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/bake_backdrop.py --self-test)
@@ -889,8 +902,8 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K14 plays
-target_include_directories(session_views_test BEFORE PRIVATE ${BOW_INCLUDE})
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BAD_LINE=1 DBOY_ICE=1 DBOY_COMB=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K15 plays
+target_include_directories(session_views_test BEFORE PRIVATE ${SETS_INCLUDE})
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
@@ -1296,7 +1309,13 @@ endfunction()
 if(NOT DBOY_NO_SHARE)   # -DDBOY_NO_SHARE=ON: every target compiles its own copy (the baseline the identity proof compares with)
     share_firmware_objects()
 endif()
-# Every program a plain build makes, for tools/test_part.py (CI builds and tests in two parts)
+# Every program a plain build makes, for tools/test_part.py (CI builds and tests in two parts), and "staged" after one that turns on an option the
+# firmware still calls "(staged": it compiles its own copy of what sees the option. The kernels' tests (kernels.cmake) are small enough not to count.
+file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/CMakeLists.txt _options REGEX "^option\\(DBOY_[A-Z0-9_]+ .*\\(staged.* OFF\\)")
+list(TRANSFORM _options REPLACE "^option\\((DBOY_[A-Z0-9_]+) .*" "\\1=1")
+get_property(_every DIRECTORY PROPERTY COMPILE_DEFINITIONS)   # -DDBOY_BOW=ON: then all of them have it
+list(REMOVE_ITEM _options ${_every} "")
+list(JOIN _options "|" _options)
 get_property(_programs DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 get_property(_play DIRECTORY play PROPERTY BUILDSYSTEM_TARGETS)
 set(_out "")
@@ -1304,6 +1323,10 @@ foreach(_t ${_programs} ${_play})
     get_target_property(_type ${_t} TYPE)
     get_target_property(_off ${_t} EXCLUDE_FROM_ALL)
     if(_type STREQUAL "EXECUTABLE" AND NOT _off)
+        get_target_property(_defs ${_t} COMPILE_DEFINITIONS)
+        if(NOT _t MATCHES "^(core|worlds|engines)_test_" AND "${_defs}" MATCHES "(^|;)(${_options})(;|$)")
+            string(APPEND _t " staged")
+        endif()
         string(APPEND _out "${_t}\n")
     endif()
 endforeach()

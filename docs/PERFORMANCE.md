@@ -7,7 +7,7 @@ fast code in the `embedded-perf` skill.
 ## In short
 
 - **Processor:** the dearest songs take about half of it on average, and on card K12 their worst block took 75 to 97%. A block may
-  now borrow from the next, so the average limits what fits, except that the load control still thins the sound when one block reaches 90%.
+  now borrow from the next, so the average limits what fits, and the load control thins the sound by the average too.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** under 1 KB over its floor, so whatever adds code must bring its own room. A build for a card has only 2 KB free.
 - **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
@@ -65,8 +65,8 @@ samples' 15,360 KB.
 The songs are their first 4.4 seconds, on the kits and samples of a full card. Played for 20 seconds, the seven of K12's comparison below moved by at most half a point on the mean and
 eight on the dearest block, but the demo, which starts nearly empty, goes from 16 to 20% and from 36 to 46 in half a minute.
 
-*Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. Today less fits unnoticed: until `DBOY_AHEAD_LOAD` is on, the
-load control acts when one block reaches 90%, so take the dearest block from 90 as well, and the smaller of the two is the room. The last columns are the shares of the mean.
+*Could be added* is what would fit in every block before one is late or the sound takes 75% of the processor. The load control judges by the
+same two (`audio/AheadLoad.h`). The last columns are the shares of the mean.
 
 ## Where the processor's time goes
 
@@ -92,8 +92,8 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 - **`late_blocks` is what a player hears.** It must be 0. `overruns` alone means a block took longer than its own time and borrowed from the next.
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
-- The load control still acts on the old lines, in time or not: at 85% on average it takes something away, at 90% in one block it acts at once
-  (`cost/Governor.h`). `DBOY_AHEAD_LOAD` lets it use the spare block: no late block on K12, but one stretch over its limit, so it is off and waits for the next card (#1610).
+- The load control uses the spare block (`DBOY_AHEAD_LOAD`, ON since #1680; `audio/AheadLoad.h`): one dear block costs no effect. It takes something away when blocks run near to being late,
+  or when the sound takes 75% of the processor over a fifth of a second, and gives it back at 65%. No late block on K12. Playing it by hand is owed on K15.
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
@@ -160,30 +160,30 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 ## Flash: what the free part is for
 
 What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
-On 2026-12-23 about 16 KB lay above it, meant for building in the 446 sounds that need no sample (#1550, 16.7 KB packed). That room has been spent since, on songs and
-faster code, so those sounds stay on the card until something makes new room. There is
+A session's code and tables take 14.6 KB, also with every place and sound of card K14 in (counted), so 16 KB is the lowest floor that keeps its promise; the 2 KB above that are for
+more runs. There is
 one copy of nearly everything (256 B of identical functions, counted), and the built-in songs, kits and texts are only 28 KB packed, so neither is a way out. What is left
 costs load. Bytes are counted, load is modelled over the 33 songs of `tools/board_cost.py`, in points of a block; *cold* is the same with an empty instruction cache at every
 block (`--cold`), and the board lies between the two (1be0264c; the last row fa6d2847; the first counts the constants behind the code as read from SDRAM too, the second does not yet, so it is a little low):
 
 | Way | Back | Mean | Mean, cold | Dearest block, average | State |
 |---|---:|---:|---:|---:|---|
-| Most of the sound's code compiled for size, with an ITCM list of its own (`DBOY_SMALL_SOUND`) | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | built, off, waits for a card (`board_checks/small-sound.md`). Takes no SDRAM |
-| A third of the sound's code packed and run from SDRAM (`DBOY_PACKED_SOUND`) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | built, off. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
-| Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | each option may go on without the other |
+| Most of the sound's code compiled for size, with an ITCM list of its own | 46.9 KB | +1.0 | +0.4 | -0.5, cold -0.5 | on, but for the sampler, GRAIN's voice, TAPE and PUNCH's recorder: card K14 timed the first two 19% and 13% dearer, a song's mean up to 4.5 points (limit 2.5). At speed again they take 3.7 KB back, and at most 1.8 points are left (estimated from K14's log; K15 confirms). Takes no SDRAM |
+| A third of the sound's code packed and run from SDRAM (#1608) | 46.7 KB | +1.2 | +3.8 | +4.6, cold +7.2 | no. Card K13: +2.2 to +3.6 mean, +9 to +18 at a song's peak: failed (`BOARD_TESTING.md`, the log). Takes 112 KB of SDRAM |
+| Both of them | 89.0 KB | +2.0 | +4.0 | +4.6, cold +7.1 | no, as the second |
 | The rest of the sound's code packed too | about 63 KB | +0.6 | +6.3 | +5.6, cold +13.4 | not built. Static constructors and the scale tables stand in the way, and its 158 KB of SDRAM do not fit beside this one in the 896 KB kept (#1597) |
 | All of the sound's code at a plain `-Os` | 65.6 KB | +3.8 | +3.5 | +6.1, cold +6.4 | no: with effects on four lanes the mean rises by 13 points |
 
 The first row is of 49440d91, after the sampler and GRAIN got cheaper (#1670, #1671), the next two are of 23b30bd2, all with the card's kits in the songs (#1664), which play far more of the code that is packed: before, that way seemed to cost +0.5, cold +1.1. The last
 two are older and leave the kits out, so they are too low. With AMP, ROOM and DELAY on four lanes of nine dense songs the mean rises by 1.0 for the first way, cold 0.7, and by 0.5 and
 4.8 for the second. The first way's worst cases, every knob and a pedal at once, count 2.3 to 9.6 points more instructions (`tools/qemu_kernels.py`, `stress.*`).
-Its ITCM list ages as the sound's code moves: a day-old one cost another 1.1 points with effects, and CI's staged build now fails when a voice's code has left it. Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
+The ITCM list ages as the sound's code moves: a day-old one cost another 1.1 points with effects, and CI's ARM job now fails when a voice's code has left it. Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
 of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with `DBOY_PACKED_SOUND` or every staged page on.
+- **128 KB of SDRAM.** The packed code has 896 KB and fills three quarters. Another eighth of its region could go to the samples, but not with every staged page on.
 - **RAM_D3, 16 KB, and 13 KB of RAM_D2.** Neither is cached, so they suit small buffers and not sound. DMA1 and 2 reach both, the CPU only at the bus clock.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 

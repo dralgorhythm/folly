@@ -121,8 +121,8 @@ read is passed over.
 |---|---|---|
 | `MIDI.TXT` | all | which controller turns which knob (`docs/MIDI.md`) |
 | `LIGHT.TXT` | `DBOY_DIM` | `SCREEN 1` to `10`, `KEYS 0` or `1` (1: dim) |
-| `KNOCK.TXT` | `DBOY_KNOCK` (`app/Knock.h`) | the last rhythm of three hits or more played on the evening shore: `NEXT`, then a line a hit, up to 16, with ms from the first, lane, how hard (`375 2 100`). The next start shows it once, without a sound, and the file then says `HEARD`. With no such file, `FOLLY/KNOCK.TXT` from the release is knocked, and heard |
-| `FINDS.TXT` | `DBOY_FINDS` (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64, with `DBOY_KNOCK` too, says the shore's last picture has been seen |
+| `KNOCK.TXT` | all (`app/Knock.h`) | the last rhythm of three hits or more played on the evening shore: `NEXT`, then a line a hit, up to 16, with ms from the first, lane, how hard (`375 2 100`). The next start shows it once, without a sound, and the file then says `HEARD`. With no such file, `FOLLY/KNOCK.TXT` from the release is knocked, and heard |
+| `FINDS.TXT` | all (`app/Finds.h`) | a line for each thing found: its id and the song it was found in (`2 NIGHT BUS`). An id this build does not know is kept. Id 64 says the shore's last picture has been seen |
 
 **Presets** are replaced where they lie. The old bytes go to `MY FOLLY/PRESET.JNL`, are read back, and stay until the new ones have been read back. The
 next start keeps whichever of the two is whole.

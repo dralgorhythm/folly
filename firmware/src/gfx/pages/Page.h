@@ -20,12 +20,15 @@ namespace gfx::page {
 using namespace app;
 namespace F = fonts;
 
-// ---- the mockup's colours (CSS :root and the rules that use them)
-constexpr uint32_t kScreenBg = 0x14110e, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x2e2721, kLock = 0xd9cf5a, kWarn = 0xe06650;
-constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kStepOff = 0x1c1814;
-constexpr uint32_t kStepB4 = 0x231d18, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x3a3129, kRowNow = 0x3a3129, kWhite = 0xfff6e6;
+// ---- the shared colours: warm ink on a night that is blue, never grey or brown. The panel has 5 bits of red and blue and 6 of green, so a dark brown
+// comes out olive on it: a dark colour here has more blue than green (tests/app/test_screens_golden.cpp)
+constexpr uint32_t kScreenBg = 0x0c0d1c, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x22223e, kLock = 0xd9cf5a, kWarn = 0xe06650;
+constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kStepOff = 0x10122a;
+constexpr uint32_t kStepB4 = 0x1a1c3c, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x2e2c4a, kRowNow = 0x2e2c4a, kWhite = 0xfff6e6;
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
+constexpr uint32_t kShoreLight = 0x201c3a;   // the lightest of the night shore under HOME and the lists: words are read against it
+constexpr int kHomeName = 217;               // how much of its ink a lane's name has there, unselected
 constexpr int kOpacityOff = 140, kOpacity60 = 153, kOpacity62 = 158, kOpacity75 = 191, kOpacity85 = 217;
 // card stock and ink: the hand's cards and BROWSE's sleeves
 constexpr uint32_t kCardStock = 0xe9dcbf, kCardInk = 0x2a2018, kCardShade = 0xcdbd9c, kCardLine = 0x6b5a46;
@@ -51,7 +54,7 @@ constexpr int kCapW = 156, kCapH = 50, kCapTopY = 6, kCapBotY = 484, kCapR = 12;
 constexpr int kPillY = 448, kPillH = 28;
 constexpr int kKnobCx[] = {130, 363, 597, 830};   // the encoders' centres on the glass (audits/control-clarity fig1)
 constexpr int kSideW = 92, kSideH = 38, kSideY = kPillY + kPillH / 2 - kSideH / 2, kSideGap = 8;
-constexpr uint32_t kCapFill = 0x14100c, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
+constexpr uint32_t kCapFill = 0x100c18, kCapEdge = 0xf2ead8, kCapInk = 0xf2ead8, kCapMute = 0xb4a994;
 constexpr int kCapAlpha = 200, kCapShadow = 70, kCapEdgeAlpha = 40, kCapLitAlpha = 46;
 const Backdrop* mixBackdrop(const Ui& ui);   // the place of the page beside MIX on show, or null
 const Backdrop* slotBackdrop(const Ui& ui);   // FX: the place of the effect on show
@@ -157,6 +160,7 @@ void drawStones(Canvas&, const Ui&, const UiFrameState&, uint32_t, bool heard = 
 int strayAlpha(const LaneHead& ln, const Sound& s);
 void drawRow(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawDeck(Canvas&, const Ui&, const UiFrameState&, uint32_t);
+void coverWithShore(Canvas&, int top, int foot);   // our own shore by night in whole rows of art pixels, over what a page drew there
 void drawHand(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 
 }  // namespace gfx::page
