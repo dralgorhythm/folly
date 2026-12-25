@@ -73,7 +73,7 @@ struct Eq {
     int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
 };
 // `ten`, null: no lane is shown, `heard` is everything, and its row stands in front alone.
-void fountains(Canvas& cv, const Heard& heard, const Ensemble* ten, const Eq& to, const Moves& moves);
+void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to, const Moves& moves);
 
 // PHASER, core::unit::Lavender and its cast (tools/art/lavender.py): cloud shadows over a field of lavender. What a phaser takes out are notches, and each is a cloud's
 // shadow: low pitches left, high ones right, and the front row stands as tall as each pitch sounds and lower in the shade. RATE is the wind, seen in the

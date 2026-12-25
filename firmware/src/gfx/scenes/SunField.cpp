@@ -29,18 +29,22 @@ Glide gGlide;
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 void box(Canvas& cv, float x, float y, float w, float h, uint32_t c) { cv.fill(nearest(x * kPx), nearest(y * kPx), nearest(w * kPx), nearest(h * kPx), c); }
 
-// A ring, `r` art pixels to its outer edge
-void ring(Canvas& cv, float x, float y, float r, float thick, uint32_t c) {
+// The sun's light on the air round it: a lens, `rx` by `ry`, in each of the sky's bands (tools/art/sun_field.py) about as pale as the next one down
+void light(Canvas& cv, float rx, float ry, int alpha) {
+    static constexpr struct { int y; uint32_t c; } kBands[] = {{20, 0x9095aa}, {38, 0xfe9a6d}, {61, 0xffc888}, {81, 0xffdcb0}, {110, 0}};
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    const int half = (int)ceilf(r);
+    const int half = nearest(rx);
     memset(gColumns.pick, 0, (size_t)(2 * half));
-    for (int side = -1; side <= 1; side += 2) {
-        for (int i = 0; i < 2 * half; ++i) {
-            const float d = (float)(i - half) + 0.5f, in = r - thick, far_ = r * r > d * d ? sqrtf(r * r - d * d) : 0.0f, near_ = in * in > d * d ? sqrtf(in * in - d * d) : 0.0f;
-            lo[i] = (int16_t)nearest((side < 0 ? y - far_ : y + near_) * kPx);
-            hi[i] = (int16_t)nearest((side < 0 ? y - near_ : y + far_) * kPx);
-        }
-        cv.columns(nearest((x - (float)half) * kPx), lo, hi, gColumns.pick, 2 * half, c, c, kPx);
+    for (int i = 0; i < 2 * half; ++i) {
+        const float d = ((float)(i - half) + 0.5f) / (float)half;
+        const int up = nearest(ry * sqrtf(1.0f - d * d));
+        lo[i] = (int16_t)(((int)kSunY - up) * kPx);
+        hi[i] = (int16_t)(((int)kSunY + up) * kPx);
+    }
+    for (size_t k = 0; k + 1 < sizeof kBands / sizeof *kBands; ++k) {
+        cv.pushClip(kLeft * kPx, kBands[k].y * kPx, (kRight - kLeft) * kPx, (kBands[k + 1].y - kBands[k].y) * kPx);
+        cv.columns(((int)kSunX - half) * kPx, lo, hi, gColumns.pick, 2 * half, kBands[k].c, kBands[k].c, kPx, alpha);
+        cv.popClip();
     }
 }
 
@@ -113,11 +117,13 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];   // count-ok: Glide::dips
     go(g.dips[0], to.dip, part(to.dip > g.dips[0] ? 0.10f : 0.35f));
 
-    // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is the rings round it: how much the flowers mind its loudness
+    // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is how far its light reaches: how much the flowers mind its loudness
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
-    const float r = 16.0f + 2.5f * g.loud, glow = 22.0f * g.follow * (0.55f + 0.45f * g.loud);
+    const float r = 16.0f + 2.5f * g.loud;
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
-    for (int i = 1; i <= 3 && glow > 0.2f; ++i) ring(cv, kSunX, kSunY, r + 2.0f + glow * 0.4f * (float)i, fminf(1.0f + 0.05f * glow, 2.0f), mix(0xffe0a0, c, 150 - 30 * i));   // count-ok: three, thin
+    light(cv, 15.5f + 50.5f * g.follow, 15.5f + 26.5f * g.follow, 66);
+    const float swells = 2.0f * g.loud * g.follow;
+    light(cv, 15.0f + 21.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 102);
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     for (int i = 0; i < 12; ++i) {   // count-ok: rays
         const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), tip = r + 3.0f + 8.0f * g.loud, foot = r - 1.0f, wide = 0.17f * r;   // short wedges on its rim, longer with a kick
@@ -180,12 +186,6 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     }
     const float amount = to.shown >= 0 ? g.lane[to.shown] : 0.0f, bow = to.shown >= 0 ? spring(to.shown, g.dips[0] * amount) : 0.0f;
     const float bent = 0.08f + 0.34f * amount + 2.25f * bow + 0.02f * sinf((float)(moves.runMs % 1000000u) * 0.0013f);
-    if (to.shown >= 0) {   // the big one's shadow goes with its head, and spreads as that comes down
-        const Tip t = stem(cv, kBigX, 181.0f, 98, bent, 0.0f, false);
-        const float x = t.x - 10.0f - 10.0f * g.length, y = 138.0f, run = kBigX - x, low = kPageFrom + 1.0f;
-        for (float d = 0.0f; d < low - y; d += 1.0f) box(cv, x + run * d / (low - y) - 1.0f, y + d, 3.0f + run / (low - y), 1.0f, kShadow);
-        round(cv, nearest(x * kPx), nearest(y * kPx), (15.0f + 4.0f * unit(bow)) * kPx, 4.0f * kPx, kShadow);
-    }
     for (int l = 0; l < cap::kLanes && cast; ++l) {
         if (l == to.shown || g.up[l] < 0.02f) continue;
         const float x = place(l), foot = footOf(l), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;

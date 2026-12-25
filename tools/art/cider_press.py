@@ -21,25 +21,28 @@ def paint():
         p.m(p.yy >= y0 + 6, c)
     for y, x0, n, c in ((70, 86, 60, SKY3), (72, 40, 40, SKY3), (54, 220, 60, SKY2), (90, 30, 50, HEM), (88, 226, 30, HEM)): p.rect(x0, y, x0 + n, y + 1, c)
     p.m(p.ridge(np.round(94 + wobble(W, 4, 2, 3))), HAZE)
-    y = np.full(W, 200.)   # the far trees: one row, in the haze
+    y = np.full(W, 102.)   # the far trees: one row, in the haze
     for x in range(2, W + 10, 13): r = 5 + R.random() * 4; q = np.maximum(0, 1 - ((X - x) / r) ** 2); y = np.where(q > 0, np.minimum(y, 104 - r * .5 - r * np.sqrt(q)), y)
     p.m(p.ridge(np.round(y)) & (p.yy < 112), RUST0); p.m(p.ridge(np.round(y)) & ~p.ridge(np.round(y) + 1) & (p.yy < 106), RUST1)
     p.rect(0, 108, W, H, GRASS)
-    for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= 138 + 3 * k) & (p.yy < 141 + 3 * k), DARK, lv)
-    p.rect(0, 147, W, H, DARK)
+    for k, lv in enumerate((1, 2, 3)): p.dither((p.yy >= 148 + 3 * k) & (p.yy < 151 + 3 * k), DARK, lv)
+    p.rect(0, 157, W, H, DARK)
     for _ in range(26): x, y = int(R.integers(10, 306)), int(R.integers(112, 138)); n = int(R.integers(4, 12)); p.rect(x, y, x + n, y + 1, DARK)
     for _ in range(30): x, y = int(R.integers(12, 306)), int(R.integers(142, 178)); p.rect(x, y, x + int(R.integers(2, 6)), y + 1, (GRASS, GRASS, RUST0, RUST1)[int(R.integers(4))])
     # the big tree on the right
     for j in range(60): w = 5 + max(0, j - 48) // 3; a = 296 - int(4 * math.sin(j * .05)); p.rect(a - w, 78 + j, a + w, 79 + j, RUST0); p.rect(a - w, 78 + j, a - w + 2, 79 + j, WOOD)
     for x, y, r in ((300, 54, 20), (279, 60, 12), (296, 78, 15), (316, 74, 16), (284, 46, 13)): crown(p, x, y, r)
+    fruit = 0
+    for x, y in R.permutation([(x, y) for x in range(270, 303, 3) for y in range(38, 88, 3)]):   # a few in it still, as in STUTTER's orchard
+        if fruit < 7 and np.isin(p.a[y - 1:y + 3, x - 1:x + 3], (RUST1, RUST2)).all(): p.rect(x, y, x + 2, y + 2, RUST0); fruit += 1
     p.clean(1, keep=(RUST2, HEM, SKY3))
     # the press: dark between its posts, its yoke and its sill
     p.rect(114, 48, 216, 136, DARK); p.m((p.xx >= 114) & (p.xx < 216) & (p.yy >= 54) & (p.yy < 136) & ((p.xx - 114) % 17 == 16), RUST0)
     post(p, 105, 49, 114, 138); post(p, 216, 49, 225, 138); beam(p, 100, 41, 230, 49)
     for u in (109, 220): p.rect(u, 44, u + 2, 46, DARK)
-    p.rect(101, 136, 229, 140, RUST0); p.rect(101, 136, 229, 137, WOOD); p.m(p.poly([(104, 140), (229, 140), (262, 145), (124, 145)]), DARK)
+    p.rect(101, 136, 229, 140, RUST0); p.rect(101, 136, 229, 137, WOOD); p.m(p.poly([(104, 140), (229, 140), (268, 147), (134, 147)]), DARK)
     # the tree's shadow, the jar, its inside dark, and lit at the left
-    p.m(p.poly([(289, 138), (303, 138), (316, 143), (298, 143)]), DARK)
+    p.m(p.poly([(289, 138), (303, 138), (318, 144), (300, 144)]), DARK)
     # (a demijohn: calm and pale all through, so that the juice in it reads at once. CiderPress.cpp's `inside` is the same shape)
     e = np.minimum(p.xx - 26, 79 - p.xx); q = np.sqrt(np.clip(196 - (14 - e) ** 2, 0, 196)); body = (e >= 0) & (p.yy >= np.where(e < 14, np.round(92 - q), 78)) & (p.yy < 129 - np.where(e < 4, np.array([3, 2, 1, 1])[np.clip(e, 0, 3)], 0))
     neck = (p.xx >= 45) & (p.xx < 61) & (p.yy >= 71) & (p.yy < 80); glass = body | neck; rim = np.zeros_like(glass)
@@ -53,7 +56,7 @@ def paint():
     # the jar's bench and the tub under its spout, and the crate
     beam(p, 22, 131, 86, 137); p.rect(25, 137, 30, 158, RUST0); p.rect(78, 137, 83, 158, RUST0)
     m = p.poly([(31, 147), (77, 147), (73, 160), (35, 160)]); p.m(m, WOOD); p.m(m & (p.xx > 66), RUST0); p.m(m & (p.yy == 151), LITW)
-    p.rect(228, 121, 278, 141, WOOD); p.m(p.poly([(233, 141), (275, 141), (290, 145), (244, 145)]), DARK)
+    p.rect(228, 121, 278, 141, WOOD); p.m(p.poly([(233, 141), (278, 141), (302, 147), (250, 147)]), DARK); p.rect(281, 144, 309, 148, DARK)   # (the crate's, and Tiny's)
     for q in (127, 134): p.rect(228, q, 278, q + 1, RUST0)
     for q in (228, 251): p.rect(q, 121, q + 4, 141, LITW); p.rect(q + 3, 121, q + 4, 141, RUST0)
     p.rect(274, 121, 278, 141, RUST0); p.rect(227, 120, 279, 122, LITW)

@@ -17,6 +17,7 @@ struct Glide {
     Comp a;
     float level, taken, jar, heap, turned;   // `turned`: how far the wheel has gone
     float side[5];                     // count-ok: the big apples, 0 in the basket .. 1 beside it
+    bool awake;                        // Tiny
 };
 Glide gGlide;
 
@@ -51,7 +52,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     const auto rowOf = [&](float db) { return base - 4.0f - (fmaxf(db, -44.0f) + 44.0f) * aDb; };
     // the plate: at THRESH, and pushed up for as long as it has not bitten
     const float over = fmaxf(g.level - g.a.threshDb, 0.0f), push = fmaxf(over - g.taken * 1.1f, 0.0f) * (over > 0.0f ? 1.0f : 0.0f);
-    const float thick = 4.0f + 14.0f * g.a.ratio, plate = fmaxf(fminf(rowOf(g.a.threshDb) - 1.3f * push, base - 14.0f), (float)kYoke + 5.0f + thick), heap = fmaxf(plate, rowOf(g.level - g.taken));
+    const float thick = 4.0f + 14.0f * g.a.ratio, plate = fmaxf(fminf(rowOf(g.a.threshDb) - 1.3f * push, base - 14.0f), (float)kYoke + 5.0f + thick), heap = fminf(fmaxf(plate, rowOf(g.level - g.taken)), base - 12.0f);   // (there is always a layer of apples under it)
 
     // MAKE-UP: the jack
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
@@ -63,7 +64,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
             hi[x] = (int16_t)((y + 3) * kPx);
             gColumns.pick[x] = 0;
         }
-        cv.columns(kLeft * kPx, lo, hi, gColumns.pick, kRight - kLeft, arm ? kLitSteel : kSteel, kSteel, kPx);
+        cv.columns(kLeft * kPx, lo, hi, gColumns.pick, kRight - kLeft, arm ? kSteel : kDarkSteel, kSteel, kPx);
     }
     box(cv, (float)kLeft, 135.0f, (float)(kRight - kLeft), 3.0f, kDarkSteel);
 
@@ -98,7 +99,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
         go(g.side[i], cutAt >= leaves ? 1.0f : 0.0f, part(0.72f));
         static constexpr struct { uint8_t x, up; } kLies[] = {{5, 0}, {30, 6}, {54, 2}, {78, 4}, {30, 14}};   // each between two staves
         const float q = soft(g.side[i]), x = between((float)(kLeft + kLies[i].x), 221.0f + (float)i * 9.0f, q);
-        const float y = between(between(base - 14.0f - 0.5f * (float)kLies[i].up, fmaxf(base - 40.0f + (float)kLies[i].up, g.heap - 2.0f), up), 131.0f - (float)(i & 1) * 6.0f, q) - 40.0f * sinf(kPi * q);
+        const float y = between(between(base - 14.0f - 0.5f * (float)kLies[i].up, fmaxf(base - 40.0f + (float)kLies[i].up, g.heap - 2.0f), up), 131.0f - (float)(i & 1) * 6.0f, q) - 12.0f * sinf(kPi * q);
         if (cast) cv.figure(nearest(x * kPx), nearest(y * kPx), kBig.w, kBig.h, *cast, kBig.x, kBig.y, 0, 0);
     }
     // the basket's staves, hoops and floor
@@ -160,7 +161,8 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     // MIX: what is not pressed comes up out of the crate, one pile
     const float apart = 1.0f - g.a.mix;
     if (apart > 0.01f) pile(kPile, 227.0f, 120 - nearest((float)kPile.h * apart * (1.7f - 0.7f * apart) * (0.85f + 0.15f * loud)), 120);
-    pile(kTiny[g.jar > 0.3f], 277.0f, 126, 146);   // Tiny wakes when the jar fills
+    g.awake = g.jar > (g.awake ? 0.05f : 0.3f);
+    pile(kTiny[g.awake], 277.0f, 126, 146);   // Tiny wakes when the jar fills, and sleeps when it has run out
 }
 
 }  // namespace gfx::scenes

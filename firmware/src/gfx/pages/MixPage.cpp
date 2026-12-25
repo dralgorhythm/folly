@@ -69,7 +69,7 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
     }
     if (f.active >= 0 && f.active < theatre::kTones) e.turned = (ui.wholeMix() ? theatre::kTones : 0) + f.active;   // (LOW, MID, HIGH: its first three knobs)
-    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), &ten, e, f.moves);
+    scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e, f.moves);
 }
 
 void easedComp(const Ui& ui, int16_t v[kCompValues]) {
