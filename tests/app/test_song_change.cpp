@@ -1276,9 +1276,20 @@ static void testTapesRemember(bool playing) {
             ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "a Program Change brings the same song every time" + how);
             saidIn(r, 6000);
         }
-        bring(r, playing, 0); saidIn(r, 6000);
+        bring(r, playing, 0);
+        ok(has(r.toast(), "AS SAVED"), "(a press again brings the other)");
+        saidIn(r, 6000);
         wire(0);
-        ok(has(r.toast(), "AS SAVED") && !r.ui->edited(), "that a press has chosen too: " + r.toast() + how);
+        ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == old, "the one with changes, whatever a press has chosen" + how);
+        saidIn(r, 6000);
+        change(r);
+        const std::vector<uint8_t> more = bytesOf(r, r.ui->clean());
+        for (int i = 0; i < 2; ++i) {
+            wire(0);
+            ok(has(r.toast(), "WITH YOUR CHANGES") && bytesOf(r, r.ui->clean()) == more, "and with those made since: " + r.toast() + how);
+            saidIn(r, 6000);
+        }
+        ok(leftIn(r, 0) == more, "which are on the tape" + how);
     }
     {   // another card, whose slot 1 has another song
         Rig r;
