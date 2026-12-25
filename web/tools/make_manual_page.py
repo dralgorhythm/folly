@@ -20,7 +20,8 @@ has stops the build with the line to change. So after a change to the controls:
 Tokens: {{key:NAME}} {{knob:PAGE/LABEL}} (PAGE: a page, a page and face "BODY FILTER", an engine, a world, or a facts.json screen)
 {{n:lanes}} {{word:lanes}} (the number, as a word) {{list:PRISM/MODEL}} {{toast:NoCard}} {{ref:chapter}} {{shot:state|caption}}
 Tables: {{panel}} {{keys}} {{knobs:PAGE}} {{knobs:PAGE/FACE|title}} {{screen:NAME|title|words section}} {{engine:PRISM}} {{worlds}} {{engines}} {{points}} {{models:DELAY}} {{cards:Starter}} {{messages}}
-{{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}"""
+{{install:HEADING}} {{notices}} {{mdtable:docs/MIDI.md}} {{include:credits.md}}
+A line `:::web` or `:::paper` opens a part that is only on the page or only in the PDF, for what has a page of its own on the site; `:::` closes it."""
 import html, json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -354,7 +355,7 @@ class Manual:
 
     def blocks(self, lines, plain=False):
         """Paragraphs, lists (- and 1.), ### and #### headings, > tips and ! warnings; blank lines part them. plain: no markup (INSTALL.txt)."""
-        out, run = [], []
+        out, run, only = [], [], None
         text = (lambda t: re.sub(r"(https?://\S+)", r'<a href="\1">\1</a>', esc(t))) if plain else self.inline
 
         def flush():
@@ -375,6 +376,14 @@ class Manual:
 
         for n, line in lines:
             try:
+                fence = re.fullmatch(r":::(web|paper)?", line.strip())
+                if fence:
+                    flush()
+                    if bool(fence.group(1)) == bool(only):
+                        raise Wrong("`:::web` and `:::paper` open a part, `:::` closes it, and they don't nest")
+                    only = fence.group(1)
+                    out.append(f'<div class="only-{only}">' if only else "</div>")
+                    continue
                 item = re.match(r"- |\d+\. ", line)
                 heading = re.match(r"(#{3,4}) (.+)", line)
                 if not line.strip() or heading or (run and bool(item) != bool(re.match(r"- |\d+\. ", run[0]))):
@@ -389,6 +398,8 @@ class Manual:
                 raise Wrong(f"{self.file}:{n}: {e}") from None
         try:
             flush()
+            if only:
+                raise Wrong(f"`:::{only}` is never closed")
         except Wrong as e:
             raise Wrong(f"{self.file}:{getattr(self, 'at', '?')}: {e}") from None
         return "\n".join(out)
