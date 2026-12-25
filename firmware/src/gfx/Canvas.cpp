@@ -105,7 +105,7 @@ void Canvas::begin(uint32_t background) {
     bg_ = rgb565(background);
     bd_ = nullptr;
     art_ = kPageArt;
-    specks_ = 0;
+    fills_ = 0;
     clipDepth_ = 0;
     open(0, kWidth);
     edge_ = -1;
@@ -167,35 +167,59 @@ bool Canvas::clipped(int x, int y, int w, int h) const {
     return x >= k[0] + k[2] || y >= k[1] + k[3] || x + w <= k[0] || y + h <= k[1];
 }
 
-// Add a fill to the run of them the list ends with, or start one. False: the clip is too large for a speck's bytes.
-bool Canvas::speck(int x, int y, int w, int h, uint32_t col, int alpha) {
-    const int16_t* k = clips_[clipDepth_];
-    if (k[2] > 255 || k[3] > 255) return false;
-    Cmd* c = specks_ < len_ ? reinterpret_cast<Cmd*>(arena_ + specks_) : nullptr;
-    if (!c || c->op != Op::Specks || specks_ + c->size != len_ || c->x != k[0] || c->y != k[1] || c->w != k[2] || c->h != k[3]) {
-        const size_t at = len_;
-        c = push(Op::Specks);
-        if (!c) return true;
-        specks_ = at;
-        c->x = k[0]; c->y = k[1]; c->w = k[2]; c->h = k[3];
-    }
-    const int xa = imax(x, k[0]), ya = imax(y, k[1]), xb = imin(x + w, k[0] + k[2]), yb = imin(y + h, k[1] + k[3]);
-    Speck* s = static_cast<Speck*>(alloc(sizeof(Speck)));
-    if (!s) return true;
-    *s = Speck{(uint8_t)(xa - k[0]), (uint8_t)(ya - k[1]), (uint8_t)(xb - xa), (uint8_t)(yb - ya), (uint8_t)clampAlpha(alpha), 0, rgb565(col)};
-    c->size += (uint32_t)sizeof(Speck);
+// Add a fill to the one, or the run of them, the list ends with. False: there is none, or it is too large or too far off for a run's bytes.
+inline bool Canvas::join(const Fill& f) {
+    constexpr int kMost = 255, kBack = 128;   // (a run reaches as far to the left as to the right of its first: a late lane's hits are drawn from the right)
+    if (fills_ >= len_) return false;
+    Cmd* const c = reinterpret_cast<Cmd*>(arena_ + fills_);
+    if (fills_ + c->size != len_) return false;
+    if (c->op == Op::Fill) {   // alone: it opens a run
+        const int x = f.x - c->x + kBack, y = f.y - c->y + kBack;
+        if ((x | y | f.w | f.h | c->w | c->h) & ~kMost) return false;
+        Small* const s = static_cast<Small*>(alloc(sizeof(Small)));
+        if (!s) return true;
+        *s = Small{kBack, kBack, (uint8_t)c->w, (uint8_t)c->h, c->alpha, c->radius, c->c};
+        c->op = Op::Fills;
+        c->a1 = (int16_t)(c->x - kBack); c->a2 = (int16_t)(c->y - kBack);
+        c->size += (uint32_t)sizeof(Small);
+    } else if (c->op != Op::Fills) return false;
+    const int x = f.x - c->a1, y = f.y - c->a2;
+    if ((x | y | f.w | f.h) & ~kMost) return false;
+    if (overflow_ || len_ + sizeof(Small) > cap_) { overflow_ = true; return true; }
+    *reinterpret_cast<Small*>(arena_ + len_) = Small{(uint8_t)x, (uint8_t)y, (uint8_t)f.w, (uint8_t)f.h, (uint8_t)f.alpha, (uint8_t)f.radius, f.c};
+    len_ += sizeof(Small);
+    c->size += (uint32_t)sizeof(Small);
+    const int dx = f.x - c->x, dy = f.y - c->y;   // the box takes it in
+    if (dx < 0) { c->x = (int16_t)f.x; c->w = (int16_t)(c->w - dx); }
+    if (dy < 0) { c->y = (int16_t)f.y; c->h = (int16_t)(c->h - dy); }
+    if (const int w = f.x + f.w - c->x; w > c->w) c->w = (int16_t)w;
+    if (const int h = f.y + f.h - c->y; h > c->h) c->h = (int16_t)h;
     return true;
 }
 
 void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radius) {
     if (w <= 0 || h <= 0 || alpha <= 0) return;
-    if (small()) { toSmall(x, y, w, h); radius = less(radius); if (clipped(x, y, w, h) || (radius == 0 && speck(x, y, w, h, col, alpha))) return; }
+    if (small()) {
+        toSmall(x, y, w, h);
+        radius = less(radius);
+        if (clipped(x, y, w, h)) return;
+        if (!radius) {   // no more of it than is seen: a run holds it
+            const int16_t* k = clips_[clipDepth_];
+            const int x0 = imax(x, k[0]), y0 = imax(y, k[1]);
+            w = imin(x + w, k[0] + k[2]) - x0; h = imin(y + h, k[1] + k[3]) - y0;
+            x = x0; y = y0;
+        }
+    }
+    const Fill f{x, y, w, h, clampAlpha(alpha), clampRadius(radius, w, h), rgb565(col)};
+    if (join(f)) return;
+    const size_t at = len_;
     Cmd* c = push(Op::Fill);
     if (!c) return;
+    fills_ = at;
     c->x = (int16_t)x; c->y = (int16_t)y; c->w = (int16_t)w; c->h = (int16_t)h;
-    c->c = rgb565(col);
-    c->alpha = (uint8_t)clampAlpha(alpha);
-    c->radius = (uint8_t)clampRadius(radius, w, h);
+    c->c = f.c;
+    c->alpha = (uint8_t)f.alpha;
+    c->radius = (uint8_t)f.radius;
 }
 
 static int edgeAt(int x0, int x1, int wide) { return x0 ? x0 : x1 < kWidth ? x1 - wide : -wide; }   // (all of it is open: beside the glass)
@@ -455,22 +479,23 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
         const int ya = imax(imax(y0, cy0), c.y - extra), yb = imin(imin(y1, cy1), c.y + c.h + extra);
         if (ya >= yb) continue;
         switch (c.op) {
-            case Op::Fill: {
-                const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
-                if (xa >= xb) break;
-                const int r = c.radius;
-                const Tint t(c.c, c.alpha);
-                for (int y = ya; y < yb; ++y) {
-                    uint16_t* row = strip + (y - y0) * kWidth;
-                    const int ry = y - c.y;
-                    int in = 0;   // the columns at each end of this row that the corner's edge crosses: the two ends mirror each other
-                    if (r > 0 && (ry < r || ry >= c.h - r))
-                        for (int cov; in < r && (cov = roundCover(in, ry, c.w, c.h, r)) < kCovered; ++in) ends(row, xa, xb, c.x + in, c.x + c.w - 1 - in, c.c, c.alpha * cov >> 8);
-                    const int ma = imax(xa, c.x + in);
-                    wash(row + ma, imin(xb, c.x + c.w - in) - ma, t);
+            case Op::Fill: case Op::Fills:
+                for (int i = 0, n = fillsIn(c); i < n; ++i) {
+                    const Fill f = fillAt(c, i);
+                    const int xa = imax(cx0, f.x), xb = imin(cx1, f.x + f.w), ra = imax(ya, f.y), rb = imin(yb, f.y + f.h);
+                    if (xa >= xb || ra >= rb) continue;
+                    const Tint t(f.c, f.alpha);
+                    for (int y = ra; y < rb; ++y) {
+                        uint16_t* row = strip + (y - y0) * kWidth;
+                        const int ry = y - f.y;
+                        int in = 0;   // the columns at each end of this row that the corner's edge crosses: the two ends mirror each other
+                        if (f.radius > 0 && (ry < f.radius || ry >= f.h - f.radius))
+                            for (int cov; in < f.radius && (cov = roundCover(in, ry, f.w, f.h, f.radius)) < kCovered; ++in) ends(row, xa, xb, f.x + in, f.x + f.w - 1 - in, f.c, f.alpha * cov >> 8);
+                        const int ma = imax(xa, f.x + in);
+                        wash(row + ma, imin(xb, f.x + f.w - in) - ma, t);
+                    }
                 }
                 break;
-            }
             case Op::Stroke: {
                 const int wd = c.a1, r = c.radius;
                 const int dash = wd * 3;
@@ -632,15 +657,6 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 }
                 break;
             }
-            case Op::Specks: {
-                const Speck* s = reinterpret_cast<const Speck*>(payloadOf(c));
-                const Speck* const end = s + (c.size - sizeof(Cmd)) / sizeof(Speck);
-                for (; s != end; ++s) {
-                    const int xa = imax(cx0, c.x + s->x), xb = imin(cx1, c.x + s->x + s->w);
-                    for (int y = imax(ya, c.y + s->y); y < imin(yb, c.y + s->y + s->h); ++y) wash(strip + (y - y0) * kWidth + xa, xb - xa, Tint(s->c, s->alpha));
-                }
-                break;
-            }
             case Op::Clip: case Op::Nop: break;
         }
     }
@@ -729,6 +745,17 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
     if (ink) memset(ink, 0, (size_t)n * sizeof(uint32_t));
     const int w = imin(kWidth, tilesX * tileW), hgt = imin(kHeight, tilesY * tileH);
     int cx0 = 0, cy0 = 0, cx1 = w, cy1 = hgt;
+    const auto withClip = [&](uint32_t h) { return ((h ^ (uint32_t)(cx0 | cx1 << 16)) * 16777619u ^ (uint32_t)(cy0 | cy1 << 16)) * 16777619u; };
+    const auto reach = [&](uint32_t h, int xa, int xb, int ya, int yb) {   // fold it into every tile its footprint reaches, and the footprint, cut to each, into the ink
+        const int tx0 = xa / tileW, tx1 = (xb - 1) / tileW, ty1 = (yb - 1) / tileH;
+        for (int ty = ya / tileH; ty <= ty1; ++ty) {
+            const int ry0 = imax(ya - ty * tileH, 0), ry1 = imin(yb - ty * tileH, tileH);
+            for (int tx = tx0, i = ty * tilesX + tx0; tx <= tx1; ++tx, ++i) {
+                sig[i] = fold(sig[i], h);
+                if (ink) ink[i] = inkUnion(ink[i], inkBox(imax(xa - tx * tileW, 0), imin(xb - tx * tileW, tileW), ry0, ry1));
+            }
+        }
+    };
     size_t pos = 0;
     while (pos < len_) {
         const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + pos);
@@ -761,6 +788,18 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
             }
             continue;
         }
+        if (c.op == Op::Fill || c.op == Op::Fills) {   // each by itself, the same alone or in a run
+            for (int i = 0, many = fillsIn(c); i < many; ++i) {
+                const Fill f = fillAt(c, i);
+                const int fxa = imax(cx0, f.x), fxb = imin(cx1, f.x + f.w), fya = imax(cy0, f.y), fyb = imin(cy1, f.y + f.h);
+                if (fxa >= fxb || fya >= fyb) continue;
+                uint32_t h = 2166136261u;
+                const uint32_t words[] = {(uint32_t)(uint16_t)f.x | (uint32_t)f.y << 16, (uint32_t)(uint16_t)f.w | (uint32_t)f.h << 16, (uint32_t)f.alpha | (uint32_t)f.radius << 8 | (uint32_t)f.c << 16};
+                for (const uint32_t word : words) h = (h ^ word) * 16777619u;
+                reach(withClip(h), fxa, fxb, fya, fyb);
+            }
+            continue;
+        }
         // the command: its bytes and payload, word by word (every size is a multiple of 8), and the clip it is drawn under
         uint32_t h = 2166136261u;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&c);
@@ -769,22 +808,13 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
             memcpy(&word, p + i, 4);
             h = (h ^ word) * 16777619u;
         }
-        h = (h ^ (uint32_t)(cx0 | cx1 << 16)) * 16777619u;
-        h = (h ^ (uint32_t)(cy0 | cy1 << 16)) * 16777619u;
-        const int tx0 = xa / tileW, tx1 = (xb - 1) / tileW, ty0 = ya / tileH, ty1 = (yb - 1) / tileH;
-        for (int ty = ty0; ty <= ty1; ++ty) {
-            uint32_t* row = sig + ty * tilesX;
-            for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], h);
-            if (c.op != Op::Figure || !c.bd->live) continue;
-            for (int tx = tx0; tx <= tx1; ++tx) row[tx] = fold(row[tx], shownOf(c, imax(xa, tx * tileW), imax(ya, ty * tileH), imin(xb, (tx + 1) * tileW), imin(yb, (ty + 1) * tileH)));
-        }
-        if (!ink) continue;
-        for (int ty = ty0; ty <= ty1; ++ty) {   // the footprint, cut to each tile it reaches
-            const int ry0 = imax(ya - ty * tileH, 0), ry1 = imin(yb - ty * tileH, tileH);
-            uint32_t* row = ink + ty * tilesX;
-            for (int tx = tx0; tx <= tx1; ++tx)
-                row[tx] = inkUnion(row[tx], inkBox(imax(xa - tx * tileW, 0), imin(xb - tx * tileW, tileW), ry0, ry1));
-        }
+        reach(withClip(h), xa, xb, ya, yb);
+        if (c.op != Op::Figure || !c.bd->live) continue;
+        for (int ty = ya / tileH; ty <= (yb - 1) / tileH; ++ty)
+            for (int tx = xa / tileW; tx <= (xb - 1) / tileW; ++tx) {
+                uint32_t& at = sig[ty * tilesX + tx];
+                at = fold(at, shownOf(c, imax(xa, tx * tileW), imax(ya, ty * tileH), imin(xb, (tx + 1) * tileW), imin(yb, (ty + 1) * tileH)));
+            }
     }
 }
 

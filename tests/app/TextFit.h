@@ -110,18 +110,21 @@ struct TextFit {
             const bool over = cv.under_ && pos >= cv.under_, edge = (int32_t)pos == cv.edge_;
             pos += c.size;
             if (edge) continue;   // the edge of a page that opens runs over it once
-            const Box b{c.x, c.y, c.x + c.w, c.y + c.h, c.op == Op::Fill || c.op == Op::Stroke ? c.radius : 0}, in = meet(b, clip);
+            const Box b{c.x, c.y, c.x + c.w, c.y + c.h, c.op == Op::Stroke ? c.radius : 0}, in = meet(b, clip);
             constexpr int kHides = 110;   // of 255: less than this is a tint
             constexpr int kLight = 30;    // a band of light that goes over the page is at most this deep
             const int16_t* p = reinterpret_cast<const int16_t*>(Canvas::payloadOf(c));
             switch (c.op) {
                 case Op::Clip: clip = b; break;
-                case Op::Fill:
-                    if (c.alpha < 255 && ((c.w == kWidth && c.h <= kLight) || (c.h == kHeight && c.w <= kLight))) break;   // a light that goes over the page (gfx/Moments.h): it is gone in a moment
-                    if (c.alpha >= kHides) {
-                        rub(in, c.w <= 4 || c.h <= 4, over, "fill");
-                        empty(in);
-                        if (!over) box(shown(b, clip));
+                case Op::Fill: case Op::Fills:
+                    for (int i = 0; i < Canvas::fillsIn(c); ++i) {
+                        const Canvas::Fill f = Canvas::fillAt(c, i);
+                        if (f.alpha < 255 && ((f.w == kWidth && f.h <= kLight) || (f.h == kHeight && f.w <= kLight))) continue;   // a light that goes over the page (gfx/Moments.h): it is gone in a moment
+                        if (f.alpha < kHides) continue;
+                        const Box one{f.x, f.y, f.x + f.w, f.y + f.h, f.radius}, seen = meet(one, clip);
+                        rub(seen, f.w <= 4 || f.h <= 4, over, "fill");
+                        empty(seen);
+                        if (!over) box(shown(one, clip));
                     }
                     break;
                 case Op::Picture: rub(in, false, over, "picture"); empty(in); break;
