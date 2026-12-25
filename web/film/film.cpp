@@ -4,10 +4,12 @@
 //
 //   film <web/www/data> <script> <out.wav> <out.json>  > frames.rgb      960 x 540, rgb24, kFps a second
 //   film <web/www/data> <script>                                          play it and film nothing: does the script still work?
+//   film <web/www/data> <script> --lesson  > lesson.json                  the same, and write what a visitor has to do at each step (struct Lesson)
 //
 // One order a line, # starts a comment:
 //   title WORDS        what the film is called
-//   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture. The hands wait while they are read
+//   say WORDS          a new step of the lesson, and its words; {PLAY} in them is that key's picture. The hands wait while they are read.
+//                      [Words in square brackets] say where a key is: a page that lights the key leaves them out
 //   roll / cut         film from here / stop filming (the setting up is not filmed)
 //   starter NAME       open PROJECTS, go to the Starter of that name, load it: a Starter's row changes when the packs do, its name stays
 //   press KEY          keys by the names the panel map gives them: PLAY, WORLD, FACE ON; LANE 1 to LANE 10
@@ -119,6 +121,36 @@ struct Film {
 };
 Film gFilm;
 
+// A lesson to play along with (web/www/app-lesson.js): each step's words, what to do for it, and how many bars to listen before the next. A key or a lane
+// stands under the number the page has for it: {"key":1}, {"lane":2}, {"knob":5,"from":0.2,"to":0.65}. "hold": it is held. "on": it means this only on
+// that page, given as the page's mode and the key that opens it.
+struct Lesson {
+    struct Step { std::string words, goals; int bars = 0; };
+    std::vector<Step> steps;
+    std::string song;
+
+    bool taken() const { return gFilm.rolling && !steps.empty(); }
+    void step(std::string words) {
+        for (size_t a; (a = words.find('[')) != std::string::npos;) words.erase(a, words.find(']', a) - a + 1);
+        steps.push_back({words, "", 0});
+    }
+    void goal(const std::string& what) {
+        if (!taken()) return;
+        Step& now = steps.back();
+        const std::string g = "{" + what + "}";
+        now.bars = 0;   // (the listening comes after the last of them)
+        if (now.goals.find(g) == std::string::npos) now.goals += (now.goals.empty() ? "" : ",") + g;
+    }
+    void listen(int bars) { if (taken()) steps.back().bars += bars; }
+    void write(const std::string& title) const {
+        printf("{\"title\":%s,\"song\":%s,\"steps\":[", quoted(title).c_str(), quoted(song).c_str());
+        for (size_t i = 0; i < steps.size(); ++i)
+            printf("%s\n{\"say\":%s,\"do\":[%s],\"bars\":%d}", i ? "," : "", quoted(steps[i].words).c_str(), steps[i].goals.c_str(), steps[i].bars);
+        printf("\n]}\n");
+    }
+};
+Lesson gLesson;
+
 std::string gData;
 void fetch() {   // what the page would fetch: a sound's bank or sample, when it first plays
     char name[40];
@@ -202,6 +234,20 @@ void turnTo(int knob, const std::string& want) {   // up to the end of its trave
     wrong("it never says " + want + "; now it says " + says(knob));
 }
 
+// for the lesson: the key by its number, and the page it belongs to where another page gives it another job
+std::string pageNow() {
+    const Place p = W->ui->place();
+    if (p == Place::Count) wrong("a lesson can't happen in a list");
+    return ",\"on\":[" + std::to_string((int)W->ui->mode()) + "," + std::to_string((int)viewOf(p).key) + "]";
+}
+std::string numbered(const std::string& name) {
+    const int lane = laneOf(name);
+    return lane >= 0 ? "\"lane\":" + std::to_string(lane + 1) : "\"key\":" + std::to_string((int)keyOf(name));
+}
+void teach(const std::string& name, const char* how = "") {
+    if (gLesson.taken()) gLesson.goal(numbered(name) + how + (name == "FACE ON" || name == "FACE BACK" ? pageNow() : ""));
+}
+
 void press(const std::string& name) { key(name, true); run(kPressS); key(name, false); run(kAfterPressS); }
 void starter(const std::string& name) {
     for (int i = 0; i < kStarterCount; ++i) {
@@ -233,17 +279,27 @@ void obey(const std::string& line) {
             if (b == std::string::npos) wrong("a { with no }");
             if (const std::string name = rest.substr(a + 1, b - a - 1); laneOf(name) < 0) keyOf(name);
         }
+        if (std::count(rest.begin(), rest.end(), '[') != std::count(rest.begin(), rest.end(), ']')) wrong("a [ with no ]");
+        std::string light = rest;   // (the lesson's keys by number)
+        for (size_t a = light.find('{'); a != std::string::npos; a = light.find('{', a + 1)) {
+            const size_t b = light.find('}', a);
+            const std::string name = light.substr(a + 1, b - a - 1);
+            const int lane = laneOf(name);
+            light.replace(a + 1, b - a - 1, lane >= 0 ? "lane " + std::to_string(lane + 1) : "key " + std::to_string((int)keyOf(name)));
+        }
+        gLesson.step(light);
+        rest.erase(std::remove_if(rest.begin(), rest.end(), [](char c) { return c == '[' || c == ']'; }), rest.end());
         gFilm.step(rest);
         run(kReadWordS * (1 + std::count(rest.begin(), rest.end(), ' ')));
     }
-    else if (verb == "roll") gFilm.rolling = true;
+    else if (verb == "roll") { gFilm.rolling = true; gLesson.song = W->pj->name; }
     else if (verb == "cut") gFilm.rolling = false;
-    else if (verb == "press") press(rest);
+    else if (verb == "press") { teach(rest); press(rest); }
     else if (verb == "starter") starter(rest);
-    else if (verb == "hold") { key(rest, true); run(kPressS); }
+    else if (verb == "hold") { teach(rest, ",\"hold\":true"); key(rest, true); run(kPressS); }
     else if (verb == "let") { key(rest, false); run(kAfterPressS); }
     else if (verb == "wait") run(atof(rest.c_str()));
-    else if (verb == "bars") bars(atoi(rest.c_str()));
+    else if (verb == "bars") { bars(atoi(rest.c_str())); if (gHeld.empty()) gLesson.listen(atoi(rest.c_str())); }
     else if (verb == "on") {
         const Place p = W->ui->place();
         const std::string here = p == Place::Count ? "a list" : viewOf(p).name;
@@ -270,12 +326,18 @@ void obey(const std::string& line) {
         const int knob = knobOf(rest.substr(0, count ? by : to));
         const std::string goal = rest.substr((count ? by : to) + 4);
         run(kReachS);
+        const float from = W->ui->knobPlace(knob);
         if (!count) turnTo(knob, goal);
         else {
             const int n = atoi(goal.c_str());
             const std::string was = says(knob);
             for (int i = 0; i < abs(n); ++i) click(knob, n < 0 ? -1 : 1);
             if (n && says(knob) == was && !gHeld.count("MOD")) wrong("the knob does nothing: it still says " + was);   // (with MOD held a mover takes the turn, and the knob stays: `shows` says what came of it)
+        }
+        if (gLesson.taken()) {
+            char g[64];
+            snprintf(g, sizeof g, "\"knob\":%d,\"from\":%.3f,\"to\":%.3f", knob, from, W->ui->knobPlace(knob));
+            gLesson.goal(g + pageNow());
         }
         run(kReachS);
     } else wrong("no order is called " + verb);
@@ -296,7 +358,8 @@ void wav(const std::string& path) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 3 && argc != 5) { fprintf(stderr, "usage: film <data> <script> [<out.wav> <out.json> > frames.rgb]\n"); return 2; }
+    const bool lesson = argc == 4 && !strcmp(argv[3], "--lesson");
+    if (argc != 3 && argc != 5 && !lesson) { fprintf(stderr, "usage: film <data> <script> [<out.wav> <out.json> > frames.rgb | --lesson > lesson.json]\n"); return 2; }
     gData = argv[1];
     if (argc == 5) gFilm.frames = stdout;
     wb_init();
@@ -324,6 +387,7 @@ int main(int argc, char** argv) {
         std::ofstream out(argv[4]);
         out << "{\"title\":" << quoted(gFilm.title) << ",\"fps\":" << kFps << ",\"seconds\":" << gFilm.now() << ",\n\"steps\":[" << gFilm.steps << "],\n\"events\":[" << gFilm.events << "]}\n";
     }
+    if (lesson) gLesson.write(gFilm.title);
     fprintf(stderr, "%s: %.1f s, %ld pictures\n", argv[2], gFilm.now(), gFilm.shot);
     return 0;
 }
