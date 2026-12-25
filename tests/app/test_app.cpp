@@ -5046,7 +5046,7 @@ static void testTypes() {
     {   // the choice of another page is an UNDO of its own
         Rig r; open(r);
         Project was = *r.pj;
-        r.key(Key::Osc1);
+        r.key(Key::Osc1); pass(r, 100);
         ok(r.label(0) == "WORLD", "WORLD's first knob: " + r.label(0));
         r.turn(0, 1); pass(r, 400);
         ok(!same(was, *r.pj), "a World is in");
