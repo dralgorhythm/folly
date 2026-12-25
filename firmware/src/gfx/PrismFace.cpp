@@ -614,6 +614,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             if (full <= 0) continue;
             cv.fill(x, kBase - full, kStep, full, 0x24384c);
             const int lit = thru < kTall ? thru : kTall;
+            if (lit > 0 && n < 12) cv.fill(x - kPx, kBase - lit - kPx, kStep + 2 * kPx, kPx, 0xa8bccc);   // posts in the ice, snow on their heads (further up they stand too close)
             if (lit > 0) cv.fill(x, kBase - lit, kStep, lit, light.lights(x) ? mix(in.acc, kHot, 170) : mix(in.acc, kNight, 150));
         }
     }
@@ -696,13 +697,14 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     line(cv, kWidth - 24, t.c_str(), kDim, Align::Right);
 }
 
-// ---- AMP: the note's shape over time, a bead on it where the last note is now; under it, the band the two cuts leave
+// ---- AMP: the note's shape over time is the hem of the lights over the bay, a bead on it where the last note is now, and the fox waits where the key
+// is let go. On the ice under them lies what the two cuts leave, a pole at each cut that is on.
 void ampFace(Canvas& cv, const PrismFaceIn& in) {
     const int16_t* v = in.v;
     const float a = (float)v[px::ATTACK], d = (float)v[px::DECAY], r = (float)v[px::RELEASE], s = u01(v[px::SUSTAIN]);
     const bool ring = v[px::SUSTAIN] <= 0 && !v[px::GATE];   // no release: the decay is the whole note
     const float hold = ring ? a + d : a + d * 0.6f + 200.0f, total = hold + (ring ? 0.0f : r * 0.7f);
-    const int floorY = kBase - 42, ceilY = kTop + 48;
+    const int floorY = kIce, ceilY = kTop + 48;
     auto at = [&](float t) {
         if (t < a) {
             const float q = t / a;
@@ -718,12 +720,17 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     lightsOn(cv, in.acc, scenes::Turn{in.turnMs, in.turnWay}, x0, w, floorY, 0.35f, yAt);
     int16_t* const ys = gColumns.a;
     for (int x = 0; x < w; ++x) ys[x] = (int16_t)yAt(x);
-    cv.curve(x0, ys, w, 4, in.acc, floorY, in.acc, 0x26);
+    cv.curve(x0, ys, w, 4, in.acc);
     if (!ring) {
         const int hx = x0 + iround(hold / total * (float)w);
         art::dots(cv, hx, ceilY, hx, floorY, 12, kDim);
         const bool left = hx + 9 + Canvas::measure(F::kDisplay600_16, "KEY UP") > kWidth - x0;   // over the line (beside it where the page's name is), on the side with room
         cv.text(F::kDisplay600_16, left ? hx - 4 : hx + 4, hx < 190 ? ceilY + 3 : ceilY - 25, "KEY UP", kInk, left ? Align::Right : Align::Left);
+        if (in.cast) {
+            const Figure& f = in.moves.running ? kLookUp : kSit;
+            const int most = kWidth - x0 - f.w * kPx, fx = hx + 6 < most ? hx + 6 : most;
+            cv.figure(fx, kIce + 6 - f.h * kPx, f.w, f.h, *in.cast, f.x, f.y, in.acc, mix(in.acc, kHot, 130), Canvas::kMirror);
+        }
     }
     if (in.playing && (float)in.ageMs < total) {
         const int bx = (int)((float)in.ageMs / total * (float)w);
@@ -732,11 +739,10 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     // 20 Hz .. 20 kHz
     auto fx = [&](int hz) { return x0 + art::snap(iround(logf((float)(hz < 20 ? 20 : hz) / 20.0f) / logf(1000.0f) * (float)w)); };
     const int lo = v[px::LOW_CUT] > 20 ? fx(v[px::LOW_CUT]) : x0, hi = v[px::HI_CUT] > 0 ? fx(v[px::HI_CUT]) : x0 + w;
-    const int by = kBase - 18;
-    cv.fill(x0, by, w, 12, 0x2e2721);
-    if (hi > lo) cv.fill(lo, by, hi - lo, 12, kSubC);
-    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 15, kPx, 27, kInk);   // a cut that is on stands up as a post
-    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 15, kPx, 27, kInk);
+    constexpr int by = kIce + 6;
+    if (hi > lo) cv.fill(lo, by, hi - lo, 3 * kPx, mix(in.acc, kIceDark, 130));
+    if (v[px::LOW_CUT] > 0) cv.fill(lo, by - 21, kPx, 30, kInk);   // a cut that is on stands up as a post
+    if (v[px::HI_CUT] > 0) cv.fill(hi - kPx, by - 21, kPx, 30, kInk);
     line(cv, x0, "THE BAND THE CUTS LET INTO THE FILTER", kDim);
 }
 

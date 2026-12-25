@@ -18,7 +18,7 @@ def paint():
         G = rng(seed)
         for i in range(n):
             x = int((i + .2 + .6 * G.random()) * W / n); w = w0 + int(G.integers(0, 3))
-            if c == FAR1 and 140 < x < 184: continue   # the lantern's clearing
+            if c == FAR1 and 140 < x < 184 or c != HAZE and 22 < x < 66: continue   # the lantern's clearing, and at the left the wood opens: that side lies further off
             p.m(p.poly([(x - w // 2, 0), (x + w - w // 2, 0), (x + w - w // 2 + 1, foot - 5), (x + w, foot), (x - w // 2 - 2, foot), (x - w // 2 - 1, foot - 5)]), c)
             for q in range(3): y = 34 + int(G.integers(0, 26)); L = int(G.integers(6, 15)); s = 1 if G.random() < .5 else -1; p.m(p.poly([(x, y), (x + s * L, y + 3), (x + s * L * .5, y + 4), (x, y + 2)]), c)
     # the crowns: clumps hanging in from above, the nearest nearly black
@@ -54,6 +54,13 @@ def paint():
                 xx, yy = x + L * t * math.cos(a), y + L * t * math.sin(a) + L * .55 * t * t; h = 2.4 * (1 - t) + .4
                 p.rect(int(xx), int(yy - h * .5), int(xx) + 1, int(yy + h) + 1, c); p.a[min(H - 1, max(0, int(yy - h * .5))), min(W - 1, max(0, int(xx)))] = c1
     fern(8, 104, 24, MOSS1, MOSS3, 1); fern(312, 104, 24, MOSS1, MOSS3, 2); fern(150, 142, 15, MOSS1, MOSS3, 3); fern(172, 143, 15, MOSS1, MOSS2, 4); fern(2, 150, 26, CAN1, MOSS1, 5); fern(318, 150, 26, CAN1, MOSS1, 6)
+    # the great tree on the near side, at the right: the second leaf's stalk comes out of it. Its bark has the mist's light on the left, its roots go down in front of the pond
+    trunk = p.poly([(299, 0), (301, 60), (300, 104), (295, 128), (284, 146), (276, 153), (276, 158), (320, 158), (320, 0)]); p.m(trunk, CAN0)
+    for x0, y0, x1, y1 in ((306, 40, 307, 120), (312, 30, 311, 142), (303, 96, 298, 140), (308, 118, 300, 152), (316, 60, 317, 150)):
+        for q in range(y1 - y0): p.a[y0 + q, min(W - 1, round(x0 + (x1 - x0) * q / (y1 - y0) + .8 * math.sin(q * .3)))] = CAN1
+    rim = p.edge(trunk, 0, -1) & (p.yy > 32); p.m(rim, MOSS1); p.m(rim & (p.yy > 44) & (p.yy < 82), FAR2)
+    for x, y, rx, ry in ((301, 126, 5, 3), (290, 144, 8, 3), (302, 108, 3, 4)): e = p.ell(x, y, rx, ry) & trunk; p.m(e, MOSS0); p.m(p.edge(e, -1, 0), MOSS2)
+    fern(314, 154, 22, CAN1, MOSS1, 7)
     p.clean(1, keep=(LAMP,)); return p
 GRN0, GRN1, GRN2, CREAM, EYE, PINK, PINK1, PAD0, PAD1, WHITE, FUR, LEAF0 = range(4, 16)
 def cast():

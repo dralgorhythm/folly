@@ -106,6 +106,11 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
             }
         }
     }
+    // and on what stands round it: the snow under it, and the inner edge of the post beside it
+    const int seen = 50 + nearest(120.0f * lit * level);
+    const uint32_t shine = mix(lane, kSnow, 50);
+    round(cv, x, kFloor - 30, 60.0f + 66.0f * level, 15.0f, shine, seen);
+    for (int k = 1; k <= 3; ++k) cv.fill(x < kMiddle ? 48 - k * kPx : kWidth - 48, y - 84 + 21 * k, k * kPx, 168 - 42 * k, shine, seen * 2 / 3);   // count-ok: brightest and widest at the light's own height
     cv.figure(x - (kLantern.w * size >> 8) * kPx / 2, y - (18 * size >> 8) * kPx, kLantern.w, kLantern.h, cast, kLantern.x, kLantern.y, paper, light, 0, 255, 0, 0, size);
     // the tassel, a longer one hanging further round
     const int len = 4 + nearest(9.0f * root4(decay)), lean = nearest(18.0f * sinf(3.0f * turns(decay)));
