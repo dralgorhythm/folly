@@ -60,7 +60,7 @@ def cast():
     left, right, top, foot = min(f[0] - x for x, f, _ in held), max(f[0] + f[2] - x for x, f, _ in held), min(f[1] for _, f, _ in held), max(f[1] + f[3] for _, f, _ in held)   # one window for them all, so that their feet stay where they are
     for k, (x, f, hand) in enumerate(held): out[f'kHolds{k}'] = (x + left, top, right - left, foot - top); HAND.append((int(hand[0] - left), int(foot - 132 - hand[1])))   # and where the string is held: from its left, over its foot
     # the sun, 46 round
-    X, Y = 200, 56; r = np.hypot(p.xx - X, p.yy - Y); p.m(r < 22.6, C['sun']); p.m(p.ell(X - 6, Y - 8, 11, 9) & (r < 21), C['lamp']); p.m((r < 22.6) & (p.yy > Y + 7), C['red']); p.dither((r < 22.6) & (p.yy > Y + 3) & (p.yy <= Y + 7), C['red'], 2); out['kSunFig'] = (178, 34, 45, 45)
+    X, Y = 200, 55; r = np.hypot(p.xx - X, p.yy - Y); p.m(r < 22.6, C['sun']); p.m(p.ell(X - 6, Y - 8, 11, 9) & (r < 21), C['lamp']); p.m((r < 22.6) & (p.yy > Y + 7), C['red']); p.dither((r < 22.6) & (p.yy > Y + 3) & (p.yy <= Y + 7), C['red'], 2); out['kSunFig'] = (178, 33, 45, 45)
     # the kite; its tail is the scene's
     x, y = 244, 50; p.m(p.poly([(x, y - 16), (x + 11, y - 4), (x, y + 16), (x - 11, y - 4)]), C['red']); p.m(p.poly([(x, y - 16), (x + 11, y - 4), (x, y - 4)]), C['white']); p.m(p.poly([(x, y - 4), (x - 11, y - 4), (x, y + 16)]), LANE); p.rect(x, y - 15, x + 1, y + 15, C['wood']); p.rect(x - 10, y - 4, x + 11, y - 3, C['wood']); out['kKiteFig'] = (233, 34, 23, 33)
     # the fire in four tongues, its logs, a tent
@@ -70,7 +70,7 @@ def cast():
         for pts, col in (([(x - 11, f), (x - 11 + b, 91 - c), (x - 6, 95), (x - 1 + a, 74 + c), (x + 4, 90), (x + 9 - b, 84 + c), (x + 11, f)], 'red'), ([(x - 8, f), (x - 7 + b, 95), (x - 3, 98), (x + a, 84 + c), (x + 5, 97), (x + 8, f)], 'sun'), ([(x - 4, f), (x - 1 + a // 2, 94 + c // 2), (x + 4, f)], 'lamp')): p.m(p.poly(pts), C[col])
         out[f'kFires{k}'] = (x - 12, 74, 24, 30)
     p.rect(126, 100, 152, 103, C['deep']); p.rect(130, 97, 148, 100, C['wood']); p.rect(128, 102, 150, 104, C['dark']); out['kLogs'] = (126, 97, 26, 7)
-    p.m(p.poly([(160, 104), (180, 80), (200, 104)]), LANE); p.m(p.poly([(180, 80), (200, 104), (188, 104)]), SHADE); p.m(p.poly([(174, 104), (179, 86), (185, 104)]), C['lamp']); p.rect(178, 78, 182, 81, C['wood']); out['kTent'] = (160, 78, 41, 26)
+    p.m(p.poly([(160, 104), (180, 80), (200, 104)]), LANE); p.m(p.poly([(180, 80), (160, 104), (172, 104)]), SHADE); p.m(p.poly([(174, 104), (179, 86), (185, 104)]), C['lamp']); p.rect(178, 78, 182, 81, C['wood']); out['kTent'] = (160, 78, 41, 26)
     # a stake with a pennant, a ball, a gate, a paw
     p.rect(212, 82, 214, 124, C['wood']); p.rect(211, 81, 215, 83, C['white']); p.m(p.poly([(214, 84), (228, 88), (214, 93)]), LANE); p.m(p.poly([(214, 84), (228, 88), (214, 88)]), LIT); out['kStake'] = (211, 81, 18, 43)
     p.m(p.ell(238, 88, 4, 4), LANE); p.m(p.ell(237, 87, 2.2, 1.8), LIT); p.a[90, 236:240] = C['white']; out['kBall'] = (234, 84, 8, 8)
