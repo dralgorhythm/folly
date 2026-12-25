@@ -558,6 +558,24 @@ WOW: A slow wander in pitch, like a worn tape.
 LOOP ERR: A buzz, as from a badly cut loop.
 GRIT MIX: How much of all this you hear.
 
+[BOW]
+HAND: A bow on a string, a reed, or a flute.
+PRESS: How hard the player leans in, or blows.
+PLACE: Where the bow crosses the string, or how the pipe is held.
+AIR: Rosin on the string, breath in the pipe.
+VIBRATO: How far the hand rocks. It comes in as a note is held.
+SPEED: How quickly it rocks.
+GLIDE: How long a note takes to slide into the next.
+VEL PRESS: Harder hits lean in more.
+TUNE: The pitch.
+BRIGHT: How much of the high notes gets through.
+BODY: How much the wood sings along.
+SIZE: From a violin to a double bass.
+ATTACK: How slowly it starts.
+DECAY: How fast it falls after that.
+SUSTAIN: How loud it holds. At 0 each note is one short stroke.
+RELEASE: How long it takes to fade once you let go.
+
 [engines]
 DRUM: Two layers of tone or noise. Kicks, snares, claps and toms.
 METAL: A cluster of clashing tones. Hats, cymbals, cowbells and bells.
@@ -565,6 +583,7 @@ FM: One tone shaking another. Bells, basses, plucks, and chords from a single vo
 MODAL: Something struck: skin, wood, a marimba, a bell.
 STRING: Something plucked, or blown. Strings, muted strings and pipes.
 PRISM: The big synth, with many kinds of oscillator. Basses, leads, pads and keys.
+BOW: Something bowed or blown, for as long as you hold it. Fiddles, basses, reeds and flutes.
 GRAIN: A cloud made of tiny pieces of a sample. Stutters, haze and pads.
 SAMPLER: Plays a sample from the card, whole, looped or in slices.
 

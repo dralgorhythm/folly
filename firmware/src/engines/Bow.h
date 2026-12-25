@@ -5,12 +5,7 @@
 // hands that keep it sounding: BOW's hair sticks to a string and slips, REED is a valve that opens with the pressure across it, FLUTE is a jet
 // that tips over an edge. A held note lives: PRESS and PLACE change its tone while it sounds, as a hand does. One object per lane (kOneObject):
 // a new note takes over the string that is still moving, so a line is legato and GLIDE slides it. Mono; COLOUR pans.
-// Behind DBOY_BOW, off (docs/board_checks/bow.md).
 #include "engines/Engine.h"
-
-#ifndef DBOY_BOW
-#define DBOY_BOW 0
-#endif
 
 namespace engines {
 namespace bow {

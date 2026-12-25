@@ -1,6 +1,6 @@
-#include "app/Theory.h"
 #include "core/Cold.h"
 #include "fx/lane/Resonator.h"
+#include "fx/lane/Steps.h"
 #include "lean/LeanDsp.h"
 
 // RESONATOR for one lane: four strings tuned to a chord of the song's key, and what the lane plays strikes them all. A hat, a snare or a noise sings the
@@ -17,7 +17,7 @@ enum Param : uint8_t { NOTE = kOwn, CHORD, RING, TONE, WIDTH, LOW_CUT, kParams }
 enum Model { STRINGS, PIPES, kModels };
 const char* const kModelNames[] = {"STRINGS", "PIPES"};
 const char* const kChordNames[] = {"UNISON", "OCTAVES", "FIFTHS", "SUS", "TRIAD", "SEVENTH", "NINTH", "WIDE"};
-constexpr int kOct = 7;   // steps of a scale of seven to the octave: how kSteps is written
+constexpr int kOct = kSeven;   // steps of a scale of seven to the octave: how kSteps is written
 constexpr uint8_t kSteps[][kStrings] = {{0, 0, 0, 0}, {0, 7, 14, 7}, {0, 4, 7, 11}, {0, 3, 4, 7}, {0, 2, 4, 7}, {0, 2, 4, 6}, {0, 4, 6, 8}, {0, 4, 9, 14}};   // count-ok: the chords
 constexpr int kChords = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
 static_assert(kChords == (int)(sizeof(kChordNames) / sizeof(kChordNames[0])), "a name for every chord");
@@ -45,7 +45,6 @@ constexpr float kAlone = 0.25f, kLonger = 1.4f;       // kLonger: the highs go f
 constexpr float kLoud = 1.0f, kOver = 1.0f;                       // its peaks against the peaks of what strikes it
 constexpr int kLook = 4;                                              // the scales look at one sample in so many
 constexpr float kEar = 0.068f;                                       // a one-pole at 120 Hz, every kLook samples
-constexpr int kRootNote = 48;
 constexpr float kRootHz = 130.813f;                                  // C, the octave under the middle one: where NOTE is 0
 
 struct String {
@@ -76,21 +75,8 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     }
 }
 
-// How many semitones over the key `step` steps of its scale are. No scale is set: MAJOR's, as its chords are. A scale of five or six has no step for every
-// one of a chord's seven, so a step in the chord takes the next one up
-constexpr int kMajor = 1;   // app/Theory.h kScales' row
-int stepsIn(int row) { return app::kScales[row].count; }
-int semis(int row, int step) {
-    const int n = stepsIn(row);
-    int oct = 0;
-    while (step < 0) { step += n; --oct; }
-    while (step >= n) { step -= n; ++oct; }
-    return 12 * oct + app::kScales[row].deg[step];
-}
-int chordStep(int row, int seventh) { return (seventh / kOct) * stepsIn(row) + ((seventh % kOct) * stepsIn(row) + kOct - 1) / kOct; }
-
 int semisUp(const int16_t* v, const Song& song, int k) {
-    const int row = song.scale > 0 && song.scale < app::kScaleCount ? song.scale : kMajor;
+    const int row = scaleRow(song);
     return song.key + semis(row, v[NOTE] + chordStep(row, kSteps[v[CHORD]][k]));
 }
 

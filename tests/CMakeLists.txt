@@ -50,11 +50,7 @@ function(with_engines t)
     target_sources(${t} PRIVATE ${_engine_srcs})
     target_link_libraries(${t} PRIVATE fw_dsp)
 endfunction()
-option(DBOY_BOW "BOW, its presets and its Starter in every host program, as a firmware with the option has them (goldens that list the Starters then differ)" OFF)
-if(DBOY_BOW)
-    add_compile_definitions(DBOY_BOW=1)
-endif()
-option(DBOY_RIDE "SWITCHYARD and its Starter in every host program, as a firmware with the option has them (as for DBOY_BOW)" OFF)
+option(DBOY_RIDE "SWITCHYARD and its Starter in every host program, as a firmware with the option has them (goldens that list the Starters then differ)" OFF)
 if(DBOY_RIDE)
     add_compile_definitions(DBOY_RIDE=1)
 endif()
@@ -62,10 +58,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/staged.cmake)
 if(STAGED_INCLUDE)
     include_directories(BEFORE ${STAGED_INCLUDE})
 endif()
-# for the tests that always build with DBOY_BOW, with DBOY_RIDE, with both
-staged_tables(BOW_INCLUDE ${CMAKE_BINARY_DIR}/staged_bow bow)
+# for the tests that always build with DBOY_RIDE
 staged_tables(RIDE_INCLUDE ${CMAKE_BINARY_DIR}/staged_ride ride)
-staged_tables(SETS_INCLUDE ${CMAKE_BINARY_DIR}/staged_sets bow ride)
 add_compile_definitions(DBOY_LOCKED_CHECK=1)   # every host test that plays checks the sequencer's skipped lock searches against the pool (Sequencer.h stepRead)
 add_compile_definitions(DBOY_PRESET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets"
     DBOY_PRESET_MORE="${CMAKE_CURRENT_SOURCE_DIR}/../content/presets2:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthwave:${CMAKE_CURRENT_SOURCE_DIR}/../content/techno:${CMAKE_CURRENT_SOURCE_DIR}/../content/synthpop:${CMAKE_CURRENT_SOURCE_DIR}/../content/trance:${CMAKE_CURRENT_SOURCE_DIR}/../content/ebm:${CMAKE_CURRENT_SOURCE_DIR}/../content/downtempo:${CMAKE_CURRENT_SOURCE_DIR}/../content/ambient:${CMAKE_CURRENT_SOURCE_DIR}/../content/voice:${CMAKE_CURRENT_SOURCE_DIR}/../content/prism")   # the library the tests load: content/presets and the folders the card is also given (tests/app/PresetHost.h)
@@ -559,8 +553,6 @@ add_test(NAME moments COMMAND moments_test)
 add_executable(scenes_test app/test_scenes.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(scenes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(scenes_test)
-target_include_directories(scenes_test BEFORE PRIVATE ${BOW_INCLUDE})
-target_compile_definitions(scenes_test PRIVATE DBOY_BOW=1)   # BOW is staged: its scene is held to the same rules before it is on
 target_compile_options(scenes_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME scenes COMMAND scenes_test)
 
@@ -739,6 +731,7 @@ add_executable(audio_test app/test_audio.cpp ../firmware/src/audio/Recorder.cpp 
 target_sources(audio_test PRIVATE ../firmware/src/audio/EngineLanes.cpp ../firmware/src/audio/HostRows.cpp)
 target_include_directories(audio_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(audio_test PRIVATE fw_dsp)
+target_compile_definitions(audio_test PRIVATE DBOY_LANE_NOTES=1)   # what a lane plays, told to its effects (fx/lane/LaneFx.h Place): no player's build asks yet
 target_compile_options(audio_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME audio COMMAND audio_test)
 # Folly beside another machine on a MIDI cable, heard by the bytes: clock out and in, songs, tempos, STOP and CONTINUE, held notes
@@ -901,8 +894,8 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_BOW=1 DBOY_RIDE=1)   # what K15 plays
-target_include_directories(session_views_test BEFORE PRIVATE ${SETS_INCLUDE})
+target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1 DBOY_RIDE=1)   # what K15 plays
+target_include_directories(session_views_test BEFORE PRIVATE ${RIDE_INCLUDE})
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
@@ -963,8 +956,8 @@ target_compile_definitions(lane_fx PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_
 target_compile_options(lane_fx PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx PRIVATE fw_dsp_float)
 add_test(NAME lane_fx COMMAND lane_fx)
-add_executable(lane_fx_next fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the two that are not switched on yet (#1612)
-target_compile_definitions(lane_fx_next PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_LAMP=1 DBOY_CREASE=1)
+add_executable(lane_fx_next fx/lane_fx.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS})   # ... and with the three that are not switched on yet (#1612)
+target_compile_definitions(lane_fx_next PRIVATE DBOY_IDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/core/ids" DBOY_LAMP=1 DBOY_SINGER=1 DBOY_CREASE=1)
 target_compile_options(lane_fx_next PRIVATE -fsingle-precision-constant -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(lane_fx_next PRIVATE fw_dsp_float)
 add_test(NAME lane_fx_next COMMAND lane_fx_next)
@@ -1318,7 +1311,7 @@ endif()
 # firmware still calls "(staged": it compiles its own copy of what sees the option. The kernels' tests (kernels.cmake) are small enough not to count.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/CMakeLists.txt _options REGEX "^option\\(DBOY_[A-Z0-9_]+ .*\\(staged.* OFF\\)")
 list(TRANSFORM _options REPLACE "^option\\((DBOY_[A-Z0-9_]+) .*" "\\1=1")
-get_property(_every DIRECTORY PROPERTY COMPILE_DEFINITIONS)   # -DDBOY_BOW=ON: then all of them have it
+get_property(_every DIRECTORY PROPERTY COMPILE_DEFINITIONS)   # -DDBOY_RIDE=ON: then all of them have it
 list(REMOVE_ITEM _options ${_every} "")
 list(JOIN _options "|" _options)
 get_property(_programs DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
