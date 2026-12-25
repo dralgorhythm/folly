@@ -59,7 +59,6 @@
 #pragma once
 #include <stdint.h>
 
-#include "app/Staged.h"
 #include "core/Capacity.h"
 #include "core/Id.h"
 #include "core/Tick.h"

@@ -316,6 +316,76 @@ void powerOff() {
     wait(n, 2000);
     ok(has(toast(n), "CARD FULL"), "a full card says it is full: " + toast(n));
 
+    // the card is out at the stop and comes back: it gets the song with no key pressed (#1872), and nothing if it had it
+    Rig c;
+    wait(c, 10);
+    press(c, Key::Flt2);
+    knob(c);
+    wait(c, 2000);
+    const auto kept = [&c] {
+        MemSource src(c.sv.work);
+        const std::unique_ptr<Project> on(new Project);
+        int missing = 0;
+        return readProject(src, c.sv.scratch, *on, c.sv.lib, &missing) && projectMark(*on) == projectMark(*c.pj);
+    };
+    ok(c.sv.keeps == 1 && kept(), "kept");
+    c.sv.pulled = true;
+    knob(c);
+    wait(c, 2000);
+    ok(!kept(), "pulled: the card has the song before the knob");
+    c.sv.pulled = false;
+    c.ui->cardNews(Toast::None);   // (main.cpp, cardStartedAgain)
+    wait(c, 2000);
+    ok(c.sv.keeps == 2 && kept(), "back in, hands off: the card has the song");
+    c.ui->cardNews(Toast::None);
+    wait(c, 2000);
+    ok(c.sv.keeps == 2, "a card that has it is not written again");
+
+    // a take kept by leaving the REC screen: the song is kept after it as before (#1870)
+    c.sv.recOn = true;
+    shifted(c, Key::Rec);
+    c.ui->turn(2, -1);   // CAPTURE: at once, not at the first sound
+    press(c, Key::Rec);
+    ok(c.sv.recNow.state == REC_TAKING, "a take runs");
+    press(c, Key::Flt2);
+    ok(c.sv.recKeeps == 1, "off the screen: it is kept");
+    knob(c);
+    wait(c, 2000);
+    ok(c.sv.keeps == 3 && kept(), "and so is the song");
+
+    // a change that comes with the key's release, however long it was down
+    press(c, Key::Lane);
+    wait(c, 1000);
+    c.ui->keyDown(Key::Mute);
+    wait(c, 500);
+    wait(c, 450);
+    const int before = c.sv.keeps;
+    const bool on = c.pj->sounds[c.ui->sel()].mute;
+    c.ui->keyUp(Key::Mute);
+    wait(c, 2000);
+    ok(c.pj->sounds[c.ui->sel()].mute != on && c.sv.keeps == before + 1 && kept(), "MUTE let go after nearly a second: the lane is muted, and that is kept");
+
+    // a pedal's turn with no key pressed is kept as a knob's is
+    c.ui->midiIn({midi::Type::ControlChange, 0, midi::ControlMap::kPunchCC, 99});
+    wait(c, 2000);
+    ok(c.sv.keeps == before + 2 && kept(), "a change over MIDI is kept once it rests");
+    // ... and one that never rests does not keep the song from the card: not the turn of a knob before it, nor its own changes
+    const int still = c.sv.keeps;
+    knob(c);
+    const uint32_t turned = c.sv.now;
+    uint32_t first = 0;
+    for (int i = 0; i < 60; ++i) {
+        c.ui->midiIn({midi::Type::ControlChange, 0, midi::ControlMap::kPunchCC, (uint8_t)(60 + i % 2)});
+        wait(c, 250);
+        wait(c, 250);
+        if (!first && c.sv.keeps != still) first = c.sv.now - turned;
+    }
+    ok(first && first < 6000 && c.sv.keeps - still >= 4 && c.sv.keeps - still <= 8, "a controller that never rests: the first keep after " + std::to_string(first) + " ms, " + std::to_string(c.sv.keeps - still) + " in 30 s");
+    wait(c, 5000);
+    const int after = c.sv.keeps;
+    for (int i = 0; i < 10; ++i) { c.ui->midiIn({midi::Type::ControlChange, 0, midi::ControlMap::kPunchCC, 61}); wait(c, 500); }
+    ok(c.sv.keeps == after && !c.ui->unsaved() == !c.ui->edited(), "one that says the same again changes nothing");
+
     // a new song looks for an empty slot: one with somebody else's file in it is passed over, and one the player chose is not
     Rig o;
     wait(o, 10);

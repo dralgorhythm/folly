@@ -180,7 +180,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.lamp | 5103 | LAMP: the high part from the lens and the low from the drum under it, both turning, SPEED on its way |
 | fx.lane.crease | 6307 | CREASE: the folds, each note unfolding them, and its loudness kept |
 | fx.lane.crease.half | 7245 | the same on HALF, an octave down |
-| fx.lane.singer | 8075 | SINGER: the lane and four voices through three formants, at half the rate |
+| fx.lane.singer | 6408 | SINGER: the lane and four voices through three formants, at half the rate |
 | fx.lane.crush | 2491 | CRUSH in stereo: held samples, steps that follow the lane's level, TONE, loudness kept |
 | fx.lane.phaser | 4846 | PHASER in stereo: six all-passes a side at a corner that glides over the block, FEEDBACK, TONE |
 | fx.lane.stutter | 3364 | STUTTER in stereo while a catch repeats |

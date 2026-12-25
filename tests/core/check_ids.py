@@ -3,7 +3,12 @@
   - the unit:: list in firmware/src/core/Id.h with the pictures' numbers in firmware/src/core/PictureId.h (one run of numbers in two files:
     a new id in either is above every id main has in both, and a name may move between them with its number), and the purpose:: list in firmware/src/core/Random.h: `constexpr UnitId Name = N;`, ids unique, above 0 and rising;
     every name main has keeps its id (a retired unit keeps its line)
-  - enums that files and scripts store by value (app::Key, core::InputKind, core::Origin, core::ProbeKind, core::Why): main's list is a prefix
+  - enums that files and scripts store by value (ENUMS: app::Key, core::Origin, app::Source ...), `enum class` or plain: main's list is a prefix.
+    A plain enum's closing count (kSources) is no value and is left out
+  - tables a file stores a row number of (TABLES: a scale is a row of app::kScales, a loop's length a row of kSliceBeats): main's rows are a
+    prefix. A scale's name is not held, its notes are: the row number means the notes, on the screen it may be called anything
+  - the deck (content/deck/cards.json): main's cards, each with its number and its key, are a prefix of the tree's own of main's numbers.
+    tools/deck.py check holds that they run 1..N; this holds that they are still main's
   - tests/core/ids/*.ids, one `<key> <name>` line per id: main's lines are a prefix; keys unique
   - whose a unit's number is (tools/id_ranges.py): main's are 1..999; a build that is not main's takes one from 20000..20999, which need not rise
     and which main refuses (check_ranges()); the thousand above each range is their cast sheets' file numbers (gfx/Cast.h kCast), never a unit.
@@ -29,6 +34,12 @@ ENUMS = [("firmware/src/app/PanelState.h", "Key"), ("firmware/src/core/InputEven
          ("firmware/src/core/Landing.h", "LandKind"), ("firmware/src/core/Landing.h", "LandGrid"), ("firmware/src/app/Roles.h", "Role"), ("firmware/src/app/Model.h", "MoveKind"),
          ("firmware/src/app/Cards.h", "CardSuit"), ("firmware/src/app/Cards.h", "CardSlot"), ("firmware/src/app/Cards.h", "CardDo"),
          ("firmware/src/app/Cards.h", "CardTarget")]
+# Plain enums a song stores the value of: a lane's source and its ways (Model.h), the sampler's settings and the places of the SLICE and LOOP
+# pages' values in their stored page (Params.h). Not here: app::Cond, whose values are written out and whose kCondBasic moves when a kind is added
+ENUMS += [("firmware/src/app/Model.h", n) for n in ("Source", "PhraseRate", "Combine", "EnergyResponse", "QGrid", "Advance", "LockStep", "TempRelease", "TempLand")]
+ENUMS += [("firmware/src/app/Params.h", n) for n in ("SlicePage", "SliceMode", "SliceFit", "LoopPage", "LoopAuto", "LoopUnit", "LoopCurve")]
+TABLES = [("firmware/src/app/Theory.h", "kScales"), ("firmware/src/app/Params.h", "kSliceBeats")]
+DECK = "content/deck/cards.json"
 IDS_DIR = "tests/core/ids"
 
 
@@ -46,14 +57,50 @@ def parse_units(text, ns="unit", typ="UnitId"):
     return [(n, int(v, 0)) for n, v in rows]
 
 
+ENUM = r"enum\s+(?:class\s+)?"   # `enum class Name` or a plain `enum Name : uint8_t`
+
+
 def parse_enum(text, name):
-    m = re.search(r"enum\s+class\s+" + name + r"\b[^{]*\{(.*?)\}", strip_comments(text), re.S)
+    m = re.search(ENUM + name + r"\b[^{;]*\{(.*?)\}", strip_comments(text), re.S)
     if not m:
         return None
     items = [e.strip() for e in m.group(1).split(",") if e.strip()]
     if any("=" in e for e in items):
         raise ValueError(f"enum {name}: values are positional; an explicit `=` hides a renumbering")
+    if items and re.fullmatch(r"k[A-Z]\w*", items[-1]):   # a plain enum's count of itself (kSources): it moves with every new value
+        items.pop()
     return [e for e in items if e != "Count"]
+
+
+def parse_table(text, name):
+    """The rows of `name[...] = { ... }`, each without its spaces and its words in quotes: what a stored row number stands for."""
+    s = strip_comments(text)
+    m = re.search(r"\b" + name + r"\s*\[[^\]]*\]\s*=\s*\{", s)
+    if not m:
+        return None
+    rows, depth, start, i = [], 1, m.end(), m.end()
+    while depth and i < len(s):
+        c = s[i]
+        if c == '"':
+            i = s.index('"', i + 1)
+        elif c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        if (c == "," and depth == 1) or not depth:
+            rows.append(re.sub(r'"[^"]*"\s*,?|\s+', "", s[start:i]))
+            start = i + 1
+        i += 1
+    if depth:
+        raise ValueError(f"{name}: its rows have no end")
+    return [r for r in rows if r]
+
+
+def deck_cards(text):
+    """Main's cards of a deck, as (number, key): a card of a build's own (tools/id_ranges.py CARDS_KEPT) is not held to main's."""
+    cards = json.loads(text).get("cards", [])
+    return [(str(c.get("id")), str(c.get("key"))) for c in cards
+            if not (isinstance(c.get("id"), int) and id_ranges.within(c["id"], id_ranges.CARDS_KEPT))]
 
 
 def parse_ids(text):
@@ -205,7 +252,7 @@ def at(root, ref, path):
 
 
 def moved(root, ref, name):   # the enum exists somewhere under firmware/src on main
-    r = subprocess.run(["git", "-C", root, "grep", "-q", "-E", r"enum\s+class\s+" + name + r"\b", ref, "--", "firmware/src"],
+    r = subprocess.run(["git", "-C", root, "grep", "-q", "-E", r"enum\s+(class\s+)?" + name + r"\b", ref, "--", "firmware/src"],
                        capture_output=True)
     return r.returncode == 0
 
@@ -235,13 +282,22 @@ def run(root):
     for path, name in ENUMS:
         new = parse_enum(read(path), name)
         if new is None:
-            errs.append(f"{path}: enum class {name} not found")
+            errs.append(f"{path}: enum {name} not found")
             continue
         old = at(root, ref, path)
         if old is None and ref and moved(root, ref, name):
-            errs.append(f"enum class {name} is on main but not at {path}: it moved; update ENUMS so its history is kept")
+            errs.append(f"enum {name} is on main but not at {path}: it moved; update ENUMS so its history is kept")
             continue
         errs += check_prefix(parse_enum(old, name) if old else None, new, f"{name} ({path})")
+    for path, name in TABLES:
+        new = parse_table(read(path), name)
+        if not new:
+            errs.append(f"{path}: the table {name} was not found; if it moved, update TABLES so its history is kept")
+            continue
+        old = at(root, ref, path)
+        errs += check_prefix(parse_table(old, name) if old else None, new, f"{name} ({path}; a file stores the row's number)")
+    old = at(root, ref, DECK)
+    errs += check_prefix(deck_cards(old) if old else None, deck_cards(read(DECK)), f"{DECK} (a song stores a card's number: main's cards keep their number and key)")
     d = os.path.join(root, IDS_DIR)
     for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         if f.endswith(".ids"):
@@ -257,6 +313,8 @@ def run(root):
 def self_test():
     u = lambda s: parse_units("namespace unit {\n" + s + "\n}")
     base = u("constexpr UnitId Cathode = 1;\nconstexpr UnitId Sample = 2;  // retired")
+    scales = 'inline constexpr Scale kScales[] = {   // (a note)\n    {"OFF", 0, {}},\n    {"MAJOR", 4, {0, 2, 4, 5}},\n    {"MINOR", 4, {0, 2, 3, 5}},\n};\nint after[] = {9};'
+    deck = lambda *a: json.dumps({"cards": [{"id": a[i], "key": a[i + 1], "name": "x"} for i in range(0, len(a), 2)]})
     cases = [
         ("units: append", check_units(base, u("constexpr UnitId Cathode = 1;\nconstexpr UnitId Sample = 2;\nconstexpr UnitId Drum = 3;")), False),
         ("units: removed", check_units(base, u("constexpr UnitId Cathode = 1;")), True),
@@ -299,6 +357,26 @@ def self_test():
         ("enum: append", check_prefix(["A", "B"], parse_enum("enum class K { A, B, C, Count };", "K"), "K"), False),
         ("enum: insert", check_prefix(["A", "B"], parse_enum("enum class K { A, X, B, Count };", "K"), "K"), True),
         ("enum: rename", check_prefix(["A", "B"], parse_enum("enum class K { A, C };", "K"), "K"), True),
+        ("plain enum: append before its count", check_prefix(parse_enum("enum S : uint8_t { A, B, kSs };", "S"), parse_enum("enum S : uint8_t { A, B, C, kSs };   // append-only", "S"), "S"), False),
+        ("plain enum: insert", check_prefix(parse_enum("enum S : uint8_t { A, B, kSs };", "S"), parse_enum("enum S : uint8_t { A, X, B, kSs };", "S"), "S"), True),
+        ("plain enum: no count, a value removed", check_prefix(parse_enum("enum S : uint8_t { A, B, C };", "S"), parse_enum("enum S : uint8_t { A, B };", "S"), "S"), True),
+        ("plain enum: not the one a longer name starts with", [] if parse_enum("enum SliceMode : uint8_t { A };", "Slice") is None else ["found"], False),
+        ("plain enum: a forward declaration is not the list", [] if parse_enum("enum S : uint8_t;\nenum S : uint8_t { A, B };", "S") == ["A", "B"] else ["wrong"], False),
+        ("table: a row appended", check_prefix(parse_table(scales, "kScales"), parse_table(scales.replace("};", '    {"NEW", 2, {0, 7}},\n};'), "kScales"), "t"), False),
+        ("table: a row put in the middle", check_prefix(parse_table(scales, "kScales"), parse_table(scales.replace('{"MINOR"', '{"NEW", 2, {0, 7}},\n    {"MINOR"'), "kScales"), "t"), True),
+        ("table: a scale's notes changed", check_prefix(parse_table(scales, "kScales"), parse_table(scales.replace("{0, 2, 3, 5}", "{0, 2, 4, 5}"), "kScales"), "t"), True),
+        ("table: a scale called something else", check_prefix(parse_table(scales, "kScales"), parse_table(scales.replace('"MINOR"', '"AEOLIAN, SAD"'), "kScales"), "t"), False),
+        ("table: plain numbers, two swapped", check_prefix(parse_table("static const uint8_t kB[kN] = {1, 2, 4};", "kB"), parse_table("static const uint8_t kB[kN] = {1, 4, 2};", "kB"), "t"), True),
+        ("table: plain numbers, one more", check_prefix(parse_table("static const uint8_t kB[kN] = {1, 2, 4};", "kB"), parse_table("static const uint8_t kB[kN] = {1, 2, 4, 8};", "kB"), "t"), False),
+        ("table: read as its rows", [] if parse_table(scales, "kScales") == ["{0,{}}", "{4,{0,2,4,5}}", "{4,{0,2,3,5}}"] else ["wrong"], False),
+        ("deck: a card appended", check_prefix(deck_cards(deck(1, "S01", 2, "D01")), deck_cards(deck(1, "S01", 2, "D01", 3, "M01")), "d"), False),
+        ("deck: two of main's cards trade places", check_prefix(deck_cards(deck(1, "S01", 2, "D01")), deck_cards(deck(1, "D01", 2, "S01")), "d"), True),
+        ("deck: main's last card gone, its number given again", check_prefix(deck_cards(deck(1, "S01", 2, "D01")), deck_cards(deck(1, "S01", 2, "M01")), "d"), True),
+        ("deck: main's last card gone", check_prefix(deck_cards(deck(1, "S01", 2, "D01")), deck_cards(deck(1, "S01")), "d"), True),
+        ("deck: a build's own card, then main gains one", check_prefix(deck_cards(deck(1, "S01", 2, "D01")), deck_cards(deck(1, "S01", 2, "D01", 10417, "S90")), "d"), False),
+        ("deck: main's new card lands before a build's own", check_prefix(deck_cards(deck(1, "S01", 2, "D01")), deck_cards(deck(1, "S01", 2, "D01", 10417, "S90")), "d")
+         + check_prefix(deck_cards(deck(1, "S01", 2, "D01", 3, "M01")), deck_cards(deck(1, "S01", 2, "D01", 3, "M01", 10417, "S90")), "d"), False),
+        ("deck: a number twice", check_prefix(None, deck_cards(deck(1, "S01", 1, "D01")), "d"), True),
         ("ids: append", check_prefix([("Cathode.0", "cutoff")], parse_ids("Cathode.0 cutoff\nCathode.1 res\n"), "p"), False),
         ("ids: renamed", check_prefix([("Cathode.0", "cutoff")], parse_ids("Cathode.0 freq\n"), "p"), True),
         ("ids: removed", check_prefix([("Cathode.0", "cutoff"), ("Cathode.1", "res")], parse_ids("Cathode.1 res\n"), "p"), True),

@@ -86,10 +86,23 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.voices = s.voicesTo;
     for (int k = 0; k < kSingers; ++k) s.inc[k] = s.incTo[k];
 }
-inline float edge(float t, float dt, float inv) {   // what rounds a saw's corner
-    if (t < dt) { t *= inv; return t + t - t * t - 1.0f; }
-    if (t > 1.0f - dt) { t = (t - 1.0f) * inv; return t * t + t + t + 1.0f; }
-    return 0.0f;
+// One step of a voice's saw, its corner rounded: the step that comes round is the one after the corner
+inline __attribute__((always_inline)) float saw(float& phase, float inc, float inv, float before) {
+    float t = phase + inc;
+    if (t >= 1.0f) {
+        phase = t -= 1.0f;
+        const float x = t * inv;
+        return 2.0f * t - (x + x - x * x);
+    }
+    phase = t;
+    if (t <= before) return 2.0f * t - 1.0f;
+    const float x = (t - 1.0f) * inv;
+    return 2.0f * (t - 1.0f) - x * (x + 2.0f);
+}
+inline __attribute__((always_inline)) float bent(float x) {   // lean::tanhFast, which is a call in code built for size
+    x = fmaxf(-3.0f, fminf(x, 3.0f));
+    const float x2 = x * x;
+    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
 }
 float process(void* p, void*, const float* l, const float* r, float* ol, float* or_, int n) {
     State& s = *(State*)p;
@@ -107,57 +120,58 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
         f.g += 0.12f * (g - f.g);
         f.loud += 0.12f * (kLoud[a][k] + m * (kLoud[b][k] - kLoud[a][k]) - f.loud);
         const float q = k == 0 ? 0.14f : 0.09f;   // one over how sharp
-        f.a1 = 1.0f / (1.0f + f.g * (f.g + q)); f.a2 = f.g * f.a1; f.a3 = q * f.loud;
+        f.a1 = 1.0f / (1.0f + f.g * (f.g + q)); f.a2 = f.g * f.a1; f.a3 = (k == 1 ? 6.0f : 7.0f) * q * f.loud;
     }
-    float inv[kSingers];
-    for (int k = 0; k < kSingers; ++k) { s.inc[k] += 0.04f * (s.incTo[k] - s.inc[k]); inv[k] = 1.0f / s.inc[k]; }
+    float inv[kSingers], before[kSingers];
+    for (int k = 0; k < kSingers; ++k) { s.inc[k] += 0.04f * (s.incTo[k] - s.inc[k]); inv[k] = 1.0f / s.inc[k]; before[k] = 1.0f - s.inc[k]; }
     const float g0 = s.match.gain;
     s.match.step(n);
     const float dg = (s.match.gain - g0) / (float)n;
-    float pk = 0.0f, trim = g0;
+    float pk = 0.0f, trim = g0, high = s.high, dc = s.dc, tilt = s.tilt, voice = s.voice, lastL = s.last[0], lastR = s.last[1];   // (kept here, not in the state: what goes out could be the state, for all the compiler knows)
+    uint32_t noise = s.noise;
+    const float breath = s.breath * (4.0f / 2147483648.0f), wide = 0.12f * s.voices;
     for (int i = 0; i < n; i += kStep) {
         float top = 0.0f, hi = 0.0f;
-        for (int j = i; j < i + kStep; ++j) { const float x = 0.5f * (l[j] + r[j]); top = fmaxf(top, fabsf(x)); s.high += 0.15f * (x - s.high); hi = fmaxf(hi, fabsf(x - s.high)); }
+        for (int j = i; j < i + kStep; ++j) { const float x = 0.5f * (l[j] + r[j]); top = fmaxf(top, fabsf(x)); high += 0.15f * (x - high); hi = fmaxf(hi, fabsf(x - high)); }
         s.loud += (top > s.loud ? 0.05f : s.fall) * (top - s.loud);
         s.bright += 0.01f * (hi / (top + 0.002f) - s.bright);
-        const float dv = (s.loud - s.voice) * (1.0f / (float)kStep);
+        const float dv = (s.loud - voice) * (2.0f / (float)kStep), even = 0.25f / (s.loud + 0.003f);
         for (int j = i; j < i + kStep; j += 2) {
-            float w[kEars] = {};
-            for (int k = 0; k < kSingers; ++k) {
-                float& ph = s.phase[k];
-                ph += s.inc[k];
-                if (ph >= 1.0f) ph -= 1.0f;
-                w[k & 1] += 2.0f * ph - 1.0f - edge(ph, s.inc[k], inv[k]);
+            float w0 = 0.0f, w1 = 0.0f;
+            for (int k = 0; k < kSingers; k += kEars) {
+                w0 += saw(s.phase[k], s.inc[k], inv[k], before[k]);
+                w1 += saw(s.phase[k + 1], s.inc[k + 1], inv[k + 1], before[k + 1]);
             }
-            s.noise = s.noise * 1664525u + 1013904223u;
-            const float air = (float)(int32_t)s.noise * (1.0f / 2147483648.0f) * s.breath * 4.0f;
+            noise = noise * 1664525u + 1013904223u;
+            const float air = (float)(int32_t)noise * breath;
             // the lane itself, evened and driven, its low end down: a mouth shapes harmonics, and a round sound has few
-            const float u = 0.25f * (l[j] + r[j] + l[j + 1] + r[j + 1]) / (s.loud + 0.003f), buzz = lean::tanhFast(3.0f * u + 0.5f);
-            s.dc += 0.004f * (buzz - s.dc);
-            s.tilt += 0.18f * (buzz - s.dc - s.tilt);
-            const float mid = own * (3.0f * (buzz - s.dc) - 2.0f * s.tilt) + choir * (w[0] + w[1]) + 0.25f * air;
+            const float u = (l[j] + r[j] + l[j + 1] + r[j + 1]) * even, buzz = bent(3.0f * u + 0.5f);
+            dc += 0.004f * (buzz - dc);
+            tilt += 0.18f * (buzz - dc - tilt);
+            const float mid = own * (3.0f * (buzz - dc) - 2.0f * tilt) + choir * (w0 + w1) + 0.25f * air;
             float y = 0.0f;
             for (int k = 0; k < kFormants; ++k) {
                 Formant& f = s.f[k];
                 const float v3 = mid - f.s2, v1 = f.a1 * f.s1 + f.a2 * v3, v2 = f.s2 + f.g * v1;
                 f.s1 = 2.0f * v1 - f.s1; f.s2 = 2.0f * v2 - f.s2;
-                y += f.a3 * v1 * (k == 1 ? 6.0f : 7.0f);
+                y += f.a3 * v1;
             }
-            y = lean::tanhFast(y);   // (three formants on one hit's first buzz stand far over it)
-            s.voice += 2.0f * dv;
-            const float side = 0.12f * s.voices * (w[0] - w[1]);
+            y = bent(y);   // (three formants on one hit's first buzz stand far over it)
+            voice += dv;
+            const float side = wide * (w0 - w1);
             trim += 2.0f * dg;
-            const float v = s.voice * 0.95f;
+            const float v = voice * 0.95f;
             if (j == i) s.match.hear(0.5f * (l[j] + r[j]), y * v);
             const float ll = (y + side) * v * trim, rr = (y - side) * v * trim;
             pk = fmaxf(pk, fmaxf(fabsf(ll), fabsf(rr)));
-            ol[j] = 0.5f * (ll + s.last[0]); or_[j] = 0.5f * (rr + s.last[1]);
-            ol[j + 1] = s.last[0] = ll; or_[j + 1] = s.last[1] = rr;
+            ol[j] = 0.5f * (ll + lastL); or_[j] = 0.5f * (rr + lastR);
+            ol[j + 1] = lastL = ll; or_[j + 1] = lastR = rr;
         }
     }
+    s.high = high; s.dc = dc; s.tilt = tilt; s.voice = voice; s.last[0] = lastL; s.last[1] = lastR; s.noise = noise;
     return pk + 0.0f * (s.f[0].s1 + s.f[1].s1 + s.f[2].s1 + s.high + s.dc + s.tilt + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.45f; }
+float cost(const int16_t*) { return 1.36f; }   // 1.13 counted, times what card K17 timed the loop before it over its count (estimated: K18 times this one)
 void place(void* p, const Place& at) {
     State& s = *(State*)p;
     if (memcmp(s.notes, at.notes, sizeof s.notes)) { memcpy(s.notes, at.notes, sizeof s.notes); tune(s); }

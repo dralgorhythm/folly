@@ -44,6 +44,7 @@ public:
         if (rec_.state != REC_DONE) return false;
         dropAsked_ = false;
         sample = recorder_.recKeep();
+        refresh();   // (nobody polls off the screen, and the song is not kept while a take is open: Ui::keepWork)
         return true;
     }
     // Why a kept take is not on the card (None: it was saved).
@@ -55,6 +56,7 @@ public:
         if (rec_.state != REC_DONE) return false;
         dropAsked_ = false;
         recorder_.recDiscard();
+        refresh();
         return true;
     }
 

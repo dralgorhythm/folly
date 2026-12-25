@@ -20,7 +20,8 @@
 
 namespace app {
 
-inline bool performing(const Transport& tp) { return tp.cards.any() || tp.knobs.n || tempAway(tp.temp) || tp.temp.gliding; }
+// Something is on the song that is not the player's own: a copy of it is cleaned first (copyClean)
+inline bool performing(const Transport& tp) { return tp.cards.any() || tp.knobs.n || tempAway(tp.temp) || tp.temp.gliding || tp.songKit.on; }   // (a slot's kit rings on after STOP)
 
 // What a performer may move in a Ground: the one list. A card or TEMP that writes another field of a Ground adds it here (test_performers.cpp
 // lands every card in the middle of a copy and says so). Everything before the Grounds in a Project is read again whole.

@@ -1069,6 +1069,7 @@ void Ui::openRecorder() {
 void Ui::keyUp(Key k) {
     const auto quick = [this](uint32_t at) { return clock_.nowMs() - at < feel::kThoughtMs; };   // (held longer with nothing used: thought better of)
     if (showTook((int)k, false)) return;
+    letGo();
     undo_.more();
     if (k == Key::Rec && recHeld_) {
         recHeld_ = false;
@@ -1747,7 +1748,9 @@ void Ui::songLoaded() {
 void Ui::cardNews(Toast why) {
     cardSaid_ = why;
     keepFailed_ = false;
-    if (why != Toast::None) say(why);
+    if (why != Toast::None) { say(why); return; }
+    keepDue_ = true;   // the card is back: it gets what it missed, and nothing if it has the song
+    keepAt_ = clock_.nowMs();
 }
 
 void Ui::startedOn(const WorkPlace& at) {
@@ -2571,6 +2574,7 @@ void Ui::layerUp(int i) {
         if (handSlot_ >= 0) handPush(i, true);
     }
     if (showTook(kShowLanes + i, false)) return;
+    letGo();
     if (lanesHeld_ >> i & 1) {
         lanesHeld_ &= (uint16_t)~(1u << i);
         press();   // (what turns next is another gesture)
