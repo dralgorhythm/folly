@@ -52,6 +52,7 @@ a.btn.go:hover,button.btn.go:hover{background:var(--blue);border-color:var(--blu
 .box-head{font-size:27px;margin:0 0 8px}
 .box.warn{background:var(--sun);max-width:none;margin-left:-20px;margin-right:-20px;padding:20px}
 .box.warn>*{max-width:42em}
+.put{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;max-width:640px;margin:20px 0 8px} .put figure{margin:0} .put svg{display:block;width:100%;height:auto} .put text{font-family:var(--hand);fill:currentColor} .put figcaption{font:400 18px/1.15 var(--hand);text-align:center;padding-top:6px}
 .steps{margin:0 0 12px;padding-left:26px}
 .steps li{margin:0 0 8px;padding-left:4px;overflow-wrap:anywhere}
 .steps li::marker{font-weight:600;color:var(--red)}

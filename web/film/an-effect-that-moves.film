@@ -6,7 +6,7 @@ turn ENERGY to LIFT
 press PLAY
 bars 1
 roll
-say A song is playing. Tap {LANE 8}, its reed, and press {FX}.
+say A song is playing. Tap {LANE 8}, its reed, and press {FX}, the middle ring with a dot.
 press LANE 8
 wait 0.4
 press FX
@@ -19,7 +19,7 @@ say Press {KNOBS}, and the knobs are the crusher's own. Turn RATE up, and the cr
 press KNOBS
 turn RATE by 25
 bars 2
-say Now let that knob move by itself. Hold {MOD}, turn RATE, and let go of both.
+say Now let that knob move by itself. Hold {MOD}, the ring to its left, turn RATE, and let go of both.
 hold MOD
 turn RATE by 30
 shows TO CRUSH RATE +30%
