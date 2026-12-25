@@ -4,7 +4,7 @@
 
 namespace gfx::page {
 
-// ---- cards, drawn as cards (Jordan 2026-12-21: "why aren't they cards?"): cream stock with an inked border, a band in the slot's colour
+// ---- cards, drawn as cards: cream stock with an inked border, a band in the slot's colour
 // (WHEN / WHAT / WHERE; a Starter is gold), the suit's pip in the band's corner (a Dare a burst, a Move an arrow, a Starter a sun), the
 // name in ink, and LIFE (bars before it lifts itself) as pips along the foot. The table's cards are big and also say what the card does.
 // The suit's pip, in art pixels (3 px), centred on (x, y): a Dare an exclamation, a Move an arrow to the right, a Starter a sun.

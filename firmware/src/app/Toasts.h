@@ -341,7 +341,7 @@
     X(SetupNotLockable, "SETUP KNOB: NOT LOCKABLE")         \
     X(NotUsedByModel, "NOT USED BY MODEL")
 
-// What stops a press: an error, a refusal, or a question before work is lost (Jordan 2026-12-21, control ergonomics). Eyes are on the keys when one
+// What stops a press: an error, a refusal, or a question before work is lost (control ergonomics). Eyes are on the keys when one
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
