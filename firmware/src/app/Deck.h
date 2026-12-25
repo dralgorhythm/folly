@@ -15,18 +15,16 @@ constexpr uint16_t cardId(const char* key, int i = 0) {   // a card's id by its 
 }
 // Whose a card's number is. Main's cards run 1..kDeckRun, each on the place of its number. A build that is not main's adds its own after them,
 // numbered from the range kept for that (tools/id_ranges.py CARDS_KEPT), in any order, so a song of one build never names another build's
-// card. On main the run is the whole deck, and nothing is searched.
+// card. deckCard (Deck.cpp) reads the run by place and searches the rest; on main the run is the whole deck, and nothing is searched.
 constexpr int deckRun(const CardDef* deck, int n) {
     int i = 0;
     while (i < n && deck[i].id == i + 1) ++i;
     return i;
 }
 constexpr int kDeckRun = deckRun(kDeck, kDeckCards);
-// The card numbered `id` in a deck of `n` whose first `run` are on the places of their numbers, or null.
-constexpr const CardDef* findCard(const CardDef* deck, int n, int run, uint16_t id) {
-    if (id >= 1 && id <= run && deck[id - 1].id == id) return &deck[id - 1];
-    for (int i = run; i < n; ++i)
-        if (deck[i].id == id) return &deck[i];
+constexpr const CardDef* ownCard(const CardDef* own, int n, uint16_t id) {   // among a build's own cards, by search
+    for (int i = 0; i < n; ++i)
+        if (own[i].id == id) return &own[i];
     return nullptr;
 }
 constexpr bool underMints(const CardDef* deck, int n) {

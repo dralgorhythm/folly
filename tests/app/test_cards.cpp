@@ -383,10 +383,10 @@ int main() {
                                {10000, CardSuit::Dare, CardSlot::None, 0, 0, 0, "e", "", ""}};
         const int n = 5, run = deckRun(own, n);   // count-ok: the rows above
         bool found = run == 3;                    // count-ok: main's part of them
-        for (int i = 0; i < n; ++i) found &= findCard(own, n, run, own[i].id) == &own[i];
+        for (int i = run; i < n; ++i) found &= ownCard(own + run, n - run, own[i].id) == &own[i];
         bool none = true;
-        for (const int id : {0, 4, 5, 9999, 10001, 10416, 10418, 10999, 11000, (int)kMintBase - 1, (int)kMintBase, 0xFFFF}) none &= !findCard(own, n, run, (uint16_t)id);
-        ok(found && none && underMints(own, n), "a deck with cards of its own after main's: each is found by its number, and no other number finds one");
+        for (const int id : {0, 1, 3, 4, 5, 9999, 10001, 10416, 10418, 10999, 11000, (int)kMintBase - 1, (int)kMintBase, 0xFFFF}) none &= !ownCard(own + run, n - run, (uint16_t)id);
+        ok(found && none && underMints(own, n), "a deck with cards of its own after main's: the run ends where they begin, each is found by its number, and no other number finds one");
         bool real = true;   // this build's deck: a kept number finds a card only if a card has it (on main, none)
         for (int id = 10000; id <= 10999; ++id) {   // count-ok: tools/id_ranges.py CARDS_KEPT
             const CardDef* has = nullptr;

@@ -9,7 +9,8 @@ CardFx CardDef::fx(int i) const {
     return CardFx{(CardDo)f.what, (CardTarget)f.target, f.index, f.ramp, f.by, f.arg};
 }
 const CardDef* deckCard(uint16_t id) {
-    return findCard(kDeck, kDeckCards, kDeckRun, id);   // main's ids run 1..N (deck.py checks); a build's own follow them
+    // main's own by place (they run 1..kDeckRun: deck.py checks), a build's own by search. Written against kDeck by name: main's image is then byte for byte what it was
+    return id >= 1 && id <= kDeckRun && kDeck[id - 1].id == id ? &kDeck[id - 1] : ownCard(kDeck + kDeckRun, kDeckCards - kDeckRun, id);
 }
 
 }  // namespace app
