@@ -7414,6 +7414,15 @@ static void testSourceChoice() {
         ok(h.source == SRC_STEPS && h.len == 32, "what the choice kept of a lane that was written since is let go: LENGTH " + std::to_string(h.len));
         h = own;
         r.ui->tick();
+        // the lane becomes another (a song lands on the bar) with a click still in the air
+        r.ui->turn(0, 1);
+        LaneHead other = own;
+        other.root = (uint8_t)(own.root + 5);
+        h = other;
+        r.rests();
+        ok(same(h, other), "a click made for a lane that is gone lands nowhere: source " + std::to_string(h.source));
+        h = own;
+        r.ui->tick();
         // another knob before the hand has rested
         const int hits = h.euK;
         for (int k = 0; k < 5; ++k) r.ui->turn(0, 1);
@@ -7454,6 +7463,8 @@ static void testSourceChoice() {
         r.key(Key::Osc2);
         r.turn(0, 5);
         ok(h.source == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase taken while the song plays waits for the bar line");
+        r.tap(1); r.pj->grounds[r.tp.pat].lanes[1].source = SRC_STEPS; r.ui->tick(); r.turn(0, 5); r.tap(0);
+        ok(r.ui->source().waitsForBar(0) && r.ui->source().waitsForBar(1), "another lane takes one before the bar: both wait");
         r.key(Key::Add);
         ok(has(r.toast(), "NOT HEARD YET") && h.source == SRC_PHRASE, "PRINT before it: nothing printed, and a word why: " + r.toast());
         for (int b = 0; b < 4000 && r.ui->source().waitsForBar(0); ++b) { r.run(8); r.sv.now += 6; r.ui->tick(); }

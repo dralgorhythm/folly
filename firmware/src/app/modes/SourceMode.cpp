@@ -79,13 +79,14 @@ void SourceMode::take(int bi) {
         return;
     }
     if (!now) waitFor(p_.ps.sel);
+    else waits_ &= (uint16_t)~(1u << p_.ps.sel);   // (at once: it is heard at the next step)
     p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
 }
 
 void SourceMode::waitFor(int lane) {
     const Transport& tp = p_.transport();
     if (!tp.playing) return;   // (stopped, it is there at once)
-    waitLane_ = (int8_t)lane;
+    waits_ |= (uint16_t)(1u << lane);
     waitStep_ = tp.shownStep;
 }
 
@@ -118,6 +119,7 @@ void SourceMode::landOn(int to) {
 void SourceMode::rest() {
     if (!pick_.turning()) return;
     LaneHead& h = p_.lane();
+    if (memcmp(&h, &last_, sizeof last_)) { pick_.end(); return; }   // (another song, UNDO or a load came first: the click was for a lane that is gone)
     const int from = sourcePlace(h), to = pick_.land();
     p_.dirty();
     if (to == from) return;
@@ -136,9 +138,9 @@ void SourceMode::rest() {
 
 void SourceMode::settle() {
     const Transport& tp = p_.transport();
-    if (waitLane_ >= 0) {   // until the playhead is in another bar, or has gone round (a Ground of one bar)
+    if (waits_) {   // until the playhead is in another bar, or has gone round (a Ground of one bar)
         const int16_t at = tp.shownStep;
-        if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waitLane_ = -1;
+        if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waits_ = 0;
         else waitStep_ = at;
     }
     const bool here = p_.ps.mode == Mode::Source;

@@ -36,7 +36,7 @@ class SourceMode final : public ModeController {
     void before(int enc);   // a knob of this page is about to turn
     void settle();   // each pass, before every input: SOURCE lands once the hand rests, and a choice ends where its lane, Ground or page is left
     // The lane has taken a phrase that the song has not reached yet (it starts on the bar line): what it plays is still what was there
-    bool waitsForBar(int lane) const { return waitLane_ == lane; }
+    bool waitsForBar(int lane) const { return waits_ >> lane & 1; }
     bool key(Key k) override;   // three bars: the chords of the phrase's file become the Ground's progression; with nine dots: the lane's own steps are kept as a phrase
 
     const PhraseChords* chords() const;   // what three bars takes; null: the lane's phrase has none
@@ -66,7 +66,7 @@ class SourceMode final : public ModeController {
     Picker<LaneHead, kMostPlaces> pick_;   // each source the choice has been through, as the lane was on it: going back gives all of it back, its length too
     int8_t pickLane_ = -1, pickGround_ = -1;   // whose choice it is
     LaneHead last_{};           // that lane as the choice last left it: any other is somebody else's writing, and the choice is over
-    int8_t waitLane_ = -1;      // the lane whose phrase waits for the bar, -1: none
+    uint16_t waits_ = 0;        // a bit for each lane whose phrase waits for the bar (they all start on the same line)
     int16_t waitStep_ = 0;      // the playhead as last seen since it was taken
     uint8_t face_ = SOURCE;
 };
