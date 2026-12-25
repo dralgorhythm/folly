@@ -4,7 +4,6 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-#if DBOY_ICE
 // ICE's place. The sky and the ice are the backdrop, the ship and the seal figures of its cast, and so are the old cracks once more, to be lit; the new
 // crack, and the snow we stand on, are drawn.
 namespace gfx::scenes {
@@ -170,4 +169,3 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
 }
 
 }  // namespace gfx::scenes
-#endif
