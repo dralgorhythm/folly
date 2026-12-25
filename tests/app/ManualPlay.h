@@ -1251,7 +1251,8 @@ void readSong() {
     r.at("Put your parts in order");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
     r.press("PLAY"); r.press("REC"); r.is(r.ui->taking(), "a take");
-    r.press("HOME"); r.lane(2); r.press("MUTE"); r.hold("FILL"); r.wait(300); r.letGo("FILL"); r.bars(1);
+    r.press("HOME"); r.lane(2); r.press("MUTE"); r.hold("FILL"); r.wait(300); r.letGo("FILL");
+    r.press("COLOUR"); r.hold("TEMP"); r.turn("FILTER", -9); r.letGo("TEMP"); r.bars(1);
     r.at("ends the take");
     r.press("REC"); r.wait(500); r.is(!r.ui->taking() && r.pj->nRowEvents >= 2, "what landed is in the song: " + std::to_string(r.pj->nRowEvents));
     r.press("STOP"); r.press("UNDO"); r.is(!r.pj->nRowEvents, "one UNDO takes the whole take out"); r.with("SHIFT", "UNDO"); r.is(r.pj->nRowEvents, "");

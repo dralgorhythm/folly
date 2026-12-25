@@ -32,11 +32,12 @@ CALLS = [   # (who calls through a pointer, whom it can reach); demangled names,
     (r"^gfx::drawScreen\(", r"^gfx::page::draw\w+\(|^(worlds|views)::.*::(face|frame|scene|draw)\("),
     (r"^gfx::page::drawSound\(", r"^gfx::scenes::"),
     (r"^gfx::.*::play\(", ENGINE + r"(compile|start|render|tail)\("),
-    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey|loadNow)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
+    (r"^app::Ui::(turn|apply|key\w+|pageKey|press\w*|layerDown|tick|rowKey)\(", r"^app::\w+Mode::(apply|key|rest)\("),       # ModeController
     (r"^app::Ui::(bindings|describe|turn|apply|touched)\(", r"^app::\w+Mode::(bindings|describe|place|gap|bar|visit)\("),
     (r"^app::(?!" + ASKS_NOTHING + r")\w+Mode::" + ACTS, r"^app::Ui::(" + PANEL + r")\("),   # app/Panel.h
     (r"^app::Panel::(?!say\()" + ACTS, r"^app::Ui::(settle|ensurePage|selectLane|refreshSlices)\("),
-    (r"^app::(Ui|Panel|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
+    (r"^app::SongLoads::(load|tick|landed|cameBack)\(", r"^app::Ui::(song(Edited|MayWait|Stops|Leaves|Loaded|Landed|TurnedBack)|undoNow|setMode)\("),   # app/SongLoads.h SongHost
+    (r"^app::(Ui|Panel|SongLoads|\w+Mode|RecordSession|SampleBrowser|CardSlots|Undo)::" + ACTS, r"^board::BoardServices::(?!export)"),   # app/Services.h
     (r"^app::ExportSession::", r"^board::BoardServices::export"),
     (RENDERS, r"^audio::Instrument::(render|beginBlock)\("),
     (r"^app::Sequencer::", r"^audio::Instrument::(noteOn|noteOff|reserveAhead|releaseAhead|fx\w+|sliceCut|keepSounding)\("),   # app/Sequencer.h NoteSink

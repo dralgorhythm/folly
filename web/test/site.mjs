@@ -472,7 +472,8 @@ async function manualPage() {
   else ok(await ev(`fetch(document.querySelector("#pdf").href, { method: "HEAD" }).then((r) => r.status === 200)`), "manual: the PDF is there");
   const t = await ev("document.body.innerText");
   for (const w of ["no warranty", "Windows", "macOS", "Bare Bones", "the first release"]) ok(t.toLowerCase().includes(w.toLowerCase()), "manual: mentions " + w);
-  ok(t.indexOf("no warranty") < t.toLowerCase().indexOf("installing on windows"), "manual: the disclaimer comes before the steps");
+  ok(await ev(`(() => { const a = document.querySelector('#install a[href="install.html"]'); return !!a && a.offsetParent !== null && !!(document.querySelector("#disclaimer").compareDocumentPosition(a) & 4); })()`), "manual: the way to the install page, after the disclaimer");
+  ok(await ev(`[...document.querySelectorAll(".only-paper")].every((e) => e.offsetParent === null)`), "manual: what is only in the PDF is not on the page");
   await wide("manual, wide");
   await shot("manual_top");
   await ev(`document.documentElement.style.scrollBehavior = "auto"; document.querySelector("#step").scrollIntoView(); 1`);
