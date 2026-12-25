@@ -12,6 +12,8 @@ DBOY_KEEP_PLAYING passed on two cards and stayed off for a day, because the log 
                  is turned on in the same pull request
     the waiting  an open check names what it waits for: a card (K12), an issue (#1206) or both. A card that has a row in the log has been played, so
                  nothing waits for it any more
+    the hands    a staged option that a player's hands or a song reach (its name is in the code under PLAYED) is switched on for the random play
+                 (tests/play/CMakeLists.txt): every other test plays without it (#1723, #1809)
 """
 import os, re, sys
 
@@ -19,6 +21,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = "docs/BOARD_TESTING.md"
 CHECKS = "docs/board_checks"
 CMAKE = "firmware/CMakeLists.txt"
+PLAY = "tests/play/CMakeLists.txt"
+PLAYED = ["firmware/src/" + d for d in ("app", "engines", "fx", "worlds")]
 NAME = re.compile(r"`(DBOY_[A-Z0-9_]+)(?:=\w+)?`")
 VERDICT = re.compile(r":?\*{0,2}:? *\*{0,2}(pass|fail|owed)", re.I)
 STAGED = re.compile(r"\*staged\* `(DBOY_\w+)`")
@@ -48,7 +52,8 @@ def parts(text):
     return re.sub(r"^# +", "", head.strip()), {k: v.strip() for k, v in zip(rest[::2], rest[1::2])}
 
 
-def findings(doc, checks, cmake):
+def findings(doc, checks, cmake, reached="", play=""):
+    """reached: the code a player's hands or a song reach. play: what builds the random play."""
     out = []
     options = dict(re.findall(r'^option\((DBOY_\w+) .*\b(ON|OFF)\)', cmake, re.M))
     results = table(section(doc, "## Board check log"))
@@ -64,6 +69,10 @@ def findings(doc, checks, cmake):
     for n, f in waiting.items():
         if options.get(n) != "OFF":
             out.append("%s stages %s, which %s: move the check to the log" % (f, n, "is ON" if n in options else "is no option"))
+
+    for n in waiting:
+        if re.search(r"\b%s\b" % n, reached) and not re.search(r"\b%s=1\b" % n, play):
+            out.append("%s changes what a hand can reach and the random play is built without it: add %s=1 to play_checked in %s" % (n, n, PLAY))
 
     last = {}
     for r in results:
@@ -110,10 +119,10 @@ GOOD_CHECK = "# New *staged* `DBOY_NEW`\n\n**Waits for:** K3, #7\n\n**Check:** l
 
 
 def self_test():
-    good = GOOD_DOC + "@@" + GOOD_CHECK + "@@" + GOOD_CMAKE
+    good = GOOD_DOC + "@@" + GOOD_CHECK + "@@" + GOOD_CMAKE + "@@#ifdef DBOY_NEW@@definitions(DBOY_NEW=1)"
     def told(text):
-        doc, check, cmake = text.split("@@")
-        return findings(doc, {"new.md": check} if check else {}, cmake)
+        doc, check, cmake, reached, play = text.split("@@")
+        return findings(doc, {"new.md": check} if check else {}, cmake, reached, play)
     faults = [
         ("a pass that stays off", "`DBOY_NEW`: owed**", "`DBOY_NEW`: pass**", "is still OFF"),
         ("a result told in a sentence", "`DBOY_NEW`: owed**, no", "`DBOY_NEW`:** came back both times, no", "without a verdict"),
@@ -124,6 +133,7 @@ def self_test():
         ("a tool that is not named", "`DBOY_DRILL`.", "none.", "DBOY_DRILL is OFF and no check"),
         ("a check left after the option went on", '(staged)" OFF', '" ON', "which is ON"),
         ("a check written as a row", "One file each.", "| PR | What |\n|---|---|\n| New | listen |", "not a row"),
+        ("an option no hands were on", "definitions(DBOY_NEW=1)", "", "random play is built without it"),
         ("a log that is gone", "## Board check log", "## Log", "has no table"),
     ]
     bad = ["the good example is reported: " + e for e in told(good)]
@@ -143,7 +153,8 @@ def main():
     if sys.argv[1:]:
         for waits, title, f in sorted((parts(t)[1].get("Waits for", ""), parts(t)[0], f) for f, t in checks.items()): print("%-14s %-90s %s" % (waits, title[:90], f))
         return 0
-    out = findings(read(DOC), checks, read(CMAKE))
+    code = "".join(read(os.path.join(at, f)) for d in PLAYED for at, _, files in os.walk(os.path.join(REPO, d)) for f in files if f.endswith((".h", ".cpp")))
+    out = findings(read(DOC), checks, read(CMAKE), code, read(PLAY))
     for e in out: print("FAILED " + e)
     print("board_checks: %d findings" % len(out))
     return 1 if out else 0

@@ -44,9 +44,7 @@ struct NoteStart {
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // HIT_FLIPPED: this hit plays its slice the other way round (RND REV); HIT_LOOP_BACK
-#if DBOY_RIDE
     uint8_t sliceAt = 0;   // where in its loop it starts, in kLoopParts: a jump into the middle of a slice. 0: at its own start
-#endif
     core::Tick tick;       // when it falls in musical time, ticks since PLAY (C1): what the hit list pins. A strum's notes share their step's
     uint8_t rank;          // 0 a step's; a world hit's rank (design L4), what Energy cuts on
     // The step's sound locks as the sink holds them from the read (NoteSink::reserveAhead), or kNoAhead: none (X03c: a queued start carries no
@@ -237,7 +235,6 @@ class Sequencer {
     const Arp& laneArp(int li) const { return head(li).arp; }
     int laneSample(int li) const { return pj_.sounds[li].params[0]; }
     int laneSlice(int li, int i) const { return pj_.sounds[li].params[lanePageIndex(PG_SLC) * kParamsPerPage + i]; }   // the SLICE page knob i
-#if DBOY_RIDE
     // RIDE (C2, worlds/World.h; app/SequencerRide.cpp): the step a riding lane li reads on the line at `place`, instead of the clock's own. `k`: 0 this line, 1 the next.
     // This line may begin a held piece with nothing of the lane's in it (kRideHeld): then the first step of that beat that is one
     uint16_t ride_[cap::kWorldSlots][2] = {};   // each slot's answer for this line and the next (0: as written)
@@ -265,7 +262,6 @@ class Sequencer {
     void handKey(const LiveHit& h, uint64_t at);
     void takeHand(int s, core::Tick line);
     void rideAgain(uint32_t nowMs);
-#endif
     int sliceMode(int li) const { return laneSampler(li) ? laneSlice(li, SLC_MODE) : (int)SLICE_OFF; }
     bool stepPlays(int li, int i, bool fill) const { return app::stepPlays(ground(), li, i, fill); }
     // One step, read once: what it asks for, and (locks given) the locks the instrument plays, in today's keys (a step extra or a value the

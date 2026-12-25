@@ -54,11 +54,11 @@ Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not ma
 
 The ten keys under the screen are the **lanes**, one sound each. The keys on the right open **pages**. The keys on the left play, record and edit.
 
-- A page key opens its page, for the lane you picked. The same key again takes you back to the page you came from, and {{key:HOME}} always takes you home.
+- A page key opens its page, for the lane you picked. The same key again takes you back to the page you came from, and {{key:HOME}} always takes you home. Only {{key:STEP}} has two pages of its own, and goes from one to the other.
 - Hold {{key:SHIFT}} and press {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}, and you get the same place for the **whole mix**, in gold.
 - The words in the top left corner say whose knobs these are, and where: `LANE 3 · COLOUR` in the lane's colour, or `MIX · COLOUR` in gold.
 - Only need a page for a moment? Hold its key, turn what you came for, and let go: you are back where you were. This works with {{key:MIX}}, {{key:WORLD}}, {{key:SOURCE}}, {{key:STEP}} and the three sound pages.
-- {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces, as many as there are dots beside its name, and round again. On HOME they change the Ground.
+- {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces, as many as there are dots beside its name, and round again. On HOME they change the Ground, and on {{key:STEP}} they go along its steps.
 - {{key:LANE UP}} and {{key:LANE DOWN}} change the lane and stay on the page, or move through a list.
 - {{key:OK}} says yes to whatever is lit.
 - The eight knobs are the eight names on the screen, four along its top and four along its bottom. A dim name does nothing right now; turn it and the screen says why.
@@ -98,7 +98,7 @@ You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once 
 
 1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
 2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Take Bare Bones for this chapter, in the pack `WORKBENCH`. It is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, one step before the first of them: ten sounds and no notes.
-3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. 9 and 10 turn the page.
+3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. {{key:FACE ON}} goes to the next eight.
 4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
 5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
 6. Now give a lane to a world. Pick the lane, press {{key:WORLD}} and turn {{knob:WORLD/WORLD}} until you like the look of one. Press {{key:KNOBS}}, and the lane is the world's to play.
@@ -139,15 +139,19 @@ To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON
 
 ## step | Steps
 
-{{shot:step1|One lane, eight steps at a time.}}
+{{shot:step1|The lane you picked has the open room. A lantern is a note.}}
 
-{{key:STEP}} shows the lane's steps. Tap a lane key to turn a step on or off. 9 and 10 go back and on a page. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}. The Ground is as long as its longest lane.
+{{key:STEP}} is a house, with a room for each lane. The lane you picked has the open one. Each lantern in it is a note: as high as it sounds, as long as it is held, as big as it is loud. The other rooms show what plays beside it. The windows in the roof are the lane's bars, and the one you are in is lit.
 
-The knobs turn the step in the white frame. On an empty step, the first turn puts a note there. To move the frame and change nothing, hold {{key:SHIFT}} and press {{key:FACE BACK}} or {{key:FACE ON}}.
+Lane keys 1 to 8 turn the eight steps over their numbers on or off. {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back or on, and with {{key:SHIFT}} one step, which changes nothing. {{key:SHIFT}} with {{key:LANE UP}} or {{key:LANE DOWN}} goes a bar on or back. A lane can be up to {{n:steps}} steps long, and every lane can have its own length: {{knob:HOME/LENGTH}} is on {{key:HOME}}. The Ground is as long as its longest lane.
+
+The knobs turn the step in the frame. On an empty step, the first turn puts a note there.
 
 {{knobs:STEP/STEPS}}
 
-A step drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
+A lantern drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {{knob:STEP/PLAYS}}.
+
+While the song plays, the house goes along with it, and a knob turns the note you just heard. The first step you touch stops the house where it is; the music plays on. {{key:SHIFT}} with {{key:STEP}} goes back to the music.
 
 ### Play it in
 While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
@@ -156,47 +160,43 @@ On a lane that plays a world, a phrase or another lane, a step you write is not 
 
 When the whole song plays, {{key:REC}} records your performance instead: {{ref:song}} has it.
 
-### One step at a time
-**Hold** a step and turn a knob, and only that step changes. This works for {{knob:STEP/VELOCITY}} and {{knob:STEP/PROB}}, and for the sound too:
+### One step, or a few
+**Hold** a step and only that one changes. Hold several, and they change together.
 
-1. Hold a step and let go without turning. Its **lock** opens, and the screen says so.
-2. Go to any sound page and turn a knob. The step remembers it; the other steps do not.
-3. Tap the step again to close the lock. {{key:CLEAR}} throws its locks away.
+- Turn a knob: {{knob:STEP/VELOCITY}}, {{knob:STEP/PROB}}, any of them.
+- {{key:FACE ON}} makes the note a step longer, and {{key:FACE BACK}} a step shorter.
+- {{key:LANE UP}} and {{key:LANE DOWN}} move it an octave.
+- {{key:COPY}} holds the step, and {{key:PASTE}} puts it on another. {{key:CLEAR}} takes it away.
+
+With nothing held, {{key:COPY}}, {{key:PASTE}} and {{key:CLEAR}} work on the step in the frame, and {{key:OK}} turns it on or off.
+
+A step can keep a sound of its own too:
+
+1. Hold a step and press the key of a sound page. The step's **lock** is open.
+2. Let go of both and turn a knob. The step remembers it; the other steps do not. {{key:CLEAR}} there throws its locks away.
+3. Press {{key:STEP}} to close the lock.
 
 A step holds up to {{word:locks per step}} locks.
 
-### Lanes that follow the key
-On a lane that follows the key or the chords, the lane keys are ten notes instead of steps, and the line under {{key:STEP}} says `KEYS: NOTES`. When stopped, the first is written in the white frame and each one after it on the step that follows. The frame stays on the note you wrote last, so the knobs change that one, and {{key:OK}} takes it off. For a long note, hold its key and press the right arrow: each press makes the note a step longer, up to four bars, and the left arrow takes a step off. {{ref:harmony}} explains what it means to follow.
+### Notes
+Press {{key:STEP}} again and the lane keys are ten notes, low to high: the line under the house says `KEYS: NOTES`. When stopped, the first is written in the frame and each one after it on the step that follows. The frame stays on the note you wrote last, so the knobs change that one, and {{key:OK}} takes it off. For a long note, hold its key and press {{key:FACE ON}}: each press makes the note a step longer, up to four bars. On a lane that follows the key or the chords, no note is wrong; {{ref:harmony}} explains what it means to follow.
 
 ### Record a melody
-1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself, so no note is wrong. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
-2. Press {{key:STEP}}. The lane keys are its notes now, low to high.
+1. Pick a lane that is empty or that you can spare. Press {{key:SOUNDS}}, turn {{knob:SOUNDS/ROLE}} to `LEAD`, find a sound with {{knob:SOUNDS/SCROLL}} and press {{key:OK}}. A lead follows the key by itself. If the shelf is empty, the lane plays samples: hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} to `SYNTH` first.
+2. Press {{key:STEP}} twice. The lane keys are its notes now.
 3. Press {{key:PLAY}}, then {{key:REC}}, and play. A note sounds until you let its key go. It stays where it fell, as long as you held it. On {{key:HOME}} a lane key plays only the lane's own note, so stay on this page.
 4. Press {{key:REC}} again when you like it. {{key:UNDO}} takes the notes back.
 
 ### Chords and arpeggios
-Press {{key:FACE ON}} until the page says `CHORD`. A chord needs enough voices on the lane; the page warns you when there are too few.
+The knobs of `NOTES` make a chord of the note in the frame. Its lanterns hang on one string. A chord needs enough voices on the lane; the page warns you when there are too few.
 
-{{knobs:STEP/CHORD}}
+{{knobs:STEP/NOTES}}
 
-Turn {{knob:STEP/SLIDE}} up and a note held into the next one bends to it instead of being struck, on the whole lane. On `STEPS` you see the two join. Hold a step while you turn, and only the way into that step changes. A note whose {{knob:STEP/GATE}} ends before the next one lets it strike, so you choose where the line slides. An arpeggio slides with {{knob:STEP/ARP GATE}} at 100%.
+Turn {{knob:STEP/SLIDE}} up and a note held into the next one bends to it instead of being struck, on the whole lane. A cord joins the two. Hold a step on `STEPS`, press {{key:STEP}} and turn, and only the way into that step changes. A note whose {{knob:STEP/GATE}} ends before the next one lets it strike, so you choose where the line slides. An arpeggio slides with {{knob:STEP/ARP GATE}} at 100%.
 
 On a step with a chord the same knob is {{knob:STEP/STRUM}}, which spreads the chord's notes in time. The lane still slides there, each note of the chord to the nearest one.
 
-On a sampler lane this face is `SAMPLES` instead: {{knob:STEP/STEP SAMPLE}} gives one step a sample of its own.
-
-## tracker | The tracker
-
-{{shot:tracker_pop|Every lane at once. The step you open shows its note, and its chord.}}
-
-The tracker is another face of {{key:STEP}}: all ten lanes side by side, time running down.
-
-- {{key:LANE UP}} and {{key:LANE DOWN}} move through time, and the lane keys pick the lane. With {{key:SHIFT}} they move a page at a time, and {{key:FACE BACK}} and {{key:FACE ON}} go to the lane beside this one.
-- {{key:OK}} opens a step, and makes one where there is none.
-- Hold {{key:OK}} and the arrows move the note itself: {{key:FACE BACK}} and {{key:FACE ON}} by one note, {{key:LANE UP}} and {{key:LANE DOWN}} by an octave.
-- {{key:CLEAR}} takes the step out.
-
-{{knobs:STEP/TRACKER}}
+On a sampler lane, {{knob:STEP/STEP SAMPLE}} gives one step a sample of its own.
 
 ## source | Where hits come from
 
@@ -253,6 +253,10 @@ With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is s
 {{worlds}}
 
 > About Aftershock: It makes no sound without a lane to listen to. When you choose it, it starts on the first lane that plays; {{knob:WORLD/HEARS}} moves it to another.
+
+> About Switchyard: It has no hits of its own. When you choose it, every drum lane gets on, and plays its own steps in the order the trams stand. `ABOARD`, the last knob, takes the lane you are on off the trams, or puts it back.
+
+> The doors: While the song plays and Switchyard's page is open, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. Hold {{key:SHIFT}}, and the ten keys are lanes again.
 
 ## energy | Energy and FILL
 

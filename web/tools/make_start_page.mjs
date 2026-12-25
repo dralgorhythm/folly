@@ -69,7 +69,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStar
 
 // ---- the Worlds, with the Starter that plays each
 const starters = cards.filter((c) => c.suit === "starter");
-const plays = facts.worlds.filter((w) => w.channels.length);
+const plays = facts.worlds.filter((w) => w.knobs.every(Boolean));   // (not Transport: it has readings only)
 known("World", plays.map((w) => w.name), words.worlds);
 const starterOf = (name) => read(`web/film/world-${slug(name)}.film`).match(/^starter (.+)$/m)?.[1];
 const world = (w) => {

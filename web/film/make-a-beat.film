@@ -20,8 +20,8 @@ press LANE 1
 wait 0.4
 press LANE 5
 wait 0.4
-say {LANE 10} turns to the next eight steps. The same again.
-press LANE 10
+say {FACE ON} goes to the next eight steps. The same again.
+press FACE ON
 wait 0.4
 press LANE 1
 wait 0.4

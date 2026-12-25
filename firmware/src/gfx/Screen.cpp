@@ -37,9 +37,7 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (emptySlot(ui)) return;
     names::level(cv, acc);
     Str<24> t;
-#if DBOY_RIDE
     if (const int on = w.boards()) names::sign(cv, acc, t.num(on).add(on == 1 ? " LANE GETS ON" : " LANES GET ON").c_str());
-#endif
     if (w.gives() < 0) return;
     t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
     names::sign(cv, acc, t.c_str());
@@ -274,10 +272,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             if (c->at) cap.add(c->at).ch(' ');
             cap.add(c->print);
         }
-        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps, the tracker's lanes
+        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
         if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");
-        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.tracker() ? "LANES" : ui.noteKeys() ? "NOTES" : "STEPS");
+        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
     }
@@ -286,12 +284,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
     }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
-#if DBOY_HOUSE
-    const bool house = pl == Place::Step;   // (STEPS and NOTES; the Tracker has no key there)
+    const bool house = pl == Place::Step;   // (STEPS and NOTES)
     const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
-#else
-    const int faces = ui.faces() > 1 ? ui.faces() : 0, face = ui.face();
-#endif
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     constexpr int kMarksX = 436, kCapsW = 2 * kSideGap + kSideW + kMoreW;   // the lanes stand in one place on every page and the name grows to the left; only a head too long for that moves them
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
@@ -462,9 +456,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 #if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
-#if DBOY_HOUSE
-    if (ui.mode() == Mode::Step && !ui.tracker()) return page::houseBackdrop();
-#endif
+    if (ui.mode() == Mode::Step) return page::houseBackdrop();
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
@@ -496,15 +488,14 @@ void drawToast(Canvas& cv, const Ui& ui) {
     // or is a picture), PLAY on the half of the grid the selected lane is not in. By the evening
     // water it is in the sky: you and Fern sit where it would be
     const Mode md = ui.mode();
-    const bool lowRow = ui.tracker() && ui.trackerRow() % kTrackerRows >= 8;   // the tracker: as PLAY, on the half the cursor is not in
     const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
-    const bool roof = DBOY_HOUSE && md == Mode::Step;   // (over the house's rooms it would hide a lane)
+    const bool roof = md == Mode::Step;   // (over the house's rooms it would hide a lane)
     if (roof) {   // over the two dormers the bar on show is not one of
         constexpr int kLeft = 393, kRight = 753;   // their middles (gfx/pages/House.cpp)
         bx = (ui.stepPage() / 2 < 2 ? kRight : kLeft) - bw / 2;   // count-ok: two halves a bar, two bars a side
         bx = bx < 4 ? 4 : bx > kWidth - 4 - bw ? kWidth - 4 - bw : bx;
     }
-    const int ty = cards || roof ? kCapTopY + kCapH - 1 : ((md == Mode::Step && !ui.tracker()) || lowRow || md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5) || ui.onKnock() || ui.onFinds()) ? 96 : 403;
+    const int ty = cards || roof ? kCapTopY + kCapH - 1 : (md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5) || ui.onKnock() || ui.onFinds()) ? 96 : 403;
     cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
     cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
 }

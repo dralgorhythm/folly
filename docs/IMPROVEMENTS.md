@@ -12,7 +12,7 @@ Kept so the numbers can be found again, with how each was won. State of 24 Decem
 
 | What | Before | Folly | How, and where it's proven |
 | --- | --- | --- | --- |
-| What plays a lane | Stock: beats, up to 128 a bank, with probability, fills, arpeggios and ten LFOs. Nemesis: Euclid rhythms and steps, with probability, chords and settings locked to a step | All of Nemesis's, plus phrases, another lane, or one of nine Worlds: small simulations whose events become hits | Each World is one file behind one small contract, in whole-number maths so it plays the same on the board and in a browser (code) |
+| What plays a lane | Stock: beats, up to 128 a bank, with probability, fills, arpeggios and ten LFOs. Nemesis: Euclid rhythms and steps, with probability, chords and settings locked to a step | All of Nemesis's, plus phrases, another lane, or one of ten Worlds: small simulations whose events become hits, or, in one, that change the order a lane's own steps are played in | Each World is one file behind one small contract, in whole-number maths so it plays the same on the board and in a browser (code) |
 | Harmony | Nemesis: one scale for the project, and a chord on a step | Up to eight chords in a progression that any pitched lane can follow. STRAY lets a lane wander off on purpose | Lanes store steps of the scale, and the note is worked out as it plays (code, PR 409) |
 | Push it too far | Not found in stock or Nemesis | TEMP: hold it, turn anything, let go, and it lands home on the beat | It remembers up to 32 home values. A test plays the demo with the wreck and without it, and every later hit must match (computer, PR 377) |
 | Keep an accident | Not found in stock or Nemesis | PRINT writes what just played into steps | The instrument always remembers the last time round (computer) |
@@ -69,10 +69,10 @@ All of these were played by a script on the real panel code. It finds dead ends 
 
 |  | Stock | Nemesis | Folly |
 | --- | --- | --- | --- |
-| Songs to start from | Five projects on its card | Three | 32 Starters in six packs, and a demo |
-| Kits | Five on its card | Not counted | 57: 15 built in, 42 on the card |
+| Songs to start from | Five projects on its card | Three | 34 Starters in six packs, and a demo |
+| Kits | Five on its card | Not counted | 59: 15 built in, 44 on the card |
 | Sounds | 2,500 samples on its card | 200 presets | 534 preset files on the card, and 420 samples in eight packs, all free to share |
-| Ready-made parts | Seven fill types | Euclid rhythms | 133 phrases, and 43 cards to play over a song |
+| Ready-made parts | Seven fill types | Euclid rhythms | 135 phrases, and 43 cards to play over a song |
 
 The rule that keeps it honest: a feature ships with the sounds that show it, and a check lists any that doesn't.
 
