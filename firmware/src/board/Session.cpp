@@ -292,13 +292,13 @@ const SessionRun kK15[] = {
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},   // the pages polished since K12 (#1722)
 };
 constexpr int kK15Own = 5, kK15Shared = 10;
-// K16 (#1776): what a player gets, then K16B, the same commit with DBOY_SOUND_IN_SRAM on kK16Shared of its runs (#1176), then the release. The heaviest scenes and every song again, then an hour of hands at random, six runs of ten minutes
+// K16 (#1776): what a player gets, then K16B, the same commit with DBOY_SOUND_IN_SRAM, LAMP and CREASE on kK16Shared of its runs (#1176), then the release. The heaviest scenes and every song again, then an hour of hands at random, six runs of ten minutes
 // on a kept song in a folder of its own. No run waits for a person.
 const SessionRun kK16[] = {
     {"new pages gov", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::NewPages},
     {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
     {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 140, 4000, FxPlain, SessionParts::NewEngine},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::NewFx},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
     {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
@@ -315,7 +315,7 @@ const SessionRun kK16[] = {
     {"hands 50 to 59", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 50},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
 };
-constexpr int kK16Own = 4, kK16Shared = 6;
+constexpr int kK16Own = 3, kK16Shared = 7;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
 // A card that compares builds of one commit: the first, then up to three more, each the same runs without the hands.
