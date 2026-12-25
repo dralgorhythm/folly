@@ -714,8 +714,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // The song changed over MIDI. A controller may never rest, so it puts off a keep for kWireMs at most, and playing
     // none. Only for what changed: a controller also repeats itself.
     void wireTouched() {
+        if (tp_.playing) return;   // (nor is it looked at then: a pedal's sweep would have the whole song read at every message)
         unsavedDue_ = true;
-        if (tp_.playing) return;
         const uint32_t now = clock_.nowMs();
         if (!keepDue_) wireFrom_ = now;
         keepDue_ = true;
