@@ -3,7 +3,7 @@
 function(staged_tables out dir)   # the sets of the options that are on in this build, and those named after DIR, merged into DIR; `out` is DIR, or empty with no set
     set(${out} "" PARENT_SCOPE)
     set(_sets "")
-    foreach(_s ride)   # (in this order, whoever asks: a Starter's place in the deck is after those of the sets before it)
+    foreach(_s)   # no set waits now. (In this order, whoever asks: a Starter's place in the deck is after those of the sets before it)
         string(TOUPPER DBOY_${_s} _option)
         if(${_option} OR _s IN_LIST ARGN)
             list(APPEND _sets ${_s})
