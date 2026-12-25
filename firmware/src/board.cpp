@@ -124,11 +124,7 @@ extern "C" void System_Initialize() {
     MX_TIM24_Init();
 }
 
-#if DBOY_SDRAM_BL1
-constexpr uint32_t kSdramBurst = 1;   // staged (#71): what ST's own set-up of this memory family uses. The controller asks for every column itself
-#else
-constexpr uint32_t kSdramBurst = 2;   // as the stock firmware
-#endif
+constexpr uint32_t kSdramBurst = 2;   // as the stock firmware. 1, as ST sets this memory family up, was no faster on cards 14 and 15 (#71)
 
 extern "C" void Sdram_Start(uint32_t burst);
 extern "C" void Sdram_Initialize() { Sdram_Start(kSdramBurst); }

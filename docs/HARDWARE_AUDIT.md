@@ -126,7 +126,7 @@ Steps marked **(board)** need the SWD probe; the mailbox (`board/DebugHook.h`) a
 
 ## Audit backlog
 
-Open, each with its issue: the SDRAM from cold, and burst length 1 (`DBOY_SDRAM_BL1`, #71); the codec's start and its line input (`DBOY_CODEC_SETTLE`, #73); a pad read while its line is low
+Open, each with its issue: the SDRAM from cold (#71; burst length 1 was no faster, cards 14 and 15); the codec's start and its line input (`DBOY_CODEC_SETTLE`, #73); a pad read while its line is low
 (`DBOY_KEY_LEVEL`, #74); softer edges on the panel's lines (`DBOY_LCD_SOFT_EDGES`, #75).
 
 Looked at and not built, so that nobody does it again:

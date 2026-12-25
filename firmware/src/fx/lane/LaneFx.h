@@ -53,9 +53,22 @@ struct Song {
 
 // Where the song is as a block starts, in beats since PLAY, round and round in kPlaceBeats (four bars), and what the lane does there. `hit`: it strikes a note in
 // this block (a glide from one held note to the next is none); told once, as the block starts, wherever in it the note does. `now`: a clock in samples, which goes on while
-// the effect sleeps, stands while no lane holds an effect with place(), and wraps, so 0 is a time like any other
+// the effect sleeps, stands while no lane holds an effect with place(), and wraps, so 0 is a time like any other.
+// `notes`: what the lane struck last, as MIDI notes: the ones it plays once KEY, CHORD, ROOT and the cards have moved them, before the engine's own TUNE. A
+// chord's stand together from notes[0] in the order they were struck, the rest 0; a fifth is left out. Together are the notes of one step, a strum's too, and
+// keys struck within 30 ms. A slide to another note changes them, though it is no hit. All 0: nothing struck yet (while no lane holds an
+// effect with place() nobody listens, so the first one put on under a held note hears 0 until the next), a drum, a sample whose note nobody knows on a FREE lane, or MIDI note 0. They outlive the note, for its
+// tail, and are forgotten when PLAY starts, when a song or a kit lands and when the lane changes engine
+#ifndef DBOY_LANE_NOTES   // nothing in a player's build asks for them until SINGER is switched on
+#ifdef DBOY_SINGER
+#define DBOY_LANE_NOTES DBOY_SINGER
+#else
+#define DBOY_LANE_NOTES 0
+#endif
+#endif
+constexpr bool kLaneNotes = DBOY_LANE_NOTES;
 constexpr float kPlaceBeats = 16.0f;   // count-ok: four bars of four
-struct Place { float beat = 0.0f; bool playing = false; bool hit = false; uint32_t now = 0; };
+struct Place { float beat = 0.0f; bool playing = false; bool hit = false; uint32_t now = 0; static constexpr int kNotes = 4; uint8_t notes[kNotes] = {}; };
 
 struct EffectDesc {
     UnitId          id;

@@ -49,5 +49,6 @@ table in Views.cpp.
 | STRING | EXCITE | BODY | COLOUR |
 | PRISM | OSC, OSC 2, VOICE | FILTER, AMP, FILTER 2 | COLOUR, GRIT |
 | GRAIN | CLOUD | BODY | COLOUR |
+| BOW | HAND | BODY | COLOUR |
 
-Screens: 46. Deepest key: 4 faces (soft ceiling 3).
+Screens: 47. Deepest key: 4 faces (soft ceiling 3).

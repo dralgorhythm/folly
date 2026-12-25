@@ -78,6 +78,8 @@ const std::vector<View>& budgetViews() {
         {"FM excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }, nullptr},
         {"METAL body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }, nullptr},
         {"GRAIN cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }, nullptr},
+        {"BOW hand", [](Rig& r) { r.engine(core::unit::Bow, Key::Flt1, 0); }, nullptr},
+        {"BOW bright", [](Rig& r) { r.engine(core::unit::Bow, Key::Flt2, 0); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(1, f / 40 % 2 ? 1 : -1); }},   // the lamp goes up and down
         {"STRING body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }, nullptr},
         {"SAMPLER sample", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); }, nullptr},
         {"SAMPLER filter", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT); r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 90; }, nullptr},
