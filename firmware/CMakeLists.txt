@@ -18,6 +18,11 @@ set(DBOY_AUDIO_BLOCK 32 CACHE STRING "Audio block (I2S half-buffer) in frames")
 
 # A mailbox in RAM for tools/board_script.py (src/board/DebugHook.h): key events in, status and screen strips out, through the debug probe.
 option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py" ON)
+# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so the two exclude each other.
+option(DBOY_SOUND_IN_SRAM "Run three engine files from RAM_D2 and RAM_D3, without the debug mailbox (staged: waits for a card, docs/board_checks/sound-in-sram.md)" OFF)
+if(DBOY_SOUND_IN_SRAM)
+    set(DBOY_DEBUG_HOOK OFF)
+endif()
 if(DBOY_DEBUG_HOOK)
     set(DEBUG_HOOK_VALUE 1)
 else()
@@ -319,6 +324,15 @@ foreach(_p ${_packed})
     endforeach()
 endforeach()
 file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/packed_code_choice.ld CONTENT "${_choice}" @ONLY)
+foreach(_ram d2 d3)
+    set(_text "")
+    if(DBOY_SOUND_IN_SRAM)
+        file(READ ${PLAT}/${_ram}_code.ld _text)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PLAT}/${_ram}_code.ld)
+        target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_SOUND_IN_SRAM=1)
+    endif()
+    file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/${_ram}_code_choice.ld CONTENT "${_text}" @ONLY)
+endforeach()
 list(REMOVE_ITEM _all ${_last})
 set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
@@ -358,12 +372,12 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPE
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld")
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)
 
 add_custom_command(TARGET dboy_cathode.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .tables -R .packed dboy_cathode.elf dboy_cathode.bin
+    COMMAND ${CMAKE_OBJCOPY} -O binary -R .itcm -R .tables -R .d2code -R .d3code -R .packed dboy_cathode.elf dboy_cathode.bin
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/pack_image.py dboy_cathode.elf
     COMMENT "Raw application image (flash at 0x08020000)")
