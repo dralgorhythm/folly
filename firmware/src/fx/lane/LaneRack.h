@@ -1,6 +1,6 @@
 #pragma once
 #include "core/capacity/Voices.h"
-#include "fx/lane/LaneFx.h"
+#include "fx/lane/LaneChain.h"
 #include "fx/lane/LaneStrip.h"
 
 // Every lane's three slots, and the pool of units they share: the effects section holds one (fx/FxSection.h) and runs a lane's chain where its

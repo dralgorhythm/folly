@@ -121,7 +121,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.low = low; s.low2 = low2; s.lowAmp = lowAmp;
     return pk + 0.0f * (low + low2 + s.match.in + s.match.out);
 }
-float cost(const int16_t*) { return 1.19f; }   // measured on the board (card K16) at 1.15, and 0.04 for the match added since
+float cost(const int16_t*) { return 1.23f; }   // measured on the board (card K17); 0.89 counted
 void place(void* p, const Place& at) {   // the lens goes on turning while the lane is quiet and the effect sleeps
     State& s = *(State*)p;
     const float gone = (float)(at.now - s.now);

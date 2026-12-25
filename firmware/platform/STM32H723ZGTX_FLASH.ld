@@ -168,6 +168,7 @@ SECTIONS
     . = ALIGN(4);
     _epacked = .;
   } >PACKED
+  _copied_on = ABSOLUTE(_spacked) - _siitcm;   /* bytes: what stands before .packed is only copied on, and the heap has it afterwards (memory::packedGiven()) */
   _flash_end = ORIGIN(FLASH) + LENGTH(FLASH);
 
   /* The program code and other data goes into FLASH */

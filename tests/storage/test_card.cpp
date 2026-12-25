@@ -2350,7 +2350,9 @@ static void testHandsHaveTheirOwnFolder() {
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
     CHECK(homeAt("K17 next=16") == "MY FOLLY/");
+    CHECK(homeAt("K18 next=5") == "MY FOLLY/");
     CHECK(homeAt("K17 next=17") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("K18 next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
@@ -3329,6 +3331,7 @@ void testCard() {
     testSessionLeavesARelease({"K15", "K15B", "K15C", "PLAY"});
     testSessionLeavesARelease({"K16", "K16B", "PLAY"});
     testSessionLeavesARelease({"K17", "PLAY"});   // without its guest
+    testSessionLeavesARelease({"K18", "PLAY"});
     testSessionLeavesARelease({"K16", "PLAY"});   // without its guest
     testHandsHaveTheirOwnFolder();
     testDamagedCard();

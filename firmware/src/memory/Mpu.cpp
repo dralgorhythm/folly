@@ -111,6 +111,9 @@ void mpuSealPacked() {
     setRegion(8, 0x38000000, 16 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, 1);
 #endif
     setRegion(7, end - region, region, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (1u << heaps / (region / 8)) - 1);   // (not execute-never: code runs from it)
+    // Over its start, what was only copied on: the heap's again, like region 4. The steps that are not given stay region 7's.
+    static_assert((end - kPackedBytes) % (kGivenStep * kGivenSteps) == 0, "a region starts on a multiple of its size");
+    setRegion(9, end - kPackedBytes, kGivenStep * kGivenSteps, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, true, true, false, true, (uint8_t)(0xFF << packedGiven() / kGivenStep));
     SCB_InvalidateICache();   // (with its own barriers)
 }
 
