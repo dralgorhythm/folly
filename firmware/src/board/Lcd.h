@@ -50,7 +50,7 @@ class Lcd {
     uint32_t tilesRastered = 0;   // tiles whose signature moved (the rest were skipped unrasterised)
     // Where present()'s time goes, in cycles, summed over frames since the last resetSplit() (docs/BOARD_TESTING.md, board session):
     // working the frame out (drawing() to start()), rastering the strips, the rest (signatures, hashing the tiles), sending the changed tiles over the bus
-    struct Split { uint64_t list = 0, raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0; };   // maxPass: the longest resume(); maxWhole: from a start() until nothing is owed(), by the clock
+    struct Split { uint64_t list = 0, raster = 0, hash = 0, send = 0; uint32_t frames = 0, tiles = 0, maxFrame = 0, maxPass = 0, maxWhole = 0, mostList = 0, lost = 0; };   // maxPass: the longest resume(); maxWhole: from a start() until nothing is owed(), by the clock; mostList: the longest display list, in bytes; lost: pictures that did not fit it, what is drawn last left out
     Split split;
     void resetSplit() { split = Split{}; }
 

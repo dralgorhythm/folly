@@ -482,6 +482,12 @@ with_engines(screen_budget_test)
 target_compile_definitions(screen_budget_test PRIVATE DBOY_LCD_FAKE_BUS=1 DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
 target_compile_options(screen_budget_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME screen_budget COMMAND screen_budget_test)
+# Every page on the fullest songs, against the board's display list (test_full_pages.cpp)
+add_executable(full_pages_test app/test_full_pages.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(full_pages_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(full_pages_test)
+target_compile_options(full_pages_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME full_pages COMMAND full_pages_test)
 # STEP as a house (#1690): what its pictures cost, that each knob is seen in it, and what each key does
 # (its files listed as screen_budget_test's are: one list named through another's is linked with the objects of the option's off side, see share_firmware_objects)
 add_executable(screen_budget_house_test app/test_screen_budget.cpp board/FakeLcdBus.cpp ../firmware/src/board/Lcd.cpp

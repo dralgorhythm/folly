@@ -4,7 +4,9 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
 .top{display:flex;align-items:center;gap:16px;flex:none;height:52px;padding:0 28px}
 .top h1{font:400 28px/1.35 var(--hand);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #notKept{margin-left:auto;font-size:16px;line-height:20px;color:var(--red)}
-#more{flex:none;width:52px;height:44px;margin:0 -12px 0 0;padding:0 0 6px;border:0;background:none;color:inherit;font:600 26px/1 var(--read);letter-spacing:1px}
+#more{flex:none;height:44px;margin:0 -12px 0 0;padding:0 12px;border:0;background:none;color:inherit;font:400 18px/1 var(--read)}
+.online #plate .key.first{color:#ffc04d;box-shadow:0 0 0 2px #ffc04d}
+.online #plate:not(.open) .key.first .nm{font-size:0;line-height:0} .online #plate:not(.open) .key.first .nm::after{content:"Press to play";display:block;font-size:14px;line-height:16px}
 #notKept:empty+#more{margin-left:auto}
 .online .pane{padding:0 20px 8px}
 .online #panelWrap{padding:6px 0 0;justify-content:center;gap:14px;overflow:hidden}

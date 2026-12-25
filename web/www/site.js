@@ -1,7 +1,7 @@
 "use strict";
 // The line at the top of every page.
 (() => {
-  const PAGES = [["index.html", "Guide"], ["online.html", "Online"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
+  const PAGES = [["index.html", "Guide"], ["online.html", "Play"], ["install.html", "Install"], ["manual.html", "Manual"], ["credits.html", "Credits"]];
   const stem = (name) => name.replace(/\.html$/, "");   // (some hosts drop the .html)
   const here = stem(location.pathname.split("/").pop() || "index");
   const bar = document.getElementById("bar");

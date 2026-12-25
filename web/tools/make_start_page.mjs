@@ -118,11 +118,13 @@ const pack = ([id, songs]) => `<div class="pack"><h4>${id[0].toUpperCase() + id.
 const films = fs.readdirSync(path.join(ROOT, "web/film")).filter((f) => f.endsWith(".film")).map((f) => f.slice(0, -5)).filter((f) => !/^(world|sound|page)-/.test(f));
 known("lesson", films, words.lessons);
 const steps = (t) => esc(t).replace(/\{(.+?)\}([.,:;]?)/g, (_, k, stop) => stop ? `<span class="keep">${chip(k)}${stop}</span>` : chip(k));   // a stop stays on its key's line
+const chapters = new Set([...read("web/manual/manual.md").matchAll(/^## (\S+) \|/gm)].map((m) => m[1]));
+for (const [n, [, , c]] of Object.entries(words.lessons)) if (c && !chapters.has(c)) wrong.push(`the lesson ${n} points at a chapter ${c}, and the manual has none`);
 const lesson = (n) => {
-  const script = read(`web/film/${n}.film`), [title, says] = words.lessons[n] ?? [script.match(/^title (.+)$/m)[1], ""];
+  const script = read(`web/film/${n}.film`), [title, says, chapter] = words.lessons[n] ?? [script.match(/^title (.+)$/m)[1], ""];
   const shot = there(`film/${n}.json`) && there(`film/${n}.mp4`) ? JSON.parse(fs.readFileSync(path.join(WWW, `film/${n}.json`), "utf8")) : null;
   const list = shot ? shot.steps : [...script.matchAll(/^say (.+)$/gm)].map((m) => [0, m[1]]), pic = film(n, `Watch: ${title}`, shot ? clock(shot.seconds) : "");
-  return `<article class="les${shot ? "" : " open"}">${pic}<div><h3>${title}</h3><p>${says}</p></div><ol>${list.map(([t, s]) => `<li data-t="${t}">${steps(s)}</li>`).join("")}</ol></article>`;
+  return `<article id="${n}" class="les${shot ? "" : " open"}">${pic}<div><h3>${title}</h3><p>${says}</p></div><ol>${list.map(([t, s]) => `<li data-t="${t}">${steps(s)}</li>`).join("")}</ol>${chapter ? `<p class="far"><a href="manual.html#${chapter}">In the manual</a></p>` : ""}</article>`;
 };
 
 const count = { worlds: plays.length, engines: engines.length, effects: facts.laneEffects.length + models("DELAY").length + models("REVERB").length, starters: starters.length, cards: cards.length - starters.length };

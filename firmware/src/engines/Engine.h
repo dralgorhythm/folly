@@ -1,9 +1,11 @@
 #ifndef __ENGINES_ENGINE_H
 #define __ENGINES_ENGINE_H
 
-// C3, the engine unit. FROZEN by its second implementation (S11 Metal) after its first (S10 Drum). Written from architecture-contracts.md
-// section 3. What each implementation changed against that draft, and why, is the "Contract diff" at the end of this file. From here a change
-// to this header goes through the architecture reviewer, and an engine that does not fit it says so in its PR rather than bending it.
+// C3, the engine unit. Frozen since its second engine (DRUM, then METAL). A change to this header goes through the architecture reviewer, and
+// an engine that does not fit it says so in its pull request rather than bending it. Every struct here that an engine fills or is handed (and
+// core/ParamDef.h's) grows at the end only: a member is added last, with a default that means "as before", and none is moved, retyped or removed
+// (docs/ARCHITECTURE.md, "Adding instead of changing"),
+// so an engine written today compiles tomorrow. How the header came to this shape is in git's history of this file.
 //
 // An engine is a table row plus one .cpp. It never allocates, never touches SD, and sees no sample offsets: the host splits a block at event
 // offsets and calls render() for each segment (1..32 samples). Float output is toleranced, never hashed.
@@ -49,17 +51,20 @@ struct ListenPoint {
 struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
 // bend: octaves, signed, 0 at rest: the MIDI wheel's (audio/Instrument.cpp scales it) and what moves the lane's PITCH, added up by the host. An
 // engine with kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
-// t: the lane's sample clock at this segment's start. An engine with lane-wide state that moves with time (CATHODE's free-running LFO) advances
-// it by t minus the t it last saw, so a lane rendered once per distinct patch in one segment moves it once (architecture review on #138).
+// t: the lane's sample clock at this segment's start, for what moves with time across a lane's notes. PRISM's LFO FREE sets a new note's
+// phase from it, so every note of the lane is on one wave, however many patches the lane is rendered with in a segment.
+// samples: the sample library, for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is the sampler's own and not part of this
+// contract; GRAIN is the one engine that reads it, and a second may still change what an engine is handed here.
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
 // banks: the card's wavetable banks (audio/WaveBanks.h), null when there are none. An engine takes a Ref in compile and checks live() once per
-// patch per block, playing its built-in table when the Ref is dead (architecture ruling 2026-12-21: generations, not reference counts).
+// patch per block, playing its built-in table when the Ref is dead (generations, not reference counts).
 // costOnly: the patch will only be asked cost(), after shed() or not, and never played (the governor's ladder asks that of every changed sound
 // in the audio interrupt): compile may leave out whatever they do not read.
 struct HitCtx { float sampleRate; const audio::SharedTables* tables; const app::SampleLib* samples; void* arena; const audio::WaveBanks* banks = nullptr; bool costOnly = false; };
 
+// kMono: one channel until COLOUR's pan. render() gets r == nullptr, so COLOUR filters the sound once, not the same signal twice.
 // kDecaysHeld: the sound falls away while its key is down (a struck or plucked body), so a held voice of it is ranked by level() like a
-// released one when a voice must be taken (W13 B); an engine without it sustains under a held gate.
+// released one when a voice must be taken; an engine without it sustains under a held gate.
 // kDearCompile: compile() takes a few hundredths of a block, not under one: the instrument leaves room for it (EngineLanes::compileUnits).
 // kBends: the engine answers ModIn::bend. STRING does not: its waveguide's length is set by the strike.
 enum EngineFlag : uint8_t { kChords = 1, kOneObject = 2, kNeedsSamples = 4, kMono = 8, kDecaysHeld = 16, kDearCompile = 32, kBends = 64 };
@@ -83,6 +88,7 @@ constexpr PresetRows presetRows(const Preset (&rows)[N]) {
     return {rows, (uint16_t)sizeof(Preset), (uint8_t)N};
 }
 
+// A row is an `extern const EngineDesc` in the engine's own .cpp, with its id from core/Id.h; engines/Registry.cpp lists pointers to the rows.
 struct EngineDesc {
     UnitId          id;
     const char*     name;
@@ -98,7 +104,9 @@ struct EngineDesc {
     // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts. Never per block.
     void  (*compile)(const int16_t* eff, const HitCtx&, void* patch);
     // Voice memory: all-zero bytes are a valid, idle voice of every engine, and the pool zeroes a voice when it binds it to an engine (so one
-    // pool serves them all). kOneObject engines: start() on a voice that is still sounding is a re-strike, and the engine declicks it itself.
+    // pool serves them all). kOneObject engines: start() on a voice that is still sounding is a re-strike, and the engine declicks it itself
+    // (a cymbal choked by its closed hat is that; choking one lane's sound from another is no part of this contract). The hit's pitch offset
+    // is NoteEvent::detune, read here.
     void  (*start  )(void* voice, const void* patch, const NoteEvent&, const HitCtx&);
     void  (*release)(void* voice);
     // Adds n samples (1..32) of nv voices of ONE lane into l (and r; r is nullptr for kMono engines). Returns a bit per voice still sounding.
@@ -112,7 +120,7 @@ struct EngineDesc {
     // inside that window on every preset. Read only when a voice must be taken or the governor ends quiet tails (audio/VoicePool.h), never
     // per sample. A row that leaves it out is null: unknown, which the host takes as 1.
     float (*level  )(const void* voice);
-    PresetRows presets = {};                    // presetRows(kPresets). Last member: a row that leaves it out has none. Never read in the audio interrupt
+    PresetRows presets = {};                    // presetRows(kPresets). A row that leaves it out has none. Never read in the audio interrupt
 };
 
 static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");
@@ -122,34 +130,4 @@ constexpr bool fitsCaps(const EngineDesc& d) {
 }
 
 }  // namespace engines
-
-// Contract diff (S10 against architecture-contracts.md section 3, for the architecture review and the S11 freeze):
-// 1. ParamDef / PageDef are defined here; the draft named PageDef without a shape. A page is kPageKnobs indices, so a knob can be empty.
-// 2. cap::kPageKnobs (8) is new, in core/Capacity.h.
-// 3. kMono: render() gets r == nullptr. Drum (and likely Metal, Modal) is mono before COLOUR's pan; writing the same signal twice and
-//    filtering it twice in COLOUR would double the stage's cost for nothing.
-// 4. tail(): the descriptor's decay. The kernel bounds hold the measured -60 dB time to it within 10%, and the voice pool can use it.
-// 5. The pages list holds the engine's pages only; COLOUR is one shared stage (design L7, T12a), so the host owns its page.
-// 7. HitCtx carries the lane's arena (architecture review: init alone could not hand it on). The zero-voice rule above is contract.
-// 6. Ids come from core/Id.h's unit:: list (core::unit::Drum, core::unit::Colour). engines/Registry.cpp is a table of pointers to the
-//    extern const descriptors (one .cpp per unit rules out constexpr value rows), the same shape as worlds/Registry.cpp (C2).
-// 9. level() and kDecaysHeld (W13 B, architecture 2026-12-21): appended, so older rows are unchanged (null = unknown = 1).
-//
-// Contract diff (S11 Metal, the freeze):
-// 8. ParamDef moved to core/ParamDef.h, one shape for every kind that needs it (the S10 review asked for one core ParamDef). C2 froze with
-//    WorldKnob {name, def} and keeps it; a world that needs a display format later gains a ParamDef pointer, additively. It gained `show` (core::Display), `flags` (kLive) and `list` (names for a List value): the panel formats any engine's
-//    value from the row alone, as app::ParamDef's Unit and list do today.
-// 9. PageDef gained `group` (design section 11): the key a page sits behind. cap::kFacesPerKey (3) is new, a soft ceiling. The host's shared
-//    COLOUR page is face one of the Colour key, so an engine's Colour pages (Cathode's AMP, MOD) are deeper faces. Depth is a bias: the engines
-//    test prints a DEPTH line for a key over the ceiling or a kLive parameter off face one, and passes it only with a reasoned waiver row.
-// 10. Metal fitted the rest unchanged: kOneObject | kMono, no arena, no samples, four listen points, tail() as the longest band's decay, shed()
-//    with two rungs. Nothing in render() needed a new field. A cymbal choked by a closed hat is the kOneObject re-strike, so choke groups across
-//    lanes are not part of C3.
-// Additive after the freeze (X04 #138, architecture review 06:57Z): ModIn::t, above. CATHODE (the first engine with a lane-wide LFO) reads it.
-// Additive (PRISM card banks, architecture ruling 2026-12-21): HitCtx::banks, last and defaulting to null, so every brace-built HitCtx stands.
-// Additive (engine presets, architecture review 2026-12-22): EngineDesc::presets, last and empty by default, so every older row stands. The kits
-// and the tests walk engines::Registry for them; nothing in the audio interrupt does.
-// Not frozen here, and why: per-hit pitch (design L22) arrives as NoteEvent::detune with S05; an engine reads it in start() from then on, which
-// adds nothing to this header. SampleLib's shape belongs to the Sample engine's stream. COLOUR's sends against the FxSend unit is a cutover
-// choice, and COLOUR as an effect row is C5's (the first FX stream).
 #endif

@@ -1,6 +1,6 @@
-// C1 musical time (contract §1). A Tick counts from PLAY in unswung musical time, cap::kTicksPerStep per step.
+// C1 musical time. A Tick counts from PLAY in unswung musical time, cap::kTicksPerStep per step.
 // The pinned artefact across targets is the hit list in ticks; sample positions are never pinned.
-// TickClock (the one tick -> sample conversion, with swing and tempo anchors) is drafted by S05 with the Sequencer.
+// core/TickClock.h is the one tick -> sample conversion, with swing and tempo anchors.
 #pragma once
 #include <stdint.h>
 

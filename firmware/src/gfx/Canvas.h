@@ -13,9 +13,9 @@
 namespace gfx {
 
 constexpr int kWidth = 960, kHeight = 540;
-// The board's frame arena (firmware/src/main.cpp): one frame's display list. Held by tests/app/test_screens_golden.cpp (every screen state)
-// and tests/app/test_screen_budget.cpp (every frame of every view while playing), which print the largest list: keep it about half again
-// above that (2026-12-21: 33.5 KB, WORLD sandpile playing; the 64 KB it replaced dated from a 15 KB peak).
+// The board's frame arena (firmware/src/main.cpp): one frame's display list. tests/app/test_full_pages.cpp holds every page to it, on every song the
+// firmware ships and on five as full as a pool of locks makes them, and prints the largest (2026-12-25: 29.1 KB, and 45.4 KB with half of ten lanes' hits taken out by
+// hand); on the board Lcd::Split counts the pictures that did not fit.
 constexpr size_t kFrameArenaBytes = 48 * 1024;
 
 // rounded, not truncated: truncating drops red and blue (5 bits) more than green (6 bits) and tints dark greys green
@@ -105,15 +105,15 @@ class Canvas {
         return lo(a & 255, b & 255) | hi(a >> 8 & 255, b >> 8 & 255) << 8 | lo(a >> 16 & 255, b >> 16 & 255) << 16 | hi(a >> 24, b >> 24) << 24;
     }
     // What goes over a frame and can be drawn again by itself, over the frame as it is: keepUnder() before it is drawn, backToUnder() to draw another.
-    void keepUnder() { under_ = len_; }
-    void backToUnder() { if (under_ < len_) len_ = specks_ = under_; }
+    void keepUnder() { under_ = fills_ = len_; }
+    void backToUnder() { if (under_ < len_) len_ = fills_ = under_; }
     bool overflowed() const { return overflow_; }
     int cuts() const { return cuts_; }   // texts cut with an ellipsis since begin(): the screen tests hold a ceiling on them (a label that doesn't fit)
     size_t used() const { return len_; }
 
    private:
     friend struct TextFit;   // tests/app/TextFit.h reads the list: which texts collide, are covered or leave their box
-    enum class Op : uint8_t { Nop, Fill, Stroke, Text, Curve, Clip, Hatch, Columns, Picture, Specks, Figure };
+    enum class Op : uint8_t { Nop, Fill, Stroke, Text, Curve, Clip, Hatch, Columns, Picture, Fills, Figure };
     struct Cmd {
         Op op;
         uint8_t alpha, flag, radius;   // flag: dashed
@@ -153,9 +153,18 @@ class Canvas {
     int16_t openFrom_ = 0, openTo_ = kWidth;
     int32_t edge_ = -1;              // where in the arena edge() is, -1: nowhere
     uint32_t held_ = 0;
-    struct Speck { uint8_t x, y, w, h, alpha, pad; uint16_t c; };   // a square fill of a small scene, within its command's box: 8 bytes, not 32
-    bool speck(int x, int y, int w, int h, uint32_t col, int alpha);
-    size_t specks_ = 0;              // the command specks are being added to, while it is the last one
+    // A page is mostly small fills, one after the other: a run of them is one command and 8 bytes each, not 32. A run's place (a1, a2) is what they are
+    // counted from, and its box holds them all. One alone stays a Fill until the next joins it.
+    struct Small { uint8_t x, y, w, h, alpha, radius; uint16_t c; };
+    struct Fill { int x, y, w, h, alpha, radius; uint16_t c; };
+    static int fillsIn(const Cmd& c) { return c.op == Op::Fill ? 1 : (int)((c.size - sizeof(Cmd)) / sizeof(Small)); }
+    static Fill fillAt(const Cmd& c, int i) {
+        if (c.op == Op::Fill) return {c.x, c.y, c.w, c.h, c.alpha, c.radius, c.c};
+        const Small& s = reinterpret_cast<const Small*>(payloadOf(c))[i];
+        return {c.a1 + s.x, c.a2 + s.y, s.w, s.h, s.alpha, s.radius, s.c};
+    }
+    bool join(const Fill& f);
+    size_t fills_ = 0;               // the fill or the run of them the list ends with, if it does
     bool small() const { return art_ != kPageArt; }
     int less(int v) const;           // a page's px, in a small scene
     void toSmall(int& x, int& y, int& w, int& h) const;

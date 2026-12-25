@@ -105,9 +105,10 @@ static const char* sceneName(board::SessionScene s) {   // (the names stay: the 
 }
 static int splitLine(char* t, size_t cap, const char* what) {   // the display since the last resetSplit
     const board::Lcd::Split& sp = lcd.split;
-    return snprintf(t, cap, "%s frames=%lu tiles=%lu list_us=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu whole_us_max=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
+    return snprintf(t, cap, "%s frames=%lu tiles=%lu list_us=%lu raster_us=%lu hash_us=%lu send_us=%lu frame_us_max=%lu pass_us_max=%lu whole_us_max=%lu list_max=%lu pictures_lost=%lu", what, (unsigned long)sp.frames, (unsigned long)sp.tiles,
                     (unsigned long)cyclesToUs(sp.list, sp.frames), (unsigned long)cyclesToUs(sp.raster, sp.frames), (unsigned long)cyclesToUs(sp.hash, sp.frames), (unsigned long)cyclesToUs(sp.send, sp.frames),
-                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1));
+                    (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1),
+                    (unsigned long)sp.mostList, (unsigned long)sp.lost);
 }
 // before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
 static void sessionCard() {
@@ -215,7 +216,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     int &phase = gS->phase, &browse = gS->browse, &tour = gS->tour, &tourLen = gS->tourLen;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
     char* tourText = gS->tourText;
-    constexpr int kTourText = (int)sizeof(SessionState::tourText), kSplitText = 240;   // (room for one line)
+    constexpr int kTourText = (int)sizeof(SessionState::tourText), kSplitText = 300;   // (room for one line)
     // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
     static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Mixer, app::Key::ModK, app::Key::SongK, app::Key::File, app::Key::PartK};
     static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)

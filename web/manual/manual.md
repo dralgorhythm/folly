@@ -54,6 +54,48 @@ It takes about ten minutes and a computer. [The install page](install.html) has 
 {{install:IF SOMETHING GOES WRONG}}
 :::
 
+## play | Play it
+
+{{shot:play_demo|Home. Ten lanes, the hits they play, and eight knobs.}}
+
+1. Switch on and wait for the word to light up. The first time, a demo is loaded: it is the song `DEMO`, the first on the shelf.
+2. Press {{key:PLAY}}.
+3. Tap the lane keys. Each one plays its sound and picks its lane.
+4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
+5. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
+6. Tap lane key 3 and press {{key:WORLD}}. Those fireflies are playing that lane.
+7. Turn `COUPLING` up. They start to blink together, and the hat follows them.
+
+You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once more. If you hold {{key:SHIFT}} while you switch on, you always get the demo.
+
+:::web
+The same in a minute: [the first lesson](index.html#play-it). No Drumboy yet? [Play online](online.html).
+:::
+
+## first | Make a first beat
+
+1. Open {{key:PROJECTS}}, turn {{knob:PROJECTS/ROW}} to `EMPTY SONG`, one step before the new songs, and press {{key:OK}}. Press {{key:HOME}}, then {{key:PLAY}}. Ten sounds and no notes: you hear nothing yet.
+2. Tap lane key 1, the kick, and press {{key:STEP}}. The lane keys are steps now. Press 1 and 5. {{key:FACE ON}} goes to the next eight: 1 and 5 again, and the kick is on every beat.
+3. Press {{key:HOME}}, tap lane key 3, the hat, and press {{key:SOURCE}}. Turn {{knob:SOURCE/HITS}} to 7, and the hits spread out evenly.
+4. Tap lane key 2, the clap. Give it two hits, and turn {{knob:SOURCE/ROTATE}} until they answer the kick.
+5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
+6. Now give a lane to a world. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/WORLD}} until you like the look of one. Press {{key:KNOBS}}, and the lane is the world's to play.
+7. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
+
+Rather begin with something? The songs from `NEW 1` on are Starters: a small beginning, each with a kit, an idea and a few cards. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one to the next. {{key:PLAY}} loads one, takes you home and plays it; {{key:OK}} loads it and waits. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
+
+:::web
+Steps 1 to 4 are a lesson too: [Make a beat](index.html#make-a-beat).
+:::
+
+## keep | Keep it
+
+Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. While the music plays it writes every 20 seconds or so. Stop the music before you switch off and you lose nothing.
+
+To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot. To name it, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
+
+{{ref:projects}} has the rest.
+
 ## panel | The panel
 
 {{panel}}
@@ -85,38 +127,6 @@ To put a knob of a sound, an effect, the mix or a world back to its plain settin
 The light of a lane key says what that key would do right now: hold {{key:FX}} and they show the lanes you have thrown, hold {{key:HOME}} and they show the Grounds with something on them. There a slow blink is the Ground you are on, and a fast one comes on the next bar line.
 
 The bar on the left of the panel is the volume. The bar on the right counts the bar and shows how much Energy there is. Its top light blinks while something waits for the bar line, and the whole bar flashes when it lands. With {{key:REC}} on, it starts full and empties.
-
-## play | Play it
-
-{{shot:play_demo|Home. Ten lanes, the hits they play, and eight knobs.}}
-
-1. Switch on and wait for the word to light up. The first time, a demo is loaded: it is the song `DEMO`, the first on the shelf.
-2. Press {{key:PLAY}}.
-3. Tap the lane keys. Each one plays its sound and picks its lane.
-4. Hold {{key:FILL}} for a bar and let go. The band lifts, and lands on the one.
-5. Turn {{knob:HOME/ENERGY}} down to `BREAK`. The kick drops out and the rest plays on. Turn it back up, and the kick lands.
-6. Press {{key:FACE ON}}. The next part of the song waits for this one to end, then takes over.
-7. Press {{key:WORLD}} to see what is playing. Turn anything.
-
-You cannot break it. To start again, open {{key:PROJECTS}} and load `DEMO` once more. If you hold {{key:SHIFT}} while you switch on, you always get the demo.
-
-## first | Make a first beat
-
-1. Open {{key:PROJECTS}}. Turn {{knob:PROJECTS/ROW}} to one of the new songs, `NEW 1` and on. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one pack to the next.
-2. Each is a Starter: a small beginning, with a kit, an idea and a few cards. Pick one and press {{key:PLAY}}: it loads, takes you home and plays. {{key:OK}} loads it and waits. Take Bare Bones for this chapter, in the pack `WORKBENCH`. It is the plainest: a kick, a snare and a hat. To start from nothing, pick `EMPTY SONG`, one step before the first of them: ten sounds and no notes.
-3. Tap a lane key to pick a drum, then press {{key:STEP}}. The lane keys are now steps 1 to 8. Tap them on and off. {{key:FACE ON}} goes to the next eight.
-4. Press {{key:HOME}}, pick another lane, press {{key:SOURCE}} and turn {{knob:SOURCE/HITS}}. The lane gets that many hits, spread evenly.
-5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
-6. Now give a lane to a world. Pick the lane, press {{key:WORLD}} and turn {{knob:WORLD/WORLD}} until you like the look of one. Press {{key:KNOBS}}, and the lane is the world's to play.
-7. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
-
-## keep | Keep it
-
-Folly keeps what you are doing. When nothing plays and your hands are still, it writes the song to the card, and it is there when you switch on again. While the music plays it writes every 20 seconds or so. Stop the music before you switch off and you lose nothing.
-
-To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while you press {{key:OK}}. From `DEMO` or a new song it goes into the first empty slot. To name it, turn {{knob:PROJECTS/CURSOR}} and {{knob:PROJECTS/CHARACTER}} on its row, then save it again.
-
-{{ref:projects}} has the rest.
 
 # Rhythm
 
