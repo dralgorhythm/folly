@@ -705,11 +705,20 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool saveMarked_ = false;
     // Work is kept for the next start once playing has stopped and the hands have rested (design L17): never a held TEMP.
     // While playing, every kKeepPlayingMs at most, if the card can (CardStore::keepsPlaying).
-    static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000;
+    static constexpr uint32_t kKeepMs = 800, kKeepPlayingMs = 20000, kWireMs = 4000;
     void kitHome();   // the player's own sounds are back from under the song's kit
     void ownSounds() { if (!tp_.playing) kitHome(); }   // (stopped, the kit may still ring out: gone before a hand changes a sound)
     void touched() { ++uncoverId_; keepDue_ = unsavedDue_ = true; keepAt_ = touchedAt_ = clock_.nowMs(); }
-    void wireTouched() { if (!tp_.playing) touched(); }   // the same over MIDI (playing, a controller that never rests may not put off the keep every 20 s)
+    // The song changed over MIDI. A controller may never rest, so it puts off a keep for kWireMs at most, and playing
+    // none. Only for what changed: a controller also repeats itself.
+    void wireTouched() {
+        unsavedDue_ = true;
+        if (tp_.playing) return;
+        const uint32_t now = clock_.nowMs();
+        if (!keepDue_) wireFrom_ = now;
+        keepDue_ = true;
+        if (now - wireFrom_ < kWireMs) keepAt_ = touchedAt_ = now;
+    }
     void letGo() { if (clock_.nowMs() - touchedAt_ >= kKeepMs) touched(); }   // a key came up after the keep its press was due: that may be what changes the song (MUTE held 0.9 s)
     void lookUnsaved(uint32_t now);      // edited(), once the hands have rested: playing or not
     bool unsaved_ = false, unsavedDue_ = false;
@@ -719,6 +728,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t keepAt_ = 0, keptMark_ = 0;   // the last input; projectMark as last kept
     int keptSlot_ = kNoSlot;
     void keepPlaying(uint32_t now);
+    uint32_t wireFrom_ = 0;   // the first of the changes over MIDI since the last keep
     uint32_t touchedAt_ = 0, playKeepAt_ = 0, playMark_ = 0;   // the last input itself; the last look while playing, and the song on the card or on its way there
     int deleteAsked_ = -1;              // a delete asks for CLEAR twice, within a few seconds
     uint32_t deleteAskedAt_ = 0;

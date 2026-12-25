@@ -102,7 +102,8 @@ what still waited for a bar line; UNDO of the load brings the song back with its
 whether it was edited.
 
 - Never while TEMP is held or a recording runs, and never to a slot.
-- Stopped: written when nothing has moved for 0.8 s, on the panel or over MIDI, if something changed. A card that was out gets it as soon as it is back.
+- Stopped: written when nothing has moved for 0.8 s, on the panel or over MIDI, if something changed. A controller that never rests puts
+  that off for 4 s at most. A card that was out gets the song 0.8 s after it is back; while the song plays, with its next change or at STOP.
 - Playing (`DBOY_KEEP_PLAYING`): a changed song is copied in memory every 20 s at most, in the first 0.8 s without a hand on it, and written 4 KB a pass of
   the main loop. So a power cut costs about the last 20 s, more if the hands never rested or TEMP was held, and nothing after a STOP.
 - The next start loads it. SHIFT held at power-on starts the demo set instead and leaves the files alone. If neither file reads, the demo set loads and
