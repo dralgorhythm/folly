@@ -27,9 +27,7 @@ bool open(Rig& r, const Page& p) {
     }
     const ViewRow& row = viewOf((Place)p.place);
     if (!row.built) return false;
-    if ((Place)p.place != Place::Home) r.key(row.key);
-    if (p.face >= r.ui->faces()) return false;
-    for (int i = 0; i < p.face; ++i) r.key(Key::Right);
+    if (!r.openFace(row, p.face)) return false;
     if (p.up) tap(r, Key::Spare);   // the choice over the knobs
     return true;
 }

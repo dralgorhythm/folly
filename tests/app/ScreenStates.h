@@ -218,6 +218,16 @@ struct Rig {
         while (ui->mixPages().page() != page) key(Key::Right);
         rests();
     }   // (and it has slid in)
+    // From HOME, the page of a key: its own faces, then those of everything's half of it (nine dots and the key). False: it has no such face
+    bool openFace(const ViewRow& row, int face) {
+        if (row.place != Place::Home) key(row.key);
+        if (face >= ui->faces()) {
+            if ((face -= ui->faces()) >= wholeFacesOf(row.place)) return false;
+            shiftKey(row.key);
+        }
+        while (face-- > 0) key(Key::Right);
+        return true;
+    }
     // Lane `lane` holds an effect in `place` of its FX page, as choosing it there leaves it: on its first preset
     void holds(int lane, int place, core::UnitId effect) {
         const fx::lane::EffectDesc& d = *fx::lane::find(effect);

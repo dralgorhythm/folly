@@ -83,9 +83,7 @@ void prepare(Rig& r, int lane, bool playing) {
 }
 bool open(Rig& r, int place, int face) {
     const ViewRow& row = viewOf((Place)place);
-    if ((Place)place != Place::Home) r.key(row.key);
-    if (face >= r.ui->faces()) return false;
-    for (int i = 0; i < face; ++i) r.key(Key::Right);
+    if (!r.openFace(row, face)) return false;
     if ((Place)place == Place::Memory) for (int i = 0; i < 40 && r.ui->slot() < 0; ++i) r.ui->turn(4, 1);
     return true;
 }

@@ -52,7 +52,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
         Cell c[8];   // count-ok: the panel's knobs
         r.ui->settle();
         r.ui->cells(c);
-        parts.push_back({t.name(), t.turning(), r.ui->place(), faceOf(r.ui->place(), r.pj->sounds[r.ui->part()].engine, r.ui->face()).name, std::string(c[0].label.c_str()) + "," + c[2].label.c_str() + "," + c[5].label.c_str() + "," + c[7].label.c_str(), r.sv.now - from});
+        parts.push_back({t.name(), t.turning(), r.ui->place(), (r.ui->wholeMix() ? wholeFaceOf(r.ui->keyPlace(), r.ui->face()) : faceOf(r.ui->place(), r.pj->sounds[r.ui->part()].engine, r.ui->face())).name, std::string(c[0].label.c_str()) + "," + c[2].label.c_str() + "," + c[5].label.c_str() + "," + c[7].label.c_str(), r.sv.now - from});
         from = r.sv.now;
     }
     check(t.done() && (int)parts.size() == 2 * board::ViewTour::count(kind), "the tour ends, two parts a view");
