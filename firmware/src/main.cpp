@@ -523,7 +523,7 @@ int main() {
         board::debugHookService(*ui, *project, [](bool on) { instrument.setAutoDegrade(on); }, *canvas);   // events from the script on the computer (tools/board_script.py)
 #endif
 #if DBOY_DEBUG_HOOK
-        board::soakStep(*project, *scratchProject, *samples);
+        if (!board::card.packing()) board::soakStep(*project, *scratchProject, *samples);   // (it reads its slot through the scratch project: not under a song being kept)
         memcpy(board::debugMail.soak, &board::soakStatus, sizeof(board::soakStatus));
         if (wasSoaking && !board::soakStatus.running && !gRun) board::writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT (a session's block has it already)
         wasSoaking = board::soakStatus.running != 0;
