@@ -38,8 +38,8 @@ bool BrowseMode::listed(int id) const {
 
 bool BrowseMode::any(int cat) const {
     if (p_.isSamplerPart(p_.curSound())) {
-        for (int i = 0; i < p_.samples().count; ++i) if (sampleIn(i, cat)) return true;
-        return false;
+        rows();
+        return cat == 0 ? rowsCats_ != 0 : (rowsCats_ >> cat & 1) != 0;
     }
     const UnitId e = engineFilter();
     for (int k = 0; k < presetCount(); ++k) {
@@ -63,18 +63,26 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
     todo.add(GLYPH_KNOB).add(" + TYPE MAKES IT A SYNTH LANE");
 }
 
-bool BrowseMode::sampleIn(int i, int cat) const {
-    const SampleItem& it = p_.samples().items[i];
-    return (cat == 0 || it.cat == cat) && (srole_ <= 0 || it.role == (uint8_t)soundRoleAt(srole_ - 1));
+const SampleRows& BrowseMode::rows() const {
+    static_assert(kMaxSampleCats <= 64, "rowsCats_ has a bit for each");
+    const SampleLib& lib = p_.samples();
+    const int now[3] = {cat_, srole_, lib.count};   // count-ok: rowsOf_
+    if (!memcmp(now, rowsOf_, sizeof now)) return rows_;
+    memcpy(rowsOf_, now, sizeof now);
+    rowsCats_ = 0;
+    const int role = srole_ <= 0 ? 0 : (int)soundRoleAt(srole_ - 1);
+    rows_.make(lib.count, [&](int i) {
+        const SampleItem& it = lib.items[i];
+        if (role && it.role != role) return false;
+        rowsCats_ |= 1ull << it.cat;
+        return cat_ == 0 || it.cat == cat_;
+    });
+    return rows_;
 }
 
 int BrowseMode::sampleRow(int i) const {
-    if (i < 0) return 0;
-    if (srole_ <= 0) return cat_ == 0 ? i : p_.samples().catPlace(i);
-    int n = 0;
-    for (int k = 0; k < p_.samples().count; ++k)
-        if (sampleIn(k, cat_)) { if (k == i) return n; ++n; }
-    return 0;
+    const int row = rows().rowOf(i);
+    return row < 0 ? 0 : row;
 }
 
 // ---- KITS: the factory's (flash), then the card's (the bank read at start-up)
@@ -308,11 +316,7 @@ int BrowseMode::count() const {
     int n = 0;
     if (alts_) { const HotSet* h = p_.card().hotSet(); return h && altRole() ? h->count(altRole()) : 0; }
     if (kits_) return allKits() + (bank() ? 1 : 0);   // (with a bank: and the KEEP row)
-    if (p_.isSamplerPart(p_.curSound())) {
-        if (srole_ <= 0) return p_.samples().catSize(cat_);
-        for (int i = 0; i < p_.samples().count; ++i) n += sampleIn(i, cat_);
-        return n;
-    }
+    if (p_.isSamplerPart(p_.curSound())) return rows().count();
     for (int k = 0; k < presetCount(); ++k) n += listed(presetIdAt(k));
     return n;
 }
@@ -320,14 +324,10 @@ int BrowseMode::count() const {
 int BrowseMode::item(int row) const {
     int n = 0;
     if (kits_ || alts_) return row >= 0 && row < count() ? row : -1;
-    if (p_.isSamplerPart(p_.curSound())) {
-        for (int i = 0; i < p_.samples().count; ++i)
-            if (sampleIn(i, cat_)) { if (n == row) return i; ++n; }
-    } else {
-        for (int k = 0; k < presetCount(); ++k) {
-            const int id = presetIdAt(k);
-            if (listed(id)) { if (n == row) return id; ++n; }
-        }
+    if (p_.isSamplerPart(p_.curSound())) return rows().at(row);
+    for (int k = 0; k < presetCount(); ++k) {
+        const int id = presetIdAt(k);
+        if (listed(id)) { if (n == row) return id; ++n; }
     }
     return -1;
 }
