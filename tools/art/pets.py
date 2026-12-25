@@ -92,6 +92,11 @@ HEAD = ('...GGGG.......', '..GGGGCCC.....', '.GGCCCCCCC....', '.GCDCCCKCCGGG.', 
 PANT = HEAD[:7] + ('CDDDDDCCDDDDD.', '.DDDDDDCTTT...', '.DDDD.PCCTT...', '..DDD....T....')
 DOZE = HEAD[:3] + ('.CCDCCCCCCGGG.', 'CCDDDCDDCCCCKK') + HEAD[5:]
 UP = ('.........GGKK', '.......GGGCKK', '..GGGGGCCCCD.', '.GGCCCKCCDDD.', 'GCCCCCKCCDCD.', 'CDDCCCCCCD...', 'DDDDCCCC.....', 'DDDDDCCP.....', 'DDDDDCP......', '.DDDD........', '..DD.........')
+MID = ('...GGGG...GG..', '..GGGGCCCGGKK.', '.GGCCCCKCCCKK.', '.GCDCCCCCCCDD.', 'GCDDDCCCCCDDD.', 'CDDDDCCCCDDD..', 'CDDDDDCCCD....', 'CDDDDDCCP.....', '.DDDDDDP......', '.DDDD.........', '..DDD.........')
+SING = [   # she howls, her mouth further and further open
+        ('.........GGKK', '.......GGGCKK', '..GGGGGCCCCD.', '.GGCCCCCCDTT.', 'GCCCKKCCDDCDD', 'CDDCCCCCCCDD.') + UP[6:],
+        ('........GGKK.', '......GGGCKK.', '..GGGGCCCCD..', '.GGCCCCCDTT..', 'GCCCKKCDDTT..', 'CDDCCCCCDTCCD', 'DDDDCCCCCCCD.', 'DDDDDCCPDD...') + UP[8:],
+        ('........GKK..', '......GGGKK..', '..GGGGCCCD...', '.GGCCCCCDT...', 'GCCCKKCDDTT..', 'CDDCCCCDDTT..', 'DDDDCCCDDTTCD', 'DDDDDCCCCCCD.', 'DDDDDCPDDD...') + UP[9:]]
 def feather(s, pts, c='pale'):   # a fringe that hangs from a line, in points: (x, y) along it, then how far each hangs
     out = [(x, y) for x, y, _ in pts]
     for (x0, y0, h0), (x1, y1, h1) in reversed(list(zip(pts, pts[1:]))): out += [(x1, y1 + h1 * .4), ((x0 + x1) / 2 - .6, (y0 + y1) / 2 + (h0 + h1) / 2), (x0 + .3, y0 + h0 * .4)]
@@ -123,6 +128,16 @@ def fern_lie(asleep=False, wag=0):
     if asleep: s.put(26, 11, DOZE[:9], F)
     else: s.limb([(27.4, 15, 1.7), (28.4, 16.8, 1.4)], 'pale'); s.limb([(26, 12, 3), (27.6, 8.6, 2.6)], 'coat'); s.put(23, 0, HEAD, F)
     return s
+
+def fern_rise(u):   # from lying (0) to sitting (1), without her head: that goes at rise_head(u)
+    m = lambda a, b: tuple(p + (q - p) * u for p, q in zip(a, b)); s = Pose(40, 32)
+    plume(s, m((7, 26.3), (9, 27)), m((3.2, 25.3), (4.4, 26.4)), m((1, 23.6), (1.6, 25)), 1.9)
+    s.limb([m((10, 24.7, 4.3), (10.4, 24, 4.9)), m((18, 24.1, 3.9), (14.6, 18, 4.5)), m((25, 23.7, 4.2), (17, 13, 3.6))], 'coat'); s.ell(11, 25.6, 5.4, 4.1, 'coat')
+    s.limb([m((27.4, 22, 1.7), (19.2, 13, 1.8)), m((28.2, 24.6, 1.6), (19.8, 18, 2.3)), m((27.6, 26.6, 1.1), (18.6, 22, 1.2))], 'pale')
+    s.limb([m((26, 25, 1.7), (17.8, 19, 1.9)), m((27.4, 28.2, 1.4), (18.4, 27.4, 1.4)), m((35, 28.9, 1.1), (20.4, 28.8, 1.1))], 'coat', 2)
+    s.limb([m((13, 23, .6), (14.6, 22, .6)), m((15, 25, .6), (15.4, 25, .6)), (14, 27.6, .6)], 'deep'); s.limb([(10.4, 28.9, 1.2), (15.8, 29, 1)], 'coat')
+    s.limb([m((22.4, 20.1, .8), (14, 14.2, .8)), m((22, 26.7, .8), (18.8, 18.2, .8))], 'vest'); s.limb([m((26, 21.3, 3), (16.4, 13, 3.2)), m((27.6, 17.9, 2.6), (18, 9, 2.8))], 'coat'); return s
+def rise_head(u): return round(23 - 10 * u), round(9.3 - 8.3 * u)
 
 # ---- the cats
 M = dict(K='ink', H='sheen', W='white', S='grey', c='eye', o='ink', p='nose', n='nose')
