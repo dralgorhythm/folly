@@ -17,9 +17,7 @@
 namespace engines {
 namespace {
 const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc,
-#if DBOY_BOW
     &bow::kDesc,
-#endif
 };   // uniqueness and caps: tests/engines/test_drum.cpp (the rows are not constexpr)
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }  // namespace

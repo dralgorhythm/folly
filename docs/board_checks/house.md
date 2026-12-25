@@ -1,6 +1,8 @@
 # STEP as a house: a room for each lane, a window for each step *staged* `DBOY_HOUSE`
 
-**Waits for:** K15 (its log), #1690
+**Waits for:** #1690: its numbers pass, the option goes on in its own change
+
+**So far:** the numbers of card 15 pass: 0 late, pictures 28.2 ms at most, STEP LANE BY LANE on RUSH HOUR 28.4 / 100.2 with one block over its own time and none late, STEP TURNED 28.0 / 60.9
 
 **Check:** the runs `new pages gov` (STEP LANE BY LANE, STEP TURNED). Then, when somebody can (#1206), a build with the option and a card from `make_sd_content.py --house`, by hand, 5 min. STEP on the demo: play it, go through all ten lanes with + and −, turn each of the eight knobs on a step that has a note, stop, and go through a lane's four bars. Then a Starter whose lanes are 64 steps long, at its fastest tempo, for a minute.
 

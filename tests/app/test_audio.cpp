@@ -23,6 +23,7 @@
 #include "audio/Instrument.h"
 #include "app/ProjectFile.h"
 #include "audio/Sampler.h"
+#include "audio/Sounds.h"
 #include "core/Capacity.h"
 #include "audio/MemoryPool.h"
 #include "audio/Recorder.h"
@@ -2349,6 +2350,93 @@ static void testSlotLock(SampleLib* lib) {
     ok(apart(9, 4) < 1e-3, "and the next hit is dry again: " + std::to_string(apart(9, 4)));
 }
 
+// What a lane plays reaches the effects that play along (fx::lane::Place::notes): a step's note, a chord's together, nothing of a drum's
+static void testSlotNotes(SampleLib* lib) {
+    InstRig r(lib);
+    Project& pj = *r.pj;
+    makeNewProject(pj);
+    makeSound(pj.sounds[0], core::unit::Fm, engines::paramsOf);
+    pj.sounds[0].role = 0;
+    pj.sounds[0].slots.rec[0].effect = core::unit::LaneStutter;   // (any that asks for its place)
+    for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(pj.grounds[0], 0, s).flags = 0;
+    const uint8_t* n = r.inst->effects().lanes().notes(0);
+    r.inst->setMidi(&gIn, nullptr);
+    r.run(4);
+    const auto play = [&](std::initializer_list<int> keys) {
+        for (int k : keys) midiIn((uint8_t)midi::Type::NoteOn, 1, k, 100);
+        r.run(8);
+        for (int k : keys) midiIn((uint8_t)midi::Type::NoteOff, 1, k, 0);
+        r.run(400);
+        return std::to_string(n[0]) + " " + std::to_string(n[1]) + " " + std::to_string(n[2]) + " " + std::to_string(n[3]);
+    };
+    const std::string one = play({62}), chord = play({50, 53, 57}), again = play({64});
+    ok(one == "62 0 0 0" && chord == "50 53 57 0" && again == "64 0 0 0", "a lane's effects hear its notes: " + one + " | " + chord + " | " + again);
+    const std::string five = play({64, 60, 67, 71, 74});
+    ok(five == "64 60 67 71", "in the order they came, and a fifth is left out: " + five);
+    const auto now = [&] { return std::to_string(n[0]) + " " + std::to_string(n[1]) + " " + std::to_string(n[2]) + " " + std::to_string(n[3]); };
+    for (const int k : {0, 1, 2}) {   // a strum: one step's notes, 60 ms apart
+        NoteStart ns = {};
+        ns.pitch = (int8_t)(48 + 4 * k);
+        ns.vel01 = 0.8f;
+        ns.slice = -1;
+        ns.tick = 960;
+        r.inst->noteOn(ns, 0);
+        r.run(83);
+    }
+    ok(now() == "48 52 56 0", "a strum is one chord however slow: " + now());
+    pj.sounds[0].colour[engines::colour::SLIDE] = 400;
+    pj.sounds[0].voices = 1;
+    midiIn((uint8_t)midi::Type::NoteOn, 1, 50, 100);
+    r.run(100);
+    midiIn((uint8_t)midi::Type::NoteOn, 1, 57, 100);
+    r.run(100);
+    ok(now() == "57 0 0 0", "a slide to another note is told: " + now());
+    for (const int k : {50, 57}) midiIn((uint8_t)midi::Type::NoteOff, 1, k, 0);
+    r.tp.playing = 1;
+    r.tp.playGen = r.tp.playGen + 1;
+    r.run(2);
+    ok(now() == "0 0 0 0", "PLAY forgets what was struck before it: " + now());
+    r.tp.playing = 0;
+    play({62});
+    r.tp.kit.landed = r.tp.kit.landed + 1;
+    r.run(2);
+    ok(now() == "0 0 0 0", "and so does a kit that lands: " + now());
+    play({62});
+    makeSound(pj.sounds[0], core::unit::Drum, engines::paramsOf);
+    r.run(4);
+    ok(now() == "0 0 0 0", "and another engine: " + now());
+    // a sampler's hit: the note its sample was sung on, as fast as it plays; none where nobody knows it, and none on a drum
+    int lane = 0;
+    while (lane < kLanes && !audio::sounds::sampler(pj, lane)) ++lane;
+    Sound& smp = pj.sounds[lane];
+    smp.midiCh = 12;
+    smp.slots.rec[0].effect = core::unit::LaneStutter;
+    n = r.inst->effects().lanes().notes(lane);
+    r.run(4);
+    SampleItem& item = lib->items[audio::sounds::samplerPages(pj, 0, lane)[0][0]];
+    const SampleItem was = item;
+    const auto hit = [&](int root, int role, int key) {
+        item.root = (uint8_t)root;
+        smp.role = (uint8_t)role;
+        midiIn((uint8_t)midi::Type::NoteOn, 12, key, 100);
+        r.run(100);
+        return (int)n[0];
+    };
+    int drum = 1;
+    while (roleDesc(drum).autoFollow != Follow::Free) ++drum;
+    uint8_t& pitch = pj.grounds[0].lanes[lane].pitch;
+    const uint8_t wasPitch = pitch;
+    pitch = (uint8_t)Follow::Key;
+    pj.key = 2;
+    const int inKey = hit(0, 0, 60), inKeyUp = hit(0, 0, 65);
+    pitch = (uint8_t)Follow::Free;
+    const int sung = hit(57, 0, 60), higher = hit(57, 0, 67), unknown = hit(0, 0, 60), kick = hit(57, drum, 60);
+    item = was;
+    pitch = wasPitch;
+    ok(inKey % 12 == 2 && inKeyUp == inKey + 5, "a sample nobody knows the note of, on a lane that follows the key, is the key's own: " + std::to_string(inKey) + ", " + std::to_string(inKeyUp));
+    ok(sung > 0 && higher == sung + 7 && !unknown && !kick, "and a sample's, where its note is known: " + std::to_string(sung) + ", a fifth up " + std::to_string(higher) + ", unknown " + std::to_string(unknown) + ", a drum " + std::to_string(kick));
+}
+
 // A song loaded over one full of effects (BoardServices afterLoad): the lines are emptied for its effects, not for the last song's, which would take them back.
 static void testSlotsOfALoadedSong(SampleLib* lib) {
     InstRig r(lib);
@@ -4360,6 +4448,7 @@ int main() {
     testLaneSlots(&lib);
     testSlotPan(&lib);
     testSlotLock(&lib);
+    testSlotNotes(&lib);
     testSlotMove(&lib);
     testSlotsOfALoadedSong(&lib);
     testFxInstrument(&lib);

@@ -23,7 +23,7 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // STRING
 void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // METAL
 void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // MODAL
 void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // FM
-void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // BOW, behind DBOY_BOW
+void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // BOW
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // GRAIN
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // the sampler's SAMPLE; `in.v` is the page's knobs
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
