@@ -27,7 +27,6 @@ struct Glide {
 Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-void box(Canvas& cv, float x, float y, float w, float h, uint32_t c) { cv.fill(nearest(x * kPx), nearest(y * kPx), nearest(w * kPx), nearest(h * kPx), c); }
 
 // The sun's light on the air round it: a lens, `rx` by `ry`, in each of the sky's bands (tools/art/sun_field.py) about as pale as the next one down
 void light(Canvas& cv, float rx, float ry, int alpha) {
@@ -64,11 +63,11 @@ Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
             if (((dx < 1.0f || dy < 1.0f) && dx + dy < 5.0f && i < n - 1) || w <= 0.0f) continue;
             const bool lies = dx > dy;   // where it lies over it is as thick as where it stands
             const float x0 = fminf(t.x, fromX) - 0.5f * w, y0 = fminf(t.y, fromY) - (lies ? 0.5f * w - 0.5f : 0.0f), wide = dx + w, high = dy + (lies ? w : 1.0f);
-            if (!pass) box(cv, x0 - 1.0f, y0 - (lies ? 1.0f : 0.0f), wide + 2.0f, high + (lies ? 2.0f : 0.0f), kEdge);
+            if (!pass) block(cv, x0 - 1.0f, y0 - (lies ? 1.0f : 0.0f), wide + 2.0f, high + (lies ? 2.0f : 0.0f), kEdge);
             else {
-                box(cv, x0, y0, wide, high, kStem);
-                if (lies) box(cv, x0, y0, wide, 1.0f, kLitStem);
-                else if (lit || i > n / 2) box(cv, x0 + wide - 1.0f, y0, 1.0f, high, kLitStem);
+                block(cv, x0, y0, wide, high, kStem);
+                if (lies) block(cv, x0, y0, wide, 1.0f, kLitStem);
+                else if (lit || i > n / 2) block(cv, x0 + wide - 1.0f, y0, 1.0f, high, kLitStem);
             }
             fromX = t.x, fromY = t.y;
         }
@@ -171,7 +170,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         // LENGTH is how long the shadows are
         const float x = place(l), foot = footOf(l), head = 1.5f + 2.0f * g.length, down = (3.0f + (kPageFrom - 6.0f - foot - 3.0f) * g.length) * g.up[l];
         const float across = (x < kSunX ? -1.0f : 1.0f) * (3.0f + 33.0f * g.length) * unit(0.3f + fabsf(x - kSunX) * 0.007f) * g.up[l], each = across / down;
-        for (float y = 0.0f; y < down; y += 1.0f) box(cv, x + each * y - (each < 0.0f ? 1.5f - each : 1.5f), foot + y, 3.0f + fabsf(each), 1.0f, kShadow);
+        for (float y = 0.0f; y < down; y += 1.0f) block(cv, x + each * y - (each < 0.0f ? 1.5f - each : 1.5f), foot + y, 3.0f + fabsf(each), 1.0f, kShadow);
         round(cv, nearest((x + across) * kPx), nearest((foot + down) * kPx), (5.0f + 3.0f * g.length) * g.up[l] * kPx, head * g.up[l] * kPx, kShadow);
     }
     // a slow breeze goes over the field for as long as it plays: tufts and flowers lean with it one after the other
@@ -180,8 +179,8 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     for (int i = 0; i < kTufts; ++i) {
         const float x = 24.0f + 16.5f * (float)i + (float)(i * 7 % 5), foot = 137.0f + (float)(i * 5 % 4) * 3.0f, lean = 2.0f * breeze(x);
         for (int k = -1; k <= 1; ++k) {   // count-ok: three blades
-            box(cv, x + 2.0f * (float)k, foot - 3.0f, 1.0f, 3.0f, kStem);
-            box(cv, (float)nearest(x + 2.5f * (float)k + lean), foot - 6.0f + fabsf((float)k), 1.0f, 3.0f - fabsf((float)k), k ? kStem : kLitStem);
+            block(cv, x + 2.0f * (float)k, foot - 3.0f, 1.0f, 3.0f, kStem);
+            block(cv, (float)nearest(x + 2.5f * (float)k + lean), foot - 6.0f + fabsf((float)k), 1.0f, 3.0f - fabsf((float)k), k ? kStem : kLitStem);
         }
     }
     const float amount = to.shown >= 0 ? g.lane[to.shown] : 0.0f, bow = to.shown >= 0 ? spring(to.shown, g.dips[0] * amount) : 0.0f;

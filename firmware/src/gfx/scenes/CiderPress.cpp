@@ -5,6 +5,7 @@
 
 // COMP's place. The posts, the jar and the crate are the backdrop; what moves is drawn here, from the back to the front.
 namespace gfx::scenes {
+void block(Canvas& cv, float x, float y, float w, float h, uint32_t c) { cv.fill(nearest(x * kPx), nearest(y * kPx), nearest(w * kPx), nearest(h * kPx), c); }
 namespace {
 
 constexpr int kLeft = 114, kRight = 216;                                             // the basket between the posts
@@ -23,9 +24,8 @@ Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float soft(float v) { v = unit(v); return v * v * (3.0f - 2.0f * v); }
-void box(Canvas& cv, float x, float y, float w, float h, uint32_t c) { cv.fill(nearest(x * kPx), nearest(y * kPx), nearest(w * kPx), nearest(h * kPx), c); }
 // ... between two rows, if there is anything between them
-void span(Canvas& cv, float x, float y, float w, float to, uint32_t c) { if (to > y) box(cv, x, y, w, to - y, c); }
+void span(Canvas& cv, float x, float y, float w, float to, uint32_t c) { if (to > y) block(cv, x, y, w, to - y, c); }
 
 }  // namespace
 
@@ -66,7 +66,7 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
         }
         cv.columns(kLeft * kPx, lo, hi, gColumns.pick, kRight - kLeft, arm ? kSteel : kDarkSteel, kSteel, kPx);
     }
-    box(cv, (float)kLeft, 135.0f, (float)(kRight - kLeft), 3.0f, kDarkSteel);
+    block(cv, (float)kLeft, 135.0f, (float)(kRight - kLeft), 3.0f, kDarkSteel);
 
     // the screw, its thread and its wheel: they turn with THRESH. Under the screw ATTACK's spring, long when it is slow
     const float head = plate - thick, spring = fminf(3.0f + 24.0f * g.a.attackMs, head - (float)kYoke), end = head - spring;
@@ -74,14 +74,14 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     span(cv, 161.0f, (float)kYoke, 8.0f, end, kSteel);
     span(cv, 161.0f, (float)kYoke, 1.0f, end, kLitSteel);
     const float thread = 0.8f * g.turned;
-    for (float y = (float)kYoke + thread - 4.0f * floorf(thread * 0.25f); y < end - 1.0f; y += 4.0f) box(cv, 161.0f, y, 8.0f, 1.0f, kDarkSteel);
+    for (float y = (float)kYoke + thread - 4.0f * floorf(thread * 0.25f); y < end - 1.0f; y += 4.0f) block(cv, 161.0f, y, 8.0f, 1.0f, kDarkSteel);
     for (int i = 0; i < 5; ++i) {   // count-ok: coils
         const float y = end + spring * (float)i * 0.2f, out = i & 1 ? 0.0f : 3.0f;
-        box(cv, 132.0f + out, y, 66.0f - 2.0f * out, fminf(3.0f, spring * 0.2f), i & 1 ? kLitSteel : kSteel);
+        block(cv, 132.0f + out, y, 66.0f - 2.0f * out, fminf(3.0f, spring * 0.2f), i & 1 ? kLitSteel : kSteel);
     }
     const float half = 9.0f + 20.0f * fabsf(cosf(g.turned * 0.32f));
-    box(cv, 165.0f - half, (float)kYoke - 15.0f, 2.0f * half, 4.0f, kLitWood);
-    for (int s = -1; s <= 1; s += 2) box(cv, 162.0f + (float)s * half, (float)kYoke - 17.0f, 6.0f, 9.0f, 0xd84840);
+    block(cv, 165.0f - half, (float)kYoke - 15.0f, 2.0f * half, 4.0f, kLitWood);
+    for (int s = -1; s <= 1; s += 2) block(cv, 162.0f + (float)s * half, (float)kYoke - 17.0f, 6.0f, 9.0f, 0xd84840);
 
     // the apples: one heap, and it moves whole. A hit lifts it, the plate presses it down and it eases back
     const float loud = unit((g.level + 34.0f) * (1.0f / 26.0f)), t = (float)(moves.runMs % 1000000u) * 0.009f, most = 4.0f * frames;
@@ -105,23 +105,23 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     // the basket's staves, hoops and floor
     for (const int at : {0, 24, 48, 73, 97}) {
         const float x = (float)(kLeft + at);
-        box(cv, x, base - 40.0f, 5.0f, 40.0f, kWood), box(cv, x, base - 40.0f, 1.0f, 40.0f, kLitWood), box(cv, x + 4.0f, base - 40.0f, 1.0f, 40.0f, kGap);
+        block(cv, x, base - 40.0f, 5.0f, 40.0f, kWood), block(cv, x, base - 40.0f, 1.0f, 40.0f, kLitWood), block(cv, x + 4.0f, base - 40.0f, 1.0f, 40.0f, kGap);
     }
-    for (const float up : {36.0f, 7.0f}) box(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 3.0f, kDarkSteel), box(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 1.0f, kSteel);
-    box(cv, (float)kLeft, base, (float)(kRight - kLeft), 5.0f, kWood);
-    box(cv, (float)kLeft, base, (float)(kRight - kLeft), 1.0f, kLitWood);
+    for (const float up : {36.0f, 7.0f}) block(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 3.0f, kDarkSteel), block(cv, (float)kLeft, base - up, (float)(kRight - kLeft), 1.0f, kSteel);
+    block(cv, (float)kLeft, base, (float)(kRight - kLeft), 5.0f, kWood);
+    block(cv, (float)kLeft, base, (float)(kRight - kLeft), 1.0f, kLitWood);
     // the plate, and it shines where they push against it
-    box(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, thick, kWood);
-    box(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, 1.0f, kLitWood);
-    box(cv, (float)kLeft + 1.0f, plate - 3.0f, (float)(kRight - kLeft) - 2.0f, 2.0f, kGap);
-    box(cv, (float)kLeft + 1.0f, plate - 1.0f, (float)(kRight - kLeft) - 2.0f, 1.0f, mix(0xfff0b8, kGap, nearest(255.0f * unit(over * 0.3f))));
+    block(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, thick, kWood);
+    block(cv, (float)kLeft + 1.0f, head, (float)(kRight - kLeft) - 2.0f, 1.0f, kLitWood);
+    block(cv, (float)kLeft + 1.0f, plate - 3.0f, (float)(kRight - kLeft) - 2.0f, 2.0f, kGap);
+    block(cv, (float)kLeft + 1.0f, plate - 1.0f, (float)(kRight - kLeft) - 2.0f, 1.0f, mix(0xfff0b8, kGap, nearest(255.0f * unit(over * 0.3f))));
 
     // the juice: down the gutter, into the jar, and out by the tap
     const float surface = (float)kJarFoot - 1.0f - (float)(kJarFoot - kJarTop - 4) * g.jar;
     for (int i = 0; i < 2; ++i) {   // count-ok: the pipe, and its lit side
         const float w = i ? 1.0f : 4.0f;
         span(cv, 93.0f, 104.0f, w, base + 4.0f, i ? kLitWood : kWood);
-        box(cv, 93.0f, base + 1.0f, (float)kLeft - 93.0f, w - (i ? 0.0f : 1.0f), i ? kLitWood : kWood);
+        block(cv, 93.0f, base + 1.0f, (float)kLeft - 93.0f, w - (i ? 0.0f : 1.0f), i ? kLitWood : kWood);
     }
     if (g.jar > 0.01f) {
         for (int x = kJarLeft; x < kJarRight; ++x) {
@@ -138,25 +138,25 @@ void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& m
     }
     if (g.jar > 0.01f) {   // it is pushed up through the pipe as the jar begins to fill, and falls in at the neck
         const float up = unit(6.0f * g.jar), top = between(base + 3.0f, 62.0f, up);
-        box(cv, 95.0f, base + 2.0f, (float)kLeft - 95.0f, 1.0f, kJuice);
-        box(cv, 95.0f, top, 1.0f, base + 3.0f - top, kJuice);
-        if (up >= 1.0f) box(cv, 54.0f, 62.0f, 41.0f, 1.0f, kJuice);
+        block(cv, 95.0f, base + 2.0f, (float)kLeft - 95.0f, 1.0f, kJuice);
+        block(cv, 95.0f, top, 1.0f, base + 3.0f - top, kJuice);
+        if (up >= 1.0f) block(cv, 54.0f, 62.0f, 41.0f, 1.0f, kJuice);
         if (up >= 1.0f) span(cv, 54.0f, 75.0f, 1.0f, surface, 0xf8b448);
     }
     // RELEASE: the spout at its foot, and the stream into the bucket: thick when it lets go at once, a thread when it takes its time, and none
     // from an empty jar
     const float wide = 1.0f + 47.0f * (1.0f - g.a.releaseMs), mouth = wide + 8.0f, stream = wide * unit(12.0f * g.jar);
-    box(cv, 53.0f - 0.5f * stream, 136.0f, stream, 9.0f, kJuice);
-    for (int i = 0; i < 2 && stream > 0.5f; ++i) box(cv, 54.0f + (float)i - 0.5f * stream, 145.0f + (float)i, fmaxf(stream - 2.0f - 2.0f * (float)i, 1.0f), 1.0f, kJuice);   // count-ok: its round foot
-    box(cv, 53.0f - 0.5f * stream, 136.0f, fminf(2.0f, stream), 9.0f, 0xffe49c);
-    box(cv, 55.0f - 0.5f * stream, 136.0f, 0.18f * stream, 9.0f, 0xf8b448);
-    box(cv, 51.0f + 0.5f * stream, 136.0f, stream > 6.0f ? 2.0f : 0.0f, 9.0f, 0xb86824);
+    block(cv, 53.0f - 0.5f * stream, 136.0f, stream, 9.0f, kJuice);
+    for (int i = 0; i < 2 && stream > 0.5f; ++i) block(cv, 54.0f + (float)i - 0.5f * stream, 145.0f + (float)i, fmaxf(stream - 2.0f - 2.0f * (float)i, 1.0f), 1.0f, kJuice);   // count-ok: its round foot
+    block(cv, 53.0f - 0.5f * stream, 136.0f, fminf(2.0f, stream), 9.0f, 0xffe49c);
+    block(cv, 55.0f - 0.5f * stream, 136.0f, 0.18f * stream, 9.0f, 0xf8b448);
+    block(cv, 51.0f + 0.5f * stream, 136.0f, stream > 6.0f ? 2.0f : 0.0f, 9.0f, 0xb86824);
     for (int i = 0; i < 4 && stream > 0.5f; ++i) {   // count-ok: drops where it lands
         const float at = 0.16f * t + 0.27f * (float)i, u = at - floorf(at), side = i & 1 ? 1.0f : -1.0f;
-        box(cv, 52.5f + side * (0.5f * stream + 1.0f + 4.0f * u), 145.0f - 14.0f * u * (1.0f - u), 1.0f, 1.0f, 0xf8b448);
+        block(cv, 52.5f + side * (0.5f * stream + 1.0f + 4.0f * u), 145.0f - 14.0f * u * (1.0f - u), 1.0f, 1.0f, 0xf8b448);
     }
-    box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 5.0f, kSteel);
-    box(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 1.0f, kLitSteel);
+    block(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 5.0f, kSteel);
+    block(cv, 53.0f - 0.5f * mouth, 131.0f, mouth, 1.0f, kLitSteel);
 
     // MIX: what is not pressed comes up out of the crate, one pile
     const float apart = 1.0f - g.a.mix;

@@ -49,10 +49,6 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
     int16_t *const los = gColumns.a, *const his = gColumns.b;
     memset(gColumns.pick, 0, (size_t)kWide);
     const uint32_t n = smp.length;
-    const auto reach = [&](uint32_t from, uint32_t to16, int& lo, int& hi) {   // the lowest and highest of a stretch
-        const uint32_t step = (to16 - from) / 8 > 1 ? (to16 - from) / 8 : 1;
-        for (uint32_t i = from; i < to16 && i < n; i += step) { const int v = smp.data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
-    };
     float at = 0.0f;   // SYNC: where in the loop the song is, 0 to 1
     bool rides = false, back = false;
     if (f.tp.playing && f.tp.gstep >= 0) {
@@ -89,8 +85,8 @@ void drawSlices(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, c
         for (int x = 0; x < cols; ++x) {
             int lo = 0, hi = 0, lo2 = 0, hi2 = 0;
             const uint32_t a = s0 + (uint32_t)((float)x * per), b = s0 + (uint32_t)((float)(x + 1) * per) + 1;
-            if (way < 1.0f) reach(a, b, lo, hi);
-            if (way > 0.0f) reach(s1 - (b - s0) + 1 > s0 ? s1 - (b - s0) + 1 : s0, s1 - (a - s0), lo2, hi2);
+            if (way < 1.0f) stretch(smp.data, a, b, n, lo, hi);
+            if (way > 0.0f) stretch(smp.data, s1 - (b - s0) + 1 > s0 ? s1 - (b - s0) + 1 : s0, s1 - (a - s0), n, lo2, hi2);
             const float l = (float)lo + (float)(lo2 - lo) * way, h = (float)hi + (float)(hi2 - hi) * way;
             los[x] = (int16_t)(mid - scenes::nearest(h * amp) - kStep);
             his[x] = (int16_t)(mid - scenes::nearest(l * amp));

@@ -21,11 +21,10 @@ Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
+// Where a row stands: the pipe's upper edge, a jet's width at the left and how much less it is at the right, and the gap
+constexpr struct Place { int base; float wide, narrower, gap; } kPlaces[] = {{108, 9.5f, 3.0f, 4.5f}, {143, 15.0f, 5.0f, 4.0f}};   // up on the terrace, and before it
 // A row of jets: low pitches wide, high ones narrow, and as many of them as there is room for, with the dark between one and the next
 struct Row {
-    int base;               // the pipe's upper edge
-    float wide, narrower;   // a jet's width at the left, and how much less it is at the right
-    float gap;
     int turned;             // the part whose knob is being turned, -1: none
     bool near;              // drops fly from its crest
     uint32_t dark, body, core, foam;
@@ -34,8 +33,8 @@ struct Row {
 // The jet that begins at `x`, and how far off the next one does
 struct Jet { float w, step, cx; };
 Jet jetAt(const Row& r, float x) {
-    const float q = x / (float)(kWidth / kPx), w = r.wide - r.narrower * q;
-    return {w, w + r.gap - 0.25f * r.gap * q, floorf(x + 0.5f * w) + 0.5f};
+    const float q = x / (float)(kWidth / kPx), w = kPlaces[r.near].wide - kPlaces[r.near].narrower * q, gap = kPlaces[r.near].gap;
+    return {w, w + gap - 0.25f * gap * q, floorf(x + 0.5f * w) + 0.5f};
 }
 float firstOf(const Row& r) { return (float)kLeft - (r.near ? 0.0f : 2.0f); }
 // `move`(k, its middle, how high it stands): each jet on its way, once a picture
@@ -52,6 +51,7 @@ void lift(const Row& r, const Move& move) {
 void row(Canvas& cv, const Row& r, const Moves& moves) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
+    const int base = kPlaces[r.near].base;
     enum { Mist, Stem, Bow, Core, Foot, Crest, Drops, kLayers };
     for (int layer = 0; layer < (r.near && moves.running ? kLayers : Drops); ++layer) {
         if (layer == Core && !moves.running) continue;   // the water stands: no light on its way up, no drop in the air
@@ -59,7 +59,7 @@ void row(Canvas& cv, const Row& r, const Moves& moves) {
         for (int k = 0;; ++k) {
             const auto [w, step, cx] = jetAt(r, x);
             if (cx >= (float)kRight) break;   // half a jet is none
-            const float h = r.high[k], top = (float)r.base - h, from = x - 0.5f * (step - w);
+            const float h = r.high[k], top = (float)base - h, from = x - 0.5f * (step - w);
             const float run = (float)(moves.runMs % 100000u) * 0.0021f + (float)k * 0.37f, on = run - floorf(run);
             for (int c = nearest(from); c < nearest(from + step); ++c) {
                 if (c < kLeft || c >= kRight) continue;
@@ -67,23 +67,23 @@ void row(Canvas& cv, const Row& r, const Moves& moves) {
                 float a = 0.0f, b = 0.0f;
                 const float fall = fminf(0.42f * h, (r.near ? 1.5f : 0.6f) * w), line = top + fall * out * out;   // the way the water comes down again
                 if (layer == Mist) {            // under the bow, and a low mound where it lands
-                    if (out < 0.80f) a = line, b = fminf(line + 0.55f * fall * (1.0f - out * out) + 1.0f, (float)r.base);
-                    if (r.near && off < 0.10f * w + 1.7f) a = top, b = (float)r.base;   // and an edge down the pillar, for a lane as pale as the house
+                    if (out < 0.80f) a = line, b = fminf(line + 0.55f * fall * (1.0f - out * out) + 1.0f, (float)base);
+                    if (r.near && off < 0.10f * w + 1.7f) a = top, b = (float)base;   // and an edge down the pillar, for a lane as pale as the house
                 } else if (layer == Stem) {     // one strong pillar, a little wider at the foot
-                    if (off < (r.near ? 0.10f * w + 0.7f : 0.9f)) a = top, b = (float)r.base;
+                    if (off < (r.near ? 0.10f * w + 0.7f : 0.9f)) a = top, b = (float)base;
                 } else if (layer == Bow) {      // over and down on both sides, thinner as it falls
-                    if (out < 1.0f) a = line - 0.5f, b = fminf(line + 1.5f + 3.4f * fall * out / w, (float)r.base);
+                    if (out < 1.0f) a = line - 0.5f, b = fminf(line + 1.5f + 3.4f * fall * out / w, (float)base);
                 } else if (layer == Core) {     // light goes up the pillar
-                    if (r.near && off < 0.8f && h > 5.0f) a = fmaxf((float)r.base - h * on - 0.34f * h, top + 1.0f), b = fmaxf((float)r.base - h * on, a);
+                    if (r.near && off < 0.8f && h > 5.0f) a = fmaxf((float)base - h * on - 0.34f * h, top + 1.0f), b = fmaxf((float)base - h * on, a);
                 } else if (layer == Crest) {    // foam where it turns over
                     if (out < 0.42f) a = line - 1.0f, b = line + 1.0f;
                 } else if (layer == Foot) {     // and where it lands
                     const float rise = 1.0f - out * out * 0.8f;
-                    if (rise > 0.0f && h > 4.0f) a = (float)r.base - 2.4f * rise, b = (float)r.base;
+                    if (rise > 0.0f && h > 4.0f) a = (float)base - 2.4f * rise, b = (float)base;
                 } else {                        // a drop on each side goes on where the bow ends
                     const int side = c - nearest(cx - 0.5f), at = nearest(0.5f * w);
                     const float t = side < 0 ? on : on < 0.5f ? on + 0.5f : on - 0.5f, y = top + fall + 1.0f + t * t * 14.0f;
-                    if ((side == at || side == -at) && h > 14.0f && y < (float)r.base) a = y, b = fminf(y + 2.0f, (float)r.base);
+                    if ((side == at || side == -at) && h > 14.0f && y < (float)base) a = y, b = fminf(y + 2.0f, (float)base);
                 }
                 lo[c - kLeft] = (int16_t)nearest(a * kPx);
                 hi[c - kLeft] = (int16_t)nearest(fmaxf(a, b) * kPx);
@@ -97,7 +97,7 @@ void row(Canvas& cv, const Row& r, const Moves& moves) {
     // the part a knob moves: its valves are open
     if (r.turned < 0) return;
     const int low = theatre::columnOf(theatre::kLowHz), high = theatre::columnOf(theatre::kHighHz), x0 = r.turned == 0 ? kLeft : r.turned == 1 ? low : high, x1 = r.turned == 0 ? low : r.turned == 1 ? high : kRight;
-    cv.fill(x0 * kPx, r.base * kPx, (x1 - x0) * kPx, 2 * kPx, kBrass);
+    cv.fill(x0 * kPx, base * kPx, (x1 - x0) * kPx, 2 * kPx, kBrass);
 }
 
 }  // namespace
@@ -115,7 +115,7 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
     // a hit lifts the near jets half of what is left a picture, and the far ones by turns, every other jet in one picture and the rest in the next
     const float rises = heard.opened() ? 1.0f : 1.0f - powf(0.5f, heard.dtMs() * 0.03f);
     ++g.n;
-    const Row far = {108, 9.5f, 3.0f, 4.5f, open, false, 0x5c6890, 0x8c9cbc, 0xc0cce0, 0xdce4ec, g.far};
+    const Row far = {open, false, 0x5c6890, 0x8c9cbc, 0xc0cce0, 0xdce4ec, g.far};
     lift(far, [&](int k, float x, float& at) {
         if (!heard.opened() && !(((uint32_t)k + g.n) & 1)) return;
         const int i = (int)pitchAt(x);
@@ -125,7 +125,7 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
     });
     row(cv, far, moves);
     const uint32_t c = to.lanes[to.shown].c;
-    const Row near = {143, 15.0f, 5.0f, 4.0f, to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, 90), g.near};
+    const Row near = {to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, 90), g.near};
     lift(near, [&](int, float x, float& at) {
         const int i = (int)pitchAt(x);
         const float want = tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 16.0f, 84.0f);

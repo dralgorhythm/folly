@@ -135,6 +135,8 @@ void drawTabs(Canvas& cv, int right, int y, const char* const* names, int n, int
 // A sound over the water line `mid`, `n` columns an art pixel wide: from `lo` down to it, and its reflection from there to `hi`. `picked`: the colour of the
 // columns `pick` marks. The upper half of gColumns.a is its own to use.
 void reflect(Canvas& cv, int x, int mid, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked);
+// The lowest and highest (0 at least) of a stretch of a sound, looked at in a dozen places
+void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi);
 int tabsWidth(const char* const* names, int n);
 int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);

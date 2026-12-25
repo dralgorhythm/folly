@@ -1,6 +1,7 @@
 #include "gfx/ArtPixel.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/pages/Page.h"
+#include "gfx/scenes/Shapes.h"
 
 namespace gfx::page {
 
@@ -8,6 +9,12 @@ namespace gfx::page {
 // water, its upper half in the light and its lower half the reflection
 
 static constexpr int kPx = art::kPx;
+
+void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi) {
+    const uint32_t step = to > from + 24 ? (to - from) / 12 : 1;
+    lo = hi = 0;
+    for (uint32_t i = from; i < to && i < length; i += step) { const int v = data[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+}
 
 void reflect(Canvas& cv, int x, int mid, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t c, uint32_t picked) {
     int16_t* const line = gColumns.a + kWidth / 2;
@@ -28,7 +35,7 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     // the level is light on the far edge of the water, from the left up to the headland; too hot, and the lighthouse shows it
     const int mx = 32, mw = kWidth - 64, far = 690, hy = 222;
-    auto toX = [&](float db) { return mx + jr((db + 60.0f) / 60.0f * far) / kPx * kPx; };
+    auto toX = [&](float db) { return mx + scenes::nearest((db + 60.0f) / 60.0f * far) / kPx * kPx; };
     const float level = ui.recLevel(), db = level > 0.001f ? 20.0f * log10f(level) : -60.0f;
     cv.fill(mx, hy, far, kPx, kStepB4);
     static constexpr int8_t kGlint[] = {4, 2, 6, 1, 3, 5, 2, 4, 1, 5, 3, 2};
@@ -56,9 +63,8 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int cols = mw / kPx, wrote = (int)((uint64_t)r.frames * (uint32_t)cols / span);
         for (int x = 0; x < cols; ++x) {
             const uint32_t a = (uint32_t)((uint64_t)x * span / (uint32_t)cols), b = (uint32_t)((uint64_t)(x + 1) * span / (uint32_t)cols);
-            int mn = 0, mxv = 0;
-            const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
-            for (uint32_t i = a; i < b && i < r.frames; i += stride) { const int v = r.data[i]; if (v < mn) mn = v; if (v > mxv) mxv = v; }
+            int mn, mxv;
+            stretch(r.data, a, b, r.frames, mn, mxv);
             const int up = mxv * (H / 2) / 32768 / kPx * kPx, down = -mn * (H / 2) / 32768 / kPx * kPx;
             lo[x] = (int16_t)(mid - (x < wrote && up < kPx ? kPx : up));
             hi[x] = (int16_t)(mid + (x & 1 ? down * 3 / 4 / kPx * kPx : down));   // (ripples)

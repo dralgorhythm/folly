@@ -40,13 +40,8 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     uint8_t* const pick = gColumns.pick;
     for (int x = 0; x < w / kStep; ++x) {
         const uint32_t a = (uint32_t)((uint64_t)n * (uint32_t)x * kStep / (uint32_t)w), b0 = (uint32_t)((uint64_t)n * (uint32_t)(x + 1) * kStep / (uint32_t)w), b = b0 > a + 1 ? b0 : a + 1;
-        const uint32_t stride = (b - a) / 12 > 1 ? (b - a) / 12 : 1;
-        int lo = 0, hi = 0;
-        for (uint32_t i = a; i < b && i < n; i += stride) {
-            const int v = smp.data[i];
-            if (v < lo) lo = v;
-            if (v > hi) hi = v;
-        }
+        int lo, hi;
+        stretch(smp.data, a, b, n, lo, hi);
         const float at = (float)(x * kStep) / (float)w;
         lo16[x] = (int16_t)(mid - scenes::nearest((float)hi * amp / (float)kStep) * kStep - kStep);
         hi16[x] = (int16_t)(mid - scenes::nearest((float)lo * amp / (float)kStep) * kStep);
