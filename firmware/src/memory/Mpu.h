@@ -20,6 +20,7 @@
 //   region 6  0x30000000 (32 KB, SRAM1/2)   Normal, NON-cacheable, shareable   <- the debug mailbox, read by the probe
 //   regions 6 and 8, without the mailbox and once unpacked: SRAM1/2 and SRAM4 past its first 2 KB, cacheable, read-only <- the sound's code runs from there
 //   region 7  the end of the SDRAM            Normal; cacheable, read-only        <- what was unpacked (memory/Packed.h); code runs from it
+//   region 9  the start of region 7's part     as region 4                         <- what was only copied on from there: the heap's (memory::packedGiven())
 // Everything else uses the default map (flash and AXI SRAM cacheable, TCM uncached, peripherals device).
 //
 // Why the guard: the Cortex-M7 may speculatively read any address in a cacheable region's neighbourhood.
@@ -34,7 +35,7 @@ namespace memory {
 // Configure the MPU and enable the D-cache. Call after Sdram_Initialize().
 void mpuConfigure();
 
-// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that can't be written.
+// What memory::unpack() wrote, the last kPackedBytes of the SDRAM: out of the D-cache, then a region of its own that can't be written, but for its start (packedGiven()).
 void mpuSealPacked();
 
 void cleanBeforeDma(const void* p, size_t len);      // CPU wrote it, DMA will read it

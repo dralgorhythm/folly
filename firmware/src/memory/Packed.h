@@ -1,6 +1,7 @@
 #ifndef __PACKED_H
 #define __PACKED_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 // What is packed in flash and used from SDRAM: every text, tables that are read when something is chosen or loaded, and
@@ -14,6 +15,11 @@ constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (
 // Call once, after mpuConfigure() and before sdramHeapEnable(): the start of the heap is its scratch memory. Nothing before it may read a text or a packed table, or call
 // a function that runs from ITCM (tools/pack_image.py --check).
 void unpack();
+
+// The start of the packed part is what unpack() copied to ITCM and the internal RAMs: nothing reads it again, so the heap ends behind it and not before it.
+// In whole steps, because the memory protection unit lets the heap write there (mpuSealPacked).
+constexpr size_t kGivenStep = 16 * 1024, kGivenSteps = 8;   // (at most)
+size_t packedGiven();   // bytes
 
 }  // namespace memory
 

@@ -21,7 +21,7 @@ PASSED = (r"^HAL_(?!GetTick$)\w+$", r"^(SystemClock_Config|PeriphCommonClock_Con
 CRASH = r"^board::crashBegin\("         # passed over too, but it answers with a record, by the pointer in R0: all zeros, no crash. (Else it is what the stack held)
 MOUNT, MOUNTED = r"^board::Card::mount\(", r"^board::Card::allocateOnce\("   # the first is answered by the second
 POOL = r"^board::Card::openPool\("      # main() calls it once everything else has its memory: the last thing taken in it is the samples'
-NEXT = r"^\(anonymous namespace\)::gNext$"   # memory/SdramHeap.cpp: the first free byte
+NEXT, END = r"^\(anonymous namespace\)::gNext$", r"^\(anonymous namespace\)::gEnd$"   # memory/SdramHeap.cpp: the first free byte, and where the heap ends
 NEW = r"^operator new(\[\])?\("
 CARD_BANKS = 794860          # sizeof(audio::WaveBanks), taken only with the card's pack: main.cpp holds it to this
 
@@ -96,9 +96,10 @@ def start_up(elf):
     except u.UcError as e:
         why = f" ({e})"
     pc = mu.reg_read(r.UC_ARM_REG_PC) & ~1
-    packed = [at for at, n in syms if n == "_siitcm"]   # the packed part ends the SDRAM, and the heap stops where it starts
-    heap = (packed[0] if packed and packed[0] > SDRAM else SDRAM + SDRAM_BYTES) - SDRAM
-    return spends[-1][0] if spends else 0, heap, spends, "" if pc == end else named(pc) + why
+    heap = read(first(END))
+    if heap > first(r"^_spacked$"):
+        sys.exit(f"FAIL the heap ends at {heap:#x}, in what the main loop runs and reads from SDRAM (memory::packedGiven())")
+    return spends[-1][0] if spends else 0, heap - SDRAM, spends, "" if pc == end else named(pc) + why
 
 
 # Pictures that only some builds load (make_sd_content.py's options), by the pages that ask for them. Every other picture counts in every build.
