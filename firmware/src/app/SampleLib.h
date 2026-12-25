@@ -47,7 +47,7 @@ struct SampleLib {
     // A sample's lasting name, for a project file: its path on the card ("Kick/Altair_1.wav"), or "@" + the name of a built-in one.
     void keyOf(int i, char* out, int size) const;
     int find(const char* key) const;     // the sample with that key now, or -1. Capitals do not count, as on the card: Rec/ is found for REC/
-    // The categories (the card's folders), walked by .cat in list order: a category's samples need not sit together (built-in ones, takes).
+    // The categories (the card's folders), in list order: a category's samples need not sit together (built-in ones, takes). Main loop only.
     int catSize(int c) const;            // how many samples category c has (0, ALL: every one)
     int catPlace(int i) const;           // sample i's place among its category's, from 0
     int catFirst(int c) const;           // the category's first sample, or -1
@@ -71,6 +71,37 @@ struct SampleLib {
         return s > 6 ? s - 12 : s;
     }
     float seconds(int i) const { return items[i].rate ? (float)items[i].length / (float)items[i].rate : 0.0f; }
+
+   private:
+    // Where each category's samples start and end, and how many they are. Found in one walk when the list has grown (the start, a take kept): a walk
+    // reads every sample from SDRAM, and a picture asks many times (#1873). A sample's category never changes once it is in the list.
+    struct Cat { int16_t first = -1, last = -1, n = 0; };
+    const Cat& cat(int c) const;
+    mutable Cat found_[kMaxSampleCats];
+    mutable int foundOf_ = -1;           // `count` then
+};
+
+// Some of the samples as a list with rows: those of a category, of a role. Made in one walk, then a row is found without reading a sample.
+class SampleRows {
+   public:
+    template <class F>
+    void make(int count, F has) {
+        n_ = 0;
+        for (int w = 0; w < kWords; ++w) {
+            before_[w] = (int16_t)n_;
+            bits_[w] = 0;
+            for (int i = w * 32; i < count && i < (w + 1) * 32; ++i) if (has(i)) { bits_[w] |= 1u << (i & 31); ++n_; }
+        }
+    }
+    int count() const { return n_; }
+    int at(int row) const;               // the sample on a row (-1: none)
+    int rowOf(int i) const;              // sample i's row (-1: not in the list)
+
+   private:
+    static constexpr int kWords = kMaxSamples / 32;
+    uint32_t bits_[kWords] = {};
+    int16_t before_[kWords] = {};        // how many come before each word's
+    int n_ = 0;
 };
 
 // The library as the instrument has it, for what is given only a number or a lasting name: a SAMPLE knob's text (core::Display::Sample), and a

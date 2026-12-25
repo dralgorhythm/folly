@@ -100,7 +100,7 @@ class BrowseMode final : public ModeController {
     UnitId engineFilter() const;          // kNoUnit: ALL
     bool listed(int id) const;            // preset `id` passes ENGINE and ROLE
     bool any(int cat) const;              // the list has something in that category: ENGINE a preset of that role, or the folder a sample of ROLE
-    bool sampleIn(int i, int cat) const;  // sample `i` is in folder `cat` (0: any) and of ROLE
+    const SampleRows& rows() const;       // a sampler lane's list: the samples of this folder and ROLE
     int sampleRow(int i) const;           // sample `i`'s row in the list on show (0: not in it)
 
     Panel& p_;
@@ -109,6 +109,9 @@ class BrowseMode final : public ModeController {
     uint32_t heardAt_ = 0;
     mutable NearField field_;             // of this ENGINE, ROLE and number of presets (fieldOf_: none yet), so it holds still while the page is open
     mutable int fieldOf_[3] = {-1, -1, -1};   // count-ok: those three
+    mutable SampleRows rows_;             // of this folder, ROLE and number of samples (rowsOf_: none yet): a picture asks for a row hundreds of times
+    mutable int rowsOf_[3] = {-1, -1, -1};    // count-ok: those three
+    mutable uint64_t rowsCats_ = 0;       // the folders with a sample of that ROLE, a bit each
     bool smp_ = false;                    // the part type the category was picked for
     int cat_ = 0, idx_ = 0;
     int eng_ = 0;                         // ENGINE: 0 ALL, then presetEngineAt(eng_ - 1)

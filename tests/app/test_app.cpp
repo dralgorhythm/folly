@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <ucontext.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -7601,6 +7602,145 @@ static void testNoWalkInAHold() {
     signal(SIGSEGV, was);
 }
 
+// The samples a full card has are 200 KB of SDRAM, about a millisecond a walk: a picture reads the ones it shows and does not walk the list (#1873: SOUNDS
+// walked it up to 43 times). Each read of the list faults; the processor's trap flag then lets that one instruction by, so every read is counted.
+#if defined(__linux__) && defined(__x86_64__)
+static int listReads = 0;
+static uintptr_t listAt = 0;
+static void listShut(bool shut) { mprotect(shutAt, shutSize, shut ? PROT_NONE : PROT_READ | PROT_WRITE); }
+struct ListReads {   // counts while it lives: a sample looked at, however many of its fields
+    struct sigaction segv, trap;
+    ListReads() {
+        struct sigaction a = {};
+        a.sa_flags = SA_SIGINFO;
+        a.sa_sigaction = [](int, siginfo_t* si, void* uc) {
+            if ((char*)si->si_addr < shutAt || (char*)si->si_addr >= shutAt + shutSize) _exit(3);
+            const uintptr_t at = ((uintptr_t)si->si_addr - listAt) / sizeof(SampleItem) + 1;
+            static uintptr_t last = 0;
+            if ((at != last || !listReads) && ++listReads > 2 * kMaxSamples) {   // (each takes microseconds: enough is known)
+                static const char kSay[] = "FAIL one picture, or one turn of a knob, walks the whole sample list more than once\n";
+                _exit(write(1, kSay, sizeof kSay - 1) < 0 ? 2 : 1);
+            }
+            last = at;
+            listShut(false);
+            ((ucontext_t*)uc)->uc_mcontext.gregs[REG_EFL] |= 0x100;
+        };
+        sigaction(SIGSEGV, &a, &segv);
+        a.sa_sigaction = [](int, siginfo_t*, void* uc) {
+            ((ucontext_t*)uc)->uc_mcontext.gregs[REG_EFL] &= ~0x100ll;
+            listShut(true);
+        };
+        sigaction(SIGTRAP, &a, &trap);
+        listReads = 0;
+        listShut(true);
+    }
+    ~ListReads() { listShut(false); sigaction(SIGSEGV, &segv, nullptr); sigaction(SIGTRAP, &trap, nullptr); }
+};
+static void testPicturesReadFewSamples() {
+    std::unique_ptr<Rig> r(new Rig);
+    std::deque<std::string> paths;
+    SampleLib& lib = *r->lib;
+    fillCard(lib, paths, kMaxSamples - lib.count, false);
+    r->sv.lib = r->lib;
+    const uintptr_t page = (uintptr_t)sysconf(_SC_PAGESIZE), from = ((uintptr_t)lib.items + page - 1) / page * page, to = (uintptr_t)&lib.items[kMaxSamples] / page * page;
+    lib.catSize(1);   // (the one walk after the list has grown)
+    listAt = (uintptr_t)lib.items;
+    shutAt = (char*)from;
+    shutSize = to - from;
+    static uint8_t arena[64 * 1024];
+    const auto picture = [&] {
+        ListReads count;
+        gfx::Canvas cv(arena, sizeof arena);
+        r->ui->settle();
+        gfx::drawScreen(cv, *r->ui);
+        return listReads;
+    };
+    r->tap(7);
+    ok(isSampler(*r->pj, r->ui->sel()), "a lane plays a sample");
+    // SOUNDS: seven sleeves, and a tab for each sample or for one in several, 400 at most
+    constexpr int kSome = 1000;
+    int most = 0, turned = 0, shown = 0;
+    std::string where;
+    r->key(Key::PartK);
+    for (int role = 0; role < 4; ++role) {
+        r->turn(1, -40);
+        for (int c = 0; c < 6; ++c) {
+            for (int by : {0, 100, 500}) {
+                for (int i = 0; i < by; ++i) r->ui->turn(4, 1);
+                const int reads = picture();
+                ++shown;
+                if (reads > most) { most = reads; where = r->val(0) + ", " + r->val(1) + ", " + r->val(4); }
+                ListReads count;
+                r->ui->turn(4, -1);
+                if (listReads > turned) turned = listReads;
+            }
+            r->turn(1, 1);
+        }
+        r->turn(0, 1);
+    }
+    ok(shown == 72 && most > 7 && most < kSome, "a picture of SOUNDS looks at " + std::to_string(most) + " of " + std::to_string(lib.count) + " samples at most (" + where + ")");
+    printf("SOUNDS: %d samples read (%s), a turn %d\n", most, where.c_str(), turned);
+    ok(turned < kSome, "and a turn of its list knob at " + std::to_string(turned));
+    // the other pages' sample knobs: a place in a folder may be counted once a knob, never the list
+    most = 0;
+    for (int at = 0; at < kViewCount; ++at)
+        for (int face = 0;; ++face) {
+            const ViewRow& v = viewOf((Place)at);
+            r->home();
+            if (v.place != Place::Home) r->key(v.key);
+            if (face >= r->ui->faces()) break;
+            for (int i = 0; i < face; ++i) r->key(Key::Right);
+            if (r->ui->keyPlace() != v.place) break;
+            const int reads = picture();
+            if (reads > most) { most = reads; where = v.name; }
+        }
+    printf("other pages: %d (%s)\n", most, where.c_str());
+    ok(most < 2 * kSome, "any other page at " + std::to_string(most) + " (" + where + ")");
+}
+#else
+static void testPicturesReadFewSamples() {}
+#endif
+
+// A category's size, first, order and places are what a walk of the list finds, wherever its samples lie, also after one more has come (a take)
+static void testCategoriesAsWalked() {
+    std::unique_ptr<SampleLib> lib(new SampleLib);
+    for (const char* n : {"A", "B", "C", "NONE", "D"}) lib->addCategory(n);
+    uint32_t seed = 7;
+    int wrong = 0;
+    for (int i = 0; i < 700; ++i) {
+        seed = seed * 1664525u + 1013904223u;
+        const int pick = (int)(seed >> 24) % 7;
+        lib->items[i] = SampleItem{};
+        lib->items[i].cat = (uint8_t)(i < 12 || i > 600 ? 1 + i % 3 : i < 300 ? 2 : pick == 0 ? 5 : 1);
+        lib->count = i + 1;
+        if (i % 50 && i != 699) continue;
+        int used = 0;
+        for (int c = 1; c < lib->catCount; ++c) {
+            int n = 0, first = -1, last = -1;
+            for (int k = 0; k <= i; ++k) if (lib->items[k].cat == c) {
+                if (first < 0) first = k;
+                wrong += lib->catPlace(k) != n || lib->catNext(k, -1) != last || (last >= 0 && lib->catNext(last, 1) != k);
+                last = k;
+                ++n;
+            }
+            used += n > 0;
+            wrong += lib->catSize(c) != n || lib->catFirst(c) != first || (last >= 0 && lib->catNext(last, 1) != -1);
+        }
+        int place = 0;
+        wrong += lib->catsInUse(1, place) != used || place != 0;
+        std::unique_ptr<SampleRows> rows(new SampleRows);
+        const auto in = [&](int k) { return lib->items[k].cat != 1; };
+        rows->make(lib->count, in);
+        int n = 0;
+        for (int k = 0; k <= i; ++k) {
+            wrong += rows->rowOf(k) != (in(k) ? n : -1);
+            if (in(k)) wrong += rows->at(n++) != k;
+        }
+        wrong += rows->count() != n || rows->at(n) != -1 || rows->at(-1) != -1;
+    }
+    ok(wrong == 0, "categories and rows as a walk finds them: " + std::to_string(wrong) + " wrong");
+}
+
 // LISTEN's marks: on every engine, each knob a live point moves carries one while it plays, off the knob's own place, and nothing else does.
 static void testListenMarks() {
     for (int e = 0; e < engines::count(); ++e) {
@@ -7773,6 +7913,8 @@ int main() {
     testGritTurnsOneWay();
     testCardHomes();
     testNoWalkInAHold();
+    testPicturesReadFewSamples();
+    testCategoriesAsWalked();
     testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testPhrasePrint();

@@ -62,26 +62,39 @@ int SampleLib::find(const char* key) const {
     return -1;
 }
 
-int SampleLib::catSize(int c) const {
-    if (c == 0) return count;
-    int n = 0;
-    for (int i = 0; i < count; ++i) n += items[i].cat == c;
-    return n;
+const SampleLib::Cat& SampleLib::cat(int c) const {
+    if (foundOf_ != count) {
+        for (Cat& k : found_) k = Cat();
+        for (int i = 0; i < count; ++i) {
+            Cat& k = found_[items[i].cat];
+            if (!k.n++) k.first = (int16_t)i;
+            k.last = (int16_t)i;
+        }
+        foundOf_ = count;
+    }
+    return found_[c];
 }
+
+int SampleLib::catSize(int c) const { return c == 0 ? count : cat(c).n; }
 
 int SampleLib::catPlace(int i) const {
+    const int c = items[i].cat;
+    const Cat& k = cat(c);
     int n = 0;
-    for (int k = 0; k < i; ++k) n += items[k].cat == items[i].cat;
-    return n;
+    if (i - k.first <= k.last - i) {   // from the end that is nearer
+        for (int j = k.first; j < i; ++j) n += items[j].cat == c;
+        return n;
+    }
+    for (int j = i; j <= k.last; ++j) n += items[j].cat == c;
+    return k.n - n;
 }
 
-int SampleLib::catFirst(int c) const {
-    for (int i = 0; i < count; ++i) if (c == 0 || items[i].cat == c) return i;
-    return -1;
-}
+int SampleLib::catFirst(int c) const { return c == 0 ? (count ? 0 : -1) : cat(c).first; }
 
 int SampleLib::catNext(int i, int dir) const {
-    for (int k = i + dir; k >= 0 && k < count; k += dir) if (items[k].cat == items[i].cat) return k;
+    const int c = items[i].cat;
+    if (i == (dir > 0 ? cat(c).last : cat(c).first)) return -1;
+    for (int k = i + dir; k >= 0 && k < count; k += dir) if (items[k].cat == c) return k;
     return -1;
 }
 
@@ -91,15 +104,33 @@ int SampleLib::catStep(int c, int dir, bool all) const {
 }
 
 int SampleLib::catsInUse(int c, int& place) const {
-    bool has[kMaxSampleCats] = {};
-    for (int i = 0; i < count; ++i) has[items[i].cat] = true;
     int n = 0;
     place = 0;
     for (int k = 1; k < catCount; ++k) {
-        if (!has[k]) continue;
+        if (!cat(k).n) continue;
         if (k < c) ++place;
         ++n;
     }
+    return n;
+}
+
+int SampleRows::at(int row) const {
+    if (row < 0 || row >= n_) return -1;
+    int lo = 0, hi = kWords - 1;   // the last word with no more than `row` before it
+    while (lo < hi) {
+        const int mid = (lo + hi + 1) / 2;
+        if (before_[mid] <= row) lo = mid;
+        else hi = mid - 1;
+    }
+    uint32_t w = bits_[lo];
+    for (int k = row - before_[lo]; k > 0; --k) w &= w - 1;
+    return lo * 32 + __builtin_ctz(w);
+}
+
+int SampleRows::rowOf(int i) const {
+    if (i < 0 || i >= kMaxSamples || !(bits_[i / 32] >> (i & 31) & 1)) return -1;
+    int n = before_[i / 32];
+    for (uint32_t w = bits_[i / 32] & ((1u << (i & 31)) - 1); w; w &= w - 1) ++n;
     return n;
 }
 
