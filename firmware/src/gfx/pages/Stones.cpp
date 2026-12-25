@@ -225,7 +225,7 @@ struct Meadow {
             constexpr float kOut = 160.0f;
             if (u < 0.5f) { x1 = x0 + kOut; y1 = y0 - 10.0f; } else { x0 = x1 - kOut; y0 = y1 - 10.0f; }
         }
-        const float room = fmaxf(fminf(y0, y1) - 9.0f - (float)sky, 0.0f), d = fabsf(y1 - y0), touches = 0.25f * (d + 2.0f * room + 2.0f * sqrtf(room * (d + room)));   // an arc this high just reaches `sky`
+        const float d = fabsf(y1 - y0), touches = fmaxf(fminf(y0, y1) - 9.0f - (float)sky, 0.0f) + 0.25f * d;   // an arc no higher than this stays under `sky`
         const float high = fminf(touches, clampf(26.0f + 0.16f * (fabsf(x1 - x0) + d) + 0.03f * ms, 24.0f, 96.0f));
         auto on = [&](float v) {
             v = v < 0.0f ? 0.0f : v;
