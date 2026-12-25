@@ -681,7 +681,7 @@ void voicesBlock() {
 // and the settings of every sound that moved, on top of the step's own notes. A kit change on the bar lands with the downbeat's hits.
 app::Transport kitTp;
 audio::Instrument* kitInst = nullptr;
-app::Project kitPj __attribute__((section(".sdram")));
+app::Project kitPj;   // (in the internal RAM, as stressStore is: sixteen chords a Ground, #1923, took the last of what .sdram left the heap)
 app::Kit kitStaged __attribute__((section(".sdram")));
 int kitBlocks = 0;
 constexpr int kKitPost = 200, kKitRuns = 300, kKitDrums = 6;   // the block the main loop posts it in: it lands on the scene's dearest line, at 295. The lanes it gives DRUM
