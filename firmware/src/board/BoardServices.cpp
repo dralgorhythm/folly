@@ -240,6 +240,15 @@ class BoardServices : public app::Services {
         gKeep.atStop = false;
         return board::card.beginKeep(pj, at, *samples);
     }
+    void keepLeft(int slot, const app::Project& pj) override {
+        if (!ownSong()) return;
+        if (!transport.playing) lateTakes();   // (their names are in the file)
+        gKeep.atStop = !transport.playing;     // (main.cpp keepPiece does the rest)
+        board::card.beginLeft(slot, pj, *samples);
+    }
+    app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
+    bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
+    const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, true); }
     app::Project& draft() override { allKits(); return *scratchProject; }
     void takePeek(app::Project& pj) override {
         beforeLoad();
@@ -254,9 +263,10 @@ class BoardServices : public app::Services {
         app::makeFactoryProject(i, pj, &gKits);
         afterLoad(pj);
     }
-    const app::Project* peekSlot(int slot, int& missing) override {
+    const app::Project* peekSlot(int slot, int& missing) override { return peek(slot, missing, false); }
+    const app::Project* peek(int slot, int& missing, bool left) {
         allKits();
-        return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)
+        return board::card.loadSlot(slot, *scratchProject, *scratchProject, *samples, missing, left) ? scratchProject : nullptr;   // (the scratch is where a read ends up anyway)
     }
     void songWaits(const app::Project* pj) override { board::songWaits(pj); }
     bool songReady() override { return board::songReady(); }

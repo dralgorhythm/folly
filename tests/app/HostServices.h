@@ -174,6 +174,7 @@ class HostServices : public app::Services {
         app::ProjectHeader h;
         if (!app::readHeader(src, h)) return false;
         app::headerInfo(h, out);
+        out.save = saveOf(slot);
         return true;
     }
     int notOurs = -1;   // a slot with another firmware's file in it
@@ -184,9 +185,54 @@ class HostServices : public app::Services {
         const HeapOpen own;
         MemSink sink;
         if (!app::writeProject(pj, sink, lib)) return false;
+        if (!card[slot].empty()) left[slot].clear();   // (a new save: what the one before was left with is nobody's. UNDO of a delete: it is that song's again)
         card[slot] = sink.bytes;
         return true;
     }
+    // A song a load left with changes, beside its slot: four bytes for the save it was made from, then the song. As the board does it (Card::beginLeft), done at once unless a test holds it up
+    std::vector<uint8_t> left[app::kCardSlots];
+    bool leftLate = false;
+    int leftWrites = 0;
+    uint32_t saveOf(int slot) const { return app::crc32(card[slot].data(), card[slot].size()) | 1; }
+    void keepLeft(int slot, const app::Project& pj) override {
+        const HeapOpen own;
+        MemSink sink;
+        leftTo = slot;
+        leftBytes.clear();
+        leftHow = app::Left::Failed;
+        if (pulled || card[slot].empty() || !app::writeProject(pj, sink, lib)) return;
+        const uint32_t of = saveOf(slot);
+        for (int i = 0; i < 4; ++i) leftBytes.push_back((uint8_t)(of >> 8 * i));   // count-ok: a word's bytes
+        leftBytes.insert(leftBytes.end(), sink.bytes.begin(), sink.bytes.end());
+        leftHow = app::Left::OnItsWay;
+        if (!leftLate) storeLeft();
+    }
+    app::Left leftEnds(bool now) override {
+        if (leftHow == app::Left::OnItsWay && (now || !leftLate)) storeLeft();
+        return leftHow;
+    }
+    virtual void storeLeft() {
+        const HeapOpen own;
+        leftHow = pulled || saveFails ? app::Left::Failed : left[leftTo] == leftBytes ? app::Left::Same : app::Left::Kept;
+        if (leftHow != app::Left::Kept) return;
+        left[leftTo] = leftBytes;
+        ++leftWrites;
+    }
+    bool hasLeft(int slot, uint32_t save) override {
+        const std::vector<uint8_t>& l = left[slot];
+        if (pulled || l.size() < 4 || card[slot].empty()) return false;
+        return ((uint32_t)l[0] | (uint32_t)l[1] << 8 | (uint32_t)l[2] << 16 | (uint32_t)l[3] << 24) == save;
+    }
+    const app::Project* peekLeft(int slot, int& missing) override {
+        if (pulled || readFails || !hasLeft(slot, saveOf(slot))) return nullptr;
+        const HeapOpen own;
+        const std::vector<uint8_t> song(left[slot].begin() + 4, left[slot].end());
+        MemSource src(song);
+        return app::readProject(src, scratch, scratch, lib, &missing) ? &scratch : nullptr;
+    }
+    int leftTo = 0;
+    app::Left leftHow = app::Left::Failed;
+    std::vector<uint8_t> leftBytes;
     // the work kept for the next start, and how often
     std::vector<uint8_t> work;
     app::WorkPlace workAt;

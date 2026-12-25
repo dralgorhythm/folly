@@ -514,6 +514,37 @@ void emptyGroundSaysSo() {
     ok(!has(toast(r), "EMPTY"), "a Ground with every lane muted is not called empty: " + toast(r));
 }
 
+// Another song is loaded over a changed one, changed as well, and the plug is pulled: each is where it was put (#1864)
+void aLoadAndThePlug() {
+    Rig r;
+    wait(r, 10);
+    press(r, Key::File);
+    press(r, Key::Ok);
+    press(r, Key::File);
+    shifted(r, Key::Ok);
+    ok(r.ui->loadedSlot() == 0 && !r.ui->edited(), "(a song of one's own)");
+    tapNotes(r);
+    const uint32_t beat = projectMark(r.ui->clean());
+    const std::string first = name(r);
+    press(r, Key::File);
+    toRow(*r.ui, kNewRow + 5);
+    press(r, Key::Ok);
+    ok(name(r) != first, "(another one)");
+    tapNotes(r);
+    wait(r, 2000);
+    Rig b;
+    for (int i = 0; i < kCardSlots; ++i) { b.sv.card[i] = r.sv.card[i]; b.sv.left[i] = r.sv.left[i]; }
+    MemSource src(r.sv.work);
+    int missing = 0;
+    ok(!r.sv.work.empty() && readProject(src, b.sv.scratch, *b.pj, b.sv.lib, &missing) && name(b) == name(r), "the next day starts on the second");
+    b.ui->startedOn(r.sv.workAt);
+    wait(b, 10);
+    press(b, Key::File);
+    toRow(*b.ui, 0);
+    press(b, Key::Ok);
+    ok(name(b) == first && projectMark(*b.pj) == beat && b.ui->edited(), "and the first one's tape has its beat: " + toast(b));
+}
+
 int main() {
     projectFileInit();   // (as main() does at start-up)
     slicerInit();
@@ -521,6 +552,7 @@ int main() {
     undoAndSave();
     undoLeavesTheCard();
     powerOff();
+    aLoadAndThePlug();
     demoIsOnTheShelf();
     playingIsNotEditing();
     loadsStartAtTheTop();

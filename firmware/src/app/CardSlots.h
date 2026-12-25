@@ -14,11 +14,23 @@ public:
     explicit CardSlots(CardStore& card) : card_(card) {}
 
     // One slot, after a change to it: thirty slots are not read again for that.
-    void refresh(int i) { has_[i] = card_.slotInfo(i, info_[i]); }
+    void refresh(int i) {
+        look(i);
+        info_[i].left = has_[i] && card_.hasLeft(i, info_[i].save);
+    }
+    // ... and not whether it was left with changes, which nobody asks before the first load (a start)
+    void look(int i) {
+        const uint32_t was = info_[i].save;
+        has_[i] = card_.slotInfo(i, info_[i]);
+        if (has_[i] && was && info_[i].save != was) ++other_[i];
+    }
+    // A number for what is in the slot: a song that came from there is not of that tape any more once this has moved without it (Beside::tape). One byte:
+    // the journal keeps only the bytes a gesture changed.
+    uint8_t tape(int i) const { return i >= 0 ? other_[i] : 0; }
 
     // Every slot, read afresh.
     void refresh() {
-        for (int i = 0; i < kCardSlots; ++i) has_[i] = card_.slotInfo(i, info_[i]);
+        for (int i = 0; i < kCardSlots; ++i) refresh(i);
         read_ = true;
     }
 
@@ -54,6 +66,7 @@ private:
     CardStore& card_;
     SlotInfo info_[kCardSlots];
     bool has_[kCardSlots] = {};
+    uint8_t other_[kCardSlots] = {};
     bool read_ = false;
 };
 
