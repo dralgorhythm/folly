@@ -237,7 +237,7 @@ void BrowseMode::loadKit(bool now) {
     lab.add("KIT ").add(name);
     p_.undoing().name(lab.c_str(), true);    // (stopped, it is on at once: the locks of the engines that go, in every Ground)
     p_.undoing().lands(lab.c_str(), true);
-    if (!tp.playing) for (int i = 0; i < kSounds; ++i) p_.rootFollows(i, kit_.sounds[i], true);   // (a song just begun: its lanes play where the kit's sounds do)
+    if (!tp.playing) for (int i = 0; i < kSounds; ++i) if (kitHas(kit_, i)) p_.rootFollows(i, kit_.sounds[i], true);   // (a song just begun: its lanes play where the kit's sounds do)
     const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);

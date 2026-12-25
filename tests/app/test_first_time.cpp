@@ -460,6 +460,44 @@ void noSinglePressLosesASong() {
 
 }  // namespace
 
+// A first beat is one Ground, and the right arrow walks off it into silence: the screen says that this Ground is empty and where the music is.
+void emptyGroundSaysSo() {
+    Rig r;
+    makeNewProject(*r.pj);
+    const auto lands = [&] {   // (the sequencer's part: the Ground queued is the one that plays)
+        r.tp.pat = (uint8_t)r.tp.nextPat;
+        r.tp.nextPat = -1;
+        r.tp.patChanges = r.tp.patChanges + 1;
+        wait(r, 10);
+    };
+    press(r, Key::Play);
+    ok(has(toast(r), "NOTHING TO PLAY"), "a song with no step in any Ground: " + toast(r));
+    press(r, Key::Right);
+    lands();
+    ok(!has(toast(r), "YOUR MUSIC"), "and there is none elsewhere to name: " + toast(r));
+    press(r, Key::Stop);
+    press(r, Key::Left);
+    dealStarter(*r.pj, cardId("S01"), 0, true);
+    for (int g = 1; g < kGrounds; ++g) makeGround(r.pj->grounds[g]);   // (its first part alone)
+    press(r, Key::Play);
+    press(r, Key::Right);
+    ok(has(toast(r), "GROUND 2 AFTER 1"), "the right arrow while it plays: " + toast(r));
+    lands();
+    ok(has(toast(r), "GROUND 2 IS EMPTY, YOUR MUSIC IS IN 1"), "as the music stops: " + toast(r));
+    wait(r, 20000);
+    ok(has(toast(r), "GROUND 2 IS EMPTY"), "it stays until the next press: " + toast(r));
+    press(r, Key::Stop);
+    press(r, Key::Play);
+    ok(has(toast(r), "GROUND 2 IS EMPTY, YOUR MUSIC IS IN 1"), "PLAY there says the same: " + toast(r));
+    press(r, Key::Left);
+    lands();
+    ok(!has(toast(r), "EMPTY"), "the left arrow brings the beat back: " + toast(r));
+    for (Sound& s : r.pj->sounds) s.mute = 1;
+    press(r, Key::Stop);
+    press(r, Key::Play);
+    ok(!has(toast(r), "EMPTY"), "a Ground with every lane muted is not called empty: " + toast(r));
+}
+
 int main() {
     projectFileInit();   // (as main() does at start-up)
     slicerInit();
@@ -471,6 +509,7 @@ int main() {
     playingIsNotEditing();
     loadsStartAtTheTop();
     noSinglePressLosesASong();
+    emptyGroundSaysSo();
     ok(gLateAllocs == 0, "a press took memory after start-up: " + std::to_string(gLateAllocs) + " times, " + std::to_string(gLateBytes) + " bytes");
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

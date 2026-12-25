@@ -54,7 +54,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
         tempHome(out, tp.temp);
         CardTable t = tp.cards;
         knobsHome(out, tp.knobs, t);
-        if (tp.songKit.on) putKitPart(out, *tp.songKit.home);
+        if (tp.songKit.on) putKitHome(out, *tp.songKit.home);
     }
     for (int g = 0; g < kGrounds; ++g) fitBars(out, g, barsToFit(out, g));   // (what a card or TEMP kept from it: Ui::fitGround does the song's own once they are gone)
 }

@@ -477,6 +477,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void goBack() override;
     void selectLane(int i) override;
     void selectPattern(int p) override;
+    bool groundSounds(int at) const;   // a lane of it plays, or a loop runs that is heard
+    bool sayEmpty(int at);
     void pressLayer(int i);
     void fixPage();
     void ensurePage() override;

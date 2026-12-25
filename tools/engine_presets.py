@@ -53,7 +53,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-import kept, movers, phrase_level, prs, registry, sound_places  # noqa: E402
+import id_ranges, kept, movers, phrase_level, prs, registry, sound_places  # noqa: E402
 
 DATA = os.path.join(REPO, "content", "engines", "presets.json")
 KITS = os.path.join(REPO, "content", "kits", "factory.json")
@@ -65,6 +65,7 @@ BUILT_IN = 12   # app/SampleLib.cpp buildFactorySamples: preset_lab numbers a pr
 LAB = os.environ.get("PRESET_LAB", os.path.join(REPO, "tests", "build", "preset_lab"))
 ID_BLOCKS = ((141, 199), (207, 249), (420, 455), (464, 484), (880, 899), (32001, 32048), (704, 799))   # the factory engine blocks (the integrator's; 207..249: once CATHODE files; 704..719 GRAIN's; 880..899: to 888, PRISM sounds that move); 800..879 PRISM's (content/prism)
 ID_HI = ID_BLOCKS[-1][1]
+ID_KEPT = id_ranges.PRESETS_KEPT   # for a build that is not main's: never in ID_BLOCKS, and refused in a tree headed for main (docs/PRESETS_AND_WAVETABLES.md)
 POLES = ("Dust", "Haunt", "Glitch", "none")
 ROOTED = ("BASS", "CHORD", "LEAD", "PAD")   # the TAGS.TXT roles whose root the firmware follows (app/Roles.h: groups Harmony and Air)
 FOLLOW = {"kick": "free", "snare": "free", "hat": "free", "ride": "free", "perc": "free", "tom": "key", "bass": "chord", "chord": "chord",
@@ -183,15 +184,22 @@ def key_shift(sample):
     return 0
 
 
-def check_data(data, engs, colour):
+def check_data(data, engs, colour, main=None):
     errs, ids, names, points = [], set(), set(), movers.points()
+    main = id_ranges.for_main() if main is None else main
+    for lo, hi in ID_BLOCKS:
+        if lo <= ID_KEPT[1] and hi >= ID_KEPT[0]:
+            errs.append("ID_BLOCKS %d..%d reaches into %d..%d, which is never main's (tools/id_ranges.py)" % ((lo, hi) + ID_KEPT))
     for s in data.get("presets", []):
         tag = "preset %s %r" % (s.get("id"), s.get("name"))
         for k in set(s) - KEYS:
             errs.append("%s: %r is not a preset's (%s)" % (tag, k, ", ".join(sorted(KEYS))))
         pid = s.get("id")
-        if isinstance(pid, bool) or not isinstance(pid, int) or not any(lo <= pid <= hi for lo, hi in ID_BLOCKS) or pid in ids:
-            errs.append("%s: id is a whole number in %s, each once" % (tag, " or ".join("%d..%d" % b for b in ID_BLOCKS)))
+        if isinstance(pid, int) and not isinstance(pid, bool) and id_ranges.within(pid, ID_KEPT) and pid not in ids:
+            if main:
+                errs.append("%s: %d..%d are kept for builds that are not main's. Ask for main's numbers in the pull request (docs/PRESETS_AND_WAVETABLES.md)" % ((tag,) + ID_KEPT))
+        elif isinstance(pid, bool) or not isinstance(pid, int) or not any(lo <= pid <= hi for lo, hi in ID_BLOCKS) or pid in ids:
+            errs.append("%s: id is a whole number in %s, each once; a build that is not main's takes %d..%d" % ((tag, " or ".join("%d..%d" % b for b in ID_BLOCKS)) + ID_KEPT))
         ids.add(pid)
         name = s.get("name")
         try:
@@ -743,6 +751,9 @@ def self_test():
         errs = check_data({"presets": [good, p]}, engs, colour)
         if not errs:
             print("engine_presets self-test: NOT reported:", what); missed += 1
+    own = dict(good, id=ID_KEPT[0], name="Plant K")   # a number of a build that is not main's: fine there, refused on the way to main
+    if check_data({"presets": [good, own]}, engs, colour, main=False) or not check_data({"presets": [good, own]}, engs, colour, main=True):
+        print("engine_presets self-test: NOT reported: a kept number headed for main (or one refused in a build of its own)"); missed += 1
     errs, notes = [], []
     lint({"presets": [dict(good, set={"LEVEL A": 0, "LEVEL B": 0})], "targets": {good["role"]: -12.0}}, engs, colour, errs, notes)
     if not any(e.startswith("E6") for e in errs):
@@ -758,7 +769,7 @@ def self_test():
     notes = []
     if not any(e.startswith("E3") for e in kit_errs(dict(data, kit_bar={"E3": -1, "E4": 999, "E5": 0}), engs, colour, notes)):
         print("engine_presets self-test: NOT reported: kits past the E3 bar"); missed += 1
-    print("engine_presets self-test: %d of %d planted faults reported" % (len(plants) + 4 - missed, len(plants) + 4))
+    print("engine_presets self-test: %d of %d planted faults reported" % (len(plants) + 5 - missed, len(plants) + 5))
     return 1 if missed else 0
 
 

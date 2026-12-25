@@ -1,7 +1,8 @@
 // The numbers of pictures that belong to no unit: a place of FINDS, the shore of the knock, an effect's scene. A picture is found on the card by
 // its number (/FOLLY/BD/bdNNNNN.nbd, tools/make_sd_content.py), as a World's scenery is by its unit id, so these come from the same run of
 // numbers as core/Id.h's units and follow its rules: append only, never reused, a new one above every id here AND there
-// (tests/core/check_ids.py reads the two files as one list).
+// (tests/core/check_ids.py reads the two files as one list). A picture of a build that is not main's takes its number from 20000..20999, as a unit
+// does (core/Id.h says how).
 // They have a header of their own because only the drawing code names them: a new picture then rebuilds the pages, not everything that
 // knows what a unit is (on 2026-12-22 ten of eleven changes to core/Id.h were a picture, each rebuilding three quarters of the tests).
 #pragma once
