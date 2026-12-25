@@ -1210,6 +1210,7 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 3000);
         ok(r.sv.saveSlot(0, *r.made), "(another song goes to slot 1)");
         r.ui->refreshCard();
+        while (r.ui->readSlot()) {}
         SlotInfo si;
         ok(r.ui->slotInfo(0, si) && !si.left, "what the old one was left with is not that song's" + how);
         turnBack(r, playing, false);

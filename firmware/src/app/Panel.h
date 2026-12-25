@@ -194,7 +194,7 @@ class Panel {
     Clipboard& clipboard() { return clip_; }
     SampleBrowser& browser() { return browser_; }
     // The slot the song came from still holds a save of it: not emptied since, nor another song's
-    bool onItsTape() const { const int i = undo_.beside.slot; return i < 0 || (cardSlots_.has(i) && cardSlots_.tape(i) == undo_.beside.tape); }
+    bool onItsTape() { const int i = undo_.beside.slot; return i < 0 || (cardSlots_.has(i) && cardSlots_.tape(i) == undo_.beside.tape); }
     CardSlots& cardSlots() { return cardSlots_; }
     RecordSession& recSession() { return recSess_; }
     ExportSession& exportSession() { return exportSess_; }

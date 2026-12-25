@@ -29,7 +29,7 @@ struct FakeSv : CardStore {
     }
     void put(int slot, const char* name, int bpm) {
         has[slot] = true;
-        memset(&info[slot], 0, sizeof info[slot]);
+        info[slot] = {};
         strncpy(info[slot].name, name, sizeof info[slot].name - 1);
         info[slot].bpm = (uint16_t)bpm;
     }

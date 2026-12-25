@@ -27,7 +27,11 @@ public:
     }
     // A number for what is in the slot: a song that came from there is not of that tape any more once this has moved without it (Beside::tape). One byte:
     // the journal keeps only the bytes a gesture changed.
-    uint8_t tape(int i) const { return i >= 0 ? other_[i] : 0; }
+    uint8_t tape(int i) {
+        if (i < 0) return 0;
+        has(i);   // (it moves when the slot is read)
+        return other_[i];
+    }
 
     // The first empty one, kCardSlots if none is.
     int firstFree() {
@@ -90,7 +94,6 @@ public:
         if (i >= next_) refresh(i);
         return has_[i];
     }
-    bool has(int i) const { return has_[i]; }   // (as last read)
 
 private:
     CardStore& card_;
