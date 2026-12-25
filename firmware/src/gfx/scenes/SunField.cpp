@@ -120,30 +120,16 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
     const float r = 16.0f + 2.5f * g.loud;
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
-    light(cv, 15.5f + 50.5f * g.follow, 15.5f + 26.5f * g.follow, 66);
+    const float far = sqrtf(g.follow);   // (so that the first of it is seen past the sun's own rim)
+    light(cv, 15.5f + 50.5f * far, 15.5f + 26.5f * far, 66);
     const float swells = 2.0f * g.loud * g.follow;
     light(cv, 15.0f + 21.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 102);
-    int16_t *const lo = gColumns.a, *const hi = gColumns.b;
-    for (int i = 0; i < 12; ++i) {   // count-ok: rays
-        const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), tip = r + 3.0f + 8.0f * g.loud, foot = r - 1.0f, wide = 0.17f * r;   // short wedges on its rim, longer with a kick
-        const float px[3] = {tip * s, foot * s + wide * k, foot * s - wide * k}, py[3] = {-tip * k, -foot * k + wide * s, -foot * k - wide * s};   // count-ok: a triangle
-        const int x0 = nearest(fminf(px[0], fminf(px[1], px[2]))), x1 = nearest(fmaxf(px[0], fmaxf(px[1], px[2]))) + 1;
-        for (int x = x0; x < x1; ++x) {
-            float up = 999.0f, down = -999.0f;
-            for (int e = 0; e < 3; ++e) {   // count-ok: a triangle's sides
-                const int f = (e + 1) % 3;
-                const float at = fminf(fmaxf((float)x, fminf(px[e], px[f])), fmaxf(px[e], px[f])), run = px[f] - px[e];
-                if (fabsf(at - (float)x) > 0.5f) continue;
-                const float y = fabsf(run) < 0.01f ? py[e] : py[e] + (py[f] - py[e]) * (at - px[e]) / run;
-                up = fminf(up, fabsf(run) < 0.01f ? fminf(py[e], py[f]) : y);
-                down = fmaxf(down, fabsf(run) < 0.01f ? fmaxf(py[e], py[f]) : y);
-            }
-            const bool any = down > up;
-            lo[x - x0] = (int16_t)(any ? cy + nearest(up * kPx) : cy);
-            hi[x - x0] = (int16_t)(any ? cy + nearest(down * kPx) : cy);
-            gColumns.pick[x - x0] = 0;
+    for (int i = 0; i < 12; ++i) {   // count-ok: rays, short wedges on its rim, longer with a kick
+        const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), foot = r - 1.0f, runs = 5.0f + 8.0f * g.loud;
+        for (float d = 0.0f; d < runs; d += 1.0f) {
+            const float w = 0.6f + 0.30f * r * (1.0f - d / runs);
+            block(cv, kSunX + s * (foot + d) - 0.5f * w, kSunY - k * (foot + d) - 0.5f * w, w, w, c);
         }
-        cv.columns(cx + x0 * kPx, lo, hi, gColumns.pick, x1 - x0, c, c, kPx);
     }
     // its body: a rim, a tone, and the paler one of the side that is higher
     round(cv, cx, cy, r * kPx, r * kPx, c);
