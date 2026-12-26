@@ -1612,8 +1612,115 @@ static void testKeptOfOneMoment() {
     }
 }
 
+// What the panel's own song came in with: a tape of the firmware's, with a note of the player's
+static void onTheTape(Rig& r, int row, bool playing) {
+    r.ui->refreshCard();
+    r.ui->startedOn({0, false});
+    tapKey(r, Key::File);
+    toRow(*r.ui, row);
+    tapKey(r, Key::Ok);
+    writes(r);
+    if (playing) { r.play(); r.to(2); }
+    saidIn(r, 3000);
+}
+
+// The song that leaves gets its slot, and a name with a number, only as REDO of the load takes it (the card failed the first time). None of it is the next song's (#1934)
+static void testNameStaysBehind(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    for (const int row : {kDemoRow, kNewRow}) {
+        Rig r;
+        onTheTape(r, row, playing);
+        r.sv.saveFails = true;
+        bring(r, playing, row);
+        saidIn(r, 6000);
+        const std::string name = r.pj->name;
+        const int from = r.ui->loadedSlot();
+        r.sv.saveFails = false;
+        snprintf(r.made->name, sizeof r.made->name, "%s", name.c_str());
+        ok(r.sv.saveSlot(1, *r.made), "(another song of that name comes to the card)");
+        r.ui->refreshCard();
+        turnBack(r, playing, false); saidIn(r, 6000);
+        ok(r.ui->edited(), "(UNDO: the written one)" + how);
+        turnBack(r, playing, true); saidIn(r, 6000);
+        SlotInfo si;
+        ok(r.sv.slotInfo(0, si) && std::string(si.name) == name + " 2", "REDO: the written one is on the card, " + std::string(si.name) + how);
+        ok(r.pj->name == name && r.ui->loadedSlot() == from && !r.ui->edited(), "and the tape is itself: '" + std::string(r.pj->name) + "' of " + std::to_string(r.ui->loadedSlot()) + ", not '" + name + "' of " + std::to_string(from) + how);
+        turnBack(r, playing, false); saidIn(r, 6000);
+        ok(r.pj->name == name + " 2" && r.ui->loadedSlot() == 0 && !r.ui->edited() && bytesOf(r, r.ui->clean()) == r.sv.card[0], "UNDO: the written one is of its slot, '" + std::string(r.pj->name) + "' of " + std::to_string(r.ui->loadedSlot()) + how);
+    }
+}
+
+// A song being recorded, and another loaded: its slot has what STOP would have kept (#1870, #1902)
+static void testTakeGoesAlong() {
+    std::vector<uint8_t> kept[2];
+    for (const bool loads : {false, true}) {
+        Rig r;
+        onTheTape(r, kNewRow, false);
+        tapKey(r, Key::Glob);
+        if (!r.ui->onSong()) tapKey(r, Key::Right);
+        tapKey(r, Key::Rec);
+        tapKey(r, Key::Play);
+        ok(!r.pj->rowLen && r.ui->recKeeps(), "(a song is being made)");
+        r.to(40);
+        if (!loads) tapKey(r, Key::Stop);
+        bring(r, false, 3);
+        saidIn(r, 6000);
+        kept[loads] = r.sv.card[0];
+        static Project back;
+        int missing = 0;
+        ok(r.sv.loadSlot(0, back, missing) && back.rowLen, "the song made is on the card" + std::string(loads ? ", left by a load" : ""));
+    }
+    ok(kept[0] == kept[1], "a load keeps of a recording what STOP does");
+}
+
+// Songs with changes leave while the card is out. It comes back, and UNDO: a song that never reached a slot is not the song of it (#1940). `swapped`: the slot
+// it was promised was empty, and the card that comes back has a song there.
+static void testPromiseNotKept(bool playing, bool swapped) {
+    const std::string how = std::string(swapped ? ", another card" : "") + (playing ? ", playing" : ", stopped");
+    Rig r;
+    if (!swapped) {
+        r.sv.saveSlot(0, *r.pj);
+        r.ui->refreshCard();
+        r.ui->startedOn({0, false});
+        change(r);
+    } else {
+        onTheTape(r, kNewRow, false);
+    }
+    if (playing) { r.play(); r.to(2); }
+    saidIn(r, 1500);
+    r.sv.pulled = true;
+    r.ui->cardNews(Toast::NoCard);
+    if (!swapped) {
+        bring(r, playing, kNewRow);
+        ok(has(saidIn(r, 4000), "NOT SAVED"), "(the first says so)" + how);
+        SlotInfo si;
+        ok(r.ui->slotInfo(0, si), "a card that does not answer empties no slot" + how);
+        writes(r); saidIn(r, 1500);
+    }
+    bring(r, playing, kDemoRow);
+    ok(has(saidIn(r, 4000), "NOT SAVED"), "(the one with notes too)" + how);
+    if (swapped) { SlotInfo si; ok(!r.ui->slotInfo(0, si), "the slot it did not reach is empty still" + how); }
+    r.sv.pulled = false;
+    if (swapped) r.sv.saveSlot(0, *r.made);
+    r.ui->refreshCard();
+    r.ui->cardNews(Toast::None);
+    saidIn(r, 3000);
+    turnBack(r, playing, false); saidIn(r, 4000);
+    ok(r.ui->loadedSlot() != 0 && r.ui->edited(), "UNDO: it is not called saved in a slot it never reached, " + std::to_string(r.ui->loadedSlot()) + how);
+    if (playing) tapKey(r, Key::Stop);
+    const std::vector<uint8_t> was = r.sv.card[0];
+    if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+    toRow(*r.ui, 0);
+    r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+    ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), "AGAIN REPLACES"), "and a SAVE there asks: " + r.toast() + how);
+}
+
 int main() {
+    for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
     testKeptOfOneMoment();
+    testNameStaysBehind(false);
+    testNameStaysBehind(true);
+    testTakeGoesAlong();
     testTapesRemember(false);
     testTapesRemember(true);
     testWrittenTape(false);

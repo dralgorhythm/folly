@@ -21,6 +21,7 @@
 //   regions 6 and 8, without the mailbox and once unpacked: SRAM1/2 and SRAM4 past its first 2 KB, cacheable, read-only <- the sound's code runs from there
 //   region 7  the end of the SDRAM            Normal; cacheable, read-only        <- what was unpacked (memory/Packed.h); code runs from it
 //   region 9  the eighth the heap ends in     as region 4                         <- what was only copied on from the start of region 7's part: the heap's (memory::packedGiven())
+//   region 10 the start of RAM_D1             Normal; cacheable, read-only        <- what was copied there: the sound's tables, and code of it. In whole 8 KB
 // Everything else uses the default map (flash and AXI SRAM cacheable, TCM uncached, peripherals device).
 //
 // Why the guard: the Cortex-M7 may speculatively read any address in a cacheable region's neighbourhood.

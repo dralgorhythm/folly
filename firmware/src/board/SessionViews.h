@@ -3,13 +3,13 @@
 
 #include "app/Ui.h"
 
-// What a board session looks at to time the screen (board/Session.h LoadViews, LoadWorlds): it opens one view after another and plays each twice as long
+// What a board session looks at to time the screen (board/Session.h LoadViews): it opens one view after another and plays each twice as long
 // as a part, first left alone, then with one knob turning back and forth. Only keys and knobs, so a host test walks it (tests/board/test_session_views.cpp).
 namespace board {
 
 class ViewTour {
    public:
-    enum Kind : uint8_t { Views, Worlds, Engines };   // Views: the pages that move most; Worlds: WORLD, on each world in turn; Engines: each engine's scenes, and pages K8 did not time
+    enum Kind : uint8_t { Views, Engines };   // Views: the pages that move most; Engines: each engine's scenes, and pages K8 did not time
     explicit ViewTour(Kind k) : kind_(k) {}
     static int count(Kind k);
 
@@ -30,10 +30,9 @@ class ViewTour {
     int turns_ = 0;
 };
 
-// What each kind looks at. Views: the demo set with every lane in, and a STRING on lane 6. Worlds: the stress scene with the first world on the last lane.
+// What each kind looks at. Views: the demo set with every lane in, and a STRING on lane 6.
 // Engines: the demo set with every lane in, an engine each on the first eight.
 void makeViewsScene(app::Project& pj);
-void makeWorldsScene(app::Project& pj);
 void makeEnginesScene(app::Project& pj);
 
 }  // namespace board

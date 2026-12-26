@@ -9,7 +9,6 @@
 #include "core/capacity/Hand.h"
 #include "engines/Bow.h"
 #include "engines/ColourParams.h"
-#include "engines/Grain.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
@@ -50,11 +49,6 @@ void fillHalf(Panel& p, int n) {   // every second
     if (n == kSongSecs - 2) p.ui.keyUp(app::Key::Fill);
 }
 
-// ---- chords
-constexpr int kChordLanes = 6;
-template <int N> void lanes(Panel& p) { for (int l = 0; l < kChordLanes; ++l) p.pj.sounds[l].mute = l >= N; play(p); }
-void playAgain(Panel& p, int) { tap(p.ui, app::Key::Stop); tap(p.ui, app::Key::Play); }
-
 // ---- moves, on the full mix
 constexpr int kSweep = 60;   // detents one way, then back
 void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 1); }
@@ -66,12 +60,6 @@ template <int Model> void reverbSize(Panel& p) {   // EFFECT B's page: SIZE is i
     play(p);
 }
 void sweepFirst(Panel& p, int n) { sweep(p, 0, n); }
-template <int Model> void reverb(Panel& p) { app::setFxModel(p.pj.fx, app::FX_REVERB, Model); play(p); }
-void stopAndPlay(Panel& p, int n) { if (n % 2) play(p); else stop(p); }   // the tail rings on alone, then the mix comes back over it
-void nextReverb(Panel& p, int n) {   // the three that share one memory, one after another while it plays
-    constexpr int kModels[] = {fx::FxReverb::PLATE, fx::FxReverb::ROOM, fx::FxReverb::CLOUD};
-    app::setFxModel(p.pj.fx, app::FX_REVERB, kModels[n % (int)(sizeof(kModels) / sizeof(kModels[0]))]);
-}
 void tape(Panel& p) {
     p.pj.fx.punch[app::kPunchModel] = 2;   // count-ok: TAPE, by its place in the list
     page(p, app::Key::Mixer);
@@ -184,10 +172,6 @@ constexpr Part kSongs[] = {
     {"KITE SEASON", kSongSecs, [](Panel& p) { song(p, "KITE SEASON"); }, fillHalf, 1000},   // (the two that may take more than others: tools/board_cost.py STARTER_MORE)
     {"LEMON SODA", kSongSecs, [](Panel& p) { song(p, "LEMON SODA"); }, fillHalf, 1000},
 };
-constexpr Part kChords[] = {
-    {"1 LANE", 20, lanes<1>}, {"2 LANES", 20, lanes<2>}, {"3 LANES", 20, lanes<3>}, {"4 LANES", 20, lanes<4>}, {"5 LANES", 20, lanes<5>}, {"6 LANES", 20, lanes<6>},
-    {"5 LANES, PLAY FIVE TIMES", 20, lanes<5>, playAgain, 4000},
-};
 constexpr Part kMoves[] = {
     {"PLATE SIZE", 20, reverbSize<1>, sweepFirst, 80},
     {"HALL SIZE", 20, reverbSize<0>, sweepFirst, 80},
@@ -266,15 +250,6 @@ constexpr Part kTwelve[] = {
     {"VENDING MACHINE", 30, [](Panel& p) { twelve(p, "VENDING MACHINE"); }},
     {"MIRROR BALL", 30, [](Panel& p) { twelve(p, "MIRROR BALL"); }},
     {"KITE SEASON", 30, [](Panel& p) { twelve(p, "KITE SEASON"); }},
-};
-// #1599: the reverbs whose long lines are in SDRAM, on the full mix
-constexpr Part kReverbs[] = {
-    {"PLATE", 30, reverb<fx::FxReverb::PLATE>},
-    {"PLATE, STOP AND PLAY", 15, reverb<fx::FxReverb::PLATE>, stopAndPlay, 4000},
-    {"ROOM", 30, reverb<fx::FxReverb::ROOM>},
-    {"CLOUD", 30, reverb<fx::FxReverb::CLOUD>},
-    {"PLATE SIZE", 20, reverbSize<fx::FxReverb::PLATE>, sweepFirst, 80},
-    {"PLATE, ROOM, CLOUD", 23, reverb<fx::FxReverb::PLATE>, nextReverb, 2000},
 };
 // #1603: every knob of every synth lane in one block, on the engine that is dearest to work out again: tests/qemu/kernels.cpp, stress.retune
 void allModal(Panel& p) {
@@ -493,36 +468,9 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kChords), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kReverbs), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
-
-void makeChordsScene(app::Project& pj) {
-    namespace px = engines::prism;
-    app::makeNewProject(pj);
-    pj.bpm = 120;
-    app::Ground& g = pj.grounds[0];
-    int four = 0, v[app::kMaxChordNotes];
-    while (four < app::kChordCount - 1 && app::chordNotes(48, four, 0, 0, v) != 4) ++four;   // the first chord of four notes
-    for (int l = 0; l < kChordLanes; ++l) {
-        app::Sound& s = pj.sounds[l];
-        app::makeSound(s, core::unit::Prism, engines::paramsOf);
-        s.voices = 4;
-        s.params[px::SUSTAIN] = px::kDesc.params[px::SUSTAIN].hi;
-        s.params[px::RELEASE] = (int16_t)(px::kDesc.params[px::RELEASE].hi * 9 / 10);
-        s.mute = l > 0;
-        app::LaneHead& h = g.lanes[l];
-        h.len = cap::kStepsPerBar;
-        for (int k = 0; k < cap::kStepsPerBar; k += 4) {   // count-ok: the beats
-            app::StepCore& c = app::stepAt(g, l, k);
-            app::setStepOn(c, true);
-            app::setStepNote(c, k + l);
-            c.gate = 100;
-            app::setLock(g, app::stepPos(l, k), app::lockKeyOfStep(app::LS_CHORD), (int16_t)four);
-        }
-    }
-    app::refreshIdle(pj);
-}
 
 void makeAtOnceScene(app::Project& pj) {
     app::makeStressProject(pj);
@@ -540,29 +488,6 @@ void makeAtOnceScene(app::Project& pj) {
     for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, app::MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
     for (int i = 0; n < cap::kSongKnobs && i < cap::kSoundParams; ++i)
         for (int l = 0; l < cap::kLanes; ++l) glides({pj.sounds[l].engine, app::MoveKind::Sound, (uint8_t)i, (uint8_t)l});
-    app::refreshIdle(pj);
-}
-
-void makeGrainScene(app::Project& pj, bool up) {
-    namespace gr = engines::grain;
-    app::makeNewProject(pj);
-    pj.bpm = app::lim::kBpm.hi;
-    for (app::Sound& s : pj.sounds) s.mute = 1;
-    app::Sound& s = pj.sounds[0];
-    app::makeSound(s, core::unit::Grain, engines::paramsOf);
-    memcpy(s.params, presetValues(gr::kDesc, "FROST"), sizeof(gr::Preset::v));
-    s.params[gr::DENSITY] = gr::kDesc.params[gr::DENSITY].hi;
-    s.params[gr::SHIMMER] = 0;
-    s.params[gr::TUNE] = up ? 120 : 0;   // count-ok: tenths of a semitone
-    s.voices = 1;
-    s.mute = 0;
-    app::Ground& g = pj.grounds[0];
-    g.lanes[0].len = cap::kStepsPerBar;
-    for (int k = 0; k < cap::kStepsPerBar; ++k) {
-        app::StepCore& c = app::stepAt(g, 0, k);
-        app::setStepOn(c, true);
-        c.gate = 100;
-    }
     app::refreshIdle(pj);
 }
 

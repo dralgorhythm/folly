@@ -195,6 +195,12 @@ void Undo::lookAt(size_t budget) {
         }
     }
     lookOn(budget);
+    if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud and the slot are each song's own, though they be the same: one gets another as it leaves (saved, settled)
+        covered_ = tag_.opened;
+        j_.cover(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
+        j_.cover(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
+        j_.cover(kBeside, kAllBytes);
+    }
     if (stamp() != seenAt_) {   // (or in the middle of this one)
         seen();
         at_ = 0;

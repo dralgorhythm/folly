@@ -185,6 +185,7 @@ void SongLoads::leftEnds(bool now) {
         const int to = leftTo_;
         const bool fresh = fresh_.row != kNoSlot, kept = how == Left::Kept;
         leftTo_ = kNoSlot;
+        if (fresh && !kept) p.cardSlots().missed(to);
         p.cardSlots().refresh(to);
         tell_ = !kept ? Toast::SongNotSaved : fresh ? Toast::SongKept : Toast::SongLeft;
         if (how == Left::Same) left_.clear();

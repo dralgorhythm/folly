@@ -2349,7 +2349,7 @@ static void testSessionLog() {
     constexpr int kHung = 4;   // this run never finishes: the power goes, and the next start skips it
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K7");
+    putText("NEMRUN.TXT", "K18");
     std::string want;
     int index = 0, count = 0, starts = 0;
     bool done = false;
@@ -2357,7 +2357,7 @@ static void testSessionLog() {
         CHECK(boot());
         const board::SessionRun* run = board::sessionBegin(index, count, done);
         ++starts;
-        if (index == kHung + 1) want += "\r\n=== K7 run 5/10 did not finish (hang or power cut): skipped\r\n";
+        if (index == kHung + 1) want += "\r\n=== K18 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
         CHECK(board::sessionActive());
         const std::string mid = "status " + std::to_string(starts) + "\r\n", block = "block " + std::to_string(index) + "\r\n";
         CHECK(board::writeDiag(mid.data(), mid.size()));
@@ -2369,7 +2369,7 @@ static void testSessionLog() {
         try { board::sessionFinish(index, block.data(), block.size()); } catch (const Restart&) { restarted = true; }
         CHECK(restarted);
     }
-    CHECK(done && count == 10 && starts == count + 1);   // the start after the last run too: it says K7 DONE, and keeps the log
+    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K18 DONE, and keeps the log
     CHECK(diagText() == want);
     // without a session the ordinary diagnostics replace the file, and never make one
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -2382,31 +2382,28 @@ static void testSessionLog() {
 }
 
 // Each build of a card that compares several hands over to the next one there, once: the bin goes to the root, and NEMRUN.TXT names its runs.
-static void testSessionNextBuild(const std::string& card) {
+// The card's next build: K17 is followed by K17B, and that by a release. What waits in _next is installed, what was left off the card is passed over
+static void testSessionNextBuild() {
     for (const bool waits : {true, false}) {
         baseCard();
         CHECK(boot());
         CHECK(f_mkdir("_next") == FR_OK);
-        if (waits) putText(("_next/Drumboy_Pro_Fw_" + card + "A.bin").c_str(), "second");
-        putText("NEMRUN.TXT", card.c_str());
+        if (waits) putText("_next/Drumboy_Pro_Fw_K17B.bin", "second");
+        putText("NEMRUN.TXT", "K17");
         int index = 0, count = 0;
         bool done = false;
-        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == card);
+        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K17");
         try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
         char t[48] = "";
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(waits ? card + "A\r\n" : card + " done", 0) == 0);
-        CHECK(board::card.readIfPresent(("Drumboy_Pro_Fw_" + card + "A.bin").c_str(), t, sizeof t) == waits);
-        CHECK(!board::card.readIfPresent(("_next/Drumboy_Pro_Fw_" + card + "A.bin").c_str(), t, sizeof t));
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(waits ? "K17B\r\n" : "K17 done", 0) == 0);
+        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K17B.bin", t, sizeof t) == waits);
+        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K17B.bin", t, sizeof t));
         const board::SessionRun* r = board::sessionBegin(index, count, done);
-        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == card + "A" : !r && done);
+        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "K17B" : !r && done);
         if (!waits) continue;
-        putText(("_next/Drumboy_Pro_Fw_" + card + "C.bin").c_str(), "last");   // no B on this card: it goes on with C, and ends there
-        for (const std::string& want : {card + "C\r\n", card + "C done"}) {
-            try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
-            CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(want, 0) == 0);
-            board::sessionBegin(index, count, done);
-        }
-        CHECK(done);
+        try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}   // no release on this card: it ends there
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("K17B done", 0) == 0);
+        CHECK(!board::sessionBegin(index, count, done) && done);
     }
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
 }
@@ -2450,7 +2447,7 @@ static void testHandsHaveTheirOwnFolder() {
     delete pj;
 }
 
-// K12, K13: a few builds, and last a release to play on. That one writes NEMDIAG.TXT over at every STOP, so the session's log goes by another name first.
+// A few builds, and last a release to play on. That one writes NEMDIAG.TXT over at every STOP, so the session's log goes by another name first.
 static void testSessionLeavesARelease(const std::vector<std::string>& builds) {   // as the card holds them: the first from the root, the rest from _next
     baseCard();
     CHECK(boot());
@@ -3408,16 +3405,10 @@ void testCard() {
     testSaves();
     testSlotUnread();
     testSessionLog();
-    testSessionNextBuild("K11");
-    testSessionLeavesARelease({"K12", "K12B", "K12C", "PLAY"});
-    testSessionLeavesARelease({"K13", "K13B", "K13C", "K13D", "PLAY"});
-    testSessionLeavesARelease({"K13", "K13B", "K13D", "PLAY"});   // a build left off the card
-    testSessionLeavesARelease({"K14", "K14B", "K14C", "K14D", "PLAY"});
-    testSessionLeavesARelease({"K15", "K15B", "K15C", "PLAY"});
-    testSessionLeavesARelease({"K16", "K16B", "PLAY"});
-    testSessionLeavesARelease({"K17", "PLAY"});   // without its guest
+    testSessionNextBuild();
+    testSessionLeavesARelease({"K17", "K17B", "PLAY"});
+    testSessionLeavesARelease({"K17", "PLAY"});   // a build left off the card
     testSessionLeavesARelease({"K18", "PLAY"});
-    testSessionLeavesARelease({"K16", "PLAY"});   // without its guest
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
     testWriteErrors();
