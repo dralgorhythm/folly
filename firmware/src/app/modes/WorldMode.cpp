@@ -162,7 +162,7 @@ bool WorldMode::give(int l, int s) {
     h.over = 0;
     setRide(h, 0);
     if (d && d->ride) {
-        if (!canRide(h)) { p_.say(h.source == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed); return false; }
+        if (!canRide(h)) { p_.say(h.source == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed, h.follow + 1); return false; }
         setRide(h, s + 1);
     } else if (d) {
         intoWorld(h, s, part, back && h.combine <= lastMeanwhile(h) ? h.combine : (uint8_t)COMB_WORLD);
@@ -243,7 +243,7 @@ void WorldMode::rest() {
             for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
         }
     }
-    if (d && d->ride && !canRide([&] { LaneHead h = p_.lane(); h.over = 0; return h; }())) { p_.say(p_.lane().source == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed); return; }
+    if (d && d->ride && !canRide([&] { LaneHead h = p_.lane(); h.over = 0; return h; }())) { p_.say(p_.lane().source == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed, p_.lane().follow + 1); return; }
     {
         const AudioHold hold(p_.engine());   // (the lane and its World change together)
         memcpy(g.worlds, now, sizeof now);

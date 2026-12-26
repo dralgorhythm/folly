@@ -100,6 +100,7 @@ struct House {
     const LaneHead& own = ui.lane();
     const int sel = ui.sel();
     const bool smp = samplerOf(pj, sel), steps = ownsSteps(own);
+    const ThinCut spared = own.rests && playsOwnSteps(own) ? thinCut(g, sel) : ThinCut();
     bool bare = false;    // the room just opened, before its lanterns are in
     int bar = 0;          // of the picked lane
     const int16_t* old = nullptr;   // every small room's first step, where it is not this moment's: the way they were, while the next go over them
@@ -235,7 +236,7 @@ struct House {
     }
     int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 45 / rows; }   // a lantern's
 
-    bool left(const StepCore& s, int i) const { return !playsOwnSteps(own) || stepThinned(g, sel, i) || belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now, or HOME's THIN, or the World over the lane rests them all
+    bool left(const StepCore& s, int i) const { return !playsOwnSteps(own) || spared.rests(s, i) || belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now, or HOME's THIN, or the World over the lane rests them all
     // Step i of the open room sounds: the playhead is on it, and it was struck there (a chance may have left it out)
     bool sounds(int i, const StepCore& s) const {
         if (!playing()) return false;
@@ -502,7 +503,7 @@ struct House {
         const auto say = [&](int q, const char* t) { cv.text(F::kDisplay600_16, (kX + q * kEach) * kPx, fl * kPx + 4, t, kFloorInk, Align::Center); };
         if (!steps) return;
         if (ui.stepSub()) {
-            say(kCols / 2, ui.stepMode().picked() ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
+            say(kCols / 2, ui.stepMode().picked() ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
             return;
         }
         for (int q = half; q < half + kKeys && q < last; ++q) {

@@ -19,7 +19,7 @@ void PlayMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindin
     setBind(b, 7, BD::LaneFilter, s);
 }
 
-bool PlayMode::counted() const { return heardFrom(p_.lane()) <= SRC_EUCLID; }
+bool PlayMode::counted() const { return heardFrom(p_.lane()) <= SRC_EUCLID || heardFrom(p_.lane()) == SRC_PHRASE; }
 
 bool PlayMode::describe(const Bind& b, int, Cell& c) const {
     if (b.id == FxMode::FxParam) {
@@ -38,42 +38,35 @@ bool PlayMode::describe(const Bind& b, int, Cell& c) const {
         c.why = Toast::LaneFollows;
         return true;
     }
-    int n = 0;
-    const int left = v && counted() ? thinLeft(p_.pattern(), p_.ps.sel, n) : 0;
+    if (loopRuns(p_.project(), p_.lane(), p_.ps.sel)) { c.value.add("-"); c.dis = true; c.why = Toast::LoopHasItsTime; return true; }
+    const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
+    if (counted() && now.of < 2) { c.value.add("-"); c.dis = true; c.why = Toast::NothingToThin; return true; }   // count-ok: one hit always plays
     if (!v) c.value.add("OFF");
-    else if (n) c.value.num(left).add(" OF ").num(n);
+    else if (counted()) c.value.num(now.left).add(" OF ").num(now.of);
     else c.value.num(v).ch('%');
     return true;
 }
 
-// A click goes on until a hit more rests, or one fewer: a hit is what is heard, and a percent of sixteen is none
+// A click rests one hit more, or one fewer: a hit is what is heard, and a percent of sixteen is none
 void PlayMode::thin(int d) {
     constexpr int kUncounted = 5;   // percent a click where nobody can count them
     uint8_t& v = p_.lane().rests;
-    int n = 0;
-    int was = counted() ? thinLeft(p_.pattern(), p_.ps.sel, n) : 0;
-    if (!n) { v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll); return; }
-    for (const int way = d > 0 ? 1 : -1; d; d -= way) {
-        const uint8_t from = v;
-        int left = was;
-        while (left == was && v != (way > 0 ? kThinAll : 0)) { v = (uint8_t)(v + way); left = thinLeft(p_.pattern(), p_.ps.sel, n); }
-        if (left == was && way > 0) v = from;   // (the strongest stays)
-        if (left == n) v = 0;
-        was = left;
-    }
+    if (!counted()) { v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll); return; }
+    const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
+    const int held = clampi(now.of - now.left + d, 0, now.of - 1);
+    v = (uint8_t)(held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0);   // (the least that rests so many: thinHeld)
 }
 
 bool PlayMode::apply(const Bind& b, int d) {
     if (b.id == FxMode::FxParam) return fx_.apply(b, d);
     if (b.id != Thin) return false;
-    if (heardFrom(p_.lane()) != SRC_FOLLOW) thin(d);
+    thin(d);   // (greyed where it has nothing to rest: describe)
     return true;
 }
 
 bool PlayMode::gap(const Bind& b, float& g) const {
     if (b.id != Thin) return fx_.gap(b, g);
-    int n = 0;
-    if (counted()) thinLeft(p_.pattern(), p_.ps.sel, n);
+    const int n = counted() ? thinCut(p_.project(), p_.pattern(), p_.ps.sel).of : 0;
     g = n ? 1.0f / (float)n : 0.05f;
     return true;
 }

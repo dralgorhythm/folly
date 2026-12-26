@@ -158,9 +158,9 @@ What you turn, you see. The four knobs over the screen are the whole band's: `TE
 ### Thin a lane
 {{knob:HOME/THIN}} plays less of the lane you picked. Turn it up and the lane's weakest hits rest first, then the next weakest. The strongest always play. How strong a hit is comes from how loud it is and where in the bar it falls, against the others of its own lane.
 
-Nothing you wrote changes: turn it back and every hit is there again. It works on steps, a rhythm, a phrase and a world alike. It reads `12 OF 16` when it can count the hits, and in percent when a world plays. The number belongs to the Ground, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear.
+Nothing you wrote changes: turn it back and every hit is there again. It works on steps, a rhythm, a phrase and a world alike. One click is one hit: it reads `12 OF 16`, or a percentage when a world plays, whose hits nobody can count beforehand. The number belongs to the Ground, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear.
 
-A lane that follows another has no THIN of its own: thin the lane it follows.
+A lane that follows another has no THIN of its own: thin the lane it follows. A loop in SYNC has no hits to rest.
 
 ### Swing
 `SWING` pushes every second step late. On HOME, hold {{key:SHIFT}} and turn {{knob:HOME/TEMPO}}'s knob. It is on {{key:DECK}} too.
@@ -662,7 +662,7 @@ These keys are for when somebody is listening.
 ### TEMP: try it, and it comes home
 Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. Frost grows in from the corners of the screen while you hold, as if time had frozen, and melts when they are home. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second page of {{key:INFO}}: {{key:SHIFT}} with {{key:FACE ON}} from the first.
 
-TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, a world's own, and the four of the lane on HOME. `TEMPO`, `SWING` and `ENERGY` on HOME stay where you turn them, and so does everything on {{key:STEPS}} and {{key:NOTES}}.
+TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, a world's own, and on HOME `ALL FILTER`, `MAIN` and the four of the lane. `TEMPO`, `SWING` and `ENERGY` on HOME stay where you turn them, and so does everything on {{key:STEPS}} and {{key:NOTES}}.
 
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}

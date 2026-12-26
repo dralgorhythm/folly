@@ -49,7 +49,8 @@ std::set<int> places(const std::vector<app::NoteStart>& hits, int len) {
 }
 std::set<int> left(const app::Ground& g) {
     std::set<int> v;
-    for (int i = 0; i < g.lanes[kLane].len; ++i) if (app::stepPlays(g, kLane, i, false) && !app::stepThinned(g, kLane, i)) v.insert(i);
+    const app::ThinCut cut = app::thinCut(g, kLane);
+    for (int i = 0; i < g.lanes[kLane].len; ++i) if (app::stepPlays(g, kLane, i, false) && !cut.rests(app::stepAt(g, kLane, i), i)) v.insert(i);
     return v;
 }
 
@@ -77,8 +78,8 @@ void testSteps() {
         const std::set<int> seen = left(g), heard = places(play(*pj, 2), h.len);
         CHECK(seen == heard, "THIN %d: HOME shows %zu, %zu are heard", r, seen.size(), heard.size());
         CHECK(seen.size() <= before && (r == 0 || std::includes(had.begin(), had.end(), seen.begin(), seen.end())), "THIN %d brings one back", r);
-        int n = 0;
-        CHECK(app::thinLeft(g, kLane, n) == (int)seen.size() && n == 16, "HOME counts them");
+        const app::ThinCut cut = app::thinCut(*pj, g, kLane);
+        CHECK(cut.left == seen.size() && cut.of == 16, "HOME counts them");
         before = seen.size();
         had = seen;
         if (r == 24) CHECK(!seen.count(15) && seen.count(0) && seen.count(4) && seen.count(8), "the sixteenths go first");
@@ -114,6 +115,78 @@ void testEuclidReadAheadAndSpeed() {
     app::setStepRate(h, app::PR_NORMAL);
     app::spreadHits(g, kLane, 8);
     CHECK(left(g).size() == 4 && places(play(*pj, 2), 16) == left(g), "EUCLID's hits thin: %zu left", left(g).size());
+}
+
+// What the Ground gets to and what plays every time round: only those are counted, and only those keep the others quiet
+void testOnlyWhatIsHeardCounts() {
+    const std::unique_ptr<app::Project> pj(new app::Project);
+    bare(*pj);
+    app::Ground& g = pj->grounds[0];
+    app::LaneHead& h = g.lanes[kLane];
+    h.len = 32;
+    g.bars = 1;
+    write(g, "x---x---.---.---o---o---o---o---");   // a lane longer than its Ground: the second bar is never reached
+    h.rests = app::kThinAll;
+    int n = app::thinCut(*pj, g, kLane).of;
+    CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 4 && places(play(*pj, 2), 16) == std::set<int>{0}, "the strongest of the bar that plays is left: of %d", n);
+    h.len = 16;
+    write(g, "o---x---x---x---");
+    app::stepAt(g, kLane, 0).cond = app::condAofB(4, 4);   // the loudest, one pass in four
+    n = app::thinCut(*pj, g, kLane).of;
+    CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 3 && play(*pj, 3).size() >= 3, "one that waits for its pass doesn't keep the others quiet");
+}
+
+// A phrase is right from its first bar, and HOME counts it
+void testPhraseFromTheStart() {
+    for (const int rate : {(int)app::PR_HALF, (int)app::PR_NORMAL, (int)app::PR_DOUBLE}) {
+        const std::unique_ptr<app::Project> pj(new app::Project);
+        bare(*pj);
+        app::Ground& g = pj->grounds[0];
+        app::LaneHead& h = g.lanes[kLane];
+        write(g, "oxxxx.x.oxxxxxx.");
+        app::Phrase& p = pj->phrases[0];
+        p = app::Phrase();
+        p.id = 7;
+        p.len = 16;
+        for (int i = 0; i < 16; ++i) p.steps[i] = app::stepAt(g, kLane, i);
+        h.phrase = p.id;
+        app::lanePlays(h, app::SRC_PHRASE);
+        app::setPhraseRate(h, rate);
+        h.rests = 50;
+        g.bars = 1;
+        const int n = app::thinCut(*pj, g, kLane).of, left = app::thinCut(*pj, g, kLane).left;
+        const auto hits = play(*pj, 4);
+        std::vector<int> bar(4);
+        for (const app::NoteStart& x : hits) ++bar[(x.tick + 1) / (cap::kTicksPerStep * cap::kStepsPerBar) % 4];
+        CHECK(n == (rate == app::PR_HALF ? 8 : rate == app::PR_DOUBLE ? 32 : 16) && left < n, "hits counted: %d of %d", left, n);
+        CHECK(bar[0] == left && bar[1] == left && bar[2] == left, "rate %d: every bar the same, as HOME says: %d %d %d, %d", rate, bar[0], bar[1], bar[2], left);
+    }
+}
+
+// Eight that are alike in every bar: one rests a click, four bars long too, and a step written while it plays is heard as HOME shows it
+void testOneAClick() {
+    const std::unique_ptr<app::Project> pj(new app::Project);
+    bare(*pj);
+    app::Ground& g = pj->grounds[0];
+    app::LaneHead& h = g.lanes[kLane];
+    h.len = 64;
+    g.bars = 4;
+    write(g, "x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-x-");
+    for (int held = 0; held < 32; ++held) {
+        h.rests = (uint8_t)(held ? (held - 1) * 100 / 32 + 1 : 0);
+        CHECK(app::thinCut(*pj, g, kLane).left == 32 - held, "%d rest: %d left", held, app::thinCut(*pj, g, kLane).left);
+    }
+    h.rests = 50;
+    CHECK(places(play(*pj, 4), 64) == left(g), "and those are heard");
+}
+
+// Another World, or the same one on another Ground, is weighed against its own hits
+void testRingStartsAfresh() {
+    app::ThinRing r;
+    for (int i = 0; i < 16; ++i) r.rests(kLane, 75, 112, (uint32_t)i, 1, true);
+    int soft = 0;
+    for (int i = 0; i < 16; ++i) soft += !r.rests(kLane, 75, 64, (uint32_t)i, 2, true);
+    CHECK(soft > 0, "a soft line after a loud one is not silent");
 }
 
 void testWorldAndPhrase() {
@@ -173,6 +246,10 @@ void testFollowerAndPrint() {
 int main() {
     testSteps();
     testEuclidReadAheadAndSpeed();
+    testOnlyWhatIsHeardCounts();
+    testPhraseFromTheStart();
+    testRingStartsAfresh();
+    testOneAClick();
     testWorldAndPhrase();
     testFollowerAndPrint();
     printf("thin: %d failed\n", fails);

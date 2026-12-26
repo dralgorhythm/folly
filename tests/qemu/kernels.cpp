@@ -1596,6 +1596,7 @@ const Kernel kKernels[] = {
     {"seq.step.ride.fill", [] { seqFillPrepare(); rideAll(); }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.ride.again", rideAgainPrepare, [] { seq->process(kBlock, 0); }, 1, true, 0},
     {"seq.block", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns},
+    {"seq.step.thin", [] { seqPrepare(); for (app::LaneHead& h : seqProject.grounds[0].lanes) { h.len = cap::kMaxSteps; h.rests = 1; } }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.step.fill.scale", [] { seqFillPrepare(); seqProject.key = 4; seqProject.scale = app::kScaleMinor; }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},

@@ -295,6 +295,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const int lean = leanPx(pj, ln, li, (int)grid.pitch);   // (its hits stand off their cells, which stay)
         const Echoes echoes = sel ? Echoes(pj, pat, li, grid, look, mix(mute ? kHush : lc, rowBg, 150)) : Echoes();
         const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA, ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li], echoes);
+        const ThinCut cut = ln.rests ? thinCut(pat, li) : ThinCut();
         for (int k = 0; k < n; ++k) {
             const int i = lean > 0 ? n - 1 - k : k;   // (a late hit lies over the cell after it)
             const int x = grid.at(i), next = grid.at(i + 1) - 3, w = next - x > 2 ? next - x : 2;
@@ -302,7 +303,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
             const bool b4 = i % 4 == 0, on = sv.on;
             const uint32_t idle = sel ? mix(kScreenBg, rowBg, b4 ? 80 : 140) : (b4 ? kCellB4 : kCell);
-            const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy) || stepThinned(pat, li, i));   // ENERGY or THIN leaves it out now: dim, until it plays again
+            const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy) || cut.rests(sv.c, i));   // ENERGY or THIN leaves it out now: dim, until it plays again
             const bool lit = i == struck && on && heard && !out;
             const uint32_t hc = mute ? kHush : out ? mix(lc, idle, 90) : lit ? pale(lc, f.glow[li]) : lc;
             const int ga = lit ? 255 : rowA;
@@ -326,7 +327,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         for (int i = 0; echoes.sent > 0 && heard && i < n; ++i) {
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
-            if (sv.on && !belowWindow(sv.c, f.energy) && !aboveWindow(sv.c, f.energy) && !stepThinned(pat, li, i)) echoes.draw(cv, grid.at(i), top + 28);
+            if (sv.on && !belowWindow(sv.c, f.energy) && !aboveWindow(sv.c, f.energy) && !cut.rests(sv.c, i)) echoes.draw(cv, grid.at(i), top + 28);
         }
     }
 }

@@ -63,6 +63,13 @@ const std::vector<View>& budgetViews() {
 #else
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
+        {"HOME ALL FILTER", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { r.ui->turn(1, f / 40 % 2 ? 1 : -1); }},
+        {"HOME DELAY", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { r.ui->turn(4, f / 40 % 2 ? -1 : 1); }},
+        {"HOME lanes", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) {   // the sine held, and four lanes tapped
+            if (f % (int)(4 * 60.0 / r.pj->bpm * kFps) != 10) return;
+            r.ui->keyDown(Key::Osc1); for (int l : {3, 4, 5, 8}) { r.ui->layerDown(l); r.ui->layerUp(l); } r.ui->keyUp(Key::Osc1); r.key(Key::Lane);
+        }},
+        {"WORLD list", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.key(Key::Spare); }, [](Rig& r, int f) { if (f % 4 == 0) r.ui->turn(0, f / 80 % 2 ? -1 : 1); }},
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
         // the footer's NEXT comes, burns down a beat at a time and goes: three lanes muted and asked back, once a bar (sooner, and the second press takes the
         // first one back before it lands), and a Ground queued

@@ -15,12 +15,14 @@
 #include "app/FxParams.h"
 #include "app/KitSwap.h"
 #include "app/LoopHeld.h"
+#include <atomic>
 #include "app/Looper.h"
 #include "app/Performers.h"
 #include "app/ProjectParts.h"
 #include "app/Print.h"
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
+#include "app/Thin.h"
 #include "app/Toasts.h"
 #include "app/WaveLib.h"
 #include "engines/Registry.h"
@@ -613,7 +615,7 @@ void Ui::turn(int enc, int detents) {
     describe(b[enc], enc, c);
     if (c.dis) {
         // the disabling controller's describe() put the reason on the cell; whoever set c.dis owns the message
-        if (c.why != Toast::None) say(c.why);
+        if (c.why != Toast::None) say(c.why, (c.why == Toast::LaneFollows ? lane().follow : ps.sel) + 1);
         heldForKnob();
         return;
     }
@@ -633,6 +635,12 @@ void Ui::turn(int enc, int detents) {
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
+    if (ps.mode == Mode::Play && enc >= PlayMode::kBand) {   // (HOME's lower knobs say the lane's number, and so does UNDO)
+        const char* const name = c.label.c_str();
+        const char* const end = strrchr(name, ' ');
+        lab.clear();
+        for (const char* k = name; *k && k != end; ++k) lab.ch(*k);
+    }
     undo_.name(lab.c_str());
     if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
     const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.51f);   // (a half goes up: thirty values come back from their gap a hair under thirty)
@@ -1723,10 +1731,12 @@ void Ui::clearKey() {
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
+        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
+        std::atomic_signal_fence(std::memory_order_seq_cst);   // (the steps first: none of those that waited under a rhythm is heard on the way)
         lanePlays(ln, SRC_STEPS);
         ln.over = 0;
+        ln.rests = 0;
         tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
-        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
     } else {
         label.add("EDITS CLEARED");
         for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
@@ -2374,6 +2384,7 @@ static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE"
 
 void Ui::stepWritten(const StepCore& st) {
     finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
+    if (stepOn(st) && playsOwnSteps(lane()) && thinCut(pattern(), ps.sel).rests(st, (int)(&st - pattern().steps) % kMaxSteps)) say(Toast::ThinRestsIt);
     if (!stepOn(st) || (ownsSteps(lane()) && playsOwnSteps(lane()))) return;
     if (ownsSteps(lane())) say(Toast::StepsUnder, ps.sel + 1);
     else say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
@@ -2887,8 +2898,10 @@ void Ui::tapStep(int idx) {
     Str<40> lab;
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
+    const bool dealt = lane().source == SRC_EUCLID;
     flip(idx);
     stepWritten(step(ps.sel, idx));
+    if (dealt) say(Toast::LaneOnSteps, ps.sel + 1);   // (of the two it can say, the one that changed the pattern)
     dirty();
 }
 

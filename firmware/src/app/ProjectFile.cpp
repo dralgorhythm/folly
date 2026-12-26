@@ -261,6 +261,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.clock = (uint8_t)c.u8(pj.clock);   // (a kit's META ends at its name)
     pj.loud = (uint8_t)c.u8(0);
     c.in->steps = c.u8(0);
+    if (c.in->steps > kStepsNow) c.in->ok = false;   // (written by a later build, whose steps mean something this one does not know)
 }
 // ---- KIT: one record per lane's sound
 void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {

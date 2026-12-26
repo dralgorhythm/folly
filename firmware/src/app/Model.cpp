@@ -16,6 +16,7 @@
 #include "worlds/World.h"           // what a world answers a lane that rides it (its header only)
 
 #include <algorithm>
+#include <atomic>
 #include <math.h>
 
 namespace app {
@@ -269,7 +270,9 @@ void laneToSteps(Ground& g, int lane) {
     LaneHead& h = g.lanes[lane];
     const bool dealt = h.source == SRC_EUCLID;
     for (int i = 0; dealt && i < h.len; ++i) setStepOn(stepAt(g, lane, i), stepPlays(g, lane, i, false));
-    lanePlays(h, SRC_STEPS);   // (first: the hits are the same from one step to the next, whenever the sequencer looks)
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    lanePlays(h, SRC_STEPS);   // (between: the hits are the same from one step to the next, whenever the sequencer looks)
+    std::atomic_signal_fence(std::memory_order_seq_cst);
     if (dealt) h.euK = h.euR = 0;
 }
 
@@ -838,7 +841,10 @@ DBOY_COLD void fitBars(Project& pj, int ground, int bars) {
 }
 
 bool groundEmpty(const Project& pj, const Ground& g) {
-    for (int l = 0; l < kLanes; ++l) if (lanePlaysOn(pj, g, l)) return false;
+    for (int l = 0; l < kLanes; ++l) {
+        if (lanePlaysOn(pj, g, l)) return false;
+        for (int j = 0; j < g.lanes[l].len; ++j) if (stepOn(stepAt(g, l, j))) return false;   // (steps that wait under a rhythm of no hits are somebody's: not a Ground to write over)
+    }
     return true;
 }
 

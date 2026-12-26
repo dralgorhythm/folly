@@ -62,11 +62,15 @@ one takes a reason in the pull request.
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 103 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
-| PLAY worlds | 62 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
+| PLAY playhead | 92 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
+| HOME ALL FILTER | 109 | the demo with ALL FILTER turning: its band lies over every row |
+| HOME DELAY | 66 | the demo with DELAY turning on a lane of many hits: three echoes a hit |
+| HOME lanes | 229 | four lanes go in and out of a World on HOME, once a bar |
+| WORLD list | 166 | the list of Worlds under a turning hand |
+| PLAY worlds | 51 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | PLAY TEMP | 91 | the demo with TEMP held and let go: ferns of ice grow beside the knobs and melt, 5 tiles a picture at the mean, 64 at the worst without them |
-| NEXT lanes | 143 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
-| NEXT ground | 51 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
+| NEXT lanes | 132 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
+| NEXT ground | 40 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
 | HOUSE new song | 50 | STEPS, a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
@@ -251,6 +255,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.step.fill | 26823 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
 | seq.step.fill.scale | 27658 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, by table (app/Lens.h): about 550 instructions a step more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
 | seq.step.fill.chord | 30228 | seq.step.fill's scene with a SCALE on and every lane on FOLLOWS CHORD away from home: each note written as a tone of its step's chord, then every chord moved a fourth, so all thirty notes are given their job under another chord (app/Lens.h jobOf, doJob), the dearest a stored note is to read: about 300 instructions a lane's step over seq.step.fill. At home, under the chord it was written over, a note is itself and costs what seq.step.fill.scale's do (#1935) |
+| seq.step.thin | 40000 | seq.step's scene with THIN on ten lanes of 64 steps (app/Thin.h): the worst block is PLAY's first, where every lane's cut is worked out; after it one lane a step |
 | seq.step.ride | 17930 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
 | seq.step.ride.fill | 25870 | seq.step.fill's scene with all ten lanes aboard: the worst block |
 | seq.ride.again | 29351 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |

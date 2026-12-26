@@ -230,6 +230,10 @@ static void testOlderIsRefused() {
     setStepOn(stepAt(a.grounds[0], 1, 3), false);
     for (int i = 0; i < h.len; ++i) setStepOn(stepAt(a.grounds[0], 1, i), false);
     ok(load(unmarked(), b), "and a rhythm with nothing under it is the same in both");
+    std::vector<uint8_t> later = save(a);
+    ++later[(size_t)findSection(later, kTagMeta) + 12 + (size_t)(later[(size_t)findSection(later, kTagMeta) + 8] | later[(size_t)findSection(later, kTagMeta) + 9] << 8) - 1];
+    restamp(later);
+    ok(!load(later, b), "a mark from a later build, whose steps may mean another thing, is refused");
     memcpy((void*)&b, (const void*)&before, sizeof b);
     // one lane's record a byte short of its home: the lanes come after the Ground's number and its own record, and a count
     x = f;
