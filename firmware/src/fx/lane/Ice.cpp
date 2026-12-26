@@ -99,11 +99,6 @@ struct Four {   // ... and four, where the eight would be more code than they sa
         kept = z;
     }
 };
-// Fewer samples than that. The board's blocks leave none over, so these are built for size
-DBOY_COLD void few(float a, float* kept, int all, float* x, int n) {
-    for (int k = 0; k < all; ++k)
-        for (int i = 0; i < n; ++i) x[i] = pass(a, x[i], kept[k]);
-}
 // So many all-passes of the row, from x to y (which may be the same)
 void cross(float* row, int all, float a, float da, const float* x, float* y, int n) {   // da: what `a` moves in a sample
     for (; n >= kAbreast; n -= kAbreast, x += kAbreast, y += kAbreast) {
@@ -112,33 +107,10 @@ void cross(float* row, int all, float a, float da, const float* x, float* y, int
         for (float* z = row; z != row + all; z += 4) { e.pass(a, z[0]); e.pass(a, z[1]); e.pass(a, z[2]); e.pass(a, z[3]); }   // count-ok: by fours, or half the work is moving registers about
         y[0] = e.v0; y[1] = e.v1; y[2] = e.v2; y[3] = e.v3; y[4] = e.v4; y[5] = e.v5; y[6] = e.v6; y[7] = e.v7;   // count-ok: as above
     }
-    if (n > 0) {
-        if (x != y) memcpy(y, x, (size_t)n * sizeof(float));
-        few(a + (float)n * da, row, all, y, n);
-    }
 }
 
 // Every two samples of (l + r) / 2 become one of what is under the middle and one of what is over it ...
 constexpr float kSplit[] = {0.07986642623635751f, 0.5453536510711322f, 0.28382934487410993f, 0.8344118914807379f};
-DBOY_COLD void partFew(Split& s, const float* l, const float* r, float* under, float* over, int m) {
-    for (int i = 0; i < m; ++i) {
-        const float b = 0.25f * (l[2 * i] + r[2 * i]), a = 0.25f * (l[2 * i + 1] + r[2 * i + 1]);
-        under[i] = b;
-        over[i] = a;
-    }
-    few(kSplit[2], &s.b0, 1, under, m);
-    few(kSplit[3], &s.b1, 1, under, m);
-    few(kSplit[0], &s.a0, 1, over, m);
-    few(kSplit[1], &s.a1, 1, over, m);
-    for (int i = 0; i < m; ++i) { const float a = over[i], b = under[i]; under[i] = a + b; over[i] = a - b; }
-}
-DBOY_COLD void joinFew(Split& s, const float* under, const float* over, float* x, int m) {
-    for (int i = 0; i < m; ++i) {
-        const float u = under[i], o = over[i];
-        x[2 * i] = pass(kSplit[1], pass(kSplit[0], u - o, s.a0), s.a1);
-        x[2 * i + 1] = pass(kSplit[3], pass(kSplit[2], u + o, s.b0), s.b1);
-    }
-}
 void part(Split& s, const float* l, const float* r, float* under, float* over, int m) {
     for (; m >= 4; m -= 4, l += 8, r += 8, under += 4, over += 4) {   // count-ok: Four, and two for each
         const auto in = [&](int i) { return 0.25f * (l[i] + r[i]); };
@@ -151,7 +123,6 @@ void part(Split& s, const float* l, const float* r, float* under, float* over, i
         const auto out = [&](int i, float x, float y) { under[i] = x + y; over[i] = x - y; };
         out(0, a.v0, b.v0); out(1, a.v1, b.v1); out(2, a.v2, b.v2); out(3, a.v3, b.v3);
     }
-    if (m > 0) partFew(s, l, r, under, over, m);
 }
 // ... and are put together again: the sound as it was, but for its phase
 void join(Split& s, const float* under, const float* over, float* x, int m) {
@@ -167,7 +138,6 @@ void join(Split& s, const float* under, const float* over, float* x, int m) {
         b.pass(kSplit[3], s.b1);
         x[1] = b.v0; x[3] = b.v1; x[5] = b.v2; x[7] = b.v3;
     }
-    if (m > 0) joinFew(s, under, over, x, m);
 }
 
 // The row grows or shrinks: from what the shorter one gives (x0) to what the longer one does, or back
