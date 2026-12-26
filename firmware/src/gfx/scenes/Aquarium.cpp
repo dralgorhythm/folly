@@ -40,7 +40,7 @@ float hemAt(const Hem& h, float u) {   // -1..1, `u` -1..1 across
 void jelly(Canvas& cv, int x, int y, float r, float shut, const Hem& hem, float arms, float curl, float glow, uint32_t c, uint32_t ms, float off = 0.0f) {
     const float w = r * (1.0f - 0.16f * shut), tall = r * (0.86f + 0.2f * shut), frill = 6.0f + 0.19f * r;
     const int half = nearest(w) / kPx * kPx, n = 2 * half / kPx;
-    const uint32_t lit = mix(c, kLit, 130), body = mix(mix(lit, c, nearest(150.0f * glow)), kSea, 120 + nearest(100.0f * glow)), core = mix(lit, body, 70 + nearest(110.0f * glow));
+    const uint32_t lit = mix(c, kLit, 130), body = mix(mix(lit, c, nearest(150.0f * glow)), kSea, 120 + nearest(85.0f * glow)), core = mix(lit, body, 70 + nearest(110.0f * glow));
     // the arms first, they hang behind: each point of them goes where the one above it was a moment ago
     constexpr int kArms = 5;
     const int links = 1 + (int)(arms / (float)(2 * kPx));   // set closer or wider, so that every length shows
