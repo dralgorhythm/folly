@@ -206,7 +206,7 @@ void recIsTrue() {
         for (const bool rec : {false, true}) {   // the same key with REC and without: what differs is what REC wrote
             Rig r;
             makeDemo(*r.pj);
-            for (int l = 0; l < kLanes; ++l) if (l == 4 || l == r.ui->sel()) { r.lane(l).source = SRC_STEPS; r.lane(l).len = 16; }   // (a tap never takes a lane off its World: it says so)
+            for (int l = 0; l < kLanes; ++l) if (l == 4 || l == r.ui->sel()) { setSource(r.lane(l), SRC_STEPS); r.lane(l).len = 16; }   // (a tap never takes a lane off its World: it says so)
             r.play(300);
             open(r);
             if (r.ui->place() == Place::Count || r.ui->hushed()) return;

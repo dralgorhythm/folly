@@ -74,7 +74,7 @@ void makeBand(app::Project& pj) {
     const app::Follow f[4] = {app::Follow::Chord, app::Follow::Chord, app::Follow::Key, app::Follow::InKey};   // (the last: IN KEY, semitones over its root on the scale's nearest note)
     for (int l = 0; l < 4; ++l) {
         app::LaneHead& h = g.lanes[l];
-        h.source = app::SRC_STEPS;
+        app::setSource(h, app::SRC_STEPS);
         h.len = (uint8_t)(g.bars * cap::kStepsPerBar);
         h.root = (uint8_t)roots[l];
         h.pitch = (uint8_t)f[l];
@@ -638,7 +638,7 @@ void testStoredNotes() {
         Run r([](app::Project& pj) {
             app::Ground& g = bareBass(pj);
             app::LaneHead& h = g.lanes[kBass];
-            h.source = app::SRC_EUCLID;
+            app::setSource(h, app::SRC_EUCLID);
             h.euK = 16;
             h.euR = 0;
         });
@@ -692,7 +692,7 @@ void testStoredNotes() {
                 app::Ground& g = pj.grounds[0];
                 app::LaneHead& h = g.lanes[kLead];
                 for (int i = 0; i < h.len; ++i) app::freshStep(app::stepAt(g, kLead, i), h.gate);
-                h.source = app::SRC_EUCLID;
+                app::setSource(h, app::SRC_EUCLID);
                 h.euK = h.len / 2;
                 h.euR = 0;
                 h.base = 7;
@@ -785,7 +785,7 @@ void testStoredNotes() {
             ++printed;
             wrong += std::find(was.begin(), was.end(), n.pitch) == was.end();
         }
-        CHECK(g.lanes[0].source == app::SRC_STEPS && hits >= 8 && distinct >= 2, "four lanes a World plays, printed: %d hits on %d notes", hits, distinct);
+        CHECK(app::heardFrom(g.lanes[0]) == app::SRC_STEPS && hits >= 8 && distinct >= 2, "four lanes a World plays, printed: %d hits on %d notes", hits, distinct);
         CHECK(printed >= 8 && wrong == 0, "PRINT of a World's KEY lanes: %d of %d steps play another note than was heard there", wrong, printed);
     }
     {   // A Phrase's note is a position and the semitone beside it (app/Model.h phraseAbove). A lead with notes outside its scale and a bass with
@@ -830,7 +830,7 @@ void testStoredNotes() {
                 app::keepPhrase(pj, ph);
                 app::LaneHead& h = g.lanes[g_as >= 3 ? kBass : l];
                 if (g_as >= 3) h.len = ph.len;
-                h.source = app::SRC_PHRASE;
+                app::setSource(h, app::SRC_PHRASE);
                 h.phrase = ph.id;
                 h.rotate = 0;
                 if (g_as == 2 && l != kPad) { app::planPhrasePrint(ph, h, plan); app::applyPrint(pj, g, l, plan, nullptr, 0); }   // (a chord Phrase's print is the page's: it writes the chord too)

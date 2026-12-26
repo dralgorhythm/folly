@@ -297,8 +297,8 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, b
     const Ground& g = ui.pattern();
     const int li = ui.sel();
     const LaneHead& ln = g.lanes[li];
-    const bool own = ln.source != SRC_WORLD && ln.source != SRC_FOLLOW;   // else its last pass is all there is to show
-    const Phrase* const ph = ln.source == SRC_PHRASE ? phraseAt(pj, ln.phrase) : nullptr;
+    const bool own = heardFrom(ln) != SRC_WORLD && heardFrom(ln) != SRC_FOLLOW;   // else its last pass is all there is to show
+    const Phrase* const ph = heardFrom(ln) == SRC_PHRASE ? phraseAt(pj, ln.phrase) : nullptr;
     const uint8_t speed = ph ? phraseRate(ln) : ownRate(ln);
     const float lean = (float)leanOf(pj, ln, li) / (float)cap::kTicksPerStep, rate = speed == PR_HALF ? 0.5f : speed == PR_DOUBLE ? 2.0f : 1.0f;
     const Lift lift = !ph || (phraseRate(ln) == PR_NORMAL && !ln.rotate) ? liftOf(f.tp, ln) : Lift{};
@@ -326,7 +326,7 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, b
     notes = heard || (notes && differ);
     StonesSeen& seen = ui.stonesSeen();
     seen.follow(hits, count, n, li, heard ? 3 : ph ? 1 + notes : 0, f.nowMs);
-    const bool spreads = heard && ln.source == SRC_WORLD && Harmony::followOf(ln, pj.sounds[li].role) != Follow::Free;
+    const bool spreads = heard && heardFrom(ln) == SRC_WORLD && Harmony::followOf(ln, pj.sounds[li].role) != Follow::Free;
     if (spreads) {
         const int to[] = {-ln.range - ln.reach, -ln.range, ln.range, ln.range + ln.reach};
         for (int k = 0; k < StonesSeen::kEdges; ++k) ease(seen.mist[k], (float)heardNote(pj, ui, to[k]), seen.part);

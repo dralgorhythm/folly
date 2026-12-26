@@ -114,7 +114,7 @@ void StepMode::stops() {
 // The lane's own steps, or the player hears what else plays it and how it becomes steps
 bool StepMode::mine() {
     if (playsOwnSteps(p_.lane())) return true;
-    const uint8_t src = p_.lane().source;
+    const uint8_t src = heardFrom(p_.lane());
     p_.say(Toast::DotKeeps, src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD");
     return false;
 }

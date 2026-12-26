@@ -128,7 +128,7 @@ void testOneLane() {
         Rig r;
         starter(r, s);
         const Ground& g = r.pj->grounds[r.tp.pat];
-        if (g.lanes[l].source != SRC_WORLD) continue;
+        if (heardFrom(g.lanes[l]) != SRC_WORLD) continue;
         const int bars = g.bars;
         r.home();
         r.ui->keyDown(Key::Shift); r.tap(l); r.ui->keyUp(Key::Shift);
@@ -141,7 +141,7 @@ void testOneLane() {
         if (heard.empty()) continue;
         ++lanes;
         const std::string in = "Starter " + std::to_string(s + 1) + " lane " + std::to_string(l + 1) + ": ";
-        ok(has(r.toast(), "PRINTED") && g.lanes[l].source == SRC_STEPS, in + r.toast());
+        ok(has(r.toast(), "PRINTED") && heardFrom(g.lanes[l]) == SRC_STEPS, in + r.toast());
         for (int j = 0; j < bars * cap::kStepsPerBar; ++j) {
             int n = 0;
             for (const Heard::Hit& h : heard) n += h.tick / cap::kTicksPerStep == j;
@@ -163,7 +163,7 @@ void testSlides() {
     makeSound(r.pj->sounds[kLane], core::unit::Prism, engines::paramsOf);
     r.pj->sounds[kLane].colour[engines::colour::SLIDE] = 60;
     LaneHead& h = g.lanes[kLane];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     h.len = kLen;
     for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, kLane, i) = StepCore(), setStepOn(stepAt(g, kLane, i), false);
     const struct { int at, note; float gate; } line[] = {{0, 0, 1}, {1, 7, 1}, {2, 3, 0.5f}, {4, 5, 3}, {6, 2, 2}, {8, 2, 2}, {10, 9, 4}, {14, 4, 1}};
@@ -207,7 +207,7 @@ void testLimits() {
     const int to = r.pj->row[r.ui->rowCursor()].ground;
     const Ground &a = r.pj->grounds[0], &b = r.pj->grounds[to];
     ok(to != 0 && !memcmp(&a.lanes[1], &b.lanes[1], sizeof a.lanes[1]), "a muted lane keeps its own steps");
-    ok(b.bars == a.bars && b.lanes[0].source == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
+    ok(b.bars == a.bars && heardFrom(b.lanes[0]) == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
     r.key(Key::SongK);
 
     for (const uint8_t rate : {(uint8_t)PR_HALF, (uint8_t)PR_DOUBLE}) {   // rolls on a lane at another SPEED: every hit of them on its tick

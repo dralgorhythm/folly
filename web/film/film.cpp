@@ -316,7 +316,7 @@ void obey(const std::string& line) {
     } else if (verb == "world") {
         const Ground& ground = W->ui->pattern();
         const LaneHead& lane = ground.lanes[W->ui->sel()];
-        const int slot = lane.source == SRC_WORLD ? lane.world : (int)rideOf(lane) - 1;   // the one it is played by, or rides
+        const int slot = heardFrom(lane) == SRC_WORLD ? lane.world : (int)rideOf(lane) - 1;   // the one it is played by, or rides
         const worlds::WorldDesc* d = slot >= 0 ? worlds::find(ground.worlds[slot].type) : nullptr;
         if (!d || rest != d->name) wrong(d ? std::string("the lane is played by ") + d->name : "no world plays this lane, and it rides none");
     } else if (verb == "turn") {

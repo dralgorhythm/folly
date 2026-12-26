@@ -46,7 +46,7 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
 }
 
 // The rate a lane's RATE knob turns: its phrase's, or its own steps'
-uint8_t rateOf(const LaneHead& h) { return h.source == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
+uint8_t rateOf(const LaneHead& h) { return heardFrom(h) == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
 }  // namespace
 
 void SourceMode::setFace(int f) {
@@ -55,7 +55,7 @@ void SourceMode::setFace(int f) {
 }
 
 int SourceMode::sourcePlace(const LaneHead& h) {
-    switch (h.source) {
+    switch (heardFrom(h)) {
         case SRC_EUCLID: return P_EUCLID;
         case SRC_WORLD: return h.world ? P_WORLD_B : P_WORLD_A;
         case SRC_FOLLOW: return P_FOLLOW;
@@ -143,7 +143,7 @@ void SourceMode::rest() {
     if (was && (was->source != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // (a phrase the project has let go since is taken afresh)
         const AudioHold hold(p_.engine());   // (the sequencer reads the head: all of it, or none)
         h = *was;
-        if (h.source == SRC_PHRASE) waitFor(p_.ps.sel);
+        if (heardFrom(h) == SRC_PHRASE) waitFor(p_.ps.sel);
     } else {
         landOn(to);
     }
@@ -191,7 +191,7 @@ void SourceMode::before(int enc) {
 // was, and its own SOURCE knob turned to PHRASE finds the new one.
 void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
-    if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
+    if (heardFrom(h) != SRC_STEPS && heardFrom(h) != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
     Phrase ph;
     int lost = 0;
     if (!stepsToPhrase(p_.project(), p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return; }
@@ -218,7 +218,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
     }
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
-    switch (h.source) {
+    switch (heardFrom(h)) {
         case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
         case SRC_WORLD: setBind(b, 1, Combine); setBind(b, 2, Channel); setBind(b, 3, Range); setBind(b, 4, Stray); setBind(b, 5, Reach); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
@@ -317,14 +317,14 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         case Range:
             c.label.add("RANGE");
-            if (h.source != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
+            if (heardFrom(h) != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
             c.value.num(h.range);
             c.bar = h.range / (float)lim::kRange.hi;
             return true;
         case Reach:
             c.label.add("REACH");
-            if (h.source != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
+            if (heardFrom(h) != SRC_WORLD) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
             c.value.ch('+').num(h.reach);
             c.bar = h.reach / (float)lim::kReach.hi;
@@ -422,12 +422,12 @@ bool SourceMode::turned(const Bind& bd, int d) {
         case Rate: {
             if (loopRuns(p_.project(), h, p_.ps.sel)) return true;
             const int to = clampi(rateOf(h) + sg, 0, kPhraseRates - 1);
-            if (h.source == SRC_PHRASE) setPhraseRate(h, to); else setStepRate(h, to);
+            if (heardFrom(h) == SRC_PHRASE) setPhraseRate(h, to); else setStepRate(h, to);
             return true;
         }
         case EuRotate:
             if (!h.len) return true;
-            if (h.source == SRC_STEPS) {
+            if (heardFrom(h) == SRC_STEPS) {
                 const AudioHold hold(p_.engine());   // (the lock pool shifts under the sequencer)
                 turnSteps(p_.pattern(), p_.ps.sel, sg);
             }
@@ -444,7 +444,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
         case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;   // (the lens alone: no note is rewritten, so it turns back)
         case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
         case Range: case Reach: case Stray: {
-            if (bd.id != Stray && h.source != SRC_WORLD) return true;
+            if (bd.id != Stray && heardFrom(h) != SRC_WORLD) return true;
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) return true;   // (a FREE lane's notes have no harmony to spread over or leave)
             uint8_t& v = bd.id == Range ? h.range : bd.id == Reach ? h.reach : h.stray;
             v = (uint8_t)clampi(v + d, 0, (bd.id == Range ? lim::kRange : bd.id == Reach ? lim::kReach : lim::kStray).hi);
@@ -467,7 +467,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
 
 const PhraseChords* SourceMode::chords() const {
     const LaneHead& h = p_.lane();
-    return h.source == SRC_PHRASE ? p_.phrases().chordsOf(h.phrase) : nullptr;
+    return heardFrom(h) == SRC_PHRASE ? p_.phrases().chordsOf(h.phrase) : nullptr;
 }
 
 bool SourceMode::key(Key k) {

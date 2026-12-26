@@ -536,7 +536,8 @@ void worldsPrepare() {
     memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
     g.worlds[1].hear = 0;
     for (int l = 0; l < 8; ++l) {
-        g.lanes[l].source = app::SRC_WORLD;
+        g.lanes[l].source = app::SRC_STEPS;   // (the rows are of written steps; a EUCLID underneath answers AGREE more often)
+        g.lanes[l].over = 1;
         g.lanes[l].world = (uint8_t)(l / 4);
         g.lanes[l].channel = (uint8_t)(l % 4);
         g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE

@@ -74,7 +74,7 @@ struct Run {
     }
 };
 std::string lane(int li) { return "lane " + std::to_string(li + 1) + ": "; }
-bool follows(const Run& a, int li) { return a.r->pj->grounds[a.r->tp.pat].lanes[li].source == SRC_FOLLOW; }
+bool follows(const Run& a, int li) { return heardFrom(a.r->pj->grounds[a.r->tp.pat].lanes[li]) == SRC_FOLLOW; }
 
 // Ground 1's first pass and the start of the second: the card lands on bar 3's line, lifts on bar 9's.
 constexpr int kLand = 2, kLift = 8, kBars = 2;
@@ -91,7 +91,7 @@ void repeats() {
         if (was.empty() || follows(a, li)) continue;
         for (int at = kLand; at < kLift; at += kBars)
             ok(a.in(li, at, at + kBars, false) == was, lane(li) + "bars " + std::to_string(at + 1) + " on are the two bars before the card, tick for tick");
-        if (a.r->pj->grounds[0].lanes[li].source == SRC_STEPS)
+        if (heardFrom(a.r->pj->grounds[0].lanes[li]) == SRC_STEPS)
             ok(a.in(li, kLift, 12, false) == u.in(li, kLift, 12, false), lane(li) + "from the lift on, as if the card had never been");
     }
     ok(busy >= 4, "the demo has several lanes to repeat: " + std::to_string(busy));

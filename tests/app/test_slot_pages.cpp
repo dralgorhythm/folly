@@ -79,7 +79,7 @@ void bassSong(Player& p) {
     for (int l = 0; l < cap::kLanes; ++l)
         for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(p.r.st(l, i), false);
     makeSound(p.r.sound(kBass), core::unit::Prism, engines::paramsOf);
-    p.r.lane(kBass).source = SRC_STEPS;
+    setSource(p.r.lane(kBass), SRC_STEPS);
     for (int i = 0; i < p.r.lane(kBass).len; i += 4) setStepOn(p.r.st(kBass, i), true);
 }
 

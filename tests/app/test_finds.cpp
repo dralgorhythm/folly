@@ -41,7 +41,7 @@ std::unique_ptr<Rig> plain() {
     auto r = std::make_unique<Rig>();
     for (int l = 0; l < kLanes; ++l) {
         makeSound(r->sound(l), core::unit::Drum, engines::paramsOf);
-        r->lane(l).source = SRC_STEPS;
+        setSource(r->lane(l), SRC_STEPS);
         for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(r->st(l, i), false);
     }
     for (int i = 0; i < 16; i += 4) setStepOn(r->st(0, i), true);
@@ -68,7 +68,7 @@ void toWorld(Rig& r, int lane, int slot, core::UnitId world) {   // a busy one
     WorldSetup& w = r.pj->grounds[0].worlds[slot];
     w.type = world;
     for (uint8_t& k : w.knobs) k = 100;
-    r.lane(lane).source = SRC_WORLD;
+    r.lane(lane).over = 1;
     r.lane(lane).world = (uint8_t)slot;
     r.lane(lane).channel = 0;
 }
@@ -76,7 +76,7 @@ void printed(Rig& r) {   // a World's pass on lane 1, kept as steps
     toWorld(r, 0, 0, core::unit::Fireflies);
     bars(r, r.pj->grounds[0].bars + 1);
     r.key(Key::Add);
-    ok(r.lane(0).source == SRC_STEPS, "PRINT made steps of it: " + toast(r));
+    ok(heardFrom(r.lane(0)) == SRC_STEPS, "PRINT made steps of it: " + toast(r));
 }
 
 void playSong(Rig& r, double n) {   // the song's own page, PLAY, and `n` bars

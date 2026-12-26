@@ -106,7 +106,7 @@ static bool feelFive() {
         // a step holds one hit: where two fell nearest one step (a world lane's flam, or a BOTH lane's step and world hit), the first kept stands
         std::vector<ProbeHit> kept;
         std::vector<int64_t> slots;
-        const bool world = ground0.lanes[li].source == SRC_WORLD || ground0.lanes[li].source == SRC_FOLLOW;   // its hits of the step just read are to come: the time round before has that step
+        const bool world = heardFrom(ground0.lanes[li]) == SRC_WORLD || heardFrom(ground0.lanes[li]) == SRC_FOLLOW;   // its hits of the step just read are to come: the time round before has that step
         for (ProbeHit h : ring[li]) {
             if (world && (int64_t)h.tick >= to - cap::kTicksPerStep) continue;
             if (world && (int64_t)h.tick < from && (int64_t)h.tick >= from - cap::kTicksPerStep) h.tick += (uint32_t)pass;
@@ -127,7 +127,7 @@ static bool feelFive() {
             continue;
         }
         ++printed;
-        ok(h.source == SRC_STEPS && h.len == W, "lane " + std::to_string(li + 1) + ": a step lane, the Ground long");
+        ok(heardFrom(h) == SRC_STEPS && h.len == W, "lane " + std::to_string(li + 1) + ": a step lane, the Ground long");
         for (int i = 0; i < h.len; ++i) {
             const StepCore& st = stepAt(r.pj->grounds[0], li, i);
             if (stepOn(st) && st.prob != 100) ok(false, "a printed step plays for sure");

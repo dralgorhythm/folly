@@ -50,7 +50,7 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui) {
     const int slot = ui.worldPage().slot();
     if (emptySlot(ui)) return;
     const Ground& g = ui.pattern();
-    const auto plays = [&](int i) { return g.lanes[i].source == SRC_WORLD && g.lanes[i].world == slot; };
+    const auto plays = [&](int i) { return heardFrom(g.lanes[i]) == SRC_WORLD && g.lanes[i].world == slot; };
     int n = 0;
     for (int i = 0; i < kLanes; ++i) n += plays(i);
     Text more;
@@ -529,7 +529,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
-        laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
+        laneMark(cv, cx, cy, heardFrom(pat.lanes[li]), kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
         if (ui.onChords() && app::Harmony::followOf(pat.lanes[li], ui.project().sounds[li].role) == app::Follow::Chord) cv.fill(cx - 7, y0 + kPillH - 5, 14, 2, kCapInk);   // HARMONY: under the lanes that play its chords
         for (int s = 0; s < cap::kSendSlots; ++s) {   // thrown: its echoes trail off, over the mark into slot A, under it into slot B
             if (!(f.thrown[s] >> li & 1)) continue;
@@ -665,7 +665,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
-        const Backdrop* const world = ui.lane().source == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
+        const Backdrop* const world = heardFrom(ui.lane()) == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
         return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the stones' meadow: a lane that plays by itself, and NOTES
     }
     if (ui.mode() == Mode::Step) return nullptr;

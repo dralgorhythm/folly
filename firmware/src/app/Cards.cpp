@@ -177,13 +177,13 @@ bool CardTable::plays(const Project& pj, const CardCtx& c, int l) {
 }
 
 bool CardTable::fits(CardDo w, const LaneHead& h) {
-    if (w == CardDo::NextPhrase) return h.source == SRC_PHRASE;
+    if (w == CardDo::NextPhrase) return heardFrom(h) == SRC_PHRASE;
     if (fitsAnyLane(w)) return true;
     if (!h.len) return false;
-    if (w == CardDo::Replay) return h.source != SRC_FOLLOW;   // (its hits are its target's)
-    if (h.source == SRC_STEPS || h.source == SRC_EUCLID) return true;
-    if (h.source == SRC_WORLD) return h.combine == COMB_BOTH;
-    return h.source == SRC_PHRASE && w != CardDo::Rate;
+    if (w == CardDo::Replay) return heardFrom(h) != SRC_FOLLOW;   // (its hits are its target's)
+    if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_EUCLID) return true;
+    if (heardFrom(h) == SRC_WORLD) return h.combine == COMB_BOTH;
+    return heardFrom(h) == SRC_PHRASE && w != CardDo::Rate;
 }
 
 bool CardTable::room(Project& pj, Ground& g, const CardMove& m, int by, const Overlay* over) {
@@ -234,7 +234,7 @@ DBOY_COLD uint32_t CardTable::lanes(const Project& pj, const Ground& g, CardTarg
         const LaneHead& h = g.lanes[l];
         switch (tg) {
             case CardTarget::WorldA: case CardTarget::WorldB:
-                if (h.source == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;
+                if (heardFrom(h) == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;
                 break;
             case CardTarget::Floor: case CardTarget::Motion: case CardTarget::Harmony: case CardTarget::Air:
                 if ((int)roleDesc(pj.sounds[l].role).group - (int)RoleGroup::Floor == (int)tg - (int)CardTarget::Floor) m |= 1u << l;
@@ -254,7 +254,7 @@ bool CardTable::swapPhrases(Project& pj, Ground& g, CardOnTable& t, uint8_t fx, 
     const Overlay* over = c.over;
     int lo = -1, hi = -1;
     for (int l = 0; l < cap::kLanes; ++l) {
-        if (!plays(pj, c, l) || g.lanes[l].source != SRC_PHRASE) continue;
+        if (!plays(pj, c, l) || heardFrom(g.lanes[l]) != SRC_PHRASE) continue;
         if (lo < 0 || g.lanes[l].root < g.lanes[lo].root) lo = l;
         if (hi < 0 || g.lanes[l].root >= g.lanes[hi].root) hi = l;
     }
@@ -287,7 +287,7 @@ const Phrase* CardTable::phraseAfter(const Project& pj, uint16_t id) {
 
 bool CardTable::nextPhrase(const Project& pj, Ground& g, int l) {
     LaneHead& h = g.lanes[l];
-    const Phrase* p = h.source == SRC_PHRASE ? phraseAfter(pj, h.phrase) : nullptr;
+    const Phrase* p = heardFrom(h) == SRC_PHRASE ? phraseAfter(pj, h.phrase) : nullptr;
     if (!p) return false;
     h.phrase = p->id;
     h.len = p->len;
@@ -307,7 +307,7 @@ void CardTable::layPhrase(const Project& pj, Ground& g, int l, const CardMove& m
 bool CardTable::drumLane(const Project& pj, const Ground& g, int sel, int l) {
     const Sound& s = pj.sounds[l];
     const RoleGroup group = roleDesc(s.role).group;
-    if (l == (sel & kSelLane) || s.engine == core::kNoUnit || g.lanes[l].source == SRC_FOLLOW) return false;
+    if (l == (sel & kSelLane) || s.engine == core::kNoUnit || heardFrom(g.lanes[l]) == SRC_FOLLOW) return false;
     if (s.engine == core::unit::Sampler && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] != SLICE_OFF) return false;
     return group == RoleGroup::Floor || group == RoleGroup::Motion;
 }
@@ -319,7 +319,7 @@ bool CardTable::drumsMayPlay(const Project& pj, int l, const Phrase& p) {
 const Phrase* CardTable::drumPhrase(const Project& pj, const LaneHead& h, int sel, int l, uint16_t not_) {
     const Phrase* best = nullptr;
     for (const Phrase& p : pj.phrases)
-        if (drumsMayPlay(pj, l, p) && !(h.source == SRC_PHRASE && p.id == not_) && (!best || drumScore(sel, l, p.id) > drumScore(sel, l, best->id))) best = &p;
+        if (drumsMayPlay(pj, l, p) && !(heardFrom(h) == SRC_PHRASE && p.id == not_) && (!best || drumScore(sel, l, p.id) > drumScore(sel, l, best->id))) best = &p;
     return best;
 }
 
@@ -346,7 +346,7 @@ CardMove CardTable::drumMove(const Ground& g, int l, uint8_t fx, const Overlay* 
     const auto home = [&](const void* at) { return over ? over->home(at, 1) : valueAt(at, 1); };
     CardMove m = phraseMove(g, l, l, fx, over, CardDo::NewDrums);
     if (home(&h.source) != SRC_PHRASE) m.did = (int16_t)((m.did & ~0xff) | home(&h.lenAway));   // (its own length stays with the lane: laneLent)
-    m.index = (uint8_t)(home(&h.source) | home(&h.rates) << 4);
+    m.index = (uint8_t)(home(&h.source) | home(&h.over) << 3 | home(&h.rates) << 4);
     return m;
 }
 
@@ -355,7 +355,7 @@ int CardTable::phrasesUnder(uint16_t* out, int room) const {
     for (const CardOnTable& t : t_)
         for (int i = 0; i < t.n && n < room; ++i) {
             const CardMove& m = t.moves[i];
-            if (m.what == CardDo::NextPhrase || m.what == CardDo::SwapPhrases || (m.what == CardDo::NewDrums && (m.index & 15) == SRC_PHRASE)) out[n++] = (uint16_t)m.old;
+            if (m.what == CardDo::NextPhrase || m.what == CardDo::SwapPhrases || (m.what == CardDo::NewDrums && (m.index & kLentSource) == SRC_PHRASE)) out[n++] = (uint16_t)m.old;
         }
     return n;
 }
@@ -458,10 +458,11 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             if (off) held = h.source == SRC_PHRASE;   // (not when its SOURCE was turned since)
             if (!held) break;
             const CardMove was = m;
-            m.index = (uint8_t)(h.source | h.rates << 4);
+            const uint8_t lay = h.over;
+            m.index = (uint8_t)(h.source | h.over << 3 | h.rates << 4);
             m.old = (int16_t)h.phrase;
             m.did = (int16_t)(h.rotate << 8);
-            m.did = (int16_t)(m.did | laneLent(h, was.index & 15, (uint8_t)was.did));
+            m.did = (int16_t)(m.did | laneLent(h, (uint8_t)((was.index & (kLentSource | kLentOver)) | (off && lay ? kLentOver : 0)), (uint8_t)was.did));
             setRates(h, was.index >> 4);
             h.phrase = (uint16_t)was.old;
             h.rotate = (uint8_t)((uint16_t)was.did >> 8);
@@ -657,9 +658,9 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::SwapPhrases: case CardDo::NextPhrase: layPhrase(pj, g, m.at, m); break;
             case CardDo::NewDrums: {
                 LaneHead& h = g.lanes[m.at];
-                const uint8_t source = m.index & 15;
+                const uint8_t source = m.index & kLentSource;
                 if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its SOURCE was turned since: that is the hand's)
-                laneLent(h, source, (uint8_t)(m.did & 0xff));
+                laneLent(h, (uint8_t)((m.index & (kLentSource | kLentOver)) | (h.over ? kLentOver : 0)), (uint8_t)(m.did & 0xff));   // (in the World a hand gave it since, if one did)
                 setRates(h, m.index >> 4);
                 h.phrase = (uint16_t)m.old;
                 h.rotate = (uint8_t)((uint16_t)m.did >> 8);

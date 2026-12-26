@@ -40,11 +40,9 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
 
 void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     LaneHead& h = g.lanes[lane];
-    h.source = d.source;
-    if (d.source == SRC_WORLD) {
-        h.world = d.world;
-        h.channel = d.channel;
-        h.combine = d.combine;
+    h.source = d.source == SRC_WORLD ? (uint8_t)SRC_STEPS : d.source;
+    if (d.source == SRC_WORLD) {   // (over the steps written below)
+        intoWorld(h, d.world, d.channel, d.combine);
     } else if (d.source == SRC_FOLLOW) {
         h.follow = d.world;
     } else if (d.phrase) {

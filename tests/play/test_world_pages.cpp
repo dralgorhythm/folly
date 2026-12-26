@@ -30,7 +30,7 @@ void pages(const WorldDesc& d) {
     s.build = [](app::Project& pj) { app::makeDemo(pj); };
     play::Runner r(s);
     const int g = r.tp.pat, slot = r.pj->grounds[g].lanes[kLane].world;
-    ok(r.pj->grounds[g].lanes[kLane].source == app::SRC_WORLD, "the demo's lane is a World's no more");
+    ok(heardFrom(r.pj->grounds[g].lanes[kLane]) == app::SRC_WORLD, "the demo's lane is a World's no more");
     r.pj->grounds[g].worlds[slot].type = d.id;
     MemSink file;
     ok(app::writeProject(*r.pj, file, r.lib), "it saves");

@@ -262,7 +262,7 @@ constexpr int kX0 = 392, kX1 = 926, kMid = 205, kAmp = 142, kSteps = cap::kSteps
 // The steps of the bar on show that the lane is hit on: its own steps, or, when a World plays it, those it was last hit on.
 uint32_t hitSteps(const Ui& ui, const UiFrameState& f, int bar) {
     const LaneHead& l = ui.lane();
-    if (l.source != SRC_STEPS && l.source != SRC_EUCLID) return ui.moverTrail().struck();
+    if (heardFrom(l) != SRC_STEPS && heardFrom(l) != SRC_EUCLID) return ui.moverTrail().struck();
     const int len = l.len ? l.len : kSteps;
     uint32_t bits = 0;
     for (int s = 0; s < kSteps; ++s) if (stepView(ui.pattern(), ui.sel(), (bar * kSteps + s) % len, f.tp.fill != 0, false).on) bits |= 1u << s;

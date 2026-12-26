@@ -386,8 +386,8 @@ static void testPhrases() {
     for (int i = 0; i < 64; ++i) app::setPhraseNotch(bass.steps[i], i % 7);
     ok(keepPhrase(a, bass) == 1, "a second one, the next slot");
     LaneHead& l = a.grounds[2].lanes[4];
-    l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; setPhraseRate(l, PR_HALF); setStepRate(l, PR_DOUBLE); l.len = 12;
-    a.grounds[2].lanes[7].source = SRC_PHRASE; a.grounds[2].lanes[7].phrase = 300; setPhraseRate(a.grounds[2].lanes[7], PR_DOUBLE);
+    setSource(l, SRC_PHRASE); l.phrase = 7; l.rotate = 3; setPhraseRate(l, PR_HALF); setStepRate(l, PR_DOUBLE); l.len = 12;
+    setSource(a.grounds[2].lanes[7], SRC_PHRASE); a.grounds[2].lanes[7].phrase = 300; setPhraseRate(a.grounds[2].lanes[7], PR_DOUBLE);
     sanitize(a, registryParams);
     std::vector<uint8_t> f1 = save(a);
     ok(findSection(f1, kTagPhrases) >= 0, "PHRS written");
@@ -402,7 +402,7 @@ static void testPhrases() {
     const int got = keepPhrase(a, more);
     ok(got >= 2 && a.phrases[got].id == 2000 && phraseAt(a, 7) && phraseAt(a, 300), "full: a slot no lane plays is reused, the two played stay");
     for (int g = 0; g < cap::kGrounds; ++g)
-        for (int i = 0; i < cap::kProjectPhrases; ++i) { a.grounds[g].lanes[i % cap::kLanes].source = SRC_PHRASE; }
+        for (int i = 0; i < cap::kProjectPhrases; ++i) { setSource(a.grounds[g].lanes[i % cap::kLanes], SRC_PHRASE); }
     for (int i = 0; i < cap::kProjectPhrases; ++i) a.grounds[i].lanes[0].phrase = a.phrases[i].id;
     more.id = 2001;
     ok(keepPhrase(a, more) < 0 && !phraseAt(a, 2001), "every slot played: nothing changes");
@@ -421,7 +421,7 @@ static void testPhrases() {
     app::Phrase zero;
     memset(&zero, 0, sizeof zero);
     ok(!a.phrases[5].id && !memcmp(&a.phrases[5], &zero, sizeof zero) && !memcmp(&a.phrases[6], &zero, sizeof zero), "a second copy of an id goes; an empty slot is all zero");
-    ok(a.grounds[0].lanes[0].rotate == cap::kPhraseSteps - 1 && a.grounds[0].lanes[0].rates == 0 && a.grounds[0].lanes[0].source == SRC_STEPS,
+    ok(a.grounds[0].lanes[0].rotate == cap::kPhraseSteps - 1 && a.grounds[0].lanes[0].rates == 0 && heardFrom(a.grounds[0].lanes[0]) == SRC_STEPS,
        "ROTATE and RATE clamp; an unknown source plays steps");
     ok(app::metricRank(0) == 0 && app::metricRank(8) == 1 && app::metricRank(2) == 2 && app::metricRank(15) == 3, "metric rank: bar, beat, eighth, sixteenth");
 
@@ -822,7 +822,7 @@ static void testFactoryPhrases() {
 
     makeProject(a, registryParams);
     ok(keepPhrase(a, *box) == 0 && keepPhrase(a, *held) == 1, "kept into the project");
-    a.grounds[0].lanes[3].source = SRC_PHRASE;
+    setSource(a.grounds[0].lanes[3], SRC_PHRASE);
     a.grounds[0].lanes[3].phrase = box->id;
     sanitize(a, registryParams);
     std::vector<uint8_t> f = save(a);
@@ -1209,7 +1209,7 @@ static void makeEveryField(Project& pj) {
     Ground& g = pj.grounds[0];
     g.bars = 3; g.swing = 17; g.bpm = 143; g.rampBars = 2; g.rest = 1; g.seed = 0x12345678u; g.fxOff = 5;
     LaneHead& h = g.lanes[2];
-    h.source = SRC_WORLD; h.world = 1; h.follow = 4; h.channel = 2; h.combine = COMB_WORLD; h.energy = ER_BOTH; h.len = 13; h.euK = 7; h.euR = 6; h.root = 53; h.gate = 41;
+    h.over = 1; h.world = 1; h.follow = 4; h.channel = 2; h.combine = COMB_WORLD; h.energy = ER_BOTH; h.len = 13; h.euK = 7; h.euR = 6; h.root = 53; h.gate = 41;
     h.arp = {2, 3, 4, 77};
     h.pitch = 1; h.base = -9; h.range = 8; h.stray = 33; h.reach = 11; h.rotate = 21; h.rates = 1; h.lean = -4; h.accent = 62;
     h.phrase = 0x1234;

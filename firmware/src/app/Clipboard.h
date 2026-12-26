@@ -103,7 +103,7 @@ public:
 
 private:
     static void phraseOf(const Project& pj, const LaneHead& h, Phrase& out) {
-        const Phrase* ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
+        const Phrase* ph = heardFrom(h) == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
         if (ph) out = *ph;
         else out.id = 0;
     }

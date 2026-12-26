@@ -42,7 +42,7 @@ void namesFirst() {
     ok(o.cell(kWorld).tag.c_str() == "3 OF " + std::to_string(worlds::places()), "the knob's box counts them");
     o.click(kWorld, 1);
     o.r.key(Key::Spare);
-    ok(o.there() == Open::caps(worlds::atPlace(4)->name) && o.r.pj->grounds[o.r.tp.pat].lanes[2].source == SRC_WORLD, "a key does not wait for the hand: it acts on the World whose name is on show");
+    ok(o.there() == Open::caps(worlds::atPlace(4)->name) && heardFrom(o.r.pj->grounds[o.r.tp.pat].lanes[2]) == SRC_WORLD, "a key does not wait for the hand: it acts on the World whose name is on show");
 }
 
 void losesNothing() {

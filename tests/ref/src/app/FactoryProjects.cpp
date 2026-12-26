@@ -105,7 +105,7 @@ void rhythm(Ground& g, int lane, const char* hits, const int8_t* notes = nullptr
 }
 void euclid(Ground& g, int lane, int len, int hits, int rotate) {
     LaneHead& h = g.lanes[lane];
-    h.source = SRC_EUCLID;
+    setSource(h, SRC_EUCLID);
     h.len = (uint8_t)len;
     h.euK = (uint8_t)hits;
     h.euR = (uint8_t)rotate;
@@ -165,13 +165,13 @@ void defaultGrounds(Project& pj, bool hits) {
             h.root = s.root;
             gate(g, i, s.gate);
             euclid(g, i, s.len, seeded ? s.hits : 0, s.rot);
-            if (!seeded) h.source = SRC_STEPS;
+            if (!seeded) setSource(h, SRC_STEPS);
         }
         for (int j = 0; j < kDrumLanes; ++j) {
             drumLane(g, 7 + j);
             g.lanes[7 + j].root = kSeeds[t < 4 ? t : 0][7 + j].root;
             euclid(g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
-            if (!seeded) g.lanes[7 + j].source = SRC_STEPS;
+            if (!seeded) setSource(g.lanes[7 + j], SRC_STEPS);
         }
     }
 }
@@ -606,7 +606,7 @@ void makeExactScene(Project& pj) {
         g.lanes[i] = demo.lanes[from];
         g.lanes[i].follow = follow;
         for (int j = 0; j < cap::kMaxSteps; ++j) stepAt(g, i, j) = stepAt(demo, from, j);
-        if (kFrom[i] < 0) { g.lanes[i].source = SRC_STEPS; g.lanes[i].euK = 0; }
+        if (kFrom[i] < 0) { setSource(g.lanes[i], SRC_STEPS); g.lanes[i].euK = 0; }
     }
     chord(g, 0, 0, 3);
     lock(g, 0, 0, lockKeyOfStep(LS_INV), 1);

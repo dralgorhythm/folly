@@ -17,7 +17,7 @@ struct Hands : Rig {
     Timing t = kCalm;
     explicit Hands(int l, bool playing = false) {   // every lane plays 64 steps of its own, every fourth one on; the page is stopped on the first bar
         for (int k = 0; k < kLanes; ++k) {
-            lane(k).source = SRC_STEPS; lane(k).len = kMaxSteps;
+            setSource(lane(k), SRC_STEPS); lane(k).len = kMaxSteps;
             for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) setStepOn(st(k, i), true); }
         }
         ui->layerDown(l); ui->layerUp(l);

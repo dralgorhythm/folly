@@ -89,11 +89,11 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
     Text t;
     if (loop) {
         t.add("LOOP IN SYNC");
-    } else if (ln.source == SRC_WORLD) {
+    } else if (heardFrom(ln) == SRC_WORLD) {
         const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
         t.add(w ? w->name : "NO WORLD YET");
         if (w && ln.channel < w->channels && w->channelName[ln.channel]) t.add(GLYPH_DOT).add(w->channelName[ln.channel]);
-    } else if (ln.source == SRC_FOLLOW) {
+    } else if (heardFrom(ln) == SRC_FOLLOW) {
         t.add("FOLLOWS LANE ").num(ln.follow + 1);
     } else {
         const Phrase* p = phraseAt(pj, ln.phrase);
@@ -141,7 +141,7 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
     if (loopRuns(pj, ln, li)) {
         t.add("A LOOP IN SYNC");
     } else {
-        switch (ln.source) {
+        switch (heardFrom(ln)) {
             case SRC_WORLD: {
                 const worlds::WorldDesc* w = ln.world < cap::kWorldSlots ? worlds::find(g.worlds[ln.world].type) : nullptr;
                 t.add(w ? w->name : "NO WORLD YET");
@@ -224,7 +224,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.text(F::kMono600_18, kMarkX, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
         }
         else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
-        else if (const uint8_t rate = ln.source == SRC_PHRASE ? phraseRate(ln) : ownRate(ln); rate != PR_NORMAL && !loopRuns(pj, ln, li))
+        else if (const uint8_t rate = heardFrom(ln) == SRC_PHRASE ? phraseRate(ln) : ownRate(ln); rate != PR_NORMAL && !loopRuns(pj, ln, li))
             cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);   // (its steps do not line up with the other lanes')
         Text nt;
         if (samplerOf(pj, li)) sampleName(nt, ui, li);

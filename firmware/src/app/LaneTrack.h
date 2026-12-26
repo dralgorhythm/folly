@@ -17,7 +17,7 @@ struct LaneTrack {
     int8_t note[kPlaces] = {};             // and the position it played, as the lane counts them (app/Spelling.h: a KEY or CHORD lane's notches)
 };
 
-inline bool playsByItself(const LaneHead& l) { return l.source == SRC_WORLD || l.source == SRC_FOLLOW || l.source == SRC_PHRASE; }
+inline bool playsByItself(const LaneHead& l) { return heardFrom(l) == SRC_WORLD || heardFrom(l) == SRC_FOLLOW || heardFrom(l) == SRC_PHRASE; }
 
 // Under an AudioHold: short, for it reads back one pass and stops. A stopped run keeps its last pass. `steps`: the lane's own steps too (HOME's
 // cells show those). A hit of one of the lane's own steps is in the ring as the step stores it: its position is read here, with the step's marks.
@@ -35,7 +35,7 @@ inline void trackOf(const HitRing& ring, const Project& pj, const Ground& g, int
         const int32_t back = last - (int32_t)(t / cap::kTicksPerStep);
         if (back > n) break;               // (one past the pass: a world's hits are kept a little out of order)
         if (back < 0 || back == n || ringGround(h) != ground) continue;   // decided ahead, or of another Ground
-        if (!steps && ringStep(h) != kNoStep && l.source != SRC_PHRASE) continue;        // a step of its own: its cell shows it
+        if (!steps && ringStep(h) != kNoStep && heardFrom(l) != SRC_PHRASE) continue;        // a step of its own: its cell shows it
         const int step = back <= now ? now - back : now - back + n;
         const uint32_t x = (uint32_t)(step * cap::kTicksPerStep + (int)(t % cap::kTicksPerStep)) * LaneTrack::kPlaces / (uint32_t)(n * cap::kTicksPerStep);
         uint8_t& p = out.at[x];

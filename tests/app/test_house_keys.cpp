@@ -9,7 +9,7 @@ int fails = 0;
 
 struct Hands : Rig {
     explicit Hands(int l = 0, int len = 64) {   // lane l plays its own steps, every fourth one, on STEP
-        lane(l).source = SRC_STEPS;
+        setSource(lane(l), SRC_STEPS);
         lane(l).len = (uint8_t)len;
         for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(l, i), 16); if (i % 4 == 0) setStepOn(st(l, i), true); }
         ui->layerDown(l); ui->layerUp(l);
@@ -121,18 +121,18 @@ void faces() {
     h.press(Key::Sub); h.press(Key::Lane); h.press(Key::Sub); CHECK(!h.ui->noteKeys(), "it opens on STEPS");
     h.press(Key::Rec); CHECK(h.says(Toast::RecOnNotes), "REC says where it writes");
     Hands w;
-    w.lane(0).source = SRC_WORLD;
+    w.lane(0).over = 1;
     const std::string was = w.steps();
     for (const Key k : {Key::Ok, Key::Clear, Key::Copy}) { w.press(k); CHECK(w.says(Toast::DotKeeps), "a World's lane says what keeps it"); }
     w.tap(0); w.press(Key::Sub); w.tap(0);
-    CHECK(w.steps() == was && w.lane(0).source == SRC_WORLD, "and is not changed");
+    CHECK(w.steps() == was && heardFrom(w.lane(0)) == SRC_WORLD, "and is not changed");
 }
 
 // A key that comes up somewhere else, or after another
 void lettingGo() {
     Hands h;
-    h.lane(3).source = SRC_WORLD;
-    h.lane(4).source = SRC_STEPS;
+    h.lane(3).over = 1;
+    setSource(h.lane(4), SRC_STEPS);
     const auto all = [&] { std::string s; for (int l = 0; l < kLanes; ++l) s.append((const char*)&h.st(l, 0), sizeof(StepCore) * kMaxSteps); return s; };
     const std::string was = all();
     for (const int to : {3, 4}) {
@@ -158,7 +158,7 @@ void lettingGo() {
 
 void corners() {
     Hands h;
-    h.lane(1).source = SRC_STEPS; h.lane(1).len = 16;
+    setSource(h.lane(1), SRC_STEPS); h.lane(1).len = 16;
     for (int i = 0; i < 60 && h.ui->stepPage() < 4; ++i) h.music(20);
     CHECK(h.ui->stepPage() >= 4, "in the third bar");
     h.press(Key::Down);
@@ -172,7 +172,7 @@ void corners() {
     t.down(0); t.down(4); t.press(Key::Right); t.up(0); t.up(4);
     CHECK(gateLen(t.st(0, 0).gate) == 2 * kGatePerStep && gateLen(t.st(0, 4).gate) == 2 * kGatePerStep, "two held, both longer");
     Hands e;
-    e.lane(0).source = SRC_EUCLID; e.lane(0).euK = 5; e.lane(0).len = 16;
+    setSource(e.lane(0), SRC_EUCLID); e.lane(0).euK = 5; e.lane(0).len = 16;
     int hit = 0;
     for (int i = 0; i < 8; ++i) { setStepOn(e.st(0, i), false); if (stepPlays(e.pj->grounds[0], 0, i, false)) hit = i; }
     e.down(hit); e.press(Key::Right); e.up(hit); CHECK(stepPlays(e.pj->grounds[0], 0, hit, false), "a rhythm's hit made longer still plays");

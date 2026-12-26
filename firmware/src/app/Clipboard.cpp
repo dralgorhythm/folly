@@ -37,7 +37,7 @@ Pasted pasteGround(Project& pj, int to, const GroundClip& c, const uint16_t* spa
         }
         lost |= lockLoss(l, was, s);
         const Phrase& ph = c.phrases[l];
-        if (g.lanes[l].source != SRC_PHRASE || !ph.id) continue;
+        if (heardFrom(g.lanes[l]) != SRC_PHRASE || !ph.id) continue;
         int twin = 0;
         while (c.phrases[twin].id != ph.id) ++twin;   // (two lanes on one phrase stay on one)
         const uint16_t id = twin < l ? g.lanes[twin].phrase : bringPhrase(pj, ph, spare, nSpare);

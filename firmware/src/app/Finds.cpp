@@ -26,7 +26,7 @@ UnitId worldOf(const FindsIn& in, int slot) { return slot < cap::kWorldSlots ? i
 template <UnitId World> LaneBits givenTo(const FindsIn& in) {
     return lanesWhere([&](int l) {
         const LaneHead& h = in.pj.grounds[in.ground].lanes[l];
-        return h.source == SRC_WORLD && worldOf(in, h.world) == World;
+        return heardFrom(h) == SRC_WORLD && worldOf(in, h.world) == World;
     });
 }
 LaneBits moved(const FindsIn& in) {   // by a World, on MOD
@@ -64,7 +64,7 @@ LaneBits together(const FindsIn& in) {   // two Worlds, each with a lane that pl
     LaneBits by[cap::kWorldSlots] = {}, all = 0;
     int n = 0;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
-        by[s] = lanesWhere([&](int l) { const LaneHead& h = in.pj.grounds[in.ground].lanes[l]; return h.source == SRC_WORLD && h.world == s && worldOf(in, s) != core::kNoUnit; }) & in.played;
+        by[s] = lanesWhere([&](int l) { const LaneHead& h = in.pj.grounds[in.ground].lanes[l]; return heardFrom(h) == SRC_WORLD && h.world == s && worldOf(in, s) != core::kNoUnit; }) & in.played;
         all |= by[s];
         n += by[s] != 0;
     }
@@ -79,12 +79,12 @@ LaneBits otherLength(const FindsIn& in) {   // the lanes that play another lengt
         for (const LaneHead& o : lanes) n += o.len == h.len;
         if (n > most || (n == most && h.len > usual)) { most = n; usual = h.len; }
     }
-    return lanesWhere([&](int l) { return lanes[l].source != SRC_WORLD && lanes[l].source != SRC_FOLLOW && lanes[l].len != usual; });
+    return lanesWhere([&](int l) { return heardFrom(lanes[l]) != SRC_WORLD && heardFrom(lanes[l]) != SRC_FOLLOW && lanes[l].len != usual; });
 }
 LaneBits mischievous(const FindsIn& in) {
     return lanesWhere([&](int l) {
         const LaneHead& h = in.pj.grounds[in.ground].lanes[l];
-        return h.source == SRC_WORLD && worldOf(in, h.world) != core::kNoUnit && in.pj.grounds[in.ground].worlds[h.world].mischief >= kMischief;
+        return heardFrom(h) == SRC_WORLD && worldOf(in, h.world) != core::kNoUnit && in.pj.grounds[in.ground].worlds[h.world].mischief >= kMischief;
     });
 }
 LaneBits borrowing(const FindsIn& in) {   // the lanes that go with the chord
@@ -94,14 +94,14 @@ LaneBits locked(const FindsIn& in) {   // lanes with a step that has a knob of i
     const Ground& g = in.pj.grounds[in.ground];
     LaneBits b = 0;
     for (int i = 0; i < g.nLocks; ++i) if (lockStep(g.locks[i].key) < 0) b |= (LaneBits)(1u << g.locks[i].pos / cap::kMaxSteps);   // (a chord is kept as locks too)
-    return b & lanesWhere([&](int l) { return g.lanes[l].source == SRC_STEPS; });
+    return b & lanesWhere([&](int l) { return heardFrom(g.lanes[l]) == SRC_STEPS; });
 }
 constexpr LaneBits kAllLanes = (LaneBits)((1u << cap::kLanes) - 1);
 LaneBits ownSong(const FindsIn& in) { return in.ownSong ? kAllLanes : 0; }
 LaneBits ownCard(const FindsIn& in) { return in.ownCard ? kAllLanes : 0; }
 LaneBits swapped(const FindsIn& in) { return in.swapped ? kAllLanes : 0; }
 LaneBits keptSound(const FindsIn& in) { return in.kept; }
-LaneBits tappedIn(const FindsIn& in) { return lanesWhere([&](int l) { return in.tapped >> l & 1 && in.pj.grounds[in.ground].lanes[l].source == SRC_STEPS; }); }
+LaneBits tappedIn(const FindsIn& in) { return lanesWhere([&](int l) { return in.tapped >> l & 1 && heardFrom(in.pj.grounds[in.ground].lanes[l]) == SRC_STEPS; }); }
 LaneBits backAgain(const FindsIn& in) { return in.redone ? kAllLanes : 0; }
 LaneBits bent(const FindsIn& in) { return in.bent ? kAllLanes : 0; }
 
@@ -230,7 +230,7 @@ void Finds::tapped(int ground, int pos, bool on) {
 
 void Finds::undone(const Project& pj, bool again) {
     redone_ = again;
-    if (printGround_ >= 0 && (pj.grounds[printGround_].lanes[printLane_].source != SRC_STEPS || sumOf(pj.grounds[printGround_], printLane_) != printSum_)) printGround_ = -1;
+    if (printGround_ >= 0 && (heardFrom(pj.grounds[printGround_].lanes[printLane_]) != SRC_STEPS || sumOf(pj.grounds[printGround_], printLane_) != printSum_)) printGround_ = -1;
 }
 
 void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
@@ -266,7 +266,7 @@ void Finds::tick(const FindsIn& now, const Transport& tp, bool heard) {
     in.played = lanesWhere([&](int l) { return hits_[0][l] || hits_[1][l]; });
     if (looks && printGround_ >= 0) {
         const Ground& g = in.pj.grounds[printGround_];
-        rewritten_ = g.lanes[printLane_].source == SRC_STEPS && sumOf(g, printLane_) != printSum_ ? (LaneBits)(1u << printLane_) : 0;
+        rewritten_ = heardFrom(g.lanes[printLane_]) == SRC_STEPS && sumOf(g, printLane_) != printSum_ ? (LaneBits)(1u << printLane_) : 0;
     }
     in.kept = saved_;
     in.redone = redone_;

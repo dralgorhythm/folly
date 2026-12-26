@@ -34,7 +34,7 @@ void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<ui
     g.bars = 2;
     for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
     LaneHead& h = g.lanes[kLane];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     h.len = 32;
     for (int i = 0; i < 32; ++i) freshStep(stepAt(g, kLane, i), 8);
     setRide(h, 1);

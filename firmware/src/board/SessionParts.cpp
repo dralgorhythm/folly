@@ -334,14 +334,14 @@ void turnDepot(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kWorldKnobs, (n 
 void depot(Panel& p, const char* name) {
     song(p, name);
     int slot = 0;
-    for (const app::Ground& g : p.pj.grounds) for (const app::LaneHead& h : g.lanes) if (h.source == app::SRC_WORLD && h.world == 0) slot = 1;
+    for (const app::Ground& g : p.pj.grounds) for (const app::LaneHead& h : g.lanes) if (app::heardFrom(h) == app::SRC_WORLD && h.world == 0) slot = 1;
     for (app::Ground& g : p.pj.grounds) {
         app::WorldSetup& w = g.worlds[slot];
         w = app::WorldSetup{};
         w.type = core::unit::Switchyard;
         w.hear = app::kHearNone;
         for (int k = 0; k < cap::kWorldKnobs; ++k) w.knobs[k] = worlds::switchyard::kPreset[worlds::switchyard::kShiftChange].knobs[k];
-        for (app::LaneHead& h : g.lanes) if (h.source == app::SRC_STEPS || h.source == app::SRC_PHRASE) app::setRide(h, slot + 1);
+        for (app::LaneHead& h : g.lanes) if (app::heardFrom(h) == app::SRC_STEPS || app::heardFrom(h) == app::SRC_PHRASE) app::setRide(h, slot + 1);
     }
     page(p, app::Key::Osc1);
     if (p.ui.face() != slot) tap(p.ui, app::Key::Right);   // (it opens on the slot the lane rides, where it does)

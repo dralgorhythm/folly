@@ -226,6 +226,8 @@ int openLaneLocks(Ground& g, int lane, int* n) {
 }
 
 void lanePlays(LaneHead& h, uint8_t source) {
+    h.over = source == SRC_WORLD;
+    if (h.over) return;   // (the lane's own pattern waits as it is)
     if ((source == SRC_PHRASE) != (h.source == SRC_PHRASE)) {
         const uint8_t was = h.len;
         if (h.lenAway) h.len = h.lenAway;
@@ -235,6 +237,8 @@ void lanePlays(LaneHead& h, uint8_t source) {
 }
 
 uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
+    h.over = (source & kLentOver) != 0;   // (a card's drums are heard: the lane is out of its World while the card lies)
+    source &= kLentSource;
     const bool was = h.source == SRC_PHRASE, is = source == SRC_PHRASE;
     h.source = source;
     uint8_t back = h.len;
@@ -410,6 +414,7 @@ void sanitize(Ground& g) {
             if (v < b.lo) laneByteSet(h, b, b.lo);
             else if (v > b.hi) laneByteSet(h, b, b.over);
         }
+        if (h.source == SRC_WORLD) { h.source = SRC_STEPS; h.over = 1; }
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
@@ -496,7 +501,7 @@ int findPhrase(const Project& pj, uint16_t id) {
 bool phraseInUse(const Project& pj, uint16_t id) {
     for (const Ground& g : pj.grounds)
         for (const LaneHead& h : g.lanes)
-            if (h.source == SRC_PHRASE && h.phrase == id) return true;
+            if (h.source == SRC_PHRASE && h.phrase == id) return true;   // (under a World too: the lane comes back to it)
     return false;
 }
 
@@ -787,17 +792,18 @@ int16_t levelToColour(int partLevel, int laneLevel) {
 bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (pj.sounds[lane].engine == core::kNoUnit) return false;
     const LaneHead& h = g.lanes[lane];
-    if (h.source == SRC_EUCLID && h.euK) return true;
-    if (h.source == SRC_WORLD && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
-    if (h.source == SRC_FOLLOW) return true;
-    if (h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
+    const bool own = ownSounds(h);
+    if (own && h.source == SRC_EUCLID && h.euK) return true;
+    if (h.over && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
+    if (own && h.source == SRC_FOLLOW) return true;
+    if (own && h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
     for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
     return false;
 }
 
 bool loopRuns(const Project& pj, const LaneHead& h, int lane) {
     const Sound& s = pj.sounds[lane];
-    return s.engine == core::unit::Sampler && (h.source == SRC_STEPS || h.source == SRC_EUCLID) && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC;
+    return s.engine == core::unit::Sampler && (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_EUCLID) && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] == SLICE_SYNC;
 }
 
 bool lanePlays(const Project& pj, int lane) {
@@ -809,7 +815,7 @@ DBOY_COLD int groundFit(const Project& pj, const Ground& g) {
     int bars = 1;
     for (int l = 0; l < cap::kLanes; ++l) {
         const LaneHead& h = g.lanes[l];
-        if (h.source == SRC_WORLD || h.source == SRC_FOLLOW) continue;   // (a world has its own time, and an echo its lane's)
+        if (heardFrom(h) == SRC_WORLD || heardFrom(h) == SRC_FOLLOW) continue;   // (a world has its own time, and an echo its lane's)
         if (h.len > bars * cap::kStepsPerBar && lanePlaysOn(pj, g, l)) bars = (h.len + cap::kStepsPerBar - 1) / cap::kStepsPerBar;
     }
     const Progression& p = g.prog;
@@ -843,7 +849,7 @@ void refreshIdle(Project& pj, uint32_t busy) {
         bool plays = false;
         for (int t = 0; t < cap::kGrounds && !plays && pj.sounds[i].engine != core::kNoUnit; ++t) {
             const LaneHead& h = pj.grounds[t].lanes[i];
-            if (h.source == SRC_EUCLID && h.euK) plays = true;
+            if (ownSounds(h) && h.source == SRC_EUCLID && h.euK) plays = true;
             for (int j = 0; j < h.len && !plays; ++j) plays = stepOn(stepAt(pj.grounds[t], i, j));
         }
         if (!plays) idle |= 1u << i;

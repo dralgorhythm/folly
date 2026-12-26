@@ -122,14 +122,14 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             c.label.add("LENGTH");
             c.value.num(ln.len);
             c.bar = ln.len / (float)kLenMax;
-            c.dis = ln.source == SRC_FOLLOW || (ln.source == SRC_WORLD && ln.combine == COMB_WORLD);   // (it plays none of its own steps, so nothing loops)
+            c.dis = heardFrom(ln) == SRC_FOLLOW || (heardFrom(ln) == SRC_WORLD && ln.combine == COMB_WORLD);   // (it plays none of its own steps, so nothing loops)
             if (c.dis) c.why = Toast::OwnStepsOnly;
             break;
         case B::Hits:
             c.label.add("HITS");
             c.value.num(laneHits(pattern(), ps.sel));
             c.bar = ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0;
-            c.dis = ln.source != SRC_STEPS && ln.source != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
+            c.dis = heardFrom(ln) != SRC_STEPS && heardFrom(ln) != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
             if (c.dis) c.why = Toast::SourceMakesHits;
             break;
         default: break;
@@ -162,7 +162,7 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
 bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
     const LaneHead& l = lane();
     slot = ps.mode == Mode::World ? worldMode_.slot() : l.world & 1;   // (SOURCE draws the lane's own)
-    channel = l.source == SRC_WORLD && l.world == slot ? l.channel : worlds::kNoChannel;
+    channel = heardFrom(l) == SRC_WORLD && l.world == slot ? l.channel : worlds::kNoChannel;
     bool ok;
     {
         const AudioHold hold(engine_);   // the slot is the audio interrupt's: 128 bytes, copied whole and nothing more
@@ -177,7 +177,7 @@ const WorldSetup& Ui::worldSetup(int slot) const { return pattern().worlds[slot 
 int Ui::worldLane(int slot, int channel) const {
     for (int i = 0; i < kLanes; ++i) {
         const LaneHead& l = pattern().lanes[i];
-        if (l.source == SRC_WORLD && l.world == slot && l.channel == channel && laneHeard(i)) return i;
+        if (heardFrom(l) == SRC_WORLD && l.world == slot && l.channel == channel && laneHeard(i)) return i;
     }
     return -1;
 }
@@ -1218,7 +1218,7 @@ void Ui::throwKey(int lane) {
 // has no bank to read.
 void Ui::keepNextPhrase(int ln) {
     const LaneHead& h = pattern().lanes[ln];
-    const Phrase* own = h.source == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
+    const Phrase* own = heardFrom(h) == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
     if (!own) return;
     const PhraseBank& bank = phrases();
     int at = bank.next(bank.find(own->id), 1, own->kind);
@@ -1242,7 +1242,7 @@ void Ui::keepNewDrums(uint8_t sel) {
         int best = -1;
         for (int i = 0; i < bank.count(); ++i) {
             const Phrase& p = bank.at(i);
-            if (!CardTable::drumsMayPlay(pj_, l, p) || (h.source == SRC_PHRASE && h.phrase == p.id)) continue;
+            if (!CardTable::drumsMayPlay(pj_, l, p) || (heardFrom(h) == SRC_PHRASE && h.phrase == p.id)) continue;
             if (best < 0 || CardTable::drumsScore(sel, l, p.id) > CardTable::drumsScore(sel, l, bank.at(best).id)) best = i;
         }
         if (best < 0) continue;
@@ -1528,7 +1528,7 @@ uint16_t Ui::soloHeard() const {
         if (!(solo_ >> l & 1)) continue;
         const Ground& g = pattern();
         int at = l;
-        for (int hop = 0; hop < kLanes && at < kLanes && g.lanes[at].source == SRC_FOLLOW; ++hop) at = g.lanes[at].follow;   // (as Sequencer::findFollowers)
+        for (int hop = 0; hop < kLanes && at < kLanes && heardFrom(g.lanes[at]) == SRC_FOLLOW; ++hop) at = g.lanes[at].follow;   // (as Sequencer::findFollowers)
         if (at < kLanes) m |= (uint16_t)(1u << at);
     }
     return m;
@@ -1612,13 +1612,13 @@ void Ui::addKey() {
     Ground& g = pj_.grounds[gi];
     PrintPlan plan;
     const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
-    const Phrase* ph = !again && g.lanes[li].source == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
+    const Phrase* ph = !again && heardFrom(g.lanes[li]) == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
     bool part = false;
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan);   // a phrase lane keeps its phrase, every hit of it (design 15)
     else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
         const int32_t last = ring ? ring->lastStep() : -1;
-        const bool toCome = !again && (g.lanes[li].source == SRC_WORLD || g.lanes[li].source == SRC_FOLLOW);   // (a World's hits of the step just read are not decided yet: up to the one before)
+        const bool toCome = !again && (heardFrom(g.lanes[li]) == SRC_WORLD || heardFrom(g.lanes[li]) == SRC_FOLLOW);   // (a World's hits of the step just read are not decided yet: up to the one before)
         if (last >= 0) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan, last - toCome);
         else plan.hits = 0;
         part = last >= 0 && ring->heard(gi) - toCome < g.bars * cap::kStepsPerBar;
@@ -1628,7 +1628,7 @@ void Ui::addKey() {
         say(laneMuted(pj_, tp_, li) ? Toast::LaneIsMuted : Toast::LanePlayedNothing, li + 1);
         return;
     }
-    const bool worlds = g.lanes[li].source == SRC_WORLD;   // (the print turns it to steps)
+    const bool worlds = heardFrom(g.lanes[li]) == SRC_WORLD;   // (the print turns it to steps)
     Str<40> lab;
     lab.add("PRINT LANE ").num(li + 1);
     undo_.name(lab.c_str());
@@ -1725,7 +1725,7 @@ void Ui::clearKey() {
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || ln.source == SRC_STEPS;   // (written steps are all the lane has)
+    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || heardFrom(ln) == SRC_STEPS;   // (written steps are all the lane has)
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
@@ -2396,12 +2396,12 @@ static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE"
 void Ui::stepWritten(const StepCore& st) {
     finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
     if (!stepOn(st) || playsOwnSteps(lane())) return;
-    say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
+    say(Toast::NotOnSteps, hitsFrom(heardFrom(lane())), ps.sel + 1);
 }
 
 // A note key on STEP writes a note to hear. Where a world, a phrase, a leader or a rhythm makes the lane's hits, its steps would stay silent (or flip
 // the rhythm): the lane plays its steps from then on, and UNDO of the note puts it back.
-static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH); }
+static bool writesOwn(const LaneHead& h) { return heardFrom(h) == SRC_STEPS || (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH); }
 void Ui::ownSteps(Ground& g, int l) {
     {
         const AudioHold hold(engine_);
@@ -2759,7 +2759,7 @@ void Ui::writeRecorded() {
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
     }
-    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].source), other + 1);
+    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(heardFrom(pattern().lanes[other])), other + 1);
     if (any) dirty();
 }
 

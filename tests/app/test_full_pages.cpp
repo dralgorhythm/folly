@@ -22,7 +22,7 @@ void fill(Rig& r, const std::function<void(Ground&, int, int)>& step, const std:
     g.bars = cap::kGroundBars;
     for (int l = 0; l < kLanes; ++l) {
         g.lanes[l].len = cap::kMaxSteps;
-        g.lanes[l].source = SRC_STEPS;
+        setSource(g.lanes[l], SRC_STEPS);
         r.sound(l).colour[engines::colour::FILTER] = -300;   // (its shadow is one more shape a hit)
         for (int i = 0; i < cap::kMaxSteps; ++i) step(g, l, i);
     }
@@ -39,11 +39,11 @@ const Song kFull[] = {
     }},
     {"every other hit of a rhythm taken out", [](Rig& r) {
         fill(r, [](Ground& g, int l, int i) { if (i & 1) hit(g, l, i); }, [](int) { return (uint8_t)2; });
-        for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_EUCLID; r.lane(l).euK = cap::kMaxSteps; }
+        for (int l = 0; l < kLanes; ++l) { setSource(r.lane(l), SRC_EUCLID); r.lane(l).euK = cap::kMaxSteps; }
     }},
     {"lanes that follow one, with steps of their own", [](Rig& r) {
         fill(r, hit, [](int) { return (uint8_t)2; });
-        for (int l = 1; l < kLanes; ++l) { r.lane(l).source = SRC_FOLLOW; r.lane(l).follow = 0; }
+        for (int l = 1; l < kLanes; ++l) { setSource(r.lane(l), SRC_FOLLOW); r.lane(l).follow = 0; }
     }},
 };
 

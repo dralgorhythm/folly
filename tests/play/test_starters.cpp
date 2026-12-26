@@ -101,7 +101,7 @@ const app::PhraseBank& factoryPhrases() {
 void keepNext(app::Project& pj) {
     const app::PhraseBank& bank = factoryPhrases();
     const app::LaneHead& h = pj.grounds[0].lanes[0];
-    const app::Phrase* own = h.source == app::SRC_PHRASE ? app::phraseAt(pj, h.phrase) : nullptr;
+    const app::Phrase* own = app::heardFrom(h) == app::SRC_PHRASE ? app::phraseAt(pj, h.phrase) : nullptr;
     if (!own) return;
     int at = bank.next(bank.find(own->id), 1, own->kind);
     if (at < 0) at = bank.next(-1, 1, own->kind);
@@ -255,7 +255,7 @@ int main() {
             full.phrases[i].id = (uint16_t)(kCardPhraseId0 + i);
             full.phrases[i].len = 1;
             LaneHead& h = full.grounds[1 + i / cap::kLanes].lanes[i % cap::kLanes];
-            h.source = SRC_PHRASE;
+            setSource(h, SRC_PHRASE);
             h.phrase = full.phrases[i].id;
         }
         dealStarter(full, s.card, 0, true);
@@ -265,11 +265,11 @@ int main() {
             const LaneHead &h = g.lanes[l], &own = full.grounds[0].lanes[l];
             const Phrase* ph = phraseAt(pj, id);
             if (*kStarterLanes[s.lane0 + l].when) {   // (its own windows: its own steps, room or none)
-                CHECK(h.source == SRC_STEPS && !memcmp(&stepAt(pj.grounds[0], l, 0), &stepAt(full.grounds[0], l, 0), sizeof(StepCore) * h.len), "%s: lane %d holds its phrase's steps", name, l + 1);
+                CHECK(heardFrom(h) == SRC_STEPS && !memcmp(&stepAt(pj.grounds[0], l, 0), &stepAt(full.grounds[0], l, 0), sizeof(StepCore) * h.len), "%s: lane %d holds its phrase's steps", name, l + 1);
                 continue;
             }
-            CHECK(h.source == SRC_PHRASE && h.phrase == id && ph && h.len == ph->len, "%s: lane %d plays phrase %d", name, l + 1, id);
-            bool same = ph && own.source == SRC_STEPS && own.len == ph->len;
+            CHECK(heardFrom(h) == SRC_PHRASE && h.phrase == id && ph && h.len == ph->len, "%s: lane %d plays phrase %d", name, l + 1, id);
+            bool same = ph && heardFrom(own) == SRC_STEPS && own.len == ph->len;
             for (int i = 0; same && i < ph->len; ++i) {   // (the lane's step is the phrase's, on the position the phrase names)
                 StepCore st = stepAt(full.grounds[0], l, i);
                 setPhraseNotch(st, stepNotch(full, full.grounds[0], l, st));

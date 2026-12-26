@@ -36,7 +36,7 @@ struct Player : Rig {
         seq->setSampleRate(48000);
         pj->key = kA;
         pj->scale = kMinor;
-        for (int l = 0; l < kLanes; ++l) { LaneHead& h = pj->grounds[0].lanes[l]; h.source = SRC_STEPS; h.len = 16; for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(stepAt(pj->grounds[0], l, i), false); }
+        for (int l = 0; l < kLanes; ++l) { LaneHead& h = pj->grounds[0].lanes[l]; setSource(h, SRC_STEPS); h.len = 16; for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(stepAt(pj->grounds[0], l, i), false); }
         makeSound(pj->sounds[kLane], sampler ? core::unit::Sampler : core::unit::Prism, engines::paramsOf);
         LaneHead& h = head();
         h.pitch = (uint8_t)f;
@@ -230,7 +230,7 @@ void testRest() {
     r.key(Key::Rec); r.go(2500);
     // a lane that follows it goes on, and so does the rest of a held note, whatever comes meanwhile
     LaneHead& f = r.pj->grounds[0].lanes[3];
-    f.source = SRC_FOLLOW; f.follow = kLane;
+    setSource(f, SRC_FOLLOW); f.follow = kLane;
     r.go(2100); r.play({1}); r.go(1700);
     ok(count(3, -1) >= 3 && count(kLane, 67) == 0, "a lane that follows it plays on: " + std::to_string(count(3, -1)));
     r.key(Key::Stop); r.go(100); r.ear.clear();

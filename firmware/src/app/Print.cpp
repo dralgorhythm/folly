@@ -72,7 +72,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
     LaneHead& h = g.lanes[lane];
     if (own) h.home = was.home;   // (its own notes stay where they were written)
     else homeLane(pj, g, lane);
-    const Follow grid = was.source == SRC_FOLLOW ? Follow::Free : gridOf(lensOf(pj, h, lane));
+    const Follow grid = heardFrom(was) == SRC_FOLLOW ? Follow::Free : gridOf(lensOf(pj, h, lane));
     for (int j = 0; j < cap::kMaxSteps; ++j) {
         StepCore& s = stepAt(g, lane, j);
         if (!stepOn(s)) continue;
@@ -83,7 +83,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         } else if (lens::written(marks[j])) setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
         else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
     }
-    h.source = SRC_STEPS;   // frozen to steps
+    setSource(h, SRC_STEPS);   // frozen to steps
     setStepRate(h, PR_NORMAL);   // (as they were heard)
     setRide(h, 0);   // (the order it rode is in the steps now)
     h.len = (uint8_t)p.len;
@@ -112,7 +112,7 @@ void keepBegins(Ground& out) {
 
 int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintPlan& p) {
     const LaneHead& h = was.lanes[lane];
-    const Phrase* const ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
+    const Phrase* const ph = heardFrom(h) == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
     for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // (a phrase holds no locks: the lane's own steps are not heard)
     int lost = applyPrint(pj, out, lane, p, was.locks, was.nLocks, &was);
     out.lanes[lane].energy = ER_OFF;

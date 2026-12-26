@@ -49,7 +49,7 @@ static void phrasesAndChords() {
         p.kind = (uint8_t)roleDesc((uint8_t)roles[l]).phraseKind;
         p.len = (uint8_t)(16 - 2 * l);
         LaneHead& h = pj.grounds[0].lanes[l];
-        h.source = SRC_PHRASE;
+        setSource(h, SRC_PHRASE);
         h.phrase = p.id;
         h.len = p.len;
     }
@@ -270,10 +270,10 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     // a rate card picks a lane whose steps the sequencer reads, never one a world plays
     fresh();
-    pj.grounds[0].lanes[9].source = SRC_WORLD; pj.grounds[0].lanes[9].combine = COMB_WORLD;   // the quietest lane is a world's
+    pj.grounds[0].lanes[9].over = 1; pj.grounds[0].lanes[9].combine = COMB_WORLD;   // the quietest lane is a world's
     ok(t.land(pj, id("D03"), ctx()) && t.rate[8] == 1 && !t.rate[9], "Espresso: the quietest lane is a world's, so it doubles the next quietest that has steps");
     t.lift(pj, CardSlot::When, ctx());
-    for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].source = SRC_WORLD; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
+    for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].over = 1; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
     before = pj;
     ok(!t.land(pj, id("D03"), ctx()) && same() && !t.any(), "every lane a world's: Espresso is refused");
     pj.grounds[0].lanes[4].combine = COMB_BOTH;
@@ -281,7 +281,7 @@ int main() {
     t.lift(pj, CardSlot::When, ctx());
     // a card with two moves on one role lands both on one lane: Chop It Up's chop and its BITS
     fresh();
-    pj.grounds[0].lanes[3].source = SRC_WORLD; pj.grounds[0].lanes[3].combine = COMB_WORLD;   // the busiest lane is a world's
+    pj.grounds[0].lanes[3].over = 1; pj.grounds[0].lanes[3].combine = COMB_WORLD;   // the busiest lane is a world's
     hits[6] = 5;
     before = pj;
     ok(t.land(pj, id("M13"), ctx()) && t.repeat[6] == 4 && colour(6, engines::colour::BITS) != before.sounds[6].colour[engines::colour::BITS] &&
@@ -319,7 +319,7 @@ int main() {
     ok(t.land(pj, id("M14"), ctx()) && t.rate[3] == 1, "Stutter down on the busiest lane (3)");
     for (uint32_t s2 = 1; s2 <= 5; ++s2) t.step(pj, s2, ctx());
     hits[3] = 2; hits[5] = 9;   // the busiest lane has changed since
-    for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].source = SRC_WORLD; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
+    for (int l = 0; l < cap::kLanes; ++l) { pj.grounds[0].lanes[l].over = 1; pj.grounds[0].lanes[l].combine = COMB_WORLD; }
     const Project held = pj;
     ok(!t.land(pj, id("D03"), ctx()) && !memcmp(&pj, &held, sizeof pj) && t.idAt(CardSlot::When) == id("M14") && t.rate[3] == 1 && !t.rate[5] &&
        t.slot(CardSlot::When).steps == 5, "Espresso refused over Stutter: Stutter stays on lane 3 with its LIFE as it was");

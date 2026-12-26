@@ -620,7 +620,7 @@ class Temp {
         uint8_t bits = (uint8_t)(1u << s);
         for (int l = s + 1; l < cap::kWorldSlots; ++l) {
             const uint8_t li = g.worlds[l].hear;
-            if (li < cap::kLanes && g.lanes[li].source == SRC_WORLD && g.lanes[li].world == s && mark(l)) bits |= (uint8_t)(1u << l);
+            if (li < cap::kLanes && heardFrom(g.lanes[li]) == SRC_WORLD && g.lanes[li].world == s && mark(l)) bits |= (uint8_t)(1u << l);
         }
         __atomic_thread_fence(__ATOMIC_SEQ_CST);   // (the home knobs before the bits)
         log_.worlds = (uint8_t)(log_.worlds | bits);
