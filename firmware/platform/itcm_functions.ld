@@ -50,7 +50,7 @@
 *(.text._ZN3app6fxDescERKNS_3v107ProjectE)
 *(.text._ZN3app7Harmony7chordAtEm)
 *(.text._ZN3app7Harmony8followOfERKNS_3v108LaneHeadEh.isra.0)
-*(.text._ZN3app7HitRing4keepEimiiiiiib)
+*(.text._ZN3app7HitRing4keepEimiiiiiibi)
 *(.text._ZN3app8fxMaskOfERKNS_3v107ProjectEm)
 *(.text._ZN3app9Sequencer10lineSampleEy)
 *(.text._ZN3app9Sequencer11pushLeaningERKNS0_2EvEy)

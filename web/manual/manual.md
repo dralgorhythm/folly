@@ -825,7 +825,7 @@ Folly writes in these places and nowhere else:
 
 Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
 
-Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
+Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key. A tune in the song's key keeps a sharp or flat outside it, and a tune from another key is fitted to the song's.
 
 A MIDI file of chords brings its chords too. Pick it on {{key:SOURCE}}, and the screen lists them. Press {{key:OK}} and they become this Ground's chords.
 

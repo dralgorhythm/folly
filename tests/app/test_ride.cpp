@@ -66,7 +66,7 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
         ph = Phrase{};
         ph.id = 7;
         ph.len = (uint8_t)len;
-        for (int i = 0; i < len; ++i) ph.steps[i] = stepAt(g, 0, i);
+        for (int i = 0; i < len; ++i) { ph.steps[i] = stepAt(g, 0, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }   // (the number each step held, as a position: a phrase's step has no lane's marks)
         g.lanes[0].source = SRC_PHRASE;
         g.lanes[0].phrase = 7;
         setPhraseRate(g.lanes[0], phraseRateOf);
@@ -117,7 +117,7 @@ Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool on
         ph = Phrase{};
         ph.id = 7;
         ph.len = 32;
-        for (int i = 0; i < 32; ++i) ph.steps[i] = stepAt(g, 0, i);
+        for (int i = 0; i < 32; ++i) { ph.steps[i] = stepAt(g, 0, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }
         g.lanes[0].source = SRC_PHRASE;
         g.lanes[0].phrase = 7;
     }
@@ -249,7 +249,7 @@ void lateKey() {
             ph = Phrase{};
             ph.id = 7;
             ph.len = 32;
-            for (int i = 0; i < 32; ++i) ph.steps[i] = stepAt(g, kPad, i);
+            for (int i = 0; i < 32; ++i) { ph.steps[i] = stepAt(g, kPad, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }
             h.source = SRC_PHRASE;
             h.phrase = 7;
         }

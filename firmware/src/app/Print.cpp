@@ -30,7 +30,7 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
         const int pos = ((endPos - (int)(end - at)) % window + window) % window;   // its place in the Ground
         ring.eachAt(lane, ring.source(lane, at), [&](const RingHit& h) {           // (a lane a card repeats: what it repeats there)
             if (pos >= out.len) { ++out.cut; return; }
-            const uint8_t src = ringGround(h) == ground ? h.step : kNoStep;
+            const uint8_t src = ringGround(h) == ground ? ringStep(h) : kNoStep;
             if (stepOn(out.steps[pos])) {   // two in one step: the lane's own before a World's or a leader's, then the harder one
                 out.merged += ringMicro(h) != out.steps[pos].micro;   // (on the same tick they were one hit to the ear)
                 const bool own = src != kNoStep, had = out.src[pos] != kNoStep;
@@ -77,8 +77,8 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         StepCore& s = stepAt(g, lane, j);
         if (!stepOn(s)) continue;
         if (p.positions >> j & 1) {
-            const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, j));
-            setStepNote(s, sp.note);
+            const lens::Spelt sp = lens::atNotch(phraseNotch(s), grid, laneHome(h), tagAt(g, j));
+            setStepNote(s, lens::held8(sp.note + phraseAbove(s)));   // (and the semitone a Phrase's note had beside it, as setStepNotch writes one)
             setStepMarks(s, sp.marks);
         } else if (lens::written(marks[j])) setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
         else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
@@ -160,13 +160,16 @@ int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bo
     for (int i = 0; i < out.len; ++i) {
         StepCore& s = out.steps[i];
         s = stepAt(g, lane, i);
-        setPhraseNotch(s, clampi(stepNotch(pj, g, lane, s), lim::kNote.lo, lim::kNote.hi));   // (a phrase's note is a position, as the lane counted it, and has no marks)
+        int first = 0;
+        const int n = findLocks(g, stepPos(lane, i), &first);
+        bool single = !g.lanes[lane].arp.mode;   // (a chord or an arpeggio is the harmony at its position: no semitone beside it)
+        for (int k = first; k < first + n; ++k) single = single && !(g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value);
+        const NotchBeside at = stepBeside(pj, g, lane, s, single);   // (a phrase's note is a position, as the lane counted it, and the semitone it was beside it)
+        setPhraseNotch(s, clampi(at.notch, lim::kNote.lo, lim::kNote.hi), at.above);
         const bool on = stepPlays(g, lane, i, false);
         setStepOn(s, on);
         if (!on) continue;
         ++hits;
-        int first = 0;
-        const int n = findLocks(g, stepPos(lane, i), &first);
         lost += n;
         for (int k = first; k < first + n; ++k) chords += g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value == 1;   // (what PRINT writes for a chord phrase)
     }

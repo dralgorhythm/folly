@@ -11,12 +11,14 @@
 
 namespace app {
 
-// A kept hit as a step that plays it again, on its nearest step. Its note is the ring's still: a position where ringPosition says so, and of a
-// step's own note the marks are missing (applyPrint and the sequencer's replay put both right, each from what it has).
+// A kept hit as a step that plays it again, on its nearest step. Its note is the ring's still: a position where ringPosition says so (as a Phrase's
+// step holds one, the semitone beside it too: app/Model.h phraseNotch), and of a step's own note the marks are missing (applyPrint and the
+// sequencer's replay put both right, each from what it has).
 inline StepCore playedStep(const RingHit& h) {
     StepCore s{};
+    if (ringPosition(h)) setPhraseNotch(s, h.note, ringAbove(h));
+    else setStepNote(s, h.note);
     setStepOn(s, true);
-    setStepNote(s, h.note);
     s.vel = ringVel(h);
     s.gate = h.gate;
     s.prob = 100;                                 // it played: chance is frozen
