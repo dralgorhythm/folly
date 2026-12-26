@@ -50,8 +50,8 @@ DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
 STARTER_TWICE = 37000      # and its tune twice: the bar where it begins again has the last one's tails under it, and was RUSH HOUR's dearest
 STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect added: over about 70 the load control rests most of what a player adds (#1456)
-# What a song may take instead, and why. KITE SEASON: cards K12 and K16 played it with twelve effects on top and no block was late. Its movers may go by another
-# lane's hits, which is most of its last point (#2069); with the load control on and twelve effects none of 37,000 blocks is late. All three have LAMP, CREASE or
+# What a song may take instead, and why. KITE SEASON: cards K12 and K16 played it with twelve effects on top and no block was late. Most of its last point is
+# the movers' own code, since one may go by another lane's hits (#2069); with the load control on and twelve effects none of 37,000 blocks is late. All three have LAMP, CREASE or
 # SINGER in their kit (#1612) and leave 17 to 32% of every block with the sound made ahead (`room: ahead`), where one dear block borrows from the next.
 # RUSH HOUR's is one block in eight bars, where its four-bar tune begins again. With twelve effects on top (`--slots 4 --control --ahead`) none is late and the load control rests nothing.
 STARTER_MORE = {"KITE SEASON": 80, "RUSH HOUR": 88, "LEMON SODA": 73}
