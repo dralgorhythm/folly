@@ -354,6 +354,8 @@ Hold {{key:SHIFT}} and press {{key:SOURCE}}: the lane keys are now a keyboard fo
 - {{key:LANE UP}} and {{key:LANE DOWN}} choose the lane.
 - While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. A step can't hold every note: a semitone outside the scale is heard, and the screen says it was not written.
 
+To keep both hands for the knobs, press {{key:PRINT}}: now each key you tap lights its note, and it plays by itself. One alone is struck every half bar; two or more take turns. Tap a lit key to put it out, or {{key:PRINT}} again, on any page, for all of them. A key blinks when the semitone over it is lit. {{key:STOP}} and another lane put them out too. Lit notes are never written, and {{key:MUTE}} silences them with their lane. To keep a phrase or a World as steps with {{key:PRINT}}, turn KEYS off first.
+
 Press {{key:SHIFT}} + {{key:SOURCE}} again, or {{key:HOME}}, and the lane keys are lanes again.
 
 ## engines | The engines

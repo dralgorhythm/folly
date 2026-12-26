@@ -87,6 +87,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const StepMode& stepMode() const { return stepMode_; }
     bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds; }   // KEYS: the lane keys play the lane, and no held key has them
     int keyNote(int i) const;     // the note lane key `i` plays there, -1: none
+    bool keysLatch() const { return keys_.latch; }
+    int litLane() const { return keys_.lit.n ? keys_.lit.lane : -1; }   // the lane whose lit notes play, -1: none
+    uint16_t keysLit(bool other = false) const;   // the lane keys whose notes are lit, in the row's octave now; `other`: the notes the nine dots would give (held: would not)
     int keysOctave() const { return keys_.octave[ps.sel]; }
     uint16_t keysDown() const { return keys_.down; }
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
@@ -695,12 +698,18 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
     uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
+    uint16_t keysUp_ = 0;                // ... that are up, and the sequencer has not been told yet
+    void keysEnds();
     PlayKeys keys_;
     bool keysHere() const { return keys_.on && !ps.lockOn && PanelState::modeHasKeys(ps.mode); }
     void keysKey();                // nine dots + the tuning fork
     void keysEnd();
     void keysPress(int i);
     void keysRest();
+    int keyOver(int i) const;      // semitones from the key note, of a key that has a note
+    void latchKey();
+    void lightsOut();
+    void lightKey(int note);
     void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)

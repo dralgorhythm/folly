@@ -22,6 +22,10 @@
     X(PressPlayFirst, "PRESS PLAY FIRST")                   \
     X(KeysOn, "KEYS PLAY LANE #")                           \
     X(KeysOff, "KEYS OFF")                                  \
+    X(LitOn, "LIT NOTES: TAP KEYS")                         \
+    X(LitOff, "LIT NOTES OUT")                              \
+    X(LitFull, "EIGHT LIT AT MOST")                         \
+    X(LitNotKept, "REC SKIPS LIT NOTES")                    \
     X(LaneStart, "START OF THE LANE")                       \
     X(LaneEnd, "END OF THE LANE")                           \
     X(LaneEndsAt, "LANE ENDS AT #")                         \

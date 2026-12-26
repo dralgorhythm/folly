@@ -22,6 +22,7 @@ The device's messages say what happened; this page says how. Every page key open
 | + | SHIFT + | STEP | the bar after |
 | dot | press | anywhere | PRINT: what the lane played becomes its steps |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
+| dot | press | anywhere | KEYS on: lit notes. A lane key lights its note and it plays by itself, one alone every half bar, more in turns; a lit key puts its note out. Again, on any page: all out |
 | dot | press | DECK SONG | KEEP THAT: what every lane just played becomes the next empty Ground, with a slot after the picked one |
 | dot | hold | anywhere | + lane keys: PRINT those lanes |
 | dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar |

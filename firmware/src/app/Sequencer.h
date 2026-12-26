@@ -7,6 +7,7 @@
 
 #include "app/EventQueue.h"
 #include "app/Harmony.h"
+#include "app/PlayKeys.h"
 #include "app/HitRing.h"
 #include "app/LockShelf.h"
 #include "app/Landings.h"
@@ -181,6 +182,9 @@ class Sequencer {
     // clock's next step); an outside clock sets the time.
     int bpm() const { return tempoHeard(pj_, tp_, groundBpm_); }
     int swing() const { return tp_.clockExt ? 0 : swingOf(pj_, groundSwing_); }
+
+    // A lane key's note, or a lit one, waits for its end (tests/play/test_long_play.cpp: none may, once the hands are off)
+    bool handHolds() const { for (int i = 0; i < q_.count(); ++i) if (!q_.at(i).fx && q_.at(i).token) return true; return false; }
 
    private:
     uint32_t (*cyc_)() = nullptr;
@@ -457,6 +461,17 @@ class Sequencer {
     void keyLength(KeyHeld& k, uint64_t end);
     void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key, bool exact = false);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
+    void heldEnds(uint32_t mine, uint64_t end);
+    int strike(const LiveHit& h, uint64_t at, uint32_t token);
+    static constexpr uint32_t kLitToken = 1u + cap::kLanes;   // (a lane key's are 1 to kLanes)
+    Lit lit_;                     // KEYS' lit notes (app/PlayKeys.h)
+    uint8_t litTurn_ = 0;         // the one struck last
+    uint8_t litVel_ = 0;
+    bool litSoon_ = false;        // the one that sounded went out: the next comes with the next eighth
+    uint64_t litAt_ = 0;          // ... and when
+    void light(const LiveHit& h, uint64_t at);
+    void litStrike(uint64_t at);
+    void litTurns(uint64_t end, bool stepped);
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }
