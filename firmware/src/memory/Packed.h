@@ -12,7 +12,7 @@ namespace memory {
 
 constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (firmware/CMakeLists.txt)
 
-// Call once, after mpuConfigure() and before sdramHeapEnable(): the start of the heap is its scratch memory. Nothing before it may read a text or a packed table, or call
+// Call once, after mpuConfigure() and before sdramHeapEnable(): ITCM is its scratch memory until the code comes there. Nothing before it may read a text or a packed table, or call
 // a function that runs from ITCM (tools/pack_image.py --check).
 void unpack();
 
