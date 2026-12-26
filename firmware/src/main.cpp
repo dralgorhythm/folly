@@ -216,11 +216,21 @@ static void cardStartedAgain() {
     ui->cardNews(app::Toast::None);
 }
 
+// What of the player's own samples is not in the list, or not in a folder of its own (`told`: how many of those were said already): each once, after the rest.
+static void samplesLeftOut(int told) {
+    const int more = samples->foldersInMore();
+    for (const app::ToastMsg& m : {app::ToastMsg{app::Toast::SamplesIgnored, board::card.samplesIgnored()}, {app::Toast::FoldersIgnored, board::card.foldersIgnored()},
+                                   {app::Toast::FoldersInMore, more == told ? 0 : more}})
+        if (m.a > 0) ui->toasts().then(m, true);
+}
+
 // ... and what it has that the list has not goes into it, once nothing plays or is being read or taken: that takes a start's time, on a full card some 0.1 s
 static void newSamples() {
     if (!gNewSamples || transport.playing || rendering || recording() || board::card.reading()) return;
     gNewSamples = false;
+    const int more = samples->foldersInMore();
     if (const int n = board::card.indexNew(*samples)) ui->say(app::Toast::SamplesAdded, n);
+    samplesLeftOut(more);
 }
 
 void device::workKept() {
@@ -427,10 +437,7 @@ int main() {
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
-    // what of the player's own samples is not in the list, or not in a folder of its own: each once, after the rest
-    for (const app::ToastMsg& m : {app::ToastMsg{app::Toast::SamplesIgnored, board::card.samplesIgnored()}, {app::Toast::FoldersIgnored, board::card.foldersIgnored()},
-                                   {app::Toast::FoldersInMore, samples->foldersInMore()}})
-        if (m.a > 0) ui->toasts().then(m, true);
+    samplesLeftOut(0);
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)

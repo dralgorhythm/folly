@@ -5938,7 +5938,7 @@ static void testExportScreen() {
     ok(!r.ui->exporting() && has(r.toast(), "EXPORT FAILED"), "and a failed one says so: " + r.toast());
     r.sv.exportResult = EXPORT_RUNNING; r.sv.exportMissing = 2;
     r.key(Key::Ok); r.sv.exportResult = EXPORT_DONE; r.ui->tick();
-    ok(has(r.toast(), "SAMPLES MISSING: 2"), "samples that did not load are told: " + r.toast());
+    ok(has(r.toast(), "SAVED, 2 WAVS MISSING"), "samples that did not load are told: " + r.toast());
     r.sv.exportMissing = 0;
     r.sv.exportResult = EXPORT_RUNNING;
     r.turn(6, 2); r.tp.playing = 1; r.key(Key::Ok);

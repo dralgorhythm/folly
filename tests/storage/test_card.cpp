@@ -2639,7 +2639,9 @@ static void testStrangersSamples() {
         CHECK(!strcmp(lib->cats[lib->items[late].cat], "SNARES") && lib->items[late].role == (int)Role::Snare && !strcmp(lib->cats[lib->items[two].cat], "NIGHT"));
         for (const int i : {one, two, late}) CHECK(board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok);
     }
+    CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1);   // (counted afresh)
     CHECK(board::card.indexNew(*lib) == 0);
+    CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1);
 
     // switched on with no card, then one put in: its samples are listed, sorted as at a start
     pin(false);

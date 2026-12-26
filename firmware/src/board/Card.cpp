@@ -454,6 +454,7 @@ int Card::indexNew(SampleLib& lib) {
     if (!mounted() || !paths_) return 0;
     if (lib.count == firstCardSample_) return indexSamples(lib);   // the first card since power-on
     const int had = lib.count;
+    samplesIgnored_ = foldersIgnored_ = 0;
     readFolders(lib, "Sample/", true);
     return lib.count - had;
 }
@@ -1073,7 +1074,7 @@ bool Card::exportOpen(const char* folder, const char* name) {
     return false;
 }
 
-const char* Card::exportedTo(bool folder) const {
+const char* Card::exportedTo(bool folder) {
     if (char* slash = folder && gExportPath[0] ? strchr(gExportPath + sizeof("Export/") - 1, '/') : nullptr) *slash = 0;
     return gExportPath;
 }

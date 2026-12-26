@@ -283,6 +283,7 @@
     X(WaitingForSound, "WAITING FOR SOUND")                 \
     X(Recording, "RECORDING")                               \
     X(TakeClipped, "TAKE CLIPPED")                          \
+    X(ExportMissing, "SAVED, # WAVS MISSING")               \
     X(SongSaved, "SONG SAVED TO @")                         \
     X(StemsSaved, "STEMS SAVED TO @")                       \
     X(MidiSaved, "MIDI SAVED TO @")                         \

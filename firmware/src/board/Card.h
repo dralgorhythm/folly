@@ -164,7 +164,7 @@ class Card {
     // A file too long for memory, written as it is made (audio/SongExport.h): a new file, never one that is there. A WAV's header is put right at the end, by exportRewrite.
     // Closing reads all of it back. False: the file is taken away if the card still takes writes. Otherwise part of it stays, for a computer to delete.
     bool exportOpen(const char* folder, const char* name);
-    const char* exportedTo(bool folder) const;   // the last export's file, or the folder of its files
+    const char* exportedTo(bool folder);   // the last export's file, or the folder of its files (from then on too)
     bool exportWrite(const void* data, size_t n);
     bool exportRewrite(uint32_t at, const void* data, size_t n);
     bool exportClose(bool keep);
