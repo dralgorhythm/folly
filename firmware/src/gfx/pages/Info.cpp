@@ -118,10 +118,10 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
 // with the one before, and past the last boat is the NEXT berth. Playing, a firefly goes along the deck and the boat that sounds is lit warm: the only warm
 // light here is a chord that sounds. Over eight bars the view goes with you. Under it, the shelf: what each lane key writes.
 constexpr uint32_t kSounding = 0xf2d488, kWarm = 0xffe9a8, kNightSky = 0x10112c, kNightSea = 0x0a0b20, kNightInk = 0x0b0d28, kThread = 0x7fd0c8;
-constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x30264a, kRim = 0x6a5a86, kPaper = 0x8c86b8, kHome = 0xdcd8f0, kMast = 0x3a3050;
+constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x54443a, kRim = 0x8c7660, kPaleWood = 0xbfa888, kPaleRim = 0xe6d6b8, kPaper = 0x8c86b8, kHome = 0xdcd8f0, kMast = 0x3a3050;
 // The jetty's figures: windows of its sheet (tools/art/jetty.py), in art pixels. With no sheet on the card each is drawn plain, so the page still reads.
-constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9}, kHullEnd{138, 4, 8, 14}, kFlag{150, 4, 8, 7}, kLogs{160, 14, 40, 4};
-constexpr int kA = art::kPx, kDeck = 318, kHullY = 351, kHullH = (kHullEnd.h - 1) * kA;   // (a hull's last row is the water under it)
+constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9}, kRaftLeft{138, 4, 4, 9}, kRaftRight{144, 4, 4, 9}, kFlag{150, 4, 8, 7}, kFloat{160, 4, 5, 7}, kWake{170, 4, 40, 2};
+constexpr int kA = art::kPx, kDeck = 318, kHullY = 351, kDeckRows = kRaftLeft.h, kHullH = 13 * kA;   // (a raft: its deck, and the logs it rides on under that)
 
 static void drawYou(Canvas& cv, const Backdrop* cast, int cx, int feet) {   // (docs/PEOPLE.md: a drop, mustard under a teal scarf, turned away; the night takes its colour down)
     if (cast) { cv.figure(art::snap(cx) - kYouFig.w * kA / 2, feet - 28 * kA, kYouFig.w, kYouFig.h, *cast, kYouFig.x, kYouFig.y, 0, 0); return; }
@@ -142,22 +142,32 @@ static void drawLantern(Canvas& cv, const Backdrop* cast, int x, int y, bool sli
     if (lit) cv.fill(x0 + (f.w - 3) / 2 * kA, y0 + 6 * kA, 3 * kA, 3 * kA, mix(kWhite, kWarm, 166));
 }
 
-// A boat is a little raft, from xa to xb (on the art grid): a deck plank with a pale rim, a lashing near each end, a row of round log ends under it
-// and the water dark under those. The deck is left plain: the chord's name is the brightest thing on it. A short one keeps less of each end.
-static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t body, uint32_t rim, bool lash) {
+// A boat is a little raft of driftwood, from xa to xb (on the art grid): long logs lashed side by side are its deck, not of a length, so its ends
+// are uneven; it rides on round logs laid across, a rope over the side at each, and the water shows them broken. The deck's middle is left plain:
+// the chord's name is the brightest thing on it. A short raft rides on one log and has no rope.
+static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t body, uint32_t rim, bool wide) {
     const int w = xb - xa;
     if (!cast) { cv.fill(xa, kHullY, w, kHullH, body, 255, 6); return; }
-    const int e = clampi(w / (2 * kA), 1, kHullEnd.w), x0 = xa + e * kA, mid = w - 2 * e * kA;
-    cv.figure(xa, kHullY, e, kHullEnd.h, *cast, kHullEnd.x, kHullEnd.y, body, rim);
-    cv.figure(xb - e * kA, kHullY, e, kHullEnd.h, *cast, kHullEnd.x, kHullEnd.y, body, rim, Canvas::kMirror);
+    const uint32_t shade = mix(body, 0, 128);
+    const int e = clampi(w / (2 * kA), 1, kRaftLeft.w), x0 = xa + e * kA, mid = w - 2 * e * kA;
+    // the logs under it first: one near each end and, under a long raft, one in the middle
+    const int floats[] = {wide ? xa + 3 * kA : art::snap(xa + w / 2) - 2 * kA, xb - 8 * kA, art::snap(xa + w / 2) - 2 * kA};
+    for (int k = 0; k < (wide ? w >= 60 * kA ? 3 : 2 : 1); ++k) cv.figure(floats[k], kHullY + kDeckRows * kA - kA, kFloat.w, kFloat.h, *cast, kFloat.x, kFloat.y, body, rim);   // count-ok: its ends, its middle
+    for (int x = xa + kA; x < xb - kA; x += kWake.w * kA)   // itself in the water under it, broken, and the water pale where it parts at each end
+        cv.figure(x, kHullY + 13 * kA, (xb - kA - x) / kA < kWake.w ? (xb - kA - x) / kA : kWake.w, kWake.h, *cast, kWake.x, kWake.y, mix(body, 0x12143a, 110), 0);
+    cv.fill(xa - 3 * kA, kHullY + 9 * kA, 3 * kA, kA, 0x4a4a8c);
+    cv.fill(xb, kHullY + 9 * kA, 3 * kA, kA, 0x4a4a8c);
+    cv.figure(xa, kHullY, e, kRaftLeft.h, *cast, kRaftLeft.x, kRaftLeft.y, body, rim);
+    cv.figure(xb - e * kA, kHullY, e, kRaftRight.h, *cast, kRaftRight.x + kRaftRight.w - e, kRaftRight.y, body, rim);
     if (mid <= 0) return;
     cv.fill(x0, kHullY, mid, kA, rim);
-    constexpr int kDeckRows = 9;   // art rows of a raft's deck, its rim among them: its underside and the logs come below
-    for (int r = 1; r < kDeckRows; r += 3) cv.fill(x0, kHullY + r * kA, mid, (r + 3 < kDeckRows ? 3 : kDeckRows - r) * kA, body);   // (in bands: its ends are part of it, so this middle alone is not the box its name must fit in)
-    cv.fill(x0, kHullY + kDeckRows * kA, mid, kA, mix(body, 0, 128));
-    for (int x = x0; x < x0 + mid; x += kLogs.w * kA)   // the log ends under the deck, as many as fit
-        cv.figure(x, kHullY + 10 * kA, (x0 + mid - x) / kA < kLogs.w ? (x0 + mid - x) / kA : kLogs.w, kLogs.h, *cast, kLogs.x, kLogs.y, body, rim);
-    if (lash) for (int x : {xa + 3 * kA, xb - 4 * kA}) cv.fill(x, kHullY, kA, 10 * kA, 0xb8b2cc);   // a rope round the deck near each end, where a short raft has no room for it
+    for (int r = 1; r < kDeckRows - 1; r += 3) cv.fill(x0, kHullY + r * kA, mid, (r + 3 < kDeckRows - 1 ? 3 : kDeckRows - 1 - r) * kA, body);   // (in bands: its ends are part of it, so this middle alone is not the box its name must fit in)
+    cv.fill(x0, kHullY + (kDeckRows - 1) * kA, mid, kA, shade);
+    if (!wide) return;
+    for (int k = 0; k < 2; ++k) {   // count-ok: its two ends: where the top log meets the next, a little way in; and the rope over the side
+        cv.fill(k ? xb - (e + 5) * kA : x0, kHullY + 2 * kA, 5 * kA, kA, shade);
+        cv.fill(floats[k] + 2 * kA, kHullY, kA, kDeckRows * kA, 0xb8b2cc);
+    }
 }
 
 static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -289,10 +299,10 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const bool other = on && (tp.chordDegree != c.degree || ((tp.chordFlags & kChordBorrow) != 0) != c.borrow);
         const bool last = cur == len && i == len - 1;   // (from the NEXT berth the knobs turn the last boat: its rim says so)
         const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
-        // its rope, from its own pile to its stern: the pile is where its line is, so a boat that comes early strains at it
-        art::dots(cv, art::snap(xOf(c.at)) + kA, kDeck + 4 * kA, c.push < 0 ? xa : xa + kA, kHullY, kA, c.push ? 0xb8b2cc : kWoodLit, c.push ? 255 : 150);
-        drawHull(cv, cast, xa, xb, mine ? kCardStock : kHull, on ? kWarm : mine ? kWhite : last ? kCardStock : kRim, !slim);
-        if (c.borrow && mine) cv.fill(xa + 6 * kA, kHullY + 8 * kA, xb - xa - 12 * kA, kA, kAmber);
+        // its rope, from its own pile to its end at the water: the pile is where its line is, so a raft that comes early strains at it, the rope pale
+        { const int px = art::snap(xOf(c.at)) + kA, from = px < xa ? px : xa, to = px < xa ? xa : px; cv.fill(from, kHullY + 4 * kA, to - from > kA ? to - from : kA, kA, c.push ? 0xb8b2cc : kWoodLit); }
+        drawHull(cv, cast, xa, xb, mine ? kPaleWood : kHull, on ? kWarm : mine ? kPaleRim : last ? kCardStock : kRim, !slim);
+        if (c.borrow && mine) cv.fill(xa + 6 * kA, kHullY + 7 * kA, xb - xa - 12 * kA, kA, kAmber);
         Str<12> roman;
         Str<16> name;
         if (other) {
@@ -308,11 +318,11 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const auto fits = [&](const char* s, int more) { return Canvas::measure(F::kDisplay600_16, s) + more <= room; };
         Text ordinal;
         ordinal.num(i + 1);
-        const bool wide = fits(name.c_str(), 2 * (Canvas::measure(F::kMono400_16, ordinal.c_str()) + 5 * kA + 5));   // (room for its number beside its name)
+        const bool wide = fits(name.c_str(), 2 * (Canvas::measure(F::kMono400_16, ordinal.c_str()) + 8 * kA + 5));   // (room for its number beside its name)
         const char* const label = fits(name.c_str(), 20) ? name.c_str() : fits(roman.c_str(), 16) ? roman.c_str() : fits(bare, 10) ? bare : fits(digit.c_str(), 6) ? digit.c_str() : "";
         const bool whole = xa >= 0 && xb <= kWidth;   // (half off the view: its hull, and no words)
-        if (whole) cv.text(F::kDisplay600_16, (xa + xb) / 2, kHullY + 7, label, ink, Align::Center);
-        if (wide && whole) cv.text(F::kMono400_16, xa + 5 * kA + 2, kHullY + 7, ordinal.c_str(), mine ? kCardLine : kDim);
+        if (whole) cv.text(F::kDisplay600_16, (xa + xb) / 2, kHullY + 3, label, ink, Align::Center);
+        if (wide && whole) cv.text(F::kMono400_16, xa + 8 * kA + 2, kHullY + 3, ordinal.c_str(), mine ? kCardLine : kDim);
         // its mast and lanterns; the key's own note hangs paler
         const int mx = mastAt(i);
         int top = kHullY;
