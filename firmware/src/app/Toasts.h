@@ -252,7 +252,6 @@
     /* the board's test sessions (K cards) */            \
     X(RunDone, "@ DONE: POWER OFF")                         \
     X(RunPowerCycle, "@: POWER CYCLE NOW")                  \
-    X(RunTaps, "TAPS #/2: SEE SHEET")                       \
     X(RunByHand, "@ RUN #/#: PLAY")                         \
     X(RunHoldStop, "HOLD STOP TO END")                      \
     X(RunNamed, "RUN #/#: @")                               \
