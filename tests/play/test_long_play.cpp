@@ -803,6 +803,10 @@ struct Player {
         }
         ++reached["the card out while songs are left"];
     }
+    // A song as a slot has it, its Grounds at the length copyClean gives them. A stopped song is written as it is in memory, and there a Ground waits to fit itself while
+    // REC waits for PLAY (Ui::fitGround), so the two may be a bar apart and be the same song (#1955).
+    static void fitted(Project& pj) { for (int g = 0; g < kGrounds; ++g) fitBars(pj, g, barsToFit(pj, g)); }
+
     // What the panel calls the saved song of a slot is what the slot has, or SAVE writes over another without a word
     void atItsSlot() {
         const int slot = ui->loadedSlot();
@@ -815,6 +819,7 @@ struct Player {
         writeProject(now, mine, lib.get());
         MemSource a(mine.bytes), b(sv.card[slot]);
         if (!readProject(a, *exportRoom, now, lib.get()) || !readProject(b, *exportRoom, then, lib.get())) { fail("the song of slot " + std::to_string(slot + 1) + " cannot be read"); return; }
+        fitted(then);
         ++reached["a song held against its slot"];
         memcpy(now.name, then.name, sizeof now.name);   // (a card that refuses a save leaves the name it was to get: #1906)
         if (projectMark(now) != projectMark(then)) fail("the panel has it as the saved song of slot " + std::to_string(slot + 1) + ", and the slot has another");
@@ -869,6 +874,7 @@ struct Player {
         MemSource src(sv.card[s]);
         int missing = 0;
         if (!readProject(src, *exportRoom, then, lib.get(), &missing)) { fail("the song saved cannot be read"); return; }
+        fitted(then);
         if (takes && left) memcpy((void*)&now.moves, &then.moves, offsetof(Project, rowLoop) - offsetof(Project, moves));
         const std::string apart = playApart(now, then);
         ++reached[left ? "a song that left played" : "a saved song played"];
