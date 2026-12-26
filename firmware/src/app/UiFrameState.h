@@ -45,6 +45,7 @@ struct WaitingView {
     bool beat = false;                  // the first half of a beat: every waiting mark pulses with it
     bool song = false;                  // another song, or a Round dealt while one plays
     uint8_t round = 0;                  // ... which Round, 0: a song
+    const char* name = nullptr;         // ... and what it is called, null: this song's own row
     uint8_t beats = 0;                  // to the bar line, the one sounding with them: 4 to 1; 0 while nothing sounds
     uint8_t bars = 0;                   // to where the Ground queued, or the song that waits for this one's end, comes in; 0: the bar line
     bool atBar() const { return any(-1) || (song && !bars); }              // something comes in at the bar line

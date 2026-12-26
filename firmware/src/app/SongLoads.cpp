@@ -278,7 +278,7 @@ int SongLoads::stepsLeft() const {
 void SongLoads::loadBeside(int i, bool wire) {
     Project& next = *tp_.song.other;
     const auto waits = [&] {
-        p.say(next_.end ? Toast::SongAtEnd : Toast::SongNext, next.name);
+        p.queued();
         p.dirty();
     };
     if (next_.end && !next_.posted && next_.slot == i) {   // chosen again: the end is too far off, the bar line will do
@@ -438,7 +438,7 @@ bool SongLoads::turnsBack(const Undo::Tag& t, bool again) {
         tp_.rowNext = RowNext::Loop;
         tp_.rowNextAt = (uint8_t)kGrounds;
     }
-    p.say(Toast::SongNext, tp_.song.other->name);
+    p.queued();
     p.dirty();
     return true;
 }

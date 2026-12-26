@@ -7,6 +7,7 @@
 #include <map>
 #include <random>
 
+#include "gfx/fonts/Fonts.h"
 #include "ScreenStates.h"
 #include "TextFit.h"
 #include "gfx/scenes/Theatre.h"
@@ -202,6 +203,15 @@ int main(int argc, char** argv) {
         r.tp.chordSlot = 2; r.tp.chordDegree = 2;   // or the next boat's turn comes first
         r.ui->tick();
         must(r.ui->harmonyWaits() < 0, "nor once the next boat sounds", "");
+    }
+    {   // every message has room in the footer's row, over the lanes at its longest: two-digit numbers, a song's or a card's name
+        constexpr int kRow = 596 - 28;   // count-ok: the pill between its round ends (gfx/Screen.cpp drawToast)
+        for (int i = 1; i < app::kToasts; ++i) {
+            Str<96> t;
+            app::toastText(t, app::ToastMsg{(app::Toast)i, 88, 88, "WWWWWWWW WWWWWW"});
+            const int w = gfx::Canvas::measure(gfx::fonts::kDisplay600_16, t.c_str(), 5);
+            if (w > kRow) { ++fails; printf("FAIL message wider than the footer's row, by %d: %s\n", w - kRow, t.c_str()); }
+        }
     }
     printf("%d screens looked at, %d texts without room, in %d places\n", checks, fails, (int)seen.size());
     return fails ? 1 : 0;

@@ -61,7 +61,7 @@ void takerig::testRoundLive() {
         }
         const std::unique_ptr<Project> was(new Project(*r.pj));
         deal(r, 7);
-        ok(has(r.toast(), "ROUND 7 AT BAR") && r.tp.playing && !sameSong(*r.pj, *was), in + "it is dealt and the music plays on: " + r.toast());
+        ok(!has(r.toast(), "ROUND 7") && r.tp.playing && !sameSong(*r.pj, *was), in + "it is dealt and the music plays on: " + r.toast());
         ok(r.ui->waiting().song && r.ui->waiting().round == 7 && r.ui->waiting().atBar(), in + "NEXT has ROUND 7, for the bar line");
         r.to(30);
         ok(r.tp.pat == 0 && (int)r.tp.songPlaying == song, in + "the old one until the bar line");

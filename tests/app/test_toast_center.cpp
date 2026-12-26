@@ -189,8 +189,8 @@ static void tableTests() {
     Str<96> t;
     toastText(t, ToastMsg{Toast::LaneMuted, 3});
     ok(!strcmp(t.c_str(), "LANE 3 MUTED"), "a number in its place: " + std::string(t.c_str()));
-    toastText(t, ToastMsg{Toast::PatternNext, 2, 1});
-    ok(!strcmp(t.c_str(), "GROUND 2 AFTER 1"), "two numbers in order: " + std::string(t.c_str()));
+    toastText(t, ToastMsg{Toast::SlotIsGround, 2, 1});
+    ok(!strcmp(t.c_str(), "SLOT 2 GROUND 1"), "two numbers in order: " + std::string(t.c_str()));
     toastText(t, ToastMsg{Toast::ToLane, 4, 0, "KICK 909"});
     ok(!strcmp(t.c_str(), "KICK 909 > LANE 4"), "a name and a number: " + std::string(t.c_str()));
     toastText(t, ToastMsg{Toast::Name, 0, 0, nullptr});

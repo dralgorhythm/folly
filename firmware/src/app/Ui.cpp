@@ -205,6 +205,7 @@ WaitingView Ui::waiting() const {
     w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
     const bool deals = tp_.rowNext == RowNext::Song;   // (the row itself was changed: a Round, or UNDO of one)
     w.song = deals || songs_.coming();
+    if (songs_.coming()) w.name = tp_.song.other->name;
     if (deals && !songs_.coming()) w.round = (uint8_t)rowMode_.round();
     const int at = tp_.shownStep < 0 ? 0 : tp_.shownStep;
     if (tp_.shownStep >= 0) w.beats = (uint8_t)(cap::kStepsPerBar / cap::kStepsPerBeat - at % cap::kStepsPerBar / cap::kStepsPerBeat);
@@ -873,7 +874,7 @@ void Ui::selectPattern(int p) {
         tp_.sinceNext = 0;
         undo_.posts();
         if (tp_.nextPat < 0) say(Toast::StayingOn, tp_.pat + 1);
-        else say(Toast::PatternNext, p + 1, tp_.pat + 1);
+        else queued();
 
     } else {
         if (p == tp_.pat) say(Toast::StayingOn, p + 1);   // (the first, and the last)
@@ -1263,7 +1264,8 @@ void Ui::handKey(int slot) {
     cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
     dirty();
     if (grid == core::LandGrid::Step) say(lift ? Toast::NameLiftsNow : Toast::NameNow, d->name);
-    else say(lift ? Toast::NameLiftsAtBar : Toast::NameAtBar, d->name);
+    else if (lift) queued();
+    else say(Toast::NameAtBar, d->name);   // (which card: NEXT has only its slot's colour)
 }
 
 void Ui::setDeckFace(int f) {
@@ -1332,7 +1334,8 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     const bool now = grid == core::LandGrid::Step;
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
-    say(rec ? (now ? Toast::NameWrittenNow : Toast::NameWrittenAtBar) : now ? Toast::NameNow : Toast::NameAtBar, name.c_str());
+    if (now) say(rec ? Toast::NameWrittenNow : Toast::NameNow, name.c_str());
+    else queued();
 }
 
 // HARMONY, stopped: a chord that is written is heard. Every lane that plays chords and is not muted sounds its BASE in it, and the first whose
@@ -1533,7 +1536,7 @@ void Ui::muteLane(int l, bool now) {
     const bool will = muted != pending;   // what the lane is once what waits has landed
     if (!pending) say(muted ? Toast::LaneStaysMuted : Toast::LaneStaysOn, l + 1);
     else if (grid == core::LandGrid::Step) say(will ? Toast::LaneMuted : Toast::LaneOn, l + 1);
-    else say(will ? Toast::LaneMutesAtBar : Toast::LaneBackAtBar, l + 1);
+    else queued();
 
 }
 
@@ -1564,8 +1567,9 @@ void Ui::onlyLane(int l, bool now) {
         return;
     }
     const bool bar = tp_.playing && !now;
-    if (back) say(bar ? Toast::OthersAtBar : Toast::OthersBack);
-    else say(bar ? Toast::AloneAtBar : Toast::Alone, l + 1);
+    if (bar) queued();
+    else if (back) say(Toast::OthersBack);
+    else say(Toast::Alone, l + 1);
     dirty();
 }
 
