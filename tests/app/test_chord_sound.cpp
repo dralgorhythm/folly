@@ -19,6 +19,7 @@
 #include "app/SampleLib.h"
 #include "app/Theory.h"
 #include "audio/Instrument.h"
+#include "engines/Fm.h"
 #include "engines/Registry.h"
 
 using namespace app;
