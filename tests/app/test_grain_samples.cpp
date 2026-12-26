@@ -155,6 +155,18 @@ static void testPresets() {
     PresetRecord l = grainPreset(1001, "Long", longest.c_str());
     encodePresetFile(l, b);
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && got.sample == longest, "the longest name fits");
+    {   // a player's own files: an accent in the card's code page, and a path longer than the place for it, kept by its end
+        const char* const accent = "Caf\x82/Cr\x8Ame.wav";
+        const std::string pack = "My downloaded pack of field recordings/Night at the lake/", one = pack + "Take 1.wav", two = pack + "Take 2.wav";
+        const CardLib own({accent, one.c_str(), two.c_str()});
+        for (const char* key : {accent, one.c_str(), two.c_str()}) {
+            PresetRecord k = grainPreset(1002, "Mine", "");
+            own.lib->keyWithin(own.at(key), k.sample, sizeof k.sample);
+            encodePresetFile(k, b);
+            ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && own.at(key) >= 0 && own.lib->find(got.sample) == own.at(key), std::string("a kept sound finds ") + key);
+        }
+        encodePresetFile(l, b);
+    }
     b[kPresetOffValues + 2 * grain::kParams + 3] = 0x07;
     presetWr32(b + kPresetSize - 4, presetCrc(b, kPresetSize - 4));
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Field, "a name with a control character is refused");

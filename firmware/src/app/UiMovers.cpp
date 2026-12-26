@@ -83,7 +83,7 @@ void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
     moversMode_.targetName(m.target, what);
     what.ch(' ');
     moversMode_.depthText(m, what);
-    if (t.n + what.n > kToastNameMax) t = what; else t.add(what.c_str());   // (how far is what the hand is turning: what moves it gives way)
+    if (t.n + what.n >= kSampleNameLen) t = what; else t.add(what.c_str());   // (how far is what the hand is turning: what moves it gives way)
     say(Toast::MoverAimed, t.c_str());
 }
 

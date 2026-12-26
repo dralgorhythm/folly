@@ -1071,6 +1071,33 @@ static void testDotOnTheBar() {
     }
 }
 
+// Load B, UNDO, load C before the bar has turned back: C comes, and UNDO of it brings B, wherever in the bar C was asked for. The look UNDO takes when the
+// hands have rested may be going on as C lands (#2021).
+static void testLoadOverUndo() {
+    int turns = 0, asB = 0;
+    for (int wait = 0; wait < 4000; wait += 25) {
+        Rig r;
+        r.pj->rowLen = r.made->rowLen = 0;   // (none has an end: C comes on the next line)
+        strcpy(r.made->name, "SONG B");
+        ok(r.sv.saveSlot(3, *r.made), "(B is on the card)");
+        strcpy(r.made->name, "SONG C");
+        ok(r.sv.saveSlot(4, *r.made), "(and C)");
+        r.ui->refreshCard();
+        const auto lands = [&](const char* name) { for (int b = 0; b < 8000 && strcmp(r.pj->name, name); ++b) r.block(); for (int b = 0; b < 200; ++b) r.block(); };
+        r.play(); r.to(5);
+        r.load(3); lands("SONG B");
+        r.to(17);
+        tapKey(r, Key::SongK);
+        for (int b = 0; b < wait; ++b) r.block();
+        if (strcmp(r.pj->name, "SONG B")) break;   // (the line came first: the old song is back)
+        r.load(4); lands("SONG C");
+        ++turns;
+        tapKey(r, Key::SongK); lands("SONG B");
+        asB += !strcmp(r.pj->name, "SONG B") && r.ui->undoing().undos() == 1;
+    }
+    ok(turns > 100 && asB == turns, "a song asked for over an UNDO that waits goes back to the one that played: " + std::to_string(asB) + " of " + std::to_string(turns));
+}
+
 // UNDO on the bar line has the old song at the level it had, and in no slot if its own was deleted meanwhile. One of the firmware's own goes by its name.
 static void testUndoOnTheBar() {
     Rig r;
@@ -1671,7 +1698,7 @@ static void testWrittenTape(bool playing) {
         const auto had = r.sv.card[7];
         bring(r, playing, 3);
         const std::string words = saidIn(r, 6000);
-        ok(has(words, "NO EMPTY SLOT") && has(words, "NOT KEPT") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
+        ok(has(words, "NO EMPTY SLOT: RIGHT S BRINGS BACK") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
         turnBack(r, playing, false);
         ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO still has it" + how);
     }
@@ -2088,6 +2115,7 @@ int main() {
     testStopOnTheWay();
     for (const uint8_t state : {REC_ARMED, REC_TAKING, REC_DONE}) for (const bool waited : {false, true}) testTakeIsOpen(state, waited);
     testUndoOnTheBar();
+    testLoadOverUndo();
     testDotOnTheBar();
     testRedoToASlot(false);
     testRedoToASlot(true);
