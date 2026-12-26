@@ -12,8 +12,6 @@ static void setUp(USART_TypeDef* port, GPIO_TypeDef* gpio, uint32_t pin, uint32_
     to.Speed = GPIO_SPEED_FREQ_LOW;
     to.Alternate = function;
     HAL_GPIO_Init(gpio, &to);
-    HAL_NVIC_SetPriority(interrupt, 2, 0);
-    HAL_NVIC_EnableIRQ(interrupt);
 
     constexpr uint32_t kBaud = 31250;
     port->CR1 = 0;   // off, whatever the bootloader did with it: the rest can only be set then
@@ -23,6 +21,8 @@ static void setUp(USART_TypeDef* port, GPIO_TypeDef* gpio, uint32_t pin, uint32_
     port->BRR = (HAL_RCC_GetPCLK2Freq() + kBaud / 2) / kBaud;
     port->CR1 = fifo | USART_CR1_TE | USART_CR1_RE;   // 8 bits, no parity
     port->CR1 = fifo | USART_CR1_TE | USART_CR1_RE | USART_CR1_UE;
+    HAL_NVIC_SetPriority(interrupt, 2, 0);
+    HAL_NVIC_EnableIRQ(interrupt);
 }
 
 void setUpPorts() {

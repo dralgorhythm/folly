@@ -30,11 +30,11 @@ static void take(uint8_t b) {
 
 // One byte an interrupt: at 31250 baud at most ~3100 a second, which is nothing.
 extern "C" void USART1_IRQHandler() {
-    const uint32_t is = USART1->ISR;
+    const uint32_t is = USART1->ISR, faults = is & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE);
+    USART1->ICR = faults;   // (the same bits.) Before the read: that brings up the next byte, with faults of its own
     if (is & USART_ISR_RXNE_RXFNE) take((uint8_t)USART1->RDR);
-    if (is & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE)) {
+    if (faults) {
         ++stats.errors;
-        USART1->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
         parser.reset();   // a corrupted byte may sit in the middle of a message
     }
 }
