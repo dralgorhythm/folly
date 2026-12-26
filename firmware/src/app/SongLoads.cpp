@@ -163,8 +163,14 @@ void SongLoads::foundAgain() {
     }
     memcpy(pj_.name, was, sizeof(was));
 }
+void SongLoads::aside(bool on) {
+    aside_ = on;
+    if (on || p.onItsTape()) return;
+    onTape();
+    undo_.settled();
+}
 void SongLoads::onTape() {
-    if (p.onItsTape()) return;
+    if (aside_ || p.onItsTape()) return;   // (aside: clean() would write over the song)
     Beside& b = undo_.beside;
     if (lost_.row != kNoSlot && b.mark == lost_.mark) {
         b.slot = lost_.row;

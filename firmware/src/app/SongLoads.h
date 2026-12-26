@@ -57,6 +57,8 @@ class SongLoads {
     void begins() { began_ = true; }   // the device started with the song in memory
     void knowsTape();   // ... which has to be known by then, while the card's room is free
     void onTape();   // the song in memory is back: if its slot has gone since, or never got it, it is of none
+    // The song in memory lies in the card's room while the show plays (true), and is back (false). What the card did meanwhile is looked at then.
+    void aside(bool on);
     void leftEnds(bool now);   // the song on its way to the card has got there, or not. `now`: not later
 
    private:
@@ -94,6 +96,7 @@ class SongLoads {
     bool takesSlot(Project& song);
     void promised(const Project& song);
     void foundAgain();
+    bool aside_ = false;
     void otherLeft();   // it has landed: the one before it is in the second project, and stays there until
     void otherGoes();   // ... the next pass, or that has another use
     SongNeed needs(const Project& next, int ground, bool row) const;
