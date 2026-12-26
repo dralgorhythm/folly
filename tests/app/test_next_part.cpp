@@ -34,7 +34,7 @@ bool same(const Ground& a, const Ground& b) { return !memcmp((const void*)&a, (c
 // The hits lane `l` surely plays in a bar on average, at the Ground's own ENERGY; a phrase's too. A world's are not counted.
 double hits(const Project& pj, const Ground& g, int l) {
     const LaneHead& h = g.lanes[l];
-    if (h.source == SRC_FOLLOW || pj.sounds[l].engine == core::kNoUnit) return 0;
+    if (h.source == SRC_FOLLOW || (h.source == SRC_WORLD && h.combine == COMB_WORLD) || pj.sounds[l].engine == core::kNoUnit) return 0;
     const Phrase* ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
     if (h.source == SRC_PHRASE && !ph) return 0;
     int n = 0;

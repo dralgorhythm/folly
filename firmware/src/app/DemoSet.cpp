@@ -214,6 +214,11 @@ void demoGround(const Project& pj, Ground& g, int which) {
     tom.pitch = (uint8_t)Follow::Key;
     tom.root = 57;    // A3
     tom.range = 3;
+    // what the World lanes play when a player takes them out of it: soft, and quiet under the World that plays them now
+    steps(pj, g, D_RIDE, "o...o...o..oo...");
+    steps(pj, g, D_PERC, "..o...o.o...o...");
+    steps(pj, g, D_TOM, "..........o..o..");
+    steps(pj, g, D_BELL, "......o.....o...");
     tune(pj, g, which);
     if (which == G_TIGHT) {   // tight: no drift on the machine half, and the kick drives the pump
         const int duck = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth}, core::unit::Drum);

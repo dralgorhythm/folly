@@ -66,7 +66,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
-                       this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then)
+                       this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then). `hits` are
+                       needed beside a world: they wait under it, and play when a player takes the lane out
         aboard         "A" or "B": the lane plays its steps, or its phrase's, in the order of that slot's world, one that has an order (Switchyard)
     parts              optional, at most 2: the Grounds after the first when the Starter starts a song. The first is home, the next the lift (a
                        chorus, a drop), the last the break. Kit, key, tempo, worlds, levels and mutes are the song's. Each part has its `energy`,
@@ -510,8 +511,8 @@ def check_lane(lt, ln, bars, slots, fw, errs):
                         " (it has %s)" % ", ".join(built["channels"]) if built else ""))
     if ln.get("combine", "world") not in COMBINE:
         errs.append("%s: combine is one of %s" % (lt, ", ".join(COMBINE)))
-    if (not built or ln.get("combine", "world") != "world") and not hits.strip("."):
-        errs.append("%s: needs hits (%s)" % (lt, "its steps until %s lands" % name if not built else "COMBINE uses them"))
+    if not hits.strip("."):
+        errs.append("%s: needs hits: what it plays when it comes out of %s" % (lt, name))
 
 
 def check_way(lt, ln, n, errs):
@@ -668,8 +669,6 @@ def lane_row(b, kit, i, ln, notes, fw):
     ch = channel_of(built, ln.get("channel")) if on_world else 0
     comb = COMBINE[ln.get("combine", "world")] if on_world else "COMB_WORLD"
     hits = ln.get("hits", "")
-    if on_world and comb == "COMB_WORLD":
-        hits = ""   # the world plays it alone: no steps
     rate = SPEED.index(ln.get("speed", "normal"))
     if "euclid" in ln:      # a lane no world plays keeps its way of playing where a world's slot, channel and COMBINE go (app/Starters.h)
         src, (slot, ch) = "SRC_EUCLID", ln["euclid"]
