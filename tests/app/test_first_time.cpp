@@ -497,7 +497,7 @@ void emptyGroundSaysSo() {
     for (int g = 1; g < kGrounds; ++g) makeGround(r.pj->grounds[g]);   // (its first part alone)
     press(r, Key::Play);
     press(r, Key::Right);
-    ok(r.ui->waiting().bars && r.tp.nextPat == 1 && toast(r).empty(), "the right arrow while it plays: " + toast(r));
+    ok(r.ui->waiting().ground == 1 && r.tp.nextPat == 1 && toast(r).empty(), "the right arrow while it plays: " + toast(r));
     lands();
     ok(has(toast(r), "GROUND 2 IS EMPTY, YOUR MUSIC IS IN 1"), "as the music stops: " + toast(r));
     wait(r, 20000);

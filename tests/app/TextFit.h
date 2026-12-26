@@ -42,6 +42,24 @@ struct TextFit {
         return w;
     }
 
+    struct Mark { std::string text; Box at; int alpha; uint16_t c; };   // a text, or (with none) a fill or an outline
+    static std::vector<Mark> marks(const Canvas& cv, int top, int bottom) {   // all that starts between two lines of the glass, in the order it is drawn
+        std::vector<Mark> m;
+        for (size_t pos = 0; pos < cv.len_;) {
+            const Canvas::Cmd& c = *reinterpret_cast<const Canvas::Cmd*>(cv.arena_ + pos);
+            pos += c.size;
+            const bool text = c.op == Canvas::Op::Text;
+            if (c.op == Canvas::Op::Fill || c.op == Canvas::Op::Fills)
+                for (int i = 0; i < Canvas::fillsIn(c); ++i) {
+                    const Canvas::Fill f = Canvas::fillAt(c, i);
+                    if (f.y >= top && f.y < bottom) m.push_back({"", {f.x, f.y, f.x + f.w, f.y + f.h}, f.alpha, f.c});
+                }
+            if ((!text && c.op != Canvas::Op::Stroke) || c.y < top || c.y >= bottom) continue;
+            m.push_back({text ? reinterpret_cast<const char*>(Canvas::payloadOf(c)) : "", {c.x, c.y, c.x + c.w, c.y + c.h}, c.alpha, c.c});
+        }
+        return m;
+    }
+
     static int above(const Canvas& cv) {   // how many texts start above the clip they are drawn in: a line the page wrote and the glass never shows
         int n = 0, top = 0;
         for (size_t pos = 0; pos < cv.len_;) {

@@ -79,7 +79,6 @@ struct LedView {
     uint8_t energy = 1;                      // the Energy level playing (EnergyLevel)
     uint8_t fillHold = 0;                    // FILL's key as the sequencer has it (FillHold)
     bool rec = false;                        // REC on: held or latched
-    int bar = 0, bars = 1;                   // the bar of the Ground sounding now, of how many
     uint32_t landedAtMs = 0;                 // when a change of the player's last landed (Transport::landedAtMs), 0: none yet
     WaitingView wait;                        // ... and what still waits
     int nextPat = -1;                        // the Ground queued, -1 none

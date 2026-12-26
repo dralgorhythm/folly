@@ -77,6 +77,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool recOn() const { return recHeld_ || recLatched_; }   // REC: held, or tapped on
     bool recKeeps() const override { return tp_.playing && (recOn() || tp_.draft.on || takeHas()); }
     bool stepRecording() const { return recOn() && tp_.playing && !songOn(); }   // the lane keys write steps (L9)
+    bool recWritesHere() const;   // ... on this page they do: not where they are steps, cards or places, or only pick a lane
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }

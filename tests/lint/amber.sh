@@ -3,12 +3,12 @@
 # these files alone may draw with it, so many lines each. Fails on another use, and on amber written as a number.
 # A new one here is a new thing that waits: add to its count, and say what it is.
 cd "$(dirname "$0")/../.."
-allowed="firmware/src/gfx/Screen.cpp 12
+allowed="firmware/src/gfx/Screen.cpp 13
 firmware/src/gfx/pages/Page.h 2
 firmware/src/gfx/pages/Browse.cpp 2
 firmware/src/gfx/pages/Play.cpp 1
 firmware/src/gfx/pages/Row.cpp 1"
-# Screen.cpp: NEXT and its tokens, the fuse, PLAY that waits for a clock, a knob's value on its way, TEMP's mark where a knob goes home to. Page.h: its name, the mark
+# Screen.cpp: NEXT and its tokens, REC that waits for PLAY, the fuse, PLAY that waits for a clock, a knob's value on its way, TEMP's mark where a knob goes home to. Page.h: its name, the mark
 # round what waits. Browse: a sound on trial. Play: the M of a mute that will flip. Row: the change that comes next.
 now=$(grep -rcw 'kAmber' firmware/src --include='*.cpp' --include='*.h' | grep -v ':0$' | grep -v 'scenes/Wharf.cpp' | tr ':' ' ' | sort)   # (Wharf's is a lantern's own)
 bad=0

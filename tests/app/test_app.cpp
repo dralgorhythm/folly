@@ -3500,7 +3500,7 @@ static void testFx() {
         ok(r.tp.pat == 3, "CC69 = 3, stopped: P4 at once");
         r.key(Key::Play);
         ctl(midi::Ctl::Ground, 6, 0);
-        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && r.ui->waiting().bars && r.toast().empty(), "playing: P7 queued for the end of P4: " + r.toast());
+        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && r.ui->waiting().groundBars == (r.pj->grounds[3].bars > 1 ? r.pj->grounds[3].bars : 0) && r.ui->waiting().ground == 6 && r.toast().empty(), "playing: P7 queued for the end of P4: " + r.toast());
         r.key(Key::Stop);
         ctl(midi::Ctl::Punch, 0, 20);
         ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
@@ -7216,19 +7216,19 @@ static void testFrameShowsGestures() {
     {
         Rig r;
         r.home();
-        ok(!frame(r).wait.any(-1) && !frame(r).wait.shows(-1), "stopped, nothing waits, and the footer has no NEXT");
+        ok(!frame(r).wait.any(), "stopped, nothing waits, and the footer has no NEXT");
         r.pj->hand[0] = cardId("D01");
         r.key(Key::Play);
         r.seq->process(4800, 0);
         r.ui->keyDown(Key::Mute); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Mute);
         ok(frame(r).wait.mutes == 1u << 2, "a mute asked for while playing waits, on its lane");
-        ok(frame(r).wait.shows(-1) && frame(r).wait.atBar() && frame(r).wait.beats == 4 && !frame(r).wait.bars, "NEXT has it, four beats from the bar line");
+        ok(frame(r).wait.any() && frame(r).wait.atBar() && frame(r).wait.beats == 4 && !frame(r).wait.groundBars, "NEXT has it, four beats from the bar line");
         r.tp.shownStep = 13;
         ok(frame(r).wait.beats == 1, "and one in the last beat");
         r.tp.nextPat = 1;
-        ok(frame(r).wait.bars == r.pj->grounds[r.tp.pat].bars, "a Ground queued in bar 1 waits for every bar of the one playing");
+        ok(frame(r).wait.ground == 1 && frame(r).wait.groundBars == (r.pj->grounds[r.tp.pat].bars > 1 ? r.pj->grounds[r.tp.pat].bars : 0), "a Ground queued in bar 1 waits for every bar of the one playing");
         r.tp.shownStep = (int16_t)((r.pj->grounds[r.tp.pat].bars - 1) * cap::kStepsPerBar);
-        ok(frame(r).wait.bars == 1, "and one in its last bar");
+        ok(!frame(r).wait.groundBars && frame(r).wait.atBar(), "and in its last bar for the bar line");
         r.tp.nextPat = -1;
         r.tp.shownStep = 0;
         r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
@@ -7237,15 +7237,15 @@ static void testFrameShowsGestures() {
         for (int i = 0; i < 400 && r.tp.gstep < cap::kStepsPerBar; ++i) r.seq->process(480, 0);
         r.seq->process(480, 0);
         const UiFrameState f = frame(r);
-        ok(!f.wait.any(-1) && r.pj->sounds[2].mute && r.tp.cards.idAt((CardSlot)slot) == cardId("D01"), "the bar line lands them, and nothing waits");
+        ok(!f.wait.any() && r.pj->sounds[2].mute && r.tp.cards.idAt((CardSlot)slot) == cardId("D01"), "the bar line lands them, and nothing waits");
         r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
         ok(frame(r).wait.lifts == 1u << slot, "its key again: it waits to lift");
         landingsGone(r.tp);
-        ok(!frame(r).wait.any(-1), "another song in memory drops it, and its mark");
+        ok(!frame(r).wait.any(), "another song in memory drops it, and its mark");
         r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
-        ok(frame(r).wait.any(-1), "asked for again");
+        ok(frame(r).wait.any(), "asked for again");
         r.key(Key::Stop);
-        ok(!frame(r).wait.any(-1), "STOP: nothing waits any more");
+        ok(!frame(r).wait.any(), "STOP: nothing waits any more");
     }
     {
         Rig r;

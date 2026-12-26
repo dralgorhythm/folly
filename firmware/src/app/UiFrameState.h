@@ -46,12 +46,14 @@ struct WaitingView {
     bool song = false;                  // another song, or a Round dealt while one plays
     uint8_t round = 0;                  // ... which Round, 0: a song
     const char* name = nullptr;         // ... and what it is called, null: this song's own row
+    int8_t ground = -1;                 // the Ground queued, -1: none
     uint8_t beats = 0;                  // to the bar line, the one sounding with them: 4 to 1; 0 while nothing sounds
-    uint8_t bars = 0;                   // to where the Ground queued, or the song that waits for this one's end, comes in; 0: the bar line
-    bool atBar() const { return any(-1) || (song && !bars); }              // something comes in at the bar line
-    bool shows(int8_t nextPat) const { return any(nextPat) || song; }      // the footer's NEXT is there
-    bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0 || nextPat >= 0; }
-    static_assert(kTableSlots == 3, "any() asks every slot");   // count-ok: When, What, Where
+    uint8_t songBars = 0, groundBars = 0;   // to where the song, and the Ground, come in; 0: at the bar line
+    // Something comes in at the bar line. What a song that comes there takes with it never lands, so it is not here at all (Ui::waiting).
+    bool atBar() const { return other() || (song && !songBars) || (ground >= 0 && !groundBars); }
+    bool any() const { return song || ground >= 0 || other(); }      // the footer's NEXT is there
+    bool other() const { return mutes || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0; }
+    static_assert(kTableSlots == 3, "other() asks every slot");   // count-ok: When, What, Where
 };
 
 constexpr int kShiftMapParts = 3;   // it is drawn and taken away in thirds, left to right
