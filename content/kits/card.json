@@ -81,7 +81,7 @@
        {"role": "perc", "sample": "SHED FOLEY/Tent Rain.wav", "level": -95, "colour": {"LOUD": 28, "DRIFT": 250}},
        {"role": "perc", "sample": "BARN BREAK/Brush Shuffle 88.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 30}, "colour": {"DELAY": 100, "LOUD": 18, "DRIFT": 250}, "level": 13}]},
     {"name": "CONCRETE ROOM", "group": "CLUB", "starter": "S02", "about": "techno: a rumbling kick in a bare hall, one stab, a piano with bolts in its strings, a ride that never stops",
-     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 50, "TONE": 2600, "LOW CUT": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 5000, "LOW CUT": 250}, "COMP": {"DUCK REL": 170}, "PUNCH": {"MODEL": "FILTER", "RESO": 45}},
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 50, "TONE": 2600, "LOW CUT": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 5000, "LOW CUT": 250}, "COMP": {"DUCK REL": 170}, "PUNCH": {"MODEL": "FILTER", "RESO": 12}},
      "mix": [{"wave": "SINE", "to": "FILTER", "depth": 300, "every": "8 BARS"}, {"from": "LANE 1", "to": "WIDTH", "depth": -400, "every": "1/4"}],
      "sounds": [
        {"role": "kick", "preset": 420, "level": -133, "colour": {"LOUD": 9, "DRIFT": 150}},

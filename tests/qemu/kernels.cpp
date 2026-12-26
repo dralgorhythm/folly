@@ -1029,7 +1029,8 @@ void mixBlock() {
 }
 // stress.movers: the same mix with the most movers there can be (W100): four at work on every lane, a sweep of the filter, of the reverb send, a pan and a vibrato
 // each, over effects and voices as they are. The governor hears what they cost through the load.
-void mixPrepareWith(bool movers) {
+// stress.mix.movers: the mix's own four instead, on the dearest it has: the filter, and the three bands of the EQ, which are flat without them.
+void mixPrepareWith(bool movers, bool gold = false) {
     delete mixed;
     stressScene();
     app::makeStressProject(cardPj);   // (the card rows below make it again)
@@ -1041,6 +1042,11 @@ void mixPrepareWith(bool movers) {
                 m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
                 m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
             }
+    for (int i = 0; i < cap::kMovers; ++i) {
+        constexpr uint8_t kTo[cap::kMovers] = {app::MIX_FILTER, app::MIX_LOW, app::MIX_MID, app::MIX_HIGH};
+        cardPj.mixMovers[i] = gold ? app::moverOn(app::moverWave((audio::Wave)i), kTo[i], 700) : app::Mover{};
+        cardPj.mixMovers[i].rate = (int16_t)(core::kTicksPerBar >> i);
+    }
     mixed = dryInstrument();
     mixed->init(44100.0, cardPj, mixTp, stressLib);
     cardPj.fx.comp[0] = 1;
@@ -1636,6 +1642,7 @@ const Kernel kKernels[] = {
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
+    {"stress.mix.movers", [] { mixPrepareWith(false, true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
     {"stress.rest", restPrepare, stressLateBlock, kStressRuns},   // (stress.step.late's instrument)

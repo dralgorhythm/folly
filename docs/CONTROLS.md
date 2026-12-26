@@ -22,6 +22,8 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | WHOLE MIX | FILTER | any | FILTER · RESO · — · — | DRIVE · BITS · RATE · — |
 | MOD | MOVERS | any | TO FILTER · TO PITCH · TO PAN · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
 | MOD | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · *FADE* · START |
+| WHOLE MIX | MOVERS | any | TO FILTER · TO WIDTH · TO HIGH · TO REVERB | RATE · RATE · FOLLOW · FOLLOW |
+| WHOLE MIX | ONE MOVER | any | TO · DEPTH · RATE · SOURCE | SKEW · PHASE · *FADE* · *START* |
 | FX | EMPTY | any | EFFECT · *MODEL* · *PRESET* · PLACE | — · — · — · — |
 | FX | DELAY | any | TIME · FEEDBACK · TONE · — | MOD · AGE · LOW CUT · WET |
 | FX | ROOM | any | SIZE · DECAY · DAMP · PRE-DLY | EARLY · — · LOW CUT · WET |

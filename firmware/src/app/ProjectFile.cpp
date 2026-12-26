@@ -1153,7 +1153,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                     if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
-            } else if (t == kTagFx) { getFx(s, scratch.fx); getMovers(s, scratch.mixMovers, kSoundsNow); }
+            } else if (t == kTagFx) { getFx(s, scratch.fx); s.u8(0); getMovers(s, scratch.mixMovers, kSoundsNow); }   // (over kTodays)
             else if (t == kTagGround) getGround(s, scratch);
             else if (t == kTagSlices) getSlices(s, scratch);
             else if (t == kTagLoops) getLoops(s, scratch);
