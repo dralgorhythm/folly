@@ -2438,7 +2438,7 @@ int Ui::keyOver(int i) const { return PlayKeys::step(pj_.scale, i) + 12 * keysOc
 int Ui::keyNote(int i) const { return PlayKeys::step(pj_.scale, i) < 0 ? -1 : PlayKeys::tonic(lane(), sound().role, pj_.key, pj_.scale) + keyOver(i); }
 int Ui::keyHeard(int i) const {
     const int note = keyNote(i);
-    return note < 0 || lensOf(pj_, lane(), ps.sel) != Follow::InKey ? note : stepPitch(pj_, pattern(), ps.sel, {{lens::held8(note - lane().root), 0}, 0});
+    return note < 0 || lensOf(pj_, lane(), ps.sel) != Follow::InKey ? note : pj_.key + lens::pulled(note - pj_.key, pj_.scale);
 }
 
 void Ui::keysKey() {

@@ -170,7 +170,7 @@ A lantern drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {
 While the song plays, the house goes along with it, and a knob turns the note you just heard. The first step you touch stops the house where it is; the music plays on. {{key:SHIFT}} with {{key:STEP}} goes back to the music.
 
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. A step you hit plays every time from then on, whatever chance or Energy it had. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
+While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. A step you hit plays once, every time, from then on, whatever chance, Energy or roll it had. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
 
 On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write.
 
@@ -353,7 +353,7 @@ Hold {{key:SHIFT}} and press {{key:SOURCE}}: the lane keys are now a keyboard fo
 - 9 and 10 go an octave down and up. Each lane keeps its own.
 - {{key:LANE UP}} and {{key:LANE DOWN}} choose the lane.
 - While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. Every note is kept as you heard it, and plays whatever the step's chance, Energy or chord was before.
-- The lane's {{knob:SOURCE/PITCH}} has a say in what a key plays. On `IN KEY` a semitone outside the scale goes to the nearest note in it, on `TO CHORD` to the nearest note of the chord. On `OWN NOTES`, `FOLLOWS KEY` and `FOLLOWS CHORD` it sounds as you press it, and on the last two it moves with the key or the chords from then on.
+- The lane's {{knob:SOURCE/PITCH}} has a say in what a key plays. On `IN KEY` a semitone outside the scale goes to the nearest note in it, on `TO CHORD` to the nearest note of the chord. On `OWN NOTES`, `FOLLOWS KEY` and `FOLLOWS CHORD` it sounds as you press it, and on the last two it moves with the key or the chords from then on. A MIDI keyboard always sounds as you press it: a note that `IN KEY` or `TO CHORD` would have moved is kept where it is, and stays there when the scale or the chords change.
 
 To keep both hands for the knobs, press {{key:PRINT}}: now each key you tap lights its note, and it plays by itself, following the key or the chords as the lane does. One alone is struck every half bar; two or more take turns. Tap a lit key to put it out, or {{key:PRINT}} again, on any page, for all of them. A key blinks when the semitone over it is lit. {{key:STOP}} and another lane put them out too. Lit notes are never written, and {{key:MUTE}} silences them with their lane. To keep a phrase or a World as steps with {{key:PRINT}}, turn KEYS off first.
 

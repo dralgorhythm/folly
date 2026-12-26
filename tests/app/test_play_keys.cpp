@@ -368,6 +368,35 @@ void testHands() {
     ok(r.ui->lockOpen(), "a step's lock"); r.keys(); ok(!r.ui->lockOpen() && r.ui->keysOn(), "is closed by KEYS");
 }
 
+// A chord changes on the bar line: a note a little before it is the new chord's, heard, kept and played again
+void testEarly() {
+    const auto chords = [](Player& r, int second) {
+        r.head().len = 32; r.pj->grounds[0].bars = 2; r.pj->bpm = 120;
+        Progression& p = r.pj->grounds[0].prog; p.length = 2;
+        p.slots[0] = p.slots[1] = {}; p.slots[1].degree = (uint8_t)second;
+    };
+    for (Follow f : {Follow::ToChord, Follow::Chord}) {
+        std::string at[2];
+        for (int early : {0, 1}) {   // a written step, on the line and two ticks before it
+            Player r(f); chords(r, 2);   // A minor, C
+            setStepNotch(*r.pj, r.pj->grounds[0], kLane, 16, 0);
+            StepCore& s = stepAt(r.pj->grounds[0], kLane, 16); setStepOn(s, true); s.vel = 100; s.micro = (int8_t)(early ? -2 : 0);
+            r.key(Key::Play); r.go(3500); at[early] = r.heard();
+        }
+        ok(!at[0].empty() && at[0] == at[1], "a step nudged before the bar line plays the new chord's note: " + at[0] + "and " + at[1]);
+        for (int ms : {1960, 2010}) for (int k : {1, 2, 5, 7}) {
+            Player r(f); chords(r, 2);
+            r.keys(); r.key(Key::Rec); r.key(Key::Play); r.go(ms); r.ear.clear();
+            r.play({k}); r.go(200); const std::string heard = r.heard(); r.key(Key::Rec);
+            const StepCore s = stepAt(r.pj->grounds[0], kLane, 16);
+            r.go(1000); r.ear.clear(); r.go(4000); const std::string again = r.heard();   // (a whole turn of the two bars)
+            const std::string who = std::to_string(ms) + " ms, key " + std::to_string(k) + ": " + heard + "then " + again;
+            ok(stepOn(s) && !heard.empty() && heard == again, "early or late, it plays back as heard: " + who);
+            if (f == Follow::ToChord) ok(!(stepMarks(s) & lens::kKept), "and still follows: " + who);
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -376,6 +405,7 @@ int main() {
     testRest();
     testLit();
     testHands();
+    testEarly();
     printf("play_keys: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

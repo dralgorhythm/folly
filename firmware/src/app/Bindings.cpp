@@ -44,7 +44,8 @@ constexpr bool fldMatches(Fld f) {
     }
 
 // ---- the rows' own words, for a value a number does not say
-static LaneNote noteAt(const BindCtx& x, int v) { return noteAt(x.pj, x.g, x.lane, x.st, v); }
+// what a knob that shows position v shows: the step's own note where it is on that position (it may have something above it), or the one a turn would write
+static LaneNote noteAt(const BindCtx& x, int v) { return v == x.ex.note && lens::written(stepMarks(x.st)) ? ownNote(x.g, x.lane, x.st) : knobNote(x.pj, x.g, x.lane, v); }
 static void showNote(const BindCtx& x, int v, Cell& c) { noteWords(x.pj, x.g, x.lane, noteAt(x, v), v, c); }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(gateLen(v) / (double)kGatePerStep, gateLen(v) < kGateWhole ? 2 : 0); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }

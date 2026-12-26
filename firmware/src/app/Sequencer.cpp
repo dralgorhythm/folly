@@ -281,23 +281,33 @@ DBOY_COLD void Sequencer::heldEnds(uint32_t mine, uint64_t end) {
     q_.reorder();
 }
 
-// Where the notes of lane li are counted from: its home, or where it stands now while it holds none
-DBOY_COLD uint8_t Sequencer::homeFor(int li) { return noteHome(pj_, ground(), li); }
-
 DBOY_COLD __attribute__((noinline)) Sequencer::Reading Sequencer::reading(int li, uint8_t home, const HeardChord& c) {
     Reading r{laneLens(pj_, head(li), li), c.lens()};
     r.lane.home = home;
     return r;
 }
 
-DBOY_COLD lens::Spelt Sequencer::spelt(int li, int pitch, uint8_t home, const HeardChord& c) {
-    const Reading r = reading(li, home, c);
-    return lens::spell(pitch, r.lane, laneRoot(li), pj_.key, false, &r.chord);
+DBOY_COLD void Sequencer::spelt(LaneNote& n, int li, int pitch, const HeardChord& c) {
+    const Reading r = reading(li, noteHome(pj_, ground(), li), c);
+    n.home = r.lane.home;
+    n.sp = lens::spell(pitch, r.lane, laneRoot(li), pj_.key, false, &r.chord);
 }
 
-DBOY_COLD int Sequencer::read(int li, lens::Spelt sp, uint8_t home) {
-    const Reading r = reading(li, home, harm_.sounding());
-    return lens::pitchOf(sp, r.lane, laneRoot(li), pj_.key, &r.chord);
+DBOY_COLD int Sequencer::read(int li, const LaneNote& n, const HeardChord& c) {
+    const Reading r = reading(li, n.home, c);
+    return lens::pitchOf(n.sp, r.lane, laneRoot(li), pj_.key, &r.chord);
+}
+
+// Where a key played at `at` fell, in ticks of the song: less the lane's LEAN, which it will be played with
+DBOY_COLD __attribute__((noinline)) int64_t Sequencer::tickPlayed(int li, uint64_t at) const {
+    const double into = intoStep(at);
+    return (int64_t)tp_.gstep * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;
+}
+
+// The chord a hand's note is played over: with REC, the one its step will play in, so a key a little before a bar line is heard as it is kept
+DBOY_COLD const HeardChord& Sequencer::chordOver(int li, uint64_t at, bool rec) {
+    if (!rec || !running_ || tp_.gstep < 0) return harm_.sounding();
+    return harm_.chordAt(core::tickOf((uint32_t)((tickPlayed(li, at) + cap::kTicksPerStep / 2) / cap::kTicksPerStep), 0));
 }
 
 // REC is on: where a key played at `at` fell, for the main loop to write. `pitch`: what was heard, a MIDI note (kLiveBase: the lane's own, a tap)
@@ -305,13 +315,11 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     if (!running_ || tp_.gstep < 0) return;
     // in ticks from the last step played, on that step's own length (swing and tempo as they are now)
     const uint32_t g = (uint32_t)tp_.gstep;
-    const double into = intoStep(at);
-    const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
+    const int64_t t = tickPlayed(li, at);
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
     if (exact && sliceMode(li) != SLICE_OFF) { tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, 0, 0, kLiveLost}); return; }
-    const uint8_t home = homeFor(li);
-    lens::Spelt sp{kLiveBase, 0};
-    if (pitch != kLiveBase) sp = spelt(li, pitch, home, harm_.chordAt(core::tickOf((uint32_t)slot, 0)));   // over the chord its step will play in
+    LaneNote n{{kLiveBase, 0}, 0};
+    if (pitch != kLiveBase) spelt(n, li, pitch, chordOver(li, at, true));
     int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);                 // (pstep is one past the step played)
     const bool wrapped = ps < 0;   // on the pass's last step: the place has gone round already
     if (wrapped && !groundPass_) return;   // (to another Ground: the tap was the last one's)
@@ -331,8 +339,8 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
         onLine = rate == PR_HALF || !(near & 1);
     }
     if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
-    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].sp = sp; keyHeld_[key].rec = true; }
-    tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, sp.note, 0, tp_.pat, key, sp.marks, home});
+    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].sp = n.sp; keyHeld_[key].rec = true; }
+    tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, n.sp.note, 0, tp_.pat, key, n.sp.marks, n.home});
 }
 
 DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
@@ -369,21 +377,22 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         if (!tp_.playing) rowKit(0, 0);   // (a song's kit may still ring: the player's own sounds are what is played)
         const bool holds = h.key < cap::kLanes;
         if (holds) keyHeld_[h.key] = {at, 0, (uint8_t)li, tp_.pat, true, false, {}};
-        int pitch = pressed(h);
-        if (gridOf(lensOf(li)) == Follow::Free) pitch = read(li, {lens::held8(pitch - laneRoot(li)), lens::kTagBits}, 0);   // what plays is what is kept: IN KEY and TO CHORD fit the hand's note as they fit a step's
+        const HeardChord& over = chordOver(li, at, h.rec);
+        const int pitch = pressed(h, over);
         strike(h, at, holds ? 1u + h.key : 0, pitch);
         if (h.rec) keepHit(li, h.vel, h.notch == kLiveBase ? kLiveBase : pitch, at, h.key, h.exact);
     }
 }
 
 // The hand's note `h` starts at `at`, on `pitch`. `token`: not 0, it sounds until heldEnds is told so
-DBOY_COLD int Sequencer::pressed(const LiveHit& h) {
+DBOY_COLD int Sequencer::pressed(const LiveHit& h, const HeardChord& over) {
     const int li = h.lane, up = h.notch == kLiveBase ? 0 : h.notch;
     const uint8_t role = pj_.sounds[li].role;
     const Follow f = Harmony::followOf(head(li), role);
-    if (h.exact && !(f == Follow::Free && laneSampler(li))) return PlayKeys::tonic(head(li), role, pj_.key, pj_.scale) + h.notch;   // (a sample's key note is its own pitch, as ROOT's is below)
-    // a note key on STEP (H04c): positions over BASE in the chord sounding now; on a lane that follows nothing, semitones over ROOT
-    return f == Follow::Free ? laneRoot(li) + up : harm_.note(laneRoot(li), f, head(li).base + up, harm_.sounding());
+    // a note key on STEP (H04c): positions over BASE in chord `over`; on a lane that follows nothing, semitones over ROOT
+    if (f != Follow::Free) return h.exact ? PlayKeys::tonic(head(li), role, pj_.key, pj_.scale) + up : harm_.note(laneRoot(li), f, head(li).base + up, over);
+    const int semis = h.exact && !laneSampler(li) ? smpTonic(li) - laneRoot(li) + up : up;   // (a sample's key note is its own pitch, as ROOT's is)
+    return read(li, {{lens::held8(semis), lens::kTagBits}, 0}, over);   // IN KEY and TO CHORD fit the hand's note as they fit a step's: what plays is what is kept
 }
 
 DBOY_COLD void Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token, int pitch) {
@@ -429,9 +438,7 @@ DBOY_COLD void Sequencer::light(const LiveHit& h, uint64_t at) {
     if (h.lit == LiveHit::kLights && i < 0 && lit_.n < Lit::kMost) {
         lit_.lane = h.lane;
         litVel_ = h.vel;
-        if (!lit_.n) litHome_ = homeFor(h.lane);
-        litAs_[lit_.n] = spelt(h.lane, pressed(h), litHome_, harm_.sounding());
-        if (gridOf(lensOf(h.lane)) == Follow::Free) litAs_[lit_.n].marks &= lens::kTagBits;   // (IN KEY and TO CHORD fit it at each strike)
+        spelt(litAs_[lit_.n], h.lane, pressed(h, harm_.sounding()), harm_.sounding());
         lit_.add(h.notch);
         litTurn_ = (uint8_t)(lit_.n - 1);
         litStrike(at);
@@ -448,7 +455,7 @@ DBOY_COLD void Sequencer::litStrike(uint64_t at) {
     heldEnds(kLitToken, at);
     if (!tp_.playing) rowKit(0, 0);
     LiveHit h{lit_.lane, litVel_, 0, 0, 0};
-    strike(h, at, kLitToken, read(h.lane, litAs_[litTurn_], litHome_));
+    strike(h, at, kLitToken, read(h.lane, litAs_[litTurn_], harm_.sounding()));
     litAt_ = at;
     litSoon_ = false;
 }
@@ -1042,7 +1049,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     // a note at `pos` (plus `lag` samples, a strum's), `gate` long; both in musical time, so the tick clock places them, swing and all
     auto emit = [&](core::TickPos pos, uint32_t lag, int pitch, uint32_t gate) {
         if (scale) pitch = scaled(pitch);
-        else if (__builtin_expect(toChord, 0)) pitch = harm_.toChord(pitch, core::tickAt(pos));
+        else if (__builtin_expect(toChord, 0)) pitch = harm_.toChord(pitch, core::tickAt(line));   // (its line's chord, as on FOLLOWS CHORD: a note a little before a bar line belongs to the one it rings in)
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.sampler = smp ? 1 : 0;
         e.note.tick = core::tickAt(pos);

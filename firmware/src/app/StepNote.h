@@ -53,11 +53,6 @@ inline bool stepDegree(const Project& pj, const Ground& g, int lane, const LaneN
     return true;
 }
 
-// The note a knob on step `st` is about at position `v`: the step's own as it is stored (one REC wrote may sit over its position), or the one a turn there would write
-inline LaneNote noteAt(const Project& pj, const Ground& g, int lane, const StepCore& st, int v) {
-    return lens::written(stepMarks(st)) && stepNotch(pj, g, lane, st) == v ? ownNote(g, lane, st) : knobNote(pj, g, lane, v);
-}
-
 // The NOTE knob's words, on STEP: a following lane's degree or chord tone, a FREE one's semitones (`note`), and what plays (`n`)
 void noteWords(const Project& pj, const Ground& g, int lane, const LaneNote& n, int note, Cell& c);
 

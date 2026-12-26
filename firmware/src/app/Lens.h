@@ -259,21 +259,22 @@ inline Stacked stackedOn(int q, int scale) {
 constexpr int8_t held8(int v) { return (int8_t)(v < -128 ? -128 : v > 127 ? 127 : v); }
 
 // The stored form of what was heard: pitch `p` (as pitch() gives one), over chord `c` (null: none is known). Played back through the same lens
-// it is p again: the lens itself is asked, so there is no second set of sums to keep in step with it. Away from home, or by BASE or a bass note, it
-// answers beside p; that is taken off and it is asked again (a semitone at a time in the end: two notes may part round p). Where no note of the
-// lane's can be p (a note outside the scale on IN KEY, a scale since changed), or no chord is known to mark it with, it is stored kept.
+// it is p again. Away from home, or by BASE or a bass note, the stored number is not the pitch: the same lens, with now and then changed about, gives
+// the note that has p's job there. Where no note of the lane's can be p (a note outside the scale on IN KEY, a scale since changed, a note between
+// two the lens would part), or no chord is known to mark it with, it is stored kept.
 __attribute__((noinline)) inline Spelt spell(int p, const Lane& l, int root, int key, bool sampler, const Chord* c) {
-    constexpr int kAsks = 6, kLeaps = 2;   // count-ok: more finds one note in five hundred
     const uint8_t tag = c ? c->tag : 0;
     const bool follows = l.lens == Follow::Key || l.lens == Follow::Chord;
-    const int tonic = follows ? laneTonic(root, key) : root;
+    const int tonic = follows ? laneTonic(root, key) : root, over = follows ? homeOver(l.home) : 0, hs = homeScale(l.home);
     if (sampler) p += tonic;   // (as a synth lane's, from here)
-    const int own = p - tonic - (follows ? homeOver(l.home) : 0);
+    const int own = p - tonic - over;
     int note = own;
-    for (int i = 0; tag && i < (follows ? kAsks : 1) && note == held8(note); ++i) {
-        const int off = pitchOf({(int8_t)note, tag}, l, root, key, c) - p;
-        if (!off) return {(int8_t)note, tag};
-        note -= i < kLeaps ? off : off > 0 ? 1 : -1;
+    for (int i = 0; tag && i < 2 && note == held8(note); ++i) {
+        if (pitchOf({(int8_t)note, tag}, l, root, key, c) == p) return {(int8_t)note, tag};
+        if (!follows) break;
+        if (l.lens == Follow::Key) { note = inKey(p - tonic, l.scale, hs, -l.base) - over; continue; }
+        const Source s = source(tag, hs);
+        note = withChord(p - tonic, tag, l.scale, hs, -l.base, {s.root, s.root, s.iv, s.tri, tag}, false) - over;
     }
     return {held8(own), (uint8_t)(tag | kKept)};
 }

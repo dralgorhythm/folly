@@ -462,20 +462,19 @@ class Sequencer {
     double intoStep(uint64_t at) const;
     void keyLength(KeyHeld& k, uint64_t end);
     void keepHit(int li, int vel, int pitch, uint64_t at, uint8_t key, bool exact = false);
-    int pressed(const LiveHit& h);                                     // the pitch a hand's note asks for
-    lens::Spelt spelt(int li, int pitch, uint8_t home, const HeardChord& c);   // the pitch heard on lane li, as a step stores it
-    uint8_t homeFor(int li);
+    int64_t tickPlayed(int li, uint64_t at) const;
+    const HeardChord& chordOver(int li, uint64_t at, bool rec);
+    int pressed(const LiveHit& h, const HeardChord& over);                                     // the pitch a hand's note asks for
+    void spelt(LaneNote& n, int li, int pitch, const HeardChord& c);   // the pitch heard on lane li, as a step stores it
     struct Reading { lens::Lane lane; lens::Chord chord; };
     Reading reading(int li, uint8_t home, const HeardChord& c);         // lane li's PITCH, and the chord it reads
     int under(int li) const { return !laneSampler(li) ? 0 : lensOf(li) == Follow::Free ? laneRoot(li) : smpTonic(li); }   // a sampler's hit is semitones over this
-    int read(int li, lens::Spelt sp, uint8_t home);                     // what lane li's PITCH makes of a note now
+    int read(int li, const LaneNote& n, const HeardChord& c);                     // what lane li's PITCH makes of a note now
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
     void heldEnds(uint32_t mine, uint64_t end);
     void strike(const LiveHit& h, uint64_t at, uint32_t token, int pitch);
     static constexpr uint32_t kLitToken = 1u + cap::kLanes;   // (a lane key's are 1 to kLanes)
     Lit lit_;                     // KEYS' lit notes (app/PlayKeys.h)
-    lens::Spelt litAs_[Lit::kMost];     // ... as a step would hold each, so they follow as the lane does
-    uint8_t litHome_ = 0;
     uint8_t litTurn_ = 0;         // the one struck last
     uint8_t litVel_ = 0;
     bool litSoon_ = false;        // the one that sounded went out: the next comes with the next eighth
@@ -602,6 +601,7 @@ class Sequencer {
     // (last, so the members the step block reads stay within an instruction's reach)
     KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the same for the last MIDI key on each lane
     int8_t midiPitch_[cap::kLanes] = {};      // ... and what that key plays
+    LaneNote litAs_[Lit::kMost];              // the lit notes as a step would hold each, so they follow as the lane does
 };
 
 }  // namespace app
