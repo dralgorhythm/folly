@@ -89,9 +89,10 @@ def pack(elf):
 COPIED = ("_sitcm", "_eitcm"), ("_stables", "_etables"), ("_sd1code", "_ed1code"), ("_sd2code", "_ed2code"), ("_sd3code", "_ed3code")   # what memory::unpack() copies on from SDRAM, in its order
 
 
-def made_late(f, name, at):
-    """Is it a constructor that memory::makeLate() runs (board/MadeLate.cpp)? Those are packed. One that ran before main() would find SDRAM empty: tools/boot_check.py runs them."""
-    return name.startswith("_GLOBAL__sub_I_") and at["_spacked"] <= f < at["_epacked"]
+def made_late(elf, at):
+    """The constructors that memory::makeLate() runs after the unpacking (board/MadeLate.cpp): its list, between _slate and _elate."""
+    start = at["_slate"] - at["_siitcm"]
+    return {f & ~1 for f, in struct.iter_unpack("<I", content(elf)[start:at["_elate"] - at["_siitcm"]])}
 
 
 def itcm_early(elf):
@@ -118,7 +119,8 @@ def itcm_early(elf):
     arms = {f for f, n in image.name.items() if n.startswith(tuple(late)) and re.search(r"_(DMA|IT)$", n)}
     if not arms:
         sys.exit("FAIL no transfer whose callback runs from ITCM: tools/pack_image.py (itcm_early) finds what starts the sound by the HAL's names")
-    way = {f: (n,) for f, n in image.name.items() if re.search(BEFORE, n) and not made_late(f, n, at) or f in handlers} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
+    later = made_late(elf, at)
+    way = {f: (n,) for f, n in image.name.items() if re.search(BEFORE, n) and f not in later or f in handlers} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
     todo, found = list(way), [w for f, w in way.items() if itcm(f) or f in arms]
     while todo:
         f = todo.pop()
@@ -167,7 +169,8 @@ def reached(elf):
                         code.append(way[t])
                     else:
                         todo.append(t)
-    early = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n) and not made_late(f, n, at)} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
+    late = made_late(elf, at)
+    early = {f: (n,) for f, n in image.name.items() if re.search(EARLY, n) and f not in late} | {f: ("main, before the unpacking", image.name[f]) for f in before(elf)}
     follow({f: w for f, w in early.items() if not re.search(SOUND, image.name[f])})   # (first: what these reach may not read a table of RAM_D1)
     first = set(way)
     known = "|".join([ST_CALLS] + [who for who, _ in stack_check.CALLS])
