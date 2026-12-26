@@ -44,14 +44,16 @@ constexpr bool fldMatches(Fld f) {
     }
 
 // ---- the rows' own words, for a value a number does not say
-static void showNote(const BindCtx& x, int v, Cell& c) { noteWords(x.pj, x.g, x.lane, v, c); }
+// what a knob that shows position v shows: the step's own note where it is on that position (it may have something above it), or the one a turn would write
+static LaneNote noteAt(const BindCtx& x, int v) { return v == x.ex.note && lens::written(stepMarks(x.st)) ? ownNote(x.g, x.lane, x.st) : knobNote(x.pj, x.g, x.lane, v); }
+static void showNote(const BindCtx& x, int v, Cell& c) { noteWords(x.pj, x.g, x.lane, noteAt(x, v), v, c); }
 static void showGate(const BindCtx&, int v, Cell& c) { c.value.fixed(gateLen(v) / (double)kGatePerStep, gateLen(v) < kGateWhole ? 2 : 0); }
 static void showArpMode(const BindCtx&, int v, Cell& c) { c.value.add(kArpModes[v]); }
 static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kArpRates[v]); }
 static bool groundsChord(const BindCtx& x) { return x.ex.chord && Harmony::followOf(x.ln, x.pj.sounds[x.lane].role) == Follow::Chord; }   // a CHORD lane plays the Ground's, voiced on HARMONY
 static void showChord(const BindCtx& x, int v, Cell& c) {
     Str<16> name;
-    stepChordName(x.pj, x.g, x.lane, x.ex.note, v, name);
+    stepChordName(x.pj, x.g, x.lane, noteAt(x, x.ex.note), v, name);
     c.value.add(groundsChord(x) ? "ON" : name.c_str());
 }
 static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
@@ -252,7 +254,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
         store(e.type, p, nextInScale(x.pj, x.ln.root, v, signOf(d)));
         return;
     }
-    if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, x.ex.note, v, signOf(d))); return; }   // (each click is another sound here too)
+    if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, noteAt(x, x.ex.note), v, signOf(d))); return; }   // (each click is another sound here too)
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 

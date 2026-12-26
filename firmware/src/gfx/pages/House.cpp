@@ -545,7 +545,7 @@ struct House {
         else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
         else stepDegree(pj, g, sel, st.note, t);
         if (rootAlone(i, st)) t.add(" ROOT ONLY");
-        else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.notch, st.chord, c); t.ch(' ').add(c.c_str()); }
+        else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.note, st.chord, c); t.ch(' ').add(c.c_str()); }
         const int top = middle(hi, fl), under = middle(lo, fl) * kPx + 18, y = top - y0 >= 18 ? top * kPx - 44 : under < fl * kPx - 24 ? under : fl * kPx - 24;   // count-ok: room for the word over it
         const int half = Canvas::measure(F::kMono600_18, t.c_str()) / 2, x = (kX + i % kCols * kEach + 7) * kPx, most = (kIn + kInWide) * kPx - half - 4, least = kIn * kPx + half + 4;
         if (n > 1 && !arps) {   // a chord's name begins where the chord does

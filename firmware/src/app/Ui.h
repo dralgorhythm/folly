@@ -86,7 +86,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool noteKeys() const { return stepMode_.sub() == 1; }   // STEP: the lane keys are notes
     const StepMode& stepMode() const { return stepMode_; }
     bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds; }   // KEYS: the lane keys play the lane, and no held key has them
-    int keyNote(int i) const;     // the note lane key `i` plays there, -1: none
+    int keyNote(int i) const;     // the note lane key `i` asks for there, -1: none
+    int keyHeard(int i) const;    // ... and the scale's note that an IN KEY lane makes of it
     bool keysLatch() const { return keys_.latch; }
     int litLane() const { return keys_.lit.n ? keys_.lit.lane : -1; }   // the lane whose lit notes play, -1: none
     uint16_t keysLit(bool other = false) const;   // the lane keys whose notes are lit, in the row's octave now; `other`: the notes the nine dots would give (held: would not)
@@ -449,7 +450,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
-    void ownSteps(int l);        // lane l plays its own steps from now on, and says so
+    void ownSteps(Ground& g, int l);   // lane l of Ground g plays its own steps from now on, and says so
     bool biggerAction() const;   // nine dots + three bars does something on this page: the key map has a row for it
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;

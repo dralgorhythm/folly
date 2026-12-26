@@ -40,7 +40,7 @@ inline uint8_t tagAt(const Ground& g, int step) {
 // Whether a lane holds a note that was written from its home: any step a hand wrote, on or off (one turned off keeps its note for the hand that
 // turns it on again, and a rhythm may hit it). A step no hand wrote is none: it plays the resting position (lens::rests), where a written position 0 does.
 // While a lane holds one its home stays: a new home would read every written step from the wrong place.
-inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
+__attribute__((noinline)) inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
     for (int i = 0; i < cap::kMaxSteps; ++i)
         if (i != but && lens::written(stepMarks(stepAt(g, lane, i)))) return true;
     return false;
@@ -50,6 +50,8 @@ inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
 inline uint8_t homeNow(const Project& pj, const Ground& g, int lane) {
     return lens::homeOf(g.lanes[lane].root, pj.key, pj.scale < kScaleCount ? pj.scale : 0, laneIsSampler(pj, lane));
 }
+// ... and where a note written now is counted from: the lane's home, or where it stands while it holds no note
+__attribute__((noinline)) inline uint8_t noteHome(const Project& pj, const Ground& g, int lane) { return laneHasNotes(g, lane) ? g.lanes[lane].home : homeNow(pj, g, lane); }
 inline void homeLane(const Project& pj, Ground& g, int lane) { g.lanes[lane].home = homeNow(pj, g, lane); }
 
 // The position step `s` of `lane` sits on, as the lane counts (BASE is the lens's, never a position's)
@@ -115,6 +117,15 @@ inline void spellStep(const Project& pj, Ground& g, int lane, int i, int pitch, 
     setStepNote(s, sp.note);
     setStepMarks(s, sp.marks);
 }
+// Step i of `lane` is written with a note the sequencer has spelt as it was heard (Sequencer::keepHit), counted from `home`; and whether it still holds it
+inline void keepNote(Ground& g, int lane, int i, lens::Spelt sp, uint8_t home) {
+    if (!laneHasNotes(g, lane)) g.lanes[lane].home = home;
+    StepCore& s = stepAt(g, lane, i);
+    setStepNote(s, sp.note);
+    setStepMarks(s, sp.marks);
+    setStepOn(s, true);
+}
+inline bool stillHolds(const StepCore& s, lens::Spelt sp) { return stepNote(s) == sp.note && stepMarks(s) == sp.marks; }
 // What step `s` of `lane` plays under chord `c` (null: the one the progression has at step i): lens::pitch, for a page
 inline int stepSounds(const Project& pj, const Ground& g, int lane, int i, const StepCore& s, const lens::Chord* c) {
     const LaneHead& h = g.lanes[lane];
@@ -134,7 +145,7 @@ inline LaneNote ownNote(const Ground& g, int lane, const StepCore& s) { return {
 // lane with no note yet: from where it stands, which that first note makes its home). Else one that was heard (a World's hit, a Phrase's
 // step): counted where the lane stands now, as Sequencer::play counts one.
 __attribute__((noinline)) inline LaneNote positionNote(const Project& pj, const Ground& g, int lane, int notch, bool own) {   // (one copy: the pages call it from a few places)
-    const uint8_t home = own && laneHasNotes(g, lane) ? g.lanes[lane].home : homeNow(pj, g, lane);
+    const uint8_t home = own ? noteHome(pj, g, lane) : homeNow(pj, g, lane);
     return {lens::atNotch(notch, gridOf(lensOf(pj, g.lanes[lane], lane)), home, tagAt(g, 0)), home};
 }
 inline LaneNote heardNote(const Project& pj, const Ground& g, int lane, int notch) { return positionNote(pj, g, lane, notch, false); }

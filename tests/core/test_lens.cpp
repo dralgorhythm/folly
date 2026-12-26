@@ -200,7 +200,7 @@ void testLenses() {
 
 // Whatever is heard, on any lens, in any state: spelt and played back through that lens it is what was heard.
 void testSpell() {
-    long checked = 0, differ = 0, kept = 0, keptHome = 0;
+    long checked = 0, differ = 0, kept = 0, keptHome = 0, sized = 0, keptSized = 0;
     const Follow lenses[] = {Follow::Free, Follow::InKey, Follow::ToChord, Follow::Key, Follow::Chord};
     for (int hs = 0; hs < kScaleCount; ++hs)
         for (int now = 0; now < kScaleCount; ++now)
@@ -218,12 +218,42 @@ void testSpell() {
                                     ++checked;
                                     differ += lens::pitch(s.note, s.marks, l, root, key, false, &n.c) != p;
                                     kept += (s.marks & lens::kKept) != 0;
+                                    if ((f == Follow::Key || f == Follow::Chord) && scaleSteps(hs) == scaleSteps(now)) { ++sized; keptSized += (s.marks & lens::kKept) != 0; }
                                     if (f == Follow::Free || (hs == now && !base && !bassTone && (f == Follow::Key || f == Follow::Chord))) keptHome += (s.marks & lens::kKept) != 0;
                                 }
                         }
     printf("  spelt: %ld notes, %ld of them kept\n", checked, kept);
     ok(differ == 0, "what was heard plays back as it was heard");
+    printf("  away from home, in a scale of one size with it: %ld of %ld kept\n", keptSized, sized);
+    ok(keptSized * 4 < sized, "with BASE turned, or the scale changed for one of its size, three notes in four still follow (the rest are between two that the lens gives)");
     ok(keptHome == 0, "OWN NOTES keeps none, and at home neither does a lane that follows (but a bass under a chord with a BASS of its own: its root is not the lane's to play)");
+}
+
+// With BASE turned, a chord tone stored under one chord is a chord tone under the other six, and a note of the scale stays in it
+void testStays() {
+    int tones = 0, left = 0, out = 0;
+    for (int sc = kScaleMajor; sc <= kScaleMinor; ++sc)
+        for (int base = -3; base <= 3; ++base)
+            for (int d = 0; d < 7; ++d)
+                for (int p = 48; p < 72; ++p) {
+                    Now n;
+                    deal(n, sc, d, false, -1, 0);
+                    const int root = 60, key = 9;
+                    const lens::Lane l = lane(Follow::Chord, 3, sc, sc, base, false);
+                    const auto tone = [&](const Now& c, int q) { for (int k = 0; k < kTriad; ++k) if (mod(key + c.c.root + c.c.iv[k] - q, 12) == 0) return true; return false; };
+                    const auto inScale = [&](int q) { return lens::pulled(q - key, sc) == q - key; };
+                    const lens::Spelt s = lens::spell(p, l, root, key, false, &n.c);
+                    if (s.marks & lens::kKept || !inScale(p)) continue;
+                    for (int e = 0; e < 7; ++e) {
+                        Now o;
+                        deal(o, sc, e, false, -1, 0);
+                        const int q = lens::pitch(s.note, s.marks, l, root, key, false, &o.c);
+                        if (tone(n, p)) { ++tones; left += !tone(o, q); }
+                        out += !inScale(q);
+                    }
+                }
+    ok(tones > 1000 && !left, "a chord tone kept under one chord is a chord tone under every other");
+    ok(!out, "and a note of the scale stays in the scale");
 }
 
 }  // namespace
@@ -235,5 +265,6 @@ int main() {
     testBass();
     testLenses();
     testSpell();
+    testStays();
     return done();
 }
