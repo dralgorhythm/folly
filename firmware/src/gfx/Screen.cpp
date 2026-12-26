@@ -38,8 +38,27 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     if (w.choosing()) names::level(cv, acc);
 }
 
-// Under the scene: whose the World on show is, and how several lanes go in at once
-static void drawWorldLanes(Canvas& cv, const Ui& ui) {
+// While STEPS or RANGE turns, where the lanes' note stands: a bar of the lane. Below, its own steps, dim while they rest. Over them, where the World
+// may play: everywhere, on the steps alone or in their gaps, and as far up and down as RANGE lets its notes go.
+static void drawWeave(Canvas& cv, const Ui& ui) {
+    constexpr int kX = 15, kY = 90, kEach = 12, kW = 9, kMid = kY + 21, kFar = 15, kStepsY = kY + 42;
+    static constexpr int8_t kWay[] = {0, 3, -2, 4, -4, 1, -3, 2};   // eighths of the way, as a World's notes wander
+    const LaneHead& own = ui.lane();
+    const bool heard = own.combine != COMB_WORLD;
+    cv.fill(kX, kY, cap::kStepsPerBar * kEach + 15, 57, 0x0c0e18, 170, 6);
+    for (int i = 0; i < cap::kStepsPerBar; ++i) {
+        const int x = kX + 9 + i * kEach;
+        const bool on = own.len && i < own.len && stepPlays(ui.pattern(), ui.sel(), i, false);
+        if (on) cv.fill(x, kStepsY, kW, 6, kPartHex[ui.sel()], heard ? 255 : 90);
+        else cv.fill(x, kStepsY + 2, kW, 2, kCapInk, 50);
+        const bool open = own.combine == COMB_AGREE ? on : own.combine == COMB_STEPS_SILENCE ? !on : true;
+        if (open) cv.fill(x, art::snap(kMid - kWay[i % 8] * kFar * own.range / (4 * lim::kRange.hi)), kW, 3, 0xf0c060);   // count-ok: kWay's
+    }
+}
+
+// Whose the World on show is: a note at the top while it plays, clear of what moves on the ground of the scene. Under the scene, how several lanes go in at
+// once, for a hand that needs it: the song is stopped, or the lane picked is not in it
+static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int slot = ui.worldPage().slot();
     if (emptySlot(ui)) { Text none; none.add("NO WORLD HERE YET: TURN LANE ").num(ui.sel() + 1).add(" IN"); page::footer(cv, none.c_str()); return; }
     Text who;
@@ -47,8 +66,15 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui) {
     for (int i = 0; i < kLanes; ++i) n += worldOfLane(ui.pattern().lanes[i]) == slot;
     who.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");
     for (int i = 0; i < kLanes; ++i) if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
-    who.add(GLYPH_DOT "HOLD ").add(app::keymap::capOf(Key::Osc1)).add(" AND TAP LANES");
-    page::footer(cv, who.c_str());
+    const bool in = worldOfLane(ui.lane()) == slot, turns = f.active == 2 || f.active == 3;   // count-ok: STEPS and RANGE, on the page's own level
+    if (!ui.worldPage().choosing()) {
+        if (turns && in && ui.lane().over) drawWeave(cv, ui);
+        else page::note(cv, who.c_str());
+    }
+    if (ui.transport().playing && in) return;
+    Text how;
+    how.add("HOLD ").add(app::keymap::capOf(Key::Osc1)).add(" AND TAP LANES");
+    page::footer(cv, how.c_str());
 }
 
 // A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was.
@@ -723,7 +749,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
     const Mode m = ui.mode();
     drawFrost(cv, f.moments.frost, f.moments.melt, m == Mode::World || m == Mode::Fx || m == Mode::Mixer || m == Mode::Sound, capsulesOf(ui, f));
-    if (ui.mode() == Mode::World) drawWorldLanes(cv, ui);
+    if (ui.mode() == Mode::World) drawWorldLanes(cv, ui, f);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
