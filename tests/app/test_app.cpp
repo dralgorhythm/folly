@@ -645,6 +645,31 @@ static void testWaitingStepsKeepAGround() {
     ok(r.tp.pat == 2 && stepOn(stepAt(g, 0, 3)), "a copy of this Ground goes into the one after it");
 }
 
+// PRINT keeps what is heard of a phrase that THIN has thinned, and a lane emptied under a THIN can be turned back to OFF
+static void testThinPhrasePrint() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Ground& g = r.pj->grounds[0];
+    LaneHead& h = g.lanes[0];
+    Phrase& p = r.pj->phrases[0];
+    p = Phrase();
+    p.id = 7; p.len = 16;
+    for (int i = 0; i < 16; ++i) { freshStep(p.steps[i], 64); setStepOn(p.steps[i], i % 2 == 0); p.steps[i].vel = (uint8_t)(60 + 4 * i); }
+    h.phrase = p.id; lanePlays(h, SRC_PHRASE); h.len = 16;
+    r.home();
+    r.turn(6, 5); ok(r.val(6) == "3 OF 8", "a phrase counts: " + r.val(6));
+    uint64_t want = 0, got = 0;
+    const ThinCut cut = thinCut(g, 0, &p);
+    for (int i = 0; i < 16; ++i) if (stepOn(p.steps[i]) && !cut.rests(phraseScore(p.steps[i], i, 0))) want |= 1ull << i;
+    r.key(Key::Sub); r.key(Key::Add);
+    for (int i = 0; i < 16; ++i) if (stepOn(stepAt(g, 0, i))) got |= 1ull << i;
+    ok(heardFrom(h) == SRC_STEPS && !h.rests && got == want && __builtin_popcountll(got) == 3, "PRINT writes the three that were heard: " + r.toast());
+    r.home(); r.turn(6, 1); ok(r.val(6) == "2 OF 3", "(thinned again) " + r.val(6));
+    for (int i = 0; i < 16; ++i) setStepOn(stepAt(g, 0, i), false);
+    r.ui->tick(); ok(!r.cell(6).dis && has(r.val(6), "%"), "emptied step by step, its THIN still shows: " + r.val(6));
+    r.turn(6, -1); ok(!h.rests && r.cell(6).dis, "and a turn left sets it off");
+}
+
 // Past a hundred hits a percent is more than one, and THIN still comes all the way back a click at a time
 static void testThinPastAHundred() {
     Rig r;
@@ -8751,6 +8776,7 @@ int main() {
     testRowFace();
     testTableFace();
     testThinOnHome();
+    testThinPhrasePrint();
     testThinPastAHundred();
     testWaitingStepsKeepAGround();
     testGroundFits();
