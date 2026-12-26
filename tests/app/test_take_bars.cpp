@@ -316,6 +316,35 @@ void solo() {
 }
 
 
+// Kept in the very moment between its end and the line where it begins again: it goes on, the recorder alone
+void turnedAtItsEnd() {
+    static audio::Recorder r;
+    constexpr int kBars = 4 * kBlock;   // a bar of four blocks
+    static int16_t room[3 * kBars];
+    audio::Recorder::Config c;
+    c.source = audio::Recorder::Output;
+    c.bars = 2;
+    r.start(room, 3 * kBars, c);
+    float l[kBlock], rr[kBlock];
+    const auto block = [&](int b) {
+        BarNow now;
+        now.playing = true;
+        if (b % 4 == 0) now.at = 0, now.bar = b / 4;
+        for (int i = 0; i < kBlock; ++i) l[i] = rr[i] = b / 4 % 2 ? 0.25f : 0.5f;   // each bar of the two its own
+        r.block(nullptr, l, rr, kBlock, now);
+    };
+    int b = 4;   // on the loop's second bar
+    while (r.state() != audio::Recorder::Done) block(b++);
+    while (b % 8 != 4) block(b++);
+    r.fromTheTop();
+    bool right = true;
+    for (int k = 0; k < 16; ++k, ++b) {
+        block(b);
+        right = right && fabsf(l[kBlock - 1] - (b / 4 % 2 ? 0.25f : 0.5f)) < 0.1f;
+    }
+    ok(right, "kept at the very end of a round, it goes on from the next bar");
+}
+
 // Every slice map in use: the take is a plain sample, and the lane keeps its steps
 void mapsFull() {
     Player p;
@@ -341,6 +370,7 @@ void mapsFull() {
 }  // namespace
 
 int main() {
+    turnedAtItsEnd();
     mapsFull();
     solo();
     twoBars(100, 0);
