@@ -33,6 +33,9 @@
 #include "app/HitRing.h"
 #include "app/Kit.h"
 #include "app/Model.h"
+#if __has_include("app/Spelling.h")
+#include "app/Spelling.h"
+#endif
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
 #include "app/Sequencer.h"
@@ -421,8 +424,17 @@ int main(int argc, char** argv) {
                     lanes |= 1u << n.lane;
                 }
                 if (fclose(f) != 0) { perror(path.c_str()); return 1; }
-                printf("%s\t%s\t%s\t%d bars\t%ld notes\t%ld synth\t%ld sampler\t%d lanes\t%s\n", sc.c_str(), s.id.c_str(),
-                       g == kRow ? "row" : ("g" + std::to_string(g)).c_str(), len, ns + nd, ns, nd, __builtin_popcount(lanes), s.name);
+                char how[cap::kLanes + 1] = {};   // each lane's lens, by its id (a build from before the lens: its PITCH)
+                for (int l = 0; l < cap::kLanes; ++l) {
+                    const app::LaneHead& h = pj.grounds[g == kRow ? 0 : g].lanes[l];
+#if __has_include("app/Spelling.h")
+                    how[l] = (char)('0' + (int)app::lensOf(pj, h, l));
+#else
+                    how[l] = (char)('0' + h.pitch);
+#endif
+                }
+                printf("%s\t%s\t%s\t%d bars\t%ld notes\t%ld synth\t%ld sampler\t%d lanes\t%s\t%s\n", sc.c_str(), s.id.c_str(),
+                       g == kRow ? "row" : ("g" + std::to_string(g)).c_str(), len, ns + nd, ns, nd, __builtin_popcount(lanes), s.name, how);
                 ++files;
                 total += ns + nd;
                 synth += ns;
