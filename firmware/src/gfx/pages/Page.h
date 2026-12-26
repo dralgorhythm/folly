@@ -40,7 +40,7 @@ inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or 
     }
 }
 constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};   // Energy's embers, BREAK to PEAK
-constexpr uint32_t kFrost = 0xc8e4f4;   // FREEZE
+constexpr uint32_t kFrost = 0xc8e4f4;   // TEMP's frost, and the embers in it
 constexpr int kMainTop = 87, kMainH = 366;
 constexpr int kFootBase = kMainH - 19;   // a line of text along the foot: its baseline, clear of the side capsules
 
@@ -62,6 +62,8 @@ int capX(int i);   // the left edge of knob capsule i (0-3 above, 4-7 below)
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = kCapR);   // `lit`: a colour, 0 none
 
 void drawMoments(Canvas& cv, const UiFrameState& f, bool scene);   // gfx/Moments.h, over a World's scene, or HOME's rows: there the names and numbers stay readable
+enum class FrostOver : uint8_t { Words, Sound, Scene };   // what a page has at its sides: words, a picture with a line of words over and under it (note(), footer()), or a picture
+void drawFrost(Canvas& cv, float frost, FrostOver over);   // TEMP held, on every page: far in over a picture and beside the knobs, and only in the margins where there are words
 
 // The one mark of a thing asked for that has not happened yet (a mute, a card, a chord, a Ground): an amber outline round it, pulsing on the beat
 // until it lands. Amber means nothing else on a page: it waits, for the bar or for the hand (a sound on trial, TEMP's way home). tests/lint/amber.sh has the list.

@@ -187,12 +187,17 @@ static void drawDeal(Canvas& cv, uint32_t ms) {
 }
 
 // Frost: spikes of ice in from both sides, each its own length
-static void drawFrost(Canvas& cv, float frost) {
+void drawFrost(Canvas& cv, float frost, FrostOver over) {
     if (frost <= 0.0f) return;
     static constexpr uint8_t kLong[] = {54, 30, 75, 42, 24, 63, 36, 84, 27, 48, 69, 33, 57, 21, 45, 78};
-    constexpr int kTall = 24, kStep = 3, kRows = kHeight / kTall + 1;
+    constexpr int kTall = 24, kStep = 3, kRows = kHeight / kTall + 1, kMargin = 6;   // kMargin: a sixth as far, where a page has words to its edge
+    constexpr int kUnderTop = (kCapTopY + kCapH) / kTall + 1, kFromFoot = kCapBotY / kTall;   // the spikes beside the knobs
+    constexpr int kNote = 4, kFoot = 17;   // the last beside a note(), the first beside a footer()
+    static_assert((kNote + 1) * kTall >= 90 + 27 && kFoot * kTall <= kMainTop + kFootBase - 24, "no spike lies over their words");
     for (int i = 0; i < 2 * kRows; ++i) {
-        const int most = kLong[(i * 7 + i / kRows) % (int)sizeof kLong], len = jr(frost * (float)most), y = i % kRows * kTall;
+        const int row = i % kRows, y = row * kTall, most = kLong[(i * 7 + i / kRows) % (int)sizeof kLong];
+        const bool far = row < kUnderTop || row >= kFromFoot || over == FrostOver::Scene || (over == FrostOver::Sound && row > kNote && row < kFoot);
+        const int len = jr(frost * (float)most / (far ? 1.0f : (float)kMargin));
         for (int k = 0; 2 * k * kStep < kTall; ++k) {   // a wedge, thinner a step at a time towards its tip
             const int from = len * k * 2 * kStep / kTall, to = len * (k + 1) * 2 * kStep / kTall;
             if (to > from) cv.fill(i < kRows ? from : kWidth - to, y + k * kStep, to - from, kTall - 2 * k * kStep, kFrost, 190 - 28 * k);
@@ -213,7 +218,6 @@ void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
             if (a > 0) cv.fill(0, r * kRow, kWidth, kRow, kDark, a);
         }
     }
-    drawFrost(cv, scene ? m.frost : m.frost / 6.0f);   // (HOME: in the margins only)
     constexpr int kEach = 18, kTail = kEach * kBands;
     int foot = kHeight, head = kHeight;
     if (m.drop < Moments::kSweepMs) {

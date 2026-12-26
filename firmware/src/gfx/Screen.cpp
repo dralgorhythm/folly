@@ -722,6 +722,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
+    const Mode m = ui.mode();
+    drawFrost(cv, f.moments.frost, m == Mode::World || m == Mode::Fx || m == Mode::Mixer ? FrostOver::Scene : m == Mode::Sound ? FrostOver::Sound : FrostOver::Words);
     if (ui.mode() == Mode::World) drawWorldLanes(cv, ui);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);

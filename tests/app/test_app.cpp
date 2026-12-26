@@ -6737,6 +6737,39 @@ static void testLightHasNoEdge() {
     ok(fill <= 2 && peak <= 3, "and neither has an edge: " + std::to_string(fill) + ", " + std::to_string(peak));
 }
 
+// TEMP held is time frozen: frost grows on whatever page is open, and melts when what TEMP moved is home. REVERB's FREEZE has none.
+static void testFrostIsTemps() {
+    const auto frost = [](Rig& r) { static app::UiFrameState f; f = app::UiFrameState{}; r.ui->frame(f); return f.moments.frost; };
+    const auto wait = [](Rig& r, int ms) { bool drawn = false; for (; ms > 0; ms -= 33) { const uint32_t was = r.ui->revision(); r.sv.now += 33; r.ui->tick(); drawn = drawn || r.ui->revision() != was; } return drawn; };
+    for (const Place p : {Place::Home, Place::Excite, Place::Fx}) {
+        Rig r;
+        r.pj->fx.reverb[1] = 127;   // DECAY's top stop
+        r.key(viewOf(p).key);
+        wait(r, 1000);
+        ok(frost(r) == 0.0f, "REVERB on FREEZE brings no frost");
+        r.ui->keyDown(Key::StepK);
+        ok(wait(r, 500) && frost(r) > 0.1f, "TEMP held does, stopped too, on every page");
+        const float was = frost(r);
+        wait(r, 2000);
+        ok(frost(r) > was, "and it goes on growing");
+        r.ui->keyUp(Key::StepK);
+        ok(wait(r, 1000) && frost(r) == 0.0f, "let go, it melts");
+    }
+    Rig r;
+    r.key(viewOf(Place::Excite).key);
+    r.tp.playing = 1;
+    r.ui->keyDown(Key::StepK);
+    r.ui->turn(0, 5);
+    wait(r, 1000);
+    r.ui->keyUp(Key::StepK);   // (its line does not come: nobody runs the sequencer here)
+    const float was = frost(r);
+    wait(r, 300);
+    ok(app::tempPending(r.tp.temp) && frost(r) >= was, "it stays until TEMP's line has come");
+    r.tp.temp.landed = r.tp.temp.posted;
+    wait(r, 1000);
+    ok(frost(r) == 0.0f, "and melts from there");
+}
+
 static void testStepKnobs() {
     Rig r;
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
@@ -8755,6 +8788,7 @@ int main() {
     testTypes();
     testFxLocks();
     testLightHasNoEdge();
+    testFrostIsTemps();
     testRootFollowsKey();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
