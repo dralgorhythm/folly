@@ -252,6 +252,8 @@ Turn the knob as far as you like: the lane goes on playing what it played until 
 ### The notes behind it
 {{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}. Each standing stone is a hit, as tall as its note is high.
 
+{{screen:SOURCE NOTES|What the notes follow}}
+
 ### Keep what you heard
 {{key:PRINT}} takes what the lane just played and makes it the lane's steps. There is nothing to arm: hear it, like it, press it. It keeps one whole time round the Ground, so let it come round once first. A phrase you have just chosen starts on the bar line, and until then there is nothing of it to keep: the screen says so.
 
