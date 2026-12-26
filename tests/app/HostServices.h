@@ -118,7 +118,8 @@ class HostServices : public app::Services {
     bool recStart(const app::RecSettings& s) override {
         if (!recRoom) return false;
         recLast = s;
-        recNow.state = s.autoCapture ? app::REC_ARMED : app::REC_TAKING;
+        recNow.state = s.autoCapture || s.need ? app::REC_ARMED : app::REC_TAKING;
+        recNow.bars = s.need ? app::kRecBars[s.bars] : 0;
         recNow.frames = 0;
         recNow.capacity = 441000;
         return true;

@@ -80,6 +80,7 @@ struct LaneMidi {
 // its own, on top of what a step's locks do to it.
 constexpr int kSliceMaps = 16;
 enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2 };
+constexpr int kSliceSwing = 2;   // from this bit up, on the first slice alone: the SWING in the loop, taken off the song (REC, in bars). 0 else
 // ... and how one hit plays it (NoteStart::sliceRev): the other way round than it is set, in a loop that a World turned round
 enum : uint8_t { HIT_FLIPPED = 1, HIT_LOOP_BACK = 2 };
 constexpr int kLoopParts = 256;   // count-ok: a byte's (NoteStart::sliceAt, a place in the loop)
@@ -87,7 +88,7 @@ struct Slice {
     uint32_t start;   // frame
     int8_t pitch;     // semitones, -24..24
     uint8_t level;    // 0..127, 127 as recorded
-    uint8_t flags;    // SLICE_REVERSE, SLICE_MUTED
+    uint8_t flags;    // SLICE_REVERSE, SLICE_MUTED, kSliceSwing
     uint8_t pad;
 };
 struct SliceMap {

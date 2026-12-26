@@ -72,6 +72,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     // AudioRenderer (audio interrupt)
     void beginBlock() override;
+    BarNow barNow(int frames) const override;
     void render(float* left, float* right, int frames) override;
 
     // app::NoteSink (called by the sequencer inside render)

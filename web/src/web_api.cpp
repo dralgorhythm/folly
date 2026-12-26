@@ -327,10 +327,12 @@ struct WebServices : HostServices {
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
+        c.bars = s.need ? kRecBars[s.bars] : 0;
         c.rate = (uint32_t)kSr;
         take.resize(60 * (size_t)kSr);
+        if (s.need > take.size()) return false;
         recorder.start(take.data(), (uint32_t)take.size(), c);
-        if (c.autoCapture) linePos = (int)line.size() + kLineGap - (int)(kSr * 0.8);   // armed: the loop comes round in a moment and is taken whole
+        if (c.autoCapture && !c.bars) linePos = (int)line.size() + kLineGap - (int)(kSr * 0.8);   // armed: the loop comes round in a moment and is taken whole
         return true;
     }
     app::Toast recNoRoom() override { return app::Toast::NoRoomForTakes; }   // (the page is full of takes)
@@ -343,6 +345,8 @@ struct WebServices : HostServices {
         o.capacity = recorder.capacity();
         o.rate = (uint32_t)kSr;
         o.data = recorder.data();
+        o.bars = (uint8_t)recorder.bars();
+        o.playing = recorder.playing();
     }
     int recKeep() override;
     int recSaveError() override { return 0; }
@@ -360,14 +364,14 @@ struct WebServices : HostServices {
     Project* exportScratch = nullptr;
 
     void makeLine(const SampleLib& samples);
-    void listen(float* left, float* right, int frames) {
+    void listen(float* left, float* right, int frames, const BarNow& now) {
         for (int i = 0; i < frames; ++i) {
             const float x = linePos < (int)line.size() ? line[linePos] * lineGain : 0.0f;
             const int32_t v = (int32_t)((x < -1.0f ? -1.0f : x > 1.0f ? 1.0f : x) * 2147483392.0f);
             rx[2 * i] = rx[2 * i + 1] = (uint32_t)v;
             linePos = (linePos + 1) % ((int)line.size() + kLineGap);
         }
-        recorder.block(rx, left, right, frames);
+        recorder.block(rx, left, right, frames, now);
         for (int i = 0; i < frames; ++i) {   // (the level bars: the monitor joins after the instrument's own peak)
             monitorPeak[0] = fabsf(left[i]) > monitorPeak[0] ? fabsf(left[i]) : monitorPeak[0];
             monitorPeak[1] = fabsf(right[i]) > monitorPeak[1] ? fabsf(right[i]) : monitorPeak[1];
@@ -559,6 +563,7 @@ bool WebServices::addTake(int number, const int16_t* frames, size_t n) {
 
 int WebServices::recKeep() {
     if (recorder.state() != audio::Recorder::Done) return -1;
+    recorder.fromTheTop();
     const int number = nextTake;
     if (!addTake(number, recorder.data(), recorder.frames())) return -1;
     changed.insert(takeFile(number));
@@ -991,7 +996,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     for (int off = 0; off < frames; off += kBlock) {
         w.inst->beginBlock();
         w.inst->render(left + off, right + off, kBlock);
-        w.sv.listen(left + off, right + off, kBlock);
+        w.sv.listen(left + off, right + off, kBlock, w.inst->barNow(kBlock));
         w.samples += kBlock;
     }
 }

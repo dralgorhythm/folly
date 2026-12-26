@@ -1,0 +1,7 @@
+# REC in bars: a take of LINE IN begins on the beat it was played on
+
+**Waits for:** #1206
+
+**Check:** Folly's own output into LINE IN, DUCK off, one lane with a hit on each beat. Play, open REC, HEARS on LINE IN, BARS on 2, REC. When the take goes round, listen to it over the song; then keep it (three bars) and listen again
+
+**Pass:** The take begins on its first hit, with nothing of the hit cut off, and goes round as one sound with the song: no flam. The same from the lane. The 96 samples it starts late (`kInputLate`, `BoardServices.cpp`) are counted from how the blocks go round, never measured with a cable
