@@ -284,6 +284,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void takeRequests();
     void takeMidi();
     void leaderStops();
+    void fromTheTop();
     void locate(uint32_t step);
     bool songOver() const;
     void goOn();

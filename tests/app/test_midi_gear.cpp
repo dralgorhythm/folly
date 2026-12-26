@@ -362,6 +362,45 @@ static void chain() {
     }
 }
 
+// The leader on the SYNC socket stops and starts again: it has no START to send, only pulses after a silence.
+static void syncRestarts() {
+    std::unique_ptr<Project> a(new Project);
+    static bool high;
+    const auto pulses = [](Rig& r, int n, double bpm) {
+        const int every = (int)(kRate * 30 / bpm / kBlock + 0.5);
+        for (int p = 0; p < n; ++p) { high = true; r.blocks(8); high = false; r.blocks(every - 8); }
+    };
+    for (const int first : {5, 7, 21}) for (const double then : {120.0, 40.0, 240.0}) {   // (the leader may come back at another tempo)
+        makeSong(*a, "A SONG", 1, 120, 2);
+        a->grounds[0].bars = 2;
+        Rig r(*a);
+        high = false;
+        r.inst->setSyncPins([] { return high; }, nullptr);
+        r.key(Key::Play);
+        const std::string how = " (" + std::to_string(first) + " pulses, 5 s, then " + std::to_string((int)then) + ")";
+        pulses(r, first, 120);
+        r.seconds(5);
+        const size_t n = r.f.notes.size();
+        ok(r.tp->playing && r.tp->gstep == first * 2 - 1, "it waits on its step" + how + ": " + std::to_string(r.tp->gstep));
+        pulses(r, 1, then);
+        ok(r.f.notes.size() > n && r.f.notes[n].ticks <= 2, "a leader that starts again finds step 1" + how);
+        pulses(r, 23, then);
+        ok(r.tp->playing && r.tp->gstep == 24 * 2 - 1, "and they stay together" + how + ": step " + std::to_string(r.tp->gstep));
+        ok(r.f.starts == 2 && r.f.stops == 1 && off(r.f, n, 0) <= (then > 120), "and so does the machine after it" + how);   // (step 2 falls by the old tempo: a faster one is not known yet)
+    }
+    for (const double bpm : {12.0, 20.0, 40.0}) {   // slow and steady is not a stop, nor is a pulse or two that went missing
+        makeSong(*a, "A SONG", 1, 120, 2);
+        Rig r(*a);
+        high = false;
+        r.inst->setSyncPins([] { return high; }, nullptr);
+        r.key(Key::Play);
+        pulses(r, 20, bpm);
+        r.seconds(30 / bpm);
+        pulses(r, 1, bpm);
+        ok(r.f.starts == 1 && r.tp->gstep >= 40, "a slow leader plays on at " + std::to_string((int)bpm) + ": step " + std::to_string(r.tp->gstep));
+    }
+}
+
 // A keyboard plays a lane while the band plays, a take records, songs and Grounds change under the held key: each key let go ends its note.
 static void keyboard() {
     std::unique_ptr<Project> a(new Project), b(new Project);
@@ -484,6 +523,7 @@ int main() {
     following();
     songFollows();
     chain();
+    syncRestarts();
     cablePulled();
     keyboard();
     recorded();

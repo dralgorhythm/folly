@@ -41,7 +41,10 @@ On `MIDI`, START plays the song from the slot picked if DECK's SONG is open, and
 song was. A machine that says where it is (Song Position Pointer) takes the song there: the slot, the time round and the step, with the mutes, cards and FILL it would
 have there. Past the end of a song that stops, Folly is silent. On `SYNC`, PLAY on DECK's SONG plays the song.
 
-If the other machine stops or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
+On `SYNC` there is no START to hear. When the pulses come back after a silence of more than three of them (a quarter of a second at least), Folly begins again at step 1 with the
+other machine.
+
+If the other machine stops for good or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
 ## What MIDI OUT sends
 
