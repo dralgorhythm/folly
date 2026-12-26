@@ -731,7 +731,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
-        follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
+        follow |= (uint32_t)(gr.lanes[li].under == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
         accent |= gr.lanes[li].accent;   // model:
     }
@@ -741,7 +741,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     follow &= ~inWorlds;
     dice_ = g;
     if (ps % cap::kStepsPerBar == 0)   // (a muted lane's too: unmuted inside the bar it plays on at once)
-        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].source == SRC_PHRASE) latchPhrase(li);
+        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].under == SRC_PHRASE) latchPhrase(li);
     const uint32_t cardLanes = tp_.cards.carded;
     const uint16_t turning = (ps + 1) % cap::kStepsPerBar == 0 ? turns_ : (uint16_t)0;   // (in or out of a World on the next line: its first step is not read ahead)
     for (int li = 0; li < kLanes; ++li) {
@@ -769,9 +769,9 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
         const LaneHead& h = gr.lanes[li];
         const auto ahead = [&] { return turning >> li & 1 ? -1 : nextPs; };
         const bool over = inWorlds >> li & 1;
-        if (over || h.source == SRC_PHRASE) {
-            if (over && (h.combine != COMB_BOTH || h.source == SRC_FOLLOW)) continue;   // its steps only gate the world's hits (tapHit)
-            if (h.source == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, ahead(), at, mode, playedEarly, nowMs); continue; }
+        if (over || h.under == SRC_PHRASE) {
+            if (over && (h.combine != COMB_BOTH || h.under == SRC_FOLLOW)) continue;   // its steps only gate the world's hits (tapHit)
+            if (h.under == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, ahead(), at, mode, playedEarly, nowMs); continue; }
         }
         if (syncing) { syncLane(li, nowMs, i); continue; }
         const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
@@ -974,7 +974,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
         const int len = gr.lanes[li].len;
         if (len == 0 || playedBy(li, gr.lanes[li]) == SRC_FOLLOW || laneMuted(li)) continue;
         const LaneHead& h = head(li);
-        if (h.source == SRC_PHRASE) continue;   // (UNDO marks every lane: a phrase's hits aren't the lane's own steps)
+        if (h.under == SRC_PHRASE) continue;   // (UNDO marks every lane: a phrase's hits aren't the lane's own steps)
         if ((inWorlds_ >> li & 1) && h.combine != COMB_BOTH) continue;
         if (nextPs % cap::kStepsPerBar == 0 && (turns_ >> li & 1)) continue;
         const int mode = sliceMode(li);
@@ -1219,8 +1219,8 @@ DBOY_COLD __attribute__((noinline)) bool Sequencer::thinWorld(int li, int gi, in
 DBOY_COLD __attribute__((noinline)) void Sequencer::thinWork() {
     const int li = cuts_.due();
     const Ground& g = pj_.grounds[tp_.pat];
-    if (!tp_.playing && g.lanes[li].source == SRC_PHRASE) latchPhrase(li);   // (as PLAY will)
-    cuts_.work(g, tp_.pat, li, g.lanes[li].source == SRC_PHRASE ? phraseFor(li) : nullptr);
+    if (!tp_.playing && g.lanes[li].under == SRC_PHRASE) latchPhrase(li);   // (as PLAY will)
+    cuts_.work(g, tp_.pat, li, g.lanes[li].under == SRC_PHRASE ? phraseFor(li) : nullptr);
 }
 
 // THIN: whether the lane's own step rests, and the word for it

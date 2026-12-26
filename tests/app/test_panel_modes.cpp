@@ -614,7 +614,7 @@ int main() {
         for (WorldSetup& one : gr.worlds) { one.type = core::kNoUnit; one.hear = kHearNone; }
         for (int l = 0; l < 2; ++l) setStepOn(stepAt(gr, l, 0), true);   // (two that play)
         const int lane = panel.ps.sel;
-        h.source = SRC_EUCLID;
+        h.under = SRC_EUCLID;
         const uint8_t steps = h.len;
         const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };   // a click, and the hand rests
         const auto cell = [&](int i) { wm.describe(bindAt(wm, i), i, c = Cell()); return std::string(c.value.c_str()); };
@@ -626,7 +626,7 @@ int main() {
         pick(1);
         const worlds::WorldDesc* d = worlds::find(w.type);
         ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && h.over && h.world == 0, "one click: the lane is in the first World, at its knob defaults");
-        ok(h.source == SRC_EUCLID && h.len == steps && h.combine == COMB_WORLD, "its own pattern is as it was, underneath");
+        ok(h.under == SRC_EUCLID && h.len == steps && h.combine == COMB_WORLD, "its own pattern is as it was, underneath");
         ok(h.channel == d->first, "it has the part the World leads with");
         wm.apply(bindAt(wm, 1), 1);
         ok(h.channel == d->first + 1 && cell(1) == "FLY " + std::to_string(d->first + 2) && std::string(c.label.c_str()) == "PART", "PART turns it, named by the World");
@@ -634,7 +634,7 @@ int main() {
         wm.apply(bindAt(wm, 2), 1);
         ok(cell(2) == "PLAY TOO" && h.combine == COMB_BOTH, "or play too");
         pick(-1);
-        ok(!h.over && w.type == core::kNoUnit && h.source == SRC_EUCLID, "back to NO WORLD: the lane has its own pattern, and the World is gone with it");
+        ok(!h.over && w.type == core::kNoUnit && h.under == SRC_EUCLID, "back to NO WORLD: the lane has its own pattern, and the World is gone with it");
         int offered = 0, presets = 0, named = 0;
         bool transport = false;
         for (int i = 0; i < worlds::places() + 2; ++i) {
@@ -722,7 +722,7 @@ int main() {
         (void)wm.give(lane, seven);
         gr.lanes[7].over = 0;
         setSource(gr.lanes[8], SRC_FOLLOW);
-        ok(wm.give(8, on) && gr.lanes[8].source == SRC_FOLLOW, "a lane that follows goes into one as well, and follows on when it comes out");
+        ok(wm.give(8, on) && gr.lanes[8].under == SRC_FOLLOW, "a lane that follows goes into one as well, and follows on when it comes out");
         for (LaneHead& l : gr.lanes) l.over = 0;
         setSource(h, SRC_STEPS);
     }

@@ -12,7 +12,7 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     const int pos = stepPos(lane, i);
     v.c = stepAt(g, lane, i);
     v.on = stepPlays(g, lane, i, fill);
-    v.wrote = v.on && h.source != SRC_EUCLID;
+    v.wrote = v.on && h.under != SRC_EUCLID;
     v.smpOwn = -1;
     if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and DECK draw every step of ten lanes)
     int first = 0;

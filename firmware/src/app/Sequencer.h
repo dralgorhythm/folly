@@ -616,7 +616,7 @@ class Sequencer {
     void seatLine(uint32_t g, int in);
     void seatNow(uint32_t lanes);
     void seated();
-    uint8_t playedBy(int li, const LaneHead& h) const { return inWorlds_ >> li & 1 ? (uint8_t)SRC_WORLD : h.source; }   // heardFrom, as it is now
+    uint8_t playedBy(int li, const LaneHead& h) const { return inWorlds_ >> li & 1 ? (uint8_t)SRC_WORLD : h.under; }   // heardFrom, as it is now
     // (THIN's after those: a lane that has none asks its head and no more)
     ThinRing thin_;   // what THIN weighs a World's hits against
     bool thinned(int li, int i, const StepCore& sc) const { return gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(sc, i); }

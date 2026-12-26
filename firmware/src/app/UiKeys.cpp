@@ -254,7 +254,7 @@ void Ui::worldTap(int i) {
         else tp_.seatsHeld = 1;
     }
     if (in) { Str<24> name; name.upper(d->name); say(Toast::LaneInName, name.c_str(), i + 1); }
-    else say(h.source <= SRC_EUCLID && !laneHits(pattern(), i) ? Toast::LaneNoSteps : Toast::LaneOut, i + 1);
+    else say(h.under <= SRC_EUCLID && !laneHits(pattern(), i) ? Toast::LaneNoSteps : Toast::LaneOut, i + 1);
 }
 // The hand still turns as the page goes: what is left of that turn was not meant for the page that comes back.
 bool Ui::turnSpent(int enc) {

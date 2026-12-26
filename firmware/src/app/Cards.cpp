@@ -298,7 +298,7 @@ bool CardTable::nextPhrase(const Project& pj, Ground& g, int l) {
 
 void CardTable::layPhrase(const Project& pj, Ground& g, int l, const CardMove& m) {
     LaneHead& h = g.lanes[l];
-    if (h.source != SRC_PHRASE || findPhrase(pj, (uint16_t)m.old) < 0) return;
+    if (h.under != SRC_PHRASE || findPhrase(pj, (uint16_t)m.old) < 0) return;
     h.phrase = (uint16_t)m.old;
     h.len = (uint8_t)(m.did & 0xff);
     h.rotate = (uint8_t)((uint16_t)m.did >> 8);
@@ -333,21 +333,21 @@ void CardTable::layDrums(LaneHead& h, const Phrase& p) {
 
 // The length a LENGTH move is on: the phrase's or the lane's own, whichever it played as the card landed. The hand may have turned PATTERN since.
 constexpr uint8_t kOnPhrase = 1, kNoOwnLength = 2;   // a LENGTH move's index
-static uint8_t& lenOf(LaneHead& h, const CardMove& m) { return (h.source == SRC_PHRASE) == ((m.index & kOnPhrase) != 0) ? h.len : h.lenAway; }
+static uint8_t& lenOf(LaneHead& h, const CardMove& m) { return (h.under == SRC_PHRASE) == ((m.index & kOnPhrase) != 0) ? h.len : h.lenAway; }
 // A phrase lane that knows no length of its own would take the card's with it as PATTERN turns, and keep it: while the card lies it has the one it played.
 static void ownLength(LaneHead& h, CardMove& m) {
-    if (h.source != SRC_PHRASE || h.lenAway) return;
+    if (h.under != SRC_PHRASE || h.lenAway) return;
     h.lenAway = h.len;
     m.index |= kNoOwnLength;
 }
-static void noOwnLength(LaneHead& h, const CardMove& m) { if ((m.index & kNoOwnLength) && h.source == SRC_PHRASE && h.lenAway == h.len) h.lenAway = 0; }   // the card is off: as it was
+static void noOwnLength(LaneHead& h, const CardMove& m) { if ((m.index & kNoOwnLength) && h.under == SRC_PHRASE && h.lenAway == h.len) h.lenAway = 0; }   // the card is off: as it was
 
 CardMove CardTable::drumMove(const Ground& g, int l, uint8_t fx, const Overlay* over) {
     const LaneHead& h = g.lanes[l];
     const auto home = [&](const void* at) { return over ? over->home(at, 1) : valueAt(at, 1); };
     CardMove m = phraseMove(g, l, l, fx, over, CardDo::NewDrums);
-    if (home(&h.source) != SRC_PHRASE) m.did = (int16_t)((m.did & ~0xff) | home(&h.lenAway));   // (its own length stays with the lane: laneLent)
-    m.index = (uint8_t)(home(&h.source) | home(&h.over) << 3 | home(&h.rates) << 4);
+    if (home(&h.under) != SRC_PHRASE) m.did = (int16_t)((m.did & ~0xff) | home(&h.lenAway));   // (its own length stays with the lane: laneLent)
+    m.index = (uint8_t)(home(&h.under) | home(&h.over) << 3 | home(&h.rates) << 4);
     return m;
 }
 
@@ -446,7 +446,7 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             break;
         }
         case CardDo::SwapPhrases: case CardDo::NextPhrase: {
-            if (h.source != SRC_PHRASE) break;
+            if (h.under != SRC_PHRASE) break;
             const CardMove was = m;
             m.old = (int16_t)h.phrase;
             m.did = (int16_t)(h.len | h.rotate << 8);
@@ -456,11 +456,11 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             break;
         }
         case CardDo::NewDrums: {
-            if (off) held = h.source == SRC_PHRASE;   // (not when its PATTERN was turned since)
+            if (off) held = h.under == SRC_PHRASE;   // (not when its PATTERN was turned since)
             if (!held) break;
             const CardMove was = m;
             const uint8_t lay = h.over;
-            m.index = (uint8_t)(h.source | h.over << 3 | h.rates << 4);
+            m.index = (uint8_t)(h.under | h.over << 3 | h.rates << 4);
             m.old = (int16_t)h.phrase;
             m.did = (int16_t)(h.rotate << 8);
             m.did = (int16_t)(m.did | laneLent(h, (uint8_t)((was.index & (kLentSource | kLentOver)) | (off && lay ? kLentOver : 0)), (uint8_t)was.did));
@@ -544,7 +544,7 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
                     break;
                 case CardDo::Length: {   // (Euclid's hits and rotation stay inside the new length; all three come back on the lift)
                     LaneHead& h = g.lanes[x];
-                    m.index = h.source == SRC_PHRASE ? kOnPhrase : 0;   // (whose length it moves: lenOf)
+                    m.index = h.under == SRC_PHRASE ? kOnPhrase : 0;   // (whose length it moves: lenOf)
                     m.old = (int16_t)(h.len | h.euK << 8);
                     ownLength(h, m);
                     m.did = h.euR;
@@ -660,7 +660,7 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::NewDrums: {
                 LaneHead& h = g.lanes[m.at];
                 const uint8_t source = m.index & kLentSource;
-                if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its PATTERN was turned since: that is the hand's)
+                if (h.under != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its PATTERN was turned since: that is the hand's)
                 laneLent(h, (uint8_t)((m.index & (kLentSource | kLentOver)) | (h.over ? kLentOver : 0)), (uint8_t)(m.did & 0xff));   // (in the World a hand gave it since, if one did)
                 setRates(h, m.index >> 4);
                 h.phrase = (uint16_t)m.old;

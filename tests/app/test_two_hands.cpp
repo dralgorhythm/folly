@@ -48,7 +48,7 @@ void worldLook() {   // going up to look, and down again, gives no lane a World
     const Project was = *r.pj;
     tap(r, Key::Spare); wait(r, 400); tap(r, Key::Spare); wait(r, 400);
     ok(!memcmp(&was.grounds[0].worlds, &r.pj->grounds[0].worlds, sizeof was.grounds[0].worlds), "looking at the Worlds changes none");
-    for (int i = 0; i < kLanes; ++i) ok(was.grounds[0].lanes[i].source == r.pj->grounds[0].lanes[i].source, "... and no lane");
+    for (int i = 0; i < kLanes; ++i) ok(was.grounds[0].lanes[i].under == r.pj->grounds[0].lanes[i].under, "... and no lane");
 }
 void nineDots() {
     Rig r; start(r);

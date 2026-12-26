@@ -162,7 +162,7 @@ bool WorldMode::give(int l, int s) {
     h.over = 0;
     setRide(h, 0);
     if (d && d->ride) {
-        if (!canRide(h)) { p_.say(h.source == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed, h.follow + 1); return false; }
+        if (!canRide(h)) { p_.say(h.under == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed, h.follow + 1); return false; }
         setRide(h, s + 1);
     } else if (d) {
         intoWorld(h, s, part, back && h.combine <= lastMeanwhile(h) ? h.combine : (uint8_t)COMB_WORLD);
@@ -243,7 +243,7 @@ void WorldMode::rest() {
             for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
         }
     }
-    if (d && d->ride && !canRide([&] { LaneHead h = p_.lane(); h.over = 0; return h; }())) { p_.say(p_.lane().source == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed, p_.lane().follow + 1); return; }
+    if (d && d->ride && !canRide([&] { LaneHead h = p_.lane(); h.over = 0; return h; }())) { p_.say(p_.lane().under == SRC_FOLLOW ? Toast::LaneFollows : Toast::NeedsNormalSpeed, p_.lane().follow + 1); return; }
     {
         const AudioHold hold(p_.engine());   // (the lane and its World change together)
         memcpy(g.worlds, now, sizeof now);
@@ -260,8 +260,8 @@ void WorldMode::rest() {
     lastPlace_ = (int8_t)placeNow();
     p_.undoing().more();
     p_.uncovers(to > from ? 1 : -1);
-    if (!d && p_.lane().source == SRC_STEPS && !laneHits(g, lane)) p_.say(Toast::LaneNoSteps, lane + 1);
-    else if (d && d->ride && p_.lane().source == SRC_STEPS && !laneHits(g, lane)) p_.say(Toast::NoStepsToRide, lane + 1);
+    if (!d && p_.lane().under == SRC_STEPS && !laneHits(g, lane)) p_.say(Toast::LaneNoSteps, lane + 1);
+    else if (d && d->ride && p_.lane().under == SRC_STEPS && !laneHits(g, lane)) p_.say(Toast::NoStepsToRide, lane + 1);
     else if (d && d->ear == worlds::Ear::Needs && g.worlds[s].hear >= cap::kLanes) p_.say(Toast::WorldHearsNone);
 }
 

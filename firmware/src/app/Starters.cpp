@@ -26,7 +26,7 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
     LaneHead& h = g.lanes[lane];
     h.len = ph.len;
     if (!*when && keepPhrase(pj, ph) >= 0) {
-        h.source = SRC_PHRASE;
+        h.under = SRC_PHRASE;
         h.phrase = id;
         return;
     }
@@ -40,7 +40,7 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
 
 void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
     LaneHead& h = g.lanes[lane];
-    h.source = d.source == SRC_WORLD ? (uint8_t)SRC_STEPS : d.source;
+    h.under = d.source == SRC_WORLD ? (uint8_t)SRC_STEPS : d.source;
     if (d.source == SRC_WORLD) {   // (over the steps written below)
         intoWorld(h, d.world, d.channel, d.combine);
     } else if (d.source == SRC_FOLLOW) {

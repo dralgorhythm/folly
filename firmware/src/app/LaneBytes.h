@@ -25,7 +25,7 @@ constexpr LaneByte laneFree(size_t at, int wide = 1) { return {(uint16_t)at, (ui
 
 #define DBOY_LANE(m) offsetof(LaneHead, m)
 constexpr LaneByte kLaneBytes[] = {
-    laneChoice(DBOY_LANE(source), kSources, SRC_STEPS),
+    laneChoice(DBOY_LANE(under), kSources, SRC_STEPS),
     laneQuantity(DBOY_LANE(world), 0, cap::kWorldSlots - 1),
     laneQuantity(DBOY_LANE(follow), 0, cap::kLanes - 1),   // (and never itself: sanitize)
     laneQuantity(DBOY_LANE(channel), 0, cap::kWorldChannels - 1),

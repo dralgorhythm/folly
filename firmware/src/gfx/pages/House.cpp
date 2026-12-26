@@ -161,7 +161,7 @@ struct House {
     }
     // ... and what it is going to play there: its phrase's hit, or the leader's
     int planned(int i, int* note) const {
-        if (own.source == SRC_PHRASE) {
+        if (own.under == SRC_PHRASE) {
             const Phrase* const ph = phraseAt(pj, own.phrase);
             const uint8_t rate = phraseRate(own);
             if (!ph || !ph->len || (rate == PR_HALF && i % 2)) return 0;
@@ -169,7 +169,7 @@ struct House {
             *note = phraseNotch(s);
             return stepOn(s) ? s.vel : 0;
         }
-        const int t = own.source == SRC_FOLLOW ? echoes(g, sel, [this](int l) { return g.lanes[l].over != 0; }) : -1;
+        const int t = own.under == SRC_FOLLOW ? echoes(g, sel, [this](int l) { return g.lanes[l].over != 0; }) : -1;
         if (t < 0 || !g.lanes[t].len) return 0;
         const int j = i % g.lanes[t].len;
         return !ownsSteps(g.lanes[t]) || g.lanes[t].over ? heard(t, j, note) : stepPlays(g, t, j, f.tp.fill) ? stepAt(g, t, j).vel : 0;
@@ -200,7 +200,7 @@ struct House {
         }
         if (steps) { if (st.on) st.c.vel = (uint8_t)clampi(lift.of(i, st.c.vel), 1, 127); return st; }   // (LILT: as big and as bright as it sounds)
         int note = 0;
-        int vel = own.source == SRC_PHRASE ? 0 : heard(sel, i, &note);   // (a phrase is all there before it has sounded)
+        int vel = own.under == SRC_PHRASE ? 0 : heard(sel, i, &note);   // (a phrase is all there before it has sounded)
         if (!vel) vel = planned(i, &note);
         st = StepView{};
         st.smpOwn = -1;
@@ -593,7 +593,7 @@ struct House {
             }
             if (const int i = ui.cursor(); still && steps && !bare && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
             if (!steps) {
-                const char* const who = own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
+                const char* const who = own.under == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
