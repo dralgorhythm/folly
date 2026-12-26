@@ -23,7 +23,7 @@ hold FILL
 bars 1
 let FILL
 bars 2
-say Press {FACE ON}[, beside the three bars]. The next part waits for the bar line, then comes in.
+say Press {FACE ON}[, beside the three bars]. The next part waits for this one to end: NEXT counts the bars.
 press FACE ON
 bars 5
 say Tap {LANE 3}, then press {WORLD}. These fireflies are playing that lane.

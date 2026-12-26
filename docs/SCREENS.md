@@ -31,6 +31,21 @@ The key alone is the lane's. WORLD, SOURCE, EXCITE and BODY have no such half, a
 | ring with a dot (middle) (FX) | EFFECT A, EFFECT B |
 | double ring (MIX) | MIX, EQ, COMP, PUMP |
 
+## The line over the lower knobs, the same on every page
+
+Fixed seats, left to right (`gfx/Screen.cpp`: drawFrame, drawPill, drawNext):
+
+| Seat | What stands in it |
+|---|---|
+| What plays | PLAY or STOP and the tempo, over the Ground and `bar.beat`; `WAITS`, `ON SYNC` or `ON MIDI` with no clock |
+| The place | whose the page is, the key's page, its face, and what the lane keys are when they are not lanes. A message stands here too |
+| The lanes | a mark for each of the ten |
+| `NEXT` | what waits, filled when it comes on and hollow when it goes off, and for how long; not there when nothing waits |
+| The table, Energy | the cards on the table, and the embers while Energy is away from `GROUND` |
+
+Whose it is: `LANE 4` with its sound, in the lane's colour; `ALL`, in gold; `GROUND 1` on HOME, WORLD and HARMONY; `SONG` on the rest.
+A page draws no title of its own (MIX keeps the sign over its stage). Amber on this line means that something waits (`tests/lint/amber.sh`).
+
 Held keys, not pages: SHIFT, FILL, TEMP (S, left keypad), KNOBS (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.
 
 ## The sound pages, by engine

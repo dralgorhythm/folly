@@ -72,6 +72,16 @@ static std::string screensDoc() {
         o << " |\n";
         if (n > deepest) deepest = n;
     }
+    o << "\n## The line over the lower knobs, the same on every page\n\n"
+         "Fixed seats, left to right (`gfx/Screen.cpp`: drawFrame, drawPill, drawNext):\n\n"
+         "| Seat | What stands in it |\n|---|---|\n"
+         "| What plays | PLAY or STOP and the tempo, over the Ground and `bar.beat`; `WAITS`, `ON SYNC` or `ON MIDI` with no clock |\n"
+         "| The place | whose the page is, the key's page, its face, and what the lane keys are when they are not lanes. A message stands here too |\n"
+         "| The lanes | a mark for each of the ten |\n"
+         "| `NEXT` | what waits, filled when it comes on and hollow when it goes off, and for how long; not there when nothing waits |\n"
+         "| The table, Energy | the cards on the table, and the embers while Energy is away from `GROUND` |\n\n"
+         "Whose it is: `LANE 4` with its sound, in the lane's colour; `ALL`, in gold; `GROUND 1` on HOME, WORLD and HARMONY; `SONG` on the rest.\n"
+         "A page draws no title of its own (MIX keeps the sign over its stage). Amber on this line means that something waits (`tests/lint/amber.sh`).\n";
     o << "\nHeld keys, not pages: SHIFT, FILL, TEMP (S, left keypad), KNOBS (the ring with a line). UNDO is the S on the right. What each does: docs/KEYMAP.md.\n"
          "\n## The sound pages, by engine\n\n"
          "Built from each engine's C3 row (`EngineDesc::pages`, U02 #157): COLOUR opens on the host's shared page on every lane, then the row's\n"
