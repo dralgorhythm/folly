@@ -778,6 +778,7 @@ CannotSaveThat: There is nothing on this lane that can be saved as a sound.
 PresetUnreadable: That file is damaged. Copy it again from the install package.
 ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:KNOBS}} while you turn.
 LetGoOfTemp: Let go of {{key:TEMP}}, then press {{key:UNDO}} again.
+TakeIsOpen: Another machine asked for a song while the recorder waits for a sound, records or holds a recording. Keep the recording or drop it, then ask for the song again.
 KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.

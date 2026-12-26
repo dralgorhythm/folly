@@ -428,6 +428,7 @@
     X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
     X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
+    X(TakeIsOpen, "SONG NOT LOADED: A TAKE IS OPEN") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \

@@ -1099,6 +1099,32 @@ static void testRedoToASlot(bool playing) {
     ok(r.ui->loadedSlot() == kNoSlot, "a kept work file with a row there is not: from no slot, " + std::to_string(r.ui->loadedSlot()));
 }
 
+// A recording that waits for its sound, runs or is not kept yet lies where a load while stopped puts the new song's samples (#1998): no song comes for it,
+// by a Program Change or because the music stopped under one that waited, and the screen says why. Kept or dropped, the next one does.
+static void testTakeIsOpen(uint8_t state, bool waited) {
+    const std::string how = std::string(state == REC_ARMED ? ", waiting for a sound" : state == REC_TAKING ? ", running" : ", not kept yet") + (waited ? ", STOP with the song waiting" : "");
+    Rig r;
+    r.sv.recOn = true;
+    if (waited) { r.play(); r.to(5); r.load(3); r.to(7); }
+    r.ui->keyDown(Key::Shift); tapKey(r, Key::Rec); r.ui->keyUp(Key::Shift);
+    ok(r.ui->mode() == Mode::Record, "(the REC screen)");
+    tapKey(r, Key::Rec);
+    r.sv.recNow.state = state;
+    for (int b = 0; b < 50; ++b) { r.sv.now += 1; r.ui->tick(); }   // (it has said RECORDING)
+    if (waited) r.tp.playing = 0; else r.load(3);   // (the leader's STOP, or the end of the song: the panel's key is another)
+    for (int b = 0; b < 100; ++b) r.block();
+    ok(!strcmp(r.pj->name, "OLD ONE") && r.sv.recNow.state == state && r.ui->mode() == Mode::Record, "no song is loaded over a recording" + how + ": " + r.pj->name);
+    ok(r.toast() == "SONG NOT LOADED: A TAKE IS OPEN" && !r.sv.songWaiting && !r.ui->undoing().undos(), "the screen says so, nothing waits and there is nothing to undo" + how + ": " + r.toast());
+    r.sv.recNow.state = REC_DONE;
+    const int kept = r.sv.recKeeps;
+    tapKey(r, Key::Play); tapKey(r, Key::Stop);
+    ok(r.sv.recNow.state == REC_DONE && r.sv.recKeeps == kept, "(the take is there still)" + how);
+    r.sv.recNow.state = REC_IDLE;
+    r.load(3);
+    for (int b = 0; b < 100; ++b) r.block();
+    ok(r.isNew(), "with no take open the song loads" + how + ": " + r.toast());
+}
+
 // STOP in the pass between the press and the bar line, with the change posted already: it gives up its line, and is made as stopped. A load, and an UNDO.
 static void testStopOnTheWay() {
     {
@@ -2029,6 +2055,7 @@ int main() {
     testLoadSays(false);
     testLoadSays(true);
     testStopOnTheWay();
+    for (const uint8_t state : {REC_ARMED, REC_TAKING, REC_DONE}) for (const bool waited : {false, true}) testTakeIsOpen(state, waited);
     testUndoOnTheBar();
     testRedoToASlot(false);
     testRedoToASlot(true);
