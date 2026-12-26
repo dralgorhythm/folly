@@ -820,7 +820,7 @@ bool Ui::stepFace(int dir) {
     else if (p == Place::Movers) { moversMode_.setFace(f); return true; }   // (the slide says it)
     else if (p == Place::Deck) setDeckFace(f);
     else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
-    say(Toast::Name, faceOf(p, sound().engine, f).name);
+    dirty();   // (the footer names the face)
     return true;
 }
 
@@ -900,7 +900,7 @@ void Ui::selectPattern(int p) {
         undo_.posts();
         if (tp_.nextPat < 0) say(Toast::StayingOn, tp_.pat + 1);
         else asked();
-
+        if (tp_.nextPat >= 0 && waiting().ground < 0) say(Toast::SongFirst);   // (a song that waits for the end of this one may come before it too)
     } else {
         if (p == tp_.pat) say(Toast::StayingOn, p + 1);   // (the first, and the last)
         tp_.pat = (uint8_t)p;
@@ -1656,7 +1656,8 @@ void Ui::copyKey() {
         say(Toast::PatternCopied, tp_.pat + 1);
     } else {
         clip_.putLane(clean(), tp_.pat, ps.sel);
-        say(Toast::LaneCopied, ps.sel + 1);
+        holds_.copied = (int8_t)ps.sel;   // (said when C is let go: held, the footer says what the lane keys do)
+        if (holds_.verb != Key::Copy || holds_.onLane) sayCopied();
     }
 }
 

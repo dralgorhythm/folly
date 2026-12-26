@@ -246,17 +246,24 @@ void Ui::verbKeyDown(Key k) {
     holds_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
     holds_.verbUsed = false;
     holds_.homed = 0;
+    holds_.copied = -1;
     if (k == Key::Copy) pressKey(k);   // (it takes nothing away: at once)
     dirty();
 }
 void Ui::verbKeyUp(Key k) {
     if (k != holds_.verb) return;
     holds_.verb = Key::Count;
+    if (!holds_.verbUsed) sayCopied();   // (else that lane key's own message stands)
+    holds_.copied = -1;
     const int rolled = holds_.rolled;
     holds_.rolled = -1;
     dirty();
     if (!holds_.verbUsed && k != Key::Copy && clock_.nowMs() - holds_.verbAt < feel::kThoughtMs) verbTap(k);
     if (rolled >= 0) layerDown(rolled);   // the verb was a tap, and the lane key came early: that lane, after it
+}
+void Ui::sayCopied() {
+    if (holds_.copied >= 0) say(Toast::LaneCopied, holds_.copied + 1);
+    holds_.copied = -1;
 }
 void Ui::verbTap(Key k) {
     if (k == Key::Clear) {
@@ -269,6 +276,7 @@ void Ui::verbTap(Key k) {
 void Ui::verbPress(int i) {
     if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
+        sayCopied();
         if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed note, then the next)
         layerDown(i);
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }

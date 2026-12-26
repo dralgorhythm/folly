@@ -381,7 +381,7 @@ static Mark recMark(const Ui& ui) {
 //   1 a held key's job for the ten lane keys 4 LOCK: the step whose knobs these are
 //   2 HAND, CHORDS, MOD: a held layer        5 the place: whose · the key's page · its face (· what the keys are, when not lanes)
 //   3 KNOBS, GROUNDS: what a held key makes of the knobs or keys
-// then what is on beside it: SONG n/m, KEYS, LIT. REC and SOLO stand before all of it as marks and hide none of it.
+// then what is on beside it: SONG n/m, KEYS, LIT. REC, SOLO, TEMP and FILL stand before all of it as marks and hide none of it.
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
@@ -419,7 +419,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
         else { name.add("SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
-        add(name.c_str(), who, true);
+        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // (DECK · SONG, not SONG · DECK · SONG)
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
             Text sn;
@@ -429,9 +430,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             if (sn.n) { sound.ch(' ').add(sn.c_str()); add(sound.c_str(), SoundName, true, false, false, 0); }
         }
         add(ui.onChords() ? "HARMONY" : row.name, Always);
-        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         const size_t keyLen = strlen(row.name);
-        if (strcmp(face, row.name)) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
+        const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");   // (then SONG 2/5 says it)
+        if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
         // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): DECK's HAND (design 13.2), HARMONY (its shelf
         // says whether a key writes or plays), STEP's two faces
         const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? ui.noteKeys() ? "NOTES" : "STEPS" : nullptr;
@@ -452,8 +453,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0;
     const int face = house ? ui.noteKeys() : ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
-    // before the words, a mark for what is on whatever the page: REC, and SOLO, which silences the other lanes until it is let go
-    const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}};
+    // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
+    const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false}};
     const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
     int head = kPad;
     for (const Mark& m : on) head += m.word ? markW(m) + 6 : 0;
