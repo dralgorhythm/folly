@@ -123,7 +123,7 @@ A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the lo
 is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` the runs of the newest card and the one before it, and the commit in a card's log its own.
 
 **K16** (#1776; its table went with K18): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: the dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
-(`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEP, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song
+(`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEPS and NOTES, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song
 in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
 Limits: 0 late blocks, no crash, no run skipped.
 
