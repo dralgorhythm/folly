@@ -183,7 +183,6 @@
     X(LocksCleared, "# LOCKS CLEARED")                      \
     X(NoLocksOnStep, "NO LOCKS ON STEP")                    \
     X(SongEmpty, "SONG IS EMPTY")                           \
-    X(SlotIsNow, "SLOT # IS @")                             \
     X(StepEmpty, "STEP # IS EMPTY")                         \
     X(StepRemoved, "STEP # REMOVED")                        \
     FOLLY_HOUSE_TOASTS(X)                                   \
