@@ -9,6 +9,8 @@
 
 #include "HostServices.h"
 #include "LaneEd.h"
+#include "app/FactoryKits.h"
+#include "app/KitSwap.h"
 #include "app/Model.h"
 #include "app/Row.h"
 #include "app/SampleLib.h"
@@ -598,7 +600,6 @@ static void recorded() {
     ok(!stepOn(stepAt(r.pj->grounds[0], 8, 9)), "and with REC off nothing is written");
 }
 
-// A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
 // A take with no end, from a sequencer on eight channels (#1990): UNDO's record of it stops growing once every step has been written, what was done before
 // the take is still there to undo, and one UNDO takes the take back.
 static void takeWithoutEnd() {
@@ -632,6 +633,58 @@ static void takeWithoutEnd() {
     ok(!memcmp((const void*)was->steps, (const void*)r.pj->grounds[0].steps, sizeof was->steps), "one UNDO, and none of its notes is left: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
 }
 
+// A song loaded while stopped, and the leader's START at once (#1997): the new song's first slot brings its kit while UNDO is still looking at the load.
+// The load is one step all the same, and UNDO of it has the old song whole, its kit's number too.
+static void startsOnLoad(int gap, int stops) {   // `stops`: STOP comes so many passes after START (0: it plays on)
+    const std::string how = ", START after " + std::to_string(gap) + (stops ? ", STOP after " + std::to_string(stops) : std::string());
+    std::unique_ptr<Project> a(new Project), b(new Project), was(new Project), now(new Project), back(new Project);
+    static Kit home, staged, kit;
+    makeSong(*a, "OLD ONE", 1, 120, 1);
+    ok(factoryKitInto(1, kit), "(a kit)");
+    putKitPart(*a, kit);
+    makeSong(*b, "NEW ONE", 1, 120, 1);
+    ok(factoryKitInto(4, kit), "(another)");
+    putKitPart(*b, kit);
+    b->rowLen = 2;
+    b->row[0] = b->row[1] = RowSlot{};
+    b->row[0].kit = 2;
+    b->row[0].times = b->row[1].times = 1;
+    Rig r(*a);
+    r.tp->songKit.home = &home;
+    r.tp->kit.staged = &staged;
+    r.sv.saveSlot(3, *b);
+    r.ui->refreshCard();
+    for (int i = 0; i < 12 && !r.ui->onSong(); ++i) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
+    r.blocks(300);
+    r.ui->undoing().start();
+    const auto same = [](const Project& x, const Project& y) { return !strcmp(x.name, y.name) && x.kit == y.kit && !memcmp((const void*)x.sounds, (const void*)y.sounds, sizeof x.sounds) && !memcmp((const void*)&x.fx, (const void*)&y.fx, sizeof x.fx); };
+    *was = *r.pj;
+    r.load(3);
+    *now = *r.pj;
+    r.blocks(gap);
+    r.lead(120);
+    r.send(midi::Type::Start);
+    if (stops) { r.blocks(stops); r.send(midi::Type::Stop); }
+    r.blocks(900);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp->playing == !stops && r.tp->songKit.on == (stops ? 0 : 2), "(the new song, on kit " + std::to_string(r.tp->songKit.on) + ")" + how);
+    ok(r.ui->undoing().undos() == 1, "a load with START right after it is one step: " + std::to_string(r.ui->undoing().undos()) + how);
+    r.lead(0);
+    r.send(midi::Type::Stop);
+    r.blocks(300);
+    const auto own = [&] { *back = *r.pj; if (r.tp->songKit.on) putKitHome(*back, home); };   // (its own sounds, under the kit it stopped on)
+    own();
+    ok(same(*back, *now), "the new song keeps its own sounds" + how);
+    for (const bool again : {false, true, false}) {
+        if (again) r.ui->keyDown(Key::Shift);
+        r.key(Key::SongK);
+        if (again) r.ui->keyUp(Key::Shift);
+        r.blocks(300);
+        own();
+        ok(same(*back, again ? *now : *was), std::string(again ? "REDO has the new song" : "UNDO has the old song") + ", its sounds and its kit's number: " + back->name + ", kit " + std::to_string(back->kit) + how);
+    }
+}
+
+// A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
 static void worldHears() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "LISTENS", 0, 120);
@@ -669,6 +722,7 @@ int main() {
     keyboard();
     recorded();
     takeWithoutEnd();
+    for (int gap = 0; gap < 5; ++gap) for (const int stops : {0, 1, 2, 3}) startsOnLoad(gap, stops);
     worldHears();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

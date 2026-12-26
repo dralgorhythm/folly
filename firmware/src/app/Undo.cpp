@@ -221,15 +221,22 @@ DBOY_COLD void Undo::songKit() {
     if (seenKit_ == moved) return;
     seenKit_ = moved;
     const bool song = seenSong_ != tp_.song.landed;   // it went because another song came: that is a gesture, and it takes the player's own
-    landsBare_ = tp_.landed != seenLanded_ && !song;
-    j_.close();
+    const bool going = !song && own_ && at_ != kDone && tag_.kind == Kind::Song;   // a song loaded while stopped, and the clock's leader started at once: the look at the load is still to finish
+    landsBare_ = tp_.landed != seenLanded_ && !song && !going;
+    if (!going) j_.close();
     for (int i = j_.undos() + j_.redos() - 1; i >= 0; --i) {   // what was done to a song's kit alone went with it
         Tag& t = j_.undoTagAt(i);
         if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit && j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); })) t.kind = Kind::Spent;
     }
+    const bool wasOwn = !tag_.kit;
     tag_.kit = tp_.songKit.epoch();   // (a turn still going on is another gesture on these sounds)
     if (song) { leftAsOwn(*tp_.song.other); onKit_ = tp_.songKit.on != 0; return; }
-    onKit_ = false;
+    onKit_ = going && wasOwn && tp_.songKit.on;
+    if (going) {   // the load is one gesture still: what it did to the player's own sounds goes in with the rest of it (cameOnKit), the kit does not
+        at_ = 0;
+        if (!wasOwn) absorbKit();
+        return;
+    }
     absorbKit();
     if (landsBare_) return;
     const bool own = own_;   // what the cards on the table had room for on these sounds follows from the last gesture, whatever is going on
