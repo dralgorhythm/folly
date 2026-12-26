@@ -305,6 +305,8 @@ target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 with_engines(screens_golden_test)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+find_package(ZLIB REQUIRED)   # the references are PNG files (app/GreyPng.h)
+target_link_libraries(screens_golden_test PRIVATE ZLIB::ZLIB)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
 # The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp). Every test of a staged page has all of them on,
@@ -635,7 +637,7 @@ target_compile_definitions(demo_drums_test PRIVATE DBOY_PACKS="${CMAKE_CURRENT_S
 target_link_libraries(demo_drums_test PRIVATE fw_dsp)
 target_compile_options(demo_drums_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_drums COMMAND demo_drums_test)
-# the knock (DBOY_KNOCK) is heard across the water in every Starter, on a small speaker too
+# the knock is heard across the water in every Starter, on a small speaker too
 add_executable(knock_level_test app/test_knock_level.cpp ${_render_srcs})
 target_include_directories(knock_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(knock_level_test PRIVATE fw_dsp)
@@ -902,7 +904,6 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1)   # what K15 plays
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
@@ -1190,7 +1191,7 @@ function(share_firmware_objects)
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
         list(REMOVE_ITEM _i ${FW} ${_fw_abs})                                  # every one of these sources sees firmware/src, however it is spelled
         get_target_property(_l ${_t} LINK_LIBRARIES)
-        list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
+        list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads|ZLIB::ZLIB)$")   # the fork's headers and defines change no object outside it; zlib is the references' (app/GreyPng.h)
         foreach(_p d o i l)
             if(NOT _${_p})
                 set(_${_p} "")

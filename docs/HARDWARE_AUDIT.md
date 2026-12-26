@@ -69,7 +69,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 - **32 frames a block (0.73 ms).** What a block costs by itself is about 0.1% (estimate), so bigger blocks buy nothing and cost latency.
 - **One block is made ahead** (`DBOY_AUDIO_AHEAD`), so a heavy one borrows from the light one after it. The price is 0.73 ms more from a key to its sound. On K11 it took the
   worst part from 1,925 late blocks to 0. MIDI and sync leave when their block plays, not when it is made (`audio/BlockAhead.h`).
-- An error on the transfer stops it; `DBOY_I2S_RECOVERY` starts it again from the main loop.
+- An error on the transfer stops it; the firmware starts it again (`board/Recovery.h`) from the main loop.
 - **SGTL5000** ([datasheet](https://pjrc.com/teensy/SGTL5000.pdf)): asks for MCLK before any I2C, and about 400 ms for the reference to rise before the outputs open. We write its registers before MCLK
   runs, as the stock firmware does: on every card the registers read back as written (`codec_readback=0`). `DBOY_CODEC_SETTLE` waits for the reference (#73). LINEOUT
   has no zero-cross detector: ramp it. Its own DSP stays off, since the browser has none.
@@ -80,7 +80,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 ## I2C, knobs, card
 
 - **I2C** runs at about 355 to 390 kHz on both buses. I2C3 can't go faster: the codec ends at 400 kHz, and the keypads' chips need 4.5 V for more. Keep its kernel clock on PCLK: HSI would put the
-  ratio inside the range that stalls `[ES §2.18.4]`. A keypad read takes about 127 us and the lamps 300 us, both by polling in the main loop. `DBOY_I2C_RECOVERY` ends every transfer in time and frees a bus a chip holds low.
+  ratio inside the range that stalls `[ES §2.18.4]`. A keypad read takes about 127 us and the lamps 300 us, both by polling in the main loop. The recovery (`board/Recovery.h`) ends every transfer in time and frees a bus a chip holds low.
 - **Knobs:** no detents, 24 pulses a turn ([PEC12R](https://web.engr.oregonstate.edu/~traylor/ece473/pdfs/PEC12R_datasheet.pdf)). TIM7 samples both lines of all eight at 4 kHz, below the audio (`board/Knob.h`); EXTI can't: seven of the eight B pins share a line that is already used.
 - **Card:** SDMMC2 at 24 MHz (`DBOY_SD_CLKDIV=5`, with flow control, since K7; stock 3.75). High Speed would need a command (CMD6), and more than 40 MHz another clock source, because PLL2R also clocks the FMC.
   Its DMA reaches AXI, SRAM1/2, SRAM4 and FMC, not the TCMs; `sd_diskio.c` lets it into AXI only and copies the rest. How long we wait for a card: `docs/STORAGE.md`.

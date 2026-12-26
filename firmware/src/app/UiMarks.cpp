@@ -1,6 +1,5 @@
 #include "app/Cards.h"
 #include "app/Performers.h"
-#include "app/Staged.h"
 #include "app/Ui.h"
 
 // Where a knob stands, and where its mark goes while a card or the song holds its value: worked out for every frame a page draws, with the values
@@ -12,9 +11,7 @@ namespace app {
 ModeController& Ui::controller() {
     if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
     if (onKnock()) return knockMode_;
-#if DBOY_FINDS
     if (onFinds()) return findsMode_;
-#endif
     if (onSong()) return rowMode_;
     switch (ps.mode) {
 #define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;

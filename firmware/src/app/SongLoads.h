@@ -42,6 +42,7 @@ class SongLoads {
 
     // The slot the panel points at (Panel::slot_): now, or on a bar line if something plays. `wire`: a Program Change asks, and of a slot's
     // two songs it always brings the one with changes, where a press again brings the other.
+    void tellsClock(uint8_t was);
     void load(bool wire = false);
     void tick();   // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in

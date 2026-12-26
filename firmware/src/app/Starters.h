@@ -86,6 +86,13 @@ struct StarterPack {
     uint8_t count;
 };
 
+// A note of kStarterNotes: a position as the lane counts, and (a brief's "3#" or "4b") one semitone over or under it, kept apart by kStarterAbove
+// so one byte holds both: a position is within lim::kNote.
+constexpr int kStarterAbove = 64;   // count-ok: past twice lim::kNote's 24, inside an int8
+constexpr int starterAbove(int v) { return v > kStarterAbove / 2 ? 1 : v < -kStarterAbove / 2 ? -1 : 0; }
+constexpr int starterNotch(int v) { return v - kStarterAbove * starterAbove(v); }
+static_assert(lim::kNote.hi < kStarterAbove / 2 && -lim::kNote.lo < kStarterAbove / 2 && kStarterAbove + lim::kNote.hi <= INT8_MAX, "a position and a semitone over or under it fit one int8 of kStarterNotes");
+
 #include "app/StarterTable.inc"   // kStarterNotes, kStarterLanes, kStarterChanges, kStarterParts, kStarters, kStarterPacks: generated, never edited by hand
 
 constexpr int kStarterCount = (int)(sizeof(kStarters) / sizeof(kStarters[0]));

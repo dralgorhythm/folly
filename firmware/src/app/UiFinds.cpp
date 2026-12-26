@@ -1,8 +1,6 @@
 #include "app/Ui.h"
 #include "app/Toasts.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 // FINDS on the panel (app/Finds.h): what it is shown of a pass, and how it tells: after STOP, one name after another.
 namespace app {
 
@@ -15,12 +13,11 @@ void Ui::findsTick() {
     for (int s = 0; s < cap::kSendSlots; ++s) in.thrown[s] = thrown(s);
     finds_.tick(in, tp_, !quiet);
     const uint32_t now = clock_.nowMs();
-    findsMode_.porch(DBOY_PORCH && finds_.across());
+    findsMode_.porch(finds_.across());
     if (onFinds()) dirty();   // (its water moves)
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;
-#if DBOY_PORCH
     if (lastTold_) {   // the shore is whole: it is shown, once, wherever the panel is
         lastTold_ = false;
         if (!onFinds()) { setMode(Mode::Info); harmonyMode_.setFace(HarmonyMode::FINDS); }
@@ -28,7 +25,6 @@ void Ui::findsTick() {
         dirty();
         return;
     }
-#endif
     if (const int r = finds_.tell(); r >= 0) {
         if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place) findsMode_.entered(now);   // (found in another place: the shore shows where)
         findsMode_.turnedUp(r, now, onFinds());
@@ -67,4 +63,3 @@ __attribute__((noinline)) void Ui::readFinds() {
 }
 
 }  // namespace app
-#endif

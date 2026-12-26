@@ -3,7 +3,6 @@
 #include "app/Params.h"
 #include "core/Capacity.h"
 #include "engines/Registry.h"
-#include "app/Staged.h"
 
 namespace app {
 
@@ -44,12 +43,8 @@ constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};   // MIX: the 
 constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}}, kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
 constexpr Face kDeck[] = {{"HAND", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
 constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34): the harmony to play, then the setup list
-#if DBOY_KNOCK
                           {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)
-#endif
-#if DBOY_FINDS
                           {"FINDS", -1},
-#endif
 };
 constexpr Face kStep[] = {{"STEPS", -1}, {"NOTES", -1}};   // STEP: the house, the lane keys as steps, then as notes
 

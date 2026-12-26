@@ -1,8 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 // FINDS, INFO's third face (app/Finds.h, app/modes/FindsMode.h): a place at dusk, and in it what the player has turned up. What has not turned up yet is
 // there as a shape a step darker than what is behind it; the one FIND has picked has an outline, and the plate beside the knobs says how to find it.
 //   PLACE   the shore, then the places
@@ -116,7 +114,6 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
     const int picked = page.picked(), place = placeOf(ui), first = place * kFindsAPlace;
     const uint32_t now = ui.nowMs();
     const FindScene& in = *kPlaces[place];
-#if DBOY_PORCH
     if (page.onPorch()) {
         PorchScene s;
         ui.porchScene(s);
@@ -131,7 +128,6 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
         drawKnock(cv, s);
         return;
     }
-#endif
     if (page.onShore()) shore(cv, ui);
     else if (const Backdrop* const sheet = views::backdropOf(in.art + kCast)) {
         constexpr uint32_t kShimmer = 0xd08478;
@@ -179,4 +175,3 @@ void findLamp(Canvas& cv, const Ui& ui, int key, int cx, int cy, uint32_t acc) {
 }
 
 }  // namespace gfx::page
-#endif

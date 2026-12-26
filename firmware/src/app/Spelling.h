@@ -38,7 +38,7 @@ inline uint8_t tagAt(const Ground& g, int step) {
 }
 
 // Whether a lane holds a note that was written from its home: any step a hand wrote, on or off (one turned off keeps its note for the hand that
-// turns it on again, and a rhythm may hit it). A step no hand wrote is none: it plays the resting position wherever the lane stands (lens::rests).
+// turns it on again, and a rhythm may hit it). A step no hand wrote is none: it plays the resting position (lens::rests), where a written position 0 does.
 // While a lane holds one its home stays: a new home would read every written step from the wrong place.
 inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
     for (int i = 0; i < cap::kMaxSteps; ++i)
@@ -58,12 +58,14 @@ inline int stepNotch(const Project& pj, const Ground& g, int lane, const StepCor
     return lens::notchOf(stepNote(s), stepMarks(s), gridOf(lensOf(pj, h, lane)), laneHome(h));
 }
 // Step i of `lane` is written at position `notch`, over the chord the Ground's progression has there. The first note of an empty lane homes it.
-inline void setStepNotch(const Project& pj, Ground& g, int lane, int i, int notch) {
+// `above`: semitones over that position (a passing note between two of the scale's, a blue note under a chord tone). A lane that follows keeps
+// them over the degree or the chord tone it moves to.
+inline void setStepNotch(const Project& pj, Ground& g, int lane, int i, int notch, int above = 0) {
     if (!laneHasNotes(g, lane, i)) homeLane(pj, g, lane);
     const LaneHead& h = g.lanes[lane];
     const lens::Spelt sp = lens::atNotch(notch, gridOf(lensOf(pj, h, lane)), laneHome(h), tagAt(g, i));
     StepCore& s = stepAt(g, lane, i);
-    setStepNote(s, sp.note);
+    setStepNote(s, lens::held8(sp.note + above));
     setStepMarks(s, sp.marks);
 }
 // A step turned on by hand. One never written is written on the lane's resting position (0: its ROOT, the degree or the chord's root BASE

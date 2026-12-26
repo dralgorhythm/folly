@@ -171,9 +171,7 @@ extern "C" void Sdram_Start(uint32_t burst) {
 }
 
 void Error_Handler(void) {
-#if DBOY_CRASH_GUARD
     crashHalt((uint32_t)__builtin_return_address(0));
-#endif
     crashSilence();
     while (1) {
     }
