@@ -298,12 +298,17 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.num(h.follow + 1);
             c.bar = h.follow / (float)(kLanes - 1);
             return true;
-        case Pitch:
+        case Pitch: {
+            // IN KEY with SCALE off has no scale to fit a note to, so it plays as OWN NOTES does: the knob says so, and an AUTO that comes to it says OWN
+            const Follow lens = lensOf(p_.project(), h, p_.ps.sel);
+            const bool plain = lens == Follow::InKey && !p_.project().scale;
             c.label.add("PITCH");
             c.value.add(kFollowNames[h.pitch < kFollows ? h.pitch : 0]);
-            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowTags[(int)lensOf(p_.project(), h, p_.ps.sel)]);   // what AUTO means on this sound
+            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowTags[plain ? 0 : (int)lens]);   // what AUTO means on this sound
+            else if (plain) c.value.add(", SCALE OFF"), c.idle = true;
             c.bar = pitchStop(h.pitch) / (float)(kFollows - 1);
             return true;
+        }
         case Base:
             c.label.add("BASE");
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }

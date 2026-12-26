@@ -6985,6 +6985,25 @@ static void testPitchLens() {
         ok(gfx::Canvas::measure(gfx::page::F::kDisplay600_16, "PITCH", gfx::page::kLs04) + kTagGap + gfx::Canvas::measure(gfx::page::F::kDisplay600_16, a.tag, gfx::page::kLs04) <= gfx::page::kCapW - 2 * kTagPad,
            std::string("... and ") + a.tag + " fits beside PITCH");
     }
+    {   // IN KEY with SCALE off has no scale to fit a note to, so it plays as OWN NOTES does: the knob says so and is dimmed, and an AUTO that comes to it says OWN
+        const uint8_t scaleWas = pj.scale;
+        const auto tagOf = [&] { return std::string(r.cell(0).tag.c_str()); };
+        pj.scale = 0;
+        ok(r.val(0) == "AUTO" && tagOf() == "OWN" && !r.cell(0).idle, "AUTO that comes to IN KEY, SCALE off, says OWN: " + tagOf());
+        h.pitch = (uint8_t)Follow::InKey;
+        ok(r.val(0) == "IN KEY, SCALE OFF" && r.cell(0).idle, "IN KEY, SCALE off, says so and is dimmed: " + r.val(0));
+        ok(sounds(0) == 64, "... and plays the note as written (" + std::to_string(sounds(0)) + ")");
+        // (gfx/Screen.cpp drawCell: a value wider than the capsule less 14 goes to the narrower face, cut at the capsule less 10)
+        ok(gfx::Canvas::measure(gfx::page::F::kDisplay600_16, "IN KEY, SCALE OFF", 0) <= gfx::page::kCapW - 10, "... and the words fit the knob's value");
+        for (const Follow f : {Follow::Free, Follow::ToChord, Follow::Key, Follow::Chord}) {
+            h.pitch = (uint8_t)f;
+            ok(!r.cell(0).idle && r.val(0).find("SCALE") == std::string::npos, "SCALE off dims no other PITCH: " + r.val(0));
+        }
+        pj.scale = scaleWas;
+        h.pitch = (uint8_t)Follow::InKey;
+        ok(r.val(0) == "IN KEY" && !r.cell(0).idle, "IN KEY with a scale is plain: " + r.val(0));
+        h.pitch = (uint8_t)Follow::Auto;
+    }
     r.turn(0, -2);
     ok(h.pitch == (uint8_t)Follow::Key && !memcmp(g.steps, was.steps, sizeof g.steps) && notch(0) == 2, "turned back to FOLLOWS KEY, the lane is as it was");
     // NOTE, on STEP
