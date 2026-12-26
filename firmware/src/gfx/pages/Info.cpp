@@ -152,8 +152,9 @@ static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t 
     cv.figure(xb - e * kA, kHullY, e, kHullEnd.h, *cast, kHullEnd.x, kHullEnd.y, body, rim, Canvas::kMirror);
     if (mid <= 0) return;
     cv.fill(x0, kHullY, mid, kA, rim);
-    for (int r = 1; r < 9; r += 3) cv.fill(x0, kHullY + r * kA, mid, (r + 3 < 9 ? 3 : 9 - r) * kA, body);   // (in bands: its ends are part of it, so this middle alone is not the box its name must fit in)
-    cv.fill(x0, kHullY + 9 * kA, mid, kA, mix(body, 0, 128));
+    constexpr int kDeckRows = 9;   // art rows of a raft's deck, its rim among them: its underside and the logs come below
+    for (int r = 1; r < kDeckRows; r += 3) cv.fill(x0, kHullY + r * kA, mid, (r + 3 < kDeckRows ? 3 : kDeckRows - r) * kA, body);   // (in bands: its ends are part of it, so this middle alone is not the box its name must fit in)
+    cv.fill(x0, kHullY + kDeckRows * kA, mid, kA, mix(body, 0, 128));
     for (int x = x0; x < x0 + mid; x += kLogs.w * kA)   // the log ends under the deck, as many as fit
         cv.figure(x, kHullY + 10 * kA, (x0 + mid - x) / kA < kLogs.w ? (x0 + mid - x) / kA : kLogs.w, kLogs.h, *cast, kLogs.x, kLogs.y, body, rim);
     if (lash) for (int x : {xa + 3 * kA, xb - 4 * kA}) cv.fill(x, kHullY, kA, 10 * kA, 0xb8b2cc);   // a rope round the deck near each end, where a short raft has no room for it
