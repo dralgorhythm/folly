@@ -42,25 +42,22 @@ void MX_DMA_Init(void)
   /* DMA controller clock enable */
   __HAL_RCC_DMA1_CLK_ENABLE();
 
+  /* FIREFORK (dboy): only the audio uses DMA here. A stream or channel the bootloader left running would go on writing into our RAM, so stop them all
+     (the stock app sets up streams 0, 1, 4, 5 and BDMA channels 0, 1 for I2C and MIDI, which we do without DMA). */
+  for (uint32_t s = DMA1_Stream0_BASE; s <= DMA1_Stream7_BASE; s += DMA1_Stream1_BASE - DMA1_Stream0_BASE)
+    ((DMA_Stream_TypeDef *)s)->CR = 0;
+  __HAL_RCC_BDMA_CLK_ENABLE();
+  BDMA_Channel0->CCR = 0;
+  BDMA_Channel1->CCR = 0;
+  __HAL_RCC_BDMA_CLK_DISABLE();
+
   /* DMA interrupt init */
-  /* DMA1_Stream0_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 2, 2);
-  HAL_NVIC_EnableIRQ(DMA1_Stream0_IRQn);
-  /* DMA1_Stream1_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(DMA1_Stream1_IRQn, 2, 2);
-  HAL_NVIC_EnableIRQ(DMA1_Stream1_IRQn);
   /* DMA1_Stream2_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA1_Stream2_IRQn, 0, 1);
   HAL_NVIC_EnableIRQ(DMA1_Stream2_IRQn);
   /* DMA1_Stream3_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA1_Stream3_IRQn, 0, 1);
   HAL_NVIC_EnableIRQ(DMA1_Stream3_IRQn);
-  /* DMA1_Stream4_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(DMA1_Stream4_IRQn, 2, 0);
-  HAL_NVIC_EnableIRQ(DMA1_Stream4_IRQn);
-  /* DMA1_Stream5_IRQn interrupt configuration */
-  HAL_NVIC_SetPriority(DMA1_Stream5_IRQn, 2, 0);
-  HAL_NVIC_EnableIRQ(DMA1_Stream5_IRQn);
 
 }
 

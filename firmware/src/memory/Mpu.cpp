@@ -75,7 +75,7 @@ void mpuConfigure() {
     setRegion(1, (uint32_t)&dmaBuffers, sizeof(DmaBuffers), MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false,
               true, true);
 
-    // 2. SRAM4 (D3): the BDMA / I2C scratch lives here. Non-cacheable for the same reason.
+    // 2. SRAM4 (D3): written uncached while it takes its code, like region 6. Its first 2 KB stay uncached, for a transfer's bytes (none today).
     setRegion(2, 0x38000000, 16 * 1024, MPU_REGION_FULL_ACCESS, MPU_TEX_LEVEL1, false, false, true, true);
 
     // 6. SRAM1/2 (D2, 32 KB): written uncached while it takes its code (mpuSealPacked() caches it then), or in a build for the probe
