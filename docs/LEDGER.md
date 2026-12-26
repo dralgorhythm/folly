@@ -241,7 +241,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1691 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
 | resolver.note | 1972 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
-| engine.fm | 2325 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
+| engine.fm | 2405 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
 | engine.bow | 3724 | Bow engine, CELLO (two delay lines with the bow between them, coefficients twice a block), one lane re-struck every 8 blocks |
@@ -272,8 +272,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.song | 138530 | The stress scene when another song comes in on a downbeat and plays its row (app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. No slices, loops or phrases in use |
 | rec.round | 2702 | The recorder while a take in bars goes round in place of the song (audio/Recorder.h): the meter and the take, a sample at a time. Only on the REC page, with a take done and not kept. About 1% of a block |
 | mover.waves | 5055 | A mover's waves (audio/MoverWave.h): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
-| mover.lanes | 14006 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
-| mover.glide | 16478 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
+| mover.lanes | 15196 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
+| mover.glide | 17640 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
 | mover.notes | 26385 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
 | mover.chord | 24501 | The same six struck at once: one call, since they move alike |
 | lane.slide | 24875 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
