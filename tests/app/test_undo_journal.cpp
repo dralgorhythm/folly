@@ -146,6 +146,31 @@ int main() {
         k.take(0, 64, Tag{2});   // (the same gesture goes on)
         ok(k.undos() == 0 && !k.undo() && v[8] == 201 && !memcmp(sh, v, 64), "a gesture longer than the ring is not undone, and says so");
     }
+    for (const bool first : {false, true}) for (const bool same : {false, true}) {   // covered: what is absorbed on one side of a gesture stays on that side, whichever of its bytes the gesture changed
+        uint8_t v[64], sh[64], rg[400];
+        memcpy(v, "DEMO 1\0\0", 8); memset(v + 8, 0, 56);
+        static app::UndoJournal<Tag, 4> k;
+        const app::UndoJournal<Tag, 4>::Part vp{v, sizeof v};
+        k.init(&vp, 1, sh, rg, sizeof rg);
+        if (!same) v[5] = '7';
+        v[30] = 1;
+        if (first) k.take(20, 64, Tag{1}), k.cover(0, 8), k.take(0, 20, Tag{1});
+        else k.take(0, 64, Tag{1}), k.cover(0, 8);
+        k.close();
+        Bytes there(v, v + 64), here(64);
+        k.undo();
+        ok(!memcmp(v, "DEMO 1", 7) && !v[30], "a covered gesture goes back");
+        memcpy(v, "LAMP 22", 8);
+        k.absorb(0, 8);
+        here.assign(v, v + 64);
+        for (int i = 0; i < 3; ++i) {
+            k.redo();
+            ok(Bytes(v, v + 64) == there, "the other side has its own name");
+            if (i == 1) { v[3] = 'X'; k.absorb(0, 8); there.assign(v, v + 64); }
+            k.undo();
+            ok(Bytes(v, v + 64) == here, "and this one the name it got meanwhile");
+        }
+    }
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }
