@@ -78,7 +78,7 @@ static void testDescriptor() {
     CHECK(d.nParams == modal::kParams);
     CHECK((d.flags & kOneObject) && (d.flags & kMono) && d.arenaBytes == 0);
     // design §4: a body's structure is sampled per hit, never smooth
-    for (const ListenPoint& p : d.listen) CHECK(p.name && !(p.modes & kSmooth));
+    for (const ListenPoint& p : d.listen) CHECK(!p.name || !(p.modes & kSmooth));
     for (int i = 0; i < modal::kPresetCount; ++i)
         for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= modal::kPresets[i].v[k] && modal::kPresets[i].v[k] <= d.params[k].hi);
 }

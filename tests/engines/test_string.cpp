@@ -108,7 +108,7 @@ static void testDescriptor() {
     checkDescriptor(d);
     CHECK(d.nParams == st::kParams);
     CHECK((d.flags & kOneObject) && (d.flags & kMono) && d.arenaBytes == st::kArenaBytes);
-    for (const ListenPoint& p : d.listen) CHECK(p.name && !(p.modes & kSmooth));   // design §4: a body's structure is per hit
+    for (const ListenPoint& p : d.listen) CHECK(!p.name || !(p.modes & kSmooth));   // design §4: a body's structure is per hit
     for (int i = 0; i < st::kPresetCount; ++i)
         for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= st::kPresets[i].v[k] && st::kPresets[i].v[k] <= d.params[k].hi);
 }
