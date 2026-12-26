@@ -20,8 +20,13 @@ Toast RecordSession::key(int sampleCount) {
     }
     dropAsked_ = false;
     if (sampleCount >= kMaxSamples) return Toast::SampleListFull;   // at REC, not at OK: a take that cannot be kept is not recorded at all
-    if (!recorder_.recStart(set_)) { const Toast why = recorder_.recNoRoom(); return why != kNoToast ? why : Toast::NoRoomForTakes; }
-    seen_ = set_.autoCapture ? REC_ARMED : REC_TAKING;
+    if (!recorder_.recStart(set_)) {
+        if (set_.need) return Toast::NoRoomForBars;
+        const Toast why = recorder_.recNoRoom();
+        return why != kNoToast ? why : Toast::NoRoomForTakes;
+    }
+    seen_ = set_.need || set_.autoCapture ? REC_ARMED : REC_TAKING;
+    if (set_.need) return Toast::WaitingForBar;
     return set_.autoCapture ? Toast::WaitingForSound : Toast::Recording;
 }
 

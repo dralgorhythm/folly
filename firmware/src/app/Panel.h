@@ -118,6 +118,7 @@ class Panel {
     bool rootMoves(int ln, const Sound& to) const;
     void rootFollows(int ln, const Sound& to, bool empty);   // `empty`: only in the Grounds where it has no notes
     const PhraseBank& phrases() const;
+    void emptyLane(Ground& g, int ln);
     void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
 

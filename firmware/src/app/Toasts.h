@@ -282,6 +282,9 @@
     X(SampleListFull, "SAMPLE LIST FULL")                   \
     X(WaitingForSound, "WAITING FOR SOUND")                 \
     X(Recording, "RECORDING")                               \
+    X(WaitingForBar, "WAITING FOR THE BAR")                 \
+    X(NoRoomForBars, "NO ROOM: FEWER BARS")                 \
+    X(BarsDoIt, "BARS DOES THAT")                          \
     X(TakeClipped, "TAKE CLIPPED")                          \
     X(ExportMissing, "SAVED, # WAVS MISSING")               \
     X(SongSaved, "SONG SAVED TO @")                         \

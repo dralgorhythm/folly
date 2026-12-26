@@ -473,7 +473,11 @@ Plug something into LINE IN, hold {{key:SHIFT}} and press {{key:REC}}.
 
 {{screen:REC|Recording}}
 
-{{key:REC}} gets it ready: the take starts with the first sound, and {{key:REC}} again stops it. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and onto the lane. If the lane had a synth on it, {{key:UNDO}} brings that back.
+While a song plays, a take is as long as {{knob:REC/BARS}} says. {{key:REC}} waits for the bar line, and the take ends by itself. Then it goes round in time with the song, so you hear it before you decide. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and the lane is a loop from then on, in time and as loud as you heard it. {{key:UNDO}} brings the old lane back. {{key:CLEAR}} drops the take.
+
+{{knob:REC/HEARS}} on `FOLLY` takes what Folly itself plays. Solo a lane first to take that lane alone.
+
+With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the first sound instead, and {{key:REC}} again stops the take.
 
 That is the recorder for sound. {{key:REC}} on its own records your playing: see {{ref:step}}.
 

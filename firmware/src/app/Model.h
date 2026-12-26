@@ -79,7 +79,7 @@ struct LaneMidi {
 // A sample cut into slices. It belongs to the sample, not to a lane: every lane that plays the sample plays the same slices. Each slice has settings of
 // its own, on top of what a step's locks do to it.
 constexpr int kSliceMaps = 16;
-enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2 };
+enum : uint8_t { SLICE_REVERSE = 1, SLICE_MUTED = 2, SLICE_SWUNG = 4 };   // SLICE_SWUNG, on the first alone: the loop was taken off the song (REC, in bars) with its swing in it
 // ... and how one hit plays it (NoteStart::sliceRev): the other way round than it is set, in a loop that a World turned round
 enum : uint8_t { HIT_FLIPPED = 1, HIT_LOOP_BACK = 2 };
 constexpr int kLoopParts = 256;   // count-ok: a byte's (NoteStart::sliceAt, a place in the loop)

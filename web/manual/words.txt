@@ -352,14 +352,14 @@ PLACE: Where you look: the whole shore, or one of its four places.
 FIND: Which of the things to find you look at. Its hint and its page stand beside it.
 
 [REC]
-SOURCE: What to record.
+HEARS: What a take is of: LINE IN, or FOLLY, all that it plays.
 GAIN: How much to turn the input up.
 CAPTURE: MANUAL starts when you say. AUTO waits for sound.
 THRESHOLD: How loud before AUTO starts.
 INPUT: Left, right or both.
 MONITOR: How loud you hear the input.
 AUTO STOP: Ends the take after this much silence.
-TIME LEFT: How many seconds are left. It only shows.
+BARS: How long a take is while the song plays. FREE: until you stop it.
 
 [SLICE EDIT]
 SLICE: Picks a slice and plays it.

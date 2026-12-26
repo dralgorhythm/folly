@@ -5,6 +5,7 @@
 namespace audio {
 
 static constexpr int kAboveFor = 8;    // samples the input must be over the threshold: one tick of noise is not a sound
+static constexpr float kCutKeep = 0.97f;   // a cut in the take that goes round is gone in 3 ms
 static constexpr float kFullScale = 1.0f / 2147483648.0f;
 
 void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
@@ -21,12 +22,16 @@ void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     clipped_ = false;
     decay_ = expf(-1.0f / (0.02f * (float)c.rate));   // the level falls in 20 ms
     quietNeed_ = (uint32_t)(c.stopSeconds * (float)c.rate);
-    state_ = c.autoCapture ? Armed : Capturing;
+    due_ = -1;
+    playAt_ = 0;
+    out_ = jump_ = 0.0f;
+    cut_ = false;
+    state_ = c.autoCapture || c.bars ? Armed : Capturing;
 }
 
 void Recorder::stop() {
     if (state_ == Armed) state_ = Idle;
-    else if (state_ == Capturing) state_ = Done;
+    else if (state_ == Capturing) { c_.bars = 0; state_ = Done; }
 }
 
 void Recorder::clear() {
@@ -57,7 +62,7 @@ inline void Recorder::take(float x) {
         state_ = Capturing;
     }
     if (state_ != Capturing) return;
-    if (used_ >= capacity_) { state_ = Done; return; }
+    if (used_ >= capacity_) { c_.bars = 0; state_ = Done; return; }
     buffer_[used_] = v;
     used_ = used_ + 1;
     if (quietNeed_) {
@@ -66,8 +71,43 @@ inline void Recorder::take(float x) {
     }
 }
 
-void Recorder::block(const uint32_t* rx, float* left, float* right, int frames) {
+// What the song's bar lines say to a take in bars
+void Recorder::follow(const BarNow& now) {
+    if (state_ == Armed) {
+        if (!now.playing) due_ = -1;   // (STOP: it waits for the next PLAY)
+        else if (now.at >= 0 && now.bar % c_.bars == 0) { due_ = now.at + c_.late; firstBar_ = lastBar_ = now.bar; }
+    } else if (state_ == Capturing) {
+        const bool lost = !now.playing || (now.at >= 0 && now.bar != lastBar_ + 1);   // STOP, or the song went elsewhere: what there is, in no bars
+        if (lost) { c_.bars = 0; state_ = Done; return; }
+        if (now.at < 0) return;
+        lastBar_ = now.bar;
+        if (now.bar == firstBar_ + c_.bars) due_ = now.at + c_.late;
+    }
+}
+
+// The take, round and round from the line where it began
+void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
+    const bool instead = source_ == Output && now.playing;
+    const int line = now.playing && now.at >= from && now.bar % c_.bars == 0 ? now.at : -1;
+    uint32_t at = playAt_;
+    if (!now.playing && at < used_) { at = used_; cut_ = true; }
+    for (int i = from; i < frames; ++i) {
+        if (i == line && at) { at = 0; cut_ = true; }
+        const float v = at < used_ ? (float)buffer_[at] * (1.0f / 32767.0f) : 0.0f;
+        if (cut_) { jump_ = out_ - v; cut_ = false; }
+        if (at < used_ && ++at == used_) cut_ = true;
+        out_ = v + jump_;
+        jump_ *= kCutKeep;
+        if (instead) left[i] = right[i] = out_;
+        else { left[i] += out_; right[i] += out_; }
+    }
+    playAt_ = at;
+}
+
+void Recorder::block(const uint32_t* rx, float* left, float* right, int frames, const BarNow& now) {
     if (!listening_ && state_ == Idle) return;
+    if (c_.bars) follow(now);
+    int round = state_ == Done && c_.bars ? 0 : -1;   // from here on the take goes round
     const bool line = source_ == Line;
     const float mon = line ? monitor_ : 0.0f;
     const bool taking = state_ == Armed || state_ == Capturing;
@@ -94,9 +134,14 @@ void Recorder::block(const uint32_t* rx, float* left, float* right, int frames) 
         const float m = fabsf(x);
         if (m > pk) pk = m;
         if ((fabsf(l) >= 0.999f || fabsf(r) >= 0.999f) && state_ != Idle) clipped_ = true;   // each side: L+R of one loud side would read half
-        if (taking) take(x);
+        if (taking && due_ >= 0 && due_-- == 0) {
+            if (state_ == Armed) state_ = Capturing;
+            else if (state_ == Capturing) { state_ = Done; playAt_ = c_.late; round = i; }
+        }
+        if (taking && (!c_.bars || state_ != Armed)) take(x);
     }
     peak_ = pk;
+    if (round >= 0) goRound(left, right, round, frames, now);
 }
 
 }  // namespace audio

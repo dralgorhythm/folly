@@ -107,6 +107,7 @@ static void showSpread(const BindCtx&, int v, Cell& c) { static const char* cons
 static void showRate(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " BAR" : " BARS"); }
 static void showLength(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " CHORD" : " CHORDS"); }
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
+static void showRecBars(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("FREE"); else c.value.num(kRecBars[v]); }
 
 // ---- what a cell says besides its value
 static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.why = Toast::NeedsArpMode; }
@@ -116,7 +117,9 @@ static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
 static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.why = Toast::WorldMovesChords; }
-static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
+static void dimInBars(const BindCtx& x, int, Cell& c) { c.dis = x.rec.need != 0; if (c.dis) c.why = Toast::BarsDoIt; }
+static void idleThreshold(const BindCtx& x, int v, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; dimInBars(x, v, c); }
+static void idleBars(const BindCtx& x, int v, Cell& c) { c.idle = v && !x.rec.need; }   // (stopped)
 
 // TEMPO and SWING on a Ground with its own: the label names the Ground ("TEMPO G3"), so the player sees whose value the knob turns.
 static void ownPace(const BindCtx& x, int, Cell& c) {
@@ -159,11 +162,12 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::PartVoices, "VOICES ", REF(U8, x.pj.sounds[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
     // REC: the take's settings
     {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
-    {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture},
+    {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture, dimInBars},
     {BD::RecThreshold, "THRESHOLD", REF(I8, x.rec.thresholdDb), -60, -6, 0, 54.0f, -60, 1, nullptr, showRecThreshold, idleThreshold},
     {BD::RecChannel, "INPUT", REF(U8, x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
     {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr, showRecMonitor, dimLineIn},
-    {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop},
+    {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop, dimInBars},
+    {BD::RecBars, "BARS", REF(U8, x.rec.bars), 0, kRecBarChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecBars, idleBars},
     // HOME (design §5, L21): the Ground's Energy rest level, what FILL lifts from and SHIFT + FILL drains from. Placed by the panel map (U01)
     {BD::Energy, "ENERGY", REF(U8, x.g.rest), EN_BREAK, EN_PEAK, BF_PLACE, 0.0f, 0, 1, nullptr, showEnergy},
     // INFO, PROJECT: what TEMP's release does and where it lands (design L12)

@@ -16,6 +16,7 @@
 #include "app/Thin.h"
 #include "app/Performers.h"
 #include "app/Transport.h"
+#include "audio/AudioRenderer.h"
 #include "app/WorldSlots.h"
 #include "core/Probe.h"
 #include "core/Random.h"
@@ -127,6 +128,17 @@ class Sequencer {
         const float in = (float)((double)clock_ - frames - ticks_.sampleUnswung((uint32_t)step)) / (float)ticks_.stepSamples();
         const float beat = ((float)(step & (int)(16 * cap::kStepsPerBeat - 1)) + in) / (float)cap::kStepsPerBeat;   // count-ok: fx::lane::kPlaceBeats
         return beat < 0.0f ? beat + 16.0f : beat < 16.0f ? beat : beat - 16.0f;   // count-ok: the same
+    }
+    // The bar line in the block of `frames` just worked out, on the sample its first step falls on
+    DBOY_COLD BarNow barNow(int frames) const {
+        BarNow b;
+        b.playing = begun() && tp_.playing;
+        if (!b.playing || tp_.gstep < 0 || tp_.gstep % cap::kStepsPerBar) return b;
+        const double in = ticks_.sampleUnswung((uint32_t)tp_.gstep) - ((double)clock_ - frames);
+        if (in < 0.0 || in >= frames) return b;
+        b.at = (int)in;
+        b.bar = tp_.gstep / cap::kStepsPerBar;
+        return b;
     }
     // The last block's step line changed the sounds (a kit, a knob of the song's): its notes are for what is bound after it.
     bool soundsLanded() const { return soundsLanded_; }

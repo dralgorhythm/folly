@@ -4538,9 +4538,9 @@ static void testRecord() {
         g.shiftKey(Key::Rec);
         ok(g.ui->mode() == Mode::Record && g.sv.recListening, "and back on the REC screen the input is open again");
     }
-    ok(r.label(0) == "SOURCE" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP", "with its knobs");
+    ok(r.label(0) == "HEARS" && r.label(3) == "THRESHOLD" && r.label(6) == "AUTO STOP" && r.label(7) == "BARS", "with its knobs");
     r.turn(0, 1);
-    ok(r.sv.recLast.source == 1 && r.val(0) == "OUTPUT", "SOURCE reaches the recorder: what the Drumboy plays");
+    ok(r.sv.recLast.source == 1 && r.val(0) == "FOLLY", "HEARS reaches the recorder: what Folly plays");
     r.turn(0, -1);
     r.turn(1, 4);
     ok(r.sv.recLast.gain == 4 && r.val(1) == "+6.0 dB", "GAIN in 1.5 dB steps");

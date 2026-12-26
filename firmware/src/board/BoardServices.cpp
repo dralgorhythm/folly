@@ -31,6 +31,8 @@ bool CardExport::close(bool keep) {
     if (keep) showBusy(app::Toast::Checking);   // (all of it is read back)
     return board::card.exportClose(keep);
 }
+// From a bar line rendered to what is played on it coming back in: the block waits its turn, goes out, and what comes in waits for its block to fill
+static constexpr uint8_t kInputLate = (DBOY_AUDIO_AHEAD ? 3 : 2) * I2S_BLOCK_SIZE;
 static CardExport cardExport;
 audio::ExportFiles& exportFiles() { return cardExport; }
 
@@ -121,13 +123,15 @@ class BoardServices : public app::Services {
 #endif
         size_t frames = 0;
         int16_t* at = board::card.lendPool(frames);
-        if (frames < AUDIO_SAMPLE_RATE / 2) { board::card.endLend(); return false; }
+        if (frames < AUDIO_SAMPLE_RATE / 2 || frames < s.need) { board::card.endLend(); return false; }
         audio::Recorder::Config c;
         c.source = s.source == 0 ? audio::Recorder::Line : audio::Recorder::Output;
         c.channel = s.channel;
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = app::kRecStops[s.stop < app::kRecStopChoices ? s.stop : 0];
+        c.bars = s.need ? app::kRecBars[s.bars] : 0;
+        c.late = s.source == 0 ? kInputLate : 0;
         c.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         {
             const app::AudioHold hold(*this);
@@ -147,6 +151,8 @@ class BoardServices : public app::Services {
         o.capacity = recorder.capacity();
         o.rate = (uint32_t)AUDIO_SAMPLE_RATE;
         o.data = recorder.data();
+        o.bars = (uint8_t)recorder.bars();
+        o.playing = recorder.playing();
     }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;

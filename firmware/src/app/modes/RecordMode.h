@@ -12,7 +12,7 @@ namespace app {
 class RecordMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { RecSource = B::Mode, RecRoom };
+    enum Tag : int16_t { RecSource = B::Mode };
 
     explicit RecordMode(Panel& p) : p_(p) {}
 
@@ -22,6 +22,7 @@ class RecordMode final : public ModeController {
     bool key(Key k) override;
 
     void keepTake(bool toLane);   // OK (to the lane that plays the part, if it is a sampler's) or off the screen (to the file only)
+    void pace();                  // how long BARS is now, at the tempo heard
     void leave();                 // off the REC screen: a take is kept, a wait given up, the input off
 
    private:

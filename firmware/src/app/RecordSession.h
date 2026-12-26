@@ -29,6 +29,9 @@ public:
     const RecStatus& status() const { return rec_; }
     float level() const { return level_; }   // the meter, 0..1
 
+    // The frames the take BARS asks for would last now, 0: it is not in bars (FREE, or no song plays). One under way keeps what it began with.
+    void pace(uint32_t need) { if (rec_.state == REC_IDLE || rec_.state == REC_DONE) set_.need = need; }
+
     // ---- the input
     void refresh() { recorder_.recStatus(rec_); }                 // look at the take now
     void listen(bool on) { recorder_.recListen(set_, on); }       // the meter and the line input on (with these settings) or off

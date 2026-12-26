@@ -3172,6 +3172,7 @@ void Ui::tick() {
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {
         Toast m;
+        recordMode_.pace();
         if (recSess_.poll(now, m)) {
             if (m != Toast::None) say(m);
             dirty();
@@ -3270,7 +3271,9 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
     SliceMap* to = sliceMapFor(pj_, smp);
     if (!to) { say(Toast::MostSamplesCut, kSliceMaps); return false; }
     const bool clean = !asked && !edited();   // (a cut the device makes by itself is not the player's edit)
+    const bool swung = to->sample == smp && (to->s[0].flags & SLICE_SWUNG);
     const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS], kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh);
+    if (swung) fresh.s[0].flags |= SLICE_SWUNG;
     undo_.follows();   // (the knob that asked for it, or the sample that came in, takes it back with it)
     {
         const AudioHold hold(engine_);

@@ -158,15 +158,15 @@ void Panel::copyGroundOn() {
     say(Toast::CopiedOn, to + 1);
 }
 
-void Panel::emptyLane(int ln) {
-    Ground& g = pattern();
+void Panel::emptyLane(int ln) { emptyLane(pattern(), ln); }
+void Panel::emptyLane(Ground& g, int ln) {
     LaneHead& h = g.lanes[ln];
     lanePlays(h, SRC_STEPS);
     h.over = 0;
     tp_.reseat = (uint16_t)(tp_.reseat | 1u << ln);
     h.euK = 0;
     for (int i = 0; i < kMaxSteps; ++i) {
-        StepCore& s = step(ln, i);
+        StepCore& s = stepAt(g, ln, i);
         memset(&s, 0, sizeof(s));
         s.vel = 100;
         s.gate = h.gate;
