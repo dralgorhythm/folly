@@ -115,6 +115,15 @@ inline void spellStep(const Project& pj, Ground& g, int lane, int i, int pitch, 
     setStepNote(s, sp.note);
     setStepMarks(s, sp.marks);
 }
+// Step i of `lane` is written with a note the sequencer has spelt as it was heard (Sequencer::keepHit), counted from `home`; and whether it still holds it
+inline void keepNote(Ground& g, int lane, int i, lens::Spelt sp, uint8_t home) {
+    if (!laneHasNotes(g, lane)) g.lanes[lane].home = home;
+    StepCore& s = stepAt(g, lane, i);
+    setStepNote(s, sp.note);
+    setStepMarks(s, sp.marks);
+    setStepOn(s, true);
+}
+inline bool stillHolds(const StepCore& s, lens::Spelt sp) { return stepNote(s) == sp.note && stepMarks(s) == sp.marks; }
 // What step `s` of `lane` plays under chord `c` (null: the one the progression has at step i): lens::pitch, for a page
 inline int stepSounds(const Project& pj, const Ground& g, int lane, int i, const StepCore& s, const lens::Chord* c) {
     const LaneHead& h = g.lanes[lane];

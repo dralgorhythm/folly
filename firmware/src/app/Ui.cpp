@@ -2684,7 +2684,7 @@ void Ui::writeRecorded() {
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
             StepCore& st = stepAt(g, h.lane, h.place % len);
-            if (!stepOn(st) || (h.note != kLiveBase && (stepNote(st) != h.note || stepMarks(st) != h.marks))) continue;
+            if (!stepOn(st) || (h.note != kLiveBase && !stillHolds(st, {h.note, h.marks}))) continue;
             take();
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
@@ -2703,10 +2703,7 @@ void Ui::writeRecorded() {
         if (!stepOn(st) || h.note != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
         if (h.note != kLiveBase) {   // the note as it was heard, alone
             const int at = h.place % ln.len;
-            if (!laneHasNotes(pattern(), h.lane)) ln.home = h.home;
-            setStepNote(st, h.note);
-            setStepMarks(st, h.marks);
-            setStepOn(st, true);
+            keepNote(pattern(), h.lane, at, {h.note, h.marks}, h.home);
             for (int k = 0; k < kLockSteps; ++k) removeLock(pattern(), h.lane * cap::kMaxSteps + at, lockKeyOfStep((LockStep)k));
         } else placeStep(pj_, pattern(), h.lane, h.place % ln.len);   // (a tap says when: a step never written rests on the lane's own note)
         st.prob = lim::kProb.hi;   // and it plays every time, once: the step's own chance, Energy and roll were another note's
