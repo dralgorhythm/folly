@@ -9,6 +9,8 @@
 
 #include "HostServices.h"
 #include "LaneEd.h"
+#include "app/Cards.h"
+#include "app/Deck.h"
 #include "app/FactoryKits.h"
 #include "app/KitSwap.h"
 #include "app/Model.h"
@@ -106,6 +108,16 @@ struct Rig {
             ui->midiKnobs();
             ui->tick();
             inst->setLivePart(ui->part());   // (as main.cpp does)
+            if (tickEvery > 0) for (tickIn -= kBlock; tickIn <= 0; tickIn += tickEvery) send(midi::Type::Clock);
+            float l[kBlock], r[kBlock];
+            inst->beginBlock();
+            inst->render(l, r, kBlock);
+        }
+    }
+    void missed(int n) {   // the audio goes on and the main loop does not come round
+        for (int i = 0; i < n; ++i, samples += kBlock) {
+            gNow = (double)samples / kRate;
+            sv.now = 1000 + (uint32_t)(gNow * 1000);
             if (tickEvery > 0) for (tickIn -= kBlock; tickIn <= 0; tickIn += tickEvery) send(midi::Type::Clock);
             float l[kBlock], r[kBlock];
             inst->beginBlock();
@@ -633,22 +645,35 @@ static void takeWithoutEnd() {
     ok(!memcmp((const void*)was->steps, (const void*)r.pj->grounds[0].steps, sizeof was->steps), "one UNDO, and none of its notes is left: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
 }
 
-// A song loaded while stopped, and the leader's START at once (#1997): the new song's first slot brings its kit while UNDO is still looking at the load.
-// The load is one step all the same, and UNDO of it has the old song whole, its kit's number too.
-static void startsOnLoad(int gap, int stops) {   // `stops`: STOP comes so many passes after START (0: it plays on)
-    const std::string how = ", START after " + std::to_string(gap) + (stops ? ", STOP after " + std::to_string(stops) : std::string());
+// UNDO of a song load, in every order the rest can come (#1997, #2003): loaded while stopped with START so many passes later, or on its line while the old
+// one plays; its first slot on a kit or not; a card from its row on some step of that slot; STOP soon after or not; the main loop held up on the way. The
+// load is one step, UNDO of it has the old song's own sounds and its kit's number, and REDO the new one's.
+struct LoadOrder {
+    int start;    // START so many passes after the load, -1: the old song plays and the new one comes on its line
+    int card;     // the step its row lands a card on, -1: none
+    bool kit;     // the first slot is on a kit
+    int stops;    // STOP so many passes after START, or after the load (0: it plays on)
+    int stall;    // blocks the main loop misses, 21 passes after that (0: none)
+    int oldCard;  // the old song has a kit and a card in its row too
+};
+static void loadOrder(const LoadOrder& o) {
     std::unique_ptr<Project> a(new Project), b(new Project), was(new Project), now(new Project), back(new Project);
     static Kit home, staged, kit;
-    makeSong(*a, "OLD ONE", 1, 120, 1);
-    ok(factoryKitInto(1, kit), "(a kit)");
-    putKitPart(*a, kit);
-    makeSong(*b, "NEW ONE", 1, 120, 1);
-    ok(factoryKitInto(4, kit), "(another)");
-    putKitPart(*b, kit);
-    b->rowLen = 2;
-    b->row[0] = b->row[1] = RowSlot{};
-    b->row[0].kit = 2;
-    b->row[0].times = b->row[1].times = 1;
+    const auto deal = [&](Project& p, const char* name, int own, int slotKit, int card) {
+        makeSong(p, name, 1, 120, 1);
+        factoryKitInto(own, kit);
+        putKitPart(p, kit);
+        p.sounds[0].engine = core::unit::Drum;
+        p.sounds[1].params[2] = (int16_t)(p.sounds[1].params[2] + own);
+        p.rowLen = 2;
+        p.row[0] = p.row[1] = RowSlot{};
+        p.row[0].kit = (uint8_t)slotKit;
+        p.row[0].times = p.row[1].times = 1;
+        if (card >= 0) rowEventAdd(p, 0, (uint32_t)card, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});
+    };
+    deal(*a, "OLD ONE", 7, o.oldCard ? 2 : 0, o.oldCard ? 0 : -1);
+    if (!o.oldCard) a->rowLen = 0;
+    deal(*b, "NEW ONE", 8, o.kit ? 2 : 0, o.card);
     Rig r(*a);
     r.tp->songKit.home = &home;
     r.tp->kit.staged = &staged;
@@ -657,31 +682,52 @@ static void startsOnLoad(int gap, int stops) {   // `stops`: STOP comes so many 
     for (int i = 0; i < 12 && !r.ui->onSong(); ++i) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
     r.blocks(300);
     r.ui->undoing().start();
+    const auto own = [&](Project& out) {   // the song's own sounds: without the kit of the slot it is on and without what the cards on the table add
+        alignas(CardTable) static uint8_t table[sizeof(CardTable)];
+        out = *r.pj;
+        memcpy(table, (const void*)&r.tp->cards, sizeof table);
+        reinterpret_cast<CardTable*>(table)->unbase(out);
+        if (r.tp->songKit.on) putKitHome(out, home);
+    };
     const auto same = [](const Project& x, const Project& y) { return !strcmp(x.name, y.name) && x.kit == y.kit && !memcmp((const void*)x.sounds, (const void*)y.sounds, sizeof x.sounds) && !memcmp((const void*)&x.fx, (const void*)&y.fx, sizeof x.fx); };
-    *was = *r.pj;
-    r.load(3);
-    *now = *r.pj;
-    r.blocks(gap);
-    r.lead(120);
-    r.send(midi::Type::Start);
-    if (stops) { r.blocks(stops); r.send(midi::Type::Stop); }
-    r.blocks(900);
-    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp->playing == !stops && r.tp->songKit.on == (stops ? 0 : 2), "(the new song, on kit " + std::to_string(r.tp->songKit.on) + ")" + how);
-    ok(r.ui->undoing().undos() == 1, "a load with START right after it is one step: " + std::to_string(r.ui->undoing().undos()) + how);
-    r.lead(0);
+    const std::string how = (o.start < 0 ? std::string(", on its line") : ", START after " + std::to_string(o.start)) + (o.kit ? ", on a kit" : "") + (o.card >= 0 ? ", a card on step " + std::to_string(o.card) : "") +
+                            (o.stops ? ", STOP after " + std::to_string(o.stops) : "") + (o.stall ? ", " + std::to_string(o.stall) + " blocks missed" : "") + (o.oldCard ? ", the old one with a kit and a card" : "");
+    own(*was);
+    if (o.start < 0) {
+        r.lead(120);
+        r.send(midi::Type::Start);
+        r.blocks(100);
+        r.load(3);
+        for (int i = 0; i < 6000 && strcmp(r.pj->name, "NEW ONE"); ++i) r.blocks(1);
+    } else {
+        r.load(3);
+        r.blocks(o.start);
+        r.lead(120);
+        r.send(midi::Type::Start);
+    }
+    if (o.stops) { r.blocks(o.stops); r.send(midi::Type::Stop); }
+    if (o.stall) { r.blocks(21); r.missed(o.stall); }
+    r.blocks(o.card > 2 ? 2600 : 1000);
+    own(*now);
+    ok(!strcmp(now->name, "NEW ONE"), "(the new song came)" + how);
+    ok(r.ui->undoing().undos() == 1, "a load is one step: " + std::to_string(r.ui->undoing().undos()) + how);
     r.send(midi::Type::Stop);
+    r.blocks(40);
+    r.lead(0);
     r.blocks(300);
-    const auto own = [&] { *back = *r.pj; if (r.tp->songKit.on) putKitHome(*back, home); };   // (its own sounds, under the kit it stopped on)
-    own();
-    ok(same(*back, *now), "the new song keeps its own sounds" + how);
     for (const bool again : {false, true, false}) {
         if (again) r.ui->keyDown(Key::Shift);
         r.key(Key::SongK);
         if (again) r.ui->keyUp(Key::Shift);
         r.blocks(300);
-        own();
+        own(*back);
         ok(same(*back, again ? *now : *was), std::string(again ? "REDO has the new song" : "UNDO has the old song") + ", its sounds and its kit's number: " + back->name + ", kit " + std::to_string(back->kit) + how);
     }
+}
+static void loadOrders() {
+    for (const bool kit : {false, true}) for (const int card : {-1, 0, 1, 2, 8}) for (const int start : {-1, 0, 2, 10, 41, 60}) loadOrder({start, card, kit, 0, 0, 0});
+    for (const int start : {-1, 0, 1, 2, 3, 4}) for (const int stops : {1, 2, 3}) loadOrder({start, 2, true, stops, 0, 0});
+    for (const int start : {-1, 0, 10}) for (const int stall : {300, 650, 1400}) for (const int oldCard : {0, 1}) loadOrder({start, 2, true, 0, stall, oldCard});
 }
 
 // A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
@@ -722,7 +768,7 @@ int main() {
     keyboard();
     recorded();
     takeWithoutEnd();
-    for (int gap = 0; gap < 5; ++gap) for (const int stops : {0, 1, 2, 3}) startsOnLoad(gap, stops);
+    loadOrders();
     worldHears();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

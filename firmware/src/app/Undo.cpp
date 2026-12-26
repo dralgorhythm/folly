@@ -98,6 +98,7 @@ void Undo::open(uint32_t run) {
     run_ = run;
     own_ = true;
     wide_ = false;
+    onKit_ = kitIn_ = false;
     ground_ = tp_.pat < kGrounds ? tp_.pat : 0;
 }
 
@@ -122,7 +123,9 @@ void Undo::land() {
     finish();
     const uint32_t n = tp_.landed - seenLanded_;
     if (!n) return;   // (a look was under way: it saw the landing, which is the gesture looked at)
+    const bool onKit = onKit_;
     open(0);
+    onKit_ = onKit;
     seenLanded_ = seenLanded_ + n;
     if (landsBare_) tag_.kit = kNoKit;   // (it landed with the song's kit: what it did to the sounds is not told from the kit)
     landsBare_ = false;
@@ -200,8 +203,7 @@ void Undo::lookAt(size_t budget) {
             tag_.landed = seenLanded_;
             if (j_.open()) j_.undoTag().landed = seenLanded_;
         }
-        if (onKit_ && own_) cameOnKit();
-        onKit_ = false;
+        if (own_ && (onKit_ || kitIn_)) songOnOwn();
     }
     lookOn(budget);
     if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud and the slot are each song's own, though they be the same: one gets another as it leaves (saved, settled)
@@ -213,6 +215,12 @@ void Undo::lookAt(size_t budget) {
     if (stamp() != seenAt_) {   // (or in the middle of this one)
         seen();
         at_ = 0;
+    }
+    if (at_ == kDone && own_ && tag_.kind == Kind::Song && tp_.songKit.on) {   // the load is all told, on the player's own sounds: what a card of the song's row does to the kit's follows from it, and is not the load's
+        tag_.kit = 0;
+        if (j_.open()) j_.undoTag().kit = 0;
+        ends();
+        own_ = onKit_ = kitIn_ = false;
     }
 }
 
@@ -228,15 +236,10 @@ DBOY_COLD void Undo::songKit() {
         Tag& t = j_.undoTagAt(i);
         if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit && j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); })) t.kind = Kind::Spent;
     }
-    const bool wasOwn = !tag_.kit;
     tag_.kit = tp_.songKit.epoch();   // (a turn still going on is another gesture on these sounds)
     if (song) { leftAsOwn(*tp_.song.other); onKit_ = tp_.songKit.on != 0; return; }
-    onKit_ = going && wasOwn && tp_.songKit.on;
-    if (going) {   // the load is one gesture still: what it did to the player's own sounds goes in with the rest of it (cameOnKit), the kit does not
-        at_ = 0;
-        if (!wasOwn) absorbKit();
-        return;
-    }
+    onKit_ = going && tp_.songKit.on;
+    if (going) { at_ = 0; return; }   // (songOnOwn)
     absorbKit();
     if (landsBare_) return;
     const bool own = own_;   // what the cards on the table had room for on these sounds follows from the last gesture, whatever is going on
@@ -268,17 +271,30 @@ DBOY_COLD void Undo::cardsOnOwn() {
     absorbCards();
 }
 
-DBOY_COLD void Undo::cameOnKit() {
+// The rule for a song that came, however and whenever (stopped or on its line; its first slot's kit with it, or later as START comes; a card of its row on
+// that kit): the load is one gesture on the player's OWN sounds, from the old song's to the new one's with what the cards on the table add there. The kit's
+// sounds are never in it. So each look at it from the start tells the own sounds first, with the kit off, and then has the journal take the kit for what is
+// there; when the look is done the gesture is over, and what moves on the kit after that follows from it (cardsOnOwn).
+DBOY_COLD void Undo::songOnOwn() {
     const AudioHold hold(engine_);
+    const bool on = onKit_;
     tp_.cards.unbase(pj_);
-    takeKitPart(pj_, *aside_);
-    putKitHome(pj_, *tp_.songKit.home);
+    if (on) {
+        takeKitPart(pj_, *aside_);
+        putKitHome(pj_, *tp_.songKit.home);
+    }
+    if (kitIn_) kitBytes([this](size_t from, size_t to) { j_.absorb(from, to); });   // (what the load changed of them is in already: only what the cards add since is new)
     tp_.cards.rebase(pj_);
     kitBytes([this](size_t from, size_t to) { j_.take(from, to, tag_); });
-    tp_.cards.unbase(pj_);
-    putKitHome(pj_, *aside_);
-    tp_.cards.rebase(pj_);
-    absorbKit();
+    if (on) {
+        tp_.cards.unbase(pj_);
+        putKitHome(pj_, *aside_);
+        tp_.cards.rebase(pj_);
+        absorbKit();
+    }
+    kitIn_ = on;
+    seenMoved_ = tp_.cards.moved;   // (the cards moved with the sounds: no reason to look again)
+    seenAt_ = seenLanded_ * 256u + seenMoved_;
 }
 
 void Undo::leftAsOwn(Project& left) {
