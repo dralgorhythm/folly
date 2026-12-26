@@ -457,6 +457,7 @@ void SongLoads::cameBack(const Next& n) {
     engine_.wavesChanged();
     onTape();
     undo_.settled();
+    host_.looksUnsaved();
     card_.songLanded();
     p.say(again ? Toast::Redone : Toast::Undone, t.name.c_str());
     p.dirty();

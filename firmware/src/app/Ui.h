@@ -494,6 +494,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void songLoaded(bool asLeft) override;
     void songLanded(bool asLeft) override;
     void songTurnedBack() override;
+    void looksUnsaved() override { unsavedDue_ = false; unsaved_ = edited(); }
     void otherSong();
     SongLoads songs_{*this, *this};
     void saveSlot() override;

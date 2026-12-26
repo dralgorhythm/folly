@@ -1048,6 +1048,29 @@ static void testLoadSays(bool playing) {
     }
 }
 
+// The dot that says a song has changes no slot has is the dot of the song that plays, from the line on which UNDO or REDO brings it.
+static void testDotOnTheBar() {
+    Rig r;
+    r.pj->rowLoop = r.made->rowLoop = 1;   // (neither comes to its end)
+    ok(r.sv.saveSlot(6, *r.pj) && r.sv.saveSlot(3, *r.made), "(both are on the card)");
+    r.ui->refreshCard();
+    r.load(6);
+    r.ui->turn(1, 1);   // (HOME's TEMPO)
+    bringIn(r, true);
+    r.to(r.tp.gstep / 16 * 16 + 17);   // (a hand has rested since)
+    ok(r.isNew() && !r.ui->unsaved(), "(the new song has no changes)");
+    for (const bool again : {false, true, false}) {
+        r.to(r.tp.gstep / 16 * 16 + 17);
+        const std::string from = r.pj->name;
+        if (again) r.ui->keyDown(Key::Shift);
+        tapKey(r, Key::SongK);
+        if (again) r.ui->keyUp(Key::Shift);
+        for (int b = 0; b < 20000 && from == r.pj->name; ++b) r.block();
+        for (int b = 0; b < 3; ++b) r.block();
+        ok(r.tp.playing && from != r.pj->name && r.ui->unsaved() == !again && r.ui->unsaved() == r.ui->edited(), std::string(again ? "REDO brings the song with no changes, and the dot goes" : "UNDO brings the song with a changed TEMPO, and its dot") + " on the line: " + r.pj->name + ", dot " + std::to_string(r.ui->unsaved()) + ", changes " + std::to_string(r.ui->edited()) + ", at step " + std::to_string(r.tp.gstep));
+    }
+}
+
 // UNDO on the bar line has the old song at the level it had, and in no slot if its own was deleted meanwhile. One of the firmware's own goes by its name.
 static void testUndoOnTheBar() {
     Rig r;
@@ -2065,6 +2088,7 @@ int main() {
     testStopOnTheWay();
     for (const uint8_t state : {REC_ARMED, REC_TAKING, REC_DONE}) for (const bool waited : {false, true}) testTakeIsOpen(state, waited);
     testUndoOnTheBar();
+    testDotOnTheBar();
     testRedoToASlot(false);
     testRedoToASlot(true);
     testSecondThoughts();

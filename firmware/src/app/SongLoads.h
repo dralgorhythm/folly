@@ -28,6 +28,7 @@ class SongHost {
     virtual void songLoaded(bool asLeft) = 0; // another is in memory, stopped (asLeft: with changes no save holds)
     virtual void songLanded(bool asLeft) = 0; // ... playing
     virtual void songTurnedBack() = 0;        // ... and that one was UNDO's or REDO's
+    virtual void looksUnsaved() = 0;          // ... and it is known which slot has it: whether that has all of it is looked at now, not when a hand rests
     virtual void undoNow(bool again) = 0;
     virtual void copyName(const char* of, Str<16>& out) const = 0;   // that name, or with a number if a slot has it
     virtual void keepAgain() = 0;             // the work on its way to the card may not have got there
