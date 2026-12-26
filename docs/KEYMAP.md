@@ -109,7 +109,7 @@ The device's messages say what happened; this page says how. Every page key open
 | F (left) | hold | anywhere | a fill while held; lane keys accent |
 | F (left) | SHIFT + | anywhere | drain Energy to the bar line while held |
 | S (left) | hold | anywhere | TEMP: knobs turned while held go home when it is let go |
-| ring with a line | hold | anywhere | KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground). On a page with nothing above, a click is a twentieth of the knob, and on a sample knob the next folder |
+| ring with a line | hold | anywhere | KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground). On HOME, TEMPO's knob is SWING; on STEPS, where a phrase plays, FILL's is ROTATE. Any other knob on a page with nothing above: a click is a twentieth of the knob, and on a sample knob the next folder |
 | ring with a line | press | HARMONY | a level up, and stay: KEY, SCALE, WANDER, ADVANCE, TURNAROUND and the whole Ground's STACK, SPREAD and RATE; again: the knobs of the chord you stand at |
 | ring with a line | press | FX | a level up, and stay: the top knobs pick the effect, its model, a preset and its place; again: done |
 | ring with a line | press | WORLD | a level up, and stay: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane |
@@ -159,7 +159,7 @@ The device's messages say what happened; this page says how. Every page key open
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
-| nine dots | hold | anywhere | the other half of a key (SHIFT + it); on HOME, TEMPO's knob is SWING |
+| nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
 | lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |

@@ -9,25 +9,18 @@ namespace app {
 
 void PlayMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings' signature, the panel's eight knobs
     const int s = p_.ps.sel;
-    setBind(b, 0, p_.ps.shift ? BD::Swing : BD::Tempo);
-    setBind(b, 1, FxMode::FxParam, FxMode::pack(FX_PUNCH, kPunchAmount));
-    setBind(b, 2, BD::Energy);
-    setBind(b, 3, BD::Master);
+    FxMode::bindBand(b);
+    if (p_.ps.knobKey) setBind(b, 0, BD::Swing);
     setBind(b, 4, BD::SendA, s);
-    setBind(b, 5, BD::PartLevel, s);
+    setBind(b, 5, BD::LaneFilter, s);
     setBind(b, 6, Thin);
-    setBind(b, 7, BD::LaneFilter, s);
+    setBind(b, 7, BD::PartLevel, s);
 }
 
 bool PlayMode::counted() const { return heardFrom(p_.lane()) <= SRC_EUCLID || heardFrom(p_.lane()) == SRC_PHRASE; }
 
 bool PlayMode::describe(const Bind& b, int, Cell& c) const {
-    if (b.id == FxMode::FxParam) {
-        fx_.describe(b, c);
-        c.label.clear();
-        c.label.add("ALL ").add(fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)]);
-        return true;
-    }
+    if (fx_.describeBand(b, c)) return true;
     if (b.id != Thin) return false;
     const int v = p_.lane().rests;
     c.label.add("THIN ").num(p_.ps.sel + 1);

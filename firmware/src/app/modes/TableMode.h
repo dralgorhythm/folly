@@ -1,6 +1,7 @@
 #ifndef __APP_MODES_TABLEMODE_H
 #define __APP_MODES_TABLEMODE_H
 
+#include "app/modes/FxMode.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -15,15 +16,18 @@ namespace app {
 // outlives a load, so that is how a card reaches another song.
 class TableMode final : public ModeController {
    public:
-    enum Tag : int16_t { HandCard = B::Mode };
+    enum Tag : int16_t { HandCard = B::Mode + 90 };   // (past FxMode's, whose FxParam HAND binds too)
 
-    explicit TableMode(Panel& p) : p_(p) {}
+    TableMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController's eight knobs
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool clicks(const Bind& b) const override { return b.id == HandCard; }
+    bool gap(const Bind& b, float& g) const override { return fx_.gap(b, g); }
+    float bar(const Bind& b) const override { return fx_.bar(b); }
+    const void* value(const Bind& b) const override { return fx_.value(b); }
     bool key(Key k) override;
 
     void pick(int slot) { cursor_ = (uint8_t)slot; }   // (its lane key was pressed: OK and CLEAR are about that card now)
@@ -38,6 +42,7 @@ class TableMode final : public ModeController {
     void mint();                        // TEMP held + OK: what TEMP holds becomes a card of the project's own (app/Mint.h)
     bool throwAway(uint16_t id);        // a minted card leaves the project (it is in no hand and not on the table)
     Panel& p_;
+    FxMode& fx_;
     uint8_t cursor_ = 0;
     uint16_t out_ = kNoMinted;          // the minted card CLEAR just took out of the hand: CLEAR again throws it away
     static constexpr uint16_t kNoMinted = 0;
