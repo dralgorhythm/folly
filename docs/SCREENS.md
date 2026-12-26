@@ -23,7 +23,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 
 ## The whole mix: SHIFT and the page's key, in gold
 
-The key alone is the lane's. WORLD, SOURCE, EXCITE and BODY have no such half, and say so.
+The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such half, and say so.
 
 | SHIFT + | Pages |
 |---|---|

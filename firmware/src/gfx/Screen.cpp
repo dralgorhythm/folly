@@ -436,7 +436,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
         const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? "STEPS" : pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
         what = are != nullptr;
-        if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
+        if (pl == Place::Step) add("KEYS: STEPS", Word);   // (never STEPS · STEPS: with no room for all of it the page's name says it)
+        else if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
     } else {
         job(kModeViews[(int)ui.mode()].name);
     }

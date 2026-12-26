@@ -96,12 +96,6 @@ static bool laneHasContent(Project& pj, int ground, int lane) {
     return isSampler(pj, lane) && laneEd(pj, ground, lane).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC;
 }
 static bool laneHasContent(const LaneEd& l) { return laneHasContent(l.pj, (int)(&l.g - l.pj.grounds), l.lane); }
-static int stepPitches(const Project& pj, const LaneEd& l, const StepEd& st, int* out) {   // the notes a step plays, as the sequencer works them out
-    const bool smp = isSampler(pj, l.lane);
-    const int n = chordNotes((smp ? 0 : l.h.root) + st.note, std::min(std::max((int)st.chord, 0), kChordCount - 1), (int)st.inv, (int)st.spread, out);
-    for (int i = 0; i < n; ++i) out[i] = smp ? std::min(std::max(out[i], -48), 48) : std::min(std::max(scaleNote(out[i], pj.key, pj.scale), 0), 127);
-    return n;
-}
 static int usedPatterns(Project& pj) {
     int n = 0;
     for (int g = 0; g < kGrounds; ++g) {
@@ -6984,7 +6978,14 @@ static void testLaneKnobs() {
     ok(r.label(3) == "ROTATE", "and is ROTATE while nine dots is held");
     r.ui->keyUp(Key::Shift);
     r.key(Key::Osc2);
-    ok(r.ui->mode() == Mode::Notes && r.labels(0) == "PITCH,ROOT,BASE,STRAY" && r.labels(4) == "ARP,ARP RATE,ARP OCT,ARP GATE", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    ok(r.ui->mode() == Mode::Notes && r.labels(0) == "PITCH,ROOT,BASE,STRAY" && r.labels(4) == "ARP,ARP RATE,ARP OCT,SLIDE", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    {   // the whole lane's SLIDE, in the seat an arpeggio's GATE has
+        const int16_t& all = r.pj->sounds[r.ui->sel()].colour[engines::colour::SLIDE];
+        const int locks = r.pj->grounds[r.tp.pat].nLocks;
+        r.turn(7, 5); ok(all > 0 && r.pj->grounds[r.tp.pat].nLocks == locks, "NOTES' SLIDE is the lane's, and locks no step: " + r.val(7));
+        r.turn(4, 1); ok(r.label(7) == "ARP GATE", "ARP on: its GATE"); r.turn(4, -1);
+        r.turn(7, -100); ok(!all && r.label(7) == "SLIDE", "and OFF again");
+    }
 }
 
 // A step stores its pitch and the lane's PITCH is a lens (issue 1935). PITCH has six stops, in the knob's order and each by its name, AUTO with

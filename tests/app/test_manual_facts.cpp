@@ -140,7 +140,7 @@ std::string facts() {
             cells("STEPS " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD", "world_fireflies"}, {"WORLD RUNS", "world_choose"}, {"STEPS HELD", "step1"}, {"NOTES", "notes_root"}, {"NOTES ARP", "notes_arp"}, {"NOTES HELD", "notes_picked"}, {"NOTES SLIDE", "notes_slide"}, {"NOTES SAMPLE", "notes_drum"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+            {"WORLD", "world_fireflies"}, {"WORLD RUNS", "world_choose"}, {"STEPS HELD", "step1"}, {"NOTES", "notes_world"}, {"NOTES ARP", "notes_arp"}, {"NOTES HELD", "notes_picked"}, {"NOTES SLIDE", "notes_slide"}, {"NOTES SAMPLE", "notes_drum"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())
