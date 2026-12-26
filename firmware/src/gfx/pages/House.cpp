@@ -610,7 +610,7 @@ void drawStepMode(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc)
         cv.popClip();
     }
     h.names();
-    if (const Backdrop* const sheet = views::backdropOf(core::unit::Loom + kCast)) Pets{sheet, f.moves}.draw(cv, pets::kTinyNaps, f.tp.playing, 4 * kPx, (131 + 13) * kPx);
+    if (const Backdrop* const sheet = views::backdropOf(kPetsSheet)) Pets{sheet, f.moves}.draw(cv, pets::kTinyNaps, f.tp.playing, 4 * kPx, (131 + 13) * kPx);
 }
 
 }  // namespace gfx::page
