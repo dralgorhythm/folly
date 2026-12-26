@@ -838,7 +838,10 @@ DBOY_COLD void fitBars(Project& pj, int ground, int bars) {
 }
 
 bool groundEmpty(const Project& pj, const Ground& g) {
-    for (int l = 0; l < kLanes; ++l) if (lanePlaysOn(pj, g, l)) return false;
+    for (int l = 0; l < kLanes; ++l) {
+        if (lanePlaysOn(pj, g, l)) return false;
+        for (int j = 0; j < g.lanes[l].len; ++j) if (stepOn(stepAt(g, l, j))) return false;   // (steps that wait under a rhythm of no hits are somebody's: not a Ground to write over)
+    }
     return true;
 }
 

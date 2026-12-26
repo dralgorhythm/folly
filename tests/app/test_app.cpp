@@ -604,6 +604,19 @@ static void testBarsMoveChanges() {
     ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
 }
 
+// Steps that wait under a rhythm of no hits are not a Ground to write over
+static void testWaitingStepsKeepAGround() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Ground& g = r.pj->grounds[1];
+    ok(groundEmpty(*r.pj, g), "(an empty Ground)");
+    g.lanes[0].source = SRC_EUCLID; g.lanes[0].euK = 0; setStepOn(stepAt(g, 0, 3), true);
+    setStepOn(stepAt(r.pj->grounds[0], 0, 0), true);
+    ok(!groundEmpty(*r.pj, g), "waiting steps keep a Ground");
+    r.home(); r.shiftKey(Key::Right);
+    ok(r.tp.pat == 2 && stepOn(stepAt(g, 0, 3)), "a copy of this Ground goes into the one after it");
+}
+
 // W69: a Ground is as long as what is in it until BARS says otherwise
 static void testGroundFits() {
     Rig r;
@@ -8728,6 +8741,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testWaitingStepsKeepAGround();
     testGroundFits();
     testGroundPace();
     testTempNewSound();
