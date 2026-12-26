@@ -64,13 +64,13 @@ one takes a reason in the pull request.
 |---|---:|---|
 | PLAY playhead | 92 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
 | HOME ALL FILTER | 109 | the demo with ALL FILTER turning: its band lies over every row |
-| HOME DELAY | 66 | the demo with DELAY turning on a lane of many hits: three echoes a hit |
+| HOME DELAY | 70 | the demo with DELAY turning on a lane of many hits: three echoes a hit |
 | HOME lanes | 229 | four lanes go in and out of a World on HOME, once a bar |
 | WORLD list | 166 | the list of Worlds under a turning hand |
-| PLAY worlds | 51 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
+| PLAY worlds | 59 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | PLAY TEMP | 91 | the demo with TEMP held and let go: ferns of ice grow beside the knobs and melt, 5 tiles a picture at the mean, 64 at the worst without them |
 | NEXT lanes | 132 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
-| NEXT ground | 40 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
+| NEXT ground | 44 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
 | HOUSE new song | 50 | STEPS, a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
@@ -137,13 +137,13 @@ one takes a reason in the pull request.
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 64 | the jetty (#1923): the firefly goes along the deck, a tile or two a picture; at a change the boat that sounds, its lanterns, its bass lamp's glow and its boat's lit rail, from stern to bow (seven tiles more than 57, since the page was painted), the shelf's name and the bar counter do, once (mean 3.5; the Ground is as long as its eight chords) |
 | WORLD ringing | 30 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
-| WORLD loom | 155 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which winds the cloth down over a beat (L19 aim ~60: over) |
+| WORLD loom | 157 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which winds the cloth down over a beat (L19 aim ~60: over) |
 | WORLD aftershock | 47 | four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
-| WORLD constellation | 43 | the line glides across a fixed sky; the stars it crosses flare and fade, and the last six are joined |
+| WORLD constellation | 44 | the line glides across a fixed sky; the stars it crosses flare and fade, and the last six are joined |
 | WORLD tombola | 42 | the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks; the hexagon is fixed |
 | WORLD traffic | 91 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
-| WORLD owls | 77 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
-| WORLD owls wait | 77 | the same while a hand turns WAIT, a click every half second: the evening in the door goes by in eight pictures an hour (mean 16) |
+| WORLD owls | 79 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
+| WORLD owls wait | 95 | the same while a hand turns WAIT, a click every half second: the evening in the door goes by in eight pictures an hour (mean 16) |
 | WORLD switchyard | 139 | S33 Depot Cat: the tram whose beat plays rolls out of its door and back with its lamp lit, over a depot that never changes (mean 25); the worst is the bar line at which trams swap doors, up to six moving at once (L19 aim ~60: over) |
 
 ## Kernels
@@ -235,8 +235,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | world.switchyard | 169 | Switchyard (`worlds/Switchyard.h`), SHUNT and TURNED all the way up: one tick, the mean. It has no hits: it says which beat the clock's step plays |
 | world.switchyard.turned | 5756 | As above with SHUNT turned on every beat line, the dearest tick: a round's pairs are drawn and held against the orders before |
-| seq.worlds | 1256 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
-| seq.worlds.worst | 7733 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
+| seq.worlds | 1340 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 9211 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
 | engine.metal | 4496 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1691 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |

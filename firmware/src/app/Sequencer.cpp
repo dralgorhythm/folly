@@ -605,7 +605,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     const bool again = !stepped && again_;   // (else the next line has come: it is played as it should be)
     if (__builtin_expect(again, 0)) rideAgain(nowMs);
     again_ = 0;
-    if (!again && tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, stepped, running_, worldTap, this, nowMs);   // (again: the block's one dear thing. The worlds' ticks wait for the next)
+    if (!again && tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, frames, stepped, running_, worldTap, this, nowMs);   // (again: as dear as a step. The worlds' ticks wait for the next block)
     if (lit_.n) litTurns(end, stepped);
     deliver(end, nowMs);
     clock_ = end;
