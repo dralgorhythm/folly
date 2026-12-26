@@ -209,12 +209,12 @@ int main() {
             const fx::lane::EffectDesc* const d = id > 0 ? fx::lane::find((core::UnitId)id) : nullptr;
             if (id >= 0 && !d) continue;
             const double was = after(id, -1, 0.0f);
-            for (const float poke : {NAN, INFINITY, 1e20f})
+            for (const float poke : {NAN, INFINITY, 1e20f, 3e4f, 40.0f})
                 for (int side : {0, 1}) {
                     const double now = after(id, side, poke);
                     char what[128];
                     snprintf(what, sizeof what, "%s after one %g on the %s: %.1f dB, %.1f without", d ? d->name : id == -1 ? "LOW, MID, HIGH" : "COMP", (double)poke, side ? "right" : "left", now, was);
-                    ok(now > was - 10.0, what);   // (a sweep that starts again is elsewhere; a lane that is gone is under -100)
+                    ok(now > was - 10.0 && now < was + (id < 0 ? 1.0 : 10.0), what);   // (a sweep that starts again is elsewhere; a lane that is gone is under -100)
                 }
         }
     }
