@@ -17,6 +17,7 @@
     */src/gfx/SampleWave.cpp.*(.text .text.*)
     */src/gfx/Trace.cpp.*(.text .text.*)
     */src/gfx/HitFace.cpp.*(.text .text.*)
+    */src/gfx/Frost.cpp.*(.text .text.*)
     */src/gfx/KnockFace.cpp.*(.text .text.*)
     */src/gfx/Splash.cpp.*(.text .text.*)
     */src/app/MidiPhrase.cpp.*(.text .text.*)

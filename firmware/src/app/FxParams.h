@@ -33,7 +33,6 @@ void formatFx(Text& out, const FxParamDef& d, int v);
 // DELAY: its MODE list is FREE then note lengths. The delay time in ms for the project tempo.
 double delayMs(int mode, int timeValue, int bpm);
 
-bool fxFrozen(const FxSettings& fx);   // a send slot holds a REVERB on FREEZE
 // The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared
 // knob the model does not use is dimmed. Any other view or index: the plain definition.
 const char* fxLabel(const FxSettings& fx, int view, int i);

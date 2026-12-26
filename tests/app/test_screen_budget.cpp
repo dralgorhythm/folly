@@ -64,6 +64,7 @@ const std::vector<View>& budgetViews() {
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
         // the footer's NEXT comes, burns down a beat at a time and goes: three lanes muted and asked back, once a bar (sooner, and the second press takes the
         // first one back before it lands), and a Ground queued
+        {"PLAY TEMP", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { if (f == 10) r.ui->keyDown(Key::StepK); if (f == 60) r.ui->keyUp(Key::StepK); }},
         {"NEXT lanes", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { if (f % (int)(4 * 60.0 / r.pj->bpm * kFps) == 10) r.muteKeys({1, 3, 6}); }},
         {"NEXT ground", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { if (f == 10) r.key(Key::Right); }},
         {"FILTER turn", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}}); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
@@ -131,6 +132,7 @@ const std::vector<View>& budgetViews() {
         {"FX stutter", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); r.key(Key::ModK); }, nullptr},
         {"FX resonator", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.3f * expf(-(float)(f % 15) * 33.0f / 150.0f); }},
         {"FX bad line", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }, nullptr},
+        {"FX bad line, TEMP", [](Rig& r) { r.holds(0, 0, core::unit::LaneBadLine); r.key(Key::ModK); }, [](Rig& r, int f) { if (f == 10) r.ui->keyDown(Key::StepK); if (f == 60) r.ui->keyUp(Key::StepK); }},   // the frost over the dearest page
         {"FX ice", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); r.key(Key::ModK); }, nullptr},
         {"FX lamp", [](Rig& r) { r.holds(0, 0, core::unit::LaneLamp); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.sweepNow = fmodf((float)f * 33.0f / 1000.0f * 1.2f, 1.0f); }},
         {"FX crease", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrease); r.key(Key::ModK); }, [](Rig& r, int f) { r.sv.levelNow = 0.45f * expf(-(float)(f % 15) * 33.0f / 260.0f); }},

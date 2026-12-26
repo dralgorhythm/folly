@@ -7,6 +7,7 @@
 
 #include "app/Harmony.h"
 #include "app/KeyMap.h"
+#include "gfx/Frost.h"
 #include "gfx/KnockFace.h"
 #include "gfx/Names.h"
 #include "gfx/WaveScratch.h"
@@ -320,15 +321,26 @@ static void drawFuse(Canvas& cv, const UiFrameState& f) {
     cv.fill(left + 6, 1, 12, 2, kAmber, 110);
 }
 
+// The knobs that have a capsule on this page, a bit each
+constexpr int kCells = (int)(sizeof(UiFrameState::cells) / sizeof(UiFrameState::cells[0]));
+static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
+    static_assert(kCells <= 8, "a bit each");
+    if (ui.hushed()) return 0;
+    int knobs = kCells;
+    if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
+    if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
+    uint8_t has = 0;
+    for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) has |= (uint8_t)(1u << i);
+    return has;
+}
+
 static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const TransportView& tp = f.tp;
     drawFuse(cv, f);
     if (ui.hushed()) return;
-    int knobs = (int)(sizeof(f.cells) / sizeof(f.cells[0]));
-    if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
-    if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
-    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
-    for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
+    const uint8_t has = capsulesOf(ui, f);
+    for (int i = 0; i < kCells; ++i) if (has >> i & 1) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
     // left of the pill, what plays: PLAY or STOP and the tempo heard (the Ground's own, the project's, or the clock's it follows; no such clock: that it
@@ -722,6 +734,8 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
+    const Mode m = ui.mode();
+    drawFrost(cv, f.moments.frost, f.moments.melt, m == Mode::World || m == Mode::Fx || m == Mode::Mixer || m == Mode::Sound, capsulesOf(ui, f));
     if (ui.mode() == Mode::World) drawWorldLanes(cv, ui);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);

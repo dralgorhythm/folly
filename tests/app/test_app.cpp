@@ -51,6 +51,7 @@
 #include "app/Performers.h"
 #include "app/Ui.h"
 #include "app/PhraseBank.h"
+#include "gfx/Frost.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/pages/Page.h"
@@ -6737,6 +6738,69 @@ static void testLightHasNoEdge() {
     ok(fill <= 2 && peak <= 3, "and neither has an edge: " + std::to_string(fill) + ", " + std::to_string(peak));
 }
 
+// TEMP held is time frozen: frost grows on whatever page is open, and melts when what TEMP moved is home. REVERB's FREEZE has none.
+static void testFrostIsTemps() {
+    const auto frost = [](Rig& r) { static app::UiFrameState f; f = app::UiFrameState{}; r.ui->frame(f); return f.moments.frost; };
+    const auto wait = [](Rig& r, int ms) { bool drawn = false; for (; ms > 0; ms -= 33) { const uint32_t was = r.ui->revision(); r.sv.now += 33; r.ui->tick(); drawn = drawn || r.ui->revision() != was; } return drawn; };
+    for (const Place p : {Place::Home, Place::Excite, Place::Fx}) {
+        Rig r;
+        r.pj->fx.reverb[1] = 127;   // DECAY's top stop
+        r.key(viewOf(p).key);
+        wait(r, 1000);
+        ok(frost(r) == 0.0f, "REVERB on FREEZE brings no frost");
+        r.ui->keyDown(Key::StepK);
+        ok(wait(r, 500) && frost(r) > 0.1f, "TEMP held does, stopped too, on every page");
+        const float was = frost(r);
+        wait(r, 2000);
+        ok(frost(r) > was, "and it goes on growing");
+        r.ui->keyUp(Key::StepK);
+        ok(wait(r, 1000) && frost(r) == 0.0f, "let go, it melts");
+    }
+    Rig r;
+    r.key(viewOf(Place::Excite).key);
+    r.tp.playing = 1;
+    r.ui->keyDown(Key::StepK);
+    r.ui->turn(0, 5);
+    wait(r, 1000);
+    r.ui->keyUp(Key::StepK);   // (its line does not come: nobody runs the sequencer here)
+    const float was = frost(r);
+    wait(r, 300);
+    ok(app::tempPending(r.tp.temp) && frost(r) >= was, "it stays until TEMP's line has come");
+    r.tp.temp.landed = r.tp.temp.posted;
+    wait(r, 1000);
+    ok(frost(r) == 0.0f, "and melts from there");
+}
+
+// The frost (gfx/Frost.h) at its fullest leaves a page's words and its knobs' capsules as they are, wherever they stand.
+static void testFrostLeavesWords() {
+    static uint8_t arena[48 * 1024];
+    static uint16_t strip[2][gfx::kWidth * 20];
+    const int kX = 12, kY = 100;
+    const auto page = [&](gfx::Canvas& cv, float frost) {
+        cv.begin(0x101010);
+        cv.text(gfx::fonts::kDisplay600_16, kX, kY, "WORDS", 0xffffff);
+        gfx::drawFrost(cv, frost, 0.0f, true, 1);   // the first knob has a capsule
+    };
+    gfx::Canvas bare(arena, sizeof arena / 2), iced(arena + sizeof arena / 2, sizeof arena / 2);
+    page(bare, 0.0f);
+    page(iced, 1.0f);
+    ok(!iced.overflowed(), "all of the frost fits in half the board's display list");
+    const int wide = gfx::Canvas::measure(gfx::fonts::kDisplay600_16, "WORDS");
+    int words = 0, capsule = 0, ice = 0;
+    for (int y = 0; y < gfx::kHeight; y += 20) {
+        bare.raster(strip[0], y, 20);
+        iced.raster(strip[1], y, 20);
+        for (int i = 0; i < gfx::kWidth * 20; ++i) {
+            if (strip[0][i] == strip[1][i]) continue;
+            const int px = i % gfx::kWidth, py = y + i / gfx::kWidth, cx = gfx::page::capX(0);
+            ++ice;
+            words += px >= kX && px < kX + wide && py >= kY && py < kY + 16;
+            capsule += px >= cx && px < cx + gfx::page::kCapW && py >= gfx::page::kCapTopY && py < gfx::page::kCapTopY + gfx::page::kCapH;
+        }
+    }
+    ok(ice > 5000 && !words && !capsule, "frost " + std::to_string(ice) + " px, on words " + std::to_string(words) + ", on a capsule " + std::to_string(capsule));
+}
+
 static void testStepKnobs() {
     Rig r;
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
@@ -8755,6 +8819,8 @@ int main() {
     testTypes();
     testFxLocks();
     testLightHasNoEdge();
+    testFrostIsTemps();
+    testFrostLeavesWords();
     testRootFollowsKey();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
