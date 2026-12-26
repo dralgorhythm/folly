@@ -1980,9 +1980,9 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
     const Ground& g = pj_.grounds[gi];
     const bool fill = tp_.fill != 0;
     const bool home = side && ((side - 1) & 1);
+    const Seats* const by = gi != seatGround_ ? nullptr : at >= turnAt_ ? &coming_ : &seats_;   // (the lane as it is on the hit's own tick)
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& lh = g.lanes[li];
-        const Seats* const by = gi != seatGround_ ? nullptr : at >= turnAt_ ? &coming_ : &seats_;   // (the lane as it is on the hit's own tick)
         if (by ? by->on[li] != s + 1 || (seatOf(lh) == s + 1 ? lh.channel : by->channel[li]) != h.channel : !inWorld(lh, s) || lh.channel != h.channel) continue;
         if (laneMuted(li)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Muted); continue; }
         if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)

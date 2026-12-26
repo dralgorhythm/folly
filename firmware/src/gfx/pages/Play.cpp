@@ -223,6 +223,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (card) cv.fill(kMarkX - 10, top + 6, 20, 23, kCardStock, 255, 4);
             cv.text(F::kMono600_18, kMarkX, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
         }
+        else if ((f.wait.into | f.wait.outOf) >> li & 1) cv.text(F::kMono600_18, kMarkX, ty, "W", kAmber, Align::Center);   // (into its World or out of it, on the bar line)
         else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
         else if (const uint8_t rate = heardFrom(ln) == SRC_PHRASE ? phraseRate(ln) : ownRate(ln); rate != PR_NORMAL && !loopRuns(pj, ln, li))
             cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);   // (its steps do not line up with the other lanes')
