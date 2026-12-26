@@ -36,6 +36,7 @@
 #include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
+#include "engines/Metal.h"
 #include "engines/Prism.h"
 #include "fx/lane/LaneFx.h"
 #include "engines/Registry.h"
@@ -862,6 +863,10 @@ inline const ScreenStateList& screenStates() {
         {"modal_excite", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); }},
         {"modal_body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }},
         {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
+        {"fm_held", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::fm::IDX_HOLD] = p[engines::fm::KEY_IDX] = 1000; r.rests(); }},
+        {"fm_bent", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::fm::BEND] = 480; p[engines::fm::BEND_TIME] = 300; r.rests(); }},
+        {"fm_bent_up", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::fm::BEND] = -240; r.rests(); }},
+        {"metal_vel_bright", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt1, 0); r.sound(3).params[engines::metal::VEL_BRIGHT] = 1000; r.rests(); }},
         {"string_body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }},
         {"grain_cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }},
         {"grain_body", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt2, 0); }},

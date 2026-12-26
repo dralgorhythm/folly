@@ -7,7 +7,7 @@
 //   VEL IDX   the pale one behind is a soft hit's: the plainer its hem, the more a hard hit adds
 //   IDX DECAY its arms: how long the shaking lasts after a hit
 //   IDX HOLD  its arms stay stretched, and its hem goes on shaking between the hits
-//   KEY IDX   the small one on the right, up where the high notes are, goes dark
+//   KEY IDX   the small one on the right, up where the high notes are, goes dark and small
 //   TUNE      how big it is: low is big
 //   BEND      where it comes from at a hit: from above and smaller, or from below and larger. A few bubbles lie on that way
 //   BEND TIME how long it takes; the way winds the more
@@ -94,21 +94,22 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         cv.figure(reef.x[k == 2 ? 4 : k + 1] - 24 + nearest(27.0f * cosf(round_)), reef.y[k == 2 ? 4 : k + 1] - 42 + nearest(18.0f * sinf(round_)), kFish.w, kFish.h, cast, kFish.x, kFish.y, lane, kLit, swaying(ms, 8000, 2.0f * (float)k + 0.5f * kPi) < 0.0f ? Canvas::kMirror : 0, 255, 0, 0, 200);
     }
     // the chord
-    const uint32_t high = mix(kSea, lane, v[f::KEY_IDX] * 150 / 1000);
+    const float key = (float)v[f::KEY_IDX] * 0.001f;
+    const uint32_t high = mix(kSea, lane, nearest(130.0f * key));
     const float loud = ringing(m, 60.0f + 0.3f * (float)v[f::ATTACK], 220.0f + 0.15f * (float)v[f::DECAY]);
     {
         int n = 0;
         const int8_t* semis = f::chordNotes(v[f::CHORD], &n);
         for (int i = 0; i < n; ++i) {
             const Hem plain{1.0f, 0.0f, 0.0f, 2.0f * kPi * (float)((ms + 500u * (uint32_t)i) % 2400u) / 2400.0f};
-            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 212 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i], 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f, 0.0f, loud, high, ms + 700u * (uint32_t)i);
+            jelly(cv, 640 + 72 * i + nearest(6.0f * swaying(ms, 6100, 1.7f * (float)i)), 212 - 5 * semis[i] - nearest(6.0f * swaying(ms, 3100, 1.1f * (float)i) + 9.0f * loud), 24.0f - 0.4f * (float)semis[i] - 5.0f * key, 0.5f + 0.5f * swaying(ms, 3100, 1.1f * (float)i + 1.5f), plain, 42.0f - 14.0f * key, 2.5f * key, loud, high, ms + 700u * (uint32_t)i);
         }
     }
     // the soft one, then the one that is played
     const float hold = (float)v[f::IDX_HOLD] * 0.001f, shake = hold + (1.0f - hold) * ringing(m, 50.0f, 60.0f + 0.22f * idxMs);
     const float bend = (float)v[f::BEND] / 480.0f, bent = bend * (ringing(m, 50.0f, 90.0f + 0.5f * (float)v[f::BEND_TIME]) + 0.4f * turn.spring() * turn.spring());   // where a hit puts it, and what is left of that
     const float size = (1.0f - 0.25f * bent) * (104.0f - 46.0f * (float)v[f::TUNE] / 1350.0f + 9.0f * turn.spring()), beat = ringing(m, 110.0f, 420.0f);
-    const float curl = 3.0f * turns(idxMs) + 0.007f * (float)v[f::INDEX];   // of the arms: a longer or a stronger shake bends them further
+    const float curl = 3.0f * turns(idxMs) + 0.007f * (float)v[f::INDEX] + 2.5f * (float)v[f::IDX_HOLD] * 0.001f;   // of the arms: a longer or a stronger shake bends them further
     const float index = 3.4f * powf((float)v[f::INDEX] * 0.001f, 0.7f) * (0.5f + 0.5f * shake) + 0.5f * turn.spring() * turn.spring();
     Hem hem{ratio, index, 0.9f * (float)v[f::FEEDBACK] * 0.001f, 2.0f * kPi * (float)(ms % 5200u) / 5200.0f};
     const Hem soft{ratio, index * (1.0f - (float)v[f::VEL_IDX] * 0.001f), hem.lean, hem.run + 1.0f};
@@ -126,7 +127,7 @@ void aquarium(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     constexpr int kWay = 5;
     for (int k = 1; k <= kWay && v[f::BEND]; ++k) {
         const float far = (12.0f + 44.0f * fabsf(bend)) * (float)k / (float)kWay;
-        const int s = 14 - 2 * k, bx = kX + drift + nearest(15.0f * sinf(2.0f * turns((float)v[f::BEND_TIME]) + 0.8f * (float)k)), by = kY + 18 + nearest(bend > 0.0f ? -0.9f * size - far : 0.35f * size + 1.4f * far);
+        const int s = 14 - 2 * k, bx = kX + drift + nearest(15.0f * sinf(2.0f * turns((float)v[f::BEND_TIME]) + 0.8f * (float)k)), by = kY + 18 + nearest(bend > 0.0f ? -0.9f * size - far : (arms < 110 ? (float)arms : 110.0f) + far);
         cv.fill(bx - s / 2, by - s / 2, s, s, mix(lane, kLit, 150), 200, s / 2);
     }
     // what is fed back: bubbles that leave the bell and curl round into it again, the further the more

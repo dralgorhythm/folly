@@ -4,6 +4,7 @@
 //   WAVE      the weight under each: a block for the square, a point for the triangle
 //   RING      the cord that ties them together, a ball on it: the slacker, the more they strike each other
 //   NOISE     the snow in the air
+//   VEL BRIGHT the weights, from a dull one struck softly to a white one struck hard; and how white a hit turns them goes by how hard it was
 //   HPF       the mist lying on the snow: what is under it is not heard
 //   LO, HI    the left and the right lantern. FREQ how high it hangs, RES how narrow its halo, DECAY the tassel under it, LEVEL its size
 // A hit runs along the chimes as a swing, each hit on top of the last, and lights each lantern, which dims over its own DECAY; a knob's turn stirs the
@@ -129,17 +130,23 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     auto across = [&](int set) { const int n = kHung[set].n; return ((n == 2 ? 150.0f : 57.0f) + 18.0f * spread) * (float)(n - 1); };   // from the first to the last
     const int was = part < 1.0f ? in.swap.was : v[mt::SET];
     const float wide = between(across(was), across(v[mt::SET]), part), x0 = (float)kMiddle - wide * 0.5f;
-    const uint32_t c = mix(lane, kSteel, 165), hot = mix(lane, kSnow, 200), weight = mix(hot, kWood, nearest(255.0f * ringing(m, 100.0f, 220.0f)));
+    const uint32_t c = mix(lane, kSteel, 165), hot = mix(lane, kSnow, 200);
+    const float velBright = (float)v[mt::VEL_BRIGHT] * 0.001f, struck = ringing(m, 100.0f, 220.0f) * (1.0f - velBright * (1.0f - m.force));
+    const uint32_t weight = mix(hot, kWood, nearest(255.0f * struck));
     auto sway = [&](int i) {   // the hit runs along them, and they settle in the time real ones would
         const float all = (float)kSwing * shaken(m, 1900.0f, 0.0085f, 45.0f * (float)i) + 22.0f * turn.spring() * cosf(0.8f * (float)i);
         return all > 40.0f ? 40.0f : all < -40.0f ? -40.0f : all;
+    };
+    const auto weightOf = [&](int i, int n) {   // the left ones as a soft hit sounds, the right ones as a hard one
+        const float u = 2.0f * (float)i / (float)(n - 1) - 1.0f;
+        return mix(u < 0.0f ? kDark : kSnow, weight, velBright > 0.0f ? nearest((30.0f + 225.0f * velBright) * fabsf(u)) : 0);
     };
     auto hang = [&](int set, float down, bool weigh) {   // let `down` from the beam, 0..1
         const Hung& h = kHung[set];
         for (int i = 0; i < h.n; ++i) {
             const int hx = nearest(x0 + wide * (float)i / (float)(h.n - 1));
             const int y = nearest(between((float)(kBeam + 30), yOf((float)v[mt::TUNE] + h.octave[i] * spread * (float)kOctave), down));
-            chime(cv, *in.cast, set, down, hx, y, nearest(sway(i) * (float)(y - kBeam) / 300.0f), v[mt::WAVE] == mt::kTriangle, c, hot, weight, weigh);
+            chime(cv, *in.cast, set, down, hx, y, nearest(sway(i) * (float)(y - kBeam) / 300.0f), v[mt::WAVE] == mt::kTriangle, c, hot, weightOf(i, h.n), weigh);
         }
     };
     const auto all = [&](bool weigh) {

@@ -43,7 +43,7 @@ const Case kCases[] = {
     {"MODAL excite", core::unit::Modal, Key::Flt1, {}},
     {"MODAL body", core::unit::Modal, Key::Flt2, {}},
     {"FM excite", core::unit::Fm, Key::Flt1, {}},
-    {"FM body", core::unit::Fm, Key::Flt2, {}},
+    {"FM body", core::unit::Fm, Key::Flt2, {{engines::fm::BEND, 240}}},
     {"GRAIN cloud", core::unit::Grain, Key::Flt1, {}},
     {"GRAIN body", core::unit::Grain, Key::Flt2, {}},
     {"PRISM osc", core::unit::Prism, Key::Flt1, {{px::MORPH, 200}}},
