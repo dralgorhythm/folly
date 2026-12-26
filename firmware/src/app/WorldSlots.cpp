@@ -46,17 +46,28 @@ void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
 void WorldSlots::setLeads(int gi) {
     const Ground& g = pj_.grounds[gi];
     for (int s = 0; s < cap::kWorldSlots; ++s) slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
+    // The World a lane is in as it plays, and the one it was asked into (from 1, 0: none): until the bar line between them, both are ahead enough.
+    const bool playing = tp_.pat == gi;
+    const auto slotOf = [&](int li, bool asked) { return asked || !playing ? (int)seatOf(g.lanes[li]) : (int)tp_.seat[li]; };
     for (int li = 0; li < kLanes; ++li) {   // a lane that leans early needs its world's hits that much ahead (a FOLLOW lane: those of the lane it echoes)
-        const int early = -g.lanes[li].lean, t = echoes(g, li);
-        if (early <= 0 || t < 0 || !g.lanes[t].over || g.lanes[t].world >= cap::kWorldSlots) continue;
-        core::Tick& lead = slots_[g.lanes[t].world].lead;
-        if (lead < (core::Tick)early) lead = (core::Tick)early;
+        const int early = -g.lanes[li].lean;
+        for (const bool asked : {false, true}) {
+            if (early <= 0) break;
+            const int t = echoes(g, li, [&](int l) { return slotOf(l, asked) != 0; }), s = t < 0 ? 0 : slotOf(t, asked);
+            if (!s || s > cap::kWorldSlots) continue;
+            core::Tick& lead = slots_[s - 1].lead;
+            if (lead < (core::Tick)early) lead = (core::Tick)early;
+        }
     }
     for (int s = cap::kWorldSlots - 1; s > 0; --s) {
         const uint8_t li = g.worlds[s].hear;
-        if (li >= kLanes || !g.lanes[li].over || g.lanes[li].world >= s) continue;
-        Run& heardSlot = slots_[g.lanes[li].world];
-        if (heardSlot.lead < slots_[s].lead) heardSlot.lead = slots_[s].lead;
+        if (li >= kLanes) continue;
+        for (const bool asked : {false, true}) {
+            const int in = slotOf(li, asked);
+            if (!in || in > s) continue;
+            Run& heardSlot = slots_[in - 1];
+            if (heardSlot.lead < slots_[s].lead) heardSlot.lead = slots_[s].lead;
+        }
     }
     core::Tick most = 1;   // (a hit half a grid before the line may be pulled onto it, and is made `lead` before its own tick)
     for (int s = 0; s < cap::kWorldSlots; ++s) {

@@ -485,10 +485,13 @@ inline ChordSpot chordSpot(const Progression& p, uint32_t pos) {
 // Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
 // hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
 // The lane a FOLLOW lane echoes: a chain of FOLLOWs resolved to its end, or `lane` itself when it follows none. -1: a loop, it echoes nothing.
-inline int echoes(const Ground& g, int lane) {
+// inWorld(lane): a World plays it, so it follows nobody (asked of the lanes as they are, or as they will be: Transport::seat, seatOf).
+template <class In>
+inline int echoes(const Ground& g, int lane, In&& inWorld) {
+    const auto follows = [&](int l) { return g.lanes[l].source == SRC_FOLLOW && !inWorld(l); };
     int t = lane;
-    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && heardFrom(g.lanes[t]) == SRC_FOLLOW; ++hop) t = g.lanes[t].follow;
-    return t < cap::kLanes && heardFrom(g.lanes[t]) != SRC_FOLLOW ? t : -1;
+    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && follows(t); ++hop) t = g.lanes[t].follow;
+    return t < cap::kLanes && !follows(t) ? t : -1;
 }
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];

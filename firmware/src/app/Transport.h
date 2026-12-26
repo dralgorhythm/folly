@@ -132,6 +132,7 @@ struct Transport {
     // Which World plays each lane now (Model.h seatOf). A lane goes into a World, or comes out, on a bar line: LaneHead::over is what was asked, and where the
     // two differ it waits (seatWaits). The audio interrupt's
     volatile uint8_t seat[kLanes] = {};
+    volatile uint16_t seatsSet = 0;    // kSeatsSet: what the coming bar line brings is settled, a bit a lane that changes there. What is asked from then on waits for the line after it
     volatile uint16_t reseat = 0;      // a bit per lane the main loop has taken out of its World to be heard at once (PRINT, CLEAR)
     volatile uint8_t worldSoon = 0;    // a bit a world slot that is being chosen for: its next World comes on the beat, not the bar line. The main loop's
     volatile uint32_t patChanges = 0;  // pattern switches made by the sequencer (the UI drops an open lock on each)
@@ -215,6 +216,10 @@ inline void songMutesHome(Transport& tp) { tp.songMutes = 0; }
 inline int tempoHeard(const Project& pj, const Transport& tp, uint16_t own) { return tp.clockExt && tp.extBpm ? tp.extBpm : tp.slideBpm ? tp.slideBpm : bpmOf(pj, own); }
 
 // Lane `lane` of the Ground on show goes into a World, or comes out, at the bar line to come
+constexpr uint16_t kSeatsSet = 0x8000;
+static_assert(cap::kLanes < 16, "Transport::seatsSet has a bit a lane under kSeatsSet");
+// ... and it lands on the bar line after the coming one
+inline bool seatLate(const Transport& tp, int lane) { return (tp.seatsSet & kSeatsSet) && !(tp.seatsSet >> lane & 1); }
 inline bool seatWaits(const Project& pj, const Transport& tp, int lane) { return tp.playing && tp.gstep >= 0 && tp.seat[lane] != seatOf(pj.grounds[tp.pat < kGrounds ? tp.pat : 0].lanes[lane]); }
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
