@@ -52,6 +52,7 @@ constexpr int16_t kStabCutoff = 300, kStabListen = 1000;   // STAB's resting cut
 // plays every engine row as a sine). 2026-12-22, after it was heard as harsh and unbalanced: the kick leads but isn't the whole mix, HAT and
 // RIDE hold the top, and BELL (darker, lower, nearer the middle) no longer fills 1 to 8 kHz by itself.
 constexpr int16_t kLevel[kDemoLanes] = {-80, -83, -20, -91, 60, 60, 60, -117, -148, -85};
+constexpr uint8_t kPercUnder = 43, kTomUnder = 44;   // PERC's and TOM's own steps, under Sandpile
 constexpr int16_t kDrift = 250;     // KICK, CLAP and HAT while the set is loose (COLOUR DRIFT, per mille); Ground 3 locks it off but on CLAP
 constexpr int16_t kDuck[kDemoLanes] = {0, 0, 0, 0, 0, 0, 700, 750, 0, 450};   // COLOUR DUCK under the kick; Ground 3's kicks raise the depth
 // The room (2026-12-21, C2): the kick, the bass and the stab hold the middle; the two worlds' lanes sit either side of it, and the tune, the
@@ -217,8 +218,12 @@ void demoGround(const Project& pj, Ground& g, int which) {
     // what the World lanes play when a player takes them out of it: soft, and quiet under the World that plays them now
     steps(pj, g, D_RIDE, "o...o...o..oo...");
     steps(pj, g, D_PERC, "..o...o.o...o...");
-    steps(pj, g, D_TOM, "..........o..o..");
-    steps(pj, g, D_BELL, "......o.....o...");
+    steps(pj, g, D_TOM, "..........o.....");
+    steps(pj, g, D_BELL, "......x.....o...");
+    for (int i = 0; i < kDemoSteps; ++i) {   // (softer than `o`: both are mixed for a World that taps them lightly)
+        if (StepCore& st = stepAt(g, D_PERC, i); stepOn(st)) st.vel = kPercUnder;
+        if (StepCore& st = stepAt(g, D_TOM, i); stepOn(st)) st.vel = kTomUnder;
+    }
     tune(pj, g, which);
     if (which == G_TIGHT) {   // tight: no drift on the machine half, and the kick drives the pump
         const int duck = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth}, core::unit::Drum);
