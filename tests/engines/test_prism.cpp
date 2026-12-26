@@ -12,7 +12,6 @@
 #include "EngineHost.h"
 #include "audio/WaveBanks.h"
 #include "Measure.h"
-#include "app/OldLfo.h"
 #include "engines/Prism.h"
 #include "engines/PrismGrit.h"
 #include "engines/Registry.h"
@@ -98,7 +97,7 @@ static std::vector<int16_t> plain(int model) {
     for (int i = 0; i < prism::kParams; ++i) v[(size_t)i] = prism::kDesc.params[i].def;
     v[prism::MODEL] = (int16_t)model; v[prism::SUB] = 0; v[prism::NOISE] = 0;
     v[prism::CUTOFF] = 1000; v[prism::RESO] = 0; v[prism::FTYPE] = prism::kLp; v[prism::FENV] = 0; v[prism::KEYTRK] = 0; v[prism::VEL_CUT] = 0;
-    v[prism::ATTACK] = 0; v[prism::DECAY] = 8000; v[prism::LFO_DEPTH] = 0;
+    v[prism::ATTACK] = 0; v[prism::DECAY] = 8000;
     return v;
 }
 
@@ -112,7 +111,6 @@ static void testRegistry() {
 static void testDescriptor() {
     const EngineDesc& d = prism::kDesc;
     checkDescriptor(d);
-    for (int i = 0; i < d.nParams; ++i) CHECK(retired(d.name, d.params[i].name) == app::isOldLfo(d.id, i));   // the knobs that left are the LFO that becomes a mover
     CHECK(d.nParams == prism::kParams);
     CHECK((d.flags & kChords) && (d.flags & kMono) && !(d.flags & kOneObject) && d.arenaBytes == 0);
     for (int i = 0; i < prism::kPresetCount; ++i)
@@ -358,20 +356,6 @@ static void testTableStack() {
     CHECK_IN(swing(v), 0.0, 0.5, "table STACK undetuned: the level holds, dB per 20 ms");
     v[prism::STACK_DET] = 300;
     CHECK_IN(swing(v), 1.0, 100.0, "table STACK detuned: the members beat, dB per 20 ms");
-}
-
-// LFO SHAPE, as CATHODE's: TRI starts at 0 rising (as the sine does), SQR holds its top for the first half cycle.
-static void testLfoShapes() {
-    for (int sh : {(int)prism::kTri, (int)prism::kSquare}) {
-        std::vector<int16_t> v = plain(prism::kAdditive);
-        v[prism::SHAPE] = 0; v[prism::LFO_DEST] = prism::kToPitch; v[prism::LFO_DEPTH] = 1000; v[prism::LFO_RATE] = 50;   // 0.5 Hz, +-2 semitones
-        v[prism::LFO_SHAPE] = (int16_t)sh;
-        enginehost::Lane L(prism::kDesc, v.data());
-        const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(120));
-        const double f0 = tunedHz(v.data()), want = sh == prism::kTri ? f0 : f0 * std::pow(2.0, 2.0 / 12.0);
-        CHECK_IN(std::fabs(cents(strongestHz(x, ms(120), f0 * 0.7, f0 * 1.4), want)), 0, sh == prism::kTri ? 40 : 15,
-                 sh == prism::kTri ? "LFO TRI: the first 120 ms sit near the note, cents" : "LFO SQR: the first half cycle sits 2 semitones up, cents");
-    }
 }
 
 // GAIN: make-up after everything else, so +6 dB is twice the output and nothing else moves.
@@ -672,7 +656,7 @@ static void testOsc2() {
     CHECK_IN(20.0 * std::log10(at(h1, top) / at(h0, top)), -200.0, -30.0, "HI CUT: the harmonic nearest 15 kHz, dB");
 }
 
-// Phase 2 of the CATHODE superset: the RC attack, the free-running LFO and the converter (GRIT).
+// Phase 2 of the CATHODE superset: the RC attack and the converter (GRIT).
 static void testCharacter() {
     auto rmsAt = [](const std::vector<float>& x, int at, int n) {
         double a = 0; for (int i = at; i < at + n; ++i) a += (double)x[(size_t)i] * x[(size_t)i];
@@ -689,17 +673,6 @@ static void testCharacter() {
     const double ql = rmsAt(xl, ms(95), ms(10)), qr = rmsAt(xr, ms(95), ms(10)), el = rmsAt(xl, ms(450), ms(50)), er = rmsAt(xr, ms(450), ms(50));
     CHECK_IN(qr / ql, 1.4, 2.0, "ATK CURVE RC: level a quarter into the attack over the line's");
     CHECK_IN(er / el, 0.97, 1.03, "ATK CURVE RC: the same level once the attack is done");
-    // LFO FREE: the phase comes from the lane's clock, so the same hit at another time sounds different; OFF restarts it
-    for (int on = 0; on < 2; ++on) {
-        std::vector<int16_t> f = plain(prism::kVa);
-        f[prism::LFO_DEPTH] = 600; f[prism::LFO_RATE] = 300; f[prism::LFO_DEST] = prism::kToPitch; f[prism::LFO_FREE] = (int16_t)on;
-        enginehost::Lane A(prism::kDesc, f.data()), B(prism::kDesc, f.data());
-        B.mod.t = 7000;   // a sixth of the LFO's 3 Hz cycle later
-        const std::vector<float> xa = enginehost::play(A, {{0, 127, 60}}, ms(200)), xb = enginehost::play(B, {{0, 127, 60}}, ms(200));
-        double d = 0; for (size_t i = 0; i < xa.size(); ++i) d = std::fmax(d, std::fabs((double)xa[i] - xb[i]));
-        if (on) CHECK_IN(d, 0.05, 10.0, "LFO FREE ON: a later hit starts at another phase");
-        else CHECK_IN(d, 0.0, 1e-6, "LFO FREE OFF: every hit restarts the LFO");
-    }
     // GRIT: RATE 20 (2 kHz) holds a sine at 262 Hz, so its image at 2000 - f0 appears; BITS 1 squares it into odd harmonics
     std::vector<int16_t> g = plain(prism::kFold);
     g[prism::SHAPE] = 0; g[prism::TIMBRE] = 0; g[prism::MORPH] = 0;
@@ -937,7 +910,7 @@ static void testCuts() {
         for (int rich = 0; rich < 2; ++rich) {
             std::vector<int16_t> v = plain(model);
             v[prism::MORPH] = 400;
-            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; v[prism::LFO_DEPTH] = 300; }   // (not CLIP: its slope over a tiny step magnifies the envelope's last bit)
+            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; }   // (not CLIP: its slope over a tiny step magnifies the envelope's last bit)
             const auto play = [&](bool cut) {
                 enginehost::Lane L(prism::kDesc, v.data());
                 strikeEv(L, 110, 52, 0xffff);
@@ -998,7 +971,6 @@ int main() {
     testBank();
     testStack();
     testTableStack();
-    testLfoShapes();
     testGain();
     testO2Fine();
     testOscLevel();

@@ -4,7 +4,6 @@
 #include <algorithm>
 
 #include "TakeRig.h"
-#include "app/OldLfo.h"
 #include "app/Looper.h"
 
 using namespace takerig;
@@ -119,7 +118,7 @@ void takerig::testSamplerKnobs() {
             if (!range.known) continue;
             int face = kLanePageIds[i / kParamsPerPage], knob = i % kParamsPerPage;
             if (face == PG_MOD) {   // (two of the old MOD page's are on FILTER, the others on none)
-                if (isOldLfo(core::unit::Sampler, i)) continue;
+                if (knob < 5 || knob > 6) continue;
                 face = PG_SFLT; ++knob;
             }
             Rig r; looped(r, wave);

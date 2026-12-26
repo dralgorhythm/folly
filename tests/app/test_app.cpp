@@ -2164,44 +2164,6 @@ static void testAim() {
     ok(told >= 4, "and some of them reach something: " + std::to_string(told));
 }
 
-// A lane that kept PRISM's own LFO (app/OldLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
-static void testOldLfo() {
-    namespace pr = engines::prism;
-    Rig r;
-    const int lane = r.ui->sel(), pos = stepPos(lane, 3);
-    makeSound(r.pj->sounds[lane], core::unit::Prism, engines::paramsOf);
-    Sound& s = r.pj->sounds[lane];
-    for (Mover& m : s.movers) m = Mover{};
-    s.params[pr::LFO_DEPTH] = 300;
-    setLock(r.pj->grounds[r.tp.pat], pos, pr::LFO_RATE, 900);
-    r.key(Key::Amp);
-    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 300 && s.movers[0].source == MSRC_OFF, "a locked step keeps the old LFO");
-    ok(has(r.toast(), "OLD LFO HERE"), "and MOD says so: " + r.toast());
-    clearLocks(r.pj->grounds[r.tp.pat], pos);
-    r.ui->layerDown(lane ? 0 : 1); r.ui->layerUp(lane ? 0 : 1);
-    r.ui->layerDown(lane); r.ui->layerUp(lane);
-    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 0 && s.movers[0].target == MTGT_PITCH && s.movers[0].depth == 224, "the locks gone, it is a mover as MOD comes to the lane");
-    s.params[pr::LFO_DEPTH] = 300;
-    for (Mover& m : s.movers) m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100);
-    r.page(kFaceColour);
-    r.key(Key::Amp);
-    ok(has(r.toast(), "ALL FOUR ARE BUSY") && s.params[pr::LFO_DEPTH] == 300, "four at work: " + r.toast());
-    s.movers[2] = Mover{};
-    r.page(kFaceColour);
-    r.key(Key::Amp);
-    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "one set to OFF, it takes that place");
-    r.undoes();
-    ok(s.params[pr::LFO_DEPTH] == 300 && has(r.toast(), "OLD LFO"), "UNDO takes it back and names it: " + r.toast());
-    const int redos = r.ui->undoing().redos();
-    r.page(kFaceColour);
-    r.key(Key::Amp);
-    ok(redos > 0 && r.ui->undoing().redos() == redos && s.params[pr::LFO_DEPTH] == 300, "with something to redo, a look at MOD costs nothing");   // (#1317)
-    r.ui->turn(0, 1);
-    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "the first turn there makes it a mover");
-    r.undoes();
-    ok(s.params[pr::LFO_DEPTH] == 300, "and is one step with it");
-}
-
 // HARMONY, the jetty (#1923): INFO's face one. You stand at a chord: the arrows walk, + and - tie up and untie, the knobs are that chord's own, and the knob
 // key's level is the key and the whole Ground's. Off the jetty's ends, and with nine dots, the arrows are INFO's pages.
 static void testHarmony() {
@@ -5865,11 +5827,6 @@ static void testGlobalAndMod() {
     r.ui->keyDown(Key::Amp); r.ui->turn(0, 12); r.ui->keyUp(Key::Amp);
     ok(s.movers[0].source == moverWave(audio::Wave::Sine) && s.movers[0].target == 0 && s.movers[0].depth == 120 && s.params[engines::kSamplerCutoff] == cut, "MOD held, a mover takes the sample's CUTOFF");
     ok(has(r.toast(), "SINE TO CUTOFF +12%"), "and it says so: " + r.toast());
-    s.movers[0] = Mover{};
-    s.params[31] = 127;   // PRESSURE, from an older song
-    r.page(PG_SFLT);
-    r.key(Key::Amp);
-    ok(s.params[31] == 0 && s.movers[0].source == MSRC_TOUCH && s.movers[0].target == 0 && s.movers[0].depth == 500, "an old PRESSURE is a TOUCH mover as MOD opens");
 }
 
 // BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
@@ -8758,7 +8715,6 @@ int main() {
     testCost();
     testHarmony();
     testAim();
-    testOldLfo();
     testHarmonyHeard();
     testHarmonyHold();
     testPhraseChords();

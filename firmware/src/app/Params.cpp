@@ -5,7 +5,6 @@
 #include "app/Fmt.h"
 #include "app/FxSettings.h"
 #include "app/PresetFile.h"
-#include "app/OldLfo.h"
 #include "app/Roles.h"
 #include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
@@ -438,7 +437,6 @@ bool presetLoad(int id) {
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     if (memcmp(&was, &gList[k], sizeof was)) listChanged();
     findSample(rec);
-    oldLfoMoves(rec.engine, rec.v, rec.movers);
     cacheStore(rec);
     return true;
 }

@@ -302,9 +302,9 @@ inline const char* depthWaiver(const char* engine) {
     return nullptr;
 }
 
-// A parameter that has left its engine's pages: old songs and presets still hold it, and nobody can turn it. Its id and its sound stay for them.
+// A parameter that has left its engine's pages: a file still holds its value, and nobody can turn it. Its id stays, and it changes nothing.
 struct Retired { const char* engine; const char* param; const char* reason; };
-constexpr const char* kMoversDoIt = "the lane's movers do it (W100); an old sound's becomes one as it loads (app/OldLfo.h)";
+constexpr const char* kMoversDoIt = "the lane's movers do it (W100)";
 constexpr Retired kRetired[] = {
     {"PRISM", "LFO RATE", kMoversDoIt}, {"PRISM", "LFO DEPTH", kMoversDoIt}, {"PRISM", "LFO DEST", kMoversDoIt}, {"PRISM", "LFO SHAPE", kMoversDoIt}, {"PRISM", "LFO FREE", kMoversDoIt},
 };

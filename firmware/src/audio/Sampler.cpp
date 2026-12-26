@@ -28,7 +28,6 @@ static inline float fastExp2(float x) {
     u.i = (uint32_t)((int)fl + 127) << 23;
     return u.f * (1.0f + f * (0.69606564f + f * (0.22449433f + f * 0.079440236f)));
 }
-static inline float triWave(float p) { return p < 0.5f ? 4.0f * p - 1.0f : 3.0f - 4.0f * p; }
 
 static inline float softClip(float x) {   // tanh-like, cheap: x (27 + x^2) / (27 + 9 x^2), held at +-1
     if (x > 3.0f) return 1.0f;
@@ -133,12 +132,7 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     const float cut = (float)cutHz(fl[1]);
     h.cutoff = cut < 40 ? 40 : cut > 18000 ? 18000 : cut;
     const float peak = h.cutoff * (1.0f + (u01(fl[4]) + u01(md[5])) * 6.0f);
-    h.lfoHz = 0.2f + u01(md[0]) * 12.0f;
-    h.lfoDepth = (md[2] & 3) == 3 ? 0.0f : u01(md[1]);   // (the panel stops at AMP on a sampler lane: there is no phase distortion here)
-    h.lfoDest = (uint8_t)(md[2] & 3);
-    h.lfoShape = (uint8_t)(md[3] & 3);
     h.wheelAmt = u01(md[6]) * 0.5f;
-    h.pressAmt = u01(md[7]) * 0.5f;
     h.peak = peak > 18000 ? 18000 : peak;
     h.q = 0.5f + u01(fl[2]) * 14.0f;
     h.drive = u01(fl[3]);
@@ -381,7 +375,7 @@ int32_t Sampler::start(const SampleHit& h, int maxVoices, int offset) {
     v.oneShotK = k_.oneShotK;
     if (h.bits != k_.bits) { k_.bits = h.bits; k_.levels = h.bits >= 16 ? 0.0f : powf(2.0f, h.bits - 1.0f); }
     v.levels = k_.levels;
-    v.moving = h.lfoDepth > 0.0f || h.drift > 0.0f || h.wow > 0.0f;   // (the wheel and pressure move it only while they are away from 0: renderVoice)
+    v.moving = h.drift > 0.0f || h.wow > 0.0f;   // (the wheel moves it only while it is away from 0: renderVoice)
     v.kind = kindOf(h, v.levels, v.moving);
     v.sweepOct = h.peak > h.cutoff ? fastLog2(h.peak / h.cutoff) : 0.0f;
     v.mu = 255.0f * h.compand;
@@ -423,16 +417,7 @@ static constexpr int kModEvery = 32, kCoefEvery = 16;   // (and the filter's coe
 void Sampler::modulate(Voice& v) {
     const SampleHit& h = v.h;
     const float sec = kModEvery / (float)sr_;
-    float semis = 12.0f * bendOf(v), cut = cutOf(v), amp = 1.0f;
-    if (h.lfoDepth > 0.0f) {
-        v.lfoPhase += h.lfoHz * sec;
-        if (v.lfoPhase >= 1.0f) v.lfoPhase -= 1.0f;
-        const float p = v.lfoPhase;
-        const float w = h.lfoShape == 0 ? lean::fastSinCycles(p) : h.lfoShape == 1 ? triWave(p) : h.lfoShape == 2 ? 2.0f * p - 1.0f : (p < 0.5f ? 1.0f : -1.0f);
-        if (h.lfoDest == 0) cut += 0.25f * h.lfoDepth * w;
-        else if (h.lfoDest == 1) semis += h.lfoDepth * w;
-        else amp = 1.0f + 0.5f * h.lfoDepth * w;
-    }
+    float semis = 12.0f * bendOf(v), cut = cutOf(v);
     if (h.drift > 0.0f || h.wow > 0.0f) {
         v.wanderT += sec;
         const float t = v.wanderT;
@@ -440,7 +425,6 @@ void Sampler::modulate(Voice& v) {
         semis += 0.8f * h.wow * wave(0.7f, t) + 0.15f * h.drift * (wave(1.3f, t) + 0.5f * wave(6.1f, t));
     }
     v.stepMul = semis != 0.0f ? (double)fastExp2(semis / 12.0f) : 1.0;
-    v.ampMod = amp < 0.0f ? 0.0f : amp;
     const float m = cut != 0.0f ? fastExp2(4.0f * cut) : 1.0f;
     if (m != v.cutMul) { v.cutMul = m; v.swept = false; }
 }
@@ -655,11 +639,11 @@ void Sampler::renderSpans(Voice& v, float* left, float* right, int frames) {
         filter(v, x, m);
         if (v.kind & kGrit) grit(v, x, m);
         float env = v.env;
-        const float level = h.level, amp = v.ampMod, gl = v.gl, gr = v.gr;
+        const float level = h.level, gl = v.gl, gr = v.gr;
         for (int i = 0; i < m; ++i) {
             env += add + (to - env) * by;
             if (env <= over) { v.on = false; break; }
-            const float out = x[i] * env * level * amp;
+            const float out = x[i] * env * level;
             left[i] += out * gl;
             right[i] += out * gr;
         }

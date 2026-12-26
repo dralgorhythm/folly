@@ -11,7 +11,6 @@
 #include "app/Row.h"
 #include "app/SongMoves.h"
 #include "app/OldAmp.h"
-#include "app/OldLfo.h"
 #include "engines/ColourParams.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
@@ -1153,7 +1152,6 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (lib && samples) remap(scratch);
     sanitize(scratch, paramsOf);
     tidy(scratch);
-    oldLfosMove(scratch);
     oldAmpsMove(scratch);
     out = scratch;
     return true;
