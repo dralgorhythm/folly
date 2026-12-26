@@ -15,13 +15,17 @@ namespace app {
 // One hit, 8 bytes (sequencing plan: hit rings 20 KB in SDRAM for ten lanes).
 struct RingHit {
     uint32_t at;       // bits 0..24 the hit's tick since PLAY (micro offset included); 25..27 its roll, less 1; 28..31 the Ground it played in
-    int8_t note;       // against the lane's root, as a step stores it (a world hit plays the root: 0)
-    uint8_t vel;       // 1..127
+    int8_t note;       // a step of the lane's own: the note it stores (its marks are the step's still). Any other hit (a World's, a Phrase's, a
+                       // leader's): the position it played, as the lane counts them (app/Spelling.h), and kRingPosition says so
+    uint8_t vel;       // 1..127, read through ringVel; bit 7 kRingPosition
     uint8_t gate;      // in 32nds of a step
     uint8_t step;      // the lane step it was read from, or kNoStep (a world hit): PRINT copies that step's locks
 };
 static_assert(sizeof(RingHit) == 8, "a ring hit is 8 bytes");
 constexpr uint8_t kNoStep = 0xff;
+constexpr uint8_t kRingPosition = 0x80;
+inline uint8_t ringVel(const RingHit& h) { return h.vel & 0x7f; }
+inline bool ringPosition(const RingHit& h) { return (h.vel & kRingPosition) != 0; }
 constexpr int kRingTickBits = 25, kRingGroundBit = 28;  // 48 hours at 120 BPM before a run's ticks wrap here (then PRINT and a card's Replay find nothing until the next PLAY)
 constexpr uint32_t kRingTickMask = (1u << kRingTickBits) - 1;
 static_assert(cap::kGrounds <= 16 && cap::kRatchets <= 8, "the Ground a hit played in is 4 bits of RingHit::at, and its roll 3");
@@ -47,12 +51,12 @@ class HitRing {
         lastPos_ = 0;
         ground_ = kNoStep;
     }
-    void keep(int lane, core::Tick t, int ground, int note, int vel, int gate, int step, int roll = 1) {
+    void keep(int lane, core::Tick t, int ground, int note, int vel, int gate, int step, int roll = 1, bool position = false) {
         if (held(lane)) return;
         RingHit& h = hits_[lane][n_[lane] & (cap::kHitRing - 1)];
         h.at = (t & kRingTickMask) | (uint32_t)(roll - 1) << kRingTickBits | (uint32_t)ground << kRingGroundBit;
         h.note = (int8_t)note;
-        h.vel = (uint8_t)vel;
+        h.vel = (uint8_t)((vel > 127 ? 127 : vel) | (position ? kRingPosition : 0));
         h.gate = (uint8_t)gate;
         h.step = (uint8_t)step;
         ++n_[lane];

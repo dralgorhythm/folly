@@ -150,8 +150,9 @@ constexpr int condB(uint8_t c) { return ((c >> 3) & 7) + 1; }
 static_assert(cap::kCondCycle <= 8, "A and B are three bits each");
 
 struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
-    uint8_t flags_;    // StepFlag: reached through stepOn and stepMarks, below
-    int8_t note_;      // lim::kNote, against the lane's root (a sampler: semitones): reached through stepNote, below
+    uint8_t flags_;    // StepFlag, and above it the note's marks (app/Lens.h: the chord it was written over, kept): reached through stepOn and stepMarks, below
+    int8_t note_;      // its pitch as it was written, in semitones over the lane's ROOT (a sampler: over the sample's own pitch): reached through stepNote, below.
+                       // What it plays is the lane's PITCH's to say (app/Lens.h); what position it sits on, app/Spelling.h's
     uint8_t vel;       // lim::kVel
     uint8_t gate;      // lim::kGate, read through gateLen
     uint8_t prob;      // lim::kProb, %
@@ -175,7 +176,7 @@ constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }  
 constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
 // The only doors to a step's note and flags (issue 1935): nothing else names note_ or flags_ (tools/step_doors_lint.py), so what a step stores
 // can change here alone. A whole StepCore copied, compared or cleared carries both and needs no door. Each is always inlined: it costs what the field did.
-constexpr uint8_t kStepKnown = kStepOn;   // the flag bits a load keeps (sanitizeStep)
+constexpr uint8_t kStepKnown = 0xff;   // the flag bits a load keeps (sanitizeStep): the on bit and the note's marks
 constexpr bool stepOn(const StepCore& s) { return s.flags_ & kStepOn; }
 // The on bit alone: every other flag stays. (Written as a merge under the bit's mask, which the compiler folds: `setStepOn(s, !stepOn(s))` is one exclusive or.)
 __attribute__((always_inline)) constexpr void setStepOn(StepCore& s, bool on) { s.flags_ = (uint8_t)(s.flags_ ^ ((s.flags_ ^ (on ? kStepOn : 0)) & kStepOn)); }
@@ -263,7 +264,8 @@ struct LaneHead {
     uint8_t rates;     // two PhraseRates, read through phraseRate and ownRate below: the phrase's, and SPEED, that of the lane's own steps (above
                        // kOwnRateAt: 0, as written, in every file from before it)
     uint8_t lenAway;   // the length `len` is not: a phrase and the lane's other sources have one each (lanePlays; #1899). 0: that one is not known
-    uint8_t pad;       // count-ok: padding byte, not a count (the next lane value takes it)
+    uint8_t home;      // where its steps' notes were written (issue 1935, app/Lens.h homeOf): how far its ROOT sat over the key note, and the scale. Set when
+                       // an empty lane takes its first note (app/Spelling.h homeLane), never a knob
 };
 // The lane's source is `source` from now on. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
 // phrase and where it comes off one. One it has no length for keeps the one it plays.

@@ -34,7 +34,7 @@ inline void trackOf(const HitRing& ring, int lane, const LaneHead& l, int ground
         const int step = back <= now ? now - back : now - back + n;
         const uint32_t x = (uint32_t)(step * cap::kTicksPerStep + (int)(t % cap::kTicksPerStep)) * LaneTrack::kPlaces / (uint32_t)(n * cap::kTicksPerStep);
         uint8_t& p = out.at[x];
-        const uint8_t vel = h.vel > 127 ? 127 : h.vel ? h.vel : 1;
+        const uint8_t vel = ringVel(h) ? ringVel(h) : 1;
         if (vel > (p & 0x7f)) { p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore)); out.note[x] = h.note; }
     }
 }

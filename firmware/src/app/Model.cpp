@@ -1,4 +1,5 @@
 #include "app/LaneBytes.h"
+#include "app/Lens.h"
 #include "app/Model.h"
 
 #include "app/Cards.h"
@@ -81,7 +82,6 @@ void freshLane(LaneHead& h, int lane) {
 
 void sanitizeStep(StepCore& s) {
     setStepMarks(s, stepMarks(s) & kStepKnown);
-    setStepNote(s, clampi(stepNote(s), lim::kNote.lo, lim::kNote.hi));
     clampTo(s.vel, lim::kVel.lo, lim::kVel.hi);
     clampTo(s.gate, lim::kGate.lo, lim::kGate.hi);
     clampTo(s.prob, lim::kProb.lo, lim::kProb.hi);
@@ -412,6 +412,7 @@ void sanitize(Ground& g) {
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
+        if (!lens::homeFits(h.home)) h.home = 0;   // (where the key note is, in the first scale: what a lane never written says)
         if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
         if (rideOf(h) > cap::kWorldSlots) setRide(h, 0);
     }

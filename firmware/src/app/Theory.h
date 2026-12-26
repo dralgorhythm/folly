@@ -253,9 +253,14 @@ inline int chordTone(const int* iv, int n, int index) {
 // leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
 // AUTO (design section 16) means "what the sound's role implies" (kick FREE, bass CHORD, lead KEY): the model resolves it to one of the
 // three before anything here sees it, and an AUTO that reaches these functions unresolved plays as FREE.
-enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3 };
-constexpr int kFollows = 4;   // ids below this are known; a file's larger id loads as FREE
-static_assert(kFollows == (int)Follow::Auto + 1, "kFollows counts Follow: a new id moves it");
+enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3, InKey = 4, ToChord = 5 };
+constexpr int kFollows = 6;   // ids below this are known; a file's larger id loads as FREE
+static_assert(kFollows == (int)Follow::ToChord + 1, "kFollows counts Follow: a new id moves it");
+// Since a step stores its pitch (issue 1935, app/Lens.h) a lane's PITCH is the lens its notes are read through, and these five are the lenses:
+// OWN NOTES (Free), IN KEY, TO CHORD, FOLLOWS KEY (Key), FOLLOWS CHORD (Chord). What counts in positions (a knob, a World's hit, a Phrase)
+// asks which of the old three a lane counts in: degrees of the scale where it follows the key, tones of the chord where it follows the chord,
+// semitones over its ROOT on the rest.
+constexpr Follow gridOf(Follow lens) { return lens == Follow::Key || lens == Follow::Chord ? lens : Follow::Free; }
 
 // The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
 inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
@@ -266,8 +271,7 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
             const int n = diatonicChord(scale, chordDegree, stack, iv);
             return chordRoot(tonic, scale, chordDegree) + chordTone(iv, n, value);
         }
-        case Follow::Free:
-        case Follow::Auto: break;
+        default: break;   // (FREE, an unresolved AUTO, and the lenses that are no position's: gridOf says what those count in)
     }
     return tonic + value;
 }

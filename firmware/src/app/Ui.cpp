@@ -1602,7 +1602,7 @@ void Ui::addKey() {
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
         const bool chords = ph && ph->kind == (uint8_t)Role::Chord;   // (read before the print: it turns the lane to steps)
-        lost = applyPrint(g, li, plan, printed_, nOld);
+        lost = applyPrint(pj_, g, li, plan, printed_, nOld);
         for (int j = 0; chords && j < plan.len; ++j)   // a chord phrase's hits are chords (F02 plays them so): printed as a chord lock each
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
