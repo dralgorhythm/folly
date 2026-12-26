@@ -571,10 +571,9 @@ struct Player {
             static Project left;
             const bool takes = ui->recKeeps();
             { const HeapOpen own; copyClean(*pj, *tp, sv, left); }
-            if (sh) press(Key::Shift);
-            tap(Key::Ok);
-            if (sh) lift(Key::Shift);
-            if (ui->asking()) { run(300); tap(Key::Ok); }
+            const auto okKey = [&] { if (sh) press(Key::Shift); tap(Key::Ok); if (sh) lift(Key::Shift); };
+            okKey();
+            if (ui->asking()) { run(300); okKey(); }   // (without SHIFT the second one would load)
             const HeapOpen own;
             for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s, sh ? nullptr : &left, takes);
         }
