@@ -83,13 +83,13 @@ one takes a reason in the pull request.
 | MIX eq | 158 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |
 | MIX comp | 84 | COMP's cider press, every lane struck twice a second: the plate, the apples and the jar move with what it takes away (gfx/scenes/CiderPress.cpp) |
 | MIX pump page | 184 | PUMP's sunflowers, nine of them bowing twice a second (gfx/scenes/SunField.cpp) |
-| MIX delay | 213 | DELAY's lake, as on FX, the keeper's lantern on its way up, with FEEDBACK near its end: six boats in view where three were |
+| MIX delay | 211 | DELAY's lake, as on FX, the keeper's lantern on its way up, with FEEDBACK near its end: six boats in view where three were |
 | MIX reverb | 161 | REVERB's fjord, as on FX |
 | FX delay | 92 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (gfx/pages/SlotPage.cpp) |
 | FX room | 195 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 88 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (gfx/scenes/Television.cpp) |
-| FX phaser | 173 | PHASER's lavender: the clouds on their sweep and their shade over the field. The row was 40 while the test never told the sweep; told, that drawing took 204 (gfx/scenes/Lavender.cpp) |
+| FX phaser | 171 | PHASER's lavender: the clouds on their sweep and their shade over the field. The row was 40 while the test never told the sweep; told, that drawing took 204 (gfx/scenes/Lavender.cpp) |
 | FX stutter | 160 | STUTTER's gramophone: the record turns, and its petals with it (gfx/scenes/Orchard.cpp) |
 | FX resonator | 185 | RESONATOR's bottles, their light on the table and the curtain (gfx/scenes/WindowSill.cpp) |
 | FX bad line | 263 | BAD LINE's wharf: driving snow over the whole picture, 169 at the mean. Card K14 drew it in 28 ms at most (gfx/scenes/Wharf.cpp) |

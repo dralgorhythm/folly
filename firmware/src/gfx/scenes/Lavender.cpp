@@ -164,7 +164,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
             cv.columns(from * kPx, lo + from, hi + from, pick, x - from, seen, seen, kPx);
         }
     }
-    if (cast) figure(cv, *cast, kFern[ringing(moves, 60.0f, 160.0f) > 0.5f], 266.0f, kFront - kFern[0].h + 1, kFern[0].h, 255, Canvas::kMirror);   // she watches them, and her tail minds the hits
+    if (cast) figure(cv, *cast, kFern[ringing(moves, 60.0f, 160.0f) > 0.5f], 266.0f, kFront - kFern[0].h - 2, kFern[0].h, 255, Canvas::kMirror);   // she watches them, and her tail minds the hits
 }
 
 }  // namespace gfx::scenes

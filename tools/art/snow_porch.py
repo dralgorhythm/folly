@@ -5,7 +5,7 @@ import sys; sys.path.insert(0, __import__('os').path.dirname(__file__))
 from cast import *; import pets
 SKY0, SKY1, SKY2, HILL, WOOD0, WOOD1, TREE, TREE2, SNOW0, SNOW1, SNOW2, BEAM0, BEAM1, BEAM2, WARM, ROOF = range(16)
 PAL = [0x2e4258, 0x3c546a, 0x50697e, 0x64809a, 0x1a1a22, 0x2a2830, 0x263648, 0x344a5e, 0x8098b8, 0xa5b5d6, 0xe4ecee, 0x241c1c, 0x3a2c28, 0x5a463a, 0xf0b45c, 0x4a3038]
-BEAM = 26
+BEAM, FLOOR = 26, 145   # the floor's snow edge: over the page's row of seats (art rows 148 to 160), so that the cats sit clear of them
 def paint():
     p = Pic(PAL); X = np.arange(W); p.a[:] = SKY0
     for y0, c in ((52, SKY1), (76, SKY2)):
@@ -31,13 +31,13 @@ def paint():
     for k in range(9):
         t = k / 8; x, y = int(236 - 60 * t + 8 * math.sin(t * 5)), int(124 + 26 * t); p.rect(x, y, x + 2, y + 1, SNOW0)
     # the porch floor and rail
-    p.rect(0, 153, W, H, BEAM0); p.rect(0, 153, W, 155, SNOW2); p.rect(0, 155, W, 156, SNOW0)
-    for y in (161, 168, 175): p.rect(0, y, W, y + 1, WOOD0)
-    for x, y in ((40, 156), (118, 161), (206, 156), (270, 161), (84, 168), (170, 168), (300, 168)): p.rect(x, y, x + 1, y + 6, WOOD0)
+    p.rect(0, FLOOR, W, H, BEAM0); p.rect(0, FLOOR, W, FLOOR + 2, SNOW2); p.rect(0, FLOOR + 2, W, FLOOR + 3, SNOW0)
+    for y in (154, 161, 168, 175): p.rect(0, y, W, y + 1, WOOD0)
+    for x, y in ((40, 148), (118, 154), (206, 148), (270, 154), (84, 161), (170, 161), (300, 161), (52, 168), (232, 168)): p.rect(x, y, x + 1, y + 6, WOOD0)
     # the posts and the beam, snow along its top, icicles between the cords
     for x in (6, 304):
-        p.rect(x, 0, x + 10, 153, BEAM1); p.rect(x, 0, x + 2, 153, BEAM2); p.rect(x + 8, 0, x + 10, 153, BEAM0)
-        p.rect(x - 2, 149, x + 12, 153, BEAM1)
+        p.rect(x, 0, x + 10, FLOOR, BEAM1); p.rect(x, 0, x + 2, FLOOR, BEAM2); p.rect(x + 8, 0, x + 10, FLOOR, BEAM0)
+        p.rect(x - 2, FLOOR - 4, x + 12, FLOOR, BEAM1)
     p.rect(0, 0, W, 19, WOOD0); p.rect(0, 19, W, BEAM, BEAM1); p.rect(0, 19, W, 21, BEAM2); p.rect(0, BEAM - 1, W, BEAM, BEAM0)
     R = rng(30)
     for x in list(range(20, 52, 4)) + list(range(70, 122, 5)) + list(range(200, 250, 5)) + list(range(270, 302, 4)):
