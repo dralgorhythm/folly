@@ -2,11 +2,12 @@
 #include "app/FactoryKits.h"
 #include "app/FxSettings.h"
 
+#include <math.h>
 #include <string.h>
 
 #include "app/Params.h"
 #include "app/PresetFile.h"
-#include "app/OldLfo.h"
+#include "engines/Prism.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -30,6 +31,20 @@ bool enginePreset(Sound& s, core::UnitId engine, const char* name) {
     if (v) memcpy(s.params, v, sizeof(int16_t) * d->nParams);
     s.preset = builtinId(engine, name);
     return v != nullptr;
+}
+
+void vibratoMoves(Sound& s) {
+    int16_t& depth = s.params[engines::prism::LFO_DEPTH];
+    if (s.engine != core::unit::Prism || depth <= 0) return;
+    for (Mover& m : s.movers) {
+        if (m.source != MSRC_OFF) continue;
+        // (PITCH takes a mover's depth squared, an octave at the end; the row's 1000 is two semitones)
+        m = moverOn(moverWave(audio::Wave::Sine), MTGT_PITCH, (int16_t)(sqrtf((float)depth * (1000.0f / 6.0f)) + 0.5f));   // count-ok: thousandths
+        m.start = (uint8_t)audio::WaveStart::EachNote;
+        m.rate = (int16_t)-s.params[engines::prism::LFO_RATE];
+        depth = 0;
+        return;
+    }
 }
 
 void defaultSampler(int16_t* params) {
@@ -63,7 +78,7 @@ bool factoryKitSound(const FactoryKitDef& k, int lane, Sound& s) {
         else if (set.key >= kSetColour) s.colour[set.key - kSetColour] = set.value;
         else s.params[set.key] = set.value;
     }
-    oldLfoMoves(d.engine, s.params, s.movers);
+    vibratoMoves(s);
     return found;
 }
 

@@ -56,6 +56,9 @@ constexpr int kFactoryKitCount = (int)(sizeof(kFactoryKits) / sizeof(kFactoryKit
 // A new sound playing the engine's own preset `name`. False when there is none: the sound is then the engine's plain one. A new engine needs
 // its line in presetValues (FactoryKits.cpp).
 bool enginePreset(Sound& s, core::UnitId engine, const char* name);
+// PRISM has no LFO. The vibrato that a row of its presets or a kit's data asks for (LFO RATE, LFO DEPTH) is one of the lane's movers: a sine on PITCH from
+// each note. Whoever makes a sound from such data calls this once.
+void vibratoMoves(Sound& s);
 void defaultSampler(int16_t* params);   // a new sampler sound's values (Sound::params): the lane pages, and GLOBAL (its level and bend range)
 const FactoryKitDef* factoryKit(int id);   // nullptr: no such kit
 // Lane `lane`'s sound of kit `k` (silent past its sounds), with a new sound's MIDI channel and note (applyKitSound keeps the lane's own).

@@ -424,24 +424,24 @@ async function arrival() {
   });
 }
 
-// STEP from a computer keyboard: the arrows go along its steps, and its key goes from STEPS to NOTES and back
+// STEPS and NOTES from a computer keyboard: an arrow stays on the lane, S and W open the two pages, L goes home
 async function stepKeys() {
   const key = async (k, code, vk) => { for (const type of ["keyDown", "keyUp"]) await call("Input.dispatchKeyEvent", { type, key: k, code, windowsVirtualKeyCode: vk }); };
   await click('[data-key="HOME"]');
   await click('[data-key="LAYER 3"]');
-  await click('[data-key="STEP"]');
-  await until(`window.__st[${WS.mode}] === 1`, 3000, "STEP to open");
+  await click('[data-key="STEPS"]');
+  await until(`window.__st[${WS.mode}] === 1`, 3000, "STEPS to open");
   const lane = await ev(`window.__st[${WS.lane}]`);
   await key("ArrowRight", "ArrowRight", 39);
   await sleep(200);
-  ok(await ev(`window.__st[${WS.lane}]`) === lane && await ev(`window.__st[${WS.stepView}]`) === 0, "STEP: an arrow goes along the steps, not to another lane or page");
+  ok(await ev(`window.__st[${WS.lane}]`) === lane && await ev(`window.__st[${WS.mode}]`) === 1, "STEPS: an arrow goes along the steps, not to another lane or page");
+  await key("w", "KeyW", 87);
+  await until(`window.__st[${WS.mode}] === 13`, 3000, "W to open NOTES");   // (Mode::Notes: a mode's number is append-only)
   await key("s", "KeyS", 83);
-  await until(`window.__st[${WS.stepView}] === 1`, 3000, "S on STEP to open its NOTES");
-  await key("s", "KeyS", 83);
-  await until(`window.__st[${WS.stepView}] === 0`, 3000, "and STEPS again");
+  await until(`window.__st[${WS.mode}] === 1`, 3000, "S to open STEPS again");
   await key("l", "KeyL", 76);
   await until(`window.__st[${WS.mode}] === 0`, 3000, "L to leave");
-  ok(problems.length === 0, "STEP's keys: the console is clean: " + problems.join(" | "));
+  ok(problems.length === 0, "STEPS's keys: the console is clean: " + problems.join(" | "));
 }
 
 // EXPORT in the browser: the panel's own keys, and what comes out of them

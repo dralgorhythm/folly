@@ -642,7 +642,6 @@ void Ui::turn(int enc, int detents) {
         for (const char* k = name; *k && k != end; ++k) lab.ch(*k);
     }
     undo_.name(lab.c_str());
-    if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
     const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.51f);   // (a half goes up: thirty values come back from their gap a hair under thirty)
     byStops_ = stepped(enc);   // (a knob that takes only a turn's sign goes as far as the others)
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
@@ -726,7 +725,6 @@ void Ui::setMode(Mode m, int page) {
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
     lanesHeld_ = 0;
-    oldLfo();
     dirty();
 }
 
@@ -749,7 +747,6 @@ void Ui::selectLane(int i) {
     if (ps.sel != i && !stepMode_.house()) ps.cursor = ps.stepPage = 0;   // (STEPS opens another lane at its first step; from lane to lane on it the place stays)
     ps.sel = i;
     fixPage();
-    oldLfo();
     dirty();
 }
 

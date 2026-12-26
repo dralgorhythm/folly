@@ -440,6 +440,11 @@ def check_chords(tag, pr, errs):
         in_range(tag, "progression wander", pr.get("wander", 0), (0, 100), errs)
 
 
+def check_fits(lt, n, bars, errs):
+    if n > bars * STEPS_PER_BAR:   # (the Ground goes round before the lane does: half of 14 songs' tunes was never heard)
+        errs.append("%s: %d steps on a Ground of %d bars, so the last %d never play: give the Starter more `bars`" % (lt, n, bars, n - bars * STEPS_PER_BAR))
+
+
 def check_lane(lt, ln, bars, slots, fw, errs):
     if "aboard" in ln:
         name, built = slots.get(ln["aboard"], (None, None))
@@ -461,6 +466,8 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         if "when" in ln and ln["phrase"] in fw["phrases"]:
             own = fw["phrases"][ln["phrase"]]["hits"]
             check_when(lt, ln["when"], own, len(own), errs)
+        if ln["phrase"] in fw["phrases"]:
+            check_fits(lt, len(fw["phrases"][ln["phrase"]]["hits"]), bars, errs)
         if ln.get("speed", "normal") not in SPEED:
             errs.append("%s: speed is one of %s" % (lt, ", ".join(SPEED)))
         if "when" in ln and set(ln) & {"rotate", "speed"}:
@@ -470,6 +477,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
     n = ln.get("len", bars * STEPS_PER_BAR)
     in_range(lt, "len", n, (1, MAX_STEPS), errs)
+    check_fits(lt, n, bars, errs)
     hits = ln.get("hits", "")
     if not isinstance(hits, str) or set(hits) - HITS:
         errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
@@ -837,6 +845,7 @@ def self_test(deck, kits, fw):
         "an unknown speed": lambda d, k: lane(d, "S09", 0).__setitem__("speed", "quarter"),
         "a speed on a world's lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("speed", "half"),
         "aboard a world without an order": lambda d, k: lane(d, "S01", 0).__setitem__("aboard", "A"),
+        "a lane longer than its Ground": lambda d, k: brief(d, "S01").__setitem__("bars", 2),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "a note with a mark that is none": lambda d, k: lane(d, "S01", 0).__setitem__("notes", ["3x"]),

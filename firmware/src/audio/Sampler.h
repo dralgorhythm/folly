@@ -44,9 +44,7 @@ struct SampleHit {
     float compand = 0, clip = 0;   // GRIT: mu-law around the bits, and a soft clip
     float drift = 0, wow = 0;      // GRIT: the pitch wanders, quickly and slowly
     float loopErr = 0;             // GRIT: a loop's points land a little off on each lap
-    float lfoHz = 0, lfoDepth = 0; // MOD
-    uint8_t lfoDest = 0, lfoShape = 0;   // 0 cutoff, 1 pitch, 2 amp; app::kWaves
-    float wheelAmt = 0, pressAmt = 0;    // MOD WHL and AFTERT, on the cutoff
+    float wheelAmt = 0;            // the wheel, on the cutoff
 };
 
 float fileGain(const app::SampleItem& it);   // the file's own loudness match (SampleItem::level), as a factor: on every hit and preview of it
@@ -85,7 +83,6 @@ class Sampler {
     void setCut(float v) { cut_ = v; }           // -1..1: four octaves each way on CUTOFF (engines/Points.h)
     NoteMove* noteMove(int handle) { Voice* v = v_[handle & (kVoices - 1)]; return v ? &v->move : nullptr; }   // a hit's by its handle, or a slot's
     void setWheel(float v) { wheel_ = v; }
-    void setPressure(float v) { pressure_ = v; }
     void stopAll();                              // a fast fade on everything
     void turnOld(float by);                      // the hits older than the last render, by this gain
     void stopReading(const int16_t* lo, const int16_t* hi);   // the same on the hits whose sample lies in [lo, hi)
@@ -117,10 +114,10 @@ class Sampler {
         float holdVal = 0, holdPhase = 0;  // rate reducer
         float gl = 1, gr = 1;
         int coefIn = 0;
-        bool moving = false;       // something in MOD or GRIT moves this hit
+        bool moving = false;       // DRIFT or WOW moves this hit
         uint8_t kind = 0;          // the parts it uses (Sampler.cpp kindOf)
         int modIn = 0;
-        float lfoPhase = 0, wanderT = 0, ampMod = 1, cutMul = 1;
+        float wanderT = 0, cutMul = 1;
         double stepMul = 1;
         uint32_t rng = 0x9E3779B9u;
         float mu = 0, lmuInv = 0;
@@ -131,7 +128,7 @@ class Sampler {
     struct Voice : Run { SampleHit h; };
     void fade(Voice& v, float seconds);
     void updateFilter(Voice& v);
-    float cutOf(const Voice& v) const { return cut_ + (float)v.move.apart[0] * (1.0f / NoteMove::kOne) + wheel_ * v.h.wheelAmt + pressure_ * v.h.pressAmt; }
+    float cutOf(const Voice& v) const { return cut_ + (float)v.move.apart[0] * (1.0f / NoteMove::kOne) + wheel_ * v.h.wheelAmt; }
     float bendOf(const Voice& v) const { return bend_ + (float)v.move.apart[NoteMove::kBend] * (1.0f / NoteMove::kOne); }
     void modulate(Voice& v);
     float jitter(Voice& v);
@@ -159,7 +156,7 @@ class Sampler {
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
     uint32_t ageWas_[2] = {};    // age_ at the last render and the one before (turnOld)   // count-ok: now and before
-    float bend_ = 0, cut_ = 0, wheel_ = 0, pressure_ = 0;
+    float bend_ = 0, cut_ = 0, wheel_ = 0;
 };
 
 // The voices the samplers share (design: one pool, cap::kSamplerVoices). A slot holds a voice only while its hit sounds: the voice comes from

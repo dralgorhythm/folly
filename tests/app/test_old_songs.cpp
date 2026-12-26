@@ -1,5 +1,5 @@
-// Sounds from before today's effects and movers, where presets, kits and songs still bring them: a lane's amp becomes the AMP effect (app/OldAmp.h) and
-// PRISM's own LFO a mover (app/OldLfo.h), and they sound as they did. A kit K18 wrote opens; a sound saved from CATHODE, the engine that is gone, stays out.
+// Sounds from before today's effects, where presets, kits and songs still bring them: a lane's amp becomes the AMP effect (app/OldAmp.h), and
+// they sound as they did. A kit K18 wrote opens; a sound saved from CATHODE, the engine that is gone, stays out.
 // A song from before a step stored its pitch is refused (tests/storage: test_card.cpp testOldSong, test_project_file_v10.cpp testOlderIsRefused).
 //   ctest --test-dir tests/build -R old_songs
 #include <math.h>
@@ -85,36 +85,6 @@ void sound() {
     file[6] = 100; file[7] = 0;   // a library number
     presetWr32(file + kPresetSize - 4, presetCrc(file, kPresetSize - 4));
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "and so does a library sound of it");
-}
-
-// PRISM's own LFO becomes a mover as a song loads, and stays one through the next save
-void oldLfo() {
-    const char* name = "old LFO";
-    auto pj = std::make_unique<Project>(), back = std::make_unique<Project>(), scratch = std::make_unique<Project>();
-    const auto load = [&](std::vector<uint8_t>& file) {
-        FILE* f = fmemopen(file.data(), file.size(), "rb");
-        FileSource src(f);
-        const bool read = readProject(src, *scratch, *back);
-        fclose(f);
-        return read;
-    };
-    const int pos = stepPos(0, 0);
-    std::vector<uint8_t> f;
-    namespace pr = engines::prism;
-    makeNewProject(*pj);
-    Sound& so = pj->sounds[0];
-    makeSound(so, core::unit::Prism, engines::paramsOf);
-    so.params[pr::LFO_DEPTH] = 300;
-    for (Mover& m : so.movers) m = {};
-    for (int save = 0; save < 2; ++save) {
-        f.assign(v10::kMaxFileBytes, 0);
-        f.resize(encodeProject(save ? *back : *pj, f.data(), (uint32_t)f.size()));
-        ok(load(f) && back->sounds[0].params[pr::LFO_DEPTH] == 0 && back->sounds[0].movers[0].depth != 0 && back->sounds[0].movers[1].source == MSRC_OFF, name, "PRISM's LFO is one mover, saved once or twice");
-    }
-    setLock(pj->grounds[0], pos, pr::LFO_RATE, 900);   // (a step's lock is PRISM's own index, whatever page the knob is on, or none)
-    f.assign(v10::kMaxFileBytes, 0);
-    f.resize(encodeProject(*pj, f.data(), (uint32_t)f.size()));
-    ok(load(f) && back->sounds[0].params[pr::LFO_DEPTH] == 300 && lockValue(back->grounds[0], pos, pr::LFO_RATE, -1) == 900, name, "a step that locks its RATE keeps the LFO and the lock");
 }
 }  // namespace
 
@@ -230,7 +200,6 @@ int main() {
     kit(rig);
     oldAmp(rig);
     sound();
-    oldLfo();
     printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed != 0;
 }

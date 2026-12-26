@@ -302,9 +302,9 @@ inline const char* depthWaiver(const char* engine) {
     return nullptr;
 }
 
-// A parameter that has left its engine's pages: old songs and presets still hold it, and nobody can turn it. Its id and its sound stay for them.
+// A parameter that has left its engine's pages: a file still holds its value, and nobody can turn it. Its id stays, and it changes nothing.
 struct Retired { const char* engine; const char* param; const char* reason; };
-constexpr const char* kMoversDoIt = "the lane's movers do it (W100); an old sound's becomes one as it loads (app/OldLfo.h)";
+constexpr const char* kMoversDoIt = "the lane's movers do it (W100)";
 constexpr Retired kRetired[] = {
     {"PRISM", "LFO RATE", kMoversDoIt}, {"PRISM", "LFO DEPTH", kMoversDoIt}, {"PRISM", "LFO DEST", kMoversDoIt}, {"PRISM", "LFO SHAPE", kMoversDoIt}, {"PRISM", "LFO FREE", kMoversDoIt},
 };
@@ -349,13 +349,24 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         CHECK(why != nullptr);
     }
     for (int i = 0; i < d.nParams; ++i) CHECK(onPage[(size_t)i] == (retired(d.name, d.params[i].name) ? 0 : 1));
+    if (d.chord.param == kNoParam) CHECK(!d.chord.whole && !d.chord.forStep);
+    else {
+        CHECK(d.chord.param < d.nParams && d.chord.whole);
+        const ParamDef& p = d.params[d.chord.param];
+        CHECK(p.lo >= 0 && p.hi < 32 && !d.chord.isWhole(p.def));   // count-ok: ChordKnob::whole's bits. The default is a single note
+        for (int now = p.lo; d.chord.forStep && now <= p.hi; ++now)
+            for (uint32_t classes = 1; d.chord.isWhole(now) && classes < 1u << 12; classes += 2) {   // count-ok: every chord of an octave's notes, the root in it
+                const int v = d.chord.forStep(now, classes);
+                CHECK(v == now || v == p.def || d.chord.isWhole(v));
+            }
+    }
     for (int k = 0; k < d.presets.count; ++k) {   // needs and nameNow answer for every knob, in every preset, in words
         const int16_t* v = d.presets.values(k);
         for (int i = 0; i < d.nParams; ++i) {
             const char* waits = d.needs ? d.needs(v, i) : nullptr;
             CHECK(!waits || *waits);
-            const char* name = d.nameNow ? d.nameNow(v, i) : d.params[i].name;
-            CHECK(name && *name);
+            const char* name = d.nameNow ? d.nameNow(v, i) : nullptr;
+            CHECK(!name || *name);
         }
     }
 }

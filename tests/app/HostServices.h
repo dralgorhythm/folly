@@ -93,7 +93,6 @@ class HostServices : public app::Services {
     float slotSweep(int, int) override { return sweepNow; }
     uint8_t restingNow[cap::kLanes] = {};   // the effects the load control holds off, a bit a record, for FX
     uint8_t slotsResting(int lane) override { return restingNow[lane]; }
-    uint32_t laneMs(int) override { return now; }
     bool worldView(int slot, worlds::SlotView& out) override {
         if (!seq || slot < 0 || slot >= cap::kWorldSlots) return false;
         seq->worldView(slot, out);
