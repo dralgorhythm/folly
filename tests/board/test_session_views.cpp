@@ -60,7 +60,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
@@ -70,6 +70,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     std::vector<PartSeen> out;
     std::string said;
     int doors = 0;   // of SWITCHYARD, held at once
+    int keys = 0, lit = 0;   // of KEYS: lane keys that play at once, and lit notes
     std::set<int> categories, rows;   // of SOUNDS: those the list was on
     std::set<core::UnitId> engines;   // that the lane under the hands was on
     for (int i = 0; i < 1000000 && !t.done(); ++i) {
@@ -81,6 +82,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
         int slot;
         uint8_t channel;
         if (r.ui->place() == Place::World && r.ui->worldView(v, slot, channel) && v.hand.let == worlds::Hand::kHeld) doors = std::max(doors, v.hand.count());
+        if (r.ui->keysOn()) { keys = std::max(keys, __builtin_popcount(r.ui->keysDown())); lit = std::max(lit, __builtin_popcount(r.ui->keysLit())); }
         if (r.ui->place() == Place::File) { categories.insert(r.ui->browseCat()); rows.insert(r.ui->browseIdx()); }
         engines.insert(r.pj->sounds[r.ui->part()].engine);
         if (!over) continue;
@@ -91,13 +93,13 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
             bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit});
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
         engines.clear();
         categories.clear();
         rows.clear();
-        doors = 0;
+        doors = keys = lit = 0;
     }
     check(t.done() && (int)out.size() == board::PartTour::count(kind), "every part ends");
     for (const PartSeen& p : out) check(p.playing || p.name == "ROUND", p.name + " still plays at its end");
@@ -109,10 +111,10 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
 static void hands() {
     std::map<int, int> places;
     std::map<std::string, int> songs;
-    int knocks = 0, finds = 0, takes = 0, playing = 0, looks = 0;
+    int knocks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // count-ok: played twice, and the others
     std::string last[3];            // count-ok: played twice, and the others
-    constexpr int kRuns = 6, kFirst[] = {80, 80, 60, 70, 90, 100, 110};   // count-ok: K17's runs, one of them twice
+    constexpr int kRuns = 6, kFirst[] = {150, 150, 160, 170, 180, 190, 200};   // count-ok: K19's runs, one of them twice, and three more
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         r.ui->startedOn({kDemoRow, 0});
@@ -128,6 +130,9 @@ static void hands() {
             knocks += r.ui->onKnock();
             finds += r.ui->onFinds();
             takes += r.ui->recOn();
+            keys += r.ui->keysOn();
+            lit += r.ui->litLane() >= 0;
+            kept += r.ui->keysOn() && r.ui->recOn();
             if (over) {
                 check(std::string(t.name()) == "HANDS " + std::to_string(kFirst[run] + t.at()), std::string(t.name()) + " says its seed");
                 check(!r.ui->shift() && !r.tp.fill, std::string(t.name()) + " leaves no key down");
@@ -142,9 +147,10 @@ static void hands() {
         check(t.done(), "every part ends");
     }
     check(did[0] == did[1] && last[0] == last[1], "the same seeds, the same hands");
-    printf("hands: %zu places, %zu songs, knock %d, FINDS %d, takes %d, playing %d of %d, %u presses and turns in the first minute\n", places.size(), songs.size(), knocks, finds, takes, playing, looks, did[0].empty() ? 0 : did[0][0]);
+    printf("hands: %zu places, %zu songs, knock %d, FINDS %d, takes %d, KEYS %d (lit %d, REC on %d), playing %d of %d, %u presses and turns in the first minute\n", places.size(), songs.size(), knocks, finds, takes, keys, lit, kept, playing, looks, did[0].empty() ? 0 : did[0][0]);
     check(places.size() >= 12 && songs.size() >= 5, "they get to the pages and to other songs");   // count-ok: of 15 places
     check(knocks && finds && takes, "to the knock, to FINDS and to a take");
+    check(keys > looks / 50 && lit && kept, "and they play a lane from its keys, lit and with REC on");   // count-ok: a fiftieth of the hour
     check(playing > looks / 2, "and the song mostly plays");
 }
 
@@ -253,6 +259,14 @@ int main() {
             for (int k = 0; k < presetEngineCount(); ++k) check(p.engines.count(presetEngineAt(k)) == 1, p.name + ": the lane plays " + engineName(presetEngineAt(k)));
             check(p.engines.count(core::unit::Sampler) == 1 && p.place == Place::File && p.playing, p.name + ": and a sample, on SOUNDS, over the song");
         }
+    }
+    {   // a lane played from its keys, over the dearest Starter
+        Rig r;
+        makeDemo(*r.pj);
+        const std::vector<PartSeen> parts = playParts(r, board::PartTour::Keys);
+        for (const PartSeen& p : parts) check(p.song == "KITE SEASON" && p.lanesOn == kLanes && p.place == Place::Excite, p.name + ": KITE SEASON, every lane on, on EXCITE");
+        check(parts[0].keys == 5 && parts[1].lit == PlayKeys::kNotes && !parts[2].lit, std::to_string(parts[0].keys) + " notes held, then " + std::to_string(parts[1].lit) + " lit, then none");   // count-ok: a hand
+        check(r.ui->recOn(), "and the last part is a take");
     }
     {
         Rig r;

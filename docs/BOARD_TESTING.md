@@ -127,15 +127,15 @@ is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K1
 in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
 Limits: 0 late blocks, no crash, no run skipped.
 
-**K17** (table `kK17`, #1825): main as a player gets it, the release candidate, with nothing staged. The runs of K14's main again, so the two mains are held against each other; each lane effect's place on the FX page with its knobs turned
-(`new effects gov`, #1798); `views` and `engine views`; another hour of hands, seeds 60 to 119. `K17B` is there for what still waits for a card at the cut, on seven of the runs; without it the card goes on to the release.
-Limits: 0 late blocks, no picture over 33 ms, main's average no higher than K14's.
-
 **K18** (table `kK18`): the next candidate, short, then the release. `projects first` opens PROJECTS before anything is written and `saves and loads` after a keep, each at its own start: the first new file of a start and the first look at PROJECTS
 may each read all the card's clusters, which K17's log showed as one pass of 456 ms. Then songs saved and loaded while one plays, a press at a time, left with changes and with new notes (#1864); SOUNDS with the card's whole library (`sound lists`, #1873); the effects, the songs and `moves` again, SINGER and CREASE
 in `slots`, and BOW's card basses and TYPE through every engine in `new engine gov` (#1900); every page in `views`, for HARMONY's jetty (#1923); half an hour of hands, seeds 120 to 149. The runs that save songs play in `_HANDS`, as the hands do.
 Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`). `boot_at` says at most 430 for
 `unpacked`; `sdram_free_kb` is 31 or 32 and `late_allocs` 0 in every run (#1176).
+
+**K19** (table `kK19`): what K18 asks, and what came after it. `keys gov` plays a lane of the dearest Starter from its lane keys: five notes held and changed, eight lit, a take (#1929). `new world gov`, `every engine gov` and `all at once`
+are K17's runs, there again because every song's notes are stored another way (#1935) and four more engines run from RAM (#1176). The hands, seeds 150 to 179, play lanes from their keys too. `K19B` is there for what still
+waits for a card at the cut, on seven of the runs. Limits: K18's, and a song's average no higher than on K17.
 
 ### Staged changes (A/B builds)
 

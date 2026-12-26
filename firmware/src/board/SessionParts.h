@@ -15,13 +15,14 @@ class PartTour {
     // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
     // AtOnce: every knob a song can hold gliding on ten busy lanes, then the MORPH pedal sweeping as many again as TEMP can hold: the dearest a player can ask for.
     // Vending, Mirror: the two heaviest Starters, every lane on; one song a run, so the run's split by lane and effect is that song's.
-    enum Kind : uint8_t { Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Lists, Saves, Opens, Random };
+    enum Kind : uint8_t { Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Keys, Lists, Saves, Opens, Random };
     // Slots: a lane's own effects (fx/lane/LaneFx.h) over the scene as it plays, one kind at a time and then on more lanes: slotLoad().
     // Twelve: the three densest Starters, every lane on, AMP, ROOM and ROOM on the first four lanes: as many effects as a song may run (#1427).
     // Retune: the synth lanes on MODAL, still, then every knob of all of them moved in one block, over and over (#1603).
     // Hands: two knobs turned fast on each of the four densest Starters, then TEMP held, its knobs thrown, and let go.
     // NewFx: each lane effect's place on the FX page, its knobs turned, over the heaviest Starter. NewPages: the knock's page and FINDS over the heaviest.
     // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence, the card's bowed basses, and a lane through every engine by TYPE.
+    // Keys: a lane played from its lane keys over the dearest Starter: a hand's worth of notes held and changed, eight lit, both with two knobs turned, then a take (#1929).
     // Lists: SOUNDS on a lane that plays a sample, over a song, with the card's whole library: a category scrolled, category after category, then one role's sounds (#1873).
     // Saves: songs saved and loaded on PROJECTS while one plays, a press by itself every few seconds, so that a part's longest pass is that press; then songs left with changes and with new notes (#1864). Before them a keep, so that
     // the card has been written to when PROJECTS opens. Opens: PROJECTS first, before anything is written, then a save. Both in the hands' own folder.

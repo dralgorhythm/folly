@@ -398,6 +398,36 @@ constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL
                                DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow), {"CELLO FROM SILENCE", 15, fromSilence},
                                {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000},   // its Starter, every lane on (a build without it plays the demo)
                                {"THE CARD'S BOWED BASSES", 15, cardBasses}, {"TYPE, EVERY ENGINE", kTypeSecs, typeHeld, everyType, kTypeMs}};
+// ---- KEYS (#1929): a synth lane of the dearest Starter played from the lane keys, on its engine's first page
+constexpr int kKeysLane = 4, kHeld = 5;   // count-ok: a synth lane, and one hand
+void keysOn(Panel& p) {
+    song(p, "KITE SEASON");
+    laneTap(p.ui, kKeysLane);
+    page(p, app::Key::Flt1);
+    shiftTap(p.ui, app::Key::Osc2);
+}
+void holdNotes(Panel& p, int n) {   // one down, and the oldest up: kHeld stay down
+    if (n % 2) { turnTwo(p, n); return; }
+    const int at = n / 2;
+    if (at >= kHeld) p.ui.layerUp((at - kHeld) % app::PlayKeys::kNotes);
+    p.ui.layerDown(at % app::PlayKeys::kNotes);
+}
+void letNotesGo(Panel& p) { for (int k = 0; k < app::PlayKeys::kNotes; ++k) p.ui.layerUp(k); }
+void lightAll(Panel& p) {
+    letNotesGo(p);
+    tap(p.ui, app::Key::Add);
+    for (int k = 0; k < app::PlayKeys::kNotes; ++k) laneTap(p.ui, k);
+}
+void takeNotes(Panel& p) {
+    tap(p.ui, app::Key::Add);   // the lights out
+    tap(p.ui, app::Key::Rec);
+}
+void playNotes(Panel& p, int n) { laneTap(p.ui, n * 3 % app::PlayKeys::kNotes); }   // count-ok: a third up each time
+constexpr Part kKeys[] = {
+    {"KEYS, FIVE NOTES HELD", 30, keysOn, holdNotes, 100},
+    {"KEYS, EIGHT LIT", 30, lightAll, turnTwo, 20},
+    {"KEYS, RECORDED", 24, takeNotes, playNotes, 170},
+};
 // SOUNDS on a lane that plays a sample, over the fastest Starter: its rows are the card's whole library, some thousands (#1873)
 void sampleSounds(Panel& p) {
     song(p, "RUSH HOUR");
@@ -468,7 +498,7 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 

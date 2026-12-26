@@ -13,34 +13,6 @@ namespace {
 
 // The runs of the newest card and of the one before it, a table each (docs/BOARD_TESTING.md). A new card's table takes the place of the older of the two: a card build
 // has to hold all of a player's as well, and the commit that a card's log names still has its table.
-// K17 (#1825): main as a player gets it, the release candidate. K14C's runs again, so main now is held against main then, every page and picture after its polish, and
-// another hour of hands. K17B, if something new still waits for a card, plays kK17Shared of them with it on. Then the release.
-const SessionRun kK17[] = {
-    {"new pages gov", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::NewPages},
-    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
-    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 140, 4000, FxPlain, SessionParts::NewEngine},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
-    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
-    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
-    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"vending gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Vending},
-    {"mirror gov", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Mirror},
-    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"hands gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Hands},
-    {"every knob gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Retune},
-    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
-    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
-    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 900, 4000},
-    {"hands 60 to 69", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 60},
-    {"hands 70 to 79", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 70},
-    {"hands 80 to 89", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 80},
-    {"hands 90 to 99", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 90},
-    {"hands 100 to 109", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 100},
-    {"hands 110 to 119", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 110},
-};
-constexpr int kK17Own = 4, kK17Shared = 7;
 // K18 (#1825): the next candidate, short. What K17's log asked for: songs saved and loaded while one plays, SOUNDS with the card's whole library, the effects' prices again, and
 // new hands. The first two write the card in the two orders there are: the first new file of a start and the first look at PROJECTS each may read all the card's clusters.
 const SessionRun kK18[] = {
@@ -59,10 +31,32 @@ const SessionRun kK18[] = {
     {"hands 130 to 139", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 130},
     {"hands 140 to 149", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 140},
 };
+// K19 (#1825): the candidate after K18, and all that K18 asks. New: a lane played from its keys (#1929), notes stored as pitches (#1935) and four more engines run from RAM (#1176);
+// for the last two also the Worlds, every engine and the glides, as K17 had them. K19B, if something new still waits for a card, plays kK19Shared of them with it on. Then the release.
+const SessionRun kK19[] = {
+    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
+    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
+    {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
+    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
+    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 180, 4000, FxPlain, SessionParts::NewEngine},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
+    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+    {"hands 150 to 159", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 150},
+    {"hands 160 to 169", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 160},
+    {"hands 170 to 179", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 170},
+};
+constexpr int kK19Own = 4, kK19Shared = 7;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-const Table kTables[] = {{"K17B", kK17 + kK17Own, kK17Shared, "PLAY"}, DBOY_TABLE("K17", kK17, "K17B"),   // (before K1: a name is found by how it begins)
-                         DBOY_TABLE("K18", kK18, "PLAY")};
+const Table kTables[] = {DBOY_TABLE("K18", kK18, "PLAY"), {"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B")};   // (K19B before K19: a name is found by how it begins)
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // (A player's build names no table, so the linker leaves them all out)
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
