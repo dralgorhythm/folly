@@ -111,6 +111,8 @@ struct Rig {
     }
 };
 
+static void turnBack(Rig& r, bool playing, bool again);
+
 // The two halves together move every byte of a song but what the device works out by itself.
 static void testHalves() {
     std::unique_ptr<Project> a(new Project), b(new Project), a0(new Project), b0(new Project);
@@ -810,6 +812,59 @@ static void testOnKit(bool stop) {
         song(back);
         ok(!strcmp(back.name, "NEW ONE") && !memcmp((const void*)back.sounds, (const void*)now.sounds, sizeof now.sounds) && !memcmp((const void*)&back.fx, (const void*)&now.fx, sizeof now.fx) && back.kit == now.kit,
            "and REDO the new song's" + how);
+    }
+}
+
+// The song that comes plays its first slot on a kit, which lands on the same line: UNDO has the old song's own sounds, whatever of them the kit had too
+// (#1992), and REDO the new song's own. `rounds`: how long the new song plays before UNDO; past its first slot its kit is off again and it plays on.
+static void testKitOfTheNewSong(bool past, bool card) {
+    const std::string how = std::string(past ? ", its kit gone since" : ", on its kit") + (card ? ", a card on the first line" : "");
+    Rig r;
+    static Kit home, staged, kit;
+    static Project was, now, back;
+    r.tp.songKit.home = &home;
+    r.tp.kit.staged = &staged;
+    ok(factoryKitInto(1, kit), "(a kit)");
+    putKitPart(*r.pj, kit);   // (the old song has the sounds of the very kit, but for a knob)
+    r.pj->sounds[2].params[1] = (int16_t)(r.pj->sounds[2].params[1] + 1);
+    r.pj->rowLen = 0;
+    makeSong(*r.made, kNew);
+    ok(factoryKitInto(4, kit), "(another)");
+    putKitPart(*r.made, kit);
+    r.made->rowLen = 2;
+    r.made->row[0] = r.made->row[1] = RowSlot{};
+    r.made->row[0].kit = 2;
+    r.made->row[0].times = r.made->row[1].times = 1;
+    if (card) {
+        r.made->nRowEvents = 1;
+        r.made->rowEvents[0] = RowEvent{};
+        r.made->rowEvents[0].what = core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, cardId("D07")};
+    }
+    r.sv.saveSlot(3, *r.made);
+    r.ui->refreshCard();
+    r.ui->undoing().start();
+    const auto own = [&](Project& o) { copyClean(*r.pj, r.tp, r.sv, o); };
+    const auto same = [&](const Project& a, const Project& b) { return !strcmp(a.name, b.name) && a.kit == b.kit && !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) && !memcmp((const void*)&a.fx, (const void*)&b.fx, sizeof a.fx); };
+    r.play(); r.to(3);
+    own(was);
+    r.load(3);
+    r.to(18); for (int b = 0; b < 200; ++b) r.block();
+    own(now);
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.tp.songKit.on == 2 && r.tp.cards.any() == card, "(the new song plays on its slot's kit, " + std::to_string(r.tp.songKit.on) + ")" + how);
+    if (past) {
+        for (int b = 0; b < 400000 && r.tp.songKit.on; ++b) r.block();
+        for (int b = 0; b < 200; ++b) r.block();
+        ok(r.tp.playing && !r.tp.songKit.on, "(its second slot plays on its own sounds)");
+    }
+    for (int round = 0; round < 2; ++round) {   // count-ok: and once more
+        for (const bool again : {false, true}) {
+            const std::string from = r.pj->name;
+            turnBack(r, r.tp.playing, again);
+            if (from == r.pj->name) turnBack(r, r.tp.playing, again);   // (it asks before it stops the music)
+            for (int b = 0; b < 200; ++b) r.block();
+            own(back);
+            ok(same(back, again ? now : was), std::string(again ? "REDO has the new song's own sounds" : "UNDO of a load that brought a kit has the old song's own sounds") + how + ", round " + std::to_string(round) + ": " + back.name + ", " + r.toast());
+        }
     }
 }
 
@@ -1952,6 +2007,7 @@ static void testCardUnderShow() {
 }
 
 int main() {
+    for (const bool past : {false, true}) for (const bool card : {false, true}) testKitOfTheNewSong(past, card);
     testCardUnderShow();
     for (const bool playing : {false, true}) testLeftovers(playing);
     testPlayedWith();
