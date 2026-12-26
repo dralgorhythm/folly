@@ -645,6 +645,23 @@ static void testWaitingStepsKeepAGround() {
     ok(r.tp.pat == 2 && stepOn(stepAt(g, 0, 3)), "a copy of this Ground goes into the one after it");
 }
 
+// Past a hundred hits a percent is more than one, and THIN still comes all the way back a click at a time
+static void testThinPastAHundred() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Ground& g = r.pj->grounds[0];
+    LaneHead& h = g.lanes[0];
+    Phrase& p = r.pj->phrases[0];
+    p = Phrase();
+    p.id = 7; p.len = cap::kPhraseSteps;
+    for (StepCore& s : p.steps) { freshStep(s, 64); setStepOn(s, true); }
+    h.phrase = p.id; lanePlays(h, SRC_PHRASE); h.rates = PR_DOUBLE; h.len = kMaxSteps; g.bars = kMaxSteps / 16;
+    r.home();
+    r.turn(6, 200); ok(r.val(6) == "1 OF 128", "a phrase of 128 hits: " + r.val(6));
+    for (int i = 0; i < 128; ++i) r.turn(6, -1);
+    ok(!h.rests, "back to OFF: " + r.val(6));
+}
+
 // W69: a Ground is as long as what is in it until BARS says otherwise
 static void testGroundFits() {
     Rig r;
@@ -8731,6 +8748,7 @@ int main() {
     testRowFace();
     testTableFace();
     testThinOnHome();
+    testThinPastAHundred();
     testWaitingStepsKeepAGround();
     testGroundFits();
     testGroundPace();

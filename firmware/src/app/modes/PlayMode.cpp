@@ -53,7 +53,8 @@ void PlayMode::thin(int d) {
     uint8_t& v = p_.lane().rests;
     if (!counted()) { v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll); return; }
     const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
-    const int held = clampi(now.of - now.left + d, 0, now.of - 1);
+    const int was = now.of - now.left, held = clampi(was + d, 0, now.of - 1);
+    if (held == was) return;   // (the end of its travel)
     const int next = held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0;   // the least that rests so many (thinHeld)
     v = (uint8_t)clampi(next == v ? v + d : next, 0, kThinAll);   // (past a hundred hits a percent is more than one)
 }
