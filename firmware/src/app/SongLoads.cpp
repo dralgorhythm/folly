@@ -54,9 +54,9 @@ void SongLoads::load(bool wire) {
     says(face, card_.loadFellBack(), missing, oldSoundsConverted(), oldLocksLost());
     tellsClock(followed);
 }
-// The song that came, by a load or an UNDO, brought its own CLOCK: the next PLAY waits for another machine, or no longer does. (A worse word goes first.)
+// The song that came, by a load or an UNDO, brought its own CLOCK: the next PLAY waits for another machine, or no longer does. (A worse word goes first, and this one after it.)
 void SongLoads::tellsClock(uint8_t was) {
-    if (pj_.clock != was && !p.toasts().waits()) p.toasts().then({Toast::ClockNow, 0, 0, clockName(pj_.clock)});
+    if (pj_.clock != was) p.toasts().then({Toast::ClockNow, 0, 0, clockName(pj_.clock)});
 }
 // The song a Program Change asks for is in memory with changes the card has not: it is what comes, and plays on. One that waited does not.
 void SongLoads::stays() {
