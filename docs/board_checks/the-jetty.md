@@ -6,4 +6,4 @@
 
 **Check:** the run `views`, whose INFO part opens HARMONY while ten lanes play. Then by hand, stopped: walk the jetty with the arrows, give one chord BARS of A BEAT and another a PUSH of 1/8 EARLY, a BASS of 3RD and a STACK of SUS4, and press PLAY with a bass lane and a chord lane following the chords.
 
-**Pass:** the card has both pictures (the page shows hills over water and boats with slanted sides, not plain boxes). `frame_us_max` and `lcd_present_us_max` stay under 33 ms on HARMONY and no block comes late. By ear: the short chord changes on its beat, the pushed one an eighth before its line, the bass lane plays the third under its chord, and nothing clicks at a change inside a bar.
+**Pass:** the card has both pictures (the page shows hills over water and wooden skiffs with a pointed bow, not plain boxes). `frame_us_max` and `lcd_present_us_max` stay under 33 ms on HARMONY and no block comes late. By ear: the short chord changes on its beat, the pushed one an eighth before its line, the bass lane plays the third under its chord, and nothing clicks at a change inside a bar.
