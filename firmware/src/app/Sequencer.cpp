@@ -968,8 +968,10 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
     const Follow f = Harmony::followOf(lane, pj_.sounds[li].role);   // a FREE sampler lane reads the note as a pitch offset in semitones
     int notes[kMaxChordNotes];
-    const int nn = f == Follow::Free ? chordNotes((smp ? 0 : lane.root) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes)
-                                     : harm_.stepNotes(li, lane, f, st.note, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never scaled
+    int nn = 1;
+    if (f != Follow::Free) nn = harm_.stepNotes(li, lane, f, st.note, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never scaled
+    else if (__builtin_expect(st.chord <= 0, 1)) notes[0] = (smp ? 0 : lane.root) + st.note;   // (a single note is itself: kChords[0] is one note, which no inversion or spread moves, so the chord builder is left out of every plain step)
+    else nn = chordNotes((smp ? 0 : lane.root) + st.note, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
     const bool scale = !smp && f == Follow::Free;   // the project scale: FREE synth lanes only
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
