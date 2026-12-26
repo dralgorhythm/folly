@@ -129,7 +129,7 @@ bool Panel::takePhrase(int ln, const Phrase& ph) {
     if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0) return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
-    h.len = (uint8_t)clampi(ph.len, 1, kLenMax);
+    (h.source == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);   // (a lane on its own steps keeps their length)
     h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
     return true;
 }
@@ -153,7 +153,7 @@ void Panel::copyGroundOn() {
 void Panel::emptyLane(int ln) {
     Ground& g = pattern();
     LaneHead& h = g.lanes[ln];
-    h.source = SRC_STEPS;
+    lanePlays(h, SRC_STEPS);
     h.euK = 0;
     for (int i = 0; i < kMaxSteps; ++i) {
         StepCore& s = step(ln, i);

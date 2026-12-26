@@ -61,6 +61,7 @@ int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks
     setStepRate(h, PR_NORMAL);   // (as they were heard)
     setRide(h, 0);   // (the order it rode is in the steps now)
     h.len = (uint8_t)p.len;
+    h.lenAway = 0;
     h.euK = h.euR = 0;
     int want = 0, first = 0;
     for (int j = 0; j < p.len; ++j)

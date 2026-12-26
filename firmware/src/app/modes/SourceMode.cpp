@@ -94,22 +94,28 @@ void SourceMode::waitFor(int lane) {
 void SourceMode::landOn(int to) {
     LaneHead& h = p_.lane();
     switch (to) {
-        case P_EUCLID: h.source = SRC_EUCLID; break;
-        case P_WORLD_A: case P_WORLD_B: h.source = SRC_WORLD; h.world = (uint8_t)(to == P_WORLD_B); break;
+        case P_EUCLID: lanePlays(h, SRC_EUCLID); break;
+        case P_WORLD_A: case P_WORLD_B: lanePlays(h, SRC_WORLD); h.world = (uint8_t)(to == P_WORLD_B); break;
         case P_FOLLOW:
             if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)
-            h.source = SRC_FOLLOW;
+            lanePlays(h, SRC_FOLLOW);
             break;
-        case P_PHRASE:
-            h.source = SRC_PHRASE;
-            if (!phraseAt(p_.project(), h.phrase)) {   // a lane new to phrases starts on the first of its sound's kind (a PAD, which has none: a chord's; no role: the bank's first)
+        case P_PHRASE: {
+            const bool known = h.lenAway != 0;
+            const Phrase* const had = phraseAt(p_.project(), h.phrase);
+            lanePlays(h, SRC_PHRASE);
+            if (!had) {   // a lane new to phrases starts on the first of its sound's kind (a PAD, which has none: a chord's; no role: the bank's first)
                 const uint8_t role = p_.sound().role;
                 const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
                 const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
                 take(first < 0 ? 0 : first);
-            } else waitFor(p_.ps.sel);   // (the phrase it had: that too starts on the bar line)
+            } else {
+                if (!known) h.len = (uint8_t)clampi(had->len, 1, cap::kMaxSteps);
+                waitFor(p_.ps.sel);   // (the phrase it had: that too starts on the bar line)
+            }
             break;
-        default: h.source = SRC_STEPS; break;
+        }
+        default: lanePlays(h, SRC_STEPS); break;
     }
     fitHits(h);   // (a phrase may have been shorter than the rhythm before it)
 }
