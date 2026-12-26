@@ -48,6 +48,7 @@ struct SampleLib {
     int foldersInMore() const { return inMore_; }   // how many had no place of their own
     // A sample's lasting name, for a project file: its path on the card ("Kick/Altair_1.wav"), or "@" + the name of a built-in one.
     void keyOf(int i, char* out, int size) const;
+    void keyWithin(int i, char* out, int size) const;   // ... in a place that may be short: a key with no room for it is "*" (no file name has one) + its end
     int find(const char* key) const;     // the sample with that key now, or -1. Capitals do not count, as on the card: Rec/ is found for REC/
     // The categories (the card's folders), in list order: a category's samples need not sit together (built-in ones, takes). Main loop only.
     int catSize(int c) const;            // how many samples category c has (0, ALL: every one)
