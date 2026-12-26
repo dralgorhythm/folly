@@ -1748,7 +1748,48 @@ static void testOtherCard(bool playing, bool same, bool loaded) {
     }
 }
 
+// The same, with the song of slot 4 still waiting for its bar line as the cards change; and with a card that does not answer the moment it is back.
+static void testOtherCardLate(bool same) {
+    const std::string how = same ? ", the same card" : ", another card";
+    const auto other = [&](Rig& r) { r.sv.pulled = false; if (!same) { makeFactoryProject(5, *r.made); r.sv.saveSlot(3, *r.made); } };
+    const auto saves = [&](Rig& r) {
+        const std::vector<uint8_t> was = r.sv.card[3];
+        if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+        toRow(*r.ui, 3);
+        r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+        ok(has(r.toast(), "AGAIN REPLACES") != same && (same || r.sv.card[3] == was), "SAVE asks on another card alone: " + r.toast() + how);
+    };
+    {
+        Rig r;
+        r.play(); r.to(3);
+        r.load(3);
+        ok(has(r.toast(), "NEW ONE AT BAR"), "(it waits for the bar)" + how);
+        r.sv.pulled = true;
+        r.ui->cardNews(Toast::NoCard);
+        r.to(6);
+        other(r);
+        r.ui->refreshCard();
+        r.ui->cardNews(Toast::None);
+        r.to(20);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.ui->rowLoaded(3) == same, "it lands, and slot 4 is its own only on the card it was read from" + how);
+        saves(r);
+    }
+    {
+        Rig r;
+        bring(r, false, 3);
+        saidIn(r, 1500);
+        r.sv.pulled = true;
+        r.ui->cardNews(Toast::NoCard);
+        r.ui->refreshCard();
+        r.ui->cardNews(Toast::None);
+        saidIn(r, 300);
+        other(r);
+        saves(r);
+    }
+}
+
 int main() {
+    for (const bool same : {false, true}) testOtherCardLate(same);
     for (const bool playing : {false, true}) for (const bool same : {false, true}) for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);
     for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
     testKeptOfOneMoment();

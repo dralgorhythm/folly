@@ -65,6 +65,7 @@ class SongLoads {
         bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
         bool wire = false;
         int16_t slot = 0;
+        uint8_t tape = 0;        // CardSlots::tape of it as it was read: another card may be in by the time it lands
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
         bool fellBack = false;

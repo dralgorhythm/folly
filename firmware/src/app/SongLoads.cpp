@@ -269,6 +269,7 @@ void SongLoads::loadBeside(int i, bool wire) {
             saysUnread(i);
             return;
         }
+        n.tape = p.cardSlots().tape(i);
         next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
         n.missing = (int16_t)missing;
         n.fellBack = card_.loadFellBack();
@@ -366,6 +367,8 @@ void SongLoads::landed() {
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
     names(n.slot, pj_.name);
     cameFrom(n.slot, n.face);
+    undo_.beside.tape = n.tape;
+    if (!p.onItsTape()) undo_.beside.slot = kNoSlot;
     gesture_ = undo_.opened();
     otherIsOld_ = true;
     host_.songLanded(n.face == Face::AsLeft);
