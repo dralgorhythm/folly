@@ -238,7 +238,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float lets = away * away * (3.0f - 2.0f * away);   // ... and how far they are on their way there
     const float glide = turns((float)v[bw::GLIDE]), since = (float)m.past[0] / (45.0f + 40.0f * glide);
     const float slid = (m.quick.n & 1 ? 1.0f : -1.0f) * (6.0f + 5.0f * glide) * since * expf(1.0f - since), seen = 0.6f * (1.0f - m.heard);   // (what a knob does to a note shows in a rest too)
-    const float rock = 24.0f * part(bw::VIBRATO), shake = loud * swung(m, Lfo::Sine, 0.01f * (float)v[bw::SPEED]), at = slid + rock * (shake + seen), quick = 0.34f * logf(0.02f * (float)v[bw::SPEED]);   // quick: 0..1
+    const float rock = 24.0f * part(bw::VIBRATO), shake = loud * swung(m, 0.01f * (float)v[bw::SPEED]), at = slid + rock * (shake + seen), quick = 0.34f * logf(0.02f * (float)v[bw::SPEED]);   // quick: 0..1
     const uint32_t gut = blend(blend(lane, 0xfff0d8, 0.5f), 0xe0c0a0, 0.55f + 0.45f * loud);
     // the cello stands between her knees; a pipe goes over all but her hands
     round(cv, 510, 414, 48.0f + 96.0f * body, 6.0f + 15.0f * body, 0xff8038, nearest((50.0f + 60.0f * loud) * (0.5f + 0.5f * body)));   // the floor shines under the wood

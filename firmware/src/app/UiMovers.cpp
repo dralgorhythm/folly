@@ -1,5 +1,4 @@
 #include "app/Learned.h"
-#include "app/OldLfo.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
 #include "engines/ColourParams.h"
@@ -49,20 +48,6 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
     return (show == core::Display::Pitch || show == core::Display::Semis) && (d->flags & engines::kBends) ? (uint8_t)MTGT_PITCH : kNoTarget;
 }
 }  // namespace
-
-// MOD opens on a lane that still plays its old LFO, which no page shows: it becomes a mover, or a line says what keeps it. With something to redo it
-// waits for the first turn on the page (`turned`), which ends that anyway: to look at a page costs nothing.
-void Ui::oldLfo(bool turned) {
-    if (ps.mode != Mode::Movers || !hasOldLfo(sound().engine, sound().params) || (undo_.redos() && !turned)) return;
-    app::OldLfo now;
-    {
-        const AudioHold hold(engine_);
-        now = oldLfoMoves(pj_, ps.sel);
-    }
-    if (now == app::OldLfo::Moved && !turned) undo_.name("OLD LFO");
-    if (now == app::OldLfo::Set) say(Toast::OldLfo);
-    if (now == app::OldLfo::Full) say(Toast::MoversBusy);
-}
 
 void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
     if (aimed_.at != whichKnob(enc)) {   // another knob than the last click's, or the same on another lane or page: what is it?
