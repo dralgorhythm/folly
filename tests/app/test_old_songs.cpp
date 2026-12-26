@@ -1,8 +1,6 @@
-// Songs saved by the builds that have been on a card open today and sound the same (release review O2): one file from each (tests/storage/fixtures,
-// saved by that build), with every engine it had and what has changed since: DRIVE and BITS on lanes and on steps, and COMP on. Each lane alone and
-// the whole mix, against the level that build itself played them at (old_songs.txt). K6's three CATHODE sounds are the exception: that engine is gone
-// and so is its translation, so they load as a lane of any engine this build lacks does, silent with their values kept.
-// A change to an engine, an effect or the file that fails this has to convert old files on load (app/ProjectFile.cpp), not to move these numbers.
+// Sounds from before today's effects and movers, where presets, kits and songs still bring them: a lane's amp becomes the AMP effect (app/OldAmp.h) and
+// PRISM's own LFO a mover (app/OldLfo.h), and they sound as they did. A kit K18 wrote opens; a sound saved from CATHODE, the engine that is gone, stays out.
+// A song from before a step stored its pitch is refused (tests/storage: test_card.cpp testOldSong, test_project_file_v10.cpp testOlderIsRefused).
 //   ctest --test-dir tests/build -R old_songs
 #include <math.h>
 #include <stdio.h>
@@ -33,7 +31,6 @@ using namespace app;
 namespace {
 constexpr double kRate = 44100.0, kSeconds = 4.0;
 constexpr int kBlock = 32;
-constexpr double kLaneOff = 1.0, kMixOff = 2.0, kSilent = -100.0;   // dB: how far a lane and the mix may move; under the last, nothing plays
 
 int gChecks = 0, gFailed = 0;
 void ok(bool good, const char* song, const char* what) {
@@ -46,21 +43,6 @@ struct FileSource : ByteSource {
     explicit FileSource(FILE* file) : f(file) {}
     bool read(void* out, size_t n) override { return fread(out, 1, n, f) == n; }
 };
-
-// The file as a build wrote it whose section `tag` ended a byte earlier.
-bool cutLastByte(std::vector<uint8_t>& f, const char* tag) {
-    const auto n = [&](size_t i) { uint32_t v = 0; for (int b = 0; b < 4; ++b) v |= (uint32_t)f[i + b] << 8 * b; return v; };
-    const auto put = [&](size_t i, uint32_t v) { for (int b = 0; b < 4; ++b) f[i + b] = (uint8_t)(v >> 8 * b); };
-    for (size_t i = kFileHeaderBytes; i + 12 <= f.size(); i += 12 + n(i + 8)) {
-        if (memcmp(&f[i], tag, 4)) continue;
-        f.erase(f.begin() + (long)(i + 11 + n(i + 8)));
-        put(i + 8, n(i + 8) - 1);
-        put(8, n(8) - 1);
-        put(12, crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes));
-        return true;
-    }
-    return false;
-}
 
 struct Rig {
     SampleLib lib;
@@ -91,47 +73,6 @@ struct Rig {
     }
 };
 
-void song(Rig& rig, const char* name, const double* was) {
-    char path[512], line[128];
-    snprintf(path, sizeof path, "%s/%s_song.nmpj", DBOY_STORAGE_FIXTURES, name);
-    FILE* f = fopen(path, "rb");
-    ok(f != nullptr, name, "the file is there");
-    if (!f) return;
-    auto pj = std::make_unique<Project>(), scratch = std::make_unique<Project>();
-    FileSource src(f);
-    int missing = 0;
-    const bool read = readProject(src, *scratch, *pj, &rig.lib, &missing);
-    fclose(f);
-    ok(read && !missing, name, "it opens, with every sample");
-    if (!read) return;
-    const bool k6 = !strcmp(name, "k6");
-    const auto gone = [&](int l) { return k6 && (l == 0 || l == 3 || l == 9); };   // count-ok: K6's CATHODE lanes, 1, 4 and 10
-    for (int l = 0; l < kLanes; ++l) ok((pj->sounds[l].engine == core::unit::Cathode) == gone(l), name, "K6's three CATHODE lanes stay that engine's, and no other build has any");
-
-    // what a load turns into something else, by name
-    namespace col = engines::colour;
-    const Ground& g = pj->grounds[0];
-    if (k6) {
-        ok(lockValue(g, stepPos(0, 4), PG_FLT1 * kParamsPerPage + 1, -1) >= 0, name, "a CATHODE lane keeps its steps' locks as the file has them");
-    } else if (strcmp(name, "dec22")) {
-        ok(lockValue(g, stepPos(4, 4), kLockColour + col::LEVEL, -999) > pj->sounds[4].colour[col::LEVEL] + 50, name, "a DRIVE lock keeps its step's loudness");
-        ok(lockValue(g, stepPos(2, 6), kLockColour + col::BITS, -1) == col::bitsFromOld(900), name, "a BITS lock names the same depth");
-    } else {
-        ok(lockValue(g, stepPos(4, 4), kLockColour + col::LEVEL, -999) == -999 && lockValue(g, stepPos(2, 6), kLockColour + col::BITS, -1) == 900, name, "today's locks load as they are");
-    }
-
-    for (int l = k6 ? 0 : -1; l < kLanes; ++l) {   // (K6's mix has three lanes fewer: not held to its own)
-        const double now = rig.level(*pj, l), then = was[l < 0 ? kLanes : l], limit = l < 0 ? kMixOff : kLaneOff;
-        if (gone(l)) {
-            snprintf(line, sizeof line, "lane %d, CATHODE's, is silent: %.1f dB", l + 1, now);
-            ok(now < kSilent, name, line);
-            continue;
-        }
-        snprintf(line, sizeof line, "%s %d plays at %.1f dB, %.1f in its own build (%+.1f, %.1f allowed)", l < 0 ? "the mix, not lane" : "lane", l + 1, now, then, now - then, limit);
-        ok(fabs(now - then) <= limit, name, line);
-        if (getenv("DBOY_VERBOSE")) printf("%s: %s\n", name, line);
-    }
-}
 // A sound the player saved from K6's synth: skipped as a bad file is, whatever its number (that engine is gone).
 void sound() {
     const char* name = "k6_sound.PRS";
@@ -146,37 +87,9 @@ void sound() {
     ok(parsePresetFile(file, sizeof file, r) == PresetParse::Field, name, "and so does a library sound of it");
 }
 
-// Effects from before COMP's RATIO, ATTACK and RELEASE and ROOM's EARLY did what they say: a file without FX's last byte is heard as it was, on the song, on a step and in a move
-// the song plays. A song saved today loads as it is.
-void oldEffects() {
-    using nemesis::dsp::CompEffect;
-    const char* name = "old effects";
-    constexpr int kRoom = fx::FxReverb::ROOM;
-    FxSettings room = {};
-    room.reverb[kFxModel] = kRoom;
-    constexpr int kRatio = 2, kAttack = 3, kRelease = 4;   // COMP's knobs (app/FxParams.cpp)
-    constexpr auto kBus = CompEffect::Type::Bus;
-    for (int i : {kRatio, kAttack, kRelease})
-        for (int v = 0; v <= fxMax(fxDef(FX_COMP, i)); ++v) {
-            const auto real = [&](int at) { return i == kRatio ? compRatio(at) : fxReal(fxDef(FX_COMP, i), at); };
-            const int asked = i == kRatio && v == 6 ? 12 : 0;   // (this stop said 12:1)
-            const double x = asked ? asked : real(v), was = i == kRatio ? CompEffect::ratioFor(kBus, x) : i == kAttack ? CompEffect::attackMsFor(kBus, x) : CompEffect::releaseMsFor(kBus, x);
-            const int now = fxFromOld(room, core::unit::FxComp, i, (int16_t)v);
-            ok(fabs(real(now) / was - 1.0) < 0.05 && fxFromOld(room, core::unit::FxComp, i, (int16_t)now) == now, name, "each stop becomes the one it sounded like, once");
-        }
-
-    const auto early = [&](int v) { const float c = (float)fxFromOld(room, core::unit::FxReverb, kFxCharacter, (int16_t)v) / 127.0f; return 4.0f * c * c; };   // (FxPlate's law)
-    for (int v = 0; v < 128; ++v) ok(fabsf(early(v) - 0.5f * (float)v / 127.0f) < 0.02f, name, "ROOM's first reflections are as loud as they were");
-    room.reverb[kFxModel] = fx::FxReverb::HALL;
-    ok(fxFromOld(room, core::unit::FxReverb, kFxCharacter, 64) == 64, name, "and no other model's knob moves");
-    for (int v = 0; v < 128; ++v) {
-        const int now = fxFromOld(room, core::unit::FxPunch, kPunchAmount, (int16_t)v), was = punchAmount(v), is = fx::punchFilter(punchAmount(now));
-        ok(abs(was) > 750 ? now == (v < 64 ? 0 : 127) : abs(was - is) <= 12, name, "PUNCH's FILTER opens where it did, as far as the knob reaches");
-        room.punch[kPunchModel] = 1;
-        ok(fxFromOld(room, core::unit::FxPunch, kPunchAmount, (int16_t)v) == v, name, "and REPEAT's knob is as it was");
-        room.punch[kPunchModel] = 0;
-    }
-
+// PRISM's own LFO becomes a mover as a song loads, and stays one through the next save
+void oldLfo() {
+    const char* name = "old LFO";
     auto pj = std::make_unique<Project>(), back = std::make_unique<Project>(), scratch = std::make_unique<Project>();
     const auto load = [&](std::vector<uint8_t>& file) {
         FILE* f = fmemopen(file.data(), file.size(), "rb");
@@ -185,46 +98,22 @@ void oldEffects() {
         fclose(f);
         return read;
     };
-    const int key = kLockFx + fxLockRow({core::unit::FxComp, kRelease}), pos = stepPos(0, 0);
+    const int pos = stepPos(0, 0);
+    std::vector<uint8_t> f;
+    namespace pr = engines::prism;
     makeNewProject(*pj);
-    pj->fx.comp[kRatio] = 2;
-    setFxModel(pj->fx, FX_REVERB, kRoom);
-    pj->fx.reverb[kFxCharacter] = 64;
-    pj->fx.comp[kAttack] = 120;
-    pj->fx.comp[kRelease] = 10;
-    setLock(pj->grounds[0], pos, (uint8_t)key, 20);
-    pj->rowLen = 1;
-    pj->moves.v[pj->moves.n++] = SongMove{core::unit::FxComp, 0, 0, 4, MoveKind::Fx, kRatio, 0, 0};
-    auto punched = std::make_unique<Project>();   // (a song with nothing but PUNCH turned)
-    makeNewProject(*punched);
-    punched->fx.punch[kPunchAmount] = 104;
-    std::vector<uint8_t> f(v10::kMaxFileBytes);
-    f.resize(encodeProject(*pj, f.data(), (uint32_t)f.size()));
-    ok(!f.empty() && load(f), name, "a song of today opens");
-    ok(back->fx.comp[kRatio] == 2 && back->fx.comp[kAttack] == 120 && back->fx.comp[kRelease] == 10 && back->fx.reverb[kFxCharacter] == 64 && lockValue(back->grounds[0], pos, key, -1) == 20 && back->moves.n == 1 && back->moves.v[0].value == 4,
-       name, "and holds what was turned");
-    ok(cutLastByte(f, "FX  ") && load(f), name, "as the build before wrote it, it opens");
-    ok(back->fx.comp[kRatio] == 3 && back->fx.comp[kAttack] == 105 && back->fx.comp[kRelease] == 64 && back->fx.reverb[kFxCharacter] == 32 && lockValue(back->grounds[0], pos, key, -1) == 64 && back->moves.n == 1 && back->moves.v[0].value == 3,
-       name, "4:1, 30 ms, 100 ms and EARLY at 25%, on the song, its step and its move");
-    f.assign(v10::kMaxFileBytes, 0);
-    f.resize(encodeProject(*punched, f.data(), (uint32_t)f.size()));
-    ok(load(f) && back->fx.punch[kPunchAmount] == 104, name, "PUNCH as it was turned today");
-    ok(cutLastByte(f, "FX  ") && load(f) && back->fx.punch[kPunchAmount] == 118, name, "and further out from the build before");
-
-    namespace pr = engines::prism;   // PRISM's own LFO becomes a mover (app/OldLfo.h), and stays one through the next save
-    makeNewProject(*punched);
-    Sound& so = punched->sounds[0];
+    Sound& so = pj->sounds[0];
     makeSound(so, core::unit::Prism, engines::paramsOf);
     so.params[pr::LFO_DEPTH] = 300;
     for (Mover& m : so.movers) m = {};
     for (int save = 0; save < 2; ++save) {
         f.assign(v10::kMaxFileBytes, 0);
-        f.resize(encodeProject(save ? *back : *punched, f.data(), (uint32_t)f.size()));
+        f.resize(encodeProject(save ? *back : *pj, f.data(), (uint32_t)f.size()));
         ok(load(f) && back->sounds[0].params[pr::LFO_DEPTH] == 0 && back->sounds[0].movers[0].depth != 0 && back->sounds[0].movers[1].source == MSRC_OFF, name, "PRISM's LFO is one mover, saved once or twice");
     }
-    setLock(punched->grounds[0], pos, pr::LFO_RATE, 900);   // (a step's lock is PRISM's own index, whatever page the knob is on, or none)
+    setLock(pj->grounds[0], pos, pr::LFO_RATE, 900);   // (a step's lock is PRISM's own index, whatever page the knob is on, or none)
     f.assign(v10::kMaxFileBytes, 0);
-    f.resize(encodeProject(*punched, f.data(), (uint32_t)f.size()));
+    f.resize(encodeProject(*pj, f.data(), (uint32_t)f.size()));
     ok(load(f) && back->sounds[0].params[pr::LFO_DEPTH] == 300 && lockValue(back->grounds[0], pos, pr::LFO_RATE, -1) == 900, name, "a step that locks its RATE keeps the LFO and the lock");
 }
 }  // namespace
@@ -323,73 +212,25 @@ void oldAmp(Rig& rig) {
     ok(load() && !memcmp(&back->moves, &was->moves, sizeof(MoveList)), name, "which are saved and load again");
 }
 
-// A song and a kit from before a step stored its pitch (issue 1935): the demo as main 6c324d2 saved it, with that build's own list of where every
-// note stood (before_pitch_song.txt: `lane` Ground, lane, its PITCH; `step` Ground, lane, step, position), and a card kit as ddd1519 (K18)
-// wrote it. The file's version has not moved, so both open. Each note of the song is on the position it held, and a lane that said FREE says
-// IN KEY, which is what FREE did (app/ProjectFile.cpp spellOldNotes; that a position plays what it played: tests/core/test_lens.cpp).
-void beforePitch(Rig& rig) {
-    const char* name = "before_pitch";
-    auto pj = std::make_unique<Project>(), scratch = std::make_unique<Project>();
-    {
-        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k18_kit.KIT", "rb");
-        auto kit = std::make_unique<Kit>();
-        FileSource src(f);
-        bool sounds = false;
-        const bool read = f && readKit(src, *scratch, *kit, &rig.lib);
-        for (int l = 0; read && l < kLanes; ++l) sounds = sounds || kitHas(*kit, l);
-        ok(read && sounds, name, "a kit K18 wrote opens, with its sounds");
-        if (f) fclose(f);
-    }
-    FILE* f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.nmpj", "rb");
+void kit(Rig& rig) {
+    FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k18_kit.KIT", "rb");
+    auto scratch = std::make_unique<Project>();
+    auto kit = std::make_unique<Kit>();
     FileSource src(f);
-    const bool read = f && readProject(src, *scratch, *pj, &rig.lib);
-    ok(read, name, "the song reads");
+    bool sounds = false;
+    const bool read = f && readKit(src, *scratch, *kit, &rig.lib);
+    for (int l = 0; read && l < kLanes; ++l) sounds = sounds || kitHas(*kit, l);
+    ok(read && sounds, "k18_kit", "a kit K18 wrote opens, with its sounds");
     if (f) fclose(f);
-    f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.txt", "r");
-    ok(f != nullptr, name, "its list of positions");
-    if (!read || !f) return;
-    char line[64];
-    int lanes = 0, steps = 0, moved = 0, lens = 0;
-    while (fgets(line, sizeof line, f)) {
-        int g, l, i, v;
-        if (sscanf(line, "lane %d %d %d", &g, &l, &v) == 3) {   // count-ok: the fields of a line
-            ++lanes;
-            lens += pj->grounds[g].lanes[l].pitch != (v == (int)Follow::Free ? (int)Follow::InKey : v);
-        } else if (sscanf(line, "step %d %d %d %d", &g, &l, &i, &v) == 4) {   // count-ok: the fields of a line
-            ++steps;
-            const StepCore& st = stepAt(pj->grounds[g], l, i);
-            moved += !stepOn(st) || stepNotch(*pj, pj->grounds[g], l, st) != v;
-        }
-    }
-    fclose(f);
-    ok(lanes == 20 && steps == 394, name, "every lane and step of the list");   // count-ok: what the list holds
-    ok(!lens, name, "FREE is IN KEY, every other PITCH as it was");
-    ok(!moved, name, "every note on the position it held");
 }
 
 int main() {
     shippedPresets();
     Rig rig;
-    beforePitch(rig);
+    kit(rig);
     oldAmp(rig);
     sound();
-    oldEffects();
-    FILE* f = fopen(DBOY_STORAGE_FIXTURES "/old_songs.txt", "r");
-    if (!f) { printf("no old_songs.txt\n"); return 1; }
-    char line[256], name[16];
-    int songs = 0;
-    while (fgets(line, sizeof line, f)) {
-        if (line[0] == '#') continue;
-        double was[kLanes + 1];
-        int at = 0, used = 0;
-        if (sscanf(line, "%15s%n", name, &at) != 1) continue;
-        int n = 0;
-        while (n <= kLanes && sscanf(line + at, "%lf%n", &was[n], &used) == 1) { at += used; ++n; }
-        ok(n == kLanes + 1, name, "a level for every lane and the mix");
-        if (n == kLanes + 1) { song(rig, name, was); ++songs; }
-    }
-    fclose(f);
-    ok(songs == 4, "old_songs.txt", "K6, K7, K8 and 2026-12-22");   // count-ok: the cards whose song files we kept; a new card adds one
+    oldLfo();
     printf("%d checks, %d failed\n", gChecks, gFailed);
     return gFailed != 0;
 }

@@ -38,12 +38,11 @@ struct Run {
     uint32_t dropped = 0;
 };
 
-static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0, bool shy = false) {
+static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief = 0, uint8_t cycle = 0) {
     Run r;
     Slot s;
     start(s, &loom::kDesc, seed, knobs);
     s.mischief = mischief;
-    s.shyMischief = shy;
     setCycle(s, cycle);
     TimedHit h[64];
     for (Tick t = 0; t < (Tick)bars * kTicksPerBar; ++t) {
@@ -351,9 +350,9 @@ static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
 static void testGoldens(const char* path) {
     std::string now;
     for (int p = 0; p < loom::kPresets; ++p)
-        for (const char* as : {"0", "48", "48 as before"})   // (as before: WorldIn::shyMischief, what a song saved before 2026-12-22 plays; those lines never change)
+        for (const char* as : {"0", "48"})
             for (uint32_t seed : kSeeds) {
-                const Run r = run(preset(p), seed, bounds::kBars, (uint8_t)atoi(as), 0, strchr(as, ' ') != nullptr);
+                const Run r = run(preset(p), seed, bounds::kBars, (uint8_t)atoi(as));
                 char line[128];
                 snprintf(line, sizeof line, "%s|%s|%u|%zu|%016llx\n", name(p), as, seed, r.hits.size(), (unsigned long long)hashOf(r.hits));
                 now += line;

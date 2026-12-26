@@ -66,7 +66,7 @@ class LaneChain {
 
     bool idle() const;      // nothing here changes the lane's sound, adds to it or waits to: process() need not be called. Else once a block, played or not
     bool ringing() const;   // an effect is awake: a tail may still sound
-    // n samples (a multiple of 4, up to 64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
+    // n samples (32 or 64) of the lane in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once: the lane is silent
     float level(int record, int k) const;   // as sweep(): EffectDesc::level, 0 if nothing runs or it has no parts

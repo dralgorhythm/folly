@@ -102,7 +102,6 @@ struct WorldIn {
     uint32_t        seed;
     const WorldHit* heard;      // the input bus: this tick's hits of the followed lane, in world time (null if none)
     uint8_t         nHeard;
-    bool            shyMischief = false;   // MISCHIEF as it was before 2026-12-22, for a song saved then: a world that made its own bolder keeps the old one (C2, additive)
     const Hand*     hand = nullptr;        // what is held on its page, null: nothing (HANDS: provisional)
     uint8_t         pressed = 0;           // the lane keys after those that went down since the last tick, a bit each (tick() alone is told; HANDS: provisional)
 };

@@ -46,7 +46,7 @@ class WorldMode final : public ModeController {
     void level(bool on);            // the choosing knobs shown, or put away: what was only looked at changes nothing (app/KeyFeel.h)
 
    private:
-    struct Held { uint8_t knobs[cap::kWorldKnobs]; uint8_t shyMischief; };
+    struct Held { uint8_t knobs[cap::kWorldKnobs]; };
     static Held heldOf(const WorldSetup& w);
     void open();                    // a visit, if none goes on
     void choose(int place);         // the slot's world, as it was left or at its own defaults, hearing a lane if it needs one

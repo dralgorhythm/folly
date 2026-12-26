@@ -56,11 +56,6 @@ __attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a tu
     }
     return kDriveCuts[sizeof kDriveCuts / sizeof kDriveCuts[0] - 1].cut;
 }
-int driveTrim(int drive) { return (int)(-200.0f * log10f(driveCut(drive)) + 0.5f); }
-int16_t bitsFromOld(int16_t bits) {
-    const float now = (kBitsTop - (16.0f - 14.0f * (float)bits * 0.001f)) * (1000.0f / kBitsSpan);
-    return now <= 0.0f ? 0 : now >= 1000.0f ? 1000 : (int16_t)(now + 0.5f);
-}
 
 // The patch in groups, each from its own values: compile() runs them all, lay() only those whose values moved (a step's lock).
 namespace {
@@ -216,8 +211,8 @@ void runEither(State& s, const Patch& p, const float* inL, const float* inR, flo
     else run<P, false>(s, p, inL, inR, outL, outR, m);
 }
 using RunFn = void (*)(State&, const Patch&, const float*, const float*, float*, float*, int);
-constexpr RunFn kRun[16] = {
-    runEither<0>,  runEither<1>,  runEither<2>,  runEither<3>,  runEither<4>,  runEither<5>,  runEither<6>,  runEither<7>,
+constexpr RunFn kRun[16] = {   // (none of the four: process() does that itself)
+    nullptr,       runEither<1>,  runEither<2>,  runEither<3>,  runEither<4>,  runEither<5>,  runEither<6>,  runEither<7>,
     runEither<8>,  runEither<9>,  runEither<10>, runEither<11>, runEither<12>, runEither<13>, runEither<14>, runEither<15>,
 };
 static_assert(sizeof kRun / sizeof kRun[0] == (kFilter | kDrive | kBits | kRate) + 1, "one loop per combination of the four parts");

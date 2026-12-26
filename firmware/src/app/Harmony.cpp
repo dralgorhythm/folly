@@ -274,7 +274,7 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     if (n < kTriad) return chordNotes(root, ct, inv, spread, out);   // a single note, a fifth, an octave
     int iv[kMaxChordNotes];
     diatonicChord(pj_.scale, notch, n, iv);
-    if (n == kNinth && !pj_.grounds[c.ground].flatNinths) easeNinth(iv);
+    if (n == kNinth) easeNinth(iv);
     return voiceChord(root, iv, n, inv, spread, out);
 }
 

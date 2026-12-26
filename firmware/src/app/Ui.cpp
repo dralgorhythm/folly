@@ -438,7 +438,7 @@ bool Ui::handLights(uint16_t& keys) const {
     int slot;
     uint8_t channel;
     if (ps.shift || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
-    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, false, &w.hand});
+    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, &w.hand});
     return true;
 }
 
@@ -3009,12 +3009,12 @@ void Ui::momentsTick(uint32_t now) {
         const uint32_t whole = (uint32_t)(cap::kStepsPerBar - at) * (60000u / (uint32_t)bpm / cap::kStepsPerBeat), in = now - shownAt_;
         n.toLineMs = whole > in ? whole - in : 0;
     }
-    n.frozen = fxFrozen(pj_.fx);
+    n.temp = frozen_ = temp_.byHand() || (frozen_ && tempPending(tp_.temp));   // (let go, it lasts until what TEMP moved is home; a pedal's hold is none)
     n.songs = tp_.song.landed;
     n.deals = deals_;
     moments_.tick(now, n);
     const bool fuse = waits || (tp_.playing && songs_.posted());
-    if (fuse || (mode() == Mode::Play && moments_.moves(now))) dirty();
+    if (fuse || moments_.frosts() || (mode() == Mode::Play && moments_.moves(now))) dirty();
 }
 
 // The Ground on show is as long as what is in it, until BARS says otherwise (Ground::fitted): a four-bar tune is heard whole, here and in the song
