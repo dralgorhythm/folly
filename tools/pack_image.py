@@ -54,7 +54,7 @@ def symbols(elf):
 def content(elf):
     """What is unpacked, as the linker made it: from _siitcm on the code for ITCM and the tables for RAM_D1, then .packed."""
     with tempfile.NamedTemporaryFile() as f:
-        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".tables", "-j", ".d2code", "-j", ".d3code", "-j", ".packed", elf, f.name], check=True)
+        subprocess.run([os.environ.get("OBJCOPY", "arm-none-eabi-objcopy"), "-O", "binary", "-j", ".itcm", "-j", ".tables", "-j", ".d1code", "-j", ".d2code", "-j", ".d3code", "-j", ".packed", elf, f.name], check=True)
         return open(f.name, "rb").read()
 
 
@@ -85,7 +85,7 @@ def pack(elf):
         sys.exit("FAIL the image with its packed part is larger than the flash")
 
 
-COPIED = ("_sitcm", "_eitcm"), ("_stables", "_etables"), ("_sd2code", "_ed2code"), ("_sd3code", "_ed3code")   # what memory::unpack() copies on from SDRAM, in its order
+COPIED = ("_sitcm", "_eitcm"), ("_stables", "_etables"), ("_sd1code", "_ed1code"), ("_sd2code", "_ed2code"), ("_sd3code", "_ed3code")   # what memory::unpack() copies on from SDRAM, in its order
 
 
 def itcm_early(elf):

@@ -147,7 +147,14 @@ static void cardOutTests() {
     ok(c.has(3) && c.tape(3) != tape, "the card back in with another song there: the slot is read, and is another tape");
     sv.out = true;
     c.refresh(3);
-    ok(!c.has(3), "after a save, a delete or a song that was to come to it, a slot that does not answer has none");
+    ok(c.has(3), "read again after a change, a slot that does not answer holds what it held: the next song that leaves is not promised it (#1940)");
+    const uint8_t empty = c.tape(4);
+    static app::Project song;
+    c.takes(4, song);
+    const uint8_t promised = c.tape(4);
+    c.missed(4);
+    c.refresh(4);
+    ok(!c.has(4) && c.tape(4) != promised && c.tape(4) != empty && c.firstFree() == 0, "a song that was to come to a slot and did not: it is empty, and not that song's tape");
 }
 
 static void refreshAllTests() {
