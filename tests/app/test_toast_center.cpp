@@ -78,6 +78,15 @@ static void toastTests() {
         const uint32_t first = 100 + ToastCenter::kToastMs, next = first + ToastCenter::kToastMs;
         ok(o.changed(first) && says(o, first, "IN KEY") && o.changed(next) && says(o, next, "HOME"), "what is owed is said after the toast that came between");
         ok(o.changed(next + ToastCenter::kToastMs) && says(o, next + ToastCenter::kToastMs, nullptr), "and nothing else is");
+        // An error that waited stays until the next press, as one said at once does
+        ToastCenter e;
+        e.say(ToastMsg{Toast::Home}, 1000);
+        e.then(ToastMsg{Toast::SongNoSlot, 0, 0, "DEMO"}, true);
+        const uint32_t up = 1000 + ToastCenter::kToastMs;
+        e.changed(up);
+        ok(says(e, up + 20 * ToastCenter::kToastMs, "NO EMPTY SLOT: DEMO NOT KEPT"), "an error that waited its turn stays up");
+        e.pressed();
+        ok(!e.toast(up + 20 * ToastCenter::kToastMs), "until a key is pressed");
         for (int i = 0; i < 9; ++i) o.then(ToastMsg{i < 8 ? Toast::Home : Toast::InKey}, true);
         uint32_t now = 50000;
         std::string last;

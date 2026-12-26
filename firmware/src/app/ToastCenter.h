@@ -37,8 +37,10 @@ public:
     // unless it is `owed`: what became of a song is said, whatever is pressed meanwhile (#1906). With no room left the one that waited longest goes.
     void then(const ToastMsg& m, bool owed = false) {
         if (waiting_ == kWaiting) shift();
-        toastInto(next_[waiting_].text, m);
-        next_[waiting_++].owed = owed;
+        auto& n = next_[waiting_++];
+        toastInto(n.text, m);
+        n.owed = owed;
+        n.stays = toastStaysUp(m.id);
     }
     // The toast showing, null when there is none (never said, or it has run out).
     const char* toast(uint32_t now) const { return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str(); }
@@ -57,7 +59,8 @@ public:
     bool changed(uint32_t now) {
         if (waiting_ && !toast(now)) {
             toast_ = next_[0].text;
-            stays_ = ofPage_ = false;
+            stays_ = next_[0].stays;   // (an error that waited is still one: until the next press)
+            ofPage_ = false;
             toastUntil_ = now + kToastMs;
             shift();
             toastShown_ = true;
@@ -78,7 +81,7 @@ private:
         for (int i = 0; i < waiting_; ++i) next_[i] = next_[i + 1];
     }
     Str<96> toast_;
-    struct { Str<96> text; bool owed = false; } next_[kWaiting];
+    struct { Str<96> text; bool owed = false, stays = false; } next_[kWaiting];
     int waiting_ = 0;
     uint32_t toastUntil_ = 0;
     bool stays_ = false;   // an error: until pressed()
