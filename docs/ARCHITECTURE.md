@@ -72,7 +72,7 @@ everywhere; nothing in the audio interrupt allocates; and an id, once given, is 
 - **In a browser.** With Emscripten (`tools/ci_emsdk.sh` names the version):
 
   ```sh
-  emcmake cmake -S web -B build-web && cmake --build build-web -j
+  emcmake cmake -S web -B build-web && cmake --build build-web -j4
   python3 web/tools/make_data.py        # the presets and wavetables it plays
   python3 web/serve.py                  # then open http://localhost:8765/online.html
   ```

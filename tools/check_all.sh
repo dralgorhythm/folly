@@ -112,6 +112,7 @@ runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
 step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
+node -e 'process.exit(parseInt(process.versions.node) < 22 ? 1 : 0)' 2>/dev/null || { echo "FAILED: the site's pages need Node 22 or later, and this is $(node --version 2>/dev/null || echo "a machine without it") (nodejs.org)"; fail=1; }
 runf "FAILED|start page:" node web/tools/make_start_page.mjs --check   # the site's start page, from web/guide and the same facts
 runf "FAILED|install page:" python3 tools/make_install_page.py --check   # the install page, from docs/INSTALL.txt
 
