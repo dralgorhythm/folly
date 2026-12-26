@@ -199,7 +199,7 @@ void testLenses() {
 
 // Whatever is heard, on any lens, in any state: spelt and played back through that lens it is what was heard.
 void testSpell() {
-    long checked = 0, differ = 0, kept = 0, keptHome = 0;
+    long checked = 0, differ = 0, kept = 0, keptHome = 0, sized = 0, keptSized = 0;
     const Follow lenses[] = {Follow::Free, Follow::InKey, Follow::ToChord, Follow::Key, Follow::Chord};
     for (int hs = 0; hs < kScaleCount; ++hs)
         for (int now = 0; now < kScaleCount; ++now)
@@ -217,11 +217,14 @@ void testSpell() {
                                     ++checked;
                                     differ += lens::pitch(s.note, s.marks, l, root, key, false, &n.c) != p;
                                     kept += (s.marks & lens::kKept) != 0;
+                                    if ((f == Follow::Key || f == Follow::Chord) && scaleSteps(hs) == scaleSteps(now)) { ++sized; keptSized += (s.marks & lens::kKept) != 0; }
                                     if (f == Follow::Free || (hs == now && !base && !bassTone && (f == Follow::Key || f == Follow::Chord))) keptHome += (s.marks & lens::kKept) != 0;
                                 }
                         }
     printf("  spelt: %ld notes, %ld of them kept\n", checked, kept);
     ok(differ == 0, "what was heard plays back as it was heard");
+    printf("  away from home, in a scale of one size with it: %ld of %ld kept\n", keptSized, sized);
+    ok(keptSized * 5 < sized, "with BASE turned, or the scale changed for one of its size, four notes in five still follow (the rest are between two that the lens gives)");
     ok(keptHome == 0, "OWN NOTES keeps none, and at home neither does a lane that follows (but a bass under a chord with a BASS of its own: its root is not the lane's to play)");
 }
 

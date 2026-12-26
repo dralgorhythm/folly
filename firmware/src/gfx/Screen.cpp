@@ -344,7 +344,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
     for (int k = 0; plays && k < marks; ++k) {
-        const int cx = lanes0 + kPitch / 2 + k * kPitch, note = ui.keyNote(k);
+        const int cx = lanes0 + kPitch / 2 + k * kPitch, note = ui.keyHeard(k);
         const bool down = (ui.keysDown() | ui.keysLit()) >> k & 1, home = k == 0 || k == app::PlayKeys::kNotes - 1;
         const char* t = k == app::PlayKeys::kDown ? "\xE2\x88\x92" "8" : k == app::PlayKeys::kUp ? "+8" : note < 0 ? "" : app::spelt(note, ui.project());
         if (down) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, acc, 255, 4);

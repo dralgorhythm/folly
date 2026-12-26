@@ -846,6 +846,9 @@ void readSounds() {
     r.at("the lane's own steps wait");
     r.press("PLAY"); r.bars(1); r.lane(1); r.is(r.tp.rests == 1u << 1, "its steps wait"); r.bars(2); r.is(!r.tp.rests, "and are back");
     r.press("REC"); r.lane(1); r.is(r.ui->stepRecording() && !r.tp.rests, "with REC they go on"); r.press("REC"); r.press("STOP");
+    r.at("has a say in what a key plays");
+    r.open("SOURCE"); r.face(1); r.is(r.ui->keysOn(), "on the NOTES page too"); r.turnTo("PITCH", "OWN NOTES", -1); r.turnTo("PITCH", "IN KEY"); r.hold("SHIFT");
+    r.is(r.ui->keyHeard(1) != r.ui->keyNote(1) || r.ui->keyHeard(0) != r.ui->keyNote(0), "IN KEY: a semitone outside the scale is fitted"); r.letGo("SHIFT");
     r.at("each key you tap lights its note");
     r.press("PRINT"); r.lane(1); r.lane(3); r.is(r.ui->keysLit() == 5, "two lit");
     r.press("PLAY"); r.tp.hitAtMs[1] = 0; r.bars(1); r.is(r.tp.hitAtMs[1] != 0, "they play by themselves");

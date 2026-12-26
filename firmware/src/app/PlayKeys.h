@@ -43,7 +43,7 @@ struct PlayKeys {
         return key == kNotes - 1 ? 12 : key < s.count ? s.deg[key] : -1;
     }
     // The key note a lane is played from: its ROOT's, an octave away for every octave BASE is
-    static int tonic(const LaneHead& h, uint8_t role, int key, int scale) {
+    __attribute__((noinline)) static int tonic(const LaneHead& h, uint8_t role, int key, int scale) {
         const Follow f = Harmony::followOf(h, role);
         return laneTonic(h.root, key) + (f == Follow::Free ? 0 : 12 * floorDiv(h.base, f == Follow::Chord ? kTriad : scaleSteps(scale)));
     }

@@ -2,7 +2,7 @@
 
 **Waits for:** #1206
 
-**So far:** on the host every key sounds the right note on FREE, KEY and CHORD lanes for as long as it is held, and what REC keeps plays back as it was heard (ctest `play_keys`). Whether a hand can do it is a guess from the panel's measures: nobody has played it on a board.
+**So far:** on the host every key sounds the right note on every PITCH for as long as it is held, and what REC keeps plays back as it was heard, then follows the chords as its lane does (ctest `play_keys`). Whether a hand can do it is a guess from the panel's measures: nobody has played it on a board.
 
 **Check:** on HOME pick a lead, hold nine dots and press the tuning fork. Play keys 1 to 8 with one hand and turn CUTOFF with the other. Then hold nine dots with the right thumb and play keys 6 to 10 with the same hand. Then play over the running song.
 

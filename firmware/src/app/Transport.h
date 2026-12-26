@@ -18,8 +18,8 @@ namespace app {
 
 // A lane key played on HOME (design L9): the main loop posts it with the audio block and sample its press was stamped in (S07), the
 // sequencer plays it in the audio interrupt at that sample of a block, so taps keep their spacing however late the main loop reads them.
-constexpr int8_t kLiveBase = -128;   // LiveHit/RecHit::notch: the lane's BASE (a HOME tap), no note of its own
-constexpr int8_t kLiveLost = -127;   // RecHit::notch: heard, and no step of the lane can hold it (KEYS)
+constexpr int8_t kLiveBase = -128;   // LiveHit::notch, RecHit::note: the lane's BASE (a HOME tap), no note of its own
+constexpr int8_t kLiveLost = -127;   // RecHit::note: heard, and no step of the lane can hold it (KEYS on a sliced lane: its steps are slices)
 struct LiveHit {
     uint8_t lane, vel;
     uint16_t frame;
@@ -40,10 +40,11 @@ struct RecHit {
     uint8_t lane, vel;
     int8_t micro;    // ticks from the step's start, lim::kMicro
     uint16_t place;  // steps from the Ground's start (the lane's step is place % its length)
-    int8_t notch = kLiveBase;   // the note key's notch: the step's note (kLiveBase: the step keeps its note)
+    int8_t note = kLiveBase;    // the note heard as a step stores one (app/Lens.h Spelt), with `marks` and the `home` it is counted from (kLiveBase: the step keeps its note)
     uint8_t gate = 0;           // not 0: the key is up, and this is how long the note at `place` was held (StepCore::gate); nothing else is said
     uint8_t ground = 0;         // with `gate`: the Ground it was written in
     uint8_t key = LiveHit::kNoKey;   // the lane key that is held for it, or that has just gone up; from kLanes on, the MIDI key held on lane `key` - kLanes
+    uint8_t marks = 0, home = 0;
 };
 // What became of a change the hand made with REC on while the song plays (core::kLandRec): `e` as the song row stores it, where it landed, and
 // what was there before it. One for every such change, in the order they landed; e.slot is kNotInSong when it is not one the song keeps (the song

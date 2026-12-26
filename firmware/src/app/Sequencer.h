@@ -112,7 +112,6 @@ class Sequencer {
     // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
     // lane's own sound (a trigger note)
     void midiKeyDown(int li, int vel, int pitch);
-    int notchFor(int li, int pitch, const HeardChord& c, int& off);
     static constexpr int kHeldSteps = 16 * cap::kMaxSteps;   // count-ok: minutes
     void midiKeyUp(int li, int pitch);
     bool begun() const { return running_ && tp_.playGen == gen_; }
@@ -459,15 +458,24 @@ class Sequencer {
     void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
-    struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; };
+    struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; bool on, rec; lens::Spelt sp; };
     double intoStep(uint64_t at) const;
     void keyLength(KeyHeld& k, uint64_t end);
-    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key, bool exact = false);
+    void keepHit(int li, int vel, int pitch, uint64_t at, uint8_t key, bool exact = false);
+    int pressed(const LiveHit& h);                                     // the pitch a hand's note asks for
+    lens::Spelt spelt(int li, int pitch, uint8_t home, const HeardChord& c);   // the pitch heard on lane li, as a step stores it
+    uint8_t homeFor(int li);
+    struct Reading { lens::Lane lane; lens::Chord chord; };
+    Reading reading(int li, uint8_t home, const HeardChord& c);         // lane li's PITCH, and the chord it reads
+    int under(int li) const { return !laneSampler(li) ? 0 : lensOf(li) == Follow::Free ? laneRoot(li) : smpTonic(li); }   // a sampler's hit is semitones over this
+    int read(int li, lens::Spelt sp, uint8_t home);                     // what lane li's PITCH makes of a note now
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
     void heldEnds(uint32_t mine, uint64_t end);
-    int strike(const LiveHit& h, uint64_t at, uint32_t token);
+    void strike(const LiveHit& h, uint64_t at, uint32_t token, int pitch);
     static constexpr uint32_t kLitToken = 1u + cap::kLanes;   // (a lane key's are 1 to kLanes)
     Lit lit_;                     // KEYS' lit notes (app/PlayKeys.h)
+    lens::Spelt litAs_[Lit::kMost];     // ... as a step would hold each, so they follow as the lane does
+    uint8_t litHome_ = 0;
     uint8_t litTurn_ = 0;         // the one struck last
     uint8_t litVel_ = 0;
     bool litSoon_ = false;        // the one that sounded went out: the next comes with the next eighth

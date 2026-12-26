@@ -2436,6 +2436,10 @@ void Ui::keyPlays(int key, LiveHit h) {
 // ---- KEYS (app/PlayKeys.h): the lane keys play the lane picked
 int Ui::keyOver(int i) const { return PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (ps.shift ? 1 : 0); }
 int Ui::keyNote(int i) const { return PlayKeys::step(pj_.scale, i) < 0 ? -1 : PlayKeys::tonic(lane(), sound().role, pj_.key, pj_.scale) + keyOver(i); }
+int Ui::keyHeard(int i) const {
+    const int note = keyNote(i);
+    return note < 0 || lensOf(pj_, lane(), ps.sel) != Follow::InKey ? note : stepPitch(pj_, pattern(), ps.sel, {{lens::held8(note - lane().root), 0}, 0});
+}
 
 void Ui::keysKey() {
     if (keysHere()) {
@@ -2483,6 +2487,7 @@ void Ui::lightKey(int note) {
     if (at < 0 && keys_.lit.n == Lit::kMost) { say(Toast::LitFull); return; }
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, 0};
     h.notch = (int8_t)note;
+    h.exact = true;
     h.lit = at < 0 ? LiveHit::kLights : LiveHit::kGoesOut;
     if (!tp_.live.push(h)) return;
     keys_.lit.lane = (uint8_t)ps.sel;
@@ -2671,7 +2676,7 @@ void Ui::writeRecorded() {
         if (h.lane >= kLanes) continue;
         const uint32_t key = h.key < kLanes * 2 ? 1u << h.key : 0u;
         if (songOn() && !h.gate) { if (!takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); } continue; }   // (a MIDI key's, over the song: playLane says it for a lane key)
-        if (h.notch == kLiveLost) { say(Toast::NoteNotKept); continue; }
+        if (h.note == kLiveLost) { say(Toast::NoteNotKept); continue; }
         if (h.gate) {   // the key is up: the note it wrote is as long as it was held
             if (!(keysRec_ & key)) continue;
             keysRec_ &= ~key;
@@ -2679,7 +2684,7 @@ void Ui::writeRecorded() {
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
             StepCore& st = stepAt(g, h.lane, h.place % len);
-            if (!stepOn(st) || (h.notch != kLiveBase && stepNotch(pj_, g, h.lane, st) != h.notch)) continue;
+            if (!stepOn(st) || (h.note != kLiveBase && (stepNote(st) != h.note || stepMarks(st) != h.marks))) continue;
             take();
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
@@ -2688,16 +2693,25 @@ void Ui::writeRecorded() {
         LaneHead& ln = pattern().lanes[h.lane];
         if (ln.len == 0) { other = h.lane; continue; }
         if (!writesOwn(ln)) {
-            if (h.notch == kLiveBase) { other = h.lane; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
+            if (h.note == kLiveBase) { other = h.lane; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
             take();
             ownSteps(h.lane);
         }
         take();
         keysRec_ |= key;
         StepCore& st = step(h.lane, h.place % ln.len);
-        if (!stepOn(st) || h.notch != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
-        if (h.notch != kLiveBase) { setStepNotch(pj_, pattern(), h.lane, h.place % ln.len, clampi(h.notch, lim::kNote.lo, lim::kNote.hi)); setStepOn(st, true); }   // a note key's note (H04c): the position it played
-        else placeStep(pj_, pattern(), h.lane, h.place % ln.len);   // (a tap says when: a step never written rests on the lane's own note)
+        if (!stepOn(st) || h.note != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
+        if (h.note != kLiveBase) {   // the note as it was heard, alone
+            const int at = h.place % ln.len;
+            if (!laneHasNotes(pattern(), h.lane)) ln.home = h.home;
+            setStepNote(st, h.note);
+            setStepMarks(st, h.marks);
+            setStepOn(st, true);
+            for (int k = 0; k < kLockSteps; ++k) removeLock(pattern(), h.lane * cap::kMaxSteps + at, lockKeyOfStep((LockStep)k));
+        } else placeStep(pj_, pattern(), h.lane, h.place % ln.len);   // (a tap says when: a step never written rests on the lane's own note)
+        st.prob = lim::kProb.hi;   // and it plays every time, once: the step's own chance, Energy and roll were another note's
+        st.energy = packEnergy(0, EN_PEAK, 1);
+        st.cond = COND_ALWAYS;
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
     }
