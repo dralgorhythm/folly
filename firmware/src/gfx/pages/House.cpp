@@ -166,7 +166,7 @@ struct House {
             *note = phraseNotch(s);
             return stepOn(s) ? s.vel : 0;
         }
-        const int t = own.source == SRC_FOLLOW ? echoes(g, sel) : -1;
+        const int t = own.source == SRC_FOLLOW ? echoes(g, sel, [this](int l) { return g.lanes[l].over != 0; }) : -1;
         if (t < 0 || !g.lanes[t].len) return 0;
         const int j = i % g.lanes[t].len;
         return !ownsSteps(g.lanes[t]) || g.lanes[t].over ? heard(t, j, note) : stepPlays(g, t, j, f.tp.fill) ? stepAt(g, t, j).vel : 0;
