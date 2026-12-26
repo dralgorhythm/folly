@@ -1,3 +1,4 @@
+#include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
 
 #include <string.h>
@@ -186,21 +187,53 @@ static void drawDeal(Canvas& cv, uint32_t ms) {
     }
 }
 
-// Frost: spikes of ice in from both sides, each its own length
+// Frost as a window has it, in art pixels: ferns of ice from the corners and the sides. A stem goes in, its side shoots come after it, all leaning the way it
+// grows, and between them the glass is hazed at its very edge.
+namespace {
+using art::kPx;
+constexpr uint32_t kIceShade = 0x3c6488;
+struct Fern { uint8_t y, len, late; int8_t lean; };   // where on the side, how far in, how long it waits (of 100), and how it leans: px up (-) or down in 16 of its way
+constexpr int kWideArt = kWidth / kPx, kTallArt = kHeight / kPx;
+constexpr Fern kFerns[] = {{0, 27, 0, 14}, {9, 24, 12, 5}, {24, 17, 26, 3}, {38, 22, 8, -4}, {51, 12, 34, 2}, {63, 19, 18, 5}, {77, 14, 30, -3}, {89, 25, 6, 3},
+                           {103, 13, 28, -5}, {115, 20, 15, 2}, {130, 15, 32, -3}, {143, 23, 10, -5}, {158, 16, 24, -4}, {170, 26, 12, -6}, {179, 29, 0, -14}};
+}  // namespace
 void drawFrost(Canvas& cv, float frost, FrostOver over) {
     if (frost <= 0.0f) return;
-    static constexpr uint8_t kLong[] = {54, 30, 75, 42, 24, 63, 36, 84, 27, 48, 69, 33, 57, 21, 45, 78};
-    constexpr int kTall = 24, kStep = 3, kRows = kHeight / kTall + 1, kMargin = 6;   // kMargin: a sixth as far, where a page has words to its edge
-    constexpr int kUnderTop = (kCapTopY + kCapH) / kTall + 1, kFromFoot = kCapBotY / kTall;   // the spikes beside the knobs
-    constexpr int kNote = 4, kFoot = 17;   // the last beside a note(), the first beside a footer()
-    static_assert((kNote + 1) * kTall >= 90 + 27 && kFoot * kTall <= kMainTop + kFootBase - 24, "no spike lies over their words");
-    for (int i = 0; i < 2 * kRows; ++i) {
-        const int row = i % kRows, y = row * kTall, most = kLong[(i * 7 + i / kRows) % (int)sizeof kLong];
-        const bool far = row < kUnderTop || row >= kFromFoot || over == FrostOver::Scene || (over == FrostOver::Sound && row > kNote && row < kFoot);
-        const int len = jr(frost * (float)most / (far ? 1.0f : (float)kMargin));
-        for (int k = 0; 2 * k * kStep < kTall; ++k) {   // a wedge, thinner a step at a time towards its tip
-            const int from = len * k * 2 * kStep / kTall, to = len * (k + 1) * 2 * kStep / kTall;
-            if (to > from) cv.fill(i < kRows ? from : kWidth - to, y + k * kStep, to - from, kTall - 2 * k * kStep, kFrost, 190 - 28 * k);
+    constexpr int kUnderTop = (kCapTopY + kCapH + 10) / kPx, kFromFoot = kCapBotY / kPx, kMargin = 4;   // beside the knobs, and as far as a page's words leave free
+    constexpr int kNote = (90 + 27) / kPx + 6, kFoot = (kMainTop + kFootBase - 24) / kPx - 6;   // beside a note() and a footer()
+    for (int side = 0; side < 2; ++side) {
+        const auto put = [&](int x, int y, int w, int h, uint32_t c, int a) {   // x from its own side
+            if (x + w > 0 && y + h > 0 && y < kTallArt) cv.fill((side ? kWideArt - x - w : x) * kPx, y * kPx, w * kPx, h * kPx, c, a);
+        };
+        const auto room = [&](int y) {   // how far in a row may have ice
+            const bool far = y < kUnderTop || y >= kFromFoot || over == FrostOver::Scene || (over == FrostOver::Sound && y > kNote && y < kFoot);
+            return far ? 40 : kMargin;
+        };
+        for (int y = 0; y < kTallArt; y += 3) {   // the haze, deeper towards the corners
+            const int mid = y < kTallArt / 2 ? kTallArt / 2 - y : y - kTallArt / 2, deep = 2 + mid * mid / 1400 + (y * 7 + side * 5) % 11 / 4;
+            const int in = jr(frost * (float)(deep < room(y) ? deep : room(y)));
+            if (in > 0) { put(0, y, in, 3, kFrost, 72); if (in > 1) put(0, y, in / 2, 3, kFrost, 88); }
+        }
+        for (int n = 0; n < (int)(sizeof kFerns / sizeof *kFerns); ++n) {
+            const Fern& f = kFerns[n];
+            const float late = (float)((f.late + side * 7) % 40) / 100.0f, t = (frost - late) / (1.0f - late);
+            if (t <= 0.0f) continue;
+            const int y0 = f.y + (f.y && f.y < kTallArt - 1 ? side * 5 - 2 : 0);
+            const int whole = f.len - side * (n % 3), grown = jr(t * (float)whole);
+            for (int x = 0; x < grown; ++x) {
+                const int y = y0 + f.lean * x / 16;
+                if (x >= room(y)) break;
+                put(x, y + 1, 1, 1, kIceShade, 120);   // (or it is lost on a pale wall)
+                put(x, y, 1, 1, x + 2 >= grown ? kWhite : kFrost, x + 2 >= grown ? 235 : 215);
+                if (x % 3 != 1) continue;
+                const int left = whole - x, most = left / 2 < 7 ? left / 2 : 7, out = (grown - x) * 2 / 3;
+                for (int up = -1; up <= 1; up += 2)
+                    for (int k = 1; k <= most - (up > 0 ? x / 3 % 2 : 0) && k <= out; ++k) {   // a side shoot, at 45 degrees to a level stem
+                        const int bx = x + k, by = y + up * k + f.lean * k / 24;
+                        if (by < 0 || by >= kTallArt || bx >= room(by)) break;
+                        put(bx, by, 1, 1, kFrost, 175 - 12 * k);
+                    }
+            }
         }
     }
 }
