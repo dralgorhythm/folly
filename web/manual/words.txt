@@ -9,7 +9,7 @@ ENERGY: How much of every rhythm is heard when nobody touches it: BREAK, GROUND,
 MAIN: The volume of everything.
 DELAY: How much of the lane goes to the delay.
 LEVEL: The lane's own volume.
-THIN: Rests the lane's weakest hits, one more with each click. The strongest always plays, and nothing you wrote changes.
+THIN: Rests the lane's weakest hits, one more with each click. The strongest always play, and nothing you wrote changes.
 FILTER: Left closes the lane down to its low end, right thins it to its top. The middle leaves it alone.
 
 [WORLD]

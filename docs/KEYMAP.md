@@ -159,7 +159,7 @@ The device's messages say what happened; this page says how. Every page key open
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
-| nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
+| nine dots | hold | anywhere | the other half of a key (SHIFT + it); on HOME, TEMPO's knob is SWING |
 | lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
 | lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
 | lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |

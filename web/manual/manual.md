@@ -156,7 +156,7 @@ What you turn, you see. The four knobs over the screen are the whole band's: `TE
 - {{key:CLEAR}} clears your edits to the lane: steps you wrote go, and a phrase or a world plays on. Press it twice and the lane is empty.
 
 ### Thin a lane
-{{knob:HOME/THIN}} plays less of the lane you picked. Turn it up and the lane's weakest hits rest first, then the next weakest. The strongest one always plays. How strong a hit is comes from how loud it is and where in the bar it falls, against the others of its own lane.
+{{knob:HOME/THIN}} plays less of the lane you picked. Turn it up and the lane's weakest hits rest first, then the next weakest. The strongest always play. How strong a hit is comes from how loud it is and where in the bar it falls, against the others of its own lane.
 
 Nothing you wrote changes: turn it back and every hit is there again. It works on steps, a rhythm, a phrase and a world alike. It reads `12 OF 16` when it can count the hits, and in percent when a world plays. The number belongs to the Ground, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear.
 

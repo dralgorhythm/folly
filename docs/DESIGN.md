@@ -52,7 +52,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T24 | THROW: hold FX and press a lane key, and the lane spills into the echo |
 | T25a | CHORUS is a choice for a send slot, not a third send |
 | T28 | Changing an effect's model dips for a few ms and drops the old tail: it is setup, not performance |
-| T32 | FILL may widen a melody (REACH) and, where a Ground says so, play a turnaround chord |
+| T32 | Where a Ground says so, play a turnaround chord |
 | T33 | The demo set's chords, around A minor with one borrowed major |
 | T34 | The INFO key opens HARMONY first; the settings are one arrow away |
 | T38 | Phrases come from plain `.mid` files in a folder on the card |

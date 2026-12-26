@@ -424,8 +424,9 @@ void readHome() {
     r.at("plays less of the lane you picked");
     r.lane(1);
     const int all = r.hits(1);
-    r.turn("THIN", 1); r.is(has(r.says("THIN"), (std::to_string(all - 1) + " OF " + std::to_string(all)).c_str()) && r.hits(1) == all, "one hit rests, and it is still written: " + r.says("THIN"));
-    r.turn("THIN", 40); r.is(has(r.says("THIN"), "1 OF "), "the strongest plays");
+    int left = 0, of = 0, least = 0;
+    r.turn("THIN", 1); sscanf(r.says("THIN").c_str(), "%d OF %d", &left, &of); r.is(of > 2 && left == of - 1 && r.hits(1) == all, "one hit rests, and it is still written: " + r.says("THIN"));
+    r.turn("THIN", 40); sscanf(r.says("THIN").c_str(), "%d OF", &least); r.is(least > 0 && least < left, "the strongest play: " + r.says("THIN"));
     r.at("turn it back and every hit is there again");
     r.turn("THIN", -1); r.with("SHIFT", "PRINT");
     r.turn("THIN", -40); r.is(has(r.says("THIN"), "OFF"), "back to where it was");
