@@ -121,6 +121,11 @@ struct EngineDesc {
     // per sample. A row that leaves it out is null: unknown, which the host takes as 1.
     float (*level  )(const void* voice);
     PresetRows presets = {};                    // presetRows(kPresets). A row that leaves it out has none. Never read in the audio interrupt
+    // For its pages, in the values v (nParams of them) as they are now. needs: what knob p waits for before it does anything ("SUB": the knob is
+    // drawn dim and the page says NEEDS SUB), or null when it works. nameNow: the knob's name on its page, where that is not its row's own.
+    // A row that leaves them out: every knob always works, under its own name. Never called in the audio interrupt.
+    const char* (*needs  )(const int16_t* v, int p) = nullptr;
+    const char* (*nameNow)(const int16_t* v, int p) = nullptr;
 };
 
 static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");
