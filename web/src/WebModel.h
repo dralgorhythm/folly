@@ -38,7 +38,7 @@ inline HeadView headView(const app::Ground& g, int lane) {
     uint32_t steps = 0;
     for (int i = 0; i < app::kMaxSteps && i < 32; ++i)   // count-ok: the mask is 32 bits
         if (i < ln.len && app::stepPlays(g, lane, i, false)) steps |= 1u << i;
-    return {ln.len, ln.source == app::SRC_EUCLID, ln.euK, ln.root, steps};
+    return {ln.len, ln.under == app::SRC_EUCLID, ln.euK, ln.root, steps};
 }
 
 // One step: its core, and the chord and slice from the Ground's lock pool

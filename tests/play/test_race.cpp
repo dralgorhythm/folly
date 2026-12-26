@@ -200,7 +200,7 @@ static bool canaryCaught() {
             if (!h.len) continue;
             const int i = run.tp.pstep % h.len;
             const bool plays = app::stepPlays(g, li, i, false);
-            h.source = app::SRC_STEPS;
+            h.under = app::SRC_STEPS;
             app::setStepOn(app::stepAt(g, li, i), !plays);
         }
     });

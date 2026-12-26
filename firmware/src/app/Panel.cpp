@@ -24,7 +24,7 @@ namespace app {
 
 void Panel::flip(int i) {
     const AudioHold hold(engine_);   // (up to a lane of steps at once)
-    if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
+    if (lane().under == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
     flipStep(pj_, pattern(), ps.sel, i);
 }
 

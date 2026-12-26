@@ -105,7 +105,7 @@ inline void placeStep(const Project& pj, Ground& g, int lane, int i) {
 }
 // A step key's press: on to off, off to on (placeStep). On a rhythm the hits it dealt are the lane's steps first.
 inline void flipStep(const Project& pj, Ground& g, int lane, int i) {
-    if (g.lanes[lane].source == SRC_EUCLID) laneToSteps(g, lane);
+    if (g.lanes[lane].under == SRC_EUCLID) laneToSteps(g, lane);
     StepCore& s = stepAt(g, lane, i);
     if (stepOn(s)) setStepOn(s, false);
     else placeStep(pj, g, lane, i);

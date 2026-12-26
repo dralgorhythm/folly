@@ -45,11 +45,11 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
 }
 
 // The rate a lane's RATE knob turns: its phrase's, or its own steps'
-uint8_t rateOf(const LaneHead& h) { return h.source == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
+uint8_t rateOf(const LaneHead& h) { return h.under == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
 }  // namespace
 
 int SourceMode::sourcePlace(const LaneHead& h) {
-    switch (h.source) {
+    switch (h.under) {
         case SRC_EUCLID: return P_EUCLID;
         case SRC_FOLLOW: return P_FOLLOW;
         case SRC_PHRASE: return P_PHRASE;
@@ -136,10 +136,10 @@ void SourceMode::rest() {
     if (to == from) return;
     pick_.keep(from, h);
     const LaneHead* const was = pick_.kept(to);
-    if (was && (was->source != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // (a phrase the project has let go since is taken afresh)
+    if (was && (was->under != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // (a phrase the project has let go since is taken afresh)
         const AudioHold hold(p_.engine());   // (the sequencer reads the head: all of it, or none)
         h = *was;
-        if (h.source == SRC_PHRASE) waitFor(p_.ps.sel);
+        if (h.under == SRC_PHRASE) waitFor(p_.ps.sel);
     } else {
         landOn(to);
     }
@@ -187,7 +187,7 @@ void SourceMode::before(int enc) {
 // was, and its own PATTERN knob turned to PHRASE finds the new one.
 void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
-    if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
+    if (h.under != SRC_STEPS && h.under != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
     Phrase ph;
     int lost = 0;
     if (!stepsToPhrase(p_.project(), p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return; }
@@ -214,7 +214,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
     }
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
-    switch (h.source) {
+    switch (h.under) {
         case SRC_PHRASE:   // (four knobs of its own and FILL: ROTATE is FILL's knob with nine dots held)
             setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, p_.ps.shift ? Rotate : OnFill); setBind(b, 4, Rate); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
@@ -390,12 +390,12 @@ bool SourceMode::turned(const Bind& bd, int d) {
         case Rate: {
             if (loopRuns(p_.project(), h, p_.ps.sel)) return true;
             const int to = clampi(rateOf(h) + sg, 0, kPhraseRates - 1);
-            if (h.source == SRC_PHRASE) setPhraseRate(h, to); else setStepRate(h, to);
+            if (h.under == SRC_PHRASE) setPhraseRate(h, to); else setStepRate(h, to);
             return true;
         }
         case EuRotate:
             if (!h.len) return true;
-            if (h.source == SRC_STEPS) {
+            if (h.under == SRC_STEPS) {
                 const AudioHold hold(p_.engine());   // (the lock pool shifts under the sequencer)
                 turnSteps(p_.pattern(), p_.ps.sel, sg);
             }
@@ -427,7 +427,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
 
 const PhraseChords* SourceMode::chords() const {
     const LaneHead& h = p_.lane();
-    return h.source == SRC_PHRASE ? p_.phrases().chordsOf(h.phrase) : nullptr;
+    return h.under == SRC_PHRASE ? p_.phrases().chordsOf(h.phrase) : nullptr;
 }
 
 bool SourceMode::key(Key k) {

@@ -580,7 +580,7 @@ void getGround(Cur& c, Project& pj) {
             setFlagByte(s, r.u8(flagByte(s))); setStepNote(s, r.u8((uint8_t)stepNote(s))); s.vel = (uint8_t)r.u8(s.vel);
             s.gate = (uint8_t)r.u8(s.gate); s.prob = (uint8_t)r.u8(s.prob); s.micro = (int8_t)r.u8((uint8_t)s.micro);
             s.energy = (uint8_t)r.u8(s.energy); s.cond = (uint8_t)r.u8(s.cond);
-            if (c.in->steps < kStepsNow && g.lanes[lane].source == SRC_EUCLID && step < g.lanes[lane].len && stepOn(s)) c.in->ok = false;
+            if (c.in->steps < kStepsNow && g.lanes[lane].under == SRC_EUCLID && step < g.lanes[lane].len && stepOn(s)) c.in->ok = false;
         }
         r.skip();
     }

@@ -55,7 +55,7 @@ struct Hands : Rig {
         const Ground& g = pj->grounds[0];
         std::string s((const char*)g.steps, sizeof g.steps);
         s.append((const char*)&g.locks[0], sizeof g.locks[0] * g.nLocks);
-        for (int l = 0; l < kLanes; ++l) s.append((const char*)&g.lanes[l].arp, sizeof g.lanes[l].arp).append(1, (char)g.lanes[l].source);
+        for (int l = 0; l < kLanes; ++l) s.append((const char*)&g.lanes[l].arp, sizeof g.lanes[l].arp).append(1, (char)g.lanes[l].under);
         return s;
     }
 };

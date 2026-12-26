@@ -138,11 +138,11 @@ void faces() {
         CHECK(p.ui->sel() == to && p.ui->mode() == m, "key %d held and lane key %d: that lane (%d), the page stays", (int)k, to + 1, p.ui->sel());
     }
     Hands w;
-    w.lane(0).source = SRC_FOLLOW;
+    w.lane(0).under = SRC_FOLLOW;
     const std::string was = w.steps();
     for (const Key k : {Key::Ok, Key::Clear, Key::Copy}) { w.press(k); CHECK(w.says(Toast::DotKeeps), "a lane that follows says what keeps it"); }
     w.tap(0); w.press(Key::Osc2); w.tap(0);
-    CHECK(w.steps() == was && w.lane(0).source == SRC_FOLLOW, "and is not changed");
+    CHECK(w.steps() == was && w.lane(0).under == SRC_FOLLOW, "and is not changed");
     Hands u;
     u.lane(0).over = 1;
     u.tap(5); CHECK(u.on(5) && u.says(Toast::StepsUnder) && heardFrom(u.lane(0)) == SRC_WORLD, "under a World its own steps are written, and it says who plays");

@@ -148,13 +148,13 @@ void testOwnPatternUnderneath() {
             app::LaneHead& h = r.pj->grounds[0].lanes[l];
             h.len = 16;
             if (kind == 0) app::setStepRate(h, app::PR_HALF);
-            else if (kind == 1) { h.source = app::SRC_EUCLID; h.euK = 5; }
+            else if (kind == 1) { h.under = app::SRC_EUCLID; h.euK = 5; }
             else {
                 app::Phrase& p = r.pj->phrases[0];
                 p.id = app::kOwnPhraseId0;
                 p.len = 16;
                 for (int i = 0; i < 16; ++i) { app::freshStep(p.steps[i], 60); app::setStepOn(p.steps[i], i % 5 == 1); }
-                h.source = app::SRC_PHRASE;
+                h.under = app::SRC_PHRASE;
                 h.phrase = p.id;
             }
             if (over) app::intoWorld(h, 0, 0, app::COMB_BOTH);

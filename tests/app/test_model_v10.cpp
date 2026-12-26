@@ -69,9 +69,9 @@ static bool valid(const Project& pj) {
         REQ(g.swing == kFollowSwing || inRange(g.swing, lim::kSwing.lo, lim::kSwing.hi));
         for (int i = 0; i < cap::kLanes; ++i) {
             const LaneHead& h = g.lanes[i];
-            REQ(h.source < kSources && h.source != SRC_WORLD && h.over <= 1 && h.world < cap::kWorldSlots && h.follow < cap::kLanes && h.follow != i);
+            REQ(h.under < kSources && h.under != SRC_WORLD && h.over <= 1 && h.world < cap::kWorldSlots && h.follow < cap::kLanes && h.follow != i);
             REQ(h.channel < cap::kWorldChannels && h.combine < kCombines && h.energy < kEnergyResponses);
-            REQ(inRange(h.len, 1, cap::kMaxSteps) && h.euK <= (h.source == SRC_PHRASE ? cap::kMaxSteps : h.len) && h.euR < (h.source == SRC_PHRASE ? cap::kMaxSteps : h.len));
+            REQ(inRange(h.len, 1, cap::kMaxSteps) && h.euK <= (h.under == SRC_PHRASE ? cap::kMaxSteps : h.len) && h.euR < (h.under == SRC_PHRASE ? cap::kMaxSteps : h.len));
             REQ(inRange(h.root, lim::kRoot.lo, lim::kRoot.hi) && inRange(h.gate, lim::kGate.lo, lim::kGate.hi));
             REQ(h.arp.mode < app::kArpModeCount && h.arp.rate < app::kArpRateCount);
         }

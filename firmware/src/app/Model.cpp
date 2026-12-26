@@ -70,7 +70,7 @@ void eraseLocks(Ground& g, int at, int n) {
 
 void freshLane(LaneHead& h, int lane) {
     memset(&h, 0, sizeof(h));
-    h.source = SRC_STEPS;
+    h.under = SRC_STEPS;
     h.follow = (uint8_t)(lane == 0 ? 1 : 0);   // anything but itself
     h.combine = COMB_WORLD;
     h.energy = ER_BOTH;                        // L13: accent plus a ratchet on its last hit of the bar
@@ -227,19 +227,19 @@ int openLaneLocks(Ground& g, int lane, int* n) {
 }
 
 void lanePlays(LaneHead& h, uint8_t source) {
-    if ((source == SRC_PHRASE) != (h.source == SRC_PHRASE)) {
+    if ((source == SRC_PHRASE) != (h.under == SRC_PHRASE)) {
         const uint8_t was = h.len;
         if (h.lenAway) h.len = h.lenAway;
         h.lenAway = was;
     }
-    h.source = source;
+    h.under = source;
 }
 
 uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
     h.over = (source & kLentOver) != 0;   // (a card's drums are heard: the lane is out of its World while the card lies)
     source &= kLentSource;
-    const bool was = h.source == SRC_PHRASE, is = source == SRC_PHRASE;
-    h.source = source;
+    const bool was = h.under == SRC_PHRASE, is = source == SRC_PHRASE;
+    h.under = source;
     uint8_t back = h.len;
     if (is && !was) {
         back = h.lenAway;
@@ -253,14 +253,14 @@ uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
 }
 
 void fitHits(LaneHead& h) {
-    const int top = h.source == SRC_PHRASE ? (int)cap::kMaxSteps : (int)h.len;
+    const int top = h.under == SRC_PHRASE ? (int)cap::kMaxSteps : (int)h.len;
     h.euK = (uint8_t)clampi(h.euK, 0, top);
-    h.euR = (uint8_t)(h.source == SRC_PHRASE ? clampi(h.euR, 0, top - 1) : h.euR % h.len);
+    h.euR = (uint8_t)(h.under == SRC_PHRASE ? clampi(h.euR, 0, top - 1) : h.euR % h.len);
 }
 
 int laneHits(const Ground& g, int lane) {
     const LaneHead& h = g.lanes[lane];
-    if (h.source != SRC_STEPS) return h.euK;
+    if (h.under != SRC_STEPS) return h.euK;
     int n = 0;
     for (int i = 0; i < h.len; ++i) n += stepOn(stepAt(g, lane, i));
     return n;
@@ -268,7 +268,7 @@ int laneHits(const Ground& g, int lane) {
 
 void laneToSteps(Ground& g, int lane) {
     LaneHead& h = g.lanes[lane];
-    const bool dealt = h.source == SRC_EUCLID;
+    const bool dealt = h.under == SRC_EUCLID;
     for (int i = 0; dealt && i < h.len; ++i) setStepOn(stepAt(g, lane, i), stepPlays(g, lane, i, false));
     std::atomic_signal_fence(std::memory_order_seq_cst);
     lanePlays(h, SRC_STEPS);   // (between: the hits are the same from one step to the next, whenever the sequencer looks)
@@ -297,9 +297,9 @@ void dealHits(Ground& g, int lane) {
 
 void spreadHits(Ground& g, int lane, int k) {
     LaneHead& h = g.lanes[lane];
-    if (h.source == SRC_STEPS) { h.euK = 0; dealHits(g, lane); }
+    if (h.under == SRC_STEPS) { h.euK = 0; dealHits(g, lane); }
     h.euK = (uint8_t)clampi(k, 0, h.len);
-    if (h.euK) h.source = SRC_EUCLID;
+    if (h.euK) h.under = SRC_EUCLID;
     fitHits(h);
 }
 
@@ -416,7 +416,7 @@ void sanitize(Ground& g) {
             if (v < b.lo) laneByteSet(h, b, b.lo);
             else if (v > b.hi) laneByteSet(h, b, b.over);
         }
-        if (h.source == SRC_WORLD) { h.source = SRC_STEPS; h.over = 1; }
+        if (h.under == SRC_WORLD) { h.under = SRC_STEPS; h.over = 1; }
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
@@ -503,7 +503,7 @@ int findPhrase(const Project& pj, uint16_t id) {
 bool phraseInUse(const Project& pj, uint16_t id) {
     for (const Ground& g : pj.grounds)
         for (const LaneHead& h : g.lanes)
-            if (h.source == SRC_PHRASE && h.phrase == id) return true;   // (under a World too: the lane comes back to it)
+            if (h.under == SRC_PHRASE && h.phrase == id) return true;   // (under a World too: the lane comes back to it)
     return false;
 }
 
@@ -795,10 +795,10 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (pj.sounds[lane].engine == core::kNoUnit) return false;
     const LaneHead& h = g.lanes[lane];
     const bool own = ownSounds(h);
-    if (own && h.source == SRC_EUCLID && h.euK) return true;
+    if (own && h.under == SRC_EUCLID && h.euK) return true;
     if (h.over && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
-    if (own && h.source == SRC_FOLLOW) return true;
-    if (own && h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
+    if (own && h.under == SRC_FOLLOW) return true;
+    if (own && h.under == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
     for (int j = 0; j < h.len; ++j) if (stepPlays(g, lane, j, false)) return true;   // (a rhythm at 0 HITS plays none, whatever waits under it)
     return false;
 }
@@ -854,7 +854,7 @@ void refreshIdle(Project& pj, uint32_t busy) {
         bool plays = false;
         for (int t = 0; t < cap::kGrounds && !plays && pj.sounds[i].engine != core::kNoUnit; ++t) {
             const LaneHead& h = pj.grounds[t].lanes[i];
-            if (ownSounds(h) && h.source == SRC_EUCLID && h.euK) plays = true;
+            if (ownSounds(h) && h.under == SRC_EUCLID && h.euK) plays = true;
             for (int j = 0; j < h.len && !plays; ++j) plays = stepPlays(pj.grounds[t], i, j, false);
         }
         if (!plays) idle |= 1u << i;

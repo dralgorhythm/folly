@@ -630,10 +630,10 @@ void readSource() {
     {
         r.hold("SHIFT"); r.lane(5); r.letGo("SHIFT"); r.turnTo("PATTERN", "YOUR STEPS", -1);
         const Ground own = r.ground();
-        r.turnTo("PATTERN", "EUCLID"); r.is(r.head().source == SRC_EUCLID && !memcmp(own.steps, r.ground().steps, sizeof own.steps), "the steps wait");
+        r.turnTo("PATTERN", "EUCLID"); r.is(r.head().under == SRC_EUCLID && !memcmp(own.steps, r.ground().steps, sizeof own.steps), "the steps wait");
         r.turnTo("PATTERN", "YOUR STEPS", -1); r.is(!memcmp(&own, &r.ground(), sizeof own), "and come back");
         r.turnTo("PATTERN", "EUCLID"); const int hits = r.hits(5);
-        r.lane(2); r.is(r.head().source == SRC_STEPS && abs(r.hits(5) - hits) == 1, "its hits are steps, one switched");
+        r.lane(2); r.is(r.head().under == SRC_STEPS && abs(r.hits(5) - hits) == 1, "its hits are steps, one switched");
     }
     for (int l : {0, 1, 2}) setSource(r.ground().lanes[l], SRC_STEPS);   // (the demo's own lanes may be in a World)
     r.at("a ready-made part that fits the key");
@@ -690,7 +690,7 @@ void readWorlds() {
     r.at("runs along the worlds");
     const LaneHead own = r.head();
     r.turnTo("LANE IN", "NO WORLD", -1); r.wait(400); r.is(!r.head().over, "NO WORLD is the first stop");
-    r.turn("LANE IN", 1); r.wait(400); r.is(r.head().over && r.head().source == own.source, "the lane is in, its own rhythm underneath");
+    r.turn("LANE IN", 1); r.wait(400); r.is(r.head().over && r.head().under == own.under, "the lane is in, its own rhythm underneath");
     r.press("PLAY"); r.bars(1); r.wait(300);
     r.turn("LANE IN", -1); r.wait(400); r.is(r.tp.seat[3] != 0, "playing, it waits"); r.bars(1); r.is(!r.tp.seat[3], "for the bar line");
     r.turn("LANE IN", 1); r.wait(400); r.is(!r.tp.seat[3], "and to go in"); r.bars(1); r.is(r.tp.seat[3] != 0, "the same");

@@ -620,7 +620,7 @@ static void testThinOnHome() {
     r.turn(6, 40); ok(r.val(6) == "1 OF 8", "the strongest plays: " + r.val(6));
     r.house(0); r.tap(1); ok(has(r.toast(), "HOME'S THIN RESTS IT"), "a step written where THIN rests it says so: " + r.toast());
     r.home(); r.key(Key::Clear); r.sv.now += 100; r.key(Key::Clear); ok(!h.rests, "an emptied lane has no THIN");
-    h.source = SRC_FOLLOW; h.follow = 3; r.home();
+    h.under = SRC_FOLLOW; h.follow = 3; r.home();
     r.turn(6, 1); ok(!h.rests && has(r.toast(), "IT FOLLOWS LANE 4"), "a lane that follows names the one to thin: " + r.toast());
     // TEMP brings THIN home, and PRINT keeps what was heard and leaves nothing to thin
     setSource(h, SRC_EUCLID); h.euK = 8; h.len = 16; r.home(); r.run(40);
@@ -638,7 +638,7 @@ static void testWaitingStepsKeepAGround() {
     makeNewProject(*r.pj);
     Ground& g = r.pj->grounds[1];
     ok(groundEmpty(*r.pj, g), "(an empty Ground)");
-    g.lanes[0].source = SRC_EUCLID; g.lanes[0].euK = 0; setStepOn(stepAt(g, 0, 3), true);
+    g.lanes[0].under = SRC_EUCLID; g.lanes[0].euK = 0; setStepOn(stepAt(g, 0, 3), true);
     setStepOn(stepAt(r.pj->grounds[0], 0, 0), true);
     ok(!groundEmpty(*r.pj, g), "waiting steps keep a Ground");
     r.home(); r.shiftKey(Key::Right);
@@ -1079,7 +1079,7 @@ static void testBasics() {
     const int k0 = r.ln().k, n0 = r.ln().n;
     r.key(Key::Sub); r.turn(1, 2); ok(r.ln().k == k0 + 2, "STEPS' HITS raises k"); r.home();
     { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER 1", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
-    { LaneHead& l = r.pj->grounds[r.tp.pat].lanes[0]; l.source = SRC_STEPS; l.over = 1; l.combine = COMB_WORLD; } setStepOn(stepAt(r.pj->grounds[r.tp.pat], 0, 0), true); r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate != gate0 && r.pj->grounds[r.tp.pat].lanes[0].over, "STEP on a lane its World plays alone turns the steps underneath"); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
+    { LaneHead& l = r.pj->grounds[r.tp.pat].lanes[0]; l.under = SRC_STEPS; l.over = 1; l.combine = COMB_WORLD; } setStepOn(stepAt(r.pj->grounds[r.tp.pat], 0, 0), true); r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate != gate0 && r.pj->grounds[r.tp.pat].lanes[0].over, "STEP on a lane its World plays alone turns the steps underneath"); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
     r.house(0); r.turn(5, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "STEPS' LENGTH lowers n, k stays <= n");
     ok(r.val(5) == std::to_string(r.ln().n), "screen shows n");
     r.turn(5, 3); r.home();
@@ -6903,7 +6903,7 @@ static void testHitsOnWrittenSteps() {
         ok(!memcmp(&was.steps, &g.steps, sizeof was.steps), "the written steps are as they were");
         ok(has(r.toast(), "NOT ALWAYS HEARD"), "and a hit on a step that plays now and then is said: " + r.toast());
         r.turn(0, -1); r.sv.now += 1000; r.ui->tick();
-        ok(h.source == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "PATTERN back at STEPS plays them again");
+        ok(h.under == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "PATTERN back at STEPS plays them again");
         r.key(Key::SongK);
         r.key(Key::SongK); ok(!memcmp(&was, &g, sizeof(g)), "one UNDO brings the written steps back");
     }
@@ -7013,7 +7013,7 @@ static void testLaneKnobs() {
     r.key(Key::Sub);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
     h.over = 1;
-    ok(h.source == SRC_EUCLID && r.val(0) == "EUCLID" && r.label(3) == "FILL", "a lane under a World: PATTERN is its own: " + r.val(0));
+    ok(h.under == SRC_EUCLID && r.val(0) == "EUCLID" && r.label(3) == "FILL", "a lane under a World: PATTERN is its own: " + r.val(0));
     h.over = 0;
     setSource(h, SRC_EUCLID); h.energy = ER_BOTH;
     ok(r.labels(0) == "PATTERN,HITS,ROTATE,FILL" && r.val(3) == "BOTH" && r.labels(4) == "RATE,LENGTH,LILT,LEAN", "Euclid: " + r.labels(0) + " / " + r.labels(4));
@@ -7704,7 +7704,7 @@ static void testSourceChoice() {
         r.ui->turn(pick, 1);
         ok(heardFrom(h) == SRC_PHRASE && h.phrase != first, "another phrase, tried at leisure");
         r.key(Key::SongK);
-        ok(same(h, own), "one UNDO gives back the lane from before the knob was touched: source " + std::to_string(h.source));
+        ok(same(h, own), "one UNDO gives back the lane from before the knob was touched: source " + std::to_string(h.under));
         r.turn(0, 1);
         ok(heardFrom(h) == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
     }
@@ -7724,14 +7724,14 @@ static void testSourceChoice() {
         r.turn(0, -1);
         ok(same(h, own), "one click back");
         r.key(Key::SongK);
-        ok(same(h, own), "UNDO after a visit that ended where it began leaves the lane there: source " + std::to_string(h.source));
+        ok(same(h, own), "UNDO after a visit that ended where it began leaves the lane there: source " + std::to_string(h.under));
         r.key(Key::Lane); r.key(Key::Sub);
         r.toPhrase();
         r.sv.now += 3000; r.ui->tick();
         r.ui->turn(1, 1);   // KIND
         r.sv.now += 3000; r.ui->tick();
         r.key(Key::SongK);
-        ok(same(h, own), "one click to PHRASE, then KIND: one UNDO takes both: source " + std::to_string(h.source));
+        ok(same(h, own), "one click to PHRASE, then KIND: one UNDO takes both: source " + std::to_string(h.under));
         // somebody else writes the lane between two turns of one stay on the page
         r.key(Key::Lane); r.key(Key::Sub);
         r.turn(0, 1); r.turn(0, -1);
@@ -7747,14 +7747,14 @@ static void testSourceChoice() {
         other.root = (uint8_t)(own.root + 5);
         h = other;
         r.rests();
-        ok(same(h, other), "a click made for a lane that is gone lands nowhere: source " + std::to_string(h.source));
+        ok(same(h, other), "a click made for a lane that is gone lands nowhere: source " + std::to_string(h.under));
         h = own;
         r.ui->tick();
         // another knob before the hand has rested
         const int hits = h.euK;
         for (int k = 0; k < 2; ++k) r.ui->turn(0, 1);
         r.ui->turn(1, 1);
-        ok(heardFrom(h) == SRC_PHRASE && h.euK == hits, "PATTERN to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.source));
+        ok(heardFrom(h) == SRC_PHRASE && h.euK == hits, "PATTERN to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.under));
         // a phrase the lane already names
         const uint16_t named = h.phrase;
         r.turn(0, -5);

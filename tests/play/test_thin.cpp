@@ -55,7 +55,7 @@ std::set<int> left(const app::Ground& g) {
     return v;
 }
 
-void bare(app::Project& pj) { play::makeWorldsFireflies(pj); app::LaneHead& h = pj.grounds[0].lanes[kLane]; h.over = 0; h.source = app::SRC_STEPS; h.len = cap::kStepsPerBar; h.lean = 0; }
+void bare(app::Project& pj) { play::makeWorldsFireflies(pj); app::LaneHead& h = pj.grounds[0].lanes[kLane]; h.over = 0; h.under = app::SRC_STEPS; h.len = cap::kStepsPerBar; h.lean = 0; }
 void write(app::Ground& g, const char* hits) {   // x a hit, o a loud one, . a soft one
     for (int i = 0; hits[i]; ++i) {
         app::StepCore& s = app::stepAt(g, kLane, i);
@@ -289,7 +289,7 @@ void testFollowerAndPrint() {
     write(g, "xxxxxxxxxxxxxxxx");
     g.lanes[kLane].rests = 50;
     app::LaneHead& f = g.lanes[kLane + 1];
-    f.over = 0; f.source = app::SRC_FOLLOW; f.follow = kLane; f.rests = 0; f.lean = 0;
+    f.over = 0; f.under = app::SRC_FOLLOW; f.follow = kLane; f.rests = 0; f.lean = 0;
     app::Transport tp;
     Sink sink;
     const std::unique_ptr<app::Sequencer> seq(new app::Sequencer(*pj, tp, sink));

@@ -250,7 +250,7 @@ enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyR
 constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
 constexpr int kThinAll = 100;   // count-ok: LaneHead::rests is a percentage
 struct LaneHead {
-    uint8_t source;    // Source
+    uint8_t under;     // Source: the lane's own pattern, under a World when `over` is set
     uint8_t world;     // with `over`: the world slot, 0..cap::kWorldSlots-1
     uint8_t follow;    // SRC_FOLLOW: the lane it follows, never itself
     uint8_t channel;   // the world's channel it plays, 0..cap::kWorldChannels-1
@@ -284,9 +284,9 @@ struct LaneHead {
 inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == slot; }
 inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none
 inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_BOTH; }   // the lane's own pattern is heard, alone or beside its World
-inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
-inline int lastMeanwhile(const LaneHead& h) { return h.source <= SRC_EUCLID ? kCombines - 1 : h.source == SRC_PHRASE ? (int)COMB_BOTH : (int)COMB_WORLD; }   // the last of what it can do under a World: ON HITS and IN GAPS ask steps
-inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
+inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.under; }   // what plays the lane now
+inline int lastMeanwhile(const LaneHead& h) { return h.under <= SRC_EUCLID ? kCombines - 1 : h.under == SRC_PHRASE ? (int)COMB_BOTH : (int)COMB_WORLD; }   // the last of what it can do under a World: ON HITS and IN GAPS ask steps
+inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.under = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
 inline void intoWorld(LaneHead& h, int slot, int channel, uint8_t combine = COMB_WORLD) { h.over = 1; h.world = (uint8_t)slot; h.channel = (uint8_t)channel; h.combine = combine; }
 // The lane's own pattern comes from `source` from now on, whether a World plays over it or not. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
 // phrase and where it comes off one. One it has no length for keeps the one it plays.
@@ -306,7 +306,7 @@ inline void setRide(LaneHead& h, int slot) { h.rates = (uint8_t)((h.rates & ((1u
 inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt & kRatesMask); }   // SPEED as it is set, whatever the lane plays now
 inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~(kRatesMask << kOwnRateAt)) | r << kOwnRateAt); }   // (a turn of SPEED leaves RIDE alone)
 inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
-inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane whose pattern is its own steps, beside a World's hits too
+inline uint8_t ownRate(const LaneHead& h) { return h.under <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane whose pattern is its own steps, beside a World's hits too
 inline bool canRide(const LaneHead& h) {   // it reads steps of its own, or a phrase's, at the clock's pace: only then has a world's order a meaning
     return heardFrom(h) <= SRC_EUCLID ? stepRate(h) == PR_NORMAL : heardFrom(h) == SRC_PHRASE && phraseRate(h) == PR_NORMAL;
 }
@@ -490,14 +490,14 @@ inline ChordSpot chordSpot(const Progression& p, uint32_t pos) {
 // inWorld(lane): a World plays it, so it follows nobody (asked of the lanes as they are, or as they will be: Transport::seat, seatOf).
 template <class In>
 inline int echoes(const Ground& g, int lane, In&& inWorld) {
-    const auto follows = [&](int l) { return g.lanes[l].source == SRC_FOLLOW && !inWorld(l); };
+    const auto follows = [&](int l) { return g.lanes[l].under == SRC_FOLLOW && !inWorld(l); };
     int t = lane;
     for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && follows(t); ++hop) t = g.lanes[t].follow;
     return t < cap::kLanes && !follows(t) ? t : -1;
 }
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];
-    if (h.source != SRC_EUCLID || !h.len) return stepOn(stepAt(g, lane, i));   // (a rhythm plays its own hits: the written ones wait)
+    if (h.under != SRC_EUCLID || !h.len) return stepOn(stepAt(g, lane, i));   // (a rhythm plays its own hits: the written ones wait)
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     return euclidHit(h.len, k, h.euR, i % h.len);
 }

@@ -64,7 +64,7 @@ class ThinCuts {
     static uint32_t whoOf(int ground, const Phrase* ph) { return (uint32_t)(ground + 1) << 16 | (ph ? ph->id : 0u); }
     static uint32_t keyOf(const Ground& g, int lane) {
         const LaneHead& h = g.lanes[lane];
-        return ((uint32_t)h.rests << 16 | (uint32_t)h.len << 8 | h.rotate) * 0x01000193u ^ ((uint32_t)h.euK << 24 | (uint32_t)h.euR << 16 | (uint32_t)h.rates << 8 | (uint32_t)h.source << 4 | g.rest);
+        return ((uint32_t)h.rests << 16 | (uint32_t)h.len << 8 | h.rotate) * 0x01000193u ^ ((uint32_t)h.euK << 24 | (uint32_t)h.euR << 16 | (uint32_t)h.rates << 8 | (uint32_t)h.under << 4 | g.rest);
     }
     static_assert(cap::kLanes < 16, "due_ has a bit a lane");
     ThinCut cut_[cap::kLanes];
