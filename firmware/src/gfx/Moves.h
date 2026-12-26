@@ -22,6 +22,7 @@ struct Moves {
     uint32_t runMs = 0;
     bool running = false;   // ... it is running now
     float heard = 0.0f;     // 0..1: up while a note sounds, down after it: no light goes on or out at once
+    float force = 1.0f;     // 0..1: how hard the last hit was
     uint32_t past[kPast] = {kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo, kMovesLongAgo};   // ms since the lane's last hits, the newest first
     Act quick, slow;
     float stroke = 0.0f;    // -1..1: a bow's way over the string. Each note turns it round, it goes on for as long as the note sounds, ever slower, and it lies still in a rest
@@ -62,14 +63,17 @@ struct Swap {
 // The clocks behind it, kept by the panel from tick to tick.
 class MoveClock {
 public:
-    void tick(uint32_t now, int lane, uint32_t hitAt, bool sounding);
+    void tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint8_t vel = kFullVel);   // `vel`: of the hit at `hitAt`
+    bool knows(int lane, uint32_t hitAt) const { return lane == lane_ && hitAt == hits_[0]; }
     Moves at(uint32_t now) const;
 
 private:
+    static constexpr uint8_t kFullVel = 127;
     struct Began { uint32_t at = 0, n = 0; } quick_, slow_;
     uint32_t hits_[Moves::kPast] = {}, runMs_ = 0, part_ = 0, seen_ = 0, soundedAt_ = 0;
     float stroke_ = 0.0f, speed_ = 0.0f;   // where the bow is, and how fast and which way it goes, -1..1
     int16_t pace_ = 0, heard_ = 0;   // 0 to all of it: how fast runMs runs, how much of a note is heard
+    uint8_t vel_ = kFullVel;
     int8_t lane_ = -1, way_ = 1;     // way_: which way the note's stroke goes
 };
 
