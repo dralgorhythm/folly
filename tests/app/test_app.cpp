@@ -7569,6 +7569,7 @@ static void testSourceChoice() {
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
         h.source = SRC_STEPS;
+        r.ui->undoing().start();   // (as a song loads: the line above is no step)
         const LaneHead own = h;
         r.key(Key::Osc2);
         r.turn(0, 1);
@@ -7720,6 +7721,42 @@ static void testPhraseKeepsLane() {
         r.key(Key::Lane); r.key(Key::Osc2);
         r.turn(0, -5);
         ok(h.source == SRC_STEPS && h.len == 64, "and the lane's own again: " + std::to_string(h.len));
+    }
+}
+
+// One choice on SOURCE is one step of UNDO, named for the most of what it takes back; one that ends where it began is none at all (issue 1906)
+static void testSourceUndoName() {
+    Rig r;
+    r.home();
+    r.key(Key::Osc2);
+    const LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
+    const uint8_t was = h.source;
+    r.turn(1, 1);
+    r.ui->undoing().finish();
+    const int before = r.ui->undoing().undos();
+    while (r.val(0) != "PHRASE") r.turn(0, 1);
+    r.sv.now += 2500; r.ui->tick();
+    r.turn(1, 1);
+    r.sv.now += 2500; r.ui->tick();
+    r.turn(2, 1);
+    r.key(Key::SongK);
+    ok(h.source == was && has(r.toast(), "SOURCE"), "PHRASE, then KIND and PHRASE after a rest: one UNDO takes the source back and says so: " + r.toast());
+    // PHRASE and KIND alone say themselves
+    while (r.val(0) != "PHRASE") r.turn(0, 1);
+    r.key(Key::Lane); r.rests(); r.key(Key::Osc2);   // (another visit)
+    r.turn(1, 1);
+    r.key(Key::SongK);
+    ok(h.source == SRC_PHRASE && has(r.toast(), "KIND"), "KIND by itself is KIND: " + r.toast());
+    r.key(Key::SongK);
+    ok(h.source == was && r.ui->undoing().undos() == before, "(and back)");
+    // There and back again (not as far as PHRASE: a phrase new to the song stays in it, and that is a step)
+    const LaneHead head = h;
+    for (int far = 1; far < 4; ++far) {
+        r.turn(0, far);
+        const bool moved = h.source != was;
+        r.turn(0, -far);
+        r.key(Key::Lane); r.rests(); r.key(Key::Osc2);
+        ok(moved && !memcmp(&h, &head, sizeof head) && r.ui->undoing().undos() == before, "SOURCE " + std::to_string(far) + " on and back leaves nothing to undo");
     }
 }
 
@@ -8587,6 +8624,7 @@ int main() {
     shippedPresets();   // the library, as the card would give it
     testSourceChoice();
     testPhraseKeepsLane();
+    testSourceUndoName();
     testPhrasePrint();
     testSoundLandsInItsRegister();
     testBrowseEngines();

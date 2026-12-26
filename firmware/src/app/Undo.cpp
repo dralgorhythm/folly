@@ -31,8 +31,8 @@ void Undo::ready() {
     at_ = 0;
     finish();
     run_ = 0;
+    ends();
     own_ = false;
-    j_.close();
 }
 
 void Undo::undo(uint32_t later) {
@@ -80,8 +80,14 @@ void Undo::settle(const Ids& was) {
     at_ = kDone;
 }
 
-void Undo::open(uint32_t run) {
+// The gesture is over: one that left everything as it found it is not there to undo (issue 1906: a visit to SOURCE and back).
+void Undo::ends() {
+    if (own_ && j_.open() && j_.undoTag().kind == Kind::Edit) j_.dropIdle();
     j_.close();
+}
+
+void Undo::open(uint32_t run) {
+    ends();
     tag_ = Tag{};
     tag_.kit = tp_.songKit.epoch();
     tag_.opened = ++opens_;

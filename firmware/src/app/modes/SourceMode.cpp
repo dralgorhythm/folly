@@ -386,6 +386,7 @@ bool SourceMode::apply(const Bind& bd, int d) {
     if (bd.id != Src) rest();   // (KIND and PHRASE turn the phrase of the source the knob was left on)
     const bool chooses = visit(bd) != 0;
     const bool took = turned(bd, d);
+    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("SOURCE");   // (one UNDO takes the source back too: it says so)
     if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // (KIND, PHRASE: the choice's own writing)
     else pick_.end();   // another knob: the choice is made
     return took;
