@@ -10,6 +10,9 @@
 #include <vector>
 
 #include "WorldProjects.h"
+#include "app/Clipboard.h"
+#include "app/HitRing.h"
+#include "app/Print.h"
 #include "app/Roles.h"
 #include "app/Sequencer.h"
 #include "app/Spelling.h"
@@ -530,6 +533,161 @@ void testOwn() {
     CHECK(plain, "a new Ground's chords have nothing of their own");
 }
 
+// ---- a step stores its pitch, and the lane's PITCH is a lens (issue 1935, app/Spelling.h)
+
+// The fourth lane with a note on every semitone of an octave, an eighth apart, on PITCH `f`
+void semitones(app::Project& pj, app::Follow f) {
+    makeBand(pj);
+    app::Ground& g = pj.grounds[0];
+    app::LaneHead& h = g.lanes[kFree];
+    h.pitch = (uint8_t)f;
+    for (int i = 0; i < h.len; ++i) app::freshStep(app::stepAt(g, kFree, i), h.gate);
+    for (int i = 0; i < 12; ++i) on(pj, g, kFree, 2 * i, i);
+}
+// The bass with no step written, as a new lane has them
+app::Ground& bareBass(app::Project& pj) {
+    makeBand(pj);
+    app::Ground& g = pj.grounds[0];
+    for (int i = 0; i < g.lanes[kBass].len; ++i) app::freshStep(app::stepAt(g, kBass, i), g.lanes[kBass].gate);
+    return g;
+}
+int offRoot(const std::vector<Note>& bass) {
+    int wrong = 0;
+    for (const Note& n : bass) wrong += app::mod(n.pitch, 12) != rootPc(kLoop[(n.tick / kBar) % 4], kMinor);
+    return wrong;
+}
+void testStoredNotes() {
+    g_opts = Opts{};
+    {   // OWN NOTES plays each note as it is written; IN KEY plays it on the scale's nearest note
+        Run own([](app::Project& pj) { semitones(pj, app::Follow::Free); }), in([](app::Project& pj) { semitones(pj, app::Follow::InKey); });
+        own.play(4);
+        in.play(4);
+        const std::vector<Note> a = own.lane(kFree), b = in.lane(kFree);
+        int moved = 0, unfitted = 0, differ = 0;
+        const uint32_t pass = (uint32_t)own.pj->grounds[0].lanes[kFree].len * cap::kTicksPerStep;   // (the run ends on the next pass's first step)
+        int played = 0, fitted = 0;
+        for (const Note& n : a) {
+            if (n.tick >= pass) continue;
+            ++played;
+            moved += n.pitch != 60 + (int)n.tick / (2 * cap::kTicksPerStep);
+        }
+        for (const Note& n : b) {
+            if (n.tick >= pass) continue;
+            const int semi = (int)n.tick / (2 * cap::kTicksPerStep);
+            ++fitted;
+            unfitted += n.pitch != app::scaleNote(60 + semi, kKeyA, kMinor);
+            differ += n.pitch != 60 + semi;
+        }
+        CHECK(played == 12 && moved == 0, "OWN NOTES: %d of %d notes not the semitone that was written", moved, played);
+        CHECK(fitted == 12 && unfitted == 0 && differ == 5, "IN KEY: %d of %d notes off the scale's nearest, %d moved (A minor has seven of the twelve)", unfitted, fitted, differ);
+    }
+    {   // a step turned on by hand on a CHORD lane rests on the chord's root, under whichever chord its bar has
+        Run r([](app::Project& pj) {
+            app::Ground& g = bareBass(pj);
+            for (int i = 0; i < g.lanes[kBass].len; i += 4) app::placeStep(pj, g, kBass, i);
+        });
+        r.play(8);
+        const std::vector<Note> bass = r.lane(kBass);
+        CHECK(bass.size() >= 32 && offRoot(bass) == 0, "steps a hand turned on: %d of %zu bass notes off their bar's root", offRoot(bass), bass.size());
+        app::Ground& g = r.pj->grounds[0];
+        on(*r.pj, g, kBass, 4, 2);
+        app::flipStep(*r.pj, g, kBass, 4);
+        const bool off = !app::stepOn(app::stepAt(g, kBass, 4));
+        app::flipStep(*r.pj, g, kBass, 4);
+        CHECK(off && app::stepOn(app::stepAt(g, kBass, 4)) && app::stepNotch(*r.pj, g, kBass, app::stepAt(g, kBass, 4)) == 2, "a written step turned off and on keeps its note (%d)",
+              app::stepNotch(*r.pj, g, kBass, app::stepAt(g, kBass, 4)));
+    }
+    {   // a rhythm plays steps no hand wrote: made a rhythm (restLane), each of them is the lane's resting note, and follows the chords
+        Run r([](app::Project& pj) {
+            app::Ground& g = bareBass(pj);
+            app::LaneHead& h = g.lanes[kBass];
+            h.source = app::SRC_EUCLID;
+            h.euK = 16;
+            h.euR = 0;
+            app::restLane(pj, g, kBass);
+        });
+        r.play(8);
+        const std::vector<Note> bass = r.lane(kBass);
+        CHECK(bass.size() >= 32 && offRoot(bass) == 0, "a rhythm on a CHORD lane: %d of %zu notes off their bar's root", offRoot(bass), bass.size());
+    }
+    {   // PITCH turned from FOLLOWS KEY to OWN NOTES rewrites nothing: the scale run is the notes it was
+        Run key(makeBand), own([](app::Project& pj) { makeBand(pj); pj.grounds[0].lanes[kLead].pitch = (uint8_t)app::Follow::Free; });
+        key.play(4);
+        own.play(4);
+        const std::vector<Note> a = key.lane(kLead), b = own.lane(kLead);
+        int differ = 0;
+        for (size_t k = 0; k < a.size() && k < b.size(); ++k) differ += a[k].tick != b[k].tick || a[k].pitch != b[k].pitch;
+        CHECK(a.size() == b.size() && a.size() >= 32 && differ == 0, "a KEY lane turned to OWN NOTES: %d of %zu notes moved", differ, a.size());
+        CHECK(!memcmp(key.pj->grounds[0].steps, own.pj->grounds[0].steps, sizeof key.pj->grounds[0].steps), "and no step was written");
+    }
+    {   // a lane kept as a Phrase is its positions, with no marks; a step pasted on a lane that counts another way lands on its position there
+        static app::Project pj;
+        makeBand(pj);
+        app::Ground& g = pj.grounds[0];
+        static app::Phrase ph;
+        int lost = 0, wrong = 0;
+        g.lanes[kLead].len = 32;
+        app::stepsToPhrase(pj, g, kLead, (uint8_t)app::Role::Lead, false, ph, lost);
+        for (int i = 0; i < 32; i += 2) wrong += !app::stepOn(ph.steps[i]) || app::phraseNotch(ph.steps[i]) != (i / 2) % 8 || app::stepMarks(ph.steps[i]);
+        CHECK(ph.len == 32 && wrong == 0, "a KEY lane as a Phrase: %d of 16 notes not the degree the lane had", wrong);
+        static app::Clipboard clip;
+        clip.putStep(pj, 0, kLead, 6);   // degree 3 of the lead
+        app::pasteStep(pj, g, app::stepPos(kBass, 20), clip.step(), pj.sounds[kBass]);   // onto the bass, a CHORD lane, in the second bar
+        app::pasteStep(pj, g, app::stepPos(kFree, 20), clip.step(), pj.sounds[kFree]);   // and onto the lane that counts semitones
+        CHECK(clip.step().notch == 3 && app::stepNotch(pj, g, kBass, app::stepAt(g, kBass, 20)) == 3 && app::stepNotch(pj, g, kFree, app::stepAt(g, kFree, 20)) == 3,
+              "a pasted step is on its position: %d on the CHORD lane, %d on the IN KEY lane", app::stepNotch(pj, g, kBass, app::stepAt(g, kBass, 20)), app::stepNotch(pj, g, kFree, app::stepAt(g, kFree, 20)));
+    }
+    {   // a World's hit on a KEY lane is kept as the position it played: PRINTed, each step plays the note that was heard there. (ROOT a C in A
+        // minor: a position read as a stored note would sound a third up.)
+        static app::HitRing ring;
+        Run r([](app::Project& pj) {
+            play::makeWorldsFireflies(pj);
+            pj.key = kKeyA;
+            pj.scale = kMinor;
+            for (int l = 0; l < 4; ++l) {
+                app::LaneHead& h = pj.grounds[0].lanes[l];
+                h.pitch = (uint8_t)app::Follow::Key;
+                h.root = 60;
+                h.base = 0;
+                h.range = 4;
+                h.stray = 0;
+                if (pj.sounds[l].engine == core::unit::Sampler) pj.sounds[l].engine = core::unit::Fm;
+            }
+        });
+        r.seq->setHitRing(&ring);
+        r.play(6);
+        app::Ground& g = r.pj->grounds[0];
+        const int W = g.bars * cap::kStepsPerBar, T = cap::kTicksPerStep;
+        const int32_t last = ring.lastStep();
+        std::vector<std::vector<int>> heard((size_t)(4 * W));   // by lane, and the step of the Ground the hit fell nearest
+        int kinds[128] = {}, distinct = 0, hits = 0;
+        for (const Note& n : r.sink.notes) {
+            const int32_t slot = (int32_t)((n.tick + T / 2) / T);
+            if (n.lane >= 4 || slot <= last - W || slot > last) continue;
+            heard[(size_t)(n.lane * W + slot % W)].push_back(n.pitch);
+            if (!kinds[n.pitch]++) ++distinct;
+        }
+        static app::PrintPlan plan;
+        for (int l = 0; l < 4; ++l) {
+            app::planPrint(ring, 0, l, W, 16, plan);
+            app::applyPrint(*r.pj, g, l, plan, nullptr, 0);
+            hits += plan.hits;
+        }
+        const size_t before = r.sink.notes.size();
+        r.play(2);
+        int printed = 0, wrong = 0;
+        for (size_t k = before; k < r.sink.notes.size(); ++k) {
+            const Note& n = r.sink.notes[k];
+            if (n.lane >= 4) continue;
+            const std::vector<int>& was = heard[(size_t)(n.lane * W) + ((n.tick + T / 2) / T) % (uint32_t)W];
+            ++printed;
+            wrong += std::find(was.begin(), was.end(), n.pitch) == was.end();
+        }
+        CHECK(g.lanes[0].source == app::SRC_STEPS && hits >= 8 && distinct >= 2, "four lanes a World plays, printed: %d hits on %d notes", hits, distinct);
+        CHECK(printed >= 8 && wrong == 0, "PRINT of a World's KEY lanes: %d of %d steps play another note than was heard there", wrong, printed);
+    }
+}
+
 int main() {
     testSamplerFollows();
     testAutoByRole();
@@ -542,6 +700,7 @@ int main() {
     testTurnaround();
     testTap();
     testOwn();
+    testStoredNotes();
     printf("harmony: %d failed\n", fails);
     return fails ? 1 : 0;
 }

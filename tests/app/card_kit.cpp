@@ -180,15 +180,15 @@ bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L,
     h.len = (uint8_t)steps;
     h.root = (uint8_t)ph.root;
     h.gate = (uint8_t)ph.gate;
-    h.pitch = 0;   // Follow::Free: the notes as written
+    h.pitch = (uint8_t)Follow::InKey;   // the notes as written, in semitones (on the scale's nearest note, as these levels were always measured)
     for (int i = 0, hit = 0; i < steps; ++i) {
         const char c = ph.hits[i % len];
         if (c == '.') continue;
         StepCore& st = stepAt(g, lane, i);
+        setStepNotch(pj, g, lane, i, ph.notes[hit++ % 4]);
         setStepOn(st, true);
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;   // (as a Starter's hits: app/Starters.cpp)
         st.gate = (uint8_t)ph.gate;
-        setStepNote(st, ph.notes[hit++ % 4]);
         for (int n = 0; ph.chord && n < kChordCount; ++n)
             if (!strcmp(kChords[n].name, ph.chord)) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), (int16_t)n);
     }

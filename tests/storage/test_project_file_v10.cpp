@@ -445,7 +445,7 @@ static void testPhrases() {
     ok(keepPhrase(a, ph) == 0 && phraseAt(a, 7) == &a.phrases[0] && !phraseAt(a, 8), "keepPhrase takes the first free slot; phraseAt finds it by id");
     app::Phrase bass = ph;
     bass.id = 300; bass.kind = (uint8_t)app::Role::Bass; bass.len = 64; memcpy(bass.name, "LONG BASS\0", 11);
-    for (int i = 0; i < 64; ++i) setStepNote(bass.steps[i], i % 7);
+    for (int i = 0; i < 64; ++i) app::setPhraseNotch(bass.steps[i], i % 7);
     ok(keepPhrase(a, bass) == 1, "a second one, the next slot");
     LaneHead& l = a.grounds[2].lanes[4];
     l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; setPhraseRate(l, PR_HALF); setStepRate(l, PR_DOUBLE); l.len = 12;
@@ -872,7 +872,7 @@ static void testFactoryPhrases() {
     const app::Phrase* late = byName("LATE SNARE");
     ok(late && late->steps[4].micro == 6 && late->steps[4].vel == 124 && late->steps[7].vel == 56, "micro per hit; X and o velocities");
     const app::Phrase* box = byName("WINDUP BOX");
-    ok(box && box->kind == (uint8_t)app::Role::Lead && stepNote(box->steps[0]) == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
+    ok(box && box->kind == (uint8_t)app::Role::Lead && app::phraseNotch(box->steps[0]) == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
     const app::Phrase* turn = byName("PARADE");
     ok(turn && turn->len == 32 && turn->steps[31].cond == app::condAofB(4, 4) && turn->steps[29].cond == app::condAofB(2, 2) && !turn->steps[28].cond,
        "y plays every second time round, z every fourth, x always");

@@ -36,10 +36,10 @@ struct Hands : Rig {
     void notes() { if (!ui->noteKeys()) press(Key::Sub); }
     std::string words(const Ground& old) const {   // what is not as it was, step by step
         const Ground& g = pj->grounds[0];
-        const auto step = [](const Ground& in, int l, int i) {
+        const auto step = [this](const Ground& in, int l, int i) {
             const StepCore& c = stepAt(in, l, i);
             char b[160];
-            snprintf(b, sizeof b, "%s note %d vel %d gate %d prob %d nudge %d energy %d plays %d", stepOn(c) ? "on" : "off", stepNote(c), c.vel, c.gate, c.prob, c.micro, c.energy, c.cond);
+            snprintf(b, sizeof b, "%s note %d vel %d gate %d prob %d nudge %d energy %d plays %d", stepOn(c) ? "on" : "off", stepNotch(*pj, in, l, c), c.vel, c.gate, c.prob, c.micro, c.energy, c.cond);
             std::string s = b;
             int first = 0;
             const int n = findLocks(in, stepPos(l, i), &first);

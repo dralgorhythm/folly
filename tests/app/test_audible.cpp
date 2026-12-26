@@ -102,7 +102,7 @@ void prepareColour(Project& pj, int i) {
     if (i == col::SLIDE)   // a line whose notes reach one another, to glide between
         for (int k = 0; k < 16; k += 4) {
             stepAt(pj.grounds[0], kTone, k).gate = gateOf(4 * kGatePerStep);
-            setStepNote(stepAt(pj.grounds[0], kTone, k), k == 4 ? 7 : 0);
+            setStepNotch(pj, pj.grounds[0], kTone, k, k == 4 ? 7 : 0);
         }
 }
 void testColour(UnitId engine, const char* what) {

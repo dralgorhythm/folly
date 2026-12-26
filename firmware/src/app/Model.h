@@ -185,6 +185,10 @@ __attribute__((always_inline)) constexpr void setStepNote(StepCore& s, int note)
 // The flag bits other than the on bit (none yet): only for what carries a whole step's flags a field at a time (the song file, sanitizeStep).
 __attribute__((always_inline)) constexpr uint8_t stepMarks(const StepCore& s) { return (uint8_t)(s.flags_ & ~kStepOn); }
 __attribute__((always_inline)) constexpr void setStepMarks(StepCore& s, uint8_t marks) { s.flags_ = (uint8_t)((s.flags_ & kStepOn) | (marks & ~kStepOn)); }
+// A Phrase's step holds a position and no marks: whichever lane plays it counts it, in degrees, chord tones or semitones (a lane's own step
+// holds a pitch and its marks: app/Spelling.h stepNotch, setStepNotch). These name that, where code lays or reads a phrase's notes.
+constexpr int phraseNotch(const StepCore& s) { return stepNote(s); }
+constexpr void setPhraseNotch(StepCore& s, int notch) { setStepNote(s, notch); setStepMarks(s, 0); }
 // Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
 // FIRST and A of B are not played yet (they play always, as before).
 constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }

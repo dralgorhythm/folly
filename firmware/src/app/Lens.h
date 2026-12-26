@@ -42,22 +42,23 @@ static_assert(kScaleCount <= 1 << (8 - kHomeScaleAt), "a scale fits a home's fou
 
 // ---- each scale's tables, worked out by the compiler: from a pitch class above the key note, to the nearest note of the scale (the lower on a
 // tie: scaleNote), up to the next one, and the degree at or below it.
+constexpr int kPitchClasses = 12;   // the semitones of an octave
 struct ScaleTab {
-    int8_t pull[12];
-    uint8_t up[12];
-    uint8_t at[12];
+    int8_t pull[kPitchClasses];
+    uint8_t up[kPitchClasses];
+    uint8_t at[kPitchClasses];
 };
 struct ScaleTabs { ScaleTab s[kScaleCount]; };
 constexpr ScaleTabs scaleTabs() {
     ScaleTabs t{};
     for (int sc = 0; sc < kScaleCount; ++sc) {
         const Scale& s = kScales[sc];
-        for (int pc = 0; pc < 12; ++pc) {
+        for (int pc = 0; pc < kPitchClasses; ++pc) {
             if (!s.count) { t.s[sc].pull[pc] = 0; t.s[sc].up[pc] = 1; t.s[sc].at[pc] = (uint8_t)pc; continue; }   // OFF: every semitone is a degree
             int best = 99, up = 12, at = 0;
             for (int i = 0; i < s.count; ++i) {
                 const int x = s.deg[i];
-                for (int o = -12; o <= 12; o += 12) {
+                for (int o = -kPitchClasses; o <= kPitchClasses; o += kPitchClasses) {
                     const int d = x - pc + o, a = d < 0 ? -d : d, b = best < 0 ? -best : best;
                     if (a < b || (a == b && d < best)) best = d;
                     if (d > 0 && d < up) up = d;

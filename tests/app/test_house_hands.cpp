@@ -65,7 +65,7 @@ const Deed kDeeds[] = {
     {"an octave down", 0, none, [](Hands& h) { h.with(4, Key::Down); }},
     {"removed", 0, none, [](Hands& h) { h.with(4, Key::Clear); }},
     {"switched", 0, none, [](Hands& h) { h.with(4, Key::Ok); }},
-    {"pasted", 0, [](Hands& h) { setStepNote(h.st(0, 0), 9); h.with(0, Key::Copy); }, [](Hands& h) { h.with(5, Key::Paste); }},
+    {"pasted", 0, [](Hands& h) { h.setNotch(0, 0, 9); h.with(0, Key::Copy); }, [](Hands& h) { h.with(5, Key::Paste); }},
     {"NUDGE", 0, none, [](Hands& h) { h.turn(4, 0, 2); }},
     {"RATCHET", 0, none, [](Hands& h) { h.turn(4, 1, 1); }},
     {"ENERGY", 0, none, [](Hands& h) { h.turn(4, 2, 1); }},
@@ -125,7 +125,7 @@ void taps() {
 void wrongOrder() {
     for (const bool playing : {false, true}) for (const bool stepLast : {true, false}) for (const int early : {10, 40, 70}) for (const Key k : {Key::Clear, Key::Copy, Key::Paste}) {
         Hands right(0, playing), h(0, playing);
-        for (Hands* r : {&right, &h}) { setStepOn(r->st(0, 1), true); setStepNote(r->st(0, 1), 9); r->with(1, Key::Copy); }
+        for (Hands* r : {&right, &h}) { setStepOn(r->st(0, 1), true); r->setNotch(0, 1, 9); r->with(1, Key::Copy); }
         const std::string was = h.song();
         right.with(4, k);
         h.ui->keyDown(k); h.ms(early); h.ui->layerDown(4); h.ms(60);
@@ -142,7 +142,7 @@ void wrongOrder() {
     Hands n(0);   // on NOTES a key is no step: the wrong note goes, and the next one is written, however close
     n.press(Key::Sub); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
     n.ui->keyDown(Key::Clear); n.ms(30); n.ui->layerDown(6); n.ms(40); n.ui->layerUp(6); n.ms(20); n.ui->keyUp(Key::Clear); n.ms(50);
-    CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && stepNote(n.st(0, 0)) == 6, "NOTES: the ring, then the right note at once (%d)", stepNote(n.st(0, 0)));
+    CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.notch(0, 0) == 6, "NOTES: the ring, then the right note at once (%d)", n.notch(0, 0));
 }
 
 // The song has gone on to the next bar. For a fifth of a second a key is still meant for the bar the eye saw, at every tempo and speed
@@ -197,7 +197,7 @@ void legato() {
             last = k;
         }
         h.ui->layerUp(last); h.ms(60);
-        for (int i = 0; i < (int)std::size(tune); ++i) CHECK(stepOn(h.st(0, i)) && stepNote(h.st(0, i)) == tune[i], "a tune, %d ms a note, %d over: note %d is %d", gap, over, i + 1, stepNote(h.st(0, i)));
+        for (int i = 0; i < (int)std::size(tune); ++i) CHECK(stepOn(h.st(0, i)) && h.notch(0, i) == tune[i], "a tune, %d ms a note, %d over: note %d is %d", gap, over, i + 1, h.notch(0, i));
         h.ui->turn(4, 2); h.ms(60);
         CHECK(h.ui->stepEx(0, 5).chord && !h.ui->stepEx(0, 4).chord, "a knob after it takes the last note");
     }

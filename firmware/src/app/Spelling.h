@@ -87,10 +87,6 @@ inline void restStep(const Project& pj, Ground& g, int lane, int i) {
 inline void restLane(const Project& pj, Ground& g, int lane) {   // its steps as far as its LENGTH (whoever makes it longer calls again)
     for (int i = 0, n = g.lanes[lane].len < cap::kMaxSteps ? g.lanes[lane].len : cap::kMaxSteps; i < n; ++i) restStep(pj, g, lane, i);
 }
-// A Phrase's step holds a position and no marks (app/Model.h Phrase): whichever lane plays it counts it, in degrees, chord tones or semitones.
-// These name that, where a file reads or lays both a phrase's steps and a lane's.
-inline int phraseNotch(const StepCore& s) { return stepNote(s); }
-inline void setPhraseNotch(StepCore& s, int notch) { setStepNote(s, notch); setStepMarks(s, 0); }
 // The chord a Ground's progression has at `step`, worked out as the sequencer deals one (Harmony::dealTones), less what only a run knows: WANDER,
 // a tapped chord, a held bass. `iv`: kMaxChordNotes.
 inline lens::Chord chordAtStep(const Project& pj, const Ground& g, int step, int* iv) {

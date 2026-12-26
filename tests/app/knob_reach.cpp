@@ -133,7 +133,7 @@ void scene(Project& pj, core::UnitId engine) {
             setStepOn(s, true);
             s.gate = 96;   // three steps of the four
             s.vel = vel[i];
-            if (l == kTone) setStepNote(s, note[i]);
+            if (l == kTone) setStepNotch(pj, g, l, i * 4, note[i]);
         }
 }
 

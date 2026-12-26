@@ -6894,6 +6894,80 @@ static void testSourceKnobs() {
     r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
 }
 
+// A step stores its pitch and the lane's PITCH is a lens (issue 1935). PITCH has six stops, in the knob's order and each by its name, AUTO with
+// what it comes to beside the label; a turn rewrites no note, so it turns back. NOTE turns the step's position: the next semitone on OWN NOTES,
+// the scale's next note on IN KEY, the next degree on FOLLOWS KEY, where BASE is the lens's and never the position's.
+static void testPitchLens() {
+    static_assert((int)Follow::Free == 0 && (int)Follow::Key == 1 && (int)Follow::Chord == 2 && (int)Follow::Auto == 3 && (int)Follow::InKey == 4 && (int)Follow::ToChord == 5,
+                  "a song file stores these numbers: a new stop is a new number, and none moves");
+    Rig r;
+    int li = 0;
+    while (li < kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
+    ok(li < kLanes, "a synth lane");
+    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    Project& pj = *r.pj;
+    Ground& g = pj.grounds[r.tp.pat];
+    LaneHead& h = g.lanes[li];
+    h.source = SRC_STEPS; h.base = 0; h.root = 60; h.pitch = (uint8_t)Follow::Key;
+    pj.key = 0; pj.scale = kScaleMajor;
+    const auto notch = [&](int i) { return stepNotch(pj, g, li, stepAt(g, li, i)); };
+    const auto sounds = [&](int i) { return stepSounds(pj, g, li, i, stepAt(g, li, i), nullptr); };
+    for (int i = 0; i < h.len; ++i) { setStepOn(stepAt(g, li, i), false); setStepNotch(pj, g, li, i, 0); }
+    setStepNotch(pj, g, li, 0, 2);
+    setStepOn(stepAt(g, li, 0), true);
+    ok(notch(0) == 2 && sounds(0) == 64, "degree III of C major over C4 is E4: " + std::to_string(sounds(0)));
+    // PITCH, on SOURCE's second face
+    r.key(Key::Osc2); r.key(Key::Right);
+    ok(r.label(0) == "PITCH" && r.val(0) == "FOLLOWS KEY", "PITCH: " + r.val(0));
+    static Ground was;
+    was = g;
+    r.turn(0, -9);
+    static const struct { const char* name; Follow f; } kStops[] = {{"OWN NOTES", Follow::Free}, {"IN KEY", Follow::InKey}, {"TO CHORD", Follow::ToChord},
+                                                                    {"FOLLOWS KEY", Follow::Key}, {"FOLLOWS CHORD", Follow::Chord}, {"AUTO", Follow::Auto}};
+    for (const auto& stop : kStops) {
+        ok(r.val(0) == stop.name && h.pitch == (uint8_t)stop.f, std::string("PITCH's stops in order: ") + stop.name + ", not " + r.val(0));
+        ok(!memcmp(g.steps, was.steps, sizeof g.steps), std::string(stop.name) + ": the turn wrote no step");
+        if (stop.f != Follow::Chord && stop.f != Follow::ToChord && stop.f != Follow::Auto) ok(sounds(0) == 64, std::string(stop.name) + ": the E is an E still (" + std::to_string(sounds(0)) + ")");
+        // each name in the knob's value face, and what AUTO comes to beside PITCH (gfx/Screen.cpp drawCell: a value wider than the capsule less 14
+        // goes to the narrower face and is cut at the capsule less 10; a tag that does not fit beside the label is not drawn)
+        ok(gfx::Canvas::measure(gfx::page::F::kMono600_18, stop.name, gfx::page::kLsVal) <= gfx::page::kCapW - 14, std::string(stop.name) + " fits the knob's value");
+        r.turn(0, 1);
+    }
+    ok(h.pitch == (uint8_t)Follow::Auto, "and stops at AUTO");
+    static const struct { Role role; const char* tag; } kAuto[] = {{Role::Lead, "KEY"}, {Role::Bass, "CHORD"}, {Role::Kick, "IN KEY"}, {Role::None, "IN KEY"}};
+    for (const auto& a : kAuto) {
+        pj.sounds[li].role = (uint8_t)a.role;
+        const std::string tag = r.cell(0).tag.c_str();
+        ok(tag == a.tag, std::string("AUTO on a ") + roleDesc((uint8_t)a.role).name + " says what it comes to: " + tag);
+        constexpr int kTagPad = 12, kTagGap = 10;   // (gfx/Screen.cpp)
+        ok(gfx::Canvas::measure(gfx::page::F::kDisplay600_16, "PITCH", gfx::page::kLs04) + kTagGap + gfx::Canvas::measure(gfx::page::F::kDisplay600_16, a.tag, gfx::page::kLs04) <= gfx::page::kCapW - 2 * kTagPad,
+           std::string("... and ") + a.tag + " fits beside PITCH");
+    }
+    r.turn(0, -2);
+    ok(h.pitch == (uint8_t)Follow::Key && !memcmp(g.steps, was.steps, sizeof g.steps) && notch(0) == 2, "turned back to FOLLOWS KEY, the lane is as it was");
+    // NOTE, on STEP
+    r.step(0); r.ui->ps.cursor = 0;
+    ok(r.label(4) == "NOTE", "STEP's NOTE knob");
+    r.turn(4, 1);
+    ok(notch(0) == 3 && sounds(0) == 65, "FOLLOWS KEY: a click is a degree, III to IV (" + std::to_string(sounds(0)) + ")");
+    h.base = 2;
+    ok(notch(0) == 3 && sounds(0) == 69, "BASE moves what the lane plays, and is no part of the step's position (" + std::to_string(notch(0)) + ", " + std::to_string(sounds(0)) + ")");
+    r.turn(4, -1);
+    ok(notch(0) == 2 && sounds(0) == 67, "... nor of what NOTE turns");
+    h.base = 0;
+    h.pitch = (uint8_t)Follow::Free;
+    setStepNotch(pj, g, li, 0, 0);
+    r.turn(4, 1);
+    ok(notch(0) == 1 && sounds(0) == 61, "OWN NOTES: a click is a semitone, and C#4 is played as it is written (" + std::to_string(sounds(0)) + ")");
+    h.pitch = (uint8_t)Follow::InKey;
+    ok(notch(0) == 1 && sounds(0) == 60, "IN KEY: the same C# is played on the scale's nearest note (" + std::to_string(sounds(0)) + ")");
+    setStepNotch(pj, g, li, 0, 0);
+    r.turn(4, 1);
+    ok(notch(0) == 2 && sounds(0) == 62, "IN KEY: a click is the scale's next note, C to D (" + std::to_string(notch(0)) + ")");
+    r.turn(4, 2);
+    ok(notch(0) == 5 && sounds(0) == 65, "... then E and F (" + std::to_string(notch(0)) + ")");
+}
+
 // RATE on a lane that plays its own steps (#1486): the knob, one UNDO, and a phrase's own RATE left alone
 static void testLaneRate() {
     for (const int src : {SRC_STEPS, SRC_EUCLID}) {
@@ -8566,6 +8640,7 @@ int main() {
     testStepKnobs();
     testOwnPhrase();
     testSourceKnobs();
+    testPitchLens();
     testLaneRate();
     testWorldRests();
     testWorldPage();

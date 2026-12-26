@@ -45,7 +45,7 @@ app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0,
     for (int i : on) {
         app::StepCore& s = p.steps[i];
         app::setStepOn(s, true);
-        app::setStepNote(s, (int8_t)k++);
+        app::setPhraseNotch(s, (int8_t)k++);
         s.vel = 100;
         s.gate = 16;
         s.prob = 100;

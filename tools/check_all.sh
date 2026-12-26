@@ -134,7 +134,7 @@ runf "board_checks:|FAILED" python3 tools/board_checks.py
 step "whose a preset is (tools/preset_owner_lint.py: only presetOwner and prs.owner know the numbers)"
 runf "preset_owner:|FAIL" python3 tools/preset_owner_lint.py
 
-step "a step's doors (tools/step_doors_lint.py: only app/Model.h names a step's note_ and flags_; the rest call stepNote, stepOn and their setters)"
+step "a step's doors (tools/step_doors_lint.py: only app/Model.h names a step's note_ and flags_, and only the files it lists, each with its reason, call the raw note and marks doors; the rest read and write positions, app/Spelling.h)"
 runf "step_doors:|FAIL" python3 tools/step_doors_lint.py
 
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"

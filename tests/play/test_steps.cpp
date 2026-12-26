@@ -273,7 +273,7 @@ void followTests() {
         app::Ground& g = pj.grounds[0];
         g.lanes[3].root = 48;
         for (int i = 0; i < 16; i += 4) on(g, 3, i);
-        app::setStepNote(app::stepAt(g, 3, 4), 7);
+        app::setStepNotch(pj, g, 3, 4, 7);
         app::stepAt(g, 3, 8).vel = 50;
         g.lanes[5].source = app::SRC_FOLLOW; g.lanes[5].follow = 3; g.lanes[5].root = 60;
         g.lanes[6].source = app::SRC_FOLLOW; g.lanes[6].follow = 5; g.lanes[6].root = 36;   // a chain: 6 follows 5 follows 3
