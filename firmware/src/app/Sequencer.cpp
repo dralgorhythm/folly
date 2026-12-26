@@ -274,7 +274,7 @@ DBOY_COLD void Sequencer::heldEnds(uint32_t mine, uint64_t end) {
     for (int i = 0, n = q_.count(); i < n; ++i) {
         Ev& e = q_.at(i);
         if (e.fx != 0 || e.token != mine) continue;
-        if (e.start) e.gate = (uint32_t)(end - e.at);
+        if (e.start) e.gate = end > e.at ? (uint32_t)(end - e.at) : 1;   // (two keys of one pass may come out of order)
         else e.at = end;
         e.token = 0;
     }
@@ -399,7 +399,7 @@ DBOY_COLD int Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token) {
     e.base = at;
     // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
     e.at = at;
-    e.gate = (uint32_t)(stepSamples() * (token ? kHeldSteps : 1) + 0.5);   // one step long, at the project's tempo; held, until the key is up (kHeldSteps: were its release lost)
+    e.gate = (uint32_t)(stepSamples() * (token == kLitToken ? 2 * lit_.every() : token ? kHeldSteps : 1) + 0.5);   // a lit one, till the next is struck (twice as long, were that not to come); one step long, at the project's tempo; held, until the key is up (kHeldSteps: were its release lost)
     e.note = NoteStart{};
     e.note.part = laneSound(li);
     e.note.pattern = tp_.pat;
@@ -422,9 +422,11 @@ DBOY_COLD int Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token) {
 
 // KEYS' lit notes: one lights and is heard at once, goes out, or all go out
 DBOY_COLD void Sequencer::light(const LiveHit& h, uint64_t at) {
+    if (at <= litAt_) at = litAt_ + 1;   // (out of order in one pass)
     const int i = lit_.find(h.notch);
     if (h.lit == LiveHit::kLights && i < 0 && lit_.n < Lit::kMost) {
         lit_.lane = h.lane;
+        litVel_ = h.vel;
         lit_.add(h.notch);
         litTurn_ = (uint8_t)(lit_.n - 1);
         litStrike(at);
@@ -434,25 +436,27 @@ DBOY_COLD void Sequencer::light(const LiveHit& h, uint64_t at) {
     const bool sounds = h.lit == LiveHit::kAllOut || i == litTurn_;
     if (h.lit == LiveHit::kAllOut) lit_.n = 0;
     else if (i >= 0) { lit_.drop(i); if (i <= litTurn_) litTurn_ = (uint8_t)(litTurn_ ? litTurn_ - 1 : lit_.n ? lit_.n - 1 : 0); }
-    if (sounds) heldEnds(kLitToken, at);
+    if (sounds) { heldEnds(kLitToken, at); litSoon_ = true; }   // (the next one does not wait half a bar)
 }
 
 DBOY_COLD void Sequencer::litStrike(uint64_t at) {
     heldEnds(kLitToken, at);
     if (!tp_.playing) rowKit(0, 0);
-    LiveHit h{lit_.lane, 100, 0, 0, 0};   // count-ok: as a lane key plays (Ui::kLiveVel)
+    LiveHit h{lit_.lane, litVel_, 0, 0, 0};
     h.notch = lit_.note[litTurn_];
     h.exact = true;
     strike(h, at, kLitToken);
     litAt_ = at;
+    litSoon_ = false;
 }
 
 // ... and take their turns: on the Ground's lines while it plays, by the tempo alone while it does not. One struck by hand a moment before its line
 // is not struck again on it.
 DBOY_COLD void Sequencer::litTurns(uint64_t end, bool stepped) {
-    uint64_t at = litAt_ + (uint64_t)(stepSamples() * lit_.every() + 0.5);
+    const int every = litSoon_ ? Lit::kTurn : lit_.every();
+    uint64_t at = litAt_ + (uint64_t)(stepSamples() * every + 0.5);
     if (running_) {
-        if (!stepped || (tp_.pstep - 1) % lit_.every()) return;
+        if (!stepped || (tp_.pstep - 1) % every) return;
         const double line = ticks_.sampleOfStep((uint32_t)tp_.gstep);
         at = line > (double)clock_ ? (uint64_t)line : clock_;
         if (at < litAt_ + (uint64_t)stepSamples()) return;
@@ -1463,6 +1467,7 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     SongSwapLog& s = tp_.song;
     if (!s.waits() || !s.other) return;   // (called off since the bar's end)
     moved();
+    if (lit_.n) { lit_.n = 0; heldEnds(kLitToken, clock_); tp_.rests = 0; }   // (KEYS' lit notes were the old song's; the panel hears of it a moment later)
     rowHome(t);
     tempHome(pj_, tp_.temp);
     tempOver(tp_.temp);

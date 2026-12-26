@@ -347,6 +347,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const bool down = (ui.keysDown() | ui.keysLit()) >> k & 1, home = k == 0 || k == app::PlayKeys::kNotes - 1;
         const char* t = k == app::PlayKeys::kDown ? "\xE2\x88\x92" "8" : k == app::PlayKeys::kUp ? "+8" : note < 0 ? "" : app::spelt(note, ui.project());
         if (down) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, acc, 255, 4);
+        else if (ui.keysLit(true) >> k & 1) cv.fill(cx, y0 + kPillH - 5, kPitch / 2 - 2, 2, acc);   // (lit, a semitone over it)
         cv.text(F::kDisplay600_16, cx, y0 + 5, t, down ? kScreenBg : home ? acc : k < app::PlayKeys::kNotes ? kCapInk : kCapMute, Align::Center, 0);
     }
     for (int li = 0; !plays && li < marks; ++li) {

@@ -79,6 +79,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.keysDown = ui.keysDown();
     v.latch = ui.keysLatch();
     v.keysLit = ui.keysLit();
+    v.keysHalf = ui.keysLit(true);
     v.movers = ui.mode() == Mode::Movers;
     for (int l = 0; v.movers && l < cap::kLanes; ++l)
         for (const Mover& p : pj.sounds[l].movers)
@@ -166,7 +167,7 @@ static uint16_t groundKeys(const LedView& v) {
 
 static uint16_t noteKeys(const LedView& v) { return v.note >= 0 && v.note < cap::kLanes ? (uint16_t)(1u << v.note) : 0; }
 
-static uint16_t playKeys(const LedView& v) { return v.latch ? v.keysLit : (uint16_t)((1u | 1u << (PlayKeys::kNotes - 1)) ^ v.keysDown); }
+static uint16_t playKeys(const LedView& v) { return v.latch ? (uint16_t)(v.keysLit | (slow(v.ms) ? v.keysHalf : 0)) : (uint16_t)((1u | 1u << (PlayKeys::kNotes - 1)) ^ v.keysDown); }
 
 static uint16_t moverKeys(const LedView& v) { return slow(v.ms) ? (uint16_t)(v.moved ^ 1u << v.sel) : v.moved; }
 

@@ -463,6 +463,8 @@ class Sequencer {
     static constexpr uint32_t kLitToken = 1u + cap::kLanes;   // (a lane key's are 1 to kLanes)
     Lit lit_;                     // KEYS' lit notes (app/PlayKeys.h)
     uint8_t litTurn_ = 0;         // the one struck last
+    uint8_t litVel_ = 0;
+    bool litSoon_ = false;        // the one that sounded went out: the next comes with the next eighth
     uint64_t litAt_ = 0;          // ... and when
     void light(const LiveHit& h, uint64_t at);
     void litStrike(uint64_t at);

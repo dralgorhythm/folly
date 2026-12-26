@@ -955,7 +955,6 @@ void Ui::keyDown(Key k) {
         return;
     }
     if (showTook((int)k, true)) return;
-    if (k == Key::Add && !exportSess_.running() && !temp_.byHand() && (keys_.lit.n || (keysHere() && !ps.shift))) { latchKey(); return; }   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
         return;
@@ -1051,7 +1050,8 @@ void Ui::keyDown(Key k) {
             return;
         case Key::Count: return;
         case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
-            if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
+            if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || (keysHere() && !ps.shift))) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
+            else if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
             else if (verbHere(k)) verbKeyDown(k);
             else pressKey(k);
             return;
@@ -2443,11 +2443,7 @@ void Ui::keysEnd() {
 
 // The dot on KEYS: from now on a key lights its note and it plays by itself; again, and all are out
 void Ui::latchKey() {
-    touched();
-    settle();
-    endPeek();
-    shiftUse();
-    const bool was = keys_.latch;
+    const bool was = keys_.latch || keys_.lit.n;
     lightsOut();
     keys_.latch = !was;
     say(was ? Toast::LitOff : Toast::LitOn);
@@ -2467,7 +2463,7 @@ void Ui::lightsOut() {
 void Ui::lightKey(int note) {
     const int at = keys_.lit.find(note);
     if (at < 0 && keys_.lit.n == Lit::kMost) { say(Toast::LitFull); return; }
-    LiveHit h{(uint8_t)ps.sel, 0, keyFrame_, keyBlock_, 0};
+    LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, 0};
     h.notch = (int8_t)note;
     h.lit = at < 0 ? LiveHit::kLights : LiveHit::kGoesOut;
     if (!tp_.live.push(h)) return;
@@ -2476,9 +2472,13 @@ void Ui::lightKey(int note) {
     else keys_.lit.drop(at);
 }
 
-uint16_t Ui::keysLit() const {
+uint16_t Ui::keysLit(bool other) const {
     uint16_t bits = 0;
-    for (int i = 0; i < PlayKeys::kNotes; ++i) if (PlayKeys::step(pj_.scale, i) >= 0 && keys_.lit.find(keyOver(i)) >= 0) bits |= (uint16_t)(1u << i);
+    for (int i = 0; i < PlayKeys::kNotes; ++i) {
+        const int at = PlayKeys::step(pj_.scale, i), by = !other ? 0 : ps.shift ? -1 : 1;
+        if (at < 0 || (by > 0 && i + 1 < PlayKeys::kNotes && PlayKeys::step(pj_.scale, i + 1) == at + 1)) continue;   // (that semitone is the next key)
+        if (keys_.lit.find(keyOver(i) + by) >= 0) bits |= (uint16_t)(1u << i);
+    }
     return bits;
 }
 
@@ -2494,10 +2494,10 @@ void Ui::keysPress(int i) {
     }
     if (ps.shift) keys_.sharp = true;
     if (PlayKeys::step(pj_.scale, i) < 0) return;
+    if (recHeld_) recUsed_ = true;
     if (keys_.latch) { lightKey(keyOver(i)); keysRest(); return; }
     const bool rec = stepRecording();
     if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
-    if (recHeld_) recUsed_ = true;
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
     h.notch = (int8_t)keyOver(i);
     h.exact = true;
@@ -2510,6 +2510,7 @@ void Ui::keysPress(int i) {
 // A lane's own notes wait while it is played, and come back a bar after the last key is up (at once when KEYS ends). With REC on they sound: the
 // take joins them.
 void Ui::keysRest() {
+    if (keys_.lit.n && !keys_.latch) lightsOut();   // (there was no room to say so)
     if (!(keys_.down | tp_.rests | keys_.lit.n)) return;
     const uint32_t now = clock_.nowMs(), bar = (uint32_t)(60000 * cap::kStepsPerBar / cap::kStepsPerBeat / clampi(bpmOf(pj_, pattern().bpm), lim::kBpm.lo, lim::kBpm.hi));
     uint16_t rests = 0;

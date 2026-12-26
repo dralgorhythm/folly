@@ -21,6 +21,7 @@ constexpr int kLane = 9, kA = 9, kMinor = 2, kMinPent = 11;
 struct Ear : NoteSink {   // every note: its lane, pitch and length in samples (0: it still sounds)
     struct Note { int lane, pitch; long from, len; };
     std::vector<Note> notes;
+    int rings() const { int n = 0; for (const Note& e : notes) n += !e.len && e.pitch != 67; return n; }   // (67: the steps' own, in testLit)
     long now = 0;
     int32_t first = 0;   // the handle of notes[0]
     void clear() { first += (int32_t)notes.size(); notes.clear(); }
@@ -235,7 +236,7 @@ void testLit() {
     r.key(Key::Rec); r.go(1000); r.tap(1); r.go(1000); r.key(Key::Rec); r.go(20);
     ok(projectMark(*r.pj) == withSteps, "REC writes none of them");
     // what puts them out
-    const auto silent = [&](const char* m) { r.go(30); r.ear.clear(); r.go(1500); int n = 0; for (const Ear::Note& e : r.ear.notes) n += e.lane == kLane && e.pitch != 67; ok(!n && !r.ui->keysLit(), std::string(m) + ": all out"); };
+    const auto silent = [&](const char* m) { r.go(30); ok(!r.ear.rings(), std::string(m) + ": nothing rings on, not " + std::to_string(r.ear.rings())); r.ear.clear(); r.go(1500); int n = 0; for (const Ear::Note& e : r.ear.notes) n += e.lane == kLane && e.pitch != 67; ok(!n && !r.ui->keysLit(), std::string(m) + ": all out"); };
     const auto again = [&] { r.pick(kLane); r.keys(); r.key(Key::Add); r.tap(0); r.go(20); r.tap(2); r.go(20); ok(r.ui->keysLit() == 5, "two lit"); };
     r.key(Key::Stop); silent("STOP"); ok(!r.ui->keysLatch(), "and the keys are played again");
     again(); r.key(Key::Add); silent("the dot");
@@ -243,8 +244,25 @@ void testLit() {
     again(); r.key(Key::Down); silent("another lane");
     again(); r.key(Key::Lane); silent("the end of KEYS");
     again(); r.ui->keyDown(Key::StepK); r.key(Key::Add); r.ui->keyUp(Key::StepK); ok(r.ui->keysLit() == 5, "TEMP and the dot keep the turns"); r.key(Key::Add);
-    // no note is left sounding
-    int open = 0; r.go(100); for (const Ear::Note& n : r.ear.notes) open += !n.len; ok(!open, "and nothing rings on");
+    silent("the dot after TEMP");
+    // two in one pass of the main loop, the later stamped earlier in the block
+    const auto at = [&](int k, int frame) { r.ui->layerDown(k, 0, (uint16_t)frame); r.ui->layerUp(k); };
+    r.pick(kLane); r.keys(); r.key(Key::Add); at(0, 40); at(2, 5); r.go(1100);
+    ok(r.ear.rings() == 1, "two at once: one sounds at a time, " + std::to_string(r.ear.rings())); r.key(Key::Add); silent("two at once, the dot");
+    r.key(Key::Add); at(0, 40); r.key(Key::Add); silent("lit and out in one pass");
+    r.key(Key::Add); at(0, 40); r.key(Key::Stop); silent("lit and STOP in one pass");
+    r.key(Key::Add); at(0, 40); at(0, 3); silent("lit and out by its own key in one pass"); r.key(Key::Add);
+    // one of two goes out as it sounds: the other comes with the next eighth
+    r.key(Key::Add); r.tap(0); r.go(100); r.tap(2); r.go(20); r.ear.clear(); r.tap(2); r.go(300);
+    ok(has(r.heard(), "57"), "the one left does not wait half a bar"); r.key(Key::Add); r.go(20);
+    // a sharp: its key blinks once nine dots is up, and it goes out with nine dots down
+    r.key(Key::Add); r.ui->keyDown(Key::Shift); r.tap(0); ok(r.ui->keysLit() == 1, "a sharp lights"); r.ui->keyUp(Key::Shift);
+    ok(!r.ui->keysLit() && r.ui->keysLit(true) == 1, "and is seen without nine dots"); r.key(Key::Add);
+    // no room to tell the sequencer: it is told later
+    r.key(Key::Add); r.tap(0); r.go(20);
+    for (int i = 0; i < 40; ++i) r.tp.live.push(LiveHit{LiveHit::kChord, 0, 0, 0, 0, 0});
+    r.key(Key::Lane); silent("a full queue");
+    r.keys(); r.key(Key::Add); r.ui->keyDown(Key::Rec); r.tap(0); r.ui->keyUp(Key::Rec); ok(!r.ui->recOn(), "REC held for it is not REC on"); r.key(Key::Add); r.go(20);
 }
 
 void testHands() {

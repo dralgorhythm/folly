@@ -14,12 +14,13 @@ namespace app {
 // and the sequencer has one, told by the same LiveHits.
 struct Lit {
     static constexpr int kMost = 8;   // count-ok: a hand's worth, and as many as there are note keys
+    static constexpr int kTurn = cap::kStepsPerBeat / 2;   // an eighth
     uint8_t n = 0, lane = 0;
     int8_t note[kMost] = {};
     int find(int v) const { for (int i = 0; i < n; ++i) if (note[i] == v) return i; return -1; }
     void add(int v) { note[n++] = (int8_t)v; }
     void drop(int i) { for (--n; i < n; ++i) note[i] = note[i + 1]; }
-    int every() const { return n > 1 ? cap::kStepsPerBeat / 2 : cap::kStepsPerBar / 2; }   // steps from one strike to the next
+    int every() const { return n > 1 ? kTurn : cap::kStepsPerBar / 2; }   // steps from one strike to the next
 };
 
 struct PlayKeys {

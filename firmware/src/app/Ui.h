@@ -88,7 +88,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds; }   // KEYS: the lane keys play the lane, and no held key has them
     int keyNote(int i) const;     // the note lane key `i` plays there, -1: none
     bool keysLatch() const { return keys_.latch; }
-    uint16_t keysLit() const;     // the lane keys whose notes are lit, in the row's octave now
+    uint16_t keysLit(bool other = false) const;   // the lane keys whose notes are lit, in the row's octave now; `other`: the notes the nine dots would give (held: would not)
     int keysOctave() const { return keys_.octave[ps.sel]; }
     uint16_t keysDown() const { return keys_.down; }
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
