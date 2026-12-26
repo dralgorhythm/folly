@@ -16,6 +16,7 @@ SongLoads::SongLoads(Panel& panel, SongHost& host)
 
 void SongLoads::load(bool wire) {
     const int i = p.slot_;
+    if (!besides() && takeOpen()) { p.say(Toast::TakeIsOpen); return; }
     otherGoes();
     leftEnds(true);   // (it may be this slot's)
     SlotInfo si;
@@ -53,6 +54,13 @@ void SongLoads::load(bool wire) {
     host_.songLoaded(face == Face::AsLeft);
     says(face, card_.loadFellBack(), missing);
     tellsClock(followed);
+}
+// The recorder waits for a sound, records, or has a take nobody has kept yet: it lies in the free end of the samples' memory, which a load while stopped
+// empties. From the panel a load leaves the REC screen first, and that keeps the take; a Program Change does not, nor a song that waited for its bar when
+// the music stops.
+bool SongLoads::takeOpen() {
+    p.recSession().refresh();
+    return p.recSession().status().state != REC_IDLE;
 }
 // The song that came, by a load or an UNDO, brought its own CLOCK: the next PLAY waits for another machine, or no longer does. (A worse word goes first, and this one after it.)
 void SongLoads::tellsClock(uint8_t was) {
