@@ -82,7 +82,7 @@ struct EffectDesc {
     // Control rate: once when a value or the song's tempo or key moves and, while a mover reaches it, every block. Cheap, no libm call (lean::fastExp2 is one line), and
     // everything audible glides from here.
     void  (*set)(void* state, const int16_t* v, const Song& song);
-    // n samples (a multiple of 4, up to 64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
+    // n samples (the board's block of 32, or 64): the lane's sound in, the effect alone out. The buffers may be the same ones, so read a sample before writing it. The effect comes out about as loud as what came in. Returns the block's peak, before any level of its own,
     // and not a number when something it keeps is none: the host then starts it again.
     float (*process)(void* state, void* line, const float* l, const float* r, float* outL, float* outR, int n);
     float (*cost)(const int16_t* v);           // voice units while it runs, for the governor and the meter: a model of the board says whether it is right (tests/qemu/lane_costs.cpp), until a card has timed it (#1239)

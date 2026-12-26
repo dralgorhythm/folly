@@ -29,7 +29,7 @@ struct __attribute__((packed)) StarterLane {
     int8_t accent;        // the lane head's: every third step lifted, or under 0 the beats (app/Accent.h)
     uint8_t prob;
     uint8_t chord;        // a kChords index locked on every hit (LS_CHORD), 0 none
-    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, _ holds the hit before it a step more, . rest; repeated over `len` ("" on a lane the world plays alone)
+    const char* hits;     // X accent, x hit, o ghost, 2 3 4 a ratchet, y every second pass, z every fourth, _ holds the hit before it a step more, . rest; repeated over `len` (on a lane a World plays alone: what it plays when it comes out)
     const char* when;     // beside `hits` or the phrase's, step by step: the ENERGY levels a hit plays at (tools/starters.py `when`); "" every level
     uint16_t note0;       // its notes in kStarterNotes: one per hit, repeated
     uint8_t nNotes;

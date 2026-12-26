@@ -120,7 +120,7 @@ constexpr int kSounds = cap::kSounds;
 static_assert(kSounds == kLanes, "a lane owns its sound");
 // A sound's letter and colour, by lane (today's seven part colours, then three more; the look's final palette is X05's).
 inline constexpr const char* kPartName[kSounds] = {"A", "B", "C", "D", "E", "F", "G", "H", "I", "J"};
-inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xddb24a, 0x8db45a, 0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
+inline constexpr uint32_t kPartHex[kSounds] = {0xd9773f, 0x5cb8b0, 0xd0607e, 0xd6e04a, 0x8db45a, 0x9a87c8, 0x5f86bf, 0x6fc2a2, 0xc9564a, 0xdda3b4};
 using SoundId = uint8_t;
 constexpr int kVoiceBudget = cost::kVoiceBudget;   // in plain voices (cost/CostTable.h)
 constexpr int kMaxSteps = cap::kMaxSteps;   // a lane's steps
