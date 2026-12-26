@@ -32,7 +32,8 @@ struct Model {
     Length matchLen, repLen;
     Chance plain[kTrees][256], nearly[kNearlyTrees][2][256];   // a byte's; and that of one that the last distance foretells, by the bit it foretells
 };
-struct Second { Chance plain[192][256]; };   // the other thing that foretells a byte
+constexpr int kRows = 192;
+struct Second { Chance plain[kRows][256]; };   // the other thing that foretells a byte
 
 // An upper byte has a row of its own where it says much about the lower one, and shares it where Model::plain knows enough (as tried on the image of
 // 26 December): by its upper four bits, the first row, and how many of the lower four do not count.
@@ -227,11 +228,15 @@ private:
     Coder start_;
 };
 
-// Whether it came back whole: the words' sum, and the sum of the sums, which their order changes. A CRC-32 of a megabyte would be 20 ms of the start.
+// Whether it came back whole (whole words): their sum, and a turned sum of the sums, which their order changes. A CRC-32 of a megabyte would be 20 ms of the start.
 inline uint32_t checksum(const void* data, uint32_t bytes) {
+    using Word [[gnu::may_alias]] = uint32_t;   // (turnCode() writes halfwords)
     uint32_t sum = 0, sums = 0;
-    for (const uint32_t *w = (const uint32_t*)data, *const end = w + bytes / 4; w < end; ++w) sums += sum += *w;   // count-ok: the bytes of a word
-    return sums ^ (sum << 16 | sum >> 16);
+    for (const Word *w = (const Word*)data, *const end = w + bytes / sizeof(Word); w < end; ++w) {
+        sum += *w;
+        sums = (sums << 5 | sums >> 27) + sum;
+    }
+    return sums;
 }
 
 // Calls are packed with the address they reach in place of the distance to it, so that calls of one function look alike (`way` 1), and every halfword of

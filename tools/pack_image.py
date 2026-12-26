@@ -24,7 +24,7 @@ NEARLY_FULL = 8192   # bytes left of PACKED_BYTES: every new text goes there, an
 RAM_D1, FAST_STEP = 0x24000000, 8192   # what is copied to its start can't be written, in steps of an eighth of the MPU's region there
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
 ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
-STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
+STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 200 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
                      # or pass belongs in RAM_D1 (app/UiMarks.cpp, app/Undo.cpp: d1_code.ld) or stays in flash. Estimated: no card has timed it
@@ -195,8 +195,9 @@ def reached(elf):
     held = tables(elf)
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
+    found |= {(image.name[f], "memory::lent(), the unpacking's alone") for f in image.calls if f != at[UNPACK] and any(image.name.get(t) == "memory::lent()" for t in image.calls[f])}
     for start, size, name in objects_of(elf, late):   # (what runs before the unpacking would have its writes wiped by the constructor)
-        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}
+        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}   # (whose room the unpacking has, and nobody else)
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
@@ -317,7 +318,7 @@ def named(elf):
 
 
 def unpacked(elf):
-    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM or RAM_D1 has something else; instructions it took; {MPU region it sets: its two registers})"""
+    """(what the firmware's own unpacking leaves in SDRAM, nothing if ITCM or RAM_D1 has something else or what makeLate() makes is not zero before; instructions it took; {MPU region it sets: its two registers})"""
     import unicorn as u
     from unicorn import arm_const as r
     at = symbols(elf)
@@ -352,7 +353,9 @@ def unpacked(elf):
         return b"", ran[0], {}
     got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
     copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in COPIED)
-    return got if got.startswith(copied) else b"", ran[0], regions
+    late = objects_of(elf, made_late(elf, at))   # (their room must be zero for the constructors: the unpacking learned in one of them)
+    clean = late and not any(any(mu.mem_read(start, size)) for start, size, _ in late)
+    return got if clean and got.startswith(copied) else b"", ran[0], regions
 
 
 def mapped(regions, start, end, step):
