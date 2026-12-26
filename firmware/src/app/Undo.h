@@ -205,7 +205,10 @@ public:
         settled();
     }
     // `song` has just gone for another on a bar line, and nothing has been compared since: it got this name as it went, and comes back with it.
-    void left(const Project& song) { memcpy(shadow_ + offsetof(Project, name), song.name, sizeof(song.name)); }
+    void left(const Project& song) {   // (and its slot, before `beside` is the next one's)
+        memcpy(shadow_ + offsetof(Project, name), song.name, sizeof(song.name));
+        settled();
+    }
     void deleted(const char* what, int slot, const Project* copy) {   // `copy` null: it could not be read, and there is no way back
         if (!copy) { settled(); return; }
         spend(-1);   // (one song is kept)
@@ -373,6 +376,7 @@ private:
     int postedAt_ = -1;   // the gestures there were when a change was last posted
     uint32_t opens_ = 0, postedIn_ = 0;
     uint32_t pickRun_ = 0, pickIn_ = 0;   // the last choice that went on (kRunPick), and the gesture it is
+    uint32_t covered_ = 0;   // the last song brought in whose name and slot are in its gesture
     uint32_t run_ = 0, lastAt_ = 0, seenLanded_ = 0, seenAt_ = 0;
     uint8_t seenMoved_ = 0, seenSong_ = 0;
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
