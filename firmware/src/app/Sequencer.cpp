@@ -197,6 +197,7 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
         } else if (e.fx == 2) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
+            if (e.rule != Live && tp_.rests >> e.note.lane & 1) { forget(e); q_.give(pop()); continue; }   // (a hand plays the lane: KEYS)
             if (e.side) {   // a shadowed world's hit (TEMP): it sounds only from its side of the landing, and is counted when it does
                 if (!worlds_.sidePlays(e.side, e.note.tick)) { forget(e); q_.give(pop()); continue; }
                 const int li = e.note.lane;
@@ -270,13 +271,18 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
 }
 
 // REC is on: where a key played at `at` fell, for the main loop to write
-DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int notch, uint64_t at, uint8_t key) {
+DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int notch, uint64_t at, uint8_t key, bool exact) {
     if (!running_ || tp_.gstep < 0) return;
     // in ticks from the last step played, on that step's own length (swing and tempo as they are now)
     const uint32_t g = (uint32_t)tp_.gstep;
     const double into = intoStep(at);
     const int64_t t = (int64_t)g * cap::kTicksPerStep + (int64_t)(into * cap::kTicksPerStep + (into >= 0 ? 0.5 : -0.5)) - head(li).lean;   // (less the lane's LEAN, which it will be played with)
     const int64_t slot = (t + cap::kTicksPerStep / 2) / cap::kTicksPerStep;   // the nearest step
+    if (exact) {   // KEYS: `notch` is the pitch heard. What a step there plays as it was heard, or nothing
+        int off;
+        notch = notchFor(li, notch, harm_.chordAt(core::tickOf((uint32_t)slot, 0)), off);
+        if (off || notch < lim::kNote.lo || notch > lim::kNote.hi || sliceMode(li) != SLICE_OFF) { tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, 0, 0, kLiveLost}); return; }
+    }
     int64_t ps = (int64_t)tp_.pstep - 1 + (slot - (int64_t)g);                 // (pstep is one past the step played)
     const bool wrapped = ps < 0;   // on the pass's last step: the place has gone round already
     if (wrapped && !groundPass_) return;   // (to another Ground: the tap was the last one's)
@@ -296,21 +302,23 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
         onLine = rate == PR_HALF || !(near & 1);
     }
     if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
-    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].rec = true; }
+    if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].notch = (int8_t)notch; keyHeld_[key].rec = true; }
     tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, (int8_t)notch, 0, tp_.pat, key});
 }
 
-// The note of a step on lane `li` that sounds nearest to `pitch` now (on a FREE lane it may be past a step's reach); `off`: how far from it
-DBOY_COLD int Sequencer::notchFor(int li, int pitch, int& off) {
+// The note of a step on lane `li` that sounds nearest to `pitch` in chord `c` (on a FREE lane it may be past a step's reach); `off`: how far from it
+DBOY_COLD int Sequencer::notchFor(int li, int pitch, const HeardChord& c, int& off) {
     const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);
     const bool smp = laneSampler(li);
     int notch = pitch - rootOf(li);
     off = smp ? 0 : abs(scaled(pitch) - pitch);
     if (f == Follow::Free) return notch;
     const int want = pitch + (smp ? smpTonic(li) : 0);   // the scale degree or chord tone
+    const int over = want - laneTonic(laneRoot(li), pj_.key) - (f == Follow::Chord ? c.root : 0), per = f == Follow::Chord ? c.tri : scaleSteps(pj_.scale);
+    const int near = floorDiv(over * per, 12) - head(li).base;   // (within two of it, as an octave's notes are not even)
     off = 128;   // count-ok: further than any MIDI note
-    for (int n = lim::kNote.lo; n <= lim::kNote.hi; ++n) {
-        const int d = abs(harm_.note(laneRoot(li), f, head(li).base + n, harm_.sounding()) - want);
+    for (int n = clampi(near - 2, lim::kNote.lo, lim::kNote.hi), to = clampi(near + 3, lim::kNote.lo, lim::kNote.hi); n <= to; ++n) {
+        const int d = abs(harm_.note(laneRoot(li), f, head(li).base + n, c) - want);
         if (d < off) { off = d; notch = n; }
     }
     return notch;
@@ -322,7 +330,7 @@ DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
     k.on = false;
     if (pitch == kLiveBase) { keepHit(li, vel, kLiveBase, clock_, LiveHit::kNoKey); return; }
     int off;
-    int notch = notchFor(li, pitch, off);
+    int notch = notchFor(li, pitch, harm_.sounding(), off);
     while (notch > lim::kNote.hi) notch -= 12;   // (past a step's reach: the same note an octave nearer)
     while (notch < lim::kNote.lo) notch += 12;
     k = {clock_, 0, (uint8_t)li, tp_.pat, (int8_t)notch, true, false};
@@ -370,7 +378,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         e.base = at;
         // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
         e.at = at;
-        e.gate = (uint32_t)(stepSamples() * (holds ? cap::kMaxSteps : 1) + 0.5);   // one step long, at the project's tempo; held, until the key is up, four bars at most
+        e.gate = (uint32_t)(stepSamples() * (holds ? kHeldSteps : 1) + 0.5);   // one step long, at the project's tempo; held, until the key is up (kHeldSteps: were its release lost)
         e.note = NoteStart{};
         e.note.part = laneSound(li);
         e.note.pattern = tp_.pat;
@@ -388,16 +396,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
         handHeard(li, h.vel);
-        if (!h.rec) continue;
-        if (h.exact) {   // what a step plays back as it was heard, or nothing
-            int off;
-            const int n = notchFor(li, e.note.pitch, off);
-            const bool lost = off || n < lim::kNote.lo || n > lim::kNote.hi;
-            h.notch = lost ? kLiveLost : (int8_t)n;
-            if (holds) keyHeld_[h.key].notch = h.notch;
-            if (lost) { tp_.recorded.push(RecHit{(uint8_t)li, h.vel, 0, 0, kLiveLost}); continue; }
-        }
-        keepHit(li, h.vel, h.notch, e.at, h.key);
+        if (h.rec) keepHit(li, h.vel, h.exact ? e.note.pitch : h.notch, e.at, h.key, h.exact);
     }
 }
 

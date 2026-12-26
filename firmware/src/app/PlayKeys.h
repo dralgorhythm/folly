@@ -14,9 +14,11 @@ struct PlayKeys {
     static constexpr int kOctaves = 3;                     // either way
     bool on = false;
     bool sharp = false;                 // a note was played while nine dots is held: until it is let go, the other keys are themselves
+    uint32_t plain = 0;                 // a bit a key that went down as itself, though nine dots was held
     bool came = false;                  // the press that began it opened SOURCE
-    int8_t rests = -1;                  // the lane whose own steps wait while it is played, -1 none
-    uint32_t restAt = 0;                // when a key of it was last down
+    uint16_t down = 0;                  // the keys that sound
+    int8_t lane[kNotes] = {};           // ... and whose note each is
+    uint32_t playedAt[cap::kLanes] = {};   // when a key of the lane was last down: its own steps wait (Transport::rests) until a bar after it
     int8_t octave[cap::kLanes] = {};
 
     // Semitones from the key note, or -1: a scale with fewer notes leaves the keys before the octave empty. SCALE OFF: MAJOR's, as its chords are.

@@ -308,7 +308,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
     }
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
-    if (plays) { keys = Str<48>(); keys.add(GLYPH_DOT "KEYS L").num(ui.sel() + 1).add(GLYPH_DOT "OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); }
+    if (plays && !ui.taking()) { keys.clear(); keys.add(GLYPH_DOT "KEYS L").num(ui.sel() + 1).add(GLYPH_DOT "OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const bool house = pl == Place::Step;   // (STEPS and NOTES)
     const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();

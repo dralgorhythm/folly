@@ -111,7 +111,8 @@ class Sequencer {
     // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
     // lane's own sound (a trigger note)
     void midiKeyDown(int li, int vel, int pitch);
-    int notchFor(int li, int pitch, int& off);
+    int notchFor(int li, int pitch, const HeardChord& c, int& off);
+    static constexpr int kHeldSteps = 16 * cap::kMaxSteps;   // count-ok: minutes
     void midiKeyUp(int li, int pitch);
     bool begun() const { return running_ && tp_.playGen == gen_; }
     double clockTickAt(uint32_t n) const {
@@ -451,7 +452,7 @@ class Sequencer {
     struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; };
     double intoStep(uint64_t at) const;
     void keyLength(KeyHeld& k, uint64_t end);
-    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key);
+    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key, bool exact = false);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it

@@ -22,8 +22,10 @@ struct Ear : NoteSink {   // every note: its lane, pitch and length in samples (
     struct Note { int lane, pitch; long from, len; };
     std::vector<Note> notes;
     long now = 0;
-    int32_t noteOn(const NoteStart& n, int off) override { notes.push_back({n.lane, n.pitch, now + off, 0}); return (int32_t)notes.size() - 1; }
-    void noteOff(int, int32_t h, int off) override { if (h >= 0 && !notes[h].len) notes[h].len = now + off - notes[h].from; }
+    int32_t first = 0;   // the handle of notes[0]
+    void clear() { first += (int32_t)notes.size(); notes.clear(); }
+    int32_t noteOn(const NoteStart& n, int off) override { notes.push_back({n.lane, n.pitch, now + off, 0}); return first + (int32_t)notes.size() - 1; }
+    void noteOff(int, int32_t h, int off) override { if (h >= first && !notes[h - first].len) notes[h - first].len = now + off - notes[h - first].from; }
 };
 
 struct Player : Rig {
@@ -47,7 +49,7 @@ struct Player : Rig {
     void solo(int l) { key(Key::Mixer); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); pick(kLane); keys(); }
     void keys() { shiftKey(Key::Osc2); }
     std::string play(std::initializer_list<int> ks) {   // each for 50 ms; the pitches of the lane that sounded
-        ear.notes.clear();
+        ear.clear();
         for (int k : ks) { ui->layerDown(k - 1); go(50); ui->layerUp(k - 1); go(10); }
         return heard();
     }
@@ -85,7 +87,7 @@ void testNotes() {
         ok(r.ui->keysOctave() == PlayKeys::kOctaves && has(r.toast(), "HIGHER"), "it stops at the top" + on + r.toast());
         // held: as long as the key is
         r.play({9, 9, 9});
-        r.ear.notes.clear();
+        r.ear.clear();
         r.ui->layerDown(2); r.go(1000); r.ui->layerUp(2); r.go(50);
         ok(r.ear.notes.size() == 1 && labs(r.ear.notes[0].len - 48000) < 200, "a note lasts while its key is down" + on + (r.ear.notes.empty() ? "none" : std::to_string(r.ear.notes[0].len)));
     }
@@ -113,7 +115,7 @@ void testRec() {
             for (int i = 0; i < 16; ++i) stepAt(r.pj->grounds[0], kLane, i).flags = 0;
             const bool sharp = k > 8;
             r.sv.now += 4000; r.ui->tick();   // (what was said has gone)
-            r.ear.notes.clear();
+            r.ear.clear();
             if (sharp) r.ui->keyDown(Key::Shift);
             r.ui->layerDown((k - 1) % 8); r.go(200); r.ui->layerUp((k - 1) % 8);
             if (sharp) r.ui->keyUp(Key::Shift);
@@ -123,7 +125,7 @@ void testRec() {
             if (!r.written()) continue;
             ++kept;
             r.go(300);
-            r.ear.notes.clear();
+            r.ear.clear();
             r.go(2400);
             bool any = false;
             for (const Ear::Note& n : r.ear.notes) if (n.lane == kLane) { any = true; wrong += n.pitch != heard; }
@@ -132,6 +134,31 @@ void testRec() {
         ok(!wrong, "every note kept plays back as heard" + on + ": " + std::to_string(wrong) + " did not");
         // the scale's eight, and the two sharps that are its next note (B, E); on CHORD the notes of the chord sounding
         ok(f == Follow::Chord ? kept >= 3 && kept < 10 : kept == 10, "the lane's own notes are kept" + on + ": " + std::to_string(kept) + " of sixteen");
+    }
+    {   // the chord changes on the bar line, and a key a little before it is written on the line: with the chord it plays in
+        Player r(Follow::Chord);
+        r.head().len = 64;
+        r.pj->grounds[0].bars = 4;
+        Progression& p = r.pj->grounds[0].prog;
+        p.length = 4;
+        for (int i = 0; i < 4; ++i) p.slots[i] = {};
+        for (int i = 0; i < 4; ++i) p.slots[i].degree = (uint8_t)(i * 2 % 7);   // I III V VII
+        r.pj->bpm = 120;
+        r.keys(); r.key(Key::Rec); r.key(Key::Play);
+        r.go(1960); r.ear.clear();
+        r.play({3}); r.go(200);
+        const std::string heard = r.heard();
+        int note = -1;
+        for (int i = 0; i < 64; ++i) if (stepAt(r.pj->grounds[0], kLane, i).flags & kStepOn) note = i;
+        ok(note == 16, "written on the line after it: " + std::to_string(note));
+        r.go(7500); r.ear.clear(); r.go(600);
+        ok(r.heard() == heard, "and plays there what was heard, " + heard + "not " + r.heard());
+    }
+    {   // a sliced sample's steps are its slices
+        Player r(Follow::Free, true);
+        r.pj->sounds[kLane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
+        r.keys(); r.key(Key::Rec); r.key(Key::Play); r.go(200); r.play({3}); r.go(50);
+        ok(!r.written() && has(r.toast(), "NOT WRITTEN"), "a sliced lane keeps no note of the row: " + r.toast());
     }
     Player r(Follow::Key);   // one UNDO takes the take back
     const uint32_t mark = projectMark(*r.pj);
@@ -154,13 +181,31 @@ void testRest() {
     r.go(1700);
     ok(count(kLane, 67) == 0 && count(0, -1) >= 3, "played by hand, its own steps wait, and the band goes on");
     ok(r.ui->laneHeard(kLane), "it is not shown as muted");
-    r.go(600); r.ear.notes.clear(); r.go(2000);
+    r.go(600); r.ear.clear(); r.go(2000);
     ok(count(kLane, 67) >= 3, "a bar after the last key they are back");
-    r.solo(0); r.go(100); r.play({1}); r.ear.notes.clear(); r.go(1500);
+    r.solo(0); r.go(100); r.play({1}); r.ear.clear(); r.go(1500);
     ok(count(0, -1) >= 2 && count(kLane, -1) == 0, "a solo stays a solo");
     r.solo(0); r.go(2500);
     r.key(Key::Rec); r.go(20); r.play({1}); r.go(1900);
     ok(count(kLane, 67) >= 3, "with REC on they sound: the take joins them");
+    r.key(Key::Rec); r.go(2500);
+    // a lane that follows it goes on, and so does the rest of a held note, whatever comes meanwhile
+    LaneHead& f = r.pj->grounds[0].lanes[3];
+    f.source = SRC_FOLLOW; f.follow = kLane;
+    r.go(2100); r.play({1}); r.go(1700);
+    ok(count(3, -1) >= 3 && count(kLane, 67) == 0, "a lane that follows it plays on: " + std::to_string(count(3, -1)));
+    r.key(Key::Stop); r.go(100); r.ear.clear();
+    r.ui->layerDown(0); r.go(50); r.key(Key::Play); r.go(3000);
+    ok(count(kLane, 67) == 0 && count(kLane, 57) == 1, "a key held as PLAY is pressed: its lane's steps wait too");
+    r.key(Key::Up); r.play({2}); r.go(500); r.ear.clear(); r.go(6000);
+    ok(count(kLane, 67) == 0, "nor do they come under it while the next lane is played");
+    r.go(3000); r.ear.clear();
+    ok(r.ui->keysDown() == 1, "it is still down");
+    r.ui->layerUp(0); r.go(20); r.key(Key::Stop);
+    // longer than any step
+    r.go(20); r.pick(kLane); r.keys(); r.ear.clear();
+    r.ui->layerDown(0); r.go(12000); ok(r.ear.notes.size() == 1 && !r.ear.notes[0].len, "a note outlasts four bars: " + std::to_string(r.ear.notes.size()) + " " + (r.ear.notes.empty() ? "" : std::to_string(r.ear.notes[0].len))); r.ui->layerUp(0); r.go(20);
+    ok(r.ear.notes[0].len > 0, "and ends with its key");
 }
 
 void testHands() {
@@ -179,6 +224,15 @@ void testHands() {
     r.ui->layerDown(0); r.ui->keyDown(Key::Shift); r.key(Key::Rec); r.ui->keyUp(Key::Shift); r.ui->layerUp(0);
     ok(r.ui->mode() != Mode::Record && r.ui->recOn(), "nor does REC open the recorder over a held note");
     r.key(Key::Rec);
+    r.sv.now += 4000; r.ui->tick();
+    r.ui->layerDown(0); r.ui->keyDown(Key::Shift); r.key(Key::Paste); r.ui->keyUp(Key::Shift); r.ui->layerUp(0);
+    ok(!has(r.toast(), "GROUND"), "nor does P paste the Ground: it comes up as it went down: " + r.toast());
+    r.ui->keyDown(Key::Shift); r.tap(0); r.ui->keyDown(Key::ModK); r.ui->layerDown(3);
+    ok(r.ui->thrown(0) == 1u << 3 && !r.ui->thrown(1), "FX held after a sharp throws into the first send");
+    r.ui->layerUp(3); r.ui->keyUp(Key::ModK); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Shift); r.ui->layerDown(0); r.key(Key::Osc2); ok(!r.ui->keysOn(), "KEYS ends over a held sharp"); r.ui->layerUp(0); r.ui->keyUp(Key::Shift); r.keys();
+    r.head().root = 100; for (int i = 0; i < 3; ++i) r.tap(9);
+    const int top = r.ui->keysOctave(); r.tap(8); ok(r.ui->keysOctave() == top - 1, "down is always free at the top"); r.head().root = 60;
     r.ui->keyDown(Key::Shift); r.key(Key::Mixer); r.ui->keyUp(Key::Shift);
     ok(r.ui->wholeMix() && !r.ui->keysOn(), "with no note played nine dots is what it was, and MIX has its own lane keys");
     r.key(Key::Flt1);

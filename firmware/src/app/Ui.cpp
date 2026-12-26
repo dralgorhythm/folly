@@ -946,7 +946,8 @@ void Ui::keyDown(Key k) {
 #if DBOY_BOARD_SESSION
     gLastControl = (int)k;
 #endif
-    if (ps.shift && k != Key::Shift && (keys_.sharp || (keysOn() && keysPlay_))) {   // KEYS: nine dots is the sharp being played, and the other keys are themselves
+    if (ps.shift && k != Key::Shift && k != Key::Osc2 && (keys_.sharp || (keysOn() && keys_.down))) {   // KEYS: nine dots is the sharp being played, and the other keys are themselves
+        keys_.plain |= 1u << (int)k;
         ps.shift = false;
         keyDown(k);
         ps.shift = true;
@@ -1083,10 +1084,12 @@ void Ui::openRecorder() {
 
 void Ui::keyUp(Key k) {
     const auto quick = [this](uint32_t at) { return clock_.nowMs() - at < feel::kThoughtMs; };   // (held longer with nothing used: thought better of)
-    if (keys_.sharp && ps.shift && k != Key::Shift) {
+    if (const uint32_t bit = 1u << (int)k; keys_.plain & bit) {   // (up as it went down)
+        keys_.plain &= ~bit;
+        const bool shift = ps.shift;
         ps.shift = false;
         keyUp(k);
-        ps.shift = true;
+        ps.shift = shift;
         return;
     }
     if (showTook((int)k, false)) return;
@@ -1470,7 +1473,7 @@ void Ui::postFill(uint8_t hold) {
 // interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
 void Ui::soloLane(int l) {
     solo_ ^= (uint16_t)(1u << l);
-    tp_.solo = soloHeard();   // (the rest of it is back with the next tick)
+    tp_.solo = soloHeard();
     if (solo_ >> l & 1) say(Toast::LaneSolo, l + 1);
     else if (solo_) say(Toast::LaneSoloOff, l + 1);
     else say(Toast::SoloOff);
@@ -1747,6 +1750,8 @@ bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
 // The project is another song: what the panel held of the last one goes.
 void Ui::otherSong() {
     keysRec_ = 0;
+    keys_.on = false;
+    memset(keys_.octave, 0, sizeof(keys_.octave));
     sourceMode_.otherSong();
     browser_.forget();
     throwsOver();
@@ -2437,10 +2442,10 @@ void Ui::keysPress(int i) {
     dirty();
     if (i >= PlayKeys::kNotes) {
         int8_t& o = keys_.octave[ps.sel];
-        const int to = o + (i == PlayKeys::kUp ? 1 : -1), at = keyNote(0) + 12 * (to - o);
-        if (to > PlayKeys::kOctaves || at + 12 > 127) say(Toast::NoHigher);
-        else if (to < -PlayKeys::kOctaves || at < 0) say(Toast::NoLower);
-        else o = (int8_t)to;
+        const int at = keyNote(0);
+        if (i == PlayKeys::kUp) { if (o < PlayKeys::kOctaves && at + 24 <= 127) ++o; else say(Toast::NoHigher); }
+        else if (o > -PlayKeys::kOctaves && at >= 12) --o;
+        else say(Toast::NoLower);
         return;
     }
     if (ps.shift) keys_.sharp = true;
@@ -2451,17 +2456,21 @@ void Ui::keysPress(int i) {
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
     h.notch = (int8_t)(PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (ps.shift ? 1 : 0));
     h.exact = true;
-    if (!rec) keys_.rests = (int8_t)ps.sel;
-    keys_.restAt = clock_.nowMs();
     keyPlays(i, h);
+    keys_.down |= (uint16_t)(1u << i);
+    keys_.lane[i] = (int8_t)ps.sel;
+    keysRest();
 }
 
-// The lane's own steps wait while it is played, and come back a bar after the last key is up. With REC on they sound: the take joins them.
+// A lane's own notes wait while it is played, and come back a bar after the last key is up (at once when KEYS ends). With REC on they sound: the
+// take joins them.
 void Ui::keysRest() {
-    if (keys_.rests < 0) return;
-    const uint32_t now = clock_.nowMs();
-    if (keysPlay_) keys_.restAt = now;
-    if (!keys_.on || !tp_.playing || stepRecording() || now - keys_.restAt >= (uint32_t)(60000 * cap::kStepsPerBar / cap::kStepsPerBeat / clampi(bpmOf(pj_, pattern().bpm), lim::kBpm.lo, lim::kBpm.hi))) keys_.rests = -1;
+    if (!(keys_.down | tp_.rests)) return;
+    const uint32_t now = clock_.nowMs(), bar = (uint32_t)(60000 * cap::kStepsPerBar / cap::kStepsPerBeat / clampi(bpmOf(pj_, pattern().bpm), lim::kBpm.lo, lim::kBpm.hi));
+    uint16_t rests = 0;
+    for (int k = 0; k < PlayKeys::kNotes; ++k) if (keys_.down >> k & 1) { rests |= (uint16_t)(1u << keys_.lane[k]); keys_.playedAt[keys_.lane[k]] = now; }
+    for (int l = 0; keys_.on && tp_.playing && l < kLanes; ++l) if (tp_.rests >> l & 1 && now - keys_.playedAt[l] < bar) rests |= (uint16_t)(1u << l);
+    tp_.rests = stepRecording() ? 0 : rests;
 }
 
 bool Ui::post(core::Landing l, bool rec) {
@@ -2638,6 +2647,12 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 }
 
 void Ui::layerDown(int i) {
+    if (ps.shift && keys_.sharp && !keysOn()) {   // (M, FX or another key held meanwhile has the lane keys: nine dots is still the sharp's)
+        ps.shift = false;
+        layerDown(i);
+        ps.shift = true;
+        return;
+    }
     if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
     songs_.whole();
@@ -2704,6 +2719,7 @@ void Ui::layerUp(int i) {
         h.key = (uint8_t)i;
         h.up = true;
         tp_.live.push(h);
+        keys_.down &= (uint16_t)~(1u << i);
         if (keys_.on) dirty();
     }
     if (pageKeys_ >> i & 1) {
@@ -2931,8 +2947,8 @@ void Ui::tick() {
     findsTick();
     knockTick(now);
     momentsTick(now);
-    keysRest();
-    if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard() | (uint32_t)(keys_.rests >= 0) << (kRestBit + (keys_.rests & 15));
+    if (!exportSess_.running()) keysRest();
+    if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;

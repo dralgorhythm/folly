@@ -88,14 +88,14 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds; }   // KEYS: the lane keys play the lane, and no held key has them
     int keyNote(int i) const;     // the note lane key `i` plays there, -1: none
     int keysOctave() const { return keys_.octave[ps.sel]; }
-    uint16_t keysDown() const { return keysPlay_; }
+    uint16_t keysDown() const { return keys_.down; }
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
     bool soloing() const { return solo_ != 0; }
     bool soloed(int lane) const { return solo_ >> lane & 1; }
     bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
-    bool laneHeard(int lane) const { return app::laneHeard((uint16_t)tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
+    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
     bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click

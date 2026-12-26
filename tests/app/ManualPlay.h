@@ -844,8 +844,8 @@ void readSounds() {
     r.at("choose the lane");
     r.press("LANE DOWN"); r.is(r.ui->sel() == 2, "the next lane"); r.press("LANE UP"); r.is(r.ui->sel() == 1, "and back");
     r.at("the lane's own steps wait");
-    r.press("PLAY"); r.bars(1); r.lane(1); r.is(r.tp.solo >> kRestBit == 1u << 1, "its steps wait"); r.bars(2); r.is(!r.tp.solo, "and are back");
-    r.press("REC"); r.lane(1); r.is(r.ui->stepRecording() && !r.tp.solo, "with REC they go on"); r.press("REC"); r.press("STOP");
+    r.press("PLAY"); r.bars(1); r.lane(1); r.is(r.tp.rests == 1u << 1, "its steps wait"); r.bars(2); r.is(!r.tp.rests, "and are back");
+    r.press("REC"); r.lane(1); r.is(r.ui->stepRecording() && !r.tp.rests, "with REC they go on"); r.press("REC"); r.press("STOP");
     r.at("and the lane keys are lanes again");
     r.with("SHIFT", "SOURCE"); r.is(!r.ui->keysOn(), "off"); r.with("SHIFT", "SOURCE"); r.press("HOME"); r.is(!r.ui->keysOn(), "and HOME does it too");
 }

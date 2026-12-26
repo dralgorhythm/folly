@@ -44,6 +44,7 @@ enum class Key : uint8_t {
     File, PartK, Mixer, Osc1, Osc2, Sub, Flt1, Flt2, Grit, Amp, ModK, Glob, Lane, Info, SongK, Shift,   // right keypad
     Spare, Count
 };
+static_assert((int)Key::Count <= 32, "a bit a key (PlayKeys::plain)");
 
 #if DBOY_BOARD_SESSION   // a card's log names what was pressed last before its longest pass (board/PassLog.h): a Key, or 100 and the knob
 inline int gLastControl = -1;
