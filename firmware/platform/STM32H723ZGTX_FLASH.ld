@@ -86,7 +86,7 @@ SECTIONS
   .startup :
   {
     . = ALIGN(4);
-    *(.text.startup .text.startup.*)
+    *(EXCLUDE_FILE(*/src/board/MadeLate.cpp.*) .text.startup EXCLUDE_FILE(*/src/board/MadeLate.cpp.*) .text.startup.*)
     *(.text._ZN7engines6colour5resetERNS0_5StateE)   /* one of them calls it (fx/MixGrit.h) */
   } >FLASH
 
@@ -147,6 +147,10 @@ SECTIONS
     INCLUDE packed_code_choice.ld
     . = ALIGN(4);
     _packed_code = ABSOLUTE(.) - _siitcm;   /* bytes: all up to here is code, and packed as such (memory/PackedForm.h) */
+    . = ALIGN(4);
+    _slate = .;
+    KEEP (*/src/board/MadeLate.cpp.*(.init_array .init_array.*))   /* what memory::makeLate() runs */
+    _elate = .;
     */src/app/Factory*.cpp.*(.rodata .rodata.*)
     */src/app/Starters.cpp.*(.rodata .rodata.*)
     */src/app/DemoSet.cpp.*(.rodata .rodata.*)

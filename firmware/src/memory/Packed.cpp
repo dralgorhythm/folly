@@ -10,6 +10,7 @@
 extern "C" uint8_t _siitcm[], _epacked[], _copied_on[], _packed_code[], _sdata[], _edata[];
 extern "C" uint32_t _sitcm[], _eitcm[], _stables[], _etables[], _sd1code[], _ed1code[], _sd2code[], _ed2code[], _sd3code[], _ed3code[];
 extern "C" const uint8_t _sidata[];
+extern "C" void (*_slate[])(), (*_elate[])();
 
 namespace memory {
 
@@ -29,6 +30,10 @@ void unpack() {
     for (uint32_t* to = _sd2code; to < _ed2code;) *to++ = *from++;   // (nothing, in a build with the debug mailbox)
     for (uint32_t* to = _sd3code; to < _ed3code;) *to++ = *from++;
     mpuSealPacked();   // (its barriers also stand between the copy and the first call of it)
+}
+
+void makeLate() {
+    for (void (**make)() = _slate; make < _elate; ++make) (*make)();
 }
 
 size_t packedGiven() { return (size_t)_copied_on / kGivenStep * kGivenStep; }

@@ -16,6 +16,9 @@ constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (
 // a function that runs from ITCM (tools/pack_image.py --check).
 void unpack();
 
+// The objects of board/MadeLate.cpp get their constructors run: once, right after unpack().
+void makeLate();
+
 // The start of the packed part is what unpack() copied to ITCM and the internal RAMs: nothing reads it again, so the heap ends behind it and not before it.
 // In whole steps, because the memory protection unit lets the heap write there (mpuSealPacked).
 constexpr size_t kGivenStep = 16 * 1024;
