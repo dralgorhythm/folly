@@ -21,12 +21,12 @@ DBOY_COLD ThinCut thinCut(const Ground& g, int lane, const Phrase* ph) {
     uint16_t score[cap::kMaxSteps * 2];   // (DOUBLE: two on a step)
     int n = 0;
     const auto with = [&](const StepCore& c, int i, int s) {
-        if ((c.cond == COND_ALWAYS || c.cond == COND_NOT_FILL) && !belowWindow(c, g.rest) && !aboveWindow(c, g.rest)) score[n++] = (uint16_t)thinScore(c.vel, (uint32_t)i, s != 0);
+        if ((c.cond == COND_ALWAYS || c.cond == COND_NOT_FILL) && !belowWindow(c, g.rest) && !aboveWindow(c, g.rest)) score[n++] = (uint16_t)phraseScore(c, i, s);
     };
     const int all = g.bars * cap::kStepsPerBar, len = h.len < all ? h.len : all, twice = ph && phraseRate(h) == PR_DOUBLE ? 2 : 1;   // count-ok: DOUBLE
     for (int i = 0; i < len; ++i) {   // (the steps the Ground gets to)
         if (!ph) { if (stepPlays(g, lane, i, false)) with(stepAt(g, lane, i), i, 0); continue; }
-        for (int s = 0; s < twice && ph->len; ++s) if (const StepCore* const c = phraseHit(*ph, h, i, s)) with(*c, i, s);
+        for (int s = 0; s < twice && ph->len && !(g.rest == EN_BREAK && (s || metricRank(i % cap::kStepsPerBar) > 1)); ++s) if (const StepCore* const c = phraseHit(*ph, h, i, s)) with(*c, i, s);   // (a phrase rests with the band at BREAK: Sequencer::phraseHits)
     }
     ThinCut c;
     c.of = c.left = (uint8_t)n;
@@ -45,14 +45,13 @@ DBOY_COLD ThinCut thinCut(const Project& pj, const Ground& g, int lane) {
     return ph ? thinCut(g, lane, ph) : ThinCut();
 }
 
-DBOY_COLD const ThinCut& ThinCuts::of(const Ground& g, int ground, int lane, const Phrase* ph) {
-    const LaneHead& h = g.lanes[lane];
-    uint32_t key = (uint32_t)ground + 1;
-    for (const uint32_t v : {(uint32_t)h.rests << 16 | (uint32_t)h.len << 8 | h.source, (uint32_t)h.euK << 16 | (uint32_t)h.euR << 8 | h.rates,
-                             (uint32_t)(ph ? ph->id : 0) << 16 | (uint32_t)h.rotate << 8 | (uint32_t)g.rest << 4 | g.bars}) key = (key ^ v) * 0x01000193u;   // (FNV's prime)
-    key |= 1u;
-    if (key_[lane] != key) { cut_[lane] = thinCut(g, lane, ph); key_[lane] = key; }
-    return cut_[lane];
+const ThinCut ThinCuts::kAll;
+
+DBOY_COLD void ThinCuts::work(const Ground& g, int ground, int lane, const Phrase* ph) {
+    due_ &= (uint16_t)~(1u << lane);
+    cut_[lane] = g.lanes[lane].rests ? thinCut(g, lane, ph) : ThinCut();
+    key_[lane] = keyOf(g, lane);
+    who_[lane] = whoOf(ground, ph);
 }
 
 DBOY_COLD bool ThinRing::rests(int lane, int share, int vel, uint32_t place) const {

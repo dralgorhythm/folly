@@ -494,6 +494,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     const uint64_t end = clock_ + (uint64_t)frames;
     soundsLanded_ = false;
     lastMs_ = nowMs;
+    if (running_ && cuts_.waits()) thinWork();   // (never in the block of PLAY: a step is work enough)
     if (tp_.live.waiting()) playLive(frames);   // (before the steps: a tap and a step on one sample keep that order)
     tp_.due.take(tp_.landings);   // (a change posted in this block can land on a step in it)
     if (tp_.due.waiting()) tempEarly(end);
@@ -518,6 +519,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (rowOn_ || tp_.knobs.n || tp_.songKit.on) rowStops();   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) { performers_.glidesEnd(); moved(); }
         tp_.energy = ground().rest;
+        if (!cuts_.waits()) cuts_.allAgain();
+        thinWork();
         if (lit_.n) litTurns(end, false);
         deliver(end, nowMs);
         clock_ = end;
@@ -526,7 +529,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (!running_) {   // PLAY: the first step falls on the start of this block
         running_ = true;
         thin_.clear();
-        cuts_.clear();
+        cuts_.allAgain();
         ending_ = false;
         gen_ = tp_.playGen;
         songGone();   // (PLAY on a tape loads and starts in one press: no block stopped between)
@@ -698,7 +701,7 @@ void Sequencer::step(uint32_t nowMs) {
     tp_.shownPass = (uint8_t)(groundPass_ & 1u);
     tp_.shownStep = (int16_t)ps;
     if (ring_) ring_->mark(tp_.gstep, ps, tp_.pat);
-    cuts_.again((uint32_t)g);   // (a step written since)
+    cuts_.step(tp_.pat);
     heardLanes_ = 0;   // the lanes some slot hears this step (most steps: none, and no lane pays for hear())
     static_assert(kLanes <= 32, "heardLanes_ is a lane mask");
     for (int s = 0; s < cap::kWorldSlots; ++s) if (ground().worlds[s].hear < kLanes) heardLanes_ |= 1u << ground().worlds[s].hear;
@@ -1211,6 +1214,14 @@ DBOY_COLD __attribute__((noinline)) bool Sequencer::thinWorld(int li, int gi, in
     return true;
 }
 
+// A lane's cut is worked out, one a block. Stopped, all of them in turn: what is written is right from PLAY's first step
+DBOY_COLD __attribute__((noinline)) void Sequencer::thinWork() {
+    const int li = cuts_.due();
+    const Ground& g = pj_.grounds[tp_.pat];
+    if (!tp_.playing && g.lanes[li].source == SRC_PHRASE) latchPhrase(li);   // (as PLAY will)
+    cuts_.work(g, tp_.pat, li, g.lanes[li].source == SRC_PHRASE ? phraseFor(li) : nullptr);
+}
+
 // THIN: whether the lane's own step rests, and the word for it
 DBOY_COLD __attribute__((noinline)) bool Sequencer::thinSilences(int li, int i, const StepCore& sc, core::TickPos line, int micro) {
     if (!thinned(li, i, sc)) return false;
@@ -1237,6 +1248,7 @@ __attribute__((noinline)) void Sequencer::playRead(int li, int i, const StepCore
 void Sequencer::latchPhrase(int li) {
     phraseId_[li] = head(li).phrase;
     phraseSlot_[li] = (int8_t)findPhrase(pj_, phraseId_[li]);
+    if (tp_.playing && head(li).rests) cuts_.again(li);
 }
 
 const Phrase* Sequencer::phraseFor(int li) {

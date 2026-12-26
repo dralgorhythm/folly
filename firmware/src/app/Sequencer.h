@@ -622,6 +622,7 @@ class Sequencer {
     bool thinned(int li, int i, const StepCore& sc) const { return gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(sc, i); }
     bool thinWorld(int li, int gi, int s, const worlds::TimedHit& h, core::Tick at, int place, bool home);
     bool thinSilences(int li, int i, const StepCore& sc, core::TickPos line, int micro);
+    void thinWork();
     mutable ThinCuts cuts_;   // ... and what is left of a lane's own, and its phrase's
 };
 

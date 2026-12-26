@@ -54,7 +54,8 @@ void PlayMode::thin(int d) {
     if (!counted()) { v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll); return; }
     const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
     const int held = clampi(now.of - now.left + d, 0, now.of - 1);
-    v = (uint8_t)(held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0);   // (the least that rests so many: thinHeld)
+    const int next = held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0;   // the least that rests so many (thinHeld)
+    v = (uint8_t)clampi(next == v ? v + d : next, 0, kThinAll);   // (past a hundred hits a percent is more than one)
 }
 
 bool PlayMode::apply(const Bind& b, int d) {

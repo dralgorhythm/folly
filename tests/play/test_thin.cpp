@@ -34,6 +34,7 @@ std::vector<app::NoteStart> play(app::Project& pj, int bars) {
     Sink sink;
     const std::unique_ptr<app::Sequencer> seq(new app::Sequencer(pj, tp, sink));
     seq->setSampleRate(kRate);
+    for (int b = 0; b < 2 * cap::kLanes; ++b) seq->process(32, 0);   // (stopped, as the panel is before PLAY)
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
     const uint64_t frames = (uint64_t)bars * cap::kStepsPerBar * kRate * 60 / pj.bpm / 4;
@@ -180,6 +181,36 @@ void testOneAClick() {
     CHECK(places(play(*pj, 4), 64) == left(g), "and those are heard");
 }
 
+// A step that seldom comes weighs less than one that always does, and a phrase counts only what a Ground at BREAK lets it play
+void testChanceAndBreak() {
+    const std::unique_ptr<app::Project> pj(new app::Project);
+    bare(*pj);
+    app::Ground& g = pj->grounds[0];
+    write(g, "o---x---x---x---");
+    app::stepAt(g, kLane, 0).prob = 10;
+    g.lanes[kLane].rests = 100;
+    CHECK(left(g) == std::set<int>{8}, "a sure hit is the one that is left, not a loud one that comes one time in ten");
+    for (int i = 0; i < 16; ++i) app::stepAt(g, kLane, i).prob = 10;
+    CHECK(left(g) == std::set<int>{0}, "a lane of chances keeps its strongest");
+
+    bare(*pj);
+    write(g, "-x-o-x---x---x--");
+    app::Phrase& p = pj->phrases[0];
+    p = app::Phrase();
+    p.id = 7;
+    p.len = 16;
+    for (int i = 0; i < 16; ++i) p.steps[i] = app::stepAt(g, kLane, i);
+    app::setStepOn(p.steps[4], true);
+    p.steps[4].vel = 60;
+    app::LaneHead& h = g.lanes[kLane];
+    h.phrase = p.id;
+    app::lanePlays(h, app::SRC_PHRASE);
+    h.len = 16;
+    h.rests = 100;
+    g.rest = app::EN_BREAK;
+    CHECK(app::thinCut(*pj, g, kLane).of == 1 && places(play(*pj, 2), 16) == std::set<int>{4}, "at BREAK the phrase's one beat plays: of %d", app::thinCut(*pj, g, kLane).of);
+}
+
 // Another World, or the same one on another Ground, is weighed against its own hits
 void testRingStartsAfresh() {
     app::ThinRing r;
@@ -253,6 +284,7 @@ int main() {
     testOnlyWhatIsHeardCounts();
     testPhraseFromTheStart();
     testRingStartsAfresh();
+    testChanceAndBreak();
     testOneAClick();
     testWorldAndPhrase();
     testFollowerAndPrint();

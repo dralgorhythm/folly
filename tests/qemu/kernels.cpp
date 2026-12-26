@@ -495,6 +495,16 @@ void seqFillChordPrepare() {
     }
     for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
 }
+// THIN on ten lanes of 64 steps, half of what they play
+void thinAll() {
+    app::Ground& g = seqProject.grounds[0];
+    g.bars = cap::kMaxSteps / cap::kStepsPerBar;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        for (int i = g.lanes[l].len; i < cap::kMaxSteps; ++i) app::stepAt(g, l, i) = app::stepAt(g, l, i % cap::kStepsPerBar);
+        g.lanes[l].len = cap::kMaxSteps;
+        g.lanes[l].rests = app::kThinAll / 2;
+    }
+}
 // Every lane rides the depot, three pairs, two trams backwards, the beat before home at 1/32: the same step, read in another order (staged: these rows go
 // into the ledger with the option, docs/board_checks/ride.md)
 constexpr uint8_t kYardKnobs[] = {127, 80, 127, 38};
@@ -1602,7 +1612,8 @@ const Kernel kKernels[] = {
     {"seq.step.fill.chord", seqFillChordPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
-    {"seq.step.thin", [] { seqPrepare(); for (app::LaneHead& h : seqProject.grounds[0].lanes) { h.len = cap::kMaxSteps; h.rests = 1; } }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},   // (after the rows that share its transport)
+    // PLAY's block too (warm 0), and four bars of written steps: the dearest a cut can be. After the rows that share its transport
+    {"seq.step.thin", [] { seqPrepare(); thinAll(); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true, 0},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
