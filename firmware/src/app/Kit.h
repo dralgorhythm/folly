@@ -21,12 +21,19 @@ struct Kit {
     char name[sizeof(Project::name)];
     Sound sounds[cap::kLanes];
     FxSettings fx;
+    Mover mixMovers[cap::kMovers];   // what moves the mix goes with its effects
     uint8_t kit;   // the factory kit it is (FactoryKits.h id), or grew from (a project's), 0 none: a kit file's (its META holds only the name)
     uint8_t group;   // kKitGroups
 };
 
 // The project's sounds and effects (and its factory kit id) as a kit named `name`.
 void kitOf(const Project& pj, const char* name, Kit& out);
+// The mix's effects and what moves them, a kit's onto a project or the other way.
+template <class To, class From>
+inline void copyMix(To& to, const From& from) {
+    to.fx = from.fx;
+    memcpy(to.mixMovers, from.mixMovers, sizeof(to.mixMovers));
+}
 // Whether the kit has a sound for the lane. Many have fewer than ten: put on a song, they leave the other lanes the sounds they have.
 inline bool kitHas(const Kit& k, int lane) { return k.sounds[lane].engine != core::kNoUnit; }
 // Kit `k` onto the project: the sounds it has and the effects. What the player set on the lane stays: its MIDI channel and note, and its

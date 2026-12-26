@@ -870,7 +870,7 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     memset(out.name, 0, sizeof(out.name));
     strncpy(out.name, name, sizeof(out.name) - 1);
     memcpy(out.sounds, pj.sounds, sizeof(out.sounds));
-    out.fx = pj.fx;
+    copyMix(out, pj);
     out.kit = pj.kit;
     out.group = 0;
 }
@@ -960,7 +960,7 @@ DBOY_COLD LockLoss putKitPart(Project& pj, const Kit& k, const Kit* home) {
         else if (home) putKitSound(pj.sounds[l], home->sounds[l]);
     }
     for (int l = 0; l < cap::kLanes; ++l) if (!kitHas(k, l)) lost |= dropLaneEffects(pj, l);
-    pj.fx = k.fx;
+    copyMix(pj, k);
     pj.kit = k.kit;
     return lost;
 }

@@ -268,7 +268,6 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.clock);
     o.u8(pj.loud);
     o.u8(kStepsNow);
-    putMovers(o, pj.mixMovers);   // (appended: an older file has none)
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -294,7 +293,6 @@ void getMeta(Cur& c, Project& pj) {
     pj.loud = (uint8_t)c.u8(0);
     c.in->steps = c.u8(0);
     if (c.in->steps > kStepsNow) c.in->ok = false;   // (written by a later build, whose steps mean something this one does not know)
-    getMovers(c, pj.mixMovers, kSoundsNow);
 }
 // ---- KIT: one record per lane's sound
 void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
@@ -995,7 +993,7 @@ bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     if (part == 0) {
         section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
         putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); putMovers(s, pj.mixMovers); });   // (the movers appended: an older file has none)
         return true;
     }
     if (const int i = part - 1; i < cap::kGrounds) {
@@ -1085,7 +1083,7 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
             s.raw(k.name, (size_t)len);
         });
         putKit(o, k.sounds, paramsOf, sections);
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); putMovers(s, k.mixMovers); });
         section(o, kTagSamples, sections, [&](Out& s) { putKitSamples(s, k.sounds, lib); });
     });
 }
@@ -1155,7 +1153,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                     if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
-            } else if (t == kTagFx) getFx(s, scratch.fx);
+            } else if (t == kTagFx) { getFx(s, scratch.fx); getMovers(s, scratch.mixMovers, kSoundsNow); }
             else if (t == kTagGround) getGround(s, scratch);
             else if (t == kTagSlices) getSlices(s, scratch);
             else if (t == kTagLoops) getLoops(s, scratch);

@@ -103,7 +103,7 @@ To put a song on the shelf, open {{key:PROJECTS}} and hold {{key:SHIFT}} while y
 The ten keys under the screen are the **lanes**, one sound each. The keys on the right open **pages**. The keys on the left play, record and edit.
 
 - A page key opens its page, for the lane you picked. The same key again goes back to the page before, and {{key:HOME}} always goes home. On {{key:STEPS}} and {{key:NOTES}}, hold the page's own key and tap a lane key to go to that lane: there the lane keys are steps, or notes.
-- Hold {{key:SHIFT}} and press {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}, and you get the same place for the **whole mix**, in gold.
+- Hold {{key:SHIFT}} and press {{key:COLOUR}}, {{key:MOD}}, {{key:FX}} or {{key:MIX}}, and you get the same place for the **whole mix**, in gold.
 - Only need a page for a moment? Hold its key, turn what you came for, and let go. This works with {{key:MIX}}, {{key:WORLD}}, {{key:STEPS}}, {{key:NOTES}} and the three sound pages.
 - {{key:FACE BACK}} and {{key:FACE ON}} turn to the page's other faces, one for each dot after its name in the line at the bottom. On HOME they change the Ground, on {{key:STEPS}} they go along the steps, and on {{key:NOTES}} from hit to hit.
 - {{key:LANE UP}} and {{key:LANE DOWN}} change the lane and stay on the page, or move through a list.
@@ -515,6 +515,10 @@ The last of all on {{knob:MOD/SOURCE}} are the lanes, `LANE 1` to `LANE 10`. Pic
 
 A mover that reads a world, the bar or `ENERGY` can take its time: `GLIDE`, where a wave has `FADE`, is how long `SMOOTH` takes to get there.
 
+{{shot:movers_mix|The four gold ones: they move the whole mix.}}
+
+The whole mix has four movers of its own, in gold: hold {{key:SHIFT}} and press {{key:MOD}}. They sweep its `FILTER`, widen it, lift its highs or open the reverb over everything, and the kick can work them as it works a lane's. Holding {{key:MOD}} and turning a gold knob starts one too. They belong to the song, and a kit brings its own along with its effects: `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE` each show them another way. `FILTER` and `RESO` move only while the mix's `MODEL` is `FILTER`.
+
 Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH, COMP and PUMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds four knobs of its own:
 
 {{points}}
@@ -553,6 +557,7 @@ The last thing before the sockets is a limiter. When loud hits push everything e
 Everything that is done to the whole mix stands behind the key that does the same to a lane. Hold {{key:SHIFT}} and press the key, then {{key:FACE ON}} goes round its pages:
 
 - {{key:COLOUR}}: the filter.
+- {{key:MOD}}: four movers for the mix itself ({{ref:movers}}).
 - {{key:FX}}: `EFFECT A` and `EFFECT B`, the two that every lane shares.
 - {{key:MIX}}: the stage in gold, `EQ`, `COMP` and `PUMP`.
 

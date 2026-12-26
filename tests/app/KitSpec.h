@@ -140,6 +140,7 @@ struct Spec {
             lib = std::make_unique<Lib>();
             setSampleLib(&lib->lib);
             memset(&kit, 0, sizeof kit);
+            s = nullptr;
             strncpy(kit.name, rest().c_str(), sizeof kit.name - 1);
             for (Sound& x : kit.sounds) makeSound(x, core::kNoUnit, engines::paramsOf);
             defaultFx(kit.fx);
@@ -182,12 +183,12 @@ struct Spec {
         } else if (op == "s") {
             const auto f = tabs();
             ok = s && setSampler(*s, f[0], f[1], f[2]);
-        } else if (op == "m") {
+        } else if (op == "m") {   // the sound's, or before any sound the mix's
             int v[9];   // count-ok: a mover's fields
             for (int& x : v) ok = ok && (in >> x);
-            Mover* const end = s ? std::end(s->movers) : nullptr;
-            Mover* const to = s ? std::find_if(std::begin(s->movers), end, [](const Mover& m) { return m.source == MSRC_OFF; }) : nullptr;
-            ok = ok && s && to != end;
+            Mover* const four = s ? s->movers : kit.mixMovers;
+            Mover* const to = std::find_if(four, four + cap::kMovers, [](const Mover& m) { return m.source == MSRC_OFF; });
+            ok = ok && to != four + cap::kMovers;
             if (ok) *to = {(uint8_t)v[0], (uint8_t)v[1], (uint8_t)v[2], (uint8_t)v[3], (int16_t)v[4], (int16_t)v[5], (int16_t)v[6], (uint16_t)v[7], (uint16_t)v[8]};
         } else if (op == "e") {
             const auto f = tabs();
@@ -208,7 +209,7 @@ struct Spec {
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&
                      !memcmp(back.sounds[l].colour, kit.sounds[l].colour, sizeof kit.sounds[l].colour) && !memcmp(back.sounds[l].movers, kit.sounds[l].movers, sizeof kit.sounds[l].movers) &&
                      !memcmp(&back.sounds[l].slots, &kit.sounds[l].slots, sizeof kit.sounds[l].slots) && back.sounds[l].trim == kit.sounds[l].trim;
-            ok = ok && !memcmp(&back.fx, &kit.fx, sizeof kit.fx) && back.group == kit.group;
+            ok = ok && !memcmp(&back.fx, &kit.fx, sizeof kit.fx) && !memcmp(back.mixMovers, kit.mixMovers, sizeof kit.mixMovers) && back.group == kit.group;
             std::ofstream o(path, std::ios::binary);
             if (ok) o.write((const char*)f.b.data(), (std::streamsize)f.b.size());
             ok = ok && (bool)o;

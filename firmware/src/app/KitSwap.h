@@ -71,12 +71,12 @@ DBOY_COLD inline void laneSoundGoes(Transport& tp, int lane) {
 // The kit part of the project: what a song's kit replaces, and what waits at home.
 DBOY_COLD inline void putKitHome(Project& pj, const Kit& k) {   // (all ten, as they were: a lane that had none has none)
     for (int l = 0; l < cap::kLanes; ++l) putKitSound(pj.sounds[l], k.sounds[l]);
-    pj.fx = k.fx;
+    copyMix(pj, k);
     pj.kit = k.kit;
 }
 DBOY_COLD inline void takeKitPart(const Project& pj, Kit& k) {
     memcpy(k.sounds, pj.sounds, sizeof k.sounds);
-    k.fx = pj.fx;
+    copyMix(k, pj);
     k.kit = pj.kit;
 }
 // The staged kit is slot kit `kit` and becomes the song's. The player's own goes to its place if it is what sounds.
