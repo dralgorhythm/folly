@@ -187,6 +187,7 @@ int main() {
     float worst = 0;
     int phraseLanes = 0;
     bool dealt[kDeckCards] = {};   // by a card's place in the deck: some Starter deals it
+    int owns = 0;   // Starters with a chord that has a length, push, stack or bass of its own
     for (const StarterDef& s : kStarters) {
         const char* name = deckCard(s.card)->name;
         makeNewProject(pj);
@@ -201,6 +202,8 @@ int main() {
         CHECK(pj.key == s.key && pj.scale == s.scale, "%s: a song started from it is in its key and scale (H06)", name);
         CHECK(g.prog.length == s.chords.n && g.prog.rate == s.chords.rate && memcmp(g.prog.slots, s.chords.prog, sizeof(ChordSlot) * s.chords.n) == 0,
               "%s: the Ground carries its progression", name);
+        for (int i = 0; i < s.chords.n; ++i)
+            CHECK(memcmp(&g.prog.own[i], s.chords.own ? &kStarterOwns[s.chords.own + i] : &kStarterOwns[0], sizeof(ChordOwn)) == 0, "%s: chord %d carries what is its own", name, i + 1);
         const FactoryKitDef* kit = factoryKit(s.kit);
         CHECK(kit && (s.nLanes <= kit->nStarter || s.cardKit), "%s: its kit %d exists and has a sound for every lane it plays, or the card's has", name, s.kit);
         if (!kit) continue;
@@ -306,7 +309,8 @@ int main() {
 
         // it changes as it goes on (D10); one with no world is a plain loop to build on
         if (s.worlds[0].type != core::kNoUnit) {
-            const int pass = s.chords.n * s.chords.rate;
+            const int pass = progSteps(pj.grounds[0].prog) / cap::kStepsPerBar;
+            CHECK(progSteps(pj.grounds[0].prog) % cap::kStepsPerBar == 0, "%s: its chords come round on a bar line", name);
             const float same = repeats(play(pj, s.bpm, kNoCard, pass * kPasses), s.bpm, pass);
             CHECK(same <= kSame, "%s: %.0f%% of a %d-bar pass comes back unchanged", name, same * 100, pass);
             printf("%-16s repeats %.0f%% of each %d bars\n", name, same * 100, pass);
@@ -347,6 +351,24 @@ int main() {
             pj = before;
         }
 
+        // chords of their own (#1923): each thing a chord was given is heard, not only stored. The same bars with that one thing taken away play
+        // other pitches, or the same ones at other moments
+        for (int i = 0; s.chords.own && i < s.chords.n; ++i) {
+            const ChordOwn& o = kStarterOwns[s.chords.own + i];
+            before = pj;
+            const auto differs = [&](const char* what) {
+                const Sink plain = play(pj, s.bpm);
+                CHECK(plain.pitches != sink.pitches || plain.frames != sink.frames, "%s: chord %d's own %s is heard", name, i + 1, what);
+                pj = before;
+            };
+            ChordOwn& own = pj.grounds[0].prog.own[i];
+            if (o.beats) { own.beats = 0; differs("BARS"); }
+            if (o.push) { own.push = 0; differs("PUSH"); }
+            if (o.stack) { own.stack = 0; differs("STACK"); }
+            if (o.bass) { own.bass = 0; differs("BASS"); }
+        }
+        owns += s.chords.own != 0;
+
         // design 16 E7: the kit playing its Starter fits the voice budget
         const float cost = voiceTotal(pj);
         worst = cost > worst ? cost : worst;
@@ -355,6 +377,7 @@ int main() {
     }
     int reached = 0;
     for (int i = 0; i < kDeckCards; ++i) reached += dealt[i];
+    CHECK(owns >= 1, "a Starter shows chords of their own: %d do", owns);
     printf("starters: their hands reach %d of the deck's %d Dares and Moves\n", reached, kDeckCards - kStarterCount);
     CHECK(phraseLanes > 0, "some Starter names a phrase");
     printf("starters: worst kit %.2f of %d voice units\n", worst, kVoiceBudget);

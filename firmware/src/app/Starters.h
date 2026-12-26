@@ -47,6 +47,7 @@ struct StarterWorld {
 struct StarterChords {
     ChordSlot prog[cap::kPhraseChords];
     uint8_t n, rate, stack, spread, wander;
+    uint8_t own;   // where its chords' own lengths, pushes, stacks and bass notes begin in kStarterOwns, `n` of them; 0: every chord as the Ground has it
 };
 
 // A Starter's next part: the Ground after its first, with the same kit, key and worlds. Its chords and energy, and the lanes that play
