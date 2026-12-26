@@ -44,7 +44,7 @@ void StepMode::fix() {
 void StepMode::touch(const Bind& bd) {
     const bool edits = bd.id == B::Table ? (bindDesc(bd.bd).flags & BF_STEP_EDIT) != 0   // a field knob that edits the step says so in its row
                                          : bd.id == B::StepSample || bd.id == StepSlice || (bd.id >= StepNudge && bd.id <= StepPlays);
-    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) flipStep(p_.project(), p_.pattern(), p_.ps.sel, p_.ps.cursor);   // a turn on an empty step is heard: the note drawn there goes on
+    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) p_.flip(p_.ps.cursor);   // a turn on an empty step is heard: the note drawn there goes on
 }
 bool StepMode::isDown(int idx) const {
     for (const Down& d : down_) if (d.on && d.idx == idx) return true;
@@ -254,7 +254,7 @@ void StepMode::longer(int dir) {
 
 // Whether a step sounds, over a rhythm or not
 void StepMode::put(int idx, bool on) {
-    if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) flipStep(p_.project(), p_.pattern(), p_.ps.sel, idx);
+    if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) p_.flip(idx);
 }
 
 void StepMode::wipe(int idx) {
@@ -286,7 +286,7 @@ bool StepMode::verb(Key k) {
         const bool on = stepPlays(p_.pattern(), sel, i, false);
         if (k == Key::Clear && !on) return;
         ++did;
-        if (k == Key::Ok) { flipStep(p_.project(), p_.pattern(), sel, i); return; }
+        if (k == Key::Ok) { p_.flip(i); return; }
         wipe(i);
         if (k != Key::Paste) return;
         const AudioHold hold(p_.engine());

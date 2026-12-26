@@ -344,7 +344,7 @@
     X(LaneOut, "LANE # OUT")                                \
     X(LaneStays, "LANE # STAYS")                            \
     X(StepsUnder, "KEPT, ITS WORLD PLAYS")         \
-    X(HitsSometimes, "# HITS PLAY SOMETIMES")      \
+    X(HitsSometimes, "NOT ALWAYS HEARD: #")        \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
     X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
     X(LanesKeepTiming, "LANES KEEP THEIR TIMING")           \
@@ -391,7 +391,7 @@
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(PrintAfterTheBar, "NOT HEARD YET: PRINT AFTER THE BAR LINE") \
     X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
-    X(NotOnSteps, "LANE # PLAYS @: PATTERN TO YOUR STEPS") \
+    X(NotOnSteps, "LANE # PLAYS @: " GLYPH_STEP " HAS ITS PATTERN") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
     X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \

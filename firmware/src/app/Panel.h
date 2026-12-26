@@ -176,6 +176,7 @@ class Panel {
     void say(Toast t, const char* name, int a = 0) { say(ToastMsg{t, a, 0, name}); }
     Toast cardOr(Toast otherwise) { const Toast why = card_.cardProblem(); return why != kNoToast ? why : otherwise; }   // what is wrong with the card, if anything is
     Toast cardFailure();   // why a card write failed
+    void flip(int i);   // step `i` of the lane on show, on or off by hand
     void dirty() { ++rev_; }
     // The place on show is another one now: it is uncovered from the right (`way` 1) or from the left (-1)
     void uncovers(int way) { uncoverWay_ = (int8_t)way; uncoverAt_ = clock_.nowMs(); uncovered_ = 0.0f; ++uncoverId_; dirty(); }

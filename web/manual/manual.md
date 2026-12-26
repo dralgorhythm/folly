@@ -177,7 +177,7 @@ A lantern drawn faint is left out right now, by its {{knob:STEPS HELD/ENERGY}} o
 While the song plays, the house goes along with it. The first step you touch stops the house where it is; the music plays on. {{key:SHIFT}} with {{key:STEPS}} goes back to the music.
 
 ### One step, or a few
-**Hold** a step, and the knobs are that step's. Let go and they stay with it, so one hand is enough. Press {{key:STEPS}}, or tap a step, and they are the lane's again. {{key:SHIFT}} with {{key:FACE BACK}} or {{key:FACE ON}} takes the next step along.
+**Hold** a step, and the knobs are that step's. Let go and they stay with it, so one hand is enough. Press {{key:STEPS}} and they are the lane's again. {{key:SHIFT}} with {{key:FACE BACK}} or {{key:FACE ON}} takes the next step along.
 
 {{screen:STEPS HELD|With a step held}}
 
