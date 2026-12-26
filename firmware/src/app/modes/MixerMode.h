@@ -24,6 +24,7 @@ class MixerMode final : public ModeController {
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
     bool key(Key k) override;
+    void turnOver(bool on) { pages_.turnOver(on); }
 
     const MixPages& pages() const { return pages_; }
     void level(bool on) { pages_.level(on); }   // (app/KeyFeel.h)
@@ -32,7 +33,7 @@ class MixerMode final : public ModeController {
     void step(int way) { pages_.step(way); }
     TheatreKnobs* theatre() { return pages_.beside() ? nullptr : &theatre_; }   // null: another page is on show
     const TheatreKnobs* theatre() const { return pages_.beside() ? nullptr : &theatre_; }
-    bool laneKnob(int i) const { return pages_.beside() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(i); }   // the lane's own: held lanes turn it together
+    bool laneKnob(int i) const { return pages_.over() ? pages_.page() == MixPages::Eq : pages_.beside() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(i); }   // the lane's own: held lanes turn it together
     int sub() const { return 0; }   // (one view; the web state still reads it until X07)
 
    private:

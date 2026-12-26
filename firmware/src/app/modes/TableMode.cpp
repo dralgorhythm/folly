@@ -14,6 +14,8 @@ void TableMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eigh
     FxMode::bindBand(b);   // (as on HOME)
     setBind(b, 4, HandCard);
     setBind(b, 5, BD::Swing);
+    setBind(b, 6, BD::TempRelease);   // how a held TEMP lets go, and on which line (design L12)
+    setBind(b, 7, BD::TempLand);
 }
 
 static_assert(kDeckCards <= 255, "TableMode::kList has room for the deck");   // count-ok: the bound kList names

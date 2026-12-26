@@ -31,6 +31,7 @@ struct KeyHolds {
     LaneHead worldHad[cap::kLanes];      // ... and how each lane was before
     uint32_t borrowAt = 0, groundAt = 0;
     int lent = 0;                        // the page it opened (Ui::spotShown)
+    int front = -1;                      // the sound page the knob key turned over: what lies behind it is on show; -1: none
     int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
     int8_t spent = -1;                   // the knob that was turning when a borrowed page went
     uint32_t spentAt = 0, verbAt = 0;

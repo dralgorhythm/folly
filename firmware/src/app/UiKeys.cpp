@@ -8,7 +8,7 @@ namespace app {
 // The page on show has a level above its knobs: which effect, which World
 bool Ui::levelAbove() const {
     if (onChords()) return true;   // (the jetty: the key, the scale and what the whole Ground has)
-    return !(ps.lockOn && ps.mode != Mode::World) && (ps.mode == Mode::World || ps.mode == Mode::Fx || (ps.mode == Mode::Mixer && mixPages().beside() && mixPages().models()));
+    return !(ps.lockOn && ps.mode != Mode::World) && (ps.mode == Mode::World || ps.mode == Mode::Fx || (ps.mode == Mode::Mixer && mixPages().level()));
 }
 bool Ui::levelOpen() const { return ps.mode == Mode::Info ? harmonyMode_.upper() : ps.mode == Mode::World ? worldMode_.choosing() : ps.mode == Mode::Fx ? slotPages_.choosing() : mixPages().choosing(); }
 void Ui::openLevel(bool on) {
@@ -20,6 +20,33 @@ void Ui::openLevel(bool on) {
 }
 int Ui::levelPage() const { return (int)ps.mode << 8 | spot().face; }
 
+// ---- the knobs behind the knobs: while the knob key is held each of them shows the one that lies behind it, and lets it go again. HOME and MOVERS bind
+// theirs themselves (modes/); a sound page takes those of the page behind it, and MIX's EQ everything's.
+// Only the knobs change: the scene stays (Ui::page), and shows what a turn does to it.
+bool Ui::layered() const { return holds_.front >= 0 || ps.mode == Mode::Play || (ps.mode == Mode::Movers && moversMode_.face() == MoversMode::ALL); }
+void Ui::turnOver() {
+    if (holds_.front >= 0) return;
+    if (ps.mode == Mode::Sound) {
+        const int to = behindOf(place(), sound().engine, ps.page);
+        if (to < 0) return;
+        holds_.front = ps.page;
+        ps.page = to;
+    } else if (ps.mode == Mode::Mixer && mixPages().behind()) {
+        holds_.front = mixPages().page();
+        mixerMode_.turnOver(true);
+    } else return;
+    holds_.page = levelPage();
+    dirty();
+}
+void Ui::turnBack() {
+    const int to = holds_.front;
+    if (to < 0) return;
+    holds_.front = -1;
+    if (ps.mode == Mode::Sound) ps.page = to;
+    else mixerMode_.turnOver(false);
+    dirty();
+}
+
 // The knob key down: the level above is there at once, and nobody waits to see whether it was a tap.
 void Ui::knobKeyDown() {
     ps.knobKey = true;
@@ -28,6 +55,7 @@ void Ui::knobKeyDown() {
     holds_.opened = levelAbove() && !levelOpen();
     holds_.page = levelPage();
     if (holds_.opened) openLevel(true);
+    turnOver();
     if (ps.shift && !levelAbove()) say(Toast::HoldAndTurn);
     layers();
     dirty();
@@ -40,9 +68,10 @@ void Ui::knobKeyUp() {
     if (turnEnc_ >= 0 && !levelAbove() && clock_.nowMs() - turnAt_ < feel::kSpentMs) {   // what is left of the turn was not meant for the knob it stood in for
         Bind all[8];   // count-ok: the eight knobs
         bindings(all);
-        if (standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
+        if (layered() || standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
     }
     ps.knobKey = false;
+    turnBack();
     if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
@@ -90,10 +119,8 @@ void Ui::groundKey(int i) {
     else selectPattern(i);
 }
 
-// The two knobs that are there only while the knob key is held: SWING in TEMPO's place on HOME, ROTATE in FILL's on STEPS. One click, one step.
-bool Ui::standsIn(const Bind& b) const {
-    return ps.knobKey && ((ps.mode == Mode::Play && b.id == B::Table && b.bd == BD::Swing) || (ps.mode == Mode::Step && b.id == SourceMode::Rotate));
-}
+// The one knob of a page without a second eight that is there only while the knob key is held: ROTATE in FILL's place on STEPS. One click, one step.
+bool Ui::standsIn(const Bind& b) const { return ps.knobKey && ps.mode == Mode::Step && b.id == SourceMode::Rotate; }
 
 // How many values a knob has: 0, one a click whatever the hand does; kGlide, it has no stops
 float Ui::valuesOf(int enc) const {
@@ -169,7 +196,7 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
+    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -177,6 +204,7 @@ Ui::Spot Ui::spot() const {
 void Ui::goTo(const Spot& s) {
     const Mode m = s.mode == Mode::Save || s.mode == Mode::Record || s.mode == Mode::Browse ? Mode::Play : s.mode;   // (what was half done there is over)
     soundMode_.endEdit();
+    turnBack();
     if (m == Mode::Fx) slotPages_.entered();
     if (m == Mode::World) worldMode_.entered();
     if (m == Mode::Song) setDeckFace(s.face);
@@ -423,7 +451,7 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
 // ---- a knob with one name keeps one place (the pages' own order is turned round here; row by row: which of the page's knobs stands in each place)
 const uint8_t* Ui::knobOrder() const {
     struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
-    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
+    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}};
     const Row* r = nullptr;
     const Place p = place();
     if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
