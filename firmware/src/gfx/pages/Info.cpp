@@ -140,7 +140,7 @@ static void drawLantern(Canvas& cv, const Backdrop* cast, int x, int y, bool sli
     const int x0 = art::snap(x) - f.w / 2 * kA, y0 = art::snap(y) - 8 * kA;
     if (lit) art::disc(cv, x, y, 27, kWarm, 40);
     if (cast) cv.figure(x0, y0, f.w, f.h, *cast, f.x, f.y, body, mix(kWhite, body, 102));
-    else { cv.fill(x0, y0 + 4 * kA, f.w * kA, 8 * kA, kNightInk); cv.fill(x0 + kA, y0 + 5 * kA, (f.w - 2) * kA, 6 * kA, body); }
+    else { cv.fill(x0, y0 + 4 * kA, f.w * kA, 9 * kA, kNightInk); cv.fill(x0 + kA, y0 + 5 * kA, (f.w - 2) * kA, 7 * kA, body); }   // (no picture on the card: a plain lantern, a row taller so a numeral has room)
     if (stripe) cv.fill(x0 + kA, y0 + 7 * kA, (f.w - 2) * kA, 2 * kA, mix(kNightInk, body, 158));   // borrowed from the other mode
     if (lit) cv.fill(x0 + (f.w - 3) / 2 * kA, y0 + 6 * kA, 3 * kA, 3 * kA, mix(kWhite, kWarm, 166));
 }
@@ -158,7 +158,7 @@ static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t 
     const Boat& b = boatOf(xb - xa);
     if (cast) xb += kLean * kA;   // (its bow's point leans out over the water between it and the next)
     const int w = xb - xa;
-    if (!cast) { cv.fill(xa, kHullY, w, kHullH, body, 255, 6); return; }
+    if (!cast) { cv.fill(xa, kHullY + kA, w, kHullH - kA, body, 255, 6); return; }   // (no picture on the card: a plain hull, clear of the bar's number)
     const uint32_t shade = mix(body, 0, 128);
     const int top = kHullY - 3 * kA, x0 = xa + b.stern.w * kA, x1 = xb - b.bow.w * kA, mid = x1 - x0;
     cv.fill(xa + 2 * kA, kHullY + kHullH, (w - 5 * kA > kA ? w - 5 * kA : kA), kA, 0x0a0c26);   // itself in the water: dark under its keel, then broken

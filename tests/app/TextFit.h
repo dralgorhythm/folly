@@ -32,6 +32,17 @@ struct TextFit {
         return f.found;
     }
 
+    static int above(const Canvas& cv) {   // how many texts start above the clip they are drawn in: a line the page wrote and the glass never shows
+        int n = 0, top = 0;
+        for (size_t pos = 0; pos < cv.len_;) {
+            const Canvas::Cmd& c = *reinterpret_cast<const Canvas::Cmd*>(cv.arena_ + pos);
+            pos += c.size;
+            if (c.op == Canvas::Op::Clip) top = c.y;
+            else if (c.op == Canvas::Op::Text) n += c.y < top;
+        }
+        return n;
+    }
+
     using Op = Canvas::Op;
     using Cmd = Canvas::Cmd;
 
