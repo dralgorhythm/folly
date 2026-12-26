@@ -25,7 +25,7 @@ Using a different card? It must be formatted FAT32, so 32 GB or smaller is simpl
 
 WHAT IS IN THIS PACKAGE
 
-- Drumboy_Pro_Fw_Folly_@FILE@.bin   the firmware
+- Drumboy_Pro_Fw_Folly_@FILE@.bin            the firmware
 - FOLLY                                   a folder with the presets, wavetables, kits, phrases, pictures and samples
 - INSTALL.txt                             this text
 - LICENSES.txt                            the disclaimer and the licences
