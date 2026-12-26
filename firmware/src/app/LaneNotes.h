@@ -39,6 +39,9 @@ class LaneNotes {
     int led_[kMaxChordNotes] = {}, nLed_ = 0, ledBar_ = kNoBar, ledStart_ = kNoBar, ledNotch_ = 0;
 };
 
+// A single note's pitch through a lane's lens (lens::pitch on a synth lane), for the pages: the one copy of that reading outside the step player
+int lensPitch(const lens::Lane& l, lens::Spelt sp, int root, int key, const lens::Chord* c);
+
 // Where a picture puts a step's notes, MIDI, lowest first (a synth lane): the ones it plays. On a lane that reads the chords (FOLLOWS CHORD, TO
 // CHORD), the ones it plays in the Ground's first chord, whichever sounds: the line keeps its shape and stands still while the chords move under it.
 int drawnNotes(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, int inv, int spread, int* out);

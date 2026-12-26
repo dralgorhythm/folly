@@ -794,6 +794,14 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, 
 
 // A chord step's first note gets NoteStart::toRoot (before STRAY and the tonic: they move the root with it), and a sound that is a chord takes the
 // step's own (app/ChordSound.h takesChord), as one more of the step's `ns` sound locks. Returns how many there are.
+// A chord on a lane that follows the key: its root goes where its single note goes, and it is stacked from there (lens::stackedOn). The position
+// Harmony::stepNotes stacks it on (BASE is stepNotes' to add), and under it, in kAboveBits, the semitones every note of it is moved by: one
+// number, so the step's plain path keeps `above` in a register.
+DBOY_COLD __attribute__((noinline)) int Sequencer::keyChord(int li, const LaneHead& lane, int note, uint8_t marks, core::Tick t) {
+    const lens::Stacked on = lens::stackedOn(harm_.moved(li, lane, Follow::Key, note, marks, t), pj_.scale);
+    return (on.degree - lane.base) * (1 << kAboveBits) + on.above;
+}
+
 DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, int li, Follow f, bool scale, int notch, int above, core::Tick t, const int* notes, int n, Lock* sl, int ns) {
     const bool smp = laneSampler(li);
     const auto heard = [&](int k) { return scale ? scaled(notes[k]) : notes[k]; };
@@ -974,10 +982,10 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     if (__builtin_expect(!there && st.chord <= 0 && f == Follow::Free, 1)) notes[0] = (smp ? 0 : lane.root) + st.note;   // its pitch (a sampler: semitones). IN KEY and TO CHORD fit it as it is sent, below
     else if (!there && st.chord <= 0 && !(f == Follow::Chord && lane.arp.mode)) notes[0] = laneTonic(lane.root, pj_.key) + harm_.heard(li, lane, lens, st.note, marks, core::tickAt(line));   // a lane that follows: its pitch through the lens
     else {   // counted in positions: a phrase's step, a chord step, a chord lane's arpeggio (the whole chord)
-        if (!there && f == Follow::Key) {   // a chord on a lane that follows the key: its root goes where its single note goes, and it is stacked from there (lens::stackedOn)
-            const lens::Stacked on = lens::stackedOn(harm_.moved(li, lane, lens, st.note, marks, core::tickAt(line)), pj_.scale);
-            notch = on.degree - lane.base;
-            above = on.above;
+        if (!there && f == Follow::Key) {
+            const int on = keyChord(li, lane, st.note, marks, core::tickAt(line));
+            notch = on >> kAboveBits;   // (an arithmetic shift: a position below 0 stays below)
+            above = on & ((1 << kAboveBits) - 1);
         } else if (!there) notch = lens::notchOf(st.note, marks, f, laneHome(lane));
         if (f != Follow::Free) {   // KEY, CHORD: in key already, never fitted
             nn = harm_.stepNotes(li, lane, f, notch, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);

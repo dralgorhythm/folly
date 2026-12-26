@@ -128,17 +128,15 @@ struct LaneNote {
     uint8_t home;
 };
 inline LaneNote ownNote(const Ground& g, int lane, const StepCore& s) { return {{(int8_t)stepNote(s), stepMarks(s)}, g.lanes[lane].home}; }
-// A position that was heard (a World's hit, a Phrase's step): counted where the lane stands now, as Sequencer::play counts one
-inline LaneNote heardNote(const Project& pj, const Ground& g, int lane, int notch) {
-    const uint8_t home = homeNow(pj, g, lane);
+// A position with no step behind it. `own`: one a knob shows or is about to write, counted from the lane's home, as setStepNotch writes one (a
+// lane with no note yet: from where it stands, which that first note makes its home). Else one that was heard (a World's hit, a Phrase's
+// step): counted where the lane stands now, as Sequencer::play counts one.
+__attribute__((noinline)) inline LaneNote positionNote(const Project& pj, const Ground& g, int lane, int notch, bool own) {   // (one copy: the pages call it from a few places)
+    const uint8_t home = own && laneHasNotes(g, lane) ? g.lanes[lane].home : homeNow(pj, g, lane);
     return {lens::atNotch(notch, gridOf(lensOf(pj, g.lanes[lane], lane)), home, tagAt(g, 0)), home};
 }
-// A position a knob shows or is about to write: counted from the lane's home, as setStepNotch writes one (a lane with no note yet: from where it
-// stands, which that first note makes its home)
-inline LaneNote knobNote(const Project& pj, const Ground& g, int lane, int notch) {
-    const uint8_t home = laneHasNotes(g, lane) ? g.lanes[lane].home : homeNow(pj, g, lane);
-    return {lens::atNotch(notch, gridOf(lensOf(pj, g.lanes[lane], lane)), home, tagAt(g, 0)), home};
-}
+inline LaneNote heardNote(const Project& pj, const Ground& g, int lane, int notch) { return positionNote(pj, g, lane, notch, false); }
+inline LaneNote knobNote(const Project& pj, const Ground& g, int lane, int notch) { return positionNote(pj, g, lane, notch, true); }
 
 }  // namespace app
 

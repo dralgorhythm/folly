@@ -156,8 +156,10 @@ inline Source source(uint8_t marks, int hs) {
 
 // What a note is to a chord: its tone `k`, counted through the octaves of a chord of `tri` tones, `steps` of the scale above that, `above`
 // semitones above those
+// (jobOf and plays are always inlined: every file that reads a note makes its own copy of these functions and the link keeps one, so left to
+// the compiler the step player may get a copy that calls where its own would not, and the image comes out 700 B larger: seq.step.fill.chord.)
 struct Job { int k, tri, steps, above; };
-inline Job jobOf(int y, int root, const int* iv, int tri, int scale) {
+__attribute__((always_inline)) inline Job jobOf(int y, int root, const int* iv, int tri, int scale) {
     const int x = y - root, oct = floorDiv(x, 12), in = x - 12 * oct;
     int k = 0;
     for (int i = 1; i < tri; ++i) if (iv[i] <= in && iv[i] > iv[k]) k = i;
@@ -213,14 +215,17 @@ struct Lane {
 
 // The lane's resting position, which a step no hand wrote plays: the degree BASE names of the scale now, or that tone of the chord now (a bass:
 // its BASS note). Where the lane's notes were written is no part of it, so a lane that has none yet rests in the right place too.
-inline int rests(const Lane& l, const Chord* c) {
+// (Written out, not doJob with an empty job, and never inlined: either way the compiler takes plays or doJob out of line, and every
+// chord-following note pays the calls: seq.step.fill.chord.)
+__attribute__((noinline)) inline int rests(const Lane& l, const Chord* c) {
     if (l.lens == Follow::Key) return degreeNote(0, l.scale, l.base);
-    return c ? doJob(Job{0, c->tri, 0, 0}, l.base, c->root, c->bass, c->iv, c->tri, l.scale, l.bass) : 0;
+    if (!c) return 0;
+    return l.bass && c->bass != c->root && mod(l.base, c->tri) == 0 ? c->bass + 12 * floorDiv(l.base, c->tri) : c->root + chordTone(c->iv, c->tri, l.base);   // count-ok: an octave
 }
 
 // What a stored note plays on a lane that follows (FOLLOWS KEY, FOLLOWS CHORD), in semitones above the lane's tonic now (laneTonic of its ROOT
 // and the KEY; a sampler lane: its own). `c` may be null on FOLLOWS KEY.
-inline int plays(int note, uint8_t marks, const Lane& l, const Chord* c) {
+__attribute__((always_inline)) inline int plays(int note, uint8_t marks, const Lane& l, const Chord* c) {
     const int y = note + homeOver(l.home), hs = homeScale(l.home);
     if (marks & kKept) return y;
     if (!tagged(marks)) return rests(l, c);

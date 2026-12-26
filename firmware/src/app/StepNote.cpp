@@ -8,6 +8,12 @@ namespace app {
 
 static Follow followOf(const Project& pj, const Ground& g, int lane) { return Harmony::followOf(g.lanes[lane], pj.sounds[lane].role); }
 
+int stepPitch(const Project& pj, const Ground& g, int lane, const LaneNote& n) {
+    const lens::Lane l = lensFor(pj, g, lane, n);
+    if (l.lens == Follow::Chord || (l.lens == Follow::ToChord && !(n.sp.marks & lens::kKept))) return -1;
+    return clampi(lensPitch(l, n.sp, g.lanes[lane].root, pj.key, nullptr), 0, 127);
+}
+
 void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c) {
     const LaneNote n = knobNote(pj, g, lane, note);
     const bool smp = pj.sounds[lane].engine == core::unit::Sampler, degree = stepDegree(pj, g, lane, n, c.value);

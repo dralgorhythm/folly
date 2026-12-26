@@ -48,6 +48,8 @@ void LaneNotes::chordOf(int step) {
     bass_ = o.bass == kBassHold ? bassBy(root_, bassOf(spot.slot, pj_.scale)) : o.bass ? bassBy(root_, root_ + iv_[o.bass < notes ? o.bass : notes - 1]) : root_;
 }
 
+__attribute__((noinline)) int lensPitch(const lens::Lane& l, lens::Spelt sp, int root, int key, const lens::Chord* c) { return lens::pitch(sp.note, sp.marks, l, root, key, false, c); }
+
 int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, int inv, int spread, int* out) {
     const Follow f = gridOf(l.lens);
     const int tonic = laneTonic(ln_.root, pj_.key);
@@ -56,13 +58,13 @@ int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, 
     const lens::Chord c{root_, bass_, iv_, tri_, tag_, n_ ? n_ : stackNotes(g_.prog.stack)};
     int tones[kMaxChordNotes];
     if (!chord) {   // a single note: its pitch through the lens
-        out[0] = lens::pitch(sp.note, sp.marks, l, ln_.root, pj_.key, false, reads ? &c : nullptr);
+        out[0] = lensPitch(l, sp, ln_.root, pj_.key, reads ? &c : nullptr);
         return 1;
     }
     if (f == Follow::Free) {   // a lane of its own notes: the chord from the note as written, each of its notes fitted as it is sent
         const int n = chordNotes(ln_.root + sp.note, chord, inv, spread, out);
         for (int k = 0; k < n && !(sp.marks & lens::kKept); ++k)
-            out[k] = l.lens == Follow::InKey ? scaleNote(out[k], pj_.key, pj_.scale) : l.lens == Follow::ToChord ? pj_.key + lens::toChord(out[k] - pj_.key, c) : out[k];
+            out[k] = l.lens == Follow::InKey ? pj_.key + lens::pulled(out[k] - pj_.key, pj_.scale) : l.lens == Follow::ToChord ? pj_.key + lens::toChord(out[k] - pj_.key, c) : out[k];
         return n;
     }
     if (f == Follow::Chord) {

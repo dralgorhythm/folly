@@ -323,6 +323,8 @@ class Sequencer {
     // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
     int smpTonic(int li) const { return laneTonic(laneRoot(li), pj_.key); }
     void toTonic(int li, int* notes, int n) const;   // (out of line: the step block pays one flag test)
+    static constexpr int kAboveBits = 4;   // count-ok: what a chord has above its degree is under an octave
+    int keyChord(int li, const LaneHead& lane, int note, uint8_t marks, core::Tick t);
     int chordStep(NoteStart& first, int li, Follow f, bool scale, int notch, int above, core::Tick t, const int* notes, int n, Lock* sl, int ns);   // `above`: what a KEY lane's chord has over its degree (lens::stackedOn)
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).

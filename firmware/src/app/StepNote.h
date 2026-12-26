@@ -22,11 +22,7 @@ inline lens::Lane lensFor(const Project& pj, const Ground& g, int lane, const La
     return l;
 }
 // The MIDI note the step plays, or -1 on a lane whose note is the chord's to say (FOLLOWS CHORD, and TO CHORD unless the note is kept).
-inline int stepPitch(const Project& pj, const Ground& g, int lane, const LaneNote& n) {
-    const lens::Lane l = lensFor(pj, g, lane, n);
-    if (l.lens == Follow::Chord || (l.lens == Follow::ToChord && !(n.sp.marks & lens::kKept))) return -1;
-    return clampi(lens::pitch(n.sp.note, n.sp.marks, l, g.lanes[lane].root, pj.key, false, nullptr), 0, 127);
-}
+int stepPitch(const Project& pj, const Ground& g, int lane, const LaneNote& n);
 
 // On an IN KEY lane: the next note of the scale up or down (dir 1 or -1) that is not the one playing now, or `note` at the end of its range: a note outside the
 // scale plays as its neighbour, so going to that neighbour would change nothing you can hear. (OWN NOTES plays every semitone: its knob steps by one.)
