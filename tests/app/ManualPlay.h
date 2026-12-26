@@ -1434,8 +1434,17 @@ void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
     r.at("The second page of {{key:INFO}}");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.ui->infoRow() == 0, "the song's row"); r.press("LANE DOWN"); r.is(r.ui->infoRow() == 1 && r.knob("MIDI CH"), "a lane's");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.ui->infoRow() == 0, "the song's row"); r.press("LANE DOWN"); r.is(r.ui->infoRow() == 1 && r.knob("MIDI CH"), "a lane's"); r.press("LANE UP");
     r.press("HOME");
+    const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
+    r.at("{{key:PLAY}} then waits for the other machine");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(has(r.turn("CLOCK", 2), "SYNC"), "CLOCK follows pulses"); r.tp.clockExt = 1;   // (as Instrument does)
+    r.press("PLAY"); r.wait(5000); r.is(waits() == "SYNC", "it waits, and goes on saying so");
+    r.at("When it stops and starts again");
+    r.press("STOP"); r.is(waits().empty(), "stopped"); r.press("PLAY"); r.is(waits() == "SYNC", "PLAY first");
+    r.at("turn {{knob:INFO/CLOCK}} to `INT` and Folly plays on alone");
+    r.is(has(r.turn("CLOCK", -2), "INT"), "its own clock"); r.tp.clockExt = 0; r.bars(1); r.is(waits().empty() && r.tp.playing, "it plays on");
+    r.press("STOP"); r.press("HOME");
     r.at("the chord starts on the next bar line");
     r.press("PLAY"); r.bars(1);
     r.hold("INFO"); r.is(r.ui->harmonyHeld(), "held, any keyboard sets the chord"); r.letGo("INFO"); r.press("STOP"); r.press("HOME");
@@ -1459,6 +1468,16 @@ void readMidi() {
     r.ui->midiControl({midi::Ctl::Morph, 0, 0, 0}); r.ui->midiKnobs(); r.wait(300); r.is(filter() == home, "up, and home again");
     r.at("To use another pedal");
     r.hold("INFO"); r.press("TEMP"); cc(4, 60); r.letGo("INFO"); r.is(has(toast(r), "4"), "CC 4 it is");
+}
+
+void readTrouble() {
+    Reader r("trouble");
+    r.at("nothing sounds, Folly is waiting");
+    r.pj->clock = 1; r.tp.clockExt = 1;
+    r.press("PLAY"); r.wait(5000);
+    UiFrameState f;
+    r.ui->tick(); r.ui->frame(f); r.is(f.tp.waitsFor && has(f.tp.waitsFor, "MIDI"), "the screen says what it waits for");
+    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(has(r.turn("CLOCK", -1), "INT"), "and CLOCK is where the line says");
 }
 
 void readCard() {
@@ -1499,7 +1518,7 @@ void playTheManual() {
     readHome(); readStep(); readSource(); readWorlds(); readEnergy(); readHarmony();
     readSounds(); readEngines(); readPrism(); readSampler(); readRecording(); readColour(); readMovers();
     readMix(); readFx(); readPerform();
-    readProjects(); readSong(); readExport(); readShow(); readShore(); readFinds(); readMidi(); readCard(); readCards();
+    readProjects(); readSong(); readExport(); readShow(); readShore(); readFinds(); readMidi(); readCard(); readTrouble(); readCards();
     for (const ManualChapter& c : manual()) ok(c.played || c.lines.empty() || c.id == "what", "the manual's chapter " + c.id + " names keys or knobs, and nothing plays it");   // (`what` shows how a key is written)
     everyGestureIsTold();
 }

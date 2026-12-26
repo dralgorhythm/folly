@@ -67,6 +67,7 @@
     /* the transport, patterns and lanes */                 \
     X(WaitingMidiClock, "WAITING FOR MIDI CLOCK")           \
     X(WaitingSync, "WAITING FOR SYNC")                      \
+    X(ClockNow, "CLOCK IS NOW @")                           \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(PatternNext, "GROUND # AFTER #")                        \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \

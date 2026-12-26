@@ -5798,7 +5798,49 @@ static void testGlobalAndMod() {
     r.pj->clock = 1;
     r.key(Key::Play);
     ok(has(r.toast(), "WAITING FOR MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
-    r.key(Key::Stop);
+    {   // ... and goes on saying it for as long as nothing comes
+        const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
+        r.sv.now += 60000;
+        ok(waits() == "MIDI" && r.toast().empty(), "a minute later the transport still says what it waits for: " + waits());
+        for (int s = 0; s < 8; ++s) {   // steps at the slowest tempo there is
+            r.tp.gstep = s; r.tp.shownStep = (int16_t)s;
+            ok(waits().empty(), "the clock came: it plays");
+            r.sv.now += 375;
+        }
+        ok(waits().empty(), "nor between two of the slowest steps");
+        r.sv.now += 2000;
+        ok(waits() == "MIDI", "the clock stands still: it waits again");
+        r.tp.gstep = 8; r.tp.shownStep = 8;
+        ok(waits().empty(), "and plays on");
+        r.sv.now += 2000;
+        ok(waits() == "MIDI", "it stands still once more");
+        r.tp.gstep = 0; r.tp.playGen = r.tp.playGen + 1;   // (Instrument::fromTheTop: a new run, the same step shown)
+        ok(waits().empty(), "and begins again on the step it stopped on");
+        r.key(Key::Stop);
+        ok(waits().empty(), "stopped, it waits for nobody");
+    }
+    {   // a song loaded while stopped brings its own CLOCK, and says so when it is another
+        Rig u;
+        const auto told = [&] { u.sv.now += 1200; u.ui->tick(); return u.toast(); };
+        const auto loads = [&](int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; u.ui->midiControl(c); };
+        std::unique_ptr<Project> a(new Project), b(new Project);
+        makeNewProject(*a); makeNewProject(*b);
+        a->clock = 2;
+        u.sv.saveSlot(0, *a); u.sv.saveSlot(1, *b);
+        loads(0);
+        ok(u.pj->clock == 2 && has(u.toast(), "LOADED"), "the load first: " + u.toast());
+        ok(has(told(), "CLOCK IS NOW SYNC"), "then the clock: " + u.toast());
+        loads(1);
+        ok(has(told(), "CLOCK IS NOW INT"), "back to its own: " + u.toast());
+        u.key(Key::SongK);
+        ok(u.pj->clock == 2 && has(u.toast(), "UNDONE") && has(told(), "CLOCK IS NOW SYNC"), "UNDO of a load says it too: " + u.toast());
+        u.shiftKey(Key::SongK);
+        ok(u.pj->clock == 0 && has(told(), "CLOCK IS NOW INT"), "and REDO: " + u.toast());
+        loads(0); told();
+        u.pj->clock = 0;
+        loads(1);
+        ok(!has(told(), "CLOCK"), "the same clock is no news: " + u.toast());
+    }
     {   // the screen shows the clock's tempo; the song keeps its own (audit 1222, performance 2)
         const int own = r.pj->bpm;
         const auto shown = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return (int)f.tp.bpm; };
