@@ -217,7 +217,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
     // the line over it: the key, how many, what moves them, who plays them; and where the knobs' other level is
     Text t;
-    t.add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name);
+    t.add(spelt(pj.key, pj)).ch(' ').add(pj.scale ? kScales[pj.scale].name : "NO SCALE");   // ("C OFF" read as the key switched off)
     const int keyW = cv.text(F::kDisplay600_16, kX, 68, t.c_str(), kInk, Align::Left, kLs04);
     t.clear();
     t.add(GLYPH_DOT).num(len).add(len == 1 ? " CHORD" : " CHORDS");
@@ -241,10 +241,12 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     const int room = kW - keyW - 4 - Canvas::measure(F::kMono400_16, hint.c_str()) - 24;
     {   // who plays them, where the line has room
         Text who, w;
-        int n = 0;
+        int n = 0, play = 0;
         for (int li = 0; li < kLanes; ++li)
-            if (Harmony::followOf(ui.pattern().lanes[li], pj.sounds[li].role) == Follow::Chord) { who.ch(' ').num(li + 1); ++n; }
-        w.add(GLYPH_DOT).add(n == 0 ? "NO LANE PLAYS THEM" : n == 1 ? "LANE" : "LANES").add(who.c_str()).add(n == 0 ? "" : n == 1 ? " PLAYS THEM" : " PLAY THEM");
+            if (Harmony::followOf(ui.pattern().lanes[li], pj.sounds[li].role) == Follow::Chord) { who.ch(' ').num(li + 1); ++n; play += lanePlaysOn(pj, ui.pattern(), li); }
+        // (lanes that follow and have no note yet play nothing: PLAY says NOTHING TO PLAY, and so does this line)
+        if (n && !play) w.add(GLYPH_DOT).add(n == 1 ? "LANE" : "LANES").add(who.c_str()).add(n == 1 ? " FOLLOWS, NO NOTES YET" : " FOLLOW, NO NOTES YET");
+        else w.add(GLYPH_DOT).add(n == 0 ? "NO LANE PLAYS THEM" : n == 1 ? "LANE" : "LANES").add(who.c_str()).add(n == 0 ? "" : n == 1 ? " PLAYS THEM" : " PLAY THEM");
         if (Canvas::measure(F::kMono400_16, t.c_str()) + Canvas::measure(F::kMono400_16, w.c_str()) <= room) t.add(w.c_str());
     }
     cv.text(F::kMono400_16, kX + keyW + 4, 67, t.c_str(), kDim, Align::Left, 0, room);
@@ -319,7 +321,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const int xa = art::snap(x + 1), xb = art::snap(x + w);
         const bool on = live && tp.chordSlot == i, mine = i == cur, slim = slimAt(i);
         // WANDER, a played chord and the FILL's V sound something else than the boat holds: its hull says what sounds
-        const bool other = on && (tp.chordDegree != c.degree || ((tp.chordFlags & kChordBorrow) != 0) != c.borrow);
+        const bool differs = on && (tp.chordDegree != c.degree || ((tp.chordFlags & kChordBorrow) != 0) != c.borrow);
+        const bool waits = differs && ui.harmonyWaits() == i;   // changed here while it sounds: it shows what it holds now, and takes the light when that sounds
+        const bool other = differs && !waits;
         const bool last = cur == len && i == len - 1;   // (from the NEXT berth the knobs turn the last boat: its rim says so)
         const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
         // its rope, from its own pile to its stern: the pile is where its line is, so a boat that comes early strains at it, the rope pale
@@ -344,7 +348,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const char* const label = fits(name.c_str(), 20) ? name.c_str() : fits(roman.c_str(), 16) ? roman.c_str() : fits(bare, 10) ? bare : fits(digit.c_str(), 6) ? digit.c_str() : "";
         const bool whole = xa >= 0 && xb <= kWidth;   // (half off the view: its hull, and no words)
         const int half = Canvas::measure(F::kDisplay600_16, label) / 2 + 2 * kA;
-        drawHull(cv, cast, xa, xb, mine ? kPaleWood : kHull, on ? kWarm : mine ? kPaleRim : last ? kCardStock : kRim, art::snap(wide ? numX - kA : mid - half), art::snap(mid + half) + kA);
+        drawHull(cv, cast, xa, xb, mine ? kPaleWood : kHull, on && !waits ? kWarm : mine ? kPaleRim : last ? kCardStock : kRim, art::snap(wide ? numX - kA : mid - half), art::snap(mid + half) + kA);
         if (c.borrow && mine) cv.fill(xa + boat.stern.w * kA, kHullY + kKeelRow * kA, xb - xa - (boat.stern.w + boat.bow.w) * kA, kA, kAmber);
         if (whole) cv.text(F::kDisplay600_16, mid, textY, label, low && mine ? kPaleRim : ink, Align::Center);   // (over a dinghy it is on the water, not on pale wood)
         if (wide && whole) cv.text(F::kMono400_16, numX, textY, ordinal.c_str(), mine ? kCardLine : mix(kHull, kInk, 110));

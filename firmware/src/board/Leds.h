@@ -28,10 +28,8 @@ class Leds {
     uint32_t last_ = 0;
     bool ok_ = false;
     int failures_ = 0;
-#if DBOY_I2C_RECOVERY
     bool up_[kLedChips] = {};   // each chip on its own: one that stopped answering is set up again, every kReviveMs until it takes it
     uint32_t lostAt_[kLedChips] = {};
-#endif
 };
 
 extern Leds leds;

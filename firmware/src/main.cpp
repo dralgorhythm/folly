@@ -197,7 +197,7 @@ static void syncOut(bool pulse, bool gate) {
 #if DBOY_AUDIO_AHEAD
 static uint8_t gSync = 0;   // the sync outputs as the block being rendered wants them: bit 0 the pulse, bit 1 the gate
 #endif
-#if DBOY_AHEAD_LOAD
+#if DBOY_AUDIO_AHEAD   // the load control spends the block made ahead (audio/AheadLoad.h)
 static float blockLoad() { return audioEngine.load.block(); }
 #else
 static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEngine.budgetCycles(); }
@@ -241,27 +241,21 @@ static void keepPiece() {
     else gKeep.whole = true, ui->keepAgain();
 }
 
-#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
 // Faults that would otherwise last until the next power-on (board/Recovery.h). The keys and LEDs look after
 // their own chips when they are next used; the codec and the audio transfer have no such moment, so they are looked at here, every pass.
 static void recoveryService(uint32_t now) {
 #if DBOY_RECOVERY_DRILL
     board::recoveryDrill(now);
 #endif
-#if DBOY_I2C_RECOVERY
     static uint32_t codecAt = 0;
     if (dac.initReadbackMismatch == 0xFFFF && now - codecAt >= 1000) {   // its set-up did not get through at start-up
         codecAt = now;
         dac.initialize();
         if (dac.initReadbackMismatch != 0xFFFF) ++board::recoveryStats.codec;
     }
-#endif
-#if DBOY_I2S_RECOVERY
     static board::AudioWatch watch;
     if (watch.restartDue(now, audioEngine.stats.count, audioEngine.i2sOverruns + audioEngine.i2sUnderruns, board::audioOutputRuns())) board::restartAudio();
-#endif
 }
-#endif
 
 // The bootloader jumps here with its interrupts still enabled, the encoders' and keypads' EXTI lines among them (the stock app clears them too).
 // One that we have no handler for ends in Default_Handler: the first knob turn froze the board (#703). Whatever we use is enabled again by its own set-up.
@@ -451,9 +445,7 @@ int main() {
     midi::holdOut();
     instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
     instrument.setBlockStart([] { return audioEngine.turnAt(); });
-#if DBOY_AHEAD_LOAD
     instrument.setAhead([] { return audioEngine.load.steady(); });
-#endif
     audioEngine.setSends([] { return AudioEngine::Sends{midi::outMark(), gSync}; }, [](const AudioEngine::Sends& s) {
         midi::releaseOut(s.midi);
         syncOut(s.sync & 1, s.sync >> 1);
@@ -527,9 +519,7 @@ int main() {
         if (wasSoaking && !board::soakStatus.running && !gRun) board::writeDiagFile(now, presentMaxUs);   // the card test ended: its result in NEMDIAG.TXT (a session's block has it already)
         wasSoaking = board::soakStatus.running != 0;
 #endif
-#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
         recoveryService(now);
-#endif
 #if DBOY_CODEC_SETTLE
         dac.tick(now);
 #endif

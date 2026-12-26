@@ -226,6 +226,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the chord its knobs turn
     int harmonyCursor() const { return harmonyMode_.cursor(); }   // ... and where you stand: that chord, or the length for the NEXT berth
     bool harmonyUpper() const { return harmonyMode_.upper(); }
+    int harmonyWaits() const { return harmonyWait_; }   // the slot that sounds while its boat was changed: it shows what it holds now, unlit, till the sequencer takes it up. -1: none
     void harmonyJump(int boat) { harmonyMode_.jump(boat); }
     const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null
     float laneLoud(int lane) const { return status_.laneLoud(lane); }
@@ -819,6 +820,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
+    int8_t harmonyWait_ = -1;
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at
     uint8_t voided_ = 0;        // TempLog::voided, as last said

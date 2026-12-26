@@ -195,15 +195,12 @@ if(DBOY_CODEC_SETTLE)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_CODEC_SETTLE=1)
 endif()
 
-# On since K9 (docs/BOARD_TESTING.md): the board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of
-# staying frozen or silent until the next power-on. The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only. See board/Recovery.h.
-option(DBOY_I2C_RECOVERY "Free a stuck keypad/codec or LED bus and set its chips up again" ON)
-option(DBOY_I2S_RECOVERY "Restart the audio transfer after a DMA or I2S error" ON)
+# The board gets itself back from a stuck I2C bus (#74) or a stopped I2S transfer (#73) instead of staying frozen or silent until the next power-on
+# (board/Recovery.h; always built since #1956, on since K9). The drill causes those faults on a timer, in a session's drill run (board/Session.h LoadRecoveryDrill): test builds only.
 option(DBOY_RECOVERY_DRILL "TEST BUILDS ONLY: a board session can cause a bus or audio fault every 10 s" OFF)
-# A crash or a hang restarts the board into the kept song and writes its cause to the card. The drill crashes it once in each way, in a session's drill run. See board/CrashGuard.h.
-option(DBOY_CRASH_GUARD "Watchdog, and restart after a crash" ON)
+# A crash or a hang restarts the board into the kept song and writes its cause to the card (board/CrashGuard.h; always built since #1956). The drill crashes it once in each way, in a session's drill run.
 option(DBOY_CRASH_DRILL "TEST BUILDS ONLY: a board session can crash the board in each way, one after the other" OFF)
-foreach(_opt DBOY_I2C_RECOVERY DBOY_I2S_RECOVERY DBOY_RECOVERY_DRILL DBOY_CRASH_GUARD DBOY_CRASH_DRILL)
+foreach(_opt DBOY_RECOVERY_DRILL DBOY_CRASH_DRILL)
     if(${_opt})
         target_compile_definitions(dboy_cathode.elf PRIVATE ${_opt}=1)
     endif()
@@ -228,11 +225,7 @@ option(DBOY_AUDIO_AHEAD "Render the sound one block ahead" ON)
 if(DBOY_AUDIO_AHEAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AUDIO_AHEAD=1)
 endif()
-# The load control spends that spare block too: it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
-option(DBOY_AHEAD_LOAD "The load control spends the block made ahead; needs DBOY_AUDIO_AHEAD" ON)
-if(DBOY_AHEAD_LOAD AND DBOY_AUDIO_AHEAD)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_AHEAD_LOAD=1)
-endif()
+# The load control spends that spare block too (always, since #1956): it judges the average, not the one heaviest block, and so gives up fewer effects. See audio/AheadLoad.h.
 
 # What the pages and the keys are like when sound takes more of the processor than any song does today: every block that ends sooner than DBOY_FILL_PERCENT of
 # its time is waited out. Processor time only, no bus traffic. The load control and the log's load_* do not see it.

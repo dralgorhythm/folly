@@ -185,14 +185,15 @@ void testLenses() {
             for (int over = 0; over < 12; over += 5)
                 for (int base = -3; base <= 3; ++base) {
                     const lens::Lane k = lane(Follow::Key, over, hs, now, base), ch = lane(Follow::Chord, over, hs, now, base);
-                    rest += lens::plays(9, 0, k, nullptr) != degreeNote(0, now, base);
+                    const lens::Spelt zero = lens::atNotch(0, Follow::Key, k.home, c.c.tag);   // a note written on position 0
+                    rest += lens::plays(9, 0, k, nullptr) != (hs ? lens::plays(zero.note, zero.marks, k, nullptr) : degreeNote(0, now, base));
                     for (int degree = 0; degree < 7; ++degree) {
                         Now n;
                         deal(n, now, degree, false, -1);
                         rest += lens::plays(9, 0, ch, &n.c) != n.c.root + chordTone(n.iv, n.c.tri, base);
                     }
                 }
-    ok(rest == 0, "the resting position is BASE's degree of the scale now, or that tone of the chord now, wherever the lane's notes were written");
+    ok(rest == 0, "the resting position is where a note written on position 0 plays (a lane with no home scale: BASE's degree of the scale now), or that tone of the chord now");
     // a sampler lane: semitones over the sample's own pitch, or over its tonic when it follows
     ok(lens::pitch(3, 0, lane(Follow::Free, 0, major, major), root, key, true, nullptr) == 3 && lens::pitch(4, c.c.tag, lane(Follow::Chord, 0, major, major), root, key, true, &f.c) == 9, "a sampler lane's are semitones");
 }

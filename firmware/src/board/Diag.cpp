@@ -98,7 +98,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         (unsigned long)board::soakStatus.megabytes, (unsigned long)board::soakStatus.cardChecks, (unsigned long)board::soakStatus.error,
         (unsigned long)board::soakStatus.errorRound, (unsigned long)board::soakStatus.errorDetail,
         DBOY_SD_CLKDIV, DBOY_CPU_520,
-        (unsigned long)gLcdPassUs, DBOY_AUDIO_AHEAD, DBOY_AHEAD_LOAD, DBOY_FILL_LOAD);
+        (unsigned long)gLcdPassUs, DBOY_AUDIO_AHEAD, DBOY_AUDIO_AHEAD, DBOY_FILL_LOAD);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "boot_at");
     for (int i = 0; i < gBoot.count && n > 0 && n < (int)cap; ++i) n += snprintf(t + n, cap - n, " %s=%lu", gBoot.at[i].name, (unsigned long)gBoot.at[i].ms);
     if (n > 0 && n < (int)cap) n += snprintf(t + n, cap - n, "\r\n");
@@ -106,19 +106,15 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
 #if DBOY_SDRAM_TEST
     if (n > 0 && n < (int)cap) n += board::sdramReport(t + n, cap - n);
 #endif
-#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
     if (n > 0 && n < (int)cap) return n + board::recoveryReport(t + n, cap - n);
-#endif
     return n < 0 ? 0 : n < (int)cap ? n : (int)cap - 1;
 }
 
 void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #if DBOY_SDRAM_TEST
     constexpr size_t kExtra = 384 + 1024;   // (sdramReport's lines, and recoveryReport's)
-#elif DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
-    constexpr size_t kExtra = 384;   // (recoveryReport's lines)
 #else
-    constexpr size_t kExtra = 0;
+    constexpr size_t kExtra = 384;   // (recoveryReport's lines)
 #endif
     constexpr size_t kIdText = 0;
     static char t[1536 + kKnobText + kExtra + kIdText];

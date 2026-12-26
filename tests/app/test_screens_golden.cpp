@@ -3,14 +3,14 @@
 // change a pixel (the extractions out of app::Ui) keeps this green with NO change in tests/app/golden/.
 //
 //   ctest --test-dir tests/build -R screens_golden              the gate
-//   DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test        rewrite the references (.pgm and .hash): for a change that MEANS to change what
-//                                                               the screen shows. Look at the changed .pgm files in the review, and say why.
+//   DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test        rewrite the references (.png and .hash): for a change that MEANS to change what
+//                                                               the screen shows. Look at the changed .png files in the review, and say why.
 //   tests/build/render_screens <dir> [state ...]                the same states as colour PPM files, to look at
 //
-// A reference is two things: golden/<state>.pgm, the picture in grey (P5, full size: it opens in any viewer, and a difference is located in it),
+// A reference is two things: golden/<state>.png, the picture in grey (an 8-bit PNG, full size and without loss: it opens anywhere, a pull request shows what changed in it, and a difference is located in it),
 // and golden/<state>.hash, the FNV-1a of the exact RGB565 frame (so a change of colour alone, with the same grey, fails too). A file each, not one
 // list: two PRs that change different screens never conflict.
-// On a failure the picture drawn is written as golden_actual/<state>.pgm (in the working directory) beside the reference's name, with how many
+// On a failure the picture drawn is written as golden_actual/<state>.png (in the working directory) beside the reference's name, with how many
 // pixels differ and where.
 // The states are the host's: the library of content/presets, HostServices' clock and dice. Floating point is the host's with fused multiply-add
 // (tests/CMakeLists.txt turns it on for x86-64, #61): the goldens hold on Apple clang and on CI's g++. A pixel that moves on another compiler is a bug to
@@ -28,6 +28,7 @@
 #include <map>
 
 #define HEAP_SEAL_COUNTS
+#include "GreyPng.h"
 #include "HeapSeal.h"
 #include "core/capacity/Screen.h"
 #include "ScreenStates.h"
@@ -56,27 +57,9 @@ static std::vector<uint8_t> grey(const std::vector<uint16_t>& fb) {
     return g;
 }
 
-static bool writePgm(const std::string& path, const std::vector<uint8_t>& g) {
-    FILE* f = fopen(path.c_str(), "wb");
-    if (!f) return false;
-    fprintf(f, "P5\n%d %d\n255\n", gfx::kWidth, gfx::kHeight);
-    const bool done = fwrite(g.data(), 1, g.size(), f) == g.size();
-    return fclose(f) == 0 && done;
-}
+static bool writePng(const std::string& path, const std::vector<uint8_t>& g) { return greypng::write(path, gfx::kWidth, gfx::kHeight, g.data()); }
 
-static bool readPgm(const std::string& path, std::vector<uint8_t>& g) {
-    FILE* f = fopen(path.c_str(), "rb");
-    if (!f) return false;
-    int w = 0, h = 0, max = 0;
-    bool good = fscanf(f, "P5 %d %d %d", &w, &h, &max) == 3 && w == gfx::kWidth && h == gfx::kHeight && max == 255;
-    if (good) {
-        fgetc(f);
-        g.resize((size_t)w * h);
-        good = fread(g.data(), 1, g.size(), f) == g.size();
-    }
-    fclose(f);
-    return good;
-}
+static bool readPng(const std::string& path, std::vector<uint8_t>& g) { return greypng::read(path, gfx::kWidth, gfx::kHeight, g); }
 
 // tests/app/text_cuts.txt: "<state> <ceiling>" lines, # comments
 static std::map<std::string, int> readCuts(const std::string& path) {
@@ -262,10 +245,10 @@ int main() {
         if (used != (size_t)-1 && used > mostUsed) { mostUsed = used; mostName = name; }
         const std::vector<uint8_t> g = grey(fb);
         have[name] = fnv1a(fb);
-        if (update) { ok(writePgm(dir + "/" + name + ".pgm", g), name + ": reference written"); continue; }
+        if (update) { ok(writePng(dir + "/" + name + ".png", g), name + ": reference written"); continue; }
 
         std::vector<uint8_t> ref;
-        if (!readPgm(dir + "/" + name + ".pgm", ref)) { ok(false, name + ".pgm is not in tests/app/golden (or is not a " + std::to_string(gfx::kWidth) + "x" + std::to_string(gfx::kHeight) + " P5): DBOY_UPDATE_GOLDEN=1 writes it"); continue; }
+        if (!readPng(dir + "/" + name + ".png", ref)) { ok(false, name + ".png is not in tests/app/golden (or is not a " + std::to_string(gfx::kWidth) + "x" + std::to_string(gfx::kHeight) + " grey PNG): DBOY_UPDATE_GOLDEN=1 writes it"); continue; }
         size_t wrong = 0;
         int x0 = gfx::kWidth, y0 = gfx::kHeight, x1 = -1, y1 = -1;
         for (int y = 0; y < gfx::kHeight; ++y)
@@ -278,7 +261,7 @@ int main() {
         if (wrong) {
             ok(false, name + ": " + std::to_string(wrong) + " pixels differ from its reference, in x " + std::to_string(x0) + ".." + std::to_string(x1) + ", y " + std::to_string(y0) + ".." + std::to_string(y1));
             mkdir("golden_actual", 0755);
-            writePgm("golden_actual/" + name + ".pgm", g);
+            writePng("golden_actual/" + name + ".png", g);
         } else {
             ok(it != want.end() && it->second == have[name], name + ": the picture is the same in grey, but a colour differs (hash)");
         }
@@ -291,7 +274,7 @@ int main() {
             if (f) { fprintf(f, "%016llx\n", (unsigned long long)h); fclose(f); }
         }
         for (const auto& [name, h] : want)   // a state that is gone takes its reference along
-            if (!have.count(name)) for (const char* ext : {".hash", ".pgm"}) std::filesystem::remove(dir + "/" + name + ext);
+            if (!have.count(name)) for (const char* ext : {".hash", ".png"}) std::filesystem::remove(dir + "/" + name + ext);
         printf("references of %zu screens written to %s\n", have.size(), dir.c_str());
         FILE* cf = fopen((dir + "/../text_cuts.txt").c_str(), "w");
         ok(cf != nullptr, "text_cuts.txt written");
