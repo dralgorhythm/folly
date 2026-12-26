@@ -127,16 +127,16 @@ is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K1
 in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
 Limits: 0 late blocks, no crash, no run skipped.
 
-**K18** (table `kK18`): the next candidate, short, then the release. `projects first` opens PROJECTS before anything is written and `saves and loads` after a keep, each at its own start: the first new file of a start and the first look at PROJECTS
+**K18** (never played; its table went when K19 took over its runs). `projects first` opens PROJECTS before anything is written and `saves and loads` after a keep, each at its own start: the first new file of a start and the first look at PROJECTS
 may each read all the card's clusters, which K17's log showed as one pass of 456 ms. Then songs saved and loaded while one plays, a press at a time, left with changes and with new notes (#1864); SOUNDS with the card's whole library (`sound lists`, #1873); the effects, the songs and `moves` again, SINGER and CREASE
 in `slots`, and BOW's card basses and TYPE through every engine in `new engine gov` (#1900); every page in `views`, for HARMONY's jetty (#1923); half an hour of hands, seeds 120 to 149. The runs that save songs play in `_HANDS`, as the hands do.
 Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`). `boot_at` says at most 430 for
 `unpacked`; `sdram_free_kb` is 31 or 32 and `late_allocs` 0 in every run (#1176).
 
 **K19** (table `kK19`, #1896): what K18 asks, and what came after it, in two builds from two commits. `keys gov` plays a lane of the dearest Starter from its lane keys: five notes held and changed, eight lit, a take (#1929). `fills gov` holds FILL
-over the full mix without a SCALE and with one: the sequencer's dearest block. `worlds` opens every World's page (#1908). `new world gov`, `every engine gov` and `all at once` are K17's. The hands, seeds 150 to 179, play lanes from their keys too.
-`K19B` is main with every song's notes stored another way (#1935), and plays the runs that touch notes, songs and pages again with the same hands, over the songs that K19 left in `_HANDS`: it has to refuse those, and never write over them unasked.
-Without `K19B` the card goes on to the release. Limits: K18's, and a song's average no higher than on K17.
+over the full mix without a SCALE and with one, and on `K19B` with every lane on FOLLOWS CHORD away from the chord it was written over: the sequencer's dearest block. `worlds` opens every World's page (#1908). `new world gov`, `every engine gov` and `all at once` are K17's. The hands, seeds 150 to 179, play lanes from their keys too.
+`K19B` is main with every song's notes stored another way (#1935), and plays the runs that touch notes, songs and pages again with the same hands, over the songs that K19 left in `_HANDS`: it has to open those (`song=loaded` on its first `start` line), and never write over them unasked.
+Without `K19B` the card goes on to the release. Limits: K18's, and a song's average no higher than on K17. `unpacked` above 430 and up to 450 passes too; more is for the flash room to look at, and stops nothing.
 
 ### Staged changes (A/B builds)
 

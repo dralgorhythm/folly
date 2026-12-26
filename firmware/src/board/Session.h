@@ -89,7 +89,7 @@ bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else w
 void diagKeeps();   // from here on writeDiag adds to the file, as in a session
                                            // replaces what is there, and only if the card holds the file. False: nothing was written, or not all of it
 bool sessionAgain();                       // this start goes on with a run that a drilled crash broke off
-const char* sessionId();                   // "K18", "K19B": the table NEMRUN.TXT named (after sessionBegin)
+const char* sessionId();                   // "K19", "K19B": the table NEMRUN.TXT named (after sessionBegin)
 bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
 bool sessionAwaitingPower();               // the run needs a power-on and this boot was a reset: it waits, and NEMRUN.TXT still names it
 void sessionFinish(int index, const char* block, size_t n);   // appends the run's block to NEMDIAG.TXT and restarts into the next run
