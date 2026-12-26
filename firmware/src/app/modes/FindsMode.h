@@ -3,7 +3,6 @@
 
 #include "app/Finds.h"
 
-#if DBOY_FINDS
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -57,6 +56,5 @@ class FindsMode final : public ModeController {
 };
 
 }  // namespace app
-#endif
 
 #endif

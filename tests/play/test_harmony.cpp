@@ -644,6 +644,72 @@ void testStoredNotes() {
         const std::vector<Note> bass = r.lane(kBass);
         CHECK(bass.size() >= 32 && offRoot(bass) == 0, "a rhythm on a CHORD lane: %d of %zu notes off their bar's root", offRoot(bass), bass.size());
     }
+    {   // a note written a semitone over or under a position (a Starter's "3#", "0b"): a lane that follows carries the semitone with it
+        static int above, keyBy, scaleNow;
+        const auto run = [](int ab, int key, int scale) {
+            above = ab; keyBy = key; scaleNow = scale;
+            Run* r = new Run([](app::Project& pj) {
+                app::Ground& g = bareBass(pj);
+                for (int i = 0; i < g.lanes[kLead].len; ++i) app::freshStep(app::stepAt(g, kLead, i), g.lanes[kLead].gate);
+                for (int bar = 0; bar < 4; ++bar) {
+                    app::setStepNotch(pj, g, kBass, bar * cap::kStepsPerBar, 0, -above);      // under each bar's chord root
+                    app::setStepOn(app::stepAt(g, kBass, bar * cap::kStepsPerBar), true);
+                    app::setStepNotch(pj, g, kLead, bar * cap::kStepsPerBar, 2 + bar, above);   // over a degree of the scale
+                    app::setStepOn(app::stepAt(g, kLead, bar * cap::kStepsPerBar), true);
+                }
+                pj.key = (uint8_t)(pj.key + keyBy);
+                pj.scale = (uint8_t)scaleNow;
+            });
+            r->play(4);
+            return r;
+        };
+        const struct { int key, scale; const char* what; } kMoves[] = {{0, kMinor, "at home"}, {2, kMinor, "KEY up two"}, {0, 3, "SCALE to DORIAN"}};
+        for (const auto& m : kMoves) {
+            Run *plain = run(0, m.key, m.scale), *bent = run(1, m.key, m.scale);
+            const std::vector<Note> pb = plain->lane(kBass), bb = bent->lane(kBass), pl = plain->lane(kLead), bl = bent->lane(kLead);
+            // (in another scale a note keeps its semitone where it lay between two notes of the scale it was written in: the first two bars' C# and
+            // D# in A minor. One that was a note of that scale, E + 1 = F, is that degree of the new one; and a chord's tones are the new scale's.)
+            const bool moved = m.scale != kMinor;
+            int bass = 0, lead = 0;
+            for (size_t k = 0; !moved && k < pb.size() && k < bb.size(); ++k) bass += bb[k].pitch != pb[k].pitch - 1;
+            for (size_t k = 0; k < pl.size() && k < bl.size(); ++k) lead += (!moved || pl[k].tick / kBar % 4 < 2) && bl[k].pitch != pl[k].pitch + 1;
+            CHECK(pb.size() >= 4 && pb.size() == bb.size() && bass == 0, "a semitone under the chord's root, %s: %d of %zu bass notes are not", m.what, bass, pb.size());
+            CHECK(pl.size() >= 4 && pl.size() == bl.size() && lead == 0, "a semitone over its degree, %s: %d of %zu lead notes are not", m.what, lead, pl.size());
+            delete plain;
+            delete bent;
+        }
+    }
+    {   // a rhythm on a FOLLOWS KEY lane with BASE up an octave of its scale, one hit pressed off and on again (so a hand wrote that step, on
+        // position 0): the pressed step and the untouched hits are one note, and stay one when SCALE goes to a scale of another size
+        static int scaleNow;
+        const auto pitches = [](int scale) {
+            scaleNow = scale;
+            Run r([](app::Project& pj) {
+                makeBand(pj);
+                pj.scale = 1;   // MAJOR, where the step is pressed
+                app::Ground& g = pj.grounds[0];
+                app::LaneHead& h = g.lanes[kLead];
+                for (int i = 0; i < h.len; ++i) app::freshStep(app::stepAt(g, kLead, i), h.gate);
+                h.source = app::SRC_EUCLID;
+                h.euK = h.len / 2;
+                h.euR = 0;
+                h.base = 7;
+                app::flipStep(pj, g, kLead, 0);
+                app::flipStep(pj, g, kLead, 0);
+                pj.scale = (uint8_t)scaleNow;
+            });
+            r.play(4);
+            std::vector<int> v;
+            for (const Note& n : r.lane(kLead)) v.push_back(n.pitch);
+            return v;
+        };
+        for (int scale : {1, 2, 10, 11, 12}) {   // MAJOR, MINOR, MAJ PENT, MIN PENT, BLUES
+            const std::vector<int> v = pitches(scale);
+            int apart = 0;
+            for (int x : v) apart += x != v[0];
+            CHECK(v.size() >= 16 && apart == 0, "a rhythm's pressed step and its untouched hits, SCALE %s: %d of %zu on another note", app::kScales[scale].name, apart, v.size());
+        }
+    }
     {   // PITCH turned from FOLLOWS KEY to OWN NOTES rewrites nothing: the scale run is the notes it was
         Run key(makeBand), own([](app::Project& pj) { makeBand(pj); pj.grounds[0].lanes[kLead].pitch = (uint8_t)app::Follow::Free; });
         key.play(4);

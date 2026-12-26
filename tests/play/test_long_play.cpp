@@ -296,9 +296,7 @@ struct Player {
         }
         sv.hasKits = true;
         waits = seed % 4 == 1;
-#if DBOY_FINDS
         if (waits && seed & 4) for (const FindRow& r : kFindRows) sv.finds += std::to_string(r.id) + " LAST NIGHT\n";   // every one of them found: the porch
-#endif
         sv.seed = seed * 2654435761u + 1;
         sv.canKeepPlaying = seed & 2;
         sv.packEvery = 8;

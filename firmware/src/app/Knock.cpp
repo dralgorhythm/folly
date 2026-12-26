@@ -1,6 +1,5 @@
 #include "app/Knock.h"
 
-#if DBOY_KNOCK
 #include <string.h>
 
 #include "core/Capacity.h"
@@ -129,4 +128,3 @@ const Rhythm::Hit* Knock::tick(uint32_t now) {
 }
 
 }  // namespace app
-#endif

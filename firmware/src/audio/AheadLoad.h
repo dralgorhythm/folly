@@ -5,7 +5,7 @@
 
 namespace audio {
 
-// What the load control (cost/Governor.h) judges when the sound is made one block ahead (DBOY_AHEAD_LOAD, audio/BlockAhead.h). A block may then take
+// What the load control (cost/Governor.h) judges when the sound is made one block ahead (DBOY_AUDIO_AHEAD, audio/BlockAhead.h). A block may then take
 // longer than its own time, so its cost alone says little. Two things can still go wrong, and each has its number, on the governor's scale:
 //   block    how near the last block came to being late: from its turn to its end, of the two blocks it has. What the blocks before it left over is in
 //            there and counts twice: one dear block is what the spare is for, dear blocks in a row run through it in three or four

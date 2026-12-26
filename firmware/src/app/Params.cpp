@@ -96,6 +96,7 @@ static constexpr SamplerKnobs kSamplerKnobs = [] {
 }();
 const SamplerKnob& samplerKnob(int index) { return kSamplerKnobs.at[index]; }
 
+const char* clockName(int clock) { return kClock[clampi(clock, 0, 2)]; }   // count-ok: the three above
 const char* pageKey(int page) { return kPageKeys[page]; }
 
 // A knob's 128 values come from a table (the same doubles: tools/gen_param_curves.py); anything else from the formula

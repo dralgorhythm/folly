@@ -1,4 +1,4 @@
-// The knock (app/UiKnock.cpp, option DBOY_KNOCK) is heard: in every Starter its first knock stands close under the loudest drum of the kit, and an answer close
+// The knock (app/UiKnock.cpp) is heard: in every Starter its first knock stands close under the loudest drum of the kit, and an answer close
 // under the hit it answers, both as they are and on a small speaker (what is left of them over 400 Hz). A page that waits for a knock nobody heard is broken.
 // Run: ctest --test-dir tests/build -R knock_level
 #include <math.h>

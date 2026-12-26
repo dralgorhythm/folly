@@ -25,7 +25,6 @@
 #include "app/WaveLib.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
-#include "app/Staged.h"
 
 namespace app {
 
@@ -311,6 +310,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
     f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
+    f.tp.waitsFor = waitsForClock() ? clockName(pj_.clock) : nullptr;
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
@@ -786,9 +786,7 @@ bool Ui::stepFace(int dir) {
     else if (p == Place::Mix) { mixerMode_.step(dir); return true; }   // (its title says which)
     else if (p == Place::Info) {
         harmonyMode_.setFace(f);
-#if DBOY_FINDS
         if (onFinds()) findsMode_.entered(clock_.nowMs());
-#endif
     }
     else if (p == Place::Source) sourceMode_.setFace(f);
     else if (p == Place::Movers) { moversMode_.setFace(f); return true; }   // (the slide says it)
@@ -1592,9 +1590,7 @@ void Ui::addKey() {
         say(laneMuted(pj_, tp_, li) ? Toast::LaneIsMuted : Toast::LanePlayedNothing, li + 1);
         return;
     }
-#if DBOY_FINDS
     const bool worlds = g.lanes[li].source == SRC_WORLD;   // (the print turns it to steps)
-#endif
     Str<40> lab;
     lab.add("PRINT LANE ").num(li + 1);
     undo_.name(lab.c_str());
@@ -1610,9 +1606,7 @@ void Ui::addKey() {
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
-#if DBOY_FINDS
     if (worlds) finds_.printed(pj_, gi, li);
-#endif
     if (lost) say(Toast::PrintedLocksLost, lost);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
@@ -2218,6 +2212,7 @@ void Ui::undoNow(bool again) {
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
     }
+    const uint8_t followed = pj_.clock;
     int16_t sample[kSounds];
     uint8_t phrase[kLanes];
     uint32_t before[kLanes];
@@ -2262,10 +2257,9 @@ void Ui::undoNow(bool again) {
     if (t.kind == Undo::Kind::Delete) cardSlots_.refresh(t.slot);
     songs_.onTape();   // an undo can lead to a slot that has since gone
     undo_.settled();
-#if DBOY_FINDS
     finds_.undone(pj_, again);
-#endif
     toldLane(t, again, before);
+    if (song) songs_.tellsClock(followed);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();
 }
@@ -2353,9 +2347,7 @@ bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sam
 static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD"; }
 
 void Ui::stepWritten(const StepCore& st) {
-#if DBOY_FINDS
     finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
-#endif
     if (!stepOn(st) || playsOwnSteps(lane())) return;
     say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
 }
@@ -3094,7 +3086,8 @@ void Ui::tick() {
     if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
-    if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
+    if (const uint32_t run = tp_.playGen; shown != lastShown_ || run != shownRun_) { lastShown_ = shown; shownRun_ = run; shownAt_ = now; dirty(); }   // (a leader can begin again on the step it stopped on)
+    if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();

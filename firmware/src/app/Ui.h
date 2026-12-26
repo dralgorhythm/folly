@@ -116,33 +116,19 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped
     void readControllers();                     // at start-up: the list on the card
     const LearnedList& controllers() const { return learned_; }
-#if DBOY_KNOCK
     void knockScene(gfx::KnockScene& s) const;   // (app/UiKnock.cpp)
     int hour() const { return evening_.hour; }
     const Knock& knock() const { return knock_; }
     int farLamp() const { return lamp_.lit; }   // how much brighter the lit window of a scene is now: 0 as painted .. gfx::kLampFull
     bool onKnock() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::KNOCK; }   // the evening shore is on screen
-#else
-    bool onKnock() const { return false; }
-#endif
-#if DBOY_FINDS
     const Finds& finds() const { return finds_; }   // (app/UiFinds.cpp)
     const FindsMode& findsPage() const { return findsMode_; }
     uint32_t nowMs() const { return clock_.nowMs(); }
     bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
-#else
-    bool onFinds() const { return false; }
-#endif
-#if DBOY_PORCH
     bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
     bool onPorch() const { return onFinds() && findsMode_.onPorch(); }
     void porchScene(gfx::PorchScene& s) const;
     bool hushed() const;   // just cut to, and nothing plays: the frame waits until what is said there has gone
-#else
-    bool lastEvening() const { return false; }
-    bool onPorch() const { return false; }
-    bool hushed() const { return false; }
-#endif
     bool knocking() const { return onKnock() || lastEvening() || onPorch(); }   // the lane keys knock: they play, and are answered
     void chordKeys(const NoteSet& down);   // the keyboard that sets the chord (app/ChordKeys.h): the notes held, each pass before midiControl; UiMidi.cpp
     void tick();                         // timers: the long press, transport events from the sequencer
@@ -226,6 +212,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int harmonySlot() const { return harmonyMode_.slot(); }   // HARMONY: the chord its knobs turn
     int harmonyCursor() const { return harmonyMode_.cursor(); }   // ... and where you stand: that chord, or the length for the NEXT berth
     bool harmonyUpper() const { return harmonyMode_.upper(); }
+    int harmonyWaits() const { return harmonyWait_; }   // the slot that sounds while its boat was changed: it shows what it holds now, unlit, till the sequencer takes it up. -1: none
     void harmonyJump(int boat) { harmonyMode_.jump(boat); }
     const TheatreKnobs* theatre() const { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }   // MIX itself on show, else null
     float laneLoud(int lane) const { return status_.laneLoud(lane); }
@@ -278,11 +265,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int deleteAsked() const { return deleteAsked_; }   // the slot CLEAR is asking about, -1: none
     int browseCat() const override { return browseMode_.cat(); }
     void browseReselect(int id) override { browseMode_.show(id); }
-#if DBOY_FINDS
     void soundKept(int part) override { finds_.soundKept(part); }
     void kitPosted() override { finds_.kitPosted(); }
     void groundCame(int ground) override { finds_.groundCame(pj_, lib_, ground); }
-#endif
     const BrowseMode& browse() const { return browseMode_; }
     uint32_t heardAgeMs() const { return clock_.nowMs() - browseMode_.heardAt(); }       // since SOUNDS put a sound on trial
     int trying() const { return trying_; }                                             // the lane that plays a sound of SOUNDS on trial (-1: none)
@@ -615,7 +600,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
     // The knock (app/Knock.h), nothing in a build without it
-#if DBOY_KNOCK
     struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
     Knock knock_;
     struct Evening {
@@ -648,15 +632,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void readKnock();
     void writeKnock();
     void guestGoes(bool home);
-#else
-    ModeController& knockMode_ = harmonyMode_;
-    void knockKey(int) {}
-    void knockTick(uint32_t) {}
-    void readKnock() {}
-    void guestGoes(bool) {}
-#endif
     // FINDS (app/Finds.h), nothing in a build without it
-#if DBOY_FINDS
     Finds finds_;
     FindsMode findsMode_{*this};
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
@@ -665,12 +641,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool findsKey(int i);   // a lane key on its page: that thing moves
     void readFinds();
     void writeFinds();
-#else
-    void songCame() {}
-    void findsTick() {}
-    bool findsKey(int) { return false; }
-    void readFinds() {}
-#endif
     KnobRef learnKnob_;
     Str<16> learnName_;
     void writeLearned();
@@ -766,7 +736,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
+    uint32_t shownRun_ = 0;   // ... and the run it was in (Transport::playGen)
     uint32_t shownAt_ = 0;   // when the step sounding now was first seen
+    static constexpr uint32_t kClockGoneMs = 2000;   // more than five steps at the slowest tempo there is
+    bool waitsForClock() const { return tp_.playing && tp_.clockExt && (tp_.shownStep < 0 || clock_.nowMs() - shownAt_ >= kClockGoneMs); }   // PLAY is on, and the other machine silent: not started yet, or gone
+    bool waited_ = false;    // ... at the last tick
     uint32_t playedAt_ = 0;   // when the transport last ran, and that it has: rest()
     bool played_ = false;
     bool ran_ = false;        // the scene on show was moving by itself at the last tick
@@ -815,6 +789,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)
     HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
+    int8_t harmonyWait_ = -1;
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at
     uint8_t voided_ = 0;        // TempLog::voided, as last said

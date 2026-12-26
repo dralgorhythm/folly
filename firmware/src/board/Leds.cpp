@@ -16,9 +16,7 @@ static const uint16_t kAddr[3] = {(0x20 | 0x22) << 1, (0x20 | 0x23) << 1, (0x20 
 constexpr uint8_t kDirection = 0x00, kPins = 0x12;   // IODIRA/B (1: an input, so its pull-up lights it), GPIOA/B
 
 static bool put(int d, uint8_t reg, uint8_t* pair, uint32_t timeoutMs) {
-#if DBOY_I2C_RECOVERY
     if (!i2cReady(I2cBus::Leds)) return false;
-#endif
     return HAL_I2C_Mem_Write(&hi2c4, kAddr[d], reg, I2C_MEMADD_SIZE_8BIT, pair, 2, timeoutMs) == HAL_OK;
 }
 
@@ -35,12 +33,8 @@ bool Leds::setup(int d) {
 void Leds::init() {
     ok_ = true;
     for (int d = 0; d < 3; ++d) {
-#if DBOY_I2C_RECOVERY
         up_[d] = setup(d);
         lostAt_[d] = HAL_GetTick();
-#else
-        ok_ &= setup(d);
-#endif
         write(d, 0);
     }
     layer_ = barL_ = barR_ = 0;
@@ -48,7 +42,6 @@ void Leds::init() {
 
 bool Leds::write(int dev, uint16_t bits) {
     uint8_t b[2] = {(uint8_t)(bits & 0xFF), (uint8_t)(bits >> 8)};
-#if DBOY_I2C_RECOVERY
     const uint32_t ms = HAL_GetTick();
     if (!up_[dev] && ms - lostAt_[dev] < kReviveMs) return false;
     const uint8_t reg = dim_ ? kDirection : kPins;
@@ -61,18 +54,6 @@ bool Leds::write(int dev, uint16_t bits) {
     up_[dev] = ok;
     if (!ok) lostAt_[dev] = ms;
     return ok;
-#else
-    if (put(dev, dim_ ? kDirection : kPins, b, 3)) { failures_ = 0; return true; }
-    if (++failures_ >= 3) {   // a stuck bus: reset the peripheral, as the stock firmware does for its keypads
-        __HAL_RCC_I2C4_FORCE_RESET();
-        HAL_Delay(1);
-        __HAL_RCC_I2C4_RELEASE_RESET();
-        HAL_I2C_DeInit(&hi2c4);
-        MX_I2C4_Init();
-        failures_ = 0;
-    }
-    return false;
-#endif
 }
 
 #if DBOY_DIM

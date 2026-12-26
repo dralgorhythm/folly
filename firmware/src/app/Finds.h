@@ -6,9 +6,7 @@
 //  - It belongs to the instrument and not to a song: no load, UNDO or update takes it back. It is kept in MY FOLLY/FINDS.TXT.
 #pragma once
 
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 #include <stdint.h>
 
 #include "app/Fmt.h"
@@ -132,4 +130,3 @@ class Finds {
 };
 
 }  // namespace app
-#endif

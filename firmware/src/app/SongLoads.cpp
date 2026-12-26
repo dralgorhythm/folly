@@ -26,6 +26,7 @@ void SongLoads::load(bool wire) {
     if (wire && i >= 0 && i == goesTo() && host_.songEdited()) { stays(); return; }
     if (besides()) { loadBeside(i, wire); return; }
     if (tp_.playing) host_.songStops();
+    const uint8_t followed = pj_.clock;
     int missing = 0;
     Face face = faceOf(i, wire);
     goes();   // (before the read: both use the card's room)
@@ -36,6 +37,7 @@ void SongLoads::load(bool wire) {
         cameFrom(i, face);
         host_.songLoaded(false);
         says(face, false, 0);
+        tellsClock(followed);
         return;
     }
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
@@ -50,6 +52,11 @@ void SongLoads::load(bool wire) {
     cameFrom(i, face);
     host_.songLoaded(face == Face::AsLeft);
     says(face, card_.loadFellBack(), missing);
+    tellsClock(followed);
+}
+// The song that came, by a load or an UNDO, brought its own CLOCK: the next PLAY waits for another machine, or no longer does. (A worse word goes first.)
+void SongLoads::tellsClock(uint8_t was) {
+    if (pj_.clock != was && !p.toasts().waits()) p.toasts().then({Toast::ClockNow, 0, 0, clockName(pj_.clock)});
 }
 // The song a Program Change asks for is in memory with changes the card has not: it is what comes, and plays on. One that waited does not.
 void SongLoads::stays() {

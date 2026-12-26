@@ -213,12 +213,17 @@ struct Lane {
     bool bass;         // its sound's role is the bass
 };
 
-// The lane's resting position, which a step no hand wrote plays: the degree BASE names of the scale now, or that tone of the chord now (a bass:
-// its BASS note). Where the lane's notes were written is no part of it, so a lane that has none yet rests in the right place too.
+// The lane's resting position, which a step no hand wrote plays: where a note written on position 0 plays. On FOLLOWS KEY that is BASE's degree
+// read as the lane's written notes are (inKey from its home scale), so a rhythm's untouched hit and a step a hand turned on beside it stay one
+// note when SCALE goes to a scale of another size; a lane with no home scale (it holds no note yet, or its notes were written with SCALE OFF,
+// where the two can still part) counts BASE in the scale now. On FOLLOWS CHORD: that tone of the chord now (a bass: its BASS note).
 // (Written out, not doJob with an empty job, and never inlined: either way the compiler takes plays or doJob out of line, and every
 // chord-following note pays the calls: seq.step.fill.chord.)
 __attribute__((noinline)) inline int rests(const Lane& l, const Chord* c) {
-    if (l.lens == Follow::Key) return degreeNote(0, l.scale, l.base);
+    if (l.lens == Follow::Key) {
+        const int hs = homeScale(l.home);
+        return hs ? inKey(0, hs, l.scale, l.base) : degreeNote(0, l.scale, l.base);
+    }
     if (!c) return 0;
     return l.bass && c->bass != c->root && mod(l.base, c->tri) == 0 ? c->bass + 12 * floorDiv(l.base, c->tri) : c->root + chordTone(c->iv, c->tri, l.base);   // count-ok: an octave
 }
