@@ -167,6 +167,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 // What is in play beside what is selected, on every page: a gesture that has landed is heard, so it is seen, until it is over. Both capsules are there
 // only while they have something to say, outside the side capsules, so nothing else moves when they come.
 constexpr int kMoreW = 60;
+// The row's seats, the same on every page: the transport, the pill (the place's seat, then the lanes), the Ground and bar, the table's cards, the embers.
+constexpr int kRowX = 16, kPillX = kRowX + kSideW + kSideGap, kHeadW = 288, kMoreGap = kSideGap / 2;   // (the transport's words start a tile in, so PLAY and STOP change two tiles and not three; the lanes stand where their marks straddle fewest)
+static_assert(kPillX + kHeadW + cap::kLanes * 30 + 8 + kSideGap + kSideW + 2 * (kMoreGap + kMoreW) + kSideGap <= gfx::kWidth, "the row's seats fit the glass");   // count-ok: a lane mark's pitch
 // The table's three places as small cards in the slots' colours; a card with a LIFE burns down a bar at a time. One that comes or lifts has the waiting mark.
 static void drawTableCap(Canvas& cv, const UiFrameState& f, int x) {
     constexpr int kW = 13, kH = 24, kBand = 6, kPitch = 17;
@@ -228,17 +231,17 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     Str<16> bpm;
     if (tp.waitsFor) bpm.add("ON ").add(tp.waitsFor);
     else bpm.num(tp.bpm).add(" BPM");
-    const int lx = x0 - kSideGap - kSideW;
+    const int lx = kRowX;
     sideCap(cv, lx, tp.waitsFor ? GLYPH_PLAY " WAITS" : tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.waitsFor ? kAmber : tp.playing ? kGood : kCapMute, bpm.c_str(), tp.waitsFor ? kAmber : kCapMute);
-    const bool embers = drawEmberCap(cv, f, lx - kSideGap - kMoreW);
-    drawTableCap(cv, f, x1 + 2 * kSideGap + kSideW);
-    if (f.degradeLevel > 0) {
+    const int gx = x1 + kSideGap, more = gx + kSideW + kMoreGap;
+    drawTableCap(cv, f, more);
+    drawEmberCap(cv, f, more + kMoreW + kMoreGap);
+    if (f.degradeLevel > 0) {   // (on the transport's corner: it is the transport's news)
         Str<8> d;
         d.ch('D').num(f.degradeLevel);
         const int w = Canvas::measure(F::kDisplay600_16, d.c_str());
-        const int right = lx - kSideGap - (embers ? kMoreW + kSideGap : 0);
-        cv.fill(right - w - 12, kSideY + 7, w + 12, 24, kWarn, 255, 3);
-        cv.text(F::kDisplay600_16, right - 6, kSideY + 7, d.c_str(), 0x220e0a, Align::Right);
+        cv.fill(lx - 4, kSideY - 8, w + 12, 20, kWarn, 255, 3);
+        cv.text(F::kDisplay600_16, lx + 2, kSideY - 8, d.c_str(), 0x220e0a, Align::Left);
     }
     // right of the pill: the Ground and the one queued after it, and where the bar is (bar.beat; stopped: 1.1)
     Str<16> gr, at;
@@ -248,8 +251,8 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     else if (f.wait.chord >= 0) gr.add(" " GLYPH_NEXT).add(kNumerals[f.wait.chord]);
     const int st = tp.shownStep > 0 ? tp.shownStep : 0;
     at.num(st / cap::kStepsPerBar + 1).ch('.').num(st % cap::kStepsPerBar / 4 + 1);
-    sideCap(cv, x1 + kSideGap, gr.c_str(), tp.nextPat >= 0 || f.wait.chord >= 0 ? kAmber : kCapMute, at.c_str(), kCapInk);
-    if (f.wait.any(tp.nextPat)) waitMark(cv, f.wait, x1 + kSideGap, kSideY, kSideW, kSideH, kSideH / 2);   // something is coming: what, its own mark says
+    sideCap(cv, gx, gr.c_str(), tp.nextPat >= 0 || f.wait.chord >= 0 ? kAmber : kCapMute, at.c_str(), kCapInk);
+    if (f.wait.any(tp.nextPat)) waitMark(cv, f.wait, gx, kSideY, kSideW, kSideH, kSideH / 2);   // something is coming: what, its own mark says
 }
 
 // The key strip (design 11, HOME C), drawn as the frame's lane pill (U05): a capsule floating above the bottom capsules naming the place the lane keys act in, then a mark per
@@ -296,7 +299,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
-        if (ui.onChords()) keys.add(f.tp.playing ? GLYPH_DOT "KEYS PLAY" GLYPH_DOT "REC KEEPS" : GLYPH_DOT "KEYS WRITE");   // HARMONY: a chord key writes a slot, or with the music plays over one
+        if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");   // HARMONY: the lane keys are chords (its shelf says whether a key writes or plays)
         if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.noteKeys() ? "NOTES" : "STEPS");
     } else {
         name.add(kModeViews[(int)ui.mode()].name);
@@ -312,30 +315,33 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const bool house = pl == Place::Step;   // (STEPS and NOTES)
     const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
-    constexpr int kMarksX = 436, kCapsW = 2 * kSideGap + kSideW + kMoreW;   // the lanes stand in one place on every page and the name grows to the left; only a head too long for that moves them
-    const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
+    const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02);
     const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
-    const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
+    int capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
+    const int restW = kPad + nameW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
+    if (restW + capW > kHeadW) { cap.clear(); capW = 0; }   // the seat is full: which key it was is the first word to go
     int marks = kLanes;
-    int lanes0 = kMarksX > kCapsW + headW ? kMarksX : kCapsW + headW;
-    if (ui.onFinds() && !ui.knocking()) {   // its lane keys are the places, or the place's things
+    // Seats (hints-and-state): the pill starts and ends at one x on every page, and the lanes stand at one x in it. The head is the place's
+    // seat: its words are cut to it, never the other way round.
+    int lanes0 = kPillX + kHeadW;
+    if (ui.onFinds() && !ui.knocking()) {   // its lane keys are the places, or the place's things: fewer lamps, in the middle of the lanes' seat
         marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;
-        lanes0 = (kWidth + headW - marks * kPitch) / 2;
+        lanes0 += (kLanes - marks) * kPitch / 2;
     }
-    const int w = headW + marks * kPitch + 8;
-    x0 = lanes0 - headW;
-    x1 = x0 + w;
+    x0 = kPillX;
+    x1 = kPillX + kHeadW + kLanes * kPitch + 8;
+    const int w = x1 - x0;
     const int y0 = kPillY;
     capsule(cv, x0, y0, w, kPillH, 0, kPillH / 2);
     if (ui.unsaved()) cv.fill(x0 + 5, y0 + kPillH / 2 - 3, 6, 6, kWarn, 255, 3);   // the song has edits no slot holds (in the margin: nothing else moves)
     int x = x0 + kPad;
-    cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02);
+    const int dots0 = x0 + kHeadW - 8 - faces * kDot, textEnd = dots0 - (faces ? 6 : 0);   // the faces' dots close the seat, at one x for a page's count
+    cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02, textEnd - x);
     x += nameW;
-    if (cap.n) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02); x += capW; }
-    if (keys.n) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), ui.taking() ? kWarn : kCapInk, Align::Left, kLs02); x += keysW; }
-    x += faces ? 6 : 0;
+    if (cap.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02, textEnd - x); x += capW; }
+    if (keys.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), ui.taking() ? kWarn : kCapInk, Align::Left, kLs02, textEnd - x); x += keysW; }
     for (int k = 0; k < faces; ++k) {
-        const int cx = x + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
+        const int cx = dots0 + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
         if (k == face) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
