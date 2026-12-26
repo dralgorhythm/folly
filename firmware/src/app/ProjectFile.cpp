@@ -8,9 +8,9 @@
 
 #include "app/CostBridge.h"
 #include "app/FxParams.h"
-#include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
+#include "app/Spelling.h"
 #include "app/OldAmp.h"
 #include "app/OldLfo.h"
 #include "engines/ColourParams.h"
@@ -28,9 +28,6 @@ namespace app {
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
 // Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
-static int gOldSounds = 0, gOldLocksLost = 0;
-int oldSoundsConverted() { return gOldSounds; }
-int oldLocksLost() { return gOldLocksLost; }
 
 // STACK in the file: 2 was the only ninth until 2026-12-22, and it kept every flat ninth, so it still says that one, and 3 the ninth that eases them.
 static uint8_t fileStack(uint8_t stack) {
@@ -82,7 +79,7 @@ static void keepKeyLevel(Project& pj, int lane) {
         const LaneHead& h = g.lanes[lane];
         int on = 0;
         for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
-            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepAt(g, lane, s).note; ++on; }
+            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNotch(pj, g, lane, stepAt(g, lane, s)); ++on; }   // (its position, as semitones on every lane: what the trim was worked out from, and a song this old has no other kind)
         if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
         hits += on;
     }
@@ -91,60 +88,7 @@ static void keepKeyLevel(Project& pj, int lane) {
     snd.trim = (int16_t)clampi(snd.trim + (string ? engines::string::keyTrim(note) : engines::metal::keyTrim(snd.params, note)), lim::kTrim.lo, lim::kTrim.hi);
 }
 
-// PRISM's knobs, the most heard first, after MODEL and the level: the order that kept 250 random crowded steps closest to their whole conversion
-// (on 250 others: 2.7 dB off on average over the spectrum, about 4 when taken by knob number).
-constexpr uint8_t kHeardFirst[] = {
-    engines::prism::NOISE, engines::prism::F2_TYPE, engines::prism::TUNE, engines::prism::TIMBRE, engines::prism::KEYTRK, engines::prism::FDECAY,
-    engines::prism::RESO, engines::prism::SHAPE, engines::prism::F2_CUT, engines::prism::CUTOFF, engines::prism::O2_TUNE, engines::prism::O2_SHAPE,
-    engines::prism::FTYPE, engines::prism::SUB, engines::prism::O2_LEVEL, engines::prism::BANK, engines::prism::STACK, engines::prism::OSC_LEVEL,
-};
-
-// CATHODE is gone (N-C5 #368): lane `lane`'s sound becomes the PRISM sound nearest to it, and so does every step that locks its knobs.
-static void convertOldSynth(Project& pj, int lane) {
-    namespace col = engines::colour;
-    namespace pr = engines::prism;
-    Sound& so = pj.sounds[lane];
-    int16_t old[old_synth::kValues], step[old_synth::kValues], v[pr::kParams];
-    memcpy(old, so.params, sizeof old);
-    int trim = 0;
-    memset(so.params, 0, sizeof so.params);
-    old_synth::toPrism(old, so.params, &trim);
-    so.engine = core::unit::Prism;
-    if (presetEngine(so.preset) != core::unit::Prism) so.preset = -1;   // (a card preset that was translated keeps its number)
-    so.trim = (int16_t)clampi(so.trim + trim, lim::kTrim.lo, lim::kTrim.hi);
-    so.colour[col::PAN] = (int16_t)clampi(so.colour[col::PAN] + old_synth::pan(old), -1000, 1000);
-    memset(so.movers, 0, sizeof so.movers);   // it had no points to move: a world moved nothing on it
-    for (Ground& g : pj.grounds)
-        for (int s = 0; s < cap::kMaxSteps; ++s) {
-            const int pos = stepPos(lane, s);
-            int first = 0;
-            StepLock was[cap::kLocksPerStep];
-            const int n = findLocks(g, pos, &first);
-            memcpy(was, &g.locks[first], (size_t)n * sizeof was[0]);
-            memcpy(step, old, sizeof old);
-            bool any = false;
-            for (int i = 0; i < n; ++i)
-                if (was[i].key < old_synth::kValues) {
-                    step[was[i].key] = was[i].value;
-                    removeLock(g, pos, was[i].key);
-                    any = true;
-                }
-            if (!any) continue;
-            int stepTrim = 0;
-            old_synth::toPrism(step, v, &stepTrim);
-            // One old knob can need more locks than a step holds (a louder OSC 2 trades places with OSC 1): then the least heard are left out, and counted.
-            // (True: it is in, or none is needed.)
-            const auto lock = [&](int i) { return v[i] == so.params[i] || pr::needs(v, i) || setLock(g, pos, (uint8_t)i, v[i]); };
-            lock(pr::MODEL);
-            raiseStep(pj, g, lane, pos, stepTrim - trim);
-            if (old_synth::pan(step) != old_synth::pan(old) && !setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step))) ++gOldLocksLost;
-            for (const uint8_t i : kHeardFirst) lock(i);
-            for (int i = 0; i < pr::kParams; ++i) if (!lock(i)) ++gOldLocksLost;   // (every knob: one that found no room above finds none here)
-        }
-}
-
 static void sanitizeTodaysPages(Project& pj) {
-    gOldSounds = gOldLocksLost = 0;
     auto clampPage = [](int16_t* v, int page) {
         for (int i = 0; i < kParamsPerPage; ++i) {
             const ParamDef& d = pageDef(page).p[i];
@@ -155,10 +99,7 @@ static void sanitizeTodaysPages(Project& pj) {
     };
     for (int i = 0; i < kSounds; ++i) {
         Sound& so = pj.sounds[i];
-        if (so.engine == core::unit::Cathode) {
-            convertOldSynth(pj, i);
-            ++gOldSounds;
-        } else if (so.engine == core::unit::Sampler) {
+        if (so.engine == core::unit::Sampler) {
             for (int g = 0; g < kLanePages; ++g) clampPage(so.params + g * kParamsPerPage, kLanePageIds[g]);
             clampPage(so.params + PG_GLOB * kParamsPerPage, PG_GLOB);
         }
@@ -496,6 +437,32 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
 }
 constexpr int kFxBlocks = 8;
 bool gOldFx;   // the file being read is from before COMP's knobs and ROOM's EARLY did what they say (FX is read before every GRND)
+uint16_t gOldNotes;   // bit g: Ground g of the file being read is from before a step stored its pitch (issue 1935): its lanes' records end before their home
+static_assert(cap::kGrounds <= 16, "a bit a Ground");
+
+// A song from before a step stored its pitch and the chord it was written over (issue 1935). Each step held a position, as its lane counted, and
+// SCALE pulled every lane that said FREE. So the song plays as it did: FREE is IN KEY, each lane's home is where it stands, and every step that
+// holds a note is written again at its position, over the chord its Ground has there. A step that holds none stays as no hand wrote it: the lens
+// reads it as the resting position, which is where a rhythm's hit on it played. After sanitize.
+static void spellOldNotes(Project& pj) {
+    for (int gi = 0; gi < cap::kGrounds; ++gi) {
+        if (!(gOldNotes >> gi & 1)) continue;
+        Ground& g = pj.grounds[gi];
+        for (int l = 0; l < cap::kLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if (h.pitch == (uint8_t)Follow::Free) h.pitch = (uint8_t)Follow::InKey;
+            homeLane(pj, g, l);
+            const Follow grid = gridOf(lensOf(pj, h, l));
+            for (int i = 0; i < cap::kMaxSteps; ++i) {
+                StepCore& s = stepAt(g, l, i);
+                if (!stepOn(s) && !stepNote(s)) continue;   // (never written)
+                const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, i));
+                setStepNote(s, sp.note);
+                setStepMarks(s, sp.marks);
+            }
+        }
+    }
+}
 constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with no value that an older build heard otherwise goes without it
 bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
 bool fxMoved(const FxSettings& fx) {
@@ -588,6 +555,9 @@ bool sameStep(const StepCore& a, const StepCore& b) {
     memcpy(&y, &b, sizeof(y));
     return x == y;
 }
+// A step's flags as the file's one byte: the on bit and the marks, as they are stored.
+__attribute__((always_inline)) inline uint8_t flagByte(const StepCore& s) { return (uint8_t)((stepOn(s) ? kStepOn : 0) | stepMarks(s)); }
+__attribute__((always_inline)) inline void setFlagByte(StepCore& s, int b) { setStepOn(s, b & kStepOn); setStepMarks(s, (uint8_t)b); }
 void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     const Ground& z = blank();
     o.u8(index);
@@ -640,7 +610,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         const StepCore& s = g.steps[i];
         if (sameStep(s, z.steps[i])) continue;
         ++steps;
-        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps), (uint8_t)(i % cap::kMaxSteps), s.flags, (uint8_t)s.note, s.vel, s.gate, s.prob, (uint8_t)s.micro, s.energy, s.cond};
+        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps), (uint8_t)(i % cap::kMaxSteps), flagByte(s), (uint8_t)stepNote(s), s.vel, s.gate, s.prob, (uint8_t)s.micro, s.energy, s.cond};
         o.raw(r, sizeof(r));   // (whole: a byte at a time looks for room at each)
     }
     o.fill(stepsAt, (uint32_t)steps, sizeof(uint16_t));
@@ -704,6 +674,7 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
+            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) gOldNotes |= (uint16_t)(1u << index);   // (no home: its steps hold positions, spellOldNotes)
             for (const LaneByte& b : kLaneBytes) {   // (a file that ends sooner leaves the rest as a new lane has them)
                 const int was = laneByteGet(h, b);
                 laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
@@ -735,7 +706,7 @@ void getGround(Cur& c, Project& pj) {
         const int lane = r.u8(-1), step = r.u8(-1);
         if (lane >= 0 && lane < cap::kLanes && step >= 0 && step < cap::kMaxSteps) {
             StepCore& s = stepAt(g, lane, step);
-            s.flags = (uint8_t)r.u8(s.flags); s.note = (int8_t)r.u8((uint8_t)s.note); s.vel = (uint8_t)r.u8(s.vel);
+            setFlagByte(s, r.u8(flagByte(s))); setStepNote(s, r.u8((uint8_t)stepNote(s))); s.vel = (uint8_t)r.u8(s.vel);
             s.gate = (uint8_t)r.u8(s.gate); s.prob = (uint8_t)r.u8(s.prob); s.micro = (int8_t)r.u8((uint8_t)s.micro);
             s.energy = (uint8_t)r.u8(s.energy); s.cond = (uint8_t)r.u8(s.cond);
         }
@@ -791,7 +762,7 @@ void putPhrases(Out& o, const Project& pj) {
             r.u8(kStepBytes - 2);   // (a Ground's step record less its lane and step)
             for (int i = 0; i < len; ++i) {
                 const StepCore& st = ph.steps[i];
-                r.u8(st.flags); r.u8(st.note); r.u8(st.vel); r.u8(st.gate); r.u8(st.prob); r.u8(st.micro); r.u8(st.energy); r.u8(st.cond);
+                r.u8(flagByte(st)); r.u8(stepNote(st)); r.u8(st.vel); r.u8(st.gate); r.u8(st.prob); r.u8(st.micro); r.u8(st.energy); r.u8(st.cond);
             }
         });
     }
@@ -818,7 +789,7 @@ void getPhrases(Cur& c, Project& pj) {
                 Cur q = r.sub((uint32_t)bytes);
                 if (i < cap::kPhraseSteps) {
                     StepCore& st = ph.steps[i];
-                    st.flags = (uint8_t)q.u8(0); st.note = (int8_t)q.u8(0); st.vel = (uint8_t)q.u8(0); st.gate = (uint8_t)q.u8(0);
+                    setFlagByte(st, q.u8(0)); setStepNote(st, q.u8(0)); st.vel = (uint8_t)q.u8(0); st.gate = (uint8_t)q.u8(0);
                     st.prob = (uint8_t)q.u8(0); st.micro = (int8_t)q.u8(0); st.energy = (uint8_t)q.u8(0); st.cond = (uint8_t)q.u8(0);
                 }
                 q.skip();
@@ -1300,6 +1271,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : sampleTable().map) m = -1;
     gOldColour = gOldDecay = gOldFx = false;
+    gOldNotes = 0;
     bool samples = false, oldKeys = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
@@ -1340,6 +1312,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (lib && samples) remap(scratch);
     if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
+    if (gOldNotes) spellOldNotes(scratch);
     if (gOldColour) {
         keepDriveLocks(scratch);
         keepCompLevel(scratch);

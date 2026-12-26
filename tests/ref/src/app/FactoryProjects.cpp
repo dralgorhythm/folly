@@ -98,9 +98,9 @@ void rhythm(Ground& g, int lane, const char* hits, const int8_t* notes = nullptr
     for (int i = 0; i < h.len; ++i) {
         if (hits[i] == '.') continue;
         StepCore& s = stepAt(g, lane, i);
-        s.flags |= kStepOn;
+        setStepOn(s, true);
         s.vel = hits[i] == 'X' ? 127 : hits[i] == 'o' ? 64 : 100;
-        if (notes) s.note = notes[next++];
+        if (notes) setStepNote(s, notes[next++]);
     }
 }
 void euclid(Ground& g, int lane, int len, int hits, int rotate) {
@@ -314,7 +314,7 @@ void maschineLead(Ground& g, int lane) {
     gate(g, lane, 70);
     rhythm(g, lane, "x...x.x.x...x...x...x.x.x...x.x.");
     int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) { stepAt(g, lane, i).note = kNotes[k < 10 ? k : 9]; ++k; }
+    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) { setStepNote(stepAt(g, lane, i), kNotes[k < 10 ? k : 9]); ++k; }
     lock(g, lane, 8, cat(PG_OSC1, 2), 96);           // the same oscillator, hollow
     lock(g, lane, 16, cat(PG_OSC1, 3), 1);           // an octave up, for one note
     lock(g, lane, 16, cat(PG_AMP, 1), 90);
@@ -421,7 +421,7 @@ void demoBass(Ground& g, int lane, bool open) {      // i, i, VI, VII over the G
     gate(g, lane, 12);
     rhythm(g, lane, "x..x..x.x..x..x.x..x..x.x..x..x.");
     int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) stepAt(g, lane, i).note = kNotes[(k++) % 12];
+    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) setStepNote(stepAt(g, lane, i), kNotes[(k++) % 12]);
     for (int i = 0; i < g.lanes[lane].len; i += 4) lock(g, lane, i, cat(PG_FLT1, 1), (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
 }
 
@@ -431,8 +431,8 @@ void demoStab(Ground& g, int lane, bool longTail) {
     rhythm(g, lane, longTail ? "x..............................." : "......x.........x.....x.........");
     for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) chord(g, lane, i, kChordMin);
     if (longTail) { send(g, lane, 0, REVERB, 100); return; }
-    stepAt(g, lane, 16).note = -4;                   // the second bar's chord moves with the bass
-    stepAt(g, lane, 22).note = -2;
+    setStepNote(stepAt(g, lane, 16), -4);                   // the second bar's chord moves with the bass
+    setStepNote(stepAt(g, lane, 22), -2);
     send(g, lane, 22, DELAY, 90);                    // the last one into the delay
 }
 
@@ -613,7 +613,7 @@ void makeExactScene(Project& pj) {
     chord(g, 0, 4, 2);
     lock(g, 0, 4, lockKeyOfStep(LS_STRUM), 30);
     stepAt(g, 0, 4).vel = 70;
-    stepAt(g, 0, 2).flags |= kStepOn;
+    setStepOn(stepAt(g, 0, 2), true);
     for (int j = 0; j < kOldSteps; ++j) {
         lock(g, 1, j, cat(PG_FLT1, 1), 20 + 5 * (j % 8));
         send(g, 3, j, REVERB, 110);

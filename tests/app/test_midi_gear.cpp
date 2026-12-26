@@ -552,7 +552,7 @@ static void recorded() {
         r.ui->undoing().start();
         r.key(Key::Rec);
         r.key(Key::Play);
-        const int notes[] = {root, root + 7, root + 12, root + 36};   // the last is past a step's reach: an octave down
+        const int notes[] = {root, root + 7, root + 12, root + 36};
         const int at[] = {2, 5, 8, 12}, held[] = {1, 1, 3, 1};
         for (int k = 0; k < 4; ++k) {
             r.to(at[k]);
@@ -571,10 +571,10 @@ static void recorded() {
         for (size_t i = from; i < r.f.notes.size(); ++i) heard.push_back(r.f.notes[i].note);
         for (int k = 0; k < 4; ++k) {
             const StepCore& st = stepAt(r.pj->grounds[0], kLane, at[k]);
-            const int want = k == 3 ? root + 24 : notes[k];
+            const int want = notes[k];
             ok(stepOn(st) && st.vel == 70 + k && abs(st.micro) <= 1, std::string(c.what) + ": on its step, as hard as it was played");
             if (k == 2) ok(abs(gateLen(st.gate) - 3 * kGatePerStep) <= kGatePerStep / 8, std::string(c.what) + ": as long as it was held (" + std::to_string(gateLen(st.gate)) + ")");
-            if (c.pitch == (int)Follow::Free) ok(st.note == want - root, std::string(c.what) + ": the note played (" + std::to_string(st.note) + ")");
+            if (c.pitch == (int)Follow::Free) ok(stepNotch(*r.pj, r.pj->grounds[0], kLane, st) == want - root, std::string(c.what) + ": the note played (" + std::to_string(stepNotch(*r.pj, r.pj->grounds[0], kLane, st)) + ")");
         }
         if (c.pitch != (int)Follow::Free) ok(heard.size() >= 4 && heard[0] % 12 == notes[0] % 12 && heard[2] == heard[0] + 12, std::string(c.what) + ": it plays back the notes played");
         r.key(Key::SongK);
@@ -599,6 +599,39 @@ static void recorded() {
 }
 
 // A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
+// A take with no end, from a sequencer on eight channels (#1990): UNDO's record of it stops growing once every step has been written, what was done before
+// the take is still there to undo, and one UNDO takes the take back.
+static void takeWithoutEnd() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "TAKE", 0, 120);
+    for (int l = 0; l < 8; ++l) { a->sounds[l].midiCh = (uint8_t)(l + 1); a->grounds[0].lanes[l].pitch = (uint8_t)Follow::Free; }
+    Rig r(*a);
+    r.ui->turn(0, 1);
+    r.blocks(1000);
+    const int before = r.ui->undoing().undos();
+    const std::unique_ptr<Ground> was(new Ground(r.pj->grounds[0]));
+    r.key(Key::Rec);
+    r.key(Key::Play);
+    uint32_t s = 1;
+    const auto rnd = [&](uint32_t n) { s = s * 1664525u + 1013904223u; return (int)((s >> 8) % n); };
+    size_t full = 0;
+    for (int i = 0; i < 4000; ++i) {
+        const int ch = rnd(8), note = 48 + rnd(25);
+        r.send(midi::Type::NoteOn, ch, note, 30 + rnd(90));
+        r.blocks(2 + rnd(12));
+        r.send(midi::Type::NoteOff, ch, note, 0);
+        r.blocks(1 + rnd(8));
+        if (i == 1999) full = r.ui->undoing().used();
+    }
+    ok(before > 0 && r.ui->undoing().undos() == before + 1, "a take of 4000 notes is one step, and what came before it is there: " + std::to_string(r.ui->undoing().undos()));
+    ok(full && r.ui->undoing().used() < full + 400, "its record does not grow with the notes: " + std::to_string(r.ui->undoing().used()) + " bytes, " + std::to_string(full) + " at half");
+    r.key(Key::Rec); r.key(Key::Stop);
+    r.blocks(100);
+    r.key(Key::SongK);
+    r.blocks(100);
+    ok(!memcmp((const void*)was->steps, (const void*)r.pj->grounds[0].steps, sizeof was->steps), "one UNDO, and none of its notes is left: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
+}
+
 static void worldHears() {
     std::unique_ptr<Project> a(new Project);
     makeSong(*a, "LISTENS", 0, 120);
@@ -635,6 +668,7 @@ int main() {
     cablePulled();
     keyboard();
     recorded();
+    takeWithoutEnd();
     worldHears();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/Staged.h"
 #include "app/Toast.h"
 
 // STEP as a house's own (gfx/pages/House.cpp)
@@ -68,6 +67,7 @@
     /* the transport, patterns and lanes */                 \
     X(WaitingMidiClock, "WAITING FOR MIDI CLOCK")           \
     X(WaitingSync, "WAITING FOR SYNC")                      \
+    X(ClockNow, "CLOCK IS NOW @")                           \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(PatternNext, "GROUND # AFTER #")                        \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
@@ -232,8 +232,6 @@
     X(Resumed, "@ IS BACK")                                 \
     X(OlderSaveLoaded, "OLDER SAVE LOADED")                 \
     X(SamplesMissing, "SAMPLES MISSING: #")                 \
-    X(OldSoundsConverted, "# OLD SOUNDS CONVERTED")         \
-    X(LoadedLocksLost, "LOADED, # LOCKS LOST")              \
     X(SavedToSlot, "SAVED TO SLOT #")                       \
     X(OverwroteSlot, "OVERWROTE SLOT #")                    \
     X(SongNotSaved, "@ NOT SAVED")                          \
@@ -316,7 +314,7 @@
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
-    X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
+    X(NeedsPitchOnKey, "NEEDS PITCH: FOLLOWS")            \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
     X(LoopHasItsTime, "A LOOP KEEPS TIME")                \
@@ -430,6 +428,7 @@
     X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
     X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
+    X(TakeIsOpen, "SONG NOT LOADED: A TAKE IS OPEN") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \

@@ -317,9 +317,10 @@ void drawStones(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, b
         const StepView v = ph ? StepView{} : stepView(g, li, i, f.tp.fill, smp);
         const StepCore& s = ph ? ph->steps[i] : v.c;
         if (ph ? !stepOn(s) : !v.on) continue;
-        if (first < 0) first = s.note;
-        differ = differ || s.note != first;
-        hits[count++] = {around((float)i + lean, (float)n), (float)lift.of(i, s.vel ? s.vel : 1) / 127.0f, (float)(heard ? heardNote(pj, ui, s.note) : s.note), (float)gateLen(s.gate) / (float)kGatePerStep, 1.0f,
+        const int notch = ph ? phraseNotch(s) : stepNotch(pj, g, li, s);
+        if (first < 0) first = notch;
+        differ = differ || notch != first;
+        hits[count++] = {around((float)i + lean, (float)n), (float)lift.of(i, s.vel ? s.vel : 1) / 127.0f, (float)(heard ? heardNote(pj, ui, notch) : notch), (float)gateLen(s.gate) / (float)kGatePerStep, 1.0f,
                          (uint8_t)(ph ? ratchet(s) : 1), (uint8_t)(i + i / 4), true};
     }
     notes = heard || (notes && differ);

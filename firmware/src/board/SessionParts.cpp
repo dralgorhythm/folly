@@ -4,6 +4,7 @@
 
 #include "app/FxParams.h"
 #include "app/Model.h"
+#include "app/Spelling.h"
 #include "app/Theory.h"
 #include "app/SongKnobs.h"
 #include "core/capacity/Hand.h"
@@ -43,7 +44,12 @@ int starterRow(const char* name) {
     for (int i = 0; i < app::kFactoryProjects; ++i) if (strcmp(app::factoryProjectName(i), name) == 0) return app::kDemoRow + i;
     return app::kDemoRow;
 }
-void song(Panel& p, const char* name) { load(p, starterRow(name)); everyLane(p); play(p); }
+void song(Panel& p, const char* name) {   // stopped first: over a song that plays it would come at the next bar, on top of what the part sets up now
+    stop(p);
+    load(p, starterRow(name));
+    everyLane(p);
+    play(p);
+}
 constexpr int kSongSecs = 30;
 void fillHalf(Panel& p, int n) {   // every second
     if (n == kSongSecs / 2) p.ui.keyDown(app::Key::Fill);
@@ -87,6 +93,7 @@ void sounds(Panel& p) {
     play(p);
 }
 void presetsAll(Panel& p) {
+    stop(p);
     load(p, app::kDemoRow);
     laneTap(p.ui, 6);   // count-ok: BASS, a synth lane
     sounds(p);
@@ -102,20 +109,22 @@ void nextKit(Panel& p, int n) {
     tap(p.ui, app::Key::Ok);
 }
 void demoAgain(Panel& p) { load(p, app::kDemoRow); play(p); }
-void loadAndUndo(Panel& p, int n) {   // each second: a load, PLAY; two later UNDO, which asks; then its second press, PLAY. (Both stop the song)
+constexpr int kLoadSecs = 58;
+void loadAndUndo(Panel& p, int n) {   // each second: a load, which waits for the bar; two later UNDO, which asks; then its second press
     constexpr int kPeriod = 5;
-    const int at = n % kPeriod;
+    if (n == kLoadSecs - 2) { stop(p); return; }   // nothing may still wait when the next part sets its song up: STOP brings it at once
+    const int at = n == kLoadSecs - 1 ? kPeriod : n % kPeriod;
     if (at == 0) load(p, app::kNewRow + 1 + n / kPeriod % (cap::kStarters - 1));
     if (at == 2 || (at == 3 && p.ui.asking())) tap(p.ui, app::Key::SongK);
-    if (at == 0 || at == 3) play(p);
+    if (at == 0 || at == 3 || at == kPeriod) play(p);
 }
 void songPage(Panel& p) {
     page(p, app::Key::Glob);
     if (!p.ui.onSong()) tap(p.ui, app::Key::Right);
 }
 void round(Panel& p) {
-    load(p, app::kDemoRow);
     stop(p);
+    load(p, app::kDemoRow);
     songPage(p);
     p.ui.turn(7, 3);
     shiftTap(p.ui, app::Key::Add);
@@ -180,7 +189,7 @@ constexpr Part kMoves[] = {
     {"CARDS", 60, table, land, 2000},
     {"PRESETS SCROLLED", 40, presetsAll, scroll, 400},
     {"KITS", 60, kits, nextKit, 5000},
-    {"SONGS LOADED AND UNDONE", 58, demoAgain, loadAndUndo, 1000},
+    {"SONGS LOADED AND UNDONE", kLoadSecs, demoAgain, loadAndUndo, 1000},
     {"ROUND", 400, round, nullptr, 0, true},
     {"SIX KNOBS RECORDED", 20, record, sixKnobs, 60},
     {"SIX KNOBS PLAYED BACK", 20, playBack},
@@ -444,9 +453,25 @@ void everyFill(Panel& p, int key, int scale) {
 }
 constexpr int kFillSecs = 20;
 void fillUp(Panel& p, int n) { if (n == kFillSecs - 1) p.ui.keyUp(app::Key::Fill); }
+// ... and with every lane on FOLLOWS CHORD, each note written under one chord and played under another: the dearest a note is to read (#1935; tests/qemu/kernels.cpp, seq.step.fill.chord)
+void everyFillAway(Panel& p) {
+    stop(p);
+    p.pj.key = 4;   // count-ok: E
+    p.pj.scale = app::kScaleMinor;
+    app::Ground& g = p.pj.grounds[0];
+    for (int l = 0; l < cap::kLanes; ++l) {
+        g.lanes[l].pitch = (uint8_t)app::Follow::Chord;
+        app::homeLane(p.pj, g, l);
+        for (int i = 0; i < g.lanes[l].len; ++i)
+            if (app::stepOn(app::stepAt(g, l, i))) app::setStepNotch(p.pj, g, l, i, i % cap::kLanes);
+    }
+    for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
+    everyFill(p, p.pj.key, p.pj.scale);
+}
 constexpr Part kFills[] = {
     {"EVERY FILL, NO SCALE", kFillSecs, [](Panel& p) { everyFill(p, 0, 0); }, fillUp, 1000},
     {"EVERY FILL, E MINOR", kFillSecs, [](Panel& p) { everyFill(p, 4, app::kScaleMinor); }, fillUp, 1000},   // count-ok: E
+    {"EVERY FILL, CHORDS AWAY", kFillSecs, everyFillAway, fillUp, 1000},
 };
 // Each World's own page for a few seconds, on its first preset, in the slot that lanes play already (the knob that picks one would put its list over the page)
 void eachWorld(Panel& p, int n) {

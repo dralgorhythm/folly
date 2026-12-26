@@ -136,7 +136,7 @@ struct Heard {
     int at, note, vel;
     bool operator==(const Heard& o) const { return at == o.at && note == o.note && vel == o.vel; }
 };
-std::vector<Heard> heard(const Ground& g, int l) {
+std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {   // (each note the position its lane counts: app/Spelling.h)
     std::vector<Heard> out;
     const LaneHead& h = g.lanes[l];
     const uint32_t steps = (uint32_t)g.bars * cap::kStepsPerBar;
@@ -144,12 +144,12 @@ std::vector<Heard> heard(const Ground& g, int l) {
         OwnPlace o;
         if (!ownPlace(ownRate(h), at / 2 % steps, at / 2 / steps, steps, (int)(at & 1), o)) continue;
         const int i = (int)(o.place % h.len);
-        if (stepPlays(g, l, i, false)) out.push_back({(int)at, stepAt(g, l, i).note, stepAt(g, l, i).vel});
+        if (stepPlays(g, l, i, false)) out.push_back({(int)at, stepNotch(pj, g, l, stepAt(g, l, i)), stepAt(g, l, i).vel});
     }
     return out;
 }
 // Lane `l` written so that it sounds the same at SPEED `rate`. False: that can't be written.
-bool rewrite(Ground& g, int l, uint8_t rate) {
+bool rewrite(const Project& pj, Ground& g, int l, uint8_t rate) {
     static Ground was;
     was = g;
     LaneHead& h = g.lanes[l];
@@ -172,7 +172,7 @@ bool rewrite(Ground& g, int l, uint8_t rate) {
     }
     h.len = (uint8_t)(twice ? h.len * 2 : h.len / 2);
     setStepRate(h, rate);
-    return heard(was, l) == heard(g, l);
+    return heard(pj, was, l) == heard(pj, g, l);
 }
 
 int respelt[2] = {};   // the lanes tried at HALF and at DOUBLE
@@ -185,13 +185,13 @@ void speeds(const StarterDef& s) {
     for (int l = 0; l < cap::kLanes; ++l) for (const uint8_t rate : {PR_HALF, PR_DOUBLE}) {
         if (!lanePlaysOn(pj, pj.grounds[kFrom], l)) continue;
         other = pj;
-        if (!rewrite(other.grounds[kFrom], l, rate)) continue;
+        if (!rewrite(other, other.grounds[kFrom], l, rate)) continue;
         ++respelt[rate == PR_DOUBLE];
         for (int k = 0; k < kNextParts; ++k) for (uint32_t take = 0; take < 2; ++take) {   // count-ok: one more take
             makePart(pj, kFrom, kTo, (NextPart)k, take);
             makePart(other, kFrom, kTo, (NextPart)k, take);
             for (int m = 0; m < cap::kLanes; ++m) {
-                const std::vector<Heard> a = heard(pj.grounds[kTo], m), b = heard(other.grounds[kTo], m);
+                const std::vector<Heard> a = heard(pj, pj.grounds[kTo], m), b = heard(other, other.grounds[kTo], m);
                 ok(a == b, std::string(s.name) + ": " + kNames[k] + " with lane " + std::to_string(l) + (rate == PR_HALF ? " at HALF" : " at DOUBLE") + ", lane " + std::to_string(m) + " plays "
                    + std::to_string(b.size()) + " hits in four bars, not the same " + std::to_string(a.size()));
             }

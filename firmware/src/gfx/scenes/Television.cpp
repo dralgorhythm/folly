@@ -50,7 +50,7 @@ struct Sheet {
     void put(int x, int y, uint8_t c) const { uint8_t& b = px[(y + 1) * kHalf + (x >> 1)]; b = (uint8_t)(x & 1 ? (b & 15) | c << 4 : (b & 240) | c); }
 };
 SheetRoom gSheet((size_t)Sheet::kHalf * (kSH + 1));
-uint8_t inkAt(const Backdrop& b, int x, int y) { return (uint8_t)(b.px[(size_t)y * (size_t)(b.w / 2) + (size_t)(x >> 1)] >> ((x & 1) * 4) & 15); }   // count-ok: a nibble
+uint8_t inkAt(const Backdrop& b, int x, int y) { return (uint8_t)(b.stored(y)[x >> 1] >> ((x & 1) * 4) & 15); }   // count-ok: a nibble
 
 // The columns [x0, x1) of the game in blocks of `size`. The sky's blocks stand, the ground's go with the ground and Fern's with Fern: so nothing shimmers.
 // `plain`: the sky's bands meet in a line, as a seam of single dots would be battlements in blocks

@@ -29,6 +29,7 @@ struct TransportView {
     int32_t gstep = -1;     // that step counted from PLAY (ACCENT's threes fall by it)
     uint8_t stepPart = 0;   // how far that step has sounded, 0..255 of it: what glides between steps
     uint16_t bpm = 0;   // the tempo heard (app/Transport.h tempoHeard)
+    const char* waitsFor = nullptr;   // playing, and silent: the clock that has to come first (CLOCK's own word for it)
     uint16_t chordBar = 0;   // the chord heard: its bar in the progression, its degree and ChordFlags (app/Transport.h)
     uint8_t chordDegree = 0, chordFlags = 0;
     float through(int steps) const { return playing && shownStep >= 0 ? ((float)(shownStep % steps) + (float)stepPart / 256.0f) / (float)steps : 0.0f; }   // how far it is in every `steps` steps, 0 to 1; stopped 0

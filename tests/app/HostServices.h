@@ -157,7 +157,7 @@ class HostServices : public app::Services {
         ph.kind = (uint8_t)app::Role::Chord;
         ph.len = 16;   // count-ok: a bar
         memcpy(ph.name, "NIGHT BUS", 9);
-        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 16); if (i % 4 == 0) ph.steps[i].flags = app::kStepOn; }
+        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 16); if (i % 4 == 0) app::setStepOn(ph.steps[i], true); }
         app::PhraseChords c{};
         c.length = 4; c.rate = 2;
         c.slots[1] = {3, app::kSlotBorrow}; c.slots[2].degree = 5; c.slots[3].degree = 6;

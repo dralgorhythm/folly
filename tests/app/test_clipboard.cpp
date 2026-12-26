@@ -36,7 +36,7 @@ static void laneTests() {
     Ground& g = pj->grounds[0];
     LaneHead& src = g.lanes[2];
     src.root = 40; src.len = 11; src.euK = 5; src.euR = 3; src.source = SRC_EUCLID;
-    stepAt(g, 2, 4).flags = kStepOn;
+    setStepOn(stepAt(g, 2, 4), true);
     clearLaneLocks(g, 2);
     ok(setLock(g, stepPos(2, 4), 9, 77), "an engine lock on lane 3 step 5");
     ok(setLock(g, stepPos(2, 4), (uint8_t)(kLockColour + 4), -30), "a COLOUR lock on the same step");
@@ -48,7 +48,7 @@ static void laneTests() {
     ok(memcmp(c->lane().steps, &g.steps[stepPos(2, 0)], sizeof(c->lane().steps)) == 0, "the held steps are the lane's");
     ok(c->lane().nLocks == 2 && c->lane().locks[0].pos == 4, "the lane's locks are held, by step");
 
-    src.root = 50; stepAt(g, 2, 4).flags = 0;
+    src.root = 50; setStepOn(stepAt(g, 2, 4), false);
     ok(c->lane().head.root == 40 && stepOn(c->lane().steps[4]), "changing the source afterwards leaves the held lane alone");
 
     // pasting over a lane of another Ground: its old locks go, the clip's come in
@@ -113,7 +113,7 @@ static Phrase phrase(uint16_t id, const char* name, int hit) {
     ph.len = 16;
     strcpy(ph.name, name);
     for (StepCore& s : ph.steps) freshStep(s, 20);
-    ph.steps[hit].flags = kStepOn;
+    setStepOn(ph.steps[hit], true);
     return ph;
 }
 static void plays(Project& pj, int ground, int lane, const Phrase& ph) {

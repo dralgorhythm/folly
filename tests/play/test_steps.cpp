@@ -135,14 +135,14 @@ void blank(app::Project& pj) {
         for (int l = 0; l < app::kLanes; ++l) {
             g.lanes[l].source = app::SRC_STEPS;
             g.lanes[l].arp.mode = 0;
-            for (int i = 0; i < cap::kMaxSteps; ++i) app::stepAt(g, l, i).flags = 0;
+            for (int i = 0; i < cap::kMaxSteps; ++i) app::setStepOn(app::stepAt(g, l, i), false);
         }
     pj.grounds[0].bars = 1;
 }
 
 void on(app::Ground& g, int lane, int step, uint8_t cond = app::COND_ALWAYS) {
     app::StepCore& s = app::stepAt(g, lane, step);
-    s.flags |= app::kStepOn;
+    app::setStepOn(s, true);
     s.prob = 100;
     s.micro = 0;
     s.cond = cond;
@@ -245,7 +245,7 @@ void stopTests() {
         blank(pj);
         for (int li : {2, 3}) {
             app::StepCore& st = app::stepAt(pj.grounds[0], li, 0);
-            st.flags |= app::kStepOn;
+            app::setStepOn(st, true);
             st.gate = app::gateOf((li == 2 ? 64 : 3) * app::kGatePerStep);
         }
     });
@@ -273,7 +273,7 @@ void followTests() {
         app::Ground& g = pj.grounds[0];
         g.lanes[3].root = 48;
         for (int i = 0; i < 16; i += 4) on(g, 3, i);
-        app::stepAt(g, 3, 4).note = 7;
+        app::setStepNotch(pj, g, 3, 4, 7);
         app::stepAt(g, 3, 8).vel = 50;
         g.lanes[5].source = app::SRC_FOLLOW; g.lanes[5].follow = 3; g.lanes[5].root = 60;
         g.lanes[6].source = app::SRC_FOLLOW; g.lanes[6].follow = 5; g.lanes[6].root = 36;   // a chain: 6 follows 5 follows 3
@@ -393,7 +393,7 @@ void leanGround(app::Project& pj) {
     ph.id = kLeanPhrase;
     snprintf(ph.name, sizeof(ph.name), "LEANT");
     ph.len = 16;
-    for (int i = 0; i < 16; ++i) { ph.steps[i] = app::stepAt(g, 5, 0); ph.steps[i].flags = i % 3 ? 0 : app::kStepOn; ph.steps[i].vel = 100; ph.steps[i].prob = 100; }
+    for (int i = 0; i < 16; ++i) { ph.steps[i] = app::stepAt(g, 5, 0); app::setStepOn(ph.steps[i], !(i % 3)); ph.steps[i].vel = 100; ph.steps[i].prob = 100; }
     app::keepPhrase(pj, ph);
     g.lanes[2].source = app::SRC_PHRASE; g.lanes[2].phrase = kLeanPhrase;
     play::setWorld(g, 0, core::unit::Fireflies);

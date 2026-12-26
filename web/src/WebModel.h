@@ -47,7 +47,7 @@ inline StepView stepView(const app::Panel& ui, const app::Ground& g, int lane, i
     const int i = step >= 0 && step < app::kMaxSteps ? step : 0, pos = app::stepPos(lane, i);
     const app::StepCore& st = app::stepAt(g, lane, i);
     const int slice = app::lockValue(g, pos, (uint8_t)app::lockFromRuntime(app::lockKey(app::PG_SLC, app::SLC_SLICE), true), 0);
-    return {st.note, st.vel, st.gate, st.prob, ui.stepEx(lane, i).chord, app::findLocks(g, pos, nullptr), slice};
+    return {app::stepNotch(ui.project(), g, lane, st), st.vel, st.gate, st.prob, ui.stepEx(lane, i).chord, app::findLocks(g, pos, nullptr), slice};
 }
 
 // SLICE and LOOP on a sampler lane's sample: how many cuts, and whether LOOP's search has landed (with no better points too: the screen says which)

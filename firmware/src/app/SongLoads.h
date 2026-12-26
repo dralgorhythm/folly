@@ -42,6 +42,7 @@ class SongLoads {
 
     // The slot the panel points at (Panel::slot_): now, or on a bar line if something plays. `wire`: a Program Change asks, and of a slot's
     // two songs it always brings the one with changes, where a press again brings the other.
+    void tellsClock(uint8_t was);
     void load(bool wire = false);
     void tick();   // every pass: posts the song that waits once its samples are in, finishes the one that has landed
     void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
@@ -54,8 +55,12 @@ class SongLoads {
     // tape has other changes already (Beside::apart). Any other is lost to all but UNDO. The screen says which, once the load has had its say.
     void goes();
     bool nudged(const Project& song) const { return ofAnother() && !wrote(song); }   // it is still the tape it came from, for all its knobs
+    void begins() { began_ = true; }   // the device started with the song in memory
     void knowsTape();   // ... which has to be known by then, while the card's room is free
     void onTape();   // the song in memory is back: if its slot has gone since, or never got it, it is of none
+    // The song in memory lies in the card's room while the show plays (true), and is back (false). What the card did meanwhile is looked at then.
+    void aside(bool on);
+    void leftEnds(bool now);   // the song on its way to the card has got there, or not. `now`: not later
 
    private:
     enum : uint8_t { Load, ByUndo, ByRedo };
@@ -65,19 +70,20 @@ class SongLoads {
         bool end = false;        // chosen in the last slot of the song that plays: it waits for that song's end, not for the next bar line
         bool wire = false;
         int16_t slot = 0;
+        uint8_t tape = 0;        // CardSlots::tape of it as it was read: another card may be in by the time it lands
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
         bool fellBack = false;
-        int16_t reset = 0, lost = 0;   // old sounds converted, and the locks that found no room
         Face face = Face::Only;
         uint8_t back = Load;     // not Load: the song UNDO or REDO brings back from where it waits
     };
 
+    bool takeOpen();
     bool besides() const;   // a load goes in beside the song that plays
     void loadBeside(int slot, bool wire);
     int stepsLeft() const;
     void names(int slot, const char* name);                              // a song load, as UNDO calls it
-    void says(Face face, bool fellBack, int missing, int reset, int lost);   // what a load says once it is in
+    void says(Face face, bool fellBack, int missing);   // what a load says once it is in
     Face faceOf(int slot, bool wire);
     void stays();
     const Project* reads(int slot, Face& face, int& missing);
@@ -91,9 +97,9 @@ class SongLoads {
     bool takesSlot(Project& song);
     void promised(const Project& song);
     void foundAgain();
+    bool aside_ = false;
     void otherLeft();   // it has landed: the one before it is in the second project, and stays there until
     void otherGoes();   // ... the next pass, or that has another use
-    void leftEnds(bool now);
     SongNeed needs(const Project& next, int ground, bool row) const;
     void stages();
     void callsOff();   // the one that waits gives up its bar line
@@ -117,6 +123,7 @@ class SongLoads {
     bool full_ = false;        // it had no slot to go to
     // A song that was given a slot of its own: the row it came from (kNoSlot: none was), and its mark. One that did not get there goes back to that row if UNDO brings it.
     struct Given { uint32_t mark = 0; int8_t row = kNoSlot; uint8_t tape = 0; } fresh_, lost_;
+    bool began_ = false;       // the song in memory is the one from before the power went
     bool other_ = false;       // the song in the second project has yet to go to otherFrom_ (not in the pass it landed in, whose work is the new song's)
     int8_t otherFrom_ = kNoSlot;
     // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from

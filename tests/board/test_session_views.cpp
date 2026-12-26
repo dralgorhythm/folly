@@ -62,6 +62,8 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 // K9's parts, played: `seen` looks at the panel as each part ends
 struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0, worlds = 0; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
+    static Project other;   // as on the board: a song loaded while one plays waits for the bar
+    r.tp.song.other = &other;
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
     r.ui->tick();
@@ -121,6 +123,8 @@ static void hands() {
     constexpr int kRuns = 6, kFirst[] = {150, 150, 160, 170, 180, 190, 200};   // count-ok: K19's runs, one of them twice, and three more
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
+        static Project other;
+        r.tp.song.other = &other;   // (as playParts)
         r.ui->startedOn({kDemoRow, 0});
         r.key(Key::Play);
         board::PartTour t(board::PartTour::Random, kFirst[run]);
@@ -264,12 +268,15 @@ int main() {
             check(p.engines.count(core::unit::Sampler) == 1 && p.place == Place::File && p.playing, p.name + ": and a sample, on SOUNDS, over the song");
         }
     }
-    {   // FILL held through each part, the last step of the bar locked on every lane, and a SCALE in the second
+    {   // FILL held through each part, the last step of the bar locked on every lane, a SCALE from the second on, and lanes that follow in the last
         Rig r;
         makeStressProject(*r.pj);
         const int locks = r.pj->grounds[0].nLocks;
         for (const PartSeen& p : playParts(r, board::PartTour::Fills)) check(p.lanesOn == kLanes && !r.tp.fill, p.name + ": every lane on, FILL let go at the end");
         check(r.pj->grounds[0].nLocks > locks && r.pj->scale == kScaleMinor, std::to_string(r.pj->grounds[0].nLocks - locks) + " more locks");
+        int away = 0;   // lanes that follow the chord, with notes written under another
+        for (int l = 0; l < kLanes; ++l) away += r.pj->grounds[0].lanes[l].pitch == (uint8_t)Follow::Chord && laneHasNotes(r.pj->grounds[0], l);
+        check(away == kLanes, "and in the last part " + std::to_string(away) + " lanes follow the chord");
     }
     {
         Rig r;

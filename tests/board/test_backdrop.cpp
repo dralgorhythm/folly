@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <filesystem>
 #include <set>
 #include <string>
 #include <vector>
@@ -149,6 +150,51 @@ static void testMovingMark(const gfx::Backdrop& bd, const gfx::Backdrop& other) 
     printf("  backdrop + moving mark: at most %d tiles a frame; world switch: %u tiles sent\n", worst, lcd.tilesSent);
 }
 
+// A sheet of figures is stored without its blank last rows (tools/bake_backdrop.py). Any window of any sheet draws as it does on the whole one, also where
+// it reaches below what is stored: so no scene has to know how much of its sheet there is.
+static void testFigures() {
+    int sheets = 0, left = 0;
+    for (const char* dir : {DBOY_BACKDROP_DIR, DBOY_BACKDROP_DIR "/../../../content/art"})
+        for (const auto& e : std::filesystem::directory_iterator(dir)) {
+            const std::string name = e.path().filename().string();
+            if (e.path().extension() != ".nbd") continue;
+            const std::vector<uint8_t> file = readFile(e.path().string());
+            if (name.size() < 9 || name.compare(name.size() - 9, 9, "_cast.nbd") != 0) {
+                ok(file.size() > 7 && !file[6] && !file[7], name + ": a place has all its rows (some pages read its pixels themselves)");
+                continue;
+            }
+            gfx::Backdrop cut, whole;
+            if (!gfx::Backdrop::parse(file.data(), file.size(), cut)) { ok(false, name + ": parses"); continue; }
+            const size_t half = (size_t)cut.w / 2;
+            std::vector<uint8_t> full = file;
+            full[6] = full[7] = 0;
+            for (int y = cut.h - cut.left; y < cut.h; ++y) full.insert(full.end(), file.end() - (long)half, file.end());
+            ok(gfx::Backdrop::parse(full.data(), full.size(), whole) && whole.left == 0, name + ": its whole sheet parses");
+            bool blank = cut.left == 0;
+            if (!blank) {
+                blank = true;
+                for (size_t i = 0; i < half; ++i) blank = blank && file[file.size() - half + i] == (cut.px[0] & 15) * 17;
+            }
+            ok(blank, name + ": what is left out is see-through");
+            for (const int sx : {0, cut.w / 2}) {
+                const auto draw = [&](const gfx::Backdrop& sheet) {   // half the sheet, all its rows, every way round, still and swinging
+                    gfx::Canvas cv(gArena, sizeof gArena);
+                    cv.begin(0x203040);
+                    for (int i = 0; i < 8; ++i)
+                        cv.figure(i % 4 * gfx::kWidth / 4, i / 4 * gfx::kHeight / 2, cut.w / 2, cut.h, sheet, sx, 0, 0xFFE08A, 0xFFFFFF, i % 4, 255, i / 4 * 4, i, 128);
+                    std::vector<uint16_t> out(gFull.size());
+                    rasterFull(cv, out.data());
+                    return out;
+                };
+                ok(draw(cut) == draw(whole), name + ": every figure as on the whole sheet, from column " + std::to_string(sx));
+            }
+            ++sheets;
+            left += cut.left;
+        }
+    ok(sheets > 30 && left > 0, "the sheets are there, and some are cut");
+    printf("  figures: %d sheets, %d blank rows left out\n", sheets, left);
+}
+
 static void testRefusals(const std::vector<uint8_t>& good) {
     gfx::Backdrop bd;
     auto refused = [&](std::vector<uint8_t> f, const char* what) {
@@ -161,7 +207,8 @@ static void testRefusals(const std::vector<uint8_t>& good) {
     f = good; f[4] = 0; refused(f, "art pixel 0");
     f = good; f[4] = 2; refused(f, "size does not fill the screen");
     f = good; f[5] = 17; refused(f, "17 colours");
-    f = good; f[6] = 1; refused(f, "a codec this build lacks");
+    f = good; f[6] = 1; refused(f, "a row left out, by its header alone");
+    f = good; f[6] = 180; f.resize(gfx::kBackdropHeader); refused(f, "every row left out");
     f = good; f[5] = 2; refused(f, "an index past the colours used");
     ok(!gfx::Backdrop::parse(nullptr, 0, bd), "refused: nothing");
 }
@@ -184,6 +231,7 @@ int main() {
     testPackage("traffic", traffic, trFile);
     ok(traffic.hash != sandpile.hash && traffic.hash != fireflies.hash && traffic.hash != loom.hash && traffic.hash != tombola.hash, "every picture its own hash");
     testMovingMark(fireflies, sandpile);
+    testFigures();
     testRefusals(fFile);
     const size_t each = gfx::kBackdropHeader + (size_t)(gfx::kWidth / 3) * (gfx::kHeight / 3) / 2;
     printf("sdram backdrops: %zu bytes for cap::kBackdrops = %d at a 3 px art pixel (%zu each)\n", each * cap::kBackdrops, cap::kBackdrops, each);

@@ -167,7 +167,7 @@ void takerig::testUndoWhileRecording() {
             const int step = (int)(h.tick / cap::kTicksPerStep), next = (int)((h.tick + cap::kTicksPerStep / 4) / cap::kTicksPerStep);   // (a hit may start before its line)
             if (step < 5 || step > 15 || !CardTable::drumLane(*r.pj, r.pj->grounds[0], r.ui->sel(), h.lane)) continue;
             const Phrase* p = phraseAt(*r.pj, r.pj->grounds[0].lanes[h.lane].phrase);
-            (p && (p->steps[step % p->len].flags | p->steps[next % p->len].flags) & kStepOn ? on : off)++;
+            (p && (stepOn(p->steps[step % p->len]) || stepOn(p->steps[next % p->len])) ? on : off)++;
         }
         ok(r.tp.cards.any() && on > 4 && !off, "the new drums play before the next bar line: " + std::to_string(on) + " hits of theirs, " + std::to_string(off) + " not");
         r.to(50); r.stop();

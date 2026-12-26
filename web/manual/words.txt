@@ -717,7 +717,7 @@ EightAreSteps: Lane keys 9 and 10 do nothing on `STEPS`. {{key:FACE BACK}} and {
 NoStepCopied: Hold a step on {{key:STEP}} and press {{key:COPY}} first.
 LaneIsCopied: What you copied is a whole lane. Hold {{key:PASTE}} and tap the lane key it goes to.
 StepIsCopied: What you copied is one step. Go to {{key:STEP}} and paste it there.
-NoteNotKept: You heard the note, but no step of this lane can play it back: a semitone outside the scale, a note outside the chord on a lane that follows the chords, or more than two octaves from the lane's root. The lane keys in {{ref:sounds}} say more.
+NoteNotKept: You heard the note, but this lane's sample is cut in slices, and its steps play slices, not notes. The lane keys in {{ref:sounds}} say more.
 RecOnNotes: On `STEPS` a lane key switches a step, so there is nothing to record. Press {{key:STEP}} for `NOTES`, or play on {{key:HOME}}.
 OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
 NoWholeMix: This page is always one lane's or one Ground's. The whole mix is {{key:SHIFT}} with {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}.
@@ -778,6 +778,7 @@ CannotSaveThat: There is nothing on this lane that can be saved as a sound.
 PresetUnreadable: That file is damaged. Copy it again from the install package.
 ShiftChangesInstrument: Changing a lane between synth and sampler loses its sound, so hold {{key:KNOBS}} while you turn.
 LetGoOfTemp: Let go of {{key:TEMP}}, then press {{key:UNDO}} again.
+TakeIsOpen: Another machine asked for a song while the recorder waits for a sound, records or holds a recording. Keep the recording or drop it, then ask for the song again.
 KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.

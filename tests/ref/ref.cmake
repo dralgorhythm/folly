@@ -13,7 +13,7 @@ set_source_files_properties(${REF_DSP_PLAITS} PROPERTIES COMPILE_OPTIONS -w)
 
 # The CATHODE -> PRISM translator and its grade (#366, N-C3): offline, not a test (tools/prism_translate.cpp says how to run it).
 file(GLOB REF_ENGINES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
-add_executable(prism_translate ../tools/prism_translate.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/DemoSet.cpp ${REF}/src/lean/LeanPart.cpp ${REF}/src/lean/LeanEngine.cpp
+add_executable(prism_translate ../tools/prism_translate.cpp ../tools/OldSynth.cpp ../firmware/src/app/DemoSet.cpp ${REF}/src/lean/LeanPart.cpp ${REF}/src/lean/LeanEngine.cpp
     ${REF}/src/audio/PatchMap.cpp ${REF}/src/audio/WaveStore.cpp ${REF}/src/engines/Cathode.cpp ../firmware/src/audio/HostRows.cpp ../firmware/src/audio/WaveBanks.cpp
     ${REF}/src/app/Params.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${REF}/src/app/CostBridge.cpp
     ../firmware/src/app/Model.cpp ../firmware/src/app/FactoryKits.cpp ${REF}/src/app/FactoryProjects.cpp ${REF_ENGINES} ${FW_LANE_FX_SRCS})
@@ -23,7 +23,7 @@ target_compile_definitions(prism_translate PRIVATE DBOY_OLD_SYNTH_GAPS=1 DBOY_CO
 target_compile_options(prism_translate PRIVATE -Wall -Wextra -Wno-unused-parameter)
 
 # What a build before the factory's second range of preset numbers does with one (#1490): the old library code reads today's files. It links none of the reference's DSP.
-add_executable(old_build_presets_test app/test_old_build_presets.cpp ${REF}/src/app/Params.cpp ${REF}/src/engines/Cathode.cpp ../firmware/src/app/OldSynth.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${REF_ENGINES} ${FW_LANE_FX_SRCS})
+add_executable(old_build_presets_test app/test_old_build_presets.cpp ${REF}/src/app/Params.cpp ${REF}/src/engines/Cathode.cpp ../firmware/src/app/FxParams.cpp ../firmware/src/app/WaveLib.cpp ../firmware/src/app/SampleLib.cpp ${REF_ENGINES} ${FW_LANE_FX_SRCS})
 target_include_directories(old_build_presets_test PRIVATE ${REF}/src ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_compile_options(old_build_presets_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME old_build_presets COMMAND old_build_presets_test)

@@ -180,15 +180,15 @@ bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L,
     h.len = (uint8_t)steps;
     h.root = (uint8_t)ph.root;
     h.gate = (uint8_t)ph.gate;
-    h.pitch = 0;   // Follow::Free: the notes as written
+    h.pitch = (uint8_t)Follow::InKey;   // the notes as written, in semitones (on the scale's nearest note, as these levels were always measured)
     for (int i = 0, hit = 0; i < steps; ++i) {
         const char c = ph.hits[i % len];
         if (c == '.') continue;
         StepCore& st = stepAt(g, lane, i);
-        st.flags |= kStepOn;
+        setStepNotch(pj, g, lane, i, ph.notes[hit++ % 4]);
+        setStepOn(st, true);
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;   // (as a Starter's hits: app/Starters.cpp)
         st.gate = (uint8_t)ph.gate;
-        st.note = ph.notes[hit++ % 4];
         for (int n = 0; ph.chord && n < kChordCount; ++n)
             if (!strcmp(kChords[n].name, ph.chord)) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), (int16_t)n);
     }
@@ -284,7 +284,7 @@ bool oneNote(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L
     h.len = cap::kStepsPerBar;
     h.root = (uint8_t)homeRoot(s.role, s.engine, s.params, engines::paramsOf);
     StepCore& st = stepAt(g, lane, 0);
-    st.flags |= kStepOn;
+    setStepOn(st, true);
     st.vel = 100;
     st.gate = 127;
     for (int i = 0; i < cap::kLanes; ++i) {
@@ -373,7 +373,7 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     h.len = 32;   // count-ok: two bars, a break's length
     h.root = 60;
     StepCore& st = stepAt(pj.grounds[0], breakLane, 0);
-    st.flags |= kStepOn;
+    setStepOn(st, true);
     st.vel = 112;
     st.gate = 127;
     std::vector<float> L, R;

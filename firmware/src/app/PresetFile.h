@@ -7,7 +7,6 @@
 
 #include "app/FxSettings.h"
 #include "app/Model.h"
-#include "app/OldSynth.h"
 #include "app/Params.h"
 #include "app/Roles.h"
 #include "app/WaveLib.h"
@@ -164,7 +163,7 @@ inline void presetFileNameFor(int id, const char* name, char out[kPresetFileMax 
     memcpy(out + n, ".PRS", 5);
 }
 
-// The engines a preset may be for: one with a parameter table (CATHODE or a registry row; not COLOUR, not the sampler until its table lands).
+// The engines a preset may be for: one with a parameter table (a registry row; not CATHODE, which is gone, not COLOUR, not the sampler until its table lands).
 inline const core::ParamDef* presetDefs(UnitId engine, int& n) {
     n = 0;
     if (engine == core::kNoUnit || engine == core::unit::Colour) return nullptr;
@@ -238,16 +237,6 @@ inline void presetFromOld(PresetRecord& r) {
     r.colour[col::BITS] = col::bitsFromOld(r.colour[col::BITS]);
 }
 
-// A sound the player saved from the synth before PRISM (their own ids only: the library has its translations): the PRISM sound nearest to it.
-inline void presetFromOldSynth(PresetRecord& r, const int16_t* old) {
-    namespace col = engines::colour;
-    int trim = 0;
-    old_synth::toPrism(old, r.v, &trim);
-    const int level = (r.mask & PM_LEVEL ? r.colour[col::LEVEL] : 0) + trim;
-    r.colour[col::LEVEL] = (int16_t)(level < lim::kTrim.lo ? lim::kTrim.lo : level > lim::kTrim.hi ? lim::kTrim.hi : level);
-    r.mask |= PM_LEVEL;   // (its pan is not kept: a preset never moves its lane's)
-}
-
 constexpr int kPresetOffMovers = kPresetSize - 4, kPresetMoverBytes = 14;
 static_assert(kPresetOffMovers + 2 + cap::kMovers * kPresetMoverBytes + 4 <= kPresetMoving, "a preset's movers fit");
 inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
@@ -273,8 +262,6 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.voices = d[11];
     r.sampleAt = -1;
     const int nv = d[12], nc = d[13];
-    const bool oldSynth = r.engine == core::unit::Cathode && presetOwner(r.id) == PresetOwner::Player && nv == old_synth::kValues;
-    if (oldSynth) r.engine = core::unit::Prism;
     memcpy(r.name, d + kPresetOffName, kPresetNameMax + 2);
     memcpy(r.place, d + kPresetOffPlace, kPresetPlace);
     const uint8_t none[kPresetBanks] = {255, 255};
@@ -285,7 +272,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     const core::ParamDef* cd = engines::paramsOf(core::unit::Colour, &colours);
     if (nv > cap::kSoundParams || nc > kPresetColours || !cd) return PresetParse::Field;
     auto clampDef = [](int v, const core::ParamDef& p) { return (int16_t)(v < p.lo ? p.lo : v > p.hi ? p.hi : v); };
-    for (int i = 0; i < count && !oldSynth; ++i)
+    for (int i = 0; i < count; ++i)
         r.v[i] = i < nv ? clampDef((int16_t)presetRd16(d + kPresetOffValues + 2 * i), defs[i]) : defs[i].def;
     if (core::playsSample(r.engine)) {
         const int room = 2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
@@ -301,11 +288,6 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     if (r.mask & ~(PM_ALL | PM_LEVEL | PM_MATCHED)) return PresetParse::Field;
     if (!(r.mask & PM_LEVEL)) r.colour[engines::colour::LEVEL] = clampDef(r.colour[engines::colour::LEVEL], cd[engines::colour::LEVEL]);
     if (!(r.mask & PM_MATCHED)) presetFromOld(r);
-    if (oldSynth) {
-        int16_t old[old_synth::kValues];
-        for (int i = 0; i < old_synth::kValues; ++i) old[i] = (int16_t)presetRd16(d + kPresetOffValues + 2 * i);
-        presetFromOldSynth(r, old);
-    }
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     if (n == (size_t)kPresetMoving) presetMoversIn(d + kPresetOffMovers, r);
@@ -375,7 +357,7 @@ inline size_t presetFileOf(const PresetRecord& r, uint8_t out[kPresetMoving]) {
 
 // ---- the index: a header ("DBPX", version 5, count, the folder's fingerprint), the entries (id, role, voices, banks, name[22], file[32], engine,
 // place[2]), then the CRC-32 of all of it. Written and read one piece at a time, so the 64 KB it can reach never sits in memory. An index
-// of another version is not read: the files are, and it is written again. The version moves when files that were left out are listed (3: old-synth ones)
+// of another version is not read: the files are, and it is written again. The version moves when files that were left out are listed (3)
 // or an entry says more (4: places).
 inline size_t presetIndexSize(int count) { return (size_t)kPresetIndexHeader + (size_t)count * kPresetIndexEntry + 4; }
 

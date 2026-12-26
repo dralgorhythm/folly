@@ -7,7 +7,7 @@ next grains.
 
 | Message | Does | Values |
 |---|---|---|
-| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs, as saved and with your changes, it always brings the one with your changes. If that is the song you are on and you have changed it since, it plays on as it is. During a take or an export, what plays stops first | 0–29 (slots 1–30); higher is ignored |
+| Program Change *n* | loads card slot *n* + 1, as LOAD does: while a song plays, the new one comes in on the bar. One undo takes it back. Of a slot that has two songs, as saved and with your changes, it always brings the one with your changes. If that is the song you are on and you have changed it since, it plays on as it is. During a take or an export, what plays stops first. While the REC screen waits for a sound, records or holds a recording, no song is loaded unless one is playing, and the screen says so | 0–29 (slots 1–30); higher is ignored |
 | CC 69 | picks Ground *value* + 1. Playing, it waits for the end of the Ground that plays | 0–15; higher is ignored |
 | CC 85 | the first shared effect on or off (DELAY, unless you change it) | 0–63 off, 64–127 on |
 | CC 86 | the second shared effect on or off (REVERB, unless you change it) | 0–63 off, 64–127 on |
@@ -45,6 +45,9 @@ On `SYNC` there is no START to hear. When the pulses come back after three or mo
 a third from one pulse to the next looks the same, and does the same.
 
 A Ground, a slot or a song you pick while the other machine is silent comes in with step 1 when it starts again.
+
+Until the first clock or pulse comes, and again two seconds after the last one, the transport at the bottom of every page says `WAITS ON MIDI` or `WAITS ON SYNC`. CLOCK is saved with
+the song: one loaded while Folly is stopped brings its own, and says so when it is another.
 
 If the other machine stops for good or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 

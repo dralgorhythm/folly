@@ -3,9 +3,7 @@
 #pragma once
 
 #include "gfx/pages/Page.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 #include "gfx/KnockFace.h"
 #include "gfx/scenes/Shapes.h"
 
@@ -69,4 +67,3 @@ void glow(Canvas& cv, float cx, float cy, float rx, float ry, uint32_t c, float 
 int wanders(float at, float far, bool& back);   // there and back again at one pace: 0..far..0; `back`: on its way back
 
 }  // namespace gfx::page
-#endif

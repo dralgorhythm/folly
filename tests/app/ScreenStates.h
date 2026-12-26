@@ -25,10 +25,10 @@
 #include "HostServices.h"
 #include "ToRow.h"
 #include "app/Row.h"
-#include "app/Staged.h"
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/Spelling.h"
 #include "app/Starters.h"
 #include "app/Cards.h"
 #include "app/Ui.h"
@@ -86,8 +86,8 @@ inline const gfx::BackdropShelf& testBackdrops() {
     for (const std::string& name : names) add(dir + name + ".nbd", pictureNamed(name));
     struct Staged { const char* name; bool on, cast = true; };
     static const Staged kStaged[] = {
-        {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
-        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS},
+        {"evening", true}, {"porch", true}, {"finds_beach", true}, {"finds_village", true},
+        {"finds_woods", true}, {"finds_lake", true},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -247,6 +247,17 @@ struct Rig {
     // the model as the states poke it (v10): a lane's head and steps on the Ground on show, a step's locks in its pool, a lane's sound
     LaneHead& lane(int i) { return pj->grounds[tp.pat].lanes[i]; }
     StepCore& st(int l, int i) { return stepAt(pj->grounds[tp.pat], l, i); }
+    // A step's note as the position its lane counts, read and written (app/Spelling.h): a test sets the lane's ROOT and PITCH before its notes
+    int notch(int l, int i) { return stepNotch(*pj, pj->grounds[tp.pat], l, st(l, i)); }
+    void setNotch(int l, int i, int n) { setStepNotch(*pj, pj->grounds[tp.pat], l, i, n); }
+    // Lane l counts its notes another way, each on the position it had: the lane a state wants, made from one written on another PITCH (turning
+    // the knob alone keeps what each note sounds, and so moves its position)
+    void pitchOf(int l, Follow f) {
+        int was[cap::kMaxSteps];
+        for (int i = 0; i < cap::kMaxSteps; ++i) was[i] = notch(l, i);
+        lane(l).pitch = (uint8_t)f;
+        for (int i = 0; i < cap::kMaxSteps; ++i) if (stepOn(st(l, i)) || lens::tagged(stepMarks(st(l, i)))) setNotch(l, i, was[i]);
+    }
     void lock(int l, int i, int key, int v) { setLock(pj->grounds[tp.pat], stepPos(l, i), (uint8_t)key, (int16_t)v); }
     void chord(int l, int i, int c) { lock(l, i, lockKeyOfStep(LS_CHORD), c); }
     Sound& sound(int i) { return pj->sounds[i]; }
@@ -371,9 +382,9 @@ inline void slideLine(Rig& r) {
     LaneHead& h = r.lane(0);
     h.source = SRC_STEPS; h.len = 16;
     r.pj->sounds[0].colour[engines::colour::SLIDE] = 60;
-    for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
+    for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
     struct { int at, note; float gate; int vel; } const line[] = {{0, 0, 1, 110}, {1, 12, 1, 100}, {2, 10, 0.5f, 90}, {4, 3, 2, 105}, {6, 15, 1, 115}, {7, 15, 1, 80}};
-    for (const auto& n : line) { StepCore& s = r.st(0, n.at); s.flags = kStepOn; s.note = (int8_t)n.note; s.gate = gateOf((int)(n.gate * kGatePerStep)); s.vel = (uint8_t)n.vel; s.prob = 100; }
+    for (const auto& n : line) { StepCore& s = r.st(0, n.at); r.setNotch(0, n.at, n.note); setStepOn(s, true); s.gate = gateOf((int)(n.gate * kGatePerStep)); s.vel = (uint8_t)n.vel; s.prob = 100; }
     r.lock(0, 6, kLockColour + engines::colour::SLIDE, 200);
 }
 
@@ -385,7 +396,7 @@ inline const ScreenStateList& screenStates() {
         {"play_demo_on", [](Rig& r) { makeDemo(*r.pj); r.play(6 * 375); }},   // ... playing: the lanes the worlds play show their hits (B7)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
-             r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
+             setStepOn(r.st(3, 2), true); r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
          }},
         {"keys_on", [](Rig& r) {   // KEYS on a sound page: the lane keys' notes stand where the lanes stood, one of them held (Bb minor: names of two letters)
             r.pj->key = 10; r.pj->scale = 2;
@@ -394,7 +405,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->layerDown(2);
         }},
         {"step1", [](Rig& r) {
-             r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
+             r.stepNext(); setStepOn(r.st(0, 2), true); r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
         {"play_mixed", [](Rig& r) {   // HOME's blocks: LEVEL is their height, FILTER takes their top or their foot
@@ -412,14 +423,14 @@ inline const ScreenStateList& screenStates() {
         {"step_melody", [](Rig& r) {   // STEPS with a tune on it: notes up and down, loud and soft, long and short, one by chance, one a chord
              r.stepNext(); r.lane(0).source = SRC_STEPS;
              const int note[] = {0, 7, 12, 10, 3, 5, 15, 12}, vel[] = {120, 70, 100, 40, 127, 60, 110, 90}, gate[] = {28, 16, 56, 10, 30, 20, 90, 12};
-             for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)note[i]; c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
+             for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); r.setNotch(0, i, note[i]); setStepOn(c, true); c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
              r.st(0, 5).prob = 45; r.chord(0, 4, 2);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
         {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
              r.stepNext(); r.lane(0).source = SRC_STEPS;
-             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); c.flags = kStepOn; c.note = (int8_t)(3 + 5 * (i % 3)); c.gate = 20; }
+             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); r.setNotch(0, i, 3 + 5 * (i % 3)); setStepOn(c, true); c.gate = 20; }
              r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
              r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
              r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
@@ -428,17 +439,17 @@ inline const ScreenStateList& screenStates() {
          }},
         {"step_unheard", [](Rig& r) {   // steps tapped on a lane that follows another: outlines, with what it plays in words
              r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
-             for (int i : {0, 3, 6, 10}) r.st(0, i).flags |= kStepOn;
+             for (int i : {0, 3, 6, 10}) setStepOn(r.st(0, i), true);
              r.stepNext();
          }},
         {"play_unheard", [](Rig& r) {   // HOME: lane 1 follows lane 2 and lane 3 waits for a world, and both have steps of their own
              r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
              r.lane(2).source = SRC_WORLD; r.lane(2).combine = COMB_WORLD;
-             for (int l : {0, 2}) for (int i : {0, 3, 6, 10}) r.st(l, i).flags |= kStepOn;
+             for (int l : {0, 2}) for (int i : {0, 3, 6, 10}) setStepOn(r.st(l, i), true);
          }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
-             r.st(7, 2).flags = kStepOn; r.st(7, 2).note = 5; r.st(7, 2).vel = 50; r.st(7, 4).note = -7;
+             r.setNotch(7, 2, 5); setStepOn(r.st(7, 2), true); r.st(7, 2).vel = 50; r.setNotch(7, 4, -7);
          }},
         {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
         {"step_root", [](Rig& r) {   // a chord step whose own CHORD lock makes the FM sound a chord: the lane plays its root, and the header says so
@@ -551,6 +562,7 @@ inline const ScreenStateList& screenStates() {
              r.struckLane(r.ui->part(), 530);
          }},
         {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.shiftKey(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"clock_waits", [](Rig& r) { makeDemo(*r.pj); r.pj->clock = 2; r.tp.clockExt = 1; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the frame on III, and the word over it
             int li = 0;
             while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
@@ -656,10 +668,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->turn(3, 1);
             r.ui->tick();
         }},
-#if DBOY_KNOCK
         {"evening", [](Rig& r) { r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's third: three knocks from the other shore, and yours
-#endif
-#if DBOY_FINDS
         {"finds", [](Rig& r) {   // INFO's last: a light for each thing found
              for (int id : {2, 3, 5, 6, 8, 9, 13, 14, 16, 19, 21, 25, 26, 32}) r.sv.finds += std::to_string(id) + " NIGHT BUS\n";
              r.ui->readControllers();
@@ -667,7 +676,6 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.ui->turn(1, 1);
          }},
-#endif
         {"harmony", [](Rig& r) {   // INFO's face one, the jetty (#1923): A minor, four boats, the third borrowed and where you stand; the second sounding
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
@@ -762,7 +770,7 @@ inline const ScreenStateList& screenStates() {
         {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
              r.card(); r.stepNext(); r.stepNext();
-             r.ui->layerDown(2); r.ui->layerUp(2); r.st(7, 2).flags = 0;
+             r.ui->layerDown(2); r.ui->layerUp(2); setStepOn(r.st(7, 2), false);
              r.folder(4, 2); r.pick(4, 5);
          }},
         {"picker-lock", [](Rig& r) {
@@ -891,7 +899,7 @@ inline const ScreenStateList& screenStates() {
         {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
             makeDemo(*r.pj);
             app::LaneHead& l = r.lane(2);
-            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.reach = 3; l.stray = 30;
             r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2);
         }},
         {"source_fill", [](Rig& r) {   // a Euclid lane on KEY that strays, FILL held: ACCENT's rims and ROLL's ticks lit
@@ -902,7 +910,7 @@ inline const ScreenStateList& screenStates() {
         {"source_notes", [](Rig& r) {   // face two on the lane source_ladder has
             makeDemo(*r.pj);
             app::LaneHead& l = r.lane(2);
-            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.reach = 3; l.stray = 30;
             r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); r.key(Key::Right);
         }},
         {"source_notes_phrase", [](Rig& r) {   // ... on a pitched phrase, FILL held
@@ -1039,7 +1047,7 @@ inline const ScreenStateList& screenStates() {
              slideLine(r);
              r.lane(0).pitch = (uint8_t)Follow::Chord;
              const int tone[] = {0, 4, 7, 0, 3, 0, 2, 2};
-             for (int i = 0; i < 8; ++i) r.st(0, i).note = (int8_t)tone[i];   // count-ok: the page's steps
+             for (int i = 0; i < 8; ++i) r.setNotch(0, i, tone[i]);   // count-ok: the page's steps
              r.stepNext();
          }});
         // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)

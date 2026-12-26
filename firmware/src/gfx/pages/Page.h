@@ -8,7 +8,6 @@
 #include "app/Lean.h"
 #include "app/Params.h"
 #include "app/LaneNotes.h"
-#include "app/Staged.h"
 #include "app/Ui.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -70,6 +69,9 @@ inline void waitMark(Canvas& cv, const WaitingView& w, int x, int y, int wd, int
 
 struct StepView {
     StepCore c;
+    int notch;          // the position its note sits on, as its lane counts (app/Spelling.h stepNotch): where the page that draws notes filled it (STEP's
+                        // stepOf); stepView leaves 0, for HOME and DECK draw every step and none of its notes
+    LaneNote note;      // ... and the note itself, as the lens reads it (app/Spelling.h ownNote, or heardNote for a hit that was heard): filled with notch
     bool on, eu, ov;    // it plays (rhythm and tap together), the rhythm has a hit here, the tap flag is set
     int nLocks;         // its parameter locks (the chord's extras are not counted: they show as the chord)
     int chord, inv, spread, strum;
@@ -148,11 +150,9 @@ void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-#if DBOY_FINDS
 void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there
 void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
-#endif
 void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* emptyBackdrop();   // a place that holds nothing yet (EmptyPlace.cpp)
 void drawEmpty(Canvas&, const Ui&, const UiFrameState&);

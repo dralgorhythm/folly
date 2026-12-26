@@ -23,7 +23,7 @@ If the card's folder is written with other capitals, `Sample/Rec` say, the take 
 ## Memory
 
 A take is recorded into the samples' own memory (`audio/MemoryPool.h`): samples fill it from the bottom, and a recording goes in what is free above them, so the room for a take is what the project
-leaves. Until a take is kept or dropped the free memory is lent out: nothing new loads, and no sample moves.
+leaves. Until a take is kept or dropped the free memory is lent out: nothing new loads, and no sample moves. A Program Change that would load a song while stopped is refused with SONG NOT LOADED: A TAKE IS OPEN, also while the recorder still waits for a sound.
 
 When the pool is full a sample is refused with SAMPLE MEMORY FULL. Samples the project no longer uses are dropped first when a sample needs the room. A take does not do that: kept takes hold their
 memory until the project is loaded again, and so does what a take finds in the way. The audition buffers stay outside the pool, so browsing never fills it.

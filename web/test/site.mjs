@@ -275,6 +275,7 @@ async function folded(w, h, along = false) {
     const lanes = all.filter((r) => r.lane);
     ok(lanes.length === 10 && lanes.every((r) => r.y === lanes[0].y), `${name}, ${what}: the ten lanes are one row`);
   };
+  if (along) await until(`document.querySelector("#alongAt").textContent`, 8000, "the lesson's words");   // (the page is loaded before they are)
   if (along) {   // (no step's words are longer than the room the strip has, or the panel would jump under the thumb)
     const tall = await ev(`(async () => { const p = document.querySelector("#alongSays"), was = p.innerHTML, h = [p.parentNode.offsetHeight]; for (const s of (await (await fetch("lesson-play-it.json")).json()).steps) { p.textContent = s.say.replace(/\\{key \\d+\\}/g, "[k] World").replace(/[{}]/g, ""); h.push(p.parentNode.offsetHeight, p.parentNode.scrollHeight); } p.innerHTML = was; return h; })()`);
     ok(tall.every((x) => x === tall[0]), `${name}: every step's words have room: ${tall.join(" ")}`);
@@ -298,6 +299,15 @@ async function lessonPage() {
   const lit = (...keys) => until(`[...document.querySelectorAll("#plate .wanted")].map((e) => e.dataset.key || e.id).join() === ${JSON.stringify(keys.join())}`, 3000, keys.join() + " to be lit");
   const open = `document.body.classList.contains("along") && document.querySelector("#along").getBoundingClientRect().height > 20`;
   for (const [w, h] of [[393, 727], [360, 640], [844, 390], [667, 330]]) await folded(w, h, true);
+  // the words come late, as they do to a slow phone: their room is kept from the first picture of the panel, so nothing moves when they are there
+  const slow = await call("Page.addScriptToEvaluateOnNewDocument", { source: `{ const get = fetch; window.fetch = async (u, ...o) => { if (/lesson-play-it/.test(u)) await new Promise((r) => setTimeout(r, 700)); return get(u, ...o); };
+    window.__at = new Set(); const look = () => { const b = document.querySelector("#plate .bezel")?.getBoundingClientRect(); if (b?.height) __at.add([b.x, b.y, b.width].map(Math.round).join()); requestAnimationFrame(look); }; look(); }` });
+  for (const [w, h] of [[393, 727], [360, 640], [844, 390], [768, 1024], [1280, 720]]) {
+    await viewport(w, h, w < 1000); await goto("online.html", false, true);
+    await until(`document.querySelector("#alongAt").textContent`, 8000, "the late lesson's words"); await sleep(200);
+    ok(await ev("__at.size") === 1, `lesson, ${w}x${h}: the panel stands still when the words come late: ` + await ev(`[...__at].join(" | ")`));
+  }
+  await call("Page.removeScriptToEvaluateOnNewDocument", { identifier: slow.identifier });
   for (const [w, h, phone] of [[393, 727, true], [1280, 720, false]]) {
     const name = `lesson, ${w}x${h}`, pic = (n) => shot(`lesson_${w}_${n}`);
     await viewport(w, h, phone); await goto("online.html", false, true); await frames();

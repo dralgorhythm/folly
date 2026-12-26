@@ -27,7 +27,7 @@
 // signed PRISM - CATHODE difference per third-octave band; PT_DUMP=1 both voices' bands at the loudest frame; PT_BANDS_TO=N grades the bands
 // under N only (diagnostic: what a PRISM change would win); PT_CSET="43=0" sets CATHODE values first (page * 8 + knob), to test whether a
 // gap is what fails a preset (zeroing GRIT DRIFT, COMPAND, LOOP ERR and WOW, 43, 41, 44, 45, changed no pass; they map 1:1 to PRISM's GRIT
-// stage now). The rules themselves are the firmware's (app/OldSynth.cpp toPrism: an old song's load runs them).
+// stage now). The rules themselves are tools/OldSynth.cpp's toPrism (the firmware ran them on an old song's load until 1.0 dropped that).
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -43,7 +43,7 @@
 #include "app/Model.h"
 #include "app/PresetFile.h"
 #include "app/Roles.h"
-#include "app/OldSynth.h"
+#include "OldSynth.h"
 #include "app/WaveLib.h"
 #include "audio/PatchMap.h"
 #include "audio/WaveBanks.h"
@@ -310,7 +310,7 @@ Kind kindOf(const lean::Params& P, int s) {
     return kSqr;
 }
 
-// The rules live in the firmware (app/OldSynth.h: an old song's load runs them). Added here: a bank the pack does not hold.
+// The rules live in tools/OldSynth.h. Added here: a bank the pack does not hold.
 uint32_t translate(const int16_t* cathode, int16_t v[pr::kParams]) {
     uint32_t gaps = toPrism(cathode, v);
     for (const int bank : {v[pr::MODEL] == pr::kWavetable ? v[pr::BANK] : (int16_t)-1, v[pr::O2_BANK]})

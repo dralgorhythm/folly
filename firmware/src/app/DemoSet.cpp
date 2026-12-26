@@ -12,6 +12,7 @@
 #include "app/Params.h"
 #include "app/Row.h"
 #include "app/SampleLib.h"
+#include "app/Spelling.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
@@ -67,8 +68,9 @@ constexpr int16_t kPercTrim = 140;   // 0.1 dB: the trickle's hits are soft, and
 constexpr int16_t kBellIndex = 280;   // FM INDEX (of 1000): at the preset's 450 the bell alone filled 2 to 8 kHz
 constexpr int kClapLate = 5;        // ticks: the clap sits behind the beat
 
-// A rhythm as it reads, repeated over the lane: x a hit, X an accent, o a quiet one, . nothing.
-void steps(Ground& g, int lane, const char* hits, int len = kDemoSteps) {
+// A rhythm as it reads, repeated over the lane: x a hit, X an accent, o a quiet one, . nothing. Each hit is on the lane's resting position (app/Spelling.h
+// placeStep), so the lane's ROOT and PITCH are set before this.
+void steps(const Project& pj, Ground& g, int lane, const char* hits, int len = kDemoSteps) {
     LaneHead& h = g.lanes[lane];
     h.len = (uint8_t)len;
     const int n = (int)strlen(hits);
@@ -76,7 +78,7 @@ void steps(Ground& g, int lane, const char* hits, int len = kDemoSteps) {
         const char c = hits[i % n];
         if (c == '.') continue;
         StepCore& st = stepAt(g, lane, i);
-        st.flags |= kStepOn;
+        placeStep(pj, g, lane, i);
         st.vel = c == 'X' ? 124 : c == 'o' ? 64 : 100;
     }
 }
@@ -92,15 +94,15 @@ void onWorld(Ground& g, int lane, int slot, int channel, uint8_t combine = COMB_
 
 // Bass and chords follow the Ground's chord (design section 14, PITCH = CHORD): a step's note is a chord tone counted from the root (0 the
 // root, 2 the fifth), so the progression moves them and nobody re-enters notes. `tones` repeats over the hits; `wholeChord` sounds the chord.
-void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int nTones, bool wholeChord = false) {
-    steps(g, lane, hits);
+void chordLane(const Project& pj, Ground& g, int lane, const char* hits, const int8_t* tones, int nTones, bool wholeChord = false) {
     LaneHead& h = g.lanes[lane];
-    h.pitch = (uint8_t)Follow::Chord;
+    h.pitch = (uint8_t)Follow::Chord;   // (before its notes: they are written as the lane counts)
+    steps(pj, g, lane, hits);
     int k = 0;
     for (int i = 0; i < kDemoSteps; ++i) {
         StepCore& st = stepAt(g, lane, i);
         if (!stepOn(st)) continue;
-        st.note = tones[(k++) % nTones];
+        setStepNotch(pj, g, lane, i, tones[(k++) % nTones]);
         st.gate = h.gate;
         // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Harmony::stepNotes); the type is a flag
         if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
@@ -119,9 +121,10 @@ void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot 
 
 // The tune, written: one four-bar line that the set tells four times. Ground 1 has only its answers (two notes over the borrowed D and the G), 1b
 // the whole line starting late in each bar, the break the line in full, long notes over F Lydian, and Ground 3 the same notes chopped to 16ths.
-// Semitones from A4; the G at the end of the break leads back to the E it starts on.
+// Semitones from A4, IN KEY (the lane's own notes, fitted to the scale as they play: the F sharp over the borrowed D sounds an F); the G at the end of the break
+// leads back to the E it starts on.
 struct TuneNote { uint8_t step; int8_t note; uint8_t gate; };   // gate: 32nds of a step, 127 about four steps
-void tune(Ground& g, int which) {
+void tune(const Project& pj, Ground& g, int which) {
     static constexpr TuneNote kLoose[] = {{18, 9, 127}, {24, 7, 127}, {50, 5, 127}, {56, 2, 127}};
     static constexpr TuneNote kBuild[] = {{2, 7, 127}, {10, 3, 127}, {18, 2, 127}, {26, 5, 90}, {34, 0, 127}, {40, 7, 90}, {44, 3, 90}, {48, 2, 127}, {56, -2, 127}};
     static constexpr TuneNote kBreak[] = {{0, 7, 127}, {6, 3, 120}, {10, 5, 127}, {16, 2, 127}, {26, 5, 127}, {32, 3, 127}, {38, 7, 120}, {42, 12, 127},
@@ -132,30 +135,30 @@ void tune(Ground& g, int which) {
     const size_t count = which == G_LOOSE ? sizeof kLoose : which == G_BUILD ? sizeof kBuild : which == G_BREAK ? sizeof kBreak : sizeof kTight;
     LaneHead& h = g.lanes[D_TUNE];
     h.len = kDemoSteps;
-    h.pitch = (uint8_t)Follow::Free;
+    h.pitch = (uint8_t)Follow::InKey;
     h.root = 69;   // A4
     for (size_t i = 0; i < count / sizeof(TuneNote); ++i) {
         StepCore& st = stepAt(g, D_TUNE, n[i].step);
-        st.flags |= kStepOn;
+        setStepNotch(pj, g, D_TUNE, n[i].step, n[i].note);
+        setStepOn(st, true);
         st.vel = i % 4 == 0 ? 112 : 96;
-        st.note = n[i].note;
         st.gate = n[i].gate;
     }
 }
 
 // Steps that play only from LIFT up (l) or at PEAK (p), quieter than the beat they decorate
-void waiting(Ground& g, int lane, const char* bar) {
+void waiting(const Project& pj, Ground& g, int lane, const char* bar) {
     for (int i = 0; i < g.lanes[lane].len; ++i) {
         const char c = bar[i % cap::kStepsPerBar];
         StepCore& st = stepAt(g, lane, i);
         if (c == '.' || stepOn(st)) continue;
-        st.flags |= kStepOn;
+        placeStep(pj, g, lane, i);
         st.vel = 72;
         st.energy = packEnergy(c == 'l' ? EN_LIFT : EN_PEAK, EN_PEAK, 1);
     }
 }
 
-void demoGround(Ground& g, int which) {
+void demoGround(const Project& pj, Ground& g, int which) {
     makeGround(g);
     g.bars = kDemoBars;
     g.bpm = which == G_LOOSE ? kFollowBpm : which == G_TIGHT ? 124 : 116;   // Ground 1 follows the project (100, 58%)
@@ -177,13 +180,13 @@ void demoGround(Ground& g, int which) {
                          kTight[kDemoBars] = {0, 5, 2, 6};
     if (which == G_LOOSE) progression(g, kLoose, 1);   // IV borrowed: D major in A minor
     else progression(g, which == G_BUILD ? kBuild : which == G_BREAK ? kBreak : kTight);
-    if (which != G_BREAK) steps(g, D_KICK, "X...x...x...x...");
+    if (which != G_BREAK) steps(pj, g, D_KICK, "X...x...x...x...");
     if (which == G_BUILD || which == G_TIGHT) {   // Ground 1's are played by hand, then recorded
-        steps(g, D_CLAP, "....x.......x...");
+        steps(pj, g, D_CLAP, "....x.......x...");
         for (int i = 0; i < kDemoSteps; ++i) stepAt(g, D_CLAP, i).micro = kClapLate;
     }
-    if (which == G_LOOSE) steps(g, D_HAT, "..x.o.x.o.x.", 12);   // 3 against 4: the loop comes round a beat early every bar
-    else steps(g, D_HAT, which == G_BREAK ? "..o...o...o...x." : "o.x.o.x.o.x.o.xo");
+    if (which == G_LOOSE) steps(pj, g, D_HAT, "..x.o.x.o.x.", 12);   // 3 against 4: the loop comes round a beat early every bar
+    else steps(pj, g, D_HAT, which == G_BREAK ? "..o...o...o...x." : "o.x.o.x.o.x.o.xo");
     onWorld(g, D_HAT, 0, 0, COMB_BOTH);
     onWorld(g, D_RIDE, 0, 1);
     onWorld(g, D_PERC, 1, worlds::sandpile::kGrain);
@@ -192,13 +195,13 @@ void demoGround(Ground& g, int which) {
     g.lanes[D_BASS].root = 33;   // A1
     g.lanes[D_BASS].gate = 12;
     static const int8_t kBassTones[] = {0, 0, 0, 2, 0, 0};   // the root, with a fifth on the bar's fourth hit
-    chordLane(g, D_BASS, which == G_BREAK ? "x.......x......." : "x..x..x.x..x..x.", kBassTones, 6);
+    chordLane(pj, g, D_BASS, which == G_BREAK ? "x.......x......." : "x..x..x.x..x..x.", kBassTones, 6);
     g.lanes[D_STAB].root = 57;   // A3
     g.lanes[D_STAB].gate = which == G_BREAK ? 90 : 10;
     static const int8_t kRoot[] = {0};
-    if (which == G_BUILD) chordLane(g, D_STAB, "......x.........", kRoot, 1, true);
-    if (which == G_BREAK) chordLane(g, D_STAB, "x...............", kRoot, 1, true);
-    if (which == G_TIGHT) chordLane(g, D_STAB, "..x...x...x..x..", kRoot, 1, true);
+    if (which == G_BUILD) chordLane(pj, g, D_STAB, "......x.........", kRoot, 1, true);
+    if (which == G_BREAK) chordLane(pj, g, D_STAB, "x...............", kRoot, 1, true);
+    if (which == G_TIGHT) chordLane(pj, g, D_STAB, "..x...x...x..x..", kRoot, 1, true);
     LaneHead& bell = g.lanes[D_BELL];   // the Fireflies arpeggio: chord tones either side of the root, a slip now and then (STRAY)
     bell.pitch = (uint8_t)Follow::Chord;
     bell.root = 57;   // A3, sitting an octave up (BASE 3 chord tones): the hits walk A4 to a ninth either side
@@ -209,7 +212,7 @@ void demoGround(Ground& g, int which) {
     tom.pitch = (uint8_t)Follow::Key;
     tom.root = 57;    // A3
     tom.range = 3;
-    tune(g, which);
+    tune(pj, g, which);
     if (which == G_TIGHT) {   // tight: no drift on the machine half, and the kick drives the pump
         const int duck = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)kFxDuckDepth}, core::unit::Drum);
         for (const int lane : {(int)D_KICK, (int)D_HAT})
@@ -234,7 +237,7 @@ void demoGround(Ground& g, int which) {
         {nullptr, nullptr, "l...l...l...l..."},
         {".......p..l...l.", ".......l.p....l.", ".l.....p.l...p.."},
     };
-    for (int k = 0; k < kWaitLanes; ++k) if (kWaiting[which][k]) waiting(g, kWaits[k], kWaiting[which][k]);
+    for (int k = 0; k < kWaitLanes; ++k) if (kWaiting[which][k]) waiting(pj, g, kWaits[k], kWaiting[which][k]);
 }
 
 // Copies that stand on the stack only while they are used: a page's key can lead to makeDemo from deep down (tools/stack_check.py).
@@ -365,7 +368,7 @@ bool makeDemo(Project& pj) {
     pj.key = 9;     // A
     pj.scale = 2;   // MINOR
     for (Ground& g : pj.grounds) makeGround(g);
-    for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj.grounds[i], i);
+    for (int i = 0; i < kDemoGrounds; ++i) demoGround(pj, pj.grounds[i], i);
     for (Ground& g : pj.grounds) g.lanes[D_KICK].energy = defaultResponse(Role::Kick);   // the kick holds the floor under FILL
     // the hand (demo-plan 1a): a World Move (organic to locked), a Dare (awkward), a glitch Move and a throw, on the first four lane keys: together they
     // reach all three places of the table

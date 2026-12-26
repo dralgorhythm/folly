@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "app/Model.h"
-#include "app/Staged.h"
+#include "app/Spelling.h"
 
 // The panel's copy/paste storage, split out of Ui: one lane, one Ground and one minted card can be held at a time, each in its own slot (copying a lane leaves the
 // Ground held). They outlive a load, which is how any of them reaches another song. A lane is its head, its steps and its steps' locks; the sound stays with the lane it is pasted on (lane = sound, so only an engine
@@ -26,6 +26,8 @@ struct LaneClip {
 // One step: what it plays, and its locks
 struct StepClip {
     StepCore core;
+    int8_t notch = 0;                    // the position it sat on, as its lane counted (app/Spelling.h stepNotch): it lands on that position of the lane it is pasted on
+    uint8_t home = 0;                    // ... and the home its lane read it from (LaneHead::home): on a lane of that home it is pasted as it is stored
     StepLock locks[kLocksPerStep];
     int nLocks = 0;
     UnitId engine = core::kNoUnit;       // (as LaneClip's)
@@ -70,6 +72,8 @@ public:
     void putStep(const Project& pj, int ground, int lane, int idx) {
         const Ground& g = pj.grounds[ground];
         step_.core = stepAt(g, lane, idx);
+        step_.notch = (int8_t)stepNotch(pj, g, lane, step_.core);   // (every position a stored note can sit on fits: a lens turned since may have put it past a knob's reach)
+        step_.home = g.lanes[lane].home;
         int first = 0;
         step_.nLocks = findLocks(g, stepPos(lane, idx), &first);
         for (int i = 0; i < step_.nLocks; ++i) step_.locks[i] = g.locks[first + i];
@@ -133,9 +137,16 @@ inline bool pasteLane(Ground& g, int lane, const LaneClip& c, const Sound& to) {
     return all;
 }
 
-// Lay a held step at pool position `pos`, which holds no locks. False: not all of its locks found room.
-inline bool pasteStep(Ground& g, int pos, const StepClip& c, const Sound& to) {
+// Lay a held step at pool position `pos`, which holds no locks. False: not all of its locks found room. On a lane that reads its notes from the home the
+// step came from, and counts as that lane did, it is the step as it was written; on another it sits on the same position (a third stays the third,
+// whatever it is the third of).
+inline bool pasteStep(const Project& pj, Ground& g, int pos, const StepClip& c, const Sound& to) {
+    const int lane = pos / cap::kMaxSteps, i = pos % cap::kMaxSteps;
     g.steps[pos] = c.core;
+    if (lens::written(stepMarks(c.core))) {   // (a step no hand wrote stays one: it rests wherever it lands)
+        if (!laneHasNotes(g, lane, i)) homeLane(pj, g, lane);   // the lane's first note: it is written from where the lane stands
+        if (g.lanes[lane].home != c.home || stepNotch(pj, g, lane, g.steps[pos]) != c.notch) setStepNotch(pj, g, lane, i, c.notch);
+    }
     bool all = true;
     for (int i = 0; i < c.nLocks; ++i)
         if (lockTravels(c.locks[i].key, to, c.engine, c.effect) && !setLock(g, pos, c.locks[i].key, c.locks[i].value)) all = false;

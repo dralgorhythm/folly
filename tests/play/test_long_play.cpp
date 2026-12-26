@@ -296,9 +296,7 @@ struct Player {
         }
         sv.hasKits = true;
         waits = seed % 4 == 1;
-#if DBOY_FINDS
         if (waits && seed & 4) for (const FindRow& r : kFindRows) sv.finds += std::to_string(r.id) + " LAST NIGHT\n";   // every one of them found: the porch
-#endif
         sv.seed = seed * 2654435761u + 1;
         sv.canKeepPlaying = seed & 2;
         sv.packEvery = 8;
@@ -780,21 +778,23 @@ struct Player {
         if (a % 2) { if (tp->playing) tap(Key::Stop); }
         else if (!tp->playing) tap(Key::Play);
         load(b % 5 ? b % 4 : kNewRow);
-        for (int n = 1 + c % 3; n > 0; --n) {
-            if (n == 1 + c % 3 - a / 2 % 2) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
+        const int left = c / 3 % 4 ? 1 + c % 3 : 0;   // (none: the song that came from the slot is still there when the card goes, #1967)
+        for (int n = left; n > 0; --n) {
+            if (n == left - a / 2 % 2) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
             tap(Key::Lane);
             turn(1, 1);
-            if ((c >> n) & 1) { pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16].flags ^= kStepOn; ui->undoing().more(); }   // (a note in it)
+            if ((c >> n) & 1) { StepCore& here = pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16]; setStepOn(here, !stepOn(here)); ui->undoing().more(); }   // (a note in it)
             run(700);
             load((b >> n) % 3 ? kNewRow + (b >> n) % 3 : (b >> n) % 4);
         }
         if (!sv.pulled) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
-        if (c % 5 == 0) { const HeapOpen own; std::swap(sv.card[0], sv.card[1]); std::swap(sv.left[0], sv.left[1]); damaged |= damaged & 3 ? 3 : 0; }   // (another card)
+        if (c % 5 == 0 || !left) { const HeapOpen own; std::swap(sv.card[0], sv.card[1]); std::swap(sv.left[0], sv.left[1]); damaged |= damaged & 3 ? 3 : 0; }   // (another card)
         run(500);
         sv.pulled = false;
         ui->refreshCard();
         ui->cardNews(Toast::None);
         run(b % 2 ? 1500 : 20);
+        atItsSlot();
         for (int n = 1 + a / 4 % 4; n > 0; --n) {
             tap(Key::SongK);
             if (ui->asking()) { run(400); tap(Key::SongK); }
@@ -827,7 +827,7 @@ struct Player {
 
     // STOP, hands off: what the next start finds on the card is the song, without what a card, TEMP or a slot's kit has on it (Ui::keepWork, #1870 to #1872)
     void rest() {
-        if (ui->exporting()) return;
+        if (ui->exporting() || ui->recording().state == REC_TAKING) return;   // (nothing is kept while a take of sound runs: Ui::keepWork)
         const bool out = sv.pulled, full = sv.saveFails;
         sv.saveFails = false;
         if (tp->playing) tap(Key::Stop);

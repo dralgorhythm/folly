@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 4892 KB
+Samples' room, at least: 5140 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -244,10 +244,11 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.modal | 6047 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 | engine.modal.bend | 5937 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`): every mode's coefficients, as engine.modal's own fall does |
 | seq.block | 393 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
-| seq.step | 16068 | Sequencer's worst block in the same run: a step where ten lanes read their step, place and queue their notes. The scene locks every even step, and QEMU models no SDRAM misses: the board's `seq_worst` `stepRead` measures what skipping the search on unlocked steps (`Ground::locked`) gives |
+| seq.step | 16300 | Sequencer's worst block in the same run: a step where ten lanes read their step, place and queue their notes. The scene locks every even step, and QEMU models no SDRAM misses: the board's `seq_worst` `stepRead` measures what skipping the search on unlocked steps (`Ground::locked`) gives |
 | seq.step.fill | 26823 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
-| seq.step.fill.scale | 34315 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, about 1,270 instructions a lane more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
-| seq.step.ride | 17698 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
+| seq.step.fill.scale | 27658 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, by table (app/Lens.h): about 550 instructions a step more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
+| seq.step.fill.chord | 30228 | seq.step.fill's scene with a SCALE on and every lane on FOLLOWS CHORD away from home: each note written as a tone of its step's chord, then every chord moved a fourth, so all thirty notes are given their job under another chord (app/Lens.h jobOf, doJob), the dearest a stored note is to read: about 300 instructions a lane's step over seq.step.fill. At home, under the chord it was written over, a note is itself and costs what seq.step.fill.scale's do (#1935) |
+| seq.step.ride | 17930 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
 | seq.step.ride.fill | 25870 | seq.step.fill's scene with all ten lanes aboard: the worst block |
 | seq.ride.again | 29351 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |
 | stress.step | 144547 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block: the best case |
@@ -314,6 +315,7 @@ a reason in the pull request.
 |---|---|---|
 | seq.step | 17032 | The sequencer's worst block: count plus 3% |
 | seq.step.fill | 27568 | The FILL peak: count plus 3% |
+| seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over: count plus 3% |
 | stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
 | stress.movers | 177781 | Forty movers at work must fit in a block of their own (180,000): count plus 3% |
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count plus 3% |

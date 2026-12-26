@@ -18,7 +18,7 @@ struct Hands : Rig {
     explicit Hands(int l, bool playing = false) {   // every lane plays 64 steps of its own, every fourth one on; the page is stopped on the first bar
         for (int k = 0; k < kLanes; ++k) {
             lane(k).source = SRC_STEPS; lane(k).len = kMaxSteps;
-            for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) st(k, i).flags |= kStepOn; }
+            for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) setStepOn(st(k, i), true); }
         }
         ui->layerDown(l); ui->layerUp(l);
         key(Key::Sub);
@@ -65,7 +65,7 @@ const Deed kDeeds[] = {
     {"an octave down", 0, none, [](Hands& h) { h.with(4, Key::Down); }},
     {"removed", 0, none, [](Hands& h) { h.with(4, Key::Clear); }},
     {"switched", 0, none, [](Hands& h) { h.with(4, Key::Ok); }},
-    {"pasted", 0, [](Hands& h) { h.st(0, 0).note = 9; h.with(0, Key::Copy); }, [](Hands& h) { h.with(5, Key::Paste); }},
+    {"pasted", 0, [](Hands& h) { h.setNotch(0, 0, 9); h.with(0, Key::Copy); }, [](Hands& h) { h.with(5, Key::Paste); }},
     {"NUDGE", 0, none, [](Hands& h) { h.turn(4, 0, 2); }},
     {"RATCHET", 0, none, [](Hands& h) { h.turn(4, 1, 1); }},
     {"ENERGY", 0, none, [](Hands& h) { h.turn(4, 2, 1); }},
@@ -125,7 +125,7 @@ void taps() {
 void wrongOrder() {
     for (const bool playing : {false, true}) for (const bool stepLast : {true, false}) for (const int early : {10, 40, 70}) for (const Key k : {Key::Clear, Key::Copy, Key::Paste}) {
         Hands right(0, playing), h(0, playing);
-        for (Hands* r : {&right, &h}) { r->st(0, 1).flags |= kStepOn; r->st(0, 1).note = 9; r->with(1, Key::Copy); }
+        for (Hands* r : {&right, &h}) { setStepOn(r->st(0, 1), true); r->setNotch(0, 1, 9); r->with(1, Key::Copy); }
         const std::string was = h.song();
         right.with(4, k);
         h.ui->keyDown(k); h.ms(early); h.ui->layerDown(4); h.ms(60);
@@ -142,7 +142,7 @@ void wrongOrder() {
     Hands n(0);   // on NOTES a key is no step: the wrong note goes, and the next one is written, however close
     n.press(Key::Sub); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
     n.ui->keyDown(Key::Clear); n.ms(30); n.ui->layerDown(6); n.ms(40); n.ui->layerUp(6); n.ms(20); n.ui->keyUp(Key::Clear); n.ms(50);
-    CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.st(0, 0).note == 6, "NOTES: the ring, then the right note at once (%d)", n.st(0, 0).note);
+    CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.notch(0, 0) == 6, "NOTES: the ring, then the right note at once (%d)", n.notch(0, 0));
 }
 
 // The song has gone on to the next bar. For a fifth of a second a key is still meant for the bar the eye saw, at every tempo and speed
@@ -185,7 +185,7 @@ void interrupted() {
 void legato() {
     for (const int gap : {40, 90, 250}) for (const int over : {-20, 10, 30}) {
         Hands h(0);
-        for (int i = 0; i < kMaxSteps; ++i) h.st(0, i).flags = 0;
+        for (int i = 0; i < kMaxSteps; ++i) setStepOn(h.st(0, i), false);
         h.press(Key::Sub);
         const int tune[] = {2, 4, 6, 4, 2, 0};
         int last = -1;
@@ -197,7 +197,7 @@ void legato() {
             last = k;
         }
         h.ui->layerUp(last); h.ms(60);
-        for (int i = 0; i < (int)std::size(tune); ++i) CHECK(stepOn(h.st(0, i)) && h.st(0, i).note == tune[i], "a tune, %d ms a note, %d over: note %d is %d", gap, over, i + 1, h.st(0, i).note);
+        for (int i = 0; i < (int)std::size(tune); ++i) CHECK(stepOn(h.st(0, i)) && h.notch(0, i) == tune[i], "a tune, %d ms a note, %d over: note %d is %d", gap, over, i + 1, h.notch(0, i));
         h.ui->turn(4, 2); h.ms(60);
         CHECK(h.ui->stepEx(0, 5).chord && !h.ui->stepEx(0, 4).chord, "a knob after it takes the last note");
     }

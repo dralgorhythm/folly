@@ -15,7 +15,6 @@
 #include "gfx/scenes/Scene.h"
 #include "views/WorldView.h"
 #include "worlds/Registry.h"
-#include "app/Staged.h"
 
 namespace gfx {
 
@@ -218,20 +217,19 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     drawFuse(cv, f);
     if (ui.hushed()) return;
     int knobs = (int)(sizeof(f.cells) / sizeof(f.cells[0]));
-#if DBOY_FINDS
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
-#endif
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
     const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
-    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
+    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows; no such clock: that it waits for one), and a red D-level badge
     // on its corner while the CPU gives things up
     Str<16> bpm;
-    bpm.num(tp.bpm).add(" BPM");
+    if (tp.waitsFor) bpm.add("ON ").add(tp.waitsFor);
+    else bpm.num(tp.bpm).add(" BPM");
     const int lx = x0 - kSideGap - kSideW;
-    sideCap(cv, lx, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
+    sideCap(cv, lx, tp.waitsFor ? GLYPH_PLAY " WAITS" : tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.waitsFor ? kAmber : tp.playing ? kGood : kCapMute, bpm.c_str(), tp.waitsFor ? kAmber : kCapMute);
     const bool embers = drawEmberCap(cv, f, lx - kSideGap - kMoreW);
     drawTableCap(cv, f, x1 + 2 * kSideGap + kSideW);
     if (f.degradeLevel > 0) {
@@ -320,12 +318,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int headW = kPad + nameW + capW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
     int marks = kLanes;
     int lanes0 = kMarksX > kCapsW + headW ? kMarksX : kCapsW + headW;
-#if DBOY_FINDS
     if (ui.onFinds() && !ui.knocking()) {   // its lane keys are the places, or the place's things
         marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;
         lanes0 = (kWidth + headW - marks * kPitch) / 2;
     }
-#endif
     const int w = headW + marks * kPitch + 8;
     x0 = lanes0 - headW;
     x1 = x0 + w;
@@ -344,7 +340,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
     for (int k = 0; plays && k < marks; ++k) {
-        const int cx = lanes0 + kPitch / 2 + k * kPitch, note = ui.keyNote(k);
+        const int cx = lanes0 + kPitch / 2 + k * kPitch, note = ui.keyHeard(k);
         const bool down = (ui.keysDown() | ui.keysLit()) >> k & 1, home = k == 0 || k == app::PlayKeys::kNotes - 1;
         const char* t = k == app::PlayKeys::kDown ? "\xE2\x88\x92" "8" : k == app::PlayKeys::kUp ? "+8" : note < 0 ? "" : app::spelt(note, ui.project());
         if (down) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, acc, 255, 4);
@@ -352,9 +348,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         cv.text(F::kDisplay600_16, cx, y0 + 5, t, down ? kScreenBg : home ? acc : k < app::PlayKeys::kNotes ? kCapInk : kCapMute, Align::Center, 0);
     }
     for (int li = 0; !plays && li < marks; ++li) {
-#if DBOY_FINDS
         if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
-#endif
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, pat.lanes[li].source, kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));
@@ -486,12 +480,8 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     using page::byNight;
     if (ui.mode() == Mode::Fx) return page::slotBackdrop(ui);
     if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
-#if DBOY_KNOCK
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
-#endif
-#if DBOY_FINDS
     if (ui.onFinds()) return page::findsBackdrop(ui);
-#endif
     if (ui.mode() == Mode::Step) return page::houseBackdrop();
     if (ui.mode() == Mode::Info && ui.face() == 0) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
@@ -558,9 +548,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         if (bd) cv.begin(*bd);
         else cv.begin(kScreenBg);
         uncover(cv, f);
-#if DBOY_KNOCK
         drawFarLamp(cv, bd, ui.farLamp());
-#endif
         v.draw(cv, st, views::Rect{0, 0, kWidth, kHeight});   // edge to edge: the frame's capsules float over it
         if (emptySlot(ui)) drawEmpty(cv, ui, f);
         openEdge(cv, acc);
@@ -569,9 +557,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
         cv.begin(*scene);
         if (scene == shoreByNight()) drawWoods(cv);
         if (ui.mode() == Mode::Fx || ui.mode() == Mode::Mixer || ui.mode() == Mode::Movers) uncover(cv, f);
-#if DBOY_KNOCK
         drawFarLamp(cv, scene, ui.farLamp());
-#endif
     } else {
         cv.begin(kScreenBg);
     }

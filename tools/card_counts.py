@@ -75,6 +75,8 @@ def main(argv):
             continue
         wrong += 1
         print(f"FAIL {path}: " + (f"says {said[0]!r}, and it is {now!r}: tools/card_counts.py write" if said else f"has no line like {now!r}: change SAID in tools/card_counts.py"))
+    if not wrong:
+        print(f"card_counts: the {len(SAID)} numbers in the docs are what there is")
     return 1 if wrong else 0
 
 

@@ -286,6 +286,13 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
         int first = kNoNote;
         for (int s = 0; s < len16 && first == kNoNote; ++s) first = g.steps[0][s].pitch;
         const int tonic = first == kNoNote ? 0 : laneTonic(first, o.key);
+        // A melody in the song's key keeps its notes outside the scale (a blue note, a passing sharp). One from another key is fitted to the
+        // song's scale whole, as every file was: the same folder serves every song. In the key: three notes of four are the scale's.
+        constexpr int kInKeyOf = 4, kInKey = 3;
+        int inScale = 0, notes = 0;
+        for (int s = 0; s < len16; ++s)
+            if (g.steps[0][s].pitch != kNoNote) { ++notes; inScale += scaleNote(g.steps[0][s].pitch, o.key, o.scale) == g.steps[0][s].pitch; }
+        const bool inKey = inScale * kInKeyOf >= notes * kInKey;
         for (int row = 0; row < (split ? (int)kDrums : 1); ++row) {
             Phrase& ph = out[made];
             memset(&ph, 0, sizeof ph);
@@ -296,14 +303,17 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 const Hit& h = g.steps[row][s];
                 if (h.pitch == kNoNote) continue;
                 any = true;
-                st.flags = kStepOn;
+                setStepOn(st, true);
                 st.vel = (uint8_t)clampi(h.vel, lim::kVel.lo, lim::kVel.hi);
                 st.micro = h.micro;
                 if (h.len) st.gate = gateOf((int)((h.len * kGatePerStep + stepTicks / 2) / stepTicks));
                 if (!split && !drumKind && !chordal) {   // (a chord part's hits are the Ground's chord: note 0)
-                    const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale)
-                                                                                       : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
-                    st.note = (int8_t)clampi(v, lim::kNote.lo, lim::kNote.hi);
+                    // Its note outside the scale keeps its semitone beside the degree it is nearest to. A part that counts chord tones holds
+                    // chord tones alone, as before: it has only the key's I triad to be read against, and a semitone beside one would be a guess.
+                    const bool degrees = inKey && roleDesc((uint8_t)melodic).autoFollow == Follow::Key;
+                    const int beside = h.pitch - scaleNote(h.pitch, o.key, o.scale);
+                    const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale) : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
+                    setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi), degrees && beside >= -1 && beside <= 1 ? beside : 0);
                 }
             }
             if (!any) continue;

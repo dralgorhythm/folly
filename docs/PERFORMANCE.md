@@ -92,7 +92,7 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 - **`late_blocks` is what a player hears.** It must be 0. `overruns` alone means a block took longer than its own time and borrowed from the next.
 - `behind_us_max` is how far it borrowed; under 1,451 us it was paid back.
 - A block over 100% does no harm by itself. Several in a row do, and so does a high mean: the screen lives on what the sound leaves.
-- The load control uses the spare block (`DBOY_AHEAD_LOAD`, ON since #1680; `audio/AheadLoad.h`): one dear block costs no effect. It takes something away when blocks run near to being late,
+- The load control uses the spare block (with `DBOY_AUDIO_AHEAD`, since #1680; `audio/AheadLoad.h`): one dear block costs no effect. It takes something away when blocks run near to being late,
   or when the sound takes 75% of the processor over a fifth of a second, and gives it back at 65%. No late block on K12. What a hand feels of it is still to be tried (#1206).
 - **Older notes say a block is late from 93%, or from 180,000 instructions.** That was right up to card K10, and still is for a build with `DBOY_AUDIO_AHEAD=OFF`.
 

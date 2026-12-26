@@ -37,6 +37,7 @@
 #include "main.h"
 #include "memory/SdramHeap.h"
 #include "app/Toasts.h"
+#include "gfx/Cast.h"
 
 using namespace app;
 
@@ -1369,9 +1370,41 @@ static void putFile(const char* path, const std::vector<uint8_t>& d) {
     CHECK(f_close(&f) == FR_OK);
 }
 
+// A song from before a step stored its pitch (issue 1935): the demo as main 6c324d2 wrote it (tests/storage/fixtures), in a slot. The file's version
+// did not move, so it is ours and not someone else's: it loads with its notes, the keep after it writes, and what was kept loads. (The kept
+// song's own files differ from a slot's by the marks at their end, which say nothing of how a note is stored.)
+static void testSongBeforePitch() {
+    baseCard();
+    CHECK(boot());
+    std::vector<uint8_t> old;
+    if (FILE* f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.nmpj", "rb")) {
+        uint8_t part[4096];
+        for (size_t n; (n = fread(part, 1, sizeof part, f)) > 0;) old.insert(old.end(), part, part + n);
+        fclose(f);
+    }
+    CHECK(!old.empty());
+    putFile("MY FOLLY/PROJ7.DBP", old);
+    CHECK(boot());
+    app::SlotInfo si;
+    CHECK(board::card.slotInfo(6, si) && !si.other);
+    int missing = 0;
+    makeDefaultProject(*pj);
+    CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing));
+    int notes = 0;
+    for (const Ground& g : pj->grounds) for (const StepCore& st : g.steps) notes += stepOn(st);
+    CHECK(notes == 394);   // count-ok: the notes that song holds (fixtures/before_pitch_song.txt)
+    pj->bpm = 91;
+    CHECK(board::card.keepWork(*pj, {6, true}, *lib));
+    CHECK(boot());
+    WorkPlace at;
+    makeDefaultProject(*pj);
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded && pj->bpm == 91);
+    CHECK(!problems(false));
+}
+
 static void testBackdrops() {
-    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
-    CHECK(!ff.empty() && !sand.empty());
+    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile"), figures = backdropFile("loom_cast");
+    CHECK(!ff.empty() && !sand.empty() && figures.size() > gfx::kBackdropHeader && figures.size() < ff.size());   // (stored without its blank rows)
     gfx::Backdrop want;
     CHECK(gfx::Backdrop::parse(ff.data(), ff.size(), want));
     std::vector<uint8_t> bad = sand;
@@ -1389,6 +1422,14 @@ static void testBackdrops() {
         putFile(p, bad);
     }
     putFile("MY FOLLY/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));   // cut short
+    putFile("MY FOLLY/BD/bd00031.nbd", figures);   // rows left out: only a sheet of figures may
+    putFile("MY FOLLY/BD/bd01011.nbd", figures);
+    std::vector<uint8_t> small = figures;
+    small[5] = 15;
+    small.back() = 0xFF;
+    putFile("MY FOLLY/BD/bd01012.nbd", bad);
+    putFile("MY FOLLY/BD/bd01013.nbd", small);   // damaged, and shorter than the block it reads into: that keeps its size,
+    putFile("MY FOLLY/BD/bd01014.nbd", ff);      // so a whole picture still fits it
     putFile("MY FOLLY/BD/bd00000.nbd", ff);   // kNoUnit names no world
     putFile("MY FOLLY/BD/bd70000.nbd", ff);   // past a 16-bit id
     putFile("MY FOLLY/BD/bd011.nbd", ff);     // the old three-digit name
@@ -1399,14 +1440,14 @@ static void testBackdrops() {
     sd::resetCounts();
     gfx::BackdropShelf shelf;
     gBigBlocks = 0;
-    CHECK(board::card.loadBackdrops(shelf) == 2);
-    CHECK(shelf.skipped == 6);
-    CHECK(gBigBlocks == 3);   // the two on the shelf, and one for all five damaged files
+    CHECK(board::card.loadBackdrops(shelf) == 4);
+    CHECK(shelf.skipped == 9);
+    CHECK(gBigBlocks == 4);   // one for each on the shelf: the seven damaged files shared two of theirs
     CHECK(shelf.world[0] == core::unit::Fireflies && shelf.world[1] == core::unit::Aftershock);
     const gfx::Backdrop* a = shelf.find(core::unit::Fireflies);
     CHECK(a && a->hash == want.hash && a->art == 3 && memcmp(a->px, ff.data() + gfx::kBackdropHeader, ff.size() - gfx::kBackdropHeader) == 0);
-    CHECK(!shelf.find(20) && !shelf.find(30) && !shelf.find(core::kNoUnit));
-    CHECK(shelf.bytes() == ff.size() + sand.size());
+    CHECK(!shelf.find(20) && !shelf.find(30) && !shelf.find(31) && !shelf.find(core::kNoUnit));
+    CHECK(shelf.find(core::unit::Fireflies + gfx::kCast) && shelf.bytes() == 2 * ff.size() + sand.size() + figures.size());
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     // more than the shelf holds, written highest id first: the lowest ids load, whatever the directory's order
@@ -1423,8 +1464,8 @@ static void testBackdrops() {
     CHECK(board::card.loadBackdrops(shelf) == cap::kBackdrops);
     CHECK(shelf.skipped == 3);
     for (int i = 0; i < cap::kBackdrops; ++i) CHECK(shelf.world[i] == 100 + i);
-    printf("  card: backdrops loaded at boot in id order (%zu bytes for 2), damaged and extra ones skipped and counted, nothing written\n",
-           ff.size() + sand.size());
+    printf("  card: backdrops loaded at boot in id order (%zu bytes for 4), damaged and extra ones skipped and counted, nothing written\n",
+           2 * ff.size() + sand.size() + figures.size());
 }
 
 // Kits (app/Kit.h, C07 #335): /MY FOLLY/KITS/*.KIT read into the bank at boot in name order, whatever the directory's; a damaged file, another
@@ -1695,7 +1736,7 @@ static void testPhrases() {
     kept.kind = (uint8_t)app::Role::Arp;
     kept.len = 8;
     memcpy(kept.name, "KEPT", 5);
-    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); kept.steps[i].flags = app::kStepOn; kept.steps[i].note = (int8_t)i; }
+    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); app::setStepOn(kept.steps[i], true); app::setPhraseNotch(kept.steps[i], i); }
     CHECK(app::keepPhrase(*scratch, kept) == 0);
     CHECK(writeProject(*scratch, sink));
     baseCard();
@@ -1715,10 +1756,10 @@ static void testPhrases() {
     int skipped = -1;
     CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
     CHECK(skipped == 1);
-    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
+    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && phraseNotch(bank.at(0).steps[4]) == 2);
     CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
     CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
-    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
+    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && phraseNotch(bank.at(4).steps[7]) == 7);
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     // it runs at every project load, and the board's SDRAM heap gives nothing back: once the first read has its memory, no load takes more
@@ -2349,15 +2390,15 @@ static void testSessionLog() {
     constexpr int kHung = 4;   // this run never finishes: the power goes, and the next start skips it
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K18");
+    putText("NEMRUN.TXT", "K19");
     std::string want;
     int index = 0, count = 0, starts = 0;
     bool done = false;
-    while (starts < 20) {   // (more starts than runs: a session that never ends is a failure below)
+    while (starts < 30) {   // (more starts than runs: a session that never ends is a failure below)
         CHECK(boot());
         const board::SessionRun* run = board::sessionBegin(index, count, done);
         ++starts;
-        if (index == kHung + 1) want += "\r\n=== K18 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
+        if (index == kHung + 1) want += "\r\n=== K19 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
         CHECK(board::sessionActive());
         const std::string mid = "status " + std::to_string(starts) + "\r\n", block = "block " + std::to_string(index) + "\r\n";
         CHECK(board::writeDiag(mid.data(), mid.size()));
@@ -2369,7 +2410,7 @@ static void testSessionLog() {
         try { board::sessionFinish(index, block.data(), block.size()); } catch (const Restart&) { restarted = true; }
         CHECK(restarted);
     }
-    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K18 DONE, and keeps the log
+    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K19 DONE, and keeps the log
     CHECK(diagText() == want);
     // without a session the ordinary diagnostics replace the file, and never make one
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -2431,9 +2472,9 @@ static void testHandsHaveTheirOwnFolder() {
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
     CHECK(homeAt("K19 next=16") == "MY FOLLY/");
-    CHECK(homeAt("K18 next=5") == "MY FOLLY/");
+    CHECK(homeAt("K19 next=0") == "MY FOLLY/");
     CHECK(homeAt("K19 next=17") == std::string(board::kHandsHome) + "/");
-    CHECK(homeAt("K18 next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
+    CHECK(homeAt("K19B next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
@@ -2627,7 +2668,7 @@ static void testShippedFolder() {
         ph.kind = (uint8_t)app::Role::Lead;
         ph.len = 8;
         strcpy(ph.name, name);
-        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 20); ph.steps[i].flags = app::kStepOn; }
+        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 20); app::setStepOn(ph.steps[i], true); }
         CHECK(app::keepPhrase(*scratch, ph) == 0 && writeProject(*scratch, sink));
         return sink.b;
     };
@@ -3408,7 +3449,7 @@ void testCard() {
     testSessionNextBuild();
     testSessionLeavesARelease({"K19", "K19B", "PLAY"});
     testSessionLeavesARelease({"K19", "PLAY"});   // a build left off the card
-    testSessionLeavesARelease({"K18", "PLAY"});
+    testSessionLeavesARelease({"K19B", "PLAY"});
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
     testWriteErrors();
@@ -3419,6 +3460,7 @@ void testCard() {
     testSealedHeap();
     testReadsInPieces();
     testWorkSetAside();
+    testSongBeforePitch();
     testEarlierWork();
     testLeft();
     testReviewCases();

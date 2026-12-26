@@ -16,6 +16,7 @@ SongLoads::SongLoads(Panel& panel, SongHost& host)
 
 void SongLoads::load(bool wire) {
     const int i = p.slot_;
+    if (!besides() && takeOpen()) { p.say(Toast::TakeIsOpen); return; }
     otherGoes();
     leftEnds(true);   // (it may be this slot's)
     SlotInfo si;
@@ -26,6 +27,7 @@ void SongLoads::load(bool wire) {
     if (wire && i >= 0 && i == goesTo() && host_.songEdited()) { stays(); return; }
     if (besides()) { loadBeside(i, wire); return; }
     if (tp_.playing) host_.songStops();
+    const uint8_t followed = pj_.clock;
     int missing = 0;
     Face face = faceOf(i, wire);
     goes();   // (before the read: both use the card's room)
@@ -35,7 +37,8 @@ void SongLoads::load(bool wire) {
         card_.loadFactory(i + kFactoryProjects, pj_);
         cameFrom(i, face);
         host_.songLoaded(false);
-        says(face, false, 0, 0, 0);
+        says(face, false, 0);
+        tellsClock(followed);
         return;
     }
     // read first: a slot that cannot be read costs neither the project in memory nor the undo waiting on the copy
@@ -49,7 +52,19 @@ void SongLoads::load(bool wire) {
     names(i, nullptr);
     cameFrom(i, face);
     host_.songLoaded(face == Face::AsLeft);
-    says(face, card_.loadFellBack(), missing, oldSoundsConverted(), oldLocksLost());
+    says(face, card_.loadFellBack(), missing);
+    tellsClock(followed);
+}
+// The recorder waits for a sound, records, or has a take nobody has kept yet: it lies in the free end of the samples' memory, which a load while stopped
+// empties. From the panel a load leaves the REC screen first, and that keeps the take; a Program Change does not, nor a song that waited for its bar when
+// the music stops.
+bool SongLoads::takeOpen() {
+    p.recSession().refresh();
+    return p.recSession().status().state != REC_IDLE;
+}
+// The song that came, by a load or an UNDO, brought its own CLOCK: the next PLAY waits for another machine, or no longer does. (A worse word goes first, and this one after it.)
+void SongLoads::tellsClock(uint8_t was) {
+    if (pj_.clock != was) p.toasts().then({Toast::ClockNow, 0, 0, clockName(pj_.clock)});
 }
 // The song a Program Change asks for is in memory with changes the card has not: it is what comes, and plays on. One that waited does not.
 void SongLoads::stays() {
@@ -133,25 +148,52 @@ void SongLoads::promised(const Project& song) {
     undo_.beside.tape = p.cardSlots().tape(undo_.beside.slot);
     undo_.beside.mark = fresh_.mark = projectMark(song);
 }
-// The power went after a song got its slot and before the kept work said so: the slot of its name has just this song, and it takes no second one.
+// `of` may be the name copyName gives a song called `name`: the same, or its beginning and a number.
+static bool nameOf(const char* of, const char* name) {
+    if (!strcmp(of, name)) return true;
+    size_t n = strlen(of);
+    const size_t all = n;
+    while (n && of[n - 1] >= '0' && of[n - 1] <= '9') --n;
+    return n > 1 && n < all && of[n - 1] == ' ' && !strncmp(of, name, n - 1);
+}
+// The power went after a song got its slot and before the kept work said so: a slot has just this song, and it takes no second one. It is looked for
+// under its own name; the song the device started with also with a number, which its slot may have given it (a player may write the same song twice).
 void SongLoads::foundAgain() {
+    const bool began = began_;
+    began_ = false;
     if (undo_.beside.slot >= 0 || !host_.songEdited()) return;
-    const int at = p.cardSlots().named(pj_.name);
-    if (at < 0 || !card_.slotHas(at, p.clean())) return;
-    undo_.beside.slot = (int8_t)at;
-    promised(p.clean());
+    char was[sizeof(pj_.name)];
+    memcpy(was, pj_.name, sizeof(was));
+    p.cardSlots().ensureRead();
+    for (int at = 0; at < kCardSlots; ++at) {
+        SlotInfo si;
+        if (!p.cardSlots().info(at, si) || (began ? !nameOf(si.name, was) : strcmp(si.name, was) != 0)) continue;
+        memset(pj_.name, 0, sizeof(pj_.name));
+        memcpy(pj_.name, si.name, strnlen(si.name, sizeof(pj_.name) - 1));
+        if (!card_.slotHas(at, p.clean())) continue;
+        undo_.beside.slot = (int8_t)at;
+        promised(p.clean());
+        undo_.saved(at);   // (as a save: the name stays, whatever is undone)
+        return;
+    }
+    memcpy(pj_.name, was, sizeof(was));
+}
+void SongLoads::aside(bool on) {
+    aside_ = on;
+    if (on || p.onItsTape()) return;
+    onTape();
     undo_.settled();
 }
 void SongLoads::onTape() {
-    if (p.onItsTape()) return;
+    if (aside_ || p.onItsTape()) return;   // (aside: clean() would write over the song)
     Beside& b = undo_.beside;
     if (lost_.row != kNoSlot && b.mark == lost_.mark) {
         b.slot = lost_.row;
         b.tape = lost_.tape;
         b.apart = b.slot >= 0;
-        b.mark = ~lost_.mark;
     }
     if (!p.onItsTape()) b.slot = kNoSlot;
+    b.mark = ~projectMark(p.clean());   // (no slot has it: a load that follows says so)
 }
 void SongLoads::leaves(const Project& song, int slot) {
     leftEnds(true);   // (one at a time)
@@ -196,8 +238,8 @@ void SongLoads::leftEnds(bool now) {
         fresh_.row = kNoSlot;
         p.dirty();
     }
-    if (left_.empty() || p.toasts().waits()) return;   // (what the load itself has to say comes first)
-    p.toasts().then({tell_, leftAt_ + 1, 0, left_.c_str()});
+    if (left_.empty()) return;
+    p.toasts().then({tell_, leftAt_ + 1, 0, left_.c_str()}, true);   // (after what the load itself has to say, or the next one)
     left_.clear();
 }
 
@@ -215,15 +257,11 @@ void SongLoads::names(int slot, const char* name) {
     Str<40> lab;
     undo_.name(loadLabel(lab, slot, name), true, Undo::Kind::Song);
 }
-// What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
-// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest, and what of it did not fit. The last is told second when one of the others came first.
-void SongLoads::says(Face face, bool fellBack, int missing, int reset, int lost) {
-    const Toast converted = lost ? Toast::LoadedLocksLost : Toast::OldSoundsConverted;
+// What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card.
+void SongLoads::says(Face face, bool fellBack, int missing) {
     if (fellBack) p.say(Toast::OlderSaveLoaded);
     else if (missing) p.say(Toast::SamplesMissing, missing);
-    else if (reset) p.say(converted, lost ? lost : reset);
     else p.say(face == Face::AsLeft ? Toast::LoadedLeft : face == Face::AsSaved ? Toast::LoadedSaved : Toast::Loaded, pj_.name);
-    if (reset && (fellBack || missing)) p.toasts().then({converted, lost ? lost : reset});
     if (const char* kit = kitMissing()) p.toasts().then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
@@ -269,11 +307,10 @@ void SongLoads::loadBeside(int i, bool wire) {
             saysUnread(i);
             return;
         }
+        n.tape = p.cardSlots().tape(i);
         next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
         n.missing = (int16_t)missing;
         n.fellBack = card_.loadFellBack();
-        n.reset = (int16_t)oldSoundsConverted();
-        n.lost = (int16_t)oldLocksLost();
     }
     next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
     n.end = stepsLeft() > cap::kStepsPerBar;
@@ -366,13 +403,15 @@ void SongLoads::landed() {
     undo_.follows();   // (the landing is a gesture, and the rest of the song is in it)
     names(n.slot, pj_.name);
     cameFrom(n.slot, n.face);
+    undo_.beside.tape = n.tape;
+    if (!p.onItsTape()) undo_.beside.slot = kNoSlot;
     gesture_ = undo_.opened();
     otherIsOld_ = true;
     host_.songLanded(n.face == Face::AsLeft);
     engine_.wavesChanged();
     card_.songLanded();
     if (p.ps.mode == Mode::ProjectM) p.setMode(Mode::Play);
-    says(n.face, n.fellBack, n.missing, n.reset, n.lost);
+    says(n.face, n.fellBack, n.missing);
     p.dirty();
 }
 

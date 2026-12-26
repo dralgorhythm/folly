@@ -77,9 +77,9 @@ inline void makeTypical(Project& pj) {
             for (int st = 0; st < 16; ++st) {
                 StepCore& s = stepAt(g, lane, st);
                 if ((st + lane + gi) % 3 == 0) {
-                    s.flags = kStepOn;
+                    setStepOn(s, true);
                     s.vel = (uint8_t)(80 + st);
-                    s.note = (int8_t)(st % 7);
+                    setStepNote(s, st % 7);
                 }
             }
         for (int k = 0; k < 40; ++k) {

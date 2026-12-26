@@ -29,6 +29,8 @@ void FxChorus::reset() {
 
 void FxChorus::set(float rateHz, float depth, float delayMs, float feedback, float width, float toneHz, float hpfHz, float returnLin) {
     inc_ = rateHz / sr_;
+    const float topMs = kTopSamples * 1000.0f / sr_;   // (30.7 ms at 44.1 kHz: over the knob's top, so nothing is held there)
+    if (delayMs > topMs) delayMs = topMs;
     delayS_.set(delayMs);
     depthS_.set(depth * delayMs * 0.5f);     // the sweep: up to half the base delay either way
     fb_ = feedback;

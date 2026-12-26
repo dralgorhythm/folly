@@ -49,7 +49,7 @@ if [ -n "$part" ]; then
     { only=$(python3 tools/test_part.py tests/build ${part/measure/sounds} programs) && pick=$(python3 tools/test_part.py tests/build ${part/measure/sounds} ctest); } || { fail=1; finish; }
     only="--target $only"
 fi
-runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
+runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $only
 mkdir -p content/data/banks
 if [ ! -f content/data/banks/BANKS.NPK ]; then echo "baking PRISM's card banks (content/data/banks/BANKS.NPK)"; runf "banks" tests/build/bake_banks content/data/wavetables content/data/banks/BANKS.NPK; fi
 # what takes minutes: every sound rendered on its role's phrase, or its answer kept (tools/kept.py)
@@ -65,12 +65,12 @@ measure_places() {
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
 measure_sounds() { measure_presets; measure_places; python3 tools/kept.py clean; }
-self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
+self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py tools/step_doors_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
     step "every sound, because this changes a preset, a kit or a sample (its place, its LOUD and its level follow from it)"
-    runf "error|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)
+    runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)
     measure_sounds
 fi
 if [ "$part" = rest ]; then
@@ -134,6 +134,9 @@ runf "board_checks:|FAILED" python3 tools/board_checks.py
 step "whose a preset is (tools/preset_owner_lint.py: only presetOwner and prs.owner know the numbers)"
 runf "preset_owner:|FAIL" python3 tools/preset_owner_lint.py
 
+step "a step's doors (tools/step_doors_lint.py: only app/Model.h names a step's note_ and flags_, and only the files it lists, each with its reason, call the raw note and marks doors; the rest read and write positions, app/Spelling.h)"
+runf "step_doors:|FAIL" python3 tools/step_doors_lint.py
+
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
 if base=$(base_of); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here to compare with"; fi
 
@@ -141,12 +144,12 @@ if [ $quick = 0 ]; then
     step "the website (web/test: the WASM play-through and kernels, then the pages with real pointer events in headless Chrome)"
     if command -v emcmake >/dev/null; then   # the play-through in WASM against the host's hit-list goldens (tests/play)
         [ -d build-play ] || run emcmake cmake -S tests/play -B build-play >/dev/null
-        runf "error" cmake --build build-play --target play_run -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+        runf "error:" cmake --build build-play --target play_run -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
         runt 4 node web/test/play.mjs build-play/play_run.js
     else skip "no emcmake (Emscripten) for the WASM play-through (tests/play)"; fi
     if command -v emcmake >/dev/null; then   # the world and engine kernels in WASM against the host's goldens (tests/kernels.cmake)
         [ -d build-kernels ] || run emcmake cmake -S tests -B build-kernels >/dev/null
-        runf "error" cmake --build build-kernels -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+        runf "error:" cmake --build build-kernels -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
         runf "tests passed|tests failed|Failed|FAIL" ctest --test-dir build-kernels --output-on-failure
     else skip "no emcmake (Emscripten) for the WASM kernels (tests/kernels.cmake)"; fi
     [ -d build-web ] && run cmake --build build-web -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)"   # (else these test the last engine built, not this code)

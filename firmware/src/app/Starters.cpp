@@ -5,6 +5,7 @@
 
 #include "app/FactoryPhrases.h"
 #include "app/Kit.h"
+#include "app/Spelling.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
@@ -31,6 +32,7 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
     }
     for (int i = 0; i < ph.len; ++i) {
         stepAt(g, lane, i) = ph.steps[i];
+        setStepNotch(pj, g, lane, i, phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // (a phrase's note is a position: spelt as the lane counts, its ROOT and PITCH set above)
         if (ph.kind == (uint8_t)Role::Chord && stepOn(ph.steps[i])) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), kPhraseChord);
     }
     dealWindows(g, lane, ph.len, when);
@@ -69,7 +71,8 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         StepCore& st = stepAt(g, lane, i);
         st.gate = d.gate;
         st.prob = d.prob;
-        if (d.nNotes) st.note = kStarterNotes[d.note0 + i % d.nNotes];
+        const int v = d.nNotes ? kStarterNotes[d.note0 + i % d.nNotes] : 0;
+        setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));   // a position, as the lane counts (app/Spelling.h): its ROOT, PITCH and BASE are set above
     }
     const int n = (int)strlen(d.hits);
     StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
@@ -83,14 +86,17 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         StepCore& st = stepAt(g, lane, i);
         held = &st;
         steps = 1;
-        st.flags |= kStepOn;
+        if (d.nNotes) {
+            const int v = kStarterNotes[d.note0 + hit++ % d.nNotes];
+            setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));
+        }
+        placeStep(pj, g, lane, i);   // (with no note of its own: the lane's resting position)
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;
         st.prob = d.prob;
         if (c == 'y') st.cond = condAofB(2, 2);
         if (c == 'z') st.cond = condAofB(4, 4);
         if (c >= '2' && c <= '4') st.energy = packEnergy(energyLo(st), energyHi(st), c - '0');
-        if (d.nNotes) st.note = kStarterNotes[d.note0 + hit++ % d.nNotes];
         if (d.chord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), d.chord);
         if (d.chord && d.source == SRC_STEPS && d.world) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_STRUM), d.world);
     }
@@ -131,7 +137,7 @@ void layGround(Project& pj, const StarterDef& s, const StarterPart* part, int gr
     if (kit && s.cardKit) {   // written as heard: a sound made to be played from other keys (its TUNE whole octaves away) is, on whichever kit it landed
         for (int l = 0; l < s.nLanes; ++l) {
             LaneHead& h = g.lanes[l];
-            if ((Follow)h.pitch != Follow::Free) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
+            if (!saysOwnNotes((Follow)h.pitch)) h.root = (uint8_t)(h.root - tunedBy(pj.sounds[l].engine, pj.sounds[l].params, engines::paramsOf));
         }
     }
     g.fitted = groundFit(pj, g) == g.bars ? g.bars : 0;   // (it follows from here, but for a Starter that cuts its lanes on purpose)

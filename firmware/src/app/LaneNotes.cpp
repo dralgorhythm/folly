@@ -37,6 +37,7 @@ void LaneNotes::chordOf(int step) {
     const bool borrow = heard ? place_.flags & kChordBorrow : s.flags & kSlotBorrow;
     const int scale = borrow ? parallelScale(pj_.scale) : pj_.scale, degree = heard ? place_.degree : s.degree;
     root_ = chordRoot(0, scale, degree);
+    tag_ = lens::tagOf(degree <= lim::kChordDegree.hi ? degree : 0, borrow, lens::shapeOf(o.stack ? o.stack - 1 : -1));
     if (o.stack) n_ = kindChord(scale, degree, o.stack - 1, iv_);
     else { diatonicChord(scale, degree, kMaxChordNotes, iv_); n_ = 0; }
     tri_ = n_ && n_ < kTriad ? n_ : kTriad;
@@ -47,17 +48,25 @@ void LaneNotes::chordOf(int step) {
     bass_ = o.bass == kBassHold ? bassBy(root_, bassOf(spot.slot, pj_.scale)) : o.bass ? bassBy(root_, root_ + iv_[o.bass < notes ? o.bass : notes - 1]) : root_;
 }
 
-int LaneNotes::at(Follow f, int songStep, int note, int chord, int inv, int spread, int* out) {
-    const int tonic = laneTonic(ln_.root, pj_.key), notch = ln_.base + note;
+int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, int inv, int spread, int* out) {
+    const Follow f = gridOf(l.lens);
+    const int tonic = laneTonic(ln_.root, pj_.key);
+    const bool reads = l.lens == Follow::Chord || l.lens == Follow::ToChord;   // (the other lenses ask for no chord)
+    if (reads) chordOf(songStep);
+    const lens::Chord c{root_, bass_, iv_, tri_, tag_, n_ ? n_ : stackNotes(g_.prog.stack)};
     int tones[kMaxChordNotes];
+    if (!chord) {   // a single note: its pitch through the lens
+        out[0] = lens::pitchOf(sp, l, ln_.root, pj_.key, reads ? &c : nullptr);
+        return 1;
+    }
+    if (f == Follow::Free) {   // a lane of its own notes: the chord from the note as written, each of its notes fitted as it is sent
+        const int n = chordNotes(ln_.root + sp.note, chord, inv, spread, out);
+        for (int k = 0; k < n && !(sp.marks & lens::kKept); ++k)
+            out[k] = l.lens == Follow::InKey ? pj_.key + lens::pulled(out[k] - pj_.key, pj_.scale) : l.lens == Follow::ToChord ? pj_.key + lens::toChord(out[k] - pj_.key, c) : out[k];
+        return n;
+    }
     if (f == Follow::Chord) {
-        chordOf(songStep);
-        if (!chord) {
-            const int lane = (int)(&ln_ - g_.lanes);   // (a bass plays the chord's BASS note where it would play the root: Harmony::laneNote)
-            const bool bass = bass_ != root_ && lane >= 0 && lane < cap::kLanes && pj_.sounds[lane].role == (uint8_t)Role::Bass && mod(notch, tri_) == 0;
-            out[0] = bass ? tonic + bass_ + 12 * floorDiv(notch, tri_) : tonic + root_ + chordTone(iv_, tri_, notch);   // count-ok: an octave
-            return 1;
-        }
+        const int notch = l.base + lens::notchOf(sp.note, sp.marks, f, l.home);
         const int n = n_ ? n_ : stackNotes(g_.prog.stack), low = tonic + 12 * floorDiv(notch, n);   // count-ok: an octave
         if (ledBar_ != bar_ || ledStart_ != start_ || ledNotch_ != notch) {
             int v[kMaxChordNotes];
@@ -75,19 +84,27 @@ int LaneNotes::at(Follow f, int songStep, int note, int chord, int inv, int spre
         if (oct_) for (int k = 0; k < nLed_; ++k) out[k] += 12 * oct_;   // count-ok: an octave
         return nLed_;
     }
-    const int low = degreeNote(tonic, pj_.scale, notch), n = kChords[chord].count;
-    if (n < kTriad) return chordNotes(low, chord, inv, spread, out);
-    diatonicChord(pj_.scale, notch, n, tones);
-    if (n == kNinth && !g_.flatNinths) easeNinth(tones);
-    return voiceChord(low, tones, n, inv, spread, out);
+    // a chord on a lane that follows the key: its root goes where its single note goes, and it is stacked from there (lens::stackedOn)
+    const lens::Stacked on = lens::stackedOn(lens::plays(sp.note, sp.marks, l, nullptr), pj_.scale);
+    const int low = degreeNote(tonic, pj_.scale, on.degree), n = kChords[chord].count;
+    int count;
+    if (n < kTriad) count = chordNotes(low, chord, inv, spread, out);
+    else {
+        diatonicChord(pj_.scale, on.degree, n, tones);
+        if (n == kNinth && !g_.flatNinths) easeNinth(tones);
+        count = voiceChord(low, tones, n, inv, spread, out);
+    }
+    for (int k = 0; k < count; ++k) out[k] += on.above;
+    return count;
 }
 
-int drawnNotes(const Project& pj, const Ground& g, int lane, int note, int chord, int inv, int spread, int* out) {
+int drawnNotes(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, int inv, int spread, int* out) {
     const LaneHead& ln = g.lanes[lane];
-    const Follow f = Harmony::followOf(ln, pj.sounds[lane].role);
-    const ChordPlace home;
-    const int n = f == Follow::Free ? chordNotes(ln.root + note, chord, inv, spread, out) : LaneNotes(pj, g, ln, home).at(f, 0, note, chord, inv, spread, out);
-    for (int k = 0; k < n; ++k) out[k] = clampi(f == Follow::Free ? scaleNote(out[k], pj.key, pj.scale) : out[k], 0, 127);
+    const ChordPlace first;
+    lens::Lane l = laneLens(pj, ln, lane);
+    l.home = note.home;
+    const int n = LaneNotes(pj, g, ln, first).at(l, 0, note.sp, chord, inv, spread, out);
+    for (int k = 0; k < n; ++k) out[k] = clampi(out[k], 0, 127);
     return n;
 }
 

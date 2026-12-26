@@ -11,7 +11,7 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
 .online #plate:not(.open) .key.first .nm{font-size:0;line-height:0} .online #plate:not(.open) .key.first .nm::after{content:"Press to play";display:block;font-size:14px;line-height:16px}
 #notKept:empty+#more{margin-left:auto}
 /* the lesson to play along with (app-lesson.js): the guide's paper above the live panel. On a phone it stands where the song's name and the menu are */
-#along{flex:none;display:flex;align-items:baseline;gap:14px;width:min(calc(100% - 40px),900px);margin:0 auto;padding:4px 0 8px;background:var(--paper);color:var(--ink);font:400 20px/28px var(--read)}
+#along{flex:none;box-sizing:border-box;min-height:68px;display:flex;align-items:baseline;gap:14px;width:min(calc(100% - 40px),900px);margin:0 auto;padding:4px 0 8px;background:var(--paper);color:var(--ink);font:400 20px/28px var(--read)}
 #along[hidden]{display:none}
 #alongAt{flex:none;color:var(--red);font:600 17px/28px var(--read);white-space:nowrap} #along.done #alongAt::after{content:" \2713"}
 #alongSays{flex:1;margin:0;text-wrap:pretty} #alongSays b{font-weight:600;white-space:nowrap}
@@ -118,7 +118,7 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .top{position:fixed;z-index:2;top:4px;right:max(152px,calc(140px + env(safe-area-inset-right)));width:auto;height:44px;padding:0} .top h1{position:absolute;opacity:0;pointer-events:none} #more{margin:0;width:44px}
   .top #notKept{position:fixed;left:max(168px,calc(156px + env(safe-area-inset-left)));top:10px;width:84px;font-size:12px;line-height:15px}
   #menu{inset:8px 12px auto auto;max-height:calc(100dvh - 16px)}
-  .along #plate{--strip:52px} #along{height:52px;padding:6px 16px;align-items:center;font-size:16px;line-height:20px}
+  .along #plate{--strip:52px} #along{height:52px;min-height:0;padding:6px 16px;align-items:center;font-size:16px;line-height:20px}
   .online #plate>*{position:absolute} .online #plate .key:not(.step){margin:0}
   .online #plate .bezel{top:52px;height:calc(var(--tall) - 92px);width:var(--shot);left:calc(50% - var(--shot) / 2)}
   .online #plate .enc{border-width:3px;left:calc(50% + (var(--i) - 1.5) * var(--shot) / 4 - var(--knob) / 2);top:9px} .online #plate .enc[data-key^=B]{top:calc(var(--tall) - 35px)}

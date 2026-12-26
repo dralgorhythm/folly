@@ -1,4 +1,5 @@
 #include "app/LaneBytes.h"
+#include "app/Lens.h"
 #include "app/Model.h"
 
 #include "app/Cards.h"
@@ -80,8 +81,7 @@ void freshLane(LaneHead& h, int lane) {
 }
 
 void sanitizeStep(StepCore& s) {
-    s.flags &= kStepOn;
-    clampTo(s.note, lim::kNote.lo, lim::kNote.hi);
+    setStepMarks(s, stepMarks(s) & kStepKnown);
     clampTo(s.vel, lim::kVel.lo, lim::kVel.hi);
     clampTo(s.gate, lim::kGate.lo, lim::kGate.hi);
     clampTo(s.prob, lim::kProb.lo, lim::kProb.hi);
@@ -268,7 +268,7 @@ void laneToSteps(Ground& g, int lane) {
     if (h.source == SRC_EUCLID) {
         for (int i = 0; i < h.len; ++i) {
             StepCore& s = stepAt(g, lane, i);
-            s.flags = (uint8_t)(stepPlays(g, lane, i, false) ? s.flags | kStepOn : s.flags & ~kStepOn);
+            setStepOn(s, stepPlays(g, lane, i, false));
         }
         h.euK = h.euR = 0;
     }
@@ -282,10 +282,13 @@ void spreadHits(Ground& g, int lane, int k) {
         for (int i = 0; i < cap::kMaxSteps; ++i) {
             StepCore& s = stepAt(g, lane, i);
             if (stepOn(s) && first < 0 && i < h.len) first = i;
-            const StepCore was = s;
-            freshStep(s, was.gate);
-            s.note = was.note;
-            s.vel = was.vel;
+            StepCore fresh;
+            freshStep(fresh, s.gate);
+            setStepOn(s, false);   // (its note, with the marks that say how it was written, its velocity and its gate stay)
+            s.prob = fresh.prob;
+            s.micro = fresh.micro;
+            s.energy = fresh.energy;
+            s.cond = fresh.cond;
         }
         if (first >= 0) h.euR = (uint8_t)first;
     }
@@ -374,7 +377,7 @@ int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf) 
 int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf) {
     if (!isSoundRole(is.role)) return h.root;
     const int home = homeRoot(is.role, is.engine, is.params, paramsOf);
-    if (is.role != was.role) return (Follow)h.pitch == Follow::Free ? h.root : home;
+    if (is.role != was.role) return saysOwnNotes((Follow)h.pitch) ? h.root : home;
     return clampi(h.root + home - homeRoot(is.role, was.engine, was.params, paramsOf), lim::kRoot.lo, lim::kRoot.hi);
 }
 
@@ -412,6 +415,7 @@ void sanitize(Ground& g) {
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
+        if (!lens::homeFits(h.home)) h.home = 0;   // (where the key note is, in the first scale: what a lane never written says)
         if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
         if (rideOf(h) > cap::kWorldSlots) setRide(h, 0);
     }
@@ -526,7 +530,10 @@ void sanitize(Phrase& ph) {
     ph.name[kPhraseName - 1] = 0;
     const size_t n = strlen(ph.name);
     memset(ph.name + n, 0, (size_t)kPhraseName - n);   // the same bytes every time
-    for (int i = 0; i < ph.len; ++i) sanitizeStep(ph.steps[i]);
+    for (int i = 0; i < ph.len; ++i) {
+        sanitizeStep(ph.steps[i]);
+        setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // (its marks say a semitone beside the position, and nothing else)
+    }
     constexpr int kNewGate = 20;   // a new lane's (freshLane)
     for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
 }

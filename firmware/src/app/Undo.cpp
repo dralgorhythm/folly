@@ -31,8 +31,8 @@ void Undo::ready() {
     at_ = 0;
     finish();
     run_ = 0;
+    ends();
     own_ = false;
-    j_.close();
 }
 
 void Undo::undo(uint32_t later) {
@@ -80,8 +80,14 @@ void Undo::settle(const Ids& was) {
     at_ = kDone;
 }
 
-void Undo::open(uint32_t run) {
+// The gesture is over: one that left everything as it found it is not there to undo (issue 1906: a visit to SOURCE and back).
+void Undo::ends() {
+    if (own_ && j_.open() && j_.undoTag().kind == Kind::Edit) j_.dropIdle();
     j_.close();
+}
+
+void Undo::open(uint32_t run) {
+    ends();
     tag_ = Tag{};
     tag_.kit = tp_.songKit.epoch();
     tag_.opened = ++opens_;
@@ -181,6 +187,7 @@ void Undo::lookAt(size_t budget) {
     if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
         if (landsBare_) tag_.kit = kNoKit;   // (as in land)
         landsBare_ = false;
+        if (own_ && run_ == kRunTake) j_.goesOn();
         seen();
         seenAt_ = stamp();
         far_ = (cardsOn_ | cardGrounds()) & ~(1u << ground_);
@@ -193,6 +200,8 @@ void Undo::lookAt(size_t budget) {
             tag_.landed = seenLanded_;
             if (j_.open()) j_.undoTag().landed = seenLanded_;
         }
+        if (onKit_ && own_) cameOnKit();
+        onKit_ = false;
     }
     lookOn(budget);
     if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud and the slot are each song's own, though they be the same: one gets another as it leaves (saved, settled)
@@ -219,7 +228,8 @@ DBOY_COLD void Undo::songKit() {
         if (t.kit && t.kit != kNoKit && t.kind == Kind::Edit && j_.within(i, [](size_t from, size_t to) { return ofKit(from, to); })) t.kind = Kind::Spent;
     }
     tag_.kit = tp_.songKit.epoch();   // (a turn still going on is another gesture on these sounds)
-    if (song) { leftAsOwn(*tp_.song.other); return; }
+    if (song) { leftAsOwn(*tp_.song.other); onKit_ = tp_.songKit.on != 0; return; }
+    onKit_ = false;
     absorbKit();
     if (landsBare_) return;
     const bool own = own_;   // what the cards on the table had room for on these sounds follows from the last gesture, whatever is going on
@@ -249,6 +259,19 @@ DBOY_COLD void Undo::cardsOnOwn() {
     tp_.cards.rebase(pj_);
     absorbKit(true);
     absorbCards();
+}
+
+DBOY_COLD void Undo::cameOnKit() {
+    const AudioHold hold(engine_);
+    tp_.cards.unbase(pj_);
+    takeKitPart(pj_, *aside_);
+    putKitHome(pj_, *tp_.songKit.home);
+    tp_.cards.rebase(pj_);
+    kitBytes([this](size_t from, size_t to) { j_.take(from, to, tag_); });
+    tp_.cards.unbase(pj_);
+    putKitHome(pj_, *aside_);
+    tp_.cards.rebase(pj_);
+    absorbKit();
 }
 
 void Undo::leftAsOwn(Project& left) {

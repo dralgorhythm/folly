@@ -1,6 +1,5 @@
 #include "app/Cards.h"
 #include "app/Performers.h"
-#include "app/Staged.h"
 #include "app/Ui.h"
 
 // Where a knob stands, and where its mark goes while a card or the song holds its value: worked out for every frame a page draws, with the values
@@ -12,9 +11,7 @@ namespace app {
 ModeController& Ui::controller() {
     if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
     if (onKnock()) return knockMode_;
-#if DBOY_FINDS
     if (onFinds()) return findsMode_;
-#endif
     if (onSong()) return rowMode_;
     switch (ps.mode) {
 #define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;
@@ -34,6 +31,7 @@ const ModeController& Ui::controller() const { return const_cast<Ui*>(this)->con
 BindCtx Ui::bindCtx(const Bind& bd) const {
     Ground& g = pj_.grounds[tp_.pat];
     ex_ = stepEx(ps.sel, ps.cursor);
+    ex_.note = (int8_t)clampi(stepNotch(pj_, g, ps.sel, stepAt(g, ps.sel, ps.cursor)), lim::kNote.lo, lim::kNote.hi);
     return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
 }
 

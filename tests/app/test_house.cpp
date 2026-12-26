@@ -44,7 +44,7 @@ void knobs() {
         for (int k = 0; k < cap::kPageKnobs; ++k) {
             Rig r;
             r.lane(lane).source = SRC_STEPS;
-            r.st(lane, 0).flags |= kStepOn;
+            setStepOn(r.st(lane, 0), true);
             open(r, lane);
             const Shot was = shot(r);
             r.ui->turn(k, k == 7 ? -20 : k == 2 ? 20 : k == 5 ? -40 : 4);   // count-ok: PROB, ENERGY and VELOCITY start at an end or near it
@@ -62,7 +62,7 @@ void line(Rig& r, int l, UnitId engine) {
     r.lane(l).len = 16;
     r.lane(l).pitch = (uint8_t)Follow::Free;
     static constexpr int kLine[] = {0, 7, 3, 12};
-    for (int i = 0; i < 16; ++i) { StepCore& s = r.st(l, i); s.flags = i % 2 ? 0 : kStepOn; s.note = (int8_t)kLine[i / 2 % 4]; s.gate = gateOf(2 * kGatePerStep); }
+    for (int i = 0; i < 16; ++i) { StepCore& s = r.st(l, i); r.setNotch(l, i, kLine[i / 2 % 4]); setStepOn(s, !(i % 2)); s.gate = gateOf(2 * kGatePerStep); }
 }
 void notes() {
     const auto seen = [](Rig& r, const char* name, const char* what, const std::function<void()>& change) {
@@ -77,7 +77,7 @@ void notes() {
     {   // each note of a strummed chord begins later than the one below it, and ends with it
         Rig r;
         line(r, 9, core::unit::Prism);
-        for (int i = 0; i < 16; i += 4) { r.lock(9, i, lockKeyOfStep(LS_CHORD), 2); r.st(9, i).gate = gateOf(3 * kGatePerStep); r.st(9, i + 2).flags = 0; }
+        for (int i = 0; i < 16; i += 4) { r.lock(9, i, lockKeyOfStep(LS_CHORD), 2); r.st(9, i).gate = gateOf(3 * kGatePerStep); setStepOn(r.st(9, i + 2), false); }
         open(r, 9); shot(r, "n-strum-0");
         seen(r, "n-strum", "STRUM", [&] { for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_STRUM), 72); });
     }
@@ -120,7 +120,7 @@ void notes() {
         Rig r;
         r.lane(8).source = SRC_STEPS;
         r.lane(8).len = 16;
-        for (int i = 0; i < 16; ++i) { r.st(8, i).flags = i % 2 ? 0 : kStepOn; r.st(8, i).note = 0; }
+        for (int i = 0; i < 16; ++i) { r.setNotch(8, i, 0); setStepOn(r.st(8, i), !(i % 2)); }
         SliceMap& m = r.pj->slices[0];
         m.sample = r.pj->sounds[8].params[Panel::kSampleKey];
         m.count = 16;   // (even ones)
@@ -132,13 +132,13 @@ void notes() {
         const int key = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
         r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0) == 9, "held and +, four slices on (%d)", lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0));
-        CHECK(r.st(8, 4).note == 0, "and not an octave");
+        CHECK(r.notch(8, 4) == 0, "and not an octave");
         r.ui->layerDown(0); r.key(Key::Down); r.ui->layerUp(0);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 0), (uint8_t)key, 0) == 0, "no slice below the first");
         r.ui->layerDown(4); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.ui->layerUp(4);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, -1) == -1, "below the first slice, AUTO again");
         r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
-        r.st(8, 6).note = 14;
+        r.setNotch(8, 6, 14);
         r.sv.now += 2000; r.ui->tick();
         const Shot stood = shot(r, mode == SLICE_STEP ? "n-slices" : "n-sync");
         const auto change = [&](const char* what, bool seen, const std::function<void()>& f) {
@@ -146,9 +146,9 @@ void notes() {
             const int moved = differ(stood, shot(r, nullptr));
             CHECK((moved > 0) == seen, "%s (mode %d): %d pixels", what, mode, moved);
         };
-        const uint8_t flags = r.st(8, 4).flags, energy = r.st(8, 4).energy;
-        change("a slice of its own on a step that is off", mode == SLICE_STEP, [&] { r.st(8, 4).flags = 0; });
-        r.st(8, 4).flags = flags;
+        const bool on = stepOn(r.st(8, 4)); const uint8_t energy = r.st(8, 4).energy;
+        change("a slice of its own on a step that is off", mode == SLICE_STEP, [&] { setStepOn(r.st(8, 4), false); });
+        setStepOn(r.st(8, 4), on);
         change("RATCHET on it", mode == SLICE_STEP, [&] { r.st(8, 4).energy = packEnergy(EN_BREAK, EN_PEAK, 4); });
         r.st(8, 4).energy = energy;
         change("the lane's SLICE", true, [&] { r.pj->sounds[8].params[key] = 3; });
@@ -208,7 +208,7 @@ void pictures() {
         snprintf(n, sizeof n, "%s-%d", key, lane + 1);
         shot(r, n);
     }
-    { Rig r; r.lane(0).source = SRC_STEPS; r.lane(0).len = 12; for (int i = 0; i < 12; i += 3) r.st(0, i).flags |= kStepOn; open(r, 0); shot(r, "short"); }
+    { Rig r; r.lane(0).source = SRC_STEPS; r.lane(0).len = 12; for (int i = 0; i < 12; i += 3) setStepOn(r.st(0, i), true); open(r, 0); shot(r, "short"); }
 }
 }  // namespace
 

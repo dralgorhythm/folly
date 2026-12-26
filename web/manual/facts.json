@@ -455,6 +455,7 @@
   "ShiftChangesInstrument": " + TURN CHANGES TYPE",
   "HoldAndTurn": ": HOLD IT AND TURN",
   "LetGoOfTemp": "LET GO OF TEMP FIRST: LEFT S",
+  "TakeIsOpen": "SONG NOT LOADED: A TAKE IS OPEN",
   "KitTookTweak": "NEW SOUNDS REPLACED THE KNOBS YOU HELD",
   "NotExported": "NOT EXPORTED",
   "ExportFailed": "EXPORT FAILED",

@@ -50,8 +50,8 @@ static void laneRules() {
     r.key(Key::Lane);
     r.ui->layerDown(0); r.ui->layerUp(0);
     r.lane(0).len = 16; r.lane(0).source = SRC_STEPS;
-    for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
-    r.st(0, 1).flags = kStepOn; r.st(0, 4).flags = kStepOn; r.st(0, 9).flags = kStepOn;
+    for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
+    setStepOn(r.st(0, 1), true); setStepOn(r.st(0, 4), true); setStepOn(r.st(0, 9), true);
     r.stepNext();
     ok(r.ui->mode() == Mode::Step, "STEP's grid is on screen");
     const int cur = r.ui->cursor();
@@ -250,7 +250,7 @@ static void pageRules() {
     r.lane(0).pitch = (uint8_t)app::Follow::Key;
     r.key(Key::Sub);
     asks("WHICH NOTE", "NOTES");
-    for (int i = 0; i < 16; ++i) r.st(0, i).flags = 0;
+    for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
     ok(laneKeys(ledView(*r.ui, off)) == 0, "no note at the cursor: dark");
     r.ui->layerDown(6);
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "the note written at the cursor: " + bin(laneKeys(ledView(*r.ui, off)), 10));

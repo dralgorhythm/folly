@@ -197,7 +197,7 @@ void testNeverHearsItself() {
         const int stepsLane = own ? 2 : 9;
         g.lanes[2].combine = own ? app::COMB_BOTH : app::COMB_WORLD;
         g.lanes[stepsLane].len = 16;
-        for (int i = 0; i < 16; ++i) app::stepAt(g, stepsLane, i).flags = i % 4 == 0 ? app::kStepOn : 0;
+        for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(g, stepsLane, i), i % 4 == 0);
         g.worlds[1].hear = (uint8_t)stepsLane;
     };
     Run own(play::makeWorldsCoupled), apart(play::makeWorldsCoupled);
@@ -424,7 +424,7 @@ void testHeardStepsOnTime() {
             g.lanes[9].len = 16;
             for (int i = 0; i < 16; ++i) {
                 app::StepCore& st = app::stepAt(g, 9, i);
-                st.flags = i % 2 == 0 ? app::kStepOn : 0;
+                app::setStepOn(st, i % 2 == 0);
                 st.prob = i == 6 ? 50 : 100;
                 st.micro = (int8_t)(i == 4 ? 5 : 0);
             }

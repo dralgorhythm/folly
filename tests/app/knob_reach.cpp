@@ -130,10 +130,10 @@ void scene(Project& pj, core::UnitId engine) {
     for (int i = 0; i < 4; ++i)
         for (const int l : {kKick, kTone}) {
             StepCore& s = stepAt(g, l, i * 4);
-            s.flags |= kStepOn;
+            setStepOn(s, true);
             s.gate = 96;   // three steps of the four
             s.vel = vel[i];
-            if (l == kTone) s.note = note[i];
+            if (l == kTone) setStepNotch(pj, g, l, i * 4, note[i]);
         }
 }
 

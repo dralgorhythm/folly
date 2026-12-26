@@ -738,7 +738,7 @@ static void testSlotDownbeat(SampleLib* lib) {
         pj.grounds[0].lanes[0].len = 16;
         for (int i = 0; i < 16; i += 4) {
             StepCore& c = stepAt(pj.grounds[0], 0, i);
-            c.flags |= kStepOn;
+            setStepOn(c, true);
             c.vel = 110;
         }
         const engines::EngineDesc* d = engines::find(core::unit::Drum);
@@ -795,7 +795,7 @@ static void testKitLevelDownbeat(SampleLib* lib, core::UnitId engine) {
     pj.grounds[0].lanes[0].gate = gateOf(8 * kGatePerStep);   // it rings into the next beat
     for (int i = 0; i < 16; i += 4) {
         StepCore& c = stepAt(pj.grounds[0], 0, i);
-        c.flags |= kStepOn;
+        setStepOn(c, true);
         c.vel = 110;
         c.gate = pj.grounds[0].lanes[0].gate;
     }
@@ -837,7 +837,7 @@ static double testKitCutsNoStep(SampleLib* lib, uint8_t fxOff, int root) {
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
     for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; g.lanes[0].root = (uint8_t)root; }
     StepCore& c = stepAt(pj.grounds[0], 0, 0);
-    c.flags |= kStepOn;
+    setStepOn(c, true);
     c.vel = 110;
     c.gate = gateOf(32 * kGatePerStep);
     const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
@@ -886,7 +886,7 @@ static void testRingsOverAKit(SampleLib* lib, core::UnitId to, uint8_t fxOff) {
     pj.sounds[0] = pj.sounds[kLanes - 1];   // (a new song's last lane is a sample's)
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
     for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; }
-    stepAt(pj.grounds[0], 0, 0).flags |= kStepOn;
+    setStepOn(stepAt(pj.grounds[0], 0, 0), true);
     const std::unique_ptr<Kit> staged(new Kit), home(new Kit);
     staged->fx = pj.fx;
     staged->kit = 1;
@@ -2306,7 +2306,7 @@ static void testSlotMove(SampleLib* lib) {
         Project& pj = *r->pj;
         pj.grounds[0].bars = 1;
         pj.grounds[0].lanes[0].euK = 0;
-        for (int s = 0; s < 16; ++s) stepAt(pj.grounds[0], 0, s).flags = s % 4 ? 0 : kStepOn;
+        for (int s = 0; s < 16; ++s) setStepOn(stepAt(pj.grounds[0], 0, s), !(s % 4));
         pj.sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
         pj.sounds[0].mute = 0;
         rowSlotInsert(pj, 0, 0);
@@ -2335,7 +2335,7 @@ static void testSlotLock(SampleLib* lib) {
     constexpr int kStep = 44100 * 60 / 120 / 4 / 32;   // blocks a step, at 120 BPM
     for (InstRig* r : {&dry, &locked}) {
         r->pj->grounds[0].lanes[0].euK = 0;
-        for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(r->pj->grounds[0], 0, s).flags = s % 4 ? 0 : kStepOn;
+        for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(r->pj->grounds[0], 0, s), !(s % 4));
         r->pj->sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
         r->pj->sounds[0].mute = 0;
     }
@@ -2358,7 +2358,7 @@ static void testSlotNotes(SampleLib* lib) {
     makeSound(pj.sounds[0], core::unit::Fm, engines::paramsOf);
     pj.sounds[0].role = 0;
     pj.sounds[0].slots.rec[0].effect = core::unit::LaneStutter;   // (any that asks for its place)
-    for (int s = 0; s < cap::kMaxSteps; ++s) stepAt(pj.grounds[0], 0, s).flags = 0;
+    for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(pj.grounds[0], 0, s), false);
     const uint8_t* n = r.inst->effects().lanes().notes(0);
     r.inst->setMidi(&gIn, nullptr);
     r.run(4);
@@ -3397,7 +3397,7 @@ static void testExportSlides(SampleLib* lib) {
     makeSound(pj.sounds[0], core::unit::Prism, engines::paramsOf);
     pj.grounds[0].bars = 1;
     auto line = laneEd(pj, 0, 0);
-    for (int i = 0; i < 4; ++i) { line.st[4 * i].ov = 1; stepAt(pj.grounds[0], 0, 4 * i).note = (int8_t)(i % 2 ? 7 : 0); stepAt(pj.grounds[0], 0, 4 * i).gate = gateOf(4 * kGatePerStep); }
+    for (int i = 0; i < 4; ++i) { line.st[4 * i].note = i % 2 ? 7 : 0; line.st[4 * i].ov = 1; stepAt(pj.grounds[0], 0, 4 * i).gate = gateOf(4 * kGatePerStep); }
     inst.init(44100.0, pj, tp, *lib);
     inst.setCycleCounter([] { static uint32_t t = 0; return ++t; });   // (it counts the starts only with one)
     std::vector<uint8_t> files[2];
@@ -4241,7 +4241,7 @@ static void testTempInTake(SampleLib* lib) {
                 g.bars = 1;
                 for (int s = 0; s < 16; s += 2) {
                     StepCore& st = stepAt(g, 0, s);
-                    st.flags |= kStepOn;
+                    setStepOn(st, true);
                     st.vel = 100;
                 }
                 rowSlotInsert(pj, 0, 0);
@@ -4307,7 +4307,7 @@ static void testLoopInMotion(SampleLib* lib) {
         Ground& g = pj.grounds[0];
         g.bars = 1;
         g.lanes[kLane].source = SRC_STEPS;
-        for (int s = 0; s < 16; ++s) { StepCore& st = stepAt(g, kLane, s); st.flags = s % 2 ? 0 : kStepOn; st.vel = 100; st.gate = 100; }
+        for (int s = 0; s < 16; ++s) { StepCore& st = stepAt(g, kLane, s); setStepOn(st, !(s % 2)); st.vel = 100; st.gate = 100; }
         const SongKnob start{core::unit::Sampler, MoveKind::Sound, 1, kLane};
         if (how == Song) {   // it glides to 24, and rests there
             rowSlotInsert(pj, 0, 0);
@@ -4342,7 +4342,7 @@ static void testLaneMeters(SampleLib* lib) {
             for (int l : {0, 7}) {
                 LaneHead& h = r->pj->grounds[0].lanes[l];
                 h.source = SRC_STEPS;
-                for (int i = 0; i < h.len; ++i) if (i % 4 == 0) stepAt(r->pj->grounds[0], l, i).flags |= kStepOn;
+                for (int i = 0; i < h.len; ++i) if (i % 4 == 0) setStepOn(stepAt(r->pj->grounds[0], l, i), true);
             }
             if (!fx) {   // nothing sent, no compressor, no DUCK: the lanes go straight to the output
                 r->pj->fx.comp[0] = 0;

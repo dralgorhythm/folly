@@ -85,7 +85,7 @@ public:
         j_.cells(parts::kGroundsAt, sizeof(Ground), kGrounds);
         seen();
         seenKit_ = tp_.songKit.moved;
-        landsBare_ = false;
+        landsBare_ = onKit_ = false;
         at_ = kDone;
         restDue_ = false;
         run_ = 0;
@@ -135,7 +135,7 @@ public:
     }
     void posts() { postedAt_ = j_.undos(); postedIn_ = opens_; }   // something waits for its line from this press on (a Ground too: it changes no value when it lands)
     // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
-    bool besidePost() const { return j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
+    bool besidePost() const { return j_.undos() && j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
     uint32_t opened() const { return opens_; }   // the last gesture's Tag::opened
     // The main loop is about to change something that follows from what is there already (a cut made again, the locks a kit left): no gesture.
     void follows() {
@@ -299,6 +299,7 @@ private:
     }
 
     void open(uint32_t run);
+    void ends();
     bool resumes(uint32_t run);
     void landIf() { if (tp_.landed != seenLanded_) land(); }
     void land();
@@ -323,6 +324,8 @@ private:
     void lookAt(size_t budget);
     // The song's kit came, or went: the sounds and the effects as they are, in no gesture.
     DBOY_COLD void songKit();
+    // The song that came plays on a kit of its first slot's already: its own sounds and effects, which wait at home, go in the gesture (#1992).
+    DBOY_COLD void cameOnKit();
     // The song that left goes back on the player's own sounds and effects, with what the cards on the table add to those.
     void leftAsOwn(Project& left);
     // What the cards on the table do under a song's kit, for a gesture made on the player's own sounds.
@@ -382,6 +385,7 @@ private:
     static constexpr uint32_t kNoKit = ~0u;   // Tag::kit: a gesture whose change of the sounds is not in the journal
     uint32_t seenKit_ = 0;
     bool landsBare_ = false;
+    bool onKit_ = false;               // a song came, and the look that finds it has cameOnKit() to do
     int ground_ = 0, late_ = 0;
     uint32_t far_ = 0, cardsOn_ = 0;   // Grounds, a bit each: what this look has besides ground_, and where the cards were at the end of the last one
     bool levelled_ = false;            // (that much of it is done)

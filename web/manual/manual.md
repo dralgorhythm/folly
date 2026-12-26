@@ -170,7 +170,7 @@ A lantern drawn faint is left out right now, by its {{knob:STEP/ENERGY}} or by {
 While the song plays, the house goes along with it, and a knob turns the note you just heard. The first step you touch stops the house where it is; the music plays on. {{key:SHIFT}} with {{key:STEP}} goes back to the music.
 
 ### Play it in
-While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
+While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. A step you hit plays once, every time, from then on, whatever chance, Energy or roll it had. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
 
 On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write.
 
@@ -306,7 +306,7 @@ It works on worlds and on your own steps. A phrase plays as it was written, and 
 - The other pages of {{key:INFO}} are {{key:SHIFT}} with {{key:FACE ON}}, or a walk off the end of the jetty.
 
 ### What a lane follows
-{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits, and `ROOT` which octave.
+{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane's notes are read. `OWN NOTES` plays each note as it was written, whatever the key. `IN KEY` moves a note that is off the scale to the nearest one on it, and `TO CHORD` to the nearest note of the chord. `FOLLOWS KEY` moves the lane's notes when the key or the scale changes, and `FOLLOWS CHORD` moves them with the chords. `AUTO` picks by the kind of sound: a bass follows the chords, a kick does not. With `SCALE` off there is no scale to fit to, so `IN KEY` plays every note as written, and the knob says `IN KEY, SCALE OFF`. None of them rewrites a note: turn `PITCH` back and the lane plays as it did. A lane that plays a world has no notes of its own: there `OWN NOTES`, `IN KEY` and `TO CHORD` put every hit on one note, and the two that follow give it a tune. `BASE` sets where in the key or chord a lane that follows sits, and `ROOT` which octave: the lane counts from the key note at or under its `ROOT`. So when the key moves up past `ROOT`, the lane drops to the key note below it, most of an octave down; turn `ROOT` up to bring it back.
 
 The scales are {{list:SCALE}}.
 
@@ -352,9 +352,10 @@ Hold {{key:SHIFT}} and press {{key:SOURCE}}: the lane keys are now a keyboard fo
 - Keys 1 to 8 are the song's scale, from the key note to the one above it. The line under the picture names them. A note sounds until you let its key go. Hold {{key:SHIFT}} and a key plays a semitone higher.
 - 9 and 10 go an octave down and up. Each lane keeps its own.
 - {{key:LANE UP}} and {{key:LANE DOWN}} choose the lane.
-- While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. A step can't hold every note: a semitone outside the scale is heard, and the screen says it was not written.
+- While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. Every note is kept as you heard it, and plays whatever the step's chance, Energy or chord was before.
+- The lane's {{knob:SOURCE/PITCH}} has a say in what a key plays. On `IN KEY` a semitone outside the scale goes to the nearest note in it, on `TO CHORD` to the nearest note of the chord. On `OWN NOTES`, `FOLLOWS KEY` and `FOLLOWS CHORD` it sounds as you press it, and on the last two it moves with the key or the chords from then on. A MIDI keyboard always sounds as you press it: a note that `IN KEY` or `TO CHORD` would have moved is kept where it is, and stays there when the scale or the chords change.
 
-To keep both hands for the knobs, press {{key:PRINT}}: now each key you tap lights its note, and it plays by itself. One alone is struck every half bar; two or more take turns. Tap a lit key to put it out, or {{key:PRINT}} again, on any page, for all of them. A key blinks when the semitone over it is lit. {{key:STOP}} and another lane put them out too. Lit notes are never written, and {{key:MUTE}} silences them with their lane. To keep a phrase or a World as steps with {{key:PRINT}}, turn KEYS off first.
+To keep both hands for the knobs, press {{key:PRINT}}: now each key you tap lights its note, and it plays by itself, following the key or the chords as the lane does. One alone is struck every half bar; two or more take turns. Tap a lit key to put it out, or {{key:PRINT}} again, on any page, for all of them. A key blinks when the semitone over it is lit. {{key:STOP}} and another lane put them out too. Lit notes are never written, and {{key:MUTE}} silences them with their lane. To keep a phrase or a World as steps with {{key:PRINT}}, turn KEYS off first.
 
 Press {{key:SHIFT}} + {{key:SOURCE}} again, or {{key:HOME}}, and the lane keys are lanes again.
 
@@ -780,6 +781,13 @@ A lane alone on its channel is played by the whole keyboard. Lanes that share a 
 
 A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
 
+### Play along with another machine
+{{knob:INFO/CLOCK}} says who keeps time. It is saved with the song, but a song that comes in while another plays keeps the clock you are playing with. On `MIDI` Folly follows a clock at MIDI IN, on `SYNC` the pulses of a pocket machine, two steps to a pulse. {{key:PLAY}} then waits for the other machine, and the screen says `WAITS ON MIDI` or `WAITS ON SYNC` until one is heard. The tempo you see is the other machine's. The song keeps its own for `INT`.
+
+On `MIDI`, the other machine's start, stop and continue work Folly too. On `SYNC` there are only pulses: press {{key:PLAY}} first, then start the other machine. When it stops and starts again, Folly begins again at step 1.
+
+If the cable is gone, turn {{knob:INFO/CLOCK}} to `INT` and Folly plays on alone. MIDI OUT sends a clock, start and stop to the next machine, whichever clock Folly is on.
+
 ### A keyboard for the chords
 As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
@@ -817,7 +825,7 @@ Folly writes in these places and nowhere else:
 
 Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
 
-Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key.
+Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key. A tune in the song's key keeps a sharp or flat outside it, and a tune from another key is fitted to the song's.
 
 A MIDI file of chords brings its chords too. Pick it on {{key:SOURCE}}, and the screen lists them. Press {{key:OK}} and they become this Ground's chords.
 
@@ -828,6 +836,8 @@ Every save is read back before it counts, and the save before it stays on the ca
 ## trouble | When something is wrong
 
 A message at the bottom of the screen that stays there is waiting for you. It goes at your next press.
+
+If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine's clock. On the second page of {{key:INFO}}, turn {{knob:INFO/CLOCK}} to `INT`.
 
 {{messages}}
 
