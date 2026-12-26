@@ -45,9 +45,9 @@ def water(p):   # the rock's shadow on it, then the lit rock broken up and the s
         y = int(HORIZON + 8 + 60 * r.random()); x = int(r.integers(0, W)); x1 = x + int(5 + (y - HORIZON) * .16)
         if y >= SEA + 24 or x1 < 80: p.rect(x, y, x1, y + 1, SEA1 if y > 140 else SEA0)
     for i in range(14, 24): y = 108 + 3 * i; wide = 5 + i * 5 % 7 + i // 3; x = 18 + 3 * math.sin(y * 1.7) - .5 * (i * 3 % 5); p.rect(int(x - wide / 2), y, int(x + wide / 2), y + 1, S4)
-    bank = np.where(X < 120, 166 + 14 * soft(X / 104.) + wobble(W, 1, 2, 20), 999); p.m(p.ridge(bank), INK)
+    bank = np.where(X < 120, 171 + 9 * soft(X / 104.) + wobble(W, 1, 2, 20), 999); p.m(p.ridge(bank), INK)
     for _ in range(46):   # its grass, a head of seeds here and there
-        x = int(80 * r.random() ** 1.3); h = int(5 + 12 * r.random() * (1 - x / 110.)); lean = (r.random() - .35) * 6; seeds = r.random() < .4
+        x = int(80 * r.random() ** 1.3); h = int(4 + 7 * r.random() * (1 - x / 110.)); lean = (r.random() - .35) * 6; seeds = r.random() < .4
         for j in range(h):
             q, y = round(x + lean * (j / h) ** 2), int(bank[x] - j)
             if 0 <= q < W and 0 <= y < H: p.a[y, q] = S4 if seeds and j == h - 1 else INK

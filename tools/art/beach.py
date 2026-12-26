@@ -34,11 +34,11 @@ def paint(whole=True):   # not whole: without its lighthouse and its shells (fin
         y0 = 146 + k * 7
         for x in range(-10 + 13 * (k % 2), W, 34): n = int(R.integers(12, 24)); y = y0 + int(R.integers(-1, 2)); p.rect(x, y, x + n, y + 1, SAND0); p.rect(x + 3, y + 1, x + n - 5, y + 2, (WET if whole else BAND) if k > 2 else SAND0)
     for x, y in () if not whole else ((66, 139), (71, 141), (188, 137), (242, 142), (246, 141), (112, 143)): p.rect(x, y, x + 3, y + 1, WET); p.rect(x, y - 1, x + 2, y, WET)
-    # beach grass at both edges
-    for x0, x1, seed in ((0, 24, 3), (300, 320, 8)):
+    # beach grass in the two lower corners, under the page's row of seats and beside its knobs
+    for x0, x1, seed in ((0, 14, 3), (306, 320, 8)):
         G = rng(seed)
         for i in range(26):
-            x = int(G.integers(x0, x1)); h = int(G.integers(8, 21)); lean = G.random() * .5 - .1; b = 152 + int(G.integers(0, 6))
+            x = int(G.integers(x0, x1)); h = int(G.integers(7, 18)); lean = G.random() * .3 - .1; b = 179 + int(G.integers(0, 3))
             for q in range(h): xx = int(x + lean * q * q / 12); p.rect(xx, b - q, xx + 1, b - q + 1, NEAR if i % 3 else FAR)
     p.clean(1, keep=(FOAM, SKY4)); return p
 NAMES = ['coat', 'deep', 'pale', 'dark', 'vest', 'red', 'sun', 'lamp', 'white', 'wood', 'glow', 'skin']
