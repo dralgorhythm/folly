@@ -284,6 +284,7 @@ inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == s
 inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none
 inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_BOTH; }   // the lane's own pattern is heard, alone or beside its World
 inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
+inline int lastMeanwhile(const LaneHead& h) { return h.source <= SRC_EUCLID ? kCombines - 1 : h.source == SRC_PHRASE ? (int)COMB_BOTH : (int)COMB_WORLD; }   // the last of what it can do under a World: ON HITS and IN GAPS ask steps
 inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
 inline void intoWorld(LaneHead& h, int slot, int channel, uint8_t combine = COMB_WORLD) { h.over = 1; h.world = (uint8_t)slot; h.channel = (uint8_t)channel; h.combine = combine; }
 // The lane's own pattern comes from `source` from now on, whether a World plays over it or not. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a

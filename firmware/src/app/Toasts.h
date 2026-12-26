@@ -337,6 +337,8 @@
     X(WorldsBusy, "BOTH WORLDS ARE BUSY")          \
     X(OneWorldHere, "ONE WORLD HERE")                       \
     X(LaneNoSteps, "LANE # OUT: EMPTY")            \
+    X(NoStepsToRide, "LANE # IS EMPTY")           \
+    X(WorldHearsNone, "HEARS NOTHING: KNOBS")      \
     X(LaneInName, "LANE # IN @")                            \
     X(LaneOut, "LANE # OUT")                                \
     X(LaneStays, "LANE # STAYS")                            \
@@ -344,7 +346,7 @@
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
     X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
     X(LanesKeepTiming, "LANES KEEP THEIR TIMING")           \
-    X(NeedsNormalSpeed, "NEEDS NORMAL SPEED")               \
+    X(NeedsNormalSpeed, "NEEDS RATE: NORMAL")               \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \
     X(SlicesFull, "SLICES ARE FULL")                        \
