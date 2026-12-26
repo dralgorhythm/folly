@@ -428,7 +428,7 @@ void readHome() {
     r.at("Some Starters bring their next parts");
     r.press("HOME"); r.press("FACE BACK"); r.is(r.tp.pat == 1 && r.hits(1) && r.ground().rest > r.pj->grounds[0].rest, "Ground 2 lifts the song");
     r.press("FACE ON"); r.is(r.tp.pat == 2 && !r.hits(1) && r.ground().rest < r.pj->grounds[0].rest, "Ground 3 breaks it down");
-    r.press("PLAY"); r.bars(1); r.hold("FILL"); r.press("FACE BACK"); r.bars(1); r.letGo("FILL"); r.is(r.tp.pat == 1, "the break, FILL on its last bar, and back to the lift");
+    r.press("PLAY"); r.bars(r.ground().bars - 1); r.hold("FILL"); r.press("FACE BACK"); r.bars(1); r.letGo("FILL"); r.is(r.tp.pat == 1, "the break, FILL on its last bar, and back to the lift");
     r.press("STOP"); r.press("FACE ON");
     r.at("copies a whole Ground");
     r.press("HOME"); r.press("FACE BACK"); r.press("FACE BACK");
