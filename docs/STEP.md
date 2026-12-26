@@ -20,7 +20,9 @@ middle key) only stops the page the first time: the next press acts. So nothing 
 A step's key is a tap or a hold. A tap switches the step as the key comes up; held for 350 ms, or used with a knob or another key, it switches nothing.
 
 A lane that a World, a phrase or another lane plays has no steps to edit. The page shows what was heard and says that PRINT keeps it.
-On a EUCLID lane a step switched on or off turns that one hit of the rhythm over; the rest of the rhythm still follows its knobs.
+A EUCLID lane deals its own hits and leaves the written steps alone, silent, until SOURCE goes back to STEPS. Each hit plays the way the step it falls on is
+set, so its note, its NUDGE or its RATCHET can be turned there and the rhythm goes on. A step switched on or off is another matter: the hits as they stand become the
+lane's steps, that one changed, and the message says so. UNDO brings the rhythm and the old steps back.
 
 ## Notes
 

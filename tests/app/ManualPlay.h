@@ -416,9 +416,9 @@ void readHome() {
     r.press("STEP"); r.lane(2); r.press("HOME");
     r.press("CLEAR"); r.is(!r.hits(6), "written steps all go");
     r.wait(5000);
-    r.press("SOURCE"); r.turnTo("SOURCE", "EUCLID"); r.turn("HITS", 3); r.press("HOME");
-    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_EUCLID && r.hits(6), "a rhythm plays on");
-    r.press("CLEAR"); r.is(!r.hits(6), "twice, and the lane is empty");
+    r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.press("HOME");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_PHRASE, "a phrase plays on");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_STEPS && !r.hits(6), "twice, and the lane is empty");
     r.at("A song has {{word:grounds}} **Grounds**");
     r.press("FACE ON"); r.is(r.tp.pat == 1, "the next Ground");
     r.press("FACE BACK"); r.is(r.tp.pat == 0, "and the one before");

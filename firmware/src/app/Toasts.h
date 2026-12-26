@@ -340,6 +340,7 @@
     X(LaneOut, "LANE # OUT")                                \
     X(LaneStays, "LANE # STAYS")                            \
     X(StepsUnder, "KEPT, ITS WORLD PLAYS")         \
+    X(HitsSometimes, "# HITS PLAY SOMETIMES")      \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
     X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
     X(LanesKeepTiming, "LANES KEEP THEIR TIMING")           \

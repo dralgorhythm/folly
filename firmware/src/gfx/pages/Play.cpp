@@ -252,7 +252,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const int x = grid.at(i), next = grid.at(i + 1) - 3, w = next - x > 2 ? next - x : 2;
             const int y = top + 8, sh = 20;
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
-            const bool b4 = i % 4 == 0, eu = sv.eu, on = sv.on, ov = sv.ov;
+            const bool b4 = i % 4 == 0, on = sv.on;
             const uint32_t idle = sel ? mix(kScreenBg, rowBg, b4 ? 80 : 140) : (b4 ? kCellB4 : kCell);
             const bool out = on && (belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy));   // ENERGY leaves it out now: dim, until the level that plays it
             const bool lit = i == struck && on && heard && !out;
@@ -265,22 +265,9 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             const int hx = i || lean > 0 ? x + lean : x;   // (the first, early: on the edge)
             const int own = sv.c.vel ? sv.c.vel : 1, high = lift.amount ? clampi(look.high * lift.of(i, own) / own, 3, Block::kBlockH) : look.high;
             if (on && !itself) cv.fill(x, y, w, sh, idle, ga, 2);   // (a quiet or filtered hit leaves its cell showing)
-            if (on && ov) {
-                look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);   // a step tapped on over the rhythm: filled, with a white underline (the playhead is an outline)
-                if (!out) cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);
-            } else if (on) {
+            if (on) {
                 look.draw(cv, hx, y + sh, w, high, hc, mix(hc, idle, 90), ga);
-            } else if (ov && eu) {
-                // a Euclid hit tapped off: crossed
-                cv.fill(x, y, w, sh, kStepOff, ga, 2);
-                int16_t ys[128];   // count-ok: wider than any step on HOME, and m stops at it
-                const int m = w < 128 ? w : 128;
-                for (int k = 0; k < m; ++k) ys[k] = (int16_t)(y + sh / 2 + (w / 2 - k));
-                constexpr int kThick = 5;
-                const bool tall = w + kThick > sh;   // (on a long step it would leave the cell; two clips are more of the frame's list than the line is)
-                if (tall) cv.pushClip(x, y, w, sh);
-                cv.curve(x, ys, m, kThick, mix(lc, kStepOff, 140 * ga / 255));
-                if (tall) cv.popClip();
+                if (sv.wrote && !out) cv.fill(hx, y + sh - 3, w, 3, kWhite, ga);   // a white underline: a hand wrote it (the playhead is an outline)
             } else if (!itself) {
                 cv.fill(x, y, w, sh, idle, ga, 2);
             }

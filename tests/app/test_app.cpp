@@ -6788,7 +6788,11 @@ static void testHitsOnWrittenSteps() {
         const int dir = written == 16 ? -1 : 1;
         r.turn(1, dir);
         ok(plays(g, 0) == written + dir && r.val(1) == std::to_string(written + dir) && stepPlays(g, 0, 0, false), "one click from " + std::to_string(written) + " written: " + std::to_string(plays(g, 0)) + " play");
-        ok(stepAt(g, 0, 0).cond == COND_ALWAYS && stepNotch(*r.pj, g, 0, stepAt(g, 0, 0)) == 3, "each of them every time, with the step's own note");
+        ok(!memcmp(&was.steps, &g.steps, sizeof was.steps), "the written steps are as they were");
+        ok(has(r.toast(), "HITS PLAY SOMETIMES"), "and a hit on a step that plays now and then is said: " + r.toast());
+        r.turn(0, -1); r.sv.now += 1000; r.ui->tick();
+        ok(h.source == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "SOURCE back at STEPS plays them again");
+        r.key(Key::SongK);
         r.key(Key::SongK); ok(!memcmp(&was, &g, sizeof(g)), "one UNDO brings the written steps back");
     }
     Rig r;
