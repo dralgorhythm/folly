@@ -103,7 +103,8 @@ no Starter, card or kit ever wrote it. THIN is a byte of its own at the end of a
 the change reads a newer song's lanes on other notes, and what it saves is lost for good. Never go back to an older build with songs a newer one saved.
 
 The mark went from 4 to 5 when a mover's FADE became a reading's GLIDE too, and a sound marked 4 still loads: the FADE of a mover that reads (a World, ENERGY, VEL) is
-taken as 0, because it was left over from a wave and nobody heard it.
+taken as 0, because it was left over from a wave and nobody heard it. A preset has no such mark: one saved before with a mover on VEL, WHEEL or TOUCH may
+glide by the FADE left there. Accepted before the first release.
 
 One exception, accepted before the first release: a sound that still holds an LFO of its own (PRISM, the sampler; gone since #2050) opens and plays without it.
 

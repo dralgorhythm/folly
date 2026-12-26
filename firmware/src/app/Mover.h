@@ -29,12 +29,12 @@ static_assert(audio::kWaves <= MSRC_WORLD - MSRC_WAVE, "the waves have run into 
 static_assert(cap::kReadings <= kReadingsRoom && cap::kWorldSlots * kReadingsRoom <= MSRC_ZERO - MSRC_WORLD, "a slot's readings have run into the next ids");
 static_assert(MSRC_LANE + cap::kLanes <= 128, "ids from 128 up are free");   // count-ok: half of a byte
 constexpr int hitLane(uint8_t source) { return source >= MSRC_LANE && source < MSRC_LANE + cap::kLanes ? source - MSRC_LANE : -1; }   // the lane whose hits it reads, or -1
-constexpr float kFallOct = 7.0f;   // a lane's hit falls 42 dB over RATE
+constexpr float kFallOct = 4.0f;   // over RATE a lane's hit halves four times: every quarter of it is heard on FILTER and PITCH, which hear the share left, not dB
 constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
 // 0 .. cap::kListenPoints - 1: the engine's own points. The rest every lane has (architecture 2026-12-22).
-enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, MTGT_PUMP = 74, kMoverTargetsEnd };
+enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, MTGT_PUMP = 74, kMoverTargetsEnd /* 75 to 78 are promised: LOW CUT, TILT, WIDTH, RESO */ };
 constexpr int kLaneTargets = kMoverTargetsEnd - MTGT_PITCH;
 // From 96 the lane's own effects (#1240), by the record that holds one, so a mover follows its effect when the effects change places: its WET, then the
 // points its row declares (fx::lane::EffectDesc::points).
