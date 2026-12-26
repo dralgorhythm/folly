@@ -888,11 +888,13 @@ DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, i
     const int root = heard(harm_.rootAmong(head(li), f, smp, notch, above, t, notes, n));
     first.toRoot = root == heard(0) ? NoteStart::kChordRoot : (int8_t)(root - heard(0));
     const Sound& s = pj_.sounds[li];
-    if (ns >= kLocksPerStep || !takesChord(s, sl, ns)) return ns;
+    const engines::ChordKnob* const knob = ns < kLocksPerStep ? takesChord(s, sl, ns) : nullptr;
+    if (!knob) return ns;
     uint32_t classes = 0;
     for (int k = 0; k < n; ++k) classes |= 1u << (((heard(k) - root) % 12 + 12) % 12);
-    if (s.params[engines::fm::CHORD] == engines::fm::kStack && (classes >> 7 & 1)) return ns;   // (STACK is fifths and octaves: they fit a chord with a fifth)
-    sl[ns] = Lock{(uint8_t)engines::fm::CHORD, 0, (int16_t)engines::fm::chordWithin(classes)};
+    const int now = s.params[knob->param], own = knob->forStep(now, classes);
+    if (own == now) return ns;
+    sl[ns] = Lock{knob->param, 0, (int16_t)own};
     return ns + 1;
 }
 

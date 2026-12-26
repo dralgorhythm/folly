@@ -1,11 +1,10 @@
 #pragma once
-// A sound that is a whole chord by itself: FM with CHORD on, or a sample recorded as one. A chord step stacks a second chord on it, a quarter to a
-// third of it out of key (audits: check-1222), so such a lane plays a chord step's root alone; an FM voice then takes the step's chord as its own. A lane of one voice plays the root too: its notes
+// A sound that is a whole chord by itself: an engine's chord knob on (engines/Engine.h ChordKnob: FM's CHORD), or a sample recorded as one. A chord step stacks a second chord on it, a quarter to a
+// third of it out of key (audits: check-1222), so such a lane plays a chord step's root alone; such a voice then takes the step's chord as its own. A lane of one voice plays the root too: its notes
 // would only end one another, and the last of them, the top, is not the chord.
 #include "app/Model.h"
 #include "app/SampleLib.h"
 #include "core/Id.h"
-#include "engines/Fm.h"
 #include "engines/Registry.h"
 
 namespace app {
@@ -16,24 +15,25 @@ enum class RootOnly : uint8_t { No, ChordSound, OneVoice };
 template <class L>
 inline RootOnly rootOnly(const Sound& s, const SampleLib& lib, const L* locks, int n) {
     const bool smp = core::playsSample(s.engine) || s.engine == core::unit::Sampler;
-    if (smp || s.engine == core::unit::Fm) {
-        const uint8_t key = smp ? 0 : (uint8_t)engines::fm::CHORD;   // (a sample's number is value 0)
+    const engines::EngineDesc* d = engines::find(s.engine);
+    if (smp || (d && d->chord.param != engines::kNoParam)) {
+        const uint8_t key = smp ? 0 : d->chord.param;   // (a sample's number is value 0)
         int v = s.params[key];
         for (int i = 0; i < n; ++i) if (locks[i].key == key) v = locks[i].value;
-        if (smp ? v >= 0 && v < lib.count && lib.items[v].chord : engines::fm::wholeChord(v)) return RootOnly::ChordSound;
+        if (smp ? v >= 0 && v < lib.count && lib.items[v].chord : d->chord.isWhole(v)) return RootOnly::ChordSound;
     }
-    const engines::EngineDesc* d = engines::find(s.engine);   // (a string, a drum: one object a lane, whatever VOICES says)
-    return s.voices <= 1 || (d && (d->flags & engines::kOneObject)) ? RootOnly::OneVoice : RootOnly::No;
+    return s.voices <= 1 || (d && (d->flags & engines::kOneObject)) ? RootOnly::OneVoice : RootOnly::No;   // (a string, a drum: one object a lane, whatever VOICES says)
 }
 
-// Whether an FM sound that is a chord takes a chord step's own chord for that step (as a CHORD lock on it, Sequencer::chordStep), so it stays in the
-// song's key: one voice plays it, or, where FM has no such chord (a fifth, an octave), CHORD is off and each note has its voice. A step that locks
-// CHORD itself has chosen.
+// The chord knob of a sound that is a chord and takes a chord step's own for that step (as a lock on the knob, Sequencer::chordStep), so it stays in the
+// song's key: one voice plays it, or, where the engine has no such chord (a fifth, an octave), the knob is off and each note has its voice. Null: it
+// is no such sound, or the step locks the knob itself and has chosen.
 template <class L>
-inline bool takesChord(const Sound& s, const L* locks, int n) {
-    if (s.engine != core::unit::Fm || !engines::fm::wholeChord(s.params[engines::fm::CHORD])) return false;
-    for (int i = 0; i < n; ++i) if (locks[i].key == engines::fm::CHORD) return false;
-    return true;
+inline const engines::ChordKnob* takesChord(const Sound& s, const L* locks, int n) {
+    const engines::EngineDesc* d = engines::find(s.engine);
+    if (!d || !d->chord.forStep || !d->chord.isWhole(s.params[d->chord.param])) return nullptr;
+    for (int i = 0; i < n; ++i) if (locks[i].key == d->chord.param) return nullptr;
+    return &d->chord;
 }
 
 }  // namespace app
