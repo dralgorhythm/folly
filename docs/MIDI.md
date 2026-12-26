@@ -84,7 +84,7 @@ They are read in the song's key, when Folly starts and at each load; change KEY 
 Hold INFO's key, turn the knob, then move the controller. The knob itself stays where it was while you teach it.
 
 - **Which knobs:** the ones that play. A sound's engine and COLOUR knobs, every knob on a sampler lane's pages but the sample itself, a mover's DEPTH, the effects, a World's
-  knobs, the master. A list that picks a sample or a wave, an effect's MODEL, tempo or a step's own values say NO CONTROLLER FOR it.
+  knobs, a lane's THIN, the master. A list that picks a sample or a wave, an effect's MODEL, tempo or a step's own values say NO CONTROLLER FOR it.
 - **Which controllers:** any CC but 1, 64 and 120 up, on the channel it was taught on: the same CC on another channel is another controller. One of the CCs in the table above can learn too,
   and then does only that on that channel.
 - **What it remembers:** the lane and the knob, not the page. A knob of an engine the lane no longer plays waits until that engine is back. A World's knob is that knob of

@@ -736,7 +736,9 @@ static void testMoves() {
        "not the master, the key, the tempo, an engine, a MODEL, a mute, or another Ground");
     if (sampler >= 0) ok(!knobAt(a, 0, offOf(&a.sounds[sampler].params[0]), k), "nor the sample a lane plays");
 
-    const SongKnob pan{core::unit::Colour, MoveKind::Colour, engines::colour::PAN, (uint8_t)lane}, sand{core::unit::Sandpile, MoveKind::World, 0, 1}, energy{core::kNoUnit, MoveKind::Energy, 0, 0};
+    const SongKnob pan{core::unit::Colour, MoveKind::Colour, engines::colour::PAN, (uint8_t)lane}, sand{core::unit::Sandpile, MoveKind::World, 0, 1}, energy{core::kNoUnit, MoveKind::Energy, 0, 0}, thin{core::kNoUnit, MoveKind::Thin, 0, 9};
+    ok(knobSpot(a, thin, 1).at == &a.grounds[1].lanes[9].rests && knobAt(a, 1, offOf(&a.grounds[1].lanes[9].rests), k) && k == thin && !knobAt(a, 0, offOf(&a.grounds[1].lanes[9].rests), k), "THIN is a lane's, in the Ground that plays");
+    ok(!knobAt(a, 0, offOf(&a.grounds[0].lanes[9].len), k), "and nothing else of the lane is");
     ok(knobSpot(a, sand, 0).at == &a.grounds[0].worlds[1].knobs[0] && !knobSpot(a, sand, 1).at, "a world's knob is there while the Ground has the world");
 
     // a take: a straight sweep over a bar is its two ends; a rest is held; the way back is another line

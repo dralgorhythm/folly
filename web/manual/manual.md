@@ -744,7 +744,7 @@ Did the lanes just do something you would like to hear again? Press {{key:PRINT}
 A step holds one hit of a lane, so two right beside each other become one, and the page says `DOUBLES MERGED`. A Ground of more than four bars keeps its first four. Knobs you turned meanwhile are not in it: that is what recording is for.
 
 ### Record a performance
-Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. A held {{key:TEMP}} is kept there and back. The line at the bottom has a red `REC` until the take ends. What you tap on the lane keys is not kept, nor are the tempo, the master level, the key and the choice of a sound.
+Put your parts in order, press {{key:PLAY}} on this page, and then {{key:REC}}. Now perform. Mutes, {{key:FILL}}, cards, chords and knob turns are written into the song where they land, whichever page you are on. A held {{key:TEMP}} is kept there and back. The line at the bottom has a red `REC` until the take ends. What you tap on the lane keys is not kept, nor are `TEMPO`, `SWING`, the master level, the key and the choice of a sound.
 
 {{key:REC}} again or {{key:STOP}} ends the take. Made a wrong move? {{key:UNDO}} while you record takes back only the last one, and the recording goes on. After {{key:STOP}}, one {{key:UNDO}} takes the whole take out. {{key:SHIFT}} with {{key:CLEAR}} on this page empties the picked part of its changes and keeps the part.
 

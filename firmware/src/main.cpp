@@ -67,7 +67,6 @@ __attribute__((section(".RAM_D3"))) uint8_t i2c4_txData[2] = {0x00};
 
 namespace device {   // (board/Device.h)
 Dac dac;
-audio::Instrument instrument;
 app::Project* project = nullptr;
 app::Project* scratchProject = nullptr;
 int firstCardSample = 0;
@@ -77,7 +76,6 @@ BootSteps gBoot;
 KeepStats gKeep;
 audio::SongExport* exporter = nullptr;
 bool rendering = false;
-app::Transport transport;
 app::SampleLib* samples = nullptr;
 app::Ui* ui = nullptr;
 board::Lcd lcd;
@@ -324,6 +322,7 @@ int main() {
 
 [[gnu::noinline]] static void startAndLoop() {
     bootAt("unpacked");
+    memory::makeLate();          // the instrument and the transport (board/MadeLate.cpp)
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();

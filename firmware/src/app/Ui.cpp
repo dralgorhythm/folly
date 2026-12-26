@@ -713,7 +713,8 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
         hand_.turned(took == Temp::Taken, taking());
         const AudioHold hold(engine_);
-        const KnobHand::What w = hand_.after();
+        KnobHand::What w = hand_.after();
+        if (w == KnobHand::Fine && taking() && bd && bd->id == B::Table && (bd->bd == BD::Tempo || bd->bd == BD::Swing)) w = KnobHand::NotKept;   // (the project's, which TEMP does not take either)
         if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
     }
     if (temp_.byPedal() && (bd || to)) temp_.eachMoved(pj_, groundNow(), [this](const TempEdit& m) { morph_.drop(pj_, groundNow(), m.off); });   // (the hand's now)
