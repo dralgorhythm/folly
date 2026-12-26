@@ -1851,6 +1851,7 @@ void Ui::startedOn(const WorkPlace& at) {
     undo_.beside.apart = at.apart;
     kept_ = {undo_.beside.slot, at.edited, at.apart, at.nudged};
     if (at.edited) markEdited();
+    songs_.begins();
     undo_.start();
     songCame();
 }

@@ -141,15 +141,18 @@ static bool nameOf(const char* of, const char* name) {
     while (n && of[n - 1] >= '0' && of[n - 1] <= '9') --n;
     return n > 1 && n < all && of[n - 1] == ' ' && !strncmp(of, name, n - 1);
 }
-// The power went after a song got its slot and before the kept work said so: a slot has just this song, under its name or with a number, and it takes no second one.
+// The power went after a song got its slot and before the kept work said so: a slot has just this song, and it takes no second one. It is looked for
+// under its own name; the song the device started with also with a number, which its slot may have given it (a player may write the same song twice).
 void SongLoads::foundAgain() {
+    const bool began = began_;
+    began_ = false;
     if (undo_.beside.slot >= 0 || !host_.songEdited()) return;
     char was[sizeof(pj_.name)];
     memcpy(was, pj_.name, sizeof(was));
     p.cardSlots().ensureRead();
     for (int at = 0; at < kCardSlots; ++at) {
         SlotInfo si;
-        if (!p.cardSlots().info(at, si) || si.bpm != pj_.bpm || !nameOf(si.name, was)) continue;
+        if (!p.cardSlots().info(at, si) || (began ? !nameOf(si.name, was) : strcmp(si.name, was) != 0)) continue;
         memset(pj_.name, 0, sizeof(pj_.name));
         memcpy(pj_.name, si.name, strnlen(si.name, sizeof(pj_.name) - 1));
         if (!card_.slotHas(at, p.clean())) continue;

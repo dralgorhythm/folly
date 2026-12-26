@@ -54,6 +54,7 @@ class SongLoads {
     // tape has other changes already (Beside::apart). Any other is lost to all but UNDO. The screen says which, once the load has had its say.
     void goes();
     bool nudged(const Project& song) const { return ofAnother() && !wrote(song); }   // it is still the tape it came from, for all its knobs
+    void begins() { began_ = true; }   // the device started with the song in memory
     void knowsTape();   // ... which has to be known by then, while the card's room is free
     void onTape();   // the song in memory is back: if its slot has gone since, or never got it, it is of none
     void leftEnds(bool now);   // the song on its way to the card has got there, or not. `now`: not later
@@ -118,6 +119,7 @@ class SongLoads {
     bool full_ = false;        // it had no slot to go to
     // A song that was given a slot of its own: the row it came from (kNoSlot: none was), and its mark. One that did not get there goes back to that row if UNDO brings it.
     struct Given { uint32_t mark = 0; int8_t row = kNoSlot; uint8_t tape = 0; } fresh_, lost_;
+    bool began_ = false;       // the song in memory is the one from before the power went
     bool other_ = false;       // the song in the second project has yet to go to otherFrom_ (not in the pass it landed in, whose work is the new song's)
     int8_t otherFrom_ = kNoSlot;
     // The change of song the second project remembers: the gesture it was (Undo::Tag::opened), and whether the song it holds is the one from
