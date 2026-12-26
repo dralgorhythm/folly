@@ -66,6 +66,8 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     for (int i = 0; i < kLanes; ++i) n += worldOfLane(ui.pattern().lanes[i]) == slot;
     who.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");
     for (int i = 0; i < kLanes; ++i) if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
+    const WorldSetup& w = ui.pattern().worlds[slot];
+    if (const worlds::WorldDesc* const d = worlds::find(w.type); n && d && d->ear == worlds::Ear::Needs && w.hear >= kLanes) who.add(GLYPH_DOT "HEARS NOTHING");   // (so it is silent)
     const bool in = worldOfLane(ui.lane()) == slot, turns = f.active == 2 || f.active == 3;   // count-ok: STEPS and RANGE, on the page's own level
     if (!ui.worldPage().choosing()) {
         if (turns && in && ui.lane().over) drawWeave(cv, ui);

@@ -6854,7 +6854,7 @@ static void testHitsOnWrittenSteps() {
         r.turn(1, dir);
         ok(plays(g, 0) == written + dir && r.val(1) == std::to_string(written + dir) && stepPlays(g, 0, 0, false), "one click from " + std::to_string(written) + " written: " + std::to_string(plays(g, 0)) + " play");
         ok(!memcmp(&was.steps, &g.steps, sizeof was.steps), "the written steps are as they were");
-        ok(has(r.toast(), "HITS PLAY SOMETIMES"), "and a hit on a step that plays now and then is said: " + r.toast());
+        ok(has(r.toast(), "NOT ALWAYS HEARD"), "and a hit on a step that plays now and then is said: " + r.toast());
         r.turn(0, -1); r.sv.now += 1000; r.ui->tick();
         ok(h.source == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "PATTERN back at STEPS plays them again");
         r.key(Key::SongK);

@@ -833,6 +833,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
     if (spotShown() == spotOf(v.place, all >= 0)) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
     if (keyPlace() != v.place) holds_.back = spot();   // (from the lane's half to everything's and round: the way back stays)
+    if (v.mode == Mode::Step) holds_.back.lock = false;   // (these pages close a step's lock: the way back is to the lane's own sound)
     if (all >= 0) {
         mixerMode_.open(all);
         setMode(Mode::Mixer);
@@ -2885,8 +2886,7 @@ void Ui::tapStep(int idx) {
     Str<40> lab;
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
-    if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
-    flipStep(pj_, pattern(), ps.sel, idx);
+    flip(idx);
     stepWritten(step(ps.sel, idx));
     dirty();
 }
