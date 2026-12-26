@@ -12,12 +12,13 @@ namespace memory {
 
 constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (firmware/CMakeLists.txt)
 
-// Call once, after mpuConfigure() and before sdramHeapEnable(): ITCM is its scratch memory until the code comes there. Nothing before it may read a text or a packed table, or call
+// Call once, after mpuConfigure() and before sdramHeapEnable(): ITCM is its scratch memory until the code comes there, and so is lent(). Nothing before it may read a text or a packed table, or call
 // a function that runs from ITCM (tools/pack_image.py --check).
 void unpack();
 
 // The objects of board/MadeLate.cpp get their constructors run: once, right after unpack().
 void makeLate();
+void* lent();   // the room of the largest of them, for unpack() alone, which leaves it all zero again as a constructor expects it (MadeLate.cpp has it)
 
 // The start of the packed part is what unpack() copied to ITCM and the internal RAMs: nothing reads it again, so the heap ends behind it and not before it.
 // In whole steps, because the memory protection unit lets the heap write there (mpuSealPacked).

@@ -9,9 +9,9 @@ only the main loop runs) behind the firmware image, and checks it.
                                        but what the linker made, or the memory protection unit does not guard exactly that part (needs `pip install unicorn`). Fails too when more than HELD_MOST bytes of packed code can run while the audio
                                        is held once (app::AudioHold), and names it. Warns when its part of the SDRAM is nearly full
 
-The packed form: a CRC-32, then what tools/squeeze.cpp makes, which this builds with the machine's own C++ compiler. memory/PackedForm.h is what both ends share.
+The packed form is what tools/squeeze.cpp makes, a checksum first. This builds it with the machine's own C++ compiler. memory/PackedForm.h is what both ends share.
 """
-import argparse, importlib.util, os, re, shutil, struct, subprocess, sys, tempfile, zlib
+import argparse, importlib.util, os, re, shutil, struct, subprocess, sys, tempfile
 
 import stack_check
 
@@ -74,7 +74,7 @@ def squeeze(raw, code, folder):
 def pack(elf):
     path = os.path.splitext(elf)[0] + ".bin"
     raw, image, at = content(elf), open(path, "rb").read(), symbols(elf)
-    packed = struct.pack("<I", zlib.crc32(raw)) + squeeze(raw, at["_packed_code"], os.path.dirname(os.path.abspath(elf)))
+    packed = squeeze(raw, at["_packed_code"], os.path.dirname(os.path.abspath(elf)))
     start = at["g_pfnVectors"]
     if start + len(image) != at["_sidata"] + at["_edata"] - at["_sdata"]:
         sys.exit("FAIL something follows .data in the image: memory/Packed.cpp looks for the packed part there")
@@ -196,7 +196,7 @@ def reached(elf):
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
     for start, size, name in objects_of(elf, late):   # (what runs before the unpacking would have its writes wiped by the constructor)
-        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size}
+        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:

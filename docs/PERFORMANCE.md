@@ -163,7 +163,7 @@ What lies above the floor is all there is to spend, and the floor is not a store
 A session's code and tables take 14.6 KB, also with every place and sound of card K14 in (counted), so 16 KB is the lowest floor that keeps its promise; the 2 KB above that are for
 more runs. There is
 one copy of nearly everything (256 B of identical functions, counted), and the built-in songs, kits and texts are only 28 KB packed, so neither is a way out. The packed form knows
-what an instruction looks like (`memory/PackedForm.h`: 14.6 KB less than plain LZMA, counted 2026-12-25). What is left
+what an instruction looks like and foretells each byte by two things before it (`memory/PackedForm.h`: 26 KB less than plain LZMA, counted 2026-12-26). What is left
 costs load. Bytes are counted, load is modelled over the 33 songs of `tools/board_cost.py`, in points of a block; *cold* is the same with an empty instruction cache at every
 block (`--cold`), and the board lies between the two (1be0264c; the last row fa6d2847; the first counts the constants behind the code as read from SDRAM too, the second does not yet, so it is a little low):
 
