@@ -90,6 +90,11 @@ the newest, if it turns out damaged); a mark at the end of the file counts the s
 to fall back on the older one. UNDO never touches a saved song. No song is ever renamed: FatFs's rename is two directory writes, and a power cut between
 them leaves two names on one chain, which is what the check refuses.
 
+**A step's note is its pitch** (issue 1935; `docs/STEP.md` says how it plays). A song from before that stored a position in the same byte. The file's version did
+not move for it: a lane's record that ends before its `home` byte is from before, and the reader writes each of its notes again on the position it held, so the song
+sounds as it did (`spellOldNotes`; `tests/app/test_old_songs.cpp`). The other way is not guarded: a build from before reads a newer song's following lanes on other
+notes, and if it saves the song it writes the lanes without their home, so the notes are lost for good. Never go back to an older build with songs a newer one saved.
+
 **Deleting a project** removes both files, the older one first, so a power cut between the two never leaves the save before it in its place. The undo is
 a copy in memory of the last song deleted, made from what a load would give. It is gone with the power, or once another song is saved to that slot. A
 project that cannot be read takes one press more and has no undo.
