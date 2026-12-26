@@ -5,6 +5,7 @@
 #include "app/Row.h"
 #include "app/RowEdit.h"
 #include "app/SongRoll.h"
+#include "app/StepNote.h"
 #include "engines/Registry.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/pages/Page.h"
@@ -49,7 +50,7 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
         if (!lanePlaysOn(pj, g, li)) continue;
         const LaneHead& h = g.lanes[li];
         const int n = h.len ? h.len : 1, y = kGridY + li * kRowH + (kRowH - kHole) / 2;
-        const bool itself = playsByItself(h), smp = samplerOf(pj, li);
+        const bool itself = playsByItself(h), own = playsOwnSteps(h), smp = samplerOf(pj, li);   // `own`: a hole is a hit that sounds, not the rhythm waiting under a World
         bool heard = false;
         for (int c = 0; c < kSteps; ++c) heard = heard || !(mutes.at[c] >> li & 1);
         const uint32_t lane = heard ? kPartHex[li] : kThread;
@@ -57,7 +58,7 @@ void drawSheet(Canvas& cv, const Project& pj, int ground, int x, int bar, int ph
         for (int c = 0; c < kSteps; ++c) {
             const int s = (bar * kSteps + c) % n;
             const StepView sv = stepView(g, li, s, false, smp);
-            bool on = sv.on, old = false;
+            bool on = own && sv.on, old = false;
             const bool out = on && (belowWindow(sv.c, energy) || aboveWindow(sv.c, energy));
             if (itself && track && !on) {   // the loudest of what fell in this step, this pass or the one before
                 for (int p = s * LaneTrack::kPlaces / n; p < (s + 1) * LaneTrack::kPlaces / n; ++p)

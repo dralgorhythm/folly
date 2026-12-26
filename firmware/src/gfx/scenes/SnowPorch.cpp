@@ -89,7 +89,7 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
     const int y = nearest(yOf(pitch));
     const int size = nearest(150.0f + 130.0f * level + 24.0f * spring), ri = nearest(12.6f * (float)(kPx * size) / 256.0f);
     const float lit = floorf(glow * (0.4f + 0.6f * level) * 8.0f + 0.7f) * 0.125f;   // in eighths: it is sent again only at a step
-    const uint32_t shine = mix(lane, kSnow, 170), paper = mix(mix(kSnow, lane, 120), mix(lane, kDark, nearest(110.0f + 90.0f * level)), nearest(255.0f * lit)), light = mix(kSnow, shine, nearest(255.0f * lit));   // lit is bright, whatever the lane's colour
+    const uint32_t shine = mix(lane, kSnow, 170), paper = mix(mix(kSnow, lane, 120), mix(lane, kDark, nearest(110.0f + 90.0f * level)), nearest(190.0f * lit)), light = mix(kSnow, shine, nearest(190.0f * lit));   // lit is bright, whatever the lane's colour
     cv.fill(x - 1, kBeam, kPx, y - ri - 9 - kBeam, kCord);
     // its halo in the cold air: tall for a wide band, a thin line for a narrow one
     const float wide = 46.0f + 36.0f * level, tall = 100.0f - 90.0f * res;
