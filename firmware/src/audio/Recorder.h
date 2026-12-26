@@ -7,8 +7,8 @@
 
 // Takes sound into memory: what comes in at the line input, or what the Drumboy itself is playing. No HAL in here. The audio interrupt calls block() once per audio
 // block; the main loop starts it, stops it and takes the result. A word each way, so nothing has to be held except the start.
-// A take in bars begins on a bar line, where a loop of its length comes round on SYNC, ends by itself on another, and then goes round with the song until it is kept or
-// dropped: in place of what Folly plays when that is what it took, else over it.
+// A take in bars begins on the next bar line, ends by itself on another, and then goes round with the song until it is kept or dropped: in place of what Folly plays when
+// that is what it took, else over it.
 namespace audio {
 
 class Recorder {
@@ -33,6 +33,7 @@ class Recorder {
     void start(int16_t* buffer, uint32_t capacity, const Config& c);
     void stop();              // Armed: back to Idle with nothing taken. Capturing: Done with what there is
     void clear();             // back to Idle
+    void fromTheTop();        // Done, in bars, about to be kept: turned to begin where a loop of its length comes round on SYNC (the song's bar 1, 3, 5 for two bars)
 
     void setMonitor(float gain) { monitor_ = gain; }     // the line input goes on to the outputs at this level (0: not at all)
     void setListening(bool on) { listening_ = on; }      // the meter runs, and the input is looked at at all
@@ -74,6 +75,7 @@ class Recorder {
     uint32_t quiet_ = 0, quietNeed_ = 0;
     int due_ = -1;          // samples until the take in bars begins, or ends: -1 no line has said so
     int firstBar_ = 0, lastBar_ = 0;
+    uint32_t top_ = 0;      // the frame of the take where such a loop comes round
     volatile uint32_t playAt_ = 0;
     float out_ = 0.0f, jump_ = 0.0f;   // what the take gave out last, and what is left of the step where it was cut
     bool cut_ = false;

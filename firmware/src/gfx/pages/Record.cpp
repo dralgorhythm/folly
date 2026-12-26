@@ -35,9 +35,9 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     harbour(cv);
     Text head;
     if (r.state == REC_ARMED && r.bars) {
-        const int togo = f.tp.playing ? r.bars - (f.tp.gstep < 0 ? 0 : f.tp.gstep / cap::kStepsPerBar % r.bars) : 0;
-        if (togo > 1) head.add("STARTS IN ").num(togo).add(" BARS");
-        else head.add(togo ? "STARTS ON THE BAR LINE" : "PLAY STARTS IT");
+        const int beats = (cap::kStepsPerBar - (f.tp.gstep < 0 ? 0 : f.tp.gstep % cap::kStepsPerBar) + cap::kStepsPerBeat - 1) / cap::kStepsPerBeat;
+        if (f.tp.playing) head.add("STARTS IN ").num(beats).add(beats > 1 ? " BEATS" : " BEAT");
+        else head.add("PLAY STARTS IT");
     } else head.add(kState[r.state > 3 ? 0 : r.state]);
     cv.text(F::kDisplay700_22, 32, 99, head.c_str(), r.state == REC_TAKING ? kWarn : acc, Align::Left, 35);
     {
@@ -99,7 +99,8 @@ void drawRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         reflect(cv, mx, mid, lo, hi, pick, cols, acc, mix(kWhite, acc, 170));
         if (r.playing >= 0) cv.fill(mx + (int)((uint64_t)(uint32_t)r.playing * (uint32_t)cols / span) * kPx, mid - 30 * kPx, kPx, 40 * kPx, kWhite);   // where it sounds
     }
-    if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
+    if (r.state == REC_DONE && r.bars && !r.clipped) { Text t; t.add(GLYPH_OK " PUTS IT IN PLACE OF LANE ").num(ui.curLaneIndex() + 1).add(", " GLYPH_RING " DROPS IT"); footer(cv, t.c_str()); }
+    else if (r.state == REC_DONE) footer(cv, r.clipped ? "CLIPPED: LOWER THE GAIN AND GO AGAIN" : GLYPH_OK " KEEPS IT ON THIS LANE, " GLYPH_RING " DROPS IT, " GLYPH_REC " GOES AGAIN");
     else if (r.state == REC_IDLE && s.need) { Text t; t.add(GLYPH_REC " TAKES THE NEXT "); if (kRecBars[s.bars] > 1) t.num(kRecBars[s.bars]).add(" BARS"); else t.add("BAR"); footer(cv, t.c_str()); }
     else if (r.state == REC_IDLE) footer(cv, s.autoCapture ? GLYPH_REC " WAITS FOR THE FIRST SOUND" : GLYPH_REC " STARTS");
 }

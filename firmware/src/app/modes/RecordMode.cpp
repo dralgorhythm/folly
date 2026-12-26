@@ -34,7 +34,7 @@ bool RecordMode::apply(const Bind& bd, int d) {
 
 bool RecordMode::key(Key k) {
     switch (k) {
-        case Key::Rec: pace(); if (const Toast m = p_.recSession().key(p_.samples().count); m != Toast::None) p_.say(m); return true;   // start, stop, or start over
+        case Key::Rec: { Toast said; pace(said); } if (const Toast m = p_.recSession().key(p_.samples().count); m != Toast::None) p_.say(m); return true;   // start, stop, or start over
         case Key::Ok: keepTake(true); return true;
         case Key::Add: case Key::Mute: return true;   // they act on the lane: nothing here should change the project by a slip of the finger
         case Key::Clear:
@@ -45,9 +45,15 @@ bool RecordMode::key(Key k) {
     }
 }
 
-void RecordMode::pace() {
-    const int bars = kRecBars[p_.recSession().settings().bars], bpm = tempoHeard(p_.project(), p_.transport(), p_.pattern().bpm);
-    p_.recSession().pace(p_.transport().playing && bpm ? (uint32_t)((uint64_t)p_.recSession().status().rate * 60 * bars * cap::kStepsPerBar / cap::kStepsPerBeat / bpm) : 0);
+bool RecordMode::pace(Toast& say) {
+    RecordSession& rec = p_.recSession();
+    const Transport& tp = p_.transport();
+    const int bars = kRecBars[rec.settings().bars], bpm = tempoHeard(p_.project(), tp, p_.pattern().bpm);
+    if (rec.status().state != REC_TAKING) { if (rec.status().state != REC_DONE) in_ = 0; }
+    else if (rec.settings().source) for (int l = 0; l < cap::kLanes; ++l) if (p_.activeVoices(l) && laneHeard(tp.solo, l, laneMuted(p_.project(), tp, l))) in_ = (uint16_t)(in_ | 1u << l);
+    if (rec.status().state == REC_ARMED) swing_ = (uint8_t)(tp.clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
+    say = rec.pace(tp.playing && bpm ? (uint32_t)((uint64_t)rec.status().rate * 60 * bars * cap::kStepsPerBar / cap::kStepsPerBeat / bpm) : 0, tp.clockExt ? 0.02f : 0.0f);   // (an outside clock's tempo is read, and wavers)
+    return say != Toast::None;
 }
 
 // The trim that brings a take back as loud as it was heard: a sampler that is fresh gives a sample at kFreshDb, and MAIN takes its part again.
@@ -64,22 +70,26 @@ static void asLoudAsHeard(const Project& pj, Sound& s) {
 void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
-    const int bars = p_.recSession().status().bars;
+    int bars = p_.recSession().status().bars;
     if (!p_.recSession().keep(n)) return;
     if (n < 0) { p_.say(Toast::TakeNotKept); return; }
     const char* name = p_.samples().items[n].name;
     const int li = p_.curLaneIndex();
+    int muted = 0;
+    SliceMap* const m = bars && toLane && n >= 0 ? sliceMapFor(p_.project(), n) : nullptr;
+    const bool full = toLane && bars && !m;
+    if (full) bars = 0;   // (every slice map is in use: it can't follow the song)
     if (toLane) {   // three bars, as the screen says: a lane with a synth on it becomes a sampler (UNDO brings the synth back)
         if (bars || !p_.isSamplerPart(li)) p_.switchEngine(li, core::unit::Sampler);   // (in bars: a start, a pitch or a filter of the sample before would put it out of time)
         const int was = p_.laneSample(li);
         p_.setLaneSample(li, n);
         p_.sampleGivesRole(li, was);
-        if (SliceMap* m = bars ? sliceMapFor(p_.project(), n) : nullptr) {   // (cut in a moment: Ui::refreshSlices)
+        const AudioHold hold(p_.engine());
+        if (m) {   // (cut below)
             memset(m, 0, sizeof *m);
             m->sample = (int16_t)n;
-            m->s[0].flags = SLICE_SWUNG;
+            m->s[0].flags = (uint8_t)(swing_ << kSliceSwing);
         }
-        const AudioHold hold(p_.engine());
         Sound& s = p_.project().sounds[li];
         if (bars) {   // as it went round: the lane is the take's now. The effects, sends and movers of the sound before would change it
             Sound plain;
@@ -87,10 +97,20 @@ void RecordMode::keepTake(bool toLane) {
             memcpy(s.colour, plain.colour, sizeof s.colour);
             memcpy(s.movers, plain.movers, sizeof s.movers);
             s.slots = plain.slots;
+            p_.transport().cards.leaveLane(li);
             for (Ground& g : p_.project().grounds) {   // (... and so would the notes and velocities under it, or a World)
                 p_.emptyLane(g, li);
                 g.lanes[li].lean = 0;
+                g.lanes[li].accent = 0;
+                setRide(g.lanes[li], 0);
             }
+            const uint16_t in = (uint16_t)(in_ & ~(1u << li));   // the lanes in it would play it a second time
+            for (int l = 0; l < cap::kLanes; ++l)
+                if ((in >> l & 1) != 0 ? !laneMuted(p_.project(), p_.transport(), l) : l == li && laneMuted(p_.project(), p_.transport(), l)) {
+                    handFlipsMute(p_.project(), p_.transport(), l);
+                    muted += l != li;
+                }
+            p_.soloTakes(in, li);
         }
         asLoudAsHeard(p_.project(), s);
         if (bars) {   // ... on the song's clock
@@ -99,13 +119,20 @@ void RecordMode::keepTake(bool toLane) {
                 if (kSliceBeats[i] == bars * cap::kStepsPerBar / cap::kStepsPerBeat) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)i;
         }
     }
+    if (bars && toLane) p_.refreshSlices();   // (now, before the song is kept: a map with no slices is written without its swing)
     if (const ToastMsg why = p_.recSession().saveNote()) p_.say(why);   // (kept in memory, not on the card: that matters more than where)
-    else if (toLane) p_.say(Toast::ToLane, name, li + 1);
+    else if (full) p_.say(Toast::MostSamplesCut, kSliceMaps);
+    else if (toLane) {
+        p_.say(Toast::ToLane, name, li + 1);
+        if (muted) p_.toasts().then(ToastMsg{Toast::LanesMuted, muted});
+    }
     else p_.say(Toast::TakeKept, name);
 }
 
 void RecordMode::leave() {
+    const bool waited = p_.recSession().status().state == REC_ARMED;
     if (p_.recSession().leaving()) keepTake(false);   // a take is never lost by walking off
+    else if (waited) p_.say(Toast::RecDisarmed);
     p_.recSession().listen(false);
 }
 

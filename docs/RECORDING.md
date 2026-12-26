@@ -8,11 +8,13 @@ The knobs and their words are the manual's (Recording). BARS says how long a tak
 
 ## In bars
 
-With the song playing and BARS on 1, 2, 4 or 8, **REC** waits for the bar line and the take ends by itself on another. It begins where a loop of that length comes round (a two-bar take on bar 1, 3, 5 since PLAY), because that is where SLICE on SYNC will play it, so the page says how many bars it still waits. CAPTURE, THRESHOLD and AUTO STOP have no say. What was played on a line reaches the input a little later (three blocks, 2.2 ms, on the board), and the take begins and ends that much later.
+With the song playing and BARS on 1, 2, 4 or 8, **REC** waits for the next bar line and the take ends by itself on another. SLICE on SYNC plays a loop from where one of its length comes round (two bars: bar 1, 3, 5 since PLAY), so a take that began on another bar is turned to begin there when it is kept (`Recorder::fromTheTop`). BARS turned while it waits begins the wait again. CAPTURE, THRESHOLD and AUTO STOP have no say. What was played on a line reaches the input a little later (three blocks, 2.2 ms, on the board), and the take begins and ends that much later.
 
-A finished take goes round with the song until it is kept or dropped: in place of the song when HEARS is on FOLLY, over it when it is on LINE IN. STOP in the middle, or REC, ends a take where it is, and it is then a take like one on FREE. When the free memory cannot hold the bars at this tempo REC says so and does not start.
+A finished take goes round with the song until it is kept or dropped: in place of the song when HEARS is on FOLLY, over it when it is on LINE IN. STOP in the middle, REC, or a tempo that moves ends a take where it is: the page says TAKE LOST ITS BARS, and it is then a take like one on FREE. When the free memory cannot hold the bars at this tempo REC says so and does not start.
 
-Three bars gives the lane to the take: a plain sampler on SYNC, BEATS set, and its steps, effects, sends and movers cleared in every Ground, so that it plays what went round. One UNDO brings the whole lane back. Its slices carry the swing it was played with (`SLICE_SWUNG`), so SWING does not move them twice.
+Three bars gives the lane to the take: a plain sampler on SYNC, BEATS set, and its steps, effects, sends and movers cleared in every Ground, so that it plays what went round. What a card on the table did to that lane is let go of (`CardTable::leaveLane`): the take has it in it, and the card's lift leaves the lane alone. A take of FOLLY mutes the lanes that sounded in it, or the song would play twice, and while a solo is on the lane takes their place in it. One UNDO brings all of the song back. The first slice carries the SWING it was played with (`kSliceSwing`), so SWING does not move it twice, and turning SWING still does.
+
+Walking off the page keeps such a take as a plain sample: put on a lane later, SLICE and BEATS are set by hand. With every slice map in use the lane gets the take as a plain sample too, and the page says so.
 
 Any take, in bars or not, gets the TRIM that brings it back as loud as it was heard, with LEVEL and MAIN where they stand (`RecordMode.cpp`, asLoudAsHeard; the test `take_bars` holds it to 1 dB).
 

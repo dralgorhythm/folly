@@ -473,7 +473,7 @@ Plug something into LINE IN, hold {{key:SHIFT}} and press {{key:REC}}.
 
 {{screen:REC|Recording}}
 
-While a song plays, a take is as long as {{knob:REC/BARS}} says. {{key:REC}} waits for the bar line, and the take ends by itself. Then it goes round in time with the song, so you hear it before you decide. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and the lane is a loop from then on, in time and as loud as you heard it. {{key:UNDO}} brings the old lane back. {{key:CLEAR}} drops the take.
+While a song plays, a take is as long as {{knob:REC/BARS}} says. {{key:REC}} waits for the bar line, and the take ends by itself. Then it goes round in time with the song, so you hear it before you decide. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and the lane you picked is a loop from then on, in time and as loud as you heard it. The steps it had go, and if you took what Folly plays, the lanes you hear in the take are muted. {{key:UNDO}} brings it all back. {{key:CLEAR}} drops the take.
 
 {{knob:REC/HEARS}} on `FOLLY` takes what Folly itself plays. Solo a lane first to take that lane alone.
 

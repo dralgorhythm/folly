@@ -22,11 +22,13 @@ class RecordMode final : public ModeController {
     bool key(Key k) override;
 
     void keepTake(bool toLane);   // OK (to the lane that plays the part, if it is a sampler's) or off the screen (to the file only)
-    void pace();                  // how long BARS is now, at the tempo heard
+    bool pace(Toast& say);        // each pass of the main loop: how long BARS is now, at the tempo heard. True: something to say
     void leave();                 // off the REC screen: a take is kept, a wait given up, the input off
 
    private:
     Panel& p_;
+    uint16_t in_ = 0;     // the lanes that sounded in the take of FOLLY under way, a bit each
+    uint8_t swing_ = 0;   // SWING as it was taken
 };
 
 }  // namespace app

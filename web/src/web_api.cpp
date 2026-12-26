@@ -563,6 +563,7 @@ bool WebServices::addTake(int number, const int16_t* frames, size_t n) {
 
 int WebServices::recKeep() {
     if (recorder.state() != audio::Recorder::Done) return -1;
+    recorder.fromTheTop();
     const int number = nextTake;
     if (!addTake(number, recorder.data(), recorder.frames())) return -1;
     changed.insert(takeFile(number));

@@ -156,6 +156,7 @@ class BoardServices : public app::Services {
     }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
+        recorder.fromTheTop();
         showBusy(app::Toast::Saving);
         const int n = board::card.keepRecording(*samples, recorder.frames(), (uint32_t)AUDIO_SAMPLE_RATE);
         recorder.clear();

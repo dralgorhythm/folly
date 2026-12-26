@@ -21,9 +21,9 @@ void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     quiet_ = 0;
     clipped_ = false;
     decay_ = expf(-1.0f / (0.02f * (float)c.rate));   // the level falls in 20 ms
-    quietNeed_ = (uint32_t)(c.stopSeconds * (float)c.rate);
+    quietNeed_ = c.bars ? 0 : (uint32_t)(c.stopSeconds * (float)c.rate);
     due_ = -1;
-    playAt_ = 0;
+    top_ = playAt_ = 0;
     out_ = jump_ = 0.0f;
     cut_ = false;
     state_ = c.autoCapture || c.bars ? Armed : Capturing;
@@ -37,6 +37,23 @@ void Recorder::stop() {
 void Recorder::clear() {
     state_ = Idle;
     used_ = 0;
+}
+
+static void turnRound(int16_t* a, int16_t* b) { while (a < b) { const int16_t v = *a; *a++ = *--b; *b = v; } }
+
+void Recorder::fromTheTop() {
+    if (state_ != Done || !c_.bars || !top_ || top_ >= used_) return;
+    int16_t* const end = buffer_ + used_;
+    const float step = (float)end[-1] - buffer_[0];   // (its end and its beginning meet inside it now, without a click: as goRound)
+    turnRound(buffer_, buffer_ + top_);
+    turnRound(buffer_ + top_, end);
+    turnRound(buffer_, end);
+    int16_t* at = end - top_;
+    for (float left = step; at < end && fabsf(left) >= 1.0f; left *= kCutKeep, ++at) {
+        const float v = *at + left;
+        *at = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+    }
+    top_ = 0;
 }
 
 inline void Recorder::take(float x) {
@@ -75,20 +92,21 @@ inline void Recorder::take(float x) {
 void Recorder::follow(const BarNow& now) {
     if (state_ == Armed) {
         if (!now.playing) due_ = -1;   // (STOP: it waits for the next PLAY)
-        else if (now.at >= 0 && now.bar % c_.bars == 0) { due_ = now.at + c_.late; firstBar_ = lastBar_ = now.bar; }
+        else if (now.at >= 0) { due_ = now.at + c_.late; firstBar_ = lastBar_ = now.bar; }
     } else if (state_ == Capturing) {
         const bool lost = !now.playing || (now.at >= 0 && now.bar != lastBar_ + 1);   // STOP, or the song went elsewhere: what there is, in no bars
         if (lost) { c_.bars = 0; state_ = Done; return; }
         if (now.at < 0) return;
         lastBar_ = now.bar;
         if (now.bar == firstBar_ + c_.bars) due_ = now.at + c_.late;
+        else if (now.bar % c_.bars == 0) top_ = used_ + (uint32_t)(now.at + c_.late);
     }
 }
 
 // The take, round and round from the line where it began
 void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
-    const bool instead = source_ == Output && now.playing;
-    const int line = now.playing && now.at >= from && now.bar % c_.bars == 0 ? now.at : -1;
+    const bool instead = c_.source == Output && now.playing;
+    const int line = now.playing && now.at >= from && (now.bar - firstBar_) % c_.bars == 0 ? now.at : -1;
     uint32_t at = playAt_;
     if (!now.playing && at < used_) { at = used_; cut_ = true; }
     for (int i = from; i < frames; ++i) {

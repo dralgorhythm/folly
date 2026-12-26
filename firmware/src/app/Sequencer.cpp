@@ -1916,7 +1916,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const int nowProb = stepRead(li, now).prob;
     const uint8_t sliceKey = lockKey(PG_SLC, SLC_SLICE);
     using core::purpose::Probability;
-    const double late = m->s[0].flags & SLICE_SWUNG ? ticks_.swingPct() / 100.0 : 0.0;
+    const double late = (m->s[0].flags >> kSliceSwing) / 100.0;
     const auto placeOf = [&](int k) {
         double at = k < m->count ? (double)m->s[k].start * steps / m->frames : (double)steps;
         if (late > 0.0) {   // its hits fell where the swing put them: the place on the swung steps that is that moment
