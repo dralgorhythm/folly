@@ -30,7 +30,7 @@
 #include "app/FxSettings.h"
 #include "app/Kit.h"
 #include "app/Mover.h"
-#include "app/OldLfo.h"
+#include "app/FactoryKits.h"
 #include "app/Params.h"
 #include "app/ProjectFile.h"
 #include "app/SampleLib.h"
@@ -202,7 +202,7 @@ struct Spec {
             static Project scratch;
             static Kit back;
             int missing = 0;
-            for (Sound& so : kit.sounds) oldLfoMoves(so.engine, so.params, so.movers);   // (as reading it does)
+            for (Sound& so : kit.sounds) vibratoMoves(so);
             ok = writeKit(kit, f, &lib->lib) && readKit(f, scratch, back, &lib->lib, &missing) && missing == 0;   // (what the device will read)
             for (int l = 0; ok && l < cap::kLanes; ++l)
                 ok = back.sounds[l].engine == kit.sounds[l].engine && !memcmp(back.sounds[l].params, kit.sounds[l].params, sizeof kit.sounds[l].params) &&

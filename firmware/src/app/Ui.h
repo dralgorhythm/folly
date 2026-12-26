@@ -159,7 +159,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void heardNow(int16_t* v, int n) const;
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
     const MoverTrail& moverTrail() const { return moverTrail_; }
-    uint32_t laneMs() const { return status_.laneMs(ps.sel); }
     void easedPage(int16_t* v, int page) const;   // ... a sampler's page's
     void easedColour(int16_t* v) const;           // ... a lane's COLOUR
     void easedFx(int16_t* v, int n, int view) const;   // ... and an effect's
@@ -658,7 +657,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
-    void oldLfo(bool turned = false);                                 // MOD opened on a lane that plays its old LFO, or a knob turned there (UiMovers.cpp)
     uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob();   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)

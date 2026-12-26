@@ -330,7 +330,6 @@ class BoardServices : public app::Services {
     float slotLevel(int lane, int record, int k) override { return instrument.slotLevel(lane, record, k); }
     float slotSweep(int lane, int record) override { return instrument.slotSweep(lane, record); }
     uint8_t slotsResting(int lane) override { return instrument.slotsResting(lane); }
-    uint32_t laneMs(int lane) override { return instrument.laneMs(lane); }
     void setAutoDegrade(bool on) override { instrument.setAutoDegrade(on); }
     void throwSend(int lane, int slot, bool on) override { instrument.throwSend(lane, slot, on); }
     void slotOn(int slot, bool on) override { instrument.slotOn(slot, on); }
