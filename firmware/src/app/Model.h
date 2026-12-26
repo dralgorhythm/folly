@@ -416,7 +416,7 @@ struct Ground {
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxSettings.h FxOff); it sits in the alignment
     uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (barsToFit)
-    uint8_t pad[2];   // count-ok: padding bytes, not a count
+    uint8_t pad[4];   // count-ok: padding bytes, not a count: all there are before the next field, so two blank Grounds are the same bytes
     uint32_t laneFxOff;   // a bit per lane's own effect that is off while this Ground plays (laneFxBit); it keeps its values, and the mark stays with the effect when it changes place
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
