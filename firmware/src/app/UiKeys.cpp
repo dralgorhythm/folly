@@ -136,6 +136,12 @@ float Ui::quickStep(int enc) const {
 }
 
 void Ui::keysTick() {
+    if (harmonyMode_.takeEdit() && tp_.playing) harmonyWait_ = (int8_t)tp_.chordSlot;   // HARMONY, playing: the row changed under the chord that sounds
+    if (harmonyWait_ >= 0) {
+        const Progression& pg = pattern().prog;
+        const int s = tp_.chordSlot;
+        if (!tp_.playing || s != harmonyWait_ || s >= progLength(pg) || (tp_.chordDegree == pg.slots[s].degree && ((tp_.chordFlags & kChordBorrow) != 0) == ((pg.slots[s].flags & kSlotBorrow) != 0))) { harmonyWait_ = -1; dirty(); }
+    }
     if (harmonyMode_.takeHear() && onChords() && !tp_.playing) hearSlot();   // HARMONY, stopped: a knob changed the chord you stand at, and it is heard
     if (ps.knobKey && holds_.page != levelPage()) {   // held onto another page: up a level there too
         holds_.page = levelPage();

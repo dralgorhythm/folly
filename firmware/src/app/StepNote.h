@@ -53,12 +53,12 @@ inline bool stepDegree(const Project& pj, const Ground& g, int lane, const LaneN
     return true;
 }
 
-// The NOTE knob's words, on STEP: a following lane's degree or chord tone, a FREE one's semitones, and what plays
-void noteWords(const Project& pj, const Ground& g, int lane, int note, Cell& c);
+// The NOTE knob's words, on STEP: a following lane's degree or chord tone, a FREE one's semitones (`note`), and what plays (`n`)
+void noteWords(const Project& pj, const Ground& g, int lane, const LaneNote& n, int note, Cell& c);
 
 // A chord step of a synth lane (StepNote.cpp). `chord` is what is stored, a row of kChords; what plays is that chord only while the lane has no key to stay in.
-void stepChordName(const Project& pj, const Ground& g, int lane, int note, int chord, Str<16>& out);   // what kind it is: "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"
-int nextStepChord(const Project& pj, const Ground& g, int lane, int note, int chord, int dir);   // the next one up or down that sounds different, or `chord`
+void stepChordName(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, Str<16>& out);   // what kind it is: "MIN7", "m7b5", "5TH", "OFF"; on a CHORD lane "CHORD"
+int nextStepChord(const Project& pj, const Ground& g, int lane, const LaneNote& at, int chord, int dir);   // the next one up or down that sounds different, or `chord`
 
 // The levels a step plays at, in the ENERGY knob's words: "ALL", "PEAK", "LIFT UP", "TO GROUND", "GROUND-LIFT".
 template <int N>

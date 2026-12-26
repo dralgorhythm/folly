@@ -4,7 +4,6 @@
 #include "app/Finds.h"
 #include "app/Knock.h"
 
-#if DBOY_KNOCK || DBOY_FINDS
 #include "gfx/Canvas.h"
 #include "gfx/Moves.h"
 
@@ -33,13 +32,10 @@ struct KnockScene {
 };
 void drawKnock(Canvas& cv, const KnockScene& s);
 
-#if DBOY_KNOCK
 // A lamp that a scene has had in a far window all along, brighter by `lit` (app::Ui::farLamp): straight after the backdrop, so all that moves passes before it
 constexpr int kLampFull = 2;
 void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit);
-#endif
 
-#if DBOY_FINDS
 // The same shore as the way in to FINDS (gfx/pages/Finds.cpp): nobody knocks, and each thing found has lit its light
 struct ShoreScene {
     const Backdrop* cast = nullptr;
@@ -50,8 +46,6 @@ struct ShoreScene {
 };
 static_assert(app::kFinds == kShoreLights, "a light for each find");
 void drawShore(Canvas& cv, const ShoreScene& s);
-#endif
-#if DBOY_PORCH
 // The same evening from across the water (tools/art/porch.py): theirs is the porch we sit on now, and the far light is your lantern
 struct PorchScene {
     const Backdrop* cast = nullptr;
@@ -61,10 +55,8 @@ struct PorchScene {
     float words = 0.0f;
 };
 void drawPorch(Canvas& cv, const PorchScene& s);
-#endif
 const Backdrop* evening(const Backdrop* dusk, int step);   // the shore at that hour, 0..kEveningSteps; null: none on the card
 
 }  // namespace gfx
-#endif
 
 #endif

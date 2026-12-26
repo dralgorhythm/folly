@@ -68,16 +68,16 @@ a binary without its source, added terms such as "non-commercial only", and a mo
 
 ## (d) How much is still inherited
 
-Counted on 2026-12-22 at `791b0c5`: whether a line of today's file also stands somewhere in the import `0920a03` (lines of 12 characters or more without
+Counted on 2026-12-26 at `721e1dff1` by `tools/nemesis_share.py`: whether a line of today's file also stands somewhere in the import `0920a03` (lines of 12 characters or more without
 their spaces; no generated `Fonts.cpp`). Count again before a release (`docs/RELEASE.md`).
 
 | Area | Lines | From Nemesis |
 |---|---|---|
-| Firmware we ship (`firmware/src` + `firmware/dsp`) | 63,766 | 27% |
-| `firmware/dsp` (amp, compressor and reverb cores) | 6,552 | 97% |
-| `firmware/src` | 57,214 | 19% |
-| ...of which `codec/` 92%, `midi/` 83%, `audio/` 35%, `board/` 31%, `app/` and `gfx/` 14%, `engines/` 3%, `worlds/` 2% | | |
-| Website (`web/www`) | 1,653 | 43% |
+| Firmware we ship (`firmware/src` + `firmware/dsp`) | 83,740 | 16% |
+| `firmware/dsp` (amp, compressor and reverb cores) | 3,929 | 85% |
+| `firmware/src` | 79,811 | 13% |
+| ...of which `codec/` 90%, `midi/` 74%, `audio/` and `board/` 27%, `fx/` 11%, `app/` 10%, `gfx/` 6%, `engines/` 3%, `worlds/` 2% | | |
+| Website (`web/www`) | 2,131 | 28% |
 
 So "a modified version of Nemesis" and "based on Nemesis" stay the true credit, and so does "much of what is under them is not [new]" on the credits page.
 

@@ -1,4 +1,5 @@
 #include "app/Harmony.h"
+#include "app/PlayKeys.h"
 
 #include <string.h>
 
@@ -202,6 +203,11 @@ void Harmony::tap(core::Tick t, const core::Landing& l) {
     }
     publish();
     probe(ProbeKind::Landing, t, (int)l.kind, l.a, l.v & 0xff);
+}
+
+DBOY_COLD int PlayKeys::tonic(const LaneHead& h, uint8_t role, int key, int scale) {
+    const Follow f = Harmony::followOf(h, role);
+    return laneTonic(h.root, key) + (f == Follow::Free ? 0 : 12 * floorDiv(h.base, f == Follow::Chord ? kTriad : scaleSteps(scale)));
 }
 
 // Stopped, HARMONY writes a chord and the lanes play it: the chord a lane key's note sounds in (sounding()), until PLAY deals the progression's.

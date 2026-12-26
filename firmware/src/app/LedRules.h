@@ -40,7 +40,6 @@
 
 #include "app/Cards.h"   // kTableSlots
 #include "app/Model.h"   // Ground
-#include "app/Staged.h"
 #include "app/UiFrameState.h"   // WaitingView
 #include "core/Capacity.h"
 
@@ -91,10 +90,8 @@ struct LedView {
     uint16_t solo = 0;                       // the lanes a solo leaves, 0: no solo
     // the hand
     bool hand = false;                       // DECK's key held
-#if DBOY_FINDS
     bool findsFace = false;                  // FINDS is on screen
     uint16_t finds = 0;                      // ... and which of its things have been found
-#endif
     bool tableFace = false;                  // DECK's HAND is on screen
     bool world = false;                      // a World has the lane keys (Ui::handsOn)
     uint16_t worldKeys = 0;                  // ... and its lights

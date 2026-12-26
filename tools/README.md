@@ -24,6 +24,6 @@ The first lines of every other tool say what it does and how to call it. By name
 | `board_script.py`, `board_bench.py`, `board_profile.py` | a real board with a debug probe: `docs/BOARD_TESTING.md` |
 | `staged_build.sh`, `boot_check.py` | what waits behind an option that is off; the image started in an emulated core |
 | `prs.py` | one preset file: show, check, make |
-| `cathode_*`, `prism_translate.cpp`, `factory_prism.py` | how the retired engine's sounds became PRISM's. Done once |
+| `cathode_*`, `prism_translate.cpp`, `OldSynth.*`, `factory_prism.py` | how the retired engine's sounds became PRISM's. Done once |
 | `long_play.sh` | random play under the sanitizers |
-| `make_*`, `pack_image.py`, `squeeze.cpp`, `release_check.py`, `zip_same.sh` | a release: `docs/RELEASE.md` |
+| `make_*`, `pack_image.py`, `squeeze.cpp`, `release_check.py`, `nemesis_share.py`, `zip_same.sh` | a release: `docs/RELEASE.md` |

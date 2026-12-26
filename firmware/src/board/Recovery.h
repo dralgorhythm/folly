@@ -5,12 +5,6 @@
 #include <stdint.h>
 
 // CMake options: the two recoveries are on in every build of the firmware since K9, the drill in test builds only
-#ifndef DBOY_I2C_RECOVERY
-#define DBOY_I2C_RECOVERY 0   // keys, LEDs and codec control: a stuck bus is freed and its chips set up again (#74)
-#endif
-#ifndef DBOY_I2S_RECOVERY
-#define DBOY_I2S_RECOVERY 0   // audio: a stopped or slipped I2S transfer is restarted (#73)
-#endif
 #ifndef DBOY_RECOVERY_DRILL
 #define DBOY_RECOVERY_DRILL 0   // test builds only: a board session can cause each of those faults on a timer (recoveryDrillArm)
 #endif

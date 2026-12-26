@@ -1,8 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 // The high lake of FINDS: snow and still water under the mountains, the last of the sun on their tops. Painted by tools/art/finds_lake.py
 namespace gfx::page {
 namespace {
@@ -143,4 +141,3 @@ void there(const Thing& a) {
 const FindScene kFindsLake = {core::unit::FindsLake, kLooks, kBackToFront, 0x1a2046, 0x2e3866, 84, 92, seen, gone, around, there, {{85, 105, 7}, {110, 108, 6}, {140, 104, 8}, {170, 110, 7}, {195, 106, 6}}};
 
 }  // namespace gfx::page
-#endif

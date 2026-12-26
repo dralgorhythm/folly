@@ -45,6 +45,13 @@ def read(path):
 VERSION = read("docs/VERSION.txt").strip()
 
 
+def split_head(text):
+    """A chapter file's `name: value` head and its numbered lines. The head may be empty: a release takes out the draft line, the only one manual.md has."""
+    top = re.match(r"((?:\w+: .*\n)*)---\n", text)
+    head, start = (top[1], top.end()) if top else ("", 0)
+    return dict(line.split(": ", 1) for line in head.splitlines()), list(enumerate(text[start:].splitlines(), text.count("\n", 0, start) + 1))
+
+
 class Words:
     """words.txt: `[section]` lines, then `NAME: what it is`. A line nobody asked for is an error: what it described is gone."""
 
@@ -405,10 +412,9 @@ class Manual:
         return "\n".join(out)
 
     def source(self, name):
-        """A file of web/manual: its `name: value` head, then its numbered lines."""
-        head, _, body = read(f"web/manual/{name}").partition("\n---\n")
+        """A file of web/manual, split."""
         self.file = f"web/manual/{name}"
-        return dict(line.split(": ", 1) for line in head.splitlines() if line), [(n, l) for n, l in enumerate(body.splitlines(), head.count("\n") + 3)]
+        return split_head(read(self.file))
 
     def symbols(self):
         used = sorted({k["panel"] for k in self.facts["keys"] if len(k["panel"]) > 1})
@@ -532,6 +538,7 @@ def self_test():
             caught += str(e).startswith("self-test:1: ")
     good = m.blocks([(1, "{{key:PROJECTS}} and {{knob:HOME/TEMPO}} in {{ref:here}}")])
     ok = caught == len(bad) and all(w in good for w in ("top <b>PROJECTS", ">TEMPO<", 'href="#here"')) and Words("[a]\nX: y").unused() == ["[a] X"]
+    ok = ok and split_head("draft: x\n---\n# A\n") == ({"draft": "x"}, [(3, "# A")]) and split_head("---\n# A\n") == ({}, [(2, "# A")]) and split_head("# A\n---\n") == ({}, [(1, "# A"), (2, "---")])
     print(f"make_manual_page self-test: {caught} of {len(bad)} wrong names reported" + ("" if ok else ": FAILED"))
     return 0 if ok else 1
 

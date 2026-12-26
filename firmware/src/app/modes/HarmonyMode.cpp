@@ -256,6 +256,7 @@ bool HarmonyMode::apply(const Bind& bd, int d) {
     if (to == at.v) return true;
     setStop(g.prog, s, bd.id, bd.id == Bass && to == at.hi ? kBassHold : to);
     hear_ = bd.id != Turnaround && bd.id != Bars && bd.id != Push;
+    edit_ = true;
     p_.dirty();
     return true;
 }
@@ -291,6 +292,7 @@ int HarmonyMode::writeSlot(int degree, bool borrow) {
     pg.slots[at].degree = (uint8_t)clampi(degree, lim::kChordDegree.lo, lim::kChordDegree.hi);
     pg.slots[at].flags = (uint8_t)(borrow ? pg.slots[at].flags | kSlotBorrow : pg.slots[at].flags & ~kSlotBorrow);
     to(at + 1);   // (after the last boat: the NEXT berth)
+    edit_ = true;
     return at;
 }
 
@@ -303,6 +305,7 @@ bool HarmonyMode::key(Key k) {
     if (face_ != HARMONY) return false;
     Progression& pg = p_.pattern().prog;
     const int len = progLength(pg), at = cursor(), s = slot();
+    edit_ = edit_ || k == Key::Up || k == Key::Down || k == Key::Ok;
     switch (k) {
         case Key::Left: case Key::Right: {   // a walk along the jetty; off its ends, and with SHIFT, INFO's other faces
             const int next = at + (k == Key::Right ? 1 : -1);

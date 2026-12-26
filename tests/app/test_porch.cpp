@@ -1,4 +1,4 @@
-// What the shore shows once everything is found (Ui::lastEvening, gfx::drawPorch; it takes DBOY_KNOCK and DBOY_FINDS): it comes by itself after the last find
+// What the shore shows once everything is found (Ui::lastEvening, gfx::drawPorch): it comes by itself after the last find
 // is told, once; from then on it is PLACE's last stop.
 // Run: ctest --test-dir tests/build -R porch
 

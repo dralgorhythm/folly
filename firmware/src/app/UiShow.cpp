@@ -31,6 +31,7 @@ bool Ui::startShow() {
     show_.throws = throws_;
     show_.cards = tp_.cards;
     card_.draft() = pj_;
+    songs_.aside(true);
     throwsOver();
     recLatched_ = false;
     ps.held.off();
@@ -108,6 +109,7 @@ void Ui::endShow() {
     seenCardRefusals_ = tp_.cardRefusals;
     songKitSeen_ = tp_.songKit.moved;
     voided_ = tp_.temp.voided;
+    songs_.aside(false);
     engine_.wavesChanged();
     say(Toast::ShowOver, pj_.name);
     dirty();

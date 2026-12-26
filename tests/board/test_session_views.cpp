@@ -268,12 +268,15 @@ int main() {
             check(p.engines.count(core::unit::Sampler) == 1 && p.place == Place::File && p.playing, p.name + ": and a sample, on SOUNDS, over the song");
         }
     }
-    {   // FILL held through each part, the last step of the bar locked on every lane, and a SCALE in the second
+    {   // FILL held through each part, the last step of the bar locked on every lane, a SCALE from the second on, and lanes that follow in the last
         Rig r;
         makeStressProject(*r.pj);
         const int locks = r.pj->grounds[0].nLocks;
         for (const PartSeen& p : playParts(r, board::PartTour::Fills)) check(p.lanesOn == kLanes && !r.tp.fill, p.name + ": every lane on, FILL let go at the end");
         check(r.pj->grounds[0].nLocks > locks && r.pj->scale == kScaleMinor, std::to_string(r.pj->grounds[0].nLocks - locks) + " more locks");
+        int away = 0;   // lanes that follow the chord, with notes written under another
+        for (int l = 0; l < kLanes; ++l) away += r.pj->grounds[0].lanes[l].pitch == (uint8_t)Follow::Chord && laneHasNotes(r.pj->grounds[0], l);
+        check(away == kLanes, "and in the last part " + std::to_string(away) + " lanes follow the chord");
     }
     {
         Rig r;

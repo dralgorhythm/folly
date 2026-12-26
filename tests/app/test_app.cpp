@@ -39,7 +39,6 @@
 #include "engines/Drum.h"
 #include "engines/Fm.h"
 #include "engines/Prism.h"
-#include "app/OldSynth.h"
 #include "app/ProjectFile.h"
 #include "app/Looper.h"
 #include "app/SampleCache.h"
@@ -5715,8 +5714,8 @@ static void testMidiExport() {
     delete pj; delete work; delete lib;
 }
 
-// A project from before CATHODE was removed (N-C5 #368): its CATHODE lanes come back as PRISM's nearest sound and the load says so; what is the
-// lane's or the project's own (mix, MIDI, voices, COLOUR locks, the CLOCK such a file kept on its first sound) stays.
+// A project from before CATHODE was removed (N-C5 #368): that engine is gone and so is its translation, so its CATHODE lanes load as a lane of any
+// engine this build lacks does, with every value and lock as the file has them. What is the project's own (the CLOCK such a file kept on its first sound) stays.
 static void testCathodeProject() {
     Rig r;
     makeDefaultProject(*r.pj);
@@ -5726,9 +5725,6 @@ static void testCathodeProject() {
         s.engine = core::unit::Cathode;
         app::defaultSynthPages(audio::sounds::synthPages(*r.pj, lane));
         s.params[PG_FLT1 * kParamsPerPage + 1] = 64;                 // CUTOFF
-        s.params[PG_AMP * kParamsPerPage + 6] = lane ? 64 : 96;      // PAN: the middle, half right
-        s.movers[0] = moverOn(moverWorld(0, 1), 0, 400, MFOL_PER_HIT);          // (it had none to answer: it must not wake up now)
-        s.preset = 42;
         s.voices = 3;
         s.midiCh = 9;
         s.colour[engines::colour::PAN] = -300;
@@ -5740,46 +5736,14 @@ static void testCathodeProject() {
     r.memory();
     r.shiftKey(Key::Ok);
     r.key(Key::Ok);
-    ok(has(r.toast(), "2 OLD SOUNDS CONVERTED"), "loading a project with CATHODE lanes says they were converted: " + r.toast());
-    namespace pr = engines::prism;
+    ok(has(r.toast(), "LOADED") && !has(r.toast(), "CONVERTED"), "a project with CATHODE lanes loads as any other: " + r.toast());
     for (int lane : {0, 2}) {
         const Sound& s = r.pj->sounds[lane];
-        ok(s.engine == core::unit::Prism && s.params[pr::ATK_CURVE] == 1 && s.params[pr::GATE] == 1 && s.params[pr::CUTOFF] > 0, "a CATHODE lane is PRISM's nearest");
-        ok(s.voices == 3 && s.midiCh == 9 && s.movers[0].depth == 0, "with its own voices and MIDI channel, and nothing moving it that did not before");
-        ok(s.colour[engines::colour::PAN] == (lane ? -300 : 207), "PAN is the mix's and the old sound's own: " + std::to_string(s.colour[engines::colour::PAN]));
+        ok(s.engine == core::unit::Cathode && s.params[PG_FLT1 * kParamsPerPage + 1] == 64, "a CATHODE lane stays that engine's, with its values");
+        ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "and its own voices, MIDI channel and place");
     }
-    ok(oldSoundsConverted() == 2 && oldLocksLost() == 0, "two were converted, with room for every lock");
-    ok(lockValue(g, stepPos(0, 3), 25, -1) == -1 && lockValue(g, stepPos(0, 3), pr::CUTOFF, -1) > r.pj->sounds[0].params[pr::CUTOFF], "a CUTOFF lock is one on PRISM's, and opens it");
-    ok(lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "the lane's COLOUR locks and the other lanes' stay");
+    ok(lockValue(g, stepPos(0, 3), 25, -1) == 100 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "every lock stays");
     ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
-    r.memory();
-    r.shiftKey(Key::Ok);
-    r.key(Key::Ok);
-    ok(!has(r.toast(), "CONVERTED") && r.pj->clock == 1 && oldSoundsConverted() == 0, "saved again, it loads as any other: " + r.toast());
-    // A step whose old locks need more of PRISM's than it holds: the message counts the ones left out
-    r.pj->sounds[0].engine = core::unit::Cathode;
-    memset(r.pj->sounds[0].params, 0, sizeof r.pj->sounds[0].params);
-    app::defaultSynthPages(audio::sounds::synthPages(*r.pj, 0));
-    const int crowded = stepPos(0, 5);
-    int16_t old[old_synth::kValues], v[pr::kParams], was[pr::kParams];
-    memcpy(old, r.pj->sounds[0].params, sizeof old);
-    old_synth::toPrism(old, was);
-    int put = 0;
-    for (const int key : {PG_OSC1 * 8 + 3, PG_OSC2 * 8 + 0, PG_OSC2 * 8 + 6, PG_SUB * 8 + 0, PG_SUB * 8 + 2, PG_FLT1 * 8 + 1, PG_FLT1 * 8 + 5, PG_AMP * 8 + 1}) {   // octave, OSC 2, sub, noise, filter, decay
-        const ParamDef& d = pageDef(key / kParamsPerPage).p[key % kParamsPerPage];
-        old[key] = (int16_t)(old[key] - d.min > d.max - old[key] ? d.min : d.max);
-        put += setLock(g, crowded, (uint8_t)key, old[key]);
-    }
-    old_synth::toPrism(old, v);
-    r.memory();
-    r.shiftKey(Key::Ok);
-    r.key(Key::Ok);
-    int first = 0, need = 0, kept = 0;
-    for (int k = 0; k < pr::kParams; ++k) need += v[k] != was[k] && !pr::needs(v, k);
-    const int n = findLocks(g, crowded, &first);
-    for (int k = first; k < first + n; ++k) kept += g.locks[k].key < kLockColour;
-    ok(put == cap::kLocksPerStep && n == cap::kLocksPerStep && need > kept && oldLocksLost() == need - kept, "the locks a full step has no room for are counted: " + std::to_string(oldLocksLost()) + ", it needs " + std::to_string(need) + " and kept " + std::to_string(kept));
-    ok(has(r.toast(), ("LOADED, " + std::to_string(oldLocksLost()) + " LOCKS LOST").c_str()), "and the load says so: " + r.toast());
 }
 
 // PROJECT's third view: only STOP while a song goes to files
@@ -5798,7 +5762,49 @@ static void testGlobalAndMod() {
     r.pj->clock = 1;
     r.key(Key::Play);
     ok(has(r.toast(), "WAITING FOR MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
-    r.key(Key::Stop);
+    {   // ... and goes on saying it for as long as nothing comes
+        const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
+        r.sv.now += 60000;
+        ok(waits() == "MIDI" && r.toast().empty(), "a minute later the transport still says what it waits for: " + waits());
+        for (int s = 0; s < 8; ++s) {   // steps at the slowest tempo there is
+            r.tp.gstep = s; r.tp.shownStep = (int16_t)s;
+            ok(waits().empty(), "the clock came: it plays");
+            r.sv.now += 375;
+        }
+        ok(waits().empty(), "nor between two of the slowest steps");
+        r.sv.now += 2000;
+        ok(waits() == "MIDI", "the clock stands still: it waits again");
+        r.tp.gstep = 8; r.tp.shownStep = 8;
+        ok(waits().empty(), "and plays on");
+        r.sv.now += 2000;
+        ok(waits() == "MIDI", "it stands still once more");
+        r.tp.gstep = 0; r.tp.playGen = r.tp.playGen + 1;   // (Instrument::fromTheTop: a new run, the same step shown)
+        ok(waits().empty(), "and begins again on the step it stopped on");
+        r.key(Key::Stop);
+        ok(waits().empty(), "stopped, it waits for nobody");
+    }
+    {   // a song loaded while stopped brings its own CLOCK, and says so when it is another
+        Rig u;
+        const auto told = [&] { u.sv.now += 1200; u.ui->tick(); return u.toast(); };
+        const auto loads = [&](int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; u.ui->midiControl(c); };
+        std::unique_ptr<Project> a(new Project), b(new Project);
+        makeNewProject(*a); makeNewProject(*b);
+        a->clock = 2;
+        u.sv.saveSlot(0, *a); u.sv.saveSlot(1, *b);
+        loads(0);
+        ok(u.pj->clock == 2 && has(u.toast(), "LOADED"), "the load first: " + u.toast());
+        ok(has(told(), "CLOCK IS NOW SYNC"), "then the clock: " + u.toast());
+        loads(1);
+        ok(has(told(), "CLOCK IS NOW INT"), "back to its own: " + u.toast());
+        u.key(Key::SongK);
+        ok(u.pj->clock == 2 && has(u.toast(), "UNDONE") && has(told(), "CLOCK IS NOW SYNC"), "UNDO of a load says it too: " + u.toast());
+        u.shiftKey(Key::SongK);
+        ok(u.pj->clock == 0 && has(told(), "CLOCK IS NOW INT"), "and REDO: " + u.toast());
+        loads(0); told();
+        u.pj->clock = 0;
+        loads(1);
+        ok(!has(told(), "CLOCK"), "the same clock is no news: " + u.toast());
+    }
     {   // the screen shows the clock's tempo; the song keeps its own (audit 1222, performance 2)
         const int own = r.pj->bpm;
         const auto shown = [&] { UiFrameState f; r.ui->settle(); r.ui->frame(f); return (int)f.tp.bpm; };
@@ -6942,6 +6948,25 @@ static void testPitchLens() {
         constexpr int kTagPad = 12, kTagGap = 10;   // (gfx/Screen.cpp)
         ok(gfx::Canvas::measure(gfx::page::F::kDisplay600_16, "PITCH", gfx::page::kLs04) + kTagGap + gfx::Canvas::measure(gfx::page::F::kDisplay600_16, a.tag, gfx::page::kLs04) <= gfx::page::kCapW - 2 * kTagPad,
            std::string("... and ") + a.tag + " fits beside PITCH");
+    }
+    {   // IN KEY with SCALE off has no scale to fit a note to, so it plays as OWN NOTES does: the knob says so and is dimmed, and an AUTO that comes to it says OWN
+        const uint8_t scaleWas = pj.scale;
+        const auto tagOf = [&] { return std::string(r.cell(0).tag.c_str()); };
+        pj.scale = 0;
+        ok(r.val(0) == "AUTO" && tagOf() == "OWN" && !r.cell(0).idle, "AUTO that comes to IN KEY, SCALE off, says OWN: " + tagOf());
+        h.pitch = (uint8_t)Follow::InKey;
+        ok(r.val(0) == "IN KEY, SCALE OFF" && r.cell(0).idle, "IN KEY, SCALE off, says so and is dimmed: " + r.val(0));
+        ok(sounds(0) == 64, "... and plays the note as written (" + std::to_string(sounds(0)) + ")");
+        // (gfx/Screen.cpp drawCell: a value wider than the capsule less 14 goes to the narrower face, cut at the capsule less 10)
+        ok(gfx::Canvas::measure(gfx::page::F::kDisplay600_16, "IN KEY, SCALE OFF", 0) <= gfx::page::kCapW - 10, "... and the words fit the knob's value");
+        for (const Follow f : {Follow::Free, Follow::ToChord, Follow::Key, Follow::Chord}) {
+            h.pitch = (uint8_t)f;
+            ok(!r.cell(0).idle && r.val(0).find("SCALE") == std::string::npos, "SCALE off dims no other PITCH: " + r.val(0));
+        }
+        pj.scale = scaleWas;
+        h.pitch = (uint8_t)Follow::InKey;
+        ok(r.val(0) == "IN KEY" && !r.cell(0).idle, "IN KEY with a scale is plain: " + r.val(0));
+        h.pitch = (uint8_t)Follow::Auto;
     }
     r.turn(0, -2);
     ok(h.pitch == (uint8_t)Follow::Key && !memcmp(g.steps, was.steps, sizeof g.steps) && notch(0) == 2, "turned back to FOLLOWS KEY, the lane is as it was");

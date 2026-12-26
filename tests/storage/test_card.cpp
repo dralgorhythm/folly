@@ -2381,15 +2381,15 @@ static void testSessionLog() {
     constexpr int kHung = 4;   // this run never finishes: the power goes, and the next start skips it
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K18");
+    putText("NEMRUN.TXT", "K19");
     std::string want;
     int index = 0, count = 0, starts = 0;
     bool done = false;
-    while (starts < 20) {   // (more starts than runs: a session that never ends is a failure below)
+    while (starts < 30) {   // (more starts than runs: a session that never ends is a failure below)
         CHECK(boot());
         const board::SessionRun* run = board::sessionBegin(index, count, done);
         ++starts;
-        if (index == kHung + 1) want += "\r\n=== K18 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
+        if (index == kHung + 1) want += "\r\n=== K19 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
         CHECK(board::sessionActive());
         const std::string mid = "status " + std::to_string(starts) + "\r\n", block = "block " + std::to_string(index) + "\r\n";
         CHECK(board::writeDiag(mid.data(), mid.size()));
@@ -2401,7 +2401,7 @@ static void testSessionLog() {
         try { board::sessionFinish(index, block.data(), block.size()); } catch (const Restart&) { restarted = true; }
         CHECK(restarted);
     }
-    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K18 DONE, and keeps the log
+    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K19 DONE, and keeps the log
     CHECK(diagText() == want);
     // without a session the ordinary diagnostics replace the file, and never make one
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -2463,9 +2463,9 @@ static void testHandsHaveTheirOwnFolder() {
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
     CHECK(homeAt("K19 next=16") == "MY FOLLY/");
-    CHECK(homeAt("K18 next=5") == "MY FOLLY/");
+    CHECK(homeAt("K19 next=0") == "MY FOLLY/");
     CHECK(homeAt("K19 next=17") == std::string(board::kHandsHome) + "/");
-    CHECK(homeAt("K18 next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
+    CHECK(homeAt("K19B next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
@@ -3440,7 +3440,7 @@ void testCard() {
     testSessionNextBuild();
     testSessionLeavesARelease({"K19", "K19B", "PLAY"});
     testSessionLeavesARelease({"K19", "PLAY"});   // a build left off the card
-    testSessionLeavesARelease({"K18", "PLAY"});
+    testSessionLeavesARelease({"K19B", "PLAY"});
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
     testWriteErrors();

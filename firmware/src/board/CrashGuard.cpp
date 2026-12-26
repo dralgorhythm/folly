@@ -26,7 +26,6 @@ extern "C" void crashSilence(void) {
     __DSB();
 }
 
-#if DBOY_CRASH_GUARD
 
 extern "C" {
 extern uint32_t _estack;   // (the linker script)
@@ -188,22 +187,6 @@ __attribute__((naked)) void SysTick_Handler(void) {
 
 }  // extern "C"
 
-#else
-
-namespace board {
-CrashRecord crashBegin() { return {}; }
-void crashService() {}
-void crashDrillArm(bool) {}
-bool crashDrilling() { return false; }
-}  // namespace board
-
-extern "C" __attribute__((used)) void crashFault(const uint32_t*) {   // the board stops where it is, as it always did, but not with a buzz
-    crashSilence();
-    while (true) {
-    }
-}
-
-#endif  // DBOY_CRASH_GUARD
 
 extern "C" {
 

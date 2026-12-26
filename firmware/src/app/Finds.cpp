@@ -1,6 +1,5 @@
 #include "app/Finds.h"
 
-#if DBOY_FINDS
 #include "app/FxSettings.h"
 #include "app/Harmony.h"
 #include "app/Transport.h"
@@ -326,4 +325,3 @@ void Finds::parse(const char* t) {
 }
 
 }  // namespace app
-#endif

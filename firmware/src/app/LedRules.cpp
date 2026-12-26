@@ -1,7 +1,6 @@
 #include "app/LedRules.h"
 
 #include "app/Energy.h"
-#include "app/Staged.h"
 #include "app/Ui.h"
 
 namespace app {
@@ -47,14 +46,12 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.hand = ui.handHeld();
     v.tableFace = ui.onTable();
     v.chordFace = ui.onChords();
-#if DBOY_FINDS
     v.findsFace = ui.onFinds() && !ui.knocking();   // (there they are the lanes)
     const int first = firstOf(kFindRows[ui.findsPage().picked()].place);
     if (v.findsFace && ui.findsPage().onShore())
         for (int k = 0; k < (int)FindPlace::Count; ++k) v.finds |= (uint16_t)((ui.finds().foundIn((FindPlace)k) > 0) << k);   // a place where something is
     else
         for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
-#endif
     v.world = ui.handLights(v.worldKeys);
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
@@ -179,10 +176,8 @@ static bool asksChord(const LedView& v) { return v.harmony; }
 static bool asksGrounds(const LedView& v) { return v.deck; }
 static bool asksTable(const LedView& v) { return v.tableFace; }
 static bool asksChordFace(const LedView& v) { return v.chordFace; }
-#if DBOY_FINDS
 static bool asksFinds(const LedView& v) { return v.findsFace; }
 static uint16_t findKeys(const LedView& v) { return v.finds; }
-#endif
 static bool asksWorld(const LedView& v) { return v.world; }
 static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
 static bool asksPick(const LedView& v) { return v.pickLane; }
@@ -208,9 +203,7 @@ static const LedRow kLedRows[] = {
     {"WHICH GROUNDS", asksGrounds, groundKeys},
     {"WHICH CARDS", asksTable, handKeys},
     {"WHICH CHORD", asksChordFace, chordKeys},
-#if DBOY_FINDS
     {"WHICH ARE FOUND", asksFinds, findKeys},
-#endif
     {"WHAT THE WORLD SAYS", asksWorld, worldKeys},
     {"WHICH LANE", asksPick, laneLights},
     {"WHICH NOTE", asksNotes, noteKeys},

@@ -99,14 +99,6 @@ inline int inKey(int y, int hs, int now, int base) {
     if (scaleSteps(hs) == scaleSteps(now)) return degreeNote(0, now, d) + above;
     return pulled(degreeNote(0, hs, d) + above, now);
 }
-// ... and back: the note that inKey gives `q` for (the caller checks it does: two notes may land on one)
-inline int fromKey(int q, int hs, int now, int base) {
-    int above;
-    if (scaleSteps(hs) == scaleSteps(now)) { const int d = degreeOf(q, now, above) - base; return degreeNote(0, hs, d) + above; }
-    const int d = degreeOf(q, hs, above) - base;
-    return degreeNote(0, hs, d) + above;
-}
-
 // The chord sounding now, as the lens reads it (Harmony's HeardChord, or a page's): semitones above the key note
 struct Chord {
     int root, bass;
@@ -213,12 +205,17 @@ struct Lane {
     bool bass;         // its sound's role is the bass
 };
 
-// The lane's resting position, which a step no hand wrote plays: the degree BASE names of the scale now, or that tone of the chord now (a bass:
-// its BASS note). Where the lane's notes were written is no part of it, so a lane that has none yet rests in the right place too.
+// The lane's resting position, which a step no hand wrote plays: where a note written on position 0 plays. On FOLLOWS KEY that is BASE's degree
+// read as the lane's written notes are (inKey from its home scale), so a rhythm's untouched hit and a step a hand turned on beside it stay one
+// note when SCALE goes to a scale of another size; a lane with no home scale (it holds no note yet, or its notes were written with SCALE OFF,
+// where the two can still part) counts BASE in the scale now. On FOLLOWS CHORD: that tone of the chord now (a bass: its BASS note).
 // (Written out, not doJob with an empty job, and never inlined: either way the compiler takes plays or doJob out of line, and every
 // chord-following note pays the calls: seq.step.fill.chord.)
 __attribute__((noinline)) inline int rests(const Lane& l, const Chord* c) {
-    if (l.lens == Follow::Key) return degreeNote(0, l.scale, l.base);
+    if (l.lens == Follow::Key) {
+        const int hs = homeScale(l.home);
+        return hs ? inKey(0, hs, l.scale, l.base) : degreeNote(0, l.scale, l.base);
+    }
     if (!c) return 0;
     return l.bass && c->bass != c->root && mod(l.base, c->tri) == 0 ? c->bass + 12 * floorDiv(l.base, c->tri) : c->root + chordTone(c->iv, c->tri, l.base);   // count-ok: an octave
 }
@@ -233,6 +230,12 @@ __attribute__((always_inline)) inline int plays(int note, uint8_t marks, const L
     return c ? withChord(y, marks, hs, l.scale, l.base, *c, l.bass) : y;
 }
 
+// A note as it is stored
+struct Spelt {
+    int8_t note;
+    uint8_t marks;   // the tag and kept (never the on bit)
+};
+
 // The pitch a stored note plays through any lens: a MIDI note. A sampler lane: semitones over the sample's own pitch, and over its tonic when it
 // follows (a sampler lane is never IN KEY or TO CHORD: app/Spelling.h lensOf). `c` may be null where no chord is read.
 inline int pitch(int note, uint8_t marks, const Lane& l, int root, int key, bool sampler, const Chord* c) {
@@ -245,6 +248,10 @@ inline int pitch(int note, uint8_t marks, const Lane& l, int root, int key, bool
     }
 }
 
+// ... on a synth lane, in one copy: for whoever is not the step player (a page, a hand's note, spell). A sampler's note is this one less its root,
+// or less its tonic where it follows (the same sum, said once by the caller).
+__attribute__((noinline)) inline int pitchOf(Spelt sp, const Lane& l, int root, int key, const Chord* c) { return pitch(sp.note, sp.marks, l, root, key, false, c); }
+
 // A chord step on a lane that follows the key: its root goes where its single note goes (plays' `q`: with the scale changed for one of another
 // size, to the nearest note), and the chord is stacked in the scale now on the degree at or below that, `above` semitones up with it.
 struct Stacked { int degree, above; };
@@ -254,33 +261,27 @@ inline Stacked stackedOn(int q, int scale) {
     return s;
 }
 
-// A note as it is stored
-struct Spelt {
-    int8_t note;
-    uint8_t marks;   // the tag and kept (never the on bit)
-};
 constexpr int8_t held8(int v) { return (int8_t)(v < -128 ? -128 : v > 127 ? 127 : v); }
 
 // The stored form of what was heard: pitch `p` (as pitch() gives one), over chord `c` (null: none is known). Played back through the same lens
-// it is p again. Where no note of the lane's can be that (a note outside the scale on IN KEY, a scale since changed, a note between two the lens
-// would part), or no chord is known to mark it with, it is stored kept.
-inline Spelt spell(int p, const Lane& l, int root, int key, bool sampler, const Chord* c) {
+// it is p again. Away from home, or by BASE or a bass note, the stored number is not the pitch: the same lens, with now and then changed about, gives
+// the note that has p's job there. Where no note of the lane's can be p (a note outside the scale on IN KEY, a scale since changed, a note between
+// two the lens would part), or no chord is known to mark it with, it is stored kept.
+__attribute__((noinline)) inline Spelt spell(int p, const Lane& l, int root, int key, bool sampler, const Chord* c) {
     const uint8_t tag = c ? c->tag : 0;
-    if (l.lens != Follow::Key && l.lens != Follow::Chord) {
-        const int note = p - (sampler ? 0 : root);
-        return {held8(note), (uint8_t)(tag && pitch(held8(note), tag, l, root, key, sampler, c) == p ? tag : tag | kKept)};
+    const bool follows = l.lens == Follow::Key || l.lens == Follow::Chord;
+    const int tonic = follows ? laneTonic(root, key) : root, over = follows ? homeOver(l.home) : 0, hs = homeScale(l.home);
+    if (sampler) p += tonic;   // (as a synth lane's, from here)
+    const int own = p - tonic - over;
+    int note = own;
+    for (int i = 0; tag && i < 2 && note == held8(note); ++i) {
+        if (pitchOf({(int8_t)note, tag}, l, root, key, c) == p) return {(int8_t)note, tag};
+        if (!follows) break;
+        if (l.lens == Follow::Key) { note = inKey(p - tonic, l.scale, hs, -l.base) - over; continue; }
+        const Source s = source(tag, hs);
+        note = withChord(p - tonic, tag, l.scale, hs, -l.base, {s.root, s.root, s.iv, s.tri, tag}, false) - over;
     }
-    const int over = homeOver(l.home), hs = homeScale(l.home), q = p - (sampler ? 0 : laneTonic(root, key));
-    int y = q;
-    if (plays(y - over, tag, l, c) != q) {
-        if (l.lens == Follow::Chord && c) {
-            const Source s = source(tag, hs);
-            y = doJob(jobOf(q, c->root, c->iv, c->tri, l.scale), -l.base, s.root, s.root, s.iv, s.tri, hs, false);
-        } else
-            y = fromKey(q, hs, l.scale, l.base);
-    }
-    if (!tag || y - over != held8(y - over) || plays(y - over, tag, l, c) != q) return {held8(q - over), (uint8_t)(tag | kKept)};
-    return {(int8_t)(y - over), tag};
+    return {held8(own), (uint8_t)(tag | kKept)};
 }
 
 // ---- positions. `grid`: what the lane counts in (Follow::Free semitones over ROOT, Key degrees of its scale, Chord tones of the note's chord).

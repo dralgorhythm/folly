@@ -1,8 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 // The beach of FINDS: the sampler's, on another evening, seen from the dunes. Painted by tools/art/finds_beach.py
 namespace gfx::page {
 namespace {
@@ -131,4 +129,3 @@ void there(const Thing& a) {
 const FindScene kFindsBeach = {core::unit::FindsBeach, kLooks, kBackToFront, 0x382848, 0x5c4450, 66, 87, seen, gone, around, there, {{24, 88, 7}, {140, 85, 8}, {160, 98, 9}, {215, 90, 7}, {88, 102, 7}}};
 
 }  // namespace gfx::page
-#endif
