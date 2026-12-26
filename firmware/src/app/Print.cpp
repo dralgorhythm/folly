@@ -160,14 +160,16 @@ int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bo
     for (int i = 0; i < out.len; ++i) {
         StepCore& s = out.steps[i];
         s = stepAt(g, lane, i);
-        const NotchBeside at = stepBeside(pj, g, lane, s);   // (a phrase's note is a position, as the lane counted it, and the semitone it was beside it)
+        int first = 0;
+        const int n = findLocks(g, stepPos(lane, i), &first);
+        bool single = !g.lanes[lane].arp.mode;   // (a chord or an arpeggio is the harmony at its position: no semitone beside it)
+        for (int k = first; k < first + n; ++k) single = single && !(g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value);
+        const NotchBeside at = stepBeside(pj, g, lane, s, single);   // (a phrase's note is a position, as the lane counted it, and the semitone it was beside it)
         setPhraseNotch(s, clampi(at.notch, lim::kNote.lo, lim::kNote.hi), at.above);
         const bool on = stepPlays(g, lane, i, false);
         setStepOn(s, on);
         if (!on) continue;
         ++hits;
-        int first = 0;
-        const int n = findLocks(g, stepPos(lane, i), &first);
         lost += n;
         for (int k = first; k < first + n; ++k) chords += g.locks[k].key == kLockStep + LS_CHORD && g.locks[k].value == 1;   // (what PRINT writes for a chord phrase)
     }

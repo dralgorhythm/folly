@@ -936,7 +936,6 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     StepRead st;
     const bool again = kPhrase && (chord == kAgain || chord == kAgainThere);
     const bool there = kPhrase && chord != kOwnStep && chord != kAgain;   // its note is a position (a phrase's step, a kept hit that was one), not a step's stored pitch
-    const int beside = there ? phraseAbove(sc) : 0;                       // ... and the semitone a Phrase's note is over or under it (app/Model.h)
     if (kPhrase) {
         st = StepRead{stepNote(sc), sc.vel, sc.gate, sc.prob, 0, 0, 0, 0};
         if (chord == kOwnStep) st = stepRead(*gr_, li, i, all, &nAll);
@@ -949,6 +948,9 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         SEQ_SPAN(read, nRead);   // K6: the step's fields and its locks (the lock pool search), inside step
         st = stepRead(*gr_, li, i, all, &nAll);
     }
+    // ... and the semitone a Phrase's note is over or under that position (app/Model.h): a single note's. A chord, or a chord lane's arpeggio,
+    // is the harmony at its position, and a semitone would move the whole of it off the chord.
+    const int beside = there && st.chord <= 0 && !(lane.arp.mode && gridOf(app::lensOf(lane, pj_.sounds[li].role, laneSampler(li))) == Follow::Chord) ? phraseAbove(sc) : 0;
     int ratchets = ratchet(again && i != kNoStep ? stepAt(*gr_, li, i) : sc);
     if ((tp_.cards.carded >> li & 1) && tp_.cards.repeat[li] > ratchets) ratchets = tp_.cards.repeat[li];   // a card chops the lane (Chop It Up)
     if (__builtin_expect(twice_ >> li & 1, 0) && ratchets < kTwice) ratchets = kTwice;

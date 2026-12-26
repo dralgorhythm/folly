@@ -56,10 +56,16 @@ the lens's, never a position's. The pages read a note through the same functions
 
 **A Phrase's note is a position and the semitone beside it.** A Phrase has no lane, so no ROOT, home or chord to store a pitch against: each step holds the
 position and, where the note was one semitone over or under it, that (`phraseNotch`, `phraseAbove` in `app/Model.h`; a Starter's "3#" and "4b" are the same
-form). The lane plays the position where it stands now and the semitone beside it, so a blue note moves with the key and a note under a chord tone moves with the
-chord. A lane kept as a Phrase, a Phrase printed to steps, what PRINT heard of one (the hit ring carries the semitone) and a melody read from a MIDI file all
-keep it. Two things still go to the nearest position: a note further than a semitone from every position on a lane that counts chord tones (a scale's passing
-note), and every note of a MIDI file read as a bass, arp or chord part, which holds chord tones alone.
+form). The lane plays the position where it stands now and the semitone beside it, so a blue note moves with the key and a leading note under a chord tone moves
+with the chord. A lane kept as a Phrase, a Phrase printed to steps, what PRINT heard of one (the hit ring carries the semitone) and a melody read from a MIDI
+file all keep it. The semitone is kept only where it stays right away from home:
+
+- It is a single note's. A chord, and a chord lane's arpeggio, is the harmony at its position, and takes none.
+- On a lane that counts chord tones only a note outside the lane's home scale has one. A note of the scale beside a chord tone (B over A minor) would leave
+  the scale under the next chord, so it goes to the chord tone at or under it, as does any note further than a semitone from every tone.
+- A MIDI melody keeps its semitones when it is in the song's key: three notes of four in the scale. A tune from another key is fitted to the scale whole, as
+  every file was, because the same folder serves every song. A file read as a bass, arp or chord part holds chord tones alone.
+- A Phrase has no home scale, so with SCALE turned to five notes its sharps stay where a lane's own steps would be pulled inside.
 
 **24 positions each way.** A step's position stays within 24 of the lane's resting note, the NOTE knob's range. An octave that would leave it does not happen, and with
 several steps held none of them moves: stopping at the limit would change the tune. For more, move the lane's ROOT. (A lens turn can leave a note past that range. It

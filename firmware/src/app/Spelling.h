@@ -59,17 +59,23 @@ inline int stepNotch(const Project& pj, const Ground& g, int lane, const StepCor
     const LaneHead& h = g.lanes[lane];
     return lens::notchOf(stepNote(s), stepMarks(s), gridOf(lensOf(pj, h, lane)), laneHome(h));
 }
-// ... and with the semitone it is over or under it: what a Phrase's step holds (app/Model.h setPhraseNotch). A note on a position, or further
-// than a semitone from every one (a scale's passing note on a lane that counts chord tones), has none, and its position is stepNotch's.
+// ... and with the semitone it is over or under it: what a Phrase's step holds (app/Model.h setPhraseNotch). A note on a position has none. On a
+// lane that counts chord tones only a note outside the lane's home scale has one, and only a `single` note (no chord, no arpeggio: those are the
+// harmony at their position): a scale's own passing note beside a chord tone would leave the scale under the next chord, so it goes to the tone
+// at or under it, as does a note further than a semitone from every tone. Those are stepNotch's.
 struct NotchBeside { int notch, above; };
-inline NotchBeside stepBeside(const Project& pj, const Ground& g, int lane, const StepCore& s) {
+inline NotchBeside stepBeside(const Project& pj, const Ground& g, int lane, const StepCore& s, bool single = true) {
     const LaneHead& h = g.lanes[lane];
     const Follow grid = gridOf(lensOf(pj, h, lane));
-    const uint8_t marks = stepMarks(s);
+    const uint8_t marks = stepMarks(s), home = laneHome(h);
     const int notch = stepNotch(pj, g, lane, s), note = stepNote(s);
     if (grid == Follow::Free || !lens::written(marks)) return {notch, 0};
+    if (grid == Follow::Chord) {
+        const int hs = lens::homeScale(home);
+        if (!single || scaleHas(hs ? hs : kScaleMajor, mod(note + lens::homeOver(home), 12))) return {notch, 0};   // (no home scale: MAJOR's, as its chords are)
+    }
     for (int n = notch; n <= notch + 1; ++n) {   // (stepNotch is the position at or under it: the one over it is the next)
-        const int d = note - lens::atNotch(n, grid, laneHome(h), marks).note;
+        const int d = note - lens::atNotch(n, grid, home, marks).note;
         if (d >= -1 && d <= 1) return {n, d};
     }
     return {notch, 0};
