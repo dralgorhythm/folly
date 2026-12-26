@@ -4,7 +4,8 @@
     tools/test_part.py BUILD_DIR gate|rest|sounds programs   the programs that part has to build
     tools/test_part.py BUILD_DIR gate|rest ctest             the ctest arguments that run its tests
 
-gate     every test but the rest's: a new test is here without being named. One of the rest's joins it when CHANGED, the paths a change touches, has its source
+gate     every test but the rest's: a new test is here without being named. One of the rest's joins it when CHANGED, the paths a change touches, has its source.
+         The rest's own files are compiled too, not linked or run: a field #1950 renamed broke one, and only main's run said so
 rest     the tests in REST and those that turn a staged option on (tests/CMakeLists.txt marks them, so an option that is switched on brings its tests to the gate), the programs no test runs (they still have to compile), and the measuring of every sound
 sounds   no test: what the measuring alone builds (check_all.sh --part measure)
 
@@ -45,6 +46,17 @@ def tests_of(build):
     return out
 
 
+def own_files(build, programs):
+    """The object files these programs have of their own, no firmware: with Ninja one can be asked for by name. Without it, none."""
+    at, out = os.path.join(build, "build.ninja"), {}
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for m in re.finditer(r"^build (\S*CMakeFiles/([^/]+)\.dir/\S+\.o): \S+ (\S+)", open(at).read() if os.path.exists(at) else "", re.M):
+        src = os.path.relpath(os.path.join(build, m[3]), root)
+        if m[2] in programs and not src.startswith(("firmware/", "tests/ref/", "tests/fx/NoAmp")):
+            out.setdefault(src, m[1])   # (one source in several programs: once is enough to see that it compiles)
+    return set(out.values())
+
+
 def rest_of(tests, staged):
     return {t for ts in REST.values() for t in ts} | {t for t, ps in tests.items() if ps & staged}
 
@@ -68,7 +80,7 @@ def main(argv):
     if gone:
         sys.exit(f"FAILED: tools/test_part.py names what the host build no longer has: {', '.join(gone)}")
     if what == "programs":
-        print(" ".join(sorted(used[part])))
+        print(" ".join(sorted(used[part] | (own_files(build, programs - used[part]) if part == "gate" else set()))))
     else:
         print(("-R" if part == "rest" else "-E") + f" ^({'|'.join(sorted(rest - also))})$")
 
