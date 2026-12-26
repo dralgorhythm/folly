@@ -212,16 +212,16 @@ static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
 static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int room) {
     const WaitingView& w = f.wait;
     if (!w.shows(f.tp.nextPat)) return;
-    struct Token { Str<12> t; uint32_t c; bool off; };
+    struct Token { Str<20> t; uint32_t c; bool off; };
     constexpr int kMax = 3 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4;   // (the song, the Ground, the chord, then the rest)
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     Token tk[kMax];
     int n = 0;
-    const auto add = [&](uint32_t c, bool off) -> Str<12>& { tk[n].c = c; tk[n].off = off; return tk[n++].t; };
+    const auto add = [&](uint32_t c, bool off) -> Str<20>& { tk[n].c = c; tk[n].off = off; return tk[n++].t; };
     if (w.song) {
-        Str<12>& t = add(kAmber, false);
+        Str<20>& t = add(kAmber, false);
         if (w.round) t.add("ROUND ").num(w.round);
-        else t.add("SONG");
+        else t.add(w.name && *w.name ? w.name : "SONG");
     }
     if (f.tp.nextPat >= 0) add(kAmber, false).ch('G').num(f.tp.nextPat + 1);
     if (w.chord >= 0) add(kAmber, false).add(kNumerals[w.chord]);
@@ -232,9 +232,10 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     }
     for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false).ch((char)('A' + s));
     const auto wide = [&](int i) { if (!tk[i].t.n) return 12; const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + 8; return m < 18 ? 18 : m; };
-    int all = 0;
-    for (int i = 0; i < n; ++i) all += wide(i) + kGap;
+    const auto sum = [&] { int all = 0; for (int i = 0; i < n; ++i) all += wide(i) + kGap; return all; };
     const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX;
+    if (w.song && w.name && sum() - kGap > in) { tk[0].t.clear(); tk[0].t.add("SONG"); }   // (its name only where there is room for it)
+    const int all = sum();
     const bool named = word + all - kGap <= in;
     constexpr int kCount = 24;   // "+12"
     int shown = n, used = all - kGap;
@@ -321,6 +322,7 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 // named for it (C1: EXCITE · FLT 1), the faces as dots (the arrows move them: design 11.2), then the ten lanes as marks with the selected one lit
 // (shape = source, lit = sounding, hollow = muted or left out by a solo). REC writing the lane keys' steps (L9) says REC in place of the name. Returns its ends.
 // What the place seat says, the first row that holds (hints-and-state; one table, so a page never argues with the footer):
+//   0 a message (drawToast)
 //   1 REC armed or waiting for PLAY          4 KNOBS, GROUNDS: what a held key makes of the knobs or keys
 //   2 a held key's job for the ten lane keys 5 LOCK: the step whose knobs these are
 //   3 HAND, CHORDS, MOD: a held layer        6 the place: whose · the key's page · its face (· what the keys are, when not lanes)
@@ -589,6 +591,8 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
 }
 
 // The toast: centred, 100 px above the bottom, over the frame the canvas holds, in place of the one that was there.
+// A message, on every page in the one place the eye already goes for words: the footer's place seat, over what it said. One longer than the seat runs on over
+// the lanes. Cream on every page: a page's own colour says whose it is, and a message is nobody's.
 void drawToast(Canvas& cv, const Ui& ui) {
     cv.backToUnder();
     const char* msg = ui.toast();
@@ -596,22 +600,10 @@ void drawToast(Canvas& cv, const Ui& ui) {
     Str<96> m;
     m.add(msg);
     upper(m);
-    const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs10), bw = w + 32;
-    int bx = 480 - bw / 2 > 4 ? 480 - bw / 2 : 4;
-    // 100 px above the bottom, except where that sits on what is being worked on: STEP and the sound pages put it under the top bar (their data starts lower
-    // or is a picture), PLAY on the half of the grid the selected lane is not in. By the evening
-    // water it is in the sky: you and Fern sit where it would be
-    const Mode md = ui.mode();
-    const bool cards = ui.handHeld() || ui.onTable();   // over the table: the cards and their numbers stay clear
-    const bool roof = md == Mode::Step;   // (over the house's rooms it would hide a lane)
-    if (roof) {   // over the two dormers the bar on show is not one of
-        constexpr int kLeft = 393, kRight = 753;   // their middles (gfx/pages/House.cpp)
-        bx = (ui.stepPage() / 2 < 2 ? kRight : kLeft) - bw / 2;   // count-ok: two halves a bar, two bars a side
-        bx = bx < 4 ? 4 : bx > kWidth - 4 - bw ? kWidth - 4 - bw : bx;
-    }
-    const int ty = cards || roof ? kCapTopY + kCapH - 1 : (md == Mode::Sound || (md == Mode::Play && ui.sel() >= 5) || ui.onKnock() || ui.onFinds()) ? 96 : 403;
-    cv.fill(bx, ty, bw < kWidth - 8 ? bw : kWidth - 8, 37, accent(ui), 255, 4);
-    cv.text(F::kDisplay600_16, bx + 16, ty + 8, m.c_str(), kDark, Align::Left, kLs10, kWidth - 8 - 32);
+    constexpr int kPad = 14, kWhole = kHeadW + cap::kLanes * 30 + 8;   // count-ok: a lane mark's pitch
+    const int w = Canvas::measure(F::kDisplay600_16, m.c_str(), kLs02) + 2 * kPad <= kHeadW ? kHeadW : kWhole;
+    cv.fill(kPillX, kPillY, w, kPillH, kCapInk, 255, kPillH / 2);
+    cv.text(F::kDisplay600_16, kPillX + kPad, kPillY + 5, m.c_str(), kDark, Align::Left, kLs02, w - 2 * kPad);
 }
 
 void drawScreen(Canvas& cv, const Ui& ui) {

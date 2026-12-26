@@ -254,12 +254,18 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
     ok(r.pj->phrases[3].id == 63 && r.isNew(), "and the phrases other Grounds play are in too");
 }
 
+// NEXT (the footer) has the song `name`, for the bar line or, `end`, for the end of the one that plays; and no message says it as well
+static bool comes(Rig& r, const char* name, bool end = false) {
+    const WaitingView w = r.ui->waiting();
+    return w.song && !w.round && w.name && !strcmp(w.name, name) && (w.bars > 0) == end && !has(r.toast(), name);
+}
+
 static void testOnTheBar() {
     for (int ground = 0; ground < 3; ground += 2) {   // count-ok: the first Ground playing, and another
         Rig r;
         r.play(ground); r.to(5);
         r.load(3);
-        ok(has(r.toast(), "NEW ONE AT BAR"), "the press says the song waits for the bar: " + r.toast());
+        ok(comes(r, "NEW ONE"), "the press says the song waits for the bar: " + r.toast());
         ok(r.ui->waiting().song && !r.ui->waiting().round && r.ui->waiting().atBar(), "NEXT has the song, for the bar line");
         ok(r.tp.playing && !strcmp(r.pj->name, "OLD ONE") && r.sv.songWaiting == r.other.get(), "what plays plays on, and the card is told which song waits");
         r.to(15); r.block();
@@ -289,7 +295,7 @@ static void testOnTheBar() {
             if (again) r.ui->keyUp(Key::Shift);
         };
         undo(false);
-        ok(r.tp.playing && has(r.toast(), "OLD ONE AT BAR") && r.isNew(), "UNDO asks nothing and stops nothing: the old song waits for the bar: " + r.toast());
+        ok(r.tp.playing && comes(r, "OLD ONE") && r.isNew(), "UNDO asks nothing and stops nothing: the old song waits for the bar: " + r.toast());
         r.to(48); r.block(); r.block();
         ok(has(r.toast(), "UNDONE: LOAD OF SLOT 4"), "on the bar line it says what went back: " + r.toast());
         r.to(70);
@@ -578,7 +584,7 @@ static void testLastSlot() {
             r.to(at);
             ok(r.tp.playRow == 1, "(the last slot plays)");
             r.load(3);
-            ok(has(r.toast(), at < 111 ? "NEW ONE AT SONG END" : "NEW ONE AT BAR"), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
+            ok(comes(r, "NEW ONE", at < 111), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
             ok(r.ui->waiting().song && r.ui->waiting().bars == (at < 111 ? (128 - at + 15) / 16 : 0), "chosen at step " + std::to_string(at) + " NEXT counts the bars to the song's end: " + std::to_string(r.ui->waiting().bars));
             r.to(150);
             ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying, "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
@@ -587,7 +593,7 @@ static void testLastSlot() {
         Rig r;
         rig(r, false);
         r.to(70); r.load(3); r.to(74); r.load(3);
-        ok(has(r.toast(), "NEW ONE AT BAR"), "chosen again it says it comes on the bar: " + r.toast());
+        ok(comes(r, "NEW ONE"), "chosen again it says it comes on the bar: " + r.toast());
         r.to(100);
         ok(r.all(64, 80, kOld) && r.all(80, 100, kNew) && r.isNew(), "and does");
     }
@@ -595,7 +601,7 @@ static void testLastSlot() {
         Rig r;
         rig(r, false);
         r.to(40); r.load(3);
-        ok(has(r.toast(), "NEW ONE AT BAR"), "before the last slot it is the bar line: " + r.toast());
+        ok(comes(r, "NEW ONE"), "before the last slot it is the bar line: " + r.toast());
         r.to(60);
         ok(r.all(0, 48, kOld) && r.all(48, 60, kNew), "as ever");
     }
@@ -726,7 +732,7 @@ static void testSecondThoughts() {
         Rig r;
         third(r);
         r.play(); r.to(5); r.load(4); r.to(9); r.load(3);
-        ok(has(r.toast(), "NEW ONE AT BAR"), "the second choice says it is the one that comes: " + r.toast());
+        ok(comes(r, "NEW ONE"), "the second choice says it is the one that comes: " + r.toast());
         r.to(40);
         ok(r.all(0, 16, kOld) && r.all(16, 40, kNew) && r.isNew() && r.ui->loadedSlot() == 3 && r.sv.songsLanded == 1, "and it comes, alone, on the first bar line");
         r.ui->keyDown(Key::SongK); r.ui->keyUp(Key::SongK);
@@ -1846,7 +1852,7 @@ static void testOtherCardLate(bool same) {
         Rig r;
         r.play(); r.to(3);
         r.load(3);
-        ok(has(r.toast(), "NEW ONE AT BAR"), "(it waits for the bar)" + how);
+        ok(comes(r, "NEW ONE"), "(it waits for the bar)" + how);
         r.sv.pulled = true;
         r.ui->cardNews(Toast::NoCard);
         r.to(6);

@@ -40,6 +40,9 @@
     X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
     X(RecOnNotes, "REC WRITES ON NOTES AND HOME: " GLYPH_STEP " GOES THERE")
 
+// What waits for the bar line or the end of a Ground is no toast: the footer's NEXT shows it (gfx/Screen.cpp drawNext). A press that only queues something
+// calls Panel::queued(), which takes an older message off.
+//
 // Every toast the panel says, in one table (design 11.2 rule 6 and 11.5, issue #418): a toast states what happened in at most four words
 // and 24 characters, and never teaches (how-to lives on the key map, design section 17); FOLLY_ERRORS below may. The static_asserts below are the length test, so
 // an entry over the limit does not build; tests/lint/toasts.sh fails a toast built anywhere else.
@@ -69,7 +72,6 @@
     X(WaitingSync, "WAITING FOR SYNC")                      \
     X(ClockNow, "CLOCK IS NOW @")                           \
     X(StayingOn, "STAYING ON GROUND #")                      \
-    X(PatternNext, "GROUND # AFTER #")                        \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
     X(ShowOver, "@ IS BACK")                               \
     X(EndOfSong, "END OF SONG")                             \
@@ -87,9 +89,6 @@
     X(GroundFrom, "GROUND # IS @")                              \
     X(PartOf, "G# IS G#'S @")                                \
     X(RoundDealt, "ROUND # DEALT")                          \
-    X(RoundNext, "ROUND # AT BAR")                           \
-    X(SongNext, "@ AT BAR")                                 \
-    X(SongAtEnd, "@ AT SONG END")                           \
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "ENERGY DRAINS TO BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
@@ -99,8 +98,6 @@
     X(SoloOff, "SOLO OFF")                                  \
     X(LaneStaysMuted, "LANE # STAYS MUTED")                 \
     X(LaneStaysOn, "LANE # STAYS ON")                       \
-    X(LaneMutesAtBar, "MUTE # AT BAR")                   \
-    X(LaneBackAtBar, "UNMUTE # AT BAR")                  \
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
     X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
@@ -167,11 +164,9 @@
     X(NameAtBar, "@ AT THE BAR")                            \
     X(NameOn, "@ ON")                                       \
     X(NameLiftsNow, "@ LIFTS NOW")                          \
-    X(NameLiftsAtBar, "@ LIFTS AT BAR")                     \
     X(NameWritten, "@ WRITTEN")                             \
     X(NameWrittenUnheard, "NO LANE PLAYS @")                \
     X(NameWrittenNow, "@ WRITTEN NOW")                      \
-    X(NameWrittenAtBar, "@ WRITTEN AT BAR")                 \
     X(Key, "KEY @")                                         \
     X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
@@ -193,9 +188,7 @@
     X(StepRemoved, "STEP # REMOVED")                        \
     FOLLY_HOUSE_TOASTS(X)                                   \
     X(Alone, "LANE # ALONE")                                \
-    X(AloneAtBar, "ONLY # AT BAR")                      \
     X(OthersBack, "OTHER LANES BACK")                       \
-    X(OthersAtBar, "OTHERS BACK AT BAR")                      \
     X(StepsKeep, "# STEPS HOLD @")                          \
     X(NoLaneDucks, "NO LANE HAS PUMP")                  \
     X(NoLaneSends, "NO LANE SENDS HERE")                    \

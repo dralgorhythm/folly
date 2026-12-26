@@ -447,7 +447,8 @@ void RowMode::dealRound() {
     cursor_ = 0;
     typed_ = -1;
     p_.dirty();
-    p_.say(plays ? Toast::RoundNext : Toast::RoundDealt, round_);
+    if (plays) p_.queued();
+    else p_.say(Toast::RoundDealt, round_);
 }
 
 // The last pass of the Ground on show, as the hit ring kept it, every lane of it: what is written is what was heard, so it plays the same each time.

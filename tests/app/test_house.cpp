@@ -81,7 +81,7 @@ void notes() {
         open(r, 9); shot(r, "n-strum-0");
         seen(r, "n-strum", "STRUM", [&] { for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_STRUM), 72); });
     }
-    {   // a message stands over the two dormers the bar on show is not one of
+    {   // a message is the footer's, and leaves the house alone
         Rig r;
         makeDemo(*r.pj);
         open(r, 6);
@@ -93,7 +93,7 @@ void notes() {
             const Shot is = shot(r, page == 2 ? "n-says-2" : "n-says-3");
             int left = 0, right = 0;
             for (int y = 60; y < 86; ++y) for (int x = 225; x < 925; ++x) (x < 560 ? left : right) += was[(size_t)y * gfx::kWidth + x] != is[(size_t)y * gfx::kWidth + x];
-            CHECK(r.ui->toast() && (page == 2 ? !left && right : left && !right), "on bar %d a message leaves the bar's side free (%d, %d)", page / 2 + 1, left, right);
+            CHECK(r.ui->toast() && !left && !right, "on bar %d a message leaves the dormers free (%d, %d)", page / 2 + 1, left, right);
         }
     }
     for (int mode = 1; mode < kArpModeCount; ++mode) {

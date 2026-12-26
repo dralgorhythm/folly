@@ -502,7 +502,7 @@ static void testRowFace() {
         r.key(Key::SongK);
         r.tp.playing = 1;
         r.shiftKey(Key::Add);
-        ok(song(*r.pj, *first) && has(r.toast(), "ROUND 7 AT BAR"), "while a Ground plays it is dealt for the bar line (test_round_live.cpp): " + r.toast());
+        ok(song(*r.pj, *first) && r.ui->waiting().round == 7, "while a Ground plays it is dealt for the bar line (test_round_live.cpp): " + r.toast());
         r.key(Key::SongK);
         ok(song(*r.pj, *was), "and UNDO before the line");
         r.tp.playing = 0;
@@ -516,7 +516,7 @@ static void testRowFace() {
     ok(r.tp.pat == 9 && r.tp.playRow == 1, "and the sequencer is on that slot's Ground");
     r.key(Key::Glob);
     {   // on every page the pill says the song is playing, and which slot: HOME's frame differs from the same frame with the song off
-        r.ui->tick();
+        r.sv.now += 2000; r.ui->tick();   // (once the message has gone: it stands there first)
         const std::vector<uint16_t> song = frameOf(r);
         r.tp.songPlaying = 0; r.ui->tick();
         const std::vector<uint16_t> loop = frameOf(r);
@@ -904,7 +904,7 @@ static void testHand() {
     r.run(400);
     ok(r.tp.cards.idAt(CardSlot::What) == m13, "and lands on it");
     r.tap(1);
-    ok(has(r.toast(), "LIFTS AT BAR") && r.tp.cards.idAt(CardSlot::What) == m13, "the key again lifts it at the bar: " + r.toast());
+    ok(r.ui->waiting().lifts && r.tp.cards.idAt(CardSlot::What) == m13, "the key again lifts it at the bar: " + r.toast());
     r.run(6000);
     ok(!r.tp.cards.idAt(CardSlot::What), "and it is lifted by the bar line");
     {   // L8: a lift names its card. Another card for the same place put down before the same bar: the one named goes, the new one stays
@@ -915,7 +915,7 @@ static void testHand() {
         ok(r.tp.cards.idAt(CardSlot::What) == m13, "the first card is down again");
         r.tap(4);
         r.tap(1);
-        ok(has(r.toast(), "LIFTS AT BAR"), "the first card's key promises its lift: " + r.toast());
+        ok(r.ui->waiting().lifts, "the first card's key promises its lift: " + r.toast());
         r.run(6000);
         r.ui->tick();
         ok(r.tp.cards.idAt(CardSlot::What) == m24 && !r.tp.cards.coveredAt(CardSlot::What), "at the bar the card that was named is gone, and the one just put down stays");
@@ -2359,7 +2359,7 @@ static void testHarmonyHeard() {
     r.key(Key::Play); r.run(40); r.rec.ons.clear();
     const uint32_t dropped = r.tp.live.dropped();
     r.tap(2); r.run(2);
-    ok(has(r.toast(), "III AT THE BAR") && r.tp.live.dropped() == dropped, "playing, a chord key lands on the bar as before: " + r.toast());
+    ok(r.ui->waiting().chord == 2 && r.tp.live.dropped() == dropped, "playing, a chord key lands on the bar as before: " + r.toast());
 }
 
 // HARMONY held (H04b): the lane keys are chords. Stopped they write the slot at the cursor; playing they land on the bar (SHIFT: now), with REC
@@ -2386,7 +2386,7 @@ static void testHarmonyHold() {
     r.run(200);
     ok(r.tp.chordDegree == 0, "playing: I sounds");
     r.ui->keyDown(Key::Info); r.tap(5); r.ui->keyUp(Key::Info);
-    ok(has(r.toast(), "AT THE BAR") && r.tp.chordDegree == 0, "a tapped VI waits for the bar line");
+    ok(r.ui->waiting().chord == 5 && r.tp.chordDegree == 0, "a tapped VI waits for the bar line");
     int blocks = 0;
     while (r.tp.chordDegree != 5 && blocks < 4000) { r.run(1); ++blocks; }
     ok(r.tp.chordDegree == 5 && pg.slots[0].degree == 0, "VI sounds from the bar line; the progression keeps its slot");
@@ -2433,7 +2433,7 @@ static void testChordKeyboard() {
     toBar(0);
     press({65, 69, 72});
     for (int b = 0; b < 100; ++b) { r.run(1); r.sv.now += 1; r.ui->chordKeys(down); }
-    ok(r.tp.chordDegree == 0 && has(r.toast(), "VI AT THE BAR"), "playing: F A C waits for the bar line: " + r.toast());
+    ok(r.tp.chordDegree == 0 && r.ui->waiting().chord == 5, "playing: F A C waits for the bar line: " + r.toast());
     toBar(1); ok(r.tp.chordDegree == 5, "VI from the bar");
     toBar(2); ok(r.tp.chordDegree == 5, "held: still VI a bar later");
     toBar(3); ok(r.tp.chordDegree == 5, "and another");
@@ -3500,7 +3500,7 @@ static void testFx() {
         ok(r.tp.pat == 3, "CC69 = 3, stopped: P4 at once");
         r.key(Key::Play);
         ctl(midi::Ctl::Ground, 6, 0);
-        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && has(r.toast(), "GROUND 7 AFTER 4"), "playing: P7 queued for the end of P4: " + r.toast());
+        ok(r.tp.pat == 3 && r.tp.nextPat == 6 && r.ui->waiting().bars && r.toast().empty(), "playing: P7 queued for the end of P4: " + r.toast());
         r.key(Key::Stop);
         ctl(midi::Ctl::Punch, 0, 20);
         ok(r.pj->fx.punch[kPunchAmount] == 20, "CC87 sets PUNCH");
