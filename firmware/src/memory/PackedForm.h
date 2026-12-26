@@ -19,7 +19,7 @@ inline uint32_t share(uint32_t p, uint32_t q) { return (p + q) >> 5; }
 
 constexpr int kStates = 12, kFirstLiteral = 7;   // states below that: the last thing read was a literal
 constexpr int kKinds = 4;                 // of byte: in the code high or low, of a first or a second halfword. What follows the code: even or odd
-constexpr int kLenStates = 4, kAligned = 16;
+constexpr int kLenStates = 4, kAlignedBits = 4, kAligned = 1 << kAlignedBits;
 constexpr int kNearSlots = 14;            // distances below this slot have bits of their own; above it all but the last four are even chances
 constexpr int kTrees = 96, kNearlyTrees = kKinds + 1;
 constexpr uint32_t kLongest = 273, kShortNear = 10, kShortMid = 18;
@@ -205,14 +205,14 @@ private:
         Chance* low = m_.dist + d - slot.v;
         if (slot.v >= kNearSlots) {
             uint32_t v = 0;
-            for (; bits > 4; --bits) {
+            for (; bits > kAlignedBits; --bits) {
                 refill(c);
                 c.range >>= 1;
                 const uint32_t b = c.code >= c.range;
                 if (b) c.code -= c.range;
                 v = v << 1 | b;
             }
-            d += v << 4;
+            d += v << kAlignedBits;
             low = m_.aligned;
         }
         for (uint32_t node = 1, i = 0; i < bits; ++i) {   // lowest bit first
