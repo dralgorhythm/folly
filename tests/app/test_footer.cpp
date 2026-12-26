@@ -172,6 +172,12 @@ void nextIsTrue() {
         const char* const t = in ? "7 IN" : "7 OUT";
         ok(n.size() == 1 && n.count(t) && !n.at(t), std::string("NEXT has ") + t + ": " + said(n));
         ok(r.lands([&] { return r.tp.seat[kLane] == in; }) == 0 && !r.ui->waiting().any(), "and it is there on the bar line");
+        r.to((r.tp.gstep / cap::kStepsPerBar + 1) * cap::kStepsPerBar - 1);   // too late for the coming line: the one after it, and NEXT says so
+        if (in) g.lanes[kLane].over = 0; else intoWorld(g.lanes[kLane], 0, 0);
+        const char* const back = in ? "7 OUT" : "7 IN";
+        const auto late = next(r);
+        ok(late.size() == 1 && late.count(back) && late.at(back) == 2, std::string("asked in the bar's last step, NEXT has ") + back + " in two bars: " + said(late));
+        ok(r.lands([&] { return r.tp.seat[kLane] != in; }) == 2, "and that is when it is there");
     }
     {   // a Round, and a Ground asked for after it: the Ground comes at the end of the Round's first
         Stage r;

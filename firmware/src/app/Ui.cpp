@@ -184,7 +184,10 @@ WaitingView Ui::waiting() const {
     WaitingView w;
     if (!tp_.playing) return w;
     for (int i = 0; i < kLanes; ++i) if (mutePending(tp_, i)) w.mutes |= (uint16_t)(1u << i);
-    for (int i = 0; i < kLanes; ++i) if (seatWaits(pj_, tp_, i)) (pattern().lanes[i].over ? w.into : w.outOf) |= (uint16_t)(1u << i);
+    for (int i = 0; i < kLanes; ++i) if (seatWaits(pj_, tp_, i)) {
+        (pattern().lanes[i].over ? w.into : w.outOf) |= (uint16_t)(1u << i);
+        if (seatLate(tp_, i)) w.late |= (uint16_t)(1u << i);
+    }
     for (int s = 0; s < kTableSlots; ++s) {
         if (!waits(cardWait_[s])) continue;
         if (cardWait_[s].lift) w.lifts |= (uint8_t)(1u << s);
@@ -219,7 +222,7 @@ WaitingView Ui::waiting() const {
         if (!cut) w.ground = -1;
     }
     if (songs_.coming() && !w.songBars) {   // another song on the bar line: what waits for that line, or a later one, goes with the song that leaves
-        w.mutes = w.into = w.outOf = 0;
+        w.mutes = w.into = w.outOf = w.late = 0;
         for (uint16_t& c : w.card) c = 0;
         w.lifts = w.worlds = 0;
         w.chord = w.ground = -1;

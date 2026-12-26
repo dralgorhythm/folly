@@ -495,7 +495,7 @@ void testHandHeard() {
 // always had, so beat 1 sounds once. Each run asks at another place of the second bar; a World that runs ahead of the clock (QUANTIZE) too.
 void testLaneTurnsOnTheBar() {
     constexpr int kLane = 8;
-    static int quantize, asSteps;
+    static int quantize, asSteps, source, lean;
     void (*const build)(app::Project&) = [](app::Project& pj) {
         app::makeNewProject(pj);
         app::Ground& g = pj.grounds[0];
@@ -505,12 +505,24 @@ void testLaneTurnsOnTheBar() {
         play::tap(g, kLane, 0, 0);
         play::steps(g, kLane, 1);
         app::stepAt(g, kLane, 5).micro = -8;
-        g.lanes[kLane].over = !asSteps;
+        app::LaneHead& h = g.lanes[kLane];
+        app::setSource(h, (uint8_t)source);
+        if (source == app::SRC_EUCLID) h.euK = 5;
+        if (source == app::SRC_PHRASE) {
+            app::Phrase& ph = pj.phrases[0];
+            ph.id = app::kOwnPhraseId0; ph.len = 12;
+            for (int i = 0; i < 12; i += 5) { app::freshStep(ph.steps[i], app::kGatePerStep); app::setStepOn(ph.steps[i], true); }
+            h.phrase = ph.id; h.len = ph.len;
+        }
+        if (source == app::SRC_FOLLOW) { h.follow = 2; app::setSource(g.lanes[2], app::SRC_STEPS); g.lanes[2].len = 16; for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(g, 2, i), i % 3 == 0); }
+        h.lean = (int8_t)lean;
+        h.over = !asSteps;
     };
-    for (quantize = 0; quantize <= 100; quantize += 50) {
+    for (const int src : {app::SRC_STEPS, app::SRC_EUCLID, app::SRC_PHRASE, app::SRC_FOLLOW}) for (lean = 0; lean >= -20; lean -= 20) for (quantize = 0; quantize <= 100; quantize += 50) {
+        source = src;
         std::vector<Hit> whole[2];
         for (asSteps = 0; asSteps < 2; ++asSteps) { Run r(build); r.play(5); whole[asSteps] = r.lane(kLane); std::sort(whole[asSteps].begin(), whole[asSteps].end()); }
-        CHECK(whole[0] != whole[1] && !whole[0].empty(), "the World plays otherwise than the steps");
+        CHECK(whole[0] != whole[1] && !whole[0].empty() && !whole[1].empty(), "source %d: the World plays otherwise than the lane's own", source);
         for (asSteps = 0; asSteps < 2; ++asSteps)
             for (int at = 0; at < kBar; at += 13) {
                 Run r(build);
@@ -531,7 +543,7 @@ void testLaneTurnsOnTheBar() {
                     for (const Hit& h : whole[!asSteps]) if (h.tick >= (uint32_t)(line * kBar)) want.push_back(h);
                     one = have == want;
                 }
-                CHECK(one, "QUANTIZE %d, %s, asked at tick %d of the bar: the change is on no one bar line", quantize, asSteps ? "into the World" : "out of it", at);
+                CHECK(one, "source %d, LEAN %d, QUANTIZE %d, %s, asked at tick %d of the bar: the change is on no one bar line", source, lean, quantize, asSteps ? "into the World" : "out of it", at);
             }
     }
 }

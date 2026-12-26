@@ -222,7 +222,10 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     if (w.ground >= 0 && !w.groundBars) ground();
     if (w.chord >= 0) add(kAmber, false, Late).add(kNumerals[w.chord]);
     for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l), First).num(l + 1);
-    for (int l = 0; l < cap::kLanes; ++l) if ((w.into | w.outOf) >> l & 1) add(kPartHex[l], w.outOf >> l & 1, First).num(l + 1).add(w.into >> l & 1 ? " IN" : " OUT");   // (of its World)
+    const auto seats = [&](uint16_t lanes, uint8_t bars) {   // (in or out of a World)
+        for (int l = 0; l < cap::kLanes; ++l) if (lanes >> l & 1) add(kPartHex[l], w.outOf >> l & 1, First, bars).num(l + 1).add(w.into >> l & 1 ? " IN" : " OUT");
+    };
+    seats((w.into | w.outOf) & ~w.late, 0);
     for (int s = 0; s < kTableSlots; ++s) {
         if (w.card[s]) add(slotColour((CardSlot)s), false, Soon);   // (no word: a small card)
         if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true, Soon);
@@ -232,6 +235,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     add(kAmber, false, Never);
     tk[count].bare = true;
     tk[count].on = false;
+    seats(w.late, 2);
     if (w.ground >= 0 && w.groundBars) ground();
     bool brief = false;   // the bars as a number alone
     const auto wide = [&](int i) {

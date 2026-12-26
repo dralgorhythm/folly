@@ -338,7 +338,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
         micro = (int)(own - near * cap::kTicksPerStep);
         onLine = rate == PR_HALF || !(near & 1);
     }
-    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (heardFrom(h) == SRC_STEPS || (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
+    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (playedBy(li, h) == SRC_STEPS || (playedBy(li, h) == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
     if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].sp = n.sp; keyHeld_[key].rec = true; }
     tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, n.sp.note, 0, tp_.pat, key, n.sp.marks, n.home});
 }
@@ -546,6 +546,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         harm_.start(core::tickOf((uint32_t)(tp_.gstep + 1), 0), runSeed_);
         early_ = 0;
         seatGround_ = 0xff;
+        turnAt_ = ~0u;
         heardEarly_ = heardNow_ = 0;
         groundPass_ = rowOn_ ? row_.pass : 0;
         if (ring_) ring_->restart();
@@ -639,13 +640,14 @@ DBOY_COLD void Sequencer::seatNow(uint32_t lanes) {
         seats_.channel[li] = coming_.channel[li] = h.channel;
         turns_ &= (uint16_t)~(1u << li);
     }
+    if (tp_.seatsSet) tp_.seatsSet = (uint16_t)(kSeatsSet | turns_);
     seated();
 }
 
 // A step line: the lanes that go into a World or come out of one on it, and, a little before a bar line, which will.
 inline void Sequencer::seat(uint32_t g, int ps) {
     const int in = ps % cap::kStepsPerBar;
-    if (__builtin_expect(in != 0 && tp_.pat == seatGround_ && in != cap::kStepsPerBar - worlds_.settles(), 1)) return;
+    if (__builtin_expect(in != 0 && tp_.pat == seatGround_ && (in < cap::kStepsPerBar - worlds_.settles() || turnAt_ != ~0u), 1)) return;
     seatLine(g, in);
 }
 DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
@@ -667,10 +669,12 @@ DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
         seatGround_ = tp_.pat;
         turnAt_ = ~0u;
         turns_ = 0;
+        tp_.seatsSet = 0;
     }
-    if (in != cap::kStepsPerBar - worlds_.settles()) return;
+    if (in < cap::kStepsPerBar - worlds_.settles()) return;   // (once a line, and never again for it when a QUANTIZE turned down moves the place: hits for it are out)
     turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
-    turnAt_ = core::tickOf(g + (uint32_t)worlds_.settles(), 0);
+    turnAt_ = core::tickOf(g + (uint32_t)(cap::kStepsPerBar - in), 0);
+    tp_.seatsSet = (uint16_t)(kSeatsSet | turns_);
 }
 
 void Sequencer::step(uint32_t nowMs) {
@@ -720,14 +724,14 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
-        follow |= (uint32_t)(heardFrom(gr.lanes[li]) == SRC_FOLLOW) << li;   // model:
+        follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
         accent |= gr.lanes[li].accent;   // model:
     }
     leans_ = (lean | accent) != 0;
     const uint32_t inWorlds = inWorlds_;
-    follow &= ~inWorlds;
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
+    follow &= ~inWorlds;
     dice_ = g;
     if (ps % cap::kStepsPerBar == 0)   // (a muted lane's too: unmuted inside the bar it plays on at once)
         for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].source == SRC_PHRASE) latchPhrase(li);
@@ -824,9 +828,15 @@ void Sequencer::findFollowers(uint32_t lanes) {
     const Ground& g = ground();
     followLanes_ = lanes;
     memset(followers_, 0, sizeof(followers_));
-    for (uint32_t fl = lanes; fl; fl &= fl - 1) {
-        const int f = __builtin_ctz(fl), t = echoes(g, f);
-        if (t >= 0) followers_[t] |= (uint16_t)(1u << f);
+    memset(followersAt_, 0, sizeof(followersAt_));
+    for (const bool after : {false, true}) {
+        const uint8_t* const in = after && turnAt_ != ~0u ? coming_.on : seats_.on;
+        for (uint32_t fl = lanes; fl; fl &= fl - 1) {
+            const int f = __builtin_ctz(fl), t = in[f] ? -1 : echoes(g, f, [&](int l) { return in[l] != 0; });
+            if (t < 0) continue;
+            followersAt_[after][t] |= (uint16_t)(1u << f);
+            followers_[t] |= (uint16_t)(1u << f);
+        }
     }
 }
 
@@ -887,7 +897,7 @@ DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, i
 }
 
 DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
-    for (uint32_t fl = followers_[target]; fl; fl &= fl - 1) {
+    for (uint32_t fl = followersAt_[core::tickAt(at) >= turnAt_][target]; fl; fl &= fl - 1) {
         const int f = __builtin_ctz(fl);
         if (laneMuted(f)) continue;
         Ev e = src;   // same place, gate and velocity: the target's hit, on f's sound, from f's root (its own scale step as the target's note)
@@ -907,7 +917,7 @@ DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::Tic
 }
 
 DBOY_COLD void Sequencer::hitFollowers(int li, const HitInfo& h, uint32_t nowMs) {
-    for (uint32_t fl = followers_[li]; fl; fl &= fl - 1) {
+    for (uint32_t fl = followersAt_[h.t >= turnAt_][li]; fl; fl &= fl - 1) {
         const int l = __builtin_ctz(fl);
         if (laneMuted(l)) { probe(ProbeKind::Silenced, h.t, l, kFollowOrigin, (int)Why::Muted); continue; }
         probe(ProbeKind::Hit, h.t, l, kFollowOrigin, h.vel);
@@ -1602,7 +1612,8 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     soundsLanded_ = true;
     tp_.nextPat = -1;
     tp_.jumpTo = -1;
-    seatGround_ = 0xff;   // (its lanes are in no World of the old song's)
+    seatGround_ = 0xff;
+    turnAt_ = ~0u;   // (its lanes are in no World of the old song's)
     tp_.pat = (uint8_t)to;   // (a song begins on its first Ground; one UNDO brings back, on the Ground it left on)
     tp_.patChanges = tp_.patChanges + 1;
     tp_.landedAtMs = lastMs_;
