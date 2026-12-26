@@ -996,6 +996,10 @@ add_test(NAME mix_finish COMMAND mix_finish)
 add_executable(fx_tone fx/fx_tone.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/app/FxParams.cpp)   # LOW, MID and HIGH: untouched at 0, each its own part, no click
 target_include_directories(fx_tone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 add_test(NAME fx_tone COMMAND fx_tone)
+add_executable(fx_chorus fx/fx_chorus.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/app/FxParams.cpp)   # CHORUS's line is as long as DELAY's top asks, and no longer
+target_include_directories(fx_chorus PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(fx_chorus PRIVATE -fsingle-precision-constant)
+add_test(NAME fx_chorus COMMAND fx_chorus)
 add_test(NAME fx_render_plate COMMAND fx_cost --check 0 1)   # the other reverb models (fx/FxReverb.h kReverbModels)
 add_test(NAME fx_render_room COMMAND fx_cost --check 0 2)
 add_test(NAME fx_render_spring COMMAND fx_cost --check 0 3)
