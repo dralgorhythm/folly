@@ -77,7 +77,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 41, -19, 55, SRC_EUCLID, 3, 6, COMB_WORLD, 14, 60, 16, 4, 0, 0, -1, 0, 100, 0, "", "", 311, 0, 0, 0},   // Modal/BELL
     {Role::Bass, 0, 12, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 1, 0, 100, 0, "x_____.x__x__.x_x_____..x____.x_", "", 311, 7, 0, 0},   // String/BASS
     {Role::Pad, 0, -23, 60, -20, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 2, 0, 0, 3, 0, 100, 0, "", "", 318, 0, 27, 0},   // FM/CHORD plays SUS RHYTHM
-    {Role::Lead, 0, -101, -30, -35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 93, 16, 1, 0, 0, -2, 0, 100, 0, "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "", 318, 16, 0, 0},   // String/PLUCK
+    {Role::Lead, 0, -71, -30, -35, SRC_STEPS, 0, 0, COMB_WORLD, 32, 93, 16, 1, 0, 0, -2, 0, 100, 0, "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "", 318, 16, 0, 0},   // String/PLUCK
     {Role::Lead, 0, -40, 40, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 81, 16, 1, 0, 4, 2, 0, 100, 0, "", "", 334, 0, 65, 0},   // FM/CHORD plays ROUNDABOUT
     {Role::Lead, 0, -20, -10, 40, SRC_STEPS, 0, 0, COMB_WORLD, 64, 72, 16, 1, 0, 0, 2, 0, 100, 0, "................x_______________........y_______________........", "", 334, 2, 0, 0},   // Modal/BELL
     {Role::Kick, 0, 57, 60, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 0, 0, 70, 0, "o.......o...............x.......o.......o...............o.......", "+.......!.......................+.......!...............!.......", 373, 0, 0, 0},   // Drum/KICK
@@ -127,14 +127,14 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Perc, 0, 60, 20, -60, SRC_WORLD, 0, 2, COMB_WORLD, 32, 60, 16, 4, 0, 0, 2, 0, 100, 0, "x..x..x...x..x..", "", 598, 0, 0, 0},   // Modal/CONGA on Tombola
     {Role::Lead, 0, -34, 14, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 72, 14, 1, 0, 0, 0, 0, 100, 0, "..x.x.x...x.x...x..x..x...........x.x.x...x.x...x.x.x...y.z.....", "", 598, 18, 0, 0},   // Modal/BELL
     {Role::Lead, 0, -5, -50, -40, SRC_FOLLOW, 5, 0, COMB_WORLD, 32, 96, 16, 1, 0, 0, 6, 0, 100, 0, "", "", 616, 0, 0, 0},   // Prism/CHOIR
-    {Role::Bass, 0, -73, -40, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 40, 12, 2, 0, 0, 2, 0, 100, 0, "x..x..x...x.x...x..x....x.x.....x..x..x...x.x..xx..x..x.y.x.x...", "", 616, 21, 0, 0},   // FM/BASS
+    {Role::Bass, 0, -38, -40, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 40, 12, 2, 0, 0, 2, 0, 100, 0, "x..x..x...x.x...x..x....x.x.....x..x..x...x.x..xx..x..x.y.x.x...", "", 616, 21, 0, 0},   // FM/BASS
     {Role::Perc, 0, 60, 60, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "............................y...", "-", 637, 0, 0, 0},   // HELIUM FAIR's own
     {Role::Perc, 0, -37, -37, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 127, 3, 0, 0, 0, 0, 100, 0, "X...............................", "", 637, 0, 0, 0},   // HELIUM FAIR's own
     {Role::Kick, 0, 23, 41, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 0, 0, 100, 0, "X..x..x...X..x..X..x..x...X..x..X..x..x...X..x..X..x..x.........", "...!..+...-..!..-..!..+...-..!.....!..+...-..!..-..!..+.........", 676, 0, 0, 0},   // Drum/KICK
     {Role::Snare, 0, -48, 6, 0, SRC_WORLD, 0, 0, COMB_AGREE, 32, 60, 16, 4, 0, 0, 4, 0, 100, 0, "....x.......4...", "", 676, 0, 0, 0},   // Drum/CLAP on Traffic
     {Role::Hat, 0, -11, -24, -25, SRC_WORLD, 0, 1, COMB_BOTH, 32, 60, 16, 4, 0, 0, 0, -40, 100, 0, "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "", 676, 0, 0, 0},   // Metal/CLOSED HAT on Traffic
     {Role::Chord, 0, 33, 27, -35, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 48, 2, 0, 0, 0, 0, 100, 2, "x.....x...........x.....x.......x.....x...........x...x...x...y.", "..........................................................-.....", 676, 0, 0, 0},   // Prism/HYPER
-    {Role::Bass, 0, -109, -19, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 2, 0, 100, 0, "", "", 676, 0, 53, 0},   // Prism/SAW BASS plays 808 SLIDE
+    {Role::Bass, 0, -69, -19, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 2, 0, 100, 0, "", "", 676, 0, 53, 0},   // Prism/SAW BASS plays 808 SLIDE
     {Role::Lead, 0, 22, 18, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 72, 16, 1, 0, 0, 2, 0, 100, 0, "", "", 676, 0, 118, 0},   // FM/BELL plays TIN HEART
     {Role::Perc, 0, 60, 60, 60, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "..............................y.", "+", 676, 0, 0, 0},   // GHOST CLUB's own
     {Role::Chord, 0, 60, 60, 40, SRC_STEPS, 0, 0, 81, 32, 60, 16, 2, 0, 0, 0, 0, 100, 2, "..............................x_", "+", 676, 0, 0, 0},   // GHOST CLUB's own
@@ -298,7 +298,7 @@ inline constexpr StarterLane kStarterLanes[] = {
     {Role::Hat, 0, 27, 16, 20, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, -35, 100, 0, "x.x.x.xxx.x.x.x.x.x.x.xxx.x.xxxx", "!.-.!.-+!.-.!.-.!.-.!.-+!.-.!+-!", 1606, 0, 0, 0},   // Metal/CLOSED HAT
     {Role::Perc, 0, -32, -66, -55, SRC_WORLD, 0, 1, COMB_BOTH, 64, 60, 16, 4, 0, 0, 0, 0, 100, 0, "..x..x....x..x..", "-", 1606, 0, 0, 0},   // Modal/WOOD on Tombola
     {Role::Chord, 0, -7, 5, 35, SRC_STEPS, 0, 0, COMB_WORLD, 16, 69, 14, 2, 0, 0, 0, 0, 100, 1, "x..x..x...x.x...", "-..-..-...+.-...", 1606, 0, 0, 0},   // FM/CHORD
-    {Role::Bass, 0, -109, 27, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 45, 14, 2, 0, 0, 0, 0, 100, 0, "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.x.x.xxx.xz", "-.-+-.-+-.-+-.-+-.-+-.-+-.-+-.-!-.-+-.-+-.-+-.-+-.-+-.-.-.-+-.--", 1606, 43, 0, 0},   // String/BASS
+    {Role::Bass, 0, -74, 27, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 45, 14, 2, 0, 0, 0, 0, 100, 0, "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.x.x.xxx.xz", "-.-+-.-+-.-+-.-+-.-+-.-+-.-+-.-!-.-+-.-+-.-+-.-+-.-+-.-.-.-+-.--", 1606, 43, 0, 0},   // String/BASS
     {Role::Lead, 0, -98, -35, -40, SRC_STEPS, 0, 0, COMB_WORLD, 64, 81, 16, 2, 0, 0, 0, 0, 100, 0, "", ".-----.-----.---", 1649, 0, 64, 0},   // Modal/BELL plays CHIP ARP
     {Role::Lead, 0, 31, -8, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 69, 60, 1, 0, 0, 2, 0, 100, 0, "x___x_x_x___x___....x___x_x_x_x_x___x_x_x___x___x_x_x___x_____y_", "", 1649, 19, 0, 0},   // Modal/MARIMBA
     {Role::Perc, 0, -45, -45, 45, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 3, 0, 100, 0, "..x...z...x..z..x.x...y...x.x.x.", "..-...-...-..-..+.-...-...+.!.!.", 1668, 0, 0, 0},   // HEXAGON HEART's own
