@@ -526,7 +526,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (!running_) {   // PLAY: the first step falls on the start of this block
         running_ = true;
         thin_.clear();
-        cuts_ = ThinCuts();
+        cuts_.clear();
         ending_ = false;
         gen_ = tp_.playGen;
         songGone();   // (PLAY on a tape loads and starts in one press: no block stopped between)
@@ -779,7 +779,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
         if (!playedEarly && app::stepPlays(gr, li, i, fill) && !(carded && cardMasked(li, (uint32_t)ps, tick))) {
             const StepCore& sc = stepAt(gr, li, i);
             const int micro = sc.micro > 0 ? sc.micro : 0;
-            if (passes(li, sc.cond, (uint32_t)ps, at, micro)) playStep(li, i, mode, at, micro, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
+            if (passes(li, sc.cond, (uint32_t)ps, at, micro) && !(__builtin_expect(h.rests, 0) && thinSilences(li, i, sc, at, micro))) playStep(li, i, mode, at, micro, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
         }
         if (heardNow_) heardNow_ &= ~(1u << li);   // (spent on this line's step: one read early below hears as it is read)
         if (nextPs < 0 || (turning >> li & 1)) continue;
@@ -811,11 +811,10 @@ void Sequencer::energize(core::Tick t, uint32_t place) {
 DBOY_COLD bool Sequencer::lastHitOfBar(int li, uint32_t place, bool lift) const {
     const int len = laneLen(li);
     if (rideOf(head(li))) return (place + 1) % cap::kStepsPerBar == 0;   // (what the bar still holds is the world's to say: its last step rolls, as a phrase's)
-    const ThinCut cut = gr_->lanes[li].rests ? cuts_.of(*gr_, tp_.pat, li, nullptr) : ThinCut();   // (a hit that THIN rests is not one still to come)
     for (uint32_t p = place + 1; p % cap::kStepsPerBar != 0 && p < (uint32_t)groundLen(); ++p) {
         const int i = (int)(p % (uint32_t)len);
         const StepCore& sc = core(li, i);
-        if (stepPlays(li, i, lift) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_) && !cut.rests(sc, i)) return false;
+        if (stepPlays(li, i, lift) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_) && !thinned(li, i, sc)) return false;   // (a hit that THIN rests is not one still to come)
     }
     return true;
 }
@@ -943,7 +942,7 @@ bool Sequencer::condPasses(int li, uint8_t cond, uint32_t place, core::TickPos l
 // two lines does (rereadNext). Its dice are its own step's, as if read on its line; its line then skips it.
 DBOY_COLD void Sequencer::readEarly(int li, int j, int mode, core::TickPos line, int micro, uint32_t place, uint32_t g, bool fill, bool carded, uint32_t nowMs) {
     if (!stepPlays(li, j, fill) || (carded && cardMasked(li, place, core::tickOf(g, 0)))) return;
-    if (!passes(li, stepAt(*gr_, li, j).cond, place, line, micro)) return;
+    if (!passes(li, stepAt(*gr_, li, j).cond, place, line, micro) || thinSilences(li, j, stepAt(*gr_, li, j), line, micro)) return;
     dice_ = g + 1;
     playStep(li, j, mode, line, micro, place, nowMs);
     dice_ = g;
@@ -1006,10 +1005,6 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
             return;
         }
         if (!condPlays(sc.cond, energy)) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Condition); return; }
-    }
-    if (__builtin_expect(lane.rests, 0) && (!kPhrase || chord == kOwnStep) && cuts_.of(*gr_, pat, li, nullptr).rests(sc, i)) {   // THIN (a phrase's hit: phraseHits; one played again rested, or did not, when it was new)
-        probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Thinned);
-        return;
     }
     Lock all[kLocksPerStep];
     int nAll = 0;
@@ -1205,6 +1200,22 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
 
 // Step i of lane li (its slice mode `mode`), whose line is `line`, sounding `micro` ticks off it (its conditions passed): its chance, slice,
 // notes and effects locks. Its dice are step dice_'s.
+// THIN on a World's hit: it is kept from when THIN is turned up, and weighed against the ones before
+DBOY_COLD __attribute__((noinline)) bool Sequencer::thinWorld(int li, int gi, int s, const worlds::TimedHit& h, core::Tick at, int place, bool home) {
+    const Ground& g = pj_.grounds[gi];
+    if (!home) thin_.heard(li, h.vel, (uint32_t)place, (uint32_t)(gi + 1) << 24 | (uint32_t)g.worlds[s].type << 8 | (uint32_t)h.channel << 1 | (uint32_t)s);
+    if (!thin_.rests(li, g.lanes[li].rests, h.vel, (uint32_t)place)) return false;
+    if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Thinned);
+    return true;
+}
+
+// THIN: whether the lane's own step rests, and the word for it
+DBOY_COLD __attribute__((noinline)) bool Sequencer::thinSilences(int li, int i, const StepCore& sc, core::TickPos line, int micro) {
+    if (!thinned(li, i, sc)) return false;
+    probe(ProbeKind::Silenced, core::tickAt(line + (core::TickPos)((int64_t)micro * (int64_t)core::kPosPerTick)), li, kStepOrigin, (int)Why::Thinned);
+    return true;
+}
+
 void Sequencer::playStep(int li, int i, int mode, core::TickPos line, int micro, uint32_t place, uint32_t nowMs) {
     play<false>(li, i, stepAt(*gr_, li, i), mode, line, micro, place, kPosPerStep, 0, nowMs);
 }
@@ -1308,7 +1319,7 @@ __attribute__((noinline)) void Sequencer::speedLane(int li, int len, int rate, i
                 continue;
             }
             dice_ = dice + (ahead ? 1u : 0u) + (k ? kSecondDice : 0u);
-            playRead(li, i, sc, mode, at, micro, place, span, kOwnStep, nowMs);
+            if (!thinSilences(li, i, sc, at, micro)) playRead(li, i, sc, mode, at, micro, place, span, kOwnStep, nowMs);
             if (ahead) early_ |= (uint16_t)(1u << li);
         }
     };
@@ -1323,13 +1334,12 @@ DBOY_COLD __attribute__((noinline)) bool Sequencer::lastSpeedHit(int li, uint32_
     const uint32_t gl = (uint32_t)groundLen(), len = gr_->lanes[li].len;
     const uint32_t pass = !place && tp_.pstep ? passAfter() : groundPass_;   // (read ahead over the wrap: the next pass's)
     const bool half = core::tickAt(line) % cap::kTicksPerStep != 0;
-    const ThinCut cut = gr_->lanes[li].rests ? cuts_.of(*gr_, tp_.pat, li, nullptr) : ThinCut();   // (a hit that THIN rests is not one still to come)
     for (uint32_t at = 2 * place + (half ? 2 : 1); at % (2 * cap::kStepsPerBar) != 0 && at < 2 * gl; ++at) {   // in half steps
         OwnPlace o;
         if (!ownPlace(rate, at / 2, pass, gl, (int)(at & 1), o)) continue;
         const int i = (int)(o.place % len);
         const StepCore& sc = stepAt(*gr_, li, i);
-        if (app::stepPlays(*gr_, li, i, true) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_) && !cut.rests(sc, i)) return false;
+        if (app::stepPlays(*gr_, li, i, true) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_) && !thinned(li, i, sc)) return false;   // (a hit that THIN rests is not one still to come)
     }
     return true;
 }
@@ -1704,13 +1714,13 @@ DBOY_COLD void Sequencer::ratedStep(int li, int len, int mode, core::TickPos at,
     if (tp_.cards.rate[li] < 0) {
         if (place & 1) return;
         const int i = (int)((place / 2) % (uint32_t)len);
-        if (stepPlays(li, i, fill) && !cardMasked(li, place, tick) && passes(li, core(li, i).cond, place, at, 0)) playStep(li, i, mode, at, 0, place, nowMs);
+        if (stepPlays(li, i, fill) && !cardMasked(li, place, tick) && passes(li, core(li, i).cond, place, at, 0) && !thinSilences(li, i, core(li, i), at, 0)) playStep(li, i, mode, at, 0, place, nowMs);
         return;
     }
     for (int k = 0; k < 2; ++k) {   // count-ok: two steps a line
         const int i = (int)((place * 2 + (uint32_t)k) % (uint32_t)len);
         const int micro = k * cap::kTicksPerStep / 2;
-        if (stepPlays(li, i, fill) && !cardMasked(li, place, tick) && passes(li, core(li, i).cond, place, at, micro)) playStep(li, i, mode, at, micro, place, nowMs);
+        if (stepPlays(li, i, fill) && !cardMasked(li, place, tick) && passes(li, core(li, i).cond, place, at, micro) && !thinSilences(li, i, core(li, i), at, micro)) playStep(li, i, mode, at, micro, place, nowMs);
     }
 }
 
@@ -2030,8 +2040,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);   // (at the song's clock, on a lane with a SPEED of its own too: the World's hits are at that clock)
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
-        if (!home) thin_.heard(li, h.vel, (uint32_t)ps, (uint32_t)(gi + 1) << 24 | (uint32_t)g.worlds[s].type << 8 | (uint32_t)h.channel << 1 | (uint32_t)s);
-        if (lh.rests && thin_.rests(li, lh.rests, h.vel, (uint32_t)ps)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Thinned); continue; }
+        if (__builtin_expect(lh.rests, 0) && thinWorld(li, gi, s, h, at, ps, home)) continue;
         const bool smp = laneSampler(li);
         Ev e{};
         e.pos = e.from = posOf(at);   // (its slot runs as far ahead as an early LEAN needs: WorldSlots::setLeads)
@@ -2077,7 +2086,7 @@ DBOY_COLD void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos
     const StepCore& sc = stepAt(*gr_, li, j);
     if ((sc.cond == COND_FIRST || sc.cond >= kCondAofB) && !passPlays(sc.cond, lanePass(li, place))) return;
     if (!playsAtAnyEnergy(sc) && (belowWindow(sc, energy_) || aboveWindow(sc, energy_) || !condPlays(sc.cond, energy_))) return;
-    if (gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(sc, j)) return;
+    if (thinned(li, j, sc)) return;
     const StepRead st = stepRead(li, j);
     const uint32_t keep = dice_;
     dice_ = dice;

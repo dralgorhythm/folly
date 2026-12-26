@@ -600,8 +600,6 @@ class Sequencer {
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
     // (last, so the members the step block reads stay within an instruction's reach)
-    ThinRing thin_;   // what THIN weighs a World's hits against
-    mutable ThinCuts cuts_;   // ... and what is left of a lane's own, and its phrase's
     KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the same for the last MIDI key on each lane
     int8_t midiPitch_[cap::kLanes] = {};      // ... and what that key plays
     LaneNote litAs_[Lit::kMost];              // the lit notes as a step would hold each, so they follow as the lane does
@@ -619,6 +617,12 @@ class Sequencer {
     void seatNow(uint32_t lanes);
     void seated();
     uint8_t playedBy(int li, const LaneHead& h) const { return inWorlds_ >> li & 1 ? (uint8_t)SRC_WORLD : h.source; }   // heardFrom, as it is now
+    // (THIN's after those: a lane that has none asks its head and no more)
+    ThinRing thin_;   // what THIN weighs a World's hits against
+    bool thinned(int li, int i, const StepCore& sc) const { return gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(sc, i); }
+    bool thinWorld(int li, int gi, int s, const worlds::TimedHit& h, core::Tick at, int place, bool home);
+    bool thinSilences(int li, int i, const StepCore& sc, core::TickPos line, int micro);
+    mutable ThinCuts cuts_;   // ... and what is left of a lane's own, and its phrase's
 };
 
 }  // namespace app

@@ -43,13 +43,14 @@ class ThinCuts {
    public:
     const ThinCut& of(const Ground& g, int ground, int lane, const Phrase* ph);
     void again(uint32_t step) { key_[step % cap::kLanes] = 0; }
+    void clear() { for (uint32_t& k : key_) k = 0; }
 
    private:
     ThinCut cut_[cap::kLanes];
     uint32_t key_[cap::kLanes] = {};   // 0: to be worked out
 };
 
-// The last hits of every lane a World plays. They are kept with THIN off too, so its first click has something to weigh: a few instructions a hit
+// The last hits of every lane a World plays, from when its THIN is turned up: the second one has something to be weighed against
 class ThinRing {
    public:
     // A hit, whether it rests or not. `who`: what plays the lane; another one starts afresh
@@ -60,7 +61,7 @@ class ThinRing {
         n_[lane] = (uint8_t)(n + 1 == 2 * kKept ? kKept : n + 1);   // count-ok: past the first round it only goes round
     }
     bool rests(int lane, int rests, int vel, uint32_t place) const;
-    void clear() { *this = ThinRing(); }
+    void clear() { for (uint32_t& w : who_) w = 0; }   // (heard() starts a lane whose name is new afresh)
 
    private:
     static constexpr int kKept = cap::kStepsPerBar;
