@@ -49,7 +49,7 @@
     */src/app/SampleLib.cpp.*(.text._ZN3app9SampleLib* .text._ZN3app19buildFactorySamples* .text._ZN3app12_GLOBAL__N_13Gen* .text._ZZN3app12_GLOBAL__N_13Gen*)
     /* What a song's file is put right with as it is read, a sample's loop points, what is set up once at start-up, and the text of NEMDIAG.TXT. */
     */src/app/Model.cpp.*(.text._ZN3app3v108sanitize* .text._ZN3app3v1012_GLOBAL__N_1*sanitize* .text._ZN3app*sanitize* .text._ZN3app9ampToSlot*)
-    */src/app/FxParams.cpp.*(.text._ZN3app10sanitizeFx* .text._ZN3app9fxFromOld*)
+    */src/app/FxParams.cpp.*(.text._ZN3app10sanitizeFx*)
     */src/app/Looper.cpp.*(.text._ZN3app14findLoopPoints* .text._ZN3appL10powerMatch* .text._ZN3appL9zeroMatch* .text._ZN3appL7alikeAt*
                            .text._ZN3appL13crossingsNear* .text._ZN3appL10energyOver*)
     */src/audio/Instrument.cpp.*(.text._ZN5audio10Instrument4init*)

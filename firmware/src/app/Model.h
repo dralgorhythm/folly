@@ -352,8 +352,7 @@ struct WorldSetup {
     uint8_t cycle;     // CYCLE in bars, 0 off .. cap::kGroundBars
     uint8_t hear;      // the lane on its input bus (C2), or kHearNone. Of a lane this slot or a higher one plays it hears only the lane's own steps (coupling order)
     uint8_t grid;      // QGrid
-    uint8_t shyMischief;   // 1: saved before 2026-12-22, so it keeps the MISCHIEF it had (worlds::WorldIn); another World, or MISCHIEF turned up from 0, clears it
-    uint8_t pad[2];   // count-ok: padding bytes, not a count
+    uint8_t pad[3];   // count-ok: padding bytes, not a count
     uint32_t seed;
 };
 
@@ -416,9 +415,8 @@ struct Ground {
     StepCore steps[cap::kGroundSteps];   // lane i's steps at i * cap::kMaxSteps
     StepLock locks[cap::kGroundLocks];   // the first nLocks, sorted by (pos, key)
     uint8_t fxOff;     // a bit per effect that is off while this Ground plays (app/FxSettings.h FxOff); it sits in the alignment
-    uint8_t flatNinths;   // 1: saved before 2026-12-22 with a MIN9 step, so those keep the scale's own ninth on a KEY lane (Theory.h easeNinth); beside fxOff
     uint8_t fitted;    // the length it last fitted itself to (groundFit), 0: none. While `bars` is still that, it follows its lanes and chords (barsToFit)
-    uint8_t plainPeak; // 1: saved before 2026-12-23, so resting at PEAK it plays no harder than below it, until its ENERGY is turned; beside fxOff
+    uint8_t pad[4];   // count-ok: padding bytes, not a count: all there are before the next field, so two blank Grounds are the same bytes
     uint32_t laneFxOff;   // a bit per lane's own effect that is off while this Ground plays (laneFxBit); it keeps its values, and the mark stays with the effect when it changes place
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
@@ -541,9 +539,7 @@ struct Sound {
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
     uint8_t midiNote;  // lim::kMidiNote: its note on a shared channel
-    uint8_t role : 7;  // app::Role it plays (design 16.2): set by a factory kit or a preset load; NONE for a sound made by hand or an older file
-    uint8_t stacks : 1;   // 1: a chord step plays all its notes even when the sound is a chord (app/ChordSound.h): a song from before that rule. 0 on
-                       // every new sound. (In the role's byte: the resolver compares a sound word by word every block)
+    uint8_t role;      // app::Role it plays (design 16.2): set by a factory kit or a preset load; NONE for a sound made by hand
     int16_t trim;      // its loudness match in 0.1 dB (lim::kTrim), under COLOUR LEVEL: a preset or a kit brings it, so LEVEL stays the player's mix
     int16_t params[cap::kSoundParams];   // the engine's own, by its ParamDef index; past its count: 0
     int16_t colour[cap::kColourParams];  // COLOUR's, by its ParamDef index; past its count: 0

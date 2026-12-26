@@ -50,20 +50,6 @@ std::vector<int> played(Rig& r, int steps, int knob = kStart) {   // the song fr
     return v;
 }
 
-// The same file as the build before wrote it: nothing after the song's moves (ProjectFile.cpp kMovesNow).
-void older(std::vector<uint8_t>& f) {
-    const auto n = [&](size_t i, int bytes) { uint32_t v = 0; for (int b = 0; b < bytes; ++b) v |= (uint32_t)f[i + b] << 8 * b; return v; };
-    for (size_t i = kFileHeaderBytes; i + 12 <= f.size(); i += 12 + n(i + 8, 4)) {
-        if (memcmp(&f[i], "AUTO", 4)) continue;
-        f.erase(f.begin() + (long)(i + 11 + n(i + 8, 4)));
-        --f[i + 8];
-        --f[8];
-        break;
-    }
-    const uint32_t crc = crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes);
-    for (int b = 0; b < 4; ++b) f[12 + b] = (uint8_t)(crc >> 8 * b);
-}
-
 }  // namespace
 
 void takerig::testSamplerKnobs() {
@@ -100,9 +86,6 @@ void takerig::testSamplerKnobs() {
         q.ui->undoing().start();
         ok(played(q, 60) == first && sameLoops(*q.pj, *own), "it plays the same there");
 
-        older(file.bytes);
-        MemSource before(file.bytes);
-        ok(readProject(before, *scratch, *q.pj, q.lib.get(), &missing) && !q.pj->moves.n && q.pj->rowLen == 1, "a take from the build before, whose sampler moves played nothing, stays as it was heard: " + std::to_string(q.pj->moves.n));
         r.key(Key::SongK);
         ok(!r.pj->moves.n && value(r) == 0, "one UNDO takes the take out: " + r.toast());
     }

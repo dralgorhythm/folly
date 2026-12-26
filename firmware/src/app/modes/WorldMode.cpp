@@ -127,7 +127,6 @@ int WorldMode::hearable(int from, int dir) const {
 WorldMode::Held WorldMode::heldOf(const WorldSetup& w) {
     Held h;
     memcpy(h.knobs, w.knobs, sizeof(h.knobs));
-    h.shyMischief = w.shyMischief;
     return h;
 }
 
@@ -222,7 +221,6 @@ void WorldMode::choose(int place) {
     {
         const AudioHold hold(p_.engine());   // (a world and its settings change together)
         w.type = d ? d->id : core::kNoUnit;
-        w.shyMischief = was ? was->shyMischief : (uint8_t)0;
         if (d) for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = was ? was->knobs[k] : d->knob[k].def;
     }
     if (!d) return;
@@ -436,8 +434,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
             turn(w.cycle, 0, cap::kGroundBars);
             return true;   // (the sequencer takes a new loop on the next bar line)
         case Mischief:
-            if (!w.mischief) w.shyMischief = 0;
-            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);   // (an older song's World: from 0 up it is today's)
+            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
             return true;
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;
         case Grid: w.grid = kGridStops[clampi(gridStop(w.grid) + (d > 0 ? 1 : -1), 0, kGridCount - 1)]; return true;
