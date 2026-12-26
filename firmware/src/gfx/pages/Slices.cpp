@@ -12,7 +12,7 @@ namespace gfx::page {
 namespace {
 
 constexpr int kStep = scenes::kPx, kLeft = 30, kWide = kWidth - 2 * kLeft, kRow = (kMainTop + kMainH / 2 + 8) / kStep * kStep, kTopY = kMainTop + 81, kTall = 207;   // (the row of them, and the water they lie in)
-constexpr uint32_t kCut = 0xe2a44c, kMutedC = 0x5a5044, kAsleep = 0x6a6058;
+constexpr uint32_t kCut = 0xf0b89c, kMutedC = 0x5a5044, kAsleep = 0x6a6058;
 
 // What is a step in the sound and glides here: how much of its place a piece fills (BEATS, FIT), and how brightly each is lit and how far it has turned round
 struct Glide {

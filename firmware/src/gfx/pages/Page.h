@@ -22,7 +22,7 @@ namespace F = fonts;
 // ---- the shared colours: warm ink on a night that is blue, never grey or brown. The panel has 5 bits of red and blue and 6 of green, so a dark brown
 // comes out olive on it: a dark colour here has more blue than green (tests/app/test_screens_golden.cpp)
 constexpr uint32_t kScreenBg = 0x0c0d1c, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x22223e, kLock = 0xd9cf5a, kWarn = 0xe06650;
-constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kStepOff = 0x10122a;
+constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kStepOff = 0x10122a, kBorrow = 0xd0a0f0;
 constexpr uint32_t kStepB4 = 0x1a1c3c, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x2e2c4a, kRowNow = 0x2e2c4a, kWhite = 0xfff6e6;
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
@@ -64,7 +64,7 @@ void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit = 0, int r = k
 void drawMoments(Canvas& cv, const UiFrameState& f, bool scene);   // gfx/Moments.h, over a World's scene, or HOME's rows: there the names and numbers stay readable
 
 // The one mark of a thing asked for that has not happened yet (a mute, a card, a chord, a Ground): an amber outline round it, pulsing on the beat
-// until it lands. Amber means nothing else on a page.
+// until it lands. Amber means nothing else on a page: it waits, for the bar or for the hand (a sound on trial, TEMP's way home). tests/lint/amber.sh has the list.
 inline void waitMark(Canvas& cv, const WaitingView& w, int x, int y, int wd, int h, int r) { cv.stroke(x, y, wd, h, 2, kAmber, false, w.beat ? 255 : 90, r); }
 
 struct StepView {

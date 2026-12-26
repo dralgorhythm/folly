@@ -24,7 +24,7 @@ constexpr int kIn = kWall + 2, kInWide = kWide - 4;      // a room between its w
 constexpr int kDormers = 4, kDormerEach = 60, kDormerY = 21, kDormerW = 50;   // count-ok: the lane's longest is four bars
 constexpr int kNameX = 182, kKeys = 8;                   // screen pixels: where the names end. The lane keys that are steps
 constexpr uint32_t kRoom = 0x2b1c34, kLowRoom = 0x33213b, kPane = 0x2a1d36, kPaneOff = 0x38273f, kPaneBeat = 0x2c1e36, kJoist = 0x5a4458, kFloor = 0x3a2a3c, kBeat = 0x3d2b48, kCord = 0x3a2844;
-constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4, kWarm = 0xe8a640;
+constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4, kWarm = 0xf0b89c, kFillOnly = 0xd87a98;
 constexpr uint32_t kTile = 0x3a2b46, kFrame = 0x4e4260, kFrameOn = 0x7c7086;
 constexpr uint32_t kTurnMs = 270, kOpenMs = StepMode::kOpenMs;   // the next bar comes in from the left, and so do the lanterns of another lane: no picture has all of it to draw
 
@@ -378,7 +378,7 @@ struct House {
             const int of = condB(s.cond), each = of > 4 ? 2 : 3;
             for (int k = 0; k < of; ++k) put(cv, k == condA(s.cond) - 1 ? kYes : kNo, mid - of * each / 2 + k * each, under, each - 1, 2);
         } else if (s.cond != COND_ALWAYS) {
-            put(cv, s.cond == COND_FIRST ? kYes : s.cond == COND_FILL ? kAmber : kNo, mid - 3, under, 6, 2);
+            put(cv, s.cond == COND_FIRST ? kYes : s.cond == COND_FILL ? kFillOnly : kNo, mid - 3, under, 6, 2);
         }
         if (energyLo(s) != EN_BREAK || energyHi(s) != EN_PEAK)   // the levels it plays at, along its string's hook, the lowest at the left
             for (int e = EN_BREAK; e <= EN_PEAK; ++e) put(cv, e >= energyLo(s) && e <= energyHi(s) ? kSoft : kNo, x + hang - 5 + 3 * e, y0 + 4, 2, 2);

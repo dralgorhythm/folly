@@ -137,7 +137,7 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
     // LOCK, INFO or a page counter: the name on the left, the tag on the right. The name comes first: with no room for both the tag goes
     // (a lock's colour and an INFO's hatching say it too).
     if (tw && Canvas::measure(F::kDisplay600_16, lab.c_str(), kLs04) + kTagGap + tw <= kCapW - 2 * kTagPad) {
-        cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, c.tag.c_str(), c.lock ? kLock : c.costTag ? kAmber : kDim, Align::Right, kLs04, 0, a);
+        cv.text(F::kDisplay600_16, x + kCapW - kTagPad, y + 7, c.tag.c_str(), c.lock ? kLock : c.costTag ? kCapInk : kDim, Align::Right, kLs04, 0, a);
         cv.text(F::kDisplay600_16, x + kTagPad, y + 7, lab.c_str(), labC, Align::Left, kLs04, 0, a);
     } else {
         cv.text(F::kDisplay600_16, x + kCapW / 2, y + 7, lab.c_str(), labC, Align::Center, kLs04, kCapW - 16, a);
@@ -453,7 +453,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
 }
 
 // SHIFT held alone (C2, control clarity: the screen names the keys, no sticker, L10): the panel's two key blocks as they sit,
-// each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in amber, what SHIFT + it does on this page (KeyMap.h's SHIFT
+// each key with what is printed on it, what it is now (its page, or app/KeyMap.h nameOf) and, in the page's colour, what SHIFT + it does on this page (KeyMap.h's SHIFT
 // rows). The order inside a block is the board's (a trio, a 3x3, a trio, then the block's odd key, at the outer corner).
 // `parts`: how many of its thirds are up, two columns of keys each
 static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
@@ -486,7 +486,7 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
             const char* name = v ? v->name : nameOn(k, here);
             const bool built = v ? v->built : true;
             cv.text(F::kDisplay600_16, x + kCellW / 2, y + 19, name ? name : "", built ? kCapInk : kDim, Align::Center, kLs02, kCellW - 8);
-            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, kAmber, Align::Center, kLs02, kCellW - 8);
+            if (const Brief* g = shiftRow(k, here)) cv.text(F::kDisplay600_16, x + kCellW / 2, y + 37, g->brief, acc, Align::Center, kLs02, kCellW - 8);
         }
 }
 

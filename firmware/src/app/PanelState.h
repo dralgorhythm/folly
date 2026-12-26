@@ -20,7 +20,7 @@ namespace app {
 // A new page: one row, its controller as a Ui member and its draw function.
 #define FOLLY_MODES(X)                                           \
     X(Play, "PLAY", Home, playMode_, drawPlay, 0x5cb8b0)         \
-    X(Step, "STEP", Step, stepMode_, drawStepMode, 0xe8a640)     \
+    X(Step, "STEP", Step, stepMode_, drawStepMode, 0xf0b89c)     \
     X(Sound, "SOUND", Excite, soundMode_, drawSound, 0x5cb8b0)   /* its accent is its sound page's (Screen.cpp accent()) */ \
     X(Mixer, "MIX", Mix, mixerMode_, drawMixer, 0xf4c868)        \
     X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
