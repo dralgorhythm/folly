@@ -97,6 +97,8 @@ struct PanelState {
     //  * modePlaysLanes    {Play, Sound, Movers, Browse, Fx, Mixer}: HOME, MIX and the pages that shape a sound — a lane key plays the lane as it selects it. The
     //    others (the lists) select in silence, so no hit strays into the song; so does MIX while the song plays (Ui::pressLayer).
     static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Movers || m == Mode::Browse || m == Mode::Fx || m == Mode::Mixer; }
+    //  * modeHasKeys       {Sound, Source, Movers, Fx, Browse}: the pages of one lane, where KEYS plays it (app/PlayKeys.h).
+    static bool modeHasKeys(Mode m) { return m == Mode::Sound || m == Mode::Source || m == Mode::Movers || m == Mode::Fx || m == Mode::Browse; }
     static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx || m == Mode::Mixer; }
 
     // ---- typed transitions for the lock (one owner, no raw field writes scattered across Ui and the modes)

@@ -111,6 +111,7 @@ class Sequencer {
     // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
     // lane's own sound (a trigger note)
     void midiKeyDown(int li, int vel, int pitch);
+    int notchFor(int li, int pitch, int& off);
     void midiKeyUp(int li, int pitch);
     bool begun() const { return running_ && tp_.playGen == gen_; }
     double clockTickAt(uint32_t n) const {

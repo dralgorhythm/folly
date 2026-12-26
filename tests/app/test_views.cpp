@@ -156,7 +156,7 @@ int main() {
         r.shiftKey(v.key); r.shiftKey(v.key);
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }
-    for (const Key k : {Key::Osc1, Key::Osc2, Key::Flt1, Key::Flt2}) {
+    for (const Key k : {Key::Osc1, Key::Flt1, Key::Flt2}) {   // (SOURCE: KEYS, ctest play_keys)
         Rig r;
         r.shiftKey(k);
         ok(r.ui->mode() == Mode::Play && r.ui->toast() && strstr(r.ui->toast(), "NO WHOLE MIX"), std::string(viewOfKey(k)->name) + " says it has no whole mix");

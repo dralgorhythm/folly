@@ -3,6 +3,7 @@
 #include "app/ChordSound.h"
 #include "app/Take.h"
 #include "app/KitSwap.h"
+#include "app/PlayKeys.h"
 #include "app/Print.h"
 #include "app/Roles.h"
 
@@ -299,21 +300,29 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
     tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, (int8_t)notch, 0, tp_.pat, key});
 }
 
+// The note of a step on lane `li` that sounds nearest to `pitch` now (on a FREE lane it may be past a step's reach); `off`: how far from it
+DBOY_COLD int Sequencer::notchFor(int li, int pitch, int& off) {
+    const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);
+    const bool smp = laneSampler(li);
+    int notch = pitch - rootOf(li);
+    off = smp ? 0 : abs(scaled(pitch) - pitch);
+    if (f == Follow::Free) return notch;
+    const int want = pitch + (smp ? smpTonic(li) : 0);   // the scale degree or chord tone
+    off = 128;   // count-ok: further than any MIDI note
+    for (int n = lim::kNote.lo; n <= lim::kNote.hi; ++n) {
+        const int d = abs(harm_.note(laneRoot(li), f, head(li).base + n, harm_.sounding()) - want);
+        if (d < off) { off = d; notch = n; }
+    }
+    return notch;
+}
+
 DBOY_COLD void Sequencer::midiKeyDown(int li, int vel, int pitch) {
     KeyHeld& k = keyHeld_[cap::kLanes + li];
     if (k.on) keyLength(k, clock_);   // (a step holds one note: the new key ends the one before)
     k.on = false;
     if (pitch == kLiveBase) { keepHit(li, vel, kLiveBase, clock_, LiveHit::kNoKey); return; }
-    const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);
-    int notch = pitch - rootOf(li);
-    if (f != Follow::Free) {   // the scale degree or chord tone that sounds nearest to it now
-        const int want = pitch + (laneSampler(li) ? smpTonic(li) : 0);
-        int best = 128;   // count-ok: further than any MIDI note
-        for (int n = lim::kNote.lo; n <= lim::kNote.hi; ++n) {
-            const int off = abs(harm_.note(laneRoot(li), f, head(li).base + n, harm_.sounding()) - want);
-            if (off < best) { best = off; notch = n; }
-        }
-    }
+    int off;
+    int notch = notchFor(li, pitch, off);
     while (notch > lim::kNote.hi) notch -= 12;   // (past a step's reach: the same note an octave nearer)
     while (notch < lim::kNote.lo) notch += 12;
     k = {clock_, 0, (uint8_t)li, tp_.pat, (int8_t)notch, true, false};
@@ -371,14 +380,24 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         e.note.sampler = smp ? 1 : 0;
         const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
         const int up = h.notch == kLiveBase ? 0 : h.notch, notch = head(li).base + up;   // a note key (H04c): notches over BASE; on a lane that follows nothing, semitones
-        const int pitch = f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) + up : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
+        const int pitch = h.exact ? PlayKeys::tonic(head(li), pj_.sounds[li].role, pj_.key, pj_.scale) + h.notch - (smp ? smpTonic(li) : 0)
+                        : f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) + up : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
         e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
         tp_.hitAtMs[li] = lastMs_;
         probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
         push(e);
         handHeard(li, h.vel);
-        if (h.rec) keepHit(li, h.vel, h.notch, e.at, h.key);
+        if (!h.rec) continue;
+        if (h.exact) {   // what a step plays back as it was heard, or nothing
+            int off;
+            const int n = notchFor(li, e.note.pitch, off);
+            const bool lost = off || n < lim::kNote.lo || n > lim::kNote.hi;
+            h.notch = lost ? kLiveLost : (int8_t)n;
+            if (holds) keyHeld_[h.key].notch = h.notch;
+            if (lost) { tp_.recorded.push(RecHit{(uint8_t)li, h.vel, 0, 0, kLiveLost}); continue; }
+        }
+        keepHit(li, h.vel, h.notch, e.at, h.key);
     }
 }
 

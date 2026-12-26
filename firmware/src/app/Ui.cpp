@@ -804,6 +804,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
         say(Toast::NotBuilt, v.name);
         return;
     }
+    if (whole && v.place == Place::Source) { keysKey(); return; }
     soundMode_.endEdit();
     const int all = whole ? MixPages::wholeOf(v.place) : -1;
     if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
@@ -945,6 +946,12 @@ void Ui::keyDown(Key k) {
 #if DBOY_BOARD_SESSION
     gLastControl = (int)k;
 #endif
+    if (ps.shift && k != Key::Shift && (keys_.sharp || (keysOn() && keysPlay_))) {   // KEYS: nine dots is the sharp being played, and the other keys are themselves
+        ps.shift = false;
+        keyDown(k);
+        ps.shift = true;
+        return;
+    }
     if (showTook((int)k, true)) return;
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
@@ -1076,6 +1083,12 @@ void Ui::openRecorder() {
 
 void Ui::keyUp(Key k) {
     const auto quick = [this](uint32_t at) { return clock_.nowMs() - at < feel::kThoughtMs; };   // (held longer with nothing used: thought better of)
+    if (keys_.sharp && ps.shift && k != Key::Shift) {
+        ps.shift = false;
+        keyUp(k);
+        ps.shift = true;
+        return;
+    }
     if (showTook((int)k, false)) return;
     letGo();
     undo_.more();
@@ -1090,7 +1103,7 @@ void Ui::keyUp(Key k) {
     }
     if (k == Key::Shift) {
         peeks(k, shiftAt_, shiftUsed_);
-        ps.shift = false;
+        ps.shift = keys_.sharp = false;
         layers();
         dirty();
     }
@@ -1457,7 +1470,7 @@ void Ui::postFill(uint8_t hold) {
 // interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
 void Ui::soloLane(int l) {
     solo_ ^= (uint16_t)(1u << l);
-    tp_.solo = soloHeard();
+    tp_.solo = soloHeard();   // (the rest of it is back with the next tick)
     if (solo_ >> l & 1) say(Toast::LaneSolo, l + 1);
     else if (solo_) say(Toast::LaneSoloOff, l + 1);
     else say(Toast::SoloOff);
@@ -2386,11 +2399,69 @@ void Ui::playLane(int i) {
 }
 
 void Ui::keyPlays(int key, LiveHit h) {
-    if (Harmony::followOf(pattern().lanes[h.lane], pj_.sounds[h.lane].role) != Follow::Free) {   // (a drum's hit is a step long, however the key is held)
+    if (h.notch != kLiveBase || Harmony::followOf(pattern().lanes[h.lane], pj_.sounds[h.lane].role) != Follow::Free) {   // (a drum's hit is a step long, however the key is held)
         h.key = (uint8_t)key;
         keysPlay_ |= (uint16_t)(1u << key);
     }
     tp_.live.push(h);
+}
+
+// ---- KEYS (app/PlayKeys.h): the lane keys play the lane picked
+int Ui::keyNote(int i) const {
+    const int s = PlayKeys::step(pj_.scale, i);
+    return s < 0 ? -1 : PlayKeys::tonic(lane(), sound().role, pj_.key, pj_.scale) + 12 * keysOctave() + s + (ps.shift ? 1 : 0);
+}
+
+void Ui::keysKey() {
+    if (keysHere()) {
+        if (keys_.came && ps.mode == Mode::Source) openPlace(viewOf(Place::Source));   // (the same press twice goes back, as on every page)
+        keysEnd();
+        return;
+    }
+    ps.closeLock();
+    keys_.came = !PanelState::modeHasKeys(ps.mode);
+    if (keys_.came) openPlace(viewOf(Place::Source));
+    keys_.on = true;
+    say(Toast::KeysOn, ps.sel + 1);
+    dirty();
+}
+
+void Ui::keysEnd() {
+    if (!keys_.on) return;
+    keys_.on = false;
+    say(Toast::KeysOff);
+    dirty();
+}
+
+void Ui::keysPress(int i) {
+    dirty();
+    if (i >= PlayKeys::kNotes) {
+        int8_t& o = keys_.octave[ps.sel];
+        const int to = o + (i == PlayKeys::kUp ? 1 : -1), at = keyNote(0) + 12 * (to - o);
+        if (to > PlayKeys::kOctaves || at + 12 > 127) say(Toast::NoHigher);
+        else if (to < -PlayKeys::kOctaves || at < 0) say(Toast::NoLower);
+        else o = (int8_t)to;
+        return;
+    }
+    if (ps.shift) keys_.sharp = true;
+    if (PlayKeys::step(pj_.scale, i) < 0) return;
+    const bool rec = stepRecording();
+    if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
+    if (recHeld_) recUsed_ = true;
+    LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
+    h.notch = (int8_t)(PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (ps.shift ? 1 : 0));
+    h.exact = true;
+    if (!rec) keys_.rests = (int8_t)ps.sel;
+    keys_.restAt = clock_.nowMs();
+    keyPlays(i, h);
+}
+
+// The lane's own steps wait while it is played, and come back a bar after the last key is up. With REC on they sound: the take joins them.
+void Ui::keysRest() {
+    if (keys_.rests < 0) return;
+    const uint32_t now = clock_.nowMs();
+    if (keysPlay_) keys_.restAt = now;
+    if (!keys_.on || !tp_.playing || stepRecording() || now - keys_.restAt >= (uint32_t)(60000 * cap::kStepsPerBar / cap::kStepsPerBeat / clampi(bpmOf(pj_, pattern().bpm), lim::kBpm.lo, lim::kBpm.hi))) keys_.rests = -1;
 }
 
 bool Ui::post(core::Landing l, bool rec) {
@@ -2524,6 +2595,7 @@ void Ui::writeRecorded() {
         if (h.lane >= kLanes) continue;
         const uint32_t key = h.key < kLanes * 2 ? 1u << h.key : 0u;
         if (songOn() && !h.gate) { if (!takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); } continue; }   // (a MIDI key's, over the song: playLane says it for a lane key)
+        if (h.notch == kLiveLost) { say(Toast::NoteNotKept); continue; }
         if (h.gate) {   // the key is up: the note it wrote is as long as it was held
             if (!(keysRec_ & key)) continue;
             keysRec_ &= ~key;
@@ -2572,12 +2644,15 @@ void Ui::layerDown(int i) {
     ownSounds();
     touched();
     settle();
-    controller().rest();
-    shiftUse();
+    const bool plays = keysOn();   // (a note uses nothing that is held, and ends no turn)
+    if (!plays) {
+        controller().rest();
+        shiftUse();
+    } else if (ps.shift && !shiftUsed_) { shiftUsed_ = true; dirty(); }
     deleteAsked_ = -1;
     letAskGo();
     if (stepRecording()) undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
-    else press();
+    else if (!plays) press();
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
     if (muteDown_ && i < kLanes) {   // M held: that lane's mute; the selected lane stays. The lane key held too: that lane alone
@@ -2589,6 +2664,7 @@ void Ui::layerDown(int i) {
     }
     if (holds_.verb != Key::Count && i < kLanes) { verbPress(i); return; }   // C, P, the small ring or the dot held: that lane
     if (peek_ == Key::Shift) endPeek();
+    if (plays) { keysPress(i); return; }
     if (handHeld() && i < cap::kHandSlots) { deckUsed_ = true; handKey(i); return; }   // DECK held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
@@ -2628,6 +2704,7 @@ void Ui::layerUp(int i) {
         h.key = (uint8_t)i;
         h.up = true;
         tp_.live.push(h);
+        if (keys_.on) dirty();
     }
     if (pageKeys_ >> i & 1) {
         pageKeys_ &= (uint16_t)~(1u << i);
@@ -2854,7 +2931,8 @@ void Ui::tick() {
     findsTick();
     knockTick(now);
     momentsTick(now);
-    if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard();
+    keysRest();
+    if (!exportSess_.running()) tp_.solo = show_.on ? 0 : soloHeard() | (uint32_t)(keys_.rests >= 0) << (kRestBit + (keys_.rests & 15));
     if (!exportSess_.running() && !show_.on) { lookUnsaved(now); keepWork(now); }
     switch (exportSess_.pump()) {
         case ExportSession::Pump::Idle: break;

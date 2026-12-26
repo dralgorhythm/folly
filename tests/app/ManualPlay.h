@@ -832,6 +832,22 @@ void readSounds() {
     r.press("HOME"); makeSound(r.sound(0), core::unit::Drum, engines::paramsOf); makeSound(r.sound(1), core::unit::Prism, engines::paramsOf);
     r.lane(1); const std::string e1 = labels("EXCITE"), b1 = labels("BODY"), c1 = labels("COLOUR");
     r.press("HOME"); r.lane(2); r.is(labels("EXCITE") != e1 && labels("BODY") != b1 && labels("COLOUR") == c1, "two change with the engine, COLOUR is the same");
+
+    r.at("the lane keys are now a keyboard");
+    const auto sounds = [&r](int n) { r.tp.hitAtMs[r.ui->sel()] = 0; r.lane(n); return r.tp.hitAtMs[r.ui->sel()] != 0; };
+    r.press("HOME"); r.lane(2); r.with("SHIFT", "SOURCE"); r.is(r.ui->keysOn() && r.ui->sel() == 1 && sounds(5) && r.ui->sel() == 1, "a lane key plays the lane, and picks none");
+    for (const char* page : {"EXCITE", "BODY", "COLOUR", "SOUNDS", "MOD", "FX", "SOURCE"}) { r.press(page); r.is(r.ui->keysOn(), std::string("on ") + page + " too"); }
+    r.at("Keys 1 to 8 are the song's scale");
+    r.is(r.ui->keyNote(7) - r.ui->keyNote(0) == 12, "key 8 is the octave");
+    const int plain = r.ui->keyNote(2); r.hold("SHIFT"); r.is(r.ui->keyNote(2) == plain + 1, "a semitone higher"); r.lane(3); r.letGo("SHIFT");
+    r.lane(9); r.is(r.ui->keyNote(2) == plain - 12, "9: an octave down"); r.lane(10); r.is(r.ui->keyNote(2) == plain, "10: up");
+    r.at("choose the lane");
+    r.press("LANE DOWN"); r.is(r.ui->sel() == 2, "the next lane"); r.press("LANE UP"); r.is(r.ui->sel() == 1, "and back");
+    r.at("the lane's own steps wait");
+    r.press("PLAY"); r.bars(1); r.lane(1); r.is(r.tp.solo >> kRestBit == 1u << 1, "its steps wait"); r.bars(2); r.is(!r.tp.solo, "and are back");
+    r.press("REC"); r.lane(1); r.is(r.ui->stepRecording() && !r.tp.solo, "with REC they go on"); r.press("REC"); r.press("STOP");
+    r.at("and the lane keys are lanes again");
+    r.with("SHIFT", "SOURCE"); r.is(!r.ui->keysOn(), "off"); r.with("SHIFT", "SOURCE"); r.press("HOME"); r.is(!r.ui->keysOn(), "and HOME does it too");
 }
 
 void readEngines() {

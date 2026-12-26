@@ -346,6 +346,16 @@ On {{key:SOUNDS}}, with a sound in the picture, or on any sound page, hold {{key
 ### Three keys for one sound
 {{key:EXCITE}} is what starts the sound, {{key:BODY}} is what it starts, and {{key:COLOUR}} is what happens to it afterwards. The first two change with the engine. Colour is the same for every lane.
 
+### Play it on the lane keys
+Hold {{key:SHIFT}} and press {{key:SOURCE}}: the lane keys are now a keyboard for the lane you are on. They stay that on {{key:SOURCE}}, {{key:EXCITE}}, {{key:BODY}}, {{key:COLOUR}}, {{key:SOUNDS}}, {{key:MOD}} and {{key:FX}}, so one hand plays while the other turns a knob.
+
+- Keys 1 to 8 are the song's scale, from the key note to the one above it. The line under the picture names them. A note sounds until you let its key go. Hold {{key:SHIFT}} and a key plays a semitone higher.
+- 9 and 10 go an octave down and up. Each lane keeps its own.
+- {{key:LANE UP}} and {{key:LANE DOWN}} choose the lane.
+- While the song plays, the lane's own steps wait until you have let go for a bar. With {{key:REC}} on they go on, and what you play is written with them. A step can't hold every note: a semitone outside the scale is heard, and the screen says it was not written.
+
+Press {{key:SHIFT}} + {{key:SOURCE}} again, or {{key:HOME}}, and the lane keys are lanes again.
+
 ## engines | The engines
 
 An engine is a way of making sound. To hear what one can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}: the shelf holds its sounds alone.

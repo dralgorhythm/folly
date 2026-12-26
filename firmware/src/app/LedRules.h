@@ -14,6 +14,7 @@
 //                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark. DECK's HAND too
 //   - which lanes are thrown? FX held: a lane thrown into a send is on
 //   - which chord?          INFO held: the degree the band is on; one that waits for the bar line blinks fast
+//   - where is the key?     KEYS: the key note and its octave (1 and 8) are on; a key that sounds is turned over
 //   - what does the World say?  the page of a World that has the lane keys, while it plays (worlds/World.h HANDS): its own lights
 //   - which Grounds?        L held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
 //   - which note?           STEP, a lane that follows the harmony: the key of the note at the cursor; playing, of the step that sounds
@@ -111,6 +112,8 @@ struct LedView {
     bool pickLane = false;                   // SHIFT on STEP
     bool notes = false;                      // STEP on a lane that follows the harmony
     int note = -1;                           // the note its keys show, in keys; -1 none
+    bool keys = false;                       // KEYS: the lane keys play the lane
+    uint16_t keysDown = 0;                   // ... the ones that sound
     bool movers = false;                     // MOD is on screen
     uint16_t moved = 0;                      // the lanes with a mover at work
 };
