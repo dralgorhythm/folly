@@ -2,12 +2,6 @@
 
 #include "main.h"
 #include "midi/MidiParser.h"
-#include "usart.h"
-
-// One byte lands here each time; the HAL's interrupt-driven receive is re-armed from the completion callback. At 31250 baud
-// that is at most ~3100 interrupts a second, which is nothing. (The stock firmware re-arms with DMA after the first byte;
-// plain interrupts are simpler and equally robust at this rate.)
-uint8_t midiRxData = 0;
 
 namespace midi {
 
@@ -19,13 +13,13 @@ static Parser parser;
 void setChannel(uint8_t ch) { parser.setChannel(ch); }
 
 void start() {
-    HAL_HalfDuplex_EnableReceiver(&huart1);
-    HAL_UART_Receive_IT(&huart1, &midiRxData, 1);
+    ATOMIC_CLEAR_BIT(USART1->CR1, USART_CR1_TE | USART_CR1_RE);
+    ATOMIC_SET_BIT(USART1->CR1, USART_CR1_RE);
+    ATOMIC_SET_BIT(USART1->CR3, USART_CR3_EIE);   // a broken or a lost byte interrupts too
+    ATOMIC_SET_BIT(USART1->CR1, USART_CR1_RXNEIE_RXFNEIE);
 }
 
-void onByteReceived() {
-    const uint8_t b = midiRxData;
-    HAL_UART_Receive_IT(&huart1, &midiRxData, 1);   // re-arm first: never lose the next byte to our own processing
+static void take(uint8_t b) {
     ++stats.bytes;
     Event e;
     if (parser.feed(b, e)) {
@@ -34,11 +28,15 @@ void onByteReceived() {
     }
 }
 
-void onReceiveError() {
-    ++stats.errors;
-    __HAL_UART_CLEAR_FLAG(&huart1, UART_CLEAR_OREF | UART_CLEAR_FEF | UART_CLEAR_NEF | UART_CLEAR_PEF);
-    parser.reset();   // a corrupted byte may sit in the middle of a message
-    HAL_UART_Receive_IT(&huart1, &midiRxData, 1);
+// One byte an interrupt: at 31250 baud at most ~3100 a second, which is nothing.
+extern "C" void USART1_IRQHandler() {
+    const uint32_t is = USART1->ISR;
+    if (is & USART_ISR_RXNE_RXFNE) take((uint8_t)USART1->RDR);
+    if (is & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE)) {
+        ++stats.errors;
+        USART1->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
+        parser.reset();   // a corrupted byte may sit in the middle of a message
+    }
 }
 
 }  // namespace midi
