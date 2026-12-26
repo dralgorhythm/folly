@@ -766,6 +766,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool deleteUnread_ = false;         // it cannot be read, so it would go for good: that has been said
     uint32_t seenPatChanges_ = 0, seenSongEnds_ = 0, seenCardRefusals_ = 0;
     int lastShown_ = -1;
+    uint32_t shownRun_ = 0;   // ... and the run it was in (Transport::playGen)
     uint32_t shownAt_ = 0;   // when the step sounding now was first seen
     static constexpr uint32_t kClockGoneMs = 2000;   // more than five steps at the slowest tempo there is
     bool waitsForClock() const { return tp_.playing && tp_.clockExt && (tp_.shownStep < 0 || clock_.nowMs() - shownAt_ >= kClockGoneMs); }   // PLAY is on, and the other machine silent: not started yet, or gone

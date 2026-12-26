@@ -5812,6 +5812,10 @@ static void testGlobalAndMod() {
         ok(waits() == "MIDI", "the clock stands still: it waits again");
         r.tp.gstep = 8; r.tp.shownStep = 8;
         ok(waits().empty(), "and plays on");
+        r.sv.now += 2000;
+        ok(waits() == "MIDI", "it stands still once more");
+        r.tp.gstep = 0; r.tp.playGen = r.tp.playGen + 1;   // (Instrument::fromTheTop: a new run, the same step shown)
+        ok(waits().empty(), "and begins again on the step it stopped on");
         r.key(Key::Stop);
         ok(waits().empty(), "stopped, it waits for nobody");
     }
@@ -5828,6 +5832,10 @@ static void testGlobalAndMod() {
         ok(has(told(), "CLOCK IS NOW SYNC"), "then the clock: " + u.toast());
         loads(1);
         ok(has(told(), "CLOCK IS NOW INT"), "back to its own: " + u.toast());
+        u.key(Key::SongK);
+        ok(u.pj->clock == 2 && has(u.toast(), "UNDONE") && has(told(), "CLOCK IS NOW SYNC"), "UNDO of a load says it too: " + u.toast());
+        u.shiftKey(Key::SongK);
+        ok(u.pj->clock == 0 && has(told(), "CLOCK IS NOW INT"), "and REDO: " + u.toast());
         loads(0); told();
         u.pj->clock = 0;
         loads(1);

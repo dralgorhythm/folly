@@ -2219,6 +2219,7 @@ void Ui::undoNow(bool again) {
         say(card_.cardProblem() != Toast::None ? card_.cardProblem() : Toast::NotUndone);
         return;
     }
+    const uint8_t followed = pj_.clock;
     int16_t sample[kSounds];
     uint8_t phrase[kLanes];
     uint32_t before[kLanes];
@@ -2267,6 +2268,7 @@ void Ui::undoNow(bool again) {
     finds_.undone(pj_, again);
 #endif
     toldLane(t, again, before);
+    if (song) songs_.tellsClock(followed);
     if (temp_.byPedal()) morphTo(morphAt_);   // (from the homes as they are now)
     dirty();
 }
@@ -3095,7 +3097,7 @@ void Ui::tick() {
     if (ease_.on()) dirty();   // a scene still on its way to its values
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
-    if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
+    if (const uint32_t run = tp_.playGen; shown != lastShown_ || run != shownRun_) { lastShown_ = shown; shownRun_ = run; shownAt_ = now; dirty(); }   // (a leader can begin again on the step it stopped on)
     if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
