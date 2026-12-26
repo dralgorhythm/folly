@@ -112,8 +112,8 @@ void laneHits() {
     const float half = r.s.lane[f];
     r.h.struck(3, 1);
     step();
-    ok(half < 0.15f && half > 0.03f && fabsf(r.s.lane[f] - half) < 0.01f, "half of RATE later it has nearly gone, and a ghost note does not cut it short");
-    r.run(44100 / kBlock);
+    ok(half < 0.3f && half > 0.2f && fabsf(r.s.lane[f] - half) < 0.01f, "half of RATE later a quarter is left, and a ghost note does not cut it short");
+    r.run(2 * 44100 / kBlock);
     ok(r.s.lane[f] == 0.0f, "in the end it is home");
     Rig g;
     g.m[0] = reads(MSRC_ZERO + 2, MTGT_FILTER, 1000);

@@ -22,12 +22,13 @@ constexpr int kListenTouchFrom = kListenWheelFrom + 1;
 constexpr int kListenLaneFrom = kListenTouchFrom + 1;
 constexpr int kListenFroms = kListenLaneFrom + cap::kLanes;   // entries on the FROM knob
 
+static_assert(MSRC_VALUE == MSRC_VEL + 1 && MSRC_WHEEL == MSRC_VALUE + 1 && MSRC_TOUCH == MSRC_WHEEL + 1 && MSRC_LANE == MSRC_TOUCH + 1, "listenSource counts through them");
 constexpr uint8_t listenSource(int f) {   // FROM entry `f`, clamped to the list
     f = f < 0 ? 0 : f >= kListenFroms ? kListenFroms - 1 : f;
     if (f == 0) return MSRC_OFF;
     if (f < kListenZeroFrom) return moverWorld((f - kListenWorldFrom) / cap::kReadings, (f - kListenWorldFrom) % cap::kReadings);
     if (f < kListenVelFrom) return (uint8_t)(MSRC_ZERO + f - kListenZeroFrom);
-    return (uint8_t)(MSRC_VEL + f - kListenVelFrom);   // (their, and the lanes' ids follow one another)
+    return (uint8_t)(MSRC_VEL + f - kListenVelFrom);   // (and on through the lanes)
 }
 constexpr int listenFrom(uint8_t source) {   // 0 for a source the list has not
     for (int f = 1; f < kListenFroms; ++f) if (listenSource(f) == source) return f;
