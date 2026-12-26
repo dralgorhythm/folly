@@ -144,7 +144,7 @@
     X(KeptHitsCut, "KEPT, # HITS CUT")                      \
     X(KeptLocksLeft, "KEPT, # LOCKS LOST")                  \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
-    /* phrases (the SOURCE page) */                         \
+    /* phrases (PATTERN on STEPS) */                         \
     X(NameKept, "@ KEPT")                                   \
     X(NameReplaced, "@ REPLACED")                           \
     X(KeptLocksLost, "KEPT, # LOCKS LOST")                  \

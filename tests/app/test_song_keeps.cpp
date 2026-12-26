@@ -296,7 +296,7 @@ struct Session {
                 r.ui->turn(one(4), one(61) - 30);   // count-ok: the four depths
                 r.key(Key::Right);
                 r.ui->turn(0, one(2) ? 60 : one(30));
-                r.ui->turn(3, one(18));   // count-ok: SOURCE's place
+                r.ui->turn(3, one(18));   // count-ok: a pattern's place
                 r.ui->turn(1, one(61) - 30);
                 moved += song() != before;
                 break;

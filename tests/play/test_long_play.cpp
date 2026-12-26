@@ -268,7 +268,7 @@ struct Player {
     std::string at;   // the action being played
     std::vector<uint8_t> started;   // the song it began on, which the card need not have
     bool bad = false;
-    bool waits = false;   // the hands go to the shores and to STEP's held keys
+    bool waits = false;   // the hands go to the shores and to STEPS' held keys
 
     explicit Player(uint32_t seed) {
         static std::vector<int16_t> store(kFactoryFrames);
@@ -753,7 +753,7 @@ struct Player {
             tap(kOpens[b % kOpenKeys]);
             ++reached["REC left with a take"];
         }
-        else {   // SOURCE: LILT and LEAN
+        else {   // STEPS: LILT and LEAN
             lane(b % kLanes, 15);
             tap(Key::Lane);
             tap(viewOf(Place::Notes).key);

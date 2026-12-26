@@ -231,7 +231,7 @@ A hit with no chord has {{knob:NOTES SLIDE/SLIDE}} there. Turn it up, and the no
 
 On a hit with a chord the same knob is {{knob:NOTES HELD/STRUM}}, which spreads the chord's notes in time.
 
-On a sampler lane, {{knob:NOTES SAMPLE/STEP SAMPLE}} gives one hit a sample of its own.
+On a sampler lane, {{key:NOTES}} gives one hit a sample of its own: with the hit picked, the first knob is `STEP` and the name of the folder the sample comes from.
 
 ## source | Where hits come from
 

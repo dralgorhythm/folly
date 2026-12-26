@@ -7,7 +7,7 @@
 // The rows ask in the order Ui::layerDown hands the keys out, so the lights always say what a press would do now.
 //   - which lanes sound?    left M held: a lane that is not muted is on; one whose mute flips on the bar line blinks slowly until it does
 //   - which lanes are solo? SHIFT held on MIX: the lanes picked, none dark
-//   - which steps?          STEP's grid: a step that plays is on, the cursor blinks slowly, an open lock blinks fast; keys 9 and 10 say a
+//   - which steps?          STEPS' grid: a step that plays is on, the cursor blinks slowly, an open lock blinks fast; keys 9 and 10 say a
 //                           page before / after
 //   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
 //   - which cards?          DECK's key held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the

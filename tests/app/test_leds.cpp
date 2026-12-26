@@ -46,14 +46,14 @@ static void laneRules() {
     ok(laneKeys(v) == 1u << 3, "stopped, no flips: " + bin(laneKeys(v), 10));
     for (int i = 0; i < app::kLanes; ++i) r.tp.hitAtMs[i] = 0;
 
-    // STEP's grid: steps that play, the cursor slow, keys 9/10 the pages
+    // STEPS' grid: steps that play, the cursor slow, keys 9/10 the pages
     r.key(Key::Lane);
     r.ui->layerDown(0); r.ui->layerUp(0);
     r.lane(0).len = 16; setSource(r.lane(0), SRC_STEPS);
     for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
     setStepOn(r.st(0, 1), true); setStepOn(r.st(0, 4), true); setStepOn(r.st(0, 9), true);
     r.stepNext();
-    ok(r.ui->mode() == Mode::Step, "STEP's grid is on screen");
+    ok(r.ui->mode() == Mode::Step, "STEPS' grid is on screen");
     const int cur = r.ui->cursor();
     v = ledView(*r.ui, at(false, false));
     const uint16_t dark = laneKeys(v);

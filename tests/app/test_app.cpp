@@ -241,7 +241,7 @@ struct Rig {
     void laneOn(int i) { const Key k = ui->mode() == Mode::Notes ? Key::Osc2 : Key::Sub; ui->keyDown(k); sv.now += 300; ui->tick(); tap(i); ui->keyUp(k); }   // STEPS or NOTES: its own key held, and a lane key is that lane
     void hold(int i, uint32_t ms) { ui->layerDown(i); sv.now += ms; ui->tick(); ui->layerUp(i); }
     void lockStep(int i, Key page) { ui->layerDown(i); key(page); ui->layerUp(i); }   // a step's key held and a page's pressed: that page, on the step's lock
-    // (SOURCE's own knob: the hand then rests, and the lane takes the source. A test of the wait turns `ui` itself.)
+    // (PATTERN: the hand then rests, and the lane takes it. A test of the wait turns `ui` itself.)
     void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); if (ui->mode() == Mode::Step && e == 0) rests(); }
     void rests() { sv.now += 200; ui->tick(); }
     void toPhrase() { for (int k = 0; k < 4; ++k) ui->turn(0, -1); for (int k = 0; k < 2; ++k) ui->turn(0, 1); rests(); }   // PATTERN: YOUR STEPS, EUCLID, PHRASE
@@ -1097,7 +1097,7 @@ static void testSampler() {
     }
     // drum lane: sample per step
     r.home(); r.tap(7); r.step(); for (int i = 0; i < 64 && r.ui->cursor() != 2; ++i) r.shiftKey(Key::Right);
-    ok(r.ui->cursor() == 2, "SHIFT + an arrow moves STEP's cursor");
+    ok(r.ui->cursor() == 2, "SHIFT + an arrow moves the step in the frame");
     r.step(1);
     ok(r.ui->mode() == Mode::Notes && !has(r.toast(), "NOTES"), "the fork with a step picked: NOTES, with the sample per step on a drum lane; the footer names it, no message does");
     ok(r.label(0) == "STEP SAMPLE" && r.val(0) == "LANE", "the knob STEP SAMPLE, the step plays the lane's sample");
@@ -3385,7 +3385,7 @@ static void testSettle() {
             r.turn(noteKnob, 2);
             r.ui->layerUp(5);
             ok(L.st[5].note != before5 && L.st[6].note == before6, "back in STEP: hold step 6 + turn NOTE edits step 6");
-        } else ok(false, "STEP page has a NOTE knob: " + r.labels(0) + " / " + r.labels(4));
+        } else ok(false, "a held step has a NOTE knob: " + r.labels(0) + " / " + r.labels(4));
     }
 }
 
@@ -7060,7 +7060,7 @@ static void testPitchLens() {
     ok(h.pitch == (uint8_t)Follow::Key && !memcmp(g.steps, was.steps, sizeof g.steps) && notch(0) == 2, "turned back to FOLLOWS KEY, the lane is as it was");
     // NOTE, on STEP
     r.step(0); r.ui->ps.cursor = 0;
-    ok(r.label(4) == "NOTE", "STEP's NOTE knob");
+    ok(r.label(4) == "NOTE", "a held step's NOTE knob");
     r.turn(4, 1);
     ok(notch(0) == 3 && sounds(0) == 65, "FOLLOWS KEY: a click is a degree, III to IV (" + std::to_string(sounds(0)) + ")");
     h.base = 2;
@@ -7639,7 +7639,7 @@ static void testSourceChoice() {
         r.key(Key::SongK);
         ok(same(h, own), "one UNDO for the whole visit");
     }
-    {   // SOURCE, then PHRASE more than once, seconds apart: still one UNDO
+    {   // PATTERN, then PHRASE more than once, seconds apart: still one UNDO
         Rig r;
         r.home();
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
@@ -7662,7 +7662,7 @@ static void testSourceChoice() {
         ok(heardFrom(h) == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
     }
     {   // the review's findings (PR 1917): the first click is part of the visit; a lane written by anything else ends it; another knob finds
-        // the page the SOURCE knob was left on; a phrase the lane had before waits for its bar too
+        // the page PATTERN was left on; a phrase the lane had before waits for its bar too
         Rig r;
         r.home();
         Ground& g = r.pj->grounds[r.tp.pat];
@@ -7810,7 +7810,7 @@ static void testPhraseKeepsLane() {
     }
 }
 
-// One choice on SOURCE is one step of UNDO, named for the most of what it takes back; one that ends where it began is none at all (issue 1906)
+// One choice on PATTERN is one step of UNDO, named for the most of what it takes back; one that ends where it began is none at all (issue 1906)
 static void testSourceUndoName() {
     Rig r;
     r.home();
@@ -7846,7 +7846,7 @@ static void testSourceUndoName() {
     }
 }
 
-// F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
+// F03 #309: on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
 // steps, source STEPS, one undo; a chord phrase's hits print as chord locks
 static void testPhrasePrint() {
     Rig r;

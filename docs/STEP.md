@@ -16,6 +16,8 @@ gives them back to the lane. A step picked on one page is picked on the other, s
 On NOTES a key only plays, unless it is asked to write: a hit is picked, and takes the note; or REC is on, which stopped writes one step after another, and playing
 writes where the key fell. A keyboard that wrote whenever the song stood still lost notes nobody meant to touch.
 
+**SLIDE** on NOTES is the whole lane's, and a picked hit has its own. It has the seat of ARP GATE while there is no arpeggio, so no knob there is dead for long.
+
 A page's own key held with a lane key goes to that lane, and the page stays. On both the lane keys are something else already.
 
 ## While the song plays

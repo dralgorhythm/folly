@@ -47,7 +47,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T9 | The names: Starters, Dares, Moves; the worlds' names; EXCITE, BODY, COLOUR |
 | T12a | COLOUR has the same eight knobs on every lane |
 | T14 | The right light bar is a bar clock, not a second meter |
-| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
+| T17 | The arrows go round the pages of one key and never leave it (STEPS: along the steps; NOTES: along the hits); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
 | T23 | PUNCH: one knob over the whole mix |
 | T24 | THROW: hold FX and press a lane key, and the lane spills into the echo |
 | T25a | CHORUS is a choice for a send slot, not a third send |
@@ -87,7 +87,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 14, 14.2 | Harmony: one chord the whole band hears. PITCH says how a lane follows: FREE, KEY (a degree of the scale), CHORD (a chord tone), or AUTO by the sound's role. STRAY lets a note land one step off |
 | 14.3 | A Ground's progression: chord slots as degrees, RATE, LENGTH, WANDER, BORROW from the parallel scale, and what moves it on |
 | 14.4 | A world's hit value becomes melody through BASE and RANGE |
-| 14.5 | Playing harmony: hold HARMONY and the lane keys are chords; TURNAROUND; notes on STEP's lane keys |
+| 14.5 | Playing harmony: hold HARMONY and the lane keys are chords; TURNAROUND; notes on NOTES' lane keys |
 | 14.6, 14.7 | Libraries of progressions; what harmony costs (a table lookup when a note starts) |
 | 15 | Phrases: a lane's worth of steps, read-only, scrolled while the band plays. PRINT makes one your own |
 | 16, 16.1 | Sound content: what a set of sounds is for |

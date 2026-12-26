@@ -285,7 +285,7 @@ inline void owlsAt(Rig& r, int preset) {
     r.ui->layerDown(kFirstOwl); r.ui->layerUp(kFirstOwl);
     r.key(Key::Osc1);
 }
-// Lane 1 plays factory phrase `id` (F03's SOURCE states): kept in the project, the lane on it, as the SOURCE page's PHRASE knob leaves it
+// Lane 1 plays factory phrase `id` (the phrase states): kept in the project, the lane on it, as STEPS' PHRASE knob leaves it
 inline void phraseLane(Rig& r, uint16_t id) {
     for (int i = 0; i < factoryPhraseCount(); ++i) {
         Phrase ph;

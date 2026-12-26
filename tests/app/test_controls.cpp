@@ -47,7 +47,7 @@ int main() {
     shippedPresets();
     std::vector<Screen> screens;
     std::set<std::string> seen;   // a sound page is one screen per engine; another page is one screen unless its knobs differ by lane (HOME's
-                                  // B1, STEP's faces on a sampler lane): then each kind of lane whose knobs differ gets its own row
+                                  // B1, NOTES on a sampler lane): then each kind of lane whose knobs differ gets its own row
     for (const Kind& k : kinds())
         for (int v = 0; v < kViewCount; ++v) {
             const ViewRow& row = kViews[v];
