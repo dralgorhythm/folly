@@ -374,7 +374,10 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 el += l * l;
                 er += r * r;
             }
-        if (!(el < 64.0f && er < 64.0f)) onlySane(xl, xr, n);   // (under 8 x 8 together, every sample is under 8; a NaN fails it too)
+        if (!(el < 64.0f && er < 64.0f)) {   // (under 8 x 8 together, every sample is under 8; a NaN fails it too)
+            onlySane(xl, xr, n);
+            if (!(el + er < 1e9f)) rack_->strip[p].clear();   // (no sound is so loud: LOW, MID, HIGH and COMP would hold it for as long as the lane plays)
+        }
     }
     uint32_t heard = 0;
     for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];

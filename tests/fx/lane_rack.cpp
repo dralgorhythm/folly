@@ -22,7 +22,9 @@ struct Rig {
     std::unique_ptr<fx::FxSection> s = std::make_unique<fx::FxSection>();
     app::FxSettings f;
     float l[P][kBlock], r[P][kBlock], gain[P];
-    int at = 0, bpm = 120;
+    int at = 0, bpm = 120, side = -1;
+    float poke = 0.0f;   // goes into the next block's lane 1, on `side`: once
+    double right = 0.0;   // the energy of the mix's right side, all of it
     Rig() {
         app::defaultFx(f);
         s->setLaneLines(lines.data(), 4);
@@ -47,8 +49,11 @@ struct Rig {
         }
         s->apply(f, bpm);
         s->setPlace(0.0f, true, kBlock);
+        if (side >= 0) (side ? r : l)[0][5] = poke;   // count-ok: somewhere in the block
+        side = -1;
         if (s->active()) s->process(pl, pr, gain, mask, ol, orr, kBlock);
         out.insert(out.end(), ol, ol + kBlock);
+        for (float x : orr) right += (double)x * x;
         at += kBlock;
     }
     std::vector<float> play(uint32_t mask, float seconds) {
@@ -183,6 +188,34 @@ int main() {
             const float ms = 1000.0f * ((float)i / kSr + 0.02f), want = 0.75f * 60000.0f / (float)bpm;
             printf("     %d BPM: the first echo at %.0f ms, wanted %.0f\n", bpm, ms, want);
             ok(std::fabs(ms - want) < 12.0f, "TIME follows the tempo");
+        }
+    }
+    {   // one bad number in a lane that goes on playing: what stands in the lane may start again, but not stay silent
+        const auto after = [](int id, int side, float poke) {   // id < 0: LOW, MID and HIGH, and COMP
+            Rig a;
+            const int16_t tone[4] = {60, -30, 40, 0}, comp[4] = {0, 0, 0, 600};   // count-ok: LaneStrip's four
+            if (id < 0) a.s->setStrip(0, id == -1 ? tone : comp);
+            else a.put(0, (core::UnitId)id, 700);
+            a.play(1, 1.0f);
+            a.side = side;
+            a.poke = poke;
+            a.play(1, 3.0f);
+            double left = 0.0;
+            a.right = 0.0;
+            for (float x : a.play(1, 1.0f)) left += (double)x * x;
+            return 10.0 * std::log10(std::fmin(left, a.right) / kSr + 1e-20);   // (the quieter side)
+        };
+        for (int id = -2; id < 1000; ++id) {   // count-ok: every number an effect can have
+            const fx::lane::EffectDesc* const d = id > 0 ? fx::lane::find((core::UnitId)id) : nullptr;
+            if (id >= 0 && !d) continue;
+            const double was = after(id, -1, 0.0f);
+            for (const float poke : {NAN, INFINITY, 1e20f})
+                for (int side : {0, 1}) {
+                    const double now = after(id, side, poke);
+                    char what[128];
+                    snprintf(what, sizeof what, "%s after one %g on the %s: %.1f dB, %.1f without", d ? d->name : id == -1 ? "LOW, MID, HIGH" : "COMP", (double)poke, side ? "right" : "left", now, was);
+                    ok(now > was - 10.0, what);   // (a sweep that starts again is elsewhere; a lane that is gone is under -100)
+                }
         }
     }
     printf("%s lane_rack\n", fails ? "FAIL" : "ok");
