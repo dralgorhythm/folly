@@ -14,12 +14,14 @@
 
 #include "PresetHost.h"
 #include "app/FxParams.h"
+#include "app/Kit.h"
 #include "app/Model.h"
 #include "app/OldAmp.h"
 #include "app/OldSynth.h"
 #include "app/ProjectFile.h"
 #include "app/Params.h"
 #include "app/SampleLib.h"
+#include "app/Spelling.h"
 #include "audio/Instrument.h"
 #include "engines/ColourParams.h"
 #include "engines/Prism.h"
@@ -390,9 +392,54 @@ void oldAmp(Rig& rig) {
     ok(load() && !memcmp(&back->moves, &was->moves, sizeof(MoveList)), name, "which are saved and load again");
 }
 
+// A song and a kit from before a step stored its pitch (issue 1935): the demo as main 6c324d2 saved it, with that build's own list of where every
+// note stood (before_pitch_song.txt: `lane` Ground, lane, its PITCH; `step` Ground, lane, step, position), and a card kit as ddd1519 (K18)
+// wrote it. The file's version has not moved, so both open. Each note of the song is on the position it held, and a lane that said FREE says
+// IN KEY, which is what FREE did (app/ProjectFile.cpp spellOldNotes; that a position plays what it played: tests/core/test_lens.cpp).
+void beforePitch(Rig& rig) {
+    const char* name = "before_pitch";
+    auto pj = std::make_unique<Project>(), scratch = std::make_unique<Project>();
+    {
+        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k18_kit.KIT", "rb");
+        auto kit = std::make_unique<Kit>();
+        FileSource src(f);
+        bool sounds = false;
+        const bool read = f && readKit(src, *scratch, *kit, &rig.lib);
+        for (int l = 0; read && l < kLanes; ++l) sounds = sounds || kitHas(*kit, l);
+        ok(read && sounds, name, "a kit K18 wrote opens, with its sounds");
+        if (f) fclose(f);
+    }
+    FILE* f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.nmpj", "rb");
+    FileSource src(f);
+    const bool read = f && readProject(src, *scratch, *pj, &rig.lib);
+    ok(read, name, "the song reads");
+    if (f) fclose(f);
+    f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.txt", "r");
+    ok(f != nullptr, name, "its list of positions");
+    if (!read || !f) return;
+    char line[64];
+    int lanes = 0, steps = 0, moved = 0, lens = 0;
+    while (fgets(line, sizeof line, f)) {
+        int g, l, i, v;
+        if (sscanf(line, "lane %d %d %d", &g, &l, &v) == 3) {   // count-ok: the fields of a line
+            ++lanes;
+            lens += pj->grounds[g].lanes[l].pitch != (v == (int)Follow::Free ? (int)Follow::InKey : v);
+        } else if (sscanf(line, "step %d %d %d %d", &g, &l, &i, &v) == 4) {   // count-ok: the fields of a line
+            ++steps;
+            const StepCore& st = stepAt(pj->grounds[g], l, i);
+            moved += !stepOn(st) || stepNotch(*pj, pj->grounds[g], l, st) != v;
+        }
+    }
+    fclose(f);
+    ok(lanes == 20 && steps == 394, name, "every lane and step of the list");   // count-ok: what the list holds
+    ok(!lens, name, "FREE is IN KEY, every other PITCH as it was");
+    ok(!moved, name, "every note on the position it held");
+}
+
 int main() {
     shippedPresets();
     Rig rig;
+    beforePitch(rig);
     oldAmp(rig);
     sound(rig);
     lockedSteps();

@@ -250,7 +250,7 @@ std::vector<Song> songs() {
 
 const SampleLib& libOf(const Song& s) { return s.onCard ? *gCard : factoryLib(); }
 
-bool build(const Song& s, Project& pj) {
+bool made(const Song& s, Project& pj) {
     setSampleLib(s.onCard ? gCard : nullptr);   // what a builder finds samples in (DEMO's card drums): none without the card, as render_song
     switch (s.kind) {
         case kStarter:   // as render_song's STARTER and PROJECTS' row; on the card, with its kit (pj.kit: it took a factory kit after all)
@@ -266,6 +266,30 @@ bool build(const Song& s, Project& pj) {
         case kStress: makeStressProject(pj); return true;
     }
     return false;
+}
+
+// The song, built; with SAVE=<folder> also kept there as a song file, and with LOAD=<folder> read back from the file another build kept there:
+// what a song saved by that build plays in this one.
+bool build(const Song& s, Project& pj) {
+    if (!made(s, pj)) return false;
+    static std::vector<uint8_t> file(1u << 20);
+    if (const char* to = getenv("SAVE")) {
+        const uint32_t n = encodeProject(pj, file.data(), (uint32_t)file.size(), &libOf(s));
+        FILE* f = n ? fopen((std::string(to) + "/" + s.id + ".nmpj").c_str(), "wb") : nullptr;
+        if (!f || fwrite(file.data(), 1, n, f) != n || fclose(f) != 0) { fprintf(stderr, "%s: not saved\n", s.id.c_str()); return false; }
+    }
+    if (const char* from = getenv("LOAD")) {
+        const std::vector<uint8_t> b = bytesOf(std::string(from) + "/" + s.id + ".nmpj");
+        struct Src : ByteSource {
+            const std::vector<uint8_t>& b;
+            size_t p = 0;
+            explicit Src(const std::vector<uint8_t>& x) : b(x) {}
+            bool read(void* d, size_t len) override { if (p + len > b.size()) return false; memcpy(d, b.data() + p, len); p += len; return true; }
+        } src(b);
+        static Project scratch;
+        if (!readProject(src, scratch, pj, &libOf(s))) { fprintf(stderr, "%s: its file is not read\n", s.id.c_str()); return false; }
+    }
+    return true;
 }
 
 // ---- the scenarios: what is changed before PLAY

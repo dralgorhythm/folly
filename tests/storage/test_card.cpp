@@ -1369,6 +1369,38 @@ static void putFile(const char* path, const std::vector<uint8_t>& d) {
     CHECK(f_close(&f) == FR_OK);
 }
 
+// A song from before a step stored its pitch (issue 1935): the demo as main 6c324d2 wrote it (tests/storage/fixtures), in a slot. The file's version
+// did not move, so it is ours and not someone else's: it loads with its notes, the keep after it writes, and what was kept loads. (The kept
+// song's own files differ from a slot's by the marks at their end, which say nothing of how a note is stored.)
+static void testSongBeforePitch() {
+    baseCard();
+    CHECK(boot());
+    std::vector<uint8_t> old;
+    if (FILE* f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.nmpj", "rb")) {
+        uint8_t part[4096];
+        for (size_t n; (n = fread(part, 1, sizeof part, f)) > 0;) old.insert(old.end(), part, part + n);
+        fclose(f);
+    }
+    CHECK(!old.empty());
+    putFile("MY FOLLY/PROJ7.DBP", old);
+    CHECK(boot());
+    app::SlotInfo si;
+    CHECK(board::card.slotInfo(6, si) && !si.other);
+    int missing = 0;
+    makeDefaultProject(*pj);
+    CHECK(board::card.loadSlot(6, *pj, *scratch, *lib, missing));
+    int notes = 0;
+    for (const Ground& g : pj->grounds) for (const StepCore& st : g.steps) notes += stepOn(st);
+    CHECK(notes == 394);   // count-ok: the notes that song holds (fixtures/before_pitch_song.txt)
+    pj->bpm = 91;
+    CHECK(board::card.keepWork(*pj, {6, true}, *lib));
+    CHECK(boot());
+    WorkPlace at;
+    makeDefaultProject(*pj);
+    CHECK(board::card.loadWork(*pj, *scratch, *lib, at, missing) == board::Card::Work::Loaded && pj->bpm == 91);
+    CHECK(!problems(false));
+}
+
 static void testBackdrops() {
     const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
     CHECK(!ff.empty() && !sand.empty());
@@ -3419,6 +3451,7 @@ void testCard() {
     testSealedHeap();
     testReadsInPieces();
     testWorkSetAside();
+    testSongBeforePitch();
     testEarlierWork();
     testLeft();
     testReviewCases();
