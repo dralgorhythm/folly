@@ -1192,7 +1192,7 @@ function(share_firmware_objects)
         list(FILTER _i EXCLUDE REGEX "^${CMAKE_CURRENT_SOURCE_DIR}(/|$)")     # tests/ shadows no firmware header
         list(REMOVE_ITEM _i ${FW} ${_fw_abs})                                  # every one of these sources sees firmware/src, however it is spelled
         get_target_property(_l ${_t} LINK_LIBRARIES)
-        list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads)$")   # the fork's headers and defines change no object outside it
+        list(FILTER _l EXCLUDE REGEX "^(fw_dsp|fw_dsp_config|Threads::Threads|ZLIB::ZLIB)$")   # the fork's headers and defines change no object outside it; zlib is the references' (app/GreyPng.h)
         foreach(_p d o i l)
             if(NOT _${_p})
                 set(_${_p} "")
