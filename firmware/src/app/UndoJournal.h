@@ -50,7 +50,7 @@ public:
 
     int undos() const { return done_; }
     int redos() const { return n_ - done_; }
-    bool open() const { return open_; }
+    bool open() const { return open_ && !lost_; }   // (a gesture longer than the ring has no record: undoTag() is not its)
     size_t used() const { return used_; }
     const Tag& undoTag() const { return rec(done_ - 1).tag; }   // (undos() > 0)
     Tag& undoTag() { return rec(done_ - 1).tag; }
@@ -62,6 +62,7 @@ public:
         if (open_) return true;
         dropRedos();
         open_ = done_ > 0;
+        old_ = 0;
         return open_;
     }
     // A gesture that is there even if no byte changed (what it did is elsewhere: on the card).
@@ -122,6 +123,9 @@ public:
     // (What of it has changed is taken before or after: a byte may be in a gesture twice.)
     void cover(size_t from, size_t to) { if (open_ && !lost_) add(from, to - from); }
     void close() { open_ = lost_ = false; }
+    // The open gesture is one without an end (a take), and is about to be looked at once more: a byte it has already is not added again, however many runs
+    // it has by now. (Not for a gesture found in one look: each of its runs would be held against all before it.)
+    void goesOn() { if (open()) old_ = rec(n_ - 1).runs; }
     // The open gesture ended where it began (a knob turned and turned back): there is nothing to undo, so it was no gesture. Called before close, with
     // everything taken. A gesture of many runs is not looked at.
     void dropIdle() {
@@ -240,6 +244,7 @@ private:
         r.tag = tag;
         done_ = n_;
         open_ = true;
+        old_ = 0;
     }
     void dropNewest() {
         const Rec& r = rec(--n_);
@@ -274,9 +279,9 @@ private:
         used_ += kRunHead + n;
     }
     bool kept(const Rec& r, size_t at, size_t n) const {
-        if (r.runs > kWalk) return false;
+        const int walked = r.runs > kWalk ? old_ : r.runs;
         size_t p = r.at;
-        for (int i = 0; i < r.runs; ++i) {
+        for (int i = 0; i < walked; ++i) {
             const Head h = head(p);
             if (h.at <= at && at + n <= h.at + h.n) return true;
             p = after(p, h);
@@ -399,6 +404,7 @@ private:
     size_t room_ = 0, head_ = 0, used_ = 0;
     Rec recs_[kRecords];
     int first_ = 0, n_ = 0, done_ = 0;   // records oldest first; the first done_ can be undone, the rest redone
+    int old_ = 0;   // the open gesture's runs before the look going on (goesOn)
     bool open_ = false, lost_ = false;
     size_t cellsAt_ = 0, cellSize_ = 1;
     int nCells_ = 0;

@@ -141,6 +141,42 @@ int main() {
         k.dropIdle();
         ok(k.undos() == 1, "one with no bytes was asked for: it stays");
     }
+    {   // a gesture longer than the ring (#1990): nothing to undo, and no record that anyone could write to; the next one is kept again
+        static uint8_t v[600], sh[600], rg[256];
+        static app::UndoJournal<Tag, 8> k;
+        const app::UndoJournal<Tag, 8>::Part vp{v, sizeof v};
+        k.init(&vp, 1, sh, rg, sizeof rg);
+        v[599] = 1; k.take(0, sizeof v, Tag{1}); k.close();
+        for (int i = 0; i < 500; i += 20) { v[i] = 1; k.take(0, sizeof v, Tag{2}); }
+        for (int i = 0; i < 40; ++i) { v[(i % 25) * 20 + 3] ^= 1; k.take(0, sizeof v, Tag{2}); }
+        ok(!k.undos() && !k.open(), "longer than the ring: nothing to undo, and it does not say it is open");
+        k.goesOn();
+        k.dropIdle();
+        k.cover(0, 8);
+        ok(!k.undos() && k.used() == 0, "what else is asked of it meanwhile does nothing");
+        k.close();
+        v[7] = 5;
+        ok(k.take(0, sizeof v, Tag{3}) && k.open() && k.undoTag().id == 3 && k.undo() && v[7] == 0, "the next gesture is kept");
+    }
+    {   // a take that goes on and on over the same hundred places is as long as the places are
+        static uint8_t v[600], sh[600], rg[2048];
+        static app::UndoJournal<Tag, 8> k;
+        const app::UndoJournal<Tag, 8>::Part vp{v, sizeof v};
+        k.init(&vp, 1, sh, rg, sizeof rg);
+        size_t used = 0;
+        for (int i = 0; i < 5000; ++i) {
+            v[(i * 7 % 30) * 20] = (uint8_t)(i % 250 + 1);
+            v[(i * 11 % 100) * 6] = (uint8_t)(i % 250 + 1);
+            k.goesOn();
+            k.take(0, sizeof v, Tag{1});
+            if (i == 499) used = k.used();
+        }
+        ok(k.undos() == 1 && k.used() == used, "a take of 5000 changes takes the room of its places: " + std::to_string(k.used()) + " for " + std::to_string(used));
+        k.undo();
+        bool all = true;
+        for (const uint8_t b : v) all = all && !b;
+        ok(all, "and one UNDO has all of it as it was");
+    }
     {   // a knob turned for a long time is one gesture and one run
         uint8_t v[64] = {}, sh[64], rg[64];
         static app::UndoJournal<Tag, 4> k;
