@@ -92,6 +92,7 @@
     X(Fill, "FILL TO THE BAR")                              \
     X(Drain, "ENERGY DRAINS TO BAR")                            \
     X(LaneMuted, "LANE # MUTED")                            \
+    X(LanesMuted, "# LANES MUTED")                          \
     X(LaneOn, "LANE # ON")                                  \
     X(LaneSolo, "LANE # SOLO")                              \
     X(LaneSoloOff, "LANE # SOLO OFF")                       \
@@ -282,6 +283,10 @@
     X(SampleListFull, "SAMPLE LIST FULL")                   \
     X(WaitingForSound, "WAITING FOR SOUND")                 \
     X(Recording, "RECORDING")                               \
+    X(WaitingForBar, "WAITING FOR THE BAR")                 \
+    X(NoRoomForBars, "NO ROOM: FEWER BARS")                 \
+    X(BarsDoIt, "BARS DOES THAT")                          \
+    X(TakeOffBars, "TAKE LOST ITS BARS")                    \
     X(TakeClipped, "TAKE CLIPPED")                          \
     X(ExportMissing, "SAVED, # WAVS MISSING")               \
     X(SongSaved, "SONG SAVED TO @")                         \

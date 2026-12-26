@@ -138,6 +138,18 @@ DBOY_COLD void CardTable::unbase(Project& pj) {
         }
 }
 
+DBOY_COLD void CardTable::leaveLane(int l) {
+    constexpr uint32_t kOfLane = 1u << (int)CardDo::Offset | 1u << (int)CardDo::Mute | 1u << (int)CardDo::Rate | 1u << (int)CardDo::Mask | 1u << (int)CardDo::Repeat |
+                                 1u << (int)CardDo::Pitch | 1u << (int)CardDo::Length | 1u << (int)CardDo::Replay;   // (a phrase goes back only on a lane that plays one)
+    for (CardOnTable& t : t_) {
+        int n = 0;
+        for (int i = 0; i < t.n; ++i) if (!(kOfLane >> (int)t.moves[i].what & 1) || t.moves[i].at != l) t.moves[n++] = t.moves[i];
+        t.n = (uint8_t)n;
+    }
+    derive();
+    changed();
+}
+
 DBOY_COLD void CardTable::swingOwn(Project& pj, int gi) {
     int held = 0;
     for (CardOnTable& t : t_)

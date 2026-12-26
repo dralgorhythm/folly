@@ -1,6 +1,6 @@
 #pragma once
 // CRC-32, half a byte a step (a bit a step cost 46 instructions a byte; a byte a step takes 1 KB of flash). `crc`: what the bytes before gave.
-// Inline, so that every file that needs it has one it may call: memory::unpack() does before any packed code can run.
+// Inline, so that every file that needs it has one it may call.
 #include <stddef.h>
 #include <stdint.h>
 

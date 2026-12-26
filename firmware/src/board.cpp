@@ -9,7 +9,7 @@
 #include "i2c.h"
 #include "i2s.h"
 #include "sdmmc.h"
-#include "usart.h"
+#include "midi/MidiPort.h"
 
 #ifndef DBOY_CPU_520
 #define DBOY_CPU_520 0
@@ -117,8 +117,7 @@ extern "C" void System_Initialize() {
     MX_I2C4_Init();
     MX_I2S3_Init();
     // MX_SDMMC2_SD_Init();
-    MX_USART1_UART_Init();
-    MX_USART6_UART_Init();
+    midi::setUpPorts();
     startTimers();
 }
 

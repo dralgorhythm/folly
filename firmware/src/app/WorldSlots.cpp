@@ -76,24 +76,54 @@ void WorldSlots::setLeads(int gi) {
     settles_ = clampi((int)((most + cap::kTicksPerStep - 1) / cap::kTicksPerStep), 1, cap::kStepsPerBar - 1);
 }
 
-void WorldSlots::run(uint64_t end, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs) {
-    constexpr int kStep = cap::kWorldSlots * kCopies;
-    int busy = stepped ? kStep : -1;
-    for (int s = 0; s < cap::kWorldSlots; ++s) {
-        if (tp_.temp.worlds || shadow_[s].on) shadows(s, running);
-        for (int h = 0; h < kCopies; ++h) {
-            if (h && !shadow_[s].on) break;
-            Run& r = h ? home_[s] : slots_[s];
-            Due& d = h ? dueHome_[s] : due_[s];
-            const int unit = s * 2 + h;
-            while (due(r.next > r.lead ? r.next - r.lead : 0, end, d)) {
-                // (a slot that waited goes past a step's block, never past another unit's tick: that one ticks at most every few blocks)
-                if (busy >= 0 && busy != unit && r.slot.desc && !(r.waited && busy == kStep)) { r.waited = true; break; }
-                tick(s, h != 0, tap, ctx, nowMs);
-                r.waited = false;
-                if (r.slot.desc) busy = unit;
-            }
+// The World a slot hears has a tick due no later than the slot's own next one: its hits may be pulled back as far as this tick, so they come first.
+// (Asked of the seats as they play and as they were asked, like setLeads(). A home copy asks its fellow home copy: the slots are all through by then, or
+// wait for one. A slot TEMP left alone hears the home copy of a World let go of, from the landing on: it waits for both.)
+bool WorldSlots::waits(const Run& r, int s, bool home) const {
+    const Ground& g = pj_.grounds[r.ground];
+    const uint8_t li = g.worlds[s].hear;
+    if (li >= kLanes) return false;
+    for (const int in : {(int)tp_.seat[li], (int)seatOf(g.lanes[li])}) {   // (from 1, 0: none)
+        if (!in || in > s || (home && !shadow_[in - 1].on)) continue;
+        const Run& heard = home ? home_[in - 1] : slots_[in - 1];
+        if (heard.slot.desc && dueTick(heard) <= dueTick(r)) return true;
+        if (!home && !shadow_[s].on && shadow_[in - 1].on && dueTick(home_[in - 1]) <= dueTick(r)) return true;
+    }
+    return false;
+}
+
+// The next of the slots and home copies with a tick due before `end`: slot s is s * 2, its home copy s * 2 + 1, -1 none
+int WorldSlots::pick(uint64_t end) {
+    int best = -1;
+    core::Tick first = 0;
+    for (int h = 0; h < kCopies && best < 0; ++h) {   // what sounds before the silent copies
+        for (int s = 0; s < cap::kWorldSlots; ++s) {
+            if (h && !shadow_[s].on) continue;
+            const Run& r = h ? home_[s] : slots_[s];
+            if (!due(dueTick(r), end, h ? dueHome_[s] : due_[s])) continue;
+            if (!r.slot.desc) return s * 2 + h;   // (an empty slot costs nothing and holds nobody up)
+            if ((best >= 0 && r.next >= first) || (s && waits(r, s, h != 0))) continue;
+            best = s * 2 + h;
+            first = r.next;
         }
+    }
+    return best;
+}
+
+void WorldSlots::run(uint64_t end, int frames, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs) {
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (tp_.temp.worlds || shadow_[s].on) shadows(s, running);
+    const int shares = (frames + kShare - 1) / kShare - (stepped ? 1 : 0);
+    int ran = 0, placed = 0;
+    for (int u; (u = pick(end)) >= 0;) {
+        const int s = u / 2;
+        const bool home = u % 2 != 0;
+        if ((home ? home_[s] : slots_[s]).slot.desc) {
+            const bool behind = (home ? dueHome_[s] : due_[s]).at + (uint64_t)(frames + kShare) < end;
+            const int room = behind ? shares * kCatchUp : shares;
+            if (ran >= kShareTicks * room || placed >= kSharePlacing * room) break;
+            ++ran;
+        }
+        if (tick(s, home, tap, ctx, nowMs)) ++placed;
     }
     nextStep();
 }
@@ -147,7 +177,7 @@ void WorldSlots::nextStep() {
         for (int h = 0; h < kCopies; ++h) {
             if (h && !shadow_[s].on) break;
             const Run& r = h ? home_[s] : slots_[s];
-            const uint32_t st = (r.next > r.lead ? r.next - r.lead : 0) / cap::kTicksPerStep;
+            const uint32_t st = dueTick(r) / cap::kTicksPerStep;
             if (st < worldStep_) worldStep_ = st;
         }
     }
@@ -168,10 +198,11 @@ void WorldSlots::placeOf(uint32_t g, int& gi, int& ps) const {
     ps = ((p % len) + len) % len;   // (behind the playhead: a hit QUANTIZE pulled into the step just played)
 }
 
-// One tick of slot s (or its shadow's home copy): its hits, QUANTIZEd and placed, each to `tap` with the sideTag they carry (0: none)
-void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
+// One tick of slot s (or its shadow's home copy): its hits, QUANTIZEd and placed, each to `tap` with the sideTag they carry (0: none). True when it placed one
+bool WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     Run& r = home ? home_[s] : slots_[s];
     const core::Tick w = r.next;
+    const bool empty = !r.slot.desc;
     int gi, ps;
     placeOf(w / cap::kTicksPerStep, gi, ps);
     if (w % core::kTicksPerBar == 0) {   // a bar line: a type change, a new seed or a Ground landing restarts the world; CYCLE and the leads follow edits
@@ -187,8 +218,9 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     const uint8_t side = home ? sideTag(s, shadow_[s].par, true) : shadow_[s].on ? sideTag(s, shadow_[s].par, false) : 0;
     if (!r.slot.desc) {   // an empty slot (or a world this build lacks) costs nothing: it wakes on the next bar line to look again
         r.next = (w / core::kTicksPerBar + 1) * core::kTicksPerBar;
-        return;
+        return false;
     }
+    if (empty) return false;   // (a World woke here: its first tick takes its turn like any other)
     r.next = w + 1;
     ++r.ticks;
     const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
@@ -201,10 +233,11 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     worlds::TimedHit hits[kRoom];
     int n = nIn ? worlds::tick(r.slot, w, hits, kRoom, in, (uint8_t)nIn) : worlds::tick(r.slot, w, hits, kRoom);
     if (r.slot.mischiefFired && !home) probe(ProbeKind::Mischief, w, s, 0, 0);
-    if (!n) return;
+    if (!n) return false;
     n = worlds::merge(hits, n);
     const core::Tick now = w > r.lead ? w - r.lead : 0;   // the transport tick this one is due at: nothing lands before it
     const core::Tick grid = (core::Tick)qGridTicks(ws.grid);
+    bool any = false;
     for (int k = 0; k < n; ++k) {
         const worlds::TimedHit& h = hits[k];
         core::Tick at = worlds::quantize(h.tick, ws.quantize, grid);
@@ -214,8 +247,10 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
         r.lastAt[h.channel] = at;
         int hgi = gi, hps = ps;
         if (at / cap::kTicksPerStep != w / cap::kTicksPerStep) placeOf(at / cap::kTicksPerStep, hgi, hps);
+        any = true;
         tap(ctx, s, Placed{h, at, (uint8_t)hgi, (uint8_t)hps}, side, nowMs);
     }
+    return any;
 }
 
 void WorldSlots::hear(bool running, int li, core::Tick t, int vel, int value, int rank, uint8_t from, uint8_t side) {
