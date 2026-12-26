@@ -20,7 +20,7 @@ Folly is based on Nemesis by Ulf Sandfrost. It is an independent project, not ma
 
 {{install:PLEASE READ THIS FIRST}}
 
-! The first release: It has been tried on one device, so you may meet a bug that nobody has met yet. Keep your backup.
+! The first release: It has been tried on one device, with hardware version V1.00, so you may meet a bug that nobody has met yet. Keep your backup.
 
 ## install | Installing
 
