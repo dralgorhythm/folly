@@ -1929,6 +1929,7 @@ void Ui::saveSlot() {
     }
     int i = slot_;
     SlotInfo there;
+    songs_.leftEnds(true);   // (it may be on its way to this slot)
     cardSlots_.look(i);   // (it may not have answered when the card came back)
     const bool other = (i != undo_.beside.slot || !onItsTape()) && cardSlots_.info(i, there);   // another song is in that slot
     if (other && !confirmed(Ask::Save, i, Toast::AgainReplaces, there.name)) return;

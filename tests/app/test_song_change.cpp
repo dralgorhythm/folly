@@ -1788,7 +1788,29 @@ static void testOtherCardLate(bool same) {
     }
 }
 
+// A new song leaves by a load and is still on its way to slot 1: a SAVE there asks, as over any other
+static void testSaveOverComing() {
+    Rig r;
+    onTheTape(r, kNewRow, false);
+    r.sv.leftLate = true;
+    bring(r, false, 3);
+    saidIn(r, 200);
+    SlotInfo si;
+    ok(r.ui->slotInfo(0, si), "(it is shown in slot 1 meanwhile)");
+    const std::string name = si.name;
+    if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+    toRow(*r.ui, 0);
+    r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+    ok(has(r.toast(), "AGAIN REPLACES"), "SAVE asks: " + r.toast());
+    r.sv.leftLate = false;
+    saidIn(r, 3000);
+    int missing = 0;
+    static Project back;
+    ok(r.sv.loadSlot(0, back, missing) && name == back.name && !r.ui->rowLoaded(0), "slot 1 has the song that was on its way: " + std::string(back.name));
+}
+
 int main() {
+    testSaveOverComing();
     for (const bool same : {false, true}) testOtherCardLate(same);
     for (const bool playing : {false, true}) for (const bool same : {false, true}) for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);
     for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);

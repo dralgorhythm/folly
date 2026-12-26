@@ -56,6 +56,7 @@ class SongLoads {
     bool nudged(const Project& song) const { return ofAnother() && !wrote(song); }   // it is still the tape it came from, for all its knobs
     void knowsTape();   // ... which has to be known by then, while the card's room is free
     void onTape();   // the song in memory is back: if its slot has gone since, or never got it, it is of none
+    void leftEnds(bool now);   // the song on its way to the card has got there, or not. `now`: not later
 
    private:
     enum : uint8_t { Load, ByUndo, ByRedo };
@@ -94,7 +95,6 @@ class SongLoads {
     void foundAgain();
     void otherLeft();   // it has landed: the one before it is in the second project, and stays there until
     void otherGoes();   // ... the next pass, or that has another use
-    void leftEnds(bool now);
     SongNeed needs(const Project& next, int ground, bool row) const;
     void stages();
     void callsOff();   // the one that waits gives up its bar line
