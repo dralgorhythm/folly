@@ -1,4 +1,4 @@
-"""Fern, Milo and Tiny as the Worlds have them, and Sandpile's lizard: one sheet of figures for all of them (gfx/Pets.h names its windows), baked to loom_cast.nbd.
+"""Fern, Milo and Tiny as the Worlds have them, and Sandpile's lizard: one sheet of figures for all of them (gfx/Pets.h names its windows), baked to pets_cast.nbd.
 Near ones are the poses of pets.py; far ones, on a roof or across a field, are set pixel by pixel at that place's own size."""
 import sys
 from cast import *
