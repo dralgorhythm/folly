@@ -1673,7 +1673,50 @@ static void testTakeGoesAlong() {
     ok(kept[0] == kept[1], "a load keeps of a recording what STOP does");
 }
 
+// Songs with changes leave while the card is out. It comes back, and UNDO: a song that never reached a slot is not the song of it (#1940). `swapped`: the slot
+// it was promised was empty, and the card that comes back has a song there.
+static void testPromiseNotKept(bool playing, bool swapped) {
+    const std::string how = std::string(swapped ? ", another card" : "") + (playing ? ", playing" : ", stopped");
+    Rig r;
+    if (!swapped) {
+        r.sv.saveSlot(0, *r.pj);
+        r.ui->refreshCard();
+        r.ui->startedOn({0, false});
+        change(r);
+    } else {
+        onTheTape(r, kNewRow, false);
+    }
+    if (playing) { r.play(); r.to(2); }
+    saidIn(r, 1500);
+    r.sv.pulled = true;
+    r.ui->cardNews(Toast::NoCard);
+    if (!swapped) {
+        bring(r, playing, kNewRow);
+        ok(has(saidIn(r, 4000), "NOT SAVED"), "(the first says so)" + how);
+        SlotInfo si;
+        ok(r.ui->slotInfo(0, si), "a card that does not answer empties no slot" + how);
+        writes(r); saidIn(r, 1500);
+    }
+    bring(r, playing, kDemoRow);
+    ok(has(saidIn(r, 4000), "NOT SAVED"), "(the one with notes too)" + how);
+    if (swapped) { SlotInfo si; ok(!r.ui->slotInfo(0, si), "the slot it did not reach is empty still" + how); }
+    r.sv.pulled = false;
+    if (swapped) r.sv.saveSlot(0, *r.made);
+    r.ui->refreshCard();
+    r.ui->cardNews(Toast::None);
+    saidIn(r, 3000);
+    turnBack(r, playing, false); saidIn(r, 4000);
+    ok(r.ui->loadedSlot() != 0 && r.ui->edited(), "UNDO: it is not called saved in a slot it never reached, " + std::to_string(r.ui->loadedSlot()) + how);
+    if (playing) tapKey(r, Key::Stop);
+    const std::vector<uint8_t> was = r.sv.card[0];
+    if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+    toRow(*r.ui, 0);
+    r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+    ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), "AGAIN REPLACES"), "and a SAVE there asks: " + r.toast() + how);
+}
+
 int main() {
+    for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
     testKeptOfOneMoment();
     testNameStaysBehind(false);
     testNameStaysBehind(true);
