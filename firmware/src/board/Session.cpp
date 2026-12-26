@@ -31,29 +31,32 @@ const SessionRun kK18[] = {
     {"hands 130 to 139", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 130},
     {"hands 140 to 149", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 140},
 };
-// K19 (#1825): the candidate after K18, and all that K18 asks. New: a lane played from its keys (#1929), notes stored as pitches (#1935) and four more engines run from RAM (#1176);
-// for the last two also the Worlds, every engine and the glides, as K17 had them. K19B, if something new still waits for a card, plays kK19Shared of them with it on. Then the release.
+// K19 (#1896): the candidate after K18, and all that K18 asks. New: a lane played from its keys (#1929), FILL with a SCALE on, every World's picture (#1908), four more engines
+// run from RAM (#1176). K19B is main with every song's notes stored another way (#1935): it plays the runs that touch notes, songs and pages again, on the card as K19 leaves it, so a fault
+// is on one side of that change or the other. Then the release, from the same commit as K19B. Without a K19B on the card K19 goes on to the release.
 const SessionRun kK19[] = {
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
     {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
     {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
     {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
     {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 180, 4000, FxPlain, SessionParts::NewEngine},
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"worlds", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Worlds},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
+    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
+    {"fills gov", 520, SessionScene::Stress, 1, LoadNone, 40, 4000, FxFull, SessionParts::Fills},
     {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
-    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
     {"hands 150 to 159", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 150},
     {"hands 160 to 169", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 160},
     {"hands 170 to 179", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 170},
 };
-constexpr int kK19Own = 4, kK19Shared = 7;
+constexpr int kK19Own = 9, kK19Shared = 11;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
 const Table kTables[] = {DBOY_TABLE("K18", kK18, "PLAY"), {"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B")};   // (K19B before K19: a name is found by how it begins)

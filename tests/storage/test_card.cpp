@@ -2430,9 +2430,9 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(!mine.empty());
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K19 next=14") == "MY FOLLY/");
+    CHECK(homeAt("K19 next=16") == "MY FOLLY/");
     CHECK(homeAt("K18 next=5") == "MY FOLLY/");
-    CHECK(homeAt("K19 next=15") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("K19 next=17") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K18 next=0") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
