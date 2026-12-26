@@ -184,10 +184,10 @@ bool playKits(const char* path, int blocks) {
             h.pitch = 0;
             for (int i = 0; i < cap::kStepsPerBar; i += kEvery) {
                 app::StepCore& st = app::stepAt(g, 0, i);
-                st.flags |= app::kStepOn;
+                app::setStepOn(st, true);
                 st.vel = 100;   // count-ok: a plain hit, as a Starter's x
                 st.gate = app::gateOf((kEvery - 1) * app::kGatePerStep);
-                st.note = (uint8_t)a;
+                app::setStepNote(st, (uint8_t)a);
             }
         }
         cutSlices(spec->lib->lib);

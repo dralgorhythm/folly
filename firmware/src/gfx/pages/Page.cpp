@@ -48,8 +48,8 @@ ChordPlace chordPlace(const Ui& ui, const TransportView& tp) {
 }
 
 int stepPitches(const Project& pj, const Ground& g, int lane, bool smp, const StepView& st, int* out) {
-    if (!smp) return drawnNotes(pj, g, lane, st.c.note, st.chord, st.inv, st.spread, out);
-    const int n = chordNotes(st.c.note, st.chord, st.inv, st.spread, out);
+    if (!smp) return drawnNotes(pj, g, lane, stepNote(st.c), st.chord, st.inv, st.spread, out);
+    const int n = chordNotes(stepNote(st.c), st.chord, st.inv, st.spread, out);
     for (int i = 0; i < n; ++i) out[i] = clampi(out[i], -48, 48);
     return n;
 }

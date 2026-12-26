@@ -198,7 +198,7 @@ static void offsets() {
                                                                                    std::to_string(plan.merged));
         ok(plan.steps[0].micro == -12 && plan.steps[1].micro == 11 && plan.steps[4].micro == 0 && plan.steps[7].micro == -5 && plan.steps[W - 1].micro == 6,
            tag + "each offset is the hit's distance from its nearest step");
-        ok(plan.steps[7].vel == 70 && plan.steps[0].note == 3 && plan.steps[0].gate == 16, tag + "the first hit on a step stands, with its note and gate");
+        ok(plan.steps[7].vel == 70 && stepNote(plan.steps[0]) == 3 && plan.steps[0].gate == 16, tag + "the first hit on a step stands, with its note and gate");
         applyPrint(r.pj->grounds[0], lane, plan, nullptr, 0);
         r.run(3 * W + 2);
         // pass p (from 1: PLAY's first pass can't read step 0 early) plays exactly the window's hits, a pass apart; pass 0 plays step 0 on its line

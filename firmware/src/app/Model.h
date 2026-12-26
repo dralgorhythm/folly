@@ -150,8 +150,8 @@ constexpr int condB(uint8_t c) { return ((c >> 3) & 7) + 1; }
 static_assert(cap::kCondCycle <= 8, "A and B are three bits each");
 
 struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
-    uint8_t flags;     // StepFlag
-    int8_t note;       // lim::kNote, against the lane's root (a sampler: semitones)
+    uint8_t flags_;    // StepFlag: reached through stepOn and stepMarks, below
+    int8_t note_;      // lim::kNote, against the lane's root (a sampler: semitones): reached through stepNote, below
     uint8_t vel;       // lim::kVel
     uint8_t gate;      // lim::kGate, read through gateLen
     uint8_t prob;      // lim::kProb, %
@@ -173,7 +173,19 @@ constexpr int energyLo(const StepCore& s) { return s.energy & 3; }
 constexpr int energyHi(const StepCore& s) { return (s.energy >> 2) & 3; }
 constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }   // 1..cap::kRatchets hits
 constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
-constexpr bool stepOn(const StepCore& s) { return s.flags & kStepOn; }
+// The only doors to a step's note and flags (issue 1935): nothing else names note_ or flags_ (tools/step_doors_lint.py), so what a step stores
+// can change here alone. A whole StepCore copied, compared or cleared carries both and needs no door. Each is always inlined: it costs what the field did.
+constexpr uint8_t kStepKnown = kStepOn;   // the flag bits a load keeps (sanitizeStep)
+constexpr bool stepOn(const StepCore& s) { return s.flags_ & kStepOn; }
+// The on bit alone: every other flag stays. (Written as a merge under the bit's mask, which the compiler folds: `setStepOn(s, !stepOn(s))` is one exclusive or.)
+__attribute__((always_inline)) constexpr void setStepOn(StepCore& s, bool on) { s.flags_ = (uint8_t)(s.flags_ ^ ((s.flags_ ^ (on ? kStepOn : 0)) & kStepOn)); }
+__attribute__((always_inline)) constexpr int stepNote(const StepCore& s) { return s.note_; }                 // the stored number: what it means is the lane's PITCH
+__attribute__((always_inline)) constexpr void setStepNote(StepCore& s, int note) { s.note_ = (int8_t)note; }   // not clamped: a caller with a limit applies it
+// The flag bits other than the on bit (none yet): only for what carries a whole step's flags a field at a time (the song file, sanitizeStep).
+__attribute__((always_inline)) constexpr uint8_t stepMarks(const StepCore& s) { return (uint8_t)(s.flags_ & ~kStepOn); }
+__attribute__((always_inline)) constexpr void setStepMarks(StepCore& s, uint8_t marks) { s.flags_ = (uint8_t)((s.flags_ & kStepOn) | (marks & ~kStepOn)); }
+// The stored number where it is kept, for the NOTE and PITCH knobs' rows alone (app/Bindings.cpp): the knob table turns a number in its place.
+__attribute__((always_inline)) constexpr int8_t& stepNoteRef(StepCore& s) { return s.note_; }
 // Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
 // FIRST and A of B are not played yet (they play always, as before).
 constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }
@@ -390,7 +402,7 @@ struct Ground {
     uint32_t laneFxOff;   // a bit per lane's own effect that is off while this Ground plays (laneFxBit); it keeps its values, and the mark stays with the effect when it changes place
     // A bit per step that may hold locks (lane i, step j: bit j of locked[i]). Clear: the step holds none, so the sequencer skips the pool's
     // search (P11, K4: the search is cold SDRAM on every playing step). Derived, never saved: the lock functions below keep it (a bit may be
-    // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in StepCore::flags: a dozen writers assign that byte whole.
+    // set with no lock left, never clear with one), sanitize() rebuilds it exactly. Not in a step's flags: a dozen writers assigned that byte whole when this was placed.
     uint64_t locked[cap::kLanes];
 };
 static_assert(cap::kMaxSteps <= 64, "a lane's steps fit Ground::locked's word");

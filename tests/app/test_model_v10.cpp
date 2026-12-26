@@ -84,7 +84,7 @@ static bool valid(const Project& pj) {
             REQ(h == kHearNone || h < cap::kLanes);
         }
         for (const StepCore& s : g.steps) {
-            REQ((s.flags & ~kStepOn) == 0 && inRange(s.note, lim::kNote.lo, lim::kNote.hi) && inRange(s.vel, lim::kVel.lo, lim::kVel.hi));
+            REQ(stepMarks(s) == 0 && inRange(stepNote(s), lim::kNote.lo, lim::kNote.hi) && inRange(s.vel, lim::kVel.lo, lim::kVel.hi));
             REQ(inRange(s.gate, lim::kGate.lo, lim::kGate.hi) && s.prob <= lim::kProb.hi && inRange(s.micro, lim::kMicro.lo, lim::kMicro.hi));
             REQ(energyLo(s) <= energyHi(s) && energyHi(s) < cap::kRanks && (s.energy & 0x80) == 0);
             REQ(s.cond < kCondBasic || (s.cond >= kCondAofB && s.cond < 0x80 && condB(s.cond) >= 2 && condA(s.cond) <= condB(s.cond)));

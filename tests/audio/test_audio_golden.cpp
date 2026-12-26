@@ -154,8 +154,8 @@ void writePhrase(Project& pj) {
     h.len = 16;
     for (int j = 0; j < 16; j += 2) {
         StepCore& st = stepAt(g, 0, j);
-        st.flags = kStepOn;
-        st.note = kNotes[j / 2];
+        setStepOn(st, true);
+        setStepNote(st, kNotes[j / 2]);
         st.vel = j % 8 ? 90 : 120;
         st.gate = 8;
     }

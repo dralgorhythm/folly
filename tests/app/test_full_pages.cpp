@@ -28,7 +28,7 @@ void fill(Rig& r, const std::function<void(Ground&, int, int)>& step, const std:
     }
     for (int k = 0; k < cap::kGroundLocks; ++k) setLock(g, stepPos(k % kLanes, k / kLanes), key(k), 1);
 }
-void hit(Ground& g, int l, int i) { StepCore& s = stepAt(g, l, i); s.flags |= kStepOn; s.vel = (uint8_t)(40 + i); }
+void hit(Ground& g, int l, int i) { StepCore& s = stepAt(g, l, i); setStepOn(s, true); s.vel = (uint8_t)(40 + i); }
 
 const Song kFull[] = {
     {"a knob held on each step", [](Rig& r) { fill(r, hit, [](int) { return (uint8_t)2; }); }},

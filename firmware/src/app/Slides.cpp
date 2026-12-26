@@ -68,7 +68,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         int lap = 0, led[kMaxChordNotes];
         while (songStep(lap, 0) > from) --lap;
         for (; lap < 0; ++lap) for (int i = 0; i < ln.len; ++i)
-            if (chordOf(i) && songStep(lap, i) >= from && sounds(i)) tones.at(f, songStep(lap, i), stepAt(g, lane, i).note, chordOf(i), 0, 0, led);
+            if (chordOf(i) && songStep(lap, i) >= from && sounds(i)) tones.at(f, songStep(lap, i), stepNote(stepAt(g, lane, i)), chordOf(i), 0, 0, led);
     }
     for (int lap = 0; lap < kLaps; ++lap) for (int i = 0; i < ln.len; ++i) {
         if (!sounds(i)) continue;
@@ -77,9 +77,9 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         const int pos = stepPos(lane, i), nLocks = findLocks(g, pos, &locks0), inv = lockValue(g, pos, lockKeyOfStep(LS_INV), 0), spread = lockValue(g, pos, lockKeyOfStep(LS_SPREAD), 0);
         int chord = chordOf(i);
         if (rootOnly(s, lib, &g.locks[locks0], nLocks) != RootOnly::No || takesChord(s, &g.locks[locks0], nLocks)) chord = 0;
-        drawn = drawnNotes(pj, g, lane, st.note, chord, inv, spread, seen);
+        drawn = drawnNotes(pj, g, lane, stepNote(st), chord, inv, spread, seen);
         if (f == Follow::Free) { notes = drawn; for (int k = 0; k < notes; ++k) midi[k] = seen[k]; }
-        else notes = tones.at(f, songStep(lap, i), st.note, chord, inv, spread, midi);
+        else notes = tones.at(f, songStep(lap, i), stepNote(st), chord, inv, spread, midi);
         const int hits = ratchet(st), share = kSlideUnits / hits, gate = gateLen(st.gate) * cap::kTicksPerStep;
         // a step before its line starts while the step before it still holds its locks (Sequencer::play lets go of them at the line)
         const int micro = rate == PR_DOUBLE ? st.micro / 2 * 2 : st.micro;   // (whole ticks: Sequencer::speedLane)

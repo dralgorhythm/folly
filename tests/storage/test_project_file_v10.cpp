@@ -78,7 +78,7 @@ static void testRoundTrip() {
     for (Ground& g : a.grounds) {
         g.bars = cap::kGroundBars;
         g.rest = (uint8_t)((&g - a.grounds) % cap::kRanks);   // every Energy rest level (P03)
-        for (int i = 0; i < cap::kGroundSteps; ++i) { g.steps[i].flags = kStepOn; g.steps[i].note = (int8_t)(i % 13 - 6); }
+        for (int i = 0; i < cap::kGroundSteps; ++i) { setStepOn(g.steps[i], true); setStepNote(g.steps[i], i % 13 - 6); }
         for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, i, (uint8_t)(kLockColour + i % 4), (int16_t)i);
     }
     sanitize(a, registryParams);
@@ -95,7 +95,7 @@ static void testOldNinths() {
     while (app::kChords[min9].count != app::kNinth) ++min9;
     for (int chord : {min9, 1}) {
         makeProject(a, registryParams);
-        a.grounds[0].steps[stepPos(3, 5)].flags = kStepOn;
+        setStepOn(a.grounds[0].steps[stepPos(3, 5)], true);
         setLock(a.grounds[0], stepPos(3, 5), lockKeyOfStep(LS_CHORD), (int16_t)chord);
         sanitize(a, registryParams);
         std::vector<uint8_t> f = save(a);
@@ -116,7 +116,7 @@ static void testLocksAreParamIds() {
     makeProject(a, registryParams);
     setEngine(a, 3, core::unit::Metal, registryParams);
     Ground& g = a.grounds[0];
-    g.steps[stepPos(3, 5)].flags = kStepOn;
+    setStepOn(g.steps[stepPos(3, 5)], true);
     setLock(g, stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 250);
     sanitize(a, registryParams);
     const std::vector<uint8_t> f = save(a);
@@ -148,7 +148,7 @@ static void testLocksAreParamIds() {
 static void testFxLocks() {
     makeProject(a, registryParams);
     Ground& g = a.grounds[0];
-    g.steps[stepPos(1, 2)].flags = kStepOn;
+    setStepOn(g.steps[stepPos(1, 2)], true);
     const int depth = lockKeyOf(core::ParamId{core::unit::FxComp, (uint8_t)app::kFxDuckDepth}, a.sounds[1].engine);
     const int thresh = lockKeyOf(core::ParamId{core::unit::FxComp, 1}, a.sounds[1].engine);
     const int drive = lockKeyOf(core::ParamId{core::unit::FxAmp, 1}, a.sounds[1].engine);
@@ -246,7 +246,7 @@ static void testOldKeys() {
         app::makeSound(a.sounds[l], k.engine, registryParams);
         a.sounds[l].trim = -100;
         a.grounds[0].lanes[l].root = k.root;
-        app::stepAt(a.grounds[0], l, 0).flags |= app::kStepOn;
+        app::setStepOn(app::stepAt(a.grounds[0], l, 0), true);
         ++l;
     }
     sanitize(a, registryParams);
@@ -441,11 +441,11 @@ static void testPhrases() {
     memset(&ph, 0, sizeof ph);
     ph.id = 7; ph.kind = (uint8_t)app::Role::Hat; ph.len = 12;
     memcpy(ph.name, "DRUNK HATS", 11);
-    for (int i = 0; i < ph.len; ++i) { freshStep(ph.steps[i], 20); ph.steps[i].flags = (i % 3) ? kStepOn : 0; ph.steps[i].micro = (int8_t)(i % 4 - 2); }
+    for (int i = 0; i < ph.len; ++i) { freshStep(ph.steps[i], 20); setStepOn(ph.steps[i], i % 3 != 0); ph.steps[i].micro = (int8_t)(i % 4 - 2); }
     ok(keepPhrase(a, ph) == 0 && phraseAt(a, 7) == &a.phrases[0] && !phraseAt(a, 8), "keepPhrase takes the first free slot; phraseAt finds it by id");
     app::Phrase bass = ph;
     bass.id = 300; bass.kind = (uint8_t)app::Role::Bass; bass.len = 64; memcpy(bass.name, "LONG BASS\0", 11);
-    for (int i = 0; i < 64; ++i) bass.steps[i].note = (int8_t)(i % 7);
+    for (int i = 0; i < 64; ++i) setStepNote(bass.steps[i], i % 7);
     ok(keepPhrase(a, bass) == 1, "a second one, the next slot");
     LaneHead& l = a.grounds[2].lanes[4];
     l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; setPhraseRate(l, PR_HALF); setStepRate(l, PR_DOUBLE); l.len = 12;
@@ -872,7 +872,7 @@ static void testFactoryPhrases() {
     const app::Phrase* late = byName("LATE SNARE");
     ok(late && late->steps[4].micro == 6 && late->steps[4].vel == 124 && late->steps[7].vel == 56, "micro per hit; X and o velocities");
     const app::Phrase* box = byName("WINDUP BOX");
-    ok(box && box->kind == (uint8_t)app::Role::Lead && box->steps[0].note == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
+    ok(box && box->kind == (uint8_t)app::Role::Lead && stepNote(box->steps[0]) == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
     const app::Phrase* turn = byName("PARADE");
     ok(turn && turn->len == 32 && turn->steps[31].cond == app::condAofB(4, 4) && turn->steps[29].cond == app::condAofB(2, 2) && !turn->steps[28].cond,
        "y plays every second time round, z every fourth, x always");
@@ -1319,7 +1319,7 @@ static void makeEveryField(Project& pj) {
    
     p.slots[1] = {4, kSlotBorrow};
     StepCore& st = stepAt(g, 2, 5);
-    st.flags = kStepOn; st.note = -7; st.vel = 99; st.gate = 57; st.prob = 83; st.micro = -3; st.energy = packEnergy(1, 2, 3); st.cond = condAofB(2, 5);
+    setStepOn(st, true); setStepNote(st, -7); st.vel = 99; st.gate = 57; st.prob = 83; st.micro = -3; st.energy = packEnergy(1, 2, 3); st.cond = condAofB(2, 5);
     pj.row[0] = {4, 3, 0, 9};
     pj.row[1] = {1, 2, 0, 0};
     pj.rowLen = 2; pj.rowLoop = 1;

@@ -165,7 +165,7 @@ void testSlides() {
     LaneHead& h = g.lanes[kLane];
     h.source = SRC_STEPS;
     h.len = kLen;
-    for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, kLane, i) = StepCore(), stepAt(g, kLane, i).flags = 0;
+    for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, kLane, i) = StepCore(), setStepOn(stepAt(g, kLane, i), false);
     const struct { int at, note; float gate; } line[] = {{0, 0, 1}, {1, 7, 1}, {2, 3, 0.5f}, {4, 5, 3}, {6, 2, 2}, {8, 2, 2}, {10, 9, 4}, {14, 4, 1}};
     for (const auto& n : line) { StepCore& s = stepAt(g, kLane, n.at); s = playedStep(RingHit{0, (int8_t)n.note, 100, gateOf((int)(n.gate * kGatePerStep)), kNoStep}); }
     setLock(g, stepPos(kLane, 14), (uint8_t)(kLockColour + engines::colour::SLIDE), 0);

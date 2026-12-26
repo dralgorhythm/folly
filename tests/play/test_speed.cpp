@@ -47,7 +47,7 @@ struct Run {
     Run() {
         makeNewProject(*pj);
         pj->swing = 0;
-        for (Ground& g : pj->grounds) for (int l = 0; l < kLanes; ++l) for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(g, l, i).flags &= (uint8_t)~kStepOn;
+        for (Ground& g : pj->grounds) for (int l = 0; l < kLanes; ++l) for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(stepAt(g, l, i), false);
         pj->sounds[kLane].engine = core::unit::Fm;
         seq.reset(new Sequencer(*pj, *tp, sink));
         seq->setSampleRate(kRate);
@@ -74,8 +74,8 @@ void deal(Ground& g, uint32_t seed, bool fine) {
     h.pitch = 0;
     for (int i = 0; i < h.len; ++i) {
         StepCore& s = stepAt(g, kLane, i);
-        s.flags = rng() % 3 ? kStepOn : 0;
-        s.note = (int8_t)(i % 12);
+        setStepOn(s, rng() % 3);
+        setStepNote(s, i % 12);
         s.vel = 100;
         s.gate = (uint8_t)(4 + rng() % 20);
         s.prob = 100;
@@ -120,7 +120,7 @@ void testSong() {
     Ground& g = r.pj->grounds[0];
     g.bars = 1;
     r.lane().len = 16;
-    for (int i : {0, 4, 8, 14}) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.note = (int8_t)i; s.vel = 100; s.gate = 8; }
+    for (int i : {0, 4, 8, 14}) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.prob = 100; setStepNote(s, i); s.vel = 100; s.gate = 8; }
     stepAt(g, kLane, 0).micro = -4;    // read ahead of its line, over the wrap when it is next
     stepAt(g, kLane, 8).micro = -4;
     setStepRate(r.lane(), PR_HALF);
@@ -143,7 +143,7 @@ void testFill() {
         g.bars = 1;
         g.rest = EN_GROUND;
         r.lane().len = 16;
-        for (int i : {0, 4, 8}) if (rate == PR_HALF || i < 8) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.vel = 100; s.gate = 8; }
+        for (int i : {0, 4, 8}) if (rate == PR_HALF || i < 8) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.prob = 100; s.vel = 100; s.gate = 8; }
         stepAt(g, kLane, 8).micro = -4;
         setStepRate(r.lane(), rate);
         r.tp->fillLanded = 1;
@@ -180,7 +180,7 @@ void testCard() {
         Ground& g = r.pj->grounds[0];
         g.bars = 1;
         r.lane().len = 16;
-        for (int i : {0, 4, 8}) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.vel = 100; s.gate = 8; }
+        for (int i : {0, 4, 8}) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.prob = 100; s.vel = 100; s.gate = 8; }
         setStepRate(r.lane(), PR_HALF);
         r.tp->cards.rate[kLane] = (int8_t)card;
         r.tp->cards.carded = 1u << kLane;
@@ -200,7 +200,7 @@ void testKept() {
         Ground& g = r.pj->grounds[0];
         g.bars = 2;
         r.lane().len = 32;
-        for (int i = 0; i < 32; i += 3) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.note = (int8_t)(i % 12); s.vel = 100; s.gate = 8; }
+        for (int i = 0; i < 32; i += 3) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.prob = 100; setStepNote(s, i % 12); s.vel = 100; s.gate = 8; }
         setStepRate(r.lane(), rate);
         r.start();
         int taps = 0;
@@ -216,7 +216,7 @@ void testKept() {
                 while (r.tp->recorded.pop(h)) {
                     any = true;
                     const StepCore& s = stepAt(g, kLane, h.place % 32);
-                    CHECK(stepOn(s) && r.lane().root + s.note == before && abs(h.micro) <= 2, "rate %d: a tap goes to step %d, %d ticks off", rate, h.place, h.micro);
+                    CHECK(stepOn(s) && r.lane().root + stepNote(s) == before && abs(h.micro) <= 2, "rate %d: a tap goes to step %d, %d ticks off", rate, h.place, h.micro);
                 }
                 CHECK(any, "(the tap is kept, rate %d, step %d, tick %u, tap %d)", rate, r.tp->gstep, r.sink.notes[seen].tick, taps);
                 ++taps;
@@ -229,7 +229,7 @@ void testKept() {
     Ground& g = r.pj->grounds[0];
     g.bars = 1;
     r.lane().len = 16;
-    for (int i : {0, 3, 8, 10}) { StepCore& s = stepAt(g, kLane, i); s.flags = kStepOn; s.prob = 100; s.vel = 100; s.gate = 16; }
+    for (int i : {0, 3, 8, 10}) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.prob = 100; s.vel = 100; s.gate = 16; }
     setStepRate(r.lane(), PR_HALF);
     r.start();
     while (r.tp->gstep < 15) r.block();

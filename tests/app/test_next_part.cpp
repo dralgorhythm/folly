@@ -144,7 +144,7 @@ std::vector<Heard> heard(const Ground& g, int l) {
         OwnPlace o;
         if (!ownPlace(ownRate(h), at / 2 % steps, at / 2 / steps, steps, (int)(at & 1), o)) continue;
         const int i = (int)(o.place % h.len);
-        if (stepPlays(g, l, i, false)) out.push_back({(int)at, stepAt(g, l, i).note, stepAt(g, l, i).vel});
+        if (stepPlays(g, l, i, false)) out.push_back({(int)at, stepNote(stepAt(g, l, i)), stepAt(g, l, i).vel});
     }
     return out;
 }

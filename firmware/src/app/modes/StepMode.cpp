@@ -217,7 +217,7 @@ void StepMode::lengthen(int dir) {
     const int was = h.note && !h.edited ? 1 : (gateLen(s.gate) + kGatePerStep - 1) / kGatePerStep;   // (a note just written: it is on one step)
     const int steps = clampi(was + dir, 1, p_.lane().len);
     s.gate = gateOf(steps * kGatePerStep);
-    s.flags |= kStepOn;
+    setStepOn(s, true);
     h.steps = (uint8_t)steps;
     h.markEdited();
     p_.ps.cursor = h.idx;
@@ -228,7 +228,7 @@ void StepMode::lengthen(int dir) {
 bool StepMode::key(Key k) {
     if (house() && houseKey(k)) return true;
     switch (k) {
-        case Key::Ok: p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn; p_.dirty(); return true;
+        case Key::Ok: { StepCore& s = p_.step(p_.ps.sel, p_.ps.cursor); setStepOn(s, !stepOn(s)); p_.dirty(); return true; }
         case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)
             if (p_.ps.held.on && !p_.ps.shift && !p_.ps.lockOn) { lengthen(k == Key::Right ? 1 : -1); return true; }
             if (!p_.ps.shift) return false;

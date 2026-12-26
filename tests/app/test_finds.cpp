@@ -42,9 +42,9 @@ std::unique_ptr<Rig> plain() {
     for (int l = 0; l < kLanes; ++l) {
         makeSound(r->sound(l), core::unit::Drum, engines::paramsOf);
         r->lane(l).source = SRC_STEPS;
-        for (int i = 0; i < cap::kMaxSteps; ++i) r->st(l, i).flags = 0;
+        for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(r->st(l, i), false);
     }
-    for (int i = 0; i < 16; i += 4) r->st(0, i).flags = kStepOn;
+    for (int i = 0; i < 16; i += 4) setStepOn(r->st(0, i), true);
     r->lane(0).len = 16;
     makeSound(r->sound(1), core::unit::Prism, engines::paramsOf);   // (a lane that can go to DRUM)
     r->pj->fx.slots[0] = SLOT_DELAY;
@@ -123,8 +123,8 @@ void does(Rig& r, int row) {
         case BELLS: toWorld(r, 0, 0, core::unit::Ringing); break;
         case BRIDGE:
             printed(r);
-            for (int i = 0; i < 16; i += 4) r.st(0, i).flags ^= kStepOn;
-            r.st(0, 1).flags |= kStepOn;
+            for (int i = 0; i < 16; i += 4) setStepOn(r.st(0, i), !stepOn(r.st(0, i)));
+            setStepOn(r.st(0, 1), true);
             break;
         case WINDMILL: toWorld(r, 0, 0, core::unit::Loom); toWorld(r, 1, 1, core::unit::Loom); break;
         case LAST_BUS: toWorld(r, 0, 0, core::unit::Traffic); break;
@@ -136,7 +136,7 @@ void does(Rig& r, int row) {
             toWorld(r, 0, 0, core::unit::Owls);
             for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 60;
             r.pj->grounds[0].worlds[0].hear = 1;
-            r.st(1, 0).flags = kStepOn;
+            setStepOn(r.st(1, 0), true);
             break;   // (it answers what another lane plays)
         case SWING: r.key(Key::Lane); r.ui->turn(1, 3); bars(r, 0.2); r.key(Key::SongK); bars(r, 0.2); r.shiftKey(Key::SongK); break;
         case FIREFLIES: toWorld(r, 0, 0, core::unit::Fireflies); break;
@@ -157,7 +157,7 @@ void does(Rig& r, int row) {
             toWorld(r, 0, 0, core::unit::Fireflies);
             r.pj->grounds[0].worlds[0].mischief = 110;
             break;
-        case FROG: r.st(1, 0).flags = kStepOn; r.lane(1).len = 12; break;
+        case FROG: setStepOn(r.st(1, 0), true); r.lane(1).len = 12; break;
         case FOX:
             r.pj->scale = 1;
             r.lane(0).pitch = (uint8_t)Follow::Chord;
@@ -171,7 +171,7 @@ void does(Rig& r, int row) {
             toWorld(r, 0, 0, core::unit::Aftershock);
             for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 40;   // (at 100 its walls swallow everything)
             r.pj->grounds[0].worlds[0].hear = 1;
-            r.st(1, 0).flags = kStepOn;
+            setStepOn(r.st(1, 0), true);
             break;   // (it answers what another lane plays)
         case TELESCOPE:
             r.key(Key::Grit);
@@ -253,7 +253,7 @@ void notForNothing() {
         r->lane(1).len = 16;
         bars(*r, 3);
         ok(foundIn(*r).empty(), "nor does a lane that is silent");
-        r->st(1, 0).flags = kStepOn;
+        setStepOn(r->st(1, 0), true);
         bars(*r, 3);
         ok(foundIn(*r) == std::set<int>{JELLYFISH}, "another lane on FM does");
     }
@@ -266,7 +266,7 @@ void notForNothing() {
     }
     {   // a busy part under CHORUS is not slow
         auto r = plain();
-        for (int i = 0; i < 16; ++i) r->st(0, i).flags = kStepOn;
+        for (int i = 0; i < 16; ++i) setStepOn(r->st(0, i), true);
         does(*r, TURTLE);
         bars(*r, 5);
         ok(foundIn(*r).empty(), "CHORUS on sixteenths is not the slow thing");
@@ -274,7 +274,7 @@ void notForNothing() {
     {   // CHORUS on the FX page is the lane's own: as good as the shared one, and as deaf to a busy part
         for (const bool busy : {false, true}) {
             auto r = plain();
-            if (busy) for (int i = 0; i < 16; ++i) r->st(0, i).flags = kStepOn;
+            if (busy) for (int i = 0; i < 16; ++i) setStepOn(r->st(0, i), true);
             r->sound(0).slots.rec[1].effect = core::unit::LaneChorus;
             r->sound(0).slots.rec[1].v[fx::lane::WET] = 500;
             bars(*r, 5);
@@ -287,7 +287,7 @@ void notForNothing() {
             auto r = plain();
             toWorld(*r, 0, 0, core::unit::Fireflies);
             toWorld(*r, 1, 1, core::unit::Loom);
-            for (int i = 0; i < 16; i += 4) r->st(2, i).flags = r->st(3, i).flags = kStepOn;
+            for (int i = 0; i < 16; i += 4) { setStepOn(r->st(2, i), true); setStepOn(r->st(3, i), true); }
             r->pj->grounds[0].prog.slots[0].flags = kSlotBorrow;
             r->ui->startedOn({(int16_t)kNoSlot, false});
             bars(*r, r->pj->grounds[0].bars * 2 + 1);

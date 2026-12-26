@@ -59,8 +59,8 @@ void comesByItself() {
     int fm = -1;
     for (int i = 0; i < kFinds; ++i) if (std::string(kFindRows[i].name) == "JELLYFISH") fm = i;
     auto r = with(all(fm));
-    for (int l = 0; l < kLanes; ++l) { makeSound(r->sound(l), core::unit::Drum, engines::paramsOf); r->lane(l).source = SRC_STEPS; for (int i = 0; i < cap::kMaxSteps; ++i) r->st(l, i).flags = 0; }
-    r->st(0, 0).flags = kStepOn;
+    for (int l = 0; l < kLanes; ++l) { makeSound(r->sound(l), core::unit::Drum, engines::paramsOf); r->lane(l).source = SRC_STEPS; for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(r->st(l, i), false); }
+    setStepOn(r->st(0, 0), true);
     r->ui->startedOn({(int16_t)kNoSlot, false});
     makeSound(r->sound(0), core::unit::Fm, engines::paramsOf);
     r->play(6000);

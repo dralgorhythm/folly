@@ -44,8 +44,8 @@ app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0,
     int k = 0;
     for (int i : on) {
         app::StepCore& s = p.steps[i];
-        s.flags = app::kStepOn;
-        s.note = (int8_t)k++;
+        app::setStepOn(s, true);
+        app::setStepNote(s, (int8_t)k++);
         s.vel = 100;
         s.gate = 16;
         s.prob = 100;
@@ -64,7 +64,7 @@ void build(app::Project& pj) {
     gr.bars = 4;
     gr.rest = g.rest;
     for (int l = 0; l < app::kLanes; ++l) {
-        for (int i = 0; i < cap::kMaxSteps; ++i) app::stepAt(gr, l, i).flags &= (uint8_t)~app::kStepOn;
+        for (int i = 0; i < cap::kMaxSteps; ++i) app::setStepOn(app::stepAt(gr, l, i), false);
         gr.lanes[l].len = 16;
         if (pj.sounds[l].engine == core::unit::Sampler) pj.sounds[l].engine = core::unit::Fm;
     }
@@ -78,7 +78,7 @@ void build(app::Project& pj) {
         if (app::factoryPhrase(i, f) && f.id == g_factory) app::keepPhrase(pj, f);
     }
     app::LaneHead& h = gr.lanes[kLane];
-    for (int i = 0; i < 16; ++i) app::stepAt(gr, kLane, i).flags |= app::kStepOn;   // the lane's own steps: never heard while it plays a phrase
+    for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(gr, kLane, i), true);   // the lane's own steps: never heard while it plays a phrase
     h.source = app::SRC_PHRASE;
     h.phrase = g.id;
     h.rotate = g.rotate;

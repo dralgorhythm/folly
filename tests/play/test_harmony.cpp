@@ -42,9 +42,9 @@ Opts g_opts;
 
 void clearSteps(app::Ground& g) {
     for (int l = 0; l < app::kLanes; ++l)
-        for (int i = 0; i < cap::kMaxSteps; ++i) app::stepAt(g, l, i).flags &= (uint8_t)~app::kStepOn;
+        for (int i = 0; i < cap::kMaxSteps; ++i) app::setStepOn(app::stepAt(g, l, i), false);
 }
-void on(app::Ground& g, int lane, int i, int note = 0) { app::StepCore& s = app::stepAt(g, lane, i); s.flags |= app::kStepOn; s.note = (int8_t)note; s.micro = 0; }
+void on(app::Ground& g, int lane, int i, int note = 0) { app::StepCore& s = app::stepAt(g, lane, i); app::setStepOn(s, true); app::setStepNote(s, note); s.micro = 0; }
 
 void makeBand(app::Project& pj) {
     app::makeNewProject(pj);

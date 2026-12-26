@@ -25,7 +25,7 @@ inline void tap(app::Ground& g, int lane, int slot, int channel, uint8_t combine
 }
 // Steps on every `every`th step of lane `lane` from `from`.
 inline void steps(app::Ground& g, int lane, int every, int from = 0) {
-    for (int i = from; i < g.lanes[lane].len; i += every) app::stepAt(g, lane, i).flags |= app::kStepOn;
+    for (int i = from; i < g.lanes[lane].len; i += every) app::setStepOn(app::stepAt(g, lane, i), true);
 }
 
 // Two hats and a bass, for a lane pasted while it plays (scripts/paste-on-the-step.play): lane 10 on every step, each with its own velocity and

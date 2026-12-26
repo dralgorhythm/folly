@@ -76,7 +76,7 @@ void steps(Ground& g, int lane, const char* hits, int len = kDemoSteps) {
         const char c = hits[i % n];
         if (c == '.') continue;
         StepCore& st = stepAt(g, lane, i);
-        st.flags |= kStepOn;
+        setStepOn(st, true);
         st.vel = c == 'X' ? 124 : c == 'o' ? 64 : 100;
     }
 }
@@ -100,7 +100,7 @@ void chordLane(Ground& g, int lane, const char* hits, const int8_t* tones, int n
     for (int i = 0; i < kDemoSteps; ++i) {
         StepCore& st = stepAt(g, lane, i);
         if (!stepOn(st)) continue;
-        st.note = tones[(k++) % nTones];
+        setStepNote(st, tones[(k++) % nTones]);
         st.gate = h.gate;
         // a chord step on a CHORD lane plays the Ground's whole chord, STACK deep and voice-led (Harmony::stepNotes); the type is a flag
         if (wholeChord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 1);
@@ -136,9 +136,9 @@ void tune(Ground& g, int which) {
     h.root = 69;   // A4
     for (size_t i = 0; i < count / sizeof(TuneNote); ++i) {
         StepCore& st = stepAt(g, D_TUNE, n[i].step);
-        st.flags |= kStepOn;
+        setStepOn(st, true);
         st.vel = i % 4 == 0 ? 112 : 96;
-        st.note = n[i].note;
+        setStepNote(st, n[i].note);
         st.gate = n[i].gate;
     }
 }
@@ -149,7 +149,7 @@ void waiting(Ground& g, int lane, const char* bar) {
         const char c = bar[i % cap::kStepsPerBar];
         StepCore& st = stepAt(g, lane, i);
         if (c == '.' || stepOn(st)) continue;
-        st.flags |= kStepOn;
+        setStepOn(st, true);
         st.vel = 72;
         st.energy = packEnergy(c == 'l' ? EN_LIFT : EN_PEAK, EN_PEAK, 1);
     }

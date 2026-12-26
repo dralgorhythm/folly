@@ -45,7 +45,7 @@ const std::vector<View>& budgetViews() {
     static const auto lane = [](Rig& r, int l) { r.ui->layerDown(l); r.ui->layerUp(l); r.key(Key::Sub); r.sv.now += 300; r.ui->tick(); };   // (the room has opened: HOUSE lanes counts that)
     static const auto full = [](Rig& r) {   // 64 steps, chords among them, over nine lanes that play every step
         makeDemo(*r.pj);
-        for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_STEPS; r.lane(l).len = l == 3 ? 64 : 16; for (int i = 0; i < r.lane(l).len; ++i) { StepCore& s = r.st(l, i); s.flags |= kStepOn; s.vel = 110; if (l == 3) s.note = (int8_t)(i * 5 % 13); } }
+        for (int l = 0; l < kLanes; ++l) { r.lane(l).source = SRC_STEPS; r.lane(l).len = l == 3 ? 64 : 16; for (int i = 0; i < r.lane(l).len; ++i) { StepCore& s = r.st(l, i); setStepOn(s, true); s.vel = 110; if (l == 3) setStepNote(s, i * 5 % 13); } }
         for (int i = 0; i < 64; i += 8) r.chord(3, i, 2);
     };
     static const std::vector<View> v = {

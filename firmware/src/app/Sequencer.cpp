@@ -918,7 +918,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     StepRead st;
     const bool again = kPhrase && chord == kAgain;
     if (kPhrase) {
-        st = StepRead{sc.note, sc.vel, sc.gate, sc.prob, 0, 0, 0, 0};
+        st = StepRead{stepNote(sc), sc.vel, sc.gate, sc.prob, 0, 0, 0, 0};
         if (chord == kOwnStep) st = stepRead(*gr_, li, i, all, &nAll);
         else if (!again) st.chord = chord;   // (a phrase holds no locks)
         else if (i != kNoStep) {

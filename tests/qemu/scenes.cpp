@@ -224,8 +224,8 @@ void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, di
     ph.len = 16;
     for (int k = 0; k < 16; ++k) {
         ph.steps[k] = app::stepAt(g, 0, k);
-        ph.steps[k].flags = app::kStepOn;
-        ph.steps[k].note = (int8_t)(k % 7);
+        app::setStepOn(ph.steps[k], true);
+        app::setStepNote(ph.steps[k], k % 7);
     }
     for (int l : {1, 7}) { g.lanes[l].source = app::SRC_FOLLOW; g.lanes[l].follow = (uint8_t)(l - 1); }
     for (int l : {2, 8}) { g.lanes[l].source = app::SRC_PHRASE; g.lanes[l].phrase = 1; }
@@ -249,8 +249,8 @@ void inKey(int) {   // every lane in key, every step on, arpeggios of every kind
         if (l % 2 == 0) { h.arp.mode = (uint8_t)(1 + l / 2); h.arp.rate = 5; h.arp.oct = 2; h.arp.gate = 50; }
         for (int k = 0; k < 16; ++k) {
             app::StepCore& c = app::stepAt(ground(), l, k);
-            c.flags = app::kStepOn;
-            c.note = (int8_t)(k % 5);
+            app::setStepOn(c, true);
+            app::setStepNote(c, k % 5);
             c.energy = app::packEnergy(0, 3, 1 + k % 3);
         }
     }
@@ -265,7 +265,7 @@ void fullQueue(int) {   // wide strums of the biggest chord behind long gates, f
         ground().lanes[lane].arp.mode = 0;
         for (int k = 0; k < 16; ++k) {
             app::StepCore& c = app::stepAt(ground(), lane, k);
-            c.flags |= app::kStepOn;
+            app::setStepOn(c, true);
             c.gate = 127;
             app::setLock(ground(), app::stepPos(lane, k), app::lockKeyOfStep(app::LS_CHORD), (int16_t)big);
             app::setLock(ground(), app::stepPos(lane, k), app::lockKeyOfStep(app::LS_STRUM), 120);

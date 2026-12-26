@@ -79,8 +79,8 @@ struct Rig {
         Ground& g = pj->grounds[0];
         for (int i = 0; i < 16; ++i) {
             StepCore& c = stepAt(g, 0, i);
-            c.flags = (uint8_t)(i % 8 == 0 ? c.flags | kStepOn : c.flags & ~kStepOn);
-            c.note = (int8_t)note;
+            setStepOn(c, i % 8 == 0);
+            setStepNote(c, note);
             clearLocks(g, stepPos(0, i));
         }
         for (int i = 0; i < 16; i += 8) {

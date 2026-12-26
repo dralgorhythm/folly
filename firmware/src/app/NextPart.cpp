@@ -259,7 +259,7 @@ class Maker {
             t.at = (uint8_t)p;
             t.from = ph ? kNoStep : (uint8_t)i;
             t.s = ph ? pp.steps[i] : stepAt(a_, l, i);
-            t.s.flags |= kStepOn;
+            setStepOn(t.s, true);
             if (rate != PR_NORMAL) {
                 t.s.gate = gateOf(toGround(rate, gateLen(t.s.gate)));
                 t.s.micro = (int8_t)clampi(toGround(rate, t.s.micro) + (late ? cap::kTicksPerStep / 2 : 0), lim::kMicro.lo, lim::kMicro.hi);
@@ -284,7 +284,7 @@ class Maker {
         const bool there = stepOn(s);
         if (there) return;
         s = t.s;
-        s.note = noteOf(note);
+        setStepNote(s, noteOf(note));
         s.vel = loud(vel);
         s.gate = gateOf(gate);
         s.prob = 100;
@@ -298,7 +298,7 @@ class Maker {
         } else if (chordHit_[l]) setLock(b_, stepPos(l, at), lockKeyOfStep(LS_CHORD), 1);   // count-ok: MAJ, the chord that sounds (Sequencer phraseHits)
     }
     void same(int l, const Hit& t) {   // the hit as it was
-        put(l, t.at, t, t.s.note, t.s.vel, gateLen(t.s.gate));
+        put(l, t.at, t, stepNote(t.s), t.s.vel, gateLen(t.s.gate));
         StepCore& s = stepAt(b_, l, t.at);
         s.energy = t.s.energy;
         s.prob = t.s.prob;
@@ -328,7 +328,7 @@ class Maker {
             StepCore& s = stepAt(b_, l, i);
             const int at = toGround(rate, i), gate = toGround(rate, gateLen(s.gate));
             const bool onLine = rate != PR_DOUBLE || i % 2 == 0;   // (half a step on is never on a beat)
-            if (stepPlays(b_, l, i, false) && leans(onLine ? at : 1, gate)) s.note = noteOf(fit(l, s.note, at));
+            if (stepPlays(b_, l, i, false) && leans(onLine ? at : 1, gate)) setStepNote(s, noteOf(fit(l, stepNote(s), at)));
         }
     }
 
@@ -361,7 +361,7 @@ class Maker {
             case Do::Drive: drive(l, x); break;
             case Do::Stab: for (int b = 0; b < steps_; b += kBar) for (int i = 0; i < x.n && x.hit[i].at < kBar; ++i) {
                     const Hit& t = x.hit[i];
-                    put(l, b + t.at, t, t.s.note, t.s.vel + 8, gateLen(t.s.gate) < kGatePerStep ? gateLen(t.s.gate) : kGatePerStep);
+                    put(l, b + t.at, t, stepNote(t.s), t.s.vel + 8, gateLen(t.s.gate) < kGatePerStep ? gateLen(t.s.gate) : kGatePerStep);
                 }
                 break;
             default: tune(l, d, x); break;
@@ -382,7 +382,7 @@ class Maker {
                 }
                 if (at < 0) break;
                 const Hit& t = before(x, at);
-                put(l, at, t, t.s.note, t.s.vel * (pitch ? 9 : 7) / 10, gateLen(t.s.gate) < 2 * kGatePerStep ? gateLen(t.s.gate) : 2 * kGatePerStep);
+                put(l, at, t, stepNote(t.s), t.s.vel * (pitch ? 9 : 7) / 10, gateLen(t.s.gate) < 2 * kGatePerStep ? gateLen(t.s.gate) : 2 * kGatePerStep);
             }
         }
     }
@@ -412,8 +412,8 @@ class Maker {
             const Hit& t = before(x, p);
             const bool step = low && part_ == NextPart::Bridge && end % kBar == 0;   // a bridge still walks: a short one into the next bar
             const int second = end - 2;                                          // count-ok: an eighth before the line
-            put(l, p, t, low && follow(l) != Follow::Key ? 0 : fit(l, t.s.note, p), t.s.vel, ((step ? second : end) - p) * kGatePerStep);
-            if (step) put(l, second, t, stepAt(b_, l, p).note, t.s.vel * 8 / 10, (end - second) * kGatePerStep * 3 / 4);
+            put(l, p, t, low && follow(l) != Follow::Key ? 0 : fit(l, stepNote(t.s), p), t.s.vel, ((step ? second : end) - p) * kGatePerStep);
+            if (step) put(l, second, t, stepNote(stepAt(b_, l, p)), t.s.vel * 8 / 10, (end - second) * kGatePerStep * 3 / 4);
         }
     }
     void longer(int l, const Line& x) {
@@ -424,7 +424,7 @@ class Maker {
             int j = i + 1;
             while (j < x.n && x.hit[j].at - t.at < 3) ++j;   // count-ok: as above
             const int len = (j < x.n ? x.hit[j].at : steps_) - t.at;
-            put(l, t.at, t, fit(l, t.s.note, t.at), t.s.vel, len * kGatePerStep);
+            put(l, t.at, t, fit(l, stepNote(t.s), t.at), t.s.vel, len * kGatePerStep);
             last = t.at;
         }
     }
@@ -444,22 +444,22 @@ class Maker {
         for (int i = 0; i < x.n; ++i) beats += x.hit[i].at % kBeat == 0;
         if (beats * kBeat * 2 < steps_) { more(l, x); return; }   // (not a song on four: its own pattern, fuller)
         const Hit& t = loudest(x);
-        for (int p = 0; p < steps_; p += kBeat) put(l, p, t, t.s.note, t.s.vel, gateLen(t.s.gate));
+        for (int p = 0; p < steps_; p += kBeat) put(l, p, t, stepNote(t.s), t.s.vel, gateLen(t.s.gate));
         for (int i = 0; i < x.n; ++i) if (x.hit[i].at % kBeat) same(l, x.hit[i]);
-        put(l, steps_ - 2, t, t.s.note, t.s.vel * 8 / 10, gateLen(t.s.gate));
+        put(l, steps_ - 2, t, stepNote(t.s), t.s.vel * 8 / 10, gateLen(t.s.gate));
     }
     void half(int l, const Line& x) {
         const Hit& t = loudest(x);
         const bool kick = role(l) == Role::Kick;
         for (int p = 0; p < steps_; p += kBar) {
-            put(l, kick ? p : p + kHalf, t, t.s.note, t.s.vel, gateLen(t.s.gate));
-            if (kick && p / kBar % 2) put(l, p + kHalf + 2, t, t.s.note, t.s.vel * 8 / 10, gateLen(t.s.gate));
+            put(l, kick ? p : p + kHalf, t, stepNote(t.s), t.s.vel, gateLen(t.s.gate));
+            if (kick && p / kBar % 2) put(l, p + kHalf + 2, t, stepNote(t.s), t.s.vel * 8 / 10, gateLen(t.s.gate));
         }
     }
     void roll(int l, const Line& x) {   // two hits a beat, then four, rising
         const Hit& t = loudest(x);
         for (int p = steps_ - kBar; p < steps_; p += p < steps_ - kHalf ? 2 : 1)
-            put(l, p, t, t.s.note, 60 + (p - (steps_ - kBar)) * 4, gateLen(t.s.gate) < kGatePerStep ? gateLen(t.s.gate) : kGatePerStep, EN_PEAK);
+            put(l, p, t, stepNote(t.s), 60 + (p - (steps_ - kBar)) * 4, gateLen(t.s.gate) < kGatePerStep ? gateLen(t.s.gate) : kGatePerStep, EN_PEAK);
     }
     void drive(int l, const Line& x) {
         static constexpr uint16_t kRuns[] = {0x5D5D, 0xEEEE, 0x5B6D, 0xD5D5};   // a bit per step of the bar, the first lowest
@@ -478,7 +478,7 @@ class Maker {
             if (!(run >> p % kBar & 1)) continue;
             const Hit& t = before(x, p % (2 * kBar));
             const bool own = t.at == p % (2 * kBar);   // on a hit it had: the note it had there
-            const int note = own || follow(l) == Follow::Key ? fit(l, t.s.note, p) : x.hit[0].s.note;
+            const int note = own || follow(l) == Follow::Key ? fit(l, stepNote(t.s), p) : stepNote(x.hit[0].s);
             put(l, p, t, note, own || p % kBeat == 0 ? t.s.vel : t.s.vel * 8 / 10, kGatePerStep * 3 / 4);
             ++k;
         }
@@ -504,7 +504,7 @@ class Maker {
             if (n >= 3 && t.at - m[n - 1].at >= 6) break;   // count-ok: three notes and a breath are an opening
             m[n] = t;
             gates[n] = gateLen(t.s.gate);
-            top = t.s.note > top ? t.s.note : top;
+            top = stepNote(t.s) > top ? stepNote(t.s) : top;
             ++n;
         }
         if (!n) return;
@@ -519,7 +519,7 @@ class Maker {
                 int g = gates[i] * stretch;
                 if (rings && (nextAt - p) * kGatePerStep > g) g = (nextAt - p) * kGatePerStep;
                 if ((end - p) * kGatePerStep < g) g = (end - p) * kGatePerStep;
-                int note = (flip ? 2 * m[0].s.note - m[i].s.note : m[i].s.note) + up;
+                int note = (flip ? 2 * stepNote(m[0].s) - stepNote(m[i].s) : stepNote(m[i].s)) + up;
                 if (leans(p, g)) note = fit(l, note, p);
                 put(l, p, m[i], note, vel < 0 ? m[i].s.vel : vel, g);
             }
@@ -541,7 +541,7 @@ class Maker {
                 say(kBar, two - room, up, 1, 3, 104, false, true);
                 if (steps_ <= two) break;
                 say(two, two + kBar, up + (follow(l) == Follow::Key ? 1 : 0), 1, n, 112, false, false);
-                if (steps_ > two + kBar) put(l, two + kBar, m[n - 1], fit(l, m[0].s.note + up, two + kBar), 116, (kBar - room > 4 ? kBar - room : 4) * kGatePerStep);
+                if (steps_ > two + kBar) put(l, two + kBar, m[n - 1], fit(l, stepNote(m[0].s) + up, two + kBar), 116, (kBar - room > 4 ? kBar - room : 4) * kGatePerStep);
                 break;
             case Do::Echo:
                 if (!pad_) {   // nothing rings under it: it speaks each bar, and answers itself

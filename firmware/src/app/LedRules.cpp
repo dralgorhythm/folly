@@ -73,7 +73,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
-        if (st.flags & kStepOn) v.note = st.note;
+        if (stepOn(st)) v.note = stepNote(st);
     }
     v.keys = ui.keysOn();
     v.keysDown = ui.keysDown();

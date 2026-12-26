@@ -262,8 +262,8 @@ void steady() {
     {   // a step tapped off: its knobs go dark once
         Rig r;
         r.stepNext();
-        r.st(0, 2).flags = kStepOn;
-        r.st(0, 3).flags = 0;
+        setStepOn(r.st(0, 2), true);
+        setStepOn(r.st(0, 3), false);
         const auto dim = [&] { r.ui->frame(f); return f.cells[0].idle; };
         r.ui->layerDown(2); ok(dim(), "a lit step's key down: dark, as the tap leaves it"); r.ui->layerUp(2); ok(dim(), "and dark after it");
         r.ui->layerDown(3); ok(!dim(), "a dark step's key down: lit"); r.ui->layerUp(3); ok(!dim(), "and lit after it");

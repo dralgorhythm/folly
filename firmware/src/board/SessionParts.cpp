@@ -515,8 +515,8 @@ void makeChordsScene(app::Project& pj) {
         h.len = cap::kStepsPerBar;
         for (int k = 0; k < cap::kStepsPerBar; k += 4) {   // count-ok: the beats
             app::StepCore& c = app::stepAt(g, l, k);
-            c.flags = app::kStepOn;
-            c.note = (int8_t)(k + l);
+            app::setStepOn(c, true);
+            app::setStepNote(c, k + l);
             c.gate = 100;
             app::setLock(g, app::stepPos(l, k), app::lockKeyOfStep(app::LS_CHORD), (int16_t)four);
         }
@@ -560,7 +560,7 @@ void makeGrainScene(app::Project& pj, bool up) {
     g.lanes[0].len = cap::kStepsPerBar;
     for (int k = 0; k < cap::kStepsPerBar; ++k) {
         app::StepCore& c = app::stepAt(g, 0, k);
-        c.flags = app::kStepOn;
+        app::setStepOn(c, true);
         c.gate = 100;
     }
     app::refreshIdle(pj);

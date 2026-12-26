@@ -45,11 +45,11 @@ bool factoryPhrase(int i, Phrase& out) {
         }
         held = nullptr;
         if (c == '.') continue;
-        st.flags = kStepOn;
+        setStepOn(st, true);
         st.vel = c == 'X' ? kVelAccent : c == 'o' ? kVelGhost : kVelHit;
         if (c >= '2' && c <= '4') st.energy = packEnergy(energyLo(st), energyHi(st), c - '0');
         if (c >= 'y') st.cond = c == 'y' ? condAofB(2, 2) : condAofB(4, 4);   // a turnaround: every 2nd time round, or every 4th
-        if (d.nNotes) st.note = kPhraseNotes[d.note0 + hit % d.nNotes];
+        if (d.nNotes) setStepNote(st, kPhraseNotes[d.note0 + hit % d.nNotes]);
         if (d.nMicro) st.micro = kPhraseMicro[d.micro0 + hit % d.nMicro];
         if (d.nProb) st.prob = kPhraseProb[d.prob0 + hit % d.nProb];
         ++hit;
