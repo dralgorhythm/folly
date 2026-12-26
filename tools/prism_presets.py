@@ -7,7 +7,8 @@
 The sound brief is the palette in instrument-design.md 16.11 (Dust / Haunt / Glitch): PRISM takes the Glitch basses, supersaws and stabs, the Haunt
 leads, pads and breath, and the whimsy (CHIP, toy additive). Ids 800-879, in the order of the tables: only append. Values are PRISM's own units (engines/Prism.h), by ParamDef index; a
 value the firmware finds out of range is brought into it on load. A row of LATER names the knobs it sets (the rest rest at their defaults, read from
-engines/Prism.cpp), so it reaches the second filter, the grit and the rest that PRESETS' 24 columns stop short of. Sends are DELAY, REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
+engines/Prism.cpp), so it reaches the second filter, the grit and the rest that PRESETS' 24 columns stop short of. The four LFO values are the sound's own
+movement: the file holds it as a mover (lfo_mover), for PRISM has no LFO of its own. Sends are DELAY, REVERB, CHORUS (COLOUR takes DELAY and REVERB from them).
 """
 import os, re, sys
 
@@ -148,6 +149,18 @@ def values(name, sets):
     return [words[sets[n]] if n in sets and words else sets[n] if n in sets else int(d) for n, d, words in table]
 
 
+def lfo_mover(v):
+    """The mover (prs.MOVER's names) that does what the LFO values of `v` ask for, from each note's start; None: no depth."""
+    rate, depth, dest, shape = v[20:24]
+    if not depth:
+        return None
+    # at full: two semitones (PITCH takes its depth squared, an octave at the end), half of TIMBRE or MORPH, 3 of CUTOFF's 5 octaves
+    target, much = [(64, (depth * 1000 / 6) ** 0.5), (0, depth * 0.5), (2, depth * 0.6), (1, depth * 0.5)][dest]
+    wave = [1, 2, 3, 6][shape]   # app/Mover.h: SINE, TRIANGLE, SAW, RANDOM
+    return dict(source=wave, target=target, start=1, depth=max(1, int(much + 0.5)) * (-1 if shape == SAW else 1),   # (a mover's saw falls)
+                rate=-rate, phase=250 if shape == TRI else 0)   # (the triangle begins in the middle, rising)
+
+
 def files():
     """{file name: bytes} the table makes."""
     out = {}
@@ -155,7 +168,9 @@ def files():
         raise prs.PresetError("a row of PRESETS has 24 values")
     for k, (name, role, voices, sends, v) in enumerate(PRESETS + [(*p[:4], values(p[0], p[4])) for p in LATER]):
         z = [0] * 8
-        p = dict(id=FIRST_ID + k, name=name, engine=ENGINE, role=role, voices=voices, v=list(v), colour=[], sends=list(sends), mask=0,
+        move = lfo_mover(v)
+        v = [*v[:21], 0, *v[22:]]   # (LFO DEPTH)
+        p = dict(id=FIRST_ID + k, name=name, engine=ENGINE, role=role, voices=voices, v=v, movers=[move] if move else [], colour=[], sends=list(sends), mask=0,
                  amp=z, delay=z, reverb=z, chorus=z)
         out[prs.file_name(p)] = leveled(prs.encode_v2(p))
     return out

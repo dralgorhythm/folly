@@ -1,13 +1,16 @@
 #ifndef __GFX_PETS_H
 #define __GFX_PETS_H
 
+#include "core/PictureId.h"
 #include "gfx/Canvas.h"
 #include "gfx/Cast.h"
 #include "gfx/Moves.h"
 
 // Fern (a golden retriever), Milo (a black and white cat) and Tiny (a ginger one) in the Worlds: one cast sheet for all eight (tools/art/world_pets.py,
-// on the card beside the Loom's painting). They are company, not a reading: nothing a World says depends on them, and without the sheet they are away.
+// a picture of its own on the card). They are company, not a reading: nothing a World says depends on them, and without the sheet they are away.
 namespace gfx {
+
+constexpr core::UnitId kPetsSheet = core::unit::Pets + kCast;
 
 struct Pets {
     const Backdrop* sheet;   // never null
