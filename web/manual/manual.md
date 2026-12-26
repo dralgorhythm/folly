@@ -631,7 +631,7 @@ Hold {{key:SHIFT}} and press {{key:FX}}. {{key:KNOBS}} there picks what each one
 These keys are for when somebody is listening.
 
 ### TEMP: try it, and it comes home
-Hold {{key:TEMP}} and time freezes: frost creeps in from the sides of the screen. Turn a few knobs. When you let go, it melts and they go home, on the beat. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second page of {{key:INFO}}: {{key:SHIFT}} with {{key:FACE ON}} from the first.
+Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. Frost creeps in from the sides of the screen while you hold, as if time had frozen, and melts when they are home. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second page of {{key:INFO}}: {{key:SHIFT}} with {{key:FACE ON}} from the first.
 
 TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, and a world's own. `TEMPO`, `SWING`, `ENERGY`, `ROOT` and `LENGTH` on HOME stay where you turn them, and so does everything on {{key:STEP}} and {{key:SOURCE}}.
 
