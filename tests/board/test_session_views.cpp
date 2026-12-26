@@ -62,6 +62,8 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 // K9's parts, played: `seen` looks at the panel as each part ends
 struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0, worlds = 0; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
+    static Project other;   // as on the board: a song loaded while one plays waits for the bar
+    r.tp.song.other = &other;
     r.ui->startedOn({kDemoRow, 0});
     r.sv.now += 5000;
     r.ui->tick();
@@ -121,6 +123,8 @@ static void hands() {
     constexpr int kRuns = 6, kFirst[] = {150, 150, 160, 170, 180, 190, 200};   // count-ok: K19's runs, one of them twice, and three more
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
+        static Project other;
+        r.tp.song.other = &other;   // (as playParts)
         r.ui->startedOn({kDemoRow, 0});
         r.key(Key::Play);
         board::PartTour t(board::PartTour::Random, kFirst[run]);
