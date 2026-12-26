@@ -3,6 +3,7 @@
 
 #include "app/modes/FxMode.h"
 #include "app/modes/ModeController.h"
+#include "app/Panel.h"
 
 namespace app {
 
@@ -20,7 +21,7 @@ class PlayMode final : public ModeController {
     bool apply(const Bind& b, int d) override;
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
-    const void* value(const Bind& b) const override { return fx_.value(b); }
+    const void* value(const Bind& b) const override { return b.id == Thin ? &p_.lane().rests : fx_.value(b); }
     bool key(Key k) override;
 
    private:
