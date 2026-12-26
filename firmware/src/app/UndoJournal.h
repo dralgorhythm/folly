@@ -122,6 +122,14 @@ public:
     // (What of it has changed is taken before or after: a byte may be in a gesture twice.)
     void cover(size_t from, size_t to) { if (open_ && !lost_) add(from, to - from); }
     void close() { open_ = lost_ = false; }
+    // The open gesture ended where it began (a knob turned and turned back): there is nothing to undo, so it was no gesture. Called before close, with
+    // everything taken. A gesture of many runs is not looked at.
+    void dropIdle() {
+        if (!open_ || lost_ || !idle(rec(n_ - 1))) return;
+        dropNewest();
+        done_ = n_;
+        open_ = false;
+    }
 
     // The last gesture's bytes go back (redo: come again). The caller has taken everything first, so the parts and the shadow are the same.
     bool undo() { return all(true); }
@@ -282,6 +290,7 @@ private:
         head_ = (head_ + n) % room_;
     }
     static constexpr int kWalk = 64;
+    static constexpr int kIdleRuns = 16;   // count-ok: the runs of a knob or a choice
     struct Head { size_t at, n; };
     struct Run { size_t at; int i; };   // where in the ring, and which of the gesture's
     size_t wrap(size_t p) const { return p < room_ ? p : p - room_; }
@@ -299,6 +308,27 @@ private:
         return Head{a, l};
     }
     size_t after(size_t p, const Head& h) const { return wrap(p + kRunHead + h.n); }
+    bool idle(const Rec& r) const {
+        if (!r.runs || r.runs > kIdleRuns) return false;
+        size_t p = r.at;
+        for (int i = 0; i < r.runs; ++i) {
+            const Head h = head(p);
+            for (size_t k = 0; k < h.n; ++k)
+                if (ring_[wrap(p + kRunHead + k)] != shadow_[h.at + k] && !before(r, i, h.at + k)) return false;
+            p = after(p, h);
+        }
+        return true;
+    }
+    // Whether a run of `r` before its run `i` has the byte at `at`: that one says how it was when the gesture began
+    bool before(const Rec& r, int i, size_t at) const {
+        size_t p = r.at;
+        for (int k = 0; k < i; ++k) {
+            const Head h = head(p);
+            if (at >= h.at && at < h.at + h.n) return true;
+            p = after(p, h);
+        }
+        return false;
+    }
     bool all(bool back) {
         if (!turn(back)) return false;
         aim(~0u, true);

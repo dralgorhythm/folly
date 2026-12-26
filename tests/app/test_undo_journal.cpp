@@ -122,6 +122,25 @@ int main() {
     j.mark(Tag{5});
     j.close();
     ok(j.undos() == 1 && j.undoTag().id == 5 && j.undo() && b[60] == 5, "a gesture with no bytes is there to undo");
+    {   // a gesture that ended where it began is none, however its runs lie over each other
+        uint8_t v[64] = {}, sh[64], rg[40];   // (a ring that wraps)
+        static app::UndoJournal<Tag, 4> k;
+        const P vp{v, sizeof v};
+        k.init(&vp, 1, sh, rg, sizeof rg);
+        for (int turn = 0; turn < 9; ++turn) {
+            v[8] = 1; k.take(0, 64, Tag{1});
+            v[8] = 2; v[10] = 3; k.take(0, 64, Tag{1});
+            k.dropIdle();
+            ok(k.undos() == 1 && k.open(), "one that changed something stays");
+            v[8] = v[10] = 0; k.take(0, 64, Tag{1});
+            k.dropIdle();
+            ok(k.undos() == 0 && !k.open() && k.used() == 0, "and one that is back where it began goes");
+            k.close();
+        }
+        k.mark(Tag{2});
+        k.dropIdle();
+        ok(k.undos() == 1, "one with no bytes was asked for: it stays");
+    }
     {   // a knob turned for a long time is one gesture and one run
         uint8_t v[64] = {}, sh[64], rg[64];
         static app::UndoJournal<Tag, 4> k;

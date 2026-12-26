@@ -299,6 +299,7 @@ private:
     }
 
     void open(uint32_t run);
+    void ends();
     bool resumes(uint32_t run);
     void landIf() { if (tp_.landed != seenLanded_) land(); }
     void land();
