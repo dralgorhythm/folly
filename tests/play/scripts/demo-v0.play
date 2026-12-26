@@ -12,9 +12,9 @@ bars 32
 9.1.0 key Shift down        # (SHIFT: select without playing it, design L9)
 9.1.0 lane 4 tap            # the stab lane, as it comes in with the build
 9.1.0 key Shift up
-11.1.0 turn 5 12            # twist the stab lane's level (PLAY knob 6) ...
+11.1.0 turn 7 12            # twist the stab lane's level (HOME's LEVEL) ...
 11.3.0 shot twisted
-12.1.0 turn 5 -12           # ... and put it back: the hits never change
+12.1.0 turn 7 -12           # ... and put it back: the hits never change
 15.1.0 key Fill down        # FILL for one bar: the hats and rim double from Lift, every lane accents and rolls on the Peak beat
 15.2.0 shot fill
 16.1.0 key Right tap              # P3 (peak) next

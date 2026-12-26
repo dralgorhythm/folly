@@ -27,21 +27,22 @@ press LANE 1
 wait 0.4
 press LANE 5
 bars 2
-say Go {HOME} and pick {LANE 3}, the hat. {STEPS} has a quicker way: turn HITS, and it spreads them evenly.
-press HOME
+say Now the hat. Hold {STEPS} and tap {LANE 3}. Turn HITS, and it spreads them evenly.
+hold STEPS
+wait 0.6
 press LANE 3
-wait 0.4
-press STEPS
-on STEPS
+wait 0.3
+let STEPS
 wait 0.5
 turn HITS to 7
 bars 2
 say One more, {LANE 2}, the clap: two hits, and ROTATE until they answer the kick.
-press HOME
+hold STEPS
+wait 0.6
 press LANE 2
 wait 0.3
-press STEPS
-on STEPS
+let STEPS
+wait 0.3
 turn HITS to 2
 turn ROTATE to 4
 wait 0.5
