@@ -607,6 +607,8 @@ static void testBarsMoveChanges() {
 // THIN's words on HOME, and what CLEAR and UNDO make of it
 static void testThinOnHome() {
     Rig r;
+    HitRing ring;   // (what PRINT prints)
+    r.seq->setHitRing(&ring); r.sv.seq = r.seq; r.sv.ring = &ring;
     makeNewProject(*r.pj);
     r.home();
     Ground& g = r.pj->grounds[0];
@@ -624,7 +626,7 @@ static void testThinOnHome() {
     setSource(h, SRC_EUCLID); h.euK = 8; h.len = 16; r.home(); r.run(40);
     r.ui->keyDown(Key::StepK); r.turn(6, 4); ok(h.rests && r.val(6) == "4 OF 8", "TEMP held, THIN turns: " + r.val(6));
     r.ui->keyUp(Key::StepK); r.run(6000); r.ui->tick(); ok(!h.rests, "and it comes home when TEMP is let go");
-    r.turn(6, 4); r.key(Key::Sub); r.key(Key::Play); r.run(3000); r.key(Key::Add);
+    r.turn(6, 4); r.key(Key::Sub); r.key(Key::Play); r.run(9000); r.key(Key::Add);
     int on = 0;
     for (int i = 0; i < h.len; ++i) on += stepOn(stepAt(g, 0, i));
     ok(heardFrom(h) == SRC_STEPS && on == 4 && !h.rests, "PRINT writes the " + std::to_string(on) + " hits that were heard and sets THIN off: " + r.toast());
