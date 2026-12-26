@@ -183,7 +183,6 @@ static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const
 
 void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
-    cv.text(F::kDisplay600_16, 32, 102, "PROJECTS", kDim, Align::Left, kLs04);
     // the line at the top: words, then a key, in turn
     static const char* const kOwn[] = {"ROW picks a project" GLYPH_DOT, GLYPH_OK, " loads" GLYPH_DOT, GLYPH_SHIFT " + " GLYPH_OK, " saves" GLYPH_DOT, "C", " copies" GLYPH_DOT, GLYPH_RING, " deletes"};
     static const char* const kOver[] = {"", GLYPH_SHIFT " + " GLYPH_OK, " saves over it" GLYPH_DOT "on an empty row it keeps both"};
@@ -195,7 +194,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
         runs[5].s = GLYPH_KNOB " + ROW";
         runs[6].s = ui.slot() == kDemoRow ? " skips ahead" : " skips to yours";
     }
-    drawRuns(cv, 224, 101, 704, 22, runs, nRuns);
+    drawRuns(cv, 32, 101, 896, 22, runs, nRuns);
     // what a place is: its kind, its name, its line, its colour, and whether it holds anything
     struct Place { Str<16> kind; Str<24> name; Text line; uint32_t col, lineC = kCardLine; bool has = true, left = false; };
     auto placeOf = [&](int i, Place& p) {

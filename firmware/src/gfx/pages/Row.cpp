@@ -111,14 +111,13 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (app::laneMuted(pj, tp, l)) now |= (uint16_t)(1u << l);
     }
     if (round) t.add("ROUND ").num(ui.rowRoundPick());
-    else if (ui.onChanges()) t.add("CHANGES");
-    else if (const int r = ui.rowRound()) t.add("ROUND ").num(r);
-    else t.add("SONG");
+    else if (const int r = ui.onChanges() ? 0 : ui.rowRound()) t.add("ROUND ").num(r);   // (the footer has the page's name)
     cv.text(F::kDisplay600_16, kX, 102, t.c_str(), kDim, Align::Left, kLs04);
+    const int lineX = t.n ? 224 : kX;
     t.clear();
     if (!n) {   // the first sheet waits off the roll: the Ground on show, and the key that puts it on
         t.add(would ? "NOT DEALT YET" : ui.onChanges() ? "NOTHING TO CHANGE YET" : "NO SONG YET").add(pj.rowLoop ? GLYPH_DOT "LOOPS" : GLYPH_DOT "PLAYS ONCE");
-        cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
+        cv.text(F::kMono400_16, lineX, 101, t.c_str(), kInk);
         t.clear();
         // the strip is the Ground's bars, as BARS makes them; over the first of them TEMPO climbs to the Ground's own, and past its end if it takes longer
         const Ground& g = pj.grounds[f.tp.pat];
@@ -191,7 +190,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (would) t.add(GLYPH_DOT "NOT DEALT YET");
     else if (live) t.add(ui.taking() ? GLYPH_DOT "RECORDING" : GLYPH_DOT "PLAYING");
     else if (!changes) t.add(GLYPH_DOT "PLAY STARTS AT SLOT ").num(ui.rowPlaySlot() + 1);
-    const int told = 224 + cv.text(F::kMono400_16, 224, 101, t.c_str(), kInk);
+    const int told = lineX + cv.text(F::kMono400_16, lineX, 101, t.c_str(), kInk);
     if (!soon.empty()) fitText(cv, kX + kW, 101, kX + kW - told - 24, soon.c_str(), kAmber, Align::Right);
     // on the strip a slot is at least 6 px wide; the changes placed in it are ticks along its foot
     // the roll: as many sheets as fit, wound on to keep the picked one in sight, or the one that plays
