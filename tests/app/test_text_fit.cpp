@@ -143,6 +143,19 @@ int main(int argc, char** argv) {
             walk(r, name, steps, g);
         }
     }
+    for (const auto& [name, set] : screenStates()) {   // a card whose pictures are older than its firmware: a page that has a place still shows all its words
+        if (name.rfind("harmony", 0) != 0) continue;
+        static uint8_t arena[192 * 1024];
+        Rig r;
+        set(r);
+        views::setBackdrops(nullptr);
+        r.sv.now += 1500;
+        r.ui->settle();
+        gfx::Canvas cv(arena, sizeof arena);
+        gfx::drawScreen(cv, *r.ui);
+        if (const int n = gfx::TextFit::above(cv)) { ++fails; printf("FAIL %s with no picture on the card: %d texts start above what the page may draw in\n", name.c_str(), n); }
+        look(r, name + ", no picture");
+    }
     printf("%d screens looked at, %d texts without room, in %d places\n", checks, fails, (int)seen.size());
     return fails ? 1 : 0;
 }
