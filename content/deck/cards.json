@@ -269,6 +269,9 @@
                  {"hits": "X...............................", "len": 32, "when": "-", "pitch": "auto", "gate": 127, "level": -13}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "III", "VII", "i"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "lanes": {
+                   "1": {"hits": "X..x..X.x.X..x..X..x..X.x.X.xxXx", "when": "......-.!.-..-........-.!.-.!.-+"},
+                   "7": {"hits": "x_______________", "root": 60, "gate": 127, "chord": "MIN7", "lean": 3},
+                   "9": {"hits": "x.x.x.xxx.x.x.x.", "when": "..-.-.!-..-.-.-.", "accent": 40},
                    "8": {"hits": "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.xxx.xx", "len": 64, "root": 72, "pitch": "chord", "gate": 60, "notes": [0, 2, 3, 4, 6, 5, 4, 2, 1, 2, 4, 5, 7, 5, 4, 2, 0, 2, 3, 4, 6, 7, 6, 4, 6, 5, 4, 3, 2, 1, 2, 3, 4, 5], "lean": 4}}},
                  {"energy": "low", "progression": {"chords": ["iv", "i"], "rate": 2, "stack": 1, "spread": 2}, "lanes": {
                    "1": {"hits": "X.........x.....", "accent": -30},
@@ -294,6 +297,8 @@
                  {"hits": "X...............................", "len": 32, "when": "-", "pitch": "auto", "gate": 127, "level": 3}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["III", "VII", "i", "V*"], "rate": 1, "wander": 15}, "lanes": {
+                   "1": {"hits": "X..x..X..x.x..x.X..x..X..x.x.xxx", "when": "......-..+.-..........-..+.-.!-+"},
+                   "9": {"hits": "......x.......x.......x...x.x.xx", "when": "..............-...........-.-.-+"},
                    "7": {"hits": "x..x..x.x..x..x.", "root": 40, "notes": [0, 0, 2, 0, 3, 2, 4], "lean": 1},
                    "8": {"hits": "x___x_x_x_______x___x_x_x___x___", "len": 32, "root": 72, "notes": [4, 5, 7, 9, 7, 5, 4, 2, 4], "lean": 2}}},
                  {"energy": "low", "progression": {"chords": ["VI", "i"], "rate": 2}, "lanes": {
@@ -535,7 +540,7 @@
                  {"hits": "o.xoo.xoo.xoo.4xo.xoo.xoo.xxo.4o", "when": "+.!+!.+!+.!+!..!+.!+!.+!+.!.!..!", "len": 32, "level": 60, "bare": -41, "lean": -2, "pan": 55}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
-                   "1": {"hits": "x...x...x...x...x...x...x...xxxx", "when": "....-.......-.......-.......-!!!", "len": 32},
+                   "1": {"hits": "X...X...X...X.x.X...X...X..xXxXx", "when": "....-.......-.+.....-......+-!-!", "len": 32},
                    "2": {"hits": "....x..x..x.x.xx....x..x..x.xxxx", "when": ".......!..!...!........!..!..!!.", "len": 32, "lean": 2},
                    "8": {"hits": "x_____x_____x___x_____x_____x___x_____x_____x___x__x__x___x_x_x_", "len": 64, "root": 72, "notes": [9, 12, 11, 10, 8, 13, 11, 9, 7, 11, 10, 9, 6, 7, 8], "lean": 3},
                    "10": {"hits": "..x..x..x..x..4x..x..x..x..x.x.4", "when": "...............!................", "len": 32, "lean": -2}}},
