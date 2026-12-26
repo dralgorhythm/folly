@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <strings.h>
 
 #include <algorithm>
 #include <cmath>
@@ -44,16 +45,57 @@ static void sorts() {
         }
 }
 
-static void reduces() {
-    double worst = 0;
-    for (float x = 0.7854f; x < 1.0e6f; x *= 1.00001f)
-        for (float s : {x, -x}) {
-            float r[2];   // count-ok: a value and its remainder
-            const int k = board::small::reduce(s, r);
-            worst = std::max(worst, fabs((double)r[0] + r[1] - (s - k * 1.5707963267948966)));
-            if (fabsf(r[0]) > 1.6f / (fabsf(s) < 2.36f ? 1.0f : 2.0f)) { check(false, "reduce " + std::to_string(s) + " leaves " + std::to_string(r[0])); return; }
+// How far a float is from the right answer, in units of its last place.
+static double places(float got, double want) {
+    if (std::isnan(got) || std::isnan(want)) return std::isnan(got) && std::isnan(want) ? 0 : 1e9;
+    const float w = (float)want;
+    return fabs((double)got - want) / (double)(std::nextafter(fabsf(w), HUGE_VALF) - fabsf(w));
+}
+
+static void curves() {
+    double arc = 0, cosArc = 0, tan = 0, log = 0;
+    for (uint32_t bits = 0; bits <= 0x3F800000u; bits += 251)   // count-ok: 0 to 1, one float in 251
+        for (uint32_t sign : {0u, 0x80000000u}) {
+            float x;
+            const uint32_t all = bits | sign;
+            memcpy(&x, &all, sizeof x);
+            arc = std::max(arc, places(board::small::arcsine(x), asin((double)x)));
+            cosArc = std::max(cosArc, places(board::small::arccosine(x), acos((double)x)));
+            tan = std::max(tan, places(board::small::tangent(x * 1.5f), ::tan((double)(x * 1.5f))));
         }
-    check(worst < 1e-9, "reduce is off by " + std::to_string(worst));
+    for (float x = 1e-30f; x < 1e30f; x *= 1.00003f)
+        if (fabsf(x - 1.0f) > 1e-3f) log = std::max(log, places(board::small::decimal(x), log10((double)x)));
+    check(arc < 1.0 && cosArc < 1.0 && tan < 2.0 && log < 2.0,
+          "last places: asin " + std::to_string(arc) + " acos " + std::to_string(cosArc) + " tan " + std::to_string(tan) + " log10 " + std::to_string(log));
+    check(std::isnan(board::small::arcsine(1.01f)) && std::isnan(board::small::arccosine(-1.01f)) && std::isnan(board::small::tangent(NAN)), "no answer is not a number");
+    check(board::small::decimal(1.0f) == 0.0f && std::isinf(board::small::decimal(0.0f)) && board::small::arccosine(1.0f) == 0.0f, "the ends");
+}
+
+static void texts() {
+    const char* const all[] = {"", "A", "a", "Kick 01.wav", "KICK 01.WAV", "kick 02.wav", "MY FOLLY/SONGS", "\x80z", "\xFFZ", "a\0b"};
+    const auto sign = [](int v) { return (v > 0) - (v < 0); };
+    for (const char* a : all) {
+        check(board::small::length(a) == strlen(a), std::string("length of ") + a);
+        for (int c : {0, (int)'A', (int)'/', (int)'.', (int)'1', 0x80, 0xFF}) {
+            check(board::small::first(a, (char)c) == strchr(a, c), std::string("first in ") + a);
+            check(board::small::last(a, (char)c) == strrchr(a, c), std::string("last in ") + a);
+        }
+        for (const char* b : all) {
+            check(sign(board::small::compareAnyCase(a, b)) == sign(strcasecmp(a, b)), std::string("any case: ") + a + " and " + b);
+            for (size_t n : {size_t{0}, size_t{1}, size_t{4}, size_t{20}}) {   // count-ok: nothing, a letter, cut short, all of it
+                check(sign(board::small::compare(a, b, n)) == sign(strncmp(a, b, n)), std::string("compare: ") + a + " and " + b);
+                char got[64], want[64];   // count-ok: room for two of the texts
+                memset(got, '#', sizeof got);
+                memset(want, '#', sizeof want);
+                board::small::copy(got, a); strcpy(want, a);
+                board::small::append(got, b, n); strncat(want, b, n);
+                board::small::copy(got + 40, b, n);   // count-ok: beyond both texts
+                memset(want + 40, 0, n);
+                memcpy(want + 40, b, std::min(n, strlen(b)));
+                check(memcmp(got, want, sizeof got) == 0, std::string("copy ") + a + ", append " + b);
+            }
+        }
+    }
 }
 
 static void compares() {
@@ -129,7 +171,8 @@ int main() {
     finds();
     compares();
     sorts();
-    reduces();
+    curves();
+    texts();
     widens();
     numbers();
     mods();

@@ -3,7 +3,7 @@
   "cards": [
     {"id": 1, "key": "S01", "suit": "starter", "name": "Porch Light", "pack": "attic",
      "line": "Something blinks out in the yard.",
-     "plain": "Fireflies on A, Aftershock on B. 100 BPM, swung.",
+     "plain": "Fireflies blink on the hats, Aftershock knocks. 100 BPM, swung.",
      "brief": {"bpm": 100, "swing": "medium", "world_a": "Fireflies", "world_b": "Aftershock", "loud": -23.75, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "ATTIC TAPES", "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2, "stack": 1}, "bars": 4, "a": {"preset": "Scattered"}, "b": {"preset": "Corridor", "hear": 2},
                "hand": ["M01", "D04", "M09", "M17", "D12"],
                "lanes": [
@@ -32,7 +32,7 @@
                    "7": {"hits": "x_______________", "len": 32, "root": 60, "chord": "MIN7", "lean": 2}}}]}},
     {"id": 2, "key": "S02", "suit": "starter", "name": "Fault Line", "pack": "arcade",
      "line": "The floor remembers every kick.",
-     "plain": "Aftershock on A rolls after each kick. 128 BPM, straight.",
+     "plain": "Aftershock rolls the toms after each kick. 128 BPM, straight.",
      "brief": {"bpm": 128, "swing": "none", "world_a": "Aftershock", "world_b": null, "loud": -23.5, "energy": "high", "poles": "Glitch + Haunt", "kit": 2, "card_kit": "VOLT GARDEN", "key": "G", "scale": "HARM MIN", "progression": {"chords": ["i", "i", "iv", "V"], "rate": 1}, "bars": 4, "a": {"preset": "Dropped ball", "mischief": 45, "hear": 1},
                "hand": ["D03", "D13", "M13", "D09", "M18"],
                "lanes": [
@@ -60,7 +60,7 @@
                    "8": {"hits": "..x___......x_____....x_x_______", "len": 32, "root": 72, "notes": [1, 2, 6, 5]}}}]}},
     {"id": 3, "key": "S03", "suit": "starter", "name": "Bell Tower", "pack": "belfry",
      "line": "Eight ropes, one tune, no hurry.",
-     "plain": "Ringing on A plays bells and toms. 92 BPM, straight.",
+     "plain": "Ringing plays bells and toms. 92 BPM, straight.",
      "brief": {"bpm": 92, "swing": "none", "world_a": "Ringing", "world_b": null, "a": {"preset": "Evensong", "mischief": 16}, "loud": -24.75, "energy": "mid", "poles": "Haunt + Dust", "kit": 3, "card_kit": "TIDE TABLE", "key": "E", "scale": "PHRYGIAN", "progression": {"chords": ["i", "II"], "rate": 4, "spread": 1}, "bars": 2,
                "hand": ["M04", "M07", "D10", "M20", "M25"],
                "lanes": [
@@ -75,7 +75,7 @@
                  {"hits": "X...............................", "len": 32, "gate": 127, "pitch": "auto", "level": 49, "bare": 51}]}},
     {"id": 4, "key": "S04", "suit": "starter", "name": "Hourglass", "pack": "weather",
      "line": "Grains pile up. Then they don't.",
-     "plain": "Sandpile on A for perc, Fireflies on B for hats. 116 BPM.",
+     "plain": "Sandpile trickles perc, Fireflies blink on the hats. 116 BPM.",
      "brief": {"bpm": 116, "swing": "light", "world_a": "Sandpile", "world_b": "Fireflies", "loud": -24.5, "energy": "mid", "poles": "Dust + Glitch", "kit": 4, "card_kit": "CUT SAND", "key": "B", "scale": "HARM MIN", "progression": {"chords": ["i", "iv", "V", "i"], "rate": 1, "wander": 15}, "bars": 4, "a": {"preset": "Scree"}, "b": {"preset": "Flams"},
                "hand": ["D04", "M05", "M15", "M17", "M19"],
                "lanes": [
@@ -104,7 +104,7 @@
                    "9": {"hits": "x......x........", "len": 32, "root": 40, "notes": [0, 0], "lean": 2}}}]}},
     {"id": 5, "key": "S05", "suit": "starter", "name": "Warp and Weft", "pack": "attic",
      "line": "Over, under, over, under.",
-     "plain": "Loom on A weaves hats and perc over a steady kick. 110 BPM.",
+     "plain": "Loom weaves hats and perc over a steady kick. 110 BPM.",
      "brief": {"bpm": 110, "swing": "none", "world_a": "Loom", "world_b": null, "loud": -24.75, "energy": "mid", "poles": "Dust + Haunt", "kit": 5, "card_kit": "SUGAR LIFT", "key": "F", "scale": "MAJOR", "progression": {"chords": ["I", "iv*", "V"], "rate": 1, "wander": 15}, "bars": 3, "a": {"preset": "Herringbone", "mischief": 15},
                "hand": ["M05", "M09", "M10", "M17", "M08"],
                "lanes": [
@@ -132,7 +132,7 @@
                    "8": {"hits": "x.....x.....x...........x.....x.....x...........", "len": 48, "root": 72, "notes": [4, 2, 0, 5, 4, 2], "lean": 2}}}]}},
     {"id": 6, "key": "S06", "suit": "starter", "name": "Night Map", "pack": "belfry",
      "line": "Join the dots. Keep the time.",
-     "plain": "Constellation on A plays bells and stabs. 84 BPM, swung.",
+     "plain": "Constellation plays bells and stabs. 84 BPM, swung.",
      "brief": {"bpm": 84, "swing": "heavy", "world_a": "Constellation", "world_b": null, "loud": -24.0, "energy": "low", "poles": "Haunt + Dust", "kit": 6, "card_kit": "TAPE FOG", "key": "C", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "V*"], "rate": 1, "stack": 1, "spread": 1}, "bars": 4, "a": {"preset": "Zodiac"},
                "hand": ["D02", "D01", "D07", "M02", "M23"],
                "lanes": [
@@ -160,7 +160,7 @@
                    "8": {"hits": "x_________x_____", "len": 32, "root": 40, "notes": [0, 2], "lean": 1}}}]}},
     {"id": 7, "key": "S07", "suit": "starter", "name": "Raffle", "pack": "arcade",
      "line": "Round and round it goes.",
-     "plain": "Tombola on A tumbles perc; steps hold the kick. 120 BPM.",
+     "plain": "Tombola tumbles hats and perc; steps hold the kick. 120 BPM.",
      "brief": {"bpm": 120, "swing": "light", "world_a": "Tombola", "a": {"preset": "Cartwheel", "cycle": 2, "mischief": 40}, "world_b": null, "loud": -24.0, "energy": "mid", "poles": "Dust + Glitch", "kit": 7, "card_kit": "HELIUM FAIR", "key": "A", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vi", "II"], "rate": 1, "wander": 15}, "bars": 4,
                "hand": ["D05", "M04", "M15", "D13", "M06"],
                "lanes": [
@@ -187,7 +187,7 @@
                    "8": {"hits": "x..x..x...x.x...", "len": 32, "root": 40, "gate": 30, "notes": [0, 0, 2, 0], "lean": 2}}}]}},
     {"id": 8, "key": "S08", "suit": "starter", "name": "Rush Hour", "pack": "arcade",
      "line": "Everyone's late. Nobody stops.",
-     "plain": "Traffic on A drives hats and claps. 132 BPM, straight.",
+     "plain": "Traffic drives hats and claps. 132 BPM, straight.",
      "brief": {"bpm": 132, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 40}, "world_b": null, "loud": -21.75, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "card_kit": "GHOST CLUB", "key": "D#", "scale": "MINOR", "progression": {"chords": ["VI", "iv", "i", "v"], "rate": 1}, "bars": 4,
                "hand": ["D06", "D13", "M15", "D10", "M21"],
                "lanes": [
@@ -224,7 +224,7 @@
                  {"hits": "x.xox.xo", "len": 16, "when": "...!...+", "level": 59, "bare": 32, "accent": -45, "pan": 20}]}},
     {"id": 10, "key": "S10", "suit": "starter", "name": "Slow Burn", "pack": "attic",
      "line": "Low flame, long night.",
-     "plain": "Fireflies on A, Sandpile on B, resting Energy low. 90 BPM.",
+     "plain": "Fireflies and Sandpile, resting Energy low. 90 BPM.",
      "brief": {"bpm": 90, "swing": "light", "world_a": "Fireflies", "world_b": "Sandpile", "loud": -24.25, "energy": "low", "poles": "Dust + Haunt", "kit": 10, "card_kit": "LAST BUS", "key": "F#", "scale": "MINOR", "progression": {"chords": ["i", "VII"], "rate": 2, "stack": 1}, "bars": 4, "a": {"preset": "Scattered"}, "b": {"preset": "Drip"},
                "hand": ["M01", "D06", "D07", "M12", "M11"],
                "lanes": [
@@ -253,7 +253,7 @@
                    "8": {"hits": "x.......x.....x.x...............", "len": 32, "root": 69, "gate": 64, "notes": [4, 3, 2, 0], "lean": 2}}}]}},
     {"id": 11, "key": "S11", "suit": "starter", "name": "Two Weathers", "pack": "weather",
      "line": "A storm on the left, still air on the right.",
-     "plain": "Aftershock on A, Fireflies on B, split across the kit. 124 BPM.",
+     "plain": "Aftershock rolls the toms, Fireflies blink on the hats. 124 BPM.",
      "brief": {"bpm": 124, "swing": "none", "world_a": "Aftershock", "world_b": "Fireflies", "loud": -23.25, "energy": "high", "poles": "Glitch + Haunt", "kit": 11, "card_kit": "TWO TENTS", "key": "A#", "scale": "MINOR", "progression": {"chords": ["i", "III", "iv", "VI"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "bars": 4, "a": {"preset": "Seismic", "mischief": 45, "hear": 2}, "b": {"preset": "Locked"},
                "hand": ["D04", "M14", "M16", "D09", "M04"],
                "lanes": [
@@ -555,7 +555,7 @@
                    "10": {"hits": "................................x...x...x...x...x.x.x.x.xxxx2222", "len": 64, "lean": -2}}}]}},
     {"id": 58, "key": "S15", "suit": "starter", "name": "Kitchen Table", "pack": "attic",
      "line": "Everyone hits whatever is nearest.",
-     "plain": "Loom on A weaves hand drums round a thumb piano. 102 BPM, swung.",
+     "plain": "Loom weaves hand drums round a thumb piano. 102 BPM, swung.",
      "brief": {"bpm": 102, "swing": "medium", "world_a": "Loom", "a": {"preset": "Homespun", "mischief": 9}, "world_b": null, "loud": -25.0, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "card_kit": "SIX HANDS", "key": "G", "scale": "DORIAN", "progression": {"chords": ["i", "IV"], "rate": 2}, "bars": 4,
                "hand": ["M22", "M29", "M09", "M20", "D13"],
                "lanes": [
@@ -582,7 +582,7 @@
                    "8": {"hits": "x___..x.x...........x...x___....", "len": 32, "root": 72, "notes": [4, 2, 0, 1, 2], "lean": 3}}}]}},
     {"id": 59, "key": "S16", "suit": "starter", "name": "Low Tide", "pack": "belfry",
      "line": "The sea keeps time. Nobody else does.",
-     "plain": "No drums. Ringing on A tolls, Constellation on B plucks. 72 BPM.",
+     "plain": "No drums. Ringing tolls, Constellation plucks. 72 BPM.",
      "brief": {"bpm": 72, "swing": "none", "world_a": "Ringing", "a": {"preset": "Tolling"}, "world_b": "Constellation", "b": {"preset": "Long Night"}, "loud": -24.75, "energy": "low", "poles": "Haunt + Dust", "kit": 3, "card_kit": "NO DRUMMER", "key": "A", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "i"], "rate": 2, "stack": 1, "spread": 1}, "bars": 4,
                "hand": ["M26", "M02", "D07", "M25", "M17"],
                "lanes": [
@@ -598,7 +598,7 @@
                  {"hits": "x....o.....o..........o....o.....o..........", "when": ".....!.....+..........-....!.....+..........", "len": 44, "gate": 127, "level": 57, "bare": 60}]}},
     {"id": 60, "key": "S17", "suit": "starter", "name": "Flash Flood", "pack": "weather",
      "line": "It was only drizzling an hour ago.",
-     "plain": "Aftershock on A and Sandpile on B over a fast break. 168 BPM.",
+     "plain": "Aftershock and Sandpile over a fast break. 168 BPM.",
      "brief": {"bpm": 168, "swing": "none", "world_a": "Aftershock", "a": {"preset": "Shuffle", "mischief": 20, "hear": 2}, "world_b": "Sandpile", "b": {"preset": "Landslide"}, "loud": -22.5, "energy": "high", "poles": "Glitch + Haunt", "kit": 8, "card_kit": "TAPE CHASE", "key": "E", "scale": "MINOR", "progression": {"chords": ["VI", "III"], "rate": 4}, "bars": 4,
                "hand": ["M29", "D04", "D06", "M18", "M14"],
                "lanes": [
@@ -625,7 +625,7 @@
                    "6": null}}]}},
     {"id": 61, "key": "S18", "suit": "starter", "name": "Night Shift", "pack": "workbench",
      "line": "The last machine never got the memo.",
-     "plain": "Loom on A, Traffic on B, a rumbling kick. 134 BPM, straight.",
+     "plain": "Loom and Traffic over a rumbling kick. 134 BPM, straight.",
      "brief": {"bpm": 134, "swing": "none", "world_a": "Loom", "a": {"preset": "Satin"}, "world_b": "Traffic", "b": {"preset": "Ring Road"}, "loud": -22.75, "energy": "high", "poles": "none", "kit": 2, "card_kit": "CONCRETE ROOM", "key": "A", "scale": "MIXOLYD", "progression": {"chords": ["I", "VII"], "rate": 4}, "bars": 4,
                "hand": ["M26", "M27", "M16", "D03", "M19"],
                "lanes": [
@@ -653,7 +653,7 @@
                    "8": {"hits": "......x_______........x___x_____", "len": 32, "root": 72, "gate": 100, "notes": [6, 5, 3]}}}]}},
     {"id": 62, "key": "S19", "suit": "starter", "name": "Platform Two", "pack": "workbench",
      "line": "Mind the gap. It minds you back.",
-     "plain": "Traffic on A for wood, Fireflies on B for hats. 130 BPM.",
+     "plain": "Traffic plays the wood, Fireflies the hats. 130 BPM, swung.",
      "brief": {"bpm": 130, "swing": "heavy", "world_a": "Traffic", "a": {"preset": "Market Day"}, "world_b": "Fireflies", "b": {"preset": "Pendulum"}, "loud": -25.25, "energy": "mid", "poles": "none", "kit": 4, "card_kit": "LATE TRAIN", "key": "G#", "scale": "MINOR", "progression": {"chords": ["i", "VI", "iv", "v"], "rate": 1}, "bars": 4,
                "hand": ["M28", "M27", "D13", "M12", "D05"],
                "lanes": [
@@ -682,7 +682,7 @@
                    "9": {"hits": "x_______________________________", "len": 32, "root": 40, "notes": [0], "lean": 1}}}]}},
     {"id": 63, "key": "S20", "suit": "starter", "name": "Sunday Radio", "pack": "workbench",
      "line": "Somebody else's record. Your spoon.",
-     "plain": "Tombola on A for crackle, Constellation on B. 86 BPM, swung.",
+     "plain": "Tombola crackles, Constellation plucks. 86 BPM, swung.",
      "brief": {"bpm": 86, "swing": "heavy", "world_a": "Tombola", "a": {"preset": "Drift", "mischief": 40}, "world_b": "Constellation", "b": {"preset": "Lodges", "mischief": 30}, "loud": -22.5, "energy": "mid", "poles": "none", "kit": 6, "card_kit": "CRATE SOUP", "key": "F", "scale": "MAJOR", "progression": {"chords": ["ii", "V", {"chord": "I", "push": 2}, {"chord": "vi", "beats": 2}, {"chord": "V", "beats": 2, "stack": "SUS4"}], "rate": 1, "stack": 1}, "bars": 4,
                "hand": ["M22", "M29", "M06", "D08", "D01"],
                "lanes": [
@@ -712,7 +712,7 @@
                    "8": {"hits": "x_______________________________", "len": 32, "root": 40, "notes": [0]}}}]}},
     {"id": 64, "key": "S21", "suit": "starter", "name": "Mirror Ball", "pack": "rink",
      "line": "Everybody is someone else for a song.",
-     "plain": "Four on the floor, slapped bass, Fireflies on A. 120 BPM.",
+     "plain": "Four on the floor, slapped bass, Fireflies on bells. 120 BPM.",
      "brief": {"bpm": 120, "swing": "light", "world_a": "Fireflies", "a": {"preset": "Pendulum", "mischief": 20}, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Glitch + Dust", "kit": 14, "card_kit": "SATIN JACKET", "key": "F#", "scale": "MINOR", "progression": {"chords": ["VI", "VII", "i", "i", "VI", "VII", "III", "V*"], "rate": 1, "stack": 1}, "bars": 4,
                "hand": ["M16", "M18", "M23", "D06", "D13"],
                "lanes": [
@@ -737,7 +737,7 @@
                  "8": {"hits": "x___x_x_x_____..................x___x_x_x_____..................", "len": 64, "root": 66, "gate": 60, "notes": [4, 5, 4, 2, 3, 4, 3, 1], "lean": 4}}}]}},
     {"id": 65, "key": "S22", "suit": "starter", "name": "Fire Exit", "pack": "rink",
      "line": "Prop it open. Let the noise out.",
-     "plain": "Cowbell, growling bass, Loom on A for tambourine. 128 BPM.",
+     "plain": "Cowbell, growling bass, Loom on tambourine. 128 BPM.",
      "brief": {"bpm": 128, "swing": "none", "world_a": "Loom", "a": {"preset": "Tabby", "mischief": 24}, "world_b": null, "loud": -23.75, "energy": "mid", "poles": "Dust + Glitch", "kit": 10, "card_kit": "FIRE DOOR", "key": "E", "scale": "DORIAN", "progression": {"chords": ["i", "i", "III", "IV"], "rate": 2}, "bars": 4,
                "hand": ["M16", "M18", "D06", "M29", "D13"],
                "lanes": [
@@ -764,7 +764,7 @@
                  "8": null}}]}},
     {"id": 66, "key": "S23", "suit": "starter", "name": "Couples Only", "pack": "rink",
      "line": "Slow enough to hold on. Not that slow.",
-     "plain": "Late bass, worn keys, Constellation on A. 104 BPM, swung.",
+     "plain": "Late bass, worn keys, Constellation on mallets. 104 BPM, swung.",
      "brief": {"bpm": 104, "swing": "heavy", "world_a": "Constellation", "a": {"preset": "Lodges", "mischief": 20}, "world_b": null, "loud": -23.75, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "VELVET ROPE", "key": "C", "scale": "MINOR", "progression": {"chords": ["VI", "V*", "i", "III"], "rate": 1, "stack": 2}, "bars": 4,
                "hand": ["M06", "M23", "M16", "M18", "D13"],
                "lanes": [
@@ -790,7 +790,7 @@
                  "8": {"hits": "x___x_x_x_______................x___x_x_x_______................", "len": 64, "root": 72, "gate": 60, "lean": 2, "notes": [2, 3, 2, 0, 1, 2, 1, 1]}}}]}},
     {"id": 67, "key": "S24", "suit": "starter", "name": "Blown Fuse", "pack": "rink",
      "line": "It was loud. Then it was dark. Then loud.",
-     "plain": "Distorted slap bass, fuzz organ, Traffic on A. 122 BPM.",
+     "plain": "Distorted slap bass, fuzz organ and Traffic. 122 BPM.",
      "brief": {"bpm": 122, "swing": "none", "world_a": "Traffic", "a": {"preset": "Rush Hour", "mischief": 20}, "world_b": null, "loud": -23.75, "energy": "mid", "poles": "Glitch + Haunt", "kit": 2, "card_kit": "HOT FUSE", "key": "D", "scale": "MINOR", "progression": {"chords": ["i", "i", "VI", "VII", "i", "i", "iv", "V*"], "rate": 1}, "bars": 4,
                "hand": ["D06", "M16", "M18", "M23", "D13"],
                "lanes": [
@@ -816,7 +816,7 @@
                  "9": {"hits": "x_______________", "root": 62, "chord": "MIN", "lean": 3}}}]}},
     {"id": 68, "key": "S25", "suit": "starter", "name": "Kite Season", "pack": "weather",
      "line": "Let out more string.",
-     "plain": "Every lane drifts by itself. Constellation on A. 112 BPM.",
+     "plain": "Every lane drifts by itself. Constellation on mallets. 112 BPM.",
      "brief": {"bpm": 112, "swing": "light", "world_a": "Constellation", "a": {"preset": "Lodges", "mischief": 25}, "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Dust + Haunt", "kit": 1, "card_kit": "KITE SHED", "key": "D", "scale": "MINOR", "progression": {"chords": ["VI", "III", "VII", "i"], "rate": 1, "stack": 2}, "bars": 4, "hand": ["M06", "M23", "M16", "M18", "D13"],
                "lanes": [
                  {"hits": "X...X.x.X...X.xxX...X.x.X.xxX.yx", "len": 32, "when": "-...-.+.-...-.!!-...-.+.-.!!-.-!", "level": -34, "bare": -32},
@@ -834,7 +834,7 @@
                  {"energy": "low", "progression": {"chords": ["VI", "i"], "rate": 2, "stack": 2}, "lanes": {"10": {"hits": "x_______________________________", "len": 32, "root": 62, "gate": 127, "chord": "MIN7", "lean": 3}, "1": null, "2": {"hits": "..............o.", "len": 16, "lean": 2}, "5": null, "6": {"hits": "x_______________x_______________", "len": 32, "root": 38, "notes": [0]}, "8": {"hits": "x_______________x___x___........", "len": 32, "root": 74, "gate": 110, "notes": [2, 1, 0], "lean": 2}}}]}},
     {"id": 69, "key": "S26", "suit": "starter", "name": "Lemon Soda", "pack": "rink",
      "line": "Shake it first.",
-     "plain": "Synth-pop that skips, in A major. Tombola on A. 148 BPM.",
+     "plain": "Synth-pop that skips, in A major, with Tombola. 148 BPM.",
      "brief": {"bpm": 148, "swing": "none", "world_a": "Tombola", "a": {"preset": "Rattle", "mischief": 30}, "world_b": null, "loud": -22.25, "energy": "mid", "poles": "Glitch + Dust", "kit": 5, "card_kit": "HEXAGON HEART", "key": "A", "scale": "MAJOR", "progression": {"chords": ["I", "V", "vi", "IV"], "rate": 1}, "bars": 4, "hand": ["M07", "M23", "M16", "M18", "D13"],
                "lanes": [
                  {"hits": "X...X...X...X.x.X...X...X..xX.z.", "len": 32, "when": "-...-...-...-.+.-...-...-..!-.-.", "bare": -43, "level": 5},
@@ -852,7 +852,7 @@
                  {"energy": "low", "progression": {"chords": ["ii", "IV"], "rate": 2}, "lanes": {"1": null, "2": {"hits": "....o.......x...", "len": 16, "lean": 2}, "3": null, "5": {"hits": "x_______________", "len": 16, "root": 69, "gate": 127, "chord": "MAJ"}, "6": {"hits": "x_______________x_______x_______", "len": 32, "root": 45, "notes": [0, 0, 2]}, "8": {"hits": "x_______x___x___x_______________", "len": 32, "root": 69, "gate": 110, "notes": [4, 2, 1, 3], "lean": 2}}}]}},
     {"id": 70, "key": "S27", "suit": "starter", "name": "Long Cable", "pack": "workbench",
      "line": "Plug it into everything.",
-     "plain": "Dub, with effects on most of its lanes. Sandpile on A. 76 BPM.",
+     "plain": "Dub, with effects on most of its lanes. Sandpile drips. 76 BPM.",
      "brief": {"bpm": 76, "swing": "light", "world_a": "Sandpile", "a": {"preset": "Drip", "mischief": 35}, "world_b": null, "loud": -23.5, "energy": "mid", "poles": "Dust + Haunt", "kit": 10, "card_kit": "SPRING TANK", "key": "B", "scale": "MINOR", "progression": {"chords": ["i", "i", "iv", "v"], "rate": 1}, "bars": 4, "hand": ["M02", "M12", "M18", "M10", "D07"],
                "lanes": [
                  {"hits": "x...x...X...x...x...x.x.X...x.x.", "when": "!...!...-...!...!...!.+.-...!.!.", "level": 38, "bare": 39},
@@ -868,10 +868,10 @@
                "parts": [
                  {"energy": "high", "progression": {"chords": ["iv", "i", "v", "i"], "rate": 1}, "lanes": {"1": {"hits": "X...o...X..xo...X...o...X.x.o.xx", "when": "-...-...-..!-...-...-...-.!.-.-!"}, "6": {"hits": "....x.x.....x.......x.x.....x.xx", "root": 60, "gate": 20, "lean": 2}, "8": {"hits": "x___x_x_x_______x_____x_x_______x___x_x_x___x___x_______________", "len": 64, "root": 71, "gate": 90, "notes": [7, 6, 4, 5, 4, 2, 7, 8, 9, 7, 6, 4], "lean": 2}}},
                  {"energy": "low", "progression": {"chords": ["i", "iv"], "rate": 2}, "lanes": {"5": null, "1": null, "3": null, "10": null, "6": {"hits": "....x...........", "len": 16, "root": 60, "gate": 20, "lean": 2}, "7": {"hits": "x_______________x_______x_______", "root": 35, "notes": [0, 0, 2], "lean": 1}, "8": {"hits": "x_____x_x_______________________x___x___x_______________________", "len": 64, "root": 71, "gate": 110, "notes": [4, 3, 2, 7, 6, 4], "lean": 2}}}]}},
-    {"id": 71, "key": "S28", "suit": "starter", "name": "Night Owls", "pack": "belfry", "line": "Say something, then wait for them.", "plain": "Owls on A answer the thumb piano, lane 6. 96 BPM, D dorian.", "brief": {"bpm": 96, "swing": "medium", "world_a": "Owls", "a": {"preset": "First answer", "knobs": {"TURN": 80, "AWAKE": 112}, "hear": 6, "mischief": 0}, "world_b": null, "loud": -22.8, "energy": "mid", "poles": "Dust + Haunt", "kit": 15, "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "i", "IV", "i"], "rate": 1}, "bars": 4, "hand": ["M23", "M12", "M02", "D13", "M24"], "lanes": [{"hits": "X...X.x...X.X...X..xX.x...X.X.xz", "when": "....!.+...-.!......-!.+...-.!.!-", "level": 25}, {"hits": "....X..o....X.oo....X..o....X.2z", "when": "...............................!", "level": -75, "lean": 2}, {"hits": "xoooxoooxoooxoooxoooxoooxoooxooo", "when": "-!+!-!+!-!+!-!+!-!+!-!+!-!+!-!+!", "lean": -1, "level": -15}, {"root": 38, "when": "-..-....-...+.-...-...-.....-...-..-....-...+.-.-...-...-.+.-.-.", "level": -3, "lean": 2, "hits": "x..x....x...x.x...x...x.....x...x..x....x...x.x.x...x...x.x.y.z.", "len": 64, "gate": 36, "notes": [0, 0, 4, 3, 2, 0, 2, -1, 0, 0, 4, 6, 4, 3, 2, 1, 0, -1, 1]}, {"hits": "X_______________________________", "root": 62, "gate": 127, "level": -25, "lean": 4}, {"hits": "X..x..X.x.X.y...................X.x..xX..x..X.z.................", "len": 64, "root": 74, "gate": 40, "notes": [0, 4, 2, 3, 4, 2, 7, 6, 4, 2, 3, 0, 4], "level": 25, "lean": 2}, {"hits": "....................x___________....................o___________", "notes": [4, 2], "world": "A", "channel": "BARN", "root": 81, "range": 4, "gate": 60, "level": 40, "lean": 2, "len": 64}, {"hits": "........................x_______........................x_______", "notes": [0, 2], "world": "A", "channel": "LONG EAR", "root": 57, "range": 4, "gate": 100, "level": -5, "lean": 3, "len": 64}, {"hits": "..................x.........x.....................x.........o...", "when": "............................-...............................+...", "world": "A", "channel": "TAWNY", "pitch": "key", "root": 69, "range": 4, "level": 60, "lean": 1, "len": 64}, {"hits": "................x.....x.........................o.....x.........", "when": "......................-...............................-.........", "world": "A", "channel": "LITTLE", "level": -30, "len": 64}], "parts": [{"energy": "high", "progression": {"chords": ["VII", "IV", "i", "i"], "rate": 1}, "lanes": {"1": {"hits": "X...X...X...X.x.X...X...X...X.xz", "when": "..............!...............!."}, "6": {"hits": "X.xx..X.X.xx..x.................X.xx..X.X..xx.X.................", "len": 64, "root": 74, "gate": 40, "notes": [7, 6, 4, 7, 8, 7, 4, 3, 7, 6, 4, 5, 4, 2, 0], "lean": 2}}}, {"energy": "low", "progression": {"chords": ["i", "IV"], "rate": 2}, "lanes": {"1": {"hits": "X.........x.....X...............", "when": "..........+....................."}, "6": {"hits": "X.....x...X.....................X...x.....x.....................", "len": 64, "root": 74, "gate": 70, "notes": [0, 4, 2, 3, 2, 0], "lean": 2}}}]}},
+    {"id": 71, "key": "S28", "suit": "starter", "name": "Night Owls", "pack": "belfry", "line": "Say something, then wait for them.", "plain": "Owls answer the thumb piano, lane 6. 96 BPM, D dorian.", "brief": {"bpm": 96, "swing": "medium", "world_a": "Owls", "a": {"preset": "First answer", "knobs": {"TURN": 80, "AWAKE": 112}, "hear": 6, "mischief": 0}, "world_b": null, "loud": -22.8, "energy": "mid", "poles": "Dust + Haunt", "kit": 15, "key": "D", "scale": "DORIAN", "progression": {"chords": ["i", "i", "IV", "i"], "rate": 1}, "bars": 4, "hand": ["M23", "M12", "M02", "D13", "M24"], "lanes": [{"hits": "X...X.x...X.X...X..xX.x...X.X.xz", "when": "....!.+...-.!......-!.+...-.!.!-", "level": 25}, {"hits": "....X..o....X.oo....X..o....X.2z", "when": "...............................!", "level": -75, "lean": 2}, {"hits": "xoooxoooxoooxoooxoooxoooxoooxooo", "when": "-!+!-!+!-!+!-!+!-!+!-!+!-!+!-!+!", "lean": -1, "level": -15}, {"root": 38, "when": "-..-....-...+.-...-...-.....-...-..-....-...+.-.-...-...-.+.-.-.", "level": -3, "lean": 2, "hits": "x..x....x...x.x...x...x.....x...x..x....x...x.x.x...x...x.x.y.z.", "len": 64, "gate": 36, "notes": [0, 0, 4, 3, 2, 0, 2, -1, 0, 0, 4, 6, 4, 3, 2, 1, 0, -1, 1]}, {"hits": "X_______________________________", "root": 62, "gate": 127, "level": -25, "lean": 4}, {"hits": "X..x..X.x.X.y...................X.x..xX..x..X.z.................", "len": 64, "root": 74, "gate": 40, "notes": [0, 4, 2, 3, 4, 2, 7, 6, 4, 2, 3, 0, 4], "level": 25, "lean": 2}, {"hits": "....................x___________....................o___________", "notes": [4, 2], "world": "A", "channel": "BARN", "root": 81, "range": 4, "gate": 60, "level": 40, "lean": 2, "len": 64}, {"hits": "........................x_______........................x_______", "notes": [0, 2], "world": "A", "channel": "LONG EAR", "root": 57, "range": 4, "gate": 100, "level": -5, "lean": 3, "len": 64}, {"hits": "..................x.........x.....................x.........o...", "when": "............................-...............................+...", "world": "A", "channel": "TAWNY", "pitch": "key", "root": 69, "range": 4, "level": 60, "lean": 1, "len": 64}, {"hits": "................x.....x.........................o.....x.........", "when": "......................-...............................-.........", "world": "A", "channel": "LITTLE", "level": -30, "len": 64}], "parts": [{"energy": "high", "progression": {"chords": ["VII", "IV", "i", "i"], "rate": 1}, "lanes": {"1": {"hits": "X...X...X...X.x.X...X...X...X.xz", "when": "..............!...............!."}, "6": {"hits": "X.xx..X.X.xx..x.................X.xx..X.X..xx.X.................", "len": 64, "root": 74, "gate": 40, "notes": [7, 6, 4, 7, 8, 7, 4, 3, 7, 6, 4, 5, 4, 2, 0], "lean": 2}}}, {"energy": "low", "progression": {"chords": ["i", "IV"], "rate": 2}, "lanes": {"1": {"hits": "X.........x.....X...............", "when": "..........+....................."}, "6": {"hits": "X.....x...X.....................X...x.....x.....................", "len": 64, "root": 74, "gate": 70, "notes": [0, 4, 2, 3, 2, 0], "lean": 2}}}]}},
     {"id": 72, "key": "S29", "suit": "starter", "name": "Low Ceiling", "pack": "arcade",
      "line": "Mind your head.",
-     "plain": "Half time, with a sliding bass. Tombola on A. 140 BPM.",
+     "plain": "Half time, with a sliding bass and Tombola. 140 BPM.",
      "brief": {"bpm": 140, "swing": "none", "world_a": "Tombola", "a": {"preset": "Tumble", "mischief": 25}, "world_b": null, "loud": -22.5, "energy": "mid", "poles": "Glitch + Haunt", "kit": 2, "card_kit": "LOADING DOCK", "key": "C", "scale": "PHRYGIAN", "progression": {"chords": ["i", "i", "II", "vii"], "rate": 1}, "bars": 4, "hand": ["D06", "M12", "M18", "D04", "M15"],
                "lanes": [
                  {"hits": "X..x..x.X.....xoX..x.xx.X.x..xXz", "len": 32, "speed": "half", "when": "-..-..+.-.....+!-..-.!+.-.-..+-.", "level": -16, "bare": 28},
@@ -972,7 +972,7 @@
                   "5": {"hits": "X_______________________________X_______________________________", "len": 64, "root": 47, "pitch": "key", "notes": [4, 3], "gate": 127, "lean": 4},
                   "7": {"hits": "........................x___x_x_........................x_______", "len": 64, "root": 83, "gate": 120, "notes": [4, 3, 1, 0], "lean": 3},
                   "8": {"hits": "x_____x_x___x___x_______........x_____x_x___x___x_______........", "len": 64, "root": 59, "gate": 120, "notes": [4, 5, 4, 2, 0, 3, 5, 3, 1, 0], "lean": 2}}}]}},
-    {"id": 76, "key": "S33", "suit": "starter", "name": "Depot Cat", "pack": "rink", "line": "It knows every stop and pays for none.", "plain": "Switchyard on A swaps the drums' beats. 122 BPM, G lydian.",
+    {"id": 76, "key": "S33", "suit": "starter", "name": "Depot Cat", "pack": "rink", "line": "It knows every stop and pays for none.", "plain": "Switchyard swaps the drums' beats. 122 BPM, G lydian.",
      "brief": {"bpm": 122, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Shift Change"}, "world_b": null, "loud": -22.75, "energy": "mid", "poles": "Haunt + Dust", "kit": 1, "card_kit": "TROLLEY BELL", "key": "G", "scale": "LYDIAN", "progression": {"chords": ["I", "II", "vii", "iii"], "rate": 1}, "bars": 4, "hand": ["M04", "D06", "M20", "M23", "M18"],
       "lanes": [
         {"aboard": "A", "hits": "X..o......x..x..X.....x..x....xy", "len": 32, "when": "-..+......-..+..-.....-..+....+!", "level": 35, "bare": 30},
@@ -1003,7 +1003,7 @@
            "9": {"hits": "x_______x___x___x___________....x_______x___x___x___________....", "len": 64, "root": 67, "gate": 120, "notes": [4, 5, 6, 4, 3, 4, 5, 3], "lean": 3}
          }}
       ]}},
-    {"id": 77, "key": "S34", "suit": "starter", "name": "Wrong Stop", "pack": "belfry", "line": "You slept past yours. So did the driver.", "plain": "Switchyard on A never comes home. 98 BPM, E harmonic minor.",
+    {"id": 77, "key": "S34", "suit": "starter", "name": "Wrong Stop", "pack": "belfry", "line": "You slept past yours. So did the driver.", "plain": "Switchyard never comes home. 98 BPM, E harmonic minor.",
      "brief": {"bpm": 98, "swing": "none", "world_a": "Switchyard", "a": {"preset": "Night Line"}, "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Haunt + Dust", "kit": 15, "card_kit": "SLEEPER CAR", "key": "E", "scale": "HARM MIN", "progression": {"chords": ["iv", "V", "VI", "i"], "rate": 1}, "bars": 4, "hand": ["M20", "M25", "D10", "M12", "M29"],
       "lanes": [
         {"aboard": "A", "hits": "X.....x.x..x....X..o..x..x.x...y", "len": 32, "when": "-.....+.-..-....-..!..-..-.+...+", "level": 10, "bare": 23, "pan": 0},

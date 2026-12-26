@@ -28,6 +28,7 @@ void FxSection::init(float sr) {
     comp_.prepare(sr);
     if (!rack_) rack_ = new lane::LaneRack;
     stripLaw_.prepare(sr);
+    for (lane::LaneStrip& s : rack_->strip) s.corners(stripLaw_, (int)FxTone::kLowHz, (int)FxTone::kHighHz);   // (a mover may wake one no song has set)
     if (!scope_) scope_ = new lane::LaneScope;
     scope_->init(sr);
     if (laneLinesN_ < 0) {
@@ -87,6 +88,7 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
     width_.set(mixWidth(fx.punch[kPunchWidth]));   // the master WIDTH, after COMP
     tone_.set(toneDb(fx.punch[kPunchLow]), toneDb(fx.punch[kPunchMid]), toneDb(fx.punch[kPunchHigh]));
+    tone_.corners(toneHz(kPunchLowFreq, fx.punch[kPunchLowFreq]), toneHz(kPunchHighFreq, fx.punch[kPunchHighFreq]));
     const auto share = [&](int i) { return (float)fx.punch[i] * (1.0f / 127.0f); };
     grit_.set((int)(share(kPunchDrive) * 1000.0f + 0.5f), (int)(share(kPunchBits) * 1000.0f + 0.5f), (int)(share(kPunchRate) * 1000.0f + 0.5f));
     into_.set(share(kPunchInto));
@@ -265,7 +267,8 @@ void FxSection::setInsertOn(int part, bool on) {
     if (insertOff_ != was) degDirty_ = true;   // (the next apply() lays it on the part's amp settings)
 }
 
-void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]) {
+void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int lowHz, int highHz) {
+    rack_->strip[part].corners(stripLaw_, lowHz, highHz);
     rack_->strip[part].set(v);
     wantStrip(part);
 }

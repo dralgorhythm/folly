@@ -184,7 +184,7 @@ now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **Little SDRAM behind the packed code.** It has 944 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already.
+- **Little SDRAM behind the packed code.** It has 960 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
 ## What nobody has measured

@@ -18,3 +18,5 @@ colour.15 MID
 colour.16 HIGH
 colour.17 COMP
 colour.18 SLIDE
+colour.19 LOW_FREQ
+colour.20 HIGH_FREQ

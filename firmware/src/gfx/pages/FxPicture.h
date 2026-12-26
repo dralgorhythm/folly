@@ -34,6 +34,8 @@ void dimmed(Canvas& cv);
 void inTheDark(Canvas& cv, const char* why);
 // All ten lanes as they stand in the mix and as loud as they are now before their faders, for a gfx::Ensemble. It takes one of them a picture (`but`: not
 // this one), or the one asked for, whose spectrum stays in `in`; false: it can't be read
+theatre::Corners meetOf(const int16_t mix[kPunchValues]);   // where the mix's LOW, MID and HIGH meet, and a lane's
+theatre::Corners meetOf(const Sound& lane);
 void lanesNow(const Ui& ui, theatre::Player lanes[cap::kLanes], float db[cap::kLanes]);
 void takeOne(const Ui& ui, Ensemble& ten, int but);
 bool takeLane(const Ui& ui, Ensemble& ten, int lane, uint8_t in[spectrum::kPitches]);

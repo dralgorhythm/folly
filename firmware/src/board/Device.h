@@ -17,7 +17,7 @@
 #include "gfx/Backdrop.h"
 #include "gfx/Canvas.h"
 
-// The one of each thing the instrument is made of. main.cpp makes them and runs the loop; what the loop calls reads them here: what the screen asks of
+// The one of each thing the instrument is made of. main.cpp makes them (MadeLate.cpp the two largest) and runs the loop; what the loop calls reads them here: what the screen asks of
 // the board (BoardServices), what is read from the card a piece a pass (SampleFeed), what the board says of itself (Diag), a board session (SessionRunner).
 // Only those files include this: the app and the drivers are handed what they use.
 namespace device {

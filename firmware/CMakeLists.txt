@@ -42,6 +42,7 @@ set(HAL  ${PLAT}/Drivers/STM32H7xx_HAL_Driver)
 file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
+list(FILTER HAL_SRCS EXCLUDE REGEX "hal_dma\\.c$")   # (platform/Src/hal_dma_streams.c takes it in)
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
 # What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
@@ -82,6 +83,9 @@ list(FILTER _faces INCLUDE REGEX "src/worlds/[A-Za-z]+Face\\.cpp")
 list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlots|Looper|Model|Params|SampleLib)\\.cpp|src/gfx/(Canvas|Backdrop)\\.cpp|src/worlds/|Lcd|SampleFeed")
 list(APPEND _tight ${_faces})
 set_property(SOURCE ${_tight} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_TIGHT})
+
+# This file is the C library's strlen and the like: a loop in it must not become a call to itself.
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SmallLibc.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-builtin -fno-tree-loop-distribute-patterns)
 
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
 add_executable(dboy_cathode.elf ${APP_SRCS} ${DSP_FX_SRCS} ${PLAT_SRCS} ${HAL_SRCS} ${FATFS_SRCS} ${PLAT}/Startup/startup_stm32h723zgtx.s)
@@ -252,7 +256,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, up to the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 966656)   # 944 KB. How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 983040)   # 960 KB. How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()

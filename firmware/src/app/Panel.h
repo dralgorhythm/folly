@@ -118,6 +118,7 @@ class Panel {
     bool rootMoves(int ln, const Sound& to) const;
     void rootFollows(int ln, const Sound& to, bool empty);   // `empty`: only in the Grounds where it has no notes
     const PhraseBank& phrases() const;
+    void emptyLane(Ground& g, int ln);
     void emptyLane(int ln);            // no rhythm, fresh steps, no locks on the Ground on show; its sound (SYNC too: it is the sound's, on every Ground) stays (the caller holds the audio)
     bool lockOpen() const { return ps.lockedHere(tp_.pat); }
 
@@ -221,6 +222,7 @@ class Panel {
     // ---- what a mode asks of the whole panel: the shell (app::Ui) owns the active mode and the mode controllers, so it answers these
     virtual void setMode(Mode m, int page = -1) = 0;
     virtual void goBack() = 0;
+    virtual void soloTakes(uint16_t lanes, int lane) = 0;   // `lane` plays what `lanes` did: while a solo is on it takes their place in it
     virtual bool recKeeps() const = 0;      // REC is on, or has something of this run that STOP writes: the song it is for has to stay
     virtual void selectLane(int i) = 0;
     virtual void selectPattern(int p) = 0;

@@ -522,6 +522,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void pasteKey();
     void addKey();
     void soloLane(int lane);   // MIX, SHIFT + its key: heard alone, with the others picked so; again: not
+    void soloTakes(uint16_t lanes, int lane) override;
     uint16_t soloHeard() const;
     uint16_t solo_ = 0;        // a bit per lane picked
     void muteLane(int lane, bool now);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once
@@ -764,6 +765,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
     static constexpr int kGlowSteps = 3, kGlowMs = 70;
     int glowStep(int lane) const;
+    int lastVel(int lane) const;   // how hard its last hit was, 1..127
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
     bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest

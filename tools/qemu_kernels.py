@@ -25,7 +25,7 @@ SHIFT = 6          # -icount shift: an instruction is 64 ns of virtual time, fin
 GROWTH = 0.03      # audit-plan §1.1: +3% over the stored value fails
 LAG = 0.10         # what small steps may add up to before a row has to be written again
 # object files of the firmware build the kernels link against (everything but the board: main, HAL, drivers)
-SKIP = re.compile(r"/(main|board|syscalls|sysmem|system_stm32\w*|startup_\w*)\.\w+\.obj$|/platform/|/board/|/codec/|/storage/|/midi/|/memory/Mpu")
+SKIP = re.compile(r"/(main|board|system_stm32\w*|startup_\w*)\.\w+\.obj$|/platform/|/board/|/codec/|/storage/|/midi/|/memory/(Mpu|SdramHeap)")
 
 LINKER = """
 MEMORY { CODE (rx) : ORIGIN = 0x00000000, LENGTH = 4M  RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 4M

@@ -261,6 +261,8 @@ class CardTable {
     DBOY_COLD void setUnder(Project& pj, void* at, int wide, int v, int lo, int hi, Overlay* over);
     // What the cards add to a kit's values comes off, and each move remembers it: `rebase` puts it on again, over these values or another kit's.
     DBOY_COLD void unbase(Project& pj);
+    // Lane `l` begins again with nothing of what the cards did to it (a take is on it, and has all that in it): their lifts leave it alone.
+    DBOY_COLD void leaveLane(int l);
     // How much the cards have added to the value at `at`
     int added(Project& pj, const void* at) const {
         int d = 0;

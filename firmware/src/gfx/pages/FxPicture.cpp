@@ -66,6 +66,9 @@ void inTheDark(Canvas& cv, const char* why) {
     says(cv, why, kWidth / 2, kFootY);
 }
 
+theatre::Corners meetOf(const int16_t mix[kPunchValues]) { return {toneHz(kPunchLowFreq, mix[kPunchLowFreq]), toneHz(kPunchHighFreq, mix[kPunchHighFreq])}; }
+theatre::Corners meetOf(const Sound& lane) { return {(float)lane.colour[engines::colour::LOW_FREQ], (float)lane.colour[engines::colour::HIGH_FREQ]}; }
+
 void lanesNow(const Ui& ui, theatre::Player lanes[cap::kLanes], float db[cap::kLanes]) {
     const Project& pj = ui.project();
     const int src = clampi(pj.fx.comp[kFxDuckSource], 0, cap::kLanes - 1);

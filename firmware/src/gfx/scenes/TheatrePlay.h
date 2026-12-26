@@ -11,8 +11,9 @@ namespace gfx {
 namespace theatre {
 
 constexpr int kTones = 3;   // count-ok: LOW, MID, HIGH
-constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;   // fx/FxTone.h's corners
-float lift(const float db[kTones], float hz);         // how far a tone lifts a pitch: each part has its share of it
+constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;   // fx/FxTone.h's corners, until they are moved
+struct Corners { float low = kLowHz, high = kHighHz; };   // where the three parts meet, Hz
+float lift(const float db[kTones], float hz, const Corners& at);   // how far a tone lifts a pitch: each part has its share of it
 
 // What comes back of the sound, from a delay, a reverb or a chorus
 struct Back {
@@ -30,6 +31,7 @@ struct Play {
     float heat = 0.0f;         // DRIVE, 0..1: the edge catches fire
     int step = 1, block = 1;   // BITS and RATE: heights in steps, and columns in blocks, of art pixels
     float tone[kTones] = {};   // dB
+    Corners meet;
     int turned = -1;           // the part being turned: its edge is lit
     float comp = 0.0f;         // COMP, 0..1
     float pump = 0.0f;         // PUMP, 0..1, and how far it presses the lane down now
@@ -62,6 +64,7 @@ struct Whole {
     float repeat = 0.0f;             // -1..1: every row is cut in slices, twice as many at each stop; under 0 (triplets) with more air between them
     float tape = 0.0f;               // -1..1: under 0 it stops, the rows slide down in pitch and sag; over 0 it wobbles
     float tone[kTones] = {};         // dB
+    Corners meet;
     int turned = -1;                 // the part being turned, as in Play
     float width = 1.0f;              // 0..2
     float comp = 0.0f;               // 0..1
