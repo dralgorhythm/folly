@@ -202,7 +202,7 @@ static void testOlderIsRefused() {
     const int n = f[at++];
     constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1;
     const size_t first = at + 2 + (size_t)(f[at] | f[at + 1] << 8) - kAfter - 1;
-    ok(n == cap::kLanes && f[first] == 4, "a sound says which build's values it holds");
+    ok(n == cap::kLanes && f[first] == 5, "a sound says which build's values it holds");
     makeProject(b, registryParams);
     static Project before;
     memcpy((void*)&before, (const void*)&b, sizeof b);
@@ -210,9 +210,23 @@ static void testOlderIsRefused() {
     x[first] = 3;
     restamp(x);
     ok(!load(x, b) && !memcmp(&b, &before, sizeof b), "a song with one sound from before is refused, and the song in memory stays");
-    x[first] = 5;
+    x[first] = 6;
     restamp(x);
     ok(load(x, b) && !memcmp(&a, &b, sizeof a), "a later build's opens");
+    {   // marked 4, from before GLIDE: a reading's FADE was a wave's leftover, and is dropped; a wave keeps its own
+        app::Mover* const m = a.sounds[0].movers;
+        const app::Mover was[2] = {m[0], m[1]};
+        m[0] = app::moverOn(app::moverWorld(0, 0), app::MTGT_FILTER, 500);
+        m[1] = app::moverOn(app::moverWave(audio::Wave::Sine), app::MTGT_PAN, 500);
+        m[0].fade = m[1].fade = 700;
+        std::vector<uint8_t> y = save(a);
+        ok(load(y, b) && b.sounds[0].movers[0].fade == 700, "a reading's GLIDE is saved");
+        y[first] = 4;
+        restamp(y);
+        ok(load(y, b) && b.sounds[0].movers[0].fade == 0 && b.sounds[0].movers[1].fade == 700, "a sound from before GLIDE opens as it played");
+        m[0] = was[0];
+        m[1] = was[1];
+    }
     // The mark on a song's steps, the last byte of META: only a song with a lit step under a rhythm meant something else before it
     const auto unmarked = [&] {
         std::vector<uint8_t> o = save(a);

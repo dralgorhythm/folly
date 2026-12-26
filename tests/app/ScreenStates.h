@@ -895,6 +895,7 @@ inline const ScreenStateList& screenStates() {
         {"movers_rest", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); }},
         {"movers_one", [](Rig& r) { fourMovers(r); r.sound(0).movers[0].rate = 768; r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         {"movers_each_note", [](Rig& r) { fourMovers(r); r.key(Key::Amp); r.ui->turn(1, 1); r.key(Key::Right); playMovers(r, 2 * 375); }},
+        {"movers_lane_hits", [](Rig& r) { fourMovers(r); Mover& m = r.sound(0).movers[0]; m.source = MSRC_LANE + 1; m.target = MTGT_FILTER; m.rate = 96; m.fade = 0; setSource(r.lane(1), SRC_STEPS); r.lane(1).len = 16; for (const int at : {0, 4, 7, 12}) setStepOn(stepAt(r.pj->grounds[r.tp.pat], 1, at), true); r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},   // another lane's hits open this one's FILTER
         // movers on the lane's own effects (#1240), with the longest names there are
         {"movers_effects", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375); }},
         {"movers_effects_one", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},

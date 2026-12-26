@@ -34,7 +34,7 @@ static float moverUnits(const Sound& so) {
 // A lane's LOW, MID, HIGH and COMP: not given up either
 static float stripUnits(const Sound& so) {
     bool on = false;
-    for (int i = 0; i < kMoverTargetsEnd - MTGT_LOW; ++i) on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
+    for (int i = 0; i <= MTGT_COMP - MTGT_LOW; ++i) on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
     return on ? cost::kStrip : 0.0f;
 }
 // COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers and its strip

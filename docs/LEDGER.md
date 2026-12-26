@@ -133,8 +133,8 @@ one takes a reason in the pull request.
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
 | SOUNDS turn | 122 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
-| MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
-| MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
+| MOD movers | 201 | four balloons at work, each going the whole of its reach, the picked one's streamer, light on the ice and cats |
+| MOD one mover | 57 | the mover opened: its balloon, and the bar as a line with a light going along it |
 | HARMONY keys | 64 | the jetty (#1923): the firefly goes along the deck, a tile or two a picture; at a change the boat that sounds, its lanterns, its bass lamp's glow and its boat's lit rail, from stern to bow (seven tiles more than 57, since the page was painted), the shelf's name and the bar counter do, once (mean 3.5; the Ground is as long as its eight chords) |
 | WORLD ringing | 30 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
 | WORLD loom | 157 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which winds the cloth down over a beat (L19 aim ~60: over) |
@@ -272,8 +272,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.song | 138530 | The stress scene when another song comes in on a downbeat and plays its row (app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. No slices, loops or phrases in use |
 | rec.round | 2702 | The recorder while a take in bars goes round in place of the song (audio/Recorder.h): the meter and the take, a sample at a time. Only on the REC page, with a take done and not kept. About 1% of a block |
 | mover.waves | 5055 | A mover's waves (audio/MoverWave.h): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
-| mover.lanes | 14006 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
-| mover.glide | 16478 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
+| mover.lanes | 15024 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
+| mover.hits | 14166 | The same with all forty on other lanes' hits, each falling over a beat and with GLIDE |
+| mover.glide | 17458 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
 | mover.notes | 26385 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
 | mover.chord | 24501 | The same six struck at once: one call, since they move alike |
 | lane.slide | 24875 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |

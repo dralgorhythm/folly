@@ -519,7 +519,7 @@ void Instrument::syncParts() {
         if (changed[i] || locked || first) partGoal_[i] = laneGain(i, locked ? res_.colour(i) : sound(i).colour);   // the sound's level (COLOUR LEVEL; a step's lock on it holds)
         if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
         if (landed_ && partGoal_[i] > partGain_[i] && sampler_[i].busy()) ringsOn(i);
-        fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
+        layDuck(i);   // (what plays, overlays on; the source never ducks itself)
         setStrip(i, res_.colour(i));
     }
     banksSeen_ = banksGen;
@@ -640,6 +640,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
         if (sh < 0) return;
         tellHit(part, hit, (uint32_t)clock_, kTogether);
         lanes_->hit(part, (float)vel / 127.0f);
+        movers_.struck(part, (uint8_t)vel);
         movers_.hit(part, (uint8_t)vel, 0);
         movers_.begin(part, *sampler_[part].noteMove(sh));
         starts_ |= 1u << part;
@@ -659,6 +660,7 @@ DBOY_COLD void Instrument::midiNoteOn(int ch, int note, int vel) {
     e.vel = vel / 127.0f;
     e.live = 1;
     if (!queue(e)) { notes_[part][k].used = false; return; }
+    movers_.struck(part, (uint8_t)vel);
     movers_.hit(part, (uint8_t)vel, 0);
     if (seq_) seq_->handHeard(part, vel);
     m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)part, true, k, notes_[part][k].gen};
@@ -1230,9 +1232,16 @@ __attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* s
     if (clock_ < was.moved || loopHeld(*pj_, *tp_, lane, true)) joinLoop(h, sr_);
 }
 
+static uint8_t vel127(float vel01) {
+    const int v = (int)(vel01 * 127.0f + 0.5f);
+    return (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
+}
+
+void Instrument::layDuck(int p) {   // what the pump takes of a lane: its knob, a lock's, and its movers' on top. The lane that pushes has none
+    fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : lean::fclamp((float)res_.colour(p)[engines::colour::DUCK] * 0.001f + duckMoved_[p], 0.0f, 1.0f));
+}
 void Instrument::moverHit(int p, const NoteStart& ns) {   // VEL, VALUE, PER HIT and EACH NOTE go by the lane's latest hit
-    const int v127 = (int)(ns.vel01 * 127.0f + 0.5f);
-    movers_.hit(p, (uint8_t)(v127 < 1 ? 1 : v127 > 127 ? 127 : v127), ns.value);
+    movers_.hit(p, vel127(ns.vel01), ns.value);
 }
 
 // The source starts. Which sound it is, is asked here and not where one can change (a pick, a kit, a card, a song, SOURCE): a line that changes it starts it too.
@@ -1250,6 +1259,7 @@ int32_t Instrument::noteOn(const NoteStart& ns, int offset) {
     const int nLocks = reserved_.take(ns.ahead, locks);
     const int p = ns.part;
     if (p >= kSounds) return -1;
+    movers_.struck(p, vel127(ns.vel01));   // (as DUCK's: also one a stem leaves out)
     if (p == duckSource_) duckStart(offset);   // DUCK: the source's starts, not its audio (a start that then finds no voice still pumps, and so does one a stem leaves out)
     const bool kept = onlyLane_ >= 0 && ns.lane != onlyLane_;
     if (kept && !(p == duckSource_ && fx_.unheard())) return -1;   // (a stem: the source still plays where the pump listens to it, and the section keeps it out)
@@ -1529,7 +1539,7 @@ DBOY_COLD void Instrument::recolour() {
         colourLaid_[p] = laid;
         lanes_->recolour(p, c, moved);
         if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = partGoal_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : sound(p).colour);
-        if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
+        if ((moved >> engines::colour::DUCK) & 1) layDuck(p);
         constexpr uint32_t kStrip = 15u << engines::colour::LOW | 3u << engines::colour::LOW_FREQ;   // count-ok: its four, and its two corners
         if (moved & kStrip) setStrip(p, c);
     }
@@ -1579,6 +1589,7 @@ void Instrument::updateMovers(int frames) {
         }
         slotMoved_[p] = sum.slots;
         fx_.moveStrip(p, sum.lane + (app::MTGT_LOW - app::MTGT_PITCH));
+        if (const float by = sum.lane[app::MTGT_PUMP - app::MTGT_PITCH]; by != duckMoved_[p]) { duckMoved_[p] = by; layDuck(p); }
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);
             lanes_->setMod(p, mod_[p]);
@@ -1594,6 +1605,7 @@ void Instrument::updateMovers(int frames) {
         }
         if (sum.lane[0] != moverBend_[p]) { moverBend_[p] = sum.lane[0]; layBend(p); }
     }
+    movers_.heard();
     barPosValid_ = have;
     if (have) lastBarPos_ = b.zero[0];
 }

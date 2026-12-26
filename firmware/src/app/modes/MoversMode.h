@@ -42,6 +42,7 @@ class MoversMode final : public ModeController {
     void sleep();
     void keepWoken() { for (uint8_t& w : woken_) w = 0; }
     void depthText(const Mover& m, Text& out) const;
+    bool glides(const Mover& m) const;   // a reading it follows smoothly, so GLIDE has something to do
     void targetName(uint8_t target, Text& out) const;
     void targetRest(uint8_t target, Text& out) const;   // the same with where its own knob was left: "FILTER 50%". PITCH has no knob: its name
     void sourceName(uint8_t source, Text& out) const;   // "SINE", "FIRE TENSION" (the only World: "TENSION"; a slot with none: "WORLD"), "VEL"
