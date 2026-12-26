@@ -2,12 +2,13 @@
 
 What to edit for each kind of change, and what tells you it is right.
 
-**Set up once** (Linux or macOS; about 8 minutes on 4 cores, most of it the first compile). You need CMake, a C++17 compiler and Python 3.
+**Set up once** (Linux or macOS; about 8 minutes on 4 cores, most of it the first compile). You need CMake, a C++17 compiler, zlib and Python 3
+(on Ubuntu or Debian: `apt install cmake g++ zlib1g-dev python3`; a Mac's own tools have zlib). The checks also need Node 22 or later (nodejs.org; Ubuntu's own is older).
 Have Ninja and ccache too if you can: with ccache, what was compiled once in this folder is not compiled again, even after you switch branches. What each tool is for: `tools/README.md`.
 
 ```sh
-cmake -S tests -B tests/build && cmake --build tests/build -j
-python3 tools/run_tests.py tests/build -j4      # every host test, 1 to 2 minutes; add -R <name> for one
+cmake -S tests -B tests/build && cmake --build tests/build -j4   # as many at once as you have cores: a bare -j starts hundreds, and runs out of memory
+python3 tools/run_tests.py tests/build -j4      # every host test, about 3 minutes; add -R <name> for one
 tools/check_all.sh --text                       # every check that needs no build, 5 seconds
 ```
 
