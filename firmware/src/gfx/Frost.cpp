@@ -11,6 +11,7 @@ namespace gfx {
 namespace {
 using art::kPx;
 constexpr int kTall = kHeight / kPx, kIn = 48;   // in art pixels: a side of the glass, and as far in as ice is ever looked at
+constexpr int kSides = 2, kKnobRows = 2, kKnobsARow = 4;
 enum Ice : uint8_t { None, Stem, Leaf, Tip, Mist, Words };
 struct Look { uint32_t c; uint8_t alpha, from, to; };   // from, to: of 100 of the melt, when the first and the last of it go
 constexpr Look kLook[] = {{0, 0, 0, 0}, {0x96c0d8, 204, 35, 85}, {0xbcdcec, 224, 10, 50}, {0xeef9ff, 255, 0, 25}, {0x78a0be, 107, 60, 100}};
@@ -83,7 +84,7 @@ int bayer(int x, int y) {
 void drawFrost(Canvas& cv, float grown, float melted, bool scene, uint8_t capsules) {
     if (grown <= 0.0f || melted >= 1.0f) return;
     const size_t page = cv.used();   // the ice looks for words in the page, not in itself
-    for (int side = 0; side < 2; ++side) {
+    for (int side = 0; side < kSides; ++side) {
         Glass g{.scene = scene};
         memset(g.at, None, Glass::kBytes);
         const auto keep = [&](int x, int y, int w, int h) {
@@ -92,8 +93,8 @@ void drawFrost(Canvas& cv, float grown, float melted, bool scene, uint8_t capsul
             for (int b = y0; b <= y1 && b < kTall; ++b) for (int a = x0; a <= x1 && a < kIn; ++a) g.set(a, b, Words);
         };
         cv.eachText(page, [&](int x, int y, int w, int h) { keep(side ? kWidth - x - w : x, y, w, h); });
-        for (int low = 0; low < 2; ++low)   // a capsule is see-through (and the last one is as far from its side as the first)
-            if (capsules >> (low * 4 + side * 3) & 1) keep(page::capX(0), low ? page::kCapBotY : page::kCapTopY, page::kCapW, page::kCapH);
+        for (int low = 0; low < kKnobRows; ++low)   // a capsule is see-through (and the last one is as far from its side as the first)
+            if (capsules >> (low * kKnobsARow + side * (kKnobsARow - 1)) & 1) keep(page::capX(0), low ? page::kCapBotY : page::kCapTopY, page::kCapW, page::kCapH);
         int n = 0;
         const Fern* const ferns = scene ? kGreat : kSlim;
         for (const int count = scene ? (int)(sizeof kGreat / sizeof *kGreat) : (int)(sizeof kSlim / sizeof *kSlim); n < count; ++n) grow(g, ferns[n], grown, side == 1, n & 1);
