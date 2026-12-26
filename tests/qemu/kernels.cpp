@@ -586,6 +586,11 @@ void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
+// stress.rest: that instrument once STOP is pressed and everything has rung out, its four sampled lanes silent: what a block costs before any sound
+void restPrepare() {
+    lateTp.playing = 0;
+    for (int b = 0; b < 2800; ++b) stressLateBlock();   // (two seconds: everything rests)
+}
 // fx.lane.*: the effects one lane holds (fx/lane), through the lane's own host: the dry kept aside, WET, the watch for silence.
 uint32_t* laneLines = nullptr;
 fx::lane::LaneFxPool lanePool;
@@ -1601,6 +1606,7 @@ const Kernel kKernels[] = {
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
     {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
+    {"stress.rest", restPrepare, stressLateBlock, kStressRuns},   // (stress.step.late's instrument)
     {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
     {"stress.kit", kitPrepare, kitBlock, kKitRuns, true, kKitPost},
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
