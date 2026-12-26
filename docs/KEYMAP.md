@@ -34,7 +34,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | HOME | the Ground before |
 | ◁ | press | STEP | the eight steps before (a step held: it is a step shorter) |
 | ◁ | SHIFT + | STEP | the cursor back one step |
-| ◁ | press | WORLD | the lane's other world (A or B) |
+| ◁ | press | WORLD | the Ground's other World, if it has two |
 | ◁ | press | FX | the lane's effect before, in the order the sound goes through them |
 | ◁ | press | SOUNDS | the category before |
 | ◁ | press | HARMONY | a walk back along the jetty, a chord at a time, and stopped it is heard; off its start, INFO's page before (nine dots: that page from anywhere) |
@@ -67,7 +67,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | SHIFT + | HOME | a copy of this Ground in the next empty one, and go there |
 | ▷ | press | STEP | the eight steps after (a step held: it is a step longer) |
 | ▷ | SHIFT + | STEP | the cursor on one step |
-| ▷ | press | WORLD | the lane's other world (A or B) |
+| ▷ | press | WORLD | the Ground's other World, if it has two |
 | ▷ | press | FX | the lane's effect after |
 | ▷ | press | SOUNDS | the category after |
 | ▷ | SHIFT + | HARMONY | INFO's page after, and round |
@@ -124,8 +124,8 @@ The device's messages say what happened; this page says how. Every page key open
 | double ring | press | anywhere | opens MIX (MIX, SCOPE, EQ); again: the page before |
 | double ring | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | double ring | SHIFT + | anywhere | the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's |
-| sine wave | press | anywhere | opens WORLD (WORLD A, WORLD B); again: the page before |
-| sine wave | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
+| sine wave | press | anywhere | opens WORLD; again: the page before |
+| sine wave | hold | anywhere | held, the lane keys send lanes into the World on show, and out of theirs, all on one bar line (again: that lane stays) |
 | tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: the page before |
 | tuning fork | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | tuning fork | SHIFT + | anywhere | KEYS: on the pages of one lane (SOURCE, EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. From any other page it opens SOURCE. Again, or L: the lane keys are the lanes |

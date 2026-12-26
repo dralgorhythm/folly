@@ -13,7 +13,7 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     v.c = stepAt(g, lane, i);
     v.ov = stepOn(v.c);
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
-    v.eu = heardFrom(h) == SRC_EUCLID && h.len && euclidHit(h.len, k, h.euR, i % h.len);
+    v.eu = h.source == SRC_EUCLID && h.len && euclidHit(h.len, k, h.euR, i % h.len);
     v.on = v.eu != v.ov;
     v.smpOwn = -1;
     if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and DECK draw every step of ten lanes)

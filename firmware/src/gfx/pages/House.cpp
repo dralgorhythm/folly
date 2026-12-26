@@ -98,7 +98,7 @@ struct House {
     const Project& pj = ui.project();
     const LaneHead& own = ui.lane();
     const int sel = ui.sel();
-    const bool smp = samplerOf(pj, sel), steps = playsOwnSteps(own);
+    const bool smp = samplerOf(pj, sel), steps = ownsSteps(own);
     bool bare = false;    // the room just opened, before its lanterns are in
     int bar = 0;          // of the picked lane
     const int16_t* old = nullptr;   // every small room's first step, where it is not this moment's: the way they were, while the next go over them
@@ -216,7 +216,7 @@ struct House {
     }
     int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 45 / rows; }   // a lantern's
 
-    bool left(const StepCore& s) const { return belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now
+    bool left(const StepCore& s) const { return !playsOwnSteps(own) || belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now, or the World over the lane rests them all
     // Step i of the open room sounds: the playhead is on it, and it was struck there (a chance may have left it out)
     bool sounds(int i, const StepCore& s) const {
         if (!playing()) return false;
@@ -520,14 +520,21 @@ struct House {
             }
             if (const int i = ui.cursor(); still && steps && !bare && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
             if (!steps) {
-                const char* const who = heardFrom(own) == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : heardFrom(own) == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
+                const char* const who = own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
+            } else if (own.over && !bare) {
+                static const char* const kMeanwhile[kCombines] = {" PLAYS THIS LANE, YOUR STEPS REST", " PLAYS TOO", " PLAYS ON THESE HITS", " PLAYS IN THE GAPS"};
+                const worlds::WorldDesc* const w = worlds::find(g.worlds[own.world].type);
+                t.clear();
+                t.add(w ? w->name : "A WORLD").add(kMeanwhile[own.combine < kCombines ? own.combine : 0]);
+                upper(t);
+                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, y * kPx + 8, t.c_str(), kSoft, Align::Center);
             } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
                 for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
                 if (!any)
-                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A WORLD OR A PHRASE PLAY IT", kSoft, Align::Center);
+                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A PHRASE PLAY IT, " GLYPH_SINE " A WORLD", kSoft, Align::Center);
             }
             y += kOpen;
         }

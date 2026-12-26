@@ -18,8 +18,10 @@ CYCLE: Makes the world repeat after this many bars. OFF lets it run on.
 MISCHIEF: The only randomness. At 0 the world does the same thing every time.
 QUANTIZE: Pulls the world's hits onto the grid.
 GRID: The grid QUANTIZE pulls to, from quarter notes to thirty-seconds. T is a triplet.
-CHANNEL: Which of the world's voices this lane listens to.
-WORLD: Which world is in this slot.
+LANE IN: Which world plays the lane you picked. NO WORLD, and it plays its own rhythm.
+PART: What the lane does in the world: which of its voices plays it.
+STEPS: What the lane's own rhythm does meanwhile: REST, PLAY TOO, ON HITS or IN GAPS.
+RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
 PRESET: One of the world's four starting points.
 SEED: Another roll of the same dice.
 HEARS: The lane the world listens to.
@@ -29,8 +31,6 @@ SOURCE: Where the lane's hits come from.
 HITS: How many hits, spread as evenly as they go. On steps you wrote it starts from how many there are, and spreads them anew.
 ROTATE: Turns the rhythm, or the steps you wrote, round by a step at a time.
 LENGTH: How many steps before the lane repeats.
-COMBINE: How the world and the lane's own steps mix.
-CHANNEL: Which of the world's voices this lane listens to.
 LANE: The lane to follow.
 KIND: Which kind of phrase to look through.
 PHRASE: The phrase. It lands on the bar; with KNOBS held, at the next step.
@@ -38,6 +38,9 @@ RATE: The lane's steps, or its phrase, at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
 LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.
+PITCH: What the lane's notes follow: nothing, the key, or the chord of the moment.
+BASE: Where the lane sits: so many steps of the scale, or tones of the chord, over its ROOT.
+ROOT: The lane's own note.
 STRAY: How often a note lands one step away from where the key or chord would put it.
 RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
 REACH: How much wider RANGE gets while Energy is up.
@@ -633,7 +636,7 @@ Ringing: Church bells rung in order. After each round two bells trade places, un
 Tombola: Beads in a hexagon. The box stays still and down moves, so they fall again, and each knock is a hit.
 Traffic: Cars on a ring road. Each one that passes a flag is a hit. Add cars until it jams, and the jam has a rhythm too.
 Owls: It listens to a lane, and takes turns with it. You play, then four owls answer, each in its own way: backwards, at half speed, just as you said it, or only the loud parts. Leave them room.
-Switchyard: A tram depot, with a beat of your own two bars in every tram. Two trams swap doors, and two beats swap places: what you see is what plays. It has no hits of its own. The lanes you put aboard ride it, and the rest stay in time.
+Switchyard: A tram depot, with a beat of your own two bars in every tram. Two trams swap doors, and two beats swap places: what you see is what plays. It has no hits of its own. The lanes you send there ride it, and the rest stay in time.
 
 [Fireflies]
 RATE: How often they blink.

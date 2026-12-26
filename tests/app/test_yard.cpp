@@ -131,17 +131,17 @@ void playing() {   // two rounds of the busiest preset, a frame every 33 ms: how
     ok(still <= n / 4, "it moves");
 }
 
-// ---- ABOARD: three bars, the knob, UNDO, PRINT
+// ---- the lanes aboard: LANE IN, the wave held with the lane keys, UNDO
 Cell cellOf(Rig& r, int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i]; }
 uint32_t aboard(Rig& r, int slot = 0) {
     uint32_t on = 0;
     for (int li = 0; li < kLanes; ++li) on |= (uint32_t)(rideOf(r.pj->grounds[r.tp.pat].lanes[li]) == slot + 1) << li;
     return on;
 }
-constexpr int kCycleKnob = 4, kQuantizeKnob = 6, kAboardKnob = 7;   // places on the page
+constexpr int kInKnob = 0, kStepsKnob = 2, kCycleKnob = 4, kQuantizeKnob = 6;   // LANE IN and STEPS, then the level above's
 enum : uint32_t { kKick = 1u, kSnare = 2u, kHats = 4u, kBass = 8u, kLeft = 16u, kSlow = 32u, kDrums = kKick | kSnare | kHats | kLeft };
 
-std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass, a lane the last world played and a drum lane at half SPEED, and the depot picked by its knob
+std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass and a drum lane at half SPEED, and the kick in the depot by its knob
     auto r = std::make_unique<Rig>();
     views::setBackdrops(&testBackdrops());
     Ground& g = r->pj->grounds[0];
@@ -151,8 +151,6 @@ std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass, a lane the las
         g.lanes[li].len = 32;
         r->pj->sounds[li].role = (uint8_t)(li < 6 ? role[li] : Role::Pad);   // count-ok: the lanes above
     }
-    g.lanes[4].over = 1;
-    g.lanes[4].world = 0;
     setStepRate(g.lanes[5], PR_HALF);
     g.worlds[0].type = core::kNoUnit;
     g.worlds[0].cycle = 3;
@@ -163,14 +161,21 @@ std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass, a lane the las
     return r;
 }
 
+void tapIn(Rig& r, std::initializer_list<int> lanes) {   // the wave held, and the lane keys
+    r.ui->keyDown(Key::Osc1);
+    for (int li : lanes) { r.ui->layerDown(li); r.ui->layerUp(li); }
+    r.ui->keyUp(Key::Osc1);
+}
+
 void getsOn() {
     const auto r = chosen();
     Ground& g = r->pj->grounds[0];
-    ok(!aboard(*r) && r->ui->worldPage().boards() == __builtin_popcount(kDrums) && r->ui->worldPage().gives() < 0, "nobody rides until three bars: %d would get on", r->ui->worldPage().boards());
-    write("choosing", shot(*r));
-    r->key(Key::Ok);
-    ok(aboard(*r) == kDrums, "three bars: the drums get on, and the lane whose world left (%x)", (unsigned)aboard(*r));
-    ok(heardFrom(g.lanes[4]) == SRC_STEPS && stepRate(g.lanes[5]) == PR_HALF, "that lane plays its steps again, and a lane at half SPEED stays as it was");
+    ok(aboard(*r) == kKick, "the lane picked is aboard, alone (%x)", (unsigned)aboard(*r));
+    write("chosen", shot(*r));
+    r->sv.now += 3000;
+    tapIn(*r, {1, 2, 4});
+    ok(aboard(*r) == kDrums && r->ui->mode() == Mode::World && r->ui->sel() == 0, "the wave held and the lane keys: the drums get on (%x)", (unsigned)aboard(*r));
+    ok(std::string(r->ui->toast()).find("SWITCHYARD") != std::string::npos, "it says so: %s", r->ui->toast());
     {   // kept and loaded again, they are still aboard
         MemSink file;
         static Project scratch, back;
@@ -181,57 +186,48 @@ void getsOn() {
         for (int li = 0; li < kLanes; ++li) same &= back.grounds[0].lanes[li].rates == g.lanes[li].rates;
         ok(same, "... with the depot, and the same lanes aboard");
     }
-    ok(std::string(r->ui->toast()) == "LANES ABOARD: 4", "it says so: %s", r->ui->toast());
     r->sv.now += 3000;
     r->key(Key::SongK);
-    ok(!aboard(*r) && heardFrom(g.lanes[4]) == SRC_WORLD, "one UNDO takes them all off");
+    ok(aboard(*r) == kKick, "one UNDO takes back all the taps of a hold (%x)", (unsigned)aboard(*r));
     r->key(Key::SongK);
-    ok(g.worlds[0].type == core::kNoUnit, "and the next the World");
+    ok(!aboard(*r) && g.worlds[0].type == core::kNoUnit, "and the next the World");
 }
 
-void theKnob() {
+void whoMay() {
     const auto r = chosen();
     Ground& g = r->pj->grounds[0];
-    r->key(Key::Ok);
-    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); };
-    pick(3);
-    ok(std::string(cellOf(*r, kAboardKnob).label.c_str()) == "ABOARD" && std::string(cellOf(*r, kAboardKnob).value.c_str()) == "OFF", "the bass is not aboard");
-    r->ui->turn(kAboardKnob, 1);
-    ok(aboard(*r) == (kDrums | kBass), "the knob puts the selected lane on");
-    r->ui->turn(kAboardKnob, 1);
-    pick(0);
-    ok(std::string(cellOf(*r, kAboardKnob).value.c_str()) == "ON", "the kick is");
-    r->ui->turn(kAboardKnob, -1);
-    ok(aboard(*r) == ((kDrums | kBass) & ~kKick), "and takes it off");
-    pick(5);
-    r->ui->turn(kAboardKnob, 1);
-    ok(cellOf(*r, kAboardKnob).dis && cellOf(*r, kAboardKnob).why == Toast::NeedsNormalSpeed && !(aboard(*r) & kSlow), "a lane at half SPEED can't, and says why");
+    tapIn(*r, {3, 3});
+    ok(aboard(*r) == kKick, "a second tap in one hold: the bass stays where it was");
+    tapIn(*r, {3});
+    ok(aboard(*r) == (kKick | kBass), "the bass gets on");
+    tapIn(*r, {0});
+    ok(aboard(*r) == kBass && std::string(cellOf(*r, kInKnob).value.c_str()) == "NO WORLD", "and the kick off");
+    tapIn(*r, {5});
+    ok(!(aboard(*r) & kSlow) && std::string(r->ui->toast()) == kToastText[(int)Toast::NeedsNormalSpeed], "a lane at half SPEED can't, and it says why: %s", r->ui->toast());
     setSource(g.lanes[5], SRC_FOLLOW);
-    ok(cellOf(*r, kAboardKnob).dis && cellOf(*r, kAboardKnob).why == Toast::SourceMakesHits, "nor can one without steps");
+    tapIn(*r, {5});
+    ok(!(aboard(*r) & kSlow), "nor can one without steps");
+    r->ui->layerDown(3); r->ui->layerUp(3);
+    ok(std::string(cellOf(*r, kStepsKnob).value.c_str()) == "SHUFFLED" && cellOf(*r, kStepsKnob).dis, "a lane aboard plays its own steps, shuffled");
+    r->key(Key::Spare);
     ok(cellOf(*r, kQuantizeKnob).dis && cellOf(*r, kQuantizeKnob).why == Toast::LanesKeepTiming, "QUANTIZE has nothing to move, and says why");
     std::string stops;
-    ok(!g.worlds[0].cycle, "a loop another World left, of three bars, is off");
     for (int i = 0; i < 5; ++i, r->ui->turn(kCycleKnob, 1)) stops += std::to_string(g.worlds[0].cycle) + " ";
     ok(stops == "0 4 8 16 16 ", "CYCLE goes by whole rounds: %s", stops.c_str());
-    r->key(Key::Ok);
-    ok(cellOf(*r, kQuantizeKnob).dis && r->ui->worldPage().boards() == 0, "choosing again, nobody has to get on");
-    r->key(Key::Ok);
-    ok(aboard(*r) == ((kDrums | kBass) & ~kKick), "and who is off stays off");
 }
 
-void bothSlots() {   // a lane rides one World: the other slot's takes it over
+void bothWorlds() {   // the page is on the World of the lane picked
     const auto r = chosen();
     Ground& g = r->pj->grounds[0];
-    r->key(Key::Ok);
     g.worlds[1] = g.worlds[0];
     r->key(Key::Right);
-    ok(r->ui->worldPage().slot() == 1 && std::string(cellOf(*r, kAboardKnob).value.c_str()) == "OFF", "slot B's depot is another");
-    r->ui->turn(kAboardKnob, 1);
-    ok(aboard(*r, 1) == kKick && aboard(*r) == (kDrums & ~kKick), "the lane changes over");
-    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); return r->ui->worldPage().slot(); };
-    ok(pick(3) == 1, "a lane on neither is picked to go on the one on show");
-    ok(pick(1) == 0, "one on the other shows that");
-    ok(pick(0) == 1, "and back");
+    ok(r->ui->worldPage().slot() == 1, "the arrow shows the Ground's other World");
+    tapIn(*r, {1});
+    ok(aboard(*r, 1) == kSnare && aboard(*r) == kKick, "a lane goes into the one on show");
+    const auto pick = [&](int li) { r->ui->layerDown(li); r->ui->layerUp(li); r->rests(); return r->ui->worldPage().slot(); };
+    ok(pick(3) == 1, "a lane in neither leaves it on show");
+    ok(pick(0) == 0, "one in the other shows that");
+    ok(pick(1) == 1, "and back");
 }
 
 // ---- on the other pages: the light is on the step that is heard; and a FILL's roll
@@ -339,7 +335,7 @@ void doorsHeld() {
     ok(std::string(asks(*r)) == kSays, "playing, their lights are the depot's");
     r->ui->layerDown(6);
     ok(r->ui->sel() == 4, "a door held is no lane picked");
-    ok(std::string(cellOf(*r, kAboardKnob).label.c_str()) == GLYPH_SHIFT " ABOARD", "and ABOARD says what picks one");
+    ok(std::string(cellOf(*r, kInKnob).label.c_str()) == GLYPH_SHIFT " LANE 5 IN", "and the knob says what picks one");
     for (int i = 0; i < 40; ++i) {   // count-ok: looks, 3 blocks apart
         r->play(3);
         ok(i < 20 || (tramHeard(*r, 0) == 6 && held(*r) == 7), "door 7 is held: tram %c is heard", 'A' + tramHeard(*r, 0));
@@ -467,8 +463,8 @@ int main(int argc, char** argv) {
     stopped();
     playing();
     getsOn();
-    theKnob();
-    bothSlots();
+    whoMay();
+    bothWorlds();
     shownIsHeard();
     fillRolls();
     doorsHeld();

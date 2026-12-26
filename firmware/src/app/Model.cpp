@@ -226,8 +226,6 @@ int openLaneLocks(Ground& g, int lane, int* n) {
 }
 
 void lanePlays(LaneHead& h, uint8_t source) {
-    h.over = source == SRC_WORLD;
-    if (h.over) return;   // (the lane's own pattern waits as it is)
     if ((source == SRC_PHRASE) != (h.source == SRC_PHRASE)) {
         const uint8_t was = h.len;
         if (h.lenAway) h.len = h.lenAway;

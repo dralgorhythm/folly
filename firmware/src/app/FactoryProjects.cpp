@@ -410,7 +410,7 @@ void makeExactScene(Project& pj) {
         g.lanes[i] = demo.lanes[from];
         g.lanes[i].follow = follow;
         for (int j = 0; j < cap::kMaxSteps; ++j) stepAt(g, i, j) = stepAt(demo, from, j);
-        if (kFrom[i] < 0) { lanePlays(g.lanes[i], SRC_STEPS); g.lanes[i].euK = 0; }
+        if (kFrom[i] < 0) { lanePlays(g.lanes[i], SRC_STEPS); g.lanes[i].over = 0; g.lanes[i].euK = 0; }
     }
     chord(g, 0, 0, 3);
     lock(g, 0, 0, lockKeyOfStep(LS_INV), 1);

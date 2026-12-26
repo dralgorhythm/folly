@@ -16,6 +16,7 @@ class Picker {
 
     bool on() const { return on_; }
     uint32_t visit() const { return on_ ? visits_ : 0; }   // its number: all of one is one step of UNDO
+    uint32_t visitNow() const { return visits_ + !on_; }   // the one a turn now belongs to: its first turn is asked before it begins
     void begin(int place, const Held& h) {
         on_ = true;
         ++visits_;
