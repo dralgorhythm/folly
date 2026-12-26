@@ -1,0 +1,37 @@
+# Listen points, every engine's (engines/<Engine>.cpp kDesc.listen; the sampler's: engines/Points.h): <engine>.<index> <name>. Append only: a mover stores
+# the index (app/Mover.h), a content file the name (tools/movers.py). Held by tests/engines/Measure.h checkPoints.
+bow.0 PRESS
+bow.1 PLACE
+bow.2 BRIGHT
+bow.3 TUNE
+drum.0 PITCH
+drum.1 DECAY
+drum.2 BALANCE
+drum.3 BEND
+fm.0 INDEX
+fm.1 RATIO
+fm.2 FEEDBACK
+fm.3 DECAY
+grain.0 POSITION
+grain.1 SIZE
+grain.2 DENSITY
+grain.3 TUNE
+metal.0 DECAY
+metal.1 TONE
+metal.2 SPREAD
+metal.3 NOISE
+modal.0 DECAY
+modal.1 POSITION
+modal.2 HARDNESS
+modal.3 TUNE
+prism.0 TIMBRE
+prism.1 MORPH
+prism.2 CUTOFF
+prism.3 DECAY
+string.0 DECAY
+string.1 POSITION
+string.2 HARDNESS
+string.3 TUNE
+sampler.0 CUTOFF
+fm.4 IDX_HOLD
+fm.5 BEND

@@ -349,11 +349,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice), fitted to the M7's instructions under QEMU over the 43 shipped presets (2026-12-23): the voice and its
-// envelope, a carrier, a modulator, and less for a single note without FEEDBACK. Instructions, not cycles.
+// envelope, a carrier, a modulator, and less for a single note without FEEDBACK; a BEND finds every note's pitch again each control block. Instructions, not cycles.
 float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool shared = P.shared && P.n > 1;   // (a carrier on the root's modulator does without the index envelope too)
-    return 0.15f + (shared ? 0.155f : 0.165f) * (float)P.n + 0.125f * (float)(shared ? 1 : P.n) - (P.n == 1 && P.fb == 0.0f ? 0.035f : 0.0f);
+    return 0.15f + (shared ? 0.155f : 0.165f) * (float)P.n + 0.125f * (float)(shared ? 1 : P.n) - (P.n == 1 && P.fb == 0.0f ? 0.035f : 0.0f)
+           + (P.bend != 0.0f ? 0.03f + 0.035f * (float)P.n : 0.0f);
 }
 
 // Rung 0: a chord's carriers share the root's modulator. Every note still sounds and keeps its pitch; the upper notes' sidebands are spaced by

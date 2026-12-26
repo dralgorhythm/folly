@@ -2,6 +2,7 @@
 // in, and the 16-bit WAV goldens. Header-only: each test is its own executable.
 // Decay is the time to -60 dB from the peak. The centroid is weighted by power: by magnitude, a decaying tone's skirts pull it up.
 #pragma once
+#include <cctype>
 #include <cmath>
 #include <complex>
 #include <cstdio>
@@ -10,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/IdList.h"
 #include "EngineHost.h"
 #include "engines/Engine.h"
 
@@ -313,12 +315,34 @@ inline bool retired(const char* engine, const char* param) {
     return false;
 }
 
+// A listen point's place among its engine's is stored: a mover aims at it by its index, in songs, kits and presets (app/Mover.h), and the content files by
+// its name (tools/movers.py). So the points are held like the knobs, to tests/core/ids/points.ids, which check_ids.py holds to main's: a point is appended,
+// never moved, renamed or put before another. `unit`: the engine's name.
+inline std::vector<IdRow> pointRows(const char* unit, const engines::ListenPoint* pt) {
+    std::vector<IdRow> r;
+    std::string key = unit;
+    for (char& c : key) c = c == ' ' ? '_' : (char)std::tolower((unsigned char)c);
+    for (int i = 0; i < cap::kListenPoints; ++i) {
+        if (!pt[i].name) continue;
+        std::string name = pt[i].name;
+        for (char& c : name) if (c == ' ') c = '_';
+        r.push_back({key + "." + std::to_string(i), name});
+    }
+    return r;
+}
+inline void checkPoints(const char* unit, const engines::ListenPoint* pt) {
+    const std::string e = checkIdList(here() + "/../core/ids/points.ids", pointRows(unit, pt));
+    if (!e.empty()) std::printf("FAIL %s\n", e.c_str());
+    CHECK(e.empty());
+}
+
 // C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard; one in kRetired on none), and
 // the depth bias above (reported; fails without a waiver row). The host's shared COLOUR page is face one of the Colour key, so an engine's own
 // Colour pages are deeper faces.
 inline void checkDescriptor(const engines::EngineDesc& d) {
     using namespace engines;
     CHECK(fitsCaps(d));
+    checkPoints(d.name, d.listen);
     CHECK(d.nPages >= 2 && d.pages[0].group == Group::Excite && d.pages[1].group == Group::Body);   // EXCITE, BODY first
     for (int i = 0; i < d.nParams; ++i) {
         const ParamDef& p = d.params[i];
