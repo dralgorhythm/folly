@@ -576,11 +576,13 @@ class Sequencer {
     Seats seats_, coming_;
     core::Tick turnAt_ = ~0u;     // the bar line coming_ is for, ~0: not settled yet
     uint16_t turns_ = 0;          // the lanes that change there
+    uint16_t inWorlds_ = 0;       // seats_.on, a bit a lane: what a step asks
     uint8_t seatGround_ = 0xff;   // the Ground they are of (another: as it says)
     void seat(uint32_t g, int ps);
     void seatLine(uint32_t g, int in);
     void seatNow(uint32_t lanes);
-    uint8_t playedBy(int li, const LaneHead& h) const { return seats_.on[li] ? (uint8_t)SRC_WORLD : h.source; }   // heardFrom, as it is now
+    void seated();
+    uint8_t playedBy(int li, const LaneHead& h) const { return inWorlds_ >> li & 1 ? (uint8_t)SRC_WORLD : h.source; }   // heardFrom, as it is now
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
     uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
