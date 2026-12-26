@@ -580,21 +580,23 @@ struct InstRig {
 
 // Another lane's hits as a mover's source: whichever of the two is worked out first, and what a lane does not play moves nothing.
 static void testLaneHits(SampleLib* lib) {
-    const auto most = [&](int from, int to, bool muted, bool stem) {
+    const auto most = [&](int from, int to, bool muted, bool stem, int thin = -1) {   // thin: with a soft hit a beat later, how far that one goes
         InstRig r(lib);
         r.pj->sounds[from].mute = muted;
         r.pj->sounds[to].movers[0] = moverOn((uint8_t)(MSRC_LANE + from), MTGT_LEVEL, 1000);
         r.pj->sounds[to].movers[0].rate = core::kTicksPerBeat;
         laneEd(*r.pj, 0, from).st[1].ov = 1;
+        if (thin >= 0) { auto soft = laneEd(*r.pj, 0, from).st[5]; soft.ov = 1; soft.vel = 40; r.pj->grounds[0].lanes[from].rests = (uint8_t)thin; }
         if (stem) r.inst->setOnlyLane(to);
         r.tp.playing = 1;
         r.tp.playGen = 1;
         float top = 0;
-        for (int i = 0; i < 44100 / 32; ++i) { r.run(1); top = fmaxf(top, r.inst->moverNow(to, 0).out); }
+        for (int i = 0; i < 44100 / 32; ++i) { r.run(1); if (thin < 0 || i > 44100 / 32 * 6 / 10) top = fmaxf(top, r.inst->moverNow(to, 0).out); }
         return top;
     };
     ok(most(0, 7, false, false) > 0.5f && most(7, 0, false, false) > 0.5f, "one lane's hits move another, before it in the order or after");
     ok(most(0, 7, true, false) == 0.0f, "a muted lane moves nothing");
+    ok(most(0, 7, false, false, 0) > 0.2f && most(0, 7, false, false, 100) < 0.05f, "nor does a hit that THIN rests");
     ok(most(0, 7, false, true) > 0.5f, "the moved lane's stem still hears the hits it leaves out");
 }
 
