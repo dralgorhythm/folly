@@ -96,7 +96,7 @@ The card is written only once a lap here.
 
 ### A board session in one card load (`NEMRUN.TXT`)
 
-Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (20 KB of flash) and ignores `NEMRUN.TXT`.
+Build the card with `-DDBOY_BOARD_SESSION=ON`: a normal build leaves the runner out (13 KB of flash) and ignores `NEMRUN.TXT`.
 
 A file `NEMRUN.TXT` at the card's root names a session, `K12` say. The build then plays that table of `board/Session.cpp` by itself: for each run it builds the scene (the demo, a
 song, a stress project), plays it with no one at the keys and appends a block to `NEMDIAG.TXT`: the usual diagnostics, each part's cost in units, the worst block's sections, and the screen's
@@ -120,9 +120,9 @@ Limits for every card since K9:
 another build of the same commit run by run, by its name. Last comes a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the
 release's own. A build that is left off the card is passed over. The card needs the pictures and kits of every staged place in the build (`tools/make_sd_content.py -h`).
 A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the longest pass of the main loop: a key can wait that long. In a part, `slots_units_x100` less that of `NO SLOTS`
-is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` their runs.
+is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` the runs of the newest card and the one before it, and the commit in a card's log its own.
 
-**K16** (table `kK16`, #1776): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: the dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
+**K16** (#1776; its table went with K18): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: the dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
 (`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEP, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song
 in a folder of their own, `_HANDS` on the card, so the player's songs stay as they are. A part's name is its seed: `HANDS 23` does the same on a host (`session_views_test`).
 Limits: 0 late blocks, no crash, no run skipped.

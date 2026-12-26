@@ -59,7 +59,7 @@ constexpr List listOf(ViewTour::Kind k) {   // (the worlds are a registry, not a
     return k == ViewTour::Engines ? List{kEngines, (int)(sizeof(kEngines) / sizeof(kEngines[0]))} : List{kViews, (int)(sizeof(kViews) / sizeof(kViews[0]))};
 }
 
-constexpr int kStringLane = 5, kWorldsLane = 9;
+constexpr int kStringLane = 5;
 
 void tap(app::Ui& ui, app::Key k) { ui.keyDown(k); ui.keyUp(k); }
 void select(app::Ui& ui, int lane) {   // SHIFT + the lane key: no note of it plays
@@ -75,19 +75,6 @@ void makeViewsScene(app::Project& pj) {
     app::makeDemo(pj);
     for (app::Sound& s : pj.sounds) s.mute = 0;
     app::makeSound(pj.sounds[kStringLane], core::unit::String, engines::paramsOf);
-}
-
-void makeWorldsScene(app::Project& pj) {
-    app::makeStressProject(pj);
-    const worlds::WorldDesc* d = worlds::atPlace(1);
-    app::WorldSetup& w = pj.grounds[0].worlds[0];
-    w.type = d->id;
-    for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
-    w.hear = 0;
-    app::LaneHead& l = pj.grounds[0].lanes[kWorldsLane];
-    l.source = app::SRC_WORLD;
-    l.world = 0;
-    l.channel = d->first;
 }
 
 void makeEnginesScene(app::Project& pj) {
@@ -107,41 +94,32 @@ void makeEnginesScene(app::Project& pj) {
     app::refreshIdle(pj);
 }
 
-int ViewTour::count(Kind k) { return k == Worlds ? worlds::places() : listOf(k).n; }
+int ViewTour::count(Kind k) { return listOf(k).n; }
 
 const char* ViewTour::name() const {
     if (at_ < 0 || done()) return "";
-    return kind_ == Worlds ? worlds::atPlace(at_ + 1)->name : listOf(kind_).view[at_].name;
+    return listOf(kind_).view[at_].name;
 }
 
 void ViewTour::open(app::Ui& ui) {
-    if (kind_ != Worlds) {
-        const View& v = listOf(kind_).view[at_];
-        if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
-        select(ui, v.lane);
-        if (v.whole) ui.keyDown(app::Key::Shift);
-        tap(ui, v.key);
-        if (v.whole) ui.keyUp(app::Key::Shift);
-        const bool walks = v.key == app::Key::Info && v.faces;   // (HARMONY's arrows walk its jetty: nine dots with them for INFO's pages)
-        if (walks) ui.keyDown(app::Key::Shift);
-        for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
-        if (walks) ui.keyUp(app::Key::Shift);
-        if (v.whole && v.rows == kChorus) {   // the last of its MODELs
-            tap(ui, app::Key::Spare);
-            for (int i = app::fxKinds(ui.project().fx, 0); i > 0; --i) ui.turn(0, 1);
-            tap(ui, app::Key::Spare);
-            return;
-        }
-        for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
-        if (v.ok) tap(ui, app::Key::Spare);
-    } else if (at_ == 0) {
-        select(ui, kWorldsLane);
-        tap(ui, app::Key::Osc1);
-    } else {   // the next world: the knob key, one along, the knob key
+    const View& v = listOf(kind_).view[at_];
+    if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
+    select(ui, v.lane);
+    if (v.whole) ui.keyDown(app::Key::Shift);
+    tap(ui, v.key);
+    if (v.whole) ui.keyUp(app::Key::Shift);
+    const bool walks = v.key == app::Key::Info && v.faces;   // (HARMONY's arrows walk its jetty: nine dots with them for INFO's pages)
+    if (walks) ui.keyDown(app::Key::Shift);
+    for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
+    if (walks) ui.keyUp(app::Key::Shift);
+    if (v.whole && v.rows == kChorus) {   // the last of its MODELs
         tap(ui, app::Key::Spare);
-        ui.turn(0, 1);
+        for (int i = app::fxKinds(ui.project().fx, 0); i > 0; --i) ui.turn(0, 1);
         tap(ui, app::Key::Spare);
+        return;
     }
+    for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
+    if (v.ok) tap(ui, app::Key::Spare);
 }
 
 bool ViewTour::step(app::Ui& ui, uint32_t now) {
@@ -160,12 +138,10 @@ bool ViewTour::step(app::Ui& ui, uint32_t now) {
         return false;
     }
     if (turning_) {
-        const View* v = kind_ == Worlds ? nullptr : &listOf(kind_).view[at_];
-        const uint32_t every = v ? v->everyMs : 50u;
-        const int sweep = v ? v->sweep : 40, knob = v ? v->knob : 0;
-        if (now - turnedAt_ >= every) {
+        const View& v = listOf(kind_).view[at_];
+        if (now - turnedAt_ >= v.everyMs) {
             turnedAt_ = now;
-            ui.turn(knob, (turns_++ / sweep) % 2 ? 1 : -1);
+            ui.turn(v.knob, (turns_++ / v.sweep) % 2 ? 1 : -1);
         }
     }
     ended_ = now - from_ >= kPartMs;
