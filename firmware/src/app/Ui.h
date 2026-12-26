@@ -101,6 +101,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool soloed(int lane) const { return solo_ >> lane & 1; }
     bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
     bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
+    const char* swellHeld() const { return fillHold_ == FH_FILL ? "FILL" : fillHold_ == FH_DRAIN ? "DRAIN" : nullptr; }   // FILL's key held, and what it does
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
     bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
@@ -425,6 +426,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool verbHere(Key k) const;
     void verbKeyDown(Key k);
     void verbKeyUp(Key k);
+    void sayCopied();   // that C copied a lane, once
     void verbTap(Key k);
     void verbLane(int i);
     void verbPress(int i);

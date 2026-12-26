@@ -1102,7 +1102,7 @@ static void testSampler() {
     r.home(); r.tap(7); r.step(); for (int i = 0; i < 64 && r.ui->cursor() != 2; ++i) r.shiftKey(Key::Right);
     ok(r.ui->cursor() == 2, "SHIFT + an arrow moves STEP's cursor");
     r.step(1);
-    ok(r.ui->noteKeys() && has(r.toast(), "NOTES"), "STEP again: NOTES, with the sample per step on a drum lane");
+    ok(r.ui->noteKeys() && !has(r.toast(), "NOTES"), "STEP again: NOTES, with the sample per step on a drum lane; the footer names it, no message does");
     ok(r.label(1) == "STEP SAMPLE" && r.val(1) == "LANE", "the knob STEP SAMPLE, the step plays the lane's sample");
     const int s0 = r.lane(7).sample();   // (the engine swap above put the lane back on its default sample)
     r.turn(1, 1); ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == s0 + 1 && r.lane(7).sample() == s0, "turning the knob gives step 3 its own sample: the one after the lane's, in its folder");

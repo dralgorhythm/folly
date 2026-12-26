@@ -29,6 +29,7 @@ struct KeyHolds {
     int8_t spent = -1;                   // the knob that was turning when a borrowed page went
     uint32_t spentAt = 0, verbAt = 0;
     bool verbDid = false;                // the held verb has worked on a lane
+    int8_t copied = -1;                  // the lane C has just copied, not said yet
     int8_t clearLane = -1;               // the lane the small ring cleared last
     uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
     bool groundAsked = false;

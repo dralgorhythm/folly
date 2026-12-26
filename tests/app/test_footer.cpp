@@ -155,6 +155,8 @@ void nextIsTrue() {
         r.sv.now += 1500; r.ui->tick();
         const auto n = next(r);
         ok(n.count("2") && !n.at("2") && (n.count("BARE") ? n.at("BARE") : n.count("SONG") ? n.at("SONG") : 0) == 2, "a song that waits for the end, and a mute: " + said(n));
+        r.ui->keyDown(Key::Lane); r.ui->layerDown(2); r.ui->layerUp(2); r.ui->keyUp(Key::Lane);
+        ok(r.tp.nextPat < 0 || (r.ui->toast() && has(r.ui->toast(), "NEXT SONG")), "a Ground asked for now would come too late, and the press says so");
         ok(r.lands([&] { return r.named("BARE"); }) == 2, "it lands at the end");
     }
     {   // a Round, and a Ground asked for after it: the Ground comes at the end of the Round's first
@@ -255,9 +257,34 @@ void placeStays() {
         });
 }
 
+void whatIsHeldIsNamed() {
+    Rig r;
+    makeDemo(*r.pj);
+    r.play(300);
+    const auto later = [&](int ms) { r.sv.now += (uint32_t)ms; r.ui->tick(); };
+    r.key(viewOf(Place::Excite).key); later(1500);
+    r.ui->keyDown(Key::Copy); later(100);
+    ok(!r.ui->toast() && has(seat(r), "COPY"), "C held: no message stands over what the lane keys do: " + seat(r));
+    r.ui->keyUp(Key::Copy);
+    ok(r.ui->toast() && has(r.ui->toast(), "LANE 1 COPIED"), "let go, it says what it copied");
+    later(1500);
+    for (const auto& [k, word] : {std::pair<Key, const char*>{Key::StepK, "TEMP|"}, {Key::Fill, "FILL|"}}) {
+        r.ui->keyDown(k); later(1500);
+        ok(has(seat(r), word) && has(seat(r), "EXCITE"), std::string("held for long, beside the place: ") + seat(r));
+        r.ui->keyUp(k); later(100);
+        ok(!has(seat(r), word), std::string("and gone when it is let go: ") + seat(r));
+    }
+    r.key(Key::Right);
+    ok(!r.ui->toast(), "an arrow to another face says nothing over the seat, which names it");
+    r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
+    later(1500);
+    ok(has(seat(r), "DECK \xC2\xB7 SONG") && !has(seat(r), "SONG| \xC2\xB7 DECK"), "the song's page says SONG once: " + seat(r));
+}
+
 }  // namespace
 
 int main() {
+    whatIsHeldIsNamed();
     nextIsTrue();
     recIsTrue();
     placeStays();
