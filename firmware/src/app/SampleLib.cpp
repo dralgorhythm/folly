@@ -63,8 +63,26 @@ void SampleLib::keyOf(int i, char* out, int size) const {
     out[size - 1] = 0;
 }
 
+void SampleLib::keyWithin(int i, char* out, int size) const {
+    keyOf(i, out, size);
+    if (i < 0 || i >= count || !items[i].path) return;
+    const size_t n = strlen(items[i].path), room = (size_t)size - 1;
+    if (n <= room) return;
+    out[0] = '*';
+    strcpy(out + 1, items[i].path + n - (room - 1));
+}
+
 int SampleLib::find(const char* key) const {
     if (!key || !*key) return -1;
+    if (key[0] == '*') {   // the end of a long path (keyWithin)
+        const size_t k = strlen(++key);
+        for (int i = 0; i < count; ++i) {
+            const char* p = items[i].path;
+            const size_t n = p ? strlen(p) : 0;
+            if (n > k && strcmp(p + n - k, key) == 0) return i;
+        }
+        return -1;
+    }
     if (key[0] == '@') {   // a built-in sample, by name
         for (int i = 0; i < count; ++i) if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
         return -1;
