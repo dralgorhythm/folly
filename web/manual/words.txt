@@ -727,7 +727,7 @@ EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one 
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
-SongNoSlot: The new song you just left found every slot taken. {{key:UNDO}} brings it back until you switch off. Then save it over a song you can lose.
+SongNoSlot: The new song you just left found every slot taken. {{key:UNDO}}, the right S, brings it back until you switch off. Then save it over a song you can lose.
 WorkNoSlot: You started with another song, and the card still had one that you never saved. Every slot was taken, so it is gone.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.
 NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in some steps.
@@ -748,7 +748,7 @@ UndoIsS: {{key:SHIFT}} with this key does nothing on this page. The right S is U
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.
 SamplesIgnored: The list is full, or the way to a file is over 255 letters long. The files are still on the card: put fewer in `Sample`, or shorten the names.
-FoldersIgnored: Folly could not read these folders. Their names are too long together, or the card has a fault: check it in a computer.
+FoldersIgnored: The list of samples is full, the names of a folder and the ones around it are too long together, or the card has a fault. The files are still on the card.
 FoldersInMore: There are more folders than places, so the last ones share one called `MORE`. Put some folders together to give each its own.
 WorkUnreadable: The song you were on could not be read, so the demo is playing. Your saved songs are still on {{key:PROJECTS}}.
 CrashSongBack: Folly ran into a fault and restarted by itself. This is your song as it was last kept. Save it.

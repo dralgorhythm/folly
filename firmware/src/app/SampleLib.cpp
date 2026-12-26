@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include <utility>
+
 #include "app/Roles.h"
 
 namespace app {
@@ -46,6 +48,24 @@ int SampleLib::addCategory(const char* name) {
     whole_[catCount] = whole;
     strcpy(cats[catCount], cut);
     return catCount++;
+}
+
+void SampleLib::sortCategories(int from) {
+    uint8_t now[kMaxSampleCats];   // where each has gone
+    for (int i = 0; i < kMaxSampleCats; ++i) now[i] = (uint8_t)i;
+    int end = catCount;
+    for (int i = from; inMore_ && i < end; ++i) if (!strcmp(cats[i], "MORE")) end = i;
+    if (from < 1) from = 1;
+    for (int i = from; i < end; ++i) {
+        int least = i;
+        for (int k = i + 1; k < end; ++k) if (strcmp(cats[k], cats[least]) < 0) least = k;
+        if (least == i) continue;
+        std::swap(cats[i], cats[least]);
+        std::swap(whole_[i], whole_[least]);
+        for (int k = 0; k < kMaxSampleCats; ++k) now[k] = now[k] == i ? (uint8_t)least : now[k] == least ? (uint8_t)i : now[k];
+    }
+    for (int i = 0; i < count; ++i) items[i].cat = now[items[i].cat];
+    foundOf_ = -1;
 }
 
 static const SampleLib* gLib = nullptr;

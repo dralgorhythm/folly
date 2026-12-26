@@ -45,6 +45,7 @@ struct SampleLib {
 
     // A folder's category, by its whole name (capitals not counted): its index, existing or new. Two names that read alike when cut get two that do not.
     int addCategory(const char* name);
+    void sortCategories(int from);       // those from `from` on by name, MORE at the end: as they come off a card they are in no order
     int foldersInMore() const { return inMore_; }   // how many had no place of their own
     // A sample's lasting name, for a project file: its path on the card ("Kick/Altair_1.wav"), or "@" + the name of a built-in one.
     void keyOf(int i, char* out, int size) const;

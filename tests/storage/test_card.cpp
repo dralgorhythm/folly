@@ -2568,6 +2568,7 @@ static void testStrangersSamples() {
         {"Drum Machine 909", "Boom.wav", "DRUM M~909", 0},
         {"Drum Machinery 909", "Boom.wav", "DRUM MAC~2", 0},
         {longName.c_str(), "Far.wav", "XXXXXXXXXXX", 0},
+        {"Pack/rec", "Room.wav", "REC IN PACK", 0},
         {"all", "Any.wav", "ALL~2", 0},
         {"Pack/__MACOSX", "._Tight.wav", nullptr, 0},
         {"Pack/Papers", "Read me.txt", nullptr, 0},
@@ -2593,7 +2594,7 @@ static void testStrangersSamples() {
     CHECK(boot());
     new (lib) SampleLib;
     int listed = 0;
-    CHECK(board::card.indexSamples(*lib) == 11);   // (and baseCard's own)
+    CHECK(board::card.indexSamples(*lib) == 12);   // (and baseCard's own)
     CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1 && lib->foldersInMore() == 0);
     board::card.openPool();
     for (const auto& k : kFiles) {
@@ -2607,7 +2608,8 @@ static void testStrangersSamples() {
         CHECK(lib->items[i].role == (strstr(k.folder, "Machine 909") ? (int)Role::Kick : k.role));   // (its TAGS.TXT)
         CHECK(board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok && lib->items[i].length == 100);
     }
-    CHECK(listed == 10);
+    CHECK(listed == 11);
+    for (int c = 2; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c - 1], lib->cats[c]) < 0);
     for (int c = 1; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c], "PACK") && strcmp(lib->cats[c], "PAPERS"));   // (nothing of their own in them)
 
     // the card comes back with more on it: that goes to the end, so every number stays, and what the list has is not in it twice
@@ -2644,7 +2646,7 @@ static void testStrangersSamples() {
     CHECK(board::card.indexSamples(*lib) == 0 && board::card.indexNew(*lib) == 0);
     pin(true);
     CHECK(loopFor(3000) == 1);
-    CHECK(board::card.indexNew(*lib) == 15 && lib->sortedEnd == 15);
+    CHECK(board::card.indexNew(*lib) == 16 && lib->sortedEnd == 16);
 
     // more folders than places: the last share MORE, and a take still has REC
     baseCard();

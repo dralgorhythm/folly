@@ -408,7 +408,7 @@ static int byPath(const void* a, const void* b) {
 
 static constexpr const char* kTagsFile = "TAGS.TXT";
 // A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
-static constexpr size_t kTagsBuf = 1024;   // taken with the paths: SDRAM gives nothing back, and a card put back is read when the samples have the rest
+static constexpr size_t kTagsBuf = 1024;   // the end of the paths: SDRAM gives nothing back, and a card put back is read when the samples have the rest
 static void readTags(SampleLib& lib, int first, const char* dirPath, char* buf) {
     if (first >= lib.count) return;
     char path[kFolderPath + sizeof("/TAGS.TXT")];
@@ -435,13 +435,15 @@ static void readTags(SampleLib& lib, int first, const char* dirPath, char* buf) 
 static constexpr const char* kShippedSamples = "FOLLY/SAMPLES/";
 
 int Card::indexSamples(SampleLib& lib) {
-    if (!paths_) { paths_ = new char[kPathPool + kTagsBuf]; pathsCap_ = kPathPool; }   // (with no card too: one put in later takes the takes)
+    if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool - kTagsBuf; }   // (with no card too: one put in later takes the takes)
     pathsUsed_ = 0;
     samplesIgnored_ = foldersIgnored_ = 0;
     firstCardSample_ = lib.sortedEnd = lib.count;   // (with no card too: a load empties the memory of the samples from here on, and the built-in drums have no file to come back from)
     if (!mounted()) return 0;
+    const int cats = lib.catCount;
     readFolders(lib, kShippedSamples, false);
     readFolders(lib, "Sample/", false);
+    lib.sortCategories(cats);
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
     qsort(&lib.items[firstCardSample_], (size_t)(lib.count - firstCardSample_), sizeof(SampleItem), byPath);
     lib.sortedEnd = lib.count;
@@ -476,7 +478,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
         strcat(at, folder);
         const char* const name = strrchr(at, '/') + 1;   // the folder's own
         const size_t folderLen = strlen(folder), inFolder = folderLen ? folderLen + 1 : 0;
-        if (++folders > kMaxFolders || f_opendir(&dir, at) != FR_OK) { foldersIgnored_ += folderLen != 0; continue; }
+        if (++folders > kMaxFolders || lib.count >= kMaxSamples || f_opendir(&dir, at) != FR_OK) { foldersIgnored_ += folderLen != 0; continue; }
         // a file of ours that is here too is an older release's copy: ours stays, and the copy takes no place from the player's
         const auto ofFolder = [&](int i) { return !strncmp(lib.items[i].path, folder, folderLen) && lib.items[i].path[folderLen] == '/'; };
         int ours = firstCardSample_, oursEnd;
@@ -510,7 +512,7 @@ void Card::readFolders(SampleLib& lib, const char* from, bool again) {
             if (k < oursEnd || (again && (rec ? lib.find(path) : lib.whole(path)) >= 0)) continue;
             if (lib.count >= kMaxSamples) { ++samplesIgnored_; continue; }
             pathsUsed_ += need;
-            if (cat < 0) cat = lib.addCategory(folderLen ? name : "NO FOLDER");
+            if (cat < 0) cat = lib.addCategory(!folderLen ? "NO FOLDER" : !rec && !strcasecmp(name, "REC") ? "REC IN PACK" : name);
             SampleItem& it = lib.items[lib.count];
             memset(&it, 0, sizeof(it));
             SampleLib::nameOf(fi.fname, it.name);
