@@ -17,6 +17,7 @@
 #include "audio/AudioEngine.h"
 #include "bdma.h"
 #include "board/BoardServices.h"
+#include "board/BoardVersion.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
 #include "board/BuildId.h"
@@ -72,6 +73,7 @@ app::Project* project = nullptr;
 app::Project* scratchProject = nullptr;
 int firstCardSample = 0;
 const board::SessionRun* gRun = nullptr;
+board::BoardPin gBoardPin;
 uint32_t gReadyMs = 0;   // HAL_GetTick when the main loop started
 BootSteps gBoot;
 KeepStats gKeep;
@@ -382,6 +384,7 @@ int main() {
     bootAt("presets");
 
     // NEMRUN.TXT: a board session (board/Session.h, docs/BOARD_TESTING.md). It may restart the board into the run's clock and NVIC layout.
+    gBoardPin = board::readBoardPin();
     board::sessionOpen(cardOk);
     board::Card::Work work = board::Card::Work::None;
     app::WorkPlace workAt{app::kNoSlot, false};
@@ -400,7 +403,7 @@ int main() {
     }
     if (cardOk && gCrash.kind != board::Crash::None) {
         char line[192];
-        const size_t n = board::crashLine(gCrash, board::kBuildId, line, sizeof(line));
+        const size_t n = board::crashLine(gCrash, board::kBuildId, board::boardName(gBoardPin), line, sizeof(line));
         board::card.append(board::ownPath("CRASH.TXT"), line, n);
     }
     board::sessionPrepare();

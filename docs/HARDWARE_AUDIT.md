@@ -15,7 +15,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 | MCU | STM32H723ZGT6 LQFP-144, LDO supply (`PWR_LDO_SUPPLY`, VOS0), 2× 2.2 µF VCAP, 8 MHz ABM7 HSE, CSS on | [stock main.cpp](https://raw.githubusercontent.com/Randomwaves/Drumboy-Pro/main/02%20Software/Drumboy-Pro-App-H723/Core/Src/main.cpp), PCB nets |
 | Clocks | PLL1 550 MHz (N=68, FRACN 6144), 520 in our builds; at 550 AHB 275 and APB1-4 137.5; PLL2 240 MHz → FMC (`RCC_FMCCLKSOURCE_PLL2`) and SDMMC; PLL3P 101.606 MHz → SPI123 | `firmware/src/board.cpp`; but for the 520 as in stock |
 | SDRAM | IC1 value **IS42S16800J-7TL** (footprint/symbol *named* IS42S16400J); 4 banks × 4096 rows × 512 cols × 16 bit = 16 MB | schematic; [ISSI DS p.1-8](https://www.riyao-tw.com/datasheets/is42s16800j.pdf) |
-| LCD | 51-pin Hirose FH26W FPC; D0-15 = PB0-15, CS PD2, RD PD3, WR PD4, RS PD5, RESET PG13; IM straps = 16-bit 8080; **no TE/FMARK net reaches the MCU** (only PA2, PA3, PC8 are unconnected MCU pins); backlight = MP3302 boost enabled by GPIO PG14 | PCB nets, [wiki](https://www.randomwaves.io/drumboy-pro/drumboy-pro-wiki.html) |
+| LCD | 51-pin Hirose FH26W FPC; D0-15 = PB0-15, CS PD2, RD PD3, WR PD4, RS PD5, RESET PG13; IM straps = 16-bit 8080; **no TE/FMARK net reaches the MCU** (only PA2, PC8 and, on V1.00, PA3 are unconnected MCU pins; a later board has a divider on PA3 that says which it is: `board/BoardVersion.h`); backlight = MP3302 boost enabled by GPIO PG14 | PCB nets, [wiki](https://www.randomwaves.io/drumboy-pro/drumboy-pro-wiki.html) |
 | Codec | SGTL5000 (32-QFN); **SYS_MCLK = PC7 I2S3_MCK via 100 Ω** (no codec crystal); VDDIO = VDDA = 3.3 V, VDDD = external 1.8 V LDO; CPFILT and MIC_BIAS unconnected; address 0x0A | PCB nets |
 | I2C3 | SCL PA8 / SDA PC9, 10 kΩ external pull-ups; U1 0x25 (INT→PD11), U2 0x20 (→PA0), U3 0x21 (→PA1), SGTL5000 | PCB nets |
 | I2C4 | SCL PD12 / SDA PD13, 10 kΩ pull-ups; U4-U6 at 0x22-0x24 (LEDs); **their INT pins reach no MCU pin** | PCB nets |
@@ -41,6 +41,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 - 16 MB on 16 bits at 120 MHz. Every timing field meets the -7 grade ([ISSI](https://www.riyao-tw.com/datasheets/is42s16800j.pdf)). But ST characterises SDCLK to 95 MHz
   ([an ST answer](https://community.st.com/t5/stm32-mcus-products/stm32h723-sdram-clock/td-p/681455)): 120 is the stock firmware's choice. On our board all 16 MB
   read without an error under six read settings (`DBOY_SDRAM_TEST`, K9); not tried from cold (#71). 80 MHz is the way back, for a third of the bandwidth.
+- **A V2.00 board has another chip,** Winbond W9812G6KH, with the same settings (the stock firmware V1.10, `Global.h`, `kHwRamPart`). Folly has never run on one.
 - **A line of 32 bytes costs 92 core cycles when it follows the last one and 130 when its row is another** (K9, dependent reads at 520 MHz, two pipe stages; 88 and 126 with one or none). `tools/board_cost.py` counts 130 for each, which
   is within about 7% of the songs' mix. Bandwidth is plentiful (240 MB/s at most; 16 stereo voices two octaves up take 23);
   waiting for lines inside the audio interrupt is the cost.

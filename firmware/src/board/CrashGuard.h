@@ -104,11 +104,11 @@ private:
     bool begun_ = false;
 };
 
-// One line of /MY FOLLY/CRASH.TXT; build: kBuildId (board/BuildId.h)
-inline size_t crashLine(const CrashRecord& c, const char* build, char* t, size_t cap) {
-    const int n = snprintf(t, cap, "%s pc=%08lx lr=%08lx status=%08lx address=%08lx up_ms=%lu in_a_row=%lu build=%s\r\n", kCrashName[(int)c.kind],
+// One line of /MY FOLLY/CRASH.TXT; build: kBuildId (board/BuildId.h), board: boardName (board/BoardVersion.h)
+inline size_t crashLine(const CrashRecord& c, const char* build, const char* board, char* t, size_t cap) {
+    const int n = snprintf(t, cap, "%s pc=%08lx lr=%08lx status=%08lx address=%08lx up_ms=%lu in_a_row=%lu build=%s board=%s\r\n", kCrashName[(int)c.kind],
                            (unsigned long)c.pc, (unsigned long)c.lr, (unsigned long)c.status, (unsigned long)c.address, (unsigned long)c.upMs,
-                           (unsigned long)c.streak, build);
+                           (unsigned long)c.streak, build, board);
     return n < 0 ? 0 : (size_t)n < cap ? (size_t)n : cap - 1;
 }
 

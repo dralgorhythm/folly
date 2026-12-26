@@ -1,4 +1,5 @@
 // board/CrashGuard.h: what a restart finds in the registers a crash wrote, and what is done about it.
+#include "board/BoardVersion.h"
 #include "board/CrashGuard.h"
 
 #include <cstring>
@@ -29,10 +30,11 @@ int main() {
     check(c.kind == Crash::Fault && c.pc == f.pc && c.lr == f.lr && c.status == f.status && c.address == f.address && c.upMs == f.upMs, "a fault's record comes back whole");
     check(c.streak == 1 && crashSparesSong(c), "after one crash the song comes back");
     char t[192];
-    const size_t n = crashLine(c, "0920a03c1d2e", t, sizeof(t));
-    check(n > 0 && n == strlen(t) && strstr(t, "fault pc=08031234") && strstr(t, "build=0920a03c1d2e\r\n") && t[n - 1] == '\n', "its line for the card");
+    const size_t n = crashLine(c, "0920a03c1d2e", "V1.00?", t, sizeof(t));
+    check(n > 0 && n == strlen(t) && strstr(t, "fault pc=08031234") && strstr(t, "build=0920a03c1d2e board=V1.00?\r\n") && t[n - 1] == '\n', "its line for the card");
+    check(!strcmp(boardName({true, false}), "V1.00?") && !strcmp(boardName({false, false}), "V2.00_or_later?") && !strcmp(boardName({true, true}), "V2.00_or_later?"), "an open pin is the first board, a held one a later board");
     char small[20];
-    check(crashLine(c, "0920a03c1d2e", small, sizeof(small)) == strlen(small), "a line that does not fit is cut, not overrun");
+    check(crashLine(c, "0920a03c1d2e", "V1.00?", small, sizeof(small)) == strlen(small), "a line that does not fit is cut, not overrun");
 
     c = log.take(false, false);
     check(c.kind == Crash::Watchdog && c.pc == 0 && c.streak == 2 && !crashSparesSong(c), "a restart nobody can explain is the watchdog's, and the second in a row leaves the song");

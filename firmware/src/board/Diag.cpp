@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "audio/AudioEngine.h"
+#include "board/BoardVersion.h"
 #include "board/BuildId.h"
 #include "board/Card.h"
 #include "board/Session.h"
@@ -62,7 +63,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
     const uint32_t avg = audioEngine.stats.count ? (uint32_t)(audioEngine.stats.sum * 1000u / audioEngine.stats.count / budget) : 0;
     int n = snprintf(t, cap,
         "Folly diagnostics (docs/BOARD_TESTING.md). Rewritten after every STOP while this file is on the card; delete it to stop.\r\n"
-        "commit=%s\r\nuptime_ms=%lu\r\ncore_hz=%lu\r\n"
+        "commit=%s\r\nboard=%s pa3_pull_up=%d pa3_pull_down=%d\r\nuptime_ms=%lu\r\ncore_hz=%lu\r\n"
         "optsr2=0x%08lx cpufreq_boost=%lu tcm_axi_shared=%lu\r\n"
         "fpdscr=0x%08lx fz=%lu dn=%lu\r\nisr_fpscr=0x%08lx fz=%lu dn=%lu\r\n"
         "audio_blocks=%lu load_last=%lu.%lu%% load_avg_since_boot=%lu.%lu%% load_max=%lu.%lu%% overruns=%lu i2s_overruns=%lu i2s_underruns=%lu degrade=%d\r\n"
@@ -76,7 +77,7 @@ int formatDiag(char* t, size_t cap, uint32_t now, uint32_t presentMaxUs) {
         "boot_ms=%lu card_check_ms=%lu card_checked_at_ms=%lu keeps=%lu keep_ms_last=%lu keep_ms_max=%lu keep_pass_ms_max=%lu preset_index_ms=%lu play_delay_us_max=%lu card_restarts=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu\r\n"
         "soak running=%lu rounds=%lu/%lu megabytes=%lu card_checks=%lu error=%lu error_round=%lu error_detail=%lu\r\n"
         "staged sd_clkdiv=%d cpu_520=%d lcd_pass_us=%lu audio_ahead=%d ahead_load=%d fill_load=%d\r\n",
-        kBuildId, (unsigned long)now, (unsigned long)SystemCoreClock,
+        kBuildId, boardName(gBoardPin), gBoardPin.up, gBoardPin.down, (unsigned long)now, (unsigned long)SystemCoreClock,
         (unsigned long)opt, (unsigned long)((opt >> 2) & 1u), (unsigned long)(opt & 3u),
         (unsigned long)fpd, (unsigned long)((fpd >> 24) & 1u), (unsigned long)((fpd >> 25) & 1u),
         (unsigned long)isr, (unsigned long)((isr >> 24) & 1u), (unsigned long)((isr >> 25) & 1u),
@@ -121,7 +122,7 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
     constexpr size_t kExtra = 0;
 #endif
     constexpr size_t kIdText = 0;
-    static char t[1536 + kKnobText + kExtra + kIdText];
+    static char t[1600 + kKnobText + kExtra + kIdText];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }

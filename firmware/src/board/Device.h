@@ -11,6 +11,7 @@
 #include "audio/Recorder.h"
 #include "audio/SongExport.h"
 #include "audio/WaveBanks.h"
+#include "board/BoardVersion.h"
 #include "board/Lcd.h"
 #include "board/Session.h"
 #include "codec/Dac.h"
@@ -45,6 +46,7 @@ extern app::PhraseBank gPhrases;
 extern bool gCardOk;
 extern bool rendering;                    // an export has the instrument
 extern const board::SessionRun* gRun;     // the board session's run (board/SessionRunner.h); nullptr: the board is the player's
+extern board::BoardPin gBoardPin;         // which Drumboy this is
 extern uint32_t gReadyMs;                 // HAL_GetTick when the main loop started
 // When each step of the start-up was done (HAL_GetTick), for NEMDIAG.TXT: where the time from power-on to the first sound goes
 struct BootSteps { static constexpr int kMax = 12; struct Step { const char* name; uint32_t ms; } at[kMax]; int count = 0; };
