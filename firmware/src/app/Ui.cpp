@@ -1612,7 +1612,7 @@ void Ui::addKey() {
     const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
     const Phrase* ph = !again && heardFrom(g.lanes[li]) == SRC_PHRASE ? phraseAt(pj_, g.lanes[li].phrase) : nullptr;
     bool part = false;
-    if (ph) planPhrasePrint(*ph, g.lanes[li], plan);   // a phrase lane keeps its phrase, every hit of it (design 15)
+    if (ph) planPhrasePrint(*ph, g.lanes[li], plan, thinCut(g, li, ph));   // a phrase lane keeps its phrase, every hit of it but what THIN rests (design 15)
     else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
         const int32_t last = ring ? ring->lastStep() : -1;

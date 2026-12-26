@@ -40,9 +40,10 @@ bool PlayMode::describe(const Bind& b, int, Cell& c) const {
     }
     if (loopRuns(p_.project(), p_.lane(), p_.ps.sel)) { c.value.add("-"); c.dis = true; c.why = Toast::LoopHasItsTime; return true; }
     const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
-    if (counted() && now.of < 2) { c.value.add("-"); c.dis = true; c.why = Toast::NothingToThin; return true; }   // count-ok: one hit always plays
+    if (counted() && now.of < 2 && !v) { c.value.add("-"); c.dis = true; c.why = Toast::NothingToThin; return true; }   // count-ok: one hit always plays
     if (!v) c.value.add("OFF");
-    else if (counted()) c.value.num(now.left).add(" OF ").num(now.of);
+    else if (counted() && now.of > 1)   // count-ok: a lane emptied by hand keeps its THIN, in percent, till a turn left
+        c.value.num(now.left).add(" OF ").num(now.of);
     else c.value.num(v).ch('%');
     return true;
 }
@@ -53,6 +54,7 @@ void PlayMode::thin(int d) {
     uint8_t& v = p_.lane().rests;
     if (!counted()) { v = (uint8_t)clampi(v + d * kUncounted, 0, kThinAll); return; }
     const ThinCut now = thinCut(p_.project(), p_.pattern(), p_.ps.sel);
+    if (now.of < 2) { if (d < 0) v = 0; return; }   // count-ok: one hit always plays
     const int was = now.of - now.left, held = clampi(was + d, 0, now.of - 1);
     if (held == was) return;   // (the end of its travel)
     const int next = held > 0 ? (held - 1) * kThinAll / now.of + 1 : 0;   // the least that rests so many (thinHeld)
