@@ -257,7 +257,7 @@ jobs:
           cmake -S firmware -B firmware/build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON   # the compile commands: tools/qemu_kernels.py builds with them
           cmake --build firmware/build -j"$(nproc)" 2>&1 | tee pr-link.log
           ccache -s
-      - name: Build with every staged option on   # what waits for the board: 52 to 103 s, and one PR failed on it in nine days
+      - name: Build with every staged option on, and a card's build   # what waits for the board: 52 to 103 s each, and one PR failed on it in nine days
         if: github.event_name != 'pull_request'
         env:
           ARM_GNU_ROOT: /usr

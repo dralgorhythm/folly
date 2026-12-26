@@ -5,12 +5,10 @@
 #include <string.h>
 
 #include "app/FxParams.h"
-#include "app/ProjectFile.h"
 #include "app/Toasts.h"
 #include "audio/AudioEngine.h"
 #include "board/BoardServices.h"
 #include "board/Card.h"
-#include "board/CardSoak.h"
 #include "board/Device.h"
 #include "board/Diag.h"
 #include "board/Input.h"
@@ -18,7 +16,6 @@
 #include "board/SampleFeed.h"
 #include "board/Recovery.h"
 #include "board/Session.h"
-#include "board/SessionBench.h"
 #include "board/SessionParts.h"
 #include "board/SessionViews.h"
 #include "engines/ColourParams.h"
@@ -31,15 +28,14 @@ namespace board {
 
 static int gRunIndex = 0, gRunCount = 0;
 static bool gRunDone = false;
-static board::BenchResult gBench{};   // (32 bytes)
 
 static void sessionKey(app::Key k) { ui->keyDown(k); ui->keyUp(k); }
 static uint32_t cyclesToUs(uint64_t c, uint32_t n) { return n ? (uint32_t)(c / n * 1000000u / SystemCoreClock) : 0; }
 
 // the runner's state lives in SDRAM: a build without a session spends no internal RAM on it
 struct SessionState {
-    uint32_t startAt = 0, lastSay = 0, lastBrowse = 0, lastTurn = 0, lastTour = 0;
-    int phase = 0, browse = 0, tour = 0, tourLen = 0;
+    uint32_t startAt = 0, lastSay = 0, lastBrowse = 0, lastTurn = 0;
+    int phase = 0, browse = 0, viewsLen = 0;
     audio::Instrument::SectionCycles sec0;
     fx::FxSection::Cycles fx0;
     board::Input::Stats in0;
@@ -57,51 +53,27 @@ struct SessionState {
     bool passPlays = false;
     uint32_t rungSum = 0, rungSeen = 0;   // the governor's rung, looked at once a pass of the main loop
     uint32_t viewFrom = 0, viewOverruns = 0, viewLate = 0;
-    uint32_t lastNudge = 0, lastLine = 0;   // LoadLong
-    int nudges = 0;
     bool seen = false;
     char report[24576];
     char partLine[700];
-    char tourText[16384];
+    char viewsText[16384];
 };
 static SessionState* gS = nullptr;
 
-// K2 (#183): the v10 project through the card. CRC-32 of the NMPJ bytes encodeProject makes, before saving and after loading.
-struct NmpjCheck { int did = 0; bool ok = false, fellBack = false; int missing = 0, reset = 0; uint32_t bytes = 0, crc = 0, expect = 0; };   // did: 1 save, 2 load
-static NmpjCheck* gNmpj = nullptr;
-constexpr int kK2Slot = app::kCardSlots - 1;   // the last card slot (PROJ30): K2 writes here
 static uint32_t projectCrc(const app::Project& pj, uint32_t* bytes = nullptr) { return board::card.songCrc(pj, *samples, bytes); }
-// the stress scene's effect variants (board/Session.h SessionFx)
+// the stress scene's effects (board/Session.h SessionFx)
 static void sessionFx(app::Project& pj, uint8_t fx) {
-    const bool full = fx == board::FxFull || fx == board::FxFullLite;
-    if (fx == board::FxComp || full) pj.fx.comp[0] = 1;
-    if (fx == board::FxChorus || full) {   // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
-        pj.fx.slots[0] = app::SLOT_CHORUS;
-        for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
-    }
-    if (fx == board::FxAmp || full) {   // CRUNCH at DRIVE 50 on lane 1 (K6 on: the effects line's AMP LITE row)
-        constexpr int kCrunch = 2, kDrivePct = 50;   // FxParams.cpp kAmpModel, DRIVE
-        pj.fx.amp[0][0] = kCrunch;
-        pj.fx.amp[0][1] = kDrivePct;
-    }
-    if (fx == board::FxReverbOnly || fx == board::FxReverbShort) for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 0);   // no delay send (the sound's COLOUR)
-}
-// K8: the six shipped presets that cost the most on every voice they may have (release review, performance), by id: the library on the card is a card's any other
-static const int kDearest[] = {555, 55, 592, 61, 558, 10};   // Hoover Hit, Loop Erosion, Broken Peal, Deep Rumble, Revival Chords, Acid Roll
-static int gPresetsMissing = 0;
-static void dearestPresets(app::Project& pj) {
-    int lane = 0;
-    for (int id : kDearest) {
-        app::Sound& s = pj.sounds[lane++];
-        const bool ok = app::presetLoad(id) && s.engine == app::presetEngine(id) && app::applyPresetSound(s.engine, s.params, s.colour, id, &s.trim);
-        if (!ok) { ++gPresetsMissing; continue; }
-        app::applyPresetMovers(s.movers, id);
-        s.preset = (int16_t)id;
-        s.voices = (uint8_t)app::presetVoices(id);
-    }
+    if (fx != board::FxFull) return;
+    pj.fx.comp[0] = 1;
+    // X10b: two send slots, so the chorus takes slot A (the delay leaves: the dearer pair, chorus + reverb, stays), every sound's send A at 40
+    pj.fx.slots[0] = app::SLOT_CHORUS;
+    for (int p = 0; p < app::kFxParts; ++p) app::setSend(pj, p, 0, 40);
+    constexpr int kCrunch = 2, kDrivePct = 50;   // FxParams.cpp kAmpModel, DRIVE
+    pj.fx.amp[0][0] = kCrunch;
+    pj.fx.amp[0][1] = kDrivePct;
 }
 static const char* sceneName(board::SessionScene s) {   // (the names stay: the board logs compare by them)
-    static const char* const kNames[] = {"demo", "stress", "demoset", "demov0", "demofull", "voices", "kept", "presets", "views", "worlds", "engines", "chords", "grains", "grainsup", "atonce"};
+    static const char* const kNames[] = {"stress", "demoset", "demofull", "kept", "views", "engines", "atonce"};
     static_assert(sizeof(kNames) / sizeof(kNames[0]) == (size_t)board::SessionScene::AtOnce + 1, "a name for every scene");
     return kNames[(int)s];
 }
@@ -112,49 +84,6 @@ static int splitLine(char* t, size_t cap, const char* what) {   // the display s
                     (unsigned long)cyclesToUs(sp.maxFrame, 1), (unsigned long)cyclesToUs(sp.maxPass, 1), (unsigned long)cyclesToUs(sp.maxWhole, 1),
                     (unsigned long)sp.mostList, (unsigned long)sp.lost);
 }
-// before the Ui and the audio: save the scene (LoadSave), or, after a power-on, load the slot over it (LoadPowerOn)
-static void sessionCard() {
-    if (!(gRun->load & (board::LoadSave | board::LoadPowerOn | board::LoadOldProject)) || board::sessionAwaitingPower()) return;
-    gNmpj = new NmpjCheck;
-    NmpjCheck& c = *gNmpj;
-    if (gRun->load & board::LoadSave) {
-        c.did = 1;
-        c.crc = projectCrc(*project, &c.bytes);
-        c.ok = board::card.saveSlot(kK2Slot, *project, *samples);
-        return;
-    }
-    c.did = 2;
-    c.expect = projectCrc(*project);   // the same scene the save run built
-    app::Project* scratch = new app::Project;
-    c.ok = board::card.loadSlot(kK2Slot, *project, *scratch, *samples, c.missing);
-    delete scratch;
-    c.reset = app::oldSoundsConverted();
-    c.fellBack = board::card.loadFellBack();
-    c.crc = projectCrc(*project, &c.bytes);
-}
-
-// The two hours (K8): LEVEL on HOME one step down and one up in turn, so the song has something to keep; and a line on the card now and then, so a session
-// that ends early has said how far it came
-static void longRun(uint32_t now) {
-    constexpr uint32_t kNudgeMs = 25000, kLineMs = 600000;
-    constexpr int kLevelKnob = 5;
-    if (now - gS->lastNudge >= kNudgeMs) { gS->lastNudge = now; ui->turn(kLevelKnob, gS->nudges++ % 2 ? 1 : -1); }
-    if (now - gS->lastLine < kLineMs) return;
-    gS->lastLine = now;
-    char t[320];
-    int n = snprintf(t, sizeof(t), "long minute=%lu overruns=%lu late_blocks=%lu load_max=%lu%% i2s=%lu/%lu late_allocs=%lu play_keeps=%lu play_keeps_failed=%lu play_keep_pass_ms_max=%lu card_restarts=%lu",
-                     (unsigned long)((now - gS->startAt) / 60000u), (unsigned long)audioEngine.stats.overruns, (unsigned long)audioEngine.late.count, (unsigned long)((uint64_t)audioEngine.stats.max * 100u / audioEngine.budgetCycles()),
-                     (unsigned long)audioEngine.i2sOverruns, (unsigned long)audioEngine.i2sUnderruns, (unsigned long)memory::sdramHeapLate().count, (unsigned long)gKeep.playing,
-                     (unsigned long)gKeep.playingFailed, (unsigned long)gKeep.playPassMaxMs, (unsigned long)board::card.restarts());
-#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY
-    const RecoveryStats& r = recoveryStats;
-    n += snprintf(t + n, sizeof(t) - n, " freed=%lu stuck=%lu chips=%lu audio=%lu", (unsigned long)(r.freed[0] + r.freed[1]), (unsigned long)(r.stuck[0] + r.stuck[1]),
-                  (unsigned long)(r.pads + r.leds + r.codec), (unsigned long)(r.audio + r.audioFailed));
-#endif
-    n += snprintf(t + n, sizeof(t) - n, "\r\n");
-    writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
-}
-
 // One of a run's parts (board/SessionParts.h) begins: what its line says is counted from here
 static void partOpens(uint32_t now) {
     const perf::BlockStats& a = audioEngine.stats;
@@ -224,20 +153,16 @@ static void layPartSlots() {
 
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!kBoardSessions) return;
-    uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn, &lastTour = gS->lastTour;
-    int &phase = gS->phase, &browse = gS->browse, &tour = gS->tour, &tourLen = gS->tourLen;
+    uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn;
+    int &phase = gS->phase, &browse = gS->browse, &viewsLen = gS->viewsLen;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
-    char* tourText = gS->tourText;
-    constexpr int kTourText = (int)sizeof(SessionState::tourText), kSplitText = 300;   // (room for one line)
-    // the panel map's pages (app/modes/Views.cpp), one each: each key opens its page from the last (UNDO stands where SONG was: a screen that stays)
-    static const app::Key kTour[] = {app::Key::Sub, app::Key::Flt1, app::Key::Flt2, app::Key::Mixer, app::Key::ModK, app::Key::SongK, app::Key::File, app::Key::PartK};
-    static const char* const kTourName[] = {"STEP", "SOUND_OSC1", "SOUND_FLT1", "MIXER", "FX", "SONG", "PROJECT", "BROWSE"};   // (names kept: the board logs compare by them)
-    constexpr int kTourSteps = (int)(sizeof(kTour) / sizeof(kTour[0]));
+    char* viewsText = gS->viewsText;
+    constexpr int kViewsText = (int)sizeof(SessionState::viewsText), kSplitText = 300;   // (room for one line)
     if (gRunDone) {
         if (now - lastSay >= 3000) { lastSay = now; ui->say(app::Toast::RunDone, board::sessionId()); }   // (then the card to the computer: the run sheet)
         return;
     }
-    if (board::sessionAwaitingPower() && now < 180000) {   // K2: the save is on the card; the load needs a real power cycle (3 min, then it plays anyway)
+    if (board::sessionAwaitingPower() && now < 180000) {   // the next build on the card is installed at a power cycle (3 min, then this one plays it anyway)
         if (now - lastSay >= 3000) { lastSay = now; ui->say(app::Toast::RunPowerCycle, board::sessionId()); }   // (off, count to 5, on: the run sheet)
         return;
     }
@@ -245,19 +170,15 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!gS->seen) { gS->seen = true; if (byHand) lastSay = now; }   // (what the start-up has to say is read first)
     if (now - lastSay >= 4000 && !(byHand && phase == 1)) {   // by hand: the screen is the player's once PLAY is down
         lastSay = now;
-        if (gRun->load & board::LoadTaps) ui->say(app::Toast::RunTaps, gRun->passUs ? 2 : 1);   // (a step key 20x, then 2 keys 10x: the run sheet)
-        else if (byHand) ui->say(app::ToastMsg{app::Toast::RunByHand, gRunIndex + 1, gRunCount, board::sessionId()});   // (STOP ends it)
+        if (byHand) ui->say(app::ToastMsg{app::Toast::RunByHand, gRunIndex + 1, gRunCount, board::sessionId()});   // (STOP ends it)
         else ui->say(app::ToastMsg{app::Toast::RunNamed, gRunIndex + 1, gRunCount, gRun->name});
     }
     if (phase == 0) {   // the boot has settled: play
         if (now < 5000) return;
         if (byHand && !transport.playing) return;   // K5: the run starts at the person's PLAY
         instrument.setAutoDegrade(gRun->governor != 0);
-        instrument.effects().setReverbProbe(gRun->fx == board::FxReverbShort ? 1 : 0);
-        instrument.effects().setAmpLiteProbe(gRun->fx == board::FxFullLite);
-        if (gRun->load & board::LoadShow) { if (!ui->startShow()) return; }
-        else if (!byHand) sessionKey(app::Key::Play);
-        startAt = lastBrowse = lastTurn = lastTour = now;
+        if (!byHand) sessionKey(app::Key::Play);
+        startAt = lastBrowse = lastTurn = now;
         sec0 = instrument.sectionCycles();
         gS->fx0 = instrument.effects().cycles();
         gS->in0 = board::input.stats();
@@ -267,19 +188,15 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         gLcdPassUs = gRun->passUs;
         lcd.resetSplit();
         phase = 1;
-        gS->views = ViewTour(gRun->load & board::LoadWorlds ? ViewTour::Worlds : gRun->scene == SessionScene::Engines ? ViewTour::Engines : ViewTour::Views);
+        gS->views = ViewTour(gRun->scene == SessionScene::Engines ? ViewTour::Engines : ViewTour::Views);
         if (gRun->parts != SessionParts::None) gS->parts.begin((PartTour::Kind)((int)gRun->parts - (int)SessionParts::Songs), gRun->first);
-        gS->viewFrom = gS->lastNudge = gS->lastLine = now;
+        gS->viewFrom = now;
         gS->viewOverruns = audioEngine.stats.overruns;
         gS->viewLate = audioEngine.late.count;
 #if DBOY_RECOVERY_DRILL
         if (gRun->load & board::LoadRecoveryDrill) board::recoveryDrillArm();
 #endif
         if (gRun->load & board::LoadCrashDrill) board::crashDrillArm(!board::sessionAgain());
-#if DBOY_DEBUG_HOOK
-        constexpr uint32_t kSoakRounds = 300;   // docs/BOARD_TESTING.md #70
-        if (gRun->load & board::LoadSoak) board::soakStart(kSoakRounds);
-#endif
         return;
     }
     if (phase != 1) return;
@@ -324,35 +241,18 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
             auditionStart(firstCardSample + browse++ % (samples->count - firstCardSample), false);
         }
     }
-    if (gRun->load & board::LoadFill) {   // FILL held for 2 s of every 4: each let-go is a fill's last step with every lane rolling
-        const bool want = ((now - startAt) / 2000u) % 2u == 0u;
-        if (want != (transport.fill != 0)) { if (want) ui->keyDown(app::Key::Fill); else ui->keyUp(app::Key::Fill); }
-    }
     if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::Sub); }   // screens and LEDs change (STEP, then home)
-    if ((gRun->load & board::LoadTour) && now - lastTour >= 8000 && tour < kTourSteps) {
-        if (tour > 0 && tourLen < kTourText - kSplitText) {
-            char what[24];
-            snprintf(what, sizeof(what), "tour %s", kTourName[tour - 1]);
-            tourLen += splitLine(tourText + tourLen, kTourText - tourLen, what);
-            tourLen += snprintf(tourText + tourLen, kTourText - tourLen, "\r\n");
-        }
-        lastTour = now;
-        lcd.resetSplit();
-        sessionKey(kTour[tour++]);
-    }
-    constexpr uint16_t kViewLoads = board::LoadViews | board::LoadWorlds;
-    if ((gRun->load & kViewLoads) && gS->views.step(*ui, now) && tourLen < kTourText - kSplitText) {
+    if ((gRun->load & board::LoadViews) && gS->views.step(*ui, now) && viewsLen < kViewsText - kSplitText) {
         char what[40];
         snprintf(what, sizeof(what), "view %s%s", gS->views.name(), gS->views.turning() ? " (knob)" : "");
-        tourLen += splitLine(tourText + tourLen, kTourText - tourLen, what);
-        tourLen += snprintf(tourText + tourLen, kTourText - tourLen, " ms=%lu overruns=%lu late_blocks=%lu\r\n", (unsigned long)(now - gS->viewFrom),
+        viewsLen += splitLine(viewsText + viewsLen, kViewsText - viewsLen, what);
+        viewsLen += snprintf(viewsText + viewsLen, kViewsText - viewsLen, " ms=%lu overruns=%lu late_blocks=%lu\r\n", (unsigned long)(now - gS->viewFrom),
                             (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate));
         gS->viewFrom = now;
         gS->viewOverruns = audioEngine.stats.overruns;
         gS->viewLate = audioEngine.late.count;
         lcd.resetSplit();
     }
-    if (gRun->load & board::LoadLong) longRun(now);
     bool partsDone = false;
     if (gRun->parts != SessionParts::None && gS->settled) {
         const bool over = gS->parts.step(*ui, *project, transport, now);
@@ -370,17 +270,12 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         partsDone = gS->parts.done();
         if (partsDone && gS->partMax > audioEngine.stats.max) audioEngine.stats.max = gS->partMax;   // the run's block says the run's worst
     }
-    const bool viewsDone = (gRun->load & kViewLoads) && gS->views.done();
-    bool soakDone = false;
-#if DBOY_DEBUG_HOOK
-    soakDone = (gRun->load & board::LoadSoak) && !board::soakStatus.running;
-#endif
+    const bool viewsDone = (gRun->load & board::LoadViews) && gS->views.done();
     const bool timeUp = gRun->parts == SessionParts::None && now - startAt >= (uint32_t)gRun->secs * 1000u;   // (parts end by their own clocks: K14's last ones were cut)
-    if (!timeUp && !handDone && !soakDone && !viewsDone && !partsDone) return;
+    if (!timeUp && !handDone && !viewsDone && !partsDone) return;
 
     phase = 2;
     const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
-    if ((gRun->load & board::LoadFill) && transport.fill) ui->keyUp(app::Key::Fill);
     sessionKey(app::Key::Stop);
     constexpr int kText = (int)sizeof(SessionState::report);
     char* t = gS->report;
@@ -400,19 +295,13 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%u%s", app::kPartName[p], (unsigned)project->sounds[p].engine, project->sounds[p].mute ? "m" : "");
     n += snprintf(t + n, kText - n, "\r\n");
     const board::Lcd::Split& sp = lcd.split;
-    if (!(gRun->load & (board::LoadTour | kViewLoads))) {
+    if (!(gRun->load & board::LoadViews)) {
         n += splitLine(t + n, kText - n, "lcd");
         n += snprintf(t + n, kText - n, "\r\n");
     }
-    else if (n + tourLen < (int)kText) { memcpy(t + n, tourText, (size_t)tourLen); n += tourLen; }
-    if (gRun->scene == board::SessionScene::Presets) n += snprintf(t + n, kText - n, "presets missing=%d\r\n", gPresetsMissing);
+    else if (n + viewsLen < (int)kText) { memcpy(t + n, viewsText, (size_t)viewsLen); n += viewsLen; }
     if (sp.tiles && sp.send)   // the bus's pixel rate: what one changed tile costs to send
         n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
-    n += snprintf(t + n, kText - n, "bench seg16_cycles direct=%lu indirect=%lu itcm=%lu flash=%lu\r\n", (unsigned long)gBench.direct,
-                  (unsigned long)gBench.indirect, (unsigned long)gBench.itcm, (unsigned long)gBench.flash);
-    n += snprintf(t + n, kText - n, "bench filter16_cycles");
-    for (int f = 0; f < board::kFilterForms; ++f) n += snprintf(t + n, kText - n, " %s=%u", board::kFilterFormNames[f], (unsigned)gBench.filter[f]);
-    n += snprintf(t + n, kText - n, "\r\n");
     // the effects' split over the run (units x100, as above): faders and dry sum, amps, each shared effect with its send bus, the bus comp
     const fx::FxSection::Cycles& fc = instrument.effects().cycles();
     const fx::FxSection::Cycles& f0 = gS->fx0;
@@ -465,13 +354,6 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     // C05 (#333): the sample cache in SDRAM, its size and what the scene's samples fill of it
     n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
                   (unsigned long)(board::card.cacheUsedBytes() / 1024u));
-    if (gNmpj)   // K2: the project through the card (crc: CRC-32 of the NMPJ bytes; a load's expect is the same scene built fresh)
-        n += snprintf(t + n, kText - n, "nmpj %s ok=%d slot=%d bytes=%lu crc=%08lx expect=%08lx match=%d missing=%d fell_back=%d power_on=%d cathode_reset=%d\r\n",
-                      gNmpj->did == 1 ? "save" : "load", gNmpj->ok ? 1 : 0, kK2Slot + 1, (unsigned long)gNmpj->bytes, (unsigned long)gNmpj->crc,
-                      (unsigned long)gNmpj->expect, gNmpj->did == 2 && gNmpj->crc == gNmpj->expect ? 1 : 0, gNmpj->missing, gNmpj->fellBack ? 1 : 0,
-                      board::sessionPoweredOn() ? 1 : 0, gNmpj->reset);
-    else if (gRun->load & board::LoadPowerOn)
-        n += snprintf(t + n, kText - n, "nmpj load skipped: no power cycle within 3 min (power_on=0)\r\n");
     // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
     const board::Input::Stats& is = board::input.stats();
     n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu pass_ms_max_playing=%lu pass_ms_max_stopped=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
@@ -488,29 +370,15 @@ bool sessionScene() {
     if (!kBoardSessions || !gRun || gRun->scene == SessionScene::Kept) return false;
     switch (gRun->scene) {
         case SessionScene::Stress: app::makeStressProject(*project); sessionFx(*project, gRun->fx); break;
-        case SessionScene::StressVoices: app::makeVoiceStressProject(*project); sessionFx(*project, gRun->fx); break;
         case SessionScene::Demo: app::makeDemo(*project); break;   // the demo set (D02), as boot loads it
         case SessionScene::DemoFull:   // K4: the set with every lane in, its heaviest moment
             app::makeDemo(*project);
             for (app::Sound& s : project->sounds) s.mute = 0;
             break;
-        case SessionScene::DemoV0: app::makeDemoV0(*project); break;   // DEMO V0 (the demo play-through's project)
         case SessionScene::Kept: break;   // (above)
-        case SessionScene::Presets:
-            app::makeVoiceStressProject(*project);
-            dearestPresets(*project);
-            sessionFx(*project, gRun->fx);
-            break;
         case SessionScene::Views: makeViewsScene(*project); break;
         case SessionScene::Engines: makeEnginesScene(*project); break;
-        case SessionScene::Chords: makeChordsScene(*project); break;
         case SessionScene::AtOnce: makeAtOnceScene(*project); break;
-        case SessionScene::Grains: case SessionScene::GrainsUp: makeGrainScene(*project, gRun->scene == SessionScene::GrainsUp); break;
-        case SessionScene::Worlds:
-            makeWorldsScene(*project);
-            sessionFx(*project, gRun->fx);
-            break;
-        case SessionScene::Boot: app::makeDefaultProject(*project); break;   // DEMO, on the built-in drums: the same scene on every card
     }
     return true;
 }
@@ -536,11 +404,6 @@ void sessionLoaded(const CrashRecord& crash, Card::Work work) {
 void sessionPrepare() {
     if (!kBoardSessions) return;
     if (gRun || gRunDone) gS = new SessionState;   // (done too: the end message keeps its time here)
-    if (gRun) sessionCard();
-}
-
-void sessionMeasure() {
-    if (kBoardSessions && gRun) gBench = board::runSessionBench();
 }
 
 }  // namespace board

@@ -10,7 +10,6 @@
 
 #include "app/ScreenStates.h"
 #include "app/ProjectFile.h"
-#include "engines/Grain.h"
 #include "engines/Modal.h"
 #include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
@@ -181,12 +180,6 @@ int main() {
     }
     {
         Rig r;
-        makeStressProject(*r.pj);
-        const std::map<std::string, int> model = {{"PLATE", 1}, {"PLATE, STOP AND PLAY", 1}, {"ROOM", 2}, {"CLOUD", 4}, {"PLATE SIZE", 1}, {"PLATE, ROOM, CLOUD", 4}};
-        for (const PartSeen& p : playParts(r, board::PartTour::Reverbs)) check(p.reverb == model.at(p.name), p.name + " ends on model " + std::to_string(p.reverb));
-    }
-    {
-        Rig r;
         makeDemo(*r.pj);
         for (const PartSeen& p : playParts(r, board::PartTour::Hands)) {
             const bool temp = p.name.find(" TEMP") != std::string::npos;
@@ -276,12 +269,6 @@ int main() {
     }
     {
         Rig r;
-        board::makeChordsScene(*r.pj);
-        int want = 0;
-        for (const PartSeen& p : playParts(r, board::PartTour::Chords)) { want = p.name[0] - '0'; check(p.lanesOn == want + kLanes - 6, p.name + " are on"); }
-    }
-    {
-        Rig r;
         makeStressProject(*r.pj);
         const auto said = [](const PartSeen& p, const char* what) { check(p.toast.find(what) != std::string::npos, p.name + " says " + what + ": " + p.toast); };
         for (const PartSeen& p : playParts(r, board::PartTour::Moves)) {
@@ -322,17 +309,6 @@ int main() {
         for (const Part& p : walk(r, board::ViewTour::Views)) check(p.place != Place::Home || p.name == "HOME", p.name + " opens a page on the full mix too");
         check(r.tp.playing, "and it still plays");
     }
-    for (const bool up : {false, true}) {   // K10: one GRAIN lane, struck on every step
-        Rig r;
-        board::makeGrainScene(*r.pj, up);
-        r.ui->startedOn({kDemoRow, 0});
-        r.key(Key::Play);
-        int most = 0;
-        for (int i = 0; i < 200; ++i) { r.play(8); int v = 0; for (int p = 0; p < kSounds; ++p) v += r.pj->sounds[p].mute ? 0 : 1; most = v > most ? v : most; }
-        const Sound& s = r.pj->sounds[0];
-        check(most == 1 && s.engine == core::unit::Grain && r.tp.playing, "one GRAIN lane plays alone");
-        check(s.params[engines::grain::DENSITY] == 1000 && s.params[engines::grain::TUNE] == (up ? 120 : 0), "as dense as it goes, at the pitch its name says");
-    }
     {
         Rig r;
         board::makeViewsScene(*r.pj);
@@ -345,23 +321,6 @@ int main() {
             check(parts[i].knobs.rfind(knobs[i / 2], 0) == 0, parts[i].name + " shows its knobs: " + parts[i].knobs);
         }
         check(r.pj->sounds[5].engine == core::unit::String && r.pj->sounds[6].engine == core::unit::Prism && r.pj->sounds[0].engine == core::unit::Drum, "the engines its names promise");
-    }
-    {
-        Rig r;
-        board::makeWorldsScene(*r.pj);
-        r.ui->startedOn({kDemoRow, 0});
-        r.play(8);
-        board::ViewTour t(board::ViewTour::Worlds);
-        int seen = 0;
-        for (int i = 0; i < 100000 && !t.done(); ++i) {
-            r.play(8);
-            if (!t.step(*r.ui, r.sv.now) || !t.turning()) continue;
-            const LaneHead& l = r.pj->grounds[0].lanes[9];
-            check(r.ui->place() == Place::World, std::string(t.name()) + " is on WORLD");
-            const worlds::WorldDesc* d = worlds::atPlace(++seen);   // (one that gives an order has no hits: no lane plays it)
-            check(r.pj->grounds[0].worlds[0].type == d->id && (d->ride || (l.source == SRC_WORLD && l.world == 0)), std::string(t.name()) + " is the one playing");
-        }
-        check(seen == worlds::places(), "every world");
     }
     hands();
     printf("%d checks, %d failed\n", checks, bad);

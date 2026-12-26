@@ -12,8 +12,7 @@ namespace board {
 void sessionOpen(bool cardOk);
 bool sessionScene();    // the run's project. False: no run, or one that plays the player's own song, which is loaded as at any start
 void sessionLoaded(const CrashRecord& crash, Card::Work work);   // that song: a line in NEMDIAG.TXT says what came back, and after what
-void sessionPrepare();  // its memory, and its save or load through the card
-void sessionMeasure();  // before the audio starts: nothing interrupts it
+void sessionPrepare();  // its memory
 
 void sessionService(uint32_t now, uint32_t presentMaxUs);   // main loop, once a pass
 
