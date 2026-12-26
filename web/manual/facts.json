@@ -378,6 +378,9 @@
   {"suit": "Starter", "slot": "", "bars": 0, "name": "Wrong Stop", "line": "You slept past yours. So did the driver.", "plain": "Switchyard on A never comes home. 98 BPM, E harmonic minor."}
 ],
 "errors": {
+  "SamplesIgnored": "SAMPLES ON THE CARD LEFT OUT: #",
+  "FoldersIgnored": "SAMPLE FOLDERS NOT READ: #",
+  "FoldersInMore": "SAMPLE FOLDERS SHARING MORE: #",
   "EffectsAllTaken": "ALL # EFFECTS TAKEN: @",
   "AmpsTaken": "BOTH AMPS IN USE: @",
   "ShowAgain": " AGAIN PLAYS THE DEMO",
@@ -488,6 +491,7 @@
   "card moves": 6,
   "worlds at once": 2,
   "shared effects": 2,
-  "samples": 4096
+  "samples": 4096,
+  "sample folders": 128
 }
 }

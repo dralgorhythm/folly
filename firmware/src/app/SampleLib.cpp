@@ -7,12 +7,44 @@
 
 namespace app {
 
+static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+
 int SampleLib::addCategory(const char* name) {
+    constexpr int kLen = sizeof(cats[0]) - 1, kHead = 6;
+    const auto taken = [&](const char* n) { for (int i = 0; i < catCount; ++i) if (!strcmp(cats[i], n)) return true; return false; };
     if (catCount == 0) { strcpy(cats[0], "ALL"); catCount = 1; }
-    for (int i = 1; i < catCount; ++i) if (strcmp(cats[i], name) == 0) return i;
-    if (strcmp(name, "REC") != 0 && catCount >= kMaxSampleCats - 1) return kMaxSampleCats - 2;   // the last place is kept for the takes
-    strncpy(cats[catCount], name, sizeof(cats[0]) - 1);
-    cats[catCount][sizeof(cats[0]) - 1] = 0;
+    char cut[kLen + 1] = "";
+    uint32_t whole = 2166136261u;   // FNV-1a
+    int n = 0;
+    for (; name[n]; ++n) {
+        const char c = upc(name[n]);
+        whole = (whole ^ (uint8_t)c) * 16777619u;
+        if (n < kLen) cut[n] = c;
+    }
+    for (int i = 1; i < catCount; ++i) if (whole_[i] == whole) return i;
+    if (strcmp(cut, "REC") != 0 && catCount >= kMaxSampleCats - 1) {   // the last place is kept for the takes
+        int more = kMaxSampleCats - 2;
+        if (!strcmp(cats[more], "REC")) --more;
+        if (!inMore_++) { strcpy(cats[more], "MORE"); inMore_ = 2; }   // (the folder that had the place shares it)
+        return more;
+    }
+    if (n > kLen && taken(cut)) {   // DRUM M~909
+        const char* end = name + n - (kLen - kHead - 1);
+        while (*end == ' ') ++end;
+        char* p = cut + kHead;
+        for (*p++ = '~'; *end; ++end) *p++ = upc(*end);
+        *p = 0;
+    }
+    for (int k = 2; k < 100 && taken(cut); ++k) {   // DRUM MAC~2
+        char* p = cut;
+        while (p - cut < kLen - 3 && name[p - cut]) { *p = upc(name[p - cut]); ++p; }
+        *p++ = '~';
+        if (k > 9) *p++ = (char)('0' + k / 10);
+        *p++ = (char)('0' + k % 10);
+        *p = 0;
+    }
+    whole_[catCount] = whole;
+    strcpy(cats[catCount], cut);
     return catCount++;
 }
 
@@ -224,7 +256,6 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
 
 // ---- tags (C11)
 
-static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 
 static bool sameWord(const char* a, size_t na, const char* b) {   // a[0..na) is b, capitals not counted
     size_t i = 0;

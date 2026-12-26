@@ -151,9 +151,7 @@ struct WebSamples {
         const int was = to.count;
         for (uint32_t folders = num(2); ok && folders > 0; --folders) {
             const std::string folder = str();
-            std::string name = folder.substr(0, sizeof(to.cats[0]) - 1);
-            for (char& c : name) if (c >= 'a' && c <= 'z') c = (char)(c - 32);
-            const int cat = to.addCategory(name.c_str()), from = to.count;
+            const int cat = to.addCategory(folder.c_str()), from = to.count;
             for (uint32_t files = num(2); ok && files > 0; --files) {
                 const std::string file = str();
                 const uint32_t frames = num(4), rate = num(4);

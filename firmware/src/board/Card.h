@@ -51,6 +51,7 @@ class Card {
     // At every start, card or none: it is also what tells the built-in samples from the card's.
     int indexSamples(app::SampleLib& lib);
     int samplesIgnored() const { return samplesIgnored_; }   // files the last indexSamples had no place for
+    int foldersIgnored() const { return foldersIgnored_; }   // ... and folders it could not read
     // Sample `i`'s audio into the cache, all of it now (a long one is seconds): for a load, a render, never while someone plays.
     Load ensureLoaded(app::SampleLib& lib, int i);
     // The same a few ms at a time: More until it is whole. The panel is polled by the loop that reads, so this is how a sample is read while
@@ -249,7 +250,7 @@ class Card {
     size_t pathsCap_ = 0, pathsUsed_ = 0, shippedPaths_ = 0;   // paths_ up to shippedPaths_: samples in /FOLLY/SAMPLES, the rest in /Sample
     bool isShipped(const char* path) const { return path >= paths_ && path < paths_ + shippedPaths_; }
     int firstCardSample_ = 0;
-    int samplesIgnored_ = 0;
+    int samplesIgnored_ = 0, foldersIgnored_ = 0;
 };
 
 extern Card card;

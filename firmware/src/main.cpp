@@ -419,7 +419,10 @@ int main() {
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
-    if (board::card.samplesIgnored() > 0) ui->say(app::Toast::SamplesIgnored, board::card.samplesIgnored());
+    // what of the player's own samples is not in the list, or not in a folder of its own: each once, after the rest
+    for (const app::ToastMsg& m : {app::ToastMsg{app::Toast::SamplesIgnored, board::card.samplesIgnored()}, {app::Toast::FoldersIgnored, board::card.foldersIgnored()},
+                                   {app::Toast::FoldersInMore, samples->foldersInMore()}})
+        if (m.a > 0) ui->toasts().then(m, true);
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)
