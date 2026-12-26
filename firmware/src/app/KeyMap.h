@@ -181,6 +181,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Mixer, How::Hold, Where::Any, kBorrow, true},
     {Key::Osc1, How::Hold, Where::Any, kBorrow, true},
     {Key::Osc2, How::Hold, Where::Any, kBorrow, true},
+    {Key::Osc2, How::Shift, Where::Any, "KEYS: on the pages of one lane (SOURCE, EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. From any other page it opens SOURCE. Again, or L: the lane keys are the lanes", true, "KEYS"},
     {Key::Sub, How::Hold, Where::Any, kBorrow, true},
     {Key::Sub, How::Tap, Where::Step, "from STEPS to NOTES, and back", true, "STEPS/NOTES"},
     {Key::Sub, How::Shift, Where::Step, "back to the music: the page goes with the song again", true, "FOLLOW"},

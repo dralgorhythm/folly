@@ -68,6 +68,7 @@ void Ui::homeKeyUp() {
     const int rolled = holds_.rolled;
     holds_.rolled = -1;
     dirty();
+    if (!holds_.typed) keysEnd();   // (L was for HOME, not for a Ground)
     if (rolled >= 0) { layerDown(rolled); return; }   // L was a tap, and the next key came early: HOME, and that lane
     if (holds_.homeWaits && !holds_.typed && onSong()) pressKey(Key::Lane);
 }
@@ -182,7 +183,7 @@ void Ui::goTo(const Spot& s) {
 // the page under it. PROJECTS and SOUNDS are not lent: a song or a sound loaded there belongs to no page that was before.
 bool Ui::borrowKeyDown(Key k) {
     const ViewRow* v = viewOfKey(k);
-    if (!v || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Source && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
+    if (!v || (v->place == Place::Source && ps.shift) || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Source && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
     const Spot under = spot(), back = holds_.back;
     const int was = spotShown();
     pressKey(k);

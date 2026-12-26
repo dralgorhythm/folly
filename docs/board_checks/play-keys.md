@@ -1,0 +1,9 @@
+# KEYS: the lane keys play the lane picked (#1929)
+
+**Waits for:** #1206
+
+**So far:** on the host every key sounds the right note on FREE, KEY and CHORD lanes for as long as it is held, and what REC keeps plays back as it was heard (ctest `play_keys`). Whether a hand can do it is a guess from the panel's measures: nobody has played it on a board.
+
+**Check:** on HOME pick a lead, hold nine dots and press the tuning fork. Play keys 1 to 8 with one hand and turn CUTOFF with the other. Then hold nine dots with the right thumb and play keys 6 to 10 with the same hand. Then play over the running song.
+
+**Pass:** the notes start with the finger and end with it, the semitones can be reached with one hand without looking, and stepping an octave with 9 or 10 never comes by accident. If the thumb can't stay on nine dots, the semitone needs another key.

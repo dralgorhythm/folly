@@ -20,12 +20,15 @@
     X(WithTheMusic, "WITH THE MUSIC")                       \
     X(AlreadyFollows, "ALREADY WITH THE MUSIC")             \
     X(PressPlayFirst, "PRESS PLAY FIRST")                   \
+    X(KeysOn, "KEYS PLAY LANE #")                           \
+    X(KeysOff, "KEYS OFF")                                  \
     X(LaneStart, "START OF THE LANE")                       \
     X(LaneEnd, "END OF THE LANE")                           \
     X(LaneEndsAt, "LANE ENDS AT #")                         \
     X(NoHigher, "NO HIGHER THAN THIS")                      \
     X(NoLower, "NO LOWER THAN THIS")
 #define FOLLY_HOUSE_ERRORS(X) \
+    X(NoteNotKept, "HEARD, NOT WRITTEN: THIS LANE CAN'T HOLD IT") \
     X(BarsChordSets, "THE BAR'S CHORD SETS THIS") \
     X(DotKeeps, "@ PLAYS THIS LANE: " GLYPH_KEEP " KEEPS IT AS STEPS") \
     X(EightAreSteps, "KEYS 1 TO 8 ARE STEPS, ARROWS GO ON") \
