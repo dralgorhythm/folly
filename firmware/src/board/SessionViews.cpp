@@ -11,7 +11,7 @@ namespace {
 // faces, rows: RIGHT and DOWN that often; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back
 struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false; };   // whole: nine dots with the key, everything's half
 constexpr View kViews[] = {
-    {"HOME", 0, app::Key::Lane, 0, 0, false, 7, 50, 40},
+    {"HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
     {"PRISM FILTER", 6, app::Key::Flt2, 0, 0, false, 0, 50, 40},
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 0, 50, 40},
     {"STRING BODY", 5, app::Key::Flt2, 0, 0, false, 0, 50, 40},
@@ -44,7 +44,7 @@ constexpr View kEngines[] = {
     {"NOTES", 6, app::Key::Osc2, 0, 0, false, 2, 100, 8},
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 6, 50, 40},
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
-    {"DECK HAND", 6, app::Key::Glob, 0, 0, false, 0, 200, 4},
+    {"DECK HAND", 6, app::Key::Glob, 0, 0, false, 4, 200, 4},
     {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones (K11)
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},

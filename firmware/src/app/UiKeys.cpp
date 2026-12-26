@@ -37,6 +37,11 @@ void Ui::knobKeyDown() {
 // a tap by accident must not turn the whole mix.
 void Ui::knobKeyUp() {
     if (!ps.knobKey) return;
+    if (turnEnc_ >= 0 && !levelAbove() && clock_.nowMs() - turnAt_ < feel::kSpentMs) {   // what is left of the turn was not meant for the knob it stood in for
+        Bind all[8];   // count-ok: the eight knobs
+        bindings(all);
+        if (standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
+    }
     ps.knobKey = false;
     if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
@@ -85,6 +90,11 @@ void Ui::groundKey(int i) {
     else selectPattern(i);
 }
 
+// The two knobs that are there only while the knob key is held: SWING in TEMPO's place on HOME, ROTATE in FILL's on STEPS. One click, one step.
+bool Ui::standsIn(const Bind& b) const {
+    return ps.knobKey && ((ps.mode == Mode::Play && b.id == B::Table && b.bd == BD::Swing) || (ps.mode == Mode::Step && b.id == SourceMode::Rotate));
+}
+
 // How many values a knob has: 0, one a click whatever the hand does; kGlide, it has no stops
 float Ui::valuesOf(int enc) const {
     if (modDown_ && !temp_.byHand()) return feel::kMover;
@@ -92,11 +102,10 @@ float Ui::valuesOf(int enc) const {
     bindings(all);
     const Bind& b = all[enc];
     const auto is = [&](Mode m, int id) { return ps.mode == m && b.id == id; };
-    if (ps.knobKey && (b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick))) return 0.0f;   // (the next folder, the next shelf, a phrase now)
+    if (ps.knobKey && (b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick) || standsIn(b))) return 0.0f;   // (the next folder, the next shelf, a phrase now)
     if (is(Mode::Browse, BrowseMode::Bright) || is(Mode::Browse, BrowseMode::Length)) return 0.0f;   // (the next sound that way)
     // knobs that go round, or that do not say how many they have
     if (is(Mode::Step, SourceMode::EuRotate)) return (float)lane().len;
-    if (is(Mode::Step, SourceMode::Rotate)) return (float)cap::kPhraseSteps;
     if (is(Mode::Step, SourceMode::Pick) || is(Mode::World, WorldMode::Seed)) return feel::kGlide;
     if (is(Mode::ProjectM, ProjectMode::NameChar) || is(Mode::Save, SaveMode::SvChar) || (is(Mode::Browse, BrowseMode::BrowseLane) && browseMode_.naming())) return feel::kLetters;
     float stop = 0.0f;

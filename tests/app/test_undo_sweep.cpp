@@ -406,7 +406,7 @@ void landsInATurn() {
         const std::string said = r.ui->toast() ? r.ui->toast() : "";
         const bool back = r.pj->sounds[6].mute == mute, named = said.find("LANE 7") != std::string::npos;
         ok(back == named, "a mute that lands in a turn: UNDO " + std::string(back ? "took it back" : "left it") + " and said " + said);
-        both += back && said.find("FILTER") != std::string::npos;
+        both += back && said.find("LEVEL") != std::string::npos;
     }
     ok(both, "one UNDO took back a knob and a mute together, and named both");
 }
