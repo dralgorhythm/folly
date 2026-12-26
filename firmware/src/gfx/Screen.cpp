@@ -47,18 +47,18 @@ static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
 // the place to hand a lane over and never said it was SOURCE's.
 static void drawWorldLanes(Canvas& cv, const Ui& ui) {
     const int slot = ui.worldPage().slot();
-    if (emptySlot(ui)) { page::whose(cv, ui); return; }
+    if (emptySlot(ui)) return;
     const Ground& g = ui.pattern();
     const auto plays = [&](int i) { return g.lanes[i].source == SRC_WORLD && g.lanes[i].world == slot; };
     int n = 0;
     for (int i = 0; i < kLanes; ++i) n += plays(i);
     Text more;
-    more.add(n == 0 ? GLYPH_DOT "NO LANE YET" : n == 1 ? GLYPH_DOT "LANE" : GLYPH_DOT "LANES");   // (short: the scene moves under every tile of it)
+    more.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");   // (short: the scene moves under every tile of it)
     for (int i = 0; i < kLanes; ++i)
         if (plays(i)) more.ch(' ').num(i + 1);
     const bool mine = plays(ui.sel());
-    if (ui.worldPage().choosing()) { page::whose(cv, ui); return; }   // (the chooser says who would play the World it is on, not this one's lanes)
-    page::whose(cv, ui, more.c_str());
+    if (ui.worldPage().choosing()) return;   // (the chooser says who would play the World it is on, not this one's lanes)
+    page::note(cv, more.c_str());
     if (mine) return;
     Text key;
     key.add(GLYPH_FORK " LETS IT PLAY LANE ").num(ui.sel() + 1);
@@ -271,11 +271,17 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
 // The pill, on every page (design 5's permanent line): the page's name (a lock open: where it is), the key's printed cap when the page isn't
 // named for it (C1: EXCITE · FLT 1), the faces as dots (the arrows move them: design 11.2), then the ten lanes as marks with the selected one lit
 // (shape = source, lit = sounding, hollow = muted or left out by a solo). REC writing the lane keys' steps (L9) says REC in place of the name. Returns its ends.
+// What the place seat says, the first row that holds (hints-and-state; one table, so a page never argues with the footer):
+//   1 REC armed or waiting for PLAY          4 KNOBS, GROUNDS: what a held key makes of the knobs or keys
+//   2 a held key's job for the ten lane keys 5 LOCK: the step whose knobs these are
+//   3 HAND, CHORDS, MOD: a held layer        6 the place: whose · the key's page · its face (· what the keys are, when not lanes)
+// then what is on beside it: SONG n/m, KEYS, LIT, SOLO.
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
-    Str<32> name, cap;
+    Str<32> name, cap, sound, faceName;   // (the place's sentence: `name` is whose it is, `sound` the lane's sound, `cap` the page, `faceName` its face)
     Str<48> keys;
+    bool placed = false;
     uint32_t nameC = acc;
     if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
     else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
@@ -289,13 +295,28 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
     else if (pl != Place::Count) {
-        const ViewRow& row = viewOf(ui.keyPlace());
-        if (ui.wholeMix()) { nameC = MixPages::kEverything; if (row.place != Place::Mix) name.add("MIX " GLYPH_DOT " "); }   // everything's half of that key's place
-        name.add(pl == Place::Deck ? faceOf(pl, 0, ui.face()).name : row.name);
-        if (const app::keymap::Cap* c = app::keymap::capRow(row.key)) {   // (two keys print the same: which one)
-            cap.add(GLYPH_DOT);
-            if (c->at) cap.add(c->at).ch(' ');
-            cap.add(c->print);
+        // The place, one sentence on every page (hints-and-state): whose it is, the key's page, its face. A lane's page leads with the lane and its sound,
+        // the mix's half of a key with ALL in gold, HOME, WORLD and HARMONY with the Ground, the rest with SONG. `cap` holds the page and the face.
+        const Place kp = ui.keyPlace();
+        const ViewRow& row = viewOf(kp);
+        const bool whole = ui.wholeMix();
+        const bool lanes = kp == Place::Source || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
+        if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
+        else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
+        else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
+        else { name.add("SONG"); nameC = kCapInk; }
+        placed = true;
+        cap.add(GLYPH_DOT).add(ui.onChords() ? "HARMONY" : row.name);
+        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        const size_t keyLen = strlen(row.name);
+        if (strcmp(face, row.name)) faceName.add(GLYPH_DOT).add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face);   // (WORLD · A, not WORLD · WORLD A)
+        if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
+            const Project& pj = ui.project();
+            Text sn;
+            if (samplerOf(pj, ui.sel())) page::sampleName(sn, ui, ui.sel());
+            else sn.add(app::soundName(pj.sounds[ui.sel()].engine, pj.sounds[ui.sel()].preset, pj.sounds[ui.sel()].role));
+            page::upper(sn);
+            if (sn.n) sound.ch(' ').add(sn.c_str());
         }
         // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps
         if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
@@ -317,9 +338,20 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02);
     const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
-    int capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
-    const int restW = kPad + nameW + keysW + faces * kDot + (faces ? 6 : 0) + 8;
-    if (restW + capW > kHeadW) { cap.clear(); capW = 0; }   // the seat is full: which key it was is the first word to go
+    // the seat is full: the lane's sound is the first word to go, then the face's name (its dots still say which)
+    const int restW = kPad + keysW + faces * kDot + (faces ? 6 : 0) + 8 + Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02);
+    const int soundW = Canvas::measure(F::kDisplay600_16, sound.c_str(), kLs02), faceW = Canvas::measure(F::kDisplay600_16, faceName.c_str(), kLs02);
+    if (restW + nameW + soundW + faceW <= kHeadW) { name.add(sound.c_str()); cap.add(faceName.c_str()); }
+    else if (restW + nameW + faceW <= kHeadW) cap.add(faceName.c_str());
+    else if (restW + nameW + soundW <= kHeadW) name.add(sound.c_str());
+    else if (placed && restW + nameW > kHeadW) {   // (still full: the page and what the keys are stay, whose it is goes)
+        Str<32> page;
+        page.add(cap.c_str() + sizeof(GLYPH_DOT) - 1);
+        name.clear();
+        cap.clear();
+        cap.add(page.c_str());
+    }
+    const int nameW2 = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
     int marks = kLanes;
     // Seats (hints-and-state): the pill starts and ends at one x on every page, and the lanes stand at one x in it. The head is the place's
     // seat: its words are cut to it, never the other way round.
@@ -337,8 +369,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     int x = x0 + kPad;
     const int dots0 = x0 + kHeadW - 8 - faces * kDot, textEnd = dots0 - (faces ? 6 : 0);   // the faces' dots close the seat, at one x for a page's count
     cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02, textEnd - x);
-    x += nameW;
-    if (cap.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), kCapMute, Align::Left, kLs02, textEnd - x); x += capW; }
+    x += nameW2;
+    if (cap.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), placed ? kCapInk : kCapMute, Align::Left, kLs02, textEnd - x); x += capW; }
     if (keys.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), ui.taking() ? kWarn : kCapInk, Align::Left, kLs02, textEnd - x); x += keysW; }
     for (int k = 0; k < faces; ++k) {
         const int cx = dots0 + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
@@ -573,7 +605,6 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     cv.popClip();
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
     if (ui.mode() == Mode::World) drawWorldLanes(cv, ui);
-    else if (ui.mode() != Mode::Sound) page::whose(cv, ui);   // (EXCITE, BODY and COLOUR add to it: gfx/pages/Sound.cpp)
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);
