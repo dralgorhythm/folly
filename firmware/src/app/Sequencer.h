@@ -610,7 +610,7 @@ class Sequencer {
     uint16_t turns_ = 0;          // the lanes that change there
     uint16_t inWorlds_ = 0;       // seats_.on, a bit a lane: what a step asks
     uint8_t seatGround_ = 0xff;   // the Ground they are of (another: as it says)
-    uint16_t followersAt_[2][kLanes] = {};   // followers_, before the bar line that is settled and from it on: a hit read ahead goes to those who follow on its own tick
+    uint16_t followersAt_[2][kLanes] = {};   // count-ok: before and after. followers_, before the bar line that is settled and from it on: a hit read ahead goes to those who follow on its own tick
     void seat(uint32_t g, int ps);
     void seatLine(uint32_t g, int in);
     void seatNow(uint32_t lanes);
