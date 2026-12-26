@@ -106,6 +106,15 @@ static Swap swapOf(const UiFrameState& f, const engines::PageDef& pg, UnitId eng
     const int k = pg.knob[f.swap];
     return k < nd && f.lateValue >= defs[k].lo && f.lateValue <= defs[k].hi ? Swap{pg.knob[f.swap], f.lateValue, f.swapMs} : Swap{};
 }
+// The knob being turned waits for something (EngineDesc::needs): the page says for what, over its picture.
+static const char* waitsFor(UnitId engine, const engines::PageDef& pg, const int16_t* v, int turning) {
+    const engines::EngineDesc* const d = engines::find(engine);
+    const uint8_t p = turning >= 0 && turning < cap::kPageKnobs ? pg.knob[turning] : engines::kNoParam;
+    return d && d->needs && p < d->nParams ? d->needs(v, p) : nullptr;
+}
+static void drawNeeds(Canvas& cv, const char* what, uint32_t acc) {
+    if (what) cv.text(F::kDisplay600_16, kWidth - 24, 95, Text().add("NEEDS ").add(what).c_str(), acc, Align::Right);
+}
 static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Project& pj = ui.project();
     const Sound so = pj.sounds[ui.part()];
@@ -123,9 +132,11 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         const int cutoff = v[engines::prism::CUTOFF];
         if (scene && pos < 0) ui.heardNow(v, engines::prism::kParams);
         inRange(so.engine, v, engines::prism::kParams);
-        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, f.banks, f.plays, f.sounding, f.hitAgeMs, f.active, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg, so.engine)});
+        drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, f.banks, f.plays, f.sounding, f.hitAgeMs, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg, so.engine)});
+        drawNeeds(cv, waitsFor(so.engine, pg, v, f.active), scene ? kPartHex[ui.part()] : acc);
         return;
     }
+    const char* waits = nullptr;
     if (page >= kFaceEngine) {
         int nd = 0, np = 0;
         const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
@@ -135,15 +146,20 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
             inRange(so.engine, v, nd);
+            waits = waitsFor(so.engine, pages[enginePageOf(page)], v, f.active);
             const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast), swapOf(f, pages[enginePageOf(page)], so.engine)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
                 inRange(so.engine, v, nd);
                 for (int i = 0; i < nd; ++i) v[i] = (int16_t)travelSeen(defs[i], v[i]);   // (a scene shows the turn; a wave face plays the values)
                 scene(cv, in, kPartHex[ui.part()]);
+                drawNeeds(cv, waits, kPartHex[ui.part()]);
                 return;
             }
-            if (drawHitFace(cv, pages[enginePageOf(page)], in)) return;
+            if (drawHitFace(cv, pages[enginePageOf(page)], in)) {
+                drawNeeds(cv, waits, acc);
+                return;
+            }
         }
     }
     constexpr int kGridRows = 6;   // the faint rules behind the picture, as drawSound's
@@ -173,6 +189,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
             const int cw = W / 8, h = scenes::nearest((float)(H - 120) * at);
             cv.fill(i * cw + 14, T + H - 40 - h, cw - 28, h > 2 ? h : 2, acc);
         }
+        drawNeeds(cv, waits, acc);
         const char* name = so.engine == core::unit::Cathode ? "CATHODE" : engines::find(so.engine) ? engines::find(so.engine)->name : "NO ENGINE";
         t.add(name);
     }

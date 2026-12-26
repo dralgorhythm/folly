@@ -1836,7 +1836,7 @@ const EngineDesc kDesc = {
      {"MORPH", kSmooth | kPerHit | kPerBar, {MORPH, kNoParam}, ListenLaw::Add, 1000},
      {"CUTOFF", kSmooth | kPerHit | kPerBar, {CUTOFF, kNoParam}, ListenLaw::Add, 502},
      {"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 3}},
-    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), needs, nameNow,
 };
 
 }  // namespace prism

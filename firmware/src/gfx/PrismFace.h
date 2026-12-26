@@ -20,7 +20,6 @@ struct PrismFaceIn {
     bool playing;
     bool sounding;         // ... and a note of the lane sounds now: what lasts as long as the note does goes by this, not by its age
     uint32_t ageMs;                   // since the lane last played a note; read only while playing
-    int turning;                      // the knob being turned, or -1: when it waits for something, the page says what
     uint32_t acc;
     uint32_t turnMs;       // since a knob last turned
     TurnWay turnWay;       // ... and which way

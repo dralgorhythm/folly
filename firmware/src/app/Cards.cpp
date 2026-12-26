@@ -176,6 +176,7 @@ bool CardTable::plays(const Project& pj, const CardCtx& c, int l) {
     return pj.sounds[l].engine != core::kNoUnit && !muted;
 }
 
+// (A lane on its way in or out of a World is taken for what was asked: the card stays for bars, the way there takes one at most.)
 bool CardTable::fits(CardDo w, const LaneHead& h) {
     if (w == CardDo::NextPhrase) return heardFrom(h) == SRC_PHRASE;
     if (fitsAnyLane(w)) return true;

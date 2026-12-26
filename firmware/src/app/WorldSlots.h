@@ -46,6 +46,7 @@ class WorldSlots {
     uint32_t heardLate() const { return heardLate_; }
     // The first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
     uint32_t firstStep() const { return tp_.worldSoon ? 0 : worldStep_; }
+    int settles() const { return settles_; }   // how many steps before a bar line the first of its hits may be placed, one at least
     void newAnchor() { ++clockGen_; }   // the tick clock took a new anchor: every cached due time is stale
 
     void start(core::Tick at);   // PLAY: every slot from the playing Ground's setup, on the step at `at`
@@ -154,6 +155,7 @@ class WorldSlots {
     HeardHit heard_[kHeard] = {};
     uint8_t heardAt_ = 0;
     uint32_t heardLate_ = 0;
+    int settles_ = 1;
     uint32_t worldStep_ = 0;      // firstStep()
     uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
     static_assert(cap::kWorldSlots * 2 <= 8, "HeardHit::taken holds the home copies' bits too");
