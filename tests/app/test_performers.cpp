@@ -280,6 +280,32 @@ void cardsKeepTheLaneLength() {
     }
 }
 
+// The same on a phrase lane that knows no length of its own, as every Starter's: the card's 7 steps leave with the card.
+void lengthCardOnAStarter() {
+    uint16_t seven = 0;
+    for (const CardDef& d : kDeck) for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Length) seven = d.id;
+    for (int turned = 0; turned < 2; ++turned) {
+        Rig r;
+        dealStarter(*r.pj, cardId("S01"), 0, true);
+        Ground& g = r.pj->grounds[0];
+        int l = 0;
+        while (l < cap::kLanes && (g.lanes[l].source != SRC_PHRASE || g.lanes[l].lenAway)) ++l;
+        ok(l < cap::kLanes, "a Starter's phrase lane");
+        LaneHead& h = g.lanes[l];
+        const LaneHead was = h;
+        r.ui->layerDown(l); r.ui->layerUp(l);
+        r.pj->hand[0] = seven;
+        for (int time = 0; time < 2; ++time) {
+            hand(r, 0);
+            ok(h.len == 7, "the card lies: 7 long");
+            if (turned) lanePlays(h, SRC_STEPS);
+            hand(r, 0);
+            ok(turned ? h.source == SRC_STEPS && h.len == was.len : !memcmp(&h, &was, sizeof h), "lifted, the length from before it: " + std::to_string(h.len));
+            h = was;
+        }
+    }
+}
+
 // The demo at each ENERGY: at BREAK the floor and the stab step out but for the kick on the Ground's one, GROUND brings them, and a few hits
 // wait for LIFT and a few for PEAK.
 void demoBreaks() {
@@ -1030,6 +1056,7 @@ int main() {
     pageTurns();
     anotherDrummer();
     cardsKeepTheLaneLength();
+    lengthCardOnAStarter();
     demoBreaks();
     laneAlone();
     undoOfOldThings();

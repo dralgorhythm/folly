@@ -2067,7 +2067,7 @@ static void testLeft() {
     const auto takes = [&](int slot, int m) { project(m); board::card.beginLeft(slot, *pj, *lib, true); project(50); rest(); return board::card.leftEnds(false); };
     CHECK(takes(1, 20) == Left::Kept && loaded(1) == 20 && left(1) == -1);
     CHECK(takes(1, 21) == Left::Failed && loaded(1) == 20);
-    CHECK(worst < 25);   // (19, and 24 for a song whose tag lies across a sector line, 11 lengths in 512: both files of the slot are read once more for it)
+    CHECK(worst < 25);   // (19, and up to 24 where a song's tag or its mark lies across a sector line, 32 file lengths in 512: both files of the slot are read again for it)
     project(20);
     CHECK(board::card.slotHas(1, *pj, *lib) && !board::card.slotHas(0, *pj, *lib) && !board::card.slotHas(2, *pj, *lib));
     CHECK(leaves(1, 22) == Left::Kept && left(1) == 22 && loaded(1) == 20);
