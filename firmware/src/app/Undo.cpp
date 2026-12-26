@@ -186,7 +186,7 @@ void Undo::look(size_t budget) {
 
 void Undo::lookAt(size_t budget) {
     songKit();
-    if (!own_ && tp_.landed != seenLanded_) { at_ = kDone; return; }   // a landing is a gesture (land): a look that follows from the last one is over when it comes, or the two would go back as one (#2021)
+    if (!own_ && tp_.landed != seenLanded_) { at_ = kDone; return; }   // a landing is a gesture (land): a look that follows from the last one is over when it comes, or the two would go back as one (#2021). What a look cut short had not told yet goes back with the landing
     if (at_ != 0 && stamp() != seenAt_) at_ = 0;   // the interrupt wrote since the last part: from the start, all one gesture
     if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
         if (landsBare_) tag_.kit = kNoKit;   // (as in land)
@@ -218,8 +218,6 @@ void Undo::lookAt(size_t budget) {
         at_ = 0;
     }
     if (at_ == kDone && own_ && tag_.kind == Kind::Song && tp_.songKit.on) {   // the load is all told, on the player's own sounds: what a card of the song's row does to the kit's follows from it, and is not the load's
-        tag_.kit = 0;
-        if (j_.open()) j_.undoTag().kit = 0;
         ends();
         own_ = onKit_ = kitIn_ = false;
     }
@@ -279,20 +277,24 @@ DBOY_COLD void Undo::cardsOnOwn() {
 DBOY_COLD void Undo::songOnOwn() {
     const AudioHold hold(engine_);
     const bool on = onKit_;
+    tag_.kit = 0;   // (also if the kit has gone again: STOP before the look was done)
+    if (j_.open()) j_.undoTag().kit = 0;
     tp_.cards.unbase(pj_);
     if (on) {
         takeKitPart(pj_, *aside_);
         putKitHome(pj_, *tp_.songKit.home);
     }
-    if (kitIn_) kitBytes([this](size_t from, size_t to) { j_.absorb(from, to); });   // (what the load changed of them is in already: only what the cards add since is new)
+    if (kitIn_) leftAsOwn(pj_);   // (looked at once already, and the journal has the kit's since: what is new is what the cards have done from there)
     tp_.cards.rebase(pj_);
     kitBytes([this](size_t from, size_t to) { j_.take(from, to, tag_); });
+    cardTable([this](size_t from, size_t to) { j_.take(from, to, tag_); });   // (the cards that added it: one is never told without the other)
     if (on) {
         tp_.cards.unbase(pj_);
         putKitHome(pj_, *aside_);
         tp_.cards.rebase(pj_);
         absorbKit();
     }
+    absorbCards();
     kitIn_ = on;
     seenMoved_ = tp_.cards.moved;   // (the cards moved with the sounds: no reason to look again)
     seenAt_ = seenLanded_ * 256u + seenMoved_;
