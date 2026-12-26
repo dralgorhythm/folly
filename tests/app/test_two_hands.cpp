@@ -117,12 +117,12 @@ void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is 
     lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "a lane key writes its chord and picks no lane");
     r.key(Key::SongK); ok(slots() == was, "... and UNDO takes it back");
 }
-void handKnobs() {   // HAND has HOME's SWING, ENERGY and MAIN; a card that moved ENERGY takes only its own part back
+void handKnobs() {   // HAND has HOME's ENERGY and MAIN in their places; a card that moved ENERGY takes only its own part back
     Rig r; start(r);
     std::string home, hand;
-    for (int k = 1; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row but its first
+    for (int k = 2; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row's right half
     r.key(Key::Glob);
-    for (int k = 1; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row but its first
+    for (int k = 2; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row's right half
     ok(home == hand, "HAND's top knobs are HOME's");
     const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
 }

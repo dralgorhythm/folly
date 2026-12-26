@@ -183,10 +183,14 @@ void testOneAClick() {
 // Another World, or the same one on another Ground, is weighed against its own hits
 void testRingStartsAfresh() {
     app::ThinRing r;
-    for (int i = 0; i < 16; ++i) r.rests(kLane, 75, 112, (uint32_t)i, 1, true);
+    for (int i = 0; i < 16; ++i) r.heard(kLane, 112, (uint32_t)i, 1);
     int soft = 0;
-    for (int i = 0; i < 16; ++i) soft += !r.rests(kLane, 75, 64, (uint32_t)i, 2, true);
+    for (int i = 0; i < 16; ++i) { r.heard(kLane, 64, (uint32_t)i, 2); soft += !r.rests(kLane, 75, 64, (uint32_t)i); }
     CHECK(soft > 0, "a soft line after a loud one is not silent");
+    for (int i = 0; i < 100; ++i) r.heard(kLane, 64, (uint32_t)i % 64, 2);   // (round and round)
+    soft = 0;
+    for (int i = 0; i < 16; ++i) { r.heard(kLane, 64, (uint32_t)(100 + i) % 64, 2); soft += !r.rests(kLane, 75, 64, (uint32_t)(100 + i) % 64); }
+    CHECK(soft == 4, "a quarter of a bar of equal hits is left: %d", soft);
 }
 
 void testWorldAndPhrase() {

@@ -55,17 +55,14 @@ DBOY_COLD const ThinCut& ThinCuts::of(const Ground& g, int ground, int lane, con
     return cut_[lane];
 }
 
-DBOY_COLD bool ThinRing::rests(int lane, int share, int vel, uint32_t place, uint32_t who, bool keep) {
-    if (who_[lane] != who) {
-        who_[lane] = who;
-        at_[lane] = 0;
-        for (uint16_t& s : score_[lane]) s = 0;
+DBOY_COLD bool ThinRing::rests(int lane, int share, int vel, uint32_t place) const {
+    const int mine = thinScore(vel, place), n = std::min((int)n_[lane], kKept);
+    int less = 0, most = 0;
+    for (int i = 0; i < n; ++i) {
+        const int s = thinScore(hit_[lane][i] >> 6, hit_[lane][i] & 63u);   // count-ok: heard()'s two parts
+        less += s < mine;
+        most = std::max(most, s);
     }
-    const int mine = thinScore(vel, place);
-    if (keep) score_[lane][at_[lane]++ % kKept] = (uint16_t)mine;
-    if (!share) return false;
-    int n = 0, less = 0, most = 0;
-    for (const uint16_t s : score_[lane]) if (s) { ++n; less += s < mine; most = s > most ? s : most; }
     return mine < most && less < thinHeld(share, n);
 }
 

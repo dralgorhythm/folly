@@ -49,18 +49,24 @@ class ThinCuts {
     uint32_t key_[cap::kLanes] = {};   // 0: to be worked out
 };
 
-// The last hits of every lane a World plays
+// The last hits of every lane a World plays. They are kept with THIN off too, so its first click has something to weigh: a few instructions a hit
 class ThinRing {
    public:
-    // `who`: what plays the lane; another one starts afresh. The hit is one of them from now on, whether it rests or not (one nobody may hear is not: keep false)
-    bool rests(int lane, int rests, int vel, uint32_t place, uint32_t who, bool keep);
+    // A hit, whether it rests or not. `who`: what plays the lane; another one starts afresh
+    void heard(int lane, int vel, uint32_t place, uint32_t who) {
+        if (who_[lane] != who) { who_[lane] = who; n_[lane] = 0; }
+        const int n = n_[lane];
+        hit_[lane][n % kKept] = (uint16_t)((uint32_t)vel << 6 | (place & 63u));   // count-ok: a Ground's 64 steps
+        n_[lane] = (uint8_t)(n + 1 == 2 * kKept ? kKept : n + 1);   // count-ok: past the first round it only goes round
+    }
+    bool rests(int lane, int rests, int vel, uint32_t place) const;
     void clear() { *this = ThinRing(); }
 
    private:
     static constexpr int kKept = cap::kStepsPerBar;
-    uint16_t score_[cap::kLanes][kKept] = {};   // 0: none yet
+    uint16_t hit_[cap::kLanes][kKept] = {};
     uint32_t who_[cap::kLanes] = {};
-    uint8_t at_[cap::kLanes] = {};
+    uint8_t n_[cap::kLanes] = {};   // how many there are, and past kKept where the next goes
 };
 
 }  // namespace app

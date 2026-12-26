@@ -811,13 +811,13 @@ void Sequencer::energize(core::Tick t, uint32_t place) {
 DBOY_COLD bool Sequencer::lastHitOfBar(int li, uint32_t place, bool lift) const {
     const int len = laneLen(li);
     if (rideOf(head(li))) return (place + 1) % cap::kStepsPerBar == 0;   // (what the bar still holds is the world's to say: its last step rolls, as a phrase's)
-    int most = -1;   // the strongest hit still to come: when it rests they all do (THIN)
+    const ThinCut cut = gr_->lanes[li].rests ? cuts_.of(*gr_, tp_.pat, li, nullptr) : ThinCut();   // (a hit that THIN rests is not one still to come)
     for (uint32_t p = place + 1; p % cap::kStepsPerBar != 0 && p < (uint32_t)groundLen(); ++p) {
         const int i = (int)(p % (uint32_t)len);
         const StepCore& sc = core(li, i);
-        if (stepPlays(li, i, lift) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_)) { const int v = thinScore(sc.vel, (uint32_t)i); most = v > most ? v : most; }
+        if (stepPlays(li, i, lift) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_) && !cut.rests(sc, i)) return false;
     }
-    return most < 0 || (gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(most));
+    return true;
 }
 
 // A step's pass conditions (L2): FIRST plays on the lane's first pass since the Ground landed, A of B on pass A of every B. (The FILL conditions
@@ -1323,15 +1323,15 @@ DBOY_COLD __attribute__((noinline)) bool Sequencer::lastSpeedHit(int li, uint32_
     const uint32_t gl = (uint32_t)groundLen(), len = gr_->lanes[li].len;
     const uint32_t pass = !place && tp_.pstep ? passAfter() : groundPass_;   // (read ahead over the wrap: the next pass's)
     const bool half = core::tickAt(line) % cap::kTicksPerStep != 0;
-    int most = -1;   // the strongest hit still to come: when it rests they all do (THIN)
+    const ThinCut cut = gr_->lanes[li].rests ? cuts_.of(*gr_, tp_.pat, li, nullptr) : ThinCut();   // (a hit that THIN rests is not one still to come)
     for (uint32_t at = 2 * place + (half ? 2 : 1); at % (2 * cap::kStepsPerBar) != 0 && at < 2 * gl; ++at) {   // in half steps
         OwnPlace o;
         if (!ownPlace(rate, at / 2, pass, gl, (int)(at & 1), o)) continue;
         const int i = (int)(o.place % len);
         const StepCore& sc = stepAt(*gr_, li, i);
-        if (app::stepPlays(*gr_, li, i, true) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_)) { const int v = thinScore(sc.vel, (uint32_t)i); most = v > most ? v : most; }
+        if (app::stepPlays(*gr_, li, i, true) && !belowWindow(sc, energy_) && !aboveWindow(sc, energy_) && condPlays(sc.cond, energy_) && !cut.rests(sc, i)) return false;
     }
-    return most < 0 || (gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(most));
+    return true;
 }
 
 DBOY_COLD void Sequencer::replayStep(uint32_t g) {
@@ -2030,7 +2030,8 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);   // (at the song's clock, on a lane with a SPEED of its own too: the World's hits are at that clock)
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
-        if (thin_.rests(li, lh.rests, h.vel, (uint32_t)ps, (uint32_t)(gi + 1) << 24 | (uint32_t)g.worlds[s].type << 8 | (uint32_t)h.channel << 1 | (uint32_t)s, !home)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Thinned); continue; }
+        if (!home) thin_.heard(li, h.vel, (uint32_t)ps, (uint32_t)(gi + 1) << 24 | (uint32_t)g.worlds[s].type << 8 | (uint32_t)h.channel << 1 | (uint32_t)s);
+        if (lh.rests && thin_.rests(li, lh.rests, h.vel, (uint32_t)ps)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Thinned); continue; }
         const bool smp = laneSampler(li);
         Ev e{};
         e.pos = e.from = posOf(at);   // (its slot runs as far ahead as an early LEAN needs: WorldSlots::setLeads)

@@ -620,9 +620,14 @@ static void testThinOnHome() {
     r.home(); r.key(Key::Clear); r.sv.now += 100; r.key(Key::Clear); ok(!h.rests, "an emptied lane has no THIN");
     h.source = SRC_FOLLOW; h.follow = 3; r.home();
     r.turn(6, 1); ok(!h.rests && has(r.toast(), "IT FOLLOWS LANE 4"), "a lane that follows names the one to thin: " + r.toast());
-    // steps that wait under a rhythm of no hits are not a Ground to write over
-    h.source = SRC_EUCLID; h.euK = 0; setStepOn(stepAt(g, 0, 3), true);
-    ok(!groundEmpty(*r.pj, g), "waiting steps keep a Ground");
+    // TEMP brings THIN home, and PRINT keeps what was heard and leaves nothing to thin
+    setSource(h, SRC_EUCLID); h.euK = 8; h.len = 16; r.home(); r.run(40);
+    r.ui->keyDown(Key::StepK); r.turn(6, 4); ok(h.rests && r.val(6) == "4 OF 8", "TEMP held, THIN turns: " + r.val(6));
+    r.ui->keyUp(Key::StepK); r.run(6000); r.ui->tick(); ok(!h.rests, "and it comes home when TEMP is let go");
+    r.turn(6, 4); r.key(Key::Sub); r.key(Key::Play); r.run(3000); r.key(Key::Add);
+    int on = 0;
+    for (int i = 0; i < h.len; ++i) on += stepOn(stepAt(g, 0, i));
+    ok(heardFrom(h) == SRC_STEPS && on == 4 && !h.rests, "PRINT writes the " + std::to_string(on) + " hits that were heard and sets THIN off: " + r.toast());
 }
 
 // W69: a Ground is as long as what is in it until BARS says otherwise
