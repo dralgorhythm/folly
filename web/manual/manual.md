@@ -306,7 +306,7 @@ It works on worlds and on your own steps. A phrase plays as it was written, and 
 - The other pages of {{key:INFO}} are {{key:SHIFT}} with {{key:FACE ON}}, or a walk off the end of the jetty.
 
 ### What a lane follows
-{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane listens. `FREE` ignores the key, as a kick should. `KEY` stays in the scale. `CHORD` moves with the chords. `AUTO` picks one by the kind of sound: a bass follows the chords, a snare does not. `BASE` sets where in the key or chord the lane sits, and `ROOT` which octave.
+{{key:SOURCE}} has a second page, `NOTES`. There `PITCH` says how a lane's notes are read. `OWN NOTES` plays each note as it was written, whatever the key. `IN KEY` moves a note that is off the scale to the nearest one on it, and `TO CHORD` to the nearest note of the chord. `FOLLOWS KEY` moves the lane's notes when the key or the scale changes, and `FOLLOWS CHORD` moves them with the chords. `AUTO` picks by the kind of sound: a bass follows the chords, a kick does not. None of them rewrites a note: turn `PITCH` back and the lane plays as it did. `BASE` sets where in the key or chord a lane that follows sits, and `ROOT` which octave.
 
 The scales are {{list:SCALE}}.
 
