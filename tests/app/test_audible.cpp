@@ -98,6 +98,8 @@ void prepareColour(Project& pj, int i) {
     int16_t* c = pj.sounds[kTone].colour;
     if (i == col::RESO || i == col::ENV) c[col::FILTER] = -500;
     if (i == col::LOUD) c[col::DRIVE] = 500;   // (what DRIVE's level match goes by)
+    if (i == col::LOW_FREQ) c[col::LOW] = 120;   // (a corner is heard where the levels beside it differ)
+    if (i == col::HIGH_FREQ) c[col::HIGH] = 120;
     if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
     if (i == col::SLIDE)   // a line whose notes reach one another, to glide between
         for (int k = 0; k < 16; k += 4) {
@@ -139,6 +141,8 @@ void prepareFx(Project& pj, int view, int i) {
     if (view == FX_COMP && i >= kFxParams) c[col::DUCK] = 1000;                // DUCK's two, with nothing else running
     if (view == FX_AMP) fx.amp[kTone][0] = i != 0;
     if (view == FX_PUNCH && i == kPunchReso) fx.punch[kPunchAmount] = 24;
+    if (view == FX_PUNCH && i == kPunchLowFreq) fx.punch[kPunchLow] = 127;
+    if (view == FX_PUNCH && i == kPunchHighFreq) fx.punch[kPunchHigh] = 127;
     if (view == FX_PUNCH && i == kPunchModel) fx.punch[kPunchAmount] = 110;
     if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;            // a stereo mix to widen
     if (view == FX_PUNCH && i == kPunchInto) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }   // an echo inside the locked step to send on

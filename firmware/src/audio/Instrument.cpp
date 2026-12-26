@@ -518,10 +518,12 @@ void Instrument::syncParts() {
         if (locked) partGain_[i] = partGoal_[i];   // (its hit starts on it)
         if (landed_ && partGoal_[i] > partGain_[i] && sampler_[i].busy()) ringsOn(i);
         fx_.setDuckAmount(i, i == duckSource_ ? 0.0f : (float)res_.colour(i)[engines::colour::DUCK] * 0.001f);   // (what plays, overlays on; the source never ducks itself)
-        fx_.setStrip(i, res_.colour(i) + engines::colour::LOW);
+        setStrip(i, res_.colour(i));
     }
     banksSeen_ = banksGen;
 }
+
+void Instrument::setStrip(int p, const int16_t* c) { fx_.setStrip(p, c + engines::colour::LOW, c[engines::colour::LOW_FREQ], c[engines::colour::HIGH_FREQ]); }
 
 // A song or a kit came in under a sample that rings, on a lane that is turned up further: the lane goes to its level at once, and the sample stays
 // as loud as it was.
@@ -1526,7 +1528,8 @@ DBOY_COLD void Instrument::recolour() {
         lanes_->recolour(p, c, moved);
         if ((moved >> engines::colour::LEVEL) & 1) partGain_[p] = partGoal_[p] = laneGain(p, (laid >> engines::colour::LEVEL) & 1 ? c : sound(p).colour);
         if ((moved >> engines::colour::DUCK) & 1) fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : (float)c[engines::colour::DUCK] * 0.001f);
-        if ((moved >> engines::colour::LOW) & 15) fx_.setStrip(p, c + engines::colour::LOW);   // (its four)
+        constexpr uint32_t kStrip = 15u << engines::colour::LOW | 3u << engines::colour::LOW_FREQ;   // count-ok: its four, and its two corners
+        if (moved & kStrip) setStrip(p, c);
     }
 }
 

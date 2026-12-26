@@ -27,6 +27,7 @@ constexpr struct Place { int base; float wide, narrower, gap; } kPlaces[] = {{10
 // A row of jets: low pitches wide, high ones narrow, and as many of them as there is room for, with the dark between one and the next
 struct Row {
     int turned;             // the part whose knob is being turned, -1: none
+    theatre::Corners meet;
     bool near;              // drops fly from its crest
     uint32_t dark, body, core, foam;
     float* high;            // its jets, in Glide
@@ -97,7 +98,8 @@ void row(Canvas& cv, const Row& r, const Moves& moves) {
     }
     // the part a knob moves: its valves are open
     if (r.turned < 0) return;
-    const int edges[] = {kLeft, theatre::columnOf(theatre::kLowHz), theatre::columnOf(theatre::kHighHz), kRight}, *const x = edges + r.turned;
+    constexpr int kLast = 14;   // the last jet is HIGH's, however high its corner
+    const int high = theatre::columnOf(r.meet.high), edges[] = {kLeft, theatre::columnOf(r.meet.low), high < kRight - kLast ? high : kRight - kLast, kRight}, *const x = edges + r.turned;
     cv.fill(x[0] * kPx, base * kPx, (x[1] - x[0]) * kPx, 2 * kPx, kBrass);
 }
 
@@ -118,20 +120,20 @@ void fountains(Canvas& cv, const Heard& heard, const Ensemble& ten, const Eq& to
     // a hit lifts the near jets half of what is left a picture, and the far ones by turns, every other jet in one picture and the rest in the next
     const float rises = heard.opened() ? 1.0f : 1.0f - powf(0.5f, heard.dtMs() * 0.03f);
     ++g.n;
-    const Row far = {open, false, 0x5c6890, 0x8c9cbc, 0xc0cce0, 0xdce4ec, g.far};
+    const Row far = {open, to.allMeet, false, 0x5c6890, 0x8c9cbc, 0xc0cce0, 0xdce4ec, g.far};
     lift(far, [&](int k, float x, float& at) {
         if (!heard.opened() && !(((uint32_t)k + g.n) & 1)) return;
         const int i = (int)pitchAt(x);
         float db = -90.0f;
         for (int l = 0; l < cap::kLanes; ++l) db = fmaxf(db, ten.at(l, i) + to.lanes[l].gain);
-        at = tall(db, 30.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i)), 1.8f, 8.0f, 66.0f);
+        at = tall(db, 30.0f, theatre::lift(g.all, spectrum::pitchAt(2.0f * (float)i), to.allMeet), 1.8f, 8.0f, 66.0f);
     });
     row(cv, far, moves);
     const uint32_t c = mix(to.lanes[to.shown].c, 0x101428, nearest(255.0f * (0.5f * runs + 0.5f))), foam = 210 - nearest(120.0f * g.runs);
-    const Row near = {to.turned < kTones ? to.turned : -1, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, foam), g.near};
+    const Row near = {to.turned < kTones ? to.turned : -1, to.laneMeet, true, mix(c, 0x101428, 130), c, mix(c, 0xffffff, 140), mix(c, 0xffffff, foam), g.near};
     lift(near, [&](int, float x, float& at) {
         const int i = (int)pitchAt(x);
-        const float want = tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i)), 1.7f, 16.0f, 84.0f);
+        const float want = tall(heardAt(i), 41.0f, theatre::lift(g.lane, spectrum::pitchAt(2.0f * (float)i), to.laneMeet), 1.7f, 16.0f, 84.0f);
         at = want > at ? at + (want - at) * rises : want;
     });
     row(cv, near, moves);
