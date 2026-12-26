@@ -205,14 +205,32 @@ static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEn
 static uint32_t tickMs() { return HAL_GetTick(); }
 
 // The card is back after a pull or a fault (board/Card.h poll): what failed to read meanwhile was the card's trouble, not the file's, so it is tried again.
+static bool gNewSamples = false;   // the player's samples are to be read again (newSamples)
 static void cardStartedAgain() {
-    gCardOk = true;
+    gCardOk = gNewSamples = true;
     if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
     for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
     if (cardBanks) cardBanks->retry();
     gHot.cardBack();
     ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
     ui->cardNews(app::Toast::None);
+}
+
+// What of the player's own samples is not in the list, or not in a folder of its own (`told`: how many of those were said already): each once, after the rest.
+static void samplesLeftOut(int told) {
+    const int more = samples->foldersInMore();
+    for (const app::ToastMsg& m : {app::ToastMsg{app::Toast::SamplesIgnored, board::card.samplesIgnored()}, {app::Toast::FoldersIgnored, board::card.foldersIgnored()},
+                                   {app::Toast::FoldersInMore, more == told ? 0 : more}})
+        if (m.a > 0) ui->toasts().then(m, true);
+}
+
+// ... and what it has that the list has not goes into it, once nothing plays or is being read or taken: that takes a start's time, on a full card some 0.1 s
+static void newSamples() {
+    if (!gNewSamples || transport.playing || rendering || recording() || board::card.reading()) return;
+    gNewSamples = false;
+    const int more = samples->foldersInMore();
+    if (const int n = board::card.indexNew(*samples)) ui->say(app::Toast::SamplesAdded, n);
+    samplesLeftOut(more);
 }
 
 void device::workKept() {
@@ -419,10 +437,7 @@ int main() {
     if (presets.ignored > 0) {
         ui->say(app::Toast::PresetsIgnored, presets.ignored);
     }
-    // what of the player's own samples is not in the list, or not in a folder of its own: each once, after the rest
-    for (const app::ToastMsg& m : {app::ToastMsg{app::Toast::SamplesIgnored, board::card.samplesIgnored()}, {app::Toast::FoldersIgnored, board::card.foldersIgnored()},
-                                   {app::Toast::FoldersInMore, samples->foldersInMore()}})
-        if (m.a > 0) ui->toasts().then(m, true);
+    samplesLeftOut(0);
 
     instrument.init(AUDIO_SAMPLE_RATE, *project, transport, *samples);
     instrument.setCycleCounter(perf::cycles);   // the per-section CPU numbers (the debug mailbox, the CPU meter)
@@ -532,6 +547,7 @@ int main() {
             if (n == app::Toast::WorkSetAside) ui->refreshCard();   // (a slot has a song it did not have)
             ui->cardNews(n);
         }
+        newSamples();
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         {   // a keyboard that sets the chord (app/ChordKeys.h): HARMONY held, its notes are chords on every channel
             app::NoteSet down;

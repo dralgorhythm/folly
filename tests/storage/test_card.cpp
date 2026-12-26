@@ -487,6 +487,7 @@ static void testExport() {
         memcpy(head, "RIFF", 4);
         ok = ok && board::card.exportRewrite(0, head, sizeof head);
         const bool closed = board::card.exportClose(ok);
+        if (closed) CHECK(!strncmp(board::card.exportedTo(false), folder, strlen(folder)) && strchr(board::card.exportedTo(false), '.'));
         return closed && ok;
     };
     static FILINFO fi;
@@ -2569,6 +2570,7 @@ static void testStrangersSamples() {
         {"Drum Machine 909", "Boom.wav", "DRUM M~909", 0},
         {"Drum Machinery 909", "Boom.wav", "DRUM MAC~2", 0},
         {longName.c_str(), "Far.wav", "XXXXXXXXXXX", 0},
+        {"Pack/rec", "Room.wav", "REC IN PACK", 0},
         {"all", "Any.wav", "ALL~2", 0},
         {"Pack/__MACOSX", "._Tight.wav", nullptr, 0},
         {"Pack/Papers", "Read me.txt", nullptr, 0},
@@ -2594,7 +2596,7 @@ static void testStrangersSamples() {
     CHECK(boot());
     new (lib) SampleLib;
     int listed = 0;
-    CHECK(board::card.indexSamples(*lib) == 11);   // (and baseCard's own)
+    CHECK(board::card.indexSamples(*lib) == 12);   // (and baseCard's own)
     CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1 && lib->foldersInMore() == 0);
     board::card.openPool();
     for (const auto& k : kFiles) {
@@ -2608,8 +2610,47 @@ static void testStrangersSamples() {
         CHECK(lib->items[i].role == (strstr(k.folder, "Machine 909") ? (int)Role::Kick : k.role));   // (its TAGS.TXT)
         CHECK(board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok && lib->items[i].length == 100);
     }
-    CHECK(listed == 10);
+    CHECK(listed == 11);
+    for (int c = 2; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c - 1], lib->cats[c]) < 0);
     for (int c = 1; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c], "PACK") && strcmp(lib->cats[c], "PAPERS"));   // (nothing of their own in them)
+
+    // the card comes back with more on it: that goes to the end, so every number stays, and what the list has is not in it twice
+    const int had = lib->count;
+    std::vector<std::string> paths;
+    for (int i = 0; i < had; ++i) paths.push_back(lib->items[i].path);
+    const std::string take = "Field recording at the lake take ";
+    for (const char* d : {"Sample/Rec", "Sample/Lake", "Sample/Lake/Night"}) CHECK(f_mkdir(d) == FR_OK);
+    putFile("Sample/Rec/REC0001.wav", wav);
+    strcpy(lib->items[had].name, "REC0001");   // (a take kept since the start: REC/ whatever the card calls the folder)
+    lib->items[had].path = "REC/REC0001.wav";
+    lib->items[had].cat = (uint8_t)lib->addCategory("REC");
+    ++lib->count;
+    putFile(("Sample/Lake/" + take + "1.wav").c_str(), wav);
+    putFile(("Sample/Lake/Night/" + take + "2.wav").c_str(), wav);
+    putFile("Sample/Pack/Drums/Snares/Late.wav", wav);
+    CHECK(board::card.indexNew(*lib) == 3 && lib->count == had + 4);
+    int moved = 0;
+    for (int i = 0; i < had; ++i) moved += paths[(size_t)i] != lib->items[i].path;
+    CHECK(moved == 0);
+    const int one = lib->find(("Lake/" + take + "1.wav").c_str()), two = lib->find(("Lake/Night/" + take + "2.wav").c_str()), late = lib->find("Pack/Drums/Snares/Late.wav");
+    CHECK(one > had && two > had && late > had);
+    if (one > had && two > had && late > had) {
+        CHECK(!strcmp(lib->items[one].name, "Field re~e take 1") && !strcmp(lib->items[two].name, "Field re~e take 2"));
+        CHECK(!strcmp(lib->cats[lib->items[late].cat], "SNARES") && lib->items[late].role == (int)Role::Snare && !strcmp(lib->cats[lib->items[two].cat], "NIGHT"));
+        for (const int i : {one, two, late}) CHECK(board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok);
+    }
+    CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1);   // (counted afresh)
+    CHECK(board::card.indexNew(*lib) == 0);
+    CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1);
+
+    // switched on with no card, then one put in: its samples are listed, sorted as at a start
+    pin(false);
+    CHECK(!boot());
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) == 0 && board::card.indexNew(*lib) == 0);
+    pin(true);
+    CHECK(loopFor(3000) == 1);
+    CHECK(board::card.indexNew(*lib) == 16 && lib->sortedEnd == 16);
 
     // more folders than places: the last share MORE, and a take still has REC
     baseCard();

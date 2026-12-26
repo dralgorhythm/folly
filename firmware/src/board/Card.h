@@ -50,6 +50,9 @@ class Card {
     // Index every WAV on the card into `lib` (after the built-in ones it already holds). Returns how many were found.
     // At every start, card or none: it is also what tells the built-in samples from the card's.
     int indexSamples(app::SampleLib& lib);
+    // A card put back: the player's files that are not in the list yet go to its end, so no sample's number moves. Returns how many. Takes the main loop's
+    // time as a start does: with nothing playing.
+    int indexNew(app::SampleLib& lib);
     int samplesIgnored() const { return samplesIgnored_; }   // files the last indexSamples had no place for
     int foldersIgnored() const { return foldersIgnored_; }   // ... and folders it could not read
     // Sample `i`'s audio into the cache, all of it now (a long one is seconds): for a load, a render, never while someone plays.
@@ -161,6 +164,7 @@ class Card {
     // A file too long for memory, written as it is made (audio/SongExport.h): a new file, never one that is there. A WAV's header is put right at the end, by exportRewrite.
     // Closing reads all of it back. False: the file is taken away if the card still takes writes. Otherwise part of it stays, for a computer to delete.
     bool exportOpen(const char* folder, const char* name);
+    const char* exportedTo(bool folder);   // the last export's file, or the folder of its files (from then on too)
     bool exportWrite(const void* data, size_t n);
     bool exportRewrite(uint32_t at, const void* data, size_t n);
     bool exportClose(bool keep);
@@ -249,6 +253,7 @@ class Card {
     char* paths_ = nullptr;
     size_t pathsCap_ = 0, pathsUsed_ = 0, shippedPaths_ = 0;   // paths_ up to shippedPaths_: samples in /FOLLY/SAMPLES, the rest in /Sample
     bool isShipped(const char* path) const { return path >= paths_ && path < paths_ + shippedPaths_; }
+    void readFolders(app::SampleLib& lib, const char* from, bool again);
     int firstCardSample_ = 0;
     int samplesIgnored_ = 0, foldersIgnored_ = 0;
 };

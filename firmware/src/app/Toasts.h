@@ -231,6 +231,7 @@
     X(SongKept, "@ KEPT: SLOT #")                           \
     X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
+    X(SamplesAdded, "SAMPLES ADDED: #")                     \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
     X(Loading, "LOADING" GLYPH_ELLIPSIS)                    \
     X(Deleting, "DELETING" GLYPH_ELLIPSIS)                  \
@@ -282,6 +283,7 @@
     X(WaitingForSound, "WAITING FOR SOUND")                 \
     X(Recording, "RECORDING")                               \
     X(TakeClipped, "TAKE CLIPPED")                          \
+    X(ExportMissing, "SAVED, # WAVS MISSING")               \
     X(SongSaved, "SONG SAVED TO @")                         \
     X(StemsSaved, "STEMS SAVED TO @")                       \
     X(MidiSaved, "MIDI SAVED TO @")                         \
@@ -356,7 +358,7 @@
     X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
     X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
-    X(SongNoSlot, "NO EMPTY SLOT: @ NOT KEPT") \
+    X(SongNoSlot, "NO EMPTY SLOT: RIGHT S BRINGS BACK @") \
     X(WorkNoSlot, "NO EMPTY SLOT: SONG FROM BEFORE NOT KEPT") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY: " GLYPH_STEP " HAS STEPS, TOP F SONGS") \
@@ -460,7 +462,7 @@ inline constexpr int kToastWords = 4;      // design 11.5
 inline constexpr int kToastChars = 24;     // design 11.5: characters on screen (a UTF-8 glyph is one)
 inline constexpr int kToastNumChars = 3;   // a number counts as three digits
 inline constexpr int kToastNameMin = 6;    // what a name counts toward kToastChars
-inline constexpr int kToastNameMax = 23;   // the most of a name a toast shows: a whole sample name (SampleLib kSampleNameLen - 1), the longest a toast names
+inline constexpr int kToastNameMax = 40;   // the most of a name a toast shows: where an export went ("Export/", a song's name, "/Song 1 (2).wav"), the longest a toast names
 
 // Characters on screen of `t` with its numbers and names at their counted widths, and its words (runs between spaces).
 constexpr int toastChars(const char* t) {

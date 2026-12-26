@@ -3,6 +3,8 @@
 #include <math.h>
 #include <string.h>
 
+#include <utility>
+
 #include "app/Roles.h"
 
 namespace app {
@@ -48,6 +50,24 @@ int SampleLib::addCategory(const char* name) {
     return catCount++;
 }
 
+void SampleLib::sortCategories(int from) {
+    uint8_t now[kMaxSampleCats];   // where each has gone
+    for (int i = 0; i < kMaxSampleCats; ++i) now[i] = (uint8_t)i;
+    int end = catCount;
+    for (int i = from; inMore_ && i < end; ++i) if (!strcmp(cats[i], "MORE")) end = i;
+    if (from < 1) from = 1;
+    for (int i = from; i < end; ++i) {
+        int least = i;
+        for (int k = i + 1; k < end; ++k) if (strcmp(cats[k], cats[least]) < 0) least = k;
+        if (least == i) continue;
+        std::swap(cats[i], cats[least]);
+        std::swap(whole_[i], whole_[least]);
+        for (int k = 0; k < kMaxSampleCats; ++k) now[k] = now[k] == i ? (uint8_t)least : now[k] == least ? (uint8_t)i : now[k];
+    }
+    for (int i = 0; i < count; ++i) items[i].cat = now[items[i].cat];
+    foundOf_ = -1;
+}
+
 static const SampleLib* gLib = nullptr;
 void setSampleLib(const SampleLib* lib) { gLib = lib; }
 const SampleLib* sampleLib() { return gLib; }
@@ -87,6 +107,33 @@ int SampleLib::find(const char* key) const {
         for (int i = 0; i < count; ++i) if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
         return -1;
     }
+    if (const int i = whole(key); i >= 0) return i;
+    // Other capitals: FAT does not tell Rec/ from REC/, so a take kept as REC/ is the file a later index finds as Rec/
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
+    for (int i = 0; i < count; ++i) {
+        const char* a = items[i].path;
+        if (!a) continue;
+        const char* b = key;
+        while (*a && lower(*a) == lower(*b)) { ++a; ++b; }
+        if (!*a && !*b) return i;
+    }
+    return -1;
+}
+
+void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
+    constexpr int kHead = 8, kTail = 8;   // (together what a knob's cell shows)
+    const int n = (int)strlen(file) - 4;
+    if (n < kSampleNameLen) { memcpy(out, file, (size_t)n); out[n] = 0; return; }
+    memcpy(out, file, kHead);
+    out[kHead] = '~';
+    const char* end = file + n - kTail;
+    int k = kTail;
+    while (*end == ' ' && k > 1) { ++end; --k; }
+    memcpy(out + kHead + 1, end, (size_t)k);
+    out[kHead + 1 + k] = 0;
+}
+
+int SampleLib::whole(const char* key) const {
     // the card's samples are one run sorted by path (Card::indexSamples): a binary search over it
     int lo = 0;
     while (lo < count && !items[lo].path) ++lo;
@@ -99,16 +146,7 @@ int SampleLib::find(const char* key) const {
         if (c < 0) lo = mid + 1;
         else hi = mid - 1;
     }
-    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // the takes kept since the start
-    // Other capitals: FAT does not tell Rec/ from REC/, so a take kept as REC/ is the file a later index finds as Rec/
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
-    for (int i = 0; i < count; ++i) {
-        const char* a = items[i].path;
-        if (!a) continue;
-        const char* b = key;
-        while (*a && lower(*a) == lower(*b)) { ++a; ++b; }
-        if (!*a && !*b) return i;
-    }
+    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // kept or put on the card since the start
     return -1;
 }
 
