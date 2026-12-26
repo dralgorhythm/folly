@@ -1936,7 +1936,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
     const bool home = side && ((side - 1) & 1);
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& lh = g.lanes[li];
-        if (heardFrom(lh) != SRC_WORLD || lh.world != s || lh.channel != h.channel) continue;
+        if (!inWorld(lh, s) || lh.channel != h.channel) continue;
         if (laneMuted(li)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Muted); continue; }
         if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)
         if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }
