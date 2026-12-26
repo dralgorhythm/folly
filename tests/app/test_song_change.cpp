@@ -257,7 +257,7 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
 // NEXT (the footer) has the song `name`, for the bar line or, `end`, for the end of the one that plays; and no message says it as well
 static bool comes(Rig& r, const char* name, bool end = false) {
     const WaitingView w = r.ui->waiting();
-    return w.song && !w.round && w.name && !strcmp(w.name, name) && (w.bars > 0) == end && !has(r.toast(), name);
+    return w.song && !w.round && w.name && !strcmp(w.name, name) && (w.songBars > 0) == end && !has(r.toast(), name);
 }
 
 static void testOnTheBar() {
@@ -585,7 +585,7 @@ static void testLastSlot() {
             ok(r.tp.playRow == 1, "(the last slot plays)");
             r.load(3);
             ok(comes(r, "NEW ONE", at < 111), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
-            ok(r.ui->waiting().song && r.ui->waiting().bars == (at < 111 ? (128 - at + 15) / 16 : 0), "chosen at step " + std::to_string(at) + " NEXT counts the bars to the song's end: " + std::to_string(r.ui->waiting().bars));
+            ok(r.ui->waiting().song && r.ui->waiting().songBars == (at < 111 ? (128 - at + 15) / 16 : 0), "chosen at step " + std::to_string(at) + " NEXT counts the bars to the song's end: " + std::to_string(r.ui->waiting().songBars));
             r.to(150);
             ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying, "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
         }

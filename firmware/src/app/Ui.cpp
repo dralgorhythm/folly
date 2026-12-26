@@ -209,9 +209,28 @@ WaitingView Ui::waiting() const {
     if (deals && !songs_.coming()) w.round = (uint8_t)rowMode_.round();
     const int at = tp_.shownStep < 0 ? 0 : tp_.shownStep;
     if (tp_.shownStep >= 0) w.beats = (uint8_t)(cap::kStepsPerBar / cap::kStepsPerBeat - at % cap::kStepsPerBar / cap::kStepsPerBeat);
-    const auto barsIn = [](int steps) { return (uint8_t)clampi((steps + cap::kStepsPerBar - 1) / cap::kStepsPerBar, 1, 255); };
-    if (tp_.nextPat >= 0) w.bars = barsIn(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar - at);
-    else if (const int left = songs_.stepsToGo(); left > 0) w.bars = barsIn(left);
+    const auto barsIn = [](int steps) { const int b = (steps + cap::kStepsPerBar - 1) / cap::kStepsPerBar; return (uint8_t)clampi(b > 1 ? b : 0, 0, 255); };   // (the last bar: its line)
+    // Where each comes in, as the sequencer has it (Sequencer::rowTurns, patternEnd, songLand). A Ground comes at the end of the one playing; after a
+    // turn of the song on the bar line that is the turn's first. A song comes on the bar line or, picked in the last slot, at the end of the one playing;
+    // a Ground by hand that comes before that end sets the song aside, and then the bar line after it will do.
+    w.ground = tp_.nextPat;
+    int groundIn = pj_.grounds[tp_.pat].bars * cap::kStepsPerBar - at;
+    if (tp_.rowNext != RowNext::None && !songs_.coming()) {
+        const int to = tp_.rowNextAt, first = deals && to < pj_.rowLen ? pj_.row[to].ground : !deals && to < kGrounds ? to : tp_.pat;
+        groundIn = cap::kStepsPerBar - at % cap::kStepsPerBar + pj_.grounds[first].bars * cap::kStepsPerBar;
+    }
+    if (w.ground >= 0) w.groundBars = barsIn(groundIn);
+    if (const int left = songs_.stepsToGo(); left > 0) {
+        const bool cut = w.ground >= 0 && groundIn < left;
+        w.songBars = barsIn(cut ? groundIn + cap::kStepsPerBar : left);
+        if (!cut) w.ground = -1;
+    }
+    if (songs_.coming() && !w.songBars) {   // another song on the bar line: what waits for that line, or a later one, goes with the song that leaves
+        w.mutes = 0;
+        for (uint16_t& c : w.card) c = 0;
+        w.lifts = w.worlds = 0;
+        w.chord = w.ground = -1;
+    }
     return w;
 }
 
@@ -866,6 +885,12 @@ bool Ui::sayEmpty(int at) {
     return false;
 }
 
+// A press that queued something. NEXT has it, unless a song comes in before it: that takes it along, so the press is answered in words.
+void Ui::asked() {
+    queued();
+    if (songFirst()) say(Toast::SongFirst);
+}
+
 void Ui::selectPattern(int p) {
     p = clampi(p, 0, kGrounds - 1);
     ps.closeLock();
@@ -874,7 +899,7 @@ void Ui::selectPattern(int p) {
         tp_.sinceNext = 0;
         undo_.posts();
         if (tp_.nextPat < 0) say(Toast::StayingOn, tp_.pat + 1);
-        else queued();
+        else asked();
 
     } else {
         if (p == tp_.pat) say(Toast::StayingOn, p + 1);   // (the first, and the last)
@@ -1264,7 +1289,8 @@ void Ui::handKey(int slot) {
     cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
     dirty();
     if (grid == core::LandGrid::Step) say(lift ? Toast::NameLiftsNow : Toast::NameNow, d->name);
-    else if (lift) queued();
+    else if (lift) asked();
+    else if (songFirst()) asked();
     else say(Toast::NameAtBar, d->name);   // (which card: NEXT has only its slot's colour)
 }
 
@@ -1335,7 +1361,7 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
     if (now) say(rec ? Toast::NameWrittenNow : Toast::NameNow, name.c_str());
-    else queued();
+    else asked();
 }
 
 // HARMONY, stopped: a chord that is written is heard. Every lane that plays chords and is not muted sounds its BASE in it, and the first whose
@@ -1536,7 +1562,7 @@ void Ui::muteLane(int l, bool now) {
     const bool will = muted != pending;   // what the lane is once what waits has landed
     if (!pending) say(muted ? Toast::LaneStaysMuted : Toast::LaneStaysOn, l + 1);
     else if (grid == core::LandGrid::Step) say(will ? Toast::LaneMuted : Toast::LaneOn, l + 1);
-    else queued();
+    else asked();
 
 }
 
@@ -1567,7 +1593,7 @@ void Ui::onlyLane(int l, bool now) {
         return;
     }
     const bool bar = tp_.playing && !now;
-    if (bar) queued();
+    if (bar) asked();
     else if (back) say(Toast::OthersBack);
     else say(Toast::Alone, l + 1);
     dirty();
@@ -2381,6 +2407,14 @@ void Ui::ownSteps(Ground& g, int l) {
         laneToSteps(g, l);   // (a hit no hand wrote becomes a step on the resting position: the lens reads it so)
     }
     say(Toast::LaneOnSteps, l + 1);
+}
+
+// As layerDown sends a lane key, with nothing held: to playLane, noteKey, keysPress or chordKey, which write under REC, or to what does not.
+bool Ui::recWritesHere() const {
+    if (keysHere()) return !keys_.latch;   // (a key that lights a note writes nothing)
+    if (onChords()) return true;
+    if (stepMode_.house()) return stepMode_.sub() && playsOwnSteps(lane());
+    return PanelState::modePlaysLanes(ps.mode) && !(ps.mode == Mode::Mixer && tp_.playing) && !(ps.lockOn && PanelState::modeLocksOnPages(ps.mode));
 }
 
 void Ui::noteKey(int i) {

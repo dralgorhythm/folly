@@ -980,6 +980,16 @@ inline const ScreenStateList& screenStates() {
              r.ui->keyDown(Key::Glob); r.ui->layerDown(1); r.ui->layerUp(1); r.ui->keyUp(Key::Glob);
              r.key(Key::Right);
          }},
+        {"next_two_times", [](Rig& r) {   // a chord for the bar line and a Ground bars away, each over its own time
+             makeDemo(*r.pj); r.play(3 * 375);
+             r.ui->keyDown(Key::Info); r.ui->layerDown(3); r.ui->layerUp(3); r.ui->keyUp(Key::Info);
+             r.key(Key::Right);
+             r.sv.now += 1500; r.ui->tick();
+         }},
+        // REC on, a mark beside the place: where a lane key writes, where it does not, and with a key held
+        {"rec_writes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.key(Key::Rec); r.sv.now += 1500; r.ui->tick(); }},
+        {"rec_not_here", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.key(Key::Rec); r.key(Key::File); r.sv.now += 1500; r.ui->tick(); }},
+        {"rec_held_key", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.key(Key::Rec); r.sv.now += 1500; r.ui->tick(); r.ui->keyDown(Key::Mute); r.sv.now += 300; r.ui->tick(); }},
         {"next_lanes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({0, 1, 2, 3, 4, 5, 6, 7, 8, 9}); }},
         {"card_home", [](Rig& r) {   // Far Away on the table: LEVEL and REVERB are not where the song has them, and each shows where that is
              makeDemo(*r.pj);

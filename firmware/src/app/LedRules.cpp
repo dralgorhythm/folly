@@ -38,8 +38,6 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.solo = (uint16_t)tp.solo;
     v.fillHold = tp.fillLanded;
     v.rec = ui.recOn();
-    v.bars = ui.pattern().bars > 0 ? ui.pattern().bars : 1;
-    v.bar = v.shownStep >= 0 ? v.shownStep / cap::kStepsPerBar : 0;
     v.landedAtMs = tp.landedAtMs;
     v.wait = ui.waiting();
     v.nextPat = v.playing ? tp.nextPat : -1;
@@ -245,8 +243,8 @@ uint16_t rightBar(const LedView& v) {
     const uint8_t energy = v.fillHold == FH_FILL ? (uint8_t)EN_PEAK : v.fillHold == FH_DRAIN ? (uint8_t)EN_BREAK : v.energy;
     uint16_t bits = clockBar(v.shownStep, energy, v.ms);
     if (v.rec) bits = (uint16_t)(~bits & kAll);
-    if (!v.wait.any(v.nextPat)) return bits;
-    const bool thisBar = v.wait.any(-1) || v.bar == v.bars - 1;   // (only a Ground waits longer than a bar)
+    if (!v.wait.any()) return bits;
+    const bool thisBar = v.wait.atBar();   // (a Ground, and a song that waits for the end of this one, may be bars away)
     return (uint16_t)((bits & ~kTop) | ((thisBar ? fast(v.ms) : slow(v.ms)) ? kTop : 0));
 }
 

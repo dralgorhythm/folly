@@ -207,60 +207,106 @@ static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
 }
 
 // NEXT, right of the lanes and there only while something waits: what was asked for and has not come in, a token each (coming on filled, going off hollow),
-// and under them how long: the beats to the bar line, the bars to the end of the Ground (or the song) it waits for. It has the row's free end, `room`
-// wide; the table's cards and the embers leave it less, and then what does not fit is counted.
+// and under them how long: the beats to the bar line, or the bars to the end of the Ground (or the song) it waits for. What comes at one time stands
+// together over that time: first a song or a Round, which changes the most, then the bar line's, then the Ground that waits longer. It has the row's free
+// end, `room` wide; the table's cards and the embers leave it less, and then what does not fit is counted, but never the song.
 static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int room) {
     const WaitingView& w = f.wait;
-    if (!w.shows(f.tp.nextPat)) return;
-    struct Token { Str<20> t; uint32_t c; bool off; };
-    constexpr int kMax = 3 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4;   // (the song, the Ground, the chord, then the rest)
+    if (!w.any()) return;
+    // `bars`: how long it waits, 0: to the bar line. `leaves`: how soon it goes when there is no room: a mute has its ring on the lanes, a card its place on
+    // the table, a chord and the Ground nothing but this. `bare`: the count of what has gone
+    enum Leaves : uint8_t { Never, Last, Late, Soon, First };
+    struct Token { Str<20> t; uint32_t c; uint8_t bars; Leaves leaves; bool off, bare, on; };
+    constexpr int kMax = 4 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, the count, then the rest)
+    constexpr int kBeats = cap::kStepsPerBar / cap::kStepsPerBeat, kBeatsW = kBeats * 14 - 3, kBeatsLeast = kBeats * 5 - 1;
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     Token tk[kMax];
     int n = 0;
-    const auto add = [&](uint32_t c, bool off) -> Str<20>& { tk[n].c = c; tk[n].off = off; return tk[n++].t; };
+    const auto add = [&](uint32_t c, bool off, Leaves leaves, uint8_t bars = 0) -> Str<20>& {
+        Token& t = tk[n++];
+        t.c = c; t.bars = bars; t.leaves = leaves; t.off = off; t.bare = false; t.on = true;
+        return t.t;
+    };
     if (w.song) {
-        Str<20>& t = add(kAmber, false);
+        Str<20>& t = add(kAmber, false, Never, w.songBars);
         if (w.round) t.add("ROUND ").num(w.round);
         else t.add(w.name && *w.name ? w.name : "SONG");
     }
-    if (f.tp.nextPat >= 0) add(kAmber, false).ch('G').num(f.tp.nextPat + 1);
-    if (w.chord >= 0) add(kAmber, false).add(kNumerals[w.chord]);
-    for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l)).num(l + 1);
+    const auto ground = [&] { add(kAmber, false, Last, w.groundBars).ch('G').num(w.ground + 1); };
+    if (w.ground >= 0 && !w.groundBars) ground();
+    if (w.chord >= 0) add(kAmber, false, Late).add(kNumerals[w.chord]);
+    for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l), First).num(l + 1);
     for (int s = 0; s < kTableSlots; ++s) {
-        if (w.card[s]) add(slotColour((CardSlot)s), false);   // (no word: a small card)
-        if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true);
+        if (w.card[s]) add(slotColour((CardSlot)s), false, Soon);   // (no word: a small card)
+        if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true, Soon);
     }
-    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false).ch((char)('A' + s));
-    const auto wide = [&](int i) { if (!tk[i].t.n) return 12; const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + 8; return m < 18 ? 18 : m; };
-    const auto sum = [&] { int all = 0; for (int i = 0; i < n; ++i) all += wide(i) + kGap; return all; };
-    const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX;
-    if (w.song && w.name && sum() - kGap > in) { tk[0].t.clear(); tk[0].t.add("SONG"); }   // (its name only where there is room for it)
-    const int all = sum();
-    const bool named = word + all - kGap <= in;
-    constexpr int kCount = 24;   // "+12"
-    int shown = n, used = all - kGap;
-    if (!named) while (shown && used > in) { --shown; used = kCount; for (int i = 0; i < shown; ++i) used += wide(i) + kGap; }
-    int body = (named ? word : 0) + used;
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false, Soon).ch((char)('A' + s));
+    const int count = n;   // it stands at the end of the bar line's, whose it counts
+    add(kAmber, false, Never);
+    tk[count].bare = true;
+    tk[count].on = false;
+    if (w.ground >= 0 && w.groundBars) ground();
+    bool brief = false;   // the bars as a number alone
+    const auto wide = [&](int i) {
+        if (!tk[i].t.n) return 12;
+        const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + (tk[i].bare ? 0 : 8);
+        return m < 18 && !tk[i].bare ? 18 : m;
+    };
+    const auto barsText = [&](int bars) { Str<12> t; t.num(bars); if (!brief) t.add(" BARS"); return t; };
+    // the tokens from `i` that come at one time: where the next ones start, and how wide they are with their time under them
+    struct Group { int end, w; };
+    const auto group = [&](int i) {
+        const int from = i, bars = tk[i].bars;
+        int tokens = -kGap;
+        for (; i < n && (!tk[i].on || tk[i].bars == bars); ++i) if (tk[i].on) tokens += wide(i) + kGap;
+        bool others = false;
+        for (int k = 0; k < n; ++k) others = others || (tk[k].on && (k < from || k >= i));
+        const int under = bars ? Canvas::measure(F::kMono400_16, barsText(bars).c_str()) : others ? kBeatsLeast : kBeatsW;   // (beats that others stand beside are no wider than what they are for)
+        return Group{i, tokens > under ? tokens : under};
+    };
+    const auto next = [&](int i) { while (i < n && !tk[i].on) ++i; return i; };
+    const auto row = [&] { int all = -kApart; for (int i = next(0); i < n;) { const Group g = group(i); all += g.w + kApart; i = next(g.end); } return all; };
+    const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX + 4;   // (a last letter may stand a little into the round end)
+    if (w.song && row() > in) { tk[0].t.clear(); tk[0].t.add("SONG"); }   // (its name, or the Round's number, only where there is room for it)
+    for (int gone = 0; row() > in;) {
+        int worst = -1;
+        for (int i = 0; i < n; ++i) if (tk[i].on && !tk[i].bare && (worst < 0 || tk[i].leaves >= tk[worst].leaves)) worst = i;
+        if (tk[worst].leaves < Soon) {   // what is left has no other sign: the count goes, then the word BARS, before any of it
+            if (tk[count].on) { tk[count].on = false; continue; }
+            if (!brief) { brief = true; continue; }
+        }
+        if (tk[worst].leaves == Never) break;
+        tk[worst].on = false;
+        tk[count].on = !brief;
+        tk[count].t.clear();
+        tk[count].t.ch('+').num(++gone);
+    }
+    const bool named = word + row() <= in;
+    int body = (named ? word : 0) + row();
     if (body < kSideW - 2 * kPadX) body = kSideW - 2 * kPadX;
-    capsule(cv, x, kSideY, body + 2 * kPadX, kSideH, 0, kSideH / 2);
-    int tx = x + kPadX;
-    if (named) { cv.text(F::kDisplay600_16, tx, kSideY + 2, "NEXT", kAmber, Align::Left, kLs02); tx += word; }
-    for (int i = 0; i < shown; ++i) {
-        const int wd = wide(i);
-        if (tk[i].off) cv.stroke(tx, kSideY + 3, wd, kTokenH, 2, tk[i].c, false, 255, 4);
-        else cv.fill(tx, kSideY + 3, wd, kTokenH, tk[i].c, 255, 4);
-        cv.text(F::kDisplay600_16, tx + wd / 2, kSideY + 2, tk[i].t.c_str(), tk[i].off ? tk[i].c : kDark, Align::Center);
-        tx += wd + kGap;
-    }
-    if (shown < n) { Str<8> m; m.ch('+').num(n - shown); cv.text(F::kDisplay600_16, tx, kSideY + 2, m.c_str(), kAmber); }
-    const int by = kSideY + kSideH - 11;
-    int bx = x + kPadX;
-    if (w.atBar() || w.bars <= 1) for (int b = 0, beats = cap::kStepsPerBar / cap::kStepsPerBeat; b < beats; ++b, bx += 14) cv.fill(bx, by, 11, 4, kAmber, b < beats - w.beats ? 60 : 255, 1);   // burnt down from the left, as the bar goes
-    if (w.bars > 1) {
-        Str<12> t;
-        t.num(w.bars).add(" BARS");
-        const int right = x + kPadX + body, tw = Canvas::measure(F::kMono400_16, t.c_str());
-        if (right - tw >= bx) cv.text(F::kMono400_16, w.atBar() ? right : bx, kSideY + kSideH - 20, t.c_str(), kAmber, w.atBar() ? Align::Right : Align::Left);   // (no room beside the beats: its token is enough)
+    capsule(cv, x, kSideY, body + 2 * kPadX < room ? body + 2 * kPadX : room, kSideH, 0, kSideH / 2);
+    int gx = x + kPadX;
+    if (named) { cv.text(F::kDisplay600_16, gx, kSideY + 2, "NEXT", kAmber, Align::Left, kLs02); gx += word; }
+    for (int i = next(0); i < n; i = next(i)) {
+        const Group g = group(i);
+        const int bars = tk[i].bars;
+        for (int tx = gx; i < g.end; ++i) {
+            if (!tk[i].on) continue;
+            const int wd = wide(i);
+            if (tk[i].bare) cv.text(F::kDisplay600_16, tx, kSideY + 2, tk[i].t.c_str(), tk[i].c);
+            else {
+                if (tk[i].off) cv.stroke(tx, kSideY + 3, wd, kTokenH, 2, tk[i].c, false, 255, 4);
+                else cv.fill(tx, kSideY + 3, wd, kTokenH, tk[i].c, 255, 4);
+                cv.text(F::kDisplay600_16, tx + wd / 2, kSideY + 2, tk[i].t.c_str(), tk[i].off ? tk[i].c : kDark, Align::Center);
+            }
+            tx += wd + kGap;
+        }
+        if (bars) cv.text(F::kMono400_16, gx, kSideY + kSideH - 20, barsText(bars).c_str(), kAmber);
+        else {   // burnt down from the left, as the bar goes
+            const int pitch = ((g.w < kBeatsW ? g.w : kBeatsW) + 3) / kBeats;
+            for (int b = 0; b < kBeats; ++b) cv.fill(gx + b * pitch, kSideY + kSideH - 11, pitch - (pitch > 8 ? 3 : 1), 4, kAmber, b < kBeats - w.beats ? 60 : 255, 1);
+        }
+        gx += g.w + kApart;
     }
 }
 
@@ -318,91 +364,112 @@ static void laneMark(Canvas& cv, int cx, int cy, uint8_t source, uint32_t c, boo
     else cv.fill(x, y, w, h, lit ? c : mix(c, kScreenBg, 150), 255, r);
 }
 
+// REC in the place seat: red and filled where a lane key writes (over the song on every page: that take is of the whole panel), an outline that says
+// NO REC on a page where it does not, amber while it waits for PLAY.
+struct Mark { const char* word = nullptr; uint32_t c = 0; bool filled = false; };
+static Mark recMark(const Ui& ui) {
+    if (ui.recWaits()) return {"REC " GLYPH_PLAY, kAmber, false};
+    if (!ui.stepRecording() && !ui.taking()) return {};
+    return ui.taking() || ui.recWritesHere() ? Mark{"REC", kWarn, true} : Mark{"NO REC", kCapMute, false};
+}
+
 // The pill, on every page (design 5's permanent line): the page's name (a lock open: where it is), the key's printed cap when the page isn't
 // named for it (C1: EXCITE · FLT 1), the faces as dots (the arrows move them: design 11.2), then the ten lanes as marks with the selected one lit
-// (shape = source, lit = sounding, hollow = muted or left out by a solo). REC writing the lane keys' steps (L9) says REC in place of the name. Returns its ends.
+// (shape = source, lit = sounding, hollow = muted or left out by a solo). Returns its ends.
 // What the place seat says, the first row that holds (hints-and-state; one table, so a page never argues with the footer):
 //   0 a message (drawToast)
-//   1 REC armed or waiting for PLAY          4 KNOBS, GROUNDS: what a held key makes of the knobs or keys
-//   2 a held key's job for the ten lane keys 5 LOCK: the step whose knobs these are
-//   3 HAND, CHORDS, MOD: a held layer        6 the place: whose · the key's page · its face (· what the keys are, when not lanes)
-// then what is on beside it: SONG n/m, KEYS, LIT, SOLO.
+//   1 a held key's job for the ten lane keys 4 LOCK: the step whose knobs these are
+//   2 HAND, CHORDS, MOD: a held layer        5 the place: whose · the key's page · its face (· what the keys are, when not lanes)
+//   3 KNOBS, GROUNDS: what a held key makes of the knobs or keys
+// then what is on beside it: SONG n/m, KEYS, LIT. REC and SOLO stand before all of it as marks and hide none of it.
 static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int& x0, int& x1) {
     const Ground& pat = ui.pattern();
     const Place pl = ui.place();
-    Str<32> name, cap, sound, faceName;   // (the place's sentence: `name` is whose it is, `sound` the lane's sound, `cap` the page, `faceName` its face)
-    Str<48> keys;
-    bool placed = false;
+    // The seat's words, in the order they stand. The seat is one width: rank 0 is always there, and the others come in by rank while there is room
+    struct Part { const char* t; uint8_t rank; bool own, dot, glue; int8_t with; int w; };   // `own`: in its owner's colour; `dot`: a dot before it; `glue`: none after it; `with`: only beside this one
+    enum Rank : uint8_t { Always, First, Whose, Count, Face, Word, SoundName, Ranks };
+    constexpr int kSeatWords = 10;
+    Part parts[kSeatWords];
+    int n = 0;
+    const auto add = [&](const char* t, Rank rank, bool own = false, bool dot = true, bool glue = false, int with = -1) {
+        parts[n++] = {t, rank, own, dot, glue, (int8_t)with, Canvas::measure(F::kDisplay600_16, t, kLs02)};
+    };
+    Str<32> name, sound, playing, count, lit;
+    bool what = false;   // it says what the lane keys are
     uint32_t nameC = acc;
-    if (ui.stepRecording()) { name.add("REC"); nameC = kWarn; }   // the lane keys write steps (L9): the pill says so
-    else if (ui.recWaits()) name.add("REC " GLYPH_DOT " PLAY STARTS IT");
-    else if (ui.muteHeld()) name.add("MUTE " GLYPH_DOT " LANE KEYS");
-    else if (ui.fxHeld()) name.add("THROW ").add(app::sendName(ui.project(), ui.shift())).add(" " GLYPH_DOT " LANE KEYS");
-    else if (const char* verb = ui.verbName()) name.add(verb).add(" " GLYPH_DOT " LANE KEYS");
-    else if (ui.handHeld()) name.add("HAND");                       // the lane keys are the hand's cards
-    else if (ui.harmonyHeld()) name.add("CHORDS");                  // the lane keys are chords (H04b)
-    else if (ui.modHeld()) name.add("MOD " GLYPH_DOT " TURN A KNOB");
-    else if (ui.bigSteps()) name.add("KNOBS " GLYPH_DOT " BIG STEPS");
-    else if (ui.deckHeld()) name.add("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
-    else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; }
+    const auto job = [&](const char* t, const char* how = nullptr) { add(t, Always, true); if (how) add(how, First, true); };   // a held key's: what it is, and what to press
+    if (ui.muteHeld()) job("MUTE", "LANE KEYS");
+    else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), ui.shift())); job(name.c_str(), "LANE KEYS"); }
+    else if (const char* verb = ui.verbName()) job(verb, "LANE KEYS");
+    else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
+    else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
+    else if (ui.modHeld()) job("MOD", "TURN A KNOB");
+    else if (ui.bigSteps()) job("KNOBS", "BIG STEPS");
+    else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
+    else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
     else if (pl != Place::Count) {
         // The place, one sentence on every page (hints-and-state): whose it is, the key's page, its face. A lane's page leads with the lane and its sound,
-        // the mix's half of a key with ALL in gold, HOME, WORLD and HARMONY with the Ground, the rest with SONG. `cap` holds the page and the face.
+        // the mix's half of a key with ALL in gold, HOME, WORLD and HARMONY with the Ground, the rest with SONG.
         const Place kp = ui.keyPlace();
         const ViewRow& row = viewOf(kp);
         const bool whole = ui.wholeMix();
         const bool lanes = kp == Place::Source || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
+        Rank who = Whose;
         if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
-        else { name.add("SONG"); nameC = kCapInk; }
-        placed = true;
-        cap.add(GLYPH_DOT).add(ui.onChords() ? "HARMONY" : row.name);
-        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
-        const size_t keyLen = strlen(row.name);
-        if (strcmp(face, row.name)) faceName.add(GLYPH_DOT).add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face);   // (WORLD · A, not WORLD · WORLD A)
+        else { name.add("SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
+        add(name.c_str(), who, true);
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
             Text sn;
             if (samplerOf(pj, ui.sel())) page::sampleName(sn, ui, ui.sel());
             else sn.add(app::soundName(pj.sounds[ui.sel()].engine, pj.sounds[ui.sel()].preset, pj.sounds[ui.sel()].role));
             page::upper(sn);
-            if (sn.n) sound.ch(' ').add(sn.c_str());
+            if (sn.n) { sound.ch(' ').add(sn.c_str()); add(sound.c_str(), SoundName, true, false, false, 0); }
         }
-        // STEP: what the lane keys do here (H04c; K5: every control says what it is): a KEY or CHORD lane's notes, a FREE lane's steps
-        if (ui.onTable()) keys.add(GLYPH_DOT "KEYS: CARDS");   // DECK's HAND: the lane keys are the hand (design 13.2)
-        if (ui.onChords()) keys.add(GLYPH_DOT "KEYS: CHORDS");   // HARMONY: the lane keys are chords (its shelf says whether a key writes or plays)
-        if (pl == Place::Step) keys.add(GLYPH_DOT "KEYS: ").add(ui.noteKeys() ? "NOTES" : "STEPS");
+        add(ui.onChords() ? "HARMONY" : row.name, Always);
+        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        const size_t keyLen = strlen(row.name);
+        if (strcmp(face, row.name)) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
+        // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): DECK's HAND (design 13.2), HARMONY (its shelf
+        // says whether a key writes or plays), STEP's two faces
+        const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? ui.noteKeys() ? "NOTES" : "STEPS" : nullptr;
+        what = are != nullptr;
+        if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
     } else {
-        name.add(kModeViews[(int)ui.mode()].name);
+        job(kModeViews[(int)ui.mode()].name);
     }
-    if (!keys.n && f.tp.playing && f.tp.songPlaying) {   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1). A take says REC on every page
-        keys.add(ui.taking() ? GLYPH_DOT "REC SONG " : GLYPH_DOT "SONG ").num(f.tp.playRow + 1);
-        if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
+    if (!what && f.tp.playing && f.tp.songPlaying) {   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1)
+        count.add("SONG ").num(f.tp.playRow + 1);
+        if (ui.project().rowLen) count.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
+        add(count.c_str(), Count);
     }
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
-    if (plays && !ui.taking()) { keys.clear(); keys.add(ui.keysLatch() ? GLYPH_DOT "LIT L" : GLYPH_DOT "KEYS L").num(ui.sel() + 1).add(GLYPH_DOT "OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); }
-    else if (ui.litLane() >= 0 && !ui.taking()) keys.add(GLYPH_DOT "LIT L").num(ui.litLane() + 1);   // (they play on under every page: the dot puts them out)
-    if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
+    if (plays) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, n - 1); }
+    else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
     const bool house = pl == Place::Step;   // (STEPS and NOTES)
-    const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
+    int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0;
+    const int face = house ? ui.noteKeys() : ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
-    const int nameW = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02);
-    const int keysW = keys.n ? Canvas::measure(F::kDisplay600_16, keys.c_str(), kLs02) : 0;
-    // the seat is full: the lane's sound is the first word to go, then the face's name (its dots still say which)
-    const int restW = kPad + keysW + faces * kDot + (faces ? 6 : 0) + 8 + Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02);
-    const int soundW = Canvas::measure(F::kDisplay600_16, sound.c_str(), kLs02), faceW = Canvas::measure(F::kDisplay600_16, faceName.c_str(), kLs02);
-    if (restW + nameW + soundW + faceW <= kHeadW) { name.add(sound.c_str()); cap.add(faceName.c_str()); }
-    else if (restW + nameW + faceW <= kHeadW) cap.add(faceName.c_str());
-    else if (restW + nameW + soundW <= kHeadW) name.add(sound.c_str());
-    else if (placed && restW + nameW > kHeadW) {   // (still full: the page and what the keys are stay, whose it is goes)
-        Str<32> page;
-        page.add(cap.c_str() + sizeof(GLYPH_DOT) - 1);
-        name.clear();
-        cap.clear();
-        cap.add(page.c_str());
-    }
-    const int nameW2 = Canvas::measure(F::kDisplay600_16, name.c_str(), kLs02), capW = cap.n ? Canvas::measure(F::kDisplay600_16, cap.c_str(), kLs02) : 0;
+    // before the words, a mark for what is on whatever the page: REC, and SOLO, which silences the other lanes until it is let go
+    const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}};
+    const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
+    int head = kPad;
+    for (const Mark& m : on) head += m.word ? markW(m) + 6 : 0;
+    for (int i = 0, least = 0; i < n; ++i) if (parts[i].rank == Always && (least += parts[i].w) > kHeadW - 8 - head - faces * kDot - 6) faces = 0;   // (its dots give way to a name)
+    const int room = kHeadW - 8 - head - faces * kDot - (faces ? 6 : 0), dotW = Canvas::measure(F::kDisplay600_16, GLYPH_DOT, kLs02);
+    const auto wide = [&](unsigned set) {
+        int w = 0;
+        for (int i = 0, joins = 1; i < n; ++i) if (set >> i & 1) { w += parts[i].w + (parts[i].dot && !joins ? dotW : 0); joins = parts[i].glue; }
+        return w;
+    };
+    unsigned set = 0;
+    for (int rank = Always; rank < Ranks; ++rank)
+        for (int i = 0; i < n; ++i)
+            if (parts[i].rank == rank && (parts[i].with < 0 || set >> parts[i].with & 1) && (rank == Always || wide(set | 1u << i) <= room)) set |= 1u << i;
+    Str<48> words[2];   // whose it is, or what a held key is, in its colour; then the rest
+    for (int i = 0, joins = 1; i < n; ++i) if (set >> i & 1) { words[!parts[i].own].add(parts[i].dot && !joins ? GLYPH_DOT : "").add(parts[i].t); joins = parts[i].glue; }
     int marks = kLanes;
     // Seats (hints-and-state): the pill starts and ends at one x on every page, and the lanes stand at one x in it. The head is the place's
     // seat: its words are cut to it, never the other way round.
@@ -418,11 +485,20 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     capsule(cv, x0, y0, w, kPillH, 0, kPillH / 2);
     if (ui.unsaved()) cv.fill(x0 + 5, y0 + kPillH / 2 - 3, 6, 6, kWarn, 255, 3);   // the song has edits no slot holds (in the margin: nothing else moves)
     int x = x0 + kPad;
+    for (const Mark& m : on) {
+        if (!m.word) continue;
+        const int w = markW(m);
+        if (m.filled) cv.fill(x, y0 + 3, w, kPillH - 6, m.c, 255, 4);
+        else cv.stroke(x, y0 + 3, w, kPillH - 6, 2, m.c, false, 255, 4);
+        cv.text(F::kDisplay600_16, x + w / 2, y0 + 5, m.word, m.filled ? kScreenBg : m.c, Align::Center, 0);
+        x += w + 6;
+    }
     const int dots0 = x0 + kHeadW - 8 - faces * kDot, textEnd = dots0 - (faces ? 6 : 0);   // the faces' dots close the seat, at one x for a page's count
-    cv.text(F::kDisplay600_16, x, y0 + 5, name.c_str(), nameC, Align::Left, kLs02, textEnd - x);
-    x += nameW2;
-    if (cap.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, cap.c_str(), placed ? kCapInk : kCapMute, Align::Left, kLs02, textEnd - x); x += capW; }
-    if (keys.n && x < textEnd) { cv.text(F::kDisplay600_16, x, y0 + 5, keys.c_str(), ui.taking() ? kWarn : kCapInk, Align::Left, kLs02, textEnd - x); x += keysW; }
+    for (int i = 0; i < 2; ++i) {   // count-ok: the two colours
+        if (!words[i].n || x >= textEnd) continue;
+        cv.text(F::kDisplay600_16, x, y0 + 5, words[i].c_str(), i ? kCapInk : nameC, Align::Left, kLs02, textEnd - x);
+        x += Canvas::measure(F::kDisplay600_16, words[i].c_str(), kLs02);
+    }
     for (int k = 0; k < faces; ++k) {
         const int cx = dots0 + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
         if (k == face) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);

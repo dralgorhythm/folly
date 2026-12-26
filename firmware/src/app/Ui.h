@@ -77,6 +77,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool recOn() const { return recHeld_ || recLatched_; }   // REC: held, or tapped on
     bool recKeeps() const override { return tp_.playing && (recOn() || tp_.draft.on || takeHas()); }
     bool stepRecording() const { return recOn() && tp_.playing && !songOn(); }   // the lane keys write steps (L9)
+    bool recWritesHere() const;   // ... on this page they do: not where they are steps, cards or places, or only pick a lane
     bool taking() const { return recOn() && tp_.playing && songOn(); }   // the song plays: what lands goes into it, and no step is written (design 13.1)
     bool songOn() const { return tp_.songPlaying || tp_.draft.on; }   // the song plays, or is being made by playing it (SongDraft)
     const SongDraft* draft() const { return tp_.draft.on ? &tp_.draft : nullptr; }
@@ -662,6 +663,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
+    void asked();
+    bool songFirst() const { return songs_.coming() && !waiting().songBars; }   // another song has the next bar line
     void noteKey(int key);
     void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
     void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }
