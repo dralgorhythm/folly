@@ -87,8 +87,8 @@ float FxChorus::process(const float* inL, const float* inR, float* outL, float* 
             float at = (float)k - d, g = g0 + gStep;
             k = wc - k;
             for (int j = 0; j < m;) {
-                if (at < 0.0f) { at += 1.0f; --k; }
-                else if (at >= 1.0f) { at -= 1.0f; ++k; }
+                while (at < 0.0f) { at += 1.0f; --k; }   // (while: DELAY turned from stop to stop moves the read by more than a sample a sample)
+                while (at >= 1.0f) { at -= 1.0f; ++k; }
                 k &= kRing - 1;
                 int run = readRun(at, dStep, m - j);
                 run = run < kRing - wc ? run : kRing - wc;
