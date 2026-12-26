@@ -784,7 +784,7 @@ struct Player {
             if (n == 1 + c % 3 - a / 2 % 2) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
             tap(Key::Lane);
             turn(1, 1);
-            if ((c >> n) & 1) { pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16].flags ^= kStepOn; ui->undoing().more(); }   // (a note in it)
+            if ((c >> n) & 1) { StepCore& here = pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16]; setStepOn(here, !stepOn(here)); ui->undoing().more(); }   // (a note in it)
             run(700);
             load((b >> n) % 3 ? kNewRow + (b >> n) % 3 : (b >> n) % 4);
         }
