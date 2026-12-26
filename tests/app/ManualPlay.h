@@ -769,7 +769,7 @@ void readHarmony() {
     r.press("PLAY"); r.bars(1); r.wait(200); r.hold("SHIFT"); r.lane(6); r.letGo("SHIFT"); r.wait(250); r.is(r.tp.chordDegree == 5, "at once with SHIFT there too");
     r.at("The other pages of");
     r.with("SHIFT", "FACE ON"); r.is(r.ui->face() == 1, "nine dots and the arrow: INFO's second page"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
-    r.at("says how a lane listens");
+    r.at("says how a lane's notes are read");
     r.press("SOURCE"); r.face(1);
     for (const char* s : {"OWN NOTES", "IN KEY", "TO CHORD", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'O' ? -1 : 1);
 }
