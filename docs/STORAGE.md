@@ -90,10 +90,12 @@ the newest, if it turns out damaged); a mark at the end of the file counts the s
 to fall back on the older one. UNDO never touches a saved song. No song is ever renamed: FatFs's rename is two directory writes, and a power cut between
 them leaves two names on one chain, which is what the check refuses.
 
-**A step's note is its pitch** (issue 1935; `docs/STEP.md` says how it plays). A song from before that stored a position in the same byte. The file's version did
-not move for it: a lane's record that ends before its `home` byte is from before, and the reader writes each of its notes again on the position it held, so the song
-sounds as it did (`spellOldNotes`; `tests/app/test_old_songs.cpp`). The other way is not guarded: a build from before reads a newer song's following lanes on other
-notes, and if it saves the song it writes the lanes without their home, so the notes are lost for good. Never go back to an older build with songs a newer one saved.
+**A song from before 2026-12-26 is refused, not misread.** Two things changed meaning in place, and the file's version did not move for either: a sound's
+values (each sound says which build's they are, `kSoundsNow` in `ProjectFile.cpp`) and a step's note, which is its pitch now and was a position (issue 1935;
+`docs/STEP.md`). A file with an older sound, or a lane that ends before its `home` byte, does not load: the song in memory stays, PROJECTS says SLOT UNREADABLE and still
+shows the name, and the next save there replaces it. The same goes for a kit with an older sound, and a preset from before DRIVE and BITS were as they are.
+Until the first release a change of meaning moves `kSoundsNow`; from then on it converts. The other way is not guarded: a build from before
+the change reads a newer song's lanes on other notes, and what it saves is lost for good. Never go back to an older build with songs a newer one saved.
 
 **Deleting a project** removes both files, the older one first, so a power cut between the two never leaves the save before it in its place. The undo is
 a copy in memory of the last song deleted, made from what a load would give. It is gone with the power, or once another song is saved to that slot. A

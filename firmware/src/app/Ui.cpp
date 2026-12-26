@@ -437,7 +437,7 @@ bool Ui::handLights(uint16_t& keys) const {
     int slot;
     uint8_t channel;
     if (ps.shift || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
-    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, false, &w.hand});
+    keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, &w.hand});
     return true;
 }
 

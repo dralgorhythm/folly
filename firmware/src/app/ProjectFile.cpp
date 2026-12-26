@@ -10,14 +10,11 @@
 #include "app/FxParams.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
-#include "app/Spelling.h"
 #include "app/OldAmp.h"
 #include "app/OldLfo.h"
 #include "engines/ColourParams.h"
-#include "engines/Metal.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
-#include "engines/String.h"
 
 namespace app {
 
@@ -34,58 +31,6 @@ static uint8_t fileStack(uint8_t stack) {
     if (stack == STACK_NINTH) return STACK_FLAT_NINTH;
     if (stack == STACK_FLAT_NINTH) return STACK_NINTH;
     return stack;
-}
-
-// `by` more on the LEVEL step `pos` plays at (its lock, or the lane's own), 0.1 dB. A step whose locks are full stays as it is.
-static void raiseStep(const Project& pj, Ground& g, int lane, int pos, int by) {
-    namespace col = engines::colour;
-    constexpr int kKey = kLockColour + col::LEVEL;
-    int level = pj.sounds[lane].colour[col::LEVEL], first = 0;
-    for (int n = findLocks(g, pos, &first), i = first; i < first + n; ++i) if (g.locks[i].key == kKey) level = g.locks[i].value;
-    const core::ParamDef& d = col::kParamDefs[col::LEVEL];
-    if (by && level > d.lo) setLock(g, pos, kKey, (int16_t)clampi(level + by, d.lo, d.hi));
-}
-
-// DRIVE locks from before DRIVE kept a lane's loudness: the lane's own cut is in its trim (getSound), so a step gets the difference in LEVEL.
-static void keepDriveLocks(Project& pj) {
-    namespace col = engines::colour;
-    for (Ground& g : pj.grounds)
-        for (int pos = 0; pos < cap::kGroundSteps && g.nLocks; ++pos) {
-            int first = 0;
-            const int n = findLocks(g, pos, &first), lane = pos / cap::kMaxSteps;
-            for (int i = first; i < first + n; ++i)
-                if (g.locks[i].key == kLockColour + col::DRIVE) {
-                    raiseStep(pj, g, lane, pos, col::driveTrim(g.locks[i].value) - col::driveTrim(pj.sounds[lane].colour[col::DRIVE]));
-                    break;   // (the locks moved)
-                }
-        }
-}
-
-// A song whose compressor was on, from before it read peaks: it holds the hits down further, so the whole mix came back about 2.3 dB quieter
-// (0.8 to 4.7 over the factory songs of K6, K7 and K8): MAKEUP gives that back.
-static void keepCompLevel(Project& pj) {
-    constexpr int kActive = 0, kMakeup = 5, kQuieter = 12;   // count-ok: COMP's knobs (app/FxParams.cpp kComp); 2.3 dB in MAKEUP's steps
-    if (pj.fx.comp[kActive]) pj.fx.comp[kMakeup] = (int16_t)clampi(pj.fx.comp[kMakeup] + kQuieter, 0, 127);
-}
-
-// A STRING or METAL lane from before those engines held their loudness across the keys: its trim takes what the notes it plays gained or lost, on
-// average, so the song keeps its mix.
-static void keepKeyLevel(Project& pj, int lane) {
-    Sound& snd = pj.sounds[lane];
-    const bool string = snd.engine == core::unit::String;
-    if (!string && snd.engine != core::unit::Metal) return;
-    int notes = 0, hits = 0;
-    for (const Ground& g : pj.grounds) {
-        const LaneHead& h = g.lanes[lane];
-        int on = 0;
-        for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
-            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNotch(pj, g, lane, stepAt(g, lane, s)); ++on; }   // (its position, as semitones on every lane: what the trim was worked out from, and a song this old has no other kind)
-        if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
-        hits += on;
-    }
-    if (!hits) return;
-    const float note = (float)notes / (float)hits;
-    snd.trim = (int16_t)clampi(snd.trim + (string ? engines::string::keyTrim(note) : engines::metal::keyTrim(snd.params, note)), lim::kTrim.lo, lim::kTrim.hi);
 }
 
 static void sanitizeTodaysPages(Project& pj) {
@@ -120,7 +65,6 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, const SampleLib* lib, i
     sanitizeTodaysPages(scratch);
     kitOf(scratch, scratch.name, out);
     out.group = group;
-    for (Sound& s : out.sounds) s.stacks = 0;   // (a kit has no steps of its own to keep)
     return true;
 }
 void sanitize(Project& pj) {
@@ -237,12 +181,9 @@ SampleTable& sampleTable() {
     if (!t) t = new SampleTable();
     return *t;
 }
-// What a file's sounds are, written after each: 0 (or nothing), then DRIVE and BITS as they are today (engines/ColourParams.h), then STRING and METAL level across the keys,
-// then a chord sound playing a chord step's root (app/ChordSound.h), then REVERB DECAY reaching 30 s
-enum : uint8_t { kSoundsDrive = 1, kSoundsKeys = 2, kSoundsRoot = 3, kSoundsTails = 4, kSoundsNow = kSoundsTails };
-bool gOldColour;   // the file being read is from before DRIVE and BITS changed: its BITS locks are converted (KIT is read first)
-bool gOldDecay;    // ... from before DECAY reached 30 s: every value that sets it is converted
-bool isDecay(int unit, int index) { return unit == core::unit::FxReverb && index == 1; }   // count-ok: DECAY's place among REVERB's knobs
+// What a file's sounds are, written after each: DRIVE, BITS, the levels across STRING's and METAL's keys, a chord sound on a chord step and REVERB's DECAY
+// as they are today. A file from before is refused, not misread; so is a song whose steps hold no pitch (getGround).
+constexpr int kSoundsNow = 4;
 
 // How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
 // up to the last non-zero (an unknown unit keeps its values, and a missing value reads as 0).
@@ -285,10 +226,9 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.tempLand);
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
-    o.u8(pj.clock);   // (appended: an older file kept it on its sounds, see oldClock)
-    o.u8(pj.loud);   // (appended: an older file was never measured)
+    o.u8(pj.clock);
+    o.u8(pj.loud);
 }
-constexpr uint8_t kNoClock = 0xff;   // META had no CLOCK: an older file
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
     if (len >= 0) {
@@ -309,16 +249,9 @@ void getMeta(Cur& c, Project& pj) {
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
-    pj.clock = (uint8_t)c.u8(kNoClock);
+    pj.clock = (uint8_t)c.u8(pj.clock);   // (a kit's META ends at its name)
     pj.loud = (uint8_t)c.u8(0);
 }
-// An older file's CLOCK: on its first sound's GLOBAL page, which only CATHODE and the sampler have (another engine's file never held it: INT).
-uint8_t oldClock(const Project& pj) {
-    const Sound& s = pj.sounds[0];
-    const int v = s.engine == core::unit::Cathode || s.engine == core::unit::Sampler ? s.params[PG_GLOB * kParamsPerPage + 4] : 0;
-    return (uint8_t)clampi(v, lim::kClock.lo, lim::kClock.hi);
-}
-
 // ---- KIT: one record per lane's sound
 void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u16(s.engine);
@@ -332,11 +265,11 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     putValues(o, s.colour, valueCount(s.colour, cap::kColourParams, core::unit::Colour, paramsOf));
     o.u8(0);   // (LISTEN's columns were here, each with its bytes: they are movers now, at the end)
     o.u8(0);
-    o.u8(s.role);   // (appended: an older file's sounds play NONE)
-    o.u16(s.trim);  // (appended: an older file's sounds have their loudness match inside LEVEL)
-    o.u8(kSoundsNow);   // (appended: an older file's sounds are converted)
-    o.u8(s.stacks);
-    o.u8(cap::kMovers);   // (appended: an older file's LISTEN columns become movers)
+    o.u8(s.role);
+    o.u16(s.trim);
+    o.u8(kSoundsNow);
+    o.u8(0);   // (a song from before app/ChordSound.h's rule was marked here)
+    o.u8(cap::kMovers);
     o.u8(kMoverBytes);
     for (const Mover& m : s.movers) {
         o.u8(m.source);
@@ -346,7 +279,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
         for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
     }
     const bool own = s.slots.any() || s.slots.order;
-    o.u8(own ? cap::kLaneFx : 0);   // (appended: the lane's own effects; an older file's sounds have none)
+    o.u8(own ? cap::kLaneFx : 0);   // the lane's own effects
     if (!own) return;
     o.u8(kSlotBytes);
     o.u8(s.slots.order);
@@ -355,15 +288,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
         for (int v : r.v) o.u16(v);
     }
 }
-// A LISTEN column of a file from before the movers: column i drove the engine's point i from a source kind, a slot and a reading.
-void moverOfListen(Cur& r, int i, Mover& m) {
-    const int kind = r.u8(0), slot = r.u8(0), index = r.u8(0), follow = r.u8(0), depth = r.i16(0);
-    if (kind < 1 || kind > 4) return;   // count-ok: OFF, a World, the song's own, VEL, VALUE
-    const int sl = slot < cap::kWorldSlots ? slot : cap::kWorldSlots - 1, rd = index < cap::kReadings ? index : cap::kReadings - 1;   // (as it was read)
-    const uint8_t source[] = {moverWorld(sl, rd), (uint8_t)(MSRC_ZERO + rd), MSRC_VEL, MSRC_VALUE};
-    m = moverOn(source[kind - 1], (uint8_t)i, depth, follow < kMoverFollows ? (MoverFollow)follow : MFOL_SMOOTH);
-}
-int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds are (kSoundsNow)
+void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const uint8_t ch = s.midiCh, note = s.midiNote;   // makeProject's channel map stays unless the file says otherwise
     makeSound(s, (UnitId)c.u16(core::kNoUnit), paramsOf);
     s.preset = c.i16(s.preset);
@@ -375,22 +300,12 @@ int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds 
     getValues(c, s.params, cap::kSoundParams);
     getValues(c, s.colour, cap::kColourParams);
     const int n = c.u8(0), bytes = c.u8(0);
-    for (int i = 0; i < n; ++i) {
-        Cur r = c.sub((uint32_t)bytes);
-        if (i < cap::kListenPoints) {
-            moverOfListen(r, i, s.movers[i]);
-        }
-        r.skip();
-    }
+    c.sub((uint32_t)(n * bytes)).skip();
     const int role = c.u8(0);
     s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
-    const int made = c.u8(0);
-    if (made < kSoundsDrive) {
-        s.trim = (int16_t)(s.trim + engines::colour::driveTrim(s.colour[engines::colour::DRIVE]));   // (sanitize clamps it)
-        s.colour[engines::colour::BITS] = engines::colour::bitsFromOld(s.colour[engines::colour::BITS]);
-    }
-    s.stacks = c.u8(0) != 0 || made < kSoundsRoot;   // (an older song's chords sound as they did)
+    if (c.u8(0) < kSoundsNow) c.in->ok = false;
+    c.u8(0);
     const int movers = c.u8(0), each = c.u8(0);
     for (int i = 0; i < movers; ++i) {
         Cur r = c.sub((uint32_t)each);
@@ -418,7 +333,6 @@ int getSound(Cur& c, Sound& s, ParamsOf paramsOf) {   // what the file's sounds 
         }
         r.skip();
     }
-    return made;
 }
 
 // ---- FX: blocks keyed by the effect's unit id, each a rows x columns table (X04/X10 re-key them into slots, as new blocks)
@@ -436,49 +350,7 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
     return n;
 }
 constexpr int kFxBlocks = 8;
-bool gOldFx;   // the file being read is from before COMP's knobs and ROOM's EARLY did what they say (FX is read before every GRND)
-uint16_t gOldNotes;   // bit g: Ground g of the file being read is from before a step stored its pitch (issue 1935): its lanes' records end before their home
-static_assert(cap::kGrounds <= 16, "a bit a Ground");
-
-// A song from before a step stored its pitch and the chord it was written over (issue 1935). Each step held a position, as its lane counted, and
-// SCALE pulled every lane that said FREE. So the song plays as it did: FREE is IN KEY, each lane's home is where it stands, and every step that
-// holds a note is written again at its position, over the chord its Ground has there. A step that holds none stays as no hand wrote it: the lens
-// reads it as the resting position, which is where a rhythm's hit on it played. After sanitize.
-static void spellOldNotes(Project& pj) {
-    for (int gi = 0; gi < cap::kGrounds; ++gi) {
-        if (!(gOldNotes >> gi & 1)) continue;
-        Ground& g = pj.grounds[gi];
-        for (int l = 0; l < cap::kLanes; ++l) {
-            LaneHead& h = g.lanes[l];
-            if (h.pitch == (uint8_t)Follow::Free) h.pitch = (uint8_t)Follow::InKey;
-            homeLane(pj, g, l);
-            const Follow grid = gridOf(lensOf(pj, h, l));
-            for (int i = 0; i < cap::kMaxSteps; ++i) {
-                StepCore& s = stepAt(g, l, i);
-                if (!stepOn(s) && !stepNote(s)) continue;   // (never written)
-                const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, i));
-                setStepNote(s, sp.note);
-                setStepMarks(s, sp.marks);
-            }
-        }
-    }
-}
-constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with no value that an older build heard otherwise goes without it
-bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
-bool fxMoved(const FxSettings& fx) {
-    for (int i = 0; i < kCompValues; ++i) if (fxMoved(fx, core::unit::FxComp, i, fx.comp[i])) return true;
-    return fxMoved(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]) || fxMoved(fx, core::unit::FxPunch, kPunchAmount, fx.punch[kPunchAmount]);
-}
-bool fxMoved(const Project& pj) {   // ... or a step's lock, or a move of the song
-    for (const Ground& g : pj.grounds)
-        for (int i = 0; i < g.nLocks; ++i) {
-            core::ParamId p;
-            if (lockParam(g.locks[i].key, core::kNoUnit, &p) && fxMoved(pj.fx, p.unit, p.index, g.locks[i].value)) return true;
-        }
-    for (int i = 0; i < pj.moves.n; ++i) if (fxMoved(pj.fx, pj.moves.v[i].unit, pj.moves.v[i].index, pj.moves.v[i].value)) return true;
-    return fxMoved(pj.fx);
-}
-void putFx(Out& o, const FxSettings& fxIn, bool moved) {
+void putFx(Out& o, const FxSettings& fxIn) {
     FxBlock b[kFxBlocks];
     const int n = fxBlocks(const_cast<FxSettings&>(fxIn), b);   // (read only)
     o.u8(n);
@@ -488,7 +360,6 @@ void putFx(Out& o, const FxSettings& fxIn, bool moved) {
         o.u8(b[i].cols);
         for (int k = 0; k < b[i].rows * b[i].cols; ++k) o.u16(b[i].v[k]);
     }
-    if (moved) o.u8(kFxNow);
 }
 void getFx(Cur& c, FxSettings& fx) {
     FxBlock b[kFxBlocks];
@@ -505,17 +376,6 @@ void getFx(Cur& c, FxSettings& fx) {
                 if (in) to->v[r * to->cols + k] = v;
             }
     }
-    if (gOldDecay) fx.reverb[1] = decayFromOld(fx.reverb[1]);   // count-ok: DECAY (isDecay)
-    // A compressor that is off, with the ATTACK (10 ms) and RELEASE (150 ms) every project had until 2026-12-22: nobody chose them, so it takes
-    // today's when it is first turned on. One that is on keeps what its song was saved with.
-    constexpr int kActive = 0, kAttack = 3, kRelease = 4, kMakeup = 5;   // count-ok: COMP's knobs (app/FxParams.cpp kComp)
-    if (!fx.comp[kActive] && fx.comp[kAttack] == 85 && fx.comp[kRelease] == 75)
-        for (int k = kAttack; k <= kMakeup; ++k) fx.comp[k] = (int16_t)fxDefault(FX_COMP, k);
-    gOldFx = c.u8(0) < kFxNow;
-    if (!gOldFx) return;
-    for (int k = 0; k < kCompValues; ++k) fx.comp[k] = fxFromOld(fx, core::unit::FxComp, k, fx.comp[k]);
-    fx.reverb[kFxCharacter] = fxFromOld(fx, core::unit::FxReverb, kFxCharacter, fx.reverb[kFxCharacter]);
-    fx.punch[kPunchAmount] = fxFromOld(fx, core::unit::FxPunch, kPunchAmount, fx.punch[kPunchAmount]);
 }
 
 // ---- GRND: one section per Ground that differs from a new one
@@ -575,9 +435,9 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
         r.u8(fileStack(p.stack)); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
-        r.u8(g.flatNinths);
-        r.u8(g.fitted);   // W69, appended (an older file's Grounds keep the BARS they have)
-        r.u8(g.plainPeak);   // #1149, appended (an older file's Grounds keep the PEAK they had)
+        r.u8(0);   // (MIN9 steps from before the smoother ninth were marked here)
+        r.u8(g.fitted);
+        r.u8(0);   // (and a Ground from before PEAK's own beat)
         r.u32(g.laneFxOff);   // #1240, appended
         r.u8(cap::kChordSlots);   // #1923, appended: what each chord has of its own (an older file's are a bar each, stacked as the Ground says)
         r.u8(kChordOwnBytes);
@@ -599,7 +459,6 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             for (uint8_t k : w.knobs) r.u8(k);
             r.u8(w.mischief); r.u8(w.quantize); r.u8(w.cycle); r.u8(w.hear); r.u8(w.grid);
             r.u32(w.seed);
-            r.u8(w.shyMischief);   // (appended: an older song's Worlds keep the MISCHIEF they had)
         });
     // One look at each step and lock, and the counts filled in after: a song is packed inside one pass of the main loop (#1661)
     int steps = 0;
@@ -655,9 +514,9 @@ void getGround(Cur& c, Project& pj) {
         g.rest = (uint8_t)r.u8(g.rest);
         p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack))); p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
-        g.flatNinths = r.u8(1) != 0;   // (an older file: decided below, by its steps)
+        r.u8(0);
         g.fitted = (uint8_t)r.u8(0);
-        g.plainPeak = r.u8(1) != 0;
+        r.u8(0);
         g.laneFxOff = r.u32(0);
         const int owns = r.u8(0), ownBytes = r.u8(0);
         for (int i = 0; i < owns && ownBytes > 0; ++i) {
@@ -674,7 +533,7 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
-            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) gOldNotes |= (uint16_t)(1u << index);   // (no home: its steps hold positions, spellOldNotes)
+            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) c.in->ok = false;   // (no home: its steps hold positions in a scale, not pitches)
             for (const LaneByte& b : kLaneBytes) {   // (a file that ends sooner leaves the rest as a new lane has them)
                 const int was = laneByteGet(h, b);
                 laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
@@ -696,7 +555,6 @@ void getGround(Cur& c, Project& pj) {
             w.mischief = (uint8_t)r.u8(w.mischief); w.quantize = (uint8_t)r.u8(w.quantize); w.cycle = (uint8_t)r.u8(w.cycle);
             w.hear = (uint8_t)r.u8(w.hear); w.grid = (uint8_t)r.u8(w.grid);
             w.seed = r.u32(w.seed);
-            w.shyMischief = r.u8(1) != 0 && w.type != core::kNoUnit;
         }
         r.skip();
     }
@@ -718,11 +576,8 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub((uint32_t)lockBytes);
         const int lane = r.u8(-1), step = r.u8(-1), kind = r.u8(-1), index = r.u8(-1);
         const UnitId unit = (UnitId)r.u16(core::kNoUnit);
-        int16_t value = r.i16(0);
+        const int16_t value = r.i16(0);
         r.skip();
-        if (gOldColour && kind == LK_PARAM && unit == core::unit::Colour && index == engines::colour::BITS) value = engines::colour::bitsFromOld(value);
-        if (gOldDecay && kind == LK_PARAM && isDecay(unit, index)) value = decayFromOld(value);
-        if (gOldFx && kind == LK_PARAM) value = fxFromOld(pj.fx, unit, index, value);
         if (lane < 0 || lane >= cap::kLanes || step < 0 || step >= cap::kMaxSteps || index < 0) continue;
         int key = -1;
         if (kind == LK_PARAM) key = lockKeyOf({unit, (uint8_t)index}, pj.sounds[lane].engine);
@@ -733,12 +588,6 @@ void getGround(Cur& c, Project& pj) {
         }
         if (key >= 0) setLock(g, stepPos(lane, step), (uint8_t)key, value);   // (a full step or pool drops it)
     }
-    bool ninths = false;
-    for (int i = 0; i < g.nLocks; ++i) {
-        const StepLock& l = g.locks[i];
-        ninths |= l.key == lockKeyOfStep(LS_CHORD) && l.value > 0 && l.value < kChordCount && kChords[l.value].count == kNinth;
-    }
-    g.flatNinths = g.flatNinths && ninths;
 }
 
 // ---- SLIC, LOOP: the used entries, each with its place in the table
@@ -857,7 +706,6 @@ void getRowKits(Cur& c, Project& pj) {
 // AUTO: the song's knob moves (count, record size, records), written after ROW, whose slots they are in.
 // A song with a move that jumps has a byte more in each: a build before it reads the rest, and glides there.
 constexpr int kMoveBytes = 10;
-enum : uint8_t { kMovesSampler = 1, kMovesNow = kMovesSampler };   // what plays, written last. 0 (or nothing): a take kept a sampler's knobs and they played nothing
 void putMoves(Out& o, const Project& pj) {
     bool jumps = false;
     for (int i = 0; i < pj.moves.n; ++i) jumps = jumps || pj.moves.v[i].jump;
@@ -868,7 +716,6 @@ void putMoves(Out& o, const Project& pj) {
         o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
         if (jumps) o.u8(m.jump);
     }
-    o.u8(kMovesNow);
 }
 void getMoves(Cur& c, Project& pj) {
     const int n = c.u16(0), bytes = c.u8(0);
@@ -880,14 +727,9 @@ void getMoves(Cur& c, Project& pj) {
             m.slot = (uint8_t)q.u8(0); m.step = (uint16_t)(q.u16(0) & 0x7fff); m.kind = (MoveKind)q.u8(0); m.unit = (UnitId)q.u16(0);
             m.index = (uint8_t)q.u8(0); m.at = (uint8_t)q.u8(0); m.value = (int16_t)q.u16(0);
             m.jump = q.u8(0) & 1;
-            if (gOldDecay && m.kind == MoveKind::Fx && isDecay(m.unit, m.index)) m.value = decayFromOld(m.value);
-            if (gOldFx) m.value = fxFromOld(pj.fx, m.unit, m.index, m.value);
         }
         q.skip();
     }
-    if (c.u8(0) >= kMovesSampler) return;
-    for (int i = pj.moves.n - 1; i >= 0; --i)   // the song stays as it was heard
-        if (pj.moves.v[i].kind == MoveKind::Sound && pj.moves.v[i].unit == core::unit::Sampler) movesCut(pj.moves, i, i + 1);
 }
 // DECK: the project's own cards (app/Mint.h). The count so far, then a record per card: its id, slot and LIFE, the name's size and the name,
 // then its moves (count, record size, records). A move's kind and target are CardDo and CardTarget by value (append-only); sanitize drops
@@ -1127,7 +969,7 @@ bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     if (part == 0) {
         section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
         putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx, fxMoved(pj)); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
         return true;
     }
     if (const int i = part - 1; i < cap::kGrounds) {
@@ -1217,7 +1059,7 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
             s.raw(k.name, (size_t)len);
         });
         putKit(o, k.sounds, paramsOf, sections);
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx, fxMoved(k.fx)); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); });
         section(o, kTagSamples, sections, [&](Out& s) { putKitSamples(s, k.sounds, lib); });
     });
 }
@@ -1242,7 +1084,6 @@ bool readKit(ByteSource& in, Project& scratch, Kit& out, ParamsOf paramsOf, cons
     if (!readProject(seen, scratch, scratch, paramsOf, lib, missing)) return false;
     kitOf(scratch, scratch.name, out);
     out.group = seen.last < kKitGroupCount ? seen.last : 0;
-    for (Sound& s : out.sounds) s.stacks = 0;   // (a kit has no steps of its own to keep)
     return true;
 }
 
@@ -1270,9 +1111,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (!readHeader(src, h)) return false;
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : sampleTable().map) m = -1;
-    gOldColour = gOldDecay = gOldFx = false;
-    gOldNotes = 0;
-    bool samples = false, oldKeys = false;
+    bool samples = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
     for (int i = 0; i < h.sections && in.ok; ++i) {
@@ -1287,12 +1126,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                 const int n = s.u8(0);
                 for (int k = 0; k < n && in.ok; ++k) {
                     Cur r = s.sub16();
-                    if (k < cap::kLanes) {
-                        const int made = getSound(r, scratch.sounds[k], paramsOf);
-                        gOldColour |= made < kSoundsDrive;
-                        oldKeys |= made < kSoundsKeys;
-                        gOldDecay |= made < kSoundsTails;
-                    }
+                    if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
             } else if (t == kTagFx) getFx(s, scratch.fx);
@@ -1310,14 +1144,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     }
     if (!in.ok || body.left != 0 || in.crc != h.crc) return false;
     if (lib && samples) remap(scratch);
-    if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
-    if (gOldNotes) spellOldNotes(scratch);
-    if (gOldColour) {
-        keepDriveLocks(scratch);
-        keepCompLevel(scratch);
-    }
-    for (int l = 0; l < cap::kLanes && oldKeys; ++l) keepKeyLevel(scratch, l);
     tidy(scratch);
     oldLfosMove(scratch);
     oldAmpsMove(scratch);

@@ -1016,7 +1016,7 @@ static void testPanelForgets(bool playing) {
     }
 }
 
-// What a load says is the same stopped and playing, the worst first: an older save, samples that are not there, sounds converted, a kit a slot names.
+// What a load says is the same stopped and playing, the worst first: an older save, samples that are not there, a kit a slot names; or that it did not.
 static void testLoadSays(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     const auto second = [](Rig& r) { for (int b = 0; b < 4000 && !has(r.toast(), "NO KIT"); ++b) { r.sv.now += 20; r.ui->tick(); } return r.toast(); };
@@ -1028,15 +1028,15 @@ static void testLoadSays(bool playing) {
         bringIn(r, playing);
         ok(r.sv.lastBusy == Toast::Loading && has(r.toast(), "NEW ONE LOADED"), "LOADING while the card is read, then its name: " + r.toast() + how);
     }
-    {   // a song from before CATHODE went
+    {   // a song from before a step stored its pitch: refused, and what plays goes on
         Rig r;
         std::vector<uint8_t>& file = r.sv.card[3];
         file.resize(1u << 20);
-        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k6_song.nmpj", "rb");
+        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.nmpj", "rb");
         file.resize(f ? fread(file.data(), 1, file.size(), f) : 0);
         if (f) fclose(f);
         bringIn(r, playing);
-        ok(has(r.toast(), "LOADED") && !has(r.toast(), "CONVERTED"), "it loads as any other: " + r.toast() + how);
+        ok(has(r.toast(), "SLOT 4 UNREADABLE") && !r.isNew(), "a song this build refuses: " + r.toast() + how);
     }
     {
         Rig r;

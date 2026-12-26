@@ -1963,9 +1963,7 @@ static void testUndoFillNav() {
     // the band on top (design 5): ENERGY is the Ground's rest level (P03), MAIN the project's master level
     ok(r.labels(0) == "TEMPO,SWING,ENERGY,MAIN", "PLAY top row: " + r.labels(0));
     const int rest0 = r.pj->grounds[r.tp.pat].rest, main0 = r.pj->master;
-    r.pj->grounds[r.tp.pat].plainPeak = 1;
     r.turn(2, 3); ok(r.pj->grounds[r.tp.pat].rest != rest0, "T3 turns the Ground's ENERGY");
-    ok(!r.pj->grounds[r.tp.pat].plainPeak, "and an older song's PEAK is today's from there");
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,FILTER", "PLAY bottom row: " + r.labels(4));
@@ -2327,9 +2325,9 @@ static void testHarmonyHeard() {
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
     for (int l = 0; l < kLanes; ++l) r.lane(l).h.pitch = (uint8_t)Follow::Free;
     r.lane(5).h.pitch = r.lane(6).h.pitch = r.lane(7).h.pitch = (uint8_t)Follow::Chord;
-    r.pj->sounds[5].voices = 1; r.pj->sounds[5].stacks = 0;   // one voice: the root
-    r.pj->sounds[6].voices = 4; r.pj->sounds[6].stacks = 1;   // room for the chord
-    r.pj->sounds[7].voices = 4; r.pj->sounds[7].stacks = 1; r.pj->sounds[7].mute = 1;
+    r.pj->sounds[5].voices = 1;   // one voice: the root
+    r.pj->sounds[6].voices = 4;   // room for the chord
+    r.pj->sounds[7].voices = 4; r.pj->sounds[7].mute = 1;
     r.harmony();
     const auto on = [&](int lane) { std::vector<int> p; for (auto& o : r.rec.ons) if (o.lane == lane) p.push_back(o.pitch); return p; };
     r.ui->layerDown(0); r.run(4);
@@ -5748,8 +5746,6 @@ static void testCathodeProject() {
         s.midiCh = 9;
         s.colour[engines::colour::PAN] = -300;
     }
-    r.pj->sounds[0].params[PG_GLOB * kParamsPerPage + 4] = 1;   // CLOCK MIDI, where the old file has it
-    r.pj->clock = 0xff;                                         // (what a META without CLOCK reads as)
     g.nLocks = 0;
     ok(setLock(g, stepPos(0, 3), 25, 100) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
     r.memory();
@@ -5762,7 +5758,6 @@ static void testCathodeProject() {
         ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "and its own voices, MIDI channel and place");
     }
     ok(lockValue(g, stepPos(0, 3), 25, -1) == 100 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "every lock stays");
-    ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
 }
 
 // PROJECT's third view: only STOP while a song goes to files

@@ -91,7 +91,7 @@ int LaneNotes::at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, 
     if (n < kTriad) count = chordNotes(low, chord, inv, spread, out);
     else {
         diatonicChord(pj_.scale, on.degree, n, tones);
-        if (n == kNinth && !g_.flatNinths) easeNinth(tones);
+        if (n == kNinth) easeNinth(tones);
         count = voiceChord(low, tones, n, inv, spread, out);
     }
     for (int k = 0; k < count; ++k) out[k] += on.above;

@@ -25,6 +25,7 @@
 #include "V10File.h"
 #include "app/Deck.h"
 #include "app/FxParams.h"
+#include "app/LaneBytes.h"
 
 using namespace v10file;
 using app::Kit;
@@ -86,30 +87,6 @@ static void testRoundTrip() {
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "a full project round-trips");
     ok(f1.size() < 192 * 1024, "and leaves the names of its samples their part of the card's kSongRoom (board/Card.cpp)");
     printf("  full project: %zu bytes\n", f1.size());
-}
-
-// A Ground saved before Ground::flatNinths plays its MIN9 steps as it did; one with none takes the smoother ninth from its first.
-static void testOldNinths() {
-    constexpr int kCut = 7 + 2 + cap::kChordSlots * 5;   // count-ok: flatNinths, and what came after it: fitted, plainPeak, laneFxOff, the chords' own (#1923)
-    int min9 = 0;
-    while (app::kChords[min9].count != app::kNinth) ++min9;
-    for (int chord : {min9, 1}) {
-        makeProject(a, registryParams);
-        setStepOn(a.grounds[0].steps[stepPos(3, 5)], true);
-        setLock(a.grounds[0], stepPos(3, 5), lockKeyOfStep(LS_CHORD), (int16_t)chord);
-        sanitize(a, registryParams);
-        std::vector<uint8_t> f = save(a);
-        ok(load(f, b) && !b.grounds[0].flatNinths && !memcmp(&a, &b, sizeof a), "a song written now has today's ninth and today's PEAK");
-        const size_t gr = (size_t)findSection(f, kTagGround), rec = gr + 12 + 1;   // (the section's head, the Ground's number, then its first record)
-        const int len = f[rec] | f[rec + 1] << 8, size = f[gr + 8] | f[gr + 9] << 8;
-        f.erase(f.begin() + (long)rec + 2 + len - kCut, f.begin() + (long)rec + 2 + len);
-        f[rec] = (uint8_t)(len - kCut);
-        f[gr + 8] = (uint8_t)(size - kCut); f[gr + 9] = (uint8_t)((size - kCut) >> 8);
-        restamp(f);
-        ok(load(f, b) && b.grounds[0].flatNinths == (chord == min9), "an older one keeps its own, where it has one");
-        ok(b.grounds[0].plainPeak && !b.grounds[1].plainPeak, "and its plain PEAK; a Ground it says nothing of is new");
-        ok(load(save(b), a) && a.grounds[0].flatNinths == (chord == min9) && a.grounds[0].plainPeak, "through another save");
-    }
 }
 
 static void testLocksAreParamIds() {
@@ -215,95 +192,41 @@ static void testUnknowns() {
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
 }
 
-// The Worlds of a song older than W79 keep the MISCHIEF they had.
-static void keepMischief(Project& want) {
-    for (Ground& g : want.grounds)
-        for (WorldSetup& w : g.worlds) w.shyMischief = w.type != core::kNoUnit;
-}
-
-// STRING and METAL lanes of a file from before those engines held their loudness across the keys take it in their trim (testOldKeys): `want` with it.
-static void takeKeyTrims(Project& want, const Project& got) {   // (and an older file's chords stack as they did: app/ChordSound.h)
-    for (Sound& so : want.sounds) so.stacks = 1;
-    for (int l = 0; l < cap::kLanes; ++l)
-        if (want.sounds[l].engine == core::unit::String || want.sounds[l].engine == core::unit::Metal) want.sounds[l].trim = got.sounds[l].trim;
-}
-
-// A byte near the end of each sound in the file says what it was made for (then STACKS, the movers, and the byte that says "no effects of its own"): `made` instead.
-static void soundsMade(std::vector<uint8_t>& f, uint8_t made) {
+// A file whose sounds are from before DRIVE, BITS, the keys' levels, DECAY or a chord sound's rule were as they are, or whose steps hold no pitch, is
+// refused and nothing moves: it would play something else. (The mark is near the end of each sound: one byte, the movers, and the byte that says "no
+// effects of its own" follow it.)
+static void testOlderIsRefused() {
+    makeTypical(a);
+    std::vector<uint8_t> f = save(a);
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
     constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1;
-    for (int i = 0; i < n; ++i) { at += 2 + (size_t)(f[at] | f[at + 1] << 8); f[at - kAfter - 1] = made; }
-    restamp(f);
-}
-
-static void testOldKeys() {
-    makeProject(a, registryParams);
-    const struct { core::UnitId engine; uint8_t root; int trim; } kLane[] = {   // -100 before; a string an octave up now plays 2.5 dB quieter than it did
-        {core::unit::String, 72, -75}, {core::unit::String, 48, -125}, {core::unit::String, 60, -100}, {core::unit::Metal, 60, -100}, {core::unit::Prism, 72, -100}};
-    int l = 0;
-    for (const auto& k : kLane) {
-        app::makeSound(a.sounds[l], k.engine, registryParams);
-        a.sounds[l].trim = -100;
-        a.grounds[0].lanes[l].root = k.root;
-        app::setStepOn(app::stepAt(a.grounds[0], l, 0), true);
-        ++l;
-    }
-    sanitize(a, registryParams);
-    std::vector<uint8_t> f = save(a);
-    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a STRING lane written now keeps its trim");
-    soundsMade(f, 1);
-    ok(load(f, b), "a file from before the keys were levelled loads");
-    l = 0;
-    for (const auto& k : kLane) { ok(b.sounds[l].trim == k.trim, "... each lane as loud as it was, by the notes it plays"); ++l; }
-}
-
-// A file from before DRIVE was level-matched and BITS began at 10 bits: its sounds and its BITS locks are converted, so a saved song plays as it did.
-static void testOldColour() {
-    namespace col = engines::colour;
-    makeTypical(a);
-    a.sounds[2].colour[col::DRIVE] = 250; a.sounds[2].colour[col::BITS] = 700; a.sounds[2].trim = -100;
-    const int bits = lockKeyOf({core::unit::Colour, col::BITS}, a.sounds[2].engine);
-    ok(bits >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)bits, 1000) && app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 600), "BITS locks on lane 3");
-    std::vector<uint8_t> f = save(a);
-    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
-    a.grounds[0].worlds[0].shyMischief = 1;
-    ok(load(save(a), b) && b.grounds[0].worlds[0].shyMischief == 1, "an older song's World keeps the MISCHIEF it had through another save");
-    a.grounds[0].worlds[0].shyMischief = 0;
-    soundsMade(f, 0);
-    ok(load(f, b), "the older file loads");
-    a.sounds[2].trim = (int16_t)(-100 + col::driveTrim(250));
-    a.sounds[2].colour[col::BITS] = 475;
-    app::setLock(a.grounds[0], app::stepPos(2, 1), (uint8_t)bits, 300);
-    takeKeyTrims(a, b);
-    ok(!memcmp(&a, &b, sizeof a), "... with DRIVE's cut in the trim, and BITS and its locks at the same depth");
-}
-
-// REVERB's DECAY ended at 12 s before its last stops reached 30 s: a song from before keeps the tail it was saved with, wherever DECAY is set.
-static void testOldTails() {
-    const auto& decay = app::fxDef(app::FX_REVERB, 1);
-    for (int v = 0; v < 127; ++v) {
-        const double was = 0.2 * pow(60.0, v / 127.0), is = app::fxReal(decay, app::decayFromOld((int16_t)v));
-        ok(fabs(is / was - 1.0) < 0.06, "every old DECAY has a stop within 6% of its tail");
-    }
-    ok(app::decayFromOld(127) == 127 && app::fxReal(decay, 126) > 29.9, "FREEZE stays FREEZE, and the stop under it is 30 s");
-    makeTypical(a);
-    a.fx.reverb[1] = 126;
-    const int key = lockKeyOf({core::unit::FxReverb, 1}, a.sounds[2].engine);
-    ok(key >= 0 && app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)key, 122), "a DECAY lock on lane 3");
-    app::rowSlotInsert(a, 0, 0);
-    app::SongMove m{};
-    m.kind = app::MoveKind::Fx; m.unit = core::unit::FxReverb; m.index = 1; m.value = 120;
-    a.moves.v[a.moves.n++] = m;
-    sanitize(a, registryParams);
-    ok(a.moves.n == 1, "and one in the song");
-    std::vector<uint8_t> f = save(a);
-    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a file written now is not converted");
-    soundsMade(f, 3);
-    ok(load(f, b), "the older file loads");
-    a.fx.reverb[1] = 117; a.moves.v[0].value = 115;
-    app::setLock(a.grounds[0], app::stepPos(2, 0), (uint8_t)key, 115);
-    ok(!memcmp(&a, &b, sizeof a), "... with its knob, its lock and its move at the tails they were");
+    const size_t first = at + 2 + (size_t)(f[at] | f[at + 1] << 8) - kAfter - 1;
+    ok(n == cap::kLanes && f[first] == 4, "a sound says which build's values it holds");
+    makeProject(b, registryParams);
+    static Project before;
+    memcpy((void*)&before, (const void*)&b, sizeof b);
+    std::vector<uint8_t> x(f);
+    x[first] = 3;
+    restamp(x);
+    ok(!load(x, b) && !memcmp(&b, &before, sizeof b), "a song with one sound from before is refused, and the song in memory stays");
+    x[first] = 5;
+    restamp(x);
+    ok(load(x, b) && !memcmp(&a, &b, sizeof a), "a later build's opens");
+    memcpy((void*)&b, (const void*)&before, sizeof b);
+    // one lane's record a byte short of its home: the lanes come after the Ground's number and its own record, and a count
+    x = f;
+    const size_t gr = (size_t)findSection(x, kTagGround), own = gr + 12 + 1;
+    const size_t lane = own + 2 + (size_t)(x[own] | x[own + 1] << 8) + 1;
+    const int len = x[lane] | x[lane + 1] << 8, keep = app::laneBytesThrough(offsetof(LaneHead, home)) - 1;
+    x.erase(x.begin() + (long)lane + 2 + keep, x.begin() + (long)lane + 2 + len);
+    x[lane] = (uint8_t)keep;
+    uint32_t size;
+    memcpy(&size, &x[gr + 8], 4);
+    size -= (uint32_t)(len - keep);
+    memcpy(&x[gr + 8], &size, 4);
+    restamp(x);
+    ok(!load(x, b) && !memcmp(&b, &before, sizeof b), "and so is one whose steps hold positions, not pitches");
 }
 
 // X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
@@ -808,7 +731,7 @@ static void testMoves() {
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "a valid list comes out of sanitize byte for byte");
     std::vector<uint8_t> f = save(a);
-    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + 1 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move, 1 B for what plays");
+    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
     // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
     {
@@ -912,60 +835,6 @@ static void testFactoryPhrases() {
         }
     }
     ok(onCard > 0 && onCard < n && same, "the card files load, each phrase byte for byte the table's");
-}
-
-// A song from before BARS followed what is in its Ground keeps the BARS it has: each Ground the file holds is the player's own. Its PEAK is the plain one.
-static void olderGrounds(Project& pj) {
-    static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
-    for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) { g.fitted = 0; g.plainPeak = 1; }
-}
-
-// A song from before a step stored its pitch (issue 1935) held each note as a position, and SCALE pulled every lane that said FREE. Loaded, each
-// note is on the position it had, written from where its lane stands, and FREE is IN KEY (ProjectFile.cpp spellOldNotes): `want` with that.
-static void olderNotes(Project& want) {
-    static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
-    for (Ground& g : want.grounds) {
-        if (!memcmp(&g, &fresh, sizeof g)) continue;
-        for (int l = 0; l < cap::kLanes; ++l) {
-            LaneHead& h = g.lanes[l];
-            if (h.pitch == (uint8_t)app::Follow::Free) h.pitch = (uint8_t)app::Follow::InKey;
-            app::homeLane(want, g, l);
-            for (int i = 0; i < cap::kMaxSteps; ++i) {
-                const StepCore& s = stepAt(g, l, i);
-                if (stepOn(s) || stepNote(s)) app::setStepNotch(want, g, l, i, stepNote(s));
-            }
-        }
-    }
-}
-
-// An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
-// byte for byte, every Ground a drone on I and every lane playing FREE. Real old bytes, so every later append is held to the same proof.
-static void testOldFile() {
-    std::vector<uint8_t> f;
-    if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/typical_pre_h02.nmpj", "rb")) {
-        int ch;
-        while ((ch = fgetc(in)) != EOF) f.push_back((uint8_t)ch);
-        fclose(in);
-    }
-    ok(!f.empty() && load(f, b), "the pre-H02 file loads");
-    makeTypical(a);
-    olderGrounds(a);
-    takeKeyTrims(a, b);
-    keepMischief(a);
-    olderNotes(a);
-    ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
-    a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
-    ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
-    bool drone = true, free = true;
-    for (const Ground& g : b.grounds) {
-        drone = drone && g.prog.length == 1 && g.prog.slots[0].degree == 0 && g.prog.rate == 1 && g.prog.advance == ADV_BAR && !g.prog.wander && !g.prog.turnaround;
-        for (int l = 0; l < app::kLanes; ++l) {   // a new lane's AUTO on a sound with no role (an old file has none): FREE, as it played
-            const LaneHead& h = g.lanes[l];
-            free = free && app::Harmony::followOf(h, b.sounds[l].role) == app::Follow::Free && !h.stray && !h.range && !h.reach && !h.base;
-        }
-    }
-    ok(drone, "... every Ground a drone on I");
-    ok(free, "... every lane plays FREE, no STRAY");
 }
 
 // A kit file (app/Kit.h, C07 #335): the KIT, FX and a name, no Ground; any project file reads as a kit; applying one swaps the sounds and
@@ -1313,12 +1182,11 @@ static void testLaneFx() {
     ok(!memcmp(&b.sounds[1].slots, &a.sounds[1].slots, sizeof(fx::lane::Settings)), "a kit brings its lanes' effects");
 }
 
-// every_field.nmpj was saved on 2026-12-22 with each field below at a value of its own. It loads as this function builds it today, so a field
-// written anywhere but the end of its record fails here: a build with it would read the songs people have one field out. New fields load as a new
+// every_field.nmpj was saved by main 113d3e47 (2026-12-26) with each field below at a value of its own. It loads as this function builds it today, so a
+// field written anywhere but the end of its record fails here: a build with it would read the songs people have one field out. New fields load as a new
 // project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
 static void makeEveryField(Project& pj) {
     makeTypical(pj);
-    for (Sound& so : pj.sounds) so.colour[engines::colour::LOUD] = 0;   // (its sounds are from the day before LOUD, and none is made up for them)
     pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7; pj.clock = 1;
     Sound& s = pj.sounds[0];
     s.voices = 3; s.priority = 2; s.mute = 1; s.midiCh = 11; s.midiNote = 47; s.trim = -225; s.role = (uint8_t)app::Role::Lead;
@@ -1334,7 +1202,7 @@ static void makeEveryField(Project& pj) {
     w.type = core::unit::Fireflies; w.mischief = 71; w.quantize = 64; w.cycle = 2; w.hear = 6; w.grid = QG_32; w.seed = 0x9abcdef0u;
     for (int i = 0; i < cap::kWorldKnobs; ++i) w.knobs[i] = (uint8_t)(101 + i);
     Progression& p = g.prog;
-    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = app::STACK_FLAT_NINTH; p.spread = 1;   // (the file says 2, that day's only ninth)
+    p.length = 3; p.rate = 2; p.wander = 45; p.advance = ADV_WORLD; p.world = 1; p.channel = 3; p.turnaround = 1; p.stack = app::STACK_FLAT_NINTH; p.spread = 1;
    
     p.slots[1] = {4, kSlotBorrow};
     StepCore& st = stepAt(g, 2, 5);
@@ -1357,17 +1225,13 @@ static void testFieldOrder() {
         fclose(in);
     }
     makeEveryField(a);
-    olderGrounds(a);
-    for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
-    keepMischief(a);
-    olderNotes(a);
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;
     const size_t lanes = offsetof(Project, grounds) + offsetof(Ground, lanes), worlds = offsetof(Project, grounds) + offsetof(Ground, worlds), end = offsetof(Project, grounds) + sizeof(Ground);
     if (at < sizeof a)
         printf("  first byte that differs: %zu of the Project (%s)\n", at, at >= lanes && at < worlds ? "a LaneHead of the first Ground" : at >= worlds && at < end ? "the first Ground, from its worlds on" : "outside the first Ground's lanes");
-    ok(at == sizeof a, "a song saved on 2026-12-22 loads field for field (a new field goes at the END of its record in ProjectFile.cpp, and is read last)");
+    ok(at == sizeof a, "a song saved on 2026-12-26 loads field for field (a new field goes at the END of its record in ProjectFile.cpp, and is read last)");
 }
 
 int main() {
@@ -1381,15 +1245,11 @@ int main() {
     testTake();
     testFactoryPhrases();
     testHarmony();
-    testOldFile();
     testRoundTrip();
-    testOldNinths();
     testLocksAreParamIds();
     testUnknowns();
     testFxLocks();
-    testOldColour();
-    testOldKeys();
-    testOldTails();
+    testOlderIsRefused();
     testFxModels();
     testDamage();
     testRegistryFits();

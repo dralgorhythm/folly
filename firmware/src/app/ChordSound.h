@@ -12,10 +12,9 @@ namespace app {
 
 enum class RootOnly : uint8_t { No, ChordSound, OneVoice };
 
-// Whether a chord step on sound `s`, with the step's `n` locks (Lock, or StepLock in the pool), plays its root only, and why. Sound::stacks: a song from before the rule keeps its chords.
+// Whether a chord step on sound `s`, with the step's `n` locks (Lock, or StepLock in the pool), plays its root only, and why.
 template <class L>
 inline RootOnly rootOnly(const Sound& s, const SampleLib& lib, const L* locks, int n) {
-    if (s.stacks) return RootOnly::No;
     const bool smp = core::playsSample(s.engine) || s.engine == core::unit::Sampler;
     if (smp || s.engine == core::unit::Fm) {
         const uint8_t key = smp ? 0 : (uint8_t)engines::fm::CHORD;   // (a sample's number is value 0)
@@ -32,7 +31,7 @@ inline RootOnly rootOnly(const Sound& s, const SampleLib& lib, const L* locks, i
 // CHORD itself has chosen.
 template <class L>
 inline bool takesChord(const Sound& s, const L* locks, int n) {
-    if (s.stacks || s.engine != core::unit::Fm || !engines::fm::wholeChord(s.params[engines::fm::CHORD])) return false;
+    if (s.engine != core::unit::Fm || !engines::fm::wholeChord(s.params[engines::fm::CHORD])) return false;
     for (int i = 0; i < n; ++i) if (locks[i].key == engines::fm::CHORD) return false;
     return true;
 }

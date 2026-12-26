@@ -56,11 +56,6 @@ __attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a tu
     }
     return kDriveCuts[sizeof kDriveCuts / sizeof kDriveCuts[0] - 1].cut;
 }
-int driveTrim(int drive) { return (int)(-200.0f * log10f(driveCut(drive)) + 0.5f); }
-int16_t bitsFromOld(int16_t bits) {
-    const float now = (kBitsTop - (16.0f - 14.0f * (float)bits * 0.001f)) * (1000.0f / kBitsSpan);
-    return now <= 0.0f ? 0 : now >= 1000.0f ? 1000 : (int16_t)(now + 0.5f);
-}
 
 // The patch in groups, each from its own values: compile() runs them all, lay() only those whose values moved (a step's lock).
 namespace {
