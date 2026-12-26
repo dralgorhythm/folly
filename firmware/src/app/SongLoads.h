@@ -71,7 +71,6 @@ class SongLoads {
         int16_t missing = 0;
         int32_t bar = 0;         // the bar it was chosen in: past the next bar line it waits for no sample
         bool fellBack = false;
-        int16_t reset = 0, lost = 0;   // old sounds converted, and the locks that found no room
         Face face = Face::Only;
         uint8_t back = Load;     // not Load: the song UNDO or REDO brings back from where it waits
     };
@@ -80,7 +79,7 @@ class SongLoads {
     void loadBeside(int slot, bool wire);
     int stepsLeft() const;
     void names(int slot, const char* name);                              // a song load, as UNDO calls it
-    void says(Face face, bool fellBack, int missing, int reset, int lost);   // what a load says once it is in
+    void says(Face face, bool fellBack, int missing);   // what a load says once it is in
     Face faceOf(int slot, bool wire);
     void stays();
     const Project* reads(int slot, Face& face, int& missing);

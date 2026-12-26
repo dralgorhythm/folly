@@ -1,4 +1,4 @@
-#include "app/OldSynth.h"
+#include "OldSynth.h"
 
 #include <math.h>
 

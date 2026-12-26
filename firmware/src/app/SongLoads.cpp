@@ -36,7 +36,7 @@ void SongLoads::load(bool wire) {
         card_.loadFactory(i + kFactoryProjects, pj_);
         cameFrom(i, face);
         host_.songLoaded(false);
-        says(face, false, 0, 0, 0);
+        says(face, false, 0);
         tellsClock(followed);
         return;
     }
@@ -51,7 +51,7 @@ void SongLoads::load(bool wire) {
     names(i, nullptr);
     cameFrom(i, face);
     host_.songLoaded(face == Face::AsLeft);
-    says(face, card_.loadFellBack(), missing, oldSoundsConverted(), oldLocksLost());
+    says(face, card_.loadFellBack(), missing);
     tellsClock(followed);
 }
 // The song that came, by a load or an UNDO, brought its own CLOCK: the next PLAY waits for another machine, or no longer does. (A worse word goes first.)
@@ -222,15 +222,11 @@ void SongLoads::names(int slot, const char* name) {
     Str<40> lab;
     undo_.name(loadLabel(lab, slot, name), true, Undo::Kind::Song);
 }
-// What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card; a
-// project from before N-C5 had its CATHODE lanes turned to PRISM's nearest, and what of it did not fit. The last is told second when one of the others came first.
-void SongLoads::says(Face face, bool fellBack, int missing, int reset, int lost) {
-    const Toast converted = lost ? Toast::LoadedLocksLost : Toast::OldSoundsConverted;
+// What a load says, the worst first: the latest save was damaged and this is the one before it; samples it names are not on the card.
+void SongLoads::says(Face face, bool fellBack, int missing) {
     if (fellBack) p.say(Toast::OlderSaveLoaded);
     else if (missing) p.say(Toast::SamplesMissing, missing);
-    else if (reset) p.say(converted, lost ? lost : reset);
     else p.say(face == Face::AsLeft ? Toast::LoadedLeft : face == Face::AsSaved ? Toast::LoadedSaved : Toast::Loaded, pj_.name);
-    if (reset && (fellBack || missing)) p.toasts().then({converted, lost ? lost : reset});
     if (const char* kit = kitMissing()) p.toasts().then({Toast::SlotKitMissing, 0, 0, kit});
 }
 
@@ -280,8 +276,6 @@ void SongLoads::loadBeside(int i, bool wire) {
         next = *read;   // (the card's room is free again: the keep and the phrases use it while this one waits)
         n.missing = (int16_t)missing;
         n.fellBack = card_.loadFellBack();
-        n.reset = (int16_t)oldSoundsConverted();
-        n.lost = (int16_t)oldLocksLost();
     }
     next.clock = pj_.clock;   // (what the band follows is the stage's: a song kept with CLOCK on MIDI would wait here for a clock nobody sends)
     n.end = stepsLeft() > cap::kStepsPerBar;
@@ -382,7 +376,7 @@ void SongLoads::landed() {
     engine_.wavesChanged();
     card_.songLanded();
     if (p.ps.mode == Mode::ProjectM) p.setMode(Mode::Play);
-    says(n.face, n.fellBack, n.missing, n.reset, n.lost);
+    says(n.face, n.fellBack, n.missing);
     p.dirty();
 }
 

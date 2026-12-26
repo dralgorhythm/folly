@@ -973,7 +973,7 @@ static void testLoadSays(bool playing) {
         file.resize(f ? fread(file.data(), 1, file.size(), f) : 0);
         if (f) fclose(f);
         bringIn(r, playing);
-        ok(has(r.toast(), "3 OLD SOUNDS CONVERTED"), "old sounds turned to today's: " + r.toast() + how);
+        ok(has(r.toast(), "LOADED") && !has(r.toast(), "CONVERTED"), "it loads as any other: " + r.toast() + how);
     }
     {
         Rig r;
