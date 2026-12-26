@@ -52,6 +52,8 @@ About ten minutes, with a computer that can read the SD card.
 2. **Add two things** from the [latest release](../../releases/latest) to the top of the card: the `.bin` file and the `FOLLY` folder.
 3. **Switch on** and wait about twenty seconds.
 
+Songs and drumkits made with the original firmware don't open in Folly. They stay on the card, and your samples work in both.
+
 Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too. They also say how to go back. Then the [manual](https://fouronthefjord.org/folly/manual.html) has every key and knob.
 
 ## Under the hood

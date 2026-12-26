@@ -13,7 +13,7 @@ others, and nothing already there has to change for it.
 You don't have to write C++. Starters, kits, phrases and cards are data files (`docs/SONGWRITING.md` first). The places behind the sounds are painted by small Python scripts: `docs/PLACES.md`
 says what they have in common, `docs/PEOPLE.md` how a person is drawn, `tools/art/README.md` how a picture gets in.
 
-**Found a fault?** Open an issue with the version (it is in the name of the `.bin` you installed), what you pressed and what happened. If the Drumboy restarted by itself, add `MY FOLLY/CRASH.TXT` from its card.
+**Found a fault?** Open an issue with the version (it is in the name of the `.bin` you installed), which board it is if you know, what you pressed and what happened. The form asks for each. If the Drumboy restarted by itself, add `MY FOLLY/CRASH.TXT` from its card.
 
 For something large, such as an engine, open an issue first and say what a player could do with it that they can't today.
 

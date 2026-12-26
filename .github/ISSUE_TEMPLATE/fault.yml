@@ -1,0 +1,40 @@
+name: Something went wrong
+description: A sound that breaks up, a freeze, a restart, a key or page that does the wrong thing
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Folly version
+      description: It is in the name of the .bin file you installed. For the web version, write "web" and your browser.
+    validations:
+      required: true
+  - type: dropdown
+    id: board
+    attributes:
+      label: Hardware version
+      description: Original firmware V1.10 shows it on GLOBAL, ABOUT. The newer boards have another memory chip, and Folly has only been tried on V1.00.
+      options:
+        - I don't know
+        - V1.00
+        - V2.00 or later
+        - No Drumboy, the web version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you pressed or turned, and what happened
+      description: Name keys and knobs as they are printed or as the screen calls them. Say if it happens every time.
+    validations:
+      required: true
+  - type: textarea
+    id: crash
+    attributes:
+      label: If the Drumboy restarted by itself
+      description: Paste the last lines of MY FOLLY/CRASH.TXT from its card.
+  - type: input
+    id: card
+    attributes:
+      label: SD card
+      description: Its size, and whether it is the one that came with the Drumboy.
