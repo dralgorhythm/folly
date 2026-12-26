@@ -81,7 +81,7 @@ inline void condName(Str<N>& out, uint8_t cond) {
 
 // The lane plays steps of its own: not a world's hits alone, another lane's or a phrase's.
 inline bool playsOwnSteps(const LaneHead& ln) {
-    return ln.source == SRC_STEPS || ln.source == SRC_EUCLID || (ln.source == SRC_WORLD && ln.combine != COMB_WORLD);
+    return heardFrom(ln) == SRC_STEPS || heardFrom(ln) == SRC_EUCLID || (heardFrom(ln) == SRC_WORLD && ln.combine != COMB_WORLD);
 }
 
 }  // namespace app

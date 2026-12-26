@@ -61,7 +61,7 @@ Lay layOf(const Project& pj, const Ground& g) {
         r.lanes |= (uint16_t)(1u << l);
         const LaneHead& h = g.lanes[l];
         int n = 0;
-        if (h.source == SRC_STEPS || h.source == SRC_EUCLID || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) {
+        if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_EUCLID || (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH)) {
             for (int at = 0; at < 2 * steps && h.len; ++at) {   // in half steps, for a lane at DOUBLE
                 const int p = at / 2;
                 OwnPlace o;
@@ -73,7 +73,7 @@ Lay layOf(const Project& pj, const Ground& g) {
             }
             n = (n + g.bars - 1) / g.bars;
         }
-        if (h.source != SRC_STEPS && h.source != SRC_EUCLID) n += kWorldHits;
+        if (heardFrom(h) != SRC_STEPS && heardFrom(h) != SRC_EUCLID) n += kWorldHits;
         r.hits[l] = (uint16_t)n;
         r.weight += n;
     }

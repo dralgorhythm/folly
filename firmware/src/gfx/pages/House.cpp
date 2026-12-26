@@ -520,7 +520,7 @@ struct House {
             }
             if (const int i = ui.cursor(); still && steps && !bare && i / kCols == bar && stepOf(i).on) pickedNote(i, y + kOpen - 9, y);
             if (!steps) {
-                const char* const who = own.source == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : own.source == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
+                const char* const who = heardFrom(own) == SRC_WORLD ? "A WORLD PLAYS THIS LANE" : heardFrom(own) == SRC_FOLLOW ? "THIS LANE FOLLOWS ANOTHER" : "A PHRASE PLAYS THIS LANE";
                 t.clear();
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);

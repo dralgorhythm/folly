@@ -50,7 +50,7 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
     Ground& g = pj.grounds[0];
     g.bars = (uint8_t)bars;
     for (int li = 0; li < 2; ++li) {
-        g.lanes[li].source = SRC_STEPS;
+        setSource(g.lanes[li], SRC_STEPS);
         g.lanes[li].len = (uint8_t)len;
         for (int i = 0; i < len; ++i) {
             StepCore& sc = stepAt(g, li, i);
@@ -67,7 +67,7 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
         ph.id = 7;
         ph.len = (uint8_t)len;
         for (int i = 0; i < len; ++i) { ph.steps[i] = stepAt(g, 0, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }   // (the number each step held, as a position: a phrase's step has no lane's marks)
-        g.lanes[0].source = SRC_PHRASE;
+        setSource(g.lanes[0], SRC_PHRASE);
         g.lanes[0].phrase = 7;
         setPhraseRate(g.lanes[0], phraseRateOf);
     }
@@ -102,7 +102,7 @@ Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool on
     g.bars = 2;
     for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
     for (int li = 0; li < 2; ++li) {   // lane 0 rides, lane 1 does not
-        g.lanes[li].source = SRC_STEPS;
+        setSource(g.lanes[li], SRC_STEPS);
         g.lanes[li].len = 32;
         for (int i = 0; i < 32; ++i) {
             StepCore& sc = stepAt(g, li, i);
@@ -118,7 +118,7 @@ Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool on
         ph.id = 7;
         ph.len = 32;
         for (int i = 0; i < 32; ++i) { ph.steps[i] = stepAt(g, 0, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }
-        g.lanes[0].source = SRC_PHRASE;
+        setSource(g.lanes[0], SRC_PHRASE);
         g.lanes[0].phrase = 7;
     }
     setRide(g.lanes[0], 1);
@@ -233,7 +233,7 @@ void lateKey() {
         g.bars = 2;
         for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
         LaneHead& h = g.lanes[kPad];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.len = 32;
         for (int i = 0; i < 32; ++i) {
             StepCore& sc = stepAt(g, kPad, i);
@@ -250,11 +250,11 @@ void lateKey() {
             ph.id = 7;
             ph.len = 32;
             for (int i = 0; i < 32; ++i) { ph.steps[i] = stepAt(g, kPad, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }
-            h.source = SRC_PHRASE;
+            setSource(h, SRC_PHRASE);
             h.phrase = 7;
         }
         setRide(h, 1);
-        g.lanes[kWith].source = SRC_FOLLOW;
+        setSource(g.lanes[kWith], SRC_FOLLOW);
         g.lanes[kWith].follow = kPad;
         g.lanes[kWith].len = 32;
         g.worlds[0].type = core::unit::Switchyard;
@@ -313,7 +313,7 @@ std::vector<std::pair<double, int>> attacks(const std::vector<Finger>& fingers, 
     Ground& g = pj.grounds[0];
     g.bars = 2;
     for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
-    g.lanes[0].source = SRC_STEPS;
+    setSource(g.lanes[0], SRC_STEPS);
     g.lanes[0].len = 32;
     for (int i = 0; i < 32; ++i) {
         StepCore& sc = stepAt(g, 0, i);
@@ -383,7 +383,7 @@ void sameLuck() {
             for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
             for (int li : {0, kPhraseLane}) {
                 g.lanes[li].len = 32;
-                g.lanes[li].source = li ? SRC_PHRASE : SRC_STEPS;
+                setSource(g.lanes[li], li ? SRC_PHRASE : SRC_STEPS);
                 g.lanes[li].phrase = 7;
                 setRide(g.lanes[li], 1);
                 for (int i = 0; i < 32; ++i) {
@@ -552,7 +552,7 @@ int main() {
         for (int l = 0; l < cap::kLanes; ++l) if (drums >> l & 1) { dealt |= g.lanes[l].phrase != was.lanes[l].phrase; rides &= rideOf(g.lanes[l]) == 2; }
         CHECK(landed && drums && dealt && rides, "new drums ride as the old did (landed %d, lanes %x, dealt %d)", landed, (unsigned)drums, dealt);
         for (CardSlot at : {CardSlot::When, CardSlot::What, CardSlot::Where}) if (table.idAt(at)) table.lift(pj, at, ctx);
-        for (int l = 0; l < cap::kLanes; ++l) home &= g.lanes[l].rates == was.lanes[l].rates && g.lanes[l].source == was.lanes[l].source;
+        for (int l = 0; l < cap::kLanes; ++l) home &= g.lanes[l].rates == was.lanes[l].rates && heardFrom(g.lanes[l]) == heardFrom(was.lanes[l]);
         CHECK(home, "... and SPEED and RIDE are the lane's own once the card has gone");
     }
 

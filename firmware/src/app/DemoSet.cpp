@@ -86,10 +86,7 @@ void steps(const Project& pj, Ground& g, int lane, const char* hits, int len = k
 
 void onWorld(Ground& g, int lane, int slot, int channel, uint8_t combine = COMB_WORLD) {
     LaneHead& h = g.lanes[lane];
-    h.source = SRC_WORLD;
-    h.world = (uint8_t)slot;
-    h.channel = (uint8_t)channel;
-    h.combine = combine;
+    intoWorld(h, slot, channel, combine);
     h.len = kDemoSteps;
 }
 

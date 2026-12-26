@@ -49,7 +49,7 @@ static void laneRules() {
     // STEP's grid: steps that play, the cursor slow, keys 9/10 the pages
     r.key(Key::Lane);
     r.ui->layerDown(0); r.ui->layerUp(0);
-    r.lane(0).len = 16; r.lane(0).source = SRC_STEPS;
+    r.lane(0).len = 16; setSource(r.lane(0), SRC_STEPS);
     for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
     setStepOn(r.st(0, 1), true); setStepOn(r.st(0, 4), true); setStepOn(r.st(0, 9), true);
     r.stepNext();
@@ -242,7 +242,7 @@ static void pageRules() {
     // STEP with SHIFT: the keys pick lanes; on a lane that follows the harmony they are notes
     r.key(Key::Lane);
     r.stepNext();
-    r.lane(0).len = 16; r.lane(0).source = SRC_STEPS; r.lane(0).pitch = (uint8_t)app::Follow::Free;
+    r.lane(0).len = 16; setSource(r.lane(0), SRC_STEPS); r.lane(0).pitch = (uint8_t)app::Follow::Free;
     asks("WHICH STEPS", "STEP");
     r.ui->keyDown(Key::Shift);
     asks("WHICH LANE", "STEP with SHIFT");

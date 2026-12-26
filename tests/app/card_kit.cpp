@@ -176,7 +176,7 @@ bool phrase(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L,
     const int len = (int)strlen(ph.hits), steps = std::max(len, kPhraseBars * cap::kStepsPerBar);
     g.bars = (uint8_t)(steps / cap::kStepsPerBar);
     LaneHead& h = g.lanes[lane];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     h.len = (uint8_t)steps;
     h.root = (uint8_t)ph.root;
     h.gate = (uint8_t)ph.gate;
@@ -280,7 +280,7 @@ bool oneNote(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L
     makeGround(g);
     const Sound& s = pj.sounds[lane];
     LaneHead& h = g.lanes[lane];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     h.len = cap::kStepsPerBar;
     h.root = (uint8_t)homeRoot(s.role, s.engine, s.params, engines::paramsOf);
     StepCore& st = stepAt(g, lane, 0);
@@ -369,7 +369,7 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     for (Sound& s : pj.sounds) s.mute = 0;
     cut(pj, lib);
     LaneHead& h = pj.grounds[0].lanes[breakLane];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     h.len = 32;   // count-ok: two bars, a break's length
     h.root = 60;
     StepCore& st = stepAt(pj.grounds[0], breakLane, 0);

@@ -13,7 +13,7 @@ enum Lane { SYNTH = 0, SAMPLES = 8 };   // the lanes the edits are made on
 struct Hands : Rig {
     explicit Hands(int l, bool sliced) {   // a lane of 64 steps, every fourth one on, STEP open and stopped
         for (const int k : {l, 1}) {
-            lane(k).source = SRC_STEPS;
+            setSource(lane(k), SRC_STEPS);
             lane(k).len = kMaxSteps;
             for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) setStepOn(st(k, i), true); }
         }

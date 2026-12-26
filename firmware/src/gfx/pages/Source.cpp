@@ -127,9 +127,9 @@ static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
     if (ui.face() == SourceMode::NOTES) { drawStones(cv, ui, f, acc, true); return; }
-    if (ln.source == SRC_WORLD) drawWorldLane(cv, ui, f, acc);
-    else if (ln.source == SRC_FOLLOW) drawFollow(cv, ui, f);
-    else if (ln.source == SRC_PHRASE && !phraseAt(ui.project(), ln.phrase)) cv.text(F::kMono400_16, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center);
+    if (heardFrom(ln) == SRC_WORLD) drawWorldLane(cv, ui, f, acc);
+    else if (heardFrom(ln) == SRC_FOLLOW) drawFollow(cv, ui, f);
+    else if (heardFrom(ln) == SRC_PHRASE && !phraseAt(ui.project(), ln.phrase)) cv.text(F::kMono400_16, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center);
     else drawStones(cv, ui, f, acc);
 }
 

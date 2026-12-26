@@ -206,7 +206,7 @@ void world(int k) {
     ground().worlds[1].hear = 0;   // world 2 hears world 1
     for (int l = 0; l < 8; ++l) {
         app::LaneHead& h = ground().lanes[l];
-        h.source = app::SRC_WORLD;
+        h.over = 1;
         h.world = (uint8_t)(l / 4);
         h.channel = (uint8_t)(l % 4);
         h.combine = (uint8_t)(l % 4);
@@ -228,8 +228,8 @@ void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, di
         app::setStepOn(ph.steps[k], true);
         app::setPhraseNotch(ph.steps[k], k % 7);
     }
-    for (int l : {1, 7}) { g.lanes[l].source = app::SRC_FOLLOW; g.lanes[l].follow = (uint8_t)(l - 1); }
-    for (int l : {2, 8}) { g.lanes[l].source = app::SRC_PHRASE; g.lanes[l].phrase = 1; }
+    for (int l : {1, 7}) { app::setSource(g.lanes[l], app::SRC_FOLLOW); g.lanes[l].follow = (uint8_t)(l - 1); }
+    for (int l : {2, 8}) { app::setSource(g.lanes[l], app::SRC_PHRASE); g.lanes[l].phrase = 1; }
     g.lanes[2].pitch = (uint8_t)app::Follow::Key;
     for (int l : {3, 4}) g.lanes[l].pitch = (uint8_t)app::Follow::Chord;
     g.lanes[3].stray = 60;
@@ -262,7 +262,7 @@ void fullQueue(int) {   // wide strums of the biggest chord behind long gates, f
     int big = 0, most = 0, v[app::kMaxChordNotes];
     for (int c = 0; c < app::kChordCount; ++c) { const int n = app::chordNotes(48, c, 0, 0, v); if (n > most) { most = n; big = c; } }
     for (int lane = 0; lane < kLanes; ++lane) {
-        if (lane % 4) ground().lanes[lane].source = app::SRC_STEPS;
+        if (lane % 4) app::setSource(ground().lanes[lane], app::SRC_STEPS);
         ground().lanes[lane].arp.mode = 0;
         for (int k = 0; k < 16; ++k) {
             app::StepCore& c = app::stepAt(ground(), lane, k);

@@ -227,8 +227,8 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
         for (auto& s : m.phrases[i].steps) s = StepCore{0, 0, 100, 16, 100, 0, (uint8_t)(3 << 2), COND_ALWAYS};
     }
     for (int i = 0; i < 16; ++i) setStepOn(m.phrases[11].steps[i], true);   // count-ok: a bar of steps
-    m.grounds[2].lanes[4].source = SRC_PHRASE; m.grounds[2].lanes[4].phrase = 71;   // (Ground 2: the row's first slot's)
-    m.grounds[5].lanes[4].source = SRC_PHRASE; m.grounds[5].lanes[4].phrase = 63;
+    setSource(m.grounds[2].lanes[4], SRC_PHRASE); m.grounds[2].lanes[4].phrase = 71;   // (Ground 2: the row's first slot's)
+    setSource(m.grounds[5].lanes[4], SRC_PHRASE); m.grounds[5].lanes[4].phrase = 63;
     ok(r.sv.saveSlot(4, m), "(the song with phrases is on the card)");
     int missing = 0;
     ok(r.sv.loadSlot(4, m, missing) && m.phrases[11].id == 71, "(and reads back)");

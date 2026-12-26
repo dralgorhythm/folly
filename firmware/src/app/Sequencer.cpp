@@ -338,7 +338,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
         micro = (int)(own - near * cap::kTicksPerStep);
         onLine = rate == PR_HALF || !(near & 1);
     }
-    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
+    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (heardFrom(h) == SRC_STEPS || (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
     if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].sp = n.sp; keyHeld_[key].rec = true; }
     tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, n.sp.note, 0, tp_.pat, key, n.sp.marks, n.home});
 }
@@ -665,7 +665,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
-        follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
+        follow |= (uint32_t)(heardFrom(gr.lanes[li]) == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
         accent |= gr.lanes[li].accent;   // model:
     }
@@ -673,7 +673,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
     if (ps % cap::kStepsPerBar == 0)   // (a muted lane's too: unmuted inside the bar it plays on at once)
-        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].source == SRC_PHRASE) latchPhrase(li);
+        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && heardFrom(gr.lanes[li]) == SRC_PHRASE) latchPhrase(li);
     const uint32_t cardLanes = tp_.cards.carded;
     for (int li = 0; li < kLanes; ++li) {
         if (!(only >> li & 1)) continue;
@@ -687,7 +687,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
             playedEarly = (early_ & bit) != 0;
             early_ &= (uint16_t)~bit;
         }
-        if (gr.lanes[li].source == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hitFollowers)
+        if (heardFrom(gr.lanes[li]) == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hitFollowers)
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
             else if (len > 0 && ownRate(gr.lanes[li]) == PR_NORMAL && app::stepPlays(gr, li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
@@ -698,9 +698,9 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
         int i = clock;
         ghost_[li] &= ~(1ull << i);   // this pass's world hits light it again as they sound
         const LaneHead& h = gr.lanes[li];
-        if (h.source >= SRC_WORLD) {   // (SRC_FOLLOW went above: one compare for a lane of steps)
-            if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
-            if (h.source == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, nextPs, at, mode, playedEarly, nowMs); continue; }
+        if (heardFrom(h) >= SRC_WORLD) {   // (SRC_FOLLOW went above: one compare for a lane of steps)
+            if (heardFrom(h) == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
+            if (heardFrom(h) == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, nextPs, at, mode, playedEarly, nowMs); continue; }
         }
         if (syncing) { syncLane(li, nowMs, i); continue; }
         const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
@@ -893,9 +893,9 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     for (int li = 0; li < kLanes; ++li) {
         if (!((lanes & ~held_) >> li & 1) || (early_ >> li & 1)) continue;
         const int len = gr.lanes[li].len;
-        if (len == 0 || gr.lanes[li].source == SRC_FOLLOW || laneMuted(li)) continue;
+        if (len == 0 || heardFrom(gr.lanes[li]) == SRC_FOLLOW || laneMuted(li)) continue;
         const LaneHead& h = head(li);
-        if (h.source == SRC_WORLD && h.combine != COMB_BOTH) continue;
+        if (heardFrom(h) == SRC_WORLD && h.combine != COMB_BOTH) continue;
         const int mode = sliceMode(li);
         if (mode == SLICE_SYNC) continue;
         const bool carded = tp_.cards.carded >> li & 1;
@@ -1936,7 +1936,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
     const bool home = side && ((side - 1) & 1);
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& lh = g.lanes[li];
-        if (lh.source != SRC_WORLD || lh.world != s || lh.channel != h.channel) continue;
+        if (heardFrom(lh) != SRC_WORLD || lh.world != s || lh.channel != h.channel) continue;
         if (laneMuted(li)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Muted); continue; }
         if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)
         if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }

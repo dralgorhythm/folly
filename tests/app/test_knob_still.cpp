@@ -20,7 +20,7 @@ bool open(Rig& r, const Page& p) {
     r.ui->startedOn({(int16_t)0, false});
     r.ui->keyDown(Key::Shift); r.ui->layerDown(p.lane); r.ui->layerUp(p.lane); r.ui->keyUp(Key::Shift);
     if (p.lock) {   // a step held on STEP: its lock is open on the pages after it
-        r.pj->grounds[0].lanes[p.lane].source = SRC_STEPS;
+        setSource(r.pj->grounds[0].lanes[p.lane], SRC_STEPS);
         r.key(Key::Sub);
         r.ui->layerDown(0); r.sv.now += 700; r.ui->tick(); r.ui->layerUp(0);
         if (!r.ui->lockOpen()) return false;   // (a lane whose keys are notes)

@@ -79,7 +79,7 @@ void build(app::Project& pj) {
     }
     app::LaneHead& h = gr.lanes[kLane];
     for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(gr, kLane, i), true);   // the lane's own steps: never heard while it plays a phrase
-    h.source = app::SRC_PHRASE;
+    app::setSource(h, app::SRC_PHRASE);
     h.phrase = g.id;
     h.rotate = g.rotate;
     h.rates = g.rate;

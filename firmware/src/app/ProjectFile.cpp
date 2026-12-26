@@ -78,9 +78,9 @@ static void keepKeyLevel(Project& pj, int lane) {
     for (const Ground& g : pj.grounds) {
         const LaneHead& h = g.lanes[lane];
         int on = 0;
-        for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
+        for (int s = 0; heardFrom(h) == SRC_STEPS && s < h.len; ++s)
             if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNotch(pj, g, lane, stepAt(g, lane, s)); ++on; }   // (its position, as semitones on every lane: what the trim was worked out from, and a song this old has no other kind)
-        if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
+        if (!on && heardFrom(h) != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
         hits += on;
     }
     if (!hits) return;

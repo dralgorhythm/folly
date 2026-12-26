@@ -164,7 +164,7 @@ void phrasesTrade() {
     ok(differs(*pj, *song).empty(), "the lift puts both back" + differs(*pj, *song));
 
     t.land(*pj, cardId("M21"), c);
-    g.lanes[kBass].source = SRC_STEPS;   // (PRINT: the steps are the lane's own now, and so is their length)
+    setSource(g.lanes[kBass], SRC_STEPS);   // (PRINT: the steps are the lane's own now, and so is their length)
     t.lift(*pj, CardSlot::When, c);
     ok(has(g.lanes[kLead], lead) && g.lanes[kBass].len == lead.len, "a lane that left its phrase keeps what it has, the other gets its own back");
 
@@ -216,9 +216,9 @@ void anotherDrummer() {
                     const LaneHead& h = g.lanes[l];
                     if (!CardTable::drumLane(*r.pj, g, kept, l)) { ok(!memcmp(&h, &was[l], sizeof h), n + ": the selected lane and every lane that is no drum keep theirs"); continue; }
                     const Phrase* p = phraseAt(*r.pj, h.phrase);
-                    ok(h.source == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && phraseRate(h) == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
-                    ok(was[l].source != SRC_PHRASE || was[l].phrase != h.phrase, n + ": another one than it had");
-                    sources |= 1 << was[l].source;
+                    ok(heardFrom(h) == SRC_PHRASE && p && CardTable::drumsMayPlay(*r.pj, l, *p) && h.len == p->len && !h.rotate && phraseRate(h) == PR_NORMAL, n + ": a drum lane plays a phrase of its KIND, whole");
+                    ok(heardFrom(was[l]) != SRC_PHRASE || was[l].phrase != h.phrase, n + ": another one than it had");
+                    sources |= 1 << heardFrom(was[l]);
                     ++dealt;
                     if (time) other = other || h.phrase != first[l].phrase;
                 }
@@ -243,20 +243,20 @@ void cardsKeepTheLaneLength() {
         while (l < cap::kLanes && !CardTable::drumLane(*r.pj, g, 0, l)) ++l;
         ok(l < cap::kLanes, n + "a drum lane");
         LaneHead& h = g.lanes[l];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.len = 64;
         h.lenAway = 0;
         const LaneHead own = h;
         r.pj->hand[0] = cardId("M30");
         r.ui->layerDown(0); r.ui->layerUp(0);
         hand(r, 0);
-        ok(h.source == SRC_PHRASE && h.len == phraseAt(*r.pj, h.phrase)->len && h.lenAway == 64, n + "the phrase's length plays, the lane's is kept");
+        ok(heardFrom(h) == SRC_PHRASE && h.len == phraseAt(*r.pj, h.phrase)->len && h.lenAway == 64, n + "the phrase's length plays, the lane's is kept");
         if (turned) {
             lanePlays(h, SRC_STEPS);
             ok(h.len == 64, n + "64 again: " + std::to_string(h.len));
         }
         hand(r, 0);
-        ok(turned ? h.source == SRC_STEPS && h.len == 64 : !memcmp(&h, &own, sizeof h), n + "lifted, 64 long: " + std::to_string(h.len));
+        ok(turned ? heardFrom(h) == SRC_STEPS && h.len == 64 : !memcmp(&h, &own, sizeof h), n + "lifted, 64 long: " + std::to_string(h.len));
     }
     const CardDef* seven = nullptr;   // the card that makes the selected lane 7 long
     for (const CardDef& d : kDeck) for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Length) seven = &d;
@@ -265,7 +265,7 @@ void cardsKeepTheLaneLength() {
         Rig r;
         dealStarter(*r.pj, cardId("S01"), 0, true);
         LaneHead& h = r.pj->grounds[0].lanes[0];
-        h.source = from ? SRC_PHRASE : SRC_STEPS;
+        setSource(h, from ? SRC_PHRASE : SRC_STEPS);
         h.len = 48;
         h.lenAway = 32;
         h.euK = h.euR = 0;
@@ -289,7 +289,7 @@ void lengthCardOnAStarter() {
         dealStarter(*r.pj, cardId("S01"), 0, true);
         Ground& g = r.pj->grounds[0];
         int l = 0;
-        while (l < cap::kLanes && (g.lanes[l].source != SRC_PHRASE || g.lanes[l].lenAway)) ++l;
+        while (l < cap::kLanes && (heardFrom(g.lanes[l]) != SRC_PHRASE || g.lanes[l].lenAway)) ++l;
         ok(l < cap::kLanes, "a Starter's phrase lane");
         LaneHead& h = g.lanes[l];
         const LaneHead was = h;
@@ -300,7 +300,7 @@ void lengthCardOnAStarter() {
             ok(h.len == 7, "the card lies: 7 long");
             if (turned) lanePlays(h, SRC_STEPS);
             hand(r, 0);
-            ok(turned ? h.source == SRC_STEPS && h.len == was.len : !memcmp(&h, &was, sizeof h), "lifted, the length from before it: " + std::to_string(h.len));
+            ok(turned ? heardFrom(h) == SRC_STEPS && h.len == was.len : !memcmp(&h, &was, sizeof h), "lifted, the length from before it: " + std::to_string(h.len));
             h = was;
         }
     }
@@ -425,7 +425,7 @@ void drummerAgain() {
     }
     CardTable t;
     hand(r, 0);
-    for (int l = 0; l < cap::kLanes; ++l) ok(g.lanes[l].source != SRC_PHRASE || phraseAt(*r.pj, g.lanes[l].phrase), "a lane's old phrase is still in the project");
+    for (int l = 0; l < cap::kLanes; ++l) ok(heardFrom(g.lanes[l]) != SRC_PHRASE || phraseAt(*r.pj, g.lanes[l].phrase), "a lane's old phrase is still in the project");
     LaneHead home[cap::kLanes];
     memcpy(home, g.lanes, sizeof home);
     const CardCtx c{0, sel, nullptr};

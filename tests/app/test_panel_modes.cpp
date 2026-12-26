@@ -528,11 +528,11 @@ int main() {
         SourceMode sm(panel);
         panel.ps.sel = 2;
         LaneHead& h = pj.grounds[tp.pat].lanes[2];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.phrase = 0;
         for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
         sm.rest();   // (the hand rests: the lane takes it)
-        ok(h.source == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
+        ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
         ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
            "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
         const uint16_t first = h.phrase;
@@ -572,16 +572,16 @@ int main() {
         ok(lean(-40) == "ON GRID ", "a fast turn back stops on the grid: " + lean(0));
         ok(lean(-40) == "-50% EARLY" && h.lean == app::lim::kLean.lo, "and goes on to half a step early: " + lean(0));
         {   // a sampler loop in SYNC leans late only
-            const uint8_t source = h.source;
+            const uint8_t source = heardFrom(h);
             const app::Sound was = pj.sounds[2];
-            h.source = SRC_STEPS;
+            setSource(h, SRC_STEPS);
             pj.sounds[2].engine = core::unit::Sampler;
             pj.sounds[2].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_SYNC;
             int v = 0, lo = 0, hi = 0;
             ok(lean(0) == "ON GRID " && sm.place(bindAt(sm, 7), v, lo, hi) && lo == 0 && hi == app::lim::kLean.hi, "a loop in SYNC has no early side");
             ok(lean(-3) == "ON GRID " && lean(3) == "+13% LATE", "and leans late: " + lean(0));
             pj.sounds[2] = was;
-            h.source = source;
+            setSource(h, source);
             h.lean = 0;
         }
         // the knob key + PHRASE while playing: a PhraseNow landing for this lane on the Step grid; without it, or stopped, none (the bar line's latch)
@@ -612,12 +612,12 @@ int main() {
         const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };   // a click, and the hand rests
         w.type = core::kNoUnit;
         w.hear = kHearNone;
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         wm.entered();
         ok(wm.choosing() && bindAt(wm, 0).id == WorldMode::Type && bindAt(wm, 3).id == WorldMode::Hears, "an empty slot is choosing: WORLD PRESET SEED HEARS");
         for (int i = 1; i < cap::kPageKnobs; ++i) { Cell e; wm.describe(bindAt(wm, i), i, e); ok(e.dis && e.why != Toast::None, std::string("nothing hears ") + e.label.c_str() + " there, and it says so"); }
         wm.key(Key::Ok);
-        ok(wm.choosing() && h.source == SRC_STEPS, "three bars with no world changes nothing");
+        ok(wm.choosing() && heardFrom(h) == SRC_STEPS, "three bars with no world changes nothing");
         pick(1);
         const worlds::WorldDesc* d = worlds::find(w.type);
         ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from EMPTY takes the first world that plays, at its knob defaults");
@@ -670,19 +670,19 @@ int main() {
         ok(w.hear < cap::kLanes && w.hear != panel.ps.sel, "a world silent without a lane to hear picks one that plays: " + std::to_string(w.hear));
         const uint8_t steps = h.len;
         wm.key(Key::Ok);
-        ok(!wm.choosing() && h.source == SRC_WORLD && h.world == 0 && h.len == steps, "three bars gives a world no lane plays to the selected lane");
+        ok(!wm.choosing() && heardFrom(h) == SRC_WORLD && h.world == 0 && h.len == steps, "three bars gives a world no lane plays to the selected lane");
         wm.key(Key::Ok);
         ok(wm.choosing(), "and opens CHOOSE again");
-        pj.grounds[tp.pat].lanes[5].source = SRC_STEPS;
+        setSource(pj.grounds[tp.pat].lanes[5], SRC_STEPS);
         panel.ps.sel = 5;
         wm.key(Key::Ok);
-        ok(pj.grounds[tp.pat].lanes[5].source == SRC_STEPS, "a world a lane plays already is only closed: the selected lane keeps its steps");
+        ok(heardFrom(pj.grounds[tp.pat].lanes[5]) == SRC_STEPS, "a world a lane plays already is only closed: the selected lane keeps its steps");
         panel.ps.sel = 2;
         wm.key(Key::Ok);
         for (int i = 0; i <= worlds::places(); ++i) pick(-1);
         ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to EMPTY");
-        while (h.source != SRC_STEPS) { sm.apply(bindAt(sm, 0), -1); sm.rest(); }
-        ok(h.source == SRC_STEPS, "SOURCE back to STEPS");
+        while (heardFrom(h) != SRC_STEPS) { sm.apply(bindAt(sm, 0), -1); sm.rest(); }
+        ok(heardFrom(h) == SRC_STEPS, "SOURCE back to STEPS");
     }
 
     printf("%d checks, %d failures\n", checks, fails);

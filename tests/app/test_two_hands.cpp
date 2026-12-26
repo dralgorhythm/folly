@@ -208,7 +208,7 @@ int written(Rig& r, int l) { int n = 0; for (int i = 0; i < kMaxSteps; ++i) n +=
 void verbs() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    for (int l = 0; l < kLanes; ++l) { g.lanes[l].source = SRC_STEPS; for (int i = 0; i < kMaxSteps; ++i) setStepOn(stepAt(g, l, i), false); }
+    for (int l = 0; l < kLanes; ++l) { setSource(g.lanes[l], SRC_STEPS); for (int i = 0; i < kMaxSteps; ++i) setStepOn(stepAt(g, l, i), false); }
     for (int i = 0; i < 3; ++i) setStepOn(stepAt(g, 2, i), true);   // count-ok: lane 3's hits
     const int sel = r.ui->sel();
     down(r, Key::Copy); lane(r, 2); up(r, Key::Copy);
@@ -238,10 +238,10 @@ void verbs() {
 void twoLanesAreNotTwice() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    for (int l = 2; l < 4; ++l) { g.lanes[l].source = SRC_EUCLID; g.lanes[l].euK = 4; setStepOn(stepAt(g, l, 0), true); }
+    for (int l = 2; l < 4; ++l) { setSource(g.lanes[l], SRC_EUCLID); g.lanes[l].euK = 4; setStepOn(stepAt(g, l, 0), true); }
     down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
-    ok(g.lanes[2].source == SRC_EUCLID && g.lanes[3].source == SRC_EUCLID, "two lanes cleared quickly: both keep their rhythm");
-    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(g.lanes[3].source == SRC_STEPS && g.lanes[2].source == SRC_EUCLID, "one lane twice: it is emptied");
+    ok(heardFrom(g.lanes[2]) == SRC_EUCLID && heardFrom(g.lanes[3]) == SRC_EUCLID, "two lanes cleared quickly: both keep their rhythm");
+    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(heardFrom(g.lanes[3]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_EUCLID, "one lane twice: it is emptied");
 }
 void borrowed() {
     Rig r; start(r);
@@ -269,7 +269,7 @@ void borrowed() {
 void borrowedUnderALock() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    g.lanes[r.ui->sel()].source = SRC_STEPS;
+    setSource(g.lanes[r.ui->sel()], SRC_STEPS);
     r.key(Key::Sub);
     r.ui->layerDown(0); wait(r, 600); r.ui->layerUp(0);
     if (!r.ui->lockOpen()) return;   // (this lane's keys are notes)
@@ -278,7 +278,7 @@ void borrowedUnderALock() {
 }
 void stepKept() {   // leaving STEP by its own key and coming back: on the step it was left on
     Rig r; start(r);
-    r.key(Key::Lane); r.pj->grounds[0].lanes[r.ui->sel()].source = SRC_STEPS;
+    r.key(Key::Lane); setSource(r.pj->grounds[0].lanes[r.ui->sel()], SRC_STEPS);
     r.key(Key::Sub); r.ui->layerDown(7); wait(r, 50); r.ui->layerUp(7); wait(r, 400);
     const int at = r.ui->cursor();
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "HOME");

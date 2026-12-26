@@ -34,9 +34,9 @@ bool same(const Ground& a, const Ground& b) { return !memcmp((const void*)&a, (c
 // The hits lane `l` surely plays in a bar on average, at the Ground's own ENERGY; a phrase's too. A world's are not counted.
 double hits(const Project& pj, const Ground& g, int l) {
     const LaneHead& h = g.lanes[l];
-    if (h.source == SRC_FOLLOW || (h.source == SRC_WORLD && h.combine == COMB_WORLD) || pj.sounds[l].engine == core::kNoUnit) return 0;
-    const Phrase* ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
-    if (h.source == SRC_PHRASE && !ph) return 0;
+    if (heardFrom(h) == SRC_FOLLOW || !ownSounds(h) || pj.sounds[l].engine == core::kNoUnit) return 0;
+    const Phrase* ph = heardFrom(h) == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
+    if (heardFrom(h) == SRC_PHRASE && !ph) return 0;
     int n = 0;
     const int steps = 4 * cap::kStepsPerBar;
     for (int p = 0; ph && h.len && p < steps; ++p) n += stepOn(ph->steps[p % h.len % ph->len]);
@@ -107,13 +107,13 @@ void starter(const StarterDef& s) {
             }
             // a bass held on a sound that goes on sounding is let down, so that the drop is louder than what it follows (measured: its page's PR)
             if (part == NextPart::Breakdown) for (int l = 0; l < cap::kLanes; ++l) {
-                if ((Role)pj.sounds[l].role != Role::Bass || g.lanes[l].source != SRC_STEPS) continue;
+                if ((Role)pj.sounds[l].role != Role::Bass || heardFrom(g.lanes[l]) != SRC_STEPS) continue;
                 int defs = 0, loudest = 0, shortest = 127 * kGatePerStep;
                 bool sustains = false;
                 const core::ParamDef* d = engines::paramsOf(pj.sounds[l].engine, &defs);
                 for (int i = 0; i < defs; ++i) sustains = sustains || (!strcmp(d[i].name, "SUSTAIN") && pj.sounds[l].params[i] > 0);
                 for (int i = 0; i < g.lanes[l].len; ++i) if (const StepCore& st = stepAt(g, l, i); stepOn(st)) { loudest = std::max(loudest, (int)st.vel); shortest = std::min(shortest, (int)gateLen(st.gate)); }
-                const bool shorter = was.lanes[l].source == SRC_STEPS && gateLen(was.lanes[l].gate) * (ownRate(was.lanes[l]) == PR_HALF ? 2 : 1) < 4 * kGatePerStep;   // as heard
+                const bool shorter = heardFrom(was.lanes[l]) == SRC_STEPS && gateLen(was.lanes[l].gate) * (ownRate(was.lanes[l]) == PR_HALF ? 2 : 1) < 4 * kGatePerStep;   // as heard
                 if (sustains && shorter && loudest && shortest >= 8 * kGatePerStep) { ++held; ok(loudest <= 64, what + "holds its bass softly: " + std::to_string(loudest)); }
             }
             if (part == NextPart::Drop) {
@@ -154,7 +154,7 @@ bool rewrite(const Project& pj, Ground& g, int l, uint8_t rate) {
     was = g;
     LaneHead& h = g.lanes[l];
     const bool twice = rate == PR_DOUBLE;
-    if (h.source != SRC_STEPS || ownRate(h) != PR_NORMAL || h.len % 2 || (twice && h.len * 2 > cap::kMaxSteps)) return false;
+    if (heardFrom(h) != SRC_STEPS || ownRate(h) != PR_NORMAL || h.len % 2 || (twice && h.len * 2 > cap::kMaxSteps)) return false;
     for (int i = 1; !twice && i < h.len; i += 2) if (stepOn(stepAt(g, l, i))) return false;
     clearLaneLocks(g, l);
     for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, l, i), h.gate);
@@ -181,7 +181,7 @@ void speeds(const StarterDef& s) {
     static Project pj, other;
     makeFactoryProject(1, pj);
     dealStarter(pj, s.card, 0, true);
-    for (int l = 0; l < cap::kLanes; ++l) if (pj.grounds[kFrom].lanes[l].source == SRC_EUCLID) laneToSteps(pj.grounds[kFrom], l);
+    for (int l = 0; l < cap::kLanes; ++l) if (heardFrom(pj.grounds[kFrom].lanes[l]) == SRC_EUCLID) laneToSteps(pj.grounds[kFrom], l);
     for (int l = 0; l < cap::kLanes; ++l) for (const uint8_t rate : {PR_HALF, PR_DOUBLE}) {
         if (!lanePlaysOn(pj, pj.grounds[kFrom], l)) continue;
         other = pj;

@@ -191,7 +191,7 @@ void testNeverHearsItself() {
     auto setup = [](app::Project& pj, bool own) {
         app::Ground& g = pj.grounds[0];
         g.worlds[0].type = core::kNoUnit;   // (A off: B hears steps only)
-        for (int l = 0; l < 2; ++l) g.lanes[l].source = app::SRC_STEPS;
+        for (int l = 0; l < 2; ++l) app::setSource(g.lanes[l], app::SRC_STEPS);
         app::Ground& h = pj.grounds[1];
         h = g;
         const int stepsLane = own ? 2 : 9;
@@ -420,7 +420,7 @@ void testHeardStepsOnTime() {
             g.worlds[1].hear = 9;
             g.worlds[1].quantize = (uint8_t)(q ? 64 : 0);
             g.worlds[1].grid = app::QG_8;   // (lead: half an 8th, a step)
-            g.lanes[9].source = app::SRC_STEPS;
+            app::setSource(g.lanes[9], app::SRC_STEPS);
             g.lanes[9].len = 16;
             for (int i = 0; i < 16; ++i) {
                 app::StepCore& st = app::stepAt(g, 9, i);
@@ -439,7 +439,7 @@ void testHandHeard() {
     const auto setup = [](app::Project& pj, uint8_t quantize) {
         app::Ground& g = pj.grounds[0];
         g.worlds[0].type = core::kNoUnit;
-        for (int l = 0; l < 2; ++l) g.lanes[l].source = app::SRC_STEPS;
+        for (int l = 0; l < 2; ++l) app::setSource(g.lanes[l], app::SRC_STEPS);
         g.worlds[1].hear = 9;
         g.worlds[1].quantize = quantize;
         g.worlds[1].grid = app::QG_8;

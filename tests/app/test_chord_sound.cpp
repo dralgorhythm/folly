@@ -70,7 +70,7 @@ struct Rig {
         pj->sounds[0].params[fm::CHORD] = (int16_t)chord;
         pj->sounds[0].voices = (uint8_t)voices;
         LaneHead& h = pj->grounds[0].lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.len = 16;
         h.root = 60;
         h.pitch = (uint8_t)f;

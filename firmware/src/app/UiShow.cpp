@@ -81,7 +81,7 @@ void Ui::showTick() {
     show_.page = page;
     int lane = -1;
     for (int l = 0; page % 2 && l < kLanes; ++l)   // count-ok: every other page is a world's
-        if (pattern().lanes[l].source == SRC_WORLD && pattern().lanes[l].world == page / 2) { lane = l; break; }   // count-ok: the two slots in turn
+        if (heardFrom(pattern().lanes[l]) == SRC_WORLD && pattern().lanes[l].world == page / 2) { lane = l; break; }   // count-ok: the two slots in turn
     ps.sel = lane < 0 ? 0 : lane;
     setMode(lane < 0 ? Mode::Play : Mode::World);
 }

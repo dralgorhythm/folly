@@ -180,7 +180,7 @@ bool playKits(const char* path, int blocks) {
             app::Ground& g = pj.grounds[0];
             app::makeGround(g);
             app::LaneHead& h = g.lanes[0];
-            h.source = app::SRC_STEPS;
+            app::setSource(h, app::SRC_STEPS);
             h.len = cap::kStepsPerBar;
             h.pitch = (uint8_t)app::Follow::InKey;   // (semitones over the root, on the scale's nearest note)
             for (int i = 0; i < cap::kStepsPerBar; i += kEvery) {

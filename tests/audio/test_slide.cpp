@@ -41,7 +41,7 @@ struct Rig {
     explicit Rig(core::UnitId engine, int slide, int preset = -1) {
         makeDefaultProject(*pj);
         for (Sound& s : pj->sounds) s.mute = 1;
-        for (LaneHead& h : pj->grounds[0].lanes) h.source = SRC_STEPS;
+        for (LaneHead& h : pj->grounds[0].lanes) setSource(h, SRC_STEPS);
         for (StepCore& s : pj->grounds[0].steps) setStepOn(s, false);
         Sound& s = pj->sounds[kLane];
         const uint8_t ch = s.midiCh;

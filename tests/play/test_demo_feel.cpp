@@ -241,7 +241,7 @@ int main() {
         for (const app::Sound& so : pj.sounds) if (so.engine != core::kNoUnit) engines.insert(so.engine);
         int tapped[cap::kWorldSlots] = {};
         for (int l = 0; l < app::kLanes; ++l)
-            if (pj.grounds[0].lanes[l].source == app::SRC_WORLD) ++tapped[pj.grounds[0].lanes[l].world % cap::kWorldSlots];
+            if (app::heardFrom(pj.grounds[0].lanes[l]) == app::SRC_WORLD) ++tapped[pj.grounds[0].lanes[l].world % cap::kWorldSlots];
         bool listen = false;
         for (const app::Sound& so : pj.sounds) for (const app::Mover& l : so.movers) listen = listen || (l.source != app::MSRC_OFF && l.depth);
         ok(10, engines.size() >= 4, std::to_string(engines.size()) + " engine types");

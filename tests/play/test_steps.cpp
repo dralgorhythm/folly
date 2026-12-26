@@ -133,7 +133,7 @@ void blank(app::Project& pj) {
     pj.scale = 0;   // chromatic: a follower's pitch is the target's moved by the roots' difference
     for (app::Ground& g : pj.grounds)
         for (int l = 0; l < app::kLanes; ++l) {
-            g.lanes[l].source = app::SRC_STEPS;
+            app::setSource(g.lanes[l], app::SRC_STEPS);
             g.lanes[l].arp.mode = 0;
             for (int i = 0; i < cap::kMaxSteps; ++i) app::setStepOn(app::stepAt(g, l, i), false);
         }
@@ -275,14 +275,14 @@ void followTests() {
         for (int i = 0; i < 16; i += 4) on(g, 3, i);
         app::setStepNotch(pj, g, 3, 4, 7);
         app::stepAt(g, 3, 8).vel = 50;
-        g.lanes[5].source = app::SRC_FOLLOW; g.lanes[5].follow = 3; g.lanes[5].root = 60;
-        g.lanes[6].source = app::SRC_FOLLOW; g.lanes[6].follow = 5; g.lanes[6].root = 36;   // a chain: 6 follows 5 follows 3
+        app::setSource(g.lanes[5], app::SRC_FOLLOW); g.lanes[5].follow = 3; g.lanes[5].root = 60;
+        app::setSource(g.lanes[6], app::SRC_FOLLOW); g.lanes[6].follow = 5; g.lanes[6].root = 36;   // a chain: 6 follows 5 follows 3
         on(g, 6, 2);                                                                       // its own steps are not read
-        g.lanes[7].source = app::SRC_FOLLOW; g.lanes[7].follow = 8;
-        g.lanes[8].source = app::SRC_FOLLOW; g.lanes[8].follow = 7;                        // a loop: nothing to follow
-        g.lanes[9].source = app::SRC_FOLLOW; g.lanes[9].follow = 9;                        // itself: nothing
+        app::setSource(g.lanes[7], app::SRC_FOLLOW); g.lanes[7].follow = 8;
+        app::setSource(g.lanes[8], app::SRC_FOLLOW); g.lanes[8].follow = 7;                        // a loop: nothing to follow
+        app::setSource(g.lanes[9], app::SRC_FOLLOW); g.lanes[9].follow = 9;                        // itself: nothing
         pj.sounds[4].mute = 1;
-        g.lanes[4].source = app::SRC_FOLLOW; g.lanes[4].follow = 3;                        // a muted follower
+        app::setSource(g.lanes[4], app::SRC_FOLLOW); g.lanes[4].follow = 3;                        // a muted follower
     });
     r.play(2);
     std::map<uint32_t, Hit> t3, t5, t6;
@@ -306,7 +306,7 @@ void followTests() {
     Run w([](app::Project& pj) {
         play::makeWorldsFireflies(pj);
         app::Ground& g = pj.grounds[0];
-        g.lanes[9].source = app::SRC_FOLLOW;
+        app::setSource(g.lanes[9], app::SRC_FOLLOW);
         g.lanes[9].follow = 0;
     });
     w.play(2);
@@ -328,7 +328,7 @@ void queueTests() {
         pj.bpm = 600;
         app::Ground& g = pj.grounds[0];
         for (int l = 4; l < app::kLanes; ++l) {   // (lanes 0 to 3 stay on the sandpile's channels)
-            g.lanes[l].source = app::SRC_STEPS;
+            app::setSource(g.lanes[l], app::SRC_STEPS);
             g.lanes[l].len = 16;
             for (int i = 0; i < g.lanes[l].len; ++i) {
                 on(g, l, i);
@@ -395,14 +395,14 @@ void leanGround(app::Project& pj) {
     ph.len = 16;
     for (int i = 0; i < 16; ++i) { ph.steps[i] = app::stepAt(g, 5, 0); app::setStepOn(ph.steps[i], !(i % 3)); ph.steps[i].vel = 100; ph.steps[i].prob = 100; }
     app::keepPhrase(pj, ph);
-    g.lanes[2].source = app::SRC_PHRASE; g.lanes[2].phrase = kLeanPhrase;
+    app::setSource(g.lanes[2], app::SRC_PHRASE); g.lanes[2].phrase = kLeanPhrase;
     play::setWorld(g, 0, core::unit::Fireflies);
     play::tap(g, 3, 0, 0);                                             // a world's hits
     play::tap(g, 4, 0, 1, app::COMB_BOTH); on(g, 4, 6);                // and steps besides
-    g.lanes[5].source = app::SRC_FOLLOW; g.lanes[5].follow = 0;        // echoes of steps, of a phrase through a chain, of a world
-    g.lanes[6].source = app::SRC_FOLLOW; g.lanes[6].follow = 7;
-    g.lanes[7].source = app::SRC_FOLLOW; g.lanes[7].follow = 2;
-    g.lanes[8].source = app::SRC_FOLLOW; g.lanes[8].follow = 3;
+    app::setSource(g.lanes[5], app::SRC_FOLLOW); g.lanes[5].follow = 0;        // echoes of steps, of a phrase through a chain, of a world
+    app::setSource(g.lanes[6], app::SRC_FOLLOW); g.lanes[6].follow = 7;
+    app::setSource(g.lanes[7], app::SRC_FOLLOW); g.lanes[7].follow = 2;
+    app::setSource(g.lanes[8], app::SRC_FOLLOW); g.lanes[8].follow = 3;
 }
 struct Sounded {
     uint32_t tick;

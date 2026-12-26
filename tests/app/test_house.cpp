@@ -43,7 +43,7 @@ void knobs() {
     for (const int lane : {0, 3}) {
         for (int k = 0; k < cap::kPageKnobs; ++k) {
             Rig r;
-            r.lane(lane).source = SRC_STEPS;
+            setSource(r.lane(lane), SRC_STEPS);
             setStepOn(r.st(lane, 0), true);
             open(r, lane);
             const Shot was = shot(r);
@@ -58,7 +58,7 @@ void knobs() {
 // NOTES' own pictures: a chord, an arpeggio's stairs, SLIDE's bends, slices, a lane that follows the chords
 void line(Rig& r, int l, UnitId engine) {
     r.pj->sounds[l].engine = engine;
-    r.lane(l).source = SRC_STEPS;
+    setSource(r.lane(l), SRC_STEPS);
     r.lane(l).len = 16;
     r.lane(l).pitch = (uint8_t)Follow::Free;
     static constexpr int kLine[] = {0, 7, 3, 12};
@@ -118,7 +118,7 @@ void notes() {
     { Rig r; line(r, 9, core::unit::Prism); seen(r, "n-slide", "SLIDE", [&] { r.pj->sounds[9].colour[engines::colour::SLIDE] = 90; }); }
     for (const int mode : {SLICE_STEP, SLICE_SYNC}) {
         Rig r;
-        r.lane(8).source = SRC_STEPS;
+        setSource(r.lane(8), SRC_STEPS);
         r.lane(8).len = 16;
         for (int i = 0; i < 16; ++i) { r.setNotch(8, i, 0); setStepOn(r.st(8, i), !(i % 2)); }
         SliceMap& m = r.pj->slices[0];
@@ -208,7 +208,7 @@ void pictures() {
         snprintf(n, sizeof n, "%s-%d", key, lane + 1);
         shot(r, n);
     }
-    { Rig r; r.lane(0).source = SRC_STEPS; r.lane(0).len = 12; for (int i = 0; i < 12; i += 3) setStepOn(r.st(0, i), true); open(r, 0); shot(r, "short"); }
+    { Rig r; setSource(r.lane(0), SRC_STEPS); r.lane(0).len = 12; for (int i = 0; i < 12; i += 3) setStepOn(r.st(0, i), true); open(r, 0); shot(r, "short"); }
 }
 }  // namespace
 

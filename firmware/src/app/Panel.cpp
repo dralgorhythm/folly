@@ -129,7 +129,7 @@ bool Panel::takePhrase(int ln, const Phrase& ph) {
     if (keepPhrase(pj_, ph, under, tp_.cards.phrasesUnder(under, (int)(sizeof(under) / sizeof(under[0])))) < 0) return false;
     LaneHead& h = pattern().lanes[ln];
     h.phrase = ph.id;
-    (h.source == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);   // (a lane on its own steps keeps their length)
+    (heardFrom(h) == SRC_PHRASE ? h.len : h.lenAway) = (uint8_t)clampi(ph.len, 1, kLenMax);   // (a lane on its own steps keeps their length)
     h.rotate = (uint8_t)(ph.len ? h.rotate % ph.len : 0);
     return true;
 }

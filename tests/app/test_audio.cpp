@@ -4306,7 +4306,7 @@ static void testLoopInMotion(SampleLib* lib) {
         v[0] = 0, v[1] = 20, v[2] = 28, v[3] = (int16_t)play;
         Ground& g = pj.grounds[0];
         g.bars = 1;
-        g.lanes[kLane].source = SRC_STEPS;
+        setSource(g.lanes[kLane], SRC_STEPS);
         for (int s = 0; s < 16; ++s) { StepCore& st = stepAt(g, kLane, s); setStepOn(st, !(s % 2)); st.vel = 100; st.gate = 100; }
         const SongKnob start{core::unit::Sampler, MoveKind::Sound, 1, kLane};
         if (how == Song) {   // it glides to 24, and rests there
@@ -4341,7 +4341,7 @@ static void testLaneMeters(SampleLib* lib) {
             r->pj->sounds[0].mute = r->pj->sounds[7].mute = 0;   // a synth lane and a sampler lane
             for (int l : {0, 7}) {
                 LaneHead& h = r->pj->grounds[0].lanes[l];
-                h.source = SRC_STEPS;
+                setSource(h, SRC_STEPS);
                 for (int i = 0; i < h.len; ++i) if (i % 4 == 0) setStepOn(stepAt(r->pj->grounds[0], l, i), true);
             }
             if (!fx) {   // nothing sent, no compressor, no DUCK: the lanes go straight to the output

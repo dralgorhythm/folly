@@ -633,7 +633,7 @@ int walkPage(Walk page, int knob) {
     if (page == Walk::Gold) r.ui->keyDown(Key::Spare);
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
-        h.source = SRC_STEPS; h.root = 60; h.len = 16;
+        setSource(h, SRC_STEPS); h.root = 60; h.len = 16;
         h.pitch = (uint8_t)(knob == 6 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
         r.key(Key::Osc2);
         r.key(Key::Right);

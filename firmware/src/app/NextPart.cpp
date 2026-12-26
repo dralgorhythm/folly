@@ -108,7 +108,7 @@ class Maker {
         const RoleGroup g = roleDesc((uint8_t)role(l)).group;
         return g == RoleGroup::Harmony || g == RoleGroup::Air;
     }
-    bool written(int l) const { const uint8_t s = a_.lanes[l].source; return s == SRC_STEPS || s == SRC_EUCLID || s == SRC_PHRASE; }
+    bool written(int l) const { const uint8_t s = heardFrom(a_.lanes[l]); return s == SRC_STEPS || s == SRC_EUCLID || s == SRC_PHRASE; }
     bool loop(int l) const {
         const Sound& s = pj_.sounds[l];
         return s.engine == core::unit::Sampler && s.params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] != SLICE_OFF;
@@ -208,7 +208,7 @@ class Maker {
         else if (r == Role::Lead && l != lead_) d = part_ == NextPart::Chorus ? Do::Keep : part_ == NextPart::Breakdown ? Do::Beats : Do::Out;   // (a run under the tune thins to its beats)
         if (part_ == NextPart::Breakdown && r == Role::Chord && pad_ && a_.rest == EN_BREAK) d = Do::Out;   // (a song as thin as a breakdown already: the pad holds it)
         if (part_ == NextPart::Drop && r == Role::Pad && !kick_) d = Do::Keep;   // (no floor to clear the air for)
-        if (a_.lanes[l].source == SRC_FOLLOW) d = part_ == NextPart::Breakdown ? Do::Out : Do::Keep;
+        if (heardFrom(a_.lanes[l]) == SRC_FOLLOW) d = part_ == NextPart::Breakdown ? Do::Out : Do::Keep;
         if (!written(l)) {
             if (part_ == NextPart::Chorus && l == lead_) b_.lanes[l].base = (int8_t)clampi(a_.lanes[l].base + 2, lim::kBase.lo, lim::kBase.hi);
             if (d != Do::Out && !(part_ == NextPart::Breakdown && (!pitched(l) || a_.rest == EN_BREAK))) return;   // (into a breakdown a world's drums go and its tune thins by itself, unless the song was that thin already)
@@ -227,7 +227,7 @@ class Maker {
 
     void silence(int l) {
         LaneHead& h = b_.lanes[l];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.lenAway = 0;
         h.euK = h.euR = 0;
         setStepRate(h, PR_NORMAL);   // (its hits are read as they were heard, on the Ground's own steps)
@@ -246,9 +246,9 @@ class Maker {
         x.n = 0;
         const LaneHead& h = a_.lanes[l];
         PrintPlan pp;
-        const Phrase* ph = h.source == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
-        if (h.source == SRC_PHRASE && !ph) return;
-        if (h.source == SRC_FOLLOW) return;   // (a lane a world plays too: the hits written on it)
+        const Phrase* ph = heardFrom(h) == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
+        if (heardFrom(h) == SRC_PHRASE && !ph) return;
+        if (heardFrom(h) == SRC_FOLLOW) return;   // (a lane a world plays too: the hits written on it)
         if (ph) planPhrasePrint(*ph, h, pp);
         const int len = ph ? pp.len : h.len, rate = ownRate(h);   // (a phrase's RATE is in its plan)
         const auto plays = [&](int own) { return ph ? stepOn(pp.steps[own % len]) : stepPlays(a_, l, own % len, false); };
@@ -325,7 +325,7 @@ class Maker {
     bool leans(int at, int gate) const { return at % kBeat == 0 || gate >= kBeat * kGatePerStep; }   // heard against the chord
     void fitKept(int l) {   // a lane kept as it was, over other chords
         const LaneHead& h = a_.lanes[l];
-        if (h.source == SRC_PHRASE || follow(l) != Follow::Key || (part_ != NextPart::Chorus && part_ != NextPart::Bridge)) return;
+        if (heardFrom(h) == SRC_PHRASE || follow(l) != Follow::Key || (part_ != NextPart::Chorus && part_ != NextPart::Bridge)) return;
         const int rate = ownRate(h), heard = toGround(rate, h.len);   // its length in the Ground's steps
         if (heard % kBar || heard < steps_) return;   // (a loop of its own length meets every chord in turn: it is as it was)
         for (int i = 0; i < h.len; ++i) {
@@ -576,7 +576,7 @@ class Maker {
         for (int l = 0; l < cap::kLanes; ++l) {
             if (pj_.sounds[l].mute || !lanePlaysOn(pj_, b_, l)) continue;
             tune = tune || pitched(l);
-            if (b_.lanes[l].source == SRC_STEPS) for (int i = 0; i < b_.lanes[l].len; ++i) hits += stepOn(stepAt(b_, l, i)) && energyLo(stepAt(b_, l, i)) == EN_BREAK;
+            if (heardFrom(b_.lanes[l]) == SRC_STEPS) for (int i = 0; i < b_.lanes[l].len; ++i) hits += stepOn(stepAt(b_, l, i)) && energyLo(stepAt(b_, l, i)) == EN_BREAK;
         }
         if (tune && (pad_ || hits * kBar > 6 * steps_)) return;   // count-ok: over six a bar, something always sounds
         for (const Role r : {Role::Ride, Role::Hat, Role::Perc}) if (alone(r, Do::Beats)) break;

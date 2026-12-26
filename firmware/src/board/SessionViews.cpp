@@ -88,7 +88,7 @@ void makeEnginesScene(app::Project& pj) {
     pj.sounds[l] = sampler;
     pj.sounds[l].mute = 0;
     app::LaneHead& h = pj.grounds[0].lanes[kOnWorldLane];
-    h.source = app::SRC_WORLD;
+    h.over = 1;
     h.world = 0;
     h.channel = 0;
     app::refreshIdle(pj);

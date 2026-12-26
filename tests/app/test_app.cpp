@@ -68,7 +68,7 @@ using namespace laneed;
 static bool trig(const LaneEd& l, int i, bool fill) { return stepPlays(l.g, l.lane, i, fill); }
 static bool baseHit(const LaneEd& l, int i, bool fill) {   // the Euclid rhythm alone (FILL held: hits doubled)
     const LaneHead& h = l.h;
-    if (h.source != SRC_EUCLID || !h.len) return false;
+    if (heardFrom(h) != SRC_EUCLID || !h.len) return false;
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
     return euclidHit(h.len, k, h.euR, i % h.len);
 }
@@ -90,7 +90,7 @@ static void refreshIdleParts(Project& pj, uint32_t busy = 0) { refreshIdle(pj, b
 static bool laneHasContent(Project& pj, int ground, int lane) {
     const Ground& g = pj.grounds[ground];
     const LaneHead& h = g.lanes[lane];
-    if (h.source == SRC_EUCLID && h.euK > 0) return true;
+    if (heardFrom(h) == SRC_EUCLID && h.euK > 0) return true;
     for (int i = 0; i < kMaxSteps; ++i) if (stepOn(stepAt(g, lane, i))) return true;
     return isSampler(pj, lane) && laneEd(pj, ground, lane).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC;
 }
@@ -529,7 +529,7 @@ static void testRowFace() {
     {   // the sheet being played shows what a world just played on it: a hit in the ring is a hole in the paper
         LaneHead& h = r.pj->grounds[9].lanes[2];
         const LaneHead was = h;
-        h.source = SRC_WORLD; h.world = 0; r.pj->grounds[9].worlds[0].type = core::unit::Fireflies;
+        h.over = 1; h.world = 0; r.pj->grounds[9].worlds[0].type = core::unit::Fireflies;
         HitRing ring;
         r.sv.ring = &ring;
         ring.restart();
@@ -999,7 +999,7 @@ static void testBasics() {
     const int k0 = r.ln().k, n0 = r.ln().n;
     r.key(Key::Osc2); r.turn(1, 2); ok(r.ln().k == k0 + 2, "SOURCE's HITS raises k"); r.home();
     { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
-    r.pj->grounds[r.tp.pat].lanes[0].source = SRC_WORLD; r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate == gate0 && has(r.toast(), "LANE'S STEPS"), "STEP on a lane its world plays alone turns nothing, and says why: " + r.toast()); r.pj->grounds[r.tp.pat].lanes[0].source = SRC_EUCLID; r.home();
+    r.pj->grounds[r.tp.pat].lanes[0].over = 1; r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate == gate0 && has(r.toast(), "LANE'S STEPS"), "STEP on a lane its world plays alone turns nothing, and says why: " + r.toast()); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
     r.turn(6, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "B3 lowers n, k stays <= n");
     const int bpm0 = r.pj->bpm; r.turn(0, 5); ok(r.pj->bpm == bpm0 + 5, "T1 tempo");
     ok(r.val(6) == std::to_string(r.ln().n), "screen shows n");
@@ -1085,16 +1085,16 @@ static void testSampler() {
     ok(r.lane(8).smpParam(PG_SMP, 1) == st8 && r.lane(8).st[5].ov && isSampler(*r.pj, 8), "paste copies the steps and keeps the lane's own sound");
     {   // a lane that follows lane 9, pasted onto lane 9: a lane never follows itself (a load would have made it follow another)
         LaneHead *heads = r.pj->grounds[r.tp.pat].lanes, was = heads[7], was8 = heads[8];
-        heads[7].source = SRC_FOLLOW; heads[7].follow = 8;
+        setSource(heads[7], SRC_FOLLOW); heads[7].follow = 8;
         r.tap(7); r.key(Key::Copy); r.tap(8); r.key(Key::Paste);
-        ok(heads[8].source == SRC_FOLLOW && heads[8].follow != 8, "a lane pasted onto the one it follows does not follow itself");
+        ok(heardFrom(heads[8]) == SRC_FOLLOW && heads[8].follow != 8, "a lane pasted onto the one it follows does not follow itself");
         heads[7] = was; heads[8] = was8;
     }
     {   // a rhythm of 32 with 20 hits, a phrase of 16 taken and left: HITS fits the length it now has
         LaneHead &h = r.pj->grounds[r.tp.pat].lanes[7], was = h;
-        h.source = SRC_PHRASE; h.len = 16; h.euK = 20; h.euR = 19;
+        setSource(h, SRC_PHRASE); h.len = 16; h.euK = 20; h.euR = 19;
         fitHits(h); ok(h.euK == 20 && h.euR == 19, "a lane on a phrase keeps the HITS and ROTATE it had");
-        h.source = SRC_EUCLID;
+        setSource(h, SRC_EUCLID);
         fitHits(h); ok(h.euK == 16 && h.euR == 3, "... and back on EUCLID they fit its length");
         h = was;
     }
@@ -1269,7 +1269,7 @@ static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): th
     auto own = std::make_unique<Project>();
     makeDefaultProject(*own);
     LaneHead& h = own->grounds[1].lanes[2];
-    h.source = SRC_WORLD;
+    h.over = 1;
     h.len = 16;
     auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, *own, own->grounds[1], 2, false, t); return t; };
     auto places = [](const LaneTrack& t) { int n = 0; for (uint8_t v : t.at) n += v != 0; return n; };
@@ -1288,15 +1288,15 @@ static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): th
     ring.mark(21, 5);   // a Ground that landed eleven steps ago: the lane's place counts from there
     t = track(ring);
     ok(t.at[2 * 4 + 2] == 80 && places(t) == 2, "the place is the Ground's, not the run's");
-    h.source = SRC_PHRASE;
+    setSource(h, SRC_PHRASE);
     ok(places(track(ring)) == 3, "a phrase's hits are its steps: they show");
 
     auto pj = std::make_unique<Project>();
     makeDefaultProject(*pj);
     LaneHead& l = pj->grounds[0].lanes[7];
-    for (Ground& g : pj->grounds) g.lanes[7].source = SRC_STEPS;
+    for (Ground& g : pj->grounds) setSource(g.lanes[7], SRC_STEPS);
     for (Ground& g : pj->grounds) for (int i = 0; i < g.lanes[7].len; ++i) setStepOn(stepAt(g, 7, i), false);
-    l.source = SRC_WORLD; l.world = 0;
+    l.over = 1; l.world = 0;
     pj->grounds[0].worlds[0].type = core::kNoUnit;
     ok(!lanePlays(*pj, 7), "an empty world slot plays nothing");
     pj->grounds[0].worlds[0].type = core::unit::Fireflies;
@@ -1343,7 +1343,7 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
     r.pj->swing = 0;
     Ground& g = r.pj->grounds[0];
     LaneHead& ln = g.lanes[9];
-    ln.source = SRC_STEPS;
+    setSource(ln, SRC_STEPS);
     for (int i = 0; i < ln.len; ++i) setStepOn(stepAt(g, 9, i), false);
     const double stepS = 44100.0 * 60 / r.pj->bpm / 4;
     r.key(Key::Play);
@@ -1506,7 +1506,7 @@ static void testTheatreLayers() {
 static void testTheatreLock() {
     Rig r;
     r.home();
-    r.pj->grounds[0].lanes[2].source = SRC_STEPS;
+    setSource(r.pj->grounds[0].lanes[2], SRC_STEPS);
     r.tap(2);
     r.key(Key::Sub);
     r.lockStep(3, Key::Mixer);
@@ -1553,7 +1553,7 @@ static void testLaneKeyHands() {
     r.ui->keyUp(Key::Shift);
     {   // while the song plays, lanes held to balance them are not struck, and with REC on nothing is written (#1256)
         for (int l = 1; l < 4; ++l) {
-            r.pj->grounds[0].lanes[l].source = SRC_STEPS;
+            setSource(r.pj->grounds[0].lanes[l], SRC_STEPS);
             for (int i = 0; i < r.pj->grounds[0].lanes[l].len; ++i) setStepOn(stepAt(r.pj->grounds[0], l, i), false);
         }
         r.key(Key::Play);
@@ -1624,13 +1624,13 @@ static void testSolo() {
     ok(!memcmp(song.get(), r.pj, sizeof(Project)), "the song has not changed");
     // a lane that follows another needs the hits it follows
     LaneHead& f = r.pj->grounds[r.tp.pat].lanes[4];
-    f.source = SRC_FOLLOW;
+    setSource(f, SRC_FOLLOW);
     f.follow = 0;
     solo(4);
     ok(r.ui->laneHeard(4) && r.ui->laneHeard(0) && !r.ui->laneHeard(1), "a FOLLOW lane is heard with what it follows");
     solo(4);
     // the sequencer plays what is heard: lanes 1 and 2 with steps, lane 2 alone
-    for (int l : {0, 1}) { LaneHead& h = r.pj->grounds[r.tp.pat].lanes[l]; h.source = SRC_STEPS; r.lane(l).mute = 0; for (int i = 0; i < h.len; ++i) setStepOn(stepAt(r.pj->grounds[r.tp.pat], l, i), true); }
+    for (int l : {0, 1}) { LaneHead& h = r.pj->grounds[r.tp.pat].lanes[l]; setSource(h, SRC_STEPS); r.lane(l).mute = 0; for (int i = 0; i < h.len; ++i) setStepOn(stepAt(r.pj->grounds[r.tp.pat], l, i), true); }
     solo(1);
     r.key(Key::Play);
     r.sv.now += 1000;
@@ -1738,7 +1738,7 @@ static void testShortWays() {
         Rig r;
         r.tap(7);
         LaneHead& h = r.pj->grounds[0].lanes[r.ui->sel()];
-        h.pitch = (uint8_t)Follow::Key; h.source = source; h.combine = COMB_WORLD; h.len = 16; h.euK = 4; h.euR = 0;
+        h.pitch = (uint8_t)Follow::Key; setSource(h, source); h.combine = COMB_WORLD; h.len = 16; h.euK = 4; h.euR = 0;
         for (int i = 0; i < 16; ++i) setStepOn(stepAt(r.pj->grounds[0], r.ui->sel(), i), false);
         const Ground was = r.pj->grounds[0];
         int hits = 0;
@@ -1751,7 +1751,7 @@ static void testShortWays() {
             ok(!memcmp(&was, &g, sizeof was) && has(r.toast(), "PLAYS THIS LANE"), "a note key on a lane that something else plays writes nothing, and says who does: " + r.toast());
             continue;
         }
-        ok(h.source == SRC_STEPS && stepOn(stepAt(g, r.ui->sel(), 1)) && stepNotch(*r.pj, g, r.ui->sel(), stepAt(g, r.ui->sel(), 1)) == 2, "a note written takes the lane onto its steps");
+        ok(heardFrom(h) == SRC_STEPS && stepOn(stepAt(g, r.ui->sel(), 1)) && stepNotch(*r.pj, g, r.ui->sel(), stepAt(g, r.ui->sel(), 1)) == 2, "a note written takes the lane onto its steps");
         ok(laneHits(g, r.ui->sel()) == hits + 1, "a rhythm's own hits stay, as steps");
         r.key(Key::SongK);
         ok(!memcmp(&was, &g, sizeof was), "and one UNDO gives it back");
@@ -1879,19 +1879,19 @@ static void testClearDrivenLane() {
         Ground& g = r.pj->grounds[0];
         for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(g, 0, s), false);
         g.worlds[0].type = core::unit::Fireflies;
-        g.lanes[0].source = source;
+        setSource(g.lanes[0], source);
         g.lanes[0].world = 0;
         g.lanes[0].follow = 1;
         r.key(Key::Clear); r.sv.now += 100;
-        ok(!has(r.toast(), "EMPTY") && g.lanes[0].source == source, "CLEAR once on a driven lane takes the edits: " + r.toast());
+        ok(!has(r.toast(), "EMPTY") && heardFrom(g.lanes[0]) == source, "CLEAR once on a driven lane takes the edits: " + r.toast());
         r.key(Key::Clear);
-        ok(!lanePlaysOn(*r.pj, g, 0) && g.lanes[0].source == SRC_STEPS && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR twice silences it: " + r.toast());
+        ok(!lanePlaysOn(*r.pj, g, 0) && heardFrom(g.lanes[0]) == SRC_STEPS && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR twice silences it: " + r.toast());
         r.key(Key::SongK);
-        ok(g.lanes[0].source == source && lanePlaysOn(*r.pj, g, 0), "one UNDO gives it back");
+        ok(heardFrom(g.lanes[0]) == source && lanePlaysOn(*r.pj, g, 0), "one UNDO gives it back");
         r.key(Key::Clear); r.sv.now += 1000; r.key(Key::Clear); r.sv.now += 1000;
-        for (LaneHead& h : g.lanes) h.euK = 0, h.source = SRC_STEPS;   // a Ground of nothing but driven lanes: SHIFT + CLEAR twice empties it
+        for (LaneHead& h : g.lanes) h.euK = 0, setSource(h, SRC_STEPS);   // a Ground of nothing but driven lanes: SHIFT + CLEAR twice empties it
         for (int l = 0; l < kLanes; ++l) for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(g, l, s), false);
-        g.lanes[0].source = source;
+        setSource(g.lanes[0], source);
         r.shiftKey(Key::Clear); r.shiftKey(Key::Clear);
         ok(!lanePlaysOn(*r.pj, g, 0) && has(r.toast(), "GROUND 1 EMPTIED"), "SHIFT + CLEAR empties a Ground only a world or a leader plays: " + r.toast());
     }
@@ -2834,7 +2834,7 @@ static void testNoteKeys() {
     r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead& h = g.lanes[li];
-    h.pitch = (uint8_t)Follow::Key; h.base = 0; h.source = SRC_STEPS;
+    h.pitch = (uint8_t)Follow::Key; h.base = 0; setSource(h, SRC_STEPS);
     r.pj->key = 0; r.pj->scale = kScaleMajor;
     // (a step's note is read and written as the position its lane counts: app/Spelling.h)
     const auto notch = [&](int i) { return stepNotch(*r.pj, g, li, stepAt(g, li, i)); };
@@ -4005,7 +4005,7 @@ static void testSlices() {
         arm(r, 7, SLICE_SYNC, at, 88200);
         r.lane(7).smpParam(PG_SLC, SLC_BEATS) = 2;
         LaneHead& f = r.pj->grounds[r.tp.pat].lanes[2];
-        f.source = SRC_FOLLOW;
+        setSource(f, SRC_FOLLOW);
         f.follow = 7;
         r.lane(2).mute = 0;   // (arm muted every other lane)
         const uint64_t t0 = r.seq->sampleClock();
@@ -6042,7 +6042,7 @@ static void testFactoryProjects() {
         for (const Ground& g : e.pj->grounds) none = none && groundEmpty(*e.pj, g);
         for (int l = 0; l < kLanes; ++l) {   // "ten sounds": one for every lane, and a bar of steps to put them on
             const LaneHead& h = e.pj->grounds[0].lanes[l];
-            ok(isSoundRole(e.pj->sounds[l].role) && !e.pj->sounds[l].mute && h.len == cap::kStepsPerBar && h.source == SRC_STEPS, "EMPTY SONG's lane " + std::to_string(l + 1) + " has a sound and sixteen steps");
+            ok(isSoundRole(e.pj->sounds[l].role) && !e.pj->sounds[l].mute && h.len == cap::kStepsPerBar && heardFrom(h) == SRC_STEPS, "EMPTY SONG's lane " + std::to_string(l + 1) + " has a sound and sixteen steps");
         }
         ok((Role)e.pj->sounds[0].role == Role::Kick && (Role)e.pj->sounds[1].role == Role::Snare && (Role)e.pj->sounds[2].role == Role::Hat, "the drums come first, where the guide taps them");
         ok(none && e.ui->rowLoaded(kEmptyRow) && !e.ui->unsaved(), "OK there gives a song with no notes in any Ground: " + e.toast());
@@ -6740,7 +6740,7 @@ static void testLightHasNoEdge() {
 static void testStepKnobs() {
     Rig r;
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     r.step();
     StepCore& s = stepAt(r.pj->grounds[r.tp.pat], 0, 0);
     setStepOn(s, false);
@@ -6769,7 +6769,7 @@ static void testStepKnobs() {
     h.arp.mode = 0;
     r.key(Key::Osc2);
     ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && !r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
-    r.turn(1, 1); ok(h.source == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
+    r.turn(1, 1); ok(heardFrom(h) == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
 }
 
 // R7 (fresh ergonomics 5, 7): HITS n plays n hits whatever the lane had, and ROTATE moves written steps with their locks
@@ -6780,7 +6780,7 @@ static void testHitsOnWrittenSteps() {
         r.key(Key::Osc2);
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
-        h.source = SRC_STEPS; h.len = 16; h.euK = 4; h.euR = 5;
+        setSource(h, SRC_STEPS); h.len = 16; h.euK = 4; h.euR = 5;
         for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 0, i), h.gate);
         for (int i = 0; i < 16; i += 16 / written) { setStepNotch(*r.pj, g, 0, i, 3); setStepOn(stepAt(g, 0, i), true); stepAt(g, 0, i).cond = COND_FILL; }
         const Ground was = g;
@@ -6796,7 +6796,7 @@ static void testHitsOnWrittenSteps() {
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead& h = g.lanes[1];
     r.ui->layerDown(1); r.ui->layerUp(1);
-    h.source = SRC_STEPS; h.len = 5; h.euR = 0;
+    setSource(h, SRC_STEPS); h.len = 5; h.euR = 0;
     clearLaneLocks(g, 1);
     for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 1, i), h.gate);
     ok(r.cell(2).dis, "ROTATE rests on an empty lane");
@@ -6835,7 +6835,7 @@ static void testSoundsOnAndWords() {
     r.home();
 
     Ground& g = r.pj->grounds[r.tp.pat];
-    g.lanes[0].source = SRC_STEPS;
+    setSource(g.lanes[0], SRC_STEPS);
     setStepOn(stepAt(g, 0, 0), true);
     r.key(Key::Clear); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
     g.lanes[0].pitch = (uint8_t)Follow::Key;
@@ -6855,11 +6855,11 @@ static void testOwnPhrase() {
     r.key(Key::Osc2);
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead &a = g.lanes[0], &b = g.lanes[1];
-    a.source = SRC_EUCLID; a.len = 12; a.euK = 5; a.euR = 0;
+    setSource(a, SRC_EUCLID); a.len = 12; a.euK = 5; a.euR = 0;
     setStepOn(stepAt(g, 0, 1), !stepOn(stepAt(g, 0, 1))); stepAt(g, 0, 1).micro = 4; stepAt(g, 0, 1).energy = packEnergy(EN_BREAK, EN_PEAK, 3);
     r.shiftKey(Key::Ok);
     const Phrase* ph = phraseAt(*r.pj, kOwnPhraseId0);
-    ok(ph && ph->len == 12 && has(r.toast(), "MINE 1 KEPT") && a.source == SRC_EUCLID, "kept, and the lane plays on: " + r.toast());
+    ok(ph && ph->len == 12 && has(r.toast(), "MINE 1 KEPT") && heardFrom(a) == SRC_EUCLID, "kept, and the lane plays on: " + r.toast());
     int wrong = 0;
     for (int i = 0; ph && i < 12; ++i) wrong += stepOn(ph->steps[i]) != stepPlays(g, 0, i, false);
     ok(ph && !wrong && ph->steps[1].micro == 4 && ratchet(ph->steps[1]) == 3, "its hits are the rhythm's and the taps', nudge and ratchet with them: " + std::to_string(wrong));
@@ -6870,12 +6870,12 @@ static void testOwnPhrase() {
     r.shiftKey(Key::Ok); ok(has(r.toast(), "LANE'S STEPS"), "a phrase lane has no steps of its own to keep: " + r.toast());
     r.ui->layerDown(1); r.ui->layerUp(1);
     r.pj->sounds[1].role = r.pj->sounds[0].role;
-    b.source = SRC_PHRASE; b.phrase = 0;
+    setSource(b, SRC_PHRASE); b.phrase = 0;
     const uint8_t kind = phraseAt(*r.pj, kOwnPhraseId0)->kind;
     ok(r.ui->takePhrase(1, r.ui->phrases().at(r.ui->phrases().next(-1, 1, kind))), "another lane on the bank's first of that kind");
     r.turn(2, -1); ok(b.phrase == kOwnPhraseId0 && b.len == 12, "one click back round the end, and it plays MINE 1 too");
     // the table: eight of them, and scrolling can't push one out
-    a.source = SRC_STEPS; b.source = SRC_STEPS;
+    setSource(a, SRC_STEPS); setSource(b, SRC_STEPS);
     r.ui->layerDown(0); r.ui->layerUp(0);
     for (int i = 1; i < cap::kOwnPhrases; ++i) r.shiftKey(Key::Ok);
     ok(has(r.toast(), "MINE 8 KEPT"), "eight: " + r.toast());
@@ -6883,9 +6883,9 @@ static void testOwnPhrase() {
     int own = 0;
     for (int k = 0; k < cap::kOwnPhrases; ++k) own += findPhrase(*r.pj, (uint16_t)(kOwnPhraseId0 + k)) >= 0;
     ok(own == cap::kOwnPhrases, "the whole bank scrolled past, all eight still there");
-    b.source = SRC_PHRASE; b.phrase = kOwnPhraseId0;
+    setSource(b, SRC_PHRASE); b.phrase = kOwnPhraseId0;
     r.shiftKey(Key::Ok); ok(has(r.toast(), "MINE 2 REPLACED"), "a ninth takes the first no lane plays, and says so: " + r.toast());
-    for (int k = 0; k < cap::kOwnPhrases; ++k) { g.lanes[k + 1].source = SRC_PHRASE; g.lanes[k + 1].phrase = (uint16_t)(kOwnPhraseId0 + k); }
+    for (int k = 0; k < cap::kOwnPhrases; ++k) { setSource(g.lanes[k + 1], SRC_PHRASE); g.lanes[k + 1].phrase = (uint16_t)(kOwnPhraseId0 + k); }
     r.shiftKey(Key::Ok); ok(has(r.toast(), "TABLE FULL"), "all eight played: a ninth is refused: " + r.toast());
     g.lanes[0].euK = 0; for (int i = 0; i < a.len; ++i) setStepOn(stepAt(g, 0, i), false);
     r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
@@ -6896,24 +6896,24 @@ static void testSourceKnobs() {
     Rig r;
     r.key(Key::Osc2);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
-    h.source = SRC_WORLD; h.pitch = (uint8_t)Follow::Chord;
+    h.over = 1; h.pitch = (uint8_t)Follow::Chord;
     ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,LILT,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
     ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
     r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
     h.pitch = (uint8_t)Follow::Free;
     r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "NEEDS PITCH: FOLLOWS"), "OWN NOTES: they do nothing and say why: " + r.toast());
-    h.source = SRC_EUCLID; h.energy = ER_BOTH;
+    setSource(h, SRC_EUCLID); h.energy = ER_BOTH;
     ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "RATE" && r.label(5) == "LENGTH", "Euclid: FILL in the free place, RATE where a phrase has it");
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
-    h.source = SRC_PHRASE;
+    setSource(h, SRC_PHRASE);
     ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
     r.key(Key::Right);
     ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4) == "ROOT,FILL,LENGTH,REACH", "NOTES: " + r.labels(0) + " / " + r.labels(4));
     h.pitch = (uint8_t)Follow::Key; h.range = 2;
     r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
     r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
-    h.source = SRC_WORLD; h.combine = COMB_WORLD;
+    h.over = 1; h.combine = COMB_WORLD;
     r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
     ok(r.cell(5).dis, "where FILL has no steps to answer with");
     r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
@@ -6933,7 +6933,7 @@ static void testPitchLens() {
     Project& pj = *r.pj;
     Ground& g = pj.grounds[r.tp.pat];
     LaneHead& h = g.lanes[li];
-    h.source = SRC_STEPS; h.base = 0; h.root = 60; h.pitch = (uint8_t)Follow::Key;
+    setSource(h, SRC_STEPS); h.base = 0; h.root = 60; h.pitch = (uint8_t)Follow::Key;
     pj.key = 0; pj.scale = kScaleMajor;
     const auto notch = [&](int i) { return stepNotch(pj, g, li, stepAt(g, li, i)); };
     const auto sounds = [&](int i) { return stepSounds(pj, g, li, i, stepAt(g, li, i), nullptr); };
@@ -7019,7 +7019,7 @@ static void testLaneRate() {
         r.key(Key::Osc2);
         const int li = r.ui->sel();
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[li];
-        h.source = (uint8_t)src;
+        setSource(h, (uint8_t)src);
         const LaneHead was = h;
         ok(r.val(4) == "NORMAL", "as written: " + r.val(4));
         r.turn(4, 1); ok(r.val(4) == "HALF" && ownRate(h) == PR_HALF && phraseRate(h) == PR_NORMAL, "a click: HALF");
@@ -7030,10 +7030,10 @@ static void testLaneRate() {
     Rig r;
     r.key(Key::Osc2);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
-    h.source = SRC_STEPS; h.len = 16;
+    setSource(h, SRC_STEPS); h.len = 16;
     r.turn(4, 1);
-    h.source = SRC_PHRASE; ok(phraseRate(h) == PR_NORMAL && ownRate(h) == PR_NORMAL, "a phrase on the lane keeps its own RATE");
-    h.source = SRC_STEPS; ok(ownRate(h) == PR_HALF, "and the steps have theirs again after it");
+    setSource(h, SRC_PHRASE); ok(phraseRate(h) == PR_NORMAL && ownRate(h) == PR_NORMAL, "a phrase on the lane keeps its own RATE");
+    setSource(h, SRC_STEPS); ok(ownRate(h) == PR_HALF, "and the steps have theirs again after it");
 }
 
 // PART moves to another part's lane: a lock open on the old lane closes, as any lane change closes it (#56). Before, the lock stayed on lane 1
@@ -7151,9 +7151,9 @@ static void testWorldPage() {
     ok(r.label(0) == "WORLD" && r.val(0) == "EMPTY" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
     r.turn(0, 1);
     r.key(Key::Ok);
-    ok(r.label(0) == "RATE" && r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");
+    ok(r.label(0) == "RATE" && heardFrom(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()]) == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");
     r.key(Key::SongK);
-    ok(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()].source != SRC_WORLD, "UNDO gives the lane its steps back");
+    ok(heardFrom(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()]) != SRC_WORLD, "UNDO gives the lane its steps back");
 }
 
 // A world picked on WORLD from an empty slot and given to the lane sounds within two bars of PLAY, whichever it is (B10)
@@ -7169,15 +7169,15 @@ static void testPickedWorldPlays() {
         r.key(Key::Ok);
         const LaneHead& l = r.pj->grounds[r.tp.pat].lanes[2];
         const char* name = worlds::atPlace(w)->name;
-        if (worlds::atPlace(w)->ride) { ok(l.source != SRC_WORLD, std::string(name) + " gives an order and no hits: the lane keeps its own"); continue; }
-        ok(l.source == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
+        if (worlds::atPlace(w)->ride) { ok(heardFrom(l) != SRC_WORLD, std::string(name) + " gives an order and no hits: the lane keeps its own"); continue; }
+        ok(heardFrom(l) == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
         const int before = ring.count(2);
         r.key(Key::Play);
         for (int b = 0; b < 2 * 760; ++b) r.seq->process(128, r.sv.now);   // two bars at 118 BPM, in blocks at 48 kHz
         ok(ring.count(2) > before, std::string(name) + " sounds on the lane it was given to");
         r.key(Key::Stop);
-        for (int i = 0; i < w + 1 && l.source == SRC_WORLD; ++i) r.key(Key::SongK);
-        ok(l.source != SRC_WORLD, std::string("UNDO takes ") + name + " off the lane");
+        for (int i = 0; i < w + 1 && heardFrom(l) == SRC_WORLD; ++i) r.key(Key::SongK);
+        ok(heardFrom(l) != SRC_WORLD, std::string("UNDO takes ") + name + " off the lane");
     }
 }
 
@@ -7548,23 +7548,23 @@ static void testSourceChoice() {
         r.home();
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.len = 48;
         setStepOn(stepAt(g, 0, 40), true);
         const LaneHead own = h;
         r.key(Key::Osc2);
         int seen = 0;
-        for (int k = 0; k < 5; ++k) { r.ui->turn(0, 1); r.sv.now += 20; r.ui->tick(); seen += h.source != SRC_STEPS; }
+        for (int k = 0; k < 5; ++k) { r.ui->turn(0, 1); r.sv.now += 20; r.ui->tick(); seen += heardFrom(h) != SRC_STEPS; }
         ok(seen == 0 && same(h, own), "five quick clicks through EUCLID, the worlds and FOLLOW LANE: the lane plays its steps all the way");
         ok(r.val(0) == "PHRASE" && r.cell(0).pend, "the knob is ahead of the lane, and marked so: " + r.val(0));
         r.rests();
-        ok(h.source == SRC_PHRASE && phraseAt(*r.pj, h.phrase) && !r.cell(0).pend, "the hand rests: the lane takes the phrase");
+        ok(heardFrom(h) == SRC_PHRASE && phraseAt(*r.pj, h.phrase) && !r.cell(0).pend, "the hand rests: the lane takes the phrase");
         ok(h.len != own.len, "(this phrase is another length: " + std::to_string(h.len) + ")");
         for (int k = 0; k < 5; ++k) r.ui->turn(0, -1);
         r.rests();
         ok(same(h, own) && stepOn(stepAt(g, 0, 40)), "back on STEPS in the same visit: the lane as it was, 48 steps long, its far step there");
         r.turn(0, 5);
-        ok(h.source == SRC_PHRASE, "and the phrase again");
+        ok(heardFrom(h) == SRC_PHRASE, "and the phrase again");
         r.key(Key::SongK);
         ok(same(h, own), "one UNDO for the whole visit");
     }
@@ -7572,7 +7572,7 @@ static void testSourceChoice() {
         Rig r;
         r.home();
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         const LaneHead own = h;
         r.key(Key::Osc2);
         r.turn(0, 5);
@@ -7584,11 +7584,11 @@ static void testSourceChoice() {
         r.ui->turn(pick, 1);
         r.sv.now += 3000; r.ui->tick();
         r.ui->turn(pick, 1);
-        ok(h.source == SRC_PHRASE && h.phrase != first, "another phrase, tried at leisure");
+        ok(heardFrom(h) == SRC_PHRASE && h.phrase != first, "another phrase, tried at leisure");
         r.key(Key::SongK);
         ok(same(h, own), "one UNDO gives back the lane from before the knob was touched: source " + std::to_string(h.source));
         r.turn(0, 1);
-        ok(h.source == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
+        ok(heardFrom(h) == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
     }
     {   // the review's findings (PR 1917): the first click is part of the visit; a lane written by anything else ends it; another knob finds
         // the page the SOURCE knob was left on; a phrase the lane had before waits for its bar too
@@ -7596,12 +7596,12 @@ static void testSourceChoice() {
         r.home();
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         r.ui->undoing().start();   // (as a song loads: the line above is no step)
         const LaneHead own = h;
         r.key(Key::Osc2);
         r.turn(0, 1);
-        ok(h.source == SRC_EUCLID, "one click, and the hand rests: EUCLID");
+        ok(heardFrom(h) == SRC_EUCLID, "one click, and the hand rests: EUCLID");
         r.sv.now += 3000; r.ui->tick();
         r.turn(0, -1);
         ok(same(h, own), "one click back");
@@ -7620,7 +7620,7 @@ static void testSourceChoice() {
         h.len = 32;   // (as LENGTH on HOME, a load or UNDO would)
         r.ui->tick();
         r.turn(0, 1); r.turn(0, -1);
-        ok(h.source == SRC_STEPS && h.len == 32, "what the choice kept of a lane that was written since is let go: LENGTH " + std::to_string(h.len));
+        ok(heardFrom(h) == SRC_STEPS && h.len == 32, "what the choice kept of a lane that was written since is let go: LENGTH " + std::to_string(h.len));
         h = own;
         r.ui->tick();
         // the lane becomes another (a song lands on the bar) with a click still in the air
@@ -7636,24 +7636,24 @@ static void testSourceChoice() {
         const int hits = h.euK;
         for (int k = 0; k < 5; ++k) r.ui->turn(0, 1);
         r.ui->turn(1, 1);
-        ok(h.source == SRC_PHRASE && h.euK == hits, "SOURCE to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.source));
+        ok(heardFrom(h) == SRC_PHRASE && h.euK == hits, "SOURCE to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.source));
         // a phrase the lane already names
         const uint16_t named = h.phrase;
         r.turn(0, -5);
         r.key(Key::Lane);
         h.phrase = named;   // (a lane that played a phrase once, as a song loads it)
         r.key(Key::Osc2);
-        ok(h.source == SRC_STEPS && phraseAt(*r.pj, h.phrase), "(on STEPS, a phrase still named)");
+        ok(heardFrom(h) == SRC_STEPS && phraseAt(*r.pj, h.phrase), "(on STEPS, a phrase still named)");
         r.key(Key::Play);
         r.run(40);
         r.turn(0, 5);
-        ok(h.source == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase the lane had before waits for its bar line too");
+        ok(heardFrom(h) == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase the lane had before waits for its bar line too");
     }
     {   // a World's stop by its own name
         Rig r;
         r.home();
         r.pj->grounds[r.tp.pat].worlds[0].type = core::unit::Fireflies;
-        r.pj->grounds[r.tp.pat].lanes[0].source = SRC_STEPS;
+        setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_STEPS);
         r.key(Key::Osc2);
         r.turn(0, 2);
         ok(r.val(0) == "FIREFLIES" && std::string(r.cell(0).tag.c_str()) == "A", "WORLD A's stop says FIREFLIES, with A beside the knob's name: " + r.val(0));
@@ -7666,20 +7666,20 @@ static void testSourceChoice() {
         Rig r;
         r.home();
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         r.key(Key::Play);
         r.run(40);
         r.key(Key::Osc2);
         r.turn(0, 5);
-        ok(h.source == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase taken while the song plays waits for the bar line");
-        r.tap(1); r.pj->grounds[r.tp.pat].lanes[1].source = SRC_STEPS; r.ui->tick(); r.turn(0, 5); r.tap(0);
+        ok(heardFrom(h) == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase taken while the song plays waits for the bar line");
+        r.tap(1); setSource(r.pj->grounds[r.tp.pat].lanes[1], SRC_STEPS); r.ui->tick(); r.turn(0, 5); r.tap(0);
         ok(r.ui->source().waitsForBar(0) && r.ui->source().waitsForBar(1), "another lane takes one before the bar: both wait");
         r.key(Key::Add);
-        ok(has(r.toast(), "NOT HEARD YET") && h.source == SRC_PHRASE, "PRINT before it: nothing printed, and a word why: " + r.toast());
+        ok(has(r.toast(), "NOT HEARD YET") && heardFrom(h) == SRC_PHRASE, "PRINT before it: nothing printed, and a word why: " + r.toast());
         for (int b = 0; b < 4000 && r.ui->source().waitsForBar(0); ++b) { r.run(8); r.sv.now += 6; r.ui->tick(); }
         ok(!r.ui->source().waitsForBar(0), "the bar comes");
         r.key(Key::Add);
-        ok(has(r.toast(), "PRINTED") && h.source == SRC_STEPS, "then PRINT prints it: " + r.toast());
+        ok(has(r.toast(), "PRINTED") && heardFrom(h) == SRC_STEPS, "then PRINT prints it: " + r.toast());
     }
 }
 
@@ -7691,7 +7691,7 @@ static void testPhraseKeepsLane() {
         r.home();
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.len = 64;
         h.euK = 40;
         h.euR = 33;
@@ -7715,40 +7715,40 @@ static void testPhraseKeepsLane() {
         r.key(Key::Osc2);
         r.turn(0, 5);
         const Phrase* p = phraseAt(*r.pj, h.phrase);
-        ok(h.source == SRC_PHRASE && p && h.len == p->len && h.len != 64, n + "the phrase plays at its own length");
+        ok(heardFrom(h) == SRC_PHRASE && p && h.len == p->len && h.len != 64, n + "the phrase plays at its own length");
         const int len = h.len;
         away();
         r.turn(0, -5);
-        ok(h.source == SRC_STEPS && h.len == 64 && on() == beat, n + "back on STEPS, 64 long with every step: " + std::to_string(h.len));
+        ok(heardFrom(h) == SRC_STEPS && h.len == 64 && on() == beat, n + "back on STEPS, 64 long with every step: " + std::to_string(h.len));
         ok(h.euK == 40 && h.euR == 33, n + "and its HITS and ROTATE");
         away();
         r.turn(0, 5);
-        ok(h.source == SRC_PHRASE && h.len == len, n + "the phrase again, at its length: " + std::to_string(h.len));
+        ok(heardFrom(h) == SRC_PHRASE && h.len == len, n + "the phrase again, at its length: " + std::to_string(h.len));
         away();
         r.turn(0, -4);
-        ok(h.source == SRC_EUCLID && h.len == 64 && h.euK == 40 && h.euR == 33, n + "EUCLID, on the lane's own length");
+        ok(heardFrom(h) == SRC_EUCLID && h.len == 64 && h.euK == 40 && h.euR == 33, n + "EUCLID, on the lane's own length");
     }
     {   // KEEP PHRASE and then a longer lane: the phrase has the length it was kept at, the lane its own
         Rig r;
         r.home();
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
-        h.source = SRC_STEPS;
+        setSource(h, SRC_STEPS);
         h.len = 48;
         setStepOn(stepAt(g, 0, 0), true);
         setStepOn(stepAt(g, 0, 40), true);
         r.key(Key::Osc2);
         r.shiftKey(Key::Ok);
         const Phrase* p = phraseAt(*r.pj, h.phrase);
-        ok(p && p->id >= kOwnPhraseId0 && h.source == SRC_STEPS && h.len == 48, "KEEP PHRASE leaves the lane on its steps, 48 long: " + r.toast());
+        ok(p && p->id >= kOwnPhraseId0 && heardFrom(h) == SRC_STEPS && h.len == 48, "KEEP PHRASE leaves the lane on its steps, 48 long: " + r.toast());
         const int kept = p ? p->len : 0;
         h.len = 64;
         r.key(Key::Lane); r.key(Key::Osc2);
         r.turn(0, 5);
-        ok(h.source == SRC_PHRASE && h.len == kept, "SOURCE to the phrase kept: its length, " + std::to_string(h.len));
+        ok(heardFrom(h) == SRC_PHRASE && h.len == kept, "SOURCE to the phrase kept: its length, " + std::to_string(h.len));
         r.key(Key::Lane); r.key(Key::Osc2);
         r.turn(0, -5);
-        ok(h.source == SRC_STEPS && h.len == 64, "and the lane's own again: " + std::to_string(h.len));
+        ok(heardFrom(h) == SRC_STEPS && h.len == 64, "and the lane's own again: " + std::to_string(h.len));
     }
 }
 
@@ -7758,7 +7758,7 @@ static void testSourceUndoName() {
     r.home();
     r.key(Key::Osc2);
     const LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
-    const uint8_t was = h.source;
+    const uint8_t was = heardFrom(h);
     r.turn(1, 1);
     r.ui->undoing().finish();
     const int before = r.ui->undoing().undos();
@@ -7768,20 +7768,20 @@ static void testSourceUndoName() {
     r.sv.now += 2500; r.ui->tick();
     r.turn(2, 1);
     r.key(Key::SongK);
-    ok(h.source == was && has(r.toast(), "SOURCE"), "PHRASE, then KIND and PHRASE after a rest: one UNDO takes the source back and says so: " + r.toast());
+    ok(heardFrom(h) == was && has(r.toast(), "SOURCE"), "PHRASE, then KIND and PHRASE after a rest: one UNDO takes the source back and says so: " + r.toast());
     // PHRASE and KIND alone say themselves
     while (r.val(0) != "PHRASE") r.turn(0, 1);
     r.key(Key::Lane); r.rests(); r.key(Key::Osc2);   // (another visit)
     r.turn(1, 1);
     r.key(Key::SongK);
-    ok(h.source == SRC_PHRASE && has(r.toast(), "KIND"), "KIND by itself is KIND: " + r.toast());
+    ok(heardFrom(h) == SRC_PHRASE && has(r.toast(), "KIND"), "KIND by itself is KIND: " + r.toast());
     r.key(Key::SongK);
-    ok(h.source == was && r.ui->undoing().undos() == before, "(and back)");
+    ok(heardFrom(h) == was && r.ui->undoing().undos() == before, "(and back)");
     // There and back again (not as far as PHRASE: a phrase new to the song stays in it, and that is a step)
     const LaneHead head = h;
     for (int far = 1; far < 4; ++far) {
         r.turn(0, far);
-        const bool moved = h.source != was;
+        const bool moved = heardFrom(h) != was;
         r.turn(0, -far);
         r.key(Key::Lane); r.rests(); r.key(Key::Osc2);
         ok(moved && !memcmp(&h, &head, sizeof head) && r.ui->undoing().undos() == before, "SOURCE " + std::to_string(far) + " on and back leaves nothing to undo");
@@ -7799,11 +7799,11 @@ static void testPhrasePrint() {
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead& h = g.lanes[0];
     const Phrase* ph = phraseAt(*r.pj, h.phrase);
-    ok(h.source == SRC_PHRASE && ph, "SOURCE turned to PHRASE: the lane plays the bank's first");
+    ok(heardFrom(h) == SRC_PHRASE && ph, "SOURCE turned to PHRASE: the lane plays the bank's first");
     h.rotate = 1;
     const Phrase kept = *ph;
     r.key(Key::Add);
-    ok(has(r.toast(), "PHRASE PRINTED") && h.source == SRC_STEPS, "PRINT on a phrase lane prints the phrase: " + r.toast());
+    ok(has(r.toast(), "PHRASE PRINTED") && heardFrom(h) == SRC_STEPS, "PRINT on a phrase lane prints the phrase: " + r.toast());
     int wrong = 0;
     for (int i = 0; i < h.len; ++i) {
         const StepCore& want = kept.steps[(1 + i) % kept.len], &got = stepAt(g, 0, i);
@@ -7811,7 +7811,7 @@ static void testPhrasePrint() {
     }
     ok(wrong == 0 && h.len == kept.len, "its steps are the phrase's from ROTATE: " + std::to_string(wrong) + " differ");
     r.key(Key::SongK);
-    ok(h.source == SRC_PHRASE, "one undo: the lane plays its phrase again");
+    ok(heardFrom(h) == SRC_PHRASE, "one undo: the lane plays its phrase again");
     // a chord phrase: each hit a chord lock
     int chordAt = -1;
     const PhraseBank& bank = r.ui->phrases();
@@ -8531,7 +8531,7 @@ static void testSecondEvening() {
         starter(r, "PORCH LIGHT");
         const Ground there = r.pj->grounds[0];
         int phrases = 0;
-        for (const LaneHead& h : there.lanes) phrases += h.source == SRC_PHRASE;
+        for (const LaneHead& h : there.lanes) phrases += heardFrom(h) == SRC_PHRASE;
         ok(phrases > 0, "a Ground with phrases to take along");
         r.shiftKey(Key::Copy);
         starter(r, "BELL TOWER");
@@ -8539,10 +8539,10 @@ static void testSecondEvening() {
         r.key(Key::Right);
         ok(r.tp.pat == 1, "an empty Ground of the other song");
         int empty = -1;
-        for (int l = 0; l < kLanes; ++l) if (r.pj->sounds[l].engine == core::kNoUnit && there.lanes[l].source != SRC_STEPS) empty = l;
+        for (int l = 0; l < kLanes; ++l) if (r.pj->sounds[l].engine == core::kNoUnit && heardFrom(there.lanes[l]) != SRC_STEPS) empty = l;
         r.shiftKey(Key::Paste);
         ok(has(r.toast(), "PASTED, SOUNDS DIFFER"), "it plays on this song's sounds, and says so: " + r.toast());
-        for (const LaneHead& h : r.pj->grounds[1].lanes) ok(h.source != SRC_PHRASE || phraseAt(*r.pj, h.phrase), "no lane is left without its phrase");
+        for (const LaneHead& h : r.pj->grounds[1].lanes) ok(heardFrom(h) != SRC_PHRASE || phraseAt(*r.pj, h.phrase), "no lane is left without its phrase");
         ok(empty >= 0 && r.pj->sounds[empty].engine != core::kNoUnit, "a lane with no sound here took its own");
         ok(!memcmp(&bass, &r.pj->sounds[5], sizeof(Sound)), "a lane with a sound kept it");
         r.key(Key::SongK);

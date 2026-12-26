@@ -22,15 +22,15 @@ int gridStop(uint8_t grid) {
 }
 constexpr int kTopKnobs = 4;   // the top knob row; the bottom row is the run controls
 int ownSlot(const LaneHead& l) {
-    if (l.source != SRC_WORLD && rideOf(l) && rideOf(l) <= cap::kWorldSlots) return rideOf(l) - 1;
-    return l.source == SRC_WORLD && l.world < cap::kWorldSlots ? l.world : 0;
+    if (heardFrom(l) != SRC_WORLD && rideOf(l) && rideOf(l) <= cap::kWorldSlots) return rideOf(l) - 1;
+    return heardFrom(l) == SRC_WORLD && l.world < cap::kWorldSlots ? l.world : 0;
 }
 const worlds::WorldDesc* worldOf(const Ground& g, const LaneHead& l) {   // the world the lane plays, if it has channels to play
-    const worlds::WorldDesc* d = l.source == SRC_WORLD && l.world < cap::kWorldSlots ? worlds::find(g.worlds[l.world].type) : nullptr;
+    const worlds::WorldDesc* d = heardFrom(l) == SRC_WORLD && l.world < cap::kWorldSlots ? worlds::find(g.worlds[l.world].type) : nullptr;
     return d && d->channels ? d : nullptr;
 }
 bool played(const Ground& g, int slot) {
-    for (const LaneHead& l : g.lanes) if (l.source == SRC_WORLD && l.world == slot) return true;
+    for (const LaneHead& l : g.lanes) if (heardFrom(l) == SRC_WORLD && l.world == slot) return true;
     return false;
 }
 // CYCLE over a world that lanes ride: whole rounds of its order, and more than one, or each loop would have the same
@@ -84,11 +84,11 @@ void WorldMode::show(int slot) {
 int WorldMode::slot() const {
     const LaneHead& l = p_.lane();
     const worlds::WorldDesc* const d = worlds::find(p_.pattern().worlds[slot_].type);
-    if (d && d->ride && l.source != SRC_WORLD && !rideOf(l)) return slot_;   // (a lane that is on neither world is picked to put it on this one)
+    if (d && d->ride && heardFrom(l) != SRC_WORLD && !rideOf(l)) return slot_;   // (a lane that is on neither world is picked to put it on this one)
     return forLane_ == p_.ps.sel ? slot_ : ownSlot(p_.lane());
 }
 
-bool WorldMode::laneTaps() const { const LaneHead& l = p_.lane(); return l.source == SRC_WORLD && l.world == slot(); }
+bool WorldMode::laneTaps() const { const LaneHead& l = p_.lane(); return heardFrom(l) == SRC_WORLD && l.world == slot(); }
 
 bool WorldMode::choosing() const { return choose_ || !worlds::find(p_.pattern().worlds[slot()].type); }
 
@@ -102,7 +102,7 @@ uint32_t WorldMode::boarding() const {
     for (int li = 0; li < cap::kLanes; ++li) {
         const LaneHead& l = g.lanes[li];
         if (rideOf(l) == slot() + 1) return 0;
-        if ((l.source == SRC_WORLD && l.world == slot()) || (canRide(l) && drums(p_.project(), li))) on |= 1u << li;
+        if ((heardFrom(l) == SRC_WORLD && l.world == slot()) || (canRide(l) && drums(p_.project(), li))) on |= 1u << li;
     }
     return on || !canRide(p_.lane()) ? on : 1u << p_.ps.sel;
 }
@@ -120,7 +120,7 @@ int WorldMode::hearable(int from, int dir) const {
     const Ground& g = p_.pattern();
     const int to = gives();
     for (int l = from + dir; l >= 0 && l < cap::kLanes; l += dir)
-        if (l != to && !(g.lanes[l].source == SRC_WORLD && g.lanes[l].world >= slot())) return l;
+        if (l != to && !(heardFrom(g.lanes[l]) == SRC_WORLD && g.lanes[l].world >= slot())) return l;
     return -1;
 }
 
@@ -245,7 +245,7 @@ void WorldMode::done() {
         p_.undoing().name("LANES ABOARD");
         for (int l = 0; l < cap::kLanes; ++l) {
             if (!(on >> l & 1)) continue;
-            if (g.lanes[l].source == SRC_WORLD) g.lanes[l].source = SRC_STEPS;
+            g.lanes[l].over = 0;
             setRide(g.lanes[l], s + 1);
         }
         p_.say(Toast::LanesAboard, nullptr, __builtin_popcount(on));
@@ -297,7 +297,7 @@ bool WorldMode::describe(const Bind& bd, int, Cell& c) const {
         c.label.add(d && d->lights && p_.transport().playing ? GLYPH_SHIFT " ABOARD" : "ABOARD");   // (the lane keys are the World's meanwhile, and nine dots with one picks the lane)
         c.value.add(on ? "ON" : "OFF");
         c.bar = on ? 1.0f : 0.0f;
-        if (!canRide(l)) { c.dis = true; c.why = l.source <= SRC_EUCLID || l.source == SRC_PHRASE ? Toast::NeedsNormalSpeed : Toast::SourceMakesHits; }
+        if (!canRide(l)) { c.dis = true; c.why = heardFrom(l) <= SRC_EUCLID || heardFrom(l) == SRC_PHRASE ? Toast::NeedsNormalSpeed : Toast::SourceMakesHits; }
         return true;
     }
     if (!d && (bd.id == Seed || bd.id == Cycle || bd.id == Mischief || bd.id == Grid)) { c.dis = true; c.why = Toast::NoWorldInSlot; }   // (they keep what they are set to)

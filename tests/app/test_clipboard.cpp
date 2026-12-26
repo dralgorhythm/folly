@@ -35,7 +35,7 @@ static void laneTests() {
 
     Ground& g = pj->grounds[0];
     LaneHead& src = g.lanes[2];
-    src.root = 40; src.len = 11; src.euK = 5; src.euR = 3; src.source = SRC_EUCLID;
+    src.root = 40; src.len = 11; src.euK = 5; src.euR = 3; setSource(src, SRC_EUCLID);
     setStepOn(stepAt(g, 2, 4), true);
     clearLaneLocks(g, 2);
     ok(setLock(g, stepPos(2, 4), 9, 77), "an engine lock on lane 3 step 5");
@@ -119,7 +119,7 @@ static Phrase phrase(uint16_t id, const char* name, int hit) {
 static void plays(Project& pj, int ground, int lane, const Phrase& ph) {
     ok(keepPhrase(pj, ph) >= 0, "room for the phrase");
     LaneHead& h = pj.grounds[ground].lanes[lane];
-    h.source = SRC_PHRASE;
+    setSource(h, SRC_PHRASE);
     h.phrase = ph.id;
     h.len = 16;
 }
@@ -207,7 +207,7 @@ static void anotherSong() {
 
     // no place left: said, and the lane is silent
     for (int i = 0; i < cap::kProjectPhrases; ++i) to->phrases[i] = phrase((uint16_t)(100 + i), "FULL", 0);
-    for (int i = 0; i < cap::kProjectPhrases; ++i) { LaneHead& h = to->grounds[4 + i / kLanes].lanes[i % kLanes]; h.source = SRC_PHRASE; h.phrase = (uint16_t)(100 + i); }
+    for (int i = 0; i < cap::kProjectPhrases; ++i) { LaneHead& h = to->grounds[4 + i / kLanes].lanes[i % kLanes]; setSource(h, SRC_PHRASE); h.phrase = (uint16_t)(100 + i); }
     ok(!pasteGround(*to, 7, c->pattern()).phrases, "a full table is told");
 
     // a lane alone

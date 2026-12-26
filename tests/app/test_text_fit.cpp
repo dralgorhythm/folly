@@ -169,7 +169,7 @@ int main(int argc, char** argv) {
         const uint8_t deg[] = {0, 5, 2, 4};
         for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; pg.own[i] = app::ChordOwn{}; }
         int bare = -1, full = -1;
-        r.lane(5).source = app::SRC_EUCLID; r.lane(5).euK = 4; r.lane(3).source = app::SRC_EUCLID; r.lane(3).euK = 0; r.lane(3).len = 0;   // (one lane with something to play, one with nothing)
+        app::setSource(r.lane(5), app::SRC_EUCLID); r.lane(5).euK = 4; app::setSource(r.lane(3), app::SRC_EUCLID); r.lane(3).euK = 0; r.lane(3).len = 0;   // (one lane with something to play, one with nothing)
         for (int l = 0; l < app::kLanes; ++l) { r.lane(l).pitch = (uint8_t)app::Follow::Free; (app::lanePlaysOn(*r.pj, r.pj->grounds[r.tp.pat], l) ? full : bare) = l; }
         r.key(Key::Info);
         r.sv.now += 1500;

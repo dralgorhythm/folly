@@ -36,7 +36,7 @@ std::unique_ptr<Rig> opened(int preset) {
     w.type = core::unit::Switchyard;
     w.quantize = 0;
     memcpy(w.knobs, yard::kPreset[preset].knobs, sizeof w.knobs);
-    for (LaneHead& h : g.lanes) if (h.source == SRC_STEPS || h.source == SRC_PHRASE) setRide(h, 1);
+    for (LaneHead& h : g.lanes) if (heardFrom(h) == SRC_STEPS || heardFrom(h) == SRC_PHRASE) setRide(h, 1);
     r->key(Key::Osc1);
     return r;
 }
@@ -147,11 +147,11 @@ std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass, a lane the las
     Ground& g = r->pj->grounds[0];
     const Role role[] = {Role::Kick, Role::Snare, Role::Hat, Role::Bass, Role::Perc, Role::Perc};
     for (int li = 0; li < kLanes; ++li) {
-        g.lanes[li].source = SRC_STEPS;
+        setSource(g.lanes[li], SRC_STEPS);
         g.lanes[li].len = 32;
         r->pj->sounds[li].role = (uint8_t)(li < 6 ? role[li] : Role::Pad);   // count-ok: the lanes above
     }
-    g.lanes[4].source = SRC_WORLD;
+    g.lanes[4].over = 1;
     g.lanes[4].world = 0;
     setStepRate(g.lanes[5], PR_HALF);
     g.worlds[0].type = core::kNoUnit;
@@ -170,7 +170,7 @@ void getsOn() {
     write("choosing", shot(*r));
     r->key(Key::Ok);
     ok(aboard(*r) == kDrums, "three bars: the drums get on, and the lane whose world left (%x)", (unsigned)aboard(*r));
-    ok(g.lanes[4].source == SRC_STEPS && stepRate(g.lanes[5]) == PR_HALF, "that lane plays its steps again, and a lane at half SPEED stays as it was");
+    ok(heardFrom(g.lanes[4]) == SRC_STEPS && stepRate(g.lanes[5]) == PR_HALF, "that lane plays its steps again, and a lane at half SPEED stays as it was");
     {   // kept and loaded again, they are still aboard
         MemSink file;
         static Project scratch, back;
@@ -184,7 +184,7 @@ void getsOn() {
     ok(std::string(r->ui->toast()) == "LANES ABOARD: 4", "it says so: %s", r->ui->toast());
     r->sv.now += 3000;
     r->key(Key::SongK);
-    ok(!aboard(*r) && g.lanes[4].source == SRC_WORLD, "one UNDO takes them all off");
+    ok(!aboard(*r) && heardFrom(g.lanes[4]) == SRC_WORLD, "one UNDO takes them all off");
     r->key(Key::SongK);
     ok(g.worlds[0].type == core::kNoUnit, "and the next the World");
 }
@@ -206,7 +206,7 @@ void theKnob() {
     pick(5);
     r->ui->turn(kAboardKnob, 1);
     ok(cellOf(*r, kAboardKnob).dis && cellOf(*r, kAboardKnob).why == Toast::NeedsNormalSpeed && !(aboard(*r) & kSlow), "a lane at half SPEED can't, and says why");
-    g.lanes[5].source = SRC_FOLLOW;
+    setSource(g.lanes[5], SRC_FOLLOW);
     ok(cellOf(*r, kAboardKnob).dis && cellOf(*r, kAboardKnob).why == Toast::SourceMakesHits, "nor can one without steps");
     ok(cellOf(*r, kQuantizeKnob).dis && cellOf(*r, kQuantizeKnob).why == Toast::LanesKeepTiming, "QUANTIZE has nothing to move, and says why");
     std::string stops;
@@ -428,7 +428,7 @@ void loopOnItsPage() {
     w.type = core::unit::Switchyard;
     memcpy(w.knobs, yard::kPreset[yard::kNightLine].knobs, sizeof w.knobs);
     LaneHead& h = r->pj->grounds[0].lanes[li];
-    h.source = SRC_STEPS;
+    setSource(h, SRC_STEPS);
     h.len = 32;   // count-ok: two bars
     setStepRate(h, PR_NORMAL);
     setRide(h, 1);

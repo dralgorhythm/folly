@@ -77,7 +77,7 @@ int main(int argc, char** argv) {
         pj.sounds[0].mute = 0;
         pj.sounds[0].colour[engines::colour::LEVEL] = 0;   // 0 dB
         LaneHead& a = pj.grounds[0].lanes[0];
-        a.source = SRC_STEPS; a.len = 4; a.root = 57;
+        setSource(a, SRC_STEPS); a.len = 4; a.root = 57;
         for (int i = 0; i < cap::kMaxSteps; ++i) { StepCore& st = stepAt(pj.grounds[0], 0, i); setStepOn(st, i == 0); st.gate = 100; st.vel = 127; }
     }
     if (solo >= 0)

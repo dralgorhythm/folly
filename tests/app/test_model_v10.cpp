@@ -69,7 +69,7 @@ static bool valid(const Project& pj) {
         REQ(g.swing == kFollowSwing || inRange(g.swing, lim::kSwing.lo, lim::kSwing.hi));
         for (int i = 0; i < cap::kLanes; ++i) {
             const LaneHead& h = g.lanes[i];
-            REQ(h.source < kSources && h.world < cap::kWorldSlots && h.follow < cap::kLanes && h.follow != i);
+            REQ(h.source < kSources && h.source != SRC_WORLD && h.over <= 1 && h.world < cap::kWorldSlots && h.follow < cap::kLanes && h.follow != i);
             REQ(h.channel < cap::kWorldChannels && h.combine < kCombines && h.energy < kEnergyResponses);
             REQ(inRange(h.len, 1, cap::kMaxSteps) && h.euK <= (h.source == SRC_PHRASE ? cap::kMaxSteps : h.len) && h.euR < (h.source == SRC_PHRASE ? cap::kMaxSteps : h.len));
             REQ(inRange(h.root, lim::kRoot.lo, lim::kRoot.hi) && inRange(h.gate, lim::kGate.lo, lim::kGate.hi));
@@ -121,7 +121,7 @@ static void testBuilders() {
     ok(s.params[0] == 50 && s.params[1] == -3 && s.params[2] == 6 && s.params[3] == 0, "an engine's defaults, zero past its count");
     const Ground& g = a.grounds[0];
     ok(g.bars == 1 && followsProject(g) && g.swing == kFollowSwing && g.rampBars == 0 && g.seed == kDefaultSeed, "a Ground follows the project");
-    ok(g.lanes[3].source == SRC_STEPS && g.lanes[3].len == cap::kStepsPerBar && g.worlds[1].type == core::kNoUnit, "step lanes, empty slots");
+    ok(heardFrom(g.lanes[3]) == SRC_STEPS && g.lanes[3].len == cap::kStepsPerBar && g.worlds[1].type == core::kNoUnit, "step lanes, empty slots");
     ok(!stepOn(stepAt(g, 2, 5)) && ratchet(stepAt(g, 2, 5)) == 1 && energyHi(stepAt(g, 2, 5)) == cap::kRanks - 1, "a fresh step");
     ok(a.sounds[7].midiCh == 10 && a.sounds[7].midiNote == 36, "lane MIDI as today's defaultMidi");
 }
@@ -149,10 +149,10 @@ static void testRandomBytes() {
 static void testEdges() {
     makeProject(a, fakeParams);
     Ground& g = a.grounds[0];
-    g.lanes[2].source = SRC_FOLLOW; g.lanes[2].follow = 4;
-    g.lanes[4].source = SRC_FOLLOW; g.lanes[4].follow = 4;   // itself: becomes lane 0, so 2 -> 4 -> 0 is fine
-    g.lanes[5].source = SRC_FOLLOW; g.lanes[5].follow = 6;
-    g.lanes[6].source = SRC_FOLLOW; g.lanes[6].follow = 5;   // a pair: silent, and left as it plays
+    setSource(g.lanes[2], SRC_FOLLOW); g.lanes[2].follow = 4;
+    setSource(g.lanes[4], SRC_FOLLOW); g.lanes[4].follow = 4;   // itself: becomes lane 0, so 2 -> 4 -> 0 is fine
+    setSource(g.lanes[5], SRC_FOLLOW); g.lanes[5].follow = 6;
+    setSource(g.lanes[6], SRC_FOLLOW); g.lanes[6].follow = 5;   // a pair: silent, and left as it plays
     StepCore& s = stepAt(g, 1, 0);
     s.energy = packEnergy(3, 1, 1);
     s.cond = condAofB(7, 3);
@@ -165,8 +165,8 @@ static void testEdges() {
     h.locks[h.nLocks++] = {(uint16_t)pos, (uint8_t)(cap::kLocksPerStep + 3), 0, 99};   // the same key again: the first one wins
     h.locks[h.nLocks++] = {(uint16_t)cap::kGroundSteps, 0, 0, 1};           // outside the pool
     h.locks[h.nLocks++] = {(uint16_t)stepPos(0, 0), (uint8_t)(kLockStep + LS_SPREAD), 7, 5};
-    g.lanes[7].source = SRC_WORLD; g.lanes[7].world = 1;
-    g.lanes[8].source = SRC_WORLD; g.lanes[8].world = 0;
+    g.lanes[7].over = 1; g.lanes[7].world = 1;
+    g.lanes[8].over = 1; g.lanes[8].world = 0;
     g.worlds[0].hear = 7;   // lane 7 plays slot 1: slot 0 hears none of its hits, and stays set to it (as it was while the song was made)
     g.worlds[1].hear = 8;   // lane 8 plays slot 0: slot 1 may
     g.worlds[1].grid = 200;
@@ -177,8 +177,8 @@ static void testEdges() {
     ok(findLocks(h, pos, nullptr) == cap::kLocksPerStep && h.nLocks == cap::kLocksPerStep + 1, "a step keeps kLocksPerStep locks");
     ok(h.locks[0].pos == stepPos(0, 0) && h.locks[0].value == 1 && lockValue(h, pos, cap::kLocksPerStep + 3, -1) == cap::kLocksPerStep + 3, "sorted; the first of a key wins");
     ok(lockValue(h, pos, 0, -1) == -1, "over the step's limit, the later locks in the file go");
-    ok(g.lanes[4].follow == 0 && g.lanes[2].source == SRC_FOLLOW, "following itself becomes following another lane");
-    ok(g.lanes[5].source == SRC_FOLLOW && g.lanes[6].source == SRC_FOLLOW, "two lanes following each other come back as they were: silent, as the sequencer plays them");
+    ok(g.lanes[4].follow == 0 && heardFrom(g.lanes[2]) == SRC_FOLLOW, "following itself becomes following another lane");
+    ok(heardFrom(g.lanes[5]) == SRC_FOLLOW && heardFrom(g.lanes[6]) == SRC_FOLLOW, "two lanes following each other come back as they were: silent, as the sequencer plays them");
     ok(energyLo(s) == 3 && energyHi(s) == 3, "an energy window upside down closes on its low bound");
     ok(condA(s.cond) == 3 && condB(s.cond) == 3, "A of B: A at most B");
     ok(s.micro == lim::kMicro.hi, "the timing offset stays within half a step");

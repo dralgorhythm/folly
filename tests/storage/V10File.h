@@ -72,7 +72,7 @@ inline void makeTypical(Project& pj) {
         g.bars = (uint8_t)(1 + gi % 2);
         g.worlds[0].type = core::unit::Fireflies;
         g.worlds[0].seed = 1234u + gi;
-        g.lanes[9].source = SRC_WORLD;
+        g.lanes[9].over = 1;
         for (int lane = 0; lane < cap::kLanes - 1; ++lane)
             for (int st = 0; st < 16; ++st) {
                 StepCore& s = stepAt(g, lane, st);

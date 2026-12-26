@@ -278,7 +278,7 @@ inline void owlsAt(Rig& r, int preset) {
     memcpy(w.knobs, worlds::owls::kPreset[preset].knobs, sizeof w.knobs);
     constexpr int kFirstOwl = 4;   // the lane that plays BARN
     for (int i = 0; i < worlds::owls::kChannels; ++i) {
-        r.lane(kFirstOwl + i).source = SRC_WORLD;
+        r.lane(kFirstOwl + i).over = 1;
         r.lane(kFirstOwl + i).world = 0;
         r.lane(kFirstOwl + i).channel = (uint8_t)i;
     }
@@ -290,7 +290,7 @@ inline void phraseLane(Rig& r, uint16_t id) {
     for (int i = 0; i < factoryPhraseCount(); ++i) {
         Phrase ph;
         if (!factoryPhrase(i, ph) || ph.id != id) continue;
-        r.pj->grounds[r.tp.pat].lanes[0].source = SRC_PHRASE;
+        setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_PHRASE);
         r.ui->takePhrase(0, ph);
     }
 }
@@ -333,7 +333,7 @@ using ScreenSetup = std::function<void(Rig&)>;
 inline void twoRates(Rig& r) {
     makeDemo(*r.pj);
     r.pj->grounds[r.tp.pat].bars = 1;
-    for (int li = 0; li < 3; ++li) { r.lane(li).source = SRC_STEPS; r.lane(li).len = 16; }   // count-ok: one of each rate
+    for (int li = 0; li < 3; ++li) { setSource(r.lane(li), SRC_STEPS); r.lane(li).len = 16; }   // count-ok: one of each rate
     setStepRate(r.lane(0), PR_HALF);
     setStepRate(r.lane(1), PR_DOUBLE);
     r.play(24 * 125 + 60);
@@ -380,7 +380,7 @@ inline void playMovers(Rig& r, int blocks) {
 // Lane 1 plays a bass line with SLIDE at 60 ms: long notes that reach the next one, a short one, a pitch played twice, one step's own SLIDE
 inline void slideLine(Rig& r) {
     LaneHead& h = r.lane(0);
-    h.source = SRC_STEPS; h.len = 16;
+    setSource(h, SRC_STEPS); h.len = 16;
     r.pj->sounds[0].colour[engines::colour::SLIDE] = 60;
     for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
     struct { int at, note; float gate; int vel; } const line[] = {{0, 0, 1, 110}, {1, 12, 1, 100}, {2, 10, 0.5f, 90}, {4, 3, 2, 105}, {6, 15, 1, 115}, {7, 15, 1, 80}};
@@ -421,7 +421,7 @@ inline const ScreenStateList& screenStates() {
              r.ui->tick();
          }},
         {"step_melody", [](Rig& r) {   // STEPS with a tune on it: notes up and down, loud and soft, long and short, one by chance, one a chord
-             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             r.stepNext(); setSource(r.lane(0), SRC_STEPS);
              const int note[] = {0, 7, 12, 10, 3, 5, 15, 12}, vel[] = {120, 70, 100, 40, 127, 60, 110, 90}, gate[] = {28, 16, 56, 10, 30, 20, 90, 12};
              for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); r.setNotch(0, i, note[i]); setStepOn(c, true); c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
              r.st(0, 5).prob = 45; r.chord(0, 4, 2);
@@ -429,7 +429,7 @@ inline const ScreenStateList& screenStates() {
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
         {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
-             r.stepNext(); r.lane(0).source = SRC_STEPS;
+             r.stepNext(); setSource(r.lane(0), SRC_STEPS);
              for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); r.setNotch(0, i, 3 + 5 * (i % 3)); setStepOn(c, true); c.gate = 20; }
              r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
              r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
@@ -438,13 +438,13 @@ inline const ScreenStateList& screenStates() {
              r.tp.playing = 1; r.tp.energy = EN_LIFT; r.tp.shownStep = 2; r.ui->tick();
          }},
         {"step_unheard", [](Rig& r) {   // steps tapped on a lane that follows another: outlines, with what it plays in words
-             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
+             setSource(r.lane(0), SRC_FOLLOW); r.lane(0).follow = 1;
              for (int i : {0, 3, 6, 10}) setStepOn(r.st(0, i), true);
              r.stepNext();
          }},
         {"play_unheard", [](Rig& r) {   // HOME: lane 1 follows lane 2 and lane 3 waits for a world, and both have steps of their own
-             r.lane(0).source = SRC_FOLLOW; r.lane(0).follow = 1;
-             r.lane(2).source = SRC_WORLD; r.lane(2).combine = COMB_WORLD;
+             setSource(r.lane(0), SRC_FOLLOW); r.lane(0).follow = 1;
+             r.lane(2).over = 1; r.lane(2).combine = COMB_WORLD;
              for (int l : {0, 2}) for (int i : {0, 3, 6, 10}) setStepOn(r.st(l, i), true);
          }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
@@ -568,7 +568,7 @@ inline const ScreenStateList& screenStates() {
             while (li < app::kLanes && r.pj->sounds[li].engine == core::unit::Sampler) ++li;
             r.ui->keyDown(Key::Shift); r.ui->layerDown(li); r.ui->layerUp(li); r.ui->keyUp(Key::Shift);
             app::Ground& g = r.pj->grounds[r.tp.pat];
-            g.lanes[li].pitch = (uint8_t)app::Follow::Key; g.lanes[li].base = 0; g.lanes[li].source = app::SRC_STEPS;
+            g.lanes[li].pitch = (uint8_t)app::Follow::Key; g.lanes[li].base = 0; app::setSource(g.lanes[li], app::SRC_STEPS);
             r.pj->key = 9; r.pj->scale = 2;
             r.key(Key::Sub); r.key(Key::Sub);
             r.ui->ps.cursor = 0;
@@ -800,7 +800,7 @@ inline const ScreenStateList& screenStates() {
         {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_play", [](Rig& r) { r.stepNext(); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
-        {"step_empty", [](Rig& r) { r.stepNext(); r.lane(0).source = SRC_STEPS; r.shiftKey(Key::Right); }},
+        {"step_empty", [](Rig& r) { r.stepNext(); setSource(r.lane(0), SRC_STEPS); r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
         {"project-factory", [](Rig& r) { r.key(Key::File); toRow(*r.ui, -1); }},   // MEMORY on a factory song: its tape out
@@ -917,11 +917,11 @@ inline const ScreenStateList& screenStates() {
             phraseLane(r, 18); r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).energy = app::ER_BOTH;
             r.key(Key::Osc2); r.key(Key::Right); r.ui->keyDown(Key::Fill);
         }},
-        {"source_follow", [](Rig& r) { makeDemo(*r.pj); r.lane(1).source = SRC_FOLLOW; r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
+        {"source_follow", [](Rig& r) { makeDemo(*r.pj); setSource(r.lane(1), SRC_FOLLOW); r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
         {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
         {"source_euclid_play", [](Rig& r) { r.lane(0).euK = 5; r.play(20 * 8); r.key(Key::Osc2); }},   // five hits: a star of threads, the one under way lit
         {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
-        {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); r.lane(0).source = SRC_PHRASE; r.key(Key::Osc2); }},
+        {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); setSource(r.lane(0), SRC_PHRASE); r.key(Key::Osc2); }},
         {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
         // RATE on a lane's own steps (#1486), in the second bar of a one-bar Ground: the ring's light at step 12 with the bar half done, and on HOME
         // each lane's where that lane is: 1 at half time, 2 at double, 3 as written

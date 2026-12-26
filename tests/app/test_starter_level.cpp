@@ -125,10 +125,10 @@ Level measure(const StarterDef& s, const SampleLib& lib, bool comp = false, bool
 constexpr double kOutOfWorld = 6.0;   // dB, the lane's highest against its highest in the World
 bool outOfWorlds(Project& pj, int bpm, const char* name, const SampleLib& lib) {
     uint32_t world = 0;
-    for (int l = 0; l < kLanes; ++l) if (const LaneHead& h = pj.grounds[0].lanes[l]; h.source == SRC_WORLD && h.combine == COMB_WORLD) { world |= 1u << l; pj.sounds[l].mute = 0; }
+    for (int l = 0; l < kLanes; ++l) if (const LaneHead& h = pj.grounds[0].lanes[l]; !ownSounds(h)) { world |= 1u << l; pj.sounds[l].mute = 0; }
     if (!world) return true;
     const Level in = play(pj, bpm, name, lib);
-    for (int l = 0; l < kLanes; ++l) if (world >> l & 1) pj.grounds[0].lanes[l].source = SRC_STEPS;
+    for (int l = 0; l < kLanes; ++l) if (world >> l & 1) pj.grounds[0].lanes[l].over = 0;
     const Level out = play(pj, bpm, name, lib);
     bool ok = true;
     for (int l = 0; l < kLanes; ++l) {

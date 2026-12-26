@@ -303,7 +303,7 @@ void readPlayIt() {
     r.press("FACE ON"); r.is(r.tp.pat == 0 && r.tp.nextPat == 1, "the next part waits");
     r.bars(r.ground().bars + 1); r.is(r.tp.pat == 1, "then takes over");
     r.at("6. Tap lane key 3");
-    r.lane(3); r.press("WORLD"); r.is(r.ui->mode() == Mode::World && r.head().source == SRC_WORLD, "a world on show, and lane 3 is its");
+    r.lane(3); r.press("WORLD"); r.is(r.ui->mode() == Mode::World && heardFrom(r.head()) == SRC_WORLD, "a world on show, and lane 3 is its");
     r.turn("COUPLING", 45); r.bars(2);   // (and up goes COUPLING, the next line)
     r.at("You cannot break it");
     r.press("PROJECTS");
@@ -339,10 +339,10 @@ void readFirstBeat() {
     r.lane(4);
     r.press("WORLD");
     r.turn("WORLD", 1);
-    r.press("KNOBS"); r.is(r.head().source == SRC_WORLD, "the lane is the world's to play");
+    r.press("KNOBS"); r.is(heardFrom(r.head()) == SRC_WORLD, "the lane is the world's to play");
     r.at("7. Did the world play something good?");
     r.bars(3);
-    r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
+    r.press("PRINT"); r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
     r.at("Rather begin with something?");
     r.press("STOP");
     r.press("PROJECTS");
@@ -407,7 +407,7 @@ void readHome() {
     r.lane(6);
     const Sound own = r.snd();
     r.press("PASTE");
-    bool same = r.ground().lanes[5].source == r.ground().lanes[0].source;
+    bool same = heardFrom(r.ground().lanes[5]) == heardFrom(r.ground().lanes[0]);
     for (int i = 1; i <= r.head().len; ++i) same &= r.on(6, i) == r.on(1, i);
     r.is(same && !memcmp(&own, &r.snd(), sizeof own), "the rhythm comes, the sound stays");
     r.hold("PASTE"); r.wait(300); r.lane(7); r.lane(8); r.letGo("PASTE"); r.is(r.hits(7) == r.hits(1) && r.hits(8) == r.hits(1) && r.ui->sel() == 5, "PASTE held: on two more, and the lane picked stays");
@@ -419,7 +419,7 @@ void readHome() {
     r.press("CLEAR"); r.is(!r.hits(6), "written steps all go");
     r.wait(5000);
     r.press("SOURCE"); r.turnTo("SOURCE", "EUCLID"); r.turn("HITS", 3); r.press("HOME");
-    r.press("CLEAR"); r.is(r.head().source == SRC_EUCLID && r.hits(6), "a rhythm plays on");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_EUCLID && r.hits(6), "a rhythm plays on");
     r.press("CLEAR"); r.is(!r.hits(6), "twice, and the lane is empty");
     r.at("A song has {{word:grounds}} **Grounds**");
     r.press("FACE ON"); r.is(r.tp.pat == 1, "the next Ground");
@@ -486,7 +486,7 @@ void readStep() {
     r.at("a step you write is not heard");
     r.hold("SHIFT"); r.lane(1); r.letGo("SHIFT"); r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.turn("PHRASE", 1); r.press("STEP"); r.lane(r.on(1, 2) ? 3 : 2);
     r.is(has(toast(r), "A PHRASE PLAYS THIS LANE"), "a step on a phrase lane is not written, and it says why and what changes that");
-    r.bars(3); r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(1), "PRINT makes the phrase steps you can change");
+    r.bars(3); r.press("PRINT"); r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(1), "PRINT makes the phrase steps you can change");
     r.wait(3000);
     const bool was = r.on(1, 5);
     r.lane(5); r.is(r.on(1, 5) != was && !has(toast(r), "PLAYS THIS"), "and it is heard from then on");
@@ -527,7 +527,7 @@ void readStep() {
 
     r.at("again and the lane keys are ten notes");
     r.press("HOME"); r.hold("SHIFT"); r.lane(4); r.letGo("SHIFT");
-    r.head().source = SRC_STEPS; r.head().pitch = (uint8_t)Follow::Key;
+    setSource(r.head(), SRC_STEPS); r.head().pitch = (uint8_t)Follow::Key;
     r.press("STEP"); r.press("STEP"); r.is(r.ui->noteLane() && r.ui->noteKeys(), "a lane that follows the key");
     const int cursor = r.ui->cursor();
     r.lane(5); r.is(r.on(4, cursor + 1) && r.notch(3, cursor) == 4 && r.ui->cursor() == cursor, "stopped, the note is written and the frame stays on it");
@@ -598,9 +598,9 @@ void readSource() {
         const LaneHead own = r.ground().lanes[0];
         const int hits = r.hits(1);
         int passed = 0;
-        for (int k = 0; k < 5; ++k) { r.turn("SOURCE", 1); passed += r.ground().lanes[0].source != own.source; }
+        for (int k = 0; k < 5; ++k) { r.turn("SOURCE", 1); passed += heardFrom(r.ground().lanes[0]) != heardFrom(own); }
         r.is(!passed, "the sources passed are never the lane's");
-        r.wait(200); r.is(r.ground().lanes[0].source == SRC_PHRASE, "the hand rests, and the lane takes it");
+        r.wait(200); r.is(heardFrom(r.ground().lanes[0]) == SRC_PHRASE, "the hand rests, and the lane takes it");
         r.turnTo("SOURCE", "STEPS", -1); r.is(!memcmp(&r.ground().lanes[0], &own, sizeof own) && r.hits(1) == hits, "turned back: all its steps, at their own length");
         r.turnTo("SOURCE", "EUCLID"); r.wait(2000); r.turnTo("SOURCE", "PHRASE"); r.wait(2000); r.turn("PHRASE", 1); r.wait(2000);
         r.press("UNDO"); r.is(!memcmp(&r.ground().lanes[0], &own, sizeof own), "one UNDO, however many were tried");
@@ -637,7 +637,7 @@ void readSource() {
     for (const char* s : {"WORLD", "BOTH", "AGREE", "SILENCE"}) r.turnTo("COMBINE", s, s[0] == 'W' ? -1 : 1);
     r.at("takes what the lane just played");
     r.turnTo("COMBINE", "WORLD", -1);
-    r.press("PLAY"); r.bars(4); r.press("PRINT"); r.is(r.head().source == SRC_STEPS && r.hits(3), "after the fact, it is the lane's steps");
+    r.press("PLAY"); r.bars(4); r.press("PRINT"); r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(3), "after the fact, it is the lane's steps");
 }
 
 void readWorlds() {
@@ -660,10 +660,10 @@ void readWorlds() {
     for (int i = 0; i < worlds::count() && r.dim("HEARS"); ++i) { r.turn("WORLD", 1); r.wait(400); }
     const uint8_t hears = w.hear;
     r.turn("HEARS", 1); r.is(w.hear != hears, "some worlds listen, and HEARS is the lane");
-    r.is(r.head().source != SRC_WORLD, "the lane is still its own");
+    r.is(heardFrom(r.head()) != SRC_WORLD, "the lane is still its own");
     r.at("when you are done");
-    r.press("OK"); r.is(r.head().source == SRC_WORLD && r.knob("MISCHIEF"), "done, and the lane plays it");
-    r.press("UNDO"); r.is(r.head().source != SRC_WORLD, "UNDO gives the lane back");
+    r.press("OK"); r.is(heardFrom(r.head()) == SRC_WORLD && r.knob("MISCHIEF"), "done, and the lane plays it");
+    r.press("UNDO"); r.is(heardFrom(r.head()) != SRC_WORLD, "UNDO gives the lane back");
     r.with("SHIFT", "UNDO");
     r.press("KNOBS"); r.is(r.knob("PRESET"), "a tap, and you are choosing again"); r.press("KNOBS");
     r.at("The four below are the same in all of them");

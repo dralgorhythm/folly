@@ -18,7 +18,7 @@ inline void setWorld(app::Ground& g, int slot, core::UnitId type, uint8_t quanti
 }
 inline void tap(app::Ground& g, int lane, int slot, int channel, uint8_t combine = app::COMB_WORLD) {
     app::LaneHead& h = g.lanes[lane];
-    h.source = app::SRC_WORLD;
+    h.over = 1;
     h.world = (uint8_t)slot;
     h.channel = (uint8_t)channel;
     h.combine = combine;

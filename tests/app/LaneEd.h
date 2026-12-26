@@ -129,8 +129,8 @@ struct LaneEd {
           gate(h.gate), arp(h.arp), st{p, g, l, so.engine == core::unit::Sampler} {}
     struct Eu {
         LaneHead& h;
-        operator int() const { return h.source == SRC_EUCLID; }
-        Eu& operator=(int v) { h.source = v ? SRC_EUCLID : SRC_STEPS; return *this; }
+        operator int() const { return heardFrom(h) == SRC_EUCLID; }
+        Eu& operator=(int v) { setSource(h, v ? SRC_EUCLID : SRC_STEPS); return *this; }
     } eu{h};
     struct Level {   // the lane's level (0..127) is COLOUR LEVEL now
         Sound& so;
