@@ -245,7 +245,7 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (seen && (int)(es / kSteps) == pass * (int)(gl / kSteps) + bar)   // and a flag on the sheet, over the step it lands on
                 cv.fill(x + kGridX + (int)(es % kSteps) * kColW, kGridY - 6, kColW - 1, 5, flag, 255, 2);
         };
-        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) if (ev != pick) mark(pj.rowEvents[ev], kAmber, kWarn);
+        for (; ev < pj.nRowEvents && pj.rowEvents[ev].slot <= s; ++ev) if (ev != pick) mark(pj.rowEvents[ev], kInk, kWarn);
         for (int i = 0; i < ui.take().count(); ++i) mark(ui.take().at(i), kWarn, kWarn);   // the take's, as they land
         if (pick >= 0) {   // last, over any it shares a step with: ringed on the strip, its column outlined on the sheet
             mark(pj.rowEvents[pick], acc, kCardInk);

@@ -437,7 +437,7 @@ void loopOnItsPage() {
     const int steps = kSliceBeats[pg[SLC_BEATS]] * 4;
     r->play(400);
     int away = 0, turned = 0, off = 0;
-    constexpr uint16_t kBall = 27 << 11 | 41 << 5 | 9;   // count-ok: kCut there (gfx/pages/Slices.cpp), as the panel has it
+    const uint16_t kBall = gfx::rgb565(0xf0b89c);   // kCut there (gfx/pages/Slices.cpp), as the panel has it
     constexpr int kLeft = 30, kWide = gfx::kWidth - 2 * kLeft;
     for (int f = 0; f < 300; ++f) {   // count-ok: frames
         r->play(12);

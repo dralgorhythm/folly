@@ -71,7 +71,7 @@ static constexpr PageDef kPages[PG_COUNT] = {
                           P("ENV AMT", 0, 0, 127, Pct), P("LOW CUT", 0, 0, 127, Hpf), NONE, NONE}},
     {"AMP ENV", 0xe0bc4c, {P("ATTACK", 0, 0, 127, Ms), P("DECAY", 60, 0, 127, Ms), P("SUSTAIN", 127, 0, 127, Pct), P("RELEASE", 30, 0, 127, Ms),
                            P("VEL SENS", 80, 0, 127, Pct), P("AMP LEVEL", 110, 0, 127, Pct), P("PAN", 64, 0, 127, Pan), L("CHOKE", 0, 0, 4, kChoke)}},
-    {"SLICE", 0xe2a44c, {L("MODE", 0, 0, 2, kSliceModes), P("SLICE", 0, 0, kSlices, Slice), P("RANDOM", 0, 0, 127, Pct), L("BEATS", 3, 0, 5, kSliceBeatNames),
+    {"SLICE", 0xf0b89c, {L("MODE", 0, 0, 2, kSliceModes), P("SLICE", 0, 0, kSlices, Slice), P("RANDOM", 0, 0, 127, Pct), L("BEATS", 3, 0, 5, kSliceBeatNames),
                          L("FIT", 0, 0, 1, kSliceFits), P("RND REV", 0, 0, 127, Pct), P("SENS", 64, 0, 127, Pct), L("GRID", 0, 0, 4, kSliceGrids)}},
     {"LOOP", 0x7fb8c8, {L("AUTO", 0, 0, 2, kLoopAutos), P("XFADE", 0, 0, 127, Plain), L("UNIT", 0, 0, 1, kLoopUnits), L("CURVE", 1, 0, 3, kLoopCurves),
                         P("S FINE", 0, -63, 63, Plain), P("E FINE", 0, -63, 63, Plain), P("SEARCH", 32, 1, 127, Pct), NONE}},

@@ -188,7 +188,7 @@ bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {
             Str<16> name;
             chordTitle(pj, look, roman, name);
             c.value.add(name.c_str());
-            if (look.borrow) c.col = 0xe8a640;   // (BORROW's amber, as the boat's stripe)
+            if (look.borrow) c.col = 0xd0a0f0;   // (BORROW's violet, as the boat's stripe: gfx/pages/Page.h kBorrow)
             break;
         }
         case Stack: {

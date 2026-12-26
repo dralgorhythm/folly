@@ -324,7 +324,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const bool waits = differs && ui.harmonyWaits() == i;   // changed here while it sounds: it shows what it holds now, and takes the light when that sounds
         const bool other = differs && !waits;
         const bool last = cur == len && i == len - 1;   // (from the NEXT berth the knobs turn the last boat: its rim says so)
-        const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
+        const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kBorrow : kInk;
         // its rope, from its own pile to its stern: the pile is where its line is, so a boat that comes early strains at it, the rope pale
         { const int px = art::snap(xOf(c.at)) + kA, from = px < xa ? px : xa, to = px < xa ? xa : px; cv.fill(from, kHullY + (boatOf(xb - xa).inside < 2 ? 11 : 5) * kA, to - from > kA ? to - from : kA, kA, c.push ? 0xb8b2cc : kWoodLit); }
         Str<12> roman;
@@ -348,7 +348,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const bool whole = xa >= 0 && xb <= kWidth;   // (half off the view: its hull, and no words)
         const int half = Canvas::measure(F::kDisplay600_16, label) / 2 + 2 * kA;
         drawHull(cv, cast, xa, xb, mine ? kPaleWood : kHull, on && !waits ? kWarm : mine ? kPaleRim : last ? kCardStock : kRim, art::snap(wide ? numX - kA : mid - half), art::snap(mid + half) + kA);
-        if (c.borrow && mine) cv.fill(xa + boat.stern.w * kA, kHullY + kKeelRow * kA, xb - xa - (boat.stern.w + boat.bow.w) * kA, kA, kAmber);
+        if (c.borrow && mine) cv.fill(xa + boat.stern.w * kA, kHullY + kKeelRow * kA, xb - xa - (boat.stern.w + boat.bow.w) * kA, kA, kBorrow);
         if (whole) cv.text(F::kDisplay600_16, mid, textY, label, low && mine ? kPaleRim : ink, Align::Center);   // (over a dinghy it is on the water, not on pale wood)
         if (wide && whole) cv.text(F::kMono400_16, numX, textY, ordinal.c_str(), mine ? kCardLine : mix(kHull, kInk, 110));
         // its mast and lanterns; the key's own note hangs paler
