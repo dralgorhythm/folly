@@ -33,7 +33,9 @@ class Recorder {
     void start(int16_t* buffer, uint32_t capacity, const Config& c);
     void stop();              // Armed: back to Idle with nothing taken. Capturing: Done with what there is
     void clear();             // back to Idle
-    void fromTheTop();        // Done, in bars, about to be kept: turned to begin where a loop of its length comes round on SYNC (the song's bar 1, 3, 5 for two bars)
+    // Done, in bars, about to be kept: turned to begin where a loop of its length comes round on SYNC (the song's bar 1, 3, 5 for two bars). It goes on
+    // going round, but for the moment the turn takes (the audio is not held): there the song is heard alone.
+    void fromTheTop();
 
     void setMonitor(float gain) { monitor_ = gain; }     // the line input goes on to the outputs at this level (0: not at all)
     void setListening(bool on) { listening_ = on; }      // the meter runs, and the input is looked at at all
@@ -76,9 +78,11 @@ class Recorder {
     int due_ = -1;          // samples until the take in bars begins, or ends: -1 no line has said so
     int firstBar_ = 0, lastBar_ = 0;
     uint32_t top_ = 0;      // the frame of the take where such a loop comes round
+    volatile bool turning_ = false;   // the main loop is turning the take
+    volatile uint32_t turned_ = 0;    // ... and has: by so many frames, for the interrupt to go on from
     volatile uint32_t playAt_ = 0;
     float out_ = 0.0f, jump_ = 0.0f;   // what the take gave out last, and what is left of the step where it was cut
-    bool cut_ = false;
+    bool cut_ = false, aside_ = false;
 };
 
 }  // namespace audio

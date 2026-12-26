@@ -75,7 +75,7 @@ void RecordMode::keepTake(bool toLane) {
     if (n < 0) { p_.say(Toast::TakeNotKept); return; }
     const char* name = p_.samples().items[n].name;
     const int li = p_.curLaneIndex();
-    int muted = 0;
+    int muted = 0, last = 0;
     SliceMap* const m = bars && toLane && n >= 0 ? sliceMapFor(p_.project(), n) : nullptr;
     const bool full = toLane && bars && !m;
     if (full) bars = 0;   // (every slice map is in use: it can't follow the song)
@@ -108,7 +108,7 @@ void RecordMode::keepTake(bool toLane) {
             for (int l = 0; l < cap::kLanes; ++l)
                 if ((in >> l & 1) != 0 ? !laneMuted(p_.project(), p_.transport(), l) : l == li && laneMuted(p_.project(), p_.transport(), l)) {
                     handFlipsMute(p_.project(), p_.transport(), l);
-                    muted += l != li;
+                    if (l != li) ++muted, last = l;
                 }
             p_.soloTakes(in, li);
         }
@@ -124,7 +124,7 @@ void RecordMode::keepTake(bool toLane) {
     else if (full) p_.say(Toast::MostSamplesCut, kSliceMaps);
     else if (toLane) {
         p_.say(Toast::ToLane, name, li + 1);
-        if (muted) p_.toasts().then(ToastMsg{Toast::LanesMuted, muted});
+        if (muted) p_.toasts().then(muted > 1 ? ToastMsg{Toast::LanesMuted, muted} : ToastMsg{Toast::LaneMuted, last + 1});
     }
     else p_.say(Toast::TakeKept, name);
 }

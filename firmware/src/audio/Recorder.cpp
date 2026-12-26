@@ -2,6 +2,8 @@
 
 #include <math.h>
 
+#include <atomic>
+
 namespace audio {
 
 static constexpr int kAboveFor = 8;    // samples the input must be over the threshold: one tick of noise is not a sound
@@ -23,7 +25,8 @@ void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     decay_ = expf(-1.0f / (0.02f * (float)c.rate));   // the level falls in 20 ms
     quietNeed_ = c.bars ? 0 : (uint32_t)(c.stopSeconds * (float)c.rate);
     due_ = -1;
-    top_ = playAt_ = 0;
+    top_ = playAt_ = turned_ = 0;
+    turning_ = false;
     out_ = jump_ = 0.0f;
     cut_ = false;
     state_ = c.autoCapture || c.bars ? Armed : Capturing;
@@ -43,6 +46,8 @@ static void turnRound(int16_t* a, int16_t* b) { while (a < b) { const int16_t v 
 
 void Recorder::fromTheTop() {
     if (state_ != Done || !c_.bars || !top_ || top_ >= used_) return;
+    turning_ = true;
+    std::atomic_signal_fence(std::memory_order_seq_cst);
     int16_t* const end = buffer_ + used_;
     const float step = (float)end[-1] - buffer_[0];   // (its end and its beginning meet inside it now, without a click: as goRound)
     turnRound(buffer_, buffer_ + top_);
@@ -53,6 +58,8 @@ void Recorder::fromTheTop() {
         const float v = *at + left;
         *at = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
     }
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    turned_ = top_;
     top_ = 0;
 }
 
@@ -105,14 +112,21 @@ void Recorder::follow(const BarNow& now) {
 
 // The take, round and round from the line where it began
 void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
-    const bool instead = c_.source == Output && now.playing;
+    if (turned_) {   // the same place in it, and the same lines
+        if (playAt_ < used_) playAt_ = playAt_ < turned_ ? playAt_ + used_ - turned_ : playAt_ - turned_;
+        firstBar_ = 0;
+        turned_ = 0;
+        turning_ = false;
+        cut_ = true;
+    }
+    const bool instead = c_.source == Output && now.playing, aside = turning_;
     const int line = now.playing && now.at >= from && (now.bar - firstBar_) % c_.bars == 0 ? now.at : -1;
     uint32_t at = playAt_;
     if (!now.playing && at < used_) { at = used_; cut_ = true; }
     for (int i = from; i < frames; ++i) {
         if (i == line && at) { at = 0; cut_ = true; }
-        const float v = at < used_ ? (float)buffer_[at] * (1.0f / 32767.0f) : 0.0f;
-        if (cut_) { jump_ = out_ - v; cut_ = false; }
+        const float v = aside ? (instead ? (left[i] + right[i]) * 0.5f : 0.0f) : at < used_ ? (float)buffer_[at] * (1.0f / 32767.0f) : 0.0f;
+        if (cut_ || (aside && !aside_)) { jump_ = out_ - v; cut_ = false; aside_ = aside; }
         if (at < used_ && ++at == used_) cut_ = true;
         out_ = v + jump_;
         jump_ *= kCutKeep;

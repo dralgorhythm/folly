@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -35,6 +36,7 @@ struct Services : HostServices {
     int late = 0;
 
     audio::Instrument* inst = nullptr;
+    std::function<void()> writing = [] {};   // the audio goes on while the card is written
 
     int activeVoices(int part) override { return inst ? inst->activeVoices(part) : 0; }
     bool recAvailable() override { return true; }
@@ -67,6 +69,7 @@ struct Services : HostServices {
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
         recorder.fromTheTop();
+        writing();
         kept.assign(room.begin(), room.begin() + recorder.frames());
         SampleItem& it = lib->items[lib->count];
         memset(&it, 0, sizeof it);
@@ -113,6 +116,9 @@ struct Player {
             inst->watch();
             inst->prebuild();
         }
+        sound();
+    }
+    void sound() {   // the interrupt's block
         float l[kBlock], r[kBlock];
         uint32_t rx[2 * kBlock];
         for (int i = 0; i < kBlock; ++i) rx[2 * i] = rx[2 * i + 1] = (uint32_t)(int32_t)(0.25f * sinf((float)(samples + (uint32_t)i) * 0.05f) * 2147483000.0f);
@@ -175,6 +181,7 @@ void twoBars(int main, int level, bool second = false, int swingAfter = 30, bool
     p.run(10.0);
     // the take sounds in place of the song, and the same again two bars later
     std::vector<int16_t> take(p.sv.room.begin(), p.sv.room.begin() + 2 * bar);
+    const std::vector<int16_t> heard = take;
     size_t line = done;   // its first frame: found by its sound
     double best = 1e9;
     for (size_t at = done - kBlock; at < done; ++at) {
@@ -188,7 +195,12 @@ void twoBars(int main, int level, bool second = false, int swingAfter = 30, bool
 
     const Sound was = p.pj->sounds[kLane];
     const LaneHead head = p.pj->grounds[1].lanes[kLane];
+    size_t from = 0, to = 0;
+    p.sv.writing = [&] { from = p.out.size(); for (int i = 0; i < 2 * kRate / kBlock * 2; ++i) p.sound(); to = p.out.size(); };
     p.key(Key::Ok);
+    worst = 0.0;
+    for (size_t i = from + 500; i < to; ++i) if (const size_t at = (i - line) % (size_t)(2 * bar); at > 500) worst = std::max(worst, fabs((double)p.out[i] - heard[at] / 32767.0));
+    ok(to > from && worst < 1e-3, "it goes on in the same place while the card is written: off by " + std::to_string(worst));
     const SliceMap* cut = findSlices(*p.pj, p.lib->count - 1);
     ok(cut && cut->count > 1 && cut->s[0].flags >> kSliceSwing == 30, "cut there and then, with the swing it has in it");
     const Sound& now = p.pj->sounds[kLane];
