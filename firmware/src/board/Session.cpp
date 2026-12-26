@@ -11,27 +11,9 @@
 namespace board {
 namespace {
 
-// The runs of the newest card and of the one before it, a table each (docs/BOARD_TESTING.md). A new card's table takes the place of the older of the two: a card build
+// The runs of the newest card (docs/BOARD_TESTING.md; the one before it may stay while there is room). A new card's table takes the place of the oldest: a card build
 // has to hold all of a player's as well, and the commit that a card's log names still has its table.
-// K18 (#1825): the next candidate, short. What K17's log asked for: songs saved and loaded while one plays, SOUNDS with the card's whole library, the effects' prices again, and
-// new hands. The first two write the card in the two orders there are: the first new file of a start and the first look at PROJECTS each may read all the card's clusters.
-const SessionRun kK18[] = {
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
-    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 180, 4000, FxPlain, SessionParts::NewEngine},
-    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
-    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
-    {"hands 120 to 129", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 120},
-    {"hands 130 to 139", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 130},
-    {"hands 140 to 149", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 140},
-};
-// K19 (#1896): the candidate after K18, and all that K18 asks. New: a lane played from its keys (#1929), FILL with a SCALE on, every World's picture (#1908), four more engines
+// K19 (#1896): the next candidate, with all that K18 was to ask (never played). New: a lane played from its keys (#1929), FILL with a SCALE on, every World's picture (#1908), four more engines
 // run from RAM (#1176). K19B is main with every song's notes stored another way (#1935): it plays the runs that touch notes, songs and pages again, on the card as K19 leaves it, so a fault
 // is on one side of that change or the other. Then the release, from the same commit as K19B. Without a K19B on the card K19 goes on to the release.
 const SessionRun kK19[] = {
@@ -48,7 +30,7 @@ const SessionRun kK19[] = {
     {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
     {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
-    {"fills gov", 520, SessionScene::Stress, 1, LoadNone, 40, 4000, FxFull, SessionParts::Fills},
+    {"fills gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull, SessionParts::Fills},
     {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
     {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
@@ -59,7 +41,7 @@ const SessionRun kK19[] = {
 constexpr int kK19Own = 9, kK19Shared = 11;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-const Table kTables[] = {DBOY_TABLE("K18", kK18, "PLAY"), {"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B")};   // (K19B before K19: a name is found by how it begins)
+const Table kTables[] = {{"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B")};   // (K19B before K19: a name is found by how it begins)
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // (A player's build names no table, so the linker leaves them all out)
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
@@ -76,7 +58,7 @@ bool backupValid() { return RTC->BKP0R == kMagic; }
 // BKP1R: the run the registers were set for; BKP2R: the bits below
 constexpr uint32_t kBit520 = 1u, kBitMemory = 2u;   // (kBitMemory: test the SDRAM on the way up)
 
-bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K18" to start, "K18 next=N" after a run, "K18 done" at the end
+bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K19" to start, "K19 next=N" after a run, "K19 done" at the end
     if (!card.readIfPresent("NEMRUN.TXT", t, cap)) return false;
     for (const Table& tb : kTables)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
@@ -204,7 +186,7 @@ void sessionFinish(int index, const char* block, size_t n) {
     const int len = next >= kRunCount ? sessionEnd(t, sizeof(t)) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
     card.rewriteIfPresent("NEMRUN.TXT", t, (size_t)len);
     if (next >= kRunCount) {
-        RTC->BKP0R = 0;   // the next boot is the build as it is, and shows K18 DONE from the file
+        RTC->BKP0R = 0;   // the next boot is the build as it is, and shows K19 DONE from the file
     } else {
         const SessionRun& r = gTable->runs[next];
         RTC->BKP0R = kMagic;

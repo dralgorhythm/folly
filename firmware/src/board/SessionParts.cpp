@@ -4,6 +4,7 @@
 
 #include "app/FxParams.h"
 #include "app/Model.h"
+#include "app/Spelling.h"
 #include "app/Theory.h"
 #include "app/SongKnobs.h"
 #include "core/capacity/Hand.h"
@@ -452,9 +453,25 @@ void everyFill(Panel& p, int key, int scale) {
 }
 constexpr int kFillSecs = 20;
 void fillUp(Panel& p, int n) { if (n == kFillSecs - 1) p.ui.keyUp(app::Key::Fill); }
+// ... and with every lane on FOLLOWS CHORD, each note written under one chord and played under another: the dearest a note is to read (#1935; tests/qemu/kernels.cpp, seq.step.fill.chord)
+void everyFillAway(Panel& p) {
+    stop(p);
+    p.pj.key = 4;   // count-ok: E
+    p.pj.scale = app::kScaleMinor;
+    app::Ground& g = p.pj.grounds[0];
+    for (int l = 0; l < cap::kLanes; ++l) {
+        g.lanes[l].pitch = (uint8_t)app::Follow::Chord;
+        app::homeLane(p.pj, g, l);
+        for (int i = 0; i < g.lanes[l].len; ++i)
+            if (app::stepOn(app::stepAt(g, l, i))) app::setStepNotch(p.pj, g, l, i, i % cap::kLanes);
+    }
+    for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
+    everyFill(p, p.pj.key, p.pj.scale);
+}
 constexpr Part kFills[] = {
     {"EVERY FILL, NO SCALE", kFillSecs, [](Panel& p) { everyFill(p, 0, 0); }, fillUp, 1000},
     {"EVERY FILL, E MINOR", kFillSecs, [](Panel& p) { everyFill(p, 4, app::kScaleMinor); }, fillUp, 1000},   // count-ok: E
+    {"EVERY FILL, CHORDS AWAY", kFillSecs, everyFillAway, fillUp, 1000},
 };
 // Each World's own page for a few seconds, on its first preset, in the slot that lanes play already (the knob that picks one would put its list over the page)
 void eachWorld(Panel& p, int n) {
