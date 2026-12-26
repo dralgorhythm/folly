@@ -5,8 +5,8 @@
 //   DECAY     how far over the lake they reach
 //   DAMP      the fallen leaves that close in from the banks, and how thin the higher modes' rings are under them
 //   POSITION  where the mallet comes down, the middle to the edge; the modes it misses there fade
-//   HARDNESS  the mallet's head: big and woolly, to small and hard
-//   VEL HARD  the second mallet is the same stroke played softly: the further off, the softer
+//   HARDNESS  the core of the mallet's head: big and soft, to small and hard
+//   VEL HARD  the wool round it: as thick as a soft stroke is softer than a hard one. A hit comes down with as much of the core as it is hard
 //   NOISE     the leaves the stroke throws up, and BURST how far they go and how large
 //   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
 // A hit brings the mallet down, stirs the leaves and lights the rings from the rock outwards, each until its own mode is over. The koi leaps with some
@@ -24,7 +24,7 @@ namespace {
 namespace md = engines::modal;
 
 constexpr int kMiddle = 480, kRock = 345, kRingY = 352, kShore = 192, kFishX = 690, kFishY = 402;
-constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kPale = 0x90b4a0;
+constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kWool = 0xd0a878, kWoolDark = 0xa87850, kPale = 0x90b4a0;
 constexpr int kReeds = 6, kThrown = 14, kFallen = 40;
 constexpr float kRingMs = 45.0f;
 
@@ -54,11 +54,17 @@ void ring(Canvas& cv, int cx, float rx, int nth, int thick, uint32_t c, int alph
     }
 }
 
-// A mallet whose head has its middle at (x, y).
-void mallet(Canvas& cv, const Backdrop& cast, int x, int y, float hard, int alpha) {
-    const int size = nearest(400.0f - 270.0f * hard), r = kHead.w * kPx * size / 512;
-    cv.figure(x, y - kStick.h * kPx, kStick.w, kStick.h, cast, kStick.x, kStick.y, 0, 0, 0, alpha);
-    cv.figure(x - r, y - r, kHead.w, kHead.h, cast, kHead.x, kHead.y, 0, 0, 0, alpha, 0, 0, size);
+// The mallet, the middle of its head at (x, y): the core `hard`, in wool that is `soft`.
+void mallet(Canvas& cv, const Backdrop& cast, int x, int y, float hard, float soft) {
+    const auto sizeOf = [](float h) { return 400.0f - 270.0f * h; };
+    const int size = nearest(sizeOf(hard)), r = kHead.w * kPx * size / 512;
+    const float wool = (float)(kHead.w * kPx) * sizeOf(soft) / 512.0f;
+    cv.figure(x, y - kStick.h * kPx, kStick.w, kStick.h, cast, kStick.x, kStick.y, 0, 0);
+    if (wool > (float)r) {
+        round(cv, x, y, wool, wool, kWoolDark);
+        round(cv, x - r / 6, y - r / 6, 0.8f * wool, 0.8f * wool, kWool);
+    }
+    cv.figure(x - r, y - r, kHead.w, kHead.h, cast, kHead.x, kHead.y, 0, 0, 0, 255, 0, 0, size);
 }
 
 }  // namespace
@@ -142,11 +148,9 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, nearest((40.0f + 38.0f * long_) * (float)(grown + 1)));
         }
     }
-    // the mallets: the second one waits, the first has just struck and goes back up
-    const float back = 1.0f - ringing(m, 80.0f, 260.0f);
-    const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f);
-    mallet(cv, cast, sx + 48 + v[md::VEL_HARD] * 150 / 1000 + v[md::POSITION] * 100 / 1000, sy - 72, soft, 120);
-    mallet(cv, cast, sx, sy - nearest(36.0f - 21.0f * hard) - nearest(back * 48.0f), hard, 255);
+    // the mallet: it has just struck and goes back up
+    const float down = ringing(m, 80.0f, 260.0f), soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f), struck = between(hard, between(soft, hard, m.force), down);
+    mallet(cv, cast, sx, sy - nearest(36.0f - 21.0f * struck) - nearest((1.0f - down) * 48.0f + 12.0f * pos), struck, soft);
 }
 
 }  // namespace scenes

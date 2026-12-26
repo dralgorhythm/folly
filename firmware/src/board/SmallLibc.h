@@ -6,7 +6,7 @@
 #include <string.h>
 
 // Small versions of library routines that this firmware calls rarely, with the same results: newlib's are written for speed or for the whole
-// range and took 6 KB of flash. board/SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
+// range and took 11 KB of flash. board/SmallLibc.cpp puts them in the library's place; the host and the web keep their own library.
 namespace board::small {
 
 inline const char* find(const char* text, const char* word) {   // strstr
@@ -31,6 +31,55 @@ inline long number(const char* s) {   // atol
     return minus ? -v : v;
 }
 
+inline size_t length(const char* s) {   // strlen
+    const char* e = s;
+    while (*e) ++e;
+    return (size_t)(e - s);
+}
+
+inline char* first(const char* s, char c) {   // strchr
+    for (;; ++s) {
+        if (*s == c) return const_cast<char*>(s);
+        if (!*s) return nullptr;
+    }
+}
+
+inline char* last(const char* s, char c) {   // strrchr
+    const char* at = nullptr;
+    do if (*s == c) at = s; while (*s++);
+    return const_cast<char*>(at);
+}
+
+inline int compare(const char* a, const char* b, size_t n) {   // strncmp
+    for (; n; --n, ++a, ++b)
+        if (*a != *b || !*a) return (int)(unsigned char)*a - (int)(unsigned char)*b;
+    return 0;
+}
+
+inline int compareAnyCase(const char* a, const char* b) {   // strcasecmp
+    const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : (int)(unsigned char)c; };
+    while (*a && low(*a) == low(*b)) ++a, ++b;
+    return low(*a) - low(*b);
+}
+
+inline char* copy(char* to, const char* s) {   // strcpy
+    for (char* t = to; (*t++ = *s++);) {}
+    return to;
+}
+
+inline char* copy(char* to, const char* s, size_t n) {   // strncpy: zeros to the end of n
+    for (size_t i = 0; i < n; ++i) to[i] = *s ? *s++ : '\0';
+    return to;
+}
+
+inline char* append(char* to, const char* s, size_t n) {   // strncat
+    char* t = to;
+    while (*t) ++t;
+    while (n-- && *s) *t++ = *s++;
+    *t = 0;
+    return to;
+}
+
 // qsort, as a shell sort: the callers sort a card's file names, most of them in order already. Like qsort it does not keep the order of equals.
 inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, const void*)) {
     char* const a = static_cast<char*>(base);
@@ -46,24 +95,30 @@ inline void sort(void* base, size_t count, size_t size, int (*cmp)(const void*, 
                 }
 }
 
-// x less the nearest multiple k of pi/2, as a float and what that float leaves out; returns k (rest: both). newlib asks for it above pi/4 (tanf only, today).
-// Up to 3 pi/4 it is newlib's own two steps, so tanf's bits do not move (PRISM's cuts stay under 0.45 pi). Good to about |x| = 2^20.
-inline int reduce(float x, float* rest) {
-    const float ax = fabsf(x);
-    if (ax < 2.3561945f && fabsf(ax - 1.5707964f) > 2e-6f) {
-        const float z = ax - 1.5707855225e+00f;   // the first 17 bits of pi/2: exact
-        const float lo = 1.0804334124e-05f;       // the rest of it
-        rest[0] = z - lo;
-        rest[1] = (z - rest[0]) - lo;
-        if (x < 0) { rest[0] = -rest[0]; rest[1] = -rest[1]; }
-        return x < 0 ? -1 : 1;
-    }
-    const int k = (int)((double)x * 0.6366197723675814 + (x < 0 ? -0.5 : 0.5));
-    const double r = (double)x - (double)k * 1.5707963267948966;
-    rest[0] = (float)r;
-    rest[1] = (float)(r - (double)rest[0]);
-    return k;
+// asinf and acosf: newlib's fractions, with the square root as a double where newlib splits it in two. Within 1 of the last place (ctest small_libc).
+inline float arcPart(float z) {   // (asin(x) - x) / x for z = x * x, up to x = 0.5
+    return z * (1.6666586697e-01f + z * (-4.2743422091e-02f + z * -8.6563630030e-03f)) / (1.0f + z * -7.0662963390e-01f);
 }
+inline double arcTop(float ax) {   // acos(ax), ax from 0.5 to 1
+    const float z = (1.0f - ax) * 0.5f;
+    const double root = __builtin_sqrt((double)z);
+    return 2.0 * (root + root * (double)arcPart(z));
+}
+inline float arcsine(float x) {
+    const float ax = fabsf(x);
+    if (ax < 0.5f) return x + x * arcPart(x * x);
+    const float up = (float)(1.5707963267948966 - arcTop(ax));
+    return x < 0 ? -up : up;
+}
+inline float arccosine(float x) {
+    if (fabsf(x) < 0.5f) return (float)(1.5707963267948966 - ((double)x + (double)x * (double)arcPart(x * x)));
+    return (float)(x < 0 ? 3.141592653589793 - arcTop(-x) : arcTop(x));
+}
+
+// tanf, for the filters' corners (PRISM's stay under 0.45 pi).
+inline float tangent(float x) { return sinf(x) / cosf(x); }
+
+inline float decimal(float x) { return (float)((double)logf(x) * 0.4342944819032518); }   // log10f
 
 // fmod: long division, a bit a step, and exact like the library's (both take as many steps as x's exponent is above y's).
 inline double mod(double x, double y) {

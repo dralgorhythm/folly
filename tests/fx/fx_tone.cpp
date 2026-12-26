@@ -16,9 +16,10 @@ void ok(bool good, const char* what) {
 }
 
 // what the three knobs do to a sine of `hz`, in dB
-float moved(float low, float mid, float high, float hz) {
+float moved(float low, float mid, float high, float hz, float lowHz = fx::FxTone::kLowHz, float highHz = fx::FxTone::kHighHz) {
     fx::FxTone t;
     t.prepare(kSr);
+    t.corners(lowHz, highHz);
     t.set(low, mid, high);
     double in = 0, out = 0;
     for (int b = 0; b < 700; ++b) {   // half a second, the last three fifths listened to
@@ -49,6 +50,13 @@ int main() {
         bool good = up[k] > 10.0f && down[k] < -9.0f;
         for (int f = 0; f < 3; ++f) if (f != k) good = good && fabsf(up[f]) < 0.5f * up[k] && fabsf(down[f]) < 0.5f * fabsf(down[k]);
         ok(good, "moves its own part, and the others by less than half as much");
+    }
+    {   // the corners: each moves its own knob's reach, and a song that never moved them has the ones there always were
+        using namespace app;
+        ok(toneHz(kPunchLowFreq, fxDefault(FX_PUNCH, kPunchLowFreq)) == 220.0f && toneHz(kPunchHighFreq, fxDefault(FX_PUNCH, kPunchHighFreq)) == 3200.0f, "at rest 220 Hz and 3.2 kHz, exactly");
+        const float low = moved(12, 0, 0, 300, 60), wide = moved(12, 0, 0, 300, 790), high = moved(0, 0, 12, 2000, 220, 8000), far = moved(0, 0, 12, 2000, 220, 1200);
+        printf("     LOW at 300 Hz from 60 Hz %+.1f, from 790 %+.1f; HIGH at 2 kHz from 8 kHz %+.1f, from 1.2 %+.1f dB\n", low, wide, high, far);
+        ok(low < 3.0f && wide > 10.0f && high < 3.0f && far > 9.0f, "LOW FREQ and HIGH FREQ say how far LOW and HIGH reach");
     }
     {   // off, on and off again
         fx::FxTone t;

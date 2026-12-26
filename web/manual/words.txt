@@ -252,11 +252,15 @@ RATE: A lower sample rate: hollow, then ringing.
 LOW: The lane's bass, up or down.
 MID: The same for its middle.
 HIGH: The same for its top.
+LOW FREQ: Where its bass ends. Turn it down and `LOW` moves only the deepest notes.
+HIGH FREQ: Where its top begins. Turn it up and `HIGH` moves only the air.
 
 [WHOLE MIX EQ]
 LOW: The bass of everything, up or down.
 MID: The same for the middle.
 HIGH: The same for the top.
+LOW FREQ: Where the bass ends.
+HIGH FREQ: Where the top begins.
 
 [WHOLE MIX COMP]
 THRESH: How loud the mix gets before it's held down.

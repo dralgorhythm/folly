@@ -20,10 +20,9 @@ static constexpr float kDbToOct = 0.16609640f, kOctToDb = 6.0205999f;
 static constexpr float kThere = 1e-4f;       // this near a knob's place is there
 static constexpr float kRestDb = 1e-3f;      // this near no reduction is none
 
-DBOY_COLD void LaneStrip::Law::prepare(float sr) {
+DBOY_COLD void LaneStrip::Law::prepare(float rate) {
+    sr = rate;
     const auto by = [&](float ms) { return 1.0f - expf(-(float)kStretch / (ms * 0.001f * sr)); };
-    kl = lpCoef(FxTone::kLowHz, sr);
-    kh = lpCoef(FxTone::kHighHz, sr);
     glide = by(kGlideMs);
     attack = by(kAttackMs);
     release = by(kReleaseMs);
@@ -36,6 +35,12 @@ void LaneStrip::set(const int16_t v[kKnobs]) {
     if (!memcmp(v, seen_, sizeof seen_)) return;
     memcpy(seen_, v, sizeof seen_);
     aim();
+}
+
+DBOY_COLD void LaneStrip::corners(const Law& w, int lowHz, int highHz) {
+    if (lowHz != lowHz_) toKl_ = lpCoef((float)(lowHz_ = (int16_t)lowHz), w.sr);
+    if (highHz != highHz_) toKh_ = lpCoef((float)(highHz_ = (int16_t)highHz), w.sr);
+    if (!on_) { kl_ = toKl_; kh_ = toKh_; }   // (at rest nothing is heard of them)
 }
 
 void LaneStrip::move(const float by[kKnobs]) {
@@ -60,6 +65,8 @@ bool LaneStrip::neutral() const {
 
 DBOY_COLD void LaneStrip::wake() {
     for (int k = 0; k < kKnobs; ++k) cur_[k] = tgt_[k];
+    kl_ = toKl_;
+    kh_ = toKh_;
     p_[0] = p_[1] = q_[0] = q_[1] = peak_ = env_ = 0.0f;
     down_ = -cur_[COMP] * given_;   // held by what is given back: a hit starts as it was played, and a soft one comes up from there
     gain_ = 1.0f;
@@ -84,7 +91,6 @@ float LaneStrip::hear(const Law& w, float peak) {
 // As FxTone::process, x = high (x - q) + mid (q - p) + low p, with COMP's gain in the three
 void LaneStrip::process(const Law& w, float* l, float* r, int n) {
     if (!on_) return;
-    const float kl = w.kl, kh = w.kh;
     float p = p_[0], q = q_[0], p2 = p_[1], q2 = q_[1];
     for (int left = n; left > 0;) {
         const int run = left < kStretch ? left : kStretch;
@@ -93,6 +99,9 @@ void LaneStrip::process(const Law& w, float* l, float* r, int n) {
         const float from[kKnobs] = {cur_[LOW], cur_[MID], cur_[HIGH]};
         for (int k = 0; k < kKnobs; ++k)
             if (cur_[k] != tgt_[k]) { cur_[k] += w.glide * (tgt_[k] - cur_[k]); if (fabsf(tgt_[k] - cur_[k]) < kThere) cur_[k] = tgt_[k]; }
+        if (kl_ != toKl_) kl_ = FxTone::nearer(kl_, toKl_, w.glide);
+        if (kh_ != toKh_) kh_ = FxTone::nearer(kh_, toKh_, w.glide);
+        const float kl = kl_, kh = kh_;
         float was = gain_, soon = peak_;
         if (was > kLifted) for (int i = 0; i < run; ++i) soon = fmaxf(soon, fmaxf(fabsf(l[i]), fabsf(r[i])));   // a hush is lifted: a hit is met as it starts, not a stretch late
         const float next = hear(w, soon);

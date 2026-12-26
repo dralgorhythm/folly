@@ -18,6 +18,8 @@ int punchAmount(int stored);
 float mixWidth(int stored);
 // LOW, MID or HIGH in dB, -12..12: the two stored centre stops read exactly 0 (nothing runs)
 float toneDb(int stored);
+// LOW FREQ or HIGH FREQ (i: its value index) in Hz; the default stop reads fx/FxTone.h's own corner exactly, so a song that never moved it sounds as it did
+float toneHz(int i, int stored);
 
 constexpr int kFarFrom = 112;   // count-ok: where a knob with a `far` leaves its even curve (DECAY: 7.3 s)
 
