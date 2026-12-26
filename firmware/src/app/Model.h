@@ -280,8 +280,8 @@ struct LaneHead {
     uint8_t over;      // 1: a World plays over the lane (`world`, on `channel`). Its own pattern, whatever its source, stays as it is underneath
     uint8_t rests;     // 0. Room for HOME's THIN (issue 2018): 0 stays "nothing taken away", for songs carry it from now on; a LaneHead is a whole number of its 2-byte phrase ids
 };
-inline bool inWorld(const LaneHead& h) { return h.over != 0; }
 inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == slot; }
+inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none
 inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_BOTH; }   // the lane's own pattern is heard, alone or beside its World
 inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
 inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
@@ -485,10 +485,13 @@ inline ChordSpot chordSpot(const Progression& p, uint32_t pos) {
 // Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
 // hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
 // The lane a FOLLOW lane echoes: a chain of FOLLOWs resolved to its end, or `lane` itself when it follows none. -1: a loop, it echoes nothing.
-inline int echoes(const Ground& g, int lane) {
+// inWorld(lane): a World plays it, so it follows nobody (asked of the lanes as they are, or as they will be: Transport::seat, seatOf).
+template <class In>
+inline int echoes(const Ground& g, int lane, In&& inWorld) {
+    const auto follows = [&](int l) { return g.lanes[l].source == SRC_FOLLOW && !inWorld(l); };
     int t = lane;
-    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && heardFrom(g.lanes[t]) == SRC_FOLLOW; ++hop) t = g.lanes[t].follow;
-    return t < cap::kLanes && heardFrom(g.lanes[t]) != SRC_FOLLOW ? t : -1;
+    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && follows(t); ++hop) t = g.lanes[t].follow;
+    return t < cap::kLanes && !follows(t) ? t : -1;
 }
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];

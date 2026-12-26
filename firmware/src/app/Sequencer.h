@@ -602,6 +602,20 @@ class Sequencer {
     KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the same for the last MIDI key on each lane
     int8_t midiPitch_[cap::kLanes] = {};      // ... and what that key plays
     LaneNote litAs_[Lit::kMost];              // the lit notes as a step would hold each, so they follow as the lane does
+    // (Last, so that what a hit reads stays near.) Lanes in and out of Worlds (Transport::seat). What the coming bar line brings is settled a few steps before it (WorldSlots::settles): the World has
+    // by then said nothing for that line yet, so its first hits and the lane's own first step never both sound, and never neither. Later than that, it waits a bar more.
+    struct Seats { uint8_t on[kLanes] = {}, channel[kLanes] = {}; };
+    Seats seats_, coming_;
+    core::Tick turnAt_ = ~0u;     // the bar line coming_ is for, ~0: not settled yet
+    uint16_t turns_ = 0;          // the lanes that change there
+    uint16_t inWorlds_ = 0;       // seats_.on, a bit a lane: what a step asks
+    uint8_t seatGround_ = 0xff;   // the Ground they are of (another: as it says)
+    uint16_t followersAt_[2][kLanes] = {};   // count-ok: before and after. followers_, before the bar line that is settled and from it on: a hit read ahead goes to those who follow on its own tick
+    void seat(uint32_t g, int ps);
+    void seatLine(uint32_t g, int in);
+    void seatNow(uint32_t lanes);
+    void seated();
+    uint8_t playedBy(int li, const LaneHead& h) const { return inWorlds_ >> li & 1 ? (uint8_t)SRC_WORLD : h.source; }   // heardFrom, as it is now
 };
 
 }  // namespace app

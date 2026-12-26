@@ -338,7 +338,7 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::keepHit(int li, int vel, int
         micro = (int)(own - near * cap::kTicksPerStep);
         onLine = rate == PR_HALF || !(near & 1);
     }
-    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (heardFrom(h) == SRC_STEPS || (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
+    if (onLine && slot > (int64_t)g && !rowOn_ && !tp_.draft.on && (playedBy(li, h) == SRC_STEPS || (playedBy(li, h) == SRC_WORLD && h.combine == COMB_BOTH)) && placeAfter((int)tp_.pstep - 1) >= 0) early_ |= (uint16_t)(1u << li);
     if (key < cap::kLanes * 2) { keyHeld_[key].place = (uint16_t)place; keyHeld_[key].sp = n.sp; keyHeld_[key].rec = true; }
     tp_.recorded.push(RecHit{(uint8_t)li, (uint8_t)vel, (int8_t)micro, (uint16_t)place, n.sp.note, 0, tp_.pat, key, n.sp.marks, n.home});
 }
@@ -545,12 +545,15 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         memset(ghost_, 0, sizeof(ghost_));
         harm_.start(core::tickOf((uint32_t)(tp_.gstep + 1), 0), runSeed_);
         early_ = 0;
+        seatGround_ = 0xff;
+        turnAt_ = ~0u;
         heardEarly_ = heardNow_ = 0;
         groundPass_ = rowOn_ ? row_.pass : 0;
         if (ring_) ring_->restart();
         held_ = 0;
         memset(replayFrom_, 0, sizeof(replayFrom_));
     }
+    if (tp_.reseat) { seatNow(tp_.reseat); tp_.reseat = 0; }
     if (tp_.reread) rereadNext(nowMs);   // (a lane PRINT rewrote between two lines: its next step may start before its line)
     const int32_t stepBefore = tp_.gstep;
     const double endAt = up(end);
@@ -619,6 +622,61 @@ static int withCard(int speed, int card) {
     return by < 0 ? PR_HALF : by > 0 ? PR_DOUBLE : PR_NORMAL;
 }
 
+DBOY_COLD void Sequencer::seated() {
+    inWorlds_ = 0;
+    for (int li = 0; li < kLanes; ++li) {
+        tp_.seat[li] = seats_.on[li];
+        inWorlds_ |= (uint16_t)((seats_.on[li] != 0) << li);
+    }
+}
+
+// Lanes `lanes` are where the project has them, from now on.
+DBOY_COLD void Sequencer::seatNow(uint32_t lanes) {
+    if (seatGround_ >= kGrounds) return;   // (the next step takes them all)
+    for (uint32_t m = lanes & ((1u << kLanes) - 1u); m; m &= m - 1) {
+        const int li = __builtin_ctz(m);
+        const LaneHead& h = pj_.grounds[seatGround_].lanes[li];
+        seats_.on[li] = coming_.on[li] = seatOf(h);
+        seats_.channel[li] = coming_.channel[li] = h.channel;
+        turns_ &= (uint16_t)~(1u << li);
+    }
+    if (tp_.seatsSet) tp_.seatsSet = (uint16_t)(kSeatsSet | turns_);
+    seated();
+}
+
+// A step line: the lanes that go into a World or come out of one on it, and, a little before a bar line, which will.
+inline void Sequencer::seat(uint32_t g, int ps) {
+    const int in = ps % cap::kStepsPerBar;
+    if (__builtin_expect(in != 0 && tp_.pat == seatGround_ && (in < cap::kStepsPerBar - worlds_.settles() || turnAt_ != ~0u), 1)) return;
+    seatLine(g, in);
+}
+DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
+    const LaneHead* const lanes = ground().lanes;
+    const auto read = [&](Seats& to) {   // the lanes whose World is another than the one they play in now
+        uint32_t other = 0;
+        for (int li = 0; li < kLanes; ++li) {
+            const uint8_t on = seatOf(lanes[li]);
+            other |= (uint32_t)(on != seats_.on[li]) << li;
+            to.on[li] = on;
+            to.channel[li] = lanes[li].channel;
+        }
+        return (uint16_t)other;
+    };
+    if (in == 0 || tp_.pat != seatGround_) {
+        if (tp_.pat == seatGround_ && turnAt_ == core::tickOf(g, 0)) seats_ = coming_;
+        else read(seats_);   // (another Ground, or PLAY)
+        seated();
+        seatGround_ = tp_.pat;
+        turnAt_ = ~0u;
+        turns_ = 0;
+        tp_.seatsSet = 0;
+    }
+    if (in < cap::kStepsPerBar - worlds_.settles()) return;   // (once a line, and never again for it when a QUANTIZE turned down moves the place: hits for it are out)
+    turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
+    turnAt_ = core::tickOf(g + (uint32_t)(cap::kStepsPerBar - in), 0);
+    tp_.seatsSet = (uint16_t)(kSeatsSet | turns_);
+}
+
 void Sequencer::step(uint32_t nowMs) {
     SEQ_SPAN(step, nStep);
     tp_.gstep = tp_.gstep + 1;
@@ -643,6 +701,7 @@ void Sequencer::step(uint32_t nowMs) {
     heardNow_ = heardEarly_;   // the heard lanes whose step on this line was heard a step ahead (hearAhead)
     heardEarly_ = 0;
     askRide(tick);
+    seat(g, ps);
     stepLanes(g, at, ps, (1u << kLanes) - 1u, nowMs);
     tp_.pstep = (uint16_t)(ps + 1);
     if (turnsAt(tp_.pstep)) rowTurns();
@@ -665,16 +724,19 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
-        follow |= (uint32_t)(heardFrom(gr.lanes[li]) == SRC_FOLLOW) << li;   // model:
+        follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
         accent |= gr.lanes[li].accent;   // model:
     }
     leans_ = (lean | accent) != 0;
+    const uint32_t inWorlds = inWorlds_;
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
+    follow &= ~inWorlds;
     dice_ = g;
     if (ps % cap::kStepsPerBar == 0)   // (a muted lane's too: unmuted inside the bar it plays on at once)
         for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].source == SRC_PHRASE) latchPhrase(li);
     const uint32_t cardLanes = tp_.cards.carded;
+    const uint16_t turning = (ps + 1) % cap::kStepsPerBar == 0 ? turns_ : (uint16_t)0;   // (in or out of a World on the next line: its first step is not read ahead)
     for (int li = 0; li < kLanes; ++li) {
         if (!(only >> li & 1)) continue;
         const int len = gr.lanes[li].len;   // model:
@@ -687,7 +749,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
             playedEarly = (early_ & bit) != 0;
             early_ &= (uint16_t)~bit;
         }
-        if (heardFrom(gr.lanes[li]) == SRC_FOLLOW) continue;   // model: its hits are its target's (echoNote, hitFollowers)
+        if (follow >> li & 1) continue;   // its hits are its target's (echoNote, hitFollowers)
         if (laneMuted(li) || len == 0) {
             if (syncing) sink_.sliceCut(part, li);
             else if (len > 0 && ownRate(gr.lanes[li]) == PR_NORMAL && app::stepPlays(gr, li, ps % len, fill)) probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted);
@@ -698,14 +760,16 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
         int i = clock;
         ghost_[li] &= ~(1ull << i);   // this pass's world hits light it again as they sound
         const LaneHead& h = gr.lanes[li];
-        if (heardFrom(h) >= SRC_WORLD) {   // (SRC_FOLLOW went above: one compare for a lane of steps)
-            if (h.over && (h.combine != COMB_BOTH || h.source == SRC_FOLLOW)) continue;   // its steps only gate the world's hits (tapHit)
-            if (h.source == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, nextPs, at, mode, playedEarly, nowMs); continue; }
+        const auto ahead = [&] { return turning >> li & 1 ? -1 : nextPs; };
+        const bool over = inWorlds >> li & 1;
+        if (over || h.source == SRC_PHRASE) {
+            if (over && (h.combine != COMB_BOTH || h.source == SRC_FOLLOW)) continue;   // its steps only gate the world's hits (tapHit)
+            if (h.source == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, ahead(), at, mode, playedEarly, nowMs); continue; }
         }
         if (syncing) { syncLane(li, nowMs, i); continue; }
         const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
         if (const int speed = ownRate(h); __builtin_expect(speed != PR_NORMAL, 0)) {
-            if (const int rate = withCard(speed, carded ? tp_.cards.rate[li] : 0); rate != PR_NORMAL) { speedLane(li, len, rate, nextPs, at, mode, playedEarly, fill, carded, nowMs); continue; }
+            if (const int rate = withCard(speed, carded ? tp_.cards.rate[li] : 0); rate != PR_NORMAL) { speedLane(li, len, rate, ahead(), at, mode, playedEarly, fill, carded, nowMs); continue; }
         } else if (carded && tp_.cards.rate[li]) { ratedStep(li, len, mode, at, (uint32_t)ps, fill, nowMs); continue; }   // (no early read on a halved or doubled lane)
         if (__builtin_expect(rideOf(h), 0)) i = ridden(li, (uint32_t)ps, 0, nullptr);   // (from here the lane's own steps at their own rate: the content is the step named, the place stays the clock's)
         if (!playedEarly && app::stepPlays(gr, li, i, fill) && !(carded && cardMasked(li, (uint32_t)ps, tick))) {
@@ -714,7 +778,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
             if (passes(li, sc.cond, (uint32_t)ps, at, micro)) playStep(li, i, mode, at, micro, (uint32_t)ps, nowMs);   // (a negative offset not read a step ahead, at PLAY or a Ground change: on the line)
         }
         if (heardNow_) heardNow_ &= ~(1u << li);   // (spent on this line's step: one read early below hears as it is read)
-        if (nextPs < 0) continue;
+        if (nextPs < 0 || (turning >> li & 1)) continue;
         int j = nextPs == 0 || clock + 1 >= len ? 0 : clock + 1;   // ((ps + 1) % len)
         if (__builtin_expect(rideOf(h), 0)) j = ridden(li, (uint32_t)nextPs, 1, nullptr);
         const StepCore& sj = stepAt(gr, li, j);
@@ -764,9 +828,15 @@ void Sequencer::findFollowers(uint32_t lanes) {
     const Ground& g = ground();
     followLanes_ = lanes;
     memset(followers_, 0, sizeof(followers_));
-    for (uint32_t fl = lanes; fl; fl &= fl - 1) {
-        const int f = __builtin_ctz(fl), t = echoes(g, f);
-        if (t >= 0) followers_[t] |= (uint16_t)(1u << f);
+    memset(followersAt_, 0, sizeof(followersAt_));
+    for (const bool after : {false, true}) {
+        const uint8_t* const in = after && turnAt_ != ~0u ? coming_.on : seats_.on;
+        for (uint32_t fl = lanes; fl; fl &= fl - 1) {
+            const int f = __builtin_ctz(fl), t = in[f] ? -1 : echoes(g, f, [&](int l) { return in[l] != 0; });
+            if (t < 0) continue;
+            followersAt_[after][t] |= (uint16_t)(1u << f);
+            followers_[t] |= (uint16_t)(1u << f);
+        }
     }
 }
 
@@ -827,7 +897,7 @@ DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, i
 }
 
 DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::TickPos at) {
-    for (uint32_t fl = followers_[target]; fl; fl &= fl - 1) {
+    for (uint32_t fl = followersAt_[core::tickAt(at) >= turnAt_][target]; fl; fl &= fl - 1) {
         const int f = __builtin_ctz(fl);
         if (laneMuted(f)) continue;
         Ev e = src;   // same place, gate and velocity: the target's hit, on f's sound, from f's root (its own scale step as the target's note)
@@ -847,7 +917,7 @@ DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::Tic
 }
 
 DBOY_COLD void Sequencer::hitFollowers(int li, const HitInfo& h, uint32_t nowMs) {
-    for (uint32_t fl = followers_[li]; fl; fl &= fl - 1) {
+    for (uint32_t fl = followersAt_[h.t >= turnAt_][li]; fl; fl &= fl - 1) {
         const int l = __builtin_ctz(fl);
         if (laneMuted(l)) { probe(ProbeKind::Silenced, h.t, l, kFollowOrigin, (int)Why::Muted); continue; }
         probe(ProbeKind::Hit, h.t, l, kFollowOrigin, h.vel);
@@ -893,9 +963,10 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
     for (int li = 0; li < kLanes; ++li) {
         if (!((lanes & ~held_) >> li & 1) || (early_ >> li & 1)) continue;
         const int len = gr.lanes[li].len;
-        if (len == 0 || heardFrom(gr.lanes[li]) == SRC_FOLLOW || laneMuted(li)) continue;
+        if (len == 0 || playedBy(li, gr.lanes[li]) == SRC_FOLLOW || laneMuted(li)) continue;
         const LaneHead& h = head(li);
-        if (heardFrom(h) == SRC_WORLD && h.combine != COMB_BOTH) continue;
+        if ((inWorlds_ >> li & 1) && h.combine != COMB_BOTH) continue;
+        if (nextPs % cap::kStepsPerBar == 0 && (turns_ >> li & 1)) continue;
         const int mode = sliceMode(li);
         if (mode == SLICE_SYNC) continue;
         const bool carded = tp_.cards.carded >> li & 1;
@@ -1330,6 +1401,7 @@ DBOY_COLD bool Sequencer::landOne(core::Tick t, const core::Landing& l, bool son
         case K::TempRelease: tempLand(t, l); return true;   // (it glides and hands worlds back)
         case K::CardLand: case K::CardLift: {
             const bool landed = performers_.cardLand(t, l, lastBarHits_, song);   // (roles need the hit counts)
+            if (tp_.cards.drumsLanded) seatNow(tp_.cards.drumsLanded);   // (and out of a World, or back in it)
             for (uint32_t m = tp_.cards.drumsLanded; m; m &= m - 1) latchPhrase(__builtin_ctz(m));   // (now, also when it lands inside the bar)
             tp_.cards.drumsLanded = 0;
             return landed;
@@ -1540,6 +1612,8 @@ DBOY_COLD void Sequencer::songLand(core::Tick t) {
     soundsLanded_ = true;
     tp_.nextPat = -1;
     tp_.jumpTo = -1;
+    seatGround_ = 0xff;
+    turnAt_ = ~0u;   // (its lanes are in no World of the old song's)
     tp_.pat = (uint8_t)to;   // (a song begins on its first Ground; one UNDO brings back, on the Ground it left on)
     tp_.patChanges = tp_.patChanges + 1;
     tp_.landedAtMs = lastMs_;
@@ -1934,9 +2008,10 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
     const Ground& g = pj_.grounds[gi];
     const bool fill = tp_.fill != 0;
     const bool home = side && ((side - 1) & 1);
+    const Seats* const by = gi != seatGround_ ? nullptr : at >= turnAt_ ? &coming_ : &seats_;   // (the lane as it is on the hit's own tick)
     for (int li = 0; li < kLanes; ++li) {
         const LaneHead& lh = g.lanes[li];
-        if (!inWorld(lh, s) || lh.channel != h.channel) continue;
+        if (by ? by->on[li] != s + 1 || (seatOf(lh) == s + 1 ? lh.channel : by->channel[li]) != h.channel : !inWorld(lh, s) || lh.channel != h.channel) continue;
         if (laneMuted(li)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Muted); continue; }
         if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)
         if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }

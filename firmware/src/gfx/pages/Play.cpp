@@ -216,13 +216,14 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.fill(kLowC + ln.root % kNotes * kAcross / kNotes, top + 6 + kLampH - tall, kNoteW, tall, kDark, 200);
         }
         const bool flips = f.wait.mutes >> li & 1;
-        if (flips) waitMark(cv, f.wait, kMarkX - 10, top + 5, 20, 25, 4);
+        if (flips || (f.wait.into | f.wait.outOf) >> li & 1) waitMark(cv, f.wait, kMarkX - 10, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, kMarkX, ty, "S", kGood, Align::Center);
         else if (mute || flips) {
             const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);   // the M on a card: a card did it, and lifting it brings the lane back
             if (card) cv.fill(kMarkX - 10, top + 6, 20, 23, kCardStock, 255, 4);
             cv.text(F::kMono600_18, kMarkX, ty, "M", flips ? kAmber : card ? kCardInk : kWarn, Align::Center);
         }
+        else if ((f.wait.into | f.wait.outOf) >> li & 1) cv.text(F::kMono600_18, kMarkX, ty, "W", kAmber, Align::Center);   // (into its World or out of it, on the bar line)
         else if (ln.arp.mode) cv.text(F::kMono600_18, kMarkX, ty, "A", acc, Align::Center);
         else if (const uint8_t rate = heardFrom(ln) == SRC_PHRASE ? phraseRate(ln) : ownRate(ln); rate != PR_NORMAL && !loopRuns(pj, ln, li))
             cv.text(F::kMono600_18, kMarkX, ty, rate == PR_HALF ? "/2" : "x2", acc, Align::Center);   // (its steps do not line up with the other lanes')

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 allowed="firmware/src/gfx/Screen.cpp 13
 firmware/src/gfx/pages/Page.h 2
 firmware/src/gfx/pages/Browse.cpp 2
-firmware/src/gfx/pages/Play.cpp 1
+firmware/src/gfx/pages/Play.cpp 2
 firmware/src/gfx/pages/Row.cpp 1"
 # Screen.cpp: NEXT and its tokens, REC that waits for PLAY, the fuse, PLAY that waits for a clock, a knob's value on its way, TEMP's mark where a knob goes home to. Page.h: its name, the mark
 # round what waits. Browse: a sound on trial. Play: the M of a mute that will flip. Row: the change that comes next.
