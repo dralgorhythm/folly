@@ -274,10 +274,10 @@ int main() {
     panel.lanePicked = -1;
 
     // Every one of these builds from the narrow boundary alone — no Ui.
-    PlayMode play(panel);
     SourceMode laneKnobs(panel);
     StepMode step(panel, laneKnobs);
     FxMode fx(panel);
+    PlayMode play(panel, fx);
     MixerMode mix(panel, fx);
     RecordMode rec(panel);
     SoundMode sound(panel);

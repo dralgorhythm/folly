@@ -145,7 +145,7 @@ The bar on the left of the panel is the volume. The bar on the right counts the 
 
 Home is where you play. Each row is a lane, with its hits from left to right.
 
-What you turn, you see. `TEMPO` is the light that runs along the embers at the top once a bar, `ENERGY` stokes them, and `SWING` pushes every second step late. On the lane you picked, `LEVEL` lights the row, `FILTER` takes that light from the top or the foot, and the bright spot is `ROOT`: low notes left, high notes right.
+What you turn, you see. The four knobs over the screen are the whole band's: `TEMPO` is the light that runs along the embers at the top once a bar, `ALL FILTER` takes the light from every row, and `ENERGY` stokes the embers. The four under it belong to the lane you picked and carry its number: `LEVEL` lights the row, `FILTER` takes that light from the top or the foot, `DELAY` puts echoes after its hits, and `THIN` dims the hits it rests.
 
 {{knobs:HOME}}
 
@@ -154,6 +154,16 @@ What you turn, you see. `TEMPO` is the light that runs along the embers at the t
 - {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:MIX}} and {{key:MOD}}.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is. To paste on several lanes, hold {{key:PASTE}} and tap their keys. {{key:COPY}}, {{key:CLEAR}} and {{key:PRINT}} take lane keys the same way.
 - {{key:CLEAR}} clears your edits to the lane: steps you wrote go, and a phrase or a world plays on. Press it twice and the lane is empty.
+
+### Thin a lane
+{{knob:HOME/THIN}} plays less of the lane you picked. Turn it up and the lane's weakest hits rest first, then the next weakest. The strongest one always plays. How strong a hit is comes from how loud it is and where in the bar it falls, against the others of its own lane.
+
+Nothing you wrote changes: turn it back and every hit is there again. It works on steps, a rhythm, a phrase and a world alike. It reads `12 OF 16` when it can count the hits, and in percent when a world plays. The number belongs to the Ground, so a break can be thin and the lift full. {{key:PRINT}} keeps what you hear.
+
+A lane that follows another has no THIN of its own: thin the lane it follows.
+
+### Swing
+`SWING` pushes every second step late. On HOME, hold {{key:SHIFT}} and turn {{knob:HOME/TEMPO}}'s knob. It is on {{key:DECK}} too.
 
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, two worlds and their chords. On HOME, {{key:FACE BACK}} and {{key:FACE ON}} move between them, and while the music plays the next one waits for this one to end. `NEXT` counts the bars. From any page, hold {{key:HOME}} and tap lane key 1 to 10 to go straight to that Ground.
@@ -652,7 +662,7 @@ These keys are for when somebody is listening.
 ### TEMP: try it, and it comes home
 Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. Frost grows in from the corners of the screen while you hold, as if time had frozen, and melts when they are home. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second page of {{key:INFO}}: {{key:SHIFT}} with {{key:FACE ON}} from the first.
 
-TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, and a world's own. `TEMPO`, `SWING`, `ENERGY`, `ROOT` and `LENGTH` on HOME stay where you turn them, and so does everything on {{key:STEPS}} and {{key:NOTES}}.
+TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, a world's own, and the four of the lane on HOME. `TEMPO`, `SWING` and `ENERGY` on HOME stay where you turn them, and so does everything on {{key:STEPS}} and {{key:NOTES}}.
 
 ### HAND: cards
 {{shot:hand_table|Two cards on the table.}}
@@ -666,7 +676,7 @@ Tap {{key:DECK}} and its first page, `HAND`, is where you choose your own {{word
 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in the hand, and {{knob:DECK/CARD}} chooses the card that sits there.
 - The lane keys play the cards here with nothing held. {{key:OK}} plays the one you picked. With {{key:SHIFT}}, either way, a card lands at once.
-- `SWING`, `ENERGY` and `MAIN` are on the top knobs, where HOME has them.
+- `SWING`, `ENERGY` and `MAIN` are on the other top knobs.
 - {{key:CLEAR}} takes the picked card out of the hand.
 
 ### Make a card

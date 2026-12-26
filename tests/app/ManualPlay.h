@@ -421,6 +421,18 @@ void readHome() {
     r.press("STEPS"); r.turnTo("PATTERN", "PHRASE"); r.press("HOME");
     r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_PHRASE, "a phrase plays on");
     r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_STEPS && !r.hits(6), "twice, and the lane is empty");
+    r.at("plays less of the lane you picked");
+    r.lane(1);
+    const int all = r.hits(1);
+    r.turn("THIN", 1); r.is(has(r.says("THIN"), (std::to_string(all - 1) + " OF " + std::to_string(all)).c_str()) && r.hits(1) == all, "one hit rests, and it is still written: " + r.says("THIN"));
+    r.turn("THIN", 40); r.is(has(r.says("THIN"), "1 OF "), "the strongest plays");
+    r.at("turn it back and every hit is there again");
+    r.turn("THIN", -1); r.with("SHIFT", "PRINT");
+    r.turn("THIN", -40); r.is(has(r.says("THIN"), "OFF"), "back to where it was");
+    r.at("pushes every second step late");
+    const int swing = r.pj->swing;
+    r.hold("SHIFT"); r.turn("SWING", 5); r.letGo("SHIFT"); r.is(r.pj->swing != swing && r.knob("TEMPO"), "SWING with SHIFT held, and TEMPO again after it");
+    r.turn("TEMPO", 0); r.press("DECK"); r.is(r.knob("SWING"), "on DECK too"); r.press("HOME");
     r.at("A song has {{word:grounds}} **Grounds**");
     r.press("FACE ON"); r.is(r.tp.pat == 1, "the next Ground");
     r.press("FACE BACK"); r.is(r.tp.pat == 0, "and the one before");
@@ -1148,8 +1160,9 @@ void readPerform() {
     const int lean = r.head().lean;
     r.hold("TEMP"); r.turn("LEAN", 4); r.letGo("TEMP"); r.bars(1); r.is(r.head().lean != lean, "STEPS' knobs stay where they are turned");
     r.press("HOME");
-    const int swing = r.pj->swing, rest = r.ground().rest;
-    r.hold("TEMP"); r.turn("SWING", 9); r.turn("ENERGY", 1); r.letGo("TEMP"); r.bars(1); r.is(r.pj->swing != swing && r.ground().rest != rest, "and so do SWING and ENERGY");
+    const int bpm = r.pj->bpm, rest = r.ground().rest;
+    r.hold("TEMP"); r.turn("TEMPO", 3); r.turn("ENERGY", 1); r.letGo("TEMP"); r.bars(1); r.is(r.pj->bpm != bpm && r.ground().rest != rest, "and so do TEMPO and ENERGY");
+    r.turn("TEMPO", -3);
     r.turn("ENERGY", -1);
     r.at("and you see its cards");
     const auto down = [&] { return r.tp.cards.any(); };
@@ -1473,7 +1486,7 @@ void readShore() {
 void readFinds() {
     Reader r("finds");
     r.at("After {{key:STOP}} the screen tells you");
-    r.press("PLAY"); r.hold("TEMP"); r.turn("SWING", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
+    r.press("PLAY"); r.hold("TEMP"); r.turn("ALL FILTER", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
     r.at("three times to see them all");
     r.press("INFO"); for (int i = 0; i < 3; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
     r.at("Turn {{knob:INFO/FIND}}");

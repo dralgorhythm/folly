@@ -400,7 +400,7 @@ struct House {
             const int y = clampi(top - h / 2, y0 + 4, fl - h) - 2;
             cv.stroke((x - 2) * kPx, y * kPx, (w + 4) * kPx, (foot - h / 2 + h + 2 - y) * kPx, kPx, 0xd8d0e4, false, 255, 3 * kPx);
         }
-        if ((f.tp.fill || (f.active == 3 && !ui.noteKeys() && !ui.stepMode().picked())) && SourceMode::hasFill(own) && !left(s)) answer(i, x, w, foot + h / 2 + 1, fl);
+        if ((f.tp.fill || (f.active == 3 && !ui.noteKeys() && !ui.stepMode().picked())) && SourceMode::hasFill(own) && !left(s, i)) answer(i, x, w, foot + h / 2 + 1, fl);
         if (!steps) return;
         const int under = clampi(foot + h / 2 + 2, y0 + 4, fl - 3), mid = x + (longer ? 6 : w / 2);
         constexpr uint32_t kYes = 0xe8d8c0, kNo = 0x5a4870;
