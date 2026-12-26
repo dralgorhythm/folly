@@ -15,7 +15,6 @@
 #include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
 #include "audio/AudioEngine.h"
-#include "bdma.h"
 #include "board/BoardServices.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
@@ -47,7 +46,6 @@
 #include "midi/MidiOut.h"
 #include "perf/CycleCounter.h"
 #include "sdmmc.h"
-#include "tim.h"
 #include "usart.h"
 #include "views/WorldView.h"
 
@@ -58,12 +56,6 @@ extern "C" void System_Initialize();
 
 // I2S DMA buffers: AXI SRAM, reachable by DMA1/2. One 1 KB block so the MPU can keep it uncached (DmaBuffers.h).
 DmaBuffers dmaBuffers = {};
-
-// I2C transfer scratch in D3 RAM, as in the stock firmware (BDMA can only reach D3).
-__attribute__((section(".RAM_D3"))) uint8_t i2c3_rxData[2] = {0x00};
-__attribute__((section(".RAM_D3"))) uint8_t i2c3_txData[2] = {0x00};
-__attribute__((section(".RAM_D3"))) uint8_t i2c4_rxData[2] = {0x00};
-__attribute__((section(".RAM_D3"))) uint8_t i2c4_txData[2] = {0x00};
 
 namespace device {   // (board/Device.h)
 Dac dac;
