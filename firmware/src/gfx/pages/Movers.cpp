@@ -28,9 +28,9 @@ Moves4 familyOf(uint8_t target) {
     switch (target) {
         case MTGT_PITCH: return Moves4::Pitch;
         case MTGT_PAN: return Moves4::Pan;
-        case MTGT_LEVEL: return Moves4::Level;
-        case MTGT_PUMP: return Moves4::Pump;
-        case MTGT_SEND_A: case MTGT_SEND_B: return Moves4::Space;
+        case MTGT_LEVEL: case MIX_WIDTH: return Moves4::Level;
+        case MTGT_PUMP: case MIX_PUMP: return Moves4::Pump;
+        case MTGT_SEND_A: case MTGT_SEND_B: case MIX_INTO: return Moves4::Space;
         default: return isSlotTarget(target) && slotPoint(target) == 0 ? Moves4::Space : Moves4::Tone;   // (an effect's WET is how far the sound goes into it)
     }
 }
@@ -50,20 +50,26 @@ constexpr uint32_t kWear[kWears][kStandIns] = {{0x7a3038, 0x94404a, 0x54243a, 0x
                                                {0xffb04c, 0xffc868, 0xf48a3c, 0xfff2cc, 0xfffae4, 0xffe0a0},
                                                {0xfffae2, 0xfffae2, 0xfffae2, 0xfffae2, 0xfffae2, 0xfffae2},
                                                {0x8a5a34, 0xb88448, 0x6a4028, 0x5a2c44, 0x8a4a58, 0x5a2c44}};
+// The mix's four: the cloth in clear gold, by night and lit; the basket and what burns are the same
+constexpr uint32_t kGold[3][kStandIns] = {{0x7c6420, 0x967a2c, 0x5a4716, 0x8a7c54, 0xa29468, 0x6a5c34},
+                                          {0xf0be24, 0xffdc46, 0xc4920e, 0xffeca0, 0xfff8d0, 0xe8c85c},
+                                          {0xffe25c, 0xfff080, 0xf6c830, 0xfffad0, 0xfffef0, 0xfff0a8}};
 struct Cast {
     const Backdrop* sheet;
     Backdrop as[kWears];
+    bool gold;
 };
-const Cast& cast() {
+const Cast& cast(bool gold) {
     static Cast c;
     const Backdrop* const sheet = views::backdropOf(core::unit::Movers + kCast);
-    if (sheet && (c.sheet != sheet || c.as[0].px != sheet->px))
+    if (sheet && (c.sheet != sheet || c.as[0].px != sheet->px || c.gold != gold))
         for (int w = 0; w < kWears; ++w) {
             c.as[w] = *sheet;
             for (uint16_t& p : c.as[w].pal)
-                for (int k = 0; k < kStandIns; ++k) if (p == rgb565(kStand[k])) { p = rgb565(kWear[w][k]); break; }
+                for (int k = 0; k < kStandIns; ++k) if (p == rgb565(kStand[k])) { p = rgb565(gold && w <= Hot ? kGold[w][k] : kWear[w][k]); break; }
         }
     c.sheet = sheet;
+    c.gold = gold;
     return c;
 }
 void put(Canvas& cv, const Backdrop& b, const Figure& f, int x, int y, int size = 256) { cv.figure(x, y, f.w, f.h, b, f.x, f.y, 0, 0, 0, 255, 0, 0, size); }
@@ -174,7 +180,7 @@ int reachAlpha(const UiFrameState& f, bool turned) { return !turned || f.turnMs 
 float fireOf(const UiFrameState& f) { return clamp01(scenes::ringing(f.moves, 40.0f, 320.0f)); }
 
 void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Cast& c = cast();
+    const Cast& c = cast(ui.movers().mix());
     const MoversMode& mm = ui.movers();
     const MoverTrail& trail = ui.moverTrail();
     const float fire = f.plays ? fireOf(f) : 0.0f, part = f.tp.playing ? trail.part(f.nowMs) : 0.0f;
@@ -327,7 +333,7 @@ bool tooFast(const app::Mover& m, int bpm) {
 }
 
 void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    const Cast& c = cast();
+    const Cast& c = cast(ui.movers().mix());
     const MoversMode& mm = ui.movers();
     const MoverTrail& trail = ui.moverTrail();
     const int pick = mm.picked();
@@ -407,6 +413,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 }  // namespace
 
 void drawMovers(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
+    if (ui.movers().mix()) acc = MixPages::kEverything;
     if (ui.movers().face() == MoversMode::ALL) { drawAll(cv, ui, f, acc); openEdge(cv, acc); }
     else drawOne(cv, ui, f, acc);
 }

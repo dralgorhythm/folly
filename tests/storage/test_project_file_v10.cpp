@@ -226,6 +226,10 @@ static void testOlderIsRefused() {
         ok(load(y, b) && b.sounds[0].movers[0].fade == 0 && b.sounds[0].movers[1].fade == 700, "a sound from before GLIDE opens as it played");
         m[0] = was[0];
         m[1] = was[1];
+        a.mixMovers[2] = app::moverOn(app::MSRC_LANE + 3, app::MIX_INTO, -700);
+        a.mixMovers[2].rate = 96;
+        ok(load(save(a), b) && !memcmp(a.mixMovers, b.mixMovers, sizeof a.mixMovers), "the mix's own movers are saved");
+        a.mixMovers[2] = {};
     }
     // The mark on a song's steps, the last byte of META: only a song with a lit step under a rhythm meant something else before it
     const auto unmarked = [&] {

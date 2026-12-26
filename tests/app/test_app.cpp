@@ -2197,6 +2197,48 @@ static void testCost() {
 }
 
 // MOD held + a knob (W100): a mover reaches what the knob sets, and the knob stays where it was.
+// Nine dots and MOD: four movers of the song's own, that move the mix. The lane's stay as they are
+static void testMixMovers() {
+    Rig r;
+    Sound& s = r.pj->sounds[r.ui->sel()];
+    for (Mover& m : s.movers) m = Mover{};
+    Mover* const mix = r.pj->mixMovers;
+    r.shiftKey(Key::Amp);
+    ok(r.ui->mode() == Mode::Movers && r.ui->wholeMix() && r.label(0) == "TO FILTER", "nine dots and MOD: the mix's: " + r.label(0));
+    r.ui->turn(0, 20);
+    ok(mix[0].target == MIX_FILTER && mix[0].depth == 200 && s.movers[0].source == MSRC_OFF, "a turn moves the mix, and no lane");
+    r.undoes();
+    ok(!mix[0].depth, "UNDO takes it back");
+    r.key(Key::Right);
+    ok(r.ui->wholeMix() && r.label(0) == "TO" && r.val(0) == "FILTER", "the arrows open the one turned last");
+    std::string to, from;
+    for (int i = 0; i < 12; ++i) { r.ui->turn(0, 1); if (to.find(r.val(0) + ",") == std::string::npos) to += r.val(0) + ","; }
+    ok(to == "RESO,LOW,MID,HIGH,WIDTH,REVERB,PUMP,", "TO is what the mix has: " + to);
+    for (int i = 0; i < 40; ++i) { r.ui->turn(3, 1); from += r.val(3) + ","; }
+    ok(!has(from, "VEL") && !has(from, "WHEEL") && has(from, "ENERGY,LANE 1,") && mix[0].source == MSRC_LANE + cap::kLanes - 1, "SOURCE leaves out what only a hit or a keyboard has: " + from);
+    for (int i = 0; i < 40; ++i) r.ui->turn(3, -1);
+    const uint8_t start = mix[0].start;
+    r.ui->turn(7, 1);
+    ok(mix[0].start == start && has(r.toast(), "MIX HAS NO HITS"), "START says why it does nothing: " + r.toast());
+    r.key(Key::Amp);
+    ok(r.ui->mode() == Mode::Movers && !r.ui->wholeMix(), "MOD alone: the lane's");
+    r.shiftKey(Key::Grit);
+    const auto aim = [&](int enc, int d) { r.ui->keyDown(Key::Amp); r.ui->turn(enc, d); r.ui->keyUp(Key::Amp); };
+    for (int i = 0; i < cap::kMovers; ++i) mix[i] = Mover{};
+    aim(0, 12);
+    ok(mix[0].target == MIX_FILTER && mix[0].depth == 120 && has(r.toast(), "SINE TO FILTER +12%"), "MOD held and a gold knob: " + r.toast());
+    r.pj->fx.punch[kPunchModel] = 1;
+    aim(0, 5);
+    ok(mix[0].depth == 120 && has(r.toast(), "NO MOD ON"), "a REPEAT is not swept: " + r.toast());
+    r.shiftKey(Key::Amp);
+    r.ui->turn(0, 5);
+    ok(has(r.toast(), "MODEL MUST BE FILTER") && mix[0].depth == 120, "and its page says why: " + r.toast());
+    SongKnob k;
+    ok(knobAt(*r.pj, 0, (size_t)((uint8_t*)&mix[1].depth - (uint8_t*)r.pj), k) && k.at == kMixLane && k.index == 1 && knobSpot(*r.pj, k, 0).at == &mix[1].depth, "the song and a controller know its DEPTH by name");
+    r.shiftKey(Key::Amp);
+    ok(r.ui->keyPlace() == Place::Colour && r.ui->wholeMix(), "the same twice goes back");
+}
+
 static void testAim() {
     Rig r;
     const int lane = r.ui->sel();
@@ -8827,6 +8869,7 @@ int main() {
     testSoundsList();
     testCost();
     testHarmony();
+    testMixMovers();
     testAim();
     testHarmonyHeard();
     testHarmonyHold();

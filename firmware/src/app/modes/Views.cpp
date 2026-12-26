@@ -37,6 +37,7 @@ constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
 constexpr Face kWorld[] = {{"WORLD", -1}};
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
+constexpr Face kWholeMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // ... and with nine dots the four that move the mix
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
 constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};   // MIX: the lane's (app/modes/MixPages.h). What is done to every lane stands behind nine dots:
 constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}}, kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
@@ -106,7 +107,7 @@ Faces facesFor(Place p, UnitId engine) {
 }
 }  // namespace
 
-static Faces wholeFor(Place p) { return p == Place::Colour ? table(kWholeColour) : p == Place::Fx ? table(kWholeFx) : p == Place::Mix ? table(kWholeMix) : Faces{}; }
+static Faces wholeFor(Place p) { return p == Place::Colour ? table(kWholeColour) : p == Place::Fx ? table(kWholeFx) : p == Place::Mix ? table(kWholeMix) : p == Place::Movers ? table(kWholeMod) : Faces{}; }
 int wholeFacesOf(Place p) { return wholeFor(p).n; }
 Face wholeFaceOf(Place p, int face) { return wholeFor(p).f[face]; }
 

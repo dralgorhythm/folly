@@ -169,7 +169,7 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
+    s.mode = ps.mode; s.page = ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -184,7 +184,7 @@ void Ui::goTo(const Spot& s) {
     if (m == Mode::Fx) slotPages_.setPlace(s.face);
     else if (m == Mode::Mixer) mixerMode_.open(s.face);
     else if (m == Mode::Info) harmonyMode_.setFace(s.face);
-    else if (m == Mode::Movers) moversMode_.setFace(s.face);
+    else if (m == Mode::Movers) moversMode_.open(s.face);
     else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();
     turnEnc_ = -1;   // (the capsule that lit was the other page's)

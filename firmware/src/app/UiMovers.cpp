@@ -1,5 +1,6 @@
 #include <string.h>
 
+#include "app/FxSettings.h"
 #include "app/Learned.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
@@ -38,6 +39,17 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
             default: return kNoTarget;
         }
     }
+    if (k.unit == core::unit::FxPunch) {
+        switch (k.index) {
+            case kPunchAmount: return MIX_FILTER;
+            case kPunchReso: return MIX_RESO;
+            case kPunchWidth: return MIX_WIDTH;
+            case kPunchInto: return MIX_INTO;
+            case kPunchLow: case kPunchMid: case kPunchHigh: return (uint8_t)(MIX_LOW + k.index - kPunchLow);
+            default: return kNoTarget;
+        }
+    }
+    if (k.unit == core::unit::FxComp) return k.index == kFxDuckDepth ? (uint8_t)MIX_PUMP : kNoTarget;
     if (k.unit == core::unit::Sampler) {   // its own page's PITCH, FINE and LEVEL, and its FILTER's CUTOFF
         constexpr int kPitch = 4, kFine = 5, kLevel = 7;   // count-ok: ParamIds.h SMP.PITCH, SMP.FINE, SMP.LEVEL
         if (k.index == engines::kSamplerCutoff) return 0;

@@ -328,6 +328,8 @@
     X(OnlyAWave, "WAVES ONLY")                              \
     X(FadeNeedsNote, "FADE NEEDS EACH NOTE")                \
     X(GlideNeedsSmooth, "GLIDE NEEDS SMOOTH")               \
+    X(ModelNotFilter, "MODEL MUST BE FILTER")              \
+    X(MixHasNoHits, "MIX HAS NO HITS")                     \
     X(MoverAimed, "@")                                      \
     X(MoverCant, "NO MOD ON @")                             \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
