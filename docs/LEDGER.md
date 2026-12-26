@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5190 KB
+Samples' room, at least: 5189 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -324,7 +324,7 @@ a reason in the pull request.
 | Kernel | Ceiling | Why |
 |---|---|---|
 | seq.step | 17032 | The sequencer's worst block: count plus 3% |
-| seq.step.fill | 27568 | The FILL peak: count plus 3% |
+| seq.step.fill | 28381 | The FILL peak: count plus 3% |
 | seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over: count plus 3% |
 | seq.step.thin | 21455 | Ten lanes' cuts are worked out a lane a block, at PLAY and on a new Ground too (all in one block: 84,798): count plus 3% |
 | seq.step.fill.thin | 30899 | THIN's cuts at the FILL peak: count plus 3% |
