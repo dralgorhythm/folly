@@ -11,7 +11,6 @@
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/ListenLaw.h"
-#include "engines/Prism.h"
 #include "engines/Points.h"
 #include "engines/Registry.h"
 
@@ -112,12 +111,14 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
     if (!descKnob(p_.ps.page, arg, k)) { c.dis = true; c.why = Toast::NotUsedByEngine; return true; }
     const int v = descShown(k);
     c.label.add(k.def->name);
-    if (p_.sound().engine == core::unit::Prism && k.key < engines::prism::kParams) {   // a knob that waits for another is dim; a macro reads as what it does
-        int16_t eff[engines::prism::kParams];
-        shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, engines::prism::kParams);
-        c.idle = engines::prism::needs(eff, k.key) != nullptr;
-        c.label.clear();
-        c.label.add(engines::prism::nameNow(eff, k.key));
+    if (const engines::EngineDesc* d = engines::find(p_.sound().engine); d && k.key < d->nParams && (d->needs || d->nameNow)) {
+        int16_t eff[cap::kSoundParams];
+        shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, d->nParams);
+        c.idle = d->needs && d->needs(eff, k.key);   // a knob that waits for another is dim
+        if (d->nameNow) {   // a macro reads as what it does
+            c.label.clear();
+            c.label.add(d->nameNow(eff, k.key));
+        }
     }
     formatDisplay(c.value, *k.def, v);
     c.bar = travelOf(*k.def, descHi(*k.def), v);

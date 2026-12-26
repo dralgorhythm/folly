@@ -132,7 +132,7 @@ one takes a reason in the pull request.
 | SAMPLER filter | 169 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
-| SOUNDS turn | 121 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
+| SOUNDS turn | 122 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 64 | the jetty (#1923): the firefly goes along the deck, a tile or two a picture; at a change the boat that sounds, its lanterns, its bass lamp's glow and its boat's lit rail, from stern to bow (seven tiles more than 57, since the page was painted), the shelf's name and the bar counter do, once (mean 3.5; the Ground is as long as its eight chords) |

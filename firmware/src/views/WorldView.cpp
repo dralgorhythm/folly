@@ -73,7 +73,7 @@ void frame(const app::ViewSource& ui, void* st) {
     s.choosing = ui.worldChoosing();
     s.preset = s.v.desc && !s.choosing && !ui.worldTurning() ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
     if (s.v.desc) ui.easedWorld(s.v);
-    s.pets = {backdropOf(core::unit::Loom + gfx::kCast), ui.moves()};
+    s.pets = {backdropOf(gfx::kPetsSheet), ui.moves()};
     const uint8_t ear = ui.worldSetup(slot).hear;
     s.hears = ear < cap::kLanes ? app::kPartHex[ear] : 0;
     s.rest = ui.rest();

@@ -21,7 +21,7 @@ inline core::UnitId pictureNamed(std::string name) {
         {"sunfield", core::unit::SunField}, {"fountains", core::unit::Fountains}, {"lavender", core::unit::Lavender},
         {"television", core::unit::Television}, {"orchard", core::unit::Orchard}, {"sill", core::unit::Sill}, {"wharf", core::unit::Wharf},
         {"iceship", core::unit::IceShip}, {"house", core::unit::House}, {"lamproom", core::unit::LampRoom}, {"chapel", core::unit::Chapel}, {"foldcliff", core::unit::FoldCliff},
-        {"openwater", core::unit::OpenWater}, {"jetty", core::unit::Jetty},
+        {"openwater", core::unit::OpenWater}, {"jetty", core::unit::Jetty}, {"pets", core::unit::Pets},
     };
     static const std::string kEnd = "_cast";   // a scene's figures (gfx/Cast.h)
     const bool cast = name.size() > kEnd.size() && name.compare(name.size() - kEnd.size(), kEnd.size(), kEnd) == 0;

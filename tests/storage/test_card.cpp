@@ -1406,7 +1406,7 @@ static void testOldSong() {
 }
 
 static void testBackdrops() {
-    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile"), figures = backdropFile("loom_cast");
+    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile"), figures = backdropFile("pets_cast");
     CHECK(!ff.empty() && !sand.empty() && figures.size() > gfx::kBackdropHeader && figures.size() < ff.size());   // (stored without its blank rows)
     gfx::Backdrop want;
     CHECK(gfx::Backdrop::parse(ff.data(), ff.size(), want));

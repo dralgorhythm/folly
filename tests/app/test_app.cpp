@@ -630,6 +630,19 @@ static void testThinOnHome() {
     ok(heardFrom(h) == SRC_STEPS && on == 4 && !h.rests, "PRINT writes the " + std::to_string(on) + " hits that were heard and sets THIN off: " + r.toast());
 }
 
+// Steps that wait under a rhythm of no hits are not a Ground to write over
+static void testWaitingStepsKeepAGround() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Ground& g = r.pj->grounds[1];
+    ok(groundEmpty(*r.pj, g), "(an empty Ground)");
+    g.lanes[0].source = SRC_EUCLID; g.lanes[0].euK = 0; setStepOn(stepAt(g, 0, 3), true);
+    setStepOn(stepAt(r.pj->grounds[0], 0, 0), true);
+    ok(!groundEmpty(*r.pj, g), "waiting steps keep a Ground");
+    r.home(); r.shiftKey(Key::Right);
+    ok(r.tp.pat == 2 && stepOn(stepAt(g, 0, 3)), "a copy of this Ground goes into the one after it");
+}
+
 // W69: a Ground is as long as what is in it until BARS says otherwise
 static void testGroundFits() {
     Rig r;
@@ -8759,6 +8772,7 @@ int main() {
     testRowFace();
     testTableFace();
     testThinOnHome();
+    testWaitingStepsKeepAGround();
     testGroundFits();
     testGroundPace();
     testTempNewSound();
