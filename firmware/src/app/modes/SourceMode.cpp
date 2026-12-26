@@ -126,6 +126,7 @@ void SourceMode::landOn(int to) {
         }
         default: lanePlays(h, SRC_STEPS); break;
     }
+    if (h.combine > lastMeanwhile(h)) h.combine = COMB_WORLD;   // (ON HITS and IN GAPS ask the steps it has just left)
     fitHits(h);   // (a phrase may have been shorter than the rhythm before it)
 }
 

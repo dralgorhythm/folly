@@ -680,8 +680,17 @@ int main() {
         const WorldSetup& ear = gr.worlds[h.world];
         ok(ear.type == core::unit::Aftershock && ear.hear < cap::kLanes && ear.hear != lane, "a World silent without a lane to hear picks one that plays: " + std::to_string(ear.hear));
         ok(h.world == cap::kWorldSlots - 1, "and it is run last, after what it may hear");
-        // several lanes in one World, each its own part, and who may push whom out
         const int on = h.world;
+        {   // the only lane it can hear goes in and comes out again: it hears it as before
+            const int only = ear.hear;
+            uint8_t mutes[cap::kLanes];
+            for (int l = 0; l < cap::kLanes; ++l) { mutes[l] = pj.sounds[l].mute; pj.sounds[l].mute = l != only; }
+            const bool in = wm.give(only, on), deaf = ear.hear == kHearNone;
+            wm.give(only, -1);
+            ok(in && deaf && ear.hear == only, "a World that has gone deaf hears the lane again once it is out: " + std::to_string(ear.hear));
+            for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = mutes[l];
+        }
+        // several lanes in one World, each its own part, and who may push whom out
         const int other = lane == 5 ? 6 : 5;
         ok(wm.give(other, on) && gr.lanes[other].over && gr.lanes[other].channel != h.channel, "another lane goes in too, with a part of its own");
         ok(wm.give(ear.hear, on) && ear.hear != kHearNone && !(gr.lanes[ear.hear].over && gr.lanes[ear.hear].world == on), "the lane it hears goes in: it hears another");
