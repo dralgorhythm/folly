@@ -536,6 +536,7 @@ inline const ScreenStateList& screenStates() {
              const int stepMs = 15000 / bpmOf(*r.pj, 0);
              float rings = 0.0f;
              r.tp.playing = 1;
+             for (int l = 0; l < cap::kLanes; ++l) r.tp.seat[l] = seatOf(r.pj->grounds[0].lanes[l]);   // (no sequencer here: the lanes are in their Worlds)
              for (int f = 0; f * 33 < 30 * stepMs; ++f) {
                  const int step = f * 33 / stepMs, was = f ? (f - 1) * 33 / stepMs : -1;
                  if (step != was && step % cap::kStepsPerBeat == 0 && kHits[step / cap::kStepsPerBeat] > 0.0f) rings = kHits[step / cap::kStepsPerBeat];
