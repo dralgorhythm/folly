@@ -2363,10 +2363,10 @@ void Ui::stepWritten(const StepCore& st) {
 // A note key on STEP writes a note to hear. Where a world, a phrase, a leader or a rhythm makes the lane's hits, its steps would stay silent (or flip
 // the rhythm): the lane plays its steps from then on, and UNDO of the note puts it back.
 static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH); }
-void Ui::ownSteps(int l) {
+void Ui::ownSteps(Ground& g, int l) {
     {
         const AudioHold hold(engine_);
-        laneToSteps(pattern(), l);   // (a hit no hand wrote becomes a step on the resting position: the lens reads it so)
+        laneToSteps(g, l);   // (a hit no hand wrote becomes a step on the resting position: the lens reads it so)
     }
     say(Toast::LaneOnSteps, l + 1);
 }
@@ -2384,7 +2384,7 @@ void Ui::noteKey(int i) {
     }
     const int len = lane().len;
     if (len <= 0) return;
-    if (!writesOwn(lane())) ownSteps(ps.sel);
+    if (!writesOwn(lane())) ownSteps(pattern(), ps.sel);
     if (ps.held.on && ps.held.note) noteDone();   // (the next key before this one is up)
     int at = ps.cursor % len;
     if (ps.wrote.is(ps.sel, tp_.pat, at) && stepOn(step(ps.sel, at))) at = (at + ps.wrote.steps) % len;
@@ -2676,36 +2676,36 @@ void Ui::writeRecorded() {
         if (h.lane >= kLanes) continue;
         const uint32_t key = h.key < kLanes * 2 ? 1u << h.key : 0u;
         if (songOn() && !h.gate) { if (!takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); } continue; }   // (a MIDI key's, over the song: playLane says it for a lane key)
-        if (h.note == kLiveLost) { say(Toast::NoteNotKept); continue; }
+        if (!h.marks && h.note == kLiveLost) { say(Toast::NoteNotKept); continue; }
+        Ground& g = pj_.grounds[h.ground];   // (the one it was played over: the next may be on show by now, and its lanes count from another home)
         if (h.gate) {   // the key is up: the note it wrote is as long as it was held
             if (!(keysRec_ & key)) continue;
             keysRec_ &= ~key;
-            Ground& g = pj_.grounds[h.ground];
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
             StepCore& st = stepAt(g, h.lane, h.place % len);
-            if (!stepOn(st) || (h.note != kLiveBase && !stillHolds(st, {h.note, h.marks}))) continue;
+            if (!stepOn(st) || (h.marks && !stillHolds(st, {h.note, h.marks}))) continue;
             take();
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
         }
         keysRec_ &= ~key;
-        LaneHead& ln = pattern().lanes[h.lane];
+        LaneHead& ln = g.lanes[h.lane];
         if (ln.len == 0) { other = h.lane; continue; }
         if (!writesOwn(ln)) {
-            if (h.note == kLiveBase) { other = h.lane; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
+            if (!h.marks) { other = h.lane; continue; }   // (a tap on HOME picks lanes too: it doesn't take one off its world)
             take();
-            ownSteps(h.lane);
+            ownSteps(g, h.lane);
         }
         take();
         keysRec_ |= key;
-        StepCore& st = step(h.lane, h.place % ln.len);
-        if (!stepOn(st) || h.note != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
-        if (h.note != kLiveBase) {   // the note as it was heard, alone
+        StepCore& st = stepAt(g, h.lane, h.place % ln.len);
+        if (!stepOn(st) || h.marks) st.gate = ln.gate;   // (a new note: not the length of the one there before)
+        if (h.marks) {   // the note as it was heard, alone
             const int at = h.place % ln.len;
-            keepNote(pattern(), h.lane, at, {h.note, h.marks}, h.home);
-            for (int k = 0; k < kLockSteps; ++k) removeLock(pattern(), h.lane * cap::kMaxSteps + at, lockKeyOfStep((LockStep)k));
-        } else placeStep(pj_, pattern(), h.lane, h.place % ln.len);   // (a tap says when: a step never written rests on the lane's own note)
+            keepNote(g, h.lane, at, {h.note, h.marks}, h.home);
+            for (int k = 0; k < kLockSteps; ++k) removeLock(g, h.lane * cap::kMaxSteps + at, lockKeyOfStep((LockStep)k));
+        } else placeStep(pj_, g, h.lane, h.place % ln.len);   // (a tap says when: a step never written rests on the lane's own note)
         st.prob = lim::kProb.hi;   // and it plays every time, once: the step's own chance, Energy and roll were another note's
         st.energy = packEnergy(0, EN_PEAK, 1);
         st.cond = COND_ALWAYS;

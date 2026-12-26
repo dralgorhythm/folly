@@ -397,6 +397,31 @@ void testEarly() {
     }
 }
 
+// A key heard as one Ground ends, and written when the next is on show: it goes where it was played, counted from that lane's home
+void testTurn() {
+    for (Follow f : {Follow::Free, Follow::InKey, Follow::Key, Follow::Chord}) for (int late : {1, 20, 60}) {
+        Player r(f);
+        Project& pj = *r.pj;
+        pj.bpm = 120;
+        pj.grounds[1] = pj.grounds[0];
+        for (int g = 0; g < 2; ++g) pj.grounds[g].bars = 1;
+        pj.key = 0;   // Ground 2's note was written in C, and the song is in A now
+        setStepNotch(pj, pj.grounds[1], kLane, 5, 2); setStepOn(stepAt(pj.grounds[1], kLane, 5), true);
+        pj.key = kA;
+        r.keys(); r.key(Key::Rec); r.key(Key::Play); r.go(300);
+        static_cast<Panel*>(r.ui.get())->selectPattern(1);
+        for (int ms = 0; ms < 4000 && r.tp.gstep < 14; ++ms) r.go(1);
+        r.go(135); r.ear.clear();
+        r.ui->layerDown(2);
+        for (int t = 0; t < late; ++t) { r.seq->process(48, r.sv.now); r.ear.now += 48; ++r.sv.now; }   // (the main loop is busy)
+        r.go(30); r.ui->layerUp(2); r.go(200);
+        int at = -1, others = 0;
+        for (int g = 0; g < 2; ++g) for (int i = 0; i < 16; ++i) if (stepOn(stepAt(pj.grounds[g], kLane, i)) && !(g == 1 && i == 5)) { if (g) ++others; else at = i; }
+        ok(at >= 0 && !others && !r.ear.notes.empty() && stepSounds(pj, pj.grounds[0], kLane, at, stepAt(pj.grounds[0], kLane, at), nullptr) == r.ear.notes[0].pitch,
+           "a key at a Ground's end is kept as it was heard, in that Ground: PITCH " + std::to_string((int)f) + ", " + std::to_string(late) + " ms late, step " + std::to_string(at));
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -406,6 +431,7 @@ int main() {
     testLit();
     testHands();
     testEarly();
+    testTurn();
     printf("play_keys: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
