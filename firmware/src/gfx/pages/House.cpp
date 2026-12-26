@@ -575,7 +575,7 @@ struct House {
                 t.clear();
                 t.add(w ? w->name : "A WORLD").add(kMeanwhile[own.combine < kCombines ? own.combine : 0]);
                 upper(t);
-                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, y * kPx + 8, t.c_str(), kSoft, Align::Center);
+                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, y * kPx + 5, t.c_str(), kSoft, Align::Center);   // (clear of a high note's word)
             } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
                 for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
                 if (!any)
