@@ -980,7 +980,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         else nn = chordNotes((smp ? 0 : lane.root) + notch, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
     }
     const bool fits = !(marks & lens::kKept);            // (a kept note is moved by no lens)
-    const bool scale = lens == Follow::InKey && fits;    // IN KEY: each note to the nearest of the project scale (never a sampler lane's: lensOf)
+    const bool scale = lens == Follow::InKey && fits && pj_.scale;    // IN KEY: each note to the nearest of the project scale (never a sampler lane's: lensOf; SCALE OFF has every note)
     const bool toChord = lens == Follow::ToChord && fits;
     const float vel01 = (float)(st.vel * laneLevel(li) / 127.0);
     const int hitVel = clampi((int)(vel01 * 127.0f + 0.5f), 1, 127);
