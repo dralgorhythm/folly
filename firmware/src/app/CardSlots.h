@@ -14,7 +14,7 @@ class CardSlots {
 public:
     explicit CardSlots(CardStore& card) : card_(card) {}
 
-    // One slot, after a change to it: thirty slots are not read again for that.
+    // One slot, after a change to it: thirty slots are not read again for that. A card that does not answer: as has().
     void refresh(int i) {
         look(i);
         lookForLeft(i);
