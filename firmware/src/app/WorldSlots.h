@@ -113,7 +113,7 @@ class WorldSlots {
     static uint8_t sideTag(int s, int par, bool home) { return (uint8_t)(1 + s * 4 + par * 2 + (home ? 1 : 0)); }
 
     void startSlot(Run& r, int s, int gi, core::Tick at);
-    void latch(Run& r, const WorldSetup& ws, const uint8_t* knobs, uint8_t mischief);
+    void latch(Run& r, const uint8_t* knobs, uint8_t mischief);
     bool other(const Run& r, const WorldSetup& ws) const { return ws.type != r.type || ws.seed != r.seed; }   // the setup asks for another start
     void setLeads(int gi);
     void nextStep();

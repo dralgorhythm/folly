@@ -373,6 +373,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     gfx::MomentClock moments_;   // UiFrameState::moments
     uint8_t deals_ = 0;          // Rounds that came in on their bar line
     bool dealWaits_ = false;     // one waits for it
+    bool frozen_ = false;        // TEMP is held, or let go and on its way home (gfx/Moments.h, the frost)
     void momentsTick(uint32_t now);
     uint32_t turnAt_ = 0;
     QuickTurn quick_;

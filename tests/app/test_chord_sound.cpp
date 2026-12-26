@@ -199,14 +199,9 @@ void testKept(Rig& r) {
     ok(r.play(min) != r.play(kSingle), "a sound that is one note plays the whole chord");
     r.lane(fm::kFifth, 4, Follow::InKey, 0, 0);
     ok(r.play(min) != r.play(kSingle), "and one that is a fifth: a chord step stays a chord");
-    r.lane(fm::kOff, 4, Follow::InKey, 0, 0);
-    r.pj->sounds[0].params[fm::CHORD] = fm::kMin7;
-    r.pj->sounds[0].stacks = 1;
-    ok(r.play(min) != r.play(kSingle), "a song from before the rule keeps every note");
+    r.lane(fm::kMin7, 4, Follow::InKey, 0, 0);
     r.pj->grounds[0].lanes[0].arp.mode = 1;
-    const std::vector<float> was = r.play(min);
-    r.pj->sounds[0].stacks = 0;
-    ok(r.play(min) == was, "an arpeggio still walks the chord");
+    ok(r.play(min) != r.play(kSingle), "an arpeggio still walks the chord");
 }
 
 void testWhich(Rig& r) {
@@ -229,16 +224,25 @@ void testWhich(Rig& r) {
 // A MIN9 step on a KEY lane: on the V of a minor key the scale's ninth rubs the root, so the eleventh is played (Theory.h easeNinth).
 void testNinth(Rig& r) {
     const Step ninth{typeOf("MIN9"), 0, 0, 0};
-    const auto both = [&](int degree) {
-        r.lane(fm::kOff, 8, Follow::Key, 0, kScaleMinor);
-        const std::vector<float> now = r.play(ninth, degree);
-        r.pj->grounds[0].flatNinths = 1;
-        return std::pair{now, r.play(ninth, degree)};
+    struct Heard : NoteSink {
+        std::vector<int> pitch;
+        int32_t noteOn(const NoteStart& s, int) override { pitch.push_back(s.pitch); return 0; }
+        void noteOff(int, int32_t, int) override {}
     };
-    const auto [five, wasFive] = both(4);
-    const auto [one, wasOne] = both(0);
-    ok(sounds(five) && five != wasFive, "the V of a minor key plays another note than its flat ninth");
-    ok(sounds(one) && one == wasOne, "the I, whose ninth is clean, plays as it did");
+    const auto top = [&](int degree) {   // over the chord's lowest note
+        r.lane(fm::kOff, 8, Follow::Key, 0, kScaleMinor);
+        r.play(ninth, degree);
+        Heard sink;
+        Transport tp;
+        const std::unique_ptr<Sequencer> seq(new Sequencer(*r.pj, tp, sink));
+        tp.playing = 1;
+        tp.playGen = 1;
+        for (int b = 0; b < 20; ++b) seq->process(256, (uint32_t)b * 6);
+        const auto [lo, hi] = std::minmax_element(sink.pitch.begin(), sink.pitch.end());
+        return sink.pitch.size() == 5 ? *hi - *lo : 0;   // count-ok: a ninth's notes
+    };
+    ok(top(4) == 17, "the V of a minor key plays the eleventh, not its flat ninth: " + std::to_string(top(4)));
+    ok(top(0) == 14, "the I, whose ninth is clean, plays it: " + std::to_string(top(0)));
 }
 
 // STRING, MODAL, METAL and DRUM are one object a lane: a chord's notes would end one another there at any VOICES
@@ -254,33 +258,6 @@ void testOneObject(Rig& r) {
         ok(sounds(root) && (r.play({typeOf("MIN"), 0, 0, 0}) == root) == one, std::string(engines::find(unit)->name) + (one ? " plays a chord step's root" : " plays the whole chord"));
     }
     ok(objects == 4, "four engines are one object a lane");
-}
-
-void testFile(Rig& r) {
-    r.lane(fm::kMin7, 4, Follow::InKey, 0, 0);
-    std::unique_ptr<Project> back(new Project), scratch(new Project);
-    for (int stacks : {0, 1}) {
-        r.pj->sounds[0].stacks = (uint8_t)stacks;
-        MemSink f;
-        MemSource src(f.bytes);
-        ok(writeProject(*r.pj, f, &r.lib) && readProject(src, *scratch, *back, &r.lib) && back->sounds[0].stacks == stacks, "saved and loaded: " + std::to_string(stacks));
-    }
-    std::unique_ptr<Kit> kit(new Kit), kb(new Kit);
-    kitOf(*r.pj, "STACKS", *kit);
-    MemSink f;
-    MemSource src(f.bytes);
-    ok(kit->sounds[0].stacks == 1 && writeKit(*kit, f, &r.lib) && readKit(src, *scratch, *kb, &r.lib) && kb->sounds[0].stacks == 0, "a kit from a file brings the rule");
-    for (const char* name : {"k8", "dec22"}) {
-        FILE* o = fopen((std::string(DBOY_STORAGE_FIXTURES "/") + name + "_song.nmpj").c_str(), "rb");
-        struct Src : ByteSource { FILE* f; bool read(void* d, size_t n) override { return fread(d, 1, n, f) == n; } } os;
-        os.f = o;
-        bool all = o && readProject(os, *scratch, *back, &r.lib);
-        for (int l = 0; l < kLanes; ++l) all = all && back->sounds[l].stacks == 1;
-        if (o) fclose(o);
-        ok(all, std::string(name) + "'s song keeps its chords as they were");
-    }
-    v10::setEngine(*back, 0, core::unit::Fm, engines::paramsOf);
-    ok(back->sounds[0].stacks == 0, "a sound chosen since then does not");
 }
 
 // NoteStart::toRoot is a distance inside one voiced chord. Every chord type's width in every inversion, close and open; twice it leaves room for a scale and a STACK
@@ -307,7 +284,6 @@ int main() {
     testWhich(r);
     testNinth(r);
     testOneObject(r);
-    testFile(r);
     testWidest();
     printf("chord sound: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

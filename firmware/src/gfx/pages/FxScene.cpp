@@ -132,7 +132,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
     }
     if (beam > 8) cv.fill(kLampX - 2 * kPx, kLampY - 2 * kPx, 4 * kPx, 4 * kPx, kWhite, beam * 3 / 2);   // the lamp itself
     // the keeper, on the end of a landing. An old man takes his time: at one hit in many (every third slow act, Moves::slow) the lantern goes up, is held, and comes down; with nothing played it hangs low
-    constexpr int kStandX = 14 * kPx, kStandY = 99 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
+    constexpr int kStandX = 14 * kPx, kStandY = 95 * kPx, kHolds = sizeof kHeld / sizeof *kHeld;
     constexpr float kRaised = 1000.0f, kLowers = 1500.0f;   // ms
     const float act = f.moves.slow.n % 3 == 1 ? (float)f.moves.slow.ms : (float)Moves::kSlowMs;
     const float way = act < kRaised ? act / kRaised : act < kLowers ? 1.0f : fmaxf(1.0f - (act - kLowers) / ((float)Moves::kSlowMs - kLowers), 0.0f), held = way * way * (3.0f - 2.0f * way);
@@ -333,7 +333,7 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
         const int y = kDry + 12 - nearest(age * (0.07f + 0.02f * (float)(i % 3))) + i * 5, r = 4 + i % 3 * 2;
         if (y > kSurface + 6) cv.stroke(kTurtleX - 6 - i * 13 + (i * 7 % 5) * 3, y, 2 * r, 2 * r, 2, 0xe0f4ec, false, 200, r);
     }
-    cv.figure(650, kSurface + 9 - kBoatFig.h * kPx + nearest(4.0f * turn.spring()), kBoatFig.w, kBoatFig.h, cast, kBoatFig.x, kBoatFig.y, acc, kWhite);
+    cv.figure(686, kSurface + 9 - kBoatFig.h * kPx + nearest(4.0f * turn.spring()), kBoatFig.w, kBoatFig.h, cast, kBoatFig.x, kBoatFig.y, acc, kWhite);
 }
 
 }  // namespace

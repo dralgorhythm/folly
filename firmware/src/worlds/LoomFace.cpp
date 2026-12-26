@@ -198,7 +198,7 @@ void company(gfx::Canvas& c, const gfx::Pets& p, bool rolling) {
 }
 
 void yarnBall(gfx::Canvas& c, int roll) {   // a thread error: a yarn ball rolls off the basket, trailing its thread
-    const int x = A::snap(696 - roll * 3), y = 447;
+    const int x = A::snap(696 - roll * 3), y = 423;
     A::dots(c, x, y - 6, 777, 410, 6, kYarn);
     c.fill(x - 9, y + 12, 33, 6, kDeep, 90);
     A::disc(c, x, y, 15, kYarnDk);

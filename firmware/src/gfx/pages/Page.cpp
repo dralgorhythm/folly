@@ -184,20 +184,6 @@ static void drawDeal(Canvas& cv, uint32_t ms) {
     }
 }
 
-// Frost: spikes of ice in from both sides, each its own length
-static void drawFrost(Canvas& cv, float frost) {
-    if (frost <= 0.0f) return;
-    static constexpr uint8_t kLong[] = {54, 30, 75, 42, 24, 63, 36, 84, 27, 48, 69, 33, 57, 21, 45, 78};
-    constexpr int kTall = 24, kStep = 3, kRows = kHeight / kTall + 1;
-    for (int i = 0; i < 2 * kRows; ++i) {
-        const int most = kLong[(i * 7 + i / kRows) % (int)sizeof kLong], len = jr(frost * (float)most), y = i % kRows * kTall;
-        for (int k = 0; 2 * k * kStep < kTall; ++k) {   // a wedge, thinner a step at a time towards its tip
-            const int from = len * k * 2 * kStep / kTall, to = len * (k + 1) * 2 * kStep / kTall;
-            if (to > from) cv.fill(i < kRows ? from : kWidth - to, y + k * kStep, to - from, kTall - 2 * k * kStep, kFrost, 190 - 28 * k);
-        }
-    }
-}
-
 // A light or a shade as wide as the page is sent as whole rows of the screen's tiles, so each stays as it is while the edge goes on: a picture sends the few rows
 // that changed, not all of them.
 void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
@@ -211,7 +197,6 @@ void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
             if (a > 0) cv.fill(0, r * kRow, kWidth, kRow, kDark, a);
         }
     }
-    drawFrost(cv, scene ? m.frost : m.frost / 6.0f);   // (HOME: in the margins only)
     constexpr int kEach = 18, kTail = kEach * kBands;
     int foot = kHeight, head = kHeight;
     if (m.drop < Moments::kSweepMs) {

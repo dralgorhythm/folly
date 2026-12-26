@@ -65,10 +65,9 @@ constexpr uint16_t kSlipMax = 4, kSlideMax = 16;
 constexpr int kGrainBase = 22, kGrainStep = 6, kGrainTallest = 6;
 constexpr int kPeakBase = 72, kWaveFloor = 20;
 // MISCHIEF: each grain has this chance (of 65536) of being thrown, 37% half way up and 49% at the top: it lands on any live cell, and harder
-// than one let go. Shy (WorldIn): an even 0 to 25%, and no harder.
-constexpr uint32_t kShyScale = 129;
+// than one let go.
 constexpr int kThrownVel = 36;
-uint32_t throwQ16(const WorldIn& in) { return in.shyMischief ? in.mischief * kShyScale : in.mischief * (254u - in.mischief) * 2; }
+uint32_t throwQ16(const WorldIn& in) { return in.mischief * (254u - in.mischief) * 2; }
 // TENSION: grains on the pile rescaled around the critical mean (about 2.1 a cell); raw, the pile hovers within
 // a few percent of one level and would read flat. Zero at kTensionLo grains a cell, full kTensionSpan above.
 constexpr int kTensionLoQ4 = 30, kTensionSpanQ4 = 16;   // per cell, Q4: 1.875 .. 2.875
@@ -292,7 +291,7 @@ void pour(State& s, const WorldIn& in, WorldOut& out, bool dammed) {
     s.lastDrop = at;
     s.dropAge = 0;
     const int h = v < kGrainTallest ? v : kGrainTallest;
-    emit(out, kGrain, kGrainBase + kGrainStep * h + (thrown && !in.shyMischief ? kThrownVel : 0), (uint8_t)(n > 1 ? col * 127 / (n - 1) : 64), 0);
+    emit(out, kGrain, kGrainBase + kGrainStep * h + (thrown ? kThrownVel : 0), (uint8_t)(n > 1 ? col * 127 / (n - 1) : 64), 0);
 }
 
 // The hopper looks ahead: the pour's draws are its steps', so the next grain's site is known before it falls. The face moves the hopper there and

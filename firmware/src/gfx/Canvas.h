@@ -110,6 +110,11 @@ class Canvas {
     bool overflowed() const { return overflow_; }
     int cuts() const { return cuts_; }   // texts cut with an ellipsis since begin(): the screen tests hold a ceiling on them (a label that doesn't fit)
     size_t used() const { return len_; }
+    template <class Fn>
+    void eachText(size_t to, Fn&& fn) const {   // the box of each text recorded so far, in the first `to` bytes
+        for (size_t at = 0; at < to; at += reinterpret_cast<const Cmd*>(arena_ + at)->size)
+            if (const Cmd& c = *reinterpret_cast<const Cmd*>(arena_ + at); c.op == Op::Text) fn(c.x, c.y, c.w, c.h);
+    }
 
    private:
     friend struct TextFit;   // tests/app/TextFit.h reads the list: which texts collide, are covered or leave their box
