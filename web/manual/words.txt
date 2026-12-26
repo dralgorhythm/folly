@@ -38,6 +38,9 @@ RATE: The lane's steps, or its phrase, at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
 LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.
+PITCH: What the lane's notes follow: nothing, the key, or the chord of the moment.
+BASE: Where the lane sits: so many steps of the scale, or tones of the chord, over its ROOT.
+ROOT: The lane's own note.
 STRAY: How often a note lands one step away from where the key or chord would put it.
 RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
 REACH: How much wider RANGE gets while Energy is up.
