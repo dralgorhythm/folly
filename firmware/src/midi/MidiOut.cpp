@@ -11,9 +11,8 @@ OutStats outStats;
 static OutRing<1024> ring(kNoteOffReserve);
 
 
-// USART6's interrupt, on while there is something to send: the next byte, or, with the ring
-// empty, the interrupt off. The audio interrupt preempts this one and may queue a message between the check and the clear, so the
-// ring is looked at again after the clear.
+// On while there is something to send: the next byte, or, with the ring empty, the interrupt off. The audio interrupt preempts this one
+// and may queue a message between the check and the clear, so the ring is looked at again after the clear.
 extern "C" void USART6_IRQHandler() {
     if (!(USART6->ISR & USART_ISR_TXE_TXFNF) || !(USART6->CR1 & USART_CR1_TXEIE_TXFNFIE)) return;
     uint8_t b;
