@@ -395,7 +395,7 @@ static void testSourceClick() {
     for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) { r.ui->turn(0, 1); r.block(); }   // a hand on the knob up to the line
     ok(r.tp.song.landed != landed && r.tp.pat == 2, "(the song has landed, on the same Ground)");
     for (int b = 0; b < 400; ++b) r.block();
-    ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "the click made before the line is not the new song's: lane 3's source " + std::to_string(r.pj->grounds[2].lanes[2].source));
+    ok(!strcmp(r.pj->name, "NEW ONE") && r.isNew(), "the click made before the line is not the new song's: lane 3's source " + std::to_string(r.pj->grounds[2].lanes[2].under));
 }
 
 static void testNoRow() {

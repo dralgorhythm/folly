@@ -43,7 +43,7 @@ class SourceMode final : public ModeController {
     static int sourcePlace(const LaneHead& h);
     static const char* sourceName(int place);
     // FILL accents and rolls the hits a lane reads from steps or a phrase: a world's own answer Energy by rank, a follower's are its leader's
-    static bool hasFill(const LaneHead& h) { return h.source != SRC_FOLLOW; }
+    static bool hasFill(const LaneHead& h) { return h.under != SRC_FOLLOW; }
     // The phrase `dir` steps from the lane's on the shelf (PhraseShelf: the bank, then the project's own; -1, +1, round the end; 0: the lane's own), of `kind` (Role; NONE:
     // any): its place on the shelf, or -1. The screen's neighbours are the same walk.
     int bankNeighbour(int dir, uint8_t kind) const;

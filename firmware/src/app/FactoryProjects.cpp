@@ -118,7 +118,7 @@ void rhythm(const Project& pj, Ground& g, int lane, const char* hits, const int8
 }
 void euclid(Ground& g, int lane, int len, int hits, int rotate) {
     LaneHead& h = g.lanes[lane];
-    h.source = SRC_EUCLID;
+    h.under = SRC_EUCLID;
     h.len = (uint8_t)len;
     h.euK = (uint8_t)hits;
     h.euR = (uint8_t)rotate;
@@ -192,13 +192,13 @@ void defaultGrounds(Project& pj, bool hits) {
             h.root = s.root;
             gate(g, i, s.gate);
             euclid(g, i, s.len, seeded ? s.hits : 0, s.rot);
-            if (!seeded) h.source = SRC_STEPS;
+            if (!seeded) h.under = SRC_STEPS;
         }
         for (int j = 0; j < kDrumLanes; ++j) {
             drumLane(g, 7 + j);
             g.lanes[7 + j].root = kSeeds[t < 4 ? t : 0][7 + j].root;
             euclid(g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
-            if (!seeded) g.lanes[7 + j].source = SRC_STEPS;
+            if (!seeded) g.lanes[7 + j].under = SRC_STEPS;
         }
     }
 }

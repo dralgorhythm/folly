@@ -221,10 +221,10 @@ static void testOlderIsRefused() {
         return o;
     };
     LaneHead& h = a.grounds[0].lanes[1];
-    h.source = SRC_STEPS;
+    h.under = SRC_STEPS;
     setStepOn(stepAt(a.grounds[0], 1, 3), true);
     ok(load(unmarked(), b), "a song from before the mark loads");
-    h.source = SRC_EUCLID; h.euK = 5;
+    h.under = SRC_EUCLID; h.euK = 5;
     const bool now = load(save(a), b) && b.grounds[0].lanes[1].euK == 5 && stepOn(stepAt(b.grounds[0], 1, 3));
     ok(now && !load(unmarked(), b), "one with a lit step under a rhythm loads as saved today, and is refused from before");
     setStepOn(stepAt(a.grounds[0], 1, 3), false);
@@ -440,7 +440,7 @@ static void testPhrases() {
     a.phrases[3].steps[0].vel = 0; a.phrases[3].steps[1].prob = 250;
     a.phrases[5] = bass;   // a second copy of id 300
     a.phrases[6].len = 9;  // an empty slot with junk
-    a.grounds[0].lanes[0].rotate = 200; a.grounds[0].lanes[0].rates = 0xff; a.grounds[0].lanes[0].source = 77;
+    a.grounds[0].lanes[0].rotate = 200; a.grounds[0].lanes[0].rates = 0xff; a.grounds[0].lanes[0].under = 77;
     sanitize(a, registryParams);
     const app::Phrase& p3 = a.phrases[3];
     ok(p3.len == cap::kPhraseSteps && p3.kind == (uint8_t)app::Role::None && p3.name[kPhraseName - 1] == 0 && p3.steps[0].vel >= 1 && p3.steps[1].prob <= 100,

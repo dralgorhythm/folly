@@ -124,7 +124,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             c.label.add("LENGTH");
             c.value.num(ln.len);
             c.bar = ln.len / (float)kLenMax;
-            c.dis = ln.source == SRC_FOLLOW;   // (it plays none of its own steps, so nothing loops)
+            c.dis = ln.under == SRC_FOLLOW;   // (it plays none of its own steps, so nothing loops)
             if (c.dis) c.why = Toast::OwnStepsOnly;
             break;
         case B::Hits:
@@ -555,7 +555,7 @@ void Ui::apply(const Bind& bd, int d) {
             break;
         case B::Hits: {
             const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
-            const bool written = ln.source == SRC_STEPS;
+            const bool written = ln.under == SRC_STEPS;
             spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
             if (const int n = written ? hitsSometimes(pattern(), ps.sel) : 0) say(Toast::HitsSometimes, n);
         }
@@ -1724,7 +1724,7 @@ void Ui::clearKey() {
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.source <= SRC_EUCLID && !ln.over);   // (what is heard is the lane's own: it goes at once)
+    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.under <= SRC_EUCLID && !ln.over);   // (what is heard is the lane's own: it goes at once)
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
@@ -2376,7 +2376,7 @@ bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sam
 }
 
 // What makes a lane's hits, where its own steps don't.
-static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS; }
+static bool writesOwn(const LaneHead& h) { return h.under == SRC_STEPS; }
 static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A RHYTHM"; }
 
 void Ui::stepWritten(const StepCore& st) {
@@ -2384,7 +2384,7 @@ void Ui::stepWritten(const StepCore& st) {
     if (stepOn(st) && playsOwnSteps(lane()) && thinCut(pattern(), ps.sel).rests(st, (int)(&st - pattern().steps) % kMaxSteps)) say(Toast::ThinRestsIt);
     if (!stepOn(st) || (ownsSteps(lane()) && playsOwnSteps(lane()))) return;
     if (ownsSteps(lane())) say(Toast::StepsUnder, ps.sel + 1);
-    else say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
+    else say(Toast::NotOnSteps, hitsFrom(lane().under), ps.sel + 1);
 }
 
 void Ui::ownSteps(Ground& g, int l) {
@@ -2429,7 +2429,7 @@ void Ui::keyWrites(int i, F&& spell) {
     if (!picked && ps.wrote.is(ps.sel, tp_.pat, at) && stepOn(step(ps.sel, at))) at = (at + ps.wrote.steps) % len;
     undo_.begin(clock_.nowMs());
     undo_.name("NOTE");
-    if (lane().source == SRC_EUCLID) ownSteps(pattern(), ps.sel);   // (what it dealt is steps now)
+    if (lane().under == SRC_EUCLID) ownSteps(pattern(), ps.sel);   // (what it dealt is steps now)
     StepCore& st = step(ps.sel, at);
     if (!stepOn(st)) { flipStep(pj_, pattern(), ps.sel, at); st.gate = lane().gate; }   // (not the length of a note taken off there before)
     spell(at);
@@ -2752,7 +2752,7 @@ void Ui::writeRecorded() {
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
     }
-    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].source), other + 1);
+    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].under), other + 1);
     if (any) dirty();
 }
 
@@ -2895,7 +2895,7 @@ void Ui::tapStep(int idx) {
     Str<40> lab;
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
-    const bool dealt = lane().source == SRC_EUCLID;
+    const bool dealt = lane().under == SRC_EUCLID;
     flip(idx);
     stepWritten(step(ps.sel, idx));
     if (dealt) say(Toast::LaneOnSteps, ps.sel + 1);   // (of the two it can say, the one that changed the pattern)
