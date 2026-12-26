@@ -193,6 +193,9 @@ set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|EngineLanes|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
 
+# The unpacking is 0.3 s of the start, in one loop: 0.4 KB for a third of its time.
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
+
 # Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
 # between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.
 option(DBOY_CODEC_SETTLE "Wait for the codec without stopping the main loop (staged: not yet verified on the board)" OFF)
