@@ -649,8 +649,16 @@ inline void Sequencer::seat(uint32_t g, int ps) {
     seatLine(g, in);
 }
 DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
-    const auto read = [&](Seats& to) {
-        for (int li = 0; li < kLanes; ++li) { to.on[li] = seatOf(ground().lanes[li]); to.channel[li] = ground().lanes[li].channel; }
+    const LaneHead* const lanes = ground().lanes;
+    const auto read = [&](Seats& to) {   // the lanes whose World is another than the one they play in now
+        uint32_t other = 0;
+        for (int li = 0; li < kLanes; ++li) {
+            const uint8_t on = seatOf(lanes[li]);
+            other |= (uint32_t)(on != seats_.on[li]) << li;
+            to.on[li] = on;
+            to.channel[li] = lanes[li].channel;
+        }
+        return (uint16_t)other;
     };
     if (in == 0 || tp_.pat != seatGround_) {
         if (tp_.pat == seatGround_ && turnAt_ == core::tickOf(g, 0)) seats_ = coming_;
@@ -661,9 +669,8 @@ DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
         turns_ = 0;
     }
     if (in != cap::kStepsPerBar - worlds_.settles()) return;
-    read(coming_);
+    turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
     turnAt_ = core::tickOf(g + (uint32_t)worlds_.settles(), 0);
-    for (int li = 0; li < kLanes; ++li) turns_ |= (uint16_t)((coming_.on[li] != seats_.on[li]) << li);
 }
 
 void Sequencer::step(uint32_t nowMs) {
