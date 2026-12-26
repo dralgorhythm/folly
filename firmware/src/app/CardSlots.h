@@ -23,7 +23,8 @@ public:
     void look(int i) {
         SlotInfo now = info_[i];
         const bool has = ask(i, now);
-        holds(i, has, now);
+        if (now.unread) dumb(i);
+        else holds(i, has, now);
     }
     // A number for what is in the slot: a song that came from there is not of that tape any more once this has moved without it (Beside::tape). One byte:
     // the journal keeps only the bytes a gesture changed.
@@ -47,6 +48,12 @@ public:
         info_[i] = SlotInfo();   // (no save: the next look is not another one's)
         memcpy(info_[i].name, song.name, sizeof(info_[i].name));
         info_[i].bpm = song.bpm;
+    }
+    // It did not come to it: the slot is empty as before, and the song is not of that tape, whatever a card that goes in later has there.
+    void missed(int i) {
+        ++other_[i];
+        has_[i] = false;
+        info_[i] = SlotInfo();
     }
     int named(const char* name) {   // the slot of that name, -1: none
         ensureRead();
@@ -98,7 +105,7 @@ public:
         if (toLook_ >> i & 1) {
             SlotInfo now = info_[i];
             const bool has = ask(i, now);
-            if (now.unread) { info_[i].unread = true; toLook_ &= ~(1u << i); }
+            if (now.unread) dumb(i);
             else holds(i, has, now);
         }
         return has_[i];
@@ -109,6 +116,7 @@ private:
         out.unread = false;
         return card_.slotInfo(i, out);
     }
+    void dumb(int i) { info_[i].unread = true; toLook_ &= ~(1u << i); }   // (the card does not answer: has())
     void holds(int i, bool has, const SlotInfo& now) {
         if (has && info_[i].save && now.save != info_[i].save) ++other_[i];
         has_[i] = has;
