@@ -83,6 +83,9 @@ list(FILTER _tight EXCLUDE REGEX "src/app/(CostBridge|FxParams|Harmony|WorldSlot
 list(APPEND _tight ${_faces})
 set_property(SOURCE ${_tight} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_TIGHT})
 
+# This file is the C library's strlen and the like: a loop in it must not become a call to itself.
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SmallLibc.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-builtin -fno-tree-loop-distribute-patterns)
+
 # itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when it changes.
 add_executable(dboy_cathode.elf ${APP_SRCS} ${DSP_FX_SRCS} ${PLAT_SRCS} ${HAL_SRCS} ${FATFS_SRCS} ${PLAT}/Startup/startup_stm32h723zgtx.s)
 
