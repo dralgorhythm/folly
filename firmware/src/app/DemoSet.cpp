@@ -121,8 +121,9 @@ void progression(Ground& g, const uint8_t (&degrees)[kDemoBars], int borrowSlot 
 
 // The tune, written: one four-bar line that the set tells four times. Ground 1 has only its answers (two notes over the borrowed D and the G), 1b
 // the whole line starting late in each bar, the break the line in full, long notes over F Lydian, and Ground 3 the same notes chopped to 16ths.
-// Semitones from A4, IN KEY (the lane's own notes, fitted to the scale as they play: the F sharp over the borrowed D sounds an F); the G at the end of the break
-// leads back to the E it starts on.
+// Semitones from A4, IN KEY: the lane's own notes, fitted to the scale as they play. Each sounds as it is written here, so the one note outside
+// A minor, the F sharp over the borrowed D, is kept (keepStep) and sounds an F sharp (before issue 1935 a step could not hold it, and it sounded an F
+// against the chord's F sharp). The G at the end of the break leads back to the E it starts on.
 struct TuneNote { uint8_t step; int8_t note; uint8_t gate; };   // gate: 32nds of a step, 127 about four steps
 void tune(const Project& pj, Ground& g, int which) {
     static constexpr TuneNote kLoose[] = {{18, 9, 127}, {24, 7, 127}, {50, 5, 127}, {56, 2, 127}};
@@ -140,6 +141,7 @@ void tune(const Project& pj, Ground& g, int which) {
     for (size_t i = 0; i < count / sizeof(TuneNote); ++i) {
         StepCore& st = stepAt(g, D_TUNE, n[i].step);
         setStepNotch(pj, g, D_TUNE, n[i].step, n[i].note);
+        if (scaleNote(h.root + n[i].note, pj.key, pj.scale) != h.root + n[i].note) keepStep(g, D_TUNE, n[i].step);   // (outside the key: IN KEY would move it)
         setStepOn(st, true);
         st.vel = i % 4 == 0 ? 112 : 96;
         st.gate = n[i].gate;
