@@ -185,8 +185,17 @@ DBOY_COLD void Sequencer::dropStarts() {
         if (sliceMode(li) == SLICE_SYNC) sink_.sliceCut(laneSound(li), li);
 }
 
+// KEYS: a lane a hand plays starts no note of its own that is due before `end`
+DBOY_COLD void Sequencer::restLanes(uint64_t end) {
+    for (int i = 0, n = q_.count(); i < n; ++i) {
+        Ev& e = q_.at(i);
+        if (e.start && !e.fx && e.rule != Live && e.at < end && tp_.rests >> e.note.lane & 1) e.side = kRests;
+    }
+}
+
 void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
     // everything due in this block, in time order (a start that is due now may queue an end that is also due now)
+    if (tp_.rests) restLanes(end);
     while (q_.count() > 0 && q_.top().at < end) {
         const uint8_t slot = q_.slotAt(0);
         Ev& e = q_[slot];   // (it stays on top until it is popped or enters again: no sink queues anything)
@@ -197,9 +206,8 @@ void Sequencer::deliver(uint64_t end, uint32_t nowMs) {
         } else if (e.fx == 2) {
             sink_.fxRelease(e.note.lane, e.token, off);
         } else if (e.start) {
-            if (e.rule != Live && tp_.rests >> e.note.lane & 1) { forget(e); q_.give(pop()); continue; }   // (a hand plays the lane: KEYS)
             if (e.side) {   // a shadowed world's hit (TEMP): it sounds only from its side of the landing, and is counted when it does
-                if (!worlds_.sidePlays(e.side, e.note.tick)) { forget(e); q_.give(pop()); continue; }
+                if (e.side == kRests || !worlds_.sidePlays(e.side, e.note.tick)) { forget(e); q_.give(pop()); continue; }
                 const int li = e.note.lane;
                 probe(ProbeKind::Hit, e.note.tick, li, kWorldOrigin, clampi((int)(e.note.vel01 * 127.0f + 0.5f), 1, 127));
                 if (ring_) ring_->keep(li, e.note.tick, e.note.pattern, e.notch, (int)(e.note.vel01 * 127.0f + 0.5f), pj_.grounds[e.note.pattern].lanes[li].gate, kNoStep);

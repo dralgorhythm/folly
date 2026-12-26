@@ -211,6 +211,7 @@ class Sequencer {
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
         uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none. kLights: its lane leans, so its light flips now
         uint8_t side;         // a shadowed world's hit (TEMP, app/Temp.h): sideTag(); 0 an ordinary event. Decided when it is due (sidePlays)
+        // (kRests: a hand plays its lane, so it is not to start)
         int8_t notch;         // a shadowed world's hit: what PRINT keeps when it sounds (tapHit's notch)
         bool start;
         NoteStart note;
@@ -446,6 +447,8 @@ class Sequencer {
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
+    static constexpr uint8_t kRests = 0xff;   // Ev::side
+    void restLanes(uint64_t end);
     void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)

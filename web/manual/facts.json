@@ -149,7 +149,7 @@
   {"key": 17, "how": "hold", "where": "anywhere", "does": "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step", "built": true},
   {"key": 18, "how": "hold", "where": "anywhere", "does": "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step", "built": true},
   {"key": 19, "how": "hold", "where": "anywhere", "does": "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step", "built": true},
-  {"key": 19, "how": "SHIFT +", "where": "anywhere", "does": "KEYS: on the pages of one lane (SOURCE, EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. Again, or L: the lane keys are the lanes", "built": true},
+  {"key": 19, "how": "SHIFT +", "where": "anywhere", "does": "KEYS: on the pages of one lane (SOURCE, EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. From any other page it opens SOURCE. Again, or L: the lane keys are the lanes", "built": true},
   {"key": 20, "how": "hold", "where": "anywhere", "does": "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step", "built": true},
   {"key": 20, "how": "press", "where": "STEP", "does": "from STEPS to NOTES, and back", "built": true},
   {"key": 20, "how": "SHIFT +", "where": "STEP", "does": "back to the music: the page goes with the song again", "built": true},

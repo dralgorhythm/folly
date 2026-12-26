@@ -127,7 +127,7 @@ The device's messages say what happened; this page says how. Every page key open
 | sine wave | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | tuning fork | press | anywhere | opens SOURCE (SOURCE, NOTES); again: the page before |
 | tuning fork | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| tuning fork | SHIFT + | anywhere | KEYS: on the pages of one lane (SOURCE, EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. Again, or L: the lane keys are the lanes |
+| tuning fork | SHIFT + | anywhere | KEYS: on the pages of one lane (SOURCE, EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. From any other page it opens SOURCE. Again, or L: the lane keys are the lanes |
 | ring between dots | press | anywhere | opens STEP (STEPS, NOTES); again: the page before |
 | ring between dots | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | ring between dots | press | STEP | from STEPS to NOTES, and back |
