@@ -976,7 +976,7 @@ small("e-next", 36, (p) => {
   p.line([[50, 21], [50, 41]], { w: 2 });
   p.line([[40, 31], [60, 31]], { w: 2 });
 });
-// a world, any world: rules in a frame, its four knobs above, the four every world has below, hits coming out
+// a world, any world: rules in a frame, the lane's four knobs above, its own four below, hits coming out
 D.blank = () => {
   reseed(37);
   const p = new Pen(350, 236);
@@ -990,7 +990,7 @@ D.blank = () => {
   }
   p.t(158, 108, "your rules", { a: "middle", z: 24 });
   p.t(158, 132, "tides? bees? a queue?", { a: "middle", z: 16 });
-  for (const [y, c] of [[40, "#d9a441"], [180, "#9fb8c4"]])
+  for (const [y, c] of [[40, "#9fb8c4"], [180, "#d9a441"]])
     for (let i = 0; i < 4; ++i) {
       const x = 92 + i * 44,
         t = -1.57 + J(1.6);
@@ -998,8 +998,8 @@ D.blank = () => {
       p.ring(x, y, 11, 11, { w: 1.6 });
       p.line([[x, y], [x + Math.cos(t) * 8, y + Math.sin(t) * 8]], { w: 1.9 });
     }
-  p.t(158, 18, "up to four knobs of its own", { a: "middle", z: 16 });
-  p.t(158, 214, "and four that every world has", { a: "middle", z: 16 });
+  p.t(158, 18, "the lane's four, in every world", { a: "middle", z: 16 });
+  p.t(158, 214, "up to four knobs of its own", { a: "middle", z: 16 });
   p.arrow([[8, 112], [32, 109], [60, 112]], { w: 1.7 });
   p.t(0, 98, "the clock", { z: 16 });
   p.arrow([[253, 110], [264, 109], [275, 110]], { w: 1.7 });
@@ -1011,7 +1011,7 @@ D.blank = () => {
     p.box(x, y, 11, 11, { w: 1.2, over: 1 });
   }
   p.t(311, 146, "hits", { a: "middle", z: 16 });
-  return p.svg("sk", "An empty frame for the next world: the clock goes in, your rules run, and hits come out. Above it are up to four knobs of its own, and below it the four that every world has.");
+  return p.svg("sk", "An empty frame for the next world: the clock goes in, your rules run, and hits come out. Above it are the lane's four knobs, the same in every world, and below it up to four of its own.");
 };
 // Down the page: nine more lanes join the one in the margin, the way back from a shared effect, and the water at the end
 D.join = () => {
