@@ -27,7 +27,7 @@ ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memo
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
-                     # or pass belongs in a file that stays in flash (app/UiMarks.cpp, app/Undo.cpp). Estimated: no card has timed it
+                     # or pass belongs in RAM_D1 (app/UiMarks.cpp, app/Undo.cpp: d1_code.ld) or stays in flash. Estimated: no card has timed it
 
 
 CALLED = [   # who calls the packed code that a table, an object's virtual functions or a callback leads to. A new one fails until it has a line here, so
@@ -93,6 +93,13 @@ def made_late(elf, at):
     """The constructors that memory::makeLate() runs after the unpacking (board/MadeLate.cpp): its list, between _slate and _elate."""
     start = at["_slate"] - at["_siitcm"]
     return {f & ~1 for f, in struct.iter_unpack("<I", content(elf)[start:at["_elate"] - at["_siitcm"]])}
+
+
+def objects_of(elf, functions):
+    """[(where, how large, name)] of the objects in RAM that these functions name."""
+    named_ = {a for f, a in named(elf) if f in functions}
+    rows = [l.split(None, 3) for l in subprocess.run(["arm-none-eabi-nm", "-SC", elf], capture_output=True, text=True, check=True).stdout.splitlines()]
+    return [(int(r[0], 16), int(r[1], 16), r[3]) for r in rows if len(r) == 4 and r[2] in "BbDd" and int(r[0], 16) in named_]
 
 
 def itcm_early(elf):
@@ -188,6 +195,8 @@ def reached(elf):
     held = tables(elf)
     fast = {a: n for n, a in at.items() if at["_stables"] <= a < at["_etables"] and n != "_stables"}
     found, seen = set(), set()
+    for start, size, name in objects_of(elf, late):   # (what runs before the unpacking would have its writes wiped by the constructor)
+        found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size}
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
