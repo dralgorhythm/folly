@@ -828,7 +828,7 @@ def self_test(deck, kits, fw):
         "an unknown window": lambda d, k: lane(d, "S09", 0).__setitem__("when", "?"),
         "a window on a rest": lambda d, k: lane(d, "S09", 0).__setitem__("when", ".-.."),
         "a window on a rest of a phrase": lambda d, k: brief(d, "S09")["lanes"].__setitem__(0, {"phrase": "FOUR FLOOR", "when": ".-.."}),
-        "a window on a world's own lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world") and "combine" not in l).__setitem__("when", "-"),
+        "a world's lane with no hits of its own": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("hits", ""),
         "more euclid hits than steps": lambda d, k: lane(d, "S09", 2).update(euclid=[20, 0], hits="") or lane(d, "S09", 2).pop("hits"),
         "hits beside euclid": lambda d, k: lane(d, "S09", 0).__setitem__("euclid", [3, 0]),
         "a lane that follows itself": lambda d, k: brief(d, "S09")["lanes"].__setitem__(2, {"follow": 3}),
