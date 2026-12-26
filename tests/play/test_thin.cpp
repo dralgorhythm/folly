@@ -211,6 +211,32 @@ void testChanceAndBreak() {
     CHECK(app::thinCut(*pj, g, kLane).of == 1 && places(play(*pj, 2), 16) == std::set<int>{4}, "at BREAK the phrase's one beat plays: of %d", app::thinCut(*pj, g, kLane).of);
 }
 
+// A step written while it plays: soon what sounds is what HOME counts again
+void testWrittenMeanwhile() {
+    const std::unique_ptr<app::Project> pj(new app::Project);
+    bare(*pj);
+    app::Ground& g = pj->grounds[0];
+    write(g, "x---x---x---x---");
+    g.lanes[kLane].rests = 50;
+    app::Transport tp;
+    Sink sink;
+    const std::unique_ptr<app::Sequencer> seq(new app::Sequencer(*pj, tp, sink));
+    seq->setSampleRate(kRate);
+    tp.playing = 1;
+    tp.playGen = tp.playGen + 1;
+    const auto bars = [&](int n) { for (uint64_t f = 0; f < (uint64_t)n * 16 * kRate * 60 / pj->bpm / 4; f += 32) seq->process(32, 0); };
+    bars(2);
+    const std::set<int> was = left(g);
+    for (const int i : {4, 12}) app::stepAt(g, kLane, i).vel = 24;
+    for (const int i : {0, 8}) app::stepAt(g, kLane, i).vel = 10;
+    bars(1);
+    sink.hits.clear();
+    bars(2);
+    std::vector<app::NoteStart> v;
+    for (const app::NoteStart& h : sink.hits) if (h.lane == kLane) v.push_back(h);
+    CHECK(left(g) != was && places(v, 16) == left(g), "what sounds is what is left of the new steps");
+}
+
 // Another World, or the same one on another Ground, is weighed against its own hits
 void testRingStartsAfresh() {
     app::ThinRing r;
@@ -285,6 +311,7 @@ int main() {
     testPhraseFromTheStart();
     testRingStartsAfresh();
     testChanceAndBreak();
+    testWrittenMeanwhile();
     testOneAClick();
     testWorldAndPhrase();
     testFollowerAndPrint();

@@ -496,7 +496,10 @@ void seqFillChordPrepare() {
     for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
 }
 // THIN on ten lanes of 64 steps, half of what they play
-void thinAll() {
+void thinAll(bool fill) {
+    seqTransport.pat = 0; seqTransport.nextPat = -1;   // (whatever the row before left)
+    seqTransport.fillLanded = app::FH_NONE;
+    if (fill) seqFillPrepare(); else seqPrepare();
     app::Ground& g = seqProject.grounds[0];
     g.bars = cap::kMaxSteps / cap::kStepsPerBar;
     for (int l = 0; l < cap::kLanes; ++l) {
@@ -1613,7 +1616,8 @@ const Kernel kKernels[] = {
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     // PLAY's block too (warm 0), and four bars of written steps: the dearest a cut can be. After the rows that share its transport
-    {"seq.step.thin", [] { seqPrepare(); thinAll(); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true, 0},
+    {"seq.step.thin", [] { thinAll(false); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true, 0},
+    {"seq.step.fill.thin", [] { thinAll(true); }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true, 0},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
