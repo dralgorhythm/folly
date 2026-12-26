@@ -178,12 +178,6 @@ void Undo::look(size_t budget) {
 void Undo::lookAt(size_t budget) {
     songKit();
     if (at_ != 0 && stamp() != seenAt_) at_ = 0;   // the interrupt wrote since the last part: from the start, all one gesture
-    if (at_ == 0 && own_ && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud and the slot are each song's own, though they be the same: one gets another as it leaves (saved, settled)
-        covered_ = tag_.opened;
-        j_.cover(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name), tag_);
-        j_.cover(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud), tag_);
-        j_.cover(kBeside, kAllBytes, tag_);
-    }
     if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
         if (landsBare_) tag_.kit = kNoKit;   // (as in land)
         landsBare_ = false;
@@ -201,6 +195,12 @@ void Undo::lookAt(size_t budget) {
         }
     }
     lookOn(budget);
+    if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud and the slot are each song's own, though they be the same: one gets another as it leaves (saved, settled)
+        covered_ = tag_.opened;
+        j_.cover(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
+        j_.cover(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
+        j_.cover(kBeside, kAllBytes);
+    }
     if (stamp() != seenAt_) {   // (or in the middle of this one)
         seen();
         at_ = 0;
