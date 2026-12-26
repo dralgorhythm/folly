@@ -271,6 +271,40 @@ static void printMidStep() {
     delete pj;
 }
 
+// UNDO marks every lane to be read again: a lane that plays a phrase has its own steps underneath, and none of them sounds.
+static void undoUnderPhrase() {
+    Project* pj = new Project;
+    makeNewProject(*pj);
+    Ground& g = pj->grounds[0];
+    g.bars = 1;
+    const int lane = 2, W = cap::kStepsPerBar;
+    for (int i = 0; i < W; ++i) { setStepOn(stepAt(g, lane, i), true); stepAt(g, lane, i).micro = -8; }
+    Phrase& p = pj->phrases[0];
+    p = Phrase();
+    p.id = 7; p.len = (uint8_t)W;
+    for (int i = 0; i < W; ++i) freshStep(p.steps[i], 64);
+    setStepOn(p.steps[0], true);
+    g.lanes[lane].phrase = p.id;
+    lanePlays(g.lanes[lane], SRC_PHRASE);
+    Transport tp;
+    AtSink sink;
+    Sequencer* seq = new Sequencer(*pj, tp, sink);
+    seq->setSampleRate(play::kRate);
+    Probes pr;
+    seq->setProbe(&Probes::on, &pr);
+    tp.playing = 1;
+    tp.playGen = tp.playGen + 1;
+    int seen = -1;
+    for (uint64_t b = 0; tp.gstep < 2 * W - 1; ++b, sink.clock += play::kBlock) {
+        if (tp.gstep != seen) { seen = tp.gstep; tp.reread = (1u << kLanes) - 1; }   // (as Ui does after an UNDO, on every step)
+        seq->process(play::kBlock, (uint32_t)b);
+    }
+    const int n = (int)pr.in(lane, 0, (2 * W - 1) * cap::kTicksPerStep).size();
+    ok(n == 2, "UNDO on every step: the phrase's one hit a bar and none of the steps underneath (" + std::to_string(n) + ")");
+    delete seq;
+    delete pj;
+}
+
 // ---- 3. the edges: locks, the pool, a Ground longer than a lane, undo and nothing to print
 static void edges() {
     {   // locks go with their steps, to every place the step printed; the pool's other lanes keep theirs
@@ -389,6 +423,7 @@ int main() {
     const bool five = feelFive();
     offsets();
     printMidStep();
+    undoUnderPhrase();
     edges();
     wholePass();
     printf("feel 5 %s\n", five ? "pass" : "fail");
