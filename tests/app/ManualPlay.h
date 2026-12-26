@@ -582,7 +582,7 @@ void readSource() {
     Reader r("source");
     r.press("PROJECTS"); r.press("OK");
     r.at("Every lane has a rhythm of its own");
-    r.press("SOURCE"); r.is(r.ui->mode() == Mode::Source, "its page");
+    r.press("SOURCE"); r.is(r.ui->mode() == Mode::Notes, "its page");
     for (const char* s : {"EUCLID", "FOLLOW LANE", "PHRASE"}) r.turnTo("SOURCE", s);
     r.at("A lane can go into a world as well");
     r.press("WORLD"); r.is(r.knob("LANE IN"), "the world's page"); r.press("SOURCE");

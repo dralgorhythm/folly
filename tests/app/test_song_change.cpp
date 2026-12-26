@@ -389,7 +389,7 @@ static void testSourceClick() {
     r.play(2); r.to(3);   // (the Ground the new song starts on: the knob's choice ends by itself where the Ground changes)
     r.ui->layerDown(2); r.ui->layerUp(2);
     r.ui->keyDown(Key::Osc2); r.ui->keyUp(Key::Osc2);
-    ok(r.ui->mode() == Mode::Source && !memcmp(&r.pj->grounds[2].lanes[2], &r.made->grounds[2].lanes[2], sizeof(LaneHead)), "(SOURCE, on a lane that is the same in both songs)");
+    ok(r.ui->mode() == Mode::Notes && !memcmp(&r.pj->grounds[2].lanes[2], &r.made->grounds[2].lanes[2], sizeof(LaneHead)), "(SOURCE, on a lane that is the same in both songs)");
     r.load(3);
     const auto landed = r.tp.song.landed;
     for (int b = 0; b < 2000000 && r.tp.song.landed == landed; ++b) { r.ui->turn(0, 1); r.block(); }   // a hand on the knob up to the line

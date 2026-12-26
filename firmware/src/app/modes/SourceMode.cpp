@@ -17,8 +17,8 @@
 namespace app {
 
 namespace {
-enum Place : uint8_t { P_STEPS, P_EUCLID, P_FOLLOW, P_PHRASE, kPlaces };
-const char* const kPlaceNames[kPlaces] = {"STEPS", "EUCLID", "FOLLOW LANE", "PHRASE"};
+enum Place : uint8_t { P_STEPS, P_EUCLID, P_PHRASE, P_FOLLOW, kPlaces };
+const char* const kPlaceNames[kPlaces] = {"YOUR STEPS", "EUCLID", "PHRASE", "FOLLOW LANE"};
 static_assert(kPlaces - 1 == 3, "SourceMode::kMostPlaces: a place of the picker for every source");   // count-ok: the header's constant, checked
 const char* const kRateNames[kPhraseRates] = {"NORMAL", "HALF", "DOUBLE"};
 const char* const kOnFillNames[] = {"OFF", "ACCENT", "ROLL", "BOTH"};
@@ -47,11 +47,6 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
 // The rate a lane's RATE knob turns: its phrase's, or its own steps'
 uint8_t rateOf(const LaneHead& h) { return h.source == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
 }  // namespace
-
-void SourceMode::setFace(int f) {
-    face_ = (uint8_t)(f == NOTES ? NOTES : SOURCE);
-    p_.dirty();
-}
 
 int SourceMode::sourcePlace(const LaneHead& h) {
     switch (h.source) {
@@ -158,7 +153,7 @@ void SourceMode::settle() {
         if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waits_ = 0;
         else waitStep_ = at;
     }
-    const bool here = p_.ps.mode == Mode::Source;
+    const bool here = p_.ps.mode == Mode::Step;
     if (pick_.on()) {
         const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat;
         if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // (a page key let go at once still gets what the knob was turned to)
@@ -211,17 +206,18 @@ void SourceMode::keepSteps() {
 
 void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     const LaneHead& h = p_.lane();
-    if (face_ == NOTES) {
-        setBind(b, 0, Pitch); setBind(b, 1, Base); setBind(b, 2, Range); setBind(b, 3, Stray);
-        setBind(b, 4, Reach); setBind(b, 5, OnFill); setBind(b, 6, B::Root); setBind(b, 7, B::Length);
+    if (p_.ps.mode == Mode::Notes) {
+        setBind(b, 0, Pitch); setBind(b, 1, B::Root, p_.isSamplerPart(p_.ps.sel)); setBind(b, 2, Base); setBind(b, 3, Stray);
+        setBind(b, 4, BD::ArpMode); setBind(b, 5, BD::ArpRate); setBind(b, 6, BD::ArpOct); setBind(b, 7, BD::ArpGate);
         return;
     }
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
     switch (h.source) {
-        case SRC_PHRASE: setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, Rotate); setBind(b, 4, Rate); break;
+        case SRC_PHRASE:   // (four knobs of its own and FILL: ROTATE is FILL's knob with nine dots held)
+            setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, p_.ps.shift ? Rotate : OnFill); setBind(b, 4, Rate); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
-        default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Rate); break;   // (STRAY: on NOTES)
+        default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Rate); break;
     }
     setBind(b, 6, Lilt);
     setBind(b, 7, Lean);
@@ -231,7 +227,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
     const LaneHead& h = p_.lane();
     switch (bd.id) {
         case Src:
-            c.label.add("SOURCE");
+            c.label.add("PATTERN");
         {   // the knob is ahead of the lane until the hand rests, and says so
             const int at = shown(h);
             c.value.add(sourceName(at));
@@ -304,20 +300,6 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.sgn(h.base);
             c.bar = (h.base - lim::kBase.lo) / (float)(lim::kBase.hi - lim::kBase.lo);
             return true;
-        case Range:
-            c.label.add("RANGE");
-            if (!h.over) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
-            c.value.num(h.range);
-            c.bar = h.range / (float)lim::kRange.hi;
-            return true;
-        case Reach:
-            c.label.add("REACH");
-            if (!h.over) { c.value.add("-"); c.dis = true; c.why = Toast::WorldLanesOnly; return true; }
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
-            c.value.ch('+').num(h.reach);
-            c.bar = h.reach / (float)lim::kReach.hi;
-            return true;
         case Stray:
             c.label.add("STRAY");
             if (Harmony::followOf(h, p_.sound().role) == Follow::Free) { c.value.add("-"); c.dis = true; c.why = Toast::NeedsPitchOnKey; return true; }
@@ -358,8 +340,6 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Target: value = h.follow; hi = kLanes - 1; return true;
         case Pitch: value = pitchStop(h.pitch); hi = kFollows - 1; return true;
         case Base: value = h.base; lo = lim::kBase.lo; hi = lim::kBase.hi; return true;
-        case Range: value = h.range; hi = lim::kRange.hi; return true;
-        case Reach: value = h.reach; hi = lim::kReach.hi; return true;
         case Stray: value = h.stray; hi = lim::kStray.hi; return true;
         case OnFill: value = h.energy; hi = kEnergyResponses - 1; return true;
         case Lilt: value = h.accent / kLiltStep; lo = lim::kAccent.lo / kLiltStep; hi = lim::kAccent.hi / kLiltStep; return true;
@@ -373,7 +353,7 @@ bool SourceMode::apply(const Bind& bd, int d) {
     if (bd.id != Src) rest();   // (KIND and PHRASE turn the phrase of the source the knob was left on)
     const bool chooses = visit(bd) != 0;
     const bool took = turned(bd, d);
-    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("SOURCE");   // (one UNDO takes the source back too: it says so)
+    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("PATTERN");   // (one UNDO takes the pattern back too: it says so)
     if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // (KIND, PHRASE: the choice's own writing)
     else pick_.end();   // another knob: the choice is made
     return took;
@@ -428,13 +408,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
         }
         case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;   // (the lens alone: no note is rewritten, so it turns back)
         case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
-        case Range: case Reach: case Stray: {
-            if (bd.id != Stray && !h.over) return true;
-            if (Harmony::followOf(h, p_.sound().role) == Follow::Free) return true;   // (a FREE lane's notes have no harmony to spread over or leave)
-            uint8_t& v = bd.id == Range ? h.range : bd.id == Reach ? h.reach : h.stray;
-            v = (uint8_t)clampi(v + d, 0, (bd.id == Range ? lim::kRange : bd.id == Reach ? lim::kReach : lim::kStray).hi);
-            return true;
-        }
+        case Stray: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.stray = (uint8_t)clampi(h.stray + d, 0, lim::kStray.hi); return true;   // (a FREE lane's notes have no harmony to leave)
         case Lean: {
             const int was = leanOf(p_.project(), h, p_.ps.sel), to = clampi(was + d, leanFloor(p_.project(), h, p_.ps.sel), lim::kLean.hi);
             h.lean = (int8_t)(was * to < 0 ? 0 : to);   // (a fast turn stops on the grid, the one place a hand looks for)

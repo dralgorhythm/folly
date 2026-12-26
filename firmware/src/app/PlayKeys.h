@@ -31,7 +31,6 @@ struct PlayKeys {
     Lit lit;
     bool sharp = false;                 // a note was played while nine dots is held: until it is let go, the other keys are themselves
     uint32_t plain = 0;                 // a bit a key that went down as itself, though nine dots was held
-    bool came = false;                  // the press that began it opened SOURCE
     uint16_t down = 0;                  // the keys that sound
     int8_t lane[kNotes] = {};           // ... and whose note each is
     uint32_t playedAt[cap::kLanes] = {};   // when a key of the lane was last down: its own steps wait (Transport::rests) until a bar after it

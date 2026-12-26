@@ -46,31 +46,31 @@ constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 const core::ParamDef& slideDef() { return engines::colour::kParamDefs[engines::colour::SLIDE]; }
 }  // namespace
 
-int StepMode::slidePos() const { return p_.ps.held.on ? stepPos(p_.ps.sel, p_.ps.held.idx) : p_.lockPos(); }
+int StepMode::slidePos() const { return stepPos(p_.ps.sel, p_.ps.cursor); }
 int StepMode::slideMs() const {
     const int pos = slidePos(), own = p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE];
-    return pos < 0 ? own : lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
+    return lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
 }
 
 void StepMode::bindings(Bind b[8]) const {
+    if (!stepKnobs()) { laneKnobs_.bindings(b); return; }
     const bool smp = p_.isSamplerPart(p_.ps.sel);
     const bool sliced = smp && p_.soundValue(p_.ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF;
-    if (sub_ == 1 && smp) {
-        // a drum lane's second view: the sample per step (a sample lock, SMP:0)
-        setBind(b, 0, B::Root, 1); setBind(b, 4, B::StepSample); setBind(b, 5, BD::Pitch); setBind(b, 6, BD::Velocity); setBind(b, 7, BD::Prob);
-        if (sliced) setBind(b, 1, StepSlice);
-    } else if (sub_ == 1) {
-        setBind(b, 0, BD::ArpMode); setBind(b, 1, BD::ArpRate); setBind(b, 2, BD::ArpOct); setBind(b, 3, BD::ArpGate);
-        setBind(b, 4, BD::Chord); setBind(b, 5, BD::Inversion); setBind(b, 6, BD::Voicing);
-        // the last knob is how the step's notes follow: a chord's one after another, or one note into the next
-        if (p_.stepEx(p_.ps.sel, p_.ps.cursor).chord && !p_.lane().arp.mode) setBind(b, 7, BD::Strum); else setBind(b, 7, StepSlide);
-    } else {
+    // the row under the screen is the same on both pages: the note, and how it is struck
+    setBind(b, 4, sub() && smp ? BD::Pitch : BD::Note); setBind(b, 5, BD::Velocity); setBind(b, 6, BD::Gate); setBind(b, 7, BD::Prob);
+    if (!sub()) {
         setBind(b, 0, StepNudge); setBind(b, 1, StepRatchet); setBind(b, 2, StepWindow); setBind(b, 3, StepPlays);
-        setBind(b, 4, BD::Note); setBind(b, 5, BD::Velocity); setBind(b, 6, BD::Gate); setBind(b, 7, BD::Prob);
+    } else if (smp) {   // the sample per step (a sample lock, SMP:0)
+        setBind(b, 0, B::StepSample);
+        if (sliced) setBind(b, 1, StepSlice);
+    } else {
+        setBind(b, 0, BD::Chord); setBind(b, 1, BD::Inversion); setBind(b, 2, BD::Voicing);
+        // how the step's notes follow: a chord's one after another, or one note into the next
+        if (p_.stepEx(p_.ps.sel, p_.ps.cursor).chord && !p_.lane().arp.mode) setBind(b, 3, BD::Strum); else setBind(b, 3, StepSlide);
     }
 }
 
-bool StepMode::describe(const Bind& bd, int, Cell& c) const {
+bool StepMode::describe(const Bind& bd, int i, Cell& c) const {
     const Project& pj = p_.project();
     const LaneHead& ln = p_.lane();
     const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
@@ -111,7 +111,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
         case StepSlide: {
             const int v = slideMs(), pos = slidePos();
             int first = 0;
-            const int n = pos < 0 ? 0 : findLocks(p_.pattern(), pos, &first);
+            const int n = findLocks(p_.pattern(), pos, &first);
             c.label.add("SLIDE");
             if (v) c.value.num(v).add(" ms"); else c.value.add("OFF");
             c.bar = travelOf(slideDef(), slideDef().hi, v);
@@ -122,7 +122,7 @@ bool StepMode::describe(const Bind& bd, int, Cell& c) const {
             if (c.dis) c.why = Toast::AlwaysStruck;
             return true;
         }
-        default: return false;
+        default: return laneKnobs_.describe(bd, i, c);
     }
 }
 
@@ -162,7 +162,6 @@ bool StepMode::apply(const Bind& bd, int d) {
         }
         case StepSlide: {
             const int v = turnedParam(slideDef(), slideDef().hi, slideMs(), d), at = slidePos();
-            if (at < 0) { p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE] = (int16_t)v; return true; }
             bool ok;
             {
                 const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
@@ -172,7 +171,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             p_.ps.markLockEdited();
             return true;
         }
-        default: return false;
+        default: return laneKnobs_.apply(bd, d);
     }
 }
 
@@ -189,7 +188,7 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
             value = lockValue(g, pos, (uint8_t)p_.lockKeyFor(PG_SLC, SLC_SLICE), 0); lo = 0; hi = m ? m->count : kSlices;
             return true;
         }
-        default: return false;
+        default: return laneKnobs_.place(bd, value, lo, hi);
     }
 }
 
@@ -201,14 +200,14 @@ bool StepMode::gap(const Bind& bd, float& g) const {
             g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;   // stops at 1/(s-1), as the same browser knob elsewhere (Ui B::Root, SoundMode B::Param/Sample)
             return true;
         }
-        default: return false;
+        default: return laneKnobs_.gap(bd, g);
     }
 }
 
 // The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace).
 float StepMode::bar(const Bind& bd) const {
     if (bd.id == StepSlide) return travelOf(slideDef(), slideDef().hi, slideMs());
-    return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : -1.0f;
+    return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : laneKnobs_.bar(bd);
 }
 
 // A step's key held and an arrow: its note a step longer or shorter, to the end of a step.
@@ -225,14 +224,15 @@ void StepMode::lengthen(int dir) {
     p_.dirty();
 }
 
-// the house's keys first (StepHouse.cpp); then OK toggles the cursor's step, SHIFT + an arrow moves the cursor. The arrows alone are the faces (Ui::stepFace)
+// the house's keys first (StepHouse.cpp); then SHIFT + an arrow goes along the lane's steps, picking each. Three bars is the lane's where it is not a
+// step's: with nine dots its steps become a phrase, and on a phrase with chords they become the Ground's.
 bool StepMode::key(Key k) {
+    if (k == Key::Ok && (p_.ps.shift || !ownsSteps(p_.lane()))) return laneKnobs_.key(k) || !mine();
     if (house() && houseKey(k)) return true;
     switch (k) {
-        case Key::Ok: flipStep(p_.project(), p_.pattern(), p_.ps.sel, p_.ps.cursor); p_.dirty(); return true;
-        case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)
-            if (p_.ps.held.on && !p_.ps.shift && !p_.ps.lockOn) { lengthen(k == Key::Right ? 1 : -1); return true; }
+        case Key::Left: case Key::Right: {
             if (!p_.ps.shift) return false;
+            if (!picked_) { pick(p_.ps.cursor); return true; }   // (the framed one first: playing, the note just heard)
             const int n = p_.lane().len;
             const bool past = k == Key::Right && p_.ps.wrote.is(p_.ps.sel, p_.transport().pat, p_.ps.cursor);   // (a note just written: past its end)
             p_.ps.cursor = (p_.ps.cursor + (k == Key::Left ? n - 1 : past ? p_.ps.wrote.steps : 1)) % n;
@@ -243,11 +243,6 @@ bool StepMode::key(Key k) {
         }
         default: return false;
     }
-}
-
-void StepMode::setFace(int f) {
-    sub_ = f;
-    p_.dirty();
 }
 
 }  // namespace app

@@ -402,6 +402,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
+    else if (ui.laneByPage()) job("LANES", "LANE KEYS");       // STEPS' or NOTES' own key
     else if (ui.bigSteps()) job("KNOBS", "BIG STEPS");
     else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
@@ -411,13 +412,13 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const Place kp = ui.keyPlace();
         const ViewRow& row = viewOf(kp);
         const bool whole = ui.wholeMix();
-        const bool lanes = kp == Place::Source || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
+        const bool lanes = kp == Place::Notes || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
         Rank who = Whose;
         if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
         else { name.add("SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
-        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        const char* const face = ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // (DECK · SONG, not SONG · DECK · SONG)
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
@@ -432,8 +433,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");   // (then SONG 2/5 says it)
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
         // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): DECK's HAND (design 13.2), HARMONY (its shelf
-        // says whether a key writes or plays), STEP's two faces
-        const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? ui.noteKeys() ? "NOTES" : "STEPS" : nullptr;
+        // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
+        const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? "STEPS" : pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
         what = are != nullptr;
         if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
     } else {
@@ -445,11 +446,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         add(count.c_str(), Count);
     }
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
-    if (plays) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, n - 1); }
+    if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
-    const bool house = pl == Place::Step;   // (STEPS and NOTES)
-    int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0;
-    const int face = house ? ui.noteKeys() : ui.face();
+    int faces = ui.faces() > 1 ? ui.faces() : 0;
+    const int face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
     const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false}};
@@ -646,14 +646,10 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
     if (ui.onFinds()) return page::findsBackdrop(ui);
-    if (ui.mode() == Mode::Step) return page::houseBackdrop();
+    if (app::PanelState::modeIsHouse(ui.mode())) return page::houseBackdrop();
     if (ui.mode() == Mode::Info && ui.face() == 0) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
-    if (ui.mode() == Mode::Source) {
-        return views::backdropOf(core::unit::Transport);   // the stones' meadow
-    }
-    if (ui.mode() == Mode::Step) return nullptr;
     if (ui.mode() != Mode::Sound) return shoreByNight();
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     const Backdrop* const bd = views::backdropOf(engine);

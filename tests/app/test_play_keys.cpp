@@ -66,7 +66,7 @@ void testNotes() {
         const std::string on = std::string(" on a ") + nameOf(f) + " lane: ";
         const uint32_t mark = projectMark(*r.pj);
         r.keys();
-        ok(r.ui->keysOn() && r.ui->mode() == Mode::Source && has(r.toast(), "LANE 10"), "nine dots and SOURCE's key: SOURCE, and the keys are the lane's: " + r.toast());
+        ok(r.ui->keysOn() && r.ui->mode() == Mode::Notes && has(r.toast(), "LANE 10"), "nine dots and SOURCE's key: SOURCE, and the keys are the lane's: " + r.toast());
         std::string s = r.play({1, 2, 3, 4, 5, 6, 7, 8});
         ok(s == "57 59 60 62 64 65 67 69 ", "A minor from the key note under ROOT" + on + s);
         r.ui->keyDown(Key::Shift);

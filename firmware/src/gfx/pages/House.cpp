@@ -11,7 +11,7 @@
 #include "gfx/Pets.h"
 #include "views/WorldView.h"
 
-// STEP as a house at dusk: a room for each lane and a window for each step of the bar. The picked lane's room is open, and its notes hang in it as paper
+// STEPS and NOTES as a house at dusk: a room for each lane and a window for each step of the bar. The picked lane's room is open, and its notes hang in it as paper
 // lanterns: as high as they sound, as long as their GATE, as big and as bright as they are loud. The one that sounds is lit, and nothing else in the room
 // is warm. Its bars are the dormers in the roof. What stands still is painted (tools/art/house.py, which shares the measures here).
 namespace gfx::page {
@@ -24,7 +24,7 @@ constexpr int kIn = kWall + 2, kInWide = kWide - 4;      // a room between its w
 constexpr int kDormers = 4, kDormerEach = 60, kDormerY = 21, kDormerW = 50;   // count-ok: the lane's longest is four bars
 constexpr int kNameX = 182, kKeys = 8;                   // screen pixels: where the names end. The lane keys that are steps
 constexpr uint32_t kRoom = 0x2b1c34, kLowRoom = 0x33213b, kPane = 0x2a1d36, kPaneOff = 0x38273f, kPaneBeat = 0x2c1e36, kJoist = 0x5a4458, kFloor = 0x3a2a3c, kBeat = 0x3d2b48, kCord = 0x3a2844;
-constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4, kWarm = 0xf0b89c, kFillOnly = 0xd87a98;
+constexpr uint32_t kPickedCol = 0x4a2f48, kHeldCol = 0x6a4c62, kName = 0xd0cae6, kSoft = 0xb8a8c0, kHeart = 0xffe6a4, kWarm = 0xf0b89c, kFloorInk = 0xd8c8d8, kFillOnly = 0xd87a98;
 constexpr uint32_t kTile = 0x3a2b46, kFrame = 0x4e4260, kFrameOn = 0x7c7086;
 constexpr uint32_t kTurnMs = 270, kOpenMs = StepMode::kOpenMs;   // the next bar comes in from the left, and so do the lanterns of another lane: no picture has all of it to draw
 
@@ -155,6 +155,21 @@ struct House {
             if (t.at[k]) { if (note) *note = t.note[k]; return t.at[k] & 0x7f; }
         return 0;
     }
+    // ... and what it is going to play there: its phrase's hit, or the leader's
+    int planned(int i, int* note) const {
+        if (own.source == SRC_PHRASE) {
+            const Phrase* const ph = phraseAt(pj, own.phrase);
+            const uint8_t rate = phraseRate(own);
+            if (!ph || !ph->len || (rate == PR_HALF && i % 2)) return 0;
+            const StepCore& s = ph->steps[(own.rotate + (rate == PR_HALF ? i / 2 : rate == PR_DOUBLE ? i * 2 : i)) % ph->len];
+            *note = phraseNotch(s);
+            return stepOn(s) ? s.vel : 0;
+        }
+        const int t = own.source == SRC_FOLLOW ? echoes(g, sel) : -1;
+        if (t < 0 || !g.lanes[t].len) return 0;
+        const int j = i % g.lanes[t].len;
+        return !ownsSteps(g.lanes[t]) || g.lanes[t].over ? heard(t, j, note) : stepPlays(g, t, j, f.tp.fill) ? stepAt(g, t, j).vel : 0;
+    }
     int notesOf(int i, const StepView& st, int* out) const {   // in semitones over the lane's root, or slices
         if (cut) { out[0] = sliceOf(i, st); return 1; }
         const int n = stepPitches(pj, g, sel, smp, st, out);
@@ -181,7 +196,8 @@ struct House {
         }
         if (steps) return st;
         int note = 0;
-        const int vel = heard(sel, i, &note);
+        int vel = own.source == SRC_PHRASE ? 0 : heard(sel, i, &note);   // (a phrase is all there before it has sounded)
+        if (!vel) vel = planned(i, &note);
         st = StepView{};
         st.smpOwn = -1;
         st.on = vel > 0;
@@ -387,6 +403,8 @@ struct House {
         if (st.nLocks) put(cv, kLock, x + hang + 3, top - h / 2 - 2, 2, 2);
     }
 
+    bool mine(int i) const { return ui.stepMode().isDown(i) || (ui.stepMode().picked() && ui.cursor() == i); }   // the knobs are this step's
+
     // the picked lane's room
     void open(int y0) const {
         const int fl = y0 + kOpen - 9, from = first(), last = own.len - from < kCols ? own.len - from : kCols;   // where the lane ends, when that is in this bar
@@ -396,7 +414,7 @@ struct House {
         put(cv, kJoist, kIn, y0, kInWide, 2);
         put(cv, 0x171230, kIn, y0 + 2, kInWide, 1);
         for (int q = 0; still && q < last; ++q) {
-            const bool down = ui.stepMode().isDown(from + q);
+            const bool down = mine(from + q);
             if (down || q == cur) put(cv, down ? kHeldCol : kPickedCol, kX + q * kEach, y0 + 3, kEach - 1, fl - y0 - 3);
         }
         for (int q = 0; q < last; ++q) put(cv, q % 4 ? 0x46344c : 0x6a5268, kX + q * kEach + 6, y0 + 3, 3, 1);   // a hook for each step's lantern
@@ -433,16 +451,22 @@ struct House {
             cv.fill(x, (y0 + 3) * kPx, kPx, (fl - y0 - 3) * kPx, mix(c, kRoom, 115));
             cv.fill(x - 3 * kPx, fl * kPx, 7 * kPx, 2 * kPx, c);
         }
-        if (!steps || ui.stepSub()) return;
+        const auto say = [&](int q, const char* t) { cv.text(F::kDisplay600_16, (kX + q * kEach) * kPx, fl * kPx + 4, t, kFloorInk, Align::Center); };
+        if (!steps) return;
+        if (ui.stepSub()) {
+            say(kCols / 2, ui.stepMode().picked() ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
+            return;
+        }
         for (int q = half; q < half + kKeys && q < last; ++q) {
-            const bool down = ui.stepMode().isDown(from + q);
+            const bool down = mine(from + q);
             put(cv, down ? kWarm : 0x54405a, kX + q * kEach + 1, fl + 2, kEach - 3, 6);
             Str<4> t;
             t.num(q - half + 1);
-            cv.text(F::kDisplay600_16, (kX + q * kEach + 7) * kPx, fl * kPx + 4, t.c_str(), down ? 0x241a10u : 0xd8c8d8u, Align::Center);
+            cv.text(F::kDisplay600_16, (kX + q * kEach + 7) * kPx, fl * kPx + 4, t.c_str(), down ? 0x241a10u : kFloorInk, Align::Center);
         }
-        if (const int there = kKeys - half; last > there)   // the other eight
-            cv.text(F::kDisplay600_16, (kX + (there + (last - there) / 2) * kEach) * kPx, fl * kPx + 4, half ? GLYPH_LEFT : GLYPH_RIGHT, 0xd8c8d8, Align::Center);
+        const int there = kKeys - half;   // the other eight: the way to them, and what the knobs are
+        if (last > there) cv.text(F::kDisplay600_16, (kX + (half ? 0 : kCols - 1) * kEach + 7) * kPx, fl * kPx + 4, half ? GLYPH_LEFT : GLYPH_RIGHT, kFloorInk, Align::Center);
+        say(there + kKeys / 2, ui.stepMode().picked() ? GLYPH_STEP " THE WHOLE LANE" : "HOLD ONE: ITS KNOBS");
     }
 
     // one bar in every room; between two of them `y` is where the open one starts
@@ -534,7 +558,7 @@ struct House {
             } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
                 for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
                 if (!any)
-                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, "AN EMPTY ROOM. " GLYPH_FORK " LETS A PHRASE PLAY IT, " GLYPH_SINE " A WORLD", kSoft, Align::Center);
+                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, ui.stepSub() ? "AN EMPTY ROOM. " GLYPH_STEP " WRITES STEPS" : "AN EMPTY ROOM. A KEY WRITES A STEP", kSoft, Align::Center);
             }
             y += kOpen;
         }
