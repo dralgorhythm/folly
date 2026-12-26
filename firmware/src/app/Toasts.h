@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include "app/Fmt.h"
-#include "app/Staged.h"
 #include "app/Toast.h"
 
 // STEP as a house's own (gfx/pages/House.cpp)

@@ -1,4 +1,4 @@
-// FINDS (app/Finds.h, option DBOY_FINDS): what a player tries is noticed once, from what is heard, told after STOP and kept on the card. The songs that come
+// FINDS (app/Finds.h): what a player tries is noticed once, from what is heard, told after STOP and kept on the card. The songs that come
 // with the instrument find nothing by playing.
 // Run: ctest --test-dir tests/build -R finds
 #include <memory>

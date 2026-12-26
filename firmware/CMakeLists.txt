@@ -254,15 +254,6 @@ if(DBOY_DIM)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_DIM=1)
 endif()
 
-# A page where Folly knocks, waits and answers what is played back (app/Knock.h).
-option(DBOY_KNOCK "The knock: Folly plays a rhythm and answers the player's" ON)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_KNOCK=$<BOOL:${DBOY_KNOCK}>)
-
-
-# Things a player finds by trying what the instrument can do (app/Finds.h).
-option(DBOY_FINDS "FINDS: notice what a player tries, tell it after STOP and keep it in MY FOLLY/FINDS.TXT, and show it on the last face of INFO" ON)
-target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FINDS=$<BOOL:${DBOY_FINDS}>)
-
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of

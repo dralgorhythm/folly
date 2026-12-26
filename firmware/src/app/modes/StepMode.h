@@ -2,7 +2,6 @@
 #define __APP_MODES_STEPMODE_H
 
 #include "app/Model.h"
-#include "app/Staged.h"
 #include "app/modes/ModeController.h"
 
 namespace app {

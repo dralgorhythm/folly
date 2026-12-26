@@ -32,12 +32,8 @@ void chordTitle(const Project& pj, const ChordLook& c, Str<12>& roman, Str<16>& 
 class HarmonyMode final : public ModeController {
    public:
     enum Face : uint8_t { HARMONY, LIST,
-#if DBOY_KNOCK
         KNOCK,   // the evening shore (app/UiKnock.cpp)
-#endif
-#if DBOY_FINDS
         FINDS,
-#endif
         FACES };
     enum Tag : int16_t { Advance = B::Mode, Chord, Stack, Bars, Push, Bass, Voicing, Spread, Octave, Turnaround };
 

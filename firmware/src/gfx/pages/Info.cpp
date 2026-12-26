@@ -8,7 +8,6 @@
 #include "gfx/pages/Page.h"
 #include "views/WorldView.h"
 #include "worlds/Registry.h"
-#include "app/Staged.h"
 
 namespace gfx::page {
 
@@ -418,7 +417,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
 // 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
 void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.face() == 0) { drawHarmony(cv, ui, f, acc); return; }
-#if DBOY_KNOCK
     if (ui.onKnock()) {
         KnockScene s;
         ui.knockScene(s);
@@ -426,10 +424,7 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         drawKnock(cv, s);
         return;
     }
-#endif
-#if DBOY_FINDS
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
-#endif
     const Project& pj = ui.project();
     const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 58, acc);
