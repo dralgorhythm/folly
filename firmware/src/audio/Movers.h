@@ -252,6 +252,20 @@ class MoverHost {
         R.to = m.target;
     }
 
+    // A lane's hits: the newest, as far as it has fallen
+    [[gnu::noinline]] static void fallen(const Lane& L, Run& R, const app::Mover& m, const Block& b, bool smooth, uint8_t hit) {
+        float& level = R.wave.at;   // (no wave runs here: the last hit, as far as it has fallen)
+        constexpr float kGone = 1e-4f, kRise = 0.5f;   // a hit is there in a few blocks, not in one step
+        level = R.fresh ? 0.0f : level * lean::fastExp2(-app::kFallOct * b.seconds * b.ticksPerSecond / (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
+        if (level < kGone) level = 0.0f;
+        const float now = (float)hit * (1.0f / 127.0f);
+        if (now > level) level = now;
+        if (!smooth) { if (L.hit || R.fresh) R.held = level; }
+        else R.held = R.fresh ? level : R.held + (level - R.held) * (m.fade ? followOf(m, b.seconds) : kRise);
+        if (level == 0.0f && R.held < kGone) R.held = 0.0f;
+        R.phase = 0.0f;
+    }
+
     void one(Lane& L, Run& R, const app::Mover& m, bool on, const engines::ListenPoint* points, const Block& b, uint32_t seed, MoverSum& out, MoverSum::Each& each) {
         const uint32_t key = on ? (uint32_t)m.source | (uint32_t)m.target << 8 | (uint32_t)m.start << 16 | (uint32_t)m.follow << 24 : 0u;
         if (key != R.key || (on && m.rate != R.rate)) {
@@ -288,16 +302,7 @@ class MoverHost {
                     v = R.held;
                 }
             } else if (const int from = app::hitLane(m.source); from >= 0) {
-                float& level = R.wave.at;   // (no wave runs here: the last hit, as far as it has fallen)
-                constexpr float kFallOct = 7.0f, kGone = 1e-4f, kRise = 0.5f;   // 42 dB over RATE; a hit is there in a few blocks, not in one step
-                level = R.fresh ? 0.0f : level * lean::fastExp2(-kFallOct * b.seconds * b.ticksPerSecond / (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
-                if (level < kGone) level = 0.0f;
-                const float now = (float)struck_[from] * (1.0f / 127.0f);
-                if (now > level) level = now;
-                if (!smooth) { if (L.hit || R.fresh) R.held = level; }
-                else R.held = R.fresh ? level : R.held + (level - R.held) * (m.fade ? followOf(m, b.seconds) : kRise);
-                if (level == 0.0f && R.held < kGone) R.held = 0.0f;
-                R.phase = 0.0f;
+                fallen(L, R, m, b, smooth, struck_[from]);
                 v = R.held;
             } else {
                 float to = reading(L, b, m.source);

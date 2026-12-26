@@ -499,7 +499,7 @@ The knob under each one is how fast: from once in eight bars to a thirty-second,
 
 The balloon shows what its mover does: with PITCH it rises, with PAN it swings, with LEVEL it swells. The streamer below is what it did just now.
 
-{{shot:movers_one|One mover on its own: the bar on a string, and the big lamps are the lane's hits.}}
+{{shot:movers_one|One mover on its own: the bar drawn as a line, and the light is where the song is.}}
 
 {{key:FACE ON}} opens the one you turned last. {{knob:MOD/TO}} is what it moves and {{knob:MOD/SOURCE}} is what moves it.
 

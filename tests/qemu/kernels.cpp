@@ -1383,7 +1383,7 @@ void moverLanesPrepare() {
             m.depth = 700;
             m.rate = (int16_t)(i ? -550 : 96);
             m.skew = 300;
-            m.fade = 500;
+            m.fade = i < 2 ? 500 : 0;   // (a reading's is its GLIDE: mover.hits has them)
         }
     moverBlock = 0;
 }
@@ -1394,6 +1394,7 @@ void moverHitsPrepare() {
             app::Mover& m = moverLane[l][i];
             m.source = (uint8_t)(app::MSRC_LANE + (l + i) % cap::kLanes);
             m.rate = core::kTicksPerBeat;
+            m.fade = 500;
         }
 }
 void moverLanesRun(bool glide) {

@@ -29,6 +29,7 @@ static_assert(audio::kWaves <= MSRC_WORLD - MSRC_WAVE, "the waves have run into 
 static_assert(cap::kReadings <= kReadingsRoom && cap::kWorldSlots * kReadingsRoom <= MSRC_ZERO - MSRC_WORLD, "a slot's readings have run into the next ids");
 static_assert(MSRC_LANE + cap::kLanes <= 128, "ids from 128 up are free");   // count-ok: half of a byte
 constexpr int hitLane(uint8_t source) { return source >= MSRC_LANE && source < MSRC_LANE + cap::kLanes ? source - MSRC_LANE : -1; }   // the lane whose hits it reads, or -1
+constexpr float kFallOct = 7.0f;   // a lane's hit falls 42 dB over RATE
 constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
