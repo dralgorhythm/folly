@@ -311,6 +311,7 @@ void Ui::frame(UiFrameState& f) const {
     f.tp.pat = tp_.pat;
     f.tp.nextPat = tp_.nextPat;
     f.tp.bpm = (uint16_t)tempoHeard(pj_, tp_, pj_.grounds[tp_.pat].bpm);
+    f.tp.waitsFor = waitsForClock() ? clockName(pj_.clock) : nullptr;
     f.tp.fill = tp_.fill;
     f.tp.songIdx = tp_.songIdx;
     f.tp.playRow = d ? (uint8_t)(d->n - 1) : tp_.playRow;
@@ -3095,6 +3096,7 @@ void Ui::tick() {
     if (chase_.on) dirty();   // a runner still on its way
     const int shown = tp_.playing ? tp_.shownStep : -1;
     if (shown != lastShown_) { lastShown_ = shown; shownAt_ = now; dirty(); }
+    if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
     if (ps.mode == Mode::Play)
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool byHand = playsByHand();

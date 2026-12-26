@@ -780,6 +780,13 @@ A lane alone on its channel is played by the whole keyboard. Lanes that share a 
 
 A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
 
+### Play along with another machine
+{{knob:INFO/CLOCK}} says who keeps time, and it is saved with the song. On `MIDI` Folly follows a clock at MIDI IN, on `SYNC` the pulses of a pocket machine, two steps to a pulse. {{key:PLAY}} then waits for the other machine, and the screen says `WAITS ON MIDI` or `WAITS ON SYNC` until one is heard. The tempo you see is the other machine's. The song keeps its own for `INT`.
+
+On `MIDI`, the other machine's start, stop and continue work Folly too. On `SYNC` there are only pulses: press {{key:PLAY}} first, then start the other machine. When it stops and starts again, Folly begins again at step 1.
+
+If the cable is gone, turn {{knob:INFO/CLOCK}} to `INT` and Folly plays on alone. MIDI OUT sends a clock, start and stop to the next machine, whichever clock Folly is on.
+
 ### A keyboard for the chords
 As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
@@ -828,6 +835,8 @@ Every save is read back before it counts, and the save before it stays on the ca
 ## trouble | When something is wrong
 
 A message at the bottom of the screen that stays there is waiting for you. It goes at your next press.
+
+If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine's clock. On the second page of {{key:INFO}}, turn {{knob:INFO/CLOCK}} to `INT`.
 
 {{messages}}
 

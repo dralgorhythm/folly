@@ -226,12 +226,13 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
-    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows), and a red D-level badge
+    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows; no such clock: that it waits for one), and a red D-level badge
     // on its corner while the CPU gives things up
     Str<16> bpm;
-    bpm.num(tp.bpm).add(" BPM");
+    if (tp.waitsFor) bpm.add("ON ").add(tp.waitsFor);
+    else bpm.num(tp.bpm).add(" BPM");
     const int lx = x0 - kSideGap - kSideW;
-    sideCap(cv, lx, tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.playing ? kGood : kCapMute, bpm.c_str(), kCapMute);
+    sideCap(cv, lx, tp.waitsFor ? GLYPH_PLAY " WAITS" : tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.waitsFor ? kAmber : tp.playing ? kGood : kCapMute, bpm.c_str(), tp.waitsFor ? kAmber : kCapMute);
     const bool embers = drawEmberCap(cv, f, lx - kSideGap - kMoreW);
     drawTableCap(cv, f, x1 + 2 * kSideGap + kSideW);
     if (f.degradeLevel > 0) {
