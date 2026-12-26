@@ -1747,13 +1747,13 @@ constexpr ParamDef kParamDefs[kParams] = {
 // The five LFO values have no page and nothing reads them here: a lane's movers do that.
 // One home per knob (the map: docs/CONTROLS.md). The top row is played, the bottom row is set and left; a page's name says what its knobs belong to.
 constexpr PageDef kPages[] = {
-    {"OSC",      Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, BANK, O2_LEVEL, SUB, NOISE}},   // the tone and what is mixed into it
-    {"FILTER",   Group::Body,   {CUTOFF, RESO, FENV, FDECAY, FTYPE, DRIVE, KEYTRK, VEL_CUT}},
-    {"OSC 2",    Group::Excite, {O2_SHAPE, O2_BANK, O2_TUNE, O2_FINE, RING, OSC_LEVEL, SUB_OCT, SUB_TUNE}},
+    {"OSC",      Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, BANK, O2_LEVEL, SUB, NOISE}, 2},   // the tone and what is mixed into it
+    {"FILTER",   Group::Body,   {CUTOFF, RESO, FENV, FDECAY, FTYPE, DRIVE, KEYTRK, VEL_CUT}, 5},
+    {"OSC 2",    Group::Excite, {O2_TUNE, O2_SHAPE, O2_FINE, RING, O2_BANK, OSC_LEVEL, SUB_OCT, SUB_TUNE}},
     {"VOICE",    Group::Excite, {TUNE, FINE, STACK, STACK_DET, STACK_MIX, SUB_INV, GAIN, VEL_TIMB}},
     {"AMP",      Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, GATE, LOW_CUT, HI_CUT}},
     {"FILTER 2", Group::Body,   {F2_CUT, F2_RESO, F2_ENV, F2_BAL, F2_TYPE, F2_ROUTE, F2_KEYT, ENV_TIMB}},
-    {"GRIT",     Group::Colour, {BITS, RATE, COMPAND, CLIP, DRIFT, WOW, LOOP_ERR, GRIT_MIX}},
+    {"GRIT",     Group::Colour, {COMPAND, WOW, LOOP_ERR, GRIT_MIX, CLIP, BITS, RATE, DRIFT}},
 };
 
 }  // namespace

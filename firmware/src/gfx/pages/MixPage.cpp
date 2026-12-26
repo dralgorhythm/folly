@@ -68,7 +68,7 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         e.all[i] = toneDb(v[kPunchLow + i]);
         e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
     }
-    if (f.active >= 0 && f.active < theatre::kTones) e.turned = (ui.wholeMix() ? theatre::kTones : 0) + f.active;   // (LOW, MID, HIGH: its first three knobs)
+    if (f.active >= 0 && f.active < theatre::kTones) e.turned = (ui.wholeMix() != ui.mixPages().over() ? theatre::kTones : 0) + f.active;   // (LOW, MID, HIGH: its first three knobs)
     scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e, f.moves);
 }
 
@@ -167,7 +167,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         return;
     }
     Text t;
-    if (p.models()) t.add(ui.upKey()).add("  ");
+    if (p.level() || p.behind()) t.add(ui.upKey()).add("  ");
     p.title(t);
     names::title(cv, t.c_str(), ink);
 }

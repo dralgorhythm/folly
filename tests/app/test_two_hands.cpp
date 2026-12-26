@@ -52,11 +52,11 @@ void worldLook() {   // going up to look, and down again, gives no lane a World
 }
 void nineDots() {
     Rig r; start(r);
-    const int main = r.pj->master;
+    const int main = r.pj->master, width = r.pj->fx.punch[kPunchWidth];
     down(r, Key::Shift); r.ui->turn(3, -1); up(r, Key::Shift);
     ok(main - r.pj->master == 1, "nine dots and a turn is a turn");
-    down(r, Key::Spare); r.ui->turn(3, -1); up(r, Key::Spare);
-    ok(main - r.pj->master > 4, "the knob key and a turn goes further");
+    down(r, Key::Spare); r.ui->turn(3, -1); up(r, Key::Spare); r.sv.now += 1000;
+    ok(main - r.pj->master == 1 && r.pj->fx.punch[kPunchWidth] == width - 1, "the knob key and a turn: the knob behind it, one step");
     down(r, Key::Shift); ok(knob(r, 0) == "TEMPO", "nine dots changes no knob of HOME's"); up(r, Key::Shift); wait(r, 400);
     const int swing = r.pj->swing, tempo = r.pj->bpm;
     down(r, Key::Spare); ok(knob(r, 0) == "SWING", "the knob key: TEMPO's is SWING");
@@ -271,6 +271,44 @@ void borrowed() {
     down(r, Key::Mixer); wait(r, 60); lane(r, 3); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a lane key rolled onto a quick tap: the page stays");
     tap(r, Key::Lane); ok(r.ui->mode() == Mode::Play, "L is HOME");
     down(r, Key::Mixer); wait(r, 300); r.key(Key::Osc1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World, "another page opened meanwhile stays");
+}
+void prismLane(Rig& r) { start(r); makeSound(r.sound(3), core::unit::Prism, engines::paramsOf); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); wait(r, 50); }
+void behindTheKnobs() {   // the knob key held: each knob is the one behind it, and the scene stays
+    Rig r; prismLane(r);
+    auto& p = r.sound(3).params;
+    r.key(Key::Flt2);
+    const int page = r.ui->page(), cut = p[engines::prism::CUTOFF], cut2 = p[engines::prism::F2_CUT];
+    down(r, Key::Spare); wait(r, 50);
+    ok(knob(r, 3) == "BALANCE" && r.ui->page() == page, "PRISM's FILTER: the second one's knobs, on the same scene");
+    r.ui->handTurn(0, -1); wait(r, 50); r.ui->handTurn(0, -1); up(r, Key::Spare);
+    ok(p[engines::prism::F2_CUT] < cut2 && p[engines::prism::CUTOFF] == cut && knob(r, 3) == "DECAY", "... turned, and let go: the first again");
+    r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] == cut, "what is left of the turn does not reach the first");
+    wait(r, 400); r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] < cut, "... the next one does");
+    r.key(Key::Right); r.key(Key::Right); down(r, Key::Spare); ok(knob(r, 3) == "DECAY", "on FILTER 2 the first one's are behind"); up(r, Key::Spare);
+    // onto another page and another lane while it is held, and back
+    r.key(Key::Lane); down(r, Key::Spare); ok(knob(r, 0) == "SWING" && knob(r, 7) == "PAN 4", "HOME's");
+    r.key(Key::Flt1); wait(r, 50); ok(knob(r, 0) == "OSC2 TUNE", "held onto EXCITE: what is behind OSC");
+    makeSound(r.sound(5), core::unit::Metal, engines::paramsOf);
+    down(r, Key::Shift); lane(r, 5); up(r, Key::Shift); wait(r, 50); ok(knob(r, 0) == "SET", "onto a lane whose page has nothing behind it: its own");
+    down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); wait(r, 50); up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) == "MODEL", "let go on PRISM again: OSC, not what is behind it");
+    // MOD and the knob key: a mover on the knob behind
+    r.key(Key::Lane); wait(r, 400); down(r, Key::Spare); down(r, Key::Amp); r.ui->handTurn(7, 1); up(r, Key::Amp); up(r, Key::Spare);
+    bool pan = false; for (const Mover& m : r.sound(3).movers) pan = pan || (m.target == MTGT_PAN && m.depth);
+    ok(pan, "MOD + the knob key: a mover on PAN");
+    // MIX's EQ and everything's
+    r.mixPage(MixPages::LaneEq); wait(r, 400);
+    const int low = r.pj->fx.punch[kPunchLow], own = r.sound(3).colour[engines::colour::LOW];
+    down(r, Key::Spare); down(r, Key::Copy); up(r, Key::Copy); r.ui->turn(0, 3); up(r, Key::Spare);
+    ok(r.pj->fx.punch[kPunchLow] > low && r.sound(3).colour[engines::colour::LOW] == own && r.ui->mixPages().page() == MixPages::LaneEq, "the lane's EQ: everything's behind it");
+}
+void oneNameOnePlace() {   // a knob of one name stands in one place on a page and on the one behind it
+    for (const auto e : {core::unit::Prism, core::unit::Drum, core::unit::Sampler}) for (const Key k : {Key::Flt1, Key::Flt2, Key::Grit}) {
+        Rig r; start(r); makeSound(r.sound(3), e, engines::paramsOf); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); r.key(k); wait(r, 50);
+        Cell a[8], b[8];   // count-ok: the eight knobs
+        r.ui->cells(a); down(r, Key::Spare); r.ui->settle(); r.ui->cells(b);
+        for (int i = 0; i < 8; ++i) for (int j = 0; j < 8; ++j)   // count-ok: the eight knobs
+            if (i != j && a[i].label.n && a[i].label == b[j].label.c_str()) { printf("%s at %d and %d\n", a[i].label.c_str(), i, j); ok(false, "one name, one place"); }
+    }
 }
 void borrowedUnderALock() {
     Rig r; start(r);

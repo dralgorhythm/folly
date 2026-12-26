@@ -249,12 +249,14 @@ void readPanel() {
     r.ui->frame(f); r.is(f.shiftMap, "SHIFT held alone draws the panel");
     r.letGo("SHIFT");
     r.at("corner is for the knobs");
-    const int from = r.pj->master;
-    r.turn("MAIN", -1);
-    const int slow = from - r.pj->master;
-    r.hold("KNOBS"); r.is(r.knob("SWING") && !r.knob("TEMPO"), "SWING in TEMPO's place"); r.turn("MAIN", -1); r.letGo("KNOBS");
-    r.is(r.knob("TEMPO"), "and TEMPO when it goes up"); r.wait(400); r.turn("TEMPO", 0); r.is(from - r.pj->master > 2 * slow, "with it a knob takes bigger steps: " + std::to_string(slow) + ", " + std::to_string(from - slow - r.pj->master));
-    r.press("UNDO"); r.press("STEPS"); r.turnTo("PATTERN", "PHRASE"); r.is(r.knob("FILL"), "a phrase's FILL");
+    r.hold("KNOBS"); r.is(r.knob("SWING") && !r.knob("TEMPO"), "SWING behind TEMPO");
+    for (const char* k : {"ALL RESO", "ALL PUMP", "WIDTH", "REVERB", "RESO", "PUMP", "PAN"}) r.is(r.knob(k), std::string(k) + " behind the others");
+    r.letGo("KNOBS");
+    r.is(r.knob("TEMPO"), "and TEMPO when it goes up"); r.wait(400);
+    r.press("MOD"); r.hold("KNOBS"); r.is(r.knob("TO") && r.knob("SOURCE"), "what each mover moves, and what moves it"); r.letGo("KNOBS");
+    { const int was = r.ui->sel(), prism = [&] { int i = 0; while (i < cap::kLanes - 1 && r.sound(i).engine != core::unit::Prism) ++i; return i; }(); r.press("HOME"); r.lane(prism + 1); r.press("BODY"); r.hold("KNOBS"); r.is(r.knob("BALANCE"), "the second filter, behind the first"); r.letGo("KNOBS"); r.is(!r.knob("BALANCE"), "and the first is back"); r.press("HOME"); r.lane(was + 1); }
+    r.at("and the gold effects it opens");
+    r.press("STEPS"); r.turnTo("PATTERN", "PHRASE"); r.is(r.knob("FILL"), "a phrase's FILL");
     r.hold("KNOBS"); r.is(r.knob("ROTATE") && !r.knob("FILL"), "ROTATE in its place"); r.letGo("KNOBS"); r.press("UNDO");
     r.press("MIX"); r.hold("KNOBS"); r.wait(1500); r.is(r.knob("WIDTH"), "but on MIX, a second job for the knobs"); r.letGo("KNOBS");
     r.press("WORLD"); r.turn("LANE IN", 1); r.wait(400); r.hold("KNOBS"); r.is(r.knob("PRESET"), "on WORLD, how it runs"); r.letGo("KNOBS"); r.press("UNDO");
@@ -1158,7 +1160,7 @@ void readPerform() {
     const int home = filter();
     r.hold("TEMP"); r.turn("FILTER", -20); r.is(filter() != home, "away"); r.letGo("TEMP"); r.bars(1); r.is(filter() == home, "and home, on the beat");
     r.hold("TEMP"); r.turn("FILTER", -20); r.press("PRINT"); r.letGo("TEMP"); r.bars(1); r.is(filter() != home, "PRINT, and it stays");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.knob("TEMP") || r.knob("RELEASE") || r.knob("TEMP LAND"), "how it comes home is on INFO's second face");
+    r.press("DECK"); r.is(r.knob("TEMP RELEASE") && r.knob("TEMP LAND"), "how it comes home is on DECK");
     r.at("holds what shapes the sound");
     r.press("MIX"); r.press("FX"); r.press("NOTES"); r.press("STEPS");
     const int lean = r.head().lean;

@@ -126,7 +126,9 @@ One line runs along the bottom of every page, over the lower knobs. Its parts al
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On HOME it puts `SWING` in {{knob:HOME/TEMPO}}'s place, and on {{key:STEPS}}, where a phrase plays, `ROTATE` in `FILL`'s. On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs.
+The key in the bottom left corner is for the knobs. Some pages have eight more behind the eight you see. Hold {{key:KNOBS}} and each knob shows the one behind it; let go and the first are back. On HOME those are `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and `REVERB`, `RESO`, `PUMP` and `PAN` of the lane under it. On {{key:MOD}} you pick what each mover moves, and what moves it. Many sound pages have them too: behind the filter on {{key:BODY}} is the second one.
+
+On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place. On the pages that are left, every knob goes in big steps while you hold it.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
@@ -636,7 +638,7 @@ The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL
 **Hold** {{key:FX}} and press a lane key to **throw** that lane into the shared delay while you hold it. With {{key:SHIFT}}, it goes into the shared reverb. Press the lane key again in the same hold and it stays.
 
 ### The big moment
-Hold {{key:SHIFT}}, press {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL`, which {{key:KNOBS}} opens there:
+Hold {{key:SHIFT}}, press {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL`, two knobs along:
 
 - `FILTER` closes the mix down to the left, and thins it out to the right.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
@@ -660,7 +662,7 @@ Hold {{key:SHIFT}} and press {{key:FX}}. {{key:KNOBS}} there picks what each one
 These keys are for when somebody is listening.
 
 ### TEMP: try it, and it comes home
-Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. Frost grows in from the corners of the screen while you hold, as if time had frozen, and melts when they are home. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on the second page of {{key:INFO}}: {{key:SHIFT}} with {{key:FACE ON}} from the first.
+Hold {{key:TEMP}} and turn a few knobs. When you let go, they go home, on the beat. Frost grows in from the corners of the screen while you hold, as if time had frozen, and melts when they are home. So you can wreck the filter for a bar and be back on the one. If you like where you ended up, press {{key:PRINT}} before you let go, and it stays. How it comes home is set on {{key:DECK}}: `TEMP RELEASE` lets go at once or glides, and `TEMP LAND` is the line it waits for.
 
 TEMP holds what shapes the sound: the knobs of the sound pages, {{key:MIX}} and {{key:FX}}, a world's own, and on HOME `ALL FILTER`, `MAIN` and the four of the lane. `TEMPO`, `SWING` and `ENERGY` on HOME stay where you turn them, and so does everything on {{key:STEPS}} and {{key:NOTES}}.
 
@@ -676,7 +678,7 @@ Tap {{key:DECK}} and its first page, `HAND`, is where you choose your own {{word
 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in the hand, and {{knob:DECK/CARD}} chooses the card that sits there.
 - The lane keys play the cards here with nothing held. {{key:OK}} plays the one you picked. With {{key:SHIFT}}, either way, a card lands at once.
-- The top knobs are HOME's: `TEMPO`, `ALL FILTER`, `ENERGY` and `MAIN`. `SWING` is beside the card's.
+- The top knobs are HOME's: `TEMPO`, `ALL FILTER`, `ENERGY` and `MAIN`. `SWING` is beside the card's, and then `TEMP RELEASE` and `TEMP LAND`.
 - {{key:CLEAR}} takes the picked card out of the hand.
 
 ### Make a card

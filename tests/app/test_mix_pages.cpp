@@ -15,7 +15,7 @@ static void ok(bool good, const std::string& what) {
 }
 
 namespace {
-constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kPreset = 1, kTime = 0;
+constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kFilterModel = 2, kPreset = 1, kTime = 0;
 struct Open {
     Rig r;
     explicit Open(int page) {
@@ -48,7 +48,14 @@ void goesThrough() {
     for (const int page : kPages) {
         Open o(page);
         const std::string first = o.label(0);
+        if (page == MixPages::Filter) {   // (MODEL is one of its eight)
+            ok(o.label(kFilterModel) == "MODEL", "FILTER has its MODEL");
+            o.r.key(Key::Spare); ok(o.label(0) == first && !o.r.ui->mixPages().choosing(), "... and nothing above");
+            continue;
+        }
+        const std::string low = o.label(5);
         o.r.key(Key::Spare);
+        ok(o.label(5) == low, "a level up the lower row is still the effect's own");
         ok(o.label(kModel) == "MODEL" && o.r.ui->mixPages().choosing(), "the knob key goes up to MODEL");
         o.r.key(Key::Spare);
         ok(o.label(0) == first && o.r.ui->mixPages().page() == page, "and back to " + first);
@@ -85,10 +92,8 @@ void aModelStartsAtOff() {
         for (int k = 0; k < 20; ++k) o.turn(0, -1);
         const int16_t amount = o.fx().punch[kPunchAmount];
         ok(punchAmount(amount) < 0, "FILTER is turned to the left");
-        o.r.key(Key::Spare);
-        o.r.ui->tick();
-        for (int k = 0; k < to; ++k) o.r.ui->turn(kModel, 1);
-        ok(o.fx().punch[kPunchModel] == to && punchAmount(o.fx().punch[kPunchAmount]) == 0, "MODEL " + o.value(kModel) + " starts at OFF");
+        for (int k = 0; k < to; ++k) o.r.ui->turn(kFilterModel, 1);
+        ok(o.fx().punch[kPunchModel] == to && punchAmount(o.fx().punch[kPunchAmount]) == 0, "MODEL " + o.value(kFilterModel) + " starts at OFF");
         o.r.sv.now += 5000;
         o.r.ui->tick();
         o.r.key(Key::SongK);
