@@ -118,6 +118,9 @@ public:
         }
         return any;
     }
+    // [from, to), all of one part, joins the open gesture changed or not: what may be absorbed there later, on one side of the gesture, does not come through to the other.
+    // (What of it has changed is taken before or after: a byte may be in a gesture twice.)
+    void cover(size_t from, size_t to) { if (open_ && !lost_) add(from, to - from); }
     void close() { open_ = lost_ = false; }
 
     // The last gesture's bytes go back (redo: come again). The caller has taken everything first, so the parts and the shadow are the same.

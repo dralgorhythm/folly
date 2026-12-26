@@ -604,13 +604,13 @@ struct Player {
             std::vector<uint8_t> was[kCardSlots];
             { const HeapOpen own; for (int s = 0; s < kCardSlots; ++s) was[s] = sv.card[s]; }
             static Project left;
+            const bool takes = ui->recKeeps();
             { const HeapOpen own; copyClean(*pj, *tp, sv, left); }
-            if (sh) press(Key::Shift);
-            tap(Key::Ok);
-            if (sh) lift(Key::Shift);
-            if (ui->asking()) { run(300); tap(Key::Ok); }
+            const auto okKey = [&] { if (sh) press(Key::Shift); tap(Key::Ok); if (sh) lift(Key::Shift); };
+            okKey();
+            if (ui->asking()) { run(300); okKey(); }   // (without SHIFT the second one would load)
             const HeapOpen own;
-            for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s, sh ? nullptr : &left);
+            for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s, sh ? nullptr : &left, takes);
         }
         else if (kind < 100) run(2500);
         else if (kind < 106) {   // TEMP: knobs turned in one hold, sent home, kept as a card of its own or left to MORPH's pedal
@@ -807,13 +807,15 @@ struct Player {
         fail(t);
     }
 
-    // Slot `s` was just written: read back, it plays what the song here does. A load writes one too, for the song that `left` (#1902): all of it but its name, which the slot gives
-    void savedPlays(int s, const Project* left = nullptr) {
+    // Slot `s` was just written: read back, it plays what the song here does. A load writes one too, for the song that `left` (#1902): all of it but its name, which the slot gives,
+    // and with `takes` the song's row: a load stops the song, and what was being recorded goes into it first (test_song_change.cpp has the row)
+    void savedPlays(int s, const Project* left = nullptr, bool takes = false) {
         static Project now, then;
         if (left) now = *left; else copyClean(*pj, *tp, sv, now);
         MemSource src(sv.card[s]);
         int missing = 0;
         if (!readProject(src, *exportRoom, then, lib.get(), &missing)) { fail("the song saved cannot be read"); return; }
+        if (takes && left) memcpy((void*)&now.moves, &then.moves, offsetof(Project, rowLoop) - offsetof(Project, moves));
         const std::string apart = playApart(now, then);
         ++reached[left ? "a song that left played" : "a saved song played"];
         if (!apart.empty()) fail((left ? "the song a load left has other notes in its slot: " : "saved and loaded, it plays other notes: ") + apart);
