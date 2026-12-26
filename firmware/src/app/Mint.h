@@ -88,8 +88,7 @@ inline const char* word(const MintFx& f) {
         case CardTarget::Highest: return "HIGHEST";
         case CardTarget::Busiest: return "BUSIEST";
         case CardTarget::Quietest: return "QUIETEST";
-        case CardTarget::WorldA: return "WORLD A";
-        case CardTarget::WorldB: return "WORLD B";
+        case CardTarget::WorldA: case CardTarget::WorldB: return "WORLD";
         case CardTarget::Lane: return "LANE";
         default: return "GROUND";
     }
@@ -104,7 +103,7 @@ inline const char* knobWord(const MintFx& f) {
         case CardDo::Swing: return "SWING";
         case CardDo::Rest: return "ENERGY";
         case CardDo::Pitch: return "PITCH";
-        case CardDo::WorldKnob: return f.index == kKnobMischief ? "MISCHIEF" : f.index == kKnobQuantize ? "QUANTIZE" : (CardTarget)f.target == CardTarget::WorldB ? "WORLD B" : "WORLD A";
+        case CardDo::WorldKnob: return f.index == kKnobMischief ? "MISCHIEF" : f.index == kKnobQuantize ? "QUANTIZE" : "WORLD";
         default: return "MOVE";
     }
 }

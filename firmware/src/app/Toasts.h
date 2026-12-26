@@ -37,7 +37,7 @@
     X(EightAreSteps, "KEYS 1 TO 8 ARE STEPS, ARROWS GO ON") \
     X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
     X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
-    X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
+    X(StepIsCopied, "A STEP IS COPIED: " GLYPH_STEP " PASTES IT") \
     X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_FORK " GOES THERE")
 
 // What waits for the bar line or the end of a Ground is no toast: the footer's NEXT shows it (gfx/Screen.cpp drawNext). A press that only queues something
