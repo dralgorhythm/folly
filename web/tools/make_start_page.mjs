@@ -141,7 +141,7 @@ const make = {
   worlds: () => plays.map(world).join("\n"),
   engines: () => engines.map(engine).join("") + next,
   eight, how: () => HOW,
-  worldKnobs: () => facts.screens["WORLD"].slice(4).join(", ").replace(/, (?=[^,]*$)/, " and "),
+  worldKnobs: () => facts.screens["WORLD RUNS"].slice(4).join(", ").replace(/, (?=[^,]*$)/, " and "),
   laneEffects: () => effects("l", facts.laneEffects, words.laneEffects, "FX") + next,
   echoes: () => effects("f", models("DELAY"), words.echoes, "DELAY"),
   rooms: () => effects("r", models("REVERB"), words.rooms, "REVERB") + next,
