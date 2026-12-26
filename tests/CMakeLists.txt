@@ -305,6 +305,8 @@ target_include_directories(screens_golden_test PRIVATE ${CMAKE_CURRENT_SOURCE_DI
 with_engines(screens_golden_test)
 target_compile_definitions(screens_golden_test PRIVATE DBOY_ALL_PHRASES=1 DBOY_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/app/golden")
 target_compile_options(screens_golden_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+find_package(ZLIB REQUIRED)   # the references are PNG files (app/GreyPng.h)
+target_link_libraries(screens_golden_test PRIVATE ZLIB::ZLIB)
 add_test(NAME screens_golden COMMAND screens_golden_test)
 
 # The evening shore (app/UiKnock.cpp), the knock's page, a staged option (tests/app/test_knock_page.cpp). Every test of a staged page has all of them on,

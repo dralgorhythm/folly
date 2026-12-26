@@ -679,6 +679,37 @@ void testStoredNotes() {
             delete bent;
         }
     }
+    {   // a rhythm on a FOLLOWS KEY lane with BASE up an octave of its scale, one hit pressed off and on again (so a hand wrote that step, on
+        // position 0): the pressed step and the untouched hits are one note, and stay one when SCALE goes to a scale of another size
+        static int scaleNow;
+        const auto pitches = [](int scale) {
+            scaleNow = scale;
+            Run r([](app::Project& pj) {
+                makeBand(pj);
+                pj.scale = 1;   // MAJOR, where the step is pressed
+                app::Ground& g = pj.grounds[0];
+                app::LaneHead& h = g.lanes[kLead];
+                for (int i = 0; i < h.len; ++i) app::freshStep(app::stepAt(g, kLead, i), h.gate);
+                h.source = app::SRC_EUCLID;
+                h.euK = h.len / 2;
+                h.euR = 0;
+                h.base = 7;
+                app::flipStep(pj, g, kLead, 0);
+                app::flipStep(pj, g, kLead, 0);
+                pj.scale = (uint8_t)scaleNow;
+            });
+            r.play(4);
+            std::vector<int> v;
+            for (const Note& n : r.lane(kLead)) v.push_back(n.pitch);
+            return v;
+        };
+        for (int scale : {1, 2, 10, 11, 12}) {   // MAJOR, MINOR, MAJ PENT, MIN PENT, BLUES
+            const std::vector<int> v = pitches(scale);
+            int apart = 0;
+            for (int x : v) apart += x != v[0];
+            CHECK(v.size() >= 16 && apart == 0, "a rhythm's pressed step and its untouched hits, SCALE %s: %d of %zu on another note", app::kScales[scale].name, apart, v.size());
+        }
+    }
     {   // PITCH turned from FOLLOWS KEY to OWN NOTES rewrites nothing: the scale run is the notes it was
         Run key(makeBand), own([](app::Project& pj) { makeBand(pj); pj.grounds[0].lanes[kLead].pitch = (uint8_t)app::Follow::Free; });
         key.play(4);

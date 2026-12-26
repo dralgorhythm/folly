@@ -38,7 +38,7 @@ inline uint8_t tagAt(const Ground& g, int step) {
 }
 
 // Whether a lane holds a note that was written from its home: any step a hand wrote, on or off (one turned off keeps its note for the hand that
-// turns it on again, and a rhythm may hit it). A step no hand wrote is none: it plays the resting position wherever the lane stands (lens::rests).
+// turns it on again, and a rhythm may hit it). A step no hand wrote is none: it plays the resting position (lens::rests), where a written position 0 does.
 // While a lane holds one its home stays: a new home would read every written step from the wrong place.
 inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
     for (int i = 0; i < cap::kMaxSteps; ++i)
