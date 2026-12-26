@@ -62,7 +62,9 @@ export function createLesson({ toast }) {
     p.innerHTML = was;
     box.style.minHeight = tall + "px";
   }
-  function open() { box.hidden = false; document.body.classList.add("along"); step(0); room(); }
+  // The strip's room, before its words are here: a slow phone draws the panel first, and it would be pushed down when they came (play.css has the height)
+  function reserve() { box.hidden = false; document.body.classList.add("along"); }
+  function open() { reserve(); step(0); room(); }
 
   const barMs = () => 240000 / now.bpm;
   const did = (what) => { left = left.filter((goal) => !what(goal)); };
@@ -91,16 +93,18 @@ export function createLesson({ toast }) {
   return {
     async wire() {
       if (!box) return;
-      lesson = await (await fetch("lesson-play-it.json")).json();
+      $("#alongSkip").onclick = () => { see(); close(); };
+      if (!seen()) reserve();
+      try { lesson = await (await fetch("lesson-play-it.json")).json(); } catch (e) { close(); throw e; }
       addEventListener("resize", room);
       document.fonts?.ready.then(room);
-      $("#alongSkip").onclick = () => { see(); close(); };
       $("#alongAgain").onclick = () => {
         $("#menu").hidePopover();
         if (song === lesson.song) open();
         else toast("The first minute plays the song DEMO. Load it from Projects first: that is F on the right.", 6000);
       };
-      if (!seen() && (song === null || song === lesson.song)) open();
+      if (box.hidden) return;   // (skipped meanwhile, or there is no engine to play it on)
+      if (song === null || song === lesson.song) open(); else close();
     },
     // what the panel sends the firmware
     sent(m) {
@@ -117,6 +121,6 @@ export function createLesson({ toast }) {
       if (song !== m.song) { song = m.song; if (at === 0 && lesson && song !== lesson.song) close(); }
       if (lesson) look(m.knobs);
     },
-    close: () => { if (box && at >= 0) close(); },
+    close: () => { if (box && !box.hidden) close(); },
   };
 }
