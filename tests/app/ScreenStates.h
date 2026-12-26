@@ -387,6 +387,12 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(3); r.ui->layerUp(3);
              r.st(3, 2).flags = kStepOn; r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
          }},
+        {"keys_on", [](Rig& r) {   // KEYS on a sound page: the lane keys' notes stand where the lanes stood, one of them held (Bb minor: names of two letters)
+            r.pj->key = 10; r.pj->scale = 2;
+            r.key(Key::Grit);
+            r.ui->keyDown(Key::Shift); r.key(Key::Osc2); r.ui->keyUp(Key::Shift);
+            r.ui->layerDown(2);
+        }},
         {"step1", [](Rig& r) {
              r.stepNext(); r.st(0, 2).flags = kStepOn; r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);

@@ -111,6 +111,8 @@ class Sequencer {
     // A MIDI key went down on lane li (REC is on: Transport::recKeys) or up. `pitch`: what it plays, a note, or a sampler's semitones; kLiveBase: the
     // lane's own sound (a trigger note)
     void midiKeyDown(int li, int vel, int pitch);
+    int notchFor(int li, int pitch, const HeardChord& c, int& off);
+    static constexpr int kHeldSteps = 16 * cap::kMaxSteps;   // count-ok: minutes
     void midiKeyUp(int li, int pitch);
     bool begun() const { return running_ && tp_.playGen == gen_; }
     double clockTickAt(uint32_t n) const {
@@ -209,6 +211,7 @@ class Sequencer {
         uint8_t fx;           // 0 a note (start or end), 1 an effects lock takes hold, 2 it lets go
         uint8_t ghost;        // a world hit: its lane step + 1, lit on the lane's ghost row when it starts; 0 none. kLights: its lane leans, so its light flips now
         uint8_t side;         // a shadowed world's hit (TEMP, app/Temp.h): sideTag(); 0 an ordinary event. Decided when it is due (sidePlays)
+        // (kRests: a hand plays its lane, so it is not to start)
         int8_t notch;         // a shadowed world's hit: what PRINT keeps when it sounds (tapHit's notch)
         bool start;
         NoteStart note;
@@ -444,13 +447,15 @@ class Sequencer {
     bool patternEnd();            // false: a song that stops has ended
     void push(const Ev& e);
     void dropStarts();
+    static constexpr uint8_t kRests = 0xff;   // Ev::side
+    void restLanes(uint64_t end);
     void deliver(uint64_t end, uint32_t nowMs);
     uint64_t timeOf(const Ev& e) const;
     uint64_t lineSample(core::TickPos line);   // down(ticks_.sampleOf(line)), kept for the step being read (lineKey_)
     struct KeyHeld { uint64_t at; uint16_t place; uint8_t lane, ground; int8_t notch; bool on, rec; };
     double intoStep(uint64_t at) const;
     void keyLength(KeyHeld& k, uint64_t end);
-    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key);
+    void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key, bool exact = false);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it

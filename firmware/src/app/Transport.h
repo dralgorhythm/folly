@@ -19,6 +19,7 @@ namespace app {
 // A lane key played on HOME (design L9): the main loop posts it with the audio block and sample its press was stamped in (S07), the
 // sequencer plays it in the audio interrupt at that sample of a block, so taps keep their spacing however late the main loop reads them.
 constexpr int8_t kLiveBase = -128;   // LiveHit/RecHit::notch: the lane's BASE (a HOME tap), no note of its own
+constexpr int8_t kLiveLost = -127;   // RecHit::notch: heard, and no step of the lane can hold it (KEYS)
 struct LiveHit {
     uint8_t lane, vel;
     uint16_t frame;
@@ -28,6 +29,7 @@ struct LiveHit {
     static constexpr uint8_t kNoKey = 0xff;
     uint8_t key = kNoKey;       // the lane key that plays it, on a lane that follows the key or the chord: it sounds until the key is up (kNoKey: a step)
     bool up = false;            // that key is up
+    bool exact = false;         // KEYS (app/PlayKeys.h): `notch` is semitones over the key note, on every lane
     static constexpr uint8_t kChord = 0xef;   // `lane`: no hit, the chord the hits after it sound in while the music is stopped; `notch` = degree | core::kChordTapBorrow (HARMONY: a chord written is heard)
     static constexpr uint8_t kHands = 0xf0;   // `lane` from here on: `key` is a World's own (worlds/World.h HANDS), the one in slot lane - kHands
 };
@@ -148,6 +150,7 @@ struct Transport {
     // Solo: a bit per lane that is heard, 0: no solo, each lane's own mute decides (laneHeard). The main loop writes it (Ui::soloLane); it is
     // how the player listens, not part of the song: no save, UNDO or export has it.
     volatile uint16_t solo = 0;
+    volatile uint16_t rests = 0;   // KEYS: the lanes a hand plays, whose own notes wait (their followers and the worlds go on). The main loop's
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     volatile uint8_t recKeys = 0;   // REC is on and the music plays: a MIDI keyboard's notes are written as the lane keys' are
     TapRing<RecHit> recorded;  // the ones REC was on for, placed in the Ground: sequencer to main loop
