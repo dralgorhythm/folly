@@ -1016,7 +1016,7 @@ static void testPanelForgets(bool playing) {
     }
 }
 
-// What a load says is the same stopped and playing, the worst first: an older save, samples that are not there, sounds converted, a kit a slot names.
+// What a load says is the same stopped and playing, the worst first: an older save, samples that are not there, a kit a slot names; or that it did not.
 static void testLoadSays(bool playing) {
     const std::string how = playing ? ", playing" : ", stopped";
     const auto second = [](Rig& r) { for (int b = 0; b < 4000 && !has(r.toast(), "NO KIT"); ++b) { r.sv.now += 20; r.ui->tick(); } return r.toast(); };
@@ -1028,15 +1028,15 @@ static void testLoadSays(bool playing) {
         bringIn(r, playing);
         ok(r.sv.lastBusy == Toast::Loading && has(r.toast(), "NEW ONE LOADED"), "LOADING while the card is read, then its name: " + r.toast() + how);
     }
-    {   // a song from before CATHODE went
+    {   // a song from before a step stored its pitch: refused, and what plays goes on
         Rig r;
         std::vector<uint8_t>& file = r.sv.card[3];
         file.resize(1u << 20);
-        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/k6_song.nmpj", "rb");
+        FILE* f = fopen(DBOY_STORAGE_FIXTURES "/before_pitch_song.nmpj", "rb");
         file.resize(f ? fread(file.data(), 1, file.size(), f) : 0);
         if (f) fclose(f);
         bringIn(r, playing);
-        ok(has(r.toast(), "LOADED") && !has(r.toast(), "CONVERTED"), "it loads as any other: " + r.toast() + how);
+        ok(has(r.toast(), "SLOT 4 UNREADABLE") && !r.isNew(), "a song this build refuses: " + r.toast() + how);
     }
     {
         Rig r;
@@ -1069,6 +1069,33 @@ static void testDotOnTheBar() {
         for (int b = 0; b < 3; ++b) r.block();
         ok(r.tp.playing && from != r.pj->name && r.ui->unsaved() == !again && r.ui->unsaved() == r.ui->edited(), std::string(again ? "REDO brings the song with no changes, and the dot goes" : "UNDO brings the song with a changed TEMPO, and its dot") + " on the line: " + r.pj->name + ", dot " + std::to_string(r.ui->unsaved()) + ", changes " + std::to_string(r.ui->edited()) + ", at step " + std::to_string(r.tp.gstep));
     }
+}
+
+// Load B, UNDO, load C before the bar has turned back: C comes, and UNDO of it brings B, wherever in the bar C was asked for. The look UNDO takes when the
+// hands have rested may be going on as C lands (#2021).
+static void testLoadOverUndo() {
+    int turns = 0, asB = 0;
+    for (int wait = 0; wait < 4000; wait += 25) {
+        Rig r;
+        r.pj->rowLen = r.made->rowLen = 0;   // (none has an end: C comes on the next line)
+        strcpy(r.made->name, "SONG B");
+        ok(r.sv.saveSlot(3, *r.made), "(B is on the card)");
+        strcpy(r.made->name, "SONG C");
+        ok(r.sv.saveSlot(4, *r.made), "(and C)");
+        r.ui->refreshCard();
+        const auto lands = [&](const char* name) { for (int b = 0; b < 8000 && strcmp(r.pj->name, name); ++b) r.block(); for (int b = 0; b < 200; ++b) r.block(); };
+        r.play(); r.to(5);
+        r.load(3); lands("SONG B");
+        r.to(17);
+        tapKey(r, Key::SongK);
+        for (int b = 0; b < wait; ++b) r.block();
+        if (strcmp(r.pj->name, "SONG B")) break;   // (the line came first: the old song is back)
+        r.load(4); lands("SONG C");
+        ++turns;
+        tapKey(r, Key::SongK); lands("SONG B");
+        asB += !strcmp(r.pj->name, "SONG B") && r.ui->undoing().undos() == 1;
+    }
+    ok(turns > 100 && asB == turns, "a song asked for over an UNDO that waits goes back to the one that played: " + std::to_string(asB) + " of " + std::to_string(turns));
 }
 
 // UNDO on the bar line has the old song at the level it had, and in no slot if its own was deleted meanwhile. One of the firmware's own goes by its name.
@@ -2088,6 +2115,7 @@ int main() {
     testStopOnTheWay();
     for (const uint8_t state : {REC_ARMED, REC_TAKING, REC_DONE}) for (const bool waited : {false, true}) testTakeIsOpen(state, waited);
     testUndoOnTheBar();
+    testLoadOverUndo();
     testDotOnTheBar();
     testRedoToASlot(false);
     testRedoToASlot(true);

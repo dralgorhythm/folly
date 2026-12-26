@@ -875,17 +875,18 @@ static void testEngines() {
         ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL, "PM_LEVEL reads back from a version 2 file");
         b[kPresetOffSends + kPresetSends] = 64; refix(b);
         ok(parseBytes(b) == PresetParse::Field, "a mask bit past PM_MATCHED is refused");
-        // DRIVE and BITS: written as today's; the same bytes without PM_MATCHED are an older file, whose sound is kept
+        // DRIVE and BITS: written as today's; the same bytes without PM_MATCHED are an older file
         namespace col = engines::colour;
         t.colour[col::DRIVE] = 500; t.colour[col::BITS] = 500;
         encodePresetFile(t, b.data());
         ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL && !memcmp(back.colour, t.colour, sizeof t.colour), "DRIVE and BITS read back as written");
-        b[kPresetOffSends + kPresetSends] = PM_LEVEL; refix(b);
-        ok(parseBytes(b, &back) == PresetParse::Ok && back.colour[col::LEVEL] == -120 + col::driveTrim(500) && back.colour[col::DRIVE] == 500 && back.colour[col::BITS] == 125,
-           "an older file: the trim takes DRIVE's cut back, BITS names the same depth (9 bits)");
-        b[kPresetOffSends + kPresetSends] = 0; refix(b);
-        ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL && back.colour[col::LEVEL] == col::driveTrim(500), "... and one with no trim of its own gets one");
-        ok(col::bitsFromOld(0) == 0 && col::bitsFromOld(400) == 0 && col::bitsFromOld(1000) == 1000 && col::driveTrim(0) == 0, "BITS over 10 bits was silent: off; 2 bits stays 2 bits");
+        for (int only : {col::DRIVE, col::BITS}) {
+            PresetRecord one = t;
+            one.colour[col::DRIVE + col::BITS - only] = 0;
+            encodePresetFile(one, b.data());
+            b[kPresetOffSends + kPresetSends] = PM_LEVEL; refix(b);
+            ok(parseBytes(b) == PresetParse::Field, "an older file that uses either is refused");
+        }
         t.colour[col::DRIVE] = t.colour[col::BITS] = 0;
         st.put(t, fname(720, "Trimmed"));
         freshLibrary();

@@ -24,7 +24,6 @@ constexpr int kFarFrom = 112;   // count-ok: where a knob with a `far` leaves it
 const char* fxViewName(int view);
 int fxCount(int view);                      // knobs in the view that hold a value
 int fxValueCount(int view);                 // values the view stores: fxCount, plus MODEL and CHARACTER for DELAY and REVERB, PUMP's four for COMP
-int16_t decayFromOld(int16_t v);            // REVERB DECAY as songs stored it while it ended at 12 s: the stop nearest that tail now
 constexpr int kSpringDampTop = 64;          // SPRING's springs carry nothing over 4 kHz (fx/FxSpring.cpp kDampMaxHz), half-way up REVERB's DAMP
 double fxReal(const FxParamDef& d, int v);  // the value in real units (a list: the index)
 void formatReal(Text& out, FxUnit unit, double real);   // "5.0 kHz", "2.5 s"
@@ -50,10 +49,6 @@ int fxCharacterDefault(int view, int model);
 
 // The comp's ratio list entry as a number (the last, "INF", is 100).
 double compRatio(int index);
-// An effect's value from a file saved before 2026-12-22, as it was heard: COMP's RATIO had three settings under its nine names (2:1, 4:1 and
-// 10:1), its ATTACK stopped at 30 ms and its RELEASE at 100, ROOM's EARLY could
-// not be heard, and PUNCH's FILTER went on to silence. `fx`: the file's own, for its MODEL.
-int16_t fxFromOld(const FxSettings& fx, core::UnitId unit, int i, int16_t v);
 
 }  // namespace app
 
