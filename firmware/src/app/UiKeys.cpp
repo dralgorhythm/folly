@@ -317,9 +317,10 @@ void Ui::verbTap(Key k) {
 }
 // A lane key right after the verb: as with L, which of the two comes up first says what was meant
 void Ui::verbPress(int i) {
-    if (const Key k = holds_.verb; ps.mode == Mode::Step && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && i < 8) {   // count-ok: the steps' keys
+    if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
         sayCopied();
+        if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed hit, then its next note)
         layerDown(i);
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }
         return;

@@ -332,7 +332,7 @@ int main() {
     {
         Rig r;
         board::makeEnginesScene(*r.pj);
-        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "SOURCE", "NOTES", "STEPS", "MIX", "HAND", "OSC 2", "GRIT", "MORE", "SLICE", "SOUNDS"};
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "NOTES", "STEPS", "MIX", "HAND", "OSC 2", "GRIT", "MORE", "SLICE", "SOUNDS"};
         const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
         for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
         const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };

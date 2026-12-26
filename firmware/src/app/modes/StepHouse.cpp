@@ -364,6 +364,7 @@ bool StepMode::knobHome(const Bind& b) {
         case BD::ArpGate: ln.arp.gate = kStart.gate; return true;
         default: break;
     }
+    if (b.id == StepSlide && !stepKnobs()) { p_.project().sounds[ps.sel].colour[engines::colour::SLIDE] = 0; return true; }
     if (!stepKnobs()) return false;
     if (!mine()) return true;
     bool known = true;

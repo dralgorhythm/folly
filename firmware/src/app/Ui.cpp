@@ -391,7 +391,7 @@ void Ui::frame(UiFrameState& f) const {
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
     const bool house = stepMode_.house();   // a window for every step of every lane
     if (ps.mode != Mode::Play && !song && !house) return;
-    const bool home = ps.mode == Mode::Play || song || house;   // SOURCE draws the selected lane, and the one it follows with every hit it has
+    const bool home = ps.mode == Mode::Play || song || house;   // STEPS and NOTES draw the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
     if (ps.mode == Mode::Play)
         for (int li = 0; li < kLanes; ++li) {
@@ -2900,7 +2900,7 @@ uint16_t Ui::rest() const {
 
 // The pages whose picture moves between steps while it plays, so they are drawn at the display's own pace and not once a 16th (8 frames a second at
 // 120 BPM). A page joins when its frame while playing fits that pace (docs/LEDGER.md, Screens).
-// WORLD, MIX, FX and COLOUR do all the time, SOURCE while a world plays the lane and the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
+// WORLD, MIX, FX and COLOUR do all the time, the song pages while the song plays; EXCITE's, BODY's and the engine's own COLOUR pages while the lane's last hit plays out in them, however long it is held.
 bool Ui::movesBetweenSteps() const {
     constexpr uint32_t kPlaysOutMs = 4000;   // about the longest DECAY
     const Mode m = mode();

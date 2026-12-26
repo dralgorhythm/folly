@@ -330,10 +330,10 @@ void CardTable::layDrums(LaneHead& h, const Phrase& p) {
     setPhraseRate(h, PR_NORMAL);
 }
 
-// The length a LENGTH move is on: the phrase's or the lane's own, whichever it played as the card landed. The hand may have turned SOURCE since.
+// The length a LENGTH move is on: the phrase's or the lane's own, whichever it played as the card landed. The hand may have turned PATTERN since.
 constexpr uint8_t kOnPhrase = 1, kNoOwnLength = 2;   // a LENGTH move's index
 static uint8_t& lenOf(LaneHead& h, const CardMove& m) { return (h.source == SRC_PHRASE) == ((m.index & kOnPhrase) != 0) ? h.len : h.lenAway; }
-// A phrase lane that knows no length of its own would take the card's with it as SOURCE turns, and keep it: while the card lies it has the one it played.
+// A phrase lane that knows no length of its own would take the card's with it as PATTERN turns, and keep it: while the card lies it has the one it played.
 static void ownLength(LaneHead& h, CardMove& m) {
     if (h.source != SRC_PHRASE || h.lenAway) return;
     h.lenAway = h.len;
@@ -455,7 +455,7 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             break;
         }
         case CardDo::NewDrums: {
-            if (off) held = h.source == SRC_PHRASE;   // (not when its SOURCE was turned since)
+            if (off) held = h.source == SRC_PHRASE;   // (not when its PATTERN was turned since)
             if (!held) break;
             const CardMove was = m;
             const uint8_t lay = h.over;
@@ -659,7 +659,7 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::NewDrums: {
                 LaneHead& h = g.lanes[m.at];
                 const uint8_t source = m.index & kLentSource;
-                if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its SOURCE was turned since: that is the hand's)
+                if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its PATTERN was turned since: that is the hand's)
                 laneLent(h, (uint8_t)((m.index & (kLentSource | kLentOver)) | (h.over ? kLentOver : 0)), (uint8_t)(m.did & 0xff));   // (in the World a hand gave it since, if one did)
                 setRates(h, m.index >> 4);
                 h.phrase = (uint16_t)m.old;

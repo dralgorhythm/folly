@@ -537,7 +537,7 @@ int main() {
         LaneHead& h = pj.grounds[tp.pat].lanes[2];
         setSource(h, SRC_STEPS);
         h.phrase = 0;
-        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
+        for (int i = 0; i < 2; ++i) sm.apply(bindAt(sm, 0), 1);
         sm.rest();   // (the hand rests: the lane takes it)
         ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "PATTERN to PHRASE takes a phrase into the project");
         ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 3).id == SourceMode::OnFill && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,

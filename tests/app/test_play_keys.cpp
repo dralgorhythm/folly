@@ -48,7 +48,7 @@ struct Player : Rig {
     void go(int ms) { for (int t = 0; t < ms; ++t) { seq->process(48, sv.now); ear.now += 48; ++sv.now; ui->tick(); } }
     void pick(int l) { home(); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); }
     void solo(int l) { key(Key::Mixer); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); pick(kLane); keys(); }
-    void keys() { shiftKey(Key::Osc2); }
+    void keys() { if (ui->mode() == Mode::Play) key(Key::Flt1); shiftKey(Key::Osc2); }   // from HOME by way of EXCITE, where the dot lights notes
     std::string play(std::initializer_list<int> ks) {   // each for 50 ms; the pitches of the lane that sounded
         ear.clear();
         for (int k : ks) { ui->layerDown(k - 1); go(50); ui->layerUp(k - 1); go(10); }
@@ -66,7 +66,7 @@ void testNotes() {
         const std::string on = std::string(" on a ") + nameOf(f) + " lane: ";
         const uint32_t mark = projectMark(*r.pj);
         r.keys();
-        ok(r.ui->keysOn() && r.ui->mode() == Mode::Notes && has(r.toast(), "LANE 10"), "nine dots and SOURCE's key: SOURCE, and the keys are the lane's: " + r.toast());
+        ok(r.ui->keysOn() && r.ui->place() == Place::Excite && has(r.toast(), "LANE 10"), "nine dots and NOTES' key: the page stays, and the keys are the lane's: " + r.toast());
         std::string s = r.play({1, 2, 3, 4, 5, 6, 7, 8});
         ok(s == "57 59 60 62 64 65 67 69 ", "A minor from the key note under ROOT" + on + s);
         r.ui->keyDown(Key::Shift);
@@ -363,7 +363,9 @@ void testHands() {
     r.key(Key::Lane); ok(!r.ui->keysOn() && has(r.toast(), "KEYS OFF"), "L ends it: " + r.toast());
     r.key(Key::Flt1); ok(!r.ui->keysOn(), "for good");
     r.keys(); r.keys(); ok(!r.ui->keysOn() && r.ui->place() == Place::Excite, "and so does the same press again");
-    r.home(); r.keys(); r.keys(); ok(!r.ui->keysOn() && r.ui->mode() == Mode::Play, "which goes back to the page it left");
+    r.home(); r.shiftKey(Key::Osc2); ok(r.ui->keysOn() && r.ui->mode() == Mode::Notes, "from HOME it opens NOTES, where the keys are notes already");
+    r.shiftKey(Key::Osc2); ok(r.ui->keysOn() && has(r.toast(), "LANE 10"), "and says so there: " + r.toast());
+    r.key(Key::Osc2); ok(!r.ui->keysOn() && r.ui->mode() == Mode::Play, "its key goes back to the page it left");
     r.pick(0); r.key(Key::Sub); r.ui->layerDown(0); r.key(Key::Flt1); r.ui->layerUp(0);
     ok(r.ui->lockOpen(), "a step's lock"); r.keys(); ok(!r.ui->lockOpen() && r.ui->keysOn(), "is closed by KEYS");
 }

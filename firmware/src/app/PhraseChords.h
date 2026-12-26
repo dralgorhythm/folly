@@ -1,4 +1,4 @@
-// The chords a card's MIDI file has, beside the phrase it gives (M15; app/MidiPhrase.h reads them, app/PhraseBank.h holds them, SOURCE's three
+// The chords a card's MIDI file has, beside the phrase it gives (M15; app/MidiPhrase.h reads them, app/PhraseBank.h holds them, STEPS' three
 // bars takes them): a Ground's progression, without the settings that are the player's (WANDER, STACK, SPREAD).
 #pragma once
 #include <stdint.h>

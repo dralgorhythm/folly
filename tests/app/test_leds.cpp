@@ -239,25 +239,27 @@ static void pageRules() {
     r.key(Key::Amp);
     asks("WHICH LANES MOVE", "MOD");
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 4 && laneKeys(ledView(*r.ui, slowOn)) == (1u << 4 | 1u), "lane 5 is moved, lane 1 is selected: " + bin(laneKeys(ledView(*r.ui, slowOn)), 10));
-    // STEP with SHIFT: the keys pick lanes; on a lane that follows the harmony they are notes
+    // STEPS with SHIFT: the keys pick lanes. NOTES: where the scale starts, or the picked hit's own note
     r.key(Key::Lane);
     r.stepNext();
     r.lane(0).len = 16; setSource(r.lane(0), SRC_STEPS); r.lane(0).pitch = (uint8_t)app::Follow::Free;
-    asks("WHICH STEPS", "STEP");
+    asks("WHICH STEPS", "STEPS");
     r.ui->keyDown(Key::Shift);
-    asks("WHICH LANE", "STEP with SHIFT");
+    asks("WHICH LANE", "STEPS with SHIFT");
     r.ui->keyUp(Key::Shift);
     r.lane(0).pitch = (uint8_t)app::Follow::Key;
-    r.key(Key::Sub);
-    asks("WHICH NOTE", "NOTES");
-    for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
-    ok(laneKeys(ledView(*r.ui, off)) == 0, "no note at the cursor: dark");
+    r.key(Key::Osc2);
+    asks("WHERE IS THE KEY", "NOTES");
+    ok(laneKeys(ledView(*r.ui, off)) == (1u | 1u << 7), "the key note and its octave: " + bin(laneKeys(ledView(*r.ui, off)), 10));
+    setStepOn(r.st(0, 0), true);
+    r.key(Key::Right);
+    asks("WHICH NOTE", "NOTES with a hit picked");
     r.ui->layerDown(6);
-    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "the note written at the cursor: " + bin(laneKeys(ledView(*r.ui, off)), 10));
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "the note given to the hit: " + bin(laneKeys(ledView(*r.ui, off)), 10));
     r.ui->layerUp(6);
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "let go, the cursor stays on the note: its key stays lit");
     r.tp.playing = 1; r.tp.shownStep = 16;
-    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "playing, the note of the step that sounds");
+    ok(laneKeys(ledView(*r.ui, off)) == 1u << 6, "playing, still the picked hit's");
     r.tp.playing = 0; r.tp.shownStep = -1;
 }
 

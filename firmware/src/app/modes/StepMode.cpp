@@ -46,14 +46,18 @@ constexpr int kSlideKey = kLockColour + engines::colour::SLIDE;
 const core::ParamDef& slideDef() { return engines::colour::kParamDefs[engines::colour::SLIDE]; }
 }  // namespace
 
-int StepMode::slidePos() const { return stepPos(p_.ps.sel, p_.ps.cursor); }
+int StepMode::slidePos() const { return stepKnobs() ? stepPos(p_.ps.sel, p_.ps.cursor) : -1; }   // -1: the whole lane's
 int StepMode::slideMs() const {
     const int pos = slidePos(), own = p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE];
-    return lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
+    return pos < 0 ? own : lockValue(p_.pattern(), pos, (uint8_t)kSlideKey, (int16_t)own);
 }
 
 void StepMode::bindings(Bind b[8]) const {
-    if (!stepKnobs()) { laneKnobs_.bindings(b); return; }
+    if (!stepKnobs()) {
+        laneKnobs_.bindings(b);
+        if (sub() && !p_.lane().arp.mode) setBind(b, 7, StepSlide);   // (no arpeggio has a length of its own to set: the seat is the whole lane's SLIDE)
+        return;
+    }
     const bool smp = p_.isSamplerPart(p_.ps.sel);
     const bool sliced = smp && p_.soundValue(p_.ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF;
     // the row under the screen is the same on both pages: the note, and how it is struck
@@ -111,7 +115,7 @@ bool StepMode::describe(const Bind& bd, int i, Cell& c) const {
         case StepSlide: {
             const int v = slideMs(), pos = slidePos();
             int first = 0;
-            const int n = findLocks(p_.pattern(), pos, &first);
+            const int n = pos < 0 ? 0 : findLocks(p_.pattern(), pos, &first);
             c.label.add("SLIDE");
             if (v) c.value.num(v).add(" ms"); else c.value.add("OFF");
             c.bar = travelOf(slideDef(), slideDef().hi, v);
@@ -162,6 +166,7 @@ bool StepMode::apply(const Bind& bd, int d) {
         }
         case StepSlide: {
             const int v = turnedParam(slideDef(), slideDef().hi, slideMs(), d), at = slidePos();
+            if (at < 0) { p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE] = (int16_t)v; return true; }
             bool ok;
             {
                 const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)

@@ -45,7 +45,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         when           from which ENERGY up to which each hit plays, a character a step, read beside `hits` and repeated like it: . every
                        level, - from GROUND up (gone at BREAK), + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only (gone
                        once the song lifts). One character alone is the whole lane's. Beside a phrase, the lane holds the phrase's steps as
-                       its own (its SOURCE is STEPS). Beside a world it is for the lane's own hits: the world's
+                       its own (its PATTERN is YOUR STEPS). Beside a world it is for the lane's own hits: the world's
                        come and go by their rank
         notes          one per hit, whatever level it plays at, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one.
                        "3#" or "4b" is a semitone over or under that position: a note outside the key, which a lane that follows carries with it (issue 1935)
@@ -56,12 +56,12 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         pan            where it stands, -100 (left) to 100, when the Starter starts a song and the card's kit lands. Without a card_kit, or without
                        the card, the factory kit's own PAN stands
         root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
-                       under 0, in 24ths of a step (SOURCE's LEAN). speed: "half" or "double", its steps at that time (SOURCE's RATE). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
-        euclid         [hits, rotation] over `len`, in place of hits: SOURCE EUCLID. `notes` are then one per step, not one per hit
-        follow         a lane's number, in place of hits: SOURCE FOLLOW, every hit and note of that lane, from this one's own root
+                       under 0, in 24ths of a step (LEAN on STEPS). speed: "half" or "double", its steps at that time (RATE on STEPS). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
+        euclid         [hits, rotation] over `len`, in place of hits: PATTERN EUCLID. `notes` are then one per step, not one per hit
+        follow         a lane's number, in place of hits: PATTERN FOLLOW LANE, every hit and note of that lane, from this one's own root
         arp            [mode, rate, octaves]: UP, DOWN, UP/DN or RAND, 1 2 3 4 6 or 8 notes a step, 1..4 octaves (the lane's own steps only)
         strum          ms between the notes of a `chord`
-        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
+        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's PATTERN is
                        PHRASE, so CHANNEL scrolls to the next of its kind. `rotate` (the step it starts on) and `speed` are the lane's. It carries its own gate, timing and chances, plays CHORD
                        tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane

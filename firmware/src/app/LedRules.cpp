@@ -66,11 +66,12 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.pickLane = v.stepGrid && (ui.laneByPage() || (ui.shift() && !ui.keysOn()));
     v.notes = v.stepGrid && ui.noteKeys();
     if (v.notes && v.len > 0) {
-        const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
+        const int at = v.laneStep >= 0 && !ui.stepMode().picked() ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
-        if (stepOn(st)) v.note = stepNotch(pj, *v.ground, v.sel, st);   // the position it sits on: the lane key that writes it
+        if (stepOn(st) && !ui.keysOn()) v.note = stepNotch(pj, *v.ground, v.sel, st);   // a slice: the lane key that writes it
+        else if (stepOn(st)) for (int k = 0; v.note < 0 && k < PlayKeys::kNotes; ++k) if (ui.keyNote(k) == stepSounds(pj, *v.ground, v.sel, at, st, nullptr)) v.note = k;
     }
-    v.keys = ui.keysOn();
+    v.keys = ui.keysOn() && !(v.notes && ui.stepMode().picked());   // (a hit picked on NOTES: its own key, not the scale's ends)
     v.keysDown = ui.keysDown();
     v.latch = ui.keysLatch();
     v.keysLit = ui.keysLit();

@@ -160,7 +160,7 @@ static void drawWhoPlays(Canvas& cv, const Ground& g, const Project& pj, int li)
         }
         // the key after it, said as long as there is room for: a long name keeps its own letters first
         const int room = kTrackX - 22 - Canvas::measure(F::kDisplay600_16, t.c_str());
-        const char* const keys[] = {playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS IT" : GLYPH_DOT GLYPH_FORK " CHANGES", playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS" : ""};
+        const char* const keys[] = {playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS IT" : GLYPH_DOT GLYPH_STEP " CHANGES", playsByItself(ln) ? GLYPH_DOT GLYPH_KEEP " KEEPS" : ""};
         Text choose;
         choose.add(GLYPH_DOT).add(keymap::capOf(Key::Osc1)).add(" CHOOSES ONE");
         if (noWorld) { if (Canvas::measure(F::kDisplay600_16, choose.c_str()) <= room) t.add(choose.c_str()); }

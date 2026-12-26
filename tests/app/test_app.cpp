@@ -4747,6 +4747,7 @@ static void testSampleBrowser() {
         r.tp.pat = 1; ++r.tp.patChanges; r.ui->tick(); r.step(1);
         ok(!r.cell(0).pend && r.val(0) == r.name(r.nth("BASS", 9)), "the same step of another pattern has not moved");
         r.tp.pat = 0; ++r.tp.patChanges; r.ui->tick();
+        r.sv.now += feel::kSpentMs;   // (the Ground changed under a knob that turned a step: the hand rests first)
         // eight locks
         auto full = r.lane(7).st[7];
         for (int i = 0; i < 8; ++i) full.setLock(lockKey(PG_SAMP, i), 1);
@@ -4755,7 +4756,7 @@ static void testSampleBrowser() {
         r.step(1);
         full.ov = 0;
         r.turn(0, 1);
-        ok(!full.hasLock((uint8_t)key) && has(r.toast(), "STEP LOCKS FULL"), "a full step says so");
+        ok(!full.hasLock((uint8_t)key) && has(r.toast(), "STEP LOCKS FULL"), "a full step says so: " + r.toast());
     }
 
     {   // the folder of a step's pick is where the lane's next step starts, also when the folder knob never moved

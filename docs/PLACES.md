@@ -28,7 +28,7 @@ daytime, but late in it: light low from one side, the sky in bands, long shadows
 | The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel | the tower, cottages, the road |
 | Its hall | MIX, EQ, COMP, PUMP | one pair of curtains |
 | The farms behind | GRAIN, OWLS, PHASER, STUTTER, RESONATOR, CONSTELLATION, and CRUSH inside its cabin | hedges and field walls, the barn, low hills |
-| The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, SOURCE's stones, the start picture | pines, still ponds, the old ruin |
+| The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, the start picture | pines, still ponds, the old ruin |
 | High up and far north | METAL, MOD, FINDS' high lake, PRISM and COLOUR, ICE | snow lit from one side, the same peaks |
 | Down the fjord | ROOM, REVERB | one water in mist |
 | Elsewhere | SANDPILE's desert, FM's tank, the hill of an empty place | nothing: they are not made to belong |

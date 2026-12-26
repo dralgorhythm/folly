@@ -171,7 +171,7 @@ void SourceMode::open() {
     last_ = h;
 }
 
-// A knob is about to turn, before the page's bindings are read for it: the choice is open, and a knob that is not SOURCE's finds the page
+// A knob is about to turn, before the page's bindings are read for it: the choice is open, and a knob that is not PATTERN's finds the page
 // of the source the knob was left on (KIND, not the HITS that stood there a moment ago)
 void SourceMode::before(int enc) {
     settle();
@@ -183,7 +183,7 @@ void SourceMode::before(int enc) {
 }
 
 // Nine dots + three bars: the lane's own steps become a phrase of this project, one more on the PHRASE knob of every lane. The lane plays on as it
-// was, and its own SOURCE knob turned to PHRASE finds the new one.
+// was, and its own PATTERN knob turned to PHRASE finds the new one.
 void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
     if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
@@ -312,7 +312,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add(kOnFillNames[h.energy < kEnergyResponses ? h.energy : 0]);
             c.bar = h.energy / (float)(kEnergyResponses - 1);
             return true;
-        case Lean: {   // the whole lane, in percent of a step: said as STEP's NUDGE says one step
+        case Lean: {   // the whole lane, in percent of a step: said as NUDGE says one step
             const int l = leanOf(p_.project(), h, p_.ps.sel);
             c.label.add("LEAN");
             nudgeWords(c, l);

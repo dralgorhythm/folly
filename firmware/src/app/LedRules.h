@@ -67,7 +67,7 @@ struct LedView {
     int sel = 0;                             // the selected lane
     const volatile uint32_t* hitAtMs = nullptr;   // when each lane last played (Transport::hitAtMs), cap::kLanes of them
     // the step keys
-    bool stepGrid = false;                   // STEP's grid is on screen
+    bool stepGrid = false;                   // STEPS or NOTES is on screen
     bool lockOnPage = false;                 // a lock is open on a sound or FX page
     const Ground* ground = nullptr;          // the Ground on screen
     int stepPage = 0, len = 0, cursor = 0;   // the selected lane's page of steps, its length, the cursor step

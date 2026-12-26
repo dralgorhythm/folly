@@ -109,6 +109,7 @@ struct House {
     const SliceMap* const cut = slicing ? cutOf(sampleOf(pj, sel)) : nullptr;
     const bool synced = cut && slicing == SLICE_SYNC;
     const bool arps = own.arp.mode > 0 && steps && !cut;
+    const bool follows = Harmony::followOf(own, pj.sounds[sel].role) != Follow::Free;   // (else its notes have no harmony to stray from)
 
     const bool still = !ui.stepMode().onMusic();   // stopped, or a hand has stopped the page: it stays while the music goes on
     bool playing() const { return at >= 0.0f; }
@@ -355,6 +356,15 @@ struct House {
         }
     }
 
+    // STRAY: a dim twin of a lantern climbs or sinks to the note beside its own, the further and the brighter the more often the lane strays
+    void twin(int i, int x, int y, int w, int y0, int fl) const {
+        const float far = (float)own.stray / (float)lim::kStray.hi;
+        const int by = 3 + (int)(16.0f * far + (float)((i * 7 + i / 4) % 16) / 16.0f), to = clampi(i % 8 < 4 ? y - by : y + by, y0 + 4, fl - 5), dim = 40 + (int)(150.0f * far + (float)(i * 3 % 16) / 3.0f);   // (each a little ahead of the next: every click moves one)
+        put(cv, mix(colour(), kRoom, dim / 2), x + w / 2, to < y ? to : y, 1, to < y ? y - to : to - y);
+        put(cv, mix(colour(), kRoom, dim), x + 1, to - 2, w - 2, 5);
+        put(cv, mix(colour(), kRoom, dim), x, to - 1, w, 3);
+    }
+
     void lantern(int i, int x0, int y0, int fl) const {
         const StepView st = stepOf(i);
         if (!st.on) return;
@@ -369,6 +379,7 @@ struct House {
         const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked && n == 1, steps && (left(s) || (cut && sliceMuted(i, st)))};
         const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
         const float late = n > 1 ? (float)st.strum / stepMs(pj, g, sel) : 0.0f;   // STRUM: each note so much of a step after the one below it, to the same end
+        if (own.stray && follows && !left(s)) twin(i, x, middle(notes[n - 1], fl), longer ? 12 : w, y0, fl);
         // the string, from the ceiling through every note of it
         put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
         if (w > 16) put(cv, kCord, x + w - 6, y0 + 3, 1, foot - y0 - 3);
@@ -419,7 +430,17 @@ struct House {
         }
         for (int q = 0; q < last; ++q) put(cv, q % 4 ? 0x46344c : 0x6a5268, kX + q * kEach + 6, y0 + 3, 3, 1);   // a hook for each step's lantern
         for (int q = 4; q < kCols; q += 4) put(cv, kBeat, kX + q * kEach - 1, y0 + 3, 1, fl - y0 - 3);
-        for (int k = low; k <= low + rows; ++k) if (mod(k, cut ? 4 : 12) == 0) put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);   // count-ok: a rail at each root, or every four slices
+        // A rail at each root, or every four slices. On NOTES it is the song's key note, with its name outside the wall: turn ROOT, and the line climbs over it
+        const bool named = !cut && !smp && ui.noteKeys();
+        const int root = !named ? 0 : follows ? laneTonic(own.root, pj.key) : own.root;
+        for (int k = low; k <= low + rows; ++k) {
+            if (mod(named ? k + root - pj.key : k, cut ? 4 : 12)) continue;   // count-ok: slices, semitones
+            put(cv, 0x3a2540, kIn, middle(k, fl), kInWide, 1);
+            if (!named) continue;
+            Text t;
+            noteName(t, k + root, pj);
+            cv.text(F::kDisplay600_16, gfx::kWidth - 2, middle(k, fl) * kPx - 7, t.c_str(), kSoft, Align::Right);
+        }
         cv.pushClip(kIn * kPx, (y0 + 3) * kPx, kInWide * kPx, (fl - y0 - 3) * kPx);
         const int back = from >= kCols ? from - kCols : 0;   // (a long note of the bar before still hangs in this one)
         for (int far = 2; playing() && !arps && !bare && far > 0; --far)

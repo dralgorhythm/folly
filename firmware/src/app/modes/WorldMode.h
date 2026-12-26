@@ -76,7 +76,7 @@ class WorldMode final : public ModeController {
 
 int worldOfLane(const LaneHead& h);   // the slot of the World the lane is in or rides, -1: none
 
-// A lane's channel on the world it plays: a cell here and on SOURCE.
+// A lane's channel on the world it plays: PART's cell.
 void describeChannel(const Ground& g, const LaneHead& l, Cell& c);
 bool placeChannel(const Ground& g, const LaneHead& l, int& value, int& hi);
 void turnChannel(const Ground& g, LaneHead& l, int d);

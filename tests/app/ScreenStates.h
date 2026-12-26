@@ -236,8 +236,8 @@ struct Rig {
         fx::lane::defaults(d, to.v);
         if (d.nPresets) memcpy(to.v, d.presets[0].v, sizeof(int16_t) * d.nParams);
     }
-    void stepNext() { key(Key::Sub); }   // STEP: STEPS, then NOTES, and round
-    void nextFace() { if (ui->place() == Place::Info) shiftKey(Key::Right); else key(ui->place() == Place::Step ? Key::Sub : Key::Right); }   // the arrows move a page's faces; STEP has its own key, and on INFO they walk HARMONY: nine dots with them
+    void stepNext() { key(Key::Sub); }   // STEPS
+    void nextFace() { if (ui->place() == Place::Info) shiftKey(Key::Right); else key(Key::Right); }   // the arrows move a page's faces, and on INFO they walk HARMONY: nine dots with them
     void soundPage(int pg) {
         const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
         if (p == Place::Count) return;
@@ -451,15 +451,15 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
              laneToSteps(r.pj->grounds[r.tp.pat], 7); r.setNotch(7, 2, 5); setStepOn(r.st(7, 2), true); r.st(7, 2).vel = 50; r.setNotch(7, 4, -7);
          }},
-        {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
-        {"step_root", [](Rig& r) {   // a chord step whose own CHORD lock makes the FM sound a chord: the lane plays its root, and the header says so
+        {"notes_picked", [](Rig& r) { r.key(Key::Osc2); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); r.key(Key::Right); }},
+        {"notes_root", [](Rig& r) {   // a chord step whose own CHORD lock makes the FM sound a chord: the lane plays its root, and the header says so
              app::v10::setEngine(*r.pj, 0, core::unit::Fm, engines::paramsOf);
              r.pj->sounds[0].params[engines::fm::CHORD] = engines::fm::kMin7;
              r.pj->sounds[0].voices = 4;
-             r.stepNext(); r.stepNext(); r.chord(0, 0, 2); r.lock(0, 0, engines::fm::CHORD, engines::fm::kMin7);
+             r.key(Key::Osc2); r.chord(0, 0, 2); r.lock(0, 0, engines::fm::CHORD, engines::fm::kMin7); r.key(Key::Right);
          }},
-        {"drum2", [](Rig& r) {
-             r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext(); r.stepNext(); r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+        {"notes_drum", [](Rig& r) {
+             r.ui->layerDown(7); r.ui->layerUp(7); r.key(Key::Osc2); for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.lock(7, 2, Rig::kSmpKey, 2);
          }},
         {"step_tabs", [](Rig& r) { r.stepNext(); r.pj->key = 9; r.pj->scale = 8; r.chord(0, 0, 10); }},
@@ -770,9 +770,9 @@ inline const ScreenStateList& screenStates() {
         {"picker-end", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 500); }},
         {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
-             r.card(); r.stepNext(); r.stepNext();
-             r.ui->layerDown(2); r.ui->layerUp(2); setStepOn(r.st(7, 2), false);
-             r.folder(4, 2); r.pick(4, 5);
+             r.card(); r.key(Key::Osc2); for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             setStepOn(r.st(7, 2), false);
+             r.folder(0, 2); r.pick(0, 5);
          }},
         {"picker-lock", [](Rig& r) {
              r.card(); r.stepNext();
@@ -895,48 +895,41 @@ inline const ScreenStateList& screenStates() {
         // what a mover does shows on the knob it turns: the demo's kick on its own pages, playing: TUNE A and B up the octave, BEND and the DECAYs where they sound now
         {"listen_knobs", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Excite).key); r.play(2 * 375); }},
         {"listen_knobs_body", [](Rig& r) { listenKick(r); r.key(viewOf(Place::Body).key); r.play(2 * 375); }},
-        // SOURCE (F03): the default lane (EUCLID); a lane on WINDUP BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
-        {"source_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
-        {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
+        // STEPS by its PATTERN (F03): the default lane (EUCLID); a lane on WINDUP BOX (a lead: notes) playing, its neighbours in the scroll above and below; one on TRAP ROLL (a hat: hits as tall as loud)
+        {"steps_world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Sub); }},
+        {"notes_world", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, STRAY 30: its hits at their notes
             makeDemo(*r.pj);
             app::LaneHead& l = r.lane(2);
-            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.reach = 3; l.stray = 30;
+            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.stray = 30;
             r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2);
         }},
-        {"source_fill", [](Rig& r) {   // a Euclid lane on KEY that strays, FILL held: ACCENT's rims and ROLL's ticks lit
-            r.key(Key::Osc2);
+        {"steps_fill", [](Rig& r) {   // a Euclid lane on KEY that strays, FILL held: ACCENT's rims and ROLL's ticks lit
+            r.key(Key::Sub);
             r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).stray = 40; r.lane(0).energy = app::ER_BOTH;
             r.ui->keyDown(Key::Fill);
         }},
-        {"source_notes", [](Rig& r) {   // face two on the lane source_ladder has
-            makeDemo(*r.pj);
-            app::LaneHead& l = r.lane(2);
-            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.reach = 3; l.stray = 30;
-            r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); r.key(Key::Right);
-        }},
-        {"source_notes_phrase", [](Rig& r) {   // ... on a pitched phrase, FILL held
+        {"notes_phrase", [](Rig& r) {   // NOTES on a pitched phrase, FILL held
             phraseLane(r, 18); r.lane(0).pitch = (uint8_t)app::Follow::Key; r.lane(0).energy = app::ER_BOTH;
-            r.key(Key::Osc2); r.key(Key::Right); r.ui->keyDown(Key::Fill);
+            r.key(Key::Osc2); r.ui->keyDown(Key::Fill);
         }},
-        {"source_follow", [](Rig& r) { makeDemo(*r.pj); setSource(r.lane(1), SRC_FOLLOW); r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Osc2); }},
-        {"source_euclid", [](Rig& r) { r.key(Key::Osc2); }},
-        {"source_euclid_play", [](Rig& r) { r.lane(0).euK = 5; r.play(20 * 8); r.key(Key::Osc2); }},   // five hits: a star of threads, the one under way lit
-        {"source_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Osc2); }},
-        {"source_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); setSource(r.lane(0), SRC_PHRASE); r.key(Key::Osc2); }},
-        {"source_rhythm", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }},
+        {"steps_follow", [](Rig& r) { makeDemo(*r.pj); setSource(r.lane(1), SRC_FOLLOW); r.lane(1).follow = 0; r.ui->layerDown(1); r.ui->layerUp(1); r.play(6 * 375); r.key(Key::Sub); }},
+        {"steps_euclid", [](Rig& r) { r.key(Key::Sub); }},
+        {"steps_euclid_play", [](Rig& r) { r.lane(0).euK = 5; r.play(20 * 8); r.key(Key::Sub); }},   // five hits: a star of threads, the one under way lit
+        {"steps_phrase", [](Rig& r) { phraseLane(r, 18); r.play(20 * 8); r.key(Key::Sub); }},
+        {"steps_chords", [](Rig& r) { r.sv.bank = &HostServices::chordPhrase(); r.pj->key = 9; r.pj->scale = kScaleMinor; r.ui->takePhrase(0, r.sv.bank->at(0)); setSource(r.lane(0), SRC_PHRASE); r.key(Key::Sub); }},
         // RATE on a lane's own steps (#1486), in the second bar of a one-bar Ground: the ring's light at step 12 with the bar half done, and on HOME
         // each lane's where that lane is: 1 at half time, 2 at double, 3 as written
-        {"source_half", [](Rig& r) { twoRates(r); r.key(Key::Osc2); }},
+        {"steps_half", [](Rig& r) { twoRates(r); r.key(Key::Sub); }},
         {"home_rates", [](Rig& r) { twoRates(r); }},
-        // LEAN: a lane's hits off their lines, on SOURCE's pictures, HOME's rows and STEP's field (over a step's own NUDGE)
-        {"lean_ring", [](Rig& r) { r.lane(0).euK = 5; r.lane(0).lean = 9; r.play(20 * 8); r.key(Key::Osc2); }},
-        {"lean_phrase", [](Rig& r) { phraseLane(r, 18); r.lane(0).lean = -7; r.play(20 * 8); r.key(Key::Osc2); }},
-        {"lean_world", [](Rig& r) { makeDemo(*r.pj); r.lane(2).lean = 12; r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); }},
+        // LEAN: a lane's hits off their lines, on STEPS and in HOME's rows (over a step's own NUDGE)
+        {"lean_ring", [](Rig& r) { r.lane(0).euK = 5; r.lane(0).lean = 9; r.play(20 * 8); r.key(Key::Sub); }},
+        {"lean_phrase", [](Rig& r) { phraseLane(r, 18); r.lane(0).lean = -7; r.play(20 * 8); r.key(Key::Sub); }},
+        {"lean_world", [](Rig& r) { makeDemo(*r.pj); r.lane(2).lean = 12; r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Sub); }},
         {"lean_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).lean = (int8_t)(12 - l % 3 * 12); r.play(6 * 375); }},
         {"lean_step", [](Rig& r) { r.lane(0).lean = 8; app::stepAt(r.pj->grounds[0], 0, 4).micro = -12; r.stepNext(); }},
-        // LILT: a lane's hits as tall as they sound, in threes on SOURCE's ring and HOME's rows, on the beats in a phrase
-        {"lilt_ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 80; r.play(20 * 8); r.key(Key::Osc2); }},
-        {"lilt_phrase", [](Rig& r) { phraseLane(r, 49); r.lane(0).accent = -90; r.key(Key::Osc2); }},
+        // LILT: a lane's hits as tall as they sound, in threes on STEPS and in HOME's rows, on the beats in a phrase
+        {"lilt_ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 80; r.play(20 * 8); r.key(Key::Sub); }},
+        {"lilt_phrase", [](Rig& r) { phraseLane(r, 49); r.lane(0).accent = -90; r.key(Key::Sub); }},
         {"lilt_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).accent = (int8_t)(l % 2 ? 90 : -90); r.play(6 * 375); }},
         // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); the knob key and a turn: no map, big steps
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
@@ -1063,8 +1056,8 @@ inline const ScreenStateList& screenStates() {
                            r.struckLane(8, 60); }});
         // SLIDE: a line whose notes reach one another bends from each into the next; the short one (3) lets go, so 5 is struck. Then on CHORD, and an arpeggio
         all.push_back({"step_slide", [](Rig& r) { slideLine(r); r.stepNext(); }});
-        all.push_back({"step_slide_chord", [](Rig& r) { slideLine(r); r.stepNext(); r.stepNext(); }});
-        all.push_back({"step_slide_arp", [](Rig& r) { slideLine(r); Arp& a = r.lane(0).arp; a.mode = 3; a.rate = 3; a.oct = 2; a.gate = 100; r.stepNext(); r.stepNext(); }});
+        all.push_back({"notes_slide", [](Rig& r) { slideLine(r); r.key(Key::Osc2); r.key(Key::Right); }});
+        all.push_back({"notes_arp", [](Rig& r) { slideLine(r); Arp& a = r.lane(0).arp; a.mode = 3; a.rate = 3; a.oct = 2; a.gate = 100; r.key(Key::Osc2); }});
         all.push_back({"step_chord_lane", [](Rig& r) {   // chord tones, at the distance they sound in the Ground's first chord
              slideLine(r);
              r.lane(0).pitch = (uint8_t)Follow::Chord;

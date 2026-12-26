@@ -617,12 +617,13 @@ int behind(const Page& p, int knob) {
     return kinds >= want ? 0 : 1;
 }
 
-// ---- MIX, HOME and SOURCE's NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
+// ---- MIX, HOME and NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
 // click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
 enum class Walk { Mix, Gold, Home, Notes };   // Gold: MIX with nine dots held
 int walkPage(Walk page, int knob) {
     const bool home = page == Walk::Home;
-    constexpr int kLeast = 150, kQuarters = 4;
+    constexpr int kLeast = 150;
+    const int kQuarters = page == Walk::Notes && knob == 1 ? 3 : 4;   // (ROOT: two octaves on, only the rail's name is another)
     Rig r;
     makeDemo(*r.pj);
     const int me = page == Walk::Mix && knob == 2 ? 0 : 6;   // count-ok: LOW on a lane that has low notes (tests/app/HostServices.h laneScope)
@@ -634,9 +635,8 @@ int walkPage(Walk page, int knob) {
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
         setSource(h, SRC_STEPS); h.root = 60; h.len = 16;
-        h.pitch = (uint8_t)(knob == 6 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
+        h.pitch = (uint8_t)(knob == 1 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
         r.key(Key::Osc2);
-        r.key(Key::Right);
     }
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
@@ -647,7 +647,7 @@ int walkPage(Walk page, int knob) {
         const Ground& g = r.pj->grounds[0];
         r.ui->cells(c);
         if (c[knob].bar >= 0.0f || mix) return c[knob].bar;
-        return knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
+        return page == Walk::Notes ? (float)g.lanes[6].root / 128.0f : knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
     };
     bar();
     const std::string name = c[knob].label.c_str();
@@ -774,7 +774,7 @@ int main() {
     int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
-    for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones
+    for (const int k : {1, 2, 3}) fails += walkPage(Walk::Notes, k);   // ROOT, BASE, STRAY: they move its lanterns
     fails += homeRuns();
     fails += homeLoop();
     for (const Page& p : kBehind)

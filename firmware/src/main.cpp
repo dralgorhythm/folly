@@ -90,7 +90,7 @@ app::KitBank gKits;
 // project's lanes can scroll to (app/HotSet.h), refilled in the main loop when the project's kit or its lanes' roles change.
 app::HotSet gHot;
 // The phrase bank (F03, design 15): the factory's, then the card's /PHRASES in the project's key and scale, read at boot and at each project
-// load (never while playing) into SDRAM. The SOURCE page's PHRASE scrolls it; a pick is copied into the project.
+// load (never while playing) into SDRAM. STEPS' PHRASE scrolls it; a pick is copied into the project.
 app::PhraseBank gPhrases;
 bool gCardOk = false;
 // The world backdrops on the card (gfx/Backdrop.h), read at boot; the shelf itself is in SDRAM. The WORLD page draws them (views/WorldView.h).
