@@ -139,6 +139,8 @@ std::string facts() {
             last = at;
             cells("SOURCE " + last, r);
         }
+        r.key(Key::Right);
+        cells("SOURCE NOTES", r);
         const struct { const char* name; const char* state; } kStates[] = {
             {"WORLD", "world_fireflies"}, {"WORLD RUNS", "world_choose"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
