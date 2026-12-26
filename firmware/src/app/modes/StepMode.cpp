@@ -17,7 +17,7 @@ namespace app {
 // lane's tones, else semitones
 int StepMode::notesAnOctave() const {
     const Follow f = Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role);
-    return f == Follow::Key ? scaleSteps(p_.lane().homeScale) : f == Follow::Chord ? kTriad : 12;
+    return f == Follow::Key ? scaleSteps(lens::homeScale(p_.lane().home)) : f == Follow::Chord ? kTriad : 12;
 }
 
 namespace {

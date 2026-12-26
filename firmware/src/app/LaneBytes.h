@@ -56,6 +56,8 @@ constexpr LaneByte kLaneBytes[] = {
 #undef DBOY_LANE
 
 // Every byte of a LaneHead is a row's: a member added without one does not compile.
+// How long a lane's record is in a file that holds `member` (and so every row before it): a shorter one is from before that member.
+constexpr size_t laneBytesThrough(size_t at) { size_t n = 0; for (const LaneByte& b : kLaneBytes) { n += b.wide; if (b.at == at) return n; } return 0; }
 constexpr size_t laneBytesHeld() { size_t n = 0; for (const LaneByte& b : kLaneBytes) n += b.wide; return n; }
 static_assert(laneBytesHeld() == sizeof(LaneHead), "a LaneHead member needs its row in kLaneBytes (at the end: files are read in this order)");
 

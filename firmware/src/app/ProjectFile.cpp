@@ -734,7 +734,7 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
-            if (r.left < (uint32_t)laneBytesHeld()) gOldNotes |= (uint16_t)(1u << index);   // (no home: its steps hold positions, spellOldNotes)
+            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) gOldNotes |= (uint16_t)(1u << index);   // (no home: its steps hold positions, spellOldNotes)
             for (const LaneByte& b : kLaneBytes) {   // (a file that ends sooner leaves the rest as a new lane has them)
                 const int was = laneByteGet(h, b);
                 laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));

@@ -10,6 +10,6 @@ inline void asPositions(const app::Project& pj, app::Ground& g) {
             app::StepCore& s = app::stepAt(g, l, i);
             if (app::stepOn(s) || app::lens::tagged(app::stepMarks(s))) app::setPhraseNotch(s, app::stepNotch(pj, g, l, s));
         }
-        g.lanes[l].homeOver = g.lanes[l].homeScale = 0;
+        g.lanes[l].home = 0;
     }
 }
