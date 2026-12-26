@@ -80,7 +80,7 @@ static bool feelFive() {
             for (int li = 0; li < kLanes; ++li)
                 for (int k = 0; k < r.ring->count(li); ++k) {
                     const RingHit& h = r.ring->at(li, k);
-                    ring[li].push_back({ringTick(h), li, h.vel});
+                    ring[li].push_back({ringTick(h), li, ringVel(h)});
                 }
         }
         while (next < s.ev.size() && s.ev[next].block == b) {
@@ -199,7 +199,7 @@ static void offsets() {
         ok(plan.steps[0].micro == -12 && plan.steps[1].micro == 11 && plan.steps[4].micro == 0 && plan.steps[7].micro == -5 && plan.steps[W - 1].micro == 6,
            tag + "each offset is the hit's distance from its nearest step");
         ok(plan.steps[7].vel == 70 && stepNote(plan.steps[0]) == 3 && plan.steps[0].gate == 16, tag + "the first hit on a step stands, with its note and gate");
-        applyPrint(r.pj->grounds[0], lane, plan, nullptr, 0);
+        applyPrint(*r.pj, r.pj->grounds[0], lane, plan, nullptr, 0);
         r.run(3 * W + 2);
         // pass p (from 1: PLAY's first pass can't read step 0 early) plays exactly the window's hits, a pass apart; pass 0 plays step 0 on its line
         std::vector<ProbeHit> want;
@@ -248,7 +248,7 @@ static void printMidStep() {
     for (int li : {lane, ref}) {
         PrintPlan plan;
         planPrint(ring, 0, li, W, 16, plan);
-        applyPrint(pj->grounds[0], li, plan, nullptr, 0);
+        applyPrint(*pj, pj->grounds[0], li, plan, nullptr, 0);
         tp.reread = (uint16_t)(tp.reread | 1u << li);   // (as Ui::addKey does)
     }
     ok(stepAt(pj->grounds[0], lane, k + 1).micro == -8, "#456: step " + std::to_string(k + 1) + " printed 8 ticks early");
@@ -295,7 +295,7 @@ static void edges() {
         ring.mark(31, 31);
         PrintPlan plan;
         planPrint(ring, 0, 1, 32, 16, plan);
-        const int lost = applyPrint(g, 1, plan, old, nOld);
+        const int lost = applyPrint(*pj, g, 1, plan, old, nOld);
         ok(plan.hits == 3 && lost == 0 && g.lanes[1].len == 32, "three printed, the lane grows to the Ground");
         ok(lockValue(g, stepPos(1, 2), 7, -1) == 222 && lockValue(g, stepPos(1, 18), 7, -1) == 222 && lockValue(g, stepPos(1, 18), lockKeyOfStep(LS_CHORD), -1) == 3,
            "the step's locks, chord and all, at both places it printed");
@@ -312,7 +312,7 @@ static void edges() {
         for (int i = 0; i < cap::kMaxSteps && full.nLocks < cap::kGroundLocks; ++i)
             for (int k = 0; k < cap::kLocksPerStep && full.nLocks < cap::kGroundLocks; ++k) setLock(full, stepPos(5 + i % 4, i), (uint8_t)k, 1);
         const int fullBefore = full.nLocks;
-        const int lost2 = applyPrint(full, 1, plan, old, nOld);
+        const int lost2 = applyPrint(*pj, full, 1, plan, old, nOld);
         ok(lost2 > 0 && full.nLocks == cap::kGroundLocks && lockValue(full, stepPos(2, 9), 9, -1) == 333,
            "a full pool: " + std::to_string(lost2) + " locks counted lost, the others kept (" + std::to_string(fullBefore) + ")");
         delete pj;

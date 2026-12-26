@@ -24,8 +24,17 @@ const char* const kRateNames[kPhraseRates] = {"NORMAL", "HALF", "DOUBLE"};
 const char* const kCombineNames[kCombines] = {"WORLD", "BOTH", "AGREE", "SILENCE"};
 const char* const kOnFillNames[] = {"OFF", "ACCENT", "ROLL", "BOTH"};
 static_assert(sizeof(kOnFillNames) / sizeof(kOnFillNames[0]) == kEnergyResponses, "a name per FILL response");
-const char* const kFollowNames[] = {"FREE", "KEY", "CHORD", "AUTO"};
-static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows, "a name per PITCH setting");
+// PITCH: a name per setting, by its id (Theory.h Follow: a file's, never renumbered), the short one for AUTO's tag; and the order the knob walks them
+// in, from the lane's own notes to the ones that follow.
+const char* const kFollowNames[] = {"OWN NOTES", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO", "IN KEY", "TO CHORD"};
+const char* const kFollowTags[] = {"OWN", "KEY", "CHORD", "AUTO", "IN KEY", "TO CHORD"};
+static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows && sizeof(kFollowTags) / sizeof(kFollowTags[0]) == kFollows, "a name per PITCH setting");
+constexpr Follow kPitchStops[] = {Follow::Free, Follow::InKey, Follow::ToChord, Follow::Key, Follow::Chord, Follow::Auto};
+static_assert(sizeof(kPitchStops) / sizeof(kPitchStops[0]) == kFollows, "a stop per PITCH setting");
+int pitchStop(uint8_t pitch) {
+    for (int k = 0; k < kFollows; ++k) if ((uint8_t)kPitchStops[k] == pitch) return k;
+    return 0;
+}
 
 // The next phrase KIND from `k` in direction `dir` that `bank` has a phrase of (NONE: none)
 uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
@@ -185,7 +194,7 @@ void SourceMode::keepSteps() {
     if (h.source != SRC_STEPS && h.source != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
     Phrase ph;
     int lost = 0;
-    if (!stepsToPhrase(p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return; }
+    if (!stepsToPhrase(p_.project(), p_.pattern(), p_.ps.sel, (uint8_t)p_.sound().role, p_.isSamplerPart(p_.ps.sel), ph, lost)) { p_.say(Toast::LaneEmpty, p_.ps.sel + 1); return; }
     ph.id = nextOwnPhrase(p_.project());
     if (!ph.id) { p_.say(Toast::PhraseTableFull); return; }
     const bool replaces = findPhrase(p_.project(), ph.id) >= 0;
@@ -292,8 +301,8 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
         case Pitch:
             c.label.add("PITCH");
             c.value.add(kFollowNames[h.pitch < kFollows ? h.pitch : 0]);
-            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowNames[(int)Harmony::followOf(h, p_.sound().role)]);   // what AUTO means on this sound
-            c.bar = h.pitch / (float)(kFollows - 1);
+            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowTags[(int)lensOf(p_.project(), h, p_.ps.sel)]);   // what AUTO means on this sound
+            c.bar = pitchStop(h.pitch) / (float)(kFollows - 1);
             return true;
         case Base:
             c.label.add("BASE");
@@ -355,7 +364,7 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case Combine: value = h.combine; hi = kCombines - 1; return true;
         case Target: value = h.follow; hi = kLanes - 1; return true;
         case Channel: return placeChannel(p_.pattern(), h, value, hi);
-        case Pitch: value = h.pitch; hi = kFollows - 1; return true;
+        case Pitch: value = pitchStop(h.pitch); hi = kFollows - 1; return true;
         case Base: value = h.base; lo = lim::kBase.lo; hi = lim::kBase.hi; return true;
         case Range: value = h.range; hi = lim::kRange.hi; return true;
         case Reach: value = h.reach; hi = lim::kReach.hi; return true;
@@ -426,7 +435,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
             h.follow = (uint8_t)t;
             return true;
         }
-        case Pitch: h.pitch = (uint8_t)clampi(h.pitch + sg, 0, kFollows - 1); return true;
+        case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;   // (the lens alone: no note is rewritten, so it turns back)
         case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
         case Range: case Reach: case Stray: {
             if (bd.id != Stray && h.source != SRC_WORLD) return true;

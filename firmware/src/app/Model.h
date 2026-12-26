@@ -36,7 +36,7 @@ namespace lim {
 constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio{0, 3};
 constexpr Range kTrim{-600, 240};   // a sound's loudness match, 0.1 dB
 constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
-constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
+constexpr Range kNote{-24, 24};                      // the position a knob, a key or a Phrase gives a step's note, as its lane counts (app/Spelling.h); a slice's pitch too. Not what a step stores: that is not clamped
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
@@ -150,8 +150,9 @@ constexpr int condB(uint8_t c) { return ((c >> 3) & 7) + 1; }
 static_assert(cap::kCondCycle <= 8, "A and B are three bits each");
 
 struct StepCore {      // 8 bytes: the pool is cap::kGroundSteps of them
-    uint8_t flags_;    // StepFlag: reached through stepOn and stepMarks, below
-    int8_t note_;      // lim::kNote, against the lane's root (a sampler: semitones): reached through stepNote, below
+    uint8_t flags_;    // StepFlag, and above it the note's marks (app/Lens.h: the chord it was written over, kept): reached through stepOn and stepMarks, below
+    int8_t note_;      // its pitch as it was written, in semitones over the lane's ROOT (a sampler: over the sample's own pitch): reached through stepNote, below.
+                       // What it plays is the lane's PITCH's to say (app/Lens.h); what position it sits on, app/Spelling.h's
     uint8_t vel;       // lim::kVel
     uint8_t gate;      // lim::kGate, read through gateLen
     uint8_t prob;      // lim::kProb, %
@@ -175,7 +176,12 @@ constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }  
 constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
 // The only doors to a step's note and flags (issue 1935): nothing else names note_ or flags_ (tools/step_doors_lint.py), so what a step stores
 // can change here alone. A whole StepCore copied, compared or cleared carries both and needs no door. Each is always inlined: it costs what the field did.
-constexpr uint8_t kStepKnown = kStepOn;   // the flag bits a load keeps (sanitizeStep)
+// What no lint sees: a whole step copied between a Phrase and a lane carries a position into a pitch (or a pitch into a position), and so does a
+// step copied between lanes of two homes. Go by phraseNotch and setStepNotch there (app/Spelling.h), as Starters.cpp and Clipboard.h's pasteStep do;
+// setPhraseNotch, lens::atNotch and lens::spell are not confined either, and each makes the form it says.
+// The flags byte is full (the on bit, seven bits of marks). A step's next flag goes in a bit its other bytes leave free: bit 7 of energy, of vel
+// (lim::kVel ends at 127) or of prob (lim::kProb at 100), with a door like these; the song file has room for it as it stands.
+constexpr uint8_t kStepKnown = 0xff;   // the flag bits a load keeps (sanitizeStep): the on bit and the note's marks
 constexpr bool stepOn(const StepCore& s) { return s.flags_ & kStepOn; }
 // The on bit alone: every other flag stays. (Written as a merge under the bit's mask, which the compiler folds: `setStepOn(s, !stepOn(s))` is one exclusive or.)
 __attribute__((always_inline)) constexpr void setStepOn(StepCore& s, bool on) { s.flags_ = (uint8_t)(s.flags_ ^ ((s.flags_ ^ (on ? kStepOn : 0)) & kStepOn)); }
@@ -184,8 +190,10 @@ __attribute__((always_inline)) constexpr void setStepNote(StepCore& s, int note)
 // The flag bits other than the on bit (none yet): only for what carries a whole step's flags a field at a time (the song file, sanitizeStep).
 __attribute__((always_inline)) constexpr uint8_t stepMarks(const StepCore& s) { return (uint8_t)(s.flags_ & ~kStepOn); }
 __attribute__((always_inline)) constexpr void setStepMarks(StepCore& s, uint8_t marks) { s.flags_ = (uint8_t)((s.flags_ & kStepOn) | (marks & ~kStepOn)); }
-// The stored number where it is kept, for the NOTE and PITCH knobs' rows alone (app/Bindings.cpp): the knob table turns a number in its place.
-__attribute__((always_inline)) constexpr int8_t& stepNoteRef(StepCore& s) { return s.note_; }
+// A Phrase's step holds a position and no marks: whichever lane plays it counts it, in degrees, chord tones or semitones (a lane's own step
+// holds a pitch and its marks: app/Spelling.h stepNotch, setStepNotch). These name that, where code lays or reads a phrase's notes.
+constexpr int phraseNotch(const StepCore& s) { return stepNote(s); }
+constexpr void setPhraseNotch(StepCore& s, int notch) { setStepNote(s, notch); setStepMarks(s, 0); }
 // Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
 // FIRST and A of B are not played yet (they play always, as before).
 constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }
@@ -263,7 +271,8 @@ struct LaneHead {
     uint8_t rates;     // two PhraseRates, read through phraseRate and ownRate below: the phrase's, and SPEED, that of the lane's own steps (above
                        // kOwnRateAt: 0, as written, in every file from before it)
     uint8_t lenAway;   // the length `len` is not: a phrase and the lane's other sources have one each (lanePlays; #1899). 0: that one is not known
-    uint8_t pad;       // count-ok: padding byte, not a count (the next lane value takes it)
+    uint8_t home;      // where its steps' notes were written (issue 1935, app/Lens.h homeOf): how far its ROOT sat over the key note, and the scale. Set when
+                       // an empty lane takes its first note (app/Spelling.h homeLane), never a knob
 };
 // The lane's source is `source` from now on. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
 // phrase and where it comes off one. One it has no length for keeps the one it plays.
@@ -710,7 +719,7 @@ void makeProject(Project& pj, ParamsOf paramsOf);
 constexpr int kPlainTune = 600, kTuneOctave = 120;   // tenths of a semitone: the Pitch TUNE that plays a note as it is written, and an octave
 int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf);   // how far a sound's own TUNE moves its notes, in whole octaves of semitones (a bass made to be played from the middle keys: -24)
 int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf);   // the lane ROOT that puts this sound where its role plays, whatever its TUNE
-int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf);   // the lane's ROOT once it plays `is`: of another role, where that role plays (not where a hand has said FREE); in another octave of TUNE, as heard before
+int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf);   // the lane's ROOT once it plays `is`: of another role, where that role plays (not where a hand has said its own notes: OWN NOTES, IN KEY, TO CHORD); in another octave of TUNE, as heard before
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
 // Clamp everything to a valid value: a loaded file, a fuzzer's bytes. Idempotent; a valid project comes out byte-identical. With paramsOf,
 // each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.

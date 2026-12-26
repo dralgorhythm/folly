@@ -11,6 +11,7 @@
 #include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
+#include "app/Spelling.h"
 #include "app/OldAmp.h"
 #include "app/OldLfo.h"
 #include "engines/ColourParams.h"
@@ -82,7 +83,7 @@ static void keepKeyLevel(Project& pj, int lane) {
         const LaneHead& h = g.lanes[lane];
         int on = 0;
         for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
-            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNote(stepAt(g, lane, s)); ++on; }
+            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNotch(pj, g, lane, stepAt(g, lane, s)); ++on; }   // (its position, as semitones on every lane: what the trim was worked out from, and a song this old has no other kind)
         if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
         hits += on;
     }
@@ -496,6 +497,32 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
 }
 constexpr int kFxBlocks = 8;
 bool gOldFx;   // the file being read is from before COMP's knobs and ROOM's EARLY did what they say (FX is read before every GRND)
+uint16_t gOldNotes;   // bit g: Ground g of the file being read is from before a step stored its pitch (issue 1935): its lanes' records end before their home
+static_assert(cap::kGrounds <= 16, "a bit a Ground");
+
+// A song from before a step stored its pitch and the chord it was written over (issue 1935). Each step held a position, as its lane counted, and
+// SCALE pulled every lane that said FREE. So the song plays as it did: FREE is IN KEY, each lane's home is where it stands, and every step that
+// holds a note is written again at its position, over the chord its Ground has there. A step that holds none stays as no hand wrote it: the lens
+// reads it as the resting position, which is where a rhythm's hit on it played. After sanitize.
+static void spellOldNotes(Project& pj) {
+    for (int gi = 0; gi < cap::kGrounds; ++gi) {
+        if (!(gOldNotes >> gi & 1)) continue;
+        Ground& g = pj.grounds[gi];
+        for (int l = 0; l < cap::kLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if (h.pitch == (uint8_t)Follow::Free) h.pitch = (uint8_t)Follow::InKey;
+            homeLane(pj, g, l);
+            const Follow grid = gridOf(lensOf(pj, h, l));
+            for (int i = 0; i < cap::kMaxSteps; ++i) {
+                StepCore& s = stepAt(g, l, i);
+                if (!stepOn(s) && !stepNote(s)) continue;   // (never written)
+                const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, i));
+                setStepNote(s, sp.note);
+                setStepMarks(s, sp.marks);
+            }
+        }
+    }
+}
 constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with no value that an older build heard otherwise goes without it
 bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
 bool fxMoved(const FxSettings& fx) {
@@ -707,6 +734,7 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
+            if (r.left < (uint32_t)laneBytesThrough(offsetof(LaneHead, home))) gOldNotes |= (uint16_t)(1u << index);   // (no home: its steps hold positions, spellOldNotes)
             for (const LaneByte& b : kLaneBytes) {   // (a file that ends sooner leaves the rest as a new lane has them)
                 const int was = laneByteGet(h, b);
                 laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
@@ -1303,6 +1331,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : sampleTable().map) m = -1;
     gOldColour = gOldDecay = gOldFx = false;
+    gOldNotes = 0;
     bool samples = false, oldKeys = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
@@ -1343,6 +1372,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (lib && samples) remap(scratch);
     if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
+    if (gOldNotes) spellOldNotes(scratch);
     if (gOldColour) {
         keepDriveLocks(scratch);
         keepCompLevel(scratch);

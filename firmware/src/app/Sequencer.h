@@ -323,7 +323,9 @@ class Sequencer {
     // a root to the key (SampleLib::keyShift), so degree 0 sounds the key. An untagged sample plays the same intervals from its own pitch.
     int smpTonic(int li) const { return laneTonic(laneRoot(li), pj_.key); }
     void toTonic(int li, int* notes, int n) const;   // (out of line: the step block pays one flag test)
-    int chordStep(NoteStart& first, int li, Follow f, int stepNote, core::Tick t, const int* notes, int n, Lock* sl, int ns);
+    static constexpr int kAboveBits = 4;   // count-ok: what a chord has above its degree is under an octave
+    int keyChord(int li, const LaneHead& lane, int note, uint8_t marks, core::Tick t);
+    int chordStep(NoteStart& first, int li, Follow f, bool scale, int notch, int above, core::Tick t, const int* notes, int n, Lock* sl, int ns);   // `above`: what a KEY lane's chord has over its degree (lens::stackedOn)
     // Which pass of lane li step line `place` of the playing Ground is in, counted since the Ground landed (or PLAY): what COND_FIRST and A of B
     // read. A lane shorter than its Ground passes several times in each of the Ground's; `place` may be groundLen() (the next pass's first line).
     uint32_t lanePass(int li, uint32_t place) const {
@@ -348,7 +350,8 @@ class Sequencer {
     void pushLeaning(const Ev& e, core::TickPos at);
     core::TickPos noSooner(int64_t pos) const { return pos > (int64_t)line_ ? (core::TickPos)pos : line_; }   // nothing sounds before the step line being played
     void flash(int li, uint32_t nowMs) { if (!leans_ || !head(li).lean) tp_.hitAtMs[li] = nowMs; }   // (one that leans: when it sounds, deliver)
-    int scaled(int pitch) const { return scaleNote(pitch, pj_.key, pj_.scale); }   // the project scale (synth lanes only)
+    int scaled(int pitch) const { return pj_.key + lens::pulled(pitch - pj_.key, pj_.scale); }   // IN KEY: the nearest note of the project scale (scaleNote's, by table)
+    Follow lensOf(int li) const { return app::lensOf(head(li), pj_.sounds[li].role, laneSampler(li)); }   // what lane li's notes are read through (app/Spelling.h)
 
     void step(uint32_t nowMs);
     void stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, uint32_t nowMs);
@@ -374,7 +377,7 @@ class Sequencer {
         uint8_t origin;   // core::Origin of li's own hit (a follower's is Follow)
         uint8_t from;     // for the input bus: the world slot that proposed it, or WorldSlots::kFromSteps
         uint8_t ground;   // the Ground it plays in (PRINT's ring)
-        int8_t note;      // what PRINT keeps: the step's note (a world hit's: 0, the root)
+        int8_t note;      // what PRINT keeps: the step's note as it is stored (a world hit's: the position it played; an OWN NOTES lane's 0, the root)
         uint8_t gate;
         uint8_t step;     // the lane step it came from, kNoStep none (a follower's is none: its own steps are not read)
     };
@@ -383,7 +386,7 @@ class Sequencer {
         probe(core::ProbeKind::Hit, h.t, li, h.origin, h.vel);
         flash(li, nowMs);
         counted(li);
-        if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step);   // what PRINT keeps (app/Print.h)
+        if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step, 1, h.step == kNoStep);   // what PRINT keeps (app/Print.h): a step's own note, or (no step: a World's) the position it played
         if (heardLanes_ >> li & 1) hear(li, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears it once, on its tick)
         if (followers_[li]) hitFollowers(li, h, nowMs);
     }

@@ -316,7 +316,7 @@
     X(CpuGaveUp, "CPU: @")                                  \
     X(CpuRestored, "RESTORED: @")                           \
     /* why a knob is greyed (Cell::why) */                  \
-    X(NeedsPitchOnKey, "NEEDS PITCH ON KEY")              \
+    X(NeedsPitchOnKey, "NEEDS PITCH: FOLLOWS")            \
     X(WorldLanesOnly, "FOR WORLD LANES")                    \
     X(OwnStepsOnly, "FOR A LANE'S STEPS")                   \
     X(LoopHasItsTime, "A LOOP KEEPS TIME")                \

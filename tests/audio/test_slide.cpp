@@ -72,8 +72,8 @@ struct Rig {
     }
     StepCore& step(int i, int note, float steps) {
         StepCore& s = stepAt(pj->grounds[0], kLane, i);
+        setStepNotch(*pj, pj->grounds[0], kLane, i, note);   // (a position, as the lane counts: its ROOT, PITCH, the key and the chords are set first)
         setStepOn(s, true);
-        setStepNote(s, note);
         s.gate = gateOf((int)(steps * kGatePerStep));
         return s;
     }
@@ -327,7 +327,7 @@ int main(int argc, char**) {
                     for (const NoteSlide& n : seen[i]) slides += n.on;
                     if (!stepOn(stepAt(g, kLane, i))) continue;
                     if (voices == 1 && before >= 0 && gateLen(stepAt(g, kLane, before % kLen).gate) >= (pass * kLen + i - before) * kGatePerStep) {
-                        const bool same = stepNote(stepAt(g, kLane, i)) == stepNote(stepAt(g, kLane, before % kLen));
+                        const bool same = stepNotch(*r.pj, g, kLane, stepAt(g, kLane, i)) == stepNotch(*r.pj, g, kLane, stepAt(g, kLane, before % kLen));
                         sameSlid += same && seen[i][0].on;
                         otherStruck += !same && !seen[i][0].on;
                     }

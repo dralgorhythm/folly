@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "app/Roles.h"
+#include "app/Spelling.h"
 
 #include <string.h>
 
@@ -16,6 +17,7 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
     out.window = window;
     out.len = window < cap::kMaxSteps ? window : cap::kMaxSteps;
     out.hits = out.merged = out.cut = 0;
+    out.positions = 0;
     for (int j = 0; j < cap::kMaxSteps; ++j) {
         freshStep(out.steps[j], gate);
         out.src[j] = kNoStep;
@@ -32,10 +34,11 @@ void planPrint(const HitRing& ring, int ground, int lane, int groundSteps, int g
             if (stepOn(out.steps[pos])) {   // two in one step: the lane's own before a World's or a leader's, then the harder one
                 out.merged += ringMicro(h) != out.steps[pos].micro;   // (on the same tick they were one hit to the ear)
                 const bool own = src != kNoStep, had = out.src[pos] != kNoStep;
-                if (own != had ? had : h.vel <= out.steps[pos].vel) return;
+                if (own != had ? had : ringVel(h) <= out.steps[pos].vel) return;
             } else ++out.hits;
             out.steps[pos] = playedStep(h);
             out.src[pos] = src;
+            out.positions = (out.positions & ~(1ull << pos)) | (uint64_t)ringPosition(h) << pos;
         });
     }
 }
@@ -54,9 +57,32 @@ static int locksOf(const StepLock* locks, int n, int from, int* first) {
     return k - lo;
 }
 
-int applyPrint(Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks) {
+int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const StepLock* oldLocks, int nOldLocks, const Ground* from) {
+    // The notes as steps store them (issue 1935, app/Spelling.h). A hit of one of the lane's own steps kept that step's note: its marks are the
+    // old step's. Any other kept a position: it is written over the chord at its new step, on the lane's grid (a leader's: semitones over ROOT).
+    const Ground& old = from ? *from : g;
+    const LaneHead was = old.lanes[lane];
+    uint8_t marks[cap::kMaxSteps];
+    bool own = false;
+    for (int j = 0; j < cap::kMaxSteps; ++j) {
+        marks[j] = p.src[j] != kNoStep && !(p.positions >> j & 1) ? stepMarks(stepAt(old, lane, p.src[j])) : 0;
+        own = own || (j < p.len && stepOn(p.steps[j]) && !(p.positions >> j & 1));
+    }
     memcpy(&g.steps[stepPos(lane, 0)], p.steps, sizeof(p.steps));
     LaneHead& h = g.lanes[lane];
+    if (own) h.home = was.home;   // (its own notes stay where they were written)
+    else homeLane(pj, g, lane);
+    const Follow grid = was.source == SRC_FOLLOW ? Follow::Free : gridOf(lensOf(pj, h, lane));
+    for (int j = 0; j < cap::kMaxSteps; ++j) {
+        StepCore& s = stepAt(g, lane, j);
+        if (!stepOn(s)) continue;
+        if (p.positions >> j & 1) {
+            const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, j));
+            setStepNote(s, sp.note);
+            setStepMarks(s, sp.marks);
+        } else if (lens::written(marks[j])) setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
+        else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
+    }
     h.source = SRC_STEPS;   // frozen to steps
     setStepRate(h, PR_NORMAL);   // (as they were heard)
     setRide(h, 0);   // (the order it rode is in the steps now)
@@ -88,7 +114,7 @@ int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintP
     const LaneHead& h = was.lanes[lane];
     const Phrase* const ph = h.source == SRC_PHRASE ? phraseAt(pj, h.phrase) : nullptr;
     for (int j = 0; ph && j < p.len; ++j) p.src[j] = kNoStep;   // (a phrase holds no locks: the lane's own steps are not heard)
-    int lost = applyPrint(out, lane, p, was.locks, was.nLocks);
+    int lost = applyPrint(pj, out, lane, p, was.locks, was.nLocks, &was);
     out.lanes[lane].energy = ER_OFF;
     for (int j = 0; ph && ph->kind == (uint8_t)Role::Chord && j < p.len; ++j)   // (a chord phrase's hits are chords: a chord lock each)
         if (stepOn(p.steps[j]) && !setLock(out, stepPos(lane, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
@@ -99,6 +125,7 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
     out.len = h.len ? h.len : 1;
     out.window = out.len;
     out.hits = out.merged = out.cut = 0;
+    out.positions = 0;
     for (int j = 0; j < cap::kMaxSteps; ++j) {
         freshStep(out.steps[j], h.gate);
         out.src[j] = kNoStep;
@@ -120,11 +147,12 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
         }
         if (!stepOn(s)) continue;
         out.steps[i] = s;
+        out.positions |= 1ull << i;   // (a phrase's notes are positions)
         ++out.hits;
     }
 }
 
-int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost) {
+int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost) {
     memset(&out, 0, sizeof(out));
     out.len = g.lanes[lane].len;
     int hits = 0, chords = 0;
@@ -132,6 +160,7 @@ int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase&
     for (int i = 0; i < out.len; ++i) {
         StepCore& s = out.steps[i];
         s = stepAt(g, lane, i);
+        setPhraseNotch(s, clampi(stepNotch(pj, g, lane, s), lim::kNote.lo, lim::kNote.hi));   // (a phrase's note is a position, as the lane counted it, and has no marks)
         const bool on = stepPlays(g, lane, i, false);
         setStepOn(s, on);
         if (!on) continue;

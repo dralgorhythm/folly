@@ -303,7 +303,7 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 if (!split && !drumKind && !chordal) {   // (a chord part's hits are the Ground's chord: note 0)
                     const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale)
                                                                                        : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
-                    setStepNote(st, clampi(v, lim::kNote.lo, lim::kNote.hi));
+                    setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi));
                 }
             }
             if (!any) continue;

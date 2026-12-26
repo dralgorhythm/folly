@@ -107,7 +107,7 @@ void Panel::rootFollows(int ln, const Sound& to, bool empty) {
     for (Ground& g : pj_.grounds) {
         LaneHead& h = g.lanes[ln];
         if (empty && lanePlaysOn(pj_, g, ln)) continue;
-        if (part && (Follow)h.pitch != Follow::Free) h.gate = roleDesc(to.role).gate;
+        if (part && !saysOwnNotes((Follow)h.pitch)) h.gate = roleDesc(to.role).gate;
         h.root = (uint8_t)rootWith(h, was, to, engines::paramsOf);
     }
 }

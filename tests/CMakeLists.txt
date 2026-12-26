@@ -76,7 +76,7 @@ add_executable(storage_test storage/test_storage.cpp storage/test_card.cpp stora
     ${FW}/app/MidiMap.cpp ${FW}/app/MidiPhrase.cpp ${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c
     ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c ${FF}/src/ffunicode.c)
 target_include_directories(storage_test PRIVATE storage storage/hal ${FW} ${FF}/App ${FF}/Target ${FF}/src)
-target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 SD_DMA_REACHES=sd_model_reaches DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
+target_compile_definitions(storage_test PRIVATE DBOY_BOARD_SESSION=1 DBOY_STORAGE_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/storage/fixtures" SD_DMA_REACHES=sd_model_reaches DBOY_BACKDROP_DIR="${CMAKE_CURRENT_SOURCE_DIR}/board/backdrops"
     DBOY_ENGINE_PRESETS="${CMAKE_CURRENT_SOURCE_DIR}/../content/engines" DBOY_KIT_ALTS="${CMAKE_CURRENT_SOURCE_DIR}/../content/kits/ALTS.TXT")
 set_source_files_properties(${FF}/App/fatfs.c ${FF}/Target/sd_diskio.c ${FF}/Target/bsp_driver_sd.c ${FF}/src/ff.c ${FF}/src/ff_gen_drv.c ${FF}/src/diskio.c
     ${FF}/src/ffunicode.c PROPERTIES COMPILE_OPTIONS -w)
@@ -600,6 +600,12 @@ target_compile_options(render_song PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # board does, from render_song's sources.
 get_target_property(_render_srcs render_song SOURCES)
 list(REMOVE_ITEM _render_srcs app/render_song.cpp)
+# Every note the sequencer starts in the songs the firmware ships, as lines of text (issue 1935: a baseline to hold a storage change to). From
+# render_song's sources, and never a test: tests/app/notes_dump.cpp says how it is run.
+add_executable(notes_dump app/notes_dump.cpp ${_render_srcs})
+target_include_directories(notes_dump PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
+target_link_libraries(notes_dump PRIVATE fw_dsp)
+target_compile_options(notes_dump PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_executable(demo_listen_test app/test_demo_listen.cpp app/test_audible.cpp ${_render_srcs})
 target_include_directories(demo_listen_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(demo_listen_test PRIVATE fw_dsp)

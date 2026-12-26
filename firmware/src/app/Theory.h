@@ -209,9 +209,8 @@ inline int stackNotes(int stack) { return kTriad + (stack < STACK_NINTH ? stack 
 
 // The scale puts a flat ninth on a minor chord (the V and II of MINOR, the III and VII of MAJOR), a semitone against its root. A player takes the
 // eleventh there, or over a flat fifth, which the eleventh rubs too, the root again. Over a major third the flat ninth is the sound wanted, and stays.
-inline void easeNinth(int* iv) {
-    if (iv[4] == 13 && iv[1] == 3) iv[4] = iv[2] == 7 ? 17 : 12;
-}
+inline int easedNinth(const int* iv) { return iv[4] == 13 && iv[1] == 3 ? (iv[2] == 7 ? 17 : 12) : iv[4]; }   // count-ok: the rule's own semitones
+inline void easeNinth(int* iv) { iv[4] = easedNinth(iv); }
 inline int stackedChord(int scale, int degree, int stack, int* out) {
     const int n = diatonicChord(scale, degree, stackNotes(stack), out);
     if (stack == STACK_NINTH) easeNinth(out);
@@ -248,14 +247,23 @@ inline int chordTone(const int* iv, int n, int index) {
 }
 
 // How a lane follows the shared harmony: chosen per lane, so one part can hold still or play against a progression while another
-// tracks it. FREE: the value is semitones, as today (drums, a line that ignores the chords). KEY: a scale degree, in key but not
-// chasing the chord. CHORD: a chord tone of the current chord. Ids are stored (append-only): a new way of following (one that
-// leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
-// AUTO (design section 16) means "what the sound's role implies" (kick FREE, bass CHORD, lead KEY): the model resolves it to one of the
-// three before anything here sees it, and an AUTO that reaches these functions unresolved plays as FREE.
-enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3 };
-constexpr int kFollows = 4;   // ids below this are known; a file's larger id loads as FREE
-static_assert(kFollows == (int)Follow::Auto + 1, "kFollows counts Follow: a new id moves it");
+// tracks it. A lane's PITCH is one of these, and it is the lens the lane's stored notes are read through (app/Lens.h): Free OWN NOTES,
+// InKey IN KEY, ToChord TO CHORD, Key FOLLOWS KEY, Chord FOLLOWS CHORD. Ids are stored (append-only): a new lens is a new id, a case
+// in lens::pitch and a stop of the knob, never a renumbering.
+// AUTO (design section 16) means "what the sound's role implies" (a drum IN KEY, bass FOLLOWS CHORD, lead FOLLOWS KEY): lensOf
+// (app/Spelling.h) resolves it to one of the five before anything here sees it, and one that reaches lens::pitch unresolved is read as
+// OWN NOTES.
+enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3, InKey = 4, ToChord = 5 };
+constexpr int kFollows = 6;   // ids below this are known; a file's larger id loads as FREE
+static_assert(kFollows == (int)Follow::ToChord + 1, "kFollows counts Follow: a new id moves it");
+// Since a step stores its pitch (issue 1935, app/Lens.h) a lane's PITCH is the lens its notes are read through, and these five are the lenses:
+// OWN NOTES (Free), IN KEY, TO CHORD, FOLLOWS KEY (Key), FOLLOWS CHORD (Chord). What counts in positions (a knob, a World's hit, a Phrase)
+// asks which of the old three a lane counts in: degrees of the scale where it follows the key, tones of the chord where it follows the chord,
+// semitones over its ROOT on the rest.
+constexpr Follow gridOf(Follow lens) { return lens == Follow::Key || lens == Follow::Chord ? lens : Follow::Free; }
+// A PITCH set to the lane's own notes (OWN NOTES, IN KEY, TO CHORD), not AUTO's reading of a sound: whoever set it meant this lane's ROOT and
+// length of note too, whatever sound comes to play it.
+constexpr bool saysOwnNotes(Follow pitch) { return pitch == Follow::Free || pitch == Follow::InKey || pitch == Follow::ToChord; }
 
 // The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
 inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {
@@ -266,8 +274,7 @@ inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree
             const int n = diatonicChord(scale, chordDegree, stack, iv);
             return chordRoot(tonic, scale, chordDegree) + chordTone(iv, n, value);
         }
-        case Follow::Free:
-        case Follow::Auto: break;
+        default: break;   // (FREE, an unresolved AUTO, and the lenses that are no position's: gridOf says what those count in)
     }
     return tonic + value;
 }

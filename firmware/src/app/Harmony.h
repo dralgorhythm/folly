@@ -7,6 +7,7 @@
 #include "app/Energy.h"
 #include "app/Model.h"
 #include "app/Roles.h"
+#include "app/Spelling.h"
 #include "app/Theory.h"
 #include "app/Transport.h"
 #include "core/Landing.h"
@@ -35,12 +36,14 @@ struct HeardChord {
     // What its slot has of its own (app/Model.h ChordOwn), read when it is dealt:
     uint32_t pos = 0;          // steps into its Ground's progression
     uint8_t kind = 0;          // 0: the Ground's STACK; else a ChordKind + 1, and `n` is its notes
-    uint8_t n = 0, tri = kTriad;   // tri: the tones a single note counts round
+    uint8_t n = 0, tri = kTriad, all = kTriad;   // tri: the tones a single note counts round; all: the notes it sounds with (n, or the Ground's STACK)
     uint8_t inv = 0, spread = 0;   // 0: led from the chord before, the Ground's SPREAD; else + 1
     int8_t oct = 0;
     uint8_t bassOf = 0;        // ChordOwn::bass
     int8_t held = -1;          // the pitch class a bass had under the chord before (kBassHold); -1: none
     int bass = 0;              // what a bass plays under it, semitones above the tonic (its root, unless the slot says)
+    uint8_t tag = 0;           // what a note written over it is marked with (app/Lens.h tagOf)
+    lens::Chord lens() const { return {root, bass, iv, tri, tag, all}; }
 };
 
 class Harmony {
@@ -65,10 +68,14 @@ class Harmony {
         if (pg.advance == ADV_WORLD && pg.world == s && pg.channel == channel && at >= advanceSpent_ && at < advanceAt_) advanceAt_ = at;
     }
 
-    // What a lane follows: its PITCH, with AUTO taken from the role of the sound on it (design 14.2, app/Roles.h; a sound with no role: FREE)
-    static Follow followOf(const LaneHead& h, uint8_t role) {
-        const Follow f = (Follow)h.pitch == Follow::Auto ? roleDesc(role).autoFollow : (Follow)h.pitch;
-        return f == Follow::Key || f == Follow::Chord ? f : Follow::Free;
+    // What a lane counts positions in: semitones over its ROOT (FREE), degrees of the scale (KEY) or tones of the chord (CHORD). By its PITCH, with
+    // AUTO taken from the role of the sound on it (design 14.2, app/Roles.h). What its stored notes are read through is lensOf (app/Spelling.h).
+    static Follow followOf(const LaneHead& h, uint8_t role) { return gridOf(lensOf(h, role, false)); }
+    // What a stored note of lane li plays on a lane that follows the key or the chord (issue 1935, app/Lens.h): semitones above the lane's tonic
+    __attribute__((always_inline)) int heard(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at) {
+        const int y = note + lens::homeOver(lh.home);
+        if (__builtin_expect(lens == Follow::Key && lh.home >> lens::kHomeScaleAt == pj_.scale && !lh.base && lens::written(marks), 1)) return y;   // at home it is itself (a step no hand wrote: the long way, lens::rests)
+        return moved(li, lh, lens, note, marks, at);
     }
     // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
     const HeardChord& chordAt(core::Tick t) {
@@ -89,12 +96,15 @@ class Harmony {
     }
     // A step on a KEY or CHORD lane li (head `lh`): its notes in `c` for the step's note, chord type, inversion and spread
     int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out);
-    // Which of a chord step's n notes (stepNotes', or a FREE lane's) is its root: the lowest one of the root's pitch class
-    int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n);
+    // Which of a chord step's n notes (stepNotes', or a FREE lane's) is its root: the lowest one of the root's pitch class. `above`: what a KEY
+    // lane's chord was moved by over its degree (lens::stackedOn)
+    int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes, int n);
     // A world hit's note on lane li (design 14.4); `notch` gets what PRINT keeps
     int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
     // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony (traced)
     int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
+    int moved(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at);   // heard(), the long way
+    int toChord(int pitch, core::Tick at);   // TO CHORD: the nearest note to `pitch` of the chord sounding at `at`
 
    private:
     static constexpr core::Tick kNoAdvance = 0xffffffffu;

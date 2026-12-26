@@ -13,10 +13,11 @@
 namespace app {
 
 
-// What a step's number counts in an octave: a KEY lane's degrees, a CHORD lane's tones, else semitones
+// What a step's position counts in an octave: a KEY lane's degrees (of the scale its notes were written in: stepNotch counts in that one), a CHORD
+// lane's tones, else semitones
 int StepMode::notesAnOctave() const {
     const Follow f = Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role);
-    return f == Follow::Key ? scaleSteps(p_.project().scale) : f == Follow::Chord ? kTriad : 12;
+    return f == Follow::Key ? scaleSteps(lens::homeScale(p_.lane().home)) : f == Follow::Chord ? kTriad : 12;
 }
 
 namespace {
@@ -217,7 +218,7 @@ void StepMode::lengthen(int dir) {
     const int was = h.note && !h.edited ? 1 : (gateLen(s.gate) + kGatePerStep - 1) / kGatePerStep;   // (a note just written: it is on one step)
     const int steps = clampi(was + dir, 1, p_.lane().len);
     s.gate = gateOf(steps * kGatePerStep);
-    setStepOn(s, true);
+    placeStep(p_.project(), p_.pattern(), p_.ps.sel, h.idx);
     h.steps = (uint8_t)steps;
     h.markEdited();
     p_.ps.cursor = h.idx;
@@ -228,7 +229,7 @@ void StepMode::lengthen(int dir) {
 bool StepMode::key(Key k) {
     if (house() && houseKey(k)) return true;
     switch (k) {
-        case Key::Ok: { StepCore& s = p_.step(p_.ps.sel, p_.ps.cursor); setStepOn(s, !stepOn(s)); p_.dirty(); return true; }
+        case Key::Ok: flipStep(p_.project(), p_.pattern(), p_.ps.sel, p_.ps.cursor); p_.dirty(); return true;
         case Key::Left: case Key::Right: {   // SHIFT + an arrow: the cursor along the lane's steps (the arrows alone are the faces)
             if (p_.ps.held.on && !p_.ps.shift && !p_.ps.lockOn) { lengthen(k == Key::Right ? 1 : -1); return true; }
             if (!p_.ps.shift) return false;

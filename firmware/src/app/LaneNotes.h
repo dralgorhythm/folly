@@ -2,6 +2,7 @@
 #define __APP_LANENOTES_H
 
 #include "app/Model.h"
+#include "app/Spelling.h"
 #include "app/Theory.h"
 
 namespace app {
@@ -14,13 +15,15 @@ struct ChordPlace {
     int now = 0;               // the step that sounds, counted as `first` is
 };
 
-// The notes a lane that follows the key or the chords plays, read ahead of the sound: what Harmony::stepNotes gives, from the progression as it is
-// written (and the chord heard, for its bars). Asked step after step, as they play: a CHORD lane's voicing is led from its last one.
+// The notes a synth lane's step plays, read ahead of the sound: a stored note through the lane's lens (app/Lens.h), as Sequencer::play reads it,
+// from the progression as it is written (and the chord heard, for its bars). tests/play/test_harmony.cpp holds the two together. Asked step after
+// step, as they play: a CHORD lane's voicing is led from its last one.
 class LaneNotes {
    public:
     LaneNotes(const Project& pj, const Ground& g, const LaneHead& ln, const ChordPlace& place) : pj_(pj), g_(g), ln_(ln), place_(place) {}
-    // `f`: Key or Chord. `songStep`: the step of the song it plays on, from where the progression began
-    int at(Follow f, int songStep, int note, int chord, int inv, int spread, int* out);
+    // `l`: the lane's lens (app/Spelling.h laneLens), with the home the note is read from. `songStep`: the step of the song it plays on, from where
+    // the progression began
+    int at(const lens::Lane& l, int songStep, lens::Spelt sp, int chord, int inv, int spread, int* out);
 
    private:
     static constexpr int kNoBar = INT32_MIN;
@@ -32,12 +35,16 @@ class LaneNotes {
     const ChordPlace& place_;
     int bar_ = kNoBar, start_ = kNoBar, root_ = 0, iv_[kMaxChordNotes] = {};   // the chord of the step asked for, since its change `start_`
     int n_ = 0, tri_ = kTriad, inv_ = 0, spread_ = 0, oct_ = 0, bass_ = 0;       // what its slot has of its own (Harmony.h HeardChord)
+    uint8_t tag_ = 0;                                                            // ... and what a note written over it is marked with
     int led_[kMaxChordNotes] = {}, nLed_ = 0, ledBar_ = kNoBar, ledStart_ = kNoBar, ledNotch_ = 0;
 };
 
-// Where a picture puts a step's notes, MIDI, lowest first (a synth lane): the ones it plays. On a CHORD lane, the ones it plays in the Ground's first
-// chord, whichever sounds: the line keeps its shape and stands still while the chords move under it.
-int drawnNotes(const Project& pj, const Ground& g, int lane, int note, int chord, int inv, int spread, int* out);
+// A single note's pitch through a lane's lens (lens::pitch on a synth lane), for the pages: the one copy of that reading outside the step player
+int lensPitch(const lens::Lane& l, lens::Spelt sp, int root, int key, const lens::Chord* c);
+
+// Where a picture puts a step's notes, MIDI, lowest first (a synth lane): the ones it plays. On a lane that reads the chords (FOLLOWS CHORD, TO
+// CHORD), the ones it plays in the Ground's first chord, whichever sounds: the line keeps its shape and stands still while the chords move under it.
+int drawnNotes(const Project& pj, const Ground& g, int lane, const LaneNote& note, int chord, int inv, int spread, int* out);
 
 }  // namespace app
 

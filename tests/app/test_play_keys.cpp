@@ -58,7 +58,7 @@ struct Player : Rig {
     int written() const { int n = 0; for (int i = 0; i < 16; ++i) n += stepOn(stepAt(pj->grounds[0], kLane, i)) != 0; return n; }
 };
 
-const char* nameOf(Follow f) { return f == Follow::Free ? "FREE" : f == Follow::Key ? "KEY" : "CHORD"; }
+const char* nameOf(Follow f) { return f == Follow::Free ? "OWN NOTES" : f == Follow::InKey ? "IN KEY" : f == Follow::Key ? "KEY" : "CHORD"; }
 
 void testNotes() {
     for (Follow f : {Follow::Free, Follow::Key, Follow::Chord}) {
@@ -105,7 +105,7 @@ void testNotes() {
 
 // REC keeps what a step can hold, and it plays back as it was heard
 void testRec() {
-    for (Follow f : {Follow::Free, Follow::Key, Follow::Chord}) {
+    for (Follow f : {Follow::Free, Follow::InKey, Follow::Key, Follow::Chord}) {
         Player r(f);
         const std::string on = std::string(" on a ") + nameOf(f) + " lane";
         r.keys();
@@ -133,8 +133,9 @@ void testRec() {
             wrong += !any;
         }
         ok(!wrong, "every note kept plays back as heard" + on + ": " + std::to_string(wrong) + " did not");
-        // the scale's eight, and the two sharps that are its next note (B, E); on CHORD the notes of the chord sounding
-        ok(f == Follow::Chord ? kept >= 3 && kept < 10 : kept == 10, "the lane's own notes are kept" + on + ": " + std::to_string(kept) + " of sixteen");
+        // the scale's eight, and the two sharps that are its next note (B, E); on CHORD the notes of the chord sounding; OWN NOTES holds every one
+        // as it was played (issue 1935)
+        ok(f == Follow::Chord ? kept >= 3 && kept < 10 : kept == (f == Follow::Free ? 16 : 10), "the lane's own notes are kept" + on + ": " + std::to_string(kept) + " of sixteen");
     }
     {   // the chord changes on the bar line, and a key a little before it is written on the line: with the chord it plays in
         Player r(Follow::Chord);
@@ -173,7 +174,7 @@ void testRec() {
 
 void testRest() {
     Player r(Follow::Key);
-    for (int l : {0, kLane}) for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], l, i); setStepOn(st, true); setStepNote(st, 6); st.vel = 100; }
+    for (int l : {0, kLane}) for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], l, i); setStepNotch(*r.pj, r.pj->grounds[0], l, i, 6); setStepOn(st, true); st.vel = 100; }
     const auto count = [&](int lane, int pitch) { int n = 0; for (const Ear::Note& e : r.ear.notes) n += e.lane == lane && (pitch < 0 || e.pitch == pitch); return n; };
     r.pj->bpm = 120;   // a bar is two seconds
     r.keys(); r.key(Key::Play); r.go(2100);
@@ -227,7 +228,7 @@ void testLit() {
     r.tap(2); r.go(300); r.ear.clear(); r.go(1000);
     ok(!has(r.heard(), "60") && has(r.heard(), "57 64"), "a lit key puts its note out: " + r.heard());
     // over the song: on its lines, and the lane's own steps wait; REC keeps nothing of them
-    for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], kLane, i); setStepOn(st, true); setStepNote(st, 6); st.vel = 100; }
+    for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], kLane, i); setStepNotch(*r.pj, r.pj->grounds[0], kLane, i, 6); setStepOn(st, true); st.vel = 100; }
     const uint32_t withSteps = projectMark(*r.pj);
     r.key(Key::Play); const long from = r.ear.now; r.ear.clear(); r.go(2000);
     int off = 0, own = 0;

@@ -73,7 +73,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
-        if (stepOn(st)) v.note = stepNote(st);
+        if (stepOn(st)) v.note = stepNotch(pj, *v.ground, v.sel, st);   // the position it sits on: the lane key that writes it
     }
     v.keys = ui.keysOn();
     v.keysDown = ui.keysDown();

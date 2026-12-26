@@ -51,12 +51,15 @@ constexpr LaneByte kLaneBytes[] = {
     laneQuantity(DBOY_LANE(lean), lim::kLean.lo, lim::kLean.hi, true),    // LEAN (an older file's lanes sit on the line)
     laneQuantity(DBOY_LANE(accent), lim::kAccent.lo, lim::kAccent.hi, true),   // LILT (an older file's lanes have none)
     laneQuantity(DBOY_LANE(lenAway), 0, cap::kMaxSteps),                  // (0: a file from before it)
+    laneFree(DBOY_LANE(home)),                                            // where its notes were written (issue 1935, lens::homeOf; a record that ends before it is a file from before it: ProjectFile.cpp spellOldNotes)
 };
 #undef DBOY_LANE
 
 // Every byte of a LaneHead is a row's: a member added without one does not compile.
+// How long a lane's record is in a file that holds `member` (and so every row before it): a shorter one is from before that member.
+constexpr size_t laneBytesThrough(size_t at) { size_t n = 0; for (const LaneByte& b : kLaneBytes) { n += b.wide; if (b.at == at) return n; } return 0; }
 constexpr size_t laneBytesHeld() { size_t n = 0; for (const LaneByte& b : kLaneBytes) n += b.wide; return n; }
-static_assert(laneBytesHeld() + sizeof(LaneHead::pad) == sizeof(LaneHead), "a LaneHead member needs its row in kLaneBytes (at the end: files are read in this order)");
+static_assert(laneBytesHeld() == sizeof(LaneHead), "a LaneHead member needs its row in kLaneBytes (at the end: files are read in this order)");
 
 inline int laneByteGet(const LaneHead& h, const LaneByte& b) {
     const uint8_t* p = (const uint8_t*)&h + b.at;

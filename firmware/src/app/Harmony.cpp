@@ -154,8 +154,24 @@ void Harmony::dealTones(HeardChord& c) {
     else { diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv); c.n = 0; }
     c.tri = (uint8_t)(c.kind && c.n < kTriad ? c.n : kTriad);
     const int notes = c.n ? c.n : stackNotes(pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.stack);
+    c.all = (uint8_t)notes;
     c.bass = c.bassOf == kBassHold ? (c.held >= 0 ? bassBy(c.root, c.held) : c.root) : c.bassOf ? bassBy(c.root, c.root + c.iv[c.bassOf < notes ? c.bassOf : notes - 1]) : c.root;
+    c.tag = lens::tagOf(c.degree, (c.flags & kChordBorrow) != 0, lens::shapeOf(c.kind ? c.kind - 1 : -1));
     c.serial = nextSerial();   // (new tones: a lane's led voicing is led again)
+}
+
+// A stored note on a lane that follows, away from home or on FOLLOWS CHORD: through the lens (app/Lens.h plays). Out of line: the step block
+// pays a call only for a lane that follows a chord, or one whose key, scale or BASE has moved since its notes were written.
+__attribute__((noinline)) int Harmony::moved(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at) {
+    const lens::Lane l{lens, laneHome(lh), lh.base, pj_.scale, pj_.sounds[li].role == (uint8_t)Role::Bass};
+    if (lens != Follow::Chord) return lens::plays(note, marks, l, nullptr);
+    const lens::Chord c = chordAt(at).lens();
+    return lens::plays(note, marks, l, &c);
+}
+
+__attribute__((noinline)) int Harmony::toChord(int pitch, core::Tick at) {
+    const lens::Chord c = chordAt(at).lens();
+    return pj_.key + lens::toChord(pitch - pj_.key, c);
 }
 
 // A tapped chord (H04b, design 14.5): it replaces the chord dealt for this line (on a bar line the one queued a step ahead, which sounds from here),
@@ -256,9 +272,9 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     return voiceChord(root, iv, n, inv, spread, out);
 }
 
-int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n) {
+int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes, int n) {
     const int root = f == Follow::Free ? (sampler ? 0 : lh.root) + stepNote
-                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) : laneTonic(lh.root, pj_.key) + chordAt(at).bass;   // (a lane of one voice plays the chord's BASS note, if it is among them)
+                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) + above : laneTonic(lh.root, pj_.key) + chordAt(at).bass;   // (a lane of one voice plays the chord's BASS note, if it is among them)
     int at0 = 0;
     for (int k = n - 1; k >= 0; --k) if (mod(notes[k] - root, 12) == 0) at0 = k;
     return at0;
@@ -293,7 +309,11 @@ int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int
 // chord tone of the chord sounding at its tick, and STRAY may move it one notch off. `notch` gets what PRINT keeps.
 int Harmony::worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch) {
     const Follow f = followOf(lh, pj_.sounds[li].role);
-    if (f == Follow::Free) { notch = 0; return scaleNote(lh.root, pj_.key, pj_.scale); }
+    if (f == Follow::Free) {   // its ROOT: as it is on OWN NOTES, fitted on IN KEY and TO CHORD
+        notch = 0;
+        const Follow lens = lensOf(lh, pj_.sounds[li].role, false);
+        return lens == Follow::InKey ? scaleNote(lh.root, pj_.key, pj_.scale) : lens == Follow::ToChord ? toChord(lh.root, at) : lh.root;
+    }
     notch = hitNotch(value, lh.base, lh.range + (raised ? lh.reach : 0)) - lh.base;
     const core::Tick bar = at - at % core::kTicksPerBar;
     if (bar > chord_.at && queued_.at < bar) dealQueued(bar, gi);   // a hit run ahead past the bar line, before its step dealt the chord there

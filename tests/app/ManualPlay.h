@@ -505,10 +505,10 @@ void readStep() {
     const int v2 = r.st(0, 1).vel;
     r.laneDown(1); r.laneDown(2); r.turn("VELOCITY", -3); r.laneUp(1); r.laneUp(2); r.is(r.st(0, 1).vel != v2 && r.on(1, 1) && r.on(1, 2), "two held change together");
     r.at("makes the note a step longer");
-    const uint8_t gate = r.st(0, 0).gate, note = stepNote(r.st(0, 0));
+    const uint8_t gate = r.st(0, 0).gate, note = r.notch(0, 0);
     r.laneDown(1); r.press("FACE ON"); r.is(r.st(0, 0).gate > gate, "a step longer"); r.press("FACE BACK"); r.laneUp(1);
     r.at("move it an octave");
-    r.laneDown(1); r.press("LANE UP"); r.is(stepNote(r.st(0, 0)) == note + 12, "an octave"); r.press("LANE DOWN"); r.laneUp(1); r.is(stepNote(r.st(0, 0)) == note, "and back");
+    r.laneDown(1); r.press("LANE UP"); r.is(r.notch(0, 0) == note + 12, "an octave"); r.press("LANE DOWN"); r.laneUp(1); r.is(r.notch(0, 0) == note, "and back");
     r.at("holds the step, and {{key:PASTE}}");
     r.laneDown(1); r.press("COPY"); r.laneUp(1); r.laneDown(7); r.press("PASTE"); r.laneUp(7); r.is(r.on(1, 7) && r.st(0, 6).vel == r.st(0, 0).vel, "the step again, somewhere else");
     r.laneDown(7); r.press("CLEAR"); r.laneUp(7); r.is(!r.on(1, 7) && r.on(1, 1), "and away");
@@ -530,9 +530,9 @@ void readStep() {
     r.head().source = SRC_STEPS; r.head().pitch = (uint8_t)Follow::Key;
     r.press("STEP"); r.press("STEP"); r.is(r.ui->noteLane() && r.ui->noteKeys(), "a lane that follows the key");
     const int cursor = r.ui->cursor();
-    r.lane(5); r.is(r.on(4, cursor + 1) && stepNote(r.st(3, cursor)) == 4 && r.ui->cursor() == cursor, "stopped, the note is written and the frame stays on it");
+    r.lane(5); r.is(r.on(4, cursor + 1) && r.notch(3, cursor) == 4 && r.ui->cursor() == cursor, "stopped, the note is written and the frame stays on it");
     r.laneDown(6); const uint8_t shorter = r.st(3, cursor + 1).gate; r.press("FACE ON"); r.is(r.st(3, cursor + 1).gate > shorter, "held, a step longer"); r.laneUp(6);
-    r.is(r.on(4, cursor + 2) && stepNote(r.st(3, cursor + 1)) == 5, "the next one goes after it");
+    r.is(r.on(4, cursor + 2) && r.notch(3, cursor + 1) == 5, "the next one goes after it");
     r.press("OK"); r.is(!r.on(4, cursor + 2), "OK takes it off");
     r.press("HOME");
     r.at("1. Pick a lane that is empty");
@@ -548,7 +548,7 @@ void readStep() {
     r.press("PLAY"); r.press("REC"); r.bars(1);
     r.lane(3); r.wait(200); r.lane(6); r.wait(400);
     std::set<int> notes;
-    for (int i = 1; i <= r.head().len; ++i) if (r.on(10, i)) notes.insert(stepNote(r.st(9, i - 1)));
+    for (int i = 1; i <= r.head().len; ++i) if (r.on(10, i)) notes.insert(r.notch(9, i - 1));
     r.is(notes == std::set<int>{2, 5}, "each note stays where it fell");
     r.press("HOME");
     const int before = r.hits(10);
@@ -769,9 +769,9 @@ void readHarmony() {
     r.press("PLAY"); r.bars(1); r.wait(200); r.hold("SHIFT"); r.lane(6); r.letGo("SHIFT"); r.wait(250); r.is(r.tp.chordDegree == 5, "at once with SHIFT there too");
     r.at("The other pages of");
     r.with("SHIFT", "FACE ON"); r.is(r.ui->face() == 1, "nine dots and the arrow: INFO's second page"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
-    r.at("says how a lane listens");
+    r.at("says how a lane's notes are read");
     r.press("SOURCE"); r.face(1);
-    for (const char* s : {"FREE", "KEY", "CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'F' ? -1 : 1);
+    for (const char* s : {"OWN NOTES", "IN KEY", "TO CHORD", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'O' ? -1 : 1);
 }
 
 // ---- Sound

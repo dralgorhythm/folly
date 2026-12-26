@@ -62,7 +62,7 @@ void line(Rig& r, int l, UnitId engine) {
     r.lane(l).len = 16;
     r.lane(l).pitch = (uint8_t)Follow::Free;
     static constexpr int kLine[] = {0, 7, 3, 12};
-    for (int i = 0; i < 16; ++i) { StepCore& s = r.st(l, i); setStepOn(s, !(i % 2)); setStepNote(s, kLine[i / 2 % 4]); s.gate = gateOf(2 * kGatePerStep); }
+    for (int i = 0; i < 16; ++i) { StepCore& s = r.st(l, i); r.setNotch(l, i, kLine[i / 2 % 4]); setStepOn(s, !(i % 2)); s.gate = gateOf(2 * kGatePerStep); }
 }
 void notes() {
     const auto seen = [](Rig& r, const char* name, const char* what, const std::function<void()>& change) {
@@ -120,7 +120,7 @@ void notes() {
         Rig r;
         r.lane(8).source = SRC_STEPS;
         r.lane(8).len = 16;
-        for (int i = 0; i < 16; ++i) { setStepOn(r.st(8, i), !(i % 2)); setStepNote(r.st(8, i), 0); }
+        for (int i = 0; i < 16; ++i) { r.setNotch(8, i, 0); setStepOn(r.st(8, i), !(i % 2)); }
         SliceMap& m = r.pj->slices[0];
         m.sample = r.pj->sounds[8].params[Panel::kSampleKey];
         m.count = 16;   // (even ones)
@@ -132,13 +132,13 @@ void notes() {
         const int key = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
         r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0) == 9, "held and +, four slices on (%d)", lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0));
-        CHECK(stepNote(r.st(8, 4)) == 0, "and not an octave");
+        CHECK(r.notch(8, 4) == 0, "and not an octave");
         r.ui->layerDown(0); r.key(Key::Down); r.ui->layerUp(0);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 0), (uint8_t)key, 0) == 0, "no slice below the first");
         r.ui->layerDown(4); r.key(Key::Down); r.key(Key::Down); r.key(Key::Down); r.ui->layerUp(4);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, -1) == -1, "below the first slice, AUTO again");
         r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
-        setStepNote(r.st(8, 6), 14);
+        r.setNotch(8, 6, 14);
         r.sv.now += 2000; r.ui->tick();
         const Shot stood = shot(r, mode == SLICE_STEP ? "n-slices" : "n-sync");
         const auto change = [&](const char* what, bool seen, const std::function<void()>& f) {

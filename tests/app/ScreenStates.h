@@ -29,6 +29,7 @@
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
+#include "app/Spelling.h"
 #include "app/Starters.h"
 #include "app/Cards.h"
 #include "app/Ui.h"
@@ -247,6 +248,17 @@ struct Rig {
     // the model as the states poke it (v10): a lane's head and steps on the Ground on show, a step's locks in its pool, a lane's sound
     LaneHead& lane(int i) { return pj->grounds[tp.pat].lanes[i]; }
     StepCore& st(int l, int i) { return stepAt(pj->grounds[tp.pat], l, i); }
+    // A step's note as the position its lane counts, read and written (app/Spelling.h): a test sets the lane's ROOT and PITCH before its notes
+    int notch(int l, int i) { return stepNotch(*pj, pj->grounds[tp.pat], l, st(l, i)); }
+    void setNotch(int l, int i, int n) { setStepNotch(*pj, pj->grounds[tp.pat], l, i, n); }
+    // Lane l counts its notes another way, each on the position it had: the lane a state wants, made from one written on another PITCH (turning
+    // the knob alone keeps what each note sounds, and so moves its position)
+    void pitchOf(int l, Follow f) {
+        int was[cap::kMaxSteps];
+        for (int i = 0; i < cap::kMaxSteps; ++i) was[i] = notch(l, i);
+        lane(l).pitch = (uint8_t)f;
+        for (int i = 0; i < cap::kMaxSteps; ++i) if (stepOn(st(l, i)) || lens::tagged(stepMarks(st(l, i)))) setNotch(l, i, was[i]);
+    }
     void lock(int l, int i, int key, int v) { setLock(pj->grounds[tp.pat], stepPos(l, i), (uint8_t)key, (int16_t)v); }
     void chord(int l, int i, int c) { lock(l, i, lockKeyOfStep(LS_CHORD), c); }
     Sound& sound(int i) { return pj->sounds[i]; }
@@ -373,7 +385,7 @@ inline void slideLine(Rig& r) {
     r.pj->sounds[0].colour[engines::colour::SLIDE] = 60;
     for (int i = 0; i < 16; ++i) setStepOn(r.st(0, i), false);
     struct { int at, note; float gate; int vel; } const line[] = {{0, 0, 1, 110}, {1, 12, 1, 100}, {2, 10, 0.5f, 90}, {4, 3, 2, 105}, {6, 15, 1, 115}, {7, 15, 1, 80}};
-    for (const auto& n : line) { StepCore& s = r.st(0, n.at); setStepOn(s, true); setStepNote(s, n.note); s.gate = gateOf((int)(n.gate * kGatePerStep)); s.vel = (uint8_t)n.vel; s.prob = 100; }
+    for (const auto& n : line) { StepCore& s = r.st(0, n.at); r.setNotch(0, n.at, n.note); setStepOn(s, true); s.gate = gateOf((int)(n.gate * kGatePerStep)); s.vel = (uint8_t)n.vel; s.prob = 100; }
     r.lock(0, 6, kLockColour + engines::colour::SLIDE, 200);
 }
 
@@ -412,14 +424,14 @@ inline const ScreenStateList& screenStates() {
         {"step_melody", [](Rig& r) {   // STEPS with a tune on it: notes up and down, loud and soft, long and short, one by chance, one a chord
              r.stepNext(); r.lane(0).source = SRC_STEPS;
              const int note[] = {0, 7, 12, 10, 3, 5, 15, 12}, vel[] = {120, 70, 100, 40, 127, 60, 110, 90}, gate[] = {28, 16, 56, 10, 30, 20, 90, 12};
-             for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); setStepOn(c, true); setStepNote(c, note[i]); c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
+             for (int i = 0; i < 8; ++i) if (i != 3 && i != 7) { StepCore& c = r.st(0, i); r.setNotch(0, i, note[i]); setStepOn(c, true); c.vel = (uint8_t)vel[i]; c.gate = (uint8_t)gate[i]; }
              r.st(0, 5).prob = 45; r.chord(0, 4, 2);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
              r.tp.playing = 1; r.tp.shownStep = 4; r.ui->tick();
          }},
         {"step_when", [](Rig& r) {   // STEPS at Lift: early, late, ratchets, an ENERGY window, FILL only, one pass of four, a left-out one with a chance
              r.stepNext(); r.lane(0).source = SRC_STEPS;
-             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); setStepOn(c, true); setStepNote(c, 3 + 5 * (i % 3)); c.gate = 20; }
+             for (int i = 0; i < 8; ++i) { StepCore& c = r.st(0, i); r.setNotch(0, i, 3 + 5 * (i % 3)); setStepOn(c, true); c.gate = 20; }
              r.st(0, 0).micro = -9; r.st(0, 1).micro = 9; r.st(0, 2).energy = packEnergy(EN_BREAK, EN_PEAK, 4);
              r.st(0, 3).energy = packEnergy(EN_LIFT, EN_PEAK, 3); r.st(0, 4).energy = packEnergy(EN_BREAK, EN_GROUND, 1);
              r.st(0, 5).cond = COND_FILL; r.st(0, 6).cond = condAofB(1, 4); r.st(0, 7).cond = COND_NOT_FILL; r.st(0, 7).prob = 60;
@@ -438,7 +450,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
-             setStepOn(r.st(7, 2), true); setStepNote(r.st(7, 2), 5); r.st(7, 2).vel = 50; setStepNote(r.st(7, 4), -7);
+             r.setNotch(7, 2, 5); setStepOn(r.st(7, 2), true); r.st(7, 2).vel = 50; r.setNotch(7, 4, -7);
          }},
         {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
         {"step_root", [](Rig& r) {   // a chord step whose own CHORD lock makes the FM sound a chord: the lane plays its root, and the header says so
@@ -891,7 +903,7 @@ inline const ScreenStateList& screenStates() {
         {"source_ladder", [](Rig& r) {   // a CHORD lane a world plays, RANGE 4, REACH 3, STRAY 30: its hits at their notes
             makeDemo(*r.pj);
             app::LaneHead& l = r.lane(2);
-            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.reach = 3; l.stray = 30;
             r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2);
         }},
         {"source_fill", [](Rig& r) {   // a Euclid lane on KEY that strays, FILL held: ACCENT's rims and ROLL's ticks lit
@@ -902,7 +914,7 @@ inline const ScreenStateList& screenStates() {
         {"source_notes", [](Rig& r) {   // face two on the lane source_ladder has
             makeDemo(*r.pj);
             app::LaneHead& l = r.lane(2);
-            l.pitch = (uint8_t)app::Follow::Chord; l.range = 4; l.reach = 3; l.stray = 30;
+            r.pitchOf(2, app::Follow::Chord); l.range = 4; l.reach = 3; l.stray = 30;
             r.ui->layerDown(2); r.ui->layerUp(2); r.play(6 * 375); r.key(Key::Osc2); r.key(Key::Right);
         }},
         {"source_notes_phrase", [](Rig& r) {   // ... on a pitched phrase, FILL held
@@ -1039,7 +1051,7 @@ inline const ScreenStateList& screenStates() {
              slideLine(r);
              r.lane(0).pitch = (uint8_t)Follow::Chord;
              const int tone[] = {0, 4, 7, 0, 3, 0, 2, 2};
-             for (int i = 0; i < 8; ++i) setStepNote(r.st(0, i), tone[i]);   // count-ok: the page's steps
+             for (int i = 0; i < 8; ++i) r.setNotch(0, i, tone[i]);   // count-ok: the page's steps
              r.stepNext();
          }});
         // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)

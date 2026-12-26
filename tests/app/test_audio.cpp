@@ -3397,7 +3397,7 @@ static void testExportSlides(SampleLib* lib) {
     makeSound(pj.sounds[0], core::unit::Prism, engines::paramsOf);
     pj.grounds[0].bars = 1;
     auto line = laneEd(pj, 0, 0);
-    for (int i = 0; i < 4; ++i) { line.st[4 * i].ov = 1; setStepNote(stepAt(pj.grounds[0], 0, 4 * i), i % 2 ? 7 : 0); stepAt(pj.grounds[0], 0, 4 * i).gate = gateOf(4 * kGatePerStep); }
+    for (int i = 0; i < 4; ++i) { line.st[4 * i].note = i % 2 ? 7 : 0; line.st[4 * i].ov = 1; stepAt(pj.grounds[0], 0, 4 * i).gate = gateOf(4 * kGatePerStep); }
     inst.init(44100.0, pj, tp, *lib);
     inst.setCycleCounter([] { static uint32_t t = 0; return ++t; });   // (it counts the starts only with one)
     std::vector<uint8_t> files[2];

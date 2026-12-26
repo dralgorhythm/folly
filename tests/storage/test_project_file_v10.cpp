@@ -445,7 +445,7 @@ static void testPhrases() {
     ok(keepPhrase(a, ph) == 0 && phraseAt(a, 7) == &a.phrases[0] && !phraseAt(a, 8), "keepPhrase takes the first free slot; phraseAt finds it by id");
     app::Phrase bass = ph;
     bass.id = 300; bass.kind = (uint8_t)app::Role::Bass; bass.len = 64; memcpy(bass.name, "LONG BASS\0", 11);
-    for (int i = 0; i < 64; ++i) setStepNote(bass.steps[i], i % 7);
+    for (int i = 0; i < 64; ++i) app::setPhraseNotch(bass.steps[i], i % 7);
     ok(keepPhrase(a, bass) == 1, "a second one, the next slot");
     LaneHead& l = a.grounds[2].lanes[4];
     l.source = SRC_PHRASE; l.phrase = 7; l.rotate = 3; setPhraseRate(l, PR_HALF); setStepRate(l, PR_DOUBLE); l.len = 12;
@@ -872,7 +872,7 @@ static void testFactoryPhrases() {
     const app::Phrase* late = byName("LATE SNARE");
     ok(late && late->steps[4].micro == 6 && late->steps[4].vel == 124 && late->steps[7].vel == 56, "micro per hit; X and o velocities");
     const app::Phrase* box = byName("WINDUP BOX");
-    ok(box && box->kind == (uint8_t)app::Role::Lead && stepNote(box->steps[0]) == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
+    ok(box && box->kind == (uint8_t)app::Role::Lead && app::phraseNotch(box->steps[0]) == 7 && box->steps[0].gate == 12, "a lead carries its degrees and gate");
     const app::Phrase* turn = byName("PARADE");
     ok(turn && turn->len == 32 && turn->steps[31].cond == app::condAofB(4, 4) && turn->steps[29].cond == app::condAofB(2, 2) && !turn->steps[28].cond,
        "y plays every second time round, z every fourth, x always");
@@ -920,6 +920,24 @@ static void olderGrounds(Project& pj) {
     for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) { g.fitted = 0; g.plainPeak = 1; }
 }
 
+// A song from before a step stored its pitch (issue 1935) held each note as a position, and SCALE pulled every lane that said FREE. Loaded, each
+// note is on the position it had, written from where its lane stands, and FREE is IN KEY (ProjectFile.cpp spellOldNotes): `want` with that.
+static void olderNotes(Project& want) {
+    static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
+    for (Ground& g : want.grounds) {
+        if (!memcmp(&g, &fresh, sizeof g)) continue;
+        for (int l = 0; l < cap::kLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if (h.pitch == (uint8_t)app::Follow::Free) h.pitch = (uint8_t)app::Follow::InKey;
+            app::homeLane(want, g, l);
+            for (int i = 0; i < cap::kMaxSteps; ++i) {
+                const StepCore& s = stepAt(g, l, i);
+                if (stepOn(s) || stepNote(s)) app::setStepNotch(want, g, l, i, stepNote(s));
+            }
+        }
+    }
+}
+
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
 // byte for byte, every Ground a drone on I and every lane playing FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
@@ -934,6 +952,7 @@ static void testOldFile() {
     olderGrounds(a);
     takeKeyTrims(a, b);
     keepMischief(a);
+    olderNotes(a);
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
     a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
     ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
@@ -1154,8 +1173,6 @@ static bool neverStored(size_t at) {   // what lives only while the box is on, a
     const size_t world = offsetof(Project, grounds) + offsetof(Ground, worlds);
     const size_t amps = offsetof(Project, fx) + offsetof(app::FxSettings, amp);   // (an amp that is on is saved as an effect of its lane: app/OldAmp.h)
     if (at >= amps && at < amps + sizeof(a.fx.amp) && (at - amps) % sizeof(a.fx.amp[0]) < sizeof(int16_t)) return true;
-    const size_t lanes = offsetof(Project, grounds) + offsetof(Ground, lanes);
-    if (at >= lanes && at < lanes + sizeof(Ground::lanes) && (at - lanes) % sizeof(LaneHead) == offsetof(LaneHead, pad)) return true;
     return (at >= offsetof(Project, idle) && at < offsetof(Project, ampHeld) + sizeof(a.ampHeld)) || (at >= world + offsetof(WorldSetup, pad) && at < world + offsetof(WorldSetup, seed));
 }
 static void testEveryByteIsSaved() {
@@ -1343,6 +1360,7 @@ static void testFieldOrder() {
     olderGrounds(a);
     for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
     keepMischief(a);
+    olderNotes(a);
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;

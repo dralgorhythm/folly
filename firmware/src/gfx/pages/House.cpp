@@ -163,6 +163,8 @@ struct House {
     }
     StepView stepOf(int i) const {   // the open room's step i: the lane's own, or what was heard there
         StepView st = stepView(g, sel, i, f.tp.fill, smp);
+        st.notch = stepNotch(pj, g, sel, st.c);
+        st.note = ownNote(g, sel, st.c);
         if (synced) {   // only a slice of its own is a note here, over a rhythm or not: one hit a step long, on the loop's clock (Sequencer::syncLane)
             st.on = st.slice > 0;
             st.smpOwn = -1;
@@ -184,7 +186,8 @@ struct House {
         st.smpOwn = -1;
         st.on = vel > 0;
         st.c.vel = (uint8_t)vel;
-        setStepNote(st.c, note);
+        st.notch = note;   // (the pass keeps positions: app/LaneTrack.h)
+        st.note = heardNote(pj, g, sel, note);
         st.c.prob = 100;
         st.c.gate = gateOf(kGatePerStep);
         st.c.energy = packEnergy(EN_BREAK, EN_PEAK, 1);
@@ -379,8 +382,8 @@ struct House {
         }
         if (energyLo(s) != EN_BREAK || energyHi(s) != EN_PEAK)   // the levels it plays at, along its string's hook, the lowest at the left
             for (int e = EN_BREAK; e <= EN_PEAK; ++e) put(cv, e >= energyLo(s) && e <= energyHi(s) ? kSoft : kNo, x + hang - 5 + 3 * e, y0 + 4, 2, 2);
-        if (cut && stepNote(s))   // a slice's PITCH: a tick for each octave begun, over it or under it
-            for (int k = 0; k <= (stepNote(s) < 0 ? -stepNote(s) : stepNote(s)) / 13; ++k) put(cv, kSoft, x + w + 1, stepNote(s) > 0 ? top - 1 - 2 * k : top + 1 + 2 * k, 2, 1);   // count-ok: an octave and one
+        if (cut && st.notch)   // a slice's PITCH: a tick for each octave begun, over it or under it
+            for (int k = 0; k <= (st.notch < 0 ? -st.notch : st.notch) / 13; ++k) put(cv, kSoft, x + w + 1, st.notch > 0 ? top - 1 - 2 * k : top + 1 + 2 * k, 2, 1);   // count-ok: an octave and one
         if (st.nLocks) put(cv, kLock, x + hang + 3, top - h / 2 - 2, 2, 2);
     }
 
@@ -536,14 +539,13 @@ struct House {
         const int n = notesOf(i, st, notes);
         int hi = notes[n - 1], lo = notes[0];
         for (int k = arps ? stairOf(i, st, stairs) - 1 : -1; k >= 0; --k) { hi = stairs[k] > hi ? stairs[k] : hi; lo = stairs[k] < lo ? stairs[k] : lo; }
-        const uint8_t role = pj.sounds[sel].role;
         Text t;
         if (cut) t.add(st.slice ? "SLICE " : "AUTO ").num(notes[0] + 1);
-        else if (smp) t.sgn(stepNote(st.c));
-        else if (const int m = stepPitch(pj, own, role, stepNote(st.c)); m >= 0) noteName(t, m, pj);
-        else stepDegree(pj, own, role, stepNote(st.c), t);
+        else if (smp) t.sgn(st.notch);
+        else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
+        else stepDegree(pj, g, sel, st.note, t);
         if (rootAlone(i, st)) t.add(" ROOT ONLY");
-        else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, stepNote(st.c), st.chord, c); t.ch(' ').add(c.c_str()); }
+        else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.notch, st.chord, c); t.ch(' ').add(c.c_str()); }
         const int top = middle(hi, fl), under = middle(lo, fl) * kPx + 18, y = top - y0 >= 18 ? top * kPx - 44 : under < fl * kPx - 24 ? under : fl * kPx - 24;   // count-ok: room for the word over it
         const int half = Canvas::measure(F::kMono600_18, t.c_str()) / 2, x = (kX + i % kCols * kEach + 7) * kPx, most = (kIn + kInWide) * kPx - half - 4, least = kIn * kPx + half + 4;
         if (n > 1 && !arps) {   // a chord's name begins where the chord does

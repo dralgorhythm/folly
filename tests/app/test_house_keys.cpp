@@ -63,12 +63,12 @@ void editing() {
     h.down(0); h.down(4); h.ui->turn(5, -5); h.up(0); h.up(4); CHECK(h.st(0, 4).vel == was - (h.st(0, 0).vel < 100 ? 5 : 0) && h.on(0) && h.on(4), "and two held both take it (%d, %d)", h.st(0, 0).vel, h.st(0, 4).vel);
     h.down(1); h.down(2); h.ui->turn(6, 2); h.up(2); h.up(1); CHECK(h.on(1) && h.on(2), "a knob on empty steps puts them on");
     h.down(0); h.press(Key::Right); h.up(0); CHECK(gateLen(h.st(0, 0).gate) == 2 * kGatePerStep && h.on(0), "held, an arrow makes it longer (%d)", gateLen(h.st(0, 0).gate));
-    h.down(0); h.press(Key::Up); h.up(0); CHECK(stepNote(h.st(0, 0)) == 12 && h.on(0), "held, +: an octave up (%d)", stepNote(h.st(0, 0)));
-    h.down(0); h.press(Key::Up); h.press(Key::Up); h.up(0); CHECK(stepNote(h.st(0, 0)) == 24 && h.says(Toast::NoHigher), "as far as a step goes");
+    h.down(0); h.press(Key::Up); h.up(0); CHECK(h.notch(0, 0) == 12 && h.on(0), "held, +: an octave up (%d)", h.notch(0, 0));
+    h.down(0); h.press(Key::Up); h.press(Key::Up); h.up(0); CHECK(h.notch(0, 0) == 24 && h.says(Toast::NoHigher), "as far as a step goes");
     // copy, paste, remove
     h.lock(0, 0, lockKeyOfStep(LS_CHORD), 2);
     h.down(0); h.press(Key::Copy); h.up(0); CHECK(h.says(Toast::StepCopied) && h.on(0), "C copies the held step");
-    h.down(5); h.press(Key::Paste); h.up(5); CHECK(h.on(5) && stepNote(h.st(0, 5)) == 24 && h.ui->stepEx(0, 5).chord == 2, "P puts it, its chord too");
+    h.down(5); h.press(Key::Paste); h.up(5); CHECK(h.on(5) && h.notch(0, 5) == 24 && h.ui->stepEx(0, 5).chord == 2, "P puts it, its chord too");
     h.down(5); h.press(Key::Clear); h.up(5); CHECK(!h.on(5) && h.ui->stepEx(0, 5).chord == 0 && h.on(4), "the small ring takes it");
     h.down(4); h.up(4); h.down(4); h.up(4);   // (framed)
     h.press(Key::Clear); CHECK(!h.on(4) && h.on(0) && h.on(8), "alone it takes the framed step, not the lane");
@@ -115,8 +115,8 @@ void following() {
 void faces() {
     Hands h;
     h.press(Key::Sub); CHECK(h.ui->noteKeys() && h.ui->mode() == Mode::Step, "STEP again: NOTES");
-    h.tap(3); CHECK(h.on(0) && stepNote(h.st(0, 0)) == 3, "a key writes its note (%d)", stepNote(h.st(0, 0)));
-    h.tap(5); CHECK(h.on(1) && stepNote(h.st(0, 1)) == 5, "and the next goes on");
+    h.tap(3); CHECK(h.on(0) && h.notch(0, 0) == 3, "a key writes its note (%d)", h.notch(0, 0));
+    h.tap(5); CHECK(h.on(1) && h.notch(0, 1) == 5, "and the next goes on");
     h.press(Key::Sub); CHECK(!h.ui->noteKeys(), "and STEPS");
     h.press(Key::Sub); h.press(Key::Lane); h.press(Key::Sub); CHECK(!h.ui->noteKeys(), "it opens on STEPS");
     h.press(Key::Rec); CHECK(h.says(Toast::RecOnNotes), "REC says where it writes");
@@ -195,9 +195,9 @@ void corners() {
     CHECK(s.pj->sounds[0].colour[engines::colour::SLIDE] == 0, "SLIDE with no step held: the lane's own goes home");
     Hands m(8);
     m.press(Key::Sub);
-    setStepNote(m.st(8, 0), 7);
+    m.setNotch(8, 0, 7);
     m.ui->keyDown(Key::Clear); m.wait(60); m.ui->turn(4, 1); m.ui->keyUp(Key::Clear);
-    CHECK(stepNote(m.st(8, 0)) == 0, "a sampler's PITCH goes home (%d)", stepNote(m.st(8, 0)));
+    CHECK(m.notch(8, 0) == 0, "a sampler's PITCH goes home (%d)", m.notch(8, 0));
 }
 
 // The other pages' keys, from STEP and back (a page key alone is the lane's, nine dots with it the whole mix's)

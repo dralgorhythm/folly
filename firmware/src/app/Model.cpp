@@ -1,4 +1,5 @@
 #include "app/LaneBytes.h"
+#include "app/Lens.h"
 #include "app/Model.h"
 
 #include "app/Cards.h"
@@ -81,7 +82,6 @@ void freshLane(LaneHead& h, int lane) {
 
 void sanitizeStep(StepCore& s) {
     setStepMarks(s, stepMarks(s) & kStepKnown);
-    setStepNote(s, clampi(stepNote(s), lim::kNote.lo, lim::kNote.hi));
     clampTo(s.vel, lim::kVel.lo, lim::kVel.hi);
     clampTo(s.gate, lim::kGate.lo, lim::kGate.hi);
     clampTo(s.prob, lim::kProb.lo, lim::kProb.hi);
@@ -282,10 +282,13 @@ void spreadHits(Ground& g, int lane, int k) {
         for (int i = 0; i < cap::kMaxSteps; ++i) {
             StepCore& s = stepAt(g, lane, i);
             if (stepOn(s) && first < 0 && i < h.len) first = i;
-            const StepCore was = s;
-            freshStep(s, was.gate);
-            setStepNote(s, stepNote(was));
-            s.vel = was.vel;
+            StepCore fresh;
+            freshStep(fresh, s.gate);
+            setStepOn(s, false);   // (its note, with the marks that say how it was written, its velocity and its gate stay)
+            s.prob = fresh.prob;
+            s.micro = fresh.micro;
+            s.energy = fresh.energy;
+            s.cond = fresh.cond;
         }
         if (first >= 0) h.euR = (uint8_t)first;
     }
@@ -374,7 +377,7 @@ int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf) 
 int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf) {
     if (!isSoundRole(is.role)) return h.root;
     const int home = homeRoot(is.role, is.engine, is.params, paramsOf);
-    if (is.role != was.role) return (Follow)h.pitch == Follow::Free ? h.root : home;
+    if (is.role != was.role) return saysOwnNotes((Follow)h.pitch) ? h.root : home;
     return clampi(h.root + home - homeRoot(is.role, was.engine, was.params, paramsOf), lim::kRoot.lo, lim::kRoot.hi);
 }
 
@@ -412,6 +415,7 @@ void sanitize(Ground& g) {
         if (h.follow == i) h.follow = (uint8_t)(i == 0 ? 1 : 0);
         fitHits(h);
         if (phraseRate(h) >= kPhraseRates) setPhraseRate(h, PR_NORMAL);
+        if (!lens::homeFits(h.home)) h.home = 0;   // (where the key note is, in the first scale: what a lane never written says)
         if (stepRate(h) >= kPhraseRates) setStepRate(h, PR_NORMAL);
         if (rideOf(h) > cap::kWorldSlots) setRide(h, 0);
     }
