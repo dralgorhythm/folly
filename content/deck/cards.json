@@ -305,7 +305,7 @@
                    "1": {"hits": "X.............", "len": 14},
                    "2": {"hits": "x...x...x.x.xxxx", "len": 32, "when": "+...+...+.+.++!!"},
                    "3": null,
-                   "4": {"hits": "xoooxoooxoooxoo.", "len": 32, "thin": 70},
+                   "4": {"hits": "xoooxoooxoooxoo.", "len": 32, "thin": 73},
                    "7": {"hits": "x.......x.......", "len": 32, "root": 40, "notes": [0, 2], "lean": 1}}}]}},
     {"id": 13, "key": "D01", "suit": "dare", "slot": "when", "name": "Nothing on the One",
      "line": "Leave the front door open.",

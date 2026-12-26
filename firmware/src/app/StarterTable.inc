@@ -493,7 +493,7 @@ inline constexpr StarterChange kStarterChanges[] = {
     {0, {Role::Kick, 0, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 14, 60, 16, 4, 0, 0, 0, 0, 100, 0, "X.............", "", 982, 0, 0, 0}},   // S12 part 3: 
     {1, {Role::Snare, 0, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "x...x...x.x.xxxx", "+...+...+.+.++!!", 982, 0, 0, 0}},   // S12 part 3: 
     {2, {Role::Snare, 0, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 64, 60, 16, 4, 0, 0, 0, 0, 100, 0, "", "", 982, 0, 0, 0}},   // S12 part 3: silent
-    {3, {Role::Hat, 0, 70, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "xoooxoooxoooxoo.", "", 982, 0, 0, 0}},   // S12 part 3: 
+    {3, {Role::Hat, 0, 73, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "xoooxoooxoooxoo.", "", 982, 0, 0, 0}},   // S12 part 3: 
     {6, {Role::Bass, 0, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 1, 0, 100, 0, "x.......x.......", "", 982, 2, 0, 0}},   // S12 part 3: 
     {4, {Role::Bass, 0, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 40, 16, 2, 0, 0, 1, 0, 100, 0, "x___..x_x_....x_x___..x_..x_x_x_", "", 1007, 9, 0, 0}},   // S17 part 2: 
     {2, {Role::Hat, 0, 0, 0, 0, 0, SRC_STEPS, 0, 0, COMB_WORLD, 32, 60, 16, 4, 0, 0, 0, 0, 100, 0, "x.oxx.xo", "", 1016, 0, 0, 2}},   // S17 part 2: 
