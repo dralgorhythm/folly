@@ -117,7 +117,7 @@ static void drawEmbers(Canvas& cv, const UiFrameState& f, const Grid& grid, uint
     const float heat = f.moments.heat < 0.0f ? 0.0f : f.moments.heat > cap::kRanks - 1 ? (float)(cap::kRanks - 1) : f.moments.heat;
     const int e = (int)heat, up = (int)((heat - (float)e) * 255.0f), over = e + 1 < cap::kRanks ? e + 1 : e;
     const int tall = kHigh[e] * 255 + (kHigh[over] - kHigh[e]) * up;
-    const uint32_t c = mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * 150.0f));
+    const uint32_t c = mix(kFrost, mix(kHeat[over], kHeat[e], up), (int)(f.moments.frost * (1.0f - f.moments.melt) * 150.0f));
     const bool runs = f.tp.playing && f.tp.shownStep >= 0;
     const float at = (float)(f.tp.shownStep % cap::kStepsPerBar * 4) + (float)f.tp.stepPart / 64.0f;   // count-ok: in embers
     const float draught = (float)main / (kMainUsual * 2550.0f);   // count-ok: 255 of the climb, ten of the bed

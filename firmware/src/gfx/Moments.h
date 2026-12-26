@@ -9,7 +9,7 @@
 //   FILL held           light climbs from the foot, to be full on the bar line
 //   the drop, or PEAK   that light goes up through the page in one sweep. PEAK that stays: the foot swells on each beat
 //   BREAK               the lights go down: shade comes from the top, and stays
-//   TEMP held           time is frozen: frost creeps in from both sides of every page, fast and then ever slower, and melts when TEMP goes home
+//   TEMP held           time is frozen: ferns of ice grow out of the corners of every page (gfx/Frost.h), fast and then ever slower, and melt when TEMP goes home
 //   a song or a Round that waits for its bar: a fuse along the top of every page, as long as what is left of the bar
 //   a song comes in     a light goes across, left to right
 //   a Round comes in    its cards are dealt along the foot
@@ -23,6 +23,7 @@ struct Moments {
     float climb = 0.0f;    // 0..1: FILL's light
     float shade = 0.0f;    // 0..1: BREAK
     float frost = 0.0f;    // 0..1: TEMP held
+    float melt = 0.0f;     // 0..1: how far that frost has melted since
     float swell = 0.0f;    // 0..1: PEAK's beat
     float fuse = -1.0f;    // what is left of the bar a change waits for, 1..0; under 0: nothing waits
     uint32_t drop = kMovesLongAgo, song = kMovesLongAgo, deal = kMovesLongAgo;   // ms since each
@@ -43,7 +44,7 @@ public:
     bool frosts() const { return frosts_; }       // the frost has moved: it lies over every page, the rest over HOME and the Worlds
 
 private:
-    float heat_ = 1.0f, climb_ = 0.0f, shade_ = 0.0f, frost_ = 0.0f, peak_ = 0.0f;
+    float heat_ = 1.0f, climb_ = 0.0f, shade_ = 0.0f, frost_ = 0.0f, melt_ = 0.0f, peak_ = 0.0f;
     uint32_t ms_ = 0, drop_ = 0, song_ = 0, deal_ = 0;
     uint8_t songs_ = 0, deals_ = 0;
     bool begun_ = false, easing_ = false, frosts_ = false, peaked_ = false;
