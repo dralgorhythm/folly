@@ -22,7 +22,6 @@ int gridStop(uint8_t grid) {
     for (int i = 0; i < kGridCount; ++i) if (kGridStops[i] == grid) return i;
     return 0;
 }
-constexpr int kOwnKnobs = 4;   // where the World's own four begin: the bottom row
 const worlds::WorldDesc* worldOf(const Ground& g, const LaneHead& l) {   // the world the lane plays, if it has channels to play
     const worlds::WorldDesc* d = l.over && l.world < cap::kWorldSlots ? worlds::find(g.worlds[l.world].type) : nullptr;
     return d && d->channels ? d : nullptr;

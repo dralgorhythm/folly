@@ -280,8 +280,10 @@ void steady() {
         r.key(Key::Osc1);
         pass(r, 2000);
         ok(!r.ui->worldTurning(), "nothing turns");
-        r.ui->turn(3, 1);
-        ok(r.ui->worldTurning(), "LIMIT turns");
+        r.ui->turn(1, 1);
+        ok(!r.ui->worldTurning(), "PART is the lane's: the preset keeps its name");
+        r.ui->turn(7, 1);
+        ok(r.ui->worldTurning(), "the World's last knob turns");
         const uint32_t was = r.ui->revision();
         pass(r, 700);
         ok(!r.ui->worldTurning() && r.ui->revision() != was, "at rest again, and drawn again to say so");

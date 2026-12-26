@@ -462,6 +462,10 @@ void seqPrepare() {
     seq->setSampleRate(kRate);
     seqTransport.playing = 0;
     seq->process(kBlock, 0);   // (a STOP between the two rows)
+    seqTransport.pat = 0;      // (and from the top: a row counts the same wherever it is in the list)
+    seqTransport.nextPat = -1;
+    seqTransport.pstep = 0;
+    seqTransport.fillLanded = app::FH_NONE;
     seqTransport.playing = 1;
     seqTransport.playGen = seqTransport.playGen + 1;
 }
@@ -497,8 +501,6 @@ void seqFillChordPrepare() {
 }
 // THIN on ten lanes of 64 steps, half of what they play
 void thinAll(bool fill) {
-    seqTransport.pat = 0; seqTransport.nextPat = -1;   // (whatever the row before left)
-    seqTransport.fillLanded = app::FH_NONE;
     if (fill) seqFillPrepare(); else seqPrepare();
     app::Ground& g = seqProject.grounds[0];
     g.bars = cap::kMaxSteps / cap::kStepsPerBar;

@@ -42,6 +42,20 @@ int FxMode::laneColour(int param) const {
     return p_.lockHas(key) ? lockValue(p_.pattern(), p_.lockPos(), (uint8_t)key, 0) : p_.project().sounds[p_.curSound()].colour[param];
 }
 
+void FxMode::bindBand(Bind b[kKnobs]) {
+    setBind(b, 0, BD::Tempo);
+    setBind(b, 1, FxParam, pack(FX_PUNCH, kPunchAmount));
+    setBind(b, 2, BD::Energy);
+    setBind(b, 3, BD::Master);
+}
+
+bool FxMode::describeBand(const Bind& b, Cell& c) const {
+    if (!describe(b, c)) return false;
+    c.label.clear();
+    c.label.add("ALL ").add(fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)]);
+    return true;
+}
+
 bool FxMode::describe(const Bind& bd, Cell& c) const {
     if (bd.id == LaneColour) {
         const core::ParamDef& d = engines::colour::kParamDefs[bd.arg];

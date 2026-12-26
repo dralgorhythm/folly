@@ -568,10 +568,10 @@ int main() {
         ok(phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind != kind, "KIND moves to another kind's phrase");
         const int n = phraseAt(pj, h.phrase)->len;
         h.rotate = 0;
-        panel.ps.shift = true;
-        ok(bindAt(sm, 3).id == SourceMode::Rotate, "nine dots held: FILL's knob is ROTATE");
+        panel.ps.knobKey = true;
+        ok(bindAt(sm, 3).id == SourceMode::Rotate, "the knob key held: FILL's knob is ROTATE");
         sm.apply(bindAt(sm, 3), -1);
-        panel.ps.shift = false;
+        panel.ps.knobKey = false;
         ok(h.rotate == n - 1, "ROTATE wraps at the phrase's length");
         Cell c;
         sm.describe(bindAt(sm, 2), 2, c);

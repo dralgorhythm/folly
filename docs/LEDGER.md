@@ -235,8 +235,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | world.switchyard | 169 | Switchyard (`worlds/Switchyard.h`), SHUNT and TURNED all the way up: one tick, the mean. It has no hits: it says which beat the clock's step plays |
 | world.switchyard.turned | 5756 | As above with SHUNT turned on every beat line, the dearest tick: a round's pairs are drawn and held against the orders before |
-| seq.worlds | 1249 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
-| seq.worlds.worst | 7506 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
+| seq.worlds | 1256 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 7733 | that run's dearest block: one slot's tick and its taps, alone in its block (one of a step, slot A, slot B per block) |
 | engine.metal | 4496 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1691 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
@@ -250,16 +250,16 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.grain.shed | 11890 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
 | engine.modal | 6047 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
 | engine.modal.bend | 5937 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`): every mode's coefficients, as engine.modal's own fall does |
-| seq.block | 393 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
-| seq.step | 16300 | Sequencer's worst block in the same run: a step where ten lanes read their step, place and queue their notes. The scene locks every even step, and QEMU models no SDRAM misses: the board's `seq_worst` `stepRead` measures what skipping the search on unlocked steps (`Ground::locked`) gives |
-| seq.step.fill | 26823 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
-| seq.step.fill.scale | 27658 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, by table (app/Lens.h): about 550 instructions a step more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
-| seq.step.fill.chord | 30228 | seq.step.fill's scene with a SCALE on and every lane on FOLLOWS CHORD away from home: each note written as a tone of its step's chord, then every chord moved a fourth, so all thirty notes are given their job under another chord (app/Lens.h jobOf, doJob), the dearest a stored note is to read: about 300 instructions a lane's step over seq.step.fill. At home, under the chord it was written over, a note is itself and costs what seq.step.fill.scale's do (#1935) |
-| seq.step.thin | 20831 | seq.step's scene with THIN at half on ten lanes of 64 written steps, four bars (app/Thin.h), PLAY's own block counted: the worst is a step with one lane's cut in it (about 6,000). No block works out two |
-| seq.step.fill.thin | 27007 | The same with FILL held (half of what would accent and roll rests) |
-| seq.step.ride | 17930 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
-| seq.step.ride.fill | 25870 | seq.step.fill's scene with all ten lanes aboard: the worst block |
-| seq.ride.again | 29351 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |
+| seq.block | 375 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
+| seq.step | 16466 | Sequencer's worst block in the same run: a step where ten lanes read their step, place and queue their notes. The scene locks every even step, and QEMU models no SDRAM misses: the board's `seq_worst` `stepRead` measures what skipping the search on unlocked steps (`Ground::locked`) gives |
+| seq.step.fill | 27554 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
+| seq.step.fill.scale | 27950 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, by table (app/Lens.h): about 550 instructions a step more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
+| seq.step.fill.chord | 30661 | seq.step.fill's scene with a SCALE on and every lane on FOLLOWS CHORD away from home: each note written as a tone of its step's chord, then every chord moved a fourth, so all thirty notes are given their job under another chord (app/Lens.h jobOf, doJob), the dearest a stored note is to read: about 300 instructions a lane's step over seq.step.fill. At home, under the chord it was written over, a note is itself and costs what seq.step.fill.scale's do (#1935) |
+| seq.step.thin | 20608 | seq.step's scene with THIN at half on ten lanes of 64 written steps, four bars (app/Thin.h), PLAY's own block counted. The worst is a step, whose hits are each weighed against their lane's cut; the cuts (about 6,000 each) fall in blocks of their own, one a block |
+| seq.step.fill.thin | 29999 | The same with FILL held. Dearer with a SCALE on and every lane on FOLLOWS CHORD (seq.step.fill.chord's scene): 33,551 at 10%, counted 2026-12-26, no row |
+| seq.step.ride | 18148 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
+| seq.step.ride.fill | 26014 | seq.step.fill's scene with all ten lanes aboard: the worst block |
+| seq.ride.again | 26668 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |
 | stress.step | 144547 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block: the best case |
 | stress.first | 154863 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here |
 | stress.mix | 150816 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
@@ -328,7 +328,7 @@ a reason in the pull request.
 | seq.step.fill | 27568 | The FILL peak: count plus 3% |
 | seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over: count plus 3% |
 | seq.step.thin | 21455 | Ten lanes' cuts are worked out a lane a block, at PLAY and on a new Ground too (all in one block: 84,798): count plus 3% |
-| seq.step.fill.thin | 27817 | THIN's cuts at the FILL peak: count plus 3% |
+| seq.step.fill.thin | 30899 | THIN's cuts at the FILL peak: count plus 3% |
 | stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
 | stress.movers | 177781 | Forty movers at work must fit in a block of their own (180,000): count plus 3% |
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count plus 3% |

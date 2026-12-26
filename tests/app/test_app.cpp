@@ -787,31 +787,31 @@ static void testTableFace() {
     const uint16_t d01 = cardId("D01"), m13 = cardId("M13");
     for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = 0;
     r.key(Key::Glob);
-    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 3 && r.ui->face() == 0 && r.label(0) == "CARD 1" && r.val(0) == "-", "DECK's key opens TABLE, face one of three: " + r.labels(0));
-    r.turn(0, 1);
+    ok(r.ui->place() == Place::Deck && r.ui->onTable() && r.ui->faces() == 3 && r.ui->face() == 0 && r.label(4) == "CARD 1" && r.val(4) == "-", "DECK's key opens TABLE, face one of three: " + r.labels(0));
+    r.turn(4, 1);
     const uint16_t first = r.pj->hand[0];
     const CardDef* fd = deckCard(first);
-    ok(fd && fd->slot != CardSlot::None && r.val(0) == fd->name, "CARD turns the first table card of the deck into slot 1: " + r.val(0));
+    ok(fd && fd->slot != CardSlot::None && r.val(4) == fd->name, "CARD turns the first table card of the deck into slot 1: " + r.val(4));
     r.key(Key::Down);
-    ok(r.ui->handCursor() == 1 && r.label(0) == "CARD 2", "- picks the next hand slot");
-    r.turn(0, 1);
+    ok(r.ui->handCursor() == 1 && r.label(4) == "CARD 2", "- picks the next hand slot");
+    r.turn(4, 1);
     ok(r.pj->hand[1] && r.pj->hand[1] != first, "a card sits in a hand once: slot 2's first card is not slot 1's");
     bool once = true, starters = false;
     for (int k = 0; k < kDeckCards + 4; ++k) {
-        r.turn(0, 1);
+        r.turn(4, 1);
         const CardDef* d = deckCard(r.pj->hand[1]);
         once = once && r.pj->hand[1] != first;
         starters = starters || (d && d->slot == CardSlot::None);
     }
     ok(once && !starters, "all the way round the deck: never slot 1's card, never a Starter");
-    r.turn(0, -1); r.turn(0, 1);
+    r.turn(4, -1); r.turn(4, 1);
     r.key(Key::SongK);
     ok(has(r.toast(), "UNDONE"), "a hand edit is a project edit: UNDO takes it back (" + r.toast() + ")");
     r.pj->hand[0] = d01; r.pj->hand[1] = m13;
     r.tap(0);
     ok(r.tp.cards.idAt(CardSlot::When) == d01 && has(r.toast(), "DOWN") && r.ui->sel() != 0 + 100, "on TABLE lane key 1 plays hand card 1, no hold: " + r.toast());
     r.key(Key::Up);
-    r.turn(0, 1);
+    r.turn(4, 1);
     ok(r.pj->hand[0] == d01 && has(r.toast(), "LIFT Nothing on the One FIRST"), "a card that is down is not swapped out by the knob: " + r.toast());
     r.key(Key::Ok);
     ok(!r.tp.cards.idAt(CardSlot::When), "the three bars plays the picked slot's card: down, it lifts (" + r.toast() + ")");
@@ -1078,7 +1078,7 @@ static void testBasics() {
     // PLAY encoders
     const int k0 = r.ln().k, n0 = r.ln().n;
     r.key(Key::Sub); r.turn(1, 2); ok(r.ln().k == k0 + 2, "STEPS' HITS raises k"); r.home();
-    { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER 1", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
+    { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(5, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(5) == "FILTER 1", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
     { LaneHead& l = r.pj->grounds[r.tp.pat].lanes[0]; l.under = SRC_STEPS; l.over = 1; l.combine = COMB_WORLD; } setStepOn(stepAt(r.pj->grounds[r.tp.pat], 0, 0), true); r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate != gate0 && r.pj->grounds[r.tp.pat].lanes[0].over, "STEP on a lane its World plays alone turns the steps underneath"); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
     r.house(0); r.turn(5, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "STEPS' LENGTH lowers n, k stays <= n");
     ok(r.val(5) == std::to_string(r.ln().n), "screen shows n");
@@ -2048,7 +2048,7 @@ static void testUndoFillNav() {
     r.turn(2, 3); ok(r.pj->grounds[r.tp.pat].rest != rest0, "T3 turns the Ground's ENERGY");
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
-    r.home(); ok(r.labels(4) == "DELAY 1,LEVEL 1,THIN 1,FILTER 1", "PLAY bottom row: " + r.labels(4));
+    r.home(); ok(r.labels(4) == "DELAY 1,FILTER 1,THIN 1,LEVEL 1", "PLAY bottom row: " + r.labels(4));
     r.house(0);
     {   // LENGTH on a lane as long as a lane gets (the demo set's are): a step down and back up loses nothing
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
@@ -7021,9 +7021,10 @@ static void testLaneKnobs() {
     setSource(h, SRC_PHRASE);
     ok(r.labels(0) == "PATTERN,KIND,PHRASE,FILL" && r.labels(4) == "RATE,LENGTH,LILT,LEAN", "a phrase: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
-    r.ui->keyDown(Key::Shift);
-    ok(r.label(3) == "ROTATE", "and is ROTATE while nine dots is held");
-    r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Shift); ok(r.label(3) == "FILL", "nine dots changes no knob"); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Spare); ok(r.label(3) == "ROTATE", "and is ROTATE while the knob key is held");
+    const int turned = h.rotate; r.turn(3, 1); ok(h.rotate == turned + 1, "a click is a step, not a big one"); r.ui->keyUp(Key::Spare);
+    const int fill = h.energy; r.turn(3, 1); ok(h.energy == fill, "what is left of that turn is not FILL's"); r.sv.now += 400;
     r.key(Key::Osc2);
     ok(r.ui->mode() == Mode::Notes && r.labels(0) == "PITCH,ROOT,BASE,STRAY" && r.labels(4) == "ARP,ARP RATE,ARP OCT,SLIDE", "NOTES: " + r.labels(0) + " / " + r.labels(4));
     {   // the whole lane's SLIDE, in the seat an arpeggio's GATE has
@@ -8014,7 +8015,7 @@ static void testMint() {
     r.home();
     const int16_t filter = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
     r.ui->keyDown(Key::StepK);
-    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    for (int i = 0; i < 9; ++i) r.turn(5, -3);
     const int16_t held = r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER];
     ok(held < filter, "TEMP holds FILTER down");
     r.key(Key::Glob);
@@ -8023,7 +8024,7 @@ static void testMint() {
     r.key(Key::Ok);
     const uint16_t id = r.pj->minted[0].id;
     const std::string name = r.pj->minted[0].name;
-    ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("CARD MADE: " + name).c_str()) && r.val(0) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
+    ok(isMinted(id) && r.pj->hand[1] == id && has(r.toast(), ("CARD MADE: " + name).c_str()) && r.val(4) == name, "TEMP held + the three bars mints it into the picked slot: " + r.toast());
     ok(r.pj->minted[0].nFx == 1 && r.pj->minted[0].fx[0].by == held - filter && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held, "the card holds how far FILTER was from home; TEMP still holds it");
     {
         Str<96> says;
@@ -8044,7 +8045,7 @@ static void testMint() {
     ok(r.tp.cards.idAt((CardSlot)r.pj->minted[0].slot) == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == held && has(r.toast(), name.c_str()), "played, it does the gesture again: " + r.toast());
     r.key(Key::Clear);
     ok(!r.pj->hand[1] && !r.tp.cards.any() && r.pj->minted[0].id == id && r.pj->sounds[r.ui->sel()].colour[engines::colour::FILTER] == filter, "the small ring: out of the hand and lifted, still the project's");
-    r.turn(0, -1);
+    r.turn(4, -1);
     ok(r.pj->hand[1] == id, "it waits in the list after the deck's cards: one click back from empty");
     rowSlotInsert(*r.pj, 0, 0);
     rowSlotInsert(*r.pj, 1, 0);
@@ -8068,7 +8069,7 @@ static void testMint() {
     for (int i = 0; i < cap::kHandSlots; ++i) r.pj->hand[i] = (uint16_t)(13 + i);
     r.home();
     r.ui->keyDown(Key::StepK);
-    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    for (int i = 0; i < 9; ++i) r.turn(5, -3);
     r.key(Key::Glob);
     r.key(Key::Ok);
     ok(r.pj->minted[1].id && r.pj->mints == 2 && r.pj->hand[0] == 13 && has(r.toast(), "CARD MADE"), "a full hand: minted all the same (" + r.toast() + ")");
@@ -8093,7 +8094,7 @@ static void testMintCopy() {
     r.pj->hand[0] = 0;
     r.home();
     r.ui->keyDown(Key::StepK);
-    for (int i = 0; i < 9; ++i) r.turn(7, -3);
+    for (int i = 0; i < 9; ++i) r.turn(5, -3);
     r.key(Key::Glob);
     r.key(Key::Ok);
     r.ui->keyUp(Key::StepK);

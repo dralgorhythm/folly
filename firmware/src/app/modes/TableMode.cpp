@@ -11,7 +11,9 @@
 namespace app {
 
 void TableMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
-    setBind(b, 0, HandCard); setBind(b, 1, BD::Swing); setBind(b, 2, BD::Energy); setBind(b, 3, BD::Master);   // (as on HOME)
+    FxMode::bindBand(b);   // (as on HOME)
+    setBind(b, 4, HandCard);
+    setBind(b, 5, BD::Swing);
 }
 
 static_assert(kDeckCards <= 255, "TableMode::kList has room for the deck");   // count-ok: the bound kList names
@@ -94,6 +96,7 @@ bool TableMode::throwAway(uint16_t id) {
 }
 
 bool TableMode::describe(const Bind& bd, int, Cell& c) const {
+    if (fx_.describeBand(bd, c)) return true;
     if (bd.id != HandCard) return false;
     CardDef own;
     const CardDef* d = cardOf(p_.project(), p_.project().hand[cursor_], own);
@@ -103,6 +106,7 @@ bool TableMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool TableMode::apply(const Bind& bd, int d) {
+    if (fx_.apply(bd, d)) return true;
     if (bd.id != HandCard) return false;
     Project& pj = p_.project();
     const uint16_t was = pj.hand[cursor_];
