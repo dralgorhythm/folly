@@ -157,8 +157,12 @@ static void testFigures() {
     for (const char* dir : {DBOY_BACKDROP_DIR, DBOY_BACKDROP_DIR "/../../../content/art"})
         for (const auto& e : std::filesystem::directory_iterator(dir)) {
             const std::string name = e.path().filename().string();
-            if (name.size() < 9 || name.compare(name.size() - 9, 9, "_cast.nbd") != 0) continue;
+            if (e.path().extension() != ".nbd") continue;
             const std::vector<uint8_t> file = readFile(e.path().string());
+            if (name.size() < 9 || name.compare(name.size() - 9, 9, "_cast.nbd") != 0) {
+                ok(file.size() > 7 && !file[6] && !file[7], name + ": a place has all its rows (some pages read its pixels themselves)");
+                continue;
+            }
             gfx::Backdrop cut, whole;
             if (!gfx::Backdrop::parse(file.data(), file.size(), cut)) { ok(false, name + ": parses"); continue; }
             const size_t half = (size_t)cut.w / 2;
@@ -204,7 +208,7 @@ static void testRefusals(const std::vector<uint8_t>& good) {
     f = good; f[4] = 2; refused(f, "size does not fill the screen");
     f = good; f[5] = 17; refused(f, "17 colours");
     f = good; f[6] = 1; refused(f, "a row left out, by its header alone");
-    f = good; f[6] = 180; refused(f, "every row left out");
+    f = good; f[6] = 180; f.resize(gfx::kBackdropHeader); refused(f, "every row left out");
     f = good; f[5] = 2; refused(f, "an index past the colours used");
     ok(!gfx::Backdrop::parse(nullptr, 0, bd), "refused: nothing");
 }

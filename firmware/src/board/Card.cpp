@@ -1606,8 +1606,8 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
 
 namespace {
 // One NBD1 file read whole into SDRAM and parsed into `bd`. SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose
-// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare` for the next: at most one block a
-// size is ever lost
+// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare`, with
+// the room it was made with, for the next that fits: at most one is lost, or one each time a file is larger than it
 bool readNbd(const char* path, bool figures, gfx::Backdrop& bd, uint8_t*& spare, size_t& spareBytes) {
     const bool opened = f_open(&gFile, path, FA_READ) == FR_OK;
     bool ok = opened;
@@ -1619,8 +1619,9 @@ bool readNbd(const char* path, bool figures, gfx::Backdrop& bd, uint8_t*& spare,
         ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && left < (figures ? h : 1) && bytes == gfx::kBackdropHeader + (size_t)w * (size_t)(h - left) / 2;
     }
     uint8_t* block = nullptr;
+    size_t room = bytes;
     if (ok) {
-        if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
+        if (spare && spareBytes >= bytes) { block = spare; room = spareBytes; spare = nullptr; }
         else block = new uint8_t[bytes];   // kept until the board restarts
         memcpy(block, gBuf, first);
     }
@@ -1632,10 +1633,10 @@ bool readNbd(const char* path, bool figures, gfx::Backdrop& bd, uint8_t*& spare,
     }
     if (opened) f_close(&gFile);
     if (ok && gfx::Backdrop::parse(block, bytes, bd)) return true;
-    if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
+    if (block && (!spare || room > spareBytes)) {   // the larger block is the one worth keeping
         delete[] spare;   // (a no-op on the board's SDRAM)
         spare = block;
-        spareBytes = bytes;
+        spareBytes = room;
     } else {
         delete[] block;
     }
