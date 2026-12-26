@@ -32,12 +32,8 @@ void chordTitle(const Project& pj, const ChordLook& c, Str<12>& roman, Str<16>& 
 class HarmonyMode final : public ModeController {
    public:
     enum Face : uint8_t { HARMONY, LIST,
-#if DBOY_KNOCK
         KNOCK,   // the evening shore (app/UiKnock.cpp)
-#endif
-#if DBOY_FINDS
         FINDS,
-#endif
         FACES };
     enum Tag : int16_t { Advance = B::Mode, Chord, Stack, Bars, Push, Bass, Voicing, Spread, Octave, Turnaround };
 
@@ -57,13 +53,14 @@ class HarmonyMode final : public ModeController {
     void level(bool on) { upper_ = on; }   // (Ui::openLevel redraws)
     void jump(int boat);
     int writeSlot(int degree, bool borrow = false);   // a lane key: the chord where you stand is `degree`, and you step on; at NEXT one more is tied up. The slot written, -1: no berth left
+    bool takeEdit() { const bool e = edit_; edit_ = false; return e; }   // the row was changed here: the boat that sounds shows what it holds now, unlit till it sounds (Ui::keysTick)
     bool takeHear() { const bool h = hear_; hear_ = false; return h; }   // a knob changed the chord: it is heard (Ui::keysTick)
 
    private:
     Panel& p_;
     void to(int at);
     uint8_t face_ = HARMONY, at_ = 0, ground_ = 0;   // ground_: the Ground at_ was set on
-    bool upper_ = false, hear_ = false;
+    bool upper_ = false, hear_ = false, edit_ = false;
 };
 
 }  // namespace app

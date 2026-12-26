@@ -211,10 +211,8 @@ inline constexpr Gesture kGestures[] = {
     {kLaneKeys, How::Tap, Where::Mix, "select the lane; while nothing plays, hear its sound too", true},
     {kLaneKeys, How::Hold, Where::Mix, "several at once: the knobs in the lane's colour turn those lanes together, each from where it is", true},
     {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
-#if DBOY_KNOCK
     {kLaneKeys, How::Tap, Where::Evening, "knock back: the lane plays, and while the song is stopped it is answered", true},
     {kLaneKeys, How::Shift, Where::Evening, "select the lane without playing it", true, "SELECT"},
-#endif
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
@@ -277,7 +275,7 @@ inline Where whereAt(Place p, int face) {
         case Place::World: return Where::World;
         case Place::Step: return Where::Step;
         case Place::Fx: return Where::Fx;
-        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : DBOY_KNOCK && face == 2 ? Where::Evening : Where::Any;
+        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : face == 2 ? Where::Evening : Where::Any;
         case Place::Mix: return face ? Where::MixPage : Where::Mix;
         case Place::Source: return Where::Source;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;

@@ -11,6 +11,7 @@
 
 #include "app/Ui.h"
 #include "board/Input.h"
+#include "board/Recovery.h"
 #include "i2c.h"
 #include "main.h"
 #include "perf/CycleCounter.h"
@@ -50,6 +51,12 @@ void until(double t) {
 }
 int fails = 0;
 }  // namespace
+
+// The bus itself never sticks on this model: freeing one is board/Recovery.cpp's, and ctest `recovery` holds that
+namespace board {
+RecoveryStats recoveryStats;
+bool i2cReady(I2cBus) { return true; }
+}  // namespace board
 
 uint32_t HAL_GetTick() { return (uint32_t)now; }
 uint32_t perf::cycles() { return (uint32_t)(uint64_t)(now * 520000.0); }

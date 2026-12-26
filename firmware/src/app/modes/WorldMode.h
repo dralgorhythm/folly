@@ -2,7 +2,6 @@
 #define __APP_MODES_WORLDMODE_H
 
 #include "app/Picker.h"
-#include "app/Staged.h"
 #include "app/modes/ModeController.h"
 #include "core/Capacity.h"
 

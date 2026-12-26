@@ -1,7 +1,5 @@
 #include "app/modes/FindsMode.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 #include <math.h>
 
 #include "app/Panel.h"
@@ -127,4 +125,3 @@ float FindsMode::fresh(int row, uint32_t now) const {
 }
 
 }  // namespace app
-#endif

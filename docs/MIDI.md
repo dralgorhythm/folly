@@ -46,6 +46,9 @@ a third from one pulse to the next looks the same, and does the same.
 
 A Ground, a slot or a song you pick while the other machine is silent comes in with step 1 when it starts again.
 
+Until the first clock or pulse comes, and again two seconds after the last one, the transport at the bottom of every page says `WAITS ON MIDI` or `WAITS ON SYNC`. CLOCK is saved with
+the song: one loaded while Folly is stopped brings its own, and says so when it is another.
+
 If the other machine stops for good or its cable comes out, turn CLOCK to `INT`: Folly goes on alone from the step it was on.
 
 ## What MIDI OUT sends

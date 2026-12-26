@@ -5,7 +5,6 @@
 
 #include "app/Model.h"
 #include "app/Spelling.h"
-#include "app/Staged.h"
 
 // The panel's copy/paste storage, split out of Ui: one lane, one Ground and one minted card can be held at a time, each in its own slot (copying a lane leaves the
 // Ground held). They outlive a load, which is how any of them reaches another song. A lane is its head, its steps and its steps' locks; the sound stays with the lane it is pasted on (lane = sound, so only an engine

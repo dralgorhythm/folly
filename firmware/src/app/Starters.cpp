@@ -71,7 +71,8 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         StepCore& st = stepAt(g, lane, i);
         st.gate = d.gate;
         st.prob = d.prob;
-        setStepNotch(pj, g, lane, i, d.nNotes ? kStarterNotes[d.note0 + i % d.nNotes] : 0);   // a position, as the lane counts (app/Spelling.h): its ROOT, PITCH and BASE are set above
+        const int v = d.nNotes ? kStarterNotes[d.note0 + i % d.nNotes] : 0;
+        setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));   // a position, as the lane counts (app/Spelling.h): its ROOT, PITCH and BASE are set above
     }
     const int n = (int)strlen(d.hits);
     StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
@@ -85,7 +86,10 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         StepCore& st = stepAt(g, lane, i);
         held = &st;
         steps = 1;
-        if (d.nNotes) setStepNotch(pj, g, lane, i, kStarterNotes[d.note0 + hit++ % d.nNotes]);
+        if (d.nNotes) {
+            const int v = kStarterNotes[d.note0 + hit++ % d.nNotes];
+            setStepNotch(pj, g, lane, i, starterNotch(v), starterAbove(v));
+        }
         placeStep(pj, g, lane, i);   // (with no note of its own: the lane's resting position)
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;

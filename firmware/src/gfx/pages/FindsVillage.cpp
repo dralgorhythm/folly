@@ -1,8 +1,6 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
-#include "app/Staged.h"
 
-#if DBOY_FINDS
 // The village of FINDS, on a rise, from the corner of a garden. Painted by tools/art/finds_village.py
 namespace gfx::page {
 namespace {
@@ -110,4 +108,3 @@ void there(const Thing& a) {
 const FindScene kFindsVillage = {core::unit::FindsVillage, kLooks, kBackToFront, 0x181830, 0x141c30, 87, 92, seen, gone, around, there, {{170, 93, 6}, {195, 96, 8}, {222, 94, 5}, {205, 91, 6}, {180, 98, 5}}};
 
 }  // namespace gfx::page
-#endif

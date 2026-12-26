@@ -44,21 +44,9 @@ static uint32_t knobLevels() {
          | ab(f, ENCO_6A_Pin, c, ENCO_6B_Pin, 6) | ab(f, ENCO_7A_Pin, c, ENCO_7B_Pin, 7);
 }
 
-#if !DBOY_I2C_RECOVERY
-// The stock recovery for a stuck keypad bus: reset the I2C3 peripheral through RCC, then set it up again.
-static void resetI2C3() {
-    __HAL_RCC_I2C3_FORCE_RESET();
-    HAL_Delay(1);
-    __HAL_RCC_I2C3_RELEASE_RESET();
-    HAL_I2C_DeInit(&hi2c3);
-    MX_I2C3_Init();
-}
-#endif
 
 static bool padWrite(int p, uint8_t reg, uint8_t* data, uint16_t n) {
-#if DBOY_I2C_RECOVERY
     if (!i2cReady(I2cBus::Keys)) return false;
-#endif
     return HAL_I2C_Mem_Write(&hi2c3, kAddr[p], reg, I2C_MEMADD_SIZE_8BIT, data, n, 5) == HAL_OK;
 }
 
@@ -100,9 +88,7 @@ void Input::init() {
 }
 
 bool Input::readPad(int pad, uint16_t& state, uint16_t* first) {
-#if DBOY_I2C_RECOVERY
     if (!i2cReady(I2cBus::Keys)) return false;
-#endif
     uint8_t b[6];   // count-ok: three register pairs in a row, INTF, INTCAP and GPIO: the key that spoke first on each port, its port as it stood then, and now
     // reading INTCAP or GPIO also clears the expander's interrupt
     if (HAL_I2C_Mem_Read(&hi2c3, kAddr[pad], MCP_INTFA, I2C_MEMADD_SIZE_8BIT, b, sizeof b, 3) != HAL_OK) return false;
@@ -112,7 +98,6 @@ bool Input::readPad(int pad, uint16_t& state, uint16_t* first) {
     return true;
 }
 
-#if DBOY_I2C_RECOVERY
 // A pad that failed a read (or its set-up at power-on) is tried again every kReviveMs: it must answer first, then it gets its whole set-up,
 // as it may have lost it. state_ stays, so a key let go meanwhile is still released by the next read.
 bool Input::revivePad(int p, uint32_t ms) {
@@ -123,7 +108,6 @@ bool Input::revivePad(int p, uint32_t ms) {
     ++recoveryStats.pads;
     return ok_[p] = true;
 }
-#endif
 
 void Input::sampleKnobs() {
     const uint32_t at = knobLevels();
@@ -225,11 +209,7 @@ void Input::collect() {
     const bool sweep = ms - lastPoll_ >= kSweepMs;
     if (sweep) lastPoll_ = ms;
     for (int p = 0; p < 3; ++p) {
-#if DBOY_I2C_RECOVERY
         if (!ok_[p] && !revivePad(p, ms)) continue;
-#else
-        if (!ok_[p]) continue;
-#endif
 #if DBOY_KEY_LEVEL
         if (line_[p].owes(lineLow(p))) pending_[p] = 1;
 #endif
@@ -244,12 +224,8 @@ void Input::collect() {
         if (now - at > stats_.maxWaitCycles) stats_.maxWaitCycles = now - at;
         uint16_t s, first;
         if (!readPad(p, s, &first)) {
-#if DBOY_I2C_RECOVERY
             ok_[p] = false;
             lostAt_[p] = ms;
-#else
-            if (++failures_ >= 3) { resetI2C3(); failures_ = 0; }
-#endif
             continue;
         }
         failures_ = 0;

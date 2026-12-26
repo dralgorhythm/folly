@@ -37,15 +37,17 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
     hand               3 to 5 cards by their deck key ("M01"), dealt onto lane keys 1, 2 .. under HAND when the Starter starts a song. Pick
                        ones that change this Starter: tests/play/test_starters.cpp fails a card that moves neither a hit nor a sound
     lanes              in lane order (lane 1 first), at most the kit's sounds; the rest play nothing. Each (its sound is the kit's):
-        pitch          free|key|chord|auto: what PITCH follows, when not what the kit's sound's role says. auto: whatever sound the lane holds (a
-                       loop's lane, so a lead a player puts there follows the key by itself)
+        pitch          free|key|chord|auto|tochord|own: what PITCH follows, when not what the kit's sound's role says. auto: whatever sound the lane holds (a
+                       loop's lane, so a lead a player puts there follows the key by itself). tochord: semitones over the root, each played on the
+                       nearest note of the chord sounding (TO CHORD). own: semitones over the root, played as written whatever the key (OWN NOTES)
         hits           X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit on every second pass of the lane,
                        z on every fourth (the turnaround that keeps a loop from standing still), . rest, _ the hit before it lasts a step more; repeated over `len` steps (default the Ground's)
         when           from which ENERGY up to which each hit plays, a character a step, read beside `hits` and repeated like it: . every
                        level, - from GROUND up (gone at BREAK), + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only (gone
                        once the song lifts). One character alone is the whole lane's. Beside a phrase, the lane holds the phrase's steps as
                        its own (its SOURCE is STEPS). A world's own hits need none: they come and go by their rank
-        notes          one per hit, whatever level it plays at, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one
+        notes          one per hit, whatever level it plays at, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one.
+                       "3#" or "4b" is a semitone over or under that position: a note outside the key, which a lane that follows carries with it (issue 1935)
         level          its LEVEL when the Starter starts a song, 0.1 dB: the mix. The kit's sound is on its role's loudness (tools/engine_presets.py
                        kits trim), so another sound on the lane keeps the mix. tests/app/test_starter_level.cpp holds them within 3 dB
                        With a card_kit, a KEY or CHORD lane's root is the note as heard: a sound's TUNE in whole octaves is taken off it on either kit
@@ -103,7 +105,18 @@ POLES = ("Dust", "Haunt", "Glitch")
 COMBINE = {"world": "COMB_WORLD", "both": "COMB_BOTH", "agree": "COMB_AGREE", "silence": "COMB_STEPS_SILENCE"}
 SPEED = ("normal", "half", "double")   # app::PhraseRate
 ABOARD = {"A": 4, "B": 8}   # the slot a lane rides, over SPEED's two bits (app/Model.h kRideAt)
-FOLLOW = {"free": 4, "key": 1, "chord": 2, "auto": 3}   # app::Follow (Theory.h). A brief's "free" is IN KEY: semitones over the root, each played on the nearest note of the scale (issue 1935; OWN NOTES, 0, plays them as written and no Starter asks for it)
+FOLLOW = {"free": 4, "key": 1, "chord": 2, "auto": 3, "tochord": 5, "own": 0}   # app::Follow (Theory.h). A brief's "free" is IN KEY: semitones over the root, each played on the nearest note of the scale (issue 1935)
+ABOVE = 64   # app/Starters.h kStarterAbove: a note a semitone over ("3#") or under ("4b") its position, in one byte with it
+
+
+def note_of(x):
+    """A brief's note as kStarterNotes holds it, or None: a position, or "3#" / "4b" a semitone over or under one."""
+    if isinstance(x, int) and not isinstance(x, bool):
+        return x if NOTE[0] <= x <= NOTE[1] else None
+    m = re.fullmatch(r"(-?\d+)([#b])", x) if isinstance(x, str) else None
+    if not m or not NOTE[0] <= int(m.group(1)) <= NOTE[1]:
+        return None
+    return int(m.group(1)) + (ABOVE if m.group(2) == "#" else -ABOVE)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
 WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan", "aboard", "rotate", "speed")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
@@ -473,7 +486,8 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         else:
             check_when(lt, ln["when"], hits, n if isinstance(n, int) else 0, errs)
     for x in ln.get("notes", []):
-        in_range(lt, "a note", x, NOTE, errs)
+        if note_of(x) is None:
+            errs.append('%s: a note %r is a position %d..%d, or one with # or b after it ("3#": a semitone over position 3)' % (lt, x, NOTE[0], NOTE[1]))
     if "chord" in ln and ln["chord"] not in fw["chords"][1:]:
         errs.append("%s: chord is one of %s" % (lt, ", ".join(fw["chords"][1:])))
     w = ln.get("world")
@@ -641,7 +655,7 @@ def lane_row(b, kit, i, ln, notes, fw):
     """(the StarterLane of lane `i` (0-based) playing `ln` of a brief, its comment); its notes go on `notes`."""
     snd = written(kit)[i] if i < len(written(kit)) else {"role": roles_of(kit, card_kit(b))[i], "sound": "%s's own" % b["card_kit"]}   # (silent without the card)
     note0 = len(notes)
-    notes.extend(ln.get("notes", []))
+    notes.extend(note_of(x) for x in ln.get("notes", []))
     role, autof = fw["roles"][snd["role"]]
     phrase = fw["phrases"].get(ln.get("phrase"))
     pitch = FOLLOW[ln.get("pitch", PHRASE_FOLLOW.get(phrase["kind"], autof) if phrase else autof)]
@@ -828,6 +842,7 @@ def self_test(deck, kits, fw):
         "aboard a world without an order": lambda d, k: lane(d, "S01", 0).__setitem__("aboard", "A"),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
+        "a note with a mark that is none": lambda d, k: lane(d, "S01", 0).__setitem__("notes", ["3x"]),
         "empty steps lane": lambda d, k: lane(d, "S09", 0).__setitem__("hits", "...."),
         "wrong channel": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("channel", "NOPE"),
         "no world on slot": lambda d, k: brief(d, "S09")["lanes"][0].__setitem__("world", "A"),

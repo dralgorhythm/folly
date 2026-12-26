@@ -1,9 +1,7 @@
 #include "app/Harmony.h"
-#include "app/Staged.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
 
-#if DBOY_KNOCK
 // The evening shore, INFO's third face (app/Knock.h listens and answers, gfx/KnockFace.cpp draws): the far window plays the lanes' own sounds, softer, only
 // while this page is open and the song is stopped. Nothing it plays is written anywhere.
 namespace app {
@@ -42,7 +40,6 @@ void Ui::knockKey(int lane) {
     for (int i = gfx::kKnockRings - 1; i > 0; --i) evening_.ringAt[i] = evening_.ringAt[i - 1];
     evening_.ringAt[0] = now;
     if (evening_.hits < UINT16_MAX) ++evening_.hits;
-#if DBOY_PORCH
     constexpr int kTurns = 2;   // on your second, the evening is seen from the other side: a cut, in which your light and theirs change places
     if (evening_.open && lastEvening() && evening_.farHit && evening_.hits >= kTurns) {
         finds_.crossed(pj_.name);
@@ -52,7 +49,6 @@ void Ui::knockKey(int lane) {
         evening_.cut = true;
         evening_.openedAt = now;
     }
-#endif
     dirty();
 }
 
@@ -166,7 +162,6 @@ __attribute__((noinline)) void Ui::writeKnock() {   // (its text must not lie on
     if (!card_.writeText(CardText::Knock, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());
 }
 
-#if DBOY_PORCH
 bool Ui::hushed() const { return onPorch() && evening_.cut && !tp_.playing && clock_.nowMs() - evening_.openedAt < kSaidMs; }
 void Ui::porchScene(gfx::PorchScene& s) const {
     const Evening& e = evening_;
@@ -180,6 +175,4 @@ void Ui::porchScene(gfx::PorchScene& s) const {
         s.words = edge < kWordsMs ? (float)edge / (float)kWordsMs : 1.0f;
     }
 }
-#endif
 }  // namespace app
-#endif
