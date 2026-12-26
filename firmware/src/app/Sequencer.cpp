@@ -605,7 +605,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     const bool again = !stepped && again_;   // (else the next line has come: it is played as it should be)
     if (__builtin_expect(again, 0)) rideAgain(nowMs);
     again_ = 0;
-    if (!again && tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, stepped, running_, worldTap, this, nowMs);   // (again: the block's one dear thing. The worlds' ticks wait for the next)
+    if (!again && tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, frames, stepped, running_, worldTap, this, nowMs);   // (again: as dear as a step. The worlds' ticks wait for the next block)
     if (lit_.n) litTurns(end, stepped);
     deliver(end, nowMs);
     clock_ = end;
@@ -1916,7 +1916,16 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     const int nowProb = stepRead(li, now).prob;
     const uint8_t sliceKey = lockKey(PG_SLC, SLC_SLICE);
     using core::purpose::Probability;
-    const auto placeOf = [&](int k) { return k < m->count ? (double)m->s[k].start * steps / m->frames : (double)steps; };
+    const double late = (m->s[0].flags >> kSliceSwing) / 100.0;
+    const auto placeOf = [&](int k) {
+        double at = k < m->count ? (double)m->s[k].start * steps / m->frames : (double)steps;
+        if (late > 0.0) {   // its hits fell where the swing put them: the place on the swung steps that is that moment
+            const int even = (int)at & ~1;
+            at -= even;
+            at = even + (at < 1.0 + late ? at / (1.0 + late) : 1.0 + (at - 1.0 - late) / (1.0 - late));
+        }
+        return at;
+    };
     for (double turn = 0.0; turn < 1.0; turn += span, jumps = true, early = kPushed, last = span) {   // (once, or each half of a step that plays twice: the same half)
         e.note.sliceAt = 0;
         if (stepLockValue(li, now, sliceKey, 0) > 0) {

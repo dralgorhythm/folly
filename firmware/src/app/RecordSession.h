@@ -29,6 +29,10 @@ public:
     const RecStatus& status() const { return rec_; }
     float level() const { return level_; }   // the meter, 0..1
 
+    // The frames the take BARS asks for would last now, 0: it is not in bars (FREE, or no song plays). One that waits begins its wait again when BARS
+    // is turned. One under way ends when the tempo moves (`give`: by more than this share of it): it is in no bars. Returns what to say.
+    Toast pace(uint32_t need, float give);
+
     // ---- the input
     void refresh() { recorder_.recStatus(rec_); }                 // look at the take now
     void listen(bool on) { recorder_.recListen(set_, on); }       // the meter and the line input on (with these settings) or off
@@ -78,7 +82,7 @@ private:
     RecSettings set_;
     RecStatus rec_;
     float level_ = 0.0f;
-    uint8_t seen_ = REC_IDLE;
+    uint8_t seen_ = REC_IDLE, waits_ = 0;   // waits_: BARS as REC was pressed
     bool dropAsked_ = false;    // REC on a finished take has said it would drop it
     uint32_t last_ = 0;
 };

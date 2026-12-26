@@ -38,7 +38,7 @@ enum class BD : uint8_t {
     ArpMode, ArpRate, ArpOct, ArpGate, Chord, Inversion, Voicing, Strum,
     Key, Scale, MidiCh, MidiNote,
     PartPrio, PartLevel, Master, PartVoices,
-    RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop,
+    RecGain, RecCapture, RecThreshold, RecChannel, RecMonitor, RecStop, RecBars,
     Energy,
     TempRelease, TempLand,
     LanePan, SendA, SendB,

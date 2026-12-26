@@ -31,6 +31,7 @@
 #include "DryInstrument.h"
 #include "audio/MoverWave.h"
 #include "audio/Movers.h"
+#include "audio/Recorder.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
@@ -537,8 +538,8 @@ void yardTurned() {   // SHUNT turned on every beat line, where the depot has th
 }
 
 // Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
-// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
-// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, a share of
+// World ticks (app/WorldSlots.h), never in a step's block.
 app::Sequencer* worldSeq = nullptr;
 void worldsPrepare() {
     static app::Project pj __attribute__((section(".sdram")));
@@ -1529,6 +1530,29 @@ struct Kernel {
     const uint32_t* own = nullptr;   // the row times itself: its ticks, left here by `block`
 };
 
+
+// A take of one bar that goes round with the song (REC, in bars), in place of the mix
+audio::Recorder* taker;
+int takeAt;
+void takeBlock() {
+    BarNow now;
+    now.playing = true;
+    if (takeAt % 64 == 0) { now.at = 3; now.bar = takeAt / 64; }
+    ++takeAt;
+    taker->block(nullptr, outL, outR, kBlock, now);
+}
+void takePrepare() {
+    static audio::Recorder r;
+    static int16_t room[66 * kBlock];
+    taker = &r;
+    audio::Recorder::Config c;
+    c.source = audio::Recorder::Output;
+    c.bars = 1;
+    r.start(room, sizeof room / sizeof room[0], c);
+    takeAt = 0;
+    while (r.state() != audio::Recorder::Done) takeBlock();
+}
+
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
      [] { reverb.process(inL, outL, outR, kBlock); /* its bus is mono: L + R */ }},
@@ -1700,7 +1724,8 @@ const Kernel kKernels[] = {
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false, landNeed); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, landNeed); }, 8, true, 0},
-    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
+    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last but one: an instrument more than the rows above leave room for)
+    {"rec.round", takePrepare, takeBlock},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

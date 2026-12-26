@@ -132,7 +132,7 @@ std::string playApart(const Project& a, const Project& b) {
 struct PlayServices : HostServices {   // the board's services: HostServices' card, and a real engine, recorder and EXPORT
     audio::Instrument* inst = nullptr;
     audio::Recorder recorder;
-    std::vector<int16_t> takeRoom = std::vector<int16_t>(3 * 44100);
+    std::vector<int16_t> takeRoom = std::vector<int16_t>(12 * 44100);
     std::unique_ptr<audio::SongExport> exporter;
     bool rendering = false;
     NoFiles files;
@@ -171,6 +171,7 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
         c.autoCapture = s.autoCapture != 0;
         c.threshold = powf(10.0f, s.thresholdDb / 20.0f);
         c.stopSeconds = kRecStops[s.stop < kRecStopChoices ? s.stop : 0];
+        c.bars = s.need ? kRecBars[s.bars] : 0;
         c.rate = (uint32_t)kRate;
         recorder.start(takeRoom.data(), (uint32_t)takeRoom.size(), c);
         return true;
@@ -184,6 +185,8 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
         o.capacity = recorder.capacity();
         o.rate = (uint32_t)kRate;
         o.data = recorder.data();
+        o.bars = (uint8_t)recorder.bars();
+        o.playing = recorder.playing();
     }
     int recKeep() override {
         if (recorder.state() != audio::Recorder::Done) return -1;
@@ -358,7 +361,7 @@ struct Player {
             for (uint32_t& w : rx) w = (samples / 20000 & 1) ? (uint32_t)noise() >> 2 : 0;   // the line input: noise that comes and goes
             for (int i = 0; i < kBlock; ++i)
                 if (!(fabsf(l[i]) <= kFull && fabsf(r[i]) <= kFull)) { char t[80]; snprintf(t, sizeof t, "the sound is at %g, %g", (double)l[i], (double)r[i]); fail(t); break; }
-            sv.recorder.block(rx, l, r, kBlock);
+            sv.recorder.block(rx, l, r, kBlock, inst->barNow(kBlock));
             if (heard && heard->size() < heard->capacity()) {   // (its room is taken before: nothing may take memory here)
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;
                 for (const float* side : {l, r}) for (int i = 0; i < kBlock; ++i) { memcpy(&w, side + i, 4); h = (h ^ w) * 16777619u; }

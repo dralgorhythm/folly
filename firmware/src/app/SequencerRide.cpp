@@ -109,8 +109,8 @@ void Sequencer::takeHand(int s, core::Tick line) {
     f.due = f.fresh = false;
 }
 
-// The order changed on the line just gone (HANDS): the lanes that ride and read another step now play the line again, from here. One dear thing of its own in a
-// block (process). To PRINT and to a World that hears them it is one line, played once.
+// The order changed on the line just gone (HANDS): the lanes that ride and read another step now play the line again, from here, in a block that runs
+// no World (process). To PRINT and to a World that hears them it is one line, played once.
 void Sequencer::rideAgain(uint32_t nowMs) {
     if (ridePat_ != tp_.pat) return;   // (a Ground's last step, and the next one has its place)
     const uint32_t heard = heardLanes_, rode = rode_;

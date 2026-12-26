@@ -167,6 +167,8 @@ void Instrument::endPreview() {
     previewPart_ = -1;
 }
 
+DBOY_COLD BarNow Instrument::barNow(int frames) const { return seq_->barNow(frames); }
+
 DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames); }
 
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.

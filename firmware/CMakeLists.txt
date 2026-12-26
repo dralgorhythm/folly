@@ -42,6 +42,7 @@ set(HAL  ${PLAT}/Drivers/STM32H7xx_HAL_Driver)
 file(GLOB HAL_SRCS CONFIGURE_DEPENDS ${HAL}/Src/*.c)
 # Template files shipped by ST that are not meant to be compiled.
 list(FILTER HAL_SRCS EXCLUDE REGEX "_template\\.c$")
+list(FILTER HAL_SRCS EXCLUDE REGEX "hal_dma\\.c$")   # (platform/Src/hal_dma_streams.c takes it in)
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
 # What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
@@ -191,6 +192,9 @@ list(FILTER _small EXCLUDE REGEX "/lane/(Amp|Chorus|Crease|Crush|Delay|Ice|LaneF
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -Os)
 list(FILTER _small INCLUDE REGEX "/(Bow|Drum|EngineLanes|Instrument|Metal|Modal)\\.cpp")
 set_property(SOURCE ${_small} APPEND PROPERTY COMPILE_OPTIONS -finline-small-functions --param=max-inline-insns-size=12)
+
+# The unpacking is 0.3 s of the start, in one loop: 0.4 KB for a third of its time.
+set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/memory/Packed.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)
 
 # Staged for the board: the outputs open once the codec's reference is up (0.4 s after its set-up, no thump), and the line input settles
 # between passes of the main loop, not in a 150 to 450 ms stop of the panel (#73). See codec/Settle.h.

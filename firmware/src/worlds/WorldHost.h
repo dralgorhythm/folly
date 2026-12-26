@@ -2,9 +2,8 @@
 // the Energy threshold on rank, QUANTIZE toward a grid, and merging two hits of a channel on one tick.
 // Pure and integer; the sequencer owns the slots and taps channels into lanes.
 //
-// The interrupt's budget rule (W00, architecture ruling 2026-12-20): at most one of {a step's notes, slot A's tick, slot B's tick} runs in an
-// audio block. A slot's tick that falls due in a block already spent waits (a block, two when both slots wait on one step); its hits keep
-// their ticks. So the worst block is the dearest single one of the three, never their sum (app/Sequencer.cpp runWorlds).
+// The interrupt's budget rule: a step's block runs no World, any other a few World ticks at most (the numbers and the order: app/WorldSlots.h). A tick
+// that finds no room waits a block; its hits keep their ticks. So a World never makes the dearest block, a step's, dearer.
 #pragma once
 #include <string.h>
 
