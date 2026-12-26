@@ -42,6 +42,10 @@ namespace memory {
 
 void mpuConfigure() {
     HAL_MPU_Disable();
+    for (uint32_t n = 0; n < MPU->TYPE >> MPU_TYPE_DREGION_Pos; ++n) {   // whatever the bootloader left
+        MPU->RNR = n;
+        MPU->RASR = 0;
+    }
 #ifdef DBOY_SOUND_IN_SRAM
     RCC->AHB2ENR |= RCC_AHB2ENR_D2SRAM1EN | RCC_AHB2ENR_D2SRAM2EN;   // off after reset (RM0468); SRAM4's is on
     (void)RCC->AHB2ENR;   // (read back: the clock is on before the first access)
