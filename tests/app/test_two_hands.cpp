@@ -238,10 +238,10 @@ void verbs() {
 void twoLanesAreNotTwice() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    for (int l = 2; l < 4; ++l) { setSource(g.lanes[l], SRC_PHRASE); g.lanes[l].phrase = 1; setStepOn(stepAt(g, l, 0), true); }
+    for (int l = 2; l < 4; ++l) { setSource(g.lanes[l], SRC_FOLLOW); g.lanes[l].follow = 1; setStepOn(stepAt(g, l, 0), true); }
     down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
-    ok(heardFrom(g.lanes[2]) == SRC_PHRASE && heardFrom(g.lanes[3]) == SRC_PHRASE, "two lanes cleared quickly: both keep their phrase");
-    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(heardFrom(g.lanes[3]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_PHRASE, "one lane twice: it is emptied");
+    ok(heardFrom(g.lanes[2]) == SRC_FOLLOW && heardFrom(g.lanes[3]) == SRC_FOLLOW, "two lanes cleared quickly: both go on following");
+    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(heardFrom(g.lanes[3]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_FOLLOW, "one lane twice: it is emptied");
 }
 void borrowed() {
     Rig r; start(r);

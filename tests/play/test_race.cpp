@@ -195,7 +195,14 @@ static bool canaryCaught() {
     const auto out = race(s, t, [](play::Runner& run) {
         if (!run.tp.playing) return;
         app::Ground& g = run.pj->grounds[run.tp.pat];
-        for (int li = 0; li < 2; ++li) { const int n = g.lanes[li].len; if (n) app::setStepOn(app::stepAt(g, li, run.tp.pstep % n), !app::stepOn(app::stepAt(g, li, run.tp.pstep % n))); }
+        for (int li = 0; li < 2; ++li) {
+            app::LaneHead& h = g.lanes[li];
+            if (!h.len) continue;
+            const int i = run.tp.pstep % h.len;
+            const bool plays = app::stepPlays(g, li, i, false);
+            h.source = app::SRC_STEPS;
+            app::setStepOn(app::stepAt(g, li, i), !plays);
+        }
     });
     if (t.torn == 0) { printf("FAIL canary: two unheld stores that each change the next step were not caught (%zu states held to before-or-after)\n", t.checked); return false; }
     return true;

@@ -396,7 +396,7 @@ inline const ScreenStateList& screenStates() {
         {"play_demo_on", [](Rig& r) { makeDemo(*r.pj); r.play(6 * 375); }},   // ... playing: the lanes the worlds play show their hits (B7)
         {"play_sel", [](Rig& r) {
              r.ui->layerDown(3); r.ui->layerUp(3);
-             setStepOn(r.st(3, 2), true); r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
+             laneToSteps(r.pj->grounds[r.tp.pat], 3); setStepOn(r.st(3, 2), true); r.lock(3, 1, lockKey(PG_FLT1, 1), 90); r.chord(3, 4, 2); r.sound(1).mute = 1;
          }},
         {"keys_on", [](Rig& r) {   // KEYS on a sound page: the lane keys' notes stand where the lanes stood, one of them held (Bb minor: names of two letters)
             r.pj->key = 10; r.pj->scale = 2;
@@ -405,7 +405,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->layerDown(2);
         }},
         {"step1", [](Rig& r) {
-             r.stepNext(); setStepOn(r.st(0, 2), true); r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
+             r.stepNext(); laneToSteps(r.pj->grounds[r.tp.pat], 0); setStepOn(r.st(0, 2), true); r.lock(0, 0, lockKey(PG_FLT1, 1), 90); r.chord(0, 4, 1);
              r.shiftKey(Key::Right); r.shiftKey(Key::Right);
          }},
         {"play_mixed", [](Rig& r) {   // HOME's blocks: LEVEL is their height, FILTER takes their top or their foot
@@ -449,7 +449,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"step_drum", [](Rig& r) {   // STEPS on a sampler lane: its hits at their pitches
              r.ui->layerDown(7); r.ui->layerUp(7); r.stepNext();
-             r.setNotch(7, 2, 5); setStepOn(r.st(7, 2), true); r.st(7, 2).vel = 50; r.setNotch(7, 4, -7);
+             laneToSteps(r.pj->grounds[r.tp.pat], 7); r.setNotch(7, 2, 5); setStepOn(r.st(7, 2), true); r.st(7, 2).vel = 50; r.setNotch(7, 4, -7);
          }},
         {"step2", [](Rig& r) { r.stepNext(); r.stepNext(); r.chord(0, 0, 1); r.chord(0, 4, 8); r.lock(0, 4, lockKeyOfStep(LS_STRUM), 20); }},
         {"step_root", [](Rig& r) {   // a chord step whose own CHORD lock makes the FM sound a chord: the lane plays its root, and the header says so

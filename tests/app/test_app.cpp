@@ -1902,8 +1902,8 @@ static void testUndoFillNav() {
     Rig r;
     auto L0 = r.lane(0);
     L0.st[1].ov = 1; const uint8_t eu0 = L0.eu;
-    r.key(Key::Clear); r.sv.now += 100; r.key(Key::Clear);
-    ok(!L0.eu && !L0.st[1].ov && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR twice empties the lane and says how to undo");
+    r.key(Key::Clear);
+    ok(!L0.eu && !L0.st[1].ov && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR empties the lane and says how to undo");
     r.key(Key::SongK); ok(L0.eu == eu0 && L0.st[1].ov && has(r.toast(), "UNDONE"), "UNDO restores the emptied lane");
     r.key(Key::SongK); ok(has(r.toast(), "NOTHING TO UNDO"), "one level only");
     L0.st[1].ov = 0; r.sv.now += 1000;
