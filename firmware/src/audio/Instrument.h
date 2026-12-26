@@ -381,11 +381,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;
     float wheelBend_[app::kSounds] = {}, moverBend_[app::kSounds] = {};   // PITCH's two hands, in octaves: a lane gets their sum
+    float duckMoved_[app::kSounds] = {};       // what each lane's movers add to its PUMP
     uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
     bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
     void updateMovers(int frames);
     void layBend(int p);
     void moverHit(int p, const app::NoteStart& ns);
+    void layDuck(int p);
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);

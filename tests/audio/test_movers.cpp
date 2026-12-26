@@ -93,6 +93,40 @@ void sources() {
     ok(r.s.lane[0] == 0.0f && r.s.point[3] == 0.0f, "PITCH where the engine can't bend, and a point it has not got: nothing");
 }
 
+void laneHits() {
+    Rig r;
+    r.m[0] = reads(MSRC_LANE + 3, MTGT_FILTER, 1000);
+    r.m[0].rate = core::kTicksPerBeat;   // half a second at the rig's tempo
+    const int f = MTGT_FILTER - MTGT_PITCH;
+    const auto step = [&] { r.step(); r.h.heard(); };
+    step();
+    ok(r.s.lane[f] == 0.0f, "another lane's hits: nothing before the first");
+    r.h.struck(2, 127);
+    step();
+    ok(r.s.lane[f] == 0.0f, "and nothing from a lane it does not follow");
+    r.h.struck(3, 127);
+    float was = 0.0f, most = 0.0f, jump = 0.0f;
+    for (int i = 0; i < 8; ++i) { step(); jump = fmaxf(jump, r.s.lane[f] - was); was = r.s.lane[f]; most = fmaxf(most, was); }
+    ok(most > 0.85f && jump < 0.55f, "a hard hit is there in a few blocks, and in no one step");
+    for (int i = 0; i < 44100 / kBlock / 4; ++i) step();
+    const float half = r.s.lane[f];
+    r.h.struck(3, 1);
+    step();
+    ok(half < 0.15f && half > 0.03f && fabsf(r.s.lane[f] - half) < 0.01f, "half of RATE later it has nearly gone, and a ghost note does not cut it short");
+    r.run(44100 / kBlock);
+    ok(r.s.lane[f] == 0.0f, "in the end it is home");
+    Rig g;
+    g.m[0] = reads(MSRC_ZERO + 2, MTGT_FILTER, 1000);
+    g.m[0].fade = 2000;
+    g.step();
+    g.b.zero[2] = 65535;
+    g.run(44100 / kBlock / 2);
+    const float early = g.s.lane[f];
+    g.run(44100 / kBlock * 3 / 2);
+    ok(early > 0.3f && early < 0.7f && g.s.lane[f] > 0.93f, "GLIDE: ENERGY takes two seconds to get there");
+    ok(!ofSound(reads(MSRC_LANE, MTGT_FILTER, 1)) && ofSound(reads(MSRC_TOUCH, MTGT_FILTER, 1)), "another lane's hits belong to the song, not to a preset");
+}
+
 void hits() {
     const auto plays = [](int chosen, int modes) { return app::moverFollow(chosen, (uint8_t)modes); };
     ok(plays(MFOL_SMOOTH, engines::kPerHit | engines::kPerBar) == MFOL_PER_HIT, "SMOOTH on a per-hit point plays per hit");
@@ -256,6 +290,7 @@ void notes() {
 int main() {
     range();
     sources();
+    laneHits();
     hits();
     notes();
     glides();

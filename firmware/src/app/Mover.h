@@ -22,15 +22,18 @@ enum MoverSource : uint8_t {
     MSRC_VALUE = 105,     // and that hit's value
     MSRC_WHEEL = 106,     // MIDI's mod wheel
     MSRC_TOUCH = 107,     // MIDI's pressure
+    MSRC_LANE = 108,      // + a lane: its hits, as hard as each was, falling away over RATE
 };
 constexpr int kReadingsRoom = 8;   // count-ok: the ids kept for one slot's readings
 static_assert(audio::kWaves <= MSRC_WORLD - MSRC_WAVE, "the waves have run into the Worlds' ids");
 static_assert(cap::kReadings <= kReadingsRoom && cap::kWorldSlots * kReadingsRoom <= MSRC_ZERO - MSRC_WORLD, "a slot's readings have run into the next ids");
+static_assert(MSRC_LANE + cap::kLanes <= 128, "ids from 128 up are free");   // count-ok: half of a byte
+constexpr int hitLane(uint8_t source) { return source >= MSRC_LANE && source < MSRC_LANE + cap::kLanes ? source - MSRC_LANE : -1; }   // the lane whose hits it reads, or -1
 constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w); }
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
 // 0 .. cap::kListenPoints - 1: the engine's own points. The rest every lane has (architecture 2026-12-22).
-enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, kMoverTargetsEnd };
+enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, MTGT_PUMP = 74, kMoverTargetsEnd };
 constexpr int kLaneTargets = kMoverTargetsEnd - MTGT_PITCH;
 // From 96 the lane's own effects (#1240), by the record that holds one, so a mover follows its effect when the effects change places: its WET, then the
 // points its row declares (fx::lane::EffectDesc::points).
@@ -51,10 +54,10 @@ struct Mover {
     uint8_t start;        // audio::WaveStart, for a wave
     uint8_t follow;       // MoverFollow, for a reading
     int16_t depth;        // -1000..1000: the target's whole way; 0 is off
-    int16_t rate;         // one travel, slow to fast: over 0 a cycle in ticks, under 0 a speed in hundredths of a Hz
+    int16_t rate;         // one travel, slow to fast: over 0 a cycle in ticks, under 0 a speed in hundredths of a Hz. A lane's hits: how long one takes to fall away, in ticks
     int16_t skew;         // -1000..1000, 0 the wave as it is known
     uint16_t phase;       // thousandths of a cycle
-    uint16_t fade;        // ms
+    uint16_t fade;        // ms. A wave's rise at a note; how long a reading takes to get to where it is going (GLIDE)
 };
 struct MoverNow { float out = 0.0f, phase = 0.0f; };   // what one gives out now, after its DEPTH, and its wave's place in the cycle (audio/Movers.h; the MOD page)
 static_assert(sizeof(Mover) == 14, "a mover's size is in every song: say so in docs/LEDGER.md");   // count-ok: bytes
@@ -79,9 +82,9 @@ inline uint8_t opensSlots(const Mover* m) {
 inline void clearSlotMovers(Mover* m, int record) {
     for (int i = 0; i < cap::kMovers; ++i) if (isSlotTarget(m[i].target) && slotRecord(m[i].target) == record) m[i] = Mover{};
 }
-// Part of the sound itself: a wave, or what a hand does. A World's readings and the bar's belong to the song it plays in, and the effects to the lane, so a
+// Part of the sound itself: a wave, or what a hand does. A World's readings, the bar's and another lane's hits belong to the song it plays in, and the effects to the lane, so a
 // preset has no mover on either.
-constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && !isSlotTarget(m.target) && (m.source < MSRC_WORLD || m.source >= MSRC_VEL); }
+constexpr bool ofSound(const Mover& m) { return m.source != MSRC_OFF && !isSlotTarget(m.target) && (m.source < MSRC_WORLD || (m.source >= MSRC_VEL && m.source < MSRC_LANE)); }
 // Another sound comes to a lane: `own`, the movers it brings, in place of those of the sound that was there. The song's stay where they are, and with no
 // slot left the last of `own` are dropped.
 inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers]) {

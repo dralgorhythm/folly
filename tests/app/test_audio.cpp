@@ -578,6 +578,26 @@ struct InstRig {
     }
 };
 
+// Another lane's hits as a mover's source: whichever of the two is worked out first, and what a lane does not play moves nothing.
+static void testLaneHits(SampleLib* lib) {
+    const auto most = [&](int from, int to, bool muted, bool stem) {
+        InstRig r(lib);
+        r.pj->sounds[from].mute = muted;
+        r.pj->sounds[to].movers[0] = moverOn((uint8_t)(MSRC_LANE + from), MTGT_LEVEL, 1000);
+        r.pj->sounds[to].movers[0].rate = core::kTicksPerBeat;
+        laneEd(*r.pj, 0, from).st[1].ov = 1;
+        if (stem) r.inst->setOnlyLane(to);
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        float top = 0;
+        for (int i = 0; i < 44100 / 32; ++i) { r.run(1); top = fmaxf(top, r.inst->moverNow(to, 0).out); }
+        return top;
+    };
+    ok(most(0, 7, false, false) > 0.5f && most(7, 0, false, false) > 0.5f, "one lane's hits move another, before it in the order or after");
+    ok(most(0, 7, true, false) == 0.0f, "a muted lane moves nothing");
+    ok(most(0, 7, false, true) > 0.5f, "the moved lane's stem still hears the hits it leaves out");
+}
+
 // How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, a solo or a BREAK don't change it, the song's own mutes do.
 static void testLoudWithAllLanes(SampleLib* lib) {
     const int second = 44100 / 32;
@@ -3618,6 +3638,13 @@ static void testSongExport(SampleLib* lib) {
         pj.sounds[7].colour[engines::colour::DUCK] = 1000;
         run(EXPORT_WAV, pumped);
         ok(flat.kept[0].bytes != pumped.kept[0].bytes, "the DUCK in this check is heard");
+        pj.sounds[7].colour[engines::colour::DUCK] = 0;
+        pj.sounds[7].movers[0] = moverOn(MSRC_VEL, MTGT_PUMP, 1000);
+        MemFiles moved;
+        run(EXPORT_WAV, moved);
+        ok(flat.kept[0].bytes != moved.kept[0].bytes, "PUMP from a mover alone is heard");
+        pj.sounds[7].movers[0] = Mover{};
+        pj.sounds[7].colour[engines::colour::DUCK] = 1000;
         const double off = sumGap(false), on = sumGap(true);
         ok(off < -45, "the stems add up to the mix, DUCK and all: " + std::to_string(off) + " dB apart");
         ok(on < -45, "with COMP on, to the mix without it: " + std::to_string(on) + " dB apart");
@@ -4410,6 +4437,7 @@ int main() {
     testSlotDownbeat(&lib);
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
+    testLaneHits(&lib);
     testLoudWithAllLanes(&lib);
     for (const uint8_t fxOff : {0, 0xFF}) for (const core::UnitId to : {core::unit::Sampler, core::unit::Prism}) testRingsOverAKit(&lib, to, fxOff);
     for (const uint8_t fxOff : {0, 0xFF}) {

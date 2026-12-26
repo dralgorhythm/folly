@@ -498,6 +498,32 @@ void moversByHand() {
         ok(!memcmp(&crush, &p.in(1), sizeof crush) && p.value(kEffect) == "CRUSH" && p.r.ui->slotPages().place() == 1, "the choosing knobs stay under a held MOD or HARMONY");
     }
 }
+
+// MOD held and a knob of the engine's own pages: the lane's PITCH is what TUNE moves, and nothing else that happens to read in notes
+void onlyTuneIsPitch() {
+    int tunes = 0;
+    for (const core::UnitId id : {core::unit::Prism, core::unit::Metal, core::unit::Modal, core::unit::Fm}) {
+        Player p;
+        Sound& s = p.r.pj->sounds[kBass];
+        makeSound(s, id, engines::paramsOf);
+        p.tapLane(kBass);
+        for (const Key page : {Key::Flt1, Key::Flt2}) for (int face = 0; face < 5; ++face) {
+            p.press(page);
+            for (int i = 0; i < cap::kPageKnobs; ++i) {
+                for (Mover& m : s.movers) m = Mover{};
+                const std::string label = p.cell(i).label.c_str();
+                p.r.ui->keyDown(Key::Amp);
+                p.turn(i, 3);
+                p.r.ui->keyUp(Key::Amp);
+                bool pitch = false;
+                for (const Mover& m : s.movers) pitch |= m.source != MSRC_OFF && m.target == MTGT_PITCH;
+                ok(!pitch || label == "TUNE", std::string(engines::find(id)->name) + ": " + label + " does not move PITCH");
+                tunes += pitch;
+            }
+        }
+    }
+    ok(tunes > 0, "TUNE does: " + std::to_string(tunes));
+}
 }  // namespace
 
 int main() {
@@ -518,6 +544,7 @@ int main() {
     severalLanes();
     copiesToAnotherLane();
     moversByHand();
+    onlyTuneIsPitch();
     printf("slot pages: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

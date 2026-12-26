@@ -191,7 +191,7 @@ class FxSection {
     FxTone tone_;   // the mix's LOW, MID and HIGH
     MixGrit grit_;
     Ramp into_;               // INTO REVERB, as a gain on what DELAY gave back in this block
-    float duckAmt_[kSounds] = {};
+    float duckAmt_[kSounds] = {}, duckWas_[kSounds] = {};   // each lane's PUMP now, and at the end of the last piece
     int8_t duckKey_ = 0, only_ = -1;
     uint32_t (*cyc_)() = nullptr;
     Cycles* cycles_ = nullptr;

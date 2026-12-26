@@ -1362,6 +1362,7 @@ void moversRun() {
 }
 // mover.lanes: the same forty as a song plays them (audio/Movers.h): ten lanes of four, each lane with two waves, a World and VEL on four targets,
 // a hit on every lane every eighth block. mover.glide: every one of them in the glide after a click of its RATE, the dearest a block of movers gets.
+// mover.hits: all forty on other lanes' hits, each falling over a beat and gliding.
 audio::MoverHost moverHost;
 audio::MoverSum moverSum;
 audio::MoverHost::Block moverIn;
@@ -1386,6 +1387,15 @@ void moverLanesPrepare() {
         }
     moverBlock = 0;
 }
+void moverHitsPrepare() {
+    moverLanesPrepare();
+    for (int l = 0; l < app::kLanes; ++l)
+        for (int i = 0; i < cap::kMovers; ++i) {
+            app::Mover& m = moverLane[l][i];
+            m.source = (uint8_t)(app::MSRC_LANE + (l + i) % cap::kLanes);
+            m.rate = core::kTicksPerBeat;
+        }
+}
 void moverLanesRun(bool glide) {
     const uint32_t at = moverBlock++;
     const float ticks = (float)(at * kBlock) * (192.0f / kRate);   // count-ok: 120 BPM
@@ -1395,9 +1405,10 @@ void moverLanesRun(bool glide) {
     moverIn.world[0][0] = (uint16_t)(at * 97);   // count-ok: any walk
     for (int l = 0; l < app::kLanes; ++l) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
-        if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
+        if (at % 8 == 0) { moverHost.struck(l, (uint8_t)(60 + l)); moverHost.hit(l, (uint8_t)(60 + l), 0); }
         moverHost.block(l, moverLane[l], engines::drum::kDesc.listen, true, moverIn, 7, moverSum);
     }
+    moverHost.heard();
 }
 // mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
 // point, both from the note, so each note is an engine call of its own. mover.chord: the same six struck at once, which stay one call.
@@ -1676,6 +1687,7 @@ const Kernel kKernels[] = {
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
+    {"mover.hits", moverHitsPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
     {"mover.notes", [] { padPrepare(false); }, padBlock},
     {"mover.chord", [] { padPrepare(true); }, padBlock},

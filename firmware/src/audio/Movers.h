@@ -8,6 +8,8 @@
 //   elsewhere; ENERGY, the beat, VEL, VALUE, the wheel and touch push one way. DEPTH's sign turns it round. Two movers on one target add up.
 //   A change of source, target, RATE, START or FOLLOW glides: the old value lets go over kGlideSec while the new one takes hold, so a click of
 //   a knob is never a click in the sound. DEPTH follows the hand through a short one-pole.
+//   A lane's hits: each is there at once, as hard as it was, and falls away over RATE; one that comes before the last has gone lifts it, never drops
+//   it. GLIDE (a reading's `fade`) is how long SMOOTH takes to get there.
 //   A target the engine reads at the hit (engines::kSmooth missing) takes its value at the hit, whatever the source.
 //
 // EACH NOTE and ONCE run here from the lane's newest hit, and what goes by a hit (HOLD, PER HIT, VEL, VALUE) is that hit's. A note still sounding when
@@ -34,7 +36,7 @@ struct MoverSum {
 
     // What a sounding note has of its own (MoverHost::note): the movers that go by its hit, on a target each voice reads.
     enum class Own : uint8_t { No, Run, Held, Glide };   // a wave that runs from the note; a value it took; VEL or VALUE, gliding to its own
-    struct Each { const app::Mover* mover; uint32_t seed; float gain, mine; Own own; uint8_t target; bool vel, fresh; };
+    struct Each { const app::Mover* mover; uint32_t seed; float gain, mine, follow; Own own; uint8_t target; bool vel, fresh; };
     Each each[cap::kMovers];
     float whole[NoteMove::kTargets];   // the points and PITCH before they are held to -1..1
     float close;                       // how far an older note goes towards its own this block: all the way, but in a glide
@@ -59,6 +61,11 @@ class MoverHost {
     };
 
     void reset() { for (Lane& L : lanes_) L = Lane(); }
+
+    // Lane `lane` was struck: for the movers of any lane that follow it, whether or not it sounds here (a stem leaves lanes out). Before the block's
+    // movers run, and heard() after them all, so it does not matter which lane is worked out first.
+    void struck(int lane, uint8_t vel) { if (lane >= 0 && lane < cap::kLanes && vel > struck_[lane]) struck_[lane] = vel; }
+    void heard() { for (uint8_t& v : struck_) v = 0; }
 
     void hit(int lane, uint8_t vel, uint8_t value) {
         if (lane < 0 || lane >= cap::kLanes) return;
@@ -142,7 +149,7 @@ class MoverHost {
                 n.at[i] = w.at;
                 n.cycle[i] = (uint16_t)w.cycle;
             } else if (e.own == MoverSum::Own::Glide) {
-                n.at[i] += ((float)(e.vel ? n.vel : n.value) * (1.0f / 127.0f) - n.at[i]) * kFollow;
+                n.at[i] += ((float)(e.vel ? n.vel : n.value) * (1.0f / 127.0f) - n.at[i]) * e.follow;
             }
             float v = n.at[i];
             if (run) {
@@ -189,6 +196,12 @@ class MoverHost {
     static void take(NoteMove& n, int i, const Run& R) {
         n.at[i] = R.runs ? R.wave.at : R.held;
         n.cycle[i] = (uint16_t)R.wave.cycle;
+    }
+    // How far a reading goes towards where it is now in a block: GLIDE says how long it takes to be nearly there
+    static float followOf(const app::Mover& m, float seconds) {
+        if (!m.fade) return kFollow;
+        const float k = seconds * 3000.0f / (float)m.fade;   // count-ok: three time constants, in ms
+        return k < kFollow ? k : kFollow;
     }
     static float close(float so, float step, float left) { return left > step && step < so * left ? step / left : so; }
     static float ease(float x) { return x * x * (3.0f - 2.0f * x); }
@@ -274,18 +287,30 @@ class MoverHost {
                     if (L.hit || R.fresh) R.held = v;
                     v = R.held;
                 }
+            } else if (const int from = app::hitLane(m.source); from >= 0) {
+                float& level = R.wave.at;   // (no wave runs here: the last hit, as far as it has fallen)
+                constexpr float kFallOct = 7.0f, kGone = 1e-4f, kRise = 0.5f;   // 42 dB over RATE; a hit is there in a few blocks, not in one step
+                level = R.fresh ? 0.0f : level * lean::fastExp2(-kFallOct * b.seconds * b.ticksPerSecond / (float)(m.rate > 0 ? m.rate : core::kTicksPerBar));
+                if (level < kGone) level = 0.0f;
+                const float now = (float)struck_[from] * (1.0f / 127.0f);
+                if (now > level) level = now;
+                if (!smooth) { if (L.hit || R.fresh) R.held = level; }
+                else R.held = R.fresh ? level : R.held + (level - R.held) * (m.fade ? followOf(m, b.seconds) : kRise);
+                if (level == 0.0f && R.held < kGone) R.held = 0.0f;
+                R.phase = 0.0f;
+                v = R.held;
             } else {
                 float to = reading(L, b, m.source);
                 if (m.source >= app::MSRC_WORLD && m.source < app::MSRC_ZERO && app::hasCentre(m.target)) to = 2.0f * to - 1.0f;
                 const int follow = app::moverFollow(m.follow, modes);
                 if (R.fresh) R.held = to;
                 else if (follow == app::MFOL_PER_HIT ? L.hit : follow == app::MFOL_PER_BAR ? b.bar : false) R.held = to;
-                else if (follow == app::MFOL_SMOOTH) R.held += (to - R.held) * kFollow;
+                else if (follow == app::MFOL_SMOOTH) R.held += (to - R.held) * followOf(m, b.seconds);
                 R.phase = 0.0f;
                 v = R.held;
                 each.vel = m.source == app::MSRC_VEL;
                 if (follow == app::MFOL_PER_HIT) own = MoverSum::Own::Held;
-                else if (follow == app::MFOL_SMOOTH && (each.vel || m.source == app::MSRC_VALUE)) own = MoverSum::Own::Glide;
+                else if (follow == app::MFOL_SMOOTH && (each.vel || m.source == app::MSRC_VALUE)) { own = MoverSum::Own::Glide; each.follow = followOf(m, b.seconds); }
             }
             const float goal = (float)m.depth * 0.001f;
             R.depth += (goal - R.depth) * kFollow;
@@ -322,6 +347,7 @@ class MoverHost {
     }
 
     Lane lanes_[cap::kLanes];
+    uint8_t struck_[cap::kLanes] = {};   // how hard each was hit in this block, 0 not
 };
 
 }  // namespace audio

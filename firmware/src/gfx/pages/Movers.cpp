@@ -15,7 +15,7 @@ namespace gfx::page {
 //   how it moves          what it does to the sound: the light climbs in the cloth (a tone), it rises and dips (PITCH), it swings (PAN), it swells (LEVEL),
 //                         each hit sends a ring out (a send). Only that: still means not moved
 //   its streamer          what it gave out, newest at the top: the wave's own shape, falling at one pace, so close waves are fast ones
-//   by it on the ice      who drives it when no wave does: glints a World, a post of lamps VEL
+//   by it on the ice      who drives it when no wave does: glints a World, a post of lamps VEL or a lane's hits
 //   the flag, the cats    the mover turned last, which the second face opens: there the bar hangs on a string, a lamp a step at what that step gets
 // The painting is the backdrop, the balloons and the cats are on its cast sheet (tools/art/frozen_lake.py). Nothing here is kept: what the page
 // remembers is app/MoverTrail.h's.
@@ -216,10 +216,10 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
                 const float a = scenes::swaying(f.nowMs, 4190, k * 1.26f), b = scenes::swaying(f.nowMs, 5400, k * 2.2f);
                 cv.fill(o.home + jr(a * (30 + 5 * k)), kGround + 3 + jr(b * 10.0f), 6, 3, scenes::swaying(f.nowMs, 2420, k * 1.9f) > -0.1f ? kLit : 0x96b0ce);
             }
-        if (on && o.m.source >= MSRC_VEL && o.m.source <= MSRC_TOUCH) {   // the hand: a post, lit as high as the hit was hard or the wheel is up
+        if (const int from = hitLane(o.m.source); on && (from >= 0 || (o.m.source >= MSRC_VEL && o.m.source <= MSRC_TOUCH))) {   // a post, lit as high as the hit was hard or the wheel is up; in its colour, another lane's hits
             constexpr int kLamps = 6;
             const float of = o.m.depth ? fabsf(o.v) * kMoverDepth / fabsf((float)o.m.depth) : 0.0f;
-            for (int k = 0; k < kLamps; ++k) cv.fill(o.home + 54, kGround + 12 - k * 10, 9, 7, of * kLamps > (float)k + 0.3f ? 0xffd682 : 0x1e2c48);
+            for (int k = 0; k < kLamps; ++k) cv.fill(o.home + 54, kGround + 12 - k * 10, 9, 7, of * kLamps > (float)k + 0.3f ? (from >= 0 ? kPartHex[from] : 0xffd682) : 0x1e2c48);
         }
         if (!c.sheet) continue;
         const int side = o.home < 414 && o.home > 300 ? -1 : 1;   // (its basket stands off the cats' blanket)
