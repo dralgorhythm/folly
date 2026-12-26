@@ -461,11 +461,12 @@ static void testKnobs() {
     {
         Rig q; setUp(q);
         const std::unique_ptr<Project> before(new Project(*q.pj));
-        const int lane = q.ui->sel(), thin = knob(q, "THIN");
+        const int lane = q.ui->sel();
         const auto rests = [&](int g) { return (int)q.pj->grounds[g].lanes[lane].rests; };
         for (int i = 0; i < 16; ++i) for (int g = 0; g < 2; ++g) laneEd(*q.pj, g, lane).st[i].ov = 1;
         *before = *q.pj;
         rec(q);
+        const int thin = knob(q, "THIN");
         to(q, 4); q.ui->turn(thin, 6);
         const int at4 = rests(0);
         ok(at4 && !has(q.toast(), "NOT KEPT"), "THIN turns and is kept: " + std::to_string(at4) + " " + q.toast());

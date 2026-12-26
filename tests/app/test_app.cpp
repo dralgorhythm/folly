@@ -623,7 +623,9 @@ static void testThinOnHome() {
     h.under = SRC_FOLLOW; h.follow = 3; r.home();
     r.turn(6, 1); ok(!h.rests && has(r.toast(), "IT FOLLOWS LANE 4"), "a lane that follows names the one to thin: " + r.toast());
     // a controller learns it, by its lane; the small ring held takes it OFF; no mover reaches it
-    h.under = SRC_STEPS; r.home(); r.ui->settle();
+    h.under = SRC_STEPS;
+    for (int i = 0; i < 16; i += 2) setStepOn(stepAt(g, 0, i), true);
+    r.home(); r.ui->settle();
     r.ui->keyDown(Key::Info); r.turn(6, 1); r.ui->keyUp(Key::Info);
     const auto cc = [&](int v) { r.ui->midiIn({midi::Type::ControlChange, 0, 30, (uint8_t)v}); r.ui->midiKnobs(); };
     ok(has(r.toast(), "NOW MOVE") && !h.rests, "THIN waits for its controller, and stays where it was: " + r.toast());
@@ -637,7 +639,7 @@ static void testThinOnHome() {
         ok(again.count() == 1 && again.at(0).knob == KnobRef{KnobRef::Thin, 0, 0, 0}, std::string("the card's file keeps it: ") + text);
     }
     r.ui->keyDown(Key::Clear); r.turn(6, 1); r.ui->keyUp(Key::Clear); ok(!h.rests && !has(r.toast(), "NO START"), "the small ring held and a turn: OFF " + r.toast());
-    r.ui->keyDown(Key::ModK); r.turn(6, 3); r.ui->keyUp(Key::ModK); ok(!h.rests && has(r.toast(), "NO MOD ON THIN"), "a mover does not reach it: " + r.toast());
+    r.ui->keyDown(Key::Amp); r.turn(6, 3); r.ui->keyUp(Key::Amp); ok(!h.rests && has(r.toast(), "NO MOD ON THIN"), "a mover does not reach it: " + r.toast());
     r.ui->settle();
     // TEMP brings THIN home, and PRINT keeps what was heard and leaves nothing to thin
     setSource(h, SRC_EUCLID); h.euK = 8; h.len = 16; r.home(); r.run(40);
