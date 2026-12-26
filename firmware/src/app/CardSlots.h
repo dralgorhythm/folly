@@ -55,11 +55,6 @@ public:
         has_[i] = false;
         info_[i] = SlotInfo();
     }
-    int named(const char* name) {   // the slot of that name, -1: none
-        ensureRead();
-        for (int i = 0; i < kCardSlots; ++i) if (has_[i] && !strcmp(info_[i].name, name)) return i;
-        return -1;
-    }
 
     // Every slot is to be read afresh, by readOne() or by the next query. A picture drawn meanwhile (info() const) has them as they were.
     void readAgain() { toLook_ = toRead_ = kAll; }

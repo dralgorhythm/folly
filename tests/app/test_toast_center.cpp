@@ -68,6 +68,21 @@ static void toastTests() {
         q.changed(9100);
         q.changed(9100 + ToastCenter::kToastMs);
         ok(says(q, 9100 + ToastCenter::kToastMs, nullptr), "a new toast drops the one waiting");
+        // ... but not one that is owed: it comes after whatever is said meanwhile, and two of them come in turn
+        ToastCenter o;
+        o.say(ToastMsg{Toast::Home}, 0);
+        o.then(ToastMsg{Toast::InKey}, true);
+        o.then(ToastMsg{Toast::RecOff});
+        o.say(ToastMsg{Toast::Temp}, 100);
+        o.then(ToastMsg{Toast::Home}, true);
+        const uint32_t first = 100 + ToastCenter::kToastMs, next = first + ToastCenter::kToastMs;
+        ok(o.changed(first) && says(o, first, "IN KEY") && o.changed(next) && says(o, next, "HOME"), "what is owed is said after the toast that came between");
+        ok(o.changed(next + ToastCenter::kToastMs) && says(o, next + ToastCenter::kToastMs, nullptr), "and nothing else is");
+        for (int i = 0; i < 9; ++i) o.then(ToastMsg{i < 8 ? Toast::Home : Toast::InKey}, true);
+        uint32_t now = 50000;
+        std::string last;
+        for (int i = 0; i < 12; ++i, now += ToastCenter::kToastMs) { o.changed(now); if (const char* t = o.toast(now)) last = t; }
+        ok(last == "IN KEY", "with no room left the newest is still said: " + last);
     }
 
     // a long name is cut at kToastNameMax, the words after it stay

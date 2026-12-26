@@ -133,14 +133,32 @@ void SongLoads::promised(const Project& song) {
     undo_.beside.tape = p.cardSlots().tape(undo_.beside.slot);
     undo_.beside.mark = fresh_.mark = projectMark(song);
 }
-// The power went after a song got its slot and before the kept work said so: the slot of its name has just this song, and it takes no second one.
+// `of` may be the name copyName gives a song called `name`: the same, or its beginning and a number.
+static bool nameOf(const char* of, const char* name) {
+    if (!strcmp(of, name)) return true;
+    size_t n = strlen(of);
+    const size_t all = n;
+    while (n && of[n - 1] >= '0' && of[n - 1] <= '9') --n;
+    return n > 1 && n < all && of[n - 1] == ' ' && !strncmp(of, name, n - 1);
+}
+// The power went after a song got its slot and before the kept work said so: a slot has just this song, under its name or with a number, and it takes no second one.
 void SongLoads::foundAgain() {
     if (undo_.beside.slot >= 0 || !host_.songEdited()) return;
-    const int at = p.cardSlots().named(pj_.name);
-    if (at < 0 || !card_.slotHas(at, p.clean())) return;
-    undo_.beside.slot = (int8_t)at;
-    promised(p.clean());
-    undo_.settled();
+    char was[sizeof(pj_.name)];
+    memcpy(was, pj_.name, sizeof(was));
+    p.cardSlots().ensureRead();
+    for (int at = 0; at < kCardSlots; ++at) {
+        SlotInfo si;
+        if (!p.cardSlots().info(at, si) || si.bpm != pj_.bpm || !nameOf(si.name, was)) continue;
+        memset(pj_.name, 0, sizeof(pj_.name));
+        memcpy(pj_.name, si.name, strnlen(si.name, sizeof(pj_.name) - 1));
+        if (!card_.slotHas(at, p.clean())) continue;
+        undo_.beside.slot = (int8_t)at;
+        promised(p.clean());
+        undo_.saved(at);   // (as a save: the name stays, whatever is undone)
+        return;
+    }
+    memcpy(pj_.name, was, sizeof(was));
 }
 void SongLoads::onTape() {
     if (p.onItsTape()) return;
@@ -149,9 +167,9 @@ void SongLoads::onTape() {
         b.slot = lost_.row;
         b.tape = lost_.tape;
         b.apart = b.slot >= 0;
-        b.mark = ~lost_.mark;
     }
     if (!p.onItsTape()) b.slot = kNoSlot;
+    b.mark = ~projectMark(p.clean());   // (no slot has it: a load that follows says so)
 }
 void SongLoads::leaves(const Project& song, int slot) {
     leftEnds(true);   // (one at a time)
@@ -196,8 +214,8 @@ void SongLoads::leftEnds(bool now) {
         fresh_.row = kNoSlot;
         p.dirty();
     }
-    if (left_.empty() || p.toasts().waits()) return;   // (what the load itself has to say comes first)
-    p.toasts().then({tell_, leftAt_ + 1, 0, left_.c_str()});
+    if (left_.empty()) return;
+    p.toasts().then({tell_, leftAt_ + 1, 0, left_.c_str()}, true);   // (after what the load itself has to say, or the next one)
     left_.clear();
 }
 

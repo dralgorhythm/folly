@@ -1858,6 +1858,7 @@ void Ui::startedOn(const WorkPlace& at) {
 void Ui::keepPlaying(uint32_t now) {
     if (!card_.keepsPlaying() || now - touchedAt_ < kKeepMs || now - playKeepAt_ < kKeepPlayingMs) return;
     playKeepAt_ = now;
+    songs_.knowsTape();
     const Project& song = clean();
     const uint32_t mark = projectMark(song);
     if (mark == playMark_) return;
@@ -1939,6 +1940,8 @@ void Ui::saveSlot() {
     writeTake();   // (what is being recorded is in the song that is saved)
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
+    char was[sizeof(pj_.name)];
+    memcpy(was, pj_.name, sizeof(was));
     Str<16> name;
     // a song keeps its name wherever it goes; a copy beside one of that name gets a number
     if (pj_.name[0] && strcmp(pj_.name, "PROJECT")) { if (had) name.add(pj_.name); else copyName(pj_.name, name); }
@@ -1950,7 +1953,11 @@ void Ui::saveSlot() {
     while (!card_.saveSlot(i, clean())) {
         const Toast why = cardFailure();
         do ++i; while (i < kCardSlots && cardSlots_.has(i));
-        if (!pick || why != Toast::SlotNotOurs || i >= kCardSlots) { say(why); return; }
+        if (!pick || why != Toast::SlotNotOurs || i >= kCardSlots) {
+            memcpy(pj_.name, was, sizeof(was));   // (no slot has it under the new one)
+            say(why);
+            return;
+        }
         slot_ = i;   // (nobody chose the slot that had something else in it)
     }
     cardSlots_.refresh(i);
