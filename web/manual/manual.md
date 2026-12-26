@@ -126,7 +126,7 @@ One line runs along the bottom of every page, over the lower knobs. Its parts al
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs.
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On HOME it puts `SWING` in {{knob:HOME/TEMPO}}'s place, and on {{key:STEPS}}, where a phrase plays, `ROTATE` in `FILL`'s. On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
@@ -163,7 +163,7 @@ Nothing you wrote changes: turn it back and every hit is there again. It works o
 A lane that follows another has no THIN of its own: thin the lane it follows. A loop in SYNC has no hits to rest.
 
 ### Swing
-`SWING` pushes every second step late. On HOME, hold {{key:SHIFT}} and turn {{knob:HOME/TEMPO}}'s knob. It is on {{key:DECK}} too.
+`SWING` pushes every second step late. On HOME, hold {{key:KNOBS}} and turn {{knob:HOME/TEMPO}}'s knob. It is on {{key:DECK}} too.
 
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, two worlds and their chords. On HOME, {{key:FACE BACK}} and {{key:FACE ON}} move between them, and while the music plays the next one waits for this one to end. `NEXT` counts the bars. From any page, hold {{key:HOME}} and tap lane key 1 to 10 to go straight to that Ground.
@@ -676,7 +676,7 @@ Tap {{key:DECK}} and its first page, `HAND`, is where you choose your own {{word
 
 - {{key:LANE UP}} and {{key:LANE DOWN}} pick a place in the hand, and {{knob:DECK/CARD}} chooses the card that sits there.
 - The lane keys play the cards here with nothing held. {{key:OK}} plays the one you picked. With {{key:SHIFT}}, either way, a card lands at once.
-- `SWING`, `ENERGY` and `MAIN` are on the other top knobs.
+- The top knobs are HOME's: `TEMPO`, `ALL FILTER`, `ENERGY` and `MAIN`. `SWING` is beside the card's.
 - {{key:CLEAR}} takes the picked card out of the hand.
 
 ### Make a card

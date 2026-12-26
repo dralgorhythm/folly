@@ -215,8 +215,8 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
     switch (h.under) {
-        case SRC_PHRASE:   // (four knobs of its own and FILL: ROTATE is FILL's knob with nine dots held)
-            setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, p_.ps.shift ? Rotate : OnFill); setBind(b, 4, Rate); break;
+        case SRC_PHRASE:   // (four knobs of its own and FILL: ROTATE is FILL's knob with the knob key held)
+            setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, p_.ps.knobKey ? Rotate : OnFill); setBind(b, 4, Rate); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
         default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Rate); break;
     }
