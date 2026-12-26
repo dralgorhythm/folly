@@ -178,7 +178,7 @@ std::string facts() {
             {"lanes", cap::kLanes}, {"steps", cap::kMaxSteps}, {"grounds", cap::kGrounds}, {"ground bars", cap::kGroundBars}, {"voices", cap::kVoices},
             {"sampler voices", cap::kSamplerVoices}, {"locks per step", cap::kLocksPerStep}, {"chord slots", cap::kChordSlots}, {"undos", cap::kUndoGestures}, {"finds", app::kFinds},
             {"lane effects", cap::kLaneFx}, {"running effects", cap::kLaneFxRunning}, {"song slots", kCardSlots}, {"starters", cap::kStarters}, {"hand", cap::kHandSlots}, {"own cards", cap::kMintedCards}, {"card moves", cap::kMintFx},
-            {"worlds at once", cap::kWorldSlots}, {"shared effects", cap::kSendSlots}, {"samples", kMaxSamples},
+            {"worlds at once", cap::kWorldSlots}, {"shared effects", cap::kSendSlots}, {"samples", kMaxSamples}, {"sample folders", kMaxSampleCats},
         };
         for (const auto& r : kRows) s.row() << q(r.name) << ": " << r.v;
     }

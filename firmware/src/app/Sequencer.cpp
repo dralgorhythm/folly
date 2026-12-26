@@ -720,7 +720,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     uint32_t follow = 0;
     int lean = 0, accent = 0;
     for (int li = 0; li < kLanes; ++li) {
-        follow |= (uint32_t)(gr.lanes[li].source == SRC_FOLLOW) << li;   // model:
+        follow |= (uint32_t)(heardFrom(gr.lanes[li]) == SRC_FOLLOW) << li;   // model:
         lean |= gr.lanes[li].lean;   // model:
         accent |= gr.lanes[li].accent;   // model:
     }

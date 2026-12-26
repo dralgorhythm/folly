@@ -853,7 +853,9 @@ Folly writes in these places and nowhere else:
 
 Everything that came with Folly is in `FOLLY`, and an update replaces that folder. Keep nothing of your own in it.
 
-Your own samples go in folders inside `Sample`, and your own phrases, as short MIDI files, in `PHRASES`. Folly reads them when it starts and each time you load a song, in that song's key. A tune in the song's key keeps a sharp or flat outside it, and a tune from another key is fitted to the song's.
+Your own samples are WAV files in folders inside `Sample`. Folly lists them when it starts, and when you put the card back with nothing playing. A folder inside a folder is read too, and shows under its own name. Folders of the same name show as one, and files in no folder are under `NO FOLDER`. SOUNDS has room for {{n:samples}} samples in {{n:sample folders}} folders, Folly's own among them. Past that the last folders share one called `MORE`, and Folly says at the start what it left out.
+
+Your own phrases go in `PHRASES`, as short MIDI files. Folly reads them when it starts and each time you load a song, in that song's key. A tune in the song's key keeps a sharp or flat outside it, and a tune from another key is fitted to the song's.
 
 A MIDI file of chords brings its chords too. Pick it on {{key:STEPS}}, and the screen lists them. Press {{key:OK}} and they become this Ground's chords.
 

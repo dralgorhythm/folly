@@ -249,6 +249,24 @@ def check_levels(data, src, errs):
                 errs.append("%s: peaks at %+.1f dBFS" % (tag, peak))
 
 
+def check_octaves(data, src, errs):
+    """A Starter's lane that says its own notes (`pitch` free, own or tochord) keeps its root as written, so the kit's sound there can't be one whose TUNE is whole
+    octaves away: Second Hand's bass played two octaves low, at 27 Hz."""
+    kits = {k["name"]: k for k in data["kits"]}
+    for c in src.starters.values():
+        k = kits.get(c["brief"].get("card_kit"))
+        for lanes in [dict(enumerate(c["brief"]["lanes"], 1))] + [{int(n): x for n, x in p["lanes"].items()} for p in c["brief"].get("parts", ())] if k else ():
+            for n, ln in lanes.items():
+                snd = k["sounds"][n - 1]
+                if not ln or ln.get("pitch") not in ("free", "own", "tochord") or "sample" in snd or snd["role"] not in ("bass", "chord", "lead", "pad"):
+                    continue
+                p = spec_of(dict(snd, preset_spec=src.presets[snd["preset"]]) if "preset" in snd else snd)
+                eng = src.engines[p["sound"].split("/")[0].upper()]
+                off = presets.tuned_by(p, eng)
+                if off:
+                    errs.append("Starter %s lane %d: its own notes play %+d semitones off on %s: write it in the key (`pitch` key), or give the sound a TUNE of 600" % (c["key"], n, off, k["name"]))
+
+
 def check_starters(data, src, errs, keys=()):
     """A Starter that plays one of these kits (its brief's card_kit) is as loud on it as on the factory kit it plays without the card.
     Gives back how alike each one's bars are: {key: 0..1} (tests/app/card_kit.cpp, `alike`), of `keys` or of all."""
@@ -372,6 +390,7 @@ def write(data, src, folder, errs):
 def check(data, src):
     errs = check_data(data, src)
     if not errs:
+        check_octaves(data, src, errs)
         check_levels(data, src, errs)
         stiff = {k: x for k, x in check_starters(data, src, errs).items() if x > ALIKE}
         if stiff:
@@ -455,6 +474,12 @@ def self_test(data, src):
                 check_heard(d, src, errs, presets=False)
         print("%s: %s" % ("reported" if errs else "FAILED: not reported", name))
         bad += not errs
+    low = copy.deepcopy(data)
+    next(k for k in low["kits"] if k["name"] == "SPINNING HORN")["sounds"][5]["set"].pop("TUNE")
+    errs = []
+    check_octaves(low, src, errs)
+    print("%s: a bass that says its own notes on a sound tuned two octaves away" % ("reported" if errs else "FAILED: not reported"))
+    bad += not errs
     d = copy.deepcopy(data)
     for s in d["kits"][[k["name"] for k in d["kits"]].index("BACK FENCE")]["sounds"]:
         s.get("colour", {}).pop("DRIFT", None)

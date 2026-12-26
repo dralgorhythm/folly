@@ -31,7 +31,7 @@ USB-C on the Drumboy is **power only** (no data lines reach the MCU; schematic, 
 ### Install a test build
 
 1. Build: `export ARM_GNU_ROOT=/path/to/arm-gnu-toolchain` (Linux apt: `/usr`), then
-   `cmake -S firmware -B firmware/build && cmake --build firmware/build -j`. Note the `--print-memory-usage` lines.
+   `cmake -S firmware -B firmware/build && cmake --build firmware/build -j4`. Note the `--print-memory-usage` lines.
 2. Pack: `python3 tools/make_sd_firmware.py firmware/build/dboy_cathode.bin Drumboy_Pro_Fw_TEST.bin` (name must start
    `Drumboy_Pro_Fw`, end `.bin`, ≤ 31 characters).
 3. Copy it to the card's **root**, eject, insert, power on. The stock bootloader verifies, flashes (~20 s) and moves the file to

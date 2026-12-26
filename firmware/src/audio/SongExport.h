@@ -34,6 +34,7 @@ class SongExport {
         : pj_(pj), tp_(tp), inst_(inst), lib_(lib), scratch_(scratch), files_(files) {}
 
     bool start(int kind, int song);
+    int kind() const { return kind_; }           // app::EXPORT_SONG, ...
     app::Toast why() const { return why_; }      // why it did not start, when that is not the card's doing (None: it is)
     void setMissing(int samples) { missing_ = samples; }   // samples the project uses that could not be loaded: it renders without them, and says so at the end
     bool step(app::ExportStatus& s, int blocks = 120);   // some more of it. False: it is over, and s.result says how

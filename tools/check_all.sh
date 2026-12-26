@@ -65,7 +65,9 @@ measure_places() {
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
 measure_sounds() { measure_presets; measure_places; python3 tools/kept.py clean; }
-self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py tools/step_doors_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
+self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py tools/step_doors_lint.py; do
+    if [ "$part" = gate ] && ! printf '%s\n' "${CHANGED:-}" | grep -qxF "$t"; then continue; fi   # (the gate: a tool this change edits, or main goes red after the merge, #2020)
+    runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
@@ -73,6 +75,7 @@ if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engi
     runf "error:|multiple definition|undefined reference|FAILED|\*\*\*" cmake --build tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" --target $(python3 tools/test_part.py tests/build sounds programs)
     measure_sounds
 fi
+if [ "$part" = gate ]; then step "the own tests of the checkers this changes"; self_tests; fi
 if [ "$part" = rest ]; then
     step "every sound (content/engines, content/kits, content/packs: each one's level and place)"; measure_sounds
     step "the checkers' own tests"; self_tests
@@ -112,6 +115,7 @@ runf "FAILED|differs" python3 tools/gen_prism_tables.py --check
 
 step "the manual (web/manual and the firmware's own tables make both pages; every key, knob and page they name exists)"
 runf "FAILED|manual:" python3 web/tools/make_manual_page.py --check
+node -e 'process.exit(parseInt(process.versions.node) < 22 ? 1 : 0)' 2>/dev/null || { echo "FAILED: the site's pages need Node 22 or later, and this is $(node --version 2>/dev/null || echo "a machine without it") (nodejs.org)"; fail=1; }
 runf "FAILED|start page:" node web/tools/make_start_page.mjs --check   # the site's start page, from web/guide and the same facts
 runf "FAILED|install page:" python3 tools/make_install_page.py --check   # the install page, from docs/INSTALL.txt
 
@@ -124,6 +128,11 @@ runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes 
 runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each passing translation in its folder, no CATHODE file left (N-C5)
 rm -rf "$tmp"
 runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is the translator's alone: no firmware, web or other target links it
+
+step "tools run as the pages write them, tools/NAME.py (one with a #! line is executable)"
+for f in $(git ls-files tools web/tools tests | grep -E '\.(py|sh)$'); do
+    IFS= read -r -n 2 head < "$f"; [ "$head" != '#!' ] || [ -x "$f" ] || { echo "FAILED: chmod +x $f"; fail=1; }
+done
 
 step "what comments point at (tools/doc_refs.py: a design rule has its row in docs/DESIGN.md, a named doc exists, nothing needs a file outside the repo)"
 runf "doc_refs:|FAILED" python3 tools/doc_refs.py

@@ -3,17 +3,69 @@
 #include <math.h>
 #include <string.h>
 
+#include <utility>
+
 #include "app/Roles.h"
 
 namespace app {
 
+static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
+
 int SampleLib::addCategory(const char* name) {
+    constexpr int kLen = sizeof(cats[0]) - 1, kHead = 6;
+    const auto taken = [&](const char* n) { for (int i = 0; i < catCount; ++i) if (!strcmp(cats[i], n)) return true; return false; };
     if (catCount == 0) { strcpy(cats[0], "ALL"); catCount = 1; }
-    for (int i = 1; i < catCount; ++i) if (strcmp(cats[i], name) == 0) return i;
-    if (strcmp(name, "REC") != 0 && catCount >= kMaxSampleCats - 1) return kMaxSampleCats - 2;   // the last place is kept for the takes
-    strncpy(cats[catCount], name, sizeof(cats[0]) - 1);
-    cats[catCount][sizeof(cats[0]) - 1] = 0;
+    char cut[kLen + 1] = "";
+    uint32_t whole = 2166136261u;   // FNV-1a
+    int n = 0;
+    for (; name[n]; ++n) {
+        const char c = upc(name[n]);
+        whole = (whole ^ (uint8_t)c) * 16777619u;
+        if (n < kLen) cut[n] = c;
+    }
+    for (int i = 1; i < catCount; ++i) if (whole_[i] == whole) return i;
+    if (strcmp(cut, "REC") != 0 && catCount >= kMaxSampleCats - 1) {   // the last place is kept for the takes
+        int more = kMaxSampleCats - 2;
+        if (!strcmp(cats[more], "REC")) --more;
+        if (!inMore_++) { strcpy(cats[more], "MORE"); inMore_ = 2; }   // (the folder that had the place shares it)
+        return more;
+    }
+    if (n > kLen && taken(cut)) {   // DRUM M~909
+        const char* end = name + n - (kLen - kHead - 1);
+        while (*end == ' ') ++end;
+        char* p = cut + kHead;
+        for (*p++ = '~'; *end; ++end) *p++ = upc(*end);
+        *p = 0;
+    }
+    for (int k = 2; k < 100 && taken(cut); ++k) {   // DRUM MAC~2
+        char* p = cut;
+        while (p - cut < kLen - 3 && name[p - cut]) { *p = upc(name[p - cut]); ++p; }
+        *p++ = '~';
+        if (k > 9) *p++ = (char)('0' + k / 10);
+        *p++ = (char)('0' + k % 10);
+        *p = 0;
+    }
+    whole_[catCount] = whole;
+    strcpy(cats[catCount], cut);
     return catCount++;
+}
+
+void SampleLib::sortCategories(int from) {
+    uint8_t now[kMaxSampleCats];   // where each has gone
+    for (int i = 0; i < kMaxSampleCats; ++i) now[i] = (uint8_t)i;
+    int end = catCount;
+    for (int i = from; inMore_ && i < end; ++i) if (!strcmp(cats[i], "MORE")) end = i;
+    if (from < 1) from = 1;
+    for (int i = from; i < end; ++i) {
+        int least = i;
+        for (int k = i + 1; k < end; ++k) if (strcmp(cats[k], cats[least]) < 0) least = k;
+        if (least == i) continue;
+        std::swap(cats[i], cats[least]);
+        std::swap(whole_[i], whole_[least]);
+        for (int k = 0; k < kMaxSampleCats; ++k) now[k] = now[k] == i ? (uint8_t)least : now[k] == least ? (uint8_t)i : now[k];
+    }
+    for (int i = 0; i < count; ++i) items[i].cat = now[items[i].cat];
+    foundOf_ = -1;
 }
 
 static const SampleLib* gLib = nullptr;
@@ -31,12 +83,57 @@ void SampleLib::keyOf(int i, char* out, int size) const {
     out[size - 1] = 0;
 }
 
+void SampleLib::keyWithin(int i, char* out, int size) const {
+    keyOf(i, out, size);
+    if (i < 0 || i >= count || !items[i].path) return;
+    const size_t n = strlen(items[i].path), room = (size_t)size - 1;
+    if (n <= room) return;
+    out[0] = '*';
+    strcpy(out + 1, items[i].path + n - (room - 1));
+}
+
 int SampleLib::find(const char* key) const {
     if (!key || !*key) return -1;
+    if (key[0] == '*') {   // the end of a long path (keyWithin)
+        const size_t k = strlen(++key);
+        for (int i = 0; i < count; ++i) {
+            const char* p = items[i].path;
+            const size_t n = p ? strlen(p) : 0;
+            if (n > k && strcmp(p + n - k, key) == 0) return i;
+        }
+        return -1;
+    }
     if (key[0] == '@') {   // a built-in sample, by name
         for (int i = 0; i < count; ++i) if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
         return -1;
     }
+    if (const int i = whole(key); i >= 0) return i;
+    // Other capitals: FAT does not tell Rec/ from REC/, so a take kept as REC/ is the file a later index finds as Rec/
+    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
+    for (int i = 0; i < count; ++i) {
+        const char* a = items[i].path;
+        if (!a) continue;
+        const char* b = key;
+        while (*a && lower(*a) == lower(*b)) { ++a; ++b; }
+        if (!*a && !*b) return i;
+    }
+    return -1;
+}
+
+void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
+    constexpr int kHead = 8, kTail = 8;   // (together what a knob's cell shows)
+    const int n = (int)strlen(file) - 4;
+    if (n < kSampleNameLen) { memcpy(out, file, (size_t)n); out[n] = 0; return; }
+    memcpy(out, file, kHead);
+    out[kHead] = '~';
+    const char* end = file + n - kTail;
+    int k = kTail;
+    while (*end == ' ' && k > 1) { ++end; --k; }
+    memcpy(out + kHead + 1, end, (size_t)k);
+    out[kHead + 1 + k] = 0;
+}
+
+int SampleLib::whole(const char* key) const {
     // the card's samples are one run sorted by path (Card::indexSamples): a binary search over it
     int lo = 0;
     while (lo < count && !items[lo].path) ++lo;
@@ -49,16 +146,7 @@ int SampleLib::find(const char* key) const {
         if (c < 0) lo = mid + 1;
         else hi = mid - 1;
     }
-    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // the takes kept since the start
-    // Other capitals: FAT does not tell Rec/ from REC/, so a take kept as REC/ is the file a later index finds as Rec/
-    const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
-    for (int i = 0; i < count; ++i) {
-        const char* a = items[i].path;
-        if (!a) continue;
-        const char* b = key;
-        while (*a && lower(*a) == lower(*b)) { ++a; ++b; }
-        if (!*a && !*b) return i;
-    }
+    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // kept or put on the card since the start
     return -1;
 }
 
@@ -224,7 +312,6 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
 
 // ---- tags (C11)
 
-static char upc(char c) { return c >= 'a' && c <= 'z' ? (char)(c - 32) : c; }
 
 static bool sameWord(const char* a, size_t na, const char* b) {   // a[0..na) is b, capitals not counted
     size_t i = 0;
