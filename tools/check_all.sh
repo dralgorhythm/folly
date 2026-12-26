@@ -126,6 +126,11 @@ runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each pas
 rm -rf "$tmp"
 runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is the translator's alone: no firmware, web or other target links it
 
+step "tools run as the pages write them, tools/NAME.py (one with a #! line is executable)"
+for f in $(git ls-files tools web/tools tests | grep -E '\.(py|sh)$'); do
+    IFS= read -r -n 2 head < "$f"; [ "$head" != '#!' ] || [ -x "$f" ] || { echo "FAILED: chmod +x $f"; fail=1; }
+done
+
 step "what comments point at (tools/doc_refs.py: a design rule has its row in docs/DESIGN.md, a named doc exists, nothing needs a file outside the repo)"
 runf "doc_refs:|FAILED" python3 tools/doc_refs.py
 

@@ -76,5 +76,5 @@ everywhere; nothing in the audio interrupt allocates; and an id, once given, is 
   python3 web/tools/make_data.py        # the presets and wavetables it plays
   python3 web/serve.py                  # then open http://localhost:8765/online.html
   ```
-- **On your computer, without a browser.** `tests/build/render_screens` draws screens, `tests/build/film` films a page as it plays, and `tests/build/play_run` plays a script of presses.
+- **On your computer, without a browser.** `tests/build/render_screens` draws screens, `tests/build/film` films a page as it plays, and `tests/build/play/play_run` plays a script of presses.
 - **On a Drumboy.** `docs/BOARD_TESTING.md`, Tier 0: a build goes on by SD card, and the way back to the original firmware is the same.
