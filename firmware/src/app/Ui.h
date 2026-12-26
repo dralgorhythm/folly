@@ -662,6 +662,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int8_t morphWant_ = -1;     // the pedal's last word, not acted on yet (-1: none)
     void morphTo(int cc);
     void stepWritten(const StepCore& st);   // a hand put a step on or off: says so when the lane plays something else and it will not be heard
+    void asked();
+    bool songFirst() const { return songs_.coming() && !waiting().songBars; }   // another song has the next bar line
     void noteKey(int key);
     void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
     void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }

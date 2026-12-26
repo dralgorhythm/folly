@@ -38,7 +38,7 @@
     X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
     X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
     X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
-    X(RecOnNotes, "REC WRITES ON NOTES AND HOME: " GLYPH_STEP " GOES THERE")
+    X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_STEP " GOES THERE")
 
 // What waits for the bar line or the end of a Ground is no toast: the footer's NEXT shows it (gfx/Screen.cpp drawNext). A press that only queues something
 // calls Panel::queued(), which takes an older message off.
@@ -401,6 +401,7 @@
     X(CardErrorNum, "CARD ERROR #") \
     X(CardWriteFailed, "CARD WRITE FAILED: NOT SAVED") \
     X(NoCard, "NO CARD IN THE SLOT") \
+    X(SongFirst, "THE NEXT SONG COMES IN FIRST") \
     X(SongStays, "NO CARD: THIS SONG PLAYS ON") \
     X(CardFormat, "FORMAT THE CARD ON A COMPUTER: FAT32, MBR") \
     X(CardNoAnswer, "CARD DOES NOT ANSWER: TAKE IT OUT, PUT IT BACK") \

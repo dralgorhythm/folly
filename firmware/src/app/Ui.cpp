@@ -885,6 +885,12 @@ bool Ui::sayEmpty(int at) {
     return false;
 }
 
+// A press that queued something. NEXT has it, unless a song comes in before it: that takes it along, so the press is answered in words.
+void Ui::asked() {
+    queued();
+    if (songFirst()) say(Toast::SongFirst);
+}
+
 void Ui::selectPattern(int p) {
     p = clampi(p, 0, kGrounds - 1);
     ps.closeLock();
@@ -893,7 +899,7 @@ void Ui::selectPattern(int p) {
         tp_.sinceNext = 0;
         undo_.posts();
         if (tp_.nextPat < 0) say(Toast::StayingOn, tp_.pat + 1);
-        else queued();
+        else asked();
 
     } else {
         if (p == tp_.pat) say(Toast::StayingOn, p + 1);   // (the first, and the last)
@@ -1283,7 +1289,8 @@ void Ui::handKey(int slot) {
     cardWait_[(int)d->slot] = barWait(grid == core::LandGrid::Bar ? id : 0, lift);
     dirty();
     if (grid == core::LandGrid::Step) say(lift ? Toast::NameLiftsNow : Toast::NameNow, d->name);
-    else if (lift) queued();
+    else if (lift) asked();
+    else if (songFirst()) asked();
     else say(Toast::NameAtBar, d->name);   // (which card: NEXT has only its slot's colour)
 }
 
@@ -1354,7 +1361,7 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     chordWait_ = barWait(now ? 0 : (uint16_t)(degree + 1));
     dirty();
     if (now) say(rec ? Toast::NameWrittenNow : Toast::NameNow, name.c_str());
-    else queued();
+    else asked();
 }
 
 // HARMONY, stopped: a chord that is written is heard. Every lane that plays chords and is not muted sounds its BASE in it, and the first whose
@@ -1555,7 +1562,7 @@ void Ui::muteLane(int l, bool now) {
     const bool will = muted != pending;   // what the lane is once what waits has landed
     if (!pending) say(muted ? Toast::LaneStaysMuted : Toast::LaneStaysOn, l + 1);
     else if (grid == core::LandGrid::Step) say(will ? Toast::LaneMuted : Toast::LaneOn, l + 1);
-    else queued();
+    else asked();
 
 }
 
@@ -1586,7 +1593,7 @@ void Ui::onlyLane(int l, bool now) {
         return;
     }
     const bool bar = tp_.playing && !now;
-    if (bar) queued();
+    if (bar) asked();
     else if (back) say(Toast::OthersBack);
     else say(Toast::Alone, l + 1);
     dirty();

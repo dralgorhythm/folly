@@ -14,6 +14,7 @@ void ok(bool good, const std::string& what) {
     if (!good) { ++fails; printf("FAIL %s\n", what.c_str()); }
 }
 
+bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
 using Marks = std::vector<gfx::TextFit::Mark>;
 constexpr int kRowTop = 440, kRowFoot = 484, kNextX = 730, kSeatEnd = 412;   // count-ok: the footer's row; NEXT's left; the lanes' first mark (gfx/Screen.cpp)
 
@@ -26,7 +27,7 @@ const gfx::Canvas& drawn(Rig& r) {
     return *cv;
 }
 
-// NEXT as an eye reads it: each token, and the time it stands over (0: the beats, so the bar line). "+n" stands over none.
+// NEXT as an eye reads it: each token, and the time it stands over (0: the beats, so the bar line). "+n" stands with the bar line's.
 std::map<std::string, int> next(Rig& r) {
     Marks tokens;
     std::map<int, int> times;   // where a time begins, and how many bars
@@ -41,7 +42,7 @@ std::map<std::string, int> next(Rig& r) {
     for (const auto& t : tokens) {
         int bars = -1;
         for (const auto& [x, b] : times) if (x <= (t.at.x0 + t.at.x1) / 2) bars = b;
-        all[t.text] = t.text[0] == '+' ? -1 : bars;
+        all[t.text] = bars;
     }
     return all;
 }
@@ -107,7 +108,25 @@ void nextIsTrue() {
         r.ground(); r.muteKeys({1}); r.chord();
         r.sv.now += 1500; r.ui->tick();
         const auto n = next(r);
-        ok(n.count("IV") && !n.at("IV") && !n.count("G2") && (n.count("+1") || n.count("+2")), "in the narrow seat: " + said(n));
+        ok(n.count("IV") && !n.at("IV") && n.count("G2") && n.at("G2") == 3, "in the narrow seat the mute goes, which has its ring on the lanes: " + said(n));
+    }
+    {   // with the row free, a chord, a Ground and more mutes than fit
+        Stage r;
+        r.play(1); r.to(5);
+        r.ground(); r.chord(); r.muteKeys({1, 2, 3, 4, 5, 6, 7});
+        r.sv.now += 1500; r.ui->tick();
+        const auto n = next(r);
+        ok(n.count("IV") && n.count("G2") && n.at("G2") == 4 && n.rbegin()->first != "" && n.begin()->first[0] == '+' && !n.begin()->second, "mutes are counted, over the beats, and the Ground stays: " + said(n));
+    }
+    {   // a card on the table, two mutes and a Ground (the narrow seat again)
+        Stage r;
+        r.pj->hand[0] = cardId("D01");
+        r.play(1); r.to(5);
+        r.card(); r.to(17);
+        r.ground(); r.muteKeys({1, 6});
+        r.sv.now += 1500; r.ui->tick();
+        const auto n = next(r);
+        ok(n.count("G2") && n.at("G2") == 3, "the Ground is the last to go: " + said(n));
     }
     for (const bool table : {false, true}) {   // a song: it lands on the bar line, and the Ground, the mute and the chord asked for before it never do
         const std::string in = table ? " (a card on the table)" : "";
@@ -119,6 +138,8 @@ void nextIsTrue() {
         r.load();
         const auto n = next(r);
         ok(n.size() == 1 && !n.begin()->second && (n.count("BARE") || n.count("SONG")), "a song that waits is shown alone, over the beats" + in + ": " + said(n));
+        r.ground();
+        ok(r.ui->toast() && has(r.ui->toast(), "NEXT SONG"), "a Ground asked for now is answered in words" + in);
         const auto m1 = r.song.sounds[1].mute;
         ok(r.lands([&] { return r.named("BARE"); }) == 0, "and lands on the bar line" + in);
         r.to(r.tp.gstep + 5 * cap::kStepsPerBar);
@@ -172,7 +193,6 @@ std::string seat(Rig& r) {
     for (const auto& m : gfx::TextFit::marks(drawn(r), 448, 460)) if (!m.text.empty() && m.at.x0 > 116 && m.at.x0 < kSeatEnd) s += m.text + "|";   // count-ok: the pill's words
     return s;
 }
-bool has(const std::string& s, const char* t) { return s.find(t) != std::string::npos; }
 
 uint32_t written(const Rig& r) { return app::markBytes(0x811c9dc5u, (const uint8_t*)&r.pj->grounds[r.tp.pat], sizeof(Ground)); }
 

@@ -213,65 +213,92 @@ static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
 static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int room) {
     const WaitingView& w = f.wait;
     if (!w.any()) return;
-    struct Token { Str<20> t; uint32_t c; bool off; uint8_t bars; };   // `bars`: how long it waits, 0: to the bar line
-    constexpr int kMax = 3 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, then the rest)
+    // `bars`: how long it waits, 0: to the bar line. `leaves`: how soon it goes when there is no room: a mute has its ring on the lanes, a card its place on
+    // the table, a chord and the Ground nothing but this. `bare`: the count of what has gone
+    enum Leaves : uint8_t { Never, Last, Late, Soon, First };
+    struct Token { Str<20> t; uint32_t c; uint8_t bars; Leaves leaves; bool off, bare, on; };
+    constexpr int kMax = 4 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, the count, then the rest)
     constexpr int kBeats = cap::kStepsPerBar / cap::kStepsPerBeat, kBeatsW = kBeats * 14 - 3, kBeatsLeast = kBeats * 5 - 1;
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     Token tk[kMax];
     int n = 0;
-    const auto add = [&](uint32_t c, bool off, uint8_t bars = 0) -> Str<20>& { tk[n].c = c; tk[n].off = off; tk[n].bars = bars; return tk[n++].t; };
+    const auto add = [&](uint32_t c, bool off, Leaves leaves, uint8_t bars = 0) -> Str<20>& {
+        Token& t = tk[n++];
+        t.c = c; t.bars = bars; t.leaves = leaves; t.off = off; t.bare = false; t.on = true;
+        return t.t;
+    };
     if (w.song) {
-        Str<20>& t = add(kAmber, false, w.songBars);
+        Str<20>& t = add(kAmber, false, Never, w.songBars);
         if (w.round) t.add("ROUND ").num(w.round);
         else t.add(w.name && *w.name ? w.name : "SONG");
     }
-    const auto ground = [&] { add(kAmber, false, w.groundBars).ch('G').num(w.ground + 1); };
+    const auto ground = [&] { add(kAmber, false, Last, w.groundBars).ch('G').num(w.ground + 1); };
     if (w.ground >= 0 && !w.groundBars) ground();
-    if (w.chord >= 0) add(kAmber, false).add(kNumerals[w.chord]);
-    for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l)).num(l + 1);
+    if (w.chord >= 0) add(kAmber, false, Late).add(kNumerals[w.chord]);
+    for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l), First).num(l + 1);
     for (int s = 0; s < kTableSlots; ++s) {
-        if (w.card[s]) add(slotColour((CardSlot)s), false);   // (no word: a small card)
-        if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true);
+        if (w.card[s]) add(slotColour((CardSlot)s), false, Soon);   // (no word: a small card)
+        if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true, Soon);
     }
-    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false).ch((char)('A' + s));
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false, Soon).ch((char)('A' + s));
+    const int count = n;   // it stands at the end of the bar line's, whose it counts
+    add(kAmber, false, Never);
+    tk[count].bare = true;
+    tk[count].on = false;
     if (w.ground >= 0 && w.groundBars) ground();
-    const auto wide = [&](int i) { if (!tk[i].t.n) return 12; const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + 8; return m < 18 ? 18 : m; };
-    const auto barsText = [](int bars) { Str<12> t; t.num(bars).add(" BARS"); return t; };
-    // the tokens from `i` that come at one time: where the next ones start, how wide their row is, and how wide with their time under it
-    struct Group { int end, tokens, w; };
-    const auto group = [&](int i, int upTo) {
-        Group g{i, -kGap, 0};
-        while (g.end < upTo && tk[g.end].bars == tk[i].bars) g.tokens += wide(g.end++) + kGap;
-        const int alone = i == 0 && g.end == n ? kBeatsW : kBeatsLeast;   // (beats that others stand beside are no wider than what they are for)
-        const int under = tk[i].bars ? Canvas::measure(F::kMono400_16, barsText(tk[i].bars).c_str()) : alone;
-        g.w = g.tokens > under ? g.tokens : under;
-        return g;
+    bool brief = false;   // the bars as a number alone
+    const auto wide = [&](int i) {
+        if (!tk[i].t.n) return 12;
+        const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + (tk[i].bare ? 0 : 8);
+        return m < 18 && !tk[i].bare ? 18 : m;
     };
-    const auto row = [&](int upTo) { int all = 0; for (int i = 0; i < upTo;) { const Group g = group(i, upTo); all += g.w + (i ? kApart : 0); i = g.end; } return all; };
-    const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX;
-    if (w.song && row(n) > in) { tk[0].t.clear(); tk[0].t.add("SONG"); }   // (its name, or the Round's number, only where there is room for it)
-    const bool named = word + row(n) <= in;
-    Str<8> more;
-    const auto count = [&](int left) { more.clear(); if (left) more.ch('+').num(left); return left ? kGap + Canvas::measure(F::kDisplay600_16, more.c_str()) : 0; };
-    int shown = n;
-    while (shown > 1 && row(shown) + count(n - shown) > in) --shown;
-    if (row(shown) + count(n - shown) > in) { more.clear(); more.ch('+'); }   // (the song and no room for a number)
-    const int counted = more.n ? kGap + Canvas::measure(F::kDisplay600_16, more.c_str()) : 0;
-    int body = (named ? word : 0) + row(shown) + counted;
-    if (body > in) body = in;   // (that mark, in the corner over the song's time)
-    const int moreX = x + kPadX + body - counted + kGap;
+    const auto barsText = [&](int bars) { Str<12> t; t.num(bars); if (!brief) t.add(" BARS"); return t; };
+    // the tokens from `i` that come at one time: where the next ones start, and how wide they are with their time under them
+    struct Group { int end, w; };
+    const auto group = [&](int i) {
+        const int from = i, bars = tk[i].bars;
+        int tokens = -kGap;
+        for (; i < n && (!tk[i].on || tk[i].bars == bars); ++i) if (tk[i].on) tokens += wide(i) + kGap;
+        bool others = false;
+        for (int k = 0; k < n; ++k) others = others || (tk[k].on && (k < from || k >= i));
+        const int under = bars ? Canvas::measure(F::kMono400_16, barsText(bars).c_str()) : others ? kBeatsLeast : kBeatsW;   // (beats that others stand beside are no wider than what they are for)
+        return Group{i, tokens > under ? tokens : under};
+    };
+    const auto next = [&](int i) { while (i < n && !tk[i].on) ++i; return i; };
+    const auto row = [&] { int all = -kApart; for (int i = next(0); i < n;) { const Group g = group(i); all += g.w + kApart; i = next(g.end); } return all; };
+    const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX + 4;   // (a last letter may stand a little into the round end)
+    if (w.song && row() > in) { tk[0].t.clear(); tk[0].t.add("SONG"); }   // (its name, or the Round's number, only where there is room for it)
+    for (int gone = 0; row() > in;) {
+        int worst = -1;
+        for (int i = 0; i < n; ++i) if (tk[i].on && !tk[i].bare && (worst < 0 || tk[i].leaves >= tk[worst].leaves)) worst = i;
+        if (tk[worst].leaves < Soon) {   // what is left has no other sign: the count goes, then the word BARS, before any of it
+            if (tk[count].on) { tk[count].on = false; continue; }
+            if (!brief) { brief = true; continue; }
+        }
+        if (tk[worst].leaves == Never) break;
+        tk[worst].on = false;
+        tk[count].on = !brief;
+        tk[count].t.clear();
+        tk[count].t.ch('+').num(++gone);
+    }
+    const bool named = word + row() <= in;
+    int body = (named ? word : 0) + row();
     if (body < kSideW - 2 * kPadX) body = kSideW - 2 * kPadX;
-    capsule(cv, x, kSideY, body + 2 * kPadX, kSideH, 0, kSideH / 2);
+    capsule(cv, x, kSideY, body + 2 * kPadX < room ? body + 2 * kPadX : room, kSideH, 0, kSideH / 2);
     int gx = x + kPadX;
     if (named) { cv.text(F::kDisplay600_16, gx, kSideY + 2, "NEXT", kAmber, Align::Left, kLs02); gx += word; }
-    for (int i = 0; i < shown;) {
-        const Group g = group(i, shown);
+    for (int i = next(0); i < n; i = next(i)) {
+        const Group g = group(i);
         const int bars = tk[i].bars;
         for (int tx = gx; i < g.end; ++i) {
+            if (!tk[i].on) continue;
             const int wd = wide(i);
-            if (tk[i].off) cv.stroke(tx, kSideY + 3, wd, kTokenH, 2, tk[i].c, false, 255, 4);
-            else cv.fill(tx, kSideY + 3, wd, kTokenH, tk[i].c, 255, 4);
-            cv.text(F::kDisplay600_16, tx + wd / 2, kSideY + 2, tk[i].t.c_str(), tk[i].off ? tk[i].c : kDark, Align::Center);
+            if (tk[i].bare) cv.text(F::kDisplay600_16, tx, kSideY + 2, tk[i].t.c_str(), tk[i].c);
+            else {
+                if (tk[i].off) cv.stroke(tx, kSideY + 3, wd, kTokenH, 2, tk[i].c, false, 255, 4);
+                else cv.fill(tx, kSideY + 3, wd, kTokenH, tk[i].c, 255, 4);
+                cv.text(F::kDisplay600_16, tx + wd / 2, kSideY + 2, tk[i].t.c_str(), tk[i].off ? tk[i].c : kDark, Align::Center);
+            }
             tx += wd + kGap;
         }
         if (bars) cv.text(F::kMono400_16, gx, kSideY + kSideH - 20, barsText(bars).c_str(), kAmber);
@@ -281,7 +308,6 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
         }
         gx += g.w + kApart;
     }
-    if (more.n) cv.text(F::kDisplay600_16, moreX, kSideY + 2, more.c_str(), kAmber);
 }
 
 // A song or a Round waits for its bar line: the fuse, along the top of every page, as long as what is left of the bar.
@@ -361,7 +387,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const Place pl = ui.place();
     // The seat's words, in the order they stand. The seat is one width: rank 0 is always there, and the others come in by rank while there is room
     struct Part { const char* t; uint8_t rank; bool own, dot, glue; int8_t with; int w; };   // `own`: in its owner's colour; `dot`: a dot before it; `glue`: none after it; `with`: only beside this one
-    enum Rank : uint8_t { Always, First, Count, Whose, Word, Face, SoundName, Ranks };
+    enum Rank : uint8_t { Always, First, Whose, Count, Face, Word, SoundName, Ranks };
     constexpr int kSeatWords = 10;
     Part parts[kSeatWords];
     int n = 0;
@@ -388,11 +414,12 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const ViewRow& row = viewOf(kp);
         const bool whole = ui.wholeMix();
         const bool lanes = kp == Place::Source || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
+        Rank who = Whose;
         if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
-        else { name.add("SONG"); nameC = kCapInk; }
-        add(name.c_str(), Whose, true);
+        else { name.add("SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
+        add(name.c_str(), who, true);
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
             Text sn;
@@ -414,9 +441,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         job(kModeViews[(int)ui.mode()].name);
     }
     if (!what && f.tp.playing && f.tp.songPlaying) {   // the song is playing, which slot, and of how many: 9/9 is where it ends (design 13.1)
-        count.num(f.tp.playRow + 1);
+        count.add("SONG ").num(f.tp.playRow + 1);
         if (ui.project().rowLen) count.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
-        add("SONG ", Word, false, true, true, n + 1);
         add(count.c_str(), Count);
     }
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
