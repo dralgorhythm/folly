@@ -36,6 +36,9 @@ constexpr size_t kReserveBytes = 32u * 1024u;      // SDRAM left free, for an al
 // the cache could not use; at 3 s the cache gains ~1.5 MB). Loading it for keeps reads the whole file again.
 constexpr size_t kAuditionFrames = 3u * 48000u;
 constexpr size_t kPathPool = 160u * 1024u;
+constexpr size_t kSamplePath = 256;                    // a sample's path inside its place on the card, with the 0: a song file's name for it holds 255 (ProjectFile, SMPL)
+constexpr size_t kFolderPath = 16 + kSamplePath;       // ... with the place
+constexpr int kMaxFolders = 1024;                      // read at a start: a damaged card's folder that holds itself ends
 constexpr size_t kSectorBytes = 512;
 constexpr uint32_t kReadMs = 4;                    // how long one pass of the main loop reads a sample for: a key waits this long at most (and for one buffer more)
 constexpr size_t kClusterMapBytes = 256u * 1024u;  // the card check's map of the clusters, 2 M at a time: 64 GB at the 32 KB a computer formats that size with. A bigger card is walked again for the next 2 M
@@ -390,14 +393,13 @@ bool Card::canRetry() const {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // samples
 
-static void upper(char* s) { for (; *s; ++s) if (*s >= 'a' && *s <= 'z') *s = (char)(*s - 32); }
 // What a computer leaves on a card for itself. A Mac puts a "._NAME.WAV" beside every NAME.WAV it copies: the same ending, no sound in it, and first in every sorted list.
 static bool computers(const FILINFO& fi) { return fi.fname[0] == '.' || (fi.fattrib & (AM_HID | AM_SYS)); }
 static bool isWav(const FILINFO& fi) {
     const char* n = fi.fname;
     const size_t l = strlen(n);
     if (computers(fi) || (fi.fattrib & AM_DIR)) return false;
-    return l > 4 && (strcmp(n + l - 4, ".wav") == 0 || strcmp(n + l - 4, ".WAV") == 0);
+    return l > 4 && !strcasecmp(n + l - 4, ".wav");
 }
 
 static int byPath(const void* a, const void* b) {
@@ -408,9 +410,8 @@ static constexpr const char* kTagsFile = "TAGS.TXT";
 // A folder's TAGS.TXT (SampleLib::applyTags), read a piece at a time: a card's folder of a few hundred files has a few kilobytes of it.
 static void readTags(SampleLib& lib, int first, const char* dirPath) {
     if (first >= lib.count) return;
-    char path[96];
-    strncpy(path, dirPath, sizeof(path) - 1);
-    path[sizeof(path) - 1] = 0;
+    char path[kFolderPath + sizeof("/TAGS.TXT")];
+    strcpy(path, dirPath);
     strncat(path, "/", sizeof(path) - strlen(path) - 1);
     strncat(path, kTagsFile, sizeof(path) - strlen(path) - 1);
     if (f_open(&gFile, path, FA_READ) != FR_OK) return;   // (nothing else is open while the card is indexed)
@@ -438,51 +439,62 @@ static constexpr const char* kShippedSamples = "FOLLY/SAMPLES/";
 int Card::indexSamples(SampleLib& lib) {
     if (!paths_) { paths_ = new char[kPathPool]; pathsCap_ = kPathPool; }   // (with no card too: one put in later takes the takes)
     pathsUsed_ = 0;
-    samplesIgnored_ = 0;
+    samplesIgnored_ = foldersIgnored_ = 0;
     firstCardSample_ = lib.count;   // (with no card too: a load empties the memory of the samples from here on, and the built-in drums have no file to come back from)
     if (!mounted()) return 0;
-    static DIR top, sub;
+    static DIR dir;
     static FILINFO fi;
-    char folder[64];
+    static char at[kFolderPath];
+    int folders = 0;
     for (const char* from : {kShippedSamples, "Sample/"}) {
         shippedPaths_ = pathsUsed_;   // (at the second folder: all that the first one took)
         const int shippedEnd = lib.count;
-        if (f_opendir(&top, from) != FR_OK) continue;
-        while (f_readdir(&top, &fi) == FR_OK && fi.fname[0]) {
-            if (!(fi.fattrib & AM_DIR) || computers(fi)) continue;
-            strncpy(folder, fi.fname, sizeof(folder) - 1);
-            folder[sizeof(folder) - 1] = 0;
+        // The folders still to read wait in the free end of the paths, first come first read: a folder in a folder needs no second open one
+        // (FF_FS_LOCK), and may lie as deep as a path goes. `next` is the end of the next one's name, `last` the start of the last one's.
+        char *next = paths_ + pathsCap_, *last = next;
+        *--last = 0;   // `from` itself
+        while (next > last) {
+            char* folder = next - 1;
+            while (folder > last && folder[-1]) --folder;
+            next = folder;
+            strcpy(at, from);
+            strcat(at, folder);
+            const char* const name = strrchr(at, '/') + 1;   // the folder's own
+            const size_t folderLen = strlen(folder), inFolder = folderLen ? folderLen + 1 : 0;
+            if (++folders > kMaxFolders || f_opendir(&dir, at) != FR_OK) { foldersIgnored_ += folderLen != 0; continue; }
             // a file of ours that is here too is an older release's copy: ours stays, and the copy takes no place from the player's
-            const size_t folderLen = strlen(folder);
             const auto ofFolder = [&](int i) { return !strncmp(lib.items[i].path, folder, folderLen) && lib.items[i].path[folderLen] == '/'; };
             int ours = firstCardSample_, oursEnd;
             while (ours < shippedEnd && !ofFolder(ours)) ++ours;
             for (oursEnd = ours; oursEnd < shippedEnd && ofFolder(oursEnd); ) ++oursEnd;
-            char catName[12];
-            strncpy(catName, folder, sizeof(catName) - 1);
-            catName[sizeof(catName) - 1] = 0;
-            upper(catName);
-            const int cat = lib.addCategory(catName);
-            char dirPath[80];
-            strcpy(dirPath, from);
-            strncat(dirPath, folder, sizeof(dirPath) - strlen(dirPath) - 1);
-            if (f_opendir(&sub, dirPath) != FR_OK) continue;
+            int cat = -1;   // (a folder with no WAV of its own takes no place in the list)
             const int first = lib.count;
             bool tags = false;   // (most of the player's folders have none, and to look for one is to read the whole folder again)
-            while (f_readdir(&sub, &fi) == FR_OK && fi.fname[0]) {
+            while (f_readdir(&dir, &fi) == FR_OK && fi.fname[0]) {
+                const size_t need = inFolder + strlen(fi.fname) + 1;
+                const bool fits = need <= kSamplePath && paths_ + pathsUsed_ + need <= last;
+                const auto put = [&](char* to) {
+                    memcpy(to, folder, folderLen);
+                    if (inFolder) to[folderLen] = '/';
+                    strcpy(to + inFolder, fi.fname);
+                };
+                if (fi.fattrib & AM_DIR) {
+                    if (computers(fi)) continue;
+                    if (!fits) { ++foldersIgnored_; continue; }
+                    put(last -= need);
+                    continue;
+                }
                 tags = tags || !strcasecmp(fi.fname, kTagsFile);
                 if (!isWav(fi)) continue;
-                const size_t need = strlen(folder) + 1 + strlen(fi.fname) + 1;
-                if (pathsUsed_ + need > pathsCap_) { ++samplesIgnored_; continue; }
+                if (!fits) { ++samplesIgnored_; continue; }
                 char* path = paths_ + pathsUsed_;
-                strcpy(path, folder);
-                strcat(path, "/");
-                strcat(path, fi.fname);
+                put(path);
                 int k = ours;
                 while (k < oursEnd && strcmp(lib.items[k].path, path)) ++k;
                 if (k < oursEnd) continue;
                 if (lib.count >= kMaxSamples) { ++samplesIgnored_; continue; }
                 pathsUsed_ += need;
+                if (cat < 0) cat = lib.addCategory(folderLen ? name : "NO FOLDER");
                 SampleItem& it = lib.items[lib.count++];
                 memset(&it, 0, sizeof(it));
                 size_t n = strlen(fi.fname) - 4;   // the name without ".wav"
@@ -492,12 +504,11 @@ int Card::indexSamples(SampleLib& lib) {
                 it.cat = (uint8_t)cat;
                 it.path = path;
             }
-            f_closedir(&sub);
-            const uint8_t role = SampleLib::roleOfFolder(folder);   // (a folder's TAGS.TXT says better, file by file)
+            f_closedir(&dir);
+            const uint8_t role = SampleLib::roleOfFolder(name);   // (a folder's TAGS.TXT says better, file by file)
             for (int i = first; i < lib.count; ++i) lib.items[i].role = role;
-            if (tags) readTags(lib, first, dirPath);
+            if (tags) readTags(lib, first, at);
         }
-        f_closedir(&top);
     }
     // sorted by folder and name, so the numbers a project stores mean the same samples while the card is the same
     qsort(&lib.items[firstCardSample_], (size_t)(lib.count - firstCardSample_), sizeof(SampleItem), byPath);

@@ -232,7 +232,6 @@
     X(SongCopied, "@ COPIED")                               \
     X(SampleMemoryFull, "SAMPLE MEMORY FULL")               \
     X(PresetsIgnored, "PRESETS IGNORED: #")                 \
-    X(SamplesIgnored, "SAMPLES IGNORED: #")                 \
     X(Loading, "LOADING" GLYPH_ELLIPSIS)                    \
     X(Deleting, "DELETING" GLYPH_ELLIPSIS)                  \
     X(SavingPreset, "SAVING PRESET" GLYPH_ELLIPSIS)         \
@@ -350,6 +349,9 @@
 // comes up, so it stays until the next press or turn, and it may name the key that gets past it: at most ten words and 48 characters. A key is
 // named by what is printed on it (app/KeyMap.h kCaps). A row belongs here only if it stays true until the player does something.
 #define FOLLY_ERRORS(X) \
+    X(SamplesIgnored, "SAMPLES ON THE CARD LEFT OUT: #") \
+    X(FoldersIgnored, "SAMPLE FOLDERS NOT READ: #") \
+    X(FoldersInMore, "SAMPLE FOLDERS SHARING MORE: #") \
     X(EffectsAllTaken, "ALL # EFFECTS TAKEN: @") \
     X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \

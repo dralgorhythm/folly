@@ -2547,6 +2547,95 @@ static void testFullSampleList() {
     delete lib;
 }
 
+// A stranger's own samples (#2029): folders in folders, files in no folder, long names, names that read alike when cut, any capitals. Each is in the list
+// under its own folder's name, opens, and is found by the name a song keeps; what has no place is counted.
+static void testStrangersSamples() {
+    baseCard();
+    static FATFS fs;
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    std::vector<uint8_t> wav = {'R', 'I', 'F', 'F', 236, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0,
+                                0x80, 0xBB, 0, 0, 0, 0x77, 1, 0, 2, 0, 16, 0, 'd', 'a', 't', 'a', 200, 0, 0, 0};
+    wav.resize(44 + 200, 7);
+    const std::string longName(100, 'x');
+    const struct { const char* folder; const char* file; const char* cat; int role; } kFiles[] = {
+        {"", "Loose.wav", "NO FOLDER", 0},
+        {"Pack/Drums/Snares", "Tight.Wav", "SNARES", (int)Role::Snare},
+        {"Pack/Drums/Snares/Brushes and Rods", "Soft.WaV", "BRUSHES AND", 0},
+        {"Pack/Drums", "Loop.wav", "DRUMS", 0},
+        {"Other/Snares", "Tight.wav", "SNARES", (int)Role::Snare},
+        {"Drum Machine 808", "Boom.wav", "DRUM MACHIN", 0},
+        {"Drum Machine 909", "Boom.wav", "DRUM M~909", 0},
+        {"Drum Machinery 909", "Boom.wav", "DRUM MAC~2", 0},
+        {longName.c_str(), "Far.wav", "XXXXXXXXXXX", 0},
+        {"all", "Any.wav", "ALL~2", 0},
+        {"Pack/__MACOSX", "._Tight.wav", nullptr, 0},
+        {"Pack/Papers", "Read me.txt", nullptr, 0},
+    };
+    for (const auto& k : kFiles) {
+        std::string at = "Sample";
+        const std::string folder = k.folder;
+        for (size_t from = 0; from < folder.size();) {
+            const size_t to = std::min(folder.find('/', from), folder.size());
+            at += "/" + folder.substr(from, to - from);
+            const FRESULT r = f_mkdir(at.c_str());
+            CHECK(r == FR_OK || r == FR_EXIST);
+            from = to + 1;
+        }
+        putFile((at + "/" + k.file).c_str(), wav);
+    }
+    putFile("Sample/Drum Machine 909/TAGS.TXT", {'B', 'o', 'o', 'm', '.', 'w', 'a', 'v', '\t', 'K', 'I', 'C', 'K', '\n'});
+    // a way of more than 255 letters: the file too far down, then the folder below it
+    CHECK(f_mkdir(("Sample/" + longName + "/" + longName).c_str()) == FR_OK);
+    putFile(("Sample/" + longName + "/" + longName + "/" + longName + ".wav").c_str(), wav);
+    CHECK(f_mkdir(("Sample/" + longName + "/" + longName + "/" + longName).c_str()) == FR_OK);
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    new (lib) SampleLib;
+    int listed = 0;
+    CHECK(board::card.indexSamples(*lib) == 11);   // (and baseCard's own)
+    CHECK(board::card.samplesIgnored() == 1 && board::card.foldersIgnored() == 1 && lib->foldersInMore() == 0);
+    board::card.openPool();
+    for (const auto& k : kFiles) {
+        const std::string key = std::string(k.folder) + (*k.folder ? "/" : "") + k.file;
+        const int i = lib->find(key.c_str());
+        CHECK((i >= 0) == (k.cat != nullptr));
+        if (i < 0 || !k.cat) continue;
+        ++listed;
+        if (strcmp(lib->cats[lib->items[i].cat], k.cat)) printf("  %s is in %s\n", key.c_str(), lib->cats[lib->items[i].cat]);
+        CHECK(!strcmp(lib->cats[lib->items[i].cat], k.cat));
+        CHECK(lib->items[i].role == (strstr(k.folder, "Machine 909") ? (int)Role::Kick : k.role));   // (its TAGS.TXT)
+        CHECK(board::card.ensureLoaded(*lib, i) == board::Card::Load::Ok && lib->items[i].length == 100);
+    }
+    CHECK(listed == 10);
+    for (int c = 1; c < lib->catCount; ++c) CHECK(strcmp(lib->cats[c], "PACK") && strcmp(lib->cats[c], "PAPERS"));   // (nothing of their own in them)
+
+    // more folders than places: the last share MORE, and a take still has REC
+    baseCard();
+    CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
+    constexpr int kFolders = kMaxSampleCats + 20;
+    for (int i = 0; i < kFolders; ++i) {
+        char p[48];
+        snprintf(p, sizeof p, "Sample/Box %03d", i);
+        CHECK(f_mkdir(p) == FR_OK);
+        strcat(p, "/One.wav");
+        putFile(p, wav);
+    }
+    f_mount(nullptr, SDPath, 0);
+    CHECK(boot());
+    new (lib) SampleLib;
+    CHECK(board::card.indexSamples(*lib) == kFolders + 1);
+    const int more = kMaxSampleCats - 2;
+    CHECK(!strcmp(lib->cats[more], "MORE") && lib->foldersInMore() == lib->catSize(more) && lib->catSize(more) == kFolders + 1 - (more - 1));
+    int wrong = 0;
+    for (int i = 0; i < lib->count; ++i) {
+        const char* cat = lib->cats[lib->items[i].cat];
+        wrong += strcmp(cat, "MORE") && strcmp(cat, "KICK") && strncmp(cat + 4, lib->items[i].path + 4, 3);
+    }
+    CHECK(wrong == 0);
+    CHECK(!strcmp(lib->cats[lib->addCategory("REC")], "REC"));
+    new (lib) SampleLib;
+}
+
 // What the main loop reads in one pass, on a card with as many presets as one is sold with: the engines' own files, which the kits' alternates name, and
 // others up to 440. In sectors, because time is the card's own (the board read some 12 sectors a millisecond).
 static void testReadsOnePass() {
@@ -3483,6 +3572,7 @@ void testCard() {
     testOldFolder();
     testReadsOnePass();
     testFullSampleList();
+    testStrangersSamples();
     testFullStart();
     testPhrases();
     testStrangeCards();

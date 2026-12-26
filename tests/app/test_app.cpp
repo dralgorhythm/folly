@@ -5036,7 +5036,7 @@ static void testSampleBrowser() {
         for (int i = 0; i < kMaxSampleCats + 12; ++i) { char n[12]; snprintf(n, sizeof n, "F%d", i); lib->addCategory(n); }
         const int rec = lib->addCategory("REC");
         ok(rec == kMaxSampleCats - 1 && !strcmp(lib->cats[rec], "REC"), "REC has a place with every other one taken");
-        ok(lib->addCategory("REC") == rec && lib->addCategory("LATE") == rec - 1, "and a folder after it lands in the last folder, not in REC");
+        ok(lib->addCategory("REC") == rec && lib->addCategory("LATE") == rec - 1 && !strcmp(lib->cats[rec - 1], "MORE"), "and a folder after it lands in MORE, not in REC");
         delete lib;
     }
 }
