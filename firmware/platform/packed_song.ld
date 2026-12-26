@@ -24,6 +24,5 @@
     */src/board/Lcd.cpp.*(.text._ZN5board3Lcd4init* .text._ZN5board3Lcd5start* .text._ZN5board3Lcd5power*)
     */src/gfx/Backdrop.cpp.*(.text._ZN3gfx8Backdrop5parse*)
     */src/codec/Dac.cpp.*(.text._ZN3Dac[^CD]* .text._ZL9codecRead*)
-    /* ST's drivers name these, and nothing here asks for them: the board is no I2C slave, and its MIDI is a byte at a time through the FIFO. */
-    */stm32h7xx_hal_i2c.c.*(.text.I2C_ITSlaveCplt .text.I2C_Slave_ISR_IT .text.I2C_Slave_ISR_DMA .text.I2C_ITAddrCplt .text.I2C_ITSlaveSeqCplt .text.I2C_ITListenCplt)
+    /* ST's driver names these, and nothing here asks for them: MIDI is a byte at a time through the FIFO. */
     */stm32h7xx_hal_uart.c.*(.text.UART_RxISR_16BIT*)

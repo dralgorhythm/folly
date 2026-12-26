@@ -24,7 +24,7 @@ decision-relevant subset:
 | DTCM | 128 KB | CPU + MDMA only; 0 WS; no D-cache | hot small *data*: the voices, the lanes' compiled patches (`EngineLanes`), their effects' state (`LaneRack`), shared tables, **the stack**, the LCD strip (38.4 KB). A class puts its first object here with `memory/FirstFast.h`. **Never a DMA1/2/SDMMC2 target** |
 | AXI SRAM | 320 KB | cached; DMA1/2 + SDMMC2 IDMA reach it | `.data/.bss`, I2S DMA block (MPU non-cacheable), the note queue, PLATE's short lines, `frameArena` (`gfx::kFrameArenaBytes`). At its start the sound's tables and code: MODAL, STRING, METAL, GRAIN (`d1_code.ld`), packed in flash, read-only once unpacked |
 | SRAM1/2 (D2), SRAM4 (D3) | 16+16 KB, 16 KB | SRAM4 is the only RAM BDMA reaches; cached but for D3's first 2 KB | code: PRISM, FM (D2), COLOUR (D3), cached and read-only once unpacked, packed in flash (`d2_code.ld`, `d3_code.ld`); I2C scratch in `.RAM_D3`, D3's first 2 KB, not cached. A build with `DBOY_DEBUG_HOOK` has the mailbox in D2 and that code in flash |
-| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (measured on K9: 92 for the next line, 130 in another row) | the heap; the effects' lines; the samples get what is left; at its end 944 KB of texts, tables and most of the code only the main loop runs, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
+| SDRAM (FMC, 120 MHz SDCLK) | 16 MB | MPU Normal, non-shareable, **WBWA**; about 130 CPU cycles per 32 B line fill (measured on K9: 92 for the next line, 130 in another row) | the heap; the effects' lines; the samples get what is left; at its end 960 KB of texts, tables and most of the code only the main loop runs, packed in flash and unpacked at start-up (`memory/Packed.h`). What an interrupt reads or runs stays in flash: `tools/pack_image.py` checks. Bandwidth is plentiful; **line-fill stalls inside the render ISR** are the cost |
 | Flash | 896 KB app | 3 WS @ 275 MHz, I-cached | cold code (usage: CI's ARM job; floor in LEDGER). Global -O3 overflows the ITCM list |
 
 - **Clock:** 520 MHz (`DBOY_CPU_520`). 550 needs the CPUFREQ_BOOST option bit, which is clear on the board we have.
@@ -32,7 +32,7 @@ decision-relevant subset:
   480×864) bit-banged on GPIOB/GPIOD, **no TE line**. ~65 ns ≈ 36 cycles per pixel best case;
   DMA/timer offload buys CPU, not speed (PD4/WR has no timer AF). Details in `viewport-redesign`.
 - **Audio:** 44.1 kHz, 32-frame blocks (0.73 ms), render runs in the DMA1_Stream2 HT/TC ISR.
-  It shares NVIC preempt level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14 (inherited from stock); audio alone there
+  It shares NVIC preempt level 0 with SDMMC2 (inherited from stock); audio alone there
   measured no difference on the board (K0, #69).
 
 ## Cost units, the ledger and what CI measures (the redesign)

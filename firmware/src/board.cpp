@@ -3,14 +3,12 @@
 #include "main.h"
 
 #include "Global.h"
-#include "bdma.h"
 #include "dma.h"
 #include "fmc.h"
 #include "gpio.h"
 #include "i2c.h"
 #include "i2s.h"
 #include "sdmmc.h"
-#include "tim.h"
 #include "usart.h"
 
 #ifndef DBOY_CPU_520
@@ -97,11 +95,23 @@ extern "C" void PeriphCommonClock_Config(void) {
     }
 }
 
+// The two timers we use: the knobs' sampler (board/Input.cpp) and the backlight's wave (board/Dimmer.cpp). Each file sets its own up; here they get their
+// clock, from their reset state whatever the bootloader did with them. The stock app starts eleven more, whose interrupts did nothing here.
+static void startTimers() {
+    __HAL_RCC_TIM7_CLK_ENABLE();
+    __HAL_RCC_TIM7_FORCE_RESET();
+    __HAL_RCC_TIM7_RELEASE_RESET();
+    HAL_NVIC_SetPriority(TIM7_IRQn, 1, 0);   // under the audio, over the rest
+    HAL_NVIC_EnableIRQ(TIM7_IRQn);
+    __HAL_RCC_TIM23_CLK_ENABLE();
+    __HAL_RCC_TIM23_FORCE_RESET();
+    __HAL_RCC_TIM23_RELEASE_RESET();
+}
+
 extern "C" void System_Initialize() {
     // Initialize HAL Modules
     MX_GPIO_Init();
     MX_DMA_Init();
-    MX_BDMA_Init();
     MX_FMC_Init();
     MX_I2C3_Init();
     MX_I2C4_Init();
@@ -109,19 +119,7 @@ extern "C" void System_Initialize() {
     // MX_SDMMC2_SD_Init();
     MX_USART1_UART_Init();
     MX_USART6_UART_Init();
-    MX_TIM4_Init();
-    MX_TIM5_Init();
-    MX_TIM6_Init();
-    MX_TIM7_Init();
-    MX_TIM8_Init();
-    MX_TIM12_Init();
-    MX_TIM13_Init();
-    MX_TIM14_Init();
-    MX_TIM15_Init();
-    MX_TIM16_Init();
-    MX_TIM17_Init();
-    MX_TIM23_Init();
-    MX_TIM24_Init();
+    startTimers();
 }
 
 constexpr uint32_t kSdramBurst = 2;   // as the stock firmware. 1, as ST sets this memory family up, was no faster on cards 14 and 15 (#71)
