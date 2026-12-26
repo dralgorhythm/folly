@@ -7561,7 +7561,7 @@ static void testPhraseKeepsLane() {
         h.len = 64;
         h.euK = 40;
         h.euR = 33;
-        for (int i = 0; i < 64; i += 7) stepAt(g, 0, i).flags = kStepOn;
+        for (int i = 0; i < 64; i += 7) setStepOn(stepAt(g, 0, i), true);
         const auto on = [&] { uint64_t m = 0; for (int i = 0; i < h.len; ++i) m |= (uint64_t)stepOn(stepAt(g, 0, i)) << i; return m; };
         const uint64_t beat = on();
         const auto away = [&] {
@@ -7601,8 +7601,8 @@ static void testPhraseKeepsLane() {
         LaneHead& h = g.lanes[0];
         h.source = SRC_STEPS;
         h.len = 48;
-        stepAt(g, 0, 0).flags = kStepOn;
-        stepAt(g, 0, 40).flags = kStepOn;
+        setStepOn(stepAt(g, 0, 0), true);
+        setStepOn(stepAt(g, 0, 40), true);
         r.key(Key::Osc2);
         r.shiftKey(Key::Ok);
         const Phrase* p = phraseAt(*r.pj, h.phrase);
