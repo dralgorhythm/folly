@@ -14,6 +14,7 @@ NOTICES = ("Randomwaves", "Ulf Sandfrost", "tonal", "STMicroelectronics", "Apach
 WEB_NOTICES = ("Ulf Sandfrost", "tonal", "Emscripten", "musl", "Mansalva", "Rosario", "HYG database")
 CREDIT = re.compile(rb"(based on|modified version of|built on|came with) nemesis|drumboy-nemesis|window\.Nemesis|N7nemesis3dsp", re.I)   # the last three: the source's address, a name in the code, a C++ type
 CREDIT_FILES = ("LICENSES.txt", "credits.html", "manual.html")   # whole texts about whose work it is
+SOURCE = re.compile(r"^  \w+: (.+?) \(https?://.*?\), by .*?, licence (\S+)", re.M)   # a pack's CREDITS.TXT, as tools/sample_pack.py and sample_make.py write it
 bad = []
 
 
@@ -62,8 +63,14 @@ def main():
     names = install.namelist()
     for pack in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/PACKS/") and n.count("/") > 2}):
         check(f"FOLLY/PACKS/{pack}/CREDITS.TXT" in names, f"install: the pack {pack} has no CREDITS.TXT")
+        for source, licence in SOURCE.findall(text(install, f"FOLLY/PACKS/{pack}/CREDITS.TXT")):   # LICENSES.txt names whoever's licence asks for it
+            check(licence.startswith("CC0") or source.split(",")[0] in text(install, "LICENSES.txt"), f"install: LICENSES.txt does not name {source} ({licence}), which {pack} is made from")
     for folder in sorted({n.split("/")[2] for n in names if n.startswith("FOLLY/SAMPLES/")}):   # a sample folder's first word is its pack
         check(f"FOLLY/PACKS/{folder.split()[0]}/CREDITS.TXT" in names, f"install: the samples in {folder} have no credits")
+    for n in names:
+        if n.startswith("FOLLY/SAMPLES/") and n.endswith(".wav"):
+            folder, file = n.split("/")[2:]
+            check(f"{folder}/{file} <- " in text(install, f"FOLLY/PACKS/{folder.split()[0]}/CREDITS.TXT"), f"install: no credit says what {n} is made from")
     beside = {n.split("/")[0] for n in names if "/" in n} - {"FOLLY"}   # a player's folder in a release is a player's folder replaced
     check(not beside, f"install: {', '.join(sorted(beside))} beside FOLLY")
     for need in ("FOLLY/PHRASES/", "FOLLY/PRESETS/", "FOLLY/KITS/", "FOLLY/BD/"):

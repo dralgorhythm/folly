@@ -433,6 +433,8 @@ def main():
     ap.add_argument("elf")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
+    if os.environ.get("ARM_GNU_ROOT"):   # where the build found its compiler: the tools read here are beside it, on the PATH or not
+        os.environ["PATH"] = os.path.join(os.environ["ARM_GNU_ROOT"], "bin") + os.pathsep + os.environ["PATH"]
     return check(a.elf) if a.check else pack(a.elf)
 
 
