@@ -227,6 +227,20 @@ static void testOlderIsRefused() {
     memcpy(&x[gr + 8], &size, 4);
     restamp(x);
     ok(!load(x, b) && !memcmp(&b, &before, sizeof b), "and so is one whose steps hold positions, not pitches");
+
+    // a build of 2026-12-26 that kept an older song left a mark on what was to sound as it did: four places
+    const auto endOf = [&](size_t rec) { return rec + 2 + (size_t)(f[rec] | f[rec + 1] << 8); };
+    const size_t owns = endOf(own) - 5 * cap::kChordSlots - 2;   // count-ok: what each chord has of its own, and the table's two sizes
+    size_t world = endOf(own) + 1;
+    for (int l = 0; l < cap::kLanes; ++l) world = endOf(world);
+    const struct { const char* what; size_t at; } marks[] = {{"a chord sound on a chord step", first + 1}, {"MIN9", owns - 7}, {"PEAK", owns - 5}, {"a World's MISCHIEF", endOf(world + 1) - 1}};   // count-ok: back over laneFxOff, PEAK and fitted
+    for (const auto& m : marks) {
+        x = f;
+        ok(x[m.at] == 0, m.what);
+        x[m.at] = 1;
+        restamp(x);
+        ok(!load(x, b) && !memcmp(&b, &before, sizeof b), m.what);
+    }
 }
 
 // X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
@@ -257,6 +271,7 @@ static void testFxModels() {
             at += 2 * (size_t)cols;
         }
     }
+    ++at;   // (the byte after the blocks: that writer had none)
     const uint32_t len = (uint32_t)(g.size() - (size_t)fx - 12);
     memcpy(&g[(size_t)fx + 8], &len, 4);
     g.insert(g.end(), f.begin() + (long)at, f.end());
@@ -731,7 +746,7 @@ static void testMoves() {
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "a valid list comes out of sanitize byte for byte");
     std::vector<uint8_t> f = save(a);
-    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 3 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
+    ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 4 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
     // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
     {

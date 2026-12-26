@@ -90,9 +90,10 @@ the newest, if it turns out damaged); a mark at the end of the file counts the s
 to fall back on the older one. UNDO never touches a saved song. No song is ever renamed: FatFs's rename is two directory writes, and a power cut between
 them leaves two names on one chain, which is what the check refuses.
 
-**A song from before 2026-12-26 is refused, not misread.** Two things changed meaning in place, and the file's version did not move for either: a sound's
+**A song from before #1964 (2026-12-26 07:01Z) is refused, not misread.** Two things changed meaning in place, and the file's version did not move for either: a sound's
 values (each sound says which build's they are, `kSoundsNow` in `ProjectFile.cpp`) and a step's note, which is its pitch now and was a position (issue 1935;
-`docs/STEP.md`). A file with an older sound, or a lane that ends before its `home` byte, does not load: the song in memory stays, PROJECTS says SLOT UNREADABLE and still
+`docs/STEP.md`). A file with an older sound, a lane that ends before its `home` byte, or one of the four marks
+a build of that day put on an older song it kept (`noOldMark`), does not load: the song in memory stays, PROJECTS says SLOT UNREADABLE and still
 shows the name, and the next save there replaces it. The same goes for a kit with an older sound, and a preset from before DRIVE and BITS were as they are.
 Until the first release a change to what a sound's values mean moves `kSoundsNow`, which refuses kits too; one to a song's steps or Grounds
 gets a mark in META, which no kit has, when the first comes. From the release on it converts. The other way is not guarded: a build from before

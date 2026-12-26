@@ -184,6 +184,9 @@ SampleTable& sampleTable() {
 // What a file's sounds are, written after each: DRIVE, BITS, the levels across STRING's and METAL's keys, a chord sound on a chord step and REVERB's DECAY
 // as they are today. A file from before is refused, not misread; so is a song whose steps hold no pitch (getGround).
 constexpr int kSoundsNow = 4;
+// A mark a build of 2026-12-26 or before left on what was to sound as it did in an older song: nothing plays that way now, so the file is refused
+void noOldMark(Cur& c) { if (c.u8(0)) c.in->ok = false; }
+constexpr int kNoOldMark = 0, kTodays = 1;   // what those builds take for "as today" where such a mark, or a word on the values before it, goes
 
 // How many of a unit's values to write: its table's count when the build knows it (a later firmware gives appended ones their defaults), else
 // up to the last non-zero (an unknown unit keeps its values, and a missing value reads as 0).
@@ -268,7 +271,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u8(s.role);
     o.u16(s.trim);
     o.u8(kSoundsNow);
-    o.u8(0);   // (a song from before app/ChordSound.h's rule was marked here)
+    o.u8(kNoOldMark);   // (a chord step played by a chord sound)
     o.u8(cap::kMovers);
     o.u8(kMoverBytes);
     for (const Mover& m : s.movers) {
@@ -305,7 +308,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
     if (c.u8(0) < kSoundsNow) c.in->ok = false;
-    c.u8(0);
+    noOldMark(c);
     const int movers = c.u8(0), each = c.u8(0);
     for (int i = 0; i < movers; ++i) {
         Cur r = c.sub((uint32_t)each);
@@ -360,6 +363,7 @@ void putFx(Out& o, const FxSettings& fxIn) {
         o.u8(b[i].cols);
         for (int k = 0; k < b[i].rows * b[i].cols; ++k) o.u16(b[i].v[k]);
     }
+    o.u8(kTodays);
 }
 void getFx(Cur& c, FxSettings& fx) {
     FxBlock b[kFxBlocks];
@@ -435,9 +439,9 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         r.u8(g.rest);   // (appended: a file without it rests at a new Ground's level)
         r.u8(fileStack(p.stack)); r.u8(p.spread);   // H03, appended after the slot list (an older file's chord lanes play close triads)
         r.u8(g.fxOff);   // M23, appended (an older file's Grounds have every effect on)
-        r.u8(0);   // (MIN9 steps from before the smoother ninth were marked here)
+        r.u8(kNoOldMark);   // (MIN9's flat ninth)
         r.u8(g.fitted);
-        r.u8(0);   // (and a Ground from before PEAK's own beat)
+        r.u8(kNoOldMark);   // (PEAK without its own beat)
         r.u32(g.laneFxOff);   // #1240, appended
         r.u8(cap::kChordSlots);   // #1923, appended: what each chord has of its own (an older file's are a bar each, stacked as the Ground says)
         r.u8(kChordOwnBytes);
@@ -459,6 +463,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
             for (uint8_t k : w.knobs) r.u8(k);
             r.u8(w.mischief); r.u8(w.quantize); r.u8(w.cycle); r.u8(w.hear); r.u8(w.grid);
             r.u32(w.seed);
+            r.u8(kNoOldMark);   // (the first MISCHIEF)
         });
     // One look at each step and lock, and the counts filled in after: a song is packed inside one pass of the main loop (#1661)
     int steps = 0;
@@ -514,9 +519,9 @@ void getGround(Cur& c, Project& pj) {
         g.rest = (uint8_t)r.u8(g.rest);
         p.stack = fileStack((uint8_t)r.u8(fileStack(p.stack))); p.spread = (uint8_t)r.u8(p.spread);
         g.fxOff = (uint8_t)r.u8(g.fxOff);
-        r.u8(0);
+        noOldMark(r);
         g.fitted = (uint8_t)r.u8(0);
-        r.u8(0);
+        noOldMark(r);
         g.laneFxOff = r.u32(0);
         const int owns = r.u8(0), ownBytes = r.u8(0);
         for (int i = 0; i < owns && ownBytes > 0; ++i) {
@@ -555,6 +560,7 @@ void getGround(Cur& c, Project& pj) {
             w.mischief = (uint8_t)r.u8(w.mischief); w.quantize = (uint8_t)r.u8(w.quantize); w.cycle = (uint8_t)r.u8(w.cycle);
             w.hear = (uint8_t)r.u8(w.hear); w.grid = (uint8_t)r.u8(w.grid);
             w.seed = r.u32(w.seed);
+            noOldMark(r);
         }
         r.skip();
     }
@@ -716,6 +722,7 @@ void putMoves(Out& o, const Project& pj) {
         o.u8(m.slot); o.u16(m.step); o.u8((int)m.kind); o.u16(m.unit); o.u8(m.index); o.u8(m.at); o.u16(m.value);
         if (jumps) o.u8(m.jump);
     }
+    o.u8(kTodays);
 }
 void getMoves(Cur& c, Project& pj) {
     const int n = c.u16(0), bytes = c.u8(0);
