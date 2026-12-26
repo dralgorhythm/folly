@@ -1833,7 +1833,7 @@ PRISM_COLD const char* nameNow(const int16_t* v, int p) {
         case F2_ROUTE: return "ROUTE";
         case F2_BAL: return "BALANCE";
         case STACK_DET: return "DETUNE";
-        default: return kParamDefs[p].name;
+        default: return nullptr;
     }
 }
 

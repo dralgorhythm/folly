@@ -384,7 +384,8 @@ const EngineDesc kDesc = {
      {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
      {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},
      {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3}},
-    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), nullptr, nullptr,
+    {CHORD, (1u << kChordTypes) - (1u << kSus4), chordForStep},   // (with OCT or FIFTH a voice is still one note)
 };
 
 const int8_t* chordNotes(int chord, int* n) {
@@ -392,7 +393,8 @@ const int8_t* chordNotes(int chord, int* n) {
     *n = c.n;
     return c.semis;
 }
-int chordWithin(uint32_t classes) {
+int16_t chordForStep(int now, uint32_t classes) {
+    if (now == kStack && (classes >> 7 & 1)) return kStack;
     int best = kOff, most = 2;
     for (int c = kSus4; c < kChordCount; ++c) {
         uint32_t have = 0;
@@ -400,7 +402,7 @@ int chordWithin(uint32_t classes) {
         const int n = __builtin_popcount(have);
         if (!(have & ~classes) && n > most) { best = c; most = n; }
     }
-    return best;
+    return (int16_t)best;
 }
 float ratioOf(int ratio) { return kRatios[ratio >= 0 && ratio < kRatioCount ? ratio : 1]; }
 
