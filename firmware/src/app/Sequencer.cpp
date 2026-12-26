@@ -967,7 +967,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     }
     const bool smp = laneSampler(li);
     // one step becomes one or more notes: a single note, a chord (all at once, or strummed), or an arpeggio spread over the step
-    const Follow lens = lensOf(li), f = gridOf(lens);   // the lens the lane's notes are read through (issue 1935), and what it counts positions in
+    const Follow lens = app::lensOf(lane, pj_.sounds[li].role, smp), f = gridOf(lens);   // the lens the lane's notes are read through (issue 1935), and what it counts positions in
     const uint8_t marks = there ? 0 : stepMarks(sc);
     int notes[kMaxChordNotes];
     int nn = 1, notch = st.note;

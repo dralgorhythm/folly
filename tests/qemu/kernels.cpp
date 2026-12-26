@@ -21,6 +21,7 @@
 #include "app/Sequencer.h"
 #include "app/SongKnobs.h"
 #include "app/SongSwap.h"
+#include "app/Spelling.h"
 #include "app/Transport.h"
 #include "app/Ui.h"
 #include "gfx/Screen.h"
@@ -479,6 +480,21 @@ void seqFillPrepare() {
     seqTransport.fillLanded = app::FH_FILL;
 }
 constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
+// The same with every lane on FOLLOWS CHORD away from home (issue 1935): each note written as a tone of the chord its step has, then every chord
+// of the progression moved, so each of the thirty notes is given its job under another chord (app/Lens.h doJob), the dearest a stored note is to read.
+void seqFillChordPrepare() {
+    seqFillPrepare();
+    seqProject.key = 4;
+    seqProject.scale = app::kScaleMinor;
+    app::Ground& g = seqProject.grounds[0];
+    for (int l = 0; l < cap::kLanes; ++l) {
+        g.lanes[l].pitch = (uint8_t)app::Follow::Chord;
+        app::homeLane(seqProject, g, l);
+        for (int i = 0; i < g.lanes[l].len; ++i)
+            if (app::stepOn(app::stepAt(g, l, i))) app::setStepNotch(seqProject, g, l, i, i % cap::kLanes);
+    }
+    for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
+}
 // Every lane rides the depot, three pairs, two trams backwards, the beat before home at 1/32: the same step, read in another order (staged: these rows go
 // into the ledger with the option, docs/board_checks/ride.md)
 constexpr uint8_t kYardKnobs[] = {127, 80, 127, 38};
@@ -1577,6 +1593,7 @@ const Kernel kKernels[] = {
     {"seq.step", seqPrepare, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.step.fill.scale", [] { seqFillPrepare(); seqProject.key = 4; seqProject.scale = app::kScaleMinor; }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
+    {"seq.step.fill.chord", seqFillChordPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},

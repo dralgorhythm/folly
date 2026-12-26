@@ -117,12 +117,32 @@ struct Source {
     int root, tri;
     int iv[kTriad];
 };
+// Each scale's seven triads, worked out by the compiler (chordRoot's and diatonicChord's: SCALE OFF has MAJOR's): a note away from home asks
+// for its chord at every step, and the sums cost more than the rest of its reading (seq.step.fill.chord).
+constexpr int kDegrees = 7;   // I..VII (lim::kChordDegree)
+struct TriadTab { int8_t root[kDegrees], iv[kDegrees][kTriad]; };
+struct TriadTabs { TriadTab s[kScaleCount]; };
+constexpr TriadTabs triadTabs() {
+    TriadTabs t{};
+    for (int sc = 0; sc < kScaleCount; ++sc) {
+        const Scale& s = kScales[sc].count ? kScales[sc] : kScales[kScaleMajor];
+        const auto note = [&s](int d) { return s.deg[d % s.count] + kPitchClasses * (d / s.count); };
+        for (int d = 0; d < kDegrees; ++d) {
+            t.s[sc].root[d] = (int8_t)note(d);
+            for (int k = 0; k < kTriad; ++k) t.s[sc].iv[d][k] = (int8_t)(note(d + 2 * k) - note(d));
+        }
+    }
+    return t;
+}
+inline constexpr TriadTabs kTriads = triadTabs();
+
 inline Source source(uint8_t marks, int hs) {
     const int t = marks >> 1, degree = (t & 7) ? (t & 7) - 1 : 0, shape = t >> 4 & 3;
     const int sc = (t & 8) ? parallelScale(hs) : hs;
+    const TriadTab& tt = kTriads.s[sc > 0 && sc < kScaleCount ? sc : 0];
     Source s;
-    s.root = chordRoot(0, sc, degree);
-    diatonicChord(sc, degree, kTriad, s.iv);
+    s.root = tt.root[degree];
+    for (int k = 0; k < kTriad; ++k) s.iv[k] = tt.iv[degree][k];
     s.tri = kTriad;
     if (shape == Sus2) { s.iv[1] = 2; s.iv[2] = 7; }
     if (shape == Sus4) { s.iv[1] = 5; s.iv[2] = 7; }

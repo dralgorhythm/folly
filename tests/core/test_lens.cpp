@@ -42,6 +42,15 @@ void testTables() {
             for (int x = m + 1; x < next; ++x) up += lens::pulled(x, sc) == x;
         }
     ok(wrong == 0, "the pull is scaleNote's, and a note is its degree and what it has above it");
+    int chords = 0;
+    for (int sc = 0; sc < kScaleCount; ++sc)
+        for (int degree = 0; degree < lens::kDegrees; ++degree) {
+            int iv[kMaxChordNotes];
+            diatonicChord(sc, degree, kTriad, iv);
+            const lens::Source s = lens::source(lens::tagOf(degree, false, lens::Thirds), sc);
+            chords += s.root != chordRoot(0, sc, degree) || s.iv[0] != iv[0] || s.iv[1] != iv[1] || s.iv[2] != iv[2];
+        }
+    ok(chords == 0, "a mark's chord is chordRoot's and diatonicChord's, in every scale");
     ok(up == 0, "up is the next note of the scale and none lies between");
 }
 
