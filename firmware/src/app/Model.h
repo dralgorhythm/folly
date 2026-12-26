@@ -286,7 +286,7 @@ inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_B
 inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
 inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
 inline void intoWorld(LaneHead& h, int slot, int channel, uint8_t combine = COMB_WORLD) { h.over = 1; h.world = (uint8_t)slot; h.channel = (uint8_t)channel; h.combine = combine; }
-// The lane's source is `source` from now on. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
+// The lane's own pattern comes from `source` from now on, whether a World plays over it or not. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
 // phrase and where it comes off one. One it has no length for keeps the one it plays.
 void lanePlays(LaneHead& h, uint8_t source);
 // The same for a card that lends the lane a phrase and takes it back: `len` is the length the source brings, and what comes back is the one to bring to undo it.

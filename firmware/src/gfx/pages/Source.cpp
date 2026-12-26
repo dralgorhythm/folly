@@ -83,33 +83,6 @@ static void drawLadder(Canvas& cv, const LaneTrack& tr, const LaneHead& ln, int 
 
 static int stepOf(const TransportView& tp, const LaneHead& ln) { return tp.playing && tp.shownStep >= 0 && ln.len ? tp.shownStep % ln.len : -1; }
 
-// SOURCE on a lane a world plays: the world itself by night (Screen.cpp), with what moves in it lit, its name and the lane's channel, and what the
-// channel just played. WORLD chooses it.
-static void drawWorldLane(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    constexpr int kX = 48, kY = kMainTop + 34, kPassY = kMainTop + 246, kPassH = 92;
-    uint8_t channel = 0;
-    const worlds::WorldDesc* const d = views::drawWorldScene(cv, ui, channel);
-    const uint32_t lane = kPartHex[ui.sel()];
-    Text t;
-    t.add(d ? d->name : "NO WORLD YET");
-    upper(t);
-    Text key;
-    key.add(keymap::capOf(Key::Osc1)).add(d ? "  CHANGES THE WORLD" : "  CHOOSES ONE");
-    const char* const plays = d && channel < d->channels && d->channelName[channel] ? d->channelName[channel] : "";
-    // the names in one line on a plate, as a page's label
-    const int nameW = Canvas::measure(F::kDisplay700_22, t.c_str(), kLs04), playsW = *plays ? Canvas::measure(F::kDisplay600_16, plays, kLs04) + 18 : 0, keyW = Canvas::measure(F::kDisplay600_16, key.c_str(), kLs04) + 24;
-    cv.fill(kX - 12, kY, nameW + playsW + keyW + 24, 33, 0x0c0e18, 190, 6);
-    cv.text(F::kDisplay700_22, kX, kY + 4, t.c_str(), acc, Align::Left, kLs04);
-    if (*plays) cv.text(F::kDisplay600_16, kX + nameW + 18, kY + 8, plays, lane, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, kX + nameW + playsW + 24, kY + 8, key.c_str(), kCapInk, Align::Left, kLs04);
-    const LaneHead& ln = ui.pattern().lanes[ui.sel()];
-    const Sound& sound = ui.project().sounds[ui.sel()];
-    const int lean = leanPx(ui.project(), ln, ui.sel(), (kWidth - 2 * kX) / (ln.len ? ln.len : 1));
-    const int step = stepOf(f.tp, ln);
-    if (Harmony::followOf(ln, sound.role) == Follow::Free) drawPass(cv, f.track[ui.sel()], kPassY + 32, kPassH - 32, lane, lean, liftOf(f.tp, ln), ln.len, step);
-    else drawLadder(cv, f.track[ui.sel()], ln, kPassY, kPassH, lane, strayAlpha(ln, sound), ui.transport().energy > ui.pattern().rest, step, lean);
-}
-
 // SOURCE on a lane that follows another: that lane's last pass, and this one's under it
 static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int from = ui.pattern().lanes[ui.sel()].follow, lanes[] = {from, ui.sel()};
@@ -127,9 +100,8 @@ static void drawFollow(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 void drawSource(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const LaneHead& ln = ui.pattern().lanes[ui.sel()];
     if (ui.face() == SourceMode::NOTES) { drawStones(cv, ui, f, acc, true); return; }
-    if (heardFrom(ln) == SRC_WORLD) drawWorldLane(cv, ui, f, acc);
-    else if (heardFrom(ln) == SRC_FOLLOW) drawFollow(cv, ui, f);
-    else if (heardFrom(ln) == SRC_PHRASE && !phraseAt(ui.project(), ln.phrase)) cv.text(F::kMono400_16, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center);
+    if (ln.source == SRC_FOLLOW) drawFollow(cv, ui, f);
+    else if (ln.source == SRC_PHRASE && !phraseAt(ui.project(), ln.phrase)) cv.text(F::kMono400_16, kWidth / 2, kMainTop + kMainH / 2, "no phrase: turn PHRASE", kDim, Align::Center);
     else drawStones(cv, ui, f, acc);
 }
 

@@ -62,7 +62,6 @@ uint32_t ghost(uint32_t c) {
 void frame(const app::ViewSource& ui, void* st) {
     State& s = *new (st) State();
     int slot = 0;
-    int gives = -1;
     worldOnShow(ui, s.v, slot, s.channel);
     s.slot = (int8_t)slot;
     s.up = ui.upKey();
@@ -71,7 +70,7 @@ void frame(const app::ViewSource& ui, void* st) {
         s.part[ch] = l < 0 ? 0 : app::kPartHex[l];
         s.lane[ch] = l < 0 || worlds::sounds(s.v.rank[ch], ui.worldEnergy()) ? s.part[ch] : ghost(s.part[ch]);
     }
-    s.choosing = ui.worldChoosing(gives);
+    s.choosing = ui.worldChoosing();
     s.preset = s.v.desc && !s.choosing && !ui.worldTurning() ? (int8_t)worlds::presetOf(*s.v.desc, ui.worldSetup(slot).knobs) : -1;
     if (s.v.desc) ui.easedWorld(s.v);
     s.pets = {backdropOf(core::unit::Loom + gfx::kCast), ui.moves()};
@@ -92,7 +91,7 @@ constexpr uint32_t kAccent = 0xf0c060;
 // Over the scene: what world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp)
 void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     Str<64> t;
-    t.add(s.up).add("  ").ch((char)('A' + s.slot)).add(GLYPH_DOT).add(d->name);
+    t.add(s.up).add("  ").add(d->name);
     if (s.why) t.add(GLYPH_DOT).add(s.why);
     else if (s.preset >= 0) t.add(GLYPH_DOT).add(d->preset[s.preset].name);
     for (int i = 0; i < t.n; ++i) if (t.s[i] >= 'a' && t.s[i] <= 'z') t.s[i] = (char)(t.s[i] - 'a' + 'A');

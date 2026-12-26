@@ -79,10 +79,10 @@ inline void condName(Str<N>& out, uint8_t cond) {
     else out.num(condA(cond)).add(" OF ").num(condB(cond));
 }
 
-// The lane plays steps of its own: not a world's hits alone, another lane's or a phrase's.
-inline bool playsOwnSteps(const LaneHead& ln) {
-    return heardFrom(ln) == SRC_STEPS || heardFrom(ln) == SRC_EUCLID || (heardFrom(ln) == SRC_WORLD && ln.combine != COMB_WORLD);
-}
+// The lane's own pattern is its steps, with a rhythm over them or not. A World may play over it all the same.
+inline bool ownsSteps(const LaneHead& ln) { return ln.source <= SRC_EUCLID; }
+// ... and they have a say in what is heard: not a World's hits alone, another lane's or a phrase's.
+inline bool playsOwnSteps(const LaneHead& ln) { return ownsSteps(ln) && (!ln.over || ln.combine != COMB_WORLD); }
 
 }  // namespace app
 

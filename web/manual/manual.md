@@ -79,7 +79,7 @@ The same in a minute: [the first lesson](index.html#play-it). No Drumboy yet? [P
 3. Press {{key:HOME}}, tap lane key 3, the hat, and press {{key:SOURCE}}. Turn {{knob:SOURCE/HITS}} to 7, and the hits spread out evenly.
 4. Tap lane key 2, the clap. Give it two hits, and turn {{knob:SOURCE/ROTATE}} until they answer the kick.
 5. Want another sound? Press {{key:SOUNDS}}, turn {{knob:SOUNDS/SCROLL}}, listen, and press {{key:OK}}.
-6. Now give a lane to a world. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/WORLD}} until you like the look of one. Press {{key:KNOBS}}, and the lane is the world's to play.
+6. Now give a lane to a world. Pick a lane with nothing on it, press {{key:WORLD}} and turn {{knob:WORLD/LANE IN}} until you like the look of one. The lane is the world's to play.
 7. Did the world play something good? Press {{key:PRINT}}. What the lane just played is now its steps, and yours to edit.
 
 Rather begin with something? The songs from `NEW 1` on are Starters: a small beginning, each with a kit, an idea and a few cards. They stand in six packs, and {{knob:PROJECTS/PACK}} goes from one to the next. {{key:PLAY}} loads one, takes you home and plays it; {{key:OK}} loads it and waits. Bare Bones, in the pack `WORKBENCH`, is the plainest: a kick, a snare and a hat.
@@ -126,7 +126,7 @@ One line runs along the bottom of every page, over the lower knobs. Its parts al
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On {{key:WORLD}}, {{key:FX}} and the gold effects it opens the choice above the knobs: which world, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs.
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and turn, and a knob goes in big steps. On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
@@ -181,7 +181,9 @@ While the song plays, the house goes along with it, and a knob turns the note yo
 ### Play it in
 While a Ground plays, press {{key:REC}} and tap the lane keys on {{key:HOME}}. What you play is written into the steps, timing and all. A step you hit plays once, every time, from then on, whatever chance, Energy or roll it had. {{key:REC}} again ends it, and so does {{key:STOP}}. Pressed while the song is stopped, it waits for {{key:PLAY}}. You can also hold {{key:REC}} for just the hits you want; press {{key:PLAY}} while you hold it, and the recording stays on when you let go.
 
-On a lane that plays a world, a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write.
+On a lane that plays a phrase or another lane, a step you write is not heard, and the screen says so. Press {{key:PRINT}} while it plays, and what it plays becomes steps. Or press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`, and the lane plays only what you write.
+
+A lane in a world keeps its steps underneath, and you can go on writing them. They are heard when the lane comes out, or when you let them play too: {{ref:worlds}}.
 
 When the whole song plays, {{key:REC}} records your performance instead: {{ref:song}} has it.
 
@@ -225,16 +227,16 @@ On a sampler lane, {{knob:STEP/STEP SAMPLE}} gives one step a sample of its own.
 
 {{shot:source_euclid|A lane fed by EUCLID: four hits in sixteen steps.}}
 
-Every lane has a source, and {{key:SOURCE}} is where you choose it. HOME says who plays the lane you picked, in a line over the rows, with the key that changes it or keeps what it played. WORLD lists the lanes its world plays.
+Every lane has a rhythm of its own, and {{key:SOURCE}} is where you choose where it comes from.
+
+HOME says who plays the lane you picked, in a line over the rows, with the key that changes it or keeps what it played. A lane can go into a world as well: that is on {{key:WORLD}}, and the lane keeps its own rhythm underneath.
 
 - `STEPS`: what you wrote.
 - `EUCLID`: a number of hits, spread evenly.
-- `WORLD A` and `WORLD B`: one of the two worlds in this Ground. The knob says the world's own name, with `A` or `B` beside it.
 - `FOLLOW LANE`: another lane's hits.
 - `PHRASE`: a ready-made part that fits the key, or one of your own. On a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, for any lane in this song: turn {{knob:SOURCE PHRASE/KIND}} to the kind of lane it came from, then {{knob:SOURCE PHRASE/PHRASE}}.
 
 {{screen:SOURCE EUCLID|With EUCLID}}
-{{screen:SOURCE WORLD A|With a world}}
 {{screen:SOURCE PHRASE|With a phrase}}
 {{screen:SOURCE FOLLOW LANE|Following a lane}}
 
@@ -250,36 +252,46 @@ Turn the knob as far as you like: the lane goes on playing what it played until 
 ### The notes behind it
 {{key:FACE ON}} opens `NOTES`, the same for every source: what the lane's notes follow, how far a world spreads them, how often they stray, and what the lane does under {{key:FILL}}. Each standing stone is a hit, as tall as its note is high.
 
-### A world and your steps together
-{{knob:SOURCE WORLD A/COMBINE}} decides who wins. `WORLD` plays the world alone. `BOTH` plays everything. `AGREE` plays only where the two meet. `SILENCE` lets your steps punch holes in the world.
-
 ### Keep what you heard
 {{key:PRINT}} takes what the lane just played and makes it the lane's steps. There is nothing to arm: hear it, like it, press it. It keeps one whole time round the Ground, so let it come round once first. A phrase you have just chosen starts on the bar line, and until then there is nothing of it to keep: the screen says so.
 
 ## worlds | The worlds
 
-A world is a neighbour with one habit: one blinks, one weaves, one rings bells. {{key:WORLD}} shows it at work. A Ground has room for two, A and B; {{key:FACE BACK}} and {{key:FACE ON}} move between them.
+A world is a neighbour with one habit: one blinks, one weaves, one rings bells. A lane goes to stay with one, and the world plays it. The lane's own rhythm waits underneath, just as it was.
 
-### Choose a world
-Tap {{key:KNOBS}} on {{key:WORLD}} and the four knobs above the screen choose. {{knob:WORLD/WORLD}} runs along their names, and while the song plays the new one joins on the beat. {{knob:WORLD/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD/SEED}} deals it again. Some worlds listen, and {{knob:WORLD/HEARS}} is the lane they hear. Look around as long as you like: every world you pass keeps its settings, and a dot marks the one you came with.
+### Send a lane into a world
+Pick a lane and press {{key:WORLD}}. The knobs above the screen are the lane's, in its own colour:
 
-Tap {{key:KNOBS}} again, or {{key:OK}}, when you are done. If no lane plays the world yet, the lane you are on takes it, and {{key:UNDO}} gives it back.
+- {{knob:WORLD/LANE IN}} runs along the worlds, with `NO WORLD` before the first. The lane goes in when your hand rests. While the song plays it waits for the bar line, and so does a lane that comes out.
+- {{knob:WORLD/PART}} is what the lane does there: which firefly, which bell.
+- {{knob:WORLD/STEPS}} is what its own rhythm does meanwhile. `REST` leaves the world alone. `PLAY TOO` plays everything. `ON HITS` plays only where the two meet, and `IN GAPS` only where your steps are silent.
+- {{knob:WORLD/RANGE}} is how far the world spreads the lane's notes.
+
+Look around as long as you like: every world you pass keeps its settings, and one press of {{key:UNDO}} takes the lane back to where it was.
+
+### Several lanes at once
+Hold {{key:WORLD}} and tap lane keys. Each lane you tap goes into the world on show, or comes out if it was in one; tap it again before you let go, and it stays where it was. They all move on one bar line, and one {{key:UNDO}} takes them all back.
+
+A Ground has room for two worlds, and each can play as many lanes as you like. {{key:FACE BACK}} and {{key:FACE ON}} show the other one. A third has to wait until no lane needs one of the two.
 
 ### Play it
-The rest of the time the four knobs above the screen belong to the world. The four below are the same in all of them, except that {{knob:WORLD PLAY/QUANTIZE}} shows its {{knob:WORLD/GRID}} while you choose:
+The four knobs below the screen are the world's own:
 
-{{knobs:WORLD|While you choose}}
-{{screen:WORLD PLAY|While it plays, here Fireflies|Fireflies}}
+{{screen:WORLD|Here Fireflies|Fireflies}}
 
-Each click of a world's own knob is the next setting you can hear. A dimmed knob has only one setting for now, as {{knob:Loom/REPEAT}} has on Loom's plain weave.
+Each click is the next setting you can hear. A dimmed knob has only one setting for now, as {{knob:Loom/REPEAT}} has on Loom's plain weave.
 
-With {{knob:WORLD/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. A little of it, and no two bars are quite alike.
+Tap {{key:KNOBS}} for how the world runs, and tap it again, or {{key:OK}}, to come back. {{knob:WORLD RUNS/PRESET}} sets its knobs to one of four starting points, and {{knob:WORLD RUNS/SEED}} deals it again. Some worlds listen, and {{knob:WORLD RUNS/HEARS}} is the lane they hear.
+
+{{screen:WORLD RUNS|How it runs|WORLD}}
+
+With {{knob:WORLD RUNS/MISCHIEF}} at 0 a world always does the same thing, so it is safe to build on. A little of it, and no two bars are quite alike.
 
 {{worlds}}
 
-> About Aftershock: It makes no sound without a lane to listen to. When you choose it, it starts on the first lane that plays; {{knob:WORLD/HEARS}} moves it to another.
+> About Aftershock: It makes no sound without a lane to listen to. It starts on the first lane that plays; {{knob:WORLD RUNS/HEARS}} moves it to another.
 
-> About Switchyard: It has no hits of its own. When you choose it, every drum lane gets on, and plays its own steps in the order the trams stand. `ABOARD`, the last knob, takes the lane you are on off the trams, or puts it back.
+> About Switchyard: It has no hits of its own. A lane that goes in plays its own steps, in the order the trams stand. Hold {{key:WORLD}} and tap the drums, and they all get on.
 
 > The doors: While the song plays and Switchyard's page is open, lane keys 1 to 8 are its doors. Hold one, and its tram keeps coming until you let go; then the song is where it would have been. 9 swaps two trams, the two you hold if you hold two. 10 sends everyone home. Hold {{key:SHIFT}}, and the ten keys are lanes again.
 

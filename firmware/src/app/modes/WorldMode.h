@@ -9,17 +9,16 @@ namespace worlds { struct WorldDesc; }
 
 namespace app {
 
-// WORLD (U04, design L5 and 11.3): the world the selected lane taps, its scene on screen (views/WorldView.cpp). Top row: the world's own four
-// knobs; bottom row: CYCLE, MISCHIEF, QUANTIZE and the lane's CHANNEL. They edit the slot's setup on the Ground on show, which the sequencer
-// latches at the next step (C2). The arrows show the other slot.
-// Three bars opens CHOOSE over the scene (B10): the top knobs become WORLD, PRESET, SEED and HEARS (and QUANTIZE its GRID), so a world is picked by looking at it. An
-// empty slot is always choosing. Three bars again closes it, and gives the world to the selected lane if no lane plays it yet. All that the top knobs
-// change from one opening to the next is one step of UNDO (visit), and each world passed on the way keeps the settings it was left with (app/Picker.h).
-// A world that lanes ride (World.h `ride`) plays no hits: the lanes keep their own and read them in its order. So CHANNEL's place is ABOARD, the selected
-// lane on or off; three bars puts the drums on, if nobody rides yet; CYCLE goes by whole rounds of its order; and QUANTIZE has nothing to do, and says so.
+// WORLD (issue 2018): a World plays over the lane picked, and lifts off again; the lane's own pattern stays underneath. Top row, the lane's: LANE n IN (no
+// World, then every World in an order that never changes), its PART in it, what its own STEPS do meanwhile, and how far its notes RANGE. Bottom row: the
+// World's own four. The knob key brings what the World runs by (three bars puts it away): PRESET, SEED, HEARS, and CYCLE, MISCHIEF, QUANTIZE, GRID.
+// The song has it at once, and the sequencer lets the lane in or out on the bar line (Transport::seat). LANE n IN is a picker (app/Picker.h): the names
+// go with each click, the World comes when the hand rests, one visit is one UNDO, and a World gone past keeps what it was set to while the visit lasts.
+// A Ground holds kWorldSlots Worlds; which place one has is nobody's business but this file's: no page names it. The arrows show the other World.
+// A World that lanes ride (World.h `ride`) plays no hits: its lanes keep their own and read them in its order, so PART and RANGE have nothing to do.
 class WorldMode final : public ModeController {
    public:
-    enum Tag : int16_t { WorldKnob = B::Mode, Cycle, Mischief, Quantize, Channel, Type, Preset, Seed, Hears, Grid, Aboard };
+    enum Tag : int16_t { WorldKnob = B::Mode, Lane, Channel, Meanwhile, Range, Preset, Seed, Hears, Cycle, Mischief, Quantize, Grid };
 
     explicit WorldMode(Panel& p) : p_(p) {}
 
@@ -30,45 +29,52 @@ class WorldMode final : public ModeController {
     const void* value(const Bind& b) const override;
     bool key(Key k) override;
     uint32_t visit(const Bind& b) const override;
-    void rest() override;           // the world the knob is at comes now
+    void rest() override;           // the lane goes into the World the knob is at
 
-    void entered();                 // on opening the page: the selected lane's slot (its SOURCE's, or A)
-    void show(int slot);            // that slot, for the selected lane (a page come back to)
-    int slot() const;               // the slot on show, following the selected lane until the arrows pick the other
-    bool laneTaps() const;          // the selected lane plays this slot (so CHANNEL is its own)
-    bool choosing() const;
-    void settle();                  // each pass of the main loop: the world the knob is at comes once the hand rests
-    Choices choices() const;        // the names to choose from: of the worlds, or of the presets, whichever knob turned last
+    void entered();                 // on opening the page: the World of the lane picked, or the one that was on show
+    int slot() const;               // the World on show
+    void show(int slot);            // that one, if there is one
+    int here() const;               // how many Worlds the Ground has
+    bool choosing() const;          // the level above: what the World runs by
+    bool listing() const;           // the names are on show
+    void settle();                  // each pass of the main loop
+    Choices choices() const;        // the names to choose from: the Worlds, or the presets on the level above
     const char* choiceName(int i) const;
-    int gives() const;              // the lane three bars gives this world to, or -1: a lane plays it already, or there is no world, or one that lanes ride
-    int boards() const;             // how many lanes three bars puts on a world that lanes ride: 0 when one is on it
-
-    void level(bool on);            // the choosing knobs shown, or put away: what was only looked at changes nothing (app/KeyFeel.h)
+    void level(bool on);
+    bool give(int lane, int slot);  // lane into the World in `slot`, or out of its own (-1); false: it can't, and says why
 
    private:
-    struct Held { uint8_t knobs[cap::kWorldKnobs]; uint8_t shyMischief; };
-    static Held heldOf(const WorldSetup& w);
+    static constexpr uint32_t kListMs = 1200;   // the names stay this long after the last click
+    void follow();
     void open();                    // a visit, if none goes on
-    void choose(int place);         // the slot's world, as it was left or at its own defaults, hearing a lane if it needs one
-    const worlds::WorldDesc* coming(Held& h) const;   // what the names say the slot holds: what is there, or the world the knob is at
-    // The presets as PRESET goes through them: what the player came with first, if it is none of them
+    const worlds::WorldDesc* coming(WorldSetup& w) const;   // what the names say: the World on show, or the one the knob is at
+    // The presets as PRESET goes through them: what the player had set first, if it is none of them
     struct Presets { int n, at; bool own; };
     Presets presets() const;
-    int hearable(int from, int dir) const;   // the next lane from `from` this slot may hear, or -1
-    void done();
-    uint32_t boarding() const;      // ... and which
-    bool rides() const;             // the slot holds a world that lanes ride
+    int hearable(int slot, int from, int dir) const;   // the next lane from `from` that slot may hear, or -1
+    uint8_t heardFirst(int slot) const;
+    bool needed(int slot, int but) const;
+    int slotOf(int place) const;
+    int placeNow() const;           // the World the lane is in, by its place in the list; 0 none
+    int partFor(int lane, int slot) const;
+    bool room() const;
+    bool rides() const;
 
     Panel& p_;
     static constexpr int kMostWorlds = 30;   // count-ok: the registry's, with room (WorldMode.cpp holds it)
-    Picker<Held, kMostWorlds> pick_;
-    int8_t pickGround_ = 0, pickSlot_ = 0;
-    core::UnitId pickType_ = core::kNoUnit;   // what the visit last left in the slot: another there now came from elsewhere (UNDO, a load)
-    int16_t choice_ = Type;
-    bool choose_ = false;
+    Picker<WorldSetup, kMostWorlds> pick_;
+    WorldSetup was_{};              // what stood in the place this visit has made
+    LaneHead had_{};                // the lane as it came
+    uint32_t turnedAt_ = 0;
+    uint8_t own_[cap::kWorldKnobs] = {};
+    int16_t choice_ = Lane;
+    int8_t made_ = -1, pickGround_ = 0, pickLane_ = 0, lastPlace_ = 0, ownPlace_ = 0;   // ownPlace_: the World own_ is of, 0 none
     int8_t slot_ = 0;
-    int8_t forLane_ = -1;           // the lane slot_ was picked for: another lane selected follows its own slot again
+    int8_t forLane_ = -1;           // the lane slot_ was picked for: another lane selected follows its own World
+    bool choose_ = false, looked_ = false;   // looked_: the arrows show a World that is not the lane's
 };
+
+int worldOfLane(const LaneHead& h);   // the slot of the World the lane is in or rides, -1: none
 
 // A lane's channel on the world it plays: a cell here and on SOURCE.
 void describeChannel(const Ground& g, const LaneHead& l, Cell& c);

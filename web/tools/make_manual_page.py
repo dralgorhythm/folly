@@ -102,7 +102,7 @@ class Controls:
     @staticmethod
     def label(k):
         k = k.strip().strip("*").replace(" (SHIFT: more)", "")
-        return "" if k == "—" else re.sub(r" G?\d+$", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL, the song page's "BARS G1" Ground 1's BARS)
+        return "" if k == "—" else re.sub(r" G?\d+(?= IN$|$)", "", k)   # (MIX's "LEVEL 1" is lane 1's LEVEL, the song page's "BARS G1" Ground 1's BARS)
 
     def faces(self, page, lane=None):
         return [r for r in self.rows if r[0] == page and (lane is None or r[2] == lane)]
@@ -148,7 +148,7 @@ class Manual:
                 break
         else:
             known = self.facts["screens"].get(place, []) + [k for w in self.worlds if place in (w["name"], "WORLD") for k in w["knobs"]]
-            if label not in [re.sub(r" \d+$", "", k) for k in known]:
+            if label not in [re.sub(r" \d+(?= IN$|$)", "", k) for k in known]:
                 raise Wrong(f"{place} has no knob {label}")
         return f'<kbd class="kn">{esc(label)}</kbd>'
 
@@ -223,7 +223,7 @@ class Manual:
         if name not in self.facts["screens"]:
             raise Wrong(f"no screen {name} in facts.json")
         self.page_named.add(name.split()[0])
-        knobs = [re.sub(r" \d+$", "", k) for k in self.facts["screens"][name]]
+        knobs = [re.sub(r" \d+(?= IN$|$)", "", k) for k in self.facts["screens"][name]]
         return self.grid(title or name, knobs, name, name.split()[0], *filter(None, [also]))
 
     def engine(self, name):

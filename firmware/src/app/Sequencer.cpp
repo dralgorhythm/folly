@@ -653,7 +653,8 @@ DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
         turns_ = 0;
     }
     if (in != cap::kStepsPerBar - worlds_.settles()) return;
-    read(coming_);
+    if (tp_.seatsHeld) coming_ = seats_;
+    else read(coming_);
     turnAt_ = core::tickOf(g + (uint32_t)worlds_.settles(), 0);
     for (int li = 0; li < kLanes; ++li) turns_ |= (uint16_t)((coming_.on[li] != seats_.on[li]) << li);
 }

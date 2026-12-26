@@ -151,7 +151,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int worldLane(int slot, int channel) const override;
     uint16_t rest() const override;
     uint8_t worldEnergy() const override { return tp_.playing ? tp_.energy : pattern().rest; }
-    bool worldChoosing(int& gives) const override;
+    bool worldChoosing() const override;
     // What a scene of the selected lane is drawn from: its engine's first `n` values as they sound now, LISTEN on them, on their way there (app/Ease.h)
     void heardNow(int16_t* v, int n) const;
     void easedLamps(int16_t* v, int n) const;   // the MOD page's string, on its way to a new wave
@@ -423,6 +423,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void goTo(const Spot& s);
     bool borrowKeyDown(Key k);       // a page of the three upper rows, held: it is on show while something is used
     void borrowKeyUp(Key k);
+    bool worldHeld() const { return holds_.borrow == Key::Osc1 && ps.mode == Mode::World; }   // the sine key down: the lane keys send lanes into the World on show, and out of theirs
+    void worldTap(int i);
     bool verbHere(Key k) const;
     void verbKeyDown(Key k);
     void verbKeyUp(Key k);

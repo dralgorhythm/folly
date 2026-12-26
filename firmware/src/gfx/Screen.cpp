@@ -31,38 +31,23 @@ struct ModeView {
 static bool emptySlot(const Ui& ui) { return !worlds::find(ui.worldSetup(ui.worldPage().slot()).type); }
 static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const WorldMode& w = ui.worldPage();
-    if (!w.choosing()) return;
+    if (!w.listing() && !w.choosing()) return;
     const names::Lit lit = names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
-    if (f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // the World before it plays on to the bar line
-    if (emptySlot(ui)) return;
-    names::level(cv, acc);
-    Str<24> t;
-    if (const int on = w.boards()) names::sign(cv, acc, t.num(on).add(on == 1 ? " LANE GETS ON" : " LANES GET ON").c_str());
-    if (w.gives() < 0) return;
-    t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
-    names::sign(cv, acc, t.c_str());
+    if ((f.wait.into | f.wait.outOf) >> ui.sel() & 1 || f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // what played before it plays on to the bar line
+    if (w.choosing()) names::level(cv, acc);
 }
 
-// WORLD's label says which lanes the world plays, and for a picked lane it does not play, the key that gives it one: the page looked like
-// the place to hand a lane over and never said it was SOURCE's.
+// Under the scene: whose the World on show is, and how several lanes go in at once
 static void drawWorldLanes(Canvas& cv, const Ui& ui) {
     const int slot = ui.worldPage().slot();
-    if (emptySlot(ui)) return;
-    const Ground& g = ui.pattern();
-    const auto plays = [&](int i) { return heardFrom(g.lanes[i]) == SRC_WORLD && g.lanes[i].world == slot; };
+    if (emptySlot(ui)) { Text none; none.add("NO WORLD HERE YET: TURN LANE ").num(ui.sel() + 1).add(" IN"); page::footer(cv, none.c_str()); return; }
+    Text who;
     int n = 0;
-    for (int i = 0; i < kLanes; ++i) n += plays(i);
-    Text more;
-    more.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");   // (short: the scene moves under every tile of it)
-    for (int i = 0; i < kLanes; ++i)
-        if (plays(i)) more.ch(' ').num(i + 1);
-    const bool mine = plays(ui.sel());
-    if (ui.worldPage().choosing()) return;   // (the chooser says who would play the World it is on, not this one's lanes)
-    page::note(cv, more.c_str());
-    if (mine) return;
-    Text key;
-    key.add(GLYPH_FORK " LETS IT PLAY LANE ").num(ui.sel() + 1);
-    page::footer(cv, key.c_str());
+    for (int i = 0; i < kLanes; ++i) n += worldOfLane(ui.pattern().lanes[i]) == slot;
+    who.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");
+    for (int i = 0; i < kLanes; ++i) if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
+    who.add(GLYPH_DOT "HOLD ").add(app::keymap::capOf(Key::Osc1)).add(" AND TAP LANES");
+    page::footer(cv, who.c_str());
 }
 
 // A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was.
@@ -241,7 +226,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
         if (w.card[s]) add(slotColour((CardSlot)s), false, Soon);   // (no word: a small card)
         if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true, Soon);
     }
-    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false, Soon).ch((char)('A' + s));
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) { const worlds::WorldDesc* const d = worlds::find(ui.worldSetup(s).type); if (d) add(kCapInk, false, Soon).upper(d->name); }   // (a World that takes another's place)
     const int count = n;   // it stands at the end of the bar line's, whose it counts
     add(kAmber, false, Never);
     tk[count].bare = true;
@@ -654,8 +639,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
-        const Backdrop* const world = heardFrom(ui.lane()) == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
-        return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the stones' meadow: a lane that plays by itself, and NOTES
+        return views::backdropOf(core::unit::Transport);   // the stones' meadow
     }
     if (ui.mode() == Mode::Step) return nullptr;
     if (ui.mode() != Mode::Sound) return shoreByNight();

@@ -134,13 +134,13 @@ std::string facts() {
             r.ui->settle();
             Cell c[8];   // count-ok: as above
             r.ui->cells(c);
-            const std::string at = c[0].tag.n == 1 ? std::string("WORLD ") + c[0].tag.c_str() : c[0].value.c_str();   // (a World's stop: A or B beside the knob's name, the World's own as its value)
+            const std::string at = c[0].value.c_str();
             if (last == at) break;
             last = at;
             cells("SOURCE " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD PLAY", "world_fireflies"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+            {"WORLD", "world_fireflies"}, {"WORLD RUNS", "world_choose"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())

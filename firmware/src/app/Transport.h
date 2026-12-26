@@ -133,7 +133,7 @@ struct Transport {
     // two differ it waits (seatWaits). The audio interrupt's
     volatile uint8_t seat[kLanes] = {};
     volatile uint16_t reseat = 0;      // a bit per lane the main loop has taken out of its World to be heard at once (PRINT, CLEAR)
-    volatile uint8_t worldSoon = 0;    // a bit a world slot that is being chosen for: its next World comes on the beat, not the bar line. The main loop's
+    volatile uint8_t seatsHeld = 0;    // 1 while a hand sends lanes in and out (the sine key held): they wait for it, and all go on one bar line
     volatile uint32_t patChanges = 0;  // pattern switches made by the sequencer (the UI drops an open lock on each)
     volatile uint32_t songEnds = 0;    // a song that stops has ended
     volatile uint16_t reread = 0;      // a bit per lane the main loop rewrote between two step lines (PRINT): the sequencer reads its next step again

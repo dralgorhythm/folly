@@ -219,12 +219,12 @@ int main() {
             for (const LaneHead& h : r.pj->grounds[0].lanes) riders += rideOf(h) != 0;
             for (const WorldSetup& w : r.pj->grounds[0].worlds) depots += w.type == core::unit::Switchyard;
             check(p.name.rfind(p.song, 0) == 0 && p.lanesOn == kLanes && p.place == Place::World, p.name + ": its own song, on the WORLD page");
-            const uint8_t cut = r.pj->grounds[0].worlds[r.ui->face()].knobs[2];   // count-ok: CUT
+            const uint8_t cut = r.pj->grounds[0].worlds[r.ui->worldPage().slot()].knobs[2];   // count-ok: CUT
             if (p.name.find("DOORS") != std::string::npos) check(cut >= 96, p.name + ": CUT at " + std::to_string(cut));   // count-ok: its last stop, 1/32
             check(depots == 1 && riders >= 3, p.name + ": " + std::to_string(riders) + " lanes ride");
             if (p.name.find("DOORS") != std::string::npos) check(p.doors == 3, p.name + ": " + std::to_string(p.doors) + " held at once");
         }
-        const WorldSetup& w = r.pj->grounds[0].worlds[r.ui->face()];
+        const WorldSetup& w = r.pj->grounds[0].worlds[r.ui->worldPage().slot()];
         check(w.type == core::unit::Switchyard && memcmp(w.knobs, worlds::switchyard::kPreset[worlds::switchyard::kShiftChange].knobs, sizeof w.knobs) != 0, "the depot's page is the one that is open, and its knobs were turned");
     }
     {   // SOUNDS with a full card: the list moves in each part, through every folder in the second
@@ -332,12 +332,11 @@ int main() {
     {
         Rig r;
         board::makeEnginesScene(*r.pj);
-        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "SOURCE", "NOTES", "STEPS", "MIX", "HAND", "OSC 2", "GRIT", "MORE", "SLICE", "SOURCE", "SOUNDS"};
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "SOURCE", "NOTES", "STEPS", "MIX", "HAND", "OSC 2", "GRIT", "MORE", "SLICE", "SOUNDS"};
         const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
         for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
         const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };
         check(knobsOf("SEND A").rfind("TIME,", 0) == 0 && knobsOf("SEND B").rfind("SIZE,", 0) == 0, "each send on its own row");
-        check(knobsOf("SOURCE OF A WORLD") != knobsOf("SOURCE"), "a world plays that lane: " + knobsOf("SOURCE OF A WORLD"));
         check(knobsOf("CHORUS").rfind("RATE,", 0) == 0, "the chorus is slot A's: " + knobsOf("CHORUS"));
     }
     {
@@ -351,7 +350,7 @@ int main() {
         board::makeViewsScene(*r.pj);
         const Place want[] = {Place::Home, Place::Body, Place::Excite, Place::Body, Place::Mix, Place::Mix, Place::World};
         const std::vector<Part> parts = walk(r, board::ViewTour::Views);
-        const char* const knobs[] = {"TEMPO,ENERGY,LEVEL,FILTER", "CUTOFF,", "SRC A,", "TUNE,", "PUSHED BY,FOLLOW", "LEVEL 7,LOW 7", "WORLD,"};   // the page each view is there for
+        const char* const knobs[] = {"TEMPO,ENERGY,LEVEL,FILTER", "CUTOFF,", "SRC A,", "TUNE,", "PUSHED BY,FOLLOW", "LEVEL 7,LOW 7", "LANE 3 IN,SEED,"};   // the page each view is there for
         for (size_t i = 0; i < parts.size(); ++i) {
             printf("%-14s %-7s %s %u ms, knobs 1, 3, 6, 8: %s\n", parts[i].name.c_str(), parts[i].turning ? "turning" : "still", parts[i].face.c_str(), (unsigned)parts[i].ms, parts[i].knobs.c_str());
             check(parts[i].place == want[i / 2], parts[i].name + " opens its page");

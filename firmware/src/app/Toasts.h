@@ -329,15 +329,21 @@
     X(MoverAimed, "@")                                      \
     X(MoverCant, "NO MOD ON @")                             \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
-    X(NoWorldInSlot, "NO WORLD IN SLOT")                    \
+    X(NoWorldInSlot, "NO WORLD HERE YET")         \
     X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
-    X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
+    X(LaneInNoWorld, "IN NO WORLD")                \
+    X(LaneFollows, "IT FOLLOWS A LANE")            \
+    X(WorldsBusy, "BOTH WORLDS ARE BUSY")          \
+    X(OneWorldHere, "ONE WORLD HERE")                       \
+    X(LaneNoSteps, "LANE # OUT: EMPTY")            \
+    X(LaneInName, "LANE # IN @")                            \
+    X(LaneOut, "LANE # OUT")                                \
+    X(LaneStays, "LANE # STAYS")                            \
+    X(StepsUnder, "KEPT, ITS WORLD PLAYS")         \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
     X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
-    X(LanesAboard, "LANES ABOARD: #")                       \
     X(LanesKeepTiming, "LANES KEEP THEIR TIMING")           \
     X(NeedsNormalSpeed, "NEEDS NORMAL SPEED")               \
-    X(LanePlaysName, "LANE # PLAYS @")                      \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \
     X(SlicesFull, "SLICES ARE FULL")                        \
