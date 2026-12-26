@@ -168,7 +168,7 @@
   {"key": 27, "how": "hold", "where": "anywhere", "does": "Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on", "built": true},
   {"key": 29, "how": "press", "where": "anywhere", "does": "undo: what still waits for the bar, then every press and every turn, the last first", "built": true},
   {"key": 29, "how": "SHIFT +", "where": "anywhere", "does": "redo what undo took back", "built": true},
-  {"key": 30, "how": "hold", "where": "anywhere", "does": "the other half of a key (SHIFT + it)", "built": true},
+  {"key": 30, "how": "hold", "where": "anywhere", "does": "the other half of a key (SHIFT + it); on HOME, TEMPO's knob is SWING", "built": true},
   {"key": -1, "how": "press", "where": "HOME", "does": "play the lane's sound and select the lane", "built": true},
   {"key": -1, "how": "SHIFT +", "where": "HOME", "does": "select the lane without playing it", "built": true},
   {"key": -1, "how": "press", "where": "the sound pages, MOD, FX, SOUNDS", "does": "play the lane's sound and select the lane (nine dots held: select it in silence)", "built": true},

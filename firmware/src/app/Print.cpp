@@ -84,6 +84,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
     }
     setSource(h, SRC_STEPS);   // frozen to steps
+    h.rests = 0;   // (what THIN rested was not heard, so it is not here)
     setStepRate(h, PR_NORMAL);   // (as they were heard)
     setRide(h, 0);   // (the order it rode is in the steps now)
     h.len = (uint8_t)p.len;
@@ -121,7 +122,7 @@ int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintP
     return lost;
 }
 
-void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
+void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out, const ThinCut& cut) {
     out.len = h.len ? h.len : 1;
     out.window = out.len;
     out.hits = out.merged = out.cut = 0;
@@ -131,13 +132,18 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
         out.src[j] = kNoStep;
     }
     if (!ph.len) return;
+    const auto heard = [&](int k, int i, int half) {
+        StepCore c = ph.steps[(h.rotate + k) % ph.len];
+        if (cut.rests(phraseScore(c, i, half))) setStepOn(c, false);
+        return c;
+    };
     for (int i = 0; i < out.len; ++i) {
         if (phraseRate(h) == PR_HALF && (i & 1)) continue;
         const int k = phraseRate(h) == PR_HALF ? i / 2 : phraseRate(h) == PR_DOUBLE ? 2 * i : i;
-        const StepCore& a = ph.steps[(h.rotate + k) % ph.len];
+        const StepCore a = heard(k, i, 0);
         StepCore s = a;
         if (phraseRate(h) == PR_DOUBLE) {
-            const StepCore& b = ph.steps[(h.rotate + k + 1) % ph.len];
+            const StepCore b = heard(k + 1, i, 1);
             if (!stepOn(a)) s = b;
             if (stepOn(a) && stepOn(b) && ratchet(a) == 1) s.energy = packEnergy(energyLo(a), energyHi(a), 2);
             s.micro = (int8_t)(s.micro / 2);

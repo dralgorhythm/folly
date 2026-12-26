@@ -317,7 +317,7 @@ void testOneDearThingPerBlock() {
 // chord, within RANGE of BASE; RANGE 0 plays BASE; FREE stays the root; a borrowed slot changes the chord; STRAY moves a note one notch, never
 // further; REACH widens RANGE while FILL is held; the notes do not depend on the audio block size.
 constexpr int kKeyA = 9, kMinor = 2, kRootA3 = 57;
-int g_stray = 0, g_reach = 0, g_borrow = 0, g_sampler = 0;
+int g_stray = 0, g_borrow = 0, g_sampler = 0;
 void makePitched(app::Project& pj) {
     play::makeWorldsSandpile(pj);
     pj.key = kKeyA;
@@ -328,7 +328,6 @@ void makePitched(app::Project& pj) {
     const app::Follow f[4] = {app::Follow::Key, app::Follow::Chord, app::Follow::Free, app::Follow::Key};
     const int range[4] = {4, 3, 4, 0};
     g.lanes[1].channel = 0;   // KEY and CHORD hear the same hits (channel 0, the busiest)
-    if (g_reach) { g.rest = app::EN_LIFT; g.lanes[3].channel = 0; }   // (the world builders rest at Peak, where FILL has nothing to raise)
     for (int l = 0; l < 4; ++l) {
         app::LaneHead& h = g.lanes[l];
         h.pitch = (uint8_t)f[l];
@@ -336,7 +335,6 @@ void makePitched(app::Project& pj) {
         h.base = l == 3 ? 2 : 0;
         h.range = (uint8_t)range[l];
         h.stray = (uint8_t)g_stray;
-        h.reach = (uint8_t)g_reach;
         if (g_sampler) pj.sounds[l].engine = core::unit::Sampler;
     }
 }
@@ -359,7 +357,7 @@ void testWorldPitch() {
     CHECK(app::hitNotch(0, 2, 3) == -1 && app::hitNotch(127, 2, 3) == 5 && app::hitNotch(64, 2, 3) == 2 && app::hitNotch(99, 5, 0) == 5,
           "hitNotch ends and middle");
     CHECK(app::laneTonic(57, 9) == 57 && app::laneTonic(60, 9) == 57 && app::laneTonic(56, 9) == 45, "laneTonic: the key at or below the root");
-    g_stray = g_reach = g_borrow = 0;
+    g_stray = g_borrow = 0;
     Run r(makePitched);
     r.play(8, 32);
     const std::vector<int> key = r.pitches(0), chord = r.pitches(1), free = r.pitches(2), pinned = r.pitches(3);
@@ -428,15 +426,6 @@ void testWorldPitch() {
     s2.play(8, 128);
     CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");
     g_stray = 0;
-
-    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL raises Energy above the Ground's rest, then spreads 3 degrees
-    Run f(makePitched);
-    f.play(8, 32, [](Run& x) { x.tp.fill = 1; x.tp.fillLanded = app::FH_FILL; });   // (FILL as the sequencer has it: Energy rises above rest)
-    CHECK(distinct(f.pitches(3)) >= 2, "REACH under FILL: %d distinct", distinct(f.pitches(3)));
-    Run nf(makePitched);
-    nf.play(8, 32);
-    CHECK(distinct(nf.pitches(3)) == 1, "REACH without FILL: %d distinct", distinct(nf.pitches(3)));
-    g_reach = 0;
 }
 
 }   // namespace

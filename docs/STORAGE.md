@@ -97,7 +97,9 @@ a build of that day put on an older song it kept (`noOldMark`), does not load: t
 shows the name, and the next save there replaces it. The same goes for a kit with an older sound, and a preset from before DRIVE and BITS were as they are.
 Until the first release a change to what a sound's values mean moves `kSoundsNow`, which refuses kits too; one to a song's steps or Grounds
 gets a mark in META, which no kit has (`kStepsNow`). The first: a lit step under a EUCLID rhythm waits since #2042, and before it flipped that
-hit, so a song without the mark that has such a lane is refused; every other song from between the two loads. From the release on it converts. The other way is not guarded: a build from before
+hit, so a song without the mark that has such a lane is refused; every other song from between the two loads. REACH is gone (#2048: how much wider a World's
+RANGE got with ENERGY): its byte reads as 0 and is not used again, so a song that had one loads and its World plays the narrower range. That loss is accepted:
+no Starter, card or kit ever wrote it. THIN is a byte of its own at the end of a lane's record, off in a file without it. From the release on it converts. The other way is not guarded: a build from before
 the change reads a newer song's lanes on other notes, and what it saves is lost for good. Never go back to an older build with songs a newer one saved.
 
 One exception, accepted before the first release: a sound that still holds an LFO of its own (PRISM, the sampler; gone since #2050) opens and plays without it.

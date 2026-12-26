@@ -204,7 +204,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Lane, How::Hold, Where::Any, "Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on", true},
     {Key::SongK, How::Tap, Where::Any, "undo: what still waits for the bar, then every press and every turn, the last first", true},
     {Key::SongK, How::Shift, Where::Any, "redo what undo took back", true, "REDO"},
-    {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},
+    {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it); on HOME, TEMPO's knob is SWING", true},
     {kLaneKeys, How::Tap, Where::Home, "play the lane's sound and select the lane", true},
     {kLaneKeys, How::Shift, Where::Home, "select the lane without playing it", true, "SELECT"},
     {kLaneKeys, How::Tap, Where::Sounding, "play the lane's sound and select the lane (nine dots held: select it in silence)", true},

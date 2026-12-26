@@ -13,6 +13,7 @@
 #include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Row.h"
+#include "app/Thin.h"
 #include "app/Performers.h"
 #include "app/Transport.h"
 #include "app/WorldSlots.h"
@@ -616,6 +617,13 @@ class Sequencer {
     void seatNow(uint32_t lanes);
     void seated();
     uint8_t playedBy(int li, const LaneHead& h) const { return inWorlds_ >> li & 1 ? (uint8_t)SRC_WORLD : h.source; }   // heardFrom, as it is now
+    // (THIN's after those: a lane that has none asks its head and no more)
+    ThinRing thin_;   // what THIN weighs a World's hits against
+    bool thinned(int li, int i, const StepCore& sc) const { return gr_->lanes[li].rests && cuts_.of(*gr_, tp_.pat, li, nullptr).rests(sc, i); }
+    bool thinWorld(int li, int gi, int s, const worlds::TimedHit& h, core::Tick at, int place, bool home);
+    bool thinSilences(int li, int i, const StepCore& sc, core::TickPos line, int micro);
+    void thinWork();
+    mutable ThinCuts cuts_;   // ... and what is left of a lane's own, and its phrase's
 };
 
 }  // namespace app

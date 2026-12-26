@@ -8,6 +8,7 @@
 
 #include "app/HitRing.h"
 #include "app/Model.h"
+#include "app/Thin.h"
 
 namespace app {
 
@@ -54,7 +55,7 @@ int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintP
 // A phrase lane's PRINT (F03, design 15): the phrase as lane `h` plays it (ROTATE, RATE, LENGTH; every hit, whatever Energy thins), not the hits
 // the ring heard. HALF stretches each step over two (gate and offset doubled); DOUBLE keeps a step's first hit and makes both a ratchet of two.
 // No locks (a phrase holds none): every src is kNoStep.
-void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out);
+void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out, const ThinCut& cut = ThinCut());   // `cut`: what THIN rests is not heard, so it is not printed
 // The other way: lane `lane`'s own steps, its Euclid rhythm in them, as a phrase (its steps, length and kind; the caller names it). `role`: its sound's. A lane
 // whose every hit is the scale's plain chord is a CHORD phrase. Each note is the position its step sits on, as the lane counts (app/Spelling.h stepNotch): a
 // phrase's steps are positions. Returns the hits; `lost`, the locks a phrase can't hold.

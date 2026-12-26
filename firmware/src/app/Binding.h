@@ -34,7 +34,7 @@ enum Shared : int16_t {
 
 // the rows of the field table, in the order of kBindDescs (Bindings.cpp checks that they agree)
 enum class BD : uint8_t {
-    Tempo, Swing, LaneLevel, Rotate, Note, Pitch, Velocity, Gate, Prob,
+    Tempo, Swing, Rotate, Note, Pitch, Velocity, Gate, Prob,
     ArpMode, ArpRate, ArpOct, ArpGate, Chord, Inversion, Voicing, Strum,
     Key, Scale, MidiCh, MidiNote,
     PartPrio, PartLevel, Master, PartVoices,

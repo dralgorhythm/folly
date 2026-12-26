@@ -598,7 +598,7 @@ int behind(const Page& p, int knob) {
 enum class Walk { Mix, Gold, Home, Notes };   // Gold: MIX with nine dots held
 int walkPage(Walk page, int knob) {
     const bool home = page == Walk::Home;
-    constexpr int kLeast = 150;
+    const int kLeast = home && (knob == 4 || knob == 6) ? 90 : 150;   // count-ok: DELAY and THIN move single hits of one row: a quarter is one hit, or its echoes
     const int kQuarters = page == Walk::Notes && knob == 1 ? 3 : 4;   // (ROOT: two octaves on, only the rail's name is another)
     Rig r;
     makeDemo(*r.pj);

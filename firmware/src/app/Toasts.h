@@ -333,7 +333,9 @@
     X(NoWorldInSlot, "NO WORLD HERE YET")         \
     X(SourceMakesHits, "PATTERN MAKES THE HITS")            \
     X(LaneInNoWorld, "IN NO WORLD")                \
-    X(LaneFollows, "IT FOLLOWS A LANE")            \
+    X(LaneFollows, "IT FOLLOWS LANE #")            \
+    X(NothingToThin, "NOTHING TO THIN HERE")       \
+    X(ThinRestsIt, "HOME'S THIN RESTS IT")         \
     X(WorldsBusy, "BOTH WORLDS ARE BUSY")          \
     X(OneWorldHere, "ONE WORLD HERE")                       \
     X(NoStepsYet, "NO STEPS YET")                  \

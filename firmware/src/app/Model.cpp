@@ -16,6 +16,7 @@
 #include "worlds/World.h"           // what a world answers a lane that rides it (its header only)
 
 #include <algorithm>
+#include <atomic>
 #include <math.h>
 
 namespace app {
@@ -269,7 +270,9 @@ void laneToSteps(Ground& g, int lane) {
     LaneHead& h = g.lanes[lane];
     const bool dealt = h.source == SRC_EUCLID;
     for (int i = 0; dealt && i < h.len; ++i) setStepOn(stepAt(g, lane, i), stepPlays(g, lane, i, false));
-    lanePlays(h, SRC_STEPS);   // (first: the hits are the same from one step to the next, whenever the sequencer looks)
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    lanePlays(h, SRC_STEPS);   // (between: the hits are the same from one step to the next, whenever the sequencer looks)
+    std::atomic_signal_fence(std::memory_order_seq_cst);
     if (dealt) h.euK = h.euR = 0;
 }
 

@@ -7,7 +7,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
-| HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
+| HOME | HOME | any | TEMPO · ALL FILTER · ENERGY · MAIN | DELAY 1 · LEVEL 1 · THIN 1 · FILTER 1 |
 | WORLD | WORLD | any | LANE 1 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | NOTES | NOTES | any | PITCH · ROOT · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · SLIDE |
 | STEPS | STEPS | any | PATTERN · HITS · ROTATE · FILL | RATE · LENGTH · LILT · LEAN |
@@ -54,7 +54,6 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | INFO | SETUP | any | CLOCK · — · — · — | TEMP RELEASE · TEMP LAND · — · — |
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
-| HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · FILTER |
 | WORLD | WORLD | SAMPLER | LANE 8 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | NOTES | NOTES | SAMPLER | PITCH · KICK · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · *SLIDE* |
 | EXCITE | SAMPLE | SAMPLER | KICK · START · END · PLAY | PITCH · FINE · REVERSE · GAIN |

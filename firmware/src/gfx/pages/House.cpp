@@ -5,6 +5,7 @@
 #include "app/ChordSound.h"
 #include "app/Slides.h"
 #include "app/StepNote.h"
+#include "app/Thin.h"
 #include "core/PictureId.h"
 #include "engines/Registry.h"
 #include "gfx/ArtPixel.h"
@@ -99,6 +100,7 @@ struct House {
     const LaneHead& own = ui.lane();
     const int sel = ui.sel();
     const bool smp = samplerOf(pj, sel), steps = ownsSteps(own);
+    const ThinCut spared = own.rests && playsOwnSteps(own) ? thinCut(g, sel) : ThinCut();
     bool bare = false;    // the room just opened, before its lanterns are in
     int bar = 0;          // of the picked lane
     const int16_t* old = nullptr;   // every small room's first step, where it is not this moment's: the way they were, while the next go over them
@@ -193,7 +195,7 @@ struct House {
             const int most = (gateLen(st.c.gate) + kGatePerStep - 1) / kGatePerStep;
             for (int k = 1; k < most && i + k < own.len; ++k) {
                 const StepView next = stepView(g, sel, i + k, f.tp.fill, true);
-                if (next.on && !left(next.c)) { st.c.gate = gateOf(k * kGatePerStep); break; }
+                if (next.on && !left(next.c, i + k)) { st.c.gate = gateOf(k * kGatePerStep); break; }
             }
         }
         if (steps) { if (st.on) st.c.vel = (uint8_t)clampi(lift.of(i, st.c.vel), 1, 127); return st; }   // (LILT: as big and as bright as it sounds)
@@ -234,14 +236,14 @@ struct House {
     }
     int middle(int semis, int floor) const { return floor - 7 - (clampi(semis, low, low + rows) - low) * 45 / rows; }   // a lantern's
 
-    bool left(const StepCore& s) const { return !playsOwnSteps(own) || belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now, or the World over the lane rests them all
+    bool left(const StepCore& s, int i) const { return !playsOwnSteps(own) || spared.rests(s, i) || belowWindow(s, f.energy) || aboveWindow(s, f.energy) || !condPlays(s.cond, f.energy); }   // its ENERGY or PLAYS leaves it out now, or HOME's THIN, or the World over the lane rests them all
     // Step i of the open room sounds: the playhead is on it, and it was struck there (a chance may have left it out)
     bool sounds(int i, const StepCore& s) const {
         if (!playing()) return false;
         const float gone = at - (float)i;
         const int gate = gateLen(s.gate);
         const float held = arps ? 1.0f : !steps || gate < kGatePerStep ? 0.7f : (float)gate / kGatePerStep;
-        return gone >= 0.0f && gone < held && (float)f.hitAgeMs < gone * stepMs(pj, g, sel) + 120.0f && !(steps && left(s));
+        return gone >= 0.0f && gone < held && (float)f.hitAgeMs < gone * stepMs(pj, g, sel) + 120.0f && !(steps && left(s, i));
     }
 
     // The step in the first window of a lane that is not picked. The window under the playhead is the one that sounds, whatever the lanes' lengths;
@@ -256,7 +258,7 @@ struct House {
     bool glows(int i, const StepCore& s, int far) const {
         constexpr float kWideMs = 120.0f, kNearMs = 250.0f;   // since it was struck
         const float gone = (at - (float)i) * stepMs(pj, g, sel);
-        return sounds(i, s) || (gone >= 0.0f && gone < (far == 2 ? kWideMs : kNearMs) && (float)f.hitAgeMs < gone + 120.0f && !(steps && left(s)));
+        return sounds(i, s) || (gone >= 0.0f && gone < (far == 2 ? kWideMs : kNearMs) && (float)f.hitAgeMs < gone + 120.0f && !(steps && left(s, i)));
     }
 
     // a lane that is not picked: a window a step, lit as it plays
@@ -288,7 +290,7 @@ struct House {
         const int n = stairOf(i, st, notes), w = clampi(kEach / n - 1, 1, 12), x = x0 + 1 + (st.c.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep;
         const int now = playing() && (int)at == i && sounds(i, st.c) ? (int)((at - (float)i) * (float)n) : -1, light = clampi((kTall - 2) * own.arp.gate / 100, 1, kTall - 2);
         const bool paper = w > 3;
-        const uint32_t rest = mix(colour(), kRoom, left(st.c) ? 60 : (140 + st.c.vel * 115 / 127) * (100 + st.c.prob) / 200), cord = mix(colour(), kRoom, paper ? 110 : 170);
+        const uint32_t rest = mix(colour(), kRoom, left(st.c, i) ? 60 : (140 + st.c.vel * 115 / 127) * (100 + st.c.prob) / 200), cord = mix(colour(), kRoom, paper ? 110 : 170);
         const auto high = [&](int k) { return clampi(middle(notes[k], fl), y0 + 4 + kTall / 2, fl - kTall / 2 - 1); };
         put(cv, kCord, x + w / 2, y0 + 3, 1, high(0) - y0 - 3);
         for (int k = 0; k < n; ++k) {
@@ -377,10 +379,10 @@ struct House {
         const int w = longer ? gate * kEach / kGatePerStep - 3 : hits > 1 ? 12 + (size == 2) : 8 + size + (4 * gate + kGatePerStep / 2) / kGatePerStep;   // (under a step: up to four narrower)
         const int h = n > 1 ? 6 + size : hits > 1 ? 9 + size : 7 + 2 * size;
         const int x = x0 + 1 + (s.micro + leanOf(pj, own, sel)) * kEach / cap::kTicksPerStep + (longer ? 0 : (12 - w) / 2), hang = longer ? 5 : w / 2;
-        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked && n == 1, steps && (left(s) || (cut && sliceMuted(i, st)))};
+        const Paper look{colour(), size, s.vel, steps ? s.prob : 0, on, false, picked && n == 1, steps && (left(s, i) || (cut && sliceMuted(i, st)))};
         const int top = middle(notes[n - 1], fl), foot = middle(notes[0], fl);
         const float late = n > 1 ? (float)st.strum / stepMs(pj, g, sel) : 0.0f;   // STRUM: each note so much of a step after the one below it, to the same end
-        if (own.stray && follows && !left(s)) twin(i, x, middle(notes[n - 1], fl), longer ? 12 : w, y0, fl);
+        if (own.stray && follows && !left(s, i)) twin(i, x, middle(notes[n - 1], fl), longer ? 12 : w, y0, fl);
         // the string, from the ceiling through every note of it
         put(cv, kCord, x + hang, y0 + 3, 1, foot - y0 - 3);
         if (w > 16) put(cv, kCord, x + w - 6, y0 + 3, 1, foot - y0 - 3);
@@ -399,7 +401,7 @@ struct House {
             const int y = clampi(top - h / 2, y0 + 4, fl - h) - 2;
             cv.stroke((x - 2) * kPx, y * kPx, (w + 4) * kPx, (foot - h / 2 + h + 2 - y) * kPx, kPx, 0xd8d0e4, false, 255, 3 * kPx);
         }
-        if ((f.tp.fill || (f.active == 3 && !ui.noteKeys() && !ui.stepMode().picked())) && SourceMode::hasFill(own) && !left(s)) answer(i, x, w, foot + h / 2 + 1, fl);
+        if ((f.tp.fill || (f.active == 3 && !ui.noteKeys() && !ui.stepMode().picked())) && SourceMode::hasFill(own) && !left(s, i)) answer(i, x, w, foot + h / 2 + 1, fl);
         if (!steps) return;
         const int under = clampi(foot + h / 2 + 2, y0 + 4, fl - 3), mid = x + (longer ? 6 : w / 2);
         constexpr uint32_t kYes = 0xe8d8c0, kNo = 0x5a4870;
@@ -501,7 +503,7 @@ struct House {
         const auto say = [&](int q, const char* t) { cv.text(F::kDisplay600_16, (kX + q * kEach) * kPx, fl * kPx + 4, t, kFloorInk, Align::Center); };
         if (!steps) return;
         if (ui.stepSub()) {
-            say(kCols / 2, ui.stepMode().picked() ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
+            say(kCols / 2, ui.stepMode().picked() ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
             return;
         }
         for (int q = half; q < half + kKeys && q < last; ++q) {
@@ -513,7 +515,7 @@ struct House {
         }
         const int there = kKeys - half;   // the other eight: the way to them, and what the knobs are
         if (last > there) cv.text(F::kDisplay600_16, (kX + (half ? 0 : kCols - 1) * kEach + 7) * kPx, fl * kPx + 4, half ? GLYPH_LEFT : GLYPH_RIGHT, kFloorInk, Align::Center);
-        say(there + kKeys / 2, ui.stepMode().picked() ? GLYPH_STEP " THE WHOLE LANE" : "HOLD ONE: ITS KNOBS");
+        say(there + kKeys / 2, ui.stepMode().picked() ? GLYPH_STEP " THE WHOLE LANE" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : "HOLD ONE: ITS KNOBS");
     }
 
     // one bar in every room; between two of them `y` is where the open one starts
