@@ -70,7 +70,8 @@ struct Eq {
     const theatre::Player* lanes = nullptr;    // cap::kLanes of them
     int shown = 0;                             // whose row stands in front, as `heard`
     float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH
-    int turned = -1;                           // the knob being turned: 0..2 the lane's, 3..5 everything's
+    theatre::Corners allMeet, laneMeet;        // where those parts meet
+    int turned = -1;                           // the part whose level or corner is being turned: 0..2 the lane's, 3..5 everything's
 };
 // `ten`, null: no lane is shown, `heard` is everything, and its row stands in front alone.
 void block(Canvas& cv, float x, float y, float w, float h, uint32_t c);   // ... in art pixels, on the nearest of the screen's (CiderPress.cpp)

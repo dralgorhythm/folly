@@ -107,6 +107,16 @@ int main() {
         printf("     sharpest corner %.5f, a still tone 12 dB up has %.5f\n", corner(got), still);
         ok(corner(got) < 1.5f * still, "a fast turn of all four never clicks");
     }
+    {   // both corners thrown from end to end twenty times a second under a held tone, LOW up and HIGH down
+        Rig a;
+        const auto at = [&](bool far) { const int16_t v[Strip::kKnobs] = {120, 0, -120, 0}; a.s->setStrip(0, v, far ? 790 : 60, far ? 8000 : 1200); };
+        at(false);
+        a.play(1, 0.2f, sine(220.0f, 0.2f));
+        const std::vector<float> got = a.play(1, 1.0f, sine(220.0f, 0.2f), [&](int b) { if (b % 69 == 0) at((b / 69) & 1); });
+        const float still = 0.2f * 4.0f * std::pow(6.2832f * 220.0f / kSr, 2.0f);
+        printf("     corners thrown: sharpest corner %.5f, a still tone 12 dB up has %.5f\n", corner(got), still);
+        ok(corner(got) < 1.5f * still, "a fast turn of the corners never clicks");
+    }
     {   // EQ switched off in a Ground: flat, whatever the song and a mover say, and back without a click
         Rig a, b;
         const float by[Strip::kKnobs] = {0.0f, 0.0f, 0.4f, 0.0f};

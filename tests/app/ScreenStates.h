@@ -488,6 +488,12 @@ inline const ScreenStateList& screenStates() {
         {"mute_held", [](Rig& r) { r.ui->keyDown(Key::Mute); r.sv.now += 50; r.ui->tick(); }},   // M held: the pill says what the lane keys do
         {"rec_waits", [](Rig& r) { r.key(Key::Rec); r.sv.now += 5000; r.ui->tick(); }},   // REC tapped while stopped: the pill says what it waits for
         {"rec", [](Rig& r) { r.sv.recOn = true; r.shiftKey(Key::Rec); r.key(Key::Rec); static std::vector<int16_t> take(66150); for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)(22000.0 * exp(-(double)(i % 22050) / 4000.0) * sin(i * 0.05)); r.sv.recNow.state = app::REC_TAKING; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 66150; r.sv.recNow.peak = 0.5f; r.sv.now += 100; r.ui->tick(); }},
+        {"rec_bars_wait", [](Rig& r) { makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.sv.now += 100; r.ui->tick(); r.ui->turn(7, 1); r.key(Key::Rec); r.sv.now += 3000; r.ui->tick(); }},   // four bars: how long until they begin
+        {"rec_bars", [](Rig& r) {   // two bars of the song, done, going round
+            makeDemo(*r.pj); r.sv.recOn = true; r.play(2 * 375); r.shiftKey(Key::Rec); r.ui->turn(0, 1); r.sv.now += 100; r.ui->tick(); r.key(Key::Rec);
+            static std::vector<int16_t> take(211680);
+            for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)((i / 26460 % 4 == 2 ? 24000.0 : 14000.0) * exp(-(double)(i % 26460) / 5000.0) * sin((double)i * 0.05));
+            r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); }},
         {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(0, -2); }},   // three lane keys held, LEVEL turned: three faders move
         {"mix_master", [](Rig& r) {   // the whole mix: MAIN down, COMP half on, PUNCH swung right, WIDTH narrow
              makeDemo(*r.pj); r.key(Key::Mixer);

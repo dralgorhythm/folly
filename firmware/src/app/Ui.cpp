@@ -536,6 +536,7 @@ void Ui::apply(const Bind& bd, int d) {
             if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
         }
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
+        if (e.flags & BF_RATIO) mixPages().whyNot(bd);   // (a lane's EQ corner between two equal levels)
         return;
     }
     if (controller().apply(bd, d)) return;
@@ -1522,6 +1523,12 @@ void Ui::soloLane(int l) {
     else if (solo_) say(Toast::LaneSoloOff, l + 1);
     else say(Toast::SoloOff);
     selectLane(l);
+}
+
+void Ui::soloTakes(uint16_t lanes, int l) {
+    if (!solo_) return;
+    solo_ = (uint16_t)((solo_ & ~lanes) | 1u << l);
+    tp_.solo = soloHeard();
 }
 
 // The lanes a solo leaves: the ones picked, and what a FOLLOW lane among them follows, or it would have no hits.
@@ -3180,6 +3187,7 @@ void Ui::tick() {
     if (ps.mode == Mode::Mixer && now - lastLive_ >= 100) { lastLive_ = now; dirty(); }   // (stopped, its meters still fall)
     if (ps.mode == Mode::Record) {
         Toast m;
+        if (recordMode_.pace(m)) say(m);
         if (recSess_.poll(now, m)) {
             if (m != Toast::None) say(m);
             dirty();
@@ -3278,7 +3286,10 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
     SliceMap* to = sliceMapFor(pj_, smp);
     if (!to) { say(Toast::MostSamplesCut, kSliceMaps); return false; }
     const bool clean = !asked && !edited();   // (a cut the device makes by itself is not the player's edit)
+    const bool had = to->sample == smp, taken = had && !to->count;   // (taken: REC has just put it there, and says so itself)
+    const int swing = had ? to->s[0].flags >> kSliceSwing : 0;
     const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS], kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh);
+    fresh.s[0].flags = (uint8_t)(fresh.s[0].flags | swing << kSliceSwing);
     undo_.follows();   // (the knob that asked for it, or the sample that came in, takes it back with it)
     {
         const AudioHold hold(engine_);
@@ -3287,7 +3298,7 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
     if (clean) markSaved();
     if (!asked) undo_.workedOut(*to);
     soundMode_.resetSel();
-    if (l != curLaneIndex()) return true;
+    if (taken || l != curLaneIndex()) return true;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);
 
     return true;

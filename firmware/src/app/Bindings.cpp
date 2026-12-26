@@ -4,6 +4,8 @@
 
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
+#include "app/FxParams.h"
+#include "app/KnobTravel.h"
 #include "app/MidiMap.h"
 #include "app/StepNote.h"
 #include "app/Toasts.h"
@@ -89,6 +91,7 @@ static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 d
     if (v <= -600) c.value.add("OFF");
     else c.value.fixed(v / 10.0, 1).add(" dB");
 }
+static void showFreq(const BindCtx&, int v, Cell& c) { formatReal(c.value, FxUnit::Hz, v); }
 static void showPrio(const BindCtx&, int v, Cell& c) { c.value.add(kPrio[v]); }
 static void showRecGain(const BindCtx&, int v, Cell& c) { c.value.add("+").fixed(v * 1.5, 1).add(" dB"); }
 static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AUTO" : "MANUAL"); }
@@ -107,6 +110,7 @@ static void showSpread(const BindCtx&, int v, Cell& c) { static const char* cons
 static void showRate(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " BAR" : " BARS"); }
 static void showLength(const BindCtx&, int v, Cell& c) { c.value.num(v).add(v == 1 ? " CHORD" : " CHORDS"); }
 static void showRecStop(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("OFF"); else c.value.fixed(kRecStops[v], 1).add(" s"); }
+static void showRecBars(const BindCtx&, int v, Cell& c) { if (v == 0) c.value.add("FREE"); else c.value.num(kRecBars[v]); }
 
 // ---- what a cell says besides its value
 static void dimWithoutArp(const BindCtx& x, int, Cell& c) { c.dis = x.ln.arp.mode == 0; if (c.dis) c.why = Toast::NeedsArpMode; }
@@ -116,7 +120,9 @@ static void dimMidiNote(const BindCtx& x, int, Cell& c) { c.dis = !x.pj.sounds[x
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
 static void dimLineIn(const BindCtx& x, int, Cell& c) { c.dis = x.rec.source != 0; if (c.dis) c.why = Toast::LineInOnly; }
 static void dimRate(const BindCtx& x, int, Cell& c) { c.dis = x.g.prog.advance == ADV_WORLD; if (c.dis) c.why = Toast::WorldMovesChords; }
-static void idleThreshold(const BindCtx& x, int, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; }
+static void dimInBars(const BindCtx& x, int, Cell& c) { c.dis = x.rec.need != 0; if (c.dis) c.why = Toast::BarsDoIt; }
+static void idleThreshold(const BindCtx& x, int v, Cell& c) { c.idle = !x.rec.autoCapture && x.rec.stop == 0; dimInBars(x, v, c); }
+static void idleBars(const BindCtx& x, int v, Cell& c) { c.idle = v && !x.rec.need; }   // (stopped)
 
 // TEMPO and SWING on a Ground with its own: the label names the Ground ("TEMPO G3"), so the player sees whose value the knob turns.
 static void ownPace(const BindCtx& x, int, Cell& c) {
@@ -159,11 +165,12 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::PartVoices, "VOICES ", REF(U8, x.pj.sounds[x.arg].voices), 1, 8, BF_PLACE | BF_PART, 0.0f, 0, 1, hiVoices, nullptr, warnVoices},
     // REC: the take's settings
     {BD::RecGain, "GAIN", REF(U8, x.rec.gain), 0, 15, BF_RELISTEN, 15.0f, 0, 1, nullptr, showRecGain, dimLineIn},
-    {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture},
+    {BD::RecCapture, "CAPTURE", REF(Bool, x.rec.autoCapture), 0, 1, 0, 0.0f, 0, 1, nullptr, showRecCapture, dimInBars},
     {BD::RecThreshold, "THRESHOLD", REF(I8, x.rec.thresholdDb), -60, -6, 0, 54.0f, -60, 1, nullptr, showRecThreshold, idleThreshold},
     {BD::RecChannel, "INPUT", REF(U8, x.rec.channel), 0, 2, 0, 0.0f, 0, 1, nullptr, showRecChannel},
     {BD::RecMonitor, "MONITOR", REF(U8, x.rec.monitor), 0, 127, BF_FINE | BF_RELISTEN, 127.0f, 0, 1, nullptr, showRecMonitor, dimLineIn},
-    {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop},
+    {BD::RecStop, "AUTO STOP", REF(U8, x.rec.stop), 0, kRecStopChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecStop, dimInBars},
+    {BD::RecBars, "BARS", REF(U8, x.rec.bars), 0, kRecBarChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecBars, idleBars},
     // HOME (design §5, L21): the Ground's Energy rest level, what FILL lifts from and SHIFT + FILL drains from. Placed by the panel map (U01)
     {BD::Energy, "ENERGY", REF(U8, x.g.rest), EN_BREAK, EN_PEAK, BF_PLACE, 0.0f, 0, 1, nullptr, showEnergy},
     // INFO, PROJECT: what TEMP's release does and where it lands (design L12)
@@ -188,6 +195,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneMid, "MID ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::MID]), -120, 120, BF_FINE | BF_PART, 240.0f, -120, 2, nullptr, showLevel},
     {BD::LaneHigh, "HIGH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH]), -120, 120, BF_FINE | BF_PART, 240.0f, -120, 2, nullptr, showLevel},
     {BD::LaneComp, "COMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::COMP]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump},
+    {BD::LaneLowFreq, "LOW FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_FREQ]), 60, 790, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
+    {BD::LaneHighFreq, "HIGH FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH_FREQ]), 1200, 8000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
 };
 
 constexpr bool tableInOrder() {
@@ -220,6 +229,10 @@ static void store(Fld t, void* p, int v) {
     }
 }
 
+// A BF_RATIO row as the travel reads it, and where any row's value is on its bar
+static core::ParamDef ratioOf(const BindDesc& e) { return {e.label, e.lo, e.hi, e.lo, core::Display::Hz, 0, nullptr}; }
+static float barOf(const BindDesc& e, int v) { return e.flags & BF_RATIO ? travelOf(ratioOf(e), e.hi, v) : (float)(v - e.barLo) / e.barDen; }
+
 void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
     if (e.label) {
         c.label.add(e.label);
@@ -232,7 +245,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
     else if (e.flags & BF_SGN) c.value.sgn(v);
     else c.value.num(v);
     if (e.flags & BF_PCT) c.value.ch('%');
-    if (e.barDen > 0.0f) c.bar = (float)(v - e.barLo) / e.barDen;
+    if (e.barDen > 0.0f) c.bar = barOf(e, v);
     if (e.after) e.after(x, v, c);
 }
 
@@ -253,6 +266,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
         return;
     }
     if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, noteAt(x, x.ex.note), v, signOf(d))); return; }   // (each click is another sound here too)
+    if (e.flags & BF_RATIO) { store(e.type, p, travelStep(ratioOf(e), e.hi, v, d)); return; }
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 
@@ -261,7 +275,7 @@ float bindBar(const BindDesc& e, const BindCtx& x) {
     if (e.barDen <= 0.0f) return -1.0f;
     const void* p = e.ref(x);
     if (!p) return -1.0f;   // (nothing to turn: no bar, as bindDescribe leaves it)
-    return (float)(load(e.type, p) - e.barLo) / e.barDen;
+    return barOf(e, load(e.type, p));
 }
 
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {

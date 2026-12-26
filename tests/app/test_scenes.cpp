@@ -373,7 +373,7 @@ int walkMix(const MixPage& m, int knob) {
     const int at = b[knob].id == MixerMode::MixComp ? kCompMix : FxMode::indexOf(b[knob].arg);
     const FxParamDef& d = fxDef(m.effect, at);
     const bool byLength = m.effect == FX_PUNCH && m.model;   // REPEAT and TAPE go from one length to the next, and so does what is heard
-    return walkHeard(m.name, d.name, heardOn(m), d.list ? 1 : 8, fxMax(d), byLength ? fx::FxRepeat::STOPS - 1 : 0, glides, [&](Rig& to, int v) { mixUp(to, m); fxValues(to.pj->fx, m.effect, 3)[at] = (int16_t)v; });
+    return walkHeard(m.name, d.name, heardOn(m), d.list ? 1 : 8, fxMax(d), byLength ? fx::FxRepeat::STOPS - 1 : 0, glides, [&](Rig& to, int v) { mixUp(to, m); if (m.page == MixPages::Eq) to.pj->fx.punch[at == kPunchHighFreq ? kPunchHigh : at == kPunchLowFreq ? kPunchLow : at] = 127; fxValues(to.pj->fx, m.effect, 3)[at] = (int16_t)v; });
 }
 
 // FX: a lane's own effects (fx/lane/LaneFx.h), every knob of every model, WET up

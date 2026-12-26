@@ -995,12 +995,22 @@ void readRecording() {
     r.sv.recOn = true;
     r.at("Plug something into LINE IN");
     r.lane(8); r.with("SHIFT", "REC"); r.is(r.ui->mode() == Mode::Record, "the recorder");
-    r.at("gets it ready");
-    r.press("REC"); r.is(r.sv.recNow.state == REC_ARMED, "it waits for the first sound");
-    r.sv.recNow.state = REC_TAKING;
-    r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "stopped");
-    r.press("OK"); r.is(r.sv.recKeeps == 1, "kept");
+    r.at("a take is as long as");
+    r.press("PLAY"); r.turn("BARS", -1); r.turn("BARS", 1); r.press("REC");
+    r.is(r.sv.recNow.state == REC_ARMED && r.sv.recNow.bars == 2 && r.sv.recLast.need > 0, "it waits for the bar line, two bars of it");
+    r.sv.recNow.state = REC_DONE;   // (it ends by itself: tests/app/test_take_bars.cpp)
+    r.press("OK"); r.is(r.sv.recKeeps == 1 && r.ui->soundValue(r.ui->part(), PG_SLC, SLC_MODE) == SLICE_SYNC, "kept, a loop");
     r.press("UNDO");
+    r.press("REC"); r.sv.recNow.state = REC_DONE;
+    r.press("CLEAR"); r.is(r.sv.recDrops == 1, "dropped");
+    r.at("takes what Folly itself plays");
+    r.turn("HEARS", 1); r.is(r.sv.recLast.source == 1, "FOLLY");
+    r.at("waits for the first sound instead");
+    r.turn("BARS", -2); r.wait(100); r.is(r.ui->recSettings().need == 0, "FREE");
+    r.press("STOP"); r.press("REC"); r.is(r.sv.recNow.state == REC_ARMED && !r.sv.recLast.need, "stopped, it waits for the first sound");
+    r.sv.recNow.state = REC_TAKING;
+    r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "and REC stops it");
+    r.press("OK");
     r.at("records your playing");
     r.press("HOME"); r.press("REC"); r.is(r.ui->recWaits(), "on its own it is for the lane keys");
 }
