@@ -171,7 +171,7 @@
                  {"world": "A", "channel": 3, "hits": "x..x..x...x..x..", "lean": 2, "pan": -60, "level": 60, "bare": 20},
                  {"hits": "..x.x.x...x.x...x..x..x...........x.x.x...x.x...x.x.x...y.z.....", "len": 64, "root": 72, "gate": 14, "notes": [2, 4, 6, 5, 3, 2, 1, -1, 2, 4, 6, 8, 6, 5, 3, 1, 2, 4], "level": -34, "bare": 14},
                  {"follow": 6, "root": 96, "lean": 6, "pan": -40, "level": -5, "bare": -50},
-                 {"hits": "x..x..x...x.x...x..x....x.x.....x..x..x...x.x..xx..x..x.y.x.x...", "len": 64, "root": 40, "gate": 12, "notes": [0, 2, 3, 1, 2, 0, 2, 3, 1, 0, 2, 3, 1, 2, -1, 0, 2, 3, 1, -1, 1], "lean": 2, "level": -73, "bare": -40},
+                 {"hits": "x..x..x...x.x...x..x....x.x.....x..x..x...x.x..xx..x..x.y.x.x...", "len": 64, "root": 40, "gate": 12, "notes": [0, 2, 3, 1, 2, 0, 2, 3, 1, 0, 2, 3, 1, 2, -1, 0, 2, 3, 1, -1, 1], "lean": 2, "level": -38, "bare": -40},
                  {"hits": "............................y...", "len": 32, "when": "-", "pan": 60, "level": 60},
                  {"hits": "X...............................", "pitch": "auto", "gate": 127, "level": -37}],
                "parts": [
@@ -195,7 +195,7 @@
                  {"world": "A", "channel": 1, "combine": "agree", "hits": "....x.......4...", "lean": 4, "level": -48, "bare": 6},
                  {"world": "A", "channel": 2, "combine": "both", "hits": "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "len": 32, "accent": -40, "pan": -25, "level": -11, "bare": -24},
                  {"hits": "x.....x...........x.....x.......x.....x...........x...x...x...y.", "len": 64, "when": "..........................................................-.....", "root": 60, "gate": 48, "chord": "MIN", "pan": -35, "level": 33, "bare": 27},
-                 {"phrase": "808 SLIDE", "root": 40, "lean": 2, "level": -109, "bare": -19},
+                 {"phrase": "808 SLIDE", "root": 40, "lean": 2, "level": -69, "bare": -19},
                  {"phrase": "TIN HEART", "root": 72, "lean": 2, "level": 22, "bare": 18},
                  {"hits": "..............................y.", "len": 32, "when": "+", "pan": 60, "level": 60},
                  {"hits": "..............................x_", "len": 32, "when": "+", "root": 60, "chord": "MIN", "arp": ["UP", 3, 2], "pan": 40, "level": 60},
@@ -269,6 +269,9 @@
                  {"hits": "X...............................", "len": 32, "when": "-", "pitch": "auto", "gate": 127, "level": -13}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "III", "VII", "i"], "rate": 1, "stack": 1, "spread": 2, "wander": 20}, "lanes": {
+                   "1": {"hits": "X..x..X.x.X..x..X..x..X.x.X.xxXx", "when": "......-.!.-..-........-.!.-.!.-+"},
+                   "7": {"hits": "x_______________", "root": 60, "gate": 127, "chord": "MIN7", "lean": 3},
+                   "9": {"hits": "x.x.x.xxx.x.x.x.", "when": "..-.-.!-..-.-.-.", "accent": 40},
                    "8": {"hits": "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.xxx.xx", "len": 64, "root": 72, "pitch": "chord", "gate": 60, "notes": [0, 2, 3, 4, 6, 5, 4, 2, 1, 2, 4, 5, 7, 5, 4, 2, 0, 2, 3, 4, 6, 7, 6, 4, 6, 5, 4, 3, 2, 1, 2, 3, 4, 5], "lean": 4}}},
                  {"energy": "low", "progression": {"chords": ["iv", "i"], "rate": 2, "stack": 1, "spread": 2}, "lanes": {
                    "1": {"hits": "X.........x.....", "accent": -30},
@@ -294,6 +297,8 @@
                  {"hits": "X...............................", "len": 32, "when": "-", "pitch": "auto", "gate": 127, "level": 3}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["III", "VII", "i", "V*"], "rate": 1, "wander": 15}, "lanes": {
+                   "1": {"hits": "X..x..X..x.x..x.X..x..X..x.x.xxx", "when": "......-..+.-..........-..+.-.!-+"},
+                   "9": {"hits": "......x.......x.......x...x.x.xx", "when": "..............-...........-.-.-+"},
                    "7": {"hits": "x..x..x.x..x..x.", "root": 40, "notes": [0, 0, 2, 0, 3, 2, 4], "lean": 1},
                    "8": {"hits": "x___x_x_x_______x___x_x_x___x___", "len": 32, "root": 72, "notes": [4, 5, 7, 9, 7, 5, 4, 2, 4], "lean": 2}}},
                  {"energy": "low", "progression": {"chords": ["VI", "i"], "rate": 2}, "lanes": {
@@ -494,7 +499,7 @@
                  {"len": 14, "lean": -1, "level": 41, "bare": -19, "pan": 55, "euclid": [3, 6]},
                  {"hits": "x_____.x__x__.x_x_____..x____.x_", "len": 32, "root": 40, "notes": [0, 0, 4, 0, 2, 0, 1], "level": 12, "bare": 0, "lean": 1},
                  {"phrase": "SUS RHYTHM", "level": -23, "bare": 60, "lean": 3, "pan": -20},
-                 {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 93, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1], "level": -101, "bare": -30, "lean": -2, "pan": -35},
+                 {"hits": "x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_x_", "len": 32, "root": 93, "notes": [0, 2, 4, 2, 6, 4, 2, 4, 0, 2, 4, 7, 6, 4, 2, 1], "level": -71, "bare": -30, "lean": -2, "pan": -35},
                  {"phrase": "ROUNDABOUT", "root": 81, "range": 4, "level": -40, "bare": 40, "lean": 2},
                  {"hits": "................x_______________........y_______________........", "len": 64, "root": 72, "notes": [4, 2], "level": -20, "bare": -10, "lean": 2, "pan": 40}],
                "parts": [
@@ -535,7 +540,7 @@
                  {"hits": "o.xoo.xoo.xoo.4xo.xoo.xoo.xxo.4o", "when": "+.!+!.+!+.!+!..!+.!+!.+!+.!.!..!", "len": 32, "level": 60, "bare": -41, "lean": -2, "pan": 55}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
-                   "1": {"hits": "x...x...x...x...x...x...x...xxxx", "when": "....-.......-.......-.......-!!!", "len": 32},
+                   "1": {"hits": "X...X...X...X.x.X...X...X..xXxXx", "when": "....-.......-.+.....-......+-!-!", "len": 32},
                    "2": {"hits": "....x..x..x.x.xx....x..x..x.xxxx", "when": ".......!..!...!........!..!..!!.", "len": 32, "lean": 2},
                    "8": {"hits": "x_____x_____x___x_____x_____x___x_____x_____x___x__x__x___x_x_x_", "len": 64, "root": 72, "notes": [9, 12, 11, 10, 8, 13, 11, 9, 7, 11, 10, 9, 6, 7, 8], "lean": 3},
                    "10": {"hits": "..x..x..x..x..4x..x..x..x..x.x.4", "when": "...............!................", "len": 32, "lean": -2}}},
@@ -837,7 +842,7 @@
                  {"hits": "x.x.x.xxx.x.x.x.x.x.x.xxx.x.xxxx", "len": 32, "when": "!.-.!.-+!.-.!.-.!.-.!.-+!.-.!+-!", "bare": 16, "level": 27, "accent": -35, "pan": 20},
                  {"hits": "..x..x....x..x..", "when": "-", "world": "A", "channel": 2, "combine": "both", "bare": -66, "level": -32, "pan": -55},
                  {"hits": "x..x..x...x.x...", "len": 16, "root": 69, "gate": 14, "chord": "MAJ", "when": "-..-..-...+.-...", "bare": 5, "level": -7, "pan": 35},
-                 {"hits": "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.x.x.xxx.xz", "len": 64, "root": 45, "gate": 14, "notes": [0, 0, 3, 0, 3, 0, 2, 0, 3, 0, 3, 0, 0, 3, 0, 3, 0, 2, 0, 1, 2, 3, 0, 0, 3, 0, 3, 0, 2, 0, 3, 0, 3, 0, 0, 3, 0, 2, 3, 2, 1, -1, 1], "when": "-.-+-.-+-.-+-.-+-.-+-.-+-.-+-.-!-.-+-.-+-.-+-.-+-.-+-.-.-.-+-.--", "bare": 27, "level": -109},
+                 {"hits": "x.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.xxx.x.x.xxx.xz", "len": 64, "root": 45, "gate": 14, "notes": [0, 0, 3, 0, 3, 0, 2, 0, 3, 0, 3, 0, 0, 3, 0, 3, 0, 2, 0, 1, 2, 3, 0, 0, 3, 0, 3, 0, 2, 0, 3, 0, 3, 0, 0, 3, 0, 2, 3, 2, 1, -1, 1], "when": "-.-+-.-+-.-+-.-+-.-+-.-+-.-+-.-!-.-+-.-+-.-+-.-+-.-+-.-.-.-+-.--", "bare": 27, "level": -74},
                  {"phrase": "CHIP ARP", "root": 81, "when": ".-----.-----.---", "bare": -35, "level": -98, "pan": -40},
                  {"hits": "x___x_x_x___x___....x___x_x_x_x_x___x_x_x___x___x_x_x___x_____y_", "len": 64, "root": 69, "gate": 60, "notes": [2, 4, 5, 8, 7, 5, 4, 5, 2, 2, 4, 5, 9, 8, 7, 5, 4, 2, 1], "bare": -8, "level": 31, "lean": 2},
                  {"hits": "..x...z...x..z..x.x...y...x.x.x.", "len": 32, "when": "..-...-...-..-..+.-...-...+.!.!.", "level": -45, "lean": 3, "pan": 45},
