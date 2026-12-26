@@ -1828,6 +1828,8 @@ void Ui::cardNews(Toast why) {
     cardSaid_ = why;
     keepFailed_ = false;
     if (why != Toast::None) { say(why); return; }
+    songs_.onTape();   // (it may be another card, with another song in the slot this one came from: #1967)
+    undo_.settled();
     keepDue_ = true;   // the card is back: it gets what it missed, and nothing if it has the song
     keepAt_ = clock_.nowMs();
 }
@@ -1837,6 +1839,7 @@ void Ui::startedOn(const WorkPlace& at) {
     const bool row = at.slot >= kDemoRow && at.slot < kCardSlots;   // (the file may be damaged)
     if (row && at.slot >= 0) cardSlots_.look(at.slot);
     undo_.beside.slot = !row || (at.slot >= 0 && !cardSlots_.has(at.slot)) ? kNoSlot : at.slot;
+    undo_.beside.tape = cardSlots_.tape(undo_.beside.slot);
     if (at.slot < 0 && at.slot >= kDemoRow)   // one of the firmware's own: an update may have moved its row, and its name stays
         for (int row = kDemoRow; row < 0; ++row) if (!strcmp(factoryProjectName(row - kDemoRow), pj_.name)) undo_.beside.slot = row;
     undo_.beside.notes = at.apart && (!at.edited || at.nudged) ? notesMark(pj_) : 0;   // (0 there: it has notes the saved one has not)
@@ -1926,7 +1929,7 @@ void Ui::saveSlot() {
     }
     int i = slot_;
     SlotInfo there;
-    const bool other = i != undo_.beside.slot && cardSlots_.info(i, there);   // another song is in that slot
+    const bool other = (i != undo_.beside.slot || !onItsTape()) && cardSlots_.info(i, there);   // another song is in that slot
     if (other && !confirmed(Ask::Save, i, Toast::AgainReplaces, there.name)) return;
     writeTake();   // (what is being recorded is in the song that is saved)
     SlotInfo prev;

@@ -1715,7 +1715,41 @@ static void testPromiseNotKept(bool playing, bool swapped) {
     ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), "AGAIN REPLACES"), "and a SAVE there asks: " + r.toast() + how);
 }
 
+// The card comes out and another goes in, with another song in the slot this one came from: SAVE there asks (#1967). `same`: the same card, and it does not.
+static void testOtherCard(bool playing, bool same, bool loaded) {
+    const std::string how = std::string(same ? ", the same card" : ", another card") + (loaded ? ", a song loaded" : ", a song started with") + (playing ? ", playing" : ", stopped");
+    for (const int rests : {0, 5000}) {   // SAVE at once, and with hands off first
+        Rig r;
+        if (loaded) bring(r, false, 3);
+        else { r.sv.saveSlot(3, *r.pj); r.ui->refreshCard(); r.ui->startedOn({3, false}); }
+        saidIn(r, 1500);
+        ok(r.ui->loadedSlot() == 3, "(the song of slot 4)" + how);
+        if (playing) { r.play(); r.to(2); }
+        r.sv.pulled = true;
+        r.ui->cardNews(Toast::NoCard);
+        saidIn(r, 3000);
+        r.sv.pulled = false;
+        if (!same) { makeFactoryProject(5, *r.made); r.sv.saveSlot(3, *r.made); }
+        r.ui->refreshCard();   // (main.cpp, cardStartedAgain)
+        r.ui->cardNews(Toast::None);
+        saidIn(r, rests);
+        ok(r.ui->rowLoaded(3) == same, "slot 4 is the song's own on its own card alone" + how);
+        const std::vector<uint8_t> was = r.sv.card[3];
+        if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+        toRow(*r.ui, 3);
+        const auto save = [&] { r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); };
+        save();
+        ok(has(r.toast(), "AGAIN REPLACES") != same, "SAVE asks before it writes over another card's song, and not on its own: " + r.toast() + how);
+        ok(same || r.sv.card[3] == was, "and has written nothing" + how);
+        if (same) continue;
+        saidIn(r, 500);
+        save();
+        ok(r.sv.card[3] != was && r.ui->rowLoaded(3), "again, and it is there: " + r.toast() + how);
+    }
+}
+
 int main() {
+    for (const bool playing : {false, true}) for (const bool same : {false, true}) for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);
     for (const bool playing : {false, true}) for (const bool swapped : {false, true}) testPromiseNotKept(playing, swapped);
     testKeptOfOneMoment();
     testNameStaysBehind(false);
