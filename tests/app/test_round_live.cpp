@@ -62,10 +62,12 @@ void takerig::testRoundLive() {
         const std::unique_ptr<Project> was(new Project(*r.pj));
         deal(r, 7);
         ok(has(r.toast(), "ROUND 7 AT BAR") && r.tp.playing && !sameSong(*r.pj, *was), in + "it is dealt and the music plays on: " + r.toast());
+        ok(r.ui->waiting().song && r.ui->waiting().round == 7 && r.ui->waiting().atBar(), in + "NEXT has ROUND 7, for the bar line");
         r.to(30);
         ok(r.tp.pat == 0 && (int)r.tp.songPlaying == song, in + "the old one until the bar line");
         r.to(32);
         ok(r.tp.playing && r.tp.songPlaying && r.tp.playRow == 0 && r.tp.pstep == 1 && r.tp.pat == r.pj->row[0].ground, in + "step 33 is the Round's first: slot " + std::to_string(r.tp.playRow) + " step " + std::to_string(r.tp.pstep));
+        ok(!r.ui->waiting().song, in + "and NEXT is empty");
         plain.to(32);
         {   // the same Round from PLAY: what its first line plays
             Rig from;

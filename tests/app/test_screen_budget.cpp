@@ -62,6 +62,9 @@ const std::vector<View>& budgetViews() {
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
+        // the footer's NEXT comes, burns down a beat at a time and goes: three lanes muted and back, bar about, and a Ground queued
+        {"NEXT lanes", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { if (f % 60 == 10) r.muteKeys({1, 3, 6}); }},
+        {"NEXT ground", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { if (f == 10) r.key(Key::Right); }},
         {"FILTER turn", [](Rig& r) { r.prism(Key::Flt2, 0, {{px::CUTOFF, 400}, {px::RESO, 600}}); }, [](Rig& r, int f) { r.ui->turn(0, (f / 8) % 2 ? -1 : 1); }},
         // PRISM's pages on a lane that plays: the wave swells with each note, the filter opens and falls back, a bead rides the envelope and the LFO
         {"PRISM osc", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 500}, {px::SUB, 400}, {px::DECAY, 400}, {px::SUSTAIN, 0}}); }, nullptr},

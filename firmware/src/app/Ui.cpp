@@ -203,6 +203,14 @@ WaitingView Ui::waiting() const {
     }
     if (waits(chordWait_)) w.chord = (int8_t)(chordWait_.what - 1);
     w.beat = tp_.shownStep % cap::kStepsPerBeat < cap::kStepsPerBeat / 2;
+    const bool deals = tp_.rowNext == RowNext::Song;   // (the row itself was changed: a Round, or UNDO of one)
+    w.song = deals || songs_.coming();
+    if (deals && !songs_.coming()) w.round = (uint8_t)rowMode_.round();
+    const int at = tp_.shownStep < 0 ? 0 : tp_.shownStep;
+    if (tp_.shownStep >= 0) w.beats = (uint8_t)(cap::kStepsPerBar / cap::kStepsPerBeat - at % cap::kStepsPerBar / cap::kStepsPerBeat);
+    const auto barsIn = [](int steps) { return (uint8_t)clampi((steps + cap::kStepsPerBar - 1) / cap::kStepsPerBar, 1, 255); };
+    if (tp_.nextPat >= 0) w.bars = barsIn(pj_.grounds[tp_.pat].bars * cap::kStepsPerBar - at);
+    else if (const int left = songs_.stepsToGo(); left > 0) w.bars = barsIn(left);
     return w;
 }
 

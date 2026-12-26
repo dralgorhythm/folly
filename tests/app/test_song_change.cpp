@@ -260,6 +260,7 @@ static void testOnTheBar() {
         r.play(ground); r.to(5);
         r.load(3);
         ok(has(r.toast(), "NEW ONE AT BAR"), "the press says the song waits for the bar: " + r.toast());
+        ok(r.ui->waiting().song && !r.ui->waiting().round && r.ui->waiting().atBar(), "NEXT has the song, for the bar line");
         ok(r.tp.playing && !strcmp(r.pj->name, "OLD ONE") && r.sv.songWaiting == r.other.get(), "what plays plays on, and the card is told which song waits");
         r.to(15); r.block();
         ok(!strcmp(r.pj->name, "OLD ONE") && r.pj->key == 0 && r.seq->bpm() == 120, "to the end of the bar it is the old song, at its tempo");
@@ -578,6 +579,7 @@ static void testLastSlot() {
             ok(r.tp.playRow == 1, "(the last slot plays)");
             r.load(3);
             ok(has(r.toast(), at < 111 ? "NEW ONE AT SONG END" : "NEW ONE AT BAR"), "chosen at step " + std::to_string(at) + " it says when it comes: " + r.toast());
+            ok(r.ui->waiting().song && r.ui->waiting().bars == (at < 111 ? (128 - at + 15) / 16 : 0), "chosen at step " + std::to_string(at) + " NEXT counts the bars to the song's end: " + std::to_string(r.ui->waiting().bars));
             r.to(150);
             ok(r.all(0, 128, kOld) && r.all(128, 150, kNew) && r.isNew() && r.tp.playing && r.tp.songPlaying, "chosen at step " + std::to_string(at) + " it follows the song's end, every step");
         }

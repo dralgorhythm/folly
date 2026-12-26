@@ -49,6 +49,8 @@ class SongLoads {
     // UNDO or REDO of the change of song `t`, while playing and with the other song still beside this one: it is on its way back. False: not so.
     bool turnsBack(const Undo::Tag& t, bool again);
     bool posted() const { return next_.posted; }   // one has its bar line
+    bool coming() const { return next_.on && tp_.playing; }   // ... or waits for its samples, or for the end of the one playing
+    int stepsToGo() const { return next_.end && !next_.posted ? stepsLeft() : -1; }   // that end, -1: it comes at the bar line
     void saysUnread(int slot);                     // why that slot could not be read
     // The song in memory goes for another. With changes no save holds, a song of a slot stays on the card beside that as it is (CardStore::keepLeft). A tape of
     // the firmware's own that the player wrote notes into takes the first free slot and is of that slot from then on; so does a slot's saved song, when the

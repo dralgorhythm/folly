@@ -43,6 +43,12 @@ struct WaitingView {
     uint8_t worlds = 0;                 // a bit a world slot whose World was changed
     int8_t chord = -1;                  // the degree tapped, -1: none
     bool beat = false;                  // the first half of a beat: every waiting mark pulses with it
+    bool song = false;                  // another song, or a Round dealt while one plays
+    uint8_t round = 0;                  // ... which Round, 0: a song
+    uint8_t beats = 0;                  // to the bar line, the one sounding with them: 4 to 1; 0 while nothing sounds
+    uint8_t bars = 0;                   // to where the Ground queued, or the song that waits for this one's end, comes in; 0: the bar line
+    bool atBar() const { return any(-1) || (song && !bars); }              // something comes in at the bar line
+    bool shows(int8_t nextPat) const { return any(nextPat) || song; }      // the footer's NEXT is there
     bool any(int8_t nextPat) const { return mutes || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0 || nextPat >= 0; }
     static_assert(kTableSlots == 3, "any() asks every slot");   // count-ok: When, What, Where
 };
