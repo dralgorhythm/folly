@@ -55,6 +55,38 @@ int main() {
         ok(b.most * ms > top * 1.5 - 0.5 && b.most * ms < top * 1.5 + 0.2, "the longest way back is DELAY and half as much again, ms", b.most * ms);
         ok(b.least * ms > top * 0.5 - 0.2 && b.least * ms < top * 0.5 + 0.5, "the shortest is half of DELAY, ms", b.least * ms);
     }
+    {   // every other knob that moves the read point or what is read, at each of its ends: none takes the sound further back than DELAY and DEPTH do.
+        // One click after silence at 24 places of the LFO's turn, and when it is first heard on the right (FEEDBACK's later rounds come after it)
+        const app::FxParamDef& rate = app::fxDef(app::FX_CHORUS, 0), &fb = app::fxDef(app::FX_CHORUS, 3), &width = app::fxDef(app::FX_CHORUS, 4);
+        constexpr float kSr = 44100.0f;
+        constexpr int kBlock = 32, kPlaces = 24;   // count-ok: the board's block; places of the turn tried
+        int most = 0, least = 1 << 30, lost = 0;
+        for (const float r : {rate.a, rate.b})
+            for (const float f : {fb.a, fb.b})
+                for (const float w : {width.a, width.b})
+                    for (int place = 0; place < kPlaces; ++place) {
+                        static fx::FxChorus c;
+                        c.prepare(kSr);
+                        c.reset();
+                        c.set(r, 1.0f, top, f / 100.0f, w / 100.0f, 16000.0f, 20.0f, 1.0f);
+                        c.wake();
+                        const long click = (long)(kSr / r * (float)place / (float)kPlaces) / kBlock * kBlock;
+                        long heard = -1;
+                        for (long t = 0; t < click + 4096 && heard < 0; t += kBlock) {
+                            float il[kBlock] = {}, ir[kBlock] = {}, ol[kBlock], orr[kBlock];
+                            if (t == click) il[0] = ir[0] = 1.0f;
+                            c.process(il, ir, ol, orr, kBlock);
+                            for (int i = 0; i < kBlock && heard < 0; ++i)
+                                if (fabsf(orr[i]) > 1e-4f) heard = t + i - click;
+                        }
+                        if (heard < 0) { ++lost; continue; }
+                        most = heard > most ? (int)heard : most;
+                        least = heard < least ? (int)heard : least;
+                    }
+        ok(lost == 0, "RATE, FEEDBACK and WIDTH at each end: every click comes back, lost", lost);
+        ok(most <= 1985 && most > 1960, "and from no further than 1,985 samples, the most the line is ever read", most);
+        ok(least >= 660 && least < 690, "nor from nearer than half of DELAY, samples", least);
+    }
     {   // a rate the line was not sized for: DELAY is held, the sound still comes back once and in order
         const Back b = clicks(96000.0f, top, 6.0);
         ok(b.lost == 0, "at 96 kHz every click comes back, lost", b.lost);
