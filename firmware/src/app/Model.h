@@ -189,10 +189,15 @@ __attribute__((always_inline)) constexpr void setStepNote(StepCore& s, int note)
 // The flag bits other than the on bit (none yet): only for what carries a whole step's flags a field at a time (the song file, sanitizeStep).
 __attribute__((always_inline)) constexpr uint8_t stepMarks(const StepCore& s) { return (uint8_t)(s.flags_ & ~kStepOn); }
 __attribute__((always_inline)) constexpr void setStepMarks(StepCore& s, uint8_t marks) { s.flags_ = (uint8_t)((s.flags_ & kStepOn) | (marks & ~kStepOn)); }
-// A Phrase's step holds a position and no marks: whichever lane plays it counts it, in degrees, chord tones or semitones (a lane's own step
-// holds a pitch and its marks: app/Spelling.h stepNotch, setStepNotch). These name that, where code lays or reads a phrase's notes.
+// A Phrase's step holds a position: whichever lane plays it counts it, in degrees, chord tones or semitones (a lane's own step holds a pitch
+// and its marks: app/Spelling.h stepNotch, setStepNotch). And, where a lane's marks would be, `above`: one semitone over or under that position
+// (a note between two of the scale's, a blue note under a chord tone), as a Starter's "3#" and "4b" are. The lane plays the position where it
+// stands now and the semitone beside it. These name that, where code lays or reads a phrase's notes. A printed hit that is a position still
+// (app/Print.h PrintPlan) is in this form too.
+constexpr uint8_t kPhraseOver = 2, kPhraseUnder = 4;   // (of stepMarks: a phrase's step has no chord and no home to mark)
 constexpr int phraseNotch(const StepCore& s) { return stepNote(s); }
-constexpr void setPhraseNotch(StepCore& s, int notch) { setStepNote(s, notch); setStepMarks(s, 0); }
+constexpr int phraseAbove(const StepCore& s) { return (stepMarks(s) & (kPhraseOver | kPhraseUnder)) == kPhraseOver ? 1 : (stepMarks(s) & (kPhraseOver | kPhraseUnder)) == kPhraseUnder ? -1 : 0; }
+constexpr void setPhraseNotch(StepCore& s, int notch, int above = 0) { setStepNote(s, notch); setStepMarks(s, above > 0 ? kPhraseOver : above < 0 ? kPhraseUnder : 0); }
 // Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
 // FIRST and A of B are not played yet (they play always, as before).
 constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }
@@ -551,7 +556,8 @@ enum TempRelease : uint8_t { TEMP_PUNCH, TEMP_GLIDE, kTempReleases };
 // Where the release lands: the next 16th, beat or bar of the global grid, never a lane's own step. Append-only.
 enum TempLand : uint8_t { TEMP_LAND_16TH, TEMP_LAND_BEAT, TEMP_LAND_BAR, kTempLands };
 // ---- a phrase (design section 15, F01): a lane's worth of steps, read-only, scrolled through. A rhythm phrase's notes are unused; a melodic
-// one's are degrees (a KEY or CHORD lane plays them). Stored field by field in the file (PHRS), never as this image.
+// one's are positions, each with at most a semitone beside it (phraseNotch, phraseAbove; a KEY or CHORD lane plays them). Stored field by field
+// in the file (PHRS), never as this image.
 constexpr int kPhraseName = 12;
 struct Phrase {
     uint16_t id;       // 0: an empty slot. Stable: a lane names its phrase by id, never by place

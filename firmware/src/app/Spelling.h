@@ -59,6 +59,21 @@ inline int stepNotch(const Project& pj, const Ground& g, int lane, const StepCor
     const LaneHead& h = g.lanes[lane];
     return lens::notchOf(stepNote(s), stepMarks(s), gridOf(lensOf(pj, h, lane)), laneHome(h));
 }
+// ... and with the semitone it is over or under it: what a Phrase's step holds (app/Model.h setPhraseNotch). A note on a position, or further
+// than a semitone from every one (a scale's passing note on a lane that counts chord tones), has none, and its position is stepNotch's.
+struct NotchBeside { int notch, above; };
+inline NotchBeside stepBeside(const Project& pj, const Ground& g, int lane, const StepCore& s) {
+    const LaneHead& h = g.lanes[lane];
+    const Follow grid = gridOf(lensOf(pj, h, lane));
+    const uint8_t marks = stepMarks(s);
+    const int notch = stepNotch(pj, g, lane, s), note = stepNote(s);
+    if (grid == Follow::Free || !lens::written(marks)) return {notch, 0};
+    for (int n = notch; n <= notch + 1; ++n) {   // (stepNotch is the position at or under it: the one over it is the next)
+        const int d = note - lens::atNotch(n, grid, laneHome(h), marks).note;
+        if (d >= -1 && d <= 1) return {n, d};
+    }
+    return {notch, 0};
+}
 // Step i of `lane` is written at position `notch`, over the chord the Ground's progression has there. The first note of an empty lane homes it.
 // `above`: semitones over that position (a passing note between two of the scale's, a blue note under a chord tone). A lane that follows keeps
 // them over the degree or the chord tone it moves to.

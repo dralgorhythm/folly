@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <map>
 #include <vector>
 
 #include "WorldProjects.h"
@@ -785,6 +786,84 @@ void testStoredNotes() {
         }
         CHECK(g.lanes[0].source == app::SRC_STEPS && hits >= 8 && distinct >= 2, "four lanes a World plays, printed: %d hits on %d notes", hits, distinct);
         CHECK(printed >= 8 && wrong == 0, "PRINT of a World's KEY lanes: %d of %d steps play another note than was heard there", wrong, printed);
+    }
+    {   // A Phrase's note is a position and the semitone beside it (app/Model.h phraseAbove). A lead with notes outside its scale and a bass with a
+        // note a semitone under a chord tone, kept as Phrases, play the same notes from them; printed back to steps, from the Phrase and from what
+        // was heard (the hit ring), the same again; and with KEY moved every note moves as one.
+        static const int kBeside[16] = {0, 0, 1, 0, -1, 1, 0, -1, 1, 0, 0, 1, 0, 0, 1, 0};   // A B C# D D# F# G G#, A# B C D# E F G# A
+        static int g_as = 0, g_key = kKeyA;   // 0 steps, 1 Phrases, 2 Phrases printed to steps
+        static app::HitRing ring;
+        const auto build = [](app::Project& pj) {
+            makeBand(pj);
+            pj.key = (uint8_t)g_key;
+            app::Ground& g = pj.grounds[0];
+            g.lanes[kLead].len = 32;
+            for (int i = 0; i < 32; i += 2) app::setStepNotch(pj, g, kLead, i, (i / 2) % 8, kBeside[i / 2]);
+            for (int i = 2; i < g.lanes[kBass].len; i += cap::kStepsPerBar) { on(pj, g, kBass, i); app::setStepNotch(pj, g, kBass, i, 3, -1); }   // a semitone under the chord's root, an octave up
+            for (int k = 0; g_as && k < 2; ++k) {
+                const int l = k ? kBass : kLead;
+                static app::Phrase ph;
+                static app::PrintPlan plan;
+                int lost = 0;
+                app::stepsToPhrase(pj, g, l, (uint8_t)(k ? app::Role::Bass : app::Role::Lead), false, ph, lost);
+                ph.id = (uint16_t)(app::kOwnPhraseId0 + k);
+                strcpy(ph.name, "MINE");
+                int beside = 0;
+                for (int i = 0; i < ph.len; ++i) beside += app::stepOn(ph.steps[i]) && app::phraseAbove(ph.steps[i]);
+                CHECK(beside == (k ? 4 : 7) && (k || app::phraseAbove(ph.steps[8]) == 1) && (!k || (app::phraseNotch(ph.steps[2]) == 3 && app::phraseAbove(ph.steps[2]) == -1)),
+                      "lane %d as a Phrase: %d notes with a semitone beside their position", l, beside);
+                app::keepPhrase(pj, ph);
+                app::LaneHead& h = g.lanes[l];
+                h.source = app::SRC_PHRASE;
+                h.phrase = ph.id;
+                h.rotate = 0;
+                if (g_as == 2) { app::planPhrasePrint(ph, h, plan); app::applyPrint(pj, g, l, plan, nullptr, 0); }
+            }
+        };
+        const auto pitches = [&](int as, int key, int bars, bool print) {
+            g_as = as;
+            g_key = key;
+            Run r(build);
+            if (print) r.seq->setHitRing(&ring);
+            r.play(bars);
+            size_t from = 0;
+            if (print) {   // what was heard, as steps; then the Ground once more
+                static app::PrintPlan plan;
+                app::Ground& g = r.pj->grounds[0];
+                for (int l : {kLead, kBass}) { app::planPrint(ring, 0, l, g.bars * cap::kStepsPerBar, 16, plan); app::applyPrint(*r.pj, g, l, plan, nullptr, 0); }
+                from = r.sink.notes.size();
+                r.play(bars);
+            }
+            std::map<int, int> v;   // by lane and place in the Ground: the pitch there
+            const int W = r.pj->grounds[0].bars * cap::kStepsPerBar * cap::kTicksPerStep;
+            for (size_t k = from; k < r.sink.notes.size(); ++k) {
+                const Note& n = r.sink.notes[k];
+                if (n.lane == kLead || n.lane == kBass) v[n.lane * W + (int)(n.tick % (uint32_t)W)] = n.pitch;
+            }
+            return v;
+        };
+        const std::map<int, int> steps = pitches(0, kKeyA, 4, false);
+        const int W = 4 * cap::kStepsPerBar * cap::kTicksPerStep;
+        int outside = 0;
+        for (const auto& x : steps) outside += x.first / W == kLead && !app::scaleHas(kMinor, app::mod(x.second - kKeyA, 12));
+        CHECK(steps.size() == 52 && outside == 14, "the lead's steps: %d of %zu notes outside the scale", outside, steps.size());
+        static const struct { const char* what; int as; bool print; } kWays[] = {{"as Phrases", 1, false}, {"as Phrases printed to steps", 2, false}, {"as Phrases, what was heard printed", 1, true}};
+        for (const auto& w : kWays) {
+            const std::map<int, int> v = pitches(w.as, kKeyA, 4, w.print);
+            int differ = 0;
+            for (const auto& x : v) differ += !steps.count(x.first) || steps.at(x.first) != x.second;
+            CHECK(v.size() == steps.size() && differ == 0, "a lead and a bass %s: %d of %zu notes are not the steps' (%zu)", w.what, differ, v.size(), steps.size());
+        }
+        const std::map<int, int> up = pitches(1, kKeyA + 2, 4, false);
+        int lead = 0, apart = 0;
+        for (const auto& x : up) {
+            if (x.first / W != kLead) continue;
+            ++lead;
+            apart += !steps.count(x.first) || app::mod(x.second - steps.at(x.first), 12) != 2;
+        }
+        CHECK(up.size() == steps.size() && lead == 32 && apart == 0, "the lead's Phrase with KEY up two: %d of %d notes not two semitones up", apart, lead);
+        g_as = 0;
+        g_key = kKeyA;
     }
 }
 

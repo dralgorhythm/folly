@@ -530,7 +530,10 @@ void sanitize(Phrase& ph) {
     ph.name[kPhraseName - 1] = 0;
     const size_t n = strlen(ph.name);
     memset(ph.name + n, 0, (size_t)kPhraseName - n);   // the same bytes every time
-    for (int i = 0; i < ph.len; ++i) sanitizeStep(ph.steps[i]);
+    for (int i = 0; i < ph.len; ++i) {
+        sanitizeStep(ph.steps[i]);
+        setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // (its marks say a semitone beside the position, and nothing else)
+    }
     constexpr int kNewGate = 20;   // a new lane's (freshLane)
     for (int i = ph.len; i < cap::kPhraseSteps; ++i) freshStep(ph.steps[i], kNewGate);
 }

@@ -936,6 +936,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     StepRead st;
     const bool again = kPhrase && (chord == kAgain || chord == kAgainThere);
     const bool there = kPhrase && chord != kOwnStep && chord != kAgain;   // its note is a position (a phrase's step, a kept hit that was one), not a step's stored pitch
+    const int beside = there ? phraseAbove(sc) : 0;                       // ... and the semitone a Phrase's note is over or under it (app/Model.h)
     if (kPhrase) {
         st = StepRead{stepNote(sc), sc.vel, sc.gate, sc.prob, 0, 0, 0, 0};
         if (chord == kOwnStep) st = stepRead(*gr_, li, i, all, &nAll);
@@ -977,10 +978,10 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     if (ring_) {
         const int ground = pat < kGrounds ? pat : 0;
         if (!kPhrase || span == kPosPerStep || ratchets == 1)
-            ring_->keep(li, tick, ground, st.note, st.vel, kPhrase && chord == kOwnStep ? gateOf((int)(span * gateLen(st.gate) / kPosPerStep)) : st.gate, i, ratchets, there);
+            ring_->keep(li, tick, ground, st.note, st.vel, kPhrase && chord == kOwnStep ? gateOf((int)(span * gateLen(st.gate) / kPosPerStep)) : st.gate, i, ratchets, there, beside);
         else {
             const uint32_t ticks = (uint32_t)(span / core::kPosPerTick), n = (uint32_t)ratchets, len = (uint32_t)(span * gateLen(st.gate) / kPosPerStep);
-            for (uint32_t r = 0; r < n; ++r) ring_->keep(li, tick + ticks * r / n, ground, st.note, st.vel, gateOf((int)(len / n)), i, 1, there);
+            for (uint32_t r = 0; r < n; ++r) ring_->keep(li, tick + ticks * r / n, ground, st.note, st.vel, gateOf((int)(len / n)), i, 1, there, beside);
         }
     }
     const bool smp = laneSampler(li);
@@ -988,7 +989,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const Follow lens = app::lensOf(lane, pj_.sounds[li].role, smp), f = gridOf(lens);   // the lens the lane's notes are read through (issue 1935), and what it counts positions in
     const uint8_t marks = there ? 0 : stepMarks(sc);
     int notes[kMaxChordNotes];
-    int nn = 1, notch = st.note, above = 0;
+    int nn = 1, notch = st.note, above = beside;
     if (__builtin_expect(!there && st.chord <= 0 && f == Follow::Free, 1)) notes[0] = (smp ? 0 : lane.root) + st.note;   // its pitch (a sampler: semitones). IN KEY and TO CHORD fit it as it is sent, below
     else if (!there && st.chord <= 0 && !(f == Follow::Chord && lane.arp.mode)) notes[0] = laneTonic(lane.root, pj_.key) + harm_.heard(li, lane, lens, st.note, marks, core::tickAt(line));   // a lane that follows: its pitch through the lens
     else {   // counted in positions: a phrase's step, a chord step, a chord lane's arpeggio (the whole chord)
@@ -1001,7 +1002,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
             nn = harm_.stepNotes(li, lane, f, notch, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);
             for (int k = 0; above && k < nn; ++k) notes[k] += above;
         }
-        else if (st.chord <= 0) notes[0] = (smp ? 0 : lane.root) + notch;
+        else if (st.chord <= 0) notes[0] = (smp ? 0 : lane.root) + notch + beside;
         else nn = chordNotes((smp ? 0 : lane.root) + notch, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
     }
     const bool fits = !(marks & lens::kKept);            // (a kept note is moved by no lens)
@@ -1277,7 +1278,7 @@ DBOY_COLD void Sequencer::replayLane(int li, uint32_t place, int nextPs, core::T
             const bool before = sc.micro + earliest(li) < 0;
             if (early ? !before : before && playedEarly) return;
             if (!early && sc.micro < 0) sc.micro = 0;   // (not read early, as the repeat begins: on the line)
-            const int from = h.step != kNoStep && ringGround(h) == tp_.pat && h.step < gr_->lanes[li].len ? h.step : kNoStep;
+            const int from = ringStep(h) != kNoStep && ringGround(h) == tp_.pat && ringStep(h) < gr_->lanes[li].len ? ringStep(h) : kNoStep;
             if (!ringPosition(h) && from != kNoStep) setStepMarks(sc, stepMarks(stepAt(*gr_, li, from)));   // (its own step's note: the marks are the step's still)
             playRead(li, from, sc, from == kNoStep ? SLICE_OFF : mode, at, sc.micro, p, kPosPerStep, ringPosition(h) ? kAgainThere : kAgain, nowMs);
             if (early) early_ |= (uint16_t)(1u << li);

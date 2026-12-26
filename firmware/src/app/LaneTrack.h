@@ -35,12 +35,12 @@ inline void trackOf(const HitRing& ring, const Project& pj, const Ground& g, int
         const int32_t back = last - (int32_t)(t / cap::kTicksPerStep);
         if (back > n) break;               // (one past the pass: a world's hits are kept a little out of order)
         if (back < 0 || back == n || ringGround(h) != ground) continue;   // decided ahead, or of another Ground
-        if (!steps && h.step != kNoStep && l.source != SRC_PHRASE) continue;        // a step of its own: its cell shows it
+        if (!steps && ringStep(h) != kNoStep && l.source != SRC_PHRASE) continue;        // a step of its own: its cell shows it
         const int step = back <= now ? now - back : now - back + n;
         const uint32_t x = (uint32_t)(step * cap::kTicksPerStep + (int)(t % cap::kTicksPerStep)) * LaneTrack::kPlaces / (uint32_t)(n * cap::kTicksPerStep);
         uint8_t& p = out.at[x];
         const uint8_t vel = ringVel(h) ? ringVel(h) : 1;
-        if (vel > (p & 0x7f)) { p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore)); out.note[x] = ringPosition(h) || h.step >= cap::kMaxSteps ? h.note : (int8_t)lens::notchOf(h.note, stepMarks(stepAt(g, lane, h.step)), grid, home); }
+        if (vel > (p & 0x7f)) { p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore)); out.note[x] = ringPosition(h) || ringStep(h) >= cap::kMaxSteps ? h.note : (int8_t)lens::notchOf(h.note, stepMarks(stepAt(g, lane, ringStep(h))), grid, home); }
     }
 }
 

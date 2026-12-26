@@ -32,7 +32,7 @@ void dealPhrase(Project& pj, Ground& g, int lane, uint16_t id, const char* when)
     }
     for (int i = 0; i < ph.len; ++i) {
         stepAt(g, lane, i) = ph.steps[i];
-        setStepNotch(pj, g, lane, i, phraseNotch(ph.steps[i]));   // (a phrase's note is a position: spelt as the lane counts, its ROOT and PITCH set above)
+        setStepNotch(pj, g, lane, i, phraseNotch(ph.steps[i]), phraseAbove(ph.steps[i]));   // (a phrase's note is a position: spelt as the lane counts, its ROOT and PITCH set above)
         if (ph.kind == (uint8_t)Role::Chord && stepOn(ph.steps[i])) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), kPhraseChord);
     }
     dealWindows(g, lane, ph.len, when);

@@ -54,6 +54,13 @@ written step takes its home from its next note.
 degrees of the scale, or tones of the chord, as the lens has it. They are turned into the stored form at the door and read back there (`app/Spelling.h`), and BASE is
 the lens's, never a position's. The pages read a note through the same functions the sequencer does, so the name on the step is the note that sounds.
 
+**A Phrase's note is a position and the semitone beside it.** A Phrase has no lane, so no ROOT, home or chord to store a pitch against: each step holds the
+position and, where the note was one semitone over or under it, that (`phraseNotch`, `phraseAbove` in `app/Model.h`; a Starter's "3#" and "4b" are the same
+form). The lane plays the position where it stands now and the semitone beside it, so a blue note moves with the key and a note under a chord tone moves with the
+chord. A lane kept as a Phrase, a Phrase printed to steps, what PRINT heard of one (the hit ring carries the semitone) and a melody read from a MIDI file all
+keep it. Two things still go to the nearest position: a note further than a semitone from every position on a lane that counts chord tones (a scale's passing
+note), and every note of a MIDI file read as a bass, arp or chord part, which holds chord tones alone.
+
 **24 positions each way.** A step's position stays within 24 of the lane's resting note, the NOTE knob's range. An octave that would leave it does not happen, and with
 several steps held none of them moves: stopping at the limit would change the tune. For more, move the lane's ROOT. (A lens turn can leave a note past that range. It
 plays; the NOTE knob starts from the range's end.)

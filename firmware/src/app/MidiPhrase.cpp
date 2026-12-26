@@ -301,9 +301,12 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 st.micro = h.micro;
                 if (h.len) st.gate = gateOf((int)((h.len * kGatePerStep + stepTicks / 2) / stepTicks));
                 if (!split && !drumKind && !chordal) {   // (a chord part's hits are the Ground's chord: note 0)
-                    const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale)
-                                                                                       : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
-                    setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi));
+                    // A melody's note outside the scale keeps its semitone beside the degree it is nearest to (a file's blue note, a passing sharp). A
+                    // chord tone's lane holds chord tones alone, as before: over another chord a semitone beside one is as often wrong as right.
+                    const bool degrees = roleDesc((uint8_t)melodic).autoFollow == Follow::Key;
+                    const int beside = h.pitch - scaleNote(h.pitch, o.key, o.scale);
+                    const int v = degrees ? degreeOf(h.pitch, tonic, o.key, o.scale) : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
+                    setPhraseNotch(st, clampi(v, lim::kNote.lo, lim::kNote.hi), degrees && beside >= -1 && beside <= 1 ? beside : 0);
                 }
             }
             if (!any) continue;
