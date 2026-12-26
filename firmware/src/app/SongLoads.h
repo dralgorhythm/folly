@@ -78,6 +78,7 @@ class SongLoads {
         uint8_t back = Load;     // not Load: the song UNDO or REDO brings back from where it waits
     };
 
+    bool takeOpen();
     bool besides() const;   // a load goes in beside the song that plays
     void loadBeside(int slot, bool wire);
     int stepsLeft() const;
