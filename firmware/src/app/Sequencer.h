@@ -365,7 +365,7 @@ class Sequencer {
         return (cond != COND_FIRST && cond < kCondAofB) || condPasses(li, cond, place, line, micro);
     }
     bool condPasses(int li, uint8_t cond, uint32_t place, core::TickPos line, int micro);
-    // ---- FOLLOW (L1): a lane whose SOURCE is FOLLOW plays every hit its target lane sounds, on its own sound. followers_[t]: the lanes that
+    // ---- FOLLOW (L1): a lane whose PATTERN is FOLLOW LANE plays every hit its target lane sounds, on its own sound. followers_[t]: the lanes that
     // follow lane t, a chain of FOLLOWs resolved to the lane at its end (a loop of FOLLOWs plays nothing). Worked out at each step line.
     void findFollowers(uint32_t lanes);   // lanes: a bit per FOLLOW lane
     void echoNote(const Ev& e, int target, int raw, core::TickPos at);    // the note `e` lane `target` queued (its pitch before the scale: raw) for a hit that falls at `at`, on each follower
@@ -572,7 +572,7 @@ class Sequencer {
     bool leans_ = false;          // some lane of the Ground leans, at the last step line (hardly ever: one test where it matters)
     uint16_t early_ = 0;          // a bit per lane: its next step started before its line, in the step before, so its line skips it
     uint16_t followers_[kLanes] = {};   // FOLLOW: a bit per lane following lane i (findFollowers)
-    uint32_t followLanes_ = 0;   // the lanes whose SOURCE was FOLLOW at the last step line (none: followers_ is all clear)
+    uint32_t followLanes_ = 0;   // the lanes whose PATTERN was FOLLOW LANE at the last step line (none: followers_ is all clear)
     uint32_t groundPass_ = 0;     // passes of the playing Ground since it landed or PLAY (lanePass)
     uint16_t groundBpm_ = kFollowBpm;     // the playing Ground's own tempo and swing (bpm, swing), as readTempo last read them
     uint8_t groundSwing_ = kFollowSwing;

@@ -45,7 +45,6 @@
 #include "app/Learned.h"
 #include "midi/ControlMap.h"
 #include "gfx/KnockFace.h"
-#include "gfx/pages/Stones.h"
 
 // The panel's behaviour: modes, the eight knob bindings, the keys, p-locks, undo, toasts. A port of the mockup's S object, bindings(),
 // pressKey(), layerDown()/layerUp() and their helpers; the toasts say the same words. It edits the Project in place and talks to the
@@ -61,7 +60,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
-          playMode_(*this), projectMode_(*this), stepMode_(*this), soundMode_(*this),
+          playMode_(*this), projectMode_(*this), stepMode_(*this, sourceMode_), soundMode_(*this),
           mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), slotPages_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
@@ -84,9 +83,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const MoveTake& takeMoves() const { return hand_.moves; }   // and of knob turns
     const Take& take() const { return take_; }   // what the take has that the song has not yet
     WaitingView waiting() const;   // what was asked for and has not landed yet (the marks on screen, the lights)
-    bool noteKeys() const { return stepMode_.sub() == 1; }   // STEP: the lane keys are notes
+    bool noteKeys() const { return stepMode_.sub() == 1; }   // NOTES: the lane keys are notes
     const StepMode& stepMode() const { return stepMode_; }
-    bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds; }   // KEYS: the lane keys play the lane, and no held key has them
+    bool waitsForBar(int lane) const { return sourceMode_.waitsForBar(lane); }   // its new phrase has not played a note
+    bool laneByPage() const {   // the key of STEPS or NOTES held on: a lane key is that lane, and the page stays
+        return stepMode_.house() && holds_.borrow == (stepMode_.sub() ? Key::Osc2 : Key::Sub) && clock_.nowMs() - holds_.borrowAt >= feel::kGroundsMs;
+    }
+    bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds && !laneByPage(); }   // KEYS: the lane keys play the lane, and no held key has them
     int keyNote(int i) const;     // the note lane key `i` asks for there, -1: none
     int keyHeard(int i) const;    // ... and the scale's note that an IN KEY lane makes of it
     bool keysLatch() const { return keys_.latch; }
@@ -162,7 +165,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void easedSlot(int16_t* v) const;   // ... and of the lane's effect on show
     void easedWorld(worlds::SlotView& v) const override;
     const WorldMode& worldPage() const { return worldMode_; }
-    gfx::page::StonesSeen& stonesSeen() const { return stones_; }
     gfx::Moves moves() const override { return moves_.at(clock_.nowMs()); }
     uint8_t worldLoud(int slot) const override;
     int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
@@ -182,7 +184,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int cursor() const { return ps.cursor; }
     int heldStep() const { return ps.held.on ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
     int stepSub() const { return stepMode_.sub(); }
-    const SourceMode& source() const { return sourceMode_; }   // the SOURCE page's phrase walk (gfx/pages/Source.cpp)
+    bool stepKnobs() const { return stepMode_.stepKnobs(); }   // STEPS, NOTES: the knobs are one step's
     const MoversMode& movers() const { return moversMode_; }   // the MOD page's pick and words (gfx/pages/Movers.cpp)
     int sliceSel() const { return soundMode_.sliceSel(); }
     bool sliceEdit() const { return soundMode_.editing() && !ps.lockOn; }
@@ -408,6 +410,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
         if (holds_.borrow != Key::Count && clock_.nowMs() - holds_.borrowAt >= feel::kGroundsMs) holds_.borrowUsed = true;   // (sooner: a key rolled onto a quick tap)
     }
     using Spot = PageSpot;
+    bool stepKnobs_ = false;   // as last seen (tick)
     KeyHolds holds_;   // what is held and what it has done (app/KeyHolds.h)
     bool levelAbove() const;
     bool levelOpen() const;
@@ -471,7 +474,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // ---- actions (the mockup's functions of the same names)
     void pressKey(Key k) override;
     bool stepFace(int dir);
-    static bool lanesOwn(Place p) { return p == Place::World || p == Place::Source || p == Place::Excite || p == Place::Body; }   // before the lanes meet: no half of everything's
+    static bool lanesOwn(Place p) { return p == Place::World || p == Place::Notes || p == Place::Excite || p == Place::Body; }   // before the lanes meet: no half of everything's
     int spotOf(Place p, bool whole) const;   // a place and which half of it, as one number
     int spotShown() const;
     void openPlace(const ViewRow& v, bool whole = false);   // `whole`: everything's half of it
@@ -669,6 +672,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void asked();
     bool songFirst() const { return songs_.coming() && !waiting().songBars; }   // another song has the next bar line
     void noteKey(int key);
+    template <class F> void keyWrites(int key, F&& spell);   // spell(at): step `at` gets the key's note
     void handKeys();                     // the keys that are down become its, or are let go, as its page and PLAY come and go
     void handPush(int key, bool up) { LiveHit h{(uint8_t)(LiveHit::kHands + handSlot_), 0, keyFrame_, keyBlock_, 0}; h.key = (uint8_t)key; h.up = up; tp_.live.push(h); }
     uint16_t pageKeys_ = 0;              // the lane keys that went down on a page of steps or lanes, and are not up yet
@@ -679,7 +683,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint16_t keysUp_ = 0;                // ... that are up, and the sequencer has not been told yet
     void keysEnds();
     PlayKeys keys_;
-    bool keysHere() const { return keys_.on && !ps.lockOn && PanelState::modeHasKeys(ps.mode); }
+    bool notesKeys() const { return ps.mode == Mode::Notes && !(isSamplerPart(ps.sel) && soundValue(ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF); }   // NOTES is a keyboard (a sliced lane's keys are its slices)
+    bool keysLent() const { return keys_.on && !ps.lockOn && PanelState::modeHasKeys(ps.mode); }   // ... and so is a sound page, asked with nine dots + the tuning fork
+    bool keysHere() const { return notesKeys() || keysLent(); }
     void keysKey();                // nine dots + the tuning fork
     void keysEnd();
     void keysPress(int i);
@@ -804,7 +810,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     StepLock printed_[cap::kGroundLocks];   // addKey's: the lane's locks before PRINT writes over them (the Ui lives in SDRAM: neither the stack nor RAM_D1)
     Temp temp_;                 // TEMP's main-loop side (app/Temp.h): its log is the transport's
 
-    mutable gfx::page::StonesSeen stones_;   // SOURCE's, on their way to where a knob has sent them: moved on as a picture is made
     mutable Ladder ladder_;   // a cache: ladder() rebuilds it when the signature moves
     mutable uint32_t ladderSig_ = 0;
 };

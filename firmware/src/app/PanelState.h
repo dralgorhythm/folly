@@ -20,7 +20,7 @@ namespace app {
 // A new page: one row, its controller as a Ui member and its draw function.
 #define FOLLY_MODES(X)                                           \
     X(Play, "PLAY", Home, playMode_, drawPlay, 0x5cb8b0)         \
-    X(Step, "STEP", Step, stepMode_, drawStepMode, 0xf0b89c)     \
+    X(Step, "STEPS", Step, stepMode_, drawStepMode, 0xf0b89c)    \
     X(Sound, "SOUND", Excite, soundMode_, drawSound, 0x5cb8b0)   /* its accent is its sound page's (Screen.cpp accent()) */ \
     X(Mixer, "MIX", Mix, mixerMode_, drawMixer, 0xf4c868)        \
     X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
@@ -32,12 +32,12 @@ namespace app {
     X(Info, "INFO", Info, harmonyMode_, drawInfo, 0xd8ccb8)      /* INFO: HARMONY, then the list */ \
     X(World, "WORLD", World, worldMode_, drawWorld, 0xf0c060)    /* the scene itself is views::kWorld's (drawScreen); its row draws what sits on it */ \
     X(Movers, "MOD", Movers, moversMode_, drawMovers, 0x9cc67b) \
-    X(Source, "SOURCE", Source, sourceMode_, drawSource, 0xe8c07a)
+    X(Notes, "NOTES", Notes, stepMode_, drawStepMode, 0xe8c07a)  /* the same house: when the lane plays, then which notes */
 
 #define X(mode, name, place, controller, draw, accent) mode,
 enum class Mode : uint8_t { FOLLY_MODES(X) Count };
 #undef X
-static_assert((int)Mode::Play == 0 && (int)Mode::Song == 6 && (int)Mode::Save == 8 && (int)Mode::Source == 13, "a Mode's number is in saved web states: append only");
+static_assert((int)Mode::Play == 0 && (int)Mode::Song == 6 && (int)Mode::Save == 8 && (int)Mode::Notes == 13, "a Mode's number is in saved web states: append only");
 
 enum class Key : uint8_t {
     Stop, Play, Rec, Up, Add, Down, Left, Ok, Right, Copy, Clear, Paste, Mute, Fill, StepK,   // left keypad
@@ -94,12 +94,14 @@ struct PanelState {
     //  * modeLocksOnPages  {Sound, Fx, Mixer}: the subset whose open lock is *edited through the page's knobs* — a held step + a knob turn writes that step's
     //    lock, and layer keys 1-8 pick the locked cell instead of a lane. STEP carries a lock but edits it on its own step grid (a held turn edits the step
     //    itself, the layer keys page the grid), so STEP must stay out of this one or those grid gestures would misroute into lock editing.
-    static bool modeHoldsLock(Mode m) { return m == Mode::Step || modeLocksOnPages(m); }
+    static bool modeHoldsLock(Mode m) { return modeIsHouse(m) || modeLocksOnPages(m); }
+    //  * modeIsHouse       {Step, Notes}: STEPS and NOTES, the two pages of a lane's steps (app/modes/StepMode.h).
+    static bool modeIsHouse(Mode m) { return m == Mode::Step || m == Mode::Notes; }
     //  * modePlaysLanes    {Play, Sound, Movers, Browse, Fx, Mixer}: HOME, MIX and the pages that shape a sound — a lane key plays the lane as it selects it. The
     //    others (the lists) select in silence, so no hit strays into the song; so does MIX while the song plays (Ui::pressLayer).
     static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Movers || m == Mode::Browse || m == Mode::Fx || m == Mode::Mixer; }
-    //  * modeHasKeys       {Sound, Source, Movers, Fx, Browse}: the pages of one lane, where KEYS plays it (app/PlayKeys.h).
-    static bool modeHasKeys(Mode m) { return m == Mode::Sound || m == Mode::Source || m == Mode::Movers || m == Mode::Fx || m == Mode::Browse; }
+    //  * modeHasKeys       {Sound, Movers, Fx, Browse}: the pages of one lane, where KEYS plays it (app/PlayKeys.h). NOTES is a keyboard by itself.
+    static bool modeHasKeys(Mode m) { return m == Mode::Sound || m == Mode::Movers || m == Mode::Fx || m == Mode::Browse; }
     static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx || m == Mode::Mixer; }
 
     // ---- typed transitions for the lock (one owner, no raw field writes scattered across Ui and the modes)

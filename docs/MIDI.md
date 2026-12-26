@@ -76,7 +76,7 @@ INFO's key is held.
 ## Chords in a MIDI file
 
 A chord part in `/PHRASES` (most of its hits are three notes or more, or it sits in a `CHORD` folder) keeps its chords beside its rhythm: one a bar, up to eight bars, a
-loop inside them once. On SOURCE, with that phrase on the lane, the screen lists them and OK (three bars) puts them in the Ground (UNDO brings the old ones back).
+loop inside them once. On STEPS, with that phrase on the lane, the screen lists them and OK (three bars) puts them in the Ground (UNDO brings the old ones back).
 They are read in the song's key, when Folly starts and at each load; change KEY later and the chords move with it.
 
 ## Teach a controller a knob

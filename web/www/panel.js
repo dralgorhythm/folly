@@ -41,7 +41,7 @@ const KEYS = [
   [9, 310, 571, letter("C", true), "COPY"], [5, 413, 571, glyph("minus"), "DOWN"], [11, 516, 571, letter("P", true), "PASTE"],
   [12, 310, 732, letter("M"), "MUTE"], [13, 413, 732, letter("F"), "FILL"], [14, 516, 732, letter("S"), "TEMP"],
   [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [26, 1623, 213, letter("M"), "DECK"],
-  [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "SOURCE"], [20, 1623, 369, glyph("sub"), "STEP"],
+  [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "NOTES"], [20, 1623, 369, glyph("sub"), "STEPS"],
   [21, 1420, 470, glyph("lp"), "EXCITE"], [22, 1521, 470, glyph("lp"), "BODY"], [23, 1623, 470, glyph("sliders"), "COLOUR"],
   [24, 1420, 571, glyph("tgt1"), "MOD"], [25, 1521, 571, glyph("tgt1"), "FX"], [17, 1623, 571, glyph("tgt2"), "MIX"],
   [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
@@ -65,8 +65,8 @@ const TIPS = {
   KNOBS: "the ring with a line: hold it and turn for big steps. On WORLD and FX it opens the choice, on MIX the whole mix",
   PROJECTS: "F on the right: the songs. OK loads, SHIFT + OK saves", SOUNDS: "D: tries sounds in the song. OK keeps one",
   MIX: "the double ring: where this lane sits in the mix. With SHIFT, the whole mix",
-  WORLD: "the sine wave: the world that plays this lane", SOURCE: "the tuning fork: who plays this lane, and how fast",
-  STEP: "the ring between dots: the lane's steps, and again its notes and chords",
+  WORLD: "the sine wave: the world that plays this lane", NOTES: "the tuning fork: which notes this lane plays",
+  STEPS: "the ring between dots: when this lane plays",
   EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings", COLOUR: "two sliders: filter and grit. With SHIFT, on the whole mix",
   MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself",
   FX: "the middle ring with a dot: the lane's own effects. With SHIFT, the two that all lanes share. Hold it and tap a lane: into the echo",
@@ -191,7 +191,7 @@ function buildPlate(h) {
     const b = el("key step", '<i class="led"></i>', x, 888, 97, 100, "button");
     b.style.setProperty("--i", i); b.dataset.key = "LAYER " + (i + 1); b.title = "Lane " + (i + 1); b.setAttribute("aria-label", b.title);
     byName["LAYER " + (i + 1)] = { el: b, send: (d) => h.send({ cmd: "layer", i, down: d }) };
-    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. On STEP, ${i < 8 ? "a step or a note" : "a note"}`));
+    b.addEventListener("pointerenter", () => (hint.textContent = `LANE ${i + 1}: plays the lane and picks it. On STEPS and NOTES, ${i < 8 ? "a step or a note" : "a note"}`));
     byName["LAYER " + (i + 1)].hold = holding(b, "lane " + (i + 1), byName["LAYER " + (i + 1)].send);
   });
   // the bottom-left key (the matrix's 16th left-keypad key, Key::Spare): KNOBS. The device's cap carries a ring with a line from its centre down
@@ -251,7 +251,7 @@ function buildPlate(h) {
 
 // On a phone the plate folds (play.css): the keys that are played stay out, and "All keys" brings the thirty. A page is chosen to be played, so choosing one
 // folds them again; PROJECTS and SOUNDS are lists, worked with the keys beside them, and stay.
-const FOLDS = new Set(["MIX", "WORLD", "SOURCE", "STEP", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "DECK", "HOME", "INFO"]);
+const FOLDS = new Set(["MIX", "WORLD", "NOTES", "STEPS", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "DECK", "HOME", "INFO"]);
 function foldPlate(plate) {
   const name = document.createElement("em"), all = document.createElement("button");
   name.id = "pageName"; all.id = "allKeys";
@@ -299,8 +299,8 @@ function plateBars(l, r) {
 // The computer keyboard on the Drumboy tab: the layer keys on 1 2 3 .. 9 0, the transport and the arrows where they are, a letter for each key that has one
 // on its cap. (On the presets tab the keyboard is the piano.) A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
-  r: "REC", m: "MUTE", f: "FILL", s: "STEP", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
-  q: "WORLD", w: "SOURCE", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX", v: "KNOBS",
+  r: "REC", m: "MUTE", f: "FILL", s: "STEPS", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
+  q: "WORLD", w: "NOTES", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX", v: "KNOBS",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
 const kbd = (k) => `<kbd>${k}</kbd>`;
 const KEYBOARD_HELP = `<b>Mouse</b>: the right button (two fingers on a trackpad) keeps a key down until you click it again, so you can use others with it. <b>Keyboard</b>: ${kbd(1)} to ${kbd(0)} lanes, ${kbd("Space")} play, ${kbd("Esc")} stop, ${kbd("Enter")} OK, ${kbd("Backspace")} clear, ${kbd(".")} print, ${kbd("+")} ${kbd("-")} lane up and down, arrows, ${kbd("Shift")}, ` +

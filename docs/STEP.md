@@ -1,33 +1,45 @@
-# STEP
+# STEPS and NOTES
 
 A lane's steps, drawn as a house: a room for each lane, a window for each step of the bar, a lantern for each note. Its keys and knobs are in `docs/KEYMAP.md` and
 `docs/CONTROLS.md`, and in words in `web/manual/manual.md`. This page is why it behaves as it does. The code: `app/modes/StepHouse.cpp` (the hands),
 `app/modes/StepMode.cpp` (the knobs), `gfx/pages/House.cpp` (the picture).
 
-## Two faces
+## Two pages
 
-STEP pressed again goes from one to the other. On **STEPS** the lane keys 1 to 8 are eight steps, and the arrows go eight on or back. On **NOTES** all ten lane keys are
-notes, and the knobs are the step's chord and the lane's arpeggio, or on a sampler lane the step's own sample. Eight and not ten, because a bar is two halves of eight.
+They are one house and two questions. **STEPS** (the ring between two dots) is when the lane plays: the lane keys 1 to 8 are eight steps, and the arrows go eight on or
+back. Eight and not ten, because a bar is two halves of eight. **NOTES** (the tuning fork) is which notes: the lane keys are a keyboard, and the arrows pick a hit.
+
+The knobs are the whole lane's: on STEPS the pattern it plays and how it goes, on NOTES what its notes follow and its arpeggio (`app/modes/SourceMode.h`). Take one step in
+hand and they are that step's, and stay so after the hand is off it: hold its key on STEPS, or pick it with an arrow on NOTES. The page's key, a tap or an arrow on STEPS
+gives them back to the lane. A step picked on one page is picked on the other, so its time and its note are one key apart.
+
+On NOTES a key only plays, unless it is asked to write: a hit is picked, and takes the note; or REC is on, which stopped writes one step after another, and playing
+writes where the key fell. A keyboard that wrote whenever the song stood still lost notes nobody meant to touch.
+
+**SLIDE** on NOTES is the whole lane's, and a picked hit has its own. It has the seat of ARP GATE while there is no arpeggio, so no knob there is dead for long.
+
+A page's own key held with a lane key goes to that lane, and the page stays. On both the lane keys are something else already.
 
 ## While the song plays
 
 The page goes with the music, and what a knob takes is **the note just heard**: a hand lands about 200 ms after the ear asked for it (`kReachMs`), so the step under
 the playhead would be the wrong one. The same goes for a key pressed just after the bar has turned: it is still meant for the bar that was there.
 
-The first thing a hand does to a step stops the page there, and the music plays on. SHIFT with STEP goes back to it. A key that takes something away (clear, paste, the
+The first thing a hand does to a step stops the page there, and the music plays on. SHIFT with the ring between two dots goes back to it. A key that takes something away (clear, paste, the
 middle key) only stops the page the first time: the next press acts. So nothing is lost that no hand was on.
 
 A step's key is a tap or a hold. A tap switches the step as the key comes up; held for 350 ms, or used with a knob or another key, it switches nothing.
 
-A lane that a World, a phrase or another lane plays has no steps to edit. The page shows what was heard and says that PRINT keeps it.
-A EUCLID lane deals its own hits and leaves the written steps alone, silent, until SOURCE goes back to STEPS. Each hit plays the way the step it falls on is
+A lane that a phrase or another lane plays has no steps to edit. The page shows what it plays and says that PRINT keeps it. A World over the lane leaves its steps
+there to edit, and the page says whether they are heard.
+A EUCLID lane deals its own hits and leaves the written steps alone, silent, until PATTERN goes back to YOUR STEPS. Each hit plays the way the step it falls on is
 set, so its note, its NUDGE or its RATCHET can be turned there and the rhythm goes on. A step switched on or off is another matter: the hits as they stand become the
 lane's steps, that one changed, and the message says so. UNDO brings the rhythm and the old steps back.
 
 ## Notes
 
 **A step holds what was written, and PITCH reads it** (`app/Lens.h`, issue 1935). A step stores its pitch, in semitones over the lane's ROOT, and the chord it was
-written over. The lane remembers its home: how far ROOT sat over the key note, and the scale, when its first note went in. `PITCH` on SOURCE's NOTES page is a lens over
+written over. The lane remembers its home: how far ROOT sat over the key note, and the scale, when its first note went in. `PITCH` on NOTES is a lens over
 those notes, read as each note starts:
 
 | PITCH | What a note plays |

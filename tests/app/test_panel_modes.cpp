@@ -275,7 +275,8 @@ int main() {
 
     // Every one of these builds from the narrow boundary alone — no Ui.
     PlayMode play(panel);
-    StepMode step(panel);
+    SourceMode laneKnobs(panel);
+    StepMode step(panel, laneKnobs);
     FxMode fx(panel);
     MixerMode mix(panel, fx);
     RecordMode rec(panel);
@@ -324,11 +325,16 @@ int main() {
 
 
     // Every knob of STEPS that is a step's field says BF_STEP_EDIT, so its first turn on an empty step switches the step on (StepMode::touch)
-    step.setFace(0);
+    panel.ps.mode = Mode::Step;
+    ok(bindAt(step, 0).id == SourceMode::Src && bindAt(step, 5).id == B::Length, "no step picked: the lane's own knobs");
+    step.pick(0);
+    ok(bindAt(step, 0).id != SourceMode::Src && bindAt(step, 4).bd == BD::Note && bindAt(step, 7).bd == BD::Prob, "a step picked: its own");
     for (int i = 0; i < 8; ++i) {
         const Bind b = bindAt(step, i);
         if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "STEPS knob " + std::to_string(i + 1) + " is a step edit");
     }
+    step.unpick();
+    panel.ps.mode = Mode::Play;
 
     // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
@@ -522,19 +528,20 @@ int main() {
         ok(label(1) == "TO LEVEL", "STRING does not bend: its second stands ready as a tremolo");
     }
 
-    // SOURCE (F03): SOURCE walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
+    // STEPS (F03): PATTERN walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
     // to the next kind's first; the lane takes LENGTH from the phrase; ROTATE wraps at its length
     {
         SourceMode sm(panel);
+        panel.ps.mode = Mode::Step;
         panel.ps.sel = 2;
         LaneHead& h = pj.grounds[tp.pat].lanes[2];
         setSource(h, SRC_STEPS);
         h.phrase = 0;
-        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
+        for (int i = 0; i < 2; ++i) sm.apply(bindAt(sm, 0), 1);
         sm.rest();   // (the hand rests: the lane takes it)
-        ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
-        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
-           "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
+        ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "PATTERN to PHRASE takes a phrase into the project");
+        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 3).id == SourceMode::OnFill && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
+           "a phrase lane's knobs: KIND PHRASE FILL, RATE LENGTH");
         const uint16_t first = h.phrase;
         const uint8_t kind = phraseAt(pj, first)->kind;
         sm.apply(bindAt(sm, 2), 1);
@@ -546,15 +553,19 @@ int main() {
         ok(phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind != kind, "KIND moves to another kind's phrase");
         const int n = phraseAt(pj, h.phrase)->len;
         h.rotate = 0;
+        panel.ps.shift = true;
+        ok(bindAt(sm, 3).id == SourceMode::Rotate, "nine dots held: FILL's knob is ROTATE");
         sm.apply(bindAt(sm, 3), -1);
+        panel.ps.shift = false;
         ok(h.rotate == n - 1, "ROTATE wraps at the phrase's length");
         Cell c;
         sm.describe(bindAt(sm, 2), 2, c);
         ok(std::string(c.value.c_str()) == phraseAt(pj, h.phrase)->name, "PHRASE shows the phrase's name");
-        sm.setFace(SourceMode::NOTES);
-        sm.describe(bindAt(sm, 1), 1, c = Cell());
+        panel.ps.mode = Mode::Notes;
+        ok(bindAt(sm, 0).id == SourceMode::Pitch && bindAt(sm, 2).id == SourceMode::Base && bindAt(sm, 3).id == SourceMode::Stray, "NOTES: PITCH ROOT BASE STRAY");
+        sm.describe(bindAt(sm, 2), 2, c = Cell());
         ok(c.dis, "BASE is off on a FREE lane");
-        sm.setFace(SourceMode::SOURCE);
+        panel.ps.mode = Mode::Step;
         {   // LILT: off in the middle, every third step to the right, the beats to the left, a fast turn stops in the middle
             auto lilt = [&](int d) { if (d) sm.apply(bindAt(sm, 6), d); sm.describe(bindAt(sm, 6), 6, c = Cell()); return std::string(c.label.c_str()) + " " + c.value.c_str() + " " + c.dest.c_str(); };
             ok(lilt(0) == "LILT OFF ", "LILT starts off: " + lilt(0));

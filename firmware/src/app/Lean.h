@@ -18,7 +18,7 @@ inline int leanOf(const Project& pj, const LaneHead& h, int lane) {
     return h.lean < lo ? lo : h.lean;
 }
 
-// A place off the grid, in ticks, as every knob that moves one says it: STEP's NUDGE, SOURCE's LEAN
+// A place off the grid, in ticks, as every knob that moves one says it: a step's NUDGE, the lane's LEAN
 inline void nudgeWords(Cell& c, int ticks) {
     if (!ticks) { c.value.add("ON GRID"); return; }
     c.value.sgn((ticks * 100 + (ticks > 0 ? 1 : -1) * cap::kTicksPerStep / 2) / cap::kTicksPerStep).ch('%');

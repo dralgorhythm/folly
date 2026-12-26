@@ -26,8 +26,8 @@ PRESET: One of the world's four starting points.
 SEED: Another roll of the same dice.
 HEARS: The lane the world listens to.
 
-[SOURCE]
-SOURCE: Where the lane's hits come from.
+[STEPS]
+PATTERN: What plays the lane: the steps you write, hits spread by EUCLID, a phrase, or another lane's hits.
 HITS: How many hits, spread as evenly as they go. On steps you wrote it starts from how many there are, and spreads them anew.
 ROTATE: Turns the rhythm, or the steps you wrote, round by a step at a time.
 LENGTH: How many steps before the lane repeats.
@@ -38,33 +38,37 @@ RATE: The lane's steps, or its phrase, at NORMAL, HALF or DOUBLE speed.
 FILL: What the lane does while FILL is held: OFF, hits harder (ACCENT), rolls into the bar (ROLL), or BOTH.
 LEAN: How far the whole lane plays early or late, up to half a step each way. The steps keep their own NUDGE.
 LILT: Which of a lane's hits are lifted and how far: every third step to the right, the beats to the left, off in the middle.
-PITCH: What the lane's notes follow: nothing, the key, or the chord of the moment.
-BASE: Where the lane sits: so many steps of the scale, or tones of the chord, over its ROOT.
-ROOT: The lane's own note.
-STRAY: How often a note lands one step away from where the key or chord would put it.
-RANGE: How far the world's hits spread either side of BASE. At 0 they all play it.
-REACH: How much wider RANGE gets while Energy is up.
 
-[STEP]
+[STEPS HELD]
 NUDGE: Plays the step early or late, up to half a step.
 RATCHET: Splits the step into this many even hits.
 ENERGY: The levels of the song's ENERGY this step plays at. GROUND UP leaves it out in a BREAK; PEAK keeps it for the top.
 PLAYS: When the step plays: ALWAYS, only in a FILL, never in one, only the FIRST time round, or one time in several (1 OF 4).
 NOTE: This step's note, counted from the root.
-PITCH: This step's pitch, in semitones.
 VELOCITY: How hard the step is hit.
 GATE: How long the step holds, in steps.
 PROB: The chance that the step plays.
-CHORD: Plays a chord on this step, and says which kind you hear. On a lane that stays in the key, the key decides that.
-INVERSION: Which note of the chord is lowest.
-VOICING: The chord CLOSE together or OPEN.
-SLIDE: How long a note held into the next one takes to bend to it. OFF, every note is struck.
+
+[NOTES]
+PITCH: What the lane's notes follow: nothing, the key, or the chord of the moment.
+ROOT: The lane's own note. On a lane that follows the key or the chords it is OCTAVE, and the song's KEY has the note itself.
+BASE: Where the lane sits: so many steps of the scale, or tones of the chord, over its ROOT.
+STRAY: How often a note lands one step away from where the key or chord would put it.
 ARP: Plays the chord one note at a time, for the whole lane.
 ARP RATE: Notes to a step.
 ARP OCT: How many octaves the arpeggio climbs.
-ARP GATE: How long each of its notes holds.
-STEP SAMPLE: Another sample for this step only.
+SLIDE: How long a note held into the next one takes to bend to it, on the whole lane. With ARP on it is ARP GATE: how long each of its notes holds.
 KICK: The lane's sample, by the name of its folder.
+
+[NOTES HELD]
+CHORD: Plays a chord on this step, and says which kind you hear. On a lane that stays in the key, the key decides that.
+INVERSION: Which note of the chord is lowest.
+VOICING: The chord CLOSE together or OPEN.
+NOTE: This hit's note, counted from the root.
+VELOCITY: How hard the step is hit.
+GATE: How long the step holds, in steps.
+PROB: The chance that the step plays.
+STRUM: Spreads the chord's notes in time, from the low one up or from the high one down.
 
 [COLOUR]
 FILTER: Left of the middle closes a low-pass, right opens a high-pass. The middle is off.
@@ -715,13 +719,13 @@ CLOUD: A wash with an octave shimmering above it.
 
 [messages]
 DotKeeps: Something else plays this lane: a world, a phrase or another lane. Press {{key:PRINT}} while it plays, and what you hear becomes steps you can change.
-BarsChordSets: This lane plays the chord of the bar. Change it on {{key:INFO}}, or turn `PITCH` on the second page of {{key:SOURCE}}, and the lane goes its own way.
+BarsChordSets: This lane plays the chord of the bar. Change it on {{key:INFO}}, or turn {{knob:NOTES/PITCH}}, and the lane goes its own way.
 EightAreSteps: Lane keys 9 and 10 do nothing on `STEPS`. {{key:FACE BACK}} and {{key:FACE ON}} go eight steps back and on.
-NoStepCopied: Hold a step on {{key:STEP}} and press {{key:COPY}} first.
+NoStepCopied: Hold a step on {{key:STEPS}} and press {{key:COPY}} first.
 LaneIsCopied: What you copied is a whole lane. Hold {{key:PASTE}} and tap the lane key it goes to.
-StepIsCopied: What you copied is one step. Go to {{key:STEP}} and paste it there.
+StepIsCopied: What you copied is one step. Go to {{key:STEPS}} and paste it there.
 NoteNotKept: You heard the note, but this lane's sample is cut in slices, and its steps play slices, not notes. The lane keys in {{ref:sounds}} say more.
-RecOnNotes: On `STEPS` a lane key switches a step, so there is nothing to record. Press {{key:STEP}} for `NOTES`, or play on {{key:HOME}}.
+RecOnNotes: On {{key:STEPS}} a lane key switches a step, so there is nothing to record. Press {{key:NOTES}}, or play on {{key:HOME}}.
 OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
 NoWholeMix: This page is always one lane's or one Ground's. The whole mix is {{key:SHIFT}} with {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}.
 StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
@@ -746,7 +750,7 @@ PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
 NothingToUndo: You are back as far as UNDO goes.
 NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
 LaneIsMuted: A muted lane plays nothing that could be kept. Unmute it, let the Ground go round once, and press {{key:PRINT}} again.
-NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:SOURCE}} and turn {{knob:SOURCE/SOURCE}} to `STEPS`.
+NotOnSteps: Something other than its own steps plays this lane, so a step you write there is not heard. Press {{key:STEPS}} and turn {{knob:STEPS/PATTERN}} to `YOUR STEPS`.
 UndoIsS: {{key:SHIFT}} with this key does nothing on this page. The right S is UNDO.
 NotUndone: UNDO could not take that back. Nothing has changed.
 SlotEmpty: No song there. Turn {{knob:PROJECTS/ROW}} left to a new song to start one.

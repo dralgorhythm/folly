@@ -268,7 +268,7 @@ struct Player {
     std::string at;   // the action being played
     std::vector<uint8_t> started;   // the song it began on, which the card need not have
     bool bad = false;
-    bool waits = false;   // the hands go to the shores and to STEP's held keys
+    bool waits = false;   // the hands go to the shores and to STEPS' held keys
 
     explicit Player(uint32_t seed) {
         static std::vector<int16_t> store(kFactoryFrames);
@@ -485,7 +485,7 @@ struct Player {
     void keyboard(const Act& x) {
         static constexpr Key kWith[] = {Key::Add, Key::Add, Key::Add, Key::Lane, Key::Up, Key::Down, Key::Left, Key::Right, Key::Play, Key::Stop, Key::Rec, Key::Spare, Key::Mute, Key::SongK, Key::Osc1, Key::StepK, Key::Flt1};
         std::mt19937 rng((uint32_t)x.b << 16 | x.c);
-        if (!ui->keysOn()) { tap(viewOf(Place::Colour).key); press(Key::Shift); tap(viewOf(Place::Source).key); lift(Key::Shift); }
+        if (!ui->keysOn()) { tap(viewOf(Place::Colour).key); press(Key::Shift); tap(viewOf(Place::Notes).key); lift(Key::Shift); }
         if (x.a & 4) tap(Key::Add);
         reached["KEYS"] += ui->keysOn();
         uint32_t held = 0;
@@ -753,10 +753,10 @@ struct Player {
             tap(kOpens[b % kOpenKeys]);
             ++reached["REC left with a take"];
         }
-        else {   // SOURCE: LILT and LEAN
+        else {   // STEPS: LILT and LEAN
             lane(b % kLanes, 15);
             tap(Key::Lane);
-            tap(viewOf(Place::Source).key);
+            tap(viewOf(Place::Notes).key);
             for (int n = 0; n < 6; ++n) { turn(6 + n % 2, (c >> n) % 21 - 10); run(b % 200); }
         }
         if (ui->shift()) lift(Key::Shift);

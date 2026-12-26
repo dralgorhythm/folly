@@ -204,7 +204,6 @@ template <class F> void everyPage(F&& f) {
     for (const auto& [k, all] : ways) for (int right = 0; right < 4; ++right) f([k = k, all = all, right](Rig& r) {   // count-ok: the most faces a key has
         if (all) r.shiftKey(k); else if (viewOf(r.ui->place()).key != k) r.key(k);
         for (int i = 0; i < right; ++i) r.key(Key::Right);
-        if (k == Key::Sub && right == 1) r.key(k);   // STEP again: NOTES
         r.sv.now += 1500;
         r.ui->tick();
     }, std::string(all ? "all of " : "") + std::to_string((int)k) + "+" + std::to_string(right));
@@ -221,7 +220,7 @@ uint32_t written(const Rig& r) { return app::markBytes(0x811c9dc5u, (const uint8
 void recIsTrue() {
     everyPage([](const auto& open, const std::string& way) {
         uint32_t got[2] = {};
-        bool says = false;
+        bool says = false, picked = false;
         std::string page, words;
         for (const bool rec : {false, true}) {   // the same key with REC and without: what differs is what REC wrote
             Rig r;
@@ -232,13 +231,14 @@ void recIsTrue() {
             if (r.ui->place() == Place::Count || r.ui->hushed()) return;
             page = viewOf(r.ui->place()).name;
             if (rec) { r.key(Key::Rec); r.sv.now += 1500; r.ui->tick(); says = r.ui->recWritesHere(); words = seat(r); }
+            picked = r.ui->place() == Place::Notes && r.ui->stepMode().picked();   // (there a key gives the hit its note, REC or not)
             const uint32_t before = written(r);
             r.ui->layerDown(4); r.play(20); r.ui->layerUp(4); r.play(400);
             if (rec) r.key(Key::Rec);   // (a take is written when it ends)
             r.play(400);
             got[rec] = written(r) != before;
         }
-        ok(says == (got[1] && !got[0]), page + " (" + way + "): REC " + (says ? "is said to write and does not" : "writes and is said not to"));
+        ok(says == (got[1] && !got[0]) || (picked && says && got[0] && got[1]), page + " (" + way + "): REC " + (says ? "is said to write and does not" : "writes and is said not to"));
         ok(says ? has(words, "REC|") && !has(words, "NO REC") : has(words, "NO REC|"), page + " (" + way + "): the seat says so: " + words);
     });
 }

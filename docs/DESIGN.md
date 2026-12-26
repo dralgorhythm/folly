@@ -8,7 +8,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 
 | Rule | What it says |
 |---|---|
-| L1 | A lane head holds the lane's SOURCE (steps, Euclid, a world, FOLLOW another lane, a phrase), its channel, how world and steps combine, its length and its answer to Energy (`LaneHead` in `app/Model.h`) |
+| L1 | A lane head holds the lane's pattern (steps, Euclid, a world, FOLLOW another lane, a phrase), its channel, how world and steps combine, its length and its answer to Energy (`LaneHead` in `app/Model.h`) |
 | L2 | A step holds on, note, velocity, gate, chance, timing offset, ratchets, a four-level Energy window and one condition (`StepCore`) |
 | L3 | Sounds, effects and mix belong to the project. Steps, lane heads, worlds, seeds and knobs belong to a Ground. Tempo and swing follow the project unless the Ground has its own |
 | L4 | A world's hit is tick, channel, velocity, one value 0 to 127 and a rank; rank 0 is the most essential |
@@ -47,7 +47,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | T9 | The names: Starters, Dares, Moves; the worlds' names; EXCITE, BODY, COLOUR |
 | T12a | COLOUR has the same eight knobs on every lane |
 | T14 | The right light bar is a bar clock, not a second meter |
-| T17 | The arrows go round the pages of one key and never leave it (STEP: along the steps); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
+| T17 | The arrows go round the pages of one key and never leave it (STEPS: along the steps; NOTES: along the hits); the page's key again goes back. A key alone is the lane's, SHIFT with COLOUR, FX or MIX is the same place for the whole mix, in gold |
 | T23 | PUNCH: one knob over the whole mix |
 | T24 | THROW: hold FX and press a lane key, and the lane spills into the echo |
 | T25a | CHORUS is a choice for a send slot, not a third send |
@@ -70,7 +70,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 2 | Sound: a lane is a sound; ten patches share one voice pool; engines come in families (Drum, Synth, Body, Sample) and are written for this chip |
 | 3 | Rhythm: worlds propose hits, steps are the ground truth. Integers only, counter-based dice, CYCLE restores a world's state, Energy cuts by rank outside the world |
 | 4 | Modulation: world readings move sounds through a sound's movers (MOD), applied last, inside the engine |
-| 5 | The panel: nine page keys as When (WORLD, SOURCE, STEP), What (EXCITE, BODY, COLOUR), Where (MOD, FX, MIX). Everything lands on the bar line; SHIFT means now |
+| 5 | The panel: nine page keys as When (WORLD, NOTES, STEPS), What (EXCITE, BODY, COLOUR), Where (MOD, FX, MIX). Everything lands on the bar line; SHIFT means now |
 | 6 | Performance: a value is saved, then Ground, card, TEMP and step lock, with listens last. The interrupt applies landings from a queue. No landing waits for the card |
 | 7 | Content: what may ship and under which licence (now `docs/RELEASE_LICENSING.md`) |
 | 8.1 | The order things were proved in: history |
@@ -87,7 +87,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 14, 14.2 | Harmony: one chord the whole band hears. PITCH says how a lane follows: FREE, KEY (a degree of the scale), CHORD (a chord tone), or AUTO by the sound's role. STRAY lets a note land one step off |
 | 14.3 | A Ground's progression: chord slots as degrees, RATE, LENGTH, WANDER, BORROW from the parallel scale, and what moves it on |
 | 14.4 | A world's hit value becomes melody through BASE and RANGE |
-| 14.5 | Playing harmony: hold HARMONY and the lane keys are chords; TURNAROUND; notes on STEP's lane keys |
+| 14.5 | Playing harmony: hold HARMONY and the lane keys are chords; TURNAROUND; notes on NOTES' lane keys |
 | 14.6, 14.7 | Libraries of progressions; what harmony costs (a table lookup when a note starts) |
 | 15 | Phrases: a lane's worth of steps, read-only, scrolled while the band plays. PRINT makes one your own |
 | 16, 16.1 | Sound content: what a set of sounds is for |

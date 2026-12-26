@@ -139,7 +139,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
     {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, (float)lim::kGate.hi, 0, 1, nullptr, showGate},
     {BD::Prob, "PROB", REF(U8, x.st.prob), lim::kProb.lo, lim::kProb.hi, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
-    // STEP's second view: the lane's arpeggio, the step's chord
+    // NOTES: the lane's arpeggio, a step's chord
     {BD::ArpMode, "ARP", REF(U8, x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},
     {BD::ArpRate, "ARP RATE", REF(U8, x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
     {BD::ArpOct, "ARP OCT", REF(U8, x.ln.arp.oct), lim::kArpOct.lo, lim::kArpOct.hi, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},

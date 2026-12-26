@@ -8,9 +8,9 @@
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 
-// The hands on STEP as a house (gfx/pages/House.cpp draws it). Two faces, STEP goes from one to the other: on STEPS the lane keys 1-8 are eight steps, on
-// NOTES all ten are notes. The arrows go eight steps back or on. While the song plays the page goes with it, and what a knob takes is the note just heard;
-// the first thing a hand does to a step stops the page there, and nine dots + STEP takes it back to the music.
+// The hands on STEPS and NOTES, one house (gfx/pages/House.cpp draws it). On STEPS the lane keys 1-8 are eight steps and the arrows go eight back or on;
+// on NOTES the keys play the lane (app/PlayKeys.h) and the arrows go from hit to hit, picking each. While the song plays the page goes with it; the first
+// thing a hand does to a step stops the page there, and nine dots + the page's key takes it back to the music.
 namespace app {
 
 namespace {
@@ -22,16 +22,29 @@ bool barIsNew(float at, float ms) { return inBar(at) * ms < (float)kReachMs; }  
 int lastHalf(const LaneHead& ln) { return ln.len ? (ln.len - 1) / kHalf : 0; }
 }  // namespace
 
-bool StepMode::house() const { return p_.ps.mode == Mode::Step; }
+bool StepMode::house() const { return PanelState::modeIsHouse(p_.ps.mode); }
+int StepMode::sub() const { return p_.ps.mode == Mode::Notes; }
+bool StepMode::stepKnobs() const {
+    const PanelState::Hold& h = p_.ps.held;
+    return house() && (picked_ || (h.on && (h.lng || h.edited || h.note)));
+}
+void StepMode::pick(int idx) {
+    park();
+    picked_ = true;
+    p_.ps.cursor = idx;
+    p_.ps.stepPage = idx / kHalf;
+    p_.dirty();
+}
+void StepMode::unpick() { if (picked_) { picked_ = false; p_.dirty(); } }
 bool StepMode::onMusic() const { return house() && p_.transport().playing && !away_; }
 void StepMode::fix() {
     keep();
-    if (house() && (!sub_ || p_.ps.lockIdx != p_.ps.cursor)) p_.ps.closeLock();   // (a step's lock is open on the pages it is turned on: here NOTES, for its SLIDE, until the frame leaves it)
+    if (house()) p_.ps.closeLock();   // (a step's lock is open on the pages of its sound; here the step is held or picked)
 }
 void StepMode::touch(const Bind& bd) {
     const bool edits = bd.id == B::Table ? (bindDesc(bd.bd).flags & BF_STEP_EDIT) != 0   // a field knob that edits the step says so in its row
                                          : bd.id == B::StepSample || bd.id == StepSlice || (bd.id >= StepNudge && bd.id <= StepPlays);
-    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) flipStep(p_.project(), p_.pattern(), p_.ps.sel, p_.ps.cursor);   // a turn on an empty step is heard: the note drawn there goes on
+    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) p_.flip(p_.ps.cursor);   // a turn on an empty step is heard: the note drawn there goes on
 }
 bool StepMode::isDown(int idx) const {
     for (const Down& d : down_) if (d.on && d.idx == idx) return true;
@@ -40,6 +53,10 @@ bool StepMode::isDown(int idx) const {
 bool StepMode::anyDown() const {
     for (const Down& d : down_) if (d.on) return true;
     return false;
+}
+void StepMode::before(int enc) {
+    if (house() && p_.ps.held.on) p_.ps.held.markLong();
+    if (!stepKnobs()) laneKnobs_.before(enc);
 }
 void StepMode::usedDown() { for (Down& d : down_) d.used = true; }
 
@@ -91,14 +108,6 @@ bool StepMode::caught() {
     return true;
 }
 
-// A knob while the page follows: the note just heard is the hand's. False: there is none
-bool StepMode::reach(const Bind& b) {
-    const bool lanes = b.id == B::Root || (b.id == StepSlide && slidePos() < 0) || (b.id == B::Table && (b.bd == BD::ArpMode || b.bd == BD::ArpRate || b.bd == BD::ArpOct || b.bd == BD::ArpGate));   // (the lane's own: no step is touched)
-    if (!onMusic() || lanes || anyDown() || !ownsSteps(p_.lane())) return true;
-    if (heard() < 0) { p_.say(Toast::LanePlayedNothing, p_.ps.sel + 1); return false; }
-    return caught();
-}
-
 void StepMode::starts() {
     away_ = false;
     before_ = -1;
@@ -123,6 +132,7 @@ void StepMode::press(int i) {
     PanelState& ps = p_.ps;
     if (i >= kHalf) { p_.say(Toast::EightAreSteps); return; }
     if (!mine()) return;
+    picked_ = false;
     const float at = soundsAt();
     const bool late = onMusic() && before_ >= 0 && at >= 0.0f && barIsNew(at, stepMs(p_.project(), p_.pattern(), ps.sel));
     const int page = late ? before_ : ps.stepPage, idx = page * kHalf + i;
@@ -135,7 +145,7 @@ void StepMode::press(int i) {
     p_.dirty();
 }
 
-// The key is up. The step it switches, -1: none (it was held for something else, or only looked at)
+// The key is up. The step it switches, -1: none. A step held, for its knobs or only to be looked at, stays picked
 int StepMode::lift(int i) {
     const Down d = down_[i];
     down_[i].on = false;
@@ -150,15 +160,30 @@ int StepMode::lift(int i) {
         h.lng = now - o.at >= kHoldMs;
         p_.ps.cursor = o.idx;
     }
-    return d.used || now - d.at >= kHoldMs ? -1 : d.idx;
+    if (!d.used && now - d.at < kHoldMs) return d.idx;
+    if (!anyDown() && stepPlays(p_.pattern(), p_.ps.sel, d.idx, false)) pick(d.idx);
+    return -1;
 }
 
 bool StepMode::along(int to) {
     park();
+    unpick();
     if (to < 0 || to > lastHalf(p_.lane())) { p_.say(to < 0 ? Toast::LaneStart : Toast::LaneEnd); return true; }
     p_.ps.stepPage = to;
     p_.ps.cursor = to * kHalf;
     p_.dirty();
+    return true;
+}
+
+// NOTES: the lane's hits, one after another and round
+bool StepMode::hit(int dir) {
+    if (!mine()) return true;
+    const int n = p_.lane().len;
+    int at = p_.ps.cursor;
+    if (picked_) at = (at + dir + n) % n;
+    for (int k = 0; k < n; ++k, at = (at + dir + n) % n)
+        if (stepPlays(p_.pattern(), p_.ps.sel, at, false)) { pick(at); return true; }
+    p_.say(Toast::NoStepsYet);
     return true;
 }
 
@@ -229,7 +254,7 @@ void StepMode::longer(int dir) {
 
 // Whether a step sounds, over a rhythm or not
 void StepMode::put(int idx, bool on) {
-    if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) flipStep(p_.project(), p_.pattern(), p_.ps.sel, idx);
+    if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) p_.flip(idx);
 }
 
 void StepMode::wipe(int idx) {
@@ -261,7 +286,7 @@ bool StepMode::verb(Key k) {
         const bool on = stepPlays(p_.pattern(), sel, i, false);
         if (k == Key::Clear && !on) return;
         ++did;
-        if (k == Key::Ok) { flipStep(p_.project(), p_.pattern(), sel, i); return; }
+        if (k == Key::Ok) { p_.flip(i); return; }
         wipe(i);
         if (k != Key::Paste) return;
         const AudioHold hold(p_.engine());
@@ -284,21 +309,20 @@ bool StepMode::houseKey(Key k) {
     const bool held = ps.held.on;
     const int dir = k == Key::Right || k == Key::Up ? 1 : -1;
     switch (k) {
-        case Key::Sub:
+        case Key::Sub: case Key::Osc2:   // the page's own key: the whole lane's knobs again (none picked: it goes back, as every page's does)
+            if (ps.shift && k == Key::Osc2) return false;
             if (ps.shift) {
                 if (!p_.transport().playing) p_.say(Toast::PressPlayFirst);
                 else if (!away_) p_.say(Toast::AlreadyFollows);
-                else { away_ = false; before_ = -1; follow(); p_.say(Toast::WithTheMusic); }
+                else { unpick(); away_ = false; before_ = -1; follow(); p_.say(Toast::WithTheMusic); }
                 return true;
             }
-            sub_ = sub_ ? 0 : 1;
-            letGo();
-            p_.ps.closeLock();
-            p_.dirty();
+            if (!picked_ || (k == Key::Osc2) != (sub() == 1)) return false;
+            unpick();
             return true;
         case Key::Left: case Key::Right:
             if (held && !ps.shift) { if (mine()) longer(dir); return true; }
-            if (!ps.shift) return along(ps.stepPage + dir);
+            if (!ps.shift) return sub() ? hit(dir) : along(ps.stepPage + dir);
             park();
             return false;   // SHIFT: a step at a time (StepMode::key)
         case Key::Up: case Key::Down:
@@ -322,6 +346,7 @@ void StepMode::letGo() {
 void StepMode::keep() {
     const PanelState& ps = p_.ps;
     const int pat = p_.transport().pat;
+    if (picked_ && (!house() || lane_ != ps.sel || pat_ != pat || ps.cursor >= p_.lane().len || !ownsSteps(p_.lane()))) unpick();
     if (lane_ != ps.sel || pat_ != pat) { before_ = -1; if (lane_ != ps.sel) openedAt_ = p_.clock().nowMs(); lane_ = ps.sel; pat_ = pat; }
     for (const Down& d : down_)
         if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !ownsSteps(p_.lane()))) { letGo(); return; }
@@ -332,11 +357,6 @@ bool StepMode::knobHome(const Bind& b) {
     PanelState& ps = p_.ps;
     LaneHead& ln = p_.lane();
     static constexpr Arp kStart = {0, 1, 1, 60};   // (as a new lane's: Model.cpp)
-    if (b.id == StepSlide && slidePos() < 0) {     // (no step held: the lane's own)
-        const AudioHold hold(p_.engine());
-        p_.sound().colour[engines::colour::SLIDE] = 0;
-        return true;
-    }
     if (b.id == B::Table) switch (b.bd) {
         case BD::ArpMode: ln.arp.mode = kStart.mode; return true;
         case BD::ArpRate: ln.arp.rate = kStart.rate; return true;
@@ -344,7 +364,8 @@ bool StepMode::knobHome(const Bind& b) {
         case BD::ArpGate: ln.arp.gate = kStart.gate; return true;
         default: break;
     }
-    if (b.id == B::Root) return false;
+    if (b.id == StepSlide && !stepKnobs()) { p_.project().sounds[ps.sel].colour[engines::colour::SLIDE] = 0; return true; }
+    if (!stepKnobs()) return false;
     if (!mine()) return true;
     bool known = true;
     eachPicked([&](int i) {

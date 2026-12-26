@@ -23,12 +23,12 @@ daytime, but late in it: light low from one side, the sky in bands, long shadows
 | Neighbourhood | Places | What they share |
 |---|---|---|
 | The point | DELAY's water, the sampler's beach (SAMPLE, FILTER, REC, LOOP, SLICE, MIX's FILTER), FINDS' beach, LAMP, CREASE a bay further on, CHORUS and COMB under that water; SCOPE's open water off it | the lighthouse, the sails, a low sun over the sea |
-| Our side | the knock's jetty, HARMONY's boats moored along it after dark, HOME, SONG and the menu pages by night, STEP's house | the jetty, the pines, the hills across |
+| Our side | the knock's jetty, HARMONY's boats moored along it after dark, HOME, SONG and the menu pages by night, the house of STEPS and NOTES | the jetty, the pines, the hills across |
 | The quay and the town | BAD LINE's wharf, SWITCHYARD's depot, STRING's rooftops, AMP's smithy, BOW's window | wires and poles, steep roofs, the evening behind them |
 | The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel | the tower, cottages, the road |
 | Its hall | MIX, EQ, COMP, PUMP | one pair of curtains |
 | The farms behind | GRAIN, OWLS, PHASER, STUTTER, RESONATOR, CONSTELLATION, and CRUSH inside its cabin | hedges and field walls, the barn, low hills |
-| The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, SOURCE's stones, the start picture | pines, still ponds, the old ruin |
+| The woods | FIREFLIES, DRUM, MODAL, FINDS' woods, the start picture | pines, still ponds, the old ruin |
 | High up and far north | METAL, MOD, FINDS' high lake, PRISM and COLOUR, ICE | snow lit from one side, the same peaks |
 | Down the fjord | ROOM, REVERB | one water in mist |
 | Elsewhere | SANDPILE's desert, FM's tank, the hill of an empty place | nothing: they are not made to belong |
@@ -89,7 +89,7 @@ does, never as a graph or a dash laid over the page. A reading smaller than abou
 ## The page round it
 
 Art rows 0 to 30 in the middle belong to the top knobs and the chain's label, and from row 148 to the bottom ones: sketch with them on. One thing leads: a person, an animal, a landmark, or nobody.
-On a work page (HOME, SONG, STEP) empty, set, sounding and muted steps stay four different things against the lightest ground behind them.
+On a work page (HOME, SONG, STEPS) empty, set, sounding and muted steps stay four different things against the lightest ground behind them.
 
 ## Before a scene goes in
 

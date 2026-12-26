@@ -80,7 +80,7 @@ void Undo::settle(const Ids& was) {
     at_ = kDone;
 }
 
-// The gesture is over: one that left everything as it found it is not there to undo (issue 1906: a visit to SOURCE and back).
+// The gesture is over: one that left everything as it found it is not there to undo (issue 1906: a visit to PATTERN and back).
 void Undo::ends() {
     if (own_ && j_.open() && j_.undoTag().kind == Kind::Edit) j_.dropIdle();
     j_.close();

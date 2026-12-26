@@ -1970,7 +1970,7 @@ DBOY_COLD void Sequencer::draftNext() {
     d.n = (uint8_t)(d.n + 1);   // (the slot before its count: the panel draws them)
 }
 
-// ---- worlds (W00, app/WorldSlots.h): the slots tick as their ticks fall due; each placed hit goes to every lane whose SOURCE is that slot and
+// ---- worlds (W00, app/WorldSlots.h): the slots tick as their ticks fall due; each placed hit goes to every lane that slot is over and
 // whose CHANNEL is the hit's, through the lane's COMBINE with its own steps and the Energy threshold on rank.
 
 void Sequencer::worldTap(void* ctx, int s, const WorldSlots::Placed& p, uint8_t side, uint32_t nowMs) {

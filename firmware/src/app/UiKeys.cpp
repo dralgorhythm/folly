@@ -92,12 +92,12 @@ float Ui::valuesOf(int enc) const {
     bindings(all);
     const Bind& b = all[enc];
     const auto is = [&](Mode m, int id) { return ps.mode == m && b.id == id; };
-    if (ps.knobKey && (b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Source, SourceMode::Pick))) return 0.0f;   // (the next folder, the next shelf, a phrase now)
+    if (ps.knobKey && (b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick))) return 0.0f;   // (the next folder, the next shelf, a phrase now)
     if (is(Mode::Browse, BrowseMode::Bright) || is(Mode::Browse, BrowseMode::Length)) return 0.0f;   // (the next sound that way)
     // knobs that go round, or that do not say how many they have
-    if (is(Mode::Source, SourceMode::EuRotate)) return (float)lane().len;
-    if (is(Mode::Source, SourceMode::Rotate)) return (float)cap::kPhraseSteps;
-    if (is(Mode::Source, SourceMode::Pick) || is(Mode::World, WorldMode::Seed)) return feel::kGlide;
+    if (is(Mode::Step, SourceMode::EuRotate)) return (float)lane().len;
+    if (is(Mode::Step, SourceMode::Rotate)) return (float)cap::kPhraseSteps;
+    if (is(Mode::Step, SourceMode::Pick) || is(Mode::World, WorldMode::Seed)) return feel::kGlide;
     if (is(Mode::ProjectM, ProjectMode::NameChar) || is(Mode::Save, SaveMode::SvChar) || (is(Mode::Browse, BrowseMode::BrowseLane) && browseMode_.naming())) return feel::kLetters;
     float stop = 0.0f;
     if (placeOf(b, &stop) < 0.0f) return 0.0f;
@@ -108,7 +108,7 @@ float Ui::valuesOf(int enc) const {
     if (b.id == B::Table) { const BindDesc& e = bindDesc(b.bd); return (float)(bindHi(e, bindCtx(b)) - e.lo) / (float)e.mul; }
     return feel::kGlide;
 }
-// Knobs that take only which way they are turned: a click worth several is that many of them. (The rest take the turn whole: SOURCE's LEAN and LILT
+// Knobs that take only which way they are turned: a click worth several is that many of them. (The rest take the turn whole: STEPS' LEAN and LILT
 // stop in the middle of one, and DECK's ROUND deals once.)
 bool Ui::stepped(int enc) const {
     Bind all[8];   // count-ok: the eight knobs
@@ -153,6 +153,7 @@ void Ui::keysTick() {
     if (holds_.rolled >= 0 && holds_.verb != Key::Count) {
         if (clock_.nowMs() - holds_.verbAt >= feel::kGroundsMs) { const int i = holds_.rolled; holds_.rolled = -1; verbLane(i); }
     } else if (holds_.rolled >= 0 && groundsHeld()) { const int i = holds_.rolled; holds_.rolled = -1; groundKey(i); }
+    if (laneByPage() != holds_.lanes) { holds_.lanes = !holds_.lanes; dirty(); }
     if (groundsHeld() != holds_.shown) { holds_.shown = !holds_.shown; dirty(); }
 }
 
@@ -171,11 +172,9 @@ void Ui::goTo(const Spot& s) {
     if (m == Mode::World) worldMode_.entered();
     if (m == Mode::Song) setDeckFace(s.face);
     setMode(m, s.page);
-    if (m == Mode::Step) stepMode_.setFace(s.face);
-    else if (m == Mode::Fx) slotPages_.setPlace(s.face);
+    if (m == Mode::Fx) slotPages_.setPlace(s.face);
     else if (m == Mode::Mixer) mixerMode_.open(s.face);
     else if (m == Mode::Info) harmonyMode_.setFace(s.face);
-    else if (m == Mode::Source) sourceMode_.setFace(s.face);
     else if (m == Mode::Movers) moversMode_.setFace(s.face);
     else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();
@@ -189,13 +188,14 @@ void Ui::goTo(const Spot& s) {
 // the page under it. PROJECTS and SOUNDS are not lent: a song or a sound loaded there belongs to no page that was before.
 bool Ui::borrowKeyDown(Key k) {
     const ViewRow* v = viewOfKey(k);
-    if (!v || (v->place == Place::Source && ps.shift) || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Source && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
+    if (!v || (v->place == Place::Notes && ps.shift) || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Notes && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
     if (v->place == Place::World) {
         holds_.worldTaps = 0;
         ++holds_.worldHolds;
-        holds_.worldOwn = ps.mode == Mode::World;
-        if (holds_.worldOwn) { holds_.borrow = k; holds_.borrowUsed = false; holds_.borrowAt = clock_.nowMs(); return true; }
     }
+    // Held on its own page the key has the lane keys (WORLD: lanes in and out; STEPS, NOTES: that lane), so what a press does there waits for the release
+    holds_.ownPage = ps.mode == v->mode && (ps.mode == Mode::World || (stepMode_.house() && !ps.shift));
+    if (holds_.ownPage) { holds_.borrow = k; holds_.borrowUsed = false; holds_.borrowAt = clock_.nowMs(); return true; }
     const Spot under = spot(), back = holds_.back;
     const int was = spotShown();
     pressKey(k);
@@ -212,8 +212,8 @@ void Ui::borrowKeyUp(Key k) {
     if (k != holds_.borrow) return;
     holds_.borrow = Key::Count;
     tp_.seatsHeld = 0;
-    if (holds_.worldOwn && k == Key::Osc1) {
-        holds_.worldOwn = false;
+    if (holds_.ownPage) {
+        holds_.ownPage = false;
         if (!holds_.borrowUsed) pressKey(k);
         return;
     }
@@ -320,7 +320,7 @@ void Ui::verbPress(int i) {
     if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
         sayCopied();
-        if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed note, then the next)
+        if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed hit, then its next note)
         layerDown(i);
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }
         return;
@@ -382,12 +382,11 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
     if (stepMode_.house()) {
         undo_.begin(clock_.nowMs());
         undo_.name(name);
-        say(stepMode_.knobHome(b) ? Toast::FxReset : Toast::NoStart, name);
-        dirty();
-        return;
+        const bool did = stepMode_.knobHome(b);
+        if (did || stepKnobs()) { say(did ? Toast::FxReset : Toast::NoStart, name); dirty(); return; }
     }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
-    const KnobRef k = ps.lockOn || ps.mode == Mode::Step ? KnobRef{} : knobOf(b);
+    const KnobRef k = ps.lockOn ? KnobRef{} : knobOf(b);
     LearnedSpot s;
     int to = 0;
     bool known = k.kind && knobSpot(pj_, g, k, s);
@@ -415,13 +414,10 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
 // ---- a knob with one name keeps one place (the pages' own order is turned round here; row by row: which of the page's knobs stands in each place)
 const uint8_t* Ui::knobOrder() const {
     struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
-    static constexpr Row kSamples = {{0, 4, 1, 3, 5, 6, 2, 7}}, kNotes = {{0, 1, 2, 3, 6, 5, 7, 4}},
-        kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
+    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{0, 2, 1, 6, 3, 5, 4, 7}};
     const Row* r = nullptr;
     const Place p = place();
-    if (p == Place::Step) r = stepMode_.sub() == 1 && isSamplerPart(ps.sel) ? &kSamples : nullptr;
-    else if (p == Place::Source && face() == 1) r = &kNotes;
-    else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
+    if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
     else if (p == Place::Mix) return mixPages().order();   // (a lane effect's page has its knobs in place already: fx::lane::EffectDesc::pages)
     return r ? r->from : nullptr;

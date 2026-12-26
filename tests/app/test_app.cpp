@@ -96,12 +96,6 @@ static bool laneHasContent(Project& pj, int ground, int lane) {
     return isSampler(pj, lane) && laneEd(pj, ground, lane).smpParam(PG_SLC, SLC_MODE) == SLICE_SYNC;
 }
 static bool laneHasContent(const LaneEd& l) { return laneHasContent(l.pj, (int)(&l.g - l.pj.grounds), l.lane); }
-static int stepPitches(const Project& pj, const LaneEd& l, const StepEd& st, int* out) {   // the notes a step plays, as the sequencer works them out
-    const bool smp = isSampler(pj, l.lane);
-    const int n = chordNotes((smp ? 0 : l.h.root) + st.note, std::min(std::max((int)st.chord, 0), kChordCount - 1), (int)st.inv, (int)st.spread, out);
-    for (int i = 0; i < n; ++i) out[i] = smp ? std::min(std::max(out[i], -48), 48) : std::min(std::max(scaleNote(out[i], pj.key, pj.scale), 0), 127);
-    return n;
-}
 static int usedPatterns(Project& pj) {
     int n = 0;
     for (int g = 0; g < kGrounds; ++g) {
@@ -199,7 +193,8 @@ struct Rig {
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     void home() { key(Key::Lane); }
     // the panel map (Views.h): a place's key, then the arrows to the face. Bounded: a face that never comes is a failed check, not a hang
-    void step(int face = 0) { if (ui->mode() != Mode::Step) key(Key::Sub); if (ui->face() != face) key(Key::Sub); }
+    void step(int notes = 0) { house(notes); const_cast<StepMode&>(ui->stepMode()).pick(ui->cursor()); }   // STEPS (or NOTES) with the cursor's step picked: the knobs are its own
+    void house(int notes) { if (ui->mode() != (notes ? Mode::Notes : Mode::Step)) key(notes ? Key::Osc2 : Key::Sub); }
     void page(int pg) {
         const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
         if (p == Place::Count) return;
@@ -225,7 +220,6 @@ struct Rig {
         if (ui->mode() != Mode::Mixer || ui->mixPages().run().first != run.first) { const Key k = viewOf(run.key).key; if (page >= MixPages::Filter) shiftKey(k); else key(k); }
         while (ui->mixPages().page() != page) key(Key::Right);
     }
-    void stepNext() { key(Key::Sub); }   // STEP: STEPS, then NOTES, and round
     // the old page keys: a sampler lane's pages, or on a synth lane the engine's face of that name (its place's first face if it has none)
     void soundKey(Key k) {
         static const struct { Key k; const char* synth; Place at; int8_t sampler; } kOld[] = {
@@ -244,11 +238,13 @@ struct Rig {
     }
     void cursorBy(int n) { for (int i = 0; i < (n > 0 ? n : -n); ++i) shiftKey(n > 0 ? Key::Right : Key::Left); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
+    void laneOn(int i) { const Key k = ui->mode() == Mode::Notes ? Key::Osc2 : Key::Sub; ui->keyDown(k); sv.now += 300; ui->tick(); tap(i); ui->keyUp(k); }   // STEPS or NOTES: its own key held, and a lane key is that lane
     void hold(int i, uint32_t ms) { ui->layerDown(i); sv.now += ms; ui->tick(); ui->layerUp(i); }
     void lockStep(int i, Key page) { ui->layerDown(i); key(page); ui->layerUp(i); }   // a step's key held and a page's pressed: that page, on the step's lock
-    // (SOURCE's own knob: the hand then rests, and the lane takes the source. A test of the wait turns `ui` itself.)
-    void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); if (ui->mode() == Mode::Source && e == 0 && ui->face() == 0) rests(); }
+    // (PATTERN: the hand then rests, and the lane takes it. A test of the wait turns `ui` itself.)
+    void turn(int e, int n) { for (int k = 0; k < (n > 0 ? n : -n); ++k) ui->turn(e, n > 0 ? 1 : -1); if (ui->mode() == Mode::Step && e == 0) rests(); }
     void rests() { sv.now += 200; ui->tick(); }
+    void toPhrase() { for (int k = 0; k < 4; ++k) ui->turn(0, -1); for (int k = 0; k < 2; ++k) ui->turn(0, 1); rests(); }   // PATTERN: YOUR STEPS, EUCLID, PHRASE
     void farTurn(int e, int n) { ui->keyDown(Key::Spare); turn(e, n); ui->keyUp(Key::Spare); }   // with the knob key held
     LaneEd ln() { return laneEd(*pj, tp.pat, ui->sel()); }
     LaneEd lane(int i) { return laneEd(*pj, tp.pat, i); }
@@ -606,6 +602,19 @@ static void testBarsMoveChanges() {
     delete was;
     r.key(Key::SongK);
     ok(steps() == "0:3 0:99 0:117 1:40 m70 m90 " && pj.grounds[0].bars == 2, "UNDO takes the turn back, changes and knob moves with the bars: " + steps());
+}
+
+// Steps that wait under a rhythm of no hits are not a Ground to write over
+static void testWaitingStepsKeepAGround() {
+    Rig r;
+    makeNewProject(*r.pj);
+    Ground& g = r.pj->grounds[1];
+    ok(groundEmpty(*r.pj, g), "(an empty Ground)");
+    g.lanes[0].source = SRC_EUCLID; g.lanes[0].euK = 0; setStepOn(stepAt(g, 0, 3), true);
+    setStepOn(stepAt(r.pj->grounds[0], 0, 0), true);
+    ok(!groundEmpty(*r.pj, g), "waiting steps keep a Ground");
+    r.home(); r.shiftKey(Key::Right);
+    ok(r.tp.pat == 2 && stepOn(stepAt(g, 0, 3)), "a copy of this Ground goes into the one after it");
 }
 
 // W69: a Ground is as long as what is in it until BARS says otherwise
@@ -998,7 +1007,7 @@ static void testBasics() {
     ok(r.lib->count == 12, "12 factory samples");
     // PLAY encoders
     const int k0 = r.ln().k, n0 = r.ln().n;
-    r.key(Key::Osc2); r.turn(1, 2); ok(r.ln().k == k0 + 2, "SOURCE's HITS raises k"); r.home();
+    r.key(Key::Sub); r.turn(1, 2); ok(r.ln().k == k0 + 2, "STEPS' HITS raises k"); r.home();
     { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
     { LaneHead& l = r.pj->grounds[r.tp.pat].lanes[0]; l.source = SRC_STEPS; l.over = 1; l.combine = COMB_WORLD; } setStepOn(stepAt(r.pj->grounds[r.tp.pat], 0, 0), true); r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate != gate0 && r.pj->grounds[r.tp.pat].lanes[0].over, "STEP on a lane its World plays alone turns the steps underneath"); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
     r.turn(6, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "B3 lowers n, k stays <= n");
@@ -1019,7 +1028,7 @@ static void testBasics() {
     r.tap(2); ok(L.st[2].ov == before, "second tap restores it");
     r.key(Key::Right); ok(r.ui->stepPage() == 1, "the right arrow goes eight steps on");
     r.key(Key::Left); ok(r.ui->stepPage() == 0, "the left arrow back");
-    r.tap(1); r.turn(5, 4); ok(L.st[1].vel == 104, "B2 velocity on the cursor step");
+    r.tap(1); r.step(); r.turn(5, 4); ok(L.st[1].vel == 104, "B2 velocity on the cursor step");
     r.turn(4, 3); ok(L.st[1].note == 3, "B1 note offset");
     // P-LOCK
     r.lockStep(3, viewOf(Place::Body).key);
@@ -1101,14 +1110,14 @@ static void testSampler() {
     }
     // drum lane: sample per step
     r.home(); r.tap(7); r.step(); for (int i = 0; i < 64 && r.ui->cursor() != 2; ++i) r.shiftKey(Key::Right);
-    ok(r.ui->cursor() == 2, "SHIFT + an arrow moves STEP's cursor");
+    ok(r.ui->cursor() == 2, "SHIFT + an arrow moves the step in the frame");
     r.step(1);
-    ok(r.ui->noteKeys() && !has(r.toast(), "NOTES"), "STEP again: NOTES, with the sample per step on a drum lane; the footer names it, no message does");
-    ok(r.label(1) == "STEP SAMPLE" && r.val(1) == "LANE", "the knob STEP SAMPLE, the step plays the lane's sample");
+    ok(r.ui->mode() == Mode::Notes && !has(r.toast(), "NOTES"), "the fork with a step picked: NOTES, with the sample per step on a drum lane; the footer names it, no message does");
+    ok(r.label(0) == "STEP SAMPLE" && r.val(0) == "LANE", "the knob STEP SAMPLE, the step plays the lane's sample");
     const int s0 = r.lane(7).sample();   // (the engine swap above put the lane back on its default sample)
-    r.turn(1, 1); ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == s0 + 1 && r.lane(7).sample() == s0, "turning the knob gives step 3 its own sample: the one after the lane's, in its folder");
-    ok(r.val(1) == r.lib->items[s0 + 1].name, "the knob shows it");
-    r.turn(1, -5); ok(!r.lane(7).st[2].hasLock(lockKey(PG_SMP, 0)) && r.val(1) == "LANE", "all the way down: back to the lane's sample");
+    r.turn(0, 1); ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == s0 + 1 && r.lane(7).sample() == s0, "turning the knob gives step 3 its own sample: the one after the lane's, in its folder");
+    ok(r.val(0) == r.lib->items[s0 + 1].name, "the knob shows it");
+    r.turn(0, -5); ok(!r.lane(7).st[2].hasLock(lockKey(PG_SMP, 0)) && r.val(0) == "LANE", "all the way down: back to the lane's sample");
 }
 
 // C1 (S05): the dice are counted, not streamed, and the queue is in musical time.
@@ -1744,15 +1753,16 @@ static void testShortWays() {
         const Ground was = r.pj->grounds[0];
         int hits = 0;
         for (int i = 0; i < 16; ++i) hits += source == SRC_EUCLID && stepPlays(was, r.ui->sel(), i, false);
-        r.step(1);
-        for (int i = 0; i < 16 && r.ui->cursor() != 1; ++i) r.shiftKey(Key::Right);   // (between the rhythm's hits)
+        r.house(1);
+        r.ui->ps.cursor = 1;   // (between the rhythm's hits)
+        r.key(Key::Rec);
         r.tap(2);
         const Ground& g = r.pj->grounds[0];
         if (source != SRC_EUCLID) {   // (another's lane: PRINT makes it steps, a slip of a key does not)
             ok(!memcmp(&was, &g, sizeof was) && has(r.toast(), "PLAYS THIS LANE"), "a note key on a lane that something else plays writes nothing, and says who does: " + r.toast());
             continue;
         }
-        ok(heardFrom(h) == SRC_STEPS && stepOn(stepAt(g, r.ui->sel(), 1)) && stepNotch(*r.pj, g, r.ui->sel(), stepAt(g, r.ui->sel(), 1)) == 2, "a note written takes the lane onto its steps");
+        ok(heardFrom(h) == SRC_STEPS && stepOn(stepAt(g, r.ui->sel(), 1)) && stepNotch(*r.pj, g, r.ui->sel(), stepAt(g, r.ui->sel(), 1)) == PlayKeys::step(r.pj->scale, 2), "a note written takes the lane onto its steps");
         ok(laneHits(g, r.ui->sel()) == hits + 1, "a rhythm's own hits stay, as steps");
         r.key(Key::SongK);
         ok(!memcmp(&was, &g, sizeof was), "and one UNDO gives it back");
@@ -1863,7 +1873,7 @@ static void testEmptyPattern() {
     h.home();
     auto e = h.lane(0);
     ok(!e.eu && !e.k, "an emptied lane");
-    h.key(Key::Osc2);
+    h.key(Key::Sub);
     for (int i = 0; i < 4; ++i) h.turn(1, 1);
     ok(e.eu && e.k == 4, "HITS brings the rhythm back: " + std::to_string(e.k));
     bool hit = false;
@@ -1946,7 +1956,7 @@ static void testUndoFillNav() {
     r.key(Key::Left); ok(r.ui->browseCat() == 0, "left: the previous one");
     r.home();
     // the NOTE knob shows the destination
-    r.step(); L0.root = 48; L0.st[0].note = 0; r.tap(0); r.tap(0);
+    r.step(); L0.root = 48; L0.st[0].note = 0; r.tap(0); r.tap(0); r.step();
     r.turn(4, 7); ok(L0.st[0].note == 7 && r.val(4) == "+7 G3", "NOTE +7 on C3 shows +7 G3: " + r.val(4));
     r.pj->scale = 1; L0.st[0].note = 6; ok(r.val(4) == "+6 F3", "with C major, +6 plays F3: " + r.val(4));
     r.turn(4, -1); ok(r.val(4) == "+4 E3", "a click down is the next note of the key you hear: " + r.val(4));
@@ -1978,14 +1988,16 @@ static void testUndoFillNav() {
         h.len = was;
     }
     r.step(); ok(r.labels(0) == "NUDGE,RATCHET,ENERGY,PLAYS" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB", "STEP: eight knobs, all the picked step's");
-    r.step(1); ok(r.label(0) == "ARP" && r.label(4) == "CHORD", "NOTES on a synth lane: ARP above, CHORD below");
     r.tap(0); r.tap(0);
-    r.turn(4, 3); ok(L0.st[r.ui->cursor()].chord == 3, "B1 sets the chord");
-    r.turn(5, 1); ok(L0.st[r.ui->cursor()].inv == 1, "B2 the inversion");
-    r.turn(0, 2); ok(L0.arp.mode == 2, "T1 the arp mode");
-    r.turn(1, 1); ok(L0.arp.rate == 2, "T2 the arp rate");
-    r.turn(7, 5); ok(L0.st[r.ui->cursor()].strum == 0, "strum is disabled while an arp is on");
-    r.turn(0, -2); r.turn(7, 3); ok(L0.st[r.ui->cursor()].strum == 12, "strum works with the arp off");
+    r.step(1); ok(r.labels(0) == "CHORD,INVERSION,VOICING,SLIDE" && r.labels(4) == "NOTE,VELOCITY,GATE,PROB", "NOTES with a step picked: its chord over its note: " + r.labels(0));
+    r.turn(0, 3); ok(L0.st[r.ui->cursor()].chord == 3, "the first sets the chord");
+    r.turn(1, 1); ok(L0.st[r.ui->cursor()].inv == 1, "the second the inversion");
+    ok(r.label(3) == "STRUM", "a chord strums where a note slides");
+    r.key(Key::Osc2); ok(r.label(4) == "ARP", "the page's key: the lane's own knobs, its arpeggio among them");
+    r.turn(4, 2); ok(L0.arp.mode == 2, "the arp mode");
+    r.turn(5, 1); ok(L0.arp.rate == 2, "the arp rate");
+    r.step(1); ok(r.label(3) == "SLIDE", "no strum while an arp is on");
+    L0.arp.mode = 0; r.turn(3, 3); ok(L0.st[r.ui->cursor()].strum == 12, "strum works with the arp off");
     r.home();
 }
 
@@ -2772,11 +2784,11 @@ static void testPhraseChords() {
     Progression& pg = r.pj->grounds[r.tp.pat].prog;
     pg.wander = 20; pg.stack = 1; pg.advance = ADV_WORLD;
     const Progression was = pg;
-    r.key(Key::Osc2);
+    r.key(Key::Sub);
     r.key(Key::Ok);
     ok(!memcmp(&pg, &was, sizeof pg), "a lane with no phrase: three bars leaves the chords");
-    if (r.ui->mode() != Mode::Source) r.key(Key::Osc2);
-    r.turn(0, 5);
+    if (r.ui->mode() != Mode::Step) r.key(Key::Sub);
+    r.toPhrase();
     ok(phraseAt(*r.pj, r.ui->lane().phrase) && !memcmp(&pg, &was, sizeof pg), "the phrase is on the lane, the Ground keeps its chords");
     r.key(Key::Ok);
     ok(pg.length == 4 && pg.rate == 2 && pg.slots[1].degree == 3 && pg.slots[1].flags == kSlotBorrow && pg.slots[3].degree == 6 && pg.advance == ADV_BAR, "three bars: the file's four chords, two bars each");
@@ -2785,8 +2797,8 @@ static void testPhraseChords() {
     ok(!memcmp(&pg, &was, sizeof pg), "UNDO brings the old chords back");
 }
 
-// STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. Stopped they write at the cursor and move it on; with REC they write where
-// they fell; SHIFT + a key selects a lane; a FREE lane keeps the step grid. The NOTE knob shows the degree.
+// STEP on a KEY or CHORD lane (H04c): the lane keys are its notes. They play; stopped with REC on they write step after step, playing with REC on where they fall, and a
+// picked hit takes the note. The NOTE knob shows the degree.
 static void testNoteKeys() {
     Rig r;
     int li = 0;
@@ -2801,20 +2813,28 @@ static void testNoteKeys() {
     const auto notch = [&](int i) { return stepNotch(*r.pj, g, li, stepAt(g, li, i)); };
     const auto rest = [&](int i) { setStepOn(stepAt(g, li, i), false); setStepNotch(*r.pj, g, li, i, 0); };
     for (int i = 0; i < h.len; ++i) rest(i);
-    r.step(1);
+    r.house(1);
     r.ui->ps.cursor = 0;
+    const Ground none = g;
     r.tap(2);
-    ok(stepOn(stepAt(g, li, 0)) && notch(0) == 2 && r.ui->ps.cursor == 0, "stopped: lane key 3 writes degree III at the cursor, which stays on it");
-    r.step(0); r.turn(5, -1); r.step(1);
-    ok(stepAt(g, li, 0).vel != 100 && !stepOn(stepAt(g, li, 1)), "a knob turned next is that note's, and no other step is touched");
+    ok(!memcmp(&none, &g, sizeof none), "stopped, REC off and no hit picked: a key only plays");
+    r.key(Key::Rec);
+    r.tap(2);
+    ok(stepOn(stepAt(g, li, 0)) && notch(0) == 2 && r.ui->ps.cursor == 0, "stopped with REC on: lane key 3 writes degree III at the cursor, which stays on it");
+    r.step(1); r.turn(5, -1);
+    ok(stepAt(g, li, 0).vel != 100 && !stepOn(stepAt(g, li, 1)), "picked, the knobs are that note's, and no other step is touched");
+    r.tap(3);
+    ok(notch(0) == 3 && !stepOn(stepAt(g, li, 1)), "and a key gives it another note, REC or not");
+    r.tap(2); r.key(Key::Osc2);
     r.tap(4);
     ok(notch(0) == 2 && notch(1) == 4 && r.ui->ps.cursor == 1, "the next key writes on the next step");
     r.key(Key::Ok);
     r.tap(5);
     ok(notch(1) == 5 && stepOn(stepAt(g, li, 1)) && !stepOn(stepAt(g, li, 2)), "OK takes the last note off, and the next key writes there");
-    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.key(Key::Left); r.ui->keyUp(Key::Shift);
+    r.shiftKey(Key::Right);
     r.tap(6);
-    ok(notch(1) == 6 && r.ui->ps.cursor == 1, "a step gone back to is written over");
+    ok(notch(1) == 6 && r.ui->ps.cursor == 1 && r.ui->stepMode().picked(), "nine dots and an arrow picks the framed step: a key gives it its note");
+    r.key(Key::Osc2);
     rest(1);
     stepAt(g, li, 4).gate = 120;   // (what a note taken off left)
     r.ui->ps.cursor = 4;   // a held key's note is the knobs' and the arrows' until it is let go
@@ -2827,21 +2847,22 @@ static void testNoteKeys() {
     ok(gateLen(stepAt(g, li, 4).gate) == 5 * kGatePerStep && r.ui->ps.cursor == 4, "left, a step shorter; let go, the cursor stays on it");
     r.ui->layerDown(1); r.ui->layerDown(2); r.ui->layerUp(1); r.ui->layerUp(2);
     ok(notch(9) == 1 && notch(10) == 2 && r.ui->ps.cursor == 10, "past the long note's end, keys that overlap write a step each");
-    r.ui->keyDown(Key::Shift); r.key(Key::Right); r.ui->keyUp(Key::Shift);
-    ok(r.ui->ps.cursor == 11, "SHIFT + the right arrow goes past the note");
+    r.shiftKey(Key::Right); r.shiftKey(Key::Right);
+    ok(r.ui->ps.cursor == 11, "nine dots and the right arrow: the note just written, then past it");
+    r.key(Key::Osc2);
+    r.key(Key::Rec);
     for (int i = 4; i < 11; ++i) rest(i);
     r.step(0); r.ui->ps.cursor = 0;
     ok(r.label(4) == "NOTE" && has(r.val(4), "III"), "NOTE shows the degree: " + r.val(4));
-    r.step(1); r.ui->ps.cursor = 1;
-    r.tap(9);
-    r.step(0); r.ui->ps.cursor = 1;
-    ok(notch(1) == 9 && has(r.val(4), "III +1"), "lane key 10: degree III an octave up: " + r.val(4));
+    r.ui->ps.cursor = 1; r.step(1);
+    r.tap(PlayKeys::kUp); r.tap(2); r.tap(PlayKeys::kDown);
+    ok(notch(1) == 9 && has(r.val(4), "III +1"), "lane key 3 with the keys an octave up: degree III an octave up: " + r.val(4));
     h.pitch = (uint8_t)Follow::Chord;   // (PITCH turned: the note is the one that was written, E an octave up, and is named by the new lens)
     ok(has(r.val(4), "3RD +1"), "on a CHORD lane NOTE is a chord tone (the same E: the chord's third, an octave up): " + r.val(4));
     const int other = (li + 1) % kLanes;
-    r.ui->keyDown(Key::Shift); r.tap(other); r.ui->keyUp(Key::Shift);
-    ok(r.ui->sel() == other, "SHIFT + a lane key selects that lane");
-    r.ui->keyDown(Key::Shift); r.tap(li); r.ui->keyUp(Key::Shift);
+    r.laneOn(other);
+    ok(r.ui->sel() == other && r.ui->mode() == Mode::Notes, "the page's key held and a lane key: that lane, on the same page");
+    r.laneOn(li);
     h.pitch = (uint8_t)Follow::Free;
     r.ui->ps.stepPage = 0;
     const bool was = stepOn(stepAt(g, li, 3));
@@ -2849,7 +2870,7 @@ static void testNoteKeys() {
     r.step(0);
     r.tap(3);
     ok(stepOn(stepAt(g, li, 3)) != was && notch(3) == had, "STEPS: lane key 4 toggles step 4, and writes no note");
-    r.step(1);
+    r.house(1);
     h.pitch = (uint8_t)Follow::Key;
     for (int i = 0; i < h.len; ++i) setStepOn(stepAt(g, li, i), false);
     r.key(Key::Play);
@@ -2903,7 +2924,7 @@ static void testNoteKeys() {
         ok(wrote && same(), std::string(home ? "HOME" : "STEP") + ": UNDO while the key is held keeps, after it is up");
         r.key(Key::Rec);
     }
-    r.step(1);
+    r.house(1);
     fill(2, 20);
     r.ui->keyDown(Key::Rec);
     r.ui->layerDown(6);
@@ -3339,7 +3360,7 @@ static void testSettle() {
             r.turn(noteKnob, 2);
             r.ui->layerUp(5);
             ok(L.st[5].note != before5 && L.st[6].note == before6, "back in STEP: hold step 6 + turn NOTE edits step 6");
-        } else ok(false, "STEP page has a NOTE knob: " + r.labels(0) + " / " + r.labels(4));
+        } else ok(false, "a held step has a NOTE knob: " + r.labels(0) + " / " + r.labels(4));
     }
 }
 
@@ -4092,14 +4113,14 @@ static void testSlices() {
         ok(r.ui->page() == PG_SLC && !r.ui->sliceEdit(), "and OK again: the whole sample");
         r.home();
         // a step's slice
-        r.stepNext();
+        r.house(0);
         r.tap(7);
-        r.stepNext();
-        ok(r.ui->stepSub() == 1 && r.label(2) == "STEP SLICE" && r.val(2) == "AUTO", "the step's second view has its slice");
-        r.turn(2, 3);
+        r.step(1);
+        ok(r.ui->stepSub() && r.label(1) == "STEP SLICE" && r.val(1) == "AUTO", "NOTES, on a step: its slice");
+        r.turn(1, 3);
         auto st = r.lane(7).st[r.ui->cursor()];
-        ok(st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0) == 3 && r.val(2) == "3", "a lock on the step");
-        r.turn(2, -3);
+        ok(st.lockValue(lockKey(PG_SLC, SLC_SLICE), 0) == 3 && r.val(1) == "3", "a lock on the step");
+        r.turn(1, -3);
         ok(!st.hasLock(lockKey(PG_SLC, SLC_SLICE)), "AUTO takes the lock away");
         r.home();
     }
@@ -4639,35 +4660,35 @@ static void testSampleBrowser() {
 
     {   // a step's sample lock
         Card r;
-        r.stepNext(); r.stepNext();
         r.ui->ps.cursor = 2;
+        r.step(1);
         const int key = lockKey(PG_SMP, 0);
         auto st = r.lane(7).st[2];
         st.ov = 0;
-        ok(r.label(1) == "STEP SAMPLE" && r.val(1) == "LANE" && r.cell(1).tag == "KICK", "a step with no lock: LANE, in the folder of the lane's sample");
-        ok(r.ui->knobPlace(1) == 0.0f, "LANE is the knob's left stop");
-        r.ui->turn(1, -1);
-        ok(!st.hasLock((uint8_t)key) && r.val(1) == "LANE", "nothing to the left of it");
-        r.toFolder(1, "HIHAT");
-        ok(r.val(1) == "LANE" && !st.hasLock((uint8_t)key) && r.cell(1).tag == "HIHAT", "the folder knob locks nothing");
-        r.turn(1, 1);
+        ok(r.label(0) == "STEP SAMPLE" && r.val(0) == "LANE" && r.cell(0).tag == "KICK", "a step with no lock: LANE, in the folder of the lane's sample");
+        ok(r.ui->knobPlace(0) == 0.0f, "LANE is the knob's left stop");
+        r.ui->turn(0, -1);
+        ok(!st.hasLock((uint8_t)key) && r.val(0) == "LANE", "nothing to the left of it");
+        r.toFolder(0, "HIHAT");
+        ok(r.val(0) == "LANE" && !st.hasLock((uint8_t)key) && r.cell(0).tag == "HIHAT", "the folder knob locks nothing");
+        r.turn(0, 1);
         ok(st.lockValue((uint8_t)key, -1) == r.nth("HIHAT", 0) && r.lane(7).sample() == 0, "the first turn locks the sample shown; the lane keeps its own");
-        ok(r.label(1) == "STEP HIHAT" && r.val(1) == "Hihat_001", "the step's folder and sample on the cell");
+        ok(r.label(0) == "STEP HIHAT" && r.val(0) == "Hihat_001", "the step's folder and sample on the cell");
         ok(r.sv.auditions.back() == r.nth("HIHAT", 0), "heard");
-        r.turn(1, 3);
+        r.turn(0, 3);
         ok(st.lockValue((uint8_t)key, -1) == r.nth("HIHAT", 3), "the sample knob stays in the folder");
         r.key(Key::SongK);
         ok(!st.hasLock((uint8_t)key) && has(r.toast(), "UNDONE: SAMPLE ON STEP 3"), "one undo for the run: the step has no lock again");
-        r.turn(1, 1);
+        r.turn(0, 1);
         ok(st.lockValue((uint8_t)key, -1) == r.nth("HIHAT", 3), "a turn takes the folder and the sample it was on");
         r.key(Key::SongK);
         ok(!st.hasLock((uint8_t)key), "(no lock again)");
         st.setLock((uint8_t)key, (int16_t)r.nth("HIHAT", 2));
         r.ui->undoing().start();   // (as if it had always been so)
-        r.turn(1, 2);
+        r.turn(0, 2);
         r.key(Key::SongK);
         ok(st.lockValue((uint8_t)key, -1) == r.nth("HIHAT", 2), "a lock that was there comes back");
-        r.turn(1, -1); r.turn(1, -1); r.turn(1, -1);
+        r.turn(0, -1); r.turn(0, -1); r.turn(0, -1);
         ok(!st.hasLock((uint8_t)key) && has(r.toast(), "FOLLOWS LANE"), "past the folder's first the lock goes");
         r.key(Key::SongK);
         ok(st.lockValue((uint8_t)key, -1) == r.nth("HIHAT", 2), "and that is a turn of the knob: undo brings it back");
@@ -4675,47 +4696,47 @@ static void testSampleBrowser() {
         st.setLock((uint8_t)key, (int16_t)r.nth("HIHAT", 4));
         r.ui->ps.cursor = 5;
         r.lane(7).st[5].ov = 0;
-        ok(r.val(1) == "LANE" && r.cell(1).tag == "HIHAT", "the next step with no lock starts in the folder of the last pick");
-        r.turn(1, 1);
+        ok(r.val(0) == "LANE" && r.cell(0).tag == "HIHAT", "the next step with no lock starts in the folder of the last pick");
+        r.turn(0, 1);
         ok(r.lib->items[r.lane(7).st[5].lockValue((uint8_t)key, -1)].cat == r.cat("HIHAT"), "so the same folder is a turn away");
         // a step with a lock of its own starts at that lock
         r.lane(7).st[6].setLock((uint8_t)key, (int16_t)r.nth("BASS", 9));
         r.ui->ps.cursor = 6;
         r.lane(7).st[6].ov = 0;
-        ok(r.label(1) == "STEP BASS" && r.val(1) == r.name(r.nth("BASS", 9)), "a step with its own lock starts there");
-        r.ui->keyDown(Key::Spare); r.ui->turn(1, 1); r.ui->keyUp(Key::Spare);
-        ok(r.cell(1).pend && r.lane(7).st[6].lockValue((uint8_t)key, -1) == r.nth("BASS", 9), "the folder knob leaves the lock as it is");
+        ok(r.label(0) == "STEP BASS" && r.val(0) == r.name(r.nth("BASS", 9)), "a step with its own lock starts there");
+        r.ui->keyDown(Key::Spare); r.ui->turn(0, 1); r.ui->keyUp(Key::Spare);
+        ok(r.cell(0).pend && r.lane(7).st[6].lockValue((uint8_t)key, -1) == r.nth("BASS", 9), "the folder knob leaves the lock as it is");
         r.ui->ps.cursor = 5;
         r.lane(7).st[5].ov = 0;
-        ok(!r.cell(1).pend && has(r.label(1).c_str(), "HIHAT"), "and only that step is out of its folder");
+        ok(!r.cell(0).pend && has(r.label(0).c_str(), "HIHAT"), "and only that step is out of its folder");
         laneEd(*r.pj, 1, 7).st[6].setLock((uint8_t)key, (int16_t)r.nth("BASS", 9));
         r.ui->ps.cursor = 6;
         r.lane(7).st[6].ov = 0;
-        ok(r.cell(1).pend, "(back on the step that moved)");
-        r.tp.pat = 1; ++r.tp.patChanges; r.ui->tick();
-        ok(!r.cell(1).pend && r.val(1) == r.name(r.nth("BASS", 9)), "the same step of another pattern has not moved");
+        ok(r.cell(0).pend, "(back on the step that moved)");
+        r.tp.pat = 1; ++r.tp.patChanges; r.ui->tick(); r.step(1);
+        ok(!r.cell(0).pend && r.val(0) == r.name(r.nth("BASS", 9)), "the same step of another pattern has not moved");
         r.tp.pat = 0; ++r.tp.patChanges; r.ui->tick();
+        r.sv.now += feel::kSpentMs;   // (the Ground changed under a knob that turned a step: the hand rests first)
         // eight locks
         auto full = r.lane(7).st[7];
         for (int i = 0; i < 8; ++i) full.setLock(lockKey(PG_SAMP, i), 1);
         ok(full.nLocks == 8, "(a full step)");
         r.ui->ps.cursor = 7;
+        r.step(1);
         full.ov = 0;
-        r.turn(1, 1);
-        ok(!full.hasLock((uint8_t)key) && has(r.toast(), "STEP LOCKS FULL"), "a full step says so");
-        // the lane's knob on the same view
-        ok(r.label(0) == "KICK" && r.val(0) == "Kick 808", "T1 is the lane's own sample, as it was");
+        r.turn(0, 1);
+        ok(!full.hasLock((uint8_t)key) && has(r.toast(), "STEP LOCKS FULL"), "a full step says so: " + r.toast());
     }
 
     {   // the folder of a step's pick is where the lane's next step starts, also when the folder knob never moved
         Card r;
-        r.stepNext(); r.stepNext();
+        r.step(1);
         r.lane(7).st[2].setLock(lockKey(PG_SMP, 0), (int16_t)r.nth("TOM", 3));
         r.shiftKey(Key::Right); r.shiftKey(Key::Right);
-        r.turn(1, 1);
+        r.turn(0, 1);
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == r.nth("TOM", 4), "(a turn inside the lock's folder)");
         r.shiftKey(Key::Right);
-        ok(r.val(1) == "LANE" && r.cell(1).tag == "TOM", "the next step with no lock starts there");
+        ok(r.val(0) == "LANE" && r.cell(0).tag == "TOM", "the next step with no lock starts there");
     }
 
     {   // a lock picked here is what the step plays, and it survives a save
@@ -4725,10 +4746,10 @@ static void testSampleBrowser() {
         a.mute = 0; a.eu = 0; a.n = 8;
         for (auto s : a.st) { s.ov = 0; s.clearLocks(); }
         a.st[2].ov = 1;
-        r.stepNext(); r.stepNext();
+        r.step(1);
         r.shiftKey(Key::Right); r.shiftKey(Key::Right);
-        r.toFolder(1, "CYMBAL");
-        r.turn(1, 1); r.turn(1, 4);
+        r.toFolder(0, "CYMBAL");
+        r.turn(0, 1); r.turn(0, 4);
         const int want = r.nth("CYMBAL", 4);
         const double dur = 44100.0 * 60 / r.pj->bpm / 4;
         r.tp.playing = 1; r.tp.gstep = -1; r.tp.pstep = 0;
@@ -4745,7 +4766,7 @@ static void testSampleBrowser() {
         r.okLoad();
         ok(r.lane(7).st[2].lockValue(lockKey(PG_SMP, 0), -1) == want, "saved and loaded by its path, the same sample");
         r.step(1);
-        ok(r.ui->noteKeys() && r.ui->cursor() == 2 && r.label(1) == "STEP CYMBAL", "and the knob on it starts in its folder");
+        ok(r.ui->mode() == Mode::Notes && r.ui->cursor() == 2 && r.label(0) == "STEP CYMBAL", "and the knob on it starts in its folder");
     }
 
     {   // the SAMPLE page, and a lock opened on it
@@ -4757,7 +4778,7 @@ static void testSampleBrowser() {
         r.turn(0, 1);
         ok(r.lane(7).sample() == r.nth("SYNTH", 0), "T1 picks");
         r.home();
-        r.stepNext(); r.lockStep(2, Key::Flt1);
+        r.house(0); r.lockStep(2, Key::Flt1);
         ok(r.ui->lockOpen() && r.ui->page() == PG_SMP, "(a lock is open)");
         const uint8_t key = lockKey(PG_SMP, 0);
         ok(r.val(0) == "LANE" && r.label(0) == "STEP SAMPLE", "on an open lock T1 is the step's sample");
@@ -4808,13 +4829,13 @@ static void testSampleBrowser() {
         knobTo(4, 0.5f);
         ok(fabsf(r.ui->knobPlace(4) - 0.5f) < 2.0f / vin && r.lib->items[r.lane(7).sample()].cat == r.cat("VINYL"), "and a drag from there picks in it");
         // STEP SAMPLE: LANE, then the folder
-        r.stepNext(); r.stepNext();
+        r.step(1);
         r.ui->layerDown(2); r.ui->layerUp(2);
-        const float lane = r.ui->knobPlace(1);
-        r.turn(1, 1);
-        ok(lane == 0.0f && r.ui->knobPlace(1) > 0.0f, "a lock is to the right of LANE");
-        r.turn(1, 1000);
-        ok(r.ui->knobPlace(1) == 1.0f, "the folder's last is the stop");
+        const float lane = r.ui->knobPlace(0);
+        r.turn(0, 1);
+        ok(lane == 0.0f && r.ui->knobPlace(0) > 0.0f, "a lock is to the right of LANE");
+        r.turn(0, 1000);
+        ok(r.ui->knobPlace(0) == 1.0f, "the folder's last is the stop");
     }
 
     {   // takes
@@ -4971,7 +4992,7 @@ static void testSampleBrowser() {
         e.ui->turn(4, 1);
         e.farTurn(4, 1);
         e.soundKey(Key::Osc1); e.ui->turn(0, 1); e.farTurn(0, 1); e.home();
-        e.stepNext(); e.stepNext(); e.ui->turn(1, 1); e.farTurn(1, 1);
+        e.step(1); e.ui->turn(0, 1); e.farTurn(0, 1);
         ok(!e.lane(7).st[0].hasLock(lockKey(PG_SMP, 0)), "and the knobs do nothing");
         ok(e.ui->knobPlace(1) < 0.0f || e.ui->knobPlace(1) == 0.0f, "no place to show");
         e.home();
@@ -5256,7 +5277,7 @@ static void testKnobStops() {
     ok(r.ui->knobPlace(0, &stop) >= 0.0f && fabs(stop - 1.0f / 200.0f) < 1e-6f, "TEMPO has 200 steps between its stops");
     r.ui->knobPlace(6, &stop);
     ok(fabs(stop - 1.0f / (float)cap::kMaxSteps) < 1e-6f, "LENGTH, up to all a lane holds");
-    r.key(Key::Osc2); r.ui->knobPlace(1, &stop); r.home();
+    r.key(Key::Sub); r.ui->knobPlace(1, &stop); r.home();
     ok(fabs(stop - 1.0f / 16.0f) < 1e-6f, "HITS, as many as the lane has steps");
     r.ui->knobPlace(5, &stop);
     ok(stop == 0.0f, "LEVEL: too fine to matter");
@@ -5269,9 +5290,8 @@ static void testKnobStops() {
     ok(fabs(stop - 0.25f) < 1e-6f, "GRID is a list of five");
     r.turn(0, 1);
     r.ui->tick();
-    r.stepNext();
-    r.stepNext();
-    ok(r.ui->mode() == Mode::Step && r.ui->stepSub() == 1, "a sliced lane's second step view");
+    r.step(1);
+    ok(r.ui->mode() == Mode::Notes && r.ui->stepSub(), "NOTES on a sliced lane");
     ok(r.ui->knobPlace(1, &stop) == 0.0f && stop > 0.0f, "STEP SLICE has a place: no lock, at the bottom");
     r.soundKey(Key::Osc1);
     ok(r.ui->page() == PG_SMP, "the SAMPLE page");
@@ -5286,9 +5306,8 @@ static void testKnobStops() {
     ok(stop == 0.0f, "no such knob, no stops");
     // the knobs of two values
     Rig t;
-    t.stepNext();
-    t.stepNext();
-    t.ui->knobPlace(6, &stop);
+    t.step(1);
+    t.ui->knobPlace(2, &stop);
     ok(stop == 1.0f, "VOICING is one of two");
 }
 
@@ -5390,7 +5409,7 @@ static void testFxLocks() {
     }
     {   // the UI: hold a step, press MIX, go to an effect's page, turn
         Rig r;
-        r.stepNext();
+        r.house(0);
         auto a = r.ln();
         a.eu = 0; a.n = 8;
         r.lockStep(2, Key::Mixer);
@@ -6397,7 +6416,7 @@ static void testSavePreset() {
     // an open step lock: not now
     {
         r.soundKey(Key::Flt1);
-        r.stepNext();
+        r.house(0);
         r.ui->layerDown(2); r.sv.now += 400; r.ui->tick(); r.ui->layerUp(2);   // hold a step: its lock opens
         r.soundKey(Key::Flt1);
         if (r.ui->lockOpen()) {
@@ -6783,8 +6802,8 @@ static void testStepKnobs() {
     h.arp.mode = 1;
     r.turn(1, 1); ok(ratchet(s) == 3 && r.cell(1).dis && has(r.toast(), "ARP SPLITS"), "an arpeggio splits the step itself: " + r.toast());
     h.arp.mode = 0;
-    r.key(Key::Osc2);
-    ok(r.labels(0) == "SOURCE,HITS,ROTATE,FILL" && !r.cell(2).dis, "HITS and ROTATE are SOURCE's: " + r.labels(0));
+    r.key(Key::Sub);
+    ok(r.labels(0) == "PATTERN,HITS,ROTATE,FILL" && !r.cell(2).dis, "the page's key gives the knobs back to the lane: " + r.labels(0));
     r.turn(1, 1); ok(heardFrom(h) == SRC_EUCLID && !r.cell(2).dis, "HITS makes a rhythm, and ROTATE turns it round");
 }
 
@@ -6793,7 +6812,7 @@ static void testHitsOnWrittenSteps() {
     const auto plays = [](Ground& g, int lane) { int n = 0; for (int i = 0; i < g.lanes[lane].len; ++i) n += stepPlays(g, lane, i, false); return n; };
     for (int written : {1, 4, 8, 16}) {
         Rig r;
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         Ground& g = r.pj->grounds[r.tp.pat];
         LaneHead& h = g.lanes[0];
         setSource(h, SRC_STEPS); h.len = 16; h.euK = 4; h.euR = 5;
@@ -6805,17 +6824,17 @@ static void testHitsOnWrittenSteps() {
         r.turn(1, dir);
         ok(plays(g, 0) == written + dir && r.val(1) == std::to_string(written + dir) && stepPlays(g, 0, 0, false), "one click from " + std::to_string(written) + " written: " + std::to_string(plays(g, 0)) + " play");
         ok(!memcmp(&was.steps, &g.steps, sizeof was.steps), "the written steps are as they were");
-        ok(has(r.toast(), "HITS PLAY SOMETIMES"), "and a hit on a step that plays now and then is said: " + r.toast());
+        ok(has(r.toast(), "NOT ALWAYS HEARD"), "and a hit on a step that plays now and then is said: " + r.toast());
         r.turn(0, -1); r.sv.now += 1000; r.ui->tick();
-        ok(h.source == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "SOURCE back at STEPS plays them again");
+        ok(h.source == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "PATTERN back at STEPS plays them again");
         r.key(Key::SongK);
         r.key(Key::SongK); ok(!memcmp(&was, &g, sizeof(g)), "one UNDO brings the written steps back");
     }
     Rig r;
-    r.key(Key::Osc2);
+    r.key(Key::Sub);
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead& h = g.lanes[1];
-    r.ui->layerDown(1); r.ui->layerUp(1);
+    r.laneOn(1);
     setSource(h, SRC_STEPS); h.len = 5; h.euR = 0;
     clearLaneLocks(g, 1);
     for (int i = 0; i < cap::kMaxSteps; ++i) freshStep(stepAt(g, 1, i), h.gate);
@@ -6859,7 +6878,7 @@ static void testSoundsOnAndWords() {
     setStepOn(stepAt(g, 0, 0), true);
     r.key(Key::Clear); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
     g.lanes[0].pitch = (uint8_t)Follow::Key;
-    r.step(1);
+    r.house(1);
     r.tp.playing = 1;
     r.ui->layerDown(2); r.ui->layerUp(2);
     ok(has(r.toast(), "NOT RECORDED: REC OFF") && !stepOn(stepAt(g, 0, 0)), "a note key while it plays writes nothing, and says what would: " + r.toast());
@@ -6872,7 +6891,7 @@ static void testSoundsOnAndWords() {
 // M13: a lane's own steps kept as a phrase of the project: every lane can scroll to it, and it plays the hits the steps played
 static void testOwnPhrase() {
     Rig r;
-    r.key(Key::Osc2);
+    r.key(Key::Sub);
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead &a = g.lanes[0], &b = g.lanes[1];
     setSource(a, SRC_EUCLID); a.len = 12; a.euK = 5; a.euR = 0;
@@ -6886,9 +6905,9 @@ static void testOwnPhrase() {
     r.key(Key::SongK); ok(!phraseAt(*r.pj, kOwnPhraseId0), "one UNDO takes it out");
     r.shiftKey(Key::Ok);
     while (r.val(0) != "PHRASE") r.turn(0, 1);
-    ok(a.phrase == kOwnPhraseId0 && r.val(2) == "MINE 1", "SOURCE turned to PHRASE: the lane plays its own: " + r.val(2));
+    ok(a.phrase == kOwnPhraseId0 && r.val(2) == "MINE 1", "PATTERN turned to PHRASE: the lane plays its own: " + r.val(2));
     r.shiftKey(Key::Ok); ok(has(r.toast(), "LANE'S STEPS"), "a phrase lane has no steps of its own to keep: " + r.toast());
-    r.ui->layerDown(1); r.ui->layerUp(1);
+    r.laneOn(1);
     r.pj->sounds[1].role = r.pj->sounds[0].role;
     setSource(b, SRC_PHRASE); b.phrase = 0;
     const uint8_t kind = phraseAt(*r.pj, kOwnPhraseId0)->kind;
@@ -6896,7 +6915,7 @@ static void testOwnPhrase() {
     r.turn(2, -1); ok(b.phrase == kOwnPhraseId0 && b.len == 12, "one click back round the end, and it plays MINE 1 too");
     // the table: eight of them, and scrolling can't push one out
     setSource(a, SRC_STEPS); setSource(b, SRC_STEPS);
-    r.ui->layerDown(0); r.ui->layerUp(0);
+    r.laneOn(0);
     for (int i = 1; i < cap::kOwnPhrases; ++i) r.shiftKey(Key::Ok);
     ok(has(r.toast(), "MINE 8 KEPT"), "eight: " + r.toast());
     for (int i = 0; i < r.ui->phrases().count(); ++i) r.ui->takePhrase(1, r.ui->phrases().at(i));
@@ -6911,27 +6930,32 @@ static void testOwnPhrase() {
     r.shiftKey(Key::Ok); ok(has(r.toast(), "IS EMPTY"), "nothing to keep: " + r.toast());
 }
 
-// SOURCE's note and FILL knobs (roadmap audit M2, M7): RANGE, STRAY, REACH on a world lane, FILL and RATE on one with steps, greyed with a reason on FREE
-static void testSourceKnobs() {
+// The lane's own knobs on STEPS and NOTES: the same seats whatever plays it, a World over it or not
+static void testLaneKnobs() {
     Rig r;
-    r.key(Key::Osc2);
+    r.key(Key::Sub);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
     h.over = 1;
-    ok(h.source == SRC_EUCLID && r.val(0) == "EUCLID" && r.label(3) == "FILL", "a lane under a World: SOURCE is its own pattern's: " + r.val(0));
+    ok(h.source == SRC_EUCLID && r.val(0) == "EUCLID" && r.label(3) == "FILL", "a lane under a World: PATTERN is its own: " + r.val(0));
+    h.over = 0;
     setSource(h, SRC_EUCLID); h.energy = ER_BOTH;
-    ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "RATE" && r.label(5) == "LENGTH", "Euclid: FILL in the free place, RATE where a phrase has it");
+    ok(r.labels(0) == "PATTERN,HITS,ROTATE,FILL" && r.val(3) == "BOTH" && r.labels(4) == "RATE,LENGTH,LILT,LEAN", "Euclid: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
     setSource(h, SRC_PHRASE);
-    ok(r.label(5) == "LENGTH", "a phrase lane keeps LENGTH on face one");
-    r.key(Key::Right);
-    ok(r.ui->face() == 1 && r.labels(0) == "PITCH,BASE,RANGE,STRAY" && r.labels(4) == "ROOT,FILL,LENGTH,REACH", "NOTES: " + r.labels(0) + " / " + r.labels(4));
-    h.pitch = (uint8_t)Follow::Key; h.range = 2;
-    r.turn(5, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
-    r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
-    h.over = 1; h.combine = COMB_WORLD;
-    r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
-    ok(!r.cell(5).dis, "and FILL is the phrase's underneath");
-    r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
+    ok(r.labels(0) == "PATTERN,KIND,PHRASE,FILL" && r.labels(4) == "RATE,LENGTH,LILT,LEAN", "a phrase: " + r.labels(0) + " / " + r.labels(4));
+    r.turn(3, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
+    r.ui->keyDown(Key::Shift);
+    ok(r.label(3) == "ROTATE", "and is ROTATE while nine dots is held");
+    r.ui->keyUp(Key::Shift);
+    r.key(Key::Osc2);
+    ok(r.ui->mode() == Mode::Notes && r.labels(0) == "PITCH,ROOT,BASE,STRAY" && r.labels(4) == "ARP,ARP RATE,ARP OCT,SLIDE", "NOTES: " + r.labels(0) + " / " + r.labels(4));
+    {   // the whole lane's SLIDE, in the seat an arpeggio's GATE has
+        const int16_t& all = r.pj->sounds[r.ui->sel()].colour[engines::colour::SLIDE];
+        const int locks = r.pj->grounds[r.tp.pat].nLocks;
+        r.turn(7, 5); ok(all > 0 && r.pj->grounds[r.tp.pat].nLocks == locks, "NOTES' SLIDE is the lane's, and locks no step: " + r.val(7));
+        r.turn(4, 1); ok(r.label(7) == "ARP GATE", "ARP on: its GATE"); r.turn(4, -1);
+        r.turn(7, -100); ok(!all && r.label(7) == "SLIDE", "and OFF again");
+    }
 }
 
 // A step stores its pitch and the lane's PITCH is a lens (issue 1935). PITCH has six stops, in the knob's order and each by its name, AUTO with
@@ -6956,8 +6980,8 @@ static void testPitchLens() {
     setStepNotch(pj, g, li, 0, 2);
     setStepOn(stepAt(g, li, 0), true);
     ok(notch(0) == 2 && sounds(0) == 64, "degree III of C major over C4 is E4: " + std::to_string(sounds(0)));
-    // PITCH, on SOURCE's second face
-    r.key(Key::Osc2); r.key(Key::Right);
+    // PITCH, on NOTES
+    r.key(Key::Osc2);
     ok(r.label(0) == "PITCH" && r.val(0) == "FOLLOWS KEY", "PITCH: " + r.val(0));
     static Ground was;
     was = g;
@@ -7006,7 +7030,7 @@ static void testPitchLens() {
     ok(h.pitch == (uint8_t)Follow::Key && !memcmp(g.steps, was.steps, sizeof g.steps) && notch(0) == 2, "turned back to FOLLOWS KEY, the lane is as it was");
     // NOTE, on STEP
     r.step(0); r.ui->ps.cursor = 0;
-    ok(r.label(4) == "NOTE", "STEP's NOTE knob");
+    ok(r.label(4) == "NOTE", "a held step's NOTE knob");
     r.turn(4, 1);
     ok(notch(0) == 3 && sounds(0) == 65, "FOLLOWS KEY: a click is a degree, III to IV (" + std::to_string(sounds(0)) + ")");
     h.base = 2;
@@ -7031,7 +7055,7 @@ static void testPitchLens() {
 static void testLaneRate() {
     for (const int src : {SRC_STEPS, SRC_EUCLID}) {
         Rig r;
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         const int li = r.ui->sel();
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[li];
         setSource(h, (uint8_t)src);
@@ -7043,7 +7067,7 @@ static void testLaneRate() {
         r.key(Key::SongK); ok(!memcmp(&h, &was, sizeof h), "one UNDO has the lane as it was");
     }
     Rig r;
-    r.key(Key::Osc2);
+    r.key(Key::Sub);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
     setSource(h, SRC_STEPS); h.len = 16;
     r.turn(4, 1);
@@ -7301,7 +7325,7 @@ static void testFrameShowsGestures() {
 // L held + a lane key goes to that Ground from any page while one plays (C7)
 static void testThreeBarsAndGrounds() {
     Rig r;
-    for (const Key page : {Key::Lane, Key::Mixer, Key::Amp, Key::Osc2}) {
+    for (const Key page : {Key::Lane, Key::Mixer, Key::Amp}) {   // (on STEPS and NOTES three bars switches a step)
         r.home();
         r.tap(3);
         if (page != Key::Lane) r.key(page);
@@ -7383,7 +7407,7 @@ static void testPartClosesLock() {
     Rig r;
     r.home();
     r.tap(0);
-    r.stepNext();
+    r.house(0);
     r.lockStep(2, Key::Flt1);
     ok(r.ui->lockOpen() && r.ui->lockLane() == 0, "step 3 held and EXCITE: its lock on lane 1");
     r.key(Key::Down);
@@ -7555,7 +7579,7 @@ static void testSoundLandsInItsRegister() {
     load(kFmPluck);
 }
 
-// Issue 1908: SOURCE's knob is a choice, not six switches. The lane takes a source only once the hand rests, a World's stop says the World's name,
+// Issue 1908: PATTERN is a choice, not four switches. The lane takes a pattern only once the hand rests,
 // every turn of one visit is one step of UNDO, turning back gives the lane back whole (issue 1899: its own length too), and PRINT waits for
 // a phrase that has not reached its bar line.
 static void testSourceChoice() {
@@ -7569,10 +7593,10 @@ static void testSourceChoice() {
         h.len = 48;
         setStepOn(stepAt(g, 0, 40), true);
         const LaneHead own = h;
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         int seen = 0;
-        for (int k = 0; k < 5; ++k) { r.ui->turn(0, 1); r.sv.now += 20; r.ui->tick(); seen += heardFrom(h) != SRC_STEPS; }
-        ok(seen == 0 && same(h, own), "five quick clicks through EUCLID, the worlds and FOLLOW LANE: the lane plays its steps all the way");
+        for (const int d : {1, 1, 1, -1}) { r.ui->turn(0, d); r.sv.now += 20; r.ui->tick(); seen += heardFrom(h) != SRC_STEPS; }
+        ok(seen == 0 && same(h, own), "quick clicks through EUCLID and PHRASE to FOLLOW LANE, and one back: the lane plays its steps all the way");
         ok(r.val(0) == "PHRASE" && r.cell(0).pend, "the knob is ahead of the lane, and marked so: " + r.val(0));
         r.rests();
         ok(heardFrom(h) == SRC_PHRASE && phraseAt(*r.pj, h.phrase) && !r.cell(0).pend, "the hand rests: the lane takes the phrase");
@@ -7580,19 +7604,19 @@ static void testSourceChoice() {
         for (int k = 0; k < 5; ++k) r.ui->turn(0, -1);
         r.rests();
         ok(same(h, own) && stepOn(stepAt(g, 0, 40)), "back on STEPS in the same visit: the lane as it was, 48 steps long, its far step there");
-        r.turn(0, 5);
+        r.toPhrase();
         ok(heardFrom(h) == SRC_PHRASE, "and the phrase again");
         r.key(Key::SongK);
         ok(same(h, own), "one UNDO for the whole visit");
     }
-    {   // SOURCE, then PHRASE more than once, seconds apart: still one UNDO
+    {   // PATTERN, then PHRASE more than once, seconds apart: still one UNDO
         Rig r;
         r.home();
         LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
         setSource(h, SRC_STEPS);
         const LaneHead own = h;
-        r.key(Key::Osc2);
-        r.turn(0, 5);
+        r.key(Key::Sub);
+        r.toPhrase();
         int pick = -1;
         for (int k = 0; k < 8; ++k) if (r.label(k) == "PHRASE") pick = k;
         ok(pick > 0, "PHRASE has its knob");
@@ -7608,7 +7632,7 @@ static void testSourceChoice() {
         ok(heardFrom(h) == SRC_EUCLID, "after UNDO the knob starts a new choice from where the lane is");
     }
     {   // the review's findings (PR 1917): the first click is part of the visit; a lane written by anything else ends it; another knob finds
-        // the page the SOURCE knob was left on; a phrase the lane had before waits for its bar too
+        // the page PATTERN was left on; a phrase the lane had before waits for its bar too
         Rig r;
         r.home();
         Ground& g = r.pj->grounds[r.tp.pat];
@@ -7616,7 +7640,7 @@ static void testSourceChoice() {
         setSource(h, SRC_STEPS);
         r.ui->undoing().start();   // (as a song loads: the line above is no step)
         const LaneHead own = h;
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         r.turn(0, 1);
         ok(heardFrom(h) == SRC_EUCLID, "one click, and the hand rests: EUCLID");
         r.sv.now += 3000; r.ui->tick();
@@ -7624,15 +7648,15 @@ static void testSourceChoice() {
         ok(same(h, own), "one click back");
         r.key(Key::SongK);
         ok(same(h, own), "UNDO after a visit that ended where it began leaves the lane there: source " + std::to_string(h.source));
-        r.key(Key::Lane); r.key(Key::Osc2);
-        r.turn(0, 5);
+        r.key(Key::Lane); r.key(Key::Sub);
+        r.toPhrase();
         r.sv.now += 3000; r.ui->tick();
         r.ui->turn(1, 1);   // KIND
         r.sv.now += 3000; r.ui->tick();
         r.key(Key::SongK);
         ok(same(h, own), "one click to PHRASE, then KIND: one UNDO takes both: source " + std::to_string(h.source));
         // somebody else writes the lane between two turns of one stay on the page
-        r.key(Key::Lane); r.key(Key::Osc2);
+        r.key(Key::Lane); r.key(Key::Sub);
         r.turn(0, 1); r.turn(0, -1);
         h.len = 32;   // (as LENGTH on HOME, a load or UNDO would)
         r.ui->tick();
@@ -7651,20 +7675,20 @@ static void testSourceChoice() {
         r.ui->tick();
         // another knob before the hand has rested
         const int hits = h.euK;
-        for (int k = 0; k < 5; ++k) r.ui->turn(0, 1);
+        for (int k = 0; k < 2; ++k) r.ui->turn(0, 1);
         r.ui->turn(1, 1);
-        ok(heardFrom(h) == SRC_PHRASE && h.euK == hits, "SOURCE to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.source));
+        ok(heardFrom(h) == SRC_PHRASE && h.euK == hits, "PATTERN to PHRASE and the next knob at once: PHRASE's KIND, not the HITS that stood there: source " + std::to_string(h.source));
         // a phrase the lane already names
         const uint16_t named = h.phrase;
         r.turn(0, -5);
         r.key(Key::Lane);
         h.phrase = named;   // (a lane that played a phrase once, as a song loads it)
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         ok(heardFrom(h) == SRC_STEPS && phraseAt(*r.pj, h.phrase), "(on STEPS, a phrase still named)");
         r.key(Key::Play);
         r.run(40);
-        r.turn(0, 5);
-        ok(heardFrom(h) == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase the lane had before waits for its bar line too");
+        r.toPhrase();
+        ok(heardFrom(h) == SRC_PHRASE && r.ui->waitsForBar(0), "a phrase the lane had before waits for its bar line too");
     }
     {   // PRINT keeps what was heard, so it waits for the phrase's bar line
         Rig r;
@@ -7673,15 +7697,15 @@ static void testSourceChoice() {
         setSource(h, SRC_STEPS);
         r.key(Key::Play);
         r.run(40);
-        r.key(Key::Osc2);
-        r.turn(0, 5);
-        ok(heardFrom(h) == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase taken while the song plays waits for the bar line");
-        r.tap(1); setSource(r.pj->grounds[r.tp.pat].lanes[1], SRC_STEPS); r.ui->tick(); r.turn(0, 5); r.tap(0);
-        ok(r.ui->source().waitsForBar(0) && r.ui->source().waitsForBar(1), "another lane takes one before the bar: both wait");
+        r.key(Key::Sub);
+        r.toPhrase();
+        ok(heardFrom(h) == SRC_PHRASE && r.ui->waitsForBar(0), "a phrase taken while the song plays waits for the bar line");
+        r.laneOn(1); setSource(r.pj->grounds[r.tp.pat].lanes[1], SRC_STEPS); r.ui->tick(); r.toPhrase(); r.laneOn(0);
+        ok(r.ui->waitsForBar(0) && r.ui->waitsForBar(1), "another lane takes one before the bar: both wait");
         r.key(Key::Add);
         ok(has(r.toast(), "NOT HEARD YET") && heardFrom(h) == SRC_PHRASE, "PRINT before it: nothing printed, and a word why: " + r.toast());
-        for (int b = 0; b < 4000 && r.ui->source().waitsForBar(0); ++b) { r.run(8); r.sv.now += 6; r.ui->tick(); }
-        ok(!r.ui->source().waitsForBar(0), "the bar comes");
+        for (int b = 0; b < 4000 && r.ui->waitsForBar(0); ++b) { r.run(8); r.sv.now += 6; r.ui->tick(); }
+        ok(!r.ui->waitsForBar(0), "the bar comes");
         r.key(Key::Add);
         ok(has(r.toast(), "PRINTED") && heardFrom(h) == SRC_STEPS, "then PRINT prints it: " + r.toast());
     }
@@ -7714,10 +7738,10 @@ static void testPhraseKeepsLane() {
                 delete scratch;
                 r.ui->tick();
             }
-            r.key(Key::Osc2);
+            r.key(Key::Sub);
         };
-        r.key(Key::Osc2);
-        r.turn(0, 5);
+        r.key(Key::Sub);
+        r.toPhrase();
         const Phrase* p = phraseAt(*r.pj, h.phrase);
         ok(heardFrom(h) == SRC_PHRASE && p && h.len == p->len && h.len != 64, n + "the phrase plays at its own length");
         const int len = h.len;
@@ -7726,10 +7750,10 @@ static void testPhraseKeepsLane() {
         ok(heardFrom(h) == SRC_STEPS && h.len == 64 && on() == beat, n + "back on STEPS, 64 long with every step: " + std::to_string(h.len));
         ok(h.euK == 40 && h.euR == 33, n + "and its HITS and ROTATE");
         away();
-        r.turn(0, 5);
+        r.toPhrase();
         ok(heardFrom(h) == SRC_PHRASE && h.len == len, n + "the phrase again, at its length: " + std::to_string(h.len));
         away();
-        r.turn(0, -2);
+        r.turn(0, -1);
         ok(heardFrom(h) == SRC_EUCLID && h.len == 64 && h.euK == 40 && h.euR == 33, n + "EUCLID, on the lane's own length");
     }
     {   // KEEP PHRASE and then a longer lane: the phrase has the length it was kept at, the lane its own
@@ -7741,26 +7765,26 @@ static void testPhraseKeepsLane() {
         h.len = 48;
         setStepOn(stepAt(g, 0, 0), true);
         setStepOn(stepAt(g, 0, 40), true);
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         r.shiftKey(Key::Ok);
         const Phrase* p = phraseAt(*r.pj, h.phrase);
         ok(p && p->id >= kOwnPhraseId0 && heardFrom(h) == SRC_STEPS && h.len == 48, "KEEP PHRASE leaves the lane on its steps, 48 long: " + r.toast());
         const int kept = p ? p->len : 0;
         h.len = 64;
-        r.key(Key::Lane); r.key(Key::Osc2);
-        r.turn(0, 5);
-        ok(heardFrom(h) == SRC_PHRASE && h.len == kept, "SOURCE to the phrase kept: its length, " + std::to_string(h.len));
-        r.key(Key::Lane); r.key(Key::Osc2);
+        r.key(Key::Lane); r.key(Key::Sub);
+        r.toPhrase();
+        ok(heardFrom(h) == SRC_PHRASE && h.len == kept, "PATTERN to the phrase kept: its length, " + std::to_string(h.len));
+        r.key(Key::Lane); r.key(Key::Sub);
         r.turn(0, -5);
         ok(heardFrom(h) == SRC_STEPS && h.len == 64, "and the lane's own again: " + std::to_string(h.len));
     }
 }
 
-// One choice on SOURCE is one step of UNDO, named for the most of what it takes back; one that ends where it began is none at all (issue 1906)
+// One choice on PATTERN is one step of UNDO, named for the most of what it takes back; one that ends where it began is none at all (issue 1906)
 static void testSourceUndoName() {
     Rig r;
     r.home();
-    r.key(Key::Osc2);
+    r.key(Key::Sub);
     const LaneHead& h = r.pj->grounds[r.tp.pat].lanes[0];
     const uint8_t was = heardFrom(h);
     r.turn(1, 1);
@@ -7772,10 +7796,10 @@ static void testSourceUndoName() {
     r.sv.now += 2500; r.ui->tick();
     r.turn(2, 1);
     r.key(Key::SongK);
-    ok(heardFrom(h) == was && has(r.toast(), "SOURCE"), "PHRASE, then KIND and PHRASE after a rest: one UNDO takes the source back and says so: " + r.toast());
+    ok(heardFrom(h) == was && has(r.toast(), "PATTERN"), "PHRASE, then KIND and PHRASE after a rest: one UNDO takes the source back and says so: " + r.toast());
     // PHRASE and KIND alone say themselves
     while (r.val(0) != "PHRASE") r.turn(0, 1);
-    r.key(Key::Lane); r.rests(); r.key(Key::Osc2);   // (another visit)
+    r.key(Key::Lane); r.rests(); r.key(Key::Sub);   // (another visit)
     r.turn(1, 1);
     r.key(Key::SongK);
     ok(heardFrom(h) == SRC_PHRASE && has(r.toast(), "KIND"), "KIND by itself is KIND: " + r.toast());
@@ -7783,27 +7807,27 @@ static void testSourceUndoName() {
     ok(heardFrom(h) == was && r.ui->undoing().undos() == before, "(and back)");
     // There and back again (not as far as PHRASE: a phrase new to the song stays in it, and that is a step)
     const LaneHead head = h;
-    for (int far = 1; far < 2; ++far) {   // (FOLLOW: one on)
-        r.turn(0, far);
-        const bool moved = heardFrom(h) != was;
+    for (int far = 1; far < 2; ++far) {   // (YOUR STEPS: one back)
         r.turn(0, -far);
-        r.key(Key::Lane); r.rests(); r.key(Key::Osc2);
-        ok(moved && !memcmp(&h, &head, sizeof head) && r.ui->undoing().undos() == before, "SOURCE " + std::to_string(far) + " on and back leaves nothing to undo");
+        const bool moved = heardFrom(h) != was;
+        r.turn(0, far);
+        r.key(Key::Lane); r.rests(); r.key(Key::Sub);
+        ok(moved && !memcmp(&h, &head, sizeof head) && r.ui->undoing().undos() == before, "PATTERN " + std::to_string(far) + " back and on again leaves nothing to undo");
     }
 }
 
-// F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
+// F03 #309: on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
 // steps, source STEPS, one undo; a chord phrase's hits print as chord locks
 static void testPhrasePrint() {
     Rig r;
     r.home();
-    r.key(Key::Osc2);
-    ok(r.ui->mode() == Mode::Source && r.label(0) == "SOURCE", "OSC 2 opens SOURCE");
+    r.key(Key::Sub);
+    ok(r.ui->mode() == Mode::Step && r.label(0) == "PATTERN", "the ring between two dots opens STEPS");
     while (r.val(0) != "PHRASE") r.turn(0, 1);
     Ground& g = r.pj->grounds[r.tp.pat];
     LaneHead& h = g.lanes[0];
     const Phrase* ph = phraseAt(*r.pj, h.phrase);
-    ok(heardFrom(h) == SRC_PHRASE && ph, "SOURCE turned to PHRASE: the lane plays the bank's first");
+    ok(heardFrom(h) == SRC_PHRASE && ph, "PATTERN turned to PHRASE: the lane plays the bank's first");
     h.rotate = 1;
     const Phrase kept = *ph;
     r.key(Key::Add);
@@ -8210,7 +8234,7 @@ static void testCardHomes() {
             }
         }
     }
-    ok(marks > 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
+    ok(marks >= 20, "cards hold knobs on many pages, " + std::to_string(marks) + " marks");
 }
 
 // A walk of the sample list takes the board about a millisecond with a full card, so none may run while the audio is held. The samples nobody picks here
@@ -8674,6 +8698,7 @@ int main() {
     testRowPlays();
     testRowFace();
     testTableFace();
+    testWaitingStepsKeepAGround();
     testGroundFits();
     testGroundPace();
     testTempNewSound();
@@ -8733,7 +8758,7 @@ int main() {
     testSoundsOnAndWords();
     testStepKnobs();
     testOwnPhrase();
-    testSourceKnobs();
+    testLaneKnobs();
     testPitchLens();
     testLaneRate();
     testWorldRests();

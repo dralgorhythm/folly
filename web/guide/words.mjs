@@ -75,7 +75,7 @@ export const left = {
 };
 export const right = {
   PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], DECK: ["Deck", "hold: your cards", page],
-  WORLD: ["World", "", sound], SOURCE: ["Source", "who plays it", sound], STEP: ["Step", "write steps", sound],
+  WORLD: ["World", "", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
   MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
