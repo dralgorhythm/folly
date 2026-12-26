@@ -48,7 +48,6 @@ extern int failures;
 namespace memory {
 size_t sdramHeapBytesFree() { return 8u * 1024 * 1024; }
 size_t sdramHeapBytesUsed() { return 0; }
-bool inSdram(const void*) { return false; }
 }
 
 constexpr int kCardPresets = 40 + 30;   // and the ones built into the firmware: the engines' 30 (count-ok: a test expectation)
