@@ -849,6 +849,7 @@ void readSounds() {
     r.at("each key you tap lights its note");
     r.press("PRINT"); r.lane(1); r.lane(3); r.is(r.ui->keysLit() == 5, "two lit");
     r.press("PLAY"); r.tp.hitAtMs[1] = 0; r.bars(1); r.is(r.tp.hitAtMs[1] != 0, "they play by themselves");
+    r.press("MUTE"); r.bars(3); r.tp.hitAtMs[1] = 0; r.bars(1); r.is(r.muted(2) && !r.tp.hitAtMs[1], "not through MUTE"); r.press("MUTE"); r.bars(3); r.is(r.tp.hitAtMs[1] != 0, "and again after it");
     r.lane(3); r.is(r.ui->keysLit() == 1, "one out"); r.press("PRINT"); r.is(!r.ui->keysLit() && !r.ui->keysLatch(), "all out");
     r.press("PRINT"); r.lane(1); r.press("STOP"); r.is(!r.ui->keysLit(), "STOP too");
     r.at("and the lane keys are lanes again");

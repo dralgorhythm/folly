@@ -463,6 +463,7 @@ DBOY_COLD void Sequencer::litTurns(uint64_t end, bool stepped) {
     }
     if (at >= end) return;
     litTurn_ = (uint8_t)((litTurn_ + 1) % lit_.n);
+    if (running_ && !laneHeard(tp_.solo, lit_.lane, app::laneMuted(pj_, tp_, lit_.lane))) { heldEnds(kLitToken, clock_); return; }   // (as its steps are, by MUTE and SOLO)
     litStrike(at < clock_ ? clock_ : at);
 }
 

@@ -947,7 +947,7 @@ void Ui::keyDown(Key k) {
 #if DBOY_BOARD_SESSION
     gLastControl = (int)k;
 #endif
-    if (ps.shift && k != Key::Shift && k != Key::Osc2 && (keys_.sharp || (keysOn() && keys_.down))) {   // KEYS: nine dots is the sharp being played, and the other keys are themselves
+    if (ps.shift && k != Key::Shift && k != Key::Osc2 && k != Key::SongK && (keys_.sharp || (keysOn() && keys_.down))) {   // KEYS: nine dots is the sharp being played, and the other keys are themselves (not REDO: it would undo)
         keys_.plain |= 1u << (int)k;
         ps.shift = false;
         keyDown(k);
@@ -2468,6 +2468,7 @@ void Ui::lightKey(int note) {
     h.lit = at < 0 ? LiveHit::kLights : LiveHit::kGoesOut;
     if (!tp_.live.push(h)) return;
     keys_.lit.lane = (uint8_t)ps.sel;
+    if (at < 0 && !keys_.lit.n && recOn()) say(Toast::LitNotKept);
     if (at < 0) keys_.lit.add(note);
     else keys_.lit.drop(at);
 }

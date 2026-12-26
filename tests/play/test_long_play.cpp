@@ -483,6 +483,40 @@ struct Player {
         }
         for (int k = 0; k < kLanes; ++k) if (held >> k & 1) { sealed([&] { ui->layerUp(k); }); pass((int)(rng() % 6)); }
     }
+    // KEYS and its lit notes: keys down and up at any moment, over a page, a lane, an octave, STOP, REC and TEMP. Hands off, no note is left held
+    void keyboard(const Act& x) {
+        static constexpr Key kWith[] = {Key::Add, Key::Add, Key::Add, Key::Lane, Key::Up, Key::Down, Key::Left, Key::Right, Key::Play, Key::Stop, Key::Rec, Key::Spare, Key::Mute, Key::SongK, Key::Osc1, Key::StepK, Key::Flt1};
+        std::mt19937 rng((uint32_t)x.b << 16 | x.c);
+        if (!ui->keysOn()) { tap(viewOf(Place::Colour).key); press(Key::Shift); tap(viewOf(Place::Source).key); lift(Key::Shift); }
+        if (x.a & 4) tap(Key::Add);
+        reached["KEYS"] += ui->keysOn();
+        uint32_t held = 0;
+        for (int n = 8 + x.c % 24; n > 0; --n) {
+            const int k = (int)(rng() % 20);
+            if (k == 19) turn((int)(rng() % 8), (int)(rng() % 9) - 4);
+            else if (k == 18) { if (ui->shift()) lift(Key::Shift); else press(Key::Shift); }
+            else if (k >= 15) tap(kWith[rng() % (sizeof kWith / sizeof kWith[0])]);
+            else {
+                const int l = k % kLanes;
+                sealed([&] { if (held >> l & 1) ui->layerUp(l); else ui->layerDown(l, inst->blocks() + rng() % 2, (uint16_t)(rng() % kBlock)); });
+                held ^= 1u << l;
+            }
+            if (ui->litLane() >= 0) ++reached["a lit note"];
+            if (rng() % 3) run((int)(rng() % 4 ? rng() % 60 : rng() % 900));   // (or in the same pass)
+            if (n % 8 == 0) draw();
+        }
+        for (int l = 0; l < kLanes; ++l) if (held >> l & 1) sealed([&] { ui->layerUp(l); });
+        if (ui->shift()) lift(Key::Shift);
+        if (x.a & 1) return;   // (what is lit plays on into what comes next)
+        switch (x.a / 8 % 4) {
+        case 0: tap(Key::Lane); break;
+        case 1: if (ui->litLane() >= 0) tap(Key::Add); else tap(Key::Lane); break;
+        case 2: press(Key::Lane); lane(x.b % kLanes, 15); lift(Key::Lane); tap(Key::Lane); break;
+        default: if (tp->playing) tap(Key::Stop); tap(Key::Stop);
+        }
+        run(200);
+        if (ui->litLane() < 0 && !ui->exporting() && inst->sequencer()->handHolds()) fail("a note of the lane keys has no end");
+    }
     bool hasDepot() const { return pj->grounds[tp->pat].worlds[0].type == core::unit::Switchyard; }
 
     void play(const Act& x, int i) {
@@ -493,6 +527,7 @@ struct Player {
         at = t;
         if (loud) { printf("%s on %s %d%s\n", t, ui->mode() == Mode::Save ? "SAVE" : viewOf(ui->place()).name, ui->face() + 1, tp->playing ? ", playing" : ""); fflush(stdout); }
         ++acts;
+        if (kind < 40 && b % 5 == 0) keyboard(x); else
         if (kind < 40 && a % 3 && hasDepot()) doors(x); else
         if (kind < 40 && a % 3 && waits) { if (b & 1) shore(x); else steps(x); } else
         if (kind < 22) for (int n = a % 5; n >= 0; --n) { turn(b % 8, (c >> n) % 9 - 4); pass(3); }

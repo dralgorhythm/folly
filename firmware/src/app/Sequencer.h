@@ -183,6 +183,9 @@ class Sequencer {
     int bpm() const { return tempoHeard(pj_, tp_, groundBpm_); }
     int swing() const { return tp_.clockExt ? 0 : swingOf(pj_, groundSwing_); }
 
+    // A lane key's note, or a lit one, waits for its end (tests/play/test_long_play.cpp: none may, once the hands are off)
+    bool handHolds() const { for (int i = 0; i < q_.count(); ++i) if (!q_.at(i).fx && q_.at(i).token) return true; return false; }
+
    private:
     uint32_t (*cyc_)() = nullptr;
     mutable Cycles cur_;   // (timeOf is const)
