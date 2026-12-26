@@ -131,6 +131,7 @@ struct In {
     ByteSource* src;
     bool ok;
     uint32_t crc;
+    int steps = 0;   // what the song's steps mean (kStepsNow), from its META; 0: it is from before that was said
     bool raw(void* p, size_t n) {
         if (ok && !src->read(p, n)) ok = false;
         if (ok) crc = crc32(p, n, crc);
@@ -215,6 +216,10 @@ void getValues(Cur& c, int16_t* v, int size) {
     }
 }
 
+// What a song's steps and Grounds are, written after each. 1: a step under a rhythm waits; before, a lit one flipped the rhythm's hit. Such a lane in a song from
+// before would play otherwise than it was made, so that song is refused (getGround); any other means the same in both, and loads.
+constexpr int kStepsNow = 1;
+
 // ---- META
 void putMeta(Out& o, const Project& pj) {
     const int len = textLen(pj.name, (int)sizeof(pj.name) - 1);
@@ -231,6 +236,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
     o.u8(pj.clock);
     o.u8(pj.loud);
+    o.u8(kStepsNow);
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -254,6 +260,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.kit = (uint8_t)c.u8(pj.kit);
     pj.clock = (uint8_t)c.u8(pj.clock);   // (a kit's META ends at its name)
     pj.loud = (uint8_t)c.u8(0);
+    c.in->steps = c.u8(0);
 }
 // ---- KIT: one record per lane's sound
 void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
@@ -573,6 +580,7 @@ void getGround(Cur& c, Project& pj) {
             setFlagByte(s, r.u8(flagByte(s))); setStepNote(s, r.u8((uint8_t)stepNote(s))); s.vel = (uint8_t)r.u8(s.vel);
             s.gate = (uint8_t)r.u8(s.gate); s.prob = (uint8_t)r.u8(s.prob); s.micro = (int8_t)r.u8((uint8_t)s.micro);
             s.energy = (uint8_t)r.u8(s.energy); s.cond = (uint8_t)r.u8(s.cond);
+            if (c.in->steps < kStepsNow && g.lanes[lane].source == SRC_EUCLID && step < g.lanes[lane].len && stepOn(s)) c.in->ok = false;
         }
         r.skip();
     }

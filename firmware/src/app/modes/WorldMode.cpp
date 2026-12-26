@@ -37,7 +37,6 @@ int rideCycle(int bars) {   // the stop at or below
 }
 // What a lane's own pattern does while a World plays it, in Combine's order. A phrase has no steps to answer by, and a lane that follows only rests.
 const char* const kMeanwhile[kCombines] = {"REST", "PLAY TOO", "ON HITS", "IN GAPS"};
-int lastMeanwhile(const LaneHead& l) { return l.source <= SRC_EUCLID ? kCombines - 1 : l.source == SRC_PHRASE ? (int)COMB_BOTH : (int)COMB_WORLD; }
 bool visits(int16_t id) { return id == WorldMode::Lane || id == WorldMode::Preset || id == WorldMode::Seed || id == WorldMode::Hears; }   // the knobs that choose
 }  // namespace
 
@@ -170,7 +169,9 @@ bool WorldMode::give(int l, int s) {
     }
     const AudioHold hold(p_.engine());   // (the sequencer reads the head: all of it, or none)
     g.lanes[l] = h;
-    if (d && w.hear == l) w.hear = d->ear == worlds::Ear::Needs ? heardFirst(s) : (uint8_t)kHearNone;   // (it would hear itself)
+    if (d && w.hear == l) w.hear = kHearNone;   // (it would hear itself)
+    for (int k = 0; k < cap::kWorldSlots; ++k)   // a World that is silent until it hears something gets the first lane that plays: this one may have been it, or may be now
+        if (const worlds::WorldDesc* const e = worlds::find(g.worlds[k].type); e && e->ear == worlds::Ear::Needs && g.worlds[k].hear >= cap::kLanes) g.worlds[k].hear = heardFirst(k);
     return true;
 }
 
@@ -189,6 +190,7 @@ void WorldMode::open() {
     choice_ = Lane;
     made_ = -1;
     had_ = p_.lane();
+    memcpy(hadWorlds_, p_.pattern().worlds, sizeof hadWorlds_);
 }
 
 void WorldMode::settle() {
@@ -250,8 +252,8 @@ void WorldMode::rest() {
         if (to == pick_.cameTo() && s == worldOfLane(had_)) {   // (back where it was: its place in the World too)
             LaneHead& l = g.lanes[lane];
             l.world = had_.world; l.channel = had_.channel; l.combine = had_.combine;
+            for (int k = 0; k < cap::kWorldSlots; ++k) if (g.worlds[k].type == hadWorlds_[k].type) g.worlds[k].hear = hadWorlds_[k].hear;   // (and what they heard: this lane, maybe)
         }
-        if (d && d->ear == worlds::Ear::Needs && g.worlds[s].hear >= cap::kLanes) g.worlds[s].hear = heardFirst(s);   // silent until it hears something: the first lane that plays
     }
     made_ = (int8_t)made;
     if (s >= 0) { slot_ = (int8_t)s; forLane_ = (int8_t)lane; looked_ = false; }
@@ -259,6 +261,8 @@ void WorldMode::rest() {
     p_.undoing().more();
     p_.uncovers(to > from ? 1 : -1);
     if (!d && p_.lane().source == SRC_STEPS && !laneHits(g, lane)) p_.say(Toast::LaneNoSteps, lane + 1);
+    else if (d && d->ride && p_.lane().source == SRC_STEPS && !laneHits(g, lane)) p_.say(Toast::NoStepsToRide, lane + 1);
+    else if (d && d->ear == worlds::Ear::Needs && g.worlds[s].hear >= cap::kLanes) p_.say(Toast::WorldHearsNone);
 }
 
 uint32_t WorldMode::visit(const Bind& b) const { return visits(b.id) ? pick_.visitNow() : 0; }
@@ -539,7 +543,7 @@ bool WorldMode::key(Key k) {
     const int step = k == Key::Right ? 1 : cap::kWorldSlots - 1;
     int s = slot();
     do s = (s + step) % cap::kWorldSlots; while (s != slot() && !worlds::find(w[s].type));
-    if (s == slot()) { p_.say(Toast::OneWorldHere); return true; }
+    if (s == slot()) { p_.say(here() ? Toast::OneWorldHere : Toast::NoWorldInSlot); return true; }
     show(s);
     p_.uncovers(k == Key::Right ? 1 : -1);
     p_.dirty();

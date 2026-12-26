@@ -537,7 +537,29 @@ void testLaneTurnsOnTheBar() {
     }
 }
 
+// Lanes tapped in and out while the sine key is held wait for it, over bar lines too, and turn together on the first line after it is let go. One put
+// back as it was before that never moves.
+void testHeldLanesTurnTogether() {
+    Run r(play::makeWorldsFireflies);
+    app::Ground& g = r.pj->grounds[0];
+    const auto bars = [&](int b) { return (uint64_t)b * 16 * kRate * 60 / r.pj->bpm / 4 + kRate / 8; };
+    uint64_t f = 0;
+    int firstOut[2] = {-1, -1};
+    r.play(7, 32, [&](Run& now) {
+        const auto at = [&](int bar) { return f >= bars(bar) && f < bars(bar) + 32; };
+        if (at(1)) { now.tp.seatsHeld = 1; g.lanes[1].over = 0; g.lanes[3].over = 0; }
+        if (at(2)) g.lanes[2].over = 0;
+        if (at(3)) g.lanes[3].over = 1;
+        if (at(4)) now.tp.seatsHeld = 0;
+        for (int l = 1; l <= 2; ++l) if (firstOut[l - 1] < 0 && !now.tp.seat[l]) firstOut[l - 1] = now.tp.gstep;
+        CHECK(now.tp.gstep < 0 || now.tp.seat[3], "the lane put back never leaves its World");
+        f += 32;
+    });
+    CHECK(firstOut[0] == 5 * cap::kStepsPerBar && firstOut[1] == firstOut[0], "held over bars 2 to 5: out on steps %d and %d", firstOut[0], firstOut[1]);
+}
+
 int main() {
+    testHeldLanesTurnTogether();
     testTapsAndCombine();
     testLaneTurnsOnTheBar();
     testOwnPatternUnderneath();

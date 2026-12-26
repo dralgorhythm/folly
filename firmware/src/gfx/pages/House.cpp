@@ -112,6 +112,7 @@ struct House {
     const bool arps = own.arp.mode > 0 && steps && !cut;
     const bool follows = Harmony::followOf(own, pj.sounds[sel].role) != Follow::Free;   // (else its notes have no harmony to stray from)
 
+    const Lift lift = liftOf(f.tp, own);
     const bool still = !ui.stepMode().onMusic();   // stopped, or a hand has stopped the page: it stays while the music goes on
     bool playing() const { return at >= 0.0f; }
     int first() const { return bar * kCols; }
@@ -196,7 +197,7 @@ struct House {
                 if (next.on && !left(next.c, i + k)) { st.c.gate = gateOf(k * kGatePerStep); break; }
             }
         }
-        if (steps) return st;
+        if (steps) { if (st.on) st.c.vel = (uint8_t)clampi(lift.of(i, st.c.vel), 1, 127); return st; }   // (LILT: as big and as bright as it sounds)
         int note = 0;
         int vel = own.source == SRC_PHRASE ? 0 : heard(sel, i, &note);   // (a phrase is all there before it has sounded)
         if (!vel) vel = planned(i, &note);
@@ -298,7 +299,7 @@ struct House {
                 put(cv, cord, a - 1, y < was ? y : was, 1, (y < was ? was - y : y - was) + 1);
             }
             const bool lit = k == now;
-            if (!paper) { put(cv, lit ? kHeart : mix(0xffffff, rest, 60), a, y - 2, w, 5); continue; }
+            if (!paper) { put(cv, lit ? kHeart : mix(0xffffff, rest, 60), a, y - light / 2, w, light); continue; }
             const uint32_t body = lit ? mix(0xffffff, rest, 64) : rest;
             put(cv, body, a + 1, y - kTall / 2, w - 2, kTall);
             put(cv, body, a, y - kTall / 2 + 1, w, kTall - 2);
@@ -399,6 +400,7 @@ struct House {
             const int y = clampi(top - h / 2, y0 + 4, fl - h) - 2;
             cv.stroke((x - 2) * kPx, y * kPx, (w + 4) * kPx, (foot - h / 2 + h + 2 - y) * kPx, kPx, 0xd8d0e4, false, 255, 3 * kPx);
         }
+        if ((f.tp.fill || (f.active == 3 && !ui.noteKeys() && !ui.stepMode().picked())) && SourceMode::hasFill(own) && !left(s)) answer(i, x, w, foot + h / 2 + 1, fl);
         if (!steps) return;
         const int under = clampi(foot + h / 2 + 2, y0 + 4, fl - 3), mid = x + (longer ? 6 : w / 2);
         constexpr uint32_t kYes = 0xe8d8c0, kNo = 0x5a4870;
@@ -413,6 +415,29 @@ struct House {
         if (cut && st.notch)   // a slice's PITCH: a tick for each octave begun, over it or under it
             for (int k = 0; k <= (st.notch < 0 ? -st.notch : st.notch) / 13; ++k) put(cv, kSoft, x + w + 1, st.notch > 0 ? top - 1 - 2 * k : top + 1 + 2 * k, 2, 1);   // count-ok: an octave and one
         if (st.nLocks) put(cv, kLock, x + hang + 3, top - h / 2 - 2, 2, 2);
+    }
+
+    // FILL's answer, while its knob turns or FILL is held: a glow under each hit it strikes harder, and three small papers after a bar's last hit for the roll
+    void answer(int i, int x, int w, int foot, int fl) const {
+        const int resp = own.energy;
+        constexpr uint32_t c = kFillOnly;
+        if (resp & ER_ACCENT) put(cv, c, x + 1, foot < fl - 2 ? foot : fl - 2, w - 2, 1);
+        if (!(resp & ER_RATCHET)) return;
+        for (int k = i + 1; k < own.len && k % kCols; ++k) if (stepOf(k).on) return;
+        for (int k = 0; k < 3; ++k) put(cv, c, x + w + 2 + 3 * k, foot - 5, 2, 3);   // count-ok: a roll's strikes
+    }
+
+    // A World's hit on a lane that has steps of its own: a lantern's two ends, as every hit no hand wrote, and lit as it sounds
+    void visitor(int i, int x0, int y0, int fl) const {
+        int note = 0;
+        const int vel = heard(sel, i, &note);
+        if (!vel) return;
+        const bool shared = stepOf(i).on;
+        const int size = (vel > 50) + (vel > 95), w = 12 + size, h = 7 + 2 * size, y = clampi(middle(note, fl) - h / 2, y0 + 4, fl - h), x = x0 + 1 + leanOf(pj, own, sel) * kEach / cap::kTicksPerStep - (size + 1) / 2;
+        const float gone = at - (float)i;
+        const bool on = playing() && gone >= 0.0f && gone < 0.7f && (float)f.hitAgeMs < gone * stepMs(pj, g, sel) + 120.0f;
+        if (!shared) put(cv, kCord, x + w / 2, y0 + 3, 1, y - y0 - 3);
+        drawPaper(cv, x, y, w, h, Paper{colour(), size, vel, 0, on, false, false, false});
     }
 
     bool mine(int i) const { return ui.stepMode().isDown(i) || (ui.stepMode().picked() && ui.cursor() == i); }   // the knobs are this step's
@@ -458,6 +483,7 @@ struct House {
             if (i < from && i * kGatePerStep + gateLen(stepOf(i).c.gate) <= from * kGatePerStep) continue;
             lantern(i, kX + (i - from) * kEach, y0, fl);
         }
+        for (int i = from; steps && own.over && !bare && i < from + kCols && i < own.len; ++i) visitor(i, kX + (i - from) * kEach, y0, fl);
         cv.popClip();
         if (last < kCols) {   // past the lane's end
             put(cv, kRoom, kX + last * kEach, y0 + 3, kIn + kInWide - kX - last * kEach, fl - y0 - 3, 166);
@@ -571,12 +597,14 @@ struct House {
                 t.add(who).add(". " GLYPH_KEEP " KEEPS IT AS STEPS");
                 cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen - 9) * kPx + 4, t.c_str(), kSoft, Align::Center);
             } else if (own.over && !bare) {
-                static const char* const kMeanwhile[kCombines] = {" PLAYS THIS LANE, YOUR STEPS REST", " PLAYS TOO", " PLAYS ON THESE HITS", " PLAYS IN THE GAPS"};
+                static const char* const kMeanwhile[kCombines] = {"YOUR STEPS REST", "PLAYS TOO", "ON YOUR HITS", "IN YOUR GAPS"};   // beside the room, not in it: the hooks and high notes are there
                 const worlds::WorldDesc* const w = worlds::find(g.worlds[own.world].type);
+                const int under = y * kPx + (key ? 104 : 82);
                 t.clear();
-                t.add(w ? w->name : "A WORLD").add(kMeanwhile[own.combine < kCombines ? own.combine : 0]);
+                t.add(w ? w->name : "A WORLD");
                 upper(t);
-                cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, y * kPx + 5, t.c_str(), kSoft, Align::Center);   // (clear of a high note's word)
+                cv.text(F::kDisplay600_16, kNameX, under, t.c_str(), kName, Align::Right, 0, kNameX - 12);
+                cv.text(F::kDisplay600_16, kNameX, under + 20, kMeanwhile[own.combine < kCombines ? own.combine : 0], kSoft, Align::Right, 0, kNameX - 12);
             } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
                 for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
                 if (!any)

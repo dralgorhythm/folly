@@ -285,6 +285,7 @@ inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == s
 inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none
 inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_BOTH; }   // the lane's own pattern is heard, alone or beside its World
 inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
+inline int lastMeanwhile(const LaneHead& h) { return h.source <= SRC_EUCLID ? kCombines - 1 : h.source == SRC_PHRASE ? (int)COMB_BOTH : (int)COMB_WORLD; }   // the last of what it can do under a World: ON HITS and IN GAPS ask steps
 inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
 inline void intoWorld(LaneHead& h, int slot, int channel, uint8_t combine = COMB_WORLD) { h.over = 1; h.world = (uint8_t)slot; h.channel = (uint8_t)channel; h.combine = combine; }
 // The lane's own pattern comes from `source` from now on, whether a World plays over it or not. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
@@ -507,7 +508,7 @@ void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase 
 // Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
 void laneToSteps(Ground& g, int lane);
 // Lane `lane` as a Euclid rhythm of `k` hits. The written steps stay as they are and don't sound; a hit plays the way the step it falls on is set.
-// From written steps it starts where the first of them is. The caller holds the audio.
+// From written steps it starts where the first of them is, whatever rhythm the lane had (its SOURCE turned to EUCLID brings that one back). The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
 int hitsSometimes(const Ground& g, int lane);   // how many of its hits fall on steps that don't play every time (PROB, PLAYS, ENERGY)
 void dealHits(Ground& g, int lane);   // a rhythm that has no hits yet: as many as the lane has written, from the first of them (none written: four)

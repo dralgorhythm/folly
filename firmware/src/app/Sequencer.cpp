@@ -673,7 +673,8 @@ DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
         tp_.seatsSet = 0;
     }
     if (in < cap::kStepsPerBar - worlds_.settles()) return;   // (once a line, and never again for it when a QUANTIZE turned down moves the place: hits for it are out)
-    turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
+    if (tp_.seatsHeld) { coming_ = seats_; turns_ = 0; }   // (a hand is still picking lanes: they all turn on the line after it lets go)
+    else turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
     turnAt_ = core::tickOf(g + (uint32_t)(cap::kStepsPerBar - in), 0);
     tp_.seatsSet = (uint16_t)(kSeatsSet | turns_);
 }
@@ -2022,7 +2023,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)
         if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }
         const int i = lh.len ? ps % lh.len : 0;
-        const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);
+        const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);   // (at the song's clock, on a lane with a SPEED of its own too: the World's hits are at that clock)
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
         if (thin_.rests(li, lh.rests, h.vel, (uint32_t)ps, !home)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Thinned); continue; }

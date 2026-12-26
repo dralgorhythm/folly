@@ -796,7 +796,7 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (h.over && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
     if (own && h.source == SRC_FOLLOW) return true;
     if (own && h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
-    for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
+    for (int j = 0; j < h.len; ++j) if (stepPlays(g, lane, j, false)) return true;   // (a rhythm at 0 HITS plays none, whatever waits under it)
     return false;
 }
 
@@ -849,7 +849,7 @@ void refreshIdle(Project& pj, uint32_t busy) {
         for (int t = 0; t < cap::kGrounds && !plays && pj.sounds[i].engine != core::kNoUnit; ++t) {
             const LaneHead& h = pj.grounds[t].lanes[i];
             if (ownSounds(h) && h.source == SRC_EUCLID && h.euK) plays = true;
-            for (int j = 0; j < h.len && !plays; ++j) plays = stepOn(stepAt(pj.grounds[t], i, j));
+            for (int j = 0; j < h.len && !plays; ++j) plays = stepPlays(pj.grounds[t], i, j, false);
         }
         if (!plays) idle |= 1u << i;
     }

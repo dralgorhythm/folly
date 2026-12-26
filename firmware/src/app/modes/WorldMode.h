@@ -65,6 +65,7 @@ class WorldMode final : public ModeController {
     Picker<WorldSetup, kMostWorlds> pick_;
     WorldSetup was_{};              // what stood in the place this visit has made
     LaneHead had_{};                // the lane as it came
+    WorldSetup hadWorlds_[cap::kWorldSlots]{};   // and the Worlds
     uint32_t turnedAt_ = 0;
     uint8_t own_[cap::kWorldKnobs] = {};
     int16_t choice_ = Lane;
