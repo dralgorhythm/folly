@@ -9,6 +9,11 @@ another folder has those (`DRUM M~909`). Past the last place the folders share o
 SAMPLES ON THE CARD LEFT OUT (the list or the 160 KB of paths is full, or the path is too long), SAMPLE FOLDERS NOT READ (one would not open, or its path is too
 long), SAMPLE FOLDERS SHARING MORE.
 
+A card put back is read again once nothing plays (`Card::indexNew`): what `Sample` has that the list has not goes to the list's end, so no sample's number moves.
+What is gone from the card stays in the list until the next start and does not load. A new pack in `FOLLY` needs a start too.
+
+A name over 23 letters shows its first eight, `~` and its last eight (`SampleLib::nameOf`): takes 1 and 2 of one recording read apart. The song keeps the whole path.
+
 To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py`
 (its docstring is the how-to).
 

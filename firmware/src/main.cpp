@@ -205,14 +205,22 @@ static float blockLoad() { return (float)audioEngine.stats.last / (float)audioEn
 static uint32_t tickMs() { return HAL_GetTick(); }
 
 // The card is back after a pull or a fault (board/Card.h poll): what failed to read meanwhile was the card's trouble, not the file's, so it is tried again.
+static bool gNewSamples = false;   // the player's samples are to be read again (newSamples)
 static void cardStartedAgain() {
-    gCardOk = true;
+    gCardOk = gNewSamples = true;
     if (!app::presetLibraryOpen()) app::presetsOpen(board::card.presets());
     for (int i = firstCardSample; i < samples->count; ++i) samples->items[i].bad = 0;
     if (cardBanks) cardBanks->retry();
     gHot.cardBack();
     ui->refreshCard();   // (it may be another card: PROJECTS shows what this one holds)
     ui->cardNews(app::Toast::None);
+}
+
+// ... and what it has that the list has not goes into it, once nothing plays or is being read or taken: that takes a start's time, on a full card some 0.1 s
+static void newSamples() {
+    if (!gNewSamples || transport.playing || rendering || recording() || board::card.reading()) return;
+    gNewSamples = false;
+    if (const int n = board::card.indexNew(*samples)) ui->say(app::Toast::SamplesAdded, n);
 }
 
 void device::workKept() {
@@ -532,6 +540,7 @@ int main() {
             if (n == app::Toast::WorkSetAside) ui->refreshCard();   // (a slot has a song it did not have)
             ui->cardNews(n);
         }
+        newSamples();
         if (app::presetLibraryOpen() && !board::card.mounted()) app::presetsForget();   // pulled: nothing to offer any more
         {   // a keyboard that sets the chord (app/ChordKeys.h): HARMONY held, its notes are chords on every channel
             app::NoteSet down;

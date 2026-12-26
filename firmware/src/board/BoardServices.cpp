@@ -306,6 +306,7 @@ class BoardServices : public app::Services {
         return false;
     }
     void exportCancel() override { exporter->cancel(); }
+    const char* exportWhere() override { return board::card.exportedTo(exporter && exporter->kind() == app::EXPORT_STEMS); }
     app::Toast exportWhy() override {
         if (exporter && exporter->why() != app::Toast::None) return exporter->why();
         if (const app::Toast w = board::card.exportProblem(); w != app::Toast::None) return w;

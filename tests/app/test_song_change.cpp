@@ -1671,7 +1671,7 @@ static void testWrittenTape(bool playing) {
         const auto had = r.sv.card[7];
         bring(r, playing, 3);
         const std::string words = saidIn(r, 6000);
-        ok(has(words, "NO EMPTY SLOT") && has(words, "NOT KEPT") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
+        ok(has(words, "NO EMPTY SLOT: RIGHT S BRINGS BACK") && r.sv.card[7] == had, "a full shelf keeps nothing and says so: " + words + how);
         turnBack(r, playing, false);
         ok(r.ui->loadedSlot() == kNewRow && r.ui->edited(), "UNDO still has it" + how);
     }

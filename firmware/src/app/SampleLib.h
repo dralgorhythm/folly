@@ -49,6 +49,8 @@ struct SampleLib {
     // A sample's lasting name, for a project file: its path on the card ("Kick/Altair_1.wav"), or "@" + the name of a built-in one.
     void keyOf(int i, char* out, int size) const;
     int find(const char* key) const;     // the sample with that key now, or -1. Capitals do not count, as on the card: Rec/ is found for REC/
+    int whole(const char* path) const;   // ... of the card's own, letter for letter: quick when it is not there
+    static void nameOf(const char* file, char (&out)[kSampleNameLen]);   // a file's name without .wav; a long one with its middle cut, so takes 1 and 2 read apart
     // The categories (the card's folders), in list order: a category's samples need not sit together (built-in ones, takes). Main loop only.
     int catSize(int c) const;            // how many samples category c has (0, ALL: every one)
     int catPlace(int i) const;           // sample i's place among its category's, from 0

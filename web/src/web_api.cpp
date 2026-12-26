@@ -161,7 +161,7 @@ struct WebSamples {
                 ok = to.count == was || strcmp(to.items[to.count - 1].path, paths.back().c_str()) < 0;
                 SampleItem& it = to.items[to.count++];
                 it = SampleItem{};
-                snprintf(it.name, sizeof(it.name), "%.*s", (int)file.size() - 4, file.c_str());
+                SampleLib::nameOf(file.c_str(), it.name);
                 it.cat = (uint8_t)cat;
                 it.path = paths.back().c_str();
                 it.length = frames;
