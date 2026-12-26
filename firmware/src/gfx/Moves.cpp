@@ -19,7 +19,7 @@ float tiltOf(uint32_t ms, const TurnWay& t) {
     return (float)t.way * expf(-kDies * s) * (kCos * cosf(kTurns * s) + kSin * sinf(kTurns * s)) + (t.from - (float)t.way * kCos) * expf(-kEase * s);
 }
 
-void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding) {
+void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint8_t vel) {
     const uint32_t gone = now - seen_ < 250 ? now - seen_ : 0;
     seen_ = now;
     if (sounding) soundedAt_ = now;
@@ -27,9 +27,11 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding) {
         lane_ = (int8_t)lane;
         for (uint32_t& h : hits_) h = 0;
         quick_.at = slow_.at = 0;
+        vel_ = kFullVel;
     } else if (hitAt != hits_[0]) {
         for (int i = Moves::kPast - 1; i > 0; --i) hits_[i] = hits_[i - 1];
         hits_[0] = hitAt;
+        vel_ = vel;
         way_ = (int8_t)-way_;
         const bool fresh = now - hitAt < kFreshMs;   // (a lane just picked may have been struck long ago)
         if (fresh && (!quick_.at || now - quick_.at >= Moves::kQuickMs)) quick_ = {now, quick_.n + 1};
@@ -56,6 +58,7 @@ Moves MoveClock::at(uint32_t now) const {
     m.running = pace_ > 0;
     m.heard = (float)heard_ / (float)kHeard;
     m.stroke = stroke_;
+    m.force = (float)vel_ / (float)kFullVel;
     for (int i = 0; i < Moves::kPast; ++i) if (hits_[i]) m.past[i] = now - hits_[i];
     if (quick_.at) m.quick = {now - quick_.at, quick_.n};
     if (slow_.at) m.slow = {now - slow_.at, slow_.n};

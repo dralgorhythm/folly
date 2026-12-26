@@ -61,7 +61,8 @@ static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100),
     LIN("LOW", Db, -kToneDb, kToneDb, 0), LIN("MID", Db, -kToneDb, kToneDb, 0), LIN("HIGH", Db, -kToneDb, kToneDb, 0),
-    LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0)};
+    LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0),
+    EXP("LOW FREQ", Hz, 60, 790, 220), EXP("HIGH FREQ", Hz, 1200, 8000, 3200)};   // (as a lane's: engines/Colour.cpp)
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 
@@ -91,6 +92,7 @@ float toneDb(int stored) {
     const float db = (float)fxReal(kPunch[kPunchLow], stored);
     return fabsf(db) < 0.15f ? 0.0f : db;   // (63 and 64 are 0.09 dB off; a step is 0.19)
 }
+float toneHz(int i, int stored) { return stored == fxDefault(FX_PUNCH, i) ? kPunch[i].defReal : (float)fxReal(kPunch[i], stored); }
 int punchAmount(int stored) {   // the two stored centre stops (63, 64: -8 and +8) are exactly off, so an idle PUNCH costs nothing (fx::FxPunch::running)
     constexpr int kCentre = 10;   // count-ok: under one stored step (15.7) either side of 0
     const int v = (int)floor(fxReal(kPunch[kPunchAmount], stored) * 10.0 + 0.5);

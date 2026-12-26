@@ -108,6 +108,10 @@ static void everyRow() {
         bindApply(e, x, +1);
         const int after = readVal(e, x);
         ok(after >= lo && after <= hi, tag + ": a turn stays inside the limits");
+        if (e.flags & BF_RATIO) {   // (a frequency: a detent is a share of where it stands)
+            ok(after > mid && after < mid + mid / 16, tag + ": one detent up is a small step by ratio");
+            continue;
+        }
         const int step = (e.flags & BF_WRAP) ? lo + mod(mid + e.mul - lo, hi - lo + 1)
                                              : clampi(mid + e.mul, lo, hi);
         ok(after == step, tag + ": one detent up moves by mul");

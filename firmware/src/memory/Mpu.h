@@ -13,7 +13,7 @@
 // Map, highest region number wins where regions overlap:
 //   region 0  0x60000000-0xDFFFFFFF          NO ACCESS, execute-never            <- background against speculation (ES0491 2.1.1)
 //   region 1  dmaBuffers (1 KB, AXI SRAM)   Normal, NON-cacheable, shareable   <- I2S DMA
-//   region 2  0x38000000 (16 KB, SRAM4)     Normal, NON-cacheable, shareable   <- BDMA / I2C scratch
+//   region 2  0x38000000 (16 KB, SRAM4)     Normal, NON-cacheable, shareable   <- code (region 8 once unpacked); its first 2 KB uncached
 //   region 3  0xC0000000 (256 MB)           NO ACCESS                          <- guard, see below
 //   region 4  0xC0000000 (16 MB, SDRAM)     Normal; cacheable, write-back write-allocate
 //   region 5  0x00000000 (256 B, ITCM)      NO ACCESS                          <- null-pointer trap; .itcm starts at 0x100

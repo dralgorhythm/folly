@@ -321,6 +321,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void renderLanes(int from, int to);
     uint32_t enginesGoing() const;
     void ringsOn(int p);
+    void setStrip(int p, const int16_t* colour);   // a lane's own tone, its corners and COMP, of its COLOUR as it plays
     void keepLast(int frames);
     void renderSamplers(int frames);
     void trimNotes(int part, int most);

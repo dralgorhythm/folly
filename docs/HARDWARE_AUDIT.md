@@ -73,7 +73,7 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 - **SGTL5000** ([datasheet](https://pjrc.com/teensy/SGTL5000.pdf)): asks for MCLK before any I2C, and about 400 ms for the reference to rise before the outputs open. We write its registers before MCLK
   runs, as the stock firmware does: on every card the registers read back as written (`codec_readback=0`). `DBOY_CODEC_SETTLE` waits for the reference (#73). LINEOUT
   has no zero-cross detector: ramp it. Its own DSP stays off, since the browser has none.
-- **Interrupts** (PRIORITYGROUP_2, from stock): the audio shares level 0 with SDMMC2, I2C4, BDMA, FMC and TIM14, and none of them can interrupt another. Audio alone on its level measured no difference
+- **Interrupts** (PRIORITYGROUP_2, from stock): the audio shares level 0 with SDMMC2 alone, and neither can interrupt the other. Audio alone on its level measured no difference
   (K0, card being read: `load_max` 85.5% against 85.4%), so it stays so. That interrupt only hands over a finished block (`DBOY_AUDIO_AHEAD`, on since K11); the render has a line of its own at
   level 2, with MIDI, keys and knobs between them at 1 (`audio/AudioEngine.cpp`).
 

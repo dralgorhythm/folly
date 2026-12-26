@@ -23,21 +23,22 @@ float tall(float db, float most = 60.0f) { return most * within((db + 66.0f) / 4
 float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }   // of the way, going `part` of it in a thirtieth of a second
 
 // lift(), as the page draws it: LOW and HIGH move their side, and what lies in the middle hardly
-float shows(const float db[kTones], float hz) {
-    const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / (1.0f + a * a), high = b * b / (1.0f + b * b), mid = a * a * low / (1.0f + b * b);
+float shows(const float db[kTones], float hz, const Corners& at) {
+    const float a = hz / at.low, b = hz / at.high, low = 1.0f / (1.0f + a * a), high = b * b / (1.0f + b * b), mid = a * a * low / (1.0f + b * b);
     return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
 }
 bool tones(const float db[kTones]) { return fabsf(db[0]) + fabsf(db[1]) + fabsf(db[2]) > 0.01f; }   // count-ok: the three parts
 
 // The columns whose edge is lit while part `turned` is
-void lights(Stage::Paper& p, int turned, float wide) {
-    const int low = columnOf(kLowHz, wide), high = columnOf(kHighHz, wide), side = nearest((float)kAcross * 0.5f * fmaxf(1.0f - wide, 0.0f));
+void lights(Stage::Paper& p, int turned, float wide, const Corners& at) {
+    const int low = columnOf(at.low, wide), high = columnOf(at.high, wide), side = nearest((float)kAcross * 0.5f * fmaxf(1.0f - wide, 0.0f));
     if (turned >= 0) p.lit0 = turned == 0 ? side : turned == 1 ? low : high, p.lit1 = turned == 0 ? low : turned == 1 ? high : kAcross - side;
 }
 
 // What is kept from picture to picture, beside what was heard
 struct {
     float tone[kTones] = {};   // the tone the sound that stands there was taken with
+    Corners meet;              // ... and its corners
     float room = 0.0f;         // how much still rings
     float comp = 0.0f;         // the bar on its way
 } gKept;
@@ -170,6 +171,8 @@ struct Lane {
             gKept.tone[i] += (p.tone[i] - gKept.tone[i]) * follows;
             more[i] = (1.0f + kMore) * p.tone[i];
         }
+        gKept.meet.low += (p.meet.low - gKept.meet.low) * follows;
+        gKept.meet.high += (p.meet.high - gKept.meet.high) * follows;
         leans = tones(more) || tones(gKept.tone);
         for (const Back& b : p.back) {
             if (b.kind == Back::Echo) echo = fmaxf(echo, b.amount);
@@ -177,7 +180,7 @@ struct Lane {
             if (b.kind == Back::Room && b.amount > room) room = b.amount, rings = &b;
         }
     }
-    float lean(int i) const { return (leans ? shows(more, spectrum::pitchAt(2.0f * (float)i)) - lift(gKept.tone, spectrum::pitchAt(2.0f * (float)i)) : 0.0f) + (add ? add[i] : 0.0f); }
+    float lean(int i) const { return (leans ? shows(more, spectrum::pitchAt(2.0f * (float)i), p.meet) - lift(gKept.tone, spectrum::pitchAt(2.0f * (float)i), gKept.meet) : 0.0f) + (add ? add[i] : 0.0f); }
 
     void ridge(Stage& stage) {
         float extra = lean(0), next = extra;
@@ -211,7 +214,7 @@ struct Lane {
         Stage::Paper paper{body, mix(0xffe88c, mix(kCream, cool, 217), part(hot))};
         paper.rim = mixed ? 2 : 1;   // the sound itself: an unbroken line, but none on the flat land under it
         paper.flat = mixed ? nearest(floor) + 2 : paper.flat;
-        lights(paper, p.turned, stand.wide);
+        lights(paper, p.turned, stand.wide, p.meet);
         stage.front(front, paper, hot, 200);
     }
     // ---- behind it, from the front to the back
@@ -310,8 +313,8 @@ float filtered(float hz, float to) {
 
 }  // namespace
 
-float lift(const float db[kTones], float hz) {
-    const float a = hz / kLowHz, b = hz / kHighHz, low = 1.0f / sqrtf(1.0f + a * a), high = b / sqrtf(1.0f + b * b), mid = a * low / sqrtf(1.0f + b * b);
+float lift(const float db[kTones], float hz, const Corners& at) {
+    const float a = hz / at.low, b = hz / at.high, low = 1.0f / sqrtf(1.0f + a * a), high = b / sqrtf(1.0f + b * b), mid = a * low / sqrtf(1.0f + b * b);
     return (db[0] * low + db[1] * mid + db[2] * high) / (low + mid + high);   // count-ok: the three parts
 }
 
@@ -355,7 +358,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
     float tone[kTones];
     for (int i = 0; i < kTones; ++i) tone[i] = (1.0f + kMore) * g.tone[i];
     float all[kSpan], add[kSpan];
-    for (int i = 0; i < kSpan; ++i) { const float hz = spectrum::pitchAt(2.0f * (float)i); all[i] = shows(tone, hz) + filtered(hz, g.filter); }
+    for (int i = 0; i < kSpan; ++i) { const float hz = spectrum::pitchAt(2.0f * (float)i); all[i] = shows(tone, hz, w.meet) + filtered(hz, g.filter); }
     s.stand.wide = g.width <= 1.0f ? 0.45f + 0.43f * g.width : 0.88f + 0.18f * (g.width - 1.0f);
     const auto stand = [&](int l) { return Stand{s.stand.wide, 0.008f * (float)g.lane[l].pan * fminf(g.width, 1.0f)}; };
     const auto adds = [&](int l) { for (int i = 0; i < kSpan; ++i) add[i] = all[i] + (float)g.lane[l].gain * (1.0f / 64.0f); };
@@ -423,7 +426,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         Stage::Paper paper{kFarther, 0};
         paper.rim = w.turned >= 0;
         paper.calm = true;
-        lights(paper, w.turned, s.stand.wide);
+        lights(paper, w.turned, s.stand.wide, w.meet);
         stage.ridge(s.h, paper);
     }
     const float plain = unit(4.0f * fabsf(g.repeat));   // REPEAT's many small hills go without their light edge: it takes too long to draw
@@ -436,7 +439,7 @@ void playAll(Canvas& cv, const Heard& heard, const Ensemble& ten, const Whole& w
         const uint32_t c = mix(kHaze, mix(kDusk, w.lanes[l].c, 61), nearest(9.0f * fminf(rows, 7.0f)));   // the further back, the more evening is in it
         Stage::Paper paper{c, mix(c, mix(0xffd8a0, c, 170), part(plain))};
         paper.rim = (plain < 1.0f && rows < 5.5f) || w.turned >= 0;   // (the furthest lie in the haze: no light on them)
-        lights(paper, w.turned, s.stand.wide);
+        lights(paper, w.turned, s.stand.wide, w.meet);
         stage.ridge(s.h, paper);
         rows += soft(high[l] / 9.0f);
     }

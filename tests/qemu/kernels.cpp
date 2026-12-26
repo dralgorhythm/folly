@@ -664,6 +664,7 @@ fx::lane::LaneStrip::Law stripLaw;
 void stripSetup() {
     static const int16_t v[] = {40, -30, 20, 600};
     stripLaw.prepare(kRate);
+    strip.corners(stripLaw, 220, 3200);
     strip.set(v);
     strip.wake();
 }
