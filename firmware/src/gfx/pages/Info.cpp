@@ -118,13 +118,13 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
 // with the one before, and past the last boat is the NEXT berth. Playing, a firefly goes along the deck and the boat that sounds is lit warm: the only warm
 // light here is a chord that sounds. Over eight bars the view goes with you. Under it, the shelf: what each lane key writes.
 constexpr uint32_t kSounding = 0xf2d488, kWarm = 0xffe9a8, kNightSky = 0x10112c, kNightSea = 0x0a0b20, kNightInk = 0x0b0d28, kThread = 0x7fd0c8;
-constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x7a4f2c, kRim = 0xc8964e, kPaleWood = 0xdcb87e, kPaleRim = 0xf6e2b4, kPaper = 0x8c86b8, kHome = 0xdcd8f0, kMast = 0x3a3050;
+constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x93622a, kRim = 0xe2b25e, kPaleWood = 0xe6c07c, kPaleRim = 0xfae8b8, kPaper = 0x8c86b8, kHome = 0xdcd8f0, kMast = 0x3a3050;
 // The jetty's figures: windows of its sheet (tools/art/jetty.py), in art pixels. With no sheet on the card each is drawn plain, so the page still reads.
 constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9}, kFlag{150, 4, 8, 7}, kWake{170, 4, 40, 2};
 struct Boat { Figure bow, stern; int from, rail, inside; };   // a drawn size, for a boat this many art pixels long or longer; the row its near rail is on, and how many rows of its inside show over it
-constexpr Boat kBoats[] = {{{104, 44, 14, 16}, {142, 44, 5, 16}, 34, 3, 2}, {{122, 44, 9, 16}, {150, 44, 3, 16}, 20, 3, 2},
-                           {{104, 64, 8, 16}, {126, 64, 3, 16}, 12, 9, 1}, {{116, 64, 6, 16}, {132, 64, 2, 16}, 0, 9, 1}};   // (the last two: a dinghy, which sits low; its name is written over it, where a sail would be)
-constexpr int kA = art::kPx, kDeck = 318, kHullY = 351, kKeelRow = 12, kHullH = (kKeelRow + 1) * kA, kLean = 2;   // (a boat amidships: far rail, its inside, near rail, its side down to the keel's row)
+constexpr Boat kBoats[] = {{{104, 44, 14, 17}, {142, 44, 5, 17}, 34, 3, 2}, {{122, 44, 9, 17}, {150, 44, 3, 17}, 20, 3, 2},
+                           {{104, 64, 8, 17}, {126, 64, 3, 17}, 12, 10, 1}, {{116, 64, 6, 17}, {132, 64, 2, 17}, 0, 10, 1}};   // (the last two: a dinghy, which sits low; its name is written over it, where a sail would be)
+constexpr int kA = art::kPx, kDeck = 318, kHullY = 348, kKeelRow = 13, kHullH = (kKeelRow + 1) * kA, kLean = 2;   // (a boat amidships: far rail, its inside, near rail, its side down to the keel's row)
 
 static void drawYou(Canvas& cv, const Backdrop* cast, int cx, int feet) {   // (docs/PEOPLE.md: a drop, mustard under a teal scarf, turned away; the night takes its colour down)
     if (cast) { cv.figure(art::snap(cx) - kYouFig.w * kA / 2, feet - 28 * kA, kYouFig.w, kYouFig.h, *cast, kYouFig.x, kYouFig.y, 0, 0); return; }
@@ -167,22 +167,30 @@ static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t 
     if (mid >= 0) cv.figure(xa, top, b.stern.w, b.stern.h, *cast, b.stern.x, b.stern.y, body, rim);
     cv.figure(x1, top, b.bow.w, b.bow.h, *cast, b.bow.x, b.bow.y, body, rim);
     if (mid <= 0) return;
-    const int far = kHullY + (b.rail - b.inside - 1) * kA;
-    cv.fill(x0, far, mid, kA, body);
-    cv.fill(x0, far + kA, mid, b.inside * kA, shade);
-    cv.fill(x0, far + (b.inside + 1) * kA, mid, kA, rim);
+    // Between its ends its rail dips by a step: the stern stands above the middle, the low part is behind the middle, and it climbs again
+    // five eighths along, toward the bow's sweep. Its inside follows; its planks and its keel stay level.
+    const int dip = b.inside > 1 && mid >= 10 * kA;
+    const int xs[] = {x0, dip ? art::snap(x0 + mid / 8) : x1, dip ? art::snap(x0 + mid * 5 / 8) : x1, x1};
+    for (int k = 0; k < 3; ++k) {   // count-ok: by the stern, the low part, toward the bow
+        const int sa = xs[k], sw = xs[k + 1] - sa, far = kHullY + (b.rail - b.inside - 1 + (k == 1)) * kA;
+        if (sw <= 0) continue;
+        cv.fill(sa, far, sw, kA, body);
+        cv.fill(sa, far + kA, sw, b.inside * kA, shade);
+        cv.fill(sa, far + (b.inside + 1) * kA, sw, kA, rim);
+    }
     for (int r = b.rail + 1; r < kKeelRow; r += 3) {   // its side, a plank at a time (so no part of it is a box its name must fit in), and the seam under each
         const int y = kHullY + r * kA, rows = kKeelRow - r < 2 ? kKeelRow - r : 2;
-        cv.fill(x0, y, mid, rows * kA, body);
+        if (r > b.rail + 1 || !dip) cv.fill(x0, y, mid, rows * kA, body);
+        else { cv.fill(x0, y, xs[1] - x0, rows * kA, body); cv.fill(xs[1], y + kA, xs[2] - xs[1], kA, body); cv.fill(xs[2], y, x1 - xs[2], rows * kA, body); }
         if (r + 2 >= kKeelRow) break;
         cv.fill(x0, y + 2 * kA, mid, kA, body);
-        if (b.inside < 2 || r + 3 >= kKeelRow) continue;   // (a dinghy's side is too small for seams)
+        if (b.inside < 2) continue;   // (a dinghy's side is too small for seams)
         if (clearA > x0) cv.fill(x0, y + 2 * kA, clearA - x0, kA, shade);
         if (clearB < x1) cv.fill(clearB, y + 2 * kA, x1 - clearB, kA, shade);
     }
     cv.fill(x0, kHullY + kKeelRow * kA, mid, kA, shade);
     const int thwarts = mid >= 30 * kA ? 2 : mid >= 3 * kA ? 1 : 0;   // a bench across it, or two
-    for (int k = 0; k < thwarts; ++k) cv.fill(art::snap(x0 + mid * (k + 1) / (thwarts + 1)) - kA, far + kA, (b.inside + 1) * kA, b.inside * kA, mix(body, rim, 128));
+    for (int k = 0; k < thwarts; ++k) cv.fill(art::snap(x0 + mid * (2 * k + 2) / (thwarts * 2 + 3)) - kA, kHullY + (b.rail - b.inside + (art::snap(x0 + mid * (2 * k + 2) / (thwarts * 2 + 3)) >= xs[1] && art::snap(x0 + mid * (2 * k + 2) / (thwarts * 2 + 3)) + 2 * kA <= xs[2])) * kA, (b.inside + 1) * kA, b.inside * kA, mix(body, rim, 128));
 }
 
 static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -315,7 +323,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const bool last = cur == len && i == len - 1;   // (from the NEXT berth the knobs turn the last boat: its rim says so)
         const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
         // its rope, from its own pile to its stern: the pile is where its line is, so a boat that comes early strains at it, the rope pale
-        { const int px = art::snap(xOf(c.at)) + kA, from = px < xa ? px : xa, to = px < xa ? xa : px; cv.fill(from, kHullY + (boatOf(xb - xa).inside < 2 ? 10 : 4) * kA, to - from > kA ? to - from : kA, kA, c.push ? 0xb8b2cc : kWoodLit); }
+        { const int px = art::snap(xOf(c.at)) + kA, from = px < xa ? px : xa, to = px < xa ? xa : px; cv.fill(from, kHullY + (boatOf(xb - xa).inside < 2 ? 11 : 5) * kA, to - from > kA ? to - from : kA, kA, c.push ? 0xb8b2cc : kWoodLit); }
         Str<12> roman;
         Str<16> name;
         if (other) {
@@ -328,7 +336,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         static const char* const kBare[] = {"I", "II", "III", "IV", "V", "VI", "VII"};   // (a boat too short for its name: the numeral, then the lane key's number)
         const char* const bare = kBare[(other ? tp.chordDegree : c.degree) % kDegrees];
         const Boat& boat = boatOf(xb - xa);
-        const int room = xb - xa - (boat.inside > 1 ? boat.bow.w / 2 - kLean : -kLean) * kA, mid = xa + room / 2 + (boat.inside < 2 ? 2 * kA : 0), low = boat.inside < 2, textY = low ? kHullY + 4 : kHullY + (boat.rail + 1) * kA + 3, numX = xa + (boat.stern.w + 1) * kA;   // (its name sits on its side, clear of the bow's sweep)
+        const int room = xb - xa - (boat.inside > 1 ? boat.bow.w / 2 - kLean : -kLean) * kA, mid = xa + room / 2 + (boat.inside < 2 ? 2 * kA : 0), low = boat.inside < 2, textY = low ? kHullY + 3 : kHullY + (boat.rail + 2) * kA + 3, numX = xa + (boat.stern.w + 1) * kA;   // (its name sits on its side, clear of the bow's sweep)
         const auto fits = [&](const char* s, int more) { return Canvas::measure(F::kDisplay600_16, s) + more <= room; };
         Text ordinal;
         ordinal.num(i + 1);
@@ -370,8 +378,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     if (berth) {
         const int x = art::snap(xOf(total) + 3), w = kBar * kStepW - kGap - 3;
         const bool mine = cur == len;
-        cv.stroke(x, kHullY, w, kHullH, 2, mine ? kCardStock : kDim, true, mine ? 255 : 150, 6);
-        if (x + w <= kWidth) cv.text(F::kDisplay600_16, x + w / 2, kHullY + 12, "NEXT", mine ? kCardStock : kDim, Align::Center);
+        cv.stroke(x, kHullY + kA, w, kHullH - kA, 2, mine ? kCardStock : kDim, true, mine ? 255 : 150, 6);
+        if (x + w <= kWidth) cv.text(F::kDisplay600_16, x + w / 2, kHullY + 15, "NEXT", mine ? kCardStock : kDim, Align::Center);
     }
     // the firefly: where the music is along the deck; a World says when, so it waits over the boat that sounds
     if (pos >= 0) {

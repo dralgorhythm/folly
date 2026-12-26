@@ -32,7 +32,7 @@ def paint():
     for _ in range(40): x, y = int(r.integers(0, W - 10)), int(r.integers(112, 134)); p.rect(x, y, x + 4 + y % 5, y + 1, 3 if y % 3 else 4)   # and more of them, nearer, where the boats lie
     return p
 # ---- the figures. Windows (art pixels), as Info.cpp has them: you, from behind, 30x34 at (4, 4); a lantern 9x12 at (104, 4), a slim one 7x12 at
-# (116, 4); the bass lamp 9x9 at (126, 4); the flag 8x7 at (150, 4); a boat's broken reflection 40x2 at (170, 4); a boat's bows, 16 high at (104, 44) 14 wide and (122, 44) 9, and its sterns at (142, 44) 5 wide and (150, 44) 3; a dinghy's bows at (104, 64) 8 wide and (116, 64) 6, its sterns at (126, 64) 3 wide and (132, 64) 2. LANE is the paper or the hull, LIT its lit edge.
+# (116, 4); the bass lamp 9x9 at (126, 4); the flag 8x7 at (150, 4); a boat's broken reflection 40x2 at (170, 4); a boat's bows, 17 high at (104, 44) 14 wide and (122, 44) 9, and its sterns at (142, 44) 5 wide and (150, 44) 3; a dinghy's bows at (104, 64) 8 wide and (116, 64) 6, its sterns at (126, 64) 3 wide and (132, 64) 2. LANE is the paper or the hull, LIT its lit edge.
 INK, HOOK, FLAG, WET = 0x0b0d28, 0x4a3c62, 0xb8b2cc, 0x262456
 def you(step):
     seen = people.view(people.you(step=step, right=(-13.5, 18, 2), left=(13.5, 18, 2)), 30, 34, (15, 32), .42, math.pi + .6)
@@ -52,15 +52,15 @@ def cast():
         s.rect(x + 1, y + 5, x + 2, y + 11, LIT); s.rect(x + w - 2, y + 5, x + w - 1, y + 11, SHADE); s.rect(x + 1, y + 10, x + w - 1, y + 11, SHADE)
     d = (s.xx - 130) ** 2 + (s.yy - 8) ** 2; s.m(d < 20, K); s.m(d < 11, LANE); s.rect(128, 6, 130, 7, LIT)   # the bass: round
     # a boat: a wooden skiff seen from the side and a little from above, so its far rail and its inside show over the near rail. It points right.
-    # Rows count from three above the far rail amidships (16 in all): the far rail on row 3, the inside under it, the near rail on row 6, its side
-    # of three planks down to the keel on row 15. The bow sweeps up to a point that leans out past its foot; the stern is lower and cut off flat.
-    # A dinghy sits lower: its near rail on row `rail` (12 where the skiff's is 6), one row of its inside showing, and no seams on so small a side:
+    # Rows count from three above the far rail at its ends (17 in all): the far rail on row 3, the inside under it, the near rail on row 6, its side
+    # of three planks down to the keel on row 16. (Between its ends the page draws it, and lets its rail dip: lowest a little behind the middle.) The bow sweeps up to a point that leans out past its foot; the stern is lower and cut off flat.
+    # A dinghy sits lower: its near rail on row `rail` (13 where the skiff's is 6), one row of its inside showing, and no seams on so small a side:
     # its chord's name is written over it, where a sail would be.
     def bow(x, y, w, rise, rail=6, ins=2):
         low = rail != 6; k0 = 0 if low else int(w * .3)   # (a dinghy is all curve: its rail sweeps from the start, its foot too)
         for i in range(w):
             t = i / (w - 1); rim = rail - round(rise * t ** (1.5 if low else 2.2))
-            foot = 15 if i <= k0 else 15 - round((14 + rise - rail) * ((i - k0) / (w - 1 - k0)) ** (1.7 if low else 2.1))
+            foot = 16 if i <= k0 else 16 - round((15 + rise - rail) * ((i - k0) / (w - 1 - k0)) ** (1.7 if low else 2.1))
             foot = max(foot, rim + 1)
             s.rect(x + i, y + rim, x + i + 1, y + foot + 1, LANE)
             if foot - rim >= 8 and i < w * .6:
@@ -74,15 +74,15 @@ def cast():
         for i in range(w):
             low = rail != 6   # (a dinghy's stern turns up too, and its foot is round)
             rim = (rail - 2 + min(i, 2) if w >= 3 else rail - 1 + i) if low else rail - 1 if i < max(1, w // 2) else rail
-            foot = ((13, 14, 15)[i] if w >= 3 else (13, 15)[i]) if low else 15 if i >= 2 else (12, 14)[i] if w >= 3 else (13, 15)[i]
+            foot = ((14, 15, 16)[i] if w >= 3 else (14, 16)[i]) if low else 16 if i >= 2 else (13, 15)[i] if w >= 3 else (14, 16)[i]
             s.rect(x + i, y + rim, x + i + 1, y + foot + 1, LANE)
             if i:
                 if rail == 6: s.a[y + 9, x + i] = SHADE; s.a[y + 12, x + i] = SHADE
                 s.rect(x + i, y + min(rim - 1, rail - ins - 1), x + i + 1, y + rim, SHADE); s.a[y + min(rim - 1, rail - ins - 1), x + i] = LANE
             s.a[y + rim, x + i] = LIT; s.a[y + foot, x + i] = SHADE
-        if rail == 6: s.a[y + rail - 1:y + (12 if w >= 3 else 13), x] = LIT   # the transom's edge
+        if rail == 6: s.a[y + rail - 1:y + (13 if w >= 3 else 14), x] = LIT   # the transom's edge
     bow(104, 44, 14, 6); bow(122, 44, 9, 5); stern(142, 44, 5); stern(150, 44, 3)
-    bow(104, 64, 8, 3, 12, 1); bow(116, 64, 6, 3, 12, 1); stern(126, 64, 3, 12, 1); stern(132, 64, 2, 12, 1)
+    bow(104, 64, 8, 3, 13, 1); bow(116, 64, 6, 3, 13, 1); stern(126, 64, 3, 13, 1); stern(132, 64, 2, 13, 1)
     for i in range(0, 40, 8): s.rect(170 + i, 4, 176 + i, 5, LANE); s.rect(173 + i, 5, 176 + i, 6, LANE)   # a boat in the water, broken: 40x2 at (170, 4)
     for j in range(7): s.rect(150, 4 + j, 150 + 8 - abs(j - 3) * 2, 5 + j, FL)   # the flag at the round's end
     return s
