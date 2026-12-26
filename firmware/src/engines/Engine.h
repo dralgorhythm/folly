@@ -94,7 +94,8 @@ struct ChordKnob {
     uint8_t  param = kNoParam;   // the knob; kNoParam: this engine has none. Its ParamDef's default is a single note: a sound dealt onto a lane gets that
     uint32_t whole = 0;          // bit v: at value v a voice plays three notes or more. So its values stay under 32, those only forStep gives too
     // The value that plays a step's own chord: classes has bit k for a note k semitones over the root (k under 12), now is the knob as the sound has
-    // it. Answering now leaves the sound as it is. RUN IN THE AUDIO INTERRUPT (Sequencer::chordStep): never in a section only the main loop may run.
+    // it. Answering now leaves the sound as it is. Asked only while now is a whole chord, and not on a step that locks the knob itself. RUN IN THE
+    // AUDIO INTERRUPT (Sequencer::chordStep): never in a section only the main loop may run, and named ...ForStep, as tools/stack_check.py finds it.
     int16_t (*forStep)(int now, uint32_t classes) = nullptr;
     bool isWhole(int v) const { return v >= 0 && v < 32 && (whole >> v & 1); }   // count-ok: the bits of `whole`
 };
