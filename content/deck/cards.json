@@ -281,7 +281,7 @@
                    "8": {"hits": "x...x...x...x...", "root": 72, "pitch": "chord", "gate": 100, "notes": [0, 2, 4, 2, 1, 3, 2, 0], "lean": 4}}}]}},
     {"id": 12, "key": "S12", "suit": "starter", "name": "Hall of Echoes", "pack": "weather",
      "line": "Every clap comes back a little smaller.",
-     "plain": "Aftershock answers the clap. THIN rests the break's hats. 96 BPM",
+     "plain": "Aftershock answers claps. THIN rests the break's hats. 96 BPM.",
      "brief": {"bpm": 96, "swing": "medium", "world_a": "Aftershock", "world_b": null, "loud": -23.25, "energy": "mid", "poles": "Dust + Haunt", "kit": 12, "card_kit": "BRASS PARADE", "key": "C#", "scale": "MINOR", "progression": {"chords": ["i", "VII", "VI", "V*"], "rate": 1, "wander": 15}, "bars": 2, "a": {"preset": "Corridor", "mischief": 45, "hear": 2},
                "hand": ["M05", "M10", "D10", "M17", "M03"],
                "lanes": [
