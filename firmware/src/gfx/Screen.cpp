@@ -171,11 +171,11 @@ constexpr int kMoreW = 60;
 constexpr int kRowX = 16, kPillX = kRowX + kSideW + kSideGap, kHeadW = 288, kMoreGap = kSideGap / 2;   // (the transport's words start a tile in, so PLAY and STOP change two tiles and not three; the lanes stand where their marks straddle fewest)
 static_assert(kPillX + kHeadW + cap::kLanes * 30 + 8 + kSideGap + kSideW + 2 * (kMoreGap + kMoreW) + kSideGap <= gfx::kWidth, "the row's seats fit the glass");   // count-ok: a lane mark's pitch
 // The table's three places as small cards in the slots' colours; a card with a LIFE burns down a bar at a time. One that comes or lifts has the waiting mark.
-static void drawTableCap(Canvas& cv, const UiFrameState& f, int x) {
+static bool drawTableCap(Canvas& cv, const UiFrameState& f, int x) {
     constexpr int kW = 13, kH = 24, kBand = 6, kPitch = 17;
     bool any = false;
     for (int s = 0; s < kTableSlots; ++s) any = any || f.cards[s] || f.wait.card[s];
-    if (!any) return;
+    if (!any) return false;
     capsule(cv, x, kSideY, kMoreW, kSideH, 0, 9);
     for (int s = 0; s < kTableSlots; ++s) {
         const int cx = x + (kMoreW - kTableSlots * kPitch + kPitch - kW) / 2 + s * kPitch, cy = kSideY + (kSideH - kH) / 2;
@@ -190,6 +190,7 @@ static void drawTableCap(Canvas& cv, const UiFrameState& f, int x) {
         }
         if (f.wait.card[s] || f.wait.lifts >> s & 1) waitMark(cv, f.wait, cx - 2, cy - 3, kW + 4, kH + 6, 4);
     }
+    return true;
 }
 // Energy away from GROUND, as HOME's embers: FILL, SHIFT + FILL, or a Ground that rests higher or lower
 static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
@@ -203,6 +204,63 @@ static bool drawEmberCap(Canvas& cv, const UiFrameState& f, int x) {
         cv.fill(x + 7 + k++ * 8, kSideY + kSideH - 6 - h, 6, h, kHeat[f.energy], 255, 2);
     }
     return true;
+}
+
+// NEXT, right of the lanes and there only while something waits: what was asked for and has not come in, a token each (coming on filled, going off hollow),
+// and under them how long: the beats to the bar line, the bars to the end of the Ground (or the song) it waits for. It has the row's free end, `room`
+// wide; the table's cards and the embers leave it less, and then what does not fit is counted.
+static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int room) {
+    const WaitingView& w = f.wait;
+    if (!w.shows(f.tp.nextPat)) return;
+    struct Token { Str<12> t; uint32_t c; bool off; };
+    constexpr int kMax = 3 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4;   // (the song, the Ground, the chord, then the rest)
+    static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
+    Token tk[kMax];
+    int n = 0;
+    const auto add = [&](uint32_t c, bool off) -> Str<12>& { tk[n].c = c; tk[n].off = off; return tk[n++].t; };
+    if (w.song) {
+        Str<12>& t = add(kAmber, false);
+        if (w.round) t.add("ROUND ").num(w.round);
+        else t.add("SONG");
+    }
+    if (f.tp.nextPat >= 0) add(kAmber, false).ch('G').num(f.tp.nextPat + 1);
+    if (w.chord >= 0) add(kAmber, false).add(kNumerals[w.chord]);
+    for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l)).num(l + 1);
+    for (int s = 0; s < kTableSlots; ++s) {
+        if (w.card[s]) add(slotColour((CardSlot)s), false);   // (no word: a small card)
+        if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true);
+    }
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false).ch((char)('A' + s));
+    const auto wide = [&](int i) { if (!tk[i].t.n) return 12; const int m = Canvas::measure(F::kDisplay600_16, tk[i].t.c_str()) + 8; return m < 18 ? 18 : m; };
+    int all = 0;
+    for (int i = 0; i < n; ++i) all += wide(i) + kGap;
+    const int word = Canvas::measure(F::kDisplay600_16, "NEXT", kLs02) + 8, in = room - 2 * kPadX;
+    const bool named = word + all - kGap <= in;
+    constexpr int kCount = 24;   // "+12"
+    int shown = n, used = all - kGap;
+    if (!named) while (shown && used > in) { --shown; used = kCount; for (int i = 0; i < shown; ++i) used += wide(i) + kGap; }
+    int body = (named ? word : 0) + used;
+    if (body < kSideW - 2 * kPadX) body = kSideW - 2 * kPadX;
+    capsule(cv, x, kSideY, body + 2 * kPadX, kSideH, 0, kSideH / 2);
+    int tx = x + kPadX;
+    if (named) { cv.text(F::kDisplay600_16, tx, kSideY + 2, "NEXT", kAmber, Align::Left, kLs02); tx += word; }
+    for (int i = 0; i < shown; ++i) {
+        const int wd = wide(i);
+        if (tk[i].off) cv.stroke(tx, kSideY + 3, wd, kTokenH, 2, tk[i].c, false, 255, 4);
+        else cv.fill(tx, kSideY + 3, wd, kTokenH, tk[i].c, 255, 4);
+        cv.text(F::kDisplay600_16, tx + wd / 2, kSideY + 2, tk[i].t.c_str(), tk[i].off ? tk[i].c : kDark, Align::Center);
+        tx += wd + kGap;
+    }
+    if (shown < n) { Str<8> m; m.ch('+').num(n - shown); cv.text(F::kDisplay600_16, tx, kSideY + 2, m.c_str(), kAmber); }
+    const int by = kSideY + kSideH - 11;
+    int bx = x + kPadX;
+    if (w.atBar() || w.bars <= 1) for (int b = 0, beats = cap::kStepsPerBar / cap::kStepsPerBeat; b < beats; ++b, bx += 14) cv.fill(bx, by, 11, 4, kAmber, b < beats - w.beats ? 60 : 255, 1);   // burnt down from the left, as the bar goes
+    if (w.bars > 1) {
+        Str<12> t;
+        t.num(w.bars).add(" BARS");
+        const int right = x + kPadX + body, tw = Canvas::measure(F::kMono400_16, t.c_str());
+        if (right - tw >= bx) cv.text(F::kMono400_16, w.atBar() ? right : bx, kSideY + kSideH - 20, t.c_str(), kAmber, w.atBar() ? Align::Right : Align::Left);   // (no room beside the beats: its token is enough)
+    }
 }
 
 // A song or a Round waits for its bar line: the fuse, along the top of every page, as long as what is left of the bar.
@@ -226,16 +284,17 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) drawCell(cv, f.cells[i], i, acc, f.active == i, f.home[i], f.live[i]);
     int x0 = 0, x1 = 0;
     drawPill(cv, ui, f, acc, x0, x1);
-    // left of the pill: the transport and the tempo heard (the Ground's own, the project's, or the clock's it follows; no such clock: that it waits for one), and a red D-level badge
-    // on its corner while the CPU gives things up
-    Str<16> bpm;
-    if (tp.waitsFor) bpm.add("ON ").add(tp.waitsFor);
-    else bpm.num(tp.bpm).add(" BPM");
-    const int lx = kRowX;
-    sideCap(cv, lx, tp.waitsFor ? GLYPH_PLAY " WAITS" : tp.playing ? GLYPH_PLAY " PLAY" : GLYPH_STOP " STOP", tp.waitsFor ? kAmber : tp.playing ? kGood : kCapMute, bpm.c_str(), tp.waitsFor ? kAmber : kCapMute);
+    // left of the pill, what plays: PLAY or STOP and the tempo heard (the Ground's own, the project's, or the clock's it follows; no such clock: that it
+    // waits for one), the Ground and the bar (bar.beat; stopped: 1.1), and a red D-level badge on its corner while the CPU gives things up
+    Str<16> bpm, at;
+    bpm.add(tp.playing ? GLYPH_PLAY " " : GLYPH_STOP " ").num(tp.bpm);
+    const int st = tp.shownStep > 0 ? tp.shownStep : 0, lx = kRowX;
+    if (tp.waitsFor) at.add("ON ").add(tp.waitsFor);
+    else at.ch('G').num(tp.pat + 1).ch(' ').num(st / cap::kStepsPerBar + 1).ch('.').num(st % cap::kStepsPerBar / cap::kStepsPerBeat + 1);
+    sideCap(cv, lx, tp.waitsFor ? GLYPH_PLAY " WAITS" : bpm.c_str(), tp.waitsFor ? kAmber : tp.playing ? kGood : kCapMute, at.c_str(), tp.waitsFor ? kAmber : kCapInk);
     const int gx = x1 + kSideGap, more = gx + kSideW + kMoreGap;
-    drawTableCap(cv, f, more);
-    drawEmberCap(cv, f, more + kMoreW + kMoreGap);
+    const bool table = drawTableCap(cv, f, more), embers = drawEmberCap(cv, f, more + kMoreW + kMoreGap);
+    drawNext(cv, ui, f, gx, table ? kSideW : embers ? kSideW + kMoreGap + kMoreW : kWidth - kRowX - gx);
     if (f.degradeLevel > 0) {   // (on the transport's corner: it is the transport's news)
         Str<8> d;
         d.ch('D').num(f.degradeLevel);
@@ -243,16 +302,6 @@ static void drawFrame(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t 
         cv.fill(lx - 4, kSideY - 8, w + 12, 20, kWarn, 255, 3);
         cv.text(F::kDisplay600_16, lx + 2, kSideY - 8, d.c_str(), 0x220e0a, Align::Left);
     }
-    // right of the pill: the Ground and the one queued after it, and where the bar is (bar.beat; stopped: 1.1)
-    Str<16> gr, at;
-    gr.ch('G').num(tp.pat + 1);
-    static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
-    if (tp.nextPat >= 0) gr.add(" " GLYPH_NEXT).num(tp.nextPat + 1);
-    else if (f.wait.chord >= 0) gr.add(" " GLYPH_NEXT).add(kNumerals[f.wait.chord]);
-    const int st = tp.shownStep > 0 ? tp.shownStep : 0;
-    at.num(st / cap::kStepsPerBar + 1).ch('.').num(st % cap::kStepsPerBar / 4 + 1);
-    sideCap(cv, gx, gr.c_str(), tp.nextPat >= 0 || f.wait.chord >= 0 ? kAmber : kCapMute, at.c_str(), kCapInk);
-    if (f.wait.any(tp.nextPat)) waitMark(cv, f.wait, gx, kSideY, kSideW, kSideH, kSideH / 2);   // something is coming: what, its own mark says
 }
 
 // The key strip (design 11, HOME C), drawn as the frame's lane pill (U05): a capsule floating above the bottom capsules naming the place the lane keys act in, then a mark per

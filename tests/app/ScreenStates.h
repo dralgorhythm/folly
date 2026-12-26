@@ -970,6 +970,17 @@ inline const ScreenStateList& screenStates() {
          }},
         // What was asked for and waits for the bar line, playing: the one amber mark on HOME, MIX, the hand and the capsule beside the lanes
         {"wait_mutes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); }},
+        // the footer's NEXT: a Ground bars away; that and lanes, with the row's end free; every kind at once beside cards and embers, counted; a Round
+        {"next_ground", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.key(Key::Right); }},
+        {"next_both", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({1, 3, 6}); r.key(Key::Right); r.key(viewOf(Place::Excite).key); }},
+        {"next_all", [](Rig& r) {
+             makeDemo(*r.pj); handDeal(r);
+             r.play(3 * 375);
+             r.muteKeys({0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+             r.ui->keyDown(Key::Glob); r.ui->layerDown(1); r.ui->layerUp(1); r.ui->keyUp(Key::Glob);
+             r.key(Key::Right);
+         }},
+        {"next_lanes", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.muteKeys({0, 1, 2, 3, 4, 5, 6, 7, 8, 9}); }},
         {"card_home", [](Rig& r) {   // Far Away on the table: LEVEL and REVERB are not where the song has them, and each shows where that is
              makeDemo(*r.pj);
              r.tp.cards.land(*r.pj, cardId("D10"), CardCtx{0, 0, nullptr});
