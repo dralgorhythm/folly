@@ -120,7 +120,7 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
 constexpr uint32_t kSounding = 0xf2d488, kWarm = 0xffe9a8, kNightSky = 0x10112c, kNightSea = 0x0a0b20, kNightInk = 0x0b0d28, kThread = 0x7fd0c8;
 constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x30264a, kRim = 0x6a5a86, kPaper = 0x8c86b8, kHome = 0xdcd8f0, kMast = 0x3a3050;
 // The jetty's figures: windows of its sheet (tools/art/jetty.py), in art pixels. With no sheet on the card each is drawn plain, so the page still reads.
-constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9}, kHullEnd{138, 4, 6, 14}, kFlag{148, 4, 8, 7};
+constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9}, kHullEnd{138, 4, 8, 14}, kFlag{150, 4, 8, 7}, kLogs{160, 14, 40, 4};
 constexpr int kA = art::kPx, kDeck = 318, kHullY = 351, kHullH = (kHullEnd.h - 1) * kA;   // (a hull's last row is the water under it)
 
 static void drawYou(Canvas& cv, const Backdrop* cast, int cx, int feet) {   // (docs/PEOPLE.md: a drop, mustard under a teal scarf, turned away; the night takes its colour down)
@@ -142,18 +142,21 @@ static void drawLantern(Canvas& cv, const Backdrop* cast, int x, int y, bool sli
     if (lit) cv.fill(x0 + (f.w - 3) / 2 * kA, y0 + 6 * kA, 3 * kA, 3 * kA, mix(kWhite, kWarm, 166));
 }
 
-// A boat's hull from xa to xb (on the art grid): its sides lean in, a pale rim, and the water dark under it. A short one keeps less of each end.
-static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t body, uint32_t rim) {
+// A boat is a little raft, from xa to xb (on the art grid): a deck plank with a pale rim, a lashing near each end, a row of round log ends under it
+// and the water dark under those. The deck is left plain: the chord's name is the brightest thing on it. A short one keeps less of each end.
+static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t body, uint32_t rim, bool lash) {
     const int w = xb - xa;
     if (!cast) { cv.fill(xa, kHullY, w, kHullH, body, 255, 6); return; }
     const int e = clampi(w / (2 * kA), 1, kHullEnd.w), x0 = xa + e * kA, mid = w - 2 * e * kA;
     cv.figure(xa, kHullY, e, kHullEnd.h, *cast, kHullEnd.x, kHullEnd.y, body, rim);
-    cv.figure(xb - e * kA, kHullY, e, kHullEnd.h, *cast, kHullEnd.x + kHullEnd.w - e, kHullEnd.y, body, rim, Canvas::kMirror);
+    cv.figure(xb - e * kA, kHullY, e, kHullEnd.h, *cast, kHullEnd.x, kHullEnd.y, body, rim, Canvas::kMirror);
     if (mid <= 0) return;
     cv.fill(x0, kHullY, mid, kA, rim);
-    for (int r = 1; r < kHullEnd.h - 2; r += 3) cv.fill(x0, kHullY + r * kA, mid, (r + 3 < kHullEnd.h - 2 ? 3 : kHullEnd.h - 2 - r) * kA, body);   // (in bands: its ends are part of it, so this middle alone is not the box its name must fit in)
-    cv.fill(x0, kHullY + kHullH - kA, mid, kA, mix(body, 0, 128));
-    cv.fill(x0, kHullY + kHullH, mid, kA, 0x262456);
+    for (int r = 1; r < 9; r += 3) cv.fill(x0, kHullY + r * kA, mid, (r + 3 < 9 ? 3 : 9 - r) * kA, body);   // (in bands: its ends are part of it, so this middle alone is not the box its name must fit in)
+    cv.fill(x0, kHullY + 9 * kA, mid, kA, mix(body, 0, 128));
+    for (int x = x0; x < x0 + mid; x += kLogs.w * kA)   // the log ends under the deck, as many as fit
+        cv.figure(x, kHullY + 10 * kA, (x0 + mid - x) / kA < kLogs.w ? (x0 + mid - x) / kA : kLogs.w, kLogs.h, *cast, kLogs.x, kLogs.y, body, rim);
+    if (lash) for (int x : {xa + 3 * kA, xb - 4 * kA}) cv.fill(x, kHullY, kA, 10 * kA, 0xb8b2cc);   // a rope round the deck near each end, where a short raft has no room for it
 }
 
 static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
@@ -287,8 +290,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const uint32_t ink = mine ? kCardInk : c.borrow && !other ? kAmber : kInk;
         // its rope, from its own pile to its stern: the pile is where its line is, so a boat that comes early strains at it
         art::dots(cv, art::snap(xOf(c.at)) + kA, kDeck + 4 * kA, c.push < 0 ? xa : xa + kA, kHullY, kA, c.push ? 0xb8b2cc : kWoodLit, c.push ? 255 : 150);
-        drawHull(cv, cast, xa, xb, mine ? kCardStock : kHull, on ? kWarm : mine ? kWhite : last ? kCardStock : kRim);
-        if (c.borrow && mine) cv.fill(xa + 6 * kA, kHullY + kHullH - 3 * kA, xb - xa - 12 * kA, kA, kAmber);
+        drawHull(cv, cast, xa, xb, mine ? kCardStock : kHull, on ? kWarm : mine ? kWhite : last ? kCardStock : kRim, !slim);
+        if (c.borrow && mine) cv.fill(xa + 6 * kA, kHullY + 8 * kA, xb - xa - 12 * kA, kA, kAmber);
         Str<12> roman;
         Str<16> name;
         if (other) {
@@ -304,11 +307,11 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const auto fits = [&](const char* s, int more) { return Canvas::measure(F::kDisplay600_16, s) + more <= room; };
         Text ordinal;
         ordinal.num(i + 1);
-        const bool wide = fits(name.c_str(), 2 * (Canvas::measure(F::kMono400_16, ordinal.c_str()) + 13));   // (room for its number beside its name)
+        const bool wide = fits(name.c_str(), 2 * (Canvas::measure(F::kMono400_16, ordinal.c_str()) + 5 * kA + 5));   // (room for its number beside its name)
         const char* const label = fits(name.c_str(), 20) ? name.c_str() : fits(roman.c_str(), 16) ? roman.c_str() : fits(bare, 10) ? bare : fits(digit.c_str(), 6) ? digit.c_str() : "";
         const bool whole = xa >= 0 && xb <= kWidth;   // (half off the view: its hull, and no words)
-        if (whole) cv.text(F::kDisplay600_16, (xa + xb) / 2, kHullY + 12, label, ink, Align::Center);
-        if (wide && whole) cv.text(F::kMono400_16, xa + 10, kHullY + 12, ordinal.c_str(), mine ? kCardLine : kDim);
+        if (whole) cv.text(F::kDisplay600_16, (xa + xb) / 2, kHullY + 7, label, ink, Align::Center);
+        if (wide && whole) cv.text(F::kMono400_16, xa + 5 * kA + 2, kHullY + 7, ordinal.c_str(), mine ? kCardLine : kDim);
         // its mast and lanterns; the key's own note hangs paler
         const int mx = mastAt(i);
         int top = kHullY;

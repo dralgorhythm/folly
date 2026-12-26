@@ -31,7 +31,7 @@ def paint():
     for _ in range(26): x, y = int(r.integers(0, W - 8)), int(r.integers(SHORE_Y + 4, 124)); p.rect(x, y, x + 3 + y % 4, y + 1, 3)   # the water's own lines
     return p
 # ---- the figures. Windows (art pixels), as Info.cpp has them: you, from behind, 30x34 at (4, 4); a lantern 9x12 at (104, 4), a slim one 7x12 at
-# (116, 4); the bass lamp 9x9 at (126, 4); a hull's end 6x14 at (138, 4); the flag 8x7 at (148, 4). LANE is the paper or the hull, LIT its lit edge.
+# (116, 4); the bass lamp 9x9 at (126, 4); a raft's end 8x14 at (138, 4); the flag 8x7 at (150, 4); the logs under a raft's middle 40x4 at (160, 14). LANE is the paper or the hull, LIT its lit edge.
 INK, HOOK, FLAG, WET = 0x0b0d28, 0x4a3c62, 0xb8b2cc, 0x262456
 def you(step):
     seen = people.view(people.you(step=step, right=(-13.5, 18, 2), left=(13.5, 18, 2)), 30, 34, (15, 32), .42, math.pi + .6)
@@ -50,9 +50,11 @@ def cast():
         s.rect(x, y + 4, x + w, y + 12, K); s.rect(x + 1, y + 5, x + w - 1, y + 11, LANE)
         s.rect(x + 1, y + 5, x + 2, y + 11, LIT); s.rect(x + w - 2, y + 5, x + w - 1, y + 11, SHADE); s.rect(x + 1, y + 10, x + w - 1, y + 11, SHADE)
     d = (s.xx - 130) ** 2 + (s.yy - 8) ** 2; s.m(d < 20, K); s.m(d < 11, LANE); s.rect(128, 6, 130, 7, LIT)   # the bass: round
-    for j in range(14):   # a hull's left end: its side leans in 4 on the way down; its rim, its shade, the water under it
-        k = j * 4 // 13; s.rect(138 + k, 4 + j, 144, 5 + j, LANE if 0 < j < 12 else LIT if j == 0 else SHADE if j == 12 else WT)
-    s.a[4 + 13, 138:142] = CLEAR
-    for j in range(7): s.rect(148, 4 + j, 148 + 8 - abs(j - 3) * 2, 5 + j, FL)   # the flag at the round's end
+    x = 138   # a raft's left end, 8x14: a deck plank with a pale rim, round log ends under it, each lit from above, the water under those
+    s.rect(x, 4, x + 8, 14, LANE); s.rect(x + 1, 4, x + 8, 5, LIT); s.a[4, x] = CLEAR; s.rect(x, 13, x + 8, 14, SHADE)
+    def logs(x0, n):   # from x0: a gap, then a log's end three wide with its heart, and so on
+        for i in range(n): c = x0 + 4 * i; s.rect(c + 1, 14, c + 4, 17, LANE); s.rect(c + 1, 14, c + 4, 15, LIT); s.a[15, c + 2] = SHADE; s.rect(c + 1, 17, c + 4, 18, WT)
+    logs(x, 2); logs(160, 10)                                        # and the row of them under a raft's middle, 40x4 at (160, 14)
+    for j in range(7): s.rect(150, 4 + j, 150 + 8 - abs(j - 3) * 2, 5 + j, FL)   # the flag at the round's end
     return s
 if __name__ == '__main__': (cast() if '--cast' in sys.argv else paint()).save(sys.argv[1])
