@@ -55,6 +55,7 @@ export const lessons = {
   "make-a-beat": ["Make a beat", "Kick, hat and clap.", "first"],
   "find-a-sound": ["Find a sound", "Try them in the song.", "sounds"],
   "give-a-lane-to-a-world": ["Add a world", "Print what you like.", "worlds"],
+  "play-the-band": ["Play the band", "All ten, or one.", "home"],
   "break-and-build": ["Break and build", "ENERGY down, then up.", "energy"],
   "an-effect-that-moves": ["Add an effect", "And let its knob move.", "fx"],
   "find-its-place": ["Place it in the mix", "To the side, further back.", "mix"],
@@ -75,7 +76,7 @@ export const left = {
 };
 export const right = {
   PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], DECK: ["Deck", "hold: your cards", page],
-  WORLD: ["World", "", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
+  WORLD: ["World", "hold, tap lanes", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
   MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
   HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key, chords", plain], UNDO: ["Undo", "256 back", plain],

@@ -61,7 +61,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
           playMode_(*this, fxMode_), projectMode_(*this), stepMode_(*this, sourceMode_), soundMode_(*this),
-          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), slotPages_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
+          mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), slotPages_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this, fxMode_), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)
     // For the debug hook (board/DebugHook.h): put `part` on screen, find preset `id` in the BROWSE list and load it, as OK does. False if there is
@@ -170,7 +170,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int handsOn() const;   // the slot whose World has the lane keys now (worlds/World.h HANDS), -1: none
     bool handLights(uint16_t& keys) const;   // the lights it gives them. False: the keys are not its own now
     bool plays() const override { return tp_.playing; }
-    bool worldTurning() const override { return turnEnc_ >= 0 && turnEnc_ < cap::kWorldKnobs; }
+    bool worldTurning() const override { return turnEnc_ >= WorldMode::kOwnKnobs; }
     void frame(UiFrameState& f) const;   // the snapshot a frame is drawn from (after settle(); app/UiFrameState.h)
     // Where its value sits between its limits, 0..1, or below 0 if it has none. For a panel whose knobs have stops (the web version). `stop`: how far apart its values are on that
     // travel, 0 when they are too close to matter, so a drag between two values of a short list can go to the nearer one.
@@ -444,6 +444,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void knobPlaces(Bind b[8]) const;   // count-ok: the eight knobs
     void keysTick();
     float valuesOf(int enc) const;
+    bool standsIn(const Bind& b) const;
     bool stepped(int enc) const;     // its values are stops, not a glide
     float quickStep(int enc) const;  // ... a quick click: as bigStep, but for a tempo that plays
     float bigStep(int enc) const;    // how many of its values a quick click, or one with the knob key held, is worth

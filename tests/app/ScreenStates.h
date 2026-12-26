@@ -948,8 +948,8 @@ inline const ScreenStateList& screenStates() {
         {"deck-table-mint", [](Rig& r) {   // a card just minted (design 13.3): TEMP held on FILTER, the third slot emptied, the three bars pressed
              handDeal(r);
              r.pj->hand[2] = 0;
-             r.ui->keyDown(Key::StepK);   // (the rig starts on HOME: its last knob is FILTER)
-             for (int i = 0; i < 9; ++i) r.ui->turn(7, -3);
+             r.ui->keyDown(Key::StepK);   // (the rig starts on HOME: its sixth knob is FILTER)
+             for (int i = 0; i < 9; ++i) r.ui->turn(5, -3);
              r.key(Key::Glob);
              r.key(Key::Down); r.key(Key::Down);
              r.key(Key::Ok);
@@ -1029,7 +1029,7 @@ inline const ScreenStateList& screenStates() {
              r.play(1100);
          }},
         {"fill_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::Fill); r.play(330); }},
-        {"temp_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::StepK); r.sv.now += 400; r.ui->tick(); for (int i = 0; i < 12; ++i) r.ui->turn(7, -3); }},
+        {"temp_held", [](Rig& r) { makeDemo(*r.pj); r.play(3 * 375); r.ui->keyDown(Key::StepK); r.sv.now += 400; r.ui->tick(); for (int i = 0; i < 12; ++i) r.ui->turn(5, -3); }},
         // power-on, until the first frame (gfx::drawSplash, drawn by renderScreen): no stone lit yet; all lit, a waning gibbous; a new moon
         {"mark", [](Rig&) {}},
         {"mark_ready", [](Rig&) {}},

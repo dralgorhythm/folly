@@ -143,6 +143,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
 void Ui::finishCell(int i, Cell& c) const {
     if (stepKnobs() && !stepPlays(pattern(), ps.sel, ps.cursor, false)) c.idle = true;   // an empty step's knobs are dim: the first turn puts the last note on it
     if (const TheatreKnobs* const t = theatre()) c.col = t->gold(i) ? MixPages::kEverything : kPartHex[ps.sel];
+    else if (onTable() && i < FxMode::kBand) c.col = MixPages::kEverything;   // (HOME's row)
     else if (ps.mode == Mode::Play) c.col = i < PlayMode::kBand ? MixPages::kEverything : kPartHex[ps.sel];   // (the band's, the lane's)
     c.cuts = c.bar >= 0.0f && coarse() && !c.dis && farther(i);
     // the corner tag: INFO on a read-only cell, LOCK on a locked one, a cost badge, else the knob's name
@@ -715,7 +716,8 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
         if (taking() && recHeld_) recUsed_ = true;   // (held for this: letting go does not latch it)
         hand_.turned(took == Temp::Taken, taking());
         const AudioHold hold(engine_);
-        const KnobHand::What w = hand_.after();
+        KnobHand::What w = hand_.after();
+        if (w == KnobHand::Fine && taking() && bd && bd->id == B::Table && (bd->bd == BD::Tempo || bd->bd == BD::Swing)) w = KnobHand::NotKept;   // (the project's, which TEMP does not take either)
         if (w != KnobHand::Fine) say(w == KnobHand::Full ? Toast::SongKnobsFull : Toast::KnobNotKept);
     }
     if (temp_.byPedal() && (bd || to)) temp_.eachMoved(pj_, groundNow(), [this](const TempEdit& m) { morph_.drop(pj_, groundNow(), m.off); });   // (the hand's now)

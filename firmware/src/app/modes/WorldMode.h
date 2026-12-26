@@ -20,6 +20,8 @@ class WorldMode final : public ModeController {
    public:
     enum Tag : int16_t { WorldKnob = B::Mode, Lane, Channel, Meanwhile, Range, Preset, Seed, Hears, Cycle, Mischief, Quantize, Grid };
 
+    static constexpr int kOwnKnobs = 4;   // where the World's own four begin: the lower row
+
     explicit WorldMode(Panel& p) : p_(p) {}
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
