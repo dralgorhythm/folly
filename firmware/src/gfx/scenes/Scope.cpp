@@ -238,25 +238,28 @@ void boat(Canvas& cv, int mast, int foot, uint32_t flag) {   // art px; foot: th
 }
 
 void nearWater(Canvas& cv, Kept& k, const ScopeIn& in, float dtMs, float bow) {
-    constexpr int kMiddle = 352, kFoot = 480;   // under the lower knobs' tops
+    constexpr int kMiddle = 352, kFoot = 480, kMid = kMiddle * Canvas::kFine;   // kFoot: under the lower knobs' tops
     int16_t *const y = gColumns.a, *const band = gColumns.b;
     k.high += (80.0f * powf(k.trace.tall() * k.level, 0.6f) * bow - k.high) * eased(dtMs, 65.0f);
-    const float calm = 1.0f - fminf(1.0f, k.high / 14.0f), swing = floorf(k.swell) * 0.133f;
-    for (int i = 0; i < kWidth; ++i) y[i] = (int16_t)whole((float)kMiddle - k.high * k.trace.at(i) + calm * (2.6f * sinf((float)i * 0.0131f + swing * 0.9f) + 1.6f * sinf((float)i * 0.0293f - swing * 0.6f)));
+    constexpr float kFine = (float)Canvas::kFine;
+    const float calm = 1.0f - fminf(1.0f, k.high / 14.0f), swing = k.swell * 0.133f;
+    for (int i = 0; i < kWidth; ++i) y[i] = (int16_t)whole(kFine * ((float)kMiddle - k.high * k.trace.at(i) + calm * (2.6f * sinf((float)i * 0.0131f + swing * 0.9f) + 1.6f * sinf((float)i * 0.0293f - swing * 0.6f))));
     static constexpr struct { uint8_t reach, down; float much; uint32_t c; } kDeeper[] = {{0, 0, 1.0f, 0x3c78a4}, {14, 18, 0.92f, 0x2a5490}, {45, 42, 0.45f, 0x20386c}, {110, 74, 0.12f, 0x181e4c}};   // each the calmer the deeper it is
     for (const auto& d : kDeeper) {
         int all = 0, n = 0;
-        for (int i = 0; i < d.reach; ++i) { all += y[i] - kMiddle; ++n; }
+        const int step = d.much < 0.5f ? 2 : 1;
+        for (int i = 0; i < d.reach; ++i) { all += y[i] - kMid; ++n; }
         for (int i = 0; i < kWidth; ++i) {
-            if (i + d.reach < kWidth) { all += y[i + d.reach] - kMiddle; ++n; }
-            if (i - d.reach - 1 >= 0) { all -= y[i - d.reach - 1] - kMiddle; --n; }
-            const int deep = kMiddle + d.down + whole(d.much * (float)all / (float)n), least = d.down ? y[i] + 5 + d.down / 6 : y[i];
+            if (i + d.reach < kWidth) { all += y[i + d.reach] - kMid; ++n; }
+            if (i - d.reach - 1 >= 0) { all -= y[i - d.reach - 1] - kMid; --n; }
+            const int deep = kMid + d.down * Canvas::kFine + whole(d.much * (float)all / (float)n), least = d.down ? y[i] + (5 + d.down / 6) * Canvas::kFine : y[i];
             band[i] = (int16_t)(deep > least ? deep : least);
         }
+        for (int i = 0; i < kWidth; ++i) band[i] = (int16_t)((band[i] + step * Canvas::kFine / 2) / (step * Canvas::kFine) * step);   // (water, not the sound: whole px and the deepest by two, so what lies calm is not sent again)
         cv.curve(0, band, kWidth, 1, d.c, kFoot, d.c, 255);
     }
     k.lit += (k.trace.bright() * (1.0f - calm) - k.lit) * eased(dtMs, 65.0f);
-    cv.curve(0, y, kWidth, 4, mix(mix(0xfffaf0, in.c, 120), 0x6ca4c0, whole(255.0f * fminf(1.0f, k.lit * 1.4f))));
+    cv.line(0, y, kWidth, 3, mix(mix(0xfffaf0, in.c, 120), 0x6ca4c0, whole(255.0f * fminf(1.0f, k.lit * 1.4f))));
 }
 
 }  // namespace
