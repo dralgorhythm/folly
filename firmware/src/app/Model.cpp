@@ -235,7 +235,7 @@ void lanePlays(LaneHead& h, uint8_t source) {
 }
 
 uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
-    h.over = source >> 3 & 1;   // (a card's drums are heard: the lane is out of its World while the card lies)
+    h.over = (source & kLentOver) != 0;   // (a card's drums are heard: the lane is out of its World while the card lies)
     source &= kLentSource;
     const bool was = h.source == SRC_PHRASE, is = source == SRC_PHRASE;
     h.source = source;
@@ -502,7 +502,7 @@ int findPhrase(const Project& pj, uint16_t id) {
 bool phraseInUse(const Project& pj, uint16_t id) {
     for (const Ground& g : pj.grounds)
         for (const LaneHead& h : g.lanes)
-            if (heardFrom(h) == SRC_PHRASE && h.phrase == id) return true;
+            if (h.source == SRC_PHRASE && h.phrase == id) return true;   // (under a World too: the lane comes back to it)
     return false;
 }
 
@@ -793,10 +793,11 @@ int16_t levelToColour(int partLevel, int laneLevel) {
 bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (pj.sounds[lane].engine == core::kNoUnit) return false;
     const LaneHead& h = g.lanes[lane];
-    if (h.source == SRC_EUCLID && h.euK) return true;
+    const bool own = ownSounds(h);
+    if (own && h.source == SRC_EUCLID && h.euK) return true;
     if (h.over && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
-    if (h.source == SRC_FOLLOW) return true;
-    if (h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
+    if (own && h.source == SRC_FOLLOW) return true;
+    if (own && h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
     for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
     return false;
 }
@@ -849,7 +850,7 @@ void refreshIdle(Project& pj, uint32_t busy) {
         bool plays = false;
         for (int t = 0; t < cap::kGrounds && !plays && pj.sounds[i].engine != core::kNoUnit; ++t) {
             const LaneHead& h = pj.grounds[t].lanes[i];
-            if (h.source == SRC_EUCLID && h.euK) plays = true;
+            if (ownSounds(h) && h.source == SRC_EUCLID && h.euK) plays = true;
             for (int j = 0; j < h.len && !plays; ++j) plays = stepOn(stepAt(pj.grounds[t], i, j));
         }
         if (!plays) idle |= 1u << i;

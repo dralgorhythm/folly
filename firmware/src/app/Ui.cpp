@@ -2265,6 +2265,8 @@ void Ui::undoNow(bool again) {
     uint8_t phrase[kLanes];
     uint32_t before[kLanes];
     laneMarks(before);
+    uint8_t seat[kLanes];
+    for (int i = 0; i < kLanes; ++i) seat[i] = seatOf(pattern().lanes[i]);
     for (int i = 0; i < kSounds; ++i) sample[i] = (int16_t)laneSample(i);
     for (int i = 0; i < kLanes; ++i) phrase[i] = pattern().lanes[i].phrase;
     {
@@ -2280,6 +2282,7 @@ void Ui::undoNow(bool again) {
             if (t.song && tp_.playing) songTurns(t, again);
         }
         tp_.reread = (1u << kLanes) - 1;   // (the step before read each lane's next step as it was, #456)
+        for (int i = 0; i < kLanes; ++i) if (seatOf(pattern().lanes[i]) != seat[i]) tp_.reseat = (uint16_t)(tp_.reseat | 1u << i);   // (all of it is back at once, and in or out of a World goes with it)
     }
     undo_.rest([this](auto&& back) { const AudioHold hold(engine_); back(); });
     if (tp_.playing) takeTurn(t, again);
