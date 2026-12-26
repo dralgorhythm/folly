@@ -52,7 +52,8 @@ struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; u
 // bend: octaves, signed, 0 at rest: the MIDI wheel's (audio/Instrument.cpp scales it) and what moves the lane's PITCH, added up by the host. An
 // engine with kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
 // t: the lane's sample clock at this segment's start, for what moves with time across a lane's notes: every note
-// of the lane is on one wave, however many patches the lane is rendered with in a segment. (No engine of today reads it.)
+// of the lane is on one wave, however many patches the lane is rendered with in a segment. (No engine
+// the board runs reads it; one that only the tests build does.)
 // samples: the sample library, for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is the sampler's own and not part of this
 // contract; GRAIN is the one engine that reads it, and a second may still change what an engine is handed here.
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
