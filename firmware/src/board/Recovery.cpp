@@ -1,6 +1,5 @@
 #include "board/Recovery.h"
 
-#if DBOY_I2C_RECOVERY || DBOY_I2S_RECOVERY || DBOY_RECOVERY_DRILL
 
 #include <stdio.h>
 #include <string.h>
@@ -59,7 +58,6 @@ class BusPins {
 };
 const BusPins::Lines BusPins::kLines[kI2cBuses] = {{&hi2c3, GPIOA, GPIOC, 8, 9}, {&hi2c4, GPIOD, GPIOD, 12, 13}};
 
-#if DBOY_I2C_RECOVERY
 static bool idleSoon(I2cBus bus) {   // a STOP's rising edge takes a microsecond or two on 10 k pull-ups
     const uint32_t t0 = perf::cycles(), n = SystemCoreClock / 1000000u * 10u;
     do {
@@ -93,13 +91,11 @@ bool i2cReady(I2cBus bus) {
     ++(ok ? recoveryStats.freed : recoveryStats.stuck)[b];
     return ok;
 }
-#endif
 
 // ---- the audio transfer
 
 bool audioOutputRuns() { return (((DMA_Stream_TypeDef*)hi2s3.hdmatx->Instance)->CR & DMA_SxCR_EN) != 0; }
 
-#if DBOY_I2S_RECOVERY
 bool restartAudio() {
     HAL_I2S_DMAStop(&hi2s3);   // an error is expected: the stream that failed is no longer busy
     // both streams from scratch: after a failed abort the HAL leaves one in a state it will not start from
@@ -116,7 +112,6 @@ bool restartAudio() {
     ++(ok ? recoveryStats.audio : recoveryStats.audioFailed);
     return ok;
 }
-#endif
 
 // ---- the drill
 
@@ -188,7 +183,7 @@ int recoveryReport(char* t, size_t cap) {
     const RecoveryStats& r = recoveryStats;
     int n = snprintf(t, cap,
         "recovery i2c=%d i2s=%d keys_bus_freed=%lu keys_bus_stuck=%lu led_bus_freed=%lu led_bus_stuck=%lu pads=%lu leds=%lu codec=%lu audio=%lu audio_failed=%lu\r\n",
-        DBOY_I2C_RECOVERY, DBOY_I2S_RECOVERY, (unsigned long)r.freed[0], (unsigned long)r.stuck[0], (unsigned long)r.freed[1], (unsigned long)r.stuck[1],
+        1, 1, (unsigned long)r.freed[0], (unsigned long)r.stuck[0], (unsigned long)r.freed[1], (unsigned long)r.stuck[1],
         (unsigned long)r.pads, (unsigned long)r.leds, (unsigned long)r.codec, (unsigned long)r.audio, (unsigned long)r.audioFailed);
 #if DBOY_RECOVERY_DRILL
     if (n > 0 && n < (int)cap)
@@ -200,4 +195,3 @@ int recoveryReport(char* t, size_t cap) {
 
 }  // namespace board
 
-#endif

@@ -130,7 +130,7 @@ whether it was edited.
 - The device remembers which kept work it loaded or wrote last. The first keep over any other one (another card, a start with SHIFT) first keeps
   of that song what a load would have kept (`keepEarlierWork`): changes to a slot's song beside that slot, a written new song in the first free one. It says so,
   and says when every slot is taken. Then the song is in `KEPT.DBP` alone, one at a time: renamed `PROJn.DBP` on a computer, it loads.
-- With `DBOY_CRASH_GUARD`, a crash restarts into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
+- A crash restarts (`board/CrashGuard.h`) into this song and adds a line to `CRASH.TXT`. A second crash within a minute may be the song's doing: it is
   copied to `CRASH.DBP`, which no keep reaches (renamed `PROJn.DBP` on a computer, it loads), and the demo set starts.
 
 **Four small files belong to the unit, not to a song**, and are written only while nothing plays. No load or UNDO changes them, and a line that does not

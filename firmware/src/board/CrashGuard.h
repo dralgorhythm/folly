@@ -6,9 +6,6 @@
 #include <stdio.h>
 
 // CMake options: the guard is on in every build of the firmware since K9, the drill in test builds only
-#ifndef DBOY_CRASH_GUARD
-#define DBOY_CRASH_GUARD 0   // a crash or a hang restarts the board into the kept song, and its cause goes on the card (release review A9)
-#endif
 #ifndef DBOY_CRASH_DRILL
 #define DBOY_CRASH_DRILL 0   // test builds only: a board session can crash the board, once in each way (crashDrillArm)
 #endif
