@@ -27,6 +27,7 @@ HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
               "floor", "motion", "harmony", "air")   # L16 (+ T58's Music Box; design 16.2's role groups)
+OLD_PLACE = re.compile(r"\b([Oo]n|[Ww]orlds?|WORLDS?) [AB]\b(?! (major|minor)\b)")   # a text that says such a place sends a player looking for it
 PLACES = {"world A": "World", "world B": "World"}   # what a card says for a slot: which place a World sits in is nowhere on the screen
 WORLD_TARGETS = ("world A", "world B", "all")
 SHOWN = {"DUCK": "PUMP"}   # a parameter whose knob shows another name: a card says what the player sees
@@ -126,6 +127,8 @@ def check(deck, params, knobs, main=None):
         for field in ("line", "plain"):
             if c.get(field) and c[field][-1] not in ".!?":
                 errs.append("%s: %s should end as a sentence" % (tag, field))
+            if OLD_PLACE.search(c.get(field) or ""):
+                errs.append("%s: %s says which place a World sits in (%r), and no page shows one: say what the World does" % (tag, field, OLD_PLACE.search(c[field]).group(0)))
         names = [x.get("name", "").lower() for x in cards]
         if names.count(c.get("name", "").lower()) > 1:
             errs.append("%s: name used twice" % tag)
@@ -342,6 +345,7 @@ def self_test(deck, params, knobs):
         "wrong world knob": lambda d: by_key(d, "M01")["effects"][0].__setitem__("knob", "ABSORB"),
         "plain misses target": lambda d: by_key(d, "D02").__setitem__("plain", "Halves the rate of a lane."),
         "plain misses action": lambda d: by_key(d, "D09").__setitem__("plain", "The busiest lane goes."),
+        "a World's place": lambda d: by_key(d, "S07").__setitem__("plain", "Tombola on A tumbles perc. 120 BPM."),
         "wrong slot": lambda d: by_key(d, "M02").__setitem__("slot", "what"),
         "words-only Move": lambda d: by_key(d, "M04").__setitem__("effects", []),
         "starter with effects": lambda d: by_key(d, "S01").__setitem__("effects", [{"do": "mute", "target": "all"}]),
