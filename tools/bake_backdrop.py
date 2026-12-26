@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Bakes a world backdrop PNG from the visual package into the card's stored format (gfx/Backdrop.h: "NBD1", 4 bits a pixel, raw).
+A sheet of figures (OUT_cast.nbd, gfx/Cast.h) is stored without the rows at its end that are the same as the one before them.
 
     bake_backdrop.py SRC.png OUT.nbd        writes OUT.nbd; prints its size, art pixel and the frame hash
     bake_backdrop.py SRC.png --hash         only the frame hash
@@ -74,6 +75,16 @@ def bake(a, cols):
     assert len(head) == HEADER
     return head + packed.tobytes(), s
 
+def trim(data):
+    """The same picture without the rows at its end that repeat the last one stored, and their number in its header."""
+    w, h = struct.unpack_from("<HH", data, 8)
+    half = w // 2
+    rows = [data[HEADER + y * half:HEADER + (y + 1) * half] for y in range(h)]
+    n = h
+    while n > 1 and rows[n - 2] == rows[h - 1]:
+        n -= 1
+    return data[:6] + struct.pack("<H", h - n) + data[8:HEADER + n * half]
+
 def self_test():
     shown = lambda v, bits: round(round(v * bits / 255) * 255 / bits)   # every exact value of one channel
     ok = [(shown(i * 8, 31), shown(i * 4, 63), shown(255 - i * 8, 31)) for i in range(16)]
@@ -83,6 +94,10 @@ def self_test():
     assert "not exact" in (colour_problem([(0, 2, 0)]) or ""), "a green between two steps is refused"
     assert all(exact((v, v, v)) for v in (0, 255)), "black and white are exact"
     assert rgb565((255, 255, 255)) == 0xFFFF and rgb565((0, 0, 0)) == 0, "gfx::rgb565"
+    sheet = b"NBD1" + struct.pack("<BBHHH", 1, 2, 0, 4, 5) + bytes(32) + bytes([1, 0, 0, 1, 0, 0, 0, 0, 0, 0])   # 4 x 5, blank from its third row on
+    assert trim(sheet) == sheet[:6] + b"\x02\x00" + sheet[8:-4], "the blank rows go, but for the first of them"
+    full = sheet[:-1] + b"\x01"
+    assert trim(full) == full, "a sheet used down to its last row stays whole"
     print("bake_backdrop rules: ok")
 
 def main():
@@ -98,6 +113,8 @@ def main():
         print(f"{frame_hash(a):08x}")
         return
     data, s = bake(a, cols)
+    if o.out.endswith("_cast.nbd"):
+        data = trim(data)
     if len(data) > MAX_BYTES:
         sys.exit(f"{o.src}: stores as {len(data)} bytes at a {s} px art pixel; the limit is {MAX_BYTES} (draw it at 3 px art pixels)")
     with open(o.out, "wb") as f:

@@ -147,7 +147,7 @@ struct Arm {
         px[0] = 0x10, px[1] = 0x32;   // its keys (gfx/Cast.h)
         gArms = cast;
         gArms.pal[kSkinInk] = rgb565(kSkin), gArms.pal[kSkinShade] = rgb565(0xc07864);
-        gArms.px = px, gArms.w = kSheetW, gArms.h = kCell + 1, gArms.live = true, gArms.hash = ++gTimes;
+        gArms.px = px, gArms.w = kSheetW, gArms.h = kCell + 1, gArms.left = 0, gArms.live = true, gArms.hash = ++gTimes;
     }
     void sleeve(Canvas& cv, uint32_t wool = kWool, uint32_t lit = kLitWool) const { cv.figure(x * kPx, y * kPx, w, h, gArms, cell * kCell, 1, wool, lit); }
     void hand(Canvas& cv) const { cv.figure(handX * kPx, handY * kPx, kHand, kHand, gArms, 2 * kCell + cell * kHand, 1, kWool, kLitWool); }
