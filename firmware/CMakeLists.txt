@@ -72,9 +72,10 @@ endforeach()
 set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPERTY COMPILE_OPTIONS -Os)
 # DBOY_TIGHT: what the audio interrupt never runs also drops passes that trade size for speed, and those that leave code the packer
 # (tools/pack_image.py) finds less alike. Pages are drawn as fast without them (0.5%: 27 Starters on 16 pages in QEMU, 2026-12-23).
+# The list was picked by the whole image's size, packed and unpacked: a pass that makes one file smaller can make the image bigger (2026-12-26: tree-sra on, dominator-opts and forwprop off).
 # Not the app/ files the interrupt calls, the Worlds' ticks (TOMBOLA's a third dearer), the pixels' own files, nor what feeds the sampler.
 set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants -fno-reorder-blocks -fno-ipa-cp -fno-ipa-sra -fno-caller-saves
-    -fno-tree-sra -fno-inline-functions-called-once -fno-code-hoisting -fno-tree-tail-merge -fno-optimize-sibling-calls)
+    -fno-tree-dominator-opts -fno-tree-forwprop -fno-inline-functions-called-once -fno-code-hoisting -fno-tree-tail-merge -fno-optimize-sibling-calls)
 set(_tight ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS})
 set(_faces ${_cold})
 list(FILTER _faces INCLUDE REGEX "src/worlds/[A-Za-z]+Face\\.cpp")
