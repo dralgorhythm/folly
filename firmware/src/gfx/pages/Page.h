@@ -138,7 +138,7 @@ void reflect(Canvas& cv, int x, int mid, int16_t* lo, int16_t* hi, const uint8_t
 void stretch(const int16_t* data, uint32_t from, uint32_t to, uint32_t length, int& lo, int& hi);
 int textTopFromBaseline(const Font& f, int baseline);
 void caption(Canvas& cv, const char* s);
-void whose(Canvas& cv, const Ui& ui, const char* more = "");   // top left, on every page of the sound: whose it is, and where in the sound
+void note(Canvas& cv, const char* s);   // top left: what a page adds to the place the footer names; nothing for ""
 void footer(Canvas& cv, const char* s);
 
 // the pages, a file each

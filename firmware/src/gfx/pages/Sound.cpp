@@ -82,17 +82,11 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
     footer(cv, t.c_str());
 }
 
-// the label over the picture: whose and where (Page.cpp whose) · preset (or SAMPLER) · why it is silent, while the rest plays
+// over the picture: why it is silent, while the rest plays (the footer says whose page it is)
 static void drawSoundLabel(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    const Project& pj = ui.project();
-    Text v;
-    if (samplerOf(pj, ui.part())) v.add(GLYPH_DOT "SAMPLER");
-    else if (pj.sounds[ui.part()].engine == core::unit::Cathode && pj.sounds[ui.part()].preset >= 0) v.add(GLYPH_DOT).add(presetName(pj.sounds[ui.part()].preset));
-    if (f.tp.playing && !f.sounding) {   // why the picture stands still
-        if (!ui.laneHeard(ui.part())) v.add(GLYPH_DOT "MUTED");
-        else if (!lanePlaysOn(pj, ui.pattern(), ui.part())) v.add(GLYPH_DOT "NO NOTES");
-    }
-    whose(cv, ui, v.c_str());
+    if (!f.tp.playing || f.sounding) return;   // why the picture stands still
+    if (!ui.laneHeard(ui.part())) note(cv, "MUTED");
+    else if (!lanePlaysOn(ui.project(), ui.pattern(), ui.part())) note(cv, "NO NOTES");
 }
 
 // A descriptor face (U02 #157). An engine's own faces are gfx/PrismFace.cpp and gfx/HitFace.cpp; an engine with no row in either draws its eight knobs as columns.
