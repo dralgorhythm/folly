@@ -506,7 +506,7 @@ void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase 
 // Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
 void laneToSteps(Ground& g, int lane);
 // Lane `lane` as a Euclid rhythm of `k` hits. The written steps stay as they are and don't sound; a hit plays the way the step it falls on is set.
-// From written steps it starts where the first of them is. The caller holds the audio.
+// From written steps it starts where the first of them is, whatever rhythm the lane had (its SOURCE turned to EUCLID brings that one back). The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
 int hitsSometimes(const Ground& g, int lane);   // how many of its hits fall on steps that don't play every time (PROB, PLAYS, ENERGY)
 void dealHits(Ground& g, int lane);   // a rhythm that has no hits yet: as many as the lane has written, from the first of them (none written: four)

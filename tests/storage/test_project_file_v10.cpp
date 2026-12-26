@@ -213,6 +213,23 @@ static void testOlderIsRefused() {
     x[first] = 5;
     restamp(x);
     ok(load(x, b) && !memcmp(&a, &b, sizeof a), "a later build's opens");
+    // The mark on a song's steps, the last byte of META: only a song with a lit step under a rhythm meant something else before it
+    const auto unmarked = [&] {
+        std::vector<uint8_t> o = save(a);
+        o[(size_t)findSection(o, kTagMeta) + 12 + (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 1] = 0;
+        restamp(o);
+        return o;
+    };
+    LaneHead& h = a.grounds[0].lanes[1];
+    h.source = SRC_STEPS;
+    setStepOn(stepAt(a.grounds[0], 1, 3), true);
+    ok(load(unmarked(), b), "a song from before the mark loads");
+    h.source = SRC_EUCLID; h.euK = 5;
+    const bool now = load(save(a), b) && b.grounds[0].lanes[1].euK == 5 && stepOn(stepAt(b.grounds[0], 1, 3));
+    ok(now && !load(unmarked(), b), "one with a lit step under a rhythm loads as saved today, and is refused from before");
+    setStepOn(stepAt(a.grounds[0], 1, 3), false);
+    for (int i = 0; i < h.len; ++i) setStepOn(stepAt(a.grounds[0], 1, i), false);
+    ok(load(unmarked(), b), "and a rhythm with nothing under it is the same in both");
     memcpy((void*)&b, (const void*)&before, sizeof b);
     // one lane's record a byte short of its home: the lanes come after the Ground's number and its own record, and a count
     x = f;
