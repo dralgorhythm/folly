@@ -135,7 +135,7 @@ public:
     }
     void posts() { postedAt_ = j_.undos(); postedIn_ = opens_; }   // something waits for its line from this press on (a Ground too: it changes no value when it lands)
     // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
-    bool besidePost() const { return j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
+    bool besidePost() const { return j_.undos() && j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
     uint32_t opened() const { return opens_; }   // the last gesture's Tag::opened
     // The main loop is about to change something that follows from what is there already (a cut made again, the locks a kit left): no gesture.
     void follows() {

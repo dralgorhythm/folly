@@ -187,6 +187,7 @@ void Undo::lookAt(size_t budget) {
     if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
         if (landsBare_) tag_.kit = kNoKit;   // (as in land)
         landsBare_ = false;
+        if (own_ && run_ == kRunTake) j_.goesOn();
         seen();
         seenAt_ = stamp();
         far_ = (cardsOn_ | cardGrounds()) & ~(1u << ground_);
