@@ -1,6 +1,6 @@
 # HARMONY is the jetty: a chord has its own length, push, stack, voicing and bass (#1923)
 
-**Waits for:** K18
+**Waits for:** K19
 
 **So far:** on the host the page sends 57 tiles in its dearest picture while it plays and 3.4 on average (`screen_budget_test --print`, row `HARMONY keys`; the page before sent 123 and 1). The sequencer's dearest step with chords in it counts 27,517 instructions against 27,408 before (`seq.step.fill`, QEMU). Nothing has been heard or seen on a board. Since the page was painted (its night, hills and water are a stored picture, `bd00074.nbd`, and its hulls, lanterns, lamps and the player figures off `bd01074.nbd`) it still sends 57 tiles at most on the host, but each tile now reads a picture and up to some sixty figures: its picture time on the board is not known.
 

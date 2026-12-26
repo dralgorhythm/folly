@@ -14,6 +14,7 @@
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
 #include "fx/FxReverb.h"
+#include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
 
 namespace board {
@@ -398,6 +399,63 @@ constexpr Part kNewEngine[] = {DBOY_ALL_ON("PIPE", core::unit::String), DBOY_ALL
                                DBOY_ALL_ON("REED", core::unit::Bow), DBOY_ALL_ON("FLUTE", core::unit::Bow), {"CELLO FROM SILENCE", 15, fromSilence},
                                {"FERRY REEL", kSongSecs, [](Panel& p) { song(p, "FERRY REEL"); }, fillHalf, 1000},   // its Starter, every lane on (a build without it plays the demo)
                                {"THE CARD'S BOWED BASSES", 15, cardBasses}, {"TYPE, EVERY ENGINE", kTypeSecs, typeHeld, everyType, kTypeMs}};
+// ---- KEYS (#1929): a synth lane of the dearest Starter played from the lane keys, on its engine's first page
+constexpr int kKeysLane = 4, kHeld = 5;   // count-ok: a synth lane, and one hand
+void keysOn(Panel& p) {
+    song(p, "KITE SEASON");
+    laneTap(p.ui, kKeysLane);
+    page(p, app::Key::Flt1);
+    shiftTap(p.ui, app::Key::Osc2);
+}
+void holdNotes(Panel& p, int n) {   // one down, and the oldest up: kHeld stay down
+    if (n % 2) { turnTwo(p, n); return; }
+    const int at = n / 2;
+    if (at >= kHeld) p.ui.layerUp((at - kHeld) % app::PlayKeys::kNotes);
+    p.ui.layerDown(at % app::PlayKeys::kNotes);
+}
+void letNotesGo(Panel& p) { for (int k = 0; k < app::PlayKeys::kNotes; ++k) p.ui.layerUp(k); }
+void lightAll(Panel& p) {
+    letNotesGo(p);
+    tap(p.ui, app::Key::Add);
+    for (int k = 0; k < app::PlayKeys::kNotes; ++k) laneTap(p.ui, k);
+}
+void takeNotes(Panel& p) {
+    tap(p.ui, app::Key::Add);   // the lights out
+    tap(p.ui, app::Key::Rec);
+}
+void playNotes(Panel& p, int n) { laneTap(p.ui, n * 3 % app::PlayKeys::kNotes); }   // count-ok: a third up each time
+constexpr Part kKeys[] = {
+    {"KEYS, FIVE NOTES HELD", 30, keysOn, holdNotes, 100},
+    {"KEYS, EIGHT LIT", 30, lightAll, turnTwo, 20},
+    {"KEYS, RECORDED", 24, takeNotes, playNotes, 170},
+};
+// ---- FILL over the full mix, for as long as the part is. The scene locks every other step; the bar's last step gets the locks of the one before it, as a player can
+void everyFill(Panel& p, int key, int scale) {
+    stop(p);
+    app::Ground& g = p.pj.grounds[0];
+    for (int i = 0; i < g.nLocks; ++i) {   // (those it adds may move the rest up)
+        const app::StepLock l = g.locks[i];
+        if (l.pos % cap::kMaxSteps == cap::kStepsPerBar - 2) app::setLock(g, l.pos + 1, l.key, l.value);
+    }
+    p.pj.key = (uint8_t)key;
+    p.pj.scale = (uint8_t)scale;
+    play(p);
+    p.ui.keyDown(app::Key::Fill);
+}
+constexpr int kFillSecs = 20;
+void fillUp(Panel& p, int n) { if (n == kFillSecs - 1) p.ui.keyUp(app::Key::Fill); }
+constexpr Part kFills[] = {
+    {"EVERY FILL, NO SCALE", kFillSecs, [](Panel& p) { everyFill(p, 0, 0); }, fillUp, 1000},
+    {"EVERY FILL, E MINOR", kFillSecs, [](Panel& p) { everyFill(p, 4, app::kScaleMinor); }, fillUp, 1000},   // count-ok: E
+};
+// Each World's own page for a few seconds, on its first preset, in the slot that lanes play already (the knob that picks one would put its list over the page)
+void eachWorld(Panel& p, int n) {
+    const worlds::WorldDesc* d = worlds::atPlace(1 + n % worlds::places());
+    app::WorldSetup& w = p.pj.grounds[p.tp.pat].worlds[p.ui.face()];
+    for (int k = 0; k < cap::kWorldKnobs; ++k) w.knobs[k] = d->presets ? d->preset[0].knobs[k] : 64;   // count-ok: a knob's middle
+    w.type = d->id;
+}
+constexpr Part kWorlds[] = {{"WORLD, EACH IN TURN", 60, [](Panel& p) { song(p, "TWO WEATHERS"); page(p, app::Key::Osc1); }, eachWorld, 4000}};
 // SOUNDS on a lane that plays a sample, over the fastest Starter: its rows are the card's whole library, some thousands (#1873)
 void sampleSounds(Panel& p) {
     song(p, "RUSH HOUR");
@@ -468,7 +526,7 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 

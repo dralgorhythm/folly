@@ -1,6 +1,6 @@
 # MODAL, STRING, METAL and GRAIN run from RAM_D1 (#1176)
 
-**Waits for:** #1176 (the next card cut from main)
+**Waits for:** K19
 
 **Check:** PRISM, FM and COLOUR passed the same way in the two small memories beside it. Compare the songs and `new engine` runs with those of the card before it, by their names.
 
