@@ -333,12 +333,12 @@ async function lessonPage() {
     if (phone) { await lit("allKeys"); await click("#allKeys"); }
     await lit("WORLD"); await pic("5b");
     await click('[data-key="WORLD"]');
-    await at(6); await lit("T3"); await pic(6);
+    await at(6); await lit("B3"); await pic(6);
     if (phone) await click("#allKeys");
     await click('[data-key="HOME"]'); await lit(phone ? "allKeys" : "WORLD");
     if (phone) await click("#allKeys");
-    await click('[data-key="WORLD"]'); await lit("T3");
-    await drag('[data-key="T3"]', -150);
+    await click('[data-key="WORLD"]'); await lit("B3");
+    await drag('[data-key="B3"]', -150);
     await until(`document.querySelector("#alongSkip").textContent === "Done"`, 20000, "the lesson's end");
     await lit(); await pic("end");
     if (!phone) for (const k of await ev(`Object.keys(plateKeys)`)) { const [x, y] = await centre(`[data-key="${k}"]`); await call("Input.dispatchMouseEvent", { type: "mouseMoved", x, y }); await sleep(20); }   // (every tip under the panel, the long ones too)
