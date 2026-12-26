@@ -156,6 +156,53 @@ int main(int argc, char** argv) {
         if (const int n = gfx::TextFit::above(cv)) { ++fails; printf("FAIL %s with no picture on the card: %d texts start above what the page may draw in\n", name.c_str(), n); }
         look(r, name + ", no picture");
     }
+    {   // HARMONY says what is so (the fresh look before K19): lanes that follow the chords and have no note play nothing, and the line says so,
+        // as PLAY does; with SCALE off the key is not "OFF"; a chord changed under the one that sounds shows at once
+        static uint8_t arena[192 * 1024];
+        const auto words = [&](Rig& r) { r.ui->settle(); gfx::Canvas cv(arena, sizeof arena); gfx::drawScreen(cv, *r.ui); return gfx::TextFit::words(cv); };
+        const auto must = [&](bool so, const char* what, const std::string& w) { if (!so) { ++fails; printf("FAIL HARMONY: %s\n%s", what, w.c_str()); } };
+        Rig r;
+        r.pj->key = 9; r.pj->scale = 2;
+        app::Progression& pg = r.pj->grounds[r.tp.pat].prog;
+        pg.length = 4; pg.stack = 0;
+        const uint8_t deg[] = {0, 5, 2, 4};
+        for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; pg.own[i] = app::ChordOwn{}; }
+        int bare = -1, full = -1;
+        r.lane(5).source = app::SRC_EUCLID; r.lane(5).euK = 4; r.lane(3).source = app::SRC_EUCLID; r.lane(3).euK = 0; r.lane(3).len = 0;   // (one lane with something to play, one with nothing)
+        for (int l = 0; l < app::kLanes; ++l) { r.lane(l).pitch = (uint8_t)app::Follow::Free; (app::lanePlaysOn(*r.pj, r.pj->grounds[r.tp.pat], l) ? full : bare) = l; }
+        r.key(Key::Info);
+        r.sv.now += 1500;
+        must(bare >= 0 && full >= 0, "the rig's song has a lane with notes and one without", "");
+        if (bare >= 0) {
+            r.lane(bare).pitch = (uint8_t)app::Follow::Chord;
+            const std::string w = words(r);
+            must(w.find("FOLLOWS, NO NOTES YET") != std::string::npos && w.find("PLAYS THEM") == std::string::npos, "a lane that follows and has no note: the line says so", w);
+            r.lane(bare).pitch = (uint8_t)app::Follow::Free;
+        }
+        if (full >= 0) {
+            r.lane(full).pitch = (uint8_t)app::Follow::Chord;
+            const std::string w = words(r);
+            must(w.find("PLAYS THEM") != std::string::npos, "a lane that follows and has notes plays them", w);
+        }
+        r.pj->scale = 0;
+        { const std::string w = words(r); must(w.find("NO SCALE") != std::string::npos && w.find(" OFF\n") == std::string::npos, "SCALE off: the key's line says NO SCALE", w); }
+        r.pj->scale = 2;
+        r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2;   // the second boat sounds: F
+        r.key(Key::Right);
+        r.ui->tick();
+        { const std::string w = words(r); must(r.ui->harmonySlot() == 1 && r.ui->harmonyWaits() < 0 && w.find("\nF\n") != std::string::npos, "the boat that sounds is where you stand, and holds F", w); }
+        r.ui->turn(0, 1);   // CHORD: the next one up. The sequencer still sounds F till the bar ends
+        r.ui->tick();
+        { const std::string w = words(r); must(pg.slots[1].degree == 6 && r.ui->harmonyWaits() == 1 && w.find("\nGdim\n") == std::string::npos && w.find("\nG\n") != std::string::npos, "CHORD turned on the boat that sounds: its new name shows at once", w); }
+        r.tp.chordDegree = 6;   // the bar ends: the sequencer takes it up
+        r.ui->tick();
+        must(r.ui->harmonyWaits() < 0, "and it waits no longer once that sounds", "");
+        r.ui->turn(0, 1);
+        r.ui->tick();
+        r.tp.chordSlot = 2; r.tp.chordDegree = 2;   // or the next boat's turn comes first
+        r.ui->tick();
+        must(r.ui->harmonyWaits() < 0, "nor once the next boat sounds", "");
+    }
     printf("%d screens looked at, %d texts without room, in %d places\n", checks, fails, (int)seen.size());
     return fails ? 1 : 0;
 }
