@@ -270,6 +270,21 @@ void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]) {
     wantStrip(part);
 }
 
+void FxSection::moveMix(const FxSettings& fx, uint8_t off, const float by[app::kMixTargets]) {
+    if (!haveApplied_) return;
+    const auto at = [&](app::MixTarget t) { return by[t - app::MIX_FILTER]; };
+    const auto kept = [](float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; };
+    if (!(off >> app::OFF_PUNCH & 1))
+        punch_.set(punchAmount(fx.punch[kPunchAmount]) + (int)(at(app::MIX_FILTER) * 1000.0f), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0) + (int)(at(app::MIX_RESO) * 1000.0f));
+    width_.set(kept(mixWidth(fx.punch[kPunchWidth]) + at(app::MIX_WIDTH), 0.0f, 2.0f));   // count-ok: WIDTH's own ends
+    if (!(off >> app::OFF_EQ & 1)) {
+        const auto db = [&](int knob, app::MixTarget t) { return kept(toneDb(fx.punch[knob]) + at(t) * kToneDb, -kToneDb, kToneDb); };
+        tone_.set(db(kPunchLow, app::MIX_LOW), db(kPunchMid, app::MIX_MID), db(kPunchHigh, app::MIX_HIGH));
+    }
+    if (!(off >> app::OFF_REVERB & 1)) into_.set(kept((float)fx.punch[kPunchInto] * (1.0f / 127.0f) + at(app::MIX_INTO), 0.0f, 1.0f));
+    if (!(off >> app::OFF_DUCK & 1)) duck_.dig((float)fxReal(fxDef(FX_COMP, kFxDuckDepth), fx.comp[kFxDuckDepth]) * 0.01f + at(app::MIX_PUMP));
+}
+
 void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
     rack_->strip[part].move(by);
     wantStrip(part);

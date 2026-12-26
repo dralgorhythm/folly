@@ -16,7 +16,7 @@ namespace app::parts {
 // The fields in the order they lie. One added later is placed here before this compiles.
 #define DBOY_NEXT(a, b) static_assert(offsetof(Project, b) >= offsetof(Project, a) + sizeof(Project::a), #a " then " #b)
 DBOY_NEXT(name, bpm); DBOY_NEXT(tempLand, hand); DBOY_NEXT(hand, idle); DBOY_NEXT(idle, ampHeld); DBOY_NEXT(ampHeld, sounds);
-DBOY_NEXT(sounds, fx); DBOY_NEXT(fx, grounds); DBOY_NEXT(grounds, slices); DBOY_NEXT(slices, loops); DBOY_NEXT(loops, phrases);
+DBOY_NEXT(sounds, fx); DBOY_NEXT(fx, mixMovers); DBOY_NEXT(mixMovers, grounds); DBOY_NEXT(grounds, slices); DBOY_NEXT(slices, loops); DBOY_NEXT(loops, phrases);
 DBOY_NEXT(phrases, moves); DBOY_NEXT(moves, row); DBOY_NEXT(row, rowEvents); DBOY_NEXT(rowEvents, rowKits); DBOY_NEXT(rowKits, nRowEvents);
 DBOY_NEXT(nRowEvents, rowLen); DBOY_NEXT(rowLen, rowLoop); DBOY_NEXT(rowLoop, kit); DBOY_NEXT(kit, clock); DBOY_NEXT(clock, mints);
 DBOY_NEXT(mints, minted); DBOY_NEXT(minted, loud);
@@ -26,8 +26,8 @@ static_assert(offsetof(Project, name) == 0 && offsetof(Project, loud) + sizeof(P
 // What the device works out by itself (idle, ampHeld): before it the song's head, after it the sounds.
 constexpr size_t kOwnFrom = offsetof(Project, idle), kOwnTo = offsetof(Project, sounds);
 
-// The sounds and the effects, which lie together: with the kit id, what a kit replaces (app/KitSwap.h).
-constexpr size_t kSounds = offsetof(Project, sounds), kFx = offsetof(Project, fx), kSoundsTo = offsetof(Project, grounds);
+// The sounds and the effects, which lie together: with the kit id, what a kit replaces (app/KitSwap.h). After them the mix's movers, looked at with them.
+constexpr size_t kSounds = offsetof(Project, sounds), kFx = offsetof(Project, fx), kMixMovers = offsetof(Project, mixMovers), kSoundsTo = offsetof(Project, grounds);
 constexpr size_t soundAt(int lane) { return kSounds + (size_t)lane * sizeof(Sound); }
 constexpr size_t laneOf(size_t off) { return (off - kSounds) / sizeof(Sound); }   // (an offset before the sounds wraps past them)
 constexpr bool ofKit(size_t from, size_t to) {   // [from, to) lies in the sounds, the effects or the kit id

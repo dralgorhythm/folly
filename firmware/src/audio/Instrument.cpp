@@ -1553,25 +1553,27 @@ void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 void Instrument::updateMovers(int frames) {
     MoverHost::Block b;
     bool have = false;
+    const auto look = [&] {   // what they read in this block, once and only for one that asks
+        if (have) return;
+        have = true;
+        for (int s = 0; s < cap::kWorldSlots; ++s)
+            for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
+        seq_->zeroReadings(b.zero);
+        b.bar = barPosValid_ && b.zero[0] < lastBarPos_;
+        seq_->songPlace(moverTick_, moverPart_);
+        b.tick = moverTick_;
+        b.part = moverPart_;
+        b.sample = (uint32_t)clock_;
+        b.invRate = 1.0f / sr_;
+        b.seconds = (float)frames * b.invRate;
+        b.ticksPerSecond = (float)bpm() * (float)(cap::kTicksPerStep * cap::kStepsPerBeat) * (1.0f / 60.0f);
+    };
     for (int p = 0; p < kSounds; ++p) {
         if (!((movable_ | moving_) >> p & 1)) { lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }   // (what they moved goes on home)
         const app::Mover* m = sound(p).movers;
         const bool quiet = movers_.quiet(p, m);
         if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }
-        if (!have) {
-            for (int s = 0; s < cap::kWorldSlots; ++s)
-                for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
-            seq_->zeroReadings(b.zero);
-            b.bar = barPosValid_ && b.zero[0] < lastBarPos_;
-            seq_->songPlace(moverTick_, moverPart_);
-            b.tick = moverTick_;
-            b.part = moverPart_;
-            b.sample = (uint32_t)clock_;
-            b.invRate = 1.0f / sr_;
-            b.seconds = (float)frames * b.invRate;
-            b.ticksPerSecond = (float)bpm() * (float)(cap::kTicksPerStep * cap::kStepsPerBeat) * (1.0f / 60.0f);
-            have = true;
-        }
+        look();
         moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // (a lane gone quiet has one more block: zeros)
         const engines::EngineDesc* d = lanes_->engine(p);
         MoverSum sum;
@@ -1599,6 +1601,14 @@ void Instrument::updateMovers(int frames) {
             lanes_->partNotes(p, apart);
         }
         if (sum.lane[0] != moverBend_[p]) { moverBend_[p] = sum.lane[0]; layBend(p); }
+    }
+    const uint32_t mix = 1u << app::kMixLane;
+    if (const bool quiet = movers_.quiet(app::kMixLane, pj_->mixMovers); !quiet || moving_ & mix) {   // (gone quiet: one more block of zeros, as a lane)
+        look();
+        moving_ = (moving_ & ~mix) | (quiet ? 0u : mix);
+        const uint32_t filter = 1u << (app::MIX_RESO - app::MIX_FILTER) | 1u;   // (REPEAT and TAPE are held at a place, not swept)
+        movers_.mix(pj_->mixMovers, pj_->fx.punch[app::kPunchModel] == fx::FxPunch::FILTER ? ~0u : ~filter, b, seq_->runSeed(), mixMoved_);
+        mixDue_ = true;
     }
     movers_.heard();
     barPosValid_ = have;
@@ -1747,6 +1757,7 @@ void Instrument::render(float* left, float* right, int frames) {
         if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);
         fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
+        if (mixDue_) { fx_.moveMix(fx, rests, mixMoved_); mixDue_ = false; }
         useFx = fx_.active();
     }
     if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }

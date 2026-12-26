@@ -585,6 +585,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         sanitizeSlots(s.slots, left, paramsOf);
     }
     sanitizeFx(pj.fx);
+    for (Mover& m : pj.mixMovers) sanitize(m);
     for (int i = 0; i < cap::kProjectPhrases; ++i) {   // one slot per id: a second copy goes
         Phrase& ph = pj.phrases[i];
         if (ph.id && findPhrase(pj, ph.id) != i) ph.id = 0;

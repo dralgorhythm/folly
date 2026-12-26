@@ -115,6 +115,22 @@ class MoverHost {
         for (uint32_t m = out.slots; m; m &= m - 1) { float& v = out.slot[__builtin_ctz(m)]; v = lean::fclamp(v, -1.0f, 1.0f); }
     }
 
+    // The mix's four, as lane kMixLane: one by one the same, and what they add up to for each MixTarget, -1..1. `reach`: a bit for each there is something to move of
+    void mix(const app::Mover* movers, uint32_t reach, const Block& b, uint32_t seed, float out[app::kMixTargets]) {
+        static_assert(app::kMixTargets <= app::kLaneTargets, "they add up where a lane's do");
+        MoverSum sum;
+        for (float& v : sum.lane) v = 0.0f;
+        sum.close = 1.0f;
+        sum.slots = 0;
+        Lane& L = lanes_[app::kMixLane];
+        for (int i = 0; i < cap::kMovers; ++i) {
+            const app::Mover& m = movers[i];
+            const bool on = live(m) && app::isMixTarget(m.target) && (reach >> (m.target - app::MIX_FILTER) & 1) && app::ofMix(m.source);
+            if (on || L.run[i].on) one(L, L.run[i], m, on, nullptr, b, seed ^ (uint32_t)(app::kMixLane * cap::kMovers + i + 1) * 0x85EBCA6Bu, sum, sum.each[i]);
+        }
+        for (int t = 0; t < app::kMixTargets; ++t) out[t] = lean::fclamp(sum.lane[t], -1.0f, 1.0f);
+    }
+
     app::MoverNow view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
 
     // A note starts as a copy of its lane, whose newest hit it is.
@@ -214,6 +230,7 @@ class MoverHost {
     static void add(MoverSum& out, uint8_t target, float v) {
         if (target < cap::kListenPoints) out.point[target] += v;
         else if (target < app::MTGT_SLOT) out.lane[target - app::MTGT_PITCH] += v;
+        else if (target >= app::MIX_FILTER) out.lane[target - app::MIX_FILTER] += v;
         else {
             const int i = target - app::MTGT_SLOT;
             out.slot[i] = (out.slots >> i) & 1 ? out.slot[i] + v : v;
@@ -351,7 +368,7 @@ class MoverHost {
         R.on = on || R.go > 0.0f;
     }
 
-    Lane lanes_[cap::kLanes];
+    Lane lanes_[cap::kLanes + 1];        // and the mix's
     uint8_t struck_[cap::kLanes] = {};   // how hard each was hit in this block, 0 not
 };
 

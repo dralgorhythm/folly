@@ -602,7 +602,7 @@ static_assert(sizeof(RowSlot) == 4 && sizeof(RowEvent) == 10, "the song row's re
 enum class MoveKind : uint8_t {
     Sound,    // unit: the lane's engine; index: its ParamDef index; at: the lane
     Colour,   // unit: core::unit::Colour; index: COLOUR's ParamDef index; at: the lane
-    Listen,   // index: the mover whose DEPTH it is; at: the lane
+    Listen,   // index: the mover whose DEPTH it is; at: the lane, or kMixLane
     Fx,       // unit, index: the effect's ParamId; at: the lane of an amp, else 0
     World,    // unit: the world; index: its knob, or kKnobMischief; at: the world slot
     Energy,   // the Ground's resting ENERGY
@@ -668,6 +668,7 @@ struct Project {
     uint16_t ampHeld;
     Sound sounds[cap::kLanes];           // lane i plays sounds[i]
     FxSettings fx;                       // shared effects; X04 re-keys the per-part rows (sends move to COLOUR, amps are insert slots)
+    Mover mixMovers[cap::kMovers];       // what moves the mix by itself (MixTarget): the song's, so a kit leaves them
     Ground grounds[cap::kGrounds];
     SliceMap slices[kSliceMaps];         // these go with the sample, as today
     LoopFit loops[kLoopFits];

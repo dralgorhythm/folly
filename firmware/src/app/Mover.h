@@ -45,7 +45,11 @@ constexpr uint8_t slotTarget(int record, int k) { return (uint8_t)(MTGT_SLOT + r
 constexpr bool isSlotTarget(uint8_t t) { return t >= MTGT_SLOT && t < MTGT_SLOT + kSlotTargets && (t - MTGT_SLOT) % kSlotRoom < kSlotReach; }
 constexpr int slotRecord(uint8_t t) { return (t - MTGT_SLOT) / kSlotRoom; }
 constexpr int slotPoint(uint8_t t) { return (t - MTGT_SLOT) % kSlotRoom; }   // 0 its WET
-constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH); }   // a World swings both ways round it
+// From 160 the whole mix's own: what the song's four gold movers reach (Project::mixMovers), and no lane's does.
+enum MixTarget : uint8_t { MIX_FILTER = 160, MIX_RESO, MIX_WIDTH, MIX_LOW, MIX_MID, MIX_HIGH, MIX_INTO, MIX_PUMP, kMixTargetsEnd };
+constexpr int kMixTargets = kMixTargetsEnd - MIX_FILTER, kMixLane = cap::kLanes;   // and the lane number they go by, where a number is asked for
+constexpr bool isMixTarget(uint8_t t) { return t >= MIX_FILTER && t < kMixTargetsEnd; }
+constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH) || target == MIX_FILTER || (target >= MIX_WIDTH && target <= MIX_HIGH); }   // a World swings both ways round it
 
 enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2, kMoverFollows };   // engines::ListenMode is 1 << this
 
@@ -96,6 +100,8 @@ inline void bringMovers(Mover lane[cap::kMovers], const Mover own[cap::kMovers])
         if (k < cap::kMovers) lane[k] = own[i];
     }
 }
+// A gold mover can read it: the mix has no hit of its own, so no VEL or VALUE, and no keyboard plays it.
+constexpr bool ofMix(uint8_t source) { return source < MSRC_VEL || source >= MSRC_LANE; }
 // From a file: brought into its ranges. A source, target, START or FOLLOW this build lacks stays as it is: it moves nothing.
 inline void sanitize(Mover& m) {
     const auto to = [](int16_t& v, int lo, int hi) { v = (int16_t)(v < lo ? lo : v > hi ? hi : v); };

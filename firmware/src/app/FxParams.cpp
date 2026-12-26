@@ -60,7 +60,7 @@ static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
     {"MODEL", FxUnit::List, false, (int8_t)fx::kReverbModelCount, 0, 0, kReverbDefault, kReverbNames.v},
     LIN("CHARACTER", Pct, 0, 100, 100.0 * fx::kReverbModels[kReverbDefault].characterDef)};
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100),
-    LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0),
+    LIN("LOW", Db, -kToneDb, kToneDb, 0), LIN("MID", Db, -kToneDb, kToneDb, 0), LIN("HIGH", Db, -kToneDb, kToneDb, 0),
     LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};

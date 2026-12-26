@@ -303,6 +303,12 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
         guard(s + offsetof(Sound, midiCh), 2);
     }
+    for (int k = 0; k < cap::kMovers; ++k) {   // the mix's movers, as a lane's
+        const size_t c = parts::kMixMovers + (size_t)k * sizeof(Mover);
+        guard(c, offsetof(Mover, depth));
+        scope(c + offsetof(Mover, depth), 2, 2, true);
+        guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate));
+    }
     {   // the shared effects: every value but the setup ones
         const size_t f = parts::kFx;
         const size_t dm = f + offsetof(FxSettings, delay) + kFxModel * 2, rm = f + offsetof(FxSettings, reverb) + kFxModel * 2;

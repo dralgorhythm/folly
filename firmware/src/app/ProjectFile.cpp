@@ -219,6 +219,38 @@ void getValues(Cur& c, int16_t* v, int size) {
 // before would play otherwise than it was made, so that song is refused (getGround); any other means the same in both, and loads.
 constexpr int kStepsNow = 1;
 
+// Four movers, a lane's or the mix's: how many, the bytes of one, and each
+void putMovers(Out& o, const Mover (&all)[cap::kMovers]) {
+    o.u8(cap::kMovers);
+    o.u8(kMoverBytes);
+    for (const Mover& m : all) {
+        o.u8(m.source);
+        o.u8(m.target);
+        o.u8(m.start);
+        o.u8(m.follow);
+        for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
+    }
+}
+void getMovers(Cur& c, Mover (&all)[cap::kMovers], int mark) {   // `mark`: the sound's, which says what its values mean
+    const int movers = c.u8(0), each = c.u8(0);
+    for (int i = 0; i < movers; ++i) {
+        Cur r = c.sub((uint32_t)each);
+        if (i < cap::kMovers) {
+            Mover& m = all[i];
+            m.source = (uint8_t)r.u8(0);
+            m.target = (uint8_t)r.u8(0);
+            m.start = (uint8_t)r.u8(0);
+            m.follow = (uint8_t)r.u8(0);
+            m.depth = r.i16(0);
+            m.rate = r.i16(0);
+            m.skew = r.i16(0);
+            m.phase = (uint16_t)r.u16(0);
+            m.fade = (uint16_t)r.u16(0);
+            if (mark < 5 && !isWave(m.source)) m.fade = 0;   // count-ok: kSoundsNow's (a reading kept its last wave's, and nobody heard it)
+        }
+        r.skip();
+    }
+}
 // ---- META
 void putMeta(Out& o, const Project& pj) {
     const int len = textLen(pj.name, (int)sizeof(pj.name) - 1);
@@ -236,6 +268,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.clock);
     o.u8(pj.loud);
     o.u8(kStepsNow);
+    putMovers(o, pj.mixMovers);   // (appended: an older file has none)
 }
 void getMeta(Cur& c, Project& pj) {
     const int len = c.u8(-1);
@@ -261,6 +294,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.loud = (uint8_t)c.u8(0);
     c.in->steps = c.u8(0);
     if (c.in->steps > kStepsNow) c.in->ok = false;   // (written by a later build, whose steps mean something this one does not know)
+    getMovers(c, pj.mixMovers, kSoundsNow);
 }
 // ---- KIT: one record per lane's sound
 void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
@@ -279,15 +313,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u16(s.trim);
     o.u8(kSoundsNow);
     o.u8(kNoOldMark);   // (a chord step played by a chord sound)
-    o.u8(cap::kMovers);
-    o.u8(kMoverBytes);
-    for (const Mover& m : s.movers) {
-        o.u8(m.source);
-        o.u8(m.target);
-        o.u8(m.start);
-        o.u8(m.follow);
-        for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
-    }
+    putMovers(o, s.movers);
     const bool own = s.slots.any() || s.slots.order;
     o.u8(own ? cap::kLaneFx : 0);   // the lane's own effects
     if (!own) return;
@@ -317,24 +343,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const int mark = c.u8(0);
     if (mark < kSoundsOldest) c.in->ok = false;
     noOldMark(c);
-    const int movers = c.u8(0), each = c.u8(0);
-    for (int i = 0; i < movers; ++i) {
-        Cur r = c.sub((uint32_t)each);
-        if (i < cap::kMovers) {
-            Mover& m = s.movers[i];
-            m.source = (uint8_t)r.u8(0);
-            m.target = (uint8_t)r.u8(0);
-            m.start = (uint8_t)r.u8(0);
-            m.follow = (uint8_t)r.u8(0);
-            m.depth = r.i16(0);
-            m.rate = r.i16(0);
-            m.skew = r.i16(0);
-            m.phase = (uint16_t)r.u16(0);
-            m.fade = (uint16_t)r.u16(0);
-            if (mark < 5 && !isWave(m.source)) m.fade = 0;   // count-ok: kSoundsNow's (a reading kept its last wave's, and nobody heard it)
-        }
-        r.skip();
-    }
+    getMovers(c, s.movers, mark);
     const int slots = c.u8(0), wide = slots ? c.u8(0) : 0;
     if (slots) s.slots.order = (uint8_t)c.u8(0);
     for (int i = 0; i < slots; ++i) {

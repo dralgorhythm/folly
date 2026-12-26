@@ -17,6 +17,7 @@ int punchAmount(int stored);
 // The master WIDTH (mid/side on the bus after COMP) as a side gain, 0 mono .. 2: the two stored centre stops read exactly 1 (no stage at all)
 float mixWidth(int stored);
 // LOW, MID or HIGH in dB, -12..12: the two stored centre stops read exactly 0 (nothing runs)
+constexpr float kToneDb = 12.0f;
 float toneDb(int stored);
 
 constexpr int kFarFrom = 112;   // count-ok: where a knob with a `far` leaves its even curve (DECAY: 7.3 s)

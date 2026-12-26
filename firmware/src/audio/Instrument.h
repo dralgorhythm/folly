@@ -377,7 +377,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
     uint32_t parted_ = 0;                   // the lanes with a note that goes its own way (EngineLanes::partNotes)
     uint32_t movable_ = 0;                  // the lanes with a mover set (a bit each)
-    uint32_t moving_ = 0;                   // the lanes they moved in the last block
+    uint32_t moving_ = 0;                   // the lanes they moved in the last block (bit kMixLane: the mix)
+    float mixMoved_[app::kMixTargets] = {};
+    bool mixDue_ = false;                   // the section has something of theirs to take, or to let go of
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;
     float wheelBend_[app::kSounds] = {}, moverBend_[app::kSounds] = {};   // PITCH's two hands, in octaves: a lane gets their sum
