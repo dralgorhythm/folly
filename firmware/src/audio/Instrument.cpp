@@ -1619,40 +1619,36 @@ DBOY_COLD void Instrument::keepLast(int frames) {
 
 // The samplers, each through its lane's COLOUR and its fader (out of render(), which runs from ITCM: the voices' own loops are the hot part)
 __attribute__((noinline)) void Instrument::renderSamplers(int frames) {
-    constexpr int kPiece = 64;   // frames mixed at a time
-    float tl[kPiece], tr[kPiece];
+    if (frames < 1) return;   // (told, the compiler tests a loop's end once a frame, not twice)
+    float tl[kFxFrames], tr[kFxFrames];
     for (int p = 0; p < kSounds; ++p) {
-        if (type_[p] != core::unit::Sampler && !sampler_[p].busy()) continue;
-        if (sampler_[p].busy()) sounding_ |= 1u << p;
-        for (int off = 0; off < frames; off += kPiece) {
-            const int n = frames - off < kPiece ? frames - off : kPiece;
-            for (int i = 0; i < n; ++i) tl[i] = tr[i] = 0.0f;
-            const bool sounded = sampler_[p].busy();
-            sampler_[p].render(tl, tr, n);
-            const float g = useFx_ ? 1.0f : samplerFader(p);
-            float* ol = outL_[p] + off;
-            float* orr = outR_[p] + off;
-            if (type_[p] == core::unit::Sampler) {   // through the lane's COLOUR (a neutral one is this same gain)
-                float gl, gr;
-                if (lanes_->plainGains(p, g, gl, gr)) {   // (a turn of LEVEL or PAN glides over the piece; a lane that was silent starts on it)
-                    float* const was = samplerGain_[p];
-                    if (!sounded) { was[0] = gl; was[1] = gr; }
-                    const float dl = (gl - was[0]) / (float)n, dr = (gr - was[1]) / (float)n;
-                    for (int i = 0; i < n; ++i) { ol[i] += tl[i] * (was[0] += dl); orr[i] += tr[i] * (was[1] += dr); }
-                    was[0] = gl;
-                    was[1] = gr;
-                    continue;
-                }
-                const bool in = sounded || sampler_[p].busy();
-                wrote_ |= 1u << p;   // (its COLOUR may ring on with nothing going in)
-                lanes_->renderInput(p, in ? tl : nullptr, in ? tr : nullptr, ol, orr, n);
-                samplerGain_[p][0] = gl;   // (neutral again: it goes on from here)
-                samplerGain_[p][1] = gr;
-                continue;
-            }
-            (void)sounded;
-            for (int i = 0; i < n; ++i) { ol[i] += tl[i] * g; orr[i] += tr[i] * g; }
+        const bool own = type_[p] == core::unit::Sampler, sounds = sampler_[p].busy();   // (a hit of this block has its voice already)
+        if (!own && !sounds) continue;
+        float gl = 0.0f, gr = 0.0f;
+        const float g = useFx_ ? 1.0f : samplerFader(p);
+        const bool plain = own && lanes_->plainGains(p, g, gl, gr);   // (a neutral COLOUR is this same gain)
+        float* const was = samplerGain_[p];
+        if (sounds) {
+            sounding_ |= 1u << p;
+            for (int i = 0; i < frames; ++i) tl[i] = tr[i] = 0.0f;
+            sampler_[p].render(tl, tr, frames);
         }
+        float* ol = outL_[p];
+        float* orr = outR_[p];
+        if (!own) {
+            for (int i = 0; i < frames; ++i) { ol[i] += tl[i] * g; orr[i] += tr[i] * g; }
+            continue;
+        }
+        if (!plain) {   // through the lane's COLOUR, which may ring on with nothing going in
+            wrote_ |= 1u << p;
+            lanes_->renderInput(p, sounds ? tl : nullptr, sounds ? tr : nullptr, ol, orr, frames);
+        } else if (sounds) {   // (a turn of LEVEL or PAN glides over the block; a lane that was silent starts on it)
+            const float dl = (gl - was[0]) / (float)frames, dr = (gr - was[1]) / (float)frames;
+            float l = was[0], r = was[1];
+            for (int i = 0; i < frames; ++i) { ol[i] += tl[i] * (l += dl); orr[i] += tr[i] * (r += dr); }
+        }
+        was[0] = gl;   // (neutral again, or a hit after silence: it goes on from here)
+        was[1] = gr;
     }
 }
 
