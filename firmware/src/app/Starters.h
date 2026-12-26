@@ -16,7 +16,8 @@ namespace app {
 // A lane of a Starter: the lane head and steps it plays. Its sound is the kit's (app/FactoryKits.h): lane i plays the kit's sound i.
 struct __attribute__((packed)) StarterLane {
     Role role;            // the kit's sound's role: the lane's Energy response (PITCH is resolved from it by tools/starters.py into `pitch`)
-    uint8_t mute;
+    uint8_t mute : 1;
+    uint8_t thin : 7;     // the lane head's `rests`, 0..100: how much of it THIN has at rest when the song starts
     int16_t level;        // COLOUR LEVEL when it starts a song, 0.1 dB: the Starter's mix (the sound's trim is only its role's loudness)
     int16_t bare;         // ... on its factory kit, when it names a card kit the card does not have (StarterDef::cardKit)
     int8_t pan;           // where it stands on the card's kit, -100..100: a kit leaves PAN to the player, and a song has a stage
