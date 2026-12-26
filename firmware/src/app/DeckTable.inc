@@ -28,7 +28,7 @@ inline constexpr CardDef kDeck[] = {   // (inline: one copy in the image, howeve
     {25, CardSuit::Move, CardSlot::When, 0, 1, 12, "Fireflies Wake", "They start to agree.", "Raises Fireflies COUPLING over 8 bars."},
     {26, CardSuit::Move, CardSlot::Where, 0, 1, 13, "Throw It to the Hall", "Open the doors at the back.", "Raises the REVERB send on the busiest lane."},
     {27, CardSuit::Move, CardSlot::When, 0, 2, 14, "Let It Rumble", "Don't stop the shaking yet.", "Doubles the rate of the lowest lane, lowers Aftershock ABSORB."},
-    {28, CardSuit::Move, CardSlot::When, 0, 1, 16, "Fresh Dice", "Same rules, new luck.", "Reseeds the first World."},
+    {28, CardSuit::Move, CardSlot::When, 0, 1, 16, "Fresh Dice", "Same rules, new luck.", "Reseeds a World."},
     {29, CardSuit::Move, CardSlot::When, 0, 1, 17, "Lock It In", "Tighten every screw.", "Raises QUANTIZE on all worlds, pulling hits onto the grid."},
     {30, CardSuit::Move, CardSlot::When, 0, 2, 18, "Loosen Up", "Let it lean back in the chair.", "Raises SWING and lowers QUANTIZE on all worlds."},
     {31, CardSuit::Move, CardSlot::When, 0, 1, 20, "Lift", "Bring the room up a notch.", "Raises resting Energy one level over 4 bars."},

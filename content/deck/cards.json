@@ -372,7 +372,7 @@
      "effects": [{"do": "world_knob", "target": "Aftershock", "knob": "ABSORB", "by": -40}, {"do": "rate", "target": "lowest", "times": 2}]},
     {"id": 28, "key": "M04", "suit": "move", "slot": "when", "name": "Fresh Dice",
      "line": "Same rules, new luck.",
-     "plain": "Reseeds the first World.",
+     "plain": "Reseeds a World.",
      "effects": [{"do": "reseed", "target": "world A"}]},
     {"id": 29, "key": "M05", "suit": "move", "slot": "when", "name": "Lock It In",
      "line": "Tighten every screw.",

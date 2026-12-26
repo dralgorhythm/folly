@@ -27,7 +27,7 @@ HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
               "floor", "motion", "harmony", "air")   # L16 (+ T58's Music Box; design 16.2's role groups)
-PLACES = {"world A": "first World", "world B": "second World"}   # what a card says for a slot: A and B are nowhere on the screen
+PLACES = {"world A": "World", "world B": "World"}   # what a card says for a slot: which place a World sits in is nowhere on the screen
 WORLD_TARGETS = ("world A", "world B", "all")
 SHOWN = {"DUCK": "PUMP"}   # a parameter whose knob shows another name: a card says what the player sees
 WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What

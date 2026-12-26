@@ -14,6 +14,7 @@
 #include "app/Fmt.h"
 #include "app/Temp.h"
 #include "app/ProjectParts.h"
+#include "app/WorldWord.h"
 
 namespace app {
 
@@ -173,8 +174,10 @@ inline Minted mintCard(Project& pj, const TempLog& log, const CardCtx& c, uint16
     pj.mints = (uint16_t)(pj.mints + 1);
     m.id = id = (uint16_t)(kMintBase + pj.mints);
     m.slot = (uint8_t)mint::slotOf(m.fx[0]);
-    Str<sizeof(MintedCard::name)> name(mint::word(m.fx[0]));
-    if ((CardTarget)m.fx[0].target == CardTarget::Lane) name.ch(' ').num(m.fx[0].arg + 1);
+    const CardTarget to = (CardTarget)m.fx[0].target;
+    const bool world = to == CardTarget::WorldA || to == CardTarget::WorldB;   // (called by the World it was made on)
+    Str<sizeof(MintedCard::name)> name(world ? worldWord(pj.grounds[c.ground], to == CardTarget::WorldB).c_str() : mint::word(m.fx[0]));
+    if (to == CardTarget::Lane) name.ch(' ').num(m.fx[0].arg + 1);
     const int number = pj.mints % 100;
     name.ch(' ').ch((char)('0' + number / 10)).ch((char)('0' + number % 10));
     memcpy(m.name, name.c_str(), (size_t)name.size());
