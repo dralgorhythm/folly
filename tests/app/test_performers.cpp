@@ -788,6 +788,7 @@ void songOf(Project& pj, const std::vector<const CardDef*>& cards, Rnd&& rnd) {
         if (i % 4 == 1) k = SongKnob{pj.sounds[l].engine, MoveKind::Sound, (uint8_t)(1 + rnd(12)), (uint8_t)l};
         else if (i % 4 == 2 && world != core::kNoUnit) k = SongKnob{world, MoveKind::World, (uint8_t)rnd(cap::kWorldKnobs), (uint8_t)w};
         else if (i == 3) k = SongKnob{core::kNoUnit, MoveKind::Energy, 0, 0};
+        else if (i % 4 == 3) k = SongKnob{core::kNoUnit, MoveKind::Thin, 0, (uint8_t)l};
         const KnobRange to = knobRange(k, engines::paramsOf);
         if (!to.known || !knobSpot(pj, k, 0).at) continue;
         for (int m = 0; m < 2; ++m) moveSet(pj.moves, moveOf(rnd(2), (uint32_t)rnd(cap::kStepsPerBar), k, to.lo + rnd(to.hi - to.lo + 1)));

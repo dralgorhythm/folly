@@ -397,7 +397,7 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
         else if (s.world) to = s.world->knob[s.knob].def;
         else if (k.kind == KnobRef::Value && k.unit == core::unit::Sampler) to = pageDef(kLanePageIds[k.index / kParamsPerPage]).p[k.index % kParamsPerPage].def;
         else if (k.kind == KnobRef::Value && paramDesc(ParamId{k.unit, k.index}, d)) to = d.def;
-        else if (k.kind != KnobRef::Listen) known = false;   // (MISCHIEF and a listen depth start at none)
+        else if (k.kind != KnobRef::Listen && k.kind != KnobRef::Thin) known = false;   // (MISCHIEF, a listen depth and THIN start at none)
     }
     if (!known) { say(Toast::NoStart, name); return; }
     undo_.begin(clock_.nowMs());
