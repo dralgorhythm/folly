@@ -32,8 +32,9 @@ CLEAR = 0.05   # of the knob's range: less than that is a trim, not a setting an
 WITH_MODELS = {"DELAY", "REVERB", "PUNCH"}   # the effects that come in models: one read without any is a fault of the reader here
 NO_PAGE = ("SENDS", "SLOTS", "AMP SIM")   # no effect of their own; and the amp, which has no page: a sound translated from the old engine carries it
 NOT_A_CHOICE = {"colour LEVEL", "colour PAN", "engine GRAIN SAMPLE"}   # the loudness trim, the lane's place, and a sample's number
+NO_KNOB = {"PRISM": "LFO "}   # an engine's values that no page has a knob for, by the start of their names: the lane's movers do it
 # a knob -> the knob that has to be off its default for it to be heard, by the start of its name
-NEEDS = {"PRISM": {"LFO DEPTH": None, "LFO ": "LFO DEPTH", "F2 TYPE": None, "F2 ": "F2 TYPE", "STACK ": "STACK", "O2 LEVEL": None, "O2 ": "O2 LEVEL", "RING": "O2 LEVEL"},
+NEEDS = {"PRISM": {"F2 TYPE": None, "F2 ": "F2 TYPE", "STACK ": "STACK", "O2 LEVEL": None, "O2 ": "O2 LEVEL", "RING": "O2 LEVEL"},
          "COLOUR": {"ENV DECAY": "ENV"}}
 
 
@@ -53,6 +54,8 @@ def knob_sets(tag, table, defs, rows):
     """{feature: examples} over the value rows, for one table of knobs."""
     out, at = {}, {d["name"]: i for i, d in enumerate(defs)}
     for i, d in enumerate(defs):
+        if d["name"].startswith(NO_KNOB.get(table, "\0")):
+            continue
         need = at.get(heard_at(table, d["name"]))
         vals = [v[i] for v in rows if i < len(v) and (need is None or v[need] != defs[need]["def"])]
         if d.get("list"):
