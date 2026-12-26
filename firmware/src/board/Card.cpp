@@ -2,6 +2,7 @@
 #include "core/capacity/Phrases.h"
 #include "core/capacity/Screen.h"
 #include "board/Card.h"
+#include "gfx/Cast.h"
 
 #include "app/FactoryPhrases.h"
 #include "app/MidiPhrase.h"
@@ -1605,21 +1606,22 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
 
 namespace {
 // One NBD1 file read whole into SDRAM and parsed into `bd`. SDRAM is a bump heap (nothing is given back), so memory is taken only for a file whose
-// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare` for the next: at most one block a
-// size is ever lost
-bool readNbd(const char* path, gfx::Backdrop& bd, uint8_t*& spare, size_t& spareBytes) {
+// first chunk says a backdrop of exactly its size, and the block of one that still fails is kept in `spare`, with
+// the room it was made with, for the next that fits: at most one is lost, or one each time a file is larger than it
+bool readNbd(const char* path, bool figures, gfx::Backdrop& bd, uint8_t*& spare, size_t& spareBytes) {
     const bool opened = f_open(&gFile, path, FA_READ) == FR_OK;
     bool ok = opened;
     const size_t bytes = ok ? (size_t)f_size(&gFile) : 0;
     UINT first = (UINT)(bytes > sizeof(gBuf) ? sizeof(gBuf) : bytes), got = 0;
     ok = ok && bytes >= gfx::kBackdropHeader && bytes <= gfx::kBackdropFileMax && f_read(&gFile, gBuf, first, &got) == FR_OK && got == first;
     if (ok) {
-        const int art = gBuf[4], w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
-        ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && bytes == gfx::kBackdropHeader + (size_t)w * h / 2;
+        const int art = gBuf[4], left = gBuf[6] | gBuf[7] << 8, w = gBuf[8] | gBuf[9] << 8, h = gBuf[10] | gBuf[11] << 8;
+        ok = memcmp(gBuf, "NBD1", 4) == 0 && art && w * art == gfx::kWidth && h * art == gfx::kHeight && left < (figures ? h : 1) && bytes == gfx::kBackdropHeader + (size_t)w * (size_t)(h - left) / 2;
     }
     uint8_t* block = nullptr;
+    size_t room = bytes;
     if (ok) {
-        if (spare && spareBytes >= bytes) { block = spare; spare = nullptr; }
+        if (spare && spareBytes >= bytes) { block = spare; room = spareBytes; spare = nullptr; }
         else block = new uint8_t[bytes];   // kept until the board restarts
         memcpy(block, gBuf, first);
     }
@@ -1631,10 +1633,10 @@ bool readNbd(const char* path, gfx::Backdrop& bd, uint8_t*& spare, size_t& spare
     }
     if (opened) f_close(&gFile);
     if (ok && gfx::Backdrop::parse(block, bytes, bd)) return true;
-    if (block && (!spare || bytes > spareBytes)) {   // the larger block is the one worth keeping
+    if (block && (!spare || room > spareBytes)) {   // the larger block is the one worth keeping
         delete[] spare;   // (a no-op on the board's SDRAM)
         spare = block;
-        spareBytes = bytes;
+        spareBytes = room;
     } else {
         delete[] block;
     }
@@ -1670,7 +1672,7 @@ int Card::loadBackdrops(gfx::BackdropShelf& shelf) {
     for (int k = 0; k < n; ++k) {
         char* const end = path + strlen(shipped(path, "BD/bd00000.nbd")) - strlen(".nbd");
         for (int i = 1, v = ids[k]; i <= kIdDigits; ++i, v /= 10) end[-i] = (char)('0' + v % 10);
-        if (readNbd(path, shelf.bd[shelf.count], spare, spareBytes)) shelf.world[shelf.count++] = ids[k];
+        if (readNbd(path, ids[k] >= gfx::kCast, shelf.bd[shelf.count], spare, spareBytes)) shelf.world[shelf.count++] = ids[k];
         else ++shelf.skipped;
     }
     delete[] spare;
@@ -1681,7 +1683,7 @@ bool Card::loadSplash(gfx::Backdrop& bd) {
     uint8_t* spare = nullptr;
     size_t spareBytes = 0;
     char path[24];
-    const bool ok = mounted() && readNbd(shipped(path, "BD/SPLASH.NBD"), bd, spare, spareBytes);
+    const bool ok = mounted() && readNbd(shipped(path, "BD/SPLASH.NBD"), false, bd, spare, spareBytes);
     delete[] spare;
     return ok;
 }

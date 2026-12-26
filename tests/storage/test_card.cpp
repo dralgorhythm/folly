@@ -37,6 +37,7 @@
 #include "main.h"
 #include "memory/SdramHeap.h"
 #include "app/Toasts.h"
+#include "gfx/Cast.h"
 
 using namespace app;
 
@@ -1402,8 +1403,8 @@ static void testSongBeforePitch() {
 }
 
 static void testBackdrops() {
-    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile");
-    CHECK(!ff.empty() && !sand.empty());
+    const std::vector<uint8_t> ff = backdropFile("fireflies"), sand = backdropFile("sandpile"), figures = backdropFile("loom_cast");
+    CHECK(!ff.empty() && !sand.empty() && figures.size() > gfx::kBackdropHeader && figures.size() < ff.size());   // (stored without its blank rows)
     gfx::Backdrop want;
     CHECK(gfx::Backdrop::parse(ff.data(), ff.size(), want));
     std::vector<uint8_t> bad = sand;
@@ -1421,6 +1422,14 @@ static void testBackdrops() {
         putFile(p, bad);
     }
     putFile("MY FOLLY/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));   // cut short
+    putFile("MY FOLLY/BD/bd00031.nbd", figures);   // rows left out: only a sheet of figures may
+    putFile("MY FOLLY/BD/bd01011.nbd", figures);
+    std::vector<uint8_t> small = figures;
+    small[5] = 15;
+    small.back() = 0xFF;
+    putFile("MY FOLLY/BD/bd01012.nbd", bad);
+    putFile("MY FOLLY/BD/bd01013.nbd", small);   // damaged, and shorter than the block it reads into: that keeps its size,
+    putFile("MY FOLLY/BD/bd01014.nbd", ff);      // so a whole picture still fits it
     putFile("MY FOLLY/BD/bd00000.nbd", ff);   // kNoUnit names no world
     putFile("MY FOLLY/BD/bd70000.nbd", ff);   // past a 16-bit id
     putFile("MY FOLLY/BD/bd011.nbd", ff);     // the old three-digit name
@@ -1431,14 +1440,14 @@ static void testBackdrops() {
     sd::resetCounts();
     gfx::BackdropShelf shelf;
     gBigBlocks = 0;
-    CHECK(board::card.loadBackdrops(shelf) == 2);
-    CHECK(shelf.skipped == 6);
-    CHECK(gBigBlocks == 3);   // the two on the shelf, and one for all five damaged files
+    CHECK(board::card.loadBackdrops(shelf) == 4);
+    CHECK(shelf.skipped == 9);
+    CHECK(gBigBlocks == 4);   // one for each on the shelf: the seven damaged files shared two of theirs
     CHECK(shelf.world[0] == core::unit::Fireflies && shelf.world[1] == core::unit::Aftershock);
     const gfx::Backdrop* a = shelf.find(core::unit::Fireflies);
     CHECK(a && a->hash == want.hash && a->art == 3 && memcmp(a->px, ff.data() + gfx::kBackdropHeader, ff.size() - gfx::kBackdropHeader) == 0);
-    CHECK(!shelf.find(20) && !shelf.find(30) && !shelf.find(core::kNoUnit));
-    CHECK(shelf.bytes() == ff.size() + sand.size());
+    CHECK(!shelf.find(20) && !shelf.find(30) && !shelf.find(31) && !shelf.find(core::kNoUnit));
+    CHECK(shelf.find(core::unit::Fireflies + gfx::kCast) && shelf.bytes() == 2 * ff.size() + sand.size() + figures.size());
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     // more than the shelf holds, written highest id first: the lowest ids load, whatever the directory's order
@@ -1455,8 +1464,8 @@ static void testBackdrops() {
     CHECK(board::card.loadBackdrops(shelf) == cap::kBackdrops);
     CHECK(shelf.skipped == 3);
     for (int i = 0; i < cap::kBackdrops; ++i) CHECK(shelf.world[i] == 100 + i);
-    printf("  card: backdrops loaded at boot in id order (%zu bytes for 2), damaged and extra ones skipped and counted, nothing written\n",
-           ff.size() + sand.size());
+    printf("  card: backdrops loaded at boot in id order (%zu bytes for 4), damaged and extra ones skipped and counted, nothing written\n",
+           2 * ff.size() + sand.size() + figures.size());
 }
 
 // Kits (app/Kit.h, C07 #335): /MY FOLLY/KITS/*.KIT read into the bank at boot in name order, whatever the directory's; a damaged file, another

@@ -628,7 +628,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 const uint32_t* const how = reinterpret_cast<const uint32_t*>(payloadOf(c));
                 const int step = (int)how[0], art = (int)how[1], fw = c.w - 2 * c.radius;
                 const uint8_t* const px = c.bd->px;
-                const int half = c.bd->w / 2, keys[4] = {px[0] & 15, px[0] >> 4, px[1] & 15, px[1] >> 4};
+                const int keys[4] = {px[0] & 15, px[0] >> 4, px[1] & 15, px[1] >> 4};   // count-ok: a sheet's keys (gfx/Cast.h)
                 uint16_t pal[kBackdropColours];
                 memcpy(pal, c.bd->pal, sizeof pal);
                 pal[keys[1]] = c.c;
@@ -639,7 +639,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 const int across = fw / art, dir = c.flag & kMirror ? -step : step;
                 for (int down = (ya - c.y) / art; c.y + down * art < yb; ++down) {   // a stored row: the same runs on each of its screen rows
                     const int row = c.flag & kUpset ? c.h / art - 1 - down : down;
-                    const uint8_t* src = px + (size_t)((row * step >> 8) + c.a2) * half;
+                    const uint8_t* src = c.bd->stored((row * step >> 8) + c.a2);
                     const int at = c.x + c.radius + (c.radius ? swung(down * 5 + (c.flag >> 2), c.radius) : 0);   // count-ok: how fast the swing goes down the water
                     const int xa = imax(cx0, at), xb = imin(cx1, at + fw), ra = imax(ya, c.y + down * art), rb = imin(yb, c.y + (down + 1) * art);
                     if (xa >= xb) continue;
@@ -725,12 +725,12 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
 
 // What a live sheet's figure shows in [x0, x1) by [y0, y1): the colours of its stored pixels there. Only one that stands upright and whole is told apart so finely.
 uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
-    const int art = (int)reinterpret_cast<const uint32_t*>(payloadOf(c))[1], half = c.bd->w / 2;
+    const int art = (int)reinterpret_cast<const uint32_t*>(payloadOf(c))[1];
     if (c.flag || c.radius || c.w / art > c.bd->w || art < c.bd->art) { x0 = c.x; y0 = c.y; x1 = c.x + c.w; y1 = c.y + c.h; }
     uint32_t h = 2166136261u;
     const int from = ((x0 - c.x) / art + c.a1) / 2, to = ((x1 - 1 - c.x) / art + c.a1) / 2;
     for (int sy = (y0 - c.y) / art + c.a2; sy <= (y1 - 1 - c.y) / art + c.a2; ++sy) {
-        const uint8_t* const src = c.bd->px + (size_t)sy * half;
+        const uint8_t* const src = c.bd->stored(sy);
         for (int i = from; i <= to; ++i) h = (h ^ ((uint32_t)c.bd->pal[src[i] & 15] | (uint32_t)c.bd->pal[src[i] >> 4] << 16)) * 16777619u;
     }
     return h;

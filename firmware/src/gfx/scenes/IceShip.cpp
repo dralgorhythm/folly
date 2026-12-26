@@ -59,14 +59,16 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     const float ran = (float)moves.past[0] / crossMs, stays = unit(1.9f - ran);
     if (stays > 0.0f) {
         const uint8_t clear = (uint8_t)((cast->px[0] & 15) * 17), line = cast->px[0] >> 4;   // count-ok: two to a byte
-        for (int y = kOld; y < kFrom + kRows; ++y)
+        for (int y = kOld; y < kFrom + kRows; ++y) {
+            const uint8_t* const from = cast->stored(y);
             for (int x = 0; x < kHalf; ++x) {
-                const uint8_t b = cast->px[(size_t)y * kHalf + (size_t)x];
+                const uint8_t b = from[x];
                 if (b == clear) continue;
                 const float dx = ((float)(2 * x) - hullX) / kFlat, dy = (float)y - hullY, behind = kReach * ran - sqrtf(dx * dx + dy * dy);
                 const int lit = nearest(3.0f * stays * (behind < 0.0f ? 1.0f + behind * 0.09f : 1.0f - behind * 0.016f));
                 if (lit > 0) for (int k = 0; k < 2; ++k) if ((b >> (4 * k) & 15) == line) run(2 * x + k, 2 * x + k + 1, y, (uint8_t)(OLD - 1 + lit));   // count-ok: two to a byte
             }
+        }
     }
 
     // the crack to us, and with ECHO another back to her. Between the hits it is a pale hairline; the white point and the lane's colour behind it are the hit
