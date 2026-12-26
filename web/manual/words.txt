@@ -338,7 +338,7 @@ KEY: The song's home note.
 SCALE: The notes that belong to the song.
 RATE: How many bars a chord lasts when it has no length of its own.
 WANDER: The chance that a near relative plays instead.
-ADVANCE: What moves the chords on: the BAR, or one voice of world A or B.
+ADVANCE: What moves the chords on: the BAR, or one voice of a World.
 TURNAROUND: The last bar of a held FILL plays the fifth chord, and the bar line comes home.
 CLOCK: Who keeps time: INT is Folly, MIDI and SYNC are the sockets.
 TEMP RELEASE: What letting go of TEMP does: PUNCH snaps home, GLIDE slides.

@@ -44,7 +44,7 @@ class MoversMode final : public ModeController {
     void depthText(const Mover& m, Text& out) const;
     void targetName(uint8_t target, Text& out) const;
     void targetRest(uint8_t target, Text& out) const;   // the same with where its own knob was left: "FILTER 50%". PITCH has no knob: its name
-    void sourceName(uint8_t source, Text& out) const;   // "SINE", "A TENSION" (a slot with no world: "A WORLD"), "VEL"
+    void sourceName(uint8_t source, Text& out) const;   // "SINE", "FIRE TENSION" (the only World: "TENSION"; a slot with none: "WORLD"), "VEL"
 
    private:
     bool span(const Bind& b, const Mover& m, int& value, int& lo, int& hi) const;   // a knob's place on its travel

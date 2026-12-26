@@ -7,6 +7,7 @@
 #include "app/ListenFrom.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
+#include "app/WorldWord.h"
 #include "app/modes/SlotPages.h"
 #include "app/modes/SoundMode.h"
 #include "core/Id.h"
@@ -224,9 +225,9 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
                 int v, lo, hi;
                 span(b, m, v, lo, hi);
                 c.label.add("FOLLOW");
-                if (face_ == ALL) {   // (A or B: whose World; which of its readings, SOURCE says)
+                if (face_ == ALL) {   // (whose World; which of its readings, SOURCE says)
                     const int slot = moverSlot(m.source);
-                    if (slot >= 0) c.tag.ch(slot ? 'B' : 'A'); else { Text from; sourceName(m.source, from); c.tag.add(from.c_str()); }
+                    if (slot >= 0) c.tag.add(worldWord(p_.pattern(), slot).c_str()); else { Text from; sourceName(m.source, from); c.tag.add(from.c_str()); }
                 }
                 c.value.add(kFollowNames[clampi(v, 0, kMoverFollows - 1)]);
                 break;
@@ -264,7 +265,7 @@ void MoversMode::sourceName(uint8_t source, Text& out) const {
     const int slot = moverSlot(source), index = slot >= 0 ? (source - MSRC_WORLD) % kReadingsRoom : source - MSRC_ZERO;
     if (index < 0 || index >= cap::kReadings) { out.ch('-'); return; }
     const worlds::WorldDesc* w = worlds::find(slot < 0 ? core::unit::Transport : p_.pattern().worlds[slot].type);
-    if (slot >= 0) out.ch(slot ? 'B' : 'A').ch(' ');
+    if (slot >= 0 && w && manyWorlds(p_.pattern())) out.add(worldWord(p_.pattern(), slot).c_str()).ch(' ');
     if (w && w->readingName[index]) out.add(w->readingName[index]); else if (w) out.num(index + 1); else out.add("WORLD");
 }
 
