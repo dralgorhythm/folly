@@ -1646,7 +1646,7 @@ PRISM_COLD float cost(const void* patch) {
         case kChip: c += 0.1f; break;
         case kAdditive: {
             const float cyc = 261.6f * octave * P.invSr, want = 1.0f + (float)(kPartials - 1) * P.shape, n = fminf(want, 0.45f / cyc);
-            c += (0.12f + 0.072f * n) / (float)everyOf(n * cyc);
+            c += (0.28f + 0.026f * n) / (float)everyOf(n * cyc);   // (at rest: a mover sets the partials up again every block, 0.19 + 0.039 n more)
             break;
         }
         case kFormant: c += P.morph > 0.0f ? 0.29f : 0.22f; break;
