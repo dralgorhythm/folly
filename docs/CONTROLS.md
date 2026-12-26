@@ -7,7 +7,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
-| HOME | HOME | any | TEMPO · ALL FILTER · ENERGY · MAIN | DELAY 1 · LEVEL 1 · THIN 1 · FILTER 1 |
+| HOME | HOME | any | TEMPO · ALL FILTER · ENERGY · MAIN | DELAY 1 · FILTER 1 · THIN 1 · LEVEL 1 |
 | WORLD | WORLD | any | LANE 1 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | NOTES | NOTES | any | PITCH · ROOT · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · SLIDE |
 | STEPS | STEPS | any | PATTERN · HITS · ROTATE · FILL | RATE · LENGTH · LILT · LEAN |
@@ -46,7 +46,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | WHOLE MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
 | WHOLE MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE | SCROLL · SCROLL x3 · BRIGHT · LENGTH |
-| DECK | HAND | any | CARD 1 · SWING · ENERGY · MAIN | — · — · — · — |
+| DECK | HAND | any | TEMPO · ALL FILTER · ENERGY · MAIN | CARD 1 · SWING · — · — |
 | DECK | SONG | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · BARS G1 · TEMPO G1 · ROUND |
 | DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |

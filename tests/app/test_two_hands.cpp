@@ -57,6 +57,12 @@ void nineDots() {
     ok(main - r.pj->master == 1, "nine dots and a turn is a turn");
     down(r, Key::Spare); r.ui->turn(3, -1); up(r, Key::Spare);
     ok(main - r.pj->master > 4, "the knob key and a turn goes further");
+    down(r, Key::Shift); ok(knob(r, 0) == "TEMPO", "nine dots changes no knob of HOME's"); up(r, Key::Shift); wait(r, 400);
+    const int swing = r.pj->swing, tempo = r.pj->bpm;
+    down(r, Key::Spare); ok(knob(r, 0) == "SWING", "the knob key: TEMPO's is SWING");
+    r.ui->turn(0, 1); ok(r.pj->swing == swing + 1, "... one a click"); up(r, Key::Spare);
+    r.ui->turn(0, 1); ok(r.pj->bpm == tempo && r.pj->swing == swing + 1, "let go in the middle of the turn: the rest of it does not go to TEMPO");
+    wait(r, 400); r.ui->turn(0, 1); ok(r.pj->bpm == tempo + 1, "... and the next turn does");
 }
 void cards() {
     Rig r; start(r);
@@ -117,12 +123,12 @@ void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is 
     lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "a lane key writes its chord and picks no lane");
     r.key(Key::SongK); ok(slots() == was, "... and UNDO takes it back");
 }
-void handKnobs() {   // HAND has HOME's ENERGY and MAIN in their places; a card that moved ENERGY takes only its own part back
+void handKnobs() {   // HAND has HOME's upper row; a card that moved ENERGY takes only its own part back
     Rig r; start(r);
     std::string home, hand;
-    for (int k = 2; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row's right half
+    for (int k = 0; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row
     r.key(Key::Glob);
-    for (int k = 2; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row's right half
+    for (int k = 0; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row
     ok(home == hand, "HAND's top knobs are HOME's");
     const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
 }

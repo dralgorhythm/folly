@@ -11,7 +11,7 @@
     ... --control --ahead                                    ... spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
-    tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block over its first Ground, exit 1 over STARTER_MOST: a minute, or
+    tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block while its tune plays twice, exit 1 over STARTER_MOST: two and a half minutes, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense). Each on its card kit, as a player with the card hears it
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
@@ -48,10 +48,12 @@ LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mea
 QUARTER = 344              # blocks
 DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
+STARTER_TWICE = 37000      # and its tune twice: the bar where it begins again has the last one's tails under it, and was RUSH HOUR's dearest
 STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect added: over about 70 the load control rests most of what a player adds (#1456)
 # What a song may take instead, and why. KITE SEASON: cards K12 and K16 played it with twelve effects on top and no block was late. All three have LAMP, CREASE or
-# SINGER in their kit (#1612) and leave 17 to 32% of every block with the sound made ahead (`room: ahead`), where one dear block borrows from the next
-STARTER_MORE = {"KITE SEASON": 79, "RUSH HOUR": 73, "LEMON SODA": 73}
+# SINGER in their kit (#1612) and leave 17 to 32% of every block with the sound made ahead (`room: ahead`), where one dear block borrows from the next.
+# RUSH HOUR's is one block in eight bars, where its four-bar tune begins again. With twelve effects on top (`--slots 4 --control --ahead`) none is late and the load control rests nothing.
+STARTER_MORE = {"KITE SEASON": 79, "RUSH HOUR": 88, "LEMON SODA": 73}
 
 KIT_SONGS = ("S01", "S14")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
 WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter
@@ -231,7 +233,7 @@ def check_starters(board, tmp, base):
     rows = changed_starters(base) if base else list(range(FIRST_STARTER, int(board.run([]).split()[0])))
     if not rows:
         return print(f"no Starter's song or kit differs from {base}")
-    most = table(board, STARTER_BLOCKS, rows, (0, 0, 0, 0), 0, on_card(board, tmp))
+    most = table(board, STARTER_TWICE, rows, (0, 0, 0, 0), 0, on_card(board, tmp))
     if over := [f"{name} ({m:.1f}% at block {at})" for name, m, at in most if m > STARTER_MORE.get(name, STARTER_MOST)]:
         sys.exit(f"over {STARTER_MOST}% of a block, or its own limit in STARTER_MORE: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
