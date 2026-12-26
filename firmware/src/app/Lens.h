@@ -109,6 +109,7 @@ struct Chord {
     const int* iv;
     int tri;        // the tones a single note counts round
     uint8_t tag;    // tagOf: what a note written over it is marked with
+    int all = 0;    // the notes it sounds with (its own kind's, or the Ground's STACK: a seventh, a ninth), which TO CHORD fits to. 0: tri
 };
 
 // The chord a mark names, in the scale its lane was written in: its root above the key note and the tones a note counts round
@@ -165,11 +166,12 @@ inline int withChord(int y, uint8_t marks, int hs, int now, int base, const Chor
     return doJob(jobOf(y, s.root, s.iv, s.tri, hs), base, c.root, c.bass, c.iv, c.tri, now, bassLane);
 }
 
-// TO CHORD: the nearest note of chord `c` to q (the lower on a tie)
+// TO CHORD: the nearest note of chord `c` to q (the lower on a tie), of every note the chord sounds with: a tune on its seventh stays there.
+// (FOLLOWS CHORD counts round `tri` alone.) The ninth is the one a chord lane plays (Theory.h easeNinth).
 inline int toChord(int q, const Chord& c) {
     int best = 99;
-    for (int k = 0; k < c.tri; ++k) {
-        int d = mod(c.root + c.iv[k] - q, 12);
+    for (int k = 0, n = c.all > c.tri ? c.all : c.tri; k < n; ++k) {
+        int d = mod(c.root + (k == kNinth - 1 ? easedNinth(c.iv) : c.iv[k]) - q, 12);
         if (d > 6) d -= 12;
         const int a = d < 0 ? -d : d, b = best < 0 ? -best : best;
         if (a < b || (a == b && d < best)) best = d;

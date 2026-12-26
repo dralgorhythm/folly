@@ -6877,7 +6877,7 @@ static void testSourceKnobs() {
     ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
     r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
     h.pitch = (uint8_t)Follow::Free;
-    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "NEEDS PITCH ON KEY"), "FREE: they do nothing and say why: " + r.toast());
+    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "NEEDS PITCH: FOLLOWS"), "OWN NOTES: they do nothing and say why: " + r.toast());
     h.source = SRC_EUCLID; h.energy = ER_BOTH;
     ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "RATE" && r.label(5) == "LENGTH", "Euclid: FILL in the free place, RATE where a phrase has it");
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");

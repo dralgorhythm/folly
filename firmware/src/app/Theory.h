@@ -209,9 +209,8 @@ inline int stackNotes(int stack) { return kTriad + (stack < STACK_NINTH ? stack 
 
 // The scale puts a flat ninth on a minor chord (the V and II of MINOR, the III and VII of MAJOR), a semitone against its root. A player takes the
 // eleventh there, or over a flat fifth, which the eleventh rubs too, the root again. Over a major third the flat ninth is the sound wanted, and stays.
-inline void easeNinth(int* iv) {
-    if (iv[4] == 13 && iv[1] == 3) iv[4] = iv[2] == 7 ? 17 : 12;
-}
+inline int easedNinth(const int* iv) { return iv[4] == 13 && iv[1] == 3 ? (iv[2] == 7 ? 17 : 12) : iv[4]; }   // count-ok: the rule's own semitones
+inline void easeNinth(int* iv) { iv[4] = easedNinth(iv); }
 inline int stackedChord(int scale, int degree, int stack, int* out) {
     const int n = diatonicChord(scale, degree, stackNotes(stack), out);
     if (stack == STACK_NINTH) easeNinth(out);

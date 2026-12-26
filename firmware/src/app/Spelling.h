@@ -103,6 +103,7 @@ inline lens::Chord chordAtStep(const Project& pj, const Ground& g, int step, int
     const int notes = n ? n : stackNotes(p.stack), b = p.own[slot].bass;
     c.bass = b && b != kBassHold ? bassBy(c.root, c.root + iv[b < notes ? b : notes - 1]) : c.root;
     c.tag = tagAt(g, step);
+    c.all = notes;
     return c;
 }
 

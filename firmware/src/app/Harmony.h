@@ -36,14 +36,14 @@ struct HeardChord {
     // What its slot has of its own (app/Model.h ChordOwn), read when it is dealt:
     uint32_t pos = 0;          // steps into its Ground's progression
     uint8_t kind = 0;          // 0: the Ground's STACK; else a ChordKind + 1, and `n` is its notes
-    uint8_t n = 0, tri = kTriad;   // tri: the tones a single note counts round
+    uint8_t n = 0, tri = kTriad, all = kTriad;   // tri: the tones a single note counts round; all: the notes it sounds with (n, or the Ground's STACK)
     uint8_t inv = 0, spread = 0;   // 0: led from the chord before, the Ground's SPREAD; else + 1
     int8_t oct = 0;
     uint8_t bassOf = 0;        // ChordOwn::bass
     int8_t held = -1;          // the pitch class a bass had under the chord before (kBassHold); -1: none
     int bass = 0;              // what a bass plays under it, semitones above the tonic (its root, unless the slot says)
     uint8_t tag = 0;           // what a note written over it is marked with (app/Lens.h tagOf)
-    lens::Chord lens() const { return {root, bass, iv, tri, tag}; }
+    lens::Chord lens() const { return {root, bass, iv, tri, tag, all}; }
 };
 
 class Harmony {

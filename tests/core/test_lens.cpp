@@ -22,6 +22,7 @@ void deal(Now& n, int scale, int degree, bool borrow, int kind /* a ChordKind, -
     n.c.tri = kind >= 0 && notes < kTriad ? notes : kTriad;
     n.c.bass = bassTone ? bassBy(n.c.root, n.c.root + n.iv[bassTone]) : n.c.root;
     n.c.tag = lens::tagOf(degree, borrow, lens::shapeOf(kind));
+    n.c.all = notes;   // (0: the Ground's STACK, a triad here unless the test says)
 }
 lens::Lane lane(Follow f, int over, int hs, int now, int base = 0, bool bass = false) {
     return {f, (uint8_t)(over | hs << 4), (int8_t)base, (uint8_t)now, bass};
@@ -135,6 +136,20 @@ void testLenses() {
     ok(through(Follow::InKey, fs, c) == 65, "IN KEY: the nearest note of the scale, the lower on a tie");
     ok(through(Follow::ToChord, fs, c) == 67, "TO CHORD: the nearest note of the chord");
     ok(through(Follow::Chord, fs, c) == 66, "FOLLOWS CHORD under its own chord: itself");
+    // ... of every note the chord sounds with: under G with a seventh (its own, or the Ground's STACK) an F is the chord's and stays; a triad sends it to G
+    const lens::Spelt fn = lens::Spelt{5, 0};
+    Now g7, g, e9, e9own;
+    deal(g7, major, 4, false, CK_SEVENTH);
+    deal(g, major, 4, false, -1);
+    ok(through(Follow::ToChord, fn, g7) == 65 && through(Follow::ToChord, fn, g) == 67, "TO CHORD: a note on the chord's seventh is not moved");
+    g.c.all = kSeventh;   // (the Ground's STACK is 7TH)
+    ok(through(Follow::ToChord, fn, g) == 65, "... nor when the seventh is the Ground's");
+    ok(through(Follow::Chord, lens::atNotch(3, Follow::Chord, 0 | major << 4, g7.c.tag), g7) == 67 + 12, "FOLLOWS CHORD still counts round three: the fourth tone is the root, an octave up");
+    // E minor's ninth in C major is F, a semitone on its root: a chord lane plays A there (Theory.h easeNinth), so an F goes to the E
+    deal(e9, major, 2, false, -1);
+    e9.c.all = kNinth;
+    deal(e9own, major, 2, false, CK_NINTH);
+    ok(e9.iv[4] == 13 && through(Follow::ToChord, fn, e9) == 64 && through(Follow::ToChord, fn, e9own) == 64 && through(Follow::ToChord, lens::Spelt{9, 0}, e9) == 69, "TO CHORD: a ninth chord's ninth is the one it is played with");
     ok(through(Follow::Chord, fs, f) == 72, "... under F: the same job, a semitone over the scale's note above the third");
     // E over C: the third. Under F it is F's third; in C minor, FOLLOWS KEY, the minor third; in D it moves with the key, IN KEY it stays and fits
     const lens::Spelt e = lens::spell(64, lane(Follow::Free, 0, major, major), root, key, false, &c.c);

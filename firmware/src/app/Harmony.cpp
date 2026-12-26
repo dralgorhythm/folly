@@ -154,6 +154,7 @@ void Harmony::dealTones(HeardChord& c) {
     else { diatonicChord(c.scale, c.degree, kMaxChordNotes, c.iv); c.n = 0; }
     c.tri = (uint8_t)(c.kind && c.n < kTriad ? c.n : kTriad);
     const int notes = c.n ? c.n : stackNotes(pj_.grounds[c.ground < kGrounds ? c.ground : 0].prog.stack);
+    c.all = (uint8_t)notes;
     c.bass = c.bassOf == kBassHold ? (c.held >= 0 ? bassBy(c.root, c.held) : c.root) : c.bassOf ? bassBy(c.root, c.root + c.iv[c.bassOf < notes ? c.bassOf : notes - 1]) : c.root;
     c.tag = lens::tagOf(c.degree, (c.flags & kChordBorrow) != 0, lens::shapeOf(c.kind ? c.kind - 1 : -1));
     c.serial = nextSerial();   // (new tones: a lane's led voicing is led again)
