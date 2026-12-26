@@ -815,7 +815,7 @@ DBOY_COLD void Sequencer::echoNote(const Ev& src, int target, int raw, core::Tic
         Ev e = src;   // same place, gate and velocity: the target's hit, on f's sound, from f's root (its own scale step as the target's note)
         const bool smp = laneSampler(f);
         int pitch = raw - rootOf(target) + rootOf(f);
-        if (lensOf(f) == Follow::InKey) pitch = scaled(pitch);
+        if (!smp && lensOf(f) != Follow::Free) pitch = scaled(pitch);   // (in key, as a lane that follows another always was: but OWN NOTES, which nothing fits)
         e.note.part = laneSound(f);
         e.note.lane = (uint8_t)f;
         e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
