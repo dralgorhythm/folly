@@ -137,6 +137,38 @@ void testTapsAndCombine() {
     CHECK(count(r.sink, core::ProbeKind::Hit, 4) == 0 && !r.lane(4).empty(), "the step lane plays its own steps only");
 }
 
+// The lane's own pattern, whatever it is, stays as it is under a World: BOTH plays it as it plays alone, at its own SPEED, and a phrase stays in use
+void testOwnPatternUnderneath() {
+    const char* const kinds[] = {"steps at half speed", "a EUCLID", "a phrase"};
+    for (int kind = 0; kind < 3; ++kind) {   // count-ok: the three
+        std::vector<uint32_t> own[2];
+        for (const int over : {0, 1}) {
+            Run r(play::makeWorldsFireflies);
+            constexpr int l = 4;   // (its lane of steps)
+            app::LaneHead& h = r.pj->grounds[0].lanes[l];
+            h.len = 16;
+            if (kind == 0) app::setStepRate(h, app::PR_HALF);
+            else if (kind == 1) { h.source = app::SRC_EUCLID; h.euK = 5; }
+            else {
+                app::Phrase& p = r.pj->phrases[0];
+                p.id = app::kOwnPhraseId0;
+                p.len = 16;
+                for (int i = 0; i < 16; ++i) { app::freshStep(p.steps[i], 60); app::setStepOn(p.steps[i], i % 5 == 1); }
+                h.source = app::SRC_PHRASE;
+                h.phrase = p.id;
+            }
+            if (over) app::intoWorld(h, 0, 0, app::COMB_BOTH);
+            CHECK(kind != 2 || app::phraseInUse(*r.pj, h.phrase), "the phrase is in use, over %d", over);
+            r.play(4);
+            int world = 0;
+            for (const core::ProbeEvent& e : r.sink.probes)
+                if (e.kind == core::ProbeKind::Hit && e.a == l) { if (e.b == (uint8_t)core::Origin::World) ++world; else own[over].push_back(e.tick); }
+            CHECK((world > 0) == (over > 0), "%s: %d World hits, over %d", kinds[kind], world, over);
+        }
+        CHECK(own[0].size() > 5 && own[0] == own[1], "%s: %zu hits alone, %zu beside a World", kinds[kind], own[0].size(), own[1].size());
+    }
+}
+
 void testBlockSizeInvariance() {
     void (*const builds[])(app::Project&) = {play::makeWorldsFireflies, play::makeWorldsSandpile, play::makeWorldsCoupled};
     for (auto build : builds) {
@@ -507,6 +539,7 @@ void testLaneTurnsOnTheBar() {
 int main() {
     testTapsAndCombine();
     testLaneTurnsOnTheBar();
+    testOwnPatternUnderneath();
     testBlockSizeInvariance();
     testQuantizeAndCoupling();
     testNeverHearsItself();

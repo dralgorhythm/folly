@@ -462,7 +462,7 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             m.index = (uint8_t)(h.source | h.over << 3 | h.rates << 4);
             m.old = (int16_t)h.phrase;
             m.did = (int16_t)(h.rotate << 8);
-            m.did = (int16_t)(m.did | laneLent(h, (uint8_t)((was.index & 15) | (off ? lay << 3 : 0)), (uint8_t)was.did));
+            m.did = (int16_t)(m.did | laneLent(h, (uint8_t)((was.index & (kLentSource | kLentOver)) | (off && lay ? kLentOver : 0)), (uint8_t)was.did));
             setRates(h, was.index >> 4);
             h.phrase = (uint16_t)was.old;
             h.rotate = (uint8_t)((uint16_t)was.did >> 8);
@@ -660,7 +660,7 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
                 LaneHead& h = g.lanes[m.at];
                 const uint8_t source = m.index & kLentSource;
                 if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its SOURCE was turned since: that is the hand's)
-                laneLent(h, (uint8_t)((m.index & 15) | h.over << 3), (uint8_t)(m.did & 0xff));   // (in the World a hand gave it since, if one did)
+                laneLent(h, (uint8_t)((m.index & (kLentSource | kLentOver)) | (h.over ? kLentOver : 0)), (uint8_t)(m.did & 0xff));   // (in the World a hand gave it since, if one did)
                 setRates(h, m.index >> 4);
                 h.phrase = (uint16_t)m.old;
                 h.rotate = (uint8_t)((uint16_t)m.did >> 8);
