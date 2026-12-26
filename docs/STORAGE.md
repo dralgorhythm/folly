@@ -99,6 +99,8 @@ Until the first release a change to what a sound's values mean moves `kSoundsNow
 gets a mark in META, which no kit has, when the first comes. From the release on it converts. The other way is not guarded: a build from before
 the change reads a newer song's lanes on other notes, and what it saves is lost for good. Never go back to an older build with songs a newer one saved.
 
+One exception, accepted before the first release: a sound that still holds an LFO of its own (PRISM, the sampler; gone since #2050) opens and plays without it.
+
 **Deleting a project** removes both files, the older one first, so a power cut between the two never leaves the save before it in its place. The undo is
 a copy in memory of the last song deleted, made from what a load would give. It is gone with the power, or once another song is saved to that slot. A
 project that cannot be read takes one press more and has no undo.
