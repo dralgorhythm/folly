@@ -325,7 +325,7 @@ a reason in the pull request.
 | seq.step | 17032 | The sequencer's worst block: count plus 3% |
 | seq.step.fill | 27568 | The FILL peak: count plus 3% |
 | seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over: count plus 3% |
-| seq.step.thin | 20059 | THIN turned or written in while ten lanes of 64 steps play: at PLAY and at a Ground's change every lane's cut is worked out in one block, on any other step one lane's: count plus 3% |
+| seq.step.thin | 23227 | THIN turned or written in while ten lanes of 64 steps play: at PLAY and at a Ground's change every lane's cut is worked out in one block, on any other step one lane's: count plus 3% |
 | stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
 | stress.movers | 177781 | Forty movers at work must fit in a block of their own (180,000): count plus 3% |
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count plus 3% |

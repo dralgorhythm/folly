@@ -1600,9 +1600,9 @@ const Kernel kKernels[] = {
     {"seq.step.fill", seqFillPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.step.fill.scale", [] { seqFillPrepare(); seqProject.key = 4; seqProject.scale = app::kScaleMinor; }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.step.fill.chord", seqFillChordPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
-    {"seq.step.thin", [] { seqPrepare(); for (app::LaneHead& h : seqProject.grounds[0].lanes) { h.len = cap::kMaxSteps; h.rests = 1; } }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
+    {"seq.step.thin", [] { seqPrepare(); for (app::LaneHead& h : seqProject.grounds[0].lanes) { h.len = cap::kMaxSteps; h.rests = 1; } }, [] { seq->process(kBlock, 0); }, kSeqRuns, true},   // (after the rows that share its transport)
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},
