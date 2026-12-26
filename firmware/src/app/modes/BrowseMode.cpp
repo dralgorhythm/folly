@@ -33,7 +33,7 @@ UnitId BrowseMode::engineFilter() const { return eng_ <= 0 ? core::kNoUnit : pre
 
 bool BrowseMode::any(int cat) const {
     rows();
-    return cat == 0 ? rowsCats_ != 0 : (rowsCats_ >> cat & 1) != 0;
+    return cat == 0 ? rowsCats_.any() : rowsCats_[(size_t)cat];
 }
 
 void BrowseMode::show(int id) {
@@ -51,21 +51,21 @@ void BrowseMode::emptyLine(Text& why, Text& todo) const {
 }
 
 const SampleRows& BrowseMode::rows() const {
-    static_assert(kMaxSampleCats <= 64 && soundRoleCount() < 64, "rowsCats_ has a bit for each");
+    static_assert(soundRoleCount() < kMaxSampleCats, "rowsCats_ has a bit for each");
     static_assert(kPresetCap + kPresetBuiltins <= kMaxSamples, "SampleRows has a bit for each");
     const SampleLib& lib = p_.samples();
     const bool smp = p_.isSamplerPart(p_.curSound());
     const int now[4] = {smp, cat_, smp ? srole_ : eng_, smp ? lib.count : (int)presetsStamp()};   // count-ok: rowsOf_
     if (!memcmp(now, rowsOf_, sizeof now)) return rows_;
     memcpy(rowsOf_, now, sizeof now);
-    rowsCats_ = 0;
+    rowsCats_.reset();
     if (!smp) {
         const UnitId e = engineFilter();
         rows_.make(presetCount(), [&](int k) {
             const PresetRow p = presetRowAt(k);
             if (e != core::kNoUnit && p.engine != e) return false;
             const int cat = soundRoleIndex(p.role) + 1;
-            rowsCats_ |= 1ull << cat;
+            rowsCats_[(size_t)cat] = true;
             return cat_ == 0 || cat == cat_;
         });
         return rows_;
@@ -74,7 +74,7 @@ const SampleRows& BrowseMode::rows() const {
     rows_.make(lib.count, [&](int i) {
         const SampleItem& it = lib.items[i];
         if (role && it.role != role) return false;
-        rowsCats_ |= 1ull << it.cat;
+        rowsCats_[it.cat] = true;
         return cat_ == 0 || it.cat == cat_;
     });
     return rows_;

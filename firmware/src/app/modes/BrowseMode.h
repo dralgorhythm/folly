@@ -1,6 +1,8 @@
 #ifndef __APP_MODES_BROWSEMODE_H
 #define __APP_MODES_BROWSEMODE_H
 
+#include <bitset>
+
 #include "app/HotSet.h"
 #include "app/Kit.h"
 #include "app/NearField.h"
@@ -125,7 +127,7 @@ class BrowseMode final : public ModeController {
     mutable int fieldOf_[3] = {-1, -1, -1};   // count-ok: those three
     mutable SampleRows rows_;             // of rowsOf_ (none yet): a picture asks for a row hundreds of times
     mutable int rowsOf_[4] = {-1, -1, -1, -1};    // count-ok: a sampler lane's or not, the category, the ENGINE or ROLE beside it, and which samples or presets there are
-    mutable uint64_t rowsCats_ = 0;       // the categories with something in them, a bit each (a synth lane's 0: a sound of no role, in ALL alone)
+    mutable std::bitset<kMaxSampleCats> rowsCats_;   // the categories with something in them, a bit each (a synth lane's 0: a sound of no role, in ALL alone)
     Picker<Passed, 15> type_;             // count-ok: the engines, with room (typeAt: tests/app/test_app.cpp holds it)
     Own own_{};                           // while away_: the lane's own sound
     int16_t ownLoaded_ = -1;              // its tag in the list (Beside::loaded)

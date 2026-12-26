@@ -68,10 +68,10 @@ The same C++ runs on the board and, as WebAssembly, in the browser. The board ma
 
 "Before" is mostly our own earlier work. [What changed, and how](docs/IMPROVEMENTS.md) has the rest, with the ideas that failed.
 
-You don't need a Drumboy to work on it. The tests play whole songs, turn the knobs and film the screens on your computer. You need CMake, a C++17 compiler and Python 3:
+You don't need a Drumboy to work on it. The tests play whole songs, turn the knobs and film the screens on your computer. You need CMake, a C++17 compiler, zlib and Python 3 (on Ubuntu or Debian: `apt install cmake g++ zlib1g-dev python3`):
 
 ```sh
-cmake -S tests -B tests/build && cmake --build tests/build -j
+cmake -S tests -B tests/build && cmake --build tests/build -j4
 python3 tools/run_tests.py tests/build -j4
 ```
 

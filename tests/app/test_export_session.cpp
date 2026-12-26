@@ -88,11 +88,11 @@ static void missingTests() {
     ExportSession e(sv);
     e.start();
     ok(e.pump() == Pump::Finished, "ends at once");
-    ok(e.note().id == Toast::SamplesMissing && e.note().a == 1, "one sample missing: that, before where it went");
+    ok(e.note().id == Toast::ExportMissing && e.note().a == 1, "one sample missing: that, before where it went");
     sv.missing = 4;
     e.start();
     e.pump();
-    ok(same(e.noteText(), "SAMPLES MISSING: 4"), "samples missing");
+    ok(same(e.noteText(), "SAVED, 4 WAVS MISSING"), "samples missing");
 }
 
 static void cancelTests() {

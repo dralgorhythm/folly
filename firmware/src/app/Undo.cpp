@@ -186,6 +186,7 @@ void Undo::look(size_t budget) {
 
 void Undo::lookAt(size_t budget) {
     songKit();
+    if (!own_ && tp_.landed != seenLanded_) { at_ = kDone; return; }   // a landing is a gesture (land): a look that follows from the last one is over when it comes, or the two would go back as one (#2021)
     if (at_ != 0 && stamp() != seenAt_) at_ = 0;   // the interrupt wrote since the last part: from the start, all one gesture
     if (at_ == 0) {   // (what came since the gesture opened is looked at with it, so it is not another)
         if (landsBare_) tag_.kit = kNoKit;   // (as in land)
