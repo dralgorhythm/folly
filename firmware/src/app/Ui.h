@@ -60,7 +60,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
    public:
     Ui(Project& pj, Transport& tp, const SampleLib& lib, Services& sv)
         : Panel(pj, tp, lib, sv),
-          playMode_(*this), projectMode_(*this), stepMode_(*this, sourceMode_), soundMode_(*this),
+          playMode_(*this, fxMode_), projectMode_(*this), stepMode_(*this, sourceMode_), soundMode_(*this),
           mixerMode_(*this, fxMode_), browseMode_(*this), saveMode_(*this), fxMode_(*this), slotPages_(*this), recordMode_(*this), worldMode_(*this), moversMode_(*this), rowMode_(*this), tableMode_(*this), harmonyMode_(*this), sourceMode_(*this), temp_(tp.temp, tp.cards, sv) { syncLoaded(); }
 
     // ---- input (main loop)

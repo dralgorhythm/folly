@@ -245,13 +245,12 @@ static void hiFnVoices() {
     ok(readVal(voices, smp) == 8, "and holds at 8");
 }
 
-// The two level rows turn the sound's COLOUR LEVEL (0.1 dB): half a dB a detent, -60 dB (off) to +6 dB, and both reach the same number.
+// The level row turns the sound's COLOUR LEVEL (0.1 dB): half a dB a detent, -60 dB (off) to +6 dB.
 static void levelInColour() {
     Scratch s;
     BindCtx x = s.ctx(0);
-    const BindDesc& lane = bindDesc(BD::LaneLevel);
-    const BindDesc& mix = bindDesc(BD::PartLevel);
-    ok(lane.type == Fld::I16 && lane.ref(x) == mix.ref(x), "LANE and MIXER level are the sound's COLOUR LEVEL");
+    const BindDesc& lane = bindDesc(BD::PartLevel);
+    ok(lane.type == Fld::I16 && lane.ref(x) == &x.pj.sounds[0].colour[engines::colour::LEVEL], "a lane's level is its sound's COLOUR LEVEL");
     writeVal(lane, x, 0);
     bindApply(lane, x, -3);
     ok(readVal(lane, x) == -15, "three detents down is -1.5 dB");

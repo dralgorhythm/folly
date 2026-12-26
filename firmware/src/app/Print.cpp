@@ -84,6 +84,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
     }
     setSource(h, SRC_STEPS);   // frozen to steps
+    h.rests = 0;   // (what THIN rested was not heard, so it is not here)
     setStepRate(h, PR_NORMAL);   // (as they were heard)
     setRide(h, 0);   // (the order it rode is in the steps now)
     h.len = (uint8_t)p.len;

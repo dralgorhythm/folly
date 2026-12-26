@@ -24,7 +24,7 @@ enum class ProbeKind : uint8_t {
     Landing,        // a = core::LandKind, b = its target (a lane), c = the low byte of its value (core/Landing.h)
     Stray,          // a = lane, b = semitones it moved (int8_t), c = the note the harmony allowed: a note STRAY moved one notch off (design 14.2)
 };
-enum class Why : uint8_t { Muted, CardMask, BelowEnergy, Probability, Condition, Combine, VoiceCap, QueueFull, AboveEnergy };   // AboveEnergy: a step's window ends below the level (not in a fill)
+enum class Why : uint8_t { Muted, CardMask, BelowEnergy, Probability, Condition, Combine, VoiceCap, QueueFull, AboveEnergy, Thinned };   // AboveEnergy: a step's window ends below the level (not in a fill)
 
 struct ProbeEvent {
     Tick tick;

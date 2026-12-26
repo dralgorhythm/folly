@@ -525,6 +525,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     }
     if (!running_) {   // PLAY: the first step falls on the start of this block
         running_ = true;
+        thin_.clear();
         ending_ = false;
         gen_ = tp_.playGen;
         songGone();   // (PLAY on a tape loads and starts in one press: no block stopped between)
@@ -1001,6 +1002,11 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
             return;
         }
         if (!condPlays(sc.cond, energy)) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Condition); return; }
+    }
+    // THIN (app/Thin.h). A hit played again rested, or did not, when it was new
+    if (kPhrase && chord != kOwnStep ? chord != kAgain && chord != kAgainThere && thin_.rests(li, lane.rests, sc.vel, place) : __builtin_expect(lane.rests, 0) && stepThinned(*gr_, li, i)) {
+        probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Thinned);
+        return;
     }
     Lock all[kLocksPerStep];
     int nAll = 0;
@@ -2019,6 +2025,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
+        if (thin_.rests(li, lh.rests, h.vel, (uint32_t)ps, !home)) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Thinned); continue; }
         const bool smp = laneSampler(li);
         Ev e{};
         e.pos = e.from = posOf(at);   // (its slot runs as far ahead as an early LEAN needs: WorldSlots::setLeads)
@@ -2031,9 +2038,9 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         e.note.pattern = (uint8_t)gi;
         e.note.lane = (uint8_t)li;
         int notch = 0;
-        if (!smp) e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch), 0, 127);
+        if (!smp) e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, notch), 0, 127);
         else if (Harmony::followOf(lh, pj_.sounds[li].role) != Follow::Free)   // a KEY or CHORD sampler lane: over its tonic (C11b); FREE, the sample as it is
-            e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, energy_ > g.rest, notch) - smpTonic(li), -48, 48);
+            e.note.pitch = (int8_t)clampi(harm_.worldNote(li, gi, lh, h.value, at, notch) - smpTonic(li), -48, 48);
         e.note.sampler = smp ? 1 : 0;
         e.note.vel01 = (float)(h.vel / 127.0);
         e.note.slice = -1;
@@ -2064,6 +2071,7 @@ DBOY_COLD void Sequencer::hearAhead(int li, int j, uint32_t place, core::TickPos
     const StepCore& sc = stepAt(*gr_, li, j);
     if ((sc.cond == COND_FIRST || sc.cond >= kCondAofB) && !passPlays(sc.cond, lanePass(li, place))) return;
     if (!playsAtAnyEnergy(sc) && (belowWindow(sc, energy_) || aboveWindow(sc, energy_) || !condPlays(sc.cond, energy_))) return;
+    if (stepThinned(*gr_, li, j)) return;
     const StepRead st = stepRead(li, j);
     const uint32_t keep = dice_;
     dice_ = dice;

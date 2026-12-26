@@ -45,8 +45,8 @@ constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};         
 constexpr Range kAccent{-100, 100};                 // % (app/Accent.h): under 0 the beats, over 0 every third step
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // harmony (design section 14), in degrees of the project scale: a lane's BASE, how far a hit's value reaches (RANGE) and how much further at
-// raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
-constexpr Range kBase{-21, 21}, kRange{0, 14}, kReach{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
+// raised Energy (REACH, gone: its byte has to read 0); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
+constexpr Range kBase{-21, 21}, kRange{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
 constexpr Range kChordRate{1, cap::kGroundBars};     // bars per chord
 constexpr Range kChordPush{-1, 2};                   // steps early: a sixteenth late, on its line, a sixteenth early, an eighth
 constexpr Range kStack{0, 3}, kSpread{0, 2};         // every chord lane's chord: STACK triad, seventh, ninth, ninth with its flat ninths; SPREAD close, open, wide (app::Stack)
@@ -248,6 +248,7 @@ enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyR
 // A lane's response at Peak by its sound's role (L13): kicks hold the floor (accent, no roll), every other lane accents
 // and, when FILL brought it there, rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
 constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
+constexpr int kThinAll = 100;   // count-ok: LaneHead::rests is a percentage
 struct LaneHead {
     uint8_t source;    // Source
     uint8_t world;     // with `over`: the world slot, 0..cap::kWorldSlots-1
@@ -267,7 +268,7 @@ struct LaneHead {
     int8_t base;       // lim::kBase: the degree a KEY or CHORD lane sits on, from its root
     uint8_t range;     // lim::kRange: degrees a world hit's value spreads over, either side of BASE (0: every hit plays BASE); step lanes ignore it
     uint8_t stray;     // lim::kStray: the chance a note lands one notch off (app::stray), dealt from the Ground's seed
-    uint8_t reach;     // lim::kReach: degrees RANGE widens by while Energy is raised
+    uint8_t unused;    // 0. It was REACH: an older song may hold any value here, and it reads as 0 (LaneBytes.h)
     int8_t accent;     // lim::kAccent (app/Accent.h; in what was padding, 0 in every older lane): how hard the lane's hits are lifted and lowered by where they fall
     // phrases (design section 15, F01; appended, all 0 in a new lane). LENGTH is `len`: the phrase plays its first `len` steps, looping
     uint16_t phrase;   // SRC_PHRASE: the phrase's id (Phrase::id), found in Project::phrases; 0 none (the lane is silent)
@@ -278,7 +279,7 @@ struct LaneHead {
     uint8_t home;      // where its steps' notes were written (issue 1935, app/Lens.h homeOf): how far its ROOT sat over the key note, and the scale. Set when
                        // an empty lane takes its first note (app/Spelling.h homeLane), never a knob
     uint8_t over;      // 1: a World plays over the lane (`world`, on `channel`). Its own pattern, whatever its source, stays as it is underneath
-    uint8_t rests;     // 0. Room for HOME's THIN (issue 2018): 0 stays "nothing taken away", for songs carry it from now on; a LaneHead is a whole number of its 2-byte phrase ids
+    uint8_t rests;     // THIN (app/Thin.h): the share of the lane's hits that rest, 0..kThinAll in percent. 0: none
 };
 inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == slot; }
 inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none

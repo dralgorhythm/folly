@@ -13,6 +13,7 @@
 #include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Row.h"
+#include "app/Thin.h"
 #include "app/Performers.h"
 #include "app/Transport.h"
 #include "app/WorldSlots.h"
@@ -599,6 +600,7 @@ class Sequencer {
     uint16_t barHits_[kLanes] = {};       // hits each lane sounded in this bar so far
     uint16_t lastBarHits_[kLanes] = {};   // ... and in the last whole bar (a card's busiest)
     // (last, so the members the step block reads stay within an instruction's reach)
+    ThinRing thin_;   // what THIN weighs a World's and a phrase's hits against
     KeyHeld keyHeld_[cap::kLanes * 2] = {};   // what each lane key holds: since when, and the step REC wrote it on; then the same for the last MIDI key on each lane
     int8_t midiPitch_[cap::kLanes] = {};      // ... and what that key plays
     LaneNote litAs_[Lit::kMost];              // the lit notes as a step would hold each, so they follow as the lane does
