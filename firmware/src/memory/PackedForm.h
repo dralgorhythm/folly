@@ -6,7 +6,7 @@
 
 // The packed form, for both ends: tools/squeeze.cpp writes it where the firmware is built, memory::unpack() reads it at start-up. It is LZMA, but the code
 // comes first, each halfword with its high byte ahead of the low one, and what a byte is likely to be is learned apart for an instruction's first and second
-// halfword: the high byte says what the rest of it can be. That is 3% smaller than plain LZMA, for 2% more bits to read.
+// halfword: the high byte says what the rest of it can be. That is 4% smaller than plain LZMA, for 2% more bits to read.
 namespace memory::packed {
 
 using Chance = uint16_t;                  // that a bit is 0, of 2048
@@ -16,7 +16,7 @@ constexpr int kStates = 12, kFirstLiteral = 7;   // states below that: the last 
 constexpr int kKinds = 4;                 // of byte: in the code high or low, of a first or a second halfword. What follows the code: even or odd
 constexpr int kLenStates = 4, kAligned = 16;
 constexpr int kNearSlots = 14;            // distances below this slot have bits of their own; above it all but the last four are even chances
-constexpr int kTrees = 84, kNearlyTrees = kKinds + 1;
+constexpr int kTrees = 108, kNearlyTrees = kKinds + 1;
 constexpr uint32_t kLongest = 273, kShortNear = 10, kShortMid = 18;
 
 struct Length { Chance far, farther, near[kKinds][8], mid[kKinds][8], high[256]; };
@@ -45,9 +45,9 @@ public:
         if (!pos_) return 0;
         const uint8_t* const at = out_ + pos_;
         const int odd = pos_ & 1;
-        if (pos_ >= code_) return 68 + (odd << 3 | at[-1] >> 5);
-        if (second_) return 36 + (odd << 4 | (at[odd ? -3 : -2] >> 1 & 15));   // by the first halfword's high byte
-        return odd ? 4 + (at[-1] >> 3) : at[-2] >> 6;
+        if (pos_ >= code_) return 104 + (pos_ & 3);
+        if (second_) return 72 + (odd << 4 | (at[odd ? -3 : -2] >> 1 & 15));   // by the first halfword's high byte
+        return odd ? 8 + (at[-1] >> 2) : at[-2] >> 5;
     }
     void pass(uint32_t n) {   // that many bytes are there now
         const uint32_t from = pos_;

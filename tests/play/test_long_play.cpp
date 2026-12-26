@@ -586,7 +586,7 @@ struct Player {
                 case 2: sv.deleteFails = !sv.deleteFails; break;
                 case 3: sv.readFails = !sv.readFails; break;
                 case 4: sv.fellBack = !sv.fellBack; sv.peekMissing = b % 4; break;
-                case 5: if (auto& f = sv.card[b % 4]; !f.empty()) f[(size_t)c * 131 % f.size()] ^= (uint8_t)(1 << b % 8); break;   // a bit gone bad
+                case 5: if (auto& f = sv.card[b % 4]; !f.empty()) f[(size_t)c * 131 % f.size()] ^= (uint8_t)(1 << b % 8), damaged |= 1u << b % 4; break;   // a bit gone bad
                 case 6: sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = sv.fellBack = false; sv.peekMissing = 0; break;
             }
         }
@@ -595,6 +595,7 @@ struct Player {
         else if (kind < 97) {   // back, and on again
             for (int n = a % 8; n >= 0; --n) { tap(Key::SongK); if (ui->asking()) { run(400); tap(Key::SongK); } }
             for (int n = b % 5; n > 0; --n) { press(Key::Shift); tap(Key::SongK); lift(Key::Shift); }
+            atItsSlot();
         }
         else if (kind < 99) {   // PROJECTS: a row, loaded or saved
             tap(Key::File);
@@ -733,6 +734,7 @@ struct Player {
         else if (kind < 153) {   // SAVE, whatever plays and whatever is on the table, and now and then loaded again there and then
             const int slot = b % 4;
             sv.pulled = sv.saveFails = false;
+            if (a % 3 == 1) { cardOut(a / 3, b, c); atItsSlot(); return check(); }
             const HeapOpen own;
             sv.card[slot].clear();
             tap(Key::File);
@@ -764,6 +766,63 @@ struct Player {
         if (ui->exporting() && x.wait % 3 == 0) { tap(Key::Stop); run(20); }
         if (x.wait % 3 == 0) draw();
         check();
+    }
+
+    uint32_t damaged = 0;   // a bit a slot whose file was, so far
+    // The card goes out while songs are left for others, comes back, or another card with other songs does, and the songs are asked for with UNDO (#1940)
+    void cardOut(int a, int b, int c) {
+        const auto load = [&](int row) {
+            if (ui->mode() != Mode::ProjectM) tap(Key::File);
+            ui->slot_ = row;
+            for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { tap(Key::Ok); run(300); }
+            run(tp->playing ? 2500 : 200);
+        };
+        if (a % 2) { if (tp->playing) tap(Key::Stop); }
+        else if (!tp->playing) tap(Key::Play);
+        load(b % 5 ? b % 4 : kNewRow);
+        for (int n = 1 + c % 3; n > 0; --n) {
+            if (n == 1 + c % 3 - a / 2 % 2) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
+            tap(Key::Lane);
+            turn(1, 1);
+            if ((c >> n) & 1) { pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16].flags ^= kStepOn; ui->undoing().more(); }   // (a note in it)
+            run(700);
+            load((b >> n) % 3 ? kNewRow + (b >> n) % 3 : (b >> n) % 4);
+        }
+        if (!sv.pulled) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
+        if (c % 5 == 0) { const HeapOpen own; std::swap(sv.card[0], sv.card[1]); std::swap(sv.left[0], sv.left[1]); damaged |= damaged & 3 ? 3 : 0; }   // (another card)
+        run(500);
+        sv.pulled = false;
+        ui->refreshCard();
+        ui->cardNews(Toast::None);
+        run(b % 2 ? 1500 : 20);
+        for (int n = 1 + a / 4 % 4; n > 0; --n) {
+            tap(Key::SongK);
+            if (ui->asking()) { run(400); tap(Key::SongK); }
+            run(tp->playing ? 2500 : 200);
+            atItsSlot();
+        }
+        ++reached["the card out while songs are left"];
+    }
+    // A song as a slot has it, its Grounds at the length copyClean gives them. A stopped song is written as it is in memory, and there a Ground waits to fit itself while
+    // REC waits for PLAY (Ui::fitGround), so the two may be a bar apart and be the same song (#1955).
+    static void fitted(Project& pj) { for (int g = 0; g < kGrounds; ++g) fitBars(pj, g, barsToFit(pj, g)); }
+
+    // What the panel calls the saved song of a slot is what the slot has, or SAVE writes over another without a word
+    void atItsSlot() {
+        const int slot = ui->loadedSlot();
+        if (sv.readFails || sv.fellBack || sv.peekMissing) return;   // (the slot has not what was read from it)
+        if (slot < 0 || (damaged >> slot & 1) || sv.pulled || ui->exporting() || tp->song.waits() || ui->edited() || sv.card[slot].empty()) return;
+        static Project now, then;
+        const HeapOpen own;
+        copyClean(*pj, *tp, sv, now);
+        MemSink mine;
+        writeProject(now, mine, lib.get());
+        MemSource a(mine.bytes), b(sv.card[slot]);
+        if (!readProject(a, *exportRoom, now, lib.get()) || !readProject(b, *exportRoom, then, lib.get())) { fail("the song of slot " + std::to_string(slot + 1) + " cannot be read"); return; }
+        fitted(then);
+        ++reached["a song held against its slot"];
+        memcpy(now.name, then.name, sizeof now.name);   // (a card that refuses a save leaves the name it was to get: #1906)
+        if (projectMark(now) != projectMark(then)) fail("the panel has it as the saved song of slot " + std::to_string(slot + 1) + ", and the slot has another");
     }
 
     // STOP, hands off: what the next start finds on the card is the song, without what a card, TEMP or a slot's kit has on it (Ui::keepWork, #1870 to #1872)
@@ -815,6 +874,7 @@ struct Player {
         MemSource src(sv.card[s]);
         int missing = 0;
         if (!readProject(src, *exportRoom, then, lib.get(), &missing)) { fail("the song saved cannot be read"); return; }
+        fitted(then);
         if (takes && left) memcpy((void*)&now.moves, &then.moves, offsetof(Project, rowLoop) - offsetof(Project, moves));
         const std::string apart = playApart(now, then);
         ++reached[left ? "a song that left played" : "a saved song played"];

@@ -1693,7 +1693,7 @@ void Ui::clearKey() {
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
-        ln.source = SRC_STEPS;
+        lanePlays(ln, SRC_STEPS);
         for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
     } else {
         label.add("EDITS CLEARED");

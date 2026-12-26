@@ -7549,6 +7549,75 @@ static void testSourceChoice() {
     }
 }
 
+// Issue 1899: a phrase plays at its own length and leaves the lane's. Back on STEPS (another visit, another day) every written step is there.
+static void testPhraseKeepsLane() {
+    for (int saved = 0; saved < 2; ++saved) {
+        const std::string n = saved ? "saved and loaded on the phrase: " : "the page left on the phrase: ";
+        Rig r;
+        r.home();
+        Ground& g = r.pj->grounds[r.tp.pat];
+        LaneHead& h = g.lanes[0];
+        h.source = SRC_STEPS;
+        h.len = 64;
+        h.euK = 40;
+        h.euR = 33;
+        for (int i = 0; i < 64; i += 7) stepAt(g, 0, i).flags = kStepOn;
+        const auto on = [&] { uint64_t m = 0; for (int i = 0; i < h.len; ++i) m |= (uint64_t)stepOn(stepAt(g, 0, i)) << i; return m; };
+        const uint64_t beat = on();
+        const auto away = [&] {
+            r.key(Key::Lane);
+            r.sv.now += 3000; r.ui->tick();
+            if (saved) {
+                MemSink sink;
+                ok(writeProject(*r.pj, sink), n + "written");
+                Project* scratch = new Project;
+                MemSource src(sink.bytes);
+                ok(readProject(src, *scratch, *r.pj), n + "read");
+                delete scratch;
+                r.ui->tick();
+            }
+            r.key(Key::Osc2);
+        };
+        r.key(Key::Osc2);
+        r.turn(0, 5);
+        const Phrase* p = phraseAt(*r.pj, h.phrase);
+        ok(h.source == SRC_PHRASE && p && h.len == p->len && h.len != 64, n + "the phrase plays at its own length");
+        const int len = h.len;
+        away();
+        r.turn(0, -5);
+        ok(h.source == SRC_STEPS && h.len == 64 && on() == beat, n + "back on STEPS, 64 long with every step: " + std::to_string(h.len));
+        ok(h.euK == 40 && h.euR == 33, n + "and its HITS and ROTATE");
+        away();
+        r.turn(0, 5);
+        ok(h.source == SRC_PHRASE && h.len == len, n + "the phrase again, at its length: " + std::to_string(h.len));
+        away();
+        r.turn(0, -4);
+        ok(h.source == SRC_EUCLID && h.len == 64 && h.euK == 40 && h.euR == 33, n + "EUCLID, on the lane's own length");
+    }
+    {   // KEEP PHRASE and then a longer lane: the phrase has the length it was kept at, the lane its own
+        Rig r;
+        r.home();
+        Ground& g = r.pj->grounds[r.tp.pat];
+        LaneHead& h = g.lanes[0];
+        h.source = SRC_STEPS;
+        h.len = 48;
+        stepAt(g, 0, 0).flags = kStepOn;
+        stepAt(g, 0, 40).flags = kStepOn;
+        r.key(Key::Osc2);
+        r.shiftKey(Key::Ok);
+        const Phrase* p = phraseAt(*r.pj, h.phrase);
+        ok(p && p->id >= kOwnPhraseId0 && h.source == SRC_STEPS && h.len == 48, "KEEP PHRASE leaves the lane on its steps, 48 long: " + r.toast());
+        const int kept = p ? p->len : 0;
+        h.len = 64;
+        r.key(Key::Lane); r.key(Key::Osc2);
+        r.turn(0, 5);
+        ok(h.source == SRC_PHRASE && h.len == kept, "SOURCE to the phrase kept: its length, " + std::to_string(h.len));
+        r.key(Key::Lane); r.key(Key::Osc2);
+        r.turn(0, -5);
+        ok(h.source == SRC_STEPS && h.len == 64, "and the lane's own again: " + std::to_string(h.len));
+    }
+}
+
 // F03 #309: the SOURCE key opens SOURCE; on a phrase lane, ● PRINT keeps the phrase itself (every hit, ROTATE and RATE as it plays) as the lane's
 // steps, source STEPS, one undo; a chord phrase's hits print as chord locks
 static void testPhrasePrint() {
@@ -8412,6 +8481,7 @@ int main() {
     testListenMarks();
     shippedPresets();   // the library, as the card would give it
     testSourceChoice();
+    testPhraseKeepsLane();
     testPhrasePrint();
     testSoundLandsInItsRegister();
     testBrowseEngines();

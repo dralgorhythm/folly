@@ -11,6 +11,8 @@ Folly is free software, given as it is, with no warranty of any kind. You use it
 
 If you do not accept this, do not install Folly.
 
+Songs and drumkits you made with the original firmware do not open in Folly, and Folly's do not open there. They stay on your card and are not changed, and your samples work in both. Finish or record what you are working on first.
+
 
 WHAT YOU NEED
 
@@ -78,7 +80,9 @@ If you replaced one of Folly's kits or samples with a file of your own by the sa
 
 GOING BACK TO THE ORIGINAL FIRMWARE
 
-Your original firmware file is in your backup, in its System/Firmware folder, with a name like Drumboy_Pro_Fw_01_02.bin. Copy it to the top level of the card, eject, and switch on. If you have no backup, get it from Randomwaves.
+Your original firmware file is in your backup, in its System/Firmware folder, with a name like Drumboy_Pro_Fw_01_02.bin. Copy it to the top level of the card, eject, and switch on.
+
+If you have no backup, get it from Randomwaves. Copy the System/Image folder that comes with it onto the card as well: a newer original firmware needs its own pictures, and may stop at a system file error without them.
 
 Your songs made with Folly stay in the MY FOLLY folder, but the original firmware will not read them. Your samples are not touched.
 

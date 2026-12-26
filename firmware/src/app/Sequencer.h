@@ -510,6 +510,7 @@ class Sequencer {
     bool rowRests() const { return tp_.rowNext != RowNext::None && !tp_.song.waits(); }   // the hand has called the row off (one that gives way to another song plays to its line)
     void rowTurns();           // Transport::rowNext, at a bar's end
     void rowGoTo();                              // ... and on to Transport::startAt, somewhere inside it
+    void rowBegins(bool over);                    // PLAY, or a leader that starts again
     void rowStart(int slot);                      // PLAY: the slot to start from (Transport::startRow), its Ground
     void draftNext();   // Transport::draft, at a wrap
     void rowStep(core::Tick t, uint32_t place);   // the row's changes due on this step line

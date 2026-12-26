@@ -299,11 +299,13 @@ __attribute__((noinline)) void FxSection::playPan(int p, float* l, float* r, int
     for (int i = 0; i < n; ++i) { l[i] *= gl += dl; r[i] *= gr += dr; }
 }
 
-__attribute__((noinline)) static void onlySane(float* l, float* r, int n) {
+__attribute__((noinline)) static bool onlySane(float* l, float* r, int n) {   // true: it dropped a sample
+    bool dropped = false;
     for (int i = 0; i < n; ++i) {
-        l[i] = fabsf(l[i]) < 8.0f ? l[i] : 0.0f;   // (-8 < x < 8, one compare; NaN fails it too)
-        r[i] = fabsf(r[i]) < 8.0f ? r[i] : 0.0f;
+        if (!(fabsf(l[i]) < 8.0f)) { l[i] = 0.0f; dropped = true; }   // (-8 < x < 8, one compare; NaN fails it too)
+        if (!(fabsf(r[i]) < 8.0f)) { r[i] = 0.0f; dropped = true; }
     }
+    return dropped;
 }
 
 // The parts into the mix, four a pass: the output is read and written once for all four. Each sample still sums in the parts' order.
@@ -374,7 +376,8 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 el += l * l;
                 er += r * r;
             }
-        if (!(el < 64.0f && er < 64.0f)) onlySane(xl, xr, n);   // (under 8 x 8 together, every sample is under 8; a NaN fails it too)
+        // under 8 x 8 together, every sample is under 8; a NaN fails it too. One dropped: LOW, MID, HIGH and COMP held it before this, and would for as long as the lane plays
+        if (!(el < 64.0f && er < 64.0f) && onlySane(xl, xr, n)) rack_->strip[p].clear();
     }
     uint32_t heard = 0;
     for (int k = 0; k < nLive; ++k) heard |= 1u << live[k];

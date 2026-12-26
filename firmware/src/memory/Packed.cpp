@@ -17,7 +17,9 @@ void unpack() {
     const uint8_t* const form = _sidata + (_edata - _sdata);
     const uint32_t bytes = (uint32_t)(_epacked - _siitcm);
     const uint32_t code = (uint32_t)(uintptr_t)_packed_code;
-    packed::Reader(*(packed::Model*)kSdram, form + sizeof(uint32_t)).read(_siitcm, bytes, code);
+    // What it learns, 61 KB, lies in ITCM: nothing runs there yet, nothing waits for it, and the D-cache could not hold it beside what is copied.
+    static_assert(sizeof(packed::Model) <= 64 * 1024 - 0x100, "ITCMRAM in the linker script");
+    packed::Reader(*(packed::Model*)_sitcm, form + sizeof(uint32_t)).read(_siitcm, bytes, code);
     packed::turnCode(_siitcm, code, -1);
     if (app::crc32(_siitcm, bytes) != *(const uint32_t*)form) Error_Handler();
     const uint32_t* from = (const uint32_t*)_siitcm;

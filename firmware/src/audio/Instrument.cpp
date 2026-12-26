@@ -784,9 +784,13 @@ DBOY_COLD void Instrument::runClock() {
         sincePulse_ += (int)blockFrames_;
         const bool high = syncIn_();
         if (high && !syncHigh_ && sincePulse_ > 256) {   // (a bounce is not a pulse)
-            if (pulsePeriod_ == 0 || sincePulse_ <= 3 * pulsePeriod_) {   // (after a gap the last good period stands)
-                if (sincePulse_ < 8 * sr_) pulsePeriod_ = sincePulse_;
-                if (pulsePeriod_) setFollowed((int)(60.0 * sr_ / (2.0 * pulsePeriod_) + 0.5));
+            // The SYNC socket has no START: pulses that come back after three or more left out are a leader that begins again, and so does the run here
+            const bool silence = pulsePeriod_ && sincePulse_ > pulsePeriod_ * 7 / 2;
+            const bool lost = silence || sincePulse_ < pulsePeriod_ / 3;   // (or an edge that is no pulse)
+            if (silence && tp_->playing && tp_->gstep >= 0) fromTheTop();
+            if (!lost && sincePulse_ < 8 * sr_) {
+                pulsePeriod_ = sincePulse_;
+                setFollowed((int)(60.0 * sr_ / (2.0 * pulsePeriod_) + 0.5));
             }
             sincePulse_ = 0;
             pulseLeft_ = kPulseFrames;
@@ -797,6 +801,7 @@ DBOY_COLD void Instrument::runClock() {
             if (!tp_->playing) halfIn_ = 0;
             else if (pulsePeriod_) halfIn_ = (int32_t)(pulsePeriod_ / 2);
             else { halfIn_ = 0; halfOwed_ = true; }
+            if (lost) pulsePeriod_ = 0;   // (measured afresh from this one: by the old one, a tempo far from it would look like a new start at every pulse)
         }
         syncHigh_ = high;
         if (halfIn_ > 0) {
@@ -886,6 +891,14 @@ DBOY_COLD void Instrument::leaderStops() {
     tp_->songPlaying = 0;
     tp_->nextPat = -1;
     tp_->extSteps = 0;
+}
+
+DBOY_COLD void Instrument::fromTheTop() {   // the leader begins: a new run, from its first step
+    clockReset();
+    tp_->pstep = 0;
+    tp_->gstep = -1;
+    tp_->startAt = -1;
+    tp_->playGen = tp_->playGen + 1;   // (what waits for a bar line comes with that step: Sequencer::rowBegins)
 }
 
 DBOY_COLD void Instrument::locate(uint32_t step) {
@@ -980,13 +993,11 @@ DBOY_COLD void Instrument::takeMidi() {
                 if (!following()) break;
                 sendByte(0xFA);
                 outOn_ = true;
-                clockReset();
-                tp_->pstep = 0;
-                tp_->gstep = -1;
-                if (!tp_->playing) tp_->songPlaying = tp_->ranSong = tp_->startRow >= 0;   // (else as it was: PLAY waited for this, or it starts over)
-                tp_->startAt = -1;
-                tp_->nextPat = -1;
-                tp_->playGen = tp_->playGen + 1;
+                if (!tp_->playing) {   // (else as it was: PLAY waited for this, or it starts over)
+                    tp_->songPlaying = tp_->ranSong = tp_->startRow >= 0;
+                    tp_->nextPat = -1;
+                }
+                fromTheTop();
                 tp_->playing = 1;
                 outRun_ = tp_->playGen;
                 break;

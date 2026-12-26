@@ -226,6 +226,7 @@ class Maker {
     void silence(int l) {
         LaneHead& h = b_.lanes[l];
         h.source = SRC_STEPS;
+        h.lenAway = 0;
         h.euK = h.euR = 0;
         setStepRate(h, PR_NORMAL);   // (its hits are read as they were heard, on the Ground's own steps)
         setRide(h, 0);   // (and so is the order it rode)

@@ -115,7 +115,8 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     if (!s.set) { s.set = true; s.level = to; s.side[0].g = a; s.side[1].g = b; }
     const Line level = {s.level, (to - s.level) * inv};
     s.level = to;
-    return fmaxf(run(s.side[0], l, ol, n, a, s.bass, s.tone, fb, level), run(s.side[1], r, or_, n, b, s.bass, s.tone, fb, level));
+    const float pl = run(s.side[0], l, ol, n, a, s.bass, s.tone, fb, level), pr = run(s.side[1], r, or_, n, b, s.bass, s.tone, fb, level);
+    return fmaxf(pl, pr) + 0.0f * (pl + pr);   // (a side that is not a number shows here too, or the chain would keep it for good)
 }
 
 float sweep(const void* p) { return 0.5f + 0.5f * lean::fastSinCycles(((const State*)p)->phase); }

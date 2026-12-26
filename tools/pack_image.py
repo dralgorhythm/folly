@@ -21,6 +21,7 @@ BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Ha
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 8192   # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
+RAM_D1, FAST_STEP = 0x24000000, 8192   # what is copied to its start can't be written, in steps of an eighth of the MPU's region there
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
 ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 140 M. Not seconds: a busy machine is slow, not stuck
@@ -41,7 +42,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
-    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Hands|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SampleLists|Saves|Opens|SlotList|Songs|Twelve|Vending)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
+    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Fills|Hands|Keys|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SampleLists|Saves|Opens|SlotList|Songs|Twelve|Vending|Worlds)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
     (r"^(I2C_ITError|UART_Start_Receive_IT|UART_RxISR_16BIT_FIFOEN)$", "ST's drivers, for an I2C slave and for words of 9 bits: the board has neither, so nobody. (They work from SDRAM too, only later)"),
 ]
 EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")
@@ -307,7 +308,8 @@ def unpacked(elf):
     mu.ctl_set_cpu_model(r.UC_CPU_ARM_CORTEX_M7)
     for base, size in ((0, 0x10000), (0x08000000, 0x200000), (0x20000000, 0x20000), (0x24000000, 0x80000), (0x30000000, 0x8000), (0x38000000, 0x4000), (0xC0000000, 0x1000000), (0xE0000000, 0x100000)):
         mu.mem_map(base, size)
-    mu.mem_write(0xC0000000, b"\xA5\x3C\x5B" * (0x1000000 // 3))   # (the memory holds anything at power-on: nothing may be learned from it)
+    for base, size in ((0xC0000000, 0x1000000), (0x100, 0xFF00)):   # SDRAM, and ITCM, where the unpacking learns
+        mu.mem_write(base, b"\xA5\x3C\x5B" * (size // 3))   # (the memory holds anything at power-on: nothing may be learned from it)
     image = open(os.path.splitext(elf)[0] + ".bin", "rb").read()
     mu.mem_write(at["g_pfnVectors"], image)
     ran = [0]
@@ -336,8 +338,8 @@ def unpacked(elf):
     return got if got.startswith(copied) else b"", ran[0], regions
 
 
-def mapped(regions):
-    """What the MPU makes of the steps at the end of the SDRAM: (those that can't be written, those that are neither that nor ordinary memory). ARMv7-M, B3.5: a region's size is a
+def mapped(regions, start, end, step):
+    """What the MPU makes of the steps from start to end: (those that can't be written, those that are neither that nor ordinary memory). ARMv7-M, B3.5: a region's size is a
     power of two, a bit each switches its eighths off, and of two regions over one address the higher number counts"""
     def of(a):
         kind = ORDINARY   # (region 4, which mpuConfigure() sets)
@@ -347,7 +349,7 @@ def mapped(regions):
             if rasr & 1 and 0 <= into < size and not rasr >> 8 + into * 8 // size & 1:
                 kind = rasr >> 16
         return kind
-    kinds = {a: of(a) for a in range(SDRAM_END - (2 << 20), SDRAM_END, STEP)}
+    kinds = {a: of(a) for a in range(start, end, step)}
     shut = [a for a, k in kinds.items() if k >> 8 & 7 in (5, 6, 7)]
     return shut, [a for a, k in kinds.items() if k != ORDINARY and a not in shut]
 
@@ -406,10 +408,15 @@ def check(elf):
     got, ran, regions = unpacked(elf)
     starts = SDRAM_END - at["PACKED_BYTES"]
     runs = at["_spacked"] & -STEP   # (what stands before _spacked was only copied on: the heap has it, in whole steps)
-    shut, odd = mapped(regions)
+    shut, odd = mapped(regions, SDRAM_END - (2 << 20), SDRAM_END, STEP)
     if got and (at["_siitcm"] != starts or shut != list(range(runs, SDRAM_END, STEP)) or odd):
         print(f"FAIL the packed part is {starts:#x} to {SDRAM_END:#x}, all of it from {runs:#x} on is run and read, and what the memory protection unit keeps from being written is "
               + (f"{len(shut)} steps of 16 KB from {shut[0]:#x} to {shut[-1] + STEP:#x}" if shut else "nothing") + (f"; {len(odd)} steps from {odd[0]:#x} on are not the heap's kind of memory" if odd else "") + " (memory/Mpu.cpp, mpuSealPacked)")
+        return 1
+    fast, _ = mapped(regions, RAM_D1, RAM_D1 + (320 << 10), 32)
+    if got and fast != list(range(at["_stables"], at["_ed1code"] - at["_ed1code"] % FAST_STEP, 32)):
+        print(f"FAIL the sound's tables and code lie in RAM_D1 from {at['_stables']:#x} to {at['_ed1code']:#x}, and what the memory protection unit keeps from being written there is "
+              + (f"{fast[0]:#x} to {fast[-1] + 32:#x}" if fast else "nothing") + ", not the whole 8 KB of it (memory/Mpu.cpp, mpuSealPacked)")
         return 1
     if ran > STUCK:
         print(f"FAIL the firmware's unpacking (memory/Packed.cpp) does not end: {ran // 3 / 1e6:.0f} M instructions")

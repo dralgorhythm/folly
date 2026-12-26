@@ -279,8 +279,8 @@ inline void phraseLane(Rig& r, uint16_t id) {
     for (int i = 0; i < factoryPhraseCount(); ++i) {
         Phrase ph;
         if (!factoryPhrase(i, ph) || ph.id != id) continue;
-        r.ui->takePhrase(0, ph);
         r.pj->grounds[r.tp.pat].lanes[0].source = SRC_PHRASE;
+        r.ui->takePhrase(0, ph);
     }
 }
 

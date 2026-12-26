@@ -17,6 +17,7 @@ const RandomHands::Gesture RandomHands::kGestures[] = {
     {8, &RandomHands::withKey},    {8, &RandomHands::steps},     {6, &RandomHands::doors},      {6, &RandomHands::loadSong}, {2, &RandomHands::saveSong},
     {6, &RandomHands::sounds},     {6, &RandomHands::deck},      {3, &RandomHands::round},      {3, &RandomHands::take},     {3, &RandomHands::knock},
     {4, &RandomHands::finds},      {5, &RandomHands::undo},      {4, &RandomHands::stopAndGo},  {8, &RandomHands::anyKeys},  {5, &RandomHands::rest},
+    {10, &RandomHands::playKeys},
 };
 
 Key RandomHands::page() { return kPages[roll(kPageKeys)]; }
@@ -152,6 +153,29 @@ void RandomHands::undo() {
     for (int n = roll(4); n > 0; --n) { shifted(Key::SongK); wait(2 + roll(6)); }
 }
 void RandomHands::stopAndGo() { add(Do::Stop); wait(roll(80)); add(Do::Play); }
+void RandomHands::playKeys() {   // KEYS (#1929): notes held over each other, the semitone, an octave, a knob with them; with REC on, or lit
+    tap(Key::Lane);
+    lane(roll(cap::kLanes), 1);
+    if (roll(2)) tap(Key::Flt1);
+    shifted(Key::Osc2);
+    const bool rec = roll(4) == 0, lit = !rec && roll(3) == 0;
+    if (rec) { tap(Key::Rec); add(Do::Play); }
+    if (lit) tap(Key::Add);
+    for (int n = 4 + roll(5); n > 0; --n) {
+        const int key = roll(cap::kLanes), with = roll(cap::kLanes);
+        const bool half = roll(5) == 0, two = with != key && roll(3) == 0;
+        if (half) down(Key::Shift);
+        add(Do::LaneDown, key);
+        if (two) add(Do::LaneDown, with);
+        if (half) up(Key::Shift);
+        if (roll(3) == 0) turns(roll(kKnobs), 2 + roll(2), roll(2) ? 2 : -2);
+        else wait(1 + roll(12));
+        add(Do::LaneUp, key);
+        if (two) add(Do::LaneUp, with);
+    }
+    if (rec) tap(Key::Rec);
+    if (roll(2)) tap(Key::Lane);   // (or they stay on, and what comes next plays them)
+}
 void RandomHands::anyKeys() {
     if (roll(3) == 0) down(Key::Shift);
     for (int n = 2 + roll(8); n > 0; --n) { tap((Key)roll((int)Key::Shift)); wait(roll(4)); if (roll(3) == 0) turns(roll(kKnobs), 1 + roll(4), roll(2) ? 1 : -1); }
