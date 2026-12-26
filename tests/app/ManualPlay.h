@@ -416,9 +416,9 @@ void readHome() {
     r.press("STEP"); r.lane(2); r.press("HOME");
     r.press("CLEAR"); r.is(!r.hits(6), "written steps all go");
     r.wait(5000);
-    r.press("SOURCE"); r.turnTo("SOURCE", "EUCLID"); r.turn("HITS", 3); r.press("HOME");
-    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_EUCLID && r.hits(6), "a rhythm plays on");
-    r.press("CLEAR"); r.is(!r.hits(6), "twice, and the lane is empty");
+    r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.press("HOME");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_PHRASE, "a phrase plays on");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_STEPS && !r.hits(6), "twice, and the lane is empty");
     r.at("A song has {{word:grounds}} **Grounds**");
     r.press("FACE ON"); r.is(r.tp.pat == 1, "the next Ground");
     r.press("FACE BACK"); r.is(r.tp.pat == 0, "and the one before");
@@ -586,6 +586,16 @@ void readSource() {
     for (const char* s : {"EUCLID", "FOLLOW LANE", "PHRASE"}) r.turnTo("SOURCE", s);
     r.at("A lane can go into a world as well");
     r.press("WORLD"); r.is(r.knob("LANE IN"), "the world's page"); r.press("SOURCE");
+    r.at("Your own steps wait under them");
+    {
+        r.lane(5); r.turnTo("SOURCE", "STEPS", -1);
+        const Ground own = r.ground();
+        r.turnTo("SOURCE", "EUCLID"); r.is(r.head().source == SRC_EUCLID && !memcmp(own.steps, r.ground().steps, sizeof own.steps), "the steps wait");
+        r.turnTo("SOURCE", "STEPS", -1); r.is(!memcmp(&own, &r.ground(), sizeof own), "and come back");
+        r.turnTo("SOURCE", "EUCLID"); const int hits = r.hits(5);
+        r.press("STEP"); r.lane(2); r.is(r.head().source == SRC_STEPS && abs(r.hits(5) - hits) == 1, "its hits are steps, one switched");
+        r.press("SOURCE"); r.lane(1);
+    }
     r.at("keeps them as `MINE 1`");
     r.turnTo("SOURCE", "STEPS", -1);
     if (!r.hits(1)) { r.press("STEP"); r.lane(1); r.press("SOURCE"); }

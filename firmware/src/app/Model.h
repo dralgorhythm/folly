@@ -496,10 +496,9 @@ inline int echoes(const Ground& g, int lane, In&& inWorld) {
 }
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];
-    const bool on = stepOn(stepAt(g, lane, i));
-    if (h.source != SRC_EUCLID || !h.len) return on;
+    if (h.source != SRC_EUCLID || !h.len) return stepOn(stepAt(g, lane, i));   // (a rhythm plays its own hits: the written ones wait)
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
-    return euclidHit(h.len, k, h.euR, i % h.len) != on;
+    return euclidHit(h.len, k, h.euR, i % h.len);
 }
 
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
@@ -507,9 +506,11 @@ int laneHits(const Ground& g, int lane);
 void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase lane's: inside a lane)
 // Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
 void laneToSteps(Ground& g, int lane);
-// Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
-// every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
+// Lane `lane` as a Euclid rhythm of `k` hits. The written steps stay as they are and don't sound; a hit plays the way the step it falls on is set.
+// From written steps it starts where the first of them is, whatever rhythm the lane had (its SOURCE turned to EUCLID brings that one back). The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
+int hitsSometimes(const Ground& g, int lane);   // how many of its hits fall on steps that don't play every time (PROB, PLAYS, ENERGY)
+void dealHits(Ground& g, int lane);   // a rhythm that has no hits yet: as many as the lane has written, from the first of them (none written: four)
 // The lane's steps one place on (dir 1) or back (-1), round its length, each with its locks. The caller holds the audio.
 void turnSteps(Ground& g, int lane, int dir);
 

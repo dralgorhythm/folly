@@ -153,7 +153,7 @@ What you turn, you see. `TEMPO` is the light that runs along the embers at the t
 - {{key:MUTE}} silences the lane at the next bar, and with {{key:SHIFT}} on the next step. **Hold** {{key:MUTE}} and tap lane keys to silence those lanes together, and again to bring them back. A mute stays when the next Ground comes.
 - {{key:OK}} opens the sound of the lane you picked. It does the same on {{key:SOURCE}}, {{key:MIX}} and {{key:MOD}}.
 - {{key:COPY}} and {{key:PASTE}} copy a lane's rhythm to another lane. The sound stays where it is. To paste on several lanes, hold {{key:PASTE}} and tap their keys. {{key:COPY}}, {{key:CLEAR}} and {{key:PRINT}} take lane keys the same way.
-- {{key:CLEAR}} clears your edits to the lane: steps you wrote go, and a rhythm or a world plays on. Press it twice and the lane is empty.
+- {{key:CLEAR}} clears your edits to the lane: steps you wrote go, and a phrase or a world plays on. Press it twice and the lane is empty.
 
 ### Grounds
 A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, two worlds and their chords. On HOME, {{key:FACE BACK}} and {{key:FACE ON}} move between them, and while the music plays the next one waits for this one to end. `NEXT` counts the bars. From any page, hold {{key:HOME}} and tap lane key 1 to 10 to go straight to that Ground.
@@ -232,7 +232,7 @@ Every lane has a rhythm of its own, and {{key:SOURCE}} is where you choose where
 HOME says who plays the lane you picked, in a line over the rows, with the key that changes it or keeps what it played. A lane can go into a world as well: that is on {{key:WORLD}}, and the lane keeps its own rhythm underneath.
 
 - `STEPS`: what you wrote.
-- `EUCLID`: a number of hits, spread evenly.
+- `EUCLID`: a number of hits, spread evenly. Your own steps wait under them, and `STEPS` brings them back. Switch a step on {{key:STEP}}, and the hits as they stand become your steps.
 - `FOLLOW LANE`: another lane's hits.
 - `PHRASE`: a ready-made part that fits the key, or one of your own. On a lane that plays steps, {{key:SHIFT}} + {{key:OK}} keeps them as `MINE 1`, for any lane in this song: turn {{knob:SOURCE PHRASE/KIND}} to the kind of lane it came from, then {{knob:SOURCE PHRASE/PHRASE}}.
 

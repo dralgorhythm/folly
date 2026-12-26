@@ -557,7 +557,9 @@ void Ui::apply(const Bind& bd, int d) {
             break;
         case B::Hits: {
             const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
+            const bool written = ln.source == SRC_STEPS;
             spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
+            if (const int n = written ? hitsSometimes(pattern(), ps.sel) : 0) say(Toast::HitsSometimes, n);
         }
             break;
         default: break;
@@ -1724,7 +1726,7 @@ void Ui::clearKey() {
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.source == SRC_STEPS && !ln.over);   // (written steps are all the lane has)
+    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.source <= SRC_EUCLID && !ln.over);   // (what is heard is the lane's own: it goes at once)
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
@@ -2379,6 +2381,7 @@ void Ui::pressLayer(int i) {
         const int idx = ps.stepPage * 8 + i;
         if (idx >= ln.len) return;
         ps.cursor = idx;
+        if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);
         flipStep(pj_, pattern(), ps.sel, idx);
         stepWritten(step(ps.sel, idx));
         dirty();
@@ -2908,6 +2911,7 @@ void Ui::tapStep(int idx) {
     Str<40> lab;
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
+    if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
     flipStep(pj_, pattern(), ps.sel, idx);
     stepWritten(step(ps.sel, idx));
     dirty();

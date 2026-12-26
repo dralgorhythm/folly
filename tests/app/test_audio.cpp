@@ -2304,7 +2304,7 @@ static void testSlotMove(SampleLib* lib) {
     for (InstRig* r : {&dry, &moved}) {
         Project& pj = *r->pj;
         pj.grounds[0].bars = 1;
-        pj.grounds[0].lanes[0].euK = 0;
+        setSource(pj.grounds[0].lanes[0], SRC_STEPS);
         for (int s = 0; s < 16; ++s) setStepOn(stepAt(pj.grounds[0], 0, s), !(s % 4));
         pj.sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
         pj.sounds[0].mute = 0;
@@ -2333,7 +2333,7 @@ static void testSlotLock(SampleLib* lib) {
     InstRig dry(lib), locked(lib);
     constexpr int kStep = 44100 * 60 / 120 / 4 / 32;   // blocks a step, at 120 BPM
     for (InstRig* r : {&dry, &locked}) {
-        r->pj->grounds[0].lanes[0].euK = 0;
+        setSource(r->pj->grounds[0].lanes[0], SRC_STEPS);
         for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(r->pj->grounds[0], 0, s), !(s % 4));
         r->pj->sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
         r->pj->sounds[0].mute = 0;

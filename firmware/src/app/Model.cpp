@@ -267,33 +267,34 @@ int laneHits(const Ground& g, int lane) {
 
 void laneToSteps(Ground& g, int lane) {
     LaneHead& h = g.lanes[lane];
-    if (h.source == SRC_EUCLID) {
-        for (int i = 0; i < h.len; ++i) {
-            StepCore& s = stepAt(g, lane, i);
-            setStepOn(s, stepPlays(g, lane, i, false));
-        }
-        h.euK = h.euR = 0;
+    const bool dealt = h.source == SRC_EUCLID;
+    for (int i = 0; dealt && i < h.len; ++i) setStepOn(stepAt(g, lane, i), stepPlays(g, lane, i, false));
+    lanePlays(h, SRC_STEPS);   // (first: the hits are the same from one step to the next, whenever the sequencer looks)
+    if (dealt) h.euK = h.euR = 0;
+}
+
+int hitsSometimes(const Ground& g, int lane) {
+    int n = 0;
+    for (int i = 0; i < g.lanes[lane].len; ++i) {
+        const StepCore& s = stepAt(g, lane, i);
+        n += stepPlays(g, lane, i, false) && (s.prob < 100 || s.cond != COND_ALWAYS || !playsAtAnyEnergy(s));
     }
-    lanePlays(h, SRC_STEPS);
+    return n;
+}
+
+void dealHits(Ground& g, int lane) {
+    LaneHead& h = g.lanes[lane];
+    if (h.euK) return;
+    int n = 0;
+    for (int i = h.len - 1; i >= 0; --i)
+        if (stepOn(stepAt(g, lane, i))) { ++n; h.euR = (uint8_t)i; }
+    h.euK = (uint8_t)(n ? n : 4);   // count-ok: four on the floor
+    fitHits(h);
 }
 
 void spreadHits(Ground& g, int lane, int k) {
     LaneHead& h = g.lanes[lane];
-    if (h.source == SRC_STEPS) {
-        int first = -1;
-        for (int i = 0; i < cap::kMaxSteps; ++i) {
-            StepCore& s = stepAt(g, lane, i);
-            if (stepOn(s) && first < 0 && i < h.len) first = i;
-            StepCore fresh;
-            freshStep(fresh, s.gate);
-            setStepOn(s, false);   // (its note, with the marks that say how it was written, its velocity and its gate stay)
-            s.prob = fresh.prob;
-            s.micro = fresh.micro;
-            s.energy = fresh.energy;
-            s.cond = fresh.cond;
-        }
-        if (first >= 0) h.euR = (uint8_t)first;
-    }
+    if (h.source == SRC_STEPS) { h.euK = 0; dealHits(g, lane); }
     h.euK = (uint8_t)clampi(k, 0, h.len);
     if (h.euK) h.source = SRC_EUCLID;
     fitHits(h);
@@ -795,7 +796,7 @@ bool lanePlaysOn(const Project& pj, const Ground& g, int lane) {
     if (h.over && h.world < cap::kWorldSlots && g.worlds[h.world].type != core::kNoUnit) return true;
     if (own && h.source == SRC_FOLLOW) return true;
     if (own && h.source == SRC_PHRASE && phraseAt(pj, h.phrase)) return true;
-    for (int j = 0; j < h.len; ++j) if (stepOn(stepAt(g, lane, j))) return true;
+    for (int j = 0; j < h.len; ++j) if (stepPlays(g, lane, j, false)) return true;   // (a rhythm at 0 HITS plays none, whatever waits under it)
     return false;
 }
 
@@ -848,7 +849,7 @@ void refreshIdle(Project& pj, uint32_t busy) {
         for (int t = 0; t < cap::kGrounds && !plays && pj.sounds[i].engine != core::kNoUnit; ++t) {
             const LaneHead& h = pj.grounds[t].lanes[i];
             if (ownSounds(h) && h.source == SRC_EUCLID && h.euK) plays = true;
-            for (int j = 0; j < h.len && !plays; ++j) plays = stepOn(stepAt(pj.grounds[t], i, j));
+            for (int j = 0; j < h.len && !plays; ++j) plays = stepPlays(pj.grounds[t], i, j, false);
         }
         if (!plays) idle |= 1u << i;
     }

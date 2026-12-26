@@ -101,7 +101,10 @@ void SourceMode::waitFor(int lane) {
 void SourceMode::landOn(int to) {
     LaneHead& h = p_.lane();
     switch (to) {
-        case P_EUCLID: lanePlays(h, SRC_EUCLID); break;
+        case P_EUCLID: lanePlays(h, SRC_EUCLID); 
+            dealHits(p_.pattern(), p_.ps.sel);
+            if (const int n = hitsSometimes(p_.pattern(), p_.ps.sel)) p_.say(Toast::HitsSometimes, n);
+            break;
         case P_FOLLOW:
             if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)
             lanePlays(h, SRC_FOLLOW);
