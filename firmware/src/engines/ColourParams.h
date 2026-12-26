@@ -35,11 +35,6 @@ float costOf(const int16_t* v, uint16_t mask);
 // gains, within 1.5 dB over the whole knob; at 0 it is one curve for all, up to 8 dB out, and what every song from before LOUD plays with.
 float driveCut(int drive, int loud = 0);
 
-// Sounds saved before 2026-12-22 (project, kit and preset files): DRIVE had no cut, and BITS ran 16 down to 2 bits, its first 40% silent.
-// These keep them as they sounded: the cut goes into the trim, and BITS names the same depth (0, off, where it was over 10 bits).
-int16_t bitsFromOld(int16_t bits);
-int driveTrim(int drive);   // what driveCut takes, 0.1 dB, 0 or more
-
 }  // namespace colour
 }  // namespace engines
 

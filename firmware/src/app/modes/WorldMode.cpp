@@ -236,7 +236,7 @@ void WorldMode::rest() {
         if (const WorldSetup* const kept = pick_.kept(to)) w = *kept;
         else {
             w.type = d->id;
-            w.mischief = w.shyMischief = w.cycle = 0;
+            w.mischief = w.cycle = 0;
             w.hear = kHearNone;
             for (int k = 0; k < cap::kWorldKnobs && k < worlds::kKnobs; ++k) w.knobs[k] = d->knob[k].def;
         }
@@ -483,8 +483,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
             turn(w.cycle, 0, cap::kGroundBars);
             return true;   // (the sequencer takes a new loop on the next bar line)
         case Mischief:
-            if (!w.mischief) w.shyMischief = 0;
-            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);   // (an older song's World: from 0 up it is today's)
+            turn(w.mischief, lim::kWorldKnob.lo, lim::kWorldKnob.hi);
             return true;
         case Quantize: turn(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi); return true;
         case Grid: w.grid = kGridStops[clampi(gridStop(w.grid) + (d > 0 ? 1 : -1), 0, kGridCount - 1)]; return true;

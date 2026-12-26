@@ -22,17 +22,15 @@ void WorldSlots::start(core::Tick at) {
     heardAt_ = 0;   // (two hits heard on one tick are taken in the ring's order: from the same place each PLAY, or a song plays another echo the second time)
 }
 
-void WorldSlots::latch(Run& r, const WorldSetup& ws, const uint8_t* knobs, uint8_t mischief) {
+void WorldSlots::latch(Run& r, const uint8_t* knobs, uint8_t mischief) {
     memcpy(r.slot.knobs, knobs, sizeof(r.slot.knobs));
     r.slot.mischief = mischief;
-    r.slot.shyMischief = ws.shyMischief;
 }
 
 void WorldSlots::startSlot(Run& r, int s, int gi, core::Tick at) {
     const WorldSetup& ws = pj_.grounds[gi].worlds[s];
     worlds::start(r.slot, worlds::find(ws.type), ws.seed, ws.knobs);
     r.slot.mischief = ws.mischief;
-    r.slot.shyMischief = ws.shyMischief;
     worlds::setCycle(r.slot, ws.cycle);
     r.type = ws.type;
     r.ground = (uint8_t)gi;
@@ -185,7 +183,7 @@ void WorldSlots::tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs) {
     const WorldSetup& ws = pj_.grounds[r.ground].worlds[s];
     if (w % cap::kTicksPerStep == 0 && ws.type == r.type) {   // knobs latch at the step boundary (C2), so a turn mid-step waits for the next; another World chosen, the one still playing keeps its own
         const uint8_t* k = home ? shadow_[s].home : ws.knobs;   // (TEMP's home copy: the knobs as they were)
-        latch(r, ws, k, home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief);
+        latch(r, k, home ? shadow_[s].home[cap::kWorldKnobs] : ws.mischief);
     }
     worlds::WorldHit in[cap::kHitsPerChannelPerStep];
     const int nIn = ws.hear < kLanes ? heardBy(s, home, ws.hear, w, in, cap::kHitsPerChannelPerStep) : 0;

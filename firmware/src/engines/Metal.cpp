@@ -477,12 +477,6 @@ constexpr PageDef kPages[] = {
 
 }  // namespace
 
-DBOY_COLD int keyTrim(const int16_t* params, float note) {
-    Patch P;
-    compile(params, HitCtx{44100.0f, nullptr, nullptr, nullptr}, &P);
-    return (int)lroundf(-200.0f * log10f(keyGain(P, lean::fastExp2((note - 60.0f) * (1.0f / 12.0f)))));
-}
-
 // The five presets the kernel bounds pin (tests/engines/test_metal.cpp). OPEN HAT is CLOSED HAT with longer decays.
 //              SET       TUNE SPRD WAVE       RING NOISE  HPF | LO FREQ RES DECAY LEVEL | HI FREQ RES DECAY LEVEL
 const Preset kPresets[] = {

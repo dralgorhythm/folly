@@ -51,6 +51,7 @@
 #include "app/Performers.h"
 #include "app/Ui.h"
 #include "app/PhraseBank.h"
+#include "gfx/Frost.h"
 #include "gfx/Canvas.h"
 #include "gfx/Screen.h"
 #include "gfx/pages/Page.h"
@@ -1963,9 +1964,7 @@ static void testUndoFillNav() {
     // the band on top (design 5): ENERGY is the Ground's rest level (P03), MAIN the project's master level
     ok(r.labels(0) == "TEMPO,SWING,ENERGY,MAIN", "PLAY top row: " + r.labels(0));
     const int rest0 = r.pj->grounds[r.tp.pat].rest, main0 = r.pj->master;
-    r.pj->grounds[r.tp.pat].plainPeak = 1;
     r.turn(2, 3); ok(r.pj->grounds[r.tp.pat].rest != rest0, "T3 turns the Ground's ENERGY");
-    ok(!r.pj->grounds[r.tp.pat].plainPeak, "and an older song's PEAK is today's from there");
     r.turn(3, -3); ok(r.pj->master != main0, "T4 turns MAIN");
     // labels
     r.home(); ok(r.labels(4) == "ROOT,LEVEL,LENGTH,FILTER", "PLAY bottom row: " + r.labels(4));
@@ -2327,9 +2326,9 @@ static void testHarmonyHeard() {
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
     for (int l = 0; l < kLanes; ++l) r.lane(l).h.pitch = (uint8_t)Follow::Free;
     r.lane(5).h.pitch = r.lane(6).h.pitch = r.lane(7).h.pitch = (uint8_t)Follow::Chord;
-    r.pj->sounds[5].voices = 1; r.pj->sounds[5].stacks = 0;   // one voice: the root
-    r.pj->sounds[6].voices = 4; r.pj->sounds[6].stacks = 1;   // room for the chord
-    r.pj->sounds[7].voices = 4; r.pj->sounds[7].stacks = 1; r.pj->sounds[7].mute = 1;
+    r.pj->sounds[5].voices = 1;   // one voice: the root
+    r.pj->sounds[6].voices = 4;   // room for the chord
+    r.pj->sounds[7].voices = 4; r.pj->sounds[7].mute = 1;
     r.harmony();
     const auto on = [&](int lane) { std::vector<int> p; for (auto& o : r.rec.ons) if (o.lane == lane) p.push_back(o.pitch); return p; };
     r.ui->layerDown(0); r.run(4);
@@ -5748,8 +5747,6 @@ static void testCathodeProject() {
         s.midiCh = 9;
         s.colour[engines::colour::PAN] = -300;
     }
-    r.pj->sounds[0].params[PG_GLOB * kParamsPerPage + 4] = 1;   // CLOCK MIDI, where the old file has it
-    r.pj->clock = 0xff;                                         // (what a META without CLOCK reads as)
     g.nLocks = 0;
     ok(setLock(g, stepPos(0, 3), 25, 100) && setLock(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), 50) && setLock(g, stepPos(1, 2), 5, 300), "locks set");
     r.memory();
@@ -5762,7 +5759,6 @@ static void testCathodeProject() {
         ok(s.voices == 3 && s.midiCh == 9 && s.colour[engines::colour::PAN] == -300, "and its own voices, MIDI channel and place");
     }
     ok(lockValue(g, stepPos(0, 3), 25, -1) == 100 && lockValue(g, stepPos(0, 3), (uint8_t)(kLockColour + 1), -1) == 50 && lockValue(g, stepPos(1, 2), 5, -1) == 300, "every lock stays");
-    ok(r.pj->clock == 1, "and the CLOCK the old file kept on lane 1 is the project's");
 }
 
 // PROJECT's third view: only STOP while a song goes to files
@@ -6735,6 +6731,69 @@ static void testLightHasNoEdge() {
     ok(whole, "a full FILL lights the whole page, to the top");
     ok(!foot, "PEAK's beat only its foot");
     ok(fill <= 2 && peak <= 3, "and neither has an edge: " + std::to_string(fill) + ", " + std::to_string(peak));
+}
+
+// TEMP held is time frozen: frost grows on whatever page is open, and melts when what TEMP moved is home. REVERB's FREEZE has none.
+static void testFrostIsTemps() {
+    const auto frost = [](Rig& r) { static app::UiFrameState f; f = app::UiFrameState{}; r.ui->frame(f); return f.moments.frost; };
+    const auto wait = [](Rig& r, int ms) { bool drawn = false; for (; ms > 0; ms -= 33) { const uint32_t was = r.ui->revision(); r.sv.now += 33; r.ui->tick(); drawn = drawn || r.ui->revision() != was; } return drawn; };
+    for (const Place p : {Place::Home, Place::Excite, Place::Fx}) {
+        Rig r;
+        r.pj->fx.reverb[1] = 127;   // DECAY's top stop
+        r.key(viewOf(p).key);
+        wait(r, 1000);
+        ok(frost(r) == 0.0f, "REVERB on FREEZE brings no frost");
+        r.ui->keyDown(Key::StepK);
+        ok(wait(r, 500) && frost(r) > 0.1f, "TEMP held does, stopped too, on every page");
+        const float was = frost(r);
+        wait(r, 2000);
+        ok(frost(r) > was, "and it goes on growing");
+        r.ui->keyUp(Key::StepK);
+        ok(wait(r, 1000) && frost(r) == 0.0f, "let go, it melts");
+    }
+    Rig r;
+    r.key(viewOf(Place::Excite).key);
+    r.tp.playing = 1;
+    r.ui->keyDown(Key::StepK);
+    r.ui->turn(0, 5);
+    wait(r, 1000);
+    r.ui->keyUp(Key::StepK);   // (its line does not come: nobody runs the sequencer here)
+    const float was = frost(r);
+    wait(r, 300);
+    ok(app::tempPending(r.tp.temp) && frost(r) >= was, "it stays until TEMP's line has come");
+    r.tp.temp.landed = r.tp.temp.posted;
+    wait(r, 1000);
+    ok(frost(r) == 0.0f, "and melts from there");
+}
+
+// The frost (gfx/Frost.h) at its fullest leaves a page's words and its knobs' capsules as they are, wherever they stand.
+static void testFrostLeavesWords() {
+    static uint8_t arena[48 * 1024];
+    static uint16_t strip[2][gfx::kWidth * 20];
+    const int kX = 12, kY = 100;
+    const auto page = [&](gfx::Canvas& cv, float frost) {
+        cv.begin(0x101010);
+        cv.text(gfx::fonts::kDisplay600_16, kX, kY, "WORDS", 0xffffff);
+        gfx::drawFrost(cv, frost, 0.0f, true, 1);   // the first knob has a capsule
+    };
+    gfx::Canvas bare(arena, sizeof arena / 2), iced(arena + sizeof arena / 2, sizeof arena / 2);
+    page(bare, 0.0f);
+    page(iced, 1.0f);
+    ok(!iced.overflowed(), "all of the frost fits in half the board's display list");
+    const int wide = gfx::Canvas::measure(gfx::fonts::kDisplay600_16, "WORDS");
+    int words = 0, capsule = 0, ice = 0;
+    for (int y = 0; y < gfx::kHeight; y += 20) {
+        bare.raster(strip[0], y, 20);
+        iced.raster(strip[1], y, 20);
+        for (int i = 0; i < gfx::kWidth * 20; ++i) {
+            if (strip[0][i] == strip[1][i]) continue;
+            const int px = i % gfx::kWidth, py = y + i / gfx::kWidth, cx = gfx::page::capX(0);
+            ++ice;
+            words += px >= kX && px < kX + wide && py >= kY && py < kY + 16;
+            capsule += px >= cx && px < cx + gfx::page::kCapW && py >= gfx::page::kCapTopY && py < gfx::page::kCapTopY + gfx::page::kCapH;
+        }
+    }
+    ok(ice > 5000 && !words && !capsule, "frost " + std::to_string(ice) + " px, on words " + std::to_string(words) + ", on a capsule " + std::to_string(capsule));
 }
 
 static void testStepKnobs() {
@@ -8739,6 +8798,8 @@ int main() {
     testTypes();
     testFxLocks();
     testLightHasNoEdge();
+    testFrostIsTemps();
+    testFrostLeavesWords();
     testRootFollowsKey();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

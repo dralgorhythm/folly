@@ -40,7 +40,7 @@ inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or 
     }
 }
 constexpr uint32_t kHeat[cap::kRanks] = {0x5a4232, 0x964a28, 0xd4703a, 0xffdc9a};   // Energy's embers, BREAK to PEAK
-constexpr uint32_t kFrost = 0xc8e4f4;   // FREEZE
+constexpr uint32_t kFrost = 0xc8e4f4;   // the embers in TEMP's frost
 constexpr int kMainTop = 87, kMainH = 366;
 constexpr int kFootBase = kMainH - 19;   // a line of text along the foot: its baseline, clear of the side capsules
 

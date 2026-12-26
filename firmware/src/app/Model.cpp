@@ -387,7 +387,6 @@ void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf) {
     Sound& s = pj.sounds[lane];
     s.engine = engine;
     s.preset = -1;
-    s.stacks = 0;
     s.trim = 0;   // (it matched the old sound, as LOUD did)
     s.colour[engines::colour::LOUD] = 0;
     defaultValues(s.params, cap::kSoundParams, engine, paramsOf);
@@ -404,8 +403,7 @@ void sanitize(Ground& g) {
     clampTo(g.rest, EN_BREAK, EN_PEAK);
     g.fxOff &= kFxOffAll;
     g.laneFxOff &= kLaneFxOffAll;
-    clampTo(g.flatNinths, 0, 1);
-    clampTo(g.plainPeak, 0, 1);
+    memset(g.pad, 0, sizeof(g.pad));
     for (int i = 0; i < cap::kLanes; ++i) {
         LaneHead& h = g.lanes[i];
         for (const LaneByte& b : kLaneBytes) {   // each value in its range (app/LaneBytes.h)
@@ -451,7 +449,6 @@ void sanitize(Ground& g) {
         clampTo(w.quantize, lim::kQuantize.lo, lim::kQuantize.hi);
         clampTo(w.cycle, 0, cap::kGroundBars);
         if (w.grid >= kQGrids) w.grid = QG_16;
-        clampTo(w.shyMischief, 0, 1);
         memset(w.pad, 0, sizeof(w.pad));
     }
     for (WorldSetup& w : g.worlds) if (w.hear >= cap::kLanes) w.hear = kHearNone;   // (a lane the slot plays itself stays: it hears that lane's own steps, as while it was made)

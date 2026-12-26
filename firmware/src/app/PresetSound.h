@@ -21,7 +21,6 @@ DBOY_COLD inline bool presetSound(const Project& pj, int sound, int id, Sound& s
     for (int k = 0; k < cap::kLaneFx; ++k) if (s.slots.rec[k].effect != pj.sounds[sound].slots.rec[k].effect) clearSlotMovers(s.movers, k);
     applyPresetMovers(s.movers, id);   // (after: a mover of the amp that went has left its place)
     s.engine = to;
-    s.stacks = 0;
     s.colour[engines::colour::DELAY] = sendToColour(sends[0]);   // (after its COLOUR: the sends live there)
     s.colour[engines::colour::REVERB] = sendToColour(sends[1]);
     if (presetVoices(id) > 0) s.voices = (uint8_t)presetVoices(id);   // the voices it was made for

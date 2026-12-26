@@ -247,7 +247,6 @@ int stepClamp(int v, int d, int lo, int hi, uint16_t flags, int mul) {
 void bindApply(const BindDesc& e, const BindCtx& x, int d) {
     void* p = e.ref(x);
     if (!p) return;
-    if (e.id == BD::Energy) x.g.plainPeak = 0;   // (an older song's Ground: turned, its PEAK is today's)
     if (e.type == Fld::Bool) { store(e.type, p, d > 0 ? 1 : 0); return; }
     const int v = load(e.type, p);
     if (e.id == BD::Note && lensOf(x.pj, x.ln, x.lane) == Follow::InKey) {   // an IN KEY lane plays the scale: each click is its next note (OWN NOTES: the next semitone)

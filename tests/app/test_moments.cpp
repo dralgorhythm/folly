@@ -34,7 +34,7 @@ struct Set {
         const Moments was = m;
         m = clock.at(now, (float)(now % kBeatMs) / (float)kBeatMs);
         const bool swept = was.drop < Moments::kSweepMs && m.drop >= Moments::kSweepMs;   // the drop has gone up through FILL's light, and none of it is on the page
-        for (const float d : {swept ? 0.0f : m.climb - was.climb, m.shade - was.shade, m.frost - was.frost, (m.heat - was.heat) / 3.0f}) most = fmaxf(most, fabsf(d));
+        for (const float d : {swept ? 0.0f : m.climb - was.climb, m.shade - was.shade, m.frost * (1.0f - m.melt) - was.frost * (1.0f - was.melt), (m.heat - was.heat) / 3.0f}) most = fmaxf(most, fabsf(d));
         drops += m.drop < was.drop;
         songs += m.song < was.song;
         deals += m.deal < was.deal;
@@ -105,10 +105,21 @@ void energy() {
 
 void rest() {
     Set s;
-    s.in.frozen = true;
-    s.run(2000);
-    ok(s.m.frost == 1.0f && !s.stillMoves, "FREEZE: the frost has grown, and stands");
-    s.in.frozen = false;
+    s.in.temp = true;
+    s.run(300);
+    const float caught = s.m.frost;
+    ok(caught > 0.08f && s.clock.frosts(), "TEMP held: the frost is seen at once");
+    s.run(1700);
+    ok(s.m.frost > caught + 0.3f && s.m.frost < 0.7f, "and creeps on for as long as time is frozen");
+    s.run(7000);
+    ok(s.m.frost == 1.0f && !s.stillMoves && !s.clock.frosts(), "until it is all there, and stands");
+    s.in.temp = false;
+    s.run(300);
+    ok(s.m.frost == 1.0f && s.m.melt > 0.2f && s.m.melt < 0.5f, "let go, it melts and does not go out");
+    s.in.temp = true;
+    s.run(500);
+    ok(s.m.frost == 1.0f && s.m.melt == 0.0f, "held again, it freezes over again");
+    s.in.temp = false;
     ++s.in.songs;
     s.run(2000);
     ok(s.m.frost == 0.0f && s.songs == 1 && s.deals == 0, "a song that comes in is seen once");
@@ -123,7 +134,7 @@ void rest() {
 
     MomentClock late;   // the first look at a set that is under way
     MomentClock::Now n;
-    n.playing = n.line = n.frozen = true;
+    n.playing = n.line = n.temp = true;
     n.energy = kBreak;
     n.songs = n.deals = 7;
     late.tick(5000, n);

@@ -670,13 +670,9 @@ int main() {
         const uint32_t seed = f.seed;
         wm.apply(bindAt(wm, 2), 3);
         ok(f.seed == seed + 3, "SEED turns the World's seed");
-        f.shyMischief = 1;
         f.mischief = 2;
         wm.apply(bindAt(wm, 5), -1);
-        ok(f.mischief == 1 && f.shyMischief, "an older song's World keeps the MISCHIEF it had while the knob is up");
-        wm.apply(bindAt(wm, 5), -1);
-        wm.apply(bindAt(wm, 5), 1);
-        ok(f.mischief == 1 && !f.shyMischief, "turned up from 0 it is today's");
+        ok(f.mischief == 1, "MISCHIEF turns the World's");
         wm.key(Key::Ok);
         // one that hears nothing by itself listens to a lane that plays, never to its own
         for (int i = 0; i <= worlds::places() && gr.worlds[h.over ? h.world : 0].type != core::unit::Aftershock; ++i) pick(1);
