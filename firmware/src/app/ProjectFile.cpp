@@ -502,7 +502,8 @@ static_assert(cap::kGrounds <= 16, "a bit a Ground");
 
 // A song from before a step stored its pitch and the chord it was written over (issue 1935). Each step held a position, as its lane counted, and
 // SCALE pulled every lane that said FREE. So the song plays as it did: FREE is IN KEY, each lane's home is where it stands, and every step that
-// holds a note is written again at its position, over the chord its Ground has there (a rhythm's lane: every step it can play). After sanitize.
+// holds a note is written again at its position, over the chord its Ground has there. A step that holds none stays as no hand wrote it: the lens
+// reads it as the resting position, which is where a rhythm's hit on it played. After sanitize.
 static void spellOldNotes(Project& pj) {
     for (int gi = 0; gi < cap::kGrounds; ++gi) {
         if (!(gOldNotes >> gi & 1)) continue;
@@ -512,10 +513,9 @@ static void spellOldNotes(Project& pj) {
             if (h.pitch == (uint8_t)Follow::Free) h.pitch = (uint8_t)Follow::InKey;
             homeLane(pj, g, l);
             const Follow grid = gridOf(lensOf(pj, h, l));
-            const int rhythm = h.source == SRC_EUCLID ? h.len : 0;
             for (int i = 0; i < cap::kMaxSteps; ++i) {
                 StepCore& s = stepAt(g, l, i);
-                if (!stepOn(s) && !stepNote(s) && i >= rhythm) continue;   // (never written: the hand that turns it on writes it then)
+                if (!stepOn(s) && !stepNote(s)) continue;   // (never written)
                 const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, i));
                 setStepNote(s, sp.note);
                 setStepMarks(s, sp.marks);

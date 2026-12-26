@@ -12,10 +12,12 @@
 #include "WorldProjects.h"
 #include "app/Clipboard.h"
 #include "app/HitRing.h"
+#include "app/LaneNotes.h"
 #include "app/Print.h"
 #include "app/Roles.h"
 #include "app/Sequencer.h"
 #include "app/Spelling.h"
+#include "app/StepNote.h"
 #include "app/Theory.h"
 #include "app/Transport.h"
 
@@ -597,14 +599,46 @@ void testStoredNotes() {
         CHECK(off && app::stepOn(app::stepAt(g, kBass, 4)) && app::stepNotch(*r.pj, g, kBass, app::stepAt(g, kBass, 4)) == 2, "a written step turned off and on keeps its note (%d)",
               app::stepNotch(*r.pj, g, kBass, app::stepAt(g, kBass, 4)));
     }
-    {   // a rhythm plays steps no hand wrote: made a rhythm (restLane), each of them is the lane's resting note, and follows the chords
+    {   // a note turned off keeps its place while KEY, SCALE or ROOT moves and another note is written: a lane that holds a written step keeps its home
+        Run r([](app::Project& pj) { bareBass(pj); });
+        app::Project& pj = *r.pj;
+        app::Ground& g = pj.grounds[0];
+        for (int i = 0; i < g.lanes[kLead].len; ++i) app::freshStep(app::stepAt(g, kLead, i), g.lanes[kLead].gate);
+        const auto notch = [&](int i) { return app::stepNotch(pj, g, kLead, app::stepAt(g, kLead, i)); };
+        const auto sounds = [&](int i) { return app::stepSounds(pj, g, kLead, i, app::stepAt(g, kLead, i), nullptr); };
+        on(pj, g, kLead, 1, 2);
+        on(pj, g, kLead, 5, 4);
+        const uint8_t home = g.lanes[kLead].home;
+        app::flipStep(pj, g, kLead, 1);
+        app::flipStep(pj, g, kLead, 5);
+        pj.key = kKeyA + 2;
+        app::flipStep(pj, g, kLead, 3);   // another step turned on, in the new key
+        app::flipStep(pj, g, kLead, 1);
+        app::flipStep(pj, g, kLead, 5);
+        const int tonic = app::laneTonic(kLeadRoot, pj.key);
+        CHECK(g.lanes[kLead].home == home && notch(1) == 2 && notch(5) == 4, "notes turned off and on again after KEY moved sit where they did (%d, %d)", notch(1), notch(5));
+        CHECK(sounds(1) == app::degreeNote(tonic, kMinor, 2) && sounds(5) == app::degreeNote(tonic, kMinor, 4) && sounds(3) == tonic, "... and play the new key's third and fifth (%d, %d), the new step its key note (%d)", sounds(1), sounds(5), sounds(3));
+        app::flipStep(pj, g, kLead, 1);
+        app::flipStep(pj, g, kLead, 3);
+        app::flipStep(pj, g, kLead, 5);
+        pj.scale = 1;   // MAJOR
+        g.lanes[kLead].root = kLeadRoot + 7;   // (and ROOT by other than an octave, with every step off)
+        app::flipStep(pj, g, kLead, 9);
+        app::flipStep(pj, g, kLead, 1);
+        CHECK(g.lanes[kLead].home == home && notch(1) == 2 && sounds(1) == app::degreeNote(app::laneTonic(kLeadRoot + 7, pj.key), 1, 2), "... after SCALE and ROOT moved too: the third, now major (%d, %d)", notch(1), sounds(1));
+        app::StepCore fresh;
+        app::freshStep(fresh, g.lanes[kLead].gate);
+        for (int i = 0; i < g.lanes[kLead].len; ++i) app::stepAt(g, kLead, i) = fresh;   // every step wiped: the next note is the lane's first again
+        on(pj, g, kLead, 2, 1);
+        CHECK(g.lanes[kLead].home == app::homeNow(pj, g, kLead) && g.lanes[kLead].home != home, "a lane wiped of every written step is homed where it stands by its next note");
+    }
+    {   // a rhythm plays steps no hand wrote: nothing writes them, the lens reads each as the lane's resting note, and it follows the chords
         Run r([](app::Project& pj) {
             app::Ground& g = bareBass(pj);
             app::LaneHead& h = g.lanes[kBass];
             h.source = app::SRC_EUCLID;
             h.euK = 16;
             h.euR = 0;
-            app::restLane(pj, g, kBass);
         });
         r.play(8);
         const std::vector<Note> bass = r.lane(kBass);
@@ -688,6 +722,77 @@ void testStoredNotes() {
     }
 }
 
+// The page and the sound are one maths (issue 1935): a lane on each lens that moves a note, its steps written in one scale on positions -7 to 14
+// (single notes, chord steps, and steps turned on that no hand wrote), then played in another scale and on another BASE. What the sequencer
+// starts on every step is what the pages' reader (app/LaneNotes.h: the pictures, the glides, the step page's note name) gives for it.
+int g_written = kMinor, g_played = kMinor, g_based = 0;
+constexpr int kPosLo = -7, kPosHi = 14;
+const app::Follow kLensOf[4] = {app::Follow::Chord, app::Follow::ToChord, app::Follow::Key, app::Follow::InKey};
+void lensBand(app::Project& pj) {
+    makeBand(pj);
+    pj.scale = (uint8_t)g_written;
+    app::Ground& g = pj.grounds[0];
+    static const uint8_t kKinds[] = {1, 8, 11, 10};   // MAJ, MIN7, 5TH, MIN9: a triad, a seventh, two notes, a ninth
+    for (int l = 0; l < 4; ++l) {
+        app::LaneHead& h = g.lanes[l];
+        h.pitch = (uint8_t)kLensOf[l];
+        app::clearLaneLocks(g, l);
+        for (int i = 0; i < cap::kMaxSteps; ++i) app::freshStep(app::stepAt(g, l, i), h.gate);
+        for (int i = 0; i < h.len; ++i) {
+            if (i % 8 == 7) { app::setStepOn(app::stepAt(g, l, i), true); continue; }   // on, and no hand wrote it: the lane's resting position
+            on(pj, g, l, i, kPosLo + (i * 5) % (kPosHi - kPosLo + 1));
+            if (i % 8 == 3 && l != kBass) app::setLock(g, app::stepPos(l, i), (uint8_t)(app::kLockStep + app::LS_CHORD), kKinds[(i / 8) % 4]);   // (a CHORD lane's chord is led from the one before: testStackSpreadBorrow)
+        }
+    }
+    pj.scale = (uint8_t)g_played;
+    for (int l = 0; l < 4; ++l) g.lanes[l].base = (int8_t)g_based;
+}
+void testPageAndSound() {
+    g_opts = Opts{};
+    long steps = 0, apart[4] = {}, drawn = 0, named = 0;
+    for (g_written = 0; g_written < app::kScaleCount; ++g_written)
+        for (g_played = 0; g_played < app::kScaleCount; ++g_played)
+            for (g_based = -3; g_based <= 2; g_based += (g_written + g_played) % 3 == 0 ? 1 : 5) {   // (every pair on BASE -3 and 2, a third of them on every BASE between)
+                Run r(lensBand);
+                r.play(4);
+                const app::Project& pj = *r.pj;
+                const app::Ground& g = pj.grounds[0];
+                for (int l = 0; l < 4; ++l) {
+                    const app::LaneHead& h = g.lanes[l];
+                    const app::ChordPlace written;
+                    app::LaneNotes page(pj, g, h, written);
+                    const std::vector<Note> heard = r.lane(l);
+                    for (int i = 0; i < h.len; ++i) {
+                        const app::StepCore& st = app::stepAt(g, l, i);
+                        const int chord = app::lockValue(g, app::stepPos(l, i), (uint8_t)(app::kLockStep + app::LS_CHORD), 0);
+                        int see[app::kMaxChordNotes], draw[app::kMaxChordNotes];
+                        const app::LaneNote own = app::ownNote(g, l, st);
+                        const int n = page.at(app::laneLens(pj, h, l), i, own.sp, chord, 0, 0, see);
+                        std::vector<int> a, b;
+                        for (int k = 0; k < n; ++k) a.push_back(app::clampi(see[k], 0, 127));
+                        for (const Note& x : heard) if (x.tick == (uint32_t)(i * cap::kTicksPerStep)) b.push_back(x.pitch);
+                        std::sort(a.begin(), a.end());
+                        std::sort(b.begin(), b.end());
+                        ++steps;
+                        if (a != b && !apart[l]++) printf("  lane %d step %d (written in scale %d, played in %d, BASE %d): the page %d note(s) from %d, the sound %zu from %d\n", l, i, g_written, g_played, g_based, n, a.empty() ? -1 : a[0], b.size(), b.empty() ? -1 : b[0]);
+                        if (kLensOf[l] != app::Follow::Key && kLensOf[l] != app::Follow::InKey) continue;   // (the pictures hold a chord's lane on the Ground's first chord)
+                        const int d = app::drawnNotes(pj, g, l, own, chord, 0, 0, draw);
+                        std::vector<int> c(draw, draw + d);
+                        std::sort(c.begin(), c.end());
+                        drawn += c != b;
+                        named += !chord && app::stepPitch(pj, g, l, own) != (b.empty() ? -1 : b[0]);
+                    }
+                }
+            }
+    printf("  page and sound: %ld steps laid side by side\n", steps);
+    CHECK(steps > 100000, "the page and the sound were laid side by side on %ld steps", steps);
+    CHECK(apart[kBass] == 0, "FOLLOWS CHORD: the page and the sound part on %ld steps", apart[kBass]);
+    CHECK(apart[kPad] == 0, "TO CHORD: the page and the sound part on %ld steps", apart[kPad]);
+    CHECK(apart[kLead] == 0, "FOLLOWS KEY: the page and the sound part on %ld steps", apart[kLead]);
+    CHECK(apart[kFree] == 0, "IN KEY: the page and the sound part on %ld steps", apart[kFree]);
+    CHECK(drawn == 0 && named == 0, "the pictures' notes and the step page's note name are the sound's on the key's lanes: %ld and %ld are not", drawn, named);
+}
+
 int main() {
     testSamplerFollows();
     testAutoByRole();
@@ -701,6 +806,7 @@ int main() {
     testTap();
     testOwn();
     testStoredNotes();
+    testPageAndSound();
     printf("harmony: %d failed\n", fails);
     return fails ? 1 : 0;
 }

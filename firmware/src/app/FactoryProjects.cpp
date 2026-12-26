@@ -116,13 +116,12 @@ void rhythm(const Project& pj, Ground& g, int lane, const char* hits, const int8
         s.vel = hits[i] == 'X' ? 127 : hits[i] == 'o' ? 64 : 100;
     }
 }
-void euclid(const Project& pj, Ground& g, int lane, int len, int hits, int rotate) {
+void euclid(Ground& g, int lane, int len, int hits, int rotate) {
     LaneHead& h = g.lanes[lane];
     h.source = SRC_EUCLID;
     h.len = (uint8_t)len;
     h.euK = (uint8_t)hits;
     h.euR = (uint8_t)rotate;
-    if (hits) restLane(pj, g, lane);   // (a rhythm hits steps nobody wrote: each has the lane's resting position)
 }
 
 // A Ground lasts as long as its longest lane, in whole bars.
@@ -192,13 +191,13 @@ void defaultGrounds(Project& pj, bool hits) {
             LaneHead& h = g.lanes[i];
             h.root = s.root;
             gate(g, i, s.gate);
-            euclid(pj, g, i, s.len, seeded ? s.hits : 0, s.rot);
+            euclid(g, i, s.len, seeded ? s.hits : 0, s.rot);
             if (!seeded) h.source = SRC_STEPS;
         }
         for (int j = 0; j < kDrumLanes; ++j) {
             drumLane(g, 7 + j);
             g.lanes[7 + j].root = kSeeds[t < 4 ? t : 0][7 + j].root;
-            euclid(pj, g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
+            euclid(g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
             if (!seeded) g.lanes[7 + j].source = SRC_STEPS;
         }
     }
@@ -278,11 +277,11 @@ void demoV0(Project& pj) {
         if (i == BUILD || i == PEAK) rhythm(pj, g, 8, "....x.......x...");
         send(g, 8, 12, REVERB, 60);
 
-        euclid(pj, g, 9, 16, i == BREAK ? 3 : i == OPEN ? 4 : 6, 2);
+        euclid(g, 9, 16, i == BREAK ? 3 : i == OPEN ? 4 : 6, 2);
         if (i == PEAK) for (const int k : {6, 14}) { lock(g, 9, k, smp(PG_SMP, 0), HAT_OPEN); lock(g, 9, k, smp(PG_SMP, 7), 84); }
 
-        euclid(pj, g, 1, 16, i == OPEN ? 0 : 5, 3);
-        euclid(pj, g, 2, 16, i == PEAK ? 7 : 0, 1);
+        euclid(g, 1, 16, i == OPEN ? 0 : 5, 3);
+        euclid(g, 2, 16, i == PEAK ? 7 : 0, 1);
         for (int k = 0; k < cap::kStepsPerBar; ++k) lock(g, 2, k, smp(PG_SMP, 4), (k * 5) % 12 - 5);   // a drum that plays the tune
 
         if (i == BREAK) rhythm(pj, g, 4, "x...............");

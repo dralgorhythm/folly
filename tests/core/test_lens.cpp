@@ -83,7 +83,7 @@ void testPositions() {
             for (int notch = -9; notch <= 12; ++notch) {
                 const uint8_t home = (uint8_t)(over | sc << 4);
                 // KEY: a degree, under every scale of its size, on every BASE
-                const lens::Spelt k = lens::atNotch(notch, Follow::Key, home, 0);
+                const lens::Spelt k = lens::atNotch(notch, Follow::Key, home, lens::tagOf(0, false, lens::Thirds));
                 round += lens::notchOf(k.note, k.marks, Follow::Key, home) != notch;
                 for (int now = 0; now < kScaleCount; ++now)
                     for (int base = -3; base <= 3; ++base)
@@ -169,7 +169,30 @@ void testLenses() {
     lens::Spelt kept = e;
     kept.marks |= lens::kKept;
     ok(through(Follow::Key, kept, c, minor) == 64 && through(Follow::ToChord, kept, f) == 64 && through(Follow::InKey, lens::Spelt{6, lens::kKept}, c) == 66, "a kept note is moved by no lens");
-    ok(through(Follow::Chord, lens::Spelt{4, 0}, f) == 64, "a note written over no chord follows none");
+    // no chord in the marks and not kept: no hand wrote the step, and a lane that follows plays its resting position, whatever the byte holds
+    Now five;
+    deal(five, major, 4, false, -1);   // G
+    ok(through(Follow::Chord, lens::Spelt{4, 0}, c) == 60 && through(Follow::Chord, lens::Spelt{4, 0}, f) == 65 && through(Follow::Chord, lens::Spelt{0, 0}, five) == 67,
+       "a step no hand wrote plays the root of the chord sounding: C, F and G under I, IV and V");
+    ok(through(Follow::Key, lens::Spelt{4, 0}, c) == 60 && through(Follow::Key, lens::Spelt{0, 0}, c, major, 2) == 50, "... and the key note on FOLLOWS KEY, wherever KEY has gone");
+    ok(lens::notchOf(4, 0, Follow::Key, 0 | major << 4) == 0 && lens::notchOf(4, 0, Follow::Chord, 0 | major << 4) == 0, "... on position 0");
+    ok(through(Follow::Chord, lens::Spelt{4, lens::kKept}, f) == 64, "a kept note with no chord stays where it is");
+    const lens::Spelt bare = lens::atNotch(2, Follow::Key, 0 | major << 4, 0), heard = lens::spell(64, lane(Follow::Key, 0, major, major), root, key, false, nullptr);
+    ok((bare.marks & lens::kKept) && (heard.marks & lens::kKept) && through(Follow::Key, heard, c, minor) == 64, "a note written while no chord is known is stored kept: it is never taken for a step no hand wrote");
+    int rest = 0;
+    for (int hs = 0; hs < kScaleCount; ++hs)
+        for (int now = 0; now < kScaleCount; ++now)
+            for (int over = 0; over < 12; over += 5)
+                for (int base = -3; base <= 3; ++base) {
+                    const lens::Lane k = lane(Follow::Key, over, hs, now, base), ch = lane(Follow::Chord, over, hs, now, base);
+                    rest += lens::plays(9, 0, k, nullptr) != degreeNote(0, now, base);
+                    for (int degree = 0; degree < 7; ++degree) {
+                        Now n;
+                        deal(n, now, degree, false, -1);
+                        rest += lens::plays(9, 0, ch, &n.c) != n.c.root + chordTone(n.iv, n.c.tri, base);
+                    }
+                }
+    ok(rest == 0, "the resting position is BASE's degree of the scale now, or that tone of the chord now, wherever the lane's notes were written");
     // a sampler lane: semitones over the sample's own pitch, or over its tonic when it follows
     ok(lens::pitch(3, 0, lane(Follow::Free, 0, major, major), root, key, true, nullptr) == 3 && lens::pitch(4, c.c.tag, lane(Follow::Chord, 0, major, major), root, key, true, &f.c) == 9, "a sampler lane's are semitones");
 }

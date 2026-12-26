@@ -247,11 +247,12 @@ inline int chordTone(const int* iv, int n, int index) {
 }
 
 // How a lane follows the shared harmony: chosen per lane, so one part can hold still or play against a progression while another
-// tracks it. FREE: the value is semitones, as today (drums, a line that ignores the chords). KEY: a scale degree, in key but not
-// chasing the chord. CHORD: a chord tone of the current chord. Ids are stored (append-only): a new way of following (one that
-// leans off the chord on purpose, say) is a new id and a case below, never a renumbering.
-// AUTO (design section 16) means "what the sound's role implies" (kick FREE, bass CHORD, lead KEY): the model resolves it to one of the
-// three before anything here sees it, and an AUTO that reaches these functions unresolved plays as FREE.
+// tracks it. A lane's PITCH is one of these, and it is the lens the lane's stored notes are read through (app/Lens.h): Free OWN NOTES,
+// InKey IN KEY, ToChord TO CHORD, Key FOLLOWS KEY, Chord FOLLOWS CHORD. Ids are stored (append-only): a new lens is a new id, a case
+// in lens::pitch and a stop of the knob, never a renumbering.
+// AUTO (design section 16) means "what the sound's role implies" (a drum IN KEY, bass FOLLOWS CHORD, lead FOLLOWS KEY): lensOf
+// (app/Spelling.h) resolves it to one of the five before anything here sees it, and one that reaches lens::pitch unresolved is read as
+// OWN NOTES.
 enum class Follow : uint8_t { Free = 0, Key = 1, Chord = 2, Auto = 3, InKey = 4, ToChord = 5 };
 constexpr int kFollows = 6;   // ids below this are known; a file's larger id loads as FREE
 static_assert(kFollows == (int)Follow::ToChord + 1, "kFollows counts Follow: a new id moves it");

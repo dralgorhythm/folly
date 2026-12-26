@@ -103,7 +103,7 @@ void SourceMode::waitFor(int lane) {
 void SourceMode::landOn(int to) {
     LaneHead& h = p_.lane();
     switch (to) {
-        case P_EUCLID: lanePlays(h, SRC_EUCLID); restLane(p_.project(), p_.pattern(), p_.ps.sel); break;   // (a rhythm hits steps no hand wrote: each has the lane's own note)
+        case P_EUCLID: lanePlays(h, SRC_EUCLID); break;
         case P_WORLD_A: case P_WORLD_B: lanePlays(h, SRC_WORLD); h.world = (uint8_t)(to == P_WORLD_B); break;
         case P_FOLLOW:
             if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)

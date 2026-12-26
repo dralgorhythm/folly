@@ -74,7 +74,7 @@ class Harmony {
     // What a stored note of lane li plays on a lane that follows the key or the chord (issue 1935, app/Lens.h): semitones above the lane's tonic
     __attribute__((always_inline)) int heard(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at) {
         const int y = note + lens::homeOver(lh.home);
-        if (__builtin_expect(lens == Follow::Key && lh.home >> lens::kHomeScaleAt == pj_.scale && !lh.base, 1)) return y;   // at home it is itself
+        if (__builtin_expect(lens == Follow::Key && lh.home >> lens::kHomeScaleAt == pj_.scale && !lh.base && lens::written(marks), 1)) return y;   // at home it is itself (a step no hand wrote: the long way, lens::rests)
         return moved(li, lh, lens, note, marks, at);
     }
     // The chord sounding at tick t, its tones worked out (once per chord and SCALE: a Ground of FREE lanes never pays for them)
@@ -96,8 +96,9 @@ class Harmony {
     }
     // A step on a KEY or CHORD lane li (head `lh`): its notes in `c` for the step's note, chord type, inversion and spread
     int stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int chord, int inv, int spread, const HeardChord& c, int* out);
-    // Which of a chord step's n notes (stepNotes', or a FREE lane's) is its root: the lowest one of the root's pitch class
-    int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n);
+    // Which of a chord step's n notes (stepNotes', or a FREE lane's) is its root: the lowest one of the root's pitch class. `above`: what a KEY
+    // lane's chord was moved by over its degree (lens::stackedOn)
+    int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes, int n);
     // A world hit's note on lane li (design 14.4); `notch` gets what PRINT keeps
     int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
     // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony (traced)

@@ -36,7 +36,7 @@ namespace lim {
 constexpr Range kBpm{40, 240}, kSwing{0, 50}, kKey{0, 11}, kLevel{0, 127}, kPrio{0, 3};
 constexpr Range kTrim{-600, 240};   // a sound's loudness match, 0.1 dB
 constexpr Range kRoot{12, 108};                      // a lane's root, a MIDI note
-constexpr Range kNote{-24, 24};                      // a step's note against the root (a sampler lane: semitones); a slice's pitch too
+constexpr Range kNote{-24, 24};                      // the position a knob, a key or a Phrase gives a step's note, as its lane counts (app/Spelling.h); a slice's pitch too. Not what a step stores: that is not clamped
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
@@ -176,6 +176,11 @@ constexpr int ratchet(const StepCore& s) { return ((s.energy >> 4) & 7) + 1; }  
 constexpr uint8_t packEnergy(int lo, int hi, int ratchets) { return (uint8_t)(lo | (hi << 2) | ((ratchets - 1) << 4)); }
 // The only doors to a step's note and flags (issue 1935): nothing else names note_ or flags_ (tools/step_doors_lint.py), so what a step stores
 // can change here alone. A whole StepCore copied, compared or cleared carries both and needs no door. Each is always inlined: it costs what the field did.
+// What no lint sees: a whole step copied between a Phrase and a lane carries a position into a pitch (or a pitch into a position), and so does a
+// step copied between lanes of two homes. Go by phraseNotch and setStepNotch there (app/Spelling.h), as Starters.cpp and Clipboard.h's pasteStep do;
+// setPhraseNotch, lens::atNotch and lens::spell are not confined either, and each makes the form it says.
+// The flags byte is full (the on bit, seven bits of marks). A step's next flag goes in a bit its other bytes leave free: bit 7 of energy, of vel
+// (lim::kVel ends at 127) or of prob (lim::kProb at 100), with a door like these; the song file has room for it as it stands.
 constexpr uint8_t kStepKnown = 0xff;   // the flag bits a load keeps (sanitizeStep): the on bit and the note's marks
 constexpr bool stepOn(const StepCore& s) { return s.flags_ & kStepOn; }
 // The on bit alone: every other flag stays. (Written as a merge under the bit's mask, which the compiler folds: `setStepOn(s, !stepOn(s))` is one exclusive or.)

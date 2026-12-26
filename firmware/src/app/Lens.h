@@ -20,8 +20,11 @@
 namespace app::lens {
 
 // ---- a step's marks (StepCore's flags above the on bit, app/Model.h stepMarks), as they are stored
-// bits 1..3 the degree + 1 of the chord it was written over (0: none, it follows no chord), bit 4 that chord was borrowed, bits 5..6 its shape,
-// bit 7 kept: no lens moves it but the key's own shift.
+// bits 1..3 the degree + 1 of the chord it was written over, bit 4 that chord was borrowed, bits 5..6 its shape, bit 7 kept: no lens moves it
+// but the key's own shift. No chord and not kept means one thing: no hand wrote the step (a rhythm may hit it all the same). On a lane that
+// follows, every reader here gives it the lane's resting position (rests) and never asks its note byte; on a lane that counts in semitones the
+// resting position is ROOT, which is the 0 such a step holds. So a note written while no chord is known is stored kept (spell, atNotch), and
+// nothing has to give a rhythm's steps a note when the rhythm is made, grows or is loaded.
 constexpr uint8_t kKept = 0x80, kTagBits = 0x7e;
 enum Shape : uint8_t { Thirds, Sus2, Sus4, Fifth };
 constexpr uint8_t tagOf(int degree, bool borrow, int shape) { return (uint8_t)((((degree + 1) & 7) | (borrow ? 8 : 0) | (shape & 3) << 4) << 1); }
@@ -29,6 +32,7 @@ constexpr uint8_t shapeOf(int kind) {   // `kind`: a ChordKind, or -1 for the Gr
     return kind == CK_SUS2 ? Sus2 : kind == CK_SUS4 ? Sus4 : kind == CK_FIFTH ? Fifth : Thirds;
 }
 constexpr bool tagged(uint8_t marks) { return (marks & 0x0e) != 0; }
+constexpr bool written(uint8_t marks) { return (marks & (0x0e | kKept)) != 0; }   // a hand wrote it: it has a chord, or it is kept
 
 // ---- a lane's home (LaneHead::home): where its ROOT sat over the key note when its notes were written (bits 0..3; a sampler: 0), and the scale
 // they were written in (bits 4..7). With it a note is `over + note` semitones above the lane's tonic, whatever ROOT and KEY are now.
@@ -38,7 +42,7 @@ constexpr uint8_t homeOf(int root, int key, int scale, bool sampler) { return (u
 constexpr int homeOver(uint8_t home) { return home & kHomeOverMask; }
 constexpr int homeScale(uint8_t home) { return (home >> kHomeScaleAt) < kScaleCount ? home >> kHomeScaleAt : 0; }
 constexpr bool homeFits(uint8_t home) { return homeOver(home) < 12 && (home >> kHomeScaleAt) < kScaleCount; }   // (sanitize: a home that does not is none)
-static_assert(kScaleCount <= 1 << (8 - kHomeScaleAt), "a scale fits a home's four bits");
+static_assert(kScaleCount <= 1 << (8 - kHomeScaleAt), "a scale fits a home's four bits. A seventeenth scale: the home's scale takes a byte of its own, added at the end of the lane's record (app/LaneBytes.h), and homeScale reads that");
 
 // ---- each scale's tables, worked out by the compiler: from a pitch class above the key note, to the nearest note of the scale (the lower on a
 // tie: scaleNote), up to the next one, and the degree at or below it.
@@ -180,7 +184,6 @@ inline int doJob(const Job& j, int base, int root, int bass, const int* iv, int 
 // FOLLOWS CHORD: y, written in scale `hs` over the chord its marks name, under chord `c` in scale `now`, `base` chord tones up. Under the chord
 // it was written over, at home, it is itself: the sums below give that too, and this is the short way.
 inline int withChord(int y, uint8_t marks, int hs, int now, int base, const Chord& c, bool bassLane) {
-    if (!tagged(marks)) return y;   // (written over no chord: it has none to follow)
     if ((marks & kTagBits) == c.tag && hs == now && !base && !(bassLane && c.bass != c.root)) return y;
     const Source s = source(marks, hs);
     return doJob(jobOf(y, s.root, s.iv, s.tri, hs), base, c.root, c.bass, c.iv, c.tri, now, bassLane);
@@ -208,11 +211,19 @@ struct Lane {
     bool bass;         // its sound's role is the bass
 };
 
+// The lane's resting position, which a step no hand wrote plays: the degree BASE names of the scale now, or that tone of the chord now (a bass:
+// its BASS note). Where the lane's notes were written is no part of it, so a lane that has none yet rests in the right place too.
+inline int rests(const Lane& l, const Chord* c) {
+    if (l.lens == Follow::Key) return degreeNote(0, l.scale, l.base);
+    return c ? doJob(Job{0, c->tri, 0, 0}, l.base, c->root, c->bass, c->iv, c->tri, l.scale, l.bass) : 0;
+}
+
 // What a stored note plays on a lane that follows (FOLLOWS KEY, FOLLOWS CHORD), in semitones above the lane's tonic now (laneTonic of its ROOT
 // and the KEY; a sampler lane: its own). `c` may be null on FOLLOWS KEY.
 inline int plays(int note, uint8_t marks, const Lane& l, const Chord* c) {
     const int y = note + homeOver(l.home), hs = homeScale(l.home);
     if (marks & kKept) return y;
+    if (!tagged(marks)) return rests(l, c);
     if (l.lens == Follow::Key) return inKey(y, hs, l.scale, l.base);
     return c ? withChord(y, marks, hs, l.scale, l.base, *c, l.bass) : y;
 }
@@ -229,6 +240,15 @@ inline int pitch(int note, uint8_t marks, const Lane& l, int root, int key, bool
     }
 }
 
+// A chord step on a lane that follows the key: its root goes where its single note goes (plays' `q`: with the scale changed for one of another
+// size, to the nearest note), and the chord is stacked in the scale now on the degree at or below that, `above` semitones up with it.
+struct Stacked { int degree, above; };
+inline Stacked stackedOn(int q, int scale) {
+    Stacked s{};
+    s.degree = degreeOf(q, scale, s.above);
+    return s;
+}
+
 // A note as it is stored
 struct Spelt {
     int8_t note;
@@ -236,14 +256,14 @@ struct Spelt {
 };
 constexpr int8_t held8(int v) { return (int8_t)(v < -128 ? -128 : v > 127 ? 127 : v); }
 
-// The stored form of what was heard: pitch `p` (as pitch() gives one), over chord `c` (null: none sounds). Played back through the same lens it
-// is p again. Where no note of the lane's can be that (a note outside the scale on IN KEY, a scale since changed, a note between two the lens
-// would part), it is stored kept.
+// The stored form of what was heard: pitch `p` (as pitch() gives one), over chord `c` (null: none is known). Played back through the same lens
+// it is p again. Where no note of the lane's can be that (a note outside the scale on IN KEY, a scale since changed, a note between two the lens
+// would part), or no chord is known to mark it with, it is stored kept.
 inline Spelt spell(int p, const Lane& l, int root, int key, bool sampler, const Chord* c) {
     const uint8_t tag = c ? c->tag : 0;
     if (l.lens != Follow::Key && l.lens != Follow::Chord) {
         const int note = p - (sampler ? 0 : root);
-        return {held8(note), (uint8_t)(pitch(held8(note), tag, l, root, key, sampler, c) == p ? tag : tag | kKept)};
+        return {held8(note), (uint8_t)(tag && pitch(held8(note), tag, l, root, key, sampler, c) == p ? tag : tag | kKept)};
     }
     const int over = homeOver(l.home), hs = homeScale(l.home), q = p - (sampler ? 0 : laneTonic(root, key));
     int y = q;
@@ -254,24 +274,26 @@ inline Spelt spell(int p, const Lane& l, int root, int key, bool sampler, const 
         } else
             y = fromKey(q, hs, l.scale, l.base);
     }
-    if (y - over != held8(y - over) || plays(y - over, tag, l, c) != q) return {held8(q - over), (uint8_t)(tag | kKept)};
+    if (!tag || y - over != held8(y - over) || plays(y - over, tag, l, c) != q) return {held8(q - over), (uint8_t)(tag | kKept)};
     return {(int8_t)(y - over), tag};
 }
 
 // ---- positions. `grid`: what the lane counts in (Follow::Free semitones over ROOT, Key degrees of its scale, Chord tones of the note's chord).
-// BASE is the lens's: a position never holds it.
+// BASE is the lens's: a position never holds it. A step no hand wrote is on the resting position, 0.
 inline int notchOf(int note, uint8_t marks, Follow grid, uint8_t home) {
     if (grid == Follow::Free) return note;
+    if (!written(marks)) return 0;
     const int y = note + homeOver(home), hs = homeScale(home);
     int above;
     if (grid == Follow::Key) return degreeOf(y, hs, above);
     const Source s = source(marks, hs);
     return jobOf(y, s.root, s.iv, s.tri, hs).k;
 }
-// ... and the stored form of position `notch`, written over the chord `tag` names
+// ... and the stored form of position `notch`, written over the chord `tag` names (none: kept, as spell has it)
 inline Spelt atNotch(int notch, Follow grid, uint8_t home, uint8_t tag) {
     const int over = homeOver(home), hs = homeScale(home);
     tag &= kTagBits;
+    if (!tagged(tag)) tag |= kKept;
     if (grid == Follow::Free) return {held8(notch), tag};
     if (grid == Follow::Key) return {held8(degreeNote(0, hs, notch) - over), tag};
     const Source s = source(tag, hs);

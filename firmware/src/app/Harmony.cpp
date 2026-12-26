@@ -272,9 +272,9 @@ int Harmony::stepNotes(int li, const LaneHead& lh, Follow f, int stepNote, int c
     return voiceChord(root, iv, n, inv, spread, out);
 }
 
-int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, core::Tick at, const int* notes, int n) {
+int Harmony::rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes, int n) {
     const int root = f == Follow::Free ? (sampler ? 0 : lh.root) + stepNote
-                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) : laneTonic(lh.root, pj_.key) + chordAt(at).bass;   // (a lane of one voice plays the chord's BASS note, if it is among them)
+                     : f == Follow::Key ? note(lh.root, f, lh.base + stepNote, chordAt(at)) + above : laneTonic(lh.root, pj_.key) + chordAt(at).bass;   // (a lane of one voice plays the chord's BASS note, if it is among them)
     int at0 = 0;
     for (int k = n - 1; k >= 0; --k) if (mod(notes[k] - root, 12) == 0) at0 = k;
     return at0;

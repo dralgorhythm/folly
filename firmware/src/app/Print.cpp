@@ -80,7 +80,8 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
             const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, j));
             setStepNote(s, sp.note);
             setStepMarks(s, sp.marks);
-        } else setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
+        } else if (lens::written(marks[j])) setStepMarks(s, lens::tagged(marks[j]) ? marks[j] : (uint8_t)(marks[j] | tagAt(g, j)));
+        else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
     }
     h.source = SRC_STEPS;   // frozen to steps
     setStepRate(h, PR_NORMAL);   // (as they were heard)

@@ -72,6 +72,7 @@ struct StepView {
     StepCore c;
     int notch;          // the position its note sits on, as its lane counts (app/Spelling.h stepNotch): where the page that draws notes filled it (STEP's
                         // stepOf); stepView leaves 0, for HOME and DECK draw every step and none of its notes
+    LaneNote note;      // ... and the note itself, as the lens reads it (app/Spelling.h ownNote, or heardNote for a hit that was heard): filled with notch
     bool on, eu, ov;    // it plays (rhythm and tap together), the rhythm has a hit here, the tap flag is set
     int nLocks;         // its parameter locks (the chord's extras are not counted: they show as the chord)
     int chord, inv, spread, strum;

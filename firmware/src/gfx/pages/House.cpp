@@ -164,6 +164,7 @@ struct House {
     StepView stepOf(int i) const {   // the open room's step i: the lane's own, or what was heard there
         StepView st = stepView(g, sel, i, f.tp.fill, smp);
         st.notch = stepNotch(pj, g, sel, st.c);
+        st.note = ownNote(g, sel, st.c);
         if (synced) {   // only a slice of its own is a note here, over a rhythm or not: one hit a step long, on the loop's clock (Sequencer::syncLane)
             st.on = st.slice > 0;
             st.smpOwn = -1;
@@ -186,6 +187,7 @@ struct House {
         st.on = vel > 0;
         st.c.vel = (uint8_t)vel;
         st.notch = note;   // (the pass keeps positions: app/LaneTrack.h)
+        st.note = heardNote(pj, g, sel, note);
         st.c.prob = 100;
         st.c.gate = gateOf(kGatePerStep);
         st.c.energy = packEnergy(EN_BREAK, EN_PEAK, 1);
@@ -537,12 +539,11 @@ struct House {
         const int n = notesOf(i, st, notes);
         int hi = notes[n - 1], lo = notes[0];
         for (int k = arps ? stairOf(i, st, stairs) - 1 : -1; k >= 0; --k) { hi = stairs[k] > hi ? stairs[k] : hi; lo = stairs[k] < lo ? stairs[k] : lo; }
-        const uint8_t role = pj.sounds[sel].role;
         Text t;
         if (cut) t.add(st.slice ? "SLICE " : "AUTO ").num(notes[0] + 1);
         else if (smp) t.sgn(st.notch);
-        else if (const int m = stepPitch(pj, own, role, st.notch); m >= 0) noteName(t, m, pj);
-        else stepDegree(pj, own, role, st.notch, t);
+        else if (const int m = stepPitch(pj, g, sel, st.note); m >= 0) noteName(t, m, pj);
+        else stepDegree(pj, g, sel, st.note, t);
         if (rootAlone(i, st)) t.add(" ROOT ONLY");
         else if (st.chord && !smp) { Str<16> c; stepChordName(pj, g, sel, st.notch, st.chord, c); t.ch(' ').add(c.c_str()); }
         const int top = middle(hi, fl), under = middle(lo, fl) * kPx + 18, y = top - y0 >= 18 ? top * kPx - 44 : under < fl * kPx - 24 ? under : fl * kPx - 24;   // count-ok: room for the word over it

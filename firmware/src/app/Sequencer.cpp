@@ -794,10 +794,10 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::toTonic(int li, int* notes, 
 
 // A chord step's first note gets NoteStart::toRoot (before STRAY and the tonic: they move the root with it), and a sound that is a chord takes the
 // step's own (app/ChordSound.h takesChord), as one more of the step's `ns` sound locks. Returns how many there are.
-DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, int li, Follow f, bool scale, int notch, core::Tick t, const int* notes, int n, Lock* sl, int ns) {
+DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, int li, Follow f, bool scale, int notch, int above, core::Tick t, const int* notes, int n, Lock* sl, int ns) {
     const bool smp = laneSampler(li);
     const auto heard = [&](int k) { return scale ? scaled(notes[k]) : notes[k]; };
-    const int root = heard(harm_.rootAmong(head(li), f, smp, notch, t, notes, n));
+    const int root = heard(harm_.rootAmong(head(li), f, smp, notch, above, t, notes, n));
     first.toRoot = root == heard(0) ? NoteStart::kChordRoot : (int8_t)(root - heard(0));
     const Sound& s = pj_.sounds[li];
     if (ns >= kLocksPerStep || !takesChord(s, sl, ns)) return ns;
@@ -970,12 +970,19 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
     const Follow lens = app::lensOf(lane, pj_.sounds[li].role, smp), f = gridOf(lens);   // the lens the lane's notes are read through (issue 1935), and what it counts positions in
     const uint8_t marks = there ? 0 : stepMarks(sc);
     int notes[kMaxChordNotes];
-    int nn = 1, notch = st.note;
+    int nn = 1, notch = st.note, above = 0;
     if (__builtin_expect(!there && st.chord <= 0 && f == Follow::Free, 1)) notes[0] = (smp ? 0 : lane.root) + st.note;   // its pitch (a sampler: semitones). IN KEY and TO CHORD fit it as it is sent, below
     else if (!there && st.chord <= 0 && !(f == Follow::Chord && lane.arp.mode)) notes[0] = laneTonic(lane.root, pj_.key) + harm_.heard(li, lane, lens, st.note, marks, core::tickAt(line));   // a lane that follows: its pitch through the lens
     else {   // counted in positions: a phrase's step, a chord step, a chord lane's arpeggio (the whole chord)
-        if (!there) notch = lens::notchOf(st.note, marks, f, laneHome(lane));
-        if (f != Follow::Free) nn = harm_.stepNotes(li, lane, f, notch, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);   // KEY, CHORD: in key already, never fitted
+        if (!there && f == Follow::Key) {   // a chord on a lane that follows the key: its root goes where its single note goes, and it is stacked from there (lens::stackedOn)
+            const lens::Stacked on = lens::stackedOn(harm_.moved(li, lane, lens, st.note, marks, core::tickAt(line)), pj_.scale);
+            notch = on.degree - lane.base;
+            above = on.above;
+        } else if (!there) notch = lens::notchOf(st.note, marks, f, laneHome(lane));
+        if (f != Follow::Free) {   // KEY, CHORD: in key already, never fitted
+            nn = harm_.stepNotes(li, lane, f, notch, st.chord, st.inv, st.spread, harm_.chordAt(core::tickAt(line)), notes);
+            for (int k = 0; above && k < nn; ++k) notes[k] += above;
+        }
         else if (st.chord <= 0) notes[0] = (smp ? 0 : lane.root) + notch;
         else nn = chordNotes((smp ? 0 : lane.root) + notch, clampi(st.chord, 0, kChordCount - 1), st.inv, st.spread, notes);
     }
@@ -1056,7 +1063,7 @@ __attribute__((always_inline)) inline void Sequencer::play(int li, int i, const 
         }
     } else {
         uint32_t gate = (uint32_t)(span * gateLen(st.gate) / kGatePerStep);
-        if (__builtin_expect(nn > 1, 0)) ns = chordStep(e.note, li, f, scale, notch, core::tickAt(line), notes, nn, sl, ns);   // (the first note's mark; the rest are kChordOther)
+        if (__builtin_expect(nn > 1, 0)) ns = chordStep(e.note, li, f, scale, notch, above, core::tickAt(line), notes, nn, sl, ns);   // (the first note's mark; the rest are kChordOther)
         if (f != Follow::Free) {
             if (lane.stray)   // STRAY, note k of the step on its k-th dice (a ratchet repeats the step's notes as they fell)
                 for (int k = 0; k < nn; ++k) notes[k] = harm_.strayed(li, lane.stray, f, notes[k], tick, (uint32_t)k);

@@ -524,15 +524,11 @@ void Ui::apply(const Bind& bd, int d) {
             ln.euR = (uint8_t)(ln.euR % n);
             ln.len = (uint8_t)n;
             fixPage();
-            if (ln.source == SRC_EUCLID) restStep(pj_, pattern(), ps.sel, n - 1);   // (a rhythm may hit the step it grew by: it has the lane's own note)
         }
             break;
         case B::Hits: {
-            {
-                const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
-                spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
-            }
-            if (ln.source == SRC_EUCLID) restLane(pj_, pattern(), ps.sel);   // (a rhythm hits steps no hand wrote: each has the lane's own note. Outside the hold: it reads the lane through)
+            const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
+            spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
         }
             break;
         default: break;
@@ -2363,10 +2359,9 @@ void Ui::stepWritten(const StepCore& st) {
 // the rhythm): the lane plays its steps from then on, and UNDO of the note puts it back.
 static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS || (h.source == SRC_WORLD && h.combine == COMB_BOTH); }
 void Ui::ownSteps(int l) {
-    if (pattern().lanes[l].source == SRC_EUCLID) restLane(pj_, pattern(), l);   // (the hits it becomes steps of each have a note; before the hold: it reads the lane through)
     {
         const AudioHold hold(engine_);
-        laneToSteps(pattern(), l);
+        laneToSteps(pattern(), l);   // (a hit no hand wrote becomes a step on the resting position: the lens reads it so)
     }
     say(Toast::LaneOnSteps, l + 1);
 }

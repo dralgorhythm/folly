@@ -37,20 +37,20 @@ inline uint8_t tagAt(const Ground& g, int step) {
     return lens::tagOf(p.slots[slot].degree <= lim::kChordDegree.hi ? p.slots[slot].degree : 0, (p.slots[slot].flags & kSlotBorrow) != 0, lens::shapeOf(p.own[slot].stack ? p.own[slot].stack - 1 : -1));
 }
 
+// Whether a lane holds a note that was written from its home: any step a hand wrote, on or off (one turned off keeps its note for the hand that
+// turns it on again, and a rhythm may hit it). A step no hand wrote is none: it plays the resting position wherever the lane stands (lens::rests).
+// While a lane holds one its home stays: a new home would read every written step from the wrong place.
 inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
-    const bool rhythm = g.lanes[lane].source == SRC_EUCLID;   // (a rhythm plays steps that are not on: every one written is a note of the lane's)
-    for (int i = 0; i < cap::kMaxSteps; ++i) {
-        const StepCore& s = stepAt(g, lane, i);
-        if (i != but && (stepOn(s) || (rhythm && lens::tagged(stepMarks(s))))) return true;
-    }
+    for (int i = 0; i < cap::kMaxSteps; ++i)
+        if (i != but && lens::written(stepMarks(stepAt(g, lane, i)))) return true;
     return false;
 }
-// A lane's notes are written from where it is now: its ROOT over the key, and the scale. For a lane with no note on it (a note written on
+// A lane's notes are written from where it is now: its ROOT over the key, and the scale. For a lane that holds no note (a note written on
 // another home would be read from this one).
-inline void homeLane(const Project& pj, Ground& g, int lane) {
-    LaneHead& h = g.lanes[lane];
-    h.home = lens::homeOf(h.root, pj.key, pj.scale < kScaleCount ? pj.scale : 0, laneIsSampler(pj, lane));
+inline uint8_t homeNow(const Project& pj, const Ground& g, int lane) {
+    return lens::homeOf(g.lanes[lane].root, pj.key, pj.scale < kScaleCount ? pj.scale : 0, laneIsSampler(pj, lane));
 }
+inline void homeLane(const Project& pj, Ground& g, int lane) { g.lanes[lane].home = homeNow(pj, g, lane); }
 
 // The position step `s` of `lane` sits on, as the lane counts (BASE is the lens's, never a position's)
 inline int stepNotch(const Project& pj, const Ground& g, int lane, const StepCore& s) {
@@ -66,11 +66,11 @@ inline void setStepNotch(const Project& pj, Ground& g, int lane, int i, int notc
     setStepNote(s, sp.note);
     setStepMarks(s, sp.marks);
 }
-// A step turned on by hand. One never written takes the lane's resting position (0: its ROOT, the degree or the chord's root BASE names); one
-// written before keeps its note.
+// A step turned on by hand. One never written is written on the lane's resting position (0: its ROOT, the degree or the chord's root BASE
+// names); one written before keeps its note.
 inline void placeStep(const Project& pj, Ground& g, int lane, int i) {
     StepCore& s = stepAt(g, lane, i);
-    if (!lens::tagged(stepMarks(s))) setStepNotch(pj, g, lane, i, 0);
+    if (!lens::written(stepMarks(s))) setStepNotch(pj, g, lane, i, 0);
     setStepOn(s, true);
 }
 // A step key's press: on to off, off to on (placeStep). Over a rhythm, where the on bit silences a hit, the step it frees has its note the same way.
@@ -79,14 +79,8 @@ inline void flipStep(const Project& pj, Ground& g, int lane, int i) {
     if (stepOn(s)) setStepOn(s, false);
     else placeStep(pj, g, lane, i);
 }
-// A lane whose hits a rhythm makes plays steps no hand turned on: each one never written takes the lane's resting position, as placeStep gives it.
-// For whoever makes a lane a rhythm, or clears a step of one.
-inline void restStep(const Project& pj, Ground& g, int lane, int i) {
-    if (!lens::tagged(stepMarks(stepAt(g, lane, i)))) setStepNotch(pj, g, lane, i, 0);
-}
-inline void restLane(const Project& pj, Ground& g, int lane) {   // its steps as far as its LENGTH (whoever makes it longer calls again)
-    for (int i = 0, n = g.lanes[lane].len < cap::kMaxSteps ? g.lanes[lane].len : cap::kMaxSteps; i < n; ++i) restStep(pj, g, lane, i);
-}
+// (A lane whose hits a rhythm makes plays steps no hand turned on. Nothing writes them: the lens reads a step never written as the resting
+// position, so a rhythm made, grown, cleared or loaded has its notes with no call from here.)
 // The chord a Ground's progression has at `step`, worked out as the sequencer deals one (Harmony::dealTones), less what only a run knows: WANDER,
 // a tapped chord, a held bass. `iv`: kMaxChordNotes.
 inline lens::Chord chordAtStep(const Project& pj, const Ground& g, int step, int* iv) {
@@ -125,6 +119,25 @@ inline int stepSounds(const Project& pj, const Ground& g, int lane, int i, const
     int iv[kMaxChordNotes];
     const lens::Chord here = c ? *c : chordAtStep(pj, g, i, iv);
     return lens::pitch(stepNote(s), stepMarks(s), laneLens(pj, h, lane), h.root, pj.key, laneIsSampler(pj, lane), &here);
+}
+
+// A note as a page reads one, through the lens the sound is read through (app/LaneNotes.h, app/StepNote.h): its stored form, and the home that is
+// read from. A step's own; or a position with no step behind it, written as a step would hold it.
+struct LaneNote {
+    lens::Spelt sp;
+    uint8_t home;
+};
+inline LaneNote ownNote(const Ground& g, int lane, const StepCore& s) { return {{(int8_t)stepNote(s), stepMarks(s)}, g.lanes[lane].home}; }
+// A position that was heard (a World's hit, a Phrase's step): counted where the lane stands now, as Sequencer::play counts one
+inline LaneNote heardNote(const Project& pj, const Ground& g, int lane, int notch) {
+    const uint8_t home = homeNow(pj, g, lane);
+    return {lens::atNotch(notch, gridOf(lensOf(pj, g.lanes[lane], lane)), home, tagAt(g, 0)), home};
+}
+// A position a knob shows or is about to write: counted from the lane's home, as setStepNotch writes one (a lane with no note yet: from where it
+// stands, which that first note makes its home)
+inline LaneNote knobNote(const Project& pj, const Ground& g, int lane, int notch) {
+    const uint8_t home = laneHasNotes(g, lane) ? g.lanes[lane].home : homeNow(pj, g, lane);
+    return {lens::atNotch(notch, gridOf(lensOf(pj, g.lanes[lane], lane)), home, tagAt(g, 0)), home};
 }
 
 }  // namespace app

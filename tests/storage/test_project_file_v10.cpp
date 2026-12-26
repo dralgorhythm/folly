@@ -932,7 +932,7 @@ static void olderNotes(Project& want) {
             app::homeLane(want, g, l);
             for (int i = 0; i < cap::kMaxSteps; ++i) {
                 const StepCore& s = stepAt(g, l, i);
-                if (stepOn(s) || stepNote(s) || (h.source == SRC_EUCLID && i < h.len)) app::setStepNotch(want, g, l, i, stepNote(s));
+                if (stepOn(s) || stepNote(s)) app::setStepNotch(want, g, l, i, stepNote(s));
             }
         }
     }

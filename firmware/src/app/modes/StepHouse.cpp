@@ -236,7 +236,6 @@ void StepMode::wipe(int idx) {
     const AudioHold hold(p_.engine());   // (its locks, the extras with them: the pool shifts under the sequencer)
     freshStep(p_.step(p_.ps.sel, idx), p_.lane().gate);
     clearLocks(p_.pattern(), stepPos(p_.ps.sel, idx));
-    if (p_.lane().source == SRC_EUCLID) restStep(p_.project(), p_.pattern(), p_.ps.sel, idx);   // (a rhythm may hit it again: it has the lane's own note)
     put(idx, false);
 }
 
