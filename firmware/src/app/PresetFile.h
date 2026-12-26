@@ -101,8 +101,8 @@ enum : uint8_t { PM_DELAY = 1, PM_REVERB = 2, PM_CHORUS = 4, PM_AMP = 8, PM_ALL 
                  PM_MATCHED = 32 };   // version 2 only: the preset's COLOUR LEVEL is its loudness match (a factory preset's trim to its role's
                                     // target, design 16.8 E4): loading makes it the sound's trim. LEVEL and PAN are always the lane's
 
-// PM_MATCHED is the file's alone (never in a record): its DRIVE and BITS are today's. One without it that uses either is older, and parsing keeps
-// its sound (engines/ColourParams.h). Written only where it matters, so every other file stays as it was.
+// PM_MATCHED is the file's alone (never in a record): its DRIVE and BITS are today's. One without it that uses either is older, and is
+// refused. Written only where it matters, so every other file stays as it was.
 enum class PresetParse : uint8_t { Ok, Size, Magic, Version, Crc, Field };
 
 // CRC-32 (zlib's), in steps: state = presetCrcUpdate(state, bytes...) from 0xFFFFFFFF, the CRC is the complement.
@@ -226,17 +226,6 @@ static_assert(engines::colour::kOfSound <= kPresetColours, "a preset file holds 
 constexpr int kPresetOffValues = kPresetOffColour + 2 * kPresetColours;
 static_assert(kPresetOffValues + 2 * cap::kSoundParams + 4 == kPresetSize, "the version 2 layout fills its 256 bytes");
 
-// A file from before DRIVE was level-matched and BITS began at 10 bits, made to sound as it did (engines/ColourParams.h).
-inline void presetFromOld(PresetRecord& r) {
-    namespace col = engines::colour;
-    if (const int t = col::driveTrim(r.colour[col::DRIVE])) {
-        const int was = r.mask & PM_LEVEL ? r.colour[col::LEVEL] : 0;
-        r.colour[col::LEVEL] = (int16_t)(was + t < lim::kTrim.hi ? was + t : lim::kTrim.hi);
-        r.mask |= PM_LEVEL;
-    }
-    r.colour[col::BITS] = col::bitsFromOld(r.colour[col::BITS]);
-}
-
 constexpr int kPresetOffMovers = kPresetSize - 4, kPresetMoverBytes = 14;
 static_assert(kPresetOffMovers + 2 + cap::kMovers * kPresetMoverBytes + 4 <= kPresetMoving, "a preset's movers fit");
 inline void presetMoversIn(const uint8_t* d, PresetRecord& r) {
@@ -287,7 +276,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     r.mask = d[kPresetOffSends + kPresetSends];
     if (r.mask & ~(PM_ALL | PM_LEVEL | PM_MATCHED)) return PresetParse::Field;
     if (!(r.mask & PM_LEVEL)) r.colour[engines::colour::LEVEL] = clampDef(r.colour[engines::colour::LEVEL], cd[engines::colour::LEVEL]);
-    if (!(r.mask & PM_MATCHED)) presetFromOld(r);
+    if (!(r.mask & PM_MATCHED) && (r.colour[engines::colour::DRIVE] > 0 || r.colour[engines::colour::BITS] > 0)) return PresetParse::Field;
     r.mask &= (uint8_t)~PM_MATCHED;
     presetFxIn(d + kPresetOffFx, r);
     if (n == (size_t)kPresetMoving) presetMoversIn(d + kPresetOffMovers, r);

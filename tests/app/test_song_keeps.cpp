@@ -1,9 +1,9 @@
-// A song outlives the build that saved it and everything done with it. Songs saved by builds since 64b9fda98 (tests/storage/fixtures/since, random play
+// A song outlives the build that saved it and everything done with it. Songs saved by builds since 113d3e47 (tests/storage/fixtures/since, random play
 // there with a song row, knob moves, own cards, phrases and a slot's kit) play the notes they played in their own build. Every song read and saved again is the
 // same file. And sessions of SAVE, load, KEEP, a Ground copied from one song to another, a kit from the card in a slot of the song, UNDO and REDO
 // and lanes given effects and movers lose nothing: a slot gives back what was saved in it, UNDO all the way is the first song, and REDO all the way the last.
 //   ctest --test-dir tests/build -R song_keeps       (song_keeps_test <first seed> <sessions>: more of them)
-// A song that plays other notes: convert old files on load (app/ProjectFile.cpp). Where the notes were wrong before and are meant to change,
+// A song that plays other notes: before the release, kSoundsNow moves and the older song is refused (app/ProjectFile.cpp); after it, it is converted on load. Where the notes were wrong before and are meant to change,
 // DBOY_UPDATE_GOLDEN=1 writes notes.txt again, and the pull request says which song and why.
 #include <memory>
 #include <random>

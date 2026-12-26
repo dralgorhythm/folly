@@ -182,7 +182,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     }
     if (cast) {
         const Figure& m = kMilo[ringing(moves, 60.0f, 200.0f, 330.0f) > 0.4f];   // his tail minds the hits, a little later than the flowers
-        cv.figure(262 * kPx, 117 * kPx, m.w, m.h, *cast, m.x, m.y, 0, 0);
+        cv.figure(262 * kPx, 114 * kPx, m.w, m.h, *cast, m.x, m.y, 0, 0);
     }
     if (to.shown >= 0 && cast) {
         const Tip t = stem(cv, kBigX, 181.0f, 98, bent, 3.0f, true);

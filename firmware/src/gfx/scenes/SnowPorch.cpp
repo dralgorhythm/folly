@@ -20,7 +20,7 @@ namespace {
 
 namespace mt = engines::metal;
 
-constexpr int kBeam = 78, kFloor = 459;                    // the beam's under side and the porch floor, as tools/art/snow_porch.py paints them
+constexpr int kBeam = 78, kFloor = 435;                    // the beam's under side and the porch floor, as tools/art/snow_porch.py paints them
 constexpr int kPitchLo = 390, kPitchHi = 176, kPitchMax = 1350, kOctave = 120;   // y of the lowest pitch and of the highest; pitch in tenths of a semitone
 constexpr int kMiddle = 480, kLanternX[] = {174, 786};
 constexpr uint32_t kSnow = 0xf2f8f8, kCord = 0xc8b49a, kDark = 0x1a1a22, kWood = 0x7c5040, kSteel = 0x9aa8b4, kMist = 0xb8ccda;
@@ -104,7 +104,7 @@ void lantern(Canvas& cv, const Backdrop& cast, int x, float pitch, const int16_t
     }
     // and on what stands round it: the snow under it, and the inner edge of the post beside it
     const int seen = 70 + nearest(110.0f * level);
-    round(cv, x, kFloor - 30, 1.6f * wide, 15.0f, shine, seen);
+    round(cv, x, kFloor - 15, 1.6f * wide, 15.0f, shine, seen);
     cv.fill(x < kMiddle ? 42 : kWidth - 48, y - 63, 2 * kPx, 126, shine, seen);
     cv.figure(x - (kLantern.w * size >> 8) * kPx / 2, y - (18 * size >> 8) * kPx, kLantern.w, kLantern.h, cast, kLantern.x, kLantern.y, paper, light, 0, 255, 0, 0, size);
     // the tassel, a longer one hanging further round
@@ -171,12 +171,13 @@ void snowPorch(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     // the mist from post to post, two banks of it
     if (v[mt::HPF] > 0) {
         constexpr int kX = 48, kW = 864, kBanks = 2;
-        const float top = 24.0f + (float)(kFloor - 24 - kPitchHi) * (float)v[mt::HPF] / (float)kPitchMax;   // clear of the lane pill from the first click
+        const float top = (float)(kFloor - kPitchHi) * (float)v[mt::HPF] / (float)kPitchMax;   // wisps along the floor from the first click
         int16_t* const ys = gColumns.a;
         for (int b = 0; b < kBanks; ++b) {
             for (int i = 0; i < kW; ++i) {
                 const float x = (float)(i / kPx * kPx);
-                ys[i] = (int16_t)(kFloor - nearest(top * (1.0f - 0.12f * (float)b)) + nearest(5.0f * sinf(x * 0.017f + 2.0f * (float)b) + 5.0f * sinf(x * 0.0071f + 1.0f + (float)b)));
+                const int y = kFloor - nearest(top * (1.0f - 0.12f * (float)b)) + nearest(5.0f * sinf(x * 0.017f + 2.0f * (float)b) + 5.0f * sinf(x * 0.0071f + 1.0f + (float)b));
+                ys[i] = (int16_t)(y < kFloor ? y : kFloor);
             }
             cv.curve(kX, ys, kW, 0, kMist, kFloor, kMist, 70);
         }

@@ -76,12 +76,12 @@ struct Lane {
         s.rec[rec].v[WET] = (int16_t)wet;
     }
     void lay() { chain.set(s, song); }
-    void block(float* l, float* r, bool sounding) {
+    void block(float* l, float* r, bool sounding, int n = kBlock) {
         pool->step();
         pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing, hit, (uint32_t)at, {notes[0], notes[1], notes[2], notes[3]}};   // count-ok: Place::kNotes
 
-        at += kBlock;
-        if (!chain.idle()) chain.process(l, r, kBlock, sounding, was);
+        at += n;
+        if (!chain.idle()) chain.process(l, r, n, sounding, was);
         was = sounding;
     }
 };
@@ -856,6 +856,30 @@ int main(int argc, char** argv) {
             good = good && waits <= 1 + (int)(at(e)->lineBytes / 2048) + 1;
         }
         ok(good, "an effect waits for the part of a used line that it needs");
+    }
+    {   // a block of 64, the other length an effect is promised (LaneFx.h process): as loud as in blocks of 32, and nothing left unwritten
+        double most = 0.0;
+        bool sane = true;
+        for (int e = 0; e < count(); ++e) {
+            double heard[2] = {};
+            for (int two = 0; two < 2; ++two) {
+                const int n = two ? 2 * kBlock : kBlock;
+                Lane lane;
+                lane.put(0, at(e), 1000);
+                lane.lay();
+                uint32_t rng = 7;
+                for (int i = 0; i < 2 * (int)kSr / (2 * kBlock) * (2 * kBlock); i += n) {
+                    float l[2 * kBlock], r[2 * kBlock];
+                    for (int k = 0; k < n; ++k) l[k] = r[k] = source(DRUM, i + k, rng);
+                    lane.block(l, r, true, n);
+                    for (int k = 0; k < n; ++k) { sane = sane && std::isfinite(l[k]) && std::isfinite(r[k]) && std::fabs(l[k]) < 4.0f; heard[two] += (double)l[k] * l[k] + (double)r[k] * r[k]; }
+                }
+            }
+            const double db = 10.0 * std::log10(heard[1] / heard[0]);
+            printf("     %-7s in blocks of 64: %+.2f dB\n", at(e)->name, db);
+            most = std::max(most, std::fabs(db));
+        }
+        ok(sane && most < 1.0, "every effect sounds in blocks of 64 as in blocks of 32");
     }
     {   // WET opened by a lock on one hit a bar, 0 for the rest: every one of them is heard as the first, whatever the tempo
         bool same = true, kept = true, still = true;
