@@ -178,7 +178,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const MoversMode& mm = ui.movers();
     const MoverTrail& trail = ui.moverTrail();
     const float fire = f.plays ? fireOf(f) : 0.0f, part = f.tp.playing ? trail.part(f.nowMs) : 0.0f;
-    constexpr int kMouth = 257, kLow = kGround - 48, kSwing = 96, kBob = 46, kRing = 86, kRings = 150;
+    constexpr int kMouth = 257, kLow = kGround - 48, kSwing = 96, kBob = 46, kPush = 60, kRing = 86, kRings = 29;   // (a ring ends inside its own quarter)
     struct One { app::Mover m; Moves4 kind; float v, up, lift; int home, x, y; } one[cap::kMovers];
     for (int i = 0; i < cap::kMovers; ++i) {
         One& o = one[i];
@@ -190,7 +190,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         o.home = o.x = kKnobCx[i];
         o.y = kLow + jr((float)(kMouth - kLow) * o.lift);
         if (o.kind == Moves4::Pitch) o.y -= jr(o.v * kBob * o.lift);
-        if (o.kind == Moves4::Pump) o.y += jr(o.v * kBob * o.lift);
+        if (o.kind == Moves4::Pump) o.y += jr(o.v * kPush * o.lift);
         if (o.kind == Moves4::Pan) o.x += jr(o.v * kSwing * o.lift);
         if (o.lift > 0.02f) pool(cv, o.home + (o.x - o.home) * 3 / 5, 74, (o.kind == Moves4::Tone ? 0.16f + 0.30f * clamp01(0.5f + o.v * 0.78f) : 0.30f) * o.lift);
     }
@@ -250,7 +250,8 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         if (!a) continue;
         for (int s = -1; s <= 1; s += 2) switch (o.kind) {
             case Moves4::Tone: dashes(cv, o.x - 86, o.x + 86, mouth - jr(clamp01(0.5f + s * d * 0.78f) * e.h), acc, a); break;
-            case Moves4::Pitch: case Moves4::Pump: dashes(cv, o.x - 70, o.x + 70, kMouth - e.h - jr(s * d * kBob), acc, a); break;
+            case Moves4::Pitch: dashes(cv, o.x - 70, o.x + 70, kMouth - e.h - jr(s * d * kBob), acc, a); break;
+            case Moves4::Pump: if (s < 0) dashes(cv, o.x - 70, o.x + 70, kMouth - e.h + jr(d * kPush), acc, a); break;
             case Moves4::Level: dashes(cv, o.x - 70, o.x + 70, kMouth - jr(kSmall[i].h * 3 * (0.80f + 0.20f * s * d)), acc, a); break;
             case Moves4::Pan: for (int y = kMouth - 130; y < kMouth - 36; y += 15) cv.fill(o.home + s * jr(d * kSwing + 72.0f) - 1, y, 3, 9, acc, a); break;
             case Moves4::Space: if (s > 0) ring(cv, o.x, o.y - 92, kRing + jr(kRings * d), acc, a, true); break;
@@ -259,7 +260,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
 }
 
 // ---- face two: the bar on a string
-constexpr int kX0 = 392, kX1 = 926, kMid = 205, kAmp = 142, kSteps = cap::kStepsPerBar, kFine = 4;   // points of the string a step
+constexpr int kX0 = 392, kX1 = 926, kMid = 205, kAmp = 128, kPole = kMid - kAmp, kSteps = cap::kStepsPerBar, kFine = 4;   // points of the string a step
 
 // The steps of the bar on show that a lane is hit on: its own steps, or, when a World plays it, those the lane on show was last hit on (nobody notes another's).
 bool ownSteps(const LaneHead& l) { return heardFrom(l) == SRC_STEPS || heardFrom(l) == SRC_EUCLID; }
@@ -334,7 +335,7 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const Moves4 kind = familyOf(m.target);
     const float v = f.mover[pick], fire = f.plays ? fireOf(f) : 0.0f, part = f.tp.playing ? trail.part(f.nowMs) : 0.0f;
     constexpr int kHome = 186, kMouth = 300, kSwing = 88;
-    const int x = kHome + (kind == Moves4::Pan ? jr(v * kSwing) : 0), y = kMouth - (kind == Moves4::Pitch ? jr(v * 46.0f) : kind == Moves4::Pump ? -jr(v * 46.0f) : 0);
+    const int x = kHome + (kind == Moves4::Pan ? jr(v * kSwing) : 0), y = kMouth - (kind == Moves4::Pitch ? jr(v * 46.0f) : kind == Moves4::Pump ? -jr(v * 60.0f) : 0);
     const float level = kind == Moves4::Tone ? 0.5f + v * (float)kAmp / 216.0f : 1.03f;   // (as high in the cloth as the lamp hangs)
     pool(cv, kHome + (x - kHome) * 3 / 5, 104, 0.16f + 0.30f * clamp01(level));
     streamer(cv, trail, pick, y + 62, part, kHome, kind == Moves4::Pan ? kSwing : 0);
@@ -347,9 +348,9 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     // two poles, and the straight wire: where the knob was left
     for (const int px : {kX0 - 14, kX1 + 12}) {
-        cv.fill(px - 3, kMid - 96, 3, kGround + 6 - kMid + 96, 0x424864);
-        cv.fill(px, kMid - 96, 3, kGround + 6 - kMid + 96, 0x181e2c);
-        cv.fill(px - 7, kMid - 103, 14, 9, 0xffe296, 255, 3);
+        cv.fill(px - 3, kPole, 3, kGround + 6 - kPole, 0x424864);
+        cv.fill(px, kPole, 3, kGround + 6 - kPole, 0x181e2c);
+        cv.fill(px - 7, kPole - 7, 14, 9, 0xffe296, 255, 3);
     }
     dashes(cv, kX0 - 10, kX1 + 8, kMid, 0xb2a8c6, 230);
     const int a = reachAlpha(f, mm.reaching() == pick), far = jr(fabsf((float)m.depth) * 0.001f * kAmp);

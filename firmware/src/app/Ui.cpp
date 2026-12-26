@@ -643,7 +643,7 @@ void Ui::turn(int enc, int detents) {
         for (const char* k = name; *k && k != end; ++k) lab.ch(*k);
     }
     undo_.name(lab.c_str());
-    const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.51f);   // (a half goes up: thirty values come back from their gap a hair under thirty)
+    const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.56f);   // (a half goes up, and so do twenty-nine values: one a click would take more than a turn)
     byStops_ = stepped(enc);   // (a knob that takes only a turn's sign goes as far as the others)
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
     if (ps.held.on && (stepMode_.house() || (PanelState::modeLocksOnPages(ps.mode) && ps.lockOn))) {
