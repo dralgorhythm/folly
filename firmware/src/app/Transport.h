@@ -30,6 +30,8 @@ struct LiveHit {
     uint8_t key = kNoKey;       // the lane key that plays it, on a lane that follows the key or the chord: it sounds until the key is up (kNoKey: a step)
     bool up = false;            // that key is up
     bool exact = false;         // KEYS (app/PlayKeys.h): `notch` is semitones over the key note, on every lane
+    uint8_t lit = 0;            // KEYS' lit notes (app/PlayKeys.h Lit): one of them lights, goes out, or all do
+    enum : uint8_t { kLights = 1, kGoesOut, kAllOut };
     static constexpr uint8_t kChord = 0xef;   // `lane`: no hit, the chord the hits after it sound in while the music is stopped; `notch` = degree | core::kChordTapBorrow (HARMONY: a chord written is heard)
     static constexpr uint8_t kHands = 0xf0;   // `lane` from here on: `key` is a World's own (worlds/World.h HANDS), the one in slot lane - kHands
 };

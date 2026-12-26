@@ -208,6 +208,45 @@ void testRest() {
     ok(r.ear.notes[0].len > 0, "and ends with its key");
 }
 
+// Lit notes: when each is struck, how long it sounds, and all that puts it out
+void testLit() {
+    Player r(Follow::Key);
+    r.pj->bpm = 120;   // an eighth is 250 ms, a bar 2 s
+    const auto lengths = [&](long want) { int bad = 0; for (size_t i = 0; i + 1 < r.ear.notes.size(); ++i) bad += labs(r.ear.notes[i].len - want) > 60; return bad; };
+    const auto lit = [&] { return leds::laneKeys(leds::ledView(*r.ui, 0)); };
+    r.keys(); r.key(Key::Add);
+    ok(r.ui->keysLatch() && !lit(), "the dot: lit notes, none yet");
+    r.ear.clear(); r.tap(0); r.go(4900);
+    ok(r.heard() == "57 57 57 57 57 " && !lengths(48000), "stopped, one alone: at the tap, then every half bar, held: " + r.heard());
+    ok(lit() == 1, "its key is lit");
+    r.ear.clear(); r.tap(2); r.tap(4); r.go(1400);
+    ok(has(r.heard(), "60 64 57 60 64 57 "), "three take turns, in the order they were lit: " + r.heard());
+    r.ear.clear(); r.go(2000); ok(r.ear.notes.size() == 8 && !lengths(12000), "in eighths: " + std::to_string(r.ear.notes.size()));
+    r.tap(9); ok(lit() == 0, "an octave up its keys are dark"); r.tap(8); ok(lit() == (1 | 4 | 16), "and back");
+    r.tap(2); r.go(300); r.ear.clear(); r.go(1000);
+    ok(!has(r.heard(), "60") && has(r.heard(), "57 64"), "a lit key puts its note out: " + r.heard());
+    // over the song: on its lines, and the lane's own steps wait; REC keeps nothing of them
+    for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], kLane, i); st.flags = kStepOn; st.note = 6; st.vel = 100; }
+    const uint32_t withSteps = projectMark(*r.pj);
+    r.key(Key::Play); const long from = r.ear.now; r.ear.clear(); r.go(2000);
+    int off = 0, own = 0;
+    for (const Ear::Note& n : r.ear.notes) if (n.lane == kLane) { off += (n.from - from) % 12000 > 100 && (n.from - from) % 12000 < 11900; own += n.pitch == 67; }
+    ok(!off && !own && r.ear.notes.size() >= 8, "playing: on the eighths of the Ground, and its own steps wait: " + r.heard());
+    r.key(Key::Rec); r.go(1000); r.tap(1); r.go(1000); r.key(Key::Rec); r.go(20);
+    ok(projectMark(*r.pj) == withSteps, "REC writes none of them");
+    // what puts them out
+    const auto silent = [&](const char* m) { r.go(30); r.ear.clear(); r.go(1500); int n = 0; for (const Ear::Note& e : r.ear.notes) n += e.lane == kLane && e.pitch != 67; ok(!n && !r.ui->keysLit(), std::string(m) + ": all out"); };
+    const auto again = [&] { r.pick(kLane); r.keys(); r.key(Key::Add); r.tap(0); r.go(20); r.tap(2); r.go(20); ok(r.ui->keysLit() == 5, "two lit"); };
+    r.key(Key::Stop); silent("STOP"); ok(!r.ui->keysLatch(), "and the keys are played again");
+    again(); r.key(Key::Add); silent("the dot");
+    again(); r.key(Key::Mixer); r.key(Key::Add); silent("the dot on another page");
+    again(); r.key(Key::Down); silent("another lane");
+    again(); r.key(Key::Lane); silent("the end of KEYS");
+    again(); r.ui->keyDown(Key::StepK); r.key(Key::Add); r.ui->keyUp(Key::StepK); ok(r.ui->keysLit() == 5, "TEMP and the dot keep the turns"); r.key(Key::Add);
+    // no note is left sounding
+    int open = 0; r.go(100); for (const Ear::Note& n : r.ear.notes) open += !n.len; ok(!open, "and nothing rings on");
+}
+
 void testHands() {
     Player r(Follow::Key);
     const auto lights = [&] { return leds::laneKeys(leds::ledView(*r.ui, 0)); };
@@ -267,6 +306,7 @@ int main() {
     testNotes();
     testRec();
     testRest();
+    testLit();
     testHands();
     printf("play_keys: %d checks, %d failed\n", checks, fails);
     return fails != 0;

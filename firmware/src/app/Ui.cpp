@@ -707,6 +707,7 @@ void Ui::goBack() {
 }
 
 void Ui::selectLane(int i) {
+    if (ps.sel != i) lightsOut();
     if (ps.lockOn && ps.lockLane != i) ps.closeLock();
     if (ps.sel != i && ps.mode != Mode::Step) ps.cursor = ps.stepPage = 0;   // (STEP opens another lane at its first step; from lane to lane on STEP the place stays)
     ps.sel = i;
@@ -954,6 +955,7 @@ void Ui::keyDown(Key k) {
         return;
     }
     if (showTook((int)k, true)) return;
+    if (k == Key::Add && !exportSess_.running() && !temp_.byHand() && (keys_.lit.n || (keysHere() && !ps.shift))) { latchKey(); return; }   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
     if (exportSess_.running()) {              // the whole instrument is busy: STOP, or wait
         if (k == Key::Stop) exportSess_.cancel();
         return;
@@ -1364,6 +1366,7 @@ void Ui::hearSlot() {
 }
 
 void Ui::throwsOver() {
+    lightsOut();
     for (int s = 0; s < cap::kSendSlots; ++s)
         for (uint32_t m = thrown(s); m; m &= m - 1) throwSet(__builtin_ctz(m), s, false);
     throws_ = Throws();
@@ -1780,6 +1783,7 @@ void Ui::songTurnedBack() {
 // A Ground (EXPORT's PATTERN knob; songs left the model at the flip) to files: the work goes on in tick(), a slice at a time
 void Ui::exportSong() {
     if (tp_.playing && exportSess_.kind() != EXPORT_MIDI) stop();   // (a MIDI file is worked out to the side, and what plays plays on)
+    lightsOut();
     exportSess_.setSong(projectMode_.exportSong());   // (the song, with no row left: Ground 1)
     if (!exportSess_.start()) {
         say(exportSess_.note());
@@ -2412,10 +2416,8 @@ void Ui::keyPlays(int key, LiveHit h) {
 }
 
 // ---- KEYS (app/PlayKeys.h): the lane keys play the lane picked
-int Ui::keyNote(int i) const {
-    const int s = PlayKeys::step(pj_.scale, i);
-    return s < 0 ? -1 : PlayKeys::tonic(lane(), sound().role, pj_.key, pj_.scale) + 12 * keysOctave() + s + (ps.shift ? 1 : 0);
-}
+int Ui::keyOver(int i) const { return PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (ps.shift ? 1 : 0); }
+int Ui::keyNote(int i) const { return PlayKeys::step(pj_.scale, i) < 0 ? -1 : PlayKeys::tonic(lane(), sound().role, pj_.key, pj_.scale) + keyOver(i); }
 
 void Ui::keysKey() {
     if (keysHere()) {
@@ -2434,8 +2436,50 @@ void Ui::keysKey() {
 void Ui::keysEnd() {
     if (!keys_.on) return;
     keys_.on = false;
+    lightsOut();
     say(Toast::KeysOff);
     dirty();
+}
+
+// The dot on KEYS: from now on a key lights its note and it plays by itself; again, and all are out
+void Ui::latchKey() {
+    touched();
+    settle();
+    endPeek();
+    shiftUse();
+    const bool was = keys_.latch;
+    lightsOut();
+    keys_.latch = !was;
+    say(was ? Toast::LitOff : Toast::LitOn);
+    dirty();
+}
+
+void Ui::lightsOut() {
+    keys_.latch = false;
+    if (!keys_.lit.n) return;
+    LiveHit h{keys_.lit.lane, 0, 0, 0, 0};
+    h.lit = LiveHit::kAllOut;
+    if (tp_.live.push(h)) keys_.lit.n = 0;
+    dirty();
+}
+
+// A key while the lights are on: its note lights, or goes out. Never written, REC on or not.
+void Ui::lightKey(int note) {
+    const int at = keys_.lit.find(note);
+    if (at < 0 && keys_.lit.n == Lit::kMost) { say(Toast::LitFull); return; }
+    LiveHit h{(uint8_t)ps.sel, 0, keyFrame_, keyBlock_, 0};
+    h.notch = (int8_t)note;
+    h.lit = at < 0 ? LiveHit::kLights : LiveHit::kGoesOut;
+    if (!tp_.live.push(h)) return;
+    keys_.lit.lane = (uint8_t)ps.sel;
+    if (at < 0) keys_.lit.add(note);
+    else keys_.lit.drop(at);
+}
+
+uint16_t Ui::keysLit() const {
+    uint16_t bits = 0;
+    for (int i = 0; i < PlayKeys::kNotes; ++i) if (PlayKeys::step(pj_.scale, i) >= 0 && keys_.lit.find(keyOver(i)) >= 0) bits |= (uint16_t)(1u << i);
+    return bits;
 }
 
 void Ui::keysPress(int i) {
@@ -2450,11 +2494,12 @@ void Ui::keysPress(int i) {
     }
     if (ps.shift) keys_.sharp = true;
     if (PlayKeys::step(pj_.scale, i) < 0) return;
+    if (keys_.latch) { lightKey(keyOver(i)); keysRest(); return; }
     const bool rec = stepRecording();
     if (taking() && !takeSaid_) { takeSaid_ = true; say(Toast::TapsNotKept); }
     if (recHeld_) recUsed_ = true;
     LiveHit h{(uint8_t)ps.sel, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)};
-    h.notch = (int8_t)(PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (ps.shift ? 1 : 0));
+    h.notch = (int8_t)keyOver(i);
     h.exact = true;
     keyPlays(i, h);
     keys_.down |= (uint16_t)(1u << i);
@@ -2465,10 +2510,11 @@ void Ui::keysPress(int i) {
 // A lane's own notes wait while it is played, and come back a bar after the last key is up (at once when KEYS ends). With REC on they sound: the
 // take joins them.
 void Ui::keysRest() {
-    if (!(keys_.down | tp_.rests)) return;
+    if (!(keys_.down | tp_.rests | keys_.lit.n)) return;
     const uint32_t now = clock_.nowMs(), bar = (uint32_t)(60000 * cap::kStepsPerBar / cap::kStepsPerBeat / clampi(bpmOf(pj_, pattern().bpm), lim::kBpm.lo, lim::kBpm.hi));
     uint16_t rests = 0;
     for (int k = 0; k < PlayKeys::kNotes; ++k) if (keys_.down >> k & 1) { rests |= (uint16_t)(1u << keys_.lane[k]); keys_.playedAt[keys_.lane[k]] = now; }
+    if (keys_.lit.n) { rests |= (uint16_t)(1u << keys_.lit.lane); keys_.playedAt[keys_.lit.lane] = now; }
     for (int l = 0; keys_.on && tp_.playing && l < kLanes; ++l) if (tp_.rests >> l & 1 && now - keys_.playedAt[l] < bar) rests |= (uint16_t)(1u << l);
     tp_.rests = stepRecording() ? 0 : rests;
 }

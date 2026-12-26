@@ -846,6 +846,11 @@ void readSounds() {
     r.at("the lane's own steps wait");
     r.press("PLAY"); r.bars(1); r.lane(1); r.is(r.tp.rests == 1u << 1, "its steps wait"); r.bars(2); r.is(!r.tp.rests, "and are back");
     r.press("REC"); r.lane(1); r.is(r.ui->stepRecording() && !r.tp.rests, "with REC they go on"); r.press("REC"); r.press("STOP");
+    r.at("each key you tap lights its note");
+    r.press("PRINT"); r.lane(1); r.lane(3); r.is(r.ui->keysLit() == 5, "two lit");
+    r.press("PLAY"); r.tp.hitAtMs[1] = 0; r.bars(1); r.is(r.tp.hitAtMs[1] != 0, "they play by themselves");
+    r.lane(3); r.is(r.ui->keysLit() == 1, "one out"); r.press("PRINT"); r.is(!r.ui->keysLit() && !r.ui->keysLatch(), "all out");
+    r.press("PRINT"); r.lane(1); r.press("STOP"); r.is(!r.ui->keysLit(), "STOP too");
     r.at("and the lane keys are lanes again");
     r.with("SHIFT", "SOURCE"); r.is(!r.ui->keysOn(), "off"); r.with("SHIFT", "SOURCE"); r.press("HOME"); r.is(!r.ui->keysOn(), "and HOME does it too");
 }

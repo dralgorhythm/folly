@@ -3,7 +3,6 @@
 #include "app/ChordSound.h"
 #include "app/Take.h"
 #include "app/KitSwap.h"
-#include "app/PlayKeys.h"
 #include "app/Print.h"
 #include "app/Roles.h"
 
@@ -266,7 +265,12 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
     KeyHeld& k = keyHeld_[h.key];
     k.on = false;
     const uint64_t step = (uint64_t)(stepSamples() + 0.5), end = at > k.at + step ? at : k.at + step;
-    const uint32_t mine = 1u + h.key;
+    heldEnds(1u + h.key, end);
+    keyLength(k, end);
+}
+
+// The note started with token `mine` ends at `end`
+DBOY_COLD void Sequencer::heldEnds(uint32_t mine, uint64_t end) {
     for (int i = 0, n = q_.count(); i < n; ++i) {
         Ev& e = q_.at(i);
         if (e.fx != 0 || e.token != mine) continue;
@@ -275,7 +279,6 @@ DBOY_COLD void Sequencer::keyUp(const LiveHit& h, uint64_t at) {
         e.token = 0;
     }
     q_.reorder();
-    keyLength(k, end);
 }
 
 // REC is on: where a key played at `at` fell, for the main loop to write
@@ -366,46 +369,97 @@ DBOY_COLD __attribute__((noinline)) void Sequencer::playLive(int frames) {   // 
         if (li >= kLanes) continue;
         const uint64_t at = clock_ + (uint64_t)(h.frame < frames ? h.frame : frames - 1);
         if (h.up) { keyUp(h, at); continue; }
+        if (h.lit) { light(h, at); continue; }
         if (!tp_.playing) rowKit(0, 0);   // (a song's kit may still ring: the player's own sounds are what is played)
-        const bool smp = laneSampler(li), holds = h.key < cap::kLanes;
+        const bool holds = h.key < cap::kLanes;
         if (holds) keyHeld_[h.key] = {at, 0, (uint8_t)li, tp_.pat, h.notch, true, false};
-        Ev e;
-        e.pos = 0;
-        e.from = 0;
-        e.base = 0;
-        e.minAt = 0;
-        e.lag = 0;
-        e.rule = Live;
-        e.start = true;
-        e.handle = -1;
-        e.fx = 0;
-        e.ghost = 0;
-        e.side = 0;   // (not a TEMP shadow's hit: deliver would drop it on the wrong side of a landing)
-        e.notch = 0;
-        e.token = holds ? 1u + h.key : 0;   // (keyUp finds it by this)
-        e.base = at;
-        // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
-        e.at = at;
-        e.gate = (uint32_t)(stepSamples() * (holds ? kHeldSteps : 1) + 0.5);   // one step long, at the project's tempo; held, until the key is up (kHeldSteps: were its release lost)
-        e.note = NoteStart{};
-        e.note.part = laneSound(li);
-        e.note.pattern = tp_.pat;
-        e.note.lane = (uint8_t)li;
-        e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
-        e.note.slice = -1;
-        e.note.sampler = smp ? 1 : 0;
-        const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
-        const int up = h.notch == kLiveBase ? 0 : h.notch, notch = head(li).base + up;   // a note key (H04c): notches over BASE; on a lane that follows nothing, semitones
-        const int pitch = h.exact ? PlayKeys::tonic(head(li), pj_.sounds[li].role, pj_.key, pj_.scale) + h.notch - (smp ? smpTonic(li) : 0)
-                        : f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) + up : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
-        e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
-        e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
-        tp_.hitAtMs[li] = lastMs_;
-        probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
-        push(e);
-        handHeard(li, h.vel);
-        if (h.rec) keepHit(li, h.vel, h.exact ? e.note.pitch : h.notch, e.at, h.key, h.exact);
+        const int pitch = strike(h, at, holds ? 1u + h.key : 0);   // (keyUp finds it by this)
+        if (h.rec) keepHit(li, h.vel, h.exact ? pitch : h.notch, at, h.key, h.exact);
     }
+}
+
+// The hand's note `h` starts at `at`. `token`: not 0, it sounds until heldEnds is told so. Its pitch
+DBOY_COLD int Sequencer::strike(const LiveHit& h, uint64_t at, uint32_t token) {
+    const int li = h.lane;
+    const bool smp = laneSampler(li);
+    Ev e;
+    e.pos = 0;
+    e.from = 0;
+    e.base = 0;
+    e.minAt = 0;
+    e.lag = 0;
+    e.rule = Live;
+    e.start = true;
+    e.handle = -1;
+    e.fx = 0;
+    e.ghost = 0;
+    e.side = 0;   // (not a TEMP shadow's hit: deliver would drop it on the wrong side of a landing)
+    e.notch = 0;
+    e.token = token;
+    e.base = at;
+    // the sample it was pressed on, a block later: the main loop reads keys between frames, so every tap waits the same one block
+    e.at = at;
+    e.gate = (uint32_t)(stepSamples() * (token ? kHeldSteps : 1) + 0.5);   // one step long, at the project's tempo; held, until the key is up (kHeldSteps: were its release lost)
+    e.note = NoteStart{};
+    e.note.part = laneSound(li);
+    e.note.pattern = tp_.pat;
+    e.note.lane = (uint8_t)li;
+    e.note.vel01 = (float)(h.vel / 127.0 * laneLevel(li));
+    e.note.slice = -1;
+    e.note.sampler = smp ? 1 : 0;
+    const Follow f = Harmony::followOf(head(li), pj_.sounds[li].role);   // a KEY or CHORD lane plays its BASE in the chord sounding now (a sampler: over its tonic, smpTonic)
+    const int up = h.notch == kLiveBase ? 0 : h.notch, notch = head(li).base + up;   // a note key (H04c): notches over BASE; on a lane that follows nothing, semitones
+    const int pitch = h.exact ? PlayKeys::tonic(head(li), pj_.sounds[li].role, pj_.key, pj_.scale) + h.notch - (smp ? smpTonic(li) : 0)
+                    : f == Follow::Free ? (smp ? 0 : scaled(laneRoot(li))) + up : harm_.note(laneRoot(li), f, notch, harm_.sounding()) - (smp ? smpTonic(li) : 0);
+    e.note.pitch = (int8_t)clampi(pitch, smp ? -48 : 0, smp ? 48 : 127);
+    e.note.tick = core::tickOf(tp_.gstep >= 0 ? (uint32_t)tp_.gstep : 0u, 0);
+    tp_.hitAtMs[li] = lastMs_;
+    probe(ProbeKind::Hit, e.note.tick, li, (uint8_t)core::Origin::Live, h.vel);
+    push(e);
+    handHeard(li, h.vel);
+    return e.note.pitch;
+}
+
+// KEYS' lit notes: one lights and is heard at once, goes out, or all go out
+DBOY_COLD void Sequencer::light(const LiveHit& h, uint64_t at) {
+    const int i = lit_.find(h.notch);
+    if (h.lit == LiveHit::kLights && i < 0 && lit_.n < Lit::kMost) {
+        lit_.lane = h.lane;
+        lit_.add(h.notch);
+        litTurn_ = (uint8_t)(lit_.n - 1);
+        litStrike(at);
+        return;
+    }
+    if (h.lit == LiveHit::kLights || !lit_.n) return;
+    const bool sounds = h.lit == LiveHit::kAllOut || i == litTurn_;
+    if (h.lit == LiveHit::kAllOut) lit_.n = 0;
+    else if (i >= 0) { lit_.drop(i); if (i <= litTurn_) litTurn_ = (uint8_t)(litTurn_ ? litTurn_ - 1 : lit_.n ? lit_.n - 1 : 0); }
+    if (sounds) heldEnds(kLitToken, at);
+}
+
+DBOY_COLD void Sequencer::litStrike(uint64_t at) {
+    heldEnds(kLitToken, at);
+    if (!tp_.playing) rowKit(0, 0);
+    LiveHit h{lit_.lane, 100, 0, 0, 0};   // count-ok: as a lane key plays (Ui::kLiveVel)
+    h.notch = lit_.note[litTurn_];
+    h.exact = true;
+    strike(h, at, kLitToken);
+    litAt_ = at;
+}
+
+// ... and take their turns: on the Ground's lines while it plays, by the tempo alone while it does not. One struck by hand a moment before its line
+// is not struck again on it.
+DBOY_COLD void Sequencer::litTurns(uint64_t end, bool stepped) {
+    uint64_t at = litAt_ + (uint64_t)(stepSamples() * lit_.every() + 0.5);
+    if (running_) {
+        if (!stepped || (tp_.pstep - 1) % lit_.every()) return;
+        const double line = ticks_.sampleOfStep((uint32_t)tp_.gstep);
+        at = line > (double)clock_ ? (uint64_t)line : clock_;
+        if (at < litAt_ + (uint64_t)stepSamples()) return;
+    }
+    if (at >= end) return;
+    litTurn_ = (uint8_t)((litTurn_ + 1) % lit_.n);
+    litStrike(at < clock_ ? clock_ : at);
 }
 
 void Sequencer::process(int frames, uint32_t nowMs) {
@@ -447,6 +501,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         if (rowOn_ || tp_.knobs.n || tp_.songKit.on) rowStops();   // (after what the hand had posted: a mute flipped by hand stays as the hand left it)
         if (performers_.gliding()) { performers_.glidesEnd(); moved(); }
         tp_.energy = ground().rest;
+        if (lit_.n) litTurns(end, false);
         deliver(end, nowMs);
         clock_ = end;
         return;
@@ -527,6 +582,7 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (__builtin_expect(again, 0)) rideAgain(nowMs);
     again_ = 0;
     if (!again && tp_.gstep >= 0 && (uint32_t)tp_.gstep >= worlds_.firstStep()) worlds_.run(end, stepped, running_, worldTap, this, nowMs);   // (again: the block's one dear thing. The worlds' ticks wait for the next)
+    if (lit_.n) litTurns(end, stepped);
     deliver(end, nowMs);
     clock_ = end;
 }

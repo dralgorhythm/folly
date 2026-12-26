@@ -9,10 +9,25 @@
 
 namespace app {
 
+// The notes left on (the dot): they play by themselves until they are put out. One alone is struck every half bar, two or more take turns in eighths,
+// in the order they were lit; each sounds until the next. Semitones from the key note, so a turn of ROOT or KEY takes them along. The panel has one
+// and the sequencer has one, told by the same LiveHits.
+struct Lit {
+    static constexpr int kMost = 8;   // count-ok: a hand's worth, and as many as there are note keys
+    uint8_t n = 0, lane = 0;
+    int8_t note[kMost] = {};
+    int find(int v) const { for (int i = 0; i < n; ++i) if (note[i] == v) return i; return -1; }
+    void add(int v) { note[n++] = (int8_t)v; }
+    void drop(int i) { for (--n; i < n; ++i) note[i] = note[i + 1]; }
+    int every() const { return n > 1 ? cap::kStepsPerBeat / 2 : cap::kStepsPerBar / 2; }   // steps from one strike to the next
+};
+
 struct PlayKeys {
     static constexpr int kNotes = 8, kDown = 8, kUp = 9;   // count-ok: the keys that are notes, then the two that move them
     static constexpr int kOctaves = 3;                     // either way
     bool on = false;
+    bool latch = false;                 // the dot: a key lights its note, or puts it out
+    Lit lit;
     bool sharp = false;                 // a note was played while nine dots is held: until it is let go, the other keys are themselves
     uint32_t plain = 0;                 // a bit a key that went down as itself, though nine dots was held
     bool came = false;                  // the press that began it opened SOURCE

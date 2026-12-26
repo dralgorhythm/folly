@@ -7,6 +7,7 @@
 
 #include "app/EventQueue.h"
 #include "app/Harmony.h"
+#include "app/PlayKeys.h"
 #include "app/HitRing.h"
 #include "app/LockShelf.h"
 #include "app/Landings.h"
@@ -457,6 +458,15 @@ class Sequencer {
     void keyLength(KeyHeld& k, uint64_t end);
     void keepHit(int li, int vel, int notch, uint64_t at, uint8_t key, bool exact = false);
     void keyUp(const LiveHit& h, uint64_t at);   // the end of a note a lane key holds
+    void heldEnds(uint32_t mine, uint64_t end);
+    int strike(const LiveHit& h, uint64_t at, uint32_t token);
+    static constexpr uint32_t kLitToken = 1u + cap::kLanes;   // (a lane key's are 1 to kLanes)
+    Lit lit_;                     // KEYS' lit notes (app/PlayKeys.h)
+    uint8_t litTurn_ = 0;         // the one struck last
+    uint64_t litAt_ = 0;          // ... and when
+    void light(const LiveHit& h, uint64_t at);
+    void litStrike(uint64_t at);
+    void litTurns(uint64_t end, bool stepped);
     void playLive(int frames);   // the lane keys played on HOME since the last block (Transport::live), each on its own sample
     void retime(core::TickPos from);   // a new anchor: what is queued at or after `from` moves with it
     double stepSamples() const { return sr_ * 60.0 / bpm() / 4.0; }

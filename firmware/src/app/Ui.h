@@ -87,6 +87,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const StepMode& stepMode() const { return stepMode_; }
     bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds; }   // KEYS: the lane keys play the lane, and no held key has them
     int keyNote(int i) const;     // the note lane key `i` plays there, -1: none
+    bool keysLatch() const { return keys_.latch; }
+    uint16_t keysLit() const;     // the lane keys whose notes are lit, in the row's octave now
     int keysOctave() const { return keys_.octave[ps.sel]; }
     uint16_t keysDown() const { return keys_.down; }
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
@@ -701,6 +703,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keysEnd();
     void keysPress(int i);
     void keysRest();
+    int keyOver(int i) const;      // semitones from the key note, of a key that has a note
+    void latchKey();
+    void lightsOut();
+    void lightKey(int note);
     void noteDone();               // the key that wrote a note is up: the cursor moves on, past it
     void throwSet(int lane, int slot, bool on);
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)

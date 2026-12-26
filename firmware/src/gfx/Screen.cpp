@@ -308,7 +308,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.project().rowLen) keys.ch('/').num(ui.project().rowLen);   // (a song being made has no end yet)
     }
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
-    if (plays && !ui.taking()) { keys.clear(); keys.add(GLYPH_DOT "KEYS L").num(ui.sel() + 1).add(GLYPH_DOT "OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); }
+    if (plays && !ui.taking()) { keys.clear(); keys.add(ui.keysLatch() ? GLYPH_DOT "LIT L" : GLYPH_DOT "KEYS L").num(ui.sel() + 1).add(GLYPH_DOT "OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); }
     if (ui.soloing()) keys.add(GLYPH_DOT "SOLO");   // (on every page: it silences the other lanes until it is let go)
     const bool house = pl == Place::Step;   // (STEPS and NOTES)
     const int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0, face = house ? ui.noteKeys() : ui.face();
@@ -344,7 +344,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     }
     for (int k = 0; plays && k < marks; ++k) {
         const int cx = lanes0 + kPitch / 2 + k * kPitch, note = ui.keyNote(k);
-        const bool down = ui.keysDown() >> k & 1, home = k == 0 || k == app::PlayKeys::kNotes - 1;
+        const bool down = (ui.keysDown() | ui.keysLit()) >> k & 1, home = k == 0 || k == app::PlayKeys::kNotes - 1;
         const char* t = k == app::PlayKeys::kDown ? "\xE2\x88\x92" "8" : k == app::PlayKeys::kUp ? "+8" : note < 0 ? "" : app::spelt(note, ui.project());
         if (down) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, acc, 255, 4);
         cv.text(F::kDisplay600_16, cx, y0 + 5, t, down ? kScreenBg : home ? acc : k < app::PlayKeys::kNotes ? kCapInk : kCapMute, Align::Center, 0);

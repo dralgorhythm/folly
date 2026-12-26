@@ -95,6 +95,7 @@
   {"key": 7, "how": "SHIFT +", "where": "FX", "does": "the effect on show off while this Ground plays, or on again", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "PRINT: what the lane played becomes its steps", "built": true},
   {"key": 4, "how": "press", "where": "anywhere", "does": "TEMP held: keep the turns made in this hold", "built": true},
+  {"key": 4, "how": "press", "where": "anywhere", "does": "KEYS on: lit notes. A lane key lights its note and it plays by itself, one alone every half bar, more in turns; a lit key puts its note out. Again: all out", "built": true},
   {"key": 4, "how": "press", "where": "DECK SONG", "does": "KEEP THAT: what every lane just played becomes the next empty Ground, with a slot after the picked one", "built": true},
   {"key": 4, "how": "hold", "where": "anywhere", "does": "+ lane keys: PRINT those lanes", "built": true},
   {"key": 4, "how": "SHIFT +", "where": "DECK SONG", "does": "deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar", "built": true},
