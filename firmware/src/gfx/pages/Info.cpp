@@ -122,7 +122,7 @@ constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, 
 // The jetty's figures: windows of its sheet (tools/art/jetty.py), in art pixels. With no sheet on the card each is drawn plain, so the page still reads.
 constexpr Figure kYouFig{4, 4, 30, 34}, kLantern{104, 4, 9, 12}, kSlimLantern{116, 4, 7, 12}, kLamp{126, 4, 9, 9}, kFlag{150, 4, 8, 7}, kWake{170, 4, 40, 2};
 struct Boat { Figure bow, stern; int from, rail, inside; };   // a drawn size, for a boat this many art pixels long or longer; the row its near rail is on, and how many rows of its inside show over it
-constexpr Boat kBoats[] = {{{104, 44, 14, 17}, {142, 44, 5, 17}, 34, 3, 2}, {{122, 44, 9, 17}, {150, 44, 3, 17}, 20, 3, 2},
+constexpr Boat kBoats[] = {{{104, 44, 14, 17}, {142, 44, 5, 17}, 34, 3, 2}, {{122, 44, 9, 17}, {150, 44, 3, 17}, 17, 3, 2},   // (17: under it the page calls a boat slim, and stands its mast at its stern)
                            {{104, 64, 8, 17}, {126, 64, 3, 17}, 12, 10, 1}, {{116, 64, 6, 17}, {132, 64, 2, 17}, 0, 10, 1}};   // (the last two: a dinghy, which sits low; its name is written over it, where a sail would be)
 constexpr int kA = art::kPx, kDeck = 318, kHullY = 348, kKeelRow = 13, kHullH = (kKeelRow + 1) * kA, kLean = 2;   // (a boat amidships: far rail, its inside, near rail, its side down to the keel's row)
 
@@ -336,7 +336,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         static const char* const kBare[] = {"I", "II", "III", "IV", "V", "VI", "VII"};   // (a boat too short for its name: the numeral, then the lane key's number)
         const char* const bare = kBare[(other ? tp.chordDegree : c.degree) % kDegrees];
         const Boat& boat = boatOf(xb - xa);
-        const int room = xb - xa - (boat.inside > 1 ? boat.bow.w / 2 - kLean : -kLean) * kA, mid = xa + room / 2 + (boat.inside < 2 ? 2 * kA : 0), low = boat.inside < 2, textY = low ? kHullY + 3 : kHullY + (boat.rail + 2) * kA + 3, numX = xa + (boat.stern.w + 1) * kA;   // (its name sits on its side, clear of the bow's sweep)
+        const int room = xb - xa - (boat.inside > 1 ? boat.bow.w / 2 - kLean : 0) * kA, mid = xa + room / 2 + (boat.inside < 2 ? 3 * kA : 0), low = boat.inside < 2, textY = low ? kHullY + 3 : kHullY + (boat.rail + 2) * kA + 3, numX = xa + (boat.stern.w + 1) * kA;   // (its name sits on its side, clear of the bow's sweep)
         const auto fits = [&](const char* s, int more) { return Canvas::measure(F::kDisplay600_16, s) + more <= room; };
         Text ordinal;
         ordinal.num(i + 1);
