@@ -74,6 +74,11 @@ void RecordMode::keepTake(bool toLane) {
         const int was = p_.laneSample(li);
         p_.setLaneSample(li, n);
         p_.sampleGivesRole(li, was);
+        if (SliceMap* m = bars ? sliceMapFor(p_.project(), n) : nullptr) {   // (cut in a moment: Ui::refreshSlices)
+            memset(m, 0, sizeof *m);
+            m->sample = (int16_t)n;
+            m->s[0].flags = SLICE_SWUNG;
+        }
         const AudioHold hold(p_.engine());
         Sound& s = p_.project().sounds[li];
         if (bars) {   // as it went round: the lane is the take's now. The effects, sends and movers of the sound before would change it
@@ -89,11 +94,6 @@ void RecordMode::keepTake(bool toLane) {
         }
         asLoudAsHeard(p_.project(), s);
         if (bars) {   // ... on the song's clock
-            if (SliceMap* m = sliceMapFor(p_.project(), n)) {   // (cut in a moment: Ui::refreshSlices)
-                memset(m, 0, sizeof *m);
-                m->sample = (int16_t)n;
-                m->s[0].flags = SLICE_SWUNG;
-            }
             p_.pageValue(PG_SLC, SLC_MODE) = SLICE_SYNC;
             for (int i = 0; i < kSliceBeatChoices; ++i)
                 if (kSliceBeats[i] == bars * cap::kStepsPerBar / cap::kStepsPerBeat) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)i;
