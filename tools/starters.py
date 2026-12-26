@@ -66,6 +66,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
                        the diatonic chord of that size on its note
+        thin           HOME's THIN, 0..100: the percent of the lane's hits that rest, the weakest first. Written full, for a player to open. Not on a `follow` lane
         world, channel, combine   "A" or "B", the world's channel by name (or 1-based number), world|both|agree|silence. A world
                        this build lacks leaves its slot empty and the lane plays `hits` until the world lands (gen again then). `hits` are
                        needed beside a world: they wait under it, and play when a player takes the lane out
@@ -120,7 +121,7 @@ def note_of(x):
         return None
     return int(m.group(1)) + (ABOVE if m.group(2) == "#" else -ABOVE)
 PHRASE_FOLLOW = {"bass": "chord", "chord": "chord", "arp": "chord", "lead": "key"}   # what a phrase's notes are (design 15); a drum kind has none
-WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "pan", "aboard", "rotate", "speed")   # all a phrase lane says: the rest is the phrase's
+WITH_PHRASE = ("phrase", "when", "root", "mute", "level", "bare", "base", "range", "lean", "accent", "thin", "pan", "aboard", "rotate", "speed")   # all a phrase lane says: the rest is the phrase's
 HITS = set("Xxo.234yz_")
 WHEN = set(".-+!bg")   # app/Starters.cpp kWindows
 LANES, MAX_STEPS, STEPS_PER_BAR, VOICES, KNOBS, CHANNELS = 10, 64, 16, 16, 4, 8   # core/Capacity.h
@@ -475,7 +476,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
     elif re.search(r"(^|\.)_", hits):
         errs.append("%s: _ holds the hit before it, and there is none" % lt)
-    for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("base", BASE), ("range", RANGE), ("pan", PAN)):
+    for k, r in (("root", ROOT), ("level", LEVEL), ("bare", LEVEL), ("gate", GATE), ("lean", LEAN), ("accent", ACCENT), ("prob", PROB), ("thin", PROB), ("base", BASE), ("range", RANGE), ("pan", PAN)):
         if k in ln:
             in_range(lt, k, ln[k], r, errs)
     if ln.get("speed", "normal") not in SPEED:
@@ -533,6 +534,8 @@ def check_way(lt, ln, n, errs):
         e = ln["euclid"]
         if not isinstance(e, list) or len(e) != 2 or not all(isinstance(v, int) for v in e) or not 1 <= e[0] <= n or not 0 <= e[1] < n:
             errs.append("%s: euclid is [hits 1..len, rotation 0..len-1]" % lt)
+    if "follow" in ln and "thin" in ln:
+        errs.append("%s: thin is for a lane with hits of its own, and this one follows" % lt)
     if "follow" in ln and (not isinstance(ln["follow"], int) or not 1 <= ln["follow"] <= LANES or lt.endswith("lane %d" % ln["follow"])):
         errs.append("%s: follow is another lane's number" % lt)
     return bool(ways)
@@ -679,8 +682,8 @@ def lane_row(b, kit, i, ln, notes, fw):
     if "arp" in ln:
         mode, notes_a_step, octaves = ln["arp"]
         comb = ARP_MODES.index(mode) | ARP_RATES.index(notes_a_step) << 3 | (octaves - 1) << 6
-    row = "{Role::%s, %d, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d, %d}" % (
-        role, 1 if ln.get("mute") else 0, ln.get("level", 0), ln.get("bare", ln.get("level", 0)), ln.get("pan", 0), src, slot, ch, str(comb),
+    row = "{Role::%s, %d, %d, %d, %d, %d, %s, %d, %d, %s, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %s, %s, %d, %d, %d, %d}" % (
+        role, 1 if ln.get("mute") else 0, ln.get("thin", 0), ln.get("level", 0), ln.get("bare", ln.get("level", 0)), ln.get("pan", 0), src, slot, ch, str(comb),
         ln.get("len", b["bars"] * STEPS_PER_BAR), ln.get("root", 60), ln.get("gate", 16), pitch, ln.get("base", 0), ln.get("range", 0),
         ln.get("lean", 0), ln.get("accent", 0), ln.get("prob", 100), fw["chords"].index(ln["chord"]) if "chord" in ln else 0,
         cstr(hits), cstr(ln.get("when", "")), note0, len(ln.get("notes", [])), phrase["id"] if phrase else 0, rate | ABOARD.get(ln.get("aboard"), 0))
