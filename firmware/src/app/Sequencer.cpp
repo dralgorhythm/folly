@@ -974,6 +974,7 @@ DBOY_COLD void Sequencer::rereadNext(uint32_t nowMs) {
         const int len = gr.lanes[li].len;
         if (len == 0 || playedBy(li, gr.lanes[li]) == SRC_FOLLOW || laneMuted(li)) continue;
         const LaneHead& h = head(li);
+        if (h.source == SRC_PHRASE) continue;   // (UNDO marks every lane: a phrase's hits aren't the lane's own steps)
         if ((inWorlds_ >> li & 1) && h.combine != COMB_BOTH) continue;
         if (nextPs % cap::kStepsPerBar == 0 && (turns_ >> li & 1)) continue;
         const int mode = sliceMode(li);

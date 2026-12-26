@@ -20,8 +20,9 @@ inline Str<8> worldWord(const Ground& g, int slot) {
     const char* const name = worldNameAt(g, slot);
     bool twice = false;
     for (int s = 0; s < cap::kWorldSlots; ++s) twice = twice || (s != slot && *name && !strcmp(worldNameAt(g, s), name));
-    out.upper(name);
-    out.cut(kLetters - twice);
+    char letters[kLetters + 1] = {};
+    strncpy(letters, name, (size_t)(kLetters - twice));
+    out.upper(letters);
     if (twice) out.num(slot + 1);
     return out;
 }
