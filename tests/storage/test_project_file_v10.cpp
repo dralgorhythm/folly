@@ -920,6 +920,24 @@ static void olderGrounds(Project& pj) {
     for (Ground& g : pj.grounds) if (memcmp(&g, &fresh, sizeof g)) { g.fitted = 0; g.plainPeak = 1; }
 }
 
+// A song from before a step stored its pitch (issue 1935) held each note as a position, and SCALE pulled every lane that said FREE. Loaded, each
+// note is on the position it had, written from where its lane stands, and FREE is IN KEY (ProjectFile.cpp spellOldNotes): `want` with that.
+static void olderNotes(Project& want) {
+    static const Ground fresh = [] { Ground g; makeGround(g); return g; }();
+    for (Ground& g : want.grounds) {
+        if (!memcmp(&g, &fresh, sizeof g)) continue;
+        for (int l = 0; l < cap::kLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if (h.pitch == (uint8_t)app::Follow::Free) h.pitch = (uint8_t)app::Follow::InKey;
+            app::homeLane(want, g, l);
+            for (int i = 0; i < cap::kMaxSteps; ++i) {
+                const StepCore& s = stepAt(g, l, i);
+                if (stepOn(s) || stepNote(s) || (h.source == SRC_EUCLID && i < h.len)) app::setStepNotch(want, g, l, i, stepNote(s));
+            }
+        }
+    }
+}
+
 // An NMPJ written before the harmony fields existed (makeTypical, saved on main at cf978aa, before H02): it loads into today's typical project
 // byte for byte, every Ground a drone on I and every lane playing FREE. Real old bytes, so every later append is held to the same proof.
 static void testOldFile() {
@@ -934,6 +952,7 @@ static void testOldFile() {
     olderGrounds(a);
     takeKeyTrims(a, b);
     keepMischief(a);
+    olderNotes(a);
     ok(!memcmp(&a, &b, sizeof(a)), "... as today's typical project, byte for byte (its COMP was off, so it has today's ATTACK, RELEASE and MAKEUP)");
     a.fx.comp[0] = 1; a.fx.comp[3] = 85; a.fx.comp[4] = 75; a.fx.comp[5] = 32;
     ok(load(save(a), c) && !memcmp(&a, &c, sizeof(a)), "a song saved with COMP on keeps its own");
@@ -1342,6 +1361,7 @@ static void testFieldOrder() {
     olderGrounds(a);
     for (Sound& so : a.sounds) so.stacks = 1;   // (the song is older than the rule of app/ChordSound.h, so its chords stay as they were)
     keepMischief(a);
+    olderNotes(a);
     ok(!f.empty() && load(f, b), "every_field.nmpj loads");
     size_t at = 0;
     while (at < sizeof a && ((const uint8_t*)&a)[at] == ((const uint8_t*)&b)[at]) ++at;

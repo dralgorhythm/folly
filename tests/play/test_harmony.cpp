@@ -12,6 +12,7 @@
 #include "WorldProjects.h"
 #include "app/Roles.h"
 #include "app/Sequencer.h"
+#include "app/Spelling.h"
 #include "app/Theory.h"
 #include "app/Transport.h"
 
@@ -44,7 +45,8 @@ void clearSteps(app::Ground& g) {
     for (int l = 0; l < app::kLanes; ++l)
         for (int i = 0; i < cap::kMaxSteps; ++i) app::setStepOn(app::stepAt(g, l, i), false);
 }
-void on(app::Ground& g, int lane, int i, int note = 0) { app::StepCore& s = app::stepAt(g, lane, i); app::setStepOn(s, true); app::setStepNote(s, note); s.micro = 0; }
+// Step i of a lane plays position `note`, as the lane counts (app/Spelling.h): written after the lane's ROOT and PITCH and the Ground's chords are set
+void on(const app::Project& pj, app::Ground& g, int lane, int i, int note = 0) { app::StepCore& s = app::stepAt(g, lane, i); app::setStepNotch(pj, g, lane, i, note); app::setStepOn(s, true); s.micro = 0; }
 
 void makeBand(app::Project& pj) {
     app::makeNewProject(pj);
@@ -62,7 +64,7 @@ void makeBand(app::Project& pj) {
     p.spread = (uint8_t)g_opts.spread;
     p.advance = (uint8_t)g_opts.advance;
     const int roots[4] = {kBassRoot, kPadRoot, kLeadRoot, 60};
-    const app::Follow f[4] = {app::Follow::Chord, app::Follow::Chord, app::Follow::Key, app::Follow::Free};
+    const app::Follow f[4] = {app::Follow::Chord, app::Follow::Chord, app::Follow::Key, app::Follow::InKey};   // (the last: IN KEY, semitones over its root on the scale's nearest note)
     for (int l = 0; l < 4; ++l) {
         app::LaneHead& h = g.lanes[l];
         h.source = app::SRC_STEPS;
@@ -74,13 +76,13 @@ void makeBand(app::Project& pj) {
         h.arp.mode = 0;
         if (l != kFree && pj.sounds[l].engine == core::unit::Sampler) pj.sounds[l].engine = core::unit::Fm;   // (the sequencer asks only "a sampler?")
     }
-    for (int i = 0; i < g.lanes[kBass].len; i += 4) on(g, kBass, i);                                   // a root-follower on the beat
+    for (int i = 0; i < g.lanes[kBass].len; i += 4) on(pj, g, kBass, i);                                   // a root-follower on the beat
     for (int i = 0; i < g.lanes[kPad].len; i += 8) {                                                  // a chord on each half bar
-        on(g, kPad, i);
+        on(pj, g, kPad, i);
         app::setLock(g, app::stepPos(kPad, i), (uint8_t)(app::kLockStep + app::LS_CHORD), 1);
     }
-    for (int i = 0; i < g.lanes[kLead].len; i += 2) on(g, kLead, i, (i / 2) % 8);                     // a scale run
-    for (int i = 0; i < g.lanes[kFree].len; i += 4) on(g, kFree, i, 7);
+    for (int i = 0; i < g.lanes[kLead].len; i += 2) on(pj, g, kLead, i, (i / 2) % 8);                     // a scale run
+    for (int i = 0; i < g.lanes[kFree].len; i += 4) on(pj, g, kFree, i, 7);
     if (g_opts.early)   // the bass's bar-line notes pushed a little early: read in the step before, they must still play the new root
         for (int i = 0; i < g.lanes[kBass].len; i += cap::kStepsPerBar) app::stepAt(g, kBass, i).micro = -6;
 }
@@ -327,7 +329,7 @@ void testWorldAdvance() {
 // TURNAROUND (design 14.5): FILL pressed `from` and let go `to` (steps since PLAY), a loop of Am F C G a bar each. The bass's root by step.
 std::vector<int> turnBass(int on, int from, int to, int scale = kMinor, int from2 = -1, int to2 = -1) {
     g_opts = Opts{};
-    Run r([](app::Project& pj) { makeBand(pj); for (int i = 0; i < pj.grounds[0].lanes[kBass].len; ++i) ::on(pj.grounds[0], kBass, i); pj.grounds[0].lanes[kBass].energy = app::ER_OFF; });
+    Run r([](app::Project& pj) { makeBand(pj); for (int i = 0; i < pj.grounds[0].lanes[kBass].len; ++i) ::on(pj, pj.grounds[0], kBass, i); pj.grounds[0].lanes[kBass].energy = app::ER_OFF; });
     r.pj->grounds[0].prog.turnaround = (uint8_t)on;
     r.pj->scale = (uint8_t)scale;
     int hold = 0;
@@ -361,7 +363,7 @@ void testTurnaround() {
 std::vector<int> tapBass(int rate, int at, core::LandGrid grid, uint16_t v, bool fill = false) {
     g_opts = Opts{};
     g_opts.rate = rate;
-    Run r([](app::Project& pj) { makeBand(pj); for (int i = 0; i < pj.grounds[0].lanes[kBass].len; ++i) ::on(pj.grounds[0], kBass, i); pj.grounds[0].lanes[kBass].energy = app::ER_OFF; });
+    Run r([](app::Project& pj) { makeBand(pj); for (int i = 0; i < pj.grounds[0].lanes[kBass].len; ++i) ::on(pj, pj.grounds[0], kBass, i); pj.grounds[0].lanes[kBass].energy = app::ER_OFF; });
     r.pj->grounds[0].prog.turnaround = (uint8_t)fill;
     int done = 0;
     r.play(9, 32, [&](Run& x) {
@@ -429,7 +431,9 @@ void makeAutoBand(app::Project& pj) {
 void makeNoRoleBand(app::Project& pj) {
     makeBand(pj);
     for (int l = 0; l < 4; ++l) pj.sounds[l].role = (uint8_t)app::Role::None;
-    pj.grounds[0].lanes[kBass].pitch = (uint8_t)app::Follow::Auto;
+    app::Ground& g = pj.grounds[0];
+    g.lanes[kBass].pitch = (uint8_t)app::Follow::Auto;
+    for (int i = 0; i < g.lanes[kBass].len; i += 4) on(pj, g, kBass, i);   // (written again on the lens it has now: a note stays where it was written when PITCH turns)
 }
 void testAutoByRole() {
     g_opts = Opts{};
@@ -468,9 +472,9 @@ void ownChords(app::Project& pj) {
     p.own[2].bass = app::kBassHold;                // C over the A before it
     p.own[2].voice = app::ownVoice(0, 0, 1);       // an octave up
     pj.sounds[kBass].role = (uint8_t)app::Role::Bass;
-    for (int i = 0; i < g.lanes[kBass].len; i += 2) on(g, kBass, i);   // the bass on every eighth: it finds a pushed change
+    for (int i = 0; i < g.lanes[kBass].len; i += 2) on(pj, g, kBass, i);   // the bass on every eighth: it finds a pushed change
     for (int i = 0; i < g.lanes[kPad].len; i += 4) {                   // the pad on every beat
-        on(g, kPad, i);
+        on(pj, g, kPad, i);
         app::setLock(g, app::stepPos(kPad, i), (uint8_t)(app::kLockStep + app::LS_CHORD), 1);
     }
 }

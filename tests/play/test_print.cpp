@@ -80,7 +80,7 @@ static bool feelFive() {
             for (int li = 0; li < kLanes; ++li)
                 for (int k = 0; k < r.ring->count(li); ++k) {
                     const RingHit& h = r.ring->at(li, k);
-                    ring[li].push_back({ringTick(h), li, h.vel});
+                    ring[li].push_back({ringTick(h), li, ringVel(h)});
                 }
         }
         while (next < s.ev.size() && s.ev[next].block == b) {

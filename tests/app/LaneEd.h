@@ -3,6 +3,7 @@
 // Lane. Locks take today's keys (app::lockKey(page, slot)) and go through v10::lockFromRuntime. Test code only: the firmware reads v10 itself.
 #pragma once
 #include "app/Model.h"
+#include "app/Spelling.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
 
@@ -21,6 +22,7 @@ struct Prop {
 template <class G, class S> Prop<G, S> prop(G g, S s) { return Prop<G, S>{g, s}; }
 
 struct StepEd {
+    const Project& pj;
     Ground& g;
     int lane, i;
     bool sampler;
@@ -28,19 +30,29 @@ struct StepEd {
     uint8_t& vel;
     uint8_t& gate;
     uint8_t& prob;
-    StepEd(Ground& g_, int l, int i_, bool smp) : g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), vel(c.vel), gate(c.gate), prob(c.prob) {}
+    StepEd(const Project& p, Ground& g_, int l, int i_, bool smp) : pj(p), g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), vel(c.vel), gate(c.gate), prob(c.prob) {}
     int pos() const { return stepPos(lane, i); }
-    struct Note {   // the stored number, through the step's doors (app/Model.h)
-        StepCore& c;
+    // The step's POSITION, as its lane counts (a degree on FOLLOWS KEY, a chord tone on FOLLOWS CHORD, else semitones over ROOT), through
+    // app/Spelling.h: what a hand turns, never the stored number. So a test sets the lane's ROOT, PITCH and BASE, and the sound's role, first.
+    struct Note {
+        const Project& pj;
+        Ground& g;
+        int lane, i;
         Note(const Note&) = delete;   // (a number is read from it at once: no `auto was = s.note`, no %d given the Note itself)
-        operator int() const { return stepNote(c); }
-        Note& operator=(int v) { setStepNote(c, v); return *this; }
-    } note{c};
-    struct Ov {
-        StepCore& c;
-        operator int() const { return stepOn(c) ? 1 : 0; }
-        Ov& operator=(int v) { setStepOn(c, v != 0); return *this; }
-    } ov{c};
+        operator int() const { return stepNotch(pj, g, lane, stepAt(g, lane, i)); }
+        Note& operator=(int v) { setStepNotch(pj, g, lane, i, v); return *this; }
+    } note{pj, g, lane, i};
+    struct Ov {   // on, as a hand turns one on (placeStep: a step never written rests on position 0); off
+        const Project& pj;
+        Ground& g;
+        int lane, i;
+        operator int() const { return stepOn(stepAt(g, lane, i)) ? 1 : 0; }
+        Ov& operator=(int v) {
+            if (v) placeStep(pj, g, lane, i);
+            else setStepOn(stepAt(g, lane, i), false);
+            return *this;
+        }
+    } ov{pj, g, lane, i};
     struct Extra {
         Ground& g;
         int pos;
@@ -82,10 +94,11 @@ struct StepEd {
 };
 
 struct Steps {
+    const Project& pj;
     Ground& g;
     int lane;
     bool sampler;
-    StepEd operator[](int i) const { return StepEd(g, lane, i, sampler); }
+    StepEd operator[](int i) const { return StepEd(pj, g, lane, i, sampler); }
     struct It {
         const Steps* s;
         int i;
@@ -113,7 +126,7 @@ struct LaneEd {
     Steps st;
     LaneEd(Project& p, int ground, int l)
         : pj(p), g(p.grounds[ground]), lane(l), so(p.sounds[l]), h(g.lanes[l]), mute(so.mute), n(h.len), k(h.euK), r(h.euR), root(h.root),
-          gate(h.gate), arp(h.arp), st{g, l, so.engine == core::unit::Sampler} {}
+          gate(h.gate), arp(h.arp), st{p, g, l, so.engine == core::unit::Sampler} {}
     struct Eu {
         LaneHead& h;
         operator int() const { return h.source == SRC_EUCLID; }

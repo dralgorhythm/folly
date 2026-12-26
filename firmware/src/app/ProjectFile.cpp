@@ -497,6 +497,32 @@ int fxBlocks(FxSettings& fx, FxBlock* out) {
 }
 constexpr int kFxBlocks = 8;
 bool gOldFx;   // the file being read is from before COMP's knobs and ROOM's EARLY did what they say (FX is read before every GRND)
+uint16_t gOldNotes;   // bit g: Ground g of the file being read is from before a step stored its pitch (issue 1935): its lanes' records end before their home
+static_assert(cap::kGrounds <= 16, "a bit a Ground");
+
+// A song from before a step stored its pitch and the chord it was written over (issue 1935). Each step held a position, as its lane counted, and
+// SCALE pulled every lane that said FREE. So the song plays as it did: FREE is IN KEY, each lane's home is where it stands, and every step that
+// holds a note is written again at its position, over the chord its Ground has there (a rhythm's lane: every step it can play). After sanitize.
+static void spellOldNotes(Project& pj) {
+    for (int gi = 0; gi < cap::kGrounds; ++gi) {
+        if (!(gOldNotes >> gi & 1)) continue;
+        Ground& g = pj.grounds[gi];
+        for (int l = 0; l < cap::kLanes; ++l) {
+            LaneHead& h = g.lanes[l];
+            if (h.pitch == (uint8_t)Follow::Free) h.pitch = (uint8_t)Follow::InKey;
+            homeLane(pj, g, l);
+            const Follow grid = gridOf(lensOf(pj, h, l));
+            const int rhythm = h.source == SRC_EUCLID ? h.len : 0;
+            for (int i = 0; i < cap::kMaxSteps; ++i) {
+                StepCore& s = stepAt(g, l, i);
+                if (!stepOn(s) && !stepNote(s) && i >= rhythm) continue;   // (never written: the hand that turns it on writes it then)
+                const lens::Spelt sp = lens::atNotch(stepNote(s), grid, laneHome(h), tagAt(g, i));
+                setStepNote(s, sp.note);
+                setStepMarks(s, sp.marks);
+            }
+        }
+    }
+}
 constexpr int kFxNow = 1;   // the byte after FX's blocks: they do. A file with no value that an older build heard otherwise goes without it
 bool fxMoved(const FxSettings& fx, core::UnitId unit, int index, int16_t v) { return fxFromOld(fx, unit, index, v) != v; }
 bool fxMoved(const FxSettings& fx) {
@@ -708,6 +734,7 @@ void getGround(Cur& c, Project& pj) {
         Cur r = c.sub16();
         if (i < cap::kLanes) {
             LaneHead& h = g.lanes[i];
+            if (r.left < (uint32_t)laneBytesHeld()) gOldNotes |= (uint16_t)(1u << index);   // (no home: its steps hold positions, spellOldNotes)
             for (const LaneByte& b : kLaneBytes) {   // (a file that ends sooner leaves the rest as a new lane has them)
                 const int was = laneByteGet(h, b);
                 laneByteSet(h, b, b.wide == 2 ? (int)r.u16((uint16_t)was) : (int)r.u8((uint8_t)was));
@@ -1304,6 +1331,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     makeProject(scratch, paramsOf);   // what no section says stays new
     for (int16_t& m : sampleTable().map) m = -1;
     gOldColour = gOldDecay = gOldFx = false;
+    gOldNotes = 0;
     bool samples = false, oldKeys = false;
     In in{&src, true, 0};
     Cur body{&in, h.size - (uint32_t)kFileHeaderBytes};
@@ -1344,6 +1372,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
     if (lib && samples) remap(scratch);
     if (scratch.clock == kNoClock) scratch.clock = oldClock(scratch);   // (before CATHODE's lanes become PRISM's)
     sanitize(scratch, paramsOf);
+    if (gOldNotes) spellOldNotes(scratch);
     if (gOldColour) {
         keepDriveLocks(scratch);
         keepCompLevel(scratch);

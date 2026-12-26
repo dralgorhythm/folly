@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "AsPositions.h"
 #include "KitSpec.h"
 #include "app/Model.h"
 #include "audio/Instrument.h"
@@ -106,7 +107,12 @@ int main() {
         const Sound& s = with.sounds[d.lane];
         ok(s.engine == core::unit::Sampler && s.params[0] == all->lib.find(d.file), std::string(d.name) + " plays " + d.file + " with the card in");
     }
-    ok(!memcmp(own.grounds, with.grounds, sizeof own.grounds) && !memcmp(&own.fx, &with.fx, sizeof own.fx), "the notes, Worlds and effects are the same with the card and without");
+    static Project a, b;   // (a drum that is a sample has its notes over another home: the same positions)
+    a = own;
+    b = with;
+    for (Ground& g : a.grounds) asPositions(own, g);
+    for (Ground& g : b.grounds) asPositions(with, g);
+    ok(!memcmp(a.grounds, b.grounds, sizeof a.grounds) && !memcmp(&own.fx, &with.fx, sizeof own.fx), "the notes, Worlds and effects are the same with the card and without");
     for (int l = 0; l < cap::kLanes; ++l) {
         bool drum = false;
         for (const auto& d : kDrums) drum = drum || d.lane == l;

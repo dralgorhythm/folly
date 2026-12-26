@@ -15,6 +15,7 @@
 #include "app/Cards.h"
 #include "app/CostBridge.h"
 #include "app/Params.h"
+#include "../app/AsPositions.h"
 #include "app/Sequencer.h"
 #include "app/FactoryPhrases.h"
 #include "app/HitRing.h"
@@ -240,7 +241,12 @@ int main() {
         other.grounds[3].bpm = kFollowBpm;
         other.grounds[3].swing = kFollowSwing;
         if (s.cardKit) for (int l = 0; l < s.nLanes; ++l) other.grounds[3].lanes[l].root = pj.grounds[0].lanes[l].root;   // (its roots follow the sounds it lands with)
-        CHECK(memcmp(&other.grounds[3], &pj.grounds[0], sizeof(Ground)) == 0, "but for those, %s makes the same Ground wherever it is dealt", name);
+        static Ground there, here;
+        there = other.grounds[3];
+        here = pj.grounds[0];
+        asPositions(other, there);
+        asPositions(pj, here);
+        CHECK(memcmp(&there, &here, sizeof(Ground)) == 0, "but for those, %s makes the same Ground wherever it is dealt: every note on the same position", name);
 
         // a lane that names a phrase plays it from the project's table (M14); with no room there it holds the same steps as its own
         static Project full;
@@ -264,7 +270,11 @@ int main() {
             }
             CHECK(h.source == SRC_PHRASE && h.phrase == id && ph && h.len == ph->len, "%s: lane %d plays phrase %d", name, l + 1, id);
             bool same = ph && own.source == SRC_STEPS && own.len == ph->len;
-            for (int i = 0; same && i < ph->len; ++i) same = !memcmp(&stepAt(full.grounds[0], l, i), &ph->steps[i], sizeof(StepCore));
+            for (int i = 0; same && i < ph->len; ++i) {   // (the lane's step is the phrase's, on the position the phrase names)
+                StepCore st = stepAt(full.grounds[0], l, i);
+                setPhraseNotch(st, stepNotch(full, full.grounds[0], l, st));
+                same = !memcmp(&st, &ph->steps[i], sizeof(StepCore));
+            }
             CHECK(same, "%s: with no phrase slot free, lane %d holds the phrase's steps", name, l + 1);
             ++phraseLanes;
         }
