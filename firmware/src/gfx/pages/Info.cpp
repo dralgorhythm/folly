@@ -158,7 +158,7 @@ static void drawHull(Canvas& cv, const Backdrop* cast, int xa, int xb, uint32_t 
 
 static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     constexpr int kDegrees = lim::kChordDegree.hi + 1, kX = 32, kW = 896, kBar = cap::kStepsPerBar;
-    constexpr int kGap = 4, kShelfY = 404;
+    constexpr int kGap = 9, kShelfY = 404;   // (the water between two hulls)
     const Project& pj = ui.project();
     const Progression& pg = ui.pattern().prog;
     const Transport& tp = ui.transport();
@@ -226,7 +226,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     cv.pushClip(0, 62, kWidth, kShelfY - 62);
     // A boat's mast stands near its bow, on the left (a slim one's in its middle); its lanterns hang to the mast's two sides in turn, 5 px a semitone
     const auto slimAt = [&](int i) { return ((i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - (looks[i].at - looks[i].push)) * kStepW < 60; };   // (px: no room for a lantern on each side of its mast)
-    const auto mastAt = [&](int i) { const int x = art::snap(xOf(looks[i].at - looks[i].push) + 1); return slimAt(i) ? x + (looks[i].steps * kStepW - kGap) / (2 * kA) * kA : x + 11 * kA; };
+    const auto mastAt = [&](int i) { const int x = art::snap(xOf(looks[i].at - looks[i].push) + 1); return slimAt(i) ? x + (looks[i].steps * kStepW - kGap) / (2 * kA) * kA : x + 13 * kA; };
     const auto lampAt = [&](int i) { return slimAt(i) ? mastAt(i) : art::snap(xOf(i + 1 < len ? looks[i + 1].at - looks[i + 1].push : total) - kGap) - 7 * kA; };   // its bass lamp's pole, near its stern
     const auto hangX = [&](int i, int k) { return mastAt(i) + (slimAt(i) ? 0 : k & 1 ? 5 * kA : -5 * kA); };
     const auto hangY = [](int note) { return clampi(250 - note * 5, 138, kDeck - 20); };
@@ -259,8 +259,8 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         else cv.fill(x + kA, kDeck - 15 * kA, 15, 9, 0xb8b2cc);
         if (pg.turnaround) {
             const int tx = x + 22 * kA;
-            cv.fill(tx, kDeck - 34 * kA, kA, 34 * kA, kWoodDark);
-            cv.fill(tx - 6 * kA, kDeck - 34 * kA, 13 * kA, kA, kWoodDark);
+            cv.fill(tx, kDeck - 34 * kA, kA, 34 * kA, kMast);
+            cv.fill(tx - 6 * kA, kDeck - 34 * kA, 13 * kA, kA, kMast);
             for (int k = 0; k < 2; ++k) {   // count-ok: the V, the I
                 const bool on = live && (tp.chordFlags & kChordTurn) && tp.chordDegree == (k ? lim::kChordDegree.lo : lim::kChordDegree.lo + 4);
                 const int lx = tx + (k ? 6 : -6) * kA, ly = kDeck - (k ? 18 : 26) * kA;
@@ -304,17 +304,17 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         const auto fits = [&](const char* s, int more) { return Canvas::measure(F::kDisplay600_16, s) + more <= room; };
         Text ordinal;
         ordinal.num(i + 1);
-        const bool wide = fits(name.c_str(), 2 * (Canvas::measure(F::kMono400_16, ordinal.c_str()) + 20));   // (room for its number beside its name)
+        const bool wide = fits(name.c_str(), 2 * (Canvas::measure(F::kMono400_16, ordinal.c_str()) + 13));   // (room for its number beside its name)
         const char* const label = fits(name.c_str(), 20) ? name.c_str() : fits(roman.c_str(), 16) ? roman.c_str() : fits(bare, 10) ? bare : fits(digit.c_str(), 6) ? digit.c_str() : "";
         const bool whole = xa >= 0 && xb <= kWidth;   // (half off the view: its hull, and no words)
         if (whole) cv.text(F::kDisplay600_16, (xa + xb) / 2, kHullY + 12, label, ink, Align::Center);
-        if (wide && whole) cv.text(F::kMono400_16, xa + 14, kHullY + 12, ordinal.c_str(), mine ? kCardLine : kDim);
+        if (wide && whole) cv.text(F::kMono400_16, xa + 10, kHullY + 12, ordinal.c_str(), mine ? kCardLine : kDim);
         // its mast and lanterns; the key's own note hangs paler
         const int mx = mastAt(i);
         int top = kHullY;
         for (int k = 0; k < c.n; ++k) if (hangY(c.note[k]) < top) top = hangY(c.note[k]);
         cv.fill(mx, top - 8 * kA, kA, kHullY - top + 8 * kA, kMast);
-        if (mine && i && !slim)   // the notes it shares with the boat before: a thread from lantern to lantern
+        if ((mine || i - 1 == cur) && i && !slim && !slimAt(i - 1))   // the notes the boat you stand at shares with its neighbours: a thread from lantern to lantern
             for (int k = 0; k < c.n; ++k)
                 for (int j = 0; j < looks[i - 1].n; ++j)
                     if (looks[i - 1].note[j] == c.note[k]) art::dots(cv, hangX(i - 1, j) + 5 * kA, hangY(c.note[k]), hangX(i, k) - 5 * kA, hangY(c.note[k]), 9, kThread);
@@ -329,6 +329,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
             const int bx = lampAt(i), by = art::snap(300 - mod(c.bass, 12) * 2);
             const uint32_t body = on ? kWarm : mod(c.bass, 12) == 0 ? kHome : kPaper;
             cv.fill(bx, by, kA, kHullY - by, kMast);
+            if (on) art::disc(cv, bx + 1, by + 1, 24, kWarm, 40);
             if (cast) cv.figure(bx - 4 * kA, by - 4 * kA, kLamp.w, kLamp.h, *cast, kLamp.x, kLamp.y, body, mix(kWhite, body, 128));
             else art::disc(cv, bx + 1, by + 1, 10, body);
             if (slash) cv.fill(bx - kA, by - kA, 3 * kA, 3 * kA, kNightInk);
