@@ -457,6 +457,33 @@ static void testKnobs() {
         ok(rests && blocks > 20 && level(q) == home, "and so it plays: at rest until then");
         stop(q);
     }
+    // THIN goes in as any knob does, on the lane it was turned on and in that Ground alone; TEMPO and SWING say that they do not
+    {
+        Rig q; setUp(q);
+        const std::unique_ptr<Project> before(new Project(*q.pj));
+        const int lane = q.ui->sel();
+        const auto rests = [&](int g) { return (int)q.pj->grounds[g].lanes[lane].rests; };
+        for (int i = 0; i < 16; ++i) for (int g = 0; g < 2; ++g) laneEd(*q.pj, g, lane).st[i].ov = 1;
+        *before = *q.pj;
+        rec(q);
+        const int thin = knob(q, "THIN");
+        to(q, 4); q.ui->turn(thin, 6);
+        const int at4 = rests(0);
+        ok(at4 && !has(q.toast(), "NOT KEPT"), "THIN turns and is kept: " + std::to_string(at4) + " " + q.toast());
+        to(q, 12); q.ui->turn(thin, 6);
+        const int at12 = rests(0);
+        q.ui->turn(knob(q, "TEMPO"), 1); ok(has(q.toast(), "KNOB IS NOT KEPT"), "TEMPO says it is not in the take: " + q.toast());
+        q.sv.now += 3000; q.ui->tick();
+        q.ui->keyDown(Key::Spare); q.ui->turn(knob(q, "SWING"), 1); q.ui->keyUp(Key::Spare); ok(has(q.toast(), "KNOB IS NOT KEPT"), "nor is SWING: " + q.toast());
+        q.pj->bpm = before->bpm; q.pj->swing = before->swing;
+        to(q, 34); ok(!rests(0) && !rests(1), "the next slot's Ground has its own");
+        stop(q);
+        ok(same(*q.pj, *before) && q.pj->moves.n >= 2, "STOP: home, and the turns are in the song: " + std::to_string(q.pj->moves.n));
+        for (int i = 0; i < q.pj->moves.n; ++i) { const auto& m = q.pj->moves.v[i]; ok(m.kind == MoveKind::Thin && m.at == lane && !strcmp(knobName(SongKnob{m.unit, m.kind, m.index, m.at}, engines::paramsOf), "THIN"), "each is this lane's THIN"); }
+        play(q); to(q, 6); q.run(SongKnobs::kRound); ok(rests(0) >= at4 - 1 && rests(0) < at12, "played back it is there: " + std::to_string(rests(0)));
+        to(q, 20); ok(rests(0) == at12, "all of it: " + std::to_string(rests(0)));
+        stop(q); ok(same(*q.pj, *before), "and home at STOP");
+    }
     // a song made by playing it: its knobs are in it
     {
         Rig q; setUp(q);

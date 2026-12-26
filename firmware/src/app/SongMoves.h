@@ -32,7 +32,7 @@ constexpr uint64_t moveKey(const SongMove& m) { return moveKey(m.slot, knobOf(m)
 
 // ---- where a knob's value is
 struct KnobSpot { void* at = nullptr; int wide = 2, lo = 0, hi = 0; const core::ParamDef* def = nullptr; };   // null: nothing here has this knob now. Its range: app/Learned.h fills it in
-// `ground`: the one playing (a world's knobs and ENERGY are a Ground's).
+// `ground`: the one playing (a world's knobs, ENERGY and THIN are a Ground's).
 inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
     const bool lane = k.at < cap::kLanes;
     switch (k.kind) {
@@ -55,6 +55,7 @@ inline KnobSpot knobSpot(Project& pj, const SongKnob& k, int ground) {
             return w.type != k.unit ? KnobSpot{} : KnobSpot{k.index == kKnobMischief ? &w.mischief : &w.knobs[k.index], 1};
         }
         case MoveKind::Energy: return KnobSpot{&pj.grounds[ground].rest, 1};
+        case MoveKind::Thin: return lane ? KnobSpot{&pj.grounds[ground].lanes[k.at].rests, 1} : KnobSpot{};
         default: return KnobSpot{};
     }
 }
@@ -115,6 +116,10 @@ DBOY_COLD inline bool knobAt(const Project& pj, int ground, size_t off, SongKnob
         return true;
     }
     if (off == g + offsetof(Ground, rest)) { k = SongKnob{core::kNoUnit, MoveKind::Energy, 0, 0}; return true; }
+    if (const size_t lanes = g + offsetof(Ground, lanes); in(lanes, sizeof(Ground::lanes)) && (off - lanes) % sizeof(LaneHead) == offsetof(LaneHead, rests)) {
+        k = SongKnob{core::kNoUnit, MoveKind::Thin, 0, (uint8_t)((off - lanes) / sizeof(LaneHead))};
+        return true;
+    }
     return false;
 }
 
@@ -150,6 +155,7 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
         }
         case MoveKind::World: return KnobRange{(int16_t)lim::kWorldKnob.lo, (int16_t)lim::kWorldKnob.hi, false, true};
         case MoveKind::Energy: return KnobRange{EN_BREAK, EN_PEAK, true, true};
+        case MoveKind::Thin: return KnobRange{0, kThinAll, false, true};
         default: return KnobRange{};
     }
 }
@@ -167,6 +173,7 @@ DBOY_COLD inline const char* knobName(const SongKnob& k, ParamsOf paramsOf) {
             return row < 0 ? "KNOB" : fxDef(kFxLocks.view[row], kFxLocks.index[row]).name;
         }
         case MoveKind::Energy: return "ENERGY";
+        case MoveKind::Thin: return "THIN";
         default: return "WORLD KNOB";
     }
 }

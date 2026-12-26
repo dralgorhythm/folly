@@ -9,7 +9,7 @@
 // The hand wins: a knob turned while the song plays is the hand's until the next slot. Anything else that writes a held value (a preset, a kit, UNDO's
 // own way back) makes it the project's again, and the song lets go of it.
 //
-// A world's knobs and ENERGY belong to a Ground, so they go home when the slot ends; the lanes' and the effects' stay where the slot left them.
+// A world's knobs, ENERGY and THIN belong to a Ground, so they go home when the slot ends; the lanes' and the effects' stay where the slot left them.
 //
 // Threads: the audio interrupt writes the log. The main loop writes it with the audio held, and says when it is in the middle of a turn (`turning`):
 // until then nothing here touches a value, so what the turn found changed is the hand's.
@@ -60,7 +60,7 @@ inline void putAt(void* at, int wide, int v) {
 inline int atHome(Project& pj, const HeldKnob& h, const CardTable& cards) {
     return clampTo(h.home + cards.added(pj, heldAt(pj, h)), h.lo, h.hi);
 }
-constexpr bool ofGround(MoveKind k) { return k == MoveKind::World || k == MoveKind::Energy; }
+constexpr bool ofGround(MoveKind k) { return k == MoveKind::World || k == MoveKind::Energy || k == MoveKind::Thin; }
 
 // Lane `lane` has another sound now: what the song would bring home there was the old one's. The caller holds the audio.
 DBOY_COLD inline void knobsVoidLane(KnobLog& log, int lane) {
@@ -203,7 +203,7 @@ class SongKnobs {
     DBOY_COLD bool turned(const SongKnob& k, uint32_t off, int was, bool keep) {
         HeldKnob* h = find(off);
         void* at = reinterpret_cast<uint8_t*>(&pj_) + off;
-        const int wide = k.kind == MoveKind::World || k.kind == MoveKind::Energy ? 1 : 2;
+        const int wide = ofGround(k.kind) ? 1 : 2;   // (a Ground's are bytes)
         if (!h) {
             if (!keep) return true;   // (the project's, as any turn)
             if (log_.n >= cap::kSongKnobs) return false;
