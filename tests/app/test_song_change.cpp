@@ -1809,7 +1809,152 @@ static void testSaveOverComing() {
     ok(r.sv.loadSlot(0, back, missing) && name == back.name && !r.ui->rowLoaded(0), "slot 1 has the song that was on its way: " + std::string(back.name));
 }
 
+// What was left over of keeping songs (#1906)
+static void testLeftovers(bool playing) {
+    const std::string how = playing ? ", playing" : ", stopped";
+    const auto toTape = [&](Rig& r, int row) {   // slot 1 has a song, and that row's tape is in memory
+        r.sv.saveSlot(0, *r.pj);
+        r.ui->refreshCard();
+        r.ui->startedOn({0, false});
+        bring(r, false, row);
+        saidIn(r, 3000);
+        if (playing) { r.play(); r.to(2); }
+    };
+    {   // one load on the heels of another: the word about each song that left is said
+        Rig r;
+        toTape(r, kNewRow);
+        change(r);
+        bring(r, playing, 3);
+        change(r);
+        bring(r, false, kDemoRow);   // (playing: it lands while the words are read)
+        const std::string words = saidIn(r, 9000);
+        ok(has(words, "PORCH LIGHT NOT SAVED") && has(words, "NEW ONE CHANGES KEPT"), "both songs that left have their word: " + words + how);
+    }
+    {   // the same where the second load finds a slot it cannot read
+        Rig r;
+        toTape(r, kNewRow);
+        writes(r);
+        for (int i = 1; i < kCardSlots; ++i) if (r.sv.card[i].empty()) r.sv.saveSlot(i, *r.made);
+        r.ui->refreshCard();
+        bring(r, playing, 3);
+        r.sv.readFails = true;
+        bring(r, false, 5);
+        r.sv.readFails = false;
+        const std::string words = saidIn(r, 300) + (tapKey(r, Key::Lane), saidIn(r, 6000));
+        ok(has(words, "NO EMPTY SLOT"), "NO EMPTY SLOT outlives a slot that cannot be read: " + words + how);
+    }
+    {   // the power went after a tape's second song got its slot, with a number: it takes no third
+        Rig r;
+        toTape(r, kNewRow);
+        writes(r);
+        bring(r, playing, kNewRow); saidIn(r, 6000);
+        writes(r, 5);
+        const Project second = *r.pj;
+        bring(r, playing, 3);
+        ok(has(saidIn(r, 6000), " 2 KEPT"), "(the second song has a number)" + how);
+        const auto shelf = [&] { int n = 0; for (const auto& c : r.sv.card) n += !c.empty(); return n; };
+        const int had = shelf();
+        if (r.tp.playing) tapKey(r, Key::Stop);
+        *r.pj = second;
+        r.ui->startedOn({(int16_t)kNewRow, true});
+        if (playing) { r.play(); r.to(2); }
+        bring(r, playing, 3);
+        const std::string words = saidIn(r, 6000);
+        ok(!has(words, "KEPT") && shelf() == had, "and that is its slot after a power cut: " + words + how);
+        turnBack(r, playing, false);
+        ok(has(r.pj->name, " 2") && !r.ui->edited() && r.ui->loadedSlot() >= 0, "under the name it has there: " + std::string(r.pj->name) + how);
+    }
+    {   // UNDO to a song whose slot was saved over since: no slot has it, and the next load says so
+        Rig r;
+        toTape(r, kNewRow);
+        bring(r, playing, 3); saidIn(r, 3000);
+        bring(r, playing, kDemoRow); saidIn(r, 3000);
+        makeFactoryProject(5, *r.made);
+        r.sv.saveSlot(3, *r.made);
+        r.ui->refreshCard();
+        turnBack(r, playing, false); saidIn(r, 3000);
+        ok(!strcmp(r.pj->name, "NEW ONE") && r.ui->edited() && r.ui->loadedSlot() == kNoSlot, "UNDO to a song no slot has any more: it counts as changed" + how);
+        bring(r, playing, kDemoRow);
+        const std::string words = saidIn(r, 6000);
+        ok(has(words, "NEW ONE NOT SAVED"), "and leaves with a word: " + words + how);
+    }
+    {   // a save the card refuses leaves the song its name
+        Rig r;
+        toTape(r, kNewRow);
+        r.sv.saveSlot(2, *r.pj);
+        r.ui->refreshCard();
+        const std::string was = r.pj->name;
+        if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
+        toRow(*r.ui, 5);
+        r.sv.saveFails = true;
+        const auto save = [&] { r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); };
+        save();
+        ok(r.pj->name == was, "a refused save: " + std::string(r.pj->name) + how);
+        r.sv.saveFails = false;
+        save();
+        ok(has(r.pj->name, (was + " 2").c_str()), "one the card takes has a number: " + std::string(r.pj->name) + how);
+    }
+}
+// Started on a tape that was only played with, and kept while it plays: it is that tape still, and the card gives it no slot (#1906)
+static void testPlayedWith() {
+    Rig r;
+    r.sv.canKeepPlaying = true;
+    makeFactoryProject(kNewRow + kFactoryProjects, *r.pj);
+    r.pj->bpm += 3;
+    r.ui->startedOn({(int16_t)kNewRow, true});
+    r.play(); r.to(2);
+    change(r);
+    saidIn(r, 60000);
+    ok(r.sv.playKeeps > 0 && r.sv.workAt.edited && r.sv.workAt.nudged, "kept while playing, it is a tape that was played with: " + std::to_string(r.sv.playKeeps));
+}
+
+// The show has the player's song in the card's room. A card that changes under it, or a song that does not reach its slot meanwhile, leaves that song alone
+// (review of pull request 1973): the first touch brings it back, of a slot only if the card that is in has it.
+static void testCardUnderShow() {
+    enum { Same, Other, Empty, Unkept };
+    for (const int card : {Same, Other, Empty, Unkept}) {
+        const std::string how = card == Same ? ", the same card" : card == Other ? ", another card" : card == Empty ? ", a card with that slot empty" : ", the song never kept";
+        Rig r;
+        if (card == Unkept) {
+            onTheTape(r, kNewRow, false);
+            r.sv.leftLate = true;
+            bring(r, false, kDemoRow);
+            turnBack(r, false, false);
+            ok(r.ui->loadedSlot() == 0 && r.sv.leftHow == Left::OnItsWay, "(on its way to slot 1, and UNDO)");
+        } else {
+            bring(r, false, 3);
+            saidIn(r, 1500);
+        }
+        const std::vector<uint8_t> was = bytesOf(r, *r.pj);
+        ok(r.ui->startShow(), "(the show starts)" + how);
+        saidIn(r, 1500);
+        if (card == Unkept) {
+            r.sv.saveFails = true;
+            r.sv.leftLate = false;
+            saidIn(r, 1500);
+            ok(r.sv.leftHow == Left::Failed, "(it did not get there)");
+        } else {
+            r.sv.pulled = true;
+            r.ui->cardNews(Toast::NoCard);
+            saidIn(r, 500);
+            r.sv.pulled = false;
+            if (card == Other) { makeFactoryProject(5, *r.made); r.sv.saveSlot(3, *r.made); }
+            if (card == Empty) r.sv.card[3].clear();
+            r.ui->refreshCard();
+            r.ui->cardNews(Toast::None);
+            saidIn(r, 1500);
+        }
+        ok(r.ui->showing(), "(it plays on)" + how);
+        tapKey(r, Key::Stop);
+        ok(bytesOf(r, *r.pj) == was, "the song is back as it was, not " + std::string(r.pj->name) + how);
+        ok(card == Unkept ? r.ui->loadedSlot() != 0 && r.ui->edited() : r.ui->rowLoaded(3) == (card == Same) && r.ui->edited() == (card != Same), "and of its slot only if the card has it" + how);
+    }
+}
+
 int main() {
+    testCardUnderShow();
+    for (const bool playing : {false, true}) testLeftovers(playing);
+    testPlayedWith();
     testSaveOverComing();
     for (const bool same : {false, true}) testOtherCardLate(same);
     for (const bool playing : {false, true}) for (const bool same : {false, true}) for (const bool loaded : {false, true}) testOtherCard(playing, same, loaded);

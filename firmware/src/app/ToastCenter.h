@@ -6,7 +6,7 @@
 #include "app/Fmt.h"
 #include "app/Toast.h"
 
-// The panel's transient feedback, split out of Ui: the toast line (one message at a time: a new one replaces the one showing, a `then` waits for it) and the lane
+// The panel's transient feedback, split out of Ui: the toast line (one message at a time: a new one replaces the one showing, a `then` waits for it, and one that is owed outlives any other) and the lane
 // flash (the one lane whose part has just been changed, lit for a moment). It owns the timing and nothing else: every call is given the
 // time (Services::nowMs, in ms; wrap-safe) so the main loop's clock stays in one place and the unit runs on the host without Services.
 // Main loop only.
@@ -22,7 +22,9 @@ public:
         toastUntil_ = now + kToastMs;
         stays_ = toastStaysUp(m.id);
         ofPage_ = toastOfPage(m.id);
-        next_.clear();
+        int kept = 0;
+        for (int i = 0; i < waiting_; ++i) if (next_[i].owed) next_[kept++] = next_[i];
+        waiting_ = kept;
     }
     // A key pressed or a knob turned: an error has been read.
     void pressed() { if (stays_) drop(); }
@@ -31,9 +33,15 @@ public:
     void drop() { toast_.clear(); stays_ = false; }
     // Another page opens: the name of a face or a row on the page before goes with it.
     void turned() { if (ofPage_) { drop(); ofPage_ = false; } }
-    // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it.
-    void then(const ToastMsg& m) { toastInto(next_, m); }
-    bool waits() const { return !next_.empty(); }   // one of those has not been up yet
+    // `m` once the toast showing has run out (changed() puts it up): for a call with two things to tell. A later say() drops it,
+    // unless it is `owed`: what became of a song is said, whatever is pressed meanwhile (#1906). With no room left the one that waited longest goes.
+    void then(const ToastMsg& m, bool owed = false) {
+        if (waiting_ == kWaiting) shift();
+        auto& n = next_[waiting_++];
+        toastInto(n.text, m);
+        n.owed = owed;
+        n.stays = toastStaysUp(m.id);
+    }
     // The toast showing, null when there is none (never said, or it has run out).
     const char* toast(uint32_t now) const { return toast_.empty() || (!stays_ && (int32_t)(now - toastUntil_) >= 0) ? nullptr : toast_.c_str(); }
 
@@ -49,11 +57,12 @@ public:
 
     // True once each time the toast or the flash has started or run out since the last call: the screen is to be redrawn.
     bool changed(uint32_t now) {
-        if (!next_.empty() && !toast(now)) {
-            toast_ = next_;
-            stays_ = ofPage_ = false;
+        if (waiting_ && !toast(now)) {
+            toast_ = next_[0].text;
+            stays_ = next_[0].stays;   // (an error that waited is still one: until the next press)
+            ofPage_ = false;
             toastUntil_ = now + kToastMs;
-            next_.clear();
+            shift();
             toastShown_ = true;
             flashShown_ = anyFlashing(now);
             return true;
@@ -66,7 +75,14 @@ public:
     }
 
 private:
-    Str<96> toast_, next_;
+    static constexpr int kWaiting = 4;   // count-ok: a few presses' worth
+    void shift() {
+        --waiting_;
+        for (int i = 0; i < waiting_; ++i) next_[i] = next_[i + 1];
+    }
+    Str<96> toast_;
+    struct { Str<96> text; bool owed = false, stays = false; } next_[kWaiting];
+    int waiting_ = 0;
     uint32_t toastUntil_ = 0;
     bool stays_ = false;   // an error: until pressed()
     bool ofPage_ = false;  // a page's own word: until turned()
