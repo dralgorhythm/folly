@@ -4,6 +4,7 @@
 // grid, CYCLE loops, a slot never hears itself, ghost steps show the latest pass, world zero publishes its readings.
 //   ctest --test-dir tests/build -R world_lanes
 #include <stdio.h>
+#include <string.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -37,7 +38,10 @@ struct Sink : app::NoteSink {
     std::vector<core::ProbeEvent> probes;
     std::vector<int> pitch;   // each hit's note, in the order of `hits`
     int32_t n = 0;
-    int32_t noteOn(const app::NoteStart& s, int) override {
+    const app::Sequencer* seq = nullptr;
+    std::vector<uint64_t> at;   // the sample each hit starts on, in the order of `hits`
+    int32_t noteOn(const app::NoteStart& s, int offset) override {
+        at.push_back(seq->sampleClock() + (uint64_t)offset);
         hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.rank});
         pitch.push_back(s.pitch);
         return n++;
@@ -55,6 +59,7 @@ struct Run {
     explicit Run(void (*build)(app::Project&)) {
         build(*pj);
         seq = new app::Sequencer(*pj, tp, sink);
+        sink.seq = seq;
         seq->setSampleRate(kRate);
         seq->setProbe(Sink::probe, &sink);
     }
@@ -295,23 +300,120 @@ void testWorldZero() {
     CHECK(r.seq->reading(0, 0) != 0 || r.seq->reading(0, 1) != 0, "slot A publishes Fireflies' readings");
 }
 
-void testOneDearThingPerBlock() {
-    // worlds/WorldHost.h: at most one of {a step's notes, slot A's tick, slot B's tick} per block (both slots busy, a step every ~190 blocks)
-    Run r(play::makeWorldsCoupled);
-    int both = 0, blocks = 0, worldBlocks = 0;
-    uint32_t a = 0, b = 0;
-    int32_t g = -1;
-    r.play(4, 32, [&](Run& x) {
-        const uint32_t na = x.seq->worldTicks(0), nb = x.seq->worldTicks(1);
-        const int spent = (na != a) + (nb != b) + (x.tp.gstep != g);
-        both += spent > 1;
-        worldBlocks += na != a || nb != b;
-        ++blocks;
-        a = na; b = nb; g = x.tp.gstep;
-    });
-    CHECK(worldBlocks > 100 && both == 0, "%d of %d blocks ran more than one of step, A, B (%d with a world tick)", both, blocks, worldBlocks);
+// How run() shares the audio blocks out (app/WorldSlots.h): no World in a step's block, no more than a share of ticks in any other, twice that while a World
+// catches up. With a QUANTIZE that sends both Worlds two steps ahead at once (1/4: 49 ticks a slot at PLAY), and with Worlds that wake in empty slots on a line.
+void testABlocksShare() {
+    for (const int what : {0, 1, 2}) {
+        Run r(play::makeWorldsCoupled);
+        app::Ground& g0 = r.pj->grounds[0];
+        r.pj->swing = 0;   // (so a tick's sample is plain to work out)
+        if (what == 1) for (app::WorldSetup& w : g0.worlds) { w.type = core::unit::Traffic; w.quantize = 100; w.grid = app::QG_4; }
+        const core::UnitId a = g0.worlds[0].type, b = g0.worlds[1].type;
+        if (what == 2) { g0.worlds[0].type = g0.worlds[1].type = core::kNoUnit; g0.worlds[0].quantize = 0; }
+        int most = 0, steady = 0, withStep = 0;
+        uint32_t had = 0;
+        int32_t g = -1;
+        const auto look = [&](Run& x) {
+            if (what == 2 && x.tp.gstep == 8) { g0.worlds[0].type = a; g0.worlds[1].type = b; }
+            uint32_t n = 0;
+            for (int s = 0; s < cap::kWorldSlots; ++s) n += x.seq->worldTicks(s);
+            const int ran = (int)(n - had);
+            most = std::max(most, ran);
+            if (x.tp.gstep > 24) steady = std::max(steady, ran);
+            withStep += ran > 0 && x.tp.gstep != g;
+            had = n; g = x.tp.gstep;
+        };
+        r.play(4, 32, look);
+        using W = app::WorldSlots;
+        CHECK(had > 1000 && most <= W::kShareTicks * W::kCatchUp && steady <= W::kShareTicks && withStep == 0,
+              "scene %d: %d ticks in a block at most, %d once it runs, %d blocks of a step with a World (%u ticks)", what, most, steady, withStep, had);
+        double late = 0;
+        for (size_t k = 0; k < r.sink.hits.size(); ++k) late = std::max(late, (double)r.sink.at[k] - (double)r.sink.hits[k].tick * kRate * 60 / r.pj->bpm / (4 * cap::kTicksPerStep));
+        CHECK(late <= (what == 1 ? 352 : 64), "scene %d: a hit is %.0f frames late", what, late);
+    }
 }
 
+// Coupled, both home copies running (TEMP held): the notes of 60 BPM at 240, swung or not, and none of them later than the next block but one. With the
+// World heard far ahead of its listener (QUANTIZE), and with no lead at all to hide a late tick in.
+void testInOrderAndOnTime() {
+    for (const int quantize : {100, 0}) {
+        std::vector<Hit> slow;
+        for (const auto [bpm, swing] : {std::pair{60, 0}, {240, 0}, {240, 50}}) {
+            Run r(play::makeWorldsCoupled);
+            app::Ground& g = r.pj->grounds[0];
+            r.pj->bpm = (uint16_t)bpm;
+            r.pj->swing = (uint8_t)swing;
+            g.worlds[0].quantize = (uint8_t)quantize;
+            for (int s = 0; s < cap::kWorldSlots; ++s) {
+                memcpy(r.tp.temp.worldHome[s], g.worlds[s].knobs, sizeof(g.worlds[s].knobs));
+                r.tp.temp.worldHome[s][cap::kWorldKnobs] = g.worlds[s].mischief;
+            }
+            r.tp.temp.held = 1;
+            r.tp.temp.worlds = (1u << cap::kWorldSlots) - 1;
+            r.play(9);
+            std::vector<Hit> v;
+            double late = 0;
+            for (size_t k = 0; k < r.sink.hits.size(); ++k) {
+                const Hit& h = r.sink.hits[k];
+                if (h.tick < 8u * kBar) v.push_back(h);
+                if (!swing) late = std::max(late, (double)r.sink.at[k] - (double)h.tick * kRate * 60 / bpm / (4 * cap::kTicksPerStep));
+            }
+            std::sort(v.begin(), v.end());
+            if (slow.empty()) slow = v;
+            CHECK(v == slow && v.size() > 100, "QUANTIZE %d, %d BPM, SWING %d plays the notes of 60 BPM (%zu, %zu)", quantize, bpm, swing, v.size(), slow.size());
+            CHECK(late <= 64, "QUANTIZE %d, %d BPM: a hit is %.0f frames late", quantize, bpm, late);
+        }
+    }
+}
+
+// A World hears each hit on its own tick from PLAY on, though the one it hears starts two steps ahead and QUANTIZE pulls its first hits back to the line:
+// the listener waits for them, whatever room the first blocks have
+void testListenerWaits() {
+    uint32_t late = 0, heard = 0;
+    for (uint32_t seed = 1; seed <= 12; ++seed) {
+        Run r(play::makeWorldsCoupled);
+        app::Ground& g = r.pj->grounds[0];
+        g.worlds[0].seed = seed;
+        g.worlds[0].quantize = 100;
+        g.worlds[0].grid = app::QG_4;
+        r.play(1);
+        late += r.seq->heardLate();
+        heard += (uint32_t)(r.lane(2).size() + r.lane(3).size() + r.lane(4).size());
+    }
+    CHECK(late == 0 && heard > 12, "%u hits heard late (%u answers)", late, heard);
+}
+
+// TEMP let go of on the World heard only: its listener, left alone, hears the home copy from the landing on, each hit on its own tick
+void testHeardAfterTemp() {
+    uint32_t late = 0, blocks = 0;
+    for (uint32_t seed = 1; seed <= 40; ++seed) {
+        Run r(play::makeWorldsCoupled);
+        app::WorldSetup& w = r.pj->grounds[0].worlds[0];
+        r.pj->bpm = 240;
+        w.seed = seed;
+        w.quantize = 0;
+        const app::WorldSetup home = w;
+        r.play(4, 32, [&](Run& x) {
+            app::TempLog& t = x.tp.temp;
+            if (x.tp.gstep == 10 && !t.held) {
+                memcpy(t.worldHome[0], home.knobs, sizeof(home.knobs));
+                t.worldHome[0][cap::kWorldKnobs] = home.mischief;
+                for (uint8_t& k : w.knobs) k = (uint8_t)((k + 50) % 128);
+                t.held = 1;
+                t.worlds = 1;
+            } else if (x.tp.gstep == 25 && t.held) {
+                w = home;
+                t.held = 0;
+                t.posted = t.posted + 1;
+                x.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 0, 0, t.posted});
+                late -= x.seq->heardLate();
+            }
+            ++blocks;
+        });
+        late += r.seq->heardLate();
+    }
+    CHECK(late == 0 && blocks > 1000, "%u hits heard late after TEMP", late);
+}
 
 // Worlds to pitch (H05, design 14.4): Sandpile's values (a column across the pile) walk a KEY lane through the scale and a CHORD lane through the
 // chord, within RANGE of BASE; RANGE 0 plays BASE; FREE stays the root; a borrowed slot changes the chord; STRAY moves a note one notch, never
@@ -570,7 +672,10 @@ int main() {
     testMuteAndEnergy();
     testGhostSteps();
     testWorldZero();
-    testOneDearThingPerBlock();
+    testABlocksShare();
+    testInOrderAndOnTime();
+    testListenerWaits();
+    testHeardAfterTemp();
     testWorldPitch();
     testHeardStepsOnTime();
     testHandHeard();

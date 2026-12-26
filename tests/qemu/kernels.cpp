@@ -538,8 +538,8 @@ void yardTurned() {   // SHUNT turned on every beat line, where the depot has th
 }
 
 // Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
-// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
-// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, a share of
+// World ticks (app/WorldSlots.h), never in a step's block.
 app::Sequencer* worldSeq = nullptr;
 void worldsPrepare() {
     static app::Project pj __attribute__((section(".sdram")));
