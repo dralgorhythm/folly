@@ -482,6 +482,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.onFinds()) return page::findsBackdrop(ui);
 #endif
     if (ui.mode() == Mode::Step) return page::houseBackdrop();
+    if (ui.mode() == Mode::Info && ui.face() == 0) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() == Mode::Source) {
