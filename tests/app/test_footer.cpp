@@ -159,6 +159,20 @@ void nextIsTrue() {
         ok(r.tp.nextPat < 0 || (r.ui->toast() && has(r.ui->toast(), "NEXT SONG")), "a Ground asked for now would come too late, and the press says so");
         ok(r.lands([&] { return r.named("BARE"); }) == 2, "it lands at the end");
     }
+    for (const bool in : {true, false}) {   // a lane goes into a World, or comes out: on the bar line, and its token says which
+        Stage r;
+        constexpr int kLane = 6;   // count-ok: one the demo leaves out of its Worlds on its first Ground, or puts in one here
+        Ground& g = r.pj->grounds[0];
+        g.worlds[0].type = core::unit::Fireflies;
+        if (in) g.lanes[kLane].over = 0; else intoWorld(g.lanes[kLane], 0, 0);
+        r.play(1); r.to(5);
+        ok(!r.ui->waiting().any(), "(nothing waits)");
+        if (in) intoWorld(g.lanes[kLane], 0, 0); else g.lanes[kLane].over = 0;
+        const auto n = next(r);
+        const char* const t = in ? "7 IN" : "7 OUT";
+        ok(n.size() == 1 && n.count(t) && !n.at(t), std::string("NEXT has ") + t + ": " + said(n));
+        ok(r.lands([&] { return r.tp.seat[kLane] == in; }) == 0 && !r.ui->waiting().any(), "and it is there on the bar line");
+    }
     {   // a Round, and a Ground asked for after it: the Ground comes at the end of the Round's first
         Stage r;
         r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);

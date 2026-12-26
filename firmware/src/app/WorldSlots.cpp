@@ -60,6 +60,12 @@ void WorldSlots::setLeads(int gi) {
         Run& heardSlot = slots_[g.lanes[li].world];
         if (heardSlot.lead < slots_[s].lead) heardSlot.lead = slots_[s].lead;
     }
+    core::Tick most = 1;   // (a hit half a grid before the line may be pulled onto it, and is made `lead` before its own tick)
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        const core::Tick t = slots_[s].lead + worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
+        if (worlds::find(g.worlds[s].type) && t > most) most = t;
+    }
+    settles_ = clampi((int)((most + cap::kTicksPerStep - 1) / cap::kTicksPerStep), 1, cap::kStepsPerBar - 1);
 }
 
 void WorldSlots::run(uint64_t end, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs) {

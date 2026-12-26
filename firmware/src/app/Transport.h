@@ -129,6 +129,10 @@ struct Transport {
     // What each world slot runs, as runsWorld() says it: another World chosen, it goes on until the bar line. The audio interrupt's
     volatile uint32_t worldRuns[cap::kWorldSlots] = {};
     static constexpr uint32_t runsWorld(int ground, core::UnitId type) { return (uint32_t)(ground + 1) << 16 | type; }   // (0: nothing yet)
+    // Which World plays each lane now (Model.h seatOf). A lane goes into a World, or comes out, on a bar line: LaneHead::over is what was asked, and where the
+    // two differ it waits (seatWaits). The audio interrupt's
+    volatile uint8_t seat[kLanes] = {};
+    volatile uint16_t reseat = 0;      // a bit per lane the main loop has taken out of its World to be heard at once (PRINT, CLEAR)
     volatile uint8_t worldSoon = 0;    // a bit a world slot that is being chosen for: its next World comes on the beat, not the bar line. The main loop's
     volatile uint32_t patChanges = 0;  // pattern switches made by the sequencer (the UI drops an open lock on each)
     volatile uint32_t songEnds = 0;    // a song that stops has ended
@@ -209,6 +213,9 @@ inline void songMutesHome(Transport& tp) { tp.songMutes = 0; }
 
 // The tempo heard: an outside clock's while one is followed, else a Ground's slide to its own (TempoSlide), else the Ground's own or the project's (`own`: Ground::bpm).
 inline int tempoHeard(const Project& pj, const Transport& tp, uint16_t own) { return tp.clockExt && tp.extBpm ? tp.extBpm : tp.slideBpm ? tp.slideBpm : bpmOf(pj, own); }
+
+// Lane `lane` of the Ground on show goes into a World, or comes out, at the bar line to come
+inline bool seatWaits(const Project& pj, const Transport& tp, int lane) { return tp.playing && tp.gstep >= 0 && tp.seat[lane] != seatOf(pj.grounds[tp.pat < kGrounds ? tp.pat : 0].lanes[lane]); }
 
 // A mute flip (or an odd number of them) on lane `lane` is posted and has not landed: the lane will change at its step line.
 inline bool mutePending(const Transport& tp, int lane) { return ((uint8_t)(tp.muteFlips[lane] - tp.muteLanded[lane]) & 1) != 0; }

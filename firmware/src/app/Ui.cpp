@@ -192,6 +192,7 @@ WaitingView Ui::waiting() const {
     WaitingView w;
     if (!tp_.playing) return w;
     for (int i = 0; i < kLanes; ++i) if (mutePending(tp_, i)) w.mutes |= (uint16_t)(1u << i);
+    for (int i = 0; i < kLanes; ++i) if (seatWaits(pj_, tp_, i)) (pattern().lanes[i].over ? w.into : w.outOf) |= (uint16_t)(1u << i);
     for (int s = 0; s < kTableSlots; ++s) {
         if (!waits(cardWait_[s])) continue;
         if (cardWait_[s].lift) w.lifts |= (uint8_t)(1u << s);
@@ -226,7 +227,7 @@ WaitingView Ui::waiting() const {
         if (!cut) w.ground = -1;
     }
     if (songs_.coming() && !w.songBars) {   // another song on the bar line: what waits for that line, or a later one, goes with the song that leaves
-        w.mutes = 0;
+        w.mutes = w.into = w.outOf = 0;
         for (uint16_t& c : w.card) c = 0;
         w.lifts = w.worlds = 0;
         w.chord = w.ground = -1;
@@ -1608,7 +1609,7 @@ void Ui::addKey() {
     }
     const HitRing* ring = status_.hitRing();
     const int gi = tp_.pat < kGrounds ? tp_.pat : 0, li = ps.sel;
-    if (sourceMode_.waitsForBar(li)) { say(Toast::PrintAfterTheBar); return; }   // (its new phrase has not played a note: PRINT would keep what nobody heard)
+    if (sourceMode_.waitsForBar(li) || seatWaits(pj_, tp_, li)) { say(Toast::PrintAfterTheBar); return; }   // (its new phrase or World has not played a note: PRINT would keep what nobody heard)
     Ground& g = pj_.grounds[gi];
     PrintPlan plan;
     const bool again = tp_.cards.replays >> li & 1;   // (a phrase lane a card repeats prints the repeat)
@@ -1642,6 +1643,7 @@ void Ui::addKey() {
         lost = applyPrint(pj_, g, li, plan, printed_, nOld);
         for (int j = 0; chords && j < plan.len; ++j)   // a chord phrase's hits are chords (F02 plays them so): printed as a chord lock each
             if (stepOn(plan.steps[j]) && !setLock(g, stepPos(li, j), (uint8_t)(kLockStep + LS_CHORD), 1)) ++lost;
+        tp_.reseat = (uint16_t)(tp_.reseat | 1u << li);
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     if (worlds) finds_.printed(pj_, gi, li);
@@ -1730,6 +1732,7 @@ void Ui::clearKey() {
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
         lanePlays(ln, SRC_STEPS);
+        tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
         for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
     } else {
         label.add("EDITS CLEARED");

@@ -217,7 +217,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     // the table, a chord and the Ground nothing but this. `bare`: the count of what has gone
     enum Leaves : uint8_t { Never, Last, Late, Soon, First };
     struct Token { Str<20> t; uint32_t c; uint8_t bars; Leaves leaves; bool off, bare, on; };
-    constexpr int kMax = 4 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, the count, then the rest)
+    constexpr int kMax = 4 + 2 * cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, the count, then the rest)
     constexpr int kBeats = cap::kStepsPerBar / cap::kStepsPerBeat, kBeatsW = kBeats * 14 - 3, kBeatsLeast = kBeats * 5 - 1;
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     Token tk[kMax];
@@ -236,6 +236,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     if (w.ground >= 0 && !w.groundBars) ground();
     if (w.chord >= 0) add(kAmber, false, Late).add(kNumerals[w.chord]);
     for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l), First).num(l + 1);
+    for (int l = 0; l < cap::kLanes; ++l) if ((w.into | w.outOf) >> l & 1) add(kPartHex[l], w.outOf >> l & 1, First).num(l + 1).add(w.into >> l & 1 ? " IN" : " OUT");   // (of its World)
     for (int s = 0; s < kTableSlots; ++s) {
         if (w.card[s]) add(slotColour((CardSlot)s), false, Soon);   // (no word: a small card)
         if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true, Soon);
@@ -525,7 +526,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             int tx = cx - 11;
             for (const int d : kSize) { cv.fill(tx, (s ? y0 + kPillH - 6 : y0 + 5) - d / 2, d, d, kCapInk); tx += d + 3; }
         }
-        if (f.wait.mutes >> li & 1) waitMark(cv, f.wait, cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, 4);
+        if ((f.wait.mutes | f.wait.into | f.wait.outOf) >> li & 1) waitMark(cv, f.wait, cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, 4);
     }
 }
 

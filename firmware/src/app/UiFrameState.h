@@ -38,6 +38,7 @@ struct TransportView {
 // What the player asked for that has not happened yet: it waits for the bar line (core/Landing.h) or, a Ground, for the end of the one playing.
 struct WaitingView {
     uint16_t mutes = 0;                 // a bit a lane whose mute will flip
+    uint16_t into = 0, outOf = 0;       // a bit a lane that goes into a World, and one that comes out (Transport::seat)
     uint16_t card[kTableSlots] = {};    // the card coming to each slot of the table, 0: none
     uint8_t lifts = 0;                  // a bit a slot whose card lifts
     uint8_t worlds = 0;                 // a bit a world slot whose World was changed
@@ -52,7 +53,7 @@ struct WaitingView {
     // Something comes in at the bar line. What a song that comes there takes with it never lands, so it is not here at all (Ui::waiting).
     bool atBar() const { return other() || (song && !songBars) || (ground >= 0 && !groundBars); }
     bool any() const { return song || ground >= 0 || other(); }      // the footer's NEXT is there
-    bool other() const { return mutes || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0; }
+    bool other() const { return mutes || into || outOf || card[0] || card[1] || card[2] || lifts || worlds || chord >= 0; }
     static_assert(kTableSlots == 3, "other() asks every slot");   // count-ok: When, What, Where
 };
 

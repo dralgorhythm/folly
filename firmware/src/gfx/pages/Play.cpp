@@ -216,7 +216,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             cv.fill(kLowC + ln.root % kNotes * kAcross / kNotes, top + 6 + kLampH - tall, kNoteW, tall, kDark, 200);
         }
         const bool flips = f.wait.mutes >> li & 1;
-        if (flips) waitMark(cv, f.wait, kMarkX - 10, top + 5, 20, 25, 4);
+        if (flips || (f.wait.into | f.wait.outOf) >> li & 1) waitMark(cv, f.wait, kMarkX - 10, top + 5, 20, 25, 4);
         if (ui.soloed(li)) cv.text(F::kMono600_18, kMarkX, ty, "S", kGood, Align::Center);
         else if (mute || flips) {
             const bool card = !flips && ui.transport().cards.mutes(li) && !laneMuteSet(pj, ui.transport(), li);   // the M on a card: a card did it, and lifting it brings the lane back

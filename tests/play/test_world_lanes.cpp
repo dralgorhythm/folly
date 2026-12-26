@@ -459,8 +459,54 @@ void testHandHeard() {
     }
 }
 
+// A lane goes into a World, or comes out, on a bar line, whenever it was asked: up to there it plays as if it never would, from there as if it
+// always had, so beat 1 sounds once. Each run asks at another place of the second bar; a World that runs ahead of the clock (QUANTIZE) too.
+void testLaneTurnsOnTheBar() {
+    constexpr int kLane = 8;
+    static int quantize, asSteps;
+    void (*const build)(app::Project&) = [](app::Project& pj) {
+        app::makeNewProject(pj);
+        app::Ground& g = pj.grounds[0];
+        g.rest = app::EN_PEAK;
+        play::setWorld(g, 0, core::unit::Fireflies, (uint8_t)quantize, app::QG_8);
+        play::tap(g, 0, 0, 1);   // (keeps the World going)
+        play::tap(g, kLane, 0, 0);
+        play::steps(g, kLane, 1);
+        app::stepAt(g, kLane, 5).micro = -8;
+        g.lanes[kLane].over = !asSteps;
+    };
+    for (quantize = 0; quantize <= 100; quantize += 50) {
+        std::vector<Hit> whole[2];
+        for (asSteps = 0; asSteps < 2; ++asSteps) { Run r(build); r.play(5); whole[asSteps] = r.lane(kLane); std::sort(whole[asSteps].begin(), whole[asSteps].end()); }
+        CHECK(whole[0] != whole[1] && !whole[0].empty(), "the World plays otherwise than the steps");
+        for (asSteps = 0; asSteps < 2; ++asSteps)
+            for (int at = 0; at < kBar; at += 13) {
+                Run r(build);
+                const uint64_t frame = (uint64_t)(kBar + at) * kRate * 60 / (uint64_t)(r.pj->bpm * 4 * cap::kTicksPerStep);
+                uint64_t f = 0;
+                bool asked = false, waited = false;
+                r.play(5, 32, [&](Run& now) {
+                    if (!asked && f >= frame) { now.pj->grounds[0].lanes[kLane].over = asSteps != 0; asked = true; waited = app::seatWaits(*now.pj, now.tp, kLane); }
+                    f += 32;
+                });
+                CHECK(waited && !app::seatWaits(*r.pj, r.tp, kLane), "asked at tick %d of the bar: it waits, then it is there", at);
+                std::vector<Hit> have = r.lane(kLane);
+                std::sort(have.begin(), have.end());
+                bool one = false;
+                for (int line = 2; line <= 3 && !one; ++line) {
+                    std::vector<Hit> want;
+                    for (const Hit& h : whole[asSteps]) if (h.tick < (uint32_t)(line * kBar)) want.push_back(h);
+                    for (const Hit& h : whole[!asSteps]) if (h.tick >= (uint32_t)(line * kBar)) want.push_back(h);
+                    one = have == want;
+                }
+                CHECK(one, "QUANTIZE %d, %s, asked at tick %d of the bar: the change is on no one bar line", quantize, asSteps ? "into the World" : "out of it", at);
+            }
+    }
+}
+
 int main() {
     testTapsAndCombine();
+    testLaneTurnsOnTheBar();
     testBlockSizeInvariance();
     testQuantizeAndCoupling();
     testNeverHearsItself();

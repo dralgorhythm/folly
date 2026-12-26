@@ -280,8 +280,8 @@ struct LaneHead {
     uint8_t over;      // 1: a World plays over the lane (`world`, on `channel`). Its own pattern, whatever its source, stays as it is underneath
     uint8_t rests;     // 0. Room for HOME's THIN (issue 2018); a LaneHead is a whole number of its 2-byte phrase ids
 };
-inline bool inWorld(const LaneHead& h) { return h.over != 0; }
 inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == slot; }
+inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none
 inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_BOTH; }   // the lane's own pattern is heard, alone or beside its World
 inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
 inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
