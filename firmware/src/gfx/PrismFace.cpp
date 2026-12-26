@@ -393,7 +393,7 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
         curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, swell * (float)kAmp);
     }
     trace(cv, gWaves.a, swell, kOne, 3);
-    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.cutoff, in.clockMs, in.banks, in.playing, in.sounding, in.ageMs, in.turning, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
+    if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.cutoff, in.clockMs, in.banks, in.playing, in.sounding, in.ageMs, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x0c0d1c, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
     legend(cv, x, "OSC 1", kOne);
@@ -771,12 +771,6 @@ void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& 
         case px::ATTACK: ampFace(cv, in); break;
         case px::BITS: gritFace(cv, in); break;
         default: break;
-    }
-    const uint8_t p = in.turning >= 0 && in.turning < cap::kPageKnobs ? page.knob[in.turning] : engines::kNoParam;
-    if (const char* why = p < px::kParams ? px::needs(in.v, p) : nullptr) {
-        app::Text t;
-        t.add("NEEDS ").add(why);
-        cv.text(F::kDisplay600_16, kWidth - 24, 95, t.c_str(), in.acc, Align::Right);
     }
 }
 

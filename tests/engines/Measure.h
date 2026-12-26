@@ -349,4 +349,13 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         CHECK(why != nullptr);
     }
     for (int i = 0; i < d.nParams; ++i) CHECK(onPage[(size_t)i] == (retired(d.name, d.params[i].name) ? 0 : 1));
+    for (int k = 0; k < d.presets.count; ++k) {   // needs and nameNow answer for every knob, in every preset, in words
+        const int16_t* v = d.presets.values(k);
+        for (int i = 0; i < d.nParams; ++i) {
+            const char* waits = d.needs ? d.needs(v, i) : nullptr;
+            CHECK(!waits || *waits);
+            const char* name = d.nameNow ? d.nameNow(v, i) : d.params[i].name;
+            CHECK(name && *name);
+        }
+    }
 }

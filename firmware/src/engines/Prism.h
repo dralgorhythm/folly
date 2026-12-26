@@ -72,8 +72,7 @@ struct Preset { const char* name; int16_t v[kParams]; };
 extern const Preset kPresets[];
 extern const int kPresetCount;
 
-// What knob p waits for before it does anything in the patch v (kParams values), ("SUB": the page says NEEDS SUB), or null when it works now: the knob is drawn dim and the page
-// says why. nameNow: the knob's name on its page, in this patch (SUPERSAW's STACK gives the macros other jobs).
+// The row's (engines/Engine.h). SUPERSAW's STACK gives the macros other jobs, so other names.
 const char* needs(const int16_t* v, int p);
 const char* nameNow(const int16_t* v, int p);
 
