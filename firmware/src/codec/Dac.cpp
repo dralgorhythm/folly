@@ -17,7 +17,6 @@ Dac::~Dac() {}
 /* Private Functions ---------------------------------------------------------*/
 ////////////////////////////////////////////////////////////////////////////////
 
-#if DBOY_I2C_RECOVERY
 // Register access that ends: every transfer has a timeout, a stuck bus is freed first (board/Recovery.h), and a register that could not be read is
 // not written back from garbage. gFailed: initialize() asks for the whole set-up again when any part of it was lost.
 static constexpr uint32_t kI2cMs = 5;   // 4 bytes take 0.1 ms
@@ -55,80 +54,6 @@ void Dac::writeRegisterMask(uint16_t reg, uint16_t mask, uint16_t shift, uint16_
     uint16_t v;
     if (codecRead(reg, v)) writeRegisterFull(reg, (uint16_t)((v & ~mask) + (input << shift)));
 }
-#else
-uint16_t Dac::readRegisterFull(uint16_t reg) {
-    /// @brief Reads a full 16-bit SGTL5000 register over I2C.
-
-    // 1. REGISTER ADDRESS PREP
-    // Build transmit frame with target register address.
-    uint8_t txData[2];
-    uint8_t rxData[2];
-    txData[0] = (reg >> 8) & 0xFF;
-    txData[1] = reg & 0xFF;
-
-    // 2. I2C TRANSFER
-    // Send register address, then read back two data bytes.
-    if (i2cWaitReady(100) == HAL_OK) {
-        HAL_I2C_Master_Transmit(&hi2c3, SGTL5000_I2C_ADDRESS, txData, 2, HAL_MAX_DELAY);
-    }
-    if (i2cWaitReady(100) == HAL_OK) {
-        HAL_I2C_Master_Receive(&hi2c3, SGTL5000_I2C_ADDRESS, rxData, 2, HAL_MAX_DELAY);
-    }
-
-    // 3. DATA ASSEMBLY
-    // Merge MSB/LSB to a single 16-bit value.
-    return (rxData[0] << 8) | rxData[1];
-}
-
-void Dac::writeRegisterFull(uint16_t reg, uint16_t data) {
-    /// @brief Writes a full 16-bit value to an SGTL5000 register.
-
-    // 1. REGISTER FRAME PREP
-    // Build register address + payload write frame.
-    uint8_t txData[4];
-    txData[0] = (reg >> 8) & 0xFF;
-    txData[1] = reg & 0xFF;
-    txData[2] = (data >> 8) & 0xFF;
-    txData[3] = data & 0xFF;
-
-    // 2. I2C WRITE
-    // Transmit full write frame when bus is ready.
-    if (i2cWaitReady(100) == HAL_OK) {
-        HAL_I2C_Master_Transmit(&hi2c3, SGTL5000_I2C_ADDRESS, txData, 4, HAL_MAX_DELAY);
-    }
-}
-
-void Dac::writeRegisterMask(uint16_t reg, uint16_t mask, uint16_t shift, uint16_t input) {
-    /// @brief Updates a masked bitfield in a register using read-modify-write.
-
-    // 1. CURRENT VALUE READ
-    // Read current register value before patching target field.
-    uint8_t txData[4];
-    uint8_t rxData[2];
-    txData[0] = (reg >> 8) & 0xFF;
-    txData[1] = reg & 0xFF;
-    if (i2cWaitReady(100) == HAL_OK) {
-        HAL_I2C_Master_Transmit(&hi2c3, SGTL5000_I2C_ADDRESS, txData, 2, HAL_MAX_DELAY);
-    }
-    if (i2cWaitReady(100) == HAL_OK) {
-        HAL_I2C_Master_Receive(&hi2c3, SGTL5000_I2C_ADDRESS, rxData, 2, HAL_MAX_DELAY);
-    }
-
-    // 2. FIELD PATCH
-    // Clear target mask and write updated input bits.
-    uint16_t data = (rxData[0] << 8) | rxData[1];
-    data = (data & (~mask)) + (input << shift);
-    txData[2] = (data >> 8) & 0xFF;
-    txData[3] = data & 0xFF;
-
-    // 3. MODIFIED VALUE WRITE
-    // Send patched register value back to codec.
-    if (i2cWaitReady(100) == HAL_OK) {
-        HAL_I2C_Master_Transmit(&hi2c3, SGTL5000_I2C_ADDRESS, txData, 4, HAL_MAX_DELAY);
-    }
-}
-
-#endif
 
 HAL_StatusTypeDef Dac::i2cWaitReady(uint32_t timeout) {
     /// @brief Waits until the I2C peripheral is ready or timeout expires.
@@ -152,11 +77,9 @@ void Dac::initialize() {
 
     // 1. DEVICE PRESENCE CHECK
     // Verify codec responds on I2C before configuration.
-#if DBOY_I2C_RECOVERY
     initReadbackMismatch = 0xFFFF;   // until all of it is through: main.cpp calls again
     gFailed = false;
     if (!board::i2cReady(board::I2cBus::Keys)) return;
-#endif
     if (HAL_I2C_IsDeviceReady(&hi2c3, SGTL5000_I2C_ADDRESS, 1, 10) != HAL_OK) {
         return;
     }
@@ -257,9 +180,7 @@ void Dac::initialize() {
     uint16_t bad = 0;
     for (unsigned k = 0; k < sizeof(kExpect) / sizeof(kExpect[0]); ++k)
         if (readRegisterFull(kExpect[k].reg) != kExpect[k].value) bad |= (uint16_t)(1u << k);
-#if DBOY_I2C_RECOVERY
     if (gFailed) return;
-#endif
     initReadbackMismatch = bad;
 }
 
