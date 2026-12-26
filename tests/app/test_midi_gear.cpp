@@ -645,7 +645,7 @@ static void takeWithoutEnd() {
     ok(!memcmp((const void*)was->steps, (const void*)r.pj->grounds[0].steps, sizeof was->steps), "one UNDO, and none of its notes is left: " + std::string(r.ui->toast() ? r.ui->toast() : ""));
 }
 
-// UNDO of a song load, in every order the rest can come (#1997, #2003): loaded while stopped with START so many passes later, or on its line while the old
+// UNDO of a song load, in every order the rest can come (#1997, #2003, #2005): loaded while stopped with START so many passes later, or on its line while the old
 // one plays; its first slot on a kit or not; a card from its row on some step of that slot; STOP soon after or not; the main loop held up on the way. The
 // load is one step, UNDO of it has the old song's own sounds and its kit's number, and REDO the new one's.
 struct LoadOrder {
@@ -654,7 +654,8 @@ struct LoadOrder {
     bool kit;     // the first slot is on a kit
     int stops;    // STOP so many passes after START, or after the load (0: it plays on)
     int stall;    // blocks the main loop misses, 21 passes after that (0: none)
-    int oldCard;  // the old song has a kit and a card in its row too
+    int oldCard;  // the old song has a card on the first step of its row too: 1 with a kit there, 2 without
+    bool later;   // STOP in the very pass START came in; then a knob, and START again with the main loop held up while the kit and the card land
 };
 static void loadOrder(const LoadOrder& o) {
     std::unique_ptr<Project> a(new Project), b(new Project), was(new Project), now(new Project), back(new Project);
@@ -671,9 +672,9 @@ static void loadOrder(const LoadOrder& o) {
         p.row[0].times = p.row[1].times = 1;
         if (card >= 0) rowEventAdd(p, 0, (uint32_t)card, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, cardId("D07")});
     };
-    deal(*a, "OLD ONE", 7, o.oldCard ? 2 : 0, o.oldCard ? 0 : -1);
+    deal(*a, "OLD ONE", 9, o.oldCard == 1 ? 2 : 0, o.oldCard ? 0 : -1);
     if (!o.oldCard) a->rowLen = 0;
-    deal(*b, "NEW ONE", 8, o.kit ? 2 : 0, o.card);
+    deal(*b, "NEW ONE", 7, o.kit ? 2 : 0, o.card);
     Rig r(*a);
     r.tp->songKit.home = &home;
     r.tp->kit.staged = &staged;
@@ -691,7 +692,7 @@ static void loadOrder(const LoadOrder& o) {
     };
     const auto same = [](const Project& x, const Project& y) { return !strcmp(x.name, y.name) && x.kit == y.kit && !memcmp((const void*)x.sounds, (const void*)y.sounds, sizeof x.sounds) && !memcmp((const void*)&x.fx, (const void*)&y.fx, sizeof x.fx); };
     const std::string how = (o.start < 0 ? std::string(", on its line") : ", START after " + std::to_string(o.start)) + (o.kit ? ", on a kit" : "") + (o.card >= 0 ? ", a card on step " + std::to_string(o.card) : "") +
-                            (o.stops ? ", STOP after " + std::to_string(o.stops) : "") + (o.stall ? ", " + std::to_string(o.stall) + " blocks missed" : "") + (o.oldCard ? ", the old one with a kit and a card" : "");
+                            (o.stops ? ", STOP after " + std::to_string(o.stops) : "") + (o.stall ? ", " + std::to_string(o.stall) + " blocks missed" : "") + (o.oldCard ? ", the old one with a card" : "") + (o.oldCard == 1 ? " and a kit" : "") + (o.later ? ", STOP in the same pass, a knob and START again" : "");
     own(*was);
     if (o.start < 0) {
         r.lead(120);
@@ -705,16 +706,30 @@ static void loadOrder(const LoadOrder& o) {
         r.lead(120);
         r.send(midi::Type::Start);
     }
+    if (o.later) { r.missed(1); r.send(midi::Type::Stop); }
     if (o.stops) { r.blocks(o.stops); r.send(midi::Type::Stop); }
     if (o.stall) { r.blocks(21); r.missed(o.stall); }
     r.blocks(o.card > 2 ? 2600 : 1000);
     own(*now);
     ok(!strcmp(now->name, "NEW ONE"), "(the new song came)" + how);
     ok(r.ui->undoing().undos() == 1, "a load is one step: " + std::to_string(r.ui->undoing().undos()) + how);
+    if (o.later) {
+        r.ui->turn(2, 1);
+        r.send(midi::Type::Start);
+        r.missed(350);
+        r.blocks(700);
+        ok(r.ui->undoing().undos() == 2, "the knob is one step after it: " + std::to_string(r.ui->undoing().undos()) + how);
+    }
     r.send(midi::Type::Stop);
     r.blocks(40);
     r.lead(0);
     r.blocks(300);
+    if (o.later) {
+        r.key(Key::SongK);
+        r.blocks(300);
+        own(*back);
+        ok(same(*back, *now), "UNDO of the knob leaves the new song as it came: " + std::string(back->name) + how);
+    }
     for (const bool again : {false, true, false}) {
         if (again) r.ui->keyDown(Key::Shift);
         r.key(Key::SongK);
@@ -725,9 +740,11 @@ static void loadOrder(const LoadOrder& o) {
     }
 }
 static void loadOrders() {
-    for (const bool kit : {false, true}) for (const int card : {-1, 0, 1, 2, 8}) for (const int start : {-1, 0, 2, 10, 41, 60}) loadOrder({start, card, kit, 0, 0, 0});
-    for (const int start : {-1, 0, 1, 2, 3, 4}) for (const int stops : {1, 2, 3}) loadOrder({start, 2, true, stops, 0, 0});
-    for (const int start : {-1, 0, 10}) for (const int stall : {300, 650, 1400}) for (const int oldCard : {0, 1}) loadOrder({start, 2, true, 0, stall, oldCard});
+    for (const bool kit : {false, true}) for (const int card : {-1, 0, 1, 2, 8}) for (const int start : {-1, 0, 2, 10, 41, 60}) loadOrder({start, card, kit, 0, 0, 0, false});
+    for (const int start : {-1, 0, 1, 2, 3, 4}) for (const int stops : {1, 2, 3}) loadOrder({start, 2, true, stops, 0, 0, false});
+    for (const int start : {-1, 0, 10}) for (const int stall : {300, 650, 1400}) for (const int oldCard : {0, 1}) loadOrder({start, 2, true, 0, stall, oldCard, false});
+    for (const int oldCard : {1, 2}) for (const int card : {0, 2}) loadOrder({-1, card, true, 0, 0, oldCard, false});   // (#2005: one card on both)
+    for (const int start : {0, 1, 2}) for (const int card : {-1, 0, 2}) loadOrder({start, card, true, 0, 0, 1, true});   // (the old one has the same kit: it is ready for the first block)
 }
 
 // A pad or a key over MIDI on the lane a World follows: the World answers it, as it answers the lane's own key.
