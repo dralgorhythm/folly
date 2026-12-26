@@ -188,7 +188,7 @@ DBOY_COLD void Sequencer::dropStarts() {
 DBOY_COLD void Sequencer::restLanes(uint64_t end) {
     for (int i = 0, n = q_.count(); i < n; ++i) {
         Ev& e = q_.at(i);
-        if (e.start && !e.fx && e.rule != Live && e.at < end && tp_.rests >> e.note.lane & 1) e.side = kRests;
+        if (e.at < end && e.start && !e.fx && e.rule != Live && tp_.rests >> e.note.lane & 1) e.side = kRests;
     }
 }
 
@@ -453,10 +453,11 @@ DBOY_COLD void Sequencer::litStrike(uint64_t at) {
 // ... and take their turns: on the Ground's lines while it plays, by the tempo alone while it does not. One struck by hand a moment before its line
 // is not struck again on it.
 DBOY_COLD void Sequencer::litTurns(uint64_t end, bool stepped) {
+    if (running_ && !stepped) return;
     const int every = litSoon_ ? Lit::kTurn : lit_.every();
     uint64_t at = litAt_ + (uint64_t)(stepSamples() * every + 0.5);
     if (running_) {
-        if (!stepped || (tp_.pstep - 1) % every) return;
+        if ((tp_.pstep - 1) % every) return;
         const double line = ticks_.sampleOfStep((uint32_t)tp_.gstep);
         at = line > (double)clock_ ? (uint64_t)line : clock_;
         if (at < litAt_ + (uint64_t)stepSamples()) return;

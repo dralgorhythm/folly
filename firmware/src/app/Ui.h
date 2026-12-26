@@ -698,6 +698,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keyPlays(int key, LiveHit h);   // the key's note, held on a lane that follows the key or the chord
     uint32_t keysRec_ = 0;               // ... and those REC wrote a note for, whose length is still to come (an UNDO or a load takes that note away: none)
     uint16_t keysPlay_ = 0;              // the lane keys whose notes last until they are up
+    uint16_t keysUp_ = 0;                // ... that are up, and the sequencer has not been told yet
+    void keysEnds();
     PlayKeys keys_;
     bool keysHere() const { return keys_.on && !ps.lockOn && PanelState::modeHasKeys(ps.mode); }
     void keysKey();                // nine dots + the tuning fork

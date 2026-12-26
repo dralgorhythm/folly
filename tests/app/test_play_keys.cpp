@@ -262,6 +262,10 @@ void testLit() {
     r.key(Key::Add); r.tap(0); r.go(20);
     for (int i = 0; i < 40; ++i) r.tp.live.push(LiveHit{LiveHit::kChord, 0, 0, 0, 0, 0});
     r.key(Key::Lane); silent("a full queue");
+    // no room to say that a key is up: said later
+    r.keys(); r.ui->layerDown(0); r.go(20);
+    for (int i = 0; i < 40; ++i) r.tp.live.push(LiveHit{LiveHit::kChord, 0, 0, 0, 0, 0});
+    r.ui->layerUp(0); r.keys(); r.go(200); silent("a key up over a full queue");
     // MUTE silences them over the song, as it does the lane's steps
     r.keys(); r.key(Key::Play); r.key(Key::Add); r.tap(0); r.go(1000);
     r.pj->sounds[kLane].mute = 1; r.go(1500); r.ear.clear(); r.go(1500); ok(r.heard().empty(), "a muted lane's lit notes are not heard: " + r.heard());

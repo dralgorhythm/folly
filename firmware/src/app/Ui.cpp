@@ -2407,7 +2407,18 @@ void Ui::playLane(int i) {
     keyPlays(i, LiveHit{(uint8_t)i, (uint8_t)(tp_.fill ? kLiveAccent : kLiveVel), keyFrame_, keyBlock_, (uint8_t)(rec ? 1 : 0)});
 }
 
+// The notes whose keys are up end; one there is no room to say so for, at the next look
+void Ui::keysEnds() {
+    for (int i = 0; keysUp_ >> i; ++i) {
+        LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
+        h.key = (uint8_t)i;
+        h.up = true;
+        if (keysUp_ >> i & 1 && tp_.live.push(h)) keysUp_ &= (uint16_t)~(1u << i);
+    }
+}
+
 void Ui::keyPlays(int key, LiveHit h) {
+    keysEnds();
     if (h.notch != kLiveBase || Harmony::followOf(pattern().lanes[h.lane], pj_.sounds[h.lane].role) != Follow::Free) {   // (a drum's hit is a step long, however the key is held)
         h.key = (uint8_t)key;
         keysPlay_ |= (uint16_t)(1u << key);
@@ -2511,6 +2522,7 @@ void Ui::keysPress(int i) {
 // A lane's own notes wait while it is played, and come back a bar after the last key is up (at once when KEYS ends). With REC on they sound: the
 // take joins them.
 void Ui::keysRest() {
+    keysEnds();
     if (keys_.lit.n && !keys_.latch) lightsOut();   // (there was no room to say so)
     if (!(keys_.down | tp_.rests | keys_.lit.n)) return;
     const uint32_t now = clock_.nowMs(), bar = (uint32_t)(60000 * cap::kStepsPerBar / cap::kStepsPerBeat / clampi(bpmOf(pj_, pattern().bpm), lim::kBpm.lo, lim::kBpm.hi));
@@ -2763,10 +2775,8 @@ void Ui::layerUp(int i) {
     if (holds_.rolled == i) { holds_.rolled = -1; if (holds_.verb != Key::Count) verbLane(i); else groundKey(i); return; }
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
         keysPlay_ &= (uint16_t)~(1u << i);
-        LiveHit h{(uint8_t)ps.sel, 0, 0, 0, 0};
-        h.key = (uint8_t)i;
-        h.up = true;
-        tp_.live.push(h);
+        keysUp_ |= (uint16_t)(1u << i);
+        keysEnds();
         keys_.down &= (uint16_t)~(1u << i);
         if (keys_.on) dirty();
     }
