@@ -17,7 +17,7 @@ them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
 2. **Build + host tests** (seconds–minutes, your inner loop). First, on a fresh machine: `apt-get install -y ccache qemu-system-arm` (after
    `apt-get update`). What was compiled once in a folder is then not compiled again.
    ```sh
-   cmake -S tests -B tests/build && cmake --build tests/build -j
+   cmake -S tests -B tests/build && cmake --build tests/build -j4   # as many at once as you have cores: a bare -j starts hundreds, and runs out of memory
    ctest --test-dir tests/build --output-on-failure
    ```
 3. **The gate**, what a pull request waits for (a minute and a half once compiled; the first compile takes some minutes more, so run it in the background):

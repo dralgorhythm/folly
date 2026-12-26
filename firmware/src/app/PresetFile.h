@@ -87,7 +87,7 @@ struct PresetRecord {
     uint8_t place[kPresetPlace];           // as measured (tools/sound_places.py); a saved sound: the one it was made from's
     char name[kPresetNameMax + 2];
     int16_t v[cap::kSoundParams];          // the engine's values by ParamDef index, as a Sound holds them (CATHODE: WAVE is 4 + a bank); past its count: 0
-    char sample[kPresetSampleMax + 1];     // an engine that plays a sample (playsSample): the lasting name of a card sample (SampleLib::keyOf), "" = v[0] is a built-in one's number
+    char sample[kPresetSampleMax + 1];     // an engine that plays a sample (playsSample): the lasting name of a card sample (SampleLib::keyWithin), "" = v[0] is a built-in one's number
     int16_t sampleAt;                      // ... its number on this card (presetLoad finds it), -1 none: v[0] plays. Not in the file
     int16_t colour[cap::kColourParams];    // COLOUR's, by its ParamDef index (loading keeps the lane's PAN and LEVEL; with PM_LEVEL in mask this LEVEL is the sound's trim)
     uint8_t send[kPresetSends];            // DELAY, REVERB, CHORUS sends (loading sets COLOUR's DELAY and REVERB from these)
@@ -266,7 +266,7 @@ inline PresetParse parsePresetV2(const uint8_t* d, size_t n, PresetRecord& out) 
     if (core::playsSample(r.engine)) {
         const int room = 2 * (cap::kSoundParams - nv) < kPresetSampleMax ? 2 * (cap::kSoundParams - nv) : kPresetSampleMax;
         memcpy(r.sample, d + kPresetOffValues + 2 * nv, (size_t)room);   // (r is zeroed and one longer: it ends)
-        for (const char* c = r.sample; *c; ++c) if (*c < 0x20) return PresetParse::Field;   // (a signed char: past ASCII is refused too)
+        for (const char* c = r.sample; *c; ++c) if ((uint8_t)*c < 0x20) return PresetParse::Field;   // (past ASCII is a letter: the card's names, in its code page)
     }
     core::ParamDef trim = cd[engines::colour::LEVEL];   // LEVEL as a trim (PM_LEVEL) goes higher than the fader
     trim.hi = (int16_t)lim::kTrim.hi;

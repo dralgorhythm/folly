@@ -84,7 +84,7 @@ static void toastTests() {
         e.then(ToastMsg{Toast::SongNoSlot, 0, 0, "DEMO"}, true);
         const uint32_t up = 1000 + ToastCenter::kToastMs;
         e.changed(up);
-        ok(says(e, up + 20 * ToastCenter::kToastMs, "NO EMPTY SLOT: DEMO NOT KEPT"), "an error that waited its turn stays up");
+        ok(says(e, up + 20 * ToastCenter::kToastMs, "NO EMPTY SLOT: RIGHT S BRINGS BACK DEMO"), "an error that waited its turn stays up");
         e.pressed();
         ok(!e.toast(up + 20 * ToastCenter::kToastMs), "until a key is pressed");
         for (int i = 0; i < 9; ++i) o.then(ToastMsg{i < 8 ? Toast::Home : Toast::InKey}, true);

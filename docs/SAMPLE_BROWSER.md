@@ -1,7 +1,18 @@
 # The sample browser
 
-A card holds up to 4,096 samples in 64 folders. Ours has about 2,900, which leaves room for about 1,200 samples and 18 folders of your own. A sample is reached in two moves: a
-folder, then a sample in it.
+The list holds 4,096 samples in 128 folders (`kMaxSamples`, `kMaxSampleCats`): our pack, the built-in folders, ALL and REC take 33 of the folders. A sample is
+reached in two moves: a folder, then a sample in it.
+
+`Card::indexSamples` reads `FOLLY/SAMPLES`, then `Sample`, at the start. A folder in a folder is read too, as deep as a path of 255 characters goes, and goes by its
+own name: two folders of one name are one in the list. WAVs in no folder are in NO FOLDER. The card's folders are listed by name. A long name shows its first eleven letters, or its start and end where
+another folder has those (`DRUM M~909`). Past the last place the folders share one, MORE. What is left out is counted and said once, at the start:
+SAMPLES ON THE CARD LEFT OUT (the list or the 160 KB of paths is full, or the path is too long), SAMPLE FOLDERS NOT READ (the list was full by then, one would not open, or its
+path is too long), SAMPLE FOLDERS SHARING MORE.
+
+A card put back is read again once nothing plays (`Card::indexNew`): what `Sample` has that the list has not goes to the list's end, so no sample's number moves.
+What is gone from the card stays in the list until the next start and does not load. A new pack in `FOLLY` needs a start too.
+
+A name over 23 letters shows its first eight, `~` and its last eight (`SampleLib::nameOf`): takes 1 and 2 of one recording read apart. The song keeps the whole path.
 
 To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py`
 (its docstring is the how-to).
