@@ -1,2 +1,4 @@
+# The screen references were raw grey once (.pgm, PNG since #1956): a diff that reaches back over them must not read a dark frame, which has no NUL, as text.
+*.pgm binary
 # The commit, written by git archive: a source package has no git to ask (firmware/cmake/build_id.cmake)
 .commit export-subst
