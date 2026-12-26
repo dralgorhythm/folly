@@ -15,12 +15,16 @@ namespace fm {
 enum Param : uint8_t {
     RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX,      // EXCITE: the modulator
     TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD,          // BODY: the carrier, its envelope, the chord
+    IDX_HOLD, KEY_IDX,                                     // EXCITE
+    BEND, BEND_TIME,                                       // BODY
     kParams
 };
 
 // Units: TUNE in tenths of a MIDI semitone (690 = A4 440 Hz), the carrier of the chord's root. RATIO picks the modulator : carrier ratio from
 // kRatios (Fm.cpp); FINE detunes the modulator in tenths of a semitone. INDEX, FEEDBACK, VEL IDX, SUSTAIN 0..1000. IDX DECAY: ms for the
 // index to fall 60 dB. ATTACK: ms, linear. DECAY: ms from the attack's top to -60 dB (or to SUSTAIN). RELEASE: ms to -60 dB after release().
+// IDX HOLD: how much of the index stays when IDX DECAY has run. KEY IDX: the index falls for a note over middle C, to a half an octave at 1000. BEND:
+// tenths of a semitone the note starts off its pitch; BEND TIME: ms until that has fallen 60 dB.
 enum Chord : uint8_t { kOff, kOct, kFifth, kSus4, kMajor, kMinor, kMaj7, kMin7, kDom7, kStack,
                        kDim, kHalfDim, kSus2, kAug, kChordTypes };   // from kDim on: only a step's own chord asks for them (chordWithin), CHORD's knob stops at STACK
 constexpr int kMaxNotes = 4;          // pairs in one voice (the largest chord)

@@ -254,6 +254,54 @@ static void testCostAndShed() {
     CHECK(fm::kDesc.cost(one.patch) == single);
 }
 
+// IDX HOLD, KEY IDX, BEND and BEND TIME: each does what it says, and at rest none is there.
+static void testNewKnobs() {
+    int16_t v[fm::kParams];
+    std::memcpy(v, presetValues(fm::kDesc, "BASS"), sizeof v);
+    v[fm::RATIO] = 1; v[fm::FEEDBACK] = 0; v[fm::INDEX] = 500; v[fm::IDX_DECAY] = 100; v[fm::TUNE] = 600; v[fm::DECAY] = 3000; v[fm::VEL_IDX] = 0;
+    const auto play = [&](int note, int n) { enginehost::Lane L(fm::kDesc, v); return enginehost::play(L, {{0, 127, note}}, n); };
+    const auto bright = [&](int note, int at) { const std::vector<float> x = play(note, at + ms(100)); return centroid(std::vector<float>(x.begin() + at, x.end()), ms(100)); };
+    // the hold keeps the index, and the hit's own brightness stays where INDEX has it
+    const double hit0 = bright(60, 0), late0 = bright(60, ms(400));
+    v[fm::IDX_HOLD] = 500; const double half = bright(60, ms(400));
+    v[fm::IDX_HOLD] = 1000; const double hit1 = bright(60, 0), late1 = bright(60, ms(400));
+    std::printf("  IDX HOLD: centroid after 400 ms %.0f, %.0f, %.0f Hz; the hit's %.0f, %.0f\n", late0, half, late1, hit0, hit1);
+    CHECK(half > 1.1 * late0 && late1 > 1.2 * half);
+    CHECK(std::fabs(late1 / hit1 - 1.0) < 0.1);
+    // KEY IDX: an octave up is plainer against its own pitch, middle C and under are as they were
+    const double c4 = bright(60, 0), c5 = bright(72, 0), c3 = bright(48, 0);
+    v[fm::KEY_IDX] = 1000;
+    std::printf("  KEY IDX: an octave up %.0f to %.0f Hz\n", c5, bright(72, 0));
+    CHECK(bright(60, 0) == c4 && bright(48, 0) == c3 && bright(72, 0) < 0.85 * c5);
+    v[fm::KEY_IDX] = 0; v[fm::IDX_HOLD] = 0; v[fm::INDEX] = 0;
+    // BEND starts the note off its pitch, and it comes home over BEND TIME
+    const double home = tunedHz(v);
+    v[fm::BEND] = 120; v[fm::BEND_TIME] = 1000;
+    const std::vector<float> down = play(60, ms(1500));
+    const double first = pitchHz(down, 0.0, 0.03), last = pitchHz(down, 1.2, 1.4);
+    std::printf("  BEND +12 st: %.0f Hz at first, %.0f at last (home %.0f)\n", first, last, home);
+    CHECK_IN(cents(first, home), 900, 1200, "cents over home in the first 30 ms");
+    CHECK_IN(std::fabs(cents(last, home)), 0, 5, "cents off home once it has arrived");
+    v[fm::BEND_TIME] = 100;
+    CHECK_IN(std::fabs(cents(pitchHz(play(60, ms(400)), 0.15, 0.35), home)), 0, 5, "cents off home, a short BEND TIME");
+    v[fm::BEND] = -120; v[fm::BEND_TIME] = 1000;
+    CHECK_IN(cents(pitchHz(play(60, ms(100)), 0.0, 0.05), home), -1200, -800, "cents under home");
+    // however the host cuts the block, and with all of them on a chord at the top of the keys
+    v[fm::INDEX] = 1000; v[fm::IDX_HOLD] = 1000; v[fm::CHORD] = fm::kStack; v[fm::BEND] = 480; v[fm::TUNE] = 1350;
+    for (const int note : {24, 60, 108}) CHECK(allClean(play(note, ms(500))));
+    // moved while it sounds: IDX HOLD swept both ways makes no step
+    v[fm::CHORD] = fm::kOff; v[fm::BEND] = 0; v[fm::TUNE] = 480; v[fm::INDEX] = 500; v[fm::IDX_HOLD] = 500;
+    enginehost::Lane L(fm::kDesc, v);
+    L.strike(127);
+    std::vector<float> out((size_t)(ms(600) / enginehost::kSeg * enginehost::kSeg), 0.0f);
+    for (int i = 0; i < (int)out.size(); i += enginehost::kSeg) {
+        L.mod.listen[4] = std::sin((float)i / (float)out.size() * 12.0f);
+        L.render(out.data() + i, enginehost::kSeg);
+    }
+    CHECK(allClean(out) && peakOf(out) < 1.0);
+    CHECK_IN(maxJump(out, 1, (int)out.size()), 0, 0.5, "largest step under a moving IDX HOLD");
+}
+
 static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < fm::kDesc.nParams; ++i) {
@@ -276,6 +324,7 @@ int main() {
     for (const Bound& b : kBounds) testPreset(b, update);
     testBandLimit();
     testListens();
+    testNewKnobs();
     testGateAndDetune();
     testCostAndShed();
     std::printf("fm: %d checks, %d failed\n", gChecks, gFail);

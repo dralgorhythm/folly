@@ -26,7 +26,7 @@ const char* const kStartNames[audio::kWaveStarts] = {"WITH SONG", "EACH NOTE", "
 const char* const kFollowNames[kMoverFollows] = {"SMOOTH", "PER HIT", "PER BAR"};
 
 // TO: the lane's own first, the ones every sound has, then the engine's points, then those of the effects it holds (targetAt).
-constexpr uint8_t kTargets[] = {MTGT_FILTER, MTGT_PITCH, MTGT_PAN, MTGT_LEVEL, MTGT_SEND_A, MTGT_SEND_B, MTGT_LOW, MTGT_MID, MTGT_HIGH, MTGT_COMP, 0, 1, 2, 3};
+constexpr uint8_t kTargets[] = {MTGT_FILTER, MTGT_PITCH, MTGT_PAN, MTGT_LEVEL, MTGT_SEND_A, MTGT_SEND_B, MTGT_LOW, MTGT_MID, MTGT_HIGH, MTGT_COMP, 0, 1, 2, 3, 4, 5};
 constexpr int kTargetCount = sizeof kTargets;
 static_assert(kTargetCount == kLaneTargets + cap::kListenPoints, "every target is on TO");
 constexpr int kAllTargets = kTargetCount + cap::kLaneFx * kSlotReach;

@@ -25,7 +25,7 @@ constexpr int kWorldChannels  = 8;
 constexpr int kHitsPerChannelPerStep = 4;   // enforced by worlds/WorldHost; sizes the event queue
 constexpr int kWorldKnobs     = 4;     // a world's own knobs (L5); CYCLE, MISCHIEF, QUANTIZE are the host's
 constexpr int kReadings       = 3;     // world readings a LISTEN can route
-constexpr int kListenPoints   = 4;
+constexpr int kListenPoints   = 6;
 constexpr int kMaxSteps       = 64;    // per lane, from the sparse step pool (today's app::kMaxSteps = 32 until the cutover)
 constexpr int kGrounds        = 16;    // Grounds in a project (v10 model; today's 16 patterns)
 constexpr int kGroundSteps    = kLanes * kMaxSteps;   // a Ground's step pool: lane i's steps start at i * kMaxSteps

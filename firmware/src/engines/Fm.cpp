@@ -19,10 +19,13 @@ using dsp::cyclesOf;
 using dsp::kLn1e3;
 constexpr float kIdle = dsp::kTailEnd;   // the envelope below this is over (-60 dB, engines/EngineDsp.h)
 constexpr float kMaxIndex = 8.0f / (2.0f * lean::kPi);   // INDEX at full scale: 8 radians of carrier phase, in cycles
+constexpr float kBendOctaves = 2.0f;   // what a mover adds to BEND at its most
+constexpr float kBent = 0.002f;    // octaves: a BEND nearer than this (2 cents) has arrived
 constexpr float kMaxFb = 0.2f;     // FEEDBACK at full scale, cycles: past this the modulator is noise, not a brighter saw
 constexpr float kTopCarrier = 0.2f;   // a carrier stops rising here (8.8 kHz at 44.1): the top of TUNE stays a sound a lane's FILTER can pass (#503)
 constexpr float kBand = 0.45f;     // the highest sideband a pair may reach, as a share of the sample rate
 constexpr float kFbBand = 0.05f;   // feedback is full up to a modulator of this share of the sample rate, then falls as 1/f
+constexpr float kMostHold = 0.999f;   // IDX HOLD at its top (what falls is 1 minus it, and is never nothing)
 constexpr float kLevel = 0.5f;     // one pair at full velocity: -6 dBFS, room for COLOUR's drive. A chord's n pairs take kLevel / n^0.75 each
 
 // The modulator : carrier ratios RATIO picks. Integers give harmonic spectra, the halves add a sub-octave, 1.41 is the bell's inharmonic one.
@@ -56,6 +59,8 @@ struct Patch {
     float sr, invSr;
     float tail;
     int32_t declickN;
+    float hold, keyIdx;                // IDX HOLD, what stays of the index; KEY IDX, octaves it falls for each over middle C
+    float bend, bendK;                 // BEND in octaves, and what is left of it after a control block
 };
 
 struct Pair {
@@ -72,6 +77,7 @@ struct Voice {
     float vel, idxVel, pitchMul, bent;   // bent: ModIn::bend the increments were made for
     float off, offStep; int32_t offN;  // the re-strike declick: the old voice's last value, faded to 0
     float last;
+    float hold, bendNow;               // the hold idxEnv was scaled for (0: it falls from 1 to 0); what is left of BEND, octaves
     int32_t ctl;
     dsp::Level lv;                     // level() (W13 B)
     uint8_t stage, ratio, active, fresh, oneShot;
@@ -107,12 +113,16 @@ __attribute__((noinline, optimize("Os"))) void compile(const int16_t* v, const H
     P.gain = kLevel / powf((float)P.n, 0.75f);   // between equal peak (1/n) and equal power (1/sqrt n)
     const float a = (float)P.attackN * P.invSr, d = (float)v[DECAY] * 0.001f;
     P.tail = P.sus > 0.0f ? a + d + (float)v[RELEASE] * 0.001f : a + d;
+    P.hold = fminf((float)v[IDX_HOLD] * 0.001f, kMostHold);
+    P.keyIdx = (float)v[KEY_IDX] * 0.001f;
+    P.bend = (float)v[BEND] * (1.0f / 120.0f);
+    P.bendK = kOf((float)v[BEND_TIME], P.sr / (float)kCtl);
     P.declickN = (int32_t)(kDeclickMs * 0.001f * P.sr + 0.5f);
 }
 
-// Every pair's increments and band limits for the voice's pitch (bent by v.bent octaves) and ratio.
+// Every pair's increments and band limits for the voice's pitch (bent by v.bent and v.bendNow octaves) and ratio.
 void setPitch(Voice& v, const Patch& P) {
-    const float mr = kRatios[v.ratio] * P.fineMul, hz = P.baseHz * v.pitchMul * (v.bent != 0.0f ? lean::fastExp2(v.bent) : 1.0f);
+    const float oct = v.bent + v.bendNow, mr = kRatios[v.ratio] * P.fineMul, hz = P.baseHz * v.pitchMul * (oct != 0.0f ? lean::fastExp2(oct) : 1.0f);
     for (int i = 0; i < P.n; ++i) {
         const float fc = lean::fclamp(hz * lean::fastExp2((float)P.semis[i] * (1.0f / 12.0f)) * P.invSr, 0.0f, kTopCarrier);
         const float fm = lean::fclamp(fc * mr, 1e-6f, 0.45f);
@@ -134,11 +144,14 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     const float semis = ev.note >= 0 ? (float)(ev.note - 60) : 0.0f;
     v.pitchMul = lean::fastExp2((semis + (float)ev.detune * 0.01f) * (1.0f / 12.0f));   // detune: cents (design L22)
     v.ratio = P.ratio;
+    v.bendNow = P.bend;
     for (Pair& p : v.p) p.phC = p.phM = 0xC0000000u;   // a quarter turn before the crest: both sines start at zero, rising
     setPitch(v, P);
     v.vel = dsp::velGain(ev.vel);
     v.idxVel = 1.0f - P.velIdx * (1.0f - dsp::hardOf(ev.vel));
-    v.idxEnv = 1.0f;
+    if (P.keyIdx != 0.0f && semis > 0.0f) v.idxVel *= lean::fastExp2(-P.keyIdx * semis * (1.0f / 12.0f));
+    v.hold = P.hold;
+    v.idxEnv = 1.0f - v.hold;
     v.idxK = P.idxK; v.decayK = P.decayK; v.relK = P.relK;
     v.oneShot = P.sus <= 0.0f || ev.gate == 0;   // gate 0: the engine decides, so a held patch rings as a one-shot
     if (P.attackN > 0) { v.stage = kAttack; v.attackN = P.attackN; }
@@ -209,7 +222,7 @@ enum Mods : uint8_t { kAlone, kLeads, kFollows };   // a pair's modulator: its o
 // M7 (four pairs side by side spill: about 40% more instructions under QEMU). Returns the index envelope after them (not from
 // kFollows): the same products for every pair, so the pairs and the next block agree to the bit.
 template <Mods kMods, bool kAdd, bool kFeeds>
-float pairBlock(Pair& p, float ie, float ik, float* buf, float* mods, int m) {
+float pairBlock(Pair& p, float hold, float ie, float ik, float* buf, float* mods, int m) {
     uint32_t phC = p.phC, phM = p.phM;
     const uint32_t incC = p.incC, incM = p.incM;
     float y1 = p.y1, y2 = p.y2;
@@ -220,7 +233,7 @@ float pairBlock(Pair& p, float ie, float ik, float* buf, float* mods, int m) {
             phM += incM;
             y = sinFromCrest<kFeeds>(kFeeds ? cyclesOf(phM) + fb * (y1 + y2) : cyclesOf(phM));
             y2 = y1; y1 = y;
-            y *= ie;
+            y *= hold + ie;
             ie *= ik;
             if (kMods == kLeads) mods[j] = y;
         } else {
@@ -236,14 +249,14 @@ float pairBlock(Pair& p, float ie, float ik, float* buf, float* mods, int m) {
 
 void pairs(Voice& v, int n, bool shared, float* buf, int m) {
     float mods[kCtl];
-    const float ie = v.idxEnv, ik = v.idxK;
+    const float h = v.hold, ie = v.idxEnv, ik = v.idxK;
     Pair& root = v.p[0];
-    if (shared) v.idxEnv = pairBlock<kLeads, false, true>(root, ie, ik, buf, mods, m);
-    else if (root.fbAmt != 0.0f) v.idxEnv = pairBlock<kAlone, false, true>(root, ie, ik, buf, mods, m);
-    else v.idxEnv = pairBlock<kAlone, false, false>(root, ie, ik, buf, mods, m);
+    if (shared) v.idxEnv = pairBlock<kLeads, false, true>(root, h, ie, ik, buf, mods, m);
+    else if (root.fbAmt != 0.0f) v.idxEnv = pairBlock<kAlone, false, true>(root, h, ie, ik, buf, mods, m);
+    else v.idxEnv = pairBlock<kAlone, false, false>(root, h, ie, ik, buf, mods, m);
     for (int i = 1; i < n; ++i) {
-        if (shared) pairBlock<kFollows, true, false>(v.p[i], ie, ik, buf, mods, m);
-        else pairBlock<kAlone, true, true>(v.p[i], ie, ik, buf, mods, m);
+        if (shared) pairBlock<kFollows, true, false>(v.p[i], h, ie, ik, buf, mods, m);
+        else pairBlock<kAlone, true, true>(v.p[i], h, ie, ik, buf, mods, m);
     }
 }
 
@@ -252,6 +265,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
     const float ki = lean::fclamp(P.index + mod.listen[0], 0.0f, 1.0f);   // INDEX: +-1000 of the knob
     const float kf = lean::fclamp(P.fb + mod.listen[2], 0.0f, 1.0f);      // FEEDBACK: +-1000 of the knob
     const float index = kMaxIndex * ki * ki, fbk = kf * kf;               // squared: the knobs' low halves stay subtle
+    const float hold = lean::fclamp(P.hold + mod.listen[4], 0.0f, kMostHold);   // IDX HOLD: +-1000 of the knob
     const bool shared = P.shared && P.n > 1;
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
@@ -265,6 +279,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 v.ratio = (uint8_t)(rt < 0 ? 0 : (rt >= kRatioCount ? kRatioCount - 1 : rt));
                 setPitch(v, P);
             }
+            v.bendNow += mod.listen[5] * kBendOctaves;                       // BEND: +-2 octaves
             const float d = mod.listen[3];                                  // DECAY: the times x 2^(3 listen)
             if (d != 0.0f) {
                 const float s = lean::fastExp2(-3.0f * d);
@@ -276,7 +291,12 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
         while (i < n) {
             if (v.ctl == 0) {   // on the control grid
                 if ((v.stage == kRelease || (v.stage == kDecay && v.oneShot)) && v.env < kIdle) { v.env = 0.0f; v.stage = kIdleStage; }
-                if (mod.bend != v.bent) { v.bent = mod.bend; setPitch(v, P); }
+                if (mod.bend != v.bent || v.bendNow != 0.0f) {
+                    v.bent = mod.bend;
+                    v.bendNow = fabsf(v.bendNow) < kBent ? 0.0f : v.bendNow * P.bendK;
+                    setPitch(v, P);
+                }
+                if (hold != v.hold) { v.idxEnv *= (1.0f - hold) / (1.0f - v.hold); v.hold = hold; }   // the index's top stays where INDEX has it
                 for (int k = 0; k < P.n; ++k) {
                     Pair& p = v.p[k];
                     p.idx = fminf(index * v.idxVel, p.iLim);
@@ -356,21 +376,23 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"TUNE", 0, 1350, 600, Display::Pitch, kLv, nullptr},                {"ATTACK", 0, 4000, 0, Display::Ms, 0, nullptr},
     {"DECAY", 5, 8000, 800, Display::Ms, kLv, nullptr},                  {"SUSTAIN", 0, 1000, 0, Display::Permille, kLowFine, nullptr},
     {"RELEASE", 5, 8000, 300, Display::Ms, 0, nullptr},                  {"CHORD", 0, kStack, kOff, Display::List, kLv, kChordNames},
+    {"IDX HOLD", 0, 1000, 0, Display::Permille, kLv, nullptr},           {"KEY IDX", 0, 1000, 0, Display::Permille, 0, nullptr},
+    {"BEND", -480, 480, 0, Display::Semis, kLv, nullptr},                {"BEND TIME", 5, 1000, 60, Display::Ms, kLv, nullptr},
 };
 constexpr PageDef kPages[] = {
-    {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX, kNoParam, kNoParam}},
-    {"BODY",   Group::Body,   {TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD, kNoParam, kNoParam}},
+    {"EXCITE", Group::Excite, {RATIO, FINE, INDEX, IDX_DECAY, FEEDBACK, VEL_IDX, IDX_HOLD, KEY_IDX}},
+    {"BODY",   Group::Body,   {TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD, BEND, BEND_TIME}},
 };
 
 }  // namespace
 
 // The presets the kernel bounds pin (tests/engines/test_fm.cpp). BELL is the demo's lane 9.
-//              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD
+//              RATIO FINE INDEX IDXDEC  FB VELIDX | TUNE ATK DECAY SUS  REL  CHORD | HOLD KEYIDX BEND TIME
 const Preset kPresets[] = {
-    {"BELL",  {2,      0,  450, 1200,    0,  400,    840,   0, 1600,   0, 300, kOff}},
-    {"BASS",  {1,      0,  500,  180,  350,  600,    360,   0,  500,   0, 120, kOff}},
-    {"PLUCK", {4,      0,  600,   90,  150,  700,    720,   0,  350,   0, 150, kOff}},
-    {"CHORD", {4,      0,  400,  300,  100,  500,    600,   2,  900,   0, 300, kMin7}},
+    {"BELL",  {2,      0,  450, 1200,    0,  400,    840,   0, 1600,   0, 300, kOff, 0, 0, 0, 60}},
+    {"BASS",  {1,      0,  500,  180,  350,  600,    360,   0,  500,   0, 120, kOff, 0, 0, 0, 60}},
+    {"PLUCK", {4,      0,  600,   90,  150,  700,    720,   0,  350,   0, 150, kOff, 0, 0, 0, 60}},
+    {"CHORD", {4,      0,  400,  300,  100,  500,    600,   2,  900,   0, 300, kMin7, 0, 0, 0, 60}},
 };
 const int kPresetCount = (int)(sizeof kPresets / sizeof kPresets[0]);
 
@@ -383,7 +405,9 @@ const EngineDesc kDesc = {
     {{"INDEX", kSmooth | kPerHit | kPerBar, {INDEX, kNoParam}, ListenLaw::Add, 1000},
      {"RATIO", kPerHit | kPerBar, {RATIO, kNoParam}, ListenLaw::Steps, 4},
      {"FEEDBACK", kSmooth | kPerHit | kPerBar, {FEEDBACK, kNoParam}, ListenLaw::Add, 1000},
-     {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3}},
+     {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3},
+     {"IDX HOLD", kSmooth | kPerHit | kPerBar, {IDX_HOLD, kNoParam}, ListenLaw::Add, 1000},
+     {"BEND", kPerHit | kPerBar, {BEND, kNoParam}, ListenLaw::Add, (int16_t)(kBendOctaves * 120.0f)}},
     init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), nullptr, nullptr,
     {CHORD, (1u << kChordTypes) - (1u << kSus4), chordForStep},   // (with OCT or FIFTH a voice is still one note)
 };
