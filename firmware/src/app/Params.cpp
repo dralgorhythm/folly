@@ -43,7 +43,7 @@ static const char* const kLoopCurves[] = {"LINEAR", "EQ POWER", "LOG", "MATCH"};
 #define P(n, v, lo, hi, u) {n, lo, hi, v, nullptr, Unit::u}
 #define L(n, v, lo, hi, l) {n, lo, hi, v, l, Unit::Plain}
 #define NONE {"-", 0, 0, 0, nullptr, Unit::Plain}
-// a knob that is gone from the panel but whose slot is in the files: it keeps the range (older files are valid), cannot be turned, and OldSynth.cpp reads it
+// a knob that is gone from the panel but whose slot is in the files: it keeps the range (older files are valid) and cannot be turned
 #define RETIRED {"-", 0, 127, 0, nullptr, Unit::Plain}
 
 static constexpr PageDef kPages[PG_COUNT] = {

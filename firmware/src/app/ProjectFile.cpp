@@ -8,7 +8,6 @@
 
 #include "app/CostBridge.h"
 #include "app/FxParams.h"
-#include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
 #include "app/Spelling.h"
@@ -29,9 +28,6 @@ namespace app {
 // The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
 // decision 5): its reader went with the type flip (X04).
 // Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
-static int gOldSounds = 0, gOldLocksLost = 0;
-int oldSoundsConverted() { return gOldSounds; }
-int oldLocksLost() { return gOldLocksLost; }
 
 // STACK in the file: 2 was the only ninth until 2026-12-22, and it kept every flat ninth, so it still says that one, and 3 the ninth that eases them.
 static uint8_t fileStack(uint8_t stack) {
@@ -92,60 +88,7 @@ static void keepKeyLevel(Project& pj, int lane) {
     snd.trim = (int16_t)clampi(snd.trim + (string ? engines::string::keyTrim(note) : engines::metal::keyTrim(snd.params, note)), lim::kTrim.lo, lim::kTrim.hi);
 }
 
-// PRISM's knobs, the most heard first, after MODEL and the level: the order that kept 250 random crowded steps closest to their whole conversion
-// (on 250 others: 2.7 dB off on average over the spectrum, about 4 when taken by knob number).
-constexpr uint8_t kHeardFirst[] = {
-    engines::prism::NOISE, engines::prism::F2_TYPE, engines::prism::TUNE, engines::prism::TIMBRE, engines::prism::KEYTRK, engines::prism::FDECAY,
-    engines::prism::RESO, engines::prism::SHAPE, engines::prism::F2_CUT, engines::prism::CUTOFF, engines::prism::O2_TUNE, engines::prism::O2_SHAPE,
-    engines::prism::FTYPE, engines::prism::SUB, engines::prism::O2_LEVEL, engines::prism::BANK, engines::prism::STACK, engines::prism::OSC_LEVEL,
-};
-
-// CATHODE is gone (N-C5 #368): lane `lane`'s sound becomes the PRISM sound nearest to it, and so does every step that locks its knobs.
-static void convertOldSynth(Project& pj, int lane) {
-    namespace col = engines::colour;
-    namespace pr = engines::prism;
-    Sound& so = pj.sounds[lane];
-    int16_t old[old_synth::kValues], step[old_synth::kValues], v[pr::kParams];
-    memcpy(old, so.params, sizeof old);
-    int trim = 0;
-    memset(so.params, 0, sizeof so.params);
-    old_synth::toPrism(old, so.params, &trim);
-    so.engine = core::unit::Prism;
-    if (presetEngine(so.preset) != core::unit::Prism) so.preset = -1;   // (a card preset that was translated keeps its number)
-    so.trim = (int16_t)clampi(so.trim + trim, lim::kTrim.lo, lim::kTrim.hi);
-    so.colour[col::PAN] = (int16_t)clampi(so.colour[col::PAN] + old_synth::pan(old), -1000, 1000);
-    memset(so.movers, 0, sizeof so.movers);   // it had no points to move: a world moved nothing on it
-    for (Ground& g : pj.grounds)
-        for (int s = 0; s < cap::kMaxSteps; ++s) {
-            const int pos = stepPos(lane, s);
-            int first = 0;
-            StepLock was[cap::kLocksPerStep];
-            const int n = findLocks(g, pos, &first);
-            memcpy(was, &g.locks[first], (size_t)n * sizeof was[0]);
-            memcpy(step, old, sizeof old);
-            bool any = false;
-            for (int i = 0; i < n; ++i)
-                if (was[i].key < old_synth::kValues) {
-                    step[was[i].key] = was[i].value;
-                    removeLock(g, pos, was[i].key);
-                    any = true;
-                }
-            if (!any) continue;
-            int stepTrim = 0;
-            old_synth::toPrism(step, v, &stepTrim);
-            // One old knob can need more locks than a step holds (a louder OSC 2 trades places with OSC 1): then the least heard are left out, and counted.
-            // (True: it is in, or none is needed.)
-            const auto lock = [&](int i) { return v[i] == so.params[i] || pr::needs(v, i) || setLock(g, pos, (uint8_t)i, v[i]); };
-            lock(pr::MODEL);
-            raiseStep(pj, g, lane, pos, stepTrim - trim);
-            if (old_synth::pan(step) != old_synth::pan(old) && !setLock(g, pos, kLockColour + col::PAN, (int16_t)old_synth::pan(step))) ++gOldLocksLost;
-            for (const uint8_t i : kHeardFirst) lock(i);
-            for (int i = 0; i < pr::kParams; ++i) if (!lock(i)) ++gOldLocksLost;   // (every knob: one that found no room above finds none here)
-        }
-}
-
 static void sanitizeTodaysPages(Project& pj) {
-    gOldSounds = gOldLocksLost = 0;
     auto clampPage = [](int16_t* v, int page) {
         for (int i = 0; i < kParamsPerPage; ++i) {
             const ParamDef& d = pageDef(page).p[i];
@@ -156,10 +99,7 @@ static void sanitizeTodaysPages(Project& pj) {
     };
     for (int i = 0; i < kSounds; ++i) {
         Sound& so = pj.sounds[i];
-        if (so.engine == core::unit::Cathode) {
-            convertOldSynth(pj, i);
-            ++gOldSounds;
-        } else if (so.engine == core::unit::Sampler) {
+        if (so.engine == core::unit::Sampler) {
             for (int g = 0; g < kLanePages; ++g) clampPage(so.params + g * kParamsPerPage, kLanePageIds[g]);
             clampPage(so.params + PG_GLOB * kParamsPerPage, PG_GLOB);
         }
