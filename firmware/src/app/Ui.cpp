@@ -1872,7 +1872,7 @@ void Ui::lookUnsaved(uint32_t now) {
 }
 
 void Ui::keepWork(uint32_t now) {
-    const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state != REC_IDLE;
+    const bool open = temp_.byHand() || tempPending(tp_.temp) || kitPending(tp_.kit) || recSess_.status().state == REC_TAKING;   // (a recorder that waits for a sound, or has a take that waits for the hand, may do so all evening: #1993)
     if (tp_.playing || open) {
         if (!open) keepPlaying(now);
         keepDue_ = true;

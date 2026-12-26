@@ -827,7 +827,7 @@ struct Player {
 
     // STOP, hands off: what the next start finds on the card is the song, without what a card, TEMP or a slot's kit has on it (Ui::keepWork, #1870 to #1872)
     void rest() {
-        if (ui->exporting()) return;
+        if (ui->exporting() || ui->recording().state == REC_TAKING) return;   // (nothing is kept while a take of sound runs: Ui::keepWork)
         const bool out = sv.pulled, full = sv.saveFails;
         sv.saveFails = false;
         if (tp->playing) tap(Key::Stop);

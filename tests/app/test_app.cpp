@@ -4437,6 +4437,25 @@ static void testLoops() {
 }
 
 // The REC screen.
+// The song is kept on the card beside a recorder that waits for a sound or has a take the player has not decided on; not while a take runs (#1993)
+static void testKeptBesideATake() {
+    for (const uint8_t state : {REC_IDLE, REC_ARMED, REC_TAKING, REC_DONE}) {
+        Rig r;
+        r.sv.recOn = true;
+        const auto rest = [&] { for (int t = 0; t < 150; ++t) { r.sv.now += 20; r.ui->tick(); } };
+        rest();
+        const int kept = r.sv.keeps;
+        r.turn(1, 1);
+        r.shiftKey(Key::Rec);
+        r.sv.recNow.state = state;
+        rest();
+        ok((r.sv.keeps > kept) == (state != REC_TAKING), "recorder " + std::to_string(state) + ": the work is kept unless a take runs, " + std::to_string(r.sv.keeps - kept) + " times");
+        r.sv.recNow.state = REC_DONE;
+        rest();
+        ok(r.sv.keeps > kept, "and once the take is over it is, from " + std::to_string(state));
+    }
+}
+
 static void testRecord() {
     {   // a web page has no recorder
         Rig r;
@@ -8720,6 +8739,7 @@ int main() {
     testSlices();
     testLoops();
     testRecord();
+    testKeptBesideATake();
     testSampleBrowser();
     testRecordFixes();
     testNames();
