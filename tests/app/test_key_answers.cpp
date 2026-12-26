@@ -262,6 +262,7 @@ void steady() {
     {   // a step tapped off: its knobs go dark once
         Rig r;
         r.stepNext();
+        setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_STEPS);
         setStepOn(r.st(0, 2), true);
         setStepOn(r.st(0, 3), false);
         const auto dim = [&] { r.ui->frame(f); return f.cells[0].idle; };

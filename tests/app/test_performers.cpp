@@ -904,6 +904,7 @@ void randomSets() {
                     const auto was = copyOf(*r.pj);
                     const int edits = r.tp.temp.n;
                     r.ui->turn(rnd(8), rnd(2) ? 5 : -5);
+                    r.sv.now += 200; r.ui->tick();   // (LANE IN lands when the hand rests)
                     if (r.tp.temp.n != edits || differs(*was, *r.pj).empty()) continue;
                     TempLog log = r.tp.temp;
                     log.held = 1;

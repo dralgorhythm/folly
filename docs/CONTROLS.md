@@ -8,8 +8,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | Page | Face | Lane | Top row | Bottom row |
 |---|---|---|---|---|
 | HOME | HOME | any | TEMPO · SWING · ENERGY · MAIN | ROOT · LEVEL · LENGTH · FILTER |
-| WORLD | WORLD A | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
-| WORLD | WORLD B | any | WORLD · *PRESET* · *SEED* · *HEARS* | *CYCLE* · *MISCHIEF* · *GRID* · *CHANNEL* |
+| WORLD | WORLD | any | LANE 1 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | SOURCE | SOURCE | any | SOURCE · HITS · ROTATE · FILL | RATE · LENGTH · LILT · LEAN |
 | SOURCE | NOTES | any | PITCH · *BASE* · *RANGE* · *STRAY* | ROOT · FILL · LENGTH · *REACH* |
 | STEP | STEPS | any | NUDGE · RATCHET · ENERGY · PLAYS | NOTE · VELOCITY · GATE · PROB |
@@ -58,6 +57,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
 | HOME | HOME | SAMPLER | TEMPO · SWING · ENERGY · MAIN | KICK · LEVEL · LENGTH · FILTER |
+| WORLD | WORLD | SAMPLER | LANE 8 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | SOURCE | NOTES | SAMPLER | PITCH · *BASE* · *RANGE* · *STRAY* | KICK · FILL · LENGTH · *REACH* |
 | STEP | STEPS | SAMPLER | NUDGE · RATCHET · ENERGY · PLAYS | PITCH · VELOCITY · GATE · PROB |
 | STEP | NOTES | SAMPLER | KICK · STEP SAMPLE · — · — | PITCH · VELOCITY · — · PROB |
@@ -69,6 +69,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | COLOUR | COLOUR | SAMPLER | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
 | COLOUR | GRIT | SAMPLER | BITS · RATE · COMPAND · CLIP | DRIFT · WOW · LOOP ERR · MIX |
 | SOUNDS | SOUNDS | SAMPLER | ROLE · CATEGORY · LANE · TYPE | SCROLL · SCROLL x3 ·  · LANE ROLE |
+| WORLD | WORLD | DRUM | LANE 3 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | EXCITE | EXCITE | DRUM | SRC A · TUNE A · BEND A · TIME A | SRC B · TUNE B · BEND B · TIME B |
 | EXCITE | MORE | DRUM | MOD A · RES A · PHASE A · SPACE A | MOD B · RES B · PHASE B · SPACE B |
 | BODY | BODY | DRUM | SHAPE A · ATTACK A · DECAY A · LEVEL A | SHAPE B · ATTACK B · DECAY B · LEVEL B |

@@ -115,9 +115,9 @@ bool SoundMode::describeDesc(int arg, Cell& c) const {
         int16_t eff[cap::kSoundParams];
         shownParams(p_.pattern(), p_.lockPos(), p_.sound(), eff, d->nParams);
         c.idle = d->needs && d->needs(eff, k.key);   // a knob that waits for another is dim
-        if (d->nameNow) {   // a macro reads as what it does
+        if (const char* name = d->nameNow ? d->nameNow(eff, k.key) : nullptr) {   // a macro reads as what it does
             c.label.clear();
-            c.label.add(d->nameNow(eff, k.key));
+            c.label.add(name);
         }
     }
     formatDisplay(c.value, *k.def, v);

@@ -122,14 +122,14 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
             c.label.add("LENGTH");
             c.value.num(ln.len);
             c.bar = ln.len / (float)kLenMax;
-            c.dis = heardFrom(ln) == SRC_FOLLOW || (heardFrom(ln) == SRC_WORLD && ln.combine == COMB_WORLD);   // (it plays none of its own steps, so nothing loops)
+            c.dis = ln.source == SRC_FOLLOW;   // (it plays none of its own steps, so nothing loops)
             if (c.dis) c.why = Toast::OwnStepsOnly;
             break;
         case B::Hits:
             c.label.add("HITS");
             c.value.num(laneHits(pattern(), ps.sel));
             c.bar = ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0;
-            c.dis = heardFrom(ln) != SRC_STEPS && heardFrom(ln) != SRC_EUCLID;   // (a turn would take the lane off its world, phrase or leader)
+            c.dis = !ownsSteps(ln);   // (a turn would take the lane off its phrase or leader)
             if (c.dis) c.why = Toast::SourceMakesHits;
             break;
         default: break;
@@ -140,7 +140,7 @@ void Ui::describe(const Bind& bd, int i, Cell& c) const {
 // what every cell gets, whoever filled it
 void Ui::finishCell(int i, Cell& c) const {
     const bool steps = ps.mode == Mode::Step && stepMode_.sub() == 0;   // STEPS: every knob is the picked step's
-    if (steps && !playsOwnSteps(lane())) { c.dis = true; c.why = Toast::OwnStepsOnly; }
+    if (steps && !ownsSteps(lane())) { c.dis = true; c.why = Toast::OwnStepsOnly; }
     // an empty step's knobs are dim: the first turn puts the last note on it. While its key is down for what may be a tap they show what the tap leaves,
     // or all eight would light up and go dark again on every step switched off
     const bool tap = steps && !ps.lockOn && ps.held.on && !ps.held.edited && !ps.held.lng;
@@ -161,7 +161,7 @@ void Ui::cells(Cell out[8]) const {   // (as the model is now: the caller settle
 
 bool Ui::worldView(worlds::SlotView& out, int& slot, uint8_t& channel) const {
     const LaneHead& l = lane();
-    slot = ps.mode == Mode::World ? worldMode_.slot() : l.world & 1;   // (SOURCE draws the lane's own)
+    slot = ps.mode == Mode::World ? worldMode_.slot() : l.world;   // (another page's: the lane's own)
     channel = heardFrom(l) == SRC_WORLD && l.world == slot ? l.channel : worlds::kNoChannel;
     bool ok;
     {
@@ -182,10 +182,7 @@ int Ui::worldLane(int slot, int channel) const {
     return -1;
 }
 
-bool Ui::worldChoosing(int& gives) const {
-    gives = worldMode_.gives();
-    return worldMode_.choosing();
-}
+bool Ui::worldChoosing() const { return worldMode_.listing() || worldMode_.choosing(); }
 
 // What the player's hands have set going, over what the project says: what waits for the bar, where TEMP's knobs go home to, and the Energy FILL plays at.
 WaitingView Ui::waiting() const {
@@ -560,7 +557,9 @@ void Ui::apply(const Bind& bd, int d) {
             break;
         case B::Hits: {
             const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
+            const bool written = ln.source == SRC_STEPS;
             spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
+            if (const int n = written ? hitsSometimes(pattern(), ps.sel) : 0) say(Toast::HitsSometimes, n);
         }
             break;
         default: break;
@@ -640,7 +639,6 @@ void Ui::turn(int enc, int detents) {
     Str<40> lab;
     lab.add(c.label.c_str());
     undo_.name(lab.c_str());
-    if (ps.mode == Mode::Movers && undo_.redos()) oldLfo(true);   // (it waited for this)
     const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.51f);   // (a half goes up: thirty values come back from their gap a hair under thirty)
     byStops_ = stepped(enc);   // (a knob that takes only a turn's sign goes as far as the others)
     // hold + turn: edits the held step, never toggles it; an open lock moves to it first, so the turn goes into the held step's lock
@@ -724,7 +722,6 @@ void Ui::setMode(Mode m, int page) {
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
     lanesHeld_ = 0;
-    oldLfo();
     dirty();
 }
 
@@ -747,7 +744,6 @@ void Ui::selectLane(int i) {
     if (ps.sel != i && ps.mode != Mode::Step) ps.cursor = ps.stepPage = 0;   // (STEP opens another lane at its first step; from lane to lane on STEP the place stays)
     ps.sel = i;
     fixPage();
-    oldLfo();
     dirty();
 }
 
@@ -784,7 +780,6 @@ Place Ui::place() const {   // its row's in FOLLY_MODES; a sound page's is its p
 int Ui::face() const {
     const Place p = place();
     if (p == Place::Step) return stepMode_.sub();
-    if (p == Place::World) return worldMode_.slot();   // its faces are the two slots, A and B
     if (p == Place::Fx) return slotPages_.place();     // the lane's three places
     if (p == Place::Mix) return mixerMode_.face();     // the lane's stage, its SCOPE and its EQ, or everything's pages behind one key
     if (p == Place::Info) return harmonyMode_.face();  // HARMONY, SETUP, FINDS
@@ -802,6 +797,7 @@ int Ui::face() const {
 int Ui::faces() const {
     const Place p = place();
     if (p == Place::Mix) return mixPages().run().n;
+    if (p == Place::World) return 1;   // (the arrows show the other World: the scene says which, not the place)
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
@@ -1730,11 +1726,12 @@ void Ui::clearKey() {
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || heardFrom(ln) == SRC_STEPS;   // (written steps are all the lane has)
+    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.source <= SRC_EUCLID && !ln.over);   // (what is heard is the lane's own: it goes at once)
     Str<40> label;
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
         lanePlays(ln, SRC_STEPS);
+        ln.over = 0;
         tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
         for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
     } else {
@@ -2384,6 +2381,7 @@ void Ui::pressLayer(int i) {
         const int idx = ps.stepPage * 8 + i;
         if (idx >= ln.len) return;
         ps.cursor = idx;
+        if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);
         flipStep(pj_, pattern(), ps.sel, idx);
         stepWritten(step(ps.sel, idx));
         dirty();
@@ -2400,17 +2398,18 @@ bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sam
 }
 
 // What makes a lane's hits, where its own steps don't.
-static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD"; }
+static const char* hitsFrom(uint8_t src) { return src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A RHYTHM"; }
 
 void Ui::stepWritten(const StepCore& st) {
     finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
-    if (!stepOn(st) || playsOwnSteps(lane())) return;
-    say(Toast::NotOnSteps, hitsFrom(heardFrom(lane())), ps.sel + 1);
+    if (!stepOn(st) || (ownsSteps(lane()) && playsOwnSteps(lane()))) return;
+    if (ownsSteps(lane())) say(Toast::StepsUnder, ps.sel + 1);
+    else say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
 }
 
 // A note key on STEP writes a note to hear. Where a world, a phrase, a leader or a rhythm makes the lane's hits, its steps would stay silent (or flip
 // the rhythm): the lane plays its steps from then on, and UNDO of the note puts it back.
-static bool writesOwn(const LaneHead& h) { return heardFrom(h) == SRC_STEPS || (heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH); }
+static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS; }
 void Ui::ownSteps(Ground& g, int l) {
     {
         const AudioHold hold(engine_);
@@ -2423,7 +2422,7 @@ void Ui::ownSteps(Ground& g, int l) {
 bool Ui::recWritesHere() const {
     if (keysHere()) return !keys_.latch;   // (a key that lights a note writes nothing)
     if (onChords()) return true;
-    if (stepMode_.house()) return stepMode_.sub() && playsOwnSteps(lane());
+    if (stepMode_.house()) return stepMode_.sub() && ownsSteps(lane());
     return PanelState::modePlaysLanes(ps.mode) && !(ps.mode == Mode::Mixer && tp_.playing) && !(ps.lockOn && PanelState::modeLocksOnPages(ps.mode));
 }
 
@@ -2768,7 +2767,7 @@ void Ui::writeRecorded() {
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
     }
-    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(heardFrom(pattern().lanes[other])), other + 1);
+    if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].source), other + 1);
     if (any) dirty();
 }
 
@@ -2801,6 +2800,7 @@ void Ui::layerDown(int i) {
     deleteAsked_ = -1;
     letAskGo();
     if (stepRecording()) undo_.begin(clock_.nowMs(), Undo::kRunTake, Undo::kNoEnd);
+    else if (!plays && worldHeld()) undo_.begin(clock_.nowMs(), Undo::kRunHold | holds_.worldHolds << 8, Undo::kNoEnd);
     else if (!plays) press();
     toasts_.pressed();
     if (ps.mode == Mode::Save) return;
@@ -2811,6 +2811,7 @@ void Ui::layerDown(int i) {
         muteLane(i, muteNow_ || ps.shift);
         return;
     }
+    if (worldHeld() && i < kLanes) { worldTap(i); return; }
     if (holds_.verb != Key::Count && i < kLanes) { verbPress(i); return; }   // C, P, the small ring or the dot held: that lane
     if (peek_ == Key::Shift) endPeek();
     if (plays) { keysPress(i); return; }
@@ -2910,6 +2911,7 @@ void Ui::tapStep(int idx) {
     Str<40> lab;
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
+    if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
     flipStep(pj_, pattern(), ps.sel, idx);
     stepWritten(step(ps.sel, idx));
     dirty();

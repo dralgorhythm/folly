@@ -19,7 +19,6 @@ constexpr View kViews[] = {
     {"SCOPE", 6, app::Key::Mixer, 1, 0, false, 0, 50, 40},
     {"WORLD CHOOSER", 2, app::Key::Osc1, 0, 0, true, 0, 400, 6},
 };
-constexpr int8_t kOnWorldLane = 8;
 constexpr uint8_t kChorus = 1;   // the shared effects, `rows`: send slot A is made the chorus first
 constexpr View kEngines[] = {
     {"DRUM EXCITE", 0, app::Key::Flt1, 0, 0, false, 2, 50, 40},
@@ -51,7 +50,6 @@ constexpr View kEngines[] = {
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
-    {"SOURCE OF A WORLD", kOnWorldLane, app::Key::Osc2, 0, 0, false, 2, 100, 8},
     {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},   // (a sound it stops on plays in the song: the turns are quicker than that)
 };
 struct List { const View* view; int n; };
@@ -87,10 +85,6 @@ void makeEnginesScene(app::Project& pj) {
     for (core::UnitId e : kOnLane) app::makeSound(pj.sounds[l++], e, engines::paramsOf);
     pj.sounds[l] = sampler;
     pj.sounds[l].mute = 0;
-    app::LaneHead& h = pj.grounds[0].lanes[kOnWorldLane];
-    h.over = 1;
-    h.world = 0;
-    h.channel = 0;
     app::refreshIdle(pj);
 }
 

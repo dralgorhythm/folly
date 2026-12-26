@@ -1230,9 +1230,9 @@ void samplerPrepare(bool grit, int semis = 2) {
     audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, semis, 100, stressLib, 44100.0, samplerHit);   // two semitones up: pitched, read once a sample
     samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
     samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
-    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways, an LFO on the cutoff
+    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways
         samplerHit.bits = 8; samplerHit.srHz = 11025; samplerHit.compand = 0.5f; samplerHit.clip = 0.4f;
-        samplerHit.drift = 0.3f; samplerHit.wow = 0.3f; samplerHit.lfoHz = 3; samplerHit.lfoDepth = 0.5f;
+        samplerHit.drift = 0.3f; samplerHit.wow = 0.3f;
     }
     samplerBlock = 0;
 }

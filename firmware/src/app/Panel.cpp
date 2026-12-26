@@ -154,6 +154,7 @@ void Panel::emptyLane(int ln) {
     Ground& g = pattern();
     LaneHead& h = g.lanes[ln];
     lanePlays(h, SRC_STEPS);
+    h.over = 0;
     tp_.reseat = (uint16_t)(tp_.reseat | 1u << ln);
     h.euK = 0;
     for (int i = 0; i < kMaxSteps; ++i) {

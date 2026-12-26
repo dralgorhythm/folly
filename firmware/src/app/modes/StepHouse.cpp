@@ -94,7 +94,7 @@ bool StepMode::caught() {
 // A knob while the page follows: the note just heard is the hand's. False: there is none
 bool StepMode::reach(const Bind& b) {
     const bool lanes = b.id == B::Root || (b.id == StepSlide && slidePos() < 0) || (b.id == B::Table && (b.bd == BD::ArpMode || b.bd == BD::ArpRate || b.bd == BD::ArpOct || b.bd == BD::ArpGate));   // (the lane's own: no step is touched)
-    if (!onMusic() || lanes || anyDown() || !playsOwnSteps(p_.lane())) return true;
+    if (!onMusic() || lanes || anyDown() || !ownsSteps(p_.lane())) return true;
     if (heard() < 0) { p_.say(Toast::LanePlayedNothing, p_.ps.sel + 1); return false; }
     return caught();
 }
@@ -113,9 +113,9 @@ void StepMode::stops() {
 
 // The lane's own steps, or the player hears what else plays it and how it becomes steps
 bool StepMode::mine() {
-    if (playsOwnSteps(p_.lane())) return true;
-    const uint8_t src = heardFrom(p_.lane());
-    p_.say(Toast::DotKeeps, src == SRC_PHRASE ? "A PHRASE" : src == SRC_FOLLOW ? "A LANE" : "A WORLD");
+    if (ownsSteps(p_.lane())) return true;
+    const uint8_t src = p_.lane().source;
+    p_.say(Toast::DotKeeps, src == SRC_PHRASE ? "A PHRASE" : "A LANE");
     return false;
 }
 
@@ -324,7 +324,7 @@ void StepMode::keep() {
     const int pat = p_.transport().pat;
     if (lane_ != ps.sel || pat_ != pat) { before_ = -1; if (lane_ != ps.sel) openedAt_ = p_.clock().nowMs(); lane_ = ps.sel; pat_ = pat; }
     for (const Down& d : down_)
-        if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !playsOwnSteps(p_.lane()))) { letGo(); return; }
+        if (d.on && (!house() || d.lane != ps.sel || d.pat != pat || d.idx >= p_.lane().len || !ownsSteps(p_.lane()))) { letGo(); return; }
 }
 
 // The small ring held and a knob turned: what a new step has there, or a new lane

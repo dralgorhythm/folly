@@ -159,7 +159,7 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind
+    s.mode = ps.mode; s.page = ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -190,6 +190,12 @@ void Ui::goTo(const Spot& s) {
 bool Ui::borrowKeyDown(Key k) {
     const ViewRow* v = viewOfKey(k);
     if (!v || (v->place == Place::Source && ps.shift) || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Source && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
+    if (v->place == Place::World) {
+        holds_.worldTaps = 0;
+        ++holds_.worldHolds;
+        holds_.worldOwn = ps.mode == Mode::World;
+        if (holds_.worldOwn) { holds_.borrow = k; holds_.borrowUsed = false; holds_.borrowAt = clock_.nowMs(); return true; }
+    }
     const Spot under = spot(), back = holds_.back;
     const int was = spotShown();
     pressKey(k);
@@ -205,6 +211,12 @@ bool Ui::borrowKeyDown(Key k) {
 void Ui::borrowKeyUp(Key k) {
     if (k != holds_.borrow) return;
     holds_.borrow = Key::Count;
+    tp_.seatsHeld = 0;
+    if (holds_.worldOwn && k == Key::Osc1) {
+        holds_.worldOwn = false;
+        if (!holds_.borrowUsed) pressKey(k);
+        return;
+    }
     const ViewRow* v = viewOfKey(k);
     if (!holds_.borrowUsed || !v || spotShown() != holds_.lent) return;   // (another page was opened from it)
     const uint32_t now = clock_.nowMs();
@@ -212,6 +224,37 @@ void Ui::borrowKeyUp(Key k) {
     holds_.spentAt = now;
     goTo(holds_.from);
     holds_.back = holds_.fromBack;
+}
+// The sine key held and a lane key: a lane in no World goes into the one on show, a lane in any World comes out, and a second tap leaves it as it was.
+// They all go on the first bar line after the key is let go; with nine dots held too, now.
+void Ui::worldTap(int i) {
+    holds_.borrowUsed = true;
+    const uint16_t bit = (uint16_t)(1u << i);
+    LaneHead& h = pattern().lanes[i];
+    const int s = worldMode_.slot();
+    const worlds::WorldDesc* const d = worlds::find(pattern().worlds[s].type);
+    dirty();
+    if (holds_.worldTaps & bit) {
+        const AudioHold hold(engine_);
+        h = holds_.worldHad[i];
+        holds_.worldTaps &= (uint16_t)~bit;
+        say(Toast::LaneStays, i + 1);
+        return;
+    }
+    const LaneHead had = h;
+    const bool in = worldOfLane(h) < 0;
+    if (in && !d) { say(Toast::NoWorldInSlot); return; }
+    if (!worldMode_.give(i, in ? s : -1)) return;
+    holds_.worldHad[i] = had;
+    holds_.worldTaps |= bit;
+    undo_.name("LANES IN AND OUT");
+    {
+        const AudioHold hold(engine_);
+        if (ps.shift) tp_.reseat = (uint16_t)(tp_.reseat | bit);
+        else tp_.seatsHeld = 1;
+    }
+    if (in) { Str<24> name; name.upper(d->name); say(Toast::LaneInName, name.c_str(), i + 1); }
+    else say(h.source <= SRC_EUCLID && !laneHits(pattern(), i) ? Toast::LaneNoSteps : Toast::LaneOut, i + 1);
 }
 // The hand still turns as the page goes: what is left of that turn was not meant for the page that comes back.
 bool Ui::turnSpent(int enc) {

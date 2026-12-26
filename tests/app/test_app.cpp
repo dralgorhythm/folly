@@ -1000,7 +1000,7 @@ static void testBasics() {
     const int k0 = r.ln().k, n0 = r.ln().n;
     r.key(Key::Osc2); r.turn(1, 2); ok(r.ln().k == k0 + 2, "SOURCE's HITS raises k"); r.home();
     { const int f0 = r.pj->sounds[0].colour[engines::colour::FILTER]; r.turn(7, -2); ok(r.pj->sounds[0].colour[engines::colour::FILTER] == f0 - 40 && r.label(7) == "FILTER", "HOME's FILTER is COLOUR's: " + r.val(7)); r.turn(7, 2); }
-    r.pj->grounds[r.tp.pat].lanes[0].over = 1; r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate == gate0 && has(r.toast(), "LANE'S STEPS"), "STEP on a lane its world plays alone turns nothing, and says why: " + r.toast()); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
+    { LaneHead& l = r.pj->grounds[r.tp.pat].lanes[0]; l.source = SRC_STEPS; l.over = 1; l.combine = COMB_WORLD; } setStepOn(stepAt(r.pj->grounds[r.tp.pat], 0, 0), true); r.step(); const uint8_t gate0 = r.lane(0).st[0].gate; r.turn(6, 4); ok(r.lane(0).st[0].gate != gate0 && r.pj->grounds[r.tp.pat].lanes[0].over, "STEP on a lane its World plays alone turns the steps underneath"); setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_EUCLID); r.home();
     r.turn(6, -3); ok(r.ln().n == n0 - 3 && r.ln().k <= r.ln().n, "B3 lowers n, k stays <= n");
     const int bpm0 = r.pj->bpm; r.turn(0, 5); ok(r.pj->bpm == bpm0 + 5, "T1 tempo");
     ok(r.val(6) == std::to_string(r.ln().n), "screen shows n");
@@ -1735,7 +1735,7 @@ static void testShortWays() {
         r.key(Key::Play);
         ok(r.tp.playing && r.pj->bpm == 77, "an empty slot holds nothing to load");
     }
-    for (uint8_t source : {SRC_WORLD, SRC_PHRASE, SRC_FOLLOW, SRC_EUCLID}) {   // stopped, the first note written
+    for (uint8_t source : {SRC_PHRASE, SRC_FOLLOW, SRC_EUCLID}) {   // stopped, the first note written
         Rig r;
         r.tap(7);
         LaneHead& h = r.pj->grounds[0].lanes[r.ui->sel()];
@@ -1902,8 +1902,8 @@ static void testUndoFillNav() {
     Rig r;
     auto L0 = r.lane(0);
     L0.st[1].ov = 1; const uint8_t eu0 = L0.eu;
-    r.key(Key::Clear); r.sv.now += 100; r.key(Key::Clear);
-    ok(!L0.eu && !L0.st[1].ov && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR twice empties the lane and says how to undo");
+    r.key(Key::Clear);
+    ok(!L0.eu && !L0.st[1].ov && has(r.toast(), "LANE 1 EMPTIED"), "CLEAR empties the lane and says how to undo");
     r.key(Key::SongK); ok(L0.eu == eu0 && L0.st[1].ov && has(r.toast(), "UNDONE"), "UNDO restores the emptied lane");
     r.key(Key::SongK); ok(has(r.toast(), "NOTHING TO UNDO"), "one level only");
     L0.st[1].ov = 0; r.sv.now += 1000;
@@ -2162,44 +2162,6 @@ static void testAim() {
             told += has(held, " TO ");
         }
     ok(told >= 4, "and some of them reach something: " + std::to_string(told));
-}
-
-// A lane that kept PRISM's own LFO (app/OldLfo.h), which no knob reaches: MOD says what keeps it, and once that is gone MOD makes it a mover.
-static void testOldLfo() {
-    namespace pr = engines::prism;
-    Rig r;
-    const int lane = r.ui->sel(), pos = stepPos(lane, 3);
-    makeSound(r.pj->sounds[lane], core::unit::Prism, engines::paramsOf);
-    Sound& s = r.pj->sounds[lane];
-    for (Mover& m : s.movers) m = Mover{};
-    s.params[pr::LFO_DEPTH] = 300;
-    setLock(r.pj->grounds[r.tp.pat], pos, pr::LFO_RATE, 900);
-    r.key(Key::Amp);
-    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 300 && s.movers[0].source == MSRC_OFF, "a locked step keeps the old LFO");
-    ok(has(r.toast(), "OLD LFO HERE"), "and MOD says so: " + r.toast());
-    clearLocks(r.pj->grounds[r.tp.pat], pos);
-    r.ui->layerDown(lane ? 0 : 1); r.ui->layerUp(lane ? 0 : 1);
-    r.ui->layerDown(lane); r.ui->layerUp(lane);
-    ok(r.ui->mode() == Mode::Movers && s.params[pr::LFO_DEPTH] == 0 && s.movers[0].target == MTGT_PITCH && s.movers[0].depth == 224, "the locks gone, it is a mover as MOD comes to the lane");
-    s.params[pr::LFO_DEPTH] = 300;
-    for (Mover& m : s.movers) m = moverOn(moverWave(audio::Wave::Sine), MTGT_LEVEL, 100);
-    r.page(kFaceColour);
-    r.key(Key::Amp);
-    ok(has(r.toast(), "ALL FOUR ARE BUSY") && s.params[pr::LFO_DEPTH] == 300, "four at work: " + r.toast());
-    s.movers[2] = Mover{};
-    r.page(kFaceColour);
-    r.key(Key::Amp);
-    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "one set to OFF, it takes that place");
-    r.undoes();
-    ok(s.params[pr::LFO_DEPTH] == 300 && has(r.toast(), "OLD LFO"), "UNDO takes it back and names it: " + r.toast());
-    const int redos = r.ui->undoing().redos();
-    r.page(kFaceColour);
-    r.key(Key::Amp);
-    ok(redos > 0 && r.ui->undoing().redos() == redos && s.params[pr::LFO_DEPTH] == 300, "with something to redo, a look at MOD costs nothing");   // (#1317)
-    r.ui->turn(0, 1);
-    ok(s.params[pr::LFO_DEPTH] == 0 && s.movers[2].target == MTGT_PITCH, "the first turn there makes it a mover");
-    r.undoes();
-    ok(s.params[pr::LFO_DEPTH] == 300, "and is one step with it");
 }
 
 // HARMONY, the jetty (#1923): INFO's face one. You stand at a chord: the arrows walk, + and - tie up and untie, the knobs are that chord's own, and the knob
@@ -5191,7 +5153,7 @@ static void testTypes() {
         Rig r; open(r);
         Project was = *r.pj;
         r.key(Key::Osc1); pass(r, 100);
-        ok(r.label(0) == "WORLD", "WORLD's first knob: " + r.label(0));
+        ok(has(r.label(0), " IN"), "WORLD's first knob: " + r.label(0));
         r.turn(0, 1); pass(r, 400);
         ok(!same(was, *r.pj), "a World is in");
         was = *r.pj;
@@ -5865,11 +5827,6 @@ static void testGlobalAndMod() {
     r.ui->keyDown(Key::Amp); r.ui->turn(0, 12); r.ui->keyUp(Key::Amp);
     ok(s.movers[0].source == moverWave(audio::Wave::Sine) && s.movers[0].target == 0 && s.movers[0].depth == 120 && s.params[engines::kSamplerCutoff] == cut, "MOD held, a mover takes the sample's CUTOFF");
     ok(has(r.toast(), "SINE TO CUTOFF +12%"), "and it says so: " + r.toast());
-    s.movers[0] = Mover{};
-    s.params[31] = 127;   // PRESSURE, from an older song
-    r.page(PG_SFLT);
-    r.key(Key::Amp);
-    ok(s.params[31] == 0 && s.movers[0].source == MSRC_TOUCH && s.movers[0].target == 0 && s.movers[0].depth == 500, "an old PRESSURE is a TOUCH mover as MOD opens");
 }
 
 // BITS and RATE say how much is lost: on every sound a turn right loses more, the bar grows with it, and the number is what is left
@@ -6847,7 +6804,11 @@ static void testHitsOnWrittenSteps() {
         const int dir = written == 16 ? -1 : 1;
         r.turn(1, dir);
         ok(plays(g, 0) == written + dir && r.val(1) == std::to_string(written + dir) && stepPlays(g, 0, 0, false), "one click from " + std::to_string(written) + " written: " + std::to_string(plays(g, 0)) + " play");
-        ok(stepAt(g, 0, 0).cond == COND_ALWAYS && stepNotch(*r.pj, g, 0, stepAt(g, 0, 0)) == 3, "each of them every time, with the step's own note");
+        ok(!memcmp(&was.steps, &g.steps, sizeof was.steps), "the written steps are as they were");
+        ok(has(r.toast(), "HITS PLAY SOMETIMES"), "and a hit on a step that plays now and then is said: " + r.toast());
+        r.turn(0, -1); r.sv.now += 1000; r.ui->tick();
+        ok(h.source == SRC_STEPS && plays(g, 0) == written && !memcmp(&was.steps, &g.steps, sizeof was.steps), "SOURCE back at STEPS plays them again");
+        r.key(Key::SongK);
         r.key(Key::SongK); ok(!memcmp(&was, &g, sizeof(g)), "one UNDO brings the written steps back");
     }
     Rig r;
@@ -6955,13 +6916,8 @@ static void testSourceKnobs() {
     Rig r;
     r.key(Key::Osc2);
     LaneHead& h = r.pj->grounds[r.tp.pat].lanes[r.ui->sel()];
-    h.over = 1; h.pitch = (uint8_t)Follow::Chord;
-    ok(r.labels(0) == "SOURCE,COMBINE,CHANNEL,RANGE" && r.labels(4) == "STRAY,REACH,LILT,LEAN", "a world lane: " + r.labels(0) + " / " + r.labels(4));
-    r.turn(3, 4); r.turn(4, 10); r.turn(5, 3);
-    ok(h.range == 4 && h.stray == 10 && h.reach == 3 && r.val(4) == "10%" && r.val(5) == "+3", "RANGE, STRAY and REACH turn the lane's");
-    r.turn(3, 99); ok(h.range == lim::kRange.hi, "RANGE stops at its limit");
-    h.pitch = (uint8_t)Follow::Free;
-    r.turn(4, 5); ok(h.stray == 10 && r.cell(3).dis && r.cell(4).dis && r.cell(5).dis && has(r.toast(), "NEEDS PITCH: FOLLOWS"), "OWN NOTES: they do nothing and say why: " + r.toast());
+    h.over = 1;
+    ok(h.source == SRC_EUCLID && r.val(0) == "EUCLID" && r.label(3) == "FILL", "a lane under a World: SOURCE is its own pattern's: " + r.val(0));
     setSource(h, SRC_EUCLID); h.energy = ER_BOTH;
     ok(r.label(3) == "FILL" && r.val(3) == "BOTH" && r.label(4) == "RATE" && r.label(5) == "LENGTH", "Euclid: FILL in the free place, RATE where a phrase has it");
     r.turn(3, -1); ok(h.energy == ER_RATCHET && r.val(3) == "ROLL", "FILL: ROLL");
@@ -6974,7 +6930,7 @@ static void testSourceKnobs() {
     r.turn(2, 3); ok(h.range == 2 && r.cell(2).dis && has(r.toast(), "WORLD LANES"), "RANGE is a world's, and says so: " + r.toast());
     h.over = 1; h.combine = COMB_WORLD;
     r.turn(2, 3); ok(h.range == 5, "and turns on a world lane");
-    ok(r.cell(5).dis, "where FILL has no steps to answer with");
+    ok(!r.cell(5).dis, "and FILL is the phrase's underneath");
     r.key(Key::Osc2); r.key(Key::Osc2); ok(r.ui->face() == 0, "the key opens face one again");
 }
 
@@ -7157,22 +7113,25 @@ static void testWorldPage() {
     r.sv.seq = r.seq;
     r.ui->layerDown(3); r.ui->layerUp(3);
     r.key(Key::Osc1);
-    ok(r.ui->mode() == Mode::World && r.ui->faces() == 2 && r.ui->face() == 0, "lane 4 taps slot A: WORLD opens on A, one of two faces");
-    ok(r.label(0) == "RATE" && r.label(3) == "COUNT", "the top row is the world's own four knobs: " + r.label(0) + " .. " + r.label(3));
-    ok(r.label(4) == "CYCLE" && r.label(5) == "MISCHIEF" && r.label(6) == "QUANTIZE" && r.label(7) == "CHANNEL", "the bottom row is CYCLE, MISCHIEF, QUANTIZE, CHANNEL (L5)");
-    ok(r.val(7) == "FLY 2", "CHANNEL is the lane's, named by the world: " + r.val(7));
+    ok(r.ui->mode() == Mode::World && r.ui->faces() == 1 && r.ui->worldPage().slot() == 0, "WORLD opens on the World lane 4 is in, one face");
+    ok(r.label(0) == "LANE 4 IN" && r.val(0) == "FIREFLIES" && r.label(1) == "PART" && r.label(2) == "STEPS" && r.label(3) == "RANGE", "the top row is the lane's: " + r.label(0) + " .. " + r.label(3));
+    ok(r.label(4) == "RATE" && r.label(7) == "COUNT", "the bottom row is the World's own four: " + r.label(4) + " .. " + r.label(7));
+    ok(r.val(1) == "FLY 2", "PART is named by the world: " + r.val(1));
     Ground& g = r.pj->grounds[r.tp.pat];
-    const std::string rate0 = r.val(0);
-    r.turn(0, 1); ok(rate0 == "1/4" && r.val(0) == "1/4T", "T1 turns the world's first knob in the Ground's setup, a detent a setting, by its name: " + r.val(0));
-    r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "B1 sets CYCLE in bars: " + r.val(4));
+    const std::string rate0 = r.val(4);
+    r.turn(4, 1); ok(rate0 == "1/4" && r.val(4) == "1/4T", "the World's first knob, a detent a setting, by its name: " + r.val(4));
+    r.key(Key::Spare);
+    ok(r.label(0) == "LANE 4 IN" && r.label(1) == "PRESET" && r.label(2) == "SEED" && r.label(3) == "HEARS", "three bars, what the World runs by: " + r.label(0) + " .. " + r.label(3));
+    ok(r.label(4) == "CYCLE" && r.label(5) == "MISCHIEF" && r.label(6) == "QUANTIZE" && r.label(7) == "GRID", "and CYCLE, MISCHIEF, QUANTIZE, GRID");
+    r.turn(4, 2); ok(g.worlds[0].cycle == 2 && r.val(4) == "2 BARS", "CYCLE in bars: " + r.val(4));
     r.turn(4, -9); ok(g.worlds[0].cycle == 0 && r.val(4) == "OFF", "down to OFF");
     r.turn(6, 200); ok(g.worlds[0].quantize == 100, "QUANTIZE stops at 100");
-    r.key(Key::Spare); ok(r.label(6) == "GRID" && r.val(6) == "1/16", "choosing, QUANTIZE's place is its GRID: " + r.val(6));
-    r.turn(6, -1); ok(g.worlds[0].grid == QG_8T && r.val(6) == "1/8T", "GRID goes coarse to fine: " + r.val(6));
-    for (int i = 0; i < 9; ++i) r.turn(6, 1);
-    ok(g.worlds[0].grid == QG_32 && r.val(6) == "1/32", "and stops at 1/32");
-    r.key(Key::Spare); ok(r.label(6) == "QUANTIZE", "the knob key again: QUANTIZE");
-    r.turn(7, 1); ok(g.lanes[3].channel == 2 && r.val(7) == "FLY 3", "B4 moves the lane to the world's next channel");
+    ok(r.val(7) == "1/16", "GRID: " + r.val(7));
+    r.turn(7, -1); ok(g.worlds[0].grid == QG_8T && r.val(7) == "1/8T", "GRID goes coarse to fine: " + r.val(7));
+    for (int i = 0; i < 9; ++i) r.turn(7, 1);
+    ok(g.worlds[0].grid == QG_32 && r.val(7) == "1/32", "and stops at 1/32");
+    r.key(Key::Spare); ok(r.label(4) == "RATE", "three bars again: the World's own");
+    r.turn(1, 1); ok(g.lanes[3].channel == 2 && r.val(1) == "FLY 3", "PART moves the lane to the world's next channel");
     // the copy: while playing, the slot the sequencer runs (its own state), and stopped, the world as its setup starts it
     worlds::SlotView v;
     int slot = -1;
@@ -7195,24 +7154,23 @@ static void testWorldPage() {
     r.sv.active[r.ui->sel()] = 1; ok(asks(), "but a note that is held goes on");
     r.sv.active[r.ui->sel()] = 0;
     r.key(Key::Osc1);
-    r.key(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "POUR" && r.val(7) == "-", "the arrows show slot B (Sandpile); this lane does not play it, so CHANNEL is off");
-    r.turn(7, 1); ok(g.lanes[3].channel == 2, "and turning it changes nothing");
-    r.key(Key::Left); ok(r.ui->face() == 0, "and back to A");
+    r.key(Key::Right); ok(r.ui->worldPage().slot() == 1 && r.label(4) == "POUR" && r.val(0) == "FIREFLIES", "the arrows show the Ground's other World (Sandpile); the lane is where it was");
+    r.key(Key::Left); ok(r.ui->worldPage().slot() == 0, "and back");
     r.key(Key::Stop); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "stopped, WORLD asks for no frame");
     r.key(Key::Flt2); r.sv.now += 5000; r.ui->tick(); ok(!asks(), "nor does a scene");
     r.tp.hitAtMs[r.ui->sel()] = r.sv.now; ok(asks(), "but a sound played by hand plays out in it");
     r.sv.now += 5000; r.ui->tick(); ok(!asks(), "and then it rests");
     r.key(Key::Osc1);
     r.ui->layerDown(4); r.ui->layerUp(4);
-    ok(r.ui->face() == 1 && r.val(7) == "GRAIN", "another lane selected: the page follows its slot (lane 5 taps B on GRAIN)");
+    ok(r.ui->worldPage().slot() == 1 && r.val(1) == "GRAIN", "another lane selected: the page follows its World (lane 5 is Sandpile's GRAIN)");
     // an empty slot: nothing to turn, and the page says so
     makeDefaultProject(*r.pj);
-    ok(r.label(0) == "WORLD" && r.val(0) == "EMPTY" && r.cell(1).dis, "no world in the slot: the top knobs choose one (B10)");
+    ok(r.label(0) == "LANE 5 IN" && r.val(0) == "NO WORLD" && r.cell(1).dis, "no World on the Ground: the first knob brings one");
     r.turn(0, 1);
-    r.key(Key::Ok);
-    ok(r.label(0) == "RATE" && heardFrom(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()]) == SRC_WORLD, "chosen, three bars gives it to the lane and brings its own knobs");
+    r.rests();
+    ok(r.label(4) == "RATE" && heardFrom(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()]) == SRC_WORLD, "the lane is in it, with its own knobs");
     r.key(Key::SongK);
-    ok(heardFrom(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()]) != SRC_WORLD, "UNDO gives the lane its steps back");
+    ok(heardFrom(r.pj->grounds[r.tp.pat].lanes[r.ui->sel()]) != SRC_WORLD, "UNDO takes it out");
 }
 
 // A world picked on WORLD from an empty slot and given to the lane sounds within two bars of PLAY, whichever it is (B10)
@@ -7225,11 +7183,11 @@ static void testPickedWorldPlays() {
         r.ui->layerDown(2); r.ui->layerUp(2);
         r.key(Key::Osc1);
         for (int i = 0; i < w; ++i) r.turn(0, 1);
-        r.key(Key::Ok);
+        r.rests();
         const LaneHead& l = r.pj->grounds[r.tp.pat].lanes[2];
         const char* name = worlds::atPlace(w)->name;
         if (worlds::atPlace(w)->ride) { ok(heardFrom(l) != SRC_WORLD, std::string(name) + " gives an order and no hits: the lane keeps its own"); continue; }
-        ok(heardFrom(l) == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[0].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
+        ok(heardFrom(l) == SRC_WORLD && r.pj->grounds[r.tp.pat].worlds[l.world].type == worlds::atPlace(w)->id, std::string("the lane plays ") + name);
         const int before = ring.count(2);
         r.key(Key::Play);
         for (int b = 0; b < 2 * 760; ++b) r.seq->process(128, r.sv.now);   // two bars at 118 BPM, in blocks at 48 kHz
@@ -7708,19 +7666,6 @@ static void testSourceChoice() {
         r.turn(0, 5);
         ok(heardFrom(h) == SRC_PHRASE && r.ui->source().waitsForBar(0), "a phrase the lane had before waits for its bar line too");
     }
-    {   // a World's stop by its own name
-        Rig r;
-        r.home();
-        r.pj->grounds[r.tp.pat].worlds[0].type = core::unit::Fireflies;
-        setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_STEPS);
-        r.key(Key::Osc2);
-        r.turn(0, 2);
-        ok(r.val(0) == "FIREFLIES" && std::string(r.cell(0).tag.c_str()) == "A", "WORLD A's stop says FIREFLIES, with A beside the knob's name: " + r.val(0));
-        r.turn(0, 1);
-        ok(r.val(0) == "NO WORLD YET" && std::string(r.cell(0).tag.c_str()) == "B", "an empty one says so: " + r.val(0));
-        r.turn(0, 1);
-        ok(r.val(0) == "FOLLOW LANE", "and a follower follows a lane: " + r.val(0));
-    }
     {   // PRINT keeps what was heard, so it waits for the phrase's bar line
         Rig r;
         r.home();
@@ -7784,7 +7729,7 @@ static void testPhraseKeepsLane() {
         r.turn(0, 5);
         ok(heardFrom(h) == SRC_PHRASE && h.len == len, n + "the phrase again, at its length: " + std::to_string(h.len));
         away();
-        r.turn(0, -4);
+        r.turn(0, -2);
         ok(heardFrom(h) == SRC_EUCLID && h.len == 64 && h.euK == 40 && h.euR == 33, n + "EUCLID, on the lane's own length");
     }
     {   // KEEP PHRASE and then a longer lane: the phrase has the length it was kept at, the lane its own
@@ -7838,7 +7783,7 @@ static void testSourceUndoName() {
     ok(heardFrom(h) == was && r.ui->undoing().undos() == before, "(and back)");
     // There and back again (not as far as PHRASE: a phrase new to the song stays in it, and that is a step)
     const LaneHead head = h;
-    for (int far = 1; far < 4; ++far) {
+    for (int far = 1; far < 2; ++far) {   // (FOLLOW: one on)
         r.turn(0, far);
         const bool moved = heardFrom(h) != was;
         r.turn(0, -far);
@@ -8758,7 +8703,6 @@ int main() {
     testCost();
     testHarmony();
     testAim();
-    testOldLfo();
     testHarmonyHeard();
     testHarmonyHold();
     testPhraseChords();

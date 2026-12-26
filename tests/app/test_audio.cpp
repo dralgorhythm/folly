@@ -13,7 +13,6 @@
 
 #include "core/capacity/Voices.h"
 #include "PresetHost.h"
-#include "app/OldLfo.h"
 #include "app/PresetSound.h"
 #include "app/KitSwap.h"
 #include "app/SlotKitSamples.h"
@@ -2305,7 +2304,7 @@ static void testSlotMove(SampleLib* lib) {
     for (InstRig* r : {&dry, &moved}) {
         Project& pj = *r->pj;
         pj.grounds[0].bars = 1;
-        pj.grounds[0].lanes[0].euK = 0;
+        setSource(pj.grounds[0].lanes[0], SRC_STEPS);
         for (int s = 0; s < 16; ++s) setStepOn(stepAt(pj.grounds[0], 0, s), !(s % 4));
         pj.sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
         pj.sounds[0].mute = 0;
@@ -2334,7 +2333,7 @@ static void testSlotLock(SampleLib* lib) {
     InstRig dry(lib), locked(lib);
     constexpr int kStep = 44100 * 60 / 120 / 4 / 32;   // blocks a step, at 120 BPM
     for (InstRig* r : {&dry, &locked}) {
-        r->pj->grounds[0].lanes[0].euK = 0;
+        setSource(r->pj->grounds[0].lanes[0], SRC_STEPS);
         for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(r->pj->grounds[0], 0, s), !(s % 4));
         r->pj->sounds[0].slots.rec[2] = {core::unit::LaneCrush, {0, 0, 900, 900}};
         r->pj->sounds[0].mute = 0;
@@ -3771,27 +3770,8 @@ static void testLiveControls(SampleLib* lib) {
     };
     const std::vector<float> dry = oneNote(drum, lib, 7);
     ok(rmsOf(dry) > 0.002, "a sampler lane sounds");
-    for (int dest = 0; dest < 3; ++dest) {
-        const char* const names[3] = {"MOD to CUTOFF", "MOD to PITCH", "MOD to AMP"};
-        changes(names[dest], [dest](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = (int16_t)dest; }, dry, drum, 7);
-    }
-    for (int dest = 0; dest < 3; ++dest)   // the sampler's old LFO as a mover (W100, app/OldLfo.h): every place it went and every shape
-        for (int w = 0; w < 4; ++w) {
-            const auto wobble = [&](int depth, bool mover) {
-                return oneNote([&](Project& p) {
-                    drum(p);
-                    auto l = laneEd(p, 0, 7);
-                    l.smpParam(PG_SFLT, 1) = 70; l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = (int16_t)depth; l.smpParam(PG_MOD, 2) = (int16_t)dest; l.smpParam(PG_MOD, 3) = (int16_t)w;
-                    if (mover) ok(oldLfoMoves(p, 7) == OldLfo::Moved && !l.smpParam(PG_MOD, 1), "it moves");
-                }, lib, 7);
-            };
-            const std::vector<float> still = wobble(0, false), was = wobble(127, false), now = wobble(127, true);
-            const double moves = difference(was, still), left = difference(was, now);
-            printf("  the sampler's LFO, place %d shape %d: as a mover %.5f away, without it %.5f; level %+.2f dB\n", dest, w, left, moves, 20 * log10(rmsOf(now) / rmsOf(was)));
-            ok(left < 0.5 * moves && fabs(20 * log10(rmsOf(now) / rmsOf(was))) < 0.3, "a mover does what the sampler's LFO did");
-        }
-    for (int dest = 0; dest < 2; ++dest) {   // hits that overlap, each with its own place in the wave, as the old LFO had: told in 10 ms windows (#1318)
-        const auto two = [&](int depth, bool mover) {
+    for (const uint8_t to : {(uint8_t)0, (uint8_t)MTGT_PITCH}) {   // CUTOFF and PITCH under hits that overlap: each has its own place in the wave, told in 10 ms windows (#1318)
+        const auto held = [&](bool second, int depth) {
             return oneNote([&](Project& p) {
                 drum(p);
                 auto l = laneEd(p, 0, 7);
@@ -3799,18 +3779,23 @@ static void testLiveControls(SampleLib* lib) {
                 p.sounds[7].voices = 2;
                 l.st[0].gate = l.st[8].gate = gateOf(24 * kGatePerStep);
                 l.st[8].vel = 1;   // (all but silent: what is told is the first)
-                l.smpParam(PG_SFLT, 1) = 70; l.smpParam(PG_MOD, 0) = 25; l.smpParam(PG_MOD, 1) = (int16_t)depth; l.smpParam(PG_MOD, 2) = (int16_t)dest;
-                if (mover) ok(oldLfoMoves(p, 7) == OldLfo::Moved, "it moves");
+                if (!second) setStepOn(stepAt(p.grounds[0], 7, 8), false);
+                l.smpParam(PG_SFLT, 1) = 70;
+                Mover m = moverOn(moverWave(audio::Wave::Sine), to, depth);
+                m.start = (uint8_t)audio::WaveStart::EachNote;
+                m.rate = -256;
+                p.sounds[7].movers[0] = m;
             }, lib, 7, 2);
         };
-        const std::vector<float> was = two(127, false), now = two(127, true);
+        const std::vector<float> alone = held(false, 280), under = held(true, 280);
+        ok(difference(alone, held(false, 0)) > 0.0003, "the mover moves it");
         double worst = 0;
-        for (size_t at = 44100; at + 441 < was.size(); at += 441) {
-            const std::vector<float> a(was.begin() + (long)at, was.begin() + (long)at + 441), b(now.begin() + (long)at, now.begin() + (long)at + 441);
+        for (size_t at = 44100; at + 441 < alone.size(); at += 441) {
+            const std::vector<float> a(alone.begin() + (long)at, alone.begin() + (long)at + 441), b(under.begin() + (long)at, under.begin() + (long)at + 441);
             if (rmsOf(a) > 0.001) worst = std::max(worst, fabs(20 * log10(rmsOf(b) / rmsOf(a))));
         }
-        printf("  the sampler's LFO under overlapping hits, place %d: as a mover the worst 10 ms is %.2f dB away\n", dest, worst);
-        ok(worst > 0.0 && worst < 1.0, "a hit that still rings keeps its own mover");
+        printf("  a sampler lane's mover under overlapping hits, target %d: the worst 10 ms is %.2f dB away\n", to, worst);
+        ok(worst < 1.0, "a hit that still rings keeps its own mover");
     }
     changes("MOD ENV AMT+", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_MOD, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT DRIFT", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 3) = 127; }, dry, drum, 7);
@@ -3834,13 +3819,6 @@ static void testLiveControls(SampleLib* lib) {
     changes("sampler GRIT WOW", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 5) = 127; }, dry, drum, 7);
     changes("sampler GRIT CLIP", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 6) = 127; }, dry, drum, 7);
     changes("sampler GRIT COMPAND", [](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_GRIT, 0) = 6; l.smpParam(PG_GRIT, 1) = 127; }, oneNote([&](Project& p) { drum(p); laneEd(p, 0, 7).smpParam(PG_GRIT, 0) = 6; }, lib, 7), drum, 7);
-    {   // each shape is its own, and a reversed hit moves too
-        std::vector<float> shape[4];
-        for (int w = 0; w < 4; ++w) shape[w] = oneNote([&](Project& p) { drum(p); auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 40; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = 1; l.smpParam(PG_MOD, 3) = (int16_t)w; }, lib, 7);
-        for (int a = 0; a < 4; ++a) for (int b = a + 1; b < 4; ++b) ok(difference(shape[a], shape[b]) > 0.0003, "the four LFO shapes differ");
-        const auto backward = [&](Project& p) { drum(p); laneEd(p, 0, 7).smpParam(PG_SMP, 6) = 1; };
-        changes("MOD to PITCH on a reversed hit", [](Project& p) { auto l = laneEd(p, 0, 7); l.smpParam(PG_MOD, 0) = 60; l.smpParam(PG_MOD, 1) = 127; l.smpParam(PG_MOD, 2) = 1; }, oneNote(backward, lib, 7), backward, 7);
-    }
     const auto looped = [&](Project& p) { drum(p); auto l = laneEd(p, 0, 7); l.smpParam(PG_SMP, 3) = 2; l.smpParam(PG_SMP, 1) = 20; l.smpParam(PG_SMP, 2) = 60; };
     changes("sampler GRIT LOOP ERR", [](Project& p) { laneEd(p, 0, 7).smpParam(PG_GRIT, 4) = 127; }, oneNote(looped, lib, 7), looped, 7);
     const auto backLoop = [&](Project& p) { looped(p); laneEd(p, 0, 7).smpParam(PG_SMP, 6) = 1; };

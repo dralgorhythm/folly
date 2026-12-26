@@ -121,11 +121,15 @@ void faces() {
     h.press(Key::Sub); h.press(Key::Lane); h.press(Key::Sub); CHECK(!h.ui->noteKeys(), "it opens on STEPS");
     h.press(Key::Rec); CHECK(h.says(Toast::RecOnNotes), "REC says where it writes");
     Hands w;
-    w.lane(0).over = 1;
+    w.lane(0).source = SRC_FOLLOW;
     const std::string was = w.steps();
-    for (const Key k : {Key::Ok, Key::Clear, Key::Copy}) { w.press(k); CHECK(w.says(Toast::DotKeeps), "a World's lane says what keeps it"); }
+    for (const Key k : {Key::Ok, Key::Clear, Key::Copy}) { w.press(k); CHECK(w.says(Toast::DotKeeps), "a lane that follows says what keeps it"); }
     w.tap(0); w.press(Key::Sub); w.tap(0);
-    CHECK(w.steps() == was && heardFrom(w.lane(0)) == SRC_WORLD, "and is not changed");
+    CHECK(w.steps() == was && w.lane(0).source == SRC_FOLLOW, "and is not changed");
+    Hands u;
+    u.lane(0).over = 1;
+    u.tap(5); CHECK(u.on(5) && u.says(Toast::StepsUnder) && heardFrom(u.lane(0)) == SRC_WORLD, "under a World its own steps are written, and it says who plays");
+    u.tap(5); CHECK(!u.on(5), "and taken out");
 }
 
 // A key that comes up somewhere else, or after another

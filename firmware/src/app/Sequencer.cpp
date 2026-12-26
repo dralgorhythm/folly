@@ -672,7 +672,8 @@ DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
         tp_.seatsSet = 0;
     }
     if (in < cap::kStepsPerBar - worlds_.settles()) return;   // (once a line, and never again for it when a QUANTIZE turned down moves the place: hits for it are out)
-    turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
+    if (tp_.seatsHeld) { coming_ = seats_; turns_ = 0; }   // (a hand is still picking lanes: they all turn on the line after it lets go)
+    else turns_ = read(coming_);   // (on a FILL's fullest step, so in one pass: seq.step.fill)
     turnAt_ = core::tickOf(g + (uint32_t)(cap::kStepsPerBar - in), 0);
     tp_.seatsSet = (uint16_t)(kSeatsSet | turns_);
 }
@@ -888,11 +889,13 @@ DBOY_COLD __attribute__((noinline)) int Sequencer::chordStep(NoteStart& first, i
     const int root = heard(harm_.rootAmong(head(li), f, smp, notch, above, t, notes, n));
     first.toRoot = root == heard(0) ? NoteStart::kChordRoot : (int8_t)(root - heard(0));
     const Sound& s = pj_.sounds[li];
-    if (ns >= kLocksPerStep || !takesChord(s, sl, ns)) return ns;
+    const engines::ChordKnob* const knob = ns < kLocksPerStep ? takesChord(s, sl, ns) : nullptr;
+    if (!knob) return ns;
     uint32_t classes = 0;
     for (int k = 0; k < n; ++k) classes |= 1u << (((heard(k) - root) % 12 + 12) % 12);
-    if (s.params[engines::fm::CHORD] == engines::fm::kStack && (classes >> 7 & 1)) return ns;   // (STACK is fifths and octaves: they fit a chord with a fifth)
-    sl[ns] = Lock{(uint8_t)engines::fm::CHORD, 0, (int16_t)engines::fm::chordWithin(classes)};
+    const int now = s.params[knob->param], own = knob->forStep(now, classes);
+    if (own == now) return ns;
+    sl[ns] = Lock{knob->param, 0, (int16_t)own};
     return ns + 1;
 }
 
@@ -2016,7 +2019,7 @@ DBOY_COLD void Sequencer::tapHit(int s, int gi, int ps, const worlds::TimedHit& 
         if (held_ >> li & 1) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::CardMask); continue; }   // (it plays its last bars again)
         if (!worlds::sounds(h.rank, (uint8_t)energyLevel())) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::BelowEnergy); continue; }
         const int i = lh.len ? ps % lh.len : 0;
-        const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);
+        const bool stepOn = lh.len && app::stepPlays(g, li, i, fill);   // (at the song's clock, on a lane with a SPEED of its own too: the World's hits are at that clock)
         const bool plays = lh.combine == COMB_AGREE ? stepOn : lh.combine == COMB_STEPS_SILENCE ? !stepOn : true;   // WORLD and BOTH: always
         if (!plays) { if (!home) probe(ProbeKind::Silenced, at, li, kWorldOrigin, (int)Why::Combine); continue; }
         const bool smp = laneSampler(li);

@@ -121,9 +121,7 @@ class Reader : public Rig {
         return says(label);
     }
     std::string turnTo(const char* label, const char* value, int dir = 1) {   // until it says that
-        // (SOURCE's stop for a World says the World's own name, and A or B beside the knob's. Only there: PITCH's tag is what AUTO means, another stop's name)
-        const bool byTag = !strcmp(label, "SOURCE");
-        const auto there = [&](const std::string& v) { return has(v, value) || (byTag && "WORLD " + tagged(label) == value); };
+        const auto there = [&](const std::string& v) { return has(v, value); };
         std::string v = says(label);
         for (int i = 0; i < 200 && knob(label) && !there(v); ++i) v = turn(label, dir);
         is(there(v), std::string(label) + " can be turned to " + value + ": " + v);
@@ -176,6 +174,7 @@ class Reader : public Rig {
         for (int e = 0; e < 8; ++e) {
             const char* on = cells_[e].label.c_str();
             const size_t n = strlen(label);
+            if (!strcmp(label, "LANE IN") && !strncmp(on, "LANE ", 5) && isdigit((unsigned char)on[5]) && strstr(on, " IN")) return e;   // (LANE 4 IN)
             if (!strncmp(on, label, n) && (!on[n] || (on[n] == ' ' && isdigit((unsigned char)on[n + 1 + (on[n + 1] == 'G')])))) return e;   // (CARD 1, LEVEL 3, TEMPO G2: the same knob, on that one)
         }
         return -1;
@@ -253,7 +252,7 @@ void readPanel() {
     r.is(fast - from > slow - from, "with it a knob takes bigger steps: " + std::to_string(slow - from) + ", " + std::to_string(fast - from));
     r.letGo("KNOBS");
     r.press("MIX"); r.hold("KNOBS"); r.wait(1500); r.is(r.knob("WIDTH"), "but on MIX, a second job for the knobs"); r.letGo("KNOBS");
-    r.press("WORLD"); r.hold("KNOBS"); r.is(r.knob("WORLD"), "on WORLD, which world"); r.letGo("KNOBS");
+    r.press("WORLD"); r.turn("LANE IN", 1); r.wait(400); r.hold("KNOBS"); r.is(r.knob("PRESET"), "on WORLD, how it runs"); r.letGo("KNOBS"); r.press("UNDO");
     r.press("FX"); r.hold("KNOBS"); r.is(r.knob("EFFECT"), "on FX, which effect"); r.letGo("KNOBS");
     r.with("SHIFT", "FX");
     r.press("KNOBS"); r.is(r.knob("MODEL"), "on a gold effect, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
@@ -338,8 +337,7 @@ void readFirstBeat() {
     r.press("HOME");
     r.lane(4);
     r.press("WORLD");
-    r.turn("WORLD", 1);
-    r.press("KNOBS"); r.is(heardFrom(r.head()) == SRC_WORLD, "the lane is the world's to play");
+    r.turn("LANE IN", 1); r.wait(400); r.is(heardFrom(r.head()) == SRC_WORLD, "the lane is the world's to play");
     r.at("7. Did the world play something good?");
     r.bars(3);
     r.press("PRINT"); r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(4) > 0, "what it played is the lane's steps");
@@ -418,9 +416,9 @@ void readHome() {
     r.press("STEP"); r.lane(2); r.press("HOME");
     r.press("CLEAR"); r.is(!r.hits(6), "written steps all go");
     r.wait(5000);
-    r.press("SOURCE"); r.turnTo("SOURCE", "EUCLID"); r.turn("HITS", 3); r.press("HOME");
-    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_EUCLID && r.hits(6), "a rhythm plays on");
-    r.press("CLEAR"); r.is(!r.hits(6), "twice, and the lane is empty");
+    r.press("SOURCE"); r.turnTo("SOURCE", "PHRASE"); r.press("HOME");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_PHRASE, "a phrase plays on");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_STEPS && !r.hits(6), "twice, and the lane is empty");
     r.at("A song has {{word:grounds}} **Grounds**");
     r.press("FACE ON"); r.is(r.tp.pat == 1, "the next Ground");
     r.press("FACE BACK"); r.is(r.tp.pat == 0, "and the one before");
@@ -583,9 +581,21 @@ void readStep() {
 void readSource() {
     Reader r("source");
     r.press("PROJECTS"); r.press("OK");
-    r.at("Every lane has a source");
+    r.at("Every lane has a rhythm of its own");
     r.press("SOURCE"); r.is(r.ui->mode() == Mode::Source, "its page");
-    for (const char* s : {"EUCLID", "WORLD A", "WORLD B", "FOLLOW LANE", "PHRASE"}) r.turnTo("SOURCE", s);
+    for (const char* s : {"EUCLID", "FOLLOW LANE", "PHRASE"}) r.turnTo("SOURCE", s);
+    r.at("A lane can go into a world as well");
+    r.press("WORLD"); r.is(r.knob("LANE IN"), "the world's page"); r.press("SOURCE");
+    r.at("Your own steps wait under them");
+    {
+        r.lane(5); r.turnTo("SOURCE", "STEPS", -1);
+        const Ground own = r.ground();
+        r.turnTo("SOURCE", "EUCLID"); r.is(r.head().source == SRC_EUCLID && !memcmp(own.steps, r.ground().steps, sizeof own.steps), "the steps wait");
+        r.turnTo("SOURCE", "STEPS", -1); r.is(!memcmp(&own, &r.ground(), sizeof own), "and come back");
+        r.turnTo("SOURCE", "EUCLID"); const int hits = r.hits(5);
+        r.press("STEP"); r.lane(2); r.is(r.head().source == SRC_STEPS && abs(r.hits(5) - hits) == 1, "its hits are steps, one switched");
+        r.press("SOURCE"); r.lane(1);
+    }
     r.at("keeps them as `MINE 1`");
     r.turnTo("SOURCE", "STEPS", -1);
     if (!r.hits(1)) { r.press("STEP"); r.lane(1); r.press("SOURCE"); }
@@ -598,7 +608,7 @@ void readSource() {
         const LaneHead own = r.ground().lanes[0];
         const int hits = r.hits(1);
         int passed = 0;
-        for (int k = 0; k < 5; ++k) { r.turn("SOURCE", 1); passed += heardFrom(r.ground().lanes[0]) != heardFrom(own); }
+        for (int k = 0; k < 3; ++k) { r.turn("SOURCE", 1); passed += heardFrom(r.ground().lanes[0]) != heardFrom(own); }
         r.is(!passed, "the sources passed are never the lane's");
         r.wait(200); r.is(heardFrom(r.ground().lanes[0]) == SRC_PHRASE, "the hand rests, and the lane takes it");
         r.turnTo("SOURCE", "STEPS", -1); r.is(!memcmp(&r.ground().lanes[0], &own, sizeof own) && r.hits(1) == hits, "turned back: all its steps, at their own length");
@@ -607,7 +617,7 @@ void readSource() {
         r.lane(2);
     }
     r.at("pulls the whole lane early or late");
-    for (const char* s : {"STEPS", "EUCLID", "WORLD A", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LEAN"), std::string("whatever plays it: ") + s); }
+    for (const char* s : {"STEPS", "EUCLID", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LEAN"), std::string("whatever plays it: ") + s); }
     r.turn("LEAN", 60); r.is(r.says("LEAN") == "+50%", "half a step late: " + r.says("LEAN"));
     r.turn("LEAN", -60); r.is(r.says("LEAN") == "-50%", "half a step early: " + r.says("LEAN"));
     r.turnTo("LEAN", "ON GRID");
@@ -619,7 +629,7 @@ void readSource() {
     r.turnTo("RATE", "NORMAL", -1); r.is(r.says("RATE") == "NORMAL", "and back: " + r.says("RATE"));
     r.press("HOME"); r.press("SOURCE");
     r.at("gives a lane a shape");
-    for (const char* s : {"STEPS", "EUCLID", "WORLD A", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LILT"), std::string("whatever plays it: ") + s); }
+    for (const char* s : {"STEPS", "EUCLID", "FOLLOW", "PHRASE"}) { r.turnTo("SOURCE", s, s[0] == 'S' ? -1 : 1); r.is(r.knob("LILT"), std::string("whatever plays it: ") + s); }
     r.is(r.says("LILT") == "OFF", "off in the middle: " + r.says("LILT"));
     r.turn("LILT", 40); r.is(r.says("LILT") == "100%", "to the right, as far as it goes: " + r.says("LILT"));
     r.turn("LILT", -20); r.is(r.says("LILT") == "OFF", "back in the middle it is off: " + r.says("LILT"));
@@ -632,11 +642,8 @@ void readSource() {
         r.press("FACE BACK");
     }
     r.not_here("key:FILL", "it names what the knob FILL is about; the energy chapter holds the key");
-    r.at("decides who wins");
-    r.press("WORLD"); if (r.knob("WORLD")) { r.turn("WORLD", 1); r.press("OK"); } r.lane(3); r.press("SOURCE"); r.turnTo("SOURCE", "WORLD A");
-    for (const char* s : {"WORLD", "BOTH", "AGREE", "SILENCE"}) r.turnTo("COMBINE", s, s[0] == 'W' ? -1 : 1);
     r.at("takes what the lane just played");
-    r.turnTo("COMBINE", "WORLD", -1);
+    r.lane(3); r.turnTo("SOURCE", "PHRASE");
     r.press("PLAY"); r.bars(4); r.press("PRINT"); r.is(heardFrom(r.head()) == SRC_STEPS && r.hits(3), "after the fact, it is the lane's steps");
 }
 
@@ -645,57 +652,78 @@ void readWorlds() {
     const auto slot = [&] { worlds::SlotView v; int s = -1; uint8_t c = 0; r.ui->worldView(v, s, c); return s; };
     r.lane(2); r.press("STEP"); r.lane(1); if (!r.on(2, 1)) r.lane(1); r.press("HOME");
     r.lane(4);
-    r.at("shows it at work");
-    r.press("PLAY"); r.press("WORLD");
+    r.at("Pick a lane and press");
+    r.press("WORLD"); r.is(r.knob("LANE IN") && r.knob("PART"), "the lane's knobs");
+    r.at("runs along the worlds");
+    const LaneHead own = r.head();
+    r.turnTo("LANE IN", "NO WORLD", -1); r.wait(400); r.is(!r.head().over, "NO WORLD is the first stop");
+    r.turn("LANE IN", 1); r.wait(400); r.is(r.head().over && r.head().source == own.source, "the lane is in, its own rhythm underneath");
+    r.press("PLAY"); r.bars(1); r.wait(300);
+    r.turn("LANE IN", -1); r.wait(400); r.is(r.tp.seat[3] != 0, "playing, it waits"); r.bars(1); r.is(!r.tp.seat[3], "for the bar line");
+    r.turn("LANE IN", 1); r.wait(400); r.is(!r.tp.seat[3], "and to go in"); r.bars(1); r.is(r.tp.seat[3] != 0, "the same");
+    r.press("STOP");
+    r.at("is what the lane does there");
+    const std::string part = r.says("PART");
+    r.turn("PART", 1); if (r.says("PART") == part) r.turn("PART", -1);
+    r.is(r.says("PART") != part, "another part of the world");
+    r.at("is what its own rhythm does meanwhile");
+    for (const char* s : {"REST", "PLAY TOO", "ON HITS", "IN GAPS"}) r.turnTo("STEPS", s, s[0] == 'R' ? -1 : 1);
+    r.turnTo("STEPS", "REST", -1);
+    r.at("is how far the world spreads");
+    r.head().pitch = (uint8_t)Follow::Key;
+    r.turn("RANGE", 2); r.turn("RANGE", -2);
+    r.at("Look around as long as you like");
+    r.press("HOME"); r.press("WORLD");
+    const LaneHead came = r.head();
+    for (int i = 0; i < 3; ++i) { r.turn("LANE IN", 1); r.wait(400); }
+    r.is(r.ground().lanes[3].over, "another world");
+    r.press("UNDO"); r.is(!memcmp(&r.head(), &came, sizeof came), "one UNDO, however many were tried");
+    r.at("and tap lane keys. Each lane you tap");
+    r.hold("WORLD"); r.lane(5); r.lane(6); r.lane(6); r.letGo("WORLD");
+    r.is(r.ground().lanes[4].over && !r.ground().lanes[5].over && r.ui->mode() == Mode::World, "one goes in, and one tapped twice stays");
+    r.press("UNDO"); r.is(!r.ground().lanes[4].over && r.head().over, "UNDO takes back what the hold did");
+    r.at("show the other one");
+    r.lane(5); r.turn("LANE IN", 3); r.wait(400); r.lane(4);
     const int a = slot();
     r.press("FACE ON"); r.is(slot() != a, "the other world"); r.press("FACE BACK"); r.is(slot() == a, "and back");
-    r.at("and the four knobs above the screen choose");
-    r.press("STOP"); r.press("HOME"); r.press("WORLD"); r.press("KNOBS");
-    WorldSetup& w = r.ground().worlds[0];
-    if (!r.knob("PRESET")) r.press("KNOBS");
-    r.turn("WORLD", 1); r.wait(400); r.is(w.type != core::kNoUnit, "a world");
-    const WorldSetup fresh = w;
-    r.turn("PRESET", 1); r.is(memcmp(fresh.knobs, w.knobs, sizeof w.knobs), "PRESET sets its knobs");
-    r.turn("SEED", 1); r.is(fresh.seed != w.seed, "SEED deals it again");
-    for (int i = 0; i < worlds::count() && r.dim("HEARS"); ++i) { r.turn("WORLD", 1); r.wait(400); }
-    const uint8_t hears = w.hear;
-    r.turn("HEARS", 1); r.is(w.hear != hears, "some worlds listen, and HEARS is the lane");
-    r.is(heardFrom(r.head()) != SRC_WORLD, "the lane is still its own");
-    r.at("when you are done");
-    r.press("OK"); r.is(heardFrom(r.head()) == SRC_WORLD && r.knob("MISCHIEF"), "done, and the lane plays it");
-    r.press("UNDO"); r.is(heardFrom(r.head()) != SRC_WORLD, "UNDO gives the lane back");
-    r.with("SHIFT", "UNDO");
-    r.press("KNOBS"); r.is(r.knob("PRESET"), "a tap, and you are choosing again"); r.press("KNOBS");
-    r.at("The four below are the same in all of them");
-    r.turn("QUANTIZE", 1); r.press("KNOBS"); r.is(!r.knob("QUANTIZE"), "while you choose"); r.turn("GRID", 1); r.press("KNOBS");
-    r.at("Each click of a world's own knob");
-    r.press("KNOBS"); r.turnTo("WORLD", "LOOM"); r.press("KNOBS");
+    r.at("Each click is the next setting");
+    r.turnTo("LANE IN", "LOOM"); r.wait(400);
     r.turn("WEAVE", 20);
     const std::string twill = r.says("WEAVE");
     r.turn("WEAVE", -1); r.is(r.says("WEAVE") != twill, "each click is another setting");
     r.turn("WEAVE", 1); r.is(!r.dim("REPEAT"), "REPEAT is there on a wide weave"); r.turn("REPEAT", 1);
     r.turn("WEAVE", -20); r.is(r.says("WEAVE") == "PLAIN" && r.knob("REPEAT") && r.dim("REPEAT"), "and is dimmed on a plain one");
-    r.at("With {{knob:WORLD/MISCHIEF}} at 0");
-    r.turn("MISCHIEF", 1); r.is(w.mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w.mischief == 0, "and none");
-    r.press("KNOBS"); r.turn("WORLD", -worlds::count()); r.press("KNOBS");
+    r.at("for how the world runs");
+    r.press("KNOBS"); r.is(r.knob("PRESET") && r.knob("CYCLE"), "a tap, and the knobs are how it runs"); r.press("OK"); r.is(!r.knob("PRESET"), "OK, and back"); r.press("KNOBS");
+    const auto w = [&]() -> WorldSetup& { return r.ground().worlds[r.head().world]; };
+    const WorldSetup fresh = w();
+    r.turn("PRESET", 1); if (!memcmp(fresh.knobs, w().knobs, sizeof fresh.knobs)) r.turn("PRESET", -1);
+    r.is(memcmp(fresh.knobs, w().knobs, sizeof fresh.knobs), "PRESET sets its knobs");
+    r.turn("SEED", 1); r.is(fresh.seed != w().seed, "SEED deals it again");
+    r.turn("HEARS", 1); r.turn("HEARS", -1);   // (Loom hears nothing, and says so)
+    r.turn("QUANTIZE", 1); r.turn("GRID", 1); r.turn("CYCLE", 1); r.turn("CYCLE", -1);
+    r.at("With {{knob:WORLD RUNS/MISCHIEF}} at 0");
+    r.turn("MISCHIEF", 1); r.is(w().mischief > 0, "a little of it"); r.turn("MISCHIEF", -1); r.is(w().mischief == 0, "and none");
+    r.press("KNOBS"); r.is(!r.knob("PRESET"), "and back");
     r.at("About Aftershock");
+    r.turnTo("LANE IN", "AFTERSHOCK", -1); r.wait(400);
+    r.is(w().hear < cap::kLanes && r.hits(w().hear + 1), "it starts on the first lane that plays");
     r.press("KNOBS");
-    r.turn("WORLD", has(r.says("WORLD"), "AFTERSHOCK") ? -1 : 0);
-    w.hear = kHearNone;
-    r.turnTo("WORLD", "AFTERSHOCK"); r.wait(400);
-    r.is(w.hear < cap::kLanes && r.hits(w.hear + 1), "it starts on the first lane that plays");
-    const uint8_t on = w.hear;
-    r.turn("HEARS", 1); if (w.hear == on) r.turn("HEARS", -1);
-    r.is(w.hear != on, "and HEARS moves it to another");
-    r.at("The doors");
+    const uint8_t on = w().hear;
+    r.turn("HEARS", 1); if (w().hear == on) r.turn("HEARS", -1);
+    r.is(w().hear != on, "and HEARS moves it to another");
+    r.press("KNOBS");
     namespace yard = worlds::switchyard;
     worlds::SlotView v;
     const auto look = [&]() -> const yard::State& { int s = -1; uint8_t c = 0; r.ui->worldView(v, s, c); return *reinterpret_cast<const yard::State*>(v.state); };
     const auto plays = [&] { const yard::State& s = look(); return yard::heard(s, &v.hand, v.ran()); };
-    r.turnTo("WORLD", "SWITCHYARD"); r.wait(400); r.press("OK");
+    r.at("About Switchyard");
+    r.turnTo("LANE IN", "SWITCHYARD"); r.wait(400);
+    r.hold("WORLD"); r.lane(2); r.lane(3); r.letGo("WORLD");
     int aboard = 0;
     for (const LaneHead& h : r.ground().lanes) aboard += rideOf(h) != 0;
-    r.is(aboard > 0, "chosen, and the drums that no world plays get on");
+    r.is(aboard == 3, "held, and the drums tapped get on: " + std::to_string(aboard));
+    r.at("The doors");
     r.turn("SHUNT", -9);
     r.press("PLAY"); r.bars(2);
     r.is(!yard::awayFrom(look().order) && !plays().held, "nobody swaps by themselves now");
