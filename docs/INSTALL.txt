@@ -2,7 +2,7 @@ INSTALLING FOLLY @VERSION@ ON A DRUMBOY PRO
 
 Folly is free firmware for the Randomwaves Drumboy Pro, based on Nemesis by Ulf Sandfrost. It is an independent project, not made by Randomwaves.
 
-This is the first release. It has been tried on one device, with hardware version V1.00, so you may meet a bug that nobody has met yet.
+This is the first release. It has been tried on one device, so you may meet a bug that nobody has met yet.
 
 
 PLEASE READ THIS FIRST
