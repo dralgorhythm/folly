@@ -1745,7 +1745,9 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
         const int k = pickSlice(*m, li, si, place, d, rev);
         if (m->s[k].flags & SLICE_MUTED) { probe(ProbeKind::Silenced, tick, li, kStepOrigin, (int)Why::Muted); return; }
         const StepRead st = stepRead(li, si);
-        e.note.pitch = (int8_t)clampi(st.note, -48, 48);
+        // a slice's PITCH: the step's position, in semitones whatever the lane follows, as a loop on the song's clock has always played it
+        const Follow grid = gridOf(lensOf(li));
+        e.note.pitch = (int8_t)clampi(grid == Follow::Free ? st.note : lens::notchOf(st.note, stepMarks(core(li, si)), grid, laneHome(head(li))), -48, 48);
         e.note.vel01 = (float)(st.vel * laneLevel(li) / 127.0);
         int ns = 0;
         Lock all[kLocksPerStep], sl[kLocksPerStep];

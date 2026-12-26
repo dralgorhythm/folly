@@ -515,7 +515,7 @@ int main() {
         static PrintPlan plan;
         plan = PrintPlan{};
         plan.len = 16;
-        applyPrint(pj.grounds[0], 0, plan, nullptr, 0);
+        applyPrint(pj, pj.grounds[0], 0, plan, nullptr, 0);
         CHECK(rideOf(pj.grounds[0].lanes[0]) == 0, "a printed lane rides no more");
     }
 

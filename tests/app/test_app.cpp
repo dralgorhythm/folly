@@ -1267,10 +1267,12 @@ static void testChordsArpSequencer() {
 
 static void testLaneTrack() {   // HOME's track of a lane a world plays (B7): the last pass of the hit ring, laid along the lane
     constexpr uint32_t kStep = cap::kTicksPerStep;
-    LaneHead h{};
+    auto own = std::make_unique<Project>();
+    makeDefaultProject(*own);
+    LaneHead& h = own->grounds[1].lanes[2];
     h.source = SRC_WORLD;
     h.len = 16;
-    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, 2, h, 1, false, t); return t; };
+    auto track = [&](const HitRing& r) { LaneTrack t; trackOf(r, *own, own->grounds[1], 2, false, t); return t; };
     auto places = [](const LaneTrack& t) { int n = 0; for (uint8_t v : t.at) n += v != 0; return n; };
     HitRing ring;
     ring.restart();

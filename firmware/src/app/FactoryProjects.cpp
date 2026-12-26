@@ -18,6 +18,7 @@
 #include "app/FxSettings.h"
 #include "app/Model.h"
 #include "app/Params.h"
+#include "app/Spelling.h"
 #include "app/Starters.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -101,25 +102,27 @@ void gate(Ground& g, int lane, int gate) {
 // A drum lane: every hit plays its sample out.
 void drumLane(Ground& g, int lane) { gate(g, lane, 127); }
 
-// A rhythm as it reads: x a hit, X an accent, o a quiet one, . nothing. Its length is the lane's; `notes`: one per hit.
-void rhythm(Ground& g, int lane, const char* hits, const int8_t* notes = nullptr) {
+// A rhythm as it reads: x a hit, X an accent, o a quiet one, . nothing. Its length is the lane's; `notes`: one per hit, a position as the lane counts
+// (app/Spelling.h: semitones over its ROOT on these lanes, whose sounds have no role). With none, the lane's resting position. Its ROOT is set before this.
+void rhythm(const Project& pj, Ground& g, int lane, const char* hits, const int8_t* notes = nullptr) {
     LaneHead& h = g.lanes[lane];
     h.len = (uint8_t)strlen(hits);
     int next = 0;
     for (int i = 0; i < h.len; ++i) {
         if (hits[i] == '.') continue;
         StepCore& s = stepAt(g, lane, i);
-        setStepOn(s, true);
+        if (notes) setStepNotch(pj, g, lane, i, notes[next++]);
+        placeStep(pj, g, lane, i);
         s.vel = hits[i] == 'X' ? 127 : hits[i] == 'o' ? 64 : 100;
-        if (notes) setStepNote(s, notes[next++]);
     }
 }
-void euclid(Ground& g, int lane, int len, int hits, int rotate) {
+void euclid(const Project& pj, Ground& g, int lane, int len, int hits, int rotate) {
     LaneHead& h = g.lanes[lane];
     h.source = SRC_EUCLID;
     h.len = (uint8_t)len;
     h.euK = (uint8_t)hits;
     h.euR = (uint8_t)rotate;
+    if (hits) restLane(pj, g, lane);   // (a rhythm hits steps nobody wrote: each has the lane's resting position)
 }
 
 // A Ground lasts as long as its longest lane, in whole bars.
@@ -189,13 +192,13 @@ void defaultGrounds(Project& pj, bool hits) {
             LaneHead& h = g.lanes[i];
             h.root = s.root;
             gate(g, i, s.gate);
-            euclid(g, i, s.len, seeded ? s.hits : 0, s.rot);
+            euclid(pj, g, i, s.len, seeded ? s.hits : 0, s.rot);
             if (!seeded) h.source = SRC_STEPS;
         }
         for (int j = 0; j < kDrumLanes; ++j) {
             drumLane(g, 7 + j);
             g.lanes[7 + j].root = kSeeds[t < 4 ? t : 0][7 + j].root;
-            euclid(g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
+            euclid(pj, g, 7 + j, 16, seeded ? kDrumHits[j][t] : 0, kDrumRot[j]);
             if (!seeded) g.lanes[7 + j].source = SRC_STEPS;
         }
     }
@@ -220,24 +223,24 @@ void bootProject(Project& pj, bool hits) {
 // board's session runner load it by makeDemoV0.
 enum { OPEN, BUILD, PEAK, BREAK };
 
-void demoBass(Ground& g, int lane, bool open) {      // i, i, VI, VII over the Ground's two bars
+void demoBass(const Project& pj, Ground& g, int lane, bool open) {      // i, i, VI, VII over the Ground's two bars
     static const int8_t kNotes[] = {0, 0, 12, 0, 0, 12, -4, -4, 8, -2, -2, 10};
     g.lanes[lane].root = 33;
     gate(g, lane, 12);
-    rhythm(g, lane, "x..x..x.x..x..x.x..x..x.x..x..x.");
+    rhythm(pj, g, lane, "x..x..x.x..x..x.x..x..x.x..x..x.");
     int k = 0;
-    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) setStepNote(stepAt(g, lane, i), kNotes[(k++) % 12]);
+    for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) setStepNotch(pj, g, lane, i, kNotes[(k++) % 12]);
     for (int i = 0; i < g.lanes[lane].len; i += 4) synthLock(g, lane, i, cat(PG_FLT1, 1), (open ? 60 : 40) + (i % 16) * (open ? 3 : 1));
 }
 
-void demoStab(Ground& g, int lane, bool longTail) {
+void demoStab(const Project& pj, Ground& g, int lane, bool longTail) {
     g.lanes[lane].root = 57;
     gate(g, lane, longTail ? 90 : 10);
-    rhythm(g, lane, longTail ? "x..............................." : "......x.........x.....x.........");
+    rhythm(pj, g, lane, longTail ? "x..............................." : "......x.........x.....x.........");
     for (int i = 0; i < g.lanes[lane].len; ++i) if (stepOn(stepAt(g, lane, i))) chord(g, lane, i, kChordMin);
     if (longTail) { send(g, lane, 0, REVERB, 100); return; }
-    setStepNote(stepAt(g, lane, 16), -4);                   // the second bar's chord moves with the bass
-    setStepNote(stepAt(g, lane, 22), -2);
+    setStepNotch(pj, g, lane, 16, -4);                   // the second bar's chord moves with the bass
+    setStepNotch(pj, g, lane, 22, -2);
     send(g, lane, 22, DELAY, 90);                    // the last one into the delay
 }
 
@@ -271,22 +274,22 @@ void demoV0(Project& pj) {
     for (int i = OPEN; i <= BREAK; ++i) {
         Ground& g = pj.grounds[i];
         for (const int l : {1, 2, 4, 7, 8, 9}) drumLane(g, l);
-        if (i != BREAK) rhythm(g, 7, "x...x...x...x...");
-        if (i == BUILD || i == PEAK) rhythm(g, 8, "....x.......x...");
+        if (i != BREAK) rhythm(pj, g, 7, "x...x...x...x...");
+        if (i == BUILD || i == PEAK) rhythm(pj, g, 8, "....x.......x...");
         send(g, 8, 12, REVERB, 60);
 
-        euclid(g, 9, 16, i == BREAK ? 3 : i == OPEN ? 4 : 6, 2);
+        euclid(pj, g, 9, 16, i == BREAK ? 3 : i == OPEN ? 4 : 6, 2);
         if (i == PEAK) for (const int k : {6, 14}) { lock(g, 9, k, smp(PG_SMP, 0), HAT_OPEN); lock(g, 9, k, smp(PG_SMP, 7), 84); }
 
-        euclid(g, 1, 16, i == OPEN ? 0 : 5, 3);
-        euclid(g, 2, 16, i == PEAK ? 7 : 0, 1);
+        euclid(pj, g, 1, 16, i == OPEN ? 0 : 5, 3);
+        euclid(pj, g, 2, 16, i == PEAK ? 7 : 0, 1);
         for (int k = 0; k < cap::kStepsPerBar; ++k) lock(g, 2, k, smp(PG_SMP, 4), (k * 5) % 12 - 5);   // a drum that plays the tune
 
-        if (i == BREAK) rhythm(g, 4, "x...............");
+        if (i == BREAK) rhythm(pj, g, 4, "x...............");
 
-        if (i != BREAK) demoBass(g, 0, i == PEAK);
+        if (i != BREAK) demoBass(pj, g, 0, i == PEAK);
         else g.lanes[0].len = 32;    // the Ground keeps its two bars with the bass out
-        if (i != OPEN) demoStab(g, 3, i == BREAK);
+        if (i != OPEN) demoStab(pj, g, 3, i == BREAK);
         fitBars(g);
     }
     refreshIdle(pj);
@@ -328,12 +331,12 @@ void makeStressProject(Project& pj) {
     for (int i = 0; i < kStressSynths; ++i) {
         g.lanes[i].root = (uint8_t)(36 + i * 7);
         gate(g, i, 12);
-        rhythm(g, i, "xxxxxxxxxxxxxxxx", kNotes);
+        rhythm(pj, g, i, "xxxxxxxxxxxxxxxx", kNotes);
         for (int k = 0; k < cap::kStepsPerBar; k += 2) synthLock(g, i, k, cat(PG_FLT1, 1), 40 + k * 5);   // half the steps: a locked cutoff, so a note-on builds its own patch
     }
     for (int j = 0; j < kStressDrums; ++j) {
         drumLane(g, 6 + j);
-        rhythm(g, 6 + j, "xxxxxxxxxxxxxxxx");
+        rhythm(pj, g, 6 + j, "xxxxxxxxxxxxxxxx");
         for (int k = 0; k < cap::kStepsPerBar; k += 2) lock(g, 6 + j, k, smp(PG_SAMP, 1), 20 + k * 4);
     }
     refreshIdle(pj);
@@ -415,7 +418,7 @@ void makeExactScene(Project& pj) {
     chord(g, 0, 4, 2);
     lock(g, 0, 4, lockKeyOfStep(LS_STRUM), 30);
     stepAt(g, 0, 4).vel = 70;
-    setStepOn(stepAt(g, 0, 2), true);
+    placeStep(pj, g, 0, 2);
     for (int j = 0; j < kOldSteps; ++j) {
         synthLock(g, 1, j, cat(PG_FLT1, 1), 20 + 5 * (j % 8));
         send(g, 3, j, REVERB, 110);

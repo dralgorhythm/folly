@@ -38,7 +38,11 @@ inline uint8_t tagAt(const Ground& g, int step) {
 }
 
 inline bool laneHasNotes(const Ground& g, int lane, int but = -1) {
-    for (int i = 0; i < cap::kMaxSteps; ++i) if (i != but && stepOn(stepAt(g, lane, i))) return true;
+    const bool rhythm = g.lanes[lane].source == SRC_EUCLID;   // (a rhythm plays steps that are not on: every one written is a note of the lane's)
+    for (int i = 0; i < cap::kMaxSteps; ++i) {
+        const StepCore& s = stepAt(g, lane, i);
+        if (i != but && (stepOn(s) || (rhythm && lens::tagged(stepMarks(s))))) return true;
+    }
     return false;
 }
 // A lane's notes are written from where it is now: its ROOT over the key, and the scale. For a lane with no note on it (a note written on
@@ -69,6 +73,24 @@ inline void placeStep(const Project& pj, Ground& g, int lane, int i) {
     if (!lens::tagged(stepMarks(s))) setStepNotch(pj, g, lane, i, 0);
     setStepOn(s, true);
 }
+// A step key's press: on to off, off to on (placeStep). Over a rhythm, where the on bit silences a hit, the step it frees has its note the same way.
+inline void flipStep(const Project& pj, Ground& g, int lane, int i) {
+    StepCore& s = stepAt(g, lane, i);
+    if (stepOn(s)) setStepOn(s, false);
+    else placeStep(pj, g, lane, i);
+}
+// A lane whose hits a rhythm makes plays steps no hand turned on: each one never written takes the lane's resting position, as placeStep gives it.
+// For whoever makes a lane a rhythm, or clears a step of one.
+inline void restStep(const Project& pj, Ground& g, int lane, int i) {
+    if (!lens::tagged(stepMarks(stepAt(g, lane, i)))) setStepNotch(pj, g, lane, i, 0);
+}
+inline void restLane(const Project& pj, Ground& g, int lane) {   // its steps as far as its LENGTH (whoever makes it longer calls again)
+    for (int i = 0, n = g.lanes[lane].len < cap::kMaxSteps ? g.lanes[lane].len : cap::kMaxSteps; i < n; ++i) restStep(pj, g, lane, i);
+}
+// A Phrase's step holds a position and no marks (app/Model.h Phrase): whichever lane plays it counts it, in degrees, chord tones or semitones.
+// These name that, where a file reads or lays both a phrase's steps and a lane's.
+inline int phraseNotch(const StepCore& s) { return stepNote(s); }
+inline void setPhraseNotch(StepCore& s, int notch) { setStepNote(s, notch); setStepMarks(s, 0); }
 // The chord a Ground's progression has at `step`, worked out as the sequencer deals one (Harmony::dealTones), less what only a run knows: WANDER,
 // a tapped chord, a held bass. `iv`: kMaxChordNotes.
 inline lens::Chord chordAtStep(const Project& pj, const Ground& g, int step, int* iv) {

@@ -185,8 +185,6 @@ __attribute__((always_inline)) constexpr void setStepNote(StepCore& s, int note)
 // The flag bits other than the on bit (none yet): only for what carries a whole step's flags a field at a time (the song file, sanitizeStep).
 __attribute__((always_inline)) constexpr uint8_t stepMarks(const StepCore& s) { return (uint8_t)(s.flags_ & ~kStepOn); }
 __attribute__((always_inline)) constexpr void setStepMarks(StepCore& s, uint8_t marks) { s.flags_ = (uint8_t)((s.flags_ & kStepOn) | (marks & ~kStepOn)); }
-// The stored number where it is kept, for the NOTE and PITCH knobs' rows alone (app/Bindings.cpp): the knob table turns a number in its place.
-__attribute__((always_inline)) constexpr int8_t& stepNoteRef(StepCore& s) { return s.note_; }
 // Energy against a step (design-audit 05 §4.1): it plays while its window holds the level, and its condition agrees. In a fill = at Peak.
 // FIRST and A of B are not played yet (they play always, as before).
 constexpr bool belowWindow(const StepCore& s, int energy) { return energy < energyLo(s); }
@@ -712,7 +710,7 @@ void makeProject(Project& pj, ParamsOf paramsOf);
 constexpr int kPlainTune = 600, kTuneOctave = 120;   // tenths of a semitone: the Pitch TUNE that plays a note as it is written, and an octave
 int tunedBy(UnitId engine, const int16_t* params, ParamsOf paramsOf);   // how far a sound's own TUNE moves its notes, in whole octaves of semitones (a bass made to be played from the middle keys: -24)
 int homeRoot(int role, UnitId engine, const int16_t* params, ParamsOf paramsOf);   // the lane ROOT that puts this sound where its role plays, whatever its TUNE
-int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf);   // the lane's ROOT once it plays `is`: of another role, where that role plays (not where a hand has said FREE); in another octave of TUNE, as heard before
+int rootWith(const LaneHead& h, const Sound& was, const Sound& is, ParamsOf paramsOf);   // the lane's ROOT once it plays `is`: of another role, where that role plays (not where a hand has said its own notes: OWN NOTES, IN KEY, TO CHORD); in another octave of TUNE, as heard before
 void setEngine(Project& pj, int lane, UnitId engine, ParamsOf paramsOf);                    // silent sounds, empty Grounds: the stub every cutover stream starts on
 // Clamp everything to a valid value: a loaded file, a fuzzer's bytes. Idempotent; a valid project comes out byte-identical. With paramsOf,
 // each known unit's values are clamped to its table and zeroed past its count; an unknown id's values are kept as they are.

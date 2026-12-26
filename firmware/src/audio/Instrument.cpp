@@ -12,6 +12,7 @@
 #include <atomic>
 
 #include "app/ChordSound.h"
+#include "app/Spelling.h"
 #include "app/FxSettings.h"
 #include "app/LoopHeld.h"
 #include "app/MidiMap.h"
@@ -169,9 +170,8 @@ void Instrument::endPreview() {
 DBOY_COLD void Instrument::placeFx(int frames) { fx_.setPlace(seq_->placeBeat(frames), tp_->playing != 0 && seq_->begun(), frames); }
 
 // The trial asked for takes over (or the lane's own sound comes back), before this block's sounds are bound.
-Follow Instrument::followOf(int lane, int role) const {   // what the lane's PITCH means, with a sound of that role on it
-    const Follow f = (Follow)pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[lane].pitch;
-    return f == Follow::Auto ? roleDesc((uint8_t)role).autoFollow : f;
+Follow Instrument::followOf(int lane, int role) const {   // the grid the lane's PITCH counts on, with a sound of that role on it (app/Spelling.h)
+    return gridOf(lensOf(pj_->grounds[tp_->pat < kGrounds ? tp_->pat : 0].lanes[lane], (uint8_t)role, false));
 }
 
 DBOY_COLD void Instrument::takeTrial() {

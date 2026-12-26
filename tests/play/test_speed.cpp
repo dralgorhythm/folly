@@ -235,7 +235,7 @@ void testKept() {
     while (r.tp->gstep < 15) r.block();
     PrintPlan plan;
     planPrint(r.ring, 0, kLane, 16, 20, plan);
-    applyPrint(g, kLane, plan, g.locks, 0);
+    applyPrint(*r.pj, g, kLane, plan, g.locks, 0);
     CHECK(plan.hits == 2 && stepOn(stepAt(g, kLane, 0)) && stepOn(stepAt(g, kLane, 6)) && !stepOn(stepAt(g, kLane, 3)), "PRINT has the pass that was heard (%d hits)", plan.hits);
     CHECK(stepRate(r.lane()) == PR_NORMAL && gateLen(stepAt(g, kLane, 6).gate) == 2 * gateLen(16), "as written from then on, each as long as it was");
 }

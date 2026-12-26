@@ -6,6 +6,7 @@
 
 #include "app/HitRing.h"
 #include "app/Model.h"
+#include "app/Spelling.h"
 
 namespace app {
 
@@ -13,14 +14,18 @@ struct LaneTrack {
     static constexpr int kPlaces = 64;     // places along the lane: a quarter step at 16 steps
     static constexpr uint8_t kBefore = 0x80;   // played in the pass before this one: the playhead has not reached it again
     uint8_t at[kPlaces] = {};              // 0 nothing, else the loudest hit there, 1..127, and kBefore
-    int8_t note[kPlaces] = {};             // and its note as the ring has it (a KEY or CHORD lane: notches from BASE)
+    int8_t note[kPlaces] = {};             // and the position it played, as the lane counts them (app/Spelling.h: a KEY or CHORD lane's notches)
 };
 
 inline bool playsByItself(const LaneHead& l) { return l.source == SRC_WORLD || l.source == SRC_FOLLOW || l.source == SRC_PHRASE; }
 
 // Under an AudioHold: short, for it reads back one pass and stops. A stopped run keeps its last pass. `steps`: the lane's own steps too (HOME's
-// cells show those).
-inline void trackOf(const HitRing& ring, int lane, const LaneHead& l, int ground, bool steps, LaneTrack& out) {
+// cells show those). A hit of one of the lane's own steps is in the ring as the step stores it: its position is read here, with the step's marks.
+inline void trackOf(const HitRing& ring, const Project& pj, const Ground& g, int lane, bool steps, LaneTrack& out) {
+    const LaneHead& l = g.lanes[lane];
+    const int ground = (int)(&g - pj.grounds);
+    const Follow grid = gridOf(lensOf(pj, l, lane));
+    const uint8_t home = laneHome(l);
     const int n = l.len ? l.len : 1, now = ring.lastPos() % n;
     const int32_t last = ring.lastStep();
     if (last < 0) return;
@@ -35,7 +40,7 @@ inline void trackOf(const HitRing& ring, int lane, const LaneHead& l, int ground
         const uint32_t x = (uint32_t)(step * cap::kTicksPerStep + (int)(t % cap::kTicksPerStep)) * LaneTrack::kPlaces / (uint32_t)(n * cap::kTicksPerStep);
         uint8_t& p = out.at[x];
         const uint8_t vel = ringVel(h) ? ringVel(h) : 1;
-        if (vel > (p & 0x7f)) { p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore)); out.note[x] = h.note; }
+        if (vel > (p & 0x7f)) { p = (uint8_t)(vel | (back <= now ? 0 : LaneTrack::kBefore)); out.note[x] = ringPosition(h) || h.step >= cap::kMaxSteps ? h.note : (int8_t)lens::notchOf(h.note, stepMarks(stepAt(g, lane, h.step)), grid, home); }
     }
 }
 

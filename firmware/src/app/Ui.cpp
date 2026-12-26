@@ -380,7 +380,7 @@ void Ui::frame(UiFrameState& f) const {
             int vel = kPress;
             if (ring) {
                 const AudioHold hold(engine_);
-                if (const int n = ring->count(li)) vel = ring->at(li, n - 1).vel;
+                if (const int n = ring->count(li)) vel = ringVel(ring->at(li, n - 1));
             }
             f.glow[li] = (uint8_t)((85 + vel * 170 / 127) * step / kGlowSteps);   // a soft hit still shows
         }
@@ -388,7 +388,7 @@ void Ui::frame(UiFrameState& f) const {
         const LaneHead& l = pattern().lanes[li];
         if (home ? !playsByItself(l) : li != ps.sel && li != lane().follow) continue;
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
-        trackOf(*ring, li, l, (int)(&pattern() - pj_.grounds), !home, f.track[li]);
+        trackOf(*ring, pj_, pattern(), li, !home, f.track[li]);
     }
 }
 
@@ -492,7 +492,10 @@ void Ui::apply(const Bind& bd, int d) {
     const int arg = bd.arg;
     if (bd.id == B::Table) {
         const BindDesc& e = bindDesc(bd.bd);
-        bindApply(e, bindCtx(bd), d);
+        const BindCtx x = bindCtx(bd);
+        const int8_t note = ex_.note;
+        bindApply(e, x, d);
+        if (ex_.note != note) setStepNotch(pj_, x.g, ps.sel, ps.cursor, ex_.note);   // NOTE, PITCH: the position they turned (app/Spelling.h), spelt into the step
         if (stepExRow(bd.bd)) {
             bool fits;
             {
@@ -526,6 +529,7 @@ void Ui::apply(const Bind& bd, int d) {
         case B::Hits: {
             const AudioHold hold(engine_);   // (written steps and the rhythm that takes their place change together)
             spreadHits(pattern(), ps.sel, laneHits(pattern(), ps.sel) + sg);
+            if (ln.source == SRC_EUCLID) restLane(pj_, pattern(), ps.sel);   // (a rhythm hits steps no hand wrote: each has the lane's own note)
         }
             break;
         default: break;
@@ -2326,9 +2330,8 @@ void Ui::pressLayer(int i) {
         const int idx = ps.stepPage * 8 + i;
         if (idx >= ln.len) return;
         ps.cursor = idx;
-        StepCore& st = step(ps.sel, idx);
-        setStepOn(st, !stepOn(st));
-        stepWritten(st);
+        flipStep(pj_, pattern(), ps.sel, idx);
+        stepWritten(step(ps.sel, idx));
         dirty();
     } else {
         selectLane(i);
@@ -2359,6 +2362,7 @@ static bool writesOwn(const LaneHead& h) { return h.source == SRC_STEPS || (h.so
 void Ui::ownSteps(int l) {
     {
         const AudioHold hold(engine_);
+        if (pattern().lanes[l].source == SRC_EUCLID) restLane(pj_, pattern(), l);   // (the hits it becomes steps of each have a note)
         laneToSteps(pattern(), l);
     }
     say(Toast::LaneOnSteps, l + 1);
@@ -2383,7 +2387,7 @@ void Ui::noteKey(int i) {
     if (ps.wrote.is(ps.sel, tp_.pat, at) && stepOn(step(ps.sel, at))) at = (at + ps.wrote.steps) % len;
     StepCore& st = step(ps.sel, at);
     if (!stepOn(st)) st.gate = lane().gate;   // (not the length of a note taken off there before)
-    setStepNote(st, i);
+    setStepNotch(pj_, pattern(), ps.sel, at, i);
     setStepOn(st, true);
     stepWritten(st);
     ps.held.start(i, at, clock_.nowMs());   // (held, the knobs and the arrows are this note's)
@@ -2672,7 +2676,7 @@ void Ui::writeRecorded() {
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
             StepCore& st = stepAt(g, h.lane, h.place % len);
-            if (!stepOn(st) || (h.notch != kLiveBase && stepNote(st) != h.notch)) continue;
+            if (!stepOn(st) || (h.notch != kLiveBase && stepNotch(pj_, g, h.lane, st) != h.notch)) continue;
             take();
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
@@ -2689,10 +2693,10 @@ void Ui::writeRecorded() {
         keysRec_ |= key;
         StepCore& st = step(h.lane, h.place % ln.len);
         if (!stepOn(st) || h.notch != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
-        setStepOn(st, true);
+        if (h.notch != kLiveBase) { setStepNotch(pj_, pattern(), h.lane, h.place % ln.len, clampi(h.notch, lim::kNote.lo, lim::kNote.hi)); setStepOn(st, true); }   // a note key's note (H04c): the position it played
+        else placeStep(pj_, pattern(), h.lane, h.place % ln.len);   // (a tap says when: a step never written rests on the lane's own note)
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
-        if (h.notch != kLiveBase) setStepNote(st, clampi(h.notch, lim::kNote.lo, lim::kNote.hi));   // a note key's note (H04c)
     }
     if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].source), other + 1);
     if (any) dirty();
@@ -2836,9 +2840,8 @@ void Ui::tapStep(int idx) {
     Str<40> lab;
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
-    StepCore& st = step(ps.sel, idx);
-    setStepOn(st, !stepOn(st));
-    stepWritten(st);
+    flipStep(pj_, pattern(), ps.sel, idx);
+    stepWritten(step(ps.sel, idx));
     dirty();
 }
 

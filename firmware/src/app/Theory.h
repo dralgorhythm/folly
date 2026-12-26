@@ -261,6 +261,9 @@ static_assert(kFollows == (int)Follow::ToChord + 1, "kFollows counts Follow: a n
 // asks which of the old three a lane counts in: degrees of the scale where it follows the key, tones of the chord where it follows the chord,
 // semitones over its ROOT on the rest.
 constexpr Follow gridOf(Follow lens) { return lens == Follow::Key || lens == Follow::Chord ? lens : Follow::Free; }
+// A PITCH set to the lane's own notes (OWN NOTES, IN KEY, TO CHORD), not AUTO's reading of a sound: whoever set it meant this lane's ROOT and
+// length of note too, whatever sound comes to play it.
+constexpr bool saysOwnNotes(Follow pitch) { return pitch == Follow::Free || pitch == Follow::InKey || pitch == Follow::ToChord; }
 
 // The note a lane's stored `value` plays under the chord on `chordDegree` (a `stack` of thirds) of `scale` on `tonic`.
 inline int followNote(Follow f, int value, int tonic, int scale, int chordDegree, int stack) {

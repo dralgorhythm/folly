@@ -11,6 +11,7 @@
 #include "app/OldSynth.h"
 #include "app/Row.h"
 #include "app/SongMoves.h"
+#include "app/Spelling.h"
 #include "app/OldAmp.h"
 #include "app/OldLfo.h"
 #include "engines/ColourParams.h"
@@ -82,7 +83,7 @@ static void keepKeyLevel(Project& pj, int lane) {
         const LaneHead& h = g.lanes[lane];
         int on = 0;
         for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
-            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNote(stepAt(g, lane, s)); ++on; }
+            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNotch(pj, g, lane, stepAt(g, lane, s)); ++on; }   // (its position, as semitones on every lane: what the trim was worked out from, and a song this old has no other kind)
         if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
         hits += on;
     }

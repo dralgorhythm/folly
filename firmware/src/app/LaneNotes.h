@@ -36,7 +36,7 @@ class LaneNotes {
 };
 
 // Where a picture puts a step's notes, MIDI, lowest first (a synth lane): the ones it plays. On a CHORD lane, the ones it plays in the Ground's first
-// chord, whichever sounds: the line keeps its shape and stands still while the chords move under it.
+// chord, whichever sounds: the line keeps its shape and stands still while the chords move under it. `note`: the step's position (app/Spelling.h stepNotch).
 int drawnNotes(const Project& pj, const Ground& g, int lane, int note, int chord, int inv, int spread, int* out);
 
 }  // namespace app

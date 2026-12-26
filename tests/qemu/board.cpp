@@ -20,6 +20,7 @@
 #include "app/Params.h"
 #include "app/SampleLib.h"
 #include "app/Slicer.h"
+#include "app/Spelling.h"
 #include "app/Starters.h"
 #include "audio/Instrument.h"
 #include "BoardClock.h"
@@ -181,13 +182,13 @@ bool playKits(const char* path, int blocks) {
             app::LaneHead& h = g.lanes[0];
             h.source = app::SRC_STEPS;
             h.len = cap::kStepsPerBar;
-            h.pitch = 0;
+            h.pitch = (uint8_t)app::Follow::InKey;   // (semitones over the root, on the scale's nearest note)
             for (int i = 0; i < cap::kStepsPerBar; i += kEvery) {
                 app::StepCore& st = app::stepAt(g, 0, i);
+                app::setStepNotch(pj, g, 0, i, (int8_t)a);
                 app::setStepOn(st, true);
                 st.vel = 100;   // count-ok: a plain hit, as a Starter's x
                 st.gate = app::gateOf((kEvery - 1) * app::kGatePerStep);
-                app::setStepNote(st, (uint8_t)a);
             }
         }
         cutSlices(spec->lib->lib);

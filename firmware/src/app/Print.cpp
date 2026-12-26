@@ -151,7 +151,7 @@ void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out) {
     }
 }
 
-int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost) {
+int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost) {
     memset(&out, 0, sizeof(out));
     out.len = g.lanes[lane].len;
     int hits = 0, chords = 0;
@@ -159,6 +159,7 @@ int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase&
     for (int i = 0; i < out.len; ++i) {
         StepCore& s = out.steps[i];
         s = stepAt(g, lane, i);
+        setPhraseNotch(s, clampi(stepNotch(pj, g, lane, s), lim::kNote.lo, lim::kNote.hi));   // (a phrase's note is a position, as the lane counted it, and has no marks)
         const bool on = stepPlays(g, lane, i, false);
         setStepOn(s, on);
         if (!on) continue;

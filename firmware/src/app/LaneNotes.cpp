@@ -86,8 +86,9 @@ int drawnNotes(const Project& pj, const Ground& g, int lane, int note, int chord
     const LaneHead& ln = g.lanes[lane];
     const Follow f = Harmony::followOf(ln, pj.sounds[lane].role);
     const ChordPlace home;
+    const bool fits = lensOf(pj, ln, lane) == Follow::InKey;   // IN KEY: each note to the nearest of the scale, as the sequencer sends it (OWN NOTES: as written)
     const int n = f == Follow::Free ? chordNotes(ln.root + note, chord, inv, spread, out) : LaneNotes(pj, g, ln, home).at(f, 0, note, chord, inv, spread, out);
-    for (int k = 0; k < n; ++k) out[k] = clampi(f == Follow::Free ? scaleNote(out[k], pj.key, pj.scale) : out[k], 0, 127);
+    for (int k = 0; k < n; ++k) out[k] = clampi(fits ? scaleNote(out[k], pj.key, pj.scale) : out[k], 0, 127);
     return n;
 }
 

@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "app/Model.h"
+#include "app/Spelling.h"
 #include "app/Staged.h"
 
 // The panel's copy/paste storage, split out of Ui: one lane, one Ground and one minted card can be held at a time, each in its own slot (copying a lane leaves the
@@ -26,6 +27,7 @@ struct LaneClip {
 // One step: what it plays, and its locks
 struct StepClip {
     StepCore core;
+    int8_t notch = 0;                    // the position it sat on, as its lane counted (app/Spelling.h stepNotch): it lands on that position of the lane it is pasted on
     StepLock locks[kLocksPerStep];
     int nLocks = 0;
     UnitId engine = core::kNoUnit;       // (as LaneClip's)
@@ -70,6 +72,7 @@ public:
     void putStep(const Project& pj, int ground, int lane, int idx) {
         const Ground& g = pj.grounds[ground];
         step_.core = stepAt(g, lane, idx);
+        step_.notch = (int8_t)clampi(stepNotch(pj, g, lane, step_.core), lim::kNote.lo, lim::kNote.hi);
         int first = 0;
         step_.nLocks = findLocks(g, stepPos(lane, idx), &first);
         for (int i = 0; i < step_.nLocks; ++i) step_.locks[i] = g.locks[first + i];
@@ -133,9 +136,12 @@ inline bool pasteLane(Ground& g, int lane, const LaneClip& c, const Sound& to) {
     return all;
 }
 
-// Lay a held step at pool position `pos`, which holds no locks. False: not all of its locks found room.
-inline bool pasteStep(Ground& g, int pos, const StepClip& c, const Sound& to) {
+// Lay a held step at pool position `pos`, which holds no locks. False: not all of its locks found room. On a lane that counts as the one it came from it is
+// the step as it was written; on another it sits on the same position (a third stays the third, whatever it is the third of).
+inline bool pasteStep(const Project& pj, Ground& g, int pos, const StepClip& c, const Sound& to) {
+    const int lane = pos / cap::kMaxSteps, i = pos % cap::kMaxSteps;
     g.steps[pos] = c.core;
+    if (stepNotch(pj, g, lane, g.steps[pos]) != c.notch) setStepNotch(pj, g, lane, i, c.notch);
     bool all = true;
     for (int i = 0; i < c.nLocks; ++i)
         if (lockTravels(c.locks[i].key, to, c.engine, c.effect) && !setLock(g, pos, c.locks[i].key, c.locks[i].value)) all = false;

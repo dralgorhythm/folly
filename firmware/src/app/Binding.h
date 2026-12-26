@@ -64,9 +64,11 @@ inline void setBind(Bind b[], int i, int id, int arg = 0) { b[i] = Bind::of(id, 
 inline void setBind(Bind b[], int i, BD bd, int arg = 0) { b[i] = Bind::of(bd, arg); }
 
 // A step's extras as the field rows turn them: in the model they are locks (LS_CHORD ... in the Ground's pool), so Ui loads them into this before a
-// call and writes back what changed after (Ui::bindCtx / Ui::storeStepEx).
+// call and writes back what changed after (Ui::bindCtx / Ui::storeStepEx). And its note as NOTE and PITCH turn it: the position it sits on, as its
+// lane counts (app/Spelling.h stepNotch), which a step does not store. Ui loads it the same way and writes it back with setStepNotch.
 struct StepEx {
     uint8_t chord = 0, inv = 0, spread = 0, strum = 0;
+    int8_t note = 0;
 };
 
 // What a field binding can reach: the project, the lane on show (its head; its sound is pj.sounds[lane]) and the step under the cursor with its extras,

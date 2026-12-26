@@ -54,7 +54,8 @@ int keepLane(const Project& pj, const Ground& was, Ground& out, int lane, PrintP
 // No locks (a phrase holds none): every src is kNoStep.
 void planPhrasePrint(const Phrase& ph, const LaneHead& h, PrintPlan& out);
 // The other way: lane `lane`'s own steps, its Euclid rhythm in them, as a phrase (its steps, length and kind; the caller names it). `role`: its sound's. A lane
-// whose every hit is the scale's plain chord is a CHORD phrase. Returns the hits; `lost`, the locks a phrase can't hold.
-int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost);
+// whose every hit is the scale's plain chord is a CHORD phrase. Each note is the position its step sits on, as the lane counts (app/Spelling.h stepNotch): a
+// phrase's steps are positions. Returns the hits; `lost`, the locks a phrase can't hold.
+int stepsToPhrase(const Project& pj, const Ground& g, int lane, uint8_t role, bool sampler, Phrase& out, int& lost);
 
 }  // namespace app

@@ -34,6 +34,7 @@ const ModeController& Ui::controller() const { return const_cast<Ui*>(this)->con
 BindCtx Ui::bindCtx(const Bind& bd) const {
     Ground& g = pj_.grounds[tp_.pat];
     ex_ = stepEx(ps.sel, ps.cursor);
+    ex_.note = (int8_t)clampi(stepNotch(pj_, g, ps.sel, stepAt(g, ps.sel, ps.cursor)), lim::kNote.lo, lim::kNote.hi);
     return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
 }
 

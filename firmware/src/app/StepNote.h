@@ -10,21 +10,22 @@
 
 namespace app {
 
-// What a synth step's stored note means on screen (H04c, design 14.5): on a FREE lane semitones over ROOT, snapped to the project scale; on
-// a KEY lane a scale degree counted from BASE ("III"); on a CHORD lane a tone of whatever chord sounds ("3RD"), so it has no fixed pitch.
-// AUTO is what it means for the lane's sound (Harmony::followOf by its `role`). One home for the knob and the page.
+// What a synth step's position (app/Spelling.h stepNotch: `note` below) means on screen (H04c, design 14.5): on a lane of its own notes semitones
+// over ROOT, fitted to the project scale where its PITCH is IN KEY and exact on OWN NOTES; on a KEY lane a scale degree counted from BASE ("III");
+// on a CHORD lane a tone of whatever chord sounds ("3RD"), so it has no fixed pitch. AUTO is what it means for the lane's sound (Harmony::followOf
+// by its `role`). One home for the knob and the page.
 
 // The MIDI note the step plays, or -1 on a CHORD lane (it follows the chord).
 inline int stepPitch(const Project& pj, const LaneHead& ln, uint8_t role, int note) {
     switch (Harmony::followOf(ln, role)) {
         case Follow::Key: return clampi(degreeNote(laneTonic(ln.root, pj.key), pj.scale, ln.base + note), 0, 127);
         case Follow::Chord: return -1;
-        default: return clampi(scaleNote(ln.root + note, pj.key, pj.scale), 0, 127);
+        default: return clampi(lensOf(ln, role, false) == Follow::InKey ? scaleNote(ln.root + note, pj.key, pj.scale) : ln.root + note, 0, 127);   // (TO CHORD: as it is written, the chord is not asked here)
     }
 }
 
-// The next note of the scale up or down (dir 1 or -1) that is not the one playing now, or `note` at the end of its range: a note outside the scale plays as its
-// neighbour, so going to that neighbour would change nothing you can hear.
+// On an IN KEY lane: the next note of the scale up or down (dir 1 or -1) that is not the one playing now, or `note` at the end of its range: a note outside the
+// scale plays as its neighbour, so going to that neighbour would change nothing you can hear. (OWN NOTES plays every semitone: its knob steps by one.)
 inline int nextInScale(const Project& pj, int root, int note, int dir) {
     const int now = scaleNote(root + note, pj.key, pj.scale);
     for (int n = note + dir; n >= lim::kNote.lo && n <= lim::kNote.hi; n += dir)

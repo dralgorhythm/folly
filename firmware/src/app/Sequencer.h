@@ -375,7 +375,7 @@ class Sequencer {
         uint8_t origin;   // core::Origin of li's own hit (a follower's is Follow)
         uint8_t from;     // for the input bus: the world slot that proposed it, or WorldSlots::kFromSteps
         uint8_t ground;   // the Ground it plays in (PRINT's ring)
-        int8_t note;      // what PRINT keeps: the step's note (a world hit's: 0, the root)
+        int8_t note;      // what PRINT keeps: the step's note as it is stored (a world hit's: the position it played; an OWN NOTES lane's 0, the root)
         uint8_t gate;
         uint8_t step;     // the lane step it came from, kNoStep none (a follower's is none: its own steps are not read)
     };
@@ -384,7 +384,7 @@ class Sequencer {
         probe(core::ProbeKind::Hit, h.t, li, h.origin, h.vel);
         flash(li, nowMs);
         counted(li);
-        if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step);   // what PRINT keeps (app/Print.h)
+        if (ring_) ring_->keep(li, h.t, h.ground, h.note, h.vel, h.gate, h.step, 1, h.step == kNoStep);   // what PRINT keeps (app/Print.h): a step's own note, or (no step: a World's) the position it played
         if (heardLanes_ >> li & 1) hear(li, h.t, h.vel, h.value, h.rank, h.from);   // (a slot that follows this lane hears it once, on its tick)
         if (followers_[li]) hitFollowers(li, h, nowMs);
     }
