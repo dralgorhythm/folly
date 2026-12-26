@@ -131,7 +131,6 @@ static constexpr BindDesc kBindDescs[] = {
     // PLAY, PROJECT: the project's tempo and swing
     {BD::Tempo, "TEMPO", REF(U16, bpmHome(x.pj, x.g)), lim::kBpm.lo, lim::kBpm.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, ownPace},
     {BD::Swing, "SWING", REF(U8, swingHome(x.pj, x.g)), lim::kSwing.lo, lim::kSwing.hi, BF_FINE | BF_PLACE | BF_PCT, 0.0f, 0, 1, nullptr, nullptr, ownPace},
-    {BD::LaneLevel, "LEVEL", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::LEVEL]), -600, 60, BF_FINE, 660.0f, -600, 5, nullptr, showLevel},
     // STEP: the lane's rotation and the cursor's step
     {BD::Rotate, "ROTATE", REF(U8, x.ln.euR), 0, kMaxSteps - 1, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
     {BD::Note, nullptr, REF(I8, x.ex.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showNote},
@@ -139,7 +138,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
     {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, (float)lim::kGate.hi, 0, 1, nullptr, showGate},
     {BD::Prob, "PROB", REF(U8, x.st.prob), lim::kProb.lo, lim::kProb.hi, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
-    // STEP's second view: the lane's arpeggio, the step's chord
+    // NOTES: the lane's arpeggio, a step's chord
     {BD::ArpMode, "ARP", REF(U8, x.ln.arp.mode), 0, kArpModeCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpMode},
     {BD::ArpRate, "ARP RATE", REF(U8, x.ln.arp.rate), 0, kArpRateCount - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showArpRate, dimWithoutArp},
     {BD::ArpOct, "ARP OCT", REF(U8, x.ln.arp.oct), lim::kArpOct.lo, lim::kArpOct.hi, BF_PLACE, 0.0f, 0, 1, nullptr, nullptr, dimWithoutArp},
@@ -181,7 +180,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::ProgLength, "LENGTH", REF(U8, x.g.prog.length), 1, cap::kPhraseChords, BF_PLACE, 0.0f, 0, 1, nullptr, showLength},
     {BD::ProgWander, "WANDER", REF(U8, x.g.prog.wander), lim::kWander.lo, lim::kWander.hi, BF_FINE | BF_PCT, 100.0f},
     // HOME: the selected lane's COLOUR filter, LEVEL's neighbour: left closes a low pass, right a high pass, the middle is open
-    {BD::LaneFilter, "FILTER", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE, 2000.0f, -1000, 20, nullptr, showFilter},
+    {BD::LaneFilter, "FILTER ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::FILTER]), -1000, 1000, BF_FINE | BF_PART, 2000.0f, -1000, 20, nullptr, showFilter},
     // MIX's PUMP page: how far the lane goes down at each hit of the lane that pumps (its COLOUR DUCK)
     {BD::LanePump, "PUMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DUCK]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump, idlePump},
     // MIX and its EQ page: the lane's own tone and COMP (fx/lane/LaneStrip.h)

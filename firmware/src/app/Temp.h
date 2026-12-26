@@ -8,7 +8,7 @@
 //
 // What TEMP takes (its scope): a sound's engine values (but its GLOBAL page: part-wide settings), COLOUR (level, pan, sends, DRIFT) and LISTEN
 // depths (a column's source is setup), the shared effects (but a MODEL or an amp's MODEL and CAB: setup), the master level, the key, and the
-// playing Ground's world knobs and MISCHIEF.
+// playing Ground's world knobs, MISCHIEF and every lane's THIN.
 // Never tempo, never a model or source change, never a key press: a turn whose change reaches past the scope (its guard moved: tempo, swing,
 // scale, a sound's engine or voices, a MODEL, the Ground's steps and heads) is a setup move. It stays, and TEMP keeps nothing of it, so a
 // MODEL's side effect on CHARACTER is not a tweak to undo.
@@ -325,7 +325,14 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
     }
     const size_t g = parts::groundAt(gi);
     const size_t w0 = g + offsetof(Ground, worlds);
-    guard(g, w0 - g);
+    size_t from = g;
+    for (int l = 0; l < cap::kLanes; ++l) {   // of a lane's head only its THIN
+        const size_t t = g + offsetof(Ground, lanes) + (size_t)l * sizeof(LaneHead) + offsetof(LaneHead, rests);
+        guard(from, t - from);
+        scope(t, 1, 1, false);
+        from = t + 1;
+    }
+    guard(from, w0 - from);
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         const size_t w = w0 + (size_t)s * sizeof(WorldSetup);
         guard(w, offsetof(WorldSetup, knobs));

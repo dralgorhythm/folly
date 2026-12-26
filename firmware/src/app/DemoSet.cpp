@@ -20,7 +20,6 @@
 #include "worlds/Sandpile.h"
 #include "app/Deck.h"
 #include "app/Energy.h"
-#include "app/OldLfo.h"
 
 namespace app {
 
@@ -335,6 +334,7 @@ bool makeDemo(Project& pj) {
             {prism::RESO, 0}, {prism::FTYPE, 0}, {prism::FENV, 0}, {prism::DRIVE, 0}, {prism::ATTACK, 80}, {prism::DECAY, 4000}, {prism::SUSTAIN, 850},
             {prism::RELEASE, 700}, {prism::LFO_RATE, 560}, {prism::LFO_DEPTH, 80}, {prism::TUNE, 600}};
         for (const auto& k : kOndes) s.params[k.key] = k.v;
+        vibratoMoves(s);
         s.preset = -1;
     }
     for (const int l : {(int)D_KICK, (int)D_CLAP, (int)D_HAT, (int)D_RIDE, (int)D_TOM, (int)D_BELL, (int)D_TUNE}) {
@@ -386,7 +386,6 @@ bool makeDemo(Project& pj) {
     static_assert(kHand[0] && kHand[1] && kHand[2] && kHand[3] && kHand[4] && kHand[5] && kHand[6], "the demo's cards are in the deck");
     for (int i = 0; i < (int)(sizeof kHand / sizeof kHand[0]); ++i) pj.hand[i] = kHand[i];
     refreshIdle(pj);
-    oldLfosMove(pj);   // (TUNE's shake)
     constexpr uint8_t kLoud = 91;   // -22.7 dB over its four Grounds (tests/app/golden/starter_levels.txt)
     pj.loud = kLoud;
     return found;

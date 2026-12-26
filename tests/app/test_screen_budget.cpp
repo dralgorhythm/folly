@@ -55,12 +55,21 @@ const std::vector<View>& budgetViews() {
         {"HOUSE stairs", [](Rig& r) { full(r); r.lane(3).arp = {1, 3, 3, 80}; r.pj->sounds[3].colour[engines::colour::SLIDE] = 90; lane(r, 3); }, nullptr},   // ... and an arpeggio of three octaves
         {"HOUSE short", [](Rig& r) { full(r); r.lane(3).len = 11; lane(r, 3); }, nullptr},   // ... of eleven steps: the other lanes' windows move on each time it begins again
         {"HOUSE slices", [](Rig& r) { full(r); r.page(8, lanePageIndex(PG_SLC))[SLC_MODE] = SLICE_SYNC; lane(r, 8); for (int i = 0; i < 300; ++i) { r.sv.now += 11; r.ui->tick(); } }, nullptr},   // a loop that plays its slices by itself, and hits of its own
+        {"HOUSE notes", [](Rig& r) { full(r); lane(r, 3); r.key(Key::Osc2); }, nullptr},   // NOTES: the keyboard over the open room, a note named beside it
+        {"HOUSE phrase", [](Rig& r) { phraseLane(r, 49); r.key(Key::Sub); }, nullptr},      // hits that are nobody's steps
         {"HOUSE lanes", [](Rig& r) { makeDemo(*r.pj); lane(r, 0); }, [](Rig& r, int f) { if (f % 15 == 14) r.key(Key::Down); }},   // from lane to lane, two a second
     };
     return v;
 #else
     static const std::vector<View> v = {
         {"PLAY playhead", [](Rig&) {}, nullptr},
+        {"HOME ALL FILTER", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { r.ui->turn(1, f / 40 % 2 ? 1 : -1); }},
+        {"HOME DELAY", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) { r.ui->turn(4, f / 40 % 2 ? -1 : 1); }},
+        {"HOME lanes", [](Rig& r) { makeDemo(*r.pj); }, [](Rig& r, int f) {   // the sine held, and four lanes tapped
+            if (f % (int)(4 * 60.0 / r.pj->bpm * kFps) != 10) return;
+            r.ui->keyDown(Key::Osc1); for (int l : {3, 4, 5, 8}) { r.ui->layerDown(l); r.ui->layerUp(l); } r.ui->keyUp(Key::Osc1); r.key(Key::Lane);
+        }},
+        {"WORLD list", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); r.key(Key::Spare); }, [](Rig& r, int f) { if (f % 4 == 0) r.ui->turn(0, f / 80 % 2 ? -1 : 1); }},
         {"PLAY worlds", [](Rig& r) { makeDemo(*r.pj); for (int i = 0; i < kSounds; ++i) r.pj->sounds[i].mute = 0; }, nullptr},   // the demo with every lane on
         // the footer's NEXT comes, burns down a beat at a time and goes: three lanes muted and asked back, once a bar (sooner, and the second press takes the
         // first one back before it lands), and a Ground queued
@@ -152,9 +161,6 @@ const std::vector<View>& budgetViews() {
         // WORLD (U04): the demo set's Ground 1, from a lane that taps Fireflies (slot A) and one that taps Sandpile (B); the scene over its backdrop
         {"WORLD fireflies", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(3); r.ui->layerUp(3); r.key(Key::Osc1); }, nullptr},
         {"WORLD sandpile", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.key(Key::Osc1); }, nullptr},
-        {"SOURCE world", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc2); }, nullptr},   // Fireflies small, the lane's pass
-        {"SOURCE ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 90; r.key(Key::Osc2); }, nullptr},   // eleven stones, a light going round
-        {"SOURCE phrase", [](Rig& r) { phraseLane(r, 49); r.key(Key::Osc2); }, nullptr},                          // a rhythm in a row, ratchets side by side
         // the six worlds after the demo's two (W02-W03, W05-W08), each from the Starter that plays it (C03), the lane on its first channel selected
         {"WORLD aftershock", [](Rig& r) { r.starter("S02", 1, 0); }, nullptr},
         {"WORLD ringing", [](Rig& r) { r.starter("S03", 2, 0); }, nullptr},

@@ -51,8 +51,9 @@ struct ListenPoint {
 struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
 // bend: octaves, signed, 0 at rest: the MIDI wheel's (audio/Instrument.cpp scales it) and what moves the lane's PITCH, added up by the host. An
 // engine with kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
-// t: the lane's sample clock at this segment's start, for what moves with time across a lane's notes. PRISM's LFO FREE sets a new note's
-// phase from it, so every note of the lane is on one wave, however many patches the lane is rendered with in a segment.
+// t: the lane's sample clock at this segment's start, for what moves with time across a lane's notes: every note
+// of the lane is on one wave, however many patches the lane is rendered with in a segment. (No engine
+// the board runs reads it; one that only the tests build does.)
 // samples: the sample library, for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is the sampler's own and not part of this
 // contract; GRAIN is the one engine that reads it, and a second may still change what an engine is handed here.
 // arena: this lane's SDRAM (arenaBytes of it), null when arenaBytes is 0. An engine that needs it keeps the pointer in its patch at compile.
@@ -88,6 +89,18 @@ constexpr PresetRows presetRows(const Preset (&rows)[N]) {
     return {rows, (uint16_t)sizeof(Preset), (uint8_t)N};
 }
 
+// The knob that makes ONE voice a whole chord (FM's CHORD). Not the flag kChords: there the host plays the chord, a voice for each of its notes.
+// On a step that is a chord such a sound plays the step's root alone, in the chord forStep names; without forStep, in its own (app/ChordSound.h).
+struct ChordKnob {
+    uint8_t  param = kNoParam;   // the knob; kNoParam: this engine has none. Its ParamDef's default is a single note: a sound dealt onto a lane gets that
+    uint32_t whole = 0;          // bit v: at value v a voice plays three notes or more. So its values stay under 32, those only forStep gives too
+    // The value that plays a step's own chord: classes has bit k for a note k semitones over the root (k under 12), now is the knob as the sound has
+    // it. Answering now leaves the sound as it is. Asked only while now is a whole chord, and not on a step that locks the knob itself. RUN IN THE
+    // AUDIO INTERRUPT (Sequencer::chordStep): never in a section only the main loop may run, and named ...ForStep, as tools/stack_check.py finds it.
+    int16_t (*forStep)(int now, uint32_t classes) = nullptr;
+    bool isWhole(int v) const { return v >= 0 && v < 32 && (whole >> v & 1); }   // count-ok: the bits of `whole`
+};
+
 // A row is an `extern const EngineDesc` in the engine's own .cpp, with its id from core/Id.h; engines/Registry.cpp lists pointers to the rows.
 struct EngineDesc {
     UnitId          id;
@@ -121,12 +134,19 @@ struct EngineDesc {
     // per sample. A row that leaves it out is null: unknown, which the host takes as 1.
     float (*level  )(const void* voice);
     PresetRows presets = {};                    // presetRows(kPresets). A row that leaves it out has none. Never read in the audio interrupt
+    // For its pages, in the values v (nParams of them) as they are set, an open step's locks over them. (PRISM's picture asks with the values as
+    // they are heard.) needs: what knob p waits for before it does anything ("SUB": the knob is drawn dim and the page says NEEDS SUB), or null when
+    // it works. nameNow: the knob's name on its page, or null for its ParamDef's. A row that leaves them out: every knob always works, under its own
+    // name. These two are never called in the audio interrupt.
+    const char* (*needs  )(const int16_t* v, int p) = nullptr;
+    const char* (*nameNow)(const int16_t* v, int p) = nullptr;
+    ChordKnob chord = {};
 };
 
 static_assert(cap::kLaneVoices <= 32, "render() returns one bit per voice in a uint32_t");
 
 constexpr bool fitsCaps(const EngineDesc& d) {
-    return d.patchBytes <= cap::kPatchBytes && d.voiceBytes <= cap::kVoiceBytes && d.nParams < kNoParam;
+    return d.patchBytes <= cap::kPatchBytes && d.voiceBytes <= cap::kVoiceBytes && d.nParams < kNoParam && d.nParams <= cap::kSoundParams;
 }
 
 }  // namespace engines

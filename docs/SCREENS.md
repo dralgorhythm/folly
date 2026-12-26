@@ -6,9 +6,9 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | Key (what is printed on it) | Page | Faces, synth lane | Faces, sampler lane | Face one is played | Built |
 |---|---|---|---|---|---|
 | L | HOME | HOME | HOME | yes | yes |
-| sine wave | WORLD | WORLD A, WORLD B | WORLD A, WORLD B | yes | yes |
-| tuning fork | SOURCE | SOURCE, NOTES | SOURCE, NOTES | yes | yes |
-| ring between dots | STEP | STEPS, NOTES | STEPS, NOTES | yes | yes |
+| sine wave | WORLD | WORLD | WORLD | yes | yes |
+| tuning fork | NOTES | NOTES | NOTES | yes | yes |
+| ring between dots | STEPS | STEPS | STEPS | yes | yes |
 | curve (left) | EXCITE | by engine, below | by engine, below | yes | yes |
 | curve (middle) | BODY | by engine, below | by engine, below | yes | yes |
 | two sliders | COLOUR | by engine, below | by engine, below | yes | yes |
@@ -23,7 +23,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 
 ## The whole mix: SHIFT and the page's key, in gold
 
-The key alone is the lane's. WORLD, SOURCE, EXCITE and BODY have no such half, and say so.
+The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such half, and say so.
 
 | SHIFT + | Pages |
 |---|---|
@@ -66,4 +66,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 48. Deepest key: 4 faces (soft ceiling 3).
+Screens: 45. Deepest key: 4 faces (soft ceiling 3).

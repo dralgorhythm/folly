@@ -335,7 +335,6 @@ void Instrument::ctlPressure(int p, float v) {
     mod_[p].pressure = v;
     movers_.touch(p, v);
     lanes_->setMod(p, mod_[p]);
-    sampler_[p].setPressure(v);
 }
 
 

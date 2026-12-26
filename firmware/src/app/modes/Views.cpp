@@ -6,14 +6,14 @@
 
 namespace app {
 
-// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and M) over the 3x3 (WHEN: WORLD SOURCE STEP / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX),
+// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and M) over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX),
 // then HOME INFO UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
 // F and D hold what they held in the stock firmware (FILE: new, load, save; DRUMKIT), so the letters say it.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
     {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
-    {Place::Source, Key::Osc2, "SOURCE", Mode::Source, true, true},
-    {Place::Step, Key::Sub, "STEP", Mode::Step, true, true},
+    {Place::Notes, Key::Osc2, "NOTES", Mode::Notes, true, true},
+    {Place::Step, Key::Sub, "STEPS", Mode::Step, true, true},
     {Place::Excite, Key::Flt1, "EXCITE", Mode::Sound, true, true},
     {Place::Body, Key::Flt2, "BODY", Mode::Sound, true, true},
     {Place::Colour, Key::Grit, "COLOUR", Mode::Sound, true, true},
@@ -35,8 +35,7 @@ namespace {
 constexpr Face kSampleExcite[] = {{"SAMPLE", PG_SMP}, {"SLICE", PG_SLC}, {"LOOP", PG_LOOP}};
 constexpr Face kSampleBody[] = {{"FILTER", PG_SFLT}, {"AMP", PG_SAMP}};
 constexpr Face kSampleColour[] = {{"COLOUR", kFaceColour}, {"GRIT", PG_GRIT}};
-constexpr Face kWorld[] = {{"WORLD A", -1}, {"WORLD B", -1}};   // the two world slots (U04): the arrows show the other
-constexpr Face kSource[] = {{"SOURCE", -1}, {"NOTES", -1}};   // SOURCE: where the hits come from, then what every hit plays and does under FILL
+constexpr Face kWorld[] = {{"WORLD", -1}};
 constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): the lane's four, then the one turned last
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
 constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};   // MIX: the lane's (app/modes/MixPages.h). What is done to every lane stands behind nine dots:
@@ -46,7 +45,6 @@ constexpr Face kInfo[] = {{"HARMONY", -1}, {"SETUP", -1},   // INFO (H04a, T34):
                           {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)
                           {"FINDS", -1},
 };
-constexpr Face kStep[] = {{"STEPS", -1}, {"NOTES", -1}};   // STEP: the house, the lane keys as steps, then as notes
 
 constexpr int kFaceSlots = 7;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
 static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
@@ -97,9 +95,7 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::Excite: return smp ? table(kSampleExcite) : fromRow(p, engine);
         case Place::Body: return smp ? table(kSampleBody) : fromRow(p, engine);
         case Place::Colour: return smp ? table(kSampleColour) : fromRow(p, engine);
-        case Place::Step: return table(kStep);
         case Place::World: return table(kWorld);
-        case Place::Source: return table(kSource);
         case Place::Fx: return table(kFx);
         case Place::Mix: return table(kMix);
         case Place::Movers: return table(kMod);

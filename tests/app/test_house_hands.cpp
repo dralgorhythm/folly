@@ -1,4 +1,4 @@
-// A player's timing on STEP as a house: every thing the page does, done quickly, slowly, with either finger up first, stopped and while the
+// A player's timing on STEPS as a house: every thing the page does, done quickly, slowly, with either finger up first, stopped and while the
 // song plays, ends in the same steps as when it is done calmly, and one UNDO takes it back. Then the sloppy ones: two fingers in the wrong order, a key or
 // a knob a little behind the music.
 #include "ScreenStates.h"
@@ -78,7 +78,7 @@ const Deed kDeeds[] = {
     {"two steps held, VELOCITY", 0, none, [](Hands& h) { h.with(0, [&] { h.ui->layerDown(4); h.ms(h.t.gap); h.ui->turn(5, -9); }, [&] { h.ui->layerUp(4); }); }},
     {"a knob's own start", 0, [](Hands& h) { h.st(0, 0).vel = 60; h.ui->layerDown(1); h.ms(50); h.ui->layerUp(1); h.ms(50); h.ui->layerDown(0); h.ms(500); h.ui->layerUp(0); }, [](Hands& h) { h.ring(5); }},
     {"its own sound", 0, none, [](Hands& h) { h.with(4, Key::Flt1); h.ui->turn(0, -9); h.ms(300); }},
-    {"its own chord", 0, none, [](Hands& h) { h.with(4, Key::Sub); h.ui->turn(4, 2); h.ms(300); }},
+    {"its own chord", 0, none, [](Hands& h) { h.with(4, Key::Osc2); h.ui->turn(0, 2); h.ms(300); }},
     {"a sampler's PITCH", 8, none, [](Hands& h) { h.turn(4, 4, 2); }},
     {"a sliced step, four slices on", 8, [](Hands& h) { h.sliced(); }, [](Hands& h) { h.with(4, Key::Up); }},
 };
@@ -139,10 +139,10 @@ void wrongOrder() {
     Hands h(0);
     h.ui->keyDown(Key::Clear); h.ms(300); h.ui->layerDown(4); h.ms(60); h.ui->layerUp(4); h.ui->keyUp(Key::Clear); h.ms(50);
     CHECK(!stepOn(h.st(4, 0)) && stepOn(h.st(0, 4)), "held first: lane 5");
-    Hands n(0);   // on NOTES a key is no step: the wrong note goes, and the next one is written, however close
-    n.press(Key::Sub); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
+    Hands n(0);   // on NOTES a key is no step: the wrong note goes, and the right one is the hit's, however close
+    n.press(Key::Osc2); n.press(Key::Right); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
     n.ui->keyDown(Key::Clear); n.ms(30); n.ui->layerDown(6); n.ms(40); n.ui->layerUp(6); n.ms(20); n.ui->keyUp(Key::Clear); n.ms(50);
-    CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.notch(0, 0) == 6, "NOTES: the ring, then the right note at once (%d)", n.notch(0, 0));
+    CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.notch(0, 0) == 11, "NOTES: the ring, then the right note at once (%d)", n.notch(0, 0));
 }
 
 // The song has gone on to the next bar. For a fifth of a second a key is still meant for the bar the eye saw, at every tempo and speed
@@ -156,12 +156,13 @@ void lateKeys() {
         h.ui->layerDown(1); h.ms(80); h.ui->layerUp(1); h.ms(50);
         CHECK(stepOn(h.st(0, late < 200 ? 17 : 33)), "%d BPM, a key %d ms after the bar", bpm, late);
     }
-    for (const int bpm : {90, 170}) for (const int late : {60, 120, 300}) {   // a knob takes the note heard, and goes on turning that one
+    for (const int bpm : {90, 170}) for (const int late : {60, 120, 300}) {   // nine dots and an arrow take the note heard, and a knob goes on turning that one
         Hands h(0);
         h.pj->bpm = (uint16_t)bpm;
         h.play(1);
         while (h.tp.shownStep < 32) h.ms(1);   // (a note on it, and on 28)
         h.ms(late);
+        h.shiftKey(Key::Right);
         for (int i = 0; i < 12; ++i) { h.ui->turn(5, -1); h.ms(70); }
         const int at = late < 200 ? 28 : 32;
         CHECK(h.st(0, at).vel < 100 && h.st(0, 60 - at).vel == 100, "%d BPM, a knob %d ms after a note", bpm, late);
@@ -186,7 +187,8 @@ void legato() {
     for (const int gap : {40, 90, 250}) for (const int over : {-20, 10, 30}) {
         Hands h(0);
         for (int i = 0; i < kMaxSteps; ++i) setStepOn(h.st(0, i), false);
-        h.press(Key::Sub);
+        h.press(Key::Osc2); h.press(Key::Rec);   // (stopped with REC on: a key writes the step after the last)
+        const int white[] = {0, 2, 4, 5, 7, 9, 11, 12};
         const int tune[] = {2, 4, 6, 4, 2, 0};
         int last = -1;
         for (const int k : tune) {
@@ -197,8 +199,9 @@ void legato() {
             last = k;
         }
         h.ui->layerUp(last); h.ms(60);
-        for (int i = 0; i < (int)std::size(tune); ++i) CHECK(stepOn(h.st(0, i)) && h.notch(0, i) == tune[i], "a tune, %d ms a note, %d over: note %d is %d", gap, over, i + 1, h.notch(0, i));
-        h.ui->turn(4, 2); h.ms(60);
+        for (int i = 0; i < (int)std::size(tune); ++i) CHECK(stepOn(h.st(0, i)) && h.notch(0, i) == white[tune[i]], "a tune, %d ms a note, %d over: note %d is %d", gap, over, i + 1, h.notch(0, i));
+        h.press(Key::Rec); h.shiftKey(Key::Right);
+        h.ui->turn(0, 2); h.ms(60);
         CHECK(h.ui->stepEx(0, 5).chord && !h.ui->stepEx(0, 4).chord, "a knob after it takes the last note");
     }
 }

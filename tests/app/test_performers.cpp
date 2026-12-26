@@ -196,7 +196,7 @@ void pageTurns() {
 // bass and the leads keep theirs; the lift brings all of it back, and landing it again deals another beat.
 void anotherDrummer() {
     const uint16_t id = cardId("M30");
-    int sources = 0, dealt = 0;   // bits: the kinds of SOURCE it took over
+    int sources = 0, dealt = 0;   // bits: the kinds of pattern it took over
     for (const char* starter : {"S01", "S03", "S08", "S10", "the demo"}) {
         const std::string n = std::string("Another Drummer on ") + starter;
         Rig r;
@@ -232,10 +232,10 @@ void anotherDrummer() {
     ok(dealt && (sources & 1 << SRC_STEPS) && (sources & 1 << SRC_WORLD) && (sources & 1 << SRC_PHRASE), "it took over steps, worlds and phrases");
 }
 
-// Issue 1899: a card that lends a lane a phrase, or a length, and a hand that turns SOURCE while it lies: the lane's own length comes through.
+// Issue 1899: a card that lends a lane a phrase, or a length, and a hand that turns PATTERN while it lies: the lane's own length comes through.
 void cardsKeepTheLaneLength() {
     for (int turned = 0; turned < 2; ++turned) {
-        const std::string n = turned ? "Another Drummer, SOURCE turned back under it: " : "Another Drummer: ";
+        const std::string n = turned ? "Another Drummer, PATTERN turned back under it: " : "Another Drummer: ";
         Rig r;
         dealStarter(*r.pj, cardId("S01"), 0, true);
         Ground& g = r.pj->grounds[0];
@@ -904,6 +904,7 @@ void randomSets() {
                     const auto was = copyOf(*r.pj);
                     const int edits = r.tp.temp.n;
                     r.ui->turn(rnd(8), rnd(2) ? 5 : -5);
+                    r.sv.now += 200; r.ui->tick();   // (LANE IN lands when the hand rests)
                     if (r.tp.temp.n != edits || differs(*was, *r.pj).empty()) continue;
                     TempLog log = r.tp.temp;
                     log.held = 1;

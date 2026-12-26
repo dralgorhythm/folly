@@ -1,4 +1,4 @@
-// Every World's picture under the address and undefined-behaviour checks. A World in a song's slot, saved, loaded and seen on WORLD and SOURCE: every row
+// Every World's picture under the address and undefined-behaviour checks. A World in a song's slot, saved, loaded and seen on WORLD: every row
 // of the registry, world zero too, which a song from before #640 may name (#1845). And each World played for minutes and drawn at every tick, by its
 // presets and by knobs at random: what a picture works out from a state only now and then is met here (#1847).
 //   ctest --test-dir tests/build -R world_pages

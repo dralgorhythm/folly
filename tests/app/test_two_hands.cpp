@@ -117,12 +117,12 @@ void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is 
     lane(r, 4); ok(slots() != was && r.ui->sel() == sel, "a lane key writes its chord and picks no lane");
     r.key(Key::SongK); ok(slots() == was, "... and UNDO takes it back");
 }
-void handKnobs() {   // HAND has HOME's SWING, ENERGY and MAIN; a card that moved ENERGY takes only its own part back
+void handKnobs() {   // HAND has HOME's ENERGY and MAIN in their places; a card that moved ENERGY takes only its own part back
     Rig r; start(r);
     std::string home, hand;
-    for (int k = 1; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row but its first
+    for (int k = 2; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row's right half
     r.key(Key::Glob);
-    for (int k = 1; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row but its first
+    for (int k = 2; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row's right half
     ok(home == hand, "HAND's top knobs are HOME's");
     const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
 }
@@ -161,10 +161,10 @@ void deadKnob() {   // MOD or I held and a knob that only says why: the player u
 }
 void worldFace() {
     Rig r; start(r);
-    r.key(Key::Osc1); const int a = r.ui->face();
-    r.key(Key::Right); const int b = r.ui->face(); ok(a != b, "WORLD's other slot");
-    down(r, Key::Mixer); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->face() == b, "MIX borrowed from WORLD B: back on B");
-    wait(r, 400); tap(r, Key::Mixer); tap(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->face() == b, "MIX opened and closed again: back on B");
+    r.key(Key::Osc1); const int a = r.ui->worldPage().slot();
+    r.key(Key::Right); const int b = r.ui->worldPage().slot(); ok(a != b, "the Ground's other World");
+    down(r, Key::Mixer); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->worldPage().slot() == b, "MIX borrowed from the other World: back on it");
+    wait(r, 400); tap(r, Key::Mixer); tap(r, Key::Mixer); ok(r.ui->mode() == Mode::World && r.ui->worldPage().slot() == b, "MIX opened and closed again: back on it");
 }
 void wholeMix() {   // everything's half of a page: again, borrow and the lane's half
     Rig r; start(r);
@@ -238,10 +238,10 @@ void verbs() {
 void twoLanesAreNotTwice() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    for (int l = 2; l < 4; ++l) { setSource(g.lanes[l], SRC_EUCLID); g.lanes[l].euK = 4; setStepOn(stepAt(g, l, 0), true); }
+    for (int l = 2; l < 4; ++l) { setSource(g.lanes[l], SRC_FOLLOW); g.lanes[l].follow = 1; setStepOn(stepAt(g, l, 0), true); }
     down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
-    ok(heardFrom(g.lanes[2]) == SRC_EUCLID && heardFrom(g.lanes[3]) == SRC_EUCLID, "two lanes cleared quickly: both keep their rhythm");
-    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(heardFrom(g.lanes[3]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_EUCLID, "one lane twice: it is emptied");
+    ok(heardFrom(g.lanes[2]) == SRC_FOLLOW && heardFrom(g.lanes[3]) == SRC_FOLLOW, "two lanes cleared quickly: both go on following");
+    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(heardFrom(g.lanes[3]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_FOLLOW, "one lane twice: it is emptied");
 }
 void borrowed() {
     Rig r; start(r);

@@ -62,7 +62,7 @@ static std::string screensDoc() {
           << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\n## The whole mix: SHIFT and the page's key, in gold\n\n"
-         "The key alone is the lane's. WORLD, SOURCE, EXCITE and BODY have no such half, and say so.\n\n| SHIFT + | Pages |\n|---|---|\n";
+         "The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such half, and say so.\n\n| SHIFT + | Pages |\n|---|---|\n";
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place);
@@ -136,12 +136,6 @@ int main() {
             if (!v.built) { ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home"); continue; }
             ok(r.ui->place() == v.place && r.ui->face() == 0, at + ": the key opens it on face one");
             const int n = r.ui->faces();
-            if (v.place == Place::Step) {   // the arrows are its steps: STEP itself goes between STEPS and NOTES, and HOME is HOME's key
-                r.key(v.key); ok(r.ui->place() == v.place && r.ui->face() == 1, at + ": the key again: NOTES");
-                r.key(v.key); ok(r.ui->place() == v.place && r.ui->face() == 0 && n == 2, at + ": and back to STEPS");
-                r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, at + ": HOME goes home");
-                continue;
-            }
             const bool walk = v.place == Place::Info;   // (HARMONY's arrows walk its jetty: nine dots + an arrow are INFO's pages)
             const auto arrow = [&](Key k) { if (walk) r.shiftKey(k); else r.key(k); };
             for (int f = 1; f < n; ++f) { arrow(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
@@ -166,7 +160,7 @@ int main() {
         r.shiftKey(v.key); r.shiftKey(v.key);
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }
-    for (const Key k : {Key::Osc1, Key::Flt1, Key::Flt2}) {   // (SOURCE: KEYS, ctest play_keys)
+    for (const Key k : {Key::Osc1, Key::Flt1, Key::Flt2}) {   // (NOTES: KEYS, ctest play_keys)
         Rig r;
         r.shiftKey(k);
         ok(r.ui->mode() == Mode::Play && r.ui->toast() && strstr(r.ui->toast(), "NO WHOLE MIX"), std::string(viewOfKey(k)->name) + " says it has no whole mix");

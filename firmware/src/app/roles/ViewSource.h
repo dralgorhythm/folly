@@ -29,7 +29,7 @@ class ViewSource {
     // The Energy playing now, 0..cap::kRanks-1 (stopped: the Ground's resting level).
     virtual uint8_t worldEnergy() const = 0;
     // The WORLD page is choosing (its top knobs pick the world), and the lane that three bars gives to it, or -1: a lane plays it already.
-    virtual bool worldChoosing(int& gives) const = 0;
+    virtual bool worldChoosing() const = 0;
     virtual const char* upKey() const { return GLYPH_OK; }   // the key that goes up a level, as it is printed
     // One of the world's own knobs is being turned: its setting passes through named ones on the way, and is none of them yet.
     virtual bool worldTurning() const = 0;

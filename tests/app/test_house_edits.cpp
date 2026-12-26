@@ -1,4 +1,4 @@
-// Every edit of a step by the hands on STEP as a house, and one UNDO takes each back. The first table is every edit the Tracker could make: what it left in the
+// Every edit of a step by the hands on STEPS and NOTES as a house, and one UNDO takes each back. The first table is every edit the Tracker could make: what it left in the
 // song was written down before it went (#1690), so a line there changes only when the edit itself is meant to.
 #include "ScreenStates.h"
 
@@ -11,7 +11,7 @@ int fails = 0;
 enum Lane { SYNTH = 0, SAMPLES = 8 };   // the lanes the edits are made on
 
 struct Hands : Rig {
-    explicit Hands(int l, bool sliced) {   // a lane of 64 steps, every fourth one on, STEP open and stopped
+    explicit Hands(int l, bool sliced) {   // a lane of 64 steps, every fourth one on, STEPS open and stopped
         for (const int k : {l, 1}) {
             setSource(lane(k), SRC_STEPS);
             lane(k).len = kMaxSteps;
@@ -33,7 +33,7 @@ struct Hands : Rig {
         while (ui->stepPage() < i / 8) press(Key::Right);
         ui->layerDown(i % 8); wait(60); f(); wait(60); ui->layerUp(i % 8); wait(60);
     }
-    void notes() { if (!ui->noteKeys()) press(Key::Sub); }
+    void notes(bool hit = true) { if (!ui->noteKeys()) press(Key::Osc2); if (hit) press(Key::Right); }   // ... with its first hit picked
     std::string words(const Ground& old) const {   // what is not as it was, step by step
         const Ground& g = pj->grounds[0];
         const auto step = [this](const Ground& in, int l, int i) {
@@ -94,17 +94,17 @@ const Edit kEdits[] = {
     {"PROB", SYNTH, false, "lane 1 step 1 on note 0 vel 100 gate 16 prob 92 nudge 0 energy 12 plays 0",
         [](Hands& h) { h.held(0, [&] { h.turn(7, -8); }); }},
     {"CHORD", SYNTH, false, "lane 1 step 1 on note 0 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0 lock 92=2",
-        [](Hands& h) { h.notes(); h.turn(4, 2); }},
+        [](Hands& h) { h.notes(); h.turn(0, 2); }},
     {"INVERSION", SYNTH, false, "lane 1 step 1 on note 0 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0 lock 92=2 lock 93=1",
-        [](Hands& h) { h.notes(); h.turn(4, 2); h.turn(5, 1); }},
+        [](Hands& h) { h.notes(); h.turn(0, 2); h.turn(1, 1); }},
     {"another lane's step", SYNTH, false, "lane 2 step 3 on note 0 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0",
         [](Hands& h) { h.ui->keyDown(Key::Shift); h.tap(1); h.ui->keyUp(Key::Shift); h.tap(2); }},
     {"a sampler's PITCH", SAMPLES, false, "lane 9 step 1 on note 7 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0",
         [](Hands& h) { h.held(0, [&] { h.turn(4, 7); }); }},
     {"a step's own sample", SAMPLES, false, "lane 9 step 1 on note 0 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0 lock 0=3",
-        [](Hands& h) { h.notes(); h.turn(1, 1); h.wait(900); }},
+        [](Hands& h) { h.notes(); h.turn(0, 1); h.wait(900); }},
     {"a step's own slice", SAMPLES, true, "lane 9 step 1 on note 0 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0 lock 41=1",
-        [](Hands& h) { h.notes(); h.turn(2, 3); }},
+        [](Hands& h) { h.notes(); h.turn(1, 3); }},
     {"a sliced step's PITCH", SAMPLES, true, "lane 9 step 1 on note 12 vel 100 gate 16 prob 100 nudge 0 energy 12 plays 0",
         [](Hands& h) { h.held(0, [&] { h.turn(4, 12); }); }},
 };
@@ -128,9 +128,9 @@ void everyEdit() {
 void theRest() {
     const auto knob = [](const char* name, int lane, bool sliced, bool onNotes, int enc, int d, const std::function<bool(Hands&)>& is) {
         Hands h(lane, sliced);
-        if (onNotes && enc) h.lane(lane).arp.mode = 1;   // (the others wait for it)
+        if (onNotes && enc > 4) h.lane(lane).arp.mode = 1;   // (the others wait for it)
         const std::string was = h.song();
-        if (onNotes) { h.notes(); h.turn(enc, d); } else h.held(4, [&] { h.turn(enc, d); });
+        if (onNotes) { h.notes(false); h.turn(enc, d); } else h.held(4, [&] { h.turn(enc, d); });
         CHECK(h.song() != was && is(h), "%s", name);
         CHECK(onNotes || stepPlays(h.pj->grounds[0], lane, 4, false), "%s: the step still plays", name);
         h.press(Key::SongK);
@@ -140,39 +140,33 @@ void theRest() {
     knob("RATCHET", SYNTH, false, false, 1, 2, [](Hands& h) { return ratchet(h.st(0, 4)) > 1; });
     knob("ENERGY", SYNTH, false, false, 2, 1, [](Hands& h) { return energyLo(h.st(0, 4)) == EN_GROUND; });
     knob("PLAYS", SYNTH, false, false, 3, 1, [](Hands& h) { return h.st(0, 4).cond != COND_ALWAYS; });
-    knob("ARP", SYNTH, false, true, 0, 1, [](Hands& h) { return h.lane(0).arp.mode == 1; });
-    knob("ARP's RATE", SYNTH, false, true, 1, 1, [](Hands& h) { return h.lane(0).arp.rate == 2; });
-    knob("ARP's OCTAVES", SYNTH, false, true, 2, 1, [](Hands& h) { return h.lane(0).arp.oct == 2; });
-    knob("ARP's GATE", SYNTH, false, true, 3, 5, [](Hands& h) { return h.lane(0).arp.gate > 60; });
-    {   // VOICING and STRUM take a chord; SLIDE a step held on NOTES' keys, or the lane
+    knob("ARP", SYNTH, false, true, 4, 1, [](Hands& h) { return h.lane(0).arp.mode == 1; });
+    knob("ARP's RATE", SYNTH, false, true, 5, 1, [](Hands& h) { return h.lane(0).arp.rate == 2; });
+    knob("ARP's OCTAVES", SYNTH, false, true, 6, 1, [](Hands& h) { return h.lane(0).arp.oct == 2; });
+    knob("ARP's GATE", SYNTH, false, true, 7, 5, [](Hands& h) { return h.lane(0).arp.gate > 60; });
+    {   // VOICING and STRUM take a chord; SLIDE a hit without one
         Hands h(SYNTH, false);
-        h.notes(); h.turn(4, 2);
+        h.notes(); h.turn(0, 2);
         const std::string was = h.song();
-        h.turn(6, 1);
+        h.turn(2, 1);
         CHECK(h.ui->stepEx(0, 0).spread != 0 && h.song() != was, "VOICING");
-        h.turn(7, 4);
+        h.turn(3, 4);
         CHECK(h.ui->stepEx(0, 0).strum != 0, "STRUM");
-        Hands s(SYNTH, false);
-        s.notes(); s.turn(7, 10);
-        CHECK(s.pj->sounds[0].colour[engines::colour::SLIDE] > 0, "SLIDE, the lane's");
         Hands o(SYNTH, false);
-        o.held(4, [&] { o.press(Key::Sub); });
-        CHECK(o.ui->noteKeys() && o.ui->lockOpen() && o.ui->cursor() == 4 && stepPlays(o.pj->grounds[0], 0, 4, false), "a step held and STEP: NOTES, on that step");
-        o.turn(7, 10);
+        o.held(4, [&] { o.press(Key::Osc2); });
+        CHECK(o.ui->noteKeys() && !o.ui->lockOpen() && o.ui->stepMode().picked() && o.ui->cursor() == 4 && stepPlays(o.pj->grounds[0], 0, 4, false), "a step held and the fork: NOTES, on that step");
+        o.turn(3, 10);
         int at = 0;
         CHECK(findLocks(o.pj->grounds[0], stepPos(0, 4), &at) == 1 && !o.pj->sounds[0].colour[engines::colour::SLIDE], "SLIDE, only the way into it");
-        o.press(Key::Sub);
-        CHECK(!o.ui->lockOpen() && !o.ui->noteKeys(), "STEP again: STEPS, the lock closed");
-        o.held(4, [&] { o.press(Key::Sub); });
-        o.ui->keyDown(Key::Shift); o.press(Key::Right); o.ui->keyUp(Key::Shift);
-        CHECK(!o.ui->lockOpen(), "the frame leaves the step: the knob is the lane's again");
+        o.press(Key::Osc2);
+        CHECK(o.ui->noteKeys() && !o.ui->stepMode().picked(), "its key: the knobs are the lane's again");
     }
     for (const int lane : {(int)SYNTH, (int)SAMPLES}) {   // the lane's own knob touches no step, so the page goes on with the music
         Hands h(lane, false);
-        h.notes(); h.press(Key::Play); h.play(300);
+        h.notes(false); h.press(Key::Play); h.play(300);
         const std::string was((const char*)h.pj->grounds[0].steps, sizeof h.pj->grounds[0].steps);
         CHECK(h.mode().onMusic(), "with the music");
-        h.turn(lane == SYNTH ? 7 : 0, 1);
+        h.turn(4, 1);
         CHECK(h.mode().onMusic() && !memcmp(was.data(), h.pj->grounds[0].steps, was.size()), "lane %d: a knob of the lane's leaves the page with the music", lane);
     }
     {   // a sound of its own: the step's key and a sound's

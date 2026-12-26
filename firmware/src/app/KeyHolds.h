@@ -4,6 +4,7 @@
 // app/UiKeys.cpp reads and writes all of it.
 #include <stdint.h>
 
+#include "app/Model.h"
 #include "app/PanelState.h"
 
 namespace app {
@@ -23,6 +24,11 @@ struct KeyHolds {
     PageSpot back, from, fromBack;           // where a page key goes back to; what a held page key covers
     Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
     bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
+    bool ownPage = false;                // a page key went down on its own page: what it does there waits to see whether it is held
+    bool lanes = false;                  // held on STEPS or NOTES, the lane keys have been said to be the lanes
+    uint16_t worldTaps = 0;              // the lanes sent in or out of the World while it is held, a bit each
+    uint32_t worldHolds = 0;             // which hold it is: all of one is one step of UNDO
+    LaneHead worldHad[cap::kLanes];      // ... and how each lane was before
     uint32_t borrowAt = 0, groundAt = 0;
     int lent = 0;                        // the page it opened (Ui::spotShown)
     int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot

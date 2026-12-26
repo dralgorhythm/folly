@@ -32,38 +32,52 @@ struct ModeView {
 static bool emptySlot(const Ui& ui) { return !worlds::find(ui.worldSetup(ui.worldPage().slot()).type); }
 static void drawWorld(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const WorldMode& w = ui.worldPage();
-    if (!w.choosing()) return;
+    if (!w.listing() && !w.choosing()) return;
     const names::Lit lit = names::pick(cv, acc, w.choices(), [&](int i) { return w.choiceName(i); });
-    if (f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // the World before it plays on to the bar line
-    if (emptySlot(ui)) return;
-    names::level(cv, acc);
-    Str<24> t;
-    if (const int on = w.boards()) names::sign(cv, acc, t.num(on).add(on == 1 ? " LANE GETS ON" : " LANES GET ON").c_str());
-    if (w.gives() < 0) return;
-    t.add("LANE ").num(w.gives() + 1).add(" PLAYS IT");
-    names::sign(cv, acc, t.c_str());
+    if ((f.wait.into | f.wait.outOf) >> ui.sel() & 1 || f.wait.worlds >> w.slot() & 1) waitMark(cv, f.wait, lit.x - 3, names::kTopY - 1, lit.w + 6, names::kLine + 3, 6);   // what played before it plays on to the bar line
+    if (w.choosing()) names::level(cv, acc);
 }
 
-// WORLD's label says which lanes the world plays, and for a picked lane it does not play, the key that gives it one: the page looked like
-// the place to hand a lane over and never said it was SOURCE's.
-static void drawWorldLanes(Canvas& cv, const Ui& ui) {
+// While STEPS or RANGE turns, where the lanes' note stands: a bar of the lane. Below, its own steps, dim while they rest. Over them, where the World
+// may play: everywhere, on the steps alone or in their gaps, and as far up and down as RANGE lets its notes go.
+static void drawWeave(Canvas& cv, const Ui& ui) {
+    constexpr int kX = 15, kY = 90, kEach = 12, kW = 9, kMid = kY + 21, kFar = 15, kStepsY = kY + 42;
+    static constexpr int8_t kWay[] = {0, 3, -2, 4, -4, 1, -3, 2};   // eighths of the way, as a World's notes wander
+    const LaneHead& own = ui.lane();
+    const bool heard = own.combine != COMB_WORLD;
+    cv.fill(kX, kY, cap::kStepsPerBar * kEach + 15, 57, 0x0c0e18, 170, 6);
+    for (int i = 0; i < cap::kStepsPerBar; ++i) {
+        const int x = kX + 9 + i * kEach;
+        const bool on = own.len && i < own.len && stepPlays(ui.pattern(), ui.sel(), i, false);
+        if (on) cv.fill(x, kStepsY, kW, 6, kPartHex[ui.sel()], heard ? 255 : 90);
+        else cv.fill(x, kStepsY + 2, kW, 2, kCapInk, 50);
+        const bool open = own.combine == COMB_AGREE ? on : own.combine == COMB_STEPS_SILENCE ? !on : true;
+        if (open) cv.fill(x, art::snap(kMid - kWay[i % 8] * kFar * own.range / (4 * lim::kRange.hi)), kW, 3, 0xf0c060);   // count-ok: kWay's
+    }
+}
+
+// Whose the World on show is: a note at the top while it plays, clear of what moves on the ground of the scene. Under the scene, how several lanes go in at
+// once, for a hand that needs it: the song is stopped, or the lane picked is not in it
+static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const int slot = ui.worldPage().slot();
-    if (emptySlot(ui)) return;
-    const Ground& g = ui.pattern();
-    const auto plays = [&](int i) { return heardFrom(g.lanes[i]) == SRC_WORLD && g.lanes[i].world == slot; };
+    if (emptySlot(ui)) { Text none; none.add("NO WORLD HERE YET: TURN LANE ").num(ui.sel() + 1).add(" IN"); page::footer(cv, none.c_str()); return; }
+    Text who;
     int n = 0;
-    for (int i = 0; i < kLanes; ++i) n += plays(i);
-    Text more;
-    more.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");   // (short: the scene moves under every tile of it)
-    for (int i = 0; i < kLanes; ++i)
-        if (plays(i)) more.ch(' ').num(i + 1);
-    const bool mine = plays(ui.sel());
-    if (ui.worldPage().choosing()) return;   // (the chooser says who would play the World it is on, not this one's lanes)
-    page::note(cv, more.c_str());
-    if (mine) return;
-    Text key;
-    key.add(GLYPH_FORK " LETS IT PLAY LANE ").num(ui.sel() + 1);
-    page::footer(cv, key.c_str());
+    for (int i = 0; i < kLanes; ++i) n += worldOfLane(ui.pattern().lanes[i]) == slot;
+    who.add(n == 0 ? "NO LANE YET" : n == 1 ? "LANE" : "LANES");
+    for (int i = 0; i < kLanes; ++i) if (worldOfLane(ui.pattern().lanes[i]) == slot) who.ch(' ').num(i + 1);
+    const WorldSetup& w = ui.pattern().worlds[slot];
+    if (const worlds::WorldDesc* const d = worlds::find(w.type); n && d && d->ear == worlds::Ear::Needs && w.hear >= kLanes) who.add(GLYPH_DOT "HEARS NOTHING");   // (so it is silent)
+    if (ui.lane().rests && worldOfLane(ui.lane()) == slot) who.add(GLYPH_DOT "THIN ").num(ui.lane().rests).ch('%');   // (HOME's: some of its hits rest)
+    const bool in = worldOfLane(ui.lane()) == slot, turns = f.active == 2 || f.active == 3;   // count-ok: STEPS and RANGE, on the page's own level
+    if (!ui.worldPage().choosing()) {
+        if (turns && in && ui.lane().over) drawWeave(cv, ui);
+        else page::note(cv, who.c_str());
+    }
+    if (ui.transport().playing && in) return;
+    Text how;
+    how.add("HOLD ").add(app::keymap::capOf(Key::Osc1)).add(" AND TAP LANES");
+    page::footer(cv, how.c_str());
 }
 
 // A new place is uncovered from the side the knob turned to (Ui::uncovered): what is still covered is not drawn and stays on the glass as it was.
@@ -218,7 +232,7 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     // the table, a chord and the Ground nothing but this. `bare`: the count of what has gone
     enum Leaves : uint8_t { Never, Last, Late, Soon, First };
     struct Token { Str<20> t; uint32_t c; uint8_t bars; Leaves leaves; bool off, bare, on; };
-    constexpr int kMax = 4 + cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, the count, then the rest)
+    constexpr int kMax = 4 + 2 * cap::kLanes + 2 * kTableSlots + cap::kWorldSlots, kTokenH = 18, kPadX = 14, kGap = 4, kApart = 6;   // (the song, the Ground, the chord, the count, then the rest)
     constexpr int kBeats = cap::kStepsPerBar / cap::kStepsPerBeat, kBeatsW = kBeats * 14 - 3, kBeatsLeast = kBeats * 5 - 1;
     static const char* const kNumerals[] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     Token tk[kMax];
@@ -237,15 +251,20 @@ static void drawNext(Canvas& cv, const Ui& ui, const UiFrameState& f, int x, int
     if (w.ground >= 0 && !w.groundBars) ground();
     if (w.chord >= 0) add(kAmber, false, Late).add(kNumerals[w.chord]);
     for (int l = 0; l < cap::kLanes; ++l) if (w.mutes >> l & 1) add(kPartHex[l], ui.laneHeard(l), First).num(l + 1);
+    const auto seats = [&](uint16_t lanes, uint8_t bars) {   // (in or out of a World)
+        for (int l = 0; l < cap::kLanes; ++l) if (lanes >> l & 1) add(kPartHex[l], w.outOf >> l & 1, First, bars).num(l + 1).add(w.into >> l & 1 ? " IN" : " OUT");
+    };
+    seats((w.into | w.outOf) & ~w.late, 0);
     for (int s = 0; s < kTableSlots; ++s) {
         if (w.card[s]) add(slotColour((CardSlot)s), false, Soon);   // (no word: a small card)
         if (w.lifts >> s & 1) add(slotColour((CardSlot)s), true, Soon);
     }
-    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) add(kCapInk, false, Soon).ch((char)('A' + s));
+    for (int s = 0; s < cap::kWorldSlots; ++s) if (w.worlds >> s & 1) { const worlds::WorldDesc* const d = worlds::find(ui.worldSetup(s).type); if (d) add(kCapInk, false, Soon).upper(d->name); }   // (a World that takes another's place)
     const int count = n;   // it stands at the end of the bar line's, whose it counts
     add(kAmber, false, Never);
     tk[count].bare = true;
     tk[count].on = false;
+    seats(w.late, 2);
     if (w.ground >= 0 && w.groundBars) ground();
     bool brief = false;   // the bars as a number alone
     const auto wide = [&](int i) {
@@ -416,6 +435,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
+    else if (ui.laneByPage()) job("LANES", "LANE KEYS");       // STEPS' or NOTES' own key
     else if (ui.bigSteps()) job("KNOBS", "BIG STEPS");
     else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
@@ -425,13 +445,13 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const Place kp = ui.keyPlace();
         const ViewRow& row = viewOf(kp);
         const bool whole = ui.wholeMix();
-        const bool lanes = kp == Place::Source || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
+        const bool lanes = kp == Place::Notes || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
         Rank who = Whose;
         if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
         else { name.add("SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
-        const char* const face = kp == Place::Step || ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        const char* const face = ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // (DECK · SONG, not SONG · DECK · SONG)
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
@@ -446,10 +466,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");   // (then SONG 2/5 says it)
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
         // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): DECK's HAND (design 13.2), HARMONY (its shelf
-        // says whether a key writes or plays), STEP's two faces
-        const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? ui.noteKeys() ? "NOTES" : "STEPS" : nullptr;
+        // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
+        const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? "STEPS" : pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
         what = are != nullptr;
-        if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
+        if (pl == Place::Step) add("KEYS: STEPS", Word);   // (never STEPS · STEPS: with no room for all of it the page's name says it)
+        else if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
     } else {
         job(kModeViews[(int)ui.mode()].name);
     }
@@ -459,14 +480,14 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         add(count.c_str(), Count);
     }
     const bool plays = ui.keysOn();   // KEYS: the lane and its octave, then the notes of the lane keys where the lanes stood
-    if (plays) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, n - 1); }
+    if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
-    const bool house = pl == Place::Step;   // (STEPS and NOTES)
-    int faces = house ? 2 : ui.faces() > 1 ? ui.faces() : 0;
-    const int face = house ? ui.noteKeys() : ui.face();
+    int faces = ui.faces() > 1 ? ui.faces() : 0;
+    const int face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12;
     // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
-    const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false}};
+    const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
+                       plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)
     const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
     int head = kPad;
     for (const Mark& m : on) head += m.word ? markW(m) + 6 : 0;
@@ -537,7 +558,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             int tx = cx - 11;
             for (const int d : kSize) { cv.fill(tx, (s ? y0 + kPillH - 6 : y0 + 5) - d / 2, d, d, kCapInk); tx += d + 3; }
         }
-        if (f.wait.mutes >> li & 1) waitMark(cv, f.wait, cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, 4);
+        if ((f.wait.mutes | f.wait.into | f.wait.outOf) >> li & 1) waitMark(cv, f.wait, cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, 4);
     }
 }
 
@@ -660,15 +681,10 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
     if (ui.onFinds()) return page::findsBackdrop(ui);
-    if (ui.mode() == Mode::Step) return page::houseBackdrop();
+    if (app::PanelState::modeIsHouse(ui.mode())) return page::houseBackdrop();
     if (ui.mode() == Mode::Info && ui.face() == 0) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
-    if (ui.mode() == Mode::Source) {
-        const Backdrop* const world = heardFrom(ui.lane()) == SRC_WORLD && ui.face() == SourceMode::SOURCE ? views::backdropOf(ui.worldSetup(ui.lane().world).type) : nullptr;
-        return world ? byNight(world) : views::backdropOf(core::unit::Transport);   // the stones' meadow: a lane that plays by itself, and NOTES
-    }
-    if (ui.mode() == Mode::Step) return nullptr;
     if (ui.mode() != Mode::Sound) return shoreByNight();
     const core::UnitId engine = ui.project().sounds[ui.part()].engine;
     const Backdrop* const bd = views::backdropOf(engine);
@@ -736,7 +752,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     if (ui.mode() == Mode::Play) drawMoments(cv, f, false);
     const Mode m = ui.mode();
     drawFrost(cv, f.moments.frost, f.moments.melt, m == Mode::World || m == Mode::Fx || m == Mode::Mixer || m == Mode::Sound, capsulesOf(ui, f));
-    if (ui.mode() == Mode::World) drawWorldLanes(cv, ui);
+    if (ui.mode() == Mode::World) drawWorldLanes(cv, ui, f);
     if (f.hand) drawHand(cv, ui, f, acc);
     else if (f.shiftMap) drawShiftMap(cv, ui, acc, f.shiftMap);
     drawFrame(cv, ui, f, acc);

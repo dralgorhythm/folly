@@ -11,21 +11,19 @@ wait 0.4
 press WORLD
 on WORLD
 wait 1
-say Turn WORLD until you like the look of one.
-turn WORLD to LOOM
+say Turn LANE 3 IN until you like the look of a world. The lane is that world's to play.
+turn LANE 3 IN to LOOM
 wait 1
-say Press {KNOBS}, and the lane is the world's to play.
-press KNOBS
 world Loom
 bars 3
-say The knobs on top are the world's own now. Turn anything.
+say The knobs under the screen are the world's own. Turn anything.
 turn WEAVE by -30
 bars 2
 say Did it play something good? Press {PRINT}. Those hits are your steps now, to keep or change.
 press PRINT
 shows LANE 3 PRINTED
 wait 1
-press STEP
-on STEP
+press STEPS
+on STEPS
 bars 2
 cut

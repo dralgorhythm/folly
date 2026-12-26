@@ -38,7 +38,7 @@
     X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
     X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
     X(StepIsCopied, "A STEP IS COPIED: PASTE IT ON STEP") \
-    X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_STEP " GOES THERE")
+    X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_FORK " GOES THERE")
 
 // What waits for the bar line or the end of a Ground is no toast: the footer's NEXT shows it (gfx/Screen.cpp drawNext). A press that only queues something
 // calls Panel::queued(), which takes an older message off.
@@ -123,6 +123,7 @@
     X(RecOn, "REC ON")                                      \
     X(RecOff, "REC OFF")                                    \
     X(RecWaits, "REC WAITS FOR PLAY")                       \
+    X(RecByStep, "KEYS WRITE STEPS")                        \
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(KnobNotKept, "KNOB IS NOT KEPT")                      \
@@ -143,7 +144,7 @@
     X(KeptHitsCut, "KEPT, # HITS CUT")                      \
     X(KeptLocksLeft, "KEPT, # LOCKS LOST")                  \
     X(PhrasePrinted, "PHRASE PRINTED")                      \
-    /* phrases (the SOURCE page) */                         \
+    /* phrases (PATTERN on STEPS) */                         \
     X(NameKept, "@ KEPT")                                   \
     X(NameReplaced, "@ REPLACED")                           \
     X(KeptLocksLost, "KEPT, # LOCKS LOST")                  \
@@ -195,7 +196,6 @@
     X(LaneIsPump, "LANE # PUMPS OTHERS")                    \
     X(PumpDepthOff, "PUMP'S PAGE: DEPTH 0")                 \
     X(IntoNeedsBoth, "NEEDS DELAY AND REVERB")              \
-    X(StepHeld, "STEP # HELD")                              \
     X(LockStep, "LOCK STEP #")                              \
     X(LockOff, "LOCK OFF")                                  \
     X(NotLockable, "NOT LOCKABLE")                          \
@@ -330,15 +330,27 @@
     X(MoverAimed, "@")                                      \
     X(MoverCant, "NO MOD ON @")                             \
     X(NothingToReplace, "NOTHING TO REPLACE")               \
-    X(NoWorldInSlot, "NO WORLD IN SLOT")                    \
-    X(SourceMakesHits, "SOURCE MAKES THE HITS")             \
-    X(NotThisLanesWorld, "NOT THIS LANE'S WORLD")           \
+    X(NoWorldInSlot, "NO WORLD HERE YET")         \
+    X(SourceMakesHits, "PATTERN MAKES THE HITS")            \
+    X(LaneInNoWorld, "IN NO WORLD")                \
+    X(LaneFollows, "IT FOLLOWS LANE #")            \
+    X(NothingToThin, "NOTHING TO THIN HERE")       \
+    X(ThinRestsIt, "HOME'S THIN RESTS IT")         \
+    X(WorldsBusy, "BOTH WORLDS ARE BUSY")          \
+    X(OneWorldHere, "ONE WORLD HERE")                       \
+    X(NoStepsYet, "NO STEPS YET")                  \
+    X(LaneNoSteps, "LANE # OUT: EMPTY")            \
+    X(NoStepsToRide, "LANE # IS EMPTY")           \
+    X(WorldHearsNone, "HEARS NOTHING: KNOBS")      \
+    X(LaneInName, "LANE # IN @")                            \
+    X(LaneOut, "LANE # OUT")                                \
+    X(LaneStays, "LANE # STAYS")                            \
+    X(StepsUnder, "KEPT, ITS WORLD PLAYS")         \
+    X(HitsSometimes, "NOT ALWAYS HEARD: #")        \
     X(WorldHearsNothing, "WORLD HEARS NO LANE")             \
     X(OnlyOneSetting, "ONLY ONE SETTING HERE")              \
-    X(LanesAboard, "LANES ABOARD: #")                       \
     X(LanesKeepTiming, "LANES KEEP THEIR TIMING")           \
-    X(NeedsNormalSpeed, "NEEDS NORMAL SPEED")               \
-    X(LanePlaysName, "LANE # PLAYS @")                      \
+    X(NeedsNormalSpeed, "NEEDS RATE: NORMAL")               \
     X(NotUsedByEngine, "NOT USED BY ENGINE")                \
     X(NoSampleToSlice, "NO SAMPLE TO SLICE")                \
     X(SlicesFull, "SLICES ARE FULL")                        \
@@ -369,7 +381,6 @@
     FOLLY_HOUSE_ERRORS(X) \
     X(NoSongCopied, "NO SONG COPIED: C ON ONE COPIES IT") \
     X(MoversBusy, "ALL FOUR ARE BUSY: SET ONE TO OFF") \
-    X(OldLfo, "OLD LFO HERE: CLEAR ITS LOCKS OR TAKE") \
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \
@@ -381,7 +392,7 @@
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(PrintAfterTheBar, "NOT HEARD YET: PRINT AFTER THE BAR LINE") \
     X(LaneIsMuted, "LANE # IS MUTED: LEFT M UNMUTES IT") \
-    X(NotOnSteps, "LANE # PLAYS @: " GLYPH_FORK ", SOURCE TO STEPS") \
+    X(NotOnSteps, "LANE # PLAYS @: " GLYPH_STEP " HAS ITS PATTERN") \
     X(UndoAgainStops, "RIGHT S AGAIN STOPS AND UNDOES @") \
     X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \

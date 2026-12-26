@@ -112,7 +112,7 @@ class Boxes:   # the evening shore's painter's way of calling a box: its two cor
 def ridge(x): return int(96 + 6 * math.sin(x / 41 + .6) + 3 * math.sin(x / 15))
 
 def ruin(art):
-    """SOURCE's old tower and the arch beside it (stone_circle.py), far off and dark, its edge to the moon lit"""
+    """The old tower and the arch beside it, far off and dark, its edge to the moon lit"""
     x, y = RUIN, ridge(RUIN + 6) + 2
     art.rect(x, y - 17, 9, 17, P["CAST"])
     for k, h in ((0, 2), (3, 3), (7, 1)): art.rect(x + k, y - 17 - h, 2, h, P["CAST"])   # its broken top

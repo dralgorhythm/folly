@@ -317,7 +317,7 @@ void testOneDearThingPerBlock() {
 // chord, within RANGE of BASE; RANGE 0 plays BASE; FREE stays the root; a borrowed slot changes the chord; STRAY moves a note one notch, never
 // further; REACH widens RANGE while FILL is held; the notes do not depend on the audio block size.
 constexpr int kKeyA = 9, kMinor = 2, kRootA3 = 57;
-int g_stray = 0, g_reach = 0, g_borrow = 0, g_sampler = 0;
+int g_stray = 0, g_borrow = 0, g_sampler = 0;
 void makePitched(app::Project& pj) {
     play::makeWorldsSandpile(pj);
     pj.key = kKeyA;
@@ -328,7 +328,6 @@ void makePitched(app::Project& pj) {
     const app::Follow f[4] = {app::Follow::Key, app::Follow::Chord, app::Follow::Free, app::Follow::Key};
     const int range[4] = {4, 3, 4, 0};
     g.lanes[1].channel = 0;   // KEY and CHORD hear the same hits (channel 0, the busiest)
-    if (g_reach) { g.rest = app::EN_LIFT; g.lanes[3].channel = 0; }   // (the world builders rest at Peak, where FILL has nothing to raise)
     for (int l = 0; l < 4; ++l) {
         app::LaneHead& h = g.lanes[l];
         h.pitch = (uint8_t)f[l];
@@ -336,7 +335,6 @@ void makePitched(app::Project& pj) {
         h.base = l == 3 ? 2 : 0;
         h.range = (uint8_t)range[l];
         h.stray = (uint8_t)g_stray;
-        h.reach = (uint8_t)g_reach;
         if (g_sampler) pj.sounds[l].engine = core::unit::Sampler;
     }
 }
@@ -359,7 +357,7 @@ void testWorldPitch() {
     CHECK(app::hitNotch(0, 2, 3) == -1 && app::hitNotch(127, 2, 3) == 5 && app::hitNotch(64, 2, 3) == 2 && app::hitNotch(99, 5, 0) == 5,
           "hitNotch ends and middle");
     CHECK(app::laneTonic(57, 9) == 57 && app::laneTonic(60, 9) == 57 && app::laneTonic(56, 9) == 45, "laneTonic: the key at or below the root");
-    g_stray = g_reach = g_borrow = 0;
+    g_stray = g_borrow = 0;
     Run r(makePitched);
     r.play(8, 32);
     const std::vector<int> key = r.pitches(0), chord = r.pitches(1), free = r.pitches(2), pinned = r.pitches(3);
@@ -428,15 +426,6 @@ void testWorldPitch() {
     s2.play(8, 128);
     CHECK(s2.pitches(0) == s.pitches(0), "strays repeat (the run seed, the hit's tick)");
     g_stray = 0;
-
-    g_reach = 3;   // REACH: RANGE 0 plays BASE until FILL raises Energy above the Ground's rest, then spreads 3 degrees
-    Run f(makePitched);
-    f.play(8, 32, [](Run& x) { x.tp.fill = 1; x.tp.fillLanded = app::FH_FILL; });   // (FILL as the sequencer has it: Energy rises above rest)
-    CHECK(distinct(f.pitches(3)) >= 2, "REACH under FILL: %d distinct", distinct(f.pitches(3)));
-    Run nf(makePitched);
-    nf.play(8, 32);
-    CHECK(distinct(nf.pitches(3)) == 1, "REACH without FILL: %d distinct", distinct(nf.pitches(3)));
-    g_reach = 0;
 }
 
 }   // namespace
@@ -491,8 +480,88 @@ void testHandHeard() {
     }
 }
 
+// A lane goes into a World, or comes out, on a bar line, whenever it was asked: up to there it plays as if it never would, from there as if it
+// always had, so beat 1 sounds once. Each run asks at another place of the second bar; a World that runs ahead of the clock (QUANTIZE) too.
+void testLaneTurnsOnTheBar() {
+    constexpr int kLane = 8;
+    static int quantize, asSteps, source, lean;
+    void (*const build)(app::Project&) = [](app::Project& pj) {
+        app::makeNewProject(pj);
+        app::Ground& g = pj.grounds[0];
+        g.rest = app::EN_PEAK;
+        play::setWorld(g, 0, core::unit::Fireflies, (uint8_t)quantize, app::QG_8);
+        play::tap(g, 0, 0, 1);   // (keeps the World going)
+        play::tap(g, kLane, 0, 0);
+        play::steps(g, kLane, 1);
+        app::stepAt(g, kLane, 5).micro = -8;
+        app::LaneHead& h = g.lanes[kLane];
+        app::setSource(h, (uint8_t)source);
+        if (source == app::SRC_EUCLID) h.euK = 5;
+        if (source == app::SRC_PHRASE) {
+            app::Phrase& ph = pj.phrases[0];
+            ph.id = app::kOwnPhraseId0; ph.len = 12;
+            for (int i = 0; i < 12; i += 5) { app::freshStep(ph.steps[i], app::kGatePerStep); app::setStepOn(ph.steps[i], true); }
+            h.phrase = ph.id; h.len = ph.len;
+        }
+        if (source == app::SRC_FOLLOW) { h.follow = 2; app::setSource(g.lanes[2], app::SRC_STEPS); g.lanes[2].len = 16; for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(g, 2, i), i % 3 == 0); }
+        h.lean = (int8_t)lean;
+        h.over = !asSteps;
+    };
+    for (const int src : {app::SRC_STEPS, app::SRC_EUCLID, app::SRC_PHRASE, app::SRC_FOLLOW}) for (lean = 0; lean >= -20; lean -= 20) for (quantize = 0; quantize <= 100; quantize += 50) {
+        source = src;
+        std::vector<Hit> whole[2];
+        for (asSteps = 0; asSteps < 2; ++asSteps) { Run r(build); r.play(5); whole[asSteps] = r.lane(kLane); std::sort(whole[asSteps].begin(), whole[asSteps].end()); }
+        CHECK(whole[0] != whole[1] && !whole[0].empty() && !whole[1].empty(), "source %d: the World plays otherwise than the lane's own", source);
+        for (asSteps = 0; asSteps < 2; ++asSteps)
+            for (int at = 0; at < kBar; at += 13) {
+                Run r(build);
+                const uint64_t frame = (uint64_t)(kBar + at) * kRate * 60 / (uint64_t)(r.pj->bpm * 4 * cap::kTicksPerStep);
+                uint64_t f = 0;
+                bool asked = false, waited = false;
+                r.play(5, 32, [&](Run& now) {
+                    if (!asked && f >= frame) { now.pj->grounds[0].lanes[kLane].over = asSteps != 0; asked = true; waited = app::seatWaits(*now.pj, now.tp, kLane); }
+                    f += 32;
+                });
+                CHECK(waited && !app::seatWaits(*r.pj, r.tp, kLane), "asked at tick %d of the bar: it waits, then it is there", at);
+                std::vector<Hit> have = r.lane(kLane);
+                std::sort(have.begin(), have.end());
+                bool one = false;
+                for (int line = 2; line <= 3 && !one; ++line) {
+                    std::vector<Hit> want;
+                    for (const Hit& h : whole[asSteps]) if (h.tick < (uint32_t)(line * kBar)) want.push_back(h);
+                    for (const Hit& h : whole[!asSteps]) if (h.tick >= (uint32_t)(line * kBar)) want.push_back(h);
+                    one = have == want;
+                }
+                CHECK(one, "source %d, LEAN %d, QUANTIZE %d, %s, asked at tick %d of the bar: the change is on no one bar line", source, lean, quantize, asSteps ? "into the World" : "out of it", at);
+            }
+    }
+}
+
+// Lanes tapped in and out while the sine key is held wait for it, over bar lines too, and turn together on the first line after it is let go. One put
+// back as it was before that never moves.
+void testHeldLanesTurnTogether() {
+    Run r(play::makeWorldsFireflies);
+    app::Ground& g = r.pj->grounds[0];
+    const auto bars = [&](int b) { return (uint64_t)b * 16 * kRate * 60 / r.pj->bpm / 4 + kRate / 8; };
+    uint64_t f = 0;
+    int firstOut[2] = {-1, -1};
+    r.play(7, 32, [&](Run& now) {
+        const auto at = [&](int bar) { return f >= bars(bar) && f < bars(bar) + 32; };
+        if (at(1)) { now.tp.seatsHeld = 1; g.lanes[1].over = 0; g.lanes[3].over = 0; }
+        if (at(2)) g.lanes[2].over = 0;
+        if (at(3)) g.lanes[3].over = 1;
+        if (at(4)) now.tp.seatsHeld = 0;
+        for (int l = 1; l <= 2; ++l) if (firstOut[l - 1] < 0 && !now.tp.seat[l]) firstOut[l - 1] = now.tp.gstep;
+        CHECK(now.tp.gstep < 0 || now.tp.seat[3], "the lane put back never leaves its World");
+        f += 32;
+    });
+    CHECK(firstOut[0] == 5 * cap::kStepsPerBar && firstOut[1] == firstOut[0], "held over bars 2 to 5: out on steps %d and %d", firstOut[0], firstOut[1]);
+}
+
 int main() {
+    testHeldLanesTurnTogether();
     testTapsAndCombine();
+    testLaneTurnsOnTheBar();
     testOwnPatternUnderneath();
     testBlockSizeInvariance();
     testQuantizeAndCoupling();

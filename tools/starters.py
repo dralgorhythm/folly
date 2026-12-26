@@ -45,7 +45,7 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         when           from which ENERGY up to which each hit plays, a character a step, read beside `hits` and repeated like it: . every
                        level, - from GROUND up (gone at BREAK), + from LIFT up, ! PEAK only, b BREAK only, g BREAK and GROUND only (gone
                        once the song lifts). One character alone is the whole lane's. Beside a phrase, the lane holds the phrase's steps as
-                       its own (its SOURCE is STEPS). Beside a world it is for the lane's own hits: the world's
+                       its own (its PATTERN is YOUR STEPS). Beside a world it is for the lane's own hits: the world's
                        come and go by their rank
         notes          one per hit, whatever level it plays at, repeated: scale degrees on a KEY lane, chord tones on a CHORD lane, semitones on a FREE one.
                        "3#" or "4b" is a semitone over or under that position: a note outside the key, which a lane that follows carries with it (issue 1935)
@@ -56,12 +56,12 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
         pan            where it stands, -100 (left) to 100, when the Starter starts a song and the card's kit lands. Without a card_kit, or without
                        the card, the factory kit's own PAN stands
         root gate lean accent prob mute base range  as the lane head and steps name them (app/Model.h lim::). lean: the whole lane late, or early
-                       under 0, in 24ths of a step (SOURCE's LEAN). speed: "half" or "double", its steps at that time (SOURCE's RATE). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
-        euclid         [hits, rotation] over `len`, in place of hits: SOURCE EUCLID. `notes` are then one per step, not one per hit
-        follow         a lane's number, in place of hits: SOURCE FOLLOW, every hit and note of that lane, from this one's own root
+                       under 0, in 24ths of a step (LEAN on STEPS). speed: "half" or "double", its steps at that time (RATE on STEPS). accent: how far every third step is lifted, or under 0 the beats (app/Accent.h)
+        euclid         [hits, rotation] over `len`, in place of hits: PATTERN EUCLID. `notes` are then one per step, not one per hit
+        follow         a lane's number, in place of hits: PATTERN FOLLOW LANE, every hit and note of that lane, from this one's own root
         arp            [mode, rate, octaves]: UP, DOWN, UP/DN or RAND, 1 2 3 4 6 or 8 notes a step, 1..4 octaves (the lane's own steps only)
         strum          ms between the notes of a `chord`
-        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's SOURCE is
+        phrase         a factory phrase by name (content/phrases/factory.json), in place of hits, notes and len: the lane's PATTERN is
                        PHRASE, so CHANNEL scrolls to the next of its kind. `rotate` (the step it starts on) and `speed` are the lane's. It carries its own gate, timing and chances, plays CHORD
                        tones (bass, chord, arp) or KEY degrees (lead) by its kind, and is compiled in (tools/phrases.py gen again)
         chord          a chord name (app/Theory.h kChords) on every hit: a CHORD lane then plays the Ground's chord voiced, a KEY lane
@@ -441,6 +441,11 @@ def check_chords(tag, pr, errs):
         in_range(tag, "progression wander", pr.get("wander", 0), (0, 100), errs)
 
 
+def check_fits(lt, n, bars, errs):
+    if n > bars * STEPS_PER_BAR:   # (the Ground goes round before the lane does: half of 14 songs' tunes was never heard)
+        errs.append("%s: %d steps on a Ground of %d bars, so the last %d never play: give the Starter more `bars`" % (lt, n, bars, n - bars * STEPS_PER_BAR))
+
+
 def check_lane(lt, ln, bars, slots, fw, errs):
     if "aboard" in ln:
         name, built = slots.get(ln["aboard"], (None, None))
@@ -462,6 +467,8 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         if "when" in ln and ln["phrase"] in fw["phrases"]:
             own = fw["phrases"][ln["phrase"]]["hits"]
             check_when(lt, ln["when"], own, len(own), errs)
+        if ln["phrase"] in fw["phrases"]:
+            check_fits(lt, len(fw["phrases"][ln["phrase"]]["hits"]), bars, errs)
         if ln.get("speed", "normal") not in SPEED:
             errs.append("%s: speed is one of %s" % (lt, ", ".join(SPEED)))
         if "when" in ln and set(ln) & {"rotate", "speed"}:
@@ -471,6 +478,7 @@ def check_lane(lt, ln, bars, slots, fw, errs):
         errs.append("%s: pitch is one of %s" % (lt, ", ".join(FOLLOW)))
     n = ln.get("len", bars * STEPS_PER_BAR)
     in_range(lt, "len", n, (1, MAX_STEPS), errs)
+    check_fits(lt, n, bars, errs)
     hits = ln.get("hits", "")
     if not isinstance(hits, str) or set(hits) - HITS:
         errs.append("%s: hits uses only %s" % (lt, "".join(sorted(HITS)))); hits = ""
@@ -840,6 +848,7 @@ def self_test(deck, kits, fw):
         "an unknown speed": lambda d, k: lane(d, "S09", 0).__setitem__("speed", "quarter"),
         "a speed on a world's lane": lambda d, k: next(l for l in brief(d, "S01")["lanes"] if l.get("world")).__setitem__("speed", "half"),
         "aboard a world without an order": lambda d, k: lane(d, "S01", 0).__setitem__("aboard", "A"),
+        "a lane longer than its Ground": lambda d, k: brief(d, "S01").__setitem__("bars", 2),
         "long lane": lambda d, k: lane(d, "S01", 0).__setitem__("len", 65),
         "note out of range": lambda d, k: lane(d, "S01", 0).__setitem__("notes", [40]),
         "a note with a mark that is none": lambda d, k: lane(d, "S01", 0).__setitem__("notes", ["3x"]),

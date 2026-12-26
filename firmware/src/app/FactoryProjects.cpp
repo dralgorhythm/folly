@@ -410,14 +410,14 @@ void makeExactScene(Project& pj) {
         g.lanes[i] = demo.lanes[from];
         g.lanes[i].follow = follow;
         for (int j = 0; j < cap::kMaxSteps; ++j) stepAt(g, i, j) = stepAt(demo, from, j);
-        if (kFrom[i] < 0) { lanePlays(g.lanes[i], SRC_STEPS); g.lanes[i].euK = 0; }
+        if (kFrom[i] < 0) { lanePlays(g.lanes[i], SRC_STEPS); g.lanes[i].over = 0; g.lanes[i].euK = 0; }
     }
     chord(g, 0, 0, 3);
     lock(g, 0, 0, lockKeyOfStep(LS_INV), 1);
     chord(g, 0, 4, 2);
     lock(g, 0, 4, lockKeyOfStep(LS_STRUM), 30);
     stepAt(g, 0, 4).vel = 70;
-    placeStep(pj, g, 0, 2);
+    flipStep(pj, g, 0, 2);
     for (int j = 0; j < kOldSteps; ++j) {
         synthLock(g, 1, j, cat(PG_FLT1, 1), 20 + 5 * (j % 8));
         send(g, 3, j, REVERB, 110);

@@ -45,7 +45,8 @@ class WorldSlots {
     uint32_t ticks(int slot) const { return slots_[slot].ticks; }
     uint32_t heardLate() const { return heardLate_; }
     // The first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
-    uint32_t firstStep() const { return tp_.worldSoon ? 0 : worldStep_; }
+    uint32_t firstStep() const { return worldStep_; }
+    int settles() const { return settles_; }   // how many steps before a bar line the first of its hits may be placed, one at least
     void newAnchor() { ++clockGen_; }   // the tick clock took a new anchor: every cached due time is stale
 
     void start(core::Tick at);   // PLAY: every slot from the playing Ground's setup, on the step at `at`
@@ -109,19 +110,11 @@ class WorldSlots {
         uint8_t par = 0;         // which of the slot's two landing ticks this shadow's hits read
         uint8_t home[cap::kWorldKnobs + 1] = {};   // the home copy's knobs and MISCHIEF (TempLog::worldHome when it started)
     };
-    // A World chosen while the page chooses (Transport::worldSoon) comes on the next beat, where it would be had it begun on the last bar line: it runs
-    // that far unheard, a tick a block, in the slot's home copy (TEMP goes first where it wants that)
-    struct Join {
-        bool on = false;
-        core::Tick at = 0;       // the beat it takes the slot on
-    };
     static uint8_t sideTag(int s, int par, bool home) { return (uint8_t)(1 + s * 4 + par * 2 + (home ? 1 : 0)); }
 
     void startSlot(Run& r, int s, int gi, core::Tick at);
     void latch(Run& r, const uint8_t* knobs, uint8_t mischief);
     bool other(const Run& r, const WorldSetup& ws) const { return ws.type != r.type || ws.seed != r.seed; }   // the setup asks for another start
-    void join(int s);            // begin, or go on: at most one tick
-    void joined(Run& r, int s);  // its beat has come: it takes the slot, or, not there yet, waits for the next beat
     void setLeads(int gi);
     void nextStep();
     // A transport tick is due once its step has been read (so the lane state it meets is that step's) and it falls before the end of the block.
@@ -149,11 +142,11 @@ class WorldSlots {
     Run home_[cap::kWorldSlots];
     Due dueHome_[cap::kWorldSlots];
     Shadow shadow_[cap::kWorldSlots];
-    Join join_[cap::kWorldSlots];
     core::Tick shadowLand_[cap::kWorldSlots][2] = {};   // per slot and parity: the landing tick (~0: not landed, the tweaked copy plays)
     HeardHit heard_[kHeard] = {};
     uint8_t heardAt_ = 0;
     uint32_t heardLate_ = 0;
+    int settles_ = 1;
     uint32_t worldStep_ = 0;      // firstStep()
     uint32_t clockGen_ = 0;       // counts the tick clock's new anchors (PLAY, a tempo or swing edit, an outside clock's step)
     static_assert(cap::kWorldSlots * 2 <= 8, "HeardHit::taken holds the home copies' bits too");

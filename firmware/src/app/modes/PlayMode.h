@@ -1,26 +1,34 @@
 #ifndef __APP_MODES_PLAYMODE_H
 #define __APP_MODES_PLAYMODE_H
 
+#include "app/modes/FxMode.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
 
-// PLAY (HOME), the main screen: tempo, swing, the Ground's ENERGY and the MAIN level (design 5; P03 FILL), and the lane's root, level, length and hits.
-// The sound's engine is swapped from FILE; the Ground from SHIFT + the arrows. No view-state of its own:
-// the lane on screen is the panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
-// TEMPO and SWING (shared with PROJECT) and ROOT, LENGTH and HITS (shared with STEP) stay in Ui's switches.
+// PLAY (HOME), the main screen, for playing: over the screen the whole band (TEMPO, the FILTER everything goes through, ENERGY, MAIN; with nine dots
+// held TEMPO's knob is SWING), under it the lane picked (its DELAY, LEVEL, THIN and FILTER). No view-state of its own: the lane on screen is the
+// panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
 class PlayMode final : public ModeController {
    public:
-    explicit PlayMode(Panel& p) : p_(p) {}
+    enum Tag : int16_t { Thin = B::Mode + 90 };   // (past FxMode's, whose FxParam HOME binds too)
+    PlayMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
+    static constexpr int kBand = 4;   // count-ok: the knobs over the screen
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
-    bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool gap(const Bind& b, float& g) const override;
+    float bar(const Bind& b) const override;
+    const void* value(const Bind& b) const override { return fx_.value(b); }
     bool key(Key k) override;
 
    private:
+    bool counted() const;   // THIN counts the lane's own steps; else what it takes is known only as it plays
+    void thin(int d);
+
     Panel& p_;
+    FxMode& fx_;
 };
 
 }  // namespace app

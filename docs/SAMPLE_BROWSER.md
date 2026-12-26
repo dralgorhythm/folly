@@ -17,7 +17,7 @@ A name over 23 letters shows its first eight, `~` and its last eight (`SampleLib
 To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, tagged by role, a drum machine kept as one folder): `tools/sample_prep.py`
 (its docstring is the how-to).
 
-Every knob that picks a sample works the same way: on HOME, on SAMPLE, and as a step's own sample on STEP's NOTES. **Turn it** and it moves
+Every knob that picks a sample works the same way: on HOME, on SAMPLE, and as a hit's own sample on NOTES. **Turn it** and it moves
 one sample inside the folder. **Hold KNOBS (the ring with a line) and turn it** and it moves one folder.
 
 The knob's cell shows the folder, the place in it and the sample; with KNOBS held, the folder's place among the folders and its name. Each turn also shows the

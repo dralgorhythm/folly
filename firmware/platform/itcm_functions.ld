@@ -1,4 +1,4 @@
-/* tools/board_cost.py --itcm: 184 functions, about 59392 B, that the songs' dearest blocks waited for, and its ITCM_KEPT */
+/* tools/board_cost.py --itcm: 183 functions, about 59392 B, that the songs' dearest blocks waited for, and its ITCM_KEPT */
 *(.text._ZN2fx10readLine16EPKsiiffPfi)
 *(.text._ZN2fx4Duck3hitEi)
 *(.text._ZN2fx4Duck6struckEPfii)
@@ -109,7 +109,6 @@
 *(.text._ZN5audio8Resolver9recomposeEim)
 *(.text._ZN5audioL10settleLoopERNS_9SampleHitE)
 *(.text._ZN6worlds9transport12_GLOBAL__N_14tickEPvRKNS_7WorldInERNS_8WorldOutE)
-*(.text._ZN7engines3dsp5whiteERm)
 *(.text._ZN7engines4drum12_GLOBAL__N_111renderLayerERNS1_5LayerERKNS1_10LayerPatchEfPfi)
 *(.text._ZN7engines4drum12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i)
 *(.text._ZN7engines4drum12_GLOBAL__N_17releaseEPv)

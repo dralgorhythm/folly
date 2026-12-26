@@ -100,7 +100,7 @@ class Harmony {
     // lane's chord was moved by over its degree (lens::stackedOn)
     int rootAmong(const LaneHead& lh, Follow f, bool sampler, int stepNote, int above, core::Tick at, const int* notes, int n);
     // A world hit's note on lane li (design 14.4); `notch` gets what PRINT keeps
-    int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch);
+    int worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch);
     // STRAY (design 14.2): with chance `pct` the note moves one notch off the harmony (traced)
     int strayed(int li, int pct, Follow f, int note, core::Tick t, uint32_t k) const;
     int moved(int li, const LaneHead& lh, Follow lens, int note, uint8_t marks, core::Tick at);   // heard(), the long way

@@ -274,9 +274,10 @@ int main() {
     panel.lanePicked = -1;
 
     // Every one of these builds from the narrow boundary alone — no Ui.
-    PlayMode play(panel);
-    StepMode step(panel);
+    SourceMode laneKnobs(panel);
+    StepMode step(panel, laneKnobs);
     FxMode fx(panel);
+    PlayMode play(panel, fx);
     MixerMode mix(panel, fx);
     RecordMode rec(panel);
     SoundMode sound(panel);
@@ -324,11 +325,16 @@ int main() {
 
 
     // Every knob of STEPS that is a step's field says BF_STEP_EDIT, so its first turn on an empty step switches the step on (StepMode::touch)
-    step.setFace(0);
+    panel.ps.mode = Mode::Step;
+    ok(bindAt(step, 0).id == SourceMode::Src && bindAt(step, 5).id == B::Length, "no step picked: the lane's own knobs");
+    step.pick(0);
+    ok(bindAt(step, 0).id != SourceMode::Src && bindAt(step, 4).bd == BD::Note && bindAt(step, 7).bd == BD::Prob, "a step picked: its own");
     for (int i = 0; i < 8; ++i) {
         const Bind b = bindAt(step, i);
         if (b.id == B::Table) ok((bindDesc(b.bd).flags & BF_STEP_EDIT) != 0, "STEPS knob " + std::to_string(i + 1) + " is a step edit");
     }
+    step.unpick();
+    panel.ps.mode = Mode::Play;
 
     // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
@@ -522,19 +528,20 @@ int main() {
         ok(label(1) == "TO LEVEL", "STRING does not bend: its second stands ready as a tremolo");
     }
 
-    // SOURCE (F03): SOURCE walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
+    // STEPS (F03): PATTERN walks to PHRASE, which takes the bank's first phrase into the project; PHRASE scrolls within its KIND, KIND jumps
     // to the next kind's first; the lane takes LENGTH from the phrase; ROTATE wraps at its length
     {
         SourceMode sm(panel);
+        panel.ps.mode = Mode::Step;
         panel.ps.sel = 2;
         LaneHead& h = pj.grounds[tp.pat].lanes[2];
         setSource(h, SRC_STEPS);
         h.phrase = 0;
-        for (int i = 0; i < 5; ++i) sm.apply(bindAt(sm, 0), 1);
+        for (int i = 0; i < 2; ++i) sm.apply(bindAt(sm, 0), 1);
         sm.rest();   // (the hand rests: the lane takes it)
-        ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "SOURCE to PHRASE takes a phrase into the project");
-        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
-           "a phrase lane's knobs: KIND PHRASE ROTATE RATE, LENGTH");
+        ok(heardFrom(h) == SRC_PHRASE && h.phrase != 0 && phraseAt(pj, h.phrase), "PATTERN to PHRASE takes a phrase into the project");
+        ok(bindAt(sm, 1).id == SourceMode::Kind && bindAt(sm, 2).id == SourceMode::Pick && bindAt(sm, 3).id == SourceMode::OnFill && bindAt(sm, 4).id == SourceMode::Rate && bindAt(sm, 5).id == B::Length,
+           "a phrase lane's knobs: KIND PHRASE FILL, RATE LENGTH");
         const uint16_t first = h.phrase;
         const uint8_t kind = phraseAt(pj, first)->kind;
         sm.apply(bindAt(sm, 2), 1);
@@ -546,15 +553,19 @@ int main() {
         ok(phraseAt(pj, h.phrase) && phraseAt(pj, h.phrase)->kind != kind, "KIND moves to another kind's phrase");
         const int n = phraseAt(pj, h.phrase)->len;
         h.rotate = 0;
+        panel.ps.shift = true;
+        ok(bindAt(sm, 3).id == SourceMode::Rotate, "nine dots held: FILL's knob is ROTATE");
         sm.apply(bindAt(sm, 3), -1);
+        panel.ps.shift = false;
         ok(h.rotate == n - 1, "ROTATE wraps at the phrase's length");
         Cell c;
         sm.describe(bindAt(sm, 2), 2, c);
         ok(std::string(c.value.c_str()) == phraseAt(pj, h.phrase)->name, "PHRASE shows the phrase's name");
-        sm.setFace(SourceMode::NOTES);
-        sm.describe(bindAt(sm, 1), 1, c = Cell());
+        panel.ps.mode = Mode::Notes;
+        ok(bindAt(sm, 0).id == SourceMode::Pitch && bindAt(sm, 2).id == SourceMode::Base && bindAt(sm, 3).id == SourceMode::Stray, "NOTES: PITCH ROOT BASE STRAY");
+        sm.describe(bindAt(sm, 2), 2, c = Cell());
         ok(c.dis, "BASE is off on a FREE lane");
-        sm.setFace(SourceMode::SOURCE);
+        panel.ps.mode = Mode::Step;
         {   // LILT: off in the middle, every third step to the right, the beats to the left, a fast turn stops in the middle
             auto lilt = [&](int d) { if (d) sm.apply(bindAt(sm, 6), d); sm.describe(bindAt(sm, 6), 6, c = Cell()); return std::string(c.label.c_str()) + " " + c.value.c_str() + " " + c.dest.c_str(); };
             ok(lilt(0) == "LILT OFF ", "LILT starts off: " + lilt(0));
@@ -595,88 +606,125 @@ int main() {
         sm.apply(bindAt(sm, 2), -1);
         ok(tp.landings.empty(), "PHRASE alone waits for the bar line");
         tp.playing = 0;
-        // WORLD A: COMBINE and the lane's CHANNEL (which world the slot holds is the WORLD page's to choose)
-        while (SourceMode::sourcePlace(h) != 2) { sm.apply(bindAt(sm, 0), -1); sm.rest(); }   // (WORLD A)
-        ok(h.world == 0 && bindAt(sm, 1).id == SourceMode::Combine && bindAt(sm, 2).id == SourceMode::Channel, "a world lane's knobs: COMBINE CHANNEL");
-        WorldSetup& w = pj.grounds[tp.pat].worlds[0];
-        w.type = core::kNoUnit;
-        sm.describe(bindAt(sm, 2), 2, c = Cell());
-        ok(c.dis, "an empty slot has no channel to turn");
-        w.type = core::unit::Fireflies;
-        h.channel = 0;
-        sm.apply(bindAt(sm, 2), 1);
-        sm.describe(bindAt(sm, 2), 2, c = Cell());
-        ok(h.channel == 1 && std::string(c.value.c_str()) == "FLY 2", "CHANNEL turns the lane's, named by the world");
-        // CHOOSE on the WORLD page (B10)
+        // WORLD: a lane goes into a World over its own pattern, and lifts off again
         WorldMode wm(panel);
+        Ground& gr = pj.grounds[tp.pat];
+        WorldSetup& w = gr.worlds[0];
+        for (LaneHead& l : gr.lanes) { l.over = 0; setSource(l, SRC_STEPS); l.channel = 0; }
+        for (WorldSetup& one : gr.worlds) { one.type = core::kNoUnit; one.hear = kHearNone; }
+        for (int l = 0; l < 2; ++l) setStepOn(stepAt(gr, l, 0), true);   // (two that play)
+        const int lane = panel.ps.sel;
+        h.source = SRC_EUCLID;
+        const uint8_t steps = h.len;
         const auto pick = [&](int d) { wm.apply(bindAt(wm, 0), d); wm.rest(); };   // a click, and the hand rests
-        w.type = core::kNoUnit;
-        w.hear = kHearNone;
-        setSource(h, SRC_STEPS);
+        const auto cell = [&](int i) { wm.describe(bindAt(wm, i), i, c = Cell()); return std::string(c.value.c_str()); };
         wm.entered();
-        ok(wm.choosing() && bindAt(wm, 0).id == WorldMode::Type && bindAt(wm, 3).id == WorldMode::Hears, "an empty slot is choosing: WORLD PRESET SEED HEARS");
-        for (int i = 1; i < cap::kPageKnobs; ++i) { Cell e; wm.describe(bindAt(wm, i), i, e); ok(e.dis && e.why != Toast::None, std::string("nothing hears ") + e.label.c_str() + " there, and it says so"); }
+        ok(!wm.choosing() && wm.listing() && cell(0) == "NO WORLD" && std::string(c.label.c_str()) == "LANE " + std::to_string(lane + 1) + " IN", "a Ground with no World lists them");
+        for (int i = 1; i < cap::kPageKnobs; ++i) { cell(i); ok(c.dis && c.why != Toast::None, std::string("nothing turns ") + c.label.c_str() + " there, and it says so"); }
         wm.key(Key::Ok);
-        ok(wm.choosing() && heardFrom(h) == SRC_STEPS, "three bars with no world changes nothing");
+        ok(!wm.choosing() && !h.over, "and there is nothing to set up yet");
         pick(1);
         const worlds::WorldDesc* d = worlds::find(w.type);
-        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && wm.choosing(), "WORLD from EMPTY takes the first world that plays, at its knob defaults");
-        int offered = 1;   // (that first one)
-        int named = 0, presets = 0;
+        ok(d && d->id == core::unit::Fireflies && w.knobs[0] == d->knob[0].def && h.over && h.world == 0, "one click: the lane is in the first World, at its knob defaults");
+        ok(h.source == SRC_EUCLID && h.len == steps && h.combine == COMB_WORLD, "its own pattern is as it was, underneath");
+        ok(h.channel == d->first, "it has the part the World leads with");
+        wm.apply(bindAt(wm, 1), 1);
+        ok(h.channel == d->first + 1 && cell(1) == "FLY " + std::to_string(d->first + 2) && std::string(c.label.c_str()) == "PART", "PART turns it, named by the World");
+        ok(cell(2) == "REST", "its own steps rest");
+        wm.apply(bindAt(wm, 2), 1);
+        ok(cell(2) == "PLAY TOO" && h.combine == COMB_BOTH, "or play too");
+        pick(-1);
+        ok(!h.over && w.type == core::kNoUnit && h.source == SRC_EUCLID, "back to NO WORLD: the lane has its own pattern, and the World is gone with it");
+        int offered = 0, presets = 0, named = 0;
         bool transport = false;
-        for (int i = 0; i < worlds::count() + 2; ++i) {
-            d = worlds::find(w.type);
-            ok(d->presets > 0 && worlds::presetOf(*d, w.knobs) >= 0, std::string("a world starts on a preset: ") + d->name);
-            const core::UnitId was = w.type;
+        for (int i = 0; i < worlds::places() + 2; ++i) {
+            const core::UnitId was = worldOfLane(h) >= 0 ? gr.worlds[worldOfLane(h)].type : core::kNoUnit;
+            setStepRate(h, PR_NORMAL);
+            pick(1);
+            const int s = worldOfLane(h);
+            ok(s >= 0, "the lane is in a World");
+            if (s < 0) break;
+            const WorldSetup& on = gr.worlds[s];
+            if (on.type == was) break;
+            ++offered;
+            transport |= on.type == core::unit::Transport;
+            ok(worlds::find(gr.worlds[1 - s].type) == nullptr, "a World only walked past leaves nothing");   // count-ok: two places
+            d = worlds::find(on.type);
+            ok(d->presets > 0 && worlds::presetOf(*d, on.knobs) >= 0, std::string("a world starts on a preset: ") + d->name);
+            wm.key(Key::Ok);
             for (int k = 0; k < d->presets; ++k) wm.apply(bindAt(wm, 1), -1);
             for (int k = 0; k < d->presets; ++k, wm.apply(bindAt(wm, 1), 1)) {
-                named += worlds::presetOf(*d, w.knobs) == k;
-                if (std::string(d->preset[k].name) == "Landslide") ok(!memcmp(w.knobs, d->preset[k].knobs, sizeof(w.knobs)), "Landslide is reached from the panel");
+                named += worlds::presetOf(*d, on.knobs) == k;
+                if (std::string(d->preset[k].name) == "Landslide") ok(!memcmp(on.knobs, d->preset[k].knobs, sizeof(on.knobs)), "Landslide is reached from the panel");
             }
             presets += d->presets;
-            pick(1);
-            offered += w.type != was;
-            transport |= w.type == core::unit::Transport;
-            if (w.type == was) break;
+            wm.key(Key::Ok);
         }
-        ok(!transport && offered == worlds::count() - 1, "WORLD offers every world but world zero, which plays nothing (B3)");
+        ok(!transport && offered == worlds::places(), "every World is offered but world zero, which plays nothing (B3): " + std::to_string(offered));
         ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));   // count-ok: nine worlds of four at least
         int value = 0, lo = 0, hi = 0;
-        ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == offered, "its place runs from EMPTY to the last world");
-        Bind own = bindAt(wm, 0);
-        own.id = WorldMode::WorldKnob;
-        own.arg = 0;
-        const int by = worlds::stopOf(*d, w.knobs, 0).at ? -1 : 1;
+        ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == worlds::places(), "its place runs from NO WORLD to the last");
+        // the level above, and the World's own four on the page
+        while (worlds::find(gr.worlds[worldOfLane(h)].type)->id != core::unit::Fireflies) pick(-1);
+        WorldSetup& f = gr.worlds[h.world];
+        d = worlds::find(f.type);
+        const int by = worlds::stopOf(*d, f.knobs, 0).at ? -1 : 1;
+        const Bind own = bindAt(wm, 4);
+        ok(own.id == WorldMode::WorldKnob && own.arg == 0, "the bottom row is the World's");
+        wm.key(Key::Ok);
+        ok(wm.choosing() && bindAt(wm, 1).id == WorldMode::Preset && bindAt(wm, 3).id == WorldMode::Hears, "the level above: LANE IN, PRESET, SEED, HEARS");
         wm.apply(own, by);
         wm.apply(own, -by);
-        wm.describe(bindAt(wm, 1), 1, c = Cell());
-        ok(std::string(c.value.c_str()) != "YOUR OWN", "a knob turned away and back is the preset still: " + std::string(c.value.c_str()));
+        ok(cell(1) != "YOUR OWN", "a knob turned away and back is the preset still");
         wm.apply(own, by);
-        wm.describe(bindAt(wm, 1), 1, c = Cell());
-        ok(std::string(c.value.c_str()) == "YOUR OWN", "a knob moved off the preset says so");
-        const uint32_t seed = w.seed;
+        ok(cell(1) == "YOUR OWN", "a knob moved off the preset says so");
+        const uint32_t seed = f.seed;
         wm.apply(bindAt(wm, 2), 3);
-        ok(w.seed == seed + 3, "SEED turns the slot's seed");
-        w.mischief = 2;
+        ok(f.seed == seed + 3, "SEED turns the World's seed");
+        f.mischief = 2;
         wm.apply(bindAt(wm, 5), -1);
-        ok(w.mischief == 1, "MISCHIEF turns the slot's");
-        while (w.type != core::unit::Aftershock) pick(-1);
-        ok(w.hear < cap::kLanes && w.hear != panel.ps.sel, "a world silent without a lane to hear picks one that plays: " + std::to_string(w.hear));
-        const uint8_t steps = h.len;
+        ok(f.mischief == 1, "MISCHIEF turns the World's");
         wm.key(Key::Ok);
-        ok(!wm.choosing() && heardFrom(h) == SRC_WORLD && h.world == 0 && h.len == steps, "three bars gives a world no lane plays to the selected lane");
-        wm.key(Key::Ok);
-        ok(wm.choosing(), "and opens CHOOSE again");
-        setSource(pj.grounds[tp.pat].lanes[5], SRC_STEPS);
-        panel.ps.sel = 5;
-        wm.key(Key::Ok);
-        ok(heardFrom(pj.grounds[tp.pat].lanes[5]) == SRC_STEPS, "a world a lane plays already is only closed: the selected lane keeps its steps");
-        panel.ps.sel = 2;
-        wm.key(Key::Ok);
-        for (int i = 0; i <= worlds::places(); ++i) pick(-1);
-        ok(w.type == core::kNoUnit && wm.choosing(), "and WORLD goes back to EMPTY");
-        while (heardFrom(h) != SRC_STEPS) { sm.apply(bindAt(sm, 0), -1); sm.rest(); }
-        ok(heardFrom(h) == SRC_STEPS, "SOURCE back to STEPS");
+        // one that hears nothing by itself listens to a lane that plays, never to its own
+        for (int i = 0; i <= worlds::places() && gr.worlds[h.over ? h.world : 0].type != core::unit::Aftershock; ++i) pick(1);
+        for (int i = 0; i <= worlds::places() && gr.worlds[h.over ? h.world : 0].type != core::unit::Aftershock; ++i) pick(-1);
+        const WorldSetup& ear = gr.worlds[h.world];
+        ok(ear.type == core::unit::Aftershock && ear.hear < cap::kLanes && ear.hear != lane, "a World silent without a lane to hear picks one that plays: " + std::to_string(ear.hear));
+        ok(h.world == cap::kWorldSlots - 1, "and it is run last, after what it may hear");
+        const int on = h.world;
+        {   // the only lane it can hear goes in and comes out again: it hears it as before
+            const int only = ear.hear;
+            uint8_t mutes[cap::kLanes];
+            for (int l = 0; l < cap::kLanes; ++l) { mutes[l] = pj.sounds[l].mute; pj.sounds[l].mute = l != only; }
+            const bool in = wm.give(only, on), deaf = ear.hear == kHearNone;
+            wm.give(only, -1);
+            ok(in && deaf && ear.hear == only, "a World that has gone deaf hears the lane again once it is out: " + std::to_string(ear.hear));
+            for (int l = 0; l < cap::kLanes; ++l) pj.sounds[l].mute = mutes[l];
+        }
+        // several lanes in one World, each its own part, and who may push whom out
+        const int other = lane == 5 ? 6 : 5;
+        ok(wm.give(other, on) && gr.lanes[other].over && gr.lanes[other].channel != h.channel, "another lane goes in too, with a part of its own");
+        ok(wm.give(ear.hear, on) && ear.hear != kHearNone && !(gr.lanes[ear.hear].over && gr.lanes[ear.hear].world == on), "the lane it hears goes in: it hears another");
+        gr.lanes[other].combine = COMB_AGREE;
+        const uint8_t part = gr.lanes[other].channel;
+        wm.give(other, -1);
+        ok(!gr.lanes[other].over && wm.give(other, on) && gr.lanes[other].channel == part && gr.lanes[other].combine == COMB_AGREE, "out and in again: the part and what its steps do are as they were");
+        pick(-1);
+        ok(h.over && h.world != on && worlds::find(gr.worlds[on].type), "a World others are in stays when one lane goes to another");
+        gr.lanes[7].over = 1;
+        gr.lanes[7].world = h.world;
+        const core::UnitId a = gr.worlds[0].type, b = gr.worlds[1].type;
+        const int seven = h.world;
+        wm.entered();
+        std::set<int> stops;
+        for (int i = 0; i < 2 * worlds::places(); ++i) { pick(i < worlds::places() ? -1 : 1); stops.insert(worldOfLane(h)); }
+        ok(gr.worlds[0].type == a && gr.worlds[1].type == b && stops == std::set<int>({-1, 0, 1}), "both Worlds are others' too: the knob goes between NO WORLD and those, and neither goes");
+        (void)wm.give(lane, seven);
+        gr.lanes[7].over = 0;
+        setSource(gr.lanes[8], SRC_FOLLOW);
+        ok(wm.give(8, on) && gr.lanes[8].source == SRC_FOLLOW, "a lane that follows goes into one as well, and follows on when it comes out");
+        for (LaneHead& l : gr.lanes) l.over = 0;
+        setSource(h, SRC_STEPS);
     }
 
     printf("%d checks, %d failures\n", checks, fails);

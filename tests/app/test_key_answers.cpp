@@ -141,6 +141,8 @@ void keys(Place place, int face) {
             other = other || act[0] != act[1] || say[0] != say[1];
             ok(act[0] == act[1] || act[1] == did(still) || rowAt(here, k, true, true), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // (a refusal needs no row)
         }
+        if (k == (int)Key::Osc2) continue;   // (KEYS on every page; where no sound of a lane is on show it is NOTES that has them, as the key alone does)
+        if (place == Place::Notes && (k == (int)Key::Left || k == (int)Key::Right)) continue;   // (with no hit picked both pick the first: ctest house_keys has the steps between hits)
         if (k == (int)Key::Glob || (k == kLaneKey && place == Place::Home)) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest app's)
         ok(other || !keymap::shiftRow(k == kLaneKey ? keymap::kLaneKeys : (Key)k, here),
            std::string(viewOf(place).name) + " " + std::to_string(face + 1) + ": the SHIFT map names SHIFT + " + words(k) + ", and it does what the key alone does");
@@ -262,10 +264,12 @@ void steady() {
     {   // a step tapped off: its knobs go dark once
         Rig r;
         r.stepNext();
+        setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_STEPS);
         setStepOn(r.st(0, 2), true);
         setStepOn(r.st(0, 3), false);
+        r.ui->layerDown(2); pass(r, 400); r.ui->layerUp(2);   // (held a while: the knobs are the step's)
         const auto dim = [&] { r.ui->frame(f); return f.cells[0].idle; };
-        r.ui->layerDown(2); ok(dim(), "a lit step's key down: dark, as the tap leaves it"); r.ui->layerUp(2); ok(dim(), "and dark after it");
+        ok(!dim(), "a step that plays: lit"); r.key(Key::Ok); ok(dim(), "three bars take it off: dark");
         r.ui->layerDown(3); ok(!dim(), "a dark step's key down: lit"); r.ui->layerUp(3); ok(!dim(), "and lit after it");
         r.ui->layerDown(3); pass(r, 400); ok(!dim(), "held, it is that step's own knobs"); r.ui->layerUp(3);
     }

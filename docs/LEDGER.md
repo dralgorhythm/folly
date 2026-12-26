@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5139 KB
+Samples' room, at least: 5136 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -42,7 +42,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 15360 | 8192 | 15 KB is never spent, so that a card build links: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.1 KB more than a player's build (measured 2026-12-26), and the other 1.9 KB are for a card's new runs: `tools/staged_build.sh` fails when 1 KB of them is left. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | 8 KB floor: the 16 KB above it now hold code of the sound (MODAL, STRING, METAL and GRAIN, 24.5 KB, `platform/d1_code.ld`), which gives back 11 KB of flash. When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
+| RAM_D1 | 8192 | 30720 | 8 KB floor: the 16 KB above it now hold code of the sound (MODAL, STRING, METAL and GRAIN, 24.5 KB, `platform/d1_code.ld`), which gives back 11 KB of flash. When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest holds COLOUR's code (12.0 of 14 KB). Longer tails and more voices, which had an eye on both, stay in SDRAM |
@@ -62,18 +62,24 @@ one takes a reason in the pull request.
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
 |---|---:|---|
-| PLAY playhead | 103 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers and ROOT's light brightens with its lane, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
-| PLAY worlds | 62 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
+| PLAY playhead | 92 | every lane's swatch and the hit it plays light and fade together, a flare runs over the embers, every frame; mean 34 (22 ms the dearest picture, estimated); one tick per lane on its own track, the lane pill's lit lane marks and the BAR capsule's beat |
+| HOME ALL FILTER | 109 | the demo with ALL FILTER turning: its band lies over every row |
+| HOME DELAY | 66 | the demo with DELAY turning on a lane of many hits: three echoes a hit |
+| HOME lanes | 229 | four lanes go in and out of a World on HOME, once a bar |
+| WORLD list | 166 | the list of Worlds under a turning hand |
+| PLAY worlds | 51 | swatches and embers as PLAY playhead, mean 22; the demo with every lane on: a mark a hit on the lanes the worlds play |
 | PLAY TEMP | 91 | the demo with TEMP held and let go: ferns of ice grow beside the knobs and melt, 5 tiles a picture at the mean, 64 at the worst without them |
-| NEXT lanes | 144 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
-| NEXT ground | 51 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
-| HOUSE new song | 50 | STEP as a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
+| NEXT lanes | 132 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
+| NEXT ground | 40 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
+| HOUSE new song | 50 | STEPS, a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
 | HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
 | HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
 | HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
 | HOUSE short | 51 | the same on a lane of eleven steps: the other lanes' windows move on behind an edge each time it begins again; mean 23 |
 | HOUSE slices | 46 | a sample that plays its slices by itself (SYNC), and hits of its own over it, their light a quarter of a second long; mean 20 |
-| HOUSE lanes | 336 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
+| HOUSE notes | 50 | NOTES: the same room under a keyboard; the notes that sound are named beside it |
+| HOUSE phrase | 62 | a lane that a phrase plays: ratchets side by side, each lit at its own time; mean 24 |
+| HOUSE lanes | 299 | the hand goes from lane to lane, two a second: the rooms close and open, a frame each (14 ms, estimated); mean 34 |
 | FILTER turn | 232 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 11 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 153 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 33 at the most with every knob up, by estimate (emulated M7, K9's send time) |
@@ -118,29 +124,26 @@ one takes a reason in the pull request.
 | BOW hand | 121 | the window next door: she bows with every note, and the curtain breathes (gfx/scenes/NextDoor.cpp) |
 | BOW bright | 308 | the same while a hand turns BRIGHT: the lamp's light goes over the room and the wall; 76 at the mean |
 | STRING body | 77 | the washing line (gfx/scenes) swings with all that hangs on it while DECAY rings, and the bird flies to the aerial and back |
-| WORLD fireflies | 33 | the BAR capsule's beat; the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
+| WORLD fireflies | 34 | the BAR capsule's beat; the clusters' glows step as they near a flash (8 sizes) and a flash dies down in 4 steps in its lane's colour; the moon steps 16 phases a cycle; over a static backdrop (0 tiles) |
 | WORLD sandpile | 115 | the hopper slides to the marked heap and its grain falls; every grain the dam holds pulls the rope round the pile tighter, all of it in one picture (mean 11), and the release drops it; a wave throws a grain to each neighbour, slumps and lights the heaps it crossed; the lizard follows the hopper; the sun glides over |
 | SAMPLER sample | 91 | a light runs along the sample's rocks where it reads and fades behind it, Fern runs from stake to stake, the surf comes in (gfx/scenes/Beach) |
 | SAMPLER loop | 60 | the wave swells with each hit and a light goes round the loop at its own pace (gfx/pages/Sound.cpp) |
 | SAMPLER slice | 96 | the pieces lie on the water and bob, the one that plays lights up and a light goes over it (gfx/pages/Slices.cpp) |
 | SAMPLER filter | 169 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
-| SOURCE world | 34 | the world that plays the lane, by night, and the lane's last pass |
-| SOURCE ring | 110 | a light hops from stone to stone and lands as each sounds: it lights the stone and the air round it, and a ripple runs out over the grass (mean 44; about 20 ms at worst by estimate) |
-| SOURCE phrase | 69 | the same in a row, a ratchet's stones side by side (mean 39; about 25 ms at worst by estimate) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
-| SOUNDS turn | 121 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
+| SOUNDS turn | 122 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 232 | four balloons at work, each going the whole of its reach, streamers, light on the ice and cats |
 | MOD one mover | 73 | the mover opened: its balloon, and the bar on a string with a light going along it |
 | HARMONY keys | 64 | the jetty (#1923): the firefly goes along the deck, a tile or two a picture; at a change the boat that sounds, its lanterns, its bass lamp's glow and its boat's lit rail, from stern to bow (seven tiles more than 57, since the page was painted), the shelf's name and the bar counter do, once (mean 3.5; the Ground is as long as its eight chords) |
-| WORLD ringing | 28 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
-| WORLD loom | 152 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which winds the cloth down over a beat (L19 aim ~60: over) |
+| WORLD ringing | 30 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
+| WORLD loom | 155 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which winds the cloth down over a beat (L19 aim ~60: over) |
 | WORLD aftershock | 47 | four balls bounce along the chalkboard (mean 45 by film, 16 here), each landing throws chalk; the newest roll's dotted path dims as its ball flies it |
 | WORLD constellation | 43 | the line glides across a fixed sky; the stars it crosses flare and fade, and the last six are joined |
 | WORLD tombola | 42 | the beads (MISCHIEF 40: the crane knocks one sideways), the gravity arrow (a click at a time), the struck wall's sparks; the hexagon is fixed |
-| WORLD traffic | 90 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
+| WORLD traffic | 91 | fourteen cars glide with a smear behind each, so every frame redraws each where it was and is; a car, its line and its flag light as it sounds (L19 aim ~60: over; 2 are Fern running by the sheep) |
 | WORLD owls | 77 | S28 Night Owls: a mouse runs along the beam for whose turn it is, an owl leans in and its scarf lights as it sings, a loud hit drifts off as breath (mean 9); the worst is a turn changing hands, all four looking round at once (L19 aim ~60: over) |
-| WORLD owls wait | 108 | the same while a hand turns WAIT, a click every half second: the evening in the door goes by in eight pictures an hour (mean 16) |
+| WORLD owls wait | 77 | the same while a hand turns WAIT, a click every half second: the evening in the door goes by in eight pictures an hour (mean 16) |
 | WORLD switchyard | 139 | S33 Depot Cat: the tram whose beat plays rolls out of its door and back with its lamp lit, over a depot that never changes (mean 25); the worst is the bar line at which trams swap doors, up to six moving at once (L19 aim ~60: over) |
 
 ## Kernels
@@ -252,6 +255,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.step.fill | 26823 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
 | seq.step.fill.scale | 27658 | seq.step.fill's scene with a SCALE on (E MINOR): the six synth lanes' own notes are each pulled to the scale as they start, by table (app/Lens.h): about 550 instructions a step more than with SCALE OFF. The row is here so a change to how notes are stored (#1935) shows its cost with a scale, which seq.step.fill never sees |
 | seq.step.fill.chord | 30228 | seq.step.fill's scene with a SCALE on and every lane on FOLLOWS CHORD away from home: each note written as a tone of its step's chord, then every chord moved a fourth, so all thirty notes are given their job under another chord (app/Lens.h jobOf, doJob), the dearest a stored note is to read: about 300 instructions a lane's step over seq.step.fill. At home, under the chord it was written over, a note is itself and costs what seq.step.fill.scale's do (#1935) |
+| seq.step.thin | 20831 | seq.step's scene with THIN at half on ten lanes of 64 written steps, four bars (app/Thin.h), PLAY's own block counted: the worst is a step with one lane's cut in it (about 6,000). No block works out two |
+| seq.step.fill.thin | 27007 | The same with FILL held (half of what would accent and roll rests) |
 | seq.step.ride | 17930 | seq.step's scene with all ten lanes aboard SWITCHYARD: the worst block, where each lane asks the World for its step first (+1,865) |
 | seq.step.ride.fill | 25870 | seq.step.fill's scene with all ten lanes aboard: the worst block |
 | seq.ride.again | 29351 | A door held a little after a step's line, all ten lanes aboard: what the line had queued goes, and the step is played again in the key's own block. Once a key, never in the block of a step |
@@ -280,20 +285,20 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.knobs | 174440 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000, because two knobs move in a block and none in the two blocks before a line |
 | stress.pedal | 236011 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. With the governor on, the worst block of the scene with chords is 109% of a block, estimated at 1.95 cycles an instruction (songs take 1.6 to 2.1) |
 | hold.longest | 14094 | The longest the panel holds the audio interrupt off, while a song plays and stopped, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
-| hold.pedal | 21314 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
-| pass.pedal | 103563 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
+| hold.pedal | 22240 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
+| pass.pedal | 112801 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
 | pass.list | 705013 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
-| pass.home | 484573 | Working out one picture of HOME in that song, every Ground full of locks (720,956 when each locked step was searched seven times over) |
+| pass.home | 504721 | Working out one picture of HOME in that song, every Ground full of locks (720,956 when each locked step was searched seven times over) |
 | pass.keep | 450090 | That song kept while it plays: the longest pass of copying and comparing it, then packing it a Ground a pass (3,249,280 when all of it was one pass) |
 | stress.retune | 179842 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8520661 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1866 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |
 | engine.compile.dear | 12336 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
 | sampler.voice | 4436 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 two semitones up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles |
-| sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3, an LFO on the cutoff (the moving path) |
+| sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
-| sampler.bend | 4527 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or an LFO on it |
-| sampler.noteon | 6341 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
+| sampler.bend | 4527 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or a mover on it |
+| sampler.noteon | 6073 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
 | engine.string | 4231 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 5170 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 6224 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
@@ -306,8 +311,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.prism.wavetable.card2 | 6837 | PRISM, WAVETABLE with O2 BANK: the card row plus OSC 2 on the same bank (O2 LEVEL 790, frame 0.8, a fifth up): CATHODE's bank + bank |
 | engine.prism.fold | 3792 | PRISM, FOLD: FOLD PLUCK (sine-to-triangle source through a sine folder, gain capped by pitch), as above |
 | engine.prism.chip | 3379 | PRISM, CHIP: CHIP ARP (25% pulse, a four-step arpeggio at about 24 steps a second), as above |
-| engine.prism.additive | 6056 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
-| engine.prism.formant | 4919 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
+| engine.prism.additive | 3614 | PRISM, ADDITIVE: DRAWBAR (eight sine partials by the Chebyshev recurrence, 0.06 u a partial), as above |
+| engine.prism.formant | 3624 | PRISM, FORMANT: CHOIR (three windowed formant sines restarted each pitch period, breath), as above |
 | engine.prism.pd | 5065 | PRISM, PD: PD KEYS (CATHODE's phase distortion, lean pdTick: two steps and a 19-tap half-band a sample), as above |
 
 ## Kernel ceilings
@@ -321,6 +326,8 @@ a reason in the pull request.
 | seq.step | 17032 | The sequencer's worst block: count plus 3% |
 | seq.step.fill | 27568 | The FILL peak: count plus 3% |
 | seq.step.fill.chord | 30949 | The FILL peak with every lane following a chord that is not the one its notes were written over: count plus 3% |
+| seq.step.thin | 21455 | Ten lanes' cuts are worked out a lane a block, at PLAY and on a new Ground too (all in one block: 84,798): count plus 3% |
+| seq.step.fill.thin | 27817 | THIN's cuts at the FILL peak: count plus 3% |
 | stress.step | 170049 | The whole instrument at the step where ten notes start, prebuild on time: count plus 3% |
 | stress.movers | 177781 | Forty movers at work must fit in a block of their own (180,000): count plus 3% |
 | stress.step.late | 177664 | The bound the governor must assume (no prebuild): count plus 3% |

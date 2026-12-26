@@ -241,7 +241,6 @@ struct WebServices : HostServices {
     float slotLevel(int lane, int record, int k) override;
     float slotSweep(int lane, int record) override;
     uint8_t slotsResting(int lane) override;
-    uint32_t laneMs(int lane) override;
     // What the panel asks of the instrument; HostServices only notes it for the tests, so a call that is missing here does nothing on the page
     const HitRing* hitRing() override;   // what PRINT keeps
     void slotOn(int slot, bool on) override;
@@ -577,7 +576,6 @@ MoverNow WebServices::moverNow(int lane, int i) { return W->inst ? W->inst->move
 float WebServices::slotLevel(int lane, int record, int k) { return W->inst ? W->inst->slotLevel(lane, record, k) : 0.0f; }
 uint8_t WebServices::slotsResting(int lane) { return W->inst ? W->inst->slotsResting(lane) : 0; }
 float WebServices::slotSweep(int lane, int record) { return W->inst ? W->inst->slotSweep(lane, record) : 0.5f; }
-uint32_t WebServices::laneMs(int lane) { return W->inst ? W->inst->laneMs(lane) : 0; }
 const audio::WaveBanks* WebServices::waveBanks() { return W->cardBanks; }
 int WebServices::activeVoices(int part) { return W->inst ? W->inst->activeVoices(part) : 0; }
 void WebServices::quiet() { stopAllSound(); }

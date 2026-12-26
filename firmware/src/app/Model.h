@@ -45,8 +45,8 @@ constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};         
 constexpr Range kAccent{-100, 100};                 // % (app/Accent.h): under 0 the beats, over 0 every third step
 constexpr Range kWorldKnob{0, 127}, kQuantize{0, 100}, kDepth{-1000, 1000};
 // harmony (design section 14), in degrees of the project scale: a lane's BASE, how far a hit's value reaches (RANGE) and how much further at
-// raised Energy (REACH); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
-constexpr Range kBase{-21, 21}, kRange{0, 14}, kReach{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
+// raised Energy (REACH, gone: its byte has to read 0); STRAY and WANDER are chances in %; a progression's chord is a degree, I..VII
+constexpr Range kBase{-21, 21}, kRange{0, 14}, kStray{0, 100}, kWander{0, 100}, kChordDegree{0, 6};
 constexpr Range kChordRate{1, cap::kGroundBars};     // bars per chord
 constexpr Range kChordPush{-1, 2};                   // steps early: a sixteenth late, on its line, a sixteenth early, an eighth
 constexpr Range kStack{0, 3}, kSpread{0, 2};         // every chord lane's chord: STACK triad, seventh, ninth, ninth with its flat ninths; SPREAD close, open, wide (app::Stack)
@@ -248,6 +248,7 @@ enum EnergyResponse : uint8_t { ER_OFF, ER_ACCENT, ER_RATCHET, ER_BOTH, kEnergyR
 // A lane's response at Peak by its sound's role (L13): kicks hold the floor (accent, no roll), every other lane accents
 // and, when FILL brought it there, rolls its last hit of the bar. Content sets it where it places a kick; once sounds carry a role, new lanes take it from there.
 constexpr EnergyResponse defaultResponse(Role r) { return r == Role::Kick ? ER_ACCENT : ER_BOTH; }
+constexpr int kThinAll = 100;   // count-ok: LaneHead::rests is a percentage
 struct LaneHead {
     uint8_t source;    // Source
     uint8_t world;     // with `over`: the world slot, 0..cap::kWorldSlots-1
@@ -267,7 +268,7 @@ struct LaneHead {
     int8_t base;       // lim::kBase: the degree a KEY or CHORD lane sits on, from its root
     uint8_t range;     // lim::kRange: degrees a world hit's value spreads over, either side of BASE (0: every hit plays BASE); step lanes ignore it
     uint8_t stray;     // lim::kStray: the chance a note lands one notch off (app::stray), dealt from the Ground's seed
-    uint8_t reach;     // lim::kReach: degrees RANGE widens by while Energy is raised
+    uint8_t unused;    // 0. It was REACH: an older song may hold any value here, and it reads as 0 (LaneBytes.h)
     int8_t accent;     // lim::kAccent (app/Accent.h; in what was padding, 0 in every older lane): how hard the lane's hits are lifted and lowered by where they fall
     // phrases (design section 15, F01; appended, all 0 in a new lane). LENGTH is `len`: the phrase plays its first `len` steps, looping
     uint16_t phrase;   // SRC_PHRASE: the phrase's id (Phrase::id), found in Project::phrases; 0 none (the lane is silent)
@@ -278,15 +279,16 @@ struct LaneHead {
     uint8_t home;      // where its steps' notes were written (issue 1935, app/Lens.h homeOf): how far its ROOT sat over the key note, and the scale. Set when
                        // an empty lane takes its first note (app/Spelling.h homeLane), never a knob
     uint8_t over;      // 1: a World plays over the lane (`world`, on `channel`). Its own pattern, whatever its source, stays as it is underneath
-    uint8_t rests;     // 0. Room for HOME's THIN (issue 2018): 0 stays "nothing taken away", for songs carry it from now on; a LaneHead is a whole number of its 2-byte phrase ids
+    uint8_t rests;     // THIN (app/Thin.h): the share of the lane's hits that rest, 0..kThinAll in percent. 0: none
 };
-inline bool inWorld(const LaneHead& h) { return h.over != 0; }
 inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == slot; }
+inline uint8_t seatOf(const LaneHead& h) { return h.over ? (uint8_t)(h.world + 1) : (uint8_t)0; }   // the World slot over it, from 1; 0: none
 inline bool ownSounds(const LaneHead& h) { return !h.over || h.combine == COMB_BOTH; }   // the lane's own pattern is heard, alone or beside its World
 inline uint8_t heardFrom(const LaneHead& h) { return h.over ? (uint8_t)SRC_WORLD : h.source; }   // what plays the lane now
+inline int lastMeanwhile(const LaneHead& h) { return h.source <= SRC_EUCLID ? kCombines - 1 : h.source == SRC_PHRASE ? (int)COMB_BOTH : (int)COMB_WORLD; }   // the last of what it can do under a World: ON HITS and IN GAPS ask steps
 inline void setSource(LaneHead& h, uint8_t source) { h.over = source == SRC_WORLD; if (!h.over) h.source = source; }   // LENGTH as it is (lanePlays trades it with a phrase's)
 inline void intoWorld(LaneHead& h, int slot, int channel, uint8_t combine = COMB_WORLD) { h.over = 1; h.world = (uint8_t)slot; h.channel = (uint8_t)channel; h.combine = combine; }
-// The lane's source is `source` from now on. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
+// The lane's own pattern comes from `source` from now on, whether a World plays over it or not. A phrase plays at its own length and leaves the lane's: the two change places where the lane goes on a
 // phrase and where it comes off one. One it has no length for keeps the one it plays.
 void lanePlays(LaneHead& h, uint8_t source);
 // The same for a card that lends the lane a phrase and takes it back: `len` is the length the source brings, and what comes back is the one to bring to undo it.
@@ -485,17 +487,19 @@ inline ChordSpot chordSpot(const Progression& p, uint32_t pos) {
 // Whether step i of lane `lane` plays (`fill`: a Euclid rhythm's hits doubled; the sequencer passes Energy at Lift or above, so the added
 // hits are rank 2, as a world's). A Euclid lane's own steps are taps that flip its rhythm.
 // The lane a FOLLOW lane echoes: a chain of FOLLOWs resolved to its end, or `lane` itself when it follows none. -1: a loop, it echoes nothing.
-inline int echoes(const Ground& g, int lane) {
+// inWorld(lane): a World plays it, so it follows nobody (asked of the lanes as they are, or as they will be: Transport::seat, seatOf).
+template <class In>
+inline int echoes(const Ground& g, int lane, In&& inWorld) {
+    const auto follows = [&](int l) { return g.lanes[l].source == SRC_FOLLOW && !inWorld(l); };
     int t = lane;
-    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && heardFrom(g.lanes[t]) == SRC_FOLLOW; ++hop) t = g.lanes[t].follow;
-    return t < cap::kLanes && heardFrom(g.lanes[t]) != SRC_FOLLOW ? t : -1;
+    for (int hop = 0; hop < cap::kLanes && t < cap::kLanes && follows(t); ++hop) t = g.lanes[t].follow;
+    return t < cap::kLanes && !follows(t) ? t : -1;
 }
 inline bool stepPlays(const Ground& g, int lane, int i, bool fill) {
     const LaneHead& h = g.lanes[lane];
-    const bool on = stepOn(stepAt(g, lane, i));
-    if (h.source != SRC_EUCLID || !h.len) return on;
+    if (h.source != SRC_EUCLID || !h.len) return stepOn(stepAt(g, lane, i));   // (a rhythm plays its own hits: the written ones wait)
     const int k = fill ? (h.euK * 2 < h.len ? h.euK * 2 : h.len) : h.euK;
-    return euclidHit(h.len, k, h.euR, i % h.len) != on;
+    return euclidHit(h.len, k, h.euR, i % h.len);
 }
 
 // The hits HITS counts: a STEPS lane's written ones, else the Euclid rhythm's.
@@ -503,9 +507,11 @@ int laneHits(const Ground& g, int lane);
 void fitHits(LaneHead& h);   // its HITS and ROTATE inside its length (a phrase lane's: inside a lane)
 // Lane `lane` plays its own steps from now on, whatever made its hits before. A rhythm's hits are written into them; a world's, a phrase's and a leader's are not.
 void laneToSteps(Ground& g, int lane);
-// Lane `lane` as a Euclid rhythm of `k` hits. Written steps make way for it (kept, they would flip its hits), and it starts where the first of them was;
-// every step plays when it is hit, and keeps its note, velocity and gate. The caller holds the audio.
+// Lane `lane` as a Euclid rhythm of `k` hits. The written steps stay as they are and don't sound; a hit plays the way the step it falls on is set.
+// From written steps it starts where the first of them is, whatever rhythm the lane had (its SOURCE turned to EUCLID brings that one back). The caller holds the audio.
 void spreadHits(Ground& g, int lane, int k);
+int hitsSometimes(const Ground& g, int lane);   // how many of its hits fall on steps that don't play every time (PROB, PLAYS, ENERGY)
+void dealHits(Ground& g, int lane);   // a rhythm that has no hits yet: as many as the lane has written, from the first of them (none written: four)
 // The lane's steps one place on (dir 1) or back (-1), round its length, each with its locks. The caller holds the audio.
 void turnSteps(Ground& g, int lane, int dir);
 

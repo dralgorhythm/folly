@@ -72,7 +72,7 @@ struct StepView {
     int notch;          // the position its note sits on, as its lane counts (app/Spelling.h stepNotch): where the page that draws notes filled it (STEP's
                         // stepOf); stepView leaves 0, for HOME and DECK draw every step and none of its notes
     LaneNote note;      // ... and the note itself, as the lens reads it (app/Spelling.h ownNote, or heardNote for a hit that was heard): filled with notch
-    bool on, eu, ov;    // it plays (rhythm and tap together), the rhythm has a hit here, the tap flag is set
+    bool on, wrote;     // it plays; and a hand wrote it (else the rhythm dealt it)
     int nLocks;         // its parameter locks (the chord's extras are not counted: they show as the chord)
     int chord, inv, spread, strum;
     int smpOwn;         // a sampler step's own sample (-1: the lane's)
@@ -159,9 +159,6 @@ void drawEmpty(Canvas&, const Ui&, const UiFrameState&);
 void drawRecord(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawSave(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawMovers(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawSource(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawStones(Canvas&, const Ui&, const UiFrameState&, uint32_t, bool heard = false);   // ... on a lane that plays its own steps or a phrase (Stones.cpp)
-int strayAlpha(const LaneHead& ln, const Sound& s);
 void drawRow(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawDeck(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void coverWithShore(Canvas&, int top, int foot);   // our own shore by night in whole rows of art pixels, over what a page drew there

@@ -21,7 +21,7 @@ enum class LandKind : uint8_t {
                    // from there and the one on top stays; gone, nothing lifts. 0 (an older song's, Round's): whichever is on top
     Chord,         // a tapped chord (H04b, HARMONY held + a lane key): `a` = degree 0..6, | kChordTapBorrow; `v` = kChordWrite, kChordStays
     KitSwap,       // the staged kit lands (app/KitSwap.h): every lane's sound and the effects, or with `a` = lane + 1 that lane's sound alone; `v` = the swap's count (Transport::kit.posted)
-    PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line, not the next bar line (SHIFT + PHRASE or KIND on SOURCE)
+    PhraseNow,     // lane `a` takes its phrase (LaneHead::phrase) at this step line, not the next bar line (the knob key + PHRASE or KIND on STEPS)
     MuteSet,       // lane `a` is muted (`v` 1) or sounds (`v` 0): the song row's mute (app/Row.h). A state, not a flip, so a row plays the same
                    // whatever the hand did to that lane before it
 };

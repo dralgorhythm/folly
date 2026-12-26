@@ -495,6 +495,19 @@ void seqFillChordPrepare() {
     }
     for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
 }
+// THIN on ten lanes of 64 steps, half of what they play
+void thinAll(bool fill) {
+    seqTransport.pat = 0; seqTransport.nextPat = -1;   // (whatever the row before left)
+    seqTransport.fillLanded = app::FH_NONE;
+    if (fill) seqFillPrepare(); else seqPrepare();
+    app::Ground& g = seqProject.grounds[0];
+    g.bars = cap::kMaxSteps / cap::kStepsPerBar;
+    for (int l = 0; l < cap::kLanes; ++l) {
+        for (int i = g.lanes[l].len; i < cap::kMaxSteps; ++i) app::stepAt(g, l, i) = app::stepAt(g, l, i % cap::kStepsPerBar);
+        g.lanes[l].len = cap::kMaxSteps;
+        g.lanes[l].rests = app::kThinAll / 2;
+    }
+}
 // Every lane rides the depot, three pairs, two trams backwards, the beat before home at 1/32: the same step, read in another order (staged: these rows go
 // into the ledger with the option, docs/board_checks/ride.md)
 constexpr uint8_t kYardKnobs[] = {127, 80, 127, 38};
@@ -1230,9 +1243,9 @@ void samplerPrepare(bool grit, int semis = 2) {
     audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, semis, 100, stressLib, 44100.0, samplerHit);   // two semitones up: pitched, read once a sample
     samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
     samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
-    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways, an LFO on the cutoff
+    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways
         samplerHit.bits = 8; samplerHit.srHz = 11025; samplerHit.compand = 0.5f; samplerHit.clip = 0.4f;
-        samplerHit.drift = 0.3f; samplerHit.wow = 0.3f; samplerHit.lfoHz = 3; samplerHit.lfoDepth = 0.5f;
+        samplerHit.drift = 0.3f; samplerHit.wow = 0.3f;
     }
     samplerBlock = 0;
 }
@@ -1602,6 +1615,9 @@ const Kernel kKernels[] = {
     {"seq.step.fill.chord", seqFillChordPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
+    // PLAY's block too (warm 0), and four bars of written steps: the dearest a cut can be. After the rows that share its transport
+    {"seq.step.thin", [] { thinAll(false); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true, 0},
+    {"seq.step.fill.thin", [] { thinAll(true); }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true, 0},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
     {"stress.first", [] { first = stressInstrument(firstTp); }, [] { first->beginBlock(); first->render(outL, outR, kBlock); }, 1, true, 0},
     {"stress.mix", mixPrepare, mixBlock, 1400, true, 0, &mixTook},

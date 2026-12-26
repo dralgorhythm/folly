@@ -5,7 +5,6 @@
 #include "app/Fmt.h"
 #include "app/FxSettings.h"
 #include "app/PresetFile.h"
-#include "app/OldLfo.h"
 #include "app/Roles.h"
 #include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
@@ -389,7 +388,7 @@ bool engineStart(UnitId engine, uint8_t role, int16_t params[cap::kSoundParams],
         loud = p->loud;
     }
     for (int i = 0; i < cap::kSoundParams; ++i) params[i] = i < d->nParams ? v[i] : 0;
-    if (engine == core::unit::Fm) params[engines::fm::CHORD] = engines::fm::kOff;   // (the lane's notes may be a chord already)
+    if (const uint8_t chord = d->chord.param; chord != engines::kNoParam) params[chord] = d->params[chord].def;   // (the lane's notes may be a chord already)
     if (roleDesc(role).autoFollow != Follow::Free) {
         tuneToC(d->params, d->nParams, params);
         if (engine == core::unit::Bow) params[engines::bow::TUNE] = 0;   // (homeRoot doesn't count its octaves: a bass would play two under its home)
@@ -438,7 +437,6 @@ bool presetLoad(int id) {
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     if (memcmp(&was, &gList[k], sizeof was)) listChanged();
     findSample(rec);
-    oldLfoMoves(rec.engine, rec.v, rec.movers);
     cacheStore(rec);
     return true;
 }

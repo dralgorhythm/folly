@@ -411,7 +411,7 @@ int walkSlot(const fx::lane::EffectDesc& d, int model, int knob) {
                      }, holds ? 30.0f : rings(d), holds ? 3 : 12);
 }
 
-// ---- what moves a sound moves its scene, the knobs where they are: an LFO, an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
+// ---- what moves a sound moves its scene, the knobs where they are: an envelope, LISTEN, and a take, a card or a pedal, that set a value a 16th at a
 // time. The picture must not be the one of the sound left alone, and must neither jump nor go on when the lane is quiet.
 struct Moving {
     const char* name;
@@ -423,11 +423,6 @@ struct Moving {
     int take = -1, from = 0, to = 0;                   // the value that goes there and back in 16ths
 };
 const Moving kMovers[] = {
-    {"PRISM LFO pitch", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToPitch}}, px::LFO_DEPTH},
-    {"PRISM LFO timbre", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToTimbre}, {px::LFO_FREE, 1}, {px::TIMBRE, 500}}, px::LFO_DEPTH},
-    {"PRISM LFO morph", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToMorph}, {px::MORPH, 400}}, px::LFO_DEPTH},
-    {"PRISM LFO level", core::unit::Prism, Key::Flt1, {{px::LFO_RATE, 200}, {px::LFO_DEPTH, 900}, {px::LFO_DEST, px::kToLevel}}, px::LFO_DEPTH},
-    {"PRISM LFO cutoff", core::unit::Prism, Key::Flt2, {{px::LFO_RATE, 100}, {px::LFO_DEPTH, 600}, {px::LFO_DEST, px::kToCutoff}, {px::LFO_SHAPE, px::kSquare}, {px::CUTOFF, 500}}, px::LFO_DEPTH},
     {"PRISM ENV>TIMBRE", core::unit::Prism, Key::Flt1, {{px::ENV_TIMB, 600}, {px::TIMBRE, 100}, {px::FDECAY, 600}}, px::ENV_TIMB},
     {"PRISM LISTEN", core::unit::Prism, Key::Flt2, {{px::CUTOFF, 400}}, -1, 2},
     {"FM LISTEN", core::unit::Fm, Key::Flt1, {}, -1, 0},
@@ -472,25 +467,6 @@ int moved(const Moving& m) {
     const bool shows = other * 3 > (int)films[0].size();
     if (!shows) printf("FAIL %s: only %d of %zu pictures show it\n", m.name, other, films[0].size());
     return fails + !shows;
-}
-
-int movedSampler() {   // its FILTER page's LFO, a square on CUTOFF
-    std::vector<std::vector<uint8_t>> films[2];
-    int fails = 0;
-    for (int on = 0; on < 2; ++on) {
-        Rig r;
-        r.ui->layerDown(7); r.ui->layerUp(7);
-        r.soundPage(PG_SFLT);
-        r.sv.now += 1500;
-        int16_t* const mod = r.page(7, lanePageIndex(PG_MOD));
-        mod[0] = 10; mod[1] = on ? 110 : 0; mod[2] = 0; mod[3] = 3;
-        r.page(7, lanePageIndex(PG_SFLT))[1] = 70;
-        fails += moves(on ? "SAMPLER LFO cutoff" : "SAMPLER still LFO", r, 7, kMostSweep, [](int) {}, &films[on]);
-    }
-    int other = 0;
-    for (size_t i = 0; i < films[0].size(); ++i) other += films[0][i] != films[1][i];
-    if (other * 3 <= (int)films[0].size()) { printf("FAIL SAMPLER LFO: only %d pictures show it\n", other); ++fails; }
-    return fails;
 }
 
 int walk(const Case& c, int knob) {
@@ -617,12 +593,13 @@ int behind(const Page& p, int knob) {
     return kinds >= want ? 0 : 1;
 }
 
-// ---- MIX, HOME and SOURCE's NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
+// ---- MIX, HOME and NOTES, whose knobs are a lane's and the whole song's: walked as they stand on the panel, while the lanes sound. Each
 // click shows, but for kStillPercent of them, and each quarter of a knob's travel changes at least kLeast art pixels.
 enum class Walk { Mix, Gold, Home, Notes };   // Gold: MIX with nine dots held
 int walkPage(Walk page, int knob) {
     const bool home = page == Walk::Home;
-    constexpr int kLeast = 150, kQuarters = 4;
+    const int kLeast = home && (knob == 4 || knob == 6) ? 90 : 150;   // count-ok: DELAY and THIN move single hits of one row: a quarter is one hit, or its echoes
+    const int kQuarters = page == Walk::Notes && knob == 1 ? 3 : 4;   // (ROOT: two octaves on, only the rail's name is another)
     Rig r;
     makeDemo(*r.pj);
     const int me = page == Walk::Mix && knob == 2 ? 0 : 6;   // count-ok: LOW on a lane that has low notes (tests/app/HostServices.h laneScope)
@@ -634,9 +611,8 @@ int walkPage(Walk page, int knob) {
     if (page == Walk::Notes) {   // a tune of the lane's own, in the key
         LaneHead& h = r.pj->grounds[0].lanes[6];
         setSource(h, SRC_STEPS); h.root = 60; h.len = 16;
-        h.pitch = (uint8_t)(knob == 6 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
+        h.pitch = (uint8_t)(knob == 1 ? Follow::Free : Follow::Key);   // count-ok: ROOT (on a lane in the key it goes by octaves)
         r.key(Key::Osc2);
-        r.key(Key::Right);
     }
     r.tp.playing = 1;
     for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = 0.1f + 0.03f * (float)i;
@@ -647,7 +623,7 @@ int walkPage(Walk page, int knob) {
         const Ground& g = r.pj->grounds[0];
         r.ui->cells(c);
         if (c[knob].bar >= 0.0f || mix) return c[knob].bar;
-        return knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
+        return page == Walk::Notes ? (float)g.lanes[6].root / 128.0f : knob == 1 ? (float)swingOf(*r.pj, g) / (float)lim::kSwing.hi : knob == 2 ? (float)g.rest / (float)EN_PEAK : (float)g.lanes[6].root / 128.0f;   // count-ok: SWING, ENERGY, else ROOT, in MIDI notes
     };
     bar();
     const std::string name = c[knob].label.c_str();
@@ -774,7 +750,7 @@ int main() {
     int fails = leansWithoutAJump();
     for (int k = 0; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Mix, k) + walkPage(Walk::Gold, k);
     for (int k = 1; k < cap::kPageKnobs; ++k) fails += walkPage(Walk::Home, k);   // (TEMPO is how fast the page moves: no still picture shows it)
-    for (const int k : {1, 3, 6}) fails += walkPage(Walk::Notes, k);   // BASE, STRAY, ROOT: they move its stones
+    for (const int k : {1, 2, 3}) fails += walkPage(Walk::Notes, k);   // ROOT, BASE, STRAY: they move its lanterns
     fails += homeRuns();
     fails += homeLoop();
     for (const Page& p : kBehind)
@@ -786,7 +762,6 @@ int main() {
     for (const ListKnob& k : kLists) fails += goesOver(k);
     for (const bool open : {false, true}) fails += aliveColour(open);
     for (const Moving& m : kMovers) fails += moved(m);
-    fails += movedSampler();
     for (const int page : kSamplerPages) fails += aliveSampler(page);
     for (int m = 1; m < fx::kDelayModelCount; ++m) fails += aliveMix({"MIX delays", MixPages::SendA, FX_DELAY, m});
     for (int m = 1; m < fx::kReverbModelCount; ++m) fails += aliveMix({"MIX reverbs", MixPages::SendB, FX_REVERB, m});

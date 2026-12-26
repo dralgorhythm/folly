@@ -1,6 +1,8 @@
 #include "core/capacity/Phrases.h"
 #include "app/Panel.h"
 
+#include "app/Spelling.h"
+
 #include "app/FactoryKits.h"
 #include "app/FactoryPhrases.h"
 #include "app/KitSwap.h"
@@ -19,6 +21,12 @@
 // the boundary was drawn (GitHub issue #33). They read the Project, the Transport, the sample library and the collaborators Panel holds; nothing here needs
 // the shell (the active mode or the mode controllers), which is why it can be a mode's whole world.
 namespace app {
+
+void Panel::flip(int i) {
+    const AudioHold hold(engine_);   // (up to a lane of steps at once)
+    if (lane().source == SRC_EUCLID) say(Toast::LaneOnSteps, ps.sel + 1);   // (what it dealt is steps now)
+    flipStep(pj_, pattern(), ps.sel, i);
+}
 
 void Panel::say(const ToastMsg& m) {
     toasts_.say(m, clock_.nowMs());
@@ -154,6 +162,8 @@ void Panel::emptyLane(int ln) {
     Ground& g = pattern();
     LaneHead& h = g.lanes[ln];
     lanePlays(h, SRC_STEPS);
+    h.over = 0;
+    tp_.reseat = (uint16_t)(tp_.reseat | 1u << ln);
     h.euK = 0;
     for (int i = 0; i < kMaxSteps; ++i) {
         StepCore& s = step(ln, i);

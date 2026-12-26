@@ -44,7 +44,7 @@ constexpr LaneByte kLaneBytes[] = {
     laneQuantity(DBOY_LANE(base), lim::kBase.lo, lim::kBase.hi, true),
     laneQuantity(DBOY_LANE(range), lim::kRange.lo, lim::kRange.hi),
     laneQuantity(DBOY_LANE(stray), lim::kStray.lo, lim::kStray.hi),
-    laneQuantity(DBOY_LANE(reach), lim::kReach.lo, lim::kReach.hi),
+    laneQuantity(DBOY_LANE(unused), 0, 0),                                // (it was REACH)
     laneFree(DBOY_LANE(phrase), 2),                                       // F01
     laneQuantity(DBOY_LANE(rotate), 0, cap::kPhraseSteps - 1),
     laneFree(DBOY_LANE(rates)),                                           // (two choices in one byte: sanitize)
@@ -53,7 +53,7 @@ constexpr LaneByte kLaneBytes[] = {
     laneQuantity(DBOY_LANE(lenAway), 0, cap::kMaxSteps),                  // (0: a file from before it)
     laneFree(DBOY_LANE(home)),                                            // where its notes were written (issue 1935, lens::homeOf; a file whose records end before it is refused: ProjectFile.cpp getGround)
     laneChoice(DBOY_LANE(over), 2, 0),                                    // (a file from before it says SRC_WORLD: sanitize)
-    laneQuantity(DBOY_LANE(rests), 0, 0),
+    laneQuantity(DBOY_LANE(rests), 0, kThinAll),                          // THIN (0 in every older file)
 };
 #undef DBOY_LANE
 

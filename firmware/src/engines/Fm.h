@@ -33,10 +33,10 @@ extern const Preset kPresets[];
 extern const int kPresetCount;
 // The chord's intervals in semitones (n of them, the root first), for the tests.
 const int8_t* chordNotes(int chord, int* n);
-constexpr bool wholeChord(int chord) { return chord > kFifth; }   // a chord of three notes or more: with OCT or FIFTH a voice is still one note
 // The chord a voice plays for a step's own chord, given as its pitch classes over the root (bit k: k semitones up): the fullest one of three notes or
 // more that has no note outside them, so it is never out of the step's key; a ninth plays as its seventh chord (kMaxNotes). kOff: there is none.
-int chordWithin(uint32_t classes);
+// The row's (ChordKnob::forStep): STACK is fifths and octaves, so it stays on a chord with a fifth.
+int16_t chordForStep(int now, uint32_t classes);
 float ratioOf(int ratio);
 
 }  // namespace fm

@@ -37,6 +37,9 @@ else()
     add_executable(world_lanes_test test_world_lanes.cpp)   # worlds driving lanes (W00): properties on the sequencer alone
     target_link_libraries(world_lanes_test PRIVATE play_core)
     add_test(NAME world_lanes COMMAND world_lanes_test)
+    add_executable(thin_test test_thin.cpp)   # THIN: which hits of a lane rest, whatever plays it
+    target_link_libraries(thin_test PRIVATE play_core)
+    add_test(NAME thin COMMAND thin_test)
     add_executable(harmony_test test_harmony.cpp)   # harmony on the sequencer (H03): progressions, degrees, voicing, WANDER, STRAY marks
     target_link_libraries(harmony_test PRIVATE play_core)
     add_test(NAME harmony COMMAND harmony_test)

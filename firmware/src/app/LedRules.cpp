@@ -13,7 +13,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.playing = tp.playing != 0;
     v.sel = ui.sel();
     v.hitAtMs = tp.hitAtMs;
-    v.stepGrid = ui.mode() == Mode::Step;
+    v.stepGrid = PanelState::modeIsHouse(ui.mode());
     v.lockOnPage = ui.lockOpen() && PanelState::modeLocksOnPages(ui.mode());
     v.ground = &ui.pattern();
     v.stepPage = ui.stepPage();
@@ -63,14 +63,15 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     for (int g = 0; v.deck && g < kGrounds && g < cap::kLanes; ++g)
         for (int l = 0; l < cap::kLanes; ++l)
             if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
-    v.pickLane = v.stepGrid && !ui.lockOpen() && ui.shift();
-    v.notes = v.stepGrid && !ui.lockOpen() && ui.noteKeys();
+    v.pickLane = v.stepGrid && (ui.laneByPage() || (ui.shift() && !ui.keysOn()));
+    v.notes = v.stepGrid && ui.noteKeys();
     if (v.notes && v.len > 0) {
-        const int at = v.laneStep >= 0 ? v.laneStep : v.cursor % v.len;
+        const int at = v.laneStep >= 0 && !ui.stepMode().picked() ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
-        if (stepOn(st)) v.note = stepNotch(pj, *v.ground, v.sel, st);   // the position it sits on: the lane key that writes it
+        if (stepOn(st) && !ui.keysOn()) v.note = stepNotch(pj, *v.ground, v.sel, st);   // a slice: the lane key that writes it
+        else if (stepOn(st)) for (int k = 0; v.note < 0 && k < PlayKeys::kNotes; ++k) if (ui.keyNote(k) == stepSounds(pj, *v.ground, v.sel, at, st, nullptr)) v.note = k;
     }
-    v.keys = ui.keysOn();
+    v.keys = ui.keysOn() && !(v.notes && ui.stepMode().picked());   // (a hit picked on NOTES: its own key, not the scale's ends)
     v.keysDown = ui.keysDown();
     v.latch = ui.keysLatch();
     v.keysLit = ui.keysLit();

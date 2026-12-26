@@ -116,7 +116,7 @@ std::string facts() {
         s.row() << "\"ARP\": " << list(kArpModeCount, [](int k) { return kArpModes[k]; });
     }
     {
-        // Knobs that depend on what the page is showing, so docs/CONTROLS.md (each page as it opens) does not have them: SOURCE by where the
+        // Knobs that depend on what the page is showing, so docs/CONTROLS.md (each page as it opens) does not have them: STEPS by where the
         // lane's hits come from, then pages in a state the screen goldens draw
         Section s(o, "screens", '{');
         const auto cells = [&](const std::string& name, Rig& r) {
@@ -126,21 +126,21 @@ std::string facts() {
             s.row() << q(name.c_str()) << ": " << list(8, [&](int k) { return c[k].label.c_str(); });
         };
         Rig r;
-        r.key(Key::Osc2);
+        r.key(Key::Sub);
         r.ui->turn(0, -100);
         for (std::string last;; r.ui->turn(0, 1)) {
-            r.sv.now += 200;   // the hand rests, and the lane takes the source the knob is on
+            r.sv.now += 200;   // the hand rests, and the lane takes the pattern the knob is on
             r.ui->tick();
             r.ui->settle();
             Cell c[8];   // count-ok: as above
             r.ui->cells(c);
-            const std::string at = c[0].tag.n == 1 ? std::string("WORLD ") + c[0].tag.c_str() : c[0].value.c_str();   // (a World's stop: A or B beside the knob's name, the World's own as its value)
+            const std::string at = c[0].value.c_str();
             if (last == at) break;
             last = at;
-            cells("SOURCE " + last, r);
+            cells("STEPS " + last, r);
         }
         const struct { const char* name; const char* state; } kStates[] = {
-            {"WORLD PLAY", "world_fireflies"}, {"STEP", "step2"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
+            {"WORLD", "world_fireflies"}, {"WORLD RUNS", "world_choose"}, {"STEPS HELD", "step1"}, {"NOTES", "notes_world"}, {"NOTES ARP", "notes_arp"}, {"NOTES HELD", "notes_picked"}, {"NOTES SLIDE", "notes_slide"}, {"NOTES SAMPLE", "notes_drum"}, {"PROJECTS EXPORT", "project-export"}, {"INFO LANE", "project-midi"}, {"INFO GROUND", "harmony_upper"}, {"MIX CHORUS", "mix_chorus"}, {"SLICE EDIT", "slice_edit"}, {"REC", "rec"},
         };
         for (const auto& k : kStates)
             for (auto& [name, setup] : screenStates())

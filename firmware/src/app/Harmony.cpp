@@ -311,16 +311,16 @@ int Harmony::chordVoicing(int li, const HeardChord& c, int tonic, int notch, int
 }
 
 // The note a world hit plays on lane `li` (design section 14.4). FREE (and AUTO on a sound whose role is FREE): the lane's root in the project
-// scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE (wider by REACH while Energy is above the Ground's rest), a scale degree or a
+// scale, as before. KEY and CHORD: the hit's value picks a notch within RANGE of BASE, a scale degree or a
 // chord tone of the chord sounding at its tick, and STRAY may move it one notch off. `notch` gets what PRINT keeps.
-int Harmony::worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, bool raised, int& notch) {
+int Harmony::worldNote(int li, int gi, const LaneHead& lh, int value, core::Tick at, int& notch) {
     const Follow f = followOf(lh, pj_.sounds[li].role);
     if (f == Follow::Free) {   // its ROOT: as it is on OWN NOTES, fitted on IN KEY and TO CHORD
         notch = 0;
         const Follow lens = lensOf(lh, pj_.sounds[li].role, false);
         return lens == Follow::InKey ? scaleNote(lh.root, pj_.key, pj_.scale) : lens == Follow::ToChord ? toChord(lh.root, at) : lh.root;
     }
-    notch = hitNotch(value, lh.base, lh.range + (raised ? lh.reach : 0)) - lh.base;
+    notch = hitNotch(value, lh.base, lh.range) - lh.base;
     const core::Tick bar = at - at % core::kTicksPerBar;
     if (bar > chord_.at && queued_.at < bar) dealQueued(bar, gi);   // a hit run ahead past the bar line, before its step dealt the chord there
     return strayed(li, lh.stray, f, laneNote(li, lh.root, f, lh.base + notch, chordAt(at)), at, 0);

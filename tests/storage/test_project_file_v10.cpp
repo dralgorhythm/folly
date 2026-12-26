@@ -213,6 +213,27 @@ static void testOlderIsRefused() {
     x[first] = 5;
     restamp(x);
     ok(load(x, b) && !memcmp(&a, &b, sizeof a), "a later build's opens");
+    // The mark on a song's steps, the last byte of META: only a song with a lit step under a rhythm meant something else before it
+    const auto unmarked = [&] {
+        std::vector<uint8_t> o = save(a);
+        o[(size_t)findSection(o, kTagMeta) + 12 + (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 1] = 0;
+        restamp(o);
+        return o;
+    };
+    LaneHead& h = a.grounds[0].lanes[1];
+    h.source = SRC_STEPS;
+    setStepOn(stepAt(a.grounds[0], 1, 3), true);
+    ok(load(unmarked(), b), "a song from before the mark loads");
+    h.source = SRC_EUCLID; h.euK = 5;
+    const bool now = load(save(a), b) && b.grounds[0].lanes[1].euK == 5 && stepOn(stepAt(b.grounds[0], 1, 3));
+    ok(now && !load(unmarked(), b), "one with a lit step under a rhythm loads as saved today, and is refused from before");
+    setStepOn(stepAt(a.grounds[0], 1, 3), false);
+    for (int i = 0; i < h.len; ++i) setStepOn(stepAt(a.grounds[0], 1, i), false);
+    ok(load(unmarked(), b), "and a rhythm with nothing under it is the same in both");
+    std::vector<uint8_t> later = save(a);
+    ++later[(size_t)findSection(later, kTagMeta) + 12 + (size_t)(later[(size_t)findSection(later, kTagMeta) + 8] | later[(size_t)findSection(later, kTagMeta) + 9] << 8) - 1];
+    restamp(later);
+    ok(!load(later, b), "a mark from a later build, whose steps may mean another thing, is refused");
     memcpy((void*)&b, (const void*)&before, sizeof b);
     // one lane's record a byte short of its home: the lanes come after the Ground's number and its own record, and a count
     x = f;
@@ -325,7 +346,7 @@ static void testHarmony() {
     ok(g0.prog.length == 1 && g0.prog.slots[0].degree == 0 && g0.prog.rate == 1 && g0.prog.advance == ADV_BAR, "a new Ground is a drone on I");
     bool free = true;
     for (const LaneHead& h : g0.lanes) ok(!h.lean && !h.accent, "a new lane plays on the grid, with no accent");
-    for (const LaneHead& h : g0.lanes) free = free && h.pitch == (uint8_t)app::Follow::Auto && !h.base && !h.range && !h.stray && !h.reach;
+    for (const LaneHead& h : g0.lanes) free = free && h.pitch == (uint8_t)app::Follow::Auto && !h.base && !h.range && !h.stray && !h.rests;
     ok(free, "a new lane is AUTO (its sound's role says; none: semitones, FREE), no STRAY");
 
     Ground& g = a.grounds[3];   // only the progression differs: the Ground is still worth a section
@@ -337,7 +358,7 @@ static void testHarmony() {
     g.prog.slots[2].flags = kSlotBorrow;   // vi borrowed: a bVI
     a.grounds[4].fxOff = 1u << app::OFF_REVERB | 1u << app::OFF_PUNCH;   // M23: alone, it is still worth a section
     Ground& h = a.grounds[5];
-    h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].reach = 2;
+    h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].rests = 35;
     h.lanes[7].pitch = (uint8_t)app::Follow::Key;
     h.lanes[1].lean = app::lim::kLean.lo; h.lanes[2].lean = 7;   // LEAN is the lane's, on this Ground
     h.lanes[1].accent = -35; h.lanes[2].accent = app::lim::kAccent.hi;   // and so is ACCENT
@@ -347,7 +368,7 @@ static void testHarmony() {
     for (int s = 0; s < app::kStacks; ++s) { g.prog.stack = (uint8_t)s; ok(load(save(a), b) && b.grounds[3].prog.stack == s, "each STACK is saved and loaded"); }
 
     // what a load clamps
-    h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].reach = 99; h.lanes[1].lean = 100; h.lanes[2].lean = -100; h.lanes[1].accent = 127; h.lanes[2].accent = -128;
+    h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].unused = 9; h.lanes[1].rests = 200; h.lanes[1].lean = 100; h.lanes[2].lean = -100; h.lanes[1].accent = 127; h.lanes[2].accent = -128;
     g.prog.length = 0; g.prog.rate = 0; g.prog.slots[6].degree = 9; g.prog.slots[6].flags = 0xfe | kSlotBorrow; g.prog.advance = 9; g.prog.turnaround = 5;
     g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200; g.prog.stack = 7; g.prog.spread = 9;
     sanitize(a, registryParams);
@@ -360,8 +381,14 @@ static void testHarmony() {
     ok(load(save(a), b) && b.grounds[7].laneFxOff == app::kLaneFxOffAll, "a lane's effects off in a Ground stay");
     ok(l.lean == app::lim::kLean.hi && h.lanes[2].lean == app::lim::kLean.lo, "LEAN clamps to half a step each way");
     ok(l.accent == app::lim::kAccent.hi && h.lanes[2].accent == app::lim::kAccent.lo, "ACCENT clamps to its range");
-    ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.reach == app::lim::kReach.hi,
+    ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.unused == 0 && l.rests == app::kThinAll,
        "lane harmony clamps (an unknown PITCH plays FREE)");
+    {   // a song that held REACH, which is gone, plays every hit it did: nobody's REACH is their THIN
+        h.lanes[1].unused = 14; h.lanes[1].rests = 0;
+        const std::vector<uint8_t> old = save(a);
+        ok(load(old, b) && b.grounds[5].lanes[1].unused == 0 && b.grounds[5].lanes[1].rests == 0, "a lane with REACH loads with THIN off");
+        h.lanes[1].unused = 0;
+    }
     ok(g.prog.length == 1 && g.prog.rate == 1 && g.prog.slots[6].degree == app::lim::kChordDegree.hi && g.prog.slots[6].flags == kSlotBorrow && g.prog.advance == ADV_BAR &&
        g.prog.turnaround == 1 && g.prog.world == cap::kWorldSlots - 1 && g.prog.channel == cap::kWorldChannels - 1 && g.prog.wander == app::lim::kWander.hi &&
        g.prog.stack == app::lim::kStack.hi && g.prog.spread == app::lim::kSpread.hi,
@@ -1211,7 +1238,7 @@ static void makeEveryField(Project& pj) {
     LaneHead& h = g.lanes[2];
     h.over = 1; h.world = 1; h.follow = 4; h.channel = 2; h.combine = COMB_WORLD; h.energy = ER_BOTH; h.len = 13; h.euK = 7; h.euR = 6; h.root = 53; h.gate = 41;
     h.arp = {2, 3, 4, 77};
-    h.pitch = 1; h.base = -9; h.range = 8; h.stray = 33; h.reach = 11; h.rotate = 21; h.rates = 1; h.lean = -4; h.accent = 62;
+    h.pitch = 1; h.base = -9; h.range = 8; h.stray = 33; h.rotate = 21; h.rates = 1; h.lean = -4; h.accent = 62;
     h.phrase = 0x1234;
     WorldSetup& w = g.worlds[1];
     w.type = core::unit::Fireflies; w.mischief = 71; w.quantize = 64; w.cycle = 2; w.hear = 6; w.grid = QG_32; w.seed = 0x9abcdef0u;

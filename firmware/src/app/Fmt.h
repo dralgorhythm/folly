@@ -15,9 +15,10 @@
 #define GLYPH_KNOB "\xEE\x80\x89"      // the ring with a line
 #define GLYPH_RIGHT "\xE2\x96\xB7"     // the hollow right arrow
 #define GLYPH_LEFT "\xE2\x97\x81"      // the hollow left arrow
+#define GLYPH_SINE "\xEE\x80\x81"      // the sine wave
 #define GLYPH_FORK "\xEE\x80\x82"      // the tuning fork
 #define GLYPH_KEEP "\xE2\x97\x8F"        // the filled dot on the key that keeps
-#define GLYPH_STEP "\xEE\x80\x83"      // the ring between two dots, STEP's key
+#define GLYPH_STEP "\xEE\x80\x83"      // the ring between two dots, STEPS' key
 #define GLYPH_REC "\xEE\x80\x8A"       // the large ring
 #define GLYPH_ENDASH "\xE2\x80\x93"    // "–", no value
 #define GLYPH_ELLIPSIS "\xE2\x80\xA6"  // "…"

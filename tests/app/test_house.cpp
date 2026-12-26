@@ -29,9 +29,10 @@ int differ(const Shot& a, const Shot& b) {   // screen pixels of the house, betw
     for (int y = 90; y < 436; ++y) for (int x = 190; x < gfx::kWidth; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n;
 }
-void open(Rig& r, int lane) {
+void open(Rig& r, int lane, Key page = Key::Sub) {
+    r.key(Key::Lane);
     r.ui->layerDown(lane); r.ui->layerUp(lane);
-    r.key(Key::Sub);
+    r.key(page);
     r.rests();
     r.sv.now += 2000;
     r.ui->tick();
@@ -46,6 +47,8 @@ void knobs() {
             setSource(r.lane(lane), SRC_STEPS);
             setStepOn(r.st(lane, 0), true);
             open(r, lane);
+            r.ui->layerDown(0); rests(r, 500); r.ui->layerUp(0);   // (held a while, the knobs are the step's)
+            rests(r, 500);
             const Shot was = shot(r);
             r.ui->turn(k, k == 7 ? -20 : k == 2 ? 20 : k == 5 ? -40 : 4);   // count-ok: PROB, ENERGY and VELOCITY start at an end or near it
             rests(r, 1000);
@@ -66,7 +69,7 @@ void line(Rig& r, int l, UnitId engine) {
 }
 void notes() {
     const auto seen = [](Rig& r, const char* name, const char* what, const std::function<void()>& change) {
-        open(r, 9);
+        open(r, 9, Key::Osc2);
         const Shot was = shot(r);
         change();
         r.sv.now += 1000; r.ui->tick();
@@ -78,7 +81,7 @@ void notes() {
         Rig r;
         line(r, 9, core::unit::Prism);
         for (int i = 0; i < 16; i += 4) { r.lock(9, i, lockKeyOfStep(LS_CHORD), 2); r.st(9, i).gate = gateOf(3 * kGatePerStep); setStepOn(r.st(9, i + 2), false); }
-        open(r, 9); shot(r, "n-strum-0");
+        open(r, 9, Key::Osc2); shot(r, "n-strum-0");
         seen(r, "n-strum", "STRUM", [&] { for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_STRUM), 72); });
     }
     {   // a message is the footer's, and leaves the house alone
@@ -109,7 +112,7 @@ void notes() {
         Rig r;
         line(r, 9, core::unit::Prism);
         r.lock(9, 0, lockKeyOfStep(LS_CHORD), 2);
-        open(r, 9);
+        open(r, 9, Key::Osc2);
         const Shot was = shot(r, nullptr);
         r.pj->sounds[9].voices = 1;
         r.sv.now += 1000; r.ui->tick();

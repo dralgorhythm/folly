@@ -159,6 +159,26 @@ void nextIsTrue() {
         ok(r.tp.nextPat < 0 || (r.ui->toast() && has(r.ui->toast(), "NEXT SONG")), "a Ground asked for now would come too late, and the press says so");
         ok(r.lands([&] { return r.named("BARE"); }) == 2, "it lands at the end");
     }
+    for (const bool in : {true, false}) {   // a lane goes into a World, or comes out: on the bar line, and its token says which
+        Stage r;
+        constexpr int kLane = 6;   // count-ok: one the demo leaves out of its Worlds on its first Ground, or puts in one here
+        Ground& g = r.pj->grounds[0];
+        g.worlds[0].type = core::unit::Fireflies;
+        if (in) g.lanes[kLane].over = 0; else intoWorld(g.lanes[kLane], 0, 0);
+        r.play(1); r.to(5);
+        ok(!r.ui->waiting().any(), "(nothing waits)");
+        if (in) intoWorld(g.lanes[kLane], 0, 0); else g.lanes[kLane].over = 0;
+        const auto n = next(r);
+        const char* const t = in ? "7 IN" : "7 OUT";
+        ok(n.size() == 1 && n.count(t) && !n.at(t), std::string("NEXT has ") + t + ": " + said(n));
+        ok(r.lands([&] { return r.tp.seat[kLane] == in; }) == 0 && !r.ui->waiting().any(), "and it is there on the bar line");
+        r.to((r.tp.gstep / cap::kStepsPerBar + 1) * cap::kStepsPerBar - 1);   // too late for the coming line: the one after it, and NEXT says so
+        if (in) g.lanes[kLane].over = 0; else intoWorld(g.lanes[kLane], 0, 0);
+        const char* const back = in ? "7 OUT" : "7 IN";
+        const auto late = next(r);
+        ok(late.size() == 1 && late.count(back) && late.at(back) == 2, std::string("asked in the bar's last step, NEXT has ") + back + " in two bars: " + said(late));
+        ok(r.lands([&] { return r.tp.seat[kLane] != in; }) == 2, "and that is when it is there");
+    }
     {   // a Round, and a Ground asked for after it: the Ground comes at the end of the Round's first
         Stage r;
         r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
@@ -184,7 +204,6 @@ template <class F> void everyPage(F&& f) {
     for (const auto& [k, all] : ways) for (int right = 0; right < 4; ++right) f([k = k, all = all, right](Rig& r) {   // count-ok: the most faces a key has
         if (all) r.shiftKey(k); else if (viewOf(r.ui->place()).key != k) r.key(k);
         for (int i = 0; i < right; ++i) r.key(Key::Right);
-        if (k == Key::Sub && right == 1) r.key(k);   // STEP again: NOTES
         r.sv.now += 1500;
         r.ui->tick();
     }, std::string(all ? "all of " : "") + std::to_string((int)k) + "+" + std::to_string(right));
@@ -201,7 +220,7 @@ uint32_t written(const Rig& r) { return app::markBytes(0x811c9dc5u, (const uint8
 void recIsTrue() {
     everyPage([](const auto& open, const std::string& way) {
         uint32_t got[2] = {};
-        bool says = false;
+        bool says = false, picked = false;
         std::string page, words;
         for (const bool rec : {false, true}) {   // the same key with REC and without: what differs is what REC wrote
             Rig r;
@@ -212,13 +231,14 @@ void recIsTrue() {
             if (r.ui->place() == Place::Count || r.ui->hushed()) return;
             page = viewOf(r.ui->place()).name;
             if (rec) { r.key(Key::Rec); r.sv.now += 1500; r.ui->tick(); says = r.ui->recWritesHere(); words = seat(r); }
+            picked = r.ui->place() == Place::Notes && r.ui->stepMode().picked();   // (there a key gives the hit its note, REC or not)
             const uint32_t before = written(r);
             r.ui->layerDown(4); r.play(20); r.ui->layerUp(4); r.play(400);
             if (rec) r.key(Key::Rec);   // (a take is written when it ends)
             r.play(400);
             got[rec] = written(r) != before;
         }
-        ok(says == (got[1] && !got[0]), page + " (" + way + "): REC " + (says ? "is said to write and does not" : "writes and is said not to"));
+        ok(says == (got[1] && !got[0]) || (picked && says && got[0] && got[1]), page + " (" + way + "): REC " + (says ? "is said to write and does not" : "writes and is said not to"));
         ok(says ? has(words, "REC|") && !has(words, "NO REC") : has(words, "NO REC|"), page + " (" + way + "): the seat says so: " + words);
     });
 }

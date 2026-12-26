@@ -6,7 +6,7 @@
 // to Break by the bar line and stays there while held; let go, it comes back at the next bar line.
 // Evaluated by the sequencer once a step line, in the audio interrupt, from the hold the landing queue has delivered (LandKind::Fill), so a
 // tap shorter than a step still counts and the level at each step is exact in the hit list. Pure integer state: host-tested.
-// Seams for harmony (design §14, T32): a melodic REACH reads lifted(); a Ground's TURNAROUND reads rising() with toLine() <= one bar.
+// Seams for harmony (design §14, T32): a Ground's TURNAROUND reads rising() with toLine() <= one bar.
 #pragma once
 #include <stdint.h>
 
