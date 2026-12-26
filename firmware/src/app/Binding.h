@@ -45,7 +45,7 @@ enum class BD : uint8_t {
     ProgStack, ProgSpread, ProgRate, ProgLength, ProgWander,
     LaneFilter,
     LanePump,
-    LaneLow, LaneMid, LaneHigh, LaneComp,
+    LaneLow, LaneMid, LaneHigh, LaneComp, LaneLowFreq, LaneHighFreq,
     Count
 };
 
@@ -96,7 +96,8 @@ enum BindFlag : uint16_t {
     BF_RELISTEN = 32,   // the REC input listens again with the new setting
     BF_PCT = 64,        // shown with a % after it
     BF_SGN = 128,       // shown with its sign
-    BF_STOPS = 256      // its values are stops on its bar: the next is 1 / (hi - lo) of the travel away (Ui::knobPlace)
+    BF_STOPS = 256,     // its values are stops on its bar: the next is 1 / (hi - lo) of the travel away (Ui::knobPlace)
+    BF_RATIO = 512      // a frequency: it travels by ratio (app/KnobTravel.h), and its bar with it
 };
 
 struct BindDesc {

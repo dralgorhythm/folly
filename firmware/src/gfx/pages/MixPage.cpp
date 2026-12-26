@@ -68,7 +68,10 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         e.all[i] = toneDb(v[kPunchLow + i]);
         e.lane[i] = (float)ui.project().sounds[me].colour[engines::colour::LOW + i] * 0.1f;
     }
-    if (f.active >= 0 && f.active < theatre::kTones) e.turned = (ui.wholeMix() != ui.mixPages().over() ? theatre::kTones : 0) + f.active;   // (LOW, MID, HIGH: its first three knobs)
+    e.allMeet = meetOf(v);
+    e.laneMeet = meetOf(ui.project().sounds[me]);
+    static constexpr int8_t kPart[] = {0, 1, 2, -1, 0, -1, 2, -1};   // count-ok: the part each of its knobs is about, a level's or the frequency's under it
+    if (f.active >= 0 && kPart[f.active] >= 0) e.turned = (ui.wholeMix() != ui.mixPages().over() ? theatre::kTones : 0) + kPart[f.active];
     scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e, f.moves);
 }
 

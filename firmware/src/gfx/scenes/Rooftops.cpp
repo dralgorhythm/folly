@@ -1,15 +1,14 @@
-// STRING's scene: a washing line over the rooftops at dusk, and the birds that sit on it. The line is all that a hit moves at once; what stands on the
+// STRING's scene: a washing line over the rooftops at dusk, and the bird that sits on it. The line is all that a hit moves at once; what stands on the
 // line or hangs from it goes with it.
 //   TUNE      how far off the right post stands: a low string is a long one. Milo sits on top of it
-//   DECAY     how long the line swings, and how high the aerial stands that the bird flies off to
+//   DECAY     how long the line swings, and how high the aerial stands
 //   POSITION  where the bird sits: the middle of the line, to beside the post. There the line swings widest
 //   DAMP      the washing: the more of it hangs there, and the larger, the duller the ring
 //   TUBE      a pipe pushed along the line from the left, until it is all pipe
 //   HARDNESS  the bird: plump and soft, to small and hard
 //   NOISE     the feathers in the air, and BURST how far they drift before they are gone
-//   VEL HARD  the second bird is the same pluck played softly: the further off, the softer
-// Now and then a hit is too much for the bird: it flies up to the aerial, looks about and comes back, or shuffles along the line instead. Tiny, on
-// the wall, sleeps through all of it. The place and its figures: tools/art/rooftops.py.
+//   VEL HARD  its crest: the higher it stands, the plumper than a hard pluck a soft one finds the bird
+// The bird stays where the line is plucked, and hops as it is. Tiny, on the wall, sleeps through all of it. The place and its figures: tools/art/rooftops.py.
 #include "engines/String.h"
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scene.h"
@@ -36,6 +35,20 @@ constexpr Cloth kCloths[kWashing] = {{{1, 58, 37, 43}, 9}, {{42, 60, 27, 47}, 4}
 void bird(Canvas& cv, const Backdrop& cast, int x, int y, int size, int pose, uint32_t c, uint32_t lit, int flip, int alpha = 255) {
     const Figure& f = pose < 0 ? kPerched : kWings[pose];
     cv.figure(x - (f.w * size >> 8) * kPx / 2, y - (kFeet * size >> 8) * kPx, f.w, f.h, cast, f.x, f.y, c, lit, flip, alpha, 0, 0, size);
+}
+
+// The feathers on its crown, `up` of 1000: each in turn grows by a pixel, back and away from the beak.
+void crest(Canvas& cv, int x, int y, int size, int up, uint32_t c, uint32_t lit, bool flip) {
+    if (up == 0) return;
+    constexpr int kPlumes = 3, kColumn[kPlumes] = {9, 11, 13}, kLean[kPlumes] = {2, 4, 7};   // where each stands on the bird, and how far it leans, of 8
+    const int all = (up * (128 + size) / 384 * (3 * 50) + 999) / 1000, back = flip ? -1 : 1;
+    for (int k = 0; k < kPlumes; ++k) {
+        const int tall = 2 * kPx + (all + k) / kPlumes, foot = y - ((kFeet - 4) * size >> 8) * kPx, from = x + back * (((2 * kColumn[k] - kPerched.w) * size >> 9) * kPx);
+        for (int row = 0; row < tall; row += kPx) {
+            const int h = tall - row < kPx ? tall - row : kPx, thick = row * 3 < tall * 2 ? 2 * kPx : kPx;
+            cv.fill(from + back * (row * kLean[k] / 8 / kPx * kPx) - (flip ? thick : 0), foot - row - h, thick, h, row * 3 < tall * 2 ? c : lit);
+        }
+    }
 }
 
 }  // namespace
@@ -108,30 +121,17 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const uint32_t glow = mix(hot, kPipeDark, nearest(255.0f * e));
         for (int x = kPost + 48; x < free0 - 36; x += 60) round(cv, x, kLineY, 10.0f, 8.0f, glow);
     }
-    // the birds: the second one first, it stands behind
-    const float soft = hard * (1.0f - 0.8f * (float)v[st::VEL_HARD] * 0.001f);
-    auto sizeOf = [](float h) { return nearest(330.0f - 215.0f * h); };
-    const float bx = pickAt - 84.0f - (float)v[st::VEL_HARD] * 0.14f;
-    bird(cv, cast, nearest(bx), footing(bx), sizeOf(soft) * 7 / 8, -1, mix(lane, kSky, 120), mix(lit, kSky, 130), act.n % 5 > 2 ? 0 : Canvas::kMirror);
-    // the first: every other time off to the aerial, where it stays a while; else a few steps along the line and back
-    constexpr uint32_t kThere = 800, kLeaves = 1500, kBack = 2300;
-    int x = nearest(pickAt), y = footing(pickAt) - nearest(12.0f * fabsf(turn.spring())), pose = turn.live() ? (int)(in.turnMs / 90u) & 1 : -1, flip = 0;
-    if (act.n & 1 && act.ms < kBack) {
-        const bool goes = act.ms < kThere, sits = !goes && act.ms < kLeaves;
-        const float part = goes ? (float)act.ms / (float)kThere : sits ? 1.0f : (float)(kBack - act.ms) / (float)(kBack - kLeaves), u = part * part * (3.0f - 2.0f * part);
-        const float over = (float)kAerialX - pickAt;
-        x = nearest(pickAt + over * u);
-        y = nearest((float)y + (float)(aerial - 6 - y) * u - 30.0f * sinf(kPi * u));
-        pose = sits ? -1 : (int)(act.ms / 100u) & 1;
-        flip = (sits ? act.ms > (kThere + kLeaves) / 2 : goes == (over > 0.0f)) ? Canvas::kMirror : 0;
-    } else if (act.ms < kThere) {
-        const float part = (float)act.ms / (float)kThere;
-        const int step = nearest(27.0f * sinf(kPi * part));
-        x -= step;
-        y = footing((float)x) - nearest(9.0f * fabsf(sinf(4.0f * kPi * part)));
-        flip = part > 0.5f ? Canvas::kMirror : 0;
-    }
-    bird(cv, cast, x, y, sizeOf(hard), pose, lane, mix(kLit, lit, nearest(255.0f * e)), flip);
+    // the bird: every hit makes it hop, a hard one has it beat its wings for balance, and now and then it turns to look the other way
+    const float soft = hard * (1.0f - 0.8f * (float)v[st::VEL_HARD] * 0.001f), force = in.moves.force, kept = ringing(in.moves, 30.0f, 260.0f);
+    const float struck = between(hard, soft, (1.0f - force) * kept);
+    const auto sizeOf = [](float h) { return nearest(352.0f - 256.0f * h); };
+    const bool beats = turn.live() || (force > 0.85f && in.moves.past[0] < 270u);
+    const int x = nearest(pickAt), y = footing(pickAt) - nearest(12.0f * fabsf(turn.spring()) + 12.0f * force * ringing(in.moves, 60.0f, 60.0f));
+    const int pose = beats ? (int)((turn.live() ? in.turnMs : in.moves.past[0]) / 90u) & 1 : -1, flip = act.n % 3 == 2 ? Canvas::kMirror : 0;
+    // (with its wings up its head is four rows lower)
+    const uint32_t bright = mix(kLit, lit, nearest(255.0f * e));
+    crest(cv, x, y + (pose == 0 ? (4 * sizeOf(struck) >> 8) * kPx : 0), sizeOf(struck), v[st::VEL_HARD], mix(lane, kDark, 205), bright, flip != 0);
+    bird(cv, cast, x, y, sizeOf(struck), pose, lane, bright, flip);
     // the feathers, each rocking its way down from the line and gone before the wall
     if (v[st::NOISE] > 0) {
         const float reach = 48.0f + 150.0f * root4((float)v[st::BURST] * 0.002f), wind = (float)v[st::BURST] * 0.004f;

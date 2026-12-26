@@ -11,11 +11,15 @@ colour ENV.hi ced2bffe85b8797f
 colour ENV.lo ced2bffe85b8797f
 colour FILTER.hi c26336630a05b8a7
 colour FILTER.lo 6797ecf2268b5f6f
+colour HIGH FREQ.hi ced2bffe85b8797f
+colour HIGH FREQ.lo ced2bffe85b8797f
 colour HIGH.hi ced2bffe85b8797f
 colour HIGH.lo ced2bffe85b8797f
 colour LEVEL.hi 2d72363d09ebf70f
 colour LEVEL.lo 498b9b56505db7e3
 colour LOUD.hi ced2bffe85b8797f
+colour LOW FREQ.hi ced2bffe85b8797f
+colour LOW FREQ.lo ced2bffe85b8797f
 colour LOW.hi ced2bffe85b8797f
 colour LOW.lo ced2bffe85b8797f
 colour MID.hi ced2bffe85b8797f

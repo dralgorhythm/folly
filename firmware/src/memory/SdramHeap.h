@@ -4,12 +4,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// C++ heap in the external 16 MB SDRAM (0xC0000000). CATHODE's prepare() allocates ~1.7 MB, far more than
-// the ~180 KB of internal RAM left after .bss, so every `new` made after sdramHeapEnable() lands here.
+// The C++ heap, in the external 16 MB SDRAM (0xC0000000), and the only one: a `new` before sdramHeapEnable() (in a static constructor) stops
+// the start, and tools/boot_check.py finds it.
 //
-// It is a bump allocator and delete() of an SDRAM block is a no-op. That is deliberate: the engine allocates
-// everything in prepare() and nothing afterwards (measured on the host: 0 allocations while rendering), so
-// there is nothing to reuse and no fragmentation to manage.
+// It is a bump allocator and delete does nothing. That is deliberate: start-up takes everything and nothing is taken afterwards (measured on
+// the host: 0 allocations while rendering), so there is nothing to reuse and no fragmentation to manage.
 //
 // After start-up nothing allocates: main() seals the heap before its loop. A `new` after that is a leak by construction (nothing gives memory
 // back) and once froze the board at the 12th song load, so it is counted, and NEMDIAG.TXT says so (late_allocs). On the host the same rule
@@ -27,7 +26,6 @@ size_t sdramHeapBytesFree();
 void sdramHeapSeal();                 // start-up is over
 struct LateAllocs { uint32_t count = 0, bytes = 0; };
 LateAllocs sdramHeapLate();           // taken since the seal: should stay 0
-bool inSdram(const void* p);
 
 }  // namespace memory
 

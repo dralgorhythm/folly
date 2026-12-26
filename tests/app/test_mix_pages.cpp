@@ -380,7 +380,23 @@ void bothEqs() {
         ok(!memcmp(&fx, &lane.fx(), sizeof fx) && lane.r.pj->sounds[kLane].colour[engines::colour::LOW + i], "the lane's turns the lane alone");
         ok(!memcmp(&was, &all.r.pj->sounds[kLane], sizeof was) && memcmp(&fx, &all.fx(), sizeof fx), "the gold one turns the mix alone");
     }
+    // the frequency under LOW and the one under HIGH, a lane's and the mix's alike: from the same place, over the same travel
+    for (const int i : {4, 6}) {   // count-ok: their places
+        Open l(MixPages::LaneEq), a(MixPages::Eq);
+        ok(l.label(i).substr(0, a.label(i).size()) == a.label(i) && a.label(i) == (i == 4 ? "LOW FREQ" : "HIGH FREQ"), "the same name in the same place: " + l.label(i));
+        ok(l.value(i) == a.value(i) && a.value(i) == (i == 4 ? "220 Hz" : "3.2 kHz"), "and it starts where it always was: " + l.value(i) + ", " + a.value(i));
+        l.r.ui->turn(i, 1); a.r.ui->turn(i, 1);
+        ok(l.toast() == a.toast() && a.toast() == (i == 4 ? "TURN LOW FIRST" : "TURN HIGH FIRST"), "with every level at 0 it says why nothing is heard: " + l.toast());
+        for (const int way : {-1, 1}) {
+            for (int k = 0; k < 140; ++k) { l.turn(i, way); a.turn(i, way); }
+            ok(l.value(i) == a.value(i), "the same end: " + l.value(i) + ", " + a.value(i));
+        }
+        const float half = l.cell(i).bar;
+        ok(half > 0.99f, "its bar is full at the top");
+    }
+    lane.turn(4, 9); lane.turn(6, 9);   // count-ok: as above
     lane.r.key(Key::Clear);
+    ok(lane.value(4) == "220 Hz" && lane.value(6) == "3.2 kHz", "CLEAR puts the corners back too");
     for (int i = 0; i < 3; ++i) ok(!lane.r.pj->sounds[kLane].colour[engines::colour::LOW + i], "CLEAR on the lane's puts its three back");   // count-ok: as above
     lane.r.key(Key::SongK);
     ok(lane.r.pj->sounds[kLane].colour[engines::colour::LOW], "and UNDO brings them back");

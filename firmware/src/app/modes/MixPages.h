@@ -55,6 +55,7 @@ class MixPages final : public ModeController {
     float bar(const Bind& b) const override;
     const void* value(const Bind& b) const override;
     bool key(Key k) override;
+    void whyNot(const Bind& b) const;   // the knob just turned is not heard while another stands at rest: a word that names that one
 
    private:
     void open(int page, int way);
@@ -69,7 +70,6 @@ class MixPages final : public ModeController {
     void turnTime(int d);
     int tempo() const;
     bool fed() const;
-    void whyNot(const Bind& b) const;
     void reset();
 
     Panel& p_;

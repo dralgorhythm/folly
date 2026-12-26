@@ -38,8 +38,7 @@ ENTRY(Reset_Handler)
    (docs/HARDWARE_AUDIT.md, #68; proven in K1).
    Safe for DMA: the SD driver bounces buffers outside AXI SRAM (SD_DMA_REACHES) and no other DMA uses stack memory. */
 _estack = ORIGIN(DTCMRAM) + LENGTH(DTCMRAM);
-/* Generate a link error if heap and stack don't fit into RAM */
-_Min_Heap_Size = 0x2000;      /* required amount of heap  */
+/* A link error if the stack doesn't fit. There is no heap here: `new` takes SDRAM (memory/SdramHeap.h) */
 _Min_Stack_Size = 0x4000; /* required amount of stack */
 _sstack = _estack - _Min_Stack_Size;   /* the bottom of the reserved stack: main() paints from here for the high-water mark */
 
@@ -275,15 +274,6 @@ SECTIONS
     . = ALIGN(4);
     _ebss = .;         /* define a global symbol at bss end */
     __bss_end__ = _ebss;
-  } >RAM_D1
-
-  ._user_heap_stack :
-  {
-    . = ALIGN(8);
-    PROVIDE ( end = . );
-    PROVIDE ( _end = . );
-    . = . + _Min_Heap_Size;
-    . = ALIGN(8);
   } >RAM_D1
 
   /* FIREFORK P4: zero-filled fast data in DTCM (the shared FIR coefficient pool, the PD sine table). Zeroed by the startup code. */

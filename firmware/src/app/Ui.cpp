@@ -405,13 +405,7 @@ void Ui::frame(UiFrameState& f) const {
         for (int li = 0; li < kLanes; ++li) {
             const int step = glowStep(li);
             if (!step) continue;
-            constexpr int kPress = 100;   // a lane key pressed before anything played: the ring has no hit to ask
-            int vel = kPress;
-            if (ring) {
-                const AudioHold hold(engine_);
-                if (const int n = ring->count(li)) vel = ringVel(ring->at(li, n - 1));
-            }
-            f.glow[li] = (uint8_t)((85 + vel * 170 / 127) * step / kGlowSteps);   // a soft hit still shows
+            f.glow[li] = (uint8_t)((85 + lastVel(li) * 170 / 127) * step / kGlowSteps);   // a soft hit still shows
         }
     for (int li = 0; ring && li < kLanes; ++li) {
         const LaneHead& l = pattern().lanes[li];
@@ -419,6 +413,15 @@ void Ui::frame(UiFrameState& f) const {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's; a lane at a time, so no hold is long
         trackOf(*ring, pj_, pattern(), li, !home, f.track[li]);
     }
+}
+
+int Ui::lastVel(int lane) const {
+    constexpr int kPress = 100;   // a lane key pressed before anything played: the ring has no hit to ask
+    const HitRing* const ring = status_.hitRing();
+    if (!ring) return kPress;
+    const AudioHold hold(engine_);
+    const int n = ring->count(lane);
+    return n ? ringVel(ring->at(lane, n - 1)) : kPress;
 }
 
 int Ui::glowStep(int lane) const {
@@ -534,6 +537,7 @@ void Ui::apply(const Bind& bd, int d) {
             if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
         }
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
+        if (e.flags & BF_RATIO) mixPages().whyNot(bd);   // (a lane's EQ corner between two equal levels)
         return;
     }
     if (controller().apply(bd, d)) return;
@@ -2939,7 +2943,10 @@ bool Ui::movesBetweenSteps() const {
 void Ui::movesTick(uint32_t now) {
     const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
     const bool pump = beside == MixPages::Pump;
-    if (!pump && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) return moves_.tick(now, ps.sel, tp_.hitAtMs[ps.sel], sounding());
+    if (!pump && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) {
+        const uint32_t at = tp_.hitAtMs[ps.sel];
+        return moves_.tick(now, ps.sel, at, sounding(), moves_.knows(ps.sel, at) ? 0 : (uint8_t)lastVel(ps.sel));   // (the ring is asked once a hit)
+    }
     const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;
     for (int l = 0; l < kLanes; ++l) {
