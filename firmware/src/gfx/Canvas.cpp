@@ -303,6 +303,10 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
     return w;
 }
 
+// A curve's columns are looked at a block at a time. How far each block goes is worked out once, when the curve is listed, in steps of 4 rows (a byte holds the screen).
+static constexpr int kLook = 32, kReachStep = 4;
+static constexpr int strokeHalf(int thickness, bool fine) { return fine ? thickness / 2 : (thickness - 1) / 2; }
+
 void Canvas::trace(bool fine, int x0, const int16_t* ys, int n, int thickness, uint32_t col, int fillTo, uint32_t fillColor, int fillAlpha) {
     if (n <= 0) return;
     if (n > kWidth + 1) n = kWidth + 1;
@@ -316,12 +320,21 @@ void Canvas::trace(bool fine, int x0, const int16_t* ys, int n, int thickness, u
     }
     Cmd* c = push(Op::Curve);
     if (!c) return;
-    int16_t* copy = static_cast<int16_t*>(payload(c, sizeof(int16_t) * (size_t)n));
+    const int blocks = (n + kLook - 1) / kLook;
+    int16_t* copy = static_cast<int16_t*>(payload(c, sizeof(int16_t) * (size_t)n + 2 * (size_t)blocks));   // count-ok: and how far each block goes, a byte up and a byte down
     if (!copy) return;
     for (int i = 0; i < n; ++i) copy[i] = small() ? (int16_t)((fine ? ty_ * kFine : ty_) + less(ys[imin(from - 1, (i * kPageArt + 1) / art_)])) : fine ? (int16_t)((ys[i] + 2) & ~3) : ys[i];   // a quarter px: the eye has no use for less, and what as good as stands is not sent again
     int top = copy[0], bot = copy[0];
     for (int i = 1; i < n; ++i) { top = imin(top, copy[i]); bot = imax(bot, copy[i]); }
     if (fine) top = floorDiv16(top), bot = floorDiv16(bot) + 1;
+    uint8_t* reach = reinterpret_cast<uint8_t*>(copy + n);
+    for (int b = 0, half = strokeHalf(thickness, fine) + 1; b < blocks; ++b, reach += 2) {
+        int lo = kHeight * kFine, hi = 0;
+        for (int i = imax(0, b * kLook - half), end = imin(n, (b + 1) * kLook + half); i < end; ++i) { lo = imin(lo, copy[i]); hi = imax(hi, copy[i]); }
+        if (fine) lo = lo >> 4, hi = (hi + kFine - 1) >> 4;
+        reach[0] = (uint8_t)(imax(0, lo) / kReachStep);
+        reach[1] = (uint8_t)imin(255, (hi + kReachStep - 1) / kReachStep);
+    }
     c->flag = fine;
     c->x = (int16_t)x0;
     c->y = (int16_t)(top - thickness);
@@ -604,15 +617,15 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             case Op::Curve: {
                 const int16_t* ys = reinterpret_cast<const int16_t*>(payloadOf(c));
                 const bool fine = c.flag;
-                const int t = c.a1, half = fine ? t / 2 : (t - 1) / 2, n = c.w;
+                const int t = c.a1, half = strokeHalf(t, fine), n = c.w;
+                const uint8_t* const reach = reinterpret_cast<const uint8_t*>(ys + n);
                 const auto rowOf = [&](int i) __attribute__((always_inline)) { return fine ? (ys[i] + kFine - 1) >> 4 : ys[i]; };   // where the ground begins
-                constexpr int kBlock = 32;   // columns looked at together
                 const int ia = imax(0, cx0 - c.x), ib = imin(n, cx1 - c.x);
                 const Tint under(c.c2, c.radius);
-                for (int from = ia; from < ib; from += kBlock) {
-                    const int to = imin(ib, from + kBlock);
-                    int top = rowOf(from), bot = top;   // how far the line goes in these columns, a stroke's reach each side included
-                    for (int k = imax(0, from - half - 1), end = imin(n, to + half + 1); k < end; ++k) { const int v = rowOf(k); if (v < top) top = v; if (v > bot) bot = v; }
+                for (int from = ia, to; from < ib; from = to) {
+                    const int b = from / kLook;
+                    to = imin(ib, (b + 1) * kLook);
+                    const int top = reach[2 * b] * kReachStep, bot = reach[2 * b + 1] * kReachStep;   // how far the line goes in these columns, a stroke's reach each side included
                     if (c.radius)   // the ground under the line: whole rows below it, and above its lowest point the runs of columns it has passed
                         for (int y = imax(ya, top); y < imin(yb, c.a2); ++y) {
                             uint16_t* const row = strip + (y - y0) * kWidth + c.x;
