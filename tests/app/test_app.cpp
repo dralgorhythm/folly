@@ -2314,11 +2314,14 @@ static void testHarmony() {
     r.turn(3, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
     g.worlds[0].type = core::unit::Fireflies; g.worlds[1].type = core::unit::Sandpile;
     const int inA = worlds::find(core::unit::Fireflies)->channels, inB = worlds::find(core::unit::Sandpile)->channels;
-    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(7).dis && r.val(3) == "A FLY 1", "ADVANCE: world A's first channel; RATE is then dimmed: " + r.val(3));
+    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(7).dis && r.val(3) == "FIRE FLY 1", "ADVANCE: FIREFLIES' first channel; RATE is then dimmed: " + r.val(3));
     for (int i = 0; i < inA; ++i) r.turn(3, 1);
-    ok(pg.world == 1 && pg.channel == 0 && r.val(3).substr(0, 2) == "B ", "past A's channels, B's: " + r.val(3));
+    ok(pg.world == 1 && pg.channel == 0 && r.val(3).substr(0, 5) == "SAND ", "past its channels, SANDPILE's: " + r.val(3));
     for (int i = 0; i < inB + 3; ++i) r.turn(3, 1);
-    ok(pg.world == 1 && pg.channel == inB - 1, "and it stops on B's last");
+    ok(pg.world == 1 && pg.channel == inB - 1, "and it stops on the last");
+    g.worlds[0].type = core::unit::Sandpile; ok(r.val(3).substr(0, 5) == "SAN2 ", "the same World twice: " + r.val(3));
+    g.worlds[0].type = 0; ok(r.val(3).substr(0, 3) != "SAN", "the only World needs no name: " + r.val(3));
+    g.worlds[0].type = core::unit::Fireflies;
     r.key(Key::Spare);
     ok(r.label(0) == "CHORD" && r.cell(2).dis && r.cell(3).dis, "the knob key again: the chord's knobs, and with a World moving the chords BARS and PUSH are dimmed");
     r.turn(2, 1); ok(has(r.toast(), "WORLD"), "and say why: " + r.toast());

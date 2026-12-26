@@ -27,6 +27,7 @@ HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/
 PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
               "floor", "motion", "harmony", "air")   # L16 (+ T58's Music Box; design 16.2's role groups)
+PLACES = {"world A": "first World", "world B": "second World"}   # what a card says for a slot: A and B are nowhere on the screen
 WORLD_TARGETS = ("world A", "world B", "all")
 SHOWN = {"DUCK": "PUMP"}   # a parameter whose knob shows another name: a card says what the player sees
 WHERE_PARAMS = ("LEVEL", "PAN", "REVERB", "DELAY")   # MIX and FX; the rest of COLOUR is a What
@@ -202,7 +203,7 @@ def check(deck, params, knobs, main=None):
             elif "target" in need and t not in LANE_ROLES:
                 errs.append("%s: target %r is not an L16 role" % (tag, t))
             if t is not None:
-                if not says(c["plain"], t):
+                if not says(c["plain"], PLACES.get(t, t)):
                     errs.append("%s: plain line does not name the target %r" % (tag, t))
             if kind == "pitch" and (not isinstance(e.get("semitones"), int) or not -24 <= e["semitones"] <= 24):
                 errs.append("%s: pitch moves -24..24 semitones" % tag)
