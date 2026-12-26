@@ -66,6 +66,11 @@ inline void setStepNotch(const Project& pj, Ground& g, int lane, int i, int notc
     setStepNote(s, sp.note);
     setStepMarks(s, sp.marks);
 }
+// Step i's note is kept as it is written: no lens moves it. For a note that is meant outside the key on a lane that fits its notes (IN KEY, TO CHORD).
+inline void keepStep(Ground& g, int lane, int i) {
+    StepCore& s = stepAt(g, lane, i);
+    setStepMarks(s, (uint8_t)(stepMarks(s) | lens::kKept));
+}
 // A step turned on by hand. One never written is written on the lane's resting position (0: its ROOT, the degree or the chord's root BASE
 // names); one written before keeps its note.
 inline void placeStep(const Project& pj, Ground& g, int lane, int i) {
