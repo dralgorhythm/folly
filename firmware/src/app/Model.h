@@ -278,7 +278,7 @@ struct LaneHead {
     uint8_t home;      // where its steps' notes were written (issue 1935, app/Lens.h homeOf): how far its ROOT sat over the key note, and the scale. Set when
                        // an empty lane takes its first note (app/Spelling.h homeLane), never a knob
     uint8_t over;      // 1: a World plays over the lane (`world`, on `channel`). Its own pattern, whatever its source, stays as it is underneath
-    uint8_t rests;     // 0. Room for HOME's THIN (issue 2018); a LaneHead is a whole number of its 2-byte phrase ids
+    uint8_t rests;     // 0. Room for HOME's THIN (issue 2018): 0 stays "nothing taken away", for songs carry it from now on; a LaneHead is a whole number of its 2-byte phrase ids
 };
 inline bool inWorld(const LaneHead& h) { return h.over != 0; }
 inline bool inWorld(const LaneHead& h, int slot) { return h.over && h.world == slot; }
@@ -290,7 +290,8 @@ inline void intoWorld(LaneHead& h, int slot, int channel, uint8_t combine = COMB
 // phrase and where it comes off one. One it has no length for keeps the one it plays.
 void lanePlays(LaneHead& h, uint8_t source);
 // The same for a card that lends the lane a phrase and takes it back: `len` is the length the source brings, and what comes back is the one to bring to undo it.
-constexpr uint8_t kLentSource = 7;   // the bits of laneLent's `source` that are the Source; the one above them: under a World
+constexpr uint8_t kLentSource = 7, kLentOver = 8;   // laneLent's `source`: the bits that are the Source, and the one that says under a World
+static_assert(kSources <= kLentOver, "a Source more is the bit that says under a World: give a card's record another");
 uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len);
 constexpr int kOwnRateAt = 2;   // count-ok: the bits a phrase's rate has
 constexpr uint8_t kRatesMask = (1u << kOwnRateAt) - 1u;
@@ -303,7 +304,7 @@ inline void setRide(LaneHead& h, int slot) { h.rates = (uint8_t)((h.rates & ((1u
 inline uint8_t stepRate(const LaneHead& h) { return (uint8_t)(h.rates >> kOwnRateAt & kRatesMask); }   // SPEED as it is set, whatever the lane plays now
 inline void setStepRate(LaneHead& h, int r) { h.rates = (uint8_t)((h.rates & ~(kRatesMask << kOwnRateAt)) | r << kOwnRateAt); }   // (a turn of SPEED leaves RIDE alone)
 inline uint8_t phraseRate(const LaneHead& h) { return h.rates & kRatesMask; }
-inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane whose pattern is its own steps
+inline uint8_t ownRate(const LaneHead& h) { return h.source <= SRC_EUCLID ? stepRate(h) : (uint8_t)PR_NORMAL; }   // SPEED as it is heard: a lane whose pattern is its own steps, beside a World's hits too
 inline bool canRide(const LaneHead& h) {   // it reads steps of its own, or a phrase's, at the clock's pace: only then has a world's order a meaning
     return heardFrom(h) <= SRC_EUCLID ? stepRate(h) == PR_NORMAL : heardFrom(h) == SRC_PHRASE && phraseRate(h) == PR_NORMAL;
 }

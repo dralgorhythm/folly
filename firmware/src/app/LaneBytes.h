@@ -52,7 +52,7 @@ constexpr LaneByte kLaneBytes[] = {
     laneQuantity(DBOY_LANE(accent), lim::kAccent.lo, lim::kAccent.hi, true),   // LILT (an older file's lanes have none)
     laneQuantity(DBOY_LANE(lenAway), 0, cap::kMaxSteps),                  // (0: a file from before it)
     laneFree(DBOY_LANE(home)),                                            // where its notes were written (issue 1935, lens::homeOf; a record that ends before it is a file from before it: ProjectFile.cpp spellOldNotes)
-    laneQuantity(DBOY_LANE(over), 0, 1),                                  // (a file from before it says SRC_WORLD: sanitize)
+    laneChoice(DBOY_LANE(over), 2, 0),                                    // (a file from before it says SRC_WORLD: sanitize)
     laneQuantity(DBOY_LANE(rests), 0, 0),
 };
 #undef DBOY_LANE

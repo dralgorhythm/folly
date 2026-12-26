@@ -673,7 +673,7 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
     if (follow | followLanes_) findFollowers(follow);   // (most Grounds: no FOLLOW lane, and followers_ stays clear)
     dice_ = g;
     if (ps % cap::kStepsPerBar == 0)   // (a muted lane's too: unmuted inside the bar it plays on at once)
-        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && heardFrom(gr.lanes[li]) == SRC_PHRASE) latchPhrase(li);
+        for (int li = 0; li < kLanes; ++li) if ((only >> li & 1) && gr.lanes[li].source == SRC_PHRASE) latchPhrase(li);
     const uint32_t cardLanes = tp_.cards.carded;
     for (int li = 0; li < kLanes; ++li) {
         if (!(only >> li & 1)) continue;
@@ -699,8 +699,8 @@ void Sequencer::stepLanes(uint32_t g, core::TickPos at, int ps, uint32_t only, u
         ghost_[li] &= ~(1ull << i);   // this pass's world hits light it again as they sound
         const LaneHead& h = gr.lanes[li];
         if (heardFrom(h) >= SRC_WORLD) {   // (SRC_FOLLOW went above: one compare for a lane of steps)
-            if (heardFrom(h) == SRC_WORLD && h.combine != COMB_BOTH) continue;   // its steps only gate the world's hits (tapHit)
-            if (heardFrom(h) == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, nextPs, at, mode, playedEarly, nowMs); continue; }
+            if (h.over && (h.combine != COMB_BOTH || h.source == SRC_FOLLOW)) continue;   // its steps only gate the world's hits (tapHit)
+            if (h.source == SRC_PHRASE) { phraseLane(li, len, (uint32_t)ps, nextPs, at, mode, playedEarly, nowMs); continue; }
         }
         if (syncing) { syncLane(li, nowMs, i); continue; }
         const bool carded = cardLanes >> li & 1;   // a card masks, halves, doubles or chops this lane (most steps: none)
