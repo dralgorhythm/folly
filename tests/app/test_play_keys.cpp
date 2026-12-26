@@ -36,7 +36,7 @@ struct Player : Rig {
         seq->setSampleRate(48000);
         pj->key = kA;
         pj->scale = kMinor;
-        for (int l = 0; l < kLanes; ++l) { LaneHead& h = pj->grounds[0].lanes[l]; h.source = SRC_STEPS; h.len = 16; for (int i = 0; i < cap::kMaxSteps; ++i) stepAt(pj->grounds[0], l, i).flags = 0; }
+        for (int l = 0; l < kLanes; ++l) { LaneHead& h = pj->grounds[0].lanes[l]; h.source = SRC_STEPS; h.len = 16; for (int i = 0; i < cap::kMaxSteps; ++i) setStepOn(stepAt(pj->grounds[0], l, i), false); }
         makeSound(pj->sounds[kLane], sampler ? core::unit::Sampler : core::unit::Prism, engines::paramsOf);
         LaneHead& h = head();
         h.pitch = (uint8_t)f;
@@ -55,7 +55,7 @@ struct Player : Rig {
         return heard();
     }
     std::string heard() const { std::string s; for (const Ear::Note& n : ear.notes) if (n.lane == kLane) s += std::to_string(n.pitch) + " "; return s; }
-    int written() const { int n = 0; for (int i = 0; i < 16; ++i) n += (stepAt(pj->grounds[0], kLane, i).flags & kStepOn) != 0; return n; }
+    int written() const { int n = 0; for (int i = 0; i < 16; ++i) n += stepOn(stepAt(pj->grounds[0], kLane, i)) != 0; return n; }
 };
 
 const char* nameOf(Follow f) { return f == Follow::Free ? "FREE" : f == Follow::Key ? "KEY" : "CHORD"; }
@@ -113,7 +113,7 @@ void testRec() {
         ok(r.ui->stepRecording(), "REC is on");
         int kept = 0, wrong = 0;
         for (int k = 1; k <= 16; ++k) {   // the eight, then a semitone over each, one a round
-            for (int i = 0; i < 16; ++i) stepAt(r.pj->grounds[0], kLane, i).flags = 0;
+            for (int i = 0; i < 16; ++i) setStepOn(stepAt(r.pj->grounds[0], kLane, i), false);
             const bool sharp = k > 8;
             r.sv.now += 4000; r.ui->tick();   // (what was said has gone)
             r.ear.clear();
@@ -150,7 +150,7 @@ void testRec() {
         r.play({3}); r.go(200);
         const std::string heard = r.heard();
         int note = -1;
-        for (int i = 0; i < 64; ++i) if (stepAt(r.pj->grounds[0], kLane, i).flags & kStepOn) note = i;
+        for (int i = 0; i < 64; ++i) if (stepOn(stepAt(r.pj->grounds[0], kLane, i))) note = i;
         ok(note == 16, "written on the line after it: " + std::to_string(note));
         r.go(7500); r.ear.clear(); r.go(600);
         ok(r.heard() == heard, "and plays there what was heard, " + heard + "not " + r.heard());
@@ -173,7 +173,7 @@ void testRec() {
 
 void testRest() {
     Player r(Follow::Key);
-    for (int l : {0, kLane}) for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], l, i); st.flags = kStepOn; st.note = 6; st.vel = 100; }
+    for (int l : {0, kLane}) for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], l, i); setStepOn(st, true); setStepNote(st, 6); st.vel = 100; }
     const auto count = [&](int lane, int pitch) { int n = 0; for (const Ear::Note& e : r.ear.notes) n += e.lane == lane && (pitch < 0 || e.pitch == pitch); return n; };
     r.pj->bpm = 120;   // a bar is two seconds
     r.keys(); r.key(Key::Play); r.go(2100);
@@ -227,7 +227,7 @@ void testLit() {
     r.tap(2); r.go(300); r.ear.clear(); r.go(1000);
     ok(!has(r.heard(), "60") && has(r.heard(), "57 64"), "a lit key puts its note out: " + r.heard());
     // over the song: on its lines, and the lane's own steps wait; REC keeps nothing of them
-    for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], kLane, i); st.flags = kStepOn; st.note = 6; st.vel = 100; }
+    for (int i = 0; i < 16; i += 4) { StepCore& st = stepAt(r.pj->grounds[0], kLane, i); setStepOn(st, true); setStepNote(st, 6); st.vel = 100; }
     const uint32_t withSteps = projectMark(*r.pj);
     r.key(Key::Play); const long from = r.ear.now; r.ear.clear(); r.go(2000);
     int off = 0, own = 0;

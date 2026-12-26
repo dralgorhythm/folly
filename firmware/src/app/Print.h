@@ -14,8 +14,8 @@ namespace app {
 // A kept hit as a step that plays it again, on its nearest step.
 inline StepCore playedStep(const RingHit& h) {
     StepCore s{};
-    s.flags = kStepOn;
-    s.note = h.note;
+    setStepOn(s, true);
+    setStepNote(s, h.note);
     s.vel = h.vel;
     s.gate = h.gate;
     s.prob = 100;                                 // it played: chance is frozen

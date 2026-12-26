@@ -25,16 +25,21 @@ struct StepEd {
     int lane, i;
     bool sampler;
     StepCore& c;
-    int8_t& note;
     uint8_t& vel;
     uint8_t& gate;
     uint8_t& prob;
-    StepEd(Ground& g_, int l, int i_, bool smp) : g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), note(c.note), vel(c.vel), gate(c.gate), prob(c.prob) {}
+    StepEd(Ground& g_, int l, int i_, bool smp) : g(g_), lane(l), i(i_), sampler(smp), c(stepAt(g_, l, i_)), vel(c.vel), gate(c.gate), prob(c.prob) {}
     int pos() const { return stepPos(lane, i); }
+    struct Note {   // the stored number, through the step's doors (app/Model.h)
+        StepCore& c;
+        Note(const Note&) = delete;   // (a number is read from it at once: no `auto was = s.note`, no %d given the Note itself)
+        operator int() const { return stepNote(c); }
+        Note& operator=(int v) { setStepNote(c, v); return *this; }
+    } note{c};
     struct Ov {
         StepCore& c;
         operator int() const { return stepOn(c) ? 1 : 0; }
-        Ov& operator=(int v) { c.flags = (uint8_t)(v ? (c.flags | kStepOn) : (c.flags & ~kStepOn)); return *this; }
+        Ov& operator=(int v) { setStepOn(c, v != 0); return *this; }
     } ov{c};
     struct Extra {
         Ground& g;

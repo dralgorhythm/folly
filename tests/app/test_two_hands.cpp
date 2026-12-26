@@ -204,12 +204,12 @@ void tempo() {
     ok(r.pj->bpm - was <= 20 && r.pj->bpm - was > 10, "TEMPO turned quickly while it plays bends, 2 BPM a click");
 }
 // ---- for two hands: C, P, the small ring and the dot on lanes, borrowed pages, back, the sound strip, one place for a knob
-int written(Rig& r, int l) { int n = 0; for (int i = 0; i < kMaxSteps; ++i) n += (stepAt(r.pj->grounds[0], l, i).flags & kStepOn) != 0; return n; }
+int written(Rig& r, int l) { int n = 0; for (int i = 0; i < kMaxSteps; ++i) n += stepOn(stepAt(r.pj->grounds[0], l, i)) != 0; return n; }
 void verbs() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    for (int l = 0; l < kLanes; ++l) { g.lanes[l].source = SRC_STEPS; for (int i = 0; i < kMaxSteps; ++i) stepAt(g, l, i).flags &= (uint8_t)~kStepOn; }
-    for (int i = 0; i < 3; ++i) stepAt(g, 2, i).flags |= kStepOn;   // count-ok: lane 3's hits
+    for (int l = 0; l < kLanes; ++l) { g.lanes[l].source = SRC_STEPS; for (int i = 0; i < kMaxSteps; ++i) setStepOn(stepAt(g, l, i), false); }
+    for (int i = 0; i < 3; ++i) setStepOn(stepAt(g, 2, i), true);   // count-ok: lane 3's hits
     const int sel = r.ui->sel();
     down(r, Key::Copy); lane(r, 2); up(r, Key::Copy);
     down(r, Key::Paste); lane(r, 4); lane(r, 6); up(r, Key::Paste);
@@ -226,7 +226,7 @@ void verbs() {
     down(r, Key::Copy); down(r, Key::Paste); up(r, Key::Copy); lane(r, 8); up(r, Key::Paste);
     ok(written(r, 8) == 3 && r.ui->sel() == sel, "C rolled into P: P has the lane keys");
     // copy the lane picked, pick another, paste, all of it early: C up before the lane key is a tap
-    for (int i = 3; i < 5; ++i) stepAt(g, sel, i).flags |= kStepOn;   // count-ok: two more hits, to tell the lanes apart
+    for (int i = 3; i < 5; ++i) setStepOn(stepAt(g, sel, i), true);   // count-ok: two more hits, to tell the lanes apart
     down(r, Key::Copy); wait(r, 60); r.ui->layerDown(9); wait(r, 30); up(r, Key::Copy); wait(r, 60); r.ui->layerUp(9);
     ok(r.ui->sel() == 9, "a lane key rolled onto a quick C picks its lane"); tap(r, Key::Paste);
     ok(written(r, 9) == written(r, sel) && written(r, 9) > 3, "... and P puts there the lane that was copied");
@@ -238,7 +238,7 @@ void verbs() {
 void twoLanesAreNotTwice() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
-    for (int l = 2; l < 4; ++l) { g.lanes[l].source = SRC_EUCLID; g.lanes[l].euK = 4; stepAt(g, l, 0).flags |= kStepOn; }
+    for (int l = 2; l < 4; ++l) { g.lanes[l].source = SRC_EUCLID; g.lanes[l].euK = 4; setStepOn(stepAt(g, l, 0), true); }
     down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
     ok(g.lanes[2].source == SRC_EUCLID && g.lanes[3].source == SRC_EUCLID, "two lanes cleared quickly: both keep their rhythm");
     down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(g.lanes[3].source == SRC_STEPS && g.lanes[2].source == SRC_EUCLID, "one lane twice: it is emptied");

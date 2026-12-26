@@ -574,7 +574,7 @@ static void recorded() {
             const int want = k == 3 ? root + 24 : notes[k];
             ok(stepOn(st) && st.vel == 70 + k && abs(st.micro) <= 1, std::string(c.what) + ": on its step, as hard as it was played");
             if (k == 2) ok(abs(gateLen(st.gate) - 3 * kGatePerStep) <= kGatePerStep / 8, std::string(c.what) + ": as long as it was held (" + std::to_string(gateLen(st.gate)) + ")");
-            if (c.pitch == (int)Follow::Free) ok(st.note == want - root, std::string(c.what) + ": the note played (" + std::to_string(st.note) + ")");
+            if (c.pitch == (int)Follow::Free) ok(stepNote(st) == want - root, std::string(c.what) + ": the note played (" + std::to_string(stepNote(st)) + ")");
         }
         if (c.pitch != (int)Follow::Free) ok(heard.size() >= 4 && heard[0] % 12 == notes[0] % 12 && heard[2] == heard[0] + 12, std::string(c.what) + ": it plays back the notes played");
         r.key(Key::SongK);

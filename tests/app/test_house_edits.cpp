@@ -15,7 +15,7 @@ struct Hands : Rig {
         for (const int k : {l, 1}) {
             lane(k).source = SRC_STEPS;
             lane(k).len = kMaxSteps;
-            for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) st(k, i).flags |= kStepOn; }
+            for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) setStepOn(st(k, i), true); }
         }
         if (sliced) pj->sounds[l].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
         ui->layerDown(l); ui->layerUp(l);
@@ -39,7 +39,7 @@ struct Hands : Rig {
         const auto step = [](const Ground& in, int l, int i) {
             const StepCore& c = stepAt(in, l, i);
             char b[160];
-            snprintf(b, sizeof b, "%s note %d vel %d gate %d prob %d nudge %d energy %d plays %d", c.flags & kStepOn ? "on" : "off", c.note, c.vel, c.gate, c.prob, c.micro, c.energy, c.cond);
+            snprintf(b, sizeof b, "%s note %d vel %d gate %d prob %d nudge %d energy %d plays %d", stepOn(c) ? "on" : "off", stepNote(c), c.vel, c.gate, c.prob, c.micro, c.energy, c.cond);
             std::string s = b;
             int first = 0;
             const int n = findLocks(in, stepPos(l, i), &first);

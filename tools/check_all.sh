@@ -65,7 +65,7 @@ measure_places() {
     runf "card_kits:|FAILED|kept answers" python3 tools/card_kits.py check   # the card's kits: the data, each sound's level
 }
 measure_sounds() { measure_presets; measure_places; python3 tools/kept.py clean; }
-self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
+self_tests() { for t in tools/deck.py tools/starters.py tools/phrases.py tools/feature_sets.py tools/card_kits.py tools/kept.py tools/bake_pack.py tools/sample_pack.py web/tools/make_manual_page.py tools/doc_refs.py tools/board_checks.py tools/qemu_kernels.py tools/merge_trial.py tools/merge_pr.py tools/preset_owner_lint.py tools/step_doors_lint.py; do runf "reported|FAILED|MISSED|self-test" python3 $t --self-test; done; }
 if [ "$part" = measure ]; then step "the sounds, measured"; measure_sounds; finish; fi
 runf "tests passed|tests failed|Failed|FAIL|^golden:|host (build|tests) cost" python3 tools/run_tests.py tests/build -j"$(sysctl -n hw.ncpu 2>/dev/null || nproc)" $pick
 if [ "$part" = gate ] && printf '%s\n' "${CHANGED:-}" | grep -qE '^content/(engines|kits|packs)/'; then
@@ -133,6 +133,9 @@ runf "board_checks:|FAILED" python3 tools/board_checks.py
 
 step "whose a preset is (tools/preset_owner_lint.py: only presetOwner and prs.owner know the numbers)"
 runf "preset_owner:|FAIL" python3 tools/preset_owner_lint.py
+
+step "a step's doors (tools/step_doors_lint.py: only app/Model.h names a step's note_ and flags_; the rest call stepNote, stepOn and their setters)"
+runf "step_doors:|FAIL" python3 tools/step_doors_lint.py
 
 step "count lint (no literal count outside firmware/src/core/Capacity.h unless // count-ok: <reason>; committed changes only)"
 if base=$(base_of); then run python3 tools/count_lint.py "$base"; else echo "no origin/main here to compare with"; fi

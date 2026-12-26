@@ -31,7 +31,7 @@ void StepMode::fix() {
 void StepMode::touch(const Bind& bd) {
     const bool edits = bd.id == B::Table ? (bindDesc(bd.bd).flags & BF_STEP_EDIT) != 0   // a field knob that edits the step says so in its row
                                          : bd.id == B::StepSample || bd.id == StepSlice || (bd.id >= StepNudge && bd.id <= StepPlays);
-    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) p_.step(p_.ps.sel, p_.ps.cursor).flags ^= kStepOn;   // a turn on an empty step is heard: the note drawn there goes on
+    if (edits && !stepPlays(p_.pattern(), p_.ps.sel, p_.ps.cursor, false)) { StepCore& s = p_.step(p_.ps.sel, p_.ps.cursor); setStepOn(s, !stepOn(s)); }   // a turn on an empty step is heard: the note drawn there goes on
 }
 bool StepMode::isDown(int idx) const {
     for (const Down& d : down_) if (d.on && d.idx == idx) return true;
@@ -208,9 +208,9 @@ void StepMode::octave(int dir) {
     if (fourSlices(dir)) return;
     const int by = dir * notesAnOctave();
     bool fits = true;
-    eachPicked([&](int i) { const int n = p_.step(p_.ps.sel, i).note + by; fits = fits && n >= lim::kNote.lo && n <= lim::kNote.hi; });
+    eachPicked([&](int i) { const int n = stepNote(p_.step(p_.ps.sel, i)) + by; fits = fits && n >= lim::kNote.lo && n <= lim::kNote.hi; });
     if (!fits) { p_.say(dir > 0 ? Toast::NoHigher : Toast::NoLower); return; }
-    eachPicked([&](int i) { StepCore& s = p_.step(p_.ps.sel, i); s.note = (int8_t)(s.note + by); put(i, true); });
+    eachPicked([&](int i) { StepCore& s = p_.step(p_.ps.sel, i); setStepNote(s, stepNote(s) + by); put(i, true); });
     p_.dirty();
 }
 
@@ -228,7 +228,7 @@ void StepMode::longer(int dir) {
 
 // Whether a step sounds, over a rhythm or not
 void StepMode::put(int idx, bool on) {
-    if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) p_.step(p_.ps.sel, idx).flags ^= kStepOn;
+    if (stepPlays(p_.pattern(), p_.ps.sel, idx, false) != on) { StepCore& s = p_.step(p_.ps.sel, idx); setStepOn(s, !stepOn(s)); }
 }
 
 void StepMode::wipe(int idx) {
@@ -260,7 +260,7 @@ bool StepMode::verb(Key k) {
         const bool on = stepPlays(p_.pattern(), sel, i, false);
         if (k == Key::Clear && !on) return;
         ++did;
-        if (k == Key::Ok) { p_.step(sel, i).flags ^= kStepOn; return; }
+        if (k == Key::Ok) { StepCore& s = p_.step(sel, i); setStepOn(s, !stepOn(s)); return; }
         wipe(i);
         if (k != Key::Paste) return;
         const AudioHold hold(p_.engine());
@@ -365,7 +365,7 @@ bool StepMode::knobHome(const Bind& b) {
             default: known = false; return;
         }
         switch (b.bd) {
-            case BD::Note: case BD::Pitch: s.note = fresh.note; break;
+            case BD::Note: case BD::Pitch: setStepNote(s, stepNote(fresh)); break;
             case BD::Velocity: s.vel = fresh.vel; break;
             case BD::Gate: s.gate = fresh.gate; break;
             case BD::Prob: s.prob = fresh.prob; break;

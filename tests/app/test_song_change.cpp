@@ -224,7 +224,7 @@ static void testPhraseOnTheLine(bool twin, bool card = false) {
         snprintf(m.phrases[i].name, sizeof m.phrases[i].name, "P%d", i);
         for (auto& s : m.phrases[i].steps) s = StepCore{0, 0, 100, 16, 100, 0, (uint8_t)(3 << 2), COND_ALWAYS};
     }
-    for (int i = 0; i < 16; ++i) m.phrases[11].steps[i].flags = kStepOn;   // count-ok: a bar of steps
+    for (int i = 0; i < 16; ++i) setStepOn(m.phrases[11].steps[i], true);   // count-ok: a bar of steps
     m.grounds[2].lanes[4].source = SRC_PHRASE; m.grounds[2].lanes[4].phrase = 71;   // (Ground 2: the row's first slot's)
     m.grounds[5].lanes[4].source = SRC_PHRASE; m.grounds[5].lanes[4].phrase = 63;
     ok(r.sv.saveSlot(4, m), "(the song with phrases is on the card)");
@@ -1373,7 +1373,7 @@ static void testTapesRemember(bool playing) {
 static void writes(Rig& r, int step = 3) {   // a note of the player's
     change(r);
     StepCore& s = r.pj->grounds[0].steps[step];
-    s.flags ^= kStepOn;
+    setStepOn(s, !stepOn(s));
     r.ui->undoing().more();
     for (int i = 0; i < 40; ++i) r.block();
 }

@@ -1694,10 +1694,10 @@ void Ui::clearKey() {
     if (second) {
         label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
         lanePlays(ln, SRC_STEPS);
-        for (int i = 0; i < kMaxSteps; ++i) step(ps.sel, i).flags &= (uint8_t)~kStepOn;
+        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
     } else {
         label.add("EDITS CLEARED");
-        for (int i = 0; i < kMaxSteps; ++i) step(ps.sel, i).flags &= (uint8_t)~kStepOn;
+        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
     }
     lastClear_ = now;
     hasClearPress_ = true;
@@ -2327,7 +2327,7 @@ void Ui::pressLayer(int i) {
         if (idx >= ln.len) return;
         ps.cursor = idx;
         StepCore& st = step(ps.sel, idx);
-        st.flags ^= kStepOn;
+        setStepOn(st, !stepOn(st));
         stepWritten(st);
         dirty();
     } else {
@@ -2349,7 +2349,7 @@ void Ui::stepWritten(const StepCore& st) {
 #if DBOY_FINDS
     finds_.tapped(tp_.pat < kGrounds ? tp_.pat : 0, (int)(&st - pattern().steps), stepOn(st));
 #endif
-    if (!(st.flags & kStepOn) || playsOwnSteps(lane())) return;
+    if (!stepOn(st) || playsOwnSteps(lane())) return;
     say(Toast::NotOnSteps, hitsFrom(lane().source), ps.sel + 1);
 }
 
@@ -2382,9 +2382,9 @@ void Ui::noteKey(int i) {
     int at = ps.cursor % len;
     if (ps.wrote.is(ps.sel, tp_.pat, at) && stepOn(step(ps.sel, at))) at = (at + ps.wrote.steps) % len;
     StepCore& st = step(ps.sel, at);
-    if (!(st.flags & kStepOn)) st.gate = lane().gate;   // (not the length of a note taken off there before)
-    st.note = (int8_t)i;
-    st.flags |= kStepOn;
+    if (!stepOn(st)) st.gate = lane().gate;   // (not the length of a note taken off there before)
+    setStepNote(st, i);
+    setStepOn(st, true);
     stepWritten(st);
     ps.held.start(i, at, clock_.nowMs());   // (held, the knobs and the arrows are this note's)
     ps.held.note = true;
@@ -2672,7 +2672,7 @@ void Ui::writeRecorded() {
             const int len = g.lanes[h.lane].len;
             if (!len || !writesOwn(g.lanes[h.lane])) continue;
             StepCore& st = stepAt(g, h.lane, h.place % len);
-            if (!stepOn(st) || (h.notch != kLiveBase && st.note != h.notch)) continue;
+            if (!stepOn(st) || (h.notch != kLiveBase && stepNote(st) != h.notch)) continue;
             take();
             st.gate = gateLen(h.gate) > len * kGatePerStep ? gateOf(len * kGatePerStep) : h.gate;
             continue;
@@ -2689,10 +2689,10 @@ void Ui::writeRecorded() {
         keysRec_ |= key;
         StepCore& st = step(h.lane, h.place % ln.len);
         if (!stepOn(st) || h.notch != kLiveBase) st.gate = ln.gate;   // (a new note: not the length of the one there before)
-        st.flags |= kStepOn;
+        setStepOn(st, true);
         st.vel = h.vel;
         st.micro = (int8_t)clampi(h.micro, lim::kMicro.lo, lim::kMicro.hi);
-        if (h.notch != kLiveBase) st.note = (int8_t)clampi(h.notch, lim::kNote.lo, lim::kNote.hi);   // a note key's note (H04c)
+        if (h.notch != kLiveBase) setStepNote(st, clampi(h.notch, lim::kNote.lo, lim::kNote.hi));   // a note key's note (H04c)
     }
     if (other >= 0) say(Toast::NotOnSteps, hitsFrom(pattern().lanes[other].source), other + 1);
     if (any) dirty();
@@ -2837,7 +2837,7 @@ void Ui::tapStep(int idx) {
     lab.add("STEP ").num(idx + 1).add(" ON LANE ").num(ps.sel + 1);
     undo_.name(lab.c_str());
     StepCore& st = step(ps.sel, idx);
-    st.flags ^= kStepOn;
+    setStepOn(st, !stepOn(st));
     stepWritten(st);
     dirty();
 }

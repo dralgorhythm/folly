@@ -133,7 +133,7 @@ int stepsToPhrase(const Ground& g, int lane, uint8_t role, bool sampler, Phrase&
         StepCore& s = out.steps[i];
         s = stepAt(g, lane, i);
         const bool on = stepPlays(g, lane, i, false);
-        s.flags = (uint8_t)(on ? s.flags | kStepOn : s.flags & ~kStepOn);
+        setStepOn(s, on);
         if (!on) continue;
         ++hits;
         int first = 0;

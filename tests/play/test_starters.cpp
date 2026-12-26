@@ -173,7 +173,7 @@ int main() {
 
     {   // `when`: each mark's levels, repeated over the lane, on hits only, and a ratchet stays one
         Ground& g = pj.grounds[1];
-        for (int i = 0; i < 12; ++i) { stepAt(g, 0, i).flags = i == 7 ? 0 : kStepOn; stepAt(g, 0, i).energy = packEnergy(EN_BREAK, EN_PEAK, i == 1 ? 3 : 1); }
+        for (int i = 0; i < 12; ++i) { setStepOn(stepAt(g, 0, i), !(i == 7)); stepAt(g, 0, i).energy = packEnergy(EN_BREAK, EN_PEAK, i == 1 ? 3 : 1); }
         dealWindows(g, 0, 12, ".-+!bg");
         const char* plays[] = {"BGLP", "GLP", "LP", "P", "B", "BG"};
         for (int i = 0; i < 12; ++i) {

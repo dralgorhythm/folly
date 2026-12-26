@@ -296,14 +296,14 @@ int midiPhrases(const uint8_t* data, size_t n, const MidiPhraseOpts& o, Phrase* 
                 const Hit& h = g.steps[row][s];
                 if (h.pitch == kNoNote) continue;
                 any = true;
-                st.flags = kStepOn;
+                setStepOn(st, true);
                 st.vel = (uint8_t)clampi(h.vel, lim::kVel.lo, lim::kVel.hi);
                 st.micro = h.micro;
                 if (h.len) st.gate = gateOf((int)((h.len * kGatePerStep + stepTicks / 2) / stepTicks));
                 if (!split && !drumKind && !chordal) {   // (a chord part's hits are the Ground's chord: note 0)
                     const int v = roleDesc((uint8_t)melodic).autoFollow == Follow::Key ? degreeOf(h.pitch, tonic, o.key, o.scale)
                                                                                        : notchOf(scaleNote(h.pitch, o.key, o.scale), tonic, o.scale);
-                    st.note = (int8_t)clampi(v, lim::kNote.lo, lim::kNote.hi);
+                    setStepNote(st, clampi(v, lim::kNote.lo, lim::kNote.hi));
                 }
             }
             if (!any) continue;

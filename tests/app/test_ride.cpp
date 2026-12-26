@@ -55,8 +55,8 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
         for (int i = 0; i < len; ++i) {
             StepCore& sc = stepAt(g, li, i);
             freshStep(sc, 8);
-            sc.flags = li == 0 || i % 2 == 0 ? kStepOn : 0;
-            sc.note = (int8_t)(i - 16);
+            setStepOn(sc, li == 0 || i % 2 == 0);
+            setStepNote(sc, i - 16);
             sc.micro = (int8_t)(i % 3 ? micro : 0);   // (some early, some on the line)
         }
     }
@@ -107,8 +107,8 @@ Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool on
         for (int i = 0; i < 32; ++i) {
             StepCore& sc = stepAt(g, li, i);
             freshStep(sc, 8);
-            sc.flags = !only10 || i == 10 ? kStepOn : 0;
-            sc.note = (int8_t)(i - 16);
+            setStepOn(sc, !only10 || i == 10);
+            setStepNote(sc, i - 16);
             sc.micro = (int8_t)(std::find(early.begin(), early.end(), i) != early.end() ? -6 : 0);
         }
     }
@@ -203,7 +203,7 @@ void hands() {
     for (bool phrase : {false, true}) {   // PRINT writes what was meant: the late press, not the step under it
         const Take t = press({{4.3, 2, false}, {6.8, 2, true}}, k16th, phrase);
         std::string got;
-        for (int i = 0; i < 10; ++i) got += (stepOn(t.printed.steps[i]) ? std::to_string(t.printed.steps[i].note + 16) : std::string(".")) + " ";
+        for (int i = 0; i < 10; ++i) got += (stepOn(t.printed.steps[i]) ? std::to_string(stepNote(t.printed.steps[i]) + 16) : std::string(".")) + " ";
         CHECK(got == "0 1 2 3 8 8 8 7 8 9 ", "printed: %s", got.c_str());
     }
 }
@@ -238,8 +238,8 @@ void lateKey() {
         for (int i = 0; i < 32; ++i) {
             StepCore& sc = stepAt(g, kPad, i);
             freshStep(sc, 8);
-            sc.flags = kStepOn;
-            sc.note = (int8_t)(i - 16);
+            setStepOn(sc, true);
+            setStepNote(sc, i - 16);
             sc.cond = cond;
             sc.gate = 64;   // two steps: the first hit is still sounding when the second comes (count-ok: 32nds of a step)
             sc.micro = (int8_t)(i == (line + 1) % 32 ? lead : 0);
@@ -318,8 +318,8 @@ std::vector<std::pair<double, int>> attacks(const std::vector<Finger>& fingers, 
     for (int i = 0; i < 32; ++i) {
         StepCore& sc = stepAt(g, 0, i);
         freshStep(sc, 8);
-        sc.flags = kStepOn;
-        sc.note = (int8_t)(i - 16);
+        setStepOn(sc, true);
+        setStepNote(sc, i - 16);
         sc.micro = (int8_t)(i == 5 ? lead : 0);
     }
     setRide(g.lanes[0], 1);
@@ -389,8 +389,8 @@ void sameLuck() {
                 for (int i = 0; i < 32; ++i) {
                     StepCore& sc = li ? ph.steps[i] : stepAt(g, li, i);
                     freshStep(sc, 8);
-                    sc.flags = kStepOn;
-                    sc.note = (int8_t)(i - 16);
+                    setStepOn(sc, true);
+                    setStepNote(sc, i - 16);
                     sc.prob = 50;
                     sc.micro = (int8_t)(i % 4 ? lead : 0);
                 }

@@ -277,7 +277,7 @@ class Sequencer {
     StepRead stepRead(int li, int i, Lock* locks = nullptr, int* nLocks = nullptr) const { return stepRead(ground(), li, i, locks, nLocks); }
     StepRead stepRead(const Ground& g, int li, int i, Lock* locks, int* nLocks) const {
         const StepCore& s = stepAt(g, li, i);
-        StepRead r{s.note, s.vel, s.gate, s.prob, 0, 0, 0, 0};
+        StepRead r{stepNote(s), s.vel, s.gate, s.prob, 0, 0, 0, 0};
         const bool smp = laneSampler(li);
         int first = 0, m = 0;
         const int n = mayHaveLocks(g, li, i) ? findLocks(g, stepPos(li, i), &first) : 0;   // (most steps hold none: no search of the cold pool)

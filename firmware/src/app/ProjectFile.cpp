@@ -82,7 +82,7 @@ static void keepKeyLevel(Project& pj, int lane) {
         const LaneHead& h = g.lanes[lane];
         int on = 0;
         for (int s = 0; h.source == SRC_STEPS && s < h.len; ++s)
-            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepAt(g, lane, s).note; ++on; }
+            if (stepOn(stepAt(g, lane, s))) { notes += h.root + stepNote(stepAt(g, lane, s)); ++on; }
         if (!on && h.source != SRC_STEPS) { notes += h.root; on = 1; }   // (a world, a phrase: near its root)
         hits += on;
     }
@@ -588,6 +588,9 @@ bool sameStep(const StepCore& a, const StepCore& b) {
     memcpy(&y, &b, sizeof(y));
     return x == y;
 }
+// A step's flags as the file's one byte: the on bit and the marks, as they are stored.
+__attribute__((always_inline)) inline uint8_t flagByte(const StepCore& s) { return (uint8_t)((stepOn(s) ? kStepOn : 0) | stepMarks(s)); }
+__attribute__((always_inline)) inline void setFlagByte(StepCore& s, int b) { setStepOn(s, b & kStepOn); setStepMarks(s, (uint8_t)b); }
 void putGround(Out& o, const Ground& g, int index, const Project& pj) {
     const Ground& z = blank();
     o.u8(index);
@@ -640,7 +643,7 @@ void putGround(Out& o, const Ground& g, int index, const Project& pj) {
         const StepCore& s = g.steps[i];
         if (sameStep(s, z.steps[i])) continue;
         ++steps;
-        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps), (uint8_t)(i % cap::kMaxSteps), s.flags, (uint8_t)s.note, s.vel, s.gate, s.prob, (uint8_t)s.micro, s.energy, s.cond};
+        const uint8_t r[kStepBytes] = {(uint8_t)(i / cap::kMaxSteps), (uint8_t)(i % cap::kMaxSteps), flagByte(s), (uint8_t)stepNote(s), s.vel, s.gate, s.prob, (uint8_t)s.micro, s.energy, s.cond};
         o.raw(r, sizeof(r));   // (whole: a byte at a time looks for room at each)
     }
     o.fill(stepsAt, (uint32_t)steps, sizeof(uint16_t));
@@ -735,7 +738,7 @@ void getGround(Cur& c, Project& pj) {
         const int lane = r.u8(-1), step = r.u8(-1);
         if (lane >= 0 && lane < cap::kLanes && step >= 0 && step < cap::kMaxSteps) {
             StepCore& s = stepAt(g, lane, step);
-            s.flags = (uint8_t)r.u8(s.flags); s.note = (int8_t)r.u8((uint8_t)s.note); s.vel = (uint8_t)r.u8(s.vel);
+            setFlagByte(s, r.u8(flagByte(s))); setStepNote(s, r.u8((uint8_t)stepNote(s))); s.vel = (uint8_t)r.u8(s.vel);
             s.gate = (uint8_t)r.u8(s.gate); s.prob = (uint8_t)r.u8(s.prob); s.micro = (int8_t)r.u8((uint8_t)s.micro);
             s.energy = (uint8_t)r.u8(s.energy); s.cond = (uint8_t)r.u8(s.cond);
         }
@@ -791,7 +794,7 @@ void putPhrases(Out& o, const Project& pj) {
             r.u8(kStepBytes - 2);   // (a Ground's step record less its lane and step)
             for (int i = 0; i < len; ++i) {
                 const StepCore& st = ph.steps[i];
-                r.u8(st.flags); r.u8(st.note); r.u8(st.vel); r.u8(st.gate); r.u8(st.prob); r.u8(st.micro); r.u8(st.energy); r.u8(st.cond);
+                r.u8(flagByte(st)); r.u8(stepNote(st)); r.u8(st.vel); r.u8(st.gate); r.u8(st.prob); r.u8(st.micro); r.u8(st.energy); r.u8(st.cond);
             }
         });
     }
@@ -818,7 +821,7 @@ void getPhrases(Cur& c, Project& pj) {
                 Cur q = r.sub((uint32_t)bytes);
                 if (i < cap::kPhraseSteps) {
                     StepCore& st = ph.steps[i];
-                    st.flags = (uint8_t)q.u8(0); st.note = (int8_t)q.u8(0); st.vel = (uint8_t)q.u8(0); st.gate = (uint8_t)q.u8(0);
+                    setFlagByte(st, q.u8(0)); setStepNote(st, q.u8(0)); st.vel = (uint8_t)q.u8(0); st.gate = (uint8_t)q.u8(0);
                     st.prob = (uint8_t)q.u8(0); st.micro = (int8_t)q.u8(0); st.energy = (uint8_t)q.u8(0); st.cond = (uint8_t)q.u8(0);
                 }
                 q.skip();

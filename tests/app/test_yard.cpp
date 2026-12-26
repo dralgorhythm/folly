@@ -243,7 +243,7 @@ std::unique_ptr<Rig> riding(int len) {   // every lane has every step, half the 
         h = LaneHead{};
         h.len = (uint8_t)len;
         h.energy = ER_RATCHET;
-        for (int i = 0; i < len; ++i) { StepCore& s = stepAt(g, li, i); freshStep(s, 8); s.flags = kStepOn; }
+        for (int i = 0; i < len; ++i) { StepCore& s = stepAt(g, li, i); freshStep(s, 8); setStepOn(s, true); }
         if (li % 2 == 0) setRide(h, 1);
     }
     g.worlds[0] = WorldSetup{};

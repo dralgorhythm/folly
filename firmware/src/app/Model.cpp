@@ -80,8 +80,8 @@ void freshLane(LaneHead& h, int lane) {
 }
 
 void sanitizeStep(StepCore& s) {
-    s.flags &= kStepOn;
-    clampTo(s.note, lim::kNote.lo, lim::kNote.hi);
+    setStepMarks(s, stepMarks(s) & kStepKnown);
+    setStepNote(s, clampi(stepNote(s), lim::kNote.lo, lim::kNote.hi));
     clampTo(s.vel, lim::kVel.lo, lim::kVel.hi);
     clampTo(s.gate, lim::kGate.lo, lim::kGate.hi);
     clampTo(s.prob, lim::kProb.lo, lim::kProb.hi);
@@ -268,7 +268,7 @@ void laneToSteps(Ground& g, int lane) {
     if (h.source == SRC_EUCLID) {
         for (int i = 0; i < h.len; ++i) {
             StepCore& s = stepAt(g, lane, i);
-            s.flags = (uint8_t)(stepPlays(g, lane, i, false) ? s.flags | kStepOn : s.flags & ~kStepOn);
+            setStepOn(s, stepPlays(g, lane, i, false));
         }
         h.euK = h.euR = 0;
     }
@@ -284,7 +284,7 @@ void spreadHits(Ground& g, int lane, int k) {
             if (stepOn(s) && first < 0 && i < h.len) first = i;
             const StepCore was = s;
             freshStep(s, was.gate);
-            s.note = was.note;
+            setStepNote(s, stepNote(was));
             s.vel = was.vel;
         }
         if (first >= 0) h.euR = (uint8_t)first;

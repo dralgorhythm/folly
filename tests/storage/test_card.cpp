@@ -1695,7 +1695,7 @@ static void testPhrases() {
     kept.kind = (uint8_t)app::Role::Arp;
     kept.len = 8;
     memcpy(kept.name, "KEPT", 5);
-    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); kept.steps[i].flags = app::kStepOn; kept.steps[i].note = (int8_t)i; }
+    for (int i = 0; i < kept.len; ++i) { app::freshStep(kept.steps[i], 20); app::setStepOn(kept.steps[i], true); app::setStepNote(kept.steps[i], i); }
     CHECK(app::keepPhrase(*scratch, kept) == 0);
     CHECK(writeProject(*scratch, sink));
     baseCard();
@@ -1715,10 +1715,10 @@ static void testPhrases() {
     int skipped = -1;
     CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
     CHECK(skipped == 1);
-    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && bank.at(0).steps[4].note == 2);
+    CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && stepNote(bank.at(0).steps[4]) == 2);
     CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
     CHECK(bank.at(2).id == 1002 && bank.at(2).kind == (uint8_t)app::Role::Kick && bank.at(3).kind == (uint8_t)app::Role::Hat);
-    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && bank.at(4).steps[7].note == 7);
+    CHECK(bank.at(4).id == 7 && bank.at(4).kind == (uint8_t)app::Role::Arp && !strcmp(bank.at(4).name, "KEPT") && stepNote(bank.at(4).steps[7]) == 7);
     CHECK(sd::stats.sectorsWritten == 0);
     CHECK(memcmp(before.data(), sd::image(), before.size()) == 0);
     // it runs at every project load, and the board's SDRAM heap gives nothing back: once the first read has its memory, no load takes more
@@ -2627,7 +2627,7 @@ static void testShippedFolder() {
         ph.kind = (uint8_t)app::Role::Lead;
         ph.len = 8;
         strcpy(ph.name, name);
-        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 20); ph.steps[i].flags = app::kStepOn; }
+        for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 20); app::setStepOn(ph.steps[i], true); }
         CHECK(app::keepPhrase(*scratch, ph) == 0 && writeProject(*scratch, sink));
         return sink.b;
     };

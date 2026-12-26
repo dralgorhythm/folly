@@ -48,7 +48,7 @@ void scene(Project& pj, UnitId engine = core::unit::Prism) {
     for (const int l : {kKick, kTone}) {
         pj.sounds[l].colour[col::LEVEL] = -120;
         for (int i = 0; i < 16; i += 4) {
-            stepAt(g, l, i).flags |= kStepOn;
+            setStepOn(stepAt(g, l, i), true);
             stepAt(g, l, i).gate = kGate;
         }
     }
@@ -102,7 +102,7 @@ void prepareColour(Project& pj, int i) {
     if (i == col::SLIDE)   // a line whose notes reach one another, to glide between
         for (int k = 0; k < 16; k += 4) {
             stepAt(pj.grounds[0], kTone, k).gate = gateOf(4 * kGatePerStep);
-            stepAt(pj.grounds[0], kTone, k).note = (int8_t)(k == 4 ? 7 : 0);
+            setStepNote(stepAt(pj.grounds[0], kTone, k), k == 4 ? 7 : 0);
         }
 }
 void testColour(UnitId engine, const char* what) {
@@ -218,7 +218,7 @@ void testLevelGlides() {
         so.params[engines::prism::SUSTAIN] = 1000;
         so.params[engines::prism::CUTOFF] = 250;
         if (c == Wet) so.colour[col::REVERB] = 1;
-        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i).flags = 0;
+        for (int i = 1; i < 16; ++i) setStepOn(stepAt(pj.grounds[0], kTone, i), false);
         stepAt(pj.grounds[0], kTone, 0).gate = 127;
         const auto inst = std::make_unique<audio::Instrument>();
         Transport tp;
@@ -262,7 +262,7 @@ void testMeterPumps() {
         scene(pj);
         pj.sounds[kTone].colour[col::DUCK] = duck ? 1000 : 0;
         pj.sounds[kTone].params[engines::prism::SUSTAIN] = 1000;
-        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), stepAt(pj.grounds[0], kTone, i).flags |= kStepOn;   // a note on every step: no gap to fall into
+        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), setStepOn(stepAt(pj.grounds[0], kTone, i), true);   // a note on every step: no gap to fall into
         const auto inst = std::make_unique<audio::Instrument>();
         Transport tp;
         inst->init(kRate, pj, tp, lib);
@@ -342,7 +342,7 @@ void testTempTail() {
         Sound& so = pj.sounds[kTone];
         so.params[engines::prism::SUSTAIN] = 1000;
         so.params[engines::prism::CUTOFF] = 250;
-        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i).flags = i == kSecond ? kStepOn : 0;
+        for (int i = 1; i < 16; ++i) setStepOn(stepAt(pj.grounds[0], kTone, i), i == kSecond);
         stepAt(pj.grounds[0], kTone, 0).gate = 2 * (kSecond - 1);
         stepAt(pj.grounds[0], kTone, kSecond).gate = 8;
         const auto inst = std::make_unique<audio::Instrument>();

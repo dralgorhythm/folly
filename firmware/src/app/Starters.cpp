@@ -69,7 +69,7 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         StepCore& st = stepAt(g, lane, i);
         st.gate = d.gate;
         st.prob = d.prob;
-        if (d.nNotes) st.note = kStarterNotes[d.note0 + i % d.nNotes];
+        if (d.nNotes) setStepNote(st, kStarterNotes[d.note0 + i % d.nNotes]);
     }
     const int n = (int)strlen(d.hits);
     StepCore* held = nullptr;   // the hit a '_' holds, for `steps` so far
@@ -83,14 +83,14 @@ void dealLane(Project& pj, Ground& g, int lane, const StarterLane& d) {
         StepCore& st = stepAt(g, lane, i);
         held = &st;
         steps = 1;
-        st.flags |= kStepOn;
+        setStepOn(st, true);
         st.vel = c == 'X' ? 124 : c == 'o' ? 56 : 100;
         st.gate = d.gate;
         st.prob = d.prob;
         if (c == 'y') st.cond = condAofB(2, 2);
         if (c == 'z') st.cond = condAofB(4, 4);
         if (c >= '2' && c <= '4') st.energy = packEnergy(energyLo(st), energyHi(st), c - '0');
-        if (d.nNotes) st.note = kStarterNotes[d.note0 + hit++ % d.nNotes];
+        if (d.nNotes) setStepNote(st, kStarterNotes[d.note0 + hit++ % d.nNotes]);
         if (d.chord) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), d.chord);
         if (d.chord && d.source == SRC_STEPS && d.world) setLock(g, stepPos(lane, i), lockKeyOfStep(LS_STRUM), d.world);
     }

@@ -42,7 +42,7 @@ struct Rig {
         makeDefaultProject(*pj);
         for (Sound& s : pj->sounds) s.mute = 1;
         for (LaneHead& h : pj->grounds[0].lanes) h.source = SRC_STEPS;
-        for (StepCore& s : pj->grounds[0].steps) s.flags = (uint8_t)(s.flags & ~kStepOn);
+        for (StepCore& s : pj->grounds[0].steps) setStepOn(s, false);
         Sound& s = pj->sounds[kLane];
         const uint8_t ch = s.midiCh;
         makeSound(s, engine, engines::paramsOf);
@@ -72,8 +72,8 @@ struct Rig {
     }
     StepCore& step(int i, int note, float steps) {
         StepCore& s = stepAt(pj->grounds[0], kLane, i);
-        s.flags |= kStepOn;
-        s.note = (int8_t)note;
+        setStepOn(s, true);
+        setStepNote(s, note);
         s.gate = gateOf((int)(steps * kGatePerStep));
         return s;
     }
@@ -221,7 +221,7 @@ int main(int argc, char**) {
             a.mode = 1; a.oct = 2; a.gate = (uint8_t)gate;
             a.rate = 0;
             while (kArpRates[a.rate] != 4) ++a.rate;
-            stepAt(r.pj->grounds[0], kLane, 2).flags = 0;
+            setStepOn(stepAt(r.pj->grounds[0], kLane, 2), false);
         });
     };
     const uint32_t shut = arp(50), full = arp(100);
@@ -325,9 +325,9 @@ int main(int argc, char**) {
                 slidesOf(*r.pj, g, lib, kLane, ChordPlace{pass * cap::kStepsPerBar / shown}, false, EN_GROUND, 0, kLen, seen);
                 for (int i = 0; i < kLen; ++i) {
                     for (const NoteSlide& n : seen[i]) slides += n.on;
-                    if (!(stepAt(g, kLane, i).flags & kStepOn)) continue;
+                    if (!stepOn(stepAt(g, kLane, i))) continue;
                     if (voices == 1 && before >= 0 && gateLen(stepAt(g, kLane, before % kLen).gate) >= (pass * kLen + i - before) * kGatePerStep) {
-                        const bool same = stepAt(g, kLane, i).note == stepAt(g, kLane, before % kLen).note;
+                        const bool same = stepNote(stepAt(g, kLane, i)) == stepNote(stepAt(g, kLane, before % kLen));
                         sameSlid += same && seen[i][0].on;
                         otherStruck += !same && !seen[i][0].on;
                     }

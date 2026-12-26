@@ -51,7 +51,7 @@ static void showArpRate(const BindCtx&, int v, Cell& c) { c.value.ch('x').num(kA
 static bool groundsChord(const BindCtx& x) { return x.ex.chord && Harmony::followOf(x.ln, x.pj.sounds[x.lane].role) == Follow::Chord; }   // a CHORD lane plays the Ground's, voiced on HARMONY
 static void showChord(const BindCtx& x, int v, Cell& c) {
     Str<16> name;
-    stepChordName(x.pj, x.g, x.lane, x.st.note, v, name);
+    stepChordName(x.pj, x.g, x.lane, stepNote(x.st), v, name);
     c.value.add(groundsChord(x) ? "ON" : name.c_str());
 }
 static void showVoicing(const BindCtx&, int v, Cell& c) { c.value.add(v ? "OPEN" : "CLOSE"); }
@@ -132,8 +132,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneLevel, "LEVEL", REF(I16, x.pj.sounds[x.lane].colour[engines::colour::LEVEL]), -600, 60, BF_FINE, 660.0f, -600, 5, nullptr, showLevel},
     // STEP: the lane's rotation and the cursor's step
     {BD::Rotate, "ROTATE", REF(U8, x.ln.euR), 0, kMaxSteps - 1, BF_WRAP | BF_PLACE, 0.0f, 0, 1, hiRotate},
-    {BD::Note, nullptr, REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showNote},
-    {BD::Pitch, "PITCH", REF(I8, x.st.note), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN | BF_STEP_EDIT},
+    {BD::Note, nullptr, REF(I8, stepNoteRef(x.st)), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_STEP_EDIT, 0.0f, 0, 1, nullptr, showNote},
+    {BD::Pitch, "PITCH", REF(I8, stepNoteRef(x.st)), lim::kNote.lo, lim::kNote.hi, BF_PLACE | BF_SGN | BF_STEP_EDIT},
     {BD::Velocity, "VELOCITY", REF(U8, x.st.vel), lim::kVel.lo, lim::kVel.hi, BF_FINE | BF_STEP_EDIT, 127.0f},
     {BD::Gate, "GATE", REF(U8, x.st.gate), lim::kGate.lo, lim::kGate.hi, BF_FINE | BF_STEP_EDIT, (float)lim::kGate.hi, 0, 1, nullptr, showGate},
     {BD::Prob, "PROB", REF(U8, x.st.prob), lim::kProb.lo, lim::kProb.hi, BF_FINE | BF_STEP_EDIT | BF_PCT, 100.0f},
@@ -252,7 +252,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
         store(e.type, p, nextInScale(x.pj, x.ln.root, v, signOf(d)));
         return;
     }
-    if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, x.st.note, v, signOf(d))); return; }   // (each click is another sound here too)
+    if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, stepNote(x.st), v, signOf(d))); return; }   // (each click is another sound here too)
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 

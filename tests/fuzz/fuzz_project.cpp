@@ -118,7 +118,7 @@ int main() {
     p.sounds[4].engine = 999;   // an engine this build lacks
     for (Ground& g : p.grounds) {
         g.bars = cap::kGroundBars;
-        for (int i = 0; i < cap::kGroundSteps; i += 3) g.steps[i].flags = kStepOn;
+        for (int i = 0; i < cap::kGroundSteps; i += 3) setStepOn(g.steps[i], true);
         for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, (i * 7) % cap::kGroundSteps, (uint8_t)(i % 90), (int16_t)(i * 13));
     }
     for (int i = 0; i < cap::kMintedCards; ++i) {   // a full deck of its own cards (section DECK), every kind of move, in the hand
