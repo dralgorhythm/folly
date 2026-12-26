@@ -50,13 +50,13 @@ void WorldSlots::setLeads(int gi) {
     for (int s = 0; s < cap::kWorldSlots; ++s) slots_[s].lead = worlds::lead(g.worlds[s].quantize, (core::Tick)qGridTicks(g.worlds[s].grid));
     for (int li = 0; li < kLanes; ++li) {   // a lane that leans early needs its world's hits that much ahead (a FOLLOW lane: those of the lane it echoes)
         const int early = -g.lanes[li].lean, t = echoes(g, li);
-        if (early <= 0 || t < 0 || heardFrom(g.lanes[t]) != SRC_WORLD || g.lanes[t].world >= cap::kWorldSlots) continue;
+        if (early <= 0 || t < 0 || !g.lanes[t].over || g.lanes[t].world >= cap::kWorldSlots) continue;
         core::Tick& lead = slots_[g.lanes[t].world].lead;
         if (lead < (core::Tick)early) lead = (core::Tick)early;
     }
     for (int s = cap::kWorldSlots - 1; s > 0; --s) {
         const uint8_t li = g.worlds[s].hear;
-        if (li >= kLanes || heardFrom(g.lanes[li]) != SRC_WORLD || g.lanes[li].world >= s) continue;
+        if (li >= kLanes || !g.lanes[li].over || g.lanes[li].world >= s) continue;
         Run& heardSlot = slots_[g.lanes[li].world];
         if (heardSlot.lead < slots_[s].lead) heardSlot.lead = slots_[s].lead;
     }
