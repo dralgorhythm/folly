@@ -39,9 +39,9 @@ const MixPages::Knob* MixPages::knobs() const {
     static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
         {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none},
         {{M, 0, nullptr}, none, none, none, none, none, none, none}};
-    static constexpr Knob kEq[2][FxMode::kKnobs] = {   // the lane's, and everything's: the same three places
-        {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, none, none, none, none},
-        {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none, none, none, none, none}};
+    static constexpr Knob kEq[2][FxMode::kKnobs] = {   // the lane's, and everything's: the same places, and a frequency under its level
+        {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, {L, (int8_t)BD::LaneLowFreq, nullptr}, none, {L, (int8_t)BD::LaneHighFreq, nullptr}, none},
+        {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none, {F, punch(kPunchLowFreq), nullptr}, none, {F, punch(kPunchHighFreq), nullptr}, none}};
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), nullptr}, {F, comp(5), nullptr}, none, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
@@ -116,6 +116,16 @@ void MixPages::whyNot(const Bind& b) const {
     const FxSettings& fx = p_.project().fx;
     const auto rests = [&](int arg) { return !fx_.stepsBring(fx_.lockKey(arg)); };
     switch (page_) {
+        case LaneEq: case Eq: {   // a corner is heard where the levels on its two sides differ
+            const bool low = b.id == B::Table ? b.bd == BD::LaneLowFreq : b.arg == punch(kPunchLowFreq);
+            if (!low && !(b.id == B::Table ? b.bd == BD::LaneHighFreq : b.arg == punch(kPunchHighFreq))) break;
+            const Sound& so = p_.project().sounds[p_.curSound()];
+            const int side = low ? 0 : 2;   // count-ok: LOW and HIGH, of LOW, MID, HIGH
+            const auto level = [&](int k) { return page_ == Eq ? toneDb(fx.punch[kPunchLow + k]) : (float)so.colour[engines::colour::LOW + k]; };
+            const auto still = [&](int k) { return page_ == Eq ? rests(punch(kPunchLow + k)) : !fx_.stepsBring(kLockColour + engines::colour::LOW + k) && !moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + k)); };
+            if (level(side) == level(1) && still(side) && still(1)) p_.say(Toast::TurnFirst, low ? "LOW" : "HIGH");
+            break;
+        }
         case Filter:
             if (b.arg == punch(kPunchReso) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, name());
             break;
@@ -281,13 +291,16 @@ bool MixPages::key(Key k) {
 // CLEAR: what the title names, as a new song has it, but for its MODEL. The lane's own share stays: it is the lane's.
 void MixPages::reset() {
     if (page_ == LaneEq) {
-        int16_t* const tone = p_.project().sounds[p_.curSound()].colour + engines::colour::LOW;
+        int16_t *const own = p_.project().sounds[p_.curSound()].colour, *const tone = own + engines::colour::LOW, *const freq = own + engines::colour::LOW_FREQ;
+        const int16_t low = engines::colour::kParamDefs[engines::colour::LOW_FREQ].def, high = engines::colour::kParamDefs[engines::colour::HIGH_FREQ].def;
         static_assert(engines::colour::HIGH == engines::colour::LOW + 2, "LOW, MID, HIGH lie together");
-        if (!tone[0] && !tone[1] && !tone[2]) { p_.say(Toast::AlreadyDefaults); return; }
+        if (!tone[0] && !tone[1] && !tone[2] && freq[0] == low && freq[1] == high) { p_.say(Toast::AlreadyDefaults); return; }
         p_.undoing().name("EQ RESET");
         {
             const AudioHold hold(p_.engine());
             tone[0] = tone[1] = tone[2] = 0;
+            freq[0] = low;
+            freq[1] = high;
         }
         p_.say(Toast::FxReset, name());
         return;
@@ -300,7 +313,7 @@ void MixPages::reset() {
         {0, kFxParams, 0, 0},
         {0, kFxParams, 0, 0},
         {0, 0, 0, 0},
-        {kPunchLow, 3, 0, 0},                // count-ok: LOW, MID, HIGH
+        {kPunchLow, 3, kPunchLowFreq, 2},    // count-ok: LOW, MID, HIGH, and the two corners
         {0, kFxParams, 0, 0},
         {kFxDuckDepth, kCompValues - kFxDuckDepth, 0, 0}};
     const int v = view(), count = fxValueCount(v);

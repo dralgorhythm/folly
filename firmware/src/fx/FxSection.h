@@ -63,7 +63,8 @@ class FxSection {
     float laneSweep(int part, int record) const { return rack_->sweep(part, record); }
     lane::Pan& lanePan(int part) { return rack_->pan[part]; }
     void setPanned(uint32_t which) { rack_->panned = which; }
-    void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs]);   // a lane's LOW, MID, HIGH and COMP (LaneStrip::set)
+    // A lane's LOW, MID, HIGH and COMP (LaneStrip::set), and the two corners
+    void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int lowHz = (int)FxTone::kLowHz, int highHz = (int)FxTone::kHighHz);
     void moveStrip(int part, const float by[lane::LaneStrip::kKnobs]);                 // what its movers add, -1..1 of each knob's whole way
     void flatStrips(bool on);   // every lane's LOW, MID and HIGH switched off (app::OFF_EQ), COMP as it is
     const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }

@@ -40,9 +40,9 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | WHOLE MIX | EFFECT B | any | SIZE · DECAY · DAMP · PRE-DLY | MOD · DIFFUSION · LOW CUT · REVERB 1 |
 | MIX | MIX | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
 | MIX | SCOPE | any | LEVEL 1 · PAN 1 · LOW 1 · HIGH 1 | COMP 1 · PUMP 1 · DELAY 1 · REVERB 1 |
-| MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | — · — · — · — |
+| MIX | EQ | any | LOW 1 · MID 1 · HIGH 1 · — | LOW FREQ 1 · — · HIGH FREQ 1 · — |
 | WHOLE MIX | MIX | any | FILTER · WIDTH · LOW · HIGH | COMP · LENGTH · INTO REVERB · MAIN |
-| WHOLE MIX | EQ | any | LOW · MID · HIGH · — | — · — · — · — |
+| WHOLE MIX | EQ | any | LOW · MID · HIGH · — | LOW FREQ · — · HIGH FREQ · — |
 | WHOLE MIX | COMP | any | THRESH · RATIO · ATTACK · RELEASE | LOW CUT · MAKE-UP · — · COMP |
 | WHOLE MIX | PUMP | any | PUSHED BY · LENGTH · FOLLOW · DEPTH | — · — · — · PUMP 1 |
 | SOUNDS | SOUNDS | any | ENGINE · ROLE · LANE · TYPE | SCROLL · SCROLL x3 · BRIGHT · LENGTH |

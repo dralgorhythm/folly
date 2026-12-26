@@ -4,6 +4,8 @@
 
 #include "app/CostBridge.h"
 #include "app/Fmt.h"
+#include "app/FxParams.h"
+#include "app/KnobTravel.h"
 #include "app/MidiMap.h"
 #include "app/StepNote.h"
 #include "app/Toasts.h"
@@ -89,6 +91,7 @@ static void showLevel(const BindCtx&, int v, Cell& c) {   // COLOUR LEVEL, 0.1 d
     if (v <= -600) c.value.add("OFF");
     else c.value.fixed(v / 10.0, 1).add(" dB");
 }
+static void showFreq(const BindCtx&, int v, Cell& c) { formatReal(c.value, FxUnit::Hz, v); }
 static void showPrio(const BindCtx&, int v, Cell& c) { c.value.add(kPrio[v]); }
 static void showRecGain(const BindCtx&, int v, Cell& c) { c.value.add("+").fixed(v * 1.5, 1).add(" dB"); }
 static void showRecCapture(const BindCtx&, int v, Cell& c) { c.value.add(v ? "AUTO" : "MANUAL"); }
@@ -188,6 +191,8 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneMid, "MID ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::MID]), -120, 120, BF_FINE | BF_PART, 240.0f, -120, 2, nullptr, showLevel},
     {BD::LaneHigh, "HIGH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH]), -120, 120, BF_FINE | BF_PART, 240.0f, -120, 2, nullptr, showLevel},
     {BD::LaneComp, "COMP ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::COMP]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showPump},
+    {BD::LaneLowFreq, "LOW FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_FREQ]), 60, 790, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
+    {BD::LaneHighFreq, "HIGH FREQ ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::HIGH_FREQ]), 1200, 8000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showFreq},
 };
 
 constexpr bool tableInOrder() {
@@ -220,6 +225,10 @@ static void store(Fld t, void* p, int v) {
     }
 }
 
+// A BF_RATIO row as the travel reads it, and where any row's value is on its bar
+static core::ParamDef ratioOf(const BindDesc& e) { return {e.label, e.lo, e.hi, e.lo, core::Display::Hz, 0, nullptr}; }
+static float barOf(const BindDesc& e, int v) { return e.flags & BF_RATIO ? travelOf(ratioOf(e), e.hi, v) : (float)(v - e.barLo) / e.barDen; }
+
 void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
     if (e.label) {
         c.label.add(e.label);
@@ -232,7 +241,7 @@ void bindDescribe(const BindDesc& e, const BindCtx& x, Cell& c) {
     else if (e.flags & BF_SGN) c.value.sgn(v);
     else c.value.num(v);
     if (e.flags & BF_PCT) c.value.ch('%');
-    if (e.barDen > 0.0f) c.bar = (float)(v - e.barLo) / e.barDen;
+    if (e.barDen > 0.0f) c.bar = barOf(e, v);
     if (e.after) e.after(x, v, c);
 }
 
@@ -253,6 +262,7 @@ void bindApply(const BindDesc& e, const BindCtx& x, int d) {
         return;
     }
     if (e.id == BD::Chord) { store(e.type, p, nextStepChord(x.pj, x.g, x.lane, noteAt(x, x.ex.note), v, signOf(d))); return; }   // (each click is another sound here too)
+    if (e.flags & BF_RATIO) { store(e.type, p, travelStep(ratioOf(e), e.hi, v, d)); return; }
     store(e.type, p, stepClamp(v, d, e.lo, bindHi(e, x), e.flags, e.mul));
 }
 
@@ -261,7 +271,7 @@ float bindBar(const BindDesc& e, const BindCtx& x) {
     if (e.barDen <= 0.0f) return -1.0f;
     const void* p = e.ref(x);
     if (!p) return -1.0f;   // (nothing to turn: no bar, as bindDescribe leaves it)
-    return (float)(load(e.type, p) - e.barLo) / e.barDen;
+    return barOf(e, load(e.type, p));
 }
 
 bool bindGap(const BindDesc& e, const BindCtx& x, float& g) {

@@ -532,6 +532,7 @@ void Ui::apply(const Bind& bd, int d) {
             if (!fits) say(lockRefusal(pattern(), stepPos(ps.sel, ps.cursor)));
         }
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
+        if (e.flags & BF_RATIO) mixPages().whyNot(bd);   // (a lane's EQ corner between two equal levels)
         return;
     }
     if (controller().apply(bd, d)) return;
