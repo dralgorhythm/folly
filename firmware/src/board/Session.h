@@ -24,36 +24,27 @@ constexpr bool kBoardSessions = DBOY_BOARD_SESSION;
 constexpr const char* kCardBuild = DBOY_CARD_BUILD;   // "A" to "E": the builds after the first on a card that compares them. They wait in _next; the session before installs each
 constexpr int kPackedCode = 2;   // the log's packed=: the panel's code too, in every build since K13
 
-enum class SessionScene : uint8_t { Boot, Stress, Demo, DemoV0, DemoFull, StressVoices, Kept, Presets, Views, Worlds, Engines, Chords, Grains, GrainsUp, AtOnce };   // Boot: factory project 0 (DEMO's pattern); Stress: design §8.1; Demo: the demo set; DemoFull: the demo set with every lane in (K4); StressVoices: the stress scene asking for more voices than the pool has (K6)
-                                                                  // (D02); DemoV0: the demo play-through's project
-// K8. Kept: whatever a start loads, the player's own song, and it is kept as they play (every other scene leaves that song alone); each start of such a run
-// writes a line saying what came back. Presets: the voice stress on the six dearest shipped presets. Views, Worlds, Engines: what the view tours look at.
-// K9. Chords: long tails. K10. Grains, GrainsUp: one GRAIN lane at its densest, at its own pitch and an octave up; AtOnce: the stress scene as a song with
-// every knob a song can hold gliding (board/SessionParts.h).
-enum SessionLoad : uint16_t { LoadNone = 0, LoadBrowse = 1, LoadTour = 2, LoadTaps = 4,   // what the runner does while it plays (taps: a person
-                                                                                       // taps keys, as the screen asks; the runner presses nothing)
-                             LoadSave = 8,      // before playing: save the scene to the K2 card slot (NMPJ)
-                             LoadPowerOn = 16,  // only after a power-on (not a reset): the screen asks for one, then the slot is loaded and played
-                             LoadFill = 32,     // FILL held 2 s, let go 2 s, over and over: the fill's last step with every lane rolling (K3)
-                             LoadByHand = 64,   // a person plays: the runner waits for their PLAY and presses nothing. STOP and PLAY are theirs as often as
-                                                // they like; the run ends when they HOLD STOP for 3 s (K7: one stray STOP ended K6's), and a power cut plays it again
-                             LoadOldProject = 128,   // before playing: load the K2 card slot over the scene, a project an older build saved (K7: its CATHODE sounds)
-                             LoadSoak = 256,    // the card soak (board/CardSoak.h, 300 rounds) while the scene plays; the run ends with it (#70)
-                             LoadRecoveryDrill = 512,   // bus and audio faults (board/Recovery.h), only in a build with DBOY_RECOVERY_DRILL
-                             LoadCrashDrill = 1024,     // the board crashes itself (board/CrashGuard.h), only in a build with DBOY_CRASH_DRILL: the run
-                                                        // goes on over its restarts, and ends when no crash is left
-                             LoadViews = 2048,          // board/SessionViews.h: the pages that move most, still and with a knob turning; the run ends with it
-                             LoadWorlds = 4096,         // ... and WORLD on each world
-                             LoadLong = 8192,           // a small knob change every 25 s, as a player makes them, and a line in NEMDIAG.TXT every 10 minutes
-                             LoadShow = 16384,          // the demo plays by itself (Ui::startShow), with its line a lap (board/Diag.h showDiag)
-                             LoadMemory = 32768 };      // the SDRAM is tested on the way into this run (board/SdramTest.h), only in a build with DBOY_SDRAM_TEST
-// the stress scene's effects: as built, + bus comp, + chorus sends, + an amp; K2: all three at once; the reverb alone (no delay send),
-// and the reverb alone with its lines cut to a cache-resident length (FxSection::setReverbProbe: the cycle gap is the cache misses)
-enum SessionFx : uint8_t { FxPlain = 0, FxComp = 1, FxChorus = 2, FxAmp = 3, FxFull = 4, FxReverbOnly = 5, FxReverbShort = 6,
-                          FxFullLite = 7 };   // K6: the full mix with the amp held at LITE (FxSection::setAmpLiteProbe), for LITE's cost beside the full amp's
+// Stress: design §8.1; Demo: the demo set (D02); DemoFull: with every lane in; Kept: whatever a start loads, the player's own song, and it is kept as they play (every other
+// scene leaves that song alone): each start of such a run writes a line saying what came back. Views, Engines: what the view tours look at. AtOnce: the stress scene as
+// a song with every knob a song can hold gliding (board/SessionParts.h).
+enum class SessionScene : uint8_t { Stress, Demo, DemoFull, Kept, Views, Engines, AtOnce };
+// What the runner does while it plays. (The numbers stay: a log's `load=`)
+enum SessionLoad : uint16_t {
+    LoadNone = 0,
+    LoadBrowse = 1,
+    LoadByHand = 64,           // a person plays: the runner waits for their PLAY and presses nothing. STOP and PLAY are theirs as often as they like; the run ends when they
+                               // HOLD STOP for 3 s, and a power cut plays it again
+    LoadRecoveryDrill = 512,   // bus and audio faults (board/Recovery.h), only in a build with DBOY_RECOVERY_DRILL
+    LoadCrashDrill = 1024,     // the board crashes itself (board/CrashGuard.h), only in a build with DBOY_CRASH_DRILL: the run goes on over its restarts, and ends when no
+                               // crash is left
+    LoadViews = 2048,          // board/SessionViews.h: the pages that move most, still and with a knob turning; the run ends with it
+    LoadMemory = 32768,        // the SDRAM is tested on the way into this run (board/SdramTest.h), only in a build with DBOY_SDRAM_TEST
+};
+// The stress scene's effects: as built, or with bus comp, chorus sends and an amp too. (The number stays: a log's `fx=`)
+enum SessionFx : uint8_t { FxPlain = 0, FxFull = 4 };
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Chords, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Reverbs, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Lists, Saves, Opens, Random };
+enum class SessionParts : uint8_t { None, Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Lists, Saves, Opens, Random };
 
 struct SessionRun {
     const char* name;
@@ -98,7 +89,7 @@ bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else w
 void diagKeeps();   // from here on writeDiag adds to the file, as in a session
                                            // replaces what is there, and only if the card holds the file. False: nothing was written, or not all of it
 bool sessionAgain();                       // this start goes on with a run that a drilled crash broke off
-const char* sessionId();                   // "K0", "K1", "K1B", "K2", "K2B", "K3": the table NEMRUN.TXT named (after sessionBegin)
+const char* sessionId();                   // "K17B", "K18": the table NEMRUN.TXT named (after sessionBegin)
 bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
 bool sessionAwaitingPower();               // the run needs a power-on and this boot was a reset: it waits, and NEMRUN.TXT still names it
 void sessionFinish(int index, const char* block, size_t n);   // appends the run's block to NEMDIAG.TXT and restarts into the next run
