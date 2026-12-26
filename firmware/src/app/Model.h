@@ -9,7 +9,6 @@
 #include "app/Mover.h"
 #include "app/Params.h"
 #include "app/Roles.h"
-#include "app/Staged.h"
 #include "app/SampleLib.h"
 #include "app/Theory.h"
 #include "core/Capacity.h"

@@ -1,4 +1,4 @@
-// The evening shore (app/UiKnock.cpp, option DBOY_KNOCK), INFO's third face: it knocks, waits, and answers the lane keys with the lanes' own sounds, softer. It
+// The evening shore (app/UiKnock.cpp), INFO's third face: it knocks, waits, and answers the lane keys with the lanes' own sounds, softer. It
 // is heard on its own page only and with the song stopped, and it leaves the song as it found it.
 // Run: ctest --test-dir tests/build -R knock_page
 #include <set>

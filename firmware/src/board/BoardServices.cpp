@@ -14,7 +14,6 @@
 #include "board/PassLog.h"
 #include "board/SampleFeed.h"
 #include "main.h"
-#include "app/Staged.h"
 
 using namespace device;
 
@@ -188,10 +187,8 @@ class BoardServices : public app::Services {
     void busy(app::Toast msg) override { showBusy(msg); }
     // (a text whose feature this build lacks is never asked for: app/Ui.h has no code for it)
     bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
-#if DBOY_KNOCK
         if (which == app::CardText::Knock && !ownSong()) return false;   // (a timed run opens on its own song)
         if (shipped) return board::card.readIfPresent("FOLLY/KNOCK.TXT", text, cap);
-#endif
         return board::card.readIfPresent(board::ownPath(app::kCardTextFile[(int)which]), text, cap);
     }
     bool writeText(app::CardText which, const char* text, size_t n) override { return ownSong() && board::card.writeText(board::ownPath(app::kCardTextFile[(int)which]), text, n); }

@@ -25,7 +25,6 @@
 #include "HostServices.h"
 #include "ToRow.h"
 #include "app/Row.h"
-#include "app/Staged.h"
 #include "app/FactoryPhrases.h"
 #include "app/Model.h"
 #include "app/SampleLib.h"
@@ -87,8 +86,8 @@ inline const gfx::BackdropShelf& testBackdrops() {
     for (const std::string& name : names) add(dir + name + ".nbd", pictureNamed(name));
     struct Staged { const char* name; bool on, cast = true; };
     static const Staged kStaged[] = {
-        {"evening", true}, {"porch", DBOY_PORCH}, {"finds_beach", DBOY_FINDS}, {"finds_village", DBOY_FINDS},
-        {"finds_woods", DBOY_FINDS}, {"finds_lake", DBOY_FINDS},
+        {"evening", true}, {"porch", true}, {"finds_beach", true}, {"finds_village", true},
+        {"finds_woods", true}, {"finds_lake", true},
     };
     for (const Staged& p : kStaged)
         for (const std::string& name : {std::string(p.name), std::string(p.name) + "_cast"}) {
@@ -668,10 +667,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->turn(3, 1);
             r.ui->tick();
         }},
-#if DBOY_KNOCK
         {"evening", [](Rig& r) { r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's third: three knocks from the other shore, and yours
-#endif
-#if DBOY_FINDS
         {"finds", [](Rig& r) {   // INFO's last: a light for each thing found
              for (int id : {2, 3, 5, 6, 8, 9, 13, 14, 16, 19, 21, 25, 26, 32}) r.sv.finds += std::to_string(id) + " NIGHT BUS\n";
              r.ui->readControllers();
@@ -679,7 +675,6 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              r.ui->turn(1, 1);
          }},
-#endif
         {"harmony", [](Rig& r) {   // INFO's face one, the jetty (#1923): A minor, four boats, the third borrowed and where you stand; the second sounding
             r.pj->key = 9; r.pj->scale = 2;
             app::Progression& pg = r.pj->grounds[r.tp.pat].prog;

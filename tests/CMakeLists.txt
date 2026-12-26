@@ -637,7 +637,7 @@ target_compile_definitions(demo_drums_test PRIVATE DBOY_PACKS="${CMAKE_CURRENT_S
 target_link_libraries(demo_drums_test PRIVATE fw_dsp)
 target_compile_options(demo_drums_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME demo_drums COMMAND demo_drums_test)
-# the knock (DBOY_KNOCK) is heard across the water in every Starter, on a small speaker too
+# the knock is heard across the water in every Starter, on a small speaker too
 add_executable(knock_level_test app/test_knock_level.cpp ${_render_srcs})
 target_include_directories(knock_level_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/app)
 target_link_libraries(knock_level_test PRIVATE fw_dsp)
@@ -904,7 +904,6 @@ add_executable(session_views_test board/test_session_views.cpp ${CMAKE_CURRENT_S
 target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_compile_definitions(session_views_test PRIVATE DBOY_KNOCK=1 DBOY_FINDS=1)   # what K15 plays
 add_test(NAME session_views COMMAND session_views_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's

@@ -1,7 +1,5 @@
 #include "gfx/KnockFace.h"
-#include "app/Staged.h"
 
-#if DBOY_KNOCK || DBOY_FINDS
 #include <math.h>
 
 #include <initializer_list>
@@ -185,7 +183,6 @@ void drawKnock(Canvas& cv, const KnockScene& s) {
     say(cv, "KNOCK BACK", s.words);
 }
 
-#if DBOY_FINDS
 // Which light is whose: the beach's things on the lamps and the lighthouse, the village's in its windows, the woods' round the fire, the lake's on the hill and
 // over it. In the order of app::kFindRows
 constexpr uint8_t kLightOf[kShoreLights] = {7, 0, 1, 2, 3, 4, 5, 6, 11, 10, 15, 8, 9, 12, 13, 14, 17, 18, 19, 20, 16, 21, 22, 23, 27, 28, 29, 24, 30, 25, 31, 26};
@@ -216,9 +213,7 @@ void drawShore(Canvas& cv, const ShoreScene& s) {
     stand(cv, s.cast, kShore.drum, 0);
     stand(cv, s.cast, kShore.fern, 0);
 }
-#endif
 
-#if DBOY_PORCH
 namespace {
 // tools/art/porch.py's windows, and where they go
 constexpr Stand kThem{104, 107, {4, 4, 44, 42}}, kArm{96, 107, {4, 50, 24, 42}}, kBox{134, 137, {190, 8, 14, 9}}, kMilo{162, 117, {4, 140, 24, 27}}, kTiny{190, 117, {108, 140, 24, 27}};
@@ -280,9 +275,7 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
     stand(cv, s.cast, kTiny, tiny * kCatStep);
     say(cv, "THAT LIGHT IS YOU", s.words);
 }
-#endif
 
-#if DBOY_KNOCK
 // The window and the light it throws before it, in the picture's own pixels. Few on purpose: a lamp that did this everywhere would be an ornament.
 void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit) {
     static constexpr struct { core::UnitId place; Pane window, before[2]; float halo; } kLamps[] = {   // before: the two strips of it on the ice
@@ -301,7 +294,6 @@ void drawFarLamp(Canvas& cv, const Backdrop* scene, int lit) {
         for (const Pane& b : l.before) if (b.w) pane(cv, b, 0.7f * a);
     }
 }
-#endif
 
 // The same picture later: its palette, darker by a sixth at the last step and by less in the blues
 const Backdrop* evening(const Backdrop* dusk, int step) {
@@ -319,4 +311,3 @@ const Backdrop* evening(const Backdrop* dusk, int step) {
 }
 
 }  // namespace gfx
-#endif

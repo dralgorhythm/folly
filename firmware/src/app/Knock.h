@@ -6,9 +6,7 @@
 //  - It knocks a few times by itself, then keeps quiet until somebody plays.
 #pragma once
 
-#include "app/Staged.h"
 
-#if DBOY_KNOCK
 #include <stdint.h>
 
 #include "app/Fmt.h"
@@ -56,4 +54,3 @@ class Knock {
 };
 
 }  // namespace app
-#endif

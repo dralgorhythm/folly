@@ -8,7 +8,6 @@
 #include "app/Lean.h"
 #include "app/Params.h"
 #include "app/LaneNotes.h"
-#include "app/Staged.h"
 #include "app/Ui.h"
 #include "gfx/Canvas.h"
 #include "gfx/fonts/Fonts.h"
@@ -151,11 +150,9 @@ void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-#if DBOY_FINDS
 void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there
 void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
-#endif
 void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* emptyBackdrop();   // a place that holds nothing yet (EmptyPlace.cpp)
 void drawEmpty(Canvas&, const Ui&, const UiFrameState&);

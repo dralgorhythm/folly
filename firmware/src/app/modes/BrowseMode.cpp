@@ -16,7 +16,6 @@
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
-#include "app/Staged.h"
 
 namespace app {
 
@@ -252,9 +251,7 @@ void BrowseMode::loadKit(bool now) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
     }
-#if DBOY_FINDS
     if (r == KitPost::Posted) p_.kitPosted();
-#endif
     kitWas_ = kitOn_;
     kitOn_ = kit;
     for (int i = 0; i < kSounds; ++i) p_.undoing().beside.loaded[i] = pj.sounds[i].preset;   // (the preset tags follow once it lands; a factory kit's are its own)
