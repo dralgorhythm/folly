@@ -490,7 +490,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
     if (tp_.knobs.n && rowOn_ && (performers_.knobs().leaping() || tp_.pstep == 0)) knobsLeap(end);
     if (performers_.gliding()) { performers_.glide(clock_); moved(); }   // (the last of a glide too: the next block knows of none)
     if (performers_.knobs().gliding() && running_) knobsGlide(frames);
-    if (running_ && tp_.playGen != gen_) {   // STOP and PLAY again between two blocks: the old run ends here
+    const bool over = running_ && tp_.playGen != gen_;
+    if (over) {   // STOP and PLAY again between two blocks: the old run ends here
         dropStarts();
         running_ = false;
         ending_ = false;
@@ -517,9 +518,8 @@ void Sequencer::process(int frames, uint32_t nowMs) {
         ending_ = false;
         gen_ = tp_.playGen;
         songGone();   // (PLAY on a tape loads and starts in one press: no block stopped between)
-        tp_.rowNext = RowNext::None;
         runSeed_ = seed_;   // (a reseed during a run waits for the next PLAY)
-        rowStart(tp_.startRow);   // (before the tempo is read: the row's first Ground is the one that plays)
+        rowBegins(over);   // (before the tempo is read: the row's first Ground is the one that plays)
         if (!rowOn_) rowKit(0, 0);   // (the last song's may still ring; another song's first slot says its own)
         if (tp_.startAt >= 0) rowGoTo();
         readTempo(false);
@@ -1353,6 +1353,20 @@ DBOY_COLD void Sequencer::rowStart(int slot) {
         tp_.patChanges = tp_.patChanges + 1;
     }
     tp_.nextPat = -1;   // (a Ground queued while stopped was for the loop, not for the song)
+}
+// A run's first Ground. `over`: a leader started again under the run before, and what the player picked for its next bar line or wrap comes with this
+// first step: a slot, a Ground, another song. (A STOP by hand has dropped them.)
+DBOY_COLD void Sequencer::rowBegins(bool over) {
+    if (!over) tp_.rowNext = RowNext::None;
+    const int8_t queued = over ? tp_.nextPat : (int8_t)-1;
+    rowStart(over && tp_.jumpTo >= 0 ? tp_.jumpTo : tp_.startRow);
+    if (queued >= 0 && rowOn_) tp_.nextPat = queued;   // (between two of the song's Grounds, as ever)
+    else if (queued >= 0) {
+        tp_.pat = (uint8_t)queued;
+        tp_.nextPat = -1;
+        tp_.patChanges = tp_.patChanges + 1;
+    }
+    if (tp_.rowNext != RowNext::None) rowTurns();
 }
 // A clock outside starts the run somewhere inside the song: the slot, the time round and the step of its Ground (rowEnter: as if it had played up to there).
 DBOY_COLD void Sequencer::rowGoTo() {

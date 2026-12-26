@@ -397,7 +397,113 @@ static void syncRestarts() {
         pulses(r, 20, bpm);
         r.seconds(30 / bpm);
         pulses(r, 1, bpm);
-        ok(r.f.starts == 1 && r.tp->gstep >= 40, "a slow leader plays on at " + std::to_string((int)bpm) + ": step " + std::to_string(r.tp->gstep));
+        r.seconds(60 / bpm);
+        pulses(r, 1, bpm);
+        ok(r.f.starts == 1 && r.tp->gstep >= 42, "a slow leader plays on at " + std::to_string((int)bpm) + ": step " + std::to_string(r.tp->gstep));
+    }
+}
+
+// Pulses at exact times, a phase at a time: how many left out are a stop, an edge that is no pulse, and a player who starts Folly again by hand.
+static void syncGaps() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 2);
+    static bool high;
+    const auto lead = [](Rig& r, double& at, int n, double bpm) {   // n pulses from sample `at`, and the time to the next
+        for (; n; --n, at += kRate * 30 / bpm) {
+            while ((double)r.samples < at) { high = false; r.blocks(1); }
+            for (int i = 0; i < 7; ++i) { high = true; r.blocks(1); }
+        }
+        high = false;
+    };
+    const auto rig = [&] {
+        std::unique_ptr<Rig> r(new Rig(*a));
+        high = false;
+        r->inst->setSyncPins([] { return high; }, nullptr);
+        r->key(Key::Play);
+        return r;
+    };
+    for (const double bpm : {45.0, 117.0, 240.0}) for (const int out : {1, 2, 3}) {
+        int again = 0;
+        for (int phase = 0; phase < 8; ++phase) {
+            const auto r = rig();
+            double at = (double)r->samples + 1000 + phase * 7.3;
+            lead(*r, at, 6, bpm);
+            at += out * kRate * 30 / bpm;
+            lead(*r, at, 2, bpm);
+            again += r->f.starts - 1;
+        }
+        ok(again == (out == 3 ? 8 : 0), std::to_string(out) + " left out at " + std::to_string((int)bpm) + ": begins again in " + std::to_string(again) + " of 8");
+    }
+    for (const double part : {0.1, 0.3, 0.8}) {   // one false edge: its two steps, and no new start
+        const auto r = rig();
+        double at = (double)r->samples + 1000;
+        lead(*r, at, 6, 100);
+        const double next = at;
+        at -= kRate * 30 / 100 * (1 - part);
+        lead(*r, at, 1, 100);
+        at = next;
+        lead(*r, at, 12, 100);
+        ok(r->f.starts == 1 && r->tp->gstep >= 36, "a false edge does not begin it again: step " + std::to_string(r->tp->gstep));
+    }
+    for (const double then : {45.0, 60.0, 200.0}) {
+        const auto r = rig();
+        double at = (double)r->samples + 1000;
+        lead(*r, at, 6, 240);
+        r->seconds(2);
+        r->key(Key::Stop);
+        r->key(Key::Play);
+        r->seconds(1);
+        at = (double)r->samples + 500;
+        lead(*r, at, 16, then);
+        r->seconds(20 / then);
+        ok(r->tp->gstep == 31, "PLAY by hand in the silence, back at " + std::to_string((int)then) + ": step " + std::to_string(r->tp->gstep));
+    }
+}
+
+// What the player picks while the leader is silent comes with step 1 when it starts again: from the SYNC socket, and from a START over a run.
+static void pickedInSilence() {
+    std::unique_ptr<Project> a(new Project), b(new Project);
+    static bool high;
+    for (const bool sync : {true, false}) for (const int what : {0, 1, 2, 3}) {   // a Ground; another song; a slot of the song; a Ground over the song
+        makeSong(*a, "OLD ONE", 1, 120, sync ? 2 : 1);
+        makeSong(*b, "NEW ONE", 1, 120, sync ? 2 : 1);
+        if (what >= 2) {
+            a->rowLen = 3;
+            for (uint8_t i = 0; i < 3; ++i) a->row[i] = RowSlot{i, 1, 0, 0};
+        }
+        Rig r(*a);
+        r.sv.saveSlot(3, *b);
+        high = false;
+        r.inst->setSyncPins([] { return high; }, nullptr);
+        if (what >= 2) while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
+        const auto go = [&](int steps) {
+            if (!sync) { r.lead(120); r.blocks((int)(steps * kRate / 8 / kBlock)); r.lead(0); return; }
+            for (int p = 0; p < steps / 2; ++p) { high = true; r.blocks(8); high = false; r.blocks((int)(kRate / 4 / kBlock + 0.5) - 8); }
+        };
+        if (sync) r.key(Key::Play);
+        else { r.send(midi::Type::Start); r.blocks(1); }
+        go(6);
+        r.seconds(2);
+        const std::string how = std::string(sync ? " (SYNC, " : " (START, ") + std::to_string(what) + ")";
+        ok(r.tp->playing && r.tp->gstep >= 4 && r.tp->songPlaying == (what >= 2), "it waits in its run" + how);
+        if (what == 1) r.load(3);
+        else if (what == 2) r.tp->jumpTo = 2;
+        else r.tp->nextPat = 1;
+        r.seconds(1);
+        if (!sync) { r.send(midi::Type::Start); r.blocks(1); }
+        go(4);
+        ok(r.tp->gstep >= 2 && r.tp->gstep <= 4, "it begins again" + how + ": step " + std::to_string(r.tp->gstep));
+        if (what == 0) ok(r.tp->pat == 1 && r.tp->nextPat < 0, "the Ground picked is the one that begins" + how);
+        if (what == 1) ok(!strcmp(r.pj->name, "NEW ONE") && !r.tp->song.waits(), "the song asked for is the one that begins" + how + ": " + r.pj->name);
+        if (what == 2) ok(r.tp->pat == 2 && r.tp->playRow == 2, "the slot picked is the one that begins" + how);
+        if (what == 3) {
+            ok(r.tp->pat == 0 && r.tp->nextPat == 1, "the song begins at its top, the Ground picked waits" + how);
+            go(16);
+            ok(r.tp->pat == 1 && r.tp->songAside, "and comes after the song's first" + how);
+        }
+        r.key(Key::Stop);
+        r.seconds(0.2);
+        ok(r.f.hanging() == 0, "no note hangs" + how);
     }
 }
 
@@ -524,6 +630,8 @@ int main() {
     songFollows();
     chain();
     syncRestarts();
+    syncGaps();
+    pickedInSilence();
     cablePulled();
     keyboard();
     recorded();
