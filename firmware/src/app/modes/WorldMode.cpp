@@ -257,7 +257,7 @@ void WorldMode::done() {
     p_.undoing().name(lab.c_str());
     if (g.worlds[s].hear == li) g.worlds[s].hear = kHearNone;
     LaneHead& l = g.lanes[li];
-    l.source = SRC_WORLD;
+    lanePlays(l, SRC_WORLD);
     l.world = (uint8_t)s;
     l.combine = 0;
     l.channel = d->first;

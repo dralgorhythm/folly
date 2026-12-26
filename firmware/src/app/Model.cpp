@@ -225,6 +225,30 @@ int openLaneLocks(Ground& g, int lane, int* n) {
     return a;
 }
 
+void lanePlays(LaneHead& h, uint8_t source) {
+    if ((source == SRC_PHRASE) != (h.source == SRC_PHRASE)) {
+        const uint8_t was = h.len;
+        if (h.lenAway) h.len = h.lenAway;
+        h.lenAway = was;
+    }
+    h.source = source;
+}
+
+uint8_t laneLent(LaneHead& h, uint8_t source, uint8_t len) {
+    const bool was = h.source == SRC_PHRASE, is = source == SRC_PHRASE;
+    h.source = source;
+    uint8_t back = h.len;
+    if (is && !was) {
+        back = h.lenAway;
+        h.lenAway = h.len;
+        h.len = len;
+    } else if (was && !is) {
+        if (h.lenAway) h.len = h.lenAway;   // (0: a song kept with the card down by something that did not know it)
+        h.lenAway = len;
+    } else if (len) h.len = len;
+    return back;
+}
+
 void fitHits(LaneHead& h) {
     const int top = h.source == SRC_PHRASE ? (int)cap::kMaxSteps : (int)h.len;
     h.euK = (uint8_t)clampi(h.euK, 0, top);
@@ -248,7 +272,7 @@ void laneToSteps(Ground& g, int lane) {
         }
         h.euK = h.euR = 0;
     }
-    h.source = SRC_STEPS;
+    lanePlays(h, SRC_STEPS);
 }
 
 void spreadHits(Ground& g, int lane, int k) {

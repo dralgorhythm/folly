@@ -232,6 +232,54 @@ void anotherDrummer() {
     ok(dealt && (sources & 1 << SRC_STEPS) && (sources & 1 << SRC_WORLD) && (sources & 1 << SRC_PHRASE), "it took over steps, worlds and phrases");
 }
 
+// Issue 1899: a card that lends a lane a phrase, or a length, and a hand that turns SOURCE while it lies: the lane's own length comes through.
+void cardsKeepTheLaneLength() {
+    for (int turned = 0; turned < 2; ++turned) {
+        const std::string n = turned ? "Another Drummer, SOURCE turned back under it: " : "Another Drummer: ";
+        Rig r;
+        dealStarter(*r.pj, cardId("S01"), 0, true);
+        Ground& g = r.pj->grounds[0];
+        int l = 1;
+        while (l < cap::kLanes && !CardTable::drumLane(*r.pj, g, 0, l)) ++l;
+        ok(l < cap::kLanes, n + "a drum lane");
+        LaneHead& h = g.lanes[l];
+        h.source = SRC_STEPS;
+        h.len = 64;
+        h.lenAway = 0;
+        const LaneHead own = h;
+        r.pj->hand[0] = cardId("M30");
+        r.ui->layerDown(0); r.ui->layerUp(0);
+        hand(r, 0);
+        ok(h.source == SRC_PHRASE && h.len == phraseAt(*r.pj, h.phrase)->len && h.lenAway == 64, n + "the phrase's length plays, the lane's is kept");
+        if (turned) {
+            lanePlays(h, SRC_STEPS);
+            ok(h.len == 64, n + "64 again: " + std::to_string(h.len));
+        }
+        hand(r, 0);
+        ok(turned ? h.source == SRC_STEPS && h.len == 64 : !memcmp(&h, &own, sizeof h), n + "lifted, 64 long: " + std::to_string(h.len));
+    }
+    const CardDef* seven = nullptr;   // the card that makes the selected lane 7 long
+    for (const CardDef& d : kDeck) for (int i = 0; i < d.nFx; ++i) if (d.fx(i).what == CardDo::Length) seven = &d;
+    for (int from = 0; from < 2; ++from) {   // on its own steps, on a phrase
+        const std::string n = from ? "a LENGTH card on a phrase: " : "a LENGTH card on steps: ";
+        Rig r;
+        dealStarter(*r.pj, cardId("S01"), 0, true);
+        LaneHead& h = r.pj->grounds[0].lanes[0];
+        h.source = from ? SRC_PHRASE : SRC_STEPS;
+        h.len = 48;
+        h.lenAway = 32;
+        h.euK = h.euR = 0;
+        r.ui->layerDown(0); r.ui->layerUp(0);
+        r.pj->hand[0] = seven->id;
+        hand(r, 0);
+        ok(h.len == 7 && h.lenAway == 32, n + "7 long");
+        lanePlays(h, from ? SRC_STEPS : SRC_PHRASE);
+        ok(h.len == 32, n + "the other length is untouched");
+        hand(r, 0);
+        ok(!r.tp.cards.any() && h.len == 32 && h.lenAway == 48, n + "lifted, each has its own: " + std::to_string(h.len) + " and " + std::to_string(h.lenAway));
+    }
+}
+
 // The demo at each ENERGY: at BREAK the floor and the stab step out but for the kick on the Ground's one, GROUND brings them, and a few hits
 // wait for LIFT and a few for PEAK.
 void demoBreaks() {
@@ -981,6 +1029,7 @@ int main() {
     phrasesTrade();
     pageTurns();
     anotherDrummer();
+    cardsKeepTheLaneLength();
     demoBreaks();
     laneAlone();
     undoOfOldThings();

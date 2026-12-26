@@ -324,17 +324,20 @@ const Phrase* CardTable::drumPhrase(const Project& pj, const LaneHead& h, int se
 }
 
 void CardTable::layDrums(LaneHead& h, const Phrase& p) {
-    h.source = SRC_PHRASE;
+    laneLent(h, SRC_PHRASE, p.len);
     h.phrase = p.id;
-    h.len = p.len;
     h.rotate = 0;
     setPhraseRate(h, PR_NORMAL);
 }
+
+// The length a LENGTH move is on: the phrase's or the lane's own, whichever it played as the card landed. The hand may have turned SOURCE since.
+static uint8_t& lenOf(LaneHead& h, const CardMove& m) { return (h.source == SRC_PHRASE) == (m.index != 0) ? h.len : h.lenAway; }
 
 CardMove CardTable::drumMove(const Ground& g, int l, uint8_t fx, const Overlay* over) {
     const LaneHead& h = g.lanes[l];
     const auto home = [&](const void* at) { return over ? over->home(at, 1) : valueAt(at, 1); };
     CardMove m = phraseMove(g, l, l, fx, over, CardDo::NewDrums);
+    if (home(&h.source) != SRC_PHRASE) m.did = (int16_t)((m.did & ~0xff) | home(&h.lenAway));   // (its own length stays with the lane: laneLent)
     m.index = (uint8_t)(home(&h.source) | home(&h.rates) << 4);
     return m;
 }
@@ -422,9 +425,10 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
     switch (m.what) {
         case CardDo::Length: {
             const CardMove was = m;
-            m.old = (int16_t)(h.len | h.euK << 8);
+            uint8_t& len = lenOf(h, m);
+            m.old = (int16_t)(len | h.euK << 8);
             m.did = h.euR;
-            h.len = (uint8_t)was.old;
+            len = (uint8_t)was.old;
             h.euK = (uint8_t)((uint16_t)was.old >> 8);
             h.euR = (uint8_t)was.did;
             break;
@@ -445,11 +449,10 @@ void CardTable::trade(Project& pj, CardOnTable& t, CardMove& m, int16_t& held, b
             const CardMove was = m;
             m.index = (uint8_t)(h.source | h.rates << 4);
             m.old = (int16_t)h.phrase;
-            m.did = (int16_t)(h.len | h.rotate << 8);
-            h.source = was.index & 15;
+            m.did = (int16_t)(h.rotate << 8);
+            m.did = (int16_t)(m.did | laneLent(h, was.index & 15, (uint8_t)was.did));
             setRates(h, was.index >> 4);
             h.phrase = (uint16_t)was.old;
-            h.len = (uint8_t)was.did;
             h.rotate = (uint8_t)((uint16_t)was.did >> 8);
             break;
         }
@@ -528,6 +531,7 @@ DBOY_COLD bool CardTable::put(Project& pj, CardOnTable& t, const CardDef& d, con
                     break;
                 case CardDo::Length: {   // (Euclid's hits and rotation stay inside the new length; all three come back on the lift)
                     LaneHead& h = g.lanes[x];
+                    m.index = h.source == SRC_PHRASE;   // (whose length it moves: lenOf)
                     m.old = (int16_t)(h.len | h.euK << 8);
                     m.did = h.euR;
                     took = took || (heard && h.len != clampTo(f.by, 1, cap::kMaxSteps));
@@ -589,7 +593,7 @@ DBOY_COLD void CardTable::redo(Project& pj, CardOnTable& t, Overlay* over) {
             }
             case CardDo::Length: {
                 LaneHead& h = g.lanes[m.at];
-                h.len = (uint8_t)clampTo(f.by, 1, cap::kMaxSteps);
+                lenOf(h, m) = (uint8_t)clampTo(f.by, 1, cap::kMaxSteps);
                 if (h.euK > h.len) h.euK = h.len;
                 h.euR = (uint8_t)(h.euR % h.len);
                 break;
@@ -627,7 +631,7 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
             case CardDo::Rest: restOff(pj, t, over); break;
             case CardDo::Length: {
                 LaneHead& h = g.lanes[m.at];
-                h.len = (uint8_t)(m.old & 0xff);
+                lenOf(h, m) = (uint8_t)(m.old & 0xff);
                 h.euK = (uint8_t)((uint16_t)m.old >> 8);
                 h.euR = (uint8_t)m.did;
                 break;
@@ -641,10 +645,9 @@ DBOY_COLD void CardTable::undo(Project& pj, CardOnTable& t, Overlay* over) {
                 LaneHead& h = g.lanes[m.at];
                 const uint8_t source = m.index & 15;
                 if (h.source != SRC_PHRASE || (source == SRC_PHRASE && findPhrase(pj, (uint16_t)m.old) < 0)) break;   // (its SOURCE was turned since: that is the hand's)
-                h.source = source;
+                laneLent(h, source, (uint8_t)(m.did & 0xff));
                 setRates(h, m.index >> 4);
                 h.phrase = (uint16_t)m.old;
-                h.len = (uint8_t)(m.did & 0xff);
                 h.rotate = (uint8_t)((uint16_t)m.did >> 8);
                 drumsLanded |= 1u << m.at;
                 break;
