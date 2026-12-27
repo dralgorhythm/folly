@@ -73,7 +73,7 @@ static constexpr PageDef kPages[PG_COUNT] = {
     {"SLICE", 0xf0b89c, {L("MODE", 0, 0, 2, kSliceModes), P("SLICE", 0, 0, kSlices, Slice), P("RANDOM", 0, 0, 127, Pct), L("BEATS", 3, 0, 5, kSliceBeatNames),
                          L("FIT", 0, 0, 1, kSliceFits), P("RND REV", 0, 0, 127, Pct), P("SENS", 64, 0, 127, Pct), L("GRID", 0, 0, 4, kSliceGrids)}},
     {"LOOP", 0x7fb8c8, {L("AUTO", 0, 0, 2, kLoopAutos), P("XFADE", 0, 0, 127, Plain), L("UNIT", 0, 0, 1, kLoopUnits), L("CURVE", 1, 0, 3, kLoopCurves),
-                        P("S FINE", 0, -63, 63, Plain), P("E FINE", 0, -63, 63, Plain), P("SEARCH", 32, 1, 127, Pct), NONE}},
+                        P("S FINE", 0, -63, 63, Plain), P("E FINE", 0, -63, 63, Plain), P("SEARCH", 32, 1, 127, Pct), P("LOOP IN", 0, 0, 127, Pct)}},
 };
 #undef P
 #undef L

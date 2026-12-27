@@ -272,7 +272,7 @@
        {"role": "lead", "preset": 177, "voices": 1, "colour": {"DELAY": 250, "REVERB": 450, "LOUD": 18, "DRIFT": 200}, "level": -179},
        {"role": "chord", "sample": "LOFT TONES/Worn Tines.wav", "voices": 3, "colour": {"DELAY": 200, "REVERB": 720, "DRIFT": 250, "LOUD": 20}, "level": -132},
        {"role": "lead", "preset": 466, "voices": 2, "colour": {"DELAY": 250, "REVERB": 450, "LOUD": 11, "DRIFT": 200}, "level": -215, "slots": [{"fx": "CHORUS", "preset": "SEASICK"}]},
-       {"role": "pad", "sample": "HAZE TONES/Far Strings.wav", "voices": 2, "colour": {"REVERB": 400, "LOUD": 16, "DRIFT": 200}, "level": -230, "slots": [{"fx": "CHORUS", "preset": "WIDE EYES"}]},
+       {"role": "pad", "sample": "HAZE TONES/Far Strings.wav", "set": {"SAMPLE PLAY": "LOOP", "LOOP LOOP IN": 38, "LOOP XFADE": 70, "LOOP UNIT": "%", "LOOP CURVE": "EQ POWER"}, "voices": 2, "colour": {"REVERB": 400, "LOUD": 16, "DRIFT": 200}, "level": -230, "slots": [{"fx": "CHORUS", "preset": "WIDE EYES"}]},
        {"role": "bass", "preset": 164, "colour": {"REVERB": 150, "LOUD": 11, "DRIFT": 200}, "level": -107},
        {"role": "hat", "sample": "BARN DRUMS/Brush Hat.wav", "colour": {"REVERB": 250, "LOUD": 26, "DRIFT": 250}, "level": -167},
        {"role": "pad", "sample": "HAZE TONES/Crackle Bed.wav", "level": -208, "colour": {"LOUD": 15, "DRIFT": 200}}]},

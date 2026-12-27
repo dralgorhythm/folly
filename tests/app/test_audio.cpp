@@ -3127,6 +3127,46 @@ static void testLoopAudio(SampleLib* lib) {
         ok(rms(v, 150000, 190000) > 0.01, "a reversed loop with a fade keeps playing");
         ok(worst(v, 3000) < worst(play(0, CURVE_POWER, true), 3000), "and melts as well");
     }
+    {   // LOOP IN: what is before it plays once, and the lap goes round from there. A click a tenth in and one at eight tenths tell which
+        SamplerPages ln;
+        ln.smpParam(PG_SMP, 3) = 2; ln.smpParam(PG_SFLT, 1) = 127; ln.smpParam(PG_SAMP, 2) = 127; ln.smpParam(PG_LOOP, LP_CURVE) = CURVE_LINEAR;
+        const auto clicks = [&](int in, bool reverse, double a, double b, float (&heard)[2]) {   // how often each is heard in five seconds
+            for (int i = 0; i < 44100; ++i) d[i] = 0;
+            for (int i = 0; i < 10; ++i) d[(int)(a * 44100) + i] = 20000, d[(int)(b * 44100) + i] = -20000;
+            ln.smpParam(PG_LOOP, LP_IN) = (int16_t)in;
+            ln.smpParam(PG_SMP, 6) = reverse;
+            SampleHit h;
+            makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
+            audio::Sampler s;
+            s.init(44100.0);
+            s.start(h, 4, 0);
+            std::vector<float> v(44100 * 5 / 32 * 32, 0.0f), w = v;
+            for (size_t o = 0; o + 32 <= v.size(); o += 32) s.render(&v[o], &w[o], 32);
+            heard[0] = heard[1] = 0;
+            for (size_t i = 1, last = 0; i < v.size(); ++i) if (fabsf(v[i]) > 0.1f && (!last || i > last + 100)) { ++heard[v[i] < 0]; last = i; }
+            return h.loopLen;
+        };
+        float n[2];
+        const double whole = clicks(0, false, 0.1, 0.8, n);
+        ok(n[0] >= 4 && n[1] >= 4, "at 0 all of it goes round");
+        const double half = clicks(64, false, 0.1, 0.8, n);
+        ok(n[0] == 1 && n[1] >= 9 && fabs(half - whole * 63 / 127) < 2.0, "LOOP IN half way: the front plays once, and the back half goes round: " + std::to_string(n[0]) + ", " + std::to_string(n[1]));
+        clicks(64, true, 0.1, 0.8, n);
+        ok(n[1] == 1 && n[0] >= 9, "backwards it is the end that plays once");
+        ok(clicks(127, false, 0.1, 0.8, n) > 0.0039 * 44100, "at the top a lap of 4 ms is left");
+        ln.smpParam(PG_SMP, 6) = 0;
+        InstRig r(lib);
+        LoopFit* f = loopFitFor(*r.pj);
+        memset(f, 0, sizeof(*f));
+        ln.smpParam(PG_LOOP, LP_IN) = 64; ln.smpParam(PG_LOOP, LP_AUTO) = AUTO_AMP; ln.smpParam(PG_SMP, 1) = 10;
+        f->sample = 0; f->wantS = ln.smpParam(PG_SMP, 1); f->wantE = ln.smpParam(PG_SMP, 2); f->algo = AUTO_AMP; f->search = (uint8_t)ln.smpParam(PG_LOOP, LP_SEARCH);
+        f->frames = 44100; f->start = 20000; f->end = 40000;
+        SampleHit h;
+        makeHit(ln.smp, nullptr, 0, 0, 120, *lib, 44100.0, h);
+        ok(!applyLoopFit(h, *r.pj, 0), "points found for another LOOP IN are not this one's");
+        f->wantIn = 64;
+        ok(applyLoopFit(h, *r.pj, 0) && fabs(h.start - 10 / 127.0 * 44100) < 1.0 && fabs(h.loopTurn - 20000) < 1.0 && fabs(h.loopLen - 20000) < 1.0, "AUTO moves the lap's two ends, and START stays");
+    }
     {   // off is off: the same output as before there was a fade
         const std::vector<float> a = play(0, CURVE_LINEAR, false), b = play(0, CURVE_POWER, false);
         ok(a == b, "with no XFADE the curve does nothing");

@@ -653,9 +653,9 @@ SliceMap* sliceMapFor(Project& pj, int sample) {
     return nullptr;
 }
 
-const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey) {
+const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey, int wantIn) {
     for (const LoopFit& f : pj.loops)
-        if (f.sample == sample && f.wantS == wantS && f.wantE == wantE && f.algo == algo && f.search == search && f.fadeKey == fadeKey) return &f;
+        if (f.sample == sample && f.wantS == wantS && f.wantE == wantE && f.algo == algo && f.search == search && f.fadeKey == fadeKey && f.wantIn == wantIn) return &f;
     return nullptr;
 }
 
@@ -667,7 +667,7 @@ LoopFit* loopFitFor(Project& pj) {
             if (!samplerSound(so)) continue;
             const int16_t* sm = so.params + kSmpPage * kParamsPerPage;
             const int16_t* lp = so.params + kLoopPage * kParamsPerPage;
-            asked = asked || (sm[0] == f.sample && sm[1] == f.wantS && sm[2] == f.wantE && lp[LP_AUTO] == f.algo && lp[LP_SEARCH] == f.search && loopFadeKey(lp) == f.fadeKey);
+            asked = asked || (sm[0] == f.sample && sm[1] == f.wantS && sm[2] == f.wantE && lp[LP_AUTO] == f.algo && lp[LP_SEARCH] == f.search && loopFadeKey(lp) == f.fadeKey && loopInKey(sm, lp) == f.wantIn);
         }
         if (!asked) return &f;
     }

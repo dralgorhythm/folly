@@ -55,7 +55,7 @@ enum SliceFit : uint8_t { FIT_SLICES, FIT_PITCH };   // at another tempo: the sl
 constexpr int kSliceBeatChoices = 6;
 static const uint8_t kSliceBeats[kSliceBeatChoices] = {1, 2, 4, 8, 16, 32};
 // The LOOP page's knobs, for a lane whose PLAY is LOOP. A step can lock XFADE.
-enum LoopPage : uint8_t { LP_AUTO, LP_XFADE, LP_UNIT, LP_CURVE, LP_SFINE, LP_EFINE, LP_SEARCH };
+enum LoopPage : uint8_t { LP_AUTO, LP_XFADE, LP_UNIT, LP_CURVE, LP_SFINE, LP_EFINE, LP_SEARCH, LP_IN };
 enum LoopAuto : uint8_t { AUTO_OFF, AUTO_AMP, AUTO_POWER };   // find the points: matching zero crossings, or matching loudness
 enum LoopUnit : uint8_t { LOOP_MS, LOOP_PCT };
 enum LoopCurve : uint8_t { CURVE_LINEAR, CURVE_POWER, CURVE_LOG, CURVE_MATCH };   // MATCH: worked out from how alike the two ends are (AUTO measures that)
