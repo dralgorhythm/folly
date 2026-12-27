@@ -126,9 +126,9 @@ One line runs along the bottom of every page, over the lower knobs. Its parts al
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Some pages have eight more behind the eight you see. Hold {{key:KNOBS}} and each knob shows the one behind it; let go and the first are back. On HOME those are `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and `REVERB`, `RESO`, `PUMP` and `PAN` of the lane under it. On {{key:MOD}} you pick what each mover moves, and what moves it. Many sound pages have them too: behind the filter on {{key:BODY}} is the second one.
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a page shows the second eight that lie behind its knobs, or, where it has none, turns every knob in big steps and says so. Let go and the first are back. On HOME those are `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and `REVERB`, `RESO`, `PUMP` and `PAN` of the lane under it. On {{key:MOD}} you pick what each mover moves, and what moves it. Many sound pages have them too: behind the filter on {{key:BODY}} is the second one.
 
-On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place. On the pages that are left, every knob goes in big steps while you hold it.
+On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 

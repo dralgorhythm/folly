@@ -331,6 +331,17 @@ inline void setupSlice(Rig& r) {
 }
 
 using ScreenSetup = std::function<void(Rig&)>;
+inline void homeRings(Rig& r, int16_t amount, bool muted) {   // HOME, on lane 2: FILTER half way down, and RESO and REVERB at one amount; DELAY's echoes stand on the tails
+    makeDemo(*r.pj);
+    r.key(Key::Down);
+    int16_t* const c = r.sound(1).colour;
+    c[engines::colour::FILTER] = -400;
+    c[engines::colour::RESO] = c[engines::colour::REVERB] = amount;
+    c[engines::colour::DELAY] = 300;
+    for (const int step : {2, 6, 7, 12}) setStepOn(r.st(1, step), true);
+    r.sound(1).mute = muted;
+    r.rests();
+}
 inline void twoRates(Rig& r) {
     makeDemo(*r.pj);
     r.pj->grounds[r.tp.pat].bars = 1;
@@ -555,6 +566,11 @@ inline const ScreenStateList& screenStates() {
         {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         // the knob key held: the knobs behind, on the scene that was there
         {"home_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.sound(1).colour[engines::colour::FILTER] = -300; r.ui->keyDown(Key::Spare); r.rests(); }},
+        {"fm_big_steps", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); r.ui->keyDown(Key::Spare); r.rests(); }},   // nothing behind: the pill and the bars say big steps before a turn
+        // HOME's FILTER with its RESO, and REVERB, on the lane picked: half, full, and full on a muted lane
+        {"home_rings_half", [](Rig& r) { homeRings(r, 500, false); }},
+        {"home_rings", [](Rig& r) { homeRings(r, 1000, false); }},
+        {"home_rings_muted", [](Rig& r) { homeRings(r, 1000, true); }},
         {"movers_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Amp); r.ui->keyDown(Key::Spare); r.rests(); }},
         {"prism_behind", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 600}}); r.ui->keyDown(Key::Spare); r.rests(); }},
         {"mix_eq_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->keyDown(Key::Spare); r.ui->turn(0, 5); r.rests(); }},

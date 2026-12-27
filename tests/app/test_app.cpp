@@ -5955,7 +5955,8 @@ static void testGritTurnsOneWay() {
         r.page(f.page);
         int seen = 0;
         for (int i = 0; i < 8; ++i) {
-            const std::string name = r.label(i);
+            std::string name = r.label(i);
+            if (name.rfind("GRIT ", 0) == 0) name.erase(0, 5);   // (on the page behind COLOUR)
             if (name != "BITS" && name != "RATE") continue;
             ++seen;
             const std::string who = std::string(f.who) + " " + name, rest = r.val(i);
@@ -7041,7 +7042,7 @@ static void testLaneKnobs() {
     ok(r.labels(0) == "PATTERN,KIND,PHRASE,FILL" && r.labels(4) == "RATE,LENGTH,LILT,LEAN", "a phrase: " + r.labels(0) + " / " + r.labels(4));
     r.turn(3, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
     r.ui->keyDown(Key::Shift); ok(r.label(3) == "FILL", "nine dots changes no knob"); r.ui->keyUp(Key::Shift);
-    r.ui->keyDown(Key::Spare); ok(r.label(3) == "ROTATE", "and is ROTATE while the knob key is held");
+    r.sv.now += 1000; r.ui->tick(); r.ui->keyDown(Key::Spare); ok(r.label(3) == "ROTATE", "and is ROTATE while the knob key is held");
     const int turned = h.rotate; r.turn(3, 1); ok(h.rotate == turned + 1, "a click is a step, not a big one"); r.ui->keyUp(Key::Spare);
     const int fill = h.energy; r.turn(3, 1); ok(h.energy == fill, "what is left of that turn is not FILL's"); r.sv.now += 400;
     r.key(Key::Osc2);
