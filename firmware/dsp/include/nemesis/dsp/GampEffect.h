@@ -1,14 +1,12 @@
 #pragma once
 
 #include <nemesis/dsp/Real.h>
-#include <nemesis/dsp/EnvelopeFollower.h>
 #include <nemesis/dsp/OnePole.h>
 #include <nemesis/dsp/Svf.h>
 #include <nemesis/dsp/TapSvf.h>
 #include <nemesis/dsp/Waveshaper.h>
 
 #include <array>
-#include <complex>
 #include <cstdint>
 
 namespace nemesis::dsp
@@ -201,8 +199,7 @@ namespace nemesis::dsp
     // release. That is a claim a memoryless clipper cannot satisfy at all, which is exactly why
     // the test measures the DROOP WITHIN a constant burst rather than a static curve.
     //
-    // `dsp::EnvelopeFollower` (T-PRIM-02) is the detector, unchanged — and this is the FEEDBACK
-    // tap of its §12-capability-2 contract, the half `FltrEffect` did not use: the detector is
+    // The detector is a peak follower with an attack and a release, on the FEEDBACK tap: it is
     // handed the previous sample's own OUTPUT, because a rail droops with the current the amp is
     // actually delivering. ONE follower and ONE rail for both channels, linked on the max of the
     // two (compression.md §0.7: "derive ONE control signal from both channels … independent
@@ -331,7 +328,6 @@ namespace nemesis::dsp
         struct Voicing
         {
             int stages; // §8's "gain stages" column. 0 = linear (Acoustic).
-            int oversample; // §0.2's factor. 1 = none (Acoustic).
             Real gainOffsetDb; // the `gain` row, offset per model — the gain STRUCTURE.
             Real stageGainDb; // inter-stage gain, applied at every stage's input.
             Real bias; // §0.3's grid-bias offset → asymmetry → even harmonics.
@@ -391,9 +387,6 @@ namespace nemesis::dsp
         // degenerate network where the cubic's leading term vanishes).
         [[nodiscard]] static Real bassPot (Real percent) noexcept;
         [[nodiscard]] static Real linearPot (Real percent) noexcept;
-        // The analytic (s-domain) network response at `hz`, relative to the same model's noon — the reference
-        // the tests measure the discretised stack against. Exactly 1 on Acoustic and at noon.
-        [[nodiscard]] static std::complex<Real> toneNetworkResponse (Model m, Real bassPercent, Real midPercent, Real treblePercent, Real hz) noexcept;
 
         // [leaf 3] `gamp.cab`'s roster, in `ParamRegistry.cpp`'s `kCabTypes` STORAGE ORDER.
         enum class Cabinet : std::uint8_t {
@@ -492,7 +485,6 @@ namespace nemesis::dsp
         // way `CathodeMachine::normalised01` does — so `app/tests/test_fx_seam.cpp` asserts
         // them against the real curve's ends instead and the copy cannot drift silently.
         static constexpr Real kGainDbMax = 36.0;
-        static constexpr Real kLevelDbMax = 12.0;
         // [leaf 2] `gamp.bass`/`mid`/`treble`/`presence` are all `kPercent` 0–100, and noon —
         // the transparent position — is the middle of that, not a separate constant to drift.
         static constexpr Real kTonePercentMax = 100.0;
@@ -632,8 +624,8 @@ namespace nemesis::dsp
         float cabNotchGain_ = 1.0f, cabNotchK_ = 1.0f;
         float micBellGain_ = 1.0f, micBellK_ = 1.0f;
         float micShelfGain_ = 1.0f;
-        // [leaf 4] §0.5. The follower holds the coefficients; what it follows is the PREVIOUS output, the feedback tap.
-        EnvelopeFollower sag_;
+        // [leaf 4] §0.5. The droop's two coefficients; what it follows is the PREVIOUS output, the feedback tap.
+        Real sagAttack_ = 0.0, sagRelease_ = 0.0;
         Real sagEnv_ = 0.0;
         float lastOut_ = 0.0f;
         float rail_ = 1.0f;

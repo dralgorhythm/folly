@@ -24,7 +24,6 @@
 #include "engines/ColourParams.h"
 #include "engines/Prism.h"
 #include "fx/FxReverb.h"
-#include <nemesis/dsp/CompEffect.h>
 
 using namespace app;
 

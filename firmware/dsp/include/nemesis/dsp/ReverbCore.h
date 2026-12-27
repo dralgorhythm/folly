@@ -335,11 +335,6 @@ namespace nemesis::dsp
         // `DelayCore`'s are: each guard's claim is only measurable against a render with
         // that one guard removed. Both default ON.
         void setDcBlockEnabled (bool on) noexcept { dcBlockOn_ = on; }
-        void setTonalCorrectionEnabled (bool on) noexcept
-        {
-            tonalCorrectionOn_ = on;
-            dirty_ = true;
-        }
 
         // --- audio ----------------------------------------------------------------
 
@@ -473,86 +468,6 @@ namespace nemesis::dsp
             return { static_cast<float> (l), static_cast<float> (r) };
         }
 
-        void processBlock (const float* in, float* outL, float* outR, int numSamples) noexcept
-        {
-            if (in == nullptr || outL == nullptr || outR == nullptr || numSamples <= 0)
-                return;
-
-            for (int n = 0; n < numSamples; ++n)
-            {
-                const Stereo s = processSample (in[n]);
-                outL[n] = s.l;
-                outR[n] = s.r;
-            }
-        }
-
-        // --- read-backs (tests, a surface's display) ------------------------------
-
-        [[nodiscard]] int numLines() const noexcept { return numLines_; }
-        [[nodiscard]] Mixing mixing() const noexcept { return mixing_; }
-
-        // The RESOLVED (prime-snapped) length of a line, and the per-line attenuator the
-        // §0.2 law produced for it.
-        [[nodiscard]] Real lineDelaySamples (int i) const noexcept
-        {
-            return (i >= 0 && i < numLines_) ? lineDelay_[static_cast<std::size_t> (i)] : 0.0;
-        }
-        [[nodiscard]] Real lineDecayGain (int i) const noexcept
-        {
-            return (i >= 0 && i < numLines_) ? decayGain_[static_cast<std::size_t> (i)] : 0.0;
-        }
-        [[nodiscard]] int diffuserDelaySamples (int i) const noexcept
-        {
-            return (i >= 0 && i < kMaxDiffusers) ? diffusers_[static_cast<std::size_t> (i)].delaySamples() : 0;
-        }
-
-        // Total energy STORED in the delay lines — i.e. summed over exactly the D_i most
-        // recent samples of each line, which is what the network is holding. This is the
-        // instrument the §0.4 "unitary A is lossless" claim is measured with: each sample
-        // the network drops one value per line and writes A·(g·h(s)), so with g == 1 and
-        // h == identity the two have equal norm and this number is CONSTANT. Meaningful
-        // only with modulation off (a modulated read has no integer window).
-        [[nodiscard]] Real networkEnergy() const noexcept
-        {
-            Real e = 0.0;
-            for (int i = 0; i < numLines_; ++i)
-            {
-                const std::size_t base = static_cast<std::size_t> (i) * static_cast<std::size_t> (lineStride_);
-                // The stored length is a prime SAMPLE COUNT, i.e. an exact integral
-                // double — no rounding needed, and none wanted.
-                const int d = static_cast<int> (lineDelay_[static_cast<std::size_t> (i)]);
-                for (int k = 1; k <= d; ++k)
-                {
-                    const Real s = lineBuf_[base + static_cast<std::size_t> ((writePos_ - k) & lineMask_)];
-                    e += s * s;
-                }
-            }
-            return e;
-        }
-
-        // Largest magnitude anywhere in the stored network state — the instrument the §7
-        // denormal claim is measured with. A tail left to decay in silence walks this
-        // toward zero; the guard is what stops it arriving.
-        [[nodiscard]] Real lineStateMagnitude() const noexcept
-        {
-            Real m = 0.0;
-            for (int i = 0; i < numLines_; ++i)
-            {
-                const std::size_t base = static_cast<std::size_t> (i) * static_cast<std::size_t> (lineStride_);
-                // The stored length is a prime SAMPLE COUNT, i.e. an exact integral
-                // double — no rounding needed, and none wanted.
-                const int d = static_cast<int> (lineDelay_[static_cast<std::size_t> (i)]);
-                for (int k = 1; k <= d; ++k)
-                {
-                    const Real s = lineBuf_[base + static_cast<std::size_t> ((writePos_ - k) & lineMask_)];
-                    const Real a = s < 0.0 ? -s : s;
-                    if (a > m)
-                        m = a;
-                }
-            }
-            return m;
-        }
-
     private:
         // §0.1 fractional read, linear. Called BEFORE `writePos_` advances, so the oldest
         // in-range slot is `writePos_` itself and a delay of >= 2 keeps the upper
@@ -643,7 +558,6 @@ namespace nemesis::dsp
         Real modRateHz_ = 0.0;
         Real modDepth_ = 0.0;
         bool dcBlockOn_ = true;
-        bool tonalCorrectionOn_ = true;
         bool dirty_ = true;
 
         // Resolved coefficients.

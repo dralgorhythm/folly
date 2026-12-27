@@ -36,8 +36,6 @@ namespace nemesis::dsp
         // clamped below Nyquist; q is clamped to a small positive minimum so the
         // damping term k = 1/q stays finite. Allocation-free.
         void setCutoff (float cutoffHz, float q) noexcept;
-        // FIREFORK E4: what setCutoff would compute, taken from a twin that just ran it with the same inputs.
-        void copyCoefficientsFrom (const TptSvf& o) noexcept { g_ = o.g_; k_ = o.k_; a1_ = o.a1_; a2_ = o.a2_; a3_ = o.a3_; }
 
         // Damping term k = 1/q used by the current coefficients — exposed so callers
         // can verify the TPT reconstruction identity  hp + k*bp + lp == input.
