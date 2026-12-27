@@ -656,16 +656,33 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             }
             case Op::Columns: {
                 const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
-                const int wide = c.a1, first = imax(0, cx0 - c.x) / wide;
+                const int wide = c.a1, first = imax(0, cx0 - c.x) / wide, stays = c.a2;
+                const auto bar = [&](int at, int across, int y, int last, uint16_t col) {   // rows [y, last)
+                    uint16_t* q = strip + (y - y0) * kWidth + at;
+                    if (stays) { for (; y < last; ++y, q += kWidth) for (int i = 0; i < across; ++i) blend(q[i], col, 255 - stays); }
+                    else if (across == kPageArt) { for (; y < last; ++y, q += kWidth) q[0] = q[1] = q[2] = col; }
+                    else for (; y < last; ++y, q += kWidth) for (int i = 0; i < across; ++i) q[i] = col;
+                };
                 p += 3 * first;
                 for (int x = c.x + first * wide, end = imin(cx1, c.x + c.w); x < end; x += wide, p += 3) {
-                    int y = imax(ya, p[0]);
-                    const int last = imin(yb, p[1]);
-                    if (y >= last) continue;
-                    const uint16_t col = p[2] ? c.c2 : c.c;
+                    const int lo = p[0], hi = p[1];
+                    const uint16_t col = p[2] & 1 ? c.c2 : c.c;
                     const int xa = imax(cx0, x), xb = imin(end, x + wide);
-                    for (uint16_t* row = strip + (y - y0) * kWidth; y < last; ++y, row += kWidth)
-                        for (int at = xa; at < xb; ++at) if (c.a2) blend(row[at], col, 255 - c.a2); else row[at] = col;
+                    if (!(p[2] & kLeads) || x + wide >= c.x + c.w) {
+                        if (const int y = imax(ya, lo), last = imin(yb, hi); y < last) bar(xa, xb - xa, y, last, col);
+                        continue;
+                    }
+                    const int lo1 = p[3], hi1 = p[4];
+                    if (imin(lo, lo1) >= yb || imax(hi, hi1) <= ya || (lo >= hi && lo1 >= hi1)) continue;
+                    const int from = imax(ya, imax(lo, lo1)), to = imin(yb, imin(hi, hi1));   // the rows every pixel of it has; over and under them a slope
+                    const bool whole = from < to;
+                    if (whole) bar(xa, xb - xa, from, to, col);
+                    if (whole && from == ya && to == yb) continue;
+                    for (int at = xa; at < xb; ++at) {
+                        const int y = imax(ya, lo + (lo1 - lo) * (at - x) / wide), last = imin(yb, hi + (hi1 - hi) * (at - x) / wide);
+                        if (y < (whole ? from : last)) bar(at, 1, y, whole ? from : last, col);
+                        if (whole && to < last) bar(at, 1, to, last, col);
+                    }
                 }
                 break;
             }
@@ -765,7 +782,9 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
     const bool curve = c.op == Op::Curve, fine = curve && c.flag;
     const int half = curve && !fine ? (c.a1 - 1) / 2 : 0, reach = fine ? c.a1 / 2 + 1 : curve ? half + 1 : 0, pen = c.a1 * (kFine / 2), each = curve ? 1 : 3, wide = curve ? 1 : c.a1;   // a stroke looks at its neighbours' ends too
-    const int i0 = imax(0, x0 - c.x - reach) / wide, i1 = (imin(c.w, x1 - c.x + reach) + wide - 1) / wide;
+    const int i0 = imax(0, x0 - c.x - reach) / wide;
+    int i1 = (imin(c.w, x1 - c.x + reach) + wide - 1) / wide;
+    if (!curve && i1 > i0 && i1 * wide < c.w && p[3 * i1 - 1] & kLeads) ++i1;   // count-ok: a column's low, high and pick
     Piece o{2166136261u, 0, kHeight, 0, 0, kHeight};
     auto mixIn = [&o](uint32_t word) { o.hash = (o.hash ^ word) * 16777619u; };
     mixIn((uint32_t)c.op | (uint32_t)c.radius << 8 | (uint32_t)(uint16_t)c.a1 << 16);
@@ -778,7 +797,7 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     for (int i = i0; i < i1; ++i) {
         const int16_t* at = p + i * each;
         for (int k = 0; k < each; ++k) mixIn((uint16_t)at[k]);
-        if (!curve && at[0] >= at[1]) { o.within = (o.within ^ (uint32_t)(i - i0)) * 16777619u; continue; }   // a gap between bars: it is one at every height
+        if (!curve && at[0] >= at[1] && !((at[2] & kLeads && i + 1 < i1 && at[3] < at[4]) || (i > i0 && at[-1] & kLeads && at[-3] < at[-2]))) { o.within = (o.within ^ (uint32_t)(i - i0)) * 16777619u; continue; }   // a gap between bars: it is one at every height
         const int y = fine ? (at[0] - pen) >> 4 : at[0], foot = fine ? (at[0] + pen - 1) >> 4 : y;   // the first and the last row it touches
         o.top = imin(o.top, y);
         o.bot = imax(o.bot, curve ? foot + 1 : at[1]);
