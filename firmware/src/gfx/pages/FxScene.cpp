@@ -188,12 +188,19 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
             cv.figure(x - (kGlow.w * gs >> 8) * kPx / 2, y - (kGlow.h * gs >> 8) * kPx / 2, kGlow.w, kGlow.h, cast, kGlow.x, kGlow.y, c, c, 0, nearest(0.36f * strong), 0, 0, gs);
         }
     };
+    // A picture sends about half of what the hits light: the shores take turns, in two sets that cost about the same, and each keeps the light it had at `litMs`
+    // until its next. (One that is long past belongs to another page.)
+    constexpr uint32_t kLongPast = 150;
+    static uint32_t litMs[2], pictures;   // count-ok: the two sets
+    ++pictures;
+    for (uint32_t set = 0; set < 2; ++set) if (set == pictures % 2u || f.moves.runMs - litMs[set] > kLongPast) litMs[set] = f.moves.runMs;   // count-ok: the two sets
     for (int k = kLayers - 1; k >= 0; --k) {   // the far ones first
         const float at = 30.0f * exp2f((float)k + 5.0f * size - 2.7f) + late;
+        const uint32_t seenMs = litMs[k == 1 || k == 3];   // the two that light the most, on the left, are a set
         const float left = frozen ? 1.0f : 1.0f - at / dec, n = near(at);
         if (left <= 0.0f) continue;
         const float dulled = dull * (0.7f + 0.9f * (1.0f - n)), cold = dulled < 1.0f ? dulled : 1.0f, strong = left * (0.25f + 0.75f * back);
-        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, (fall < 600.0f ? 160.0f + 0.4f * fall : 400.0f) * loud, fall, at + (float)((f.moves.past[0] % 1000000u + 33u * (uint32_t)k) % 66u), frozen);   // stopped, they only glimmer; the shores take turns, a picture each, and go by tenths (below), so that few are sent again at once
+        const float swell = age < 0.0f ? 0.25f : scenes::ringing(f.moves, (fall < 600.0f ? 160.0f + 0.4f * fall : 400.0f) * loud, fall, at + (float)(f.moves.runMs - seenMs), frozen);   // stopped, they only glimmer; they go by tenths (below), so that few are sent again at once
         const float lit = fminf(floorf(10.0f * loud * swell * (0.2f + 0.8f * strong) * (1.0f - 0.4f * cold) + 0.5f) / 10.0f, 1.0f);
         const Figure& g = model == CLOUD || kHomeOf[k] < 0 ? kShores[model] : kHomes[kHomeOf[k]];   // the model's landmark on one shore near and one far, homes on the others, each its own
         const int s = 6 * nearest((float)kShores[0].w / (float)g.w * 430.0f / 6.0f * n * (1.4f - 0.7f * size) * (model == ROOM && k < 4 ? 0.7f + 0.6f * own : 1.0f)), wide = (g.w * s >> 8) * kPx, high = (g.h * s >> 8) * kPx;
@@ -203,7 +210,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const int side = k & 1;   // from the right, then from the left, and so on into the dark
         const int edge = side ? kMiddle - out : kMiddle + out;
         const int x = side ? edge - wide : edge, top = y - high - lift - hang, flip = side ? 0 : Canvas::kMirror;
-        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, (335.0f * n + 42.0f) * (0.25f + 0.75f * wash), 115.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
+        if (lit > 0.3f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, (335.0f * n + 42.0f) * (0.25f + 0.75f * wash), 115.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
         if (own > 0.02f && model <= PLATE) cv.figure(x + (side ? -1 : 1) * nearest(66.0f * own * n), top - nearest(24.0f * own * n), g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen * 3 / 7, 0, 0, s);   // one more behind
         cv.figure(x, top, g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen, 0, 0, s);
         if (wash < 1.0f && k < kSlapped) for (int i = 0; i < 4; ++i) {   // count-ok: houses
@@ -218,7 +225,7 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         }
         // the fog between this shore and the next: always some; LOW CUT raises it
         const Figure& b = kBanks[k & 1];
-        const float drifts = (float)((f.moves.runMs + 33u * (uint32_t)k) / 100u * 100u % 6000000u) * 0.001f;   // (ten times a second is enough for fog, and not all of it at once)
+        const float drifts = (float)((seenMs + 33u * (uint32_t)k) / 100u * 100u % 6000000u) * 0.001f;   // (ten times a second is enough for fog, not all of it at once, and with its shore's light)
         const float cut = v[6] / 127.0f, mist = floorf(6.0f * lit + 0.5f) / 6.0f;   // (a bank is wide: it takes the light in sixths)
         const int from = nearest((9.0f + 36.0f * mod) * sinf(drifts * (0.08f + 0.2f * mod) + 1.9f * (float)k)), rise = nearest(66.0f * n * cut + 7.0f * turn.spring());
         for (int e = k < 1; e >= 0 && (k < 2 || k == 3 || k == 5); --e) {   // count-ok: the thin of it (near by), then the thick, sliding past each other

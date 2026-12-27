@@ -202,8 +202,9 @@ int hemOf(const Wave& w, int col) { return kSkyMid - iround((float)w.y[col] * (f
 uint32_t scatter(int i) { return (uint32_t)(i * 7919 ^ i << 5) * 2654435761u >> 24; }   // 0..255, a column's own
 
 // A curtain of rays standing on a hem, one an art pixel wide: `hem` and `tall` a row and a height for each of kCols, in bands[n] from the foot up.
+// With `foot` they still hang where the hem has them, and only the lowest band goes down to those rows, or ends at them.
 struct Band { float to; uint32_t c, dark; };
-void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n) {
+void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands, int n, const int16_t* foot = nullptr) {
     int16_t *const lo = gColumns.b, *const hi = gColumns.b + kCols;
     uint8_t* const pick = gColumns.pick;
     for (int i = 0; i < kCols; ++i) pick[i] = scatter(i / 2) & 1;
@@ -212,6 +213,10 @@ void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands
         for (int i = 0; i < kCols; ++i) {
             lo[i] = (int16_t)art::snap(hem[i] - iround((float)tall[i] * bands[b].to));
             hi[i] = (int16_t)art::snap(hem[i] - iround((float)tall[i] * from));
+            if (!foot) continue;
+            const int16_t end = (int16_t)art::snap(foot[i]);
+            if (b == 0 || hi[i] > end) hi[i] = end;
+            if (lo[i] > end) lo[i] = end;
         }
         cv.columns(0, lo, hi, pick, kCols, bands[b].c, bands[b].dark, kPx);
     }
@@ -229,18 +234,20 @@ void burn(int16_t* tall, const scenes::Turn& turn, int at, float loud) {
         tall[i] = (int16_t)iround((float)tall[i] * (k > 0.1f ? k : 0.1f));
     }
 }
-void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn, int at = -1000, float loud = 0.0f, int mid = kSkyMid, float amp = (float)kSkyAmp) {
-    int16_t *const hem = gColumns.a, *const tall = gColumns.a + kCols;
+// `swell`: how far the curve on its hem is up just now. The hem goes with it and the lights over it hang still, so a note's swell is a move of one edge.
+void curtain(Canvas& cv, const Wave& w, const Band* bands, int n, int least, int most, const scenes::Turn& turn, int at = -1000, float loud = 0.0f, int mid = kSkyMid, float amp = (float)kSkyAmp, float swell = 1.0f) {
+    int16_t *const hem = gColumns.a, *const tall = hem + kCols, *const foot = tall + kCols;
     for (int i = 0; i < kCols; ++i) {
         const int a = i > 1 ? i - 2 : 0, b = i < kCols - 2 ? i + 2 : kCols - 1, steep = w.y[b] > w.y[a] ? w.y[b] - w.y[a] : w.y[a] - w.y[b];
         hem[i] = (int16_t)(mid - iround((float)w.y[i] * amp / 127.0f));
+        foot[i] = (int16_t)(mid - iround((float)w.y[i] * amp * swell / 127.0f));
         tall[i] = (int16_t)(least + (steep * 3 < most ? steep * 3 : most));
     }
     constexpr int kEases = 5;   // px a column: a tall ray's neighbours come down from it by this
     for (int i = 1; i < kCols; ++i) if (tall[i] < tall[i - 1] - kEases) tall[i] = (int16_t)(tall[i - 1] - kEases);
     for (int i = kCols - 2; i >= 0; --i) if (tall[i] < tall[i + 1] - kEases) tall[i] = (int16_t)(tall[i + 1] - kEases);
     burn(tall, turn, at, loud);
-    rays(cv, hem, tall, bands, n);
+    rays(cv, hem, tall, bands, n, foot);
 }
 void lightsOf(uint32_t c, Band* b) {
     b[0] = {0.3f, mix(c, kHot, 225), mix(c, kNight, 215)};
@@ -360,7 +367,6 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     }
     melt(2);
     const float tall = 1.0f + (float)v[px::OSC_LEVEL] / 600.0f;   // -60 dB: off
-    const float swell = tall * swellOf(in);
     const scenes::Turn turn{in.turnMs, in.turnWay};
     int x = 24;
     if (sub > 0.0f) {
@@ -370,9 +376,9 @@ void osc2Face(Canvas& cv, const PrismFaceIn& in) {
     }
     if (o2 > 0.0f) {
         const Band lights[] = {{0.3f, mix(kTwo, kNight, 215), mix(kTwo, kNight, 170)}, {0.62f, mix(kTwo, kNight, 120), mix(kTwo, kNight, 85)}, {1.0f, mix(kHighViolet, kNight, 120), mix(kHighViolet, kNight, 75)}};
-        curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, swell * (float)kAmp);
+        curtain(cv, gWaves.b, lights, 3, 30 + iround(40.0f * o2), 78, turn, -1000, 0.0f, kMid, tall * (float)kAmp, swellOf(in));
     }
-    trace(cv, gWaves.a, swell, kOne, 3);
+    trace(cv, gWaves.a, tall, kOne, 3);   // it stands still: the page is the other one's
     if (o2 > 0.0f) struck(cv, gWaves.b, PrismFaceIn{v, in.cutoff, in.banks, in.playing, in.sounding, in.ageMs, kTwo, in.turnMs, in.turnWay, in.moves, in.chase, in.chaseWay, in.cast}, tall);
     else trace(cv, gWaves.b, tall, mix(kTwo, 0x0c0d1c, 90), 3);
     legend(cv, x, o2 > 0.0f ? "OSC 2" : "OSC 2 (LEVEL 0)", kTwo);
@@ -732,7 +738,7 @@ void gritFace(Canvas& cv, const PrismFaceIn& in) {
     melt(4);
     Band lights[3];   // count-ok: the page's colour, green, violet
     nightLightsOf(in.acc, lights);
-    curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, swellOf(in) * (float)kAmp);
+    curtain(cv, gWaves.a, lights, 3, 30, 78, scenes::Turn{in.turnMs, in.turnWay}, -1000, 0.0f, kMid, (float)kAmp, swellOf(in));
     trace(cv, gWaves.b, 1.0f, kOne, 3);
     struck(cv, gWaves.a, in);
     int x = 24;

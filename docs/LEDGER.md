@@ -92,10 +92,10 @@ one takes a reason in the pull request.
 | MIX delay | 211 | DELAY's lake, as on FX, the keeper's lantern on its way up, with FEEDBACK near its end: six boats in view where three were |
 | MIX reverb | 161 | REVERB's fjord, as on FX |
 | FX delay | 92 | a lane's DELAY: the lake as on MIX, half as busy: one lane's echoes, whole boats (gfx/pages/SlotPage.cpp) |
-| FX room | 195 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
+| FX room | 183 | ROOM's shores, all out of the mist and lit by every hit; a glide from one preset to another costs up to 270 for five pictures |
 | FX chorus | 88 | CHORUS's sea, two shoals after the turtle |
 | FX crush | 96 | CRUSH's television: the game on its screen goes by, 39 at the mean (gfx/scenes/Television.cpp) |
-| FX phaser | 171 | PHASER's lavender: the clouds on their sweep and their shade over the field. The row was 40 while the test never told the sweep; told, that drawing took 204 (gfx/scenes/Lavender.cpp) |
+| FX phaser | 155 | PHASER's lavender: the clouds on their sweep and their shade over the field. The row was 40 while the test never told the sweep; told, that drawing took 204 (gfx/scenes/Lavender.cpp) |
 | FX stutter | 160 | STUTTER's gramophone: the record turns, and its petals with it (gfx/scenes/Orchard.cpp) |
 | FX resonator | 185 | RESONATOR's bottles, their light on the table and the curtain (gfx/scenes/WindowSill.cpp) |
 | FX bad line | 263 | BAD LINE's wharf: driving snow over the whole picture, 169 at the mean. Card K14 drew it in 28 ms at most (gfx/scenes/Wharf.cpp) |
@@ -108,12 +108,12 @@ one takes a reason in the pull request.
 | FX amp | 124 | AMP's forge: the fire goes with the lane, the smith strikes on a hit (gfx/scenes) |
 | FX empty | 146 | an empty place: the lane's own sound as one hill (gfx/pages/FxPicture.cpp) |
 | PRISM osc | 79 | the northern lights (gfx/PrismFace): the fox runs under them while the lane sounds, and the rays over it leap as loud as the note |
-| PRISM osc 2 | 191 | the wave and the lights standing on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
+| PRISM osc 2 | 75 | the wave and the foot of the lights on it swell with each note, and one wave melts into the next (gfx/PrismFace) |
 | PRISM voice | 30 | the strings on the keyboard swing while the note is loud, their lights with them |
 | PRISM filter | 177 | the northern lights stand on the curve and move with it while the envelope falls; ENV's flag blows out on the hit |
 | PRISM amp | 8 | a bead on the envelope |
 | PRISM filter 2 | 198 | two curves move while the envelope falls and the lights with them (L19 aim ~60: over; under 33 ms a picture by estimate) |
-| PRISM grit | 189 | as PRISM osc 2 |
+| PRISM grit | 77 | as PRISM osc 2 |
 | DRUM excite | 112 | the rain garden (gfx/scenes): a drop falls from a leaf into each pond and a bright ring runs out, one for every hit still on its way; the frogs leap, call and blink |
 | DRUM body | 112 | as DRUM excite |
 | DRUM more | 80 | the two layers' waves swell with each hit (gfx/HitFace.cpp) |
