@@ -1,7 +1,5 @@
-// Every World's picture under the address and undefined-behaviour checks. A World in a song's slot, saved, loaded and seen on WORLD: every row
-// of the registry, world zero too, which a song from before #640 may name (#1845). And each World played for minutes and drawn at every tick, by its
-// presets and by knobs at random: what a picture works out from a state only now and then is met here (#1847).
-//   ctest --test-dir tests/build -R world_pages
+// Every World's picture under the sanitizers: in a song's slot (world zero too, which an old song may name), then played for minutes and
+// drawn at every tick, for what a state holds only now and then.
 #include <stdio.h>
 #include <string.h>
 
@@ -19,7 +17,7 @@ using namespace worlds;
 
 namespace {
 int fails = 0;
-std::string at_;   // what is on, for the checks' own report
+std::string at_;   // for the checks' own report
 void ok(bool good, const char* what) { if (!good) { ++fails; printf("FAIL %s: %s\n", at_.c_str(), what); } }
 
 constexpr int kLane = 2;
@@ -50,7 +48,7 @@ void pages(const WorldDesc& d) {
 
 void minutes(const WorldDesc& d, std::mt19937& rng) {
     constexpr int kRuns = 8, kBars = 32;   // about a minute each
-    static uint8_t arena[192 * 1024];       // (tests/app/ScreenStates.h renderScreen)
+    static uint8_t arena[192 * 1024];       // tests/app/ScreenStates.h renderScreen
     static Slot s;
     static SlotView v;
     gfx::Canvas c(arena, sizeof arena);
@@ -62,6 +60,7 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
         else for (uint8_t& k : knobs) k = (uint8_t)(rng() % 128);
         at_ = std::string(d.name) + ", run " + std::to_string(run);
         s = Slot{};
+        int over = 0;
         start(s, &d, (uint32_t)run + 1, knobs);
         s.mischief = (uint8_t)(run % 3 * 60);
         for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
@@ -78,8 +77,9 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
             in.hand = &v.hand;
             c.begin(0);
             d.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+            over += c.overflowed();
         }
-        ok(!c.overflowed(), "the display list holds it");
+        ok(!over, "the display list holds every picture");
     }
 }
 }   // namespace

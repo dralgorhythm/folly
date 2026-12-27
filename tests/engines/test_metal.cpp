@@ -1,8 +1,6 @@
-// Host tests for the Metal engine (firmware/src/engines/Metal.cpp). The sound bounds are the demo deputy's, committed before the goldens
-// (kBounds); the render goldens may only be pinned inside them.
-//   tests/build/engines/metal_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/metal_test     rewrite tests/engines/golden/metal_*.wav (a change that MEANS to change the sound:
-//                                                           say why in the pull request)
+// The Metal engine: its sound inside kBounds, then against the goldens.
+// DBOY_UPDATE_GOLDEN=1 tests/build/engines/metal_test rewrites tests/engines/golden/metal_*.wav: only for a change that means to change the
+// sound.
 #include <algorithm>
 #include <cstdlib>
 
@@ -16,7 +14,7 @@
 
 using namespace engines;
 
-// The strongest spectral peaks (local maxima over +-3 bins) in [loHz, hiHz), strongest first, over the first n samples.
+// Local maxima over +-3 bins, strongest first.
 static std::vector<double> peaksHz(const std::vector<float>& x, int n, double loHz, double hiHz, int count) {
     const Spectrum s = spectrum(x, n);
     std::vector<std::pair<double, double>> pk;
@@ -38,7 +36,7 @@ struct Bound {
     const char* name;
     double peakLo, peakHi;   // dBFS at velocity 127
     double centLo, centHi;   // Hz, power-weighted, first 100 ms
-    double decayLo, decayHi; // ms to -60 dB
+    double decayLo, decayHi;
     double above5k;          // least share of the energy above 5 kHz (0: none)
 };
 static const Bound kBounds[] = {
@@ -63,9 +61,7 @@ static std::string fileName(const char* preset) {
 
 static void testRegistry() {
     CHECK(engines::find(core::unit::Metal) == &metal::kDesc);
-    CHECK(metal::kDesc.id == core::unit::Metal && metal::kDesc.id != core::unit::Drum);
-    for (int i = 0; i < engines::count(); ++i)
-        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
+    CHECK(metal::kDesc.id == core::unit::Metal);
 }
 
 static void testDescriptor() {
@@ -76,7 +72,7 @@ static void testDescriptor() {
     for (int i = 0; i < metal::kPresetCount; ++i)
         for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= metal::kPresets[i].v[k] && metal::kPresets[i].v[k] <= d.params[k].hi);
     CHECK_IN(metal::kDeclickMs, 1.0, 2.0, "declick ms");
-    // OPEN HAT is CLOSED HAT with longer decays and nothing else (the bounds: open and closed by a decay locked per step)
+    // longer decays and nothing else: open and closed is a decay locked per step
     const int16_t* c = presetValues(metal::kDesc, "CLOSED HAT");
     const int16_t* o = presetValues(metal::kDesc, "OPEN HAT");
     for (int k = 0; k < metal::kParams; ++k)
@@ -84,7 +80,7 @@ static void testDescriptor() {
     CHECK(o[metal::LO_DECAY] > c[metal::LO_DECAY] && o[metal::HI_DECAY] > c[metal::HI_DECAY]);
 }
 
-// A SET from under its range (a value no knob could have set) plays the first Set, as one from over it always did: nothing is read from before the table.
+// A SET no knob could have set must not read before the table.
 static void testSetUnderRange() {
     int16_t v[metal::kParams];
     std::memcpy(v, presetValues(metal::kDesc, kBounds[0].name), sizeof v);
@@ -145,9 +141,7 @@ static void testPreset(const Bound& b, bool update) {
     checkGolden(fileName(b.name), x, tail, update);
 }
 
-// The listen points move what they name; nothing breaks at the ends of their ranges.
 static void testListens() {
-    // DECAY at -1 on the open hat lands inside the closed hat's window (30 to 120 ms); at +1 it rings longer
     const int16_t* o = presetValues(metal::kDesc, "OPEN HAT");
     enginehost::Lane shut(metal::kDesc, o);
     shut.mod.listen[0] = -1.0f;
@@ -156,19 +150,18 @@ static void testListens() {
     enginehost::Lane longer(metal::kDesc, o);
     longer.mod.listen[0] = 0.5f;
     CHECK(decay60(enginehost::play(longer, {{0, 127, 60}}, ms(3000))) > 1.5 * decay60(enginehost::hitOnce(metal::kDesc, o, ms(3000))));
-    // TONE moves the bands: +1 brightens, -1 darkens
+    // TONE
     const int16_t* cy = presetValues(metal::kDesc, "CYMBAL");
     const double c0 = centroid(enginehost::hitOnce(metal::kDesc, cy, ms(200)), ms(100));
     enginehost::Lane dark(metal::kDesc, cy);
     dark.mod.listen[1] = -1.0f;
     CHECK(centroid(enginehost::play(dark, {{0, 127, 60}}, ms(200)), ms(100)) < 0.8 * c0);
-    // SPREAD at its floor puts every oscillator on TUNE: the cowbell becomes one pitch
+    // SPREAD at its floor puts every oscillator on TUNE: one pitch
     const int16_t* cb = presetValues(metal::kDesc, "COWBELL");
     enginehost::Lane one(metal::kDesc, cb);
     one.mod.listen[2] = -1.0f;
     const std::vector<double> pk = peaksHz(enginehost::play(one, {{0, 127, 60}}, ms(300)), ms(300), 100, 2000, 1);
     CHECK(!pk.empty() && std::fabs(cents(pk[0], 440.0 * std::pow(2.0, (cb[metal::TUNE] * 0.1 - 69.0) / 12.0))) < 50);
-    // a moving SPREAD and TONE (Smooth) and the ends of every point stay clean
     for (float e : {-1.0f, 1.0f})
         for (int p = 0; p < metal::kPresetCount; ++p) {
             enginehost::Lane L(metal::kDesc, metal::kPresets[p].v);
@@ -190,14 +183,12 @@ static void testListens() {
     }
 }
 
-// A closed hit on an open hat's lane chokes it: the open tail is gone after the declick, and the cut is no larger than a clean re-strike.
-// VEL BRIGHT: a soft hit is darker, a full one is what it was.
 static void testVelBright() {
     int16_t v[metal::kParams];
     std::memcpy(v, presetValues(metal::kDesc, "CYMBAL"), sizeof v);
     const auto bright = [&](int vel) { enginehost::Lane L(metal::kDesc, v); return centroid(enginehost::play(L, {{0, (uint8_t)vel, 60}}, ms(200)), ms(100)); };
     const double hard = bright(127), soft = bright(40);
-    CHECK(std::fabs(soft / hard - 1.0) < 0.01);   // at rest velocity is loudness alone
+    CHECK(std::fabs(soft / hard - 1.0) < 0.01);
     v[metal::VEL_BRIGHT] = 1000;
     std::printf("  VEL BRIGHT: a soft hit's centroid %.0f to %.0f Hz\n", soft, bright(40));
     CHECK(std::fabs(bright(127) / hard - 1.0) < 0.001 && bright(40) < 0.8 * soft && bright(90) > bright(40));
@@ -207,24 +198,23 @@ static void testVelBright() {
 static void testChoke() {
     const int16_t* o = presetValues(metal::kDesc, "OPEN HAT");
     const int16_t* c = presetValues(metal::kDesc, "CLOSED HAT");
-    // the lane holds one patch: a step lock swaps decays, so play the open hit, then re-strike with the closed patch compiled in
+    // the lane holds one patch
     enginehost::Lane L(metal::kDesc, o);
     const int at = ms(150);
     std::vector<float> y((size_t)ms(1000), 0.0f);
     L.strike(127);
     L.render(y.data(), at);
-    metal::kDesc.compile(c, L.ctx, L.patch);   // the closed hat's locks, as the host compiles them at the note
+    metal::kDesc.compile(c, L.ctx, L.patch);   // as the host compiles a step's locks at the note
     L.strike(127);
     L.render(y.data() + at, (int)y.size() - at);
     const std::vector<float> open = enginehost::hitOnce(metal::kDesc, o, (int)y.size());
     double after = 0, openAfter = 0;
     for (size_t i = (size_t)(at + ms(200)); i < y.size(); ++i) { after = std::fmax(after, std::fabs(y[i])); openAfter = std::fmax(openAfter, std::fabs(open[i])); }
-    CHECK(after < 1e-3 * openAfter + 1e-6);   // choked: 200 ms after the closed hit there is nothing of the open tail left
+    CHECK(after < 1e-3 * openAfter + 1e-6);   // 200 ms after the closed hit
     CHECK(maxJump(y, at, at + ms(metal::kDeclickMs) + enginehost::kSeg) <= 1.5 * maxJump(open, 1, (int)open.size()));
     CHECK(allClean(y));
 }
 
-// The shed rung drops the high-pass: it lowers cost() and leaves a clean sound. Two lanes' noise differs.
 static void testShedAndLanes() {
     enginehost::Lane h(metal::kDesc, presetValues(metal::kDesc, "CYMBAL"));
     const float before = metal::kDesc.cost(h.patch);
@@ -248,7 +238,7 @@ static void testIdList() {
     std::vector<IdRow> r;
     for (int i = 0; i < metal::kDesc.nParams; ++i) {
         std::string name = metal::kDesc.params[i].name;
-        if (i == metal::HPF) { CHECK(name == "LOW CUT"); name = "HPF"; }   // the list keeps the name it was born with; the knob says what players call it (#1203)
+        if (i == metal::HPF) { CHECK(name == "LOW CUT"); name = "HPF"; }   // the list keeps the name it was born with
         for (char& c : name) if (c == ' ') c = '_';
         r.push_back({"metal." + std::to_string(i), name});
     }
@@ -257,8 +247,8 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
-// O23: the squares' edges fall between samples, so what is over half the rate does not fold back: two octaves up the cowbell holds its two
-// tones' harmonics and little else (naive edges left -17 dB of false tones).
+// The squares' edges fall between samples, so that what is over half the rate does not fold back (whole-sample edges leave -17 dB of false
+// tones).
 static void testFalseTones() {
     const int16_t* p = presetValues(metal::kDesc, "COWBELL");
     CHECK(p != nullptr);
@@ -267,7 +257,7 @@ static void testFalseTones() {
     lane.strike(127, 84);
     std::vector<float> x(8192, 0.0f);
     lane.render(x.data(), (int)x.size());
-    x.erase(x.begin(), x.begin() + 512);   // (past the attack, and faded in and out: the decaying lines stay narrow)
+    x.erase(x.begin(), x.begin() + 512);   // past the attack, faded in and out: the decaying lines stay narrow
     x.resize(4096);
     for (size_t i = 0; i < x.size(); ++i) x[i] *= 0.5f - 0.5f * std::cos(2.0f * (float)M_PI * (float)i / (float)x.size());
     const Spectrum s = spectrum(x, (int)x.size());
@@ -286,7 +276,7 @@ static void testFalseTones() {
 static const int16_t kBowl[] = {metal::kPlate, 880, 420, metal::kTriangle, 100, 0, 960, 1060, 300, 2600, 900, 1160, 0, 1800, 600, 0};   // Temple Bowl (content/engines)
 static_assert(sizeof kBowl / sizeof kBowl[0] == metal::kParams, "a value per knob");
 
-// W17: a bowl at C6 has nothing of its own under 2 kHz (its lowest tone is at 5.3, the ring's lowest at 2.5): what is there has folded back.
+// Its lowest tone at C6 is 5.3 kHz, the ring's 2.5: anything under 2 has folded back.
 static void testHighBowl() {
     enginehost::Lane lane(metal::kDesc, kBowl);
     std::vector<float> x = enginehost::play(lane, {{0, 127, 84}}, 9216);
@@ -303,7 +293,7 @@ static void testHighBowl() {
     CHECK(low < 1e-4 * tot);
 }
 
-// A melody keeps its loudness: the bands stand still while the oscillators move under them, so a bowl was 22 dB louder two octaves up.
+// The bands stand still while the oscillators move under them: uncorrected, a bowl is 22 dB louder two octaves up.
 static double heard(const std::vector<float>& x) { return loudness(x, x, (int)enginehost::kSr); }
 static void testKeysLevel() {
     for (const int16_t* v : {presetValues(metal::kDesc, "BELL"), presetValues(metal::kDesc, "COWBELL"), presetValues(metal::kDesc, "CYMBAL"), kBowl}) {

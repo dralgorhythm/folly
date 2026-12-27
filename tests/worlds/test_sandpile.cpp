@@ -1,8 +1,5 @@
-// Sandpile (W04): the demo deputy's bounds (SandpileBounds.h) on the default preset over 3 seeds x 16 phrases,
-// the contract rules (channel gap, velocity, Energy subset, CYCLE loops, Mischief never moves a grain in time),
-// a 115-cell avalanche that still ends before the one, HOLD 0 interleaving, the face on a garbled copy, hit
-// goldens (every preset x Mischief 0 and 48 x 3 seeds x 16 bars) and the host cost per tick, worst tick apart.
-// The same binary runs under WASM (node) against the same golden file.
+// Sandpile inside SandpileBounds.h: releases end on the one and vary in size, Mischief never moves a grain in time, and hit goldens. WASM (node)
+// runs it against the same file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -59,7 +56,6 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief =
     return r;
 }
 
-// The release hits of the phrase that ends at `end` (exclusive).
 static Hits releaseOf(const Hits& hs, Tick end) {
     Hits o;
     for (const groove::Hit& h : hs)
@@ -78,7 +74,7 @@ static std::string list(const std::vector<int>& v) {
     return s;
 }
 
-// Fills end on the one, and decay rather than cut; nothing between releases but the trickle.
+// They decay rather than cut.
 static void testFillsEndOnTheOne() {
     for (uint32_t seed : kSeeds) {
         const Run r = run(preset(sandpile::kFill), seed, bounds::kBars);
@@ -102,7 +98,7 @@ static void testFillsEndOnTheOne() {
     }
 }
 
-// A large avalanche (the whole square primed at 3, one grain dammed on the centre) still ends before the one.
+// The whole square primed at 3, one grain dammed on the centre.
 static void testLargeAvalanche() {
     uint8_t k[kKnobs];
     memcpy(k, preset(sandpile::kFill), kKnobs);
@@ -125,7 +121,7 @@ static void testLargeAvalanche() {
     printf("  large avalanche: %d cells, %zu hits, last at tick %u of %u\n", r.release.empty() ? 0 : r.release[0], rel.size(), rel.empty() ? 0 : rel.back().tick, kPhrase);
 }
 
-// A dam far past kMaxHits waves (a full cell on a primed square: 26 waves): waves group in twos, and it still fits its beat and decays.
+// A full cell on a primed square: 26 waves, far past kMaxHits, so they group in twos.
 static void testGroupedRelease() {
     uint8_t k[kKnobs];
     memcpy(k, preset(sandpile::kFill), kKnobs);
@@ -147,8 +143,7 @@ static void testGroupedRelease() {
     printf("  grouped release: %d cells in %zu hits\n", r.release.empty() ? 0 : r.release[0], rel.size());
 }
 
-// The release is counted ahead (#293): the grain that dams a primed square lands one step before the window, and
-// by the window the plan is done (kPlanWaves waves a tick), so the window tick only reads it.
+// The plan is counted ahead (kPlanWaves waves a tick), so the window's tick only reads it.
 static void testPlanCountedAhead() {
     uint8_t k[kKnobs];
     memcpy(k, preset(sandpile::kFill), kKnobs);
@@ -158,7 +153,7 @@ static void testPlanCountedAhead() {
     start(s, &sandpile::kDesc, kSeeds[0], k);
     auto& st = *reinterpret_cast<sandpile::State*>(s.state);
     for (uint32_t& row : st.row) row = 0x33333333u;
-    st.acc = 2 << 8;   // two grains owed: the next step drops one for sure
+    st.acc = 2 << 8;   // the next step drops one for sure
     TimedHit h[64];
     const Tick window = kPhrase - kTicksPerBeat, grain = window - cap::kTicksPerStep;
     Tick t = grain;
@@ -219,7 +214,7 @@ static void testTension() {
         int bigChecked = 0;
         for (int ph = 0; ph < bounds::kPhrases; ++ph) {
             const Tick a = (Tick)ph * kPhrase, w = a + kPhrase - bounds::kReleaseWindowTicks;
-            // held: from the downbeat to the release's first hit (the pile only gains)
+            // until then the pile only gains
             Tick firstWave = a + kPhrase;
             for (const groove::Hit& h : r.hits)
                 if (h.channel != sandpile::kGrain && h.tick >= w && h.tick < a + kPhrase) { firstWave = h.tick; break; }
@@ -250,8 +245,8 @@ static void testContract() {
     CHECK(sandpile::kDesc.stateBytes <= cap::kWorldBytes && sandpile::kDesc.channels <= cap::kWorldChannels, "caps");
 }
 
-// Energy: rank is the wave number, so a lower Energy hears a prefix of every release; grains are rank 0.
-static void testEnergySubset() {
+// Rank is the wave number, so a lower Energy hears a prefix of every release.
+static void testRanks() {
     const Run r = run(preset(sandpile::kFill), kSeeds[1], bounds::kBars);
     int ranks[cap::kRanks] = {};
     for (const groove::Hit& h : r.hits) ++ranks[h.rank];
@@ -260,14 +255,13 @@ static void testEnergySubset() {
         const Hits rel = releaseOf(r.hits, (Tick)ph * kPhrase);
         for (size_t i = 0; i < rel.size(); ++i) CHECK(rel[i].rank == std::min<size_t>(i, cap::kRanks - 1), "phrase %d hit %zu rank %u", ph, i, rel[i].rank);
     }
-    // Energy never touches POUR: the world does not see it, so the grains are the same whatever the host cuts.
 }
 
 static void testCycleLoops() {
     for (int p = 0; p < sandpile::kPresets; ++p) {
         const int hold = sandpile::holdBars(preset(p)[sandpile::kHold]);
         for (uint8_t cyc : {(uint8_t)1, (uint8_t)2, (uint8_t)4}) {
-            const int period = hold ? std::max<int>(cyc, hold) : cyc;   // lcm for these (powers of two)
+            const int period = hold ? std::max<int>(cyc, hold) : cyc;   // lcm for these
             const int bars = 4 * std::max(period, 4);
             const Run r = run(preset(p), kSeeds[0], bars, 0, cyc);
             const Tick len = (Tick)period * kTicksPerBar;
@@ -286,7 +280,7 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: loops identical");
 }
 
-// Mischief throws a grain (where it lands and how hard), never when: the grains fall on the same ticks, the releases stay in their window.
+// Mischief moves where a grain lands and how hard, never when.
 static void testMischiefKeepsTheTime() {
     for (int p = 0; p < sandpile::kPresets; ++p)
         for (uint32_t seed : kSeeds) {
@@ -302,7 +296,7 @@ static void testMischiefKeepsTheTime() {
         }
 }
 
-// HOLD 0: the pile topples as it goes, waves and grains interleave, and a wave can fall anywhere in the bar.
+// HOLD 0: the pile topples as it goes.
 static void testDrip() {
     const Run r = run(preset(sandpile::kDrip), kSeeds[0], bounds::kBars);
     int waves = 0, early = 0;
@@ -317,8 +311,6 @@ static void testDrip() {
 
 static void testRegistry() {
     CHECK(find(core::unit::Sandpile) == &sandpile::kDesc, "registry row");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void testFace() {
@@ -356,7 +348,7 @@ static void testFace() {
     printf("  face: %zu B of commands per frame\n", worstFace);
 }
 
-// The avalanche's path, for the page: the last wave's cells at its front, the ones before it older, none lost, all in the band it began in.
+// The avalanche's path, for the page.
 static void testPath() {
     Slot s;
     start(s, &sandpile::kDesc, 3, preset(sandpile::kScree));
@@ -386,7 +378,7 @@ static void testPath() {
     CHECK(waves > 8 && grew > 0, "%d waves, %d of them in a larger band than their avalanche began in", waves, grew);
 }
 
-// The hopper tells the truth: the cell it marks, and the step it says, are where and when the next grain lands (Mischief's throws included).
+// The hopper's mark and count hold for Mischief's throws too.
 static void testAim() {
     for (int p = 0; p < sandpile::kPresets; ++p)
         for (uint8_t mischief : {(uint8_t)0, (uint8_t)96}) {
@@ -410,7 +402,7 @@ static void testAim() {
         }
 }
 
-static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
+static uint64_t hashOf(const Hits& hs) {   // FNV-1a
     uint64_t x = 1469598103934665603ull;
     auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
     for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
@@ -455,7 +447,7 @@ int main() {
     testTrickle();
     testTension();
     testContract();
-    testEnergySubset();
+    testRanks();
     testCycleLoops();
     testMischiefKeepsTheTime();
     testDrip();

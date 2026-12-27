@@ -15,7 +15,7 @@ class Duck {
     static constexpr float kHoldMs = 4.0f;             // how long the target stays at the depth
     static constexpr float kReleaseDefaultMs = 160.0f; // one-pole time constant
     static constexpr float kReachDb = 24.0f;           // FOLLOW: this far under the source's loudest nothing dips
-    static constexpr int kMaxHits = 4;                 // count-ok: starts held for one process() call
+    static constexpr int kMaxHits = 4;                 // starts held for one process() call
 
     void prepare(float sampleRate);
     void set(float releaseMs, float depth01, float follow01 = 0.0f);
@@ -48,7 +48,7 @@ class Duck {
     bool followed(float* env, int base, int n, const float* keyL, const float* keyR);
     bool struck(float* env, int base, int n);
     bool heard(float* env, const float* keyL, const float* keyR, int n);
-    static constexpr int kStep = 8;   // count-ok: samples from one dip to the next
+    static constexpr int kStep = 8;   // samples from one dip to the next
     Ramp follow_;
     float level_ = 0.0f;
     float peak_ = 0.0f, loudest_ = 0.0f, dip_ = 0.0f;       // the source's level, the loudest it has been, the dip it makes

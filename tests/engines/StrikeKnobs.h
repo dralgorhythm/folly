@@ -1,4 +1,4 @@
-// The shared exciter's knobs (engines/Exciter.h) as MODAL and STRING hold them: one set of checks, run by each engine's test on its own presets.
+// The shared exciter's knobs (engines/Exciter.h), for MODAL's and STRING's tests
 #pragma once
 #include <vector>
 
@@ -20,11 +20,11 @@ inline std::vector<float> struckAt(const engines::EngineDesc& d, const int16_t* 
     return enginehost::play(L, {{0, 127, 60}}, n);
 }
 
-// `dry`: a preset that rings shortly, so each fall stands alone.
+// `dry`: a preset that rings shortly, so each fall stands alone
 inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, const char* dry) {
     std::vector<int16_t> v0(engines::presetValues(d, dry), engines::presetValues(d, dry) + d.nParams);
     const auto with = [&](std::initializer_list<std::pair<int, int>> set) { std::vector<int16_t> v = v0; for (const auto& s : set) v[(size_t)s.first] = (int16_t)s.second; return v; };
-    // BOUNCE: every fall is where Falls says, louder than the ring before it and softer than the fall before
+    // BOUNCE: falls where Falls says, louder than the ring, softer than the fall before
     {
         const std::vector<float> y = enginehost::hitOnce(d, with({{k.bounce, 1000}}).data(), ms(1200));
         const engines::exciter::Falls f = engines::exciter::fallsOf(1.0f, 1.0f);
@@ -37,7 +37,7 @@ inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, 
             last = here;
         }
     }
-    // RISE: the hit is all there after it. Its peak eases down as the swell outlasts the ring, and its power still grows: it is not a volume knob
+    // RISE: the peak eases down as the swell outlasts the ring, while its power still grows
     for (const int rise : {60, 200, 500})
         for (int p = 0; p < d.presets.count; ++p) {
             std::vector<int16_t> v(d.presets.values(p), d.presets.values(p) + d.nParams);
@@ -48,14 +48,13 @@ inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, 
             CHECK(loudest(y, 0, ms(rise * 0.25)) < 0.5 * peakOf(y));
             CHECK(loudest(y, ms(rise * 0.7), ms(rise + 60)) > 0.95 * peakOf(y));
         }
-    // SCATTER: another tick lands elsewhere, the same one in the same place, and none at 0
+    // SCATTER goes by the tick
     {
         const auto v = with({{k.scatter, 1000}});
         CHECK(struckAt(d, v.data(), 96, ms(100)) == struckAt(d, v.data(), 96, ms(100)));
         CHECK(struckAt(d, v.data(), 96, ms(100)) != struckAt(d, v.data(), 120, ms(100)));
         CHECK(struckAt(d, v0.data(), 96, ms(100)) == struckAt(d, v0.data(), 120, ms(100)));
     }
-    // NOISE TONE: darker below, brighter above, and no louder than it was by more than a little
     {
         double c[3], pk[3];
         for (int i = 0; i < 3; ++i) {
@@ -68,7 +67,7 @@ inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, 
         CHECK_IN(pk[0] - pk[1], -5, 5, "NOISE TONE down, dB");
         CHECK_IN(pk[2] - pk[1], -5, 5, "NOISE TONE up, dB");
     }
-    // all of it at once: clean, bounded, over in the time tail() says, and where the host cuts a block never moves a sample
+    // all at once; where the host cuts a block never moves a sample
     for (int p = 0; p < d.presets.count; ++p) {
         std::vector<int16_t> v(d.presets.values(p), d.presets.values(p) + d.nParams);
         v[(size_t)k.bounce] = 700; v[(size_t)k.rise] = 90; v[(size_t)k.scatter] = 1000; v[(size_t)k.tone] = 500;

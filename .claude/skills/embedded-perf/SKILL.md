@@ -5,7 +5,7 @@ description: Audio-path rules, memory map and cost model for the STM32H723. Use 
 
 # embedded-perf
 
-Today's totals, how far to trust a number and how to measure one: `docs/PERFORMANCE.md`. The chip, its rules and what was tried and refused: `docs/HARDWARE_AUDIT.md`. The limits CI holds: `docs/LEDGER.md`.
+How to measure, and how far to trust a number: `docs/PERFORMANCE.md`. The chip, its rules and what was tried and refused: `docs/HARDWARE_AUDIT.md`. The limits CI holds: `docs/LEDGER.md`.
 
 **A change with no number does not merge.** Give the kernel's QEMU row before and after, and the board's load when the claim is about the board.
 

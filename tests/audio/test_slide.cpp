@@ -1,5 +1,4 @@
-// SLIDE (issue 1484): a note held into the next one glides to it and is not struck again, on every engine that bends; one that ends before it, an
-// engine that does not bend and a lane with SLIDE at 0 strike as ever.
+// SLIDE: a note held into the next one glides to it and is not struck again, on every engine that bends; anything else strikes.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -49,11 +48,11 @@ struct Rig {
         const engines::EngineDesc* d = engines::find(engine);
         if (preset >= 0) for (int i = 0; i < d->nParams; ++i) s.params[i] = d->presets.values(preset)[i];
         s.midiCh = ch;
-        tp.wires.set(Wire::KeysPlay, 1);   // (the lane under test is not the one on screen)
+        tp.wires.set(Wire::KeysPlay, 1);   // the lane under test is not the one on screen
         s.colour[engines::colour::SLIDE] = (int16_t)slide;
         in->init(kRate, *pj, tp, lib);
         in->setMidi(&keys, nullptr);
-        in->setCycleCounter([] { static uint32_t t = 0; return ++t; });   // (it counts the starts only with one)
+        in->setCycleCounter([] { static uint32_t t = 0; return ++t; });   // it counts the starts only with one
     }
     void run(double seconds) {
         float l[kBlock], r[kBlock];
@@ -73,7 +72,7 @@ struct Rig {
     }
     StepCore& step(int i, int note, float steps) {
         StepCore& s = stepAt(pj->grounds[0], kLane, i);
-        setStepNotch(*pj, pj->grounds[0], kLane, i, note);   // (a position, as the lane counts: its ROOT, PITCH, the key and the chords are set first)
+        setStepNotch(*pj, pj->grounds[0], kLane, i, note);   // a position: ROOT, PITCH, the key and the chords are set first
         setStepOn(s, true);
         s.gate = gateOf((int)(steps * kGatePerStep));
         return s;
@@ -82,7 +81,8 @@ struct Rig {
     void play() { pj->sounds[kLane].mute = 0; tp.playing = 1; tp.playGen = tp.playGen + 1; }
 };
 
-double period(const std::vector<float>& x, double from, double to, double guess) {   // samples; the best lag within a semitone and a half of `guess`
+double period(const std::vector<float>& x, double from, double to, double guess) {   // samples; the best lag within a semitone and a half of
+                                                                                     // `guess`
     const int a = (int)(from * kRate), n = (int)((to - from) * kRate);
     double best = -1, at = guess;
     for (double lag = guess * 0.92; lag < guess * 1.09; lag *= 1.0007) {
@@ -140,7 +140,6 @@ int main(int argc, char**) {
     const int organ = preset(prism, "DRAWBAR");
     ok(organ < prism.presets.count, "a sound that holds");
 
-    // every preset of every engine, two keys over one another: no click where it glides, and no engine that bends is left out
     int glided = 0;
     for (int k = 0; k < engines::count(); ++k) {
         const engines::EngineDesc& d = *engines::at(k);
@@ -164,7 +163,7 @@ int main(int argc, char**) {
     }
     printf("  %d glides\n", glided);
 
-    {   // it gets there, and back, past what a mover may bend
+    {   // past what a mover may bend
         Rig r(core::unit::Prism, 100, organ);
         r.key(36, true); r.run(0.2); r.key(72, true); r.run(0.05); r.key(36, false); r.run(0.25);
         ok(pitch(r, 72, 0.32, 0.45) < 3, "three octaves up");
@@ -174,13 +173,13 @@ int main(int argc, char**) {
         r.run(3.0);
         ok(r.in->voicePool().inUse() == 0, "let go, it ends");
     }
-    {   // off, or let go first: struck
+    {
         Rig off(core::unit::Prism, 0, organ), gap(core::unit::Prism, 100, organ);
         for (Rig* r : {&off, &gap}) { r->key(45, true); r->run(0.2); if (r == &gap) { r->key(45, false); r->run(0.01); } r->key(52, true); r->run(0.1); }
         ok(off.starts() == 2, "with SLIDE at 0 a key over another is struck");
         ok(gap.starts() == 2, "and so is one after a gap");
     }
-    {   // a chord into a chord: three voices, each the shortest way; the keys of one chord do not glide into one another
+    {   // three voices, each the shortest way
         Rig r(core::unit::Prism, 60, organ);
         r.pj->sounds[kLane].voices = 6;
         for (const int n : {48, 52, 55}) { r.key(n, true); r.run(0.004); }
@@ -191,7 +190,7 @@ int main(int argc, char**) {
         r.run(0.2);
         ok(r.starts() == 3 && r.in->voicePool().inUse() == 3, "and glides into the next, voice by voice");
     }
-    const auto line = [&](int slide, float gate, const auto& more) {   // two steps apart, and what `more` puts behind them, once round
+    const auto line = [&](int slide, float gate, const auto& more) {   // `more`: put behind them
         Rig r(core::unit::Prism, slide, organ);
         r.step(0, 0, gate);
         r.step(2, 7, 0.5f);
@@ -200,7 +199,7 @@ int main(int argc, char**) {
         r.run(9.0 * 15.0 / r.pj->bpm);
         return (int)r.starts();
     };
-    const auto steps = [&](int slide, float gate, const auto& more) {   // two steps apart, a bar
+    const auto steps = [&](int slide, float gate, const auto& more) {
         Rig r(core::unit::Prism, slide, organ);
         r.step(0, 0, gate);
         r.step(2, 7, 0.5f);
@@ -216,7 +215,7 @@ int main(int argc, char**) {
     ok(steps(0, 3.0f, plain) == 2, "nor any with SLIDE at 0");
     ok(steps(0, 2.0f, [](Rig& r) { v10::setLock(r.pj->grounds[0], stepPos(kLane, 2), (uint8_t)(kLockColour + engines::colour::SLIDE), 60); }) == 1, "a step's lock on SLIDE: that one glides");
     ok(steps(60, 2.0f, [](Rig& r) { StepCore& s = stepAt(r.pj->grounds[0], kLane, 0); s.energy = (uint8_t)(s.energy | 1 << 4); s.gate = gateOf(kGatePerStep / 2); }) == 3, "a ratchet's hits are struck, though they touch");
-    const auto arp = [&](int gate) {   // an arpeggio of four notes in one step
+    const auto arp = [&](int gate) {
         return steps(20, 0.5f, [gate](Rig& r) {
             Arp& a = r.pj->grounds[0].lanes[kLane].arp;
             a.mode = 1; a.oct = 2; a.gate = (uint8_t)gate;
@@ -227,19 +226,19 @@ int main(int argc, char**) {
     };
     const uint32_t shut = arp(50), full = arp(100);
     ok(shut > 1 && full == 1, "an arpeggio at a gate of 100 % glides from note to note, one at 50 % strikes each: " + std::to_string(full) + " and " + std::to_string(shut));
-    // notes that touch, at every tempo: each time is rounded to a sample by itself, and they may fall either side of a block's edge
+    // Notes that touch: each time is rounded to a sample by itself, so they may fall either side of a block's edge.
     int wrong = 0;
     for (int bpm = 61; bpm < 200; bpm += 3) {
         const auto at = [bpm](Rig& r) { r.pj->bpm = (int16_t)bpm; for (int i = 4; i < 8; ++i) r.step(i, i % 2 ? 5 : 2, 1.0f); };
         const auto locked = [&](Rig& r) { at(r); for (int i = 0; i < 8; ++i) if (i != 1 && i != 3) v10::setLock(r.pj->grounds[0], stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE), 40); };
         const auto hits = [&](Rig& r) { at(r); for (int i = 4; i < 8; ++i) r.step(i, 2, 1.0f); };
-        wrong += line(40, 2.0f, at) != 2;        // the first two are one voice, then the four
+        wrong += line(40, 2.0f, at) != 2;
         wrong += line(0, 2.0f, locked) != 2;
         wrong += line(0, 2.0f, at) != 6;
-        wrong += line(40, 2.0f, hits) != 5;      // one pitch over and over: struck
+        wrong += line(40, 2.0f, hits) != 5;
     }
     ok(wrong == 0, "at every tempo, by the lane's value and by locks: " + std::to_string(wrong) + " wrong");
-    {   // what STEP draws ahead of the sound is what is played: random lines, chords, ratchets, NUDGE, locks and voices through both
+    {   // what STEP draws ahead is what is played
         uint32_t seed = 7;
         const auto dice = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
         int apart = 0, slid = 0, struck = 0, torn = 0;
@@ -250,14 +249,16 @@ int main(int argc, char**) {
             g.lanes[kLane].len = kLen;
             r.pj->bpm = (int16_t)(70 + dice(100));
             r.pj->sounds[kLane].voices = (uint8_t)(1 + dice(4));
-            const int rate = go % 3;   // a third of them at half time, a third at double
+            const int rate = go % 3;
             setStepRate(g.lanes[kLane], (uint8_t)(rate == 0 ? PR_NORMAL : rate == 1 ? PR_HALF : PR_DOUBLE));
             for (int i = 0; i < kLen; ++i) {
                 if (dice(3) == 0) continue;
                 StepCore& s = r.step(i, dice(8), (float)(1 + dice(12)) * 0.25f);
                 s.micro = (int8_t)(dice(3) ? 0 : dice(9) - 4);
                 s.prob = 100;
-                if (dice(5) == 0 && r.pj->sounds[kLane].voices == 1) s.energy = packEnergy(energyLo(s), energyHi(s), 2);   // (with a chord held, its later hits may take the chord's other notes: the picture has the first hit's)
+                if (dice(5) == 0 && r.pj->sounds[kLane].voices == 1) s.energy = packEnergy(energyLo(s), energyHi(s), 2);   // with a chord held, its later hits may take the
+                                                                                                                           // chord's other notes: the picture has the first
+                                                                                                                           // hit's
                 if (dice(4) == 0) v10::setLock(g, stepPos(kLane, i), lockKeyOfStep(LS_CHORD), (int16_t)(1 + dice(4)));
                 if (dice(5) == 0) v10::setLock(g, stepPos(kLane, i), (uint8_t)(kLockColour + engines::colour::SLIDE), (int16_t)(dice(2) * 80));
             }
@@ -265,7 +266,7 @@ int main(int argc, char**) {
             slidesOf(*r.pj, g, lib, kLane, ChordPlace(), false, EN_GROUND, 0, kLen, seen);
             int slides = 0;
             for (const auto& step : seen) for (const NoteSlide& n : step) slides += n.on;
-            // the fourth and fifth laps, less the notes the pattern has: what is not struck there slid
+            // What is not struck in the fourth and fifth laps slid.
             const double lap = kLen * 15.0 / r.pj->bpm * (rate == 1 ? 2.0 : rate == 2 ? 0.5 : 1.0);
             const auto starts = [&](double at) { r.run(at - (double)r.out.size() / kRate); return (int)r.starts(); };
             r.play();
@@ -281,7 +282,7 @@ int main(int argc, char**) {
                 off.run(2 * lap);
                 return (int)off.starts() - from;
             }();
-            // (two notes of a held chord as near as each other: which one goes on is the voices' own affair, and two laps may differ. Neither is wrong)
+            // Two notes of a held chord may be equally near: either may go on.
             if ((all - (b - a)) % 2) { ++torn; continue; }
             if (all - (b - a) != 2 * slides) { ++apart; printf("  line %d: %d slides drawn, %d of %d notes slid in two laps, voices %d\n", go, slides, all - (b - a), all, r.pj->sounds[kLane].voices); }
             slid += slides;
@@ -291,13 +292,13 @@ int main(int argc, char**) {
         ok(apart == 0, "what is drawn is what glides: " + std::to_string(apart) + " of 200 lines differ");
         ok(slid > 60 && struck > 60, "and both happen: " + std::to_string(slid) + " glide, " + std::to_string(struck) + " strike");
     }
-    {   // the same on lanes that follow the key or the chords, where the chord changes from bar to bar: one number may be two notes, and two numbers one
+    {   // where the chord changes by the bar, one number may be two notes, and two numbers one
         uint32_t seed = 11;
         const auto dice = [&seed](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
         int apart = 0, slid = 0, torn = 0, sameSlid = 0, otherStruck = 0;
         for (int go = 0; go < 60; ++go) {
             constexpr int kLen = 8, kBars = 3;
-            const int rate = go % 3, voices = 1 + (go / 6) % 2 * 3, bars = 1 + dice(kBars), shown = rate == 1 ? 1 : rate == 2 ? 4 : 2, passes = bars * shown;   // (`shown`: passes a bar)
+            const int rate = go % 3, voices = 1 + (go / 6) % 2 * 3, bars = 1 + dice(kBars), shown = rate == 1 ? 1 : rate == 2 ? 4 : 2, passes = bars * shown;   // `shown`: passes a bar
             Rig r(core::unit::Prism, 20 + dice(150), organ);
             Ground& g = r.pj->grounds[0];
             LaneHead& ln = g.lanes[kLane];
@@ -335,7 +336,7 @@ int main(int argc, char**) {
                     before = pass * kLen + i;
                 }
             }
-            const double lap = kLen * 15.0 / r.pj->bpm * (rate == 1 ? 2.0 : rate == 2 ? 0.5 : 1.0), from = (passes * (1 + 1 / passes) + 0.5) * lap;   // (well in, half a pass from its line)
+            const double lap = kLen * 15.0 / r.pj->bpm * (rate == 1 ? 2.0 : rate == 2 ? 0.5 : 1.0), from = (passes * (1 + 1 / passes) + 0.5) * lap;   // well in, half a pass from its line
             const auto played = [&](Rig& x, int* two) {
                 x.play();
                 x.run(from);
@@ -361,7 +362,7 @@ int main(int argc, char**) {
         ok(slid > 100, "and they do glide: " + std::to_string(slid));
         printf("  the same number bent into another chord's note %d times, another number struck as the same note %d times\n", sameSlid, otherStruck);
     }
-    {   // a glide the next one cuts short goes on from where it is
+    {
         Rig r(core::unit::Prism, 400, organ);
         r.key(45, true); r.run(0.2); r.key(57, true); r.run(0.15); r.key(50, true); r.run(0.6);
         ok(r.starts() == 1 && pitch(r, 50, 0.76, 0.95) < 3, "a glide cut short ends on the newest key");

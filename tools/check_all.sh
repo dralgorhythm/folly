@@ -175,6 +175,6 @@ if [ $quick = 0 ]; then
         else echo "FAILED: web/serve.py did not start: is port 8799 taken?"; fail=1; fi
     else skip "no web/www/drumboy.wasm (the web build: see web/CMakeLists.txt)"; fi
     step "firmware (ARM)"
-    if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else skip "no firmware/build (see docs/BRINGUP.md for the toolchain)"; fi
+    if [ -d firmware/build ]; then runt 8 cmake --build firmware/build; else skip "no firmware/build (see docs/BOARD_TESTING.md for the toolchain)"; fi
 fi
 finish

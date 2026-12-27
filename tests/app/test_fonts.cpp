@@ -1,4 +1,4 @@
-// The packed fonts (gfx/FontBits.h): what the board unpacks is what tools/gen_fonts.py packed. And every card's name fits its card in them.
+// The board unpacks what tools/gen_fonts.py packed (gfx/FontBits.h), and every card's name fits its card.
 #include <stdio.h>
 
 #include <algorithm>
@@ -12,7 +12,7 @@
 #include "gfx/fonts/Fonts.h"
 #include "app/Deck.h"
 
-// The lines `s` takes as wrapText breaks it (gfx/pages/Page.cpp), and the width of its widest one.
+// As wrapText breaks it (gfx/pages/Page.cpp).
 static int linesOf(const gfx::Font& f, const char* s, int w, int& widest) {
     std::istringstream in(s);
     std::string word, line;
@@ -27,7 +27,7 @@ static int linesOf(const gfx::Font& f, const char* s, int w, int& widest) {
     return lines;
 }
 
-// A card in the hand is 84 px wide and one on the table 216, less the room at its sides (gfx/pages/Hand.cpp drawCard).
+// px, as gfx/pages/Hand.cpp drawCard: 84 in the hand, 216 on the table, less the sides.
 static int cardNames() {
     int bad = 0;
     for (const app::CardDef& d : app::kDeck) {

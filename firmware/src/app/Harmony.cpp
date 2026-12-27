@@ -254,9 +254,6 @@ void Harmony::publish() {
     tp_.chordDegree = chord_.degree;
     tp_.chordFlags = chord_.flags;
     tp_.chordBar = chord_.bar;
-    tp_.queuedSlot = queued_.slot;
-    tp_.queuedDegree = queued_.degree;
-    tp_.queuedFlags = queued_.flags;
 }
 
 // A step on a KEY or CHORD lane (its note counts notches over BASE). KEY: the degree, or for a chord step the scale's own chord on that degree

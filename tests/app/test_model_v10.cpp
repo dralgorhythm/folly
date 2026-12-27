@@ -1,6 +1,4 @@
-// The v10 model (app/Model.h, namespace app::v10; cutover X01 #135): sanitize's properties and the lock pool.
-// sanitize makes any bytes a valid project, is idempotent, and leaves a valid project byte-identical; the lock pool stays sorted by
-// (pos, key) with one lock per key and at most cap::kLocksPerStep a step, against a plain reference model.
+// sanitize makes any bytes a valid project and leaves a valid one byte-identical; the lock pool stays sorted and within its limits.
 #include <stdio.h>
 #include <string.h>
 
@@ -19,7 +17,7 @@ static_assert(engines::colour::kParams <= cap::kColourParams, "a sound holds eve
 static_assert(sizeof(StepCore) == 8, "design-audit 05 3.2");
 static_assert(cap::kGroundSteps <= 65535, "StepLock::pos is 16 bits");
 
-// A fake registry: an engine of three parameters (id 900) and the real COLOUR table. Id 901 is "this build lacks it".
+// 900 is an engine, 901 one "this build lacks", COLOUR's table the real one.
 constexpr UnitId kFake = 900, kMissing = 901;
 static const core::ParamDef kFakeDefs[] = {
     {"A", 0, 100, 50, core::Display::Plain, 0, nullptr},
@@ -43,7 +41,6 @@ static Project a, b;   // ~140 KB each: not on the stack
 
 static bool inRange(int v, int lo, int hi) { return v >= lo && v <= hi; }
 
-// Every field the model promises is valid. Returns false at the first that is not (and prints it).
 static bool valid(const Project& pj) {
 #define REQ(c) do { if (!(c)) { printf("  invalid: %s\n", #c); return false; } } while (0)
     REQ(memchr(pj.name, 0, sizeof(pj.name)));
@@ -84,7 +81,7 @@ static bool valid(const Project& pj) {
             REQ(h == kHearNone || h < cap::kLanes);
         }
         for (const StepCore& s : g.steps) {
-            REQ(inRange(s.vel, lim::kVel.lo, lim::kVel.hi));   // (its note is a pitch over ROOT, any byte, and every mark over it says how it was written: both are kept, issue 1935)
+            REQ(inRange(s.vel, lim::kVel.lo, lim::kVel.hi));   // its note and its marks may be any byte
             REQ(inRange(s.gate, lim::kGate.lo, lim::kGate.hi) && s.prob <= lim::kProb.hi && inRange(s.micro, lim::kMicro.lo, lim::kMicro.hi));
             REQ(energyLo(s) <= energyHi(s) && energyHi(s) < cap::kRanks && (s.energy & 0x80) == 0);
             REQ(s.cond < kCondBasic || (s.cond >= kCondAofB && s.cond < 0x80 && condB(s.cond) >= 2 && condA(s.cond) <= condB(s.cond)));
@@ -126,7 +123,6 @@ static void testBuilders() {
     ok(a.sounds[7].midiCh == 10 && a.sounds[7].midiNote == 36, "lane MIDI as today's defaultMidi");
 }
 
-// Random bytes: sanitize makes them valid; a second sanitize changes nothing.
 static void testRandomBytes() {
     int bad = 0, moved = 0;
     for (int round = 0; round < 40; ++round) {
@@ -145,7 +141,6 @@ static void testRandomBytes() {
     ok(moved == 0, "an engine this build lacks keeps its values");
 }
 
-// Hand-made edge cases.
 static void testEdges() {
     makeProject(a, fakeParams);
     Ground& g = a.grounds[0];
@@ -157,7 +152,7 @@ static void testEdges() {
     s.energy = packEnergy(3, 1, 1);
     s.cond = condAofB(7, 3);
     s.micro = 40;
-    // a raw pool: unsorted, a duplicate key, too many on one step, one outside the pool
+    // unsorted, a duplicate key, too many on one step
     Ground& h = a.grounds[1];
     const int pos = stepPos(3, 2);
     h.nLocks = 0;
@@ -167,8 +162,8 @@ static void testEdges() {
     h.locks[h.nLocks++] = {(uint16_t)stepPos(0, 0), (uint8_t)(kLockStep + LS_SPREAD), 7, 5};
     g.lanes[7].over = 1; g.lanes[7].world = 1;
     g.lanes[8].over = 1; g.lanes[8].world = 0;
-    g.worlds[0].hear = 7;   // lane 7 plays slot 1: slot 0 hears none of its hits, and stays set to it (as it was while the song was made)
-    g.worlds[1].hear = 8;   // lane 8 plays slot 0: slot 1 may
+    g.worlds[0].hear = 7;   // lane 7 plays slot 1, so slot 0 hears none of its hits
+    g.worlds[1].hear = 8;   // lane 8 plays slot 0
     g.worlds[1].grid = 200;
     sanitize(a, fakeParams);
     ok(valid(a), "edge cases are valid after sanitize");
@@ -184,7 +179,6 @@ static void testEdges() {
     ok(s.micro == lim::kMicro.hi, "the timing offset stays within half a step");
 }
 
-// The lock pool against a reference: a map from (pos, key) to value.
 static void testLockPool() {
     Ground& g = a.grounds[0];
     makeGround(g);
@@ -211,7 +205,6 @@ static void testLockPool() {
             clearLaneLocks(g, lane);
             for (auto it = ref.begin(); it != ref.end();) it = it->first.first / cap::kMaxSteps == lane ? ref.erase(it) : std::next(it);
         }
-        // the pool is exactly the reference, in order
         if (g.nLocks != (int)ref.size()) { ++fails; break; }
         int i = 0;
         for (auto& e : ref) {
@@ -225,7 +218,6 @@ static void testLockPool() {
         if (n != want) ++fails;
     }
     ok(fails == 0, "the lock pool matches a reference model through 20,000 random edits");
-    // a full pool refuses, and changes nothing
     makeGround(g);
     int placed = 0;
     for (int pos = 0; pos < cap::kGroundSteps && placed < cap::kGroundLocks; ++pos)
@@ -235,7 +227,7 @@ static void testLockPool() {
     ok(setLock(g, 0, 0, 7) && lockValue(g, 0, 0, 0) == 7, "... but changes one it has");
 }
 
-// Lock keys are memory-only: they convert to ParamId given the lane's engine, and an engine change clears the engine-range locks.
+// Lock keys are memory-only, meant for one lane's engine.
 static void testLockKeys() {
     core::ParamId p{};
     ok(lockParam(5, kFake, &p) && p.unit == kFake && p.index == 5, "an engine-range key is {engine, index}");
@@ -244,7 +236,7 @@ static void testLockKeys() {
     ok(lockKeyOf({kFake, 5}, kFake) == 5 && lockKeyOf({core::unit::Colour, 2}, kFake) == kLockColour + 2, "and back");
     ok(lockKeyOf({kMissing, 5}, kFake) == -1 && lockKeyOf({kFake, 5}, core::kNoUnit) == -1, "another engine's lock is refused");
     ok(lockKeyOf({kFake, cap::kSoundParams}, kFake) == -1 && lockKeyOf({core::unit::Colour, cap::kColourParams}, kFake) == -1, "past a sound's room");
-    for (int k = 0; k < kLockStep + kLockSteps; ++k) {   // round trip for every key a sound can hold
+    for (int k = 0; k < kLockStep + kLockSteps; ++k) {   // every key a sound can hold
         if (lockStep((uint8_t)k) >= 0) continue;
         core::ParamId q{};
         if (!lockParam((uint8_t)k, kFake, &q) || lockKeyOf(q, kFake) != k) { ok(false, "key round trip"); break; }
@@ -271,8 +263,7 @@ static void testLockKeys() {
     ok(a.sounds[2].engine == kMissing && a.sounds[2].params[0] == 0, "... and resets its parameters");
 }
 
-// Ground::locked (P11): the sequencer skips a step whose bit is clear, so the bit must be set wherever a lock is. Every lock function keeps it
-// exact; sanitize rebuilds it from the pool (a loaded or copied Ground's bits are never trusted).
+// The sequencer skips a step whose bit is clear; sanitize never trusts a loaded or copied one.
 static void testLockedBits() {
     Ground& g = a.grounds[0];
     makeGround(g);
@@ -292,7 +283,7 @@ static void testLockedBits() {
             case 3: removeLock(g, pos, key); break;
             case 4: clearLocks(g, pos); break;
             case 5: if (next() % 4 == 0) clearLaneLocks(g, lane); else clearLaneEngineLocks(g, lane); break;
-            case 6: {   // a lane rewritten in place (Print): two locks on one step
+            case 6: {   // as Print rewrites a lane
                 int n = 2;
                 StepLock* out = &g.locks[openLaneLocks(g, lane, &n)];
                 for (int k = 0; k < n; ++k) out[k] = {(uint16_t)pos, (uint8_t)k, 0, 1};

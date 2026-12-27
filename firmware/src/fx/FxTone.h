@@ -11,7 +11,7 @@ class FxTone {
    public:
     static constexpr float kLowHz = 220.0f, kHighHz = 3200.0f;
     static constexpr float kGlideMs = 20.0f;
-    static constexpr int kKnobs = 3, kSides = 2;   // count-ok: LOW, MID, HIGH; left and right
+    static constexpr int kKnobs = 3, kSides = 2;   // LOW, MID, HIGH; left and right
     void prepare(float sampleRate);
     static float nearer(float k, float to, float by) { k += by * (to - k); return fabsf(to - k) < 1e-5f ? to : k; }   // a corner's coefficient on its way: a new one at once would click
     void set(float lowDb, float midDb, float highDb);   // control rate

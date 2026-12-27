@@ -1,5 +1,4 @@
-// Choosing a World by its place (app/Picker.h, app/modes/WorldMode.h): the names go with each click and the World comes when the hand rests, what is passed
-// on the way never starts, going back loses nothing, a visit is one step of UNDO, and a new place is uncovered from the side the knob turned to.
+// Choosing a World by its place (app/Picker.h, app/modes/WorldMode.h): the names go with each click, the World comes when the hand rests.
 #include <cstdio>
 
 #include "ScreenStates.h"
@@ -17,16 +16,16 @@ struct Open {
     Rig r;
     Open() { r.ui->layerDown(2); r.ui->layerUp(2); r.key(Key::Osc1); }
     LaneHead& lane() { return r.pj->grounds[r.tp.pat].lanes[2]; }
-    WorldSetup& w() { return r.pj->grounds[r.tp.pat].worlds[lane().over ? lane().world : 0]; }   // the lane's
+    WorldSetup& w() { return r.pj->grounds[r.tp.pat].worlds[lane().over ? lane().world : 0]; }
     void level() { r.key(Key::Spare); }   // what the World runs by, and back
     Cell cell(int i) { Cell c[cap::kPageKnobs]; r.ui->cells(c); return c[i]; }
     std::string value(int i) { return cell(i).value.c_str(); }
-    void click(int i, int d) { r.ui->turn(i, d); pass(40); }   // and the next one may follow
+    void click(int i, int d) { r.ui->turn(i, d); pass(40); }
     void pass(int ms) { for (int t = 0; t < ms; t += 10) { r.sv.now += 10; r.ui->tick(); } }
     void turn(int i, int d) { for (int k = 0; k < abs(d); ++k) click(i, d > 0 ? 1 : -1); r.rests(); }
     Choices names() { return r.ui->worldPage().choices(); }
     std::string name(int i) { return r.ui->worldPage().choiceName(i); }
-    static std::string caps(const char* s) { Str<32> t; t.upper(s); return t.c_str(); }   // a capsule says every name in capitals
+    static std::string caps(const char* s) { Str<32> t; t.upper(s); return t.c_str(); }   // a capsule's names are in capitals
     std::string there() { const worlds::WorldDesc* d = worlds::find(w().type); return d ? caps(d->name) : ""; }
     UiFrameState frame() { UiFrameState f; r.ui->settle(); r.ui->frame(f); return f; }
 };
@@ -90,7 +89,7 @@ void oneStep() {
     Open o;
     o.turn(kWorld, 1);
     o.pass(5000);
-    o.r.key(Key::Osc1); o.r.key(Key::Osc1);   // (away and back: a new visit)
+    o.r.key(Key::Osc1); o.r.key(Key::Osc1);   // a new visit
     const Ground was = o.r.pj->grounds[o.r.tp.pat];
     const auto same = [&](const Ground& g) { return !memcmp(&was, &g, sizeof g); };
     o.turn(kWorld, 3);
@@ -115,7 +114,7 @@ void oneStep() {
     ok(same(o.r.pj->grounds[o.r.tp.pat]), "and the visit another: its preset and its seed");
 }
 
-// The names are on show before a knob is touched, so the first World is part of the visit however long the hand rests after it
+// The names are on show before a knob is touched, so the first World is part of the visit.
 void fromEmpty() {
     Open o;
     o.pass(10);
@@ -160,13 +159,12 @@ void uncovers() {
     ok(o.r.ui->pictureEveryMs() == 33, "at rest a picture comes as often as ever");
 }
 
-constexpr int kBar = 3072, kBeat = kBar / 4;   // the board's audio blocks, a little more than each takes at 118 BPM
+constexpr int kBar = 3072, kBeat = kBar / 4;   // about the board's audio blocks a bar at 118 BPM
 
 void play(Rig& r, int blocks) { r.play(blocks, 32); }
 
 worlds::SlotView running(Open& o) { worlds::SlotView v; int slot; uint8_t channel; o.r.ui->worldView(v, slot, channel); return v; }
 
-// Playing, the World that is there goes on as it was until the bar line, and the one that comes is marked till then. The lane goes with it
 void waitsForTheBar() {
     Open o;
     const auto wait = [&] { return o.frame().wait; };
@@ -195,7 +193,7 @@ void waitsForTheBar() {
     ok(!waits(), "stopped, nothing waits");
 }
 
-// A knob of a few settings that lie on one line (WorldDesc::glides) moves its picture there softly, also while the hand turns it; the others jump
+// WorldDesc::glides: knobs of a few settings that lie on one line
 void glidesUnderTheHand() {
     Rig r;
     owlsAt(r, worlds::owls::kFirstAnswer);

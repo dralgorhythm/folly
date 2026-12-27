@@ -1,8 +1,5 @@
-// UNDO covers every change. Every key, lane key and knob on every page and face, plain and with SHIFT, stopped and playing, on a synth, a
-// sampler and a phrase lane: if the input changed a byte of the song, one UNDO brings back every byte and one REDO every byte again, and the
-// look right after the input saw all of it (app/Undo.h: an action that reaches further says `wide`). Then long random sessions: all the way
-// back and all the way forward, with cards, TEMP, kits and loads in them, and what is on the table always fits the song it lies on.
-// Run: ctest --test-dir tests/build -R undo_sweep
+// UNDO covers every change: whatever a key, lane key or knob does on any page and face, one UNDO brings back every byte and one REDO every byte
+// again, and the look right after the input saw all of it (app/Undo.h, `wide`).
 #include <memory>
 #include <random>
 #include <vector>
@@ -18,7 +15,7 @@ static void ok(bool c, const std::string& m) {
 
 namespace {
 
-// What UNDO answers for: the project but what the device works out by itself, and the cards on the table but what moves there by itself.
+// Leaves out what the device works out or moves by itself.
 struct State {
     Project pj;
     CardTable cards;
@@ -27,7 +24,7 @@ struct State {
         memset(pj.loops, 0, sizeof(pj.loops));
         for (int s = 0; s < kTableSlots; ++s) memset((uint8_t*)&cards + cards.stepsAt((CardSlot)s), 0, sizeof(uint32_t));
         cards.moved = cards.swapped = 0;
-        cards.drumsLanded = cards.replayLanded = 0;   // (word to the sequencer, which takes it at once: nothing runs here to take it)
+        cards.drumsLanded = cards.replayLanded = 0;   // word to the sequencer, which does not run here to take it
     }
     bool operator==(const State& o) const { return !memcmp(&pj, &o.pj, sizeof(pj)) && !memcmp(&cards, &o.cards, sizeof(cards)); }
     std::string differs(const State& o) const {
@@ -44,14 +41,14 @@ struct State {
 using Snap = std::unique_ptr<State>;
 Snap snap(const Rig& r) { return Snap(new State(r)); }
 
-void blocks(Rig& r, int n) {   // the audio and the main loop, side by side
+void blocks(Rig& r, int n) {
     for (int b = 0; b < n; ++b) {
         if (r.seq) r.seq->process(128, r.sv.now);
         if (b % 8 == 7) r.sv.now += 21;
         r.ui->tick();
     }
 }
-void rest(Rig& r) {   // the hands rest: the look at everything has been
+void rest(Rig& r) {
     if (r.tp.playing) blocks(r, 40 * 8);
     else for (int i = 0; i < 60; ++i) { r.sv.now += 20; r.ui->tick(); }
 }
@@ -59,9 +56,9 @@ void undo(Rig& r) { r.key(Key::SongK); if (r.ui->asking()) { r.sv.now += 500; r.
 void redo(Rig& r) { r.shiftKey(Key::SongK); }
 
 enum Lane { Synth, Sampler, OnPhrase, kLaneKinds };
-bool song = false;   // prepare: the project has a song, and its first slot is not the Ground that plays
+bool song = false;
 void prepare(Rig& r, int lane, bool playing) {
-    static Kit staged;   // (a kit chosen while playing waits for its bar: app/KitSwap.h)
+    static Kit staged;   // a kit waits for its bar while playing
     r.tp.kit.staged = &staged;
     dealDemo(*r.pj);
     r.sv.readsWork = false;
@@ -88,7 +85,7 @@ bool open(Rig& r, int place, int face) {
     return true;
 }
 
-// A change of the player's waits for its line (`ground`: the Ground to play next, and nothing else)
+// `ground`: count only the Ground to play next.
 bool waits(Rig& r, bool ground = false) {
     if (r.tp.nextPat >= 0) return true;
     if (ground) return false;
@@ -114,7 +111,7 @@ void once(int lane, bool playing, int place, int face, bool shift, const std::st
     if (shift) r.ui->keyUp(Key::Shift);
     if (playing) {
         r.ui->tick();
-        if (waits(r)) {   // UNDO before its line: what waits is what goes, and it never lands
+        if (waits(r)) {   // UNDO before its line: what waits goes, and never lands
             ++waited;
             Rig w;
             prepare(w, lane, playing);
@@ -130,7 +127,7 @@ void once(int lane, bool playing, int place, int face, bool shift, const std::st
             blocks(w, 800);
             ok(*snap(w) == *was, name + ": UNDO before its line leaves " + snap(w)->differs(*was));
         }
-        if (waits(r)) blocks(r, 800);   // (past the next bar line: what was posted has landed)
+        if (waits(r)) blocks(r, 800);
     }
     rest(r);
     ++inputs;
@@ -148,7 +145,7 @@ void once(int lane, bool playing, int place, int face, bool shift, const std::st
     ok(*again == *after || playing, name + ": REDO leaves " + again->differs(*after));
 }
 
-// Whether a page is about the lane picked: what it does on a sampler's or a phrase's lane may be something else. The rest are walked with a synth's.
+// Pages that may do something else on a sampler's or a phrase's lane.
 bool ofLane(Place p) {
     return p != Place::World && p != Place::Fx && p != Place::Deck && p != Place::Memory && p != Place::Info && p != Place::Movers;
 }
@@ -159,13 +156,13 @@ void everyInput() {
                 for (int f = 0; f < 2 * kFacesPerKey; ++f) {
                     { Rig r; prepare(r, lane, false); if (!viewOf((Place)v).built || !open(r, v, f)) continue; }
                     if (lane != Synth && !ofLane((Place)v)) continue;
-                    song = (Place)v == Place::Deck && f > 0;   // (an empty one has nothing to turn)
+                    song = (Place)v == Place::Deck && f > 0;   // an empty one has nothing to turn
                     for (int sh = 0; sh < 2; ++sh) {
                         for (int e = 0; e < 8; ++e)
                             for (int d : {-2, 3}) once(lane, playing, v, f, sh, "knob " + std::to_string(e) + (d < 0 ? " left" : " right"), [&](Rig& r) { r.ui->turn(e, d); });
                         for (int k = 0; k < (int)Key::Count; ++k) {
                             const Key key = (Key)k;
-                            // (what stops, starts, undoes, or belongs to the card is told apart below)
+                            // What stops, starts, undoes or belongs to the card.
                             if (key == Key::Shift || key == Key::SongK || key == Key::Play || key == Key::Stop || (key == Key::Ok && (Place)v == Place::Memory)) continue;
                             if (key == Key::Clear && (Place)v == Place::Memory) continue;
                             once(lane, playing, v, f, sh, "key " + std::to_string(k), [&](Rig& r) { r.key(key); });
@@ -179,7 +176,7 @@ void everyInput() {
     printf("%d inputs, %d changed the song, %d waited for a line\n", inputs, changed, waited);
 }
 
-// No byte of the song is left out, whatever is added to it: all of it is turned over in one gesture, and again with the hands off it
+// Whatever is added to the song.
 void everyByte() {
     for (int late = 0; late < 2; ++late) {
         std::unique_ptr<Project> pj(new Project), was(new Project);
@@ -205,10 +202,10 @@ void everyByte() {
     }
 }
 
-// A sample is cut by the device itself after an UNDO, and lies where the gesture that can come again, or the one before it, has a map of its own: every map is
-// one song's or the other's, never half of each (#2181). Both ways, for another song and for an edit that brought a map.
+// The device cuts a sample by itself after an UNDO: every map is one song's or the other's, never half of each.
 void cutsWhole() {
-    const auto cut = [](SliceMap& m, int sample, int n, uint32_t frames, std::mt19937& rng) {   // (as a cut is: even places, few settings, so many bytes of two are the same)
+    const auto cut = [](SliceMap& m, int sample, int n, uint32_t frames, std::mt19937& rng) {   // as a cut is: even places, few settings, so many
+                                                                                                // bytes of two are the same
         memset(&m, 0, sizeof m);
         m.sample = (int16_t)sample;
         m.count = (uint8_t)n;
@@ -219,7 +216,7 @@ void cutsWhole() {
     int torn = 0, runs = 0;
     for (uint32_t seed = 0; seed < 400; ++seed) {
         std::mt19937 rng(seed);
-        const bool song = seed & 1, over = seed & 2;   // (over: the cut comes to the later of the two, with a later gesture undone)
+        const bool song = seed & 1, over = seed & 2;   // over: the cut comes to the later of the two, with a later gesture undone
         std::unique_ptr<Project> pj(new Project), a(new Project), b(new Project);
         std::unique_ptr<Transport> tp(new Transport);
         makeDemo(*pj);
@@ -267,7 +264,7 @@ void cutsWhole() {
             same(now);
         }
     }
-    // The device cuts before UNDO has found the first byte of what was just done, with something else to redo (#2193): the cut goes with that
+    // The device cuts before UNDO has found the first byte of what was just done.
     for (int song = 0; song < 2; ++song) {
         std::unique_ptr<Project> pj(new Project), a(new Project);
         std::unique_ptr<Transport> tp(new Transport);
@@ -299,7 +296,7 @@ void cutsWhole() {
         u.redo();
         ok(!memcmp(pj->slices, b->slices, sizeof b->slices), "and REDO brings it again");
     }
-    // Every map is in use and the cut takes another sample's: what is redone may play that one, so it ends REDO, and UNDO has the map as it was. Another song has its own
+    // The cut takes another sample's map: what is redone may play that one, so it ends REDO.
     for (int song = 0; song < 2; ++song) {
         std::unique_ptr<Project> pj(new Project);
         std::unique_ptr<Transport> tp(new Transport);
@@ -330,7 +327,7 @@ void cutsWhole() {
     ok(!torn, "a cut made after UNDO leaves the maps on its other side whole: " + std::to_string(torn) + " of " + std::to_string(runs) + " came back torn");
 }
 
-// A long session at random. `states`: the song after each gesture, as the journal counts them; then all the way back, and forward.
+// `states`: the song after each gesture, as the journal counts them.
 void session(uint32_t seed, bool playing) {
     std::mt19937 rng(seed);
     const auto r1 = [&](int n) { return (int)(rng() % (uint32_t)n); };
@@ -358,14 +355,14 @@ void session(uint32_t seed, bool playing) {
             r.key(kKeys[r1((int)(sizeof(kKeys) / sizeof(kKeys[0])))]);
         }
         if (r.ui->shift()) r.ui->keyUp(Key::Shift);
-        if (r.ui->exporting()) r.key(Key::Stop);   // (three bars on EXPORT: the keys wait for it)
-        if (r.ui->mode() == Mode::Save) r.key(Key::Lane);   // (naming a preset: the keys are letters)
+        if (r.ui->exporting()) r.key(Key::Stop);   // three bars on EXPORT: the keys wait for it
+        if (r.ui->mode() == Mode::Save) r.key(Key::Lane);   // naming a preset: the keys are letters
         if (playing) blocks(r, 800);
         rest(r);
         const int n = r.ui->undoing().undos() - had;
         const Snap now = snap(r);
-        if (n > 0 && r.tp.cards.moved != moved && states.size() > 1) states.back() = nullptr;   // (a card moved on before the new gesture: with the one before)
-        if (n > 0) for (int k = 0; k < n; ++k) states.push_back(k == n - 1 ? snap(r) : nullptr);   // (two landed one after the other: only the last is known)
+        if (n > 0 && r.tp.cards.moved != moved && states.size() > 1) states.back() = nullptr;   // it goes with the gesture before
+        if (n > 0) for (int k = 0; k < n; ++k) states.push_back(k == n - 1 ? snap(r) : nullptr);   // only the last is known
         else states.back() = snap(r);
     }
     if (playing) r.key(Key::Stop);
@@ -389,13 +386,13 @@ void session(uint32_t seed, bool playing) {
     }
 }
 
-// A song row sets mutes while it plays: nobody's gesture, and UNDO of a turn made meanwhile brings none of them back
+// A song row's mutes are nobody's gesture.
 void songRow() {
     Rig r;
     prepare(r, 0, false);
     Project& pj = *r.pj;
     pj.grounds[0].bars = 1;
-    pj.grounds[0].fitted = 0;   // (its lanes are longer: it stays at one bar)
+    pj.grounds[0].fitted = 0;   // longer lanes: it stays at one bar
     pj.rowLen = pj.nRowEvents = 0;
     rowSlotInsert(pj, 0, 0);
     pj.row[0].times = 2;
@@ -409,7 +406,7 @@ void songRow() {
     rest(r);
     r.play(0);
     r.tp.startRow = 0;
-    r.tp.songPlaying = 1;   // (as PLAY on the ROW face starts it)
+    r.tp.songPlaying = 1;   // as PLAY on the ROW face starts it
     const int master = pj.master;
     int flips = 0;
     bool turned = false;
@@ -418,7 +415,7 @@ void songRow() {
         const int m = laneMuted(pj, r.tp, lane);
         flips += m != was;
         was = m;
-        if (flips == 1 && !turned) { r.ui->turn(3, -4); turned = true; }   // MAIN, while the lane is muted
+        if (flips == 1 && !turned) { r.ui->turn(3, -4); turned = true; }
     }
     rest(r);
     ok(flips > 3 && turned && pj.master != master, "(the row muted and unmuted the lane " + std::to_string(flips) + " times)");
@@ -430,19 +427,18 @@ void songRow() {
     ok(pj.master == master && pj.sounds[lane].mute == mute, "UNDO brings MAIN back and leaves the lane as the song has it");
 }
 
-// A card the song lands follows from what came before it (as a spent LIFE does). UNDO of a knob it also moved takes both back, so nothing the card
-// added is left in the value; REDO brings both again
+// UNDO of a knob the card also moved takes both back, so nothing the card added is left in the value.
 void songCard() {
     Rig r;
     prepare(r, 0, false);
     Project& pj = *r.pj;
     r.tp.cards = CardTable{};
     pj.grounds[0].bars = 1;
-    pj.grounds[0].fitted = 0;   // (as in songRow)
+    pj.grounds[0].fitted = 0;   // longer lanes: it stays at one bar
     pj.rowLen = pj.nRowEvents = 0;
     rowSlotInsert(pj, 0, 0);
     pj.row[0].times = 16;
-    const uint16_t id = cardId("D07");   // Deep Water: COLOUR's filter
+    const uint16_t id = cardId("D07");   // Deep Water
     const CardDef* d = deckCard(id);
     rowEventAdd(pj, 0, 32, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
     const std::unique_ptr<Project> home(new Project(pj));
@@ -458,7 +454,7 @@ void songCard() {
     r.tp.songPlaying = 1;
     const int was = value;
     blocks(r, 200);
-    r.ui->undoing().begin(r.sv.now);   // a turn of that very knob
+    r.ui->undoing().begin(r.sv.now);
     r.ui->undoing().name("KNOB");
     value = (int16_t)(was - 3);
     rest(r);
@@ -475,7 +471,7 @@ void songCard() {
     ok(value == both && r.tp.cards.idAt(d->slot) == id, "REDO: both back: " + std::to_string(value));
 }
 
-// A kit lands at every moment of the panel's look at the song, with engine locks in a Ground that is not playing: one UNDO takes all of it back
+// At every moment of the panel's look at the song, with engine locks in a Ground that is not playing.
 void kitLands() {
     for (int now = 0; now < 2; ++now)
         for (int late = 0; late < 40; ++late) {
@@ -488,9 +484,9 @@ void kitLands() {
             r.ui->undoing().start();
             r.play(8);
             r.key(Key::PartK);
-            for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);   // PAGE: KITS
-            for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);   // (KITS stand by group)
-            const auto run = [&](int n) {   // small blocks and a look between every third, so a kit lands inside a look too
+            for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);   // KITS
+            for (int i = 0; i < kFactoryKitCount && r.ui->browse().kitAt(r.ui->browseIdx()) != 2; ++i) r.key(Key::Right);
+            const auto run = [&](int n) {   // a look between every third block, so a kit lands inside a look too
                 for (int b = 0; b < n; ++b) {
                     r.seq->process(32, r.sv.now);
                     if (b % 30 == 29) r.sv.now += 22;
@@ -514,7 +510,7 @@ void kitLands() {
         }
 }
 
-// A mute lands on its bar while a knob is still turned: the look finds both at once, so one UNDO takes both back, and its name says both.
+// The look finds the mute and the turn at once: one UNDO takes both, and its name says both.
 void landsInATurn() {
     int both = 0;
     for (int early = 0; early < 12; ++early) {

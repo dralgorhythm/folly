@@ -1,5 +1,4 @@
-// The effects' own places (gfx/scenes/EffectScenes.h): each knob moves its place in the next picture and by a good part at a quarter turn, playing or
-// not; nothing jumps between two pictures; and a place at rest stands still.
+// The effects' own places (gfx/scenes/EffectScenes.h): each knob moves its place at once, nothing jumps, and a place at rest stands still
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +14,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-namespace gfx {   // (the pages' scratch lives beside the first page that used it, which this test leaves out)
+namespace gfx {   // the pages' scratch lives beside the first page that used it, which this test leaves out
 Waves gWaves;
 Columns gColumns;
 PictureVoice gPictureVoice;
@@ -36,7 +35,7 @@ struct Place {
     Moves moves;
     size_t used = 0;
     bool alone = false;   // its scene keeps things of its own where Heard does
-    bool hat = false;   // what plays is quiet and all of it high, as a hat is, and not a loud wide note
+    bool hat = false;   // quiet and all of it high
     Place(const char* name, uint32_t k, std::function<void(Canvas&, const Heard&, const Moves&)> d) : draw(std::move(d)), key(k) {
         const std::string here = __FILE__;
         std::ifstream in(here.substr(0, here.rfind('/')) + "/../board/backdrops/" + name + ".nbd", std::ios::binary);
@@ -45,7 +44,7 @@ struct Place {
         moves.runMs = 1000;
         for (uint32_t& p : moves.past) p = 1u << 28;
     }
-    // `tiles`: the last picture's signatures. `playing`: a note that goes on; else nothing is heard, and the clock of what moves by itself stands
+    // `tiles`: the last picture's signatures. Not `playing`: silence, and the clock of what moves by itself stands
     std::vector<uint16_t> next(bool playing, int pictures = 1, uint32_t* tiles = nullptr) {
         Canvas cv(arena, sizeof arena);
         for (int n = 0; n < pictures; ++n) {
@@ -67,7 +66,7 @@ struct Place {
         return px;
     }
 };
-// in art pixels: what moves goes by the screen's own, a third of one
+// in art pixels; what moves goes by the screen's own, a third of one
 static int differs(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
     int n = 0;
     constexpr size_t kSeen = 148u * art::kPx * kWidth;   // over the page's line and capsules
@@ -99,7 +98,7 @@ static void turnAll(Place& p, std::initializer_list<Knob> knobs) {
                 last = now;
                 if (i == kTurn / 4) CHECK(differs(at, now) >= kGood, "%s, %s: a quarter turn moves %d art pixels", k.name, sound, differs(at, now));
             }
-            // (a quiet hill is low and has fewer steps to change)
+            // a quiet hill is low and has fewer steps to change
             CHECK(still <= (playing && !p.hat ? 2 : 4), "%s, %s: %d of %d pictures of a turn stand still", k.name, sound, still, kTurn);
             CHECK(most <= kMost, "%s, %s: %d art pixels in one picture", k.name, sound, most);
             *k.v = was;
@@ -117,7 +116,6 @@ int main() {
         Place p("television", 1, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::television(cv, &cast.still, 0xe06e3c, h, c, m); });
         turnAll(p, {{"BITS", &c.coarse, 0.0f, 1.0f}, {"RATE", &c.held, 1.0f, 64.0f, true}, {"DRIVE", &c.drive, 0.0f, 1.0f}, {"TONE", &c.corner, 20000.0f, 700.0f, true}, {"WET", &c.wet, 0.0f, 1.0f},
                     {"CRUSH-CUT", &c.lowCut, 20.0f, 1200.0f, true}});
-        // its screen is worked out picture by picture: a tile of it is sent when what it shows has changed, and only then
         constexpr int kTw = 32, kTh = 20, kTx = kWidth / kTw, kTy = kHeight / kTh;
         uint32_t was[kTx * kTy], is[kTx * kTy];
         std::vector<uint16_t> before = p.next(true, 60, was);
@@ -149,7 +147,6 @@ int main() {
         turnAll(p, {{"DRIVE", &a.drive, 0.0f, 1.0f}, {"BASS", &a.tone[0], -12.0f, 12.0f}, {"MID", &a.tone[1], -12.0f, 12.0f}, {"TREBLE", &a.tone[2], -12.0f, 12.0f},
                     {"PRESENCE", &a.presence, 0.0f, 1.0f}, {"CAB", &a.cab, 0.0f, 1.0f}, {"LEVEL", &a.levelDb, -12.0f, 12.0f}, {"WET", &a.wet, 0.0f, 1.0f}});
         CHECK(p.used < 24u * 1024u, "AMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
-        // the hammer comes down on a hit, and goes up again
         const std::vector<uint16_t> up = p.next(true, 60);
         p.moves.past[0] = 0;
         const std::vector<uint16_t> down = p.next(true);
@@ -165,13 +162,13 @@ int main() {
         Place p("ciderpress", 3, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::ciderPress(cv, &cast.still, c, m, h.dtMs(), h.opened()); });
         turnAll(p, {{"THRESH", &c.threshDb, 0.0f, -40.0f}, {"RATIO", &c.ratio, 1.0f, 20.0f, true}, {"ATTACK", &c.attackMs, 0.1f, 100.0f, true}, {"RELEASE", &c.releaseMs, 10.0f, 1000.0f, true},
                     {"LOW CUT", &c.lowCutHz, 20.0f, 300.0f, true}, {"MAKE-UP", &c.makeupDb, 0.0f, 24.0f}, {"MIX", &c.mix, 1.0f, 0.0f}});
-        // a loud hit: the apples jump, and the jar fills by what is taken away
         c.levelDb = -40.0f;
         c.takenDb = 0.0f;
         const std::vector<uint16_t> low = p.next(true, 60);
         c.levelDb = -4.0f;
         c.takenDb = 12.0f;
-        CHECK(differs(low, p.next(true)) > 1000, "a hit moves %d art pixels", differs(low, p.next(true)));
+        const int moved = differs(low, p.next(true));
+        CHECK(moved > 1000, "a hit moves %d art pixels", moved);
     }
     {
         float lane[cap::kLanes];
@@ -188,11 +185,13 @@ int main() {
         CHECK(p.used < 34u * 1024u, "PUMP leaves the page's own things %zu B of the list", sizeof arena - p.used);
         const std::vector<uint16_t> up = p.next(true, 60);
         u.dip = 1.0f;
-        CHECK(differs(up, p.next(true, 3)) > 2000, "a hit moves %d art pixels", differs(up, p.next(true)));
+        const int hit = differs(up, p.next(true, 3));
+        CHECK(hit > 2000, "a hit moves %d art pixels", hit);
         u.dip = 0.0f;
         p.next(true, 60);
-        u.by = 3;   // PUSHED BY: the sun is another lane, its flower goes and the old one's comes
-        CHECK(differs(up, p.next(true)) > 150 && differs(up, p.next(true, 60)) > 1000, "PUSHED BY moves %d art pixels", differs(up, p.next(true)));
+        u.by = 3;   // the sun is another lane, its flower goes and the old one's comes
+        const int first = differs(up, p.next(true)), later = differs(up, p.next(true, 60));
+        CHECK(first > 150 && later > 1000, "PUSHED BY moves %d art pixels, then %d", first, later);
     }
     {
         theatre::Player lanes[cap::kLanes];
@@ -218,7 +217,7 @@ int main() {
         scenes::Phaser f;
         const Place cast("lavender_cast", 0, nullptr);
         Place p("lavender", 6, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lavender(cv, p.still, &cast.still, h, f, m); });
-        for (const float place : {0.5f, 0.8f}) {   // wherever the sweep stands
+        for (const float place : {0.5f, 0.8f}) {
             f.place = place;
             turnAll(p, {{"RATE", &f.rateHz, 0.05f, 6.0f, true}, {"DEPTH", &f.depth, 0.0f, 1.0f}, {"CENTRE", &f.centreHz, 200.0f, 4000.0f, true}, {"PH-FEEDBACK", &f.feedback, 0.0f, 1.0f},
                         {"PH-WIDTH", &f.width, 0.0f, 1.0f}, {"PH-TONE", &f.corner, 20000.0f, 700.0f, true}, {"PH-WET", &f.wet, 0.0f, 1.0f}});
@@ -226,7 +225,8 @@ int main() {
         CHECK(p.used < 34u * 1024u, "PHASER leaves the page's own things %zu B of the list", sizeof arena - p.used);
         const std::vector<uint16_t> low = p.next(true, 60);
         f.place = 0.3f;
-        CHECK(differs(low, p.next(true, 3)) > 2000, "the sweep moves %d art pixels", differs(low, p.next(true)));
+        const int moved = differs(low, p.next(true, 3));
+        CHECK(moved > 2000, "the sweep moves %d art pixels", moved);
     }
     {
         scenes::Stutter t;
@@ -242,7 +242,7 @@ int main() {
             scenes::orchard(cv, &cast.still, 7, 0x68c8a8, at += 33, t);
         });
         p.alone = true;
-        for (int i = 0; i < 2; ++i) {   // as it opens, and once it has heard four bars
+        for (int i = 0; i < 2; ++i) {
             float speed = 0.0f;
             const auto draw = p.draw;
             p.draw = [&](Canvas& cv, const Heard& h, const Moves& m) { t.speed = (int)(speed + 0.5f); draw(cv, h, m); };
@@ -357,7 +357,7 @@ int main() {
         Place p("lamproom", 12, [&](Canvas& cv, const Heard& h, const Moves& m) { scenes::lampRoom(cv, &smithy.still, h.opened(), h.dtMs(), c, m); });
         turnAll(p, {{"WEIGHT", &c.weight, 0.0f, 1.0f}, {"LAMP-BEND", &c.bend, 0.0f, 1.0f}, {"DEPTH", &c.depth, 0.0f, 1.0f}, {"LAMP-WIDTH", &c.width, 0.0f, 1.0f}, {"LAMP-DRIVE", &c.drive, 0.0f, 1.0f},
                     {"LOW TURN", &c.low, 0.0f, 1.0f}, {"LAMP-WET", &c.wet, 0.0f, 1.0f}, {"the lens", &c.sweep, 0.0f, 0.98f}});
-        // The sound's sweep stands while the lane sleeps, and is then where it would have been: the lens turns in every picture, and never by a leap
+        // the sound's sweep stands while the lane sleeps, then is where it would have been
         c.speed = 1.2f;
         c.sweep = 0.0f;
         float went = 0.0f;
@@ -384,7 +384,7 @@ int main() {
         turnAll(p, {{"VOWEL, Fern alone", &c.vowel, 0.0f, 0.8f}, {"OPEN, Fern alone", &c.open, 0.0f, 1.0f}});
         CHECK(p.used < 8u * 1024u, "SINGER leaves the page's own things %zu B of the list", sizeof arena - p.used);
     }
-    // a place that stood still while it was uncovered glides to the sound of now, and one that did not is there at once
+    // a place that stood still while uncovered glides to the sound of now
     for (const bool arrives : {true, false}) {
         uint8_t low[spectrum::kPitches], high[spectrum::kPitches];
         for (int i = 0; i < spectrum::kPitches; ++i) low[i] = 60, high[i] = 120;

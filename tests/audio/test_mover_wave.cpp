@@ -1,5 +1,5 @@
-// A mover's waves (firmware/src/audio/MoverWave.h, W100). What a player would hear go wrong: a wave past its range, a click where a cycle joins
-// the next, two lanes at one rate drifting apart, a replay that differs, a run that restarts itself or never fades in.
+// A mover's waves (firmware/src/audio/MoverWave.h): out of range, a click where cycles join, two lanes at one rate drifting apart, a replay that
+// differs, a run that restarts itself or never fades in.
 #include <math.h>
 #include <stdio.h>
 #include <initializer_list>
@@ -38,7 +38,7 @@ void range() {
             }
 }
 
-// The waves with no edge of their own have none anywhere, the join of two cycles included.
+// No edge anywhere, the join of two cycles included.
 void joins() {
     for (Wave w : {Wave::Sine, Wave::Triangle, Wave::Wander, Wave::Random}) {
         const WaveSet s = set(w, w == Wave::Random ? 1.0f : 0.3f);
@@ -51,7 +51,7 @@ void joins() {
             }
         ok(most < 0.02f, kNames[(int)w]);
     }
-    // WANDER late in a long song: still smooth
+    // Late in a long song.
     const WaveSet s = set(Wave::Wander);
     float was = waveAt(s, {0.0f, 3000000000u}, 5), most = 0;
     for (int i = 0; i < 5000; ++i) {

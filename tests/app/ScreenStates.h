@@ -348,7 +348,7 @@ inline void homeRings(Rig& r, int16_t amount, bool muted) {   // HOME, on lane 2
 inline void twoRates(Rig& r) {
     makeDemo(*r.pj);
     r.pj->grounds[r.tp.pat].bars = 1;
-    for (int li = 0; li < 3; ++li) { setSource(r.lane(li), SRC_STEPS); r.lane(li).len = 16; }   // count-ok: one of each rate
+    for (int li = 0; li < 3; ++li) { setSource(r.lane(li), SRC_STEPS); r.lane(li).len = 16; }   // one of each rate
     setStepRate(r.lane(0), PR_HALF);
     setStepRate(r.lane(1), PR_DOUBLE);
     r.play(24 * 125 + 60);
@@ -392,13 +392,13 @@ inline void mixMovers(Rig& r) {
 }
 inline void playMovers(Rig& r, int blocks) {
     const Mover* m = r.ui->wholeMix() ? r.pj->mixMovers : r.pj->sounds[0].movers;
-    for (int b = 0; b < blocks; b += 8) {   // count-ok: Rig::play's tick
-        const float t = (float)b / 375.0f * 4.0f;   // count-ok: blocks a second, and sixteenths about as many as a kick needs
+    for (int b = 0; b < blocks; b += 8) {
+        const float t = (float)b / 375.0f * 4.0f;   // blocks a second, and sixteenths about as many as a kick needs
         for (int i = 0; i < cap::kMovers; ++i) {
-            const float d = (float)m[i].depth * 0.001f, w = i < 2 ? sinf(6.2832f * t * 24.0f / (float)m[i].rate) : i == 2 ? sinf(t * 0.7f) : 0.8f;   // count-ok: a full circle; ticks a step
+            const float d = (float)m[i].depth * 0.001f, w = i < 2 ? sinf(6.2832f * t * 24.0f / (float)m[i].rate) : i == 2 ? sinf(t * 0.7f) : 0.8f;   // a full circle; ticks a step
             r.sv.moverNows[i].out = m[i].target == MTGT_PITCH ? w * d * d : w * d;
         }
-        r.play(8);   // count-ok: the same
+        r.play(8);
     }
 }
 // Lane 1 plays a bass line with SLIDE at 60 ms: long notes that reach the next one, a short one, a pitch played twice, one step's own SLIDE
@@ -711,7 +711,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->tick();
         }},
         {"deck-part-would", [](Rig& r) {   // NEXT PART turned: the breakdown of the picked slot's Ground, faint, in a slot of its own
-            app::makeFactoryProject(2, *r.pj);   // count-ok: the first Starter
+            app::makeFactoryProject(2, *r.pj);   // the first Starter
             for (int i = 0; i < 2; ++i) app::rowSlotInsert(*r.pj, i, 0);
             r.key(Key::Glob); r.key(Key::Right);
             r.ui->turn(3, 1);
@@ -738,7 +738,7 @@ inline const ScreenStateList& screenStates() {
             for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
             pg.slots[2].flags = app::kSlotBorrow;
             r.key(Key::Info); r.key(Key::Right); r.key(Key::Right);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.chordBar = 1; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.chordBar = 1;
             r.ui->tick();
         }},
         {"harmony_played", [](Rig& r) {   // a chord played over the second slot: drawn dimmer, with what the slot holds; lanes 3 and 8 play the chords
@@ -749,7 +749,7 @@ inline const ScreenStateList& screenStates() {
             for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
             for (int l = 0; l < app::kLanes; ++l) r.lane(l).pitch = (uint8_t)(l == 2 || l == 7 ? app::Follow::Chord : app::Follow::Free);
             r.key(Key::Info);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 3; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2;
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 3;
             r.ui->tick();
         }},
         {"harmony_stopped", [](Rig& r) {   // stopped: the keys write. Eight chords, the fourth borrowed (too narrow for the word: its name), no lane plays them
@@ -797,7 +797,7 @@ inline const ScreenStateList& screenStates() {
             g.worlds[1].type = core::unit::Sandpile;
             g.prog.length = 3; g.prog.advance = app::ADV_WORLD; g.prog.world = 1; g.prog.channel = 0; g.prog.turnaround = 1;
             r.key(Key::Info);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn; r.tp.queuedSlot = 2;
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn;
             r.ui->tick();
         }},
         {"project-midi", [](Rig& r) { 
@@ -1154,7 +1154,7 @@ inline const ScreenStateList& screenStates() {
              slideLine(r);
              r.lane(0).pitch = (uint8_t)Follow::Chord;
              const int tone[] = {0, 4, 7, 0, 3, 0, 2, 2};
-             for (int i = 0; i < 8; ++i) r.setNotch(0, i, tone[i]);   // count-ok: the page's steps
+             for (int i = 0; i < 8; ++i) r.setNotch(0, i, tone[i]);   // the page's steps
              r.stepNext();
          }});
         // the last one, because it leaves a preset on the list: a sound saved, then saved over (asked twice)

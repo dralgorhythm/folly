@@ -130,7 +130,7 @@ float cost(const int16_t* v) { return 0.4f + (v[COMPAND] > 0 ? 0.3f * expo(1000 
 
 const Preset kPresets[] = {
     // WET, MODEL, BITS, RATE, DRIVE, TONE, LOW CUT, DRIFT, COMPAND
-    {"OLD SAMPLER", {1000, 0, 320, 240, 100, 750, 0, 0, 0}},   // count-ok: values
+    {"OLD SAMPLER", {1000, 0, 320, 240, 100, 750, 0, 0, 0}},
     {"ARCADE", {1000, 0, 830, 300, 0, 1000, 0, 0, 0}},
     {"PHONE LINE", {1000, 0, 210, 660, 650, 400, 750, 0, 0}},
     {"SHATTERED", {900, 0, 210, 1000, 0, 1000, 0, 0, 0}},
@@ -142,7 +142,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kCrush;
 constexpr EffectDesc kCrush = {
     core::unit::LaneCrush, "CRUSH", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.05f,
-    {{BITS, 1000}, {RATE, 1000}, {TONE, 1000}, {DRIVE, 1000}, {DRIFT, 1000}},   // count-ok: mover reach
+    {{BITS, 1000}, {RATE, 1000}, {TONE, 1000}, {DRIVE, 1000}, {DRIFT, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, sweep, real};
 static_assert(fitsCaps(kCrush), "CRUSH fits its unit");

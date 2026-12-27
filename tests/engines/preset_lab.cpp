@@ -1,13 +1,13 @@
-// The factory presets' bench (issue C08 #336, design 16.8 E1-E6): what tools/engine_presets.py needs from the C++, so the tool never parses it.
-//   preset_lab dump            every engine with presets as JSON: its params (name, lo, hi, def, list), its faces, its own presets' values; and COLOUR's
+// The factory presets' bench: what tools/engine_presets.py needs from the C++.
+//   preset_lab dump            every engine with presets as JSON: its params (name, lo, hi, def, list), faces and presets' values; and COLOUR's
 //   preset_lab render [DIR]    one sound per stdin line, measured, one line out each; with DIR, also DIR/<tag>.wav (16-bit, the dry lane)
-// A render line: <tag> <unit id> <n> <n values> <m> <m COLOUR values> <note> <velocity> <ms>. The sound is one hit through the engine and the
-// lane's COLOUR stage (no DRIFT draw, no sends: the dry lane), as the host plays it (enginehost::Lane, segments of 16). Out:
-// Before them, a line `banks <BANKS.NPK>` gives PRISM its card banks, and a line `sample <n> <path>` puts a 16-bit mono WAV in the lane's library as sample n, from 12 on, in order (0..11 are the built-in ones): what a GRAIN preset
-// on a card sample plays.
-//   <tag> <peak dBFS> <loudness dB> <centroid Hz> <decay ms> <clean 0|1>
-// loudness: the RMS over the window where the sound is within 20 dB of its peak envelope (a short hit and a long one compare by what you hear);
-// centroid: power-weighted over the first 200 ms; decay: to -60 dB from the peak; clean: no NaN or Inf and the peak at most 0 dBFS.
+// First, if needed: `banks <BANKS.NPK>` gives PRISM its card banks; `sample <n> <path>` puts a 16-bit mono WAV in the library as sample n, from 12 on, in
+// order (0..11 are built in).
+// In:  <tag> <unit id> <n> <n values> <m> <m COLOUR values> <note> <velocity> <ms>: one hit through the engine and the lane's COLOUR stage, no DRIFT draw, no
+// sends.
+// Out: <tag> <peak dBFS> <loudness dB> <centroid Hz> <decay ms> <clean 0|1>
+// loudness: the RMS of the samples within 20 dB of the peak envelope, so that short and long hits compare; centroid: power-weighted over the first 200 ms;
+// decay: to -60 dB from the peak; clean: no NaN or Inf and the peak at most 0 dBFS.
 #include <cmath>
 #include <cstring>
 #include <cstdio>
@@ -31,7 +31,7 @@ using namespace engines;
 
 namespace {
 
-// The RMS over the samples whose 10 ms envelope is within 20 dB of its peak.
+// Over the samples whose 10 ms envelope is within 20 dB of its peak
 double loudness(const std::vector<float>& x) {
     const int w = ms(10);
     std::vector<double> env;
@@ -47,7 +47,6 @@ double loudness(const std::vector<float>& x) {
     return n ? 10.0 * std::log10(std::max(sum / n, 1e-24)) : -240.0;
 }
 
-// The built-in samples, then the ones `sample` lines bring.
 app::SampleLib& library() {
     static app::SampleLib lib = *enginehost::samples();
     return lib;
@@ -59,7 +58,7 @@ bool addSample(std::istringstream& in) {
     static std::vector<std::vector<int16_t>> audio;
     uint32_t rate = 0;
     std::vector<int16_t> x;
-    if (FILE* f = std::fopen(path.c_str(), "rb")) {   // (the packs' own files: a 16-bit mono WAV, chunks in any order)
+    if (FILE* f = std::fopen(path.c_str(), "rb")) {   // 16-bit mono, chunks in any order
         const auto rd = [&](int bytes) { uint32_t v = 0; for (int i = 0; i < bytes; ++i) v |= (uint32_t)(std::fgetc(f) & 0xFF) << (8 * i); return v; };
         std::fseek(f, 12, SEEK_SET);
         for (int guard = 0; guard < 32 && x.empty(); ++guard) {
@@ -89,7 +88,7 @@ bool addSample(std::istringstream& in) {
     return true;
 }
 
-// PRISM's card banks (a `banks` line names the pack): a preset that plays one is measured on it, not on the built-in bank it falls back to.
+// Without its bank a preset falls back to the built-in one, and would be measured on that.
 struct Pack : storage::NpkSource {
     std::vector<uint8_t> b;
     uint32_t size() override { return (uint32_t)b.size(); }

@@ -16,7 +16,7 @@ namespace board {
 namespace {
 
 constexpr uintptr_t kBase = 0xC0000000u;
-constexpr uint32_t kBytes = 16u * 1024u * 1024u, kLine = 32, kRow = 1024;   // (a row is 1 KB: docs/HARDWARE_AUDIT.md)
+constexpr uint32_t kBytes = 16u * 1024u * 1024u, kLine = 32, kRow = 1024;   // a row is 1 KB (docs/HARDWARE_AUDIT.md)
 
 struct Setting { uint8_t burst, pipe; };   // the memory's burst length; how many clocks later the controller takes the data
 constexpr Setting kSettings[] = {{2, 2}, {1, 2}, {1, 1}, {1, 0}, {2, 1}, {2, 0}};   // the first is the stock firmware's

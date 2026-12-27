@@ -29,7 +29,7 @@ constexpr int kRest = 2;                              // rounds played as writte
 enum : uint8_t { kPurposePick = 1, kPurposeStray };
 
 uint32_t swapped(uint32_t o, uint32_t pair) {
-    const uint32_t a = 4 * (pair & 7), b = pair >> 2 & 28, x = (o >> a ^ o >> b) & 7;   // count-ok: a nibble a door
+    const uint32_t a = 4 * (pair & 7), b = pair >> 2 & 28, x = (o >> a ^ o >> b) & 7;   // a nibble a door
     return o ^ x << a ^ x << b;
 }
 uint32_t both(uint32_t pair) { return 1u << (pair & 7) | 1u << (pair >> 4 & 7); }   // its doors, a bit each
@@ -90,7 +90,7 @@ uint32_t choose(const State& s, uint32_t dice, uint32_t ok, int most, int soon) 
             if (doors & ~left) continue;
             left ^= doors;
             order = swapped(order, pair);
-            now |= pair << 8 * n++;   // count-ok: a byte a pair
+            now |= pair << 8 * n++;   // a byte a pair
             const int p = ((int)pair - soon) & 7, q = ((int)(pair >> 4) - soon) & 7;
             if (soon >= 0) w -= 8 * (p < q ? p : q);
         }
@@ -111,12 +111,12 @@ void turnTails(State& s, int playing) {   // the tram that is out keeps its way
 
 uint32_t heldDoors(const Hand* h) {
     uint32_t doors = 0;
-    if (h && h->let == Hand::kHeld) for (uint32_t k = h->keys; k; k >>= 4) doors |= 1u << (k & 15) >> 1;   // count-ok: a nibble a key
+    if (h && h->let == Hand::kHeld) for (uint32_t k = h->keys; k; k >>= 4) doors |= 1u << (k & 15) >> 1;   // a nibble a key
     return doors;
 }
 
 // Names a hold of two doors by the line it began on and the doors: letting a third go a little late leaves a hold that began there too.
-uint32_t holdOf(const Hand& h) { return (uint32_t)(h.from / kStep) << 8 | (h.keys & 0xff); }   // count-ok: Hand::keys' two newest
+uint32_t holdOf(const Hand& h) { return (uint32_t)(h.from / kStep) << 8 | (h.keys & 0xff); }   // Hand::keys' two newest
 
 DBOY_COLD void deal(State& s, const WorldIn& in, int beat, WorldOut& out) {
     s.pairs = choose(s, core::rnd(in.seed, (uint8_t)beat, s.swaps, kPurposePick), 0xff, s.knob[kShunt], -1);
@@ -171,7 +171,7 @@ DBOY_COLD void turn(State& s, int n, int beat, uint32_t ok) {   // the next that
 // Two trams swap now, by hand: the two whose doors are held (`key`: SWAP), or the best that are free
 DBOY_COLD void swapNow(State& s, const WorldIn& in, int beat, int sub, bool key) {
     uint32_t pair;
-    if (key && __builtin_popcount(heldDoors(in.hand)) == 2) {   // count-ok: two doors
+    if (key && __builtin_popcount(heldDoors(in.hand)) == 2) {
         pair = in.hand->keys - 0x11;   // its two nibbles, each a door + 1
         s.crossed = s.crossed == holdOf(*in.hand) ? 0 : holdOf(*in.hand);
     } else {
@@ -334,7 +334,7 @@ Heard heard(const State& s, const Hand* h, Tick t) {
 
 int awayFrom(uint32_t order) {
     int n = 0;
-    for (uint32_t x = order ^ kHomeOrder; x; x >>= 4) n += (x & 15) != 0;   // count-ok: a nibble
+    for (uint32_t x = order ^ kHomeOrder; x; x >>= 4) n += (x & 15) != 0;
     return n;
 }
 

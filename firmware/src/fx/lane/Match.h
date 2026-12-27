@@ -17,7 +17,7 @@ struct Match {
         took = made = 0.0f;
         if (in < 1e-6f || now < least * in) return;   // quiet: the next hit gets the last one's gain
         const float to = sqrtf(in / (out + 1e-7f));
-        gain += k * (fmaxf(0.3f, fminf(to, 2.5f)) - gain);   // count-ok: -10 to +8 dB
+        gain += k * (fmaxf(0.3f, fminf(to, 2.5f)) - gain);   // -10 to +8 dB
     }
 };
 

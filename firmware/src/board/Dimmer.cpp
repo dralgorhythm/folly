@@ -10,7 +10,7 @@ Dimmer dimmer;
 
 static const char* const kFile = "LIGHT.TXT";
 constexpr uint32_t kWaveHz = 250, kTicks = 1000;   // low in the driver's range: what the light puts on the supply is then hardest to hear
-constexpr uint32_t kRestMs = 800;                  // (as Ui::kKeepMs)
+constexpr uint32_t kRestMs = 800;                  // as Ui::kKeepMs
 
 static void pinTo(uint32_t mode, uint32_t alternate) {
     GPIO_InitTypeDef g = {};
@@ -31,9 +31,9 @@ void Dimmer::backlight(bool on) {
         TIM23->CR1 &= ~TIM_CR1_CEN;
         return;
     }
-    TIM23->CCR3 = (uint32_t)permille;   // (preloaded: a turn of the knob takes at the next wave)
+    TIM23->CCR3 = (uint32_t)permille;   // preloaded: a turn of the knob takes at the next wave
     if (TIM23->CR1 & TIM_CR1_CEN) return;
-    // APB1's timers run at twice its clock (its prescaler is not 1). System_Initialize has the timer clocked.
+    // APB1's timers run at twice its clock (its prescaler is not 1). System_Initialize clocks the timer.
     TIM23->PSC = HAL_RCC_GetPCLK1Freq() * 2u / (kWaveHz * kTicks) - 1u;
     TIM23->ARR = kTicks - 1u;
     TIM23->CCMR2 = (TIM23->CCMR2 & ~(TIM_CCMR2_OC3M | TIM_CCMR2_CC3S)) | (6u << TIM_CCMR2_OC3M_Pos) | TIM_CCMR2_OC3PE;   // PWM mode 1
@@ -60,7 +60,7 @@ void Dimmer::load() {
 
 void Dimmer::keep(uint32_t now, bool busy) {
     if (!due_ || busy || now - setAt_ < kRestMs) return;
-    due_ = false;   // (one try: a card that takes no writes says so at the next save, and the setting holds until the power goes)
+    due_ = false;   // one try: a card that takes no writes says so at the next save, and the setting holds until the power goes
     app::Str<app::Brightness::kText> t;
     now_.print(t);
     card.writeText(ownPath(kFile), t.c_str(), (size_t)t.size());

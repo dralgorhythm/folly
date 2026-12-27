@@ -1,7 +1,5 @@
-// SPEED (#1486): a lane that plays its own steps at half or double time. HALF is the lane's music with every time doubled, two passes of the
-// Ground for one; DOUBLE is every time halved, two in one. So the same random lane, as written, says what each must play: every hit, roll, early or
-// late step, pass condition and length. Then a song's slots, a card on top, recording and PRINT.
-//   ctest --test-dir tests/build -R speed
+// SPEED: a lane's own steps at half or double time. The same random lane as written, its times doubled (HALF, two passes of the Ground for
+// one) or halved, says what each must play.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,7 +63,7 @@ struct Run {
     }
 };
 
-// A lane of random steps: `fine` for DOUBLE, whose times have to halve to whole ticks
+// `fine`: for DOUBLE, whose times have to halve to whole ticks
 void deal(const Project& pj, Ground& g, uint32_t seed, bool fine) {
     std::mt19937 rng(seed);
     LaneHead& h = g.lanes[kLane];
@@ -87,6 +85,7 @@ void deal(const Project& pj, Ground& g, uint32_t seed, bool fine) {
 }
 
 void testTimes() {
+    int played = 0;
     for (uint32_t seed = 1; seed <= 300; ++seed)
         for (const int rate : {PR_HALF, PR_DOUBLE}) {
             Run plain, sped;
@@ -95,13 +94,13 @@ void testTimes() {
             const int bars = 2 * plain.pj->grounds[0].bars;
             plain.bars(rate == PR_HALF ? bars : 2 * bars);
             sped.bars(rate == PR_HALF ? 2 * bars : bars);
-            const uint32_t end = (uint32_t)((rate == PR_HALF ? bars : 2 * bars) * kBar) - (uint32_t)kStep;   // (short of the step read ahead)
+            const uint32_t end = (uint32_t)((rate == PR_HALF ? bars : 2 * bars) * kBar) - (uint32_t)kStep;   // short of the step read ahead
             const std::vector<Note> want = plain.below(end), got = sped.below(rate == PR_HALF ? end * 2 : end / 2);
-            CHECK(!want.empty() || seed, "(the lane plays)");
+            played += !want.empty();
             CHECK(want.size() == got.size(), "seed %u rate %d: %zu hits, not %zu", seed, rate, got.size(), want.size());
             for (size_t i = 0; i < want.size() && i < got.size(); ++i) {
                 uint32_t t = rate == PR_HALF ? want[i].tick * 2 : want[i].tick / 2;
-                const bool first = want[i].tick < (uint32_t)kStep;   // (at PLAY nothing sounds before the first line)
+                const bool first = want[i].tick < (uint32_t)kStep;   // at PLAY nothing sounds before the first line
                 if (got[i].tick == t && got[i].pitch == want[i].pitch) continue;
                 CHECK(first, "seed %u rate %d: hit %zu on tick %u, note %d; not %u, %d", seed, rate, i, got[i].tick, got[i].pitch, t, want[i].pitch);
                 if (!first) break;
@@ -112,9 +111,10 @@ void testTimes() {
                 if (a - b > 3 || b - a > 3) { CHECK(false, "seed %u rate %d: hit %zu is %.0f samples long, not %.0f", seed, rate, i, b, a); break; }
             }
         }
+    CHECK(played > 590, "%d of 600 lanes play", played);
 }
 
-// The song: each slot starts its passes again, so HALF over a slot played twice is one pass, and a slot played once is the first half
+// Each slot starts its passes again
 void testSong() {
     Run r;
     Ground& g = r.pj->grounds[0];
@@ -135,7 +135,7 @@ void testSong() {
     CHECK(got == want, "%zu hits, the third at %u, the fifth at %u", got.size(), got.size() > 2 ? got[2] : 0, got.size() > 4 ? got[4] : 0);
 }
 
-// FILL held: the last hit of each bar rolls, as it sounds at the lane's SPEED; one read ahead over the wrap looks at its own pass
+// One read ahead over the wrap looks at its own pass
 void testFill() {
     for (const int rate : {PR_HALF, PR_DOUBLE}) {
         Run r;
@@ -149,14 +149,13 @@ void testFill() {
         r.tp->fillLanded = 1;
         r.start();
         r.bars(4);
-        std::vector<int> rolls;   // the steps that sounded three times (from the second bar: Energy moves on a bar line)
+        std::vector<int> rolls;   // steps that sounded three times
         const std::vector<Note> v = r.below(4 * kBar - kStep);
         for (size_t i = 0; i + 2 < v.size(); ++i) if (v[i + 2].tick - v[i].tick < (uint32_t)(rate == PR_HALF ? 2 * kStep : kStep)) rolls.push_back((int)((v[i].tick + kStep / 2) / kStep));
         CHECK(rolls == (rate == PR_HALF ? std::vector<int>{16, 40, 48} : std::vector<int>{26, 42, 58}), "rate %d: %zu rolls, the first on step %d, of %zu hits", rate, rolls.size(), rolls.empty() ? -1 : rolls[0], v.size());
     }
 }
 
-// The playhead every page and light reads (stepSounding) is on the step that sounds, at each line of four passes, whatever the lane's LENGTH
 void testPlayhead() {
     for (const int rate : {PR_NORMAL, PR_HALF, PR_DOUBLE}) for (const int len : {16, 12, 7, 32}) {
         Run r;
@@ -173,7 +172,6 @@ void testPlayhead() {
     }
 }
 
-// A card that doubles a lane at HALF has it as written; one that halves it leaves it at HALF
 void testCard() {
     for (const int card : {1, -1}) {
         Run r;
@@ -193,7 +191,6 @@ void testCard() {
     }
 }
 
-// A tap where a step sounds is written to that step, and PRINT writes what was heard
 void testKept() {
     for (const int rate : {PR_HALF, PR_DOUBLE}) {
         Run r;
@@ -220,7 +217,7 @@ void testKept() {
                 }
                 CHECK(any, "(the tap is kept, rate %d, step %d, tick %u, tap %d)", rate, r.tp->gstep, r.sink.notes[seen].tick, taps);
                 ++taps;
-                seen = r.sink.notes.size() - 1;   // (its own note is no step's)
+                seen = r.sink.notes.size() - 1;   // its own note is no step's
             }
         }
         CHECK(taps > 10, "(%d taps)", taps);

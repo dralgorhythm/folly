@@ -1,5 +1,4 @@
-// The show (app/UiShow.cpp): the demo plays by itself, and the first touch gives everything back as it was: every byte of the song, the cards on the
-// table, the page, UNDO, and the work kept on the card.
+// The show (app/UiShow.cpp): the demo plays by itself, and the first touch gives everything back.
 #include <stdio.h>
 #include <string.h>
 
@@ -47,7 +46,7 @@ struct Rig {
     void run(int blocks) {
         for (int b = 0; b < blocks; ++b) {
             seq->process(32, sv.now);
-            if (b % 8 == 0) { sv.now += 6; ui->tick(); }   // (8 blocks of 32 are 5.8 ms)
+            if (b % 8 == 0) { sv.now += 6; ui->tick(); }   // 8 blocks of 32 are 5.8 ms
         }
     }
     void rest() { run(3000); }
@@ -55,7 +54,6 @@ struct Rig {
     std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
 };
 
-// What must be as it was
 struct Was {
     std::unique_ptr<Project> pj{new Project};
     CardTable cards;
@@ -74,7 +72,7 @@ struct Was {
     }
 };
 
-static void prepare(Rig& r) {   // a song with some work in it, a card on the table and a lane muted
+static void prepare(Rig& r) {   // some work in it, a card on the table and a lane muted
     r.ui->turn(0, 3);
     r.run(3000);
     r.ui->layerDown(3); r.ui->layerUp(3);
@@ -116,7 +114,7 @@ static void testAnyInput() {
         r.rest();
         was.check(r, std::string(t.name) + ", later");
         ok(!r.ui->shift() && !r.ui->recWaits(), std::string(t.name) + ": nothing is left held");
-        r.key(Key::Play);   // and the panel answers again
+        r.key(Key::Play);
         r.run(400);
         ok(r.tp.playing, std::string(t.name) + ": PLAY plays");
         r.key(Key::Stop);
@@ -154,12 +152,11 @@ static void testGoesRound() {
     ok(world && home, "it shows HOME and the worlds");
     ok(r.ui->showLoops() == 1 && r.tp.playing && r.ui->showing(), "once round: " + std::to_string(r.ui->showLoops()));
     ok(r.sink.lanes == (1u << cap::kLanes) - 1, "every lane has played");
-    // the second time round starts as the first did
     std::unique_ptr<Project> demo(new Project);
     makeDemo(*demo);
     for (int l = 0; l < cap::kLanes; ++l) ok(laneMuted(*r.pj, r.tp, l) == (demo->sounds[l].mute != 0), "lane " + std::to_string(l + 1) + " starts the lap as the set does");
     ok(!r.tp.cards.any(), "no card is left on the table");
-    ok(r.sv.keeps == 0 || r.sv.keeps == 1, "the show itself keeps nothing");
+    ok(r.sv.keeps == 0, "the show itself keeps nothing");
 }
 
 static void testNotNow() {
@@ -186,7 +183,7 @@ static void testNotNow() {
     ok(!r.ui->showing(), "a touch in between lets the question go");
 }
 
-static void testWires() {   // MIDI in changes nothing and does not end it; PRINT finds none of the demo's hits afterwards
+static void testWires() {
     Rig r;
     prepare(r);
     const Was was(r);
@@ -204,7 +201,7 @@ static void testWires() {   // MIDI in changes nothing and does not end it; PRIN
     ok(!memcmp(was.pj->grounds, r.pj->grounds, sizeof was.pj->grounds), "PRINT has nothing of the demo's to keep: " + r.toast());
 }
 
-static void testWaitsForSamples() {   // its drums may be on the card: bar 1 has its kick
+static void testWaitsForSamples() {   // its drums may be on the card
     for (const bool comes : {true, false}) {
         Rig r;
         prepare(r);

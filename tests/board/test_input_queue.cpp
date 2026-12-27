@@ -1,5 +1,5 @@
-// board::SpscRing and board::PadStamp (firmware/src/board/Input.h): the key path from the keypad interrupt to the frame loop's drain.
-// Two threads stand in for the interrupt and the main loop; the ring is kept small so it runs full and empty thousands of times.
+// The key path from the keypad interrupt to the main loop (firmware/src/board/Input.h), a thread for each. The ring is small so that
+// it runs full and empty thousands of times.
 #include <atomic>
 #include <cstdio>
 #include <thread>
@@ -7,7 +7,7 @@
 #include "board/Input.h"
 
 #ifdef __SANITIZE_THREAD__
-constexpr uint32_t kShare = 10;   // the sanitizer reports a race the first time it sees one, and each step costs it ten times as much
+constexpr uint32_t kShare = 10;   // a race is reported the first time it is seen, and each step costs ten times as much
 #else
 constexpr uint32_t kShare = 1;
 #endif
@@ -37,12 +37,11 @@ static void ringSingleThread() {
     InputEvent out{};
     CHECK(!r.pop(out));
     for (uint32_t i = 0; i < 4; ++i) CHECK(r.push(ev(i)));
-    CHECK(!r.push(ev(99)));   // full: refused, nothing overwritten
+    CHECK(!r.push(ev(99)));   // refused, nothing overwritten
     for (uint32_t i = 0; i < 4; ++i) { CHECK(r.pop(out)); CHECK(same(out, ev(i))); }
     CHECK(!r.pop(out));
 }
 
-// every event arrives once, in order, whole, however the two sides interleave
 static void ringInterleaved() {
     constexpr uint32_t kN = 2000000 / kShare;
     board::SpscRing<InputEvent, 4> r;
@@ -62,11 +61,11 @@ static void ringInterleaved() {
     producer.join();
     CHECK(bad == 0);
     CHECK(!r.pop(out));
-    CHECK(refused > 0);   // the full path was exercised
+    CHECK(refused > 0);
     std::printf("ring: %u events, %u full refusals, %u out of order or torn\n", kN, refused.load(), bad);
 }
 
-// indices wrap at 2^32 without losing the full/empty distinction
+// The indices wrap at 2^32.
 static void ringWraps() {
     board::SpscRing<InputEvent, 8> r;
     InputEvent out{};
@@ -89,7 +88,7 @@ static void stampSemantics() {
     CHECK(s.take(9) == 1);        // a stamp of cycle 0 still counts
 }
 
-// The line's level alone (no edges) finds every change of a chip that pulls it from a change until the next read, and never reads a dead line every pass
+// The chip pulls the line from a change until the next read. A dead line must not be read every pass.
 static void lineLevel() {
     board::PadLine l;
     bool low = false;
@@ -114,7 +113,6 @@ static void lineLevel() {
     CHECK(!dead.owes(false) && dead.owes(true));   // it went up once: trusted again
 }
 
-// an interrupt racing the read: every stamp an interrupt sets is taken by exactly one read, never cleared unseen or taken twice
 static void stampInterleaved() {
     constexpr uint32_t kMarks = 1000000 / kShare;
     board::PadStamp s;
@@ -125,7 +123,7 @@ static void stampInterleaved() {
     std::thread isr([&] {
         for (uint32_t i = 1; i <= kMarks; ++i) {
             if (s.mark(i * 2u)) { ++sets; setSum += i * 2u | 1u; }
-            if (i == kMarks / 2) while (takes.load(std::memory_order_acquire) == 0) std::this_thread::yield();   // at least one read lands mid-run, so taken > 1 holds on any scheduler
+            if (i == kMarks / 2) while (takes.load(std::memory_order_acquire) == 0) std::this_thread::yield();   // so taken > 1 holds on any scheduler
         }
         done.store(true, std::memory_order_release);
     });

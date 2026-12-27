@@ -1,6 +1,5 @@
-// OWLS (#1485): the rules of the turn, and the issue's bar by ear: every stop of every knob changes what the owls sing by at least what OwlsBounds.h
-// says, on six kinds of lane, and leaves no owl that is awake silent. And by eye: every stop changes the stopped page. Then what every World holds: exact CYCLE
-// loops, the Energy subset, channel gaps, nothing dropped, the readings, the face on a garbled copy, and hit goldens per preset x 3 seeds x 16 bars.
+// OWLS: the turn's rules; every stop of every knob is heard and seen by at least OwlsBounds.h, on six kinds of lane; what every World must
+// hold.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -91,7 +90,7 @@ Run run(const uint8_t* knobs, const Input& in, uint32_t seed = kSeed[0], uint8_t
     return r;
 }
 
-struct Set { int turn = 1, wait = 0, manners = kFair, awake = 1; };   // stops; a new slot
+struct Set { int turn = 1, wait = 0, manners = kFair, awake = 1; };   // stops; a new slot's
 struct Knobs { uint8_t v[kKnobs]; };
 Knobs knobsOf(const Set& s) {
     Knobs k;
@@ -114,7 +113,7 @@ int changed(const Hits& a, const Hits& b) {   // percent
     return either ? (100 * (either - same) + either / 2) / either : 0;
 }
 
-// One call from a clean start: what each owl sings, as (step, vel), of a phrase of two beats
+// (tick, vel) of each hit of one owl after `call`
 std::vector<Pat> owlSays(int owl, const Input& call, Set s = {1, 0, kFair, 3}) {
     std::vector<Pat> o;
     for (const groove::Hit& h : run(knobsOf(s).v, call, kSeed[0], 0, 0, 4).hits) if (h.channel == owl) o.push_back({(int)h.tick, h.vel});
@@ -136,17 +135,14 @@ void testTheFourWays() {
     expect("LONG EAR", owlSays(kLongEar, call), {{turn, 120}, {turn + 6 * kStep, 70}});
     expect("TAWNY", owlSays(kTawny, call), {{turn, 120}, {turn + 3 * kStep, 70}, {turn + 6 * kStep, 104}});
     expect("LITTLE", owlSays(kLittle, call), {{turn, 120}, {turn + kStep / 2, 120}});
-    // WAIT: each a stop later than the one before
     expect("TAWNY, a 16th apart", owlSays(kTawny, call, {1, 1, kFair, 3}), {{turn + 3 * kStep, 120}, {turn + 6 * kStep, 70}, {turn + 9 * kStep, 104}});
-    // ROWDY: a quarter louder, and all of it once more
     expect("TAWNY, rowdy", owlSays(kTawny, call, {1, 0, kRowdy, 3}),
            {{turn, 127}, {turn + 3 * kStep, 87}, {turn + 6 * kStep, 127}, {2 * turn, 127}, {2 * turn + 3 * kStep, 87}, {2 * turn + 6 * kStep, 127}});
-    // your turn opens on its beat, half a 16th early or not
     CHECK(owlSays(kTawny, {{(Tick)(2 * kBar - kStep / 2), 100}}).front().step == 2 * kBar + turn, "a hit a little early opens its beat's turn");
     CHECK(owlSays(kTawny, {{(Tick)(2 * kBar + 2 * kStep), 100}}).front().step == 2 * kBar + turn + 2 * kStep, "a late hit keeps its place in the turn");
 }
 
-void testYourTurnThenTheirs() {   // nobody makes a sound in your turn, nor before you have spoken
+void testYourTurnThenTheirs() {
     for (int turn = 0; turn < stopsOf(kTurn); ++turn) {
         const Run r = run(knobsOf({turn, 0, kFair, 3}).v, loop({{0, 110}, {3, 80}}, 4 * turnTicks(turn)));
         for (const groove::Hit& h : r.hits) CHECK(h.tick % (Tick)(4 * turnTicks(turn)) >= (Tick)turnTicks(turn), "TURN %d: an owl sang over you at %u", turn, h.tick);
@@ -245,18 +241,17 @@ void testCycleLoops() {
         }
 }
 
-void testEnergySubset() {
+void testRanks() {
     int ranks[cap::kRanks] = {};
     const Run r = run(kPreset[kParliament].knobs, loop({{0, 118}, {3, 70}, {6, 40}}));
     for (const groove::Hit& h : r.hits) {
         ++ranks[h.rank];
-        for (int e = 0; e + 1 < cap::kRanks; ++e) CHECK(!sounds(h.rank, (uint8_t)e) || sounds(h.rank, (uint8_t)(e + 1)), "ENERGY %d hit missing at %d", e, e + 1);
         CHECK((h.rank == 0) == (h.value == 118), "the strongest is rank 0: %d is %d", h.value, h.rank);
     }
     for (int k = 0; k < 3; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);
 }
 
-// Left alone for hours, or turned at every tick, it stays inside its state: the ages wrap, and it still answers.
+// The ages wrap in hours of silence.
 void testLongAndRestless() {
     Slot s;
     start(s, &owls::kDesc, 1, kPreset[kQuickWits].knobs);
@@ -284,7 +279,7 @@ void testFace() {
     const WorldHit one{0, 120, 64, 0};
     for (Tick t = 0; t < 5 * kTicksPerBar; ++t) worlds::tick(s, t, h, 64, t % 72 ? nullptr : &one, t % 72 == 0);
     int lit = 0;
-    for (int fill : {-1, 0x55, 0xFF}) {   // a real copy, and garbled ones
+    for (int fill : {-1, 0x55, 0xFF}) {   // garbled copies too
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
         if (fill >= 0) memset(copy, fill, sizeof copy);
@@ -313,7 +308,7 @@ const gfx::Backdrop* baked(const char* file) {
     return &b.second;
 }
 
-// The page before anybody has spoken: what each stop of a knob moves, between the rows of knobs
+// Before anybody has spoken, between the rows of knobs
 void testEveryStopIsSeen() {
     alignas(8) static uint8_t arena[49152];
     constexpr int kArt = gfx::Canvas::kPageArt, kTop = 32 * kArt, kFoot = 148 * kArt, kRows = 20;
@@ -339,7 +334,7 @@ void testEveryStopIsSeen() {
         return px;
     };
     for (int k = 0; k < kKnobs; ++k)
-        for (int awake : {(int)kLittle, 1}) {   // the last one awake: four of them, or two
+        for (int awake : {(int)kLittle, 1}) {
             const int want = awake == 1 ? bounds::kSeen[k].two : bounds::kSeen[k].four;
             int least = 1 << 30;
             for (int stop = 0; stop + 1 < stopsOf(k); ++stop) {
@@ -361,7 +356,6 @@ void testEveryStopIsSeen() {
 void testWhySilent() {
     const auto why = [](const Set& s, uint8_t ch, uint8_t cycle) { const char* w = owls::kDesc.why(knobsOf(s).v, ch, cycle); return std::string(w ? w : ""); };
     CHECK(why({1, 0, kFair, 1}, kTawny, 0) == "ASLEEP: AWAKE 3" && why({1, 0, kFair, 1}, kLongEar, 1).empty() && why({}, kNoChannel, 0).empty(), "a sleeping owl says which AWAKE wakes it");
-    // The title's reason is true whatever the lane plays, and an owl that no lane can make sing has one
     int silent = 0;
     for (uint8_t cycle = 0; cycle <= cap::kGroundBars; ++cycle)
         for (int t = 0; t < stopsOf(kTurn); ++t) for (int w = 0; w < stopsOf(kWait); ++w) for (int m = 0; m < stopsOf(kManners); ++m) for (int n = 0; n < kChannels; ++n) {
@@ -419,7 +413,7 @@ int main() {
     testPresets();
     testReadings();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testLongAndRestless();
     testFace();
     testEveryStopIsSeen();

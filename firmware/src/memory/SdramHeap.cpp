@@ -14,7 +14,7 @@ constexpr uintptr_t kBase = memory::kSdram;
 constexpr size_t kAlign = 32;                 // one Cortex-M7 cache line
 
 volatile bool gEnabled = false;
-uintptr_t gNext = 0, gEnd = 0;             // (tools/sample_room.py reads both)
+uintptr_t gNext = 0, gEnd = 0;             // tools/sample_room.py reads both
 bool gSealed = false;
 memory::LateAllocs gLate;
 

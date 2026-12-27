@@ -43,8 +43,7 @@ DBOY_COLD void FxReverb::prepare(float sr) {
 #else
     const float coreSr = sr;
 #endif
-    core_.prepare(coreSr, 8, nemesis::dsp::ReverbCore::Mixing::Hadamard, kLineMs[7] * kSizeMax + 2.0f, 200.0f);
-    core_.setDiffuserCount(4);
+    core_.prepare(coreSr, kLineMs[7] * kSizeMax + 2.0f, 200.0f);
     for (int i = 0; i < 4; ++i) core_.setDiffuserDelayMs(i, kDiffMs[i]);
     core_.setDiffusion(kHallDiffusion);
     core_.setInputLpHz(10000.0f);
@@ -239,7 +238,7 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
 }
 
 float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool steady) {
-    constexpr int kBlock = 64;   // count-ok: the engines' scratch block (FxSection hands in 64)
+    constexpr int kBlock = 64;   // the engines' scratch block (FxSection hands in 64)
     float wl[kBlock], wr[kBlock];
     float peak = 0.0f;
     const float half = 0.5f * inputGain(n);   // 0.5 exactly unless FREEZE moved it, so the plain sum bit for bit

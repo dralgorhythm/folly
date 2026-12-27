@@ -1,25 +1,12 @@
-// The audio render goldens: every scene below is rendered with the firmware's audio configuration and compared against tests/audio/golden.
-// Scenes: the factory projects through the whole instrument, the sampler alone, each effect, a chord on each PRISM model, and the PRISM
-// presets of the library.
-//
-// The host tests round a*b+c twice (-ffp-contract=off, tests/CMakeLists.txt), so the arithmetic cannot depend on an inlining context, and the
-// gate is exact: a scene passes when its render is bit-identical to the golden (the FNV-1a hash of every float). The tolerance is the index's
-// last column ("exact" or dB; DBOY_AUDIO_GOLDEN_TOL for a new scene). Every scene that is not bit-identical is printed with the SNR of its stored
-// windows, so a reviewer can tell arithmetic drift (about 100 dB: a 1e-5 change of one filter coefficient) from a change in the sound (well
-// under 60). A scene with no golden, a golden with no scene (a rename), a NaN or Inf, or a silent render fails.
-//
-// audio_golden_fused_test is this file and the sound code with a*b+c rounded once, as the board does it, against the same goldens at 60 dB
-// (DBOY_AUDIO_GOLDEN_FUSED): where one rounding against two drifts apart, in a feedback loop say, it fails. It runs on main (tools/test_part.py)
-// and rewrites nothing.
-//
-// The exact hashes hold for one host (x86-64) and one glibc: makeParams calls libm, whose last bits change between versions. CI's runner
-// image is pinned for that reason (.github/workflows/ci.yml); an image bump that moves them is a regenerate. The index
-// records the toolchain the goldens were made on. Never compare these hashes with WASM or ARM.
-//
-//   DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test     rewrites the goldens (keeping each scene's tolerance). A changed golden needs its
-//                                                          reason in the pull request. When the gate fails in CI, the job uploads the
-//                                                          runner's regenerated goldens as the artifact "audio-golden".
-//   tests/build/audio_golden_test SCENE                     renders only the scenes whose name starts with SCENE
+// Fails when a scene's render is not the golden's, bit for bit (tests/audio/golden: an FNV-1a hash of every float, and three stored windows). A
+// tolerance in dB stands in the index's last column. About 100 dB is arithmetic drift, well under 60 a change in the sound.
+// The host rounds a*b+c twice (-ffp-contract=off, tests/CMakeLists.txt), so the arithmetic cannot depend on inlining. audio_golden_fused_test is this
+// file with a*b+c rounded once, as the board does it, at 60 dB (DBOY_AUDIO_GOLDEN_FUSED); it runs on main (tools/test_part.py) and rewrites nothing.
+// The hashes hold for x86-64 and one glibc, whose libm changes in its last bits between versions: CI's runner image is pinned for it
+// (.github/workflows/ci.yml), and a bump that moves them is a regenerate. Never compare them with WASM or ARM.
+// DBOY_UPDATE_GOLDEN=1 tests/build/audio_golden_test rewrites the goldens and keeps the tolerances; the reason goes in the pull request. A failed CI job
+// uploads the runner's own as "audio-golden".
+// tests/build/audio_golden_test SCENE renders only the scenes whose name starts with SCENE
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -46,10 +33,10 @@ namespace {
 
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 32;
-constexpr int kWindows = 3, kWindowFrames = 256;   // what is stored per scene: three windows of stereo frames, at 10%, 50% and 90%
+constexpr int kWindows = 3, kWindowFrames = 256;   // stereo frames, at 10%, 50% and 90%
 constexpr double kExact = INFINITY;
 double parseTol(const char* w) { return strcmp(w, "exact") == 0 ? kExact : atof(w); }
-const double kNewTol = parseTol(DBOY_AUDIO_GOLDEN_TOL);   // a new scene's tolerance
+const double kNewTol = parseTol(DBOY_AUDIO_GOLDEN_TOL);
 
 std::string toolchain() {
 #if defined(__clang__)
@@ -61,7 +48,7 @@ std::string toolchain() {
     return c + "/glibc-" + gnu_get_libc_version();
 }
 
-struct Render { std::vector<float> lr; };   // interleaved L/R
+struct Render { std::vector<float> lr; };
 struct Scene { std::string name; std::function<void(Render&)> render; };
 
 SampleLib& factoryLib() {
@@ -75,7 +62,6 @@ SampleLib& factoryLib() {
     return *lib;
 }
 
-// The whole instrument playing `pj` for `seconds` from the top.
 void playProject(Project& pj, double seconds, Render& out) {
     Transport tp;
     auto* inst = new audio::Instrument;
@@ -101,13 +87,12 @@ Scene boot() {
             }};
 }
 
-// app::makeExactScene, its sliced lane's sample cut in four
 Scene exactScene() {
     return {"exact-v10", [](Render& o) {
                 static Project pj;
                 makeExactScene(pj);
                 const SampleLib& lib = factoryLib();
-                const int smp = 5;   // the sliced lane's sample (DEMO's lane 10)
+                const int smp = 5;   // the sliced lane's (DEMO's lane 10)
                 SliceMap* m = sliceMapFor(pj, smp);
                 m->sample = smp;
                 m->count = 4;
@@ -117,7 +102,6 @@ Scene exactScene() {
             }};
 }
 
-// The default project with only its sampler lanes playing (lane = sound: today's part C's lanes).
 void soloSampler(Project& pj) {
     for (Sound& s : pj.sounds) s.mute = s.engine != core::unit::Sampler;
 }
@@ -126,13 +110,12 @@ Scene sampler() {
     return {"sampler-drums", [](Render& o) {
                 static Project pj;
                 makeDefaultProject(pj);
-                soloSampler(pj);   // the drums a new project plays
+                soloSampler(pj);
                 playProject(pj, 3.0, o);
             }};
 }
 
-// The default project (drums and part A) with one effect engaged. Its effects rows go by sound (lane = sound): today's part A is lanes 1-3,
-// its drums lanes 8-10.
+// lane = sound: the synths are lanes 1-3, the drums lanes 8-10
 constexpr int kPartA[] = {0, 1, 2}, kDrums[] = {7, 8, 9};
 Scene effect(const char* name, std::function<void(Project&)> set) {
     return {std::string("fx-") + name, [set](Render& o) {
@@ -143,7 +126,7 @@ Scene effect(const char* name, std::function<void(Project&)> set) {
             }};
 }
 
-// Lane 1's phrase with a chord (the presets scenes play it): eight notes, two chords, at 150 bpm.
+// Eight notes, two chords, at 150 bpm
 void writePhrase(Project& pj) {
     pj.bpm = 150;
     Ground& g = pj.grounds[0];
@@ -162,8 +145,6 @@ void writePhrase(Project& pj) {
     refreshIdle(pj);
 }
 
-// One PRISM model at its defaults on lane 1, playing the phrase for two seconds (the old lean-<preset> scenes' place: a chord on the synth
-// voice by itself, every oscillator model once).
 Scene prismModel(int model) {
     return {"prism-model-" + std::to_string(model), [model](Render& o) {
                 static Project pj;
@@ -178,21 +159,18 @@ Scene prismModel(int model) {
             }};
 }
 
-// Every preset on the list (the factory's three, then the library the card is given) loaded on lane 1 as BROWSE loads it (its pages, its voices
-// trimmed to the budget, its sends and amp, the shared effects' settings it brings) and played through the whole instrument at 0 dB: a phrase
-// with a chord, one second each, one after the other. X06 #140: recorded on the model before the cutover and on v10, bit-identical. C06 #334:
-// the version 1 files read through the any-engine record (converted as they are read) and applyPresetSound, bit-identical again.
+// Every PRISM preset loaded on lane 1 as BROWSE loads it (pages, voices trimmed to the budget, sends, amp and the shared effects it brings)
 Scene presetLibrary() {
     return {"presets-library", [](Render& o) {
                 for (int k = 0; k < presetCount(); ++k) {
                     const int id = presetIdAt(k);
-                    if (presetEngine(id) != core::unit::Prism) continue;   // (the library's synth sounds: every card preset is PRISM since #368)
+                    if (presetEngine(id) != core::unit::Prism) continue;
                     static Project pj;
                     makeNewProject(pj);
                     Sound& s = pj.sounds[0];
                     makeSound(s, core::unit::Prism, engines::paramsOf);
                     s.colour[engines::colour::LEVEL] = 0;
-                    s.voices = 2;   // what a preset with no voices of its own keeps (the factory's three): the old model's part A had two
+                    s.voices = 2;   // what a preset with no voices of its own keeps
                     if (!presetLoad(id)) { printf("FAIL presets-library: preset %d does not load\n", id); return; }
                     if (!applyPresetSound(s.engine, s.params, s.colour, id)) { printf("FAIL presets-library: preset %d does not apply\n", id); return; }
                     applyPresetMovers(s.movers, id);
@@ -215,9 +193,9 @@ std::vector<Scene> scenes() {
     s.push_back(sampler());
     s.push_back(effect("delay", [](Project& p) { for (int i : kPartA) setSend(p, i, 0, 90); for (int i : kDrums) setSend(p, i, 0, 70); }));
     s.push_back(effect("reverb", [](Project& p) { for (int i : kPartA) setSend(p, i, 1, 100); for (int i : kDrums) setSend(p, i, 1, 80); }));
-    s.push_back(effect("chorus", [](Project& p) { p.fx.slots[0] = SLOT_CHORUS; for (int i : kPartA) setSend(p, i, 0, 110); }));   // (X10b: the chorus in slot A)
+    s.push_back(effect("chorus", [](Project& p) { p.fx.slots[0] = SLOT_CHORUS; for (int i : kPartA) setSend(p, i, 0, 110); }));
     s.push_back(effect("comp", [](Project& p) { p.fx.comp[0] = 1; p.fx.comp[1] = 50; p.fx.comp[2] = 6; }));
-    s.push_back(effect("amp", [](Project& p) { p.fx.amp[0][0] = 2; p.fx.amp[0][1] = 100; p.fx.amp[7][0] = 4; p.fx.amp[7][1] = 70; }));   // (two amp slots: the first lane of each)
+    s.push_back(effect("amp", [](Project& p) { p.fx.amp[0][0] = 2; p.fx.amp[0][1] = 100; p.fx.amp[7][0] = 4; p.fx.amp[7][1] = 70; }));   // two amp slots: the first lane of each
     for (int m = 0; m < engines::prism::kModelCount; ++m) s.push_back(prismModel(m));
     s.push_back(presetLibrary());
     return s;
@@ -325,7 +303,7 @@ int main(int argc, char** argv) {
         if (it == golden.end()) { printf("FAIL %s: no golden (a new or renamed scene: DBOY_UPDATE_GOLDEN=1, and why in the pull request)\n", sc.name.c_str()); ++fails; continue; }
         const Golden& g = it->second;
         if (g.frames != frames) { printf("FAIL %s: %zu frames, the golden has %zu\n", sc.name.c_str(), frames, g.frames); ++fails; continue; }
-        if (g.hash == h) continue;   // bit-identical
+        if (g.hash == h) continue;
         std::vector<float> ref;
         const double snr = readWindows(sc.name, ref) ? snrDb(ref, w) : -INFINITY;
 #ifdef DBOY_AUDIO_GOLDEN_FUSED

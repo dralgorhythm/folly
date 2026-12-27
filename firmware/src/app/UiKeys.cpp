@@ -49,14 +49,6 @@ void Ui::turnBack() {
     dirty();
 }
 
-// The knob key goes down or up in the middle of a turn: what is left of it was not meant for the knob that has taken the other's place.
-void Ui::turnLeft() {
-    if (turnEnc_ < 0 || levelAbove() || clock_.nowMs() - turnAt_ >= feel::kSpentMs) return;
-    Bind all[8];   // count-ok: the eight knobs
-    bindings(all);
-    if (layered() || standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
-}
-
 // The knob key down: the level above is there at once, and nobody waits to see whether it was a tap.
 void Ui::knobKeyDown() {
     ps.knobKey = true;
@@ -66,7 +58,6 @@ void Ui::knobKeyDown() {
     holds_.page = levelPage();
     if (holds_.opened) openLevel(true);
     turnOver();
-    turnLeft();
     if (ps.shift && !levelAbove()) say(Toast::HoldAndTurn);
     layers();
     dirty();
@@ -76,7 +67,6 @@ void Ui::knobKeyDown() {
 // a tap by accident must not turn the whole mix.
 void Ui::knobKeyUp() {
     if (!ps.knobKey) return;
-    turnLeft();
     ps.knobKey = false;
     turnBack();
     browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
@@ -268,9 +258,6 @@ void Ui::borrowKeyUp(Key k) {
     }
     const ViewRow* v = viewOfKey(k);
     if (!holds_.borrowUsed || !v || spotShown() != holds_.lent) return;   // (another page was opened from it)
-    const uint32_t now = clock_.nowMs();
-    holds_.spent = now - turnAt_ < feel::kSpentMs ? turnEnc_ : (int8_t)-1;
-    holds_.spentAt = now;
     goTo(holds_.from);
     holds_.back = holds_.fromBack;
 }
@@ -305,12 +292,23 @@ void Ui::worldTap(int i) {
     if (in) { Str<24> name; name.upper(d->name); say(Toast::LaneInName, name.c_str(), i + 1); }
     else say(h.under <= SRC_EUCLID && !laneHits(pattern(), i) ? Toast::LaneNoSteps : Toast::LaneOut, i + 1);
 }
-// The hand still turns as the page goes: what is left of that turn was not meant for the page that comes back.
-bool Ui::turnSpent(int enc) {
-    if (holds_.spent != enc) return false;
+// A turn belongs to the knob it began on until the hand rests: what is left of it is dropped once another knob stands there.
+Ui::KnobHere Ui::knobHere(int enc) const {
+    Bind all[8];
+    bindings(all);
+    const Bind& b = all[enc];
+    constexpr uint32_t kLane = 15u << 14, kStep = 1u << 18;   // whichKnob's lane, and a bit it leaves free
+    const bool lanes = ps.mode == Mode::Sound || ps.mode == Mode::Step || ps.mode == Mode::Notes || ps.mode == Mode::Browse || (ps.mode == Mode::Movers && !wholeMix()) || (ps.mode == Mode::Play && enc >= PlayMode::kBand);   // (MIX and FX have the lane in the Bind; TEMPO, a World and a chord are no lane's)
+    return {(whichKnob(enc) & (lanes ? ~0u : ~kLane)) | (stepKnobs() || ps.lockOn || (ps.held.on && !ps.held.note) ? kStep : 0u), (uint32_t)(uint16_t)b.id << 16 | (uint32_t)(uint8_t)b.arg << 8 | (uint32_t)b.bd};
+}
+bool Ui::turnStrays(int enc) {
     const uint32_t now = clock_.nowMs();
-    if (now - holds_.spentAt >= feel::kSpentMs) { holds_.spent = -1; return false; }
-    holds_.spentAt = now;
+    Turning& t = turns_[enc];
+    const bool goesOn = now - t.at < feel::kSpentMs;
+    t.at = now;
+    if (!goesOn || t.on == knobHere(enc)) { t.strays = false; return false; }
+    if (!t.strays) { t.strays = true; t.strayed = now; }
+    else if (now - t.strayed >= feel::kSpentMs) say(Toast::KnobRests);
     return true;
 }
 

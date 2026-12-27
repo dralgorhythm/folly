@@ -1,5 +1,4 @@
-// WHOLE BREAKS on SWITCHYARD (#1612): a loop in SYNC goes where the trams go (app/Sequencer.cpp syncLane), heard through the whole instrument.
-//   ctest --test-dir tests/build -R ride_break
+// WHOLE BREAKS on SWITCHYARD: a loop in SYNC goes where the trams go (app/Sequencer.cpp syncLane), heard through the whole instrument.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,14 +18,14 @@ static int checks = 0, fails = 0;
 #define CHECK(c, ...) do { ++checks; if (!(c)) { ++fails; printf("FAIL "); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 namespace {
-// cuts: on the beats; one long slice; between the steps, and one a little before its beat, as at a zero crossing
+// in steps; 6.98 and 15.96 are a little before a beat, as at a zero crossing
 const std::vector<std::vector<double>> kCuts = {{0, 4, 8, 12, 16, 20, 24, 28}, {0}, {0, 2.5, 6.98, 11, 15.96, 22.3, 30}};
-const std::vector<double> kPushedCuts = {0, 2.5, 6.9, 11, 15.9, 22.3, 30};   // ... and a tenth of a step before, as a drummer pushes a hit
+const std::vector<double> kPushedCuts = {0, 2.5, 6.9, 11, 15.9, 22.3, 30};   // a tenth of a step early, as a drummer pushes a hit
 constexpr int kSteps = 32, kStepLen = 5512, kLane = 7;   // at 120 a minute the loop is as long as its beats
-// ... in loops as long as the trams' two bars, of one bar and of four
+// as long as the trams' two bars, of one bar and of four
 struct Loop { int steps; std::vector<double> cuts; };
 const std::vector<Loop> kLoops = {{kSteps, kCuts[0]}, {kSteps, kCuts[1]}, {kSteps, kCuts[2]}, {kSteps / 2, {0, 2.5, 6.98, 11}}, {2 * kSteps, {0, 4, 9.5, 15.96, 26, 32, 38.3, 47.97, 57}}};
-// A song of one lane: a loop of `steps`, cut at these of them, aboard SWITCHYARD
+// One lane aboard SWITCHYARD
 void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<uint8_t>& knobs, int steps = kSteps) {
     makeDefaultProject(pj);
     for (Sound& s : pj.sounds) s.mute = 1;
@@ -54,12 +53,11 @@ void rideLoop(Project& pj, const std::vector<double>& cuts, const std::vector<ui
     memcpy(g.worlds[0].knobs, knobs.data(), 4);
 }
 
-// WHOLE BREAKS: a loop in SYNC aboard. The loop says where it is by its pitch, a tone a step and far from its neighbours', each rising a little to its end, so what
-// is heard is held against what the World said: the step, the way it goes, and no hole or click where the loop jumps, wherever its slices were cut
+// The loop says where it is by its pitch: a tone a step, far from its neighbours', each rising a little, which tells forwards from back.
 void wholeBreaks() {
     constexpr int kBar = 2 * kSteps;
     constexpr double kRate = kStepLen * 8.0;
-    const auto tone = [](int step, int steps) { return 300.0 * pow(2.0, 2.5 * (step * 27 % steps) / steps); };   // (27: steps a few apart, a beat or a bar, are not close)
+    const auto tone = [](int step, int steps) { return 300.0 * pow(2.0, 2.5 * (step * 27 % steps) / steps); };   // 27: steps a few apart, a beat or a bar, are not close
     static std::vector<int16_t> loop;
     const auto play = [&](int steps) {
         loop.resize((size_t)(steps * kStepLen));
@@ -75,7 +73,7 @@ void wholeBreaks() {
     it = SampleItem{};
     it.rate = (uint32_t)kRate;
     lib.count = 1;
-    // ... and by hand: a door pressed in time, one a little late, a second finger, and let go
+    // in time, a little late, a second finger, and let go
     struct Press { double at; int key; bool up; };
     const std::vector<Press> hand = {{7.7, 5, false}, {14.2, 5, true}, {20.3, 2, false}, {25.6, 7, false}, {33.2, 2, true}, {39.1, 7, true}, {44.05, 0, false}, {44.3, 0, true}};
     for (size_t c = 0; c < kLoops.size(); ++c) for (bool byHand : {false, true}) for (const auto& knobs : {std::vector<uint8_t>{80, 0, 0, 127}, {80, 127, 0, 127}, {112, 80, 80, 64}, {112, 80, 127, 64}}) {
@@ -91,8 +89,8 @@ void wholeBreaks() {
         tp->pat = 0;
         tp->playing = 1;
         std::vector<float> out;
-        std::vector<int> away;   // as the World said, a line each
-        std::vector<double> since;   // ... and from when in the line that holds (a late key)
+        std::vector<int> away;   // a line each
+        std::vector<double> since;   // from when in the line that holds (a late key)
         int was = -1;
         size_t next = 0;
         while ((int)away.size() <= kBar) {
@@ -105,7 +103,7 @@ void wholeBreaks() {
             else if (!away.empty() && away.back() != now) { away.back() = now; since.back() = (double)out.size() / kStepLen - was; }
             out.insert(out.end(), l, l + 32);
         }
-        const auto freq = [&](double a, double b) {   // between two places, in steps: by its crossings
+        const auto freq = [&](double a, double b) {   // Hz, by zero crossings; a and b in steps
             int n = 0;
             double first = 0, last = 0;
             for (size_t i = (size_t)(a * kStepLen); i < (size_t)(b * kStepLen); ++i) if (out[i] < 0 && out[i + 1] >= 0) { last = (double)i - out[i] / (out[i + 1] - out[i]); if (!n++) first = last; }
@@ -116,7 +114,7 @@ void wholeBreaks() {
             const int step = (s / kSteps * kSteps + ((s + away[(size_t)s]) & worlds::kRideStep)) % steps;
             const bool back = away[(size_t)s] & worlds::kRideBack, twice = away[(size_t)s] & worlds::kRideTwice;
             const double from = since[(size_t)s] + 0.08, end = twice ? since[(size_t)s] + 0.48 : 0.96, half = (from + end) / 2, f = freq(s + from, s + end), up = freq(s + half, s + end) - freq(s + from, s + half);
-            if (twice && since[(size_t)s] > 0.0) continue;   // (its second half comes on time, over the first)
+            if (twice && since[(size_t)s] > 0.0) continue;   // its second half comes on time
             moved += step != s % steps;
             turned += back;
             if (fabs(f / tone(step, steps) - 1.0) > 0.06 || (up > 0) == back) { if (++wrong <= 2) CHECK(false, "loop %d%s, knobs %d %d %d: line %d is step %d%s%s: %.0f Hz for %.0f, %+.0f", (int)c, byHand ? ", by hand" : "", knobs[0], knobs[1], knobs[2], s, step, back ? ", back" : "", twice ? ", twice" : "", f, tone(step, steps), up); }
@@ -129,7 +127,7 @@ void wholeBreaks() {
         CHECK(moved > 4 && (byHand || (turned > 0) == (knobs[1] > 40)), "... and the loop went elsewhere on %d lines, backwards on %d", moved, turned);
     }
 }
-// With every tram at home a loop aboard is the loop as it plays off the trams, sample for sample: no slice waits for its line, and none begins again
+// Sample for sample the loop as it plays off the trams
 void atHome() {
     static std::vector<int16_t> loop((size_t)(kSteps * kStepLen));
     for (size_t i = 0; i < loop.size(); ++i) loop[i] = (int16_t)((i * 7919) % 20011 - 10000);
@@ -162,8 +160,8 @@ void atHome() {
         CHECK(other == out[0].size() && other == out[1].size(), "%d slices, everyone home: another sound from step %.2f on", (int)cuts.size(), (double)other / kStepLen);
     }
 }
-// A slice cut a little before a line is that line's: the loop jumps there to its start, and never past the hit it was cut for. Nor is a scrap of it heard before the
-// loop goes elsewhere: where it goes straight on it plays at its own time, as off the trams
+// A slice cut a little before a line is that line's: the loop jumps there to its start, and no scrap of it is heard before a jump
+// elsewhere.
 void ownStarts() {
     struct Starts : NoteSink {
         struct Start { int line, slice, at, rev; };
@@ -188,7 +186,7 @@ void ownStarts() {
         for (const Starts::Start& x : out.all) {
             if (x.line + 1 >= (int)away.size()) continue;
             const int other = worlds::kRideBack | worlds::kRideTwice, a = away[(size_t)x.line], b = away[(size_t)x.line + 1];
-            const bool on = !((a | b) & other) && a == b;   // (straight on to the next line)
+            const bool on = !((a | b) & other) && a == b;
             const int step = (x.line + away[(size_t)x.line]) & 31;
             const bool back = away[(size_t)x.line] & worlds::kRideBack;
             CHECK((x.rev & 1) == back, "line %d: turned with its tram", x.line);

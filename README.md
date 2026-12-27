@@ -60,9 +60,9 @@ The same C++ runs on the board and, as WebAssembly, in the browser. The board ma
 | The demo song's share of the processor, average | 31.8% | 24.8% |
 | The reverb's share of the processor | 11.6% | 4.7% |
 
-"Before" is mostly our own earlier work. [What changed, and how](docs/IMPROVEMENTS.md) has the rest, with the ideas that failed.
+"Before" is mostly our own earlier work.
 
-You don't need a Drumboy to work on it. The tests play whole songs, turn the knobs and film the screens on your computer. You need CMake, a C++17 compiler, zlib and Python 3 (on Ubuntu or Debian: `apt install cmake g++ zlib1g-dev python3`):
+You don't need a Drumboy to work on it. The tests play whole songs, turn the knobs and film the screens on your computer. With CMake, a C++17 compiler, zlib and Python 3 ([the rest of setting up](docs/CHANGING.md)):
 
 ```sh
 cmake -S tests -B tests/build && cmake --build tests/build -j4
@@ -78,9 +78,9 @@ Worlds, engines, effects, Starters, cards, kits and presets are all open collect
 <details>
 <summary>More for builders</summary>
 
-- `tools/check_all.sh` runs everything: the host tests, the ARM build, and the website in headless Chrome. The firmware needs the Arm GNU toolchain (on the PATH, or `ARM_GNU_ROOT`; on Ubuntu or Debian `apt install gcc-arm-none-eabi`), and the web version needs Emscripten.
+- `tools/check_all.sh` runs everything: the host tests, the ARM build, and the website in headless Chrome.
 - [How a change goes in](docs/WORKFLOW.md), and [how a release is made](docs/RELEASE.md).
-- [Flashing a board](docs/BRINGUP.md), and [what only the board can prove](docs/BOARD_TESTING.md).
+- [Flashing a board](docs/BOARD_TESTING.md), and [what to look at when a layer fails](docs/BRINGUP.md).
 - [What it may cost](docs/PERFORMANCE.md), in time and memory.
 - A comment that cites `design L12` or `design 14.3` means a row of [docs/DESIGN.md](docs/DESIGN.md).
 

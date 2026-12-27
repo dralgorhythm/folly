@@ -1,7 +1,4 @@
-// Phrases on the sequencer (F02, #308; design 15): a SRC_PHRASE lane plays its phrase's steps (not its own), from ROTATE, at RATE, a new pick
-// lands on the next bar line, a missing phrase is silence, only BREAK thins it (to the beats), a step before its line sounds there, and a chord
-// phrase plays the lane's chord. Properties on the sequencer alone (no UI, no audio).
-//   ctest --test-dir tests/build -R phrases
+// Phrases on the sequencer alone: a SRC_PHRASE lane plays its phrase's steps through ROTATE, RATE, a new pick's landing, Energy and chords.
 #include <stdio.h>
 #include <string.h>
 
@@ -33,7 +30,7 @@ struct Sink : app::NoteSink {
     void noteOff(int, int32_t h, int offset) override { if (h >= 0 && h < (int32_t)notes.size()) notes[h].off = block + (uint64_t)offset; }
 };
 
-// Phrase A: 16 steps, on at 0 3 6 9 12 15 (notes 0..5); B: on at 1 and 9; the chord phrase: on at 0 and 8, kind CHORD.
+// The hits get notes 0, 1, 2...
 app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0, int len = 16) {
     app::Phrase p;
     memset(&p, 0, sizeof(p));
@@ -54,7 +51,7 @@ app::Phrase phrase(uint16_t id, std::initializer_list<int> on, uint8_t kind = 0,
     return p;
 }
 
-uint16_t g_factory = 0;   // a factory phrase's id to keep in the table too
+uint16_t g_factory = 0;   // a factory phrase to keep in the table too
 struct Opts { uint16_t id = kA; uint8_t rotate = 0, rate = app::PR_NORMAL, rest = app::EN_PEAK, pitch = 0; int len = 16; int8_t micro = 0; };
 Opts g;
 
@@ -78,7 +75,7 @@ void build(app::Project& pj) {
         if (app::factoryPhrase(i, f) && f.id == g_factory) app::keepPhrase(pj, f);
     }
     app::LaneHead& h = gr.lanes[kLane];
-    for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(gr, kLane, i), true);   // the lane's own steps: never heard while it plays a phrase
+    for (int i = 0; i < 16; ++i) app::setStepOn(app::stepAt(gr, kLane, i), true);   // never heard while it plays a phrase
     app::setSource(h, app::SRC_PHRASE);
     h.phrase = g.id;
     h.rotate = g.rotate;
@@ -145,24 +142,24 @@ void testPlays() {
 }
 void testRotate() {
     g = Opts{};
-    g.rotate = 2;   // lane step i plays phrase step i + 2: 1 4 7 10 13 (and 14 plays 0)
+    g.rotate = 2;
     Run r;
     r.play(1);
     CHECK(same("rotate", r.ticks(kLane, kBar), expect({1, 4, 7, 10, 13, 14}, 1)), "ROTATE 2");
 }
 void testLengthAndRate() {
     g = Opts{};
-    g.len = 8;   // LENGTH 8: the phrase's first 8 steps, twice a bar
+    g.len = 8;
     Run a;
     a.play(1);
     CHECK(same("len 8", a.ticks(kLane, kBar), expect({0, 3, 6}, 1, 8)), "LENGTH 8");
     g = Opts{};
-    g.rate = app::PR_HALF;   // HALF: phrase step k on lane step 2k
+    g.rate = app::PR_HALF;   // phrase step k on lane step 2k
     Run h;
     h.play(2);
     CHECK(same("half", h.ticks(kLane, 2 * kBar), expect({0, 6, 12}, 2)), "RATE HALF");
     g = Opts{};
-    g.rate = app::PR_DOUBLE;   // DOUBLE: phrase steps 2i and 2i+1 on lane step i, the second half a step on
+    g.rate = app::PR_DOUBLE;   // the second half a step on
     Run d;
     d.play(1);
     std::vector<uint32_t> want;
@@ -173,12 +170,12 @@ void testLengthAndRate() {
 void testLandsOnBar() {
     g = Opts{};
     Run r;
-    r.play(3, [](Run& x) { if (x.tp.gstep == 4) x.pj->grounds[0].lanes[kLane].phrase = kB; });   // picked in bar 1: lands on bar 2
+    r.play(3, [](Run& x) { if (x.tp.gstep == 4) x.pj->grounds[0].lanes[kLane].phrase = kB; });
     std::vector<uint32_t> want = expect({0, 3, 6, 9, 12, 15}, 1);
     for (int b = 1; b < 3; ++b) for (int s : {1, 9}) want.push_back((uint32_t)(b * kBar + s * kStep));
     CHECK(same("B on the bar", r.ticks(kLane, 3 * kBar), want), "a new phrase lands on the next bar line");
 }
-void testLandsNow() {   // SHIFT: a PhraseNow landing on the Step grid takes the pick at the next step line, mid-bar (F03b)
+void testLandsNow() {   // a PhraseNow landing on the Step grid
     g = Opts{};
     Run r;
     bool posted = false;
@@ -189,7 +186,7 @@ void testLandsNow() {   // SHIFT: a PhraseNow landing on the Step grid takes the
         }
     });
     CHECK(posted, "the landing was posted");
-    // A until the landing's step line (0 3, and 6 from A unless B took it), then B: 9 in bar 0, 1 9 in bar 1
+    // A's step 6 goes to B, which has nothing there
     std::vector<uint32_t> got = r.ticks(kLane, 2 * kBar);
     std::vector<uint32_t> want = {0, 3 * kStep, 9 * kStep, kBar + 1 * kStep, kBar + 9 * kStep};
     CHECK(same("B now", got, want), "SHIFT: the new phrase lands on the next step line, not the bar");
@@ -207,11 +204,11 @@ void testMissing() {
 }
 void testEnergyThins() {
     g = Opts{};
-    g.rest = app::EN_BREAK;   // only BREAK thins: ranks 0 and 1 sound, the bar line and the beats (0 and 12 of A)
+    g.rest = app::EN_BREAK;   // ranks 0 and 1: the bar line and the beats
     Run b;
     b.play(1);
     CHECK(same("break", b.ticks(kLane, kBar), expect({0, 12}, 1)), "Energy BREAK thins a phrase to its beats");
-    g.rest = app::EN_GROUND;   // at rest a phrase plays as written
+    g.rest = app::EN_GROUND;
     Run r;
     r.play(1);
     g.rest = app::EN_PEAK;
@@ -225,7 +222,7 @@ void testEnergyThins() {
 }
 void testEarly() {
     g = Opts{};
-    g.micro = -6;   // step 6 a quarter step early: sounds before its line
+    g.micro = -6;
     Run r;
     r.play(2);
     std::vector<uint32_t> want = expect({0, 3, 6, 9, 12, 15}, 2);
@@ -243,7 +240,7 @@ void testChordPhrase() {
     CHECK(at0 >= 3 && at8 >= 3, "a chord phrase on a CHORD lane plays the chord (%d and %d notes)", at0, at8);
 }
 
-// Two of F04's factory phrases: LONG NOTE (lead, 32 steps, three hits held four steps at gate 120) and BURST ROLL (hat: a 4-hit ratchet on step 8)
+// LONG NOTE: three hits held four steps at gate 120. BURST ROLL: a 4-hit ratchet on step 8.
 uint16_t factoryId(const char* name) {
     for (int i = 0; i < app::factoryPhraseCount(); ++i) {
         app::Phrase f;
@@ -275,7 +272,7 @@ void testFactoryPhrases() {
     g_factory = 0;
 }
 
-void testUnmutedInTheBar() {   // muted over the bar line and let go inside the bar: it plays on at once, and what is picked by then is what plays
+void testUnmutedInTheBar() {   // what is picked by then is what plays
     g = Opts{};
     Run r;
     const auto mute = [](Run& x, int on) { x.tp.landings.push(core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, (uint8_t)kLane, 0, (uint16_t)on}); };
@@ -284,7 +281,7 @@ void testUnmutedInTheBar() {   // muted over the bar line and let go inside the 
     r.play(3, [&](Run& x) {
         if (x.tp.gstep == last) return;
         last = x.tp.gstep;
-        if (last == 4) mute(r, 0);        // (lands on step 5)
+        if (last == 4) mute(r, 0);        // lands on step 5
         if (last == 20) mute(r, 1);
         if (last == 28) x.pj->grounds[0].lanes[kLane].phrase = kB;
         if (last == 36) mute(r, 0);

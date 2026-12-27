@@ -83,7 +83,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.match.step(n, 0.1f);
     const float dTrim = (s.match.gain - trim) * inv;
     const int late = (int)(0.0012f * s.sr);
-    float under[64];   // count-ok: the longest process()
+    float under[64];   // the longest process()
     for (int i = 0; i < n; ++i) {
         g += dg;
         trim += dTrim;

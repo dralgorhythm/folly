@@ -1,5 +1,6 @@
-// A quick turn goes further (app/QuickTurn.h, issue 1243), on MIX here and on every page in test_knob_feel.cpp. A hand turns the panel's encoder at a given speed; the board's own reader (board/Knob.h)
-// samples its two lines 4 times a millisecond, and the main loop picks the clicks up at uneven moments, as it does behind a picture being drawn.
+// A quick turn goes further (app/QuickTurn.h), on MIX here and on every page in test_knob_feel.cpp. The board's own reader (board/Knob.h) samples the
+// encoder's
+// two lines 4 times a millisecond, and the main loop picks the clicks up at uneven moments, as behind a picture being drawn.
 #include <stdio.h>
 
 #include <random>
@@ -88,9 +89,9 @@ int main() {
     for (int k = 0; k < 2 * kKnobs; ++k) {
         const int enc = k % kKnobs;
         gGold = k >= kKnobs;
-        { Rig r; open(r, enc, true); if (r.ui->knobPlace(enc) < 0.0f) continue; }   // (it has no value yet)
         const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", the knob key held" : "");
-        for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, a page as slow as one may be
+        { Rig r; open(r, enc, true); ok(r.ui->knobPlace(enc) >= 0.0f, name + " has a place"); }
+        for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, the slowest a page may be
             const auto at = [&](const char* how, float p) { char b[80]; snprintf(b, sizeof b, "%s, passes to %d ms, %s: %.3f", name.c_str(), longest, how, (double)p); return std::string(b); };
             for (const double slow : {3.0, 10.0}) { const float p = place(enc, kTurn / 2, slow, longest); ok(p >= plain(enc, kTurn / 2 - 1) && p <= plain(enc, kTurn / 2), at("slow, a value a click", p)); }
             const float mid = place(enc, kTurn, 20.0, longest), fast = place(enc, kTurn + 2, 70.0, longest);
@@ -98,7 +99,7 @@ int main() {
             ok(mid > 1.3f * plain(enc, kTurn) && mid < fast, at("a middling turn is between the two", mid));
             ok(fast >= 0.99f, at("a fast turn crosses all of it", fast));
         }
-        // it stops where the hand does: from a fast turn into slow clicks, and back
+        // from a fast turn into slow clicks, and back
         Rig r;
         open(r, enc, true);
         Hand h{r, enc, 12};
@@ -113,7 +114,7 @@ int main() {
         ok(from < h.seen.size() && h.seen[from - 1] - h.seen[from] <= 1.6f * one, name + ": turned back in the middle of a fast turn, the first click is one value");
     }
     gGold = false;
-    {   // what comes at one moment is one read, in one call or in many (the browser sends each click by itself)
+    {   // clicks of one moment are one read, in one call or many (the browser sends each by itself)
         app::QuickTurn one, many;
         constexpr float kMost = 6.0f;
         int a = 0, b = 0;

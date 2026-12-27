@@ -1,9 +1,6 @@
-// "This setting is audible" (release review X4): a value that is stored, shown and saved can still never reach the sound (DUCK did nothing in a
-// dry song, and a DEPTH lock landed after the kick it was on). So every COLOUR and effect value is turned from its base, alone, and the render
-// has to change: once as the project's value, once as a lock on the lane's first step. The rows come from the parameter tables, so a new
-// parameter is tested without a line here, unless it needs something else turned up before it can be heard: that is one line in prepare().
-// Part of demo_listen_test (it has the board's whole sound path).
-//   ctest --test-dir tests/build -R demo_listen
+// A setting that is stored and shown but never reaches the sound fails here, as the project's value and as a lock. One that needs
+// something else turned up first gets a line in prepareColour() or prepareFx().
+// Part of demo_listen_test:   ctest --test-dir tests/build -R demo_listen
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,16 +25,15 @@ using namespace app::v10;
 namespace col = engines::colour;
 
 namespace {
-constexpr double kRate = 44100.0, kFloorDb = -70.0;   // a change quieter than this under the mix counts as none
+constexpr double kRate = 44100.0, kFloorDb = -70.0;   // a change quieter than this counts as none
 constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;   // 0.8 s: two kicks and a delay's first repeats
 int failures = 0, checks = 0;
 
-// A dry two-lane song: a kick, and a held note under each kick (the lane the values are turned on: a synth's, or a sampler's).
 void scene(Project& pj, UnitId engine = core::unit::Prism) {
     makeProject(pj, engines::paramsOf);
     makeSound(pj.sounds[kKick], core::unit::Drum, engines::paramsOf);
     makeSound(pj.sounds[kTone], engine, engines::paramsOf);
-    if (engine == core::unit::Sampler) {   // a sampler's values as a new one has them (its pages, and GLOBAL's)
+    if (engine == core::unit::Sampler) {   // as a new one has them
         int16_t synth[kSynthPages][kParamsPerPage], *v = pj.sounds[kTone].params;
         defaultSynthPages(synth);
         defaultLanePages(reinterpret_cast<int16_t(*)[kParamsPerPage]>(v));
@@ -93,16 +89,15 @@ void expect(const char* what, const char* name, const Project& a, const Project&
 
 int16_t farEnd(int v, int lo, int hi) { return (int16_t)(v - lo > hi - v ? lo : hi); }
 
-// ---- COLOUR
 void prepareColour(Project& pj, int i) {
     int16_t* c = pj.sounds[kTone].colour;
     if (i == col::RESO || i == col::ENV) c[col::FILTER] = -500;
-    if (i == col::LOUD) c[col::DRIVE] = 500;   // (what DRIVE's level match goes by)
-    if (i == col::LOW_FREQ) c[col::LOW] = 120;   // (a corner is heard where the levels beside it differ)
+    if (i == col::LOUD) c[col::DRIVE] = 500;   // what DRIVE's level match goes by
+    if (i == col::LOW_FREQ) c[col::LOW] = 120;   // a corner is heard where the levels beside it differ
     if (i == col::HIGH_FREQ) c[col::HIGH] = 120;
-    if (i == col::WIDTH) c[col::PAN] = 500;   // (a lane that stands apart, to widen)
+    if (i == col::WIDTH) c[col::PAN] = 500;   // to widen
     if (i == col::ENV_DECAY) { c[col::FILTER] = -600; c[col::ENV] = 800; }
-    if (i == col::SLIDE)   // a line whose notes reach one another, to glide between
+    if (i == col::SLIDE)   // notes that reach one another
         for (int k = 0; k < 16; k += 4) {
             stepAt(pj.grounds[0], kTone, k).gate = gateOf(4 * kGatePerStep);
             setStepNotch(pj, pj.grounds[0], kTone, k, k == 4 ? 7 : 0);
@@ -114,7 +109,7 @@ void testColour(UnitId engine, const char* what) {
     snprintf(locked, sizeof(locked), "a step's lock on %s", what);
     for (int i = 0; i < col::kParams; ++i) {
         const core::ParamDef& d = col::kParamDefs[i];
-        if (engine == core::unit::Sampler && i == col::DRIFT) continue;   // DRIFT moves an engine's notes; a sampler lane has no DRIFT knob (docs/CONTROLS.md)
+        if (engine == core::unit::Sampler && i == col::DRIFT) continue;   // a sampler lane has no DRIFT knob
         if (engine == core::unit::Sampler && i == col::SLIDE) continue;   // a sample always strikes
         scene(base, engine);
         prepareColour(base, i);
@@ -128,18 +123,17 @@ void testColour(UnitId engine, const char* what) {
     }
 }
 
-// ---- the effects
 void prepareFx(Project& pj, int view, int i) {
     FxSettings& fx = pj.fx;
     int16_t* c = pj.sounds[kTone].colour;
     if (view == FX_DELAY || view == FX_SLOTS) c[col::DELAY] = 800;
     if (view == FX_REVERB || view == FX_SLOTS) c[col::REVERB] = 800;
     if (view == FX_DELAY && i != 0) { fx.delay[0] = 0; fx.delay[1] = 24; }     // MODE FREE, for TIME, and repeats inside the locked step
-    if (view == FX_REVERB && i == 5) { fx.reverb[1] = 55; fx.reverb[3] = 0; }   // MOD is in the tail, at once; DECAY 1.2 s, where ROOM is still small (FxPlate kGrowFrom)
-    if (view == FX_REVERB && (i == 1 || i == 5)) setFxModel(fx, view, 2);       // DECAY and MOD are heard once the sound is round the loop: ROOM's is, inside the locked step
+    if (view == FX_REVERB && i == 5) { fx.reverb[1] = 55; fx.reverb[3] = 0; }   // MOD is in the tail; DECAY 1.2 s, where ROOM is still small (FxPlate kGrowFrom)
+    if (view == FX_REVERB && (i == 1 || i == 5)) setFxModel(fx, view, 2);       // heard once the sound is round the loop, for ROOM inside the locked step
     if (view == FX_CHORUS) { fx.slots[0] = SLOT_CHORUS; fx.slots[1] = SLOT_REVERB; c[col::DELAY] = 800; }
     if (view == FX_COMP && i < kFxParams) { fx.comp[0] = i != 0; fx.comp[1] = 32; }
-    if (view == FX_COMP && i >= kFxParams) c[col::DUCK] = 1000;                // the pump's, with nothing else running
+    if (view == FX_COMP && i >= kFxParams) c[col::DUCK] = 1000;
     if (view == FX_COMP && i == kFxMost) { fx.comp[0] = 1; fx.comp[1] = 0; }
     if (view == FX_COMP && i == kFxDuckTails) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }
     if (view == FX_AMP) fx.amp[kTone][0] = i != 0;
@@ -150,8 +144,8 @@ void prepareFx(Project& pj, int view, int i) {
     if (view == FX_PUNCH && i == kPunchGritMix) fx.punch[kPunchDrive] = 110;
     if (view == FX_PUNCH && i == kPunchMonoLow) c[col::PAN] = 500;
     if (view == FX_PUNCH && i == kPunchModel) fx.punch[kPunchAmount] = 110;
-    if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;            // a stereo mix to widen
-    if (view == FX_PUNCH && i == kPunchInto) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }   // an echo inside the locked step to send on
+    if (view == FX_PUNCH && i == kPunchWidth) c[col::REVERB] = 800;            // to widen
+    if (view == FX_PUNCH && i == kPunchInto) { c[col::DELAY] = 800; fx.delay[0] = 0; fx.delay[1] = 24; }   // an echo inside the locked step
     if (view == FX_DELAY || view == FX_REVERB)   // the first model that uses the knob
         for (int m = 0; i != kFxModel && fxIgnored(fx, view, i) && m <= fxMax(fxDef(view, kFxModel)); ++m) setFxModel(fx, view, m);
 }
@@ -177,7 +171,7 @@ void testFx() {
         }
 }
 
-// The demo's Ground 4: the project's DUCK DEPTH at 0, and each kick's own lock turns it up for that kick
+// As the demo's Ground 4 does it.
 void testKickLocksItsPump() {
     static Project base, turned;
     scene(base);
@@ -189,16 +183,16 @@ void testKickLocksItsPump() {
     expect("DUCK DEPTH", "locked on the kick's own steps", base, turned);
 }
 
-// LEVEL is a fader on every lane: the same sound, lower by what it says, also through a driven amp
+// Also through a driven amp.
 void testFader() {
     static Project base, turned;
     for (const core::UnitId unit : {core::unit::Sampler, core::unit::Prism})
         for (const int amp : {0, 2})
-            for (const bool trim : {false, true}) {   // LEVEL, and the loudness match under it (Sound::trim)
+            for (const bool trim : {false, true}) {   // LEVEL, or the loudness match under it
                 scene(base, unit);
                 base.sounds[kKick].mute = 1;
                 base.fx.amp[kTone][0] = (int16_t)amp;
-                base.sounds[kTone].colour[col::LEVEL] = -200;   // (under the limiter)
+                base.sounds[kTone].colour[col::LEVEL] = -200;   // under the limiter
                 turned = base;
                 if (trim) turned.sounds[kTone].trim = -120;
                 else turned.sounds[kTone].colour[col::LEVEL] = -320;
@@ -213,12 +207,12 @@ void testFader() {
             }
 }
 
-// LEVEL and MAIN turned under a held note glide: 20 detents, one every 20 ms, bend the wave little more than the note itself does (audio review 12: 19 and 15 times)
+// 20 detents, one every 20 ms.
 void testLevelGlides() {
     static Project pj;
     static SampleLib lib;
     constexpr int kTurnEvery = 28, kTurns = 20, kStill = 700;   // blocks
-    enum { Dry, Wet, Main, Drop, Cases };   // LEVEL without the effects section, LEVEL through it, MAIN, LEVEL to its floor in one move (a card; O23)
+    enum { Dry, Wet, Main, Drop, Cases };   // Dry: without the effects section. Drop: to its floor in one move, as a card can
     static const char* const what[Cases] = {"LEVEL", "LEVEL with the effects running", "MAIN", "LEVEL dropped at once"};
     for (int c = 0; c < Cases; ++c) {
         scene(pj);
@@ -253,15 +247,14 @@ void testLevelGlides() {
         }
         printf("%s turned: the wave bends %.1f times as sharply as the note alone\n", what[c], bend[1] / bend[0]);
         ++checks;
-        const float most = c == Drop ? 5.0f : 3.0f;   // (60 dB in one move falls over kLevelMs: a taken-at-once drop bends it 35 times)
+        const float most = c == Drop ? 5.0f : 3.0f;   // 60 dB in one move falls over kLevelMs; taken at once it bends 35 times
         if (bend[0] > 0 && bend[1] < most * bend[0]) continue;
         ++failures;
         printf("  FAIL %s moves in steps\n", what[c]);
     }
 }
 
-// MIX's level meters read after DUCK, so the pump shows there: a held note's meter has to fall on the kick and come back before the next. The lane's own
-// loudness (laneLoud, #1241) is taken before it and stands.
+// The meters read after DUCK, laneLoud before it.
 void testMeterPumps() {
     static Project pj;
     static SampleLib lib;
@@ -272,7 +265,7 @@ void testMeterPumps() {
         scene(pj);
         pj.sounds[kTone].colour[col::DUCK] = duck ? 1000 : 0;
         pj.sounds[kTone].params[engines::prism::SUSTAIN] = 1000;
-        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), setStepOn(stepAt(pj.grounds[0], kTone, i), true);   // a note on every step: no gap to fall into
+        for (int i = 1; i < 16; ++i) stepAt(pj.grounds[0], kTone, i) = stepAt(pj.grounds[0], kTone, 0), setStepOn(stepAt(pj.grounds[0], kTone, i), true);   // no gap to fall into
         const auto inst = std::make_unique<audio::Instrument>();
         Transport tp;
         inst->init(kRate, pj, tp, lib);
@@ -283,7 +276,7 @@ void testMeterPumps() {
             inst->beginBlock();
             inst->render(l, r, kBlock);
             const float at = inst->laneLevel(kTone), was = inst->laneLoud(kTone);
-            if (b < kBeat + kPeriod) continue;   // the first beat: the notes and the meter start
+            if (b < kBeat + kPeriod) continue;   // the notes and the meter start
             low = std::min(low, at);
             high = std::max(high, at);
             quiet = std::min(quiet, was);
@@ -298,12 +291,12 @@ void testMeterPumps() {
     if (!rings || std::fabs(own[1] - own[0]) > 0.5) ++failures, printf("  FAIL a lane's own sound can't be read, or PUMP moves it: %.1f dB a beat, %.1f without\n", own[1], own[0]);
     printf("meter: a ducked lane swings %.1f dB a beat, %.1f dB without DUCK\n", swing[1], swing[0]);
     ++checks;
-    if (swing[1] > swing[0] + 4.0) return;   // (the meter falls 20 dB in 0.3 s and the pump lets go sooner, so it shows about 6 dB of a full one)
+    if (swing[1] > swing[0] + 4.0) return;   // the pump lets go before the meter (20 dB in 0.3 s) has fallen: about 6 dB show
     ++failures;
     printf("  FAIL MIX's meter does not show DUCK's pump\n");
 }
 
-// PUMP listening to the kick (FOLLOW): a softer hit dips less, but a softer sound is another kick, and its first hit is the whole dip (#1257).
+// FOLLOW: a softer sound is another kick, and its first hit is the whole dip.
 void testPumpNewKick() {
     static Project pj;
     static SampleLib lib;
@@ -321,7 +314,7 @@ void testPumpNewKick() {
         tp.playGen = 1;
         float l[kBlock], r[kBlock];
         for (int b = 0; b < (kBefore + kAfter) * kBeat; ++b) {
-            if (b == kBefore * kBeat - kBeat / 2) {   // between two hits: from here on they are soft, and in one run another sound plays them
+            if (b == kBefore * kBeat - kBeat / 2) {   // soft from here on, in one run from another sound
                 for (int i = 0; i < 16; ++i) stepAt(pj.grounds[0], kTone, i).vel = 40;
                 if (other) ++pj.sounds[kTone].preset;
             }
@@ -337,12 +330,11 @@ void testPumpNewKick() {
     printf("  FAIL a softer kick is still measured by the last one\n");
 }
 
-// A TEMP release and the notes already sounding (design L12): they keep what they had through their tails, and the next hit plays home. Three runs of
-// one song, a long note then another: TEMP held throughout, let go in the middle of the first note, and never pressed.
+// Sounding notes keep what they had through their tails, and the next hit plays home.
 void testTempTail() {
     static Project pj;
     static SampleLib lib;
-    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400, kNext = 300;   // the second note's step; blocks, the last of them how much of that note is compared
+    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400, kNext = 300;   // the second note's step; blocks, kNext how much of that note is compared
     enum { Held, LetGo, Never, Runs };
     std::vector<float> out[Runs];
     int second = 0;

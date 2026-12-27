@@ -1,11 +1,5 @@
-// The whole instrument played at random, for as long as you like: the panel, the sequencer, the sound engine, the effects, the screen, MIDI, the
-// recorder, EXPORT and a card that is pulled, fills up and hands back damaged files. Built with the address and undefined-behaviour checks. After
-// every action the song must be valid (sanitize changes nothing in it), the sound finite and no louder than full scale, the audio let go of, and no
-// memory taken (the board's heap is sealed after start-up). Every song saved plays the same notes once it is loaded. Now and then it is stopped and the
-// hands come off: the card has the song then, as a power cut would find it. After STOP everything falls silent,
-// every MIDI note sent is ended, UNDO to the start and REDO to the end give the same song, it comes back from the card as it was, and the demo
-// loaded then sounds on every lane as on a fresh start.
-//
+// The whole instrument played at random. After every action the song is valid, the sound finite and within full scale, the audio let go of, and no
+// memory taken; a save or a power cut keeps the song; at the end all is silent, and UNDO and REDO go there and back.
 //   ctest --test-dir tests/build -R long_play     a few short sessions
 //   tools/long_play.sh [minutes] [first seed]     long ones on every core; prints the seed of each that fails, and its shortest list of actions
 //   long_play_test <seed> [sessions] [actions]    those sessions
@@ -49,12 +43,11 @@ constexpr float kFull = 1.0001f;   // full scale: the limiter's ceiling, and rou
 
 int fails = 0;
 long acts = 0, blocks = 0, frames = 0;
-std::map<std::string, long> reached;   // what the hands got to, so a feature nobody reaches any more is seen (printed with DBOY_REACHED=1)
-bool loud = false;   // name every action as it is played
+std::map<std::string, long> reached;   // printed with DBOY_REACHED=1, so a feature nobody reaches any more is seen
+bool loud = false;
 
-// The song's parts, the kits and the alternates the card holds: read once, only read from then on
 struct CardFiles {
-    std::vector<std::vector<uint8_t>> kits;   // the files: a kit is read against the samples a card has
+    std::vector<std::vector<uint8_t>> kits;   // as files: a kit is read against the samples a card has
     KitAlts alts;
     CardFiles() {
         shippedPresets();
@@ -77,7 +70,7 @@ struct CardFiles {
 };
 const CardFiles& cardFiles() { static const CardFiles* c = new CardFiles; return *c; }
 
-struct NoFiles : audio::ExportFiles {   // EXPORT's files: counted, and thrown away
+struct NoFiles : audio::ExportFiles {
     bool fails = false;
     size_t written = 0;
     bool open(const char*, const char*) override { return !fails; }
@@ -86,10 +79,9 @@ struct NoFiles : audio::ExportFiles {   // EXPORT's files: counted, and thrown a
     bool close(bool) override { return !fails; }
 };
 
-// The MIDI socket: the notes sent and not ended yet
 int outNotes[16][128];
 bool midiOut(const uint8_t* b, int n) {
-    for (; n >= 3; b += 3, n -= 3) {   // (a clock is one byte)
+    for (; n >= 3; b += 3, n -= 3) {
         const int ch = b[0] & 15, what = b[0] >> 4;
         if (what == 9 && b[2]) ++outNotes[ch][b[1] & 127];
         if (what == 8 || (what == 9 && !b[2])) outNotes[ch][b[1] & 127] = 0;
@@ -97,7 +89,6 @@ bool midiOut(const uint8_t* b, int n) {
     return true;
 }
 
-// Every note the sequencer starts, for two songs that should be one
 struct Notes : NoteSink {
     std::vector<uint32_t> n;
     int32_t noteOn(const NoteStart& s, int) override {
@@ -106,9 +97,9 @@ struct Notes : NoteSink {
     }
     void noteOff(int, int32_t, int) override {}
 };
-// What `pj` plays from PLAY, a second or two in each Ground or `bars` of its song (`ground` -1)
+// `bars` of one Ground, or of its song (`ground` -1)
 std::vector<uint32_t> notesOf(const Project& from, int ground, int bars) {
-    static Project pj;   // (a song that plays moves its own values)
+    static Project pj;   // a song that plays moves its own values
     pj = from;
     const std::unique_ptr<Transport> tp(new Transport);
     Notes out;
@@ -120,7 +111,7 @@ std::vector<uint32_t> notesOf(const Project& from, int ground, int bars) {
     for (int b = 0; b < 200000 && tp->playing && tp->gstep < steps; ++b) seq->process(256, (uint32_t)b * 6);
     return out.n;
 }
-// Where two songs first play apart; empty: nowhere
+// empty: nowhere
 std::string playApart(const Project& a, const Project& b) {
     for (int g = a.rowLen ? -1 : 0; g < kGrounds; ++g) {
         const int bars = g < 0 ? 24 : 2 * a.grounds[g].bars;
@@ -129,7 +120,7 @@ std::string playApart(const Project& a, const Project& b) {
     return "";
 }
 
-struct PlayServices : HostServices {   // the board's services: HostServices' card, and a real engine, recorder and EXPORT
+struct PlayServices : HostServices {
     audio::Instrument* inst = nullptr;
     audio::Recorder recorder;
     std::vector<int16_t> takeRoom = std::vector<int16_t>(12 * 44100);
@@ -147,7 +138,7 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
     bool worldView(int s, worlds::SlotView& o) override { return inst->worldView(s, o); }
     void auditionSample(int s) override { inst->auditionSample(s); }
     void auditionSlice(int s, int k) override { inst->auditionSlice(s, k); }
-    void previewPreset(int part, int p) override { const HeapOpen files; if (presetLoad(p)) inst->previewPreset(part, p); }   // (the host reads files with the C library)
+    void previewPreset(int part, int p) override { const HeapOpen files; if (presetLoad(p)) inst->previewPreset(part, p); }   // the C library's file calls allocate
     void previewOver() override { inst->endTrial(); }
     int activeVoices(int p) override { return inst->activeVoices(p); }
     float cpuLoad() override { return inst->cpuLoad(); }
@@ -214,8 +205,8 @@ struct PlayServices : HostServices {   // the board's services: HostServices' ca
     Toast exportWhy() override { return exporter->why(); }
 };
 
-float cpu = 0.0f;   // the load the engine is told
-constexpr Key kOpens[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::PartK};   // keys that open pages
+float cpu = 0.0f;
+constexpr Key kOpens[] = {Key::Osc1, Key::Osc2, Key::Sub, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Info, Key::Lane, Key::PartK};
 constexpr int kOpenKeys = sizeof kOpens / sizeof kOpens[0];
 
 struct Act { uint16_t what, a, b, c, wait; };
@@ -226,19 +217,19 @@ std::vector<Act> actsOf(uint32_t seed, int n) {
     return v;
 }
 
-// Effects in the lanes' slots, as many as run at once, each with values of its own; two AMPs among them, which is all there are to lend
+// As many effects as run at once, with the two AMPs there are to lend
 void laneEffects(Project& pj, uint32_t seed) {
     std::mt19937 rng(seed + 77);
     for (int i = 0; i < cap::kLaneFxRunning; ++i) {
         fx::lane::Record& r = pj.sounds[i % kLanes].slots.rec[i / kLanes];
         const fx::lane::EffectDesc& d = i < 2 ? *fx::lane::find(core::unit::LaneAmp) : *fx::lane::at((int)(rng() % (uint32_t)fx::lane::count()));
-        r = {};   // (the demo's bell has a DELAY here, with more values than most)
+        r = {};
         r.effect = d.id;
         for (int k = 0; k < d.nParams; ++k) r.v[k] = (int16_t)(d.params[k].lo + (int)(rng() % (uint32_t)(d.params[k].hi - d.params[k].lo + 1)));
     }
 }
 
-// SWITCHYARD in slot A of every Ground, with the lanes that can aboard: its doors are for the hands (Player::doors)
+// for Player::doors
 void depot(Project& pj, uint32_t seed) {
     std::mt19937 rng(seed + 1723);
     for (Ground& g : pj.grounds) {
@@ -250,7 +241,7 @@ void depot(Project& pj, uint32_t seed) {
     }
 }
 
-// Every block's sound in a hash that goes on from block to block, for hearing() to compare two plays of one session.
+// for hearing()
 bool everywhere = false;
 std::vector<uint32_t>* heard = nullptr;
 struct Player {
@@ -268,16 +259,16 @@ struct Player {
     std::vector<uint8_t> arena = std::vector<uint8_t>(gfx::kFrameArenaBytes);
     uint64_t samples = 0;
     std::mt19937 noise{1};
-    std::string at;   // the action being played
-    std::vector<uint8_t> started;   // the song it began on, which the card need not have
+    std::string at;
+    std::vector<uint8_t> started;
     bool bad = false;
-    bool waits = false;   // the hands go to the shores and to STEPS' held keys
+    bool waits = false;
 
     explicit Player(uint32_t seed) {
         static std::vector<int16_t> store(kFactoryFrames);
         static const SampleLib* factory = [] { SampleLib* l = new SampleLib; buildFactorySamples(*l, store.data(), store.size()); return l; }();
         *lib = *factory;
-        if (seed & 1) fillCard(*lib, paths, seed & 4 ? kMaxSamples - lib->count : 2500);   // a card full of samples, none of them read yet
+        if (seed & 1) fillCard(*lib, paths, seed & 4 ? kMaxSamples - lib->count : 2500);
         setSampleLib(lib.get());
         projectFileInit();
         slicerInit();
@@ -291,7 +282,7 @@ struct Player {
         hotSet.fill(*pj, cardFiles().alts);
         sv.hot = &hotSet;
         sv.lib = lib.get();
-        static Kit* const room = new Kit[cap::kKitBank];   // the card's kits, and room for the ones this player keeps
+        static Kit* const room = new Kit[cap::kKitBank];
         sv.kitBank.init(room, cap::kKitBank);
         for (const std::vector<uint8_t>& b : cardFiles().kits) {
             MemSource src(b);
@@ -299,7 +290,7 @@ struct Player {
         }
         sv.hasKits = true;
         waits = seed % 4 == 1;
-        if (waits && seed & 4) for (const FindRow& r : kFindRows) sv.finds += std::to_string(r.id) + " LAST NIGHT\n";   // every one of them found: the porch
+        if (waits && seed & 4) for (const FindRow& r : kFindRows) sv.finds += std::to_string(r.id) + " LAST NIGHT\n";
         sv.seed = seed * 2654435761u + 1;
         sv.canKeepPlaying = seed & 2;
         sv.packEvery = 8;
@@ -318,9 +309,9 @@ struct Player {
         sv.exporter.reset(new audio::SongExport(*pj, *tp, *inst, *lib, *exportRoom, sv.files));
         ui.reset(new Ui(*pj, *tp, *lib, sv));
         views::setBackdrops(&testBackdrops());
-        ui->phrases();   // (the factory's bank is made at the first look, on the host)
+        ui->phrases();   // the host makes the factory's bank at the first look
         ui->startedOn({(int16_t)kDemoRow, false});
-        { gfx::Canvas cv(arena.data(), arena.size()); gfx::drawScreen(cv, *ui); }   // (and the pictures' tables)
+        { gfx::Canvas cv(arena.data(), arena.size()); gfx::drawScreen(cv, *ui); }
         pass(8);
         { MemSink song; writeProject(*pj, song, lib.get()); started = song.bytes; }
         at = "the start, before any action: the test's own setup";
@@ -333,7 +324,7 @@ struct Player {
         bad = true;
     }
 
-    // One pass of the board's main loop (main.cpp), with `n` audio blocks after it
+    // One pass of the board's main loop (main.cpp), then `n` audio blocks
     void pass(int n) {
         const HeapSealed sealed;
         const long late = gLateAllocs;
@@ -354,16 +345,16 @@ struct Player {
         float l[kBlock], r[kBlock];
         uint32_t rx[2 * kBlock];
         for (int b = 0; b < n; ++b, samples += kBlock) {
-            if (sv.rendering) continue;   // (EXPORT has the instrument: the board plays silence)
+            if (sv.rendering) continue;   // EXPORT has the instrument: the board plays silence
             inst->beginBlock();
             inst->render(l, r, kBlock);
             ++blocks;
             if (const uint32_t m = inst->unnamed()) { char t[120]; snprintf(t, sizeof t, "a block moved sounds or effects (%x) and did not say so (Sequencer::moved)", m); fail(t); }
-            for (uint32_t& w : rx) w = (samples / 20000 & 1) ? (uint32_t)noise() >> 2 : 0;   // the line input: noise that comes and goes
+            for (uint32_t& w : rx) w = (samples / 20000 & 1) ? (uint32_t)noise() >> 2 : 0;
             for (int i = 0; i < kBlock; ++i)
                 if (!(fabsf(l[i]) <= kFull && fabsf(r[i]) <= kFull)) { char t[80]; snprintf(t, sizeof t, "the sound is at %g, %g", (double)l[i], (double)r[i]); fail(t); break; }
             sv.recorder.block(rx, l, r, kBlock, inst->barNow(kBlock));
-            if (heard && heard->size() < heard->capacity()) {   // (its room is taken before: nothing may take memory here)
+            if (heard && heard->size() < heard->capacity()) {   // its room is taken before: nothing may take memory here
                 uint32_t h = heard->empty() ? 2166136261u : heard->back(), w = 0;
                 for (const float* side : {l, r}) for (int i = 0; i < kBlock; ++i) { memcpy(&w, side + i, 4); h = (h ^ w) * 16777619u; }
                 heard->push_back(h);
@@ -387,10 +378,10 @@ struct Player {
         if (const int s = ui->loadedSlot(); s >= kCardSlots || (s < kDemoRow && s != kNoSlot)) fail("the song is from a row there is not: " + std::to_string(s));
         static Project now;
         now = *pj;
-        if (tp->songKit.on) putKitPart(now, *tp->songKit.home);   // (the song's kit is on: the player's own sounds are what a save writes, and what the locks are for)
+        if (tp->songKit.on) putKitPart(now, *tp->songKit.home);   // the player's own sounds are what a save writes
         *copy = now;
         { const HeapOpen own; sanitize(*copy); }
-        for (size_t g = 0; g < sizeof pj->grounds / sizeof pj->grounds[0]; ++g)   // (Ground::locked may keep a bit for a lock that is gone, never lack one)
+        for (size_t g = 0; g < sizeof pj->grounds / sizeof pj->grounds[0]; ++g)   // Ground::locked may keep a bit for a lock that is gone, never lack one
             for (int i = 0; i < cap::kLanes; ++i) copy->grounds[g].locked[i] |= now.grounds[g].locked[i];
         if (memcmp((const void*)copy.get(), (const void*)&now, sizeof(Project))) {
             const uint8_t *a = (const uint8_t*)copy.get(), *b = (const uint8_t*)&now;
@@ -418,7 +409,6 @@ struct Player {
         return s.empty() ? "elsewhere" : s;
     }
 
-    // ---- the hands
     std::map<int, bool> down;
     template <class F>
     void sealed(F&& f) {
@@ -434,7 +424,6 @@ struct Player {
     void lane(int i, int ms) { sealed([&] { ui->layerDown(i, inst->blocks() + 1, (uint16_t)(i % kBlock)); }); run(ms); sealed([&] { ui->layerUp(i); }); }
     void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
 
-    // INFO's shores: a rhythm knocked on the lane keys, with rests long enough for the answer, and the places looked through
     void shore(const Act& x) {
         std::mt19937 rng((uint32_t)x.a << 16 | x.c);
         if (tp->playing) tap(Key::Stop);
@@ -452,7 +441,6 @@ struct Player {
         }
         if (ui->onPorch()) ++reached["the porch"];
     }
-    // STEP: its keys held, together, over a knob, another key and a line that passes
     void steps(const Act& x) {
         static constexpr Key kWith[] = {Key::Copy, Key::Paste, Key::Clear, Key::Right, Key::Left, Key::Up, Key::Down, Key::Ok, Key::ModK, Key::Spare, Key::Osc1, Key::Mute, Key::Play, Key::Rec, Key::SongK, Key::Shift};
         std::mt19937 rng((uint32_t)x.a << 16 | x.c);
@@ -469,7 +457,7 @@ struct Player {
         for (int k = 0; k < kLanes; ++k) if (held >> k & 1) sealed([&] { ui->layerUp(k); });
     }
 
-    // The ten lane keys on SWITCHYARD's page, down and up at any moment while it plays: doors held, SWAP and HOME among them, sometimes CUT turned under them
+    // doors held, SWAP and HOME among them, sometimes CUT turned under them
     void doors(const Act& x) {
         std::mt19937 rng((uint32_t)x.a << 16 | x.b);
         tap(viewOf(Place::World).key);
@@ -481,11 +469,11 @@ struct Player {
             else if (held >> k & 1) sealed([&] { ui->layerUp(k); });
             else sealed([&] { ui->layerDown(k, inst->blocks() + 1, (uint16_t)(k * 3)); });
             if (k < kLanes) held ^= 1u << k;
-            pass((int)(rng() % (rng() % 4 ? 12 : 120)));   // (a step at 120 BPM is 172 blocks)
+            pass((int)(rng() % (rng() % 4 ? 12 : 120)));   // a step at 120 BPM is 172 blocks
         }
         for (int k = 0; k < kLanes; ++k) if (held >> k & 1) { sealed([&] { ui->layerUp(k); }); pass((int)(rng() % 6)); }
     }
-    // KEYS and its lit notes: keys down and up at any moment, over a page, a lane, an octave, STOP, REC and TEMP. Hands off, no note is left held
+    // Hands off, no note is left held
     void keyboard(const Act& x) {
         static constexpr Key kWith[] = {Key::Add, Key::Add, Key::Add, Key::Lane, Key::Up, Key::Down, Key::Left, Key::Right, Key::Play, Key::Stop, Key::Rec, Key::Spare, Key::Mute, Key::SongK, Key::Osc1, Key::StepK, Key::Flt1};
         std::mt19937 rng((uint32_t)x.b << 16 | x.c);
@@ -504,12 +492,12 @@ struct Player {
                 held ^= 1u << l;
             }
             if (ui->litLane() >= 0) ++reached["a lit note"];
-            if (rng() % 3) run((int)(rng() % 4 ? rng() % 60 : rng() % 900));   // (or in the same pass)
+            if (rng() % 3) run((int)(rng() % 4 ? rng() % 60 : rng() % 900));
             if (n % 8 == 0) draw();
         }
         for (int l = 0; l < kLanes; ++l) if (held >> l & 1) sealed([&] { ui->layerUp(l); });
         if (ui->shift()) lift(Key::Shift);
-        if (x.a & 1) return;   // (what is lit plays on into what comes next)
+        if (x.a & 1) return;
         switch (x.a / 8 % 4) {
         case 0: tap(Key::Lane); break;
         case 1: if (ui->litLane() >= 0) tap(Key::Add); else tap(Key::Lane); break;
@@ -535,14 +523,14 @@ struct Player {
         if (kind < 22) for (int n = a % 5; n >= 0; --n) { turn(b % 8, (c >> n) % 9 - 4); pass(3); }
         else if (kind < 30) { if (a & 1) press(Key::Shift); for (int n = 0; n < 3; ++n) turn((b >> n) % 8, (c >> n) % 7 - 3); if (a & 1) lift(Key::Shift); }
         else if (kind < 40) { const bool sh = a % 4 == 0; if (sh) press(Key::Shift); lane(b % kLanes, c % 3 ? 20 : c % 700); if (sh) lift(Key::Shift); }
-        else if (kind < 52) {   // a page, and its faces
+        else if (kind < 52) {
             const ViewRow& v = viewOf((Place)(a % (int)Place::Count));
             if ((Place)(a % (int)Place::Count) != Place::Home) tap(v.key); else tap(Key::Lane);
             for (int n = b % 3; n > 0; --n) tap(Key::Right);
             for (int n = c % 4; n > 0; --n) turn((c >> n) % 8, (c >> (2 * n)) % 9 - 4);
         }
         else if (kind < 64) { const bool sh = a % 4 == 0; if (sh) press(Key::Shift); press(any); run(c % 8 ? 15 : c % 1200); if (any != Key::Shift || !sh) lift(any); if (sh) lift(Key::Shift); }
-        else if (kind < 78) {   // a key held, and something done with it
+        else if (kind < 78) {
             static constexpr Key kHeld[] = {Key::Rec, Key::Mute, Key::Fill, Key::StepK, Key::StepK, Key::Spare, Key::Lane, Key::Copy, Key::Paste, Key::ModK, Key::Glob, Key::Info, Key::Shift, Key::Clear, Key::PartK, Key::File};
             const Key h = kHeld[a % (int)(sizeof kHeld / sizeof kHeld[0])];
             const bool sh = b % 5 == 0;
@@ -560,7 +548,7 @@ struct Player {
             lift(h);
             if (sh) lift(Key::Shift);
         }
-        else if (kind < 84) {   // MIDI in
+        else if (kind < 84) {
             for (int n = a % 6; n >= 0; --n) {
                 const int d = b * 7 + n * c;
                 const midi::Type ty = (midi::Type)(d / 3 % 12);
@@ -569,18 +557,18 @@ struct Player {
                 pass(4);
             }
         }
-        else if (kind < 85) {   // a clock from outside, now and then with the song following it: GLOBAL's CLOCK
+        else if (kind < 85) {
             if (a % 3) { leader(*tp, 1); pass(4); send(b % 4 ? midi::Type::Start : midi::Type::Continue, 0, 0, 0); }
             for (int n = 0; n < 24 + a % 100; ++n) { send(midi::Type::Clock, 0, 0, 0); pass(4 + b % 12); }
             if (c % 3) { send(midi::Type::Stop, 0, 0, 0); pass(4); }
             if (c % 5) leader(*tp, 0);
         }
-        else if (kind < 86) {   // a controller that learns a knob, and turns it
+        else if (kind < 86) {
             tap(kOpens[b % kOpenKeys]);
             press(Key::Info); turn(a % 8, 1); lift(Key::Info);
             for (int n = 0; n < 6; ++n) { send(midi::Type::ControlChange, c % 16, 20 + c % 60, (b >> n) % 128); run(30); }
         }
-        else if (kind < 90) {   // the card
+        else if (kind < 90) {
             const HeapOpen own;
             switch (a % 7) {
                 case 0: sv.pulled = !sv.pulled; break;
@@ -588,20 +576,20 @@ struct Player {
                 case 2: sv.deleteFails = !sv.deleteFails; break;
                 case 3: sv.readFails = !sv.readFails; break;
                 case 4: sv.fellBack = !sv.fellBack; sv.peekMissing = b % 4; break;
-                case 5: if (auto& f = sv.card[b % 4]; !f.empty()) f[(size_t)c * 131 % f.size()] ^= (uint8_t)(1 << b % 8), damaged |= 1u << b % 4; break;   // a bit gone bad
+                case 5: if (auto& f = sv.card[b % 4]; !f.empty()) f[(size_t)c * 131 % f.size()] ^= (uint8_t)(1 << b % 8), damaged |= 1u << b % 4; break;
                 case 6: sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = sv.fellBack = false; sv.peekMissing = 0; break;
             }
         }
         else if (kind < 92) { if (!tp->playing) tap(Key::Play); run(a % 2500); }
-        else if (kind < 94) { if (a & 1) tap(Key::Glob); tap(Key::Rec); if (!tp->playing) tap(Key::Play); run(b % 1500); }   // a take
-        else if (kind < 97) {   // back, and on again
+        else if (kind < 94) { if (a & 1) tap(Key::Glob); tap(Key::Rec); if (!tp->playing) tap(Key::Play); run(b % 1500); }
+        else if (kind < 97) {
             for (int n = a % 8; n >= 0; --n) { tap(Key::SongK); if (ui->asking()) { run(400); tap(Key::SongK); } }
             for (int n = b % 5; n > 0; --n) { press(Key::Shift); tap(Key::SongK); lift(Key::Shift); }
             atItsSlot();
         }
-        else if (kind < 99) {   // PROJECTS: a row, loaded or saved
+        else if (kind < 99) {
             tap(Key::File);
-            if (c % 4 == 0) turn(5, c / 4 % 9 - 4);   // (a Starter Pack)
+            if (c % 4 == 0) turn(5, c / 4 % 9 - 4);
             turn(4, a % 11 - 5);
             const bool sh = b % 3 == 0;
             std::vector<uint8_t> was[kCardSlots];
@@ -611,12 +599,12 @@ struct Player {
             { const HeapOpen own; copyClean(*pj, *tp, sv, left); }
             const auto okKey = [&] { if (sh) press(Key::Shift); tap(Key::Ok); if (sh) lift(Key::Shift); };
             okKey();
-            if (ui->asking()) { run(300); okKey(); }   // (without SHIFT the second one would load)
+            if (ui->asking()) { run(300); okKey(); }   // without SHIFT the second one would load
             const HeapOpen own;
             for (int s = 0; s < kCardSlots; ++s) if (sv.card[s] != was[s] && !sv.card[s].empty()) savedPlays(s, sh ? nullptr : &left, takes);
         }
         else if (kind < 100) run(2500);
-        else if (kind < 106) {   // TEMP: knobs turned in one hold, sent home, kept as a card of its own or left to MORPH's pedal
+        else if (kind < 106) {
             press(Key::StepK);
             for (int n = a % 4; n >= 0; --n) { turn((b >> n) % 8, (c >> n) % 21 - 10); run(20); if (n == 1 && c % 3 == 0) tap(kOpens[b % kOpenKeys]); }
             if (a % 5 < 3) { tap(Key::Glob); tap(Key::Ok); }
@@ -624,7 +612,7 @@ struct Player {
             if (a % 5 > 2) for (int n = b % 8; n >= 0; --n) { send(midi::Type::ControlChange, 0, midi::ControlMap::kMorphCC, n ? (c >> n) % 128 : 0); run(c % 200); }
             else { press(Key::Glob); for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) lane(n, 15); lift(Key::Glob); run(b % 2000); }
         }
-        else if (kind < 110) {   // the song: typed in or dealt as a Round, played, and played into
+        else if (kind < 110) {
             if (tp->playing) tap(Key::Stop);
             tap(Key::Glob);
             if (!ui->onSong()) tap(Key::Right);
@@ -634,16 +622,16 @@ struct Player {
             tap(Key::Play);
             run(c % 3000);
         }
-        else if (kind < 116 && tp->songPlaying) {   // hands on a song that plays
+        else if (kind < 116 && tp->songPlaying) {
             if (!ui->taking() && a % 3) tap(Key::Rec);
-            if (c % 3 == 0) press(Key::Shift);   // everything's half of it
+            if (c % 3 == 0) press(Key::Shift);
             tap(kOpens[b % kOpenKeys]);
             lift(Key::Shift);
             for (int n = a % 12; n >= 0; --n) { turn((c >> n) % 8, (b >> n) % 5 - 2); run(30 + c % 90); }
             press(Key::Mute); lane(b % kLanes, 15); lift(Key::Mute);
             run(c % 4000);
         }
-        else if (kind < 120) {   // EXPORT, heard out or stopped
+        else if (kind < 120) {
             tap(Key::File);
             for (int n = 0; n < 60 && ui->slot() != kCardSlots; ++n) turn(4, 1);
             turn(5, a % 5 - 2);
@@ -651,19 +639,19 @@ struct Player {
             tap(Key::Ok);
             for (int n = c % 60; n > 0 && ui->exporting(); --n) pass(1);
         }
-        else if (kind < 126) {   // SOUNDS: another instrument, and one of its presets
+        else if (kind < 126) {
             tap(Key::PartK);
-            press(Key::Spare);   // TYPE, there and some of the way back: quick, or stopping on each
+            press(Key::Spare);
             for (int n = 0; n < 1 + b % 5; ++n) { turn(3, a % 2 ? 1 : -1); run(c % 3 ? 20 : 200); }
             for (int n = c % 4; n > 0; --n) { turn(3, a % 2 ? -1 : 1); run(a % 3 * 90); }
             lift(Key::Spare);
             if (c % 5 == 0) tap(Key::SongK);
-            if (b % 3 == 0) for (int n = b / 3 % 14; n > 0; --n) turn(0, 1);   // (any engine, up to the last)
+            if (b % 3 == 0) for (int n = b / 3 % 14; n > 0; --n) turn(0, 1);
             for (int n = 0; n < 4; ++n) { turn((b >> n) % 5, (c >> n) % 9 - 4); run(20); }
             if (a % 4) tap(Key::Ok);
         }
-        else if (kind < 130) cpu = a % 3 ? 0.0f : (float)(b % 130) * 0.01f;   // the CPU as busy as this: the governor takes voices and detail away, and gives them back
-        else if (kind < 134) {   // KITS: one put on, the song's sounds kept as one, one deleted and brought back
+        else if (kind < 130) cpu = a % 3 ? 0.0f : (float)(b % 130) * 0.01f;   // the governor takes voices and detail away, and gives them back
+        else if (kind < 134) {
             tap(Key::Lane);
             tap(Key::PartK);
             for (int n = 0; n < 40; ++n) turn(0, -1);
@@ -681,14 +669,14 @@ struct Player {
             }
             if (c % 4 == 0) { for (int i = 0; i < 2; ++i) { press(Key::Clear); tap(Key::Ok); lift(Key::Clear); } run(b % 300); if (a & 1) tap(Key::SongK); }
         }
-        else if (kind < 137) {   // ALTERNATES: a lane's sound from another build of the kit
+        else if (kind < 137) {
             tap(Key::Lane);
             tap(Key::PartK);
             for (int n = 0; n < 40; ++n) turn(0, -1);
             turn(0, 1);
             for (int n = a % 4; n >= 0; --n) { lane((b >> n) % kLanes, 15); turn(4, (c >> n) % 9 - 4); tap(Key::Ok); run(c % 900); }
         }
-        else if (kind < 140) {   // a card of the song's own, copied, into this song or another
+        else if (kind < 140) {
             tap(Key::Glob);
             for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) { press(Key::Glob); lane(n, 15); lift(Key::Glob); break; }
             for (int n = a % 9; n > 0; --n) tap(Key::Down);
@@ -696,13 +684,13 @@ struct Player {
             if (b % 3 == 0) { tap(Key::File); turn(4, c % 9 - 4); tap(Key::Ok); if (ui->asking()) tap(Key::Ok); tap(Key::Glob); }
             press(Key::Paste); tap(Key::Ok); lift(Key::Paste);
         }
-        else if (kind < 143) {   // Another Drummer, or any card there is, down and lifted over what plays
+        else if (kind < 143) {
             pj->hand[a % cap::kHandSlots] = kDeck[b % kDeckCards].id;
             if (c % 3) for (const auto& d : kDeck) if (!strcmp(d.name, "Another Drummer")) pj->hand[a % cap::kHandSlots] = d.id;
             if (!tp->playing) tap(Key::Play);
             for (int n = b % 3; n >= 0; --n) { press(Key::Glob); lane(a % cap::kHandSlots, 15); lift(Key::Glob); run(1000 + c % 3000); }
         }
-        else if (kind < 147) {   // a Round over what plays, one after the other, and back
+        else if (kind < 147) {
             if (!tp->playing) tap(Key::Play);
             tap(Key::Glob);
             if (!ui->onSong()) tap(Key::Right);
@@ -713,7 +701,7 @@ struct Player {
                 run((c >> n) % 5 ? (c >> n) % 1500 : 4000);
             }
         }
-        else if (kind < 151) {   // a song made by playing: no song yet, REC on, and Grounds, mutes, FILL and cards on the way
+        else if (kind < 151) {
             if (tp->playing) tap(Key::Stop);
             if (pj->rowLen) {
                 tap(Key::File);
@@ -733,7 +721,7 @@ struct Player {
             }
             if (a % 4) tap(Key::Stop);
         }
-        else if (kind < 153) {   // SAVE, whatever plays and whatever is on the table, and now and then loaded again there and then
+        else if (kind < 153) {
             const int slot = b % 4;
             sv.pulled = sv.saveFails = false;
             if (a % 3 == 1) { cardOut(a / 3, b, c); atItsSlot(); return check(); }
@@ -748,16 +736,16 @@ struct Player {
                 if (c % 3 == 0) { ui->slot_ = slot; for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { tap(Key::Ok); run(50); } }
             }
         }
-        else if (kind < 155) {   // the REC screen left with a take running, done or waited for, which keeps it
+        else if (kind < 155) {
             press(Key::Shift); tap(Key::Rec); lift(Key::Shift);
-            turn(2, a % 3 ? -1 : 1);   // (CAPTURE: at once, or at the first sound)
+            turn(2, a % 3 ? -1 : 1);
             tap(Key::Rec);
             run(200 + c % 800);
             if (b % 3 == 0) tap(Key::Rec);
             tap(kOpens[b % kOpenKeys]);
             ++reached["REC left with a take"];
         }
-        else {   // STEPS: LILT and LEAN
+        else {
             lane(b % kLanes, 15);
             tap(Key::Lane);
             tap(viewOf(Place::Notes).key);
@@ -770,8 +758,8 @@ struct Player {
         check();
     }
 
-    uint32_t damaged = 0;   // a bit a slot whose file was, so far
-    // The card goes out while songs are left for others, comes back, or another card with other songs does, and the songs are asked for with UNDO (#1940)
+    uint32_t damaged = 0;   // a bit for each slot whose file was
+    // The card goes out while songs are left for others, and it or another comes back
     void cardOut(int a, int b, int c) {
         const auto load = [&](int row) {
             if (ui->mode() != Mode::ProjectM) tap(Key::File);
@@ -782,17 +770,17 @@ struct Player {
         if (a % 2) { if (tp->playing) tap(Key::Stop); }
         else if (!tp->playing) tap(Key::Play);
         load(b % 5 ? b % 4 : kNewRow);
-        const int left = c / 3 % 4 ? 1 + c % 3 : 0;   // (none: the song that came from the slot is still there when the card goes, #1967)
+        const int left = c / 3 % 4 ? 1 + c % 3 : 0;   // 0: the song from the slot is still there when the card goes
         for (int n = left; n > 0; --n) {
             if (n == left - a / 2 % 2) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
             tap(Key::Lane);
             turn(1, 1);
-            if ((c >> n) & 1) { StepCore& here = pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16]; setStepOn(here, !stepOn(here)); ui->undoing().more(); }   // (a note in it)
+            if ((c >> n) & 1) { StepCore& here = pj->grounds[tp->pat % kGrounds].steps[(b >> n) % 16]; setStepOn(here, !stepOn(here)); ui->undoing().more(); }
             run(700);
             load((b >> n) % 3 ? kNewRow + (b >> n) % 3 : (b >> n) % 4);
         }
         if (!sv.pulled) { sv.pulled = true; ui->cardNews(Toast::NoCard); }
-        if (c % 5 == 0 || !left) { const HeapOpen own; std::swap(sv.card[0], sv.card[1]); std::swap(sv.left[0], sv.left[1]); damaged |= damaged & 3 ? 3 : 0; }   // (another card)
+        if (c % 5 == 0 || !left) { const HeapOpen own; std::swap(sv.card[0], sv.card[1]); std::swap(sv.left[0], sv.left[1]); damaged |= damaged & 3 ? 3 : 0; }
         run(500);
         sv.pulled = false;
         ui->refreshCard();
@@ -807,14 +795,13 @@ struct Player {
         }
         ++reached["the card out while songs are left"];
     }
-    // A song as a slot has it, its Grounds at the length copyClean gives them. A stopped song is written as it is in memory, and there a Ground waits to fit itself while
-    // REC waits for PLAY (Ui::fitGround), so the two may be a bar apart and be the same song (#1955).
+    // A stopped song waits to fit its Grounds while REC waits for PLAY (Ui::fitGround): fit them as copyClean does
     static void fitted(Project& pj) { for (int g = 0; g < kGrounds; ++g) fitBars(pj, g, barsToFit(pj, g)); }
 
-    // What the panel calls the saved song of a slot is what the slot has, or SAVE writes over another without a word
+    // What the panel calls a slot's saved song is what the slot has, or SAVE overwrites another without a word
     void atItsSlot() {
         const int slot = ui->loadedSlot();
-        if (sv.readFails || sv.fellBack || sv.peekMissing) return;   // (the slot has not what was read from it)
+        if (sv.readFails || sv.fellBack || sv.peekMissing) return;
         if (slot < 0 || (damaged >> slot & 1) || sv.pulled || ui->exporting() || tp->song.waits() || ui->edited() || sv.card[slot].empty()) return;
         static Project now, then;
         const HeapOpen own;
@@ -825,26 +812,26 @@ struct Player {
         if (!readProject(a, *exportRoom, now, lib.get()) || !readProject(b, *exportRoom, then, lib.get())) { fail("the song of slot " + std::to_string(slot + 1) + " cannot be read"); return; }
         fitted(then);
         ++reached["a song held against its slot"];
-        memcpy(now.name, then.name, sizeof now.name);   // (a card that refuses a save leaves the name it was to get: #1906)
+        memcpy(now.name, then.name, sizeof now.name);   // a refused save leaves the name it was to get
         if (projectMark(now) != projectMark(then)) fail("the panel has it as the saved song of slot " + std::to_string(slot + 1) + ", and the slot has another");
     }
 
-    // STOP, hands off: what the next start finds on the card is the song, without what a card, TEMP or a slot's kit has on it (Ui::keepWork, #1870 to #1872)
+    // Stopped and left alone, the card has the song, without what a card, TEMP or a slot's kit has on it (Ui::keepWork)
     void rest() {
-        if (ui->exporting() || ui->recording().state == REC_TAKING) return;   // (nothing is kept while a take of sound runs: Ui::keepWork)
+        if (ui->exporting() || ui->recording().state == REC_TAKING) return;
         const bool out = sv.pulled, full = sv.saveFails;
         sv.saveFails = false;
         if (tp->playing) tap(Key::Stop);
-        else if (full) tap(Key::Shift);   // (a card that refused is asked again at the next key)
+        else if (full) tap(Key::Shift);   // a card that refused is asked again at the next key
         if (tp->playing) return;
-        run(1000);   // (hands rest for 0.8 s)
-        if (out) { sv.pulled = false; ui->cardNews(Toast::None); run(1000); }   // pushed back in (main.cpp, cardStartedAgain)
+        run(1000);   // keepWork waits for 0.8 s of rest
+        if (out) { sv.pulled = false; ui->cardNews(Toast::None); run(1000); }   // main.cpp, cardStartedAgain
         sv.pulled = out;
         sv.saveFails = full;
         static Project now, clean;
         copyClean(*pj, *tp, sv, clean);
         if (performing(*tp)) now = clean;
-        else {   // (Panel::clean: a Ground fits its length to its lanes only once no REDO is there. That is all the two may differ in, or performing() has missed something)
+        else {   // Panel::clean fits a Ground's length once no REDO is there: that is all the two may differ in
             now = *pj;
             for (int g = 0; g < kGrounds; ++g) fitBars(now, g, barsToFit(now, g));
             if (projectMark(now) != projectMark(clean)) { fail("stopped, something is on the song that performing() does not know of: the card gets it as the player's own"); return; }
@@ -861,7 +848,7 @@ struct Player {
             MemSource a(card), b(song.bytes);
             if (!readProject(a, *exportRoom, kept, lib.get()) || !readProject(b, *exportRoom, now, lib.get())) { fail("stopped and left alone, the card has a song that cannot be read"); return; }
         }
-        if (projectMark(kept) == projectMark(now)) return;   // (a phrase of the library's that no lane plays is not the player's: app/ProjectMark.h)
+        if (projectMark(kept) == projectMark(now)) return;   // a library phrase that no lane plays is not the player's: app/ProjectMark.h
         size_t i = 0;
         while (((const uint8_t*)&kept)[i] == ((const uint8_t*)&now)[i]) ++i;
         char t[240];
@@ -870,8 +857,7 @@ struct Player {
         fail(t);
     }
 
-    // Slot `s` was just written: read back, it plays what the song here does. A load writes one too, for the song that `left` (#1902): all of it but its name, which the slot gives,
-    // and with `takes` the song's row: a load stops the song, and what was being recorded goes into it first (test_song_change.cpp has the row)
+    // Slot `s`, read back, plays what is here, or the song a load `left`, but for its name; `takes`: a take went into its row first
     void savedPlays(int s, const Project* left = nullptr, bool takes = false) {
         static Project now, then;
         if (left) now = *left; else copyClean(*pj, *tp, sv, now);
@@ -887,7 +873,6 @@ struct Player {
         memcpy(now.name, then.name, sizeof(now.name));
         if (projectMark(now) != projectMark(then)) fail("the song a load left is another in its slot");
     }
-    // The demo from its row, and how loud each lane is under its key
     void demoLanes(float* peak) {
         cpu = 0.0f;
         sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = sv.fellBack = false;
@@ -913,8 +898,7 @@ struct Player {
         }
     }
 
-    // Every gesture still kept is taken back, then done again: the same song. What the device works out by itself is no gesture and stays out of it:
-    // which sounds rest and hold an amp, where a sample is sliced and how its loop joins, and the bit a Ground may keep for a lock that is gone.
+    // But for what the device works out by itself: resting sounds and amps, slices, loop joins, and a Ground's bit for a lock that is gone
     void undoAll() {
         static Project was, now;
         const auto song = [&](Project& o) {
@@ -930,7 +914,7 @@ struct Player {
             if (again) lift(Key::Shift);
         };
         tap(Key::Lane);
-        run(1500);   // (what a TEMP kept is looked at once the hands have rested, and is a gesture then)
+        run(1500);   // what a TEMP kept becomes a gesture once the hands have rested
         song(was);
         int back = 0, again = 0;
         for (int left = ui->undoing().undos(); left; ++back) {
@@ -968,7 +952,7 @@ struct Player {
             for (int ch = 0; ch < 16; ++ch) for (int n = 0; n < 128; ++n) if (outNotes[ch][n]) return "MIDI note " + std::to_string(n) + ", sent on channel " + std::to_string(ch + 1) + ", has no end";
             return std::string();
         };
-        for (int i = 0; i < 200 && (i < 1 || !sounding().empty()); ++i) run(500);   // (a STRING at its longest rings for forty seconds)
+        for (int i = 0; i < 200 && (i < 1 || !sounding().empty()); ++i) run(500);   // a STRING at its longest rings for forty seconds
         if (!sounding().empty()) fail(sounding() + " 100 s after STOP");
         if (inst->aheadHeld()) fail("a prebuilt patch is still held");
         sv.pulled = sv.saveFails = sv.deleteFails = sv.readFails = false;
@@ -1000,7 +984,7 @@ struct Player {
     }
 };
 
-constexpr int kRestEach = 4;   // a rest after one action in so many, in every other session: a STOP keeps the hands from what takes a while to come (a song on the bar)
+constexpr int kRestEach = 4;   // in every other session: a STOP keeps the hands from what takes a while to come
 bool session(uint32_t seed, const std::vector<Act>& v, bool rests = true) {
     rests = rests && seed % 2;
     Player p(seed);
@@ -1012,8 +996,8 @@ bool session(uint32_t seed, const std::vector<Act>& v, bool rests = true) {
     return !p.bad;
 }
 
-// A session played twice: as the board plays it, where the interrupt looks at the sounds it was told moved, and with every sound looked at in every block.
-// Another sound is a change that nobody named (Instrument::findMoved). Each play is a process of its own: what a session leaves behind is not in the other.
+// As the board plays it, and with every sound looked at in every block: a difference is a change nobody named (Instrument::findMoved). A process each,
+// so that nothing is left over.
 std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all, bool whole) {
     std::vector<uint32_t> out;
     FILE* f = tmpfile();
@@ -1023,7 +1007,7 @@ std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all
     if (child == 0) {
         alarm(600);
         everywhere = all;
-        out.reserve(size_t{1} << 23);   // (a session with its end is a tenth of this)
+        out.reserve(size_t{1} << 23);
         heard = &out;
         static Player& p = *new Player(seed);
         for (size_t i = 0; i < v.size() && !p.bad; ++i) p.play(v[i], (int)i);
@@ -1031,11 +1015,11 @@ std::vector<uint32_t> hearing(uint32_t seed, const std::vector<Act>& v, bool all
         fwrite(out.data(), 4, out.size(), f);
         fflush(f);
         fflush(stdout);
-        exit(p.bad ? 1 : 0);   // (its folder of presets goes with it)
+        exit(p.bad ? 1 : 0);
     }
     int status = 0;
     waitpid(child, &status, 0);
-    if (!WIFEXITED(status) || WEXITSTATUS(status)) { fclose(f); return out; }   // (it failed by itself: nothing to compare)
+    if (!WIFEXITED(status) || WEXITSTATUS(status)) { fclose(f); return out; }   // it failed by itself: nothing to compare
     rewind(f);
     for (uint32_t h; fread(&h, 4, 1, f) == 1;) out.push_back(h);
     fclose(f);
@@ -1052,7 +1036,6 @@ bool soundsTheSame(uint32_t seed, int n, bool whole = true) {   // whole: its en
     return false;
 }
 
-// The same in a process of its own, quiet: whether it fails, by a check here or a sanitizer's
 bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
     fflush(stdout);
     const pid_t child = fork();
@@ -1067,11 +1050,8 @@ bool failsAlone(uint32_t seed, const std::vector<Act>& v) {
     waitpid(child, &status, 0);
     return !WIFEXITED(status) || WEXITSTATUS(status) != 0;
 }
-// What long plays found and shrank, played again: a slot's kit lands over a card that then goes, and all of it is undone and done again (#1469)
-// A slot's kit comes off it, or the slot goes, and the kit's name stayed in the song (#1650)
-// SWAP on the depot, and one of the two doors let go at once (#1723)
-// The REC screen left with a take running, then a knob: the song is kept (#1870)
-// A load gives a new song with notes in it a slot of its own (#1923)
+// Failures that long plays found, shrunk: a kit over a card that then goes; the name of a kit that came off; a door let go right after SWAP; the REC
+// screen left with a take running; a new song that needs a slot
 bool foundBefore() {
     return session(73002, {{146, 29359, 51092, 31868, 477}, {97, 12452, 45507, 51696, 22786}, {119, 44412, 1018, 39370, 16066}, {153, 12630, 3869, 3110, 43419}, {146, 36178, 41435, 3799, 11663},
                            {27, 48289, 65297, 18988, 46616}, {120, 3579, 6198, 48083, 36501}, {114, 20479, 42393, 55172, 25667}}, false) &&
@@ -1101,8 +1081,8 @@ int shrink(uint32_t seed, int n) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    // (before cardFiles() here: each play makes a folder of presets of its own, as what one saves is not the other's)
-    // #1603: a card let go between two steps, heard late; a TEMP let go, its effect a block late; lanes worked out again that had not moved
+    // Before cardFiles(): each play makes its own folder of presets. Seeds: a card and a TEMP let go and heard late; lanes worked out again that had not
+    // moved
     if (argc < 2) for (const auto& [s, n] : {std::pair{520u, 8}, {33022u, 34}, {34022u, 24}}) if (!soundsTheSame(s, n, false)) ++fails;
     if (argc > 2 && !strcmp(argv[1], "shrink")) cardFiles();
     if (argc > 2 && !strcmp(argv[1], "shrink")) return shrink((uint32_t)atol(argv[2]), argc > 3 ? atoi(argv[3]) : 400);
@@ -1119,7 +1099,7 @@ int main(int argc, char** argv) {
     const int sessions = argc > 2 ? atoi(argv[2]) : 3, each = argc > 3 ? atoi(argv[3]) : 32;
     loud = getenv("DBOY_LOUD") != nullptr;
     for (uint32_t s = seed; s < seed + (uint32_t)sessions; ++s) {
-        alarm(60 + (unsigned)each);   // a session that never comes back is stopped, and the last line says which it was
+        alarm(60 + (unsigned)each);   // a session that never comes back is stopped, and the last line names it
         if (sessions == 1 || getenv("DBOY_SEEDS")) { printf("seed %u\n", s); fflush(stdout); }
         if (!session(s, actsOf(s, each))) { ++fails; printf("  seed %u, %d actions: long_play_test shrink %u %d\n", s, each, s, each); }
     }

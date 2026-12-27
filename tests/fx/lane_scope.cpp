@@ -1,5 +1,4 @@
-// What a page reads of the sound itself (fx/lane/LaneScope.h): each lane's own, before its fader and PUMP, and the mix's; a tone stands at its pitch in
-// the spectrum of its lane alone; nobody asking, nothing runs; and asking changes nothing in what is heard.
+// What a page reads of the sound (fx/lane/LaneScope.h): each lane's own, before its fader and PUMP, and the mix's.
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -47,14 +46,14 @@ struct Rig {
                 pr[p] = r[p];
                 for (int i = 0; i < kBlock; ++i) l[p][i] = r[p][i] = (mask >> p) & 1u ? amp * (float)std::sin(6.283185307 * pitchOf(p) * (double)(at + i) / kSr) : 0.0f;
             }
-            if (looks && b % 23 == 0) s->scope()->ask();   // (a page every 17 ms or so)
+            if (looks && b % 23 == 0) s->scope()->ask();   // a page every 17 ms or so
             s->look(kBlock);
             s->process(pl, pr, gain, mask, ol, orr, kBlock);
             out.insert(out.end(), ol, ol + kBlock);
         }
         return out;
     }
-    float top(int ring) {   // the pitch its spectrum is highest at, Hz; 0: silence
+    float top(int ring) {   // where its spectrum is highest, Hz; 0: silence
         int head = 0, best = 0;
         const int16_t* const v = s->scope()->ring(ring, head);
         uint8_t out[gfx::spectrum::kPitches];
@@ -115,7 +114,7 @@ int main() {
         ok(heard < 0.1f && a.loud(3) > 0.2f, "PUMP presses the lane, and its own sound is whole");
         ok(a.s->duckLevel() > 0.5f, "what PUMP takes now can be read");
     }
-    {   // an effect of the lane's own is in it
+    {
         Rig a;
         a.looks = true;
         fx::lane::Settings w;

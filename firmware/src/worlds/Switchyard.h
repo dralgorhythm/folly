@@ -16,7 +16,7 @@ enum Preset : uint8_t { kLastTram, kShiftChange, kTailFirst, kNightLine, kPreset
 
 constexpr int kDoors = 2 * cap::kStepsPerBar / cap::kStepsPerBeat;
 constexpr int kPairs = (kDoors - 1) / 2;   // the most that can swap in a round
-constexpr int kPast = 16;                  // count-ok: the orders remembered
+constexpr int kPast = 16;                  // the orders remembered
 constexpr uint32_t kHomeOrder = 0x76543210u;
 
 struct State {

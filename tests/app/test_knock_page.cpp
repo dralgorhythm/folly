@@ -1,6 +1,5 @@
-// The evening shore (app/UiKnock.cpp), INFO's third face: it knocks, waits, and answers the lane keys with the lanes' own sounds, softer. It
-// is heard on its own page only and with the song stopped, and it leaves the song as it found it.
-// Run: ctest --test-dir tests/build -R knock_page
+// The evening shore (app/UiKnock.cpp), INFO's third face, which knocks and answers the lane keys.
+//   ctest --test-dir tests/build -R knock_page
 #include <set>
 
 #include "ScreenStates.h"
@@ -23,7 +22,7 @@ void openPage(Rig& r) {
     r.key(Key::Info);
     r.shiftKey(Key::Right);
 }
-std::vector<Heard> listen(Rig& r, uint32_t ms) {   // what is played while time goes by
+std::vector<Heard> listen(Rig& r, uint32_t ms) {
     std::vector<Heard> out;
     for (uint32_t t = 0; t < ms; t += kTick) {
         r.sv.now += kTick;
@@ -34,7 +33,6 @@ std::vector<Heard> listen(Rig& r, uint32_t ms) {   // what is played while time 
 }
 void add(std::vector<Heard>& to, const std::vector<Heard>& more) { to.insert(to.end(), more.begin(), more.end()); }
 void tap(Rig& r, int lane) { r.ui->layerDown(lane); r.ui->layerUp(lane); }
-// Taps at these times, then a silence: everything heard, yours and theirs
 std::vector<Heard> knock(Rig& r, std::initializer_list<std::pair<uint32_t, int>> taps, uint32_t after = 6000) {
     std::vector<Heard> out;
     uint32_t t = 0;
@@ -86,7 +84,7 @@ void answers() {
     ok(r.ui->hour() == 1, "eight lights on our shore, and it is a step darker once the answer is over");
 }
 
-void differentRhythms() {   // the answer depends on what was played
+void differentRhythms() {
     std::set<std::vector<uint32_t>> said;
     for (const uint32_t second : {250u, 500u, 750u}) {
         Rig r;
@@ -137,7 +135,7 @@ void onlyHere() {
 
 void leavesTheSongAlone() {
     Rig r;
-    r.key(Key::Rec);   // (armed: still nothing is written)
+    r.key(Key::Rec);   // armed: still nothing is written
     if (r.tp.playing) r.key(Key::Stop);
     openPage(r);
     std::vector<uint8_t> was((const uint8_t*)r.pj, (const uint8_t*)r.pj + sizeof(Project));
@@ -146,7 +144,6 @@ void leavesTheSongAlone() {
     ok(r.ui->hour() == gfx::kEveningSteps, "the evening stops at its last step: " + std::to_string(r.ui->hour()) + (r.tp.playing ? " playing" : "") + (r.ui->onKnock() ? "" : " elsewhere"));
 }
 
-// The last knock played on the page stays on the card for whoever starts it next, who hears of it once and is not held up
 void leavesOne() {
     const std::string next = "NEXT\n";
     std::string kept;
@@ -230,7 +227,7 @@ void leavesOne() {
     ok(full == text.c_str(), "is written as it was read");
 }
 
-void draws() {   // a whole evening on the panel fits the frame's arena
+void draws() {
     static uint8_t arena[gfx::kFrameArenaBytes];
     Rig r;
     openPage(r);
@@ -254,7 +251,6 @@ void draws() {   // a whole evening on the panel fits the frame's arena
     ok(fits, "every picture fits its arena (" + std::to_string(pictures) + ")");
 }
 
-// The lamp in a scene's far window: long after the last sound it grows brighter three times, a dotted eighth apart, once, and the picture is then as it was
 std::vector<uint16_t> picture(Rig& r) {
     static uint8_t arena[gfx::kFrameArenaBytes];
     std::vector<uint16_t> px((size_t)gfx::kWidth * gfx::kHeight);

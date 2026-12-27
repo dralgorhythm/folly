@@ -1,5 +1,4 @@
-// NMPJ, the v10 project file (app/ProjectFile.h, namespace app::v10; cutover X02 #136): save-load-save gives the same bytes, a typical project
-// fits in 40 KB, locks are stored as ParamIds, unknown sections and unknown engines survive, and a damaged file never replaces the project.
+// The project file (app/ProjectFile.h): saved bytes load back, a later build's survive, and a damaged file never replaces the project.
 #include <stdio.h>
 #include <string.h>
 
@@ -39,7 +38,7 @@ static bool load(const std::vector<uint8_t>& f, Project& out) {
     return readProject(src, c, out, registryParams);
 }
 
-// Find a GRND section's payload in a file, or -1.
+// A section's place in a file, at its tag, or -1.
 static long findSection(const std::vector<uint8_t>& f, uint32_t t, int nth = 0) {
     size_t at = kFileHeaderBytes;
     while (at + 12 <= f.size()) {
@@ -68,17 +67,16 @@ static void testRoundTrip() {
     ok(f1.size() < 40 * 1024, "a typical project is under 40 KB");
     printf("  typical project: %zu bytes (in memory %zu)\n", f1.size(), sizeof(Project));
     a.sounds[2].trim = -225;
-    a.sounds[2].role = (uint8_t)app::Role::Lead;   // role scroll: a sound's role and the project's factory kit id are saved
+    a.sounds[2].role = (uint8_t)app::Role::Lead;
     a.kit = 7;
     ok(load(save(a), b) && b.sounds[2].role == (uint8_t)app::Role::Lead && b.sounds[2].trim == -225 && b.kit == 7 && !memcmp(&a, &b, sizeof(a)), "a sound's role and trim and the kit id load back");
-    a.sounds[2].role = (uint8_t)app::Role::Arp;   // a phrase KIND, never a sound's role: reads as NONE
+    a.sounds[2].role = (uint8_t)app::Role::Arp;   // a phrase KIND, never a sound's role
     ok(load(save(a), b) && b.sounds[2].role == 0, "a role no sound may carry loads as NONE");
     makeTypical(a);
 
-    // every Ground full: the cap
     for (Ground& g : a.grounds) {
         g.bars = cap::kGroundBars;
-        g.rest = (uint8_t)((&g - a.grounds) % cap::kRanks);   // every Energy rest level (P03)
+        g.rest = (uint8_t)((&g - a.grounds) % cap::kRanks);
         for (int i = 0; i < cap::kGroundSteps; ++i) { setStepOn(g.steps[i], true); setStepNote(g.steps[i], i % 13 - 6); }
         for (int i = 0; i < cap::kGroundLocks; ++i) setLock(g, i, (uint8_t)(kLockColour + i % 4), (int16_t)i);
     }
@@ -99,18 +97,17 @@ static void testLocksAreParamIds() {
     const std::vector<uint8_t> f = save(a);
     const long gr = findSection(f, kTagGround);
     ok(gr > 0, "the Ground has a section");
-    // the lock's record: lane 3, step 5, kind PARAM, index PAN, unit Colour (13), value 250; the in-memory key appears nowhere as a key
+    // lane 3, step 5, PARAM, PAN, Colour, 250
     const uint8_t want[] = {3, 5, 0, (uint8_t)engines::colour::PAN, (uint8_t)core::unit::Colour, 0, 250, 0};
     bool found = false;
     for (size_t i = (size_t)gr; i + sizeof(want) <= f.size(); ++i) found = found || !memcmp(&f[i], want, sizeof(want));
     ok(found, "a lock is stored as lane, step and ParamId {Colour, PAN}");
     ok(load(f, b) && lockValue(b.grounds[0], stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 0) == 250, "and comes back on the key");
 
-    // an engine lock names the lane's engine; if the file's KIT gives the lane another engine, the lock does not retarget onto it
     setLock(a.grounds[0], stepPos(3, 5), 2, 77);
     std::vector<uint8_t> f2 = save(a);
     const long kit = findSection(f2, kTagKit);
-    // KIT payload: u8 count, then lane 0's record (u16 len, u16 engine ...). Walk to lane 3 and rewrite its engine to Drum.
+    // KIT payload: u8 count, then lane 0's record (u16 len, u16 engine ...)
     size_t at = (size_t)kit + 12 + 1;
     for (int i = 0; i < 3; ++i) at += 2 + (f2[at] | f2[at + 1] << 8);
     f2[at + 2] = (uint8_t)core::unit::Drum;
@@ -120,8 +117,6 @@ static void testLocksAreParamIds() {
     ok(lockValue(b.grounds[0], stepPos(3, 5), (uint8_t)(kLockColour + engines::colour::PAN), 0) == 250, "the COLOUR lock stays");
 }
 
-// Effect locks (X10b part 1): stored by ParamId, never the in-memory key; on load a FX id this build does not lock (newer, setup, retired) is dropped
-// and the rest stay.
 static void testFxLocks() {
     makeProject(a, registryParams);
     Ground& g = a.grounds[0];
@@ -145,18 +140,17 @@ static void testFxLocks() {
     ok(at > 0, "an effect lock is stored as lane, step and ParamId {FxComp, THRESH}");
     ok(load(f, b) && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)depth, -1) == 40 && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)thresh, -1) == 77 &&
        lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)drive, -1) == 91, "all three come back");
-    f[(size_t)at + 3] = 200;   // THRESH -> FxComp.200, an id from a newer build
+    f[(size_t)at + 3] = 200;   // an id from a newer build
     restamp(f);
     ok(load(f, b) && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)thresh, -1) == -1 && lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)depth, -1) == 40 &&
        lockValue(b.grounds[0], stepPos(1, 2), (uint8_t)drive, -1) == 91, "an unknown effect id is dropped; the other locks stay");
     int first = 0;
-    f[(size_t)at + 3] = (uint8_t)app::kFxModel; f[(size_t)at + 4] = (uint8_t)core::unit::FxDelay;   // -> DELAY.MODEL, setup
+    f[(size_t)at + 3] = (uint8_t)app::kFxModel; f[(size_t)at + 4] = (uint8_t)core::unit::FxDelay;   // setup
     restamp(f);
     ok(load(f, b) && findLocks(b.grounds[0], stepPos(1, 2), &first) == 2, "a setup id is dropped too");
 }
 
 static void testUnknowns() {
-    // an engine this build lacks keeps its id, its values and its locks, and saves them back
     makeTypical(a);
     const UnitId kFuture = 999;
     a.sounds[2].engine = kFuture;
@@ -168,7 +162,6 @@ static void testUnknowns() {
        "an unknown engine keeps its id, values and locks");
     ok(save(b) == f, "and saves back the same bytes");
 
-    // an unknown section, and a known one with a newer version, are skipped
     std::vector<uint8_t> g(f.begin(), f.begin() + kFileHeaderBytes);
     const uint8_t extra[] = {'C', 'A', 'R', 'D', 1, 0, 0, 0, 5, 0, 0, 0, 1, 2, 3, 4, 5,
                              'M', 'E', 'T', 'A', 9, 0, 0, 0, 2, 0, 0, 0, 0xEE, 0xEE};
@@ -178,7 +171,6 @@ static void testUnknowns() {
     restamp(g);
     ok(load(g, b) && !memcmp(&a, &b, sizeof(a)), "an unknown section and a newer META are skipped");
 
-    // a newer writer's longer records: an extra byte at the end of META is skipped, a missing tail keeps the defaults
     const long meta = findSection(f, kTagMeta);
     std::vector<uint8_t> h(f);
     h.insert(h.begin() + meta + 12 + (h[meta + 8] | h[meta + 9] << 8), 0x55);
@@ -186,15 +178,14 @@ static void testUnknowns() {
     restamp(h);
     ok(load(h, b) && !memcmp(&a, &b, sizeof(a)), "a longer META (a newer writer) loads the same project");
     std::vector<uint8_t> k(f);
-    k.erase(k.begin() + meta + 12 + (k[meta + 8] | k[meta + 9] << 8) - 1);   // drop MASTER, the last field
+    k.erase(k.begin() + meta + 12 + (k[meta + 8] | k[meta + 9] << 8) - 1);   // MASTER, the last field
     k[meta + 8] = (uint8_t)(k[meta + 8] - 1);
     restamp(k);
     ok(load(k, b) && b.master == 100 && b.bpm == a.bpm, "a shorter META (an older writer) gives the missing field its default");
 }
 
-// A file whose sounds are from before DRIVE, BITS, the keys' levels, DECAY or a chord sound's rule were as they are, or whose steps hold no pitch, is
-// refused and nothing moves: it would play something else. (The mark is near the end of each sound: one byte, the movers, and the byte that says "no
-// effects of its own" follow it.)
+// A song from before a value changed its meaning is refused: it would play something else. The mark is near the end of each sound: after it
+// come one byte, the movers, the "no effects of its own" byte and LaneOut.
 static void testOlderIsRefused() {
     makeTypical(a);
     std::vector<uint8_t> f = save(a);
@@ -213,7 +204,7 @@ static void testOlderIsRefused() {
     x[first] = 6;
     restamp(x);
     ok(load(x, b) && !memcmp(&a, &b, sizeof a), "a later build's opens");
-    {   // marked 4, from before GLIDE: a reading's FADE was a wave's leftover, and is dropped; a wave keeps its own
+    {   // marked 4: a reading's FADE held a wave's leftover, and is dropped
         app::Mover* const m = a.sounds[0].movers;
         const app::Mover was[2] = {m[0], m[1]};
         m[0] = app::moverOn(app::moverWorld(0, 0), app::MTGT_FILTER, 500);
@@ -231,7 +222,7 @@ static void testOlderIsRefused() {
         ok(load(save(a), b) && !memcmp(a.mixMovers, b.mixMovers, sizeof a.mixMovers), "the mix's own movers are saved");
         a.mixMovers[2] = {};
     }
-    // The mark on a song's steps, the last byte of META: only a song with a lit step under a rhythm meant something else before it
+    // the last byte of META: the mark on a song's steps. Only a lit step under a rhythm meant something else before it
     const auto unmarked = [&] {
         std::vector<uint8_t> o = save(a);
         o[(size_t)findSection(o, kTagMeta) + 12 + (size_t)(o[(size_t)findSection(o, kTagMeta) + 8] | o[(size_t)findSection(o, kTagMeta) + 9] << 8) - 1] = 0;
@@ -253,7 +244,7 @@ static void testOlderIsRefused() {
     restamp(later);
     ok(!load(later, b), "a mark from a later build, whose steps may mean another thing, is refused");
     memcpy((void*)&b, (const void*)&before, sizeof b);
-    // one lane's record a byte short of its home: the lanes come after the Ground's number and its own record, and a count
+    // one lane's record a byte short of its home; the lanes come after the Ground's number, its own record and a count
     x = f;
     const size_t gr = (size_t)findSection(x, kTagGround), own = gr + 12 + 1;
     const size_t lane = own + 2 + (size_t)(x[own] | x[own + 1] << 8) + 1;
@@ -267,7 +258,7 @@ static void testOlderIsRefused() {
     restamp(x);
     ok(!load(x, b) && !memcmp(&b, &before, sizeof b), "and so is one whose steps hold positions, not pitches");
 
-    // a build of 2026-12-26 that kept an older song left a mark on what was to sound as it did: four places
+    // marks one build left on a sound it kept playing the old way
     const auto endOf = [&](size_t rec) { return rec + 2 + (size_t)(f[rec] | f[rec + 1] << 8); };
     const size_t owns = endOf(own) - 5 * cap::kChordSlots - 2;
     size_t world = endOf(own) + 1;
@@ -282,16 +273,14 @@ static void testOlderIsRefused() {
     }
 }
 
-// X10: DELAY and REVERB store MODEL and CHARACTER after their eight knobs. A file from before (8 columns) loads them as the defaults, and a
-// picked model round-trips
 static void testFxModels() {
     makeTypical(a);
-    app::setFxModel(a.fx, app::FX_DELAY, 5);    // PITCH
-    app::setFxModel(a.fx, app::FX_REVERB, 4);   // CLOUD
+    app::setFxModel(a.fx, app::FX_DELAY, 5);
+    app::setFxModel(a.fx, app::FX_REVERB, 4);
     a.fx.reverb[app::kFxCharacter] = 100;
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f, "a picked model and CHARACTER round-trip");
-    // rewrite the FX section as an older writer had it: every block 8 columns wide
+    // an older writer's DELAY and REVERB: 8 columns, no MODEL or CHARACTER
     const long fx = findSection(f, kTagFx);
     ok(fx > 0, "the file has an FX section");
     std::vector<uint8_t> g(f.begin(), f.begin() + fx + 12);
@@ -310,7 +299,7 @@ static void testFxModels() {
             at += 2 * (size_t)cols;
         }
     }
-    at = (size_t)fx + 12 + (size_t)(f[(size_t)fx + 8] | f[(size_t)fx + 9] << 8);   // (a byte after the blocks, and the mix's movers: that writer had neither)
+    at = (size_t)fx + 12 + (size_t)(f[(size_t)fx + 8] | f[(size_t)fx + 9] << 8);   // the byte after the blocks and the mix's movers: that writer had neither
     const uint32_t len = (uint32_t)(g.size() - (size_t)fx - 12);
     memcpy(&g[(size_t)fx + 8], &len, 4);
     g.insert(g.end(), f.begin() + (long)at, f.end());
@@ -356,8 +345,6 @@ static void testDamage() {
     ok(!strcmp(info.name, "TYPICAL") && info.bpm == 128 && info.usedPatterns == 8, "the slot list's summary: name, bpm, Grounds used");
 }
 
-// H02: the harmony fields (lane PITCH, BASE, RANGE, STRAY, REACH; the Ground's progression) default to today's behaviour, survive a save, and
-// clamp on load.
 static void testHarmony() {
     makeProject(a, registryParams);
     const Ground& g0 = a.grounds[0];
@@ -372,20 +359,19 @@ static void testHarmony() {
     for (int i = 0; i < 4; ++i) g.prog.slots[i].degree = kLoop[i];
     g.prog.length = 4; g.prog.rate = 2; g.prog.wander = 15; g.prog.advance = ADV_WORLD; g.prog.world = 1; g.prog.channel = 3;
     g.prog.turnaround = 1;
-    g.prog.stack = 2; g.prog.spread = 1;   // H03: ninths, open
-    g.prog.slots[2].flags = kSlotBorrow;   // vi borrowed: a bVI
-    a.grounds[4].fxOff = 1u << app::OFF_REVERB | 1u << app::OFF_PUNCH;   // M23: alone, it is still worth a section
+    g.prog.stack = 2; g.prog.spread = 1;   // ninths, open
+    g.prog.slots[2].flags = kSlotBorrow;   // a bVI
+    a.grounds[4].fxOff = 1u << app::OFF_REVERB | 1u << app::OFF_PUNCH;
     Ground& h = a.grounds[5];
     h.lanes[2].pitch = (uint8_t)app::Follow::Chord; h.lanes[2].base = -3; h.lanes[2].range = 4; h.lanes[2].stray = 10; h.lanes[2].rests = 35;
     h.lanes[7].pitch = (uint8_t)app::Follow::Key;
-    h.lanes[1].lean = app::lim::kLean.lo; h.lanes[2].lean = 7;   // LEAN is the lane's, on this Ground
-    h.lanes[1].accent = -35; h.lanes[2].accent = app::lim::kAccent.hi;   // and so is ACCENT
+    h.lanes[1].lean = app::lim::kLean.lo; h.lanes[2].lean = 7;
+    h.lanes[1].accent = -35; h.lanes[2].accent = app::lim::kAccent.hi;
     sanitize(a, registryParams);
     std::vector<uint8_t> f1 = save(a);
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "harmony round-trips byte for byte");
     for (int s = 0; s < app::kStacks; ++s) { g.prog.stack = (uint8_t)s; ok(load(save(a), b) && b.grounds[3].prog.stack == s, "each STACK is saved and loaded"); }
 
-    // what a load clamps
     h.lanes[1].pitch = 200; h.lanes[1].base = 100; h.lanes[1].range = 99; h.lanes[1].stray = 255; h.lanes[1].unused = 9; h.lanes[1].rests = 200; h.lanes[1].lean = 100; h.lanes[2].lean = -100; h.lanes[1].accent = 127; h.lanes[2].accent = -128;
     g.prog.length = 0; g.prog.rate = 0; g.prog.slots[6].degree = 9; g.prog.slots[6].flags = 0xfe | kSlotBorrow; g.prog.advance = 9; g.prog.turnaround = 5;
     g.prog.world = 9; g.prog.channel = 99; g.prog.wander = 200; g.prog.stack = 7; g.prog.spread = 9;
@@ -393,7 +379,7 @@ static void testHarmony() {
     const LaneHead& l = h.lanes[1];
     ok(a.grounds[4].fxOff == (1u << app::OFF_REVERB | 1u << app::OFF_PUNCH), "the effects off in a Ground stay");
     a.grounds[4].fxOff = 0xff;
-    a.grounds[7].laneFxOff = 0xffffffffu;   // alone, it is worth a section too
+    a.grounds[7].laneFxOff = 0xffffffffu;
     for (int i : {4, 7}) sanitize(a.grounds[i]);
     ok(a.grounds[4].fxOff == app::kFxOffAll && a.grounds[7].laneFxOff == app::kLaneFxOffAll, "a bit no effect has goes");
     ok(load(save(a), b) && b.grounds[7].laneFxOff == app::kLaneFxOffAll, "a lane's effects off in a Ground stay");
@@ -401,7 +387,7 @@ static void testHarmony() {
     ok(l.accent == app::lim::kAccent.hi && h.lanes[2].accent == app::lim::kAccent.lo, "ACCENT clamps to its range");
     ok(l.pitch == (uint8_t)app::Follow::Free && l.base == app::lim::kBase.hi && l.range == app::lim::kRange.hi && l.stray == app::lim::kStray.hi && l.unused == 0 && l.rests == app::kThinAll,
        "lane harmony clamps (an unknown PITCH plays FREE)");
-    {   // a song that held REACH, which is gone, plays every hit it did: nobody's REACH is their THIN
+    {   // the byte REACH had, now unused: never read as THIN
         h.lanes[1].unused = 14; h.lanes[1].rests = 0;
         const std::vector<uint8_t> old = save(a);
         ok(load(old, b) && b.grounds[5].lanes[1].unused == 0 && b.grounds[5].lanes[1].rests == 0, "a lane with REACH loads with THIN off");
@@ -413,8 +399,6 @@ static void testHarmony() {
        "the progression clamps");
 }
 
-// F01: phrases. A new project holds none and writes no PHRS; a lane on SRC_PHRASE names one by id, with ROTATE and RATE; the project's
-// phrases round-trip (only their steps in use are stored); a load clamps; keepPhrase fills, replaces and reuses a slot no lane plays.
 static void testPhrases() {
     makeProject(a, registryParams);
     sanitize(a, registryParams);
@@ -439,7 +423,6 @@ static void testPhrases() {
     ok(load(f1, b) && !memcmp(&a, &b, sizeof(a)) && save(b) == f1, "phrases and the lanes that play them round-trip byte for byte");
     printf("  phrases: a 12-step and a 64-step phrase, %zu bytes\n", f1.size());
 
-    // keepPhrase: the same id is replaced in place; a full table reuses a slot no lane plays, never one a lane plays
     ph.len = 5;
     ok(keepPhrase(a, ph) == 0 && a.phrases[0].len == 5, "the same id replaces its own slot");
     for (int i = 2; i < cap::kProjectPhrases; ++i) { app::Phrase q = ph; q.id = (uint16_t)(1000 + i); ok(keepPhrase(a, q) == i, "filling"); }
@@ -452,12 +435,11 @@ static void testPhrases() {
     more.id = 2001;
     ok(keepPhrase(a, more) < 0 && !phraseAt(a, 2001), "every slot played: nothing changes");
 
-    // what a load clamps
     makeProject(a, registryParams);
     a.phrases[3] = bass; a.phrases[3].len = 200; a.phrases[3].kind = 99; memset(a.phrases[3].name, 'X', kPhraseName);
     a.phrases[3].steps[0].vel = 0; a.phrases[3].steps[1].prob = 250;
     a.phrases[5] = bass;   // a second copy of id 300
-    a.phrases[6].len = 9;  // an empty slot with junk
+    a.phrases[6].len = 9;
     a.grounds[0].lanes[0].rotate = 200; a.grounds[0].lanes[0].rates = 0xff; a.grounds[0].lanes[0].under = 77;
     sanitize(a, registryParams);
     const app::Phrase& p3 = a.phrases[3];
@@ -470,7 +452,6 @@ static void testPhrases() {
        "ROTATE and RATE clamp; an unknown source plays steps");
     ok(app::metricRank(0) == 0 && app::metricRank(8) == 1 && app::metricRank(2) == 2 && app::metricRank(15) == 3, "metric rank: bar, beat, eighth, sixteenth");
 
-    // the bank a lane scrolls: first copy of an id wins, the scroll walks one KIND
     static app::Phrase store[4];
     app::PhraseBank bank;
     bank.init(store, 4);
@@ -484,8 +465,6 @@ static void testPhrases() {
     ok(bank.add(k4) && !bank.add(k5), "and stops at its capacity");
 }
 
-// A take (app/Take.h): what the hand did over the song goes into the row where it landed, plays back the same from the song's first step, and
-// is the same again after a save and a load.
 static void testTake() {
     const auto ok = [](bool good, const std::string& what) { ::ok(good, what.c_str()); };
     using core::Landing; using core::LandKind; using core::LandGrid;
@@ -514,7 +493,7 @@ static void testTake() {
        "each change where it landed, and the lane it was first to mute starts the song as it was: " + lines());
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "the take survives a save and a load");
-    {   // played back: the same changes on the same steps
+    {
         app::RowCursor cur;
         app::rowSeek(cur, 0);
         std::string got;
@@ -523,12 +502,10 @@ static void testTake() {
                 app::rowDue(b, cur, s, [&](const Landing& l) { got += line(app::RowEvent{cur.slot, 0, (uint16_t)app::rowPlace(b, cur, s), l}) + "; "; });
         ok(got == lines(), "and plays the same changes on the same steps: " + got);
     }
-    // over a song that has changes: the mute it already sets is not seeded again, and one on the same step is replaced
     t.add(hit(0, 32, muteOf(3, 0), 1)); t.add(hit(1, 0, muteOf(3, 1), 0));
     ok(t.write(a) == 0 && lines() == str({0, 0, M, 3, 0, 0, 16, M, 3, 1, 0, 32, M, 3, 0, 0, 40, F, 1, 0, 0, 45, F, 0, 0, 1, 0, M, 3, 1}),
        "a second take over the first: " + lines());
 
-    // cards: the one that was down when the take began starts the song
     const uint16_t what = app::cardId("D07");
     const app::CardDef* d = app::deckCard(what);
     song();
@@ -538,7 +515,6 @@ static void testTake() {
     t.add(hit(0, 16, Landing{LandKind::CardLift, LandGrid::Bar, (uint8_t)d->slot, 0, 0}, what, 4));
     ok(t.write(a) == 0 && lines() == str({0, 0, L, 4, what, 0, 16, U, (int)d->slot, 0}), "a card lifted that was down before the take: the song starts with it: " + lines());
 
-    // FILL still down when the take ends
     song();
     t.add(hit(0, 40, fillOf(1)));
     t.write(a);
@@ -552,7 +528,6 @@ static void testTake() {
     t.write(a);
     ok(lines() == str({0, 0, F, 0, 0, 1, 9, F, 1, 0}), "in the song's last bar: at its start, for a song that loops: " + lines());
 
-    // no room, no slot
     song();
     int n = 0;
     while (t.add(hit(0, n % 64, Landing{LandKind::Chord, LandGrid::Bar, 2, 0, 0}))) ++n;
@@ -565,8 +540,6 @@ static void testTake() {
     ok(t.write(a) == 2, "a change whose slot is gone, or is shorter now, is lost and counted");
 }
 
-// The song row (app/Row.h, section ROW): a project with no row writes no section; slots and their changes round-trip; an edit keeps the
-// changes with their slot and in order; a load clamps; the cursor plays each change once, on its step, and walks the slots.
 static void testRow() {
     using core::Landing; using core::LandKind; using core::LandGrid;
     makeTypical(a);
@@ -595,7 +568,7 @@ static void testRow() {
     ok(findSection(f, kTagRow) >= 0 && f.size() - plain == 12 + 3 + 2 * 4 + 3 + 4 * 8, "ROW: 12 B of frame, 4 B a slot, 8 B a change");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the row round-trips byte for byte");
 
-    // the cursor: slot 0 is Ground 1 (two bars) twice, then slot 1, then round again
+    // slot 0 is Ground 1 (two bars) twice, then slot 1
     app::RowCursor cur;
     app::rowSeek(cur, 0);
     std::vector<int> got;
@@ -616,7 +589,7 @@ static void testRow() {
     got.clear();
     play(6);
     ok(got.empty(), "a change whose step has gone by is passed over, not played late");
-    {   // the row changes under a cursor in the middle of a slot: what is still to come plays, once, whatever came or went before it
+    {
         const Landing late{LandKind::MuteSet, LandGrid::Step, 5, 0, 1};
         memcpy(&b, &a, sizeof a);
         app::rowSeek(cur, 0);
@@ -633,7 +606,7 @@ static void testRow() {
         ok(got.size() == 2, "and two taken out behind it cost the second pass nothing");
         memcpy(&a, &b, sizeof a);
     }
-    {   // a mute (or FILL) on a step that has one for the same lane takes its place, and is the last of that step
+    {
         memcpy(&b, &a, sizeof a);
         const Landing off{LandKind::MuteSet, LandGrid::Step, 3, 0, 0}, other{LandKind::MuteSet, LandGrid::Step, 4, 0, 1};
         ok(app::rowEventAdd(a, 0, 0, other) && app::rowEventAdd(a, 0, 0, off) && a.nRowEvents == b.nRowEvents + 1 && a.rowEvents[0].what.a == 4 &&
@@ -645,7 +618,6 @@ static void testRow() {
     app::rowSeek(cur, 1);
     ok(app::rowWrap(a, cur) == -1, "a row that stops ends after its last slot");
 
-    // edits move a slot's changes with it
     ok(app::rowSlotInsert(a, 0, 5) && a.rowLen == 3 && a.row[1].ground == 1 && a.row[1].times == 2 && a.rowEvents[0].slot == 1 && a.rowEvents[3].slot == 2,
        "a slot put in front moves the others, and their changes, up one");
     app::rowSlotRemove(a, 1);
@@ -661,7 +633,6 @@ static void testRow() {
     ok(load(save(a), b) && !memcmp(&a, &b, sizeof a), "a full row round-trips");
     printf("  a full row: %zu bytes more\n", save(a).size() - plain);
 
-    // a load clamps: a slot's Ground and times, a change in no slot, a kind a row cannot hold; a later build's kind is kept and not played
     makeTypical(a);
     app::rowSlotInsert(a, 0, 1); app::rowSlotInsert(a, 1, 2);
     a.row[0].ground = 200; a.row[0].times = 0; a.row[1].times = 99; a.row[5].ground = 9; a.rowLoop = 7;
@@ -685,24 +656,19 @@ static void testRow() {
     for (uint32_t s = 0; s < 16; ++s) play(s);
     ok(got == std::vector<int>{(int)LandKind::MuteSet * 1000 + 1}, "the kind this build lacks plays nothing");
 
-    // the record sizes are in the file, so a later build can append fields
     f = save(a);
     const long at = findSection(f, kTagRow);
     ok(at >= 0 && f[at + 12 + 2] == 4 && f[at + 12 + 3 + 2 * 4 + 2] == 8, "the slot's and the change's record sizes are stored");
 
-    // MuteSet lands as a state (app/Landings.h)
     makeTypical(a);
     Project& pjx = a;
     app::Transport tp;
-    pjx.sounds[3].mute = 0; tp.muteFlips[3] = 5; tp.muteLanded[3] = 4;   // (a hand's flip still waiting)
+    pjx.sounds[3].mute = 0; tp.muteFlips[3] = 5; tp.muteLanded[3] = 4;   // a hand's flip still waiting
     ok(app::muteSetLands(tp, mute) && app::laneMuted(pjx, tp, 3) && pjx.sounds[3].mute == 0 && app::mutePending(tp, 3), "MuteSet mutes, writes no mute in the project, and leaves a hand's waiting flip pending");
     ok(app::muteSetLands(tp, mute) && app::laneMuted(pjx, tp, 3), "again: still muted (a state, not a flip)");
     ok(!app::muteSetLands(tp, Landing{LandKind::MuteSet, LandGrid::Step, 99, 0, 1}), "a lane that is not there: dropped");
 }
 
-// The factory phrases (F04 #310, app/FactoryPhrases.h): each unpacks valid and whole, a held note and a ratchet read as written, all of
-// them fit the bank, and a project that keeps one saves and loads it byte for byte.
-// Knob moves in the song (app/SongMoves.h): the list, a take's turns thinned into it, what a knob is at a step, the file section AUTO.
 static void testMoves() {
     using namespace app;
     makeTypical(a);
@@ -720,7 +686,6 @@ static void testMoves() {
     const size_t plain = save(a).size();
     ok(findSection(save(a), kTagMoves) < 0, "no knob moves: no AUTO");
 
-    // a knob's name and its place are each other's inverse, over every byte of the project
     int named = 0;
     bool back = true;
     for (size_t off = 0; off < sizeof(Project); ++off) {
@@ -745,7 +710,6 @@ static void testMoves() {
     ok(!knobAt(a, 0, offOf(&a.grounds[0].lanes[9].len), k), "and nothing else of the lane is");
     ok(knobSpot(a, sand, 0).at == &a.grounds[0].worlds[1].knobs[0] && !knobSpot(a, sand, 1).at, "a world's knob is there while the Ground has the world");
 
-    // a take: a straight sweep over a bar is its two ends; a rest is held; the way back is another line
     static MoveTake take;
     take.clear();
     for (int s = 4; s <= 20; ++s) take.turned(0, (uint32_t)s, pan, 400 + (s - 4) * 20);
@@ -762,7 +726,6 @@ static void testMoves() {
     int16_t v = 0;
     ok(!at(1, pan, 5).moved && knobBefore(a.moves, 1, pan, v) && v == 220 && !knobBefore(a.moves, 0, pan, v), "the next slot starts with what the one before left");
 
-    // a random walk plays back within half a stop of what the hand did
     {
         std::vector<int> want;
         int x = 500; uint32_t rnd = 7;
@@ -772,13 +735,11 @@ static void testMoves() {
         for (int s = 0; s < 32; ++s) worst = std::max(worst, abs(at(2, pan, (uint32_t)s).from - want[(size_t)s]));
         ok(worst <= 8, "a thinned take is within half a stop of the hand");
     }
-    // the hand over the song's own: up to the turn it is the song's, from there to the slot's end the hand's
     take.turned(0, 12, pan, 100);
     take.write(a, a.moves, registryParams);
     ok(at(0, pan, 10).from == 520 && at(0, pan, 11).from == 540 && at(0, pan, 12).from == 100 && at(0, pan, 60).from == 100, "a second take takes the knob from its first turn on");
     ok(at(0, energy, 9, true).from == 3 && at(2, pan, 0).moved, "and leaves the other knobs and slots");
 
-    // slots come and go with their moves
     const int all = a.moves.n;
     memcpy(&b, &a, sizeof a);
     rowSlotInsert(a, 1, 0);
@@ -789,13 +750,12 @@ static void testMoves() {
     ok(movesFrom(a.moves, 1) == 0 && a.moves.n > 0 && a.moves.n < all, "a slot cleared of its changes loses its moves");
     memcpy(&a, &b, sizeof a);
 
-    // the file
     sanitize(a, registryParams);
     ok(!memcmp(&a, &b, sizeof a), "a valid list comes out of sanitize byte for byte");
     std::vector<uint8_t> f = save(a);
     ok(findSection(f, kTagMoves) >= 0 && f.size() - plain == 12 + 4 + (size_t)all * 10, "AUTO: 12 B of frame, 10 B a move");
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "the moves round-trip byte for byte");
-    // a move that jumps (TEMP let go in a take): the knob rests before it, and each move has a byte more in the file
+    // TEMP let go in a take
     {
         const std::unique_ptr<Project> j(new Project(a)), back(new Project(a));
         take.turned(1, 2, pan, 900);
@@ -806,7 +766,6 @@ static void testMoves() {
         const std::vector<uint8_t> g = save(*j);
         ok(load(g, *back) && !memcmp(j.get(), back.get(), sizeof(Project)) && g.size() - f.size() == (size_t)(j->moves.n * 11 - all * 10), "and it round-trips, 11 B a move");
     }
-    // damage: out of order, twice on a step, in no slot, past the range; what this build lacks is kept
     a.moves.v[a.moves.n++] = moveOf(0, 2, SongKnob{4000, (MoveKind)77, 9, 9}, 12345);
     a.moves.v[a.moves.n++] = moveOf(0, 1, pan, 30000);
     a.moves.v[a.moves.n++] = moveOf(0, 1, pan, 5);
@@ -818,7 +777,6 @@ static void testMoves() {
     for (int i = 0; i < a.moves.n; ++i) kept = kept || (a.moves.v[i].unit == 4000 && a.moves.v[i].value == 12345);
     ok(order && kept, "in order, and a later build's knob is kept as it is");
     ok(!knobSpot(a, SongKnob{4000, (MoveKind)77, 9, 9}, 0).at && !knobSpot(a, SongKnob{4000, MoveKind::Sound, 0, 0}, 0).at, "and it moves nothing here");
-    // full
     for (int s = 0; moveSet(a.moves, moveOf(1, (uint32_t)s, energy, s % 3)); ++s) {}
     take.turned(2, 3, sand, 9);
     ok(a.moves.n == cap::kSongMoves && take.write(a, a.moves, registryParams) == 1 && a.moves.n == cap::kSongMoves, "a full list keeps what it has and says how many it lost");
@@ -875,7 +833,7 @@ static void testFactoryPhrases() {
     std::vector<uint8_t> f = save(a);
     ok(load(f, b) && memcmp(&a.phrases, &b.phrases, sizeof a.phrases) == 0 && save(b) == f, "a kept factory phrase saves and loads byte for byte");
 
-    // the card files (content/made/phrases, tools/phrases.py card): every phrase the firmware does not compile in, each as the table says
+    // content/made/phrases, written by tools/phrases.py card: every phrase the firmware does not compile in
     int onCard = 0;
     bool same = true;
     for (int k = 1;; ++k) {
@@ -899,8 +857,6 @@ static void testFactoryPhrases() {
     ok(onCard > 0 && onCard < n && same, "the card files load, each phrase byte for byte the table's");
 }
 
-// A kit file (app/Kit.h, C07 #335): the KIT, FX and a name, no Ground; any project file reads as a kit; applying one swaps the sounds and
-// effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
     static_assert(sizeof(Kit) == 3842, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
@@ -937,7 +893,7 @@ static void testKits() {
     const Kit before = kb;
     ok(!readKit(bs, c, kb, registryParams) && !memcmp(&before, &kb, sizeof kb), "a damaged kit file is refused and the kit is untouched");
 
-    // applying: lane 0 changes engine (its engine locks go, its COLOUR lock stays), lane 1 keeps its engine (its engine lock stays)
+    // lane 0 changes engine, lane 1 keeps its own
     makeTypical(b);
     sanitize(b, registryParams);
     b.sounds[0].midiCh = 5;
@@ -970,13 +926,10 @@ static void testKits() {
 }
 
 static void testRegistryFits() {
-    // X01 left this to X02: a sound holds every registered engine's parameters and COLOUR's
     for (int i = 0; i < engines::count(); ++i) ok(engines::at(i)->nParams <= cap::kSoundParams, "an engine's parameters fit a sound");
     ok(engines::colour::kParams <= cap::kColourParams, "COLOUR's parameters fit a sound");
 }
 
-// The project's own cards (app/Mint.h, section DECK): a project with none writes no section; a card minted from what TEMP holds comes back
-// from a save and a load equal, with the hand that holds it; a load drops a move this build cannot make and a hand's id for a card that is gone.
 static void testDeck() {
     using app::CardDo; using app::CardTarget; using app::MintedCard; using app::kMintBase;
     makeTypical(a);
@@ -991,7 +944,7 @@ static void testDeck() {
         log.n = (uint8_t)(log.n + 1);
     };
     Ground& g = a.grounds[0];
-    for (int l = 0; l < cap::kLanes; ++l) g.lanes[l].root = (uint8_t)(40 + l);   // lane 0 the lowest, lane 9 the highest
+    for (int l = 0; l < cap::kLanes; ++l) g.lanes[l].root = (uint8_t)(40 + l);
     g.worlds[0].type = core::unit::Fireflies;
     log.held = 1;
     hold(&a.sounds[0].colour[engines::colour::FILTER], 2, a.sounds[0].colour[engines::colour::FILTER] - 300);
@@ -1034,7 +987,6 @@ static void testDeck() {
     ok(load(f, b) && !memcmp(&a, &b, sizeof a) && save(b) == f, "mint, save, load: the same card, byte for byte");
     ok(b.rowEvents[0].what.v == id && app::cardOf(b, b.rowEvents[0].what.v, own) && own.nFx == 6, "and the row's change still names it");
 
-    // a later build's move, a move past a table, a card twice, a hand holding a card that is gone
     memcpy(&b, &a, sizeof a);
     b.minted[0].fx[1].what = 200;
     b.minted[0].fx[3].index = 99;
@@ -1046,7 +998,7 @@ static void testDeck() {
        "a move this build cannot make is dropped, the rest close up");
     ok(!b.minted[1].id && !b.minted[2].id && b.hand[3] == id && !b.hand[4] && !b.hand[5] && b.hand[6] == 999,
        "an id is one card; a card left with no move is gone, and the hand lets go of it (a deck id this build lacks stays)");
-    // a dropped card in front of a good one: the good one moves up, as the file (which keeps no gaps) loads it back
+    // the file keeps no gaps, so neither may sanitize
     memcpy(&b, &a, sizeof a);
     b.minted[1] = b.minted[0]; b.minted[1].id = (uint16_t)(kMintBase + 2);
     b.minted[0].slot = 0xff;
@@ -1054,7 +1006,6 @@ static void testDeck() {
     ok(b.minted[0].id == kMintBase + 2 && b.minted[0].nFx == 6 && !b.minted[1].id && !b.hand[3], "a dropped card leaves no gap, and its neighbour moves up");
     f = save(b);
     ok(load(f, c) && !memcmp(&b, &c, sizeof b), "so what is left round-trips");
-    // more than six held: the six that travelled furthest across their range, in TEMP's order
     log = app::TempLog{};
     log.held = 1;
     for (int l = 0; l < 8; ++l) hold(&a.sounds[l].colour[engines::colour::DRIVE], 2, a.sounds[l].colour[engines::colour::DRIVE] + (l == 2 || l == 5 ? 10 : 100 + l));
@@ -1072,9 +1023,8 @@ static void testDeck() {
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a full deck round-trips");
 }
 
-// Room a song does not have: no file, and nothing written past it
 static void testNoRoom() {
-    ok(app::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // (CRC-32's own check value)
+    ok(app::crc32("123456789", 9) == 0xCBF43926u, "the CRC is CRC-32");   // CRC-32's own check value
     app::finishedSong(a);
     const std::vector<uint8_t> f = save(a);
     printf("  finished song: %zu bytes\n", f.size());
@@ -1087,12 +1037,11 @@ static void testNoRoom() {
     }
 }
 
-// Every byte a hand can set comes back from the card. The first element of each array stands for the rest; each byte is changed to a value
-// sanitize lets stand, saved and loaded. A field added to a struct and left out of the file fails here by its place: everything else compiles and
-// passes without it, and the player's setting is gone at the next power-on.
+// A field added to a struct and left out of the file fails only here, by its place. The first element of each array stands for the rest;
+// each byte is changed to a value sanitize lets stand.
 struct Span { const char* what; size_t at, bytes; std::vector<uint8_t> holes = {}; };
-// Which bytes of T the compiler put in to line fields up: 0. Asked of one record at a time: GCC 13 answers wrongly for a struct holding arrays of
-// structs, as a Ground does. (A compiler without the builtin takes them for fields: name such a byte `pad` and add it to neverStored.)
+// 0 for each byte of T that is padding. Ask one record at a time: GCC 13 answers wrongly for a struct holding arrays of structs, as a
+// Ground does. A compiler without the builtin takes padding for fields: name such a byte `pad` and add it to neverStored.
 template <class T> static std::vector<uint8_t> holes() {
     std::vector<uint8_t> out(sizeof(T), 0xFF);
 #if defined(__has_builtin)
@@ -1105,9 +1054,9 @@ template <class T> static std::vector<uint8_t> holes() {
 #endif
     return out;
 }
-static bool neverStored(size_t at) {   // what lives only while the box is on, and padding
+static bool neverStored(size_t at) {   // lives only while the box is on, or padding
     const size_t world = offsetof(Project, grounds) + offsetof(Ground, worlds);
-    const size_t amps = offsetof(Project, fx) + offsetof(app::FxSettings, amp);   // (an amp that is on is saved as an effect of its lane: app/OldAmp.h)
+    const size_t amps = offsetof(Project, fx) + offsetof(app::FxSettings, amp);   // an amp that is on is saved as an effect of its lane: app/OldAmp.h
     if (at >= amps && at < amps + sizeof(a.fx.amp) && (at - amps) % sizeof(a.fx.amp[0]) < sizeof(int16_t)) return true;
     return (at >= offsetof(Project, idle) && at < offsetof(Project, ampHeld) + sizeof(a.ampHeld)) || (at >= world + offsetof(WorldSetup, pad) && at < world + offsetof(WorldSetup, seed));
 }
@@ -1124,7 +1073,7 @@ static void testEveryByteIsSaved() {
 #undef IN_PROJECT
 #undef IN_GROUND
     app::finishedSong(a);
-    memset(a.name, 'A', sizeof(a.name) - 1);   // (a letter past the name's end is not part of it)
+    memset(a.name, 'A', sizeof(a.name) - 1);   // a letter past the name's end is not part of it
     a.rowLen = 2;
     a.row[0].times = a.row[1].times = 2;
     a.rowEvents[0] = RowEvent{};
@@ -1156,7 +1105,6 @@ static void testEveryByteIsSaved() {
     }
 }
 
-// The four movers of a sound (app/Mover.h): every field comes back, one a later build wrote is kept as it is, and what is out of range is clamped.
 static void testMovers() {
     makeTypical(a);
     app::Mover* m = a.sounds[4].movers;
@@ -1171,7 +1119,6 @@ static void testMovers() {
     ok(m[0].depth == 1000 && m[0].rate == -4000 && m[0].skew == 1000 && m[0].phase == 0 && m[0].fade == 10000, "what no knob can set is brought to the end it passed");
 }
 
-// The number of the preset a lane plays, in a song and in a kit: whole, up to the end of the factory's second range (app/PresetFile.h presetOwner).
 static void testPresetNumbers() {
     makeTypical(a);
     const int kNumbers[] = {-1, 10, 899, 900, 1000, 32000, 32001, 32767};
@@ -1193,7 +1140,6 @@ static void testPresetNumbers() {
     ok(a.sounds[0].preset == -1, "one kept for a later range is no preset");
 }
 
-// A lane's own effects (fx/lane/Slots.h): values, places, an effect of a later build, and the most a song may run.
 static void testLaneFx() {
     makeTypical(a);
     const size_t plain = save(a).size();
@@ -1210,7 +1156,6 @@ static void testLaneFx() {
     sanitize(a, registryParams);
     ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare[0] == 0, "what no knob can set is brought to the end it passed");
 
-    // steps' locks on them: they name the effect in its record
     for (int k : {0, 2}) ok(setLock(a.grounds[0], stepPos(4, 3), app::slotLockKey(k, 3), 700), "a lock goes in");
     a.sounds[4].slots.rec[0] = {core::unit::LaneRoom, {500}};
     a.sounds[4].slots.rec[2] = {};
@@ -1249,9 +1194,8 @@ static void testLaneFx() {
     ok(!memcmp(&b.sounds[1].slots, &a.sounds[1].slots, sizeof(fx::lane::Settings)), "a kit brings its lanes' effects");
 }
 
-// every_field.nmpj was saved by main 113d3e47 (2026-12-26) with each field below at a value of its own. It loads as this function builds it today, so a
-// field written anywhere but the end of its record fails here: a build with it would read the songs people have one field out. New fields load as a new
-// project's and need nothing here. Never save the file again from a later build: it is what that day's build wrote.
+// every_field.nmpj holds each field below at a value of its own: a field written anywhere but the end of its record fails here, and would
+// load people's songs one field out. New fields need nothing here. Never save the file again.
 static void makeEveryField(Project& pj) {
     makeTypical(pj);
     pj.key = 5; pj.scale = 3; pj.master = 91; pj.tempRelease = 1; pj.tempLand = 2; pj.kit = 7;
@@ -1277,14 +1221,14 @@ static void makeEveryField(Project& pj) {
     pj.row[0] = {4, 3, 0, 9};
     pj.row[1] = {1, 2, 0, 0};
     pj.rowLen = 2; pj.rowLoop = 1;
-    pj.rowEvents[0] = RowEvent{1, 0, 18, {core::LandKind::MuteSet, (core::LandGrid)0, 3, 0, 1}};   // (a stored change has no grid)
+    pj.rowEvents[0] = RowEvent{1, 0, 18, {core::LandKind::MuteSet, (core::LandGrid)0, 3, 0, 1}};   // a stored change has no grid
     pj.nRowEvents = 1;
     static Project same;
     same = pj;
     sanitize(pj, registryParams);
     ok(!memcmp(&same, &pj, sizeof pj), "every value makeEveryField sets is one a song may hold");
 }
-// What a lane sends (LaneOut) is the last of its sound: a song or a kit from before it ends earlier, and every lane then sends what it always did
+// LaneOut is the last of a sound's record: an older song or kit ends earlier
 static std::vector<uint8_t> beforeLaneOut(const std::vector<uint8_t>& f) {
     const size_t kit = (size_t)findSection(f, kTagKit);
     size_t at = kit + 12;
@@ -1304,7 +1248,7 @@ static std::vector<uint8_t> beforeLaneOut(const std::vector<uint8_t>& f) {
 }
 static void testLaneOut() {
     makeTypical(a);
-    app::putLaneEffect(a, 2, 0, {core::unit::LaneCrush, {900}});   // (a lane with effects of its own ends another way)
+    app::putLaneEffect(a, 2, 0, {core::unit::LaneCrush, {900}});   // a lane with effects of its own ends another way
     for (int l = 0; l < cap::kLanes; ++l) a.sounds[l].out = {(uint8_t)(l + 1), (uint8_t)(128 - l), (uint8_t)(l % app::kLanePlays), (uint8_t)(l * 14)};
     sanitize(a, registryParams);
     const std::vector<uint8_t> f = save(a);
@@ -1338,9 +1282,9 @@ static void testFieldOrder() {
     ok(at == sizeof a, "a song saved on 2026-12-26 loads field for field (a new field goes at the END of its record in ProjectFile.cpp, and is read last)");
 }
 
-// before_ninth_knobs.nmpj was saved by main 0fa1fefe (2026-12-27), six lane effects on a lane each as their pages put them there, before PR 2099 gave
-// them a knob more (RESONATOR's DETUNE, the one not in it, rests at 0). Each new knob loads where it leaves the sound as it was, never at the 0 the old file holds in its place: as a song and as a kit
-// (a kept song is a song file, read by the same reader). A knob appended after that build is found missing by kNoValue, which the last part plants.
+// before_ninth_knobs.nmpj was saved before six lane effects got another knob: each must load where it leaves the sound as it was, not at
+// the 0 the old file holds there. RESONATOR's DETUNE rests at 0, so it is not listed.
+// A knob appended after that build is found missing by kNoValue: the last part.
 static void testLaneFxGrown() {
     std::vector<uint8_t> f;
     if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/before_ninth_knobs.nmpj", "rb")) {
@@ -1369,7 +1313,6 @@ static void testLaneFxGrown() {
     ok(readKit(src, c, k, registryParams), "and reads as a kit");
     rests(k.sounds, "a kit");
 
-    // the next one: a file of today, whose reader knows an effect with a value more
     makeTypical(a);
     a.sounds[4].slots.rec[0] = {core::unit::LaneChorus, {500}};
     sanitize(a, registryParams);

@@ -11,430 +11,118 @@
 
 namespace nemesis::dsp
 {
-    // [T-FX-08 leaf 1] GAMP — the "AMP" instance type of the INSTRUMENT FX chain, and the last
-    // of the ADR-038 D6 "declared-and-unbuilt" gaps that looks fully shipped from every angle
-    // except the audio one: eleven registry rows, a `tid`, a host handle pair, unit curves —
-    // and `makeFxEffect` had no arm, so a patch could turn it on, dial every row and hear
-    // nothing change.
+    // The AMP effect's guitar or bass amp. From CATHODE (see THIRD_PARTY_NOTICES.md), changed here: one channel, at the sample rate, wet only.
+    // FxAmp calls all of it but prepare() from the audio interrupt: nothing here may allocate or lock.
     //
-    // `docs/specs/specs/dsp/amp_modelling.md` is the authority and it is a FULL spec (347
-    // lines, third in the series with the delay/reverb specs, same "build §0 once, each
-    // voicing is a CONFIGURATION of the same chain" shape). §0.1's chain, which is the
-    // structure of this class and of the card's leaf plan:
+    //   in → preamp: stages × (coupling HP → gain → + bias → soft clip → − shape(bias) → plate LP), the tone stack after the first of them
+    //      → power amp (crossover, push-pull clip under a sagging rail, transformer) → DC block → presence → level → cabinet and mic
     //
-    //   in → [input HP] → [PREAMP: N × (HP couple → +bias → soft clip → plate LP)]   ← leaf 1
-    //      → [tone stack: bass/mid/treble]                                           ← leaf 2
-    //      → [power amp: push-pull clip + rail SAG] → [presence]                      ← leaf 4
-    //      → [cabinet + mic]                                                          ← leaf 3
-    //      → [DC block] → [per-model makeup] → level → dry/wet → out
+    // Bass differs: only the band over kBassXoverHz goes through the preamp; the low band joins again before the tone stack.
     //
-    // THE ONE OWNER RULING THAT SHAPES ALL OF IT (2026-08-10): the cab/mic stage is
-    // ALGORITHMIC — a fixed EQ curve per combination, §0.6's second bullet ("analog speaker
-    // sim (no IR)") — and NOT convolution. GAMP is the cheap/classic amp-sim type; T-FX-06
-    // (NAM, neural capture) is the future home for faithfully-modelled real-amp fidelity, so
-    // this type carries none of that weight and needs no IR assets and no licence diligence.
-    // The preamp is the other half of the ruling: a per-model MULTI-STAGE cascade, not one
-    // shared curve.
+    // What looks odd and is meant:
+    //   - The clip is odd, so it makes odd harmonics only. The bias is what adds the even ones.
+    //   - Lows are taken out before each stage distorts them, so the coupling corner climbs with a model's gain (12 to 120 Hz).
+    //   - The band split is LR4: 24 dB/oct a side, the two sum to an allpass. Not `x − lp`: at 60 Hz the low-pass's phase would leave
+    //     0.65 of the note in the high band, against 49 dB down here.
+    //   - The rail divides the clip's input as well as scaling its output, so sag takes headroom and not volume.
+    //   - Presence comes after the power amp: it stands for the negative feedback round it.
+    //   - The cabinet is filters, not an impulse response. `Direct` passes the mic by too, bit for bit.
     //
-    // THIS CLASS OWNS NO NEW NONLINEARITY AND NO NEW FILTER. §0.3 ranks its transfer-function
-    // options and the cheapest tier is "DC offset → soft-clip → remove DC"; `AdaaSoftClip`
-    // (M1-02) is that soft clip, already Tier-A proven and already the pick Tape's record head
-    // and T-CMP-08c's Analog leaf made for the same fork. `Oversampler` (M1-02b) is §0.2's
-    // up/down cascade. What lives HERE is the DISPATCH, the per-model CONFIGURATION table, the
-    // unit conversions and the stage ORDER — which is why the card's policy is FOCUSED.
-    //
-    // WHAT EACH ROW MEANS ON THE WAY DOWN (`ParamRegistry.cpp`'s `gamp.*` block and
-    // `UnitCurves.cpp`'s matching curve rows are the authority for the unit; this class is the
-    // authority for the conversion):
-    //
-    //   `model`    ENUM ordinal (`kAmpModels`, 6 values) → `Model`. The index IS the patch,
-    //              and it selects a whole row of `kVoicing` — §8's "voicing selection summary"
-    //              as a table.
-    //   `gain`     dB (`kDriveDb`, 0–36) → the cascade's input pre-gain, through
-    //              `preGainFor` — PER MODEL, because §8's gain structures differ by ~20 dB
-    //              across the six and one shared curve would make Clean a fuzz box or
-    //              Hi-gain a clean channel.
-    //   `level`    dB (`kLevelDb`, −∞…+12, unity at plain 100) → `levelGainFor`, the §1.3–§6.3
-    //              "Master" row every voicing table has.
-    //   `mix`      % (`kPercent`) → the wet/dry blend. `mix = 0` is the input bit-exactly,
-    //              DELAYED by `latencySamples()` (T-FX-24's dry line — see `process`).
-    //   `bass`     % (`kPercent`) → [leaf 2] §0.4's tone stack, one section each, through
-    //   `mid`      `bandGainForPercent`: 0 % is a full cut, 50 % is EXACTLY unity and 100 % a
-    //   `treble`   full boost, over a per-model dB range. The CENTRES are per model too — §0.4's
-    //              Fender-scoop versus Marshall-mid-forward voicings, `kTone`.
-    //   `cab`      ENUM ordinal (`kCabTypes`, 6 values) → [leaf 3] §0.6's speaker sim, a biquad
-    //              cascade per cabinet. `Direct` is a bit-exact BYPASS.
-    //   `mic`      ENUM ordinal (`kMicTypes`, 3 values) → [leaf 3] a MODIFIER on the cabinet
-    //              rather than a second table: see THE CABINET below.
-    //   `presence` % (`kPercent`) → [leaf 2] §0.5's presence, which is NOT a fourth tone band:
-    //              it is the HF shelf that emerges from reducing negative feedback around the
-    //              power amp, so it sits at BASE rate after the power-amp position rather than
-    //              inside the tone stack. On Acoustic it is §6.3's "air / sparkle" shelf, which
-    //              is the same filter at a much higher corner.
-    //
-    // `on` is the CHAIN's bypass (a graph-node atomic) and is ignored here exactly as in every
-    // sibling effect; every other row of the block is wired.
-    //
-    // ============================= THE PREAMP CASCADE =============================
-    // §0.3's tube gain stage, at the cheapest fidelity tier §0.3 itself ranks first:
-    //
-    //   stage i:  HP couple (the coupling cap) → ×stage gain → +grid bias → soft clip
-    //             → plate-load LP (Miller) → (the next stage's HP removes the injected DC)
-    //
-    // THREE THINGS IN THAT LINE ARE THE SPEC'S OWN EMPHASIS, not decoration.
-    //   * THE BIAS IS THE ASYMMETRY. §0.3: "apply a DC offset, pass through tanh/soft-clip,
-    //     remove DC. Asymmetry → EVEN harmonics (the tube warmth)." `AdaaSoftClip::shape` is
-    //     odd, so it makes only odd harmonics on its own; the offset is what buys the even
-    //     ones, and §0.7's DC blocker is what keeps the offset itself out of the output.
-    //   * THE INTER-STAGE HP IS THE TIGHTNESS. §0.3: "inter-stage HP filtering between every
-    //     stage … the most important tone-sculpting lever in high-gain design", and §4.2 makes
-    //     it the whole answer to Hi-gain's "flub" problem — lows removed BEFORE they are
-    //     distorted, not after. That is why the corner climbs 12 Hz → 220 Hz across the table.
-    //   * THE WHOLE CASCADE RUNS OVERSAMPLED, at the model's own factor (§0.2's table: 2–4×
-    //     clean, 4× crunch, 4–8× lead, 8–16× hi-gain, and Acoustic needs none at all because
-    //     §6.2 says the chain is essentially linear). ONE up/down cascade wraps the entire
-    //     nonlinear core rather than one per stage — the M1-09fh `ScreamFilter` idiom, a
-    //     stateful shaper lambda captured by reference so the template inlines with no
-    //     `std::function` allocation.
-    //
-    // ACOUSTIC HAS ZERO STAGES, and that is §8's own row ("Acoustic | none (linear)") plus
-    // §6's opening sentence ("NOT a distortion model"). So the arithmetic that makes every
-    // other model an amp is skipped entirely: no clip, no oversampler, no group delay. Its
-    // character is the linear chain leaf 5 gives it.
-    //
-    // ============================== THE TONE STACK ================================
-    // [leaf 2] §0.4, and the two decisions it forces.
-    //
-    // WHERE IT SITS: "position the stack AFTER the first gain stage(s) (where real amps put it)
-    // so it shapes what feeds later gain — this matters for how the distortion sounds, not just
-    // the final EQ." So the stack runs between stage 1 and stage 2, INSIDE the oversampled
-    // region, and the later stages distort what it left behind. That is also why its corners
-    // are resolved at `factor · fs` like the cascade's own.
-    // ponytail: it costs three `TptSvf` frames per OS sample rather than three per base sample —
-    // 24 frames a sample on Hi-gain at 8×. The alternative is a second up/down FIR cascade to
-    // get back to base rate and up again (§0.2 allows EQ at base rate), which is more
-    // arithmetic than the three filters it would save AND puts the stack after all the gain,
-    // where §0.4 says it does not belong. If the cost ever matters, the honest measurement is
-    // the T-SIB-01 tracer's.
-    //
-    // WHAT A SECTION IS: §0.4 asks for the real passive RC network ("not three independent
-    // bands … the controls interact"). [D-M-0305] The five amp voicings now HAVE it — see
-    // `ToneNetwork`: the rows drive Yeh's interactive stack, relative to its own noon. The
-    // sections below remain for Acoustic (whose EQ is active, not a passive stack) and, on the
-    // amps, carry only the noon `midOffsetDb` bell. One shelf or bell per row, built out of
-    // the signed-off `TptSvf`'s simultaneous taps:
-    //
-    //   low shelf   y = x + (A−1)·lp     (DC gain EXACTLY A, HF gain 1)
-    //   bell        y = x + k·(A−1)·bp   (gain at the centre EXACTLY A, k = 1/Q)
-    //   high shelf  y = x + (A−1)·hp     (HF gain A, DC gain 1)
-    //
-    // Two properties make that worth the honesty: each band's gain is EXACT where the claim is
-    // made (so the tests pin numbers rather than directions), and A = 1 at the row's noon makes
-    // every section bit-exactly transparent — `x + 0·tap` is `x`, so a neutral stack cannot
-    // perturb anything. What the sections alone do NOT reproduce is the INTERACTION (a real
-    // Fender stack's treble control moves the mid scoop) — the network does, on the amps. The
-    // per-model noon voicing stays here: `kTone`'s `midOffsetDb` is §0.4's Fender-scoop versus
-    // Marshall-mid-forward as data, and §3.2's lead "hump" and §4.3's "mid scoop" as a sign.
-    // ==============================================================================
-    //
-    // ==================== THE TWO VOICINGS THAT ARE NOT A CASCADE ==================
-    // [leaf 5] §5 and §6 do not describe a differently-configured amp; they describe a different
-    // TOPOLOGY, and both are structural rather than a table row.
-    //
-    // BASS — §5.1's BAND SPLIT, which §5.2 calls "*the* bass-distortion technique": "distorting
-    // the full-range signal turns the low end to mush and intermodulation. Split at ~150–500 Hz,
-    // distort only the highs, keep lows clean, recombine." So on this one voicing the preamp
-    // cascade is fed the HIGH band only and the low band is added back afterwards, with §5.1's
-    // tone stack and power amp downstream of the recombine (which is also why the stack cannot
-    // simply stay where §0.4 put it for the other five).
-    //   The split is an LR4 CROSSOVER — two cascaded Butterworth sections per half, so each half
-    //   is 24 dB/oct and the two sum to an allpass (flat in MAGNITUDE, phase rotated). It is NOT
-    //   the complementary `x − lp` subtraction that looks cheaper and reconstructs bit-exactly:
-    //   that ISOLATES NOTHING, because near the corner a low-pass's PHASE dominates its
-    //   magnitude. At 60 Hz against a cascaded 250 Hz low-pass the magnitude is 0.997 and the
-    //   phase −38°, so `|1 − 0.997∠−38°|` is 0.65 — the fundamental is two thirds present in the
-    //   "high" band, takes §5.3's 20 dB of high-band gain and clips. Measured 0.69 THD at 60 Hz,
-    //   the arithmetic and the render agreeing; two cascaded high-passes leave it 49 dB down.
-    //   `gain` is applied to the HIGH BAND only, which is §5.3's own wording for that row.
-    //   `kBassXoverHz` is §5.3's own default (250 Hz, mid-range of its 100–600 Hz row) and has
-    //   NO REGISTRY ROW — nor do §5.3's low/high blend and DI blend. Fixed constants, ledgered:
-    //   `mix` already offers a parallel clean path, which is most of what a DI blend is for.
-    //
-    // ACOUSTIC — §6.1's linear preamp, and §6's opening sentence is the whole design: "NOT a
-    // distortion model … the job is transparency, fullness, and feedback control, turning a
-    // quacky piezo pickup into a natural acoustic tone." It has no gain stages (leaf 1) and no
-    // power amp (leaf 4); what it has instead is §6.2's two corrective sections —
-    //   * PIEZO DE-QUACK: "under-saddle piezos sound thin and quacky with a harsh 2–5 kHz spike
-    //     and weak lows. A corrective EQ (cut the spike, gentle low shelf) … is the core
-    //     transformation." So: a cut bell in the middle of that band, plus a low shelf.
-    //   * BODY RESONANCE: "model the main air/top resonances ~90–250 Hz to reintroduce the
-    //     dimensionality a pickup misses. This is the closest thing here to a cab, but it's a
-    //     guitar body, not a speaker."
-    // §6.3's "air / sparkle" row is NOT a new section — it is `presence`, which leaf 2 already
-    // put at 8 kHz for this voicing. §6.3's anti-feedback notches and phase rotation default to
-    // OFF in the spec's own table and have no row either, so they are not built (ledgered): a
-    // notch nobody can tune is a hole in the response, and the feedback loop it exists to break
-    // does not exist inside a DAW.
-    // ==============================================================================
-    //
-    // ============================= THE POWER AMP AND SAG ===========================
-    // [leaf 4] §0.5, and §7's second row is why it exists at all: "distortion is DISTRIBUTED —
-    // spread clipping across preamp + power amp + transformer + speaker LP. A single big
-    // waveshaper into a cab IR always sounds stiff and fizzy." So the last thing inside the
-    // oversampled region is a SECOND nonlinearity, and it is a different one:
-    //
-    //   rail = 1 − sag · env(|previous output|)          the B+ droop
-    //   y    = rail · clip(x · powerDrive / rail)        a class-AB pair inside that rail
-    //
-    // SYMMETRIC, unlike the preamp's stages: a push-pull pair clips both halves alike, so there
-    // is no bias, no injected DC and nothing to prime — silence in is exactly silence out by
-    // construction.
-    //
-    // THE SAG IS THE WHOLE POINT, and §0.5 says what it is: "model the B+ rail as a voltage that
-    // droops when signal current is high, recovering over an RC time (~10–100 ms). Under hard
-    // playing the amp compresses then blooms back — the dynamic touch response players chase."
-    // Dividing the clip's input by the rail as well as scaling its output by it is what makes the
-    // droop a HEADROOM change rather than a volume change: the threshold comes down, so a
-    // constant loud input gets progressively more compressed over the attack and lets go over the
-    // release. That is a claim a memoryless clipper cannot satisfy at all, which is exactly why
-    // the test measures the DROOP WITHIN a constant burst rather than a static curve.
-    //
-    // The detector is a peak follower with an attack and a release, on the FEEDBACK tap: it is
-    // handed the previous sample's own OUTPUT, because a rail droops with the current the amp is
-    // actually delivering. ONE follower and ONE rail for both channels, linked on the max of the
-    // two (compression.md §0.7: "derive ONE control signal from both channels … independent
-    // per-channel gain shifts the image"), which is also the cheaper arrangement.
-    //
-    // PER MODEL, and this is the field where §8's voicings disagree most sharply: §2.2 makes
-    // Crunch's sag "prominent and fast-ish" (it is where the touch response comes from), §3.2
-    // gives Lead "heavy, slow sag" for singing sustain, and §4.2 voices Hi-gain "tight (fast/no
-    // sag) — modern hi-gain prefers definition over bloom". Acoustic has no power amp at all,
-    // like it has no preamp (§6: "not a distortion model"), so the whole stage is skipped for the
-    // one voicing with no gain stages.
-    //
-    // [D-M-0304] §0.5's other two power-amp colours, per model and with no registry row (the
-    // §0.1 "as built" rule: a per-voicing control the knob set lacks is a constant):
-    //
+    // THE POWER AMP, w = kXoverWidth, g = xfmrDrive:
+    //   rail = 1 − sagAmount · env(|previous output|), never under kMinRail
     //   v = x · powerDrive / rail
-    //   v −= xoverDepth · v · (1 − (v/w)²)³   for |v| < w          CROSSOVER, the AB edge
+    //   v −= xoverDepth · v · (1 − (v/w)²)³  for |v| < w     the class-AB crossover: the slope at zero is 1 − xoverDepth
     //   z = rail · clip(v)
-    //   φ = n · k · bp_{fF, Q=½}(z)                                the core FLUX
-    //   y = z − e(φ),  e(φ) = φ − S(g·φ)/g,  S(u) = u − u⁹/9 (±8/9 for |u| ≥ 1)  TRANSFORMER
-    //
-    // THE TRANSFORMER. Core flux is the time-integral of the winding voltage, so for the same
-    // amplitude a lower note drives the core harder (|φ| ∝ 1/f) — that is what makes the
-    // saturation LF-only. `φ` is the band-pass at `kXfmrFluxHz` (Q = ½, two coincident poles):
-    // above the corner it IS the leaky integral (−6 dB/oct), below it the push-pull pair's DC
-    // cancellation and the primary's own inductance take it back down, so a DC offset from an
-    // asymmetric preamp cannot park the core in saturation. `n` normalises it so a sine at
-    // `kXfmrRefHz` (a bass's low E) reads its own amplitude. When the core saturates, the
-    // magnetising current the source impedance has to supply grows faster than linear and the
-    // voltage it drops subtracts from the output: `e(φ)`, the part of the flux the core could not
-    // carry. `S` is a NINTH-order knee (C1 at |u| = 1) rather than the cubic the clip uses,
-    // because the knee has to be ABSENT below high level — `e ∝ φ⁹` is −50 dB at half the knee,
-    // which is what keeps §5.2's clean low band clean at ordinary levels (`[gamp][split]`) — and
-    // present at it: low-end compression plus odd harmonics of the low notes, §5.2's SVT "growl".
-    // Feed-forward (the flux of the voltage the pair delivers, not of the output), so there is no
-    // loop to keep stable. `g = xfmrDrive` is 1/(the low-E amplitude at the knee); 0 skips the
-    // stage bit-exactly.
-    //
-    // THE CROSSOVER. A push-pull pair biased class AB hands over between its two halves around
-    // zero, where the summed transconductance dips: the transfer's SLOPE at the origin is
-    // `1 − xoverDepth`, and it rejoins the straight line at `|v| = kXoverWidth` (grid units, where
-    // the clip's knee is 1). The bump is a polynomial with a triple root at the edge, so the curve
-    // is C2 there and its harmonics fall off fast — it runs inside the oversampled region like
-    // everything else here, and through first-order ADAA (its antiderivative is a polynomial too),
-    // because a LOUD note crosses the band in a fraction of an OS sample and the bump would
-    // otherwise land as a broadband spike. LEVEL-DEPENDENT by construction: a quiet note spends its whole cycle
-    // inside the band and a loud one a sliver of it, so it is the "edge" on a decaying clean
-    // note and nothing on a driven one. 0 skips it bit-exactly.
-    //
-    // `setOutputStage(false, false)` is the A/B seam (render/test only, no host param): it forces
-    // both to 0, which is the pre-D-M-0304 power amp bit for bit (pinned).
-    // ==============================================================================
-    //
-    // ============================ THE CABINET AND THE MIC ==========================
-    // [leaf 3] §0.6, and the owner's ruling: ALGORITHMIC, not convolution. §0.6 offers exactly
-    // two constructions and the second one is what this is — "analog speaker sim (no IR):
-    // cascade of biquads — LF resonance peak ~80–120 Hz, broad presence peak ~1.5–4 kHz, steep
-    // LP ~4–6 kHz (the speaker's natural top limit — kills fizz), one or two notches for
-    // cone-breakup dips". Four sections, in that order, over the same signed-off `TptSvf` the
-    // tone stack uses, at BASE rate (§0.2: "cab convolution and most EQ can run at base rate").
-    // §7's own table is the reason this stage matters more than its size suggests: "most amp
-    // tone is the speaker+mic … a bad/absent cab makes the best preamp sound like a fuzz pedal."
-    //
-    // THE MIC IS A MODIFIER, NOT AN 18-ROW TABLE. Six cabs × three mics is eighteen responses,
-    // and writing eighteen of them would be eighteen chances to transcribe one wrong for no new
-    // degrees of freedom: a microphone does the same three things whatever it is pointed at — it
-    // has its own presence peak, its own top-end reach and its own low-end weight. So `kMic`
-    // carries a bell, a MULTIPLIER on the cab's LP corner and a low shelf, and the eighteen
-    // combinations are the product of the two tables. The distinctness claim is then asserted
-    // over all of them rather than assumed from the table's shape.
-    //
-    // `Direct` IS A BIT-EXACT BYPASS, AND THE MIC GOES WITH IT. §0.6's roster ends in a DI, which
-    // is by definition a signal that never met a speaker — so the whole stage early-returns, and
-    // that makes "a DI has no microphone" an EXACT claim (the three `Direct` combinations are
-    // bit-identical) rather than a nearly-inaudible one. It is also the anchor that keeps a
-    // cabinet from being something the class cannot be measured without. [D-M-0513] A switch to or
-    // from it on a sounding note CROSSFADES the stage over `kGlideMs` (`gCabMix_`, the box's share),
-    // fading out on the last real box (`voicedCab_`); settled on `Direct` it early-returns again.
-    // ==============================================================================
-    //
-    // A LEVEL MAKEUP PER MODEL, PICKED UP FRONT. T-FX-09 shipped leaf 1 without one and
-    // measured 8× the dry RMS on a driven setting, then spent leaf 1b fitting the stage it
-    // should have had; the lesson is cheaper the second time. Here the soft clip BOUNDS the
-    // cascade (each stage's output is inside ±2/3 by construction), so the risk is the
-    // opposite one — a hot model sitting well ABOVE a quiet one — and `kVoicing[].makeupDb` is
-    // the measured per-model trim that lands all six within a few dB of each other at their
-    // shipped rows. It is NOT gain-invariance: turning the gain row up on a clean channel is
-    // SUPPOSED to get louder, and `level` is the master that answers that.
-    // ==============================================================================
-    //
-    // DUAL MONO, and that is the whole stereo story: every stage is mono, so this holds two
-    // identically-configured channel chains and runs one per channel (`FltrEffect`'s and
-    // `PhaserEffect`'s answer to the same shape). NOTHING EVER CROSSES CHANNELS.
-    //
-    // RT-safety: `process`/`reset` allocate nothing — every model's `Oversampler` is built in
-    // `prepare` (one per model per channel, because a live `model` edit must not be the moment
-    // one is designed), and a live `model`/`gain`/`level`/`mix` edit only recomputes
-    // coefficients. Latency is the ACTIVE model's oversampler group delay — see
-    // `latencySamples`.
-    //
-    // FIREFORK: WHAT IS LEFT OF IT HERE. One channel, at the sample rate, wet only, and a run of
-    // samples through one stage at a time instead of one sample through them all (#1384). So what the notes above say of the oversampled
-    // region, the second channel, the dry leg, the Acoustic voicing and the two shelves of the tone stack that the network stands in for
-    // is upstream's: none of it is here.
+    //   φ = n · k · bp(z) at kXfmrFluxHz, Q = ½              the transformer's core flux
+    //   y = z − e(φ),  e(φ) = φ − S(g·φ)/g,  S(u) = u − u⁹/9, ±8/9 from |u| = 1 on
+    // Flux is the integral of the voltage, so a low note drives the core harder (|φ| ∝ 1/f). A band-pass stands in for the integral, so that
+    // an offset can't park the core in saturation. n makes a sine at kXfmrRefHz read as its own amplitude. The knee is ninth-order so that
+    // e is −50 dB at half of it: ordinary levels stay clean. The crossover needs ADAA too: a loud note is through the band within a sample.
     class GampEffect
     {
     public:
-        // `gamp.model`'s roster, in `ParamRegistry.cpp`'s `kAmpModels` STORAGE ORDER, which is
-        // frozen: the ordinal is what a patch stores.
+        // The order of kVoicing's, kTone's and kNetwork's rows.
         enum class Model : std::uint8_t {
             Clean = 0,
             Crunch,
             Lead,
-            HiGain,
             Bass
         };
-        static constexpr int kNumModels = 5;
+        static constexpr int kNumModels = 4;
 
-        // §0.3's cascade, as data — one row per `Model`, in the same storage order. Every
-        // number is an OWNER-TUNABLE DEFAULT in the M1-17f sense (pick, document, don't ask):
-        // amp_modelling.md gives the SHAPE of each field (§0.2's OS table, §0.3's 2–30 Hz
-        // couplings and 10–20 kHz plate roll-off, §8's stage counts) and a range rather than a
-        // figure, so these are the picks, and `dsp/tests/test_gamp_effect.cpp` pins the
-        // PROPERTIES they exist for (more stages ⇒ more harmonic density; a higher inter-stage
-        // corner ⇒ less low-frequency intermodulation) rather than the numbers themselves.
+        // A model's gain structure. The values are picks, free to be tuned.
         struct Voicing
         {
-            int stages; // §8's "gain stages" column. 0 = linear (Acoustic).
-            Real gainOffsetDb; // the `gain` row, offset per model — the gain STRUCTURE.
-            Real stageGainDb; // inter-stage gain, applied at every stage's input.
-            Real bias; // §0.3's grid-bias offset → asymmetry → even harmonics.
-            Real interHpHz; // §0.3's coupling HP → §4.2's "tightness".
-            Real stageLpHz; // §0.3's plate-load LP (Miller capacitance).
-            Real makeupDb; // the measured per-model output trim (see the note above).
-            // [leaf 4] §0.5's power amp. `stages == 0` skips the whole stage, so these are
-            // unread on the linear voicing.
-            Real powerDriveDb; // how hard the class-AB pair is pushed
-            Real sagAmount; // how far the B+ rail droops at full detected level, ∈ [0, 1)
-            Real sagAttackMs; // …and its RC, §0.5's 10–100 ms
+            int stages;
+            Real gainOffsetDb; // added to the gain knob
+            Real stageGainDb; // at every stage after the first
+            Real bias; // the grid's offset at rest
+            Real interHpHz; // the coupling cap before each stage
+            Real stageLpHz; // the plate load after each stage
+            Real makeupDb; // brings the models to one loudness (see kVoicing)
+            Real powerDriveDb;
+            Real sagAmount; // how far the rail droops at full level, 0 to 1
+            Real sagAttackMs;
             Real sagReleaseMs;
-            // [D-M-0304] §0.5's output transformer — 1/(the core flux at saturation) — and the
-            // class-AB crossover's slope dip at zero. Both 0 = that colour is not in the chain.
-            Real xfmrDrive;
-            Real xoverDepth;
+            Real xfmrDrive; // g, 1/(core flux at the knee). Never 0: it is divided by
+            Real xoverDepth; // 0 = no crossover
         };
 
         [[nodiscard]] static const Voicing& voicingFor (Model m) noexcept;
 
-        // [leaf 2] §0.4's stack and §0.5's presence, as data — one row per `Model`, same storage
-        // order and the same owner-tunable-default status as `Voicing` (§0.4 names the
-        // topologies and their character, not figures).
+        // The tone stack's bell and the presence shelf. AmpLite reads the bell and rangeDb too.
         struct Tone
         {
-            Real bassHz; // the low shelf's corner
-            Real midHz; // the bell's centre — §0.4's Fender/Marshall/bass voicings
-            Real midQ; // its width; wider on the clean voicings, tighter on the gain ones
-            Real trebleHz; // the high shelf's corner
-            Real presenceHz; // §0.5's NFB shelf — §6.3's "air" on Acoustic, far higher
-            Real rangeDb; // ± the travel each row has about noon
-            Real midOffsetDb; // the BASELINE mid tilt: §1's Fender scoop, §3.2's lead hump,
-                // §4.3's modern mid-scoop. 0 = a mid-forward Marshall stack.
+            Real midHz; // the bell's centre
+            Real midQ;
+            Real presenceHz;
+            Real rangeDb; // ± what a knob does about noon
+            Real midOffsetDb; // the bell's gain at noon
         };
 
         [[nodiscard]] static const Tone& toneFor (Model m) noexcept;
 
-        // [D-M-0305] §0.4's PASSIVE NETWORK — the bass/mid/treble rows on the five amp voicings. Yeh & Smith's
-        // tone-stack transfer function ("Discretization of the '59 Fender Bassman Tone Stack", DAFx-06): one
-        // third-order H(s; l, m, t) whose every coefficient depends on all three pots, so the controls INTERACT
-        // (treble up lowers the low mids, bass up scoops the mids) — what three independent sections cannot do.
-        // It runs RELATIVE TO ITS OWN NOON, H(l, m, t) / H(noon), so noon is still bit-exactly transparent and the
-        // per-model voicing at noon (`kTone`'s `midOffsetDb` bell, the makeup fit) is unchanged. The shared zero
-        // at DC cancels, which is what makes the ratio stable to realise: a fixed SVF at the noon zeros, an SVF at
-        // two of the stack's three (real, RC) poles and a one-pole at the third, each written `x + c·tap` so a
-        // correction is exactly 0 at noon. The component values are each topology's published circuit (the
-        // owner-tunable-default status of every table here). Acoustic is not a passive stack (§6.3's active EQ)
-        // and keeps the three independent sections; `toneNetworkFor` answers nullptr there.
+        // The bass, mid and treble knobs: the passive network of a real amp, where every knob moves every coefficient (treble up lowers the low
+        // mids). Transfer function: Yeh & Smith, "Discretization of the '59 Fender Bassman Tone Stack", DAFx-06.
+        // It runs as H(l, m, t) / H(noon), so at noon it is transparent bit for bit and a model's own colour stays with midOffsetDb and the makeup.
+        // The two share the zero at DC, which cancels, or the ratio would not be stable.
         struct ToneNetwork
         {
             Real c1, c2, c3; // F: treble, bass, mid caps
-            Real r1, r2, r3, r4; // Ω: treble pot, bass pot, mid pot, slope resistor
+            Real r1, r2, r3, r4; // Ω: treble, bass, mid pots, slope resistor
         };
         [[nodiscard]] static const ToneNetwork* toneNetworkFor (Model m) noexcept;
-        // The pot positions the rows drive, ∈ [0, 1]: the bass pot is AUDIO taper (a real stack's), the mid and
-        // treble linear. Both clamp at the rows' rails; the bass taper never reaches 0 (it stays off the
-        // degenerate network where the cubic's leading term vanishes).
+        // Knob percent to pot position, 0 to 1. The bass pot is audio taper and never reaches 0, where the cubic's leading term would vanish.
         [[nodiscard]] static Real bassPot (Real percent) noexcept;
         [[nodiscard]] static Real linearPot (Real percent) noexcept;
 
-        // [leaf 3] `gamp.cab`'s roster, in `ParamRegistry.cpp`'s `kCabTypes` STORAGE ORDER.
+        // The order of kCab's rows.
         enum class Cabinet : std::uint8_t {
             Quad12 = 0, // 4×12, closed back
             Dual12, // 2×12, open back
             Single12,
-            Single10,
-            Octal10, // 8×10, the bass cab
-            Direct // no speaker at all — a bit-exact bypass
+            Direct // no speaker and no mic: a bypass
         };
-        static constexpr int kNumCabs = 6;
+        static constexpr int kNumCabs = 4;
 
-        // …and `gamp.mic`'s, same rule (`kMicTypes`).
-        enum class Microphone : std::uint8_t {
-            Dynamic = 0,
-            Condenser,
-            Ribbon
-        };
-        static constexpr int kNumMics = 3;
-
-        // §0.6's four sections, as data — one row per `Cabinet`. Ranges are §0.6's own; which
-        // figure inside them belongs to which cabinet is the pick (the M1-17f rule again), and
-        // the tests pin the ORDERINGS §0.6 states rather than the numbers.
+        // A speaker as four sections: three bells side by side, then a 24 dB/oct low-pass.
         struct Cab
         {
-            Real lfHz, lfDb, lfQ; // the LF resonance peak (§0.6's 80–120 Hz)
-            Real presHz, presDb, presQ; // the broad presence peak (1.5–4 kHz)
-            Real lpHz; // the steep top limit (4–6 kHz) — 24 dB/oct
-            Real notchHz, notchDb, notchQ; // one cone-breakup dip
-        };
-
-        // …and the microphone, as the three things a mic does to whatever it is pointed at.
-        struct Mic
-        {
-            Real bellHz, bellDb, bellQ; // its own presence/air/body peak
-            Real lpScale; // how far its top reaches, RELATIVE to the cab's
-            Real lowShelfDb; // proximity / weight, at `kMicShelfHz`
+            Real lfHz, lfDb, lfQ; // the low resonance
+            Real presHz, presDb, presQ; // the broad presence peak
+            Real lpHz; // the top limit
+            Real notchHz, notchDb, notchQ; // the dip where the cone breaks up
         };
 
         [[nodiscard]] static const Cab& cabFor (Cabinet c) noexcept;
-        [[nodiscard]] static const Mic& micFor (Microphone m) noexcept;
 
         void prepare (Real sampleRate);
         void reset() noexcept;
         // In place, any length.
         void process (float* x, int numSamples) noexcept;
 
-        // FIREFORK B16: the eight voicing rows at once, one refresh (each single setter refreshes)
+        // All the knobs in one refresh. dB; percent, 50 = noon. Audio interrupt: what moved glides over kGlideMs, a new model steps
+        // (the caller fades round it), and before the first process() everything lands at once.
         void setVoicing (int model, float gainDb, float bassPct, float midPct, float treblePct, float presencePct, int cab, float levelDb) noexcept
         {
             model_ = static_cast<Model> (model < 0 ? 0 : (model >= kNumModels ? kNumModels - 1 : model));
@@ -447,69 +135,31 @@ namespace nemesis::dsp
             levelDb_ = static_cast<Real> (levelDb);
             refresh();
         }
-        // --- the CONVERSION LAWS, as pure statics ---------------------------------
-        //
-        // Exposed so a test pins `effective == law(row)` to the bit rather than against a
-        // literal (the `FilterDrive::preGainFor` idiom). All of them are total: they clamp
-        // rather than fold, because the message-thread edit path has already clamped to the
-        // registry range and anything past a rail is a caller bug.
+        // The conversion laws. They clamp what is out of range.
 
-        // (model, `gain` dB) → the LINEAR pre-gain into the cascade's first stage:
-        // `10^((db + kVoicing[model].gainOffsetDb)/20)`. PER MODEL because §8's gain
-        // structures are what separate the voicings — at the row's shipped default (15.31 dB)
-        // the offset puts Clean 1.3 dB into a single stage (§1.2's "gain stages run well below
-        // clipping") and Hi-gain 15.3 dB into four (§4's "enormous gain").
+        // The knob's dB plus the model's gainOffsetDb, as a linear gain.
         [[nodiscard]] static float preGainFor (Model m, Real gainDb) noexcept;
 
-        // The per-stage inter-stage gain, likewise linear and likewise per model — §0.3's
-        // "stage cascade" (2 stages = crunch, 3–5 = lead/hi-gain) is a claim about GAIN as
-        // much as about count, so the two travel together.
         [[nodiscard]] static float stageGainFor (Model m) noexcept;
 
-        // dB → linear, the `level` row and the per-model makeup both. The row's own curve
-        // reaches −∞ dB at plain 0 (a `CurveKind::Level` row: `40·log10(v/100)`), so this must
-        // answer EXACTLY 0 for it rather than a denormal — hence the floor, and hence a level
-        // of 0 is real silence.
+        // Exactly 0 at kSilenceDb and below: no denormal.
         [[nodiscard]] static float gainForDb (Real db) noexcept;
 
-        // [leaf 2] (% , ± range in dB) → the LINEAR gain a tone section applies:
-        // `10^(((percent/50 − 1)·range + offset)/20)`. NOON IS EXACTLY 1.0f when the offset is
-        // zero, and that is load-bearing rather than tidy — a section is `x + (A−1)·tap`, so an
-        // A of exactly 1 makes it bit-exactly transparent and a neutral stack cannot perturb a
-        // level or a bit-exact claim anywhere else in the class.
+        // Exactly 1 at 50 % with no offset. A section is `x + (A − 1)·tap`, so there it changes nothing.
         [[nodiscard]] static float bandGainForPercent (Real percent, Real rangeDb, Real offsetDb = 0.0) noexcept;
 
-        // The row RAILS this class converts against. A SECOND COPY of `UnitCurves.cpp`'s own
-        // (`gamp.gain` = `kDriveDb` 0–36 · `gamp.level` = `kLevelDb` …+12 · `gamp.mix` =
-        // `kPercent` 0–100), because `dsp` sits below `core` and cannot read the registry the
-        // way `CathodeMachine::normalised01` does — so `app/tests/test_fx_seam.cpp` asserts
-        // them against the real curve's ends instead and the copy cannot drift silently.
         static constexpr Real kGainDbMax = 36.0;
-        // [leaf 2] `gamp.bass`/`mid`/`treble`/`presence` are all `kPercent` 0–100, and noon —
-        // the transparent position — is the middle of that, not a separate constant to drift.
         static constexpr Real kTonePercentMax = 100.0;
         static constexpr Real kToneNoonPercent = 50.0;
-        // [leaf 5] §5.3's crossover default (its row is 100–600 Hz and this is the middle), and
-        // §6.2's two corrective sections. None of the five has a registry row — see THE TWO
-        // VOICINGS THAT ARE NOT A CASCADE, and the DEFERRED ledger.
         static constexpr Real kBassXoverHz = 250.0;
-        // [D-M-0304] §0.5's two power-amp colours. The flux corner: above it the core flux is the
-        // integral of the voltage (|φ| ∝ 1/f), so a bass low E drives the core ~3.5× harder than
-        // a 165 Hz note at the same level. The reference the flux is normalised at — a bass's low
-        // E — and the crossover band, in the clip's grid units (knee = 1).
-        static constexpr Real kXfmrFluxHz = 15.0;
-        static constexpr Real kXfmrRefHz = 41.2;
-        static constexpr Real kXoverWidth = 0.005;
+        static constexpr Real kXfmrFluxHz = 15.0; // above it the core's flux is the integral of the voltage
+        static constexpr Real kXfmrRefHz = 41.2; // a bass's low E: where flux reads as amplitude
+        static constexpr Real kXoverWidth = 0.005; // in the clip's units, where its knee is 1
 
-        // [leaf 3] The mic's low shelf corner — one frequency for all three, because what
-        // separates them on this axis is HOW MUCH weight they add, not where.
-        static constexpr Real kMicShelfHz = 150.0;
-        // Below this the `level` row IS silence (its curve's own −∞ at plain 0, floored).
         static constexpr Real kSilenceDb = -120.0;
 
     private:
-        // §0.3's cascade. Sized for the deepest voicing; a shallower model simply runs fewer of them (`stages`).
-        static constexpr int kMaxStages = 4;
+        static constexpr int kMaxStages = 3;
         static constexpr int kMaxRun = 64; // samples through one stage before the next takes them
 
         struct Channel
@@ -517,16 +167,14 @@ namespace nemesis::dsp
             AdaaSoftClip clip[kMaxStages];
             OnePole couple[kMaxStages]; // the HP before each stage
             OnePole plate[kMaxStages]; // the LP after each stage
-            OnePole dcBlock; // §0.7, after the whole core
-            AdaaSoftClip power; // [leaf 4] §0.5's class-AB pair
-            TapSvf midSvf; // [leaf 2] the noon bell
-            // [D-M-0305] the network ratio's sections (see `ToneNetwork`): the noon zeros, two poles, one pole.
+            OnePole dcBlock;
+            AdaaSoftClip power;
+            TapSvf midSvf; // the bell
+            // The network's noon zeros, two of its poles, and the third.
             TapSvf netZero;
             TapSvf netPole;
             Real netLp = 0.0;
-            TapSvf presenceSvf; // §0.5, after the power amp
-            // [leaf 3] §0.6's cascade: the cab's three peaks/dips and its 24 dB/oct top limit (two cascaded 2-pole
-            // sections), plus the mic's own bell and shelf.
+            TapSvf presenceSvf;
             TapSvf cabLf;
             TapSvf cabPres;
             TapSvf cabNotch;
@@ -534,12 +182,12 @@ namespace nemesis::dsp
             TapSvf cabLp2;
             TapSvf micBell;
             TapSvf micShelf;
-            // [leaf 5] §5.1's band split: the first section of both halves, then each half's second.
+            // The band split: the first section of both halves, then each half's second.
             TapSvf xover1;
             TapSvf xoverLo2;
             TapSvf xoverHi2;
-            TapSvf xfmrFlux; // [D-M-0304] the transformer's core flux, a unity-peak band-pass
-            // [D-M-0304] the crossover's ADAA memory: where the last sample stood in the band, and 1 − u² there (0 outside it).
+            TapSvf xfmrFlux;
+            // Where the last sample stood in the crossover's band, u, and 1 − u² there (0 outside the band).
             Real xoverU1 = 0.0;
             Real xoverT1 = 1.0;
         };
@@ -554,26 +202,21 @@ namespace nemesis::dsp
             float from, by;
         };
 
-        // Re-resolves every coefficient from the stored rows. The `DelayEffect`/`FltrEffect`
-        // `refreshCores` idiom: every edit re-pushes everything, which costs nothing on a
-        // message-thread path and is what lets the per-sample path have no configuration
-        // behind its model branch.
+        // Works every coefficient out again from the knobs.
         void refresh() noexcept;
-        // Puts every shaper's one-sample memory at the stage's idle BIAS point — see the
-        // definition; without it a cold cascade emits a one-sample spike out of silence.
+        // Puts the clips' one-sample memory at the bias (see the definition).
         void primeClips() noexcept;
-        // The stages, each over the whole run: the lot of them, then one by one in the order they stand in the chain.
+        // Each takes the whole run, in the order of the chain.
         void run (float* x, int n, Slope pre, Slope out, Slope mix) noexcept;
-        void split (float* x, float* low, int n) noexcept; // §5.1: the high band stays in x
+        void split (float* x, float* low, int n) noexcept; // the high band stays in x
         void stage (int s, float* x, int n, Slope gain) noexcept;
         void tone (float* x, int n) noexcept;
         void powerAmp (float* x, int n) noexcept;
         void cabinet (float* x, int n, Slope mix) noexcept;
-        // [D-M-0305] Resolves the network ratio at pot positions (l, m, t) — at refresh, and every kResolveEvery base samples
-        // while a pot glides. No allocation, no lock: a cubic's roots, two `tan`s.
+        // Works the network out at these pot positions: a cubic's roots and two `tan`s.
         void resolveNetwork (float l, float m, float t) noexcept;
-        void applyModel() noexcept; // what a knob can't move: the model's own corners, its power amp, its noon
-        // What the tone's and the cabinet's filters put out, after a corner or a gain of theirs has moved.
+        void applyModel() noexcept; // what no knob moves: the model's own corners, power amp and noon, and the mic
+        // Call these after a corner or a gain of the tone's or the cabinet's filters has moved.
         void mixTone() noexcept;
         void mixCab() noexcept;
         Channel ch_;
@@ -581,69 +224,48 @@ namespace nemesis::dsp
         bool prepared_ = false;
         Real sampleRate_ = 48000.0;
 
-        // The rows, in their own §22.8 units. The defaults are `ParamRegistry.cpp`'s own
-        // (`gamp` plain 1 / 54 / 84 / 100 through their curves — Crunch, 15.307 dB of gain,
-        // −3.029 dB of level, 78.74 % wet), so an instance somehow rendered before its first
-        // param push already sounds like the one the registry describes.
+        // The knobs, dB and percent.
         Model model_ = Model::Crunch;
         Real gainDb_ = 15.30708661417323;
         Real levelDb_ = -3.0288285575247342;
-        // [leaf 2] …and the tone rows, same rule (`gamp` plain 62 / 52 / 60 / 46 through
-        // `kPercent`). NOTE that none of them is noon: the shipped patch is a mild treble-and-
-        // bass lift over a cut mid and presence, which is what a real amp's knobs sit at — so
-        // the tone stack is NOT transparent at the registry defaults, and the per-model makeup
-        // is fitted at NOON rather than here (see `kVoicing`).
         Real bassPercent_ = 48.818897637795274;
         Real midPercent_ = 40.94488188976378;
         Real treblePercent_ = 47.24409448818898;
         Real presencePercent_ = 36.22047244094488;
-        // [leaf 3] …and the two enum rows, whose defaults are the registry's plain 0 both: a
-        // 4×12 through a dynamic mic, which is the sound the type's own default patch describes.
         Cabinet cab_ = Cabinet::Quad12;
-        Microphone mic_ = Microphone::Dynamic;
-        // [D-M-0513] The last real box (never `Direct`): the one the stage's coefficients hold, so a
-        // switch to `Direct` fades out on the cabinet that was sounding.
+        // The last real cabinet, never `Direct`: the filters hold it, so that a switch to `Direct` can fade it out.
         Cabinet voicedCab_ = Cabinet::Quad12;
 
-        // Resolved control-rate from the rows above.
         float preGain_ = 1.0f;
         float stageGain_ = 1.0f;
         Real bias_ = 0.0;
-        // `AdaaSoftClip::shape(bias_)` — §0.3's "remove DC", subtracted at each stage so a
-        // silent input is a silent output EXACTLY rather than a decaying thump (see `stage`).
+        // What the clip makes of the bias alone. Taken off after each stage, so silence in is exactly silence out.
         float biasOffset_ = 0.0f;
-        // [leaf 2] The bell's and the presence shelf's gains, and the bell's `k` (its width enters its own law).
-        // Exactly 1.0f at noon, which is what makes a neutral section `x + 0·tap`.
+        // Gains, and a bell's k = 1/Q. Exactly 1 changes nothing.
         float midGain_ = 1.0f;
         float midK_ = 1.0f;
         float presenceGain_ = 1.0f;
-        // [leaf 3] The cab/mic section gains and their bells' `k`, resolved control-rate exactly
-        // like the tone stack's — same `x + k·(A−1)·bp` and `x + (A−1)·lp` forms.
         float cabLfGain_ = 1.0f, cabLfK_ = 1.0f;
         float cabPresGain_ = 1.0f, cabPresK_ = 1.0f;
         float cabNotchGain_ = 1.0f, cabNotchK_ = 1.0f;
-        float micBellGain_ = 1.0f, micBellK_ = 1.0f;
-        float micShelfGain_ = 1.0f;
-        // [leaf 4] §0.5. The droop's two coefficients; what it follows is the PREVIOUS output, the feedback tap.
+        // The rail's follower. It follows the previous output.
         Real sagAttack_ = 0.0, sagRelease_ = 0.0;
         Real sagEnv_ = 0.0;
         float lastOut_ = 0.0f;
         float rail_ = 1.0f;
         float powerDrive_ = 1.0f;
         float sagAmount_ = 0.0f;
-        // [D-M-0304] the transformer and the crossover, resolved in `refresh`.
         float xfmrDrive_ = 1.0f; // g
-        float xfmrInvDrive_ = 1.0f; // 1/g, so the hot path does not divide
-        float xfmrK_ = 2.0f; // the flux band-pass's own k, which makes `k·bp` unity at its peak
+        float xfmrInvDrive_ = 1.0f; // 1/g: the loop doesn't divide
+        float xfmrK_ = 2.0f; // makes the flux read as amplitude at kXfmrRefHz
         float xoverDepth_ = 0.0f;
-        // The rate the filters were last PREPARED at: `prepare` clears state, so `refresh` only calls it when this moves. 0 = never.
+        // The rate the filters were last reset for. 0 = never.
         Real preparedRate_ = 0.0;
 
-        // THE GLIDES: a row edit on a sounding note moves each hot-path gain linearly over
-        // `kGlideMs` and lands EXACTLY on its target, instead of stepping (a click). `fresh_` is
-        // true from `prepare`/`reset` until the first block — nothing sounds, so edits snap.
+        // A knob moved on a sounding note moves each gain in a line over kGlideMs and lands exactly on its target: a step would click.
+        // fresh_: nothing has sounded since prepare() or reset(), so knobs land at once.
         static constexpr Real kGlideMs = 10.0;
-        static constexpr int kResolveEvery = 8; // samples between a glide's filter coefficients (FIREFORK)
+        static constexpr int kResolveEvery = 8; // samples between new filter coefficients in a glide
         struct Glide
         {
             float cur = 0.0f;
@@ -659,7 +281,7 @@ namespace nemesis::dsp
             void moveTo (float t, int n) noexcept
             {
                 if (t == target)
-                    return; // an unchanged re-push (a host re-sending every row) is no glide
+                    return; // sent again unchanged: no glide
                 target = t;
                 left = n;
                 step = (t - cur) / static_cast<float> (n);
@@ -673,51 +295,45 @@ namespace nemesis::dsp
                 return true;
             }
         };
-        Glide gPre_, gMid_, gPresence_, gCabLf_, gCabPres_, gCabNotch_, gMicBell_, gMicShelf_, gOut_;
-        Glide gCabMix_; // [D-M-0513] the cab stage's share: 1 a box, 0 `Direct`, between them mid-switch
-        // [D-M-0305] the three POT POSITIONS on a network voicing — glided, so a knob turn re-resolves the stack
-        // every kResolveEvery samples instead of stepping it; landed, the coefficients are the target's bit for bit.
+        Glide gPre_, gMid_, gPresence_, gCabLf_, gCabPres_, gCabNotch_, gOut_;
+        Glide gCabMix_; // the cabinet's share: 1 a cabinet, 0 `Direct`, between them in a switch
+        // The pot positions. While they glide the network is worked out again every kResolveEvery samples.
         Glide gNetBass_, gNetMid_, gNetTreble_;
-        // The network ratio as the hot path applies it: S1 `c0·x + c1·bp + c2·lp` over the noon zeros, S2
-        // `x + d1·bp + d2·lp` over two poles, S3 `x + e·lp` over the third, then the leading-term ratio. Every
-        // correction is EXACTLY 0 (and c0, gain exactly 1) at noon.
+        // The network's ratio: `c0·x + c1·bp + c2·lp` over the noon zeros, `x + d1·bp + d2·lp` over two poles, `x + e·lp` over the third, then
+        // the gain. At noon each correction is exactly 0, and c0 and the gain exactly 1.
         float netC0_ = 1.0f, netC1_ = 0.0f, netC2_ = 0.0f, netD1_ = 0.0f, netD2_ = 0.0f, netE_ = 0.0f, netGain_ = 1.0f;
         Real xoverTopIn_ = 0.0, xoverTopBp_ = 0.0, xoverTopLp_ = 0.0; // the crossover's first filter, its high half
-        Real netG_ = 0.0; // the one-pole's TPT `g / (1 + g)`
-        // …and the model's noon, which every correction is taken against.
+        Real netG_ = 0.0; // the one-pole's g / (1 + g)
+        // The model's noon, which the corrections are taken against.
         Real netB1n_ = 1.0, netB2n_ = 0.0, netB3n_ = 1.0, netA3n_ = 1.0, netRhoN_ = 1.0, netAlphaN_ = 0.0, netBetaN_ = 1.0;
         bool gliding_ = false;
         bool fresh_ = true;
-        Model cornerModel_ = Model::Crunch; // …and the one `applyModel` last ran for
-        Model glideModel_ = Model::Crunch; // the model the glides were last resolved for
-        [[nodiscard]] std::array<Glide*, 10> glides() noexcept
+        Model cornerModel_ = Model::Crunch; // the model applyModel() last ran for
+        Model glideModel_ = Model::Crunch; // the model the glides were last worked out for
+        [[nodiscard]] std::array<Glide*, 8> glides() noexcept
         {
-            return { &gPre_, &gMid_, &gPresence_, &gCabLf_, &gCabPres_, &gCabNotch_, &gMicBell_, &gMicShelf_, &gOut_, &gCabMix_ };
+            return { &gPre_, &gMid_, &gPresence_, &gCabLf_, &gCabPres_, &gCabNotch_, &gOut_, &gCabMix_ };
         }
         void advanceGlides (int n) noexcept;
-        // [D-M-0513] …and the cab/mic CORNERS, which a cab or mic edit moves as well as their gains: a
-        // stepped (Hz, Q) kinks the waveform. The five sections' corners glide together over `kGlideMs`
-        // — Hz geometrically, Q linearly — and land on the table's floats exactly (a landed glide is the
-        // old `setCutoff` bit for bit). A re-target mid-glide starts from the corners IN FORCE, so a
-        // reversal turns round where it is. Applied every kResolveEvery base samples while `cornerLeft_ > 0`: an
-        // `exp` + a `tan` per section for the glide's 10 ms only — no allocation, no lock.
+        // The cabinet's corners glide too, Hz geometrically and Q in a line: a stepped corner kinks the wave.
+        // A new target in mid-glide starts from the corners in force. While cornerLeft_ > 0, every kResolveEvery samples cost an `exp` and a `tan`
+        // per section.
         struct Corner
         {
             float hz = 1000.0f;
             float q = 0.70710678f;
             bool operator== (const Corner& o) const noexcept { return hz == o.hz && q == o.q; }
         };
-        static constexpr int kCorners = 5; // cabLf · cabPres · cabNotch · cabLp (both sections) · micBell
+        static constexpr int kCorners = 4; // cabLf, cabPres, cabNotch, cabLp (both sections)
         using Corners = std::array<Corner, kCorners>;
         Corners cornerFrom_ {}, cornerTo_ {};
         std::array<Real, kCorners> cornerLnRatio_ {}; // ln(to.hz / from.hz)
         int cornerLeft_ = 0, cornerLen_ = 1;
         [[nodiscard]] Corners cornersInForce() const noexcept;
         void applyCorners (const Corners& k) noexcept;
-        // The floor the rail cannot droop past: a real supply sags, it does not collapse, and the
-        // clip's input is DIVIDED by this so it must stay well away from zero.
+        // The clip's input is divided by the rail, so it must stay well above 0.
         static constexpr float kMinRail = 0.25f;
-        // `level` × the model's own makeup, folded into ONE coefficient.
+        // The level knob with the model's makeup.
         float outGain_ = 1.0f;
     };
 }

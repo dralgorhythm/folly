@@ -1,6 +1,5 @@
-// CHORUS's line (fx/FxChorus.h) is as long as its DELAY knob can ask, and no longer: at the knob's top with DEPTH full the sound comes back between
-// half the DELAY and half as much again, at its true time (a line too short would bring it back early); at a rate the line was not sized for, DELAY
-// is held to what fits. This is the test that holds the line's size: raise DELAY's top in app/FxParams.cpp without the line and it fails.
+// Holds the size of CHORUS's line (fx/FxChorus.h) to its DELAY knob: raise DELAY's top in app/FxParams.cpp without the line and the sound
+// comes back early.
 #include <math.h>
 #include <stdio.h>
 
@@ -15,9 +14,9 @@ static void ok(bool c, const char* what, double v) {
     if (!c) ++fails;
 }
 
-struct Back { double least = 1e9, most = 0; int lost = 0; };   // when each click came back, in samples after it
+struct Back { double least = 1e9, most = 0; int lost = 0; };   // in samples
 
-// A click every `gap` samples for `sec` seconds at DELAY `ms`, DEPTH full, no FEEDBACK, the two sides in step: when the loudest sample came back
+// DEPTH full, no FEEDBACK, the two sides in step
 static Back clicks(float sr, float ms, double sec) {
     static fx::FxChorus c;
     c.prepare(sr);
@@ -45,9 +44,9 @@ static Back clicks(float sr, float ms, double sec) {
 }
 
 int main() {
-    const float top = app::fxDef(app::FX_CHORUS, 2).b;   // DELAY at its top stop, ms
+    const float top = app::fxDef(app::FX_CHORUS, 2).b;   // ms
     ok(app::fxDef(app::FX_CHORUS, 2).name[2] == 'L' && top >= 30.0f, "DELAY's top, ms", top);
-    {   // the rate of the board and of the browser (web/www/app-audio.js asks for 44,100)
+    {   // the board's and the browser's rate (web/www/app-audio.js)
         const float sr = 44100.0f;
         const Back b = clicks(sr, top, 6.0);
         const double ms = 1000.0 / sr;
@@ -55,8 +54,7 @@ int main() {
         ok(b.most * ms > top * 1.5 - 0.5 && b.most * ms < top * 1.5 + 0.2, "the longest way back is DELAY and half as much again, ms", b.most * ms);
         ok(b.least * ms > top * 0.5 - 0.2 && b.least * ms < top * 0.5 + 0.5, "the shortest is half of DELAY, ms", b.least * ms);
     }
-    {   // every other knob that moves the read point or what is read, at each of its ends: none takes the sound further back than DELAY and DEPTH do.
-        // One click after silence at 24 places of the LFO's turn, and when it is first heard on the right (FEEDBACK's later rounds come after it)
+    {   // every other knob at each of its ends: one click at 24 places of the LFO's turn, and when it is first heard (FEEDBACK's rounds come later)
         const app::FxParamDef& rate = app::fxDef(app::FX_CHORUS, 0), &fb = app::fxDef(app::FX_CHORUS, 3), &width = app::fxDef(app::FX_CHORUS, 4);
         constexpr float kSr = 44100.0f;
         constexpr int kBlock = 32, kPlaces = 24;
@@ -87,7 +85,7 @@ int main() {
         ok(most <= 1985 && most > 1960, "and from no further than 1,985 samples, the most the line is ever read", most);
         ok(least >= 660 && least < 690, "nor from nearer than half of DELAY, samples", least);
     }
-    {   // a rate the line was not sized for: DELAY is held, the sound still comes back once and in order
+    {   // a rate the line was not sized for
         const Back b = clicks(96000.0f, top, 6.0);
         ok(b.lost == 0, "at 96 kHz every click comes back, lost", b.lost);
         ok(b.most <= 2048 && b.most > 1900, "and never from further than the line is long, samples", b.most);

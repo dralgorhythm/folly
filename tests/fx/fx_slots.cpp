@@ -1,6 +1,4 @@
-// The send slots (FxSection::setSlot, X10b, design 12.1): A and B each hold one shared effect; a part's send column feeds the effect in
-// that slot; asking a slot for the other's effect swaps them; an effect taken out of its slot hears nothing more and rings out to sleep;
-// an effect in no slot hears nothing (the chorus's old column is retired). The defaults are today's routing. THROW: a held part's send is full.
+// The send slots (FxSection::setSlot): A and B each hold one shared effect; one taken out hears nothing more and rings out to sleep.
 #include <cmath>
 #include <cstdio>
 
@@ -17,7 +15,6 @@ using S = fx::FxSection;
 constexpr float kSr = 44100.0f;
 constexpr int kBlock = S::kChunk, kFeeds = S::kSounds;
 
-// `sec` seconds of noise on part 0 (or silence)
 static void run(S& s, float sec, bool sound) {
     static float bl[kFeeds][kBlock], br[kFeeds][kBlock];
     float gain[kFeeds];
@@ -45,7 +42,7 @@ int main() {
     app::FxSettings fs;
     app::defaultFx(fs);
     for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) fs.send[p][c] = 0;
-    fs.send[0][0] = 100;   // part 0 sends on column A only
+    fs.send[0][0] = 100;   // column A only
     s.apply(fs, 120);
     ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::REVERB, "the defaults: A = DELAY, B = REVERB");
     run(s, 0.3f, true);
@@ -55,7 +52,7 @@ int main() {
     ok(s.sendLevel(0, S::DELAY) == 0.0f && s.sendLevel(0, S::CHORUS) > 0.7f, "column A's send moves to the chorus");
     run(s, 0.3f, true);
     ok(!s.asleep(S::CHORUS) && !s.asleep(S::DELAY), "the chorus hears it; the delay is still ringing out");
-    run(s, 12.0f, true);   // (the tail to -100 dB, then the delay's longest time and 1.5 s more)
+    run(s, 12.0f, true);   // the tail to -100 dB, then the delay's longest time and 1.5 s more
     ok(s.asleep(S::DELAY) && !s.asleep(S::CHORUS) && s.asleep(S::REVERB), "out of its slot, the delay rings out and sleeps");
     s.setSlot(1, S::CHORUS);
     ok(s.slotEffect(0) == S::REVERB && s.slotEffect(1) == S::CHORUS, "B asks for A's chorus: they swap");
@@ -68,7 +65,7 @@ int main() {
     ok(s.sendLevel(0, S::CHORUS) == 0.0f && s.sendLevel(0, S::DELAY) == 0.0f, "no slot: the chorus hears nothing (its old column is retired)");
     s.setSlot(1, S::CHORUS);
     ok(s.sendLevel(0, S::CHORUS) == 0.0f, "in a slot, the chorus hears only that slot's column");
-    {   // the project's slots arrive through apply()
+    {
         app::FxSettings ps = fs;
         ps.slots[0] = app::SLOT_REVERB;
         ps.slots[1] = app::SLOT_DELAY;
@@ -83,7 +80,7 @@ int main() {
     s.setSlot(5, S::DELAY);
     s.setSlot(0, 7);
     ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::CHORUS, "out of range: nothing moves");
-    {   // THROW: part 2's send on slot A is full while held, whatever its knob; let go, back to the knob, and the echoes ring out
+    {
         static S t;
         t.init(kSr);
         app::FxSettings ts;
@@ -96,13 +93,13 @@ int main() {
         t.setThrow(2, 0, false);
         ok(!t.thrown(2, 0) && std::fabs(t.sendLevel(2, S::DELAY) - 30.0f / 127.0f) < 1e-6f, "let go: back to the knob");
         t.setThrow(2, 1, true);
-        t.setSlot(1, S::CHORUS);   // the throw follows the slot to its new effect
+        t.setSlot(1, S::CHORUS);
         ok(t.sendLevel(2, S::CHORUS) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f, "a held throw follows its slot's effect");
-        t.setThrow(kFeeds, 0, true);   // no such part
+        t.setThrow(kFeeds, 0, true);
         ok(!t.thrown(0, 0) && !t.thrown(kFeeds - 1, 0), "out of range: nothing thrown");
     }
-    {   // MIDI's switches (#400): a slot off hears nothing, not even a throw, and its tail rings out; on again, back to the knobs.
-        // An insert off fades the part's amp out and keeps its amp slot; on again, it runs.
+    {   // MIDI's switches: a slot off hears nothing, not even a throw, and its tail rings out
+        // an insert off fades the part's amp out and keeps its amp slot
         static S t;
         t.init(kSr);
         app::FxSettings ts;
@@ -118,7 +115,7 @@ int main() {
         ok(!t.slotOn(0) && t.slotOn(1) && t.sendLevel(0, S::DELAY) == 0.0f, "slot A off: no send, not even a throw");
         t.setThrow(0, 0, false);
         t.setInsertOn(0, false);
-        t.apply(ts, 120);   // (the insert lands on the next apply, as the ladder's does)
+        t.apply(ts, 120);   // the insert lands on the next apply, as the ladder's does
         run(t, 0.3f, true);
         ok(!t.insertOn(0) && !t.ampRunning(0) && t.ampSlot(0) >= 0, "insert off: the amp fades out and keeps its slot");
         ok(!t.asleep(S::DELAY) && t.tailPeak(S::DELAY) > 0.0f, "slot A off: its tail still rings");

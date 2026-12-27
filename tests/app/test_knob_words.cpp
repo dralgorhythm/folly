@@ -1,7 +1,5 @@
-// A knob has one name. Every knob of every page is taught to a controller, on a lane with each engine and each effect, each World in its slot and each
-// model of the whole mix's filter and sends: what app/KnobWords.h calls it (TAUGHT's row, the song's changes, UNDO) is what the cell of a page that has
-// it says, and the page it names is that one. A page may call it otherwise where it stands beside others (HOME's ALL PUMP); one must have it so.
-// Run: ctest --test-dir tests/build -R knob_words
+// A knob has one name: what app/KnobWords.h calls it (TAUGHT, the song's changes, UNDO) is what the page it names shows in its cell. Every
+// knob is taught to a controller to ask. Another page may call it otherwise.
 #include <map>
 #include <set>
 
@@ -16,7 +14,7 @@ namespace {
 
 using Words = std::pair<std::string, std::string>;   // knob, page
 struct Seen { std::set<Words> pages; std::set<Words> called; };
-std::map<std::string, Seen> seen;   // by the setting and the knob
+std::map<std::string, Seen> seen;
 int taught = 0;
 
 std::string pageName(const Rig& r, const ViewRow& row, int face) {
@@ -40,7 +38,7 @@ std::string pageName(const Rig& r, const ViewRow& row, int face) {
 std::string label(const Rig& r, int i) { app::Cell c[8]; r.ui->cells(c); return c[i].label.c_str(); }
 std::string caps(std::string s) { for (char& c : s) c = (char)toupper(c); return s; }
 
-// `held`: the knob key is down, so MIX has everything's knobs and a page the ones behind it
+// `held`: the knob key is down
 template <class Fn>
 void page(const std::string& setting, Fn&& prepare, const ViewRow& row, int face, bool held) {
     Rig r;
@@ -49,7 +47,7 @@ void page(const std::string& setting, Fn&& prepare, const ViewRow& row, int face
     r.sv.now += 2000;
     if (held) r.ui->keyDown(Key::Spare);
     for (int i = 0; i < 8; ++i) {
-        if (held && r.ui->mode() == Mode::Mixer && !r.ui->mixPages().beside()) { r.ui->turn(i, 1); r.ui->turn(i, -1); }   // (a gold knob comes with its turn)
+        if (held && r.ui->mode() == Mode::Mixer && !r.ui->mixPages().beside()) { r.ui->turn(i, 1); r.ui->turn(i, -1); }   // a gold knob comes with its turn
         const std::string lane = " " + std::to_string(r.ui->sel() + 1);
         std::string name = caps(label(r, i));
         if (name.size() > lane.size() && !name.compare(name.size() - lane.size(), lane.size(), lane)) name.resize(name.size() - lane.size());
@@ -81,13 +79,12 @@ void places(const std::string& setting, Fn&& prepare) {
 }  // namespace
 
 int main() {
-    // each engine on lane 1
     for (int e = 0; e < engines::count(); ++e) {
         const core::UnitId id = engines::at(e)->id;
         places(engines::at(e)->name, [&](Rig& r) { makeSound(r.pj->sounds[0], id, engines::paramsOf); });
     }
     places("SAMPLER", [](Rig& r) { makeNewProject(*r.pj); r.ui->layerDown(7); r.ui->layerUp(7); });
-    // each effect of a lane's, three at a time
+    // three at a time
     for (int e = 0; e < fx::lane::count(); e += 3)
         places("EFFECTS " + std::to_string(e), [&](Rig& r) { for (int i = 0; i < 3 && e + i < fx::lane::count(); ++i) r.holds(0, i, fx::lane::at(e + i)->id); });
     for (int w = 1; w <= worlds::places(); ++w)
@@ -105,7 +102,7 @@ int main() {
             for (const Words& p : s.pages) has += " \"" + p.first + "\" at \"" + p.second + "\"";
             ok(false, what + " is called \"" + w.first + "\" at \"" + w.second + "\"; the pages have it" + has);
         }
-    {   // a line of MIDI.TXT nobody's knob wrote is a row too: it has words, and reads nothing past a table's end (the sanitizers look)
+    {   // a line of MIDI.TXT nobody's knob wrote: nothing is read past a table's end (the sanitizers look)
         Rig r;
         for (const char kind : {'V', 'E', 'L', 'W', 'N'})
             for (int unit = 0; unit < 64; ++unit) for (const int at : {0, 9, 10, 255}) for (int index = 0; index < 256; index += 5)

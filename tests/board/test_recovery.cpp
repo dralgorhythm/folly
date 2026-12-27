@@ -1,4 +1,5 @@
-// board/Recovery.h: freeing a bus from a chip that was abandoned at any clock of a transfer, and when the audio transfer is restarted.
+// board/Recovery.h frees a bus from a chip abandoned at any clock of a transfer, and restarts a dead audio transfer. codec/Settle.h times the
+// codec.
 #include <cstdio>
 
 #include "board/Recovery.h"
@@ -7,10 +8,9 @@
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
 
-// A two-wire bus with one chip on it, modelled at its edges: it acts on SCL falling (what it drives next), SCL rising (what it samples) and
-// START/STOP. Open drain: a line is low if anyone pulls it.
+// One chip on a two-wire bus. Open drain: a line is low if anyone pulls it.
 struct Bus {
-    bool mScl = true, mSda = true;    // the master's side: true = released
+    bool mScl = true, mSda = true;    // true = released
     bool sclShort = false, sdaShort = false;
     bool drives = false;              // the chip pulls SDA low
     enum { Idle, Receive, Send } state = Idle;
@@ -69,7 +69,7 @@ static void everyAbandonedTransfer() {
                     Pins p{b};
                     CHECK(board::freeBus(p));
                     CHECK(b.scl() && b.sdaLine() && !b.drives);
-                    CHECK(b.state == Bus::Idle && b.stops >= 1);   // the chip knows the transfer is over
+                    CHECK(b.state == Bus::Idle && b.stops >= 1);
                     if (b.clocks > most) most = b.clocks;
                     ++cases;
                 }
@@ -80,19 +80,19 @@ static void everyAbandonedTransfer() {
 
 static void whatCannotBeFreed() {
     { Bus b; b.sclShort = true; Pins p{b}; CHECK(!board::freeBus(p)); CHECK(b.mScl && b.mSda); }
-    { Bus b; b.sdaShort = true; Pins p{b}; CHECK(!board::freeBus(p)); CHECK(b.mScl && b.mSda); }   // both lines let go again
-    { Bus b; Pins p{b}; CHECK(board::freeBus(p)); }                                              // an idle bus stays idle
+    { Bus b; b.sdaShort = true; Pins p{b}; CHECK(!board::freeBus(p)); CHECK(b.mScl && b.mSda); }
+    { Bus b; Pins p{b}; CHECK(board::freeBus(p)); }
 }
 
 static void audioWatch() {
     using W = board::AudioWatch;
-    {   // healthy, from a late first look, through a 600 ms card read: never
+    {   // healthy, through a 600 ms card read
         W w;
         uint32_t blocks = 5000, n = 0;
         for (uint32_t ms = 4000; ms < 60000; ms += ms == 20000 ? 600 : 5) { blocks += 7; n += w.restartDue(ms, blocks, 0, true); }
         CHECK(n == 0);
     }
-    {   // the input side stopped: no more blocks. Restarted after kDeadMs; if that does not help, every kRetryMs
+    {   // the input side stopped: restarted after kDeadMs, then every kRetryMs
         W w;
         uint32_t first = 0, n = 0;
         for (uint32_t ms = 1000; ms < 2000; ++ms)
@@ -100,17 +100,17 @@ static void audioWatch() {
         CHECK(first == 1000 + W::kDeadMs);
         CHECK(n == 10);
     }
-    {   // audio that never started (the codec did not answer at power-on)
+    {   // the codec did not answer at power-on
         W w;
         CHECK(w.restartDue(3000, 0, 0, false));
     }
-    {   // the output side stopped: blocks go on, nothing is heard. At once
+    {   // the output side stopped: blocks go on, nothing is heard
         W w;
         CHECK(!w.restartDue(1000, 1, 0, true));
         CHECK(w.restartDue(1001, 2, 0, false));
         CHECK(!w.restartDue(1002, 3, 0, true));
     }
-    {   // one slip: one restart, and quiet after it
+    {
         W w;
         uint32_t n = 0;
         for (uint32_t ms = 1000; ms < 9000; ++ms) n += w.restartDue(ms, ms, ms >= 2000 ? 1 : 0, true);
@@ -123,7 +123,7 @@ static void audioWatch() {
         CHECK(n >= 8 && n <= 16);
         std::printf("watch: %u restarts in ten minutes of steady slips\n", n);
     }
-    {   // ... and don't slow the answer to a dead transfer; the clocks may wrap
+    {   // the clocks may wrap
         W w;
         uint32_t ms = 0xFFFFFF00u;
         CHECK(!w.restartDue(ms, 1, 0, true));
@@ -133,13 +133,13 @@ static void audioWatch() {
     }
 }
 
-// The codec's waits (codec/Settle.h), looked at every millisecond from a clock about to wrap
+// The clock is about to wrap.
 static void codecSettles() {
     using codec::Due;
     using codec::Settle;
     Settle s;
     uint32_t ms = 0xFFFFFFF0u;
-    const auto next = [&](Due want) {   // how long until something is due; it must be `want`
+    const auto next = [&](Due want) {   // ms until something is due
         for (uint32_t t = 0; t < 5000; ++t, ++ms)
             if (const Due d = s.due(ms); d != Due::Nothing) { CHECK(d == want); return t; }
         return 5000u;
@@ -147,11 +147,11 @@ static void codecSettles() {
     CHECK(next(Due::Nothing) == 5000);
     s.poweredOn(ms);
     CHECK(next(Due::Outputs) == Settle::kVagMs);
-    CHECK(next(Due::Nothing) == 5000);   // once
+    CHECK(next(Due::Nothing) == 5000);
     s.stillMuted(ms);
     CHECK(next(Due::Outputs) == Settle::kRetryMs);
 
-    // left before it settled: nothing opens, and the next time is still the long first one
+    // Left before it settled: the next time is still the long first one.
     s.lineInOn(ms);
     ms += Settle::kLineFirstMs / 2;
     CHECK(s.due(ms) == Due::Nothing && s.lineInSettles());
@@ -166,7 +166,6 @@ static void codecSettles() {
     s.lineInOff();   // between its two steps
     CHECK(next(Due::Nothing) == 5000);
 
-    // both at once: neither holds the other up
     s.poweredOn(ms);
     s.lineInOn(ms);
     CHECK(next(Due::LineInDigital) == Settle::kLineMs);

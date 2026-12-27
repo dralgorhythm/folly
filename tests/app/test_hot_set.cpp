@@ -1,7 +1,5 @@
-// Role scroll's sounds held ready (app/HotSet.h, design 16.5): the card's ALTS.TXT read into the alternates table (bad lines skipped and
-// counted), and the hot set built from the factory engine presets (content/engines) for a factory kit: each role its lanes play gets that
-// kit's alternates as whole sounds, each its preset's engine, values and role; it goes stale when the kit or a lane's role changes.
-//   ctest --test-dir tests/build -R hot_set
+// Sounds held ready for role scroll (app/HotSet.h): each role gets its kit's alternates (the card's ALTS.TXT) as whole sounds, stale when
+// the kit or a role changes.
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
