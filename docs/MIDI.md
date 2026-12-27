@@ -48,7 +48,7 @@ a clock all the time; a START that comes in then is told on screen (`START IGNOR
 - The other machine's START leads Folly.
 - PLAY joins a MIDI clock that is running already. With none there, Folly plays by itself and leads.
 - Pulses have no START. With PULSES IN on `FOLLOW` and no MIDI clock, PLAY waits for the first one.
-- While Folly leads, another machine's START, STOP and clock do nothing. After STOP it is open again.
+- While Folly leads, another machine's START, STOP and clock do nothing, and the START is told (`FOLLY LEADS: STOP FIRST`). After STOP it is open again.
 
 Following, the steps, the delay and the tempo on screen follow what comes in. The song keeps its own tempo: TEMPO still turns that one.
 
@@ -84,9 +84,9 @@ same channels.
 
 **THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows).
 
-**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight in a row
-have come back in the order they went, notes and clock together, the screen says `OUT GOES INTO IN` and from then on each is dropped as it returns, so no lane plays twice
-(`midi/Echo.h`). A key you strike yourself is always heard.
+**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight notes or controls
+in a row have come back in the order they went, and no clock tick between them is missing, the screen says `OUT GOES INTO IN` and from then on each is dropped as it returns, so no lane plays twice
+(`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same. A key you strike yourself is always heard.
 
 ## A keyboard that sets the chord
 

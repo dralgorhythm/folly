@@ -966,16 +966,17 @@ static void loopback() {
         r.lead(120); r.blocks(20); r.key(Key::Play); r.seconds(4);
         ok(!r.tp->midiLoops && r.tp->clockExt == 1 && off(r.f, 0, 0) == 0, "a leader's clock is not Folly's own");
     }
-    for (const int follow : {0, 1}) {   // nor one that sends its clock whatever Folly does
-        gLeader = follow;
-        makeSong(*a, "A SONG", 1, 120, follow);
+    for (const int follow : {0, 1}) for (const int bpm : {90, 120, 126}) for (const int what : {0, 1, 2}) {   // nor one that sends its clock whatever Folly does
+        makeSong(*a, "A SONG", what ? 1 : 0, 120, follow);   // (no note goes out; a kick on the beats; steps, and SENDS lets none out)
+        if (what == 1) for (int g = 0; g < 4; ++g) { int k = 0; for (auto s : laneEd(*a, g, 0).st) s.ov = k++ % 4 == 0; }
         Rig r(*a);
+        if (what == 2) r.tp->wires.set(Wire::Sends, 1);   // count-ok: CLOCK+START
         r.key(Key::Play); r.seconds(1);
         const int was = r.tp->startsIgnored;
-        r.lead(follow ? 140 : 97); r.send(midi::Type::Start);
+        r.lead(bpm); r.send(midi::Type::Start);
         bool said = false;
-        for (int i = 0; i < 6; ++i) { r.seconds(1); said |= r.tp->midiLoops != 0; }
-        ok(!said && r.f.starts == 1 && !r.tp->clockExt && off(r.f, 0, 0) == 0, std::string("a stray clock under Folly's own run is no loop") + (follow ? " (FOLLOW)" : " (IGNORE)"));
+        for (int i = 0; i < 40; ++i) { r.seconds(0.1); said |= r.tp->midiLoops != 0; }
+        ok(!said && r.f.starts == 1 && !r.tp->clockExt && abs(r.f.ticks - 240) <= 2, std::string("a stray clock under Folly's own run is no loop") + (follow ? " (FOLLOW, " : " (IGNORE, ") + std::to_string(bpm) + ", " + std::to_string(what) + "): " + std::to_string(r.f.ticks) + " ticks");
         ok(r.tp->startsIgnored == was + follow, "on FOLLOW a START that came second is told");
     }
     gLeader = 0;

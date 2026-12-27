@@ -839,7 +839,7 @@ Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK
 
 A pocket machine sends only pulses. Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first, then start the other machine: the screen says `WAITS ON SYNC` until one is heard. When it stops and starts again, Folly begins again at step 1. {{knob:INFO/RATE IN}} is how many pulses it sends to a beat. Two suits most small machines. If Folly runs at half or double speed, that is the knob.
 
-If the cable is gone, press {{key:STOP}} and {{key:PLAY}} and Folly plays on alone. Pulses it waits for: turn {{knob:INFO/PULSES IN}} back to `IGNORE` first.
+If the cable is gone, turn {{knob:INFO/CLOCK IN}} or {{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone.
 
 ### What goes out
 MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:INFO/SENDS}} to `CLOCK+START`. {{knob:INFO/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain.

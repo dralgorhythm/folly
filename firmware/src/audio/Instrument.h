@@ -56,7 +56,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // MIDI DIN control (#400): the messages midi::ControlMap names (PC, CC69 and the effects' CCs) go on to this queue for the main loop
     // (Ui::midiControl) instead of the lanes. None set: they are dropped.
     void setControlOut(midi::SpscQueue<64>* q) { ctlOut_ = q; }
-    // A keyboard that sets the chord (design 14.6, app/ChordKeys.h): notes on ControlMap::kChordChannel, or with `all` (HARMONY held) on every
+    // A keyboard that sets the chord (design 14.6, app/ChordKeys.h): notes on the channel CHORDS ON names, or with `all` (HARMONY held) on every
     // channel, go to the control queue and play no lane. chordKeys: a bit per MIDI note held so now.
     void setChordKeys(bool all) { chordAll_ = all; }
     void chordKeys(uint32_t down[4]) const { for (int i = 0; i < 4; ++i) down[i] = chordDown_[i]; }   // count-ok: 128 notes in words
