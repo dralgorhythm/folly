@@ -34,7 +34,7 @@ int snprintf(char* to, size_t cap, const char* f, ...) {
 
 void qsort(void* base, size_t count, size_t size, int (*cmp)(const void*, const void*)) { board::small::sort(base, count, size, cmp); }
 
-float fmodf(float x, float y) { return (float)board::small::mod(x, y); }   // (exact: the rest of two floats is a float)
+float fmodf(float x, float y) { return (float)board::small::mod(x, y); }   // exact: the rest of two floats is a float
 float asinf(float x) { return board::small::arcsine(x); }
 float acosf(float x) { return board::small::arccosine(x); }
 float tanf(float x) { return board::small::tangent(x); }
