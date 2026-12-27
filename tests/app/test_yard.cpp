@@ -92,7 +92,7 @@ void stopped() {   // everyone home, whatever STOP left; TURNED and HOME are see
     uint8_t* knobs = r->pj->grounds[0].worlds[0].knobs;
     for (const int knob : {(int)yard::kTurned, (int)yard::kHome}) {
         std::vector<Shot> seen;
-        for (int v = 0, stop = -1; v < 128; ++v) {   // count-ok: a knob's travel
+        for (int v = 0, stop = -1; v < 128; ++v) {
             if (yard::stopAt(knob, (uint8_t)v) == stop) continue;
             stop = yard::stopAt(knob, (uint8_t)v);
             knobs[knob] = (uint8_t)v;
@@ -112,7 +112,7 @@ void playing() {   // two rounds of the busiest preset, a frame every 33 ms: how
     Shot was = shot(*r);
     int most = 0, sum = 0, n = 0, still = 0;
     size_t used = 0;
-    for (int f = 0; f < 200; ++f) {   // count-ok: frames
+    for (int f = 0; f < 200; ++f) {
         r->play(12);   // 32 ms
         size_t u = 0;
         const Shot now = shot(*r, &u);
@@ -149,7 +149,7 @@ std::unique_ptr<Rig> chosen() {   // a Ground with drums, a bass and a drum lane
     for (int li = 0; li < kLanes; ++li) {
         setSource(g.lanes[li], SRC_STEPS);
         g.lanes[li].len = 32;
-        r->pj->sounds[li].role = (uint8_t)(li < 6 ? role[li] : Role::Pad);   // count-ok: the lanes above
+        r->pj->sounds[li].role = (uint8_t)(li < 6 ? role[li] : Role::Pad);
     }
     setStepRate(g.lanes[5], PR_HALF);
     g.worlds[0].type = core::kNoUnit;
@@ -258,7 +258,7 @@ void shownIsHeard() {
     for (const int len : {32, 16, 12}) {
         const auto r = riding(len);
         int seen = 0, moved = 0;
-        for (int b = 0; b < 6000; ++b) {   // count-ok: blocks, eight bars
+        for (int b = 0; b < 6000; ++b) {
             r->play(1);
             UiFrameState f;
             r->ui->frame(f);
@@ -284,7 +284,7 @@ void fillRolls() {
     r->ui->keyDown(Key::Fill);
     int rolls[2] = {}, others = 0;
     int32_t last = -1;
-    for (int b = 0; b < 3000; ++b) {   // count-ok: blocks, four bars
+    for (int b = 0; b < 3000; ++b) {
         r->play(1);
         if (r->tp.gstep == last) continue;
         const int32_t line = last;   // the one that is over
@@ -336,7 +336,7 @@ void doorsHeld() {
     r->ui->layerDown(6);
     ok(r->ui->sel() == 4, "a door held is no lane picked");
     ok(std::string(cellOf(*r, kInKnob).label.c_str()) == GLYPH_SHIFT " LANE 5 IN", "and the knob says what picks one");
-    for (int i = 0; i < 40; ++i) {   // count-ok: looks, 3 blocks apart
+    for (int i = 0; i < 40; ++i) {
         r->play(3);
         ok(i < 20 || (tramHeard(*r, 0) == 6 && held(*r) == 7), "door 7 is held: tram %c is heard", 'A' + tramHeard(*r, 0));
     }
@@ -400,7 +400,7 @@ void heldOnShow() {   // the page while doors are held: never still, and within 
         r->ui->layerDown(1);
         Shot was = shot(*r);
         int most = 0, sum = 0, still = 0;
-        for (int f = 0; f < 60; ++f) {   // count-ok: frames
+        for (int f = 0; f < 60; ++f) {
             r->play(12);
             const Shot now = shot(*r);
             const int t = tiles(was, now);
@@ -425,7 +425,7 @@ void loopOnItsPage() {
     memcpy(w.knobs, yard::kPreset[yard::kNightLine].knobs, sizeof w.knobs);
     LaneHead& h = r->pj->grounds[0].lanes[li];
     setSource(h, SRC_STEPS);
-    h.len = 32;   // count-ok: two bars
+    h.len = 32;
     setStepRate(h, PR_NORMAL);
     setRide(h, 1);
     int16_t* pg = r->pj->sounds[li].params + lanePageIndex(PG_SLC) * kParamsPerPage;
@@ -435,7 +435,7 @@ void loopOnItsPage() {
     int away = 0, turned = 0, off = 0;
     const uint16_t kBall = gfx::rgb565(0xf0b89c);   // kCut there (gfx/pages/Slices.cpp), as the panel has it
     constexpr int kLeft = 30, kWide = gfx::kWidth - 2 * kLeft;
-    for (int f = 0; f < 300; ++f) {   // count-ok: frames
+    for (int f = 0; f < 300; ++f) {
         r->play(12);
         r->ui->tick();   // (it says when the step on show began)
         const Shot now = shot(*r);
@@ -446,7 +446,7 @@ void loopOnItsPage() {
         const int row = gfx::page::kMainTop + 81 + 207 - 6;   // the ball's middle (gfx/pages/Slices.cpp)
         const auto lit = [&](int x) { return now[(size_t)row * gfx::kWidth + x] == kBall; };
         for (int x = 1; x < gfx::kWidth - 1; ++x) if (lit(x - 1) && lit(x) && lit(x + 1)) { lo = std::min(lo, x); hi = std::max(hi, x); }   // (a cut's line is thinner)
-        const int g = u.tp.gstep, step = (g - g % 32 + (g % 32 + (int)(a & 31)) % 32) % steps;   // count-ok: two bars of steps
+        const int g = u.tp.gstep, step = (g - g % 32 + (g % 32 + (int)(a & 31)) % 32) % steps;
         const double part = u.tp.stepPart / 256.0, in = a & worlds::kRideTwice ? fmod(part, 0.5) : part, at = (step + (a & worlds::kRideBack ? 1.0 - in : in)) / steps;
         off = std::max(off, abs((lo + hi) / 2 - (int)(kLeft + at * kWide)));
         away += (a & worlds::kRideStep) != 0;

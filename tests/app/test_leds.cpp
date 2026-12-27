@@ -201,7 +201,7 @@ static void heldKeyRules() {
     r.play(300);
     r.ui->keyDown(Key::Info);
     asks("WHICH CHORD", "INFO held");
-    const int now = r.tp.chordDegree, next = (now + 3) % 7;   // count-ok: another degree of the seven
+    const int now = r.tp.chordDegree, next = (now + 3) % 7;
     ok(lights(off) == 1u << now, "the chord the band is on: " + bin(lights(off), 10));
     tap(next);
     ok(lights(fastOn) == (1u << now | 1u << next) && lights(off) == 1u << now, "the one tapped blinks fast until its line: " + bin(lights(fastOn), 10));

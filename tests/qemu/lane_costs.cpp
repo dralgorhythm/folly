@@ -33,7 +33,7 @@ constexpr float kFast = 240.0f, kBeat = kFast * (float)kBlock / (60.0f * kRate);
 unsigned dearest() {
     uint32_t took[kRuns] = {}, sum = 0, most = 0;
     int b = 0;
-    for (float beat = kPlaceBeats - 4.0f; beat < kPlaceBeats; beat += kBeat, ++b) {   // count-ok: a bar
+    for (float beat = kPlaceBeats - 4.0f; beat < kPlaceBeats; beat += kBeat, ++b) {
         for (int i = 0; i < kBlock; ++i) { l[i] = next(); r[i] = next(); }
         pool.place = {beat, true};
         boardMark();

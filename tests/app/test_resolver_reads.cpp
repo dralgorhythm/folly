@@ -17,7 +17,7 @@ static void check(bool good, const std::string& what) {
 }
 
 static app::Project pj;
-static app::Sound trial[2];   // count-ok: Instrument's two trial places
+static app::Sound trial[2];
 static audio::Resolver res;
 static int gTo = audio::Resolver::kNoSound, gAs = 0;
 static volatile uint32_t gMoved;
@@ -26,7 +26,7 @@ int main() {
     using audio::Resolver;
     using every_instruction::atEveryInstruction;
     for (int s = 0; s < Resolver::kSounds; ++s) pj.sounds[s].trim = (uint8_t)(s + 1);
-    for (int k = 0; k < 2; ++k) { trial[k] = pj.sounds[0]; trial[k].trim = (uint8_t)(100 + k); }   // count-ok: two
+    for (int k = 0; k < 2; ++k) { trial[k] = pj.sounds[0]; trial[k].trim = (uint8_t)(100 + k); }
     res.bind(pj);
     res.recompose();
 
@@ -52,15 +52,15 @@ int main() {
             gTo = to;
             gAs = 1;
             const every_instruction::Result r = atEveryInstruction([] { gMoved = res.moved(); }, interrupt);
-            check(r.places > 100, what + ": moved() was stepped (" + std::to_string(r.places) + " instructions)");   // count-ok: ten sounds of some eighty words
+            check(r.places > 100, what + ": moved() was stepped (" + std::to_string(r.places) + " instructions)");
             check(r.broken == 0, what + ": the interrupt at any instruction of moved() leaves it whole (" + std::to_string(r.broken) + " of " + std::to_string(r.places) +
                                      " places stop it, the first after instruction " + std::to_string(r.first) + ")");
         };
-        for (const int lane : {0, 4, 9}) {   // count-ok: the first sound moved() looks at, one in the middle, the last
+        for (const int lane : {0, 4, 9}) {
             const std::string l = "lane " + std::to_string(lane + 1);
             run(lane, Resolver::kNoSound, l + "'s trial ends");
             run(Resolver::kNoSound, lane, l + " goes on trial");
-            run(lane, lane == 9 ? 2 : lane + 1, l + "'s trial moves to another lane");   // count-ok: lanes
+            run(lane, lane == 9 ? 2 : lane + 1, l + "'s trial moves to another lane");
         }
     }
     printf("resolver_reads: %d checks, %d failed\n", checks, bad);

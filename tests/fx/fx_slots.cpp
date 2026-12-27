@@ -80,8 +80,8 @@ int main() {
         s.apply(ps, 120);
         ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::CHORUS, "apply: A = DELAY, B = CHORUS");
     }
-    s.setSlot(5, S::DELAY);   // count-ok: an out-of-range slot
-    s.setSlot(0, 7);          // count-ok: an out-of-range effect
+    s.setSlot(5, S::DELAY);
+    s.setSlot(0, 7);
     ok(s.slotEffect(0) == S::DELAY && s.slotEffect(1) == S::CHORUS, "out of range: nothing moves");
     {   // THROW: part 2's send on slot A is full while held, whatever its knob; let go, back to the knob, and the echoes ring out
         static S t;
@@ -89,7 +89,7 @@ int main() {
         app::FxSettings ts;
         app::defaultFx(ts);
         for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
-        ts.send[2][0] = 30;   // count-ok: a low knob
+        ts.send[2][0] = 30;
         t.apply(ts, 120);
         t.setThrow(2, 0, true);
         ok(t.thrown(2, 0) && t.sendLevel(2, S::DELAY) == 1.0f && t.sendLevel(2, S::REVERB) == 0.0f, "a throw: the slot's send is full");
@@ -108,8 +108,8 @@ int main() {
         app::FxSettings ts;
         app::defaultFx(ts);
         for (int p = 0; p < kFeeds; ++p) for (int c = 0; c < app::kSends; ++c) ts.send[p][c] = 0;
-        ts.send[0][0] = 100;   // count-ok: part 0 into slot A
-        ts.amp[0][0] = 2;      // count-ok: part 0's amp on (CRUNCH)
+        ts.send[0][0] = 100;
+        ts.amp[0][0] = 2;
         t.apply(ts, 120);
         run(t, 0.2f, true);
         ok(t.ampRunning(0) && !t.asleep(S::DELAY), "on: the amp runs and the delay hears part 0");

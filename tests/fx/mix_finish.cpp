@@ -126,7 +126,7 @@ float after(std::initializer_list<std::pair<int, int>> knobs, Voice v) {   // dB
 }
 void testLows() {
     using namespace app;
-    constexpr int kTop = 127, kMid = 59;   // count-ok: LOW CUT at 123 Hz, MONO LOW and KEEP LOW at 89
+    constexpr int kTop = 127, kMid = 59;
     const float under = after({{kPunchLowCut, kMid}}, {40.0f, 1.0f}), over = after({{kPunchLowCut, kMid}}, {1000.0f, 1.0f});
     printf("   LOW CUT at 123 Hz: %.1f dB at 40 Hz, %.1f at 1 kHz\n", under, over);
     ok(under < -17.0f && over > -0.3f, "LOW CUT takes out what is under it, 12 dB an octave, and leaves the rest");
@@ -135,7 +135,7 @@ void testLows() {
     const float lean = after({{kPunchTilt, kTop}}, {40.0f, 1.0f}), rise = after({{kPunchTilt, kTop}}, {12000.0f, 1.0f});
     printf("   TILT at the top: %.1f dB at 40 Hz, %.1f at 12 kHz\n", lean, rise);
     ok(lean < -4.0f && rise > 4.0f, "TILT takes from the low end what it gives the high one");
-    const float shut = after({{kPunchAmount, kTop}}, {60.0f, 1.0f}), kept = after({{kPunchAmount, kTop}, {kPunchKeepLow, 90}}, {60.0f, 1.0f}), top = after({{kPunchAmount, 0}, {kPunchKeepLow, 90}}, {4000.0f, 1.0f});   // count-ok: 196 Hz
+    const float shut = after({{kPunchAmount, kTop}}, {60.0f, 1.0f}), kept = after({{kPunchAmount, kTop}, {kPunchKeepLow, 90}}, {60.0f, 1.0f}), top = after({{kPunchAmount, 0}, {kPunchKeepLow, 90}}, {4000.0f, 1.0f});
     printf("   FILTER at its top: %.1f dB at 60 Hz, with KEEP LOW at 196 Hz %.1f\n", shut, kept);
     ok(shut < -40.0f && kept > -1.5f && top < -40.0f, "KEEP LOW leads the low end round FILTER, and nothing else");
     ok(after({{kPunchKeepLow, 90}}, {60.0f, 1.0f}) == 0.0f, "and with FILTER off it is bit for bit nothing");

@@ -3094,7 +3094,7 @@ static void testLearn() {
         // a line of MIDI.TXT that no knob wrote: a sampler's value past its pages. It is nobody's, and no table is read past its end to say so
         // (a build with the address and undefined-behaviour checks is what sees the read; here, only that it stays nothing)
         bool none = true;
-        for (int i = kLanePages * kParamsPerPage; i < 256; ++i) none &= !knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Sampler}, at);   // count-ok: a byte
+        for (int i = kLanePages * kParamsPerPage; i < 256; ++i) none &= !knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Sampler}, at);
         ok(none, "a sampler's value past its pages is no knob");
     }
     {   // the file: junk is skipped, the longest list fits
@@ -3218,7 +3218,7 @@ static void testMorph() {
         uint32_t seed = 7;
         const auto dice = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 16) % (uint32_t)n); };
         int differ = 0, undone = 0;
-        for (int i = 0; i < 1200; ++i) {   // count-ok: rounds
+        for (int i = 0; i < 1200; ++i) {
             const int what = dice(8), x = dice(8), d = dice(2) ? 3 : -3, at = dice(128);
             if (dice(2)) cc(a, 89, at);
             for (Rig* r : {&a, &b}) {
@@ -8065,7 +8065,7 @@ static void testMixHold() {
     ok(has(knob(), " +1"), "the knob says one more lane turns with it: " + knob());
     r.turn(7, -4);
     ok(level(1) == -120 && level(4) == -220 && level(2) == other, "two keys held: both levels move by the same, no other");
-    for (const auto& [knob, colour] : {std::pair{2, engines::colour::LOW}, {3, engines::colour::HIGH}, {4, engines::colour::COMP}}) {   // count-ok: their places
+    for (const auto& [knob, colour] : {std::pair{2, engines::colour::LOW}, {3, engines::colour::HIGH}, {4, engines::colour::COMP}}) {
         r.sv.now += 1000;   // (a turn of its own)
         const std::vector<int16_t> was(r.pj->sounds[1].colour, r.pj->sounds[1].colour + cap::kColourParams);
         r.turn(knob, 3);
@@ -8240,7 +8240,7 @@ static void testSoundLandsInItsRegister() {
         r.key(Key::Ok);
     };
     const auto heard = [&](int lane, int ground) { return r.pj->grounds[ground].lanes[lane].root + tunedBy(r.pj->sounds[lane].engine, r.pj->sounds[lane].params, engines::paramsOf); };
-    constexpr int kLane = 5, kFmBass = 10, kFmPluck = 11, kStringBass = 19, kStringPluck = 18;   // count-ok: rows of the engines' own presets, named by the checks below
+    constexpr int kLane = 5, kFmBass = 10, kFmPluck = 11, kStringBass = 19, kStringPluck = 18;
     r.tap(kLane);
     LaneHead& h = r.pj->grounds[0].lanes[kLane];
     const int root = h.root, gate = h.gate;
@@ -8252,7 +8252,7 @@ static void testSoundLandsInItsRegister() {
     r.key(Key::SongK);
     ok(h.root == root && h.gate == gate && r.pj->grounds[9].lanes[kLane].root != 0, "one undo: ROOT as it was");
     load(kFmBass);
-    h.root = (uint8_t)(h.root + 5);   // count-ok: a hand moves it
+    h.root = (uint8_t)(h.root + 5);
     const int mine = heard(kLane, 0);
     load(kStringBass);
     const Sound& so = r.pj->sounds[kLane];
@@ -8846,7 +8846,7 @@ static void testKitGroups() {
     };
     card("A CLUB", 1);
     card("FROM BEFORE", 0);
-    card("FROM LATER", 200);   // count-ok: a group this build does not know
+    card("FROM LATER", 200);
     r.home();
     r.key(Key::PartK);
     for (int i = 0; i < 30; ++i) r.ui->turn(0, -1);

@@ -184,7 +184,7 @@ struct Spec {
             const auto f = tabs();
             ok = s && setSampler(*s, f[0], f[1], f[2]);
         } else if (op == "m") {   // the sound's, or before any sound the mix's
-            int v[9];   // count-ok: a mover's fields
+            int v[9];
             for (int& x : v) ok = ok && (in >> x);
             Mover* const four = s ? s->movers : kit.mixMovers;
             Mover* const to = std::find_if(four, four + cap::kMovers, [](const Mover& m) { return m.source == MSRC_OFF; });

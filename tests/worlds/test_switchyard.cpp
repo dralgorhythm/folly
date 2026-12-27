@@ -349,7 +349,7 @@ constexpr int kPieceSteps[] = {4, 2, 1, 1};
 void testHeld() {   // a held door keeps its tram coming in pieces of CUT, two take turns, the newest first; let go, the piece ends and the clock's door is where it would be
     for (int cut = 0; cut < 4; ++cut)
         for (int at = kRideSteps; at < 2 * kRideSteps; ++at)
-            for (int tails : {0, 3}) {   // count-ok: TURNED's ends
+            for (int tails : {0, 3}) {
                 const uint8_t k[kKnobs] = {kOff, cutAt(tails), cutAt(cut), kNever};
                 Hands y(k);
                 while (y.step() < at) y.line();
@@ -467,7 +467,7 @@ void testSwapKey() {
 
 void testHomeKey() {   // whatever beat it is pressed on, the rest of the round is as written once the beats that were out are over, and the next one whole; then the yard goes on
     for (int at = 2 * kRideSteps; at < 3 * kRideSteps; ++at)
-        for (int every : {2, 4}) {   // count-ok: HOME's stops
+        for (int every : {2, 4}) {
             const uint8_t k[kKnobs] = {kAll, kOff, 48, kHomeAt[every]};
             Hands y(k, (uint32_t)at);
             while (y.step() < at) y.line();
@@ -546,7 +546,7 @@ void testFace(const std::string& art) {
         y.line();
         frame(stateOf(y.slot), knobs, true);
     }
-    for (int fill = 0; fill <= UINT8_MAX; fill += 15) {   // count-ok: garbled copies
+    for (int fill = 0; fill <= UINT8_MAX; fill += 15) {
         State s;
         memset(&s, fill, sizeof s);
         const uint8_t far[kKnobs] = {(uint8_t)fill, (uint8_t)fill, (uint8_t)fill, (uint8_t)fill};

@@ -6,7 +6,7 @@
 //      ● pressed between a step's line and the next step's early start (#456): the printed next step still sounds early, in audio too.
 //   3. One undo puts the Ground back byte for byte; nothing played prints nothing and leaves the undo alone; a Ground longer than a lane prints its
 //      first pass and says so; locks that no longer fit are counted.
-// Prints "feel 5 pass|fail" for the slice report's demo score (tools/slice_report.py).
+// Prints "feel 5 pass|fail".
 #include <algorithm>
 #include <map>
 #include <set>

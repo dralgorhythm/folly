@@ -54,7 +54,7 @@ static double places(float got, double want) {
 
 static void curves() {
     double arc = 0, cosArc = 0, tan = 0, log = 0;
-    for (uint32_t bits = 0; bits <= 0x3F800000u; bits += 251)   // count-ok: 0 to 1, one float in 251
+    for (uint32_t bits = 0; bits <= 0x3F800000u; bits += 251)
         for (uint32_t sign : {0u, 0x80000000u}) {
             float x;
             const uint32_t all = bits | sign;
@@ -82,14 +82,14 @@ static void texts() {
         }
         for (const char* b : all) {
             check(sign(board::small::compareAnyCase(a, b)) == sign(strcasecmp(a, b)), std::string("any case: ") + a + " and " + b);
-            for (size_t n : {size_t{0}, size_t{1}, size_t{4}, size_t{20}}) {   // count-ok: nothing, a letter, cut short, all of it
+            for (size_t n : {size_t{0}, size_t{1}, size_t{4}, size_t{20}}) {
                 check(sign(board::small::compare(a, b, n)) == sign(strncmp(a, b, n)), std::string("compare: ") + a + " and " + b);
-                char got[64], want[64];   // count-ok: room for two of the texts
+                char got[64], want[64];
                 memset(got, '#', sizeof got);
                 memset(want, '#', sizeof want);
                 board::small::copy(got, a); strcpy(want, a);
                 board::small::append(got, b, n); strncat(want, b, n);
-                board::small::copy(got + 40, b, n);   // count-ok: beyond both texts
+                board::small::copy(got + 40, b, n);
                 memset(want + 40, 0, n);
                 memcpy(want + 40, b, std::min(n, strlen(b)));
                 check(memcmp(got, want, sizeof got) == 0, std::string("copy ") + a + ", append " + b);
@@ -131,8 +131,8 @@ static void mods() {
 }
 
 __attribute__((format(printf, 1, 2))) static void prints(const char* f, ...) {
-    for (size_t cap : {size_t{0}, size_t{1}, size_t{7}, size_t{200}}) {   // count-ok: no room, a terminator, cut short, all of it
-        std::string got(200, '#'), want(200, '#');   // count-ok: the longest cap
+    for (size_t cap : {size_t{0}, size_t{1}, size_t{7}, size_t{200}}) {
+        std::string got(200, '#'), want(200, '#');
         va_list a, b;
         va_start(a, f);
         va_copy(b, a);
@@ -155,7 +155,7 @@ static void formats() {
 static void widens() {
     uint64_t v = 0x9E3779B97F4A7C15u;
     bool same = true;
-    for (int shift = 0; shift < 64; ++shift)   // count-ok: the bits of the integer
+    for (int shift = 0; shift < 64; ++shift)
         for (int i = 0; i < 1000; ++i) {
             v = v * 6364136223846793005u + 1442695040888963407u;
             const uint64_t u = v >> shift;

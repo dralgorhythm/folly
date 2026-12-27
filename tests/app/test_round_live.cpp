@@ -133,7 +133,7 @@ void takerig::testRoundLive() {
     {   // over a Ground that loops, a Round that opens on another one: undone, the Ground that looped is back, not the Round's
         Rig r;
         fresh(r, 1, false);
-        for (int g = 1; g < 3; ++g) dealStarter(*r.pj, kStarters[g].card, g, false);   // count-ok: two more Grounds for the Round
+        for (int g = 1; g < 3; ++g) dealStarter(*r.pj, kStarters[g].card, g, false);
         int number = kRoundNumber.lo;
         for (const std::unique_ptr<Project> w(new Project); number < kRoundNumber.hi; ++number) {
             *w = *r.pj;
