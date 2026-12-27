@@ -1,8 +1,7 @@
-// MIDI OUT cabled into MIDI IN, straight or through a box that passes on what it hears: what Folly sends comes back. This knows its own messages again, by
-// their order: on a cable they come back as they went, one after another. A keyboard or a sequencer doesn't do that, so it is only believed (looped) after
-// kSure in a row, and from then on each message sent takes away one that comes in, never more: a key struck on the same note at the same moment is still
-// heard. One clock tick is like any other machine's, so one that is back proves nothing, only one that isn't. What THRU or a lane on OUT ONLY passed on is, until it is sure,
-// only taken for back within kNear: the same key again at a sixty-fourth's distance is a new one. The audio interrupt's alone. ctest midi_gear.
+// Knows Folly's own messages when MIDI OUT is cabled back into MIDI IN, by their order: on a cable they return as they went. The audio interrupt's.
+// A loop is believed after kSure in a row. Then each message sent takes away one that comes in, never more, so a key struck on the same note at the
+// same moment is still heard. Clock ticks prove nothing. Until a loop is sure, what THRU or an OUT ONLY lane passed on counts as back only within
+// kNear: later, the same key is a new one.
 #pragma once
 #include <stdint.h>
 
@@ -12,10 +11,10 @@ namespace midi {
 
 class Echo {
    public:
-    static constexpr int kSure = 8, kGone = 8;   // so many in a row are a loop; so many that never came are none any more
-    static constexpr uint32_t kTick = 256;      // samples: an age counts these
-    static constexpr int kNear = 4;              // ... THRU's comes back within this (23 to 29 ms), or it is another
-    static constexpr int kWait = 64;             // ... and after so many (0.37 s: a full out ring) it will not come back
+    static constexpr int kSure = 8, kGone = 8;   // in a row: a loop is sure / no longer one, as this many never came back
+    static constexpr uint32_t kTick = 256;      // samples in one unit of age
+    static constexpr int kNear = 4;              // THRU's come back within this (23 to 29 ms)
+    static constexpr int kWait = 64;             // after this (0.37 s: a full out ring) it won't come back
 
     void sent(uint8_t status, uint8_t d1, uint8_t d2, uint32_t now, bool passed = false) {
         const uint8_t t = (uint8_t)(now / kTick);
@@ -23,12 +22,11 @@ class Echo {
         if (n_ == kRoom) drop();
         e_[(from_ + n_++) & (kRoom - 1)] = {status, (uint8_t)(d1 | (passed ? kPassed : 0)), d2, t};
     }
-    // Bytes as they went to the socket: whole messages, all of three bytes or one alone. `passed`: it came in, and THRU or a key's lane sends it on
+    // Whole messages, all of three bytes or one alone. `passed`: it came in, and THRU or a key's lane sends it on.
     void sent(const uint8_t* b, int n, uint32_t now, bool passed = false) {
         if (n < 3) { sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now, passed); return; }
         for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // count-ok: a MIDI message
     }
-    // Something came in: is it one of those?
     bool came(const Event& e, uint32_t now) {
         const uint8_t t = (uint8_t)(now / kTick), s = statusOf(e);
         old(t);
@@ -52,8 +50,8 @@ class Echo {
         return false;
     }
     bool looped() const { return looped_; }
-    bool own() const { return own_; }   // the last that came back was a lane's: until a loop is sure, a player can have struck the same
-    void quiet(uint32_t now) { old((uint8_t)(now / kTick)); }   // time goes on with nothing sent or heard
+    bool own() const { return own_; }   // until a loop is sure, a player may have struck the same
+    void quiet(uint32_t now) { old((uint8_t)(now / kTick)); }   // call when nothing is sent or heard, so entries age
 
     static uint8_t statusOf(const Event& e) {
         switch (e.type) {
@@ -68,14 +66,14 @@ class Echo {
     }
 
    private:
-    struct Sent { uint8_t status, d1, d2, at; };   // status: 0, it is back
+    struct Sent { uint8_t status, d1, d2, at; };   // status 0: it is back
     static constexpr int kRoom = 128;   // count-ok: what a full out ring holds
-    static constexpr uint8_t kPassed = 0x80;   // on a message's second byte, that has seven bits: THRU's
+    static constexpr uint8_t kPassed = 0x80;   // marks THRU's, on the second byte's unused top bit
     void drop() {
         const Sent m = e_[from_];
         from_ = (from_ + 1) & (kRoom - 1);
         --n_;
-        if (!m.status || (m.d1 & kPassed)) return;   // (back, or THRU's: nothing was lost)
+        if (!m.status || (m.d1 & kPassed)) return;   // back, or THRU's: nothing was lost
         run_ = 0;
         if (looped_ && ++lost_ >= kGone) looped_ = false;
     }

@@ -5,20 +5,19 @@
 
 namespace midi {
 
-// Byte-at-a-time MIDI 1.0 channel-message parser.
-//   * running status (a data byte with no new status repeats the last channel status)
-//   * real-time bytes (0xF8..0xFF) are legal anywhere, even inside a message, and are ignored without disturbing it
-//   * system exclusive (0xF0 .. 0xF7) is skipped whole; system common bytes cancel running status, and of them only the song position (0xF2) is read
-//   * stray data bytes with no status are ignored
+// Byte-at-a-time MIDI 1.0 parser: channel messages, clock, start, continue, stop and song position.
+//   * running status: a data byte with no new status repeats the last channel status
+//   * real-time bytes (0xF8..0xFF) are legal anywhere, even inside a message, and don't disturb it
+//   * system exclusive is skipped whole; system common bytes cancel running status, and only song position (0xF2) is read
 //   * note-on with velocity 0 becomes a note-off (velocity 64), as the specification says
 //   * channel filter: 0 = omni, 1..16 = that channel only
 class Parser {
    public:
     void setChannel(uint8_t ch1to16OrOmni) { filter_ = ch1to16OrOmni > 16 ? 0 : ch1to16OrOmni; }
 
-    // Returns true when `b` completed a message that passes the channel filter; the message is in `out`.
+    // True when `b` completed a message that passes the filter; it is in `out`.
     bool feed(uint8_t b, Event& out) {
-        if (b >= 0xF8) {                                // real time: comes between anything, and leaves the state untouched
+        if (b >= 0xF8) {                                // real time: leaves the state untouched
             const Type t = b == 0xF8 ? Type::Clock : b == 0xFA ? Type::Start : b == 0xFB ? Type::Continue : b == 0xFC ? Type::Stop : Type::None;
             if (t == Type::None) return false;
             Event e;
@@ -27,21 +26,21 @@ class Parser {
             return true;
         }
         if (b >= 0x80) {
-            if (b == 0xF0) {                            // sysex start: skip until 0xF7, cancel running status
+            if (b == 0xF0) {                            // sysex: skip until 0xF7
                 sysex_ = true;
                 status_ = 0;
-            } else if (b == 0xF7) {                     // sysex end (or stray)
+            } else if (b == 0xF7) {
                 sysex_ = false;
                 status_ = 0;
-            } else if (b == 0xF2) {                     // song position: two data bytes, once
+            } else if (b == 0xF2) {
                 sysex_ = false;
                 status_ = b;
                 need_ = 2;
                 count_ = 0;
-            } else if (b >= 0xF1) {                     // system common: cancel running status, its data bytes are skipped
+            } else if (b >= 0xF1) {                     // other system common: its data bytes are skipped
                 sysex_ = false;
                 status_ = 0;
-            } else {                                    // channel status
+            } else {
                 sysex_ = false;
                 status_ = b;
                 need_ = needFor(b);
@@ -49,7 +48,7 @@ class Parser {
             }
             return false;
         }
-        if (sysex_ || status_ == 0) return false;       // data byte with nowhere to go
+        if (sysex_ || status_ == 0) return false;
         data_[count_++] = b;
         if (count_ < need_) return false;
         if (status_ == 0xF2) {
@@ -57,7 +56,7 @@ class Parser {
             out = Event{Type::SongPosition, 0, data_[0], data_[1]};
             return true;
         }
-        count_ = 0;                                     // running status: the next data byte starts a fresh message
+        count_ = 0;                                     // running status
 
         const uint8_t ch = status_ & 0x0F;
         if (filter_ != 0 && ch != filter_ - 1) return false;

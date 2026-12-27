@@ -10,7 +10,7 @@ fast code in the `embedded-perf` skill.
   now borrow from the next, so the average limits what fits, and the load control thins the sound by the average too.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** nearly all of what lies over its floor is given out, so whatever adds code brings its own room. What is free today, and for whom: the issue labelled `queue`.
-- **Fast memory:** little in DTCM and ITCM, and about 4 KB over its floor in RAM_D1: the pages' notes left it for SDRAM, and 23 KB more of the sound's code came (#1176). The stack has about 1 KB more than the margin it must keep.
+- **Fast memory:** little in DTCM and ITCM, and about 7 KB over its floor in RAM_D1: the pages' notes left it for SDRAM, and 38 KB more of the sound's code came (#1176). The stack has about 1 KB more than the margin it must keep.
 - **Screen:** on card K12 none of 74 pages took more than 33 ms for a picture. One picture did while presets were scrolled (106 ms).
 
 ## How sure a number is

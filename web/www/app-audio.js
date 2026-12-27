@@ -4,7 +4,6 @@
 // onFail(e): it could not start; the next press tries again.
 export function createAudio({ engine, onStart, onUnderruns, onFail }) {
   let started = false, startP = null, ctx = null, node = null;
-  engine.onPort((port) => { if (node) node.port.postMessage(port, [port]); });   // (the bench swaps engines while the sound runs)
 
   async function startNow() {
     if (!engine.worker) { startP = null; return; }   // no engine (see engine.start): nothing to start, and nothing to say it started

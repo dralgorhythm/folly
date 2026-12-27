@@ -3,5 +3,3 @@
     */src/engines/String.cpp.*(.text .text.*)
     */src/engines/Metal.cpp.*(.text .text.*)
     */src/engines/Grain.cpp.*(.text .text.*)
-    /* Both: a knob's turn, and what the sequencer plays a take's turns back with (SongKnobs, 2.3 KB) */
-    */src/app/KnobHand.cpp.*(.text .text.*)

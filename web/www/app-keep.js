@@ -1,5 +1,5 @@
 // What the page says and does about the songs kept in this browser (keep.js keeps them, in the engine's worker): the line that says whether they are,
-// the copy to save and the copy to open. A page without the line (the bench) keeps nothing.
+// the copy to save and the copy to open.
 import { $ } from "./app-dom.js";
 import { download } from "./app-export.js";
 
@@ -16,7 +16,6 @@ export function createKeeper({ send, toast, again = () => location.reload() }) {
   const line = $("#keptState");
   let asked = false;
   return {
-    here: !!line,
     state(m) {
       line.textContent = SAYS[m.state];
       const kept = m.state === "ready" || m.state === "kept";
@@ -31,7 +30,6 @@ export function createKeeper({ send, toast, again = () => location.reload() }) {
       toast(m.why === "cut short" ? "That copy is cut short. Nothing here has changed." : "That file is not a copy of Folly's songs. Nothing here has changed.", 6000);
     },
     wire() {
-      if (!line) return;
       const pick = $("#copyFile");
       $("#copyOut").onclick = () => send({ cmd: "copyOut" });
       $("#copyIn").onclick = () => pick.click();

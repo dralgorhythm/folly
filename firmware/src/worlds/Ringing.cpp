@@ -1,29 +1,20 @@
-// Ringing kernel. Integer only; the face (drawing) is in RingingFace.cpp.
+// Ringing kernel. RingingFace.cpp draws it.
 //
-// The row: row[p] is the bell in place p. Bells strike in place order, one every RATE; after the row the
-// method's next change swaps every pair of neighbouring places that it does not "make" (place notation, the
-// ringers' own: "x" swaps every pair, "14" keeps places 1 and 4 and swaps the rest). A method is a lead of
-// changes repeated from each lead head until the row comes home to rounds: the plain course.
+// row[p] is the bell in place p. Bells strike in place order, one every RATE; after each row the method swaps every pair of neighbours it
+// does not hold in place (place notation: "x" swaps every pair, "14" keeps places 1 and 4). A lead of changes repeats until the row comes
+// home to rounds: the plain course.
 //
-// The methods are typed in from place notation, never bundled (design 7, audit 06 §4), and are written for
-// any number of working bells w, so BELLS works with every METHOD:
+// The methods, for w working bells:
 //   Plain Hunt   even w: x.1w repeated     odd w: w.1 repeated            lead 2w rows (the course is one lead)
 //   Plain Bob    Plain Hunt with the lead end 12 (even) or 12w (odd)      Minimus 24, Doubles 40, Minor 60, Major 112
 //   Grandsire    3.1.w.1.w.1 ... (odd w)                                  Doubles 30, Triples 70
-//   Stedman      3.1.w.3.1.3.1.3.w.1.3.1 (odd w)                           Doubles 60, Triples 84
-// Grandsire and Stedman ring an odd number of bells; on an even BELLS the back bell covers (rings last in
-// every row, as towers ring Doubles on six), which puts six and eight bells back on the bar.
+//   Stedman      3.1.w.3.1.3.1.3.w.1.3.1 (odd w)                          Doubles 60, Triples 84
+// Grandsire and Stedman need an odd number: on an even BELLS the back bell covers, ringing last in every row.
 //
-// Calls (bob, single) change a lead end, as a conductor does: a hit heard on the input bus calls a bob at
-// the next call (the followed lane conducts), and MISCHIEF calls at random. MISCHIEF also makes a ringer
-// clip: a strike a tick or three early or late, given back on the next, so the row keeps its time.
-// At Mischief 0 with nothing heard the output is a function of the knobs and the tick: exact, and the
-// course comes home to rounds after exactly its plain course.
+// A heard hit calls a bob at the next call; MISCHIEF calls at random, and clips a strike by up to three ticks, given back on the next.
 //
-// A hit: TAP BELLS: channel = bell, value = the place it struck in (0 lead .. 127 back); TAP PLACES: channel = place,
-// value = the bell that struck there (0 treble .. BELLS - 1). Either way rank = where it falls in the
-// bar (beat 0, 8th 1, 16th 2, else 3: Energy keeps the bells that land on the beat, a melody that still
-// permutes), velocity = the bell's weight (the tenor heaviest) plus the handstroke lead's accent.
+// Rank is where a hit falls in the bar (beat 0, 8th 1, 16th 2, else 3). Velocity is the bell's weight, plus an accent on the handstroke's
+// lead.
 #include "worlds/Ringing.h"
 
 #include <string.h>
@@ -40,9 +31,7 @@ namespace {
 
 enum Purpose : uint8_t { kPurposeCall = 1, kPurposeClip = 2 };
 
-// RATE: strike divisions, slow to fast, one a detent: quarter, 8th OPEN, 8th, 8th triplet, 16th OPEN, 16th, 16th triplet.
-// OPEN rings the open handstroke of real towers: a whole strike's rest before every handstroke row, which pulls the row
-// against the bar (six bells at an open 8th: thirteen strikes to two rows).
+// RATE, slow to fast. OPEN leaves a whole strike's rest before every handstroke row, as towers do, which pulls the row against the bar.
 struct Rate { uint8_t strike, open; };
 constexpr Rate kRates[] = {{kTicksPerBeat, 0}, {kTicksPerBeat / 2, 1}, {kTicksPerBeat / 2, 0}, {kTicksPerBeat / 3, 0},
                            {cap::kTicksPerStep, 1}, {cap::kTicksPerStep, 0}, {kTicksPerBeat / 6, 0}};
@@ -50,10 +39,10 @@ constexpr int kRateCount = sizeof(kRates) / sizeof(kRates[0]);
 constexpr int kTaps = 2;
 constexpr int kBellsCount = kMaxBells - kMinBells + 1;
 constexpr int kClipMax = 3;             // ticks a clipped strike moves
-static_assert(kTicksPerBeat / 6 - 2 * kClipMax >= (int)kMinHitGap, "a clip never brings two strikes closer than the host's gap");
-// MISCHIEF chances, of 65536 per decision at the knob's top: a call at a lead end 1 in 2, a clip 1 in 8.
+static_assert(kTicksPerBeat / 6 - 2 * kClipMax >= (int)kMinHitGap, "a clip never brings two strikes closer than the host's gap");   // strikes stay the host's gap apart
+// MISCHIEF chances, of 65536 per decision, times the knob: at the top a call at 1 lead end in 2, a clip 1 in 8
 constexpr uint32_t kCallScale = 258, kClipScale = 64;
-constexpr uint8_t kFloor = 6;           // a heard hit quieter than this conducts nothing
+constexpr uint8_t kFloor = 6;           // a heard hit quieter than this calls nothing
 constexpr uint8_t kVelBase = 84, kVelWeight = 4, kVelHand = 12;
 
 bool isRounds(const State& s) {
@@ -62,7 +51,7 @@ bool isRounds(const State& s) {
     return true;
 }
 
-void measure(State& s) {   // TENSION (inversions over their most) and SPREAD (bells' distance from home over its most)
+void measure(State& s) {   // TENSION: inversions over their most. SPREAD: the bells' distance from home over its most
     const int w = s.w;
     uint32_t inv = 0, disp = 0;
     for (int i = 0; i < w; ++i) {
@@ -74,7 +63,7 @@ void measure(State& s) {   // TENSION (inversions over their most) and SPREAD (b
     s.spread = (uint16_t)(maxDisp ? (disp > maxDisp ? maxDisp : disp) * 65535 / maxDisp : 0);
 }
 
-void rounds(State& s, uint8_t n, uint8_t m) {   // stand, and start again from rounds
+void rounds(State& s, uint8_t n, uint8_t m) {   // start again from rounds
     for (int p = 0; p < kMaxBells; ++p) s.row[p] = s.leadHead[p] = (uint8_t)p;
     s.n = n;
     s.method = m;
@@ -86,14 +75,14 @@ void rounds(State& s, uint8_t n, uint8_t m) {   // stand, and start again from r
     s.tension = s.spread = 0;
 }
 
-// The row has rung: latch METHOD and BELLS, make the next change (drawing its call), and keep the course's count.
+// The row has rung: latch METHOD and BELLS, make the next change and its call, and keep the course's count.
 void endRow(State& s, const WorldIn& in, WorldOut& out) {
     const uint8_t m = methodOf(in.knobs[kMethod]), n = bellsOf(in.knobs[kBells]);
     if (n != s.n) {
         rounds(s, n, m);
         return;
     }
-    if (m != s.method) {   // a new method takes over from the row it finds, as a new lead
+    if (m != s.method) {   // a new method starts a lead from the row it finds
         s.method = m;
         s.w = working(m, n);
         s.change = 0;
@@ -178,7 +167,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         s.wait = (uint16_t)next;
     }
     out.readings[0] = s.tension;
-    // PHASE counts strikes rung, so the row home to rounds reads 0 from the row end that made it through its first strike
+    // PHASE counts strikes rung, so the row home to rounds reads 0 from the row end that made it through its first strike.
     const uint32_t len = (uint32_t)s.course * s.n, at = (uint32_t)s.rowInCourse * s.n + (s.place ? s.place - 1 : 0);
     out.readings[1] = (uint16_t)(len && at < len ? (uint64_t)at * 65535 / len : 65535);
     out.readings[2] = s.spread;
@@ -208,11 +197,11 @@ uint8_t placesMade(uint8_t m, uint8_t w, uint8_t c, uint8_t call) {
     const bool odd = w & 1;
     const uint8_t last = leadLength(m, w) - 1;
     switch (m) {
-    case kGrandsire:   // 3.1.w.1.w.1 ...; a bob makes 3rds at the change before the lead end, a single 123 at the end too
+    case kGrandsire:   // a bob makes 3rds at the change before the lead end, a single 123 at the end too
         if (call && c == last - 1) return third;
         if (call == kSingle && c == last) return 0x07;
         return c == 0 ? third : c & 1 ? 1 : top;
-    case kStedman: {   // 3.1.w.3.1.3.1.3.w.1.3.1; at the second six end a bob makes w-2, a single (and Doubles' only call) w-2, w-1, w
+    case kStedman: {   // at the second six end a bob makes w-2, a single (and Doubles' only call) w-2, w-1, w
         static constexpr uint8_t kSix[] = {3, 1, 0, 3, 1, 3, 1, 3, 0, 1, 3, 1};   // 0: w
         if (call && c == callAt(m, w) && w >= 5)
             return call == kBobCall && w >= 7 ? (uint8_t)(1u << (w - 3)) : (uint8_t)(1u << (w - 3) | 1u << (w - 2) | top);
@@ -264,9 +253,8 @@ uint16_t courseRows(uint8_t m, uint8_t w) {   // a plain lead's lead head, and t
     return (uint16_t)(order * len);
 }
 
-void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                    // RingingFace.cpp
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
-// What the hand steps through (World.h KnobStop).
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
     static constexpr const char* kMethodName[kMethods] = {"PLAIN HUNT", "PLAIN BOB", "GRANDSIRE", "STEDMAN"};
     static constexpr const char* kRateName[kRateCount] = {"1/4", "1/8 OPEN", "1/8", "1/8T", "1/16 OPEN", "1/16", "1/16T"};
@@ -283,19 +271,18 @@ const WorldDesc kDesc = {
     core::unit::Ringing, "Ringing",
     {{"METHOD", 40}, {"BELLS", 120}, {"RATE", 100}, {"TAP", 0}},
     kMaxBells,
-    {"1", "2", "3", "4", "5", "6", "7", "8"},   // bell 1 (the treble) .. 8 with TAP on BELLS, place 1 (the lead) .. 8 on PLACES
+    {"1", "2", "3", "4", "5", "6", "7", "8"},   // the bell (1 the treble) with TAP on BELLS, the place (1 the lead) on PLACES
     {"TENSION", "PHASE", "SPREAD"},
     sizeof(State),
     reset, tick, face,
     kPreset, kPresets, Ear::Listens, 0, stop,
 };
 
-// Named for the pole each leans toward (design 16.11): Ringing is Haunt and Dust.
 const WorldPreset kPreset[kPresets] = {
-    {"Evensong", {40, 120, 100, 0}},      // Plain Bob Major in 16ths, bells wandering: a row every half bar, 56 bars home (Haunt)
-    {"Village peal", {72, 64, 28, 0}},    // Grandsire Doubles on six at an open 8th: 13 strikes against the bar's 8 (Dust)
-    {"Wedding", {110, 120, 118, 0}},      // Stedman Triples on eight in 16th triplets: a tumbling cascade (Haunt turning Glitch)
-    {"Tolling", {0, 30, 46, 100}},        // Plain Hunt on five in 8ths, places tapped: five against four, the bell as the value (Dust)
+    {"Evensong", {40, 120, 100, 0}},      // Plain Bob Major: a row every half bar, 56 bars home
+    {"Village peal", {72, 64, 28, 0}},    // Grandsire Doubles on six: 13 strikes against the bar's 8
+    {"Wedding", {110, 120, 118, 0}},      // Stedman Triples on eight
+    {"Tolling", {0, 30, 46, 100}},        // Plain Hunt on five: five against four
 };
 
 }   // namespace ringing

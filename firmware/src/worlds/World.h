@@ -1,61 +1,40 @@
-// C2: the world contract. Frozen, but for RIDE and HANDS below: one World answers those so far, and they are marked provisional.
-// Every struct here that a World fills or is handed grows at the end only: a member is added last, with a default, and none is moved,
-// retyped or removed (docs/ARCHITECTURE.md, "Adding instead of changing"), so a World written today compiles tomorrow.
+// C2: the world contract. Append-only: a new struct member goes last, with a default (docs/ARCHITECTURE.md, "Adding instead of changing").
+// RIDE and HANDS are provisional: only SWITCHYARD uses them.
 //
-// A world is a small integer simulation that proposes hits on up to cap::kWorldChannels channels and
-// publishes cap::kReadings readings. It is a descriptor row plus one .cpp (the kernel, float-poisoned)
-// and one <World>Face.cpp (its drawing). Everything a world must NOT do lives in the host
-// (worlds/WorldHost.h): CYCLE snapshots, the Energy threshold on rank, QUANTIZE, merging two hits of
-// one channel on one tick, channel-to-lane taps, TEMP shadows and coupling order.
+// A world is a small integer simulation. Each tick it proposes hits on up to cap::kWorldChannels channels and publishes cap::kReadings readings.
+// It is a WorldDesc row, a kernel (<World>.cpp) and a drawing (<World>Face.cpp). The host (worlds/WorldHost.h) does the rest:
+// CYCLE, Energy, QUANTIZE, merging hits, taps to lanes, TEMP.
 //
-// Rules a world keeps (each one is a parity trap between ARM and WASM):
-//  1. Integer only. The kernel file ends its includes with `#pragma GCC poison float double`.
-//     Phases are unsigned and wrap by definition; no signed overflow; curves come from committed
-//     tables (worlds/Q15Sine.h), never from libm.
-//  2. One tick() per tick as it falls due, never a step's worth at once. Its test records the
-//     host time per tick.
-//  3. State is plain data, <= cap::kWorldBytes, trivially copyable, no pointers: CYCLE and TEMP
-//     copy it with memcpy. Everything that decides the future is in it.
-//  4. Mischief is the world's only noise term. With mischief 0 the output is a function of
-//     (state, knobs, tick, heard), so CYCLE loops exactly whenever its input loops. Noise is drawn
-//     from rnd(seed, ...) by tick (core/Random.h), never from a stream.
-//  5. A world never sees samples, seconds, BPM, Project, Energy or another world's state.
-//  6. face() reads a copy the host published, never live state, and clamps every index it derives.
-//  7. A world that rolls keeps one channel's hits at least kMinHitGap apart: the host passes at most
-//     cap::kHitsPerChannelPerStep a step and drops the rest.
+// Rules, so that the board and the browser play the same:
+//  1. Integer only: the kernel ends its includes with `#pragma GCC poison float double`. Phases are unsigned, and nothing
+//     signed may overflow. Curves come from worlds/Q15Sine.h, never libm.
+//  2. One tick() per tick, never a step's worth at once.
+//  3. All state is in the slot's bytes: plain data of at most cap::kWorldBytes, no pointers, no statics. CYCLE and TEMP memcpy it.
+//  4. Mischief is the only noise, drawn from rnd(seed, ...) by tick. At 0 the output depends only on state, knobs, tick and heard, so CYCLE loops exactly.
+//  5. A world never sees samples, seconds, BPM, the Project, Energy or another world's state.
+//  6. face() reads a published copy, never live state, and clamps every index it derives.
+//  7. A world that rolls keeps one channel's hits at least kMinHitGap apart. The host drops any past cap::kHitsPerChannelPerStep.
 //
-// The input bus. `heard` is this tick's hits of the one lane the slot follows, as
-// WorldHits (channel 0; vel, value and rank as the lane played them). The host never feeds a slot its
-// own proposals back, whatever lane they were tapped into: a world cannot hear itself. And a slot hears
-// another slot's proposals only from a lower-numbered slot (the coupling order), so two slots can never
-// loop through each other, for any cap::kWorldSlots.
+// Input: `heard` is this tick's hits of the one lane the slot follows, on channel 0, with vel, value and rank as the lane played them. A world
+// never hears its own hits, and hears another slot only if that slot's number is lower, so slots can't form a loop.
 //
-// QUANTIZE lookahead. QUANTIZE may pull a hit earlier by at most half its grid, so the host runs a slot
-// lead(q, grid) = grid / 2 ticks ahead of the transport (0 with QUANTIZE off) and `tick` is world time.
-// `heard` is delivered in world time too: a hit the host knows `lead` ahead (steps, the other slot's
-// proposals) arrives on its own tick; a hit known only as it sounds (a key played live) arrives on the
-// next world tick, up to `lead` late, so its roll starts late by that and QUANTIZE pulls it back. A world
-// must not assume heard hits line up with the transport tick it is given.
-// Host rules that follow (the sequencer's, not a world's): a slot that another slot hears runs at least
-// as far ahead as its listener; and a change of lead lands on a bar line, never mid-bar.
+// QUANTIZE can pull a hit earlier by half its grid, so the host runs a slot that far ahead of the transport; `tick` and `heard` are in that
+// world time. A step's hit or a lower slot's arrives on its own tick. A key played live can't be known ahead and arrives up to that much late,
+// so don't assume heard hits line up with the transport. With QUANTIZE off the lead is 0.
+// The host's side: a slot that another slot hears runs at least as far ahead as its listener, and a lead changes on a bar line, never mid-bar.
 //
-// What a row may add for its page (WorldDesc, null or 0 where a world has no use for it): `stop`, the settings of a knob; `glides`, which of
-// those a face sees move between two settings; `why`, the reason a channel is silent, held by its test to be true of every setting.
+// RIDE: a lane that rides a world plays its own steps in the order `ride` gives. The step named says on or off, note, velocity, gate, locks
+// and slice; conditions, chance, card masks and chords stay with the clock.
+//  a. `ride` is pure and integer, proposes no hits, and runs in the audio interrupt with in.heard null.
+//  b. The host asks up to two steps ahead, so whatever decides step s is in the state by the last tick of step s - 2.
+//     The first two steps after a world starts play as written. A step already read is not read again, but for e.
+//  c. Its slot runs with no lead, whatever QUANTIZE says.
+//  d. Rule 4 holds, with `hand` as one more input. `pressed` reaches only tick().
+//  e. The host may ask once more on a line that has begun, for a late key, and replays from there if the step or direction changed.
+//     How often it plays, or how long a piece is, waits for the next line.
 //
-// RIDE (provisional: SWITCHYARD is the one World that answers it, and a second may still change rules a to e and what kRideStep to kRideHeld
-// mean). A lane that rides a world reads its own steps in the order the world's `ride` gives: what a step holds
-// (on or off, note, velocity, gate, locks, slice) comes from the step named; conditions, chance, a card's mask and chords stay the clock's.
-//  a. `ride` is pure and integer, proposes no hits, and is called from the audio interrupt with in.heard null.
-//  b. It is asked for a step before the tick that starts it has run, and a step ahead of that: whatever decides step s is in the state by the
-//     last tick of step s - 2. It may answer otherwise when asked again on the line: a step the host read early is not read again.
-//     The host asks only a slot that runs the playing Ground's world, so the first two steps after a world starts are read as written.
-//  c. Its slot runs with no lead (QUANTIZE has no say): a state ahead of the transport cannot name the next step.
-//  d. Rule 4 holds: with mischief 0 the answer is a function of (state, knobs, tick), and of `hand` below. `pressed` never reaches it: only tick() changes the state.
-//  e. The host may ask again on a line that has begun (a key that came a little late): what it answers then is played again from there, once a
-//     line, where the step or its direction (kRideStep, kRideBack) is another. How often it plays, or how long a piece is, waits for the next line.
-//
-// HANDS (provisional, as RIDE is): a world whose page has the lane keys (WorldDesc::lights). The first eight are held, the last two pressed.
-// What is held is the host's and lies outside the state, so CYCLE can't bring it back or lose it; a press starts CYCLE's loop again from the next bar.
+// HANDS: the page has lane keys (WorldDesc::lights), the first eight held and the last two pressed. What is held is the host's, outside the
+// state, so CYCLE can't lose it or bring it back. A press restarts CYCLE's loop from the next bar.
 #pragma once
 #include <stdint.h>
 

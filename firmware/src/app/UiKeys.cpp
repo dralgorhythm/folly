@@ -480,12 +480,13 @@ void Ui::knobHome(int enc, const Bind& b, const char* name) {
 // ---- a knob with one name keeps one place (the pages' own order is turned round here; row by row: which of the page's knobs stands in each place)
 const uint8_t* Ui::knobOrder() const {
     struct Row { uint8_t from[8]; };   // count-ok: the eight knobs
-    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}};
+    static constexpr Row kSamplerFilter = {{1, 2, 4, 6, 0, 3, 5, 7}}, kSamplerGrit = {{1, 5, 4, 7, 6, 0, 2, 3}},
+                         kSamplerAmp = {{0, 1, 2, 3, 4, 7, 6, 5}};
     const Row* r = nullptr;
     const Place p = place();
     if (p == Place::Body && isSamplerPart(ps.sel) && face() == 0) r = &kSamplerFilter;
     else if (p == Place::Colour && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerGrit;
-    else if (p == Place::Mix) return mixPages().order();   // (a lane effect's page has its knobs in place already: fx::lane::EffectDesc::pages)
+    else if (p == Place::Body && isSamplerPart(ps.sel) && face() == 1) r = &kSamplerAmp;
     return r ? r->from : nullptr;
 }
 void Ui::knobPlaces(Bind b[8]) const {   // count-ok: the eight knobs

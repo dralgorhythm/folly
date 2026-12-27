@@ -1,37 +1,19 @@
-// Sandpile kernel. Integer only; the face (drawing) is in SandpileFace.cpp.
+// Sandpile kernel: an n x n Abelian sandpile (SIZE, 4..8). SandpileFace.cpp draws it.
 //
-// The pile is an n x n square of grain counts (SIZE, 4..8). On a step the pour may drop one grain at a site
-// near the centre (SITE widens it); the landing is a quiet hit on GRAIN at rank 0, which survives every
-// Energy, so the world drains to the drip, never to silence. A cell of four or more is unstable; a wave
-// topples every unstable cell at once (the model is Abelian, so this is exact), each giving one grain to each
-// neighbour and losing the ones over the edge.
+// The pour drops a grain near the centre, a quiet rank-0 hit on GRAIN that survives every Energy. A cell of four or more topples, one grain
+// to each neighbour; a wave topples every unstable cell at once.
 //
-// HOLD 0: the pile topples as it goes, a wave every 32nd, so trickle and waves interleave.
-// HOLD N bars: unstable cells are dammed until the last beat of the phrase. Once the pile holds one, later
-// grains still land (and sound) but roll off the dam, so each release is the avalanche of one critical pile,
-// with the model's heavy tail: most fills small, a few huge. (Kept, the phrase's grains would all topple
-// together, and an Abelian pile's topplings add up, so every release would come out about the same size.) A dammed pile
-// is frozen, so from the tick it goes unstable the kernel counts the release's waves on a copy, kPlanWaves a tick
-// (the plan's cost is spread over the ticks before the window, never one tick's worth: issue #293). On the last
-// beat the pour pauses and the kernel spreads the counted waves over the beat so the last lands before the downbeat: one wave a 16th, a 16th triplet, a 32nd, a 32nd triplet or kMinHitGap, the widest that fits;
-// past kMaxHits waves, consecutive waves group into one hit. So a release never crosses the one and is never
-// cut: every wave sounds. The real pile topples hit by hit, so the face falls with the sound. If the plan is not done by
-// the window (a SIZE turn in the phrase's last step, HOLD turned on over an unstable pile, or a pile still unstable after
-// its release) the window tick finishes it.
+// HOLD 0: a wave every 32nd. HOLD N: the pile is dammed until the last beat of N bars, then released as one fill. Grains that land after it
+// goes unstable roll off, so each release is a single avalanche: mostly small, a few huge. While dammed, the kernel counts the waves on
+// a copy, kPlanWaves a tick, to spread the cost. The release uses the widest spacing that ends before the downbeat; past kMaxHits,
+// waves share a hit. A release never crosses the one. The phrase follows the transport, so with CYCLE and HOLD the loop is their least common
+// multiple.
 //
-// Cells are nibbles, a row to a word, so a wave is a few word operations a row (SWAR) rather than a pass per cell. A cell
-// never passes kCellMax: toppling never raises a cell of four or more, and lifts one under four to at most seven.
+// A release hit: channel = the avalanche's size so far (SLIP, SLIDE, SLUMP), rank = its number, value = the front's mean column (0 = left),
+// velocity = the cells it toppled, fading by half across the release.
 //
-// A release hit's channel is the avalanche's size band so far (SLIP, SLIDE, SLUMP) and its rank the hit
-// number (Energy picks how many waves are heard; it never changes POUR). Its loudness scales with the cells it
-// toppled against the release's busiest hit, and the release's peak with its total size, so a big fill is
-// louder. A fade to half across the release, and a last hit at most half the loudest, make every fill decay
-// rather than cut (kernel-bounds "not clipped"). Value = the toppling front's mean column (0 = left).
-//
-// Deterministic at Mischief 0: the pour's timing and scattered sites hash (seed, steps since reset), and
-// steps live in the state, so CYCLE restores them and loops exactly. The phrase follows the transport tick,
-// so with CYCLE and HOLD the loop is their least common multiple. Mischief only throws a grain: to another drop site,
-// and harder (drawn by transport tick, so each pass of a loop differs).
+// Cells are nibbles, a row to a word, so a wave is a few word operations a row. A cell never passes kCellMax.
+// Mischief only throws grains: to another site, and harder.
 #include "worlds/Sandpile.h"
 
 #include <string.h>

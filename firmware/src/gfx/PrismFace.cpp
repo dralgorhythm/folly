@@ -749,7 +749,7 @@ void gritFace(Canvas& cv, const PrismFaceIn& in) {
 void drawPrismFace(Canvas& cv, const engines::PageDef& page, const PrismFaceIn& in) {
     switch (page.knob[0]) {   // a page is known by its first knob
         case px::MODEL: lightsFace(cv, in); break;
-        case px::O2_TUNE: osc2Face(cv, in); break;
+        case px::RING: osc2Face(cv, in); break;
         case px::TUNE: voiceFace(cv, in); break;
         case px::CUTOFF: filterFace(cv, in, false); break;
         case px::F2_CUT: filterFace(cv, in, true); break;
