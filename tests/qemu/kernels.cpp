@@ -617,7 +617,7 @@ void wiresPrepare() {
     lateTp.wires.set(app::Wire::Thru, 1);
     late->setClockInput(true);
     late->setMidi(&wiredIn, [](const uint8_t*, int) { return true; });
-    late->setSyncPins([] { return false; }, [](bool, bool) {});
+    late->setSyncPins([] { return false; }, [](bool) {});
     midi::Event e;
     e.type = midi::Type::Start;
     wiredIn.push(e);

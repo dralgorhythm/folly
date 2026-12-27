@@ -121,8 +121,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         insertOffWant_ = on ? (insertOffWant_ & ~(1u << lane)) : (insertOffWant_ | (1u << lane));
     }
     // A render (SongExport): only this lane's notes and effects locks get through, -1 all of them. The sequencer still plays every lane, so its chances fall the same.
-    // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
-    void setSyncPins(bool (*in)(), void (*out)(bool pulse, bool gate)) { syncIn_ = in; syncOut_ = out; }
+    // The SYNC sockets. `in`: the input's level; `out`: the output's pulse, on the plug's tip. Read and written from the audio block, so they must be quick
+    void setSyncPins(bool (*in)(), void (*out)(bool pulse)) { syncIn_ = in; syncOut_ = out; }
     void setClockInput(bool on) { clockIn_ = on; }   // a clock can arrive here. Not in a browser: there CLOCK stays inside, or PLAY would wait for nothing
     // A lane's own effects (fx/lane/LaneFx.h). Their lines before init, for a bench that has less memory than a song may use (0: every lane plays dry); else init takes them
     void setLaneLines(uint32_t* lines, int n) { fx_.setLaneLines(lines, n); }
@@ -261,6 +261,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         uint16_t gen = 0;
         bool sustained = false;   // its key is up, and the pedal holds it
         bool kept = false;        // REC wrote it: its length is still to come
+        bool sent = false;        // it only went on to another machine: `handle` is sendOn()'s
         int8_t pitch = 0;         // ... and what it plays (Sequencer::midiKeyDown)
     };
     // a note sent out, so its note-off goes to the channel and note it went out on (the table may change meanwhile)
@@ -349,6 +350,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void clockTick();
     void addExtStep();
     void releaseHeld(MidiHeld& m);
+    uint32_t stamp() const;
     void sendByte(uint8_t b, bool passed = false);
     void pulseTick(uint32_t n, uint32_t frames);
     bool hears(app::Wire w) const;
@@ -358,7 +360,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void hearPulses();
     bool follows();
     bool (*syncIn_)() = nullptr;
-    void (*syncOut_)(bool, bool) = nullptr;
+    void (*syncOut_)(bool) = nullptr;
     uint16_t sustain_ = 0;            // the channels whose pedal is down, bit 0 is channel 1
     uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0x10000000u, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0, beatTicks_ = 0;
     uint32_t pulseAt_ = 0;                // over four a beat: which pulse of its step comes next
@@ -373,7 +375,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t outRun_ = 0;   // Transport::playGen of the run the clock out is in
     uint32_t pulsesIn_ = 0, endsHeard_ = 0;   // SYNC pulses of that run; Transport::songEnds as last seen
     bool outOn_ = false;    // what follows MIDI OUT has had a START or CONTINUE, and no STOP since
-    bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false, runOn_ = false;
+    bool syncHigh_ = false, socketHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false, runOn_ = false;
     int source_ = 0;        // who leads: 0 Folly, 1 the MIDI clock, 2 the pulses
     uint32_t blockFrames_ = 32;
     void setFollowed(int bpm);
@@ -545,6 +547,14 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     midi::SpscQueue<64>* midiIn_ = nullptr;
     bool (*midiOut_)(const uint8_t*, int) = nullptr;
     midi::Echo echo_;   // what was sent, for when it comes back
+    bool outOnly(int lane) const { return pj_->sounds[lane].out.plays == app::PLAYS_OUT; }
+    void keyOut(int lane, int ch, int note, int vel, int pitch);
+    void tellPatch();
+    int patchOf(int lane) const;   // the patch it tells its machine, 0 none
+    bool ownPatch(const midi::Event& e) const;
+    bool backIn_ = false;   // the message being read is one of Folly's own, come back
+    uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
+    int patchLane_ = 0;
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
     uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
     bool sendOwn(const uint8_t* b, int n, bool passed = false);

@@ -165,24 +165,6 @@ DBOY_COLD inline KnobRange knobRange(const SongKnob& k, ParamsOf paramsOf) {
     }
 }
 
-DBOY_COLD inline const char* knobName(const SongKnob& k, ParamsOf paramsOf) {
-    if (k.kind == MoveKind::Sound && k.unit == core::unit::Sampler && samplerKept(k.index)) return pageDef(kLanePageIds[k.index / kParamsPerPage]).p[k.index % kParamsPerPage].name;
-    switch (k.kind) {
-        case MoveKind::Sound: case MoveKind::Colour: case MoveKind::Slot: {
-            const core::ParamDef* d = knobDef(k, paramsOf);
-            return d ? d->name : "KNOB";
-        }
-        case MoveKind::Listen: return "DEPTH";
-        case MoveKind::Fx: {
-            const int row = fxLockRow(ParamId{k.unit, k.index});
-            return row < 0 ? "KNOB" : fxDef(kFxLocks.view[row], kFxLocks.index[row]).name;
-        }
-        case MoveKind::Energy: return "ENERGY";
-        case MoveKind::Thin: return "THIN";
-        default: return "WORLD KNOB";
-    }
-}
-
 // ---- the list (Project::moves), in moveKey order. Edits: the main loop, audio held.
 __attribute__((noinline)) inline int moveFirst(const MoveList& l, uint64_t key) {   // the first at or after `key`
     int lo = 0, hi = l.n;

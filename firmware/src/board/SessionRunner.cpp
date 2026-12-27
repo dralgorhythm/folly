@@ -8,6 +8,7 @@
 #include "app/Toasts.h"
 #include "audio/AudioEngine.h"
 #include "board/BoardServices.h"
+#include "board/CableCount.h"
 #include "board/Card.h"
 #include "board/Device.h"
 #include "board/Diag.h"
@@ -48,6 +49,7 @@ struct SessionState {
     int voicesMax = 0;   // the most voices sounding at once over the run, all lanes (main-loop samples)
     ViewTour views{ViewTour::Views};
     PartTour parts{PartTour::Songs};
+    CableCount cables;
     uint32_t partMax = 0, partBlocks = 0;   // the parts: the run's worst block so far, and the counts when this part began
     uint64_t partSum = 0, partSlots = 0;   // partSlots: the lanes' own effects' cycles when this part began
     int partVoices = 0;
@@ -146,6 +148,17 @@ static void partLine(uint32_t now) {
 #if DBOY_BOARD_SESSION
     board::passLog.leaveOut();
 #endif
+}
+
+static CableCount::Bytes midiBytes() {   // of one moment: again if a byte went out between the two reads
+    CableCount::Bytes b;
+    do b = {midi::stats.bytes, midi::outStats.bytes, midi::stats.errors}; while (b.in != midi::stats.bytes || b.out != midi::outStats.bytes);
+    return b;
+}
+[[gnu::noinline]] static void cableLine() {   // after its part's line, whose text it takes the place of
+    const int n = gRun->parts == SessionParts::Unplugged ? gS->cables.emptyLine(gS->partLine, sizeof(gS->partLine), transport)
+                                                         : gS->cables.line(gS->partLine, sizeof(gS->partLine), transport, midiBytes());
+    writeDiag(gS->partLine, (size_t)n);
 }
 
 // #1239: what each lane's three slots hold in this part, as a song would hold them
@@ -360,11 +373,15 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     bool partsDone = false;
     if (gRun->parts != SessionParts::None && gS->settled) {
+        const bool cabled = gRun->parts == SessionParts::Cables || gRun->parts == SessionParts::Unplugged;
+        if (cabled) gS->cables.look(*project, transport);
         const bool over = gS->parts.step(*ui, *project, transport, now);
         if (over) partLine(now);
+        if (over && cabled) cableLine();
         if (gS->parts.started()) {
             if (gRun->parts == SessionParts::Slots) layPartSlots();
             partOpens(now);
+            if (cabled) gS->cables.begin(transport, midiBytes());
             if (gRun->parts == SessionParts::Vending || gRun->parts == SessionParts::Mirror) {   // one song: the run's split is that song's, without its loading
                 sec0 = instrument.sectionCycles();
                 gS->fx0 = instrument.effects().cycles();

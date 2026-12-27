@@ -10,7 +10,9 @@
 
 #include "app/ScreenStates.h"
 #include "app/ProjectFile.h"
+#include "engines/Fm.h"
 #include "engines/Modal.h"
+#include "engines/String.h"
 #include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
 
@@ -52,7 +54,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
         Cell c[8];   // count-ok: the panel's knobs
         r.ui->settle();
         r.ui->cells(c);
-        parts.push_back({t.name(), t.turning(), r.ui->place(), (r.ui->wholeMix() ? wholeFaceOf(r.ui->keyPlace(), r.ui->face()) : faceOf(r.ui->place(), r.pj->sounds[r.ui->part()].engine, r.ui->face())).name, std::string(c[0].label.c_str()) + "," + c[2].label.c_str() + "," + c[5].label.c_str() + "," + c[7].label.c_str(), r.sv.now - from});
+        parts.push_back({t.name(), t.turning(), r.ui->place(), (r.ui->wholeMix() || r.ui->onWires() ? wholeFaceOf(r.ui->keyPlace(), r.ui->face()) : faceOf(r.ui->place(), r.pj->sounds[r.ui->part()].engine, r.ui->face())).name, std::string(c[0].label.c_str()) + "," + c[2].label.c_str() + "," + c[5].label.c_str() + "," + c[7].label.c_str(), r.sv.now - from});
         from = r.sv.now;
     }
     check(t.done() && (int)parts.size() == 2 * board::ViewTour::count(kind), "the tour ends, two parts a view");
@@ -125,7 +127,7 @@ static void hands() {
     int knocks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // count-ok: played twice, and the others
     std::string last[3];            // count-ok: played twice, and the others
-    constexpr int kRuns = 9, kFirst[] = {150, 150, 160, 170, 180, 190, 200, 210, 220, 230};   // count-ok: K20's runs, one of them twice
+    constexpr int kRuns = 9, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320};   // count-ok: K21's runs, one of them twice
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         static Project other;
@@ -299,6 +301,40 @@ int main() {
         check(parts[0].keys == 5 && parts[1].lit == PlayKeys::kNotes && !parts[2].lit, std::to_string(parts[0].keys) + " notes held, then " + std::to_string(parts[1].lit) + " lit, then none");   // count-ok: a hand
         check(r.ui->recOn(), "and the last part is a take");
     }
+    {   // the knobs that filled the pages: on where a part says so, and none past what the instrument takes
+        Rig r;
+        makeDemo(*r.pj);
+        static Project other, was;
+        r.tp.song.other = &other;
+        board::PartTour t(board::PartTour::NewKnobs);
+        std::map<std::string, int> on;
+        for (int i = 0; i < 1000000 && !t.done(); ++i) {
+            if (r.tp.playing) r.play(8); else { r.sv.now += 21; r.ui->tick(); }
+            if (!t.step(*r.ui, *r.pj, r.tp, r.sv.now)) continue;
+            const std::string name = t.name();
+            was = *r.pj;
+            sanitize(*r.pj);
+            check(memcmp((const void*)&was, (const void*)r.pj, sizeof(Project)) == 0, name + ": every knob inside its range");
+            int lanes = 0, movers = 0;
+            for (const Sound& s : r.pj->sounds) {
+                lanes += !s.mute;
+                on[name + " cut"] += s.colour[engines::colour::LOW_CUT] > 20;   // count-ok: Hz, where it is off
+                on[name + " width"] += s.colour[engines::colour::WIDTH] != 100;   // count-ok: percent
+                on[name + " loop"] += s.engine == core::unit::Sampler && s.params[lanePageIndex(PG_LOOP) * kParamsPerPage + LP_IN] > 0 && s.params[lanePageIndex(PG_SMP) * kParamsPerPage + 3] == 2;   // count-ok: PLAY at LOOP
+                on[name + " struck"] += (s.engine == core::unit::Modal && s.params[engines::modal::BOUNCE] > 0) || (s.engine == core::unit::String && s.params[engines::string::WOOD] > 0) || (s.engine == core::unit::Fm && s.params[engines::fm::BEND] > 0);
+            }
+            for (const Mover& m : r.pj->mixMovers) movers += m.source != MSRC_OFF && isMixTarget(m.target) && m.depth != 0;
+            on[name + " movers"] = movers;
+            on[name + " mix"] = r.pj->fx.punch[kPunchLowCut] > 0 && r.pj->fx.punch[kPunchKeepLow] > 0 && r.pj->fx.comp[0] == 1;
+            check(r.tp.playing && lanes == kLanes && std::string(r.pj->name) == "KITE SEASON", name + ": KITE SEASON plays, every lane on");
+        }
+        check(on["AS IT IS movers"] == 0 && !on["AS IT IS mix"] && on["AS IT IS cut"] < kLanes, "as it is");
+        check(on["LANES' LOW CUT cut"] == kLanes && on["LANES' LOW CUT width"] < kLanes && on["LANES' LOW CUT, TILT, WIDTH width"] == kLanes, "the strips, one stage and then three");
+        check(on["THE MIX'S OWN mix"] && on["THE MIX'S OWN cut"] < kLanes && on["FOUR GOLD MOVERS movers"] == cap::kMovers && !on["FOUR GOLD MOVERS mix"], "the mix's own, then its movers, each by itself");
+        check(on["ALL OF THESE cut"] == kLanes && on["ALL OF THESE mix"] && on["ALL OF THESE movers"] == cap::kMovers, "then all of them");
+        check(on["LOOP IN, EVERY LANE loop"] == kLanes, std::to_string(on["LOOP IN, EVERY LANE loop"]) + " lanes loop from the middle");
+        for (const char* n : {"MODAL, STRUCK AGAIN struck", "STRING, STRUCK AGAIN, BOXED struck", "FM, HELD AND BENT struck"}) check(on[n] >= 6, std::string(n) + ": " + std::to_string(on[n]));   // count-ok: KITE SEASON's synth lanes
+    }
     {
         Rig r;
         makeStressProject(*r.pj);
@@ -340,7 +376,8 @@ int main() {
     {
         Rig r;
         board::makeEnginesScene(*r.pj);
-        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "NOTES", "STEPS", "MIX", "HAND", "OSC 2", "GRIT", "MORE", "SLICE", "SOUNDS"};
+        const char* const faces[] = {"EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "EXCITE", "BODY", "CLOUD", "BODY", "EXCITE", "OSC", "FILTER 2", "SAMPLE", "FILTER", "COLOUR", "MOVERS", "EFFECT A", "EFFECT B", "EFFECT A", "NOTES", "STEPS", "MIX", "HAND", "OSC 2", "GRIT", "MORE", "SLICE", "SOUNDS",
+                                     "BODY", "LOOP", "EQ", "ONE MOVER", "FILTER", "EQ", "COMP", "MOVERS", "ONE MOVER", "CABLES", "LANES", "TAUGHT"};
         const std::vector<Part> parts = walk(r, board::ViewTour::Engines);
         for (size_t i = 0; i < parts.size(); ++i) check(parts[i].face == faces[i / 2], parts[i].name + " opens " + parts[i].face);
         const auto knobsOf = [&](const char* name) { for (const Part& p : parts) if (p.name == name) return p.knobs; return std::string(); };

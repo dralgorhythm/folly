@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "app/Harmony.h"
 #include "app/KeyMap.h"
-#include "app/MidiMap.h"
+#include "app/Wires.h"
 #include "gfx/ArtPixel.h"
 #include "gfx/Cast.h"
 #include "gfx/KnockFace.h"
@@ -10,99 +10,6 @@
 #include "worlds/Registry.h"
 
 namespace gfx::page {
-
-// INFO's lanes as a patch bay: each lane's plug (its number, colour and what it plays) cabled to its MIDI channel's socket. A channel one lane
-// has sits on that lane's row; a shared one sits between its lanes, so the cables that meet there say "shared". On each cable, by the plug,
-// the note it listens for ("all": every note); a cable whose note another lane on its channel also has is red (MIDI in reaches the first).
-static void drawMidi(Canvas& cv, const Ui& ui, uint32_t acc) {
-    const Project& pj = ui.project();
-    const SampleLib& lib = ui.samples();
-    const int y0 = 184, rowH = 25, plugX = 352, sockX = 690;
-    cv.text(F::kDisplay600_16, 28, 159, "LANE", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 120, 159, "PLAYS", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, 384, 159, "NOTE", kDim, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, sockX - 8, 159, "MIDI CH", kDim, Align::Left, kLs04);
-    auto rowY = [&](int i) { return y0 + i * rowH + rowH / 2; };
-    // each channel's socket at the mean of its lanes' rows, pushed apart where two would share a line of text, and back up off the last row
-    constexpr int kChannels = lim::kMidiCh.hi;
-    int sockY[kChannels + 1] = {}, order[kChannels], used = 0;
-    for (int ch = 1; ch <= kChannels; ++ch) {
-        int s = 0, n = 0;
-        for (int k = 0; k < kLanes; ++k) if (pj.sounds[k].midiCh == ch) { s += rowY(k); ++n; }
-        if (!n) continue;
-        sockY[ch] = s / n;
-        int at = used++;
-        for (; at > 0 && sockY[order[at - 1]] > sockY[ch]; --at) order[at] = order[at - 1];
-        order[at] = ch;
-    }
-    for (int k = 1; k < used; ++k) if (sockY[order[k]] < sockY[order[k - 1]] + rowH) sockY[order[k]] = sockY[order[k - 1]] + rowH;
-    for (int k = used - 1, most = rowY(kLanes - 1); k >= 0; --k, most -= rowH) if (sockY[order[k]] > most) sockY[order[k]] = most;
-    const int selLane = ui.infoRow() > 0 ? ui.midiLane() : -1;
-    // the cables, under everything: a sag of dots from the plug to the socket
-    for (int i = 0; i < kLanes; ++i) {
-        const Sound& m = pj.sounds[i];
-        if (!m.midiCh) continue;
-        int same = -1;
-        if (lanesOnChannel(pj, m.midiCh) > 1)
-            for (int k = 0; k < kLanes && same < 0; ++k) if (k != i && pj.sounds[k].midiCh == m.midiCh && pj.sounds[k].midiNote == m.midiNote) same = k;
-        const uint32_t c = same >= 0 ? kWarn : kPartHex[i];
-        Text note;   // the cable leaves from after its note's label
-        if (lanesOnChannel(pj, m.midiCh) > 1 || samplerOf(pj, i)) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote, pj); }
-        else note.add("all");
-        const int ya = rowY(i), yb = sockY[m.midiCh], xa = plugX + 34 + Canvas::measure(i == selLane ? F::kMono600_18 : F::kMono400_16, note.c_str()), xb = sockX - 14;
-        const int sag = 10 + (ya > yb ? ya - yb : yb - ya) / 6;
-        constexpr int kDots = 28;
-        for (int t = 1; t < kDots; ++t) {   // a quadratic: the control point below the middle
-            const int u = kDots - t;
-            const int x = (u * u * xa + 2 * u * t * ((xa + xb) / 2) + t * t * xb) / (kDots * kDots);
-            const int y = (u * u * ya + 2 * u * t * ((ya > yb ? ya : yb) + sag) + t * t * yb) / (kDots * kDots);
-            cv.fill(x - 2, y - 2, 4, 4, c, i == selLane ? 255 : 170);
-        }
-        cv.fill(plugX + 12, ya - 1, 8, 3, c, i == selLane ? 255 : 170);   // the lead from the plug to its label
-    }
-    for (int i = 0; i < kLanes; ++i) {
-        const Sound& m = pj.sounds[i];
-        const int y = y0 + i * rowH, cy = rowY(i);
-        const bool sel = i == selLane, smp = samplerOf(pj, i);
-        if (sel) cv.fill(0, y, plugX - 8, rowH - 1, acc, 255, 3);
-        const uint32_t fg = sel ? kDark : kInk;
-        const int ty = y + (rowH - 1 - 22) / 2;
-        Str<4> no;
-        no.num(i + 1);
-        cv.text(F::kMono600_18, 46, ty, no.c_str(), fg, Align::Right);
-        cv.fill(60, y + 3, 30, rowH - 7, kPartHex[i], 255, 3);
-        Text what;
-        if (smp) what.add(lib.count ? lib.items[clampi(sampleOf(pj, i), 0, lib.count - 1)].name : "?");
-        else { what.add("synth, root "); noteName(what, ui.pattern().lanes[i].root, pj); }
-        cv.text(F::kMono400_16, 120, ty, what.c_str(), fg, Align::Left, 0, 220);
-        // the plug
-        cv.fill(plugX - 6, cy - 6, 18, 12, kCardInk, 255, 3);
-        cv.fill(plugX - 4, cy - 4, 14, 8, m.midiCh ? kPartHex[i] : kOffText, 255, 2);
-        if (!m.midiCh) { cv.text(F::kMono400_16, plugX + 24, ty, "OFF", kDim); continue; }
-        Text note;
-        if (lanesOnChannel(pj, m.midiCh) > 1 || smp) { note.num(m.midiNote).ch(' '); noteName(note, m.midiNote, pj); }
-        else note.add("all");
-        cv.text(sel ? F::kMono600_18 : F::kMono400_16, plugX + 24, ty, note.c_str(), sel ? kInk : kCellText);
-    }
-    // the sockets: one per channel in use, its number, and what it does
-    for (int ch = 1; ch <= lim::kMidiCh.hi; ++ch) {
-        const int n = lanesOnChannel(pj, ch);
-        if (!n) continue;
-        const int y = sockY[ch];
-        bool smp = false, mine = false;
-        for (int k = 0; k < kLanes; ++k) if (pj.sounds[k].midiCh == ch) { smp |= samplerOf(pj, k); mine |= k == selLane; }
-        art::disc(cv, sockX, y, 12, kCardInk);
-        art::disc(cv, sockX, y, 6, mine ? kInk : 0x6b5a46);
-        art::disc(cv, sockX, y, 2, kCardInk);
-        Text t;
-        t.add("CH ").num(ch);
-        const int w = cv.text(mine ? F::kMono600_18 : F::kMono400_16, sockX + 20, y - 11, t.c_str(), mine ? kInk : kCellText);
-        Text h;
-        if (n > 1) h.num(n).add(" lanes");
-        else h.add(smp ? "transposes" : "every note");
-        cv.text(F::kMono400_16, sockX + 30 + w, y - 10, h.c_str(), kDim);
-    }
-}
 
 void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name) {
     int iv[kMaxChordNotes];
@@ -417,10 +324,9 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
 }
 
-// INFO (design 13): face one is HARMONY; face two, SETUP, one list. Row 0 is the project's (clock, TEMP; the key and scale are HARMONY's), rows
-// 1-10 the lanes' MIDI; UP and DOWN pick the row, the knobs are its.
+// INFO (design 13): HARMONY, the evening and what turned up; with nine dots CABLES and LANES.
 void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
-    if (ui.face() == 0) { drawHarmony(cv, ui, f, acc); return; }
+    if (ui.onChords()) { drawHarmony(cv, ui, f, acc); return; }
     if (ui.onKnock()) {
         KnockScene s;
         ui.knockScene(s);
@@ -429,18 +335,9 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
-    const Project& pj = ui.project();
-    const bool sel = ui.infoRow() == 0;
-    if (sel) cv.fill(0, 93, 5, 58, acc);
-    cv.text(F::kDisplay600_16, 32, 102, "CABLES", sel ? acc : kDim, Align::Left, kLs04);
-    cv.text(F::kMono400_16, 224, 101, "WHO LEADS, AND WHAT GOES OUT", kInk);
-    Text t;
-    t.add("KEY ").add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
-    cv.text(F::kMono400_16, 224, 131, t.c_str(), kDim);
-    // whose work this is and its licence (GPL-3.0 section 5d); the whole list is the site's credits page
-    cv.text(F::kMono400_16, 932, 101, "FOLLY, BUILT ON NEMESIS BY ULF SANDFROST", kDim, Align::Right);
-    cv.text(F::kMono400_16, 932, 131, "GPL 3 OR LATER, NO WARRANTY", kDim, Align::Right);
-    drawMidi(cv, ui, acc);
+    if (ui.onCables()) { drawCables(cv, ui, f); return; }
+    if (ui.onTaught()) { drawTaught(cv, ui); return; }
+    drawLanes(cv, ui, f);
 }
 
 }  // namespace gfx::page

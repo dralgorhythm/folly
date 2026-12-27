@@ -149,15 +149,15 @@ int main() {
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place), first = MixPages::wholeOf(v.place);
-        const bool mod = v.place == Place::Movers;   // (its own page, with the mix's four)
+        const bool wires = v.place == Place::Info, mod = v.place == Place::Movers || wires;   // (its own page, with the mix's four; INFO's: the MIDI pages, no mix)
         ok((n > 0) == (first >= 0 || mod), std::string(v.name) + ": the names and the pages agree on whether it has a whole mix");
         if (!n) continue;
         Rig r;
         r.shiftKey(v.key);
-        ok(r.ui->wholeMix() && r.ui->keyPlace() == v.place && r.ui->faces() == n && (mod || r.ui->mixPages().page() == first), std::string(v.name) + " with nine dots: everything's");
+        ok((wires ? r.ui->onWires() : r.ui->wholeMix()) && r.ui->keyPlace() == v.place && r.ui->faces() == n && (mod || r.ui->mixPages().page() == first), std::string(v.name) + " with nine dots: its other half");
         for (int f = 1; f <= n; ++f) { r.key(Key::Right); ok(r.ui->keyPlace() == v.place && r.ui->face() == f % n && (mod || r.ui->mixPages().page() == first + f % n), std::string(v.name) + ": the arrows stay in it"); }
         r.key(v.key);
-        ok(!r.ui->wholeMix() && r.ui->place() == v.place && r.ui->face() == 0, std::string(v.name) + " alone: the lane's");
+        ok(!r.ui->wholeMix() && !r.ui->onWires() && r.ui->place() == v.place && r.ui->face() == 0, std::string(v.name) + " alone: the lane's");
         r.shiftKey(v.key); r.shiftKey(v.key);
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }

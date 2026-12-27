@@ -240,12 +240,12 @@ DELAY: How much goes to the first shared effect, a delay unless you change it.
 REVERB: How much goes to the second shared effect, a reverb unless you change it.
 
 [WHOLE MIX MIX]
-FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
+ALL FILTER: Left of the middle closes the whole mix down, right thins it out. The middle is off. Its page can make it REPEAT or TAPE.
 WIDTH: The whole mix, from mono to extra wide.
 LOW: The low notes of everything.
 HIGH: The high notes of everything.
 COMP: The compressor on the whole mix.
-LENGTH: How long the lanes take to come back after a kick.
+PUMP LENGTH: How long the lanes take to come back after a kick.
 INTO REVERB: How much of the delay goes on into the reverb.
 MAIN: The volume of everything.
 
@@ -373,11 +373,15 @@ PULSES OUT: When SYNC OUT sends them: `WITH PLAY`, `ALWAYS` or never.
 SENDS: What MIDI OUT sends of Folly's own: the notes, the clock, start and stop. `CLOCK+START` keeps a drum machine in time and leaves its sounds alone.
 KEYS PLAY: What a keyboard at MIDI IN plays: the lane on screen, or the lane that is on its channel.
 THRU: Sends on what comes in at MIDI IN, notes and controllers but no clock.
-MIDI CH: The channel this lane sends and hears on.
+HEARS: The channel this lane is played on: for a keyboard when KEYS PLAY is `BY CHANNEL`, and for pads on 10 always.
 TRIG NOTE: The note that plays the lane when lanes share a channel.
-SHARING: How many lanes are on this channel, or, for a tune on lanes 8 to 10, the channel its notes go out on. It only shows.
+SENDS TO: The channel its notes go out on. `SAME` is the one it hears, or a free one for a tune on lanes 8 to 10.
+AS NOTE: Send every hit as this one note, for a drum machine that has the sound there.
+PLAYS: Where the lane sounds: here and on the other machine, only there, or only here.
+PATCH: The program the other machine is set to on this channel, sent as you play. `LEAVE` sends none.
 VOICES: How many notes the lane can hold at once.
 PRIO: Who keeps its notes when the box runs out.
+ROW: Which taught controller {{key:CLEAR}} would forget.
 PLACE: Where you look: the whole shore, or one of its four places.
 FIND: Which of the things to find you look at. Its hint and its page stand beside it.
 
@@ -459,7 +463,7 @@ GRIT DRIFT: The converter's clock wanders.
 LOOP ERR: A buzz, as from a badly cut loop.
 WOW: A slow wander in pitch, like a worn tape.
 CLIP: Hard edges.
-MIX: How much of all this you hear.
+GRIT MIX: How much of all this you hear.
 
 [DRUM]
 SRC A: What layer A is made of.
@@ -853,5 +857,6 @@ PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:
 PrintAfterTheBar: The phrase you just chose starts on the next bar line. Let it play, then {{key:PRINT}} keeps what you heard.
 UndoAgainStops: The next thing to go back is a whole song, and the music is playing. Press {{key:UNDO}} again to stop and have it back.
 UndoOlder: The next thing to go back is more than half a minute old, and the music is playing. Press {{key:UNDO}} again if you mean it.
+UndoNotThat: What you just did on CABLES or TAUGHT is the instrument's, not the song's, and UNDO keeps no record of it: turn the knob back, or teach the controller again. Press {{key:UNDO}} again if you mean the change to the song that it names.
 RedoAgainStops: The same, the other way: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
 ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.

@@ -74,22 +74,10 @@ static MixKnob mixKnob(uint8_t target) {
     return k[target - MIX_FILTER];
 }
 
-bool MoversMode::reaches(uint8_t target) const {
-    if (isMixTarget(target)) return target > MIX_RESO || p_.project().fx.punch[kPunchModel] == 0;   // count-ok: FILTER; REPEAT and TAPE are held at a place, not swept
-    if (mix_) return false;
-    const engines::EngineDesc* d = engines::find(p_.sound().engine);
-    const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
-    if (target < cap::kListenPoints) return pt && pt[target].name;
-    if (target == MTGT_PITCH) return d ? (d->flags & engines::kBends) != 0 : p_.sound().engine == core::unit::Sampler;
-    if (target >= MTGT_SLOT) return slotDef(target) != nullptr;
-    if (target == MTGT_PUMP && p_.curSound() == duckSource(p_.project())) return false;   // (it pushes the others, and has no PUMP itself)
-    return target > MTGT_PITCH && target < kMoverTargetsEnd;
-}
-
 // The value of the lane's own effect behind a target; nullptr: no effect there, or none a mover reaches.
-const core::ParamDef* MoversMode::slotDef(uint8_t target) const {
+static const core::ParamDef* slotDef(const Sound& sound, uint8_t target) {
     if (!isSlotTarget(target)) return nullptr;
-    const fx::lane::Record& r = p_.sound().slots.rec[slotRecord(target)];
+    const fx::lane::Record& r = sound.slots.rec[slotRecord(target)];
     const fx::lane::EffectDesc* d = fx::lane::find(r.effect);
     if (!d) return nullptr;
     const int k = slotPoint(target), at = k ? d->points[k - 1].value : (int)fx::lane::WET;
@@ -97,20 +85,39 @@ const core::ParamDef* MoversMode::slotDef(uint8_t target) const {
     return &d->params[at];
 }
 
-void MoversMode::targetName(uint8_t target, Text& out) const {
-    static const char* const kNames[] = {"PITCH", "FILTER", "LEVEL", "PAN"};
+// Whether the sound itself can be bent, so a mover reaches its PITCH
+static bool bends(const Sound& sound) {
+    const engines::EngineDesc* d = engines::find(sound.engine);
+    return d ? (d->flags & engines::kBends) != 0 : sound.engine == core::unit::Sampler;
+}
+
+bool MoversMode::reaches(uint8_t target, bool ofMix) const {
+    if (isMixTarget(target)) return target > MIX_RESO || p_.project().fx.punch[kPunchModel] == 0;   // count-ok: FILTER; REPEAT and TAPE are held at a place, not swept
+    if (ofMix) return false;
     const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
+    if (target < cap::kListenPoints) return pt && pt[target].name;
+    if (target == MTGT_PITCH) return bends(p_.sound());
+    if (target >= MTGT_SLOT) return slotDef(p_.sound(), target) != nullptr;
+    if (target == MTGT_PUMP && p_.curSound() == duckSource(p_.project())) return false;   // (it pushes the others, and has no PUMP itself)
+    return target > MTGT_PITCH && target < kMoverTargetsEnd;
+}
+
+static void targetName(const Project& pj, const Sound& sound, uint8_t target, Text& out) {
+    static const char* const kNames[] = {"PITCH", "FILTER", "LEVEL", "PAN"};
+    const engines::ListenPoint* pt = engines::pointsOf(sound.engine);
     if (isMixTarget(target)) { const MixKnob k = mixKnob(target); out.add(k.name ? k.name : fxDef(k.view, k.index).name); return; }
     if (target < cap::kListenPoints) out.add(pt && pt[target].name ? pt[target].name : "-");
     else if (target == MTGT_PUMP) out.add("PUMP");
     else if (target == MTGT_RESO) out.add("RESO");
     else if (target >= MTGT_LOW_CUT && target <= MTGT_WIDTH) out.add(engines::colour::kParamDefs[engines::colour::LOW_CUT + target - MTGT_LOW_CUT].name);
     else if (target >= MTGT_LOW && target <= MTGT_COMP) out.add(engines::colour::kParamDefs[engines::colour::LOW + target - MTGT_LOW].name);
-    else if (target >= MTGT_SEND_A && target < MTGT_LOW) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(p_.project().fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
+    else if (target >= MTGT_SEND_A && target < MTGT_LOW) { const int s = target - MTGT_SEND_A; out.add(fxDef(FX_SLOTS, s).list[clampi(pj.fx.slots[s], 0, SLOT_EFFECTS - 1)]); }
     else if (target >= MTGT_PITCH && target < MTGT_SEND_A) out.add(kNames[target - MTGT_PITCH]);
-    else if (const core::ParamDef* def = slotDef(target)) out.add(fx::lane::find(p_.sound().slots.rec[slotRecord(target)].effect)->name).ch(' ').add(strcmp(def->name, "FEEDBACK") ? def->name : "FDBK");   // (CHORUS FEEDBACK has no room on a knob)
+    else if (const core::ParamDef* def = slotDef(sound, target)) out.add(fx::lane::find(sound.slots.rec[slotRecord(target)].effect)->name).ch(' ').add(strcmp(def->name, "FEEDBACK") ? def->name : "FDBK");   // (CHORUS FEEDBACK has no room on a knob)
     else out.ch('-');
 }
+
+void MoversMode::targetName(uint8_t target, Text& out) const { app::targetName(p_.project(), p_.sound(), target, out); }
 
 void MoversMode::targetRest(uint8_t target, Text& out) const {
     namespace colour = engines::colour;
@@ -135,7 +142,7 @@ void MoversMode::targetRest(uint8_t target, Text& out) const {
         const int knob = d && d->listen[target].name ? d->listen[target].knob[0] : engines::kNoParam;
         if (knob != engines::kNoParam) { def = &d->params[knob]; v = s.params[knob]; }
     } else if (target >= MTGT_SLOT) {
-        if ((def = slotDef(target)) == nullptr) return;
+        if ((def = slotDef(p_.sound(), target)) == nullptr) return;
         const fx::lane::Record& r = s.slots.rec[slotRecord(target)];
         const fx::lane::EffectDesc& e = *fx::lane::find(r.effect);
         out.ch(' ');
@@ -149,13 +156,14 @@ void MoversMode::targetRest(uint8_t target, Text& out) const {
     if (def) { out.ch(' '); formatDisplay(out, *def, v); }
 }
 
-Mover MoversMode::readied(int i) const {
+// `sound`: the lane's; null: the whole mix's movers
+static Mover readied(const Sound* sound, int i) {
     using audio::Wave;
     Mover m{};
     m.rate = core::kTicksPerBar;
     m.source = moverWave(Wave::Sine);
     m.target = MTGT_FILTER;
-    if (mix_) {   // a slow sweep of it all, the sides that open and close, a World on the treble, and the echoes into the reverb as ENERGY rises
+    if (!sound) {   // a slow sweep of it all, the sides that open and close, a World on the treble, and the echoes into the reverb as ENERGY rises
         static constexpr uint8_t kTo[cap::kMovers] = {MIX_FILTER, MIX_WIDTH, MIX_HIGH, MIX_INTO};
         m.target = kTo[i];
         m.rate = (int16_t)(core::kTicksPerBar * (i ? 2 : 4));   // count-ok: bars
@@ -164,14 +172,24 @@ Mover MoversMode::readied(int i) const {
         return m;
     }
     if (i == 1) {   // a vibrato on each note; a tremolo where the sound does not bend
-        const bool bends = reaches(MTGT_PITCH);
-        m.target = bends ? MTGT_PITCH : MTGT_LEVEL;
+        m.target = bends(*sound) ? MTGT_PITCH : MTGT_LEVEL;
         m.rate = rateAt(ratePlace(-550));   // count-ok: about 5.5 Hz
         m.start = (uint8_t)audio::WaveStart::EachNote;
         m.fade = 256;   // count-ok: a quarter of a second
     } else if (i == 2) { m.source = moverWorld(0, 0); m.target = MTGT_PAN; }
     else if (i == 3) { m.source = MSRC_VEL; m.target = MTGT_SEND_B; m.follow = MFOL_PER_HIT; }
     return m;
+}
+
+Mover MoversMode::readied(int i) const { return app::readied(mix_ ? nullptr : &p_.sound(), i); }
+
+void depthLabel(const Project& pj, int lane, int i, Text& out) {
+    const bool mix = lane >= kMixLane;
+    const Sound& sound = pj.sounds[mix ? 0 : lane];
+    const Mover& m = (mix ? pj.mixMovers : sound.movers)[i];
+    const uint8_t target = m.source == MSRC_OFF ? readied(mix ? nullptr : &sound, i).target : m.target;
+    if (target < MTGT_SLOT || mix) out.add("TO ");   // (an effect and its knob fill the label)
+    targetName(pj, sound, target, out);
 }
 
 Mover MoversMode::mover(int i) const {
@@ -253,7 +271,7 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
     if (c.bar < 0.0f) { c.dis = true; c.why = b.id == Depth ? mix_ ? Toast::ModelNotFilter : Toast::SoundLacksIt : b.id == Start && wave ? Toast::MixHasNoHits : Toast::OnlyAWave; }
     switch (b.id) {
         case Depth:
-            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add(m.target < MTGT_SLOT || mix_ ? "TO " : "").add(to.c_str()); }   // (an effect and its knob fill the label)
+            if (face_ == ALL) { Text to; depthLabel(p_.project(), lane(), b.arg, to); c.label.add(to.c_str()); }
             else c.label.add("DEPTH");
             if (c.dis) c.value.ch('-');
             else depthText(m, c.value);

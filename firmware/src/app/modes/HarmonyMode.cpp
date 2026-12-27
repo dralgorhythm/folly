@@ -298,8 +298,8 @@ int HarmonyMode::writeSlot(int degree, bool borrow) {
     return at;
 }
 
-void HarmonyMode::setFace(int f) {
-    face_ = (uint8_t)(f > HARMONY && f < FACES ? f : HARMONY);
+void HarmonyMode::open(int spot) {
+    face_ = (uint8_t)(spot > HARMONY && spot <= TAUGHT ? spot : HARMONY);
     p_.dirty();
 }
 

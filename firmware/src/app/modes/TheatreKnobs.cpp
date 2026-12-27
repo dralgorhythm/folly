@@ -61,9 +61,9 @@ void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bi
 }
 
 bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
+    if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // (HOME's ALL FILTER, by the same name)
     if (!fx_.describe(b, c)) return false;
-    const char* own = b.id != FxMode::FxParam ? nullptr : i == Filter ? fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)] : i == Length ? "LENGTH" : nullptr;   // the knob is what it does: FILTER, REPEAT, TAPE
-    if (own) { c.label.clear(); c.label.add(own); }
+    if (b.id == FxMode::FxParam && i == Length) { c.label.clear(); c.label.add("PUMP LENGTH"); }
     return true;
 }
 

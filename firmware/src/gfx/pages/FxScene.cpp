@@ -69,7 +69,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
         if (x > (float)kWidth + 30.0f) break;
         const float glow = scenes::ringing(f.moves, 110.0f, 190.0f, ms * (float)(n + 1)), rock = rocks * sinf(blows + 1.9f * (float)n);
         ++n;
-        const int row = model == PINGPONG && !(n & 1) ? 10 : 0;
+        const int row = model == PINGPONG && !(n & 1) ? nearest(10.0f * own) : 0;   // CROSS: how far out of the others' line it lies
         boat[n] = {l, size, nearest(x + 5.0f * rock), kLine + nearest((78.0f + 2.0f * (float)row) * size - 9.0f * glow - 9.0f * turn.spring() * (n & 1 ? 1.0f : -0.6f) + 7.0f * rocks * cosf(1.3f * blows + 2.3f * (float)n))};
     }
     for (int i = 0; i < kBands; ++i) {   // the lake
@@ -100,7 +100,7 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
             const float whole = 0.92f * b.size;
             const int drawn = whole > 0.62f ? 0 : whole > 0.36f ? 1 : 2;   // count-ok: the sheet's sizes, 52 rows, 32 and 19
             const Figure& e = kBoats[model == TAPE][drawn];
-            const bool about = model == REVERSE || (model == PINGPONG && !(k & 1));   // sailing the other way
+            const bool about = model == REVERSE || (model == PINGPONG && !(k & 1) && own >= 0.5f);   // sailing the other way
             // LORES: its CRUSH makes a boat of fewer and larger pixels, the later the sooner
             constexpr int kLargest = 15;
             static Backdrop coarse[kLargest + 1];
@@ -286,7 +286,7 @@ void combGrass(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc
             }
         }
 }
-void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, [[maybe_unused]] const float* comb = nullptr) {
+void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, const float* comb = nullptr, bool over = false) {
     constexpr int kSurface = 102, kDry = 150, kFrom = 316, kSpan = kWidth - kFrom + 42, kFish = 9, kPx = scenes::kPx;
     constexpr float kTurn = 2.0f * scenes::kPi, kShownSec = 2.0f, kLatestMs = 45.0f;
     const float depth = real(FX_CHORUS, v, 1) / 100.0f, late = real(FX_CHORUS, v, 2), fb = real(FX_CHORUS, v, 3) / 100.0f, apart = 0.5f * kTurn * real(FX_CHORUS, v, 4) / 100.0f, back = real(FX_CHORUS, v, 7) / 100.0f, tone = v[5] / 127.0f, rises = 0.4f + 3.4f * v[0] / 127.0f;   // (rises: as many waves as nine fish a side can draw)
@@ -314,13 +314,14 @@ void chorusReef(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t ac
         for (int side = 1; side >= 0; --side) {   // count-ok: left, right
             const int seen = nearest(255.0f * (0.12f + 0.88f * back) * (again ? 0.75f * fb : 1.0f)), size = again ? 190 : 256;
             for (int k = 0; k < kFish; ++k) {
-                const int x = (k * kSpan / kFish + side * kSpan / (2 * kFish) + swum) % kSpan;
+                const bool back = again && over;   // FEEDBACK turned over: the shadows swim the other way
+                const int x = (k * kSpan / kFish + side * kSpan / (2 * kFish) + (back ? kSpan - swum : swum)) % kSpan;
                 const float u = (float)x / (float)kSpan;
                 bool lit = false;   // the hits go across with them
                 for (const uint32_t past : f.moves.past) { const float at = (float)past / (kShownSec * 1000.0f); lit |= u < at && u > at - 0.09f; }
                 const int y = deep(u, side, again) + nearest(27.0f * turn.spring() * (k & 1 ? 1.0f : -1.0f)) - (lit ? 6 : 0);
                 const Figure& g = kFishFig[(swum / 12 + k) & 1];
-                cv.figure(kFrom - 42 + x, y - 12, g.w, g.h, cast, g.x, g.y, lit ? kWhite : tones[side], lit ? kWhite : mix(tones[side], kWhite, 120), 0, lit ? 255 : seen, 0, 0, size);
+                cv.figure(kFrom - 42 + x, y - 12, g.w, g.h, cast, g.x, g.y, lit ? kWhite : tones[side], lit ? kWhite : mix(tones[side], kWhite, 120), back ? Canvas::kMirror : 0, lit ? 255 : seen, 0, 0, size);
             }
         }
     }
@@ -415,8 +416,9 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
         constexpr int kOwnModel = 1, kOwnNote = 9, kComb = 2;   // count-ok: places in the same list, and one in its MODELs
         const float octaves = (float)(own[kOwnNote] + 10 * ui.project().key) / 120.0f;   // count-ok: tenths of a semitone
         if (own[kOwnModel] == kComb) return chorusReef(cv, f, v, lane, *cast, &octaves);
+        const bool over = v[3] < 0;
         v[3] = (int16_t)abs(v[3]);   // (turned over, the shadows are as plain)
-        chorusReef(cv, f, v, lane, *cast);
+        chorusReef(cv, f, v, lane, *cast, nullptr, over);
     }
 }
 

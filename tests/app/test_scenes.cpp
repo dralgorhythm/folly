@@ -649,7 +649,7 @@ int walkPage(Walk page, int knob) {
         if (bar() == at) break;
         at = bar();
         if (mix && name.compare(0, 4, "PUMP") == 0) { r.tp.hitAtMs[r.pj->fx.comp[kFxDuckSource]] = r.sv.now; r.sv.now += 120; r.ui->tick(); }   // count-ok: ms, as low as a kick presses
-        if (name == "LENGTH") {   // its turn sends the sun up once: how low it is a little later is how long it takes
+        if (name == "PUMP LENGTH") {   // its turn sends the sun up once: how low it is a little later is how long it takes
             r.ui->turn(knob, 1); f.look(); r.ui->turn(knob, -1); r.sv.now += 33; f.look(); r.sv.now += 250; r.ui->tick();   // count-ok: ms
         }
         f.look();

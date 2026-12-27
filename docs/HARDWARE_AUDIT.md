@@ -21,7 +21,9 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 | I2C4 | SCL PD12 / SDA PD13, 10 kΩ pull-ups; U4-U6 at 0x22-0x24 (LEDs); **their INT pins reach no MCU pin** | PCB nets |
 | Encoders | PEC12R-4017F-N0024 ×8; A = PE2, PE3, PE4, PE5, PG6, PG7, PF8, PF9; B = PE6, PA5, PA6, PA7, PG2, PG3, PC14, PC15; 10 kΩ pull-up + 10 kΩ series + 10 nF ⇒ τ ≈ 100 µs (verified on encoder 0 only) | PCB nets, `.ioc` |
 | SD | SDMMC2 CK PD6, CMD PD7, D0-3 PG9-12, 47 kΩ data pull-ups, detect PC13 | PCB nets |
-| Misc | USB-C is **power only** (PA11/PA12 used as sync out); MIDI in PA9 (USART1 half-duplex), out PC6 (USART6); status LEDs LED0-2 on PC1, PC2_C, PC3_C | PCB nets |
+| Misc | USB-C is **power only** (its data pins PA11, PA12 serve sync out); MIDI in PA9 (USART1 half-duplex), out PC6 (USART6); status LEDs LED0-2 on PC1, PC2_C, PC3_C | PCB nets |
+| Sync | Jacks straight to the MCU, no part between. Out (J5): tip PA10 pulse, ring PA12, sleeve PA11, both held low: a mono plug joins them (`tests/lint/sync_gate.sh`; stock raises PA12 as a gate in its MODE-B). In (J4): tip PA15, ring PF6, sleeve PF7 held low. Out is 3.3 V (VDD). In takes 4 V: PA15 is FT and PF6 FT_ha, 5 V only with the internal pulls off AND the power on (off, VDD + 4.0 V is 4 V). The pull-downs stay: an open jack would float, and mains hum at 50 Hz is 24 pulses a beat at 125 BPM | PCB nets, DS13313 rev 2, Table 9 and pin table (the PDF is in the maker's repository) |
+| MIDI | TRS type A. In (J6): tip and ring through 220 Ω to an opto-isolator (H11L1) with a diode against a reversed plug (type B: no notes, no harm). Out (J7): tip PC6 through 47 Ω, ring 3.3 V through 47 Ω, sleeve ground. A mono plug in OUT puts 3.3 V over one 47 Ω 0603 part: 70 mA, 0.23 W, over what that size usually takes; the pins are not in it, and no firmware can stop it | PCB nets |
 
 ## Core, clock and memory
 

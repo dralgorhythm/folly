@@ -35,7 +35,7 @@ This is the mix. The lane you picked is the hill in front, and the other nine ar
 
 | You can | How |
 |---|---|
-| **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 534 presets, 420 samples. |
+| **Find a sound** | Nine engines, from drums and struck metal to bowed strings, grains and samples. 552 presets, 420 samples. |
 | **Bend it** | Three effects on a lane, then an echo and a room for all ten. |
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go, and you are home on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
@@ -84,7 +84,7 @@ Worlds, engines, effects, Starters, cards, kits and presets are all open collect
 <details>
 <summary>More for builders</summary>
 
-- `tools/check_all.sh` runs everything: the host tests, the ARM build, and the website in headless Chrome. The firmware needs the Arm GNU toolchain (`ARM_GNU_ROOT`), and the web version needs Emscripten.
+- `tools/check_all.sh` runs everything: the host tests, the ARM build, and the website in headless Chrome. The firmware needs the Arm GNU toolchain (on the PATH, or `ARM_GNU_ROOT`; on Ubuntu or Debian `apt install gcc-arm-none-eabi`), and the web version needs Emscripten.
 - [How a change goes in](docs/WORKFLOW.md), and [how a release is made](docs/RELEASE.md).
 - [Flashing a board](docs/BRINGUP.md), and [what only the board can prove](docs/BOARD_TESTING.md).
 - [What it may cost](docs/PERFORMANCE.md), in time and memory.

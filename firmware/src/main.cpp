@@ -179,12 +179,9 @@ static void keepPresetIndex() {
     if (board::card.keepIndex()) indexWritten(t0);
 }
 
-static void syncOut(bool pulse, bool gate) {
-    SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16;
-    SYNC_OUT_GATE_GPIO_Port->BSRR = gate ? SYNC_OUT_GATE_Pin : (uint32_t)SYNC_OUT_GATE_Pin << 16;
-}
+static void syncOut(bool pulse) { SYNC_OUT_PULSE_GPIO_Port->BSRR = pulse ? SYNC_OUT_PULSE_Pin : (uint32_t)SYNC_OUT_PULSE_Pin << 16; }
 #if DBOY_AUDIO_AHEAD
-static uint8_t gSync = 0;   // the sync outputs as the block being rendered wants them: bit 0 the pulse, bit 1 the gate
+static uint8_t gSync = 0;   // SYNC OUT's pulse as the block being rendered wants it
 #endif
 #if DBOY_AUDIO_AHEAD   // the load control spends the block made ahead (audio/AheadLoad.h)
 static float blockLoad() { return audioEngine.load.block(); }
@@ -451,12 +448,12 @@ int main() {
 #if DBOY_AUDIO_AHEAD
     // a block's messages and sync leave when the block begins to play, not when it is rendered: that moves with the load
     midi::holdOut();
-    instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse, bool gate) { gSync = (uint8_t)(pulse | gate << 1); });
+    instrument.setSyncPins([] { return (SYNC_IN_PULSE_GPIO_Port->IDR & SYNC_IN_PULSE_Pin) != 0; }, [](bool pulse) { gSync = pulse; });
     instrument.setBlockStart([] { return audioEngine.turnAt(); });
     instrument.setAhead([] { return audioEngine.load.steady(); });
     audioEngine.setSends([] { return AudioEngine::Sends{midi::outMark(), gSync}; }, [](const AudioEngine::Sends& s) {
         midi::releaseOut(s.midi);
-        syncOut(s.sync & 1, s.sync >> 1);
+        syncOut(s.sync);
     });
     audioEngine.startAhead();
 #else

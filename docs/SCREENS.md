@@ -18,7 +18,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
 | M (top right row) | DECK | HAND, SONG, CHANGES | HAND, SONG, CHANGES | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
-| I | INFO | HARMONY, SETUP, EVENING, FINDS | HARMONY, SETUP, EVENING, FINDS | yes | yes |
+| I | INFO | HARMONY, EVENING, FINDS | HARMONY, EVENING, FINDS | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
 
 ## The whole mix: SHIFT and the page's key, in gold
@@ -31,6 +31,7 @@ The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such h
 | ring with a dot (left) (MOD) | MOVERS, ONE MOVER |
 | ring with a dot (middle) (FX) | EFFECT A, EFFECT B |
 | double ring (MIX) | MIX, EQ, COMP, PUMP |
+| I (INFO) | CABLES, LANES, TAUGHT |
 
 ## The line over the lower knobs, the same on every page
 
@@ -67,4 +68,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 47. Deepest key: 4 faces (soft ceiling 3).
+Screens: 49. Deepest key: 4 faces (soft ceiling 3).

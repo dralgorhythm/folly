@@ -34,7 +34,8 @@ class MoversMode final : public ModeController {
     int picked() const { return pick_; }         // the mover turned last: ONE opens it, and it flies the flag
     int reaching() const { return reaching_; }   // ... if it was its DEPTH that turned; -1
     Mover mover(int i) const;                    // the selected lane's, or what stands ready in its place
-    bool reaches(uint8_t target) const;          // the lane's sound has it, and it can move
+    bool reaches(uint8_t target) const { return reaches(target, mix_); }   // the lane's sound has it, and it can move
+    bool reaches(uint8_t target, bool ofMix) const;   // ... for a mover of the whole mix, or of the lane, whichever the page shows
     float cycleMs(int bpm) const;                // how long the picked one takes to come round; one that goes by a hit a beat, by a bar a bar
     float shape(int i) const;                    // what mover i gives out now on its knob's own scale, -1..1: the source at its DEPTH
     // A knob turned with MOD held: a mover reaches `target` by `d` clicks of its DEPTH. The one that does already, else one at rest, that stands ready for
@@ -56,7 +57,6 @@ class MoversMode final : public ModeController {
     uint8_t follows(uint8_t target) const;   // the FOLLOWs it allows (engines::ListenMode bits)
     bool span(const Bind& b, const Mover& m, int& value, int& lo, int& hi) const;   // a knob's place on its travel
     Mover readied(int i) const;
-    const core::ParamDef* slotDef(uint8_t target) const;
 
     Panel& p_;
     uint8_t face_ = ALL;
@@ -64,6 +64,9 @@ class MoversMode final : public ModeController {
     bool mix_ = false;
     uint8_t woken_[cap::kLanes + 1] = {};   // a bit a mover, by lane()
 };
+
+// What the DEPTH of lane `lane`'s mover `i` is called beside the other three (kMixLane: the whole mix's): "TO FILTER", "CHORUS WET"
+void depthLabel(const Project& pj, int lane, int i, Text& out);
 
 }  // namespace app
 

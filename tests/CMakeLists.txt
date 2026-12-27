@@ -412,6 +412,12 @@ with_engines(undo_sweep_test)
 target_compile_definitions(undo_sweep_test PRIVATE DBOY_ALL_PHRASES=1)
 target_compile_options(undo_sweep_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME undo_sweep COMMAND undo_sweep_test)
+add_executable(knob_words_test app/test_knob_words.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(knob_words_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(knob_words_test)
+target_compile_definitions(knob_words_test PRIVATE DBOY_ALL_PHRASES=1)
+target_compile_options(knob_words_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME knob_words COMMAND knob_words_test)
 # A song outlives the build that saved it, and SAVE, KEEP, copies between songs, a slot's kit, UNDO and REDO (#1113)
 add_executable(song_keeps_test app/test_song_keeps.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(song_keeps_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -775,7 +781,7 @@ target_include_directories(slide_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../fir
 target_link_libraries(slide_test PRIVATE fw_dsp)
 target_compile_options(slide_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME slide COMMAND slide_test)
-add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs})
+add_executable(midi_gear_test app/test_midi_gear.cpp ${_gear_srcs} ../firmware/src/board/SessionParts.cpp ../firmware/src/board/SessionViews.cpp ../firmware/src/board/RandomHands.cpp)
 target_include_directories(midi_gear_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(midi_gear_test PRIVATE fw_dsp)
 target_compile_options(midi_gear_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
@@ -800,6 +806,7 @@ add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_name
 add_test(NAME key_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/key_names.sh)   # the device names a key by the symbol printed on it
 add_test(NAME fx_params_reach COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/fx_params_reach.sh)   # #1429: no header includes app/FxParams.h, which changes most days
 add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
+add_test(NAME sync_gate COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sync_gate.sh)   # #2126: SYNC OUT's ring stays low, so a mono plug joins two low pins
 add_test(NAME amber COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/amber.sh)   # amber means only that something waits
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
 add_executable(web_state ../tools/gen_web_state.cpp)

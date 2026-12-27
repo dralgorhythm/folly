@@ -152,7 +152,7 @@ void Ui::readKnock() {
     left_.calls = true;
     left_.quiet = own;
     setMode(Mode::Info);
-    harmonyMode_.setFace(HarmonyMode::KNOCK);
+    harmonyMode_.open(HarmonyMode::KNOCK);
 }
 
 __attribute__((noinline)) void Ui::writeKnock() {   // (its text must not lie on the stack under the rest of a pass)

@@ -612,7 +612,12 @@ inline const ScreenStateList& screenStates() {
              r.mixPage(MixPages::SendA); r.ui->turn(1, 40); r.ui->turn(3, 40); r.ui->turn(4, 60);
              r.struckLane(r.ui->part(), 530);
          }},
-        {"project-info", [](Rig& r) { r.pj->tempLand = app::TEMP_LAND_BAR; r.key(Key::Info); r.shiftKey(Key::Right); r.ui->tick(); }},   // INFO's SETUP face, project row: KEY, SCALE, CLOCK, TEMP RELEASE and LAND
+        {"project-info", [](Rig& r) { r.shiftKey(Key::Info); r.ui->tick(); }},   // CABLES: how the four sockets are used
+        {"cables_led", [](Rig& r) {   // CABLES while another machine leads: its clock on the wire, the lamp on that pole, lanes in their windows, a key just in
+             makeDemo(*r.pj); leader(r.tp, 1); r.tp.extBpm = 124; r.tp.wires.set(app::Wire::KeysPlay, 0);
+             r.shiftKey(Key::Info); r.tp.playing = 1; ++r.tp.playGen; r.tp.clockExt = 1; r.tp.gstep = r.tp.shownStep = 5; r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
+             for (int t = 0; t < 24 * 7; ++t) { r.tp.ticksOut = r.tp.ticksIn = app::Arrivals::more(r.tp.ticksIn, r.sv.now * app::Arrivals::kFine); if (t % 12 == 0) r.tp.pulsesOut = app::Arrivals::more(r.tp.pulsesOut, r.sv.now * app::Arrivals::kFine); r.sv.now += 20; if (t == 164) r.tp.hitAtMs[0] = r.tp.hitAtMs[6] = r.sv.now; r.ui->tick(); }
+         }},
         {"clock_waits", [](Rig& r) { makeDemo(*r.pj); leader(r.tp, 2); r.tp.clockExt = 2; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the frame on III, and the word over it
             int li = 0;
@@ -719,12 +724,12 @@ inline const ScreenStateList& screenStates() {
             r.ui->turn(3, 1);
             r.ui->tick();
         }},
-        {"evening", [](Rig& r) { r.key(Key::Info); r.shiftKey(Key::Right); r.shiftKey(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's third: three knocks from the other shore, and yours
+        {"evening", [](Rig& r) { r.key(Key::Info); r.shiftKey(Key::Right); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // INFO's second: three knocks from the other shore, and yours
         {"finds", [](Rig& r) {   // INFO's last: a light for each thing found
              for (int id : {2, 3, 5, 6, 8, 9, 13, 14, 16, 19, 21, 25, 26, 32}) r.sv.finds += std::to_string(id) + " NIGHT BUS\n";
              r.ui->readControllers();
              r.key(Key::Info); r.ui->turn(0, 0);
-             for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
+             for (int i = 0; i < 2; ++i) r.shiftKey(Key::Right);
              r.ui->turn(1, 1);
          }},
         {"harmony", [](Rig& r) {   // INFO's face one, the jetty (#1923): A minor, four boats, the third borrowed and where you stand; the second sounding
@@ -797,7 +802,24 @@ inline const ScreenStateList& screenStates() {
             r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn; r.tp.queuedSlot = 2;
             r.ui->tick();
         }},
-        {"project-midi", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::Info); r.shiftKey(Key::Right); for (int i = 0; i < 9; ++i) r.key(Key::Down); r.ui->tick(); }},   // INFO, on lane 9
+        {"project-midi", [](Rig& r) { 
+             r.pj->sounds[6].out = {11, 0, app::PLAYS_OUT, 12}; r.pj->sounds[5].out.plays = app::PLAYS_HERE; r.pj->sounds[1].out.note = 39;
+             r.shiftKey(Key::Info); r.key(Key::Right); r.ui->layerDown(6); r.ui->layerUp(6);
+             r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
+             r.ui->tick();
+         }},   // LANES: the bass plays another machine, and a key just came in for it
+        {"taught", [](Rig& r) {
+             r.pj->grounds[0].worlds[0].type = core::unit::Fireflies;
+             const auto knob = [&](int cc, int ch, char kind, int at, int unit, int index) { r.sv.controllers += std::to_string(cc) + " " + std::to_string(ch) + " " + kind + " " + std::to_string(at) + " " + std::to_string(unit) + " " + std::to_string(index) + "\n"; };   // (as the card has them: docs/MIDI.md)
+             knob(74, 1, 'V', 6, core::unit::Colour, engines::colour::FILTER); knob(71, 1, 'V', 6, core::unit::Prism, 2); knob(20, 1, 'V', 3, core::unit::Prism, 5); knob(16, 1, 'W', 0, 0, 1);
+             knob(11, 1, 'T', 0, 0, 0); knob(7, 1, 'M', 0, 0, 0); knob(17, 2, 'N', 1, 0, 0); knob(18, 2, 'V', 0, core::unit::Modal, 3);
+             r.ui->readControllers();
+             r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right);
+             for (const auto& c : {std::pair<int, int>{74, 88}, {71, 30}, {16, 64}, {7, 100}, {74, 96}}) r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)c.first, (uint8_t)c.second});
+             r.ui->midiKnobs(); r.ui->tick();
+         }},   // TAUGHT: the controller that just moved came to its row
+        {"taught_none", [](Rig& r) { r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); r.ui->tick(); }},   // ... with nothing taught
+        {"home_out_only", [](Rig& r) { r.pj->sounds[6].out.plays = app::PLAYS_OUT; r.ui->layerDown(6); r.ui->layerUp(6); r.ui->tick(); }},   // the bass is another machine's: shutters, and its key says so
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);
              int row = 0;

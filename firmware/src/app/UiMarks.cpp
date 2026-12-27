@@ -9,7 +9,7 @@ namespace app {
 // The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the second face of INFO (the list) and of DECK
 // (the song).
 ModeController& Ui::controller() {
-    if (ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST) return projectMode_;
+    if (onWires()) return projectMode_;
     if (onKnock()) return knockMode_;
     if (onFinds()) return findsMode_;
     if (onSong()) return rowMode_;
@@ -32,7 +32,7 @@ BindCtx Ui::bindCtx(const Bind& bd) const {
     Ground& g = pj_.grounds[tp_.pat];
     ex_ = stepEx(ps.sel, ps.cursor);
     ex_.note = (int8_t)clampi(stepNotch(pj_, g, ps.sel, stepAt(g, ps.sel, ps.cursor)), lim::kNote.lo, lim::kNote.hi);
-    return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, projectMode_.midiLane(), bd.arg};
+    return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, ps.sel, bd.arg};
 }
 
 // The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from

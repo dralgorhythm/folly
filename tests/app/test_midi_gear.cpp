@@ -1,5 +1,6 @@
 // Folly beside another machine on a MIDI cable: a drum machine that follows its clock, and a sequencer it follows. Both are heard from the outside,
 // by the bytes on the cable: a follower only knows START, the ticks and the notes, so that is what is measured.
+#include <algorithm>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -21,6 +22,8 @@
 #include "app/Ui.h"
 #include "audio/Instrument.h"
 #include "audio/Sounds.h"
+#include "board/CableCount.h"
+#include "board/SessionParts.h"
 #include "midi/ControlMap.h"
 #include "midi/MidiParser.h"
 #include "../play/WorldProjects.h"
@@ -44,7 +47,9 @@ struct Follower {
     std::vector<double> clocks;   // when each came
     int ticks = 0, starts = 0, stops = 0, out[16][128] = {};
     bool running = false;
+    std::vector<std::pair<int, int>> patches;   // a program change: its channel and its number, from 0
     void bytes(const uint8_t* b, int n, double now) {
+        if (n == 2 && b[0] >> 4 == 12) { patches.push_back({b[0] & 15, b[1]}); return; }
         if (n == 1) {
             if (*b == 0xFA) ++starts, ticks = 0, running = true;
             if (*b == 0xFC) ++stops, running = false;
@@ -830,6 +835,18 @@ static void whoLeads() {
 
 // SENDS lets out what it says and nothing else
 static void whatGoesOut() {
+    {   // CABLES draws the clocks that went out, not those that might have: none while Folly waits for a leader that is gone
+        std::unique_ptr<Project> a(new Project);
+        makeSong(*a, "A SONG", 1, 120, 1);
+        Rig r(*a);
+        const auto counted = [&] { return (int)(uint8_t)r.tp->ticksOut; };
+        r.lead(120); r.send(midi::Type::Start); r.seconds(3);
+        const int went = (int)r.f.clocks.size();
+        ok(went > 100 && counted() == (went & 255), "every clock out is counted: " + std::to_string(counted()) + " of " + std::to_string(went));
+        ok((int)((r.tp->ticksOut >> 8) / Arrivals::kFine) - (int)(r.f.clocks.back() * 1000) <= 1, "and the last one's time is when it went");
+        r.lead(0); r.seconds(3);
+        ok(r.tp->playing && counted() == (went & 255) && !r.ui->cable(Ui::TicksOut).on, "the leader gone: nothing runs out");
+    }
     std::unique_ptr<Project> a(new Project);
     for (int s = 0; s <= kWires[(int)Wire::Sends].top; ++s) for (const int who : {0, 1}) {
         makeSong(*a, "A SONG", 1, 120, who);
@@ -850,7 +867,7 @@ static void rates() {
     static bool high, outWas;
     static int risen;
     static std::vector<double> up;
-    const auto pins = [](Rig& r) { high = outWas = false; risen = 0; up.clear(); r.inst->setSyncPins([] { return high; }, [](bool p, bool) { if (p && !outWas) { ++risen; up.push_back(gNow); } outWas = p; }); };
+    const auto pins = [](Rig& r) { high = outWas = false; risen = 0; up.clear(); r.inst->setSyncPins([] { return high; }, [](bool p) { if (p && !outWas) { ++risen; up.push_back(gNow); } outWas = p; }); };
     const auto even = [](double every) { int bad = 0; for (size_t i = 1; i < up.size(); ++i) bad += fabs(up[i] - up[i - 1] - every) > 2.1 * kBlock / kRate; return bad; };
     for (int in = 0; in <= kWires[(int)Wire::RateIn].top; ++in) for (const int out : {1, 4, 5}) for (const double bpm : {60.0, 120.0, 200.0}) {
         makeSong(*a, "A SONG", 1, 110, 2);
@@ -1053,6 +1070,175 @@ static void keysOnScreen() {
     ok(rings(7), "a drum lane on screen is played as well");
 }
 
+// Where a lane's notes go: SENDS TO, AS NOTE, PLAYS and PATCH (app/Model.h LaneOut)
+static void lanesOut() {
+    std::unique_ptr<Project> a(new Project);
+    const auto on = [](const Rig& r, int ch) { int n = 0; for (const auto& k : r.f.notes) n += k.ch == ch - 1; return n; };
+    makeSong(*a, "OUT", 3, 120, 0);
+    for (const int to : {0, 7}) for (const int as : {0, 50}) for (int plays = 0; plays < kLanePlays; ++plays) {
+        a->sounds[0].out = {(uint8_t)to, (uint8_t)as, (uint8_t)plays, 0};
+        Rig r(*a);
+        r.key(Key::Play);
+        bool here = false;
+        for (int i = 0; i < 40; ++i) { r.seconds(0.05); here |= r.inst->activeVoices(0) > 0; }
+        const std::string how = " (to " + std::to_string(to) + ", as " + std::to_string(as) + ", " + std::to_string(plays) + ")";
+        const int out = on(r, to ? to : 3);
+        ok(here == (plays != PLAYS_OUT), "it sounds here" + how);
+        ok(plays == PLAYS_HERE ? r.f.notes.empty() : abs(out - 16) <= 1 && (int)r.f.notes.size() == out, "and goes out on its channel" + how + ": " + std::to_string(out) + " of " + std::to_string(r.f.notes.size()));
+        bool right = true;
+        for (const auto& n : r.f.notes) right &= !as || n.note == as - 1;
+        ok(right, "as its note" + how);
+        r.key(Key::Stop); r.seconds(0.2);
+        ok(r.f.hanging() == 0, "and each has its end" + how);
+        ok(r.f.patches.empty(), "LEAVE tells no patch" + how);
+    }
+    {   // a keyboard on a lane that only goes out
+        makeSong(*a, "KEYS OUT", 3, 120, 0);
+        for (auto s : laneEd(*a, 0, 0).st) s.ov = 0;
+        a->sounds[0].out = {7, 0, PLAYS_OUT, 0};
+        Rig r(*a);
+        r.ui->layerDown(0); r.blocks(4);
+        const std::string said = r.ui->toast() ? r.ui->toast() : "";
+        r.ui->layerUp(0); r.seconds(2);
+        ok(r.f.notes.size() == 1 && r.f.hanging() == 0, "its lane key plays the machine, and lets it go");
+        ok(said == "LANE 1: OUT ONLY", "its lane key says why it is silent here");
+        r.f.notes.clear();
+        r.send(midi::Type::NoteOn, 2, 64, 90); r.blocks(20);
+        ok(r.inst->activeVoices(0) == 0 && r.f.notes.size() == 1 && on(r, 7) == 1 && r.f.notes[0].note == 64, "a key goes on to the lane's machine");
+        r.send(midi::Type::ControlChange, 2, 64, 127); r.send(midi::Type::NoteOff, 2, 64, 0); r.blocks(20);
+        ok(r.f.hanging() == 1, "the pedal holds it there too");
+        r.send(midi::Type::ControlChange, 2, 64, 0); r.blocks(20);
+        ok(r.f.hanging() == 0, "and lets it go");
+        r.tp->wires.set(Wire::Thru, 1);
+        r.pj->sounds[0].out.ch = 3;
+        r.f.notes.clear();
+        r.send(midi::Type::NoteOn, 2, 65, 90); r.blocks(20); r.send(midi::Type::NoteOff, 2, 65, 0); r.blocks(20);
+        ok(r.f.notes.size() == 1 && r.f.hanging() == 0, "with THRU on the same channel it goes once");
+    }
+    {   // PATCH: once as the song comes in, at each turn, and not again by itself
+        makeSong(*a, "PATCH", 3, 120, 0);
+        a->sounds[0].out.patch = 12;
+        a->sounds[4].midiCh = 3; a->sounds[4].out.patch = 99;   // (another on that channel: the first lane's is told)
+        a->sounds[5].midiCh = 9; a->sounds[5].out.patch = 128;
+        Rig r(*a);
+        r.seconds(0.2);
+        const std::vector<std::pair<int, int>> both = {{2, 11}, {8, 127}};
+        auto told = r.f.patches;
+        std::sort(told.begin(), told.end());
+        ok(told == both, "each machine is told its patch, once: " + std::to_string(told.size()));
+        midi::Event e;
+        while (r.control.pop(e)) {}
+        r.seconds(1); r.send(midi::Type::ProgramChange, 2, 11); r.blocks(1);
+        ok(!r.control.pop(e), "its own patch, back by a slow way, is no song change");
+        r.send(midi::Type::ProgramChange, 2, 5); r.blocks(1);
+        ok(r.control.pop(e) && e.data1 == 5, "another machine's is");
+        r.pj->sounds[0].out.patch = 0; r.pj->sounds[4].out.patch = 0; r.blocks(12);
+        r.send(midi::Type::ProgramChange, 2, 11); r.blocks(1);
+        ok(r.control.pop(e) && e.data1 == 11, "and that one too, once no lane has it");
+        r.pj->sounds[0].out.patch = 12; r.pj->sounds[4].out.patch = 99;
+        r.f.patches.clear();
+        r.key(Key::Play); r.seconds(1);
+        ok(r.f.patches.empty(), "none while it plays");
+        r.pj->sounds[0].out.patch = 13; r.blocks(12);
+        ok(r.f.patches.size() == 1 && r.f.patches[0].second == 12, "a turn is told at once");
+        r.f.patches.clear();
+        r.key(Key::Stop); r.seconds(0.2);
+        r.key(Key::Stop); r.key(Key::Play); r.seconds(0.2); r.key(Key::Stop); r.seconds(0.2);
+        ok(r.f.patches.empty(), "STOP and PLAY tell none: what the player turned on the synth stays");
+        r.pj->sounds[0].out.patch = 14; r.blocks(12); r.pj->sounds[0].out.patch = 13; r.blocks(12);
+        ok(r.f.patches.size() == 2 && r.f.patches[1].second == 12, "away and back tells one switched on late");
+        r.f.patches.clear();
+        r.tp->wires.set(Wire::Sends, 1); r.pj->sounds[0].out.patch = 20; r.seconds(0.2);
+        ok(r.f.patches.empty(), "CLOCK+START sends none");
+    }
+}
+
+// The card's cable run (board/SessionParts.h Cables), as the runner plays it: with both cables in, with none, with a message lost and with pulses that don't arrive
+static void cableRun() {
+    enum Cables { None, Both, Losing, NoSync };
+    static bool cabled;
+    static int out, in, errors, lose;
+    static std::vector<std::pair<double, midi::Event>> wire;
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 0);
+    for (const Cables how : {Both, None, Losing, NoSync}) {
+        Rig r(*a);
+        r.tp->wires.reset();
+        wire.clear(); out = in = errors = 0;
+        cabled = how != None;
+        lose = how == Losing ? 900 : 0;   // the message that never comes: in the first part
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) {
+            static midi::Parser p;
+            out += n;
+            if (lose && !--lose) return true;
+            for (int i = 0; i < n; ++i) { midi::Event e; if (p.feed(b[i], e) && cabled) wire.push_back({gNow + 0.002, e}); }
+            if (cabled) in += n;
+            return true;
+        });
+        static bool pin;
+        pin = false;
+        if (how == Both || how == Losing) r.inst->setSyncPins([] { return pin; }, [](bool pulse) { pin = pulse; });
+        else r.inst->setSyncPins([] { return false; }, [](bool) {});
+        board::PartTour t(board::PartTour::Cables);
+        board::CableCount c;
+        const auto bytes = [&] { return board::CableCount::Bytes{(uint32_t)in, (uint32_t)out, (uint32_t)errors}; };
+        std::vector<std::string> lines;
+        r.key(Key::Play);
+        for (int i = 0; i < 400000 && !t.done(); ++i) {
+            while (!wire.empty() && wire[0].first <= gNow) { r.in.push(wire[0].second); wire.erase(wire.begin()); }
+            r.blocks(1);
+            if (i % 8) continue;   // (a pass of the main loop: 6 ms)
+            c.look(*r.pj, *r.tp);
+            const bool over = t.step(*r.ui, *r.pj, *r.tp, r.sv.now);
+            if (over) { char s[700]; c.line(s, sizeof s, *r.tp, bytes()); lines.push_back(s); printf("%s: %s", t.name(), s); }
+            if (over && t.at() == 2) ok(r.ui->place() == Place::Info, "the last part is on CABLES");
+            if (t.started()) c.begin(*r.tp, bytes());
+        }
+        ok(lines.size() == 3 && r.tp->playing, "three parts, and it still plays");
+        for (size_t i = 0; i < lines.size(); ++i) {
+            const auto says = [&](const char* w) { ok(lines[i].find(w) != std::string::npos, std::string(w) + " in " + lines[i]); };
+            says(how == None ? "midi=NONE" : how == Losing && i == 0 ? "midi=FAIL" : "midi=PASS");
+            says(how == None || how == NoSync ? "sync=NONE" : "sync=PASS");
+            says(i ? "rate=24" : "rate=2 ");
+            if (how == Both) says(i ? "loop_found=0" : "loop_found=1");
+            if (how == Both && i) says("notes_back=0");
+        }
+    }
+}
+
+// The card's run with nothing in SYNC IN (Unplugged): a still pin passes; mains hum, one spike, or a run that doesn't listen can't
+static void unpluggedRun() {
+    enum Pin { Still, Hum, Spike, Deaf };
+    static Pin how;
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 0);
+    for (const Pin h : {Still, Hum, Spike, Deaf}) {
+        how = h;
+        Rig r(*a);
+        static double from;
+        r.inst->setSyncPins([] { const double t = gNow - from; return how == Hum ? fmod(t, 0.02) < 0.01 : how == Spike && t > 30 && t < 30.002; }, nullptr);
+        board::PartTour t(board::PartTour::Unplugged);
+        board::CableCount c;
+        std::string line;
+        int lines = 0;
+        r.key(Key::Play); r.seconds(1);   // (the run opens on a song that plays)
+        from = gNow;
+        for (int i = 0; i < 100000 && !t.done(); ++i) {
+            r.blocks(1);
+            if (i % 8) continue;
+            c.look(*r.pj, *r.tp);
+            if (t.step(*r.ui, *r.pj, *r.tp, r.sv.now)) { char s[200]; c.emptyLine(s, sizeof s, *r.tp); line = s; ++lines; printf("%s: %s", t.name(), s); }
+            if (t.started()) c.begin(*r.tp, {});
+            if (how == Deaf && t.at() == 0) r.tp->wires.set(Wire::PulsesIn, 0);
+        }
+        const auto says = [&](const char* w) { ok(line.find(w) != std::string::npos, std::string(w) + " in " + line); };
+        ok(lines == 1, "one part");
+        says(h == Still ? "sync=PASS" : h == Deaf ? "sync=NONE" : "sync=FAIL");
+        if (h == Still) says("listens=1 pulses_in=0 started=0 steps=0");
+        if (h == Hum) says("started=1");
+    }
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -1075,6 +1261,9 @@ int main() {
     loopback();
     thru();
     keysOnScreen();
+    lanesOut();
+    cableRun();
+    unpluggedRun();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

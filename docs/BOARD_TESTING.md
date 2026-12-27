@@ -69,7 +69,7 @@ test ends, the firmware writes the result to it (`soak ... error=0` = passed; an
 ### The demo by itself, and the two-hour run (`NEMSHOW.TXT`)
 
 An empty file `NEMSHOW.TXT` at the card's root makes every start play the demo's own song (`app::makeDemoSong`: 88 bars, a little over 3 minutes)
-round and round. INFO, SETUP, the three bars twice does the same without the file. Any key, lane key or knob ends it and gives the song in memory back. Any build
+round and round. CABLES (nine dots and INFO), the three bars twice does the same without the file. Any key, lane key or knob ends it and gives the song in memory back. Any build
 does this. With `NEMDIAG.TXT` on the card too, the start and each lap **add** a line to it (and so does the usual block after the STOP), so nothing is
 written over until the next power-on:
 
@@ -138,11 +138,18 @@ over the full mix without a SCALE and with one, and on `K19B` with every lane on
 `K19B` is main with every song's notes stored another way (#1935), and plays the runs that touch notes, songs and pages again with the same hands, over the songs that K19 left in `_HANDS`: it has to open those (`song=loaded` on its first `start` line), and never write over them unasked.
 Without `K19B` the card goes on to the release. Limits: K18's, and a song's average no higher than on K17. `unpacked` above 430 and up to 450 passes too; more is for the flash room to look at, and stops nothing.
 
-**K20** (table `kK20`, #1176, #1896): a night's card, in place of K19, which was never played. It is the first start of a main whose start-up, drivers and C library changed (`docs/board_checks/start-and-drivers.md`: how to take each cut out alone), so `by hand` comes first,
+**K20** (#1176, #1896; its table went when K21's came, and its commit has it): a night's card, in place of K19, which was never played. It is the first start of a main whose start-up, drivers and C library changed (`docs/board_checks/start-and-drivers.md`: how to take each cut out alone), so `by hand` comes first,
 a person's five minutes: PLAY, every key and knob, the lights, the card out and in while it plays, and a cable from MIDI OUT to MIDI IN if there is one; STOP held for 3 s ends it. The rest needs nobody, some three hours, by worth: the card written, the songs, every page,
 K19's runs, and ninety minutes of hands with the seeds 150 to 239. `K20B` is the same commit with `DBOY_FOUR_WORLDS`, and plays `worlds` alone (`docs/board_checks/four-worlds.md` has the limits: K20's songs are what it is held against). Then the release.
 A log's `seen` line has what was pressed and turned since power-on, a bit each: `keys` by `app::Key`, `lanes`, the knobs `up` and `down`.
 Limits: K19's, and in `by hand` `keys=ffffffff lanes=3ff up=ff down=ff` (a bit that is missing is a key nobody pressed, or a dead one: ask), `card_restarts=1`, with the cable `midi_in` within 20 of `midi_out` and `midi_errors=0`. The way back is main 113d3e47's release.
+
+**K21** (table `kK21`, #1896): what no card before it carried. `cables` comes first and alone: two stereo cables, MIDI OUT to MIDI IN and SYNC OUT to SYNC IN, in and out only with the power off (`docs/board_checks/cables.md`). `by hand` waits for PLAY, so the power can go once more
+and the cables with it; K20's five minutes, less what its log settled. `sync in, empty` then says whether an open socket is taken for a clock. Without cables `cables` says NONE, and nothing waits for them.
+`new knobs gov` plays the dearest Starter as it is, then with every lane's LOW CUT, with TILT and WIDTH too, with the mix's own (LOW CUT, TILT, MONO LOW, KEEP LOW, GRIT MIX, COMP's MIX and LOW CUT, PUMP's TAILS), with the mix's four gold movers, with all of these;
+then a loop with its LOOP IN on all ten lanes, and the synth lanes on MODAL, STRING and FM with their new knobs far up. `slots` has eight parts more, a lane effect each with its ninth knob at the far end; against the same effect a few parts earlier.
+`engine views` ends with twelve pages more: KNOBS held, the sampler's LOOP, the mix's FILTER, EQ, COMP and movers, CABLES, LANES and TAUGHT. The rest is K20's, less what its log settled, and ninety minutes of hands, seeds 240 to 329. `K21B` is for `DBOY_FOUR_WORLDS`, if K20B left a question.
+Limits: K20's; in `new knobs gov` 0 late blocks in every part. `ALL OF THESE` is more than any song asks for, so what the governor takes there is noted and is no finding. `unpacked` is read against K20's (#2103, #2106).
 
 ### Staged changes (A/B builds)
 

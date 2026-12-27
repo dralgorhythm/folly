@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5161 KB
+Samples' room, at least: 5130 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -206,7 +206,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.three.moved | 12646 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4787 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
 | fx.strip | 1600 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
-| fx.strip.cut | 1736 | a lane's LOW CUT alone, stereo, with the bench's copy (fx/LowCut.h; the mix's LOW CUT is the same) |
+| fx.strip.cut | 1220 | a lane's LOW CUT alone, stereo, with the bench's copy (fx/LowCut.h; the mix's LOW CUT is the same) |
 | fx.strip.wide | 598 | a lane's WIDTH alone, with the bench's copy |
 | fx.grit | 2296 | the mix's DRIVE, BITS and RATE, all three up (#1242). At 0 it is a compare |
 | fx.comp | 1902 | COMP, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it |

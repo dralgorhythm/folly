@@ -22,8 +22,9 @@ int Ui::levelPage() const { return (int)ps.mode << 8 | spot().face; }
 
 // ---- the knobs behind the knobs: while the knob key is held each of them shows the one that lies behind it, and lets it go again. HOME and MOVERS bind
 // theirs themselves (modes/); a sound page takes those of the page behind it, and MIX's EQ everything's.
-// Only the knobs change: the scene stays (Ui::page), and shows what a turn does to it.
-bool Ui::layered() const { return holds_.front >= 0 || ps.mode == Mode::Play || (onSetup() && infoRow() == 0) || (ps.mode == Mode::Movers && moversMode_.face() == MoversMode::ALL); }
+// Only the knobs change: the scene stays (Ui::page) until one of them turns. Then theirs is there, and shows what the turn does; so a key that is
+// pressed and let go again never flashes a picture.
+bool Ui::layered() const { return holds_.front >= 0 || ps.mode == Mode::Play || onCables() || (ps.mode == Mode::Movers && moversMode_.face() == MoversMode::ALL); }
 void Ui::turnOver() {
     if (holds_.front >= 0) return;
     if (ps.mode == Mode::Sound) {
@@ -36,6 +37,7 @@ void Ui::turnOver() {
         mixerMode_.turnOver(true);
     } else return;
     holds_.page = levelPage();
+    holds_.seen = false;
     dirty();
 }
 void Ui::turnBack() {
@@ -201,7 +203,7 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
+    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -216,7 +218,7 @@ void Ui::goTo(const Spot& s) {
     setMode(m, s.page);
     if (m == Mode::Fx) slotPages_.setPlace(s.face);
     else if (m == Mode::Mixer) mixerMode_.open(s.face);
-    else if (m == Mode::Info) harmonyMode_.setFace(s.face);
+    else if (m == Mode::Info) harmonyMode_.open(s.face);
     else if (m == Mode::Movers) moversMode_.open(s.face);
     else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();

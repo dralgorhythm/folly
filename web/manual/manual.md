@@ -126,9 +126,14 @@ One line runs along the bottom of every page, over the lower knobs. Its parts al
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a page shows the second eight that lie behind its knobs, or, where it has none, turns every knob in big steps and says so. Let go and the first are back. On HOME those are `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and `REVERB`, `RESO`, `PUMP` and `PAN` of the lane under it. On {{key:MOD}} you pick what each mover moves, and what moves it. Many sound pages have them too: behind the filter on {{key:BODY}} is the second one.
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a page shows the second eight that lie behind its knobs, or, where it has none, turns every knob in big steps and says so. Let go and the first are back. Turn one while you hold the key:
 
-On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place.
+- On HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN` under it.
+- On {{key:MOD}}: what each mover moves, and what moves it.
+- On {{key:MIX}} and its `EQ`: the same page for the whole mix, in gold.
+- On the sound pages of a PRISM lane: the second oscillator behind {{key:EXCITE}}, the second filter behind {{key:BODY}}. A DRUM lane has more of {{key:EXCITE}} there, and {{key:COLOUR}} has the `GRIT` page of a PRISM or a sampler lane.
+
+On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
@@ -419,10 +424,12 @@ Two layers, A and B. A kick is a sine that falls, plus a click. A snare is a ton
 Its chords are {{list:FM/CHORD}}.
 
 ### MODAL
+A stick and the thing it hits. {{knob:MODAL/BOUNCE}} drops the stick and lets it fall again, as in the sound `Dropped Marble`. {{knob:MODAL/RISE}} leans it in and rubs, as in `Rubbed Skin`.
 {{engine:MODAL}}
 The materials are {{list:MODAL/MATERIAL}}.
 
 ### STRING
+A string and a hand. It can sit on a wooden box: turn {{knob:STRING/WOOD}} up and {{knob:STRING/BOX}} is how big the box is, from `Cigar Box` to `Attic Cello`.
 {{engine:STRING}}
 
 ### BOW
@@ -465,7 +472,7 @@ Put a loop on the lane, go to `SLICE` and turn {{knob:SAMPLER/MODE}} to `STEP`. 
 {{screen:SLICE EDIT|One slice}}
 
 ### Loops
-On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place.
+On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place. {{knob:SAMPLER/LOOP IN}} plays what comes before the loop once, so a real attack can lead into a note without an end.
 
 ## recording | Recording
 
@@ -487,7 +494,7 @@ That is the recorder for sound. {{key:REC}} on its own records your playing: see
 
 {{shot:colour|The same eight knobs on every lane.}}
 
-{{key:COLOUR}} is the last thing that happens to a sound before its effects, and it is the same for every sound. The four knobs on top are a filter, and the four below wear the sound down.
+{{key:COLOUR}} is the last thing that happens to a sound before its effects, and it is the same for every sound. The four knobs on top are a filter, and the four below wear the sound down. On a PRISM or a sampler lane, {{key:FACE ON}} goes to `GRIT`, eight more ways to wear it.
 
 {{knobs:COLOUR/COLOUR}}
 
@@ -653,7 +660,7 @@ The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL
 ### The big moment
 Hold {{key:SHIFT}}, press {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL`, two knobs along:
 
-- `FILTER` closes the mix down to the left, and thins it out to the right.
+- `FILTER` closes the mix down to the left, and thins it out to the right. Turn {{knob:WHOLE MIX/KEEP LOW}} up and the kick stays while the rest goes.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
 - `TAPE` stops the song like a hand on the reel to the left, and the further you turn, the sooner it stops. To the right the pitch wobbles, like a tired cassette.
 
@@ -784,7 +791,7 @@ A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds
 
 ## show | Let it play by itself
 
-Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} for its second page, then press {{key:OK}} twice. The demo goes round and round.
+Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Hold {{key:SHIFT}} and press {{key:INFO}}, then press {{key:OK}} twice. The demo goes round and round.
 
 Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. Only the last pass {{key:PRINT}} would have kept is gone.
 
@@ -792,9 +799,9 @@ To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at
 
 ## shore | An evening by the water
 
-{{shot:evening|The third face of INFO, with the song stopped. Somebody is on the other shore.}}
+{{shot:evening|The second face of INFO, with the song stopped. Somebody is on the other shore.}}
 
-Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice. It is evening. After a moment, somebody across the water knocks three times.
+Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}}. It is evening. After a moment, somebody across the water knocks three times.
 
 Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Knock again and it goes on. Each hit of yours lights a lamp on the shore, and it gets later as you play.
 
@@ -811,7 +818,7 @@ There are {{word:finds}} things on Folly to try, and it notices when you do one:
 
 While a song plays, Folly says nothing. After {{key:STOP}} the screen tells you what you found. A song that came with Folly finds nothing by itself: it has to be your doing.
 
-Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} three times to see them all.
+Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice to see them all.
 
 {{knobs:INFO/FINDS}}
 
@@ -823,38 +830,54 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 ## midi | MIDI
 
-{{shot:project-midi|Every lane and the channel it is on.}}
+{{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 
-The second page of {{key:INFO}} is the setup: {{key:SHIFT}} with {{key:FACE ON}} from the first. The first row says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. Press {{key:LANE DOWN}} for a lane's.
+Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it, and undo does not turn it back. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
-{{knobs:INFO/SETUP}}
-{{screen:INFO LANE|On a lane}}
+{{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
+
+What runs along a wire is what is on that cable now. Bright runs are a clock, a long one for each beat, and a window lights when its lane plays. The last note that came in stands beside MIDI IN. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
+
+{{knobs:INFO/CABLES}}
+{{knobs:INFO/LANES}}
 
 Plug in a keyboard and play: it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums. For a sequencer that plays several lanes at once, turn {{knob:INFO/KEYS PLAY}} to `BY CHANNEL`. Then a lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
-A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
+A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which {{knob:INFO/SENDS TO}} shows.
+
+A lane that plays a synthesizer or a drum machine: set {{knob:INFO/SENDS TO}} to its channel, and {{knob:INFO/PLAYS}} to `OUT ONLY` if you want to hear it only there. Its shutters close, on HOME too, and a keyboard goes on to that machine. {{knob:INFO/PATCH}} picks its program. If the synthesizer was switched on late, turn it away and back. For a drum machine, {{knob:INFO/AS NOTE}} is the one note that has the sound.
 
 ### Play along with another machine
 Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK IN}} to `FOLLOW` and the other machine's start, stop and continue at MIDI IN work Folly too. {{key:PLAY}} joins a clock that is already running; with none there, Folly plays alone and leads. The tempo you see is the one you hear. The song keeps its own.
 
 A pocket machine sends only pulses. Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first, then start the other machine: the screen says `WAITS ON SYNC` until one is heard. When it stops and starts again, Folly begins again at step 1. {{knob:INFO/RATE IN}} is how many pulses it sends to a beat. Two suits most small machines. If Folly runs at half or double speed, that is the knob.
 
+SYNC IN is made for pulses of 3.3 volts. Many small machines send 5 and modular systems send more, and that can damage Folly: put something between that brings them down to 3.3, or use MIDI.
+
 If the cable is gone, turn {{knob:INFO/CLOCK IN}} or {{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone.
 
 ### What goes out
 MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:INFO/SENDS}} to `CLOCK+START`. {{knob:INFO/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain.
 
-SYNC OUT sends {{knob:INFO/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:INFO/PULSES OUT}} to `ALWAYS`.
+SYNC OUT sends {{knob:INFO/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:INFO/PULSES OUT}} to `ALWAYS`. The pulses are 3.3 volts, on the tip of the plug.
+
+The MIDI sockets are small ones, type A, and want a stereo plug, with two black rings. A mono plug in MIDI OUT heats a part inside.
 
 ### A keyboard for the chords
-As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
+As long as no lane is on channel 16, notes there play none. They set the chord for the lanes whose {{knob:NOTES/PITCH}} follows the key or the chords. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
-While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{key:KNOBS}} held on the setup page has `CHORDS ON`, for another channel or none. {{ref:harmony}} has the rest.
+While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. `CHORDS ON` picks another channel, or none: it is on `CABLES` while you hold {{key:KNOBS}}. {{ref:harmony}} has the rest.
 
 ### Teach a controller a knob
 Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
 
 To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
+
+{{shot:taught|TAUGHT: every controller that turns a knob, and which.}}
+
+`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row for good, and {{key:LANE UP}} and {{key:LANE DOWN}} pick another.
+
+{{knobs:INFO/TAUGHT}}
 
 ### Morph with a pedal
 Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the pedal remembers where you went. Press it down and every one of those knobs travels there together. Bring it up and the song is home again.
@@ -862,7 +885,7 @@ Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the ped
 It is CC 89. To use another pedal, hold {{key:INFO}}, press {{key:TEMP}} and move the pedal.
 
 ### From a pedal or a controller
-These work on every channel, with nothing to teach. A program change is the exception: many keyboards send one with every sound, so it loads a song only once `SONG CHANGE` is on. It is on the setup page while you hold {{key:KNOBS}}.
+These work on every channel, with nothing to teach. A program change is the exception: many keyboards send one with every sound, so it loads a song only once `SONG CHANGE` is on. It is on `CABLES` while you hold {{key:KNOBS}}.
 
 {{mdtable:docs/MIDI.md}}
 
@@ -897,7 +920,7 @@ Every save is read back before it counts, and the save before it stays on the ca
 
 A message at the bottom of the screen that stays there is waiting for you. It goes at your next press.
 
-If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. On the second page of {{key:INFO}}, turn {{knob:INFO/CLOCK IN}} and {{knob:INFO/PULSES IN}} to `IGNORE`.
+If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. Hold {{key:SHIFT}} and press {{key:INFO}}, then turn {{knob:INFO/CLOCK IN}} and {{knob:INFO/PULSES IN}} to `IGNORE`.
 
 {{messages}}
 

@@ -42,7 +42,7 @@ CALLED = [   # who calls the packed code that a table, an object's virtual funct
     (r"^vtable for board::(BoardServices|CardExport)$|^_GLOBAL__sub_I__ZN5board10CardExport", "the panel's services: nothing in audio/, engines/, fx/, worlds/, app/Sequencer or app/Performers names them. (The hold itself stays in flash: check(). The constructor only notes how CardExport would be taken down, which nothing does)"),
     (r"^board::Card::(indexSamples|loadPhrases)\(", "how qsort compares two: called back before it returns"),
     (r"^(app::Temp::Edit )?app::(KnobHand|Temp|Ui)::\w+[(<]|^app::(buildFactorySamples|folderFingerprint|presetsOpen)\(", "called back before the function that hands it on returns"),
-    (r"^board::\(anonymous namespace\)::k(AtOnce|Chords|Fills|Hands|Keys|Mirror|Moves|NewEngine|NewFx|NewPages|NewWorld|Retune|Reverbs|SampleLists|Saves|Opens|SlotList|Songs|Twelve|Vending|Worlds)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
+    (r"^board::\(anonymous namespace\)::k(AtOnce|Cables|Chords|Fills|Hands|Keys|Mirror|Moves|NewEngine|NewFx|NewKnobs|NewPages|NewWorld|Retune|Reverbs|SampleLists|Saves|Opens|SlotList|Songs|Twelve|Unplugged|Vending|Worlds)$|^board::RandomHands::kGestures$", "what a card's run turns on the panel (board/SessionParts.cpp, board/RandomHands.cpp): the main loop"),
     (r"^(I2C_ITError|UART_Start_Receive_IT|UART_RxISR_16BIT_FIFOEN)$", "ST's drivers, for an I2C slave and for words of 9 bits: the board has neither, so nobody. (They work from SDRAM too, only later)"),
 ]
 EMPTY = r"^\w+f$"   # who may hold an empty text: the C library's nanf("")

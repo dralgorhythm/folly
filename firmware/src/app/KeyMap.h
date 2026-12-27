@@ -51,7 +51,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }  
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
-enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Setup, Evening, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Notes };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on NOTES
+enum class Where : uint8_t { Any, Home, Step, Lists, Fx, Harmony, Setup, Evening, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Notes, Taught };   // on every page; on HOME; on STEP; on a page with a list; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on NOTES
 
 struct Gesture {
     Key key;
@@ -113,9 +113,10 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::Step, "the step held, picked or framed on or off. On a phrase from a MIDI file with chords: they become the Ground's chords", true},
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the chord you stand at from the parallel scale, or put it back in key", true},
     {Key::Ok, How::Shift, Where::Harmony, "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", true, "TURNAROUND"},
-    {Key::Ok, How::Twice, Where::Any, "INFO's SETUP: the demo plays by itself; the first touch gives the song back as it was, and does nothing else", true},
+    {Key::Ok, How::Twice, Where::Any, "CABLES, LANES: the demo plays by itself; the first touch gives the song back as it was, and does nothing else", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Tap, Where::Setup, "nothing", true},
+    {Key::Ok, How::Tap, Where::Taught, "nothing", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true, "SAVE"},
     {Key::Ok, How::Tap, Where::Sounds, "on KITS' last row, KEEP AS KIT: the song's sounds and effects go to the card as a kit, under the name the second and third knobs type", true, "KEEP"},
     {Key::Ok, How::Shift, Where::Sounds, "save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar", true, "SAVE"},
@@ -156,6 +157,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Clear, How::Tap, Where::Mix, "nothing: it works on the pages after it", true},
     {Key::Clear, How::Tap, Where::MixPage, "the effect on show back to its defaults (its model stays, and the lane's send)", true, "RESET"},
     {Key::Clear, How::Tap, Where::Setup, "nothing", true},
+    {Key::Clear, How::Tap, Where::Taught, "the controller on the row is forgotten: its knob is yours alone again", true, "FORGET"},
     {Key::Clear, How::Tap, Where::Deck, "take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays)", true},
     {Key::Clear, How::Shift, Where::Deck, "take the picked slot's changes out, and keep the slot", true, "CLEAR SLOT"},
     {Key::Clear, How::Twice, Where::Projects, "delete the song on the row from the card", true, "DELETE"},
@@ -172,7 +174,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Fill, How::Hold, Where::Any, "a fill while held; lane keys accent", true},
     {Key::Fill, How::Shift, Where::Any, "drain Energy to the bar line while held", true, "DRAIN"},
     {Key::StepK, How::Hold, Where::Any, "TEMP: knobs turned while held go home when it is let go", true},
-    {Key::Spare, How::Hold, Where::Any, "KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground), or the one that lies behind each of them (HOME: SWING, ALL RESO, ALL PUMP and WIDTH over the lane's REVERB, RESO, PUMP and PAN; INFO's SETUP: SONG CHANGE, CHORDS ON and the lights; MOD: what each mover moves, and what moves it; PRISM's OSC and FILTER, DRUM's EXCITE, COLOUR and MIX's EQ: the page behind). On STEPS, where a phrase plays, FILL's knob is ROTATE. Any other knob: a click is a twentieth of the knob, and on a sample knob the next folder", true},
+    {Key::Spare, How::Hold, Where::Any, "KNOBS: the knobs a level up while it is held (FX and WORLD: which one; MIX: the whole mix; HARMONY: the key and the whole Ground), or the one that lies behind each of them (HOME: SWING, ALL RESO, ALL PUMP and WIDTH over the lane's REVERB, RESO, PUMP and PAN; CABLES: SONG CHANGE and CHORDS ON; MOD: what each mover moves, and what moves it; PRISM's OSC and FILTER, DRUM's EXCITE, COLOUR and MIX's EQ: the page behind). On STEPS, where a phrase plays, FILL's knob is ROTATE. Any other knob: a click is a twentieth of the knob, and on a sample knob the next folder", true},
     {Key::Spare, How::Tap, Where::Harmony, "a level up, and stay: KEY, SCALE, WANDER, ADVANCE, TURNAROUND and the whole Ground's STACK, SPREAD and RATE; again: the knobs of the chord you stand at", true, "KEY AND GROUND"},
     {Key::Spare, How::Tap, Where::Fx, "a level up, and stay: the top knobs pick the effect, its model, a preset and its place; again: done", true, "CHOOSE"},
     {Key::Spare, How::Tap, Where::World, "a level up, and stay: the top knobs pick the world, its preset, its seed and the lane it hears; again: done, and a world no lane plays goes to the lane", true, "CHOOSE"},
@@ -199,6 +201,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Grit, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Shift, Where::Any, "the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Amp, How::Shift, Where::Any, "four movers for the whole mix, in gold; the key alone: the lane's", true, "WHOLE MIX"},
+    {Key::Info, How::Shift, Where::Any, "CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what", true, "CABLES"},
     {Key::ModK, How::Shift, Where::Any, "the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Mixer, How::Shift, Where::Any, "the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
@@ -257,7 +260,7 @@ constexpr const char* nameOf(Key k) {
 // Where a page's rows stop, the wider set it belongs to goes on: six pages are lists
 constexpr Where wider(Where w) {
     switch (w) {
-        case Where::Setup: case Where::Projects: case Where::Sounds: case Where::Deck: case Where::Table: return Where::Lists;
+        case Where::Taught: case Where::Projects: case Where::Sounds: case Where::Deck: case Where::Table: return Where::Lists;
         case Where::MixPage: return Where::Mix;
         case Where::Notes: return Where::Step;
         default: return Where::Any;
@@ -286,7 +289,7 @@ inline Where whereAt(Place p, int face) {
         case Place::World: return Where::World;
         case Place::Step: return Where::Step;
         case Place::Fx: return Where::Fx;
-        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : face == 2 ? Where::Evening : Where::Any;
+        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Evening : face == 2 ? Where::Any : face == 5 ? Where::Taught : Where::Setup;
         case Place::Mix: return face ? Where::MixPage : Where::Mix;
         case Place::Notes: return Where::Notes;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;
@@ -307,7 +310,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEPS"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, MOD, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Notes: return "NOTES";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "CABLES, LANES"; case Where::Taught: return "TAUGHT"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, MOD, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Notes: return "NOTES";
         case Where::World: return "WORLD";
         case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK HAND";
     }

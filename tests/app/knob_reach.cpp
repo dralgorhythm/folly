@@ -185,6 +185,8 @@ const Partner kPartners[] = {
     {core::unit::Drum, engines::drum::A_TIME, engines::drum::A_BEND, 240},     {core::unit::Drum, engines::drum::B_TIME, engines::drum::B_BEND, 240},
     {core::unit::Fm, engines::fm::RELEASE, engines::fm::SUSTAIN, 600},         {core::unit::Grain, engines::grain::RELEASE, engines::grain::SUSTAIN, 600},
     {core::unit::Modal, engines::modal::BEND_TIME, engines::modal::BEND, 120}, {core::unit::Modal, engines::modal::BURST, engines::modal::NOISE, 500},
+    {core::unit::Modal, engines::modal::NOISE_TONE, engines::modal::NOISE, 500}, {core::unit::String, engines::string::NOISE_TONE, engines::string::NOISE, 500},
+    {core::unit::String, engines::string::BOX, engines::string::WOOD, 500}, {core::unit::Fm, engines::fm::BEND_TIME, engines::fm::BEND, 120},
     {core::unit::String, engines::string::BURST, engines::string::NOISE, 500}, {core::unit::Prism, engines::prism::FDECAY, engines::prism::FENV, 600},
 };
 

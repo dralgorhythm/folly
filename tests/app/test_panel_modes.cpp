@@ -83,6 +83,11 @@ struct StubPanel : Panel {
     void refreshSlices() override {}
     const Ladder& ladder() const override { static Ladder l; return l; }
     int degradeLevel() const override { return 0; }
+    bool cables = false; bool taught = false; int taughtRows = 0, forgot = -1;
+    bool onCables() const override { return cables; }
+    bool onTaught() const override { return taught; }
+    int taughtCount() const override { return taughtRows; }
+    void forgetTaught(int i) override { forgot = i; taughtRows--; }
     int browseCat() const override { return 0; }
     void browseReselect(int) override {}
     void soundKept(int) override {}
@@ -363,13 +368,14 @@ int main() {
     project.key(Key::Down);
     ok(panel.slot_ == slot + 1, "MEMORY DOWN moves to the next row");
     panel.ps.mode = Mode::Info;
-    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::Cable && bindAt(project, 0).arg == (int)Wire::ClockIn, "SETUP T1 is CLOCK IN");
+    panel.cables = true;
+    ok(project.sub() == 1 && bindAt(project, 0).id == ProjectMode::Cable && bindAt(project, 0).arg == (int)Wire::ClockIn, "CABLES T1 is CLOCK IN");
     {   // SCREEN and KEY LIGHTS: only on hardware that can dim, the instrument's own (no song changes), and never dark
         panel.ps.knobKey = true;
         ok(bindAt(project, 2).id != ProjectMode::ScreenLight, "no SCREEN knob where nothing dims");
         sv.dims = true;
         const Project was = pj;
-        ok(bindAt(project, 2).id == ProjectMode::ScreenLight && bindAt(project, 3).id == ProjectMode::KeyLights, "SETUP, KNOBS held: T3 SCREEN, T4 KEY LIGHTS");
+        ok(bindAt(project, 2).id == ProjectMode::ScreenLight && bindAt(project, 3).id == ProjectMode::KeyLights, "CABLES, KNOBS held: T3 SCREEN, T4 KEY LIGHTS");
         for (int i = 0; i < 3 * Brightness::kSteps; ++i) project.apply(bindAt(project, 2), -1);
         project.apply(bindAt(project, 3), -1);
         Cell a, b;
@@ -397,8 +403,19 @@ int main() {
         sv.dims = false;
         panel.ps.knobKey = false;
     }
-    project.key(Key::Down);
-    ok(project.infoRow() == 1 && bindAt(project, 0).bd == BD::MidiCh, "INFO DOWN: lane 1's MIDI");
+    panel.cables = false;
+    ok(bindAt(project, 0).bd == BD::MidiCh && bindAt(project, 2).bd == BD::SendsTo && bindAt(project, 7).bd == BD::Patch, "LANES: what the lane hears and sends");
+    ok(!project.key(Key::Down), "LANE DOWN is the next lane, as anywhere");
+    panel.taught = true;
+    panel.taughtRows = 3;
+    ok(bindAt(project, 4).id == ProjectMode::TaughtAt && bindAt(project, 0).id == B::None, "TAUGHT: the row, and nothing else");
+    for (int i = 0; i < 5; ++i) project.key(Key::Down);
+    ok(project.taughtRow() == 2, "LANE DOWN is the next row there, and stops at the last");
+    ok(project.key(Key::Clear) && panel.forgot == 2 && project.taughtRow() == 1, "the small ring forgets it, and the row stays on the list");
+    panel.taughtRows = 0;
+    project.key(Key::Clear);
+    ok(panel.forgot == 2 && project.taughtRow() == -1, "with none left it forgets nothing");
+    panel.taught = false;
     panel.ps.mode = Mode::Play;
 
     // The lock state machine's typed transitions on PanelState (one owner now)

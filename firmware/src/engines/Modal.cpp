@@ -144,22 +144,43 @@ MODAL_COLD void bodyOf(const Patch& P, Body& B) {
     }
 }
 
+// NOISE TONE moves the noise to other modes. Left to itself either end only took it off the body (dark lies under the modes, bright over them), and
+// both sounded the same: so the body gets as much of it as at 0, and up to kToneMore times that on top, or a pulse that is 12 dB over a middling
+// NOISE hides where it went. The burst's peak is multiplied by no more than kToneMost.
+constexpr float kToneMore = 3.0f, kToneMost = 16.0f;
+
 // The nominal hit (velocity 127, note 60, no listens): what each mode rings at, by the sampled pulse at the bent start and the burst, which
-// rides the same gain. Returns how many sound.
-MODAL_COLD int nominal(const Patch& P, const Body& B, float* a) {
+// rides the same gain. Returns how many sound. `tone`: NOISE TONE's way from its middle, 0..1, for a patch whose burst does not have its gain yet;
+// `gain` is what it comes to (1 at 0), found here because each mode's share of the burst is.
+MODAL_COLD int nominal(const Patch& P, const Body& B, float* a, float tone, float& gain) {
     const float width = exciter::widthOf(P.ex.hardness, P.sr), w = width < 1.0f ? 1.0f : width;
     const float f0 = topped(P.baseHz * P.invSr), bend = lean::fastExp2(P.bendOct);
     const exciter::SampledPulse pulse(w);
     const exciter::BurstPower burst(P.ex, w);
+    exciter::Patch flat = P.ex;
+    flat.top = 1.0f;
+    flat.thin = 0.0f;
+    const exciter::BurstPower plain(flat, w);
+    const bool moves = tone > 0.0f && burst.peak > 0.0f;
+    const float same = moves ? plain.peak / burst.peak : 0.0f;
+    float noise[kModes], was = 0.0f, is = 0.0f;
     int n = 0;
     for (; n < B.n; ++n) {
         const float fk = f0 * B.ratio[n];
         if (fk >= kTopCycles) break;
         const float fb = lean::fclamp(fk * bend, 0.0f, kTopCycles);
-        float each = exciter::pulsePeakGain(w, fb, pulse.gain(fb));
-        if (burst.peak > 0.0f) each += sqrtf(burst.at(burst.in(B.r[n]), exciter::versine(fb)));
-        a[n] = B.g[n] * each;
+        a[n] = exciter::pulsePeakGain(w, fb, pulse.gain(fb));
+        noise[n] = 0.0f;
+        if (burst.peak <= 0.0f) continue;
+        const float in = burst.in(B.r[n]), vers = exciter::versine(fb), at = burst.at(in, vers);
+        noise[n] = sqrtf(at);
+        if (!moves) continue;
+        const float g2 = B.g[n] * B.g[n];
+        is += g2 * at;
+        was += g2 * plain.at(in * same, vers);
     }
+    gain = is > 0.0f ? fminf((1.0f + kToneMore * tone) * sqrtf(was / is), kToneMost) : 1.0f;
+    for (int k = 0; k < n; ++k) a[k] = B.g[k] * (a[k] + gain * noise[k]);
     return n;
 }
 
@@ -214,10 +235,10 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     while (P.sounding < P.n && f0 * lean::fastExp2(P.lr[P.sounding] * P.stretch) < kTopCycles) ++P.sounding;
     if (ctx.costOnly) return;
     Body B;
-    float a[kModes];
     bodyOf(P, B);
-    const int n = nominal(P, B, a);
-    float sum = 0.0f;
+    float a[kModes], gain, sum = 0.0f;
+    const int n = nominal(P, B, a, fabsf((float)v[NOISE_TONE]) * 0.001f, gain);
+    P.ex.noise *= gain;
     for (int k = 0; k < n; ++k) sum += a[k];
     P.norm = sum > 1e-6f ? kLevel / sum : 0.0f;   // input gains scaled so the predicted amplitudes sum to kLevel
     keyGains(P, B);
@@ -443,7 +464,8 @@ MODAL_COLD float tail(const void* patch) {
     Body B;
     bodyOf(P, B);
     float a[kModes], sum = 0.0f, longest = 0.0f;
-    const int n = nominal(P, B, a);
+    float same;
+    const int n = nominal(P, B, a, 0.0f, same);
     for (int k = 0; k < n; ++k) sum += a[k];
     for (int k = 0; k < n; ++k) {
         if (a[k] <= 0.0f) continue;
@@ -467,12 +489,17 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"DAMP", 0, 1000, 500, Display::Permille, kLv, nullptr},       {"POSITION", 0, 1000, 300, Display::Permille, kLv, nullptr},
     {"BEND", -240, 240, 0, Display::Semis, kLv, nullptr},          {"BEND TIME", 5, 1000, 60, Display::Ms, kLv, nullptr},
     {"BOUNCE", 0, 1000, 0, Display::Permille, kLv, nullptr},       {"RISE", 0, 1000, 0, Display::Ms, kLv, nullptr},
-    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Permille, kLv, nullptr},
+    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
 };
 constexpr PageDef kPages[] = {
     {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, BOUNCE, RISE, SCATTER, NOISE_TONE}},
     {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, MATERIAL, STRETCH, BEND, BEND_TIME}},
 };
+
+const char* needs(const int16_t* v, int p) {
+    if (p == BEND_TIME) return v[BEND] == 0 ? "BEND" : nullptr;
+    return (p == BURST || p == NOISE_TONE) && v[NOISE] <= 0 ? "NOISE" : nullptr;
+}
 
 }  // namespace
 
@@ -498,7 +525,7 @@ const EngineDesc kDesc = {
      {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
      {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120},
      {"BOUNCE", kPerHit | kPerBar, {BOUNCE, kNoParam}, ListenLaw::Add, 1000}},
-    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), needs,
 };
 
 }  // namespace modal

@@ -8,7 +8,7 @@
 // by the note's distance from its trigger note. On a channel several lanes share (drum lanes on 10), a note plays the lane whose trigger
 // note it is: a synth lane at its root, a sampler lane untransposed. Going out, a lane's notes are the same rule backwards,
 // but for a tune on one of the lanes that start on the drums' channel: a lead there would be one note over and over, so while the lane is still on
-// that channel its own notes go out on a free one. A channel the player chose is left as it is.
+// that channel its own notes go out on a free one. A channel the player chose is left as it is. SENDS TO and AS NOTE (LaneOut) win over all of it.
 namespace app {
 
 int lanesOnChannel(const Project& pj, int ch);   // ch 1..16

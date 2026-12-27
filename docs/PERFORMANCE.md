@@ -98,6 +98,27 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
 
+## What the wave of 26 December costs together
+
+Main at `681adb1d` against `0a06548f`, the build on card K20: every song for 9 seconds with the kits of a full card, modelled, sound made a block ahead. Shares of a block, the average of 37 songs:
+
+| Played | Mean, K20 | Mean, main | Dearest block, K20 | Dearest block, main | KITE SEASON's dearest, main |
+|---|---:|---:|---:|---:|---:|
+| As they ship | 31.1 | 31.9 | 53.7 | 54.9 | 78.4 |
+| Twelve effects on four lanes (`--slots 4`) | 45.7 | 46.7 | 69.4 | 70.8 | 96.2 |
+| ... and the mix's four gold Movers | | 49.7 | | 73.3 | 98.8 |
+| ... and LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION and LOOP IN (`--knobs`) | | 58.2 | | 85.2 | 104.4 |
+| ... and forty Movers on those knobs | | 66.0 | | 95.7 | 111.1 |
+
+- **No block is late in any of them.** Up to the gold Movers the load control takes nothing away. With every new knob up it does in four songs: KITE SEASON, VENDING MACHINE and LAST CAROUSEL, in that order, then hardly TWO WEATHERS.
+  It goes by the average there, and rests the lanes' own effects long before a block could come late. With the forty Movers it does in 15.
+- The fourth row has LOW CUT as one loop for both sides (1,220 instructions a block for a lane, 1,736 before); the fifth hasn't.
+- The longest time the panel holds the sound off is 14,731 instructions against 14,543, and under the pedal 22,641 against 22,371 (counted).
+- **Pictures** (instructions and pixels of the page while a knob turns, estimated): EQ, FILTER, COMP and PUMP take 5 to 15 ms on average, up to 0.8 more than on K20, and 22 at most. KNOBS held on HOME is no dearer than
+  HOME. CABLES with clocks and pulses on all four wires takes 6.6 ms, 8.2 at most. Working a picture out, about 2 ms, comes on top. The mix's MODEL swaps the scene, one picture of about 42 ms, which goes out in pieces.
+
+`tools/board_cost.py BUILD --slots 4 --control --ahead --knobs --blocks 12000` plays the fourth row, in two minutes.
+
 ## How far to trust the model
 
 It was fitted to cards K7 and K10, then compared with two it had not seen. Here is K12 (851f1e45, both sides; the model played 20 s, the card 20 to 60). *Thinned*: the
@@ -181,6 +202,12 @@ two are older and leave the kits out, so they are too low. With AMP, ROOM and DE
 The ITCM list ages as the sound's code moves: a day-old one cost another 1.1 points with effects, and CI's ARM job now fails when a voice's code has left it. Copying COLOUR, the lanes' code and their faders to RAM_D1 instead
 of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
+
+The busy code that stays in flash can lie there in an order of its own (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`): a song runs 13 to 25 KB of it in a block, which fits
+the 32 KB cache, but in the linker's order its lines throw each other out. For 83 B and no instruction more, 37 songs' mean falls by 0.6 points, with effects on four lanes by 0.9, KITE SEASON with
+twelve effects by 1.9; the dearest blocks and `--cold` stay as they were, for those wait for code that wasn't there at all (modelled, cfe06022). It ages in days: four merges later the same list
+gained nothing and six heavy songs' dearest blocks stood a point higher, and a fixed place for every function kept half the gain for 3.5 to 6 KB. So the list on `main` is empty, and it is made
+last, for the card a release is cut from (`docs/RELEASE.md`). A list for ITCM picked anew on top of it gained nothing.
 
 ## Room that nobody uses yet
 

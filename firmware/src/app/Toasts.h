@@ -105,8 +105,10 @@
     X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
+    X(ForgetAgain, GLYPH_RING " AGAIN FORGETS @")           \
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllerNone, "@ HAS NO CONTROLLER")                \
+    X(NothingTaught, "NO CONTROLLER TAUGHT")               \
     X(ControllersFull, "CONTROLLER LIST FULL")              \
     X(NotLearnable, "NO CONTROLLER FOR @")                  \
     X(ThrowLatched, "LANE # THROW STAYS")                 \
@@ -329,6 +331,9 @@
     X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
     X(HitsFirst, "TURN HITS FIRST")                         \
     X(AlwaysStruck, "SOUND ALWAYS STRIKES")                 \
+    X(LaneStaysHere, "PLAYS IS HERE ONLY")                \
+    X(LaneOnlyOut, "LANE #: OUT ONLY")                    \
+    X(LaneOutNoNotes, "SENDS HAS NO NOTES")               \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
     X(WorldMovesChords, "A WORLD MOVES CHORDS")             \
@@ -408,6 +413,7 @@
     X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
+    X(UndoNotThat, "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES @") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \
     X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \
