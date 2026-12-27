@@ -305,7 +305,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
 | sampler.bend | 4527 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or a mover on it |
-| sampler.noteon | 6338 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
+| sampler.noteon | 6611 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
 | engine.string | 4231 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 5170 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 6224 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
