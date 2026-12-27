@@ -306,15 +306,15 @@ void turnPage(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / 
 constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0), DBOY_PLACE("DELAY", LaneDelay, 0), DBOY_PLACE("CHORUS", LaneChorus, 0), DBOY_PLACE("COMB", LaneChorus, 2), DBOY_PLACE("ROOM", LaneRoom, 0),
                            DBOY_PLACE("AMP", LaneAmp, 0), DBOY_PLACE("PHASER", LanePhaser, 0), DBOY_PLACE("STUTTER", LaneStutter, 0), DBOY_PLACE("RESONATOR", LaneResonator, 0),
                            DBOY_PLACE("BAD LINE", LaneBadLine, 0), DBOY_PLACE("ICE", LaneIce, 0), DBOY_PLACE("LAMP", LaneLamp, 0), DBOY_PLACE("CREASE", LaneCrease, 0), DBOY_PLACE("SINGER", LaneSinger, 0)};
-// ... the knock's page and FINDS: INFO's third and last face; and STEP. (A build without them stays on the face it has)
+// ... the knock's page and FINDS: INFO's second and last face; and STEP. (A build without them stays on the face it has)
 void face(Panel& p, int right) {
     page(p, app::Key::Info);
     p.ui.keyDown(app::Key::Shift);   // (nine dots: on HARMONY the arrows alone walk its jetty)
     for (int i = 0; i < right && p.ui.face() < p.ui.faces() - 1; ++i) tap(p.ui, app::Key::Right);
     p.ui.keyUp(app::Key::Shift);
 }
-void knockPage(Panel& p) { face(p, 2); play(p); }
-void findsPage(Panel& p) { face(p, 3); play(p); }
+void knockPage(Panel& p) { face(p, 1); play(p); }
+void findsPage(Panel& p) { face(p, 2); play(p); }
 void hitLanes(Panel& p, int n) { laneTap(p.ui, n % cap::kLanes); }
 void stepPage(Panel& p) { song(p, "RUSH HOUR"); page(p, app::Key::Sub); }   // the fastest Starter; every lane is looked at in turn
 void nextLane(Panel& p, int) { tap(p.ui, app::Key::Down); }
