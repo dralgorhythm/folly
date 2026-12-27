@@ -32,8 +32,10 @@
 
 #include "LaneEd.h"
 #include "engines/Fm.h"
+#include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "engines/Registry.h"
+#include "engines/String.h"
 #include "app/Toasts.h"
 #include "app/Deck.h"
 #include "app/FxParams.h"
@@ -577,6 +579,35 @@ struct InstRig {
         }
     }
 };
+
+// SCATTER by hand: with the song stopped, and inside one step while it plays, no two taps land on the same spot, and a hit the song plays lands where it did
+static void testScatterByHand(SampleLib* lib) {
+    for (const core::UnitId unit : {core::unit::Modal, core::unit::String}) {
+        const int scatter = unit == core::unit::Modal ? (int)engines::modal::SCATTER : (int)engines::string::SCATTER;
+        const auto taps = [&](int wide) {   // three taps, far apart: does the second sound as the first did, and the third?
+            InstRig r(lib);
+            Sound& so = r.pj->sounds[0];
+            makeSound(so, unit, engines::paramsOf);
+            so.params[scatter] = (int16_t)wide;
+            so.mute = 0;
+            r.inst->setClockMs([] { return (uint32_t)(gBlock * 32 * 10 / 441); });   // the board's clock, in ms
+            r.run(8);
+            std::vector<float> was;
+            int same = 0;
+            for (int i = 0; i < 3; ++i) {
+                r.L.clear();
+                r.tp.live.push(LiveHit{0, 100, 0, 0, 0});
+                r.run(400);
+                if (!was.empty()) same += std::equal(was.begin(), was.begin() + 4096, r.L.begin(), [](float a, float b) { return fabsf(a - b) < 1e-4f; });
+                was = r.L;
+                r.run(6000);
+            }
+            return same;
+        };
+        ok(taps(0) == 2, "with no SCATTER every tap is the same");
+        ok(taps(1000) == 0, "with SCATTER no two taps by hand, the song stopped, land on the same spot");
+    }
+}
 
 // Another lane's hits as a mover's source: whichever of the two is worked out first, and what a lane does not play moves nothing.
 static void testLaneHits(SampleLib* lib) {
@@ -4495,6 +4526,7 @@ int main() {
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLaneHits(&lib);
+    testScatterByHand(&lib);
     testMixMovers(&lib);
     testLoudWithAllLanes(&lib);
     for (const uint8_t fxOff : {0, 0xFF}) for (const core::UnitId to : {core::unit::Sampler, core::unit::Prism}) testRingsOverAKit(&lib, to, fxOff);

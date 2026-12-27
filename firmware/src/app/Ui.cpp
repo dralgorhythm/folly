@@ -2957,6 +2957,7 @@ void Ui::movesTick(uint32_t now) {
         if (moves_.knows(ps.sel, at)) return moves_.tick(now, ps.sel, at, sounding());
         core::Tick tick = 0;
         const int vel = lastVel(ps.sel, &tick);   // (the ring is asked once a hit)
+        if (at == tp_.handAtMs[ps.sel]) tick = at;   // (played by hand: not in the ring)
         return moves_.tick(now, ps.sel, at, sounding(), (uint8_t)vel, engines::exciter::landing((uint8_t)ps.sel, tick));
     }
     const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart

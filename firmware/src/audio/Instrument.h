@@ -234,6 +234,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         core::Tick tick = 0;          // a step's hit: its tick (DRIFT's dice)
         float vel = 0.0f;
         uint8_t nLocks = 0;
+        uint8_t hand = 0;             // NoteStart::hand
     };
     struct Ev : EvHead {
         app::Lock locks[app::kLocksPerStep];   // the first nLocks: the rest is neither set nor copied (a step of chords queues dozens of these in one block)
