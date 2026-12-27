@@ -22,6 +22,7 @@ struct BlockStats {
     volatile uint32_t last = 0;
     volatile uint32_t min = 0xFFFFFFFFu;
     volatile uint32_t max = 0;
+    volatile uint32_t maxAt = 0;   // its place among those counted
     volatile uint64_t sum = 0;
     volatile uint32_t count = 0;
     volatile uint32_t overruns = 0;   // blocks that took longer than the sample period allows
@@ -29,7 +30,7 @@ struct BlockStats {
     void add(uint32_t c, uint32_t budgetCycles) {
         last = c;
         if (c < min) min = c;
-        if (c > max) max = c;
+        if (c > max) { max = c; maxAt = count; }
         sum += c;
         ++count;
         if (c > budgetCycles) ++overruns;

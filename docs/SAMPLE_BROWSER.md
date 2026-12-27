@@ -18,7 +18,8 @@ To put your own samples on a card (any WAV, trimmed, 48 kHz mono, named to fit, 
 (its docstring is the how-to).
 
 Every knob that picks a sample works the same way: on HOME, on SAMPLE, and as a hit's own sample on NOTES. **Turn it** and it moves
-one sample inside the folder. **Hold KNOBS (the ring with a line) and turn it** and it moves one folder.
+one sample inside the folder. **Hold KNOBS (the ring with a line) and turn it** and it moves one folder. (On SAMPLE the folder is
+the second knob's: with KNOBS held the first is TYPE, the lane's engine, as on all of EXCITE.)
 
 The knob's cell shows the folder, the place in it and the sample; with KNOBS held, the folder's place among the folders and its name. Each turn also shows the
 whole name in a toast. At the end of a folder the knob stops and says so.

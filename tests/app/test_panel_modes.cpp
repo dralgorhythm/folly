@@ -291,8 +291,8 @@ int main() {
     PlayMode play(panel, fx);
     MixerMode mix(panel, fx);
     RecordMode rec(panel);
-    SoundMode sound(panel);
     BrowseMode browse(panel);
+    SoundMode sound(panel, browse);
     SaveMode save(panel);
     ProjectMode project(panel);
 

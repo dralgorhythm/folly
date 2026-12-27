@@ -844,7 +844,7 @@ inline const ScreenStateList& screenStates() {
         {"picker-folder", [](Rig& r) { r.card(); r.folder(4, 3); }},
         {"picker-moved", [](Rig& r) { r.card(); r.folder(4, 3); r.pick(4, 0); }},
         {"picker-end", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 500); }},
-        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 12); }},
+        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(1, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
              r.card(); r.key(Key::Osc2); for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              setStepOn(r.st(7, 2), false);
@@ -852,7 +852,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"picker-lock", [](Rig& r) {
              r.card(); r.stepNext();
-             r.ui->layerDown(2); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.ui->layerUp(2); r.folder(0, 1); r.pick(0, 4);
+             r.ui->layerDown(2); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.ui->layerUp(2); r.folder(1, 1); r.pick(0, 4);
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::PartK); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)

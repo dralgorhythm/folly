@@ -63,8 +63,7 @@ struct Rung {
     uint16_t actions;
 };
 constexpr uint16_t bit(Action a) { return static_cast<uint16_t>(1u << static_cast<int>(a)); }
-// The shed order. A new rung (COLOUR detail at the cutover, reverb modulation and a lighter reverb network from the effects work, punch) is a row
-// here and an Action, nothing else.
+// The shed order. A new rung is a row here and an Action, nothing else.
 constexpr Rung kShedOrder[] = {
     {bit(Action::Detail)},       // the sound's detail first: a lane's COLOUR and engine-row rungs
     {static_cast<uint16_t>(bit(Action::AmpLite) | bit(Action::LaneFxLite))},   // insert quality: the same model in a short chain (fx/AmpLite.h), about a quarter of the cost
