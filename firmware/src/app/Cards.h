@@ -69,8 +69,13 @@ enum class CardDo : uint8_t {
 // World: the slots whose type is `arg`. AllButHighest: every lane but the highest-rooted one that plays (Music Box's "top lane only")
 // Lane: lane `arg`, whatever it plays (a minted card's move on a lane that held no role: app/Mint.h). Floor, Motion, Harmony, Air: every lane
 // whose sound's role is in that group (app/Roles.h, design 16.2): a section of the band.
-enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane, Floor, Motion, Harmony, Air };
-constexpr int kCardDos = (int)CardDo::NewDrums + 1, kCardTargets = (int)CardTarget::Air + 1;   // what this build knows: a stored move past either is a later build's
+enum class CardTarget : uint8_t { Selected, Busiest, Quietest, Lowest, Highest, WorldA, WorldB, All, World, None, AllButHighest, Lane, Floor, Motion, Harmony, Air, WorldC, WorldD };
+// The world slot a target names, -1 none
+inline int worldSlotOf(CardTarget t) {
+    if (t == CardTarget::WorldA || t == CardTarget::WorldB) return (int)t - (int)CardTarget::WorldA;
+    return t == CardTarget::WorldC || t == CardTarget::WorldD ? (int)t - (int)CardTarget::WorldC + 2 : -1;   // count-ok: the two after A and B
+}
+constexpr int kCardDos = (int)CardDo::NewDrums + 1, kCardTargets = (int)CardTarget::WorldD + 1;   // what this build knows: a stored move past either is a later build's
 constexpr uint8_t kKnobMischief = cap::kWorldKnobs, kKnobQuantize = cap::kWorldKnobs + 1;
 constexpr int kTableSlots = (int)CardSlot::None;
 inline int duckSource(const Project& pj) { return pj.fx.comp[kFxDuckSource]; }   // the lane that pumps the others: a card never ducks it under itself
@@ -158,7 +163,7 @@ inline int addTo(void* at, int wide, int d, int lo, int hi) {   // adds `d` to a
 }
 
 // What may lie over the cards (TEMP). add: moves the value at `at` where it is at home, what plays by the same step, and returns what home
-// moved. home: the value there, without what lies over it. swapWorlds: Ground g's two worlds trade places.
+// moved. home: the value there, without what lies over it. swapWorlds: Ground g's first two worlds trade places.
 class Overlay {
    public:
     virtual int add(void* at, int wide, int d, int lo, int hi) = 0;

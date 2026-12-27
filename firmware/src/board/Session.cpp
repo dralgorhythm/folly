@@ -16,6 +16,7 @@ namespace {
 // K19 (#1896): the next candidate, with all that K18 was to ask (never played). New: a lane played from its keys (#1929), FILL with a SCALE on, every World's picture (#1908), four more engines
 // run from RAM (#1176). K19B is main with every song's notes stored another way (#1935): it plays the runs that touch notes, songs and pages again, on the card as K19 leaves it, so a fault
 // is on one side of that change or the other. Then the release, from the same commit as K19B. Without a K19B on the card K19 goes on to the release.
+constexpr int kWorldsSecs = cap::kWorldSlots > 2 ? 124 : 60;   // (DBOY_FOUR_WORLDS has two parts more)
 const SessionRun kK19[] = {
     {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
     {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
@@ -24,7 +25,7 @@ const SessionRun kK19[] = {
     {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
     {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
     {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Worlds},
+    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
     {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
     {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
