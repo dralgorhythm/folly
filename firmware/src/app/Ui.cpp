@@ -15,6 +15,7 @@
 #include "app/FxParams.h"
 #include "fx/Duck.h"
 #include "app/KitSwap.h"
+#include "app/KnobWords.h"
 #include "app/LoopHeld.h"
 #include <atomic>
 #include "app/Looper.h"
@@ -596,7 +597,7 @@ void Ui::handTurn(int enc, int clicks) {
 // MOD or I is down and a knob that can't be reached was turned: the player used the hold and was told why, so letting go opens nothing
 void Ui::heldForKnob(const char* name) {
     if (modDown_ && aimed_.at == ~0u) aimed_.at = ~1u;   // (no knob)
-    if (infoDown_) { infoUsed_ = infoKnob_ = true; learnKnob_ = KnobRef{}; learnName_.clear(); learnName_.add(name); }
+    if (infoDown_) { infoUsed_ = infoKnob_ = true; learnKnob_ = KnobRef{}; learnName_.clear(); learnName_.add(name); refused_ = {true, 0, 0, clock_.nowMs()}; }
 }
 
 void Ui::turn(int enc, int detents) {
@@ -2214,7 +2215,7 @@ bool Ui::takeAlone(const Undo::Tag* top, bool again) {
             TempOverlay at(pj_, tp_.temp, tp_.pat);
             k = hand_.turnBack(again, at);
         }
-        say(again ? Toast::Redone : Toast::Undone, knobName(k, engines::paramsOf));
+        say(again ? Toast::Redone : Toast::Undone, knobWords(pj_, k).knob.c_str());
         dirty();
         return true;
     }
@@ -2807,6 +2808,7 @@ void Ui::layerDown(int i) {
     }
     if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
+    refused_ = Refused{};
     songs_.whole();
     ownSounds();
     touched();

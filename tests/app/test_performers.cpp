@@ -399,9 +399,9 @@ void stepsKeepTheirOwn() {
     r.shiftKey(Key::Mixer);
     r.key(Key::Left);   // round to PUMP
     r.ui->turn(3, 5);
-    ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD DUCK DEPTH"), std::string("DUCK DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    ok(r.ui->toast() && !strcmp(r.ui->toast(), "16 STEPS HOLD PUMP DEPTH"), std::string("PUMP's DEPTH says who holds it: ") + (r.ui->toast() ? r.ui->toast() : ""));
     r.ui->turn(1, 5);
-    ok(!r.ui->toast() || !strstr(r.ui->toast(), "DUCK REL"), "and a knob nobody holds does not");
+    ok(!r.ui->toast() || !strstr(r.ui->toast(), "LENGTH"), "and a knob nobody holds does not");
     // On a Starter where no lane dips, the depth of nothing is nothing: it says so until a lane's own DUCK is up
     dealStarter(*r.pj, cardId("S09"), 0, true);
     r.tp.pat = 0;

@@ -2,6 +2,7 @@
 #include "core/capacity/Hand.h"
 #include "TakeRig.h"
 #include "../play/WorldProjects.h"
+#include "app/KnobWords.h"
 #include "app/Performers.h"
 #include "app/ProjectFile.h"
 #include "engines/Prism.h"
@@ -479,7 +480,7 @@ static void testKnobs() {
         to(q, 34); ok(!rests(0) && !rests(1), "the next slot's Ground has its own");
         stop(q);
         ok(same(*q.pj, *before) && q.pj->moves.n >= 2, "STOP: home, and the turns are in the song: " + std::to_string(q.pj->moves.n));
-        for (int i = 0; i < q.pj->moves.n; ++i) { const auto& m = q.pj->moves.v[i]; ok(m.kind == MoveKind::Thin && m.at == lane && !strcmp(knobName(SongKnob{m.unit, m.kind, m.index, m.at}, engines::paramsOf), "THIN"), "each is this lane's THIN"); }
+        for (int i = 0; i < q.pj->moves.n; ++i) { const auto& m = q.pj->moves.v[i]; ok(m.kind == MoveKind::Thin && m.at == lane && knobWords(*q.pj, SongKnob{m.unit, m.kind, m.index, m.at}).knob == "THIN", "each is this lane's THIN"); }
         play(q); to(q, 6); q.run(SongKnobs::kRound); ok(rests(0) >= at4 - 1 && rests(0) < at12, "played back it is there: " + std::to_string(rests(0)));
         to(q, 20); ok(rests(0) == at12, "all of it: " + std::to_string(rests(0)));
         stop(q); ok(same(*q.pj, *before), "and home at STOP");

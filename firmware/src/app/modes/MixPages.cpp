@@ -14,11 +14,10 @@
 
 namespace app {
 
-// A place on a page: whose knob it is, which, and what the page calls it (null: as it calls itself).
+// A place on a page: whose knob it is, and which.
 struct MixPages::Knob {
     int16_t id;   // B::None: nothing here; B::Table: a row of the shared field table, `arg` is the BD, of the lane on show
     int8_t arg;
-    const char* label;
 };
 
 namespace {
@@ -34,28 +33,28 @@ constexpr int8_t punch(int i) { return at(FX_PUNCH, i); }
 
 const MixPages::Knob* MixPages::knobs(bool up) const {
     constexpr int16_t F = FxMode::FxParam, M = Model, L = B::Table;
-    constexpr Knob none = {B::None, 0, nullptr};
+    constexpr Knob none = {B::None, 0};
     static constexpr Knob kNone[FxMode::kKnobs] = {none, none, none, none, none, none, none, none};
-    static constexpr Knob kFilter[FxMode::kKnobs] = {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, {M, 0, nullptr}, {F, punch(kPunchKeepLow), nullptr},
-                                                     {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, {F, punch(kPunchGritMix), nullptr}};
+    static constexpr Knob kFilter[FxMode::kKnobs] = {{F, punch(kPunchAmount)}, {F, punch(kPunchReso)}, {M, 0}, {F, punch(kPunchKeepLow)},
+                                                     {F, punch(kPunchDrive)}, {F, punch(kPunchBits)}, {F, punch(kPunchRate)}, {F, punch(kPunchGritMix)}};
     static constexpr Knob kEq[2][FxMode::kKnobs] = {   // the lane's, and everything's: the same places, and a frequency under its level
-        {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, {L, (int8_t)BD::LaneTilt, nullptr},
-         {L, (int8_t)BD::LaneLowFreq, nullptr}, {L, (int8_t)BD::LaneLowCut, nullptr}, {L, (int8_t)BD::LaneHighFreq, nullptr}, {L, (int8_t)BD::LaneWidth, nullptr}},
-        {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, {F, punch(kPunchTilt), nullptr},
-         {F, punch(kPunchLowFreq), nullptr}, {F, punch(kPunchLowCut), nullptr}, {F, punch(kPunchHighFreq), nullptr}, {F, punch(kPunchMonoLow), nullptr}}};
-    static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
-                                     {F, comp(7), nullptr}, {F, comp(5), nullptr}, {F, comp(kFxMost), nullptr}, {MixerMode::MixComp, 0, nullptr}};
-    static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
-                                     {F, comp(kFxDuckAttack), "ATTACK"}, {F, comp(kFxDuckHold), "HOLD"}, {F, comp(kFxDuckTails), nullptr}, {L, (int8_t)BD::LanePump, nullptr}};
-    constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
-    constexpr Knob named = {Preset, 0, nullptr};
+        {{L, (int8_t)BD::LaneLow}, {L, (int8_t)BD::LaneMid}, {L, (int8_t)BD::LaneHigh}, {L, (int8_t)BD::LaneTilt},
+         {L, (int8_t)BD::LaneLowFreq}, {L, (int8_t)BD::LaneLowCut}, {L, (int8_t)BD::LaneHighFreq}, {L, (int8_t)BD::LaneWidth}},
+        {{F, punch(kPunchLow)}, {F, punch(kPunchMid)}, {F, punch(kPunchHigh)}, {F, punch(kPunchTilt)},
+         {F, punch(kPunchLowFreq)}, {F, punch(kPunchLowCut)}, {F, punch(kPunchHighFreq)}, {F, punch(kPunchMonoLow)}}};
+    static constexpr Knob kComp[] = {{F, comp(1)}, {F, comp(2)}, {F, comp(3)}, {F, comp(4)},
+                                     {F, comp(7)}, {F, comp(5)}, {F, comp(kFxMost)}, {MixerMode::MixComp, 0}};
+    static constexpr Knob kPump[] = {{F, comp(kFxDuckSource)}, {F, comp(kFxDuckRelease)}, {F, comp(kFxFollow)}, {F, comp(kFxDuckDepth)},
+                                     {F, comp(kFxDuckAttack)}, {F, comp(kFxDuckHold)}, {F, comp(kFxDuckTails)}, {L, (int8_t)BD::LanePump}};
+    constexpr Knob share = {L, (int8_t)BD::SendA};   // the lane's send into this slot (bindings() names the slot)
+    constexpr Knob named = {Preset, 0};
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: the page, and the upper row of the level above it (the lower one stays)
-        {{{Time, 0, nullptr}, {F, delay(2), nullptr}, {F, delay(3), nullptr}, {F, delay(4), nullptr}, {F, delay(5), nullptr}, {F, delay(6), nullptr}, {F, delay(kFxCharacter), nullptr}, share},
-         {{M, 0, nullptr}, named, none, {F, delay(kReturn), nullptr}, none, none, none, none}},
-        {{{F, reverb(0), nullptr}, {F, reverb(1), nullptr}, {F, reverb(2), nullptr}, {F, reverb(3), nullptr}, {F, reverb(5), nullptr}, {F, reverb(6), nullptr}, {F, reverb(kFxCharacter), nullptr}, share},
-         {{M, 0, nullptr}, named, {F, reverb(4), nullptr}, {F, reverb(kReturn), nullptr}, none, none, none, none}},
-        {{{F, chorus(0), nullptr}, {F, chorus(1), nullptr}, {F, chorus(2), nullptr}, {F, chorus(3), nullptr}, {F, chorus(4), nullptr}, {F, chorus(5), nullptr}, {F, chorus(6), nullptr}, share},
-         {{M, 0, nullptr}, named, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
+        {{{Time, 0}, {F, delay(2)}, {F, delay(3)}, {F, delay(4)}, {F, delay(5)}, {F, delay(6)}, {F, delay(kFxCharacter)}, share},
+         {{M, 0}, named, none, {F, delay(kReturn)}, none, none, none, none}},
+        {{{F, reverb(0)}, {F, reverb(1)}, {F, reverb(2)}, {F, reverb(3)}, {F, reverb(5)}, {F, reverb(6)}, {F, reverb(kFxCharacter)}, share},
+         {{M, 0}, named, {F, reverb(4)}, {F, reverb(kReturn)}, none, none, none, none}},
+        {{{F, chorus(0)}, {F, chorus(1)}, {F, chorus(2)}, {F, chorus(3)}, {F, chorus(4)}, {F, chorus(5)}, {F, chorus(6)}, share},
+         {{M, 0}, named, none, {F, chorus(kReturn)}, none, none, none, none}}};
     static_assert(sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
         case Filter: return kFilter;
@@ -113,7 +112,6 @@ bool MixPages::fed() const {
 
 // The knob just turned is not heard while another stands at rest: name that one. (No lane with PUMP: FxMode says that)
 void MixPages::whyNot(const Bind& b) const {
-    constexpr int kDepth = 3;   // count-ok: its place in knobs()
     const FxSettings& fx = p_.project().fx;
     const auto rests = [&](int arg) { return !fx_.stepsBring(fx_.lockKey(arg)); };
     switch (page_) {
@@ -135,7 +133,7 @@ void MixPages::whyNot(const Bind& b) const {
             if (!fx.comp[0]) p_.say(Toast::TurnFirst, name());
             break;
         case Pump:
-            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, knobs(false)[kDepth].label);
+            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, fxLabel(fx, FX_COMP, kFxDuckDepth));
             break;
         case SendA: case SendB:
             if (!fed()) p_.say(Toast::NoLaneSends);
@@ -186,7 +184,7 @@ void MixPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindin
 int MixPages::tempo() const { return bpmOf(p_.project(), p_.pattern()); }
 static DelayTime timeNow(const FxMode& fx) { return {(int16_t)fx.shown(delay(0)), (int16_t)fx.shown(delay(1))}; }
 
-bool MixPages::describe(const Bind& b, int i, Cell& c) const {
+bool MixPages::describe(const Bind& b, int, Cell& c) const {
     c.col = kEverything;
     if (b.id == Model) {
         c.label.add("MODEL");
@@ -210,11 +208,7 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
         c.bar = delayTimeBar(t, tempo());
         return true;
     }
-    if (!fx_.describe(b, c)) return false;
-    const char* own = knobs(up_ && i < kTop)[i].label;
-    if (b.arg == punch(kPunchAmount)) own = modelName(model());   // the knob is what it does: FILTER, REPEAT, TAPE
-    if (own) { c.label.clear(); c.label.add(own); }
-    return true;
+    return fx_.describe(b, c);
 }
 
 bool MixPages::apply(const Bind& b, int d) {
