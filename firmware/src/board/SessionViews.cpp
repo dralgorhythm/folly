@@ -9,7 +9,7 @@ namespace board {
 namespace {
 
 // faces, rows: RIGHT and DOWN that often; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back
-struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false; };   // whole: nine dots with the key, everything's half
+struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false, held = false; };   // whole: nine dots with the key, everything's half; held: KNOBS down for as long as it is looked at
 constexpr View kViews[] = {
     {"HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
     {"PRISM FILTER", 6, app::Key::Flt2, 0, 0, false, 0, 50, 40},
@@ -50,6 +50,18 @@ constexpr View kEngines[] = {
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
     {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},   // (a sound it stops on plays in the song: the turns are quicker than that)
+    {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},   // the pages that came with the eighth knobs (K21)
+    {"SAMPLER LOOP", 7, app::Key::Flt1, 2, 0, false, 7, 50, 40},
+    {"MIX EQ", 6, app::Key::Mixer, 2, 0, false, 0, 50, 40},
+    {"ONE MOVER", 0, app::Key::Amp, 1, 0, false, 2, 50, 40},
+    {"MIX'S FILTER", 6, app::Key::Grit, 0, 0, false, 0, 50, 40, true},
+    {"MIX'S EQ", 6, app::Key::Mixer, 1, 0, false, 0, 50, 40, true},
+    {"MIX'S COMP", 6, app::Key::Mixer, 2, 0, false, 1, 50, 40, true},
+    {"MIX'S MOVERS", 6, app::Key::Amp, 0, 0, false, 0, 50, 40, true},
+    {"MIX'S ONE MOVER", 6, app::Key::Amp, 1, 0, false, 2, 50, 40, true},
+    {"CABLES", 6, app::Key::Info, 0, 0, false, 0, 400, 2, true},
+    {"CABLES, LANES", 6, app::Key::Info, 1, 0, false, 0, 200, 4, true},
+    {"CABLES, TAUGHT", 6, app::Key::Info, 2, 0, false, 0, 200, 4, true},
 };
 struct List { const View* view; int n; };
 constexpr List listOf(ViewTour::Kind k) {   // (the worlds are a registry, not a list)
@@ -112,6 +124,7 @@ void ViewTour::open(app::Ui& ui) {
         return;
     }
     for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
+    if (v.held) ui.keyDown(app::Key::Spare);
     if (v.ok) tap(ui, app::Key::Spare);
 }
 
@@ -122,6 +135,7 @@ bool ViewTour::step(app::Ui& ui, uint32_t now) {
         ended_ = false;
         turning_ = !next;
         if (next) {
+            if (at_ >= 0 && listOf(kind_).view[at_].held) ui.keyUp(app::Key::Spare);
             ++at_;
             if (done()) return false;
             open(ui);

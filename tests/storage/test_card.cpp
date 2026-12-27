@@ -2392,15 +2392,15 @@ static void testSessionLog() {
     constexpr int kHung = 4;   // this run never finishes: the power goes, and the next start skips it
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K20");
+    putText("NEMRUN.TXT", "K21");
     std::string want;
     int index = 0, count = 0, starts = 0;
     bool done = false;
-    while (starts < 30) {   // (more starts than runs: a session that never ends is a failure below)
+    while (starts < 60) {   // (more starts than runs: a session that never ends is a failure below)
         CHECK(boot());
         const board::SessionRun* run = board::sessionBegin(index, count, done);
         ++starts;
-        if (index == kHung + 1) want += "\r\n=== K20 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
+        if (index == kHung + 1) want += "\r\n=== K21 run 5/" + std::to_string(count) + " did not finish (hang or power cut): skipped\r\n";
         CHECK(board::sessionActive());
         const std::string mid = "status " + std::to_string(starts) + "\r\n", block = "block " + std::to_string(index) + "\r\n";
         CHECK(board::writeDiag(mid.data(), mid.size()));
@@ -2412,7 +2412,7 @@ static void testSessionLog() {
         try { board::sessionFinish(index, block.data(), block.size()); } catch (const Restart&) { restarted = true; }
         CHECK(restarted);
     }
-    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K20 DONE, and keeps the log
+    CHECK(done && count > kHung + 1 && starts == count + 1);   // the start after the last run too: it says K21 DONE, and keeps the log
     CHECK(diagText() == want);
     // without a session the ordinary diagnostics replace the file, and never make one
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -2425,27 +2425,27 @@ static void testSessionLog() {
 }
 
 // Each build of a card that compares several hands over to the next one there, once: the bin goes to the root, and NEMRUN.TXT names its runs.
-// The card's next build: K20 is followed by K20B, and that by a release. What waits in _next is installed, what was left off the card is passed over
+// The card's next build: K21 is followed by K21B, and that by a release. What waits in _next is installed, what was left off the card is passed over
 static void testSessionNextBuild() {
     for (const bool waits : {true, false}) {
         baseCard();
         CHECK(boot());
         CHECK(f_mkdir("_next") == FR_OK);
-        if (waits) putText("_next/Drumboy_Pro_Fw_K20B.bin", "second");
-        putText("NEMRUN.TXT", "K20");
+        if (waits) putText("_next/Drumboy_Pro_Fw_K21B.bin", "second");
+        putText("NEMRUN.TXT", "K21");
         int index = 0, count = 0;
         bool done = false;
-        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K20");
+        CHECK(board::sessionBegin(index, count, done) && std::string(board::sessionId()) == "K21");
         try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}
         char t[48] = "";
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(waits ? "K20B\r\n" : "K20 done", 0) == 0);
-        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K20B.bin", t, sizeof t) == waits);
-        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K20B.bin", t, sizeof t));
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind(waits ? "K21B\r\n" : "K21 done", 0) == 0);
+        CHECK(board::card.readIfPresent("Drumboy_Pro_Fw_K21B.bin", t, sizeof t) == waits);
+        CHECK(!board::card.readIfPresent("_next/Drumboy_Pro_Fw_K21B.bin", t, sizeof t));
         const board::SessionRun* r = board::sessionBegin(index, count, done);
-        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "K20B" : !r && done);
+        CHECK(waits ? r && !(r->load & board::LoadByHand) && std::string(board::sessionId()) == "K21B" : !r && done);
         if (!waits) continue;
         try { board::sessionFinish(count - 1, "end\r\n", 5); } catch (const Restart&) {}   // no release on this card: it ends there
-        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("K20B done", 0) == 0);
+        CHECK(board::card.readIfPresent("NEMRUN.TXT", t, sizeof t) && std::string(t).rfind("K21B done", 0) == 0);
         CHECK(!board::sessionBegin(index, count, done) && done);
     }
     CHECK(f_unlink("NEMRUN.TXT") == FR_OK);
@@ -2473,10 +2473,10 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(!mine.empty());
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K20 next=3") == "MY FOLLY/");
-    CHECK(homeAt("K20 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K20 next=13") == std::string(board::kHandsHome) + "/");
-    CHECK(homeAt("K20 next=1") == std::string(board::kHandsHome) + "/");   // (it saves songs)
+    CHECK(homeAt("K21 next=1") == "MY FOLLY/");
+    CHECK(homeAt("K21 next=0") == "MY FOLLY/");
+    CHECK(homeAt("K21 next=18") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("K21 next=3") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;
     CHECK(!board::card.slotInfo(1, si));   // the player's songs are not on offer
@@ -2515,23 +2515,25 @@ static void testSessionLeavesARelease(const std::vector<std::string>& builds) { 
     for (const char* f : {"NEMRUN.TXT", "NEMDIAG.TXT", "NEMDIAG_CARD.TXT"}) CHECK(f_unlink(f) == FR_OK);
 }
 
-// K20 begins with a person's run: a power cut brings it back as often as it comes, and the next run starts only when they end it.
-static void testHandsComeFirst() {
+// K21 begins with the cables, which nobody presses anything for, then a person's run: a power cut brings that one back as often as it comes, and the next starts only when they end it.
+static void testHandsComeAfterTheCables() {
     baseCard();
     CHECK(boot());
-    putText("NEMRUN.TXT", "K20");
+    putText("NEMRUN.TXT", "K21");
     putText("NEMDIAG.TXT", "");
     int index = -1, count = 0;
     bool done = false;
-    const board::SessionRun* r = nullptr;
+    const board::SessionRun* r = board::sessionBegin(index, count, done);
+    CHECK(r && index == 0 && r->parts == board::SessionParts::Cables && !(r->load & board::LoadByHand));
+    try { board::sessionFinish(index, "", 0); } catch (const Restart&) {}
     for (int start = 0; start < 3; ++start) {   // count-ok: the first, and two after a power cut
         r = board::sessionBegin(index, count, done);
-        CHECK(r && index == 0 && (r->load & board::LoadByHand) && r->secs > 0);
+        CHECK(r && index == 1 && (r->load & board::LoadByHand) && r->secs > 0);
     }
     CHECK(diagText().empty());   // nothing was skipped
     try { board::sessionFinish(index, "end\r\n", 5); } catch (const Restart&) {}
     while ((r = board::sessionBegin(index, count, done))) {
-        CHECK(index > 0 && !(r->load & board::LoadByHand));   // the rest needs nobody
+        CHECK(index > 1 && !(r->load & board::LoadByHand));   // the rest needs nobody
         try { board::sessionFinish(index, "end\r\n", 5); } catch (const Restart&) {}
     }
     CHECK(done);
@@ -3601,10 +3603,10 @@ void testCard() {
     testSlotUnread();
     testSessionLog();
     testSessionNextBuild();
-    testSessionLeavesARelease({"K20", "K20B", "PLAY"});
-    testSessionLeavesARelease({"K20", "PLAY"});   // a build left off the card
-    testSessionLeavesARelease({"K20B", "PLAY"});
-    testHandsComeFirst();
+    testSessionLeavesARelease({"K21", "K21B", "PLAY"});
+    testSessionLeavesARelease({"K21", "PLAY"});   // a build left off the card
+    testSessionLeavesARelease({"K21B", "PLAY"});
+    testHandsComeAfterTheCables();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
     testWriteErrors();
