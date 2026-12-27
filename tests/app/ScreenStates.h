@@ -212,6 +212,7 @@ struct Rig {
         for (int l : lanes) { ui->layerDown(l); ui->layerUp(l); }
         ui->keyUp(Key::Mute);
     }
+    void markedKey(Key verb) { ui->keyDown(verb); key(Key::Ok); ui->keyUp(verb); }   // C, P or the small ring held, and three bars: on what the page marks
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     // the keys as the states were first written: STEP's key cycled its faces (STEPS, CHORD, TRACKER), a sound key opened its page
     void mixPage(int page) {   // by its keys: the page's own, nine dots with it for everything's half, then the arrows
@@ -222,6 +223,7 @@ struct Rig {
     }   // (and it has slid in)
     // From HOME, the page of a key: its own faces, then those of everything's half of it (nine dots and the key). False: it has no such face
     bool openFace(const ViewRow& row, int face) {
+        ui->debugFirstPages();
         if (row.place != Place::Home) key(row.key);
         if (face >= ui->faces()) {
             if ((face -= ui->faces()) >= wholeFacesOf(row.place)) return false;
@@ -526,7 +528,7 @@ inline const ScreenStateList& screenStates() {
              const int16_t ids[] = {133, 137, 114, 26, 33, 113, 62, 105, 667, 630};
              for (int l = 0; l < kLanes; ++l) r.pj->sounds[l].preset = ids[l];
              r.key(Key::Mixer); }},
-        {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Down); r.key(Key::Down); }},
+        {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Right); r.key(Key::Right); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
@@ -829,7 +831,7 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::PartK);
              int row = 0;
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
-             while (r.ui->browseIdx() < row) r.key(Key::Down);
+             while (r.ui->browseIdx() < row) r.key(Key::Right);
              r.key(Key::Ok);
              setSend(*r.pj, r.ui->part(), 0, 40); r.pj->fx.amp[r.ui->part()][0] = 2;
              r.key(Key::Flt1);
@@ -865,8 +867,8 @@ inline const ScreenStateList& screenStates() {
              go(6, 6); go(7, 7); go(6, 5); go(7, -8); go(6, 5);
              r.sv.now += 90;   // (its ring is on the way out)
          }},
-        {"browse-engine", [](Rig& r) { r.key(Key::PartK); r.ui->turn(1, -30); r.ui->turn(0, 3); r.key(Key::Down); }},
-        {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Down); r.key(Key::Ok); }},
+        {"browse-engine", [](Rig& r) { r.key(Key::PartK); r.ui->turn(1, -30); r.ui->turn(0, 3); r.key(Key::Right); }},
+        {"browse-alts", [](Rig& r) { r.alternates("S01", 2, Role::Perc, {907, 908, 914, 915}); r.key(Key::Right); r.key(Key::Ok); }},
         {"project-name", [](Rig& r) { snprintf(r.pj->name, sizeof r.pj->name, "PORCH LIGHT"); r.key(Key::File); toRow(*r.ui, 2); r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); r.ui->turn(0, 6); }},   // the loaded song's row: its name being typed
         {"browse-none", [](Rig& r) { r.key(Key::PartK); r.ui->turn(0, -1); }},   // a project with no kit has no ALTERNATES: the page says so
         {"browse-no-lead", [](Rig& r) {   // a sampler lane has no leads: the page says how to get a synth lane
@@ -875,7 +877,7 @@ inline const ScreenStateList& screenStates() {
              for (int i = 0; i < 30 && (r.ui->cells(c), strcmp(c[0].value.c_str(), "LEAD")); ++i) r.ui->turn(0, 1);
              r.key(Key::Ok);
          }},
-        {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Down); r.key(Key::Down); r.key(Key::Ok); }},
+        {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Right); r.key(Key::Right); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_play", [](Rig& r) { r.stepNext(); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
         {"step_empty", [](Rig& r) { r.stepNext(); setSource(r.lane(0), SRC_STEPS); r.shiftKey(Key::Right); }},
@@ -1172,7 +1174,7 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::PartK);
              int row = 0;
              for (int i = 0; i < r.ui->browseCount(); ++i) if (r.ui->browseItem(i) == 12) row = i;
-             while (r.ui->browseIdx() < row) r.key(Key::Down);
+             while (r.ui->browseIdx() < row) r.key(Key::Right);
              r.key(Key::Ok);
              const auto save = [&r] { r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); };
              r.key(Key::Flt1);

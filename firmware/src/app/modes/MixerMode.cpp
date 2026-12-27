@@ -70,11 +70,7 @@ const void* MixerMode::value(const Bind& b) const {   // (COMP at 0 is the compr
 bool MixerMode::key(Key k) {
     if (k == Key::Clear && p_.ps.lockOn) return false;   // (the lock clears its own)
     if (pages_.beside()) return pages_.key(k);
-    if (k != Key::Ok || !p_.ps.shift) return theatre_.key(k);
-    const int to = theatre_.pageOf();
-    if (to) pages_.open(to);
-    else p_.say(Toast::NoPageBeside);
-    return true;
+    return theatre_.key(k);
 }
 
 }  // namespace app

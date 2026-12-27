@@ -84,6 +84,8 @@ class RowMode final : public ModeController {
     uint8_t cursor_ = 0;
     int8_t typed_ = -1;       // the first slot typed since a slot was picked by hand or the song was played; -1 none
     bool changes_ = false;
+    bool held_ = false;       // C has a slot
+    RowSlot heldSlot_{};
     uint16_t pick_ = 0;       // which of the slot's changes, from 1; 0 none. Counted in slot pickSlot_: on another slot there is none
     uint8_t pickSlot_ = 0;
     uint8_t starter_ = 0;            // what the fourth knob is on: a next part (NextPart), which it rests on, then the Starters (app/Starters.h kStarters)

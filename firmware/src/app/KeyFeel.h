@@ -12,6 +12,7 @@ constexpr uint32_t kGroundsMs = 250;   // L held this long: the lane keys are th
 constexpr uint32_t kTogetherMs = 80;   // C, P or the small ring this long before a step's key: two fingers that meant one press, and the step was held first
 constexpr uint32_t kSpentMs = 300;     // a borrowed page let go in the middle of a turn: that knob does nothing until it has rested this long
 constexpr uint32_t kThoughtMs = 1000;  // a key that acts on its release, held this long with nothing used: the player thought better of it
+constexpr uint32_t kHandOpensMs = 150;  // three bars this soon after C, P or the small ring let go is the same press, not one of its own
 
 // One feel for every knob on every page. A slow click is one step. A quick one is worth a twentieth of the knob, so that a quick turn (24 clicks) crosses
 // any knob from end to end, a tempo or a pan; a list of twenty or fewer goes one a click however quick. The knob key held on a page with no level above

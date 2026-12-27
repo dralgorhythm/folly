@@ -242,7 +242,7 @@ void lateClearCase() {
     const Case c{"late CLEAR", app::TEMP_PUNCH, app::TEMP_LAND_BAR, false, false};
     std::string err;
     play::Script s;
-    CHECK(play::parseScript("project worlds-coupled\nbars 8\n0.2.0 key Ok tap\n1.1.0 key Play down\n1.1.0 key Play up\n2.1.0 key Step down\n3.2.50 key Step up\n", c.name, s, err), "%s", err.c_str());
+    CHECK(play::parseScript("project worlds-coupled\nbars 8\n0.2.0 key Flt1 tap\n1.1.0 key Play down\n1.1.0 key Play up\n2.1.0 key Step down\n3.2.50 key Step up\n", c.name, s, err), "%s", err.c_str());
     play::Runner r(s);
     r.pj->tempLand = c.land;
     const uint32_t press = play::blockAt(2 * play::kTicksPerBar, 0, 0, r.pj->bpm) + 2;

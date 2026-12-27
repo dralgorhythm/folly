@@ -26,8 +26,7 @@ bool TheatreKnobs::settle(uint32_t now, bool shift) {
 void TheatreKnobs::turned(int i, uint32_t now) {
     turning_ |= (uint8_t)(1u << i);
     at_[i] = now;
-    if (gold(i)) last_ = (int8_t)i;
-    else if (i == kPump) whyNoPump();
+    if (!gold(i) && i == kPump) whyNoPump();
     if (gold(i) && i == Length) whyNoDepth();   // (no lane with PUMP: FxMode says that)
     if (gold(i) && i == Into) {
         const auto& on = p_.project().fx.slots;
@@ -65,11 +64,6 @@ bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
     if (!fx_.describe(b, c)) return false;
     if (b.id == FxMode::FxParam && i == Length) { c.label.clear(); c.label.add("PUMP LENGTH"); }
     return true;
-}
-
-int TheatreKnobs::pageOf() const {
-    static constexpr uint8_t kPage[kKnobs] = {MixPages::Filter, 0, MixPages::Eq, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA, 0};
-    return kPage[last_];
 }
 
 bool TheatreKnobs::key(Key k) {

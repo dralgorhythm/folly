@@ -110,11 +110,15 @@ bool PlayMode::key(Key k) {
         case Key::Left: case Key::Right: {
             if (k == Key::Right && p_.ps.shift) { p_.copyGroundOn(); return true; }
             const Transport& tp = p_.transport();
-            p_.selectPattern(clampi((tp.nextPat >= 0 ? tp.nextPat : tp.pat) + (k == Key::Right ? 1 : -1), 0, kGrounds - 1));
+            const int dir = k == Key::Right ? 1 : -1;
+            int to = (tp.nextPat >= 0 ? tp.nextPat : tp.pat) + dir;
+            if (tp.playing) {   // (an arrow never brings silence: an empty Ground is gone to by its own key, L held)
+                while (to >= 0 && to < kGrounds && to != tp.pat && groundEmpty(p_.project(), p_.project().grounds[to])) to += dir;
+            }
+            if (to < 0 || to >= kGrounds) { p_.say(dir < 0 ? Toast::LineStart : tp.playing ? Toast::NoMusicPast : Toast::LineEnd); return true; }
+            p_.selectPattern(to);
             return true;
         }
-        case Key::Up: p_.selectLane((p_.ps.sel + 9) % kLanes); return true;
-        case Key::Down: p_.selectLane((p_.ps.sel + 1) % kLanes); return true;
         default: return false;
     }
 }
