@@ -23,7 +23,8 @@ const ParamDef kParamDefs[kParams] = {
     {"LOW", -120, 120, 0, Display::TenthDb, 0, nullptr},       {"MID", -120, 120, 0, Display::TenthDb, 0, nullptr},
     {"HIGH", -120, 120, 0, Display::TenthDb, 0, nullptr},      {"COMP", 0, 1000, 0, Display::Permille, 0, nullptr},
     {"SLIDE", 0, 1000, 0, Display::Ms, 0, nullptr},           {"LOW FREQ", 60, 790, 220, Display::Hz, 0, nullptr},
-    {"HIGH FREQ", 1200, 8000, 3200, Display::Hz, 0, nullptr},
+    {"HIGH FREQ", 1200, 8000, 3200, Display::Hz, 0, nullptr}, {"LOW CUT", 20, 1000, 20, Display::Hz, 0, nullptr},
+    {"TILT", -60, 60, 0, Display::TenthDb, 0, nullptr},       {"WIDTH", 0, 200, 100, Display::Plain, 0, nullptr},
 };
 const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, ENV_DECAY, DRIVE, BITS, RATE, DRIFT}};   // (LEVEL, PAN, the EQ, the sends and DUCK are MIX's)
 
@@ -61,6 +62,7 @@ __attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a tu
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
 constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE) | bit(LOUD);   // (DRIVE: its cut, taken after BITS so the crusher hears the driven level)
+constexpr float kLeastQ = 0.7071f;   // and RESO's whole way is four octaves up from it   // count-ok
 bool filterRuns(const int16_t* v) { return filterOpen(v[FILTER]); }
 uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits): all that a lane's cost depends on
     const bool filterOn = filterRuns(v);
@@ -74,7 +76,7 @@ __attribute__((optimize("Os"))) void groups(const int16_t* v, float sr, uint32_t
         if (moved & bit(FILTER)) p.cutoffHz = (f < 0 ? 20000.0f : 20.0f) * lean::fastExp2(10.0f * (float)f * 0.001f);   // (no libm: a sweep asks on every block)
         p.envOct = filterRuns(v) ? 5.0f * (float)v[ENV] * 0.001f : 0.0f;
     }
-    if (moved & bit(RESO)) p.q = 0.7071f * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
+    if (moved & bit(RESO)) p.q = kLeastQ * powf(2.0f, 4.0f * (float)v[RESO] * 0.001f);
     if (moved & bit(ENV_DECAY)) p.envK = expf(-6.9f * (float)kCtl / ((float)v[ENV_DECAY] * 0.001f * sr));   // per control block, -60 dB over ENV DECAY
     if (moved & bit(DRIVE)) {
         p.driveG = driveGain(v[DRIVE]);
@@ -248,7 +250,7 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
                 float hz = env ? p.cutoffHz * lean::fastExp2(p.envOct * s.env) : p.cutoffHz;
                 const float off = s.tone + s.sweep;   // DRIFT's tone and a mover's sweep (0: as before, bit for bit)
                 if (off != 0.0f) hz = p.cutoffHz * lean::fastExp2((env ? p.envOct * s.env : 0.0f) + off);
-                s.c = lean::svfCoef(hz, p.q, sr);
+                s.c = lean::svfCoef(hz, s.ring == 0.0f ? p.q : lean::fclamp(p.q * lean::fastExp2(s.ring), kLeastQ, kLeastQ * 16.0f), sr);
                 s.env *= p.envK;
                 if (s.env < 1e-4f) s.env = 0.0f;
                 s.fl.ic1 = flush(s.fl.ic1); s.fl.ic2 = flush(s.fl.ic2);

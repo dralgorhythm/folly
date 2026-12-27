@@ -166,7 +166,7 @@ void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
 
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane) { beachMix(cv, in, lane, 0.0f, 0.0f); }
 
-void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate) {
+void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate, float keepHz, float grit) {
     if (!in.cast) return;
     const Backdrop& cast = *in.cast;
     const int16_t* v = in.v;
@@ -192,6 +192,10 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
             const float hz = 20.0f * exp2f(kOctaves * (float)x / (float)kWidth), r = hz / cut, a = 1.0f - r * r, d = a * a + k * k * r * r;
             float m = (v[MODEL] == 0 ? 1.0f : v[MODEL] == 1 ? k * k * r * r : r * r * r * r) / d;   // power
             if (hp > 0.0f) m *= hz * hz / (hz * hz + hp * hp);
+            if (keepHz > 0.0f) {   // what is under it goes round the filter
+                const float q = hz / keepHz, stays = 1.0f / sqrtf(1.0f + q * q * q * q), all = stays + (1.0f - stays) * sqrtf(m);
+                m = all * all;
+            }
             const float h = clampf(kRest + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
             const float up = h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run);
             rise[s] = (int16_t)nearest(bits > 0.0f ? stair(up - edge, tall, bits < 0.2f ? 5.0f * bits : 1.0f) + edge : up);
@@ -237,8 +241,8 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     shade(cv, 154, 142, 28, 3);
     shade(cv, 199, 142, 13, 6);
     stand(cv, cast, kTent, 120, kSand + 6, lane, kLit);
-    const int big = 84 + v[DRIVE] * 200 / 127 + nearest(40.0f * turn.spring() + 60.0f * hit + 9.0f * swaying(ms, 700)), glow = 42 + v[DRIVE] * 3 / 4 + nearest(24.0f * hit);
-    for (int i = 0; i < 3; ++i) cv.fill(kFireX - glow - (v[DRIVE] & 3) + i * 15, kSand + 6 + i * 6, 2 * glow - i * 30, 2 * kPx, kFlame, 130 - 30 * i);   // count-ok: its light on the sand
+    const int big = 84 + v[DRIVE] * 200 / 127 + nearest(40.0f * turn.spring() + 60.0f * hit + 9.0f * swaying(ms, 700)), glow = nearest((float)(42 + v[DRIVE] * 3 / 4 + nearest(24.0f * hit)) * grit);
+    for (int i = 0; i < 3 && glow > i * 15; ++i) cv.fill(kFireX - glow - (v[DRIVE] & 3) + i * 15, kSand + 6 + i * 6, 2 * glow - i * 30, 2 * kPx, kFlame, 130 - 30 * i);   // count-ok: its light on the sand
     stand(cv, cast, kFires[ms / 130 & 3], kFireX, kSand, lane, kLit, big);
     stand(cv, cast, kLogs, kFireX, kSand + 6, lane, kLit, 210);
     for (int i = 0; i < 6; ++i) {   // count-ok: sparks

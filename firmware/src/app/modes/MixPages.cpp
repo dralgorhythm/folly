@@ -36,15 +36,17 @@ const MixPages::Knob* MixPages::knobs(bool up) const {
     constexpr int16_t F = FxMode::FxParam, M = Model, L = B::Table;
     constexpr Knob none = {B::None, 0, nullptr};
     static constexpr Knob kNone[FxMode::kKnobs] = {none, none, none, none, none, none, none, none};
-    static constexpr Knob kFilter[FxMode::kKnobs] = {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, {M, 0, nullptr}, none,
-                                                     {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none};
+    static constexpr Knob kFilter[FxMode::kKnobs] = {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, {M, 0, nullptr}, {F, punch(kPunchKeepLow), nullptr},
+                                                     {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, {F, punch(kPunchGritMix), nullptr}};
     static constexpr Knob kEq[2][FxMode::kKnobs] = {   // the lane's, and everything's: the same places, and a frequency under its level
-        {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, {L, (int8_t)BD::LaneLowFreq, nullptr}, none, {L, (int8_t)BD::LaneHighFreq, nullptr}, none},
-        {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none, {F, punch(kPunchLowFreq), nullptr}, none, {F, punch(kPunchHighFreq), nullptr}, none}};
+        {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, {L, (int8_t)BD::LaneTilt, nullptr},
+         {L, (int8_t)BD::LaneLowFreq, nullptr}, {L, (int8_t)BD::LaneLowCut, nullptr}, {L, (int8_t)BD::LaneHighFreq, nullptr}, {L, (int8_t)BD::LaneWidth, nullptr}},
+        {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, {F, punch(kPunchTilt), nullptr},
+         {F, punch(kPunchLowFreq), nullptr}, {F, punch(kPunchLowCut), nullptr}, {F, punch(kPunchHighFreq), nullptr}, {F, punch(kPunchMonoLow), nullptr}}};
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
-                                     {F, comp(7), nullptr}, {F, comp(5), nullptr}, none, {MixerMode::MixComp, 0, nullptr}};
+                                     {F, comp(7), nullptr}, {F, comp(5), nullptr}, {F, comp(kFxMost), nullptr}, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
-                                     none, none, none, {L, (int8_t)BD::LanePump, nullptr}};
+                                     {F, comp(kFxDuckAttack), nullptr}, {F, comp(kFxDuckHold), nullptr}, {F, comp(kFxDuckTails), nullptr}, {L, (int8_t)BD::LanePump, nullptr}};
     constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
     constexpr Knob named = {Preset, 0, nullptr};
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: the page, and the upper row of the level above it (the lower one stays)
@@ -291,31 +293,31 @@ bool MixPages::key(Key k) {
 // CLEAR: what the title names, as a new song has it, but for its MODEL. The lane's own share stays: it is the lane's.
 void MixPages::reset() {
     if (page_ == LaneEq) {
-        int16_t *const own = p_.project().sounds[p_.curSound()].colour, *const tone = own + engines::colour::LOW, *const freq = own + engines::colour::LOW_FREQ;
-        const int16_t low = engines::colour::kParamDefs[engines::colour::LOW_FREQ].def, high = engines::colour::kParamDefs[engines::colour::HIGH_FREQ].def;
-        static_assert(engines::colour::HIGH == engines::colour::LOW + 2, "LOW, MID, HIGH lie together");
-        if (!tone[0] && !tone[1] && !tone[2] && freq[0] == low && freq[1] == high) { p_.say(Toast::AlreadyDefaults); return; }
+        namespace colour = engines::colour;
+        constexpr uint8_t kOwn[] = {colour::LOW, colour::MID, colour::HIGH, colour::LOW_FREQ, colour::HIGH_FREQ, colour::LOW_CUT, colour::TILT, colour::WIDTH};
+        int16_t* const own = p_.project().sounds[p_.curSound()].colour;
+        bool fresh = true;
+        for (const uint8_t i : kOwn) fresh = fresh && own[i] == colour::kParamDefs[i].def;
+        if (fresh) { p_.say(Toast::AlreadyDefaults); return; }
         p_.undoing().name("EQ RESET");
         {
             const AudioHold hold(p_.engine());
-            tone[0] = tone[1] = tone[2] = 0;
-            freq[0] = low;
-            freq[1] = high;
+            for (const uint8_t i : kOwn) own[i] = colour::kParamDefs[i].def;
         }
         p_.say(Toast::FxReset, name());
         return;
     }
-    static constexpr struct { uint8_t from, n, from2, n2; } kOf[PAGES] = {   // count-ok: the page's one or two stretches of its effect's values
-        {0, 0, 0, 0},
-        {0, 0, 0, 0},
-        {0, 0, 0, 0},
-        {kPunchAmount, 2, kPunchDrive, 3},   // count-ok: AMOUNT and RESO; DRIVE, BITS and RATE
-        {0, kFxParams, 0, 0},
-        {0, kFxParams, 0, 0},
-        {0, 0, 0, 0},
-        {kPunchLow, 3, kPunchLowFreq, 2},    // count-ok: LOW, MID, HIGH, and the two corners
-        {0, kFxParams, 0, 0},
-        {kFxDuckDepth, kCompValues - kFxDuckDepth, 0, 0}};
+    static constexpr struct { uint8_t from, n, from2, n2, from3, n3; } kOf[PAGES] = {   // count-ok: the page's stretches of its effect's values
+        {0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0},
+        {kPunchAmount, 2, kPunchDrive, 3, kPunchKeepLow, 2},   // count-ok: AMOUNT and RESO; DRIVE, BITS and RATE; KEEP LOW and GRIT MIX
+        {0, kFxParams, 0, 0, 0, 0},
+        {0, kFxParams, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 0},
+        {kPunchLow, 3, kPunchLowFreq, 5, 0, 0},   // count-ok: LOW, MID, HIGH; the two corners, LOW CUT, TILT and MONO LOW
+        {0, kFxParams, kFxMost, 1, 0, 0},
+        {kFxDuckDepth, kFxMost - kFxDuckDepth, kFxDuckAttack, 3, 0, 0}};   // count-ok: ATTACK, HOLD, TAILS
     const int v = view(), count = fxValueCount(v);
     const auto& of = kOf[page_];
     int16_t to[kPunchValues > kCompValues ? kPunchValues : kCompValues];
@@ -324,7 +326,7 @@ void MixPages::reset() {
     def.comp[kFxFollow] = (int16_t)fxMax(fxDef(FX_COMP, kFxFollow));   // (as a new song: app/FactoryProjects.cpp)
     int16_t* const now = fxValues(p_.project().fx, v, 0);
     const int16_t* const fresh = fxValues(def, v, 0);
-    for (int i = 0; i < count; ++i) to[i] = (i >= of.from && i < of.from + of.n) || (i >= of.from2 && i < of.from2 + of.n2) ? fresh[i] : now[i];
+    for (int i = 0; i < count; ++i) to[i] = (i >= of.from && i < of.from + of.n) || (i >= of.from2 && i < of.from2 + of.n2) || (i >= of.from3 && i < of.from3 + of.n3) ? fresh[i] : now[i];
     if (v == FX_DELAY || v == FX_REVERB) to[kFxCharacter] = (int16_t)fxCharacterDefault(v, now[kFxModel]);
     if (!memcmp(now, to, sizeof(int16_t) * (size_t)count)) { p_.say(Toast::AlreadyDefaults); return; }
     Str<40> lab;

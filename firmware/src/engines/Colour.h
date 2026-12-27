@@ -55,6 +55,7 @@ struct State {
     float g = 1.0f, gTo = 1.0f, gStep = 0.0f;   // DRIFT's level: now, the hit's, and the per-sample move toward it
     int32_t gLeft = 0;                          // samples of that move left
     float tone = 0.0f;                          // DRIFT's tone: octaves on the cutoff, the latest hit's
+    float ring = 0.0f;                          // and on RESO: octaves on the filter's Q
     float sweep = 0.0f;                         // a mover's: octaves on the cutoff, set by the host once a block (EngineLanes::move)
 };
 

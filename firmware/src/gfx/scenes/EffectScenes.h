@@ -49,6 +49,7 @@ struct Comp {
     float mix = 1.0f;          // 0..1
     float levelDb = -90.0f;    // how loud what comes in is now
     float takenDb = 0.0f;      // how much is taken away now, over 0
+    float mostDb = 1e9f;       // MOST: and never more than this. The plate has a rail it stops at
 };
 void ciderPress(Canvas& cv, const Backdrop* cast, const Comp& to, const Moves& moves, float dtMs, bool opened);
 
@@ -59,6 +60,7 @@ struct Pump {
     int by = 0, shown = 1;         // the lane that is the sun (-1: none), the one whose flower stands in front: never the sun (-1: none)
     float lengthMs = 160.0f;
     float follow = 0.0f;           // 0..1
+    float tails = 0.0f;            // 0..1: how far the small yellow flowers behind bow too
     const float* lane = nullptr;   // 0..1, how much each of them is pushed, cap::kLanes
     const uint32_t* colours = nullptr;
     float dip = 0.0f;              // 0..1 now (fx/Duck.h, level)
@@ -67,12 +69,14 @@ struct Pump {
 void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& moves, float dtMs, bool opened);
 
 // EQ, core::unit::Fountains (tools/art/fountains.py): the long pool, on MIX's stage as COMP. A jet is a pitch and stands as high as it is loud. The great
-// row in front, in the lane's colour, is the lane on show; the white one behind it is everything. A knob lifts its part of a row, and lights its valves.
+// row in front, in the lane's colour, is the lane on show; the white one behind it is everything. A knob lifts its part of a row, and lights its valves. TILT leans a
+// row, LOW CUT sinks the jets under it to a wet pipe, WIDTH is how wide each jet falls, and under MONO LOW they fall as straight pillars.
 struct Eq {
     const theatre::Player* lanes = nullptr;    // cap::kLanes of them
     int shown = 0;                             // whose row stands in front, as `heard`
-    float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH
+    float all[theatre::kTones] = {}, lane[theatre::kTones] = {};   // dB: LOW, MID, HIGH, with TILT
     theatre::Corners allMeet, laneMeet;        // where those parts meet
+    float allCut = 0.0f, laneCut = 0.0f, allMono = 0.0f, laneWide = 1.0f;   // Hz: LOW CUT and MONO LOW, 0 none; WIDTH, 0..2
     int turned = -1;                           // the part whose level or corner is being turned: 0..2 the lane's, 3..5 everything's
 };
 // `ten`, null: no lane is shown, `heard` is everything, and its row stands in front alone.
