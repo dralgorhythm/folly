@@ -511,7 +511,7 @@ int main() {
             fx::lane::defaults(*fx::lane::find(held.effect), held.v);
             std::string all;
             for (int i = 0; i < 100; ++i) { const uint8_t was = s.movers[0].target; mm.apply(bindAt(mm, 0), 1); if (s.movers[0].target != was) all += value(0) + ", "; }
-            ok(all == "ROOM WET, ROOM DECAY, ROOM DAMP, " && s.movers[0].target == slotTarget(1, 2), "then what the lane's effects have: " + all);
+            ok(all == "ROOM WET, ROOM DECAY, ROOM DAMP, ROOM DIFFUSION, " && s.movers[0].target == slotTarget(1, 3), "then what the lane's effects have: " + all);
             held = fx::lane::Record{};
             ok(value(0) == "-", "the effect gone, there is nothing to name");
             mm.apply(bindAt(mm, 0), -1);
