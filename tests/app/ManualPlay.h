@@ -253,12 +253,30 @@ void readPanel() {
     for (const char* k : {"ALL RESO", "ALL PUMP", "WIDTH", "REVERB", "RESO", "PUMP", "PAN"}) r.is(r.knob(k), std::string(k) + " behind the others");
     r.letGo("KNOBS");
     r.is(r.knob("TEMPO"), "and TEMPO when it goes up"); r.wait(400);
-    r.press("MOD"); r.hold("KNOBS"); r.is(r.knob("TO") && r.knob("SOURCE"), "what each mover moves, and what moves it"); r.letGo("KNOBS");
-    { const int was = r.ui->sel(), prism = [&] { int i = 0; while (i < cap::kLanes - 1 && r.sound(i).engine != core::unit::Prism) ++i; return i; }(); r.press("HOME"); r.lane(prism + 1); r.press("BODY"); r.hold("KNOBS"); r.is(r.knob("BALANCE"), "the second filter, behind the first"); r.letGo("KNOBS"); r.is(!r.knob("BALANCE"), "and the first is back"); r.press("HOME"); r.lane(was + 1); }
+    r.at("what each mover moves, and what moves it");
+    r.press("MOD"); r.hold("KNOBS"); r.is(r.knob("TO") && r.knob("SOURCE"), "TO and SOURCE behind the balloons"); r.letGo("KNOBS");
+    r.at("the same page for the whole mix, in gold");
+    r.press("MIX");
+    for (const char* k : {"MAIN", "MONO LOW"}) { r.hold("KNOBS"); r.is(r.knob(k), std::string(k) + ", everything's"); r.letGo("KNOBS"); r.is(!r.knob(k), "and the lane's again"); if (!r.knob("TILT")) r.face(2); }
+    r.press("HOME");
+    r.at("On the sound pages of a PRISM lane");
+    {
+        const int was = r.ui->sel();
+        const auto behind = [&](core::UnitId engine, const char* page, const char* k) {
+            int l = 0;
+            while (l < cap::kLanes - 1 && r.sound(l).engine != engine) ++l;
+            r.lane(l + 1); r.press(page); r.is(!r.knob(k), std::string(k) + " is not on the first eight");
+            r.hold("KNOBS"); r.is(r.knob(k), std::string(k) + " behind them"); r.letGo("KNOBS"); r.is(!r.knob(k), "and the first are back"); r.press("HOME");
+        };
+        behind(core::unit::Prism, "EXCITE", "OSC2 TUNE"); behind(core::unit::Prism, "BODY", "BALANCE"); behind(core::unit::Prism, "COLOUR", "COMPAND");
+        behind(core::unit::Sampler, "COLOUR", "COMPAND");
+        r.lane(1); r.press("SOUNDS"); r.hold("KNOBS"); r.turnTo("TYPE", "DRUM", -1); r.letGo("KNOBS"); r.wait(400); r.press("HOME");
+        behind(core::unit::Drum, "EXCITE", "SPACE A");
+        r.press("UNDO"); r.wait(500); r.lane(was + 1);
+    }
     r.at("and the gold effects it opens");
     r.press("STEPS"); r.turnTo("PATTERN", "PHRASE"); r.is(r.knob("FILL"), "a phrase's FILL");
     r.hold("KNOBS"); r.is(r.knob("ROTATE") && !r.knob("FILL"), "ROTATE in its place"); r.letGo("KNOBS"); r.press("UNDO");
-    r.press("MIX"); r.hold("KNOBS"); r.wait(1500); r.is(r.knob("WIDTH"), "but on MIX, a second job for the knobs"); r.letGo("KNOBS");
     r.press("WORLD"); r.turn("LANE IN", 1); r.wait(400); r.hold("KNOBS"); r.is(r.knob("PRESET"), "on WORLD, how it runs"); r.letGo("KNOBS"); r.press("UNDO");
     r.press("FX"); r.hold("KNOBS"); r.is(r.knob("EFFECT"), "on FX, which effect"); r.letGo("KNOBS");
     r.with("SHIFT", "FX");
@@ -949,6 +967,12 @@ void readEngines() {
         if (r.snd().engine == locked.sounds[lane].engine) r.is(!memcmp(r.pj, &locked, sizeof locked), "its own again, locks and all");
     }
     r.letGo("KNOBS"); r.press("UNDO"); r.is(!memcmp(r.pj, &locked, sizeof locked), "one UNDO, the whole turn");
+    const auto on = [&](const char* engine) { r.press("SOUNDS"); r.hold("KNOBS"); r.turnTo("TYPE", engine); r.letGo("KNOBS"); r.wait(400); };
+    const auto turns = [&](const char* k) { const Sound was = r.snd(); r.turn(k, 9); r.is(memcmp(&was, &r.snd(), sizeof was), std::string(k) + " does something"); };
+    r.at("drops the stick and lets it fall again");
+    r.press("HOME"); on("MODAL"); r.press("EXCITE"); turns("BOUNCE"); turns("RISE"); r.press("HOME");
+    r.at("It can sit on a wooden box");
+    on("STRING"); r.press("BODY"); turns("WOOD"); r.is(!r.dim("BOX"), "with WOOD up, BOX is there to turn"); turns("BOX");
 }
 
 void readPrism() {
@@ -984,7 +1008,7 @@ void readSampler() {
     r.at("On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`");
     while (r.ui->face()) r.press("FACE BACK");
     r.turnTo("PLAY", "LOOP");
-    for (const char* k : {"START", "END", "XFADE", "AUTO"}) {
+    for (const char* k : {"START", "END", "XFADE", "AUTO", "LOOP IN"}) {
         for (int i = 0; i < kFacesPerKey && !r.knob(k); ++i) r.press("FACE ON");
         const Sound was = r.snd();
         r.turn(k, 2); if (!memcmp(&was, &r.snd(), sizeof was)) r.turn(k, -2);
@@ -1021,6 +1045,7 @@ void readColour() {
     Reader r("colour");
     r.at("is the last thing that happens to a sound before its effects");
     r.press("COLOUR"); r.is(r.ui->place() == Place::Colour, "its page");
+    { int l = 0; while (l < cap::kLanes - 1 && r.sound(l).engine != core::unit::Prism) ++l; r.lane(l + 1); r.press("FACE ON"); r.is(r.ui->face() == 1 && r.knob("COMPAND") && r.knob("GRIT MIX"), "GRIT, eight more"); }
     r.at("How loud the lane is");
     r.press("MIX"); r.is(r.knob("LEVEL") && r.knob("PAN") && r.knob("DELAY") && r.knob("REVERB"), "all four on it");
     r.at("for the filter, the drive and the grit of the whole mix");
@@ -1164,6 +1189,8 @@ void readFx() {
     r.press("KNOBS");
     for (const char* s : {"REPEAT", "TAPE", "FILTER"}) r.turnTo("MODEL", s, s[0] == 'F' ? -1 : 1);
     r.press("KNOBS");
+    r.at("the kick stays while the rest goes");
+    { const std::string was = r.says("KEEP LOW"); r.is(r.turn("KEEP LOW", 9) != was, "KEEP LOW, " + r.says("KEEP LOW")); }
     r.at("With {{key:TEMP}} held, letting go does that for you");
     r.hold("TEMP"); r.turn("FILTER", 20); r.is(r.says("FILTER") != "OFF", "away"); r.letGo("TEMP"); r.wait(200); r.is(r.says("FILTER") == "OFF", "and home"); r.wait(1000);
     r.at("there picks what each one is");
@@ -1552,6 +1579,8 @@ void readMidi() {
     r.is(has(r.turn("SENDS", 1), "CLOCK+START"), "a clock and START, no notes"); r.turn("SENDS", -1); r.is(has(r.turn("THRU", 1), "ON"), "what comes in goes on"); r.turn("THRU", -1);
     r.at("SYNC OUT sends {{knob:INFO/RATE OUT}} pulses");
     r.is(has(r.turn("RATE OUT", 1), "4 A BEAT"), "two, or more"); r.turn("RATE OUT", -1); r.is(has(r.turn("PULSES OUT", 1), "ALWAYS"), "or all the time"); r.turn("PULSES OUT", -1); r.press("HOME");
+    r.at("As long as no lane is on channel 16");
+    r.press("NOTES"); r.is(r.says("PITCH") == "AUTO", "what suits the sound"); r.is(has(r.turnTo("PITCH", "FOLLOWS CHORD", -1), "CHORD"), "with the chords"); r.turnTo("PITCH", "AUTO"); r.press("HOME");
     r.at("the chord starts on the next bar line");
     r.press("PLAY"); r.bars(1);
     r.hold("INFO"); r.is(r.ui->harmonyHeld(), "held, any keyboard sets the chord"); r.letGo("INFO"); r.press("STOP");

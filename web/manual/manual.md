@@ -126,9 +126,14 @@ One line runs along the bottom of every page, over the lower knobs. Its parts al
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a page shows the second eight that lie behind its knobs, or, where it has none, turns every knob in big steps and says so. Let go and the first are back. On HOME those are `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and `REVERB`, `RESO`, `PUMP` and `PAN` of the lane under it. On {{key:MOD}} you pick what each mover moves, and what moves it. Many sound pages have them too: behind the filter on {{key:BODY}} is the second one.
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a page shows the second eight that lie behind its knobs, or, where it has none, turns every knob in big steps and says so. Let go and the first are back. Turn one while you hold the key:
 
-On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On the stage of {{key:MIX}}, hold it for a quick turn of the gold knobs. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place.
+- On HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN` under it.
+- On {{key:MOD}}: what each mover moves, and what moves it.
+- On {{key:MIX}} and its `EQ`: the same page for the whole mix, in gold.
+- On the sound pages of a PRISM lane: the second oscillator behind {{key:EXCITE}}, the second filter behind {{key:BODY}}. A DRUM lane has more of {{key:EXCITE}} there, and {{key:COLOUR}} has the `GRIT` page of a PRISM or a sampler lane.
+
+On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place.
 
 Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
@@ -419,10 +424,12 @@ Two layers, A and B. A kick is a sine that falls, plus a click. A snare is a ton
 Its chords are {{list:FM/CHORD}}.
 
 ### MODAL
+A stick and the thing it hits. {{knob:MODAL/BOUNCE}} drops the stick and lets it fall again, as in the sound `Dropped Marble`. {{knob:MODAL/RISE}} leans it in and rubs, as in `Rubbed Skin`.
 {{engine:MODAL}}
 The materials are {{list:MODAL/MATERIAL}}.
 
 ### STRING
+A string and a hand. It can sit on a wooden box: turn {{knob:STRING/WOOD}} up and {{knob:STRING/BOX}} is how big the box is, from `Cigar Box` to `Attic Cello`.
 {{engine:STRING}}
 
 ### BOW
@@ -465,7 +472,7 @@ Put a loop on the lane, go to `SLICE` and turn {{knob:SAMPLER/MODE}} to `STEP`. 
 {{screen:SLICE EDIT|One slice}}
 
 ### Loops
-On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place.
+On `SAMPLE`, turn {{knob:SAMPLER/PLAY}} to `LOOP`, and set {{knob:SAMPLER/START}} and {{knob:SAMPLER/END}} around the part to repeat. If the join clicks, turn up {{knob:SAMPLER/XFADE}}, or let {{knob:SAMPLER/AUTO}} find a better place. {{knob:SAMPLER/LOOP IN}} plays what comes before the loop once, so a real attack can lead into a note without an end.
 
 ## recording | Recording
 
@@ -487,7 +494,7 @@ That is the recorder for sound. {{key:REC}} on its own records your playing: see
 
 {{shot:colour|The same eight knobs on every lane.}}
 
-{{key:COLOUR}} is the last thing that happens to a sound before its effects, and it is the same for every sound. The four knobs on top are a filter, and the four below wear the sound down.
+{{key:COLOUR}} is the last thing that happens to a sound before its effects, and it is the same for every sound. The four knobs on top are a filter, and the four below wear the sound down. On a PRISM or a sampler lane, {{key:FACE ON}} goes to `GRIT`, eight more ways to wear it.
 
 {{knobs:COLOUR/COLOUR}}
 
@@ -653,7 +660,7 @@ The effects are the lane's own sound, so they move with its `PAN` and its `LEVEL
 ### The big moment
 Hold {{key:SHIFT}}, press {{key:COLOUR}} and turn {{knob:WHOLE MIX/FILTER}}. In the middle it does nothing, and it pulls the whole mix to the left or to the right of that. What it does is up to the `MODEL`, two knobs along:
 
-- `FILTER` closes the mix down to the left, and thins it out to the right.
+- `FILTER` closes the mix down to the left, and thins it out to the right. Turn {{knob:WHOLE MIX/KEEP LOW}} up and the kick stays while the rest goes.
 - `REPEAT` loops what just played, shorter and shorter. To the left it loops in triplets.
 - `TAPE` stops the song like a hand on the reel to the left, and the further you turn, the sooner it stops. To the right the pitch wobbles, like a tired cassette.
 
@@ -853,9 +860,9 @@ MIDI OUT sends your notes, a clock, start and stop. For a drum machine that shou
 SYNC OUT sends {{knob:INFO/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:INFO/PULSES OUT}} to `ALWAYS`.
 
 ### A keyboard for the chords
-As long as no lane is on channel 16, notes there play none. They set the chord that the lanes on `KEY` and `CHORD` follow. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
+As long as no lane is on channel 16, notes there play none. They set the chord for the lanes whose {{knob:NOTES/PITCH}} follows the key or the chords. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
 
-While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. {{key:KNOBS}} held on the setup page has `CHORDS ON`, for another channel or none. {{ref:harmony}} has the rest.
+While the song plays, the chord starts on the next bar line and stays for as long as you hold it. When it is stopped, each chord is written into the Ground's row of chords. If your keyboard can't change its channel, hold {{key:INFO}} while you play. `CHORDS ON` picks another channel, or none: it is on `CABLES` while you hold {{key:KNOBS}}. {{ref:harmony}} has the rest.
 
 ### Teach a controller a knob
 Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your controller. That is all. The two now go together, in every song, until you say otherwise. Almost every knob that shapes the sound can be taught.
