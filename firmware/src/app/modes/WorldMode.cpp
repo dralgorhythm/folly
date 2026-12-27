@@ -539,10 +539,15 @@ bool WorldMode::key(Key k) {
     if (k != Key::Left && k != Key::Right) return false;
     rest();
     const WorldSetup* const w = p_.pattern().worlds;
-    const int step = k == Key::Right ? 1 : cap::kWorldSlots - 1;
-    int s = slot();
-    do s = (s + step) % cap::kWorldSlots; while (s != slot() && !worlds::find(w[s].type));
-    if (s == slot()) { p_.say(here() ? Toast::OneWorldHere : Toast::NoWorldInSlot); return true; }
+    const int dir = k == Key::Right ? 1 : -1;
+    int s = slot() + dir;
+    while (s >= 0 && s < cap::kWorldSlots && !worlds::find(w[s].type)) s += dir;
+    if (s < 0 || s >= cap::kWorldSlots) {
+        int n = 0;
+        for (const WorldSetup& at : p_.pattern().worlds) n += worlds::find(at.type) != nullptr;
+        p_.say(!here() ? Toast::NoWorldInSlot : n < 2 ? Toast::OneWorldHere : dir < 0 ? Toast::LineStart : Toast::LineEnd);   // count-ok: one, or a line of them
+        return true;
+    }
     show(s);
     p_.uncovers(k == Key::Right ? 1 : -1);
     p_.dirty();

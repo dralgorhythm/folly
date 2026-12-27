@@ -107,15 +107,17 @@ void mpuConfigure() {
 
 void mpuSealPacked() {
     // A region is a power of two, on a multiple of itself, and has a switch for each eighth. The smallest that holds the packed part is shut, but for the
-    // eighths at its start that are the heap's (region 4); a region over the next eighth opens what else is the heap's there.
-    constexpr uint32_t region = 2u << sizeField(kPackedBytes), eighth = region / 8, end = kSdram + kSdramBytes;
-    static_assert(end % region == 0 && kPackedBytes % kGivenStep == 0 && kGivenStep >= eighth / 8, "PACKED_BYTES (firmware/CMakeLists.txt) is in steps of 16 KB, up to 1 MB");
+    // eighths at its start that are the heap's (region 4); a region over the next eighth opens what else is the heap's there. 1 MB at most, for its steps:
+    // the packed part may be larger by what the heap gets back of it (the linker script asserts that what stays is no more).
+    constexpr uint32_t most = 1024 * 1024, region = kPackedBytes > most ? most : 2u << sizeField(kPackedBytes), eighth = region / 8, end = kSdram + kSdramBytes;
+    static_assert(end % region == 0 && kPackedBytes % kGivenStep == 0 && kGivenStep >= eighth / 8, "PACKED_BYTES (firmware/CMakeLists.txt) is in steps of 16 KB");
     const uint32_t open = region - kPackedBytes + (uint32_t)packedGiven(), whole = open / eighth;
     cleanBeforeDma((const void*)(end - kPackedBytes), kPackedBytes);
     constexpr uint32_t ramD1 = 0x24000000;
     const uint32_t copied = (uint32_t)(uintptr_t)_ed1code - ramD1;
     cleanBeforeDma((const void*)ramD1, copied);   // (some of it is code, which is fetched past the D-cache)
-    setRegion(10, ramD1, 64 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)(0xFF << copied / (8 * 1024)));   // (its whole eighths)
+    const uint32_t fast = (copied <= 64 * 1024 ? 64 : 128) * 1024;
+    setRegion(10, ramD1, fast, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)(0xFF << copied / (fast / 8)));   // (its whole eighths)
 #ifdef DBOY_SOUND_IN_SRAM
     // Code lies there now (memory/Packed.cpp). It was written while neither was cached, so nothing of it waits in the D-cache. The first 2 KB of SRAM4 stay region 2's.
     __DSB();

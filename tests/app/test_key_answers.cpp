@@ -160,6 +160,8 @@ void ownKeys(Place place, int face, int lane) {
             Rig r;
             open(r, s);
             if (shift) r.ui->keyDown(Key::Shift);
+            if (!shift && (k == (int)Key::Copy || k == (int)Key::Paste)) continue;   // (alone they are the lane, on every page; the page's own with three bars)
+            if (!shift && k == (int)Key::Clear && r.ui->onChords()) continue;   // (and here the small ring)
             if (!r.ui->pageKey((Key)k)) continue;
             const bool arrow = k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Left || k == (int)Key::Right;
             if (shift && !rowAt(here, k, true, false)) {   // (SHIFT makes no difference: the plain row is the answer)
@@ -298,7 +300,7 @@ int main() {
     for (int p = 0; p < (int)Place::Count; ++p) {
         if ((Place)p == Place::Rec) continue;   // (the recorder is the device's: here REC only waits)
         for (int f = 0; f < 2 * kFacesPerKey; ++f) {
-            if ((Place)p == Place::Info && f == HarmonyMode::FINDS) continue;   // (FINDS: + and - do nothing there yet, and say nothing)
+            if ((Place)p == Place::Info && (f == HarmonyMode::FINDS || f == HarmonyMode::CREDITS)) continue;   // (FINDS and CREDITS: + and - do nothing there yet, and say nothing)
             { Rig r; if (!open(r, {(Place)p, f, false})) break; }
             keys((Place)p, f);
             for (int l = 0; l < kLanes; ++l) ownKeys((Place)p, f, l);

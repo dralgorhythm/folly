@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 import qemu_kernels
 
 COLD = re.compile(r"prepare|noteOn|noteOff|assign|setNoteHz|Table|Generator|gateOn|gateOff|landLayout|landMorph|startMorph|latch|Pending|"
-                  r"resolve|recompute|trigger|[Ss]et[A-Z]|Steal|plaits|panic|reset|Reset|reshape|Request|request|bind|Bind|seed|Seed|"
+                  r"resolve|recompute|trigger|[Ss]et[A-Z]|Steal|panic|reset|Reset|reshape|Request|request|bind|Bind|seed|Seed|"
                   r"^__|Error_Handler|HAL_|rem_pio|^cos|^sin|^pow|^exp|^log|^tan|memcpy|memset|init|Init|Lanes|lanes")
 HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|chainPre|filterStage|foldPair|modulateSample|processCore|"
                        r"processPost|finishBody|finishSample|slotArm|singleArm|stackSample|fmLeg|ringLeg|decimate|Oversampler|AdaaSoftClip|"
@@ -35,7 +35,7 @@ ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i"]   # the audio render
 # Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
 # (engines::<name>::(anon)::render, clones included) and COLOUR (C5 later): any C3/C5 entry called per segment belongs here.
 ITCM_LD = os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")
-PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither")
+PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE")
 
 
 def per_sample(elf, objdump, nm, roots=None):
@@ -72,8 +72,7 @@ def per_sample(elf, objdump, nm, roots=None):
         seen.add(f)
         stack.extend(calls[f])
     demangled = dict(zip(sorted(seen), subprocess.run(["c++filt"], input="\n".join(sorted(seen)), capture_output=True, text=True).stdout.split("\n")))
-    hot = [f for f in seen if f in size and not COLD.search(demangled.get(f, f).split("(")[0].split("::")[-1]) and not f.startswith("plaits")
-           and "plaits" not in demangled.get(f, f)]
+    hot = [f for f in seen if f in size and not COLD.search(demangled.get(f, f).split("(")[0].split("::")[-1])]
     first = [f for f in hot if HOT_FIRST.search(demangled.get(f, f))]
     return hot, first, size, addr, seen
 

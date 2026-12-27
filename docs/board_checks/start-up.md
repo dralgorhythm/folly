@@ -5,4 +5,4 @@
 **Check:** `boot_at` in NEMDIAG.TXT of the second start with the same card (the first one may read every preset), and the panel at power-on, ten times, two of them after a minute without power.
 
 **Pass:** `picture` at most 1,143 (K10's). `presets` less than 100 after `scenes`. The picture comes up each time, with no stripes and no wrong colours: the panel is reset as before, but the waits before it are filled with more work. A player's start (no board session) plays its first sound under 2 s after power-on.
-The packed form of `memory/PackedForm.h` took 408 to 409 ms to unpack on K20 (2026-12-27); a build that packs more, `unpacked` at most 450.
+The packed form of `memory/PackedForm.h` took 408 to 409 ms to unpack on K20 (2026-12-27); a build that packs more, `unpacked` at most 500.

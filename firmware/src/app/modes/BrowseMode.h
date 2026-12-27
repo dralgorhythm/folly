@@ -99,7 +99,6 @@ class BrowseMode final : public ModeController {
     static int typeOf(UnitId engine);     // -1: no sound, or one this build lacks
     int typeNow() const;
     void catMove(int dir);
-    void catStep(int dir);
     void move(int dir);
     void preview();
     void load();
@@ -139,7 +138,7 @@ class BrowseMode final : public ModeController {
     bool away_ = false;
     uint32_t left_ = 0;                   // the sound's knobs as rest() left them: turned since, they are the player's, and the way back is to them
     int lost_ = 0;                        // the steps' locks that wait with it
-    int8_t typeLane_ = -1;
+    int8_t typeLane_ = -1, lane_ = -1;    // lane_: whose shelf it is
     Mode typeOn_ = Mode::Browse;          // the page it began on: each page's choice is its own
     UnitId typeIs_ = core::kNoUnit;       // what the choice left on the lane: something else is UNDO's
     uint32_t typeIn_ = 0;

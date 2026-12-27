@@ -160,7 +160,8 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
 
 void findLamp(Canvas& cv, const Ui& ui, int key, int cx, int cy, uint32_t acc) {
     constexpr int kSize = 12, kLit = 26;
-    if (ui.findsPage().onShore()) {   // a place: a ring, a dot in it once something is found there, full with all eight
+    const bool boats = ui.onCredits();   // CREDITS: a boat, and whether it is out
+    if (!boats && ui.findsPage().onShore()) {   // a place: a ring, a dot in it once something is found there, full with all eight
         const int n = ui.finds().foundIn((FindPlace)key);
         if (key == placeOf(ui)) cv.fill(cx - kLit / 2, kPillY + 3, kLit, kPillH - 6, mix(acc, 0x100d0a, 60), 255, 4);
         if (n < kFindsAPlace) cv.stroke(cx - kSize / 2, cy - kSize / 2, kSize, kSize, 2, n ? kFindHalo : kCapMute, false, n ? 255 : 150, kSize / 2);
@@ -169,8 +170,8 @@ void findLamp(Canvas& cv, const Ui& ui, int key, int cx, int cy, uint32_t acc) {
         return;
     }
     const int i = placeOf(ui) * kFindsAPlace + key;
-    if (i == ui.findsPage().picked()) cv.fill(cx - kLit / 2, kPillY + 3, kLit, kPillH - 6, mix(acc, 0x100d0a, 60), 255, 4);
-    if (ui.finds().found(i)) cv.fill(cx - kSize / 2, cy - kSize / 2, kSize, kSize, kFindHalo, 255, kSize / 2);
+    if (boats ? key == ui.credits().who() : i == ui.findsPage().picked()) cv.fill(cx - kLit / 2, kPillY + 3, kLit, kPillH - 6, mix(acc, 0x100d0a, 60), 255, 4);
+    if (boats ? ui.credits().out(key) : ui.finds().found(i)) cv.fill(cx - kSize / 2, cy - kSize / 2, kSize, kSize, kFindHalo, 255, kSize / 2);
     else cv.stroke(cx - kSize / 2, cy - kSize / 2, kSize, kSize, 2, kCapMute, false, 150, kSize / 2);
 }
 

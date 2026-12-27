@@ -55,6 +55,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | INFO | HARMONY | any | CHORD · STACK · BARS · PUSH | BASS · VOICING · SPREAD · OCTAVE |
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
+| INFO | CREDITS | any | THANKS · — · — · — | — · — · — · — |
 | INFO | CABLES | any | CLOCK IN · KEYS PLAY · THRU · SENDS | PULSES IN · RATE IN · RATE OUT · PULSES OUT |
 | INFO | LANES | any | SENDS TO · PLAYS · AS NOTE · PATCH | HEARS · TRIG NOTE · VOICES 1 · PRIO 1 |
 | INFO | TAUGHT | any | — · — · — · — | *ROW* · — · — · — |

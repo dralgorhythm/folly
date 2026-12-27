@@ -52,7 +52,7 @@ def own_files(build, programs):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for m in re.finditer(r"^build (\S*CMakeFiles/([^/]+)\.dir/\S+\.o): \S+ (\S+)", open(at).read() if os.path.exists(at) else "", re.M):
         src = os.path.relpath(os.path.join(build, m[3]), root)
-        if m[2] in programs and not src.startswith(("firmware/", "tests/ref/", "tests/fx/NoAmp")):
+        if m[2] in programs and not src.startswith(("firmware/", "tests/fx/NoAmp")):
             out.setdefault(src, m[1])   # (one source in several programs: once is enough to see that it compiles)
     return set(out.values())
 

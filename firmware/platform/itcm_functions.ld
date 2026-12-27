@@ -111,7 +111,6 @@
 *(.text._ZN7engines5prism12_GLOBAL__N_15incOfEf)
 *(.text._ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i)
 *(.text._ZN7engines5prism12_GLOBAL__N_17heardOfERKNS_5ModInE)
-*(.text._ZN7engines6colour12_GLOBAL__N_19runEitherILi2EEEvRNS0_5StateERKNS0_5PatchEPKfS9_PfSA_i)
 *(.text._ZN7engines6colour5levelERNS0_5StateEPfS3_i)
 *(.text._ZN7engines6colour7processERNS0_5StateERKNS0_5PatchEfPKfS7_PfS8_i)
 *(.text._ZN7engines6colour7ringingERKNS0_5StateE)

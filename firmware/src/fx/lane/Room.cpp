@@ -187,7 +187,6 @@ void diffuse(const Half* x, const Half* const* from, Half* a, int m, Pair* t, co
         x += 2; p0 += 2; p1 += 2; p2 += 2; to0 += 2; to1 += 2; to2 += 2;
     }
 }
-template <bool MOVES>
 void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pair* end, float slope, float dip0, float dip1) {   // the four lines and what they feed each other; two of them have a diffuser to go through yet
     const Half *p0 = from[0], *p1 = from[1], *p2 = from[2], *p3 = from[3];
     Half *to2 = q + 2 * kStep + m, *to3 = to2 + kStep;
@@ -202,7 +201,7 @@ void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pai
     const float dLate = slope * (s.lateTo - s.late), damp = s.damp;
     for (; t != end; ++t) {
         const Two r0 = load2(p0), r1 = load2(p1), r2 = load2(p2), r3 = load2(p3);
-        if (MOVES) { g0 += dg0; g1 += dg1; g2 += dg2; g3 += dg3; late += dLate; }
+        g0 += dg0; g1 += dg1; g2 += dg2; g3 += dg3; late += dLate;   // (nothing, once they are there: moving())
         const auto step = [&](float y0, float y1, float y2, float y3, float near, float& o0, float& o1, float& nL, float& nR) {
             lp0 += damp * (y0 - lp0);
             lp1 += damp * (y1 - lp1);
@@ -226,14 +225,13 @@ void lines(State& s, const Half* const* from, Half* q, int m, Pair* t, const Pai
     if (!dips) { s.g[0] = g0; s.g[1] = g1; s.g[2] = g2; s.g[3] = g3; }
     s.late = late;
 }
-template <bool MOVES>
 void inLoop(State& s, const Half* const* from, Half* q, Half* a, int m, const Pair* t, const Pair* end, float slope) {   // the two diffusers the other lines go through
     const Half *p0 = from[0], *p1 = from[1];
     Half *to0 = a + m, *to1 = to0 + kStep, *q0 = q + m, *q1 = q0 + kStep;
     float d0 = s.inLoop[0], d1 = s.inLoop[1];
     const float dd0 = slope * (s.inLoopTo[0] - d0), dd1 = slope * (s.inLoopTo[1] - d1);
     for (; t != end; ++t) {
-        if (MOVES) { d0 += dd0; d1 += dd1; }
+        d0 += dd0; d1 += dd1;
         store2(q0, through(p0, to0, d0, t->to0));
         store2(q1, through(p1, to1, d1, t->to1));
         p0 += 2; p1 += 2; to0 += 2; to1 += 2; q0 += 2; q1 += 2;
@@ -301,9 +299,9 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const Half* from[kRings];
     follow(s, q, m, steps, near, from);
     diffuse(pre + ((s.w - s.pre) & kPreMask), from + kLines, a, m, t, end, {gate0, 4.0f * (s.gate - gate0) * inv}, {wash0, 4.0f * (kDiffG * (1.0f / (float)kWhole) * (float)s.wash - wash0) * inv});
-    const bool moves = (s.moves = s.moves && moving(s)) || dip0 != 1.0f || s.dip != 1.0f;
-    moves ? lines<true>(s, from, q, m, t, end, slope, dip0, s.dip) : lines<false>(s, from, q, m, t, end, slope, dip0, s.dip);
-    moves ? inLoop<true>(s, from + kLines + kDiff, q, a + kDiff * kStep, m, t, end, slope) : inLoop<false>(s, from + kLines + kDiff, q, a + kDiff * kStep, m, t, end, slope);
+    s.moves = s.moves && moving(s);
+    lines(s, from, q, m, t, end, slope, dip0, s.dip);
+    inLoop(s, from + kLines + kDiff, q, a + kDiff * kStep, m, t, end, slope);
     const float early0 = s.early;
     s.early += ease * (s.earlyTo - early0);
     const float level0 = early0 * gate0, level1 = s.early * s.gate;

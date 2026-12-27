@@ -31,7 +31,7 @@ enable_testing()
 set(FORK_DSP ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp)
 add_library(fw_dsp_config INTERFACE)
 target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # src: core/Cold.h
-target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_APPROX=1)
 
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
 # CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
@@ -518,9 +518,10 @@ add_executable(screen_budget_house_test app/test_screen_budget.cpp board/FakeLcd
     $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_keys_test app/test_house_keys.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+add_executable(arrows_test app/test_arrows.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_hands_test app/test_house_hands.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_edits_test app/test_house_edits.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-foreach(_t screen_budget_house house house_keys house_hands house_edits)
+foreach(_t screen_budget_house house house_keys arrows house_hands house_edits)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)
     target_compile_definitions(${_t}_test PRIVATE $<$<STREQUAL:${_t},screen_budget_house>:DBOY_LCD_FAKE_BUS=1> $<$<STREQUAL:${_t},screen_budget_house>:BUDGET_HOUSE=1> DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")
@@ -725,7 +726,6 @@ target_compile_options(fastmath_check PRIVATE -Wall -Wextra)
 set_property(SOURCE lean/fastmath_check.cpp APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=fast)   # its limits are the board's: a*b+c in one rounding
 add_test(NAME lean_fastmath COMMAND fastmath_check)
 
-include(ref/ref.cmake)   # the CATHODE reference for the translator (host only)
 
 # PRISM's card banks (N-C5): the baker (tools/bake_banks.cpp; check_all.sh makes content/data/banks/BANKS.NPK) and the pack reader + store
 add_executable(bake_banks ../tools/bake_banks.cpp)
@@ -883,6 +883,12 @@ target_include_directories(input_queue_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(input_queue_test PRIVATE Threads::Threads)
 target_compile_options(input_queue_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME input_queue COMMAND input_queue_test)
+# The main loop reads what the audio interrupt writes (audio/Resolver.h moved() against lay()): the interrupt at every instruction of the read
+# (app/AtEveryInstruction.h; x86-64 Linux, elsewhere it says it was not run). At -O2: a place a host instruction, a copy of the process each.
+add_executable(resolver_reads_test app/test_resolver_reads.cpp)
+target_include_directories(resolver_reads_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(resolver_reads_test PRIVATE -Wall -Wextra -Wno-unused-parameter -O2)
+add_test(NAME resolver_reads COMMAND resolver_reads_test)
 add_executable(input_queue_test_tsan board/test_input_queue.cpp)
 target_include_directories(input_queue_test_tsan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(input_queue_test_tsan PRIVATE Threads::Threads)
@@ -952,7 +958,7 @@ set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${
     ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
 target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_APPROX=1)
 target_compile_options(fw_dsp_float PRIVATE -fsingle-precision-constant)
 add_executable(fx_cost fx/fx_cost.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)
 target_include_directories(fx_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -1141,7 +1147,7 @@ endif()
 # The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
 # does the check that carries the maths it measures in its own file
 file(GLOB_RECURSE _own CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
-list(FILTER _own EXCLUDE REGEX "/tests/(ref|build[^/]*)/|/fastmath_check\\.cpp$")
+list(FILTER _own EXCLUDE REGEX "/tests/build[^/]*/|/fastmath_check\\.cpp$")
 set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/play APPEND PROPERTY COMPILE_OPTIONS -O1)
 # ... and the bench that plays every sound for four minutes of a check: a quarter of that was its own loops
 set_property(SOURCE app/card_kit.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)

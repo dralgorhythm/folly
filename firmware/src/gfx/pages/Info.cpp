@@ -158,7 +158,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     cv.text(F::kMono400_16, kX + keyW + 4, 67, t.c_str(), kDim, Align::Left, 0, room);
     cv.text(F::kMono400_16, kX + kW, 67, hint.c_str(), ui.harmonyUpper() ? kInk : kDim, Align::Right);
     hint.clear();   // the keys the shelf has no room for
-    hint.add(app::keymap::capOf(Key::Up)).add(" COPY" GLYPH_DOT).add(app::keymap::capOf(Key::Down)).add(" UNTIE" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" BORROW");
+    hint.add(GLYPH_OK " BORROW" GLYPH_DOT "HELD + " GLYPH_OK ": C COPY, P TIE UP, " GLYPH_RING " UNTIE");
     cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
 
     // where the view begins: all of it up to eight bars, past that it goes with the firefly, or with you
@@ -335,6 +335,17 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
+    if (ui.onCredits()) {
+        const app::CreditsMode& page = ui.credits();
+        ThanksScene s;
+        s.cast = views::backdropOf(core::unit::Evening + kCast);
+        s.ms = ui.nowMs();
+        s.who = page.who();
+        s.whoMs = page.whoMs(s.ms);
+        for (int i = 0; i < app::kThankCount; ++i) s.boatMs[i] = page.out(i) ? page.outMs(i, s.ms) : ThanksScene::kAshore;
+        drawThanks(cv, s);
+        return;
+    }
     if (ui.onCables()) { drawCables(cv, ui, f); return; }
     if (ui.onTaught()) { drawTaught(cv, ui); return; }
     drawLanes(cv, ui, f);

@@ -31,7 +31,7 @@ nothing else compares (`tools/preset_owner_lint.py`). While a pack is not on mai
 **An older firmware and a number from 32001.** It passes over the file. A song with that sound plays the same, because a song holds its sounds whole, but shows no name for it. If
 the older firmware then saves the song, the number is lost and so is the name, for good in that file.
 
-**The translated ones.** They were CATHODE presets. The originals are `tests/ref/content`. `tools/cathode_migrate.py` translated them once, and
+**The translated ones.** They were CATHODE presets. They were translated once (the originals and the translator are in git at `3288f8421`, `tests/ref`), and
 `content/prism-migrated` (with a report and a grade each) has been their source since: change a preset there, then `tools/cathode_swap.py` puts those that pass on the card.
 
 **Every preset is as loud as its role asks** (`tools/card_levels.py`, `engine_presets.py trim`; targets in `content/engines/presets.json`), so stepping through a role does not

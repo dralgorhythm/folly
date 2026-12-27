@@ -25,7 +25,7 @@ alignas(8) LCD_DTCM static uint16_t gStrip[gfx::kWidth * 20];
 LCD_DTCM static uint32_t gSig[Lcd::kStrips * Lcd::kTilesX];
 static_assert(sizeof(gStrip) >= sizeof(gSig), "start() takes the new signatures in the strip");
 // each tile's ink box (gfx::Canvas::signatures), as last sent and in the frame in progress: a changed tile sends only the union of the two
-// (6.5 KB in AXI SRAM: read once a tile a frame)
+// (6.5 KB, in SDRAM with what the pages remember, .sdram_bss: read once a tile a frame)
 static uint32_t gInk[Lcd::kStrips * Lcd::kTilesX], gInkNew[Lcd::kStrips * Lcd::kTilesX];
 
 #ifndef DBOY_LCD_FAKE_BUS

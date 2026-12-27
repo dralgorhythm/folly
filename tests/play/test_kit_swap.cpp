@@ -260,7 +260,7 @@ void browseKits() {
             key(rr, app::Key::PartK);
             for (int i = 0; i < 30; ++i) rr.ui->turn(0, -1);
             CHECK(rr.ui->browseKits(), "ENGINE turned left lists KITS");
-            for (int i = 0; i < app::kFactoryKitCount && rr.ui->browse().kitAt(rr.ui->browseIdx()) != 1; ++i) key(rr, app::Key::Down);   // (KITS stand by group)
+            for (int i = 0; i < app::kFactoryKitCount && rr.ui->browse().kitAt(rr.ui->browseIdx()) != 1; ++i) key(rr, app::Key::Right);   // (KITS stand by group)
             key(rr, app::Key::Ok);
             posted = app::kitPending(tp.kit);
             CHECK(posted, "OK while playing posts the swap");

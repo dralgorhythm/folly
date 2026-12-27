@@ -18,7 +18,7 @@ set(DBOY_AUDIO_BLOCK 32 CACHE STRING "Audio block (I2S half-buffer) in frames")
 
 # A mailbox in RAM for tools/board_script.py (src/board/DebugHook.h): key events in, status and screen strips out, through the debug probe.
 option(DBOY_DEBUG_HOOK "Build the debug mailbox for tools/board_script.py, which needs a debug probe" OFF)
-# 21 KB of flash: PRISM, FM and COLOUR packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so a build with it has them in flash.
+# 21 KB of flash: PRISM, FM, COLOUR and three Worlds packed, and run from RAM_D2 and RAM_D3 (platform/d2_code.ld, d3_code.ld). The mailbox lies in RAM_D2, so a build with it has them in flash.
 if(DBOY_DEBUG_HOOK)
     set(DEBUG_HOOK_VALUE 1)
     set(SOUND_IN_SRAM OFF)
@@ -147,7 +147,6 @@ foreach(_f ${_board_srcs})
     endif()
 endforeach()
 # Unsuffixed literals in the DSP are float, so `x * 0.5` is not silently promoted to a double multiply.
-# CathodeRenderer.cpp is included because the engine's inline processSample() is compiled there.
 # Only files already converted to Real (they include Real.h); the FX sources are still double.
 # main.cpp and its files are included too: they pull the engine headers in, and their inline code needs
 # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).
@@ -263,10 +262,14 @@ endif()
 
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
-# 16 KB, up to the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 1015808)   # 992 KB. How much of it is used: docs/PERFORMANCE.md
+# 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
+set(PACKED_BYTES 1048576)   # 1 MB. How much of it is used: docs/PERFORMANCE.md
+option(DBOY_MORE_SOUND_IN_D1 "Run DRUM and six effects from RAM_D1, packed in flash: 11 KB of flash. OFF if a card says so (docs/board_checks/more-sound-in-ram.md)" ON)
+if(NOT DBOY_MORE_SOUND_IN_D1)
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} - 32768")
+endif()
 if(DBOY_BOARD_SESSION)
-    set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
@@ -296,6 +299,14 @@ foreach(_ram d2 d3)
     endif()
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/${_ram}_code_choice.ld CONTENT "${_text}" @ONLY)
 endforeach()
+# RAM_D1: d1_code.ld always, and more of the sound's with DBOY_MORE_SOUND_IN_D1
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PLAT}/d1_code.ld ${PLAT}/d1_more.ld)
+file(READ ${PLAT}/d1_code.ld _text)
+if(DBOY_MORE_SOUND_IN_D1)
+    file(READ ${PLAT}/d1_more.ld _more)
+    string(APPEND _text "${_more}")
+endif()
+file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/d1_code_choice.ld CONTENT "${_text}" @ONLY)
 list(REMOVE_ITEM _all ${_last})
 set(_pages ${_last})
 list(FILTER _pages EXCLUDE REGEX "SampleFeed|/Ui\\.cpp")
@@ -338,7 +349,7 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPE
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
 # itcm_functions.ld and code_order.ld (tools/board_cost.py) are INCLUDEd by the linker script: relink when one changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${PLAT}/code_order.ld;${PLAT}/d1_code.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${PLAT}/code_order.ld;${CMAKE_BINARY_DIR}/d1_code_choice.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)

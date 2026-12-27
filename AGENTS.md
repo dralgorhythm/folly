@@ -61,4 +61,4 @@ branches, tests, staging, merges and audits.
 | How a song, kit or phrase should play: before you write one | `docs/SONGWRITING.md` |
 | The player's manual and credits | `web/tools/make_manual_page.py` (its header) |
 | What other instruments taught us | `docs/INSPIRATION.md` |
-| CATHODE, the retired engine, and plans from before the redesign | `tests/ref/`, and git at `33d15ff8` |
+| CATHODE, the retired engine; plans from before the redesign | git: `tests/ref/` at `3288f8421`; `docs/` at `33d15ff8` |
