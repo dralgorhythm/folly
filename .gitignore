@@ -5,14 +5,11 @@ build_*/
 .DS_Store
 __pycache__/
 # benchmark outputs and generated content (rebuilt by the scripts that make them)
-/web/feedback/
 /content/data/banks
 # the card's kits and phrases, made from their JSON (tools/card_files.py)
 /content/made/
 /web/www/drumboy.js
 /web/www/drumboy.wasm
-/web/www/drumboy_hr.js
-/web/www/drumboy_hr.wasm
 /web/www/data/
 /web/www/film/
 /web/www/index.html

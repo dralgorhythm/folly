@@ -1,7 +1,6 @@
 // The instrument in a Web Worker: runs the WebAssembly module, makes sound ahead of the sound card (sound-worklet.js),
 // fetches the preset library and the wavetable banks it needs, and answers the page's messages.
-const MODULE = self.location.search.includes("hr=1") ? "drumboy_hr" : "drumboy";   // ?hr=1: the effects at half the sample rate
-importScripts(MODULE + ".js");
+importScripts("drumboy.js");
 importScripts("keep.js");         // Keep: what the player makes, in the browser's storage
 importScripts("web-state.js");   // STATE: how many values wb_state gives (made from web/src/WebState.def)
 
@@ -45,7 +44,7 @@ async function fetchBank(b) {
   try { await p; } finally { loading.delete(b); }
 }
 
-// The card's samples, as the banks: the list (a few KB) is with the module before a preset is loaded, a sample comes when a sound or a preview names it
+// The card's samples, as the banks: the list (a few KB) is with the module before the presets, a sample comes when a sound names it
 const SAMPLES_AT_ONCE = 8;
 const samplesComing = new Set();
 async function loadSampleIndex(coming) {
@@ -68,8 +67,6 @@ function ints(n, fill) {   // what fill(ptr) wrote of n ints, as many as it retu
   M._free(p);
   return v;
 }
-
-const presetBanks = (id) => ints(2, (p) => { M._wb_preset_banks(id, p); }).filter((b) => b >= 0);
 
 const fetchSamples = () => Promise.all(ints(SAMPLES_AT_ONCE, (p) => M._wb_missing_samples(p, SAMPLES_AT_ONCE)).filter((i) => !samplesComing.has(i)).map(fetchSample));
 
@@ -143,27 +140,6 @@ function loadLibrary(buf) {
   for (const [name, bytes] of filesOf(buf)) named(name, bytes, M._wb_preset_add);
   Keep.giveFirst(giveKept);
   M._wb_presets_ready();
-  const list = [];
-  for (let k = 0, n = M._wb_preset_count(); k < n; ++k) {
-    const id = M._wb_preset_id(k);
-    list.push({ id, name: M.UTF8ToString(M._wb_preset_name(id)), cat: M.UTF8ToString(M._wb_role_name(M._wb_preset_role(id))), engine: M.UTF8ToString(M._wb_preset_engine(id)), voices: M._wb_preset_voices(id), banks: presetBanks(id) });
-  }
-  return list;
-}
-
-// A preset onto part A, its banks first, and its sample before the page may play it. One that cannot be had is said, and the preset plays a built-in wave, as on a board whose card lacks the pack.
-async function loadPreset(m) {
-  const want = presetBanks(m.id), t0 = performance.now();
-  let banks = want;
-  if (want.length) {
-    const got = await loadBankIndex().then(() => Promise.allSettled(want.map(fetchBank)), (reason) => want.map(() => ({ status: "rejected", reason })));
-    banks = want.filter((_, i) => got[i].status === "fulfilled");
-    const bad = got.find((r) => r.status === "rejected");
-    if (bad) noBank(bad.reason);
-  }
-  const ok = M._wb_load_preset(m.id);
-  const samples = (await fetchSamples()).length;
-  postMessage({ ev: "loaded", id: m.id, ok, banks, samples, ms: Math.round(performance.now() - t0), seq: m.seq });
 }
 
 // one block of sound into a buffer, left then right, and off to be played
@@ -188,29 +164,23 @@ onmessage = async (e) => {
         samples.catch(() => {});
         const kits = fetchBytes("data/kits.bin");
         kits.catch(() => {});
-        const kept = m.keep ? Keep.open() : null;
-        const code = await fetchModule(MODULE + ".wasm");
+        const kept = Keep.open();
+        const code = await fetchModule("drumboy.wasm");
         M = await createDrumboy({ instantiateWasm(imports, done) { WebAssembly.instantiate(code, imports).then((i) => done(i, code)); return {}; } });
         M._wb_init();
         pL = M._malloc(BLOCK * 4); pR = M._malloc(BLOCK * 4);
         loadBankIndex().catch(noBank);   // (not waited for: the page opens without it)
         await loadSampleIndex(samples).catch((e) => noSample(e + " (the built-in samples play)"));   // (waited for: a preset finds its sample by name)
-        const keptState = await kept;   // (null: the bench keeps nothing)
-        const list = loadLibrary(await library);
+        const keptState = await kept;
+        loadLibrary(await library);
         await kits.then(loadKits).catch((e) => postMessage({ ev: "error", msg: "kits: " + e }));
-        if (m.keep) openKept(keptState);
-        postMessage({ ev: "ready", list });
+        openKept(keptState);
+        postMessage({ ev: "ready" });
         sound = m.port;
         sound.onmessage = (b) => fill(b.data);   // (played, and empty again. One message a block: what the hands do gets its turn between two)
         for (let i = 0; i < BLOCKS; ++i) fill(new ArrayBuffer(BLOCK * 8));
         break;
       }
-      case "load": await loadPreset(m); break;
-      case "noteOn": M._wb_note_on(m.note, m.vel); break;
-      case "noteOff": M._wb_note_off(m.note); break;
-      case "allOff": M._wb_all_off(); break;
-      case "fxModel": M._wb_fx_model(m.slot, m.model); break;
-      case "preview": M._wb_device_preview(m.id); fetchMissing(); break;
       case "master": M._wb_master(m.v); break;
       case "key": M._wb_key(m.k, m.down ? 1 : 0); break;
       case "layer": M._wb_layer(m.i, m.down ? 1 : 0); break;

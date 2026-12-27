@@ -53,8 +53,7 @@ export function createPanel({ engine, startAudio, sent }) {
     },
     buildKeys() { buildPlate({ send, startAudio, master: () => $("#master") }); },
     tick() {
-      if (!$("#tab-panel").classList.contains("on") || !engine.ready) return;
-      engine.requestFrame();
+      if (engine.ready) engine.requestFrame();
     },
   };
 }
