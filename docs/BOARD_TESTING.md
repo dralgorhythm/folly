@@ -59,6 +59,7 @@ first. Delete it and nothing is written.
 | `boot_at` | when each step of the start-up was done, in ms since power-on. `sound`: the audio runs |
 | `card_check_ms`, `card_checked_at_ms` | the check of the whole card behind the start-up; 0: not done yet |
 | `keep_...`, `play_keep_...`, `song_pass_ms_max` | keeping the work and landing a song: the playbook's step 11 |
+| `preset_index_ms` | writing the preset index after the library changed, timed apart from the song's keep |
 | `play_delay_us_max`, `card_restarts` | the longest wait from PLAY to the transport; how often the card was started again |
 | `staged ...`, `soak ...` | options the build was made with; the card test's result |
 

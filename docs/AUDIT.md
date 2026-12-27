@@ -10,7 +10,7 @@ For whoever briefs a reviewer or writes a review. An audit finds what is wrong n
 
 1. **Fresh.** They built none of it. The brief gives the commit, the area and this page, and links no earlier audit.
 2. **Cold first.** They use the thing and write down their view, and only then open earlier audits: what was missed, what was wrong, whether the fixes
-   work.
+   work. The report says what they had already seen.
 3. **Report only, on one pinned commit.** No code changes.
 
 ## What counts as a finding
@@ -35,7 +35,8 @@ lives only in a comment; the second time, the hundredth time, and the moment rig
 - **Ergonomics:** can someone do the job from the panel and screen alone? Real tasks through the real UI, with presses counted.
 - **Audio system:** does the signal path make sense, sound good and answer the hand? Levels, spectra and renders in the board's voice.
 
-A feature is scored 0 to 3 for musicality, for play and fun, and for building and repeating a song, each with a reason. What needs an ear is the
+A feature is scored 0 to 3 for musicality, for play and fun, and for building and repeating a song, each with a reason: 0 works against it, 1 is usable
+with care, 2 helps, 3 is why you'd choose it. What needs an ear is the
 owner's.
 
 ## The report
@@ -46,13 +47,17 @@ the repo, and runs on a clean checkout with one command.
 **Prevention:** for each root cause, the first of these that would have stopped the whole kind: remove it, or make it one shared thing; make the wrong
 version fail to compile; widen a test or lint we already run; a new test; a line in the agent docs, only when no machine can check it; a new CI job.
 Say what it costs and what it replaces: it adds nothing to CI time or tokens unless the finding is under the first two promises.
+A check with nothing to replace is a proposal. Measure pull request time and runner minutes before and after a new check: if either gets worse, it comes out.
 
-Each finding that still stands on `main` becomes an issue, and its fix lands with the check that would have caught it.
+Each finding that still stands on `main` becomes an issue, and its fix lands with the check that would have caught it. The rejected stay in the report,
+with the reason.
 
 ## Milestone close
 
 - Does the reason for every changed golden and looser budget hold up?
 - Any second home for a fact, bypassed registry or bent contract? Any fork between board and browser?
-- How did cost and memory move over all of it, not per pull request?
+- How did cost and memory move over all of it, not per pull request? Did it move a feel test?
 - Which board checks are open, and what shipped on host or code proof only?
 - What was built twice? Which rule was learned that the docs don't say?
+
+A gate that can be passed while breaking its goal is fixed first, and merges it was meant to judge wait for it.

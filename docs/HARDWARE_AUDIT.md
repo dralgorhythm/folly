@@ -118,7 +118,7 @@ These rules bind every change to `firmware/`. Comments cite them by number, so a
    `tools/pack_image.py` limits how much of it runs from SDRAM.
 12. **Shared data.** ISR and main loop, or two ISRs, exchange only through SPSC rings with one writer per index, 32-bit aligned indices, DMB between
    payload and publish (as `midi::SpscQueue`). Multi-word main→audio state uses a double buffer, a seqlock or a short `AudioHold`, never a lock.
-13. **LCD.** Only the main loop drives it. No ISR may write GPIOB (all 16 pins are LCD data) or PD2-PD5. Send dirty tiles only, and read `tilesSent`
+13. **LCD.** Only the main loop drives it. No ISR may write GPIOB (all 16 pins are LCD data) or PD2-PD5. Send dirty tiles only, and read `tilesSent` and `Lcd::lastPresentUs`
    for a UI change. The strip stays in DTCM.
 14. **I2C.** I2C3 carries the codec: at most 400 kHz, never FM+. Never from an ISR. No new `HAL_MAX_DELAY`: every transfer has a bounded timeout and a
    recovery that can free a chip holding SDA (9 SCL + STOP).
@@ -163,8 +163,8 @@ Open: the staged options in `docs/board_checks/`, and the SDRAM from cold.
 
 Looked at and not built, so that nobody does it again:
 
-- **`-O3`** on every audio file: about 3% off the worst blocks for 134 KB of flash; no single file reaches 2%.
-- **Samples staged in DTCM:** a CPU copy meets the same cache misses, only earlier; the MDMA would save about 1%.
+- **`-O3`** on every audio file: about 3% off the worst blocks (emulator) for 134 KB of flash; no single file reaches 2%.
+- **Samples staged in DTCM:** a CPU copy meets the same cache misses, only earlier; the MDMA would save an estimated 1%.
 - **PLATE's long lines copied to DTCM by the MDMA:** built and measured, 0.2 points for 2.4 KB of DTCM.
 - **Samples in their own SDRAM bank:** at most 2% of a block for 2 MB of their memory.
 - **The audio alone on its interrupt level:** no difference on the board.
