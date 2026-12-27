@@ -6,8 +6,8 @@
 
 namespace audio {
 
-static constexpr int kAboveFor = 8;    // samples the input must be over the threshold: one tick of noise is not a sound
-static constexpr float kCutKeep = 0.97f;   // a cut in the take that goes round is gone in 3 ms
+static constexpr int kAboveFor = 8;    // samples over the threshold: one tick of noise is not a sound
+static constexpr float kCutKeep = 0.97f;   // a cut in the looping take is gone in 3 ms
 static constexpr float kFullScale = 1.0f / 2147483648.0f;
 
 void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
@@ -49,7 +49,7 @@ void Recorder::fromTheTop() {
     turning_ = true;
     std::atomic_signal_fence(std::memory_order_seq_cst);
     int16_t* const end = buffer_ + used_;
-    const float step = (float)end[-1] - buffer_[0];   // (its end and its beginning meet inside it now, without a click: as goRound)
+    const float step = (float)end[-1] - buffer_[0];   // its end and beginning now meet inside it: smooth the step, as goRound does
     turnRound(buffer_, buffer_ + top_);
     turnRound(buffer_ + top_, end);
     turnRound(buffer_, end);
@@ -74,7 +74,7 @@ inline void Recorder::take(float x) {
             if (++preAt_ >= kPreRoll) { preAt_ = 0; preFull_ = true; }
             return;
         }
-        // the moment the sound came: what led up to it first, oldest first
+        // what led up to the sound first, oldest first
         const uint32_t n = preFull_ ? kPreRoll : preAt_;
         uint32_t at = preFull_ ? preAt_ : 0, out = 0;
         for (uint32_t i = 0; i < n && out < capacity_; ++i) {
@@ -91,17 +91,16 @@ inline void Recorder::take(float x) {
     used_ = used_ + 1;
     if (quietNeed_) {
         quiet_ = env_ < c_.threshold * 0.5f ? quiet_ + 1 : 0;
-        if (quiet_ >= quietNeed_) { used_ = used_ - quiet_ + (uint32_t)(0.02f * (float)c_.rate); state_ = Done; }   // the silence goes, all but a moment of tail
+        if (quiet_ >= quietNeed_) { used_ = used_ - quiet_ + (uint32_t)(0.02f * (float)c_.rate); state_ = Done; }   // leave the silence out, all but 20 ms
     }
 }
 
-// What the song's bar lines say to a take in bars
 void Recorder::follow(const BarNow& now) {
     if (state_ == Armed) {
-        if (!now.playing) due_ = -1;   // (STOP: it waits for the next PLAY)
+        if (!now.playing) due_ = -1;   // STOP: wait for the next PLAY
         else if (now.at >= 0) { due_ = now.at + c_.late; firstBar_ = lastBar_ = now.bar; }
     } else if (state_ == Capturing) {
-        const bool lost = !now.playing || (now.at >= 0 && now.bar != lastBar_ + 1);   // STOP, or the song went elsewhere: what there is, in no bars
+        const bool lost = !now.playing || (now.at >= 0 && now.bar != lastBar_ + 1);   // STOP, or the song went elsewhere: keep what there is, in no bars
         if (lost) { c_.bars = 0; state_ = Done; return; }
         if (now.at < 0) return;
         lastBar_ = now.bar;
@@ -110,9 +109,9 @@ void Recorder::follow(const BarNow& now) {
     }
 }
 
-// The take, round and round from the line where it began
+// Plays the take round and round from the line where it began
 void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
-    if (turned_) {   // the same place in it, and the same lines
+    if (turned_) {   // fromTheTop() turned it: go on from the same place
         if (playAt_ < used_ || now.playing) playAt_ = playAt_ < turned_ ? playAt_ + used_ - turned_ : playAt_ - turned_;
         firstBar_ = 0;
         turned_ = 0;
@@ -139,7 +138,7 @@ void Recorder::goRound(float* left, float* right, int from, int frames, const Ba
 void Recorder::block(const uint32_t* rx, float* left, float* right, int frames, const BarNow& now) {
     if (!listening_ && state_ == Idle) return;
     if (c_.bars) follow(now);
-    int round = state_ == Done && c_.bars ? 0 : -1;   // from here on the take goes round
+    int round = state_ == Done && c_.bars ? 0 : -1;   // the frame from which the take goes round
     const bool line = source_ == Line;
     const float mon = line ? monitor_ : 0.0f;
     const bool taking = state_ == Armed || state_ == Capturing;
@@ -148,7 +147,7 @@ void Recorder::block(const uint32_t* rx, float* left, float* right, int frames, 
     for (int i = 0; i < frames; ++i) {
         float l, r;
         if (line) {
-            // the ADC has a little DC on it: a high-pass at about 5 Hz
+            // the ADC has a little DC: a high-pass at about 5 Hz
             const float a = (float)(int32_t)rx[2 * i] * kFullScale, b = (float)(int32_t)rx[2 * i + 1] * kFullScale;
             l = a - dcInL_ + 0.9993f * dcOutL_;
             dcInL_ = a;
@@ -162,7 +161,7 @@ void Recorder::block(const uint32_t* rx, float* left, float* right, int frames, 
             r = right[i];
         }
         float x = channel == Left ? l : channel == Right ? r : (l + r) * 0.5f;
-        if (!(x > -4.0f && x < 4.0f)) x = 0.0f;   // not a sane number (the output path can hand one over): not in a take, not on the meter
+        if (!(x > -4.0f && x < 4.0f)) x = 0.0f;   // not a sane number (the output path can hand one over)
         const float m = fabsf(x);
         if (m > pk) pk = m;
         if ((fabsf(l) >= 0.999f || fabsf(r) >= 0.999f) && state_ != Idle) clipped_ = true;   // each side: L+R of one loud side would read half

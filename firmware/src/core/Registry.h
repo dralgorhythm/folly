@@ -1,11 +1,6 @@
-// One constexpr table per kind of unit (params, worlds, engines, cards, FX, listen sources), contract §0.
-// A row is a descriptor with an `id` (a core::UnitId from core/Id.h's `unit::` list, or a core::ParamId). Adding a
-// unit is an id line, a row and a file. Each registry's .cpp static_asserts uniqueIds(...) and its own caps.
-//
-// Append-only is held by tests/core/check_ids.py against main: the `unit::` list in core/Id.h, app::Key (scripts
-// store it), and every committed id list tests/core/ids/*.ids (one `<key> <name>` line each, e.g. `cathode.3 cutoff`
-// for a parameter). Lines are only appended; none is removed, renumbered, renamed or reused. A registry's test holds
-// its live rows to its .ids file with tests/core/IdList.h.
+// One constexpr table per kind of unit. A row is a descriptor with an `id` (core::UnitId or core::ParamId); each registry's .cpp static_asserts
+// uniqueIds(...). Committed id lists tests/core/ids/*.ids (`<key> <name>` lines) are append-only, held by tests/core/check_ids.py; a registry's
+// test holds its live rows to its list with tests/core/IdList.h.
 #pragma once
 #include <stddef.h>
 
@@ -21,7 +16,7 @@ template <class Desc, size_t N>
 struct Registry {
     const Desc rows[N];
 
-    // Linear: N is small and this is called off the audio path. nullptr for an id this build does not have.
+    // A linear search: not for the audio path. nullptr for an id this build lacks.
     template <class Id>
     constexpr const Desc* find(Id id) const {
         for (size_t i = 0; i < N; ++i)
