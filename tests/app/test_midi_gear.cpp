@@ -1372,6 +1372,18 @@ static void attacked() {
         }
         ok(r.f.notes.size() == 16 && !r.f.hanging() && !r.tp->midiLoops, "one key sixteen times, " + std::to_string(gap) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
     }
+    for (const double apart : {0.25, 0.33}) {   // a chord of ten struck eight times, and a STOP under it: the ends are the keys' too
+        a->sounds[1].out.ch = 0;
+        Rig r(*a);
+        for (int i = 0; i < 8; ++i) {
+            for (int k = 0; k < 10; ++k) r.send(midi::Type::NoteOn, 1, 50 + k, 100);
+            r.seconds(apart / 2);
+            if (i == 4) r.key(Key::Stop);
+            for (int k = 0; k < 10; ++k) r.send(midi::Type::NoteOff, 1, 50 + k, 0);
+            r.seconds(apart / 2);
+        }
+        ok(r.f.notes.size() == 80 && !r.f.hanging() && !r.tp->midiLoops, "ten keys eight times, " + std::to_string(apart) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
+    }
     {   // the cable from OUT back into IN, and a key on such a lane: it goes out, and does not go round
         a->sounds[1].out.ch = 0;
         static Rig* rig;
@@ -1386,6 +1398,18 @@ static void attacked() {
         ok(outs == 4, "with OUT cabled into IN a key goes out once: " + std::to_string(outs) + " for 4");
     }
     a->sounds[1].out.plays = 0;
+    {   // the socket is full at STOP: the pedal THRU passed on is still owed, and the next STOP sends its end
+        static bool full;
+        full = false;
+        Rig r(*a);
+        r.tp->wires.set(Wire::Thru, 1);
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) { if (full) return false; gFollower->bytes(b, n, gNow); return true; });
+        r.send(midi::Type::ControlChange, 4, 64, 127); r.blocks(4);
+        full = true; r.key(Key::Stop); r.blocks(4);
+        ok(r.f.pedal[4], "(a full socket: the pedal is still down there)");
+        full = false; r.key(Key::Stop); r.blocks(4);
+        ok(!r.f.pedal[4], "STOP again lets it up");
+    }
     {   // teaching: a fader of 14 bits, and what NRPN sends
         for (const bool fineFirst : {true, false}) {
             Rig r(*a);

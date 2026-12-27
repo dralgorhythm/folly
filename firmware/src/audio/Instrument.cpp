@@ -574,7 +574,7 @@ int Instrument::sendOn(const NoteStart& n, bool passed) {
         uint8_t m[6] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0, (uint8_t)(0x90 | (ch - 1)), (uint8_t)note, (uint8_t)vel};
         const bool again = soundingOut(ch, note, -1);
         if (!sendOwn(again ? m : m + 3, again ? 6 : 3, passed)) return 0;   // the socket is behind: dropped (the retrigger's end with it)
-        sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note};
+        sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note, passed};
         return s + 1;
     }
     return 0;
@@ -589,7 +589,7 @@ bool Instrument::soundingOut(int ch, int note, int except) const {
 void Instrument::sendOff(int slot) {
     if (slot < 1 || slot > kMidiSent || !sent_[slot - 1].used) return;
     MidiSent& s = sent_[slot - 1];
-    if (!s.flushed && midiOut_ && !soundingOut(s.ch, s.note, slot - 1)) sendNoteOff(s.ch, s.note);
+    if (!s.flushed && midiOut_ && !soundingOut(s.ch, s.note, slot - 1)) sendNoteOff(s.ch, s.note, s.passed);
     s.used = false;
 }
 
@@ -599,7 +599,7 @@ void Instrument::sendAllOff() {
         MidiSent& m = sent_[s];
         if (!m.used || m.flushed) continue;
         m.flushed = true;
-        if (midiOut_ && !soundingOut(m.ch, m.note, s)) sendNoteOff(m.ch, m.note);
+        if (midiOut_ && !soundingOut(m.ch, m.note, s)) sendNoteOff(m.ch, m.note, m.passed);
     }
 }
 
@@ -829,10 +829,10 @@ DBOY_COLD void Instrument::letGo() {
 DBOY_COLD void Instrument::restThru() {
     for (int ch = 0; ch < 16 && midiOut_; ++ch) {   // count-ok: MIDI's channels
         const uint8_t pedal[] = {(uint8_t)(0xB0 | ch), 64, 0}, bend[] = {(uint8_t)(0xE0 | ch), 0, 64};   // count-ok: MIDI's sustain pedal, a bend's middle
-        if (thruPedals_ >> ch & 1) sendOwn(pedal, 3);
-        if (thruBends_ >> ch & 1) sendOwn(bend, 3);
+        const uint16_t bit = (uint16_t)(1u << ch);
+        if (thruPedals_ & bit && sendOwn(pedal, 3)) thruPedals_ &= (uint16_t)~bit;   // (the socket is behind: the next STOP tries again)
+        if (thruBends_ & bit && sendOwn(bend, 3)) thruBends_ &= (uint16_t)~bit;
     }
-    thruPedals_ = thruBends_ = 0;
 }
 
 // A leader that Folly follows leads until STOP, or until it falls silent, whatever its knob says by then: a slip of CLOCK IN doesn't part it from the drummer
