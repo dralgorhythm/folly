@@ -68,7 +68,7 @@ void Passing::draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const {
     int a = from, b = to;
     while (b > a && ys[b - 1] >= floor) --b;
     while (a < b && ys[a] >= floor) ++a;
-    if (b - a >= kPx) cv.curve(a, ys + a, b - a, 7, c);
+    if (b - a >= kPx) cv.line(a, ys + a, b - a, 5, c);
 }
 
 float stair(float at, float tall, float hard) {

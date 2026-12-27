@@ -59,7 +59,11 @@ class Canvas {
     // `clipW` > 0 cuts the text at that width with an ellipsis (CSS text-overflow: ellipsis). Returns the advance in px.
     int text(const Font& f, int x, int y, const char* s, uint32_t c, Align a = Align::Left, int spacing16 = 0, int clipW = 0, int alpha = 255);
     // A stroked polyline given as one y per column from x0 (at most kWidth + 1 columns), optionally filled down to `fillTo`.
-    void curve(int x0, const int16_t* ys, int n, int thickness, uint32_t c, int fillTo = -1, uint32_t fillColor = 0, int fillAlpha = 0);
+    void curve(int x0, const int16_t* ys, int n, int thickness, uint32_t c, int fillTo = -1, uint32_t fillColor = 0, int fillAlpha = 0) { trace(false, x0, ys, n, thickness, c, fillTo, fillColor, fillAlpha); }
+    // A line that is a live sound: the same, but `ys` in 1/kFine px, its edges soft and its width the same however steep it is, so it glides. It is the one
+    // thing on a page that isn't on the art grid. The ground under it needs a line at least 2 px wide, which covers the seam.
+    static constexpr int kFine = 16;
+    void line(int x0, const int16_t* ys, int n, int thickness, uint32_t c, int fillTo = -1, uint32_t fillColor = 0, int fillAlpha = 0) { trace(true, x0, ys, n, thickness, c, fillTo, fillColor, fillAlpha); }
     // Vertical 1-px bars, one per column from x0: rows [lo, hi) in colour a (pick 0) or b (pick 1). A waveform in one command.
     // `wide`: each is that many pixels across (an art pixel: a third of the list's bytes), n of them.
     void columns(int x0, const int16_t* lo, const int16_t* hi, const uint8_t* pick, int n, uint32_t a, uint32_t b, int wide = 1, int alpha = 255);
@@ -121,7 +125,7 @@ class Canvas {
     enum class Op : uint8_t { Nop, Fill, Stroke, Text, Curve, Clip, Hatch, Columns, Picture, Fills, Figure };
     struct Cmd {
         Op op;
-        uint8_t alpha, flag, radius;   // flag: dashed
+        uint8_t alpha, flag, radius;   // flag: dashed; a curve: line()'s
         int16_t x, y, w, h;            // bounds (curve and columns: x0, top, n, height)
         uint16_t c, c2;                // colours, RGB565
         int16_t a1, a2;                // stroke width / text spacing16 / curve thickness; curve fillTo. A picture or a figure: sx, sy (a picture's `radius`: its art); columns: a1 their width
@@ -137,6 +141,8 @@ class Canvas {
     void* alloc(size_t n);
     Cmd* push(Op op);
     void* payload(Cmd* c, size_t n);
+    void trace(bool fine, int x0, const int16_t* ys, int n, int thickness, uint32_t c, int fillTo, uint32_t fillColor, int fillAlpha);
+    static void rasterLine(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int from, int to);
     void rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int cx0, int cx1) const;
     // Some columns of a curve or of columns(): the hash of all they are, and the rows [top, bot) they reach. Rows [in0, in1) are nothing but fill, and
     // a tile in there hashes as `within`: when the edge over it moves, it stays as it was.
