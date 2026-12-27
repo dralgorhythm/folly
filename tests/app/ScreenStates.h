@@ -803,6 +803,7 @@ inline const ScreenStateList& screenStates() {
              r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
              r.ui->tick();
          }},   // LANES: the bass plays another machine, and a key just came in for it
+        {"home_out_only", [](Rig& r) { r.pj->sounds[6].out.plays = app::PLAYS_OUT; r.ui->layerDown(6); r.ui->layerUp(6); r.ui->tick(); }},   // the bass is another machine's: shutters, and its key says so
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);
              int row = 0;

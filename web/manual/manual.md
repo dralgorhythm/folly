@@ -834,7 +834,7 @@ Plug in a keyboard and play: it plays the lane on screen, whatever channel it se
 
 A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which {{knob:INFO/SENDS TO}} shows.
 
-A lane that plays a synthesizer or a drum machine: set {{knob:INFO/SENDS TO}} to its channel, and {{knob:INFO/PLAYS}} to `OUT ONLY` if you want to hear it only there. Its shutters close, and a keyboard goes on to that machine too. {{knob:INFO/PATCH}} picks its program. For a drum machine, {{knob:INFO/AS NOTE}} is the one note that has the sound.
+A lane that plays a synthesizer or a drum machine: set {{knob:INFO/SENDS TO}} to its channel, and {{knob:INFO/PLAYS}} to `OUT ONLY` if you want to hear it only there. Its shutters close, on HOME too, and a keyboard goes on to that machine. {{knob:INFO/PATCH}} picks its program. If the synthesizer was switched on late, turn it away and back. For a drum machine, {{knob:INFO/AS NOTE}} is the one note that has the sound.
 
 ### Play along with another machine
 Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK IN}} to `FOLLOW` and the other machine's start, stop and continue at MIDI IN work Folly too. {{key:PLAY}} joins a clock that is already running; with none there, Folly plays alone and leads. The tempo you see is the one you hear. The song keeps its own.
