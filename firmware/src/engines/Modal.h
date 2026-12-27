@@ -16,6 +16,7 @@ namespace modal {
 enum Param : uint8_t {
     HARDNESS, NOISE, BURST, VEL_HARD,                                   // EXCITE: the shared exciter
     MATERIAL, TUNE, STRETCH, DECAY, DAMP, POSITION, BEND, BEND_TIME,    // BODY: the resonator
+    BOUNCE, RISE, SCATTER, NOISE_TONE,                                  // EXCITE again
     kParams
 };
 

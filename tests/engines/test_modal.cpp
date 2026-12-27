@@ -9,6 +9,7 @@
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
+#include "StrikeKnobs.h"
 #include "engines/Modal.h"
 #include "engines/Registry.h"
 
@@ -160,10 +161,10 @@ static void testListens() {
     for (float e : {-1.0f, 1.0f})
         for (int p = 0; p < modal::kPresetCount; ++p) {
             enginehost::Lane L(modal::kDesc, modal::kPresets[p].v);
-            for (float& l : L.mod.listen) l = e;
+            for (int i = 0; i < 4; ++i) L.mod.listen[i] = e;   // (BOUNCE brings more hits, each on the last one's ring: StrikeKnobs.h bounds those)
             const std::vector<float> y = enginehost::play(L, {{0, 127, 60}, {ms(100), 127, 96}}, ms(600));
             CHECK(allClean(y));
-            CHECK(peakOf(y) < 1.0);
+            CHECK_IN(peakOf(y), 0, 1.0, "peak with every other listen at an end");
         }
 }
 
@@ -250,6 +251,7 @@ int main() {
     for (const Bound& b : kBounds) testPreset(b, update);
     testBend();
     testListens();
+    testStrikeKnobs(modal::kDesc, {modal::HARDNESS, modal::NOISE, modal::BURST, modal::BOUNCE, modal::RISE, modal::SCATTER, modal::NOISE_TONE}, "WOOD");
     testRestrike();
     testShedAndLanes();
     std::printf("modal: %d checks, %d failed\n", gChecks, gFail);

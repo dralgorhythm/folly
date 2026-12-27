@@ -11,3 +11,7 @@ modal.8 DAMP
 modal.9 POSITION
 modal.10 BEND
 modal.11 BEND_TIME
+modal.12 BOUNCE
+modal.13 RISE
+modal.14 SCATTER
+modal.15 NOISE_TONE

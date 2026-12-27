@@ -150,7 +150,7 @@ int main() {
     using namespace engines;
     sweep({prism::kDesc, 64, 2, 0}, true);
     sweep({fm::kDesc, 64, 2, 0}, true);
-    sweep({modal::kDesc, 8, 8, 0}, false);
+    sweep({modal::kDesc, 8, 8, 0}, true);
     sweep({metal::kDesc, 64, 2, 0}, true);
     sweep({string::kDesc, 64, 3, 0}, true);
     sweep({drum::kDesc, 64, 3, 0}, false);

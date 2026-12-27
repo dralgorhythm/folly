@@ -69,6 +69,16 @@ struct Passing {
     void draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const;
 };
 
+// A stick, or a bird, that falls again after a hit (BOUNCE of engines/Exciter.h, 0..1000): how high it is now, of the height it came from, and
+// the marks of how high it comes each time, dashes `tall` px apart from the ground up to its first return.
+struct Hops {
+    float keeps, gapMs;
+    explicit Hops(int bounce, float force = 1.0f);
+    float lift(float ageMs) const;    // 0..1; 0 where it lands and once it lies still
+    float overMs() const;             // when that is
+    void marks(Canvas& cv, int x, int y, int tall, uint32_t c) const;
+};
+
 float stair(float at, float tall, float hard);   // a height on floors `tall` apart; `hard` 0..1: from a slope to steps
 
 }  // namespace scenes

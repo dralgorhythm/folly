@@ -8,3 +8,10 @@ string.5 DECAY
 string.6 DAMP
 string.7 POSITION
 string.8 TUBE
+string.9 BOUNCE
+string.10 RISE
+string.11 SCATTER
+string.12 NOISE_TONE
+string.13 LET_GO
+string.14 WOOD
+string.15 BOX

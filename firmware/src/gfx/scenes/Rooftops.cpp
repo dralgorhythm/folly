@@ -7,6 +7,12 @@
 //   TUBE      a pipe pushed along the line from the left, until it is all pipe
 //   HARDNESS  the bird: plump and soft, to small and hard
 //   NOISE     the feathers in the air, and BURST how far they drift before they are gone
+//   NOISE TONE   the feathers again: dark to pale
+//   BOUNCE    the smaller hops after the first; the dashes beside the bird stand where each turns round
+//   RISE      how far the line sinks under the bird, and how slowly its swing comes up
+//   SCATTER   the stretch of the line that is worn bright, round POSITION: the bird lands somewhere on it, every hit
+//   LET GO    Milo's paw: how far down he reaches for the line, and he lays it there when the note ends
+//   WOOD      the nesting box on the left post, and how plainly it answers a hit; BOX its size
 //   VEL HARD  its crest: the higher it stands, the plumper than a hard pluck a soft one finds the bird
 // The bird stays where the line is plucked, and hops as it is. Tiny, on the wall, sleeps through all of it. The place and its figures: tools/art/rooftops.py.
 #include "engines/String.h"
@@ -23,7 +29,7 @@ namespace st = engines::string;
 // Where tools/art/rooftops.py paints the left post and the parapet, in page pixels.
 constexpr int kPost = 108, kLineY = 222, kWall = 393, kShortest = 330, kLongest = 770;
 constexpr uint32_t kWire = 0xe8cfae, kLit = 0xfff6e6, kDark = 0x1a1222, kPipe = 0x8c9a86, kPipeLit = 0xc4ceb4, kPipeDark = 0x4a5650;
-constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kSky = 0x4a2c58;
+constexpr uint32_t kWood = 0x5a4030, kWoodLit = 0xa07a50, kSky = 0x4a2c58, kFur = 0xf0e4d0;
 constexpr int kSwing = 15, kPipeR = 21, kFeathers = 14, kWashing = 6;   // px the line swings at the pluck; half the pipe's width
 constexpr int kAerialX = 324;
 constexpr Figure kPerched = {3, 5, 35, 26}, kWings[] = {{43, 1, 35, 26}, {83, 5, 35, 26}}, kMilo[] = {{197, 59, 22, 29}, {229, 59, 22, 29}, {257, 59, 26, 29}}, kTiny = {288, 65, 27, 20}, kAerial = {210, 94, 50, 15};
@@ -63,13 +69,18 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const int len = kLongest - (v[st::TUNE] - 240) * (kLongest - kShortest) / 840, right = kPost + len;
     const uint32_t hot = mix(lane, kLit, 190), lit = mix(lane, kLit, 120);
     const float e = ringing(in.moves, 50.0f, decay < 700.0f ? 140.0f : decay * 0.2f);   // how much of the ring is left
+    const float rise = (float)v[st::RISE], sinks = root4(rise * 0.001f), paw = (float)v[st::LET_GO] * 0.001f;
+    const float free = 1.0f - paw * (1.0f - in.moves.heard);   // what LET GO leaves of the swing once the note is over
     // the line: a slow swing standing for the fast one, quicker for a high string. Every hit adds its own; a knob's turn plucks it too
     const float quick = 2.0f * kPi * 0.001f * (2.0f + 1.2f * (float)(v[st::TUNE] - 240) / 840.0f);
-    float wob = 14.0f * turn.spring() + (float)kSwing * shaken(in.moves, decay < 900.0f ? 900.0f : decay, quick);
+    float wob = 14.0f * turn.spring() + (float)kSwing * shaken(in.moves, decay < 900.0f ? 900.0f : decay, quick) * free * (rise > (float)in.moves.past[0] ? (float)in.moves.past[0] / rise : 1.0f);
     if (wob > 2.0f * (float)kSwing) wob = 2.0f * (float)kSwing;
+    wob += 30.0f * sinks;
     const int pipe = v[st::TUBE] * len / 1000, free0 = kPost + pipe, freeLen = right - free0;
     const float shrink = (float)freeLen / (float)len;
-    const float pickAt = (float)kPost + (float)len * (0.5f + 0.42f * (float)v[st::POSITION] * 0.001f);
+    const float wear = (float)v[st::SCATTER] * 0.0005f, pos = (float)v[st::POSITION] * 0.001f;
+    const auto lineAt = [&](float p) { return (float)kPost + (float)len * (0.5f + 0.42f * (p < 0.0f ? 0.0f : p > 1.0f ? 1.0f : p)); };
+    const float pickAt = lineAt(pos + wear * in.moves.place);
     const float peak = pickAt > (float)free0 + 12.0f ? pickAt : (float)free0 + 12.0f;
     auto bow = [&](float x) {   // 0..1: up to the pluck, down to the post
         if (x <= (float)free0 || x >= (float)right) return 0.0f;
@@ -86,6 +97,24 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const Moves::Act& act = in.moves.slow;
     const int tail = act.ms < 1400u && act.n % 3 == 0 ? 2 : swaying(ms, 5200) > 0.6f;   // he bats at a bird now and then
     cv.figure(right - (tail == 2 ? 45 : 33), kLineY - 48 - kMilo[tail].h * kPx, kMilo[tail].w, kMilo[tail].h, cast, kMilo[tail].x, kMilo[tail].y, lane, lit);
+    if (paw > 0.0f) {   // his arm, from the shelf's edge out to the line: over it while the note sounds, on it when it ends
+        const float out = 9.0f + 78.0f * paw;
+        const int end = kLineY - 6 - nearest(18.0f * in.moves.heard), top = kLineY - 57, thick = 9 + nearest(6.0f * paw);
+        for (int y = top; y < end; y += kPx) cv.fill(right - 30 - nearest(out * (float)(y - top) / (float)(end - top)), y, thick, kPx, y - top < 12 ? kDark : kFur);
+        cv.fill(right - 36 - nearest(out), end - 6, thick + 9, 12, kFur, 255, 4);
+    }
+    // the nesting box on the left post: its hole lights as it answers
+    if (v[st::WOOD] > 0) {
+        constexpr int kGrain = 12, kLong = 11;
+        const float much = (float)v[st::WOOD] * 0.001f, size = 45.0f + 0.06f * (float)v[st::BOX];
+        const int wide = nearest(size), tall = nearest(size - 0.5f), x0 = kPost - wide / 2, top = kLineY - 27 - tall, seen = 110 + nearest(145.0f * much);
+        cv.fill(x0, top, wide, tall, kWood, seen);
+        cv.fill(x0, top, kPx, tall, kWoodLit, seen);
+        for (int i = 0; i < kGrain; ++i)   // the wood's grain: each click makes one of the strokes longer
+            if (const int w = (v[st::WOOD] * kGrain * kLong / 1000 + i) / kGrain; w > 0) cv.fill(i & 1 ? kPost + wide / 2 - 3 - w : x0 + 6, top + 4 + i * (tall - 8) / kGrain, w, 2, kWoodLit);
+        for (int k = 0; k < 3; ++k) cv.fill(x0 - 6 + 6 * k, top - 6 - 6 * k, wide + 12 - 12 * k, 6, kWoodLit, seen);   // count-ok: its roof
+        round(cv, kPost, top + nearest(0.45f * size), 0.19f * size, 0.19f * size, mix(kLit, kDark, nearest(255.0f * much * ringing(in.moves, 40.0f, 260.0f))), seen);
+    }
     cv.figure(570, kWall - kTiny.h * kPx + 3, kTiny.w, kTiny.h, cast, kTiny.x, kTiny.y, lane, lit);
     // the aerial
     const int aerial = 252 - nearest(126.0f * root4(decay * 0.0001f));
@@ -110,6 +139,10 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         int16_t* const ys = gColumns.a;
         for (int i = 0; i < freeLen; ++i) ys[i] = (int16_t)(kLineY + nearest(wob * bow((float)(free0 + i / kPx * kPx + kPx / 2))));
         cv.curve(free0, ys, freeLen, 2 * kPx, mix(hot, kWire, nearest(255.0f * e)));
+        if (const int a = nearest(lineAt(pos - wear)), b = nearest(lineAt(pos + wear)); wear > 0.0f && b > free0) {   // where the bird may land
+            const int from = a > free0 ? a : free0;
+            cv.curve(from, ys + from - free0, (b < right ? b : right) - from, 3 * kPx, mix(kLit, kWire, 60 + v[st::SCATTER] * 195 / 1000));
+        }
     }
     // the pipe over the line, its holes lit while it sounds
     if (pipe > 0) {
@@ -126,23 +159,29 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float struck = between(hard, soft, (1.0f - force) * kept);
     const auto sizeOf = [](float h) { return nearest(352.0f - 256.0f * h); };
     const bool beats = turn.live() || (force > 0.85f && in.moves.past[0] < 270u);
-    const int x = nearest(pickAt), y = footing(pickAt) - nearest(12.0f * fabsf(turn.spring()) + 12.0f * force * ringing(in.moves, 60.0f, 60.0f));
+    const Hops hops(v[st::BOUNCE], force);
+    const int x = nearest(pickAt), y = footing(pickAt) - nearest(12.0f * fabsf(turn.spring()) + 12.0f * force * ringing(in.moves, 60.0f, 60.0f) + 30.0f * hops.lift((float)in.moves.past[0] - rise - 60.0f));
     const int pose = beats ? (int)((turn.live() ? in.turnMs : in.moves.past[0]) / 90u) & 1 : -1, flip = act.n % 3 == 2 ? Canvas::kMirror : 0;
     // (with its wings up its head is four rows lower)
     const uint32_t bright = mix(kLit, lit, nearest(255.0f * e));
     crest(cv, x, y + (pose == 0 ? (4 * sizeOf(struck) >> 8) * kPx : 0), sizeOf(struck), v[st::VEL_HARD], mix(lane, kDark, 205), bright, flip != 0);
     bird(cv, cast, x, y, sizeOf(struck), pose, lane, bright, flip);
+    Hops(v[st::BOUNCE]).marks(cv, x - 60, kLineY - 12, 72, kLit);
     // the feathers, each rocking its way down from the line and gone before the wall
     if (v[st::NOISE] > 0) {
+        const float tone = (float)v[st::NOISE_TONE] * 0.001f;
+        const uint32_t to = tone < 0.0f ? kDark : kLit;
+        const int much = nearest(230.0f * fabsf(tone));
+        const uint32_t vane[2] = {mix(to, lane, much), mix(to, lit, much)}, quill = tone < 0.0f ? mix(kDark, kLit, much) : kLit;
         const float reach = 48.0f + 150.0f * root4((float)v[st::BURST] * 0.002f), wind = (float)v[st::BURST] * 0.004f;
         for (int k = 0; k < kFeathers; ++k) {
             const int size = (v[st::NOISE] / 7 + k) / kFeathers;   // each click grows one of them
             if (size == 0) continue;
             const float way = (float)(ms % 6000u) / 6000.0f + (float)(k * 5 % kFeathers) / (float)kFeathers, down = way - floorf(way);
-            const int fx = nearest(pickAt + (float)(k * 37 % 140 - 70) + 21.0f * sinf(wind + 12.0f * down + (float)k)), fy = kLineY + 2 * kPx + nearest(reach * down);
+            const int fx = nearest(pickAt + (float)(k * 37 % 140 - 70) + 21.0f * sinf(wind + 12.0f * down + (float)k)), fy = kLineY + 2 * kPx + nearest(reach * down - 30.0f * tone * down);
             const int alpha = nearest(255.0f * sinf(kPi * down)), span = 4 * size + 6, wide = 2 * kPx + size / 2;   // its vane, and the quill it hangs from
-            cv.fill(fx - span / 2, fy, span, wide, k & 1 ? lit : lane, alpha, wide / 2);
-            cv.fill(fx - span / 2 - 2 * kPx, fy + wide - kPx, span / 2 + 2 * kPx, kPx, kLit, alpha);
+            cv.fill(fx - span / 2, fy, span, wide, vane[k & 1], alpha, wide / 2);
+            cv.fill(fx - span / 2 - 2 * kPx, fy + wide - kPx, span / 2 + 2 * kPx, kPx, quill, alpha);
         }
     }
 }

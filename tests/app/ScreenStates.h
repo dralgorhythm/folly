@@ -37,9 +37,11 @@
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
 #include "engines/Metal.h"
+#include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "fx/lane/LaneFx.h"
 #include "engines/Registry.h"
+#include "engines/String.h"
 #include "gfx/Canvas.h"
 #include "gfx/Cast.h"
 #include "gfx/Screen.h"
@@ -872,12 +874,18 @@ inline const ScreenStateList& screenStates() {
         {"metal_body", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt2, 0); }},
         {"modal_excite", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); }},
         {"modal_body", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt2, 0); }},
+        {"modal_bounce", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::modal::BOUNCE] = p[engines::modal::SCATTER] = 700; p[engines::modal::NOISE] = 800; p[engines::modal::NOISE_TONE] = 1000; r.rests(); }},
+        {"modal_rise", [](Rig& r) { r.engine(core::unit::Modal, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::modal::RISE] = 400; p[engines::modal::NOISE] = 800; p[engines::modal::NOISE_TONE] = -1000; r.rests(); }},
         {"fm_excite", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); }},
         {"fm_held", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::fm::IDX_HOLD] = p[engines::fm::KEY_IDX] = 1000; r.rests(); }},
         {"fm_bent", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::fm::BEND] = 480; p[engines::fm::BEND_TIME] = 300; r.rests(); }},
         {"fm_bent_up", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::fm::BEND] = -240; r.rests(); }},
         {"metal_vel_bright", [](Rig& r) { r.engine(core::unit::Metal, Key::Flt1, 0); r.sound(3).params[engines::metal::VEL_BRIGHT] = 1000; r.rests(); }},
         {"string_body", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); }},
+        {"string_bounce", [](Rig& r) { r.engine(core::unit::String, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::string::BOUNCE] = p[engines::string::SCATTER] = 700; p[engines::string::NOISE] = 800; p[engines::string::NOISE_TONE] = -1000; r.rests(); }},
+        {"string_rise", [](Rig& r) { r.engine(core::unit::String, Key::Flt1, 0); auto& p = r.sound(3).params; p[engines::string::RISE] = 400; p[engines::string::NOISE] = 800; p[engines::string::NOISE_TONE] = 1000; r.rests(); }},
+        {"string_box", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::string::WOOD] = 1000; p[engines::string::BOX] = 700; p[engines::string::LET_GO] = 800; r.rests(); }},
+        {"string_box_small", [](Rig& r) { r.engine(core::unit::String, Key::Flt2, 0); auto& p = r.sound(3).params; p[engines::string::WOOD] = 250; p[engines::string::BOX] = 0; p[engines::string::LET_GO] = 200; r.rests(); }},
         {"grain_cloud", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt1, 0); }},
         {"grain_body", [](Rig& r) { r.engine(core::unit::Grain, Key::Flt2, 0); }},
         // WORLD (U04): the demo set's Ground 1, Fireflies in slot A and Sandpile in B, played a few bars; the lane that taps each world selected

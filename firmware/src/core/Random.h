@@ -44,6 +44,7 @@ constexpr uint8_t DriftTone   = 8;   // its DRIFT tone offset (COLOUR's filter)
 constexpr uint8_t Stray       = 9;   // a note lands one notch off the harmony (lane STRAY, design 14.2); nth(.., 1) picks up or down
 constexpr uint8_t Wander      = 10;  // a progression slot plays its close relative instead (Ground WANDER, design 14.3); drawn on lane cap::kLanes
 constexpr uint8_t DriftStart  = 11;  // a sampler hit's DRIFT start offset: how far into its region it begins (audio/Instrument driftHit)
+constexpr uint8_t Scatter     = 12;  // how far off POSITION a struck or plucked hit lands (engines/Exciter.h landing)
 }  // namespace purpose
 
 // r mapped onto 0..n-1 without division (Lemire). For a probability: below(r, 100) < percent.

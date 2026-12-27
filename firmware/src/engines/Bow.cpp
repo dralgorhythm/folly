@@ -8,6 +8,7 @@
 
 #include "core/Cold.h"
 #include "engines/EngineDsp.h"
+#include "engines/Wood.h"
 #include "lean/LeanDsp.h"
 
 namespace engines {
@@ -40,15 +41,13 @@ constexpr float kVibAfter = 0.25f, kVibIn = 0.5f;   // seconds: vibrato waits, t
 constexpr float kVibOct = 0.6f / 12.0f; // VIBRATO at 1000: octaves either way
 constexpr float kGrabBow = 5.0f, kGrabPipe = 12.0f;  // periods a new note is helped to speak: hair that grips harder, a pipe that loses less
 
-struct Biquad { float b0, b1, b2, a1, a2; };
 struct Patch {
     float* line;                        // the neck's line in the lane's arena, past its guard; the bridge's is kNeck + kGuard on
     float sr, invSr, tune;              // tune: octaves from the note
     float press, velPress, place, air, vib, vibInc, glide, bright, brightUp;
     float attackN, decayK, releaseK, sus, tail;
     float ready;                        // how much of the string's motion a short attack finds there already
-    float topK;                         // the wood's top: a one-pole
-    Biquad wood;
+    wood::Wood wood;
     uint8_t hand;
 };
 
@@ -87,13 +86,6 @@ __attribute__((noinline)) float exp2(float x) { return lean::fastExp2(x); }
 
 float perBlock(float ms, float sr) { return exp2(kLog2Of1e3 * (float)kCtl / ((ms > 1.0f ? ms : 1.0f) * 0.001f * sr)); }
 
-// A bump of the wood round hz.
-DBOY_COLD Biquad bump(float hz, float q, float db, float invSr) {
-    const float a = exp2(db * (0.5f / 6.0206f)), p = hz * invSr;
-    const float al = lean::fastSinCycles(p) / (2.0f * q), k = -2.0f * lean::fastSinCycles(p + 0.25f), n = 1.0f / (1.0f + al / a);
-    return {(1.0f + al * a) * n, k * n, (1.0f - al * a) * n, k * n, (1.0f - al / a) * n};
-}
-
 // How loud each hand comes off the string, so one level fits the three.
 constexpr float kHandGain[kHands] = {0.09f, 0.36f, 0.4f};
 
@@ -122,9 +114,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.sus = unit(v[SUSTAIN]);
     P.tail = (float)(v[ATTACK] + v[DECAY]) * 0.001f;
     // the wood: a violin at SIZE 0, a double bass at 1000; the pipes have less of it
-    const float body = unit(v[BODY]), size = exp2(0.15f - 1.6f * unit(v[SIZE]));
-    P.wood = bump(230.0f * size, 2.0f, 9.0f * body, P.invSr);
-    P.topK = 1.0f - exp2(-9.0647f * lean::fclamp(16000.0f * exp2(-2.2f * body) * P.invSr, 0.0f, 0.45f));   // 2 pi / ln 2
+    P.wood = wood::of(unit(v[BODY]), unit(v[SIZE]), P.invSr);
 }
 
 // Where the string is driven, of its length: from its bridge (the bow), near its middle (the reed), at its end (the flute).
@@ -440,7 +430,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
     v.dA = dA; v.dB = dB; v.drive = drive;
     // off the string: what lies under the note goes (friction and breath leave a rumble), then the wood
     const float h = 1.0f - 0.35f * wn, dg = (gain - v.gain) * (1.0f / (float)kCtl);
-    const Biquad q = P.wood;
+    const wood::Biquad q = P.wood.bump;
     float x1 = v.hx, hp = v.hy, g = v.gain, s1 = v.w1, s2 = v.w2, top = v.top;
     for (int j = 0; j < kCtl; ++j) {
         const float x = y[j];
@@ -450,7 +440,7 @@ bool control(Voice& v, const Patch& P, const ModIn& mod) {
         const float in = hp * g, o = q.b0 * in + s1;
         s1 = (q.b1 * in - q.a1 * o) + s2;
         s2 = q.b2 * in - q.a2 * o;
-        top += (o - top) * P.topK;
+        top += (o - top) * P.wood.topK;
         y[j] = top;
     }
     v.hx = x1; v.hy = hp; v.gain = gain; v.w1 = s1; v.w2 = s2; v.top = top;

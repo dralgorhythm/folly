@@ -15,6 +15,7 @@
 #include "engines/Bow.h"
 #include "engines/Drum.h"
 #include "engines/Fm.h"
+#include "engines/String.h"
 #include "engines/Metal.h"
 #include "engines/Modal.h"
 #include "fx/FxModels.h"
@@ -37,7 +38,7 @@ const Case kCases[] = {
     {"DRUM excite", core::unit::Drum, Key::Flt1, {{dr::B_BEND, 200}, {dr::B_LEVEL, 600}, {dr::B_DECAY, 200}}},
     {"DRUM body", core::unit::Drum, Key::Flt2, {{dr::B_LEVEL, 600}, {dr::B_DECAY, 200}}},
     {"STRING excite", core::unit::String, Key::Flt1, {}},
-    {"STRING body", core::unit::String, Key::Flt2, {}},
+    {"STRING body", core::unit::String, Key::Flt2, {{engines::string::WOOD, 500}}},
     {"METAL excite", core::unit::Metal, Key::Flt1, {}},
     {"METAL body", core::unit::Metal, Key::Flt2, {}},
     {"MODAL excite", core::unit::Modal, Key::Flt1, {}},

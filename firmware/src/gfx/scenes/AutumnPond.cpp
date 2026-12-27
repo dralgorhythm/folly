@@ -7,7 +7,11 @@
 //   POSITION  where the mallet comes down, the middle to the edge; the modes it misses there fade
 //   HARDNESS  the core of the mallet's head: big and soft, to small and hard
 //   VEL HARD  the wool round it: as thick as a soft stroke is softer than a hard one. A hit comes down with as much of the core as it is hard
+//   BOUNCE    how often it falls again, each time lower and sooner; the dashes beside it stand where it turns round
+//   RISE      how close it hangs over the skin, and how long it leans in at a hit while the rings swell
+//   SCATTER   the worn patch on the skin round POSITION: every hit lands inside it
 //   NOISE     the leaves the stroke throws up, and BURST how far they go and how large
+//   NOISE TONE   the leaves again: low and dark brown, to high and pale gold
 //   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
 // A hit brings the mallet down, stirs the leaves and lights the rings from the rock outwards, each until its own mode is over. The koi leaps with some
 // of them, and swims back under the water before it leaps again.
@@ -24,7 +28,7 @@ namespace {
 namespace md = engines::modal;
 
 constexpr int kMiddle = 480, kRock = 345, kRingY = 352, kShore = 192, kFishX = 690, kFishY = 402;
-constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kWool = 0xd0a878, kWoolDark = 0xa87850, kPale = 0x90b4a0;
+constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kWool = 0xd0a878, kWoolDark = 0xa87850, kStain = 0x7c5438, kPale = 0x90b4a0, kBrown = 0x5a3020, kGold = 0xffe08a;
 constexpr int kReeds = 6, kThrown = 14, kFallen = 40;
 constexpr float kRingMs = 45.0f;
 
@@ -78,6 +82,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     const float decay = (float)v[md::DECAY], hard = (float)v[md::HARDNESS] * 0.001f, damp = (float)v[md::DAMP] * 0.001f, pos = (float)v[md::POSITION] * 0.001f;
     const Turn turn{in.turnMs, in.turnWay};
     const uint32_t up = mix(lane, kLit, 130);
+    const float rise = (float)v[md::RISE], leans = root4(rise * 0.001f);
     // the rings, the lowest mode's at the rock
     const float part = in.swap.part(md::MATERIAL);
     const int was = part < 1.0f ? in.swap.was : material;
@@ -89,7 +94,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         const float octave = between(old.octave[i < old.n ? i : old.n - 1], b.octave[i < b.n ? i : b.n - 1], part);
         const float ms = decay * exp2f(-4.0f * damp * octave * stretch);
         const float strong = root4(ms / decay) * (0.3f + 0.7f * fabsf(cosf(0.5f * kPi * pos * (float)i)));
-        const float left = floorf(8.0f * ringing(m, 220.0f, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
+        const float left = floorf(8.0f * ringing(m, 220.0f + rise, 160.0f + 0.16f * ms, kRingMs * (float)i) + 0.5f) * 0.125f;   // in eighths: a ring is sent again only at a step
         ring(cv, kMiddle, 162.0f + 9.0f * (float)i + 290.0f * reach * octave / last * stretch, i, i < 2 ? 2 * kPx : kPx, left > 0.0f ? mix(kLit, up, nearest(255.0f * left)) : up,
              nearest(there * (35.0f + 110.0f * strong + 80.0f * left)));
     }
@@ -122,7 +127,7 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     }
     // the body, and where it is struck
     const int size = 268 - v[md::TUNE] * 140 / 1350 + nearest(26.0f * turn.spring() - 14.0f * ringing(m, 45.0f, 70.0f));
-    struct Spot { float x, y; };   // where the mallet comes down
+    struct Spot { float wide, y; };   // how wide the body is, and how high the mallet comes down
     auto stand = [&](int which, float grown) {
         const Figure& f = kFigures[which];
         const int big = nearest((float)size * grown), wide = (f.w * big >> 8) * kPx, tall = (f.h * big >> 8) * kPx, top = kRock - tall;
@@ -131,13 +136,32 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             cv.figure(kMiddle - wide / 2, top, f.w, f.h, cast, f.x, f.y, lane, up, 0, 255, 0, 0, big);
         }
         const int full = (f.h * size >> 8) * kPx;
-        return Spot{0.44f * pos * (float)((f.w * size >> 8) * kPx), (float)(kRock - full + (kSkinRow[which] * size >> 8) * kPx) + (which == md::kBell ? pos * pos * 0.55f * (float)full : 0.0f)};
+        return Spot{(float)((f.w * size >> 8) * kPx), (float)(kRock - full + (kSkinRow[which] * size >> 8) * kPx) + (which == md::kBell ? pos * pos * 0.55f * (float)full : 0.0f)};
     };
     const Spot from = part < 1.0f ? stand(was, 1.0f - part) : Spot{}, to = stand(material, part);
-    const int sx = kMiddle + nearest(between(from.x, to.x, part)), sy = nearest(between(from.y, to.y, part));
+    const float wear = (float)v[md::SCATTER] * 0.0005f, over = 0.44f * between(from.wide, to.wide, part);
+    const auto skinAt = [&](float p) { return (float)kMiddle + over * (p < 0.0f ? 0.0f : p > 1.0f ? 1.0f : p); };
+    const float skin = between(from.y, to.y, part);
+    if (wear > 0.0f) {   // the worn patch, and its scuffs: each click makes one of them longer
+        constexpr int kScuffs = 16, kLong = 8;
+        const float a = skinAt(pos - wear), b = skinAt(pos + wear), half = 6.0f + 0.5f * (b - a), high = 4.0f + 9.0f * wear;
+        const int mid = nearest(0.5f * (a + b));
+        round(cv, mid, nearest(skin) + kPx, half, high, kWoolDark, 110);
+        for (int i = 0; i < kScuffs; ++i) {
+            const uint32_t r = scatter(i);
+            const int w = (v[md::SCATTER] * kScuffs * kLong / 1000 + i) / kScuffs;
+            const float dx = (float)(r & 255) / 128.0f - 1.0f, dy = ((float)(r >> 8 & 255) / 128.0f - 1.0f) * sqrtf(1.0f - dx * dx);
+            if (w > 0) cv.fill(mid + nearest(0.8f * half * dx) - w / 2, nearest(skin + 0.8f * high * dy) + kPx, w, 2, kStain);
+        }
+    }
+    const int sx = nearest(skinAt(pos + wear * m.place)), sy = nearest(skin);
+    if (rise > 0.0f) round(cv, kMiddle + nearest((float)(sx - kMiddle) * (1.0f - 0.7f * leans)), sy + kPx, 9.0f + 63.0f * leans, 3.0f + 11.0f * leans, kWool, 40 + nearest(150.0f * leans));   // the skin gives under it
     if (const float r = ringing(m, 100.0f, 130.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
+        const float tone = (float)v[md::NOISE_TONE] * 0.001f, high = tone < 0.0f ? 1.0f + 0.65f * tone : 1.0f + 0.3f * tone;
+        const int much = nearest(230.0f * fabsf(tone));
+        const uint32_t stain = tone < 0.0f ? kBrown : kGold;
         const float t = 0.86f + 0.17f * ringing(m, 160.0f, 500.0f);
         const float long_ = root4((float)v[md::BURST] * 0.002f), far = 45.0f + 150.0f * long_, spin = (float)v[md::BURST] * 0.003f;
         for (int i = 0; i < kThrown; ++i) {
@@ -145,12 +169,20 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             if (grown == 0) continue;
             const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i) + 0.05f * swaying(m.runMs, 3300, (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
             const Figure& l = kLeaf[i & 1];
-            cv.figure(sx - 9 + nearest(1.5f * d * cosf(a)), sy - 12 - nearest(d * sinf(a)), l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, nearest((40.0f + 38.0f * long_) * (float)(grown + 1)));
+            const int x = sx - 9 + nearest(1.5f * d * cosf(a)), y = sy - 12 - nearest(high * d * sinf(a)), big = nearest((40.0f + 38.0f * long_) * (float)(grown + 1));
+            cv.figure(x, y, l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, big);
+            const int w = l.w * kPx * big >> 8, h = l.h * kPx * big >> 8;
+            if (much > 0) cv.fill(x + w / 5, y + h / 5, w * 3 / 5, h * 3 / 5, stain, much, h / 4);
         }
     }
-    // the mallet: it has just struck and goes back up
-    const float down = ringing(m, 80.0f, 260.0f), soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f), struck = between(hard, between(soft, hard, m.force), down);
-    mallet(cv, cast, sx, sy - nearest(36.0f - 21.0f * struck) - nearest((1.0f - down) * 48.0f + 12.0f * pos), struck, soft);
+    // the mallet: it has just struck, leans in for the RISE, falls again as often as BOUNCE has it, and goes back up
+    const Hops hops(v[md::BOUNCE], m.force);
+    const float since = (float)m.past[0], lies = rise + hops.overMs();
+    const float down = since < 80.0f ? ringing(m, 80.0f, 260.0f) : since < lies ? 1.0f - 0.8f * hops.lift(since - rise) : ringing(m, 80.0f + lies, 260.0f);
+    const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f), struck = between(hard, between(soft, hard, m.force), down);
+    const int rests = nearest(36.0f - 21.0f * struck);
+    Hops(v[md::BOUNCE]).marks(cv, sx - 48, sy - rests, 60, kLit);
+    mallet(cv, cast, sx, sy - rests - nearest((1.0f - down) * (48.0f - 40.0f * leans) + 12.0f * pos), struck, soft);
 }
 
 }  // namespace scenes

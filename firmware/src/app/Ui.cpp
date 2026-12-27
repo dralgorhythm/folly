@@ -25,6 +25,7 @@
 #include "app/Thin.h"
 #include "app/Toasts.h"
 #include "app/WaveLib.h"
+#include "engines/Exciter.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"
 
@@ -415,12 +416,13 @@ void Ui::frame(UiFrameState& f) const {
     }
 }
 
-int Ui::lastVel(int lane) const {
+int Ui::lastVel(int lane, core::Tick* tick) const {
     constexpr int kPress = 100;   // a lane key pressed before anything played: the ring has no hit to ask
     const HitRing* const ring = status_.hitRing();
     if (!ring) return kPress;
     const AudioHold hold(engine_);
     const int n = ring->count(lane);
+    if (n && tick) *tick = ringTick(ring->at(lane, n - 1));
     return n ? ringVel(ring->at(lane, n - 1)) : kPress;
 }
 
@@ -2951,7 +2953,10 @@ void Ui::movesTick(uint32_t now) {
     const bool pump = beside == MixPages::Pump;
     if (!pump && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) {
         const uint32_t at = tp_.hitAtMs[ps.sel];
-        return moves_.tick(now, ps.sel, at, sounding(), moves_.knows(ps.sel, at) ? 0 : (uint8_t)lastVel(ps.sel));   // (the ring is asked once a hit)
+        if (moves_.knows(ps.sel, at)) return moves_.tick(now, ps.sel, at, sounding());
+        core::Tick tick = 0;
+        const int vel = lastVel(ps.sel, &tick);   // (the ring is asked once a hit)
+        return moves_.tick(now, ps.sel, at, sounding(), (uint8_t)vel, engines::exciter::landing((uint8_t)ps.sel, tick));
     }
     const uint32_t apart = pump ? 1 : 160;   // of all the lanes' hits, those the eye can tell apart
     bool any = false;

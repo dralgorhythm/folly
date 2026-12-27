@@ -1,5 +1,6 @@
 #include "gfx/scenes/Shapes.h"
 
+#include "engines/Exciter.h"
 #include "gfx/WaveScratch.h"
 
 namespace gfx {
@@ -69,6 +70,33 @@ void Passing::draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const {
     while (b > a && ys[b - 1] >= floor) --b;
     while (a < b && ys[a] >= floor) ++a;
     if (b - a >= kPx) cv.line(a, ys + a, b - a, 5, c);
+}
+
+Hops::Hops(int bounce, float force) {
+    const engines::exciter::Falls f = engines::exciter::fallsOf((float)bounce * 0.001f, force);
+    keeps = f.keeps;
+    gapMs = f.gapMs;
+}
+float Hops::lift(float ageMs) const {
+    float gap = gapMs, high = keeps;
+    while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) {
+        if (ageMs < gap) { const float u = ageMs / gap; return 4.0f * u * (1.0f - u) * high; }
+        ageMs -= gap; gap *= keeps; high *= keeps;
+    }
+    return 0.0f;
+}
+float Hops::overMs() const {
+    float gap = gapMs, high = keeps, all = 0.0f;
+    while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) { all += gap; gap *= keeps; high *= keeps; }
+    return all;
+}
+void Hops::marks(Canvas& cv, int x, int y, int tall, uint32_t c) const {
+    constexpr int kMarks = 5;
+    float high = keeps;
+    for (int i = 0; i < kMarks && (high > 0.1f || (i == 0 && high > 0.0f)); ++i, high *= keeps) {
+        const int w = 3 + nearest(51.0f * high);
+        cv.fill(x - w, y - nearest((float)tall * high), w, kPx, c, nearest(110.0f + 145.0f * high));
+    }
 }
 
 float stair(float at, float tall, float hard) {
