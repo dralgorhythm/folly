@@ -174,7 +174,8 @@ class MorphHold {
         if (!log.n) return;
         n_ = 0;
         for (int i = 0; i < log.n; ++i) {
-            const TempEdit& e = log.e[i];
+            TempEdit e = log.e[i];
+            e.off = *static_cast<const volatile uint32_t*>(&log.e[i].off);   // (read once: a kit that lands in the interrupt makes the entry void)
             const KnobRef r = e.off == kTempVoid ? KnobRef{} : knobAt(pj, g, e.off);
             if (r.kind) e_[n_++] = {r, (int16_t)tempGet(pj, e)};
         }
