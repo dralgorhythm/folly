@@ -23,9 +23,10 @@ DBOY_COLD void FxComp::prepare(float sr) {
     reset();
 }
 
-void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01, float scHpfHz) {
+void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01, float scHpfHz, float mostDb) {
     const auto stepOf = [&](float ms) { return 1.0f - expf(-(float)kStep / (ms * 0.001f * sr_)); };
     th_ = threshDb;
+    most_ = mostDb;
     if (ratio != ra_) { ra_ = ratio; slope_ = 1.0f - 1.0f / ratio; }
     if (attackMs != at_) { at_ = attackMs; attack_ = stepOf(attackMs); }
     if (releaseMs != re_) { re_ = releaseMs; release_ = stepOf(releaseMs); }
@@ -49,6 +50,7 @@ float FxComp::next(float peak) {
     float want = 0.0f;
     if (over > 0.5f * kKneeDb) want = -slope_ * over;
     else if (over > -0.5f * kKneeDb) want = -slope_ * (over + 0.5f * kKneeDb) * (over + 0.5f * kKneeDb) * (0.5f / kKneeDb);
+    want = fmaxf(want, -most_);
     down_ += (want < down_ ? attack_ : release_) * (want - down_);
     if (down_ > -kRestDb) down_ = 0.0f;
     gain_ = lean::fastExp2(down_ * 0.16609640f);

@@ -64,7 +64,7 @@ int main() {
         Rig r;
         dealStarter(*r.pj, s.card, 0, true);
         r.key(Key::Info);
-        for (int i = 0; i < 2; ++i) r.shiftKey(Key::Right);
+        r.shiftKey(Key::Right);
         const std::vector<LiveHit> first = theirs(r, 3000, true);
         if (first.size() != 3) { ok(false, std::string(s.name) + ": no first knock"); continue; }
         Loud top{-99, -99};

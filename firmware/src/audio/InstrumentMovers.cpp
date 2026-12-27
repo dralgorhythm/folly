@@ -49,14 +49,14 @@ void Instrument::updateMovers(int frames) {
         const engines::EngineDesc* d = lanes_->engine(p);
         MoverSum sum;
         movers_.block(p, m, d ? d->listen : type_[p] == core::unit::Sampler ? engines::kSamplerPoints : nullptr, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
-        lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH]);
+        lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH], sum.lane[app::MTGT_RESO - app::MTGT_PITCH]);
         for (int s = 0; s < cap::kSendSlots; ++s) fx_.moveSend(p, s, sum.lane[app::MTGT_SEND_A - app::MTGT_PITCH + s]);
         for (uint32_t t = sum.slots | slotMoved_[p]; t; t &= t - 1) {   // (one that had something goes back to its knob)
             const int i = __builtin_ctz(t);
             fx_.moveLane(p, i / app::kSlotRoom, i % app::kSlotRoom, (sum.slots >> i) & 1 ? sum.slot[i] : 0.0f);
         }
         slotMoved_[p] = sum.slots;
-        fx_.moveStrip(p, sum.lane + (app::MTGT_LOW - app::MTGT_PITCH));
+        fx_.moveStrip(p, sum.lane + (app::MTGT_LOW - app::MTGT_PITCH), sum.lane + (app::MTGT_LOW_CUT - app::MTGT_PITCH));
         if (const float by = sum.lane[app::MTGT_PUMP - app::MTGT_PITCH]; by != duckMoved_[p]) { duckMoved_[p] = by; layDuck(p); }
         if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
             memcpy(mod_[p].listen, sum.point, sizeof sum.point);

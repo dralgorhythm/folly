@@ -3,9 +3,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <memory>
+#include <utility>
 #include <vector>
 
+#include "app/FxParams.h"
 #include "app/FxSettings.h"
 #include "fx/FxSection.h"
 
@@ -102,6 +105,72 @@ void testInto() {
     ok(turned < 1.2f * most, "INTO REVERB thrown between its ends never clicks");
 }
 
+// The rest of EQ, and FILTER's KEEP LOW and GRIT MIX: each does what it says, at rest nothing runs, and none clicks however fast it is turned
+struct Voice { float hz, side; };   // side: the right ear against the left, -1 all width
+std::vector<float> ring(Rig& g, Voice v, float seconds, const std::function<void(int)>& each = {}) {
+    std::vector<float> out;
+    for (int b = 0, n = (int)(seconds * kSr) / kBlock; b < n; ++b, g.at += kBlock) {
+        if (each) each(b);
+        float *pl[P], *pr[P], ol[kBlock] = {}, orr[kBlock] = {};
+        for (int p = 0; p < P; ++p) { pl[p] = g.l[p]; pr[p] = g.r[p]; }
+        for (int i = 0; i < kBlock; ++i) { g.l[0][i] = 0.25f * (float)std::sin(6.283185307 * v.hz * (double)(g.at + i) / kSr); g.r[0][i] = v.side * g.l[0][i]; }
+        g.s->process(pl, pr, g.gain, 1u, ol, orr, kBlock);
+        for (int i = 0; i < kBlock; ++i) { out.push_back(ol[i]); out.push_back(orr[i]); }
+    }
+    return out;
+}
+float after(std::initializer_list<std::pair<int, int>> knobs, Voice v) {   // dB against the sound with nothing turned
+    Rig a(false), b(false);
+    for (const auto& [i, to] : knobs) b.turn(i, to);
+    return loud(ring(b, v, 1.0f), 0.5f, 1.0f) - loud(ring(a, v, 1.0f), 0.5f, 1.0f);
+}
+void testLows() {
+    using namespace app;
+    constexpr int kTop = 127, kMid = 59;   // count-ok: LOW CUT at 123 Hz, MONO LOW and KEEP LOW at 89
+    const float under = after({{kPunchLowCut, kMid}}, {40.0f, 1.0f}), over = after({{kPunchLowCut, kMid}}, {1000.0f, 1.0f});
+    printf("   LOW CUT at 123 Hz: %.1f dB at 40 Hz, %.1f at 1 kHz\n", under, over);
+    ok(under < -17.0f && over > -0.3f, "LOW CUT takes out what is under it, 12 dB an octave, and leaves the rest");
+    const float wide = after({{kPunchMonoLow, kTop}}, {60.0f, -1.0f}), high = after({{kPunchMonoLow, kTop}}, {4000.0f, -1.0f}), middle = after({{kPunchMonoLow, kTop}}, {60.0f, 1.0f});
+    ok(wide < -30.0f && high > -0.3f && middle == 0.0f, "MONO LOW: under it nothing stands apart, over it all does, and what is in the middle is not touched");
+    const float lean = after({{kPunchTilt, kTop}}, {40.0f, 1.0f}), rise = after({{kPunchTilt, kTop}}, {12000.0f, 1.0f});
+    printf("   TILT at the top: %.1f dB at 40 Hz, %.1f at 12 kHz\n", lean, rise);
+    ok(lean < -4.0f && rise > 4.0f, "TILT takes from the low end what it gives the high one");
+    const float shut = after({{kPunchAmount, kTop}}, {60.0f, 1.0f}), kept = after({{kPunchAmount, kTop}, {kPunchKeepLow, 90}}, {60.0f, 1.0f}), top = after({{kPunchAmount, 0}, {kPunchKeepLow, 90}}, {4000.0f, 1.0f});   // count-ok: 196 Hz
+    printf("   FILTER at its top: %.1f dB at 60 Hz, with KEEP LOW at 196 Hz %.1f\n", shut, kept);
+    ok(shut < -40.0f && kept > -1.5f && top < -40.0f, "KEEP LOW leads the low end round FILTER, and nothing else");
+    ok(after({{kPunchKeepLow, 90}}, {60.0f, 1.0f}) == 0.0f, "and with FILTER off it is bit for bit nothing");
+    {
+        Rig dry(false), none(false), half(false), all(false);
+        for (Rig* g : {&none, &half, &all}) g->turn(kPunchBits, 110);
+        none.turn(kPunchGritMix, 0);
+        half.turn(kPunchGritMix, 64);
+        const auto a = ring(dry, {110.0f, 1.0f}, 1.0f), n = ring(none, {110.0f, 1.0f}, 1.0f), h = ring(half, {110.0f, 1.0f}, 1.0f), w = ring(all, {110.0f, 1.0f}, 1.0f);
+        const size_t late = a.size() / 2;
+        bool same = true, between = true;
+        for (size_t i = late; i < a.size(); ++i) same &= n[i] == a[i], between &= std::fabs(h[i] - 0.5f * (a[i] + w[i])) < 0.004f;
+        ok(same && between, "GRIT MIX at 0 is the sound without BITS, and half way is half of each");
+    }
+    {   // all of it back at rest: the section has nothing to do
+        Rig g(false);
+        for (const int i : {kPunchLowCut, kPunchTilt, kPunchMonoLow, kPunchKeepLow}) g.turn(i, kTop);
+        ring(g, {110.0f, 0.5f}, 0.2f);
+        for (const int i : {kPunchLowCut, kPunchTilt, kPunchMonoLow, kPunchKeepLow}) g.turn(i, fxDefault(FX_PUNCH, i));
+        ring(g, {110.0f, 0.5f}, 0.4f);
+        ok(!g.s->active(), "all of them back at rest: nothing runs");
+    }
+    for (const int i : {kPunchLowCut, kPunchTilt, kPunchMonoLow, kPunchKeepLow, kPunchGritMix}) {
+        Rig fast(false), low(false), up(false);
+        for (Rig* g : {&fast, &low, &up}) { if (i == kPunchKeepLow) g->turn(kPunchAmount, 100); if (i == kPunchGritMix) g->turn(kPunchDrive, 100); }
+        up.turn(i, kTop);
+        low.turn(i, 0);
+        const Voice v = {60.0f, 0.3f};
+        const float most = std::fmax(step(ring(low, v, 0.5f)), step(ring(up, v, 0.5f)));
+        const float turned = step(ring(fast, v, 1.0f, [&](int b) { if (b % 24 == 0) fast.turn(i, b / 24 % 2 ? kTop : 0); }));
+        printf("   %s thrown between its ends: the biggest step %.4f, at rest %.4f\n", fxDef(FX_PUNCH, i).name, turned, most);
+        ok(turned < 1.6f * most, "and never clicks");
+    }
+}
+
 // A lane's sample that is no sane number is left out of the mix, and only that one: the section asks four at a time.
 void testBadSamples() {
     constexpr int kN = 32, kP = fx::FxSection::kSounds;
@@ -135,6 +204,7 @@ int main() {
     testBadSamples();
     testGrit();
     testInto();
+    testLows();
     printf(fails ? "\n%d FAILED\n" : "\nall good\n", fails);
     return fails != 0;
 }

@@ -175,6 +175,12 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
     }
 }
 
+// RESO: halfway there each block, as FILTER
+DBOY_COLD void EngineLanes::ring(Lane& L, float reso) {
+    const float next = 0.5f * (L.cs.ring + lean::fastExp2(4.0f * reso));   // count-ok: the knob's four octaves of Q
+    L.cs.ring = reso == 0.0f && fabsf(next - 1.0f) < 0.01f ? 1.0f : next;
+}
+
 bool EngineLanes::fader(int lane, int n, bool silent, fx::lane::Pan& p) {
     Lane& L = lanes_[lane];
     if (!L.outside || !L.swayed) return false;
