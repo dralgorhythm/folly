@@ -9,6 +9,7 @@
     tools/board_cost.py [FIRMWARE_BUILD] --slots 4 --fx AMP ROOM ROOM --control --blocks 40000    ... or others, and as a player hears it: the load
                                                              control on, how many blocks came late all the same, and how much of the effects was left
     ... --control --ahead                                    ... spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
+    ... --slots 4 --control --ahead --knobs                  ... and with what no Starter does: LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and the mix's four gold Movers
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
     tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block while its tune plays twice, exit 1 over STARTER_MOST: two and a half minutes, or
@@ -213,10 +214,10 @@ def on_card(board, tmp):
     return songs
 
 
-def table(board, blocks, rows, slots, control, cards={}):
+def table(board, blocks, rows, slots, control, cards={}, knobs=0):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control], board.plugin), rows))
+        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control, knobs], board.plugin), rows))
     dearest = []   # (song, % of a block, the block)
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'alone':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
@@ -370,10 +371,10 @@ def spread(blocks, count):
     return list(range(first, blocks, step))
 
 
-def why(board, tmp, row, block, blocks, slots, control, cards):
+def why(board, tmp, row, block, blocks, slots, control, cards, knobs):
     which = spread(blocks, WHY_MEAN) if block == "mean" else [int(block)]
     code, data, kinds, ran = (collections.Counter() for _ in range(4))
-    for pc, a, kind, n in logged(board, (row, *slots, control), which, os.path.join(tmp, "why"), cards):
+    for pc, a, kind, n in logged(board, (row, *slots, control, knobs), which, os.path.join(tmp, "why"), cards):
         n /= len(which)
         cost = n * COSTS[kind]
         if kind == "insn":
@@ -492,6 +493,7 @@ def main():
     ap.add_argument("--fx", nargs="+", type=str.upper, default=["CRUSH", "DELAY", "ROOM"])
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
+    ap.add_argument("--knobs", action="store_true")
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--bare", action="store_true")
     ap.add_argument("--itcm", action="store_true")
@@ -519,7 +521,7 @@ def main():
         if a.watch:
             return watch(board, tmp, os.path.abspath(a.watch))
         cards = {} if a.bare else on_card(board, tmp)
-        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control, cards) if a.why else table(board, a.blocks, a.rows, slots, control, cards)
+        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control, cards, int(a.knobs)) if a.why else table(board, a.blocks, a.rows, slots, control, cards, int(a.knobs))
 
 
 if __name__ == "__main__":
