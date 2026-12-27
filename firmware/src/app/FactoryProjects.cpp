@@ -2,11 +2,7 @@
 // one gives a project like any other, to change and save to a slot. They use only the built-in samples and show what a p-lock can do: read the locks below next to
 // the same lanes without them, in the sound as well as here.
 //
-// Written on the v10 model (X06 #140): ten lanes, each with its own sound (an engine, its values and COLOUR) and its effects rows, and a Ground per section.
-// They were regenerated from the builders of the model before the cutover and make, byte for byte, what the cutover's converter made of those (every
-// step that can play; the proof is in X06's PR), so their audio and screen goldens did not move. Where a lane keeps an old builder's leftovers (a
-// silent copy of a neighbour's sound, the seed rhythm's root on an empty lane) that is what the project always had on screen. COLOUR LEVEL is in
-// 0.1 dB: what was the part's level times the lane's.
+// Each has ten lanes with a sound of their own, and a Ground per section. COLOUR LEVEL is in 0.1 dB.
 #include <stdlib.h>
 #include <string.h>
 
@@ -160,7 +156,7 @@ void chord(Ground& g, int lane, int step, int type) { lock(g, lane, step, lockKe
 // Lanes 1-3 play sound A, lanes 4-7 sound B (copies of one sound each), lanes 8-10 the drums: Kick, Snare and a closed Hat, the hat in choke group G1.
 // Each lane's root, length, Euclid hits and rotation, and gate, on Grounds 1-4; Grounds 5-16 have the first one's heads and no hits.
 struct Seed { uint8_t root, len, hits, rot, gate; };
-constexpr int kOldSteps = 32;   // a lane's steps in the model before the cutover (what the old scenes wrote)
+constexpr int kOldSteps = 32;   // a lane's steps in the scenes below
 // The drum lanes' own rows are replaced by kDrum* below, all but the root (unused on a drum lane).
 const Seed kSeeds[4][cap::kLanes] = {
     {{36, 16, 4, 0, 18}, {43, 16, 3, 2, 14}, {39, 16, 5, 1, 12}, {72, 16, 7, 0, 10}, {75, 12, 5, 0, 10}, {79, 16, 3, 5, 14}, {82, 11, 4, 0, 10}, {60, 0, 0, 0, 0}, {67, 0, 0, 0, 0}, {63, 0, 0, 0, 0}},
@@ -214,11 +210,10 @@ void bootProject(Project& pj, bool hits) {
     refreshIdle(pj);
 }
 
-// ---- DEMO V0: A minor at 116, the performable demo set as far as the model before the cutover could play it (tests/demo/test_demo_v0.cpp). Four
-// two-bar Grounds: an opening, a build, a peak and a break with no kick, played OPEN 4, BUILD 4, PEAK 4, BREAK 2, PEAK 2 passes, so a scripted
-// play-through (tests/demo/demo_v0.script) has an arc to judge. The hats and percussion are Euclid lanes, so FILL has something to lift. D02's set
-// replaces it; until then it is the play-through's acceptance input. It is not on the PROJECT screen's factory list: the play-through and the
-// board's session runner load it by makeDemoV0.
+// ---- DEMO V0: A minor at 116, the input of the scripted play-through (tests/demo/test_demo_v0.cpp). Four
+// two-bar Grounds: an opening, a build, a peak and a break with no kick, played OPEN 4, BUILD 4, PEAK 4, BREAK 2, PEAK 2 passes, so
+// the script (tests/demo/demo_v0.script) has an arc to judge. The hats and percussion are Euclid lanes, so FILL has something to lift.
+// It is not on the PROJECT screen's factory list. The demo set (DemoSet.cpp) starts from its sounds.
 enum { OPEN, BUILD, PEAK, BREAK };
 
 void demoBass(const Project& pj, Ground& g, int lane, bool open) {      // i, i, VI, VII over the Ground's two bars
@@ -370,9 +365,9 @@ void makeFactoryProject(int i, Project& pj, const KitBank* kits) {
 
 void makeDemoV0(Project& pj) { demoV0(pj); }
 
-// The cutover's exact scene (X04 #138): DEMO's sounds and rhythms on Ground 1, one lane per sound of the model before the cutover (lanes 8 to 10 empty
+// A scene for the audio golden: DEMO's sounds and rhythms on Ground 1, lanes 1 to 7 (8 to 10 are empty
 // and muted), every level at 0 dB, and a chord, a strum, a tap, dice, a cutoff lock, a send lock, a sample lock, sends, an amp, a chorus send and a
-// sliced sampler lane (its slices: tests/audio, exact-v10). Its render did not move through the type flip, and its golden pins it since.
+// sliced sampler lane (its slices: tests/audio, exact-v10).
 void makeExactScene(Project& pj) {
     makeDefaultProject(pj);
     Patch a = synth(fp::NEW_L1, 2), b = synth(fp::NEW_L4, 1), d = drums();

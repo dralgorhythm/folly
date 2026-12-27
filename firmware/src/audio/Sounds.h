@@ -1,9 +1,7 @@
 #ifndef __AUDIO_SOUNDS_H
 #define __AUDIO_SOUNDS_H
 
-// What the instrument side (audio/, app/CostBridge, fx/ wiring) reads of a project's sounds, in one place. Phase 1 of the cutover (X04 #138):
-// every read of a part or a sampler lane's pages goes through here, so the type flip to app::v10::Project (lane = sound, kSounds = 10) is a
-// change to these few lines and not to every call site. Header-only, no state: each one inlines to the field read it replaces.
+// What the instrument side (audio/, app/CostBridge, fx/ wiring) reads of a project's sounds, in one place.
 #include <stdint.h>
 
 #include <math.h>
@@ -16,7 +14,7 @@ namespace sounds {
 
 using app::Project;
 using app::SoundId;
-using Pages = int16_t[app::kParamsPerPage];   // a page of eight values: a sound's values read as pages (today's patch maker and sampler)
+using Pages = int16_t[app::kParamsPerPage];   // a page of eight values: a sound's values read as pages
 
 // The table a sound's values live in, as the resolver compares and the patch maker reads it: the sound itself (lane = sound).
 using Table = app::Sound;
@@ -33,7 +31,7 @@ inline Pages* synthPages(Project& pj, SoundId s) { return pagesOf(pj.sounds[s]);
 inline int voices(const Project& pj, SoundId s) { return pj.sounds[s].voices; }
 inline void setVoices(Project& pj, SoundId s, int n) { pj.sounds[s].voices = (uint8_t)n; }
 inline int priority(const Project& pj, SoundId s) { return pj.sounds[s].priority; }
-// The sound's own level, 0..1: COLOUR LEVEL (0.1 dB; 0 dB is exactly 1). The cutover's converter folds today's part and lane levels into it.
+// The sound's own level, 0..1: COLOUR LEVEL (0.1 dB; 0 dB is exactly 1).
 inline float levelOf(int db10) { return db10 == 0 ? 1.0f : db10 <= -600 ? 0.0f : powf(10.0f, (float)db10 / 200.0f); }   // the floor is off, as in COLOUR
 inline float levelOf(int db10, int trim) { return db10 <= -600 ? 0.0f : levelOf(db10 + trim > -599 ? db10 + trim : -599); }   // over the sound's trim (Sound::trim), which never turns it off
 

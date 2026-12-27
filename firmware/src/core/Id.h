@@ -19,9 +19,9 @@ constexpr UnitId kNoUnit = 0;   // "missing": silent, and kept as-is on save. Ne
 // build's unit. Those need not rise, and a pull request to main is refused while it holds one. 1000..1999 and 21000..21999 are no unit's:
 // they are the file numbers of the units' cast sheets (gfx/Cast.h).
 namespace unit {
-constexpr UnitId Cathode = 1;      // the synth's sound pages (OSC1 .. MOD); the Cathode engine row keeps it after the cutover
-constexpr UnitId SoundGlobal = 2;   // a sound's GLOBAL page (today a part's)
-constexpr UnitId Sampler = 3;      // a sampler lane's pages; the sampler engine row keeps it after the cutover
+constexpr UnitId Cathode = 1;      // the retired engine's sound pages (OSC1 .. MOD)
+constexpr UnitId SoundGlobal = 2;   // a sound's GLOBAL page
+constexpr UnitId Sampler = 3;      // a sampler lane's pages
 constexpr UnitId FxDelay = 4;
 constexpr UnitId FxReverb = 5;
 constexpr UnitId FxChorus = 6;
