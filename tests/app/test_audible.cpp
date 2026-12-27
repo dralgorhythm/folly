@@ -28,7 +28,7 @@ using namespace app::v10;
 namespace col = engines::colour;
 
 namespace {
-constexpr double kRate = 48000.0, kFloorDb = -70.0;   // a change quieter than this under the mix counts as none
+constexpr double kRate = 44100.0, kFloorDb = -70.0;   // a change quieter than this under the mix counts as none
 constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;   // 0.8 s: two kicks and a delay's first repeats
 int failures = 0, checks = 0;
 

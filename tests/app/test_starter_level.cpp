@@ -29,7 +29,7 @@ using namespace app;
 int audibleFailures();   // test_audible.cpp
 
 namespace {
-constexpr double kRate = 48000.0;   // BS.1770 gives its filters at this rate
+constexpr double kRate = 44100.0;
 constexpr int kBlock = 32, kBars = 8;
 constexpr double kSpread = 3.0, kWidth = -35.0, kShed = 3.0, kTold = 1.0, kToldBare = 2.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least; the most the governor may move one before voices go; how far off its `loud` may be, and on its factory kit when it names a card kit
 

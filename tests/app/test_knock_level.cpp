@@ -12,7 +12,7 @@
 
 namespace {
 
-constexpr double kRate = 48000.0, kSilent = -60.0;
+constexpr double kRate = 44100.0, kSilent = -60.0;
 constexpr int kBlock = 32, kSettle = 30, kBlocks = 900;   // 0.6 s of a hit
 constexpr int kFirm = 100;                                // Ui::kLiveVel: a hit by hand
 constexpr double kUnder = 8.0, kOwn = 10.0, kOver = 0.5;  // dB: at most so far under (their own hits are another note, which a sound may have softer), and never over
