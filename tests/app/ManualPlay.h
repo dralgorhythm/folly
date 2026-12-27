@@ -1040,7 +1040,7 @@ void readMovers() {
     r.turn("RATE", 2); r.is(m(0).rate > 0 && m(0).rate < (int)core::kTicksPerBar, "in time with the song"); r.turn("RATE", 30); r.is(m(0).rate < 0, "then Hz");
     r.at("opens the one you turned last");
     r.press("FACE ON"); r.is(r.ui->movers().face() == MoversMode::ONE && r.ui->movers().picked() == 0, "it opens");
-    r.turn("TO", 2); r.is(m(0).target == MTGT_PAN, "TO is what it moves");
+    r.turn("TO", 3); r.is(m(0).target == MTGT_PAN, "TO is what it moves");
     r.turn("SOURCE", 3); r.is(m(0).source == moverWave(audio::Wave::Square), "SOURCE is what moves it"); r.turn("SOURCE", -3);
     r.at("every lane stays together");
     r.turn("SKEW", 20); r.turn("PHASE", 10); r.is(m(0).skew == 200 && m(0).phase == 100, "leaned, and shifted along");

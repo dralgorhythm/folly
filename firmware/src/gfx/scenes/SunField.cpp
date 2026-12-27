@@ -15,11 +15,12 @@ constexpr int kLeft = 15, kRight = 305;                                         
 constexpr float kFeet = 126.0f, kPageFrom = 147.0f;                                     // the front row's; under this the page has its line
 constexpr uint32_t kStem = 0x3c6438, kLitStem = 0x90a850, kEdge = 0x1c2c24, kShadow = 0x3c5434;   // (the shadow is the painter's LOW: the grass in the shade)
 constexpr uint32_t kBreezeMs = 5200;
-constexpr int kTufts = 17;
+constexpr int kTufts = 17, kSmallOnes = 12;
+constexpr uint32_t kPetal = 0xf0c858;
 constexpr Figure kMilo[] = {{262, 102, 26, 31}, {288, 102, 26, 31}};   // his tail down, and up
 
 struct Glide {
-    float length = 0.0f, follow = 0.0f, loud = 0.0f, turned = 0.0f;   // `turned`: how far the sun has gone from the last lane's colour to this one's
+    float length = 0.0f, follow = 0.0f, tails = 0.0f, loud = 0.0f, turned = 0.0f;   // `turned`: how far the sun has gone from the last lane's colour to this one's
     float dips[4] = {};                   // count-ok: the dip now and in the three pictures before: it runs over the field, away from the sun
     float lane[cap::kLanes] = {}, up[cap::kLanes] = {}, bow[cap::kLanes] = {}, speed[cap::kLanes] = {};
     uint32_t c = 0, was = 0;
@@ -106,6 +107,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     go(g.turned, 1.0f, part(0.8f));
     go(g.length, unit(log2f(fmaxf(to.lengthMs, 20.0f) * 0.05f) * (1.0f / 5.7f)), way);   // 20 ms to 1 s
     go(g.follow, to.follow, way);
+    go(g.tails, to.tails, way);
     const float loud = unit((to.pushDb + 42.0f) * (1.0f / 36.0f));
     go(g.loud, loud, part(loud > g.loud ? 0.15f : 0.80f));
     for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];   // count-ok: Glide::dips
@@ -163,6 +165,18 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
             block(cv, x + 2.0f * (float)k, foot - 3.0f, 1.0f, 3.0f, kStem);
             block(cv, (float)nearest(x + 2.5f * (float)k + lean), foot - 6.0f + fabsf((float)k), 1.0f, 3.0f - fabsf((float)k), k ? kStem : kLitStem);
         }
+    }
+    // TAILS: the small yellow flowers on the far side of the field bow too, as far as it says
+    for (int i = 0; i < kSmallOnes; ++i) {
+        const float x = 24.0f + 24.6f * (float)i + (float)(i * 5 % 4), foot = 108.0f + (float)(i * 3 % 4), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
+        const int k = (int)late;
+        const float turn = 0.2f * g.tails + 2.0f * g.tails * between(g.dips[k], g.dips[k + 1], late - (float)k) + 0.06f * breeze(x), n = 12.0f + (float)(i * 7 % 3);
+        const float s = sinf(turn), up = cosf(turn), tx = x - 0.7f * n * s, ty = foot - n * (0.4f + 0.6f * up);
+        block(cv, x, foot - 0.45f * n, 1.0f, 0.45f * n, kStem);
+        for (int j = 0; j < 3; ++j) { const float u = 0.45f + 0.18f * (float)(j + 1); block(cv, between(x, tx, (u - 0.45f) * (1.0f / 0.55f)), between(foot - 0.45f * n, ty, (u - 0.45f) * (1.0f / 0.55f)), 1.0f, 2.0f, kLitStem); }   // count-ok: its bent half
+        block(cv, tx - 1.0f - s, ty - up - 2.0f, 3.0f, 5.0f, kPetal);
+        block(cv, tx - 2.0f - s, ty - up - 1.0f, 5.0f, 3.0f, kPetal);
+        block(cv, tx - s, ty - up, 1.0f, 1.0f, 0x8c5030);
     }
     const float amount = to.shown >= 0 ? g.lane[to.shown] : 0.0f, bow = to.shown >= 0 ? spring(to.shown, g.dips[0] * amount) : 0.0f;
     const float bent = 0.08f + 0.34f * amount + 2.25f * bow + 0.02f * sinf((float)(moves.runMs % 1000000u) * 0.0013f);

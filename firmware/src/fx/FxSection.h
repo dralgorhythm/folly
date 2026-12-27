@@ -67,7 +67,8 @@ class FxSection {
     // A lane's LOW, MID, HIGH and COMP (LaneStrip::set), and the two corners
     void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int lowHz = (int)FxTone::kLowHz, int highHz = (int)FxTone::kHighHz);
     void moveMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);   // what the mix's movers add, after apply() has laid what `fx` says. `off`: a Ground's (FxOff)
-    void moveStrip(int part, const float by[lane::LaneStrip::kKnobs]);                 // what its movers add, -1..1 of each knob's whole way
+    void shapeStrip(int part, const int16_t v[lane::LaneStrip::kTurns]);               // ... and its LOW CUT, TILT and WIDTH
+    void moveStrip(int part, const float by[lane::LaneStrip::kKnobs], const float turned[lane::LaneStrip::kTurns] = nullptr);                 // what its movers add, -1..1 of each knob's whole way
     void flatStrips(bool on);   // every lane's LOW, MID and HIGH switched off (app::OFF_EQ), COMP as it is
     const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }
     // What pages read of the lanes' sound and the mix's. `look`: once a block, before the section is or is not run: true while a page asks, and then it has to run
@@ -194,6 +195,9 @@ class FxSection {
     FxTone tone_;   // the mix's LOW, MID and HIGH
     void layMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);
     MixGrit grit_;
+    void bowTails(const float* env, float* l, float* r, int n) const;
+    LowCut cut_, mono_, keep_;   // the mix's LOW CUT, MONO LOW, and what KEEP LOW leads round PUNCH
+    float tails_ = 0.0f, tailsNow_ = 0.0f;   // TAILS as set, and at the end of the last piece
     Ramp into_;               // INTO REVERB, as a gain on what DELAY gave back in this block
     float duckAmt_[kSounds] = {}, duckWas_[kSounds] = {};   // each lane's PUMP now, and at the end of the last piece
     int8_t duckKey_ = 0, only_ = -1;

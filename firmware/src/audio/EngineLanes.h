@@ -137,9 +137,10 @@ class EngineLanes {
     }
     // What the lane's movers add this block, -1..1 (audio/Movers.h, W100): FILTER of colour::kSweepOct either way, LEVEL from silence to twice as loud,
     // PAN on top of the knob. They act past the patch, so a swinging lane never starts COLOUR's cross-fade. For a host with faderOutside. At rest: a test.
-    void move(int lane, float filter, float level, float pan) {
+    void move(int lane, float filter, float level, float pan, float reso = 0.0f) {
         Lane& L = lanes_[lane];
         if (filter != 0.0f || level != 0.0f || pan != 0.0f || L.swept || L.swayed || L.outside) moveTo(L, filter, level, pan);
+        if (reso != 0.0f || L.cs.ring != 1.0f) ring(L, reso);
     }
     // PAN, and what movers add to PAN and LEVEL, at the lane's fader: the lane puts out its sound unpanned, for its own effects to hear, and the caller
     // lays fader() on it after them. Once a block, before render(). It takes hold with the next move(), where the sound is the same either way.
@@ -248,6 +249,7 @@ class EngineLanes {
     void compile(Lane& L);
     void layColour(Lane& L, uint32_t moved);  // its patch from its values (bit i: colour::Param i moved), at 0 dB with faderOutside
     void moveTo(Lane& L, float filter, float level, float pan);
+    static void ring(Lane& L, float reso);
     void sway(Lane& L, const float* inL, const float* inR, float* l, float* r, int n);
     void freshen(Lane& L);                    // the base patch from the lane's values, if they moved since it was made
     engines::colour::Fade* keepColour(Lane& L);

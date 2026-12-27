@@ -13,8 +13,8 @@ class FxMode final {
     // The knobs of MIX's pages (Bind::id) start at B::Mode, past the shared tags (Binding.h); + 1 is MixerMode's MixComp, bound beside FxParam
     enum Tag : int16_t { FxParam = B::Mode, LaneColour = B::Mode + 2 };   // LaneColour: the lane's own COLOUR value (Bind::arg), that a step can hold
     static constexpr int kKnobs = 8;   // count-ok: the panel's eight knobs
-    // A knob names one effect value: its FxView and index, packed into Bind::arg (view * kArgStride + index; the largest, 7 * 16 + 9, fits a byte)
-    static constexpr int kArgStride = 16;   // count-ok: past the largest value index (kFxValues - 1)
+    // A knob names one effect value: its FxView and index, packed into Bind::arg (view * kArgStride + index). A byte is full: one value more in PUNCH, or one view, and Bind::arg has to grow
+    static constexpr int kArgStride = kPunchValues;   // past the largest value index
     static constexpr int pack(int view, int i) { return view * kArgStride + i; }
     static int viewOf(int arg) { return arg / kArgStride; }
     static int indexOf(int arg) { return arg % kArgStride; }
