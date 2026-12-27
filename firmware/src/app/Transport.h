@@ -197,6 +197,8 @@ struct Transport {
     // same key again. The audio interrupt's
     volatile uint32_t heardNote = 0;
     volatile uint8_t notesHeard = 0;
+    volatile uint8_t hush = 0;         // counted: STOP while nothing plays, so held keys end (the main loop's)
+    volatile uint8_t patchWaits = 0;   // a hand is turning what a lane sends: its PATCH is told once that rests (the main loop's)
     volatile uint8_t ranSong = 0;      // the last run was the song's, so a CONTINUE from outside is too
 };
 

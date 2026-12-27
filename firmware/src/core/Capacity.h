@@ -19,11 +19,7 @@ constexpr int kLaneVoices     = 16;    // most of them one lane sounds: twice th
 constexpr int kSendSlots      = 2;     // send slots A and B (design 12.1): each holds one shared effect (DELAY, REVERB or CHORUS)
 constexpr int kVoiceBytes     = 1024;  // per-voice engine state, DTCM (PRISM's is 1016)
 constexpr int kPatchBytes     = 320;   // compiled patch per lane (CATHODE's Params is 284 today)
-#ifdef DBOY_FOUR_WORLDS
-constexpr int kWorldSlots     = 4;     // (staged: docs/board_checks/four-worlds.md)
-#else
-constexpr int kWorldSlots     = 2;
-#endif
+constexpr int kWorldSlots     = 4;     // Worlds a Ground holds. app/WorldSlots.h shares the audio blocks out among them
 constexpr int kWorldBytes     = 128;   // state per world slot
 constexpr int kWorldChannels  = 8;
 constexpr int kHitsPerChannelPerStep = 4;   // enforced by worlds/WorldHost; sizes the event queue

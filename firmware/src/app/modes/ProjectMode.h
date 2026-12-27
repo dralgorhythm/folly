@@ -5,6 +5,9 @@
 
 namespace app {
 
+struct LearnedSpot;
+struct TempEdit;
+
 // MEMORY, and INFO's MIDI pages (U01, design 11.3).
 // MEMORY (Mode::ProjectM): DEMO, an empty song, a new one from each Starter (pack by pack: PACK goes from one to the next), the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
 // goes HOME, SHIFT + OK saves (from one of the firmware's own rows: to the first empty slot), CLEAR deletes.
@@ -14,7 +17,7 @@ namespace app {
 class ProjectMode final : public ModeController {
    public:
     // this mode's own knobs (Bind::id): its vocabulary, read by nobody else. They start at B::Mode, past the shared tags (Binding.h)
-    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, Cable, NameAt, NameChar, ScreenLight, KeyLights, PackAt, TaughtAt };
+    enum Tag : int16_t { ExportSong = B::Mode, ExportKindB, CardSlot, Cable, NameAt, NameChar, ScreenLight, KeyLights, PackAt, TaughtAt, TaughtKnob };
     static constexpr int kNameLen = (int)sizeof(Project::name) - 1;
     int exportSong() const;   // EXPORT's choice as it stands: kRowSong (the song), or a Ground
 
@@ -37,6 +40,9 @@ class ProjectMode final : public ModeController {
 
    private:
     int taught_ = 0;   // TAUGHT's row
+    int ground() const;
+    bool spot(LearnedSpot& s) const;           // where the row's knob is in this song; false: nowhere
+    TempEdit at(const LearnedSpot& s) const;
     static constexpr uint32_t kHandStaysMs = 2000;   // (a worn knob chatters by itself: the row picked by hand is still there for the next key)
     uint32_t taughtAt_ = 0u - kHandStaysMs;   // when a hand picked it
     int starter() const;                       // the Starter on the row (-1: another kind of row)

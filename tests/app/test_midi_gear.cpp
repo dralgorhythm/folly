@@ -45,11 +45,12 @@ struct Follower {
     struct Note { double at; int ticks, ch, note; };   // `ticks`: the clocks since START when it came (the first is the first step)
     std::vector<Note> notes;
     std::vector<double> clocks;   // when each came
-    int ticks = 0, starts = 0, stops = 0, out[16][128] = {};
+    int ticks = 0, starts = 0, stops = 0, out[16][128] = {}, pedal[16] = {};
     bool running = false;
     std::vector<std::pair<int, int>> patches;   // a program change: its channel and its number, from 0
+    size_t patchedAt = 0;   // the notes there were at the last one
     void bytes(const uint8_t* b, int n, double now) {
-        if (n == 2 && b[0] >> 4 == 12) { patches.push_back({b[0] & 15, b[1]}); return; }
+        if (n == 2 && b[0] >> 4 == 12) { patches.push_back({b[0] & 15, b[1]}); patchedAt = notes.size(); return; }
         if (n == 1) {
             if (*b == 0xFA) ++starts, ticks = 0, running = true;
             if (*b == 0xFC) ++stops, running = false;
@@ -60,6 +61,7 @@ struct Follower {
             const int ch = b[0] & 15, what = b[0] >> 4;
             if (what == 9 && b[2]) { ++out[ch][b[1]]; notes.push_back({now, ticks, ch, b[1]}); }
             else if (what == 8 || what == 9) out[ch][b[1]] = 0;
+            else if (what == 11 && b[1] == 64) pedal[ch] = b[2];
         }
     }
     int hanging() const { int n = 0; for (auto& c : out) for (int k : c) n += k != 0; return n; }
@@ -1239,6 +1241,313 @@ static void unpluggedRun() {
     }
 }
 
+// Found by an attack on the three MIDI pages (27 December): what a player meets with a cable, a slip of a knob or a key held at the wrong moment.
+// The three pages after their second round: what a first click does, what UNDO and CLEAR reach, the row's own knob
+static void iterated() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "ITERATED", 0, 120, 0);
+    a->sounds[0].midiCh = 1;
+    a->sounds[0].role = (uint8_t)Role::Kick;
+    Rig r(*a);
+    const auto open = [&](int faces) {
+        r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift);
+        for (int i = 0; i < faces; ++i) r.key(Key::Right);
+    };
+    open(1);
+    r.ui->turn(0, 1); r.blocks(2);
+    ok(r.pj->sounds[0].out.ch == 2, "SENDS TO goes on from the channel it shows: " + std::to_string(r.pj->sounds[0].out.ch));
+    r.ui->turn(0, -2); r.blocks(2);
+    ok(r.pj->sounds[0].out.ch == 0, "and back to SAME");
+    r.ui->turn(2, 1); r.blocks(2);
+    ok(r.pj->sounds[0].out.note == 37, "AS NOTE begins at the kick's note: " + std::to_string(r.pj->sounds[0].out.note - 1));
+    r.key(Key::Left);
+    const Wires fresh;
+    const int undos = r.ui->undoing().undos();
+    r.tp->wires.reset();
+    r.ui->turn(0, 1); r.blocks(2);
+    ok(r.tp->wires.get(Wire::ClockIn) == 1, "(the knob is CLOCK IN)");
+    r.key(Key::SongK);
+    ok(r.tp->wires == fresh && r.ui->undoing().undos() == undos, "UNDO on CABLES takes the turn back, and leaves the song alone");
+    r.tp->wires.set(Wire::Thru, 1); r.tp->wires.set(Wire::RateOut, 4);
+    r.key(Key::Clear); r.seconds(0.6);
+    ok(r.tp->wires.get(Wire::Thru) == 1, "CLEAR asks first");
+    r.key(Key::Clear); r.blocks(2);
+    ok(r.tp->wires == fresh, "and pressed again has every socket as new");
+    r.key(Key::SongK);
+    ok(r.tp->wires.get(Wire::Thru) == 1 && r.tp->wires.get(Wire::RateOut) == 4, "UNDO brings them back");
+    // stopped, a lane key on CABLES plays: is that cable in?
+    r.f.notes.clear();
+    r.ui->layerDown(0); r.blocks(4); r.ui->layerUp(0); r.blocks(4);
+    ok(!r.f.notes.empty(), "a lane key there sends its note");
+    // TAUGHT: the row's own knob
+    r.key(Key::Right); r.key(Key::Right);
+    KnobRef k;
+    k.kind = KnobRef::Master;
+    const_cast<LearnedList&>(r.ui->controllers()).learn(74, 0, k);
+    r.pj->master = 40;
+    r.ui->turn(5, 3); r.blocks(2);
+    const int up = r.pj->master;
+    ok(up > 40, "the knob beside ROW is the row's: " + std::to_string(up));
+    r.ui->turn(5, -3); r.blocks(2);
+    ok(r.pj->master < up, "both ways");
+    r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    ok(r.ui->controllers().count() == 0, "CLEAR twice forgets the row");
+    r.key(Key::SongK);
+    ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 74, "and UNDO has it back");
+    // what a player's walk of the pages found
+    LearnedList& list = const_cast<LearnedList&>(r.ui->controllers());
+    const auto again = [&](Key x) { r.ui->keyDown(Key::Shift); r.key(x); r.ui->keyUp(Key::Shift); };
+    again(Key::SongK);
+    ok(list.count() == 0, "REDO forgets it again, not the song's own");
+    r.key(Key::SongK);
+    ok(list.count() == 1, "and UNDO has it back again");
+    KnobRef thin;
+    thin.kind = KnobRef::Thin;
+    list.learn(75, 0, thin);
+    r.seconds(3);
+    r.ui->turn(4, -1); r.seconds(3);
+    r.ui->turn(5, 1); r.seconds(0.3);
+    r.send(midi::Type::ControlChange, 0, 75, 40); r.blocks(4);
+    ok(r.ui->taughtRow() == 0, "the row's knob holds its row while another controller moves");
+    r.seconds(2.1);
+    r.send(midi::Type::ControlChange, 0, 75, 44); r.blocks(4);
+    ok(r.ui->taughtRow() == 1, "for two seconds");
+    r.ui->turn(4, -1);
+    r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    r.key(Key::SongK);
+    ok(list.at(0).cc == 74 && r.ui->taughtRow() == 0, "UNDO puts a row back in its place, and shows it");
+    // a World's knob anywhere in its setting: where its controller would stand gives that setting, and a click is the next one
+    int off = 0;
+    for (int w = 1; w <= worlds::places(); ++w) for (int k = 0; k < worlds::kKnobs; ++k) for (int v = 0; v <= kCcTop; ++v) {
+        uint8_t knobs[cap::kWorldKnobs] = {};
+        memcpy(knobs, worlds::atPlace(w)->preset[0].knobs, worlds::kKnobs);
+        knobs[k] = (uint8_t)v;
+        LearnedSpot s;
+        s.at = knobs + k; s.wide = 1; s.hi = kCcTop; s.world = worlds::atPlace(w); s.knob = k;
+        const int stop = worlds::stopOf(*s.world, knobs, k).at;
+        knobs[k] = (uint8_t)ccValue(s, ccOf(s, v));
+        off += worlds::stopOf(*s.world, knobs, k).at != stop;
+    }
+    ok(!off, "a World's knob, wherever its value lies, keeps its setting: " + std::to_string(off) + " did not");
+    r.key(Key::Left);
+    // LANES: the small ring held, a knob turned
+    r.ui->turn(2, 5); r.blocks(2);
+    ok(r.pj->sounds[0].out.note > 0, "(AS NOTE is turned)");
+    r.ui->keyDown(Key::Clear); r.ui->turn(2, -1); r.ui->keyUp(Key::Clear); r.blocks(2);
+    ok(r.pj->sounds[0].out.note == 0, "the small ring held and AS NOTE turned: AS PLAYED");
+    // PATCH, and PLAY at once
+    r.f.notes.clear(); r.f.patches.clear();
+    r.ui->turn(3, 7); r.blocks(1);
+    ok(r.f.patches.empty(), "(PATCH waits for the hand)");
+    r.key(Key::Play); r.seconds(0.2);
+    ok(r.f.patches.size() == 1 && r.f.patchedAt == 0 && !r.f.notes.empty(), "PLAY sends a PATCH that waits, before the bar's first note");
+    r.key(Key::Play);
+    // a socket's knob at its end is no change
+    r.key(Key::Left);
+    r.ui->turn(0, -9); r.seconds(1.1);
+    const Wires low = r.tp->wires;
+    const int before = r.ui->undoing().undos();
+    r.ui->turn(0, 1); r.seconds(1.1);
+    const Wires one = r.tp->wires;
+    r.ui->turn(1, -9); r.seconds(1.1);
+    const Wires two = r.tp->wires;
+    r.ui->turn(1, -1); r.blocks(2);
+    r.key(Key::SongK);
+    ok(r.tp->wires == (two == one ? low : one) && r.ui->undoing().undos() == before, "a knob at its end leaves nothing for UNDO");
+    again(Key::SongK);
+    ok(r.tp->wires == two, "REDO turns the socket again");
+}
+
+static void attacked() {
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "ATTACKED", 0, 120, 0);
+    a->sounds[1].midiCh = 2;
+    {   // another machine's clock while Folly plays its own, at the same tempo and another
+        for (const double bpm : {96.0, 120.0}) {
+            Rig r(*a);
+            r.key(Key::Play); r.lead(bpm); r.seconds(1);
+            const uint32_t from = r.tp->ticksIn & 255;
+            r.seconds(2);
+            const int came = (int)(((r.tp->ticksIn & 255) - from) & 255), due = (int)(bpm * 24 / 60 * 2 + 0.5);
+            ok(abs(came - due) <= 1, "a clock at " + std::to_string((int)bpm) + " is counted whole while Folly sends its own: " + std::to_string(came) + " of " + std::to_string(due));
+        }
+    }
+    {   // CLOCK IN slips to IGNORE and back under a leader that plays
+        Rig r(*a);
+        r.tp->wires.set(Wire::ClockIn, 1); r.lead(100); r.seconds(1); r.send(midi::Type::Start); r.seconds(2);
+        ok(r.tp->playing && r.tp->clockExt == 1, "(it leads)");
+        r.tp->wires.set(Wire::ClockIn, 0); r.seconds(1);
+        ok(r.tp->clockExt == 1, "CLOCK IN on IGNORE: who leads goes on leading until STOP");
+        r.send(midi::Type::Stop); r.seconds(0.2);
+        ok(!r.tp->playing, "and its STOP stops Folly");
+        r.send(midi::Type::Start); r.seconds(0.5);
+        ok(!r.tp->playing, "after it, its START does nothing");
+        r.tp->wires.set(Wire::ClockIn, 1); r.send(midi::Type::Start); r.seconds(1); r.lead(0); r.seconds(1);
+        r.tp->wires.set(Wire::ClockIn, 0); r.seconds(0.5);
+        const int at = r.tp->gstep;
+        r.seconds(1);
+        ok(r.tp->clockExt == 0 && r.tp->gstep > at + 5, "a leader that is silent is let go at once");
+    }
+    for (const int to : {0, 2}) {   // RATE IN turned under pulses that lead: 4 a second
+        static bool high;
+        std::unique_ptr<Project> led(new Project);
+        makeSong(*led, "PULSED", 1, 110, 2);
+        Rig r(*led);
+        r.inst->setSyncPins([] { return high; }, nullptr);
+        const auto go = [&](int pulses) { for (int p = 0; p < pulses; ++p) { high = true; r.seconds(0.01); high = false; r.seconds(0.24); } };
+        r.key(Key::Play); go(80);
+        r.tp->wires.set(Wire::RateIn, to); go(8);
+        const int had = r.f.ticks, due = 8 * 24 / r.tp->wires.rateIn();
+        go(8);
+        ok(abs(r.f.ticks - had - due) <= due / 6 + 1, std::string("RATE IN to ") + wires::kRates[to] + ": the clock out goes at the new rate at once, " + std::to_string(r.f.ticks - had) + " ticks for " + std::to_string(due));
+    }
+    gLeader = 0;
+    {   // the cable comes out under a key
+        Rig r(*a);
+        r.tp->wires.set(Wire::KeysPlay, 0); r.tp->wires.set(Wire::Thru, 1);
+        r.send(midi::Type::NoteOn, 4, 64, 100); r.send(midi::Type::ControlChange, 4, 64, 127); r.send(midi::Type::PitchBend, 4, 0, 90); r.blocks(20);
+        ok(r.f.out[4][64] && r.f.pedal[4] && r.inst->activeVoices(r.ui->part()) > 0, "(it sounds here and on the next machine)");
+        r.key(Key::Stop); r.seconds(20);
+        ok(!r.f.out[4][64] && !r.f.pedal[4], "STOP ends it on the machine THRU goes to, its pedal too");
+        ok(r.inst->activeVoices(r.ui->part()) == 0, "and here");
+    }
+    {   // keys held on a lane another machine plays, while songs come in
+        a->sounds[1].out.plays = PLAYS_OUT;
+        Rig r(*a);
+        r.tp->wires.set(Wire::KeysPlay, 1);
+        for (int i = 0; i < 80; ++i) {
+            r.send(midi::Type::NoteOn, a->sounds[1].midiCh - 1, 40 + i % 24, 100); r.blocks(4);
+            r.inst->stopAllSound(); r.blocks(12);
+            r.send(midi::Type::NoteOff, a->sounds[1].midiCh - 1, 40 + i % 24, 0); r.blocks(4);
+        }
+        const size_t had = r.f.notes.size();
+        r.send(midi::Type::NoteOn, a->sounds[1].midiCh - 1, 71, 100); r.blocks(8);
+        ok(r.f.notes.size() == had + 1, "after eighty keys held while a load stopped the sound, a note still goes out");
+        a->sounds[1].out.plays = 0;
+    }
+    {   // SENDS TO turned with a PATCH: only where the knob comes to rest is told
+        Rig r(*a);
+        r.pj->sounds[0].out.patch = 5;
+        r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift); r.key(Key::Right);
+        r.seconds(0.5);
+        r.f.patches.clear();
+        for (int i = 0; i < 12 && r.pj->sounds[0].out.ch != 12; ++i) { r.ui->turn(0, 1); r.blocks(20); }   // (from the channel it shows)
+        ok(r.pj->sounds[0].out.ch == 12, "(the knob is SENDS TO)");
+        ok(r.f.patches.empty(), "a channel the knob passes hears no program change: " + std::to_string(r.f.patches.size()));
+        r.seconds(0.5);
+        ok(r.f.patches.size() == 1 && r.f.patches[0] == std::pair<int, int>{11, 4}, "the one it rests on does");
+    }
+    {   // SENDS loses its START under a run, and has it again
+        Rig r(*a);
+        r.key(Key::Play); r.seconds(1);
+        const int stops = r.f.stops, starts = r.f.starts;
+        r.tp->wires.set(Wire::Sends, 3); r.seconds(0.2);
+        ok(r.f.stops == stops + 1 && !r.f.running, "SENDS to NOTES stops the machine after this one");
+        r.tp->wires.set(Wire::Sends, 0); r.seconds(2.5);
+        ok(r.f.starts == starts + 1 && r.f.running, "and back at ALL it starts again");
+        ok((r.f.ticks - 1) / 6 % 16 == r.tp->gstep % 16, "on a bar: it is on step " + std::to_string((r.f.ticks - 1) / 6 % 16) + ", Folly on " + std::to_string(r.tp->gstep % 16));
+    }
+    {   // what a lane another machine plays gets of a key's bend, and the window it lights
+        a->sounds[1].out.plays = PLAYS_OUT;
+        a->sounds[1].out.ch = 12;
+        Rig r(*a);
+        static std::vector<uint8_t> out;
+        out.clear();
+        r.inst->setClockMs([]() -> uint32_t { return 1000 + (uint32_t)(gNow * 1000); });
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) { if (b[0] < 0xF0) out.insert(out.end(), b, b + n); return true; });
+        const int ch = a->sounds[1].midiCh - 1;
+        r.send(midi::Type::NoteOn, ch, 60, 99); r.send(midi::Type::PitchBend, ch, 1, 70); r.send(midi::Type::ControlChange, ch, 1, 33); r.send(midi::Type::ChannelPressure, ch, 20); r.blocks(2);
+        ok(out.size() == 11 && out[3] == 0xEB && out[5] == 70 && out[6] == 0xBB && out[8] == 33 && out[9] == 0xDB && out[10] == 20, "its bend, wheel and pressure go on with it: " + std::to_string(out.size()) + " bytes");
+        ok(r.tp->hitAtMs[1] >= 1000, "and the lane lights");
+        r.send(midi::Type::ControlChange, ch, 64, 127);
+        out.clear();
+        for (int i = 0; i < 40; ++i) { r.send(midi::Type::NoteOn, ch, 30 + i, 99); r.blocks(1); r.send(midi::Type::NoteOff, ch, 30 + i, 0); r.blocks(1); }
+        int on = 0;
+        for (size_t i = 0; i + 2 < out.size(); i += 3) on += out[i] >> 4 == 9;
+        ok(on == 40, "with the pedal down every key still sounds: " + std::to_string(on) + " of 40");
+        a->sounds[1].out = LaneOut{};
+    }
+    {   // the card goes in after the start, and a knob was taught before that
+        Rig r(*a);
+        r.sv.cardFault = Toast::NoCard;
+        r.ui->readControllers();
+        r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->midiIn({midi::Type::ControlChange, 2, 74, 9}); r.ui->keyUp(Key::Info);
+        r.sv.controllers = "\xEF\xBB\xBF" "11 1 T 0 0 0\n7 1 M 0 0 0\n";   // (with the mark some editors put first)
+        r.sv.cardFault = Toast::None;
+        r.ui->cardNews(Toast::None); r.blocks(8);
+        ok(r.ui->controllers().count() == 3, "the card's two controllers and the new one: " + std::to_string(r.ui->controllers().count()));
+        ok(std::count(r.sv.controllers.begin(), r.sv.controllers.end(), '\n') == 3, "and the card has all three");
+    }
+    // one key struck again and again at one velocity (pads, a sequencer's sixteenths) into a lane another machine plays: each goes on, and none of it is a loop
+    a->sounds[1].out.plays = PLAYS_OUT;
+    for (const int ch : {0, 12}) for (const double gap : {0.06, 0.125, 0.25, 0.5}) {
+        a->sounds[1].out.ch = (uint8_t)ch;
+        Rig r(*a);
+        for (int i = 0; i < 16; ++i) {
+            r.send(midi::Type::NoteOn, 1, 60, 100); r.seconds(gap / 2);
+            r.send(midi::Type::NoteOff, 1, 60, 0); r.seconds(gap / 2);
+        }
+        ok(r.f.notes.size() == 16 && !r.f.hanging() && !r.tp->midiLoops, "one key sixteen times, " + std::to_string(gap) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
+    }
+    for (const double apart : {0.25, 0.33}) {   // a chord of ten struck eight times, and a STOP under it: the ends are the keys' too
+        a->sounds[1].out.ch = 0;
+        Rig r(*a);
+        for (int i = 0; i < 8; ++i) {
+            for (int k = 0; k < 10; ++k) r.send(midi::Type::NoteOn, 1, 50 + k, 100);
+            r.seconds(apart / 2);
+            if (i == 4) r.key(Key::Stop);
+            for (int k = 0; k < 10; ++k) r.send(midi::Type::NoteOff, 1, 50 + k, 0);
+            r.seconds(apart / 2);
+        }
+        ok(r.f.notes.size() == 80 && !r.f.hanging() && !r.tp->midiLoops, "ten keys eight times, " + std::to_string(apart) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
+    }
+    {   // the cable from OUT back into IN, and a key on such a lane: it goes out, and does not go round
+        a->sounds[1].out.ch = 0;
+        static Rig* rig;
+        static int outs;
+        Rig r(*a);
+        rig = &r; outs = 0;
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) {
+            for (; n >= 3; b += 3, n -= 3) { outs += b[0] >> 4 == 9; rig->in.push({b[0] >> 4 == 9 ? midi::Type::NoteOn : midi::Type::NoteOff, (uint8_t)(b[0] & 15), b[1], b[2]}); }
+            return true;
+        });
+        for (int i = 0; i < 4; ++i) { r.send(midi::Type::NoteOn, 1, 60 + i, 100); r.seconds(0.2); r.send(midi::Type::NoteOff, 1, 60 + i, 0); r.seconds(0.2); }
+        ok(outs == 4, "with OUT cabled into IN a key goes out once: " + std::to_string(outs) + " for 4");
+    }
+    a->sounds[1].out.plays = 0;
+    {   // the socket is full at STOP: the pedal THRU passed on is still owed, and the next STOP sends its end
+        static bool full;
+        full = false;
+        Rig r(*a);
+        r.tp->wires.set(Wire::Thru, 1);
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) { if (full) return false; gFollower->bytes(b, n, gNow); return true; });
+        r.send(midi::Type::ControlChange, 4, 64, 127); r.blocks(4);
+        full = true; r.key(Key::Stop); r.blocks(4);
+        ok(r.f.pedal[4], "(a full socket: the pedal is still down there)");
+        full = false; r.key(Key::Stop); r.blocks(4);
+        ok(!r.f.pedal[4], "STOP again lets it up");
+    }
+    {   // teaching: a fader of 14 bits, and what NRPN sends
+        for (const bool fineFirst : {true, false}) {
+            Rig r(*a);
+            r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->keyUp(Key::Info); r.blocks(2);
+            r.ui->midiIn({midi::Type::ControlChange, 2, 99, 1});
+            for (int i = 0; i < 2; ++i) r.ui->midiIn({midi::Type::ControlChange, 2, (uint8_t)((i == 0) == fineFirst ? 52 : 20), 90});
+            ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 20, std::string("a 14-bit fader is learned by its coarse half, ") + (fineFirst ? "fine" : "coarse") + " first");
+            r.ui->midiIn({midi::Type::ControlChange, 2, 20, 91});
+            r.ui->midiIn({midi::Type::ControlChange, 2, 52, 91});
+            ok(!r.ui->toast() || !strstr(r.ui->toast(), "INTO"), "and throws no lane");
+        }
+        Rig r(*a);   // a box whose knobs are 32 apart: the one taught keeps its number, whoever moves with it later
+        r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->keyUp(Key::Info); r.blocks(2);
+        r.ui->midiIn({midi::Type::ControlChange, 2, 52, 90});
+        r.seconds(0.5);
+        r.ui->midiIn({midi::Type::ControlChange, 2, 52, 91});
+        r.ui->midiIn({midi::Type::ControlChange, 2, 20, 91});
+        ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 52, "a knob on CC 52 keeps it when CC 20 moves with it");
+    }
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -1264,6 +1573,8 @@ int main() {
     lanesOut();
     cableRun();
     unpluggedRun();
+    attacked();
+    iterated();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

@@ -173,11 +173,11 @@ A lane that follows another has no THIN of its own: thin the lane it follows. A 
 `SWING` pushes every second step late. On HOME, hold {{key:KNOBS}} and turn {{knob:HOME/TEMPO}}'s knob. It is on {{key:DECK}} too.
 
 ### Grounds
-A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, two worlds and their chords. On HOME, {{key:FACE BACK}} and {{key:FACE ON}} move between them, and while the music plays the next one waits for this one to end. `NEXT` counts the bars. From any page, hold {{key:HOME}} and tap lane key 1 to 10 to go straight to that Ground.
+A song has {{word:grounds}} **Grounds**. A Ground is one part of the song: all ten lanes, up to four worlds and their chords. On HOME, {{key:FACE BACK}} and {{key:FACE ON}} move between them, and while the music plays the next one waits for this one to end. `NEXT` counts the bars. From any page, hold {{key:HOME}} and tap lane key 1 to 10 to go straight to that Ground.
 
 Some Starters bring their next parts with them: Ground 2 lifts the song and Ground 3 breaks it down. Go to the break, hold {{key:FILL}} for its last bar, and go back to the lift.
 
-To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. There it plays on that song's sounds, and brings its own for lanes that have none. {{key:SHIFT}} with {{key:CLEAR}}, twice, empties one; the sounds stay.
+To build the next part from this one, hold {{key:SHIFT}} and press {{key:FACE ON}} on HOME: a copy goes into the next empty Ground, and Folly goes there with you. {{key:SHIFT}} with {{key:COPY}} copies a whole Ground too, and with {{key:PASTE}} puts it down anywhere, in another song as well. There it plays on that song's sounds, and brings its own for lanes that have none. While the song plays, a Ground you turn to waits for its line: a Ground or a lane pasted straight after onto the one it came from goes to the Ground that waits, and the message names it. {{key:SHIFT}} with {{key:CLEAR}}, twice, empties one; the sounds stay.
 
 ## step | Steps
 
@@ -296,7 +296,7 @@ Look around as long as you like: every world you pass keeps its settings, and on
 ### Several lanes at once
 Hold {{key:WORLD}} and tap lane keys. Each lane you tap goes into the world on show, or comes out if it was in one; tap it again before you let go, and it stays where it was. They all move on one bar line, and one {{key:UNDO}} takes them all back.
 
-A Ground has room for two worlds, and each can play as many lanes as you like. {{key:FACE BACK}} and {{key:FACE ON}} show the other one. A third has to wait until no lane needs one of the two.
+A Ground has room for four worlds, and each can play as many lanes as you like. {{key:FACE BACK}} and {{key:FACE ON}} go from one to the next. A fifth has to wait until no lane needs one of the four. To hear four at once, load the Starter Market Day.
 
 ### Play it
 The four knobs below the screen are the world's own:
@@ -832,7 +832,7 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 {{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 
-Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it, and undo does not turn it back. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
+Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it. Undo there takes back your last turn, and {{key:CLEAR}}, pressed again when it asks, sets every socket as it was on the first day. A note leaves along the wire as a small amber light. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
 {{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
 
@@ -875,7 +875,7 @@ To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
 
 {{shot:taught|TAUGHT: every controller that turns a knob, and which.}}
 
-`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row for good, and {{key:LANE UP}} and {{key:LANE DOWN}} pick another.
+`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row (undo brings it back), and {{key:LANE UP}} and {{key:LANE DOWN}} pick another. The knob beside `ROW` is the one that row turns, so you can set it from here.
 
 {{knobs:INFO/TAUGHT}}
 

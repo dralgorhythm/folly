@@ -68,7 +68,7 @@
 {"id": 72, "name": "TWO STEP", "kind": "kick", "pole": "Glitch", "hits": "X.........x.....X..x......x...z."},
 {"id": 73, "name": "BROKEN FOUR", "kind": "kick", "pole": "Glitch", "hits": "X...X...X..x..x.X...X..x..X.X..y"},
 {"id": 74, "name": "SIX KICK", "kind": "kick", "pole": "Dust", "hits": "X.....x...o.X.....x.x.y.", "micro": [0, 2, 3, 0, 2, -1, 3]},
-{"id": 75, "name": "ANSWER", "kind": "snare", "pole": "Dust", "hits": "....X..o.o..X.......X..o..o.X.yz", "micro": [1, 6, 3, 0, 1, 6, 3, 0, 1, 5]},
+{"id": 75, "name": "ANSWER", "kind": "snare", "pole": "Dust", "for": "S35", "hits": "....X..o.o..X.......X..o..o.X.yz", "micro": [1, 6, 3, 0, 1, 6, 3, 0, 1, 5]},
 {"id": 76, "name": "PARADE", "kind": "snare", "pole": "Dust", "hits": "XoooXoxoXoooXoxxXoooXoxoXox2Xyxz", "micro": [0, 3, -1, 2, 1, 2, -1, 4, -1, 2, 0, 3, 0, 3, -2, 3, 0, 3, -1, 2, 1, 2, -1, 4, -1, 2, 0, 3, 0, 3, -2, 3]},
 {"id": 77, "name": "SIX BRUSH", "kind": "snare", "pole": "Haunt", "hits": "..o...X..o..o.o...X..o.y", "micro": [-1, -1, 2, 0, -1, -1, 2, 3]},
 {"id": 78, "name": "TWO HANDS", "kind": "hat", "pole": "Dust", "hits": "XooxXoxoXooxXxoxXooxXoxoXooxX2xy", "micro": [0, 3, -1, 2, 1, 2, -1, 4, -1, 2, 0, 3, 0, 3, -2, 3, 0, 3, -1, 2, 1, 2, -1, 4, -1, 2, 0, 3, 0, 3, -2, 3]},

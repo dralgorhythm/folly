@@ -32,6 +32,8 @@ void sound(int at, float* l, float* r) {
     }
 }
 
+constexpr float kAsSong = 0.35f;   // sound() at a whole song's level
+
 bool asBefore(const Knobs& k) {
     nemesis::dsp::CompEffect was;
     was.prepare(kSr, kBlock);
@@ -99,6 +101,33 @@ bool smooth() {
     printf("%s any block size plays the same; ACTIVE, MIX and MAKEUP thrown about step by %.4f at most\n", ok ? "  " : "FAIL", most);
     return ok;
 }
+// MOST from the top to the foot is about as loud, wherever THRESH stands: MAKEUP gives way by what MOST leaves in. At NO LIMIT it changes nothing.
+bool steady() {
+    bool ok = true;
+    for (const float thresh : {-18.0f, -30.0f, -40.0f, -50.0f})
+        for (const float ratio : {2.0f, 4.0f}) {
+            float lo = 1e9f, hi = -1e9f;
+            for (const float most : {1.0f, 3.0f, 6.0f, 12.0f, 18.0f, 1e9f}) {
+                fx::FxComp c;
+                c.prepare(kSr);
+                c.set(true, thresh, ratio, 0.3f, 100.0f, 10.0f, 1.0f, 60.0f, most);
+                double sum = 0;
+                for (int b = 0; b < kBlocks; ++b) {
+                    float l[kBlock], r[kBlock];
+                    sound(b * kBlock, l, r);
+                    for (int i = 0; i < kBlock; ++i) { l[i] *= kAsSong; r[i] *= kAsSong; }
+                    c.process(l, r, kBlock);
+                    if (b >= kBlocks / 8) for (int i = 0; i < kBlock; ++i) sum += l[i] * l[i] + r[i] * r[i];   // count-ok: ACTIVE has faded in
+                }
+                const float db = dbOf(sum, 1.0);
+                lo = fminf(lo, db); hi = fmaxf(hi, db);
+            }
+            const bool fits = hi - lo < 2.5f;
+            printf("%s MOST at THRESH %.0f, %.0f:1: %.1f dB from the quietest to the loudest\n", fits ? "  " : "FAIL", thresh, ratio, hi - lo);
+            ok &= fits;
+        }
+    return ok;
+}
 }  // namespace
 
 int main() {
@@ -112,6 +141,7 @@ int main() {
     bool ok = true;
     for (const Knobs& k : kKnobs) ok &= asBefore(k);
     ok &= smooth();
+    ok &= steady();
     printf("%s fx_comp\n", ok ? "ok" : "FAIL");
     return ok ? 0 : 1;
 }

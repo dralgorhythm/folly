@@ -35,7 +35,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | STEPS | the eight steps before (a step held: it is a step shorter) |
 | ◁ | press | NOTES | the hit before is picked, and the knobs are its own (a note just written, held: it is a step shorter) |
 | ◁ | SHIFT + | STEPS | the step before is picked, on or off |
-| ◁ | press | WORLD | the Ground's other World, if it has two |
+| ◁ | press | WORLD | the World before it on this Ground, if it has more than one |
 | ◁ | press | FX | the lane's effect before, in the order the sound goes through them |
 | ◁ | press | SOUNDS | the category before |
 | ◁ | press | HARMONY | a walk back along the jetty, a chord at a time, and stopped it is heard; off its start, INFO's page before (nine dots: that page from anywhere) |
@@ -69,7 +69,7 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | press | STEPS | the eight steps after (a step held: it is a step longer) |
 | ▷ | press | NOTES | the hit after is picked, and the knobs are its own (a note just written, held: it is a step longer) |
 | ▷ | SHIFT + | STEPS | the step after is picked, on or off |
-| ▷ | press | WORLD | the Ground's other World, if it has two |
+| ▷ | press | WORLD | the next World on this Ground, if it has more than one |
 | ▷ | press | FX | the lane's effect after |
 | ▷ | press | SOUNDS | the category after |
 | ▷ | SHIFT + | HARMONY | INFO's page after, and round |

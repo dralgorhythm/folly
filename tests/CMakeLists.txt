@@ -392,19 +392,6 @@ target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 with_engines(performers_test)
 target_compile_options(performers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME performers COMMAND performers_test)
-# Four Worlds a Ground, a staged option (DBOY_FOUR_WORLDS): what performers do to them, and how the sequencer shares the blocks among them
-foreach(_f performers world_lanes)
-    set(_src app/test_performers.cpp)
-    if(_f STREQUAL world_lanes)
-        set(_src play/test_world_lanes.cpp)
-    endif()
-    add_executable(${_f}_four_test ${_src} $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-    target_include_directories(${_f}_four_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-    with_engines(${_f}_four_test)
-    target_compile_definitions(${_f}_four_test PRIVATE DBOY_FOUR_WORLDS=1)
-    target_compile_options(${_f}_four_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-    add_test(NAME ${_f}_four COMMAND ${_f}_four_test)
-endforeach()
 # UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
 add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -935,15 +922,6 @@ target_include_directories(session_views_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR
 with_engines(session_views_test)
 target_compile_options(session_views_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME session_views COMMAND session_views_test)
-# ... and with the two parts that a build with four Worlds adds (DBOY_FOUR_WORLDS)
-add_executable(session_views_four_test board/test_session_views.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionViews.cpp ../firmware/src/fx/FxAmp.cpp ${FX_LANE_SRCS}
-    ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/SessionParts.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/board/RandomHands.cpp
-               $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-target_include_directories(session_views_four_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-with_engines(session_views_four_test)
-target_compile_definitions(session_views_four_test PRIVATE DBOY_FOUR_WORLDS=1)
-target_compile_options(session_views_four_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
-add_test(NAME session_views_four COMMAND session_views_four_test)
 
 # The board's small library routines (firmware/src/board/SmallLibc.h) against the host's
 add_executable(small_libc_test board/test_small_libc.cpp)

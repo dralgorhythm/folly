@@ -132,14 +132,20 @@ static void rememberTests() {
     // undo of a lane's sample: the knob is back in the sample's own folder
     r.b->clearLaneFolder(0);
     ok(r.b->folder(r.lane(0, 2)) == r.kick, "clearLaneFolder puts the folder knob back");
-    // FILE's CATEGORY moves the same memory
-    r.b->setLaneFolder(0, r.hat, 2);
-    ok(r.b->folder(r.lane(0, 2)) == r.hat && r.b->moved(r.lane(0, 2)), "setLaneFolder puts the knob in another folder");
-    r.b->setLaneFolder(0, r.kick, 2);
-    ok(r.b->folder(r.lane(0, 2)) == r.kick && !r.b->moved(r.lane(0, 2)), "setLaneFolder to the sample's own folder clears the memory");
-    r.b->setLaneFolder(0, r.hat, 2);
+    // SOUNDS' CATEGORY is a memory of its own: the sample knob goes on naming what the lane plays
+    r.b->setSoundsFolder(0, r.hat, 2);
+    ok(r.b->soundsFolder(0, 2) == r.hat, "setSoundsFolder puts SOUNDS in another folder");
+    ok(r.b->folder(r.lane(0, 2)) == r.kick && !r.b->moved(r.lane(0, 2)), "and the sample knob stays in the folder of the lane's sample");
+    r.b->folderTurn(r.lane(0, 2), 1);
+    ok(r.b->moved(r.lane(0, 2)) && r.b->soundsFolder(0, 2) == r.hat, "the folder knob does not move SOUNDS either");
+    r.b->setSoundsFolder(0, r.kick, 2);
+    ok(r.b->soundsFolder(0, 2) == r.kick, "setSoundsFolder to the sample's own folder clears the memory");
+    r.b->setSoundsFolder(0, r.hat, 2);
+    r.b->clearLaneFolder(0);
+    ok(r.b->soundsFolder(0, 2) == r.kick && !r.b->moved(r.lane(0, 2)), "an undone sample puts both back");
+    r.b->setSoundsFolder(0, r.hat, 2);
     r.b->forget();
-    ok(r.b->folder(r.lane(0, 2)) == r.kick, "a new project: every knob starts in the folder of its sample");
+    ok(r.b->folder(r.lane(0, 2)) == r.kick && r.b->soundsFolder(0, 2) == r.kick, "a new project: every knob and SOUNDS start in the folder of the lane's sample");
 }
 
 static void stepLockTests() {

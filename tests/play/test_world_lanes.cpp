@@ -672,7 +672,37 @@ void testHeldLanesTurnTogether() {
     CHECK(firstOut[0] == 5 * cap::kStepsPerBar && firstOut[1] == firstOut[0], "held over bars 2 to 5: out on steps %d and %d", firstOut[0], firstOut[1]);
 }
 
+// Three Worlds hear three lanes of the first, whose hits are made far ahead (QUANTIZE): the ring of heard hits has room to spare, with TEMP held as well
+void testHeardRing() {
+    int most = 0;
+    for (const core::UnitId heard : {core::unit::Fireflies, core::unit::Sandpile, core::unit::Tombola}) for (const int quantize : {50, 100}) for (const bool temp : {false, true}) for (uint32_t seed = 1; seed <= 4; ++seed) {
+        Run r(makeFullHouse);
+        app::Ground& g = r.pj->grounds[0];
+        g.rest = app::EN_PEAK;
+        r.pj->bpm = 240;
+        play::setWorld(g, 0, heard, (uint8_t)quantize, app::QG_4);
+        g.worlds[0].seed = seed;
+        for (uint8_t& k : g.worlds[0].knobs) k = 127;
+        for (int c = 0; c < 3; ++c) play::tap(g, c, 0, c);
+        for (int s = 1; s < cap::kWorldSlots; ++s) {
+            play::setWorld(g, s, core::unit::Aftershock);
+            g.worlds[s].hear = (uint8_t)(s - 1);
+            play::tap(g, 2 + s * 2, s, 0);
+        }
+        if (temp) {
+            memcpy(r.tp.temp.worldHome[0], g.worlds[0].knobs, sizeof(g.worlds[0].knobs));
+            r.tp.temp.worldHome[0][cap::kWorldKnobs] = g.worlds[0].mischief;
+            r.tp.temp.held = 1;
+            r.tp.temp.worlds = 1;
+        }
+        r.play(8, 32, [&](Run& x) { most = std::max(most, x.seq->heardWaiting()); });
+    }
+    CHECK(most > 4 && most <= 28, "%d hits wait to be heard at once, in a ring of 32", most);
+    printf("world lanes: %d hits wait to be heard at most\n", most);
+}
+
 int main() {
+    testHeardRing();
     testHeldLanesTurnTogether();
     testTapsAndCombine();
     testLaneTurnsOnTheBar();

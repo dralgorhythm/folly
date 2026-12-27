@@ -119,7 +119,7 @@ bool WorldMode::needed(int s, int but) const {
     return g.prog.advance == ADV_WORLD && g.prog.world == s;
 }
 
-// The lane in hand can bring another World to this Ground: one of the two places is empty, or no other lane needs what stands there
+// The lane in hand can bring another World to this Ground: one of its places is empty, or no other lane needs what stands there
 bool WorldMode::room() const {
     for (int s = 0; s < cap::kWorldSlots; ++s) if (!worlds::find(p_.pattern().worlds[s].type) || !needed(s, p_.ps.sel)) return true;
     return false;
@@ -497,7 +497,7 @@ bool WorldMode::apply(const Bind& bd, int d) {
             const int from = pick_.at(placeNow()), by = d > 0 ? 1 : -1;
             int to = from + by;
             const bool full = !room();
-            while (full && to > 0 && to <= worlds::places() && slotOf(to) < 0) to += by;   // (others need both Worlds: the knob goes between those)
+            while (full && to > 0 && to <= worlds::places() && slotOf(to) < 0) to += by;   // (others need every World there: the knob goes between those)
             if (full && to > worlds::places()) p_.say(Toast::WorldsBusy);
             if (to < 0 || to > worlds::places()) to = from;
             turnedAt_ = p_.clock().nowMs();
@@ -533,7 +533,7 @@ const void* WorldMode::value(const Bind& b) const {
     return b.id == WorldKnob && b.arg < cap::kWorldKnobs ? &w.knobs[b.arg] : b.id == Mischief ? &w.mischief : nullptr;
 }
 
-// The arrows show the Ground's other World; three bars puts away what the World runs by (the knob key brings it)
+// The arrows show the Ground's Worlds in turn; three bars puts away what the World runs by (the knob key brings it)
 bool WorldMode::key(Key k) {
     if (k == Key::Ok) { level(!choosing()); return true; }
     if (k != Key::Left && k != Key::Right) return false;

@@ -6,9 +6,10 @@ void start(Slot& s, const WorldDesc* d, uint32_t seed, const uint8_t* knobs) {
     s.desc = d;
     s.seed = seed;
     memcpy(s.knobs, knobs, sizeof(s.knobs));
-    memset(s.state, 0, sizeof(s.state));
     s.armed = false;
-    if (d) d->reset(s.state, seed, s.knobs);
+    if (!d) return;   // (nobody reads an empty slot's state, and PLAY starts every slot in one block)
+    memset(s.state, 0, sizeof(s.state));
+    d->reset(s.state, seed, s.knobs);
 }
 
 namespace {
