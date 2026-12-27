@@ -505,7 +505,7 @@ The knob under each one is how fast: from once in eight bars to a thirty-second,
 
 The balloon shows what its mover does: with PITCH it rises, with PAN it swings, with LEVEL it swells. The streamer below is what it did just now.
 
-{{shot:movers_one|One mover on its own: the bar on a string, and the big lamps are the lane's hits.}}
+{{shot:movers_one|One mover on its own: the bar drawn as a line, and the light is where the song is.}}
 
 {{key:FACE ON}} opens the one you turned last. {{knob:MOD/TO}} is what it moves and {{knob:MOD/SOURCE}} is what moves it.
 
@@ -515,9 +515,13 @@ With {{knob:MOD/START}} at `WITH SONG` every lane stays together. At `EACH NOTE`
 
 There is a quicker way to begin. Hold {{key:MOD}} and turn any knob that shapes a sound, on any page: a mover starts to move it, and the turn is how far. The knob itself stays where you left it.
 
-With a MIDI keyboard, {{knob:MOD/SOURCE}} has two more at its end: `WHEEL` is its mod wheel, `TOUCH` is how hard you press the keys down.
+With a MIDI keyboard, {{knob:MOD/SOURCE}} has two more: `WHEEL` is its mod wheel, `TOUCH` is how hard you press the keys down.
 
-Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH and COMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds four knobs of its own:
+The last of all on {{knob:MOD/SOURCE}} are the lanes, `LANE 1` to `LANE 10`. Pick one and its hits move this sound: each opens it as far as it was hit hard, and lets it fall back over `FALL`. Let the kick open a pad's `FILTER`, or the snare throw a lead into the reverb. It hears the hits that sound, so a muted lane moves nothing. The kit `SLOW LUNGS` has a pad that the kick opens.
+
+A mover that reads a world, the bar or `ENERGY` can take its time: `GLIDE`, where a wave has `FADE`, is how long `SMOOTH` takes to get there.
+
+Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH, COMP and PUMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds four knobs of its own:
 
 {{points}}
 

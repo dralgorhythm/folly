@@ -1048,8 +1048,11 @@ void readMovers() {
     r.at("quicker way to begin");
     r.press("MIX"); r.hold("MOD"); r.turn("PAN", 8); r.letGo("MOD"); r.is(r.ui->place() == Place::Mix && m(r.ui->movers().picked()).target == MTGT_PAN, "a knob aimed at from its own page");
     r.press("MOD"); r.press("FACE ON");
-    r.at("two more at its end");
-    r.turn("SOURCE", 60); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH is the last of them"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
+    r.at("has two more");
+    r.turn("SOURCE", 60); r.turn("SOURCE", -cap::kLanes); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH comes before the lanes"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
+    r.at("its hits move this sound");
+    r.turn("SOURCE", 2); r.is(m(r.ui->movers().picked()).source == MSRC_LANE && m(r.ui->movers().picked()).rate > 0, "the first lane's hits, with a fall in time");
+    r.turn("SOURCE", -5); r.turn("GLIDE", 4); r.is(m(r.ui->movers().picked()).source == MSRC_ZERO + 2 && m(r.ui->movers().picked()).fade > 0, "ENERGY, slowly");
     r.at("are at the far end of");
     r.press("FX"); r.turnTo("EFFECT", "CRUSH"); r.wait(500); r.press("MOD"); if (r.ui->movers().face() != MoversMode::ONE) r.press("FACE ON");
     r.turnTo("TO", "CRUSH"); r.is(isSlotTarget(m(r.ui->movers().picked()).target), "a mover on the lane's effect");
