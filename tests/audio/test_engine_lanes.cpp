@@ -698,7 +698,7 @@ int main() {
             h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             if (how == 2) h.compileSpare(0, v);
-            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // count-ok: a step's velocity as it is written, and the next note's is another
+            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // a step's velocity as it is written, and the next note's is another
             run(h, 0, 4096, &out);
             h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // and the sound a player would put back, that note still ringing: the lane comes back
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
