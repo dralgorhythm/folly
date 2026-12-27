@@ -91,11 +91,11 @@ static int cornerFrom(int ry, int h, int r) {
 }
 
 Canvas::Canvas(uint8_t* arena, size_t size) {
-    unpackFonts();
     SheetRoom::takeAll();
     const uintptr_t a = (uintptr_t)arena, aligned = (a + 7) & ~(uintptr_t)7;
     arena_ = reinterpret_cast<uint8_t*>(aligned);
     cap_ = size > aligned - a ? size - (aligned - a) : 0;
+    unpackFonts(arena_, cap_);
 }
 
 void Canvas::begin(uint32_t background) {
@@ -255,7 +255,7 @@ int Canvas::measure(const Font& f, const char* s, int spacing16) {
     int w16 = 0;
     while (*s) {
         const Glyph* g = f.find(utf8Next(s));
-        if (g) w16 += g->adv16 + spacing16;
+        w16 += g->adv16 + spacing16;
     }
     return (w16 + 15) / 16;
 }
@@ -282,7 +282,7 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
         while (*p) {
             const char* q = p;
             const Glyph* g = f.find(utf8Next(q));
-            const int adv = g ? g->adv16 + spacing16 : 0;
+            const int adv = g->adv16 + spacing16;
             if ((w16 + adv + 15) / 16 + ell > clipW) break;
             w16 += adv;
             p = q;
@@ -446,11 +446,10 @@ void Canvas::rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1,
     int pen16 = c.x * 16;
     while (*s) {
         const Glyph* g = f.find(utf8Next(s));
-        if (!g) continue;
         const int gx = floorDiv16(pen16 + 8) + g->dx, gy = c.y + g->top;
         pen16 += g->adv16 + c.a1;
         if (!g->w || gy >= y1 || gy + g->h <= y0 || gx >= cx1 || gx + g->w <= cx0) continue;
-        const uint8_t* bits = fontBits + f.at + g->off;
+        const uint8_t* bits = fontBits + g->off;
         const int ra = imax(y0, gy), rb = imin(y1, gy + g->h);
         const int xa = imax(cx0, gx), xb = imin(cx1, gx + g->w);
         for (int y = ra; y < rb; ++y) {
@@ -762,7 +761,6 @@ bool Canvas::textInk(const Cmd& c, int& x0, int& x1) {
     x0 = kWidth * 4; x1 = -kWidth * 4;
     while (*s) {   // the pen walk of rasterText()
         const Glyph* g = f.find(utf8Next(s));
-        if (!g) continue;
         const int gx = floorDiv16(pen16 + 8) + g->dx;
         pen16 += g->adv16 + c.a1;
         if (!g->w) continue;

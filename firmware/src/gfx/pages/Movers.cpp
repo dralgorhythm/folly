@@ -29,7 +29,7 @@ Moves4 familyOf(uint8_t target) {
         case MTGT_PITCH: return Moves4::Pitch;
         case MTGT_PAN: return Moves4::Pan;
         case MTGT_LEVEL: return Moves4::Level;
-        case MIX_WIDTH: return Moves4::Wide;
+        case MTGT_WIDTH: case MIX_WIDTH: return Moves4::Wide;
         case MTGT_PUMP: case MIX_PUMP: return Moves4::Pump;
         case MTGT_SEND_A: case MTGT_SEND_B: case MIX_INTO: return Moves4::Space;
         default: return isSlotTarget(target) && slotPoint(target) == 0 ? Moves4::Space : Moves4::Tone;   // (an effect's WET is how far the sound goes into it)

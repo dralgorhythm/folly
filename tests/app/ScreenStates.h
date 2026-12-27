@@ -593,6 +593,11 @@ inline const ScreenStateList& screenStates() {
         {"prism_behind", [](Rig& r) { r.prism(Key::Flt1, 0, {{px::O2_LEVEL, 600}}); r.ui->keyDown(Key::Spare); r.rests(); }},
         {"mix_eq_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->keyDown(Key::Spare); r.ui->turn(0, 5); r.rests(); }},
         {"mix_eq_lane", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
+        {"mix_eq_lane_more", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.mixPage(MixPages::LaneEq); r.ui->turn(3, 40); r.ui->turn(5, 60); r.ui->turn(7, 40); r.rests(); }},   // a lane's TILT, LOW CUT and WIDTH
+        {"mix_eq_more", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(3, 40); r.ui->turn(5, 60); r.ui->turn(7, 90); }},
+        {"mix_filter_keep", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Filter); r.ui->turn(0, 40); r.ui->turn(3, 90); r.ui->turn(4, 90); r.ui->turn(7, -60); }},   // KEEP LOW under a filter that shuts the lows out, half the DRIVE
+        {"mix_comp_most", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Comp); r.ui->turn(0, -50); r.ui->turn(6, -60); }},
+        {"mix_pump_shape", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.mixPage(MixPages::Pump); r.ui->turn(3, 90); r.ui->turn(4, 60); r.ui->turn(5, 60); r.ui->turn(6, 100); }},
         {"mix_whole", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Whole); }},
         {"mix_comp", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Comp); r.ui->turn(7, 60); r.ui->turn(0, -20); }},
         {"mix_pump", [](Rig& r) { makeDemo(*r.pj); r.ui->layerDown(4); r.ui->layerUp(4); r.mixPage(MixPages::Pump); r.ui->turn(7, 40); }},

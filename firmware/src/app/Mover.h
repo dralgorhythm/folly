@@ -34,7 +34,7 @@ constexpr uint8_t moverWave(audio::Wave w) { return (uint8_t)(MSRC_WAVE + (int)w
 constexpr bool isWave(uint8_t source) { return source >= MSRC_WAVE && source < MSRC_WAVE + audio::kWaves; }
 
 // 0 .. cap::kListenPoints - 1: the engine's own points. The rest every lane has (architecture 2026-12-22).
-enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, MTGT_PUMP = 74, kMoverTargetsEnd /* 75 to 78 are promised: LOW CUT, TILT, WIDTH, RESO */ };
+enum MoverTarget : uint8_t { MTGT_POINT = 0, MTGT_PITCH = 64, MTGT_FILTER = 65, MTGT_LEVEL = 66, MTGT_PAN = 67, MTGT_SEND_A = 68, MTGT_SEND_B = 69, MTGT_LOW = 70, MTGT_MID = 71, MTGT_HIGH = 72, MTGT_COMP = 73, MTGT_PUMP = 74, MTGT_LOW_CUT = 75, MTGT_TILT = 76, MTGT_WIDTH = 77, MTGT_RESO = 78, kMoverTargetsEnd };
 constexpr int kLaneTargets = kMoverTargetsEnd - MTGT_PITCH;
 // From 96 the lane's own effects (#1240), by the record that holds one, so a mover follows its effect when the effects change places: its WET, then the
 // points its row declares (fx::lane::EffectDesc::points).
@@ -50,7 +50,7 @@ enum MixTarget : uint8_t { MIX_FILTER = 160, MIX_RESO, MIX_WIDTH, MIX_LOW, MIX_M
 static_assert(MTGT_SLOT + kSlotTargets <= MIX_FILTER, "a lane's targets end before the mix's begin");
 constexpr int kMixTargets = kMixTargetsEnd - MIX_FILTER, kMixLane = cap::kLanes;   // and the lane number they go by, where a number is asked for
 constexpr bool isMixTarget(uint8_t t) { return t >= MIX_FILTER && t < kMixTargetsEnd; }
-constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH) || target == MIX_FILTER || (target >= MIX_WIDTH && target <= MIX_HIGH); }   // a World swings both ways round it
+constexpr bool hasCentre(uint8_t target) { return target == MTGT_PITCH || target == MTGT_PAN || (target >= MTGT_LOW && target <= MTGT_HIGH) || target == MTGT_TILT || target == MTGT_WIDTH || target == MIX_FILTER || (target >= MIX_WIDTH && target <= MIX_HIGH); }   // a World swings both ways round it
 
 enum MoverFollow : uint8_t { MFOL_SMOOTH = 0, MFOL_PER_HIT = 1, MFOL_PER_BAR = 2, kMoverFollows };   // engines::ListenMode is 1 << this
 

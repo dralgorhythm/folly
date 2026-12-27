@@ -206,6 +206,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.lane.three.moved | 12646 | the same with all four movers of a lane on them: each effect takes new values every block |
 | fx.scope | 4787 | what a page that draws the sound adds to a block while it is open: ten lanes and the mix at half the rate, mono, with their loudness (#1241). Unasked it is a compare |
 | fx.strip | 1600 | a lane's LOW, MID, HIGH and COMP, all four off their 0, in stereo, with the bench's copy (#1186): one loop. A lane with all at 0 is not called |
+| fx.strip.cut | 1736 | a lane's LOW CUT alone, stereo, with the bench's copy (fx/LowCut.h; the mix's LOW CUT is the same) |
+| fx.strip.wide | 598 | a lane's WIDTH alone, with the bench's copy |
 | fx.grit | 2296 | the mix's DRIVE, BITS and RATE, all three up (#1242). At 0 it is a compare |
 | fx.comp | 1902 | COMP, -18 dB, 4:1: one gain every 8 samples with MIX and MAKEUP in it |
 | fx.amp | 8503 | FxAmp, crunch, drive 0.5 |
@@ -240,8 +242,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.worlds.worst | 9211 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
 | engine.metal | 4496 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
-| resolver.idle | 1345 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
-| resolver.note | 1616 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
+| resolver.idle | 1416 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
+| resolver.note | 1693 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
 | engine.fm | 2406 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
@@ -289,7 +291,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.replay | 149318 | The same song when a card makes every lane repeat its last bar: the landing and the first steps read back from the hit ring. No dearer than the busiest step |
 | stress.knobs | 174440 | The stress scene as a song that glides 16 knobs (app/SongKnobs.h) all the way: every lane's filter and six engine knobs. Worst block, a step line. The moves add about 3,000, because two knobs move in a block and none in the two blocks before a line |
 | stress.pedal | 236011 | The same song once round, with a MORPH pedal sweeping 32 engine knobs on six lanes and no governor: what the block costs when nothing is given up. With the governor on, the worst block of the scene with chords is 109% of a block, estimated at 1.95 cycles an instruction (songs take 1.6 to 2.1) |
-| hold.longest | 14094 | The longest the panel holds the audio interrupt off, while a song plays and stopped, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
+| hold.longest | 15320 | The longest the panel holds the audio interrupt off, while a song plays and stopped, in the biggest song there is (16 Grounds, 512 locks each): a kit that changes every engine lands, its old locks are cleared, UNDO takes it back |
 | hold.pedal | 22240 | The same for MORPH's pedal: it has all 32 values TEMP can hold and moves them on every pass of the main loop, while that song plays |
 | pass.pedal | 112801 | What the main loop does for the panel in one pass while that pedal moves, the picture apart. A picture takes eight passes or so, so this counts eight times in it (263,905 when every pass read the preset library and the pedal looked twice whether it had changed the song's setup) |
 | pass.list | 793162 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
@@ -344,7 +346,7 @@ a reason in the pull request.
 | stress.knobs | 205130 | As many knobs as a song can hold, all moving, on the busiest step: count plus 3% |
 | stress.pedal | 266036 | A pedal's move is followed one lane a block and never on a step line: count plus 3% |
 | hold.longest | 15422 | What the longest hold adds to a block has to fit beside the block's own work (shipped songs peak at 72%): count plus 3% |
-| hold.pedal | 22470 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 3% |
+| hold.pedal | 22900 | It comes at every pass, so it must fit beside any block but the very dearest: count plus 1% (twelve more values in a lane's colour and the mix's settings) |
 | stress.retune | 205891 | Every lane's sound changing at once on the dearest engine: count plus 3% |
 | engine.compile | 1933 | One per cent of a block: ten lanes can change in one. An engine that needs more takes `kDearCompile` |
 | engine.compile.dear | 13531 | Seven per cent of a block, one lane a block |

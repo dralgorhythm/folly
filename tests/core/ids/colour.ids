@@ -20,3 +20,6 @@ colour.17 COMP
 colour.18 SLIDE
 colour.19 LOW_FREQ
 colour.20 HIGH_FREQ
+colour.21 LOW_CUT
+colour.22 TILT
+colour.23 WIDTH

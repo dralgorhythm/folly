@@ -243,16 +243,14 @@ void FxPlate::process(const float* in, float* outL, float* outR, int n, float sc
 }
 
 void FxPlate::block(const float* in, float* outL, float* outR, int n, float scale) {
-    const bool shift = shimmer_ > 0.0f, stages = n <= kStageMax && n <= cross_;
+    const bool stages = n <= kStageMax && n <= cross_;
     while (n > 0) {   // (cut where a stream reaches its ring's end: with 20 of them on the short ring that is every few blocks)
         int m = stages ? flat(n) : 0;
         if (m > 0) {
-            if (shift) staged<true>(in, outL, outR, m, kInGain * scale);
-            else staged<false>(in, outL, outR, m, kInGain * scale);
+            staged(in, outL, outR, m, kInGain * scale);
         } else {
             m = n;
-            if (shift) run<true>(in, outL, outR, m, kInGain * scale);
-            else run<false>(in, outL, outR, m, kInGain * scale);
+            run(in, outL, outR, m, kInGain * scale);
         }
         flatLeft_ -= m;   // every stream moved m down
         in += m;
@@ -262,8 +260,7 @@ void FxPlate::block(const float* in, float* outL, float* outR, int n, float scal
     }
 }
 
-template <bool kShift>
-void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inGain) {
+__attribute__((noinline)) void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inGain) {
     float* const r = ring_.data();
     const int mask = mask_, w1 = wp_ - 1;
     // each stream's address at sample 0; sample s is s below it (the write head moves down one a sample and nothing wraps: flat())
@@ -337,9 +334,10 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
         const float* const t6 = P(tail_[6]);
         float *const h7 = Q(head_[7]), *const h8 = Q(head_[8]), *const h9 = P(head_[9]);
         const float *const t7 = Q(tail_[7]), *const t8 = Q(tail_[8]);
-        for (int s = 0; s < n; ++s) {
-            float fb = t6[-s];
-            if (kShift) {
+        float kBack = kRt;   // arm A's end into arm B, or nothing where the shifter has put it in already
+        if (shimmer > 0.0f) {
+            for (int s = 0; s < n; ++s) {
+                float fb = t6[-s];
                 const int wp = (w1 - s) & mask;
                 auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
                 at(shiftBase) = fb;
@@ -348,8 +346,12 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
                 const float fa = (float)ph * (2.0f / kShiftWindow), gA = fa < 1.0f ? fa : 2.0f - fa;
                 const float up = gA * at(shiftBase + kShiftWindow - ph) + (1.0f - gA) * at(shiftBase + kShiftWindow - phB);
                 fb += shimmer * (up - fb);
+                xs[s] += kRt * fb;
             }
-            float b = xs[s] + kRt * fb;
+            kBack = 0.0f;
+        }
+        for (int s = 0; s < n; ++s) {
+            float b = xs[s] + kBack * t6[-s];
             lp2 += kLp * (b - lp2);
             b = lp2;
             { const float t = t7[-s]; const float v = b + kArmAp * t; h7[-s] = v; b = t - kArmAp * v; }
@@ -390,8 +392,7 @@ void FxPlate::staged(const float* in, float* outL, float* outR, int n, float inG
     wp_ = (wp_ - n) & mask;
 }
 
-template <bool kShift>
-void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain) {
+__attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain) {
     float* const r = ring_.data();
     const int mask = mask_;
     int wp = wp_;
@@ -401,6 +402,7 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
     int step = lfoStep_;
     const int pre = head_[kLines - 1] + pre_, preHead = head_[kLines - 1], arm9 = modBase_, shiftBase = shiftBase_;
     const float shimmer = shimmer_, og = out_;
+    const bool shift = shimmer > 0.0f;
     int ph = shiftPh_;
     auto at = [&](int off) -> float& { return r[(wp + off) & mask]; };
     const int* const qh = head_;
@@ -454,7 +456,7 @@ void FxPlate::run(const float* in, float* outL, float* outR, int n, float inGain
         A(qh[6]) = a;
         // arm B: from arm A's end; CLOUD swaps part of it for the same signal an octave up
         float fb = A(qt[6]);
-        if (kShift) {
+        if (shift) {
             // two heads whose delay falls a sample per sample (twice the speed: an octave up), half a window apart, each faded in and out by
             // a triangle; the two triangles sum to one. Whole-sample steps, so no interpolation
             at(shiftBase) = fb;

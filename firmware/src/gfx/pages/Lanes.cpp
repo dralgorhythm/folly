@@ -9,15 +9,15 @@ namespace gfx::page {
 namespace {
 
 constexpr int kRowTop = 96, kRowH = 34, kWallX = 336, kWallW = 288, kWindowX = 354, kEdge = 36;
-constexpr int kWireLen = 110, kInX = 112, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
+constexpr int kWireLen = 90, kInX = 112, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
 constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038, kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830,
                    kShutter = 0x5a4a78, kChosen = 0x4a4078;
 
 // A wire that hangs a little, from the wall's insulator outward
 void wire(Canvas& cv, int x, int cy, uint32_t c, bool out) {
-    constexpr int kParts = 10, kPart = kWireLen / kParts;
-    for (int i = 0; i < kParts; ++i) {
-        const int d = 2 * i + 1 - kParts, sag = 4 - 4 * d * d / (kParts * kParts);
+    constexpr int kPieces = 10, kPart = kWireLen / kPieces;
+    for (int i = 0; i < kPieces; ++i) {
+        const int d = 2 * i + 1 - kPieces, sag = 4 - 4 * d * d / (kPieces * kPieces);
         cv.fill(x + i * kPart, cy - 2 + sag, kPart, 3, c);
     }
     cv.fill(out ? x : x + kWireLen - 6, cy - 5, 6, 10, c);

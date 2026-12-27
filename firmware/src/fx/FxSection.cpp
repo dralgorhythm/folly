@@ -90,7 +90,11 @@ DBOY_COLD bool FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     layMix(fx, 0, kStill);
     tone_.corners(toneHz(kPunchLowFreq, fx.punch[kPunchLowFreq]), toneHz(kPunchHighFreq, fx.punch[kPunchHighFreq]));
     const auto share = [&](int i) { return (float)fx.punch[i] * (1.0f / 127.0f); };
-    grit_.set((int)(share(kPunchDrive) * 1000.0f + 0.5f), (int)(share(kPunchBits) * 1000.0f + 0.5f), (int)(share(kPunchRate) * 1000.0f + 0.5f));
+    grit_.set((int)(share(kPunchDrive) * 1000.0f + 0.5f), (int)(share(kPunchBits) * 1000.0f + 0.5f), (int)(share(kPunchRate) * 1000.0f + 0.5f), share(kPunchGritMix));
+    const auto low = [&](LowCut& c, int i) { c.set(lowHz(i, fx.punch[i]), sr_); };
+    low(cut_, kPunchLowCut);
+    low(mono_, kPunchMonoLow);
+    low(keep_, kPunchKeepLow);
     applied_ = fx;
     bpm_ = bpm;
     rack_->setSong({(float)bpm, rack_->song().key, rack_->song().scale});
@@ -120,8 +124,10 @@ DBOY_COLD bool FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     byp_[REVERB].set(off(degFx_, cost::Action::ReverbOff) ? 0.0f : 1.0f);
     byp_[CHORUS].set(off(degFx_, cost::Action::ChorusOff) ? 0.0f : 1.0f);
     comp_.set(k[0] != 0 && !off(degFx_, cost::Action::CompOff), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
-              R(FX_COMP, k, 7));
+              R(FX_COMP, k, 7), compMost(k[kFxMost]));
     duck_.set(R(FX_COMP, k, kFxDuckRelease), duckDepth(fx), R(FX_COMP, k, kFxFollow) / 100.0f);
+    duck_.shape(R(FX_COMP, k, kFxDuckAttack), R(FX_COMP, k, kFxDuckHold));
+    tails_ = R(FX_COMP, k, kFxDuckTails) / 100.0f;
     for (int p = 0; p < kSounds; ++p) {
         const int16_t* a = fx.amp[p];
         AmpSettings& st = ampSet_[p];
@@ -198,13 +204,14 @@ bool FxSection::active() const {
     if (punch_.running() || punch_.model() == FxPunch::REPEAT) return true;
     if (!(width_.held() && width_.cur == 1.0f) || width_.tgt != 1.0f) return true;   // the master WIDTH off its centre (or gliding home)
     if (ducking() || unheard()) return true;
-    return tone_.running() || comp_.running() || grit_.running();
+    return tone_.running() || comp_.running() || grit_.running() || cut_.running() || mono_.running();
 }
 
 // DUCK runs while a lane listens to it and it has a depth, or is still letting go of the last hit. (Between two hits too: a dry song that
 // went in and out of the section on every kick would change its lanes' gain path each time.)
 bool FxSection::ducking() const {
     if (duck_.depth() <= 0.0f && duck_.atRest()) return false;
+    if (tails_ > 0.0f) return true;
     for (int p = 0; p < kSounds; ++p) if (duckAmt_[p] > 0.0f) return true;
     return false;
 }
@@ -288,13 +295,20 @@ void FxSection::layMix(const FxSettings& fx, uint8_t off, const float by[app::kM
     width_.set(kept(mixWidth(fx.punch[kPunchWidth]) + at(app::MIX_WIDTH), 0.0f, 2.0f));   // the master WIDTH, after COMP   // count-ok: its own ends
     if (!(off >> app::OFF_EQ & 1)) {
         const auto db = [&](int knob, int t) { return kept(toneDb(fx.punch[knob]) + at(t) * kToneDb, -kToneDb, kToneDb); };
-        tone_.set(db(kPunchLow, app::MIX_LOW), db(kPunchMid, app::MIX_MID), db(kPunchHigh, app::MIX_HIGH));
+        const float tilt = tiltDb(fx.punch[kPunchTilt]);
+        tone_.set(db(kPunchLow, app::MIX_LOW) - tilt, db(kPunchMid, app::MIX_MID), db(kPunchHigh, app::MIX_HIGH) + tilt);
     }
     if (!(off >> app::OFF_REVERB & 1)) into_.set(kept((float)fx.punch[kPunchInto] * (1.0f / 127.0f) + at(app::MIX_INTO), 0.0f, 1.0f));
 }
 
-void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
+void FxSection::shapeStrip(int part, const int16_t v[lane::LaneStrip::kTurns]) {
+    rack_->strip[part].shape(stripLaw_, v);
+    wantStrip(part);
+}
+
+void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs], const float turned[lane::LaneStrip::kTurns]) {
     rack_->strip[part].move(by);
+    if (turned) rack_->strip[part].moveShape(stripLaw_, turned);
     wantStrip(part);
 }
 
@@ -306,7 +320,7 @@ void FxSection::struck(uint32_t lanes) {
 void FxSection::flatStrips(bool on) {
     if (on == flat_) return;
     flat_ = on;
-    for (int p = 0; p < kSounds; ++p) { rack_->strip[p].flat(on); wantStrip(p); }
+    for (int p = 0; p < kSounds; ++p) { rack_->strip[p].flat(stripLaw_, on); wantStrip(p); }
 }
 
 void FxSection::wantStrip(int part) {
@@ -351,6 +365,18 @@ static void addParts(float* const part[], const int* live, int count, float* out
     if (k < count) {
         const float* const a = part[live[k]];
         for (int i = 0; i < n; ++i) out[i] += a[i];
+    }
+}
+
+// TAILS: what an effect gives back bows with the pump, as far as this says
+__attribute__((noinline)) void FxSection::bowTails(const float* env, float* l, float* r, int n) const {
+    const float step = (tails_ - tailsNow_) / (float)n;
+    float a = tailsNow_;
+    for (int i = 0; i < n; ++i) {
+        a += step;
+        const float g = 1.0f - a * env[i];
+        l[i] *= g;
+        r[i] *= g;
     }
 }
 
@@ -513,6 +539,8 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         // until then it is kept out of the mix
         const bool bad = !(pk < 16.0f);
         if (bad) { fault_ = true; pk = 0.0f; }
+        else if (ducking && (tails_ > 0.0f || tailsNow_ > 0.0f)) bowTails(duckEnv, retL_, retR_, n);
+        if (bad) {}
         else if (byp_[e].held()) { const float b = byp_[e].cur; for (int i = 0; i < n; ++i) { outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; } }
         else for (int i = 0; i < n; ++i) { const float b = byp_[e].next(); outL[i] += retL_[i] * b; outR[i] += retR_[i] * b; }
         peak_[e] = pk;
@@ -524,11 +552,18 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         else if ((quiet_[e] += n) > need) { sleeping_[e] = true; quiet_[e] = 0; }
         if (cyc_) cycles_->eff[e] += cyc_() - tE;
     }
+    tailsNow_ = tails_;
     const uint32_t tP = cyc_ ? cyc_() : 0;
+    const bool split = keep_.running() && (punch_.running() || punch_.model() == FxPunch::REPEAT);   // KEEP LOW: what is under it goes by, and joins again
+    if (split) keep_.take(outL, outR, retL_, retR_, n, stripLaw_.turn);
+    else keep_.rest();
     punch_.process(outL, outR, n);
+    if (split) for (int i = 0; i < n; ++i) { outL[i] += retL_[i]; outR[i] += retR_[i]; }
     if (grit_.running()) grit_.process(outL, outR, retL_, retR_, n, sr_);
     if (cyc_) cycles_->punch += cyc_() - tP;
     const uint32_t tC = cyc_ ? cyc_() : 0;
+    if (cut_.running()) cut_.both(outL, outR, n, stripLaw_.turn);
+    if (mono_.running()) mono_.sides(outL, outR, n, stripLaw_.turn);
     tone_.process(outL, outR, n);
     comp_.process(outL, outR, n);
     if (cyc_) cycles_->comp += cyc_() - tC;
@@ -551,6 +586,7 @@ DBOY_COLD void FxSection::clear() {
     duck_.reset();
     punch_.reset();
     tone_.reset();
+    for (LowCut* c : {&cut_, &mono_, &keep_}) c->rest();
     for (lane::LaneStrip& p : rack_->strip) p.clear();
     grit_.reset();
     into_.snap(into_.tgt);
