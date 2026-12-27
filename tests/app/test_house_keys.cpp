@@ -103,9 +103,9 @@ void following() {
     h.press(Key::Stop); CHECK(h.ui->stepPage() == 3, "STOP: the page as PLAY was pressed (%d)", h.ui->stepPage());
     {
         h.music(200); h.shifted(Key::Sub);
-        h.marked(Key::Clear); CHECK(h.steps() == was && !h.follows() && h.says(Toast::StepYours), "following, a key that takes away only stops");
+        h.marked(Key::Clear); CHECK(h.steps() == was && h.follows() && h.says(Toast::PickAStep), "following, no step is picked: none is taken, and it goes on");
     }
-    h.marked(Key::Clear); CHECK(h.steps() != was, "the next press acts");
+    h.shifted(Key::Right); h.marked(Key::Clear); CHECK(h.steps() != was, "a step picked: that one goes");
     h.press(Key::SongK);
     h.shifted(Key::Sub); CHECK(h.follows(), "nine dots and STEPS: back with the music");
     h.shifted(Key::Right); h.ui->turn(5, -5); CHECK(!h.follows() && h.on(h.ui->cursor()) && h.st(0, h.ui->cursor()).vel < 100, "nine dots and an arrow take the note just heard, and the knobs are its");

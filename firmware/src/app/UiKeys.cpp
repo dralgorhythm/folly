@@ -328,7 +328,7 @@ const char* Ui::verbMarks() const {
     if (k == Key::Count || k == Key::Add || holds_.marked) return nullptr;
     const bool ring = k == Key::Clear;
     if (ring && ps.lockOn) return "LOCKS";
-    if (stepMode_.house()) return "STEP";
+    if (stepMode_.house()) return stepMode_.marked() ? "STEP" : nullptr;
     if (onChords()) return "CHORD";
     if (onTable()) return "CARD";
     if (onSong()) return !onChanges() ? "SLOT" : ring ? "CHANGE" : nullptr;

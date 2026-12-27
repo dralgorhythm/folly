@@ -85,7 +85,7 @@ void drawTaught(Canvas& cv, const Ui& ui) {
     constexpr int kFoot = kRowTop + kRows * kRowH + 14;
     Text foot;
     if (moved.cc >= 0 && list.find(moved.cc, moved.channel) < 0) app::untaught(ui.project(), moved.cc, moved.channel, foot);
-    else if (n) foot.add(GLYPH_RING GLYPH_OK " forgets the row.  Move a controller to find its row");
+    else if (n) foot.add(GLYPH_RING " + " GLYPH_OK " forgets the row.  Move a controller to find its row");
     if (foot.n) cv.text(F::kMono400_16, n ? kEdge : kWidth / 2, kFoot, foot.c_str(), kQuiet, n ? Align::Left : Align::Center);
     if (!n) {   // what the page is for, while it is empty
         cv.text(F::kMono600_18, kWidth / 2, 200, "On any other page: hold I, turn a knob, then move a controller", kInk, Align::Center);
