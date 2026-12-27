@@ -97,6 +97,7 @@ TONE: How bright the echoes are.
 LOW CUT: Keeps low notes out of the echoes.
 MOD: A slow wobble in the echoes.
 AGE: TAPE's own: how worn the tape is.
+SPREAD: Sends the right ear's echoes later than the left's: a little is wide, all the way they answer each other.
 
 [FX ROOM]
 WET: How much of it you hear, against the sound as it came in.
@@ -106,6 +107,7 @@ DAMP: How soon it loses its treble.
 PRE-DLY: A gap before it starts.
 EARLY: How much you hear of the walls themselves.
 LOW CUT: Keeps low notes out of it.
+DIFFUSION: Right, one smooth wash. Left, every wall slaps back on its own.
 
 [FX CHORUS]
 WET: How much of it you hear, against the sound as it came in.
@@ -124,6 +126,8 @@ RATE: Holds each moment longer, until it rings and buzzes.
 DRIVE: Pushes the sound into it.
 TONE: How bright what comes out is.
 LOW CUT: Leaves the low notes as they were.
+DRIFT: Its clock slows and hurries by itself, like an old machine on a tired battery.
+COMPAND: Grain that follows the hit: clean when it is quiet, rough when it is loud.
 
 [FX AMP]
 WET: How much of it you hear, against the sound as it came in.
@@ -143,6 +147,7 @@ CENTRE: Where in the sound it sweeps, from low to high.
 FEEDBACK: Makes it ring, from a soft swirl to a whistle.
 WIDTH: How far apart the left and the right sweep.
 TONE: How bright what comes out is.
+STAGES: How many dips it cuts, one, two or three. Fewer is gentler.
 
 [FX STUTTER]
 WET: How much of it you hear, against the sound as it came in.
@@ -152,6 +157,7 @@ LENGTH: How long it goes on, always up to the end.
 SPEED: As it was, at half speed, backwards, slowing down or picking up.
 FADE: How much softer each time.
 TONE: How bright what comes again is.
+LUCK: How often a catch comes off. PLAY deals the same luck every time.
 
 [FX RESONATOR]
 WET: How much of it you hear, against the sound as it came in.
@@ -161,6 +167,7 @@ RING: How long the strings go on after a hit.
 TONE: How bright they ring.
 WIDTH: How far the strings spread from left to right.
 LOW CUT: Takes the low end out of the ringing, so a kick stays clear.
+DETUNE: Pulls the strings apart, until they beat against each other like an old piano.
 
 [FX BAD LINE]
 WET: How much of it you hear, against the sound as it came in.
@@ -180,6 +187,7 @@ ECHO: How much comes back from the shore.
 SHORE: How long that takes, in time with the song.
 WIDTH: How far the left and the right are apart.
 KEEP LOW: Keeps the low end where it was, so a kick stays on the beat.
+TONE: How bright the crack is.
 
 [FX LAMP]
 WET: How much of it you hear, against the sound as it came in.

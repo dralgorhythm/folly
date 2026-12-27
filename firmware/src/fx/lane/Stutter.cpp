@@ -1,9 +1,10 @@
 #include "core/Cold.h"
+#include "core/Random.h"
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
 // STUTTER for one lane: the end of every EVERY is caught. Its first SIZE plays as it comes, then comes again and again until EVERY is over; the rest of
-// the time the lane goes through untouched. A catch that finds nothing repeats the lane's last hit. While the song stands still, a hit is caught at once.
+// the time the lane goes through untouched. LUCK is how often a catch comes off: the dice fall the same way after every PLAY. A catch that finds nothing repeats the lane's last hit. While the song stands still, a hit is caught at once.
 //
 // The line is a stereo ring of the lane. It stands still while a slice of it repeats, so a long catch never writes over what it plays. Every seam is one
 // crossfade of kFade samples that ends where the new part begins, so a hit on the line keeps its attack.
@@ -11,7 +12,7 @@ namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { SIZE = kOwn, EVERY, LENGTH, SPEED, FADE, TONE, kParams };
+enum Param : uint8_t { SIZE = kOwn, EVERY, LENGTH, SPEED, FADE, TONE, LUCK, kParams };
 enum Speed { AS_IT_IS, HALF, BACK, FALL, RISE };
 
 const char* const kModelNames[] = {"STUTTER"};
@@ -33,8 +34,9 @@ const ParamDef kDefs[kParams] = {
     {"SPEED", 0, last(kSpeeds), AS_IT_IS, core::Display::List, 0, kSpeeds},
     {"FADE", 0, 1000, 150, core::Display::Permille, core::kLive, nullptr},
     {"TONE", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
+    {"LUCK", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, EVERY, LENGTH, SPEED, FADE, TONE, kNoValue, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, EVERY, LENGTH, SPEED, FADE, TONE, LUCK, WET}};
 
 constexpr uint32_t kRing = 32768, kMask = kRing - 1;   // frames of two int16
 constexpr int kFade = 64;                 // samples
@@ -61,6 +63,8 @@ struct State {
     int8_t done;                          // the EVERY whose catch has been, -1: none
     Mode mode;
     bool oldDry, marked, hush, playing, set;
+    int16_t luck;                         // of 1000
+    uint16_t rolls;                       // the catches there might have been since PLAY
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "STUTTER's state");
 
@@ -81,6 +85,7 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.speed = v[SPEED];
     s.fade = 1.0f - kFaded * 0.001f * (float)v[FADE];
     s.toneTo = corner(real(v, TONE).x, s.sr);
+    s.luck = v[LUCK];
     if (!s.set) s.tone = s.toneTo;
     s.set = true;
 }
@@ -88,9 +93,13 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
 // What was asked for and what was there: a slice as long as SIZE, or as much of it as was caught
 float sliceOf(const State& s) { return fminf(s.size / s.beatsEach, (float)s.len); }
 
+// Whether a catch doesn't come off: LUCK, and the dice of that one since PLAY
+bool fails(const State& s, uint16_t roll) { return (int)(core::mix32(roll * 0x9e3779b9u) % 1000u) >= s.luck; }
+
 DBOY_COLD void begin(State& s, float beats) {
     s.end = (int32_t)(beats / s.beatsEach);
     if (s.end < 8 * kFade) return;   // (it came in at the catch's very end)
+    if (fails(s, ++s.rolls)) return;
     s.mode = FIRST;
     s.at = 0;
     s.from = s.rec;
@@ -137,6 +146,7 @@ DBOY_COLD void place(void* p, const Place& at) {
         letGo(s);
         s.marked = false;
         s.done = -1;
+        s.rolls = 0;
     }
     s.playing = at.playing;
     s.beat = at.beat;
@@ -279,14 +289,17 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 
 float sweep(const void* p) { const State& s = *(const State*)p; return s.mode == OPEN ? 0.0f : fminf((float)s.at / (float)s.end, 1.0f); }
 
+float level(const void* p, int k) { const State& s = *(const State*)p; return k == 0 && fails(s, (uint16_t)(s.rolls + 1)) ? 1.0f : 0.0f; }   // the next one will not come off: Tiny knows
+
 float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.79f : 0.66f; }   // (counted: a speed that glides, 0.75 to 0.83)
 
 const Preset kPresets[] = {
-    // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE
-    {"LAST BEAT", {1000, 0, 3, 2, 1, AS_IT_IS, 150, 1000}},   // count-ok: values, as the rows below
-    {"GLITCH", {1000, 0, 5, 1, 0, AS_IT_IS, 0, 1000}},
-    {"TAPE FALL", {1000, 0, 3, 3, 3, FALL, 100, 800}},
-    {"BACKWARDS", {1000, 0, 1, 2, 2, BACK, 0, 1000}},
+    // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE, LUCK
+    {"LAST BEAT", {1000, 0, 3, 2, 1, AS_IT_IS, 150, 1000, 1000}},   // count-ok: values, as the rows below
+    {"GLITCH", {1000, 0, 5, 1, 0, AS_IT_IS, 0, 1000, 1000}},
+    {"TAPE FALL", {1000, 0, 3, 3, 3, FALL, 100, 800, 1000}},
+    {"BACKWARDS", {1000, 0, 1, 2, 2, BACK, 0, 1000, 1000}},
+    {"SOMETIMES", {1000, 0, 5, 0, 0, AS_IT_IS, 250, 1000, 450}},
 };
 
 }  // namespace
@@ -294,9 +307,9 @@ const Preset kPresets[] = {
 extern const EffectDesc kStutter;
 constexpr EffectDesc kStutter = {
     core::unit::LaneStutter, "STUTTER", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), kRing * 2 * sizeof(int16_t), 3.0f,
-    {{SIZE, last(kSizes)}, {LENGTH, last(kLengths)}, {FADE, 1000}, {TONE, 1000}},   // count-ok: how far a mover takes each
+    {{SIZE, last(kSizes)}, {LENGTH, last(kLengths)}, {FADE, 1000}, {TONE, 1000}, {LUCK, 1000}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
-    false, nullptr, nullptr, nullptr, sweep, real, place};
+    false, nullptr, nullptr, nullptr, sweep, real, place, level};
 static_assert(fitsCaps(kStutter), "STUTTER fits its unit");
 
 }  // namespace lane

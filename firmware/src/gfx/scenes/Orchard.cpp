@@ -19,7 +19,7 @@ constexpr float kLabel = 0.36f, kFirst = 0.40f, kLast = 0.93f;               // 
 constexpr struct { uint8_t x, y; } kLampAt[kLamps] = {{14, 50}, {42, 58}, {70, 63}, {98, 66}, {126, 66}, {154, 64}, {181, 59}, {207, 51}};
 constexpr Figure kHorn = {12, 7, 57, 73}, kLight[] = {{89, 6, 43, 39}, {141, 11, 31, 29}, {193, 17, 19, 17}}, kLamp = {245, 14, 11, 13}, kHalo = {272, 7, 27, 27}, kArm = {4, 80, 45, 25}, kPaw[] = {{60, 93, 96, 41}, {160, 93, 96, 41}}, kShade = {63, 138, 93, 42};
 constexpr int kMouthX = 262, kMouthY = 66;
-constexpr float kAway = 24.0f, kFollowed = 4.0f;   // how far the paw waits from the rim; the most anything moves in a picture, art pixels
+constexpr float kAway = 24.0f, kDoubts = 34.0f, kFollowed = 4.0f;   // how far the paw waits from the rim, and how much further without LUCK; the most anything moves in a picture, art pixels
 
 enum Ink : uint8_t { CLEAR, NOW, NOW_EDGE, NOW_IN, UNDER, DISC, GROOVE, RIM, SHEEN, PAPER, PRINT, HELD, HELD_EDGE, OPEN, OPEN_EDGE, OPEN_IN, kInks };
 static_assert(kInks == kBackdropColours, "the record's sheet has a colour for each");
@@ -30,7 +30,7 @@ struct State {
     uint8_t loud[kSteps];       // 0..255, a sixteenth each
     float lamp[kLamps];
     float turned, nudge, perTurn, pace;   // the record: turns, turns still to go by hand, beats a turn, turns a ms
-    float at, share, size, length, fade, tone, wet, away, glow, lit, mouth;
+    float at, share, size, length, fade, tone, wet, luck, away, glow, lit, mouth;
     int32_t speed, step, caught;    // ... the sixteenth being heard, and which of EVERY's rounds the last catch was in
     uint32_t ms;
 };
@@ -154,7 +154,8 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
         s.perTurn = slow;
         s.at = to.beat;
         s.speed = to.speed;
-        s.away = kAway;
+        s.away = kAway + kDoubts * (1.0f - to.luck);
+        s.luck = to.luck;
         s.caught = -1;
         for (int i = 0; i < kSteps; ++i) s.loud[i] = (uint8_t)(i % 4 ? 60 + 20 * (i % 3) : 150);   // count-ok: nothing heard yet: a quiet beat
         for (int i = 0; i < kPlaces; ++i) s.beat[i] = (uint16_t)(256.0f * wrapped(to.beat - s.perTurn * (1.0f - (float)i / (float)kPlaces), (float)kBeats));   // (place 0 is under the needle)
@@ -168,6 +169,7 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
     go(s.fade, to.fade, 0.6f);
     go(s.tone, unit(log2f(fmaxf(to.corner, 300.0f) * (1.0f / 300.0f)) * (1.0f / 6.06f)), 0.6f);
     go(s.wet, to.wet, 0.6f);
+    go(s.luck, to.luck, 0.6f);
 
     // how far the song has come since the last picture; standing still, a catch goes on by itself
     const bool down = to.share > 0.0f;
@@ -253,11 +255,11 @@ void orchard(Canvas& cv, const Backdrop* cast, uint32_t key, uint32_t lane, uint
 
     // Tiny's paw. It knows when the next catch comes, and is there in time
     const float until = to.playing ? wrapped(to.every - to.length - s.at, to.every) * 60000.0f / to.bpm : 1e6f;
-    const float reach = fminf(kFollowed * frames, kAway);
-    const bool comes = down || until < 1.1f * kAway / kFollowed * 33.4f;
-    s.away = comes ? fmaxf(s.away - reach, 0.0f) : fminf(s.away + 0.6f * reach, kAway);
-    const float q = s.away / kAway;
-    const float x = 226.0f + s.away, y = 112.0f + 4.0f * q, lifted = 9.0f * sinf(kPi * q);
+    const float rests = kAway + kDoubts * (1.0f - s.luck), reach = fminf(kFollowed * frames, kAway);
+    const bool comes = down || until < 1.1f * rests / kFollowed * 33.4f, doubts = comes && !down && to.fails;   // (one that will not come off: it gets half way, lifts, and thinks better of it)
+    s.away = comes ? fmaxf(s.away - reach, fminf(doubts ? 0.5f * rests : 0.0f, s.away)) : s.away > rests ? fmaxf(s.away - reach, rests) : fminf(s.away + 0.6f * reach, rests);
+    const float q = fminf(s.away / kAway, 1.0f);
+    const float x = 226.0f + s.away, y = 112.0f + 4.0f * q, lifted = 9.0f * sinf(kPi * s.away / rests);
     stands(kShade, x + 2.0f, y + 3.0f + 3.0f * q + 0.4f * lifted, 0x0a0810, 0, 130);
     stands(kPaw[s.away < 1.0f], x, y - lifted, 0, 0);
 }

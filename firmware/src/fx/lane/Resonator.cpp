@@ -13,7 +13,7 @@ namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { NOTE = kOwn, CHORD, RING, TONE, WIDTH, LOW_CUT, kParams };
+enum Param : uint8_t { NOTE = kOwn, CHORD, RING, TONE, WIDTH, LOW_CUT, DETUNE, kParams };
 enum Model { STRINGS, PIPES, kModels };
 const char* const kModelNames[] = {"STRINGS", "PIPES"};
 const char* const kChordNames[] = {"UNISON", "OCTAVES", "FIFTHS", "SUS", "TRIAD", "SEVENTH", "NINTH", "WIDE"};
@@ -31,15 +31,16 @@ const ParamDef kDefs[kParams] = {
     {"TONE", 0, 1000, 600, core::Display::Permille, core::kLive, nullptr},
     {"WIDTH", 0, 1000, 600, core::Display::Permille, 0, nullptr},
     {"LOW CUT", 0, 1000, 400, core::Display::Permille, 0, nullptr},
+    {"DETUNE", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, TONE, WIDTH, kNoValue, LOW_CUT, WET}, {NOTE, CHORD, RING, TONE, WIDTH, kNoValue, LOW_CUT, WET}};
+const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, TONE, WIDTH, DETUNE, LOW_CUT, WET}, {NOTE, CHORD, RING, TONE, WIDTH, DETUNE, LOW_CUT, WET}};
 
 constexpr int kRing = 1024, kMask = kRing - 1, kStep = kRing + 72;   // floats a string; the gap keeps the four off the same lines of the cache
 constexpr int kFade = 128;                                           // samples from one note to the next
 constexpr int kBit = 8;                                              // samples in one go while a string moves: fewer than the shortest
 constexpr int kMost = 64;                                            // samples in one process()
 constexpr float kPan[kStrings] = {-0.35f, 0.75f, -1.0f, 1.0f};       // at full WIDTH; the last two as far out as each other
-constexpr float kDetune[kStrings] = {1.0f, 1.0029f, 0.9971f, 1.0058f};   // UNISON: 5 and 10 cents
+constexpr float kCents[kStrings] = {0.0f, 5.0f, -5.0f, 10.0f}, kApart = 3.0f;   // UNISON's own, and as many times that at DETUNE 1000 for every chord
 constexpr float kStrike = 0.5f * (float)kStrings;   // the blow itself: with half of it a string stands a quarter turn from what it does not sing, and WET mixes them without a hole
 constexpr float kAlone = 0.25f, kLonger = 1.4f;       // kLonger: the highs go first and the scales take a little, so the strings are set to ring longer than RING says and are heard to do what it says
 constexpr float kLoud = 1.0f, kOver = 1.0f;                       // its peaks against the peaks of what strikes it
@@ -85,10 +86,11 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     const float t60 = kLonger * real(v, RING).x, hf = 0.000965f / expo(v[TONE], 0.015f, 1.5f);   // (what the one-pole has to take for 4 kHz to be gone in that long)
     s.turned = v[MODEL] == PIPES;
     s.note = (int8_t)v[NOTE];
+    const float apart = (v[CHORD] == 0 ? 1.0f : 0.0f) + kApart * 0.001f * (float)v[DETUNE];
     float noise = 0.0f;
     for (int k = 0; k < kStrings; ++k) {
         String& t = s.s[k];
-        const float hz = kRootHz * lean::fastExp2((float)semisUp(v, song, k) * (1.0f / 12.0f)) * (v[CHORD] == 0 ? kDetune[k] : 1.0f);
+        const float hz = kRootHz * lean::fastExp2((float)semisUp(v, song, k) * (1.0f / 12.0f)) * lean::fastExp2(apart * kCents[k] * (1.0f / 1200.0f));
         float whole = s.sr / hz * (s.turned ? 0.5f : 1.0f);
         while (whole < 2.0f * (float)kBit) whole *= 2.0f;   // (over about 2.7 kHz: an octave down)
         // the one-pole is late by b / (1 - b) and the read between two points takes a little off the top itself
@@ -243,11 +245,12 @@ float noteAt(const void* p) { return (float)(((const State*)p)->note + kOct) * (
 float cost(const int16_t*) { return 1.2f; }   // measured on the board (card K16); 0.89 to 1.00 counted
 
 const Preset kPresets[] = {
-    // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT
-    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500}},   // count-ok: values, as the rows below
-    {"HOLLOW PIPES", {550, PIPES, 0, 2, 450, 450, 400, 400}},
-    {"GLASS NINTH", {600, STRINGS, 7, 6, 700, 900, 1000, 600}},
-    {"LOW DRONE", {500, STRINGS, -7, 1, 850, 350, 500, 300}},
+    // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT, DETUNE
+    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500, 0}},   // count-ok: values, as the rows below
+    {"HOLLOW PIPES", {550, PIPES, 0, 2, 450, 450, 400, 400, 0}},
+    {"GLASS NINTH", {600, STRINGS, 7, 6, 700, 900, 1000, 600, 0}},
+    {"LOW DRONE", {500, STRINGS, -7, 1, 850, 350, 500, 300, 0}},
+    {"OLD PIANO", {550, STRINGS, 0, 3, 650, 600, 800, 400, 650}},
 };
 
 }  // namespace
@@ -259,7 +262,7 @@ DBOY_COLD void stringNotes(const int16_t* v, const Song& song, uint8_t* notes) {
 extern const EffectDesc kResonator;
 constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
-    {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}},   // count-ok: how far a mover takes each
+    {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}, {DETUNE, 1000}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, noteAt, real, nullptr, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");

@@ -903,7 +903,7 @@ static void testFactoryPhrases() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 3664, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 3744, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
@@ -1206,9 +1206,9 @@ static void testLaneFx() {
     const std::vector<uint8_t> f = save(a);
     ok(load(f, b) && !memcmp(&a, &b, sizeof a), "a lane's effects come back as they were, in their order");
     ok(f.size() == plain + 2 + cap::kLaneFx * sizeof(fx::lane::Record), "and a lane without any takes one byte of the file");
-    s.rec[0].v[0] = 2000; s.rec[0].v[1] = -5; s.order = 77; s.spare = 9;   // count-ok: past each end
+    s.rec[0].v[0] = 2000; s.rec[0].v[1] = -5; s.order = 77; s.spare[0] = 9;   // count-ok: past each end
     sanitize(a, registryParams);
-    ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare == 0, "what no knob can set is brought to the end it passed");
+    ok(s.rec[0].v[0] == 1000 && s.rec[0].v[1] == 0 && s.order == 0 && s.spare[0] == 0, "what no knob can set is brought to the end it passed");
 
     // steps' locks on them: they name the effect in its record
     for (int k : {0, 2}) ok(setLock(a.grounds[0], stepPos(4, 3), app::slotLockKey(k, 3), 700), "a lock goes in");
