@@ -22,10 +22,14 @@
     tools/board_cost.py [FIRMWARE_BUILD] --itcm              choose the functions that run from ITCM and write firmware/platform/itcm_functions.ld: those
                                                              the songs' dearest blocks wait for, with and without effects. About ten minutes; then
                                                              tools/gen_itcm.py says what the list does to each engine, World and effect alone
+    tools/board_cost.py [FIRMWARE_BUILD] --order             lay the rest of the busy functions out in flash and write firmware/platform/code_order.ld: the order that has a song's
+                                                             own fight least over the instruction cache. Two minutes, no instruction more. It ages in
+                                                             a few merges: made last, for the build a release is cut from (docs/RELEASE.md)
 
 tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
 board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
-(tests/qemu/boardmem.c), with the instrument, the project, the stack, and the ITCM list where the board has them.
+(tests/qemu/boardmem.c), with the instrument, the project, the stack, and the ITCM list where the board has them. FIRMWARE_BUILD's own image says where
+the ordered code and the code in RAM_D1 to D3 lie, for the cache's sets are chosen by address.
 
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
@@ -70,12 +74,27 @@ ITCM_KEPT = ("_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i"
              "_ZN5audio10Instrument12updateMoversEi", "_ZN5audio11EngineLanes4swayERNS0_4LaneEPKfS4_PfS5_i")   # every lane, every block: a point of KITE SEASON
 
 
-def layout():
-    """qemu_kernels.LINKER with the board's fast memories: DTCM apart from the rest, the ITCM list in one piece."""
+# --order: how much of a song is played and looked at, how many orders are tried from how many starts
+ORDER_BLOCKS, ORDER_LOOKED, ORDER_TURNS, ORDER_SEEDS = 3000, 40, 300_000, 4
+CODE_ORDER = os.path.join(qk.ROOT, "firmware/platform/code_order.ld")
+RAM_CODE = ("_sd1code", "_ed1code", "d1_code.ld"), ("_sd2code", "_ed2code", "d2_code_choice.ld"), ("_sd3code", "_ed3code", "d3_code_choice.ld")
+CACHE_WAY = 16384   # bytes: two addresses so far apart share a set of the instruction cache
+
+
+def firmware_symbols(build):
+    nm = qk.firmware_command(build)[0].replace("g++", "nm")
+    out = subprocess.run([nm, os.path.join(build, "dboy_cathode.elf")], capture_output=True, text=True, check=True).stdout
+    return {p[2]: int(p[0], 16) for p in map(str.split, out.splitlines()) if len(p) == 3}
+
+
+def layout(at):
+    """qemu_kernels.LINKER with the board's fast memories: DTCM apart from the rest, the ITCM list in one piece, and the ordered code and RAM_D1 to D3's in the
+    sets of the instruction cache where the firmware (its symbols: `at`) has them."""
     out = qk.LINKER
+    placed = " ".join(f". = ALIGN({CACHE_WAY}) + {at[first] % CACHE_WAY}; INCLUDE {name}" for first, name in [(first, name) for first, _, name in RAM_CODE] + [("_sorder", "code_order.ld")])
     for was, now in (("ORIGIN = 0x20000000, LENGTH = 4M", "ORIGIN = 0x20000000, LENGTH = 3M DTCM (rwx) : ORIGIN = 0x20300000, LENGTH = 1M"),
                      (".text : { KEEP(*(.vectors)) ", ".text : { KEEP(*(.vectors)) . = ALIGN(8); boardClock = .; KEEP(*(.boardclock)) . = ALIGN(32); itcm0 = .; "
-                                                      "*(.itcm*) INCLUDE itcm_functions.ld . = ALIGN(32); itcm1 = .; "),
+                                                      "*(.itcm*) INCLUDE itcm_functions.ld . = ALIGN(32); itcm1 = .; " + placed + "\n"),
                      (" *(.dtcm*)", ""),
                      (".sdram (NOLOAD)", ".dtcm (NOLOAD) : { *(.dtcm*) } > DTCM\n  .sdram (NOLOAD)"),
                      ("ORIGIN(RAM) + LENGTH(RAM); __StackTop", "ORIGIN(DTCM) + LENGTH(DTCM); __StackTop")):
@@ -91,7 +110,7 @@ class Board:
         cxx = qk.firmware_command(build)
         cpu = [a for a in cxx if a.startswith(("-mcpu", "-mthumb", "-mfpu", "-mfloat-abi"))]
         at = lambda name: os.path.join(tmp, name)
-        open(at("board.ld"), "w").write(layout())
+        open(at("board.ld"), "w").write(layout(firmware_symbols(build)))
         open(at("start.cpp"), "w").write(qk.START)
         subprocess.run(["gcc", "-O2", "-shared", "-fPIC", os.path.join(qk.HARNESS, "boardmem.c"), "-o", at("boardmem.so")], check=True)
         for src, obj in ((at("start.cpp"), "start.o"), (os.path.join(qk.HARNESS, harness), "board.o")):
@@ -100,7 +119,7 @@ class Board:
         if itcm is not None:
             lists = tmp
             write_list(at("itcm_functions.ld"), itcm)
-        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", "-Wl,--gc-sections,--wrap=_sbrk", "-L", lists, "-L", os.path.abspath(build),
+        subprocess.run([cxx[0], *cpu, "--specs=rdimon.specs", f"-Wl,--gc-sections,--wrap=_sbrk,-Map={at('board.map')}", "-L", lists, "-L", os.path.abspath(build), "-L", os.path.dirname(ITCM_LD),
                         "-T", at("board.ld"), at("start.o"), at("board.o"), "-Wl,--start-group", *qk.objects(build), "-Wl,--end-group", "-lm",
                         "-o", self.elf], check=True)
         names = subprocess.run([cxx[0].replace("g++", "nm"), "-nSC", self.elf], capture_output=True, text=True, check=True).stdout
@@ -333,13 +352,13 @@ def self_test():
     print("board_cost self-test: a rise is reported once, and small steps add up")
 
 
-def logged(board, args, blocks, stem, cards={}):
+def logged(board, args, blocks, stem, cards={}, more=""):
     """What the blocks of that list fetched and ran, as [program counter, address, kind, times]."""
     log, only = stem + ".log", stem + ".only"
     with open(only, "w") as f:
         f.write(" ".join(str(b + 1) for b in blocks))   # (block 0 is mark 1)
     row, *rest = args
-    board.run([*cards.get(row, [row, row + 1]), max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}")   # (one block more, or the end of the run is in it)
+    board.run([*cards.get(row, [row, row + 1]), max(max(blocks) + 2, 601), *rest], f"{board.plugin},from=0,to={max(blocks) + 1},only={only},log={log}{more}")   # (one block more, or the end of the run is in it)
     with open(log) as f:
         return [(int(pc, 16), int(a, 16), kind, int(n)) for pc, a, kind, n in map(str.split, f)]
 
@@ -413,6 +432,57 @@ def itcm(build, tmp):
     print(f"{path}: {len(names)} functions, about {used} B")
 
 
+def sections(map_file):
+    """The code a linker map has: {(object, section): (address, bytes)}."""
+    text = open(map_file).read().split("Linker script and memory map", 1)[1]
+    return {(m[4], m[1]): (int(m[2], 16), int(m[3], 16)) for m in re.finditer(r"^ (\.text\.\S+)\s+0x([0-9a-f]+)\s+0x([0-9a-f]+) \S*?/(src/\S+)$", text, re.M) if int(m[3], 16)}
+
+
+def order(build, tmp):
+    """The order: which lines of which function each song runs in a block, then tests/qemu/code_order.c."""
+    board, at = Board(build, tmp), firmware_symbols(build)
+    cards = on_card(board, tmp)
+    here, there = sections(os.path.join(tmp, "board.map")), sections(os.path.join(build, "dboy_cathode.map"))
+    starts = sorted((a, size, key) for key, (a, size) in here.items())
+    jobs = [(weight, (row, lanes, *lane_effects(list(fx)), 0)) for weight, lanes, fx in ITCM_PLAYED for row in range(int(board.run([]).split()[0]))]
+    blocks = spread(ORDER_BLOCKS, ORDER_LOOKED)
+
+    def ran(n):
+        lines = {}
+        for pc, _, kind, times in logged(board, jobs[n][1], blocks, os.path.join(tmp, f"order{n}"), cards, ",used=1"):
+            a, size, key = starts[bisect.bisect_right(starts, (pc, 1 << 40)) - 1]
+            if kind == "used" and pc < a + size and key in there:
+                lines[key, pc - a] = min(1.0, times / len(blocks))
+        return lines
+
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        used = list(pool.map(ran, range(len(jobs))))
+    share = lambda *at_once: " ".join(f"{max(u.get(place, 0) for place in at_once):.3g}" for u in used)
+    places, fixed, flash = collections.defaultdict(list), collections.defaultdict(list), []   # `fixed`: a line of RAM_D1 to D3, and what ran on it
+    for key, offset in sorted(set().union(*used)):
+        places[key].append(offset)
+    for key, offsets in places.items():
+        a = there[key][0]
+        if any(at[first] <= a < at[last] for first, last, _ in RAM_CODE):
+            for offset in offsets:
+                fixed[(a + offset) // 32].append((key, offset))
+        elif at["_sorder"] <= a < at["_etext"]:
+            flash.append(key)
+    task = [f"{len(flash)} {len(jobs)} {at['_sorder']}", " ".join(str(weight) for weight, _ in jobs), str(len(fixed)), *(f"{line % (CACHE_WAY // 32)} {share(*ran_there)}" for line, ran_there in fixed.items())]
+    for key in flash:
+        task += [f"{(there[key][1] + 3) // 4 * 4} {len(places[key])}", *(f"{offset} {share((key, offset))}" for offset in places[key])]
+    tool = os.path.join(tmp, "code_order")
+    subprocess.run(["gcc", "-O3", "-march=native", "-ffast-math", os.path.join(qk.HARNESS, "code_order.c"), "-o", tool, "-lm"], check=True)
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        tried = list(pool.map(lambda seed: subprocess.run([tool, str(seed), str(ORDER_TURNS)], input="\n".join(task), capture_output=True, text=True, check=True).stdout.split(), range(ORDER_SEEDS)))
+    lost, *best = min(tried, key=lambda t: float(t[0]))
+    files = collections.Counter(section for _, section in there)
+    name = lambda key: f"*({key[1]})" if files[key[1]] == 1 else f"*/{key[0].rsplit('.', 1)[0]}.*({key[1]})"
+    with open(CODE_ORDER, "w") as o:
+        o.write(f"/* tools/board_cost.py --order: {len(flash)} functions, {sum(there[key][1] for key in flash)} B */\n" + "".join(name(flash[int(i)]) + "\n" for i in best))
+    print(f"{CODE_ORDER}: {len(flash)} functions. A block of a song reads about {float(lost):.0f} lines of code again that another took, if nothing runs between two blocks")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("build", nargs="?", default=os.path.join(qk.ROOT, "firmware/build"))
@@ -425,6 +495,7 @@ def main():
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--bare", action="store_true")
     ap.add_argument("--itcm", action="store_true")
+    ap.add_argument("--order", action="store_true")
     ap.add_argument("--starters", nargs="?", const="", metavar="BASE")
     ap.add_argument("--kits", nargs="?", const="", metavar="BASE")
     ap.add_argument("--watch", metavar="FILE")
@@ -437,6 +508,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         if a.itcm:
             return itcm(os.path.abspath(a.build), tmp)
+        if a.order:
+            return order(os.path.abspath(a.build), tmp)
         board = Board(os.path.abspath(a.build), tmp)
         board.plugin += ",cold=1" * a.cold
         if a.starters is not None:

@@ -182,6 +182,8 @@ SECTIONS
   .text :
   {
     . = ALIGN(4);
+    _sorder = .;
+    INCLUDE code_order.ld   /* the sound's busy functions, in the order that has them fight least over the instruction cache (tools/board_cost.py --order). Empty between releases */
     *(.text)           /* .text sections (code) */
     *(.text*)          /* .text* sections (code) */
     *(.glue_7)         /* glue arm to thumb code */
