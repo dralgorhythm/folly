@@ -139,7 +139,10 @@ class Panel {
     // Why a lock did not go in at pool position `pos`: the step is full, or the Ground's pool is
     static Toast lockRefusal(const Ground& g, int pos);
     bool lockHas(int key) const;                 // the open lock's step holds `key`
-    void lockTo(int key, int16_t v);             // ... and holds `v` there from now on, or the player hears why not
+    void lockTo(int key, int16_t v) { lockTo(key, v, sound().engine); }   // ... and holds `v` there from now on, or the player hears why not
+    // A value made in the range `madeFor` gives its knob: written only if that is still the lane's engine, seen under the same hold (a landing may have changed it)
+    bool soundValueTo(int16_t& at, int16_t v, UnitId madeFor);
+    void lockTo(int key, int16_t v, UnitId madeFor);
     StepEx stepEx(int ln, int i) const;          // a step's chord, inversion, voicing and strum (LS_* locks)
     bool putStepEx(int ln, int i, const StepEx& e);   // ... written back (false: the pool is full; what fit is in)
 
