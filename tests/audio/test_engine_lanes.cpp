@@ -49,6 +49,7 @@ struct Voice { float ph, amp, k; };
 void init(void*, const engines::HitCtx&) {}
 void compile(const int16_t* v, const engines::HitCtx& c, void* p) { static_cast<Patch*>(p)->k = std::exp(-1.0f / (0.001f * (float)(v[0] + 10) * c.sampleRate)); }
 int gDetune = 0;   // the last start()'s NoteEvent::detune (DRIFT's pitch)
+float gGone = 0;   // not 0: every voice's level becomes this (a filter gone), and such a voice never says it has ended
 void start(void* v, const void* p, const core::NoteEvent& e, const engines::HitCtx&) {
     gDetune = e.detune;
     Voice& x = *static_cast<Voice*>(v);
@@ -59,8 +60,9 @@ uint32_t render(void* const* vs, int nv, const void*, const engines::ModIn&, flo
     uint32_t alive = 0;
     for (int i = 0; i < nv; ++i) {
         Voice& x = *static_cast<Voice*>(vs[i]);
+        if (gGone != 0) x.amp = gGone;
         for (int j = 0; j < n; ++j) { const float y = std::sin(x.ph) * x.amp; l[j] += y; if (r) r[j] += y; x.ph += 0.06f; x.amp *= x.k; }
-        if (x.amp > 1e-4f) alive |= 1u << i;
+        if (!(x.amp <= 1e-4f)) alive |= 1u << i;
     }
     return alive;
 }
@@ -643,6 +645,40 @@ int main() {
         CHECK(std::fabs(peak(turned.l, 120, 140) - 0.4f * peak(still.l, 120, 140)) < 0.01f * at);
         CHECK(std::fabs(peak(turned.l, 200, 220) - 0.6f * peak(still.l, 200, 220)) < 0.01f * at);
     }
+    {   // A voice whose sound is no number, or far over full scale, whatever made it so: the lane ends its voices in that block, nothing of it is heard
+        // (not by COLOUR either, whose filters would keep it), and the next note sounds as a first one does. An engine that keeps what rings from note
+        // to note (MODAL) stayed silent for good.
+        Values dark(fake::kDesc.id);
+        dark.engine[0] = fake::kParams[0].def;
+        for (int i = 0; i < colour::kParams; ++i) dark.colour[i] = colour::kParamDefs[i].def;
+        for (const float gone : {std::nanf(""), INFINITY, -INFINITY, 1e7f, -1e7f}) {
+            audio::VoicePool pool;
+            pool.init(cap::kVoices);
+            audio::EngineLanes h;
+            h.init(kSr, &pool, nullptr, nullptr);
+            h.bind(0, &fake::kDesc, dark.engine, dark.colour, 4, 1);
+            for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
+            std::vector<float> first, with, after;
+            h.start(0, hit(0), nullptr, false);
+            run(h, 0, 2048, &first);
+            for (int i = 0; i < 3; ++i) h.start(0, hit(0), nullptr, false);
+            run(h, 0, 512, &first);
+            CHECK(h.sounding(0) == 4);
+            fake::gGone = gone;
+            run(h, 0, 64, &with);
+            fake::gGone = 0;
+            bool silent = true;
+            for (const float x : with) silent = silent && x == 0.0f;
+            CHECK(silent);
+            CHECK(h.sounding(0) == 0 && pool.inUse() == 0 && h.goneEnded() == 1);
+            run(h, 0, 4096, &with);
+            h.start(0, hit(0), nullptr, false);
+            run(h, 0, 2048, &after);
+            bool same = true;
+            for (int i = 0; i < 2048; ++i) same = same && after[i] == first[i];
+            CHECK(same);
+        }
+    }
     {   // No engine stops on a value its knob cannot hold, and none answers with a sample that is no number. An engine's compile() trusts its values; the
         // song's reader and each knob keep them in range, and what is left is a write the audio interrupt got into (a knob's range read, a kit landing, the
         // value written to another engine). So a value that reads a table or bounds a loop is clamped where the engine reads it (the add-a-kernel skill),
@@ -653,7 +689,7 @@ int main() {
             {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
             {650, 0, 0, 0, 1, 0, 0, 266, 508, 301, 6645, 30, 2, 80, 399, 0},
             {550, 60, 8, 200, 4, 600, 1000, 3200, 150, 400, 8000, 60, 0, 135, 0, 0}};
-        const auto sounds = [](const engines::EngineDesc* d, const int16_t* v, int how, std::vector<float>& out) {
+        const auto sounds = [](const engines::EngineDesc* d, const int16_t* v, int how, std::vector<float>& out) {   // returns the times the lane ended a voice gone
             audio::VoicePool pool;
             pool.init(cap::kVoices);
             audio::EngineLanes h;
@@ -662,12 +698,13 @@ int main() {
             h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             if (how == 2) h.compileSpare(0, v);
-            h.start(0, hit(0), how == 1 ? v : nullptr, how == 2);
+            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // count-ok: a step's velocity as it is written, and the next note's is another
             run(h, 0, 4096, &out);
             h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // and the sound a player would put back, that note still ringing: the lane comes back
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             h.start(0, hit(0), nullptr, false);
             run(h, 0, 4096, &out);
+            return h.goneEnded();
         };
         int engines = 0, outside = 0, trials = 0;
         const auto tried = [&](const engines::EngineDesc* d, const Values& wild, const char* what) {
@@ -675,8 +712,7 @@ int main() {
             for (int i = 0; i < d->nParams; ++i) outside += wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi;
             for (int how = 0; how < 3; ++how) {
                 std::vector<float> a;
-                sounds(d, wild.engine, how, a);
-                bool numbers = !a.empty();
+                bool numbers = sounds(d, wild.engine, how, a) == 0 && !a.empty();   // (the lane would end such a voice and be silent: the engine is what is tried here)
                 for (const float x : a) numbers = numbers && std::fabs(x) < 1000.0f;   // (60 dB over full scale: a filter gone, not a level turned up; no number fails it too)
                 if (!numbers) {
                     std::printf("   %s, %s, way %d: a sample that is no number:", d->name, what, how);
@@ -701,14 +737,16 @@ int main() {
                 for (int i = 0; i < d->nParams; ++i) wild.engine[i] = i16(all == 0 ? d->params[i].hi + 1 : all == 1 ? d->params[i].lo - 1 : all == 2 ? 32767 : -32768);
                 tried(d, wild, "every value outside");
             }
-            for (int i = 0; i < d->nParams; ++i) {   // one value outside, near and far, the rest as a new sound has them
+            for (int i = 0; i < d->nParams; ++i) {   // one value outside, near and far, the rest as a new sound has them, and as each preset has them
                 const core::ParamDef& pd = d->params[i];
-                for (const int at : {-32768, pd.lo - 100, pd.lo - 1, pd.hi + 1, pd.hi + 100, 2 * pd.hi + 50, 32767}) {
-                    if (at < -32768 || at > 32767 || (at >= pd.lo && at <= pd.hi)) continue;
-                    Values wild(d->id);
-                    wild.engine[i] = (int16_t)at;
-                    tried(d, wild, "one value outside");
-                }
+                for (int base = -1; base < d->presets.count; ++base)
+                    for (const int at : {-32768, pd.lo - 100, pd.lo - 1, pd.hi + 1, pd.hi + 100, 2 * pd.hi + 50, 32767}) {
+                        if (at < -32768 || at > 32767 || (at >= pd.lo && at <= pd.hi)) continue;
+                        Values wild(d->id);
+                        if (base >= 0) for (int j = 0; j < d->nParams; ++j) wild.engine[j] = d->presets.values(base)[j];
+                        wild.engine[i] = (int16_t)at;
+                        tried(d, wild, base < 0 ? "one value outside" : d->presets.name(base));
+                    }
                 for (int o = 0; o < engines::count(); ++o) {   // what the one door gives: a value another engine's knob at that place could hold
                     const engines::EngineDesc* const from = engines::at(o);
                     if (from == d || i >= from->nParams) continue;
