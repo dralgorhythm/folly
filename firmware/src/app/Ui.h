@@ -452,7 +452,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void openLevel(bool on);
     int levelPage() const;
     void knobKeyDown();
-    void turnLeft();
     void turnOver();
     void turnBack();
     bool layered() const;   // the knob key held shows a second eight on this page
@@ -476,7 +475,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void verbTap(Key k);
     void verbLane(int i);
     void verbPress(int i);
-    bool turnSpent(int enc);         // ... of a turn that began on a page given back
+    struct KnobHere {   // what stands in a knob's place
+        uint32_t place = 0, bind = 0;
+        bool operator==(const KnobHere& o) const { return place == o.place && bind == o.bind; }
+    };
+    struct Turning { KnobHere on; uint32_t at = 0u - feel::kSpentMs, strayed = 0; bool strays = false; } turns_[8];   // the knob each turn began on, its last click, and since when its clicks are dropped
+    KnobHere knobHere(int enc) const;
+    bool turnStrays(int enc);
     void emptyGroundKey();
     void knobHome(int enc, const Bind& b, const char* name);
     // The page's own knob that stands in each place, or null: as the page has them. A Bind from bindings() is already in its place; an index into a page's own table is

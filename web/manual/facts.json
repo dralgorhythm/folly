@@ -393,6 +393,7 @@
   "NothingCopied": "NOTHING COPIED: C COPIES THE LANE",
   "NothingMarked": "NOTHING MARKED HERE",
   "KnobsWait": "LET GO OF @ TO TURN A KNOB",
+  "KnobRests": "ANOTHER KNOB NOW: LET GO, THEN TURN",
   "NoChordHere": "NO CHORD HERE YET",
   "ChordCopied": "CHORD # COPIED",
   "NoChordCopied": "NO CHORD COPIED: HOLD C, PRESS ",

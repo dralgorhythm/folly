@@ -7584,8 +7584,8 @@ static void testLaneKnobs() {
     r.turn(3, -1); ok(h.energy == ER_ACCENT, "FILL turns on a phrase lane");
     r.ui->keyDown(Key::Shift); ok(r.label(3) == "FILL", "nine dots changes no knob"); r.ui->keyUp(Key::Shift);
     r.sv.now += 1000; r.ui->tick(); r.ui->keyDown(Key::Spare); ok(r.label(3) == "ROTATE", "and is ROTATE while the knob key is held");
-    const int turned = h.rotate; r.turn(3, 1); ok(h.rotate == turned + 1, "a click is a step, not a big one"); r.ui->keyUp(Key::Spare);
-    const int fill = h.energy; r.turn(3, 1); ok(h.energy == fill, "what is left of that turn is not FILL's"); r.sv.now += 400;
+    const int turned = h.rotate; r.ui->handTurn(3, 1); ok(h.rotate == turned + 1, "a click is a step, not a big one"); r.ui->keyUp(Key::Spare);
+    const int fill = h.energy; r.ui->handTurn(3, 1); ok(h.energy == fill, "what is left of that turn is not FILL's"); r.sv.now += 400;
     r.key(Key::Osc2);
     ok(r.ui->mode() == Mode::Notes && r.labels(0) == "PITCH,ROOT,BASE,STRAY" && r.labels(4) == "ARP,ARP RATE,ARP OCT,SLIDE", "NOTES: " + r.labels(0) + " / " + r.labels(4));
     {   // the whole lane's SLIDE, in the seat an arpeggio's GATE has
