@@ -21,7 +21,7 @@ constexpr Yard kYards[] = {{27, 66, 10}, {27, 52, 14}, {27, 36, 17}, {-1, 74, 11
 constexpr struct { int8_t at; uint8_t top; } kMasts[] = {{27, 80}, {-1, 88}, {-31, 68}};
 constexpr uint32_t kSnow = 0xe4f0ec, kWhite = 0xfcfffa;
 
-struct State { float far, bend, echo, shore, width, keep, wet; };   // as Ice starts
+struct State { float far, bend, echo, shore, width, keep, tone, wet; };   // as Ice starts
 State gState;
 SheetRoom gSheet((size_t)kHalf * (kRows + 1));
 Backdrop gIce;
@@ -37,7 +37,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     if (!cast) return;
     State& s = gState;
     const float way = opened ? 1.0f : 1.0f - powf(0.62f, dtMs * 0.03f);
-    for (int i = 0; i < 7; ++i) (&s.far)[i] += ((&to.far)[i] - (&s.far)[i]) * way;   // count-ok: the knobs
+    for (int i = 0; i < 8; ++i) (&s.far)[i] += ((&to.far)[i] - (&s.far)[i]) * way;   // count-ok: the knobs
 
     const float size = 0.84f * powf(0.286f, s.far), hit = ringing(moves, 20.0f, 100.0f);
     const float hullX = 118.0f - 6.0f * s.far, hullY = (float)kIce + 2.0f + 25.8f * size, y0 = hullY + 3.0f * size, x0 = hullX + 4.0f * size;
@@ -94,7 +94,7 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
                 if (slow >= 0.0f) low = fmaxf(low, expf(-slow * (1.0f / 190.0f)));
             }
             const uint8_t core = (uint8_t)(CORE + nearest(4.0f * tip * strong));
-            const int soft = nearest((2.0f + 7.0f * v) * low * strong), thick = tip > 0.3f ? (v > 0.5f) + (v > 0.8f) : 0;
+            const int soft = nearest((2.0f + 7.0f * v + 5.0f * (1.0f - s.tone)) * low * strong), thick = tip > 0.3f + 0.7f * (1.0f - s.tone) ? (v > 0.5f) + (v > 0.8f) : 0;
             if (soft) run(a - soft, a + wide + soft, y, (uint8_t)(GLOW + nearest(2.0f * low)));
             run(a, a + wide + thick, y, core);
             if (n != was && n % 3 == 1) twig = 3 + nearest(5.0f * v), twigX = last, out = x > last ? 1 : -1;   // a fork that goes on where the crack turns
@@ -117,8 +117,9 @@ void iceShip(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, float
     px[0] = 0 | 1 << 4;   // the sheet's keys (gfx/Cast.h): nothing here has them
     px[1] = 2 | 3 << 4;
     const auto ink = [&](int i, uint32_t c, float on) { gIce.pal[i] = rgb565(mix(c, 0x3a7484, nearest(255.0f * on * (0.12f + 0.88f * s.wet)))); };
-    for (int i = 0; i < 3; ++i) ink(GLOW + i, mix(kWhite, lane, 34), 0.5f + 0.25f * (float)i), ink(OLD + i, mix(lane, kWhite, 50), 0.5f + 0.25f * (float)i);   // count-ok: three steps
-    for (int i = 0; i < 5; ++i) ink(CORE + i, kWhite, 0.5f + 0.125f * (float)i);   // count-ok: five
+    const auto dulled = [&](uint32_t c) { return mix(0x1c3c9c, c, nearest(235.0f * (1.0f - s.tone))); };   // TONE
+    for (int i = 0; i < 3; ++i) ink(GLOW + i, dulled(mix(kWhite, lane, 34)), 0.5f + 0.25f * (float)i), ink(OLD + i, dulled(mix(lane, kWhite, 50)), 0.5f + 0.25f * (float)i);   // count-ok: three steps
+    for (int i = 0; i < 5; ++i) ink(CORE + i, dulled(kWhite), 0.5f + 0.125f * (float)i);   // count-ok: five
     gIce.px = px;
     gIce.w = kAcross;
     gIce.h = kRows + 1;

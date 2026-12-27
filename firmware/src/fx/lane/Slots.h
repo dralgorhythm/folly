@@ -24,7 +24,7 @@ constexpr uint8_t kOrderCount = sizeof(kOrders) / sizeof(kOrders[0]);
 struct Settings {
     Record rec[cap::kLaneFx];
     uint8_t order;   // kOrders' row
-    uint8_t spare;   // 0
+    uint8_t spare[3];   // count-ok: 0, up to a whole word
 
     const uint8_t* places() const { return kOrders[order < kOrderCount ? order : 0]; }   // the record in each place, first to last
     // The effects in two places change them.

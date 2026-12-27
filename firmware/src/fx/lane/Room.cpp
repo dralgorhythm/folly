@@ -12,7 +12,7 @@ namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { SIZE = kOwn, DECAY, DAMP, PRE_DELAY, EARLY, LOW_CUT, kParams };
+enum Param : uint8_t { SIZE = kOwn, DECAY, DAMP, PRE_DELAY, EARLY, LOW_CUT, DIFFUSION, kParams };
 const char* const kModelNames[] = {"ROOM"};
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 300, core::Display::Permille, core::kLive, nullptr},
@@ -23,8 +23,9 @@ const ParamDef kDefs[kParams] = {
     {"PRE-DLY", 0, 80, 5, core::Display::Ms, 0, nullptr},
     {"EARLY", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"LOW CUT", 0, 1000, 400, core::Display::Permille, 0, nullptr},
+    {"DIFFUSION", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DAMP, PRE_DELAY, EARLY, kNoValue, LOW_CUT, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DAMP, PRE_DELAY, EARLY, DIFFUSION, LOW_CUT, WET}};
 
 constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;   // count-ok: the network's shape
 // kStep: a ring to the next. Back to back they land on the same few lines of the cache and push each other out every sample: 98 lines read a block, 36 with this gap (counted on a model of the board)
@@ -36,9 +37,10 @@ constexpr int kDiffLen[kDiff] = {83, 151, 277};
 constexpr int kLoopLen[kLoop] = {347, 521};
 static_assert(kDiffLen[0] > kMost && kStep >= kRing + kMost, "a block fits in the shortest delay, and behind a ring");
 constexpr int kRow = 16;   // values in one line of the cache, and steps in one block of the board's
-constexpr float kDiffG = 0.62f, kLoopG = 0.6f;
+constexpr float kDiffG = 0.62f, kLoopG = 0.6f;   // DIFFUSION at full; at 0 every wall answers with a slap of its own
 constexpr int kEarly[kTaps] = {173, 311, 467, 691};       // at full SIZE; the even ones left, the odd ones right
 constexpr float kEarlyG[kTaps] = {0.84f, 0.74f, 0.6f, 0.5f};
+constexpr int kWhole = 32000, kWashes = 20;   // DIFFUSION's own units, and how many of them it moves in a sample: 36 ms for all of it
 constexpr float kNear = 0.6f;  // the diffused sound itself, before the lines: no hole between a hit and its room
 constexpr float kLate = 1.37f;   // the network's level against what goes in (tests/fx/lane_fx.cpp holds the loudness)
 
@@ -57,6 +59,7 @@ struct State {
     float rt, lp[kLines], hp;
     float xa, xb, ya, yb, in1;  // the step down: what each all-pass had last, in and out
     Up upL, upR;
+    int16_t wash, washTo;       // DIFFUSION, of kWhole
     bool set, held, moves;      // held: `row` is the last block's. moves: a gain of the network has a way to go yet
     alignas(8) Half row[kRings][kRow];   // the last row each ring's reader fetched
 };
@@ -83,7 +86,7 @@ DBOY_COLD void levels(State& s) {   // what a trip round each line leaves for DE
         left += g * g;
         s.gTo[i] = 0.5f * g;
     }
-    for (int i = 0; i < kLoop; ++i) s.inLoopTo[i] = fminf(kLoopG, lean::fastExp2(-1.5f * 9.965784f * (float)kLoopLen[i] / (s.rt * s.half)));   // (a diffuser rings too: never longer than DECAY)
+    for (int i = 0; i < kLoop; ++i) s.inLoopTo[i] = (float)s.washTo * (1.0f / (float)kWhole) * fminf(kLoopG, lean::fastExp2(-1.5f * 9.965784f * (float)kLoopLen[i] / (s.rt * s.half)));   // (a diffuser rings too: never longer than DECAY)
     s.lateTo = kLate * sqrtf(1.0f - left * 0.25f);
     s.moves = true;
 }
@@ -105,10 +108,11 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song&) {
     s.cutTo = corner(real(v, LOW_CUT).x, s.half);
     s.preTo = whole((float)v[PRE_DELAY] * 0.001f * s.half);
     s.earlyTo = (float)v[EARLY] * 0.001f;
+    s.washTo = (int16_t)(v[DIFFUSION] * (kWhole / 1000));
     const bool first = !s.set;
     if (first) { s.set = true; s.dip = s.gate = 1.0f; s.pre = s.preTo; lengths(s); }
     levels(s);
-    if (first) { memcpy(s.g, s.gTo, sizeof(s.g)); memcpy(s.inLoop, s.inLoopTo, sizeof(s.inLoop)); s.late = s.lateTo; s.early = s.earlyTo; s.damp = s.dampTo; s.cut = s.cutTo; }
+    if (first) { memcpy(s.g, s.gTo, sizeof(s.g)); memcpy(s.inLoop, s.inLoopTo, sizeof(s.inLoop)); s.late = s.lateTo; s.early = s.earlyTo; s.wash = s.washTo; s.damp = s.dampTo; s.cut = s.cutTo; }
 }
 
 inline float open(float at, bool up, int n) { return up ? fminf(1.0f, at + (float)n * (1.0f / 1024.0f)) : fmaxf(0.0f, at - (float)n * (1.0f / 512.0f)); }
@@ -171,14 +175,15 @@ void hear(State& s, Half* pre, const float* l, const float* r, int n) {   // the
     s.in1 = in1;
     s.hp = hp;
 }
-void diffuse(const Half* x, const Half* const* from, Half* a, int m, Pair* t, const Pair* end, Glide gate) {   // what the pre-delay lets through, thickened
+void diffuse(const Half* x, const Half* const* from, Half* a, int m, Pair* t, const Pair* end, Glide gate, Glide wash) {   // what the pre-delay lets through, thickened
     Half *to0 = a + m, *to1 = to0 + kStep, *to2 = to1 + kStep;
     const Half *p0 = from[0], *p1 = from[1], *p2 = from[2];
     for (; t != end; ++t) {
         const Two in = load2(x);
         gate.at += gate.by;
-        t->nearR = through(p1, to1, kDiffG, through(p0, to0, kDiffG, {gate.at * in.a, gate.at * in.b}));
-        t->nearL = through(p2, to2, kDiffG, t->nearR);
+        const float g = wash.at += wash.by;
+        t->nearR = through(p1, to1, g, through(p0, to0, g, {gate.at * in.a, gate.at * in.b}));
+        t->nearL = through(p2, to2, g, t->nearR);
         x += 2; p0 += 2; p1 += 2; p2 += 2; to0 += 2; to1 += 2; to2 += 2;
     }
 }
@@ -284,6 +289,8 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     s.dip = open(dip0, s.sizeAt == s.sizeTo, n);
     s.gate = open(gate0, s.pre == s.preTo, n);
     s.damp += ease * (s.dampTo - s.damp);
+    const float wash0 = kDiffG * (1.0f / (float)kWhole) * (float)s.wash;
+    if (const int off = s.washTo - s.wash, most = kWashes * n; off) s.wash = (int16_t)(s.wash + (off > most ? most : off < -most ? -most : off));
     s.cut += ease * (s.cutTo - s.cut);
     const int steps = n / 2, m = s.w & kMask;
     Pair t[kMost / 2];
@@ -293,7 +300,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     Row near[kRings][2];
     const Half* from[kRings];
     follow(s, q, m, steps, near, from);
-    diffuse(pre + ((s.w - s.pre) & kPreMask), from + kLines, a, m, t, end, {gate0, 4.0f * (s.gate - gate0) * inv});
+    diffuse(pre + ((s.w - s.pre) & kPreMask), from + kLines, a, m, t, end, {gate0, 4.0f * (s.gate - gate0) * inv}, {wash0, 4.0f * (kDiffG * (1.0f / (float)kWhole) * (float)s.wash - wash0) * inv});
     const bool moves = (s.moves = s.moves && moving(s)) || dip0 != 1.0f || s.dip != 1.0f;
     moves ? lines<true>(s, from, q, m, t, end, slope, dip0, s.dip) : lines<false>(s, from, q, m, t, end, slope, dip0, s.dip);
     moves ? inLoop<true>(s, from + kLines + kDiff, q, a + kDiff * kStep, m, t, end, slope) : inLoop<false>(s, from + kLines + kDiff, q, a + kDiff * kStep, m, t, end, slope);
@@ -315,11 +322,12 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
 float cost(const int16_t*) { return 1.0f; }
 
 const Preset kPresets[] = {
-    // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT
-    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350}},   // count-ok: values, as the rows below
-    {"TILED HALL", {400, 0, 800, 600, 1000, 15, 600, 550}},
-    {"SOFT FLOOR", {500, 0, 1000, 900, 350, 35, 100, 250}},
-    {"NEXT DOOR", {900, 0, 500, 450, 150, 8, 300, 100}},
+    // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT, DIFFUSION
+    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350, 1000}},   // count-ok: values, as the rows below
+    {"TILED HALL", {400, 0, 800, 600, 1000, 15, 600, 550, 1000}},
+    {"SOFT FLOOR", {500, 0, 1000, 900, 350, 35, 100, 250, 1000}},
+    {"NEXT DOOR", {900, 0, 500, 450, 150, 8, 300, 100, 1000}},
+    {"BACK YARD", {450, 0, 1000, 500, 750, 20, 800, 450, 100}},
 };
 
 }  // namespace
@@ -327,7 +335,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kRoom;
 constexpr EffectDesc kRoom = {
     core::unit::LaneRoom, "ROOM", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), (kPreStep + kRings * kStep + kRow) * sizeof(Half), 0.35f,
-    {{DECAY, 1000}, {DAMP, 1000}, {kNoValue, 0}, {kNoValue, 0}},   // count-ok: how far a mover takes each
+    {{DECAY, 1000}, {DAMP, 1000}, {DIFFUSION, 1000}, {kNoValue, 0}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kRoom), "ROOM fits its unit");

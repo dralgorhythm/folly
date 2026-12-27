@@ -614,7 +614,7 @@ int main(int argc, char** argv) {
         const float hz = 200.0f * std::pow(20.0f, 0.46f);
         const auto at = [&](int feedback, float times) {   // dB of a sine that many times the corner
             alignas(8) unsigned char state[cap::kFxStateBytes] = {};
-            const int16_t v[cap::kFxValues] = {1000, 0, 0, 0, 460, (int16_t)feedback, 0, 1000};   // (RATE lowest, DEPTH 0)
+            const int16_t v[cap::kFxValues] = {1000, 0, 0, 0, 460, (int16_t)feedback, 0, 1000, 2};   // (RATE lowest, DEPTH 0)
             d.start(state, nullptr, kSr);
             d.set(state, v, {});
             double in = 0, out = 0;

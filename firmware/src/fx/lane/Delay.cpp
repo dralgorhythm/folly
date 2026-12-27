@@ -3,13 +3,14 @@
 #include "fx/lane/LaneFx.h"
 #include "lean/LeanDsp.h"
 
-// DELAY for one lane: one mono line, so its echoes sit in the middle; the shared DELAY on MIX has two, and the models that need them.
-// DIGITAL: clean. TAPE: AGE brings wow, flutter, saturation and a darker loop. LORES: CRUSH lowers rate and bits, again on every pass.
+// DELAY for one lane: one mono line. SPREAD reads it a second time for the right ear, later: a little at first, which is
+// wide, and at full half an echo later, so they answer from side to side. The shared DELAY on MIX has two lines, and the models that need them.
+// DIGITAL: clean; SMEAR blurs each echo, and the next one more. TAPE: AGE brings wow, flutter, saturation and a darker loop. LORES: CRUSH lowers rate and bits, again on every pass.
 namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { TIME = kOwn, FEEDBACK, TONE, LOW_CUT, MOD, AGE, CRUSH, kParams };
+enum Param : uint8_t { TIME = kOwn, FEEDBACK, TONE, LOW_CUT, MOD, AGE, CRUSH, SPREAD, SMEAR, kParams };
 enum Model { DIGITAL, TAPE, LORES, kModels };
 
 const char* const kModelNames[] = {"DIGITAL", "TAPE", "LORES"};
@@ -31,11 +32,13 @@ const ParamDef kDefs[kParams] = {
     {"MOD", 0, 1000, 0, core::Display::Permille, 0, nullptr},
     {"AGE", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"CRUSH", 0, 1000, 500, core::Display::Permille, 0, nullptr},
+    {"SPREAD", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
+    {"SMEAR", 0, 1000, 0, core::Display::Permille, 0, nullptr},
 };
 const uint8_t kPages[kModels][cap::kPageKnobs] = {
-    {TIME, FEEDBACK, TONE, kNoValue, MOD, kNoValue, LOW_CUT, WET},   // (LOW CUT where every effect has it)
-    {TIME, FEEDBACK, TONE, kNoValue, MOD, AGE, LOW_CUT, WET},
-    {TIME, FEEDBACK, TONE, kNoValue, MOD, CRUSH, LOW_CUT, WET},
+    {TIME, FEEDBACK, TONE, SPREAD, MOD, SMEAR, LOW_CUT, WET},   // (LOW CUT where every effect has it)
+    {TIME, FEEDBACK, TONE, SPREAD, MOD, AGE, LOW_CUT, WET},
+    {TIME, FEEDBACK, TONE, SPREAD, MOD, CRUSH, LOW_CUT, WET},
 };
 
 constexpr int kRing = 65536, kMask = kRing - 1;   // int16
@@ -48,6 +51,9 @@ constexpr float kLoud = 1.12f;   // the echoes against what goes in (tests/fx/la
 constexpr float kGlide = 1.0f / (0.12f * 44100.0f);   // a turn of TIME slides like tape
 constexpr float kMaxHold = 16.0f, kFewest = 0.5f, kQuiet = 1.0f / kStore16;   // LORES: a held sample's length at most; a step is at most half the echo's own level
 
+constexpr int kBlurs[] = {113, 67};   // SMEAR: two all-passes in the way back, 2.6 and 1.5 ms
+constexpr float kBlur = 0.65f, kUnheard = -0.25f;
+
 struct State {
     int32_t w;
     float sr;
@@ -59,6 +65,10 @@ struct State {
     float holdInc, quant, holdPh, hold, level;
     float loud, inE, outE;       // the echoes' peak, falling slowly; LORES: the energy into its steps, and out of them
     int32_t model;
+    float aside, at2, lp2, hp2, hold2;   // the right ear: how much later it reads, and what it keeps of its own
+    float blur, blurTo, blurOn;  // SMEAR: how much of itself each pass hands on, and 0 to 1 as it comes in
+    uint8_t ba, bb;              // SMEAR's places
+    int16_t za[kBlurs[0]], zb[kBlurs[1]];
 };
 static_assert(sizeof(State) <= cap::kFxStateBytes, "DELAY's state");
 
@@ -91,12 +101,57 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     s.flutter = v[MODEL] == TAPE ? 2.0f * c : 0.0f;
     s.holdInc = v[MODEL] == LORES ? 1.0f / (1.0f + (kMaxHold - 1.0f) * c * c) : 1.0f;
     s.quant = lean::fastExp2(-15.0f + 12.0f * c);
-    if (s.at == 0.0f) { s.at = s.to; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo; s.drive = s.driveTo; }
+    const float wide = (float)v[SPREAD] * 0.001f, later = 0.5f * wide * wide * samples;
+    s.aside = samples + later > kMostBack - 800.0f ? -later : later;   // (no room for later: as much sooner)
+    s.blurTo = v[MODEL] == DIGITAL ? kBlur * (float)v[SMEAR] * 0.001f : 0.0f;
+    if (s.blurTo > 0.0f) s.to -= (float)(kBlurs[0] + kBlurs[1]);   // (what the two hold it up by: an echo stays in time)
+    if (s.at == 0.0f) { s.at2 = s.to + s.aside; s.blur = s.blurTo; s.blurOn = s.blurTo > 0.0f ? 1.0f : kUnheard; s.at = s.to; s.fb = s.fbTo; s.tone = s.toneTo; s.cut = s.cutTo; s.drive = s.driveTo; }
 }
 
 inline float sat(float x) {   // flat at +-1.5 in, +-1 out, unity slope at 0
     x = lean::fclamp(x, -1.5f, 1.5f);
     return x - 0.14814815f * x * x * x;
+}
+
+// SMEAR, on the block just written: every pitch as loud as it was, its attack drawn out
+DBOY_COLD void blurred(State& s, int16_t* ring, int n) {
+    const float step = 1.0f / 1024.0f, to = s.blurTo > 0.0f ? 1.0f : 0.0f, dg = (s.blurTo - s.blur) * step;
+    float g = s.blur, on = s.blurOn;
+    const auto pass = [&g](float v, int16_t& z) {
+        const float y = load16(z), in = v - g * y;
+        z = store16(in);
+        return y + g * in;
+    };
+    int a = s.ba, b = s.bb;
+    for (int i = 0; i < n; ++i) {
+        int16_t& at = ring[(s.w + i) & kMask];
+        g += dg;
+        on = on < to ? fminf(on + step, to) : fmaxf(on - step, to);   // (under 0: heard once its lines hold this sound and not an old one)
+        const float x = load16(at);
+        at = cut16(x + fmaxf(on, 0.0f) * (pass(pass(x, s.za[a]), s.zb[b]) - x));
+        if (++a == kBlurs[0]) a = 0;
+        if (++b == kBlurs[1]) b = 0;
+    }
+    s.ba = (uint8_t)a; s.bb = (uint8_t)b; s.blur = g; s.blurOn = on == 0.0f && to == 0.0f ? kUnheard : on;
+}
+
+// The right ear's echoes, from its own place on the line, through what the left ones go through. Before the block is written
+DBOY_COLD void aside(State& s, const int16_t* ring, float to, float* out, int n) {
+    const float from = s.at2, next = lean::fclamp(from + (float)n * kGlide * (to - from), kLeastBack, kMostBack), dt = (next - from) / (float)n;
+    readLine16(ring, kMask, s.w, from + dt, dt, out, n);
+    const float step = fminf(s.quant, kFewest * fmaxf(s.level, kQuiet));
+    float lp = s.lp2, hp = s.hp2, ph = s.holdPh, hold = s.hold2;
+    for (int i = 0; i < n; ++i) {
+        lp += s.tone * (out[i] - lp);
+        hp += s.cut * (lp - hp);
+        float y = lp - hp;
+        if (s.model == LORES) {
+            if ((ph += s.holdInc) >= 1.0f) { ph -= 1.0f; hold = (float)lean::floorInt(y / step + 0.5f) * step; }
+            y = hold;
+        }
+        out[i] = kLoud * y;
+    }
+    s.at2 = next; s.lp2 = lp; s.hp2 = hp; s.hold2 = hold;
 }
 
 template <int M>
@@ -124,8 +179,10 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
     const float step = fminf(s.quant, kFewest * level), invStep = M == LORES ? 1.0f / step : 0.0f;
     float holdPh = s.holdPh, hold = s.hold, all = 0.0f, inE = 0.0f, outE = 0.0f;
     const int w = s.w;
-    float echo[kMost];
+    float echo[kMost], right[kMost];
     readLine16(ring, kMask, w, from + dt, dt, echo, n);   // `from` samples back, `dt` further at each
+    const bool wide = s.aside != 0.0f || fabsf(s.at2 - from) > 0.5f;
+    if (wide) aside(s, ring, to + s.aside, right, n);
     for (int i = 0; i < n; ++i) {
         float y = echo[i];
         fb += dfb;
@@ -151,12 +208,15 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }
+    if (wide) for (int i = 0; i < n; ++i) { or_[i] = right[i]; pk = fmaxf(pk, fabsf(right[i])); }
+    else { s.at2 = next; s.lp2 = lp; s.hp2 = hp; s.hold2 = hold; }
     s.at = next; s.fb = fb; s.tone = tone; s.cut = cut; s.lp = lp; s.hp = hp; s.holdPh = holdPh; s.hold = hold; s.level = level;
     if (M == LORES) {
         const float keep = 1.0f - (float)n * kListen;
         s.inE = s.inE * keep + inE;
         s.outE = s.outE * keep + outE;
     }
+    if (M == DIGITAL && (s.blurOn != kUnheard || s.blurTo > 0.0f)) blurred(s, ring, n);
     s.loud = fmaxf(pk, s.loud * (1.0f - (float)n * kFall));
     s.w = (w + n) & kMask;
     return pk + 0.0f * (all + s.hp);   // (fmaxf drops what is not a number: this shows it)
@@ -168,14 +228,16 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
 }
 
-float cost(const int16_t*) { return 0.55f; }
+float cost(const int16_t* v) { return 0.55f + (v[SPREAD] > 0 ? 0.2f : 0.0f) + (v[MODEL] == DIGITAL && v[SMEAR] > 0 ? 0.42f : 0.0f); }
 
 const Preset kPresets[] = {
-    // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH
-    {"SLAP BACK", {300, TAPE, 4, 120, 600, 350, 0, 300, 500}},   // count-ok: values, as the rows below
-    {"OFF BEAT", {350, DIGITAL, 13, 400, 700, 400, 0, 400, 500}},
-    {"DUB TAIL", {450, TAPE, 14, 740, 350, 500, 150, 800, 500}},
-    {"BROKEN TOY", {500, LORES, 11, 500, 800, 450, 0, 400, 750}},
+    // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH, SPREAD, SMEAR
+    {"SLAP BACK", {300, TAPE, 4, 120, 600, 350, 0, 300, 500, 0, 0}},   // count-ok: values, as the rows below
+    {"OFF BEAT", {350, DIGITAL, 13, 400, 700, 400, 0, 400, 500, 0, 0}},
+    {"DUB TAIL", {450, TAPE, 14, 740, 350, 500, 150, 800, 500, 0, 0}},
+    {"BROKEN TOY", {500, LORES, 11, 500, 800, 450, 0, 400, 750, 0, 0}},
+    {"TWO BOATS", {400, DIGITAL, 14, 550, 750, 400, 0, 400, 500, 1000, 0}},
+    {"SEA FOG", {450, DIGITAL, 11, 650, 550, 400, 200, 400, 500, 300, 900}},
 };
 
 }  // namespace
@@ -185,7 +247,7 @@ float echoMs(int time, float bpm) { return timeMs(time < 0 ? 0 : time < kTimesN 
 extern const EffectDesc kDelay;
 constexpr EffectDesc kDelay = {
     core::unit::LaneDelay, "DELAY", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 1.6f,
-    {{TIME, 6}, {FEEDBACK, 1000}, {TONE, 1000}, {kNoValue, 0}},   // count-ok: how far a mover takes each
+    {{TIME, 6}, {FEEDBACK, 1000}, {TONE, 1000}, {SPREAD, 1000}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kDelay), "DELAY fits its unit");

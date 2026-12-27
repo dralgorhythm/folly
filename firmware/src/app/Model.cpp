@@ -545,7 +545,7 @@ void sanitize(Phrase& ph) {
 // A lane's own effects. `left`: how many more the song has lines for; the ones past it go. One this build lacks takes no line and stays as it is.
 static void sanitizeSlots(fx::lane::Settings& s, int& left, ParamsOf paramsOf) {
     if (s.order >= fx::lane::kOrderCount) s.order = 0;
-    s.spare = 0;
+    memset(s.spare, 0, sizeof s.spare);
     for (fx::lane::Record& r : s.rec) {
         int n = 0;
         const bool known = r.effect != core::kNoUnit && paramsOf && paramsOf(r.effect, &n);
