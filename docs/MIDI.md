@@ -47,7 +47,7 @@ LANES (nine dots and INFO, then FACE ON) has it, and it is the song's (`Sound::o
 always did.
 
 - **SENDS TO** is the channel its notes go out on. The first click goes on from the channel it shows. `SAME` is the one it hears on, or a free one for a tune on lanes 8 to 10 (app/MidiMap.h).
-- **AS NOTE** sends every hit as one note, for a machine that has a sound on each. The first click is the lane's drum as General MIDI numbers it (a kick 36, a snare 38, a hat 42). `AS PLAYED` sends the tune, or the lane's TRIG NOTE where lanes share a channel.
+- **AS NOTE** sends every hit as one note, for a machine that has a sound on each. The first click is the lane's drum as General MIDI numbers it (a kick 36, a snare 38, a hat 42). `AS PLAYED` sends the tune, or the lane's TRIG NOTE where lanes share a channel. CLEAR held and the knob turned goes straight back to it, and so for the other three.
 - **PLAYS**: `HERE + OUT`, `OUT ONLY` or `HERE ONLY`. A lane on `OUT ONLY` is silent here (its lane key says so, and HOME draws its shutters), and a keyboard that plays it is sent on to the machine on the lane's channel, with its bend, wheel and pressure;
   with THRU on and the keyboard on that same channel, THRU has sent it already. A lane on `HERE + OUT` sends out what the song plays, not what a keyboard plays: the keyboard goes on with THRU.
 - **PATCH** sends a Program Change on the lane's channel: when the knob has rested (0.4 s; so has SENDS TO's) and when a song brings another, and never again by itself: a synth

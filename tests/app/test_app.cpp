@@ -2698,8 +2698,9 @@ static void testLearn() {
         ok(has(r.toast(), "UNDONE") && memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 3, "the next press undoes the song's last change, as on any page: " + r.toast());
         r.shiftKey(Key::SongK);
         ok(!memcmp(&was, r.pj, sizeof was), "and REDO has it again");
-        r.turn(4, 9); r.sv.now += 3000; r.key(Key::Clear); r.sv.now += 500; r.key(Key::Clear);
-        ok(r.ui->controllers().count() == 2 && r.ui->controllers().find(75, 0) < 0, "forgotten again, from the end of the list");
+        ok(r.ui->controllers().at(1).cc == 75 && r.val(4) == "2/3", "the row is in its old place, and under the hand: " + r.val(4));
+        r.sv.now += 3000; r.key(Key::Clear); r.sv.now += 500; r.key(Key::Clear);
+        ok(r.ui->controllers().count() == 2 && r.ui->controllers().find(75, 0) < 0, "forgotten again");
         r.ui->midiKnobs();
         ok(!has(r.sv.controllers, "75 1") && has(r.sv.controllers, "76 5"), "the card has it so: " + r.sv.controllers);
         for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.key(Key::Clear); }
