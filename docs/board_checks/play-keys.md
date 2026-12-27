@@ -1,4 +1,4 @@
-# KEYS: the lane keys play the lane picked (#1929)
+# The lane keys play the lane picked (#1929)
 
 **Waits for:** #1206
 
@@ -6,6 +6,8 @@
 
 **Check:** on HOME pick a lead, hold nine dots and press the tuning fork. Play keys 1 to 8 with one hand and turn CUTOFF with the other. Then hold nine dots with the right thumb and play keys 6 to 10 with the same hand. Then play over the running song.
 
-**Pass:** the notes start with the finger and end with it, the semitones can be reached with one hand without looking, and stepping an octave with 9 or 10 never comes by accident. If the thumb can't stay on nine dots, the semitone needs another key.
+Then EXCITE, without nine dots: hold the fork and play five notes, let go, and press a lane key.
 
-**Lit notes (the dot, with KEYS on):** light one note, then three, stopped and over the running song, and turn CUTOFF and RESO with both hands. **Pass:** the turns are even, stay on the song's lines, and nothing rings on after STOP, the dot or another lane.
+**Pass:** with the fork held they are notes and the page stays, let go they are the lanes. The notes start with the finger and end with it, the semitones can be reached with one hand without looking, and stepping an octave with 9 or 10 never comes by accident. If the thumb can't stay on nine dots, the semitone needs another key.
+
+**Lit notes (the dot, while the lane keys are notes):** light one note, then three, stopped and over the running song, and turn CUTOFF and RESO with both hands. **Pass:** the turns are even, stay on the song's lines, and nothing rings on after STOP, the dot or another lane.

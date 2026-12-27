@@ -880,6 +880,9 @@ inline const ScreenStateList& screenStates() {
         {"browse-kits", [](Rig& r) { r.key(Key::PartK); for (int i = 0; i < 30; ++i) r.ui->turn(0, -1); r.key(Key::Right); r.key(Key::Right); r.key(Key::Ok); }},
         {"toast", [](Rig& r) { r.key(Key::Mute); r.key(Key::Mute); r.ui->say(Toast::LaneMuted, 1); }},
         {"step_play", [](Rig& r) { r.stepNext(); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},
+        {"step_lanes", [](Rig& r) { makeDemo(*r.pj); setSource(r.lane(6), SRC_STEPS); r.ui->layerDown(6); r.ui->layerUp(6); r.key(Key::Sub); r.tp.playing = 1; r.tp.shownStep = 5; r.ui->tick(); }},   // its key pressed: the lane keys are the lanes, and the page says how they become steps
+        {"harmony_keys", [](Rig& r) { makeDemo(*r.pj); r.shiftKey(Key::Info); r.ui->tick(); }},   // nine dots and I: they stay chords
+        {"world_doors", [](Rig& r) { r.starter("S33", 0, 18 * 375); r.shiftKey(Key::Osc1); }},   // nine dots and the wave: they stay the yard's doors
         {"step_empty", [](Rig& r) { r.stepNext(); setSource(r.lane(0), SRC_STEPS); r.shiftKey(Key::Right); }},
         {"slice", setupSlice},
         {"slice_edit", [](Rig& r) { setupSlice(r); r.key(Key::Ok); r.ui->turn(0, 1); r.ui->turn(1, 1); }},   // OK on the SLICE face: the slices one by one, the second one chosen and moved
@@ -1035,7 +1038,7 @@ inline const ScreenStateList& screenStates() {
         {"deck-table", [](Rig& r) {   // DECK's TABLE face (design 13.2): the hand dealt, one card down, the third slot picked
              handDeal(r);
              r.key(Key::Glob);
-             r.ui->layerDown(1); r.ui->layerUp(1);
+             r.ui->keyDown(Key::Glob); r.ui->layerDown(1); r.ui->layerUp(1); r.ui->keyUp(Key::Glob);
              r.key(Key::Down); r.key(Key::Down);
          }},
         {"deck-table-mint", [](Rig& r) {   // a card just minted (design 13.3): TEMP held on FILTER, the third slot emptied, the three bars pressed

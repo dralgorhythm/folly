@@ -1,4 +1,4 @@
-"""CABLES (nine dots + I): the house at dusk, a pole each side of it. python3 cables.py OUT.png, then tools/bake_backdrop.py it to
+"""CABLES (nine dots + the top F): the house at dusk, a pole each side of it. python3 cables.py OUT.png, then tools/bake_backdrop.py it to
 tests/board/backdrops/cables.nbd. What stands still is here; the wires, the lamps and the ten windows are drawn by gfx/pages/Cables.cpp, whose
 places these are: one flat band of sky from row 110 to 130 for the words, the insulators on the house at rows 58 and 106, the poles at columns 21 and 297, their arms at rows 48 and 98."""
 import sys

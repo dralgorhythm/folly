@@ -128,6 +128,7 @@ The device's messages say what happened; this page says how. Every page key open
 | Key | How | Where | Does |
 |---|---|---|---|
 | F (top right row) | press | anywhere | opens PROJECTS; again: the page before |
+| F (top right row) | SHIFT + | anywhere | CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what |
 | D | press | anywhere | opens SOUNDS; again: the page before |
 | D | press | SOUNDS | back to the page before |
 | double ring | press | anywhere | opens MIX (MIX, SCOPE, EQ); again: the page before |
@@ -135,16 +136,15 @@ The device's messages say what happened; this page says how. Every page key open
 | double ring | SHIFT + | anywhere | the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's |
 | sine wave | press | anywhere | opens WORLD; again: the page before |
 | sine wave | hold | anywhere | held, the lane keys send lanes into the World on show, and out of theirs, all on one bar line (again: that lane stays) |
+| sine wave | SHIFT + | anywhere | WORLD, and the lane keys stay the things of a World that has some to play (SWITCHYARD's doors). Again, L tapped, or another page: they are the lanes |
 | tuning fork | press | anywhere | opens NOTES; again: the page before |
-| tuning fork | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| tuning fork | hold | NOTES | held on: a lane key is that lane, and the page stays |
+| tuning fork | hold | anywhere | + lane keys: the notes of the lane in hand, 1 to 8 the song's scale from the key note, 9 and 10 an octave down and up (NOTES on a sliced lane: its first ten slices). On a page of its sound the page and its knobs stay; from any other, NOTES is there while it is held |
 | tuning fork | press | NOTES | a step picked: the knobs are the whole lane's again. None: back to the page before |
-| tuning fork | SHIFT + | anywhere | KEYS: on the pages of one lane's sound (EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it, as they always do on NOTES: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. From any other page it opens NOTES. Again, or L: the lane keys are the lanes |
+| tuning fork | SHIFT + | anywhere | the lane keys stay notes, along the pages of the lane's sound too (EXCITE, BODY, COLOUR, SOUNDS, MOD, FX), and nine dots held is then a semitone higher; from any other page it opens NOTES. Again, L tapped, or another page: they are the lanes |
 | ring between dots | press | anywhere | opens STEPS; again: the page before |
-| ring between dots | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
-| ring between dots | hold | STEPS | held on: a lane key is that lane, and the page stays |
+| ring between dots | hold | anywhere | + lane keys 1 to 8: those of the eight steps on show, on or off, with REC or without; held on, a step's knobs. Let go, the page before is back |
 | ring between dots | press | STEPS | a step picked: the knobs are the whole lane's again. None: back to the page before |
-| ring between dots | SHIFT + | STEPS | back to the music: the page goes with the song again |
+| ring between dots | SHIFT + | anywhere | STEPS, and the lane keys stay its steps. Again, L tapped, or another page: they are the lanes |
 | curve (left) | press | anywhere | opens EXCITE; again: the page before |
 | curve (left) | hold | anywhere | borrow its page: use a knob or a key there, let go, and the page before is back, on the same step |
 | curve (middle) | press | anywhere | opens BODY; again: the page before |
@@ -164,26 +164,16 @@ The device's messages say what happened; this page says how. Every page key open
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
 | I | press | anywhere | opens INFO (HARMONY, EVENING, FINDS, CREDITS); again: the page before |
-| I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the chord where you stand on HARMONY, and the lanes that play chords sound it while the key is down |
+| I | hold | anywhere | + lane keys 1 to 7: the chords I to VII, 8 the last again. Playing, a chord lands on the bar (nine dots too: now), and REC writes it into the slot, or into the song while it plays. Stopped, the lanes that play chords sound it while the key is down, and on HARMONY REC writes it where you stand and you step on |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
-| I | SHIFT + | anywhere | CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what |
+| I | SHIFT + | anywhere | HARMONY, and the lane keys stay its chords. Again, L tapped, or another page: they are the lanes |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
-| lane keys 1-10 | press | HOME | play the lane's sound and select the lane |
-| lane keys 1-10 | SHIFT + | HOME | select the lane without playing it |
-| lane keys 1-10 | press | the sound pages, MOD, FX, SOUNDS | play the lane's sound and select the lane (nine dots held: select it in silence) |
-| lane keys 1-10 | press | DECK HAND | the hand's cards: key n lands card n on the bar, or lifts it when it is down |
-| lane keys 1-10 | SHIFT + | DECK HAND | the hand's card lands or lifts now |
-| lane keys 1-10 | press | HARMONY | keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the chord where you stand and you step on (at the NEXT berth one more is tied up), and the lanes that play chords sound it while the key is down |
-| lane keys 1-10 | SHIFT + | HARMONY | playing, the chord plays now; stopped, you go to that chord of the jetty |
-| lane keys 1-10 | press | STEPS | 1 to 8 are the eight steps on show, on or off |
-| lane keys 1-10 | press | NOTES | play the lane: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up (a sliced lane: its first ten slices). A hit picked takes the note; REC on writes, playing where it falls, stopped one step after another |
-| lane keys 1-10 | hold | STEPS | a step, or several: the knobs are theirs alone, and stay so until the page's key, a tap or an arrow; meanwhile the arrows make them longer or shorter, + and − go an octave (on a sliced lane four slices), and C, P and the small ring work on them |
-| lane keys 1-10 | SHIFT + | STEPS | select the lane |
-| lane keys 1-10 | press | anywhere | select the lane, in silence |
-| lane keys 1-10 | press | MIX | select the lane; while nothing plays, hear its sound too |
+| lane keys 1-10 | press | anywhere | play the lane's sound and select the lane, on every page (REC on: it is recorded), until another key is held or nine dots has turned them |
+| lane keys 1-10 | SHIFT + | anywhere | select the lane without a sound (while they are notes: a semitone higher) |
+| lane keys 1-10 | press | MIX | select the lane, in silence; so it is on every page of the whole mix, in gold |
 | lane keys 1-10 | hold | MIX | several at once: the knobs in the lane's colour turn those lanes together, each from where it is |
-| lane keys 1-10 | SHIFT + | MIX | solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go |
+| lane keys 1-10 | hold | STEPS | as steps, one or several: the knobs are theirs alone, and stay so until the page's key, a tap or an arrow; meanwhile the arrows make them longer or shorter, + and − go an octave (on a sliced lane four slices), and C, P and the small ring work on them |
+| lane keys 1-10 | press | NOTES | as notes: play the lane. A hit picked takes the note; REC on writes, playing where it falls, stopped one step after another |
 | lane keys 1-10 | press | INFO EVENING | knock back: the lane plays, and while the song is stopped it is answered |
-| lane keys 1-10 | SHIFT + | INFO EVENING | select the lane without playing it |
