@@ -47,9 +47,9 @@ always did.
 
 - **SENDS TO** is the channel its notes go out on. `SAME` is the one it hears on, or a free one for a tune on lanes 8 to 10 (app/MidiMap.h).
 - **AS NOTE** sends every hit as one note, for a machine that has a sound on each. `AS PLAYED` sends the tune, or the lane's TRIG NOTE where lanes share a channel.
-- **PLAYS**: `HERE + OUT`, `OUT ONLY` or `HERE ONLY`. A lane on `OUT ONLY` is silent here (its lane key says so, and HOME draws its shutters), and a keyboard that plays it is sent on to the machine on the lane's channel;
+- **PLAYS**: `HERE + OUT`, `OUT ONLY` or `HERE ONLY`. A lane on `OUT ONLY` is silent here (its lane key says so, and HOME draws its shutters), and a keyboard that plays it is sent on to the machine on the lane's channel, with its bend, wheel and pressure;
   with THRU on and the keyboard on that same channel, THRU has sent it already. A lane on `HERE + OUT` sends out what the song plays, not what a keyboard plays: the keyboard goes on with THRU.
-- **PATCH** sends a Program Change on the lane's channel: when it is turned and when a song brings another, and never again by itself: a synth
+- **PATCH** sends a Program Change on the lane's channel: when the knob has rested (0.4 s; so has SENDS TO's) and when a song brings another, and never again by itself: a synth
   that hears its program once more loads it afresh, and what was turned on it is gone. One switched on late gets it when PATCH is turned away and back. `LEAVE` sends none.
   A machine that answers with the same message changes nothing here, and neither does a pedal that sends that very program on that channel: with SONG CHANGE on, give it
   another channel.
@@ -78,7 +78,8 @@ a third from one pulse to the next looks the same, and does the same.
 A Ground, a slot or a song you pick while the other machine is silent comes in with step 1 when it starts again.
 
 While the machine that leads is silent, two seconds after its last tick or before the first pulse, the transport at the bottom of every page says `WAITS ON MIDI` or
-`WAITS ON SYNC`. If its cable comes out, turn CLOCK IN or PULSES IN back to `IGNORE`: Folly goes on alone from the step it was on. Turned to `FOLLOW` while Folly
+`WAITS ON SYNC`. If its cable comes out, turn CLOCK IN or PULSES IN back to `IGNORE`: Folly goes on alone from the step it was on.
+While it still ticks, `IGNORE` waits for STOP (CABLES says `leads until STOP`), so a slip of the knob doesn't part Folly from the drummer. Turned to `FOLLOW` while Folly
 plays, they count from the next STOP.
 
 **RATE IN and RATE OUT** are pulses to a quarter note: 1, 2, 4, 8, 24 or 48. A rate can't be heard from the pulses, so it has to be set. Two is what volcas and Pocket
@@ -100,6 +101,11 @@ same channels.
 
 **THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows). A note's end goes on if its start did, also after
 THRU is turned off.
+
+SENDS turned while Folly plays: without START in it, the machine after this one is sent a STOP; with it again, it starts on the next bar.
+
+**STOP while nothing plays** lets go of every key and pedal still held from outside, here and on the machine THRU goes to. A cable pulled under a key never sends that
+key's end. THRU turned off puts the pedals and bends it passed on back at rest.
 
 **OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it, and what a lane sent never goes out
 again. When eight notes or controls in a row have come back in the order they went, the screen says `OUT GOES INTO IN` and from then on each start is dropped as it
@@ -135,6 +141,7 @@ Hold INFO's key, turn the knob, then move the controller. The knob itself stays 
   a controller from the table above that you move next does nothing until it rests: it was meant for that knob.
 - **Which controllers:** any CC but 1, 64 and 120 up, on the channel it was taught on: the same CC on another channel is another controller. One of the CCs in the table above can learn too,
   and then does only that on that channel.
+- **A fader of 14 bits** sends two controllers: the coarse one is taught, the fine one is left out. NRPN and RPN numbers (CC 96 to 101) teach nothing.
 - **What it remembers:** the lane and the knob, not the page. A knob of an engine the lane no longer plays waits until that engine is back. A World's knob is that knob of
   whatever World is in the slot, on the Ground that plays.
 - **0 to 127 is the whole knob**, travelled as your hand turns it: a level or a time moves in small steps where small steps are heard. A knob with its rest in the middle

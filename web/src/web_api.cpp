@@ -628,7 +628,6 @@ EMSCRIPTEN_KEEPALIVE void wb_init() {
     W->inst->init(kSr, *W->pj, W->tp, *W->lib);
     W->inst->setClockMs([]() -> uint32_t { return W->nowMs(); });   // the sequencer stamps when a lane played (the layer LED flash)
     W->inst->setMidi(&W->midiQ, nullptr);
-    W->inst->setLivePart(0);
     W->frameArena = (uint8_t*)aligned_alloc(8, 1 << 20);
     W->canvas = new gfx::Canvas(W->frameArena, 1 << 20);
 }
@@ -989,6 +988,7 @@ EMSCRIPTEN_KEEPALIVE void wb_render(float* left, float* right, int frames) {
     Web& w = *W;
     w.sv.now = w.nowMs();
     w.ui->tick();
+    w.inst->setLivePart(w.ui->part());   // (as main.cpp does)
     if (w.previewUntil && (int32_t)(w.nowMs() - w.previewUntil) >= 0) { w.previewUntil = 0; w.sv.previewOver(); }
     w.loadBanks();
     w.hearWaiting();

@@ -206,7 +206,7 @@ class LearnedList {
         Learned& l = e_[n_++];
         l.cc = (uint8_t)cc;
         l.channel = (uint8_t)channel;
-        l.want = -1;
+        l.want = l.last = -1;
         l.knob = r;
         return true;
     }
@@ -234,6 +234,7 @@ class LearnedList {
     }
     void parse(const char* t) {
         n_ = 0;
+        if (!strncmp(t, "\xEF\xBB\xBF", 3)) t += 3;   // count-ok: the mark some editors put before a text
         while (*t) {
             KnobRef r;
             const int cc = number(t, kCcTop), ch = number(t, 16);   // count-ok: MIDI's channels
