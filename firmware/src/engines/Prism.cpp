@@ -827,7 +827,7 @@ PRISM_COLD void vaWave(Wave& W, float shape) {
     W.w = 0x80000000u;
     if (shape < 1.0f / 3.0f) { const float t = 3.0f * shape; W.aTri = 1.0f - t; W.aSaw = t; }
     else if (shape < 2.0f / 3.0f) { const float t = 3.0f * shape - 1.0f; W.aSaw = 1.0f - t; W.aSq = t; }
-    else { const float t = 3.0f * shape - 2.0f; W.aSq = 1.0f; W.w = (uint32_t)((0.5f - 0.42f * t) * 4294967296.0f); }
+    else { const float t = fminf(3.0f * shape - 2.0f, 1.0f); W.aSq = 1.0f; W.w = (uint32_t)((0.5f - 0.42f * t) * 4294967296.0f); }   // (no narrower: a SHAPE from outside its knob would have no width at all)
     W.dc = W.aSq * (2.0f * (float)W.w * kInvPhase - 1.0f);
 }
 

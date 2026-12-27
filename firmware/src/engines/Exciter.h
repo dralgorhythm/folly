@@ -66,7 +66,7 @@ inline void compile(const Knobs& k, float sr, Patch& p) {
     p.invSr = 1.0f / sr;
     p.bounce = lean::fclamp((float)k.bounce * 0.001f, 0.0f, 1.0f);
     const float tone = lean::fclamp((float)k.noiseTone * 0.001f, -1.0f, 1.0f);
-    p.rise = k.rise > 0 ? (float)k.rise * 0.001f * sr : 0.0f;
+    p.rise = lean::fclamp((float)k.rise * 0.001f, 0.0f, 1.0f) * sr;   // (held to the knob, as the others: a longer one is more rubs than their count holds)
     p.scatter = lean::fclamp((float)k.scatter * 0.0005f, 0.0f, 0.5f);
     p.top = tone != 0.0f ? lean::fastExp2(kTopOct * tone) : 1.0f;
     p.thin = tone > 0.0f ? tone : 0.0f;

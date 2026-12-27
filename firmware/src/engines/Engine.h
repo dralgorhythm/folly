@@ -124,6 +124,9 @@ struct EngineDesc {
 
     void  (*init   )(void* arena, const HitCtx&);
     // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts. Never per block.
+    // The values come as they are stored and the host bounds none: any int16 may arrive (the song's reader and the knobs keep to the ParamDef's range, a write the
+    // audio interrupt got into does not). compile holds what would index a table, bound a loop or tune a filter (dsp::held, EngineDsp.h), and the sound it gives
+    // is finite and ends: tests/audio/test_engine_lanes.cpp tries every engine in the registry.
     void  (*compile)(const int16_t* eff, const HitCtx&, void* patch);
     // Voice memory: all-zero bytes are a valid, idle voice of every engine, and the pool zeroes a voice when it binds it to an engine (so one
     // pool serves them all). kOneObject engines: start() on a voice that is still sounding is a re-strike, and the engine declicks it itself
