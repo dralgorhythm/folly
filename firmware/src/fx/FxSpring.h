@@ -23,11 +23,11 @@ class FxSpring {
     void resetWritePeak() { writePeak_ = 0; }
 
    private:
-    static constexpr int kSprings = 2;   // count-ok: one per side
-    static constexpr int kStages = 16;   // count-ok: allpasses per spring: the chirp's length, and the cost
-    static constexpr int kStretch = 6;   // count-ok: K: the chirp lives below sr / 2K (3.7 kHz at 44.1 kHz)
-    static constexpr int kApLine = 8;    // count-ok: each allpass's own line, a power of two above K
-    static constexpr int kPreLine = 16384, kSpringLine = 4096;   // count-ok: powers of two: 200 ms of pre-delay, a spring at its longest
+    static constexpr int kSprings = 2;
+    static constexpr int kStages = 16;   // allpasses per spring: the chirp's length, and the cost
+    static constexpr int kStretch = 6;   // K: the chirp lives below sr / 2K (3.7 kHz at 44.1 kHz)
+    static constexpr int kApLine = 8;    // each allpass's own line, a power of two above K
+    static constexpr int kPreLine = 16384, kSpringLine = 4096;   // powers of two: 200 ms of pre-delay, a spring at its longest
     std::vector<float> lines_;   // the pre-delay, a line per spring, the allpasses' lines, the glide's
     float* pre_ = nullptr;
     float* spring_[kSprings] = {};
@@ -37,8 +37,8 @@ class FxSpring {
     float sr_ = 44100.0f, size01_ = 0.5f, decay_ = 2.5f, a_ = 0.6f, kLp_ = 0.5f, kHp_ = 0.01f, g_[kSprings] = {};
     float lp_[kSprings] = {}, lp2_[kSprings] = {}, hp_ = 0.0f;
     // glideSize: a moving spring's far end is read from a short line that glide() writes ahead with the two reads faded
-    static constexpr int kFade = 256;   // count-ok: samples (6 ms)
-    static constexpr int kFarLine = 32;  // count-ok: a power of two, under a spring at its shortest
+    static constexpr int kFade = 256;   // samples (6 ms)
+    static constexpr int kFarLine = 32;  // a power of two, under a spring at its shortest
     float* far_[kSprings] = {};
     int from_[kSprings] = {}, tgt_[kSprings] = {}, fadePos_ = 0;
     bool gliding_ = false, fading_ = false;

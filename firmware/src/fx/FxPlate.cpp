@@ -22,17 +22,17 @@ static const float kArmAp = 0.55f;
 static const float kDecayScale = 1.33f, kDecayPasses = 1.9f;
 // ROOM grows by the root of DECAY from this many seconds, to twice the size at 5 s: few echoes left to ring for long come round as a pattern
 static const float kGrowFrom = 1.25f, kGrowMost = 2.0f, kGrowSteps = 32.0f;
-static constexpr int kInputAps = 4;   // count-ok: Dattorro's input diffusers, lines 0-3
+static constexpr int kInputAps = 4;   // Dattorro's input diffusers, lines 0-3
 static const float kInGain = 0.44f, kOutGain = 0.55f;     // level-matched to the HALL (tail RMS after a clap)
 static const float kCloudIn = 0.75f;                      // CLOUD's input allpasses: Dattorro's most diffuse, fixed
 static const float kCloudOut = 1.12f;
 static const float kShimmerMax = 0.7f;                    // SHIMMER 100
 
 // kModMax either way, and flatScan's margins
-static constexpr int kSwing = 2 * 40 + 8;   // count-ok: 2 * kModMax + 8
-static constexpr int kArmALine = 9;         // count-ok: arm B's delay, which arm A reads
+static constexpr int kSwing = 2 * 40 + 8;   // 2 * kModMax + 8
+static constexpr int kArmALine = 9;         // arm B's delay, which arm A reads
 // {line, thousandths of its length}, left then right. At most one tap a side per line.
-static constexpr int kTapAt[2][4][2] = {{{6, 418}, {5, 500}, {7, 696}, {9, 569}}, {{9, 702}, {8, 500}, {4, 600}, {6, 200}}};   // count-ok: two sides, four pairs
+static constexpr int kTapAt[2][4][2] = {{{6, 418}, {5, 500}, {7, 696}, {9, 569}}, {{9, 702}, {8, 500}, {4, 600}, {6, 200}}};   // two sides, four pairs
 static int tapOf(int len, int thousandths) { return len * thousandths / 1000; }
 
 static int pow2Above(int n) { int p = 1; while (p < n) p <<= 1; return p; }
@@ -46,7 +46,7 @@ DBOY_COLD void FxPlate::prepare(float sr) {
         int& b = at[isShort(i)];
         base_[i] = b;
         b += (int)(kLen[i] * kSizeMax * k) + 4 + (i == kArmALine ? (int)kModMax + 4 : 0);
-        if (isShort(i)) b = (b + 7) & ~7;   // count-ok: a cache line of floats, so a block's writes fill whole ones
+        if (isShort(i)) b = (b + 7) & ~7;   // a cache line of floats, so a block's writes fill whole ones
     }
     base_[kLines - 1] = at[0];
     at[0] += (int)((kPreMaxMs + kEarlyMs[1][2]) * 0.001f * sr) + 4;
@@ -107,7 +107,7 @@ void FxPlate::glideSize() {
 void FxPlate::sources(int i, int* at) const {
     at[TAIL] = base_[i] + len_[i] - (i == kArmALine ? kSwing : 1);   // arm A's line: the near end of the read's swing
     at[TAP_L] = at[TAP_R] = -1;
-    for (int side = 0; side < 2; ++side)   // count-ok: left, right
+    for (int side = 0; side < 2; ++side)
         for (const auto& t : kTapAt[side]) if (t[0] == i) at[TAP_L + side] = base_[i] + tapOf(len_[i], t[1]);
 }
 
@@ -279,7 +279,7 @@ __attribute__((noinline)) void FxPlate::staged(const float* in, float* outL, flo
         hp_ = hp;
     }
     {
-        static_assert(kInputAps == 4, "the input allpasses below are written out for four");   // count-ok: Dattorro's four
+        static_assert(kInputAps == 4, "the input allpasses below are written out for four");
         const float kIn = kIn_, kIn2 = 0.833f * kIn_;
         float *const h0 = Q(head_[0]), *const h1 = Q(head_[1]), *const h2 = Q(head_[2]), *const h3 = Q(head_[3]);
         const float *const t0 = Q(tail_[0]), *const t1 = Q(tail_[1]), *const t2 = Q(tail_[2]), *const t3 = Q(tail_[3]);
@@ -360,7 +360,7 @@ __attribute__((noinline)) void FxPlate::staged(const float* in, float* outL, flo
         const float og = out_, early = early_;
         // The rings the pointers below assume
         static_assert(!isShort(kTapAt[0][0][0]) && isShort(kTapAt[0][1][0]) && isShort(kTapAt[0][2][0]) && !isShort(kTapAt[0][3][0]) &&
-                      !isShort(kTapAt[1][0][0]) && isShort(kTapAt[1][1][0]) && isShort(kTapAt[1][2][0]) && !isShort(kTapAt[1][3][0]), "the taps below");   // count-ok: four a side
+                      !isShort(kTapAt[1][0][0]) && isShort(kTapAt[1][1][0]) && isShort(kTapAt[1][2][0]) && !isShort(kTapAt[1][3][0]), "the taps below");   // four a side
         const float *const l0 = P(tapL_[0]), *const l1 = Q(tapL_[1]), *const l2 = Q(tapL_[2]), *const l3 = P(tapL_[3]);
         const float *const r0 = P(tapR_[0]), *const r1 = Q(tapR_[1]), *const r2 = Q(tapR_[2]), *const r3 = P(tapR_[3]);
         if (early > 0.0f) {
@@ -434,7 +434,7 @@ __attribute__((noinline)) void FxPlate::run(const float* in, float* outL, float*
             eR *= early;
         }
         // Written out: gcc kept a loop with a select per pass
-        static_assert(kInputAps == 4, "the input allpasses below are written out for four");   // count-ok: Dattorro's four
+        static_assert(kInputAps == 4, "the input allpasses below are written out for four");
         { const float t = B(qt[0]); const float v = x + kIn * t; B(qh[0]) = v; x = t - kIn * v; }
         { const float t = B(qt[1]); const float v = x + kIn * t; B(qh[1]) = v; x = t - kIn * v; }
         { const float t = B(qt[2]); const float v = x + kIn2 * t; B(qh[2]) = v; x = t - kIn2 * v; }

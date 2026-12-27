@@ -1,5 +1,5 @@
-// DUCK (fx/Duck.h, through FxSection): a start of the source pulls a ducked part down fast and smooth and lets it back over RELEASE; a part
-// with amount 0 is untouched bit for bit; at rest the envelope costs nothing.
+// DUCK (fx/Duck.h, through FxSection): the source pulls a ducked part down fast and smooth and lets it back over RELEASE; amount 0 is untouched bit for bit;
+// at rest it costs nothing.
 #include <cmath>
 #include <cstdio>
 
@@ -61,7 +61,6 @@ int main() {
     ok(at700ms > 0.45f, "700 ms after the start it is back (RELEASE 160 ms)", at700ms);
     ok(maxStep < 0.02f, "no click: the largest sample step of a 0.5 DC part", maxStep);
     ok(untouched, "a part with amount 0 is untouched bit for bit", 0.0);
-    // at rest: no start, nothing renders
     fx::Duck d;
     d.prepare(sr);
     float env[kBlock];
@@ -70,7 +69,7 @@ int main() {
     const bool ran = d.render(env, 0, kBlock);
     d.endCall();
     ok(ran && env[4] == 0.0f && env[5] > 0.0f, "a start lands on its sample", env[5]);
-    // DUCK DEPTH (COMP value 8) through apply: 0 leaves a ducked part alone, half pulls it to half
+    // DUCK DEPTH is COMP value 8
     for (int depth : {0, 50}) {
         static fx::FxSection c;
         c.init(sr);
@@ -96,7 +95,7 @@ int main() {
         const float want = 0.5f * (1.0f - (float)(depth * 127 / 100) / 127.0f);
         ok(fabsf(least - want) < 0.01f, depth == 0 ? "DEPTH 0: the ducked part stays where it is" : "DEPTH 50%: the ducked part goes to half", least);
     }
-    {   // ATTACK: how long it takes to go down; HOLD: how long it stays there; at their feet the pump of every song before them. FOLLOW minds them too
+    {   // ATTACK: how long it takes to go down; HOLD: how long it stays there; FOLLOW minds them too
         const auto bow = [&](float attackMs, float holdMs, float atMs, bool follow) {
             fx::Duck d;
             d.prepare(sr);
@@ -115,7 +114,7 @@ int main() {
         ok(bow(4, 4, 200, false) < 0.4f && bow(4, 200, 200, false) > 0.99f && bow(4, 200, 600, false) < 0.1f, "HOLD 200 ms: it stays down that long, and then comes back", bow(4, 200, 600, false));
         ok(bow(4, 4, 230, true) < 0.5f && bow(4, 204, 200, true) > 0.9f, "and with FOLLOW, from where the source stops", bow(4, 204, 200, true));
     }
-    {   // TAILS: what DELAY gives back goes down with the pump
+    {   // TAILS: DELAY's return goes down with the pump
         const auto back = [&](int tails) {
             static fx::FxSection c;
             c.init(sr);
@@ -142,7 +141,7 @@ int main() {
         const float free = back(0), half = back(64), bowed = back(127);
         ok(free > 0.05f && half < 0.75f * free && bowed < 0.2f * free, "TAILS: the echoes go down with the pump, as far as it says", bowed / free);
     }
-    {   // FOLLOW: the dip is the source as it sounds. A kick 12 dB softer dips half as far, a long one holds, and a stem keeps the source out and the dip in
+    {   // FOLLOW: the dip is the source as it sounds: a kick 12 dB softer dips half as far, a long one holds
         const auto dips = [&](float follow, float hard, float ringMs, bool stem, float& back, float& leak) {
             static fx::FxSection c;
             c.init(sr);

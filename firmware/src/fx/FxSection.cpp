@@ -285,7 +285,7 @@ void FxSection::layMix(const FxSettings& fx, uint8_t off, const float by[app::kM
     const auto kept = [](float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; };
     if (!(off >> app::OFF_PUNCH & 1))
         punch_.set(punchAmount(fx.punch[kPunchAmount]) + (int)(at(app::MIX_FILTER) * 1000.0f), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0) + (int)(at(app::MIX_RESO) * 1000.0f));
-    width_.set(kept(mixWidth(fx.punch[kPunchWidth]) + at(app::MIX_WIDTH), 0.0f, 2.0f));   // count-ok: WIDTH's own ends
+    width_.set(kept(mixWidth(fx.punch[kPunchWidth]) + at(app::MIX_WIDTH), 0.0f, 2.0f));
     if (!(off >> app::OFF_EQ & 1)) {
         const auto db = [&](int knob, int t) { return kept(toneDb(fx.punch[knob]) + at(t) * kToneDb, -kToneDb, kToneDb); };
         const float tilt = tiltDb(fx.punch[kPunchTilt]);

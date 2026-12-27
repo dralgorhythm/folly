@@ -1,8 +1,5 @@
-// Loom (W06): every preset inside LoomBounds.h (grid, density, silence, exact period, Energy floor), the draft's
-// own properties (FLOAT nests, SHIFT 0 is unison, the shuttle's strum turns each pick, rank = the float's place in a
-// twill), Mischief as thread errors, exact CYCLE loops, the Energy subset rule, the faces on a garbled copy, hit
-// goldens (every preset x 3 seeds x 16 bars, Mischief 0 and 48) and the host cost per tick. The same binary runs
-// under WASM (node) against the same golden file.
+// Loom inside LoomBounds.h, the draft's own properties, Mischief as thread errors, CYCLE loops, and hit goldens. WASM (node) runs it against the
+// same file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,8 +88,7 @@ static void testGroove() {
         }
 }
 
-// The cloth repeats every period picks at Mischief 0 (the warps each pick lifts), the hit list exactly every period
-// picks rounded up to an even count (the shuttle turns each pick), and the seed changes nothing.
+// The hits repeat every period rounded up to an even count: the shuttle turns each pick.
 static void testPeriod() {
     for (int p = 0; p < loom::kPresets; ++p) {
         const loom::Draft d = loom::decode(preset(p));
@@ -106,7 +102,7 @@ static void testPeriod() {
             const size_t i = h.tick / len;
             if (i < cyc.size()) cyc[i] += std::to_string(h.tick % len) + "." + std::to_string(h.channel) + "." + std::to_string(h.vel) + "." + std::to_string(h.rank) + "." + std::to_string(h.value) + ";";
         }
-        // the float counters start at the reset, so compare from the second repeat on
+        // the float counters start at the reset, so the first repeat may differ
         for (size_t i = 2; i < cyc.size(); ++i) CHECK(cyc[i] == cyc[1], "%s: repeat %zu differs", name(p), i);
         CHECK(r.hits.size() == o.hits.size() && std::equal(r.hits.begin(), r.hits.end(), o.hits.begin(), [](const groove::Hit& x, const groove::Hit& y) {
                   return x.tick == y.tick && x.channel == y.channel && x.vel == y.vel && x.rank == y.rank;
@@ -117,7 +113,7 @@ static void testPeriod() {
 
 static void testDraft() {
     uint8_t k[kKnobs];
-    // FLOAT nests: every hit at FLOAT d is a hit at d + 1, for every weave, threading and treadling.
+    // FLOAT nests
     for (int wv = 0; wv < loom::kWeaves; ++wv)
         for (uint8_t sh : {(uint8_t)0, (uint8_t)24, (uint8_t)56})
             for (uint8_t rp : {(uint8_t)35, (uint8_t)127}) {
@@ -139,27 +135,25 @@ static void testDraft() {
                     prevN = (int)now.size();
                 }
             }
-    // SHIFT 0: one shaft carries every warp, so all eight lift together.
+    // One shaft carries every warp.
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kShift] = 0;
     for (uint32_t pk = 0; pk < 32; ++pk) {
         const uint8_t up = loom::liftedAt(loom::decode(k), pk);
         CHECK(up == 0 || up == 0xFF, "SHIFT 0 pick %u lifts %02x", pk, up);
     }
-    // The shuttle: warp 0 first on even picks, last on odd ones, never later than its flight.
     for (uint32_t pk = 0; pk < 4; ++pk)
         for (int w = 0; w < loom::kWarps; ++w) {
             const Tick t = loom::crossAt(pk, w);
             CHECK(t <= loom::kFlight, "shuttle late");
             CHECK(t == loom::crossAt(pk ^ 1, loom::kWarps - 1 - w), "the shuttle's way back mirrors its way out");
         }
-    // In a straight twill, rank is the float's place: the crossing is rank 0, each pick after it one more.
+    // A straight twill: the crossing is rank 0, each pick after it one more.
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kRepeat] = 127;
     k[loom::kFloat] = 127;   // 3 up 1 down
     const Run r = run(k, kSeeds[0], 2);
     for (const groove::Hit& h : r.hits) CHECK(h.rank * 127 / 7 == h.value || h.tick < 4 * cap::kTicksPerStep, "twill: rank %d value %d at %u ch %d", h.rank, h.value, h.tick, h.channel);
-    // Velocity falls along the float.
     for (const groove::Hit& h : r.hits) CHECK(h.rank == 0 ? h.vel >= 100 : h.vel < 100, "twill: rank %d vel %d", h.rank, h.vel);
 }
 
@@ -174,7 +168,6 @@ static void testReadings() {
             CHECK(r.spread[t] == up * 65535 / loom::kWarps, "%s: spread at pick %d", name(p), pick);
         }
     }
-    // Tension follows FLOAT: a longer float reads higher.
     uint8_t k[kKnobs];
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kRepeat] = 127;
@@ -189,7 +182,6 @@ static void testReadings() {
     }
 }
 
-// The demo deputy's additions: readings that a LISTEN can hear, the comb's accent, the strum's order.
 static void testDeputyAdditions() {
     const int bars = 8;
     for (int rd = 0; rd < cap::kReadings; ++rd) {
@@ -222,7 +214,7 @@ static void testDeputyAdditions() {
             if (x.rank >= 2) { s2 += x.vel; ++n2; }
         }
         if (n0 && n2) CHECK(s0 / n0 >= s2 / n2 + bounds::kAccentGap, "accent: crossings %ld vs ranks 2+ %ld", s0 / n0, s2 / n2);
-        // the strum: per pick, hits in channel order (up on even picks, down on odd), within kFlight
+        // channel order goes up on even picks, down on odd
         for (size_t i = 0; i < r.hits.size();) {
             const uint32_t pick = r.hits[i].tick / cap::kTicksPerStep;
             size_t j = i;
@@ -283,7 +275,7 @@ static void testEnergySubset() {
             for (const groove::Hit& h : r.hits)
                 if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
     }
-    // a 3-up twill uses ranks 0..2 (crossing, then the float), so Energy thins floats from the tail
+    // a 3-up twill
     uint8_t k[kKnobs];
     memcpy(k, preset(loom::kHerringbone), kKnobs);
     k[loom::kFloat] = 127;
@@ -339,7 +331,7 @@ static void testFaces() {
     }
 }
 
-static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
+static uint64_t hashOf(const Hits& hs) {   // FNV-1a
     uint64_t x = 1469598103934665603ull;
     auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
     for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }

@@ -10,7 +10,7 @@ enum class Display : uint8_t {
     Plain,
     List,       // ParamDef::list[v - lo]
     Permille,   // 0..1000 as 0..100.0 %
-    Bipolar,    // -1000..1000 as -100..+100 %
+    Bipolar,    // -1000..1000 as -100..+100 %, 0 in the middle
     Pitch,      // tenths of a MIDI semitone (690 = A4), read as Hz and the nearest note
     Semis,      // tenths of a semitone, signed
     Ms,
@@ -42,7 +42,7 @@ struct ParamDef {
     const char* name;
     int16_t lo, hi, def;
     Display show;
-    uint8_t flags;
+    uint8_t flags;   // ParamFlag
     const char* const* list;    // Display::List: hi - lo + 1 names; else null
 };
 

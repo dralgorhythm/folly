@@ -5,7 +5,7 @@
 
 #include <vector>
 
-// Integrated loudness of a stereo render, LUFS (ITU-R BS.1770-4: K-weighted, 400 ms blocks a quarter apart, both gates).
+// LUFS (ITU-R BS.1770-4: K-weighted, 400 ms blocks a quarter apart, both gates).
 namespace loud {
 
 struct Biquad {
@@ -47,7 +47,7 @@ inline double loudness(const std::vector<float>& L, const std::vector<float>& R,
         for (double b : blocks) if (lufs(b) > gate) { s += b; ++n; }
         return n ? s / n : 0;
     };
-    const double all = mean(-90);   // (the standard's -70 is for a finished programme: a hat alone on its lane sits under that)
+    const double all = mean(-90);   // the standard's -70 is for a finished programme: a hat alone on its lane sits under that
     return all > 0 ? lufs(mean(lufs(all) - 10)) : -240;
 }
 

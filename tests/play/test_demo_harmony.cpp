@@ -1,9 +1,5 @@
-// The demo set's harmony (D03; feel test 7's three harmony checks, demo-plan.md section 1a, design 14.7): each Ground's progression
-// (T33 as amended: Ground 1 Am D Am G, 1b Am G F G, the break F G Am G, Ground 3 Am F C G), heard on the sequencer alone.
-// (a) every STAB note is a tone of its bar's chord, (b) BASS's first hit of each bar is that chord's root, (c) the STAB's top voice moves by at
-// most a minor third from one chord to the next (voice-led, SPREAD unchanged: a step, never a leap; Am to G shares no tone, and the voicing
-// window from the lane's tonic rules out the whole-tone way down, so three semitones is the closest there). STRAY is 0 on both lanes, so nothing is exempt.
-//   ctest --test-dir tests/build -R demo_harmony
+// The demo set's harmony, on the sequencer alone: STAB plays its bar's chord, BASS starts each bar on the root, and STAB's top voice steps (Am to G
+// shares no tone, so a minor third is the closest there). STRAY is 0 on both lanes: nothing is exempt.
 #include <stdio.h>
 
 #include <vector>
@@ -28,7 +24,7 @@ struct Sink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
-// Pitch classes of each bar's chord (A = 9): Am, D, F, G, C.
+// Pitch classes (A = 9).
 struct Chord { int root, pcs[3]; };
 constexpr Chord kAm{9, {9, 0, 4}}, kD{2, {2, 6, 9}}, kF{5, {5, 9, 0}}, kG{7, {7, 11, 2}}, kC{0, {0, 4, 7}};
 const Chord kSet[kGrounds][kBars] = {{kAm, kD, kAm, kG}, {kAm, kG, kF, kG}, {kF, kG, kAm, kG}, {kAm, kF, kC, kG}};
@@ -49,7 +45,7 @@ void checkGround(int which) {
     seq.setSampleRate(kRate);
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
-    const uint64_t frames = (uint64_t)(kBars + 1) * 16 * kRate * 60 / 90 / 4;   // more than four bars at any of the set's tempos
+    const uint64_t frames = (uint64_t)(kBars + 1) * 16 * kRate * 60 / 90 / 4;   // over four bars at any of the set's tempos
     for (uint64_t f = 0; f < frames; f += 32) seq.process(32, (uint32_t)(f * 1000 / kRate));
 
     int firstBass[kBars], top[kBars], stabs = 0;

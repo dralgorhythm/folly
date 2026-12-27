@@ -1,6 +1,6 @@
 #include "SdModel.h"
 
-#include "../app/HeapSeal.h"   // (the model's own vectors are not the firmware's allocations)
+#include "../app/HeapSeal.h"   // the model's vectors are not the firmware's allocations
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,11 +36,11 @@ void inSlot(uint8_t* at, size_t n) {
     cardBytes = n;
 }
 constexpr long kBlank = -1;           // `held` for a card that was all zeros
-long held = 0, lastId = 0;            // the image the card held at the last copy or restore (0: unknown), and what was written since
+long held = 0, lastId = 0;            // the image held at the last copy or restore (0: unknown), and what was written since
 std::vector<uint32_t> written;
 uint8_t* toWrite(uint32_t sector) { written.push_back(sector); return bytes + (size_t)sector * kSector; }
 struct Line { uint8_t ram[kLine]; };
-std::unordered_map<uintptr_t, Line> lines;      // what RAM holds, for every line a transfer has touched
+std::unordered_map<uintptr_t, Line> lines;      // what RAM holds, for every line a transfer touched
 
 struct Transfer {
     bool active = false, write = false, hang = false;
@@ -108,7 +108,7 @@ void landWrite() {
     if (faults.statusStuck == 0) stuck = true;
 }
 
-// the DMA, card to RAM: and a dirty line evicted now lands on top of it. This is what went into FAT sector 0.
+// the DMA, card to RAM: a dirty line evicted now lands on top of it, which can ruin FAT sector 0.
 void landRead() {
     for (uint32_t i = 0; i < xfer.count; ++i) {
         const uintptr_t base = (uintptr_t)xfer.buf + i * (size_t)kSector;
@@ -166,7 +166,7 @@ HAL_StatusTypeDef start(uint8_t* buf, uint32_t sector, uint32_t count, bool writ
 }
 }  // namespace
 
-static void fresh() {   // on a card of zeros
+static void fresh() {
     held = kBlank;
     written.clear();
     faults = Faults{};
@@ -282,7 +282,7 @@ HAL_StatusTypeDef HAL_SD_WriteBlocks(SD_HandleTypeDef*, const uint8_t*, uint32_t
 HAL_StatusTypeDef HAL_SD_Erase(SD_HandleTypeDef*, uint32_t, uint32_t) { return HAL_ERROR; }
 HAL_StatusTypeDef HAL_SD_ReadBlocks_DMA(SD_HandleTypeDef*, uint8_t* d, uint32_t add, uint32_t n) { const HeapOpen own; return start(d, add, n, false); }
 HAL_StatusTypeDef HAL_SD_WriteBlocks_DMA(SD_HandleTypeDef*, const uint8_t* d, uint32_t add, uint32_t n) { const HeapOpen own; return start((uint8_t*)d, add, n, true); }
-void BSP_SD_Abort(void) { xfer.active = false; }   // (the real one is register work; the model has only the transfer to stop)
+void BSP_SD_Abort(void) { xfer.active = false; }   // (the model has only the transfer to stop)
 HAL_SD_CardStateTypeDef HAL_SD_GetCardState(SD_HandleTypeDef*) {
     if (powerOff) { errorCode |= 8; return HAL_SD_CARD_PROGRAMMING; }
     if (pendingR1) { errorCode |= pendingR1; pendingR1 = 0; }

@@ -1,11 +1,5 @@
-// Cards (P05 #170, design L15, L16, L26) on the demo set, through the sequencer: each card kind lands on its bar line and lifts exactly.
-// Each case plays the demo twice, once with the card and once untouched. The card lands on bar 3's line (posted in bar 2) and lifts on bar 6's
-// (posted in bar 5), unless its LIFE lifts it first. What is held: the land and lift probes fall on those lines; the hits before the landing
-// are the untouched run's; a card that changes what plays changes it while it is on (the test has teeth); from the lift on, a lane card's hits
-// are the untouched run's again; and after the lift every value the card moved is the untouched run's (the sounds and the Ground, byte for
-// byte). A world keeps the state it grew under the card (a world card is not a TEMP), so world cards are held on their values, not the hits
-// after them. A ramped card reaches its full offset exactly N bars after its landing.
-//   ctest --test-dir tests/build -R cards_play
+// Each card on the demo set lands on its bar line and lifts exactly, against the same run with no card. A world keeps the state it grew under a
+// card, so world cards are held on their values, not on the hits after them.
 #include <stdio.h>
 #include <string.h>
 
@@ -21,15 +15,15 @@ namespace {
 int fails = 0;
 #define CHECK(c, ...) do { if (!(c)) { ++fails; printf("FAIL %s:%d: %s: ", __FILE__, __LINE__, #c); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-constexpr uint32_t kSeqBar = cap::kStepsPerBar * cap::kTicksPerStep;   // the sequencer's (probes, hits)
-constexpr uint32_t kLandBar = 2, kLiftBar = 5;   // posted in the middle of the bar before these (0-based, since PLAY)
+constexpr uint32_t kSeqBar = cap::kStepsPerBar * cap::kTicksPerStep;   // the sequencer's
+constexpr uint32_t kLandBar = 2, kLiftBar = 5;   // posted in the middle of the bar before these (from 0)
 
 struct Result {
     std::vector<play::Hit> hits;
     std::vector<core::ProbeEvent> cards;
-    std::vector<std::pair<int, int>> knob;   // (step since PLAY, world A's COUPLING) at each block
+    std::vector<std::pair<int, int>> knob;   // (step since PLAY, world A's COUPLING)
     app::Project end;
-    uint32_t refusals = 0;   // cards that landed with nothing to change (Transport::cardRefusals)
+    uint32_t refusals = 0;
     uint16_t refused = 0;
 };
 
@@ -46,7 +40,7 @@ Result run(uint16_t id, bool lift, bool tight = false) {
     const bool ok = play::parseScript("project demo\nbars 14\n1.1.0 key Play down\n1.1.0 key Play up\n", "cards", s, err);
     CHECK(ok, "%s", err.c_str());
     play::Runner r(s);
-    // posted from the main loop in the middle of the bar before (by the sequencer's step: the demo's Grounds have their own tempos)
+    // by the sequencer's step: the demo's Grounds have their own tempos
     const int post = (int)((kLandBar - 1) * cap::kStepsPerBar + cap::kStepsPerBar / 2), postLift = (int)((kLiftBar - 1) * cap::kStepsPerBar + cap::kStepsPerBar / 2);
     const app::CardDef* d = app::deckCard(id);
     bool posted = false, liftPosted = false;
@@ -91,7 +85,7 @@ bool sameValues(const app::Project& a, const app::Project& b) {
     return !memcmp(a.sounds, b.sounds, sizeof(a.sounds)) && !memcmp(a.grounds, b.grounds, sizeof(a.grounds));
 }
 
-enum Kind { Lane, Values };   // Lane: the hits after the lift are the untouched run's; Values: only the values the card moved
+enum Kind { Lane, Values };   // Lane: the hits after the lift are the untouched run's; Values: only the values
 struct Case { const char* key; Kind kind; bool changesHits; };
 
 void lands(const char* key, Kind kind, bool changesHits, const Result& u) {
@@ -116,27 +110,26 @@ void lands(const char* key, Kind kind, bool changesHits, const Result& u) {
 int main() {
     const Result u = run(0, false);
     CHECK(!u.hits.empty(), "the demo plays");
-    lands("M02", Lane, false, u);    // Throw It to the Hall: an offset (REVERB send) on the busiest lane
-    lands("D10", Lane, false, u);    // Far Away: two offsets on all lanes
-    lands("D09", Lane, true, u);     // Pull the Rug: mutes the busiest lane
-    lands("D01", Lane, true, u);     // Nothing on the One: masks beat one on all lanes
-    lands("D02", Lane, true, u);     // Nap Time: halves the busiest lane
-    lands("D03", Lane, true, u);     // Espresso: doubles the quietest lane whose steps play (B9: the demo's quietest is a world's, where a rate does nothing)
-    lands("M13", Lane, true, u);     // Chop It Up: repeat + BITS, LIFE 2 (lifts itself)
-    lands("M04", Values, true, u);   // Fresh Dice: reseeds world A (it restarts on the bar line)
-    lands("D04", Values, true, u);   // Trade Skies: swaps the worlds
-    lands("D05", Values, true, u);   // Short Memory: CYCLE 1
-    lands("M05", Values, true, u);   // Lock It In: QUANTIZE on both worlds
-    lands("M03", Lane, true, u);     // Let It Rumble: the lowest lane at double rate (the demo has no Aftershock)
-    lands("M07", Values, false, u);  // Lift: the resting Energy, ramped over 4 bars
-    lands("M14", Lane, true, u);     // Stutter: the busiest lane at double rate, LIFE 1 (T58, #443)
-    lands("M15", Lane, false, u);    // Chipmunk: the highest lane an octave up (the same hits, higher notes)
-    lands("M16", Lane, false, u);    // Pump: DUCK under the kick (gain only)
-    lands("M17", Lane, true, u);     // Music Box: only the highest lane, Energy down, LIFE 2
-    lands("D13", Lane, true, u);     // Wrong Foot: the selected lane 7 steps long
+    lands("M02", Lane, false, u);    // Throw It to the Hall
+    lands("D10", Lane, false, u);    // Far Away
+    lands("D09", Lane, true, u);     // Pull the Rug
+    lands("D01", Lane, true, u);     // Nothing on the One
+    lands("D02", Lane, true, u);     // Nap Time
+    lands("D03", Lane, true, u);     // Espresso: the quietest lane whose steps play (a world's lane has no rate)
+    lands("M13", Lane, true, u);     // Chop It Up
+    lands("M04", Values, true, u);   // Fresh Dice
+    lands("D04", Values, true, u);   // Trade Skies
+    lands("D05", Values, true, u);   // Short Memory
+    lands("M05", Values, true, u);   // Lock It In
+    lands("M03", Lane, true, u);     // Let It Rumble
+    lands("M07", Values, false, u);  // Lift
+    lands("M14", Lane, true, u);     // Stutter
+    lands("M15", Lane, false, u);    // Chipmunk
+    lands("M16", Lane, false, u);    // Pump
+    lands("M17", Lane, true, u);     // Music Box
+    lands("D13", Lane, true, u);     // Wrong Foot
 
-    // B9: a card with nothing to change where it lands is refused on its line. With both worlds already at QUANTIZE 100, Lock It In
-    // has nowhere to go: no card probe, one refusal for the panel to speak, and every hit and value is the untouched run's.
+    // Both worlds already at QUANTIZE 100
     {
         const uint16_t id = idOf("M05");
         const Result u = run(app::kNoCard, false, true), a = run(id, false, true);
@@ -144,7 +137,7 @@ int main() {
         CHECK(same(a.hits, u.hits) && sameValues(a.end, u.end), "and nothing it would have touched moved");
     }
 
-    // Fireflies Wake: COUPLING +60 over 8 bars reaches its full offset exactly 8 bars after its landing (and not a step before)
+    // Fireflies Wake: COUPLING +60 over 8 bars
     {
         const Result a = run(idOf("M01"), false);
         const int landStep = (int)(kLandBar * cap::kStepsPerBar), full = landStep + 8 * cap::kStepsPerBar;

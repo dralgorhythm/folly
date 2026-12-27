@@ -57,9 +57,6 @@ header wins and this skill gets fixed.
   governor's tail rung read it). Set `kDecaysHeld` if the sound falls away under a held key. `tests/engines/test_level.cpp` checks it.
 - `render` gets segments of 1 to 32 samples, because the host splits the block at event
   offsets: never assume a fixed `n`, and keep no per-call state that depends on it.
-- Names are load-bearing: an engine's render is `engines::<name>::(anonymous)::render` and its row
-  `engines::<name>::kDesc` (in `engines/Registry.cpp`). `tools/itcm_cover.py` finds the hot code behind the
-  row's indirect call by those names, and fails a linked row whose render it can't find.
 - `presetRows(kPresets)` comes last in the row, before the optional members (a knob that waits, a chord in one voice). They are the engine's own presets: the kits, the tests and the ITCM scenes find them there. `tests/app/test_units.cpp` names what a new
   engine or World still lacks.
 - An engine gets a `sweep` line in `tests/qemu/costs.cpp`: CI holds its `cost()` and what each shed rung claims to the M7's instruction counts.
@@ -67,7 +64,9 @@ header wins and this skill gets fixed.
 - `compile` gets its values as they are stored, and nothing on the way bounds them (the check there cost every note start 1.5%): the song's reader and the
   knobs keep them in range, a write the audio interrupt got into does not. A value that indexes a table, bounds a loop or tunes a filter is clamped where it is
   read: `asKnob(v, i)` as METAL has it, over `dsp::held` (`engines/EngineDsp.h`). `tests/audio/test_engine_lanes.cpp` gives every engine in the registry any int16 in every value
-  and fails on a sound that never comes back or a sample that is no number: a new engine is tried without being named there.
+  from its start values and from each preset, puts the sound back and plays the next note, and fails on a sound that never comes back, a sample that is no
+  number or one of 1,000 and more: a new engine is tried without being named there. Behind it the lane ends the voices of a block that ends so
+  (`EngineLanes::endGone`), so the next note sounds; the test fails if that ever had to happen.
 
 ## Effects a lane holds (`fx/lane/`)
 

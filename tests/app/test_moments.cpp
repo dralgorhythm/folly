@@ -1,5 +1,4 @@
-// A set's big moments as light (gfx/Moments.h): what stays eases, nothing blinks, FILL is full on its bar line, and only what landed on a line begins at once.
-//
+// A set's big moments as light (gfx/Moments.h).
 //   ctest --test-dir tests/build -R moments
 #include <math.h>
 #include <stdio.h>
@@ -65,12 +64,12 @@ void fill() {
     ok(s.drops == 1 && s.m.climb == 0.0f && !s.stillMoves, "once, and then there is rest");
     ok(s.most < kSmooth, "and no light has jumped");
 
-    Set held;   // on over the line
+    Set held;
     held.in.fill = true;
     held.run(kBarMs - 3 * kFrameMs);
     held.in.energy = kPeak;
     held.toLine();
-    held.in.energy = kGround;   // (a FILL comes home on its line, and one still held goes back up a step later: app/Energy.h)
+    held.in.energy = kGround;   // a FILL comes home on its line, and one still held goes back up a step later: app/Energy.h
     held.run(kStepMs);
     held.in.energy = kPeak;
     held.run(Moments::kSweepMs - kStepMs + 2 * kFrameMs);

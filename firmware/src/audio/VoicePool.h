@@ -1,12 +1,10 @@
 #ifndef __AUDIO_VOICE_POOL_H
 #define __AUDIO_VOICE_POOL_H
 
-// The synth voices every lane shares (design: one pool of cap::kVoices; C3: "one pool serves them all"). A voice is cap::kVoiceBytes of opaque
-// memory: the pool knows who holds it and since when, never what is in it. Its clients are the engine lanes, which zero a voice when they take it
-// (C3: all-zero bytes are an idle voice of every engine). A client holds a voice only while it sounds: it takes one at note-on and gives it back
-// when its release has faded.
-// The instrument's pool is the first full one made on the board, and it sits in DTCM (a voice's state is touched on every sample). Audio
-// interrupt only. Header-only, so no build list changes (the board, the host tests and the web build all compile it where it is included).
+// The synth voices every lane shares: cap::kVoices of cap::kVoiceBytes opaque bytes. The pool knows who holds a voice and since when, never what is
+// in it. A client must zero a voice new to it, from acquire or give (C3: all-zero bytes are an idle voice of every engine),
+// hold it only while it sounds, and give it back when its release has faded.
+// Audio interrupt only, but for init() at boot. Header-only, so no build list changes.
 #include <new>
 #include <stdint.h>
 #include <string.h>
@@ -14,19 +12,18 @@
 #include "core/capacity/Voices.h"
 #include "audio/StealFade.h"
 #include "core/Capacity.h"
-#include "nemesis/dsp/ForkConfig.h"   // NEMESIS_FORK_FAST_DATA (the board: DTCM)
+#include "nemesis/dsp/ForkConfig.h"
 
 namespace audio {
 
-// What the pool needs from whoever holds a voice. Called only when a voice is stolen, never per sample.
+// What the pool needs from whoever holds a voice. Never called per sample.
 class VoiceClient {
    public:
-    virtual bool voiceHeld(const void* voice) const = 0;                          // its key is still down (a released voice is the cheaper loss)
+    virtual bool voiceHeld(const void* voice) const = 0;                          // its key is still down
     virtual void fadeVoice(void* voice, float* l, float* r, int frames) = 0;     // render its next `frames` into l/r (added), for the steal fade
-    virtual void voiceTaken(int slot) = 0;                                        // the pool gave the voice in `slot` to another client
-    // W13 B: how loud the voice is now, linear after the client's own gain (C3 level(), 1 when unknown), whether a held voice falls away on its
-    // own (C3 kDecaysHeld: a struck body), and what it costs in voice units (the governor's). The defaults keep a client that knows none of
-    // it on the old order: released voices oldest first, then held ones.
+    virtual void voiceTaken(int slot) = 0;                                        // the voice in `slot` is no longer the client's
+    // level: linear, after the client's own gain (1: unknown). falls: a held voice dies away by itself (C3 kDecaysHeld). cost: voice units.
+    // With the defaults, released voices go first, oldest first, then held ones.
     virtual float voiceLevel(const void* voice) const { (void)voice; return 1.0f; }
     virtual bool voiceFalls(const void* voice) const { (void)voice; return false; }
     virtual float voiceCost(const void* voice) const { (void)voice; return 1.0f; }
@@ -34,12 +31,12 @@ class VoiceClient {
     ~VoiceClient() {}
 };
 
-// The order a voice is given up in (W13 B, architecture 2026-12-21). Ranked voices go first: released ones and held ones that fall on their
-// own, the quietest first by 6 dB step (the float's exponent: no near-tie can flip between the host, WASM and the board), the oldest among
-// equals. Then held voices that sustain, by the same rule: a pad in its attack reads its velocity (C3 level()), never the little it has reached.
+// The order voices are given up in. First released ones and held ones that fall on their own (`ranked`), the quietest by 6 dB step, then the oldest;
+// the float's exponent is the step, so no near-tie flips between host, WASM and board. Then held voices that sustain, by the same rule.
+// level() must give a pad in its attack its velocity, never the little it has reached.
 struct StealRank {
     bool ranked;
-    int step;       // 6 dB steps: the level's binary exponent (0 for silence)
+    int step;       // the level's binary exponent (0 for silence)
     uint32_t at;    // when its note started
     static int stepOf(float level) {
         uint32_t b;
@@ -50,7 +47,7 @@ struct StealRank {
         const bool ranked = !held || falls;
         return {ranked, stepOf(level), at};
     }
-    bool before(const StealRank& o) const {   // this one goes before o
+    bool before(const StealRank& o) const {
         if (ranked != o.ranked) return ranked;
         if (step != o.step) return step < o.step;
         return at < o.at;
@@ -61,8 +58,8 @@ class VoicePool {
    public:
     static constexpr int kBytes = cap::kVoiceBytes;
 
-    ~VoicePool() { if (!fast_) for (int i = 0; i < n_; ++i) delete reinterpret_cast<Slot*>(v_[i]); }   // (the host's: the board never ends one)
-    // voices <= cap::kVoices; boot only (the storage is never given back).
+    ~VoicePool() { if (!fast_) for (int i = 0; i < n_; ++i) delete reinterpret_cast<Slot*>(v_[i]); }   // the host's: the board never ends one
+    // Boot only: the storage is never given back. voices <= cap::kVoices.
     void init(int voices) {
         n_ = voices < 1 ? 1 : (voices > cap::kVoices ? cap::kVoices : voices);
         fast_ = n_ == cap::kVoices && takeFast();
@@ -75,7 +72,7 @@ class VoicePool {
         peak_ = 0;
     }
     int size() const { return n_; }
-    int index(const void* v) const {   // which voice this is, or -1
+    int index(const void* v) const {   // -1: none
         for (int i = 0; i < n_; ++i) if (v_[i] == v) return i;
         return -1;
     }
@@ -84,9 +81,9 @@ class VoicePool {
         for (int i = 0; i < n_; ++i) k += own_[i].client != nullptr;
         return k;
     }
-    bool fast() const { return fast_; }    // the voices sit in DTCM (the board's first full pool)
-    int peak() const { return peak_; }     // the most voices in use at once since init
-    uint32_t steals() const { return steals_; }   // notes that took a sounding voice because none was free
+    bool fast() const { return fast_; }    // in DTCM
+    int peak() const { return peak_; }     // most in use at once since init
+    uint32_t steals() const { return steals_; }   // since init
 
     // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds.
     void* acquire(VoiceClient* client, int slot) {
@@ -108,13 +105,12 @@ class VoicePool {
         const int i = index(v);
         if (i >= 0) own_[i] = Owner();
     }
-    void touch(const void* v) {   // a note started on it: the stamp victim() goes by
+    void touch(const void* v) {   // a note started on it: the stamp StealRank goes by
         const int i = index(v);
         if (i >= 0) own_[i].at = ++stamp_;
     }
-    // Every voice sounds: the one to take is the first in StealRank's order (the quietest falling voice, else the quietest sustaining one),
-    // across all the clients. A voice of the asking client is taken in place (ownSlot), as a part steals inside its own voices; another
-    // client's note ends there (its slot is free again) through a short fade.
+    // Call when every voice sounds: the first in StealRank's order, across all clients. `ownSlot` >= 0: it is the asking client's own, to be taken in
+    // place; -1: another client's, ended here through a short fade.
     void* victim(const VoiceClient* asking, int& ownSlot) {
         int pick = -1;
         StealRank best{};
@@ -126,13 +122,12 @@ class VoicePool {
         if (pick < 0) return nullptr;
         ++steals_;
         ownSlot = own_[pick].client == asking ? own_[pick].slot : -1;
-        if (ownSlot < 0 && !fadeOut(pick)) own_[pick].client->voiceTaken(own_[pick].slot);   // (every fade busy, several steals at once: this one stops dead)
+        if (ownSlot < 0 && !fadeOut(pick)) own_[pick].client->voiceTaken(own_[pick].slot);   // every fade busy: this one stops dead
         return v_[pick];
     }
-    // The governor's first rung (W13 B): end falling voices quieter than `below` (linear, after their client's gain), quietest first in
-    // StealRank's order, until `units` voice units are given back. Each goes through the steal fade, which renders the voice's next 64 frames
-    // now, so a call ends at most cap::kStealFades voices (one per free fade); the rest wait for a later block, never a dead stop. The pool
-    // is ranked once per call: three virtual calls a voice (held, falls, level). Returns the units given back.
+    // The governor's first rung: ends falling voices quieter than `below` (linear, after their client's gain), quietest first, until `units` voice
+    // units are given back; returns how many were. Each fade renders 64 frames now, so a call ends at most cap::kStealFades voices and the rest wait,
+    // never a dead stop.
     float endQuiet(float below, float units) {
         int cand[cap::kVoices];
         StealRank rk[cap::kVoices];
@@ -161,13 +156,13 @@ class VoicePool {
         }
         return freed;
     }
-    // Ends a sounding voice through the steal fade and frees it. False, and nothing done, when every fade is busy: ask again on a later block.
+    // Fades a sounding voice out and frees it. False, and nothing done, when every fade is busy: ask again on a later block.
     bool end(const void* v) {
         const int i = index(v);
         return i >= 0 && own_[i].client && fadeOut(i);
     }
-    uint32_t tailsEnded() const { return tailsEnded_; }   // voices the tail rung has ended since init
-    // The fades of voices taken from `client`: it plays them (added) at the start of its render.
+    uint32_t tailsEnded() const { return tailsEnded_; }   // by endQuiet, since init
+    // The fades of voices taken from `client`, which must play them (added) at the start of its render.
     void playFades(const VoiceClient* client, float* l, float* r, int frames) { fades_.play(client, l, r, frames); }
     int fadesPlaying(const VoiceClient* client) const { return fades_.playing(client); }
 
@@ -193,9 +188,8 @@ class VoicePool {
         return StealRank::of(c->voiceHeld(v_[i]), c->voiceFalls(v_[i]), c->voiceLevel(v_[i]), own_[i].at);
     }
 #ifdef NEMESIS_FORK_FAST_DATA
-    // On the board the instrument's pool sits in DTCM: a voice's 1.5 KB is touched on every sample, and the SDRAM heap would make it fight the
-    // wavetables and the effects' lines for the D-cache. The whole pool fits there, so no voice is slower than another. One pool only (a part's
-    // own pool, or a second instrument's, is on the heap).
+    // In DTCM: a voice is touched on every sample, and from SDRAM would fight wavetables and effects' lines for the D-cache. The first full pool only;
+    // any other is on the heap.
     static uint8_t* fastStorage() {
         alignas(16) NEMESIS_FORK_FAST_DATA static uint8_t pool[cap::kVoices * cap::kVoiceBytes];
         return pool;

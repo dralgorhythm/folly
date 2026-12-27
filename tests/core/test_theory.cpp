@@ -1,5 +1,4 @@
-// The harmony core in app/Theory.h (design section 14): degrees, diatonic chords, names that agree with tonal.js (the fixture is
-// generated from it by tools/gen_theory.mjs), chord tones and voice leading.
+// app/Theory.h, with names as tonal.js has them (the fixture is made by tools/gen_theory.mjs)
 #include <string.h>
 #include <string>
 
@@ -11,7 +10,7 @@
 
 using namespace app;
 
-struct InKey { int key, scale; };   // (what a project is to a note's name)
+struct InKey { int key, scale; };   // what a project is to a note's name
 
 static int scaleIndex(const char* name) {
     for (int i = 0; i < kScaleCount; ++i) if (!strcmp(kScales[i].name, name)) return i;
@@ -20,7 +19,6 @@ static int scaleIndex(const char* name) {
 static int absi(int v) { return v < 0 ? -v : v; }
 
 static void testTonalAgrees() {
-    // every scale we ship is the one tonal means by its name (the tables in Theory.h are ours; this pins them)
     int named = 0;
     for (const TonalScale& t : kTonalScales) {
         const int s = scaleIndex(t.ours);
@@ -33,7 +31,6 @@ static void testTonalAgrees() {
     }
     ok(named == kScaleCount - 1, "every scale but OFF is in tonal's dictionary");
 
-    // the chord on every degree of every seven-note scale, as a triad, seventh and ninth: tonal's name and numeral
     for (const TonalChord& t : kTonalChords) {
         const int s = scaleIndex(t.ours);
         int iv[kMaxChordNotes];
@@ -48,7 +45,7 @@ static void testTonalAgrees() {
         if (t.roman[0]) ok(!strcmp(roman.c_str(), t.roman), what);
     }
 
-    // the table is sorted (chordType bisects it) and keyed by unique sets that hold their root
+    // chordType bisects the table
     bool sorted = true;
     for (int i = 0; i < kChordTypeCount; ++i) {
         if (!(kChordTypes[i].pcs & 1)) sorted = false;
@@ -56,7 +53,6 @@ static void testTonalAgrees() {
     }
     ok(sorted, "kChordTypes: sorted, unique, root in every set");
 
-    // the per-step chords the sequencer already plays have tonal's names
     static const struct { const char* ours; const char* symbol; } kNames[] = {
         {"MAJ", ""}, {"MIN", "m"}, {"SUS2", "sus2"}, {"SUS4", "sus4"}, {"DIM", "dim"}, {"AUG", "aug"},
         {"MAJ7", "maj7"}, {"MIN7", "m7"}, {"DOM7", "7"}, {"MIN9", "m9"}, {"5TH", "5"},
@@ -77,7 +73,6 @@ static void testDegrees() {
     ok(degreeNote(60, major, -1) == 59 && degreeNote(60, major, -7) == 48 && degreeNote(60, major, -8) == 47, "major: below the tonic");
     ok(degreeNote(57, pent, 5) == 69 && degreeNote(57, pent, -1) == 55, "pentatonic: five steps an octave");
     ok(degreeNote(60, 0, 13) == 73 && scaleSteps(0) == 12, "OFF counts semitones");
-    // every degree of every scale rises, and is in the scale
     for (int s = 0; s < kScaleCount; ++s) {
         bool rising = true, inside = true;
         for (int d = -20; d < 20; ++d) {
@@ -94,7 +89,7 @@ static void testChords() {
     ok(diatonicChord(minor, 3, kTriad, iv) == 3 && iv[0] == 0 && iv[1] == 3 && iv[2] == 7, "minor iv is minor");
     ok(diatonicChord(minor, 6, kSeventh, iv) == 4 && iv[1] == 4 && iv[3] == 10, "minor VII7 is dominant");
     ok(diatonicChord(minor, 0, kNinth, iv) == 5 && iv[4] == 14, "the ninth sits above the octave");
-    // STACK at NINTH: no minor chord keeps a semitone against its root, in any scale; NINTH b9 is the scale's own stack
+    // STACK at NINTH: no minor chord keeps a semitone against its root; NINTH b9 is the scale's own stack
     ok(stackedChord(minor, 4, STACK_NINTH, iv) == 5 && iv[4] == 17 && std::string(kChordTypes[chordType(iv, 5)].symbol) == "m7add11", "minor Vm7 takes the eleventh");
     ok(stackedChord(minor, 1, STACK_NINTH, iv) == 5 && iv[4] == 12 && std::string(kChordTypes[chordType(iv, 5)].symbol) == "m7b5", "minor IIm7b5 takes its root again");
     ok(stackedChord(minor, 4, STACK_FLAT_NINTH, iv) == 5 && iv[4] == 13, "NINTH b9 keeps it");
@@ -127,8 +122,7 @@ static void testChords() {
     nm.clear();
     chordName(nm, 57, sixth, 3, InKey{9, minor});
     ok(!strcmp(nm.c_str(), "F#m/A"), "a chord with no name of its own is named over its bass");
-    // a key is spelled with its own signature
-    const auto notesOf = [](int key, const char* scale) {   // the seven notes of the key, from its root
+    const auto notesOf = [](int key, const char* scale) {
         std::string out;
         const int sc = scaleIndex(scale);
         for (int i = 0; i < kScales[sc].count; ++i) out += std::string(i ? " " : "") + spelt(key + kScales[sc].deg[i], key, sc);
@@ -137,7 +131,7 @@ static void testChords() {
     const auto spells = [&](int key, const char* scale, const char* want) { const std::string got = notesOf(key, scale); const std::string line = std::string(scale) + ": " + got; ok(got == want, line.c_str()); };
     spells(10, "MINOR", "Bb C Db Eb F Gb Ab");
     spells(3, "MAJOR", "Eb F G Ab Bb C D");
-    spells(3, "MINOR", "Eb F Gb Ab Bb B Db");   // (its sixth is written Cb: no key cap says that)
+    spells(3, "MINOR", "Eb F Gb Ab Bb B Db");   // its sixth is written Cb: no key cap says that
     spells(9, "MINOR", "A B C D E F G");
     spells(4, "MAJOR", "E F# G# A B C# D#");
     spells(1, "MINOR", "C# D# E F# G# A B");
@@ -165,7 +159,6 @@ static void testChords() {
        "chord tones wrap by octaves");
     const int inv[3] = {4, 7, 12};   // an inversion names the same chord
     ok(chordType(inv, 3) == chordType(tri, 3), "first inversion is still major");
-    // every type in the table round-trips through chordType
     bool all = true;
     for (int t = 0; t < kChordTypeCount; ++t) {
         int v[12], n = 0;
@@ -180,16 +173,14 @@ static void testVoiceLeading() {
     const int cmaj[3] = {0, 4, 7};
     ok(voiceLead(nullptr, 0, 48, cmaj, 3, 0, 127, out) == 3 && out[0] == 48 && out[2] == 55, "no previous chord: root position");
 
-    // C (48 52 55) to F: the nearest inversion is C F A (48 53 57)
+    // the nearest inversion to C (48 52 55)
     const int c[3] = {48, 52, 55};
     voiceLead(c, 3, 53, cmaj, 3, 0, 127, out);
     ok(out[0] == 48 && out[1] == 53 && out[2] == 57, "C to F: C F A");
-    // to G: B D G (47 50 55), the top note held
     voiceLead(c, 3, 55, cmaj, 3, 0, 127, out);
     ok(out[0] == 47 && out[1] == 50 && out[2] == 55, "C to G: B D G");
 
-    // every move between triads of every seven-note scale, from every voicing of the first: a major or minor top line moves by at
-    // most 2 semitones (their widest gap is a fourth); a diminished or augmented chord's at most 3
+    // A major or minor chord's widest gap is a fourth, so its top line moves at most 2 semitones; a diminished or augmented one's 3
     int worst = 0, worstWide = 0;
     for (int s = 1; s < kScaleCount; ++s) {
         if (kScales[s].count != 7) continue;
@@ -213,7 +204,6 @@ static void testVoiceLeading() {
     ok(worst <= 2, "major/minor top line moves at most 2");
     ok(worstWide <= 3, "any triad's top line moves at most 3");
 
-    // a looping I V vi IV, voiced 64 times round with sevenths, stays inside its window and is the same every lap
     const int major = scaleIndex("MAJOR");
     const int prog[4] = {0, 4, 5, 3};
     int prev[kMaxChordNotes], np = 0, lap1[4][kMaxChordNotes] = {}, lo = 52, hi = 76;
@@ -237,7 +227,7 @@ static void testVoiceLeading() {
     // a window no voicing fits is ignored, not obeyed into silence
     ok(voiceLead(c, 3, 53, cmaj, 3, 60, 61, out) == 3 && out[2] == 57, "an impossible window is ignored");
 
-    // whatever the chord, the choice is the comment's over voiceLead: nothing it may take is nearer (it adds the moves up only where two tie)
+    // voiceLead's own rule, recomputed
     const auto cost = [](const int* prev, int np, const int* v, int n, int lo, int hi) {
         int sum = 0;
         for (int i = 0; i < n; ++i) {
@@ -276,7 +266,7 @@ static void testVoiceLeading() {
 }
 
 static void testFollow() {
-    // A minor, tonic A3; the chord moves i -> VI (F major). Each lane follows its own way.
+    // A minor, tonic A3; the chord moves i -> VI (F major)
     const int minor = scaleIndex("MINOR");
     ok(followNote(Follow::Free, 7, 57, minor, 5, kTriad) == 64, "FREE ignores the chord");
     ok(followNote(Follow::Auto, 7, 57, minor, 5, kTriad) == 64 && stray(60, Follow::Auto, 9, minor, 0, 1) == 60, "an unresolved AUTO plays as FREE");
@@ -292,14 +282,12 @@ static void testFollow() {
 
 static void testStray() {
     const int minor = scaleIndex("MINOR"), pent = scaleIndex("MIN PENT");
-    // A minor: from C (a chord tone of i), a CHORD lane strays to the scale neighbours B and D; a KEY lane to B and C#
     ok(stray(60, Follow::Chord, 9, minor, 0, 1) == 62 && stray(60, Follow::Chord, 9, minor, 0, -1) == 59, "CHORD strays by scale step");
     ok(stray(60, Follow::Key, 9, minor, 0, 1) == 61 && stray(60, Follow::Key, 9, minor, 0, -1) == 59, "KEY strays by semitone");
     ok(stray(60, Follow::Free, 9, minor, 0, 1) == 60 && stray(60, Follow::Chord, 9, minor, 0, 0) == 60, "FREE, or no direction: no stray");
     ok(stray(61, Follow::Chord, 9, minor, 0, 1) == 62, "off the scale: the next scale note that way");
     ok(stray(60, Follow::Chord, 9, pent, 0, 1) == 62 && stray(62, Follow::Chord, 9, pent, 0, 1) == 64, "pentatonic steps");
     ok(stray(60, Follow::Chord, 9, 0, 0, -1) == 59, "OFF: a semitone");
-    // a CHORD stray always lands in key
     bool inKey = true;
     for (int s = 1; s < kScaleCount; ++s)
         for (int m = 40; m < 90; ++m)
@@ -315,7 +303,7 @@ static void testBorrow() {
        parallelScale(scaleIndex("HARM MIN")) == kScaleMajor, "minor-third scales borrow from MAJOR");
     ok(parallelScale(0) == 0 && parallelScale(scaleIndex("MIN PENT")) == scaleIndex("MIN PENT") && parallelScale(scaleIndex("BLUES")) == scaleIndex("BLUES"),
        "OFF, pentatonics and BLUES borrow nothing");
-    // C major's borrowed iv is Fm, its borrowed bVI is Ab (A minor's VI on C's tonic)
+    // C major's borrowed iv is Fm, its borrowed bVI is Ab
     int iv[kMaxChordNotes];
     diatonicChord(parallelScale(scaleIndex("MAJOR")), 3, kTriad, iv);
     ok(iv[1] == 3, "borrowed iv in major is minor");

@@ -1,6 +1,4 @@
-// The LED rules (app/LedRules.h, design L18 and T14): what the ten lane keys and the two bars show, on a real Ui for the lane keys (the rows a page
-// or a held key picks) and as pure functions for the bars. The board and the web page both light what these return.
-// Run: ctest --test-dir tests/build -R leds
+// What the ten lane keys and the two bars show (app/LedRules.h): the board and the web page both light what these return.
 #include <stdio.h>
 #include <string.h>
 
@@ -21,7 +19,7 @@ static void ok(bool c, const std::string& m) {
 static int count(uint16_t b) { int n = 0; for (; b; b &= (uint16_t)(b - 1)) ++n; return n; }
 static std::string bin(uint16_t b, int n) { std::string s; for (int i = 0; i < n; ++i) s += (b >> i) & 1 ? '1' : '0'; return s; }
 
-// a time on the clock where both blinks are in their lit (true) or dark (false) half
+// A time where both blinks are in their lit (true) or dark (false) half.
 static uint32_t at(bool slowOn, bool fastOn) {
     for (uint32_t ms = 1000;; ms += 10)
         if ((((ms / kSlowMs) & 1) != 0) == slowOn && (((ms / kFastMs) & 1) != 0) == fastOn) return ms;
@@ -30,13 +28,12 @@ static uint32_t at(bool slowOn, bool fastOn) {
 static void laneRules() {
     Rig r;
     const uint32_t t = 5000;
-    // HOME: the selected lane, nothing else
     LedView v = ledView(*r.ui, t);
     ok(!strcmp(laneQuestion(v), "WHICH LANE") && laneKeys(v) == 1u, "HOME lights the selected lane: " + bin(laneKeys(v), 10));
     r.ui->layerDown(3); r.ui->layerUp(3);
     v = ledView(*r.ui, t);
     ok(laneKeys(v) == 1u << 3, "selecting lane 4 moves the light: " + bin(laneKeys(v), 10));
-    // a hit flips a lane for kHitMs while playing, the selected one goes dark
+    // A hit flips a lane for kHitMs.
     r.tp.playing = 1;
     r.tp.hitAtMs[5] = t - 10; r.tp.hitAtMs[3] = t - 10; r.tp.hitAtMs[6] = t - kHitMs;
     v = ledView(*r.ui, t);
@@ -46,7 +43,6 @@ static void laneRules() {
     ok(laneKeys(v) == 1u << 3, "stopped, no flips: " + bin(laneKeys(v), 10));
     for (int i = 0; i < app::kLanes; ++i) r.tp.hitAtMs[i] = 0;
 
-    // STEPS' grid: steps that play, the cursor slow, keys 9/10 the pages
     r.key(Key::Lane);
     r.ui->layerDown(0); r.ui->layerUp(0);
     r.lane(0).len = 16; setSource(r.lane(0), SRC_STEPS);
@@ -62,7 +58,6 @@ static void laneRules() {
     ok(!(dark & 3u << 8), "keys 9 and 10 are no steps, and dark: " + bin(dark, 10));
     v = ledView(*r.ui, at(true, false));
     ok((laneKeys(v) ^ dark) == 1u << cur, "the cursor blinks slowly, nothing else moves");
-    // page two
     r.key(Key::Right);
     v = ledView(*r.ui, at(false, false));
     ok(r.ui->stepPage() == 1, "the arrow pages forward");
@@ -70,7 +65,7 @@ static void laneRules() {
     ok((laneKeys(v) & 1u << 1) || r.ui->cursor() == 9, "step 10 is key 2 on page two: " + bin(laneKeys(v), 10));
     r.key(Key::Left);
 
-    // a lock: the step's key held and a sound page's pressed; it blinks fast there, where the keys pick the locked step
+    // A lock blinks fast on a sound page, where the keys pick the locked step.
     r.ui->layerDown(2); r.sv.now += 60; r.ui->tick(); r.key(viewOf(Place::Excite).key); r.ui->layerUp(2);
     ok(r.ui->mode() == Mode::Sound && r.ui->lockOpen() && r.ui->lockIdx() == 2, "step 3 held and EXCITE: its lock");
     v = ledView(*r.ui, at(true, true));
@@ -84,19 +79,15 @@ static void laneRules() {
 static void clockRules() {
     const uint32_t lit = at(false, true), dark = at(false, false);
     ok(clockBar(-1, app::EN_PEAK, lit) == 0, "stopped: dark");
-    // the phrase line: the Ground's first beat blinks the whole bar
     for (int s = 0; s < cap::kStepsPerBeat; ++s) {
         ok(clockBar(s, app::EN_GROUND, lit) == (1u << kBarSegs) - 1u, "the phrase line, lit half: all " + std::to_string(s));
         ok(clockBar(s, app::EN_GROUND, dark) == 0, "the phrase line, dark half " + std::to_string(s));
     }
-    // a later bar's first beat is not the phrase line: its head is the bottom segment
     ok(clockBar(cap::kStepsPerBar, app::EN_LIFT, dark) == 1u, "bar two's one: the bottom segment " + bin(clockBar(cap::kStepsPerBar, app::EN_LIFT, dark), 12));
-    // the head reaches the top on the bar's last step, at every Energy, and a beat later at Lift fills solid
     const int last = 2 * cap::kStepsPerBar - 1;
     for (int e = app::EN_BREAK; e <= app::EN_PEAK; ++e)
         ok((clockBar(last, (uint8_t)e, dark) >> (kBarSegs - 1)) & 1, "the head on the top segment at the bar's end, Energy " + std::to_string(e));
     ok(clockBar(last, app::EN_LIFT, dark) == (1u << kBarSegs) - 1u, "Lift: solid at the bar's end");
-    // Energy is how solid the fill is: Break < Ground < Lift <= Peak, at every step
     for (int s = cap::kStepsPerBar; s < 2 * cap::kStepsPerBar; ++s) {
         const int b = count(clockBar(s, app::EN_BREAK, dark)), g = count(clockBar(s, app::EN_GROUND, dark));
         const int l = count(clockBar(s, app::EN_LIFT, dark)), p = count(clockBar(s, app::EN_PEAK, dark));
@@ -104,13 +95,12 @@ static void clockRules() {
         const uint16_t lift = clockBar(s, app::EN_LIFT, dark), peak = clockBar(s, app::EN_PEAK, dark);
         ok((lift & ~peak) == 0, "Peak lights everything Lift does, step " + std::to_string(s));
     }
-    // the shapes at the start of beat three (step 8 of bar two: head on segment 6)
+    // Step 8 of bar two: head on segment 6.
     const int s3 = cap::kStepsPerBar + 2 * cap::kStepsPerBeat;
     ok(clockBar(s3, app::EN_BREAK, dark) == 0b0000001001001, "Break: each beat's first and the head " + bin(clockBar(s3, app::EN_BREAK, dark), 12));
     ok(clockBar(s3, app::EN_GROUND, dark) == 0b0000001011011, "Ground: two of each three " + bin(clockBar(s3, app::EN_GROUND, dark), 12));
     ok(clockBar(s3, app::EN_LIFT, dark) == 0b0000001111111, "Lift: solid to the head " + bin(clockBar(s3, app::EN_LIFT, dark), 12));
     ok(clockBar(s3, app::EN_PEAK, dark) == 0b0001001111111, "Peak: solid, and the next beat's first already lit " + bin(clockBar(s3, app::EN_PEAK, dark), 12));
-    // the head moves up as the bar goes, never down
     int prev = -1;
     for (int s = cap::kStepsPerBar; s < 2 * cap::kStepsPerBar; ++s) {
         int top = 0;
@@ -127,7 +117,6 @@ static void peakRules() {
     ok(peakBar(16422 / 32767.0f + 1e-6f) == 0xFF && peakBar(16000 / 32767.0f) == 0x7F, "-6 dB: the eighth segment at 16422");
 }
 
-// HAND held (P05): the keys answer "which cards": a slot with a card is on, a card on the table blinks slowly, an empty slot is dark
 static void handRules() {
     Rig r;
     r.pj->hand[0] = app::cardId("D01");
@@ -137,7 +126,7 @@ static void handRules() {
     const uint32_t on = at(true, false), off = at(false, false);
     LedView v = ledView(*r.ui, off);
     ok(!strcmp(laneQuestion(v), "WHICH CARDS") && laneKeys(v) == 0x13u, "HAND lights the slots with a card: " + bin(laneKeys(v), 10));
-    r.ui->layerDown(1); r.ui->layerUp(1);   // (stopped: Chop It Up is down at once)
+    r.ui->layerDown(1); r.ui->layerUp(1);   // stopped: Chop It Up is down at once
     ok(laneKeys(ledView(*r.ui, on)) == 0x13u && laneKeys(ledView(*r.ui, off)) == 0x11u, "a card on the table blinks its key slowly");
     r.ui->keyUp(Key::Glob);
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
@@ -152,7 +141,7 @@ static void muteRules() {
     r.ui->keyDown(Key::Mute);
     LedView v = ledView(*r.ui, off);
     ok(!strcmp(laneQuestion(v), "WHICH LANES SOUND") && laneKeys(v) == 0x3FBu, "M held lights the lanes that are not muted: " + bin(laneKeys(v), 10));
-    tap(4);   // (stopped: at once)
+    tap(4);   // stopped: at once
     ok(laneKeys(ledView(*r.ui, off)) == 0x3EBu && laneKeys(ledView(*r.ui, on)) == 0x3EBu, "stopped, a lane muted goes dark at once");
     r.ui->keyUp(Key::Mute);
     r.play(40);
@@ -162,7 +151,7 @@ static void muteRules() {
        + bin(laneKeys(ledView(*r.ui, off)), 10));
     tap(1);
     ok(laneKeys(ledView(*r.ui, off)) == 0x3EBu, "pressed again, lane 2 waits for nothing");
-    r.play(1000);   // (past the bar line)
+    r.play(1000);   // past the bar line
     ok(laneKeys(ledView(*r.ui, on)) == 0x3EFu && laneKeys(ledView(*r.ui, off)) == 0x3EFu, "landed, lane 3 sounds and nothing blinks: " + bin(laneKeys(ledView(*r.ui, off)), 10));
     r.ui->keyUp(Key::Mute);
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
@@ -174,7 +163,7 @@ static void muteRules() {
     r.ui->keyUp(Key::Shift);
 }
 
-// Every key and page that gives the lane keys another job (Ui::layerDown) has its question answered, by a real press where one matters.
+// Every key and page that gives the lane keys another job (Ui::layerDown).
 static void heldKeyRules() {
     Rig r;
     makeDemo(*r.pj);
@@ -182,7 +171,6 @@ static void heldKeyRules() {
     const auto lights = [&](uint32_t ms) { return laneKeys(ledView(*r.ui, ms)); };
     const auto asks = [&](const char* q, const std::string& when) { const LedView v = ledView(*r.ui, off); ok(!strcmp(laneQuestion(v), q), when + " asks " + q + ", not " + laneQuestion(v)); };
     const auto tap = [&](int l) { r.ui->layerDown(l); r.ui->layerUp(l); };
-    // FX: thrown while its key is down, latched by a second tap, and on the lane keys afterwards
     r.ui->keyDown(Key::ModK);
     asks("WHICH LANES ARE THROWN", "FX held");
     ok(lights(off) == 0, "FX held, nothing thrown: dark");
@@ -196,7 +184,6 @@ static void heldKeyRules() {
     ok((lights(slowOn) ^ lights(off)) == 1u << 3, "FX up, the latched lane blinks slowly: " + bin(lights(slowOn), 10));
     r.ui->keyDown(Key::ModK); tap(3); r.ui->keyUp(Key::ModK);
     ok(lights(slowOn) == lights(off), "and stops when its key lets it go");
-    // INFO: the chord playing, the one that waits
     r.play(300);
     r.ui->keyDown(Key::Info);
     asks("WHICH CHORD", "INFO held");
@@ -210,7 +197,6 @@ static void heldKeyRules() {
     r.key(Key::Info); asks("WHICH LANE", "HARMONY on screen");
     r.shiftKey(Key::Info); asks("WHICH CHORD", "HARMONY, the keys turned to chords");
     r.key(Key::Lane);
-    // L held: the Grounds
     r.ui->keyDown(Key::Lane);
     r.sv.now += 300; r.ui->tick();
     asks("WHICH GROUNDS", "L held");
@@ -232,14 +218,12 @@ static void pageRules() {
     Rig r;
     const uint32_t off = at(false, false), slowOn = at(true, false);
     const auto asks = [&](const char* q, const std::string& when) { const LedView v = ledView(*r.ui, off); ok(!strcmp(laneQuestion(v), q), when + " asks " + q + ", not " + laneQuestion(v)); };
-    // MOD: the lanes something moves
     for (app::Sound& s : r.pj->sounds) for (app::Mover& l : s.movers) l = app::Mover{};
     r.pj->sounds[4].movers[1] = app::moverOn(app::MSRC_ZERO, 1, 300);
     r.pj->sounds[5].movers[0] = app::moverOn(app::MSRC_ZERO, 0, 0);   // no depth: it moves nothing
     r.key(Key::Amp);
     asks("WHICH LANES MOVE", "MOD");
     ok(laneKeys(ledView(*r.ui, off)) == 1u << 4 && laneKeys(ledView(*r.ui, slowOn)) == (1u << 4 | 1u), "lane 5 is moved, lane 1 is selected: " + bin(laneKeys(ledView(*r.ui, slowOn)), 10));
-    // STEPS with SHIFT: the keys pick lanes. NOTES: where the scale starts, or the picked hit's own note
     r.key(Key::Lane);
     r.stepNext();
     r.lane(0).len = 16; setSource(r.lane(0), SRC_STEPS); r.lane(0).pitch = (uint8_t)app::Follow::Free;
@@ -265,7 +249,6 @@ static void pageRules() {
     r.tp.playing = 0; r.tp.shownStep = -1;
 }
 
-// The right bar over the clock: what waits, what lands, FILL and REC
 static void rightBarRules() {
     constexpr uint16_t kAll = (1u << kBarSegs) - 1u, kTop = 1u << (kBarSegs - 1);
     const uint32_t off = at(false, false), fastOn = at(false, true), slowOn = at(true, false);
@@ -297,7 +280,6 @@ static void rightBarRules() {
     ok(bar(slowOn) == kAll && bar(off) == 0, "stopped with REC on: it blinks slowly");
     v.rec = false;
     ok(bar(slowOn) == 0, "stopped: dark");
-    // on the instrument: a mute posted while playing waits, lands and flashes once
     Rig r;
     makeDemo(*r.pj);
     r.play(2600);

@@ -24,7 +24,7 @@ const ParamDef kDefs[kParams] = {
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
     {"LOSS", 0, 1000, 300, core::Display::Permille, core::kLive, nullptr},
     {"REPEAT", 0, 1000, 250, core::Display::Permille, core::kLive, nullptr},
-    {"PIECE", 0, kLastPiece, 2, core::Display::List, core::kLive, kPieces},   // count-ok: a sixteenth
+    {"PIECE", 0, kLastPiece, 2, core::Display::List, core::kLive, kPieces},
     {"TOGETHER", 0, 1000, 250, core::Display::Permille, core::kLive, nullptr},
     {"SWIRL", 0, 1000, 350, core::Display::Permille, core::kLive, nullptr},
     {"TONE", 0, 1000, 850, core::Display::Permille, core::kLive, nullptr},
@@ -51,7 +51,7 @@ struct State {
     float sr, beatsEach, piece, pieceTo;  // beats a sample; beats
     float beat, free, expect;
     badline::Odds odds;
-    float swirl, tone, toneTo, level, levelTo, side, lp[3];   // count-ok: two one-poles on the middle, one on what the sides differ by
+    float swirl, tone, toneTo, level, levelTo, side, lp[3];   // two one-poles on the middle, one on what the sides differ by
     uint32_t rec, mark, from;             // samples recorded; where this piece started; the stuck one
     int32_t at, since, len, index, held, silent;   // samples into this piece, and since it was dealt; the stuck one's length; the piece's number; how many pieces it is stuck; samples of silence
     int32_t swimIn;
@@ -138,7 +138,7 @@ DBOY_COLD void swim(State& s) {
     s.swimIn += (int32_t)(kSwim * s.sr);
     ++s.swims;
     for (int k = kSteady; k < kBands; ++k) {
-        const float r = unit(draw(s.odds.luck, s.swims, 200u + (uint32_t)k));   // count-ok: away from the pieces' draws
+        const float r = unit(draw(s.odds.luck, s.swims, 200u + (uint32_t)k));   // away from the pieces' draws
         s.band[k].swimTo = r < 0.7f ? 0.0f : fminf(5.0f * (r - 0.7f), 1.0f);
     }
 }
@@ -216,7 +216,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     const float most = (float)n * (1.0f / (float)kFade), swims = 0.25f * most, inv = 1.0f / (float)n, ease = (float)n * (1.0f / 512.0f);
     float open = 0.0f;
     Band none = {};
-    Take two[2];   // count-ok: a pair
+    Take two[2];
     int have = 0;
     const auto both = [&] {
         if (two[0].q + two[1].q > 0.0f) take<true>(two[0], two[1], mid, kept, n);
@@ -235,7 +235,7 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
         open += 1.0f - b.out;
         if (was == 0.0f && b.out == 0.0f) { b.s1 = b.s2 = 0.0f; continue; }
         two[have++] = {&b, kWide * was, kWide * (b.out - was) * inv, f == STUCK ? 1.0f : 0.0f};
-        if (have == 2) both();   // count-ok: the two
+        if (have == 2) both();
     }
     if (have) { two[1] = {&none, 0.0f, 0.0f, 0.0f}; both(); }
 
@@ -279,7 +279,7 @@ float cost(const int16_t* v) { return v[REPEAT] == 0 ? 0.9f : 1.15f; }   // coun
 
 const Preset kPresets[] = {
     // WET, MODEL, LOSS, REPEAT, PIECE, TOGETHER, SWIRL, TONE, LUCK
-    {"SNOW ON THE LINE", {1000, 0, 300, 250, 2, 250, 350, 850, 1}},   // count-ok: values
+    {"SNOW ON THE LINE", {1000, 0, 300, 250, 2, 250, 350, 850, 1}},
     {"SKIPPING", {1000, 0, 150, 700, 1, 1000, 0, 1000, 3}},
     {"UNDER THE SEA", {1000, 0, 500, 150, 3, 0, 1000, 620, 10}},
     {"BREAKING UP", {1000, 0, 700, 600, 1, 500, 600, 780, 13}},
@@ -293,15 +293,15 @@ DBOY_COLD badline::Odds badline::odds(const int16_t* v) {
 
 DBOY_COLD badline::Fate badline::dealt(const Odds& o, int piece, int band) {
     const uint32_t own = draw(o.luck, (uint32_t)piece, (uint32_t)band);
-    const uint32_t r = unit(core::nth(own, 3)) < o.together ? draw(o.luck, (uint32_t)piece, 99u) : own;   // count-ok: the draw's own numbers, and no band's
+    const uint32_t r = unit(core::nth(own, 3)) < o.together ? draw(o.luck, (uint32_t)piece, 99u) : own;   // the draw's own numbers, and no band's
     if (unit(core::nth(r, 1)) < o.loss) return LOST;
-    return unit(core::nth(r, 2)) < o.stuck ? STUCK : OPEN;   // count-ok: as above
+    return unit(core::nth(r, 2)) < o.stuck ? STUCK : OPEN;
 }
 
 extern const EffectDesc kBadLine;
 constexpr EffectDesc kBadLine = {
     core::unit::LaneBadLine, "BAD LINE", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), kRing * sizeof(Half), 1.6f,
-    {{LOSS, 1000}, {REPEAT, 1000}, {SWIRL, 1000}, {TONE, 1000}},   // count-ok: mover reach
+    {{LOSS, 1000}, {REPEAT, 1000}, {SWIRL, 1000}, {TONE, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real, place, level};
 static_assert(fitsCaps(kBadLine), "BAD LINE fits its unit");

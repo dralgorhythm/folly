@@ -79,11 +79,7 @@ class Canvas {
     // each row then swung up to `swing` px to the side. `size`: of 256, drawn that much smaller, still in whole art pixels.
     static constexpr int kMirror = 1, kUpset = 2;
     void figure(int x, int y, int w, int h, const Backdrop& sheet, int sx, int sy, uint32_t c, uint32_t lit, int flip = 0, int alpha = 255, int swing = 0, int phase = 0, int size = 256);
-    // Until endSmall(), what is recorded is a page-sized scene drawn smaller, `art` screen pixels to an art pixel (1: at a third, 2: at two thirds),
-    // its top left at (x, y). Text and hatches are left out: neither reads at that size.
-    static constexpr int kPageArt = 3;
-    void beginSmall(int x, int y, int art) { art_ = (uint8_t)art; tx_ = (int16_t)x; ty_ = (int16_t)y; }
-    void endSmall() { art_ = kPageArt; }
+    static constexpr int kPageArt = 3;   // screen pixels to an art pixel
     // Clips nest: a pushed clip is the intersection with the current one; pop restores the one before.
     void pushClip(int x, int y, int w, int h);
     void popClip();
@@ -161,8 +157,6 @@ class Canvas {
     const Backdrop* bd_ = nullptr;   // drawn instead of bg_ when set
     int16_t clips_[8][4];
     int clipDepth_ = 0;
-    uint8_t art_ = kPageArt;         // beginSmall(), and its corner
-    int16_t tx_ = 0, ty_ = 0;
     int16_t openFrom_ = 0, openTo_ = kWidth;
     int32_t edge_ = -1;              // where in the arena edge() is, -1: nowhere
     uint32_t held_ = 0;
@@ -178,10 +172,6 @@ class Canvas {
     }
     bool join(const Fill& f);
     size_t fills_ = 0;               // the fill or the run of them the list ends with, if it does
-    bool small() const { return art_ != kPageArt; }
-    int less(int v) const;           // a page's px, in a small scene
-    void toSmall(int& x, int& y, int& w, int& h) const;
-    bool clipped(int x, int y, int w, int h) const;   // wholly outside the clip in force
 };
 
 }  // namespace gfx

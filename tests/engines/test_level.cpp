@@ -1,13 +1,7 @@
-// C3 level() (W13 B, architecture 2026-12-21): what each engine's voice says its loudness is, against what it renders. One test for every
-// engine, over every engine's own presets, at three notes and two velocities, struck as a one-shot and held 400 ms:
-//   - once its first bucket has filled, level() lies between the voice's peak over the last dsp::Level::kBucket samples and its peak over
-//     the last 2 x kBucket (the window it reads: 23 to 46 ms, longer than the lowest note's period). Exact, no tolerance: the engine hands
-//     on the peak of what it writes. Checked wherever the voice is above the tail's end (-60 dB of the hit's peak);
-//   - before that it is never under the peak so far (a new note reads at least its velocity: never taken for a quiet one). An FM or PRISM
-//     voice held on a sustaining patch is never ranked, so it is not judged until a bucket after its release;
-//   - a voice with an attack stage reads its velocity until the attack is over (a slow pad is on its way up, not quiet);
-//   - once render() has let the voice go, level() is 0, and an all-zero voice reads 0.
-// Reported: the largest gap between level() and the peak of the 2 x kBucket samples after it on a falling voice (what the lag costs).
+// What each engine's level() says of its loudness, against what it renders.
+//   - Between the peak of the last dsp::Level::kBucket samples and of the last two. Exact: the engine hands on the peak of what it writes.
+//   - In its first bucket, never under the peak so far. A sustaining voice is never ranked while held, so it is judged from its release.
+//   - It reads its velocity until the attack is over: a slow pad is on its way up, not quiet.
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -25,14 +19,13 @@ namespace {
 
 struct Worst { double db = 0.0; const char* what = ""; int at = 0; };
 
-// One hit, held for holdS then released, rendered in kSeg pieces; level() read at the end of each piece.
 constexpr int holdN = 17632;   // 400 ms, on the segment grid
 
 void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& worst, int& over, int& readings) {
     Lane L(d, d.presets.values(p));
     NoteEvent ev{};
     ev.step = core::kNoStep; ev.note = (int8_t)note; ev.vel = vel; ev.ratchet = 1;
-    ev.gate = gated ? 96 : 0;   // gated: held until the release at holdN (a sustaining patch sustains); 0: the engine's one-shot
+    ev.gate = gated ? 96 : 0;   // held until the release at holdN; 0: the engine's one-shot
     d.start(L.voice, L.patch, ev, L.ctx);
     const int maxN = ms(8000);
     std::vector<float> out;
@@ -44,25 +37,24 @@ void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& w
         alive = L.render(out.data() + i, kSeg);
         lv.push_back(alive ? d.level(L.voice) : -1.0f);
     }
-    // gone: 0 from then on
     CHECK(!alive);
     CHECK(d.level(L.voice) == 0.0f);
     const double hitPk = peakOf(out);
     if (hitPk <= 0.0) return;
     const int B = dsp::Level::kBucket;
     static_assert(dsp::Level::kBucket % kSeg == 0, "a window is whole pieces");
-    std::vector<double> pieces;   // each piece's peak: a window is looked at after every one of them
+    std::vector<double> pieces;   // each piece's peak
     for (size_t i = 0; i < out.size(); i += kSeg) {
         double pk = 0.0;
         for (size_t k = i; k < i + kSeg; ++k) pk = std::fmax(pk, std::fabs(out[k]));
         pieces.push_back(pk);
     }
-    auto peak = [&](int lo, int hi) {   // of samples lo to hi, both on the grid
+    auto peak = [&](int lo, int hi) {   // samples, on the grid
         double pk = 0.0;
         for (int i = lo < 0 ? 0 : lo / kSeg; i < hi / kSeg && i < (int)pieces.size(); ++i) pk = std::fmax(pk, pieces[(size_t)i]);
         return pk;
     };
-    bool rising = true;   // the attack: the level has read the velocity since the note began, and the voice is not falling yet
+    bool rising = true;   // it has read the velocity since the note began, and is not falling yet
     double top = 0.0;
     for (size_t b = 0; b < lv.size(); ++b) {
         if (lv[b] < 0.0f) break;
@@ -72,11 +64,10 @@ void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& w
         rising = rising && lv[b] == dsp::velGain(vel) && near >= 0.5 * top;
         if (far < dsp::kTailEnd * hitPk) continue;   // past the tail's end
         ++readings;
-        // the first bucket after the start, and after a sustaining voice's release: at least the peak
         const bool sustained = gated && !(d.flags & kDecaysHeld);
-        if (sustained && at < holdN) continue;   // held and sustaining: never ranked, so never measured (it reads its velocity)
+        if (sustained && at < holdN) continue;   // never ranked, so it reads its velocity
         const bool first = at < B || (sustained && at < holdN + B);
-        if (rising && at >= B) continue;   // reads its velocity, never the little it has reached
+        if (rising && at >= B) continue;
         const bool bad = first ? l < peak(at - B, at) * 0.9999 : (l < near * 0.9999 || l > far * 1.0001);
         if (bad) {
             ++over;
@@ -90,7 +81,6 @@ void one(const EngineDesc& d, int p, int note, uint8_t vel, bool gated, Worst& w
     }
 }
 
-// One call for the board's whole block is, to the bit, the same as two for its halves (audio/EngineLanes.h, kSeg).
 void halves(const EngineDesc& d) {
     for (int p = 0; p < d.presets.count; ++p) {
         std::vector<float> out[2];
@@ -110,7 +100,7 @@ int main() {
     alignas(16) unsigned char zero[cap::kVoiceBytes] = {};
     for (int e = 0; e < count(); ++e) {
         const EngineDesc& d = *at(e);
-        CHECK(d.level != nullptr);   // (tests/app/test_units.cpp names the engine)
+        CHECK(d.level != nullptr);   // tests/app/test_units.cpp names the engine
         halves(d);
         if (!d.level) continue;
         CHECK(d.level(zero) == 0.0f);

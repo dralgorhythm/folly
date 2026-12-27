@@ -3604,7 +3604,7 @@ static void testSongExport(SampleLib* lib) {
         app::rowEventAdd(pj, 0, 32, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
         const app::Sound was = pj.sounds[7];
         ok(run(EXPORT_WAV, song, -1, app::kRowSong) == EXPORT_DONE && song.kept.size() == 1, "a row exports");
-        float ql[32], qr[32];   // count-ok: one audio block
+        float ql[32], qr[32];   // one audio block
         inst.render(ql, qr, 32);   // (the instrument plays on, stopped)
         ok(!pj.sounds[9].mute && !tp.cards.any() && !memcmp(&pj.sounds[7], &was, sizeof was), "and leaves the mutes, the sounds and the table as they were");
         if (song.kept.size() == 1) {
@@ -4523,7 +4523,7 @@ static void testLandingPriced(SampleLib* lib) {
         r.run(1);
         ok(same(r.inst->ladder(), was), "the block the sounds land in prices none of them");
         if (pressed) load = 1.5f;
-        for (int b = 0; b < (pressed ? 6 : kSounds + 1); ++b) { r.inst->watch(); r.run(1); }   // count-ok: a few blocks until the governor takes a step (watch: as the main loop does, so a block nothing moved in is let off)
+        for (int b = 0; b < (pressed ? 6 : kSounds + 1); ++b) { r.inst->watch(); r.run(1); }   // a few blocks until the governor takes a step (watch: as the main loop does, so a block nothing moved in is let off)
         ok(same(r.inst->ladder(), want), pressed ? "under load all are priced at once" : "a sound a block later the ladder is the new song's");
         ok((r.inst->degradeLevel() > 0) == pressed, "and the load control takes from it only when it must: " + std::to_string(r.inst->degradeLevel()));
     }

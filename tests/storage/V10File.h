@@ -1,5 +1,4 @@
-// Shared by the NMPJ tests (tests/storage/test_project_file_v10.cpp) and the loader fuzzer (tests/fuzz/fuzz_project.cpp): byte buffers as
-// ByteSink/ByteSource, the real registries as a ParamsOf, and a typical project.
+// Shared by the project file tests (tests/storage/test_project_file_v10.cpp) and the loader fuzzer (tests/fuzz/fuzz_project.cpp).
 #pragma once
 #include <string.h>
 
@@ -30,7 +29,7 @@ struct MemSource : app::ByteSource {
     }
 };
 
-// The registries, as the firmware hands them to the model and the file: every engine row and COLOUR.
+// As the firmware hands them over: every engine row and COLOUR.
 inline const core::ParamDef* registryParams(UnitId u, int* n) { return engines::paramsOf(u, n); }
 
 inline std::vector<uint8_t> save(const app::Kit& k) {
@@ -44,15 +43,13 @@ inline std::vector<uint8_t> save(const Project& pj, const app::SampleLib* lib = 
     return f;
 }
 
-// Re-stamp a header's size and CRC after the body was changed (so a fuzzed body gets past the check and into sanitize).
+// So a fuzzed body gets past the check and into sanitize.
 inline void restamp(std::vector<uint8_t>& f) {
     if (f.size() < (size_t)kFileHeaderBytes) return;
     const uint32_t size = (uint32_t)f.size(), crc = app::crc32(f.data() + kFileHeaderBytes, f.size() - kFileHeaderBytes);
     for (int i = 0; i < 4; ++i) { f[8 + i] = (uint8_t)(size >> (8 * i)); f[12 + i] = (uint8_t)(crc >> (8 * i)); }
 }
 
-// A typical project: ten sounds on the engines this build has, eight busy Grounds of one or two bars (16-step lanes, most lanes playing, a
-// world on one slot, a few dozen locks), four sliced samples and two loop fits.
 inline void makeTypical(Project& pj) {
     makeProject(pj, registryParams);
     memcpy(pj.name, "TYPICAL", 8);
@@ -84,7 +81,7 @@ inline void makeTypical(Project& pj) {
             }
         for (int k = 0; k < 40; ++k) {
             const int lane = k % cap::kLanes, st = (k * 5) % 16;
-            setLock(g, stepPos(lane, st), (uint8_t)(k % 4), (int16_t)(k * 7));                        // an engine parameter
+            setLock(g, stepPos(lane, st), (uint8_t)(k % 4), (int16_t)(k * 7));
             setLock(g, stepPos(lane, st), (uint8_t)(kLockColour + engines::colour::FILTER), (int16_t)(k * 9 - 100));
         }
         setLock(g, stepPos(1, 0), lockKeyOfStep(LS_CHORD), 3);

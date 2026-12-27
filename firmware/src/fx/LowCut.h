@@ -54,7 +54,7 @@ class LowCut {
     };
     float held(float s) const { return !running() || fabsf(s) < 1e-15f ? 0.0f : s; }   // a tail lands on nothing
     void lows(const float* x, float* low, int n, int side, float band, float was);
-    float z_[4] = {};   // count-ok: two sides, a second-order filter
+    float z_[4] = {};   // two sides, a second-order filter
     float g_ = 0.0f, toG_ = 0.0f, part_ = 0.0f, to_ = 0.0f;
 };
 

@@ -1,9 +1,7 @@
-// What an engine says a voice costs (EngineDesc::cost) beside what it costs: the M7's instructions under QEMU, as kernels.cpp counts them.
-// The governor, the voice stealer and MIX's meter all read cost(), and a shed rung is taken for what cost() says it saves, so a wrong number
-// gives up sound for nothing. Every shipped preset with every shed rung, PRISM's with each knob at both its ends too, and COLOUR's stages.
+// EngineDesc::cost beside the M7's instructions under QEMU. The governor, the voice stealer and MIX's meter read cost(). tools/qemu_kernels.py runs it
+// and reads:
 //   cost <engine>|<preset>|<case>|<said, thousandths of a unit>|<counted, instructions a block>
 //   uncosted <engine>: registered, but no row here
-// tools/qemu_kernels.py runs it and holds the two together.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +21,7 @@
 
 namespace {
 constexpr int kBlock = I2S_BLOCK_SIZE, kSeg = 32;
-constexpr float kRate = 48000.0f;
+constexpr float kRate = 44100.0f;   // the board's
 constexpr int kNsPerTick = 40, kNsPerInstruction = 64;   // SysTick at 25 MHz, qemu_kernels.py's -icount shift
 
 volatile uint32_t& kSystCsr = *(volatile uint32_t*)0xE000E010;
@@ -32,7 +30,7 @@ volatile uint32_t& kSystCvr = *(volatile uint32_t*)0xE000E018;
 
 float outL[kBlock], outR[kBlock], in[kBlock];
 alignas(16) unsigned char patch[cap::kPatchBytes], voice[cap::kVoiceBytes], arena[engines::string::kArenaBytes];   // the most an engine asks for
-int16_t cloud[1 << 16] __attribute__((section(".sdram")));   // GRAIN's sample
+int16_t cloud[1 << 16] __attribute__((section(".sdram")));
 app::SampleLib* lib;
 uint32_t noise = 22222;
 float next() { noise = noise * 1664525u + 1013904223u; return (float)(int32_t)noise * (0.25f / 2147483648.0f); }
@@ -43,8 +41,7 @@ struct Counter {
     unsigned perBlock() const { return blocks ? (unsigned)(ticks * kNsPerTick / kNsPerInstruction / (uint64_t)blocks) : 0; }
 };
 
-// One engine, struck every `every` blocks, `strikes` times: the mean of the blocks it sounds in, the strike's own left out. MODAL's modes die
-// away one by one and it is costed fresh; GRAIN's cloud takes a while to fill.
+// The strike's own block left out, and `skip` more. MODAL's modes die away one by one and it is costed fresh; GRAIN's cloud takes a while to fill.
 struct Engine {
     const engines::EngineDesc& d;
     int every, strikes, skip;
@@ -96,7 +93,7 @@ void sweep(const Engine& e, bool knobs) {
         if (e.d.id == core::unit::Grain) v[engines::grain::SAMPLE] = 0;
         for (int r = 0; r <= (e.d.shed ? kRungs : 0); ++r) row(e, p.name(k), v, "rung ", r, r);
         for (int i = 0; knobs && i < e.d.nParams; ++i) {
-            if (e.d.id == core::unit::Prism && i == engines::prism::ENV_TIMB) continue;   // (it moves the count over the note: cost() is the note at rest)
+            if (e.d.id == core::unit::Prism && i == engines::prism::ENV_TIMB) continue;   // it moves the count over the note: cost() is the note at rest
             const int16_t was = v[i];
             for (int16_t x : {e.d.params[i].lo, e.d.params[i].hi}) if (x != was) { v[i] = x; row(e, p.name(k), v, e.d.params[i].name, x, 0); }
             v[i] = was;
@@ -104,7 +101,6 @@ void sweep(const Engine& e, bool knobs) {
     }
 }
 
-// COLOUR's stages, each alone and all together, over what the stage costs with none
 void colourStages() {
     namespace col = engines::colour;
     static col::Patch p;
@@ -144,7 +140,7 @@ int main() {
     for (int16_t& x : cloud) x = (int16_t)(next() * 100000.0f);
     lib->items[0] = {};
     lib->items[0].length = sizeof cloud / sizeof cloud[0];
-    lib->items[0].rate = (uint32_t)kRate;
+    lib->items[0].rate = 48000;   // as the shipped samples are
     lib->items[0].data = cloud;
     lib->count = 1;
     using namespace engines;

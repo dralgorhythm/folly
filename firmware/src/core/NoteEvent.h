@@ -24,7 +24,7 @@ struct NoteEvent {
     uint8_t  value;     // 0..127, the per-hit value a LISTEN can route
     Origin   origin;
     uint8_t  ratchet;   // hits the step is split into; 1 = plain
-    uint8_t  slot;      // the world slot for Origin::World, else 0
+    uint8_t  slot;      // the world slot for Origin::World, else 0; a field, so no count of slots is baked into Origin
     int8_t   detune;    // cents: DRIFT's pitch offset. Every pitched engine reads it in start()
 };
 static_assert(sizeof(NoteEvent) == 16, "C1: a note event is 16 bytes");

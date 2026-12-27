@@ -1,6 +1,4 @@
-// RIDE (C2, worlds/World.h `ride`): a lane reads its own steps in the order a world gives. This brings a world
-// simpler than SWITCHYARD: it reads the two bars last to first, or as the clock does.
-//   ctest --test-dir tests/build -R ride
+// RIDE (worlds/World.h `ride`): a lane reads its own steps in the order a world gives: a simple world first, then SWITCHYARD's doors held by hand.
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -26,8 +24,8 @@ void reset(void*, uint32_t, const uint8_t*) {}
 void tick(void*, const worlds::WorldIn&, worlds::WorldOut&) {}
 uint16_t ride(const void*, const worlds::WorldIn& in) {
     ++gAsked;
-    const int w = (int)(in.tick / cap::kTicksPerStep % worlds::kRideSteps);   // (the tests that turn the order play two bars from PLAY, so this is the window's own place)
-    return (uint16_t)(gPlain ? 0 : (((worlds::kRideSteps - 1 - 2 * w) & worlds::kRideStep) | gFlags));   // how far round from the clock's step: 0 as written, or to its mirror
+    const int w = (int)(in.tick / cap::kTicksPerStep % worlds::kRideSteps);   // the tests that turn the order play two bars from PLAY
+    return (uint16_t)(gPlain ? 0 : (((worlds::kRideSteps - 1 - 2 * w) & worlds::kRideStep) | gFlags));   // how far round from the clock's step
 }
 worlds::WorldDesc yard() {
     worlds::WorldDesc d = {997, "Yard", {{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}}, 0, {}, {}, 1, reset, tick, nullptr};
@@ -43,7 +41,7 @@ struct Notes : NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
-// Two bars of lane 0 and lane 1: every step on, each with a note of its own (lane 0) or only the even ones (lane 1)
+// Lane 0 has every step on, lane 1 the even ones.
 std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int bars = 2, int phraseRateOf = -1) {
     static Project pj;
     makeNewProject(pj);
@@ -57,7 +55,7 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
             freshStep(sc, 8);
             setStepNotch(pj, g, li, i, i - 16);
             setStepOn(sc, li == 0 || i % 2 == 0);
-            sc.micro = (int8_t)(i % 3 ? micro : 0);   // (some early, some on the line)
+            sc.micro = (int8_t)(i % 3 ? micro : 0);
         }
     }
     for (int li = 2; li < kLanes; ++li) g.lanes[li].len = 0;
@@ -66,7 +64,7 @@ std::vector<Heard> play(int ride0, bool world, int len = 32, int micro = 0, int 
         ph = Phrase{};
         ph.id = 7;
         ph.len = (uint8_t)len;
-        for (int i = 0; i < len; ++i) { ph.steps[i] = stepAt(g, 0, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }   // (the number each step held, as a position: a phrase's step has no lane's marks)
+        for (int i = 0; i < len; ++i) { ph.steps[i] = stepAt(g, 0, i); setPhraseNotch(ph.steps[i], phraseNotch(ph.steps[i])); }   // a phrase's step has no lane's marks
         setSource(g.lanes[0], SRC_PHRASE);
         g.lanes[0].phrase = 7;
         setPhraseRate(g.lanes[0], phraseRateOf);
@@ -92,16 +90,16 @@ std::vector<core::Tick> ticks(const std::vector<Heard>& h, int lane) {
     return p;
 }
 
-// ---- HANDS (C2): the depot's doors held while lanes ride it. SHUNT is off, so every tram is at home and door d plays steps 4d to 4d + 3
+// ---- HANDS: SHUNT is off, so every tram is at home and door d plays steps 4d to 4d + 3
 struct Press { double at; int key; bool up; };   // `at` in steps; below 0: before PLAY
-struct Take { std::vector<Heard> all; std::vector<double> when; int root[2]; PrintPlan printed; };   // each hit, and the step it was heard at
+struct Take { std::vector<Heard> all; std::vector<double> when; int root[2]; PrintPlan printed; };   // when: the step each hit was heard at
 Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool only10 = false, const std::vector<int>& early = {}) {
     static Project pj;
     makeNewProject(pj);
     Ground& g = pj.grounds[0];
     g.bars = 2;
     for (int li = 0; li < kLanes; ++li) g.lanes[li].len = 0;
-    for (int li = 0; li < 2; ++li) {   // lane 0 rides, lane 1 does not
+    for (int li = 0; li < 2; ++li) {
         setSource(g.lanes[li], SRC_STEPS);
         g.lanes[li].len = 32;
         for (int i = 0; i < 32; ++i) {
@@ -149,7 +147,7 @@ Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool on
     for (int li = 0; li < 2; ++li) out.root[li] = g.lanes[li].root;
     return out;
 }
-std::string steps(const Take& t, int lane = 0, int from = 0, int to = 16) {   // the steps it plays, a word a line; two on a line are joined
+std::string steps(const Take& t, int lane = 0, int from = 0, int to = 16) {   // a word a line; two on a line are joined
     std::vector<std::string> on((size_t)to);
     for (const Heard& h : t.all) {
         const int s = (int)(h.tick / cap::kTicksPerStep);
@@ -188,7 +186,7 @@ void hands() {
         is(press({{4.7, 2, false}, {8.8, 2, true}}, kBeat1, phrase, true), ". . . . . . . 10 . . 10 . . . . . ", "... and whole");
         is(press({{4.7, 3, false}, {8.8, 3, true}}, k16th, phrase, true), ". . . . . . . . . . 10 . . . . . ", "nothing in the beat: silence");
     }
-    // SWAP crosses the two doors held, for as long as it is those two: the one left when the other goes up a little late has a hold that began on the same line
+    // SWAP crosses the two doors held for as long as it is those two.
     is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 5, true}, {12.8, 2, true}}, k16th), "0 1 2 3 4 20 20 20 20 20 20 20 20 13 14 15 ", "SWAP, and one door up at once: the other has the tram that came to it");
     is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 2, true}, {12.8, 5, true}}, k16th), "0 1 2 3 4 20+8 8 8 8 8 8 8 8 13 14 15 ", "... whichever of them it is");
     is(press({{4.7, 2, false}, {4.8, 5, false}, {5.1, 8, false}, {5.15, 8, true}, {5.3, 1, false}, {12.8, 1, true}, {12.8, 2, true}, {12.8, 5, true}}, k16th), "0 1 2 3 4 20+4 8 20 4 8 20 4 8 13 14 15 ", "a third door that joins: each has its own");
@@ -200,7 +198,7 @@ void hands() {
     is(twice, "0 1 2 3 4 8+8 8+8 7 8 9 10 11 12 13 14 15 ", "at 1/32 each step plays twice");
     is(press({{4.7, 2, false}, {8.8, 2, true}}, k16th, false, false, {9}), "0 1 2 3 4 8 8 8 8 9 10 11 12 13 14 15 ", "a step that starts early plays on its line when the clock's door goes on");
     is(press({{4.9, 2, false}, {8.8, 2, true}}, k16th, false, false, {5}), "0 1 2 3 4+5 8 8 8 8 9 10 11 12 13 14 15 ", "one that has sounded ahead of the line a hold begins on doesn't take the hold's first piece away");
-    for (bool phrase : {false, true}) {   // PRINT writes what was meant: the late press, not the step under it
+    for (bool phrase : {false, true}) {
         const Take t = press({{4.3, 2, false}, {6.8, 2, true}}, k16th, phrase);
         std::string got;
         for (int i = 0; i < 10; ++i) got += (stepOn(t.printed.steps[i]) ? std::to_string(stepNote(t.printed.steps[i]) + 16) : std::string(".")) + " ";
@@ -208,10 +206,9 @@ void hands() {
     }
 }
 
-// A key a little late: the line is played again on the lanes it changes. The first hit is cut, and to PRINT, to a World that hears the lane, to a step's
-// condition and to the bar's count the line was played once. It shares no block with a step or a World's tick
+// A key a little late plays the line again. For PRINT, a World that hears the lane, a step's condition and the bar's count it was played once.
 int gBlock = 0;
-std::vector<int> gTicked, gHeard;   // the blocks a World ticked in, and the ticks on which it heard the lane
+std::vector<int> gTicked, gHeard;   // in blocks, and in ticks
 void earTick(void*, const worlds::WorldIn& in, worlds::WorldOut&) {
     gTicked.push_back(gBlock);
     for (int i = 0; i < in.nHeard; ++i) gHeard.push_back((int)in.tick);
@@ -224,9 +221,11 @@ struct Sounds : NoteSink {
     void noteOff(int, int32_t handle, int) override { if (handle > 0 && all[(size_t)handle - 1].end < 0) all[(size_t)handle - 1].end = gBlock; }
 };
 void lateKey() {
-    constexpr int kPad = 6, kWith = 7;   // a lane that rides, and one that follows it
+    constexpr int kPad = 6, kWith = 7;   // one that rides, one that follows it
     worlds::lend(&kEar);
-    for (bool phrase : {false, true}) for (uint8_t cond : {(uint8_t)COND_ALWAYS, (uint8_t)COND_FIRST}) for (int lead : {0, -6}) for (int later : {0, 1, 2, 3}) for (int line : {4, 31}) {   // `later`: blocks, so that a World's tick falls due in one of them; `line`: also the Ground's last
+    for (bool phrase : {false, true}) for (uint8_t cond : {(uint8_t)COND_ALWAYS, (uint8_t)COND_FIRST}) for (int lead : {0, -6}) for (int later : {0, 1, 2, 3}) for (int line : {4, 31}) {   // `later`: blocks, so that a World's tick
+                                                                                                                                                                                            // falls due in one of them; `line`: 31 is
+                                                                                                                                                                                            // the Ground's last
         static Project pj;
         makeNewProject(pj);
         Ground& g = pj.grounds[0];
@@ -241,7 +240,7 @@ void lateKey() {
             setStepNotch(pj, g, kPad, i, i - 16);
             setStepOn(sc, true);
             sc.cond = cond;
-            sc.gate = 64;   // two steps: the first hit is still sounding when the second comes
+            sc.gate = 64;   // two steps: the first hit still sounds when the second comes
             sc.micro = (int8_t)(i == (line + 1) % 32 ? lead : 0);
         }
         if (phrase) {
@@ -260,7 +259,7 @@ void lateKey() {
         g.worlds[0].type = core::unit::Switchyard;
         g.worlds[1].type = kEar.id;
         g.worlds[1].hear = kPad;
-        const uint8_t knobs[] = {0, 0, 80, 127};   // CUT at 1/16
+        const uint8_t knobs[] = {0, 0, 80, 127};
         memcpy(g.worlds[0].knobs, knobs, sizeof knobs);
         Sounds out;
         const std::unique_ptr<Transport> tp(new Transport);
@@ -304,10 +303,9 @@ void lateKey() {
     worlds::lend(nullptr);
 }
 
-// Fingers that land a moment after a line, one after another: the line is played again once, by the first of them. And a door whose step sounds already is not struck again,
-// nor is the next one when it was read ahead
+// Several fingers a moment after a line: the first of them plays it again, once.
 struct Finger { double at; int door; bool up = false; };
-std::vector<std::pair<double, int>> attacks(const std::vector<Finger>& fingers, uint8_t cut, int lead) {   // (step, the step of the lane it is)
+std::vector<std::pair<double, int>> attacks(const std::vector<Finger>& fingers, uint8_t cut, int lead) {   // {step heard at, the lane's step it is}
     static Project pj;
     makeNewProject(pj);
     Ground& g = pj.grounds[0];
@@ -359,18 +357,18 @@ void lateFingers() {
     }
     const auto off = attacks({{4.08, 2}, {4.18, 5}, {4.28, 2, true}}, kBeatCut, 0);
     CHECK((on(off, 3.9, 5.9) == std::vector<int>{4, 8, 21}), "the first finger up again at once: that strikes nothing either, and the other's beat goes on (%d hits)", (int)on(off, 3.9, 5.9).size());
-    for (int lead : {0, -6}) {   // door 2, on whose first step the key goes down
+    for (int lead : {0, -6}) {
         const auto beat = attacks({{4.10, 1}}, kBeatCut, lead), piece = attacks({{4.10, 1}}, k16th, lead);
         CHECK((on(beat, 3.9, 6.9) == std::vector<int>{4, 5, 6}), "the door that plays, held: nothing is struck twice (%d hits, the next %s)", (int)on(beat, 3.9, 6.9).size(), lead ? "early" : "on its line");
         CHECK((on(piece, 3.9, 6.9) == std::vector<int>{4, 4, 4}), "... and in pieces of a step it comes again on each line (%d hits)", (int)on(piece, 3.9, 6.9).size());
     }
 }
-// A line played again draws the same luck as if the key had been in time: a lane of steps, and one of a phrase behind it (whose steps start early too)
+// A late key must draw the same luck as one in time.
 void sameLuck() {
     constexpr int kPhraseLane = 6, kDoor = 5;
     int said = 0;
     for (int lead : {0, -6}) for (int line = 4; line < 16; ++line) {
-        std::vector<int> heard[2][2];   // by when the key came (in time, late), and by lane: the door's steps, as they sound
+        std::vector<int> heard[2][2];   // [in time, late][lane]
         for (int late = 0; late < 2; ++late) {
             static Project pj;
             makeNewProject(pj);
@@ -434,7 +432,6 @@ int main() {
     const std::vector<int> was = pitches(plain, 0);
     CHECK(was.size() == 32, "the lane as written plays its 32 steps: %d", (int)was.size());
 
-    // the world's order, last to first: the same hits at the same times, each with the note of the step named
     gPlain = false;
     gAsked = 0;
     const std::vector<Heard> ridden = play(1, true);
@@ -447,28 +444,24 @@ int main() {
     CHECK(ticks(ridden, 0) == ticks(plain, 0), "... and every hit keeps the clock's time");
     CHECK(pitches(ridden, 1) == pitches(plain, 1) && ticks(ridden, 1) == ticks(plain, 1), "a lane that does not ride plays as written beside it");
 
-    // the plain order is the lane as written, hit for hit
     gPlain = true;
     const std::vector<Heard> same = play(1, true);
     CHECK(pitches(same, 0) == was && ticks(same, 0) == ticks(plain, 0), "a world that answers the plain order changes nothing");
 
-    // riding a slot with no world, or one that gives no order: as written
     const std::vector<Heard> none = play(1, false);
     CHECK(pitches(none, 0) == was, "a lane riding an empty slot plays as written");
     const std::vector<Heard> other = play(2, true);
     CHECK(pitches(other, 0) == was, "... and so does one riding the other slot");
 
-    // a lane shorter than the window: the place named, wrapped at its length
     gPlain = false;
     const std::vector<int> written = pitches(play(0, false, 12), 0), shortLane = pitches(play(1, true, 12), 0);
     bool wraps = shortLane.size() == 32 && written.size() == 32;
     for (size_t i = 0; wraps && i < shortLane.size(); ++i) wraps = shortLane[i] == written[(31 - i) % 12];
     CHECK(wraps, "a 12-step lane reads the step named, wrapped at its length (%d hits)", (int)shortLane.size());
 
-    // steps that start before their line are read a step ahead, in the world's order too: none comes twice, none is lost, and its lead goes with it
     const std::vector<Heard> earlyPlain = play(0, false, 32, -6), early = play(1, true, 32, -6);
     const std::vector<int> ew = pitches(earlyPlain, 0), en = pitches(early, 0);
-    // (ridden, the next round's first step is the last one written, which is early: it starts inside these two bars, the 33rd hit)
+    // the 33rd hit is the next round's first step, which is early and starts inside these two bars
     bool earlyOk = en.size() == 33 && ew.size() == 32 && en[32] == ew[31];
     for (size_t i = 0; earlyOk && i < 32; ++i) earlyOk = en[i] == ew[31 - i];
     CHECK(earlyOk, "early steps ride too: %d hits ridden, %d as written", (int)en.size(), (int)ew.size());
@@ -476,18 +469,16 @@ int main() {
     for (const Heard& x : early) if (x.lane == 0 && x.tick % cap::kTicksPerStep) ++led;
     CHECK(led > 0, "... and they still start before their lines (%d do)", led);
 
-    // a world that sends everything home is the lane as written in a Ground of any length, over two rounds, whatever the lane's length
     gPlain = true;
     for (int bars : {1, 3}) for (int len : {12, 32, 48, 64}) {
         const std::vector<int> a = pitches(play(0, false, len, 0, bars), 0, 2 * bars), b = pitches(play(1, true, len, 0, bars), 0, 2 * bars);
         CHECK(!a.empty() && a == b, "all home in a Ground of %d bars, a lane of %d steps: as written (%d hits, %d)", bars, len, (int)a.size(), (int)b.size());
     }
-    // a flag beside the order does not turn the order off
     gPlain = false;
     gFlags = worlds::kRideHeld | worlds::kRideBack;
     const std::vector<int> flagged = pitches(play(1, true), 0);
     CHECK(flagged == now, "an answer with its flags set still rides");
-    // kRideTwice: every hit again half a step on, a phrase's too; a lane that doesn't ride hears nothing of it
+    // again half a step on
     gFlags = worlds::kRideTwice;
     for (int rate : {-1, (int)PR_NORMAL}) for (int micro : {0, -6}) {
         const std::vector<Heard> twice = play(1, true, 32, micro, 2, rate);
@@ -495,14 +486,13 @@ int main() {
         const std::vector<Heard> once = play(1, true, 32, micro, 2, rate);
         gFlags = worlds::kRideTwice;
         const std::vector<int> a = pitches(once, 0), b = pitches(twice, 0);
-        bool ok = !a.empty() && b.size() + (micro != 0) == 2 * a.size();   // (the last early hit is the next two bars': its second falls after these)
+        bool ok = !a.empty() && b.size() + (micro != 0) == 2 * a.size();   // the last early hit is the next two bars': its second falls after these
         for (size_t i = 0; ok && 2 * i + 1 < b.size(); ++i) ok = b[2 * i] == a[i] && b[2 * i + 1] == a[i] && ticks(twice, 0)[2 * i + 1] - ticks(twice, 0)[2 * i] == cap::kTicksPerStep / 2;
         CHECK(ok, "an answer that says twice plays each hit again, half a step on (%d hits, %d; phrase rate %d, %d ticks off)", (int)a.size(), (int)b.size(), rate, micro);
         CHECK(pitches(twice, 1) == pitches(once, 1), "... and only on the lane that rides");
     }
     gFlags = 0;
 
-    // a turn of SPEED leaves RIDE alone; PRINT writes the order down and ends the ride
     {
         LaneHead h{};
         setRide(h, 2);
@@ -520,7 +510,6 @@ int main() {
         CHECK(rideOf(pj.grounds[0].lanes[0]) == 0, "a printed lane rides no more");
     }
 
-    // ANOTHER DRUMMER deals new drums and takes them back: SPEED comes home with the lane's own beat, and the lane rides all the while
     {
         static Project pj;
         makeNewProject(pj);
@@ -535,7 +524,7 @@ int main() {
         int n = 0;
         for (int l = 0; l < cap::kLanes; ++l) {
             if (!CardTable::drumLane(pj, g, 0, l)) continue;
-            for (int i = 0; i < bank.count(); ++i) {   // (as Ui::keepNewDrums)
+            for (int i = 0; i < bank.count(); ++i) {   // as Ui::keepNewDrums
                 if (!CardTable::drumsMayPlay(pj, l, bank.at(i)) || g.lanes[l].phrase == bank.at(i).id || keepPhrase(pj, bank.at(i), kept, n) < 0) continue;
                 kept[n++] = bank.at(i).id;
                 drums |= 1u << l;
@@ -556,7 +545,6 @@ int main() {
         CHECK(home, "... and SPEED and RIDE are the lane's own once the card has gone");
     }
 
-    // a phrase lane rides as a lane of steps does: the same hits at the clock's times, each the phrase step named; early ones too
     {
         gPlain = false;
         const std::vector<Heard> pw = play(0, false, 32, 0, 2, PR_NORMAL), pr = play(1, true, 32, 0, 2, PR_NORMAL);

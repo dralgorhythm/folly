@@ -21,7 +21,7 @@ const ParamDef kDefs[kParams] = {
     {"FEEDBACK", 0, 1000, 300, core::Display::Permille, core::kLive, nullptr},
     {"WIDTH", 0, 1000, 300, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 1000, core::Display::Permille, 0, nullptr},
-    {"STAGES", 0, 2, 2, core::Display::List, 0, kStageNames},   // count-ok: rows of the list
+    {"STAGES", 0, 2, 2, core::Display::List, 0, kStageNames},   // rows of the list
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE, STAGES, WET}};
 
@@ -143,7 +143,7 @@ float cost(const int16_t* v) { return v[STAGES] == 0 ? 1.2f : 1.45f; }   // meas
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, CENTRE, FEEDBACK, WIDTH, TONE, STAGES
-    {"SLOW CLOUDS", {1000, 0, 170, 750, 480, 350, 350, 1000, 2}},   // count-ok: values
+    {"SLOW CLOUDS", {1000, 0, 170, 750, 480, 350, 350, 1000, 2}},
     {"SOUL KEYS", {850, 0, 560, 450, 420, 150, 150, 900, 2}},
     {"JET STREAM", {1000, 0, 90, 1000, 560, 900, 500, 1000, 2}},
     {"UNDER WATER", {1000, 0, 700, 600, 250, 600, 1000, 580, 2}},
@@ -155,7 +155,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kPhaser;
 constexpr EffectDesc kPhaser = {
     core::unit::LanePhaser, "PHASER", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), 0, 0.1f,
-    {{RATE, 1000}, {DEPTH, 1000}, {CENTRE, 1000}, {FEEDBACK, 1000}},   // count-ok: mover reach
+    {{RATE, 1000}, {DEPTH, 1000}, {CENTRE, 1000}, {FEEDBACK, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, sweep, real};
 static_assert(fitsCaps(kPhaser), "PHASER fits its unit");

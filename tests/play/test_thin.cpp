@@ -1,5 +1,4 @@
-// THIN (issue 2018, app/Thin.h), on the sequencer alone: which hits of a lane rest, whatever plays it. What HOME says and what is heard are the same.
-//   ctest --test-dir tests/build -R '^thin$'
+// THIN (app/Thin.h) on the sequencer alone: which hits of a lane rest, and that HOME says what is heard.
 #include <stdio.h>
 #include <string.h>
 
@@ -28,13 +27,12 @@ struct Sink : app::NoteSink {
     void noteOff(int, int32_t, int) override {}
 };
 
-// `bars` bars of a song, from PLAY: lane kLane's hits
 std::vector<app::NoteStart> play(app::Project& pj, int bars) {
     app::Transport tp;
     Sink sink;
     const std::unique_ptr<app::Sequencer> seq(new app::Sequencer(pj, tp, sink));
     seq->setSampleRate(kRate);
-    for (int b = 0; b < 2 * cap::kLanes; ++b) seq->process(32, 0);   // (stopped, as the panel is before PLAY)
+    for (int b = 0; b < 2 * cap::kLanes; ++b) seq->process(32, 0);   // stopped, as the panel is before PLAY
     tp.playing = 1;
     tp.playGen = tp.playGen + 1;
     const uint64_t frames = (uint64_t)bars * cap::kStepsPerBar * kRate * 60 / pj.bpm / 4;
@@ -74,7 +72,7 @@ void testSteps() {
     const std::vector<uint8_t> was((const uint8_t*)&g, (const uint8_t*)&g + sizeof g);
     size_t before = 17;
     std::set<int> had;
-    for (int r = 0; r <= app::kThinAll; r += 4) {   // more THIN, never a hit that was gone before
+    for (int r = 0; r <= app::kThinAll; r += 4) {
         h.rests = (uint8_t)r;
         const std::set<int> seen = left(g), heard = places(play(*pj, 2), h.len);
         CHECK(seen == heard, "THIN %d: HOME shows %zu, %zu are heard", r, seen.size(), heard.size());
@@ -91,7 +89,7 @@ void testSteps() {
     CHECK(!memcmp(was.data(), &g, sizeof g), "nothing written changes");
     CHECK(places(play(*pj, 1), 16).size() == 16, "and back at nothing they all play");
 
-    write(g, "x---.---x---.-o-");   // its own: how loud they are, not a scale of ours
+    write(g, "x---.---x---.-o-");   // how loud its own hits are, not a fixed scale
     h.rests = 40;
     CHECK(left(g) == (std::set<int>{0, 8, 14}), "the two soft ones rest");
     for (int i = 0; i < 16; ++i) app::stepAt(g, kLane, i).vel /= 3;
@@ -118,7 +116,7 @@ void testEuclidReadAheadAndSpeed() {
     CHECK(left(g).size() == 4 && places(play(*pj, 2), 16) == left(g), "EUCLID's hits thin: %zu left", left(g).size());
 }
 
-// What the Ground gets to and what plays every time round: only those are counted, and only those keep the others quiet
+// Only what the Ground gets to and plays every time round counts
 void testOnlyWhatIsHeardCounts() {
     const std::unique_ptr<app::Project> pj(new app::Project);
     bare(*pj);
@@ -126,7 +124,7 @@ void testOnlyWhatIsHeardCounts() {
     app::LaneHead& h = g.lanes[kLane];
     h.len = 32;
     g.bars = 1;
-    write(g, "x---x---.---.---o---o---o---o---");   // a lane longer than its Ground: the second bar is never reached
+    write(g, "x---x---.---.---o---o---o---o---");   // longer than its Ground: the second bar is never reached
     h.rests = app::kThinAll;
     int n = app::thinCut(*pj, g, kLane).of;
     CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 4 && places(play(*pj, 2), 16) == std::set<int>{0}, "the strongest of the bar that plays is left: of %d", n);
@@ -137,7 +135,6 @@ void testOnlyWhatIsHeardCounts() {
     CHECK(app::thinCut(*pj, g, kLane).left == 1 && n == 3 && play(*pj, 3).size() >= 3, "one that waits for its pass doesn't keep the others quiet");
 }
 
-// A phrase is right from its first bar, and HOME counts it
 void testPhraseFromTheStart() {
     for (const int rate : {(int)app::PR_HALF, (int)app::PR_NORMAL, (int)app::PR_DOUBLE}) {
         const std::unique_ptr<app::Project> pj(new app::Project);
@@ -164,7 +161,7 @@ void testPhraseFromTheStart() {
     }
 }
 
-// Eight that are alike in every bar: one rests a click, four bars long too, and a step written while it plays is heard as HOME shows it
+// Eight alike in every bar: one rests a click, four bars long too
 void testOneAClick() {
     const std::unique_ptr<app::Project> pj(new app::Project);
     bare(*pj);
@@ -181,7 +178,7 @@ void testOneAClick() {
     CHECK(places(play(*pj, 4), 64) == left(g), "and those are heard");
 }
 
-// A step that seldom comes weighs less than one that always does, and a phrase counts only what a Ground at BREAK lets it play
+// A step that seldom comes weighs less; a phrase counts only what a Ground at BREAK plays
 void testChanceAndBreak() {
     const std::unique_ptr<app::Project> pj(new app::Project);
     bare(*pj);
@@ -211,7 +208,6 @@ void testChanceAndBreak() {
     CHECK(app::thinCut(*pj, g, kLane).of == 1 && places(play(*pj, 2), 16) == std::set<int>{4}, "at BREAK the phrase's one beat plays: of %d", app::thinCut(*pj, g, kLane).of);
 }
 
-// A step written while it plays: soon what sounds is what HOME counts again
 void testWrittenMeanwhile() {
     const std::unique_ptr<app::Project> pj(new app::Project);
     bare(*pj);
@@ -237,14 +233,13 @@ void testWrittenMeanwhile() {
     CHECK(left(g) != was && places(v, 16) == left(g), "what sounds is what is left of the new steps");
 }
 
-// Another World, or the same one on another Ground, is weighed against its own hits
 void testRingStartsAfresh() {
     app::ThinRing r;
     for (int i = 0; i < 16; ++i) r.heard(kLane, 112, (uint32_t)i, 1);
     int soft = 0;
     for (int i = 0; i < 16; ++i) { r.heard(kLane, 64, (uint32_t)i, 2); soft += !r.rests(kLane, 75, 64, (uint32_t)i); }
     CHECK(soft > 0, "a soft line after a loud one is not silent");
-    for (int i = 0; i < 100; ++i) r.heard(kLane, 64, (uint32_t)i % 64, 2);   // (round and round)
+    for (int i = 0; i < 100; ++i) r.heard(kLane, 64, (uint32_t)i % 64, 2);
     soft = 0;
     for (int i = 0; i < 16; ++i) { r.heard(kLane, 64, (uint32_t)(100 + i) % 64, 2); soft += !r.rests(kLane, 75, 64, (uint32_t)(100 + i) % 64); }
     CHECK(soft == 4, "a quarter of a bar of equal hits is left: %d", soft);
@@ -271,7 +266,7 @@ void testWorldAndPhrase() {
                 h.len = 16;
             }
             h.rests = (uint8_t)r;
-            const auto hits = play(*pj, 24);   // (long enough for a World that starts softly to be as loud as it gets)
+            const auto hits = play(*pj, 24);   // so that a World that starts softly gets as loud as it can
             CHECK(!hits.empty() && hits.size() < last, "%s, THIN %d: %zu hits, %zu before", phrase ? "phrase" : "World", r, hits.size(), last);
             if (!r) all = hits;
             for (const app::NoteStart& x : hits)

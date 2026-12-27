@@ -208,7 +208,7 @@ float cost(const int16_t* v) { return v[MODEL] == COMB ? 0.68f : 0.52f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, RATE, DEPTH, DELAY, FEEDBACK, WIDTH, TONE, LOW CUT
-    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},   // count-ok: values
+    {"TWO PLAYERS", {350, CHORUS, 400, 250, 550, 0, 700, 800, 500}},
     {"WIDE EYES", {600, CHORUS, 250, 700, 700, 100, 1000, 850, 400}},
     {"GLASS EDGE", {550, FLANGER, 720, 450, 300, 700, 800, 950, 500}},
     {"SEASICK", {800, CHORUS, 430, 1000, 900, 250, 600, 650, 300}},
@@ -223,7 +223,7 @@ constexpr EffectDesc kChorus = {
     core::unit::LaneChorus, "CHORUS", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 0.1f,
     {{RATE, 1000}, {DEPTH, 1000}, {FEEDBACK, 1000}, {TONE, 1000}
      , {NOTE, 240}
-    },   // count-ok: mover reach
+    },
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kChorus), "CHORUS fits its unit");

@@ -4,13 +4,12 @@
 
 namespace nemesis::dsp
 {
-    // FIREFORK #1556: `TptSvf` for a place that wants ONE mix of its taps, out = in·x + bp·band + lp·low, with the mix worked out
-    // beforehand: the same filter to the last rounding, in 7 operations a sample where step() and the mixing take 11.
-    //
-    // How: the two integrators z1, z2 are read in another basis, z1 = 2·a2·s1 and z2 = 2·a3·(2·s2 − s1), where they run as
+    // TptSvf for a place that wants one mix of its taps, out = in·x + bp·band + lp·low, worked out beforehand: the same filter to the last
+    // rounding, in 7 operations a sample against 11.
+    // The integrators are read in another basis, z1 = 2·a2·s1 and z2 = 2·a3·(2·s2 − s1), where
     //     s1' = r·s1 + (x − e·s2),   s2' = s2 + s1',      e = 4·a3,  r = 1 − 2·k·a2
-    // and any mix of the taps is c0·x + c1·s1 + c2·s2. s2 is an integrator, so a corner at 15 Hz is as exact in float as TptSvf's.
-    // A moved corner hands z1 and z2 over, as TptSvf keeps them: a glide sounds the same.
+    // and any mix is c0·x + c1·s1 + c2·s2. s2 is an integrator, so a corner at 15 Hz is as exact in float as TptSvf's.
+    // A moved corner hands z1 and z2 over, as TptSvf keeps them.
     class TapSvf
     {
     public:
@@ -22,7 +21,7 @@ namespace nemesis::dsp
             f.prepare (sampleRate);
             f.setCutoff (hz, q);
             const Real a2 = f.a2(), a3 = f.a3();
-            const Real z1 = a2_ * s1_, z2 = a3_ * (2.0 * s2_ - s1_); // (both halved)
+            const Real z1 = a2_ * s1_, z2 = a3_ * (2.0 * s2_ - s1_); // both halved
             s1_ = z1 / a2;
             s2_ = 0.5 * (z2 / a3 + s1_);
             a2_ = a2;
@@ -44,7 +43,7 @@ namespace nemesis::dsp
 
         Real dampingK() const noexcept { return k_; }
 
-        // In a loop's own registers, as TptSvf::Held
+        // The filter in a loop's own registers: hold(), step() a sample at a time, keep().
         struct Held
         {
             Real c0, c1, c2, e, r, s1, s2;

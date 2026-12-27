@@ -1,7 +1,5 @@
-// Clipboard on the host: empty at the start, one slot each for a lane and a Ground that do not touch each other, a copy being a copy
-// (changing the source afterwards leaves the held one alone, and the other way round), a later copy replacing the earlier one, and a pasted
-// lane bringing its locks (an engine lock only onto the engine it was copied from).
-// Run: ctest --test-dir tests/build
+// A lane and a Ground have a slot each, a copy stays when its source changes, and a paste brings its locks: an engine lock only onto the engine it
+// was copied from.
 #include <stdio.h>
 #include <string.h>
 
@@ -51,7 +49,7 @@ static void laneTests() {
     src.root = 50; setStepOn(stepAt(g, 2, 4), false);
     ok(c->lane().head.root == 40 && stepOn(c->lane().steps[4]), "changing the source afterwards leaves the held lane alone");
 
-    // pasting over a lane of another Ground: its old locks go, the clip's come in
+    // over a lane of another Ground
     Ground& g2 = pj->grounds[1];
     clearLaneLocks(g2, 0);
     setLock(g2, stepPos(0, 7), 3, 11);
@@ -61,13 +59,11 @@ static void laneTests() {
     ok(lockValue(g2, stepPos(0, 7), 3, -1) == -1, "the lane's old lock is gone");
     ok(lockValue(g2, stepPos(0, 4), 9, -1) == 77 && lockValue(g2, stepPos(0, 4), (uint8_t)(kLockColour + 4), 0) == -30, "the clip's locks land on lane 1");
 
-    // onto a lane whose sound plays another engine: the engine lock means nothing there, COLOUR's still does
     clearLaneLocks(g2, 1);
     pasteLane(g2, 1, c->lane(), as(core::unit::Sampler));
     ok(lockValue(g2, stepPos(1, 4), 9, -1) == -1, "an engine lock does not cross to another engine");
     ok(lockValue(g2, stepPos(1, 4), (uint8_t)(kLockColour + 4), 0) == -30, "a COLOUR lock does");
 
-    // a second copy replaces the first
     pj->sounds[0].engine = core::unit::Sampler;
     c->putLane(*pj, 0, 0);
     ok(memcmp(&c->lane().head, &g.lanes[0], sizeof(LaneHead)) == 0 && c->lane().engine == core::unit::Sampler, "a later copy replaces the earlier one");
@@ -124,7 +120,7 @@ static void plays(Project& pj, int ground, int lane, const Phrase& ph) {
     h.len = 16;
 }
 
-// A Ground taken to another song: its phrases come too, its sounds only where the song has none, and locks only onto the engine they name
+// Its phrases come too, its sounds only where the song has none.
 static void anotherSong() {
     std::unique_ptr<Project> from(new Project), to(new Project);
     makeDefaultProject(*from);
@@ -174,7 +170,7 @@ static void anotherSong() {
     r = pasteGround(*from, 6, c->pattern());
     ok(!r.other && !r.took && !memcmp(&from->grounds[6], &from->grounds[0], sizeof(Ground)), "in its own song a paste is the Ground, byte for byte");
 
-    // a song that holds all the effects it may: a sound that comes along leaves behind those that don't fit, and nothing here goes
+    // a song that holds all the effects it may
     for (const int room : {0, 1}) {
         std::unique_ptr<Project> full(new Project(*to));
         for (Sound& s : full->sounds) s.slots = {};
@@ -193,7 +189,7 @@ static void anotherSong() {
            room ? "room for one effect: the first in its order comes along, and it is said" : "a full song: the sound comes without its effects, and it is said");
     }
 
-    {   // the same for one lane's other sound, made ready before the song was full (app/KitSwap.h)
+    {   // a sound made ready before the song was full (app/KitSwap.h)
         std::unique_ptr<Project> full(new Project(*to));
         std::unique_ptr<Transport> tp(new Transport);
         std::unique_ptr<Kit> ready(new Kit);
@@ -205,12 +201,10 @@ static void anotherSong() {
         ok(laneEffects(*full) == cap::kLaneFxRunning && !full->sounds[4].slots.any(), "a sound that lands on the bar takes a full song no further");
     }
 
-    // no place left: said, and the lane is silent
     for (int i = 0; i < cap::kProjectPhrases; ++i) to->phrases[i] = phrase((uint16_t)(100 + i), "FULL", 0);
     for (int i = 0; i < cap::kProjectPhrases; ++i) { LaneHead& h = to->grounds[4 + i / kLanes].lanes[i % kLanes]; setSource(h, SRC_PHRASE); h.phrase = (uint16_t)(100 + i); }
     ok(!pasteGround(*to, 7, c->pattern()).phrases, "a full table is told");
 
-    // a lane alone
     c->putLane(*from, 0, 0);
     ok(c->lane().phrase.id == 7, "a lane holds its phrase");
     c->putLane(*from, 0, 6);

@@ -1,9 +1,5 @@
-// Feel test 10's dynamic half (D04 #179): in the demo set, STAB's brightness tracks Sandpile's TENSION. The
-// set's Ground 1b plays for 16 bars on the board's PRISM lanes, STAB alone, twice: with its CUTOFF listen and with
-// the listen's DEPTH at 0. Per bar, the spectral centroid with the listen over the centroid without it (the chord's own pitch divides out)
-// must follow the bar's mean TENSION, correlation >= 0.7, and open the stab by 10% or more in the bars where the pile is most loaded.
-// Prints "feel 10 pass|fail".
-//   ctest --test-dir tests/build -R demo_listen
+// In the demo set, STAB's brightness tracks Sandpile's TENSION: Ground 1b, STAB alone, with its CUTOFF listen and without. The ratio of the two
+// centroids by bar (the chord's own pitch divides out) must follow the bar's mean TENSION and open the stab where the pile is most loaded.
 #include <math.h>
 #include <stdio.h>
 
@@ -31,7 +27,7 @@ struct Take { std::vector<float> mono; std::vector<double> tension; int bpm = 0;
 Take render(bool listen) {
     static Project pj;
     makeDemo(pj);
-    pj.grounds[0] = pj.grounds[1];   // Ground 1b, where the set's STAB comes in (bars 33-48), from PLAY
+    pj.grounds[0] = pj.grounds[1];   // Ground 1b, where STAB comes in
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != kStab;
     if (!listen) for (Mover& c : pj.sounds[kStab].movers) c.depth = 0;
     Transport tp;
@@ -55,7 +51,7 @@ Take render(bool listen) {
     return t;
 }
 
-double centroid(const float* x, size_t n) {   // a plain DFT would be slow at a bar's length: a radix-2 FFT over the bar, zero-padded
+double centroid(const float* x, size_t n) {   // over the bar, zero-padded
     size_t m = 1;
     while (m < n) m <<= 1;
     std::vector<std::complex<double>> a(m);
@@ -96,7 +92,7 @@ int main() {
         const size_t i0 = (size_t)(b * bar), i1 = std::min((size_t)((b + 1) * bar), on.mono.size());
         if (i1 <= i0) break;
         const double c0 = centroid(&off.mono[i0], i1 - i0);
-        if (c0 <= 0) continue;   // (a silent bar says nothing)
+        if (c0 <= 0) continue;   // a silent bar says nothing
         ratio.push_back(centroid(&on.mono[i0], i1 - i0) / c0);
         double t = 0;
         const size_t b0 = i0 / kBlock, b1 = std::max(b0 + 1, i1 / kBlock);

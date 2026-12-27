@@ -1,6 +1,5 @@
-// A preset that plays card banks, on the host as the board plays it: the bank pack attached to audio::WaveBanks, the preset loaded by the panel's
-// own road (Ui), a note over MIDI. The web build must make the same sound (web/test/banks.cjs renders the same steps in WASM and reads this golden).
-//   bank_preset BANKS.NPK GOLDEN.i16     compare with the golden (DBOY_UPDATE_GOLDEN=1 writes it)
+// A preset on card banks, loaded by the Ui and played by a note over MIDI. The web build must make the same sound: web/test/banks.cjs reads this golden.
+// bank_preset BANKS.NPK GOLDEN.i16 (DBOY_UPDATE_GOLDEN=1 writes it)
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,9 +23,9 @@ namespace {
 
 constexpr double kSr = 44100.0;
 constexpr int kBlock = 32, kPreset = 570;
-constexpr int kSettle = 128 * 69, kFrames = 128 * 120;          // 0.2 s before the note, then the 0.35 s that are compared
+constexpr int kSettle = 128 * 69, kFrames = 128 * 120;   // 0.2 s before the note, then the 0.35 s that are compared
 constexpr int kNote = 52, kVel = 100;
-constexpr double kFloorDb = 60.0;                               // the fw audio goldens' tier
+constexpr double kFloorDb = 60.0;   // the fw audio goldens' tier
 
 struct FileSource : storage::NpkSource {
     std::vector<uint8_t> b;
@@ -47,7 +46,6 @@ bool readAll(const char* path, std::vector<uint8_t>& b) {
     return true;
 }
 
-// The note's left channel, with the pack or without it
 std::vector<int16_t> render(FileSource* pack) {
     Project* pj = new Project;
     Transport* tp = new Transport;
@@ -110,7 +108,7 @@ int main(int argc, char** argv) {
     std::vector<int16_t> gold(with.size());
     memcpy(gold.data(), g.data(), g.size());
     const double same = snrDb(gold, with), bare = snrDb(gold, without);
-    const bool okSame = same >= kFloorDb, okBare = bare < 20.0;   // (and the golden can tell a missing bank)
+    const bool okSame = same >= kFloorDb, okBare = bare < 20.0;   // the golden can tell a missing bank
     printf("%s with the pack: %.1f dB against the golden\n%s without it: %.1f dB (a built-in wave plays)\n", okSame ? "ok" : "FAIL", same, okBare ? "ok" : "FAIL", bare);
     return okSame && okBare ? 0 : 1;
 }

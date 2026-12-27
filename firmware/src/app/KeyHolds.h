@@ -33,8 +33,7 @@ struct KeyHolds {
     int front = -1;                      // the sound page the knob key turned over: what lies behind it is on show; -1: none
     bool seen = false;                   // ... and one of those knobs has turned: their own scene is there, until the key is let go
     int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
-    int8_t spent = -1;                   // the knob that was turning when a borrowed page went
-    uint32_t spentAt = 0, verbAt = 0, verbUp = 0, okAt = 0;
+    uint32_t verbAt = 0, verbUp = 0, okAt = 0;
     bool okWaits = false;                // three bars is down, and does its work when it comes up or C, P or the small ring didn't follow
     bool verbDid = false, marked = false;   // the held verb has worked on a lane; on what the page marks
     uint32_t pickAt = 0;                 // when + or - went down last, and which of them are down, a bit each

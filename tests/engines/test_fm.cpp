@@ -1,8 +1,5 @@
-// Host tests for the FM engine (firmware/src/engines/Fm.cpp). The sound bounds are kBounds: BELL is
-// test_metal.cpp's Bell row. The goldens may only be pinned inside them.
-//   tests/build/engines/fm_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/fm_test     rewrite tests/engines/golden/fm_*.wav (a change that MEANS to change the sound: say
-//                                                        why in the pull request)
+// The FM engine (firmware/src/engines/Fm.cpp). A golden may only be pinned inside kBounds.
+// tests/build/engines/fm_test checks; DBOY_UPDATE_GOLDEN=1 rewrites tests/engines/golden/fm_*.wav.
 #include <algorithm>
 #include <cstdlib>
 
@@ -14,7 +11,7 @@
 
 using namespace engines;
 
-// The strongest spectral peaks (local maxima over +-3 bins) in [loHz, hiHz), strongest first, over the first n samples.
+// Local maxima over +-3 bins in [loHz, hiHz), strongest first.
 static std::vector<double> peaksHz(const std::vector<float>& x, int n, double loHz, double hiHz, int count) {
     const Spectrum s = spectrum(x, n);
     std::vector<std::pair<double, double>> pk;
@@ -38,7 +35,7 @@ struct Bound {
     double peakLo, peakHi;   // dBFS at velocity 127
     double centLo, centHi;   // Hz, power-weighted, first 100 ms
     double decayLo, decayHi; // ms to -60 dB
-    bool rootStrongest;      // the strongest peak sits within 50 cents of the tuned pitch, and note +12 moves it an octave
+    bool rootStrongest;      // within 50 cents of the tuned pitch, and note +12 moves it an octave
 };
 static const Bound kBounds[] = {
     {"BELL",  -12, -1, 1000, 5000, 600, 2500, true},
@@ -108,7 +105,7 @@ static void testPreset(const Bound& b, bool update) {
             CHECK(!p2.empty() && std::fabs(cents(p2[0], 2 * tuned)) <= 50);
         }
     }
-    if (v[fm::CHORD] != fm::kOff) {   // the one-voice chord: every chord tone is one of the strongest peaks
+    if (v[fm::CHORD] != fm::kOff) {
         int n = 0;
         const int8_t* semis = fm::chordNotes(v[fm::CHORD], &n);
         const std::vector<double> pk = peaksHz(x, ms(500), 30, 20000, n + 2);
@@ -126,7 +123,7 @@ static void testPreset(const Bound& b, bool update) {
     checkGolden(fileName(b.name), x, tail, update);
 }
 
-// No oversampling: the index is held under the band. A high note with the index at full scale stays one clean partial (no fold-back).
+// No oversampling: the index is held under the band, so a high note at full index does not fold back.
 static void testBandLimit() {
     int16_t v[fm::kParams];
     std::memcpy(v, presetValues(fm::kDesc, "BELL"), sizeof v);
@@ -142,28 +139,27 @@ static void testBandLimit() {
         tot += p; if (std::fabs(cents(f, fc)) < 100) near += p;
     }
     CHECK_IN(near / tot, 0.99, 1.0, "share of a high note's energy at its carrier (band limit)");
-    // a low note keeps its index: the same patch two octaves down is rich
+    // Two octaves down the same patch keeps its index.
     v[fm::TUNE] = 600; v[fm::RATIO] = 1;
     const std::vector<float> lo = enginehost::hitOnce(fm::kDesc, v, ms(300));
     CHECK(centroid(lo, ms(100)) > 3.0 * tunedHz(v));
 }
 
-// The listen points move what they name; nothing breaks at the ends of their ranges or while they move.
 static void testListens() {
     const int16_t* b = presetValues(fm::kDesc, "BELL");
     const double c0 = centroid(enginehost::hitOnce(fm::kDesc, b, ms(200)), ms(100));
-    enginehost::Lane hot(fm::kDesc, b);   // INDEX up: brighter
+    enginehost::Lane hot(fm::kDesc, b);
     hot.mod.listen[0] = 0.5f;
     CHECK(centroid(enginehost::play(hot, {{0, 127, 60}}, ms(200)), ms(100)) > 1.2 * c0);
-    enginehost::Lane none(fm::kDesc, b);  // INDEX to the floor: the carrier alone
+    enginehost::Lane none(fm::kDesc, b);  // the carrier alone
     none.mod.listen[0] = -1.0f;
     const std::vector<double> pk = peaksHz(enginehost::play(none, {{0, 127, 60}}, ms(300)), ms(300), 30, 20000, 2);
     CHECK(!pk.empty() && std::fabs(cents(pk[0], tunedHz(b))) < 50);
-    enginehost::Lane ratio(fm::kDesc, b); // RATIO, per hit: a different spectrum, the same pitch
+    enginehost::Lane ratio(fm::kDesc, b); // per hit; the pitch stays
     ratio.mod.listen[1] = 0.5f;
     const std::vector<float> rx = enginehost::play(ratio, {{0, 127, 60}}, ms(200)), bx = enginehost::hitOnce(fm::kDesc, b, ms(200));
     CHECK(maxJump(rx, 1, (int)rx.size()) > 0 && std::fabs(centroid(rx, ms(100)) - centroid(bx, ms(100))) > 50);
-    enginehost::Lane shortD(fm::kDesc, b);   // DECAY -1: an eighth of the time
+    enginehost::Lane shortD(fm::kDesc, b);   // an eighth of the time
     shortD.mod.listen[3] = -1.0f;
     CHECK(decay60(enginehost::play(shortD, {{0, 127, 60}}, ms(3000))) < 0.25 * decay60(enginehost::hitOnce(fm::kDesc, b, ms(3000))));
     for (float e : {-1.0f, 1.0f})
@@ -172,7 +168,7 @@ static void testListens() {
             for (float& l : L.mod.listen) l = e;
             CHECK(allClean(enginehost::play(L, {{0, 127, 60}}, ms(500))));
         }
-    {   // INDEX and FEEDBACK moving (Smooth) stay clean and step-free
+    {   // Smooth, so they may move while it sounds
         enginehost::Lane L(fm::kDesc, presetValues(fm::kDesc, "BASS"));
         L.strike(127);
         std::vector<float> out((size_t)(ms(400) / enginehost::kSeg * enginehost::kSeg), 0.0f);
@@ -187,8 +183,7 @@ static void testListens() {
     }
 }
 
-// SUSTAIN above 0 holds a gated note until release(), which then falls over RELEASE; gate 0 (the engine decides) rings as a one-shot.
-// detune (design L22) moves the pitch by its cents.
+// Gate 0 lets the engine decide: a one-shot.
 static void testGateAndDetune() {
     int16_t v[fm::kParams];
     std::memcpy(v, presetValues(fm::kDesc, "PLUCK"), sizeof v);
@@ -208,7 +203,7 @@ static void testGateAndDetune() {
     CHECK(idleAt > 0);
     CHECK_IN(idleAt * 1000.0 / kSr, 150, 350, "release to idle, ms (RELEASE 200)");
     CHECK(allClean(rel));
-    enginehost::Lane one(fm::kDesc, v);   // gate 0: a one-shot, idle after its decay even with SUSTAIN set
+    enginehost::Lane one(fm::kDesc, v);
     strikeEv(one, 127, 60, 0);
     std::vector<float> os((size_t)ms(1500), 0.0f);
     CHECK(one.render(os.data(), (int)os.size()) == 0);
@@ -221,12 +216,12 @@ static void testGateAndDetune() {
     CHECK(!pk.empty() && std::fabs(cents(pk[0], tunedHz(b)) - 50) < 15);
 }
 
-// The one-voice chord costs one voice of the pool. Shed rung 0 (carriers on the root's modulator) brings a chord's cost() under the design's
-// 1.3 u with every note still sounding at its pitch; a single note has nothing to shed.
+// The one-voice chord costs one voice of the pool. Shed rung 0 puts the carriers on the root's modulator, every note still at its pitch; a single
+// note has nothing to shed.
 static void testCostAndShed() {
     for (int p = 0; p < fm::kPresetCount; ++p) {
         enginehost::Lane L(fm::kDesc, fm::kPresets[p].v);
-        const bool chord = fm::kPresets[p].v[fm::CHORD] != fm::kOff;   // design ceiling 1.3 u a voice; a 4-note chord in one voice under 2
+        const bool chord = fm::kPresets[p].v[fm::CHORD] != fm::kOff;   // a 4-note chord in one voice may cost more than one voice's 1.3 u
         CHECK_IN(fm::kDesc.cost(L.patch), 0.3, chord ? 2.0 : 1.3, "preset cost() units");
     }
     const int16_t* c = presetValues(fm::kDesc, "CHORD");
@@ -250,27 +245,25 @@ static void testCostAndShed() {
     CHECK(fm::kDesc.cost(one.patch) == single);
 }
 
-// IDX HOLD, KEY IDX, BEND and BEND TIME: each does what it says, and at rest none is there.
 static void testNewKnobs() {
     int16_t v[fm::kParams];
     std::memcpy(v, presetValues(fm::kDesc, "BASS"), sizeof v);
     v[fm::RATIO] = 1; v[fm::FEEDBACK] = 0; v[fm::INDEX] = 500; v[fm::IDX_DECAY] = 100; v[fm::TUNE] = 600; v[fm::DECAY] = 3000; v[fm::VEL_IDX] = 0;
     const auto play = [&](int note, int n) { enginehost::Lane L(fm::kDesc, v); return enginehost::play(L, {{0, 127, (int8_t)note}}, n); };
     const auto bright = [&](int note, int at) { const std::vector<float> x = play(note, at + ms(100)); return centroid(std::vector<float>(x.begin() + at, x.end()), ms(100)); };
-    // the hold keeps the index, and the hit's own brightness stays where INDEX has it
+    // The hit's own brightness stays where INDEX has it.
     const double hit0 = bright(60, 0), late0 = bright(60, ms(400));
     v[fm::IDX_HOLD] = 500; const double half = bright(60, ms(400));
     v[fm::IDX_HOLD] = 1000; const double hit1 = bright(60, 0), late1 = bright(60, ms(400));
     std::printf("  IDX HOLD: centroid after 400 ms %.0f, %.0f, %.0f Hz; the hit's %.0f, %.0f\n", late0, half, late1, hit0, hit1);
     CHECK(half > 1.1 * late0 && late1 > 1.2 * half);
     CHECK(std::fabs(late1 / hit1 - 1.0) < 0.1);
-    // KEY IDX: an octave up is plainer against its own pitch, middle C and under are as they were
+    // Middle C and under don't change.
     const double c4 = bright(60, 0), c5 = bright(72, 0), c3 = bright(48, 0);
     v[fm::KEY_IDX] = 1000;
     std::printf("  KEY IDX: an octave up %.0f to %.0f Hz\n", c5, bright(72, 0));
     CHECK(bright(60, 0) == c4 && bright(48, 0) == c3 && bright(72, 0) < 0.85 * c5);
     v[fm::KEY_IDX] = 0; v[fm::IDX_HOLD] = 0; v[fm::INDEX] = 0;
-    // BEND starts the note off its pitch, and it comes home over BEND TIME
     const double home = tunedHz(v);
     v[fm::BEND] = 120; v[fm::BEND_TIME] = 1000;
     const std::vector<float> down = play(60, ms(1500));
@@ -282,10 +275,8 @@ static void testNewKnobs() {
     CHECK_IN(std::fabs(cents(pitchHz(play(60, ms(400)), 0.15, 0.35), home)), 0, 5, "cents off home, a short BEND TIME");
     v[fm::BEND] = -120; v[fm::BEND_TIME] = 1000;
     CHECK_IN(cents(pitchHz(play(60, ms(100)), 0.0, 0.05), home), -1200, -800, "cents under home");
-    // however the host cuts the block, and with all of them on a chord at the top of the keys
     v[fm::INDEX] = 1000; v[fm::IDX_HOLD] = 1000; v[fm::CHORD] = fm::kStack; v[fm::BEND] = 480; v[fm::TUNE] = 1350;
     for (const int note : {24, 60, 108}) CHECK(allClean(play(note, ms(500))));
-    // moved while it sounds: IDX HOLD swept both ways makes no step
     v[fm::CHORD] = fm::kOff; v[fm::BEND] = 0; v[fm::TUNE] = 480; v[fm::INDEX] = 500; v[fm::IDX_HOLD] = 500;
     enginehost::Lane L(fm::kDesc, v);
     L.strike(127);

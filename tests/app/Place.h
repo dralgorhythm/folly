@@ -6,10 +6,8 @@
 #include <complex>
 #include <vector>
 
-// Where a sound sits on the shelf (row W5): dark to bright and short to long, as heard on its role's phrase, in the bytes a .PRS file keeps
-// (app/PresetFile.h). Against 173 pairs of sounds built to be near or far apart, these two told near from far 90% of the time, 86% on those
-// kept back until the measure was chosen
-// (tools/sound_places.py says how to try another measure).
+// Where a sound sits on the shelf, dark to bright and short to long, in the bytes a .PRS file keeps (app/PresetFile.h). On 173 pairs built to be
+// near or far apart it was right 90% of the time; tools/sound_places.py says how to try another measure.
 namespace place {
 
 constexpr int kWindow = 2048, kHop = 1024, kBands = 36;
@@ -81,7 +79,7 @@ inline Place measure(const std::vector<float>& L, const std::vector<float>& R, i
     return {exp2(centre / amplitude), level * level / square * kHop / rate};
 }
 
-// The bytes: 1 to 255, one scale for every role; 0 is a sound that has no place. 36 steps an octave from 80 Hz, 40 a doubling from 0.1 s.
+// 1 to 255, one scale for every role; 0: no place. 36 steps an octave from 80 Hz, 40 a doubling from 0.1 s.
 inline int byteOf(double v, double from, double steps) { return v <= 0 ? 0 : (int)fmax(1, fmin(255, 1 + lrint(steps * log2(v / from)))); }
 inline int bright(const Place& p) { return byteOf(p.bright, 80, 36); }
 inline int length(const Place& p) { return byteOf(p.length, 0.1, 40); }

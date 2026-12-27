@@ -4,23 +4,23 @@
 
 <p align="center">Free, open source firmware for the <a href="https://github.com/Randomwaves/Drumboy-Pro">Drumboy Pro</a>.<br>Ten lanes, played by hand, by steps, or by worlds with rules of their own.</p>
 
-<p align="center"><b><a href="https://fouronthefjord.org/folly/online.html">Play online</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#put-it-on-yours">Put it on yours</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-one">Add a world</a></b></p>
+<p align="center"><b><a href="#put-it-on-yours">Put it on yours</a></b> &nbsp;&nbsp;&nbsp; <b><a href="#add-one">Add a world</a></b></p>
 
 ## Worlds
 
 A world is a neighbour with one habit. It runs by itself, and what happens there is your rhythm. When a grain topples, a bell swings or an owl answers, a lane plays. Switchyard has no notes of its own: it sends out the steps you wrote as trams, in another order.
 
 <p align="center">
-<a href="https://fouronthefjord.org/folly/#owls"><img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam"></a>
-<a href="https://fouronthefjord.org/folly/#tombola"><img src="docs/readme/world-tombola.png" width="32%" alt="Tombola: beads falling in a hexagon"></a>
-<a href="https://fouronthefjord.org/folly/#fireflies"><img src="docs/readme/world-fireflies.png" width="32%" alt="Fireflies: lights over a pond at night"></a>
-<a href="https://fouronthefjord.org/folly/#aftershock"><img src="docs/readme/world-aftershock.png" width="32%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat"></a>
-<a href="https://fouronthefjord.org/folly/#sandpile"><img src="docs/readme/world-sandpile.png" width="32%" alt="Sandpile: heaps of sand in a desert"></a>
-<a href="https://fouronthefjord.org/folly/#traffic"><img src="docs/readme/world-traffic.png" width="32%" alt="Traffic: two roads, a farm and a village"></a>
-<a href="https://fouronthefjord.org/folly/#loom"><img src="docs/readme/world-loom.png" width="24%" alt="Loom: coloured threads on a weaver's loom"></a>
-<a href="https://fouronthefjord.org/folly/#ringing"><img src="docs/readme/world-ringing.png" width="24%" alt="Ringing: a bell tower beside its chart of changes"></a>
-<a href="https://fouronthefjord.org/folly/#constellation"><img src="docs/readme/world-constellation.png" width="24%" alt="Constellation: stars over a farmhouse"></a>
-<a href="https://fouronthefjord.org/folly/#switchyard"><img src="docs/readme/world-switchyard.png" width="24%" alt="Switchyard: eight trams at the doors of a brick depot, watched by a cat"></a>
+<img src="docs/readme/world-owls.png" width="32%" alt="Owls: five owls in scarves on a barn beam">
+<img src="docs/readme/world-tombola.png" width="32%" alt="Tombola: beads falling in a hexagon">
+<img src="docs/readme/world-fireflies.png" width="32%" alt="Fireflies: lights over a pond at night">
+<img src="docs/readme/world-aftershock.png" width="32%" alt="Aftershock: a ball bouncing across a blackboard, watched by a cat">
+<img src="docs/readme/world-sandpile.png" width="32%" alt="Sandpile: heaps of sand in a desert">
+<img src="docs/readme/world-traffic.png" width="32%" alt="Traffic: two roads, a farm and a village">
+<img src="docs/readme/world-loom.png" width="24%" alt="Loom: coloured threads on a weaver's loom">
+<img src="docs/readme/world-ringing.png" width="24%" alt="Ringing: a bell tower beside its chart of changes">
+<img src="docs/readme/world-constellation.png" width="24%" alt="Constellation: stars over a farmhouse">
+<img src="docs/readme/world-switchyard.png" width="24%" alt="Switchyard: eight trams at the doors of a brick depot, watched by a cat">
 </p>
 
 Many of the rules are real ones: Kuramoto's oscillators, Omori's law of aftershocks, the Bak, Tang and Wiesenfeld sandpile, English change ringing, a catalogue of actual stars.
@@ -46,15 +46,9 @@ This is the mix. The lane you picked is the hill in front, and the other nine ar
 
 ## Put it on yours
 
-About ten minutes, with a computer that can read the SD card.
+Not yet: the first release isn't out. It will be a folder and a file for your SD card, with a manual and a version you can play in the browser. Until then this is where it gets made, and `main` changes every day.
 
-1. **Copy the whole card** to your computer. It is your way back: the installer deletes the original firmware file.
-2. **Add two things** from the [latest release](../../releases/latest) to the top of the card: the `.bin` file and the `FOLLY` folder.
-3. **Switch on** and wait about twenty seconds.
-
-Songs and drumkits made with the original firmware don't open in Folly. They stay on the card, and your samples work in both.
-
-Read [all the steps](https://fouronthefjord.org/folly/install.html) first; they are in the download too. They also say how to go back. Then the [manual](https://fouronthefjord.org/folly/manual.html) has every key and knob.
+Songs and drumkits made with the original firmware won't open in Folly. They stay on the card, and your samples work in both.
 
 ## Under the hood
 
