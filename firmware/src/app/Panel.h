@@ -111,6 +111,7 @@ class Panel {
     bool laneHasContent(int ln) const; // something plays it (lanePlaysOn), or it has a tapped step: on the Ground on show
     void startOf(Sound& s, UnitId engine) const;   // `s` on that engine (the sampler is one) at its start: a sound for the role it has. COLOUR, movers and effects stay
     void switchEngine(int ln, UnitId engine);   // lane ln's sound to that start (its engine locks go)
+    void soundComes(int ln, const Sound& to);   // ... its last step, `to` made before it: the caller holds the audio (the instrument reads the engine, its values and the lane's head together)
     void soundTurns(int ln, UnitId engine);     // before a change of its engine: the locks of the old one's values go, in every Ground
     // Lane ln (the Ground on show) plays phrase `ph` from its next bar line: kept in the project's table (keepPhrase), LENGTH the phrase's (up to
     // LENGTH's top), ROTATE inside it. False: the table is full of phrases lanes play (nothing changes). Holds the audio: the sequencer reads both.
@@ -163,7 +164,7 @@ class Panel {
     void pickTurn(const Pick& p, int dir);
     void pickFolderTurn(const Pick& p, int dir);
     void pickPut(const Pick& p, int sample);
-    void setLaneSample(int lane, int sample);
+    bool setLaneSample(int lane, int sample);         // false: the lane is no sampler any more, and nothing is written
     // A sample brings its role to the lane (app/Roles.h), as a preset does. One with none leaves a lane that plays as it is alone; a lane that followed the
     // key or the chord for the sample before it (`was`) has no role now: the new one sounds as recorded.
     void sampleGivesRole(int lane, int was);

@@ -94,7 +94,11 @@ void Panel::switchEngine(int ln, UnitId engine) {
     Sound to = pj_.sounds[ln];
     startOf(to, engine);
     soundTurns(ln, engine);
-    const AudioHold hold(engine_);   // (the instrument reads the engine, its values and the lane's head together)
+    const AudioHold hold(engine_);
+    soundComes(ln, to);
+}
+
+void Panel::soundComes(int ln, const Sound& to) {
     laneSoundGoes(tp_, ln);
     rootFollows(ln, to, false);
     pj_.sounds[ln] = to;
@@ -291,14 +295,14 @@ void Panel::pickFolderTurn(const Pick& p, int dir) {
     if (const ToastMsg msg = browser_.folderTurn(p, dir)) say(msg);
 }
 
-void Panel::setLaneSample(int li, int sample) {
+bool Panel::setLaneSample(int li, int sample) {
     Str<40> lab;
     lab.add("SAMPLE ON LANE ").num(li + 1);
     undo_.name(lab.c_str());
     const auto oneShot = [this](int i) { return i >= 0 && i < lib_.count && lib_.items[i].role != 0; };   // (a break or a loop has no role: SampleLib::applyTags)
     {
         const AudioHold hold(engine_);
-        if (!isSamplerPart(li)) return;   // (a landing put another engine here: these are not its values)
+        if (!isSamplerPart(li)) return false;   // (a landing put another engine here: these are not its values)
         audio::sounds::Pages* pg = audio::sounds::pagesOf(pj_.sounds[li]);
         int16_t &v = pg[lanePageIndex(PG_SMP)][0], &mode = pg[lanePageIndex(PG_SLC)][SLC_MODE];
         if (mode == SLICE_SYNC && oneShot(sample) && !oneShot(v)) mode = SLICE_OFF;   // a hit or a note where a loop ran: the lane's steps play it
@@ -306,6 +310,7 @@ void Panel::setLaneSample(int li, int sample) {
     }
     browser_.lanePicked(li, sample);
     loopKnobAt_ = clock_.nowMs();
+    return true;
 }
 
 void Panel::giveRole(int li, uint8_t role) {
