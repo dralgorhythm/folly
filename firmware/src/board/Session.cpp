@@ -13,36 +13,11 @@ namespace {
 
 // The runs of the newest card (docs/BOARD_TESTING.md; the one before it may stay while there is room). A new card's table takes the place of the oldest: a card build
 // has to hold all of a player's as well, and the commit that a card's log names still has its table.
-// K19 (#1896): the next candidate, with all that K18 was to ask (never played). New: a lane played from its keys (#1929), FILL with a SCALE on, every World's picture (#1908), four more engines
-// run from RAM (#1176). K19B is main with every song's notes stored another way (#1935): it plays the runs that touch notes, songs and pages again, on the card as K19 leaves it, so a fault
-// is on one side of that change or the other. Then the release, from the same commit as K19B. Without a K19B on the card K19 goes on to the release.
-const SessionRun kK19[] = {
-    {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
-    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
-    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
-    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 180, 4000, FxPlain, SessionParts::NewEngine},
-    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
-    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
-    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
-    {"worlds", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Worlds},
-    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
-    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
-    {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
-    {"fills gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull, SessionParts::Fills},
-    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
-    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
-    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
-    {"hands 150 to 159", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 150},
-    {"hands 160 to 169", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 160},
-    {"hands 170 to 179", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 170},
-};
-constexpr int kK19Own = 9, kK19Shared = 11;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-// K20: the first start of a main whose start-up, drivers and C library changed after K19 (#1176: PRs 2062, 2066, 2068, 2071, 2073). A person's five minutes come first, as only hands find a dead key, a dark light or a
+// K20 (#1176): the first start of a main whose start-up, drivers and C library changed after K19 (PRs 2062, 2066, 2068, 2071, 2073). A person's five minutes come first, as only hands find a dead key, a dark light or a
 // socket that says nothing; then the card written, the dearest songs, every page and ten minutes of hands at random. K19's release is the way back.
+// K20B is the same commit with DBOY_FOUR_WORLDS (docs/board_checks/four-worlds.md): its Worlds alone, against K20's songs. Then the release; without a K20B on the card K20 goes on to it.
 const SessionRun kK20[] = {
     {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
@@ -51,7 +26,9 @@ const SessionRun kK20[] = {
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 600, 4000},
     {"hands 180 to 189", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 180},
 };
-const Table kTables[] = {{"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B"), DBOY_TABLE("K20", kK20, "PLAY")};   // (K19B before K19: a name is found by how it begins)
+constexpr int kWorldsSecs = cap::kWorldSlots > 2 ? 124 : 60;   // (DBOY_FOUR_WORLDS has two parts more)
+const SessionRun kK20B[] = {{"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds}};
+const Table kTables[] = {DBOY_TABLE("K20B", kK20B, "PLAY"), DBOY_TABLE("K20", kK20, "K20B")};   // (K20B before K20: a name is found by how it begins)
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // (A player's build names no table, so the linker leaves them all out)
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
@@ -196,7 +173,7 @@ void sessionFinish(int index, const char* block, size_t n) {
     const int len = next >= kRunCount ? sessionEnd(t, sizeof(t)) : snprintf(t, sizeof(t), "%s next=%d\r\n", gTable->id, next);
     card.rewriteIfPresent("NEMRUN.TXT", t, (size_t)len);
     if (next >= kRunCount) {
-        RTC->BKP0R = 0;   // the next boot is the build as it is, and shows K19 DONE from the file
+        RTC->BKP0R = 0;   // the next boot is the build as it is, and shows K20 DONE from the file
     } else {
         const SessionRun& r = gTable->runs[next];
         RTC->BKP0R = kMagic;
