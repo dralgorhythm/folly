@@ -125,8 +125,8 @@ static void partLine(uint32_t now) {
     char (&t)[sizeof(gS->partLine)] = gS->partLine;   // (not on the stack: the parts press keys from the same function)
     snprintf(what, sizeof(what), "part %s:", gS->parts.name());
     int n = splitLine(t, sizeof(t), what);
-    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d rung_avg_x10=%lu",
-                  (unsigned long)(now - gS->viewFrom), project->name, (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u),
+    n += snprintf(t + n, sizeof(t) - n, " ms=%lu song=\"%s\" load_max=%lu.%lu%% load_max_at=%lu load_avg=%lu.%lu%% overruns=%lu late_blocks=%lu block_gap_us_max=%lu voices=%d governor=%d rung_avg_x10=%lu",
+                  (unsigned long)(now - gS->viewFrom), project->name, (unsigned long)(most / 10u), (unsigned long)(most % 10u), (unsigned long)(a.maxAt - gS->partBlocks), (unsigned long)(avg / 10u), (unsigned long)(avg % 10u),
                   (unsigned long)(a.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate),
                   (unsigned long)(audioEngine.late.gapMax / (SystemCoreClock / 1000000u)), gS->partVoices, instrument.levelTrace().deepest,
                   (unsigned long)(gS->rungSeen ? gS->rungSum * 10u / gS->rungSeen : 0u));
@@ -140,7 +140,7 @@ static void partLine(uint32_t now) {
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, " pass_ms_max=%lu pass_in=%s:%lu pass_page=%s>%s pass_after=%d", (unsigned long)board::passLog.worst.ms, board::passLog.worst.piece,
                                           (unsigned long)board::passLog.worst.pieceMs, pageName(board::passLog.worst.from), pageName(board::passLog.worst.to), board::passLog.worst.control);
 #endif
-    if (gRun->parts == SessionParts::Slots && blocks && (size_t)n < sizeof(t))   // the cost model's unit x100 (a plain voice), any amp of the scene's with it: the first part says how much that is
+    if ((gRun->parts == SessionParts::Slots || gRun->parts == SessionParts::Twelve) && blocks && (size_t)n < sizeof(t))   // the cost model's unit x100 (a plain voice), any amp of the scene's with it: the first part says how much that is
         n += snprintf(t + n, sizeof(t) - n, " slots_units_x100=%lu", (unsigned long)((instrument.effects().cycles().amp - gS->partSlots) * 100u / blocks / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)));
     if ((size_t)n < sizeof(t)) n += snprintf(t + n, sizeof(t) - n, "\r\n");
     writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);
