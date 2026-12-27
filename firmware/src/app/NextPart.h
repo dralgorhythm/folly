@@ -1,7 +1,5 @@
-// NEXT PART (issue #1483): from one good Ground, the next part of its song. A chorus opens it up, a breakdown takes the floor away, a drop is
-// all floor, and a bridge goes somewhere else and leads home. Each is written from the Ground's own lanes, chords and phrases: which lane does what comes from
-// the role of the sound on it (app/Roles.h), and what a part asks of a role is one table (kMoves, NextPart.cpp). The same Ground, part and number
-// give the same Ground; the next number gives another. What it leaves is ordinary steps and chords, to be edited like any other.
+// NEXT PART: from one good Ground, the next part of its song, written from its own lanes, chords and phrases. Which lane does what comes from its sound's role; what a part asks of a role is
+// one table (kMoves, NextPart.cpp). The same Ground, part and number give the same Ground. What it leaves is ordinary steps and chords.
 #pragma once
 #include <stdint.h>
 

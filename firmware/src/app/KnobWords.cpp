@@ -24,7 +24,6 @@ DBOY_COLD const char* colourLabel(const Project& pj, int i) {
 
 namespace {
 
-// Where one of COLOUR's values is turned: eight on its own page, the rest on HOME and MIX
 const char* colourPage(int i) {
     using namespace engines::colour;
     for (const uint8_t k : kPage.knob) if (k == i) return kPage.name;
@@ -35,11 +34,11 @@ const char* colourPage(int i) {
     }
 }
 
-// The face of a sound key that holds a knob, behind the key's own name as the pill has it ("BODY · FILTER 2"): a sampler's by its page, an engine's by the row's list
+// Behind its key's name: "BODY · FILTER 2".
 void soundPage(core::UnitId engine, int index, Text& out) {
     const bool sampler = engine == core::unit::Sampler;
-    if (sampler && index >= kLanePages * kParamsPerPage) return;   // (a line of MIDI.TXT nobody's knob wrote)
-    const int from = sampler ? kLanePageIds[index / kParamsPerPage] : -1, page = from == PG_MOD ? PG_SFLT : from;   // (what is left of MOD is on FILTER: pageKnob)
+    if (sampler && index >= kLanePages * kParamsPerPage) return;   // a stray MIDI.TXT line
+    const int from = sampler ? kLanePageIds[index / kParamsPerPage] : -1, page = from == PG_MOD ? PG_SFLT : from;   // MOD's rest is on FILTER: pageKnob
     int n = 0;
     const engines::PageDef* const pages = enginePages(engine, &n);
     const auto say = [&](Place p, const char* face) { if (strcmp(viewOf(p).name, face)) out.add(viewOf(p).name).add(GLYPH_DOT); out.upper(face); };

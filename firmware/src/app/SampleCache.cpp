@@ -29,7 +29,7 @@ size_t SampleCache::makeHole(SampleLib& lib, const int16_t* base, size_t used, s
                 SampleItem& it = lib.items[i];
                 if (!within(it, base, used)) continue;
                 const size_t from = (size_t)(it.data - base);
-                if (from < at + need && from + it.length > at) it.data = nullptr;   // (a kept one never overlaps: the hole ends where it starts)
+                if (from < at + need && from + it.length > at) it.data = nullptr;   // a kept one never overlaps: the hole ends where it starts
             }
             return at;
         }
@@ -48,7 +48,7 @@ size_t SampleCache::pack(SampleLib& lib, int16_t* base) {
     for (int k = 0; k < n_; ++k) {
         SampleItem& it = lib.items[order_[k]];
         if (at != at_[k]) memmove(base + at, base + at_[k], it.length * sizeof(int16_t));
-        __atomic_signal_fence(__ATOMIC_SEQ_CST);   // (the audio first: a hit may start the moment the pointer is back)
+        __atomic_signal_fence(__ATOMIC_SEQ_CST);   // the audio first: a hit may start the moment the pointer is back
         it.data = base + at;
         at += it.length;
     }

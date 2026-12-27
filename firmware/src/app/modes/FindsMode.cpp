@@ -11,13 +11,13 @@ constexpr const char* kPlaces[] = {"BEACH", "VILLAGE", "WOODS", "HIGH LAKE"};
 static_assert(sizeof(kPlaces) / sizeof(kPlaces[0]) == (size_t)FindPlace::Count, "a name for each place");
 
 constexpr float kPi = 3.14159265f;
-// How far a clock has come `s` seconds into a run of `len` that starts and stops softly: half of `len`, in the end
+// A clock `s` seconds into a run of `len` that starts and stops softly: half of `len`, in the end
 float eased(float s, float len) {
     if (s <= 0.0f) return 0.0f;
     if (s >= len) return len * 0.5f;
     return s * 0.5f - len / (4.0f * kPi) * sinf(2.0f * kPi * s / len);
 }
-// ... and `s` seconds after three bars: at once at full speed, then softly to a stop
+// `s` seconds after three bars: at once at full speed, then softly to a stop
 float struck(float s) {
     constexpr float kFull = 1.5f, kSlows = 1.5f;
     if (s <= kFull) return s;
@@ -27,7 +27,7 @@ float struck(float s) {
 
 }  // namespace
 
-void FindsMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
+void FindsMode::bindings(Bind b[8]) const {
     b[0] = Bind::of(Where);
     if (!onPorch()) b[1] = Bind::of(Which);
 }
@@ -90,7 +90,7 @@ void FindsMode::entered(uint32_t now) {
         else toldAt_[i] = now - kNewMs;
 }
 
-void FindsMode::open(FindPlace place, uint32_t now) {   // what is new there comes up now, for the player to see
+void FindsMode::open(FindPlace place, uint32_t now) {   // what is new there comes up now
     at_ = At::Place;
     if (kFindRows[row_].place != place) pick(firstOf(place));
     for (int i = firstOf(place), n = 0; n < kFindsAPlace; ++i, ++n)

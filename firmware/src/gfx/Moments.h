@@ -5,16 +5,15 @@
 
 #include "gfx/Moves.h"   // kMovesLongAgo
 
-// The big moments of a set, seen over HOME's rows and a World's scene as a stage's lights would show them, one motion each:
+// The big moments of a set, as light over HOME's rows and a World's scene (drawn by gfx/pages/Page.cpp drawMoments), one motion each:
 //   FILL held           light climbs from the foot, to be full on the bar line
-//   the drop, or PEAK   that light goes up through the page in one sweep. PEAK that stays: the foot swells on each beat
-//   BREAK               the lights go down: shade comes from the top, and stays
-//   TEMP held           time is frozen: ferns of ice grow out of the corners of every page (gfx/Frost.h), fast and then ever slower, and melt when TEMP goes home
+//   the drop, or PEAK   that light goes up through the page. PEAK that stays: the foot swells on each beat
+//   BREAK               shade comes from the top, and stays
+//   TEMP held           frost grows out of the corners of every page (gfx/Frost.h), and melts when TEMP goes home
 //   a song or a Round that waits for its bar: a fuse along the top of every page, as long as what is left of the bar
 //   a song comes in     a light goes across, left to right
 //   a Round comes in    its cards are dealt along the foot
-// MomentClock knows what has happened, and when. What stays eases in and out; only what lands on a bar line begins at once, and then at the page's edge.
-// Drawn by gfx/pages/Page.cpp drawMoments. tests/app/test_moments.cpp holds it to this.
+// What stays eases in and out; only what lands on a bar line begins at once, and then at the page's edge.
 namespace gfx {
 
 struct Moments {

@@ -1,11 +1,5 @@
-// Instructions per audio block per kernel, on the Cortex-M7 as QEMU runs it (mps2-an500, -icount: deterministic, one count per
-// instruction). Built with the firmware's own compile flags and linked against the firmware build's own object files
-// (tools/qemu_kernels.py), so a change that slows a kernel on the M7 shows here even when the host gets faster.
-//
-// A kernel is a row of kKernels: a name, a prepare (boot-time setup, not counted) and one audio block of I2S_BLOCK_SIZE frames (the mean
-// of the run, or its worst block where the row says so). Add a
-// row when a new kernel lands (worlds, engines); the slice report and the +3% ratchet (docs/LEDGER.md "Kernels") pick it up.
-// Every engine and world in the registries is listed at the end; --check fails while one has no row.
+// Instructions per audio block per kernel, on the Cortex-M7 as QEMU runs it (mps2-an500, -icount: deterministic). Built and linked by tools/qemu_kernels.py with the firmware's own flags and object files.
+// A row of kKernels: a name, a prepare (not counted) and one audio block; the mean of the run, or its worst block where the row says so. Every registered engine and world must have one (--check). docs/LEDGER.md "Kernels" holds the counts.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -78,7 +72,7 @@
 
 namespace {
 
-constexpr int kBlock = I2S_BLOCK_SIZE;       // the firmware's audio block (frames)
+constexpr int kBlock = I2S_BLOCK_SIZE;       // frames
 constexpr float kRate = 44100.0f;   // the board's
 constexpr int kWarm = 64, kRuns = 256;     // blocks before counting (lines fill, smoothers settle), then blocks counted
 
@@ -97,7 +91,7 @@ float gritL[kBlock], gritR[kBlock];
 fx::FxLimit limiter;
 float limiterPeak[2];
 fx::FxAmp amp;
-// a world runs once per tick, and a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
+// a tick (>= 115 samples at 240 BPM) falls in at most one block, so a world's block is one tick
 worlds::Slot world;
 worlds::TimedHit worldHits[cap::kWorldChannels * cap::kHitsPerChannelPerStep];
 core::Tick worldTick = 0;
@@ -106,7 +100,7 @@ void worldPrepare(const worlds::WorldDesc* d, const uint8_t* knobs) {
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar; ++worldTick) worlds::tick(world, worldTick, worldHits, cap::kWorldChannels);   // settle
 }
 
-// an engine voice on one lane, re-struck every 64 blocks so its layers keep sounding; a block is the host's two 16-sample segments
+// re-struck every 64 blocks so its layers keep sounding; a block is the host's two 16-sample segments
 alignas(16) unsigned char drumPatch[cap::kPatchBytes], drumVoice[cap::kVoiceBytes];
 engines::ModIn drumMod{};
 int drumBlock = 0;
@@ -127,10 +121,7 @@ void drumRun() {
     for (int i = 0; i < kBlock; i += 16) engines::drum::kDesc.render(vs, 1, drumPatch, drumMod, outL + i, nullptr, kBlock - i < 16 ? kBlock - i : 16);
 }
 
-// The governor's tail rung (W13 B, audio/VoicePool.h endQuiet) at a full pool: cap::kVoices KICK voices, all under -40 dB after a lane
-// gain of 0.001 (even at their velocity floor), so every one is a candidate. Each block the rung ranks the pool and ends the most it may (cap::kStealFades, each
-// through the steal fade: 64 frames of the voice rendered now), the fades play, and the voices it ended come back (a copy of a struck
-// voice, so the row is the rung's own cost). The worst block: ranking sixteen voices, two fades, their playing out.
+// The governor's tail rung (audio/VoicePool.h endQuiet) at a full pool: every voice is a candidate, under -40 dB after a lane gain of 0.001 even at its velocity floor. Each block it ranks the pool and ends the most it may (cap::kStealFades: 64 frames of the voice rendered now), the fades play, and the voices it ended come back as copies, so the row is the rung's own cost.
 struct RungClient final : audio::VoiceClient {
     bool voiceHeld(const void*) const override { return false; }
     void fadeVoice(void* v, float* l, float* r, int frames) override {
@@ -171,7 +162,7 @@ void rungRun() {
     rungPool.endQuiet(0.01f, 100.0f);
     rungPool.playFades(&rungClient, outL, outR, kBlock);
     rungPool.playFades(&rungClient, outL, outR, kBlock);   // a fade is 64 frames: both blocks' worth, so the next block's rung has them free
-    rungFill();   // what it ended starts again: the pool is full for the next block
+    rungFill();   // the pool is full for the next block
 }
 
 // COLOUR on a busy mono lane: filter with its envelope, drive
@@ -188,8 +179,7 @@ void colourBusy(int16_t drift) {
     engines::colour::reset(colourState);
     colourBlock = 0;
 }
-// colour.locks: a step's COLOUR locks taking hold on ten lanes in one block (release review A12): each lane's FILTER and PAN move, so
-// colour::lay works out one cutoff (one powf) and the gains again, not the whole patch (five powf and an expf)
+// colour.locks: a step locks FILTER and PAN on ten lanes in one block: colour::lay works out one cutoff (one powf) and the gains, not the whole patch (five powf and an expf)
 engines::colour::Patch lockPatch[app::kLanes];
 int16_t lockValues[app::kLanes][engines::colour::kParams];
 int lockFlip = 0;
@@ -210,8 +200,7 @@ void colourLocks() {
         col::lay(lockValues[l], 1u << col::FILTER | 1u << col::PAN, kRate, lockPatch[l]);
     }
 }
-// the same with DRIFT at full (design L22): a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on
-// the lane sum and its tone moves the cutoff
+// DRIFT at full: a hit every 8 blocks draws its three offsets (as audio/EngineLanes does), its level ramps on the lane sum and its tone moves the cutoff
 void colourDrift() {
     namespace col = engines::colour;
     if (colourBlock++ % 8 == 0) {
@@ -219,12 +208,12 @@ void colourDrift() {
         col::hit(colourState, colourPatch, 1.0f, col::drift(colourPatch, core::rnd(7, 0, t, core::purpose::DriftLevel),
                                                             core::rnd(7, 0, t, core::purpose::DriftPitch), core::rnd(7, 0, t, core::purpose::DriftTone)));
     }
-    for (int i = 0; i < kBlock; ++i) laneSum[i] = inL[i];   // the lane's voice sum, scaled in place
+    for (int i = 0; i < kBlock; ++i) laneSum[i] = inL[i];   // scaled in place
     col::level(colourState, laneSum, nullptr, kBlock);
     col::process(colourState, colourPatch, kRate, laneSum, nullptr, outL, outR, kBlock);
 }
 
-// Aftershock's worst case: a shock every beat keeps all its rolls live
+// worst case: a shock every beat keeps all Aftershock's rolls live
 const worlds::WorldHit kShock{0, 127, 64, 0};
 void aftershockTick() {
     const bool beat = worldTick % core::kTicksPerBeat == 0;
@@ -234,7 +223,7 @@ void aftershockPrepare() {
     worlds::start(world, &worlds::aftershock::kDesc, 7, worlds::aftershock::kPreset[worlds::aftershock::kSeismic].knobs);
     for (worldTick = 0; worldTick < 8 * core::kTicksPerBar;) aftershockTick();   // settle
 }
-// OWLS' dearest talk: twenty hits kept of a lane that fills every 16th, and ROWDY, so all four owls look through both times round while the next call is written
+// dearest: a lane that fills every 16th, and ROWDY, so all four owls look through its twenty kept hits both times round while the next call is written
 const worlds::WorldHit kHat{0, 90, 64, 0};
 void owlsTick() {
     const bool step = worldTick % cap::kTicksPerStep == 0;
@@ -244,17 +233,13 @@ void owlsPrepare() {
     worlds::start(world, &worlds::owls::kDesc, 7, worlds::owls::kPreset[worlds::owls::kParliament].knobs);
     for (worldTick = 0; worldTick < 10 * core::kTicksPerBar - kRuns / 2;) owlsTick();   // settle, up to where your turn is over and the answers are made
 }
-// Loom's dearest draft: a satin 8, three up, threads breaking (Mischief 64), so every pick draws eight thread errors and
-// works out all eight warps' ranks; the worst tick is a pick's 16th (the draft, the errors, the float counters).
+// dearest: a satin 8, three up, Mischief 64: every pick draws eight thread errors and works out all eight warps' ranks; the worst tick is a pick's 16th
 void loomPrepare() {
     static const uint8_t knobs[cap::kWorldKnobs] = {120, 24, 127, 127};
     worldPrepare(&worlds::loom::kDesc, knobs);
     world.mischief = 64;
 }
-// Sandpile's release, worst tick: a full pour on the centre of a square primed at 3 drops its last grain one step
-// before the window, so the 120-cell avalanche (the largest a single grain starts on 8 x 8) is counted ahead in the
-// fewest ticks; the run ticks from that grain to the downbeat (the plan, kPlanWaves a tick, then its nine hits) and
-// restores the slot to go round again. The row is the worst of those ticks.
+// Worst tick: a full pour on the centre of a square primed at 3 drops its last grain one step before the window, so the 120-cell avalanche (the largest a single grain starts on 8 x 8) is counted ahead in the fewest ticks. The run goes from that grain to the downbeat, then restores the slot to go round again.
 worlds::Slot sandpileHeld;
 core::Tick sandpileFrom, sandpileTo;
 void sandpilePrepare() {
@@ -275,8 +260,7 @@ void sandpileRelease() {
     if (worldTick == sandpileTo) { world = sandpileHeld; worldTick = sandpileFrom; }
     worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
 }
-// Ringing's dearest: eight bells in 16th triplets (Stedman Triples, Wedding), Mischief at the top (calls and clips drawn), a heard
-// hit every beat (the lane conducting): one tick, the mean
+// dearest: eight bells in 16th triplets, Mischief at the top (calls and clips drawn), a heard hit every beat (the lane conducting)
 const worlds::WorldHit kConduct{0, 100, 64, 0};
 void ringingTick() {
     const bool beat = worldTick % core::kTicksPerBeat == 0;
@@ -287,7 +271,7 @@ void ringingPrepare() {
     world.mischief = 127;
     for (worldTick = 0; worldTick < 2 * core::kTicksPerBar;) ringingTick();   // settle
 }
-// Tombola's dearest: Rattle's knobs with all eight beads (every pair checked every tick, none settling)
+// dearest: all eight beads, every pair checked every tick, none settling
 void tombolaPrepare() {
     uint8_t k[cap::kWorldKnobs];
     for (int i = 0; i < cap::kWorldKnobs; ++i) k[i] = worlds::tombola::kPreset[worlds::tombola::kRattle].knobs[i];
@@ -295,15 +279,13 @@ void tombolaPrepare() {
     world.mischief = 0;   // the shared slot keeps the row before's Mischief (Ringing sets 127): this row is Mischief 0
     worldPrepare(&worlds::tombola::kDesc, k);
 }
-// Traffic's step, worst tick: the most cars (24) at LIMIT 5 on a 64-cell road past four flags, Mischief braking: the tick a step's
-// four rules, its passes and its readings run (the other 23 ticks only sound passes)
+// worst tick: the most cars (24) at LIMIT 5 on a 64-cell road past four flags, Mischief braking: a step's four rules, its passes and its readings (the other 23 ticks only sound passes)
 void trafficPrepare() {
     static const uint8_t k[cap::kWorldKnobs] = {127, 127, 127, 127};
     worldPrepare(&worlds::traffic::kDesc, k);
     world.mischief = 64;
 }
-// one engine lane (C3): one compiled preset, one voice, rendered in segments of at most 16 samples as the host does, re-struck every
-// eighth block so the count covers start() and a sounding hit, never an idle voice
+// rendered in segments of at most 16 samples as the host does, re-struck every eighth block so the count covers start() and never an idle voice
 struct EngineLane {
     const engines::EngineDesc* d = nullptr;
     alignas(16) unsigned char patch[cap::kPatchBytes];
@@ -335,7 +317,7 @@ struct EngineLane {
             mod.t += (uint32_t)n;
         }
     }
-    // the pitch never still: a mover on PITCH, or a hand on the wheel (W100). Two semitones either way, a new value every block
+    // a new value every block, two semitones either way, as a mover or a hand on the wheel gives
     void bendBlock() {
         mod.bend = (float)(blocks % 64 - 32) * (1.0f / 192.0f);   // a saw of 64 blocks
         block();
@@ -343,10 +325,9 @@ struct EngineLane {
 };
 EngineLane lane;
 
-// Grain at its densest (DENSITY full, and a hit every eight blocks keeps all eight grains sounding, every one stereo), an octave up, on a sample in SDRAM as the board
-// holds it. shed: both of the governor's rungs.
+// densest: a hit every eight blocks keeps all eight grains sounding, every one stereo, an octave up, the sample in SDRAM as on the board. shed: both of the governor's rungs.
 int16_t grainAudio[1 << 16] __attribute__((section(".sdram")));
-void freeStress();   // (below: the instruments of the stress rows, which have run)
+void freeStress();   // below: the instruments of the stress rows, which have run
 void grainPrepare(bool shed) {
     using namespace engines::grain;
     static app::SampleLib* lib = nullptr;
@@ -370,8 +351,7 @@ void grainPrepare(bool shed) {
     lane.ctx.samples = nullptr;   // the patch holds the sample
 }
 
-// PRISM's WAVETABLE on a card bank (audio/WaveBanks.h): one bank loaded into the store in SDRAM, as the board holds it, from a pack built in
-// memory (an integrated saw in every frame: the cost is the read, not the wave)
+// a card bank (audio/WaveBanks.h) in SDRAM, as the board holds it, from a pack built in memory (an integrated saw in every frame: the cost is the read, not the wave)
 struct MemPack : storage::NpkSource {
     uint8_t* b = nullptr;
     uint32_t n = 0;
@@ -413,7 +393,7 @@ void prismCardSetup(bool two) {
     static int16_t v[engines::prism::kParams];
     memcpy(v, engines::presetValues(engines::prism::kDesc, "GLASS"), sizeof v);
     v[engines::prism::BANK] = 0;
-    if (two) {   // CATHODE's bank + bank: OSC 2 on the same bank, its own frame, a fifth up
+    if (two) {   // bank + bank: OSC 2 on the same bank, its own frame, a fifth up
         v[engines::prism::O2_LEVEL] = 790; v[engines::prism::O2_SHAPE] = 800; v[engines::prism::O2_TUNE] = 70; v[engines::prism::O2_BANK] = 0;
     }
     lane.ctx.banks = &cardBanks;
@@ -423,8 +403,7 @@ void prismCardSetup(bool two) {
 void prismCardPrepare() { prismCardSetup(false); }
 void prismCard2Prepare() { prismCardSetup(true); }
 
-// The resolver (S12): a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks
-// resolved over eff (what a p-locked note start costs before its patch is made)
+// a block's recompose with nothing moved (ten sounds), and one with a knob turned plus a note's full set of locks resolved over eff
 app::Project resolverProject;
 audio::Resolver resolver;
 app::Sound resolved;
@@ -437,14 +416,11 @@ void resolverPrepare() {
 }
 void resolverNote() {
     audio::sounds::synthPages(resolverProject, 0)[app::PG_FLT1][1] = (int16_t)(resolverTurn++ & 127);
-    resolver.recompose(audio::Resolver::kSounds, 1u);   // (told whose: Instrument::watch)
+    resolver.recompose(audio::Resolver::kSounds, 1u);   // told whose: Instrument::watch
     resolver.resolve(0, resolverLocks, app::kLocksPerStep, resolved);
 }
 
-// The sequencer's step block (K2: the instrument's dearest block, and its mean hid it): Sequencer::process on the board's stress scene
-// (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing, so it is the
-// sequencer's own work. seq.step is the worst block of the run (a step's ten notes read, placed and queued, the last step's ten ended);
-// seq.block is the mean, the cost of a block where nothing falls due.
+// Sequencer::process on the board's stress scene (app::makeStressProject: ten lanes, each a note on every 16th, half the steps locked), with a sink that does nothing. seq.step is the run's worst block (ten notes read, placed and queued, the last step's ten ended); seq.block is the mean, a block where nothing falls due.
 struct NullSink : app::NoteSink {
     int32_t n = 0;
     int32_t noteOn(const app::NoteStart&, int) override { return n++ & 0xFFFF; }
@@ -453,15 +429,15 @@ struct NullSink : app::NoteSink {
 NullSink seqSink;
 app::Transport seqTransport;
 app::Sequencer* seq = nullptr;
-app::Project seqProject __attribute__((section(".sdram")));   // (as the board holds it)
+app::Project seqProject __attribute__((section(".sdram")));   // as the board holds it
 void seqPrepare() {
     static app::Sequencer s(seqProject, seqTransport, seqSink);
     app::makeStressProject(seqProject);
     seq = &s;
     seq->setSampleRate(kRate);
     seqTransport.playing = 0;
-    seq->process(kBlock, 0);   // (a STOP between the two rows)
-    seqTransport.pat = 0;      // (and from the top: a row counts the same wherever it is in the list)
+    seq->process(kBlock, 0);   // a STOP between the two rows
+    seqTransport.pat = 0;      // from the top: a row must count the same wherever it is in the list
     seqTransport.nextPat = -1;
     seqTransport.pstep = 0;
     seqTransport.fillLanded = app::FH_NONE;
@@ -469,9 +445,7 @@ void seqPrepare() {
     seqTransport.playGen = seqTransport.playGen + 1;
 }
 constexpr int kSeqRuns = 1024;   // blocks counted: six steps at 140 BPM
-// FILL held from PLAY (P03, app/Energy.h): the same scene lifted to Peak on its last beat, where every lane accents and the bar's last step
-// rolls on all ten lanes (a ratchet of kFillRatchets: thirty notes placed and queued in one block). The scene locks every other step, and not that
-// one: a player can, so here it holds the locks of the step before it, on every lane (#1673). Long enough to reach that step.
+// FILL from PLAY (app/Energy.h) lifts the scene to Peak on its last beat: every lane accents, and the bar's last step rolls on all ten (kFillRatchets: thirty notes queued in one block). The scene leaves that step without locks; a player can lock it, so here it holds those of the step before.
 void seqFillPrepare() {
     seqPrepare();
     app::Ground& g = seqProject.grounds[0];
@@ -483,8 +457,7 @@ void seqFillPrepare() {
     seqTransport.fillLanded = app::FH_FILL;
 }
 constexpr int kSeqFillRuns = 3 * kSeqRuns;   // eighteen steps: past the first bar's last step
-// The same with every lane on FOLLOWS CHORD away from home (issue 1935): each note written as a tone of the chord its step has, then every chord
-// of the progression moved, so each of the thirty notes is given its job under another chord (app/Lens.h doJob), the dearest a stored note is to read.
+// Every lane on FOLLOWS CHORD away from home: every chord moved after the notes were written, so each of the thirty is given its job under another chord (app/Lens.h doJob), the dearest a stored note is to read.
 void seqFillChordPrepare() {
     seqFillPrepare();
     seqProject.key = 4;
@@ -509,8 +482,7 @@ void thinAll(bool fill) {
         g.lanes[l].rests = app::kThinAll / 2;
     }
 }
-// Every lane rides the depot, three pairs, two trams backwards, the beat before home at 1/32: the same step, read in another order (staged: these rows go
-// into the ledger with the option, docs/board_checks/ride.md)
+// Every lane rides the depot, three pairs, two trams backwards, the beat before home at 1/32 (staged: these rows go into the ledger with the option, docs/board_checks/ride.md)
 constexpr uint8_t kYardKnobs[] = {127, 80, 127, 38};
 void rideAll() {
     app::Ground& g = seqProject.grounds[0];
@@ -519,7 +491,7 @@ void rideAll() {
     memcpy(g.worlds[0].knobs, kYardKnobs, sizeof kYardKnobs);
     for (app::LaneHead& h : g.lanes) app::setRide(h, 1);
 }
-// A door held a little after a step line: all ten lanes drop what that line had queued and play it again in the key's own block (the one seq.ride.again counts)
+// A door held a little after a step line: all ten lanes drop what it had queued and play it again in the key's own block (the one seq.ride.again counts)
 void rideAgainPrepare() {
     seqPrepare();
     rideAll();
@@ -535,9 +507,7 @@ void yardTurned() {   // SHUNT turned on every beat line, where the depot has th
     worlds::tick(world, worldTick++, worldHits, cap::kWorldChannels);
 }
 
-// Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
-// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, a share of
-// World ticks (app/WorldSlots.h), never in a step's block.
+// DEMO's steps with Fireflies on A and Sandpile on B, four lanes on each through every COMBINE, B hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the dearest block, a share of World ticks (app/WorldSlots.h), never in a step's block.
 app::Sequencer* worldSeq = nullptr;
 void worldsPrepare() {
     static app::Project pj __attribute__((section(".sdram")));
@@ -550,11 +520,11 @@ void worldsPrepare() {
     memcpy(g.worlds[1].knobs, worlds::sandpile::kPreset[worlds::sandpile::kScree].knobs, sizeof(g.worlds[1].knobs));
     g.worlds[1].hear = 0;
     for (int l = 0; l < 8; ++l) {
-        g.lanes[l].under = app::SRC_STEPS;   // (the rows are of written steps; a EUCLID underneath answers AGREE more often)
+        g.lanes[l].under = app::SRC_STEPS;   // the rows are of written steps; a EUCLID underneath answers AGREE more often
         g.lanes[l].over = 1;
         g.lanes[l].world = (uint8_t)(l / 4);
         g.lanes[l].channel = (uint8_t)(l % 4);
-        g.lanes[l].combine = (uint8_t)(l % 4);   // every COMBINE
+        g.lanes[l].combine = (uint8_t)(l % 4);
     }
     worldSeq = &s;
     worldSeq->setSampleRate(kRate);
@@ -564,27 +534,24 @@ void worldsPrepare() {
     seqTransport.playGen = seqTransport.playGen + 1;
 }
 constexpr int kWorldRuns = 8192;   // ~3 bars at DEMO's tempo: Sandpile (SCREE) releases every 2 bars
-// The same scene through the whole instrument (P11 #235): stress.step is the run's worst block, the step where ten notes start (their
-// sampler hits, their locked patches, the voices, the effects). The main loop's prebuild (the next step's locked patches) runs before every
-// block, as the board's main loop runs between blocks; its own cost lands in a quiet block, not the step's.
+// stress.step: the scene through the whole instrument, its worst block, where ten notes start. The main loop's prebuild runs before every block, as on the board; its own cost lands in a quiet block, not the step's.
 app::Transport stressTp, lateTp;
 audio::Instrument* stress = nullptr;
 audio::Instrument* late = nullptr;
-// stress.first: the first block a fresh instrument ever renders, PLAY already down: the step's ten starts with nothing warmed by an
-// earlier block. Anything an engine builds on its first note lands here and nowhere else.
+// stress.first: the first block a fresh instrument ever renders, PLAY already down. Anything an engine builds on its first note lands here and nowhere else.
 app::Transport firstTp;
 audio::Instrument* first = nullptr;
 app::SampleLib stressLib;
 app::Project stressPj __attribute__((section(".sdram")));
-int16_t stressStore[app::kFactoryFrames];   // (in the internal RAM: the heap has what .sdram leaves of the emulated board's 16 MB)
-void stressScene() {   // the stress project and the factory samples, built once (the sampler rows below read them too)
+int16_t stressStore[app::kFactoryFrames];   // in the internal RAM: the heap has what .sdram leaves of the emulated board's 16 MB
+void stressScene() {
     static bool built = false;
     if (!built) { app::buildFactorySamples(stressLib, stressStore, app::kFactoryFrames); app::makeStressProject(stressPj); built = true; }
 }
 audio::Instrument* stressInstrument(app::Transport& tp) {   // the scene from the top on its own instrument
     stressScene();
     auto* inst = dryInstrument();
-    inst->init(44100.0, stressPj, tp, stressLib);   // (the board's rate)
+    inst->init(44100.0, stressPj, tp, stressLib);   // the board's rate
     tp.playing = 1;
     tp.playGen = 1;
     return inst;
@@ -595,19 +562,17 @@ void stressBlock() {
     stress->beginBlock();
     stress->render(outL, outR, kBlock);
 }
-// stress.step.late: the same with no prebuild, every locked patch built in the interrupt: the bound when the main loop is late (a redraw is
-// 52-80 ms, a 16th at 174 BPM 86 ms), so the one the governor must assume
+// stress.step.late: no prebuild, every locked patch built in the interrupt: the bound when the main loop is late (a redraw is 52-80 ms, a 16th at 174 BPM 86 ms), so the one the governor must assume
 void stressLateBlock() {
     late->beginBlock();
     late->render(outL, outR, kBlock);
 }
-// stress.rest: that instrument once STOP is pressed and everything has rung out, its four sampled lanes silent: what a block costs before any sound
+// stress.rest: after STOP, when everything has rung out: what a block costs before any sound
 void restPrepare() {
     lateTp.playing = 0;
-    for (int b = 0; b < 2800; ++b) stressLateBlock();   // (two seconds: everything rests)
+    for (int b = 0; b < 2800; ++b) stressLateBlock();   // two seconds: everything rests
 }
-// stress.wires: stress.step.late, its instrument started again with every cable at work: a MIDI clock leads it, ten lanes send their notes, THRU passes on a wheel that moves at every tick, and
-// each message sent is remembered, as OUT may be cabled into IN (midi/Echo.h)
+// stress.wires: stress.step.late with every cable at work: a MIDI clock leads it, ten lanes send their notes, THRU passes on a wheel that moves at every tick, and each message sent is remembered, as OUT may be cabled into IN (midi/Echo.h)
 midi::SpscQueue<64> wiredIn;   // the firmware's own (main.cpp)
 int wiredAt = 0;
 void wiresPrepare() {
@@ -633,13 +598,13 @@ void wiresBlock() {
     }
     stressLateBlock();
 }
-// fx.lane.*: the effects one lane holds (fx/lane), through the lane's own host: the dry kept aside, WET, the watch for silence.
+// fx.lane.*: through the lane's own host: the dry kept aside, WET, the watch for silence
 uint32_t* laneLines = nullptr;
 fx::lane::LaneFxPool lanePool;
 fx::lane::LaneChain laneChain;
 fx::FxAmp* laneAmp;
 int8_t laneAmpHolder;
-void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lite = false) {   // a lane with these effects on it, WET at a half
+void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lite = false) {   // WET at a half
     if (!laneLines) laneLines = new uint32_t[cap::kLaneFx * (cap::kFxLineBytes / sizeof(uint32_t))];
     if (!laneAmp) { laneAmp = new fx::FxAmp; laneAmp->prepare(kRate); }
     laneAmpHolder = fx::lane::LaneFxPool::kFreeAmp;
@@ -658,12 +623,12 @@ void laneFx(std::initializer_list<core::UnitId> effects, int model = 0, bool lit
     laneChain.set(s, {});
 }
 void laneFxBlock() {
-    if (lanePool.place.playing) lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // (120 BPM)
+    if (lanePool.place.playing) lanePool.place.beat += (float)kBlock * 2.0f / kRate;   // 120 BPM
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     lanePool.step();
     if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, true, true);
 }
-// ... on a lane that is silent: past their tails, the effects sleep
+// on a silent lane: past their tails, the effects sleep
 void laneSilent(int blocks) {
     for (; blocks > 0; --blocks) {
         for (int i = 0; i < kBlock; ++i) outL[i] = outR[i] = 0.0f;
@@ -671,7 +636,7 @@ void laneSilent(int blocks) {
         if (!laneChain.idle()) laneChain.process(outL, outR, kBlock, false, false);
     }
 }
-// fx.scope*: what a page that draws the sound asks of a block (fx/lane/LaneScope.h): ten lanes and the mix kept for its spectrum
+// fx.scope*: what a page that draws the sound asks of a block (fx/lane/LaneScope.h)
 fx::lane::LaneScope* scope = nullptr;
 void scopeSetup() {
     if (!scope) scope = new fx::lane::LaneScope;
@@ -684,7 +649,7 @@ void scopeBlock() {
     for (int i = 0; i < fx::lane::LaneScope::kRings; ++i) scope->take(i, inL, inR, kBlock);
     scope->close(kBlock);
 }
-// fx.strip: a lane's LOW, MID, HIGH and COMP, all four off their 0 (fx/lane/LaneStrip.h)
+// fx.strip: LOW, MID, HIGH and COMP, all four off their 0 (fx/lane/LaneStrip.h)
 fx::lane::LaneStrip strip;
 fx::lane::LaneStrip::Law stripLaw;
 void stripSetup() {
@@ -732,14 +697,13 @@ void laneFxMoved() {
     laneChain.move(2, 1, by);
     laneFxBlock();
 }
-// stress.voices: K6's voice stress (six lanes asking for 24 held voices, the whole pool, three of them chords) with the ladder at its bottom: a
-// load source that always reads an overrun. What this block costs is what the governor can save a full pool to, so it must fit.
+// stress.voices: 24 held voices, the whole pool, with the ladder at its bottom (a load source that always reads an overrun). This is what the governor can save a full pool to, so it must fit.
 app::Transport voicesTp;
 audio::Instrument* voices = nullptr;
 app::Project voicesPj __attribute__((section(".sdram")));
 void voicesPrepare() {
     stressScene();
-    delete[] laneLines;   // (every fx.lane row has run, and the emulated board's memory is nearly full)
+    delete[] laneLines;   // every fx.lane row has run, and the emulated board's memory is nearly full
     laneLines = nullptr;
     delete scope;
     scope = nullptr;
@@ -756,15 +720,14 @@ void voicesBlock() {
     voices->beginBlock();
     voices->render(outL, outR, kBlock);
 }
-// stress.kit: the stress scene when a kit lands (app/KitSwap.h) on its step line, six lanes changing engine: the governor's ladder, the patches
-// and the settings of every sound that moved, on top of the step's own notes. A kit change on the bar lands with the downbeat's hits.
+// stress.kit: a kit lands (app/KitSwap.h) on the scene's step line, six lanes changing engine: the ladder, the patches and the settings of every sound that moved, on top of the step's own notes.
 app::Transport kitTp;
 audio::Instrument* kitInst = nullptr;
-app::Project kitPj;   // (in the internal RAM, as stressStore is: sixteen chords a Ground, #1923, took the last of what .sdram left the heap)
+app::Project kitPj;   // in the internal RAM, as stressStore is: .sdram has no room left for it
 app::Kit kitStaged __attribute__((section(".sdram")));
 int kitBlocks = 0;
-constexpr int kKitPost = 200, kKitRuns = 300, kKitDrums = 6;   // the block the main loop posts it in: it lands on the scene's dearest line, at 295. The lanes it gives DRUM
-// A landing that did not come in the blocks its row counts: the row would say what an ordinary step costs, so it says what no ledger row holds.
+constexpr int kKitPost = 200, kKitRuns = 300, kKitDrums = 6;   // kKitPost: the block the main loop posts it in, so it lands on the scene's dearest line, at 295. kKitDrums: the lanes it gives DRUM
+// A landing that missed its row's window must not leave an ordinary step's cost in the row: this makes it read what no ledger row holds.
 void notInWindow() { for (volatile int i = 0; i < 4000000; i = i + 1) {} }
 void kitPrepare() {
     stressScene();
@@ -776,7 +739,7 @@ void kitPrepare() {
         if (l < kKitDrums) app::makeSound(kitStaged.sounds[l], core::unit::Drum, engines::paramsOf);
     }
     kitTp.kit.staged = &kitStaged;
-    delete voices;   // (stress.voices has run, and the emulated board's memory is nearly full)
+    delete voices;   // stress.voices has run, and the emulated board's memory is nearly full
     voices = nullptr;
     kitInst = dryInstrument();
     kitInst->init(44100.0, kitPj, kitTp, stressLib);
@@ -785,7 +748,7 @@ void kitPrepare() {
     kitBlocks = 0;
 }
 void kitBlock() {
-    if (kitBlocks++ == kKitPost) {   // (the first block counted. Block 0 is a fresh instrument's, which is stress.first's to say)
+    if (kitBlocks++ == kKitPost) {   // the first block counted. Block 0 is a fresh instrument's, which is stress.first's to say
         kitTp.kit.posted = 1;
         kitTp.landings.push(core::Landing{core::LandKind::KitSwap, core::LandGrid::Step, 0, 0, 1});
     }
@@ -795,8 +758,7 @@ void kitBlock() {
     kitInst->render(outL, outR, kBlock);
     if (kitBlocks == kKitPost + kKitRuns && kitTp.kit.landed == 0) notInWindow();
 }
-// stress.songkit: the same six lanes when the song changes the kit itself on a slot's downbeat (app/KitSwap.h, songKitLand): the player's own
-// sounds are put away first, on a table with a card on every lane's COLOUR.
+// stress.songkit: the song changes the kit on a slot's downbeat (songKitLand): the player's own sounds are put away first, on a table with a card on every lane's COLOUR.
 app::Transport songKitTp;
 audio::Instrument* songKitInst = nullptr;
 app::Project songKitPj __attribute__((section(".sdram")));
@@ -833,12 +795,10 @@ void songKitBlock() {
     songKitInst->beginBlock();
     songKitInst->render(outL, outR, kBlock);
 }
-// stress.song: the stress scene when another song comes in on a downbeat (app/SongSwap.h, Sequencer::songLand): six lanes change engine as
-// in stress.kit, the Ground, the sounds and the effects change places, and the new song plays its row from that line with a change on its
-// first step. The song that comes is the plain case (no slices, loops or phrases in use; song.land.most is what those add at the very most).
+// stress.song: another song comes in on a downbeat (app/SongSwap.h, Sequencer::songLand): six lanes change engine as in stress.kit, Ground, sounds and effects change places, and the new row has a change on its first step. The song that comes has no slices, loops or phrases in use: song.land.most is what those add at the very most.
 app::Transport songTp;
 audio::Instrument* songInst = nullptr;
-app::Project &songPj = songKitPj, &songNext = kitPj;   // (those rows have run: the emulated board has no room for two more songs)
+app::Project &songPj = songKitPj, &songNext = kitPj;   // those rows have run: the emulated board has no room for two more songs
 int songBlocks = 0;
 void songPrepare() {
     stressScene();
@@ -853,7 +813,7 @@ void songPrepare() {
     app::rowSlotInsert(songNext, 1, 0);
     app::rowEventAdd(songNext, 0, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, app::cardId("D07")});
     songTp.song.other = &songNext;
-    delete songKitInst;   // (every row before this one has run, and the emulated board's memory is nearly full)
+    delete songKitInst;   // every row before this one has run, and the emulated board's memory is nearly full
     songKitInst = nullptr;
     delete kitInst;
     kitInst = nullptr;
@@ -864,7 +824,7 @@ void songPrepare() {
     songBlocks = 0;
 }
 void songBlock() {
-    if (songBlocks++ == kSongKitFrom + 2) {   // (before the bar's last step is played at block 2215, where the turn is taken: it lands on the downbeat at 2363)
+    if (songBlocks++ == kSongKitFrom + 2) {   // before the bar's last step is played at block 2215, where the turn is taken: it lands on the downbeat at 2363
         songTp.song.ground = 0;
         songTp.song.row = 1;
         songTp.song.need = app::songswap::needs(songPj, songNext, 0);
@@ -878,8 +838,7 @@ void songBlock() {
     songInst->render(outL, outR, kBlock);
     if (songBlocks == kSongKitFrom + kSongKitRuns && !(songTp.song.landed == songTp.song.posted && songTp.songPlaying)) notInWindow();
 }
-// stress.card: the stress scene as a song of one-bar slots when a card that closes every lane's filter (Deep Water) lands on a downbeat: every
-// lane's cost, the governor's ladder and every lane's filter, in one block. The window holds the landing, not the bars before it.
+// stress.card: a song of one-bar slots when a card that closes every lane's filter (Deep Water) lands on a downbeat: every lane's cost, the ladder and every filter in one block. The window holds the landing, not the bars before it.
 app::Transport cardTp;
 audio::Instrument* cardInst = nullptr;
 app::Project cardPj __attribute__((section(".sdram")));
@@ -891,7 +850,7 @@ void cardScene(uint16_t id) {
     cardPj.rowLoop = false;
     for (int i = 0; i < kCardSlots; ++i) app::rowSlotInsert(cardPj, i, 0);
     app::rowEventAdd(cardPj, 1, 0, core::Landing{core::LandKind::CardLand, core::LandGrid::Step, 0, 0, id});
-    delete cardInst;   // (stress.card's, when this is stress.replay: the emulated board has no room for one more)
+    delete cardInst;   // stress.card's, when this is stress.replay: the emulated board has no room for one more
     cardInst = dryInstrument();
     cardInst->init(44100.0, cardPj, cardTp, stressLib);
     cardTp.startRow = 0;
@@ -904,7 +863,7 @@ void cardPrepare() {
     app::makeStressProject(cardPj);
     cardScene(app::cardId("D07"));
 }
-// stress.replay: the same song when a card makes every lane repeat its last bar: the landing, and the steps read from the hit ring after it.
+// stress.replay: a card makes every lane repeat its last bar: the landing, and the steps read from the hit ring after it.
 void replayPrepare() {
     stressScene();
     app::makeStressProject(cardPj);
@@ -921,8 +880,7 @@ void cardBlock() {
     cardInst->beginBlock();
     cardInst->render(outL, outR, kBlock);
 }
-// stress.knobs: the stress scene as a song that glides as many knobs as it can hold (app/SongKnobs.h) the whole way: every lane's filter,
-// and engines' own knobs with them. The moves are spread over the step's blocks, so a step line costs what the scene does with those settings.
+// stress.knobs: a song that glides as many knobs as it can hold (app/SongKnobs.h) the whole way. The moves are spread over the step's blocks.
 app::Transport knobsTp;
 audio::Instrument* knobsInst = nullptr;
 app::Project knobsPj __attribute__((section(".sdram")));
@@ -946,7 +904,7 @@ void knobsPrepare() {
     using app::MoveKind;
     for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
     for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // an engine's first knobs
-    delete cardInst;   // (stress.replay has run: there is not room for one more beside it)
+    delete cardInst;   // stress.replay has run: there is not room for one more beside it
     cardInst = nullptr;
     knobsInst = dryInstrument();
     knobsInst->init(44100.0, knobsPj, knobsTp, stressLib);
@@ -961,8 +919,7 @@ void knobsBlock() {
     knobsInst->beginBlock();
     knobsInst->render(outL, outR, kBlock);
 }
-// stress.pedal: the same song, round its end and in again, while a MORPH pedal (app/Learned.h) sweeps as many knobs as a TEMP hold can turn, on
-// all six engine lanes, a pass of the main loop every 11 blocks. No load source here: with one the governor's answer to a small change is a jump.
+// stress.pedal: the same song, round its end and in again, while a MORPH pedal (app/Learned.h) sweeps as many knobs as a TEMP hold can turn, on all six engine lanes, a pass of the main loop every 11 blocks. No load source: with one the governor's answer to a small change is a jump.
 HostServices pedalEngine;
 app::MorphHold pedal;
 int pedalAt = 0, pedalBlocks = 0;
@@ -993,12 +950,11 @@ void pedalBlock() {
     knobsBlock();
 }
 constexpr int kPedalRuns = 2400;   // a bar at 140 BPM: the song is one long, so it goes round once
-// hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in a song as big as they get (every
-// Ground in use, its lock pool full): a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back: while the song plays, and stopped.
+// hold.longest: the longest the panel keeps the audio interrupt out (app::AudioHold is PRIMASK on the board), in the biggest song there can be: a kit that changes every lane's engine lands, the panel clears the locks it left, and UNDO takes it all back: while the song plays, and stopped.
 struct HoldClock : HostServices {
     int depth = 0;
     uint32_t from = 0, longest = 0;
-    static uint32_t ticks() { return *(volatile uint32_t*)0xE000E018; }   // (kSystCvr, below)
+    static uint32_t ticks() { return *(volatile uint32_t*)0xE000E018; }   // kSystCvr, below
     void holdAudio(bool hold) override {
         if (hold) { if (depth++ == 0) from = ticks(); return; }
         if (--depth) return;
@@ -1006,9 +962,7 @@ struct HoldClock : HostServices {
         if (took > longest) longest = took;
     }
 };
-// stress.retune: the stress scene with every synth lane on MODAL, the dearest engine to compile, and every lane's knobs moved in one block, a few
-// blocks before a step (a kit of the same engines, a card, a top knob on held lanes: O26). Random values from the knobs' own ranges.
-// The governor reads the scene's own last block, as on the board: notes that land with the change wait for it to be paid.
+// stress.retune: every synth lane on MODAL, the dearest engine to compile, and every lane's knobs moved in one block, a few blocks before a step. The governor reads the scene's own last block, as on the board: notes that land with the change must wait for it to be paid.
 app::Transport retuneTp;
 audio::Instrument* retuned = nullptr;
 int retuneAt = 0;
@@ -1020,7 +974,7 @@ int retuneDraw(const core::ParamDef& k) {
     return k.lo + (int)((retuneSeed >> 8) % (uint32_t)(k.hi - k.lo + 1));
 }
 void retunePrepare() {
-    delete knobsInst;   // (as knobsPrepare: no room for one more beside it)
+    delete knobsInst;   // as knobsPrepare: no room for one more beside it
     knobsInst = nullptr;
     stressScene();
     app::makeStressProject(knobsPj);
@@ -1041,14 +995,12 @@ void retuneBlock() {
     const uint32_t from = HoldClock::ticks();
     retuned->beginBlock();
     retuned->render(outL, outR, kBlock);
-    // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6), read 1% high: at the true figure one of the
-    // governor's decisions hangs on a load change of 0.2%, and the count jumps 5% between two values with it. This is the dearer one
+    // a block in instructions (1.95 cycles each at 520 MHz) and SysTicks an instruction (shift 6), read 1% high: at the true figure one of the governor's decisions hangs on a load change of 0.2%, and the count jumps 5% between two values with it. This is the dearer one
     constexpr float kBlockTicks = 193300.0f * 1.6f * 0.99f;
     retuneTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     retuneLoad = (float)retuneTook / kBlockTicks;
 }
-// stress.mix: K9's "full mix" from PLAY, an amp, the chorus, the reverb and COMP on over the scene, with the board's two clocks: the load of the block
-// before, and the cycle counter by which a block's note starts leave room for the effects they wake. Asleep before PLAY, all of it wakes in one block.
+// stress.mix: an amp, the chorus, the reverb and COMP on over the scene, all asleep before PLAY, so all of it wakes in one block. With the board's two clocks: the load of the block before, and the cycle counter by which a block's note starts leave room for the effects they wake.
 audio::Instrument* mixed = nullptr;
 app::Transport mixTp;
 float mixLoad = 0.0f;
@@ -1059,7 +1011,7 @@ uint32_t boardCycles() {
     const uint32_t now = 0xFFFFFF - HoldClock::ticks();
     ticks += (now - was) & 0xFFFFFF;
     was = now;
-    return (uint32_t)(ticks * 39 / 32);   // (0.625 instructions a tick, 1.95 cycles each)
+    return (uint32_t)(ticks * 39 / 32);   // 0.625 instructions a tick, 1.95 cycles each
 }
 void mixBlock() {
     const uint32_t from = HoldClock::ticks();
@@ -1068,13 +1020,11 @@ void mixBlock() {
     mixTook = (from - HoldClock::ticks()) & 0xFFFFFF;
     mixLoad = (float)mixTook / (193300.0f * 1.6f);
 }
-// stress.movers: the same mix with the most movers there can be (W100): four at work on every lane, a sweep of the filter, of the reverb send, a pan and a vibrato
-// each, over effects and voices as they are. The governor hears what they cost through the load.
-// stress.mix.movers: the mix's own four instead, on the dearest it has: the filter, and the three bands of the EQ, which are flat without them.
+// stress.movers: the same mix with four movers on every lane, the most there can be; the governor hears their cost through the load. stress.mix.movers: the mix's own four instead, on the dearest it has: the filter, and the three bands of the EQ, which are flat without them.
 void mixPrepareWith(bool movers, bool gold = false) {
     delete mixed;
     stressScene();
-    app::makeStressProject(cardPj);   // (the card rows below make it again)
+    app::makeStressProject(cardPj);   // the card rows below make it again
     if (movers)
         for (int l = 0; l < app::kLanes; ++l)
             for (int i = 0; i < cap::kMovers; ++i) {
@@ -1098,20 +1048,18 @@ void mixPrepareWith(bool movers, bool gold = false) {
     mixTp.playing = 0;
     mixed->setCycleCounter(boardCycles);
     mixed->setLoadSource([] { return mixLoad; });
-    for (int b = 0; b < 1400; ++b) mixBlock();   // (a second: everything rests)
+    for (int b = 0; b < 1400; ++b) mixBlock();   // a second: everything rests
     mixTp.playGen = mixTp.playGen + 1;
     mixTp.playing = 1;
 }
 void mixPrepare() { mixPrepareWith(false); }
-void freeStress() {   // (the emulated board's memory is full: the rows that come after these need the room)
+void freeStress() {   // the emulated board's memory is full: the rows that come after these need the room
     delete mixed;
     mixed = nullptr;
     delete retuned;
     retuned = nullptr;
 }
-// engine.compile: the dearest compile() of any engine over random sounds, which runs in the audio interrupt for every lane that changes in a
-// block; engine.compile.dear: of those marked kDearCompile, which take turns, a lane a block. An engine over the first either gets cheaper or
-// takes the mark.
+// engine.compile: the dearest compile() of any engine over random sounds: it runs in the audio interrupt for every lane that changes in a block. engine.compile.dear: of those marked kDearCompile, which take turns, a lane a block. An engine over the first must get cheaper or take the mark.
 uint32_t compileWorst = 0;
 void compileRun(bool dear) {
     alignas(16) static uint8_t patch[cap::kPatchBytes];
@@ -1150,7 +1098,7 @@ void holdFor(int blocks) {
     }
 }
 void holdPrepare() {
-    for (audio::Instrument** done : {&knobsInst, &songInst, &first, &late, &stress, &mixed}) {   // (their rows have run, and the emulated board's memory is nearly full)
+    for (audio::Instrument** done : {&knobsInst, &songInst, &first, &late, &stress, &mixed}) {   // their rows have run, and the emulated board's memory is nearly full
         delete *done;
         *done = nullptr;
     }
@@ -1178,11 +1126,11 @@ void holdRun() {
     const uint32_t was = app::projectMark(holdPj);
     bool back = true;
     uint32_t longest = 0;
-    for (const app::Key first : {app::Key::Play, app::Key::Stop}) {   // the kit lands while the song plays, and while it is stopped
+    for (const app::Key first : {app::Key::Play, app::Key::Stop}) {
         holdUi->keyDown(first);
         holdUi->keyUp(first);
         holdFor(400);
-        holdUi->keyDown(app::Key::Info);   // (a press opens the gesture, as OK on the kit's row does)
+        holdUi->keyDown(app::Key::Info);   // a press opens the gesture, as OK on the kit's row does
         holdUi->keyUp(app::Key::Info);
         holdUi->undoing().name("KIT", true);
         holdUi->undoing().lands("KIT", true);
@@ -1191,7 +1139,7 @@ void holdRun() {
         holdFor(700);
         back = back && at == (first == app::Key::Play ? app::KitPost::Posted : app::KitPost::Landed) && app::projectMark(holdPj) != was;
         bool undone = false;
-        for (int i = 0; i < 3 && !undone; ++i) {   // (what the panel cleared after the landing can be a gesture of its own)
+        for (int i = 0; i < 3 && !undone; ++i) {   // what the panel cleared after the landing can be a gesture of its own
             holdUi->keyDown(app::Key::SongK);
             holdUi->keyUp(app::Key::SongK);
             holdFor(200);
@@ -1200,10 +1148,9 @@ void holdRun() {
         back = back && undone;
         if (holds->longest > longest) longest = holds->longest;
     }
-    holdLongest = back ? longest : 0xFFFFFF;   // (a run that did not take it back measured something else)
+    holdLongest = back ? longest : 0xFFFFFF;   // a run that did not take it back measured something else
 }
-// hold.pedal: the same for MORPH's pedal, which has all the values TEMP can hold and moves them every pass of the main loop while the song plays. Every
-// block the audio waits for the panel is a block that can come late, however light it is (#1164).
+// hold.pedal: the same for MORPH's pedal, which has all the values TEMP can hold and moves them every pass of the main loop. Every block the audio waits for the panel can come late, however light it is.
 void holdPedalPrepare() {
     const auto tap = [](app::Key k) { holdUi->keyDown(k); holdUi->keyUp(k); };
     app::rowSlotInsert(holdPj, 0, 0);
@@ -1231,10 +1178,9 @@ void holdPedalRun() {
         holdUi->midiKnobs();
         holdFor(11);
     }
-    holdLongest = all && holdTp.temp.pedal ? holds->longest : 0xFFFFFF;   // (a hold that is not there measured something else)
+    holdLongest = all && holdTp.temp.pedal ? holds->longest : 0xFFFFFF;   // a hold that is not there measured something else
 }
-// pass.pedal: what the main loop does for the panel in one pass while that pedal moves, the picture apart (on the board there are eight or so of these to
-// a picture). pass.list: working out the picture of the page the pedal was set on (PRISM's filter), before a pixel of it is drawn.
+// pass.pedal: the main loop's work for the panel in one pass while that pedal moves, the picture apart (on the board eight or so of these to a picture). pass.list: working out the picture of PRISM's filter page, before a pixel of it is drawn.
 uint32_t passLongest = 0;
 void passPedalRun() {
     passLongest = 0;
@@ -1247,26 +1193,26 @@ void passPedalRun() {
         const uint32_t took = (from - HoldClock::ticks()) & 0xFFFFFF;
         if (took > passLongest) passLongest = took;
     }
-    if (!holdTp.temp.pedal) passLongest = 0xFFFFFF;   // (a pass without the hold measured something else)
+    if (!holdTp.temp.pedal) passLongest = 0xFFFFFF;   // a pass without the hold measured something else
 }
 void passListRun() {
     alignas(8) static uint8_t arena[gfx::kFrameArenaBytes] __attribute__((section(".sdram")));
     gfx::Canvas cv(arena, sizeof arena);
     int prism = 0;
     while (prism < app::kLanes - 1 && holdPj.sounds[prism].engine != core::unit::Prism) ++prism;
-    holdUi->keyDown(app::Key::Shift);   // (SHIFT and the lane's key: the lane on screen, and no note)
+    holdUi->keyDown(app::Key::Shift);   // nine dots and the lane's key: the lane on screen, and no note
     holdUi->layerDown(prism);
     holdUi->layerUp(prism);
     holdUi->keyUp(app::Key::Shift);
     holdUi->settle();
-    gfx::drawScreen(cv, *holdUi);   // (tables made once)
+    gfx::drawScreen(cv, *holdUi);   // tables made once
     holdUi->pedalTo(64);
     holdUi->midiKnobs();
     const uint32_t from = HoldClock::ticks();
     gfx::drawScreen(cv, *holdUi);
     passLongest = (from - HoldClock::ticks()) & 0xFFFFFF;
 }
-// pass.home: the same for HOME, which draws every step of ten lanes, in that song with its Grounds full of locks.
+// pass.home: the same for HOME, which draws every step of ten lanes, its Grounds full of locks.
 void passHomeRun() {
     alignas(8) static uint8_t arena[gfx::kFrameArenaBytes] __attribute__((section(".sdram")));
     gfx::Canvas cv(arena, sizeof arena);
@@ -1276,14 +1222,11 @@ void passHomeRun() {
     gfx::drawScreen(cv, *holdUi);
     const uint32_t from = HoldClock::ticks();
     gfx::drawScreen(cv, *holdUi);
-    passLongest = holdUi->mode() == app::Mode::Play ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;   // (another page measured something else)
+    passLongest = holdUi->mode() == app::Mode::Play ? (from - HoldClock::ticks()) & 0xFFFFFF : 0xFFFFFF;   // another page measured something else
 }
 constexpr int kStressRuns = 600;   // four steps at 140 BPM, two of them locked
 
-// The sampler (audio/Sampler.h), the one sound source no engine row measured (perf audit W7, 2026-12-21). Its hits come from the stress
-// scene's sampled lanes (6-9: KICK_808, SNARE, HAT_CLOSED, CONGA), at the board's rate. sampler.voice and sampler.grit: one hit re-struck
-// every 128 blocks (93 ms, a 16th at 160 BPM) on one voice, so the cutoff sweep (120 ms) never settles; the old hit's 6 ms fade overlaps
-// the new one for 8 blocks in 128. sampler.fine: the same a fifth up, where a hit is read twice a sample. sampler.noteon: the four lanes' note-on work in one block.
+// The sampler (audio/Sampler.h) on hits from the scene's sampled lanes (6-9), at the board's rate. sampler.voice and sampler.grit: one hit re-struck every 128 blocks (93 ms, a 16th at 160 BPM), so the cutoff sweep (120 ms) never settles; the old hit's 6 ms fade overlaps the new one for 8 blocks in 128. sampler.fine: a fifth up, where a hit is read twice a sample.
 audio::Sampler sampler;
 audio::SampleHit samplerHit;
 int samplerBlock = 0;
@@ -1293,7 +1236,7 @@ void samplerPrepare(bool grit, int semis = 2) {
     audio::makeHit(audio::sounds::samplerPages(stressPj, 0, 6), nullptr, 0, semis, 100, stressLib, 44100.0, samplerHit);   // two semitones up: pitched, read once a sample
     samplerHit.mode = 1;   // gated, so the hit lasts past its sample's one-shot length
     samplerHit.cutoff = 1200; samplerHit.peak = 9000; samplerHit.q = 2.0f; samplerHit.hpf = 60; samplerHit.drive = 0.3f;   // filtered: LP sweeping down, HP, drive
-    if (grit) {   // GRIT: bits and rate down, companding, the clip, the pitch wandering both ways
+    if (grit) {   // bits and rate down, companding, the clip, the pitch wandering both ways
         samplerHit.bits = 8; samplerHit.srHz = 11025; samplerHit.compand = 0.5f; samplerHit.clip = 0.4f;
         samplerHit.drift = 0.3f; samplerHit.wow = 0.3f;
     }
@@ -1303,8 +1246,7 @@ void samplerRun() {
     if (samplerBlock++ % 128 == 0) sampler.start(samplerHit, 1, 0);
     sampler.render(outL, outR, kBlock);
 }
-// sampler.noteon: makeHit (the lane's pages and a locked DECAY into a SampleHit: expf, powf, sinf, cosf today) and start, for the four
-// sampled lanes, as a step that strikes them all does in the interrupt (K3: about 18.9k cycles for four). W8 moves makeHit a step ahead.
+// sampler.noteon: makeHit with a locked DECAY, and start, for the four sampled lanes, as a step that strikes them all does in the interrupt
 void samplerNoteOnPrepare() { stressScene(); sampler.init(44100.0); }
 void samplerNoteOn() {
     for (int j = 0; j < 4; ++j) {
@@ -1315,14 +1257,13 @@ void samplerNoteOn() {
     }
 }
 
-// screen.page: a page opening, all 27 strips drawn once (gfx::Canvas::raster, what Lcd::resume runs in the main loop): a backdrop of single-pixel noise, the
-// eight knob caps with their shadows and rims, forty lines of text, a filled curve, a comb of columns and a cut-out figure.
+// screen.page: a page opening, all 27 strips drawn once (gfx::Canvas::raster, what Lcd::resume runs in the main loop)
 uint16_t pageStrip[gfx::kWidth * 20];
 uint8_t pageArt[320 * 180 / 2];
 gfx::Backdrop pageGround;
 gfx::Canvas* page = nullptr;
 void pagePrepare() {
-    freeStress();   // (stress.retune's has run; the page and the rows after it need the room)
+    freeStress();   // stress.retune's has run; the page and the rows after it need the room
     static uint8_t arena[32 * 1024];
     static gfx::Canvas c(arena, sizeof arena);
     uint32_t n = 1;
@@ -1356,12 +1297,9 @@ void pageBlock() {
     }
 }
 
-// song.land, song.land.most: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: two
-// songs with no slices, loops or phrases in use, coming in on a Ground (songswap::needs). Most: every slice map, loop fit and phrase in
-// use, and a full song row with all its changes, all of it on the line: what a card in the row's first slot asks for. Ground: the same two songs with no
-// such card, at the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
+// song.land*: a song changed on the bar (app/SongSwap.h), the interrupt's half alone, to add to the step it falls on. Plain: no slices, loops or phrases in use (songswap::needs). Most: every slice map, loop fit and phrase in use and a full song row, all on the line: what a card in the row's first slot asks for. Ground: no such card, the most a Ground can play (a phrase a lane). An exchange costs the same each way, so every run is the same work.
 app::SongNeed landNeed;
-app::Project &landA = songKitPj, &landB = kitPj;   // (stress.kit and stress.songkit have run: no room for two more songs)
+app::Project &landA = songKitPj, &landB = kitPj;   // stress.kit and stress.songkit have run: no room for two more songs
 void landPrepare(bool most) {
     app::makeStressProject(landA);
     app::makeStressProject(landB);
@@ -1374,7 +1312,7 @@ void landPrepare(bool most) {
     landNeed = app::songswap::needs(landA, landB, 0);
     if (most) landNeed.phrases = (1u << cap::kLanes) - 1;
 }
-// mover.waves: four waves on each of ten lanes (W100), all seven of them, WITH SONG on the even movers and runs from a note on the odd ones.
+// mover.waves: four on each of ten lanes, all seven waves among them, WITH SONG on the even movers and runs from a note on the odd ones.
 constexpr int kMovers = 40;
 audio::WaveSet moverSet[kMovers];
 audio::WaveRun moverRun[kMovers];
@@ -1410,9 +1348,7 @@ void moversRun() {
         moverOut[i] += (w - moverOut[i]) * 0.3f;
     }
 }
-// mover.lanes: the same forty as a song plays them (audio/Movers.h): ten lanes of four, each lane with two waves, a World and VEL on four targets,
-// a hit on every lane every eighth block. mover.glide: every one of them in the glide after a click of its RATE, the dearest a block of movers gets.
-// mover.hits: all forty on other lanes' hits, each falling over a beat and gliding.
+// mover.lanes: the same forty as a song plays them (audio/Movers.h): two waves, a World and VEL on four targets, a hit on every lane every eighth block. mover.glide: every one in the glide after a click of its RATE, the dearest a block of movers gets. mover.hits: all forty on other lanes' hits.
 audio::MoverHost moverHost;
 audio::MoverSum moverSum;
 audio::MoverHost::Block moverIn;
@@ -1433,7 +1369,7 @@ void moverLanesPrepare() {
             m.depth = 700;
             m.rate = (int16_t)(i ? -550 : 96);
             m.skew = 300;
-            m.fade = i < 2 ? 500 : 0;   // (a reading's is its GLIDE: mover.hits has them)
+            m.fade = i < 2 ? 500 : 0;   // a reading's is its GLIDE: mover.hits has them
         }
     moverBlock = 0;
 }
@@ -1461,8 +1397,7 @@ void moverLanesRun(bool glide) {
     }
     moverHost.heard();
 }
-// mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
-// point, both from the note, so each note is an engine call of its own. mover.chord: the same six struck at once, which stay one call.
+// mover.notes: a pad under a mover for each note (audio/NoteMove.h): six notes struck apart, so each is an engine call of its own. mover.chord: the same six struck at once, which stay one call.
 audio::EngineLanes* padLanes;
 app::Mover padMovers[cap::kMovers];
 int16_t padColour[engines::colour::kParams], padParams[cap::kSoundParams];
@@ -1522,14 +1457,13 @@ void padPrepare(bool together) {
         for (int b = 0; !together && b < 40; ++b) padBlock();
     }
 }
-// lane.slide: those six with no mover, each on a glide of its own that never ends (SLIDE, #1484). mover.chord less its movers is what they cost at rest.
+// lane.slide: those six with no mover, each on a glide of its own that never ends. mover.chord less its movers is what they cost at rest.
 void slideBlock() {
     if (moverBlock++ % 32 == 0)   // a new glide every 23 ms
         for (int n = 0; n < 6; ++n) padLanes->slide(0, padHeld[n], (moverBlock & 32 ? 1 : -1) * (n + 2), 0.06f);
     for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
-// mover.colour: what movers on FILTER, LEVEL and PAN add to the sound (EngineLanes::move): ten lanes' sums through a COLOUR at rest, each swept, faded and
-// panned at once, so each runs a filter that only its mover opened.
+// mover.colour: FILTER, LEVEL and PAN of ten lanes moved at once (EngineLanes::move) over a COLOUR at rest, so each runs a filter that only its mover opened.
 audio::EngineLanes* swayLanes;
 int16_t swayColour[engines::colour::kParams];
 void swayPrepare() {
@@ -1551,20 +1485,20 @@ void swayRun(float depth) {
         for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) swayLanes->renderInput(l, inL + i, inL + i, outL + i, outR + i, audio::EngineLanes::kSeg);
     }
 }
-// pass.keep: that song copied and compared, then packed a part a pass, to be kept while it plays (Ui::keepPlaying, Card::beginKeep): the longest of those passes.
+// pass.keep: that song copied, compared and packed a part a pass, to be kept while it plays (Ui::keepPlaying, Card::beginKeep): the longest of those passes.
 void passKeepRun() {
     const uint32_t from = HoldClock::ticks();
     const app::Project& song = holdUi->clean();
     const uint32_t mark = app::projectMark(song);
     uint32_t longest = (from - HoldClock::ticks()) & 0xFFFFFF;
-    app::v10::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));   // (whose rows have run: the emulated board has no room for one more)
+    app::v10::ProjectPack pack((uint8_t*)&songKitPj, sizeof(songKitPj));   // its rows have run: the emulated board has no room for one more
     for (bool more = true; more;) {
         const uint32_t part = HoldClock::ticks();
         more = app::packMore(pack, song, &stressLib);
         const uint32_t took = (part - HoldClock::ticks()) & 0xFFFFFF;
         if (took > longest) longest = took;
     }
-    passLongest = mark && pack.bytes() > 64 * 1024 ? longest : 0xFFFFFF;   // (a smaller song measured something else)
+    passLongest = mark && pack.bytes() > 64 * 1024 ? longest : 0xFFFFFF;   // a smaller song measured something else
 }
 struct Kernel {
     const char* name;
@@ -1572,7 +1506,7 @@ struct Kernel {
     void (*block)();
     int runs = kRuns;      // blocks counted
     bool worst = false;    // the row is the run's worst block, not its mean (a cost that falls in one block in many)
-    int warm = kWarm;      // blocks before counting; 0 counts the very first block (what a first note builds late shows only there)
+    int warm = kWarm;      // 0 counts the very first block (what a first note builds late shows only there)
     const uint32_t* own = nullptr;   // the row times itself: its ticks, left here by `block`
 };
 
@@ -1601,12 +1535,12 @@ void takePrepare() {
 
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
-     [] { reverb.process(inL, outL, outR, kBlock); /* its bus is mono: L + R */ }},
-    // SIZE turned without a pause (#297): a line is always on its way, so this is the most the default reverb can cost
+     [] { reverb.process(inL, outL, outR, kBlock); /* mono: L + R */ }},
+    // SIZE turned without a pause: a line is always on its way, so this is the most the default reverb can cost
     {"fx.reverb.size", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); reverbTurn = 0; },
      [] { if (reverbTurn++ % 32 == 0) reverb.set(reverbTurn % 64 < 32 ? 0.2f : 0.9f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f);
           reverb.process(inL, outL, outR, kBlock); }},
-    // DUCK: the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
+    // the envelope with a start in every block (its dearest case) and one ducked fader (each ducked part costs that loop again)
     {"fx.pump", [] { duck.prepare(kRate); duck.set(160, 1, 1); duck.reset(); },   /* the same with FOLLOW at the top: the dip worked out from the source's sound */
      [] { duck.render(outL, 0, kBlock, inL, inR); duck.endCall(); for (int i = 0; i < kBlock; ++i) outR[i] += inL[i] * (1.0f - 0.8f * outL[i]); }},
     {"fx.duck", [] { duck.prepare(kRate); },
@@ -1616,7 +1550,7 @@ const Kernel kKernels[] = {
     {"fx.punch.rec", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(0, 0); },   /* REPEAT at the centre: it only records */
      [] { punch.process(outL, outR, kBlock); }},
     {"fx.punch.repeat", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::REPEAT); punch.setBpm(120); punch.set(0, 0);
-         for (int b = 0; b < (int)kRate / kBlock; ++b) { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } punch.process(outL, outR, kBlock); }   /* (it waits for a quarter of sound) */
+         for (int b = 0; b < (int)kRate / kBlock; ++b) { for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; } punch.process(outL, outR, kBlock); }   /* it waits for a quarter of sound */
          punch.set(700, 0); punch.process(outL, outR, kBlock); },   /* REPEAT looping a sixteenth */
      [] { punch.process(outL, outR, kBlock); }},
     {"fx.punch.stop", [] { punch.prepare(kRate); punch.setModel(fx::FxPunch::TAPE); punch.setBpm(120); punch.set(-200, 0); },   /* TAPE stopping over a half note */
@@ -1637,17 +1571,17 @@ const Kernel kKernels[] = {
      [] { comp.process(outL, outR, kBlock); }},
     {"fx.amp", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
-    /* the amp's first block after a reset or a model change: every row pushed at once (FIREFORK B16), then a block */
+    /* the amp's first block after a reset or a model change: every row pushed at once, then a block */
     {"fx.amp.first", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); },
      [] { amp.reset(); amp.process(outL, outR, kBlock); }},
-    /* every knob of it moved at once, as a sound that brings its amp does (K9): the refresh, then the glide of the cab and the tones; worst block */
+    /* every knob of it moved at once, as a sound that brings its amp does: the refresh, then the glide of the cab and the tones; worst block */
     {"fx.amp.turn", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; amp.set(a); amp.process(outL, outR, kBlock); ampTurn = 0; },
      [] { if (ampTurn++ % 32 == 0) { const float k = ampTurn % 64 < 32 ? 0.8f : 0.3f; fx::AmpSettings a; a.model = 2; a.drive = k; a.bassDb = a.midDb = a.trebleDb = 6 * k; a.presence = k; amp.set(a); }
           amp.process(outL, outR, kBlock); }, kRuns, true},
-    /* the same amp stepped to LITE by the governor (perf audit W17): the one-stage chain */
+    /* the same amp stepped to LITE by the governor: the one-stage chain */
     {"fx.amp.lite", [] { amp.prepare(kRate); fx::AmpSettings a; a.model = 2; a.drive = 0.5f; a.lite = true; amp.set(a); },
      [] { amp.process(outL, outR, kBlock); }},
-    /* the effects a lane holds, one lane, each with its host: the copy, WET and the sleep */
+    /* one lane, each with its host: the copy, WET and the sleep */
     {"fx.lane.none", [] { laneFx({}); }, laneFxBlock},
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
@@ -1702,7 +1636,7 @@ const Kernel kKernels[] = {
     {"seq.step.fill.chord", seqFillChordPrepare, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true},
     {"seq.worlds", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns},
     {"seq.worlds.worst", worldsPrepare, [] { worldSeq->process(kBlock, 0); }, kWorldRuns, true},
-    // PLAY's block too (warm 0), and four bars of written steps: the dearest a cut can be. After the rows that share its transport
+    // PLAY's block too (warm 0), and four bars of written steps: the dearest a cut can be. Must come after the rows that share its transport
     {"seq.step.thin", [] { thinAll(false); }, [] { seq->process(kBlock, 0); }, kSeqRuns, true, 0},
     {"seq.step.fill.thin", [] { thinAll(true); }, [] { seq->process(kBlock, 0); }, kSeqFillRuns, true, 0},
     {"stress.step", [] { if (!stress) stress = stressInstrument(stressTp); }, stressBlock, kStressRuns, true},
@@ -1711,9 +1645,9 @@ const Kernel kKernels[] = {
     {"stress.mix.movers", [] { mixPrepareWith(false, true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.movers", [] { mixPrepareWith(true); }, mixBlock, 1400, true, 0, &mixTook},
     {"stress.step.late", [] { if (!late) late = stressInstrument(lateTp); }, stressLateBlock, kStressRuns, true},
-    {"stress.rest", restPrepare, stressLateBlock, kStressRuns},   // (stress.step.late's instrument)
+    {"stress.rest", restPrepare, stressLateBlock, kStressRuns},   // stress.step.late's instrument
     {"stress.wires", wiresPrepare, wiresBlock, kStressRuns, true},
-    {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // (warm: three steps, the climb)
+    {"stress.voices", voicesPrepare, voicesBlock, kStressRuns, true, 450},   // warm: three steps, the climb
     {"stress.kit", kitPrepare, kitBlock, kKitRuns, true, kKitPost},
     {"stress.songkit", songKitPrepare, songKitBlock, kSongKitRuns, true, kSongKitFrom},
     {"stress.card", cardPrepare, cardBlock, kCardRuns, true, kCardFrom},
@@ -1721,8 +1655,8 @@ const Kernel kKernels[] = {
     {"stress.knobs", knobsPrepare, knobsBlock, kStressRuns, true, 450},
     {"stress.pedal", pedalPrepare, pedalBlock, kPedalRuns, true, 0},
     {"hold.longest", holdPrepare, holdRun, 1, true, 0, &holdLongest},
-    {"hold.pedal", holdPedalPrepare, holdPedalRun, 1, true, 0, &holdLongest},   // (hold.longest's song, on the same panel)
-    {"pass.pedal", [] {}, passPedalRun, 1, true, 0, &passLongest},   // (that song and that hold)
+    {"hold.pedal", holdPedalPrepare, holdPedalRun, 1, true, 0, &holdLongest},   // hold.longest's song, on the same panel
+    {"pass.pedal", [] {}, passPedalRun, 1, true, 0, &passLongest},   // that song and that hold
     {"pass.list", [] {}, passListRun, 1, true, 0, &passLongest},
     {"pass.home", [] {}, passHomeRun, 1, true, 0, &passLongest},
     {"pass.keep", [] {}, passKeepRun, 1, true, 0, &passLongest},
@@ -1744,7 +1678,7 @@ const Kernel kKernels[] = {
     {"engine.modal", [] { lane.prepare(engines::modal::kDesc, engines::presetValues(engines::modal::kDesc, "TOM")); }, [] { lane.block(); }},
     {"engine.string", [] { lane.prepare(engines::string::kDesc, engines::presetValues(engines::string::kDesc, "PIPE")); }, [] { lane.block(); }},
     {"engine.bow", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); }, [] { lane.block(); }},
-    // a note from silence every block, the lowest the lines hold: what seven lanes that start together pay seven times
+    // a note from silence every block, the lowest the lines hold: seven lanes that start together pay it seven times
     {"engine.bow.start", [] { lane.prepare(engines::bow::kDesc, engines::presetValues(engines::bow::kDesc, "CELLO")); },
      [] { memset(lane.voice, 0, sizeof lane.voice); lane.blocks = 0; lane.block(-12); }},
     {"engine.grain", [] { grainPrepare(false); }, [] { lane.block(); }},
@@ -1774,7 +1708,7 @@ const Kernel kKernels[] = {
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false, landNeed); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, landNeed); }, 8, true, 0},
-    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last but one: an instrument more than the rows above leave room for)
+    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // last but one: an instrument more than the rows above leave room for
     {"rec.round", takePrepare, takeBlock},
 };
 
@@ -1804,11 +1738,10 @@ void measure(const Kernel& k) {
     printf("kernel %s %llu\n", k.name, (unsigned long long)(k.worst ? (uint64_t)most * 40 : ticks * 40 / (uint64_t)k.runs));
 }
 
-// fx.lane.<effect>[.<model>][.lite]: every effect of the registry, on each of its models (the first has no name of its own) and, on the first, in its
-// cheaper way. A new effect has its rows with nothing to add here.
+// fx.lane.<effect>[.<model>][.lite]: every effect of the registry, on each of its models (the first has no name of its own) and, on the first, in its cheaper way.
 struct { core::UnitId id; int model; bool lite; } laneRow;
 void laneFxRows() {
-    const uint32_t was = noise;   // (the rows of kKernels hear what they always heard)
+    const uint32_t was = noise;   // the rows of kKernels must hear what they always heard
     for (int e = 0; e < fx::lane::count(); ++e) {
         const fx::lane::EffectDesc& d = *fx::lane::at(e);
         for (int m = 0; m <= d.nModels; ++m) {
