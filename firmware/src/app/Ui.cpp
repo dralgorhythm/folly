@@ -1779,7 +1779,10 @@ void Ui::addKey() {
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     if (worlds) finds_.printed(pj_, gi, li);
-    if (!ph && plan.window > plan.len) say(Toast::PrintedBars, plan.len / cap::kStepsPerBar);   // (a lane holds no more: they come round again)
+    if (!ph && plan.window > plan.len) {   // (a lane holds no more: they come round again)
+        say(Toast::PrintedBars, plan.len / cap::kStepsPerBar);
+        if (lost) toasts_.then({Toast::PrintedLocksLost, lost});
+    }
     else if (lost) say(Toast::PrintedLocksLost, lost);
     else if (had == laneSum()) say(Toast::AlreadySteps);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
@@ -1911,7 +1914,7 @@ void Ui::letAskGo() {
 // True on the second press; the first says `question` and waits.
 bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
     const uint32_t now = clock_.nowMs();
-    const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs;
+    const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs && toasts_.holds(askAt_ + kAskMs);   // (another message took its place, a controller's say: it is asked again)
     if (open && now - askAt_ < (what == Ask::Forget ? kForgetBounceMs : kBounceMs)) return false;   // a bounce of the press that asked (longer where UNDO does not reach: two quick taps are no answer)
     if (open) { ask_ = Ask::None; return true; }
     ask_ = what;

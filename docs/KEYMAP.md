@@ -19,11 +19,11 @@ The device's messages say what happened; this page says how. Every page key open
 | + | press | anywhere | the lane before (SOUNDS: and its shelf). A step held: an octave up |
 | + | press | a list | the row above |
 | + | SHIFT + | STEPS | the bar after |
-| dot | press | anywhere | PRINT: what the lane played becomes its steps |
+| dot | press | anywhere | PRINT: what the lane just played becomes its steps, on every page |
 | dot | press | anywhere | TEMP held: keep the turns made in this hold |
 | dot | press | anywhere | KEYS on: lit notes. A lane key lights its note and it plays by itself, one alone every half bar, more in turns; a lit key puts its note out. Again, on any page: all out |
-| dot | press | DECK SONG | KEEP THAT: what every lane just played becomes the next empty Ground, with a slot after the picked one |
 | dot | hold | anywhere | + lane keys: PRINT those lanes |
+| dot | SHIFT + | anywhere | KEEP THAT: what every lane just played becomes the next empty Ground (the song's slots stay) |
 | dot | SHIFT + | DECK SONG | deal the Round under the ROUND knob: a shuffled song of this project's Grounds and cards, in place of the song; while anything plays it starts on the next bar |
 | − | press | anywhere | the lane after. A step held: an octave down |
 | − | press | a list | the row below |
@@ -83,24 +83,21 @@ The device's messages say what happened; this page says how. Every page key open
 | C | hold | STEPS | + three bars: hold the step picked: its note, its knobs and its locks (a step under your finger: C alone) |
 | C | hold | HARMONY | + three bars: hold the chord you stand at |
 | C | hold | DECK SONG | + three bars: hold the picked slot |
-| small ring | press | anywhere | clear the lane's edits: written steps all go, a rhythm or a world plays on (a step lock open: its locks) |
-| small ring | twice | anywhere | empty the lane |
-| small ring | hold | anywhere | + a lane key: clear that lane's edits (the same lane twice: empty it); + a knob: back to the value it starts with. The lane picked stays |
+| small ring | press | anywhere | ask, by the lane's name, whether to empty the lane in hand (steps under your fingers: those steps, at once) |
+| small ring | twice | anywhere | empty the lane in hand: its steps, and the phrase or the World that plays it; the sound stays |
+| small ring | hold | anywhere | + lane keys: empty those lanes, each at once. The lane picked stays |
+| small ring | hold | anywhere | + a knob: back to the value it starts with |
 | small ring | SHIFT + | anywhere | twice: empty the Ground (the sounds stay) |
+| small ring | hold | STEPS | + three bars: the step picked is taken away; with its lock open, only its locks |
 | small ring | hold | HARMONY | + three bars: the chord you stand at is untied, and the ones after it close up (one always stays) |
-| small ring | press | DECK HAND | the picked card leaves the hand (down on the table, it lifts first) |
-| small ring | twice | DECK HAND | a card you minted is thrown away for good |
-| small ring | press | SOUNDS | on KITS: asks before a kit you kept is deleted, and says why any other row stays (the lane is left alone) |
-| small ring | twice | SOUNDS | on KITS: the kit you kept is deleted from the card; UNDO straight after puts it back |
-| small ring | press | FX | the effect on show back to the first preset of its model |
-| small ring | press | STEPS | take away the steps held, or the one framed; never the lane |
-| small ring | press | MIX | nothing: it works on the pages after it |
-| small ring | press | MIX'S PAGES | the effect on show back to its defaults (its model stays, and the lane's send) |
-| small ring | press | CABLES, LANES | nothing |
-| small ring | press | TAUGHT | the controller on the row is forgotten: its knob is yours alone again |
-| small ring | press | DECK SONG | take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
-| small ring | SHIFT + | DECK SONG | take the picked slot's changes out, and keep the slot |
-| small ring | twice | PROJECTS | delete the song on the row from the card |
+| small ring | hold | DECK HAND | + three bars: the picked card leaves the hand (down on the table, it lifts first); the same again throws one you minted away for good |
+| small ring | hold | DECK SONG | + three bars: the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
+| small ring | hold | SOUNDS | + three bars, on KITS: asks, and the same again deletes the kit you kept from the card; UNDO straight after puts it back |
+| small ring | hold | PROJECTS | + three bars: asks, and the same again deletes the song on the row from the card |
+| small ring | hold | FX | + three bars: the effect on show back to the first preset of its model |
+| small ring | hold | MIX'S PAGES | + three bars: the effect on show back to its defaults (its model stays, and the lane's send) |
+| small ring | hold | CABLES, LANES | + three bars, on CABLES: asks, and the same again has every socket as it was on the first day |
+| small ring | hold | TAUGHT | + three bars: asks, and the same again forgets the controller on the row: its knob is yours alone again |
 | P | press | anywhere | paste onto the lane |
 | P | hold | anywhere | + lane keys: paste onto each of those lanes. The lane picked stays |
 | P | SHIFT + | anywhere | paste the whole Ground |

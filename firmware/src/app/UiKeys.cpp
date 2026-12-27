@@ -323,6 +323,20 @@ const char* Ui::verbName() const {
         default: return nullptr;
     }
 }
+const char* Ui::verbMarks() const {
+    const Key k = holds_.verb;
+    if (k == Key::Count || k == Key::Add || holds_.marked) return nullptr;
+    const bool ring = k == Key::Clear;
+    if (ring && ps.lockOn) return "LOCKS";
+    if (stepMode_.house()) return "STEP";
+    if (onChords()) return "CHORD";
+    if (onTable()) return "CARD";
+    if (onSong()) return !onChanges() ? "SLOT" : ring ? "CHANGE" : nullptr;
+    if (ps.mode == Mode::ProjectM) return "SONG";
+    if (place() == Place::Fx) return "EFFECT";
+    if (!ring) return nullptr;
+    return onCables() ? "CABLES" : onTaught() ? "ROW" : ps.mode == Mode::Browse && browseKits() ? "KIT" : ps.mode == Mode::Mixer && mixPages().beside() ? "PAGE" : nullptr;
+}
 void Ui::verbKeyDown(Key k) {
     if (holds_.rolled >= 0 && holds_.verb != Key::Count) verbLane(holds_.rolled);
     holds_.rolled = -1;
@@ -364,7 +378,7 @@ void Ui::sayCopied() {
 void Ui::verbTap(Key k) {
     if (k == Key::Clear) {   // on every page: it asks, by the lane's name, and again empties it
         Str<24> name;
-        name.num(ps.sel + 1).add(" ").upper(soundName(sound().engine, sound().preset, sound().role));
+        name.num(ps.sel + 1).add(" ").upper(laneName(ps.sel));
         if (!laneHasContent(ps.sel) || confirmed(Ask::Lane, ps.sel, Toast::EmptyAgain, name.c_str())) clearKey();
     } else if (k == Key::Add) addKey();   // (on every page: none has another use for it)
     else pressKey(k);

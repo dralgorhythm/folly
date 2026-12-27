@@ -222,7 +222,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             } else {
                 p.name.add("EMPTY");
             }
-            if (ui.deleteAsked() == i) { p.line.clear(); p.line.add(GLYPH_RING " again deletes this project"); p.lineC = kWarn; }
+            if (ui.deleteAsked() == i) { p.line.clear(); p.line.add(GLYPH_RING GLYPH_OK " again deletes this song"); p.lineC = kWarn; }
         }
         p.col = tapeColour(i, p.name.c_str());
     };

@@ -50,6 +50,7 @@ struct Rig {
         seq.reset(new Sequencer(*pj, tp, sink));
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); }   // held, and three bars
     std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
 };
@@ -249,7 +250,7 @@ static void testOneChange() {
     r.key(Key::SongK);
     ok(same(*was), "one UNDO for the turn");
     rest();
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.pj->nRowEvents == 2 && r.pj->rowLen == 2, "the small ring takes the change out, and the slot stays");
     rest();
     r.key(Key::SongK);
@@ -257,11 +258,11 @@ static void testOneChange() {
     r.key(Key::Down);
     ok(r.ui->rowPicked().at < 0 && says(kChange) == "1 HERE", "on another slot nothing is picked");
     r.ui->turn(kChange, 1);
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->nRowEvents == 2 && says(kChange) == "NONE", "the last of a slot goes, and the knob says so");
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && has(r.toast(), "NO CHANGES"), "with none there the small ring says so, and never takes the slot: " + r.toast());
-    r.key(Key::Left); r.key(Key::Clear);
+    r.key(Key::Left); r.marked(Key::Clear);
     ok(r.pj->rowLen == 1, "on SONG it takes the slot");
 }
 

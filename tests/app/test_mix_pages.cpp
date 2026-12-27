@@ -248,7 +248,7 @@ void clearAndOff() {
         Open o(MixPages::Filter);
         o.turn(0, 30); o.fx().punch[kPunchWidth] = 20;
         const int16_t was = o.fx().punch[kPunchAmount];
-        o.r.key(Key::Clear);
+        o.r.markedKey(Key::Clear);
         ok(punchAmount(o.fx().punch[kPunchAmount]) == 0 && o.fx().punch[kPunchWidth] == 20, "CLEAR on FILTER leaves MIX's WIDTH");
         o.r.key(Key::SongK);
         ok(o.fx().punch[kPunchAmount] == was, "UNDO brings it back");
@@ -261,7 +261,7 @@ void clearAndOff() {
         const int16_t was[] = {p[kPunchDrive], p[kPunchBits], p[kPunchRate]};
         auto rest = [&] { return p[kPunchDrive] == fxDefault(FX_PUNCH, kPunchDrive) && p[kPunchBits] == fxDefault(FX_PUNCH, kPunchBits) && p[kPunchRate] == fxDefault(FX_PUNCH, kPunchRate); };
         ok(!rest(), "DRIVE, BITS and RATE turned");
-        o.r.key(Key::Clear);
+        o.r.markedKey(Key::Clear);
         ok(rest() && p[kPunchLow] == 90, "CLEAR on FILTER puts DRIVE, BITS and RATE back too, and leaves EQ's LOW");
         o.r.key(Key::SongK);
         ok(!memcmp(was, p + kPunchDrive, sizeof(was)), "UNDO brings all three back");
@@ -270,7 +270,7 @@ void clearAndOff() {
     o.r.key(Key::Spare); o.turn(kModel, 1); o.r.key(Key::Spare);
     o.turn(1, 9); o.turn(kLast, 30);
     const std::string model = o.r.ui->mixPages().modelName(o.r.ui->mixPages().model()), send = o.value(kLast);
-    o.r.key(Key::Clear);
+    o.r.markedKey(Key::Clear);
     ok(o.r.ui->mixPages().modelName(o.r.ui->mixPages().model()) == model && o.value(kLast) == send && o.fx().delay[2] == fxDefault(FX_DELAY, 2), "CLEAR on DELAY keeps its MODEL and the lane's send");
     o.r.shiftKey(Key::Ok);
     ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DELAY && o.r.ui->mixPages().page() == MixPages::SendA, "SHIFT + the three bars: off in this Ground, and the page stays");
@@ -314,7 +314,7 @@ void comp() {
     ok(o.fx().comp[0] && o.fx().comp[6] == 20, "the last knob is how much, and switches it on");
     o.turn(0, -9);
     const int16_t was = o.fx().comp[1];
-    o.r.key(Key::Clear);
+    o.r.markedKey(Key::Clear);
     ok(o.fx().comp[1] == fxDefault(FX_COMP, 1), "CLEAR puts the page back");
     ok(o.fx().comp[kFxDuckDepth] == fxDefault(FX_COMP, kFxDuckDepth), "and PUMP's knobs stay as they were");
     o.r.key(Key::SongK);
@@ -411,7 +411,7 @@ void bothEqs() {
         ok(half > 0.99f, "its bar is full at the top");
     }
     lane.turn(4, 9); lane.turn(6, 9);   // count-ok: as above
-    lane.r.key(Key::Clear);
+    lane.r.markedKey(Key::Clear);
     ok(lane.value(4) == "220 Hz" && lane.value(6) == "3.2 kHz", "CLEAR puts the corners back too");
     for (int i = 0; i < 3; ++i) ok(!lane.r.pj->sounds[kLane].colour[engines::colour::LOW + i], "CLEAR on the lane's puts its three back");   // count-ok: as above
     lane.r.key(Key::SongK);

@@ -484,6 +484,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool verbOnLane() const { return holds_.onLane; }
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
+    const char* verbMarks() const;   // and what three bars would give it here, null: the page marks nothing it takes
    private:
     bool coarse() const { return ps.knobKey && !layered() && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share

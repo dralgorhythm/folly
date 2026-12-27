@@ -431,7 +431,11 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const auto job = [&](const char* t, const char* how = nullptr) { add(t, Always, true); if (how) add(how, First, true); };   // a held key's: what it is, and what to press
     if (ui.muteHeld()) job("MUTE", "LANE KEYS");
     else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), ui.shift())); job(name.c_str(), "LANE KEYS"); }
-    else if (const char* verb = ui.verbName()) job(verb, "LANE KEYS");
+    else if (const char* verb = ui.verbName()) {   // the lane a tap is for, and what three bars would give it instead
+        job(name.add(verb).add(" LANE ").num(ui.sel() + 1).c_str());
+        if (const char* const marks = ui.verbMarks()) add(count.add(GLYPH_OK " ").add(marks).c_str(), First, true);
+        add("LANE KEYS", Word, true);
+    }
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");

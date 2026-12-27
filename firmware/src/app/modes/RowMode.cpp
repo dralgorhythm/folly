@@ -529,10 +529,12 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
-        case Key::Add:   // (with nine dots: Ui::keyDown)
+        case Key::Add:   // (alone it is the lane's, as on every page)
+            if (!p_.ps.shift) return false;
             dealRound();
             return true;
         case Key::Clear:
+            if (p_.ps.shift) return false;   // (the Ground, as everywhere)
             if (!n) { p_.say(Toast::SongEmpty); return true; }
             if (const RowItem it = picked(); it.at >= 0) {   // the change picked, and not the slot; the next one takes its place under the knob
                 Str<cap::kUndoName> what, of;
