@@ -8,6 +8,8 @@ delay.5 LOW_CUT
 delay.6 MOD
 delay.7 AGE
 delay.8 CRUSH
+delay.9 SPREAD
+delay.10 SMEAR
 delay.model.0 DIGITAL
 delay.model.1 TAPE
 delay.model.2 LORES
@@ -19,6 +21,7 @@ room.4 DAMP
 room.5 PRE-DLY
 room.6 EARLY
 room.7 LOW_CUT
+room.8 DIFFUSION
 room.model.0 ROOM
 chorus.0 WET
 chorus.1 MODEL
@@ -39,6 +42,8 @@ crush.4 DRIVE
 crush.5 TONE
 crush.model.0 CRUSH
 crush.6 LOW_CUT
+crush.7 DRIFT
+crush.8 COMPAND
 amp.0 WET
 amp.1 MODEL
 amp.2 DRIVE
@@ -61,6 +66,7 @@ phaser.4 CENTRE
 phaser.5 FEEDBACK
 phaser.6 WIDTH
 phaser.7 TONE
+phaser.8 STAGES
 phaser.model.0 PHASER
 stutter.0 WET
 stutter.1 MODEL
@@ -70,6 +76,7 @@ stutter.4 LENGTH
 stutter.5 SPEED
 stutter.6 FADE
 stutter.7 TONE
+stutter.8 LUCK
 stutter.model.0 STUTTER
 resonator.0 WET
 resonator.1 MODEL
@@ -79,6 +86,7 @@ resonator.4 RING
 resonator.5 TONE
 resonator.6 WIDTH
 resonator.7 LOW_CUT
+resonator.8 DETUNE
 resonator.model.0 STRINGS
 resonator.model.1 PIPES
 bad_line.0 WET
@@ -99,6 +107,7 @@ ice.4 ECHO
 ice.5 SHORE
 ice.6 WIDTH
 ice.7 KEEP_LOW
+ice.8 TONE
 ice.model.0 ICE
 chorus.9 NOTE
 chorus.model.2 COMB

@@ -12,7 +12,7 @@ namespace fx {
 namespace lane {
 namespace {
 
-enum Param : uint8_t { DISTANCE = kOwn, BEND, ECHO, SHORE, WIDTH, KEEP_LOW, kParams };
+enum Param : uint8_t { DISTANCE = kOwn, BEND, ECHO, SHORE, WIDTH, KEEP_LOW, TONE, kParams };
 const char* const kModelNames[] = {"ICE"};
 const char* const kShores[] = {"1/16", "1/8T", "1/8", "3/16", "1/4", "3/8", "1/2"};
 const float kShoreBeats[] = {0.25f, 1.0f / 3.0f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
@@ -26,8 +26,9 @@ const ParamDef kDefs[kParams] = {
     {"SHORE", 0, kLastShore, 3, core::Display::List, 0, kShores},   // count-ok: three sixteenths
     {"WIDTH", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"KEEP LOW", 0, 1000, 400, core::Display::Permille, 0, nullptr},
+    {"TONE", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP_LOW, kNoValue, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP_LOW, TONE, WET}};
 
 constexpr int kGroup = 8, kGroups = 11, kNear = 2;   // the row: all-passes in a group, groups, and the fewest that sound
 constexpr int kRate = 4, kMost = 64 / kRate;         // the row's rate is the lane's over kRate; its samples in the longest process()
@@ -41,7 +42,7 @@ struct Split { float a0, a1, b0, b1; };              // two all-passes in each o
 struct State {
     float row[kGroups][kGroup];
     Split in[2], out[2];                 // count-ok: two halvings, there and back, the lane's rate first
-    float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart;
+    float sr, a, aTo, low1, low2, cut, cutTo, echo, echoTo, gate, width, widthTo, cross, aside, soft, even, apart, tone, toneTo, dull[2];   // count-ok: both sides
     int16_t w, back, backTo;             // samples at the row's rate
     uint8_t groups, next, groupsTo, set;
 };
@@ -53,6 +54,7 @@ DBOY_COLD Real real(const int16_t* v, int k) {
     switch (k) {
         case BEND: return {expo(v[BEND], 120.0f, 1200.0f), In::Hz};
         case KEEP_LOW: return {expo(v[KEEP_LOW], 50.0f, 800.0f), In::Hz};
+        case TONE: return {expo(v[TONE], 500.0f, 20000.0f), In::Hz};
         case SHORE: return {kShoreBeats[v[SHORE]], In::None};   // (in beats, for the page)
         default: return {};
     }
@@ -69,9 +71,10 @@ DBOY_COLD void set(void* p, const int16_t* v, const Song& song) {
     float d = kShoreBeats[v[SHORE]] * 60.0f / fmaxf(song.bpm, 20.0f) * rate;
     while (d > (float)(kRing - 2 * kMost)) d *= 0.5f;
     s.backTo = (int16_t)d;
+    s.toneTo = corner(real(v, TONE).x, s.sr);   // (1: all the way up it takes nothing)
     if (s.set) return;
     s.set = 1;
-    s.a = s.aTo; s.cut = s.cutTo; s.echo = s.echoTo; s.width = s.widthTo; s.groups = s.next = s.groupsTo; s.back = s.backTo; s.gate = 1.0f;
+    s.a = s.aTo; s.cut = s.cutTo; s.echo = s.echoTo; s.width = s.widthTo; s.groups = s.next = s.groupsTo; s.back = s.backTo; s.gate = 1.0f; s.tone = s.toneTo;
 }
 
 inline float pass(float a, float v, float& z) {
@@ -138,6 +141,21 @@ void join(Split& s, const float* under, const float* over, float* x, int m) {
         b.pass(kSplit[3], s.b1);
         x[1] = b.v0; x[3] = b.v1; x[5] = b.v2; x[7] = b.v3;
     }
+}
+
+// TONE, on what arrives
+DBOY_COLD float darken(State& s, float* l, float* r, int n, float to) {
+    const float dt = (to - s.tone) / (float)n;
+    float a = s.dull[0], b = s.dull[1], pk = 0.0f;
+    for (int i = 0; i < n; ++i) {
+        s.tone += dt;
+        l[i] = a += s.tone * (l[i] - a);
+        r[i] = b += s.tone * (r[i] - b);
+        pk = fmaxf(pk, fmaxf(fabsf(a), fabsf(b)));
+    }
+    s.dull[0] = a; s.dull[1] = b;
+    s.tone = to;
+    return pk;
 }
 
 // The row grows or shrinks: from what the shorter one gives (x0) to what the longer one does, or back
@@ -241,17 +259,20 @@ float process(void* p, void* line, const float* l, const float* r, float* ol, fl
     }
     s.aside = d;
     s.soft = soft;
+    if (s.tone < 1.0f || s.toneTo < 1.0f) return darken(s, ol - n, or_ - n, n, fabsf(s.toneTo - s.tone) < 1e-3f ? s.toneTo : s.tone + ease * (s.toneTo - s.tone)) + 0.0f * (x[0] + s.low2);
+    s.dull[0] = ol[-1]; s.dull[1] = or_[-1];
     return pk + fabsf(d) + 0.0f * (x[0] + s.low2);   // (fmaxf drops what is not a number: this shows it)
 }
 
 float cost(const int16_t* v) { return 0.6f + 0.00038f * (float)v[DISTANCE]; }   // (counted: 0.58 to 0.98)
 
 const Preset kPresets[] = {
-    // WET, MODEL, DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP LOW
-    {"FAR SHORE", {1000, 0, 450, 300, 250, 3, 400, 400}},   // count-ok: values, as the rows below
-    {"THIN ICE", {1000, 0, 200, 550, 0, 2, 200, 250}},
-    {"SKIPPING STONE", {1000, 0, 500, 450, 750, 1, 700, 500}},
-    {"FROZEN SEA", {900, 0, 1000, 100, 600, 5, 1000, 450}},
+    // WET, MODEL, DISTANCE, BEND, ECHO, SHORE, WIDTH, KEEP LOW, TONE
+    {"FAR SHORE", {1000, 0, 450, 300, 250, 3, 400, 400, 1000}},   // count-ok: values, as the rows below
+    {"THIN ICE", {1000, 0, 200, 550, 0, 2, 200, 250, 1000}},
+    {"SKIPPING STONE", {1000, 0, 500, 450, 750, 1, 700, 500, 1000}},
+    {"FROZEN SEA", {900, 0, 1000, 100, 600, 5, 1000, 450, 1000}},
+    {"BLUE DEPTHS", {1000, 0, 800, 250, 450, 4, 800, 350, 450}},
 };
 
 }  // namespace
@@ -259,7 +280,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kIce;
 constexpr EffectDesc kIce = {
     core::unit::LaneIce, "ICE", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), kRing * sizeof(float), 1.6f,
-    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}},   // count-ok: how far a mover takes each
+    {{DISTANCE, 1000}, {BEND, 1000}, {ECHO, 1000}, {SHORE, kLastShore}, {TONE, 1000}},   // count-ok: how far a mover takes each
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kIce), "ICE fits its unit");
