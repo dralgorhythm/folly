@@ -24,6 +24,7 @@
 #include "audio/EngineLanes.h"
 #include "audio/Movers.h"
 namespace engines { struct EngineDesc; }
+#include "midi/Echo.h"
 #include "midi/MidiOutRing.h"
 #include "midi/MidiTypes.h"
 
@@ -55,7 +56,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     // MIDI DIN control (#400): the messages midi::ControlMap names (PC, CC69 and the effects' CCs) go on to this queue for the main loop
     // (Ui::midiControl) instead of the lanes. None set: they are dropped.
     void setControlOut(midi::SpscQueue<64>* q) { ctlOut_ = q; }
-    // A keyboard that sets the chord (design 14.6, app/ChordKeys.h): notes on ControlMap::kChordChannel, or with `all` (HARMONY held) on every
+    // A keyboard that sets the chord (design 14.6, app/ChordKeys.h): notes on the channel CHORDS ON names, or with `all` (HARMONY held) on every
     // channel, go to the control queue and play no lane. chordKeys: a bit per MIDI note held so now.
     void setChordKeys(bool all) { chordAll_ = all; }
     void chordKeys(uint32_t down[4]) const { for (int i = 0; i < 4; ++i) down[i] = chordDown_[i]; }   // count-ok: 128 notes in words
@@ -348,20 +349,33 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void clockTick();
     void addExtStep();
     void releaseHeld(MidiHeld& m);
-    void sendByte(uint8_t b);
+    void sendByte(uint8_t b, bool passed = false);
+    void pulseTick(uint32_t n, uint32_t frames);
+    bool hears(app::Wire w) const;
+    bool clockRuns() const { return sinceTick_ < (uint32_t)(sr_ / 4); }   // a MIDI clock is there (the slowest has a tick each 63 ms)
+    int mayLead() const;
+    void leadBy(int source);
+    void hearPulses();
+    bool follows();
     bool (*syncIn_)() = nullptr;
     void (*syncOut_)(bool, bool) = nullptr;
     uint16_t sustain_ = 0;            // the channels whose pedal is down, bit 0 is channel 1
-    uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0, beatTicks_ = 0;
-    int32_t halfIn_ = 0, pulseLeft_ = 0;
+    uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0x10000000u, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0, beatTicks_ = 0;
+    uint32_t pulseAt_ = 0;                // over four a beat: which pulse of its step comes next
+    int32_t nextIn_ = 0, restIn_ = 0;     // under four: the samples to the pulse's next step, and how many of them have not fallen
+    int32_t pulseLeft_ = 0, halfOut_ = 0; // the pulse out: how long it is still up; 48 a beat: the samples to the tick's second one
+    uint32_t pulseWide_ = 0, pulsesDue_ = 0;   // how long the next one is, and how many have not gone out
+    bool pulseUp_ = false;
+    uint32_t idle_ = 0;                   // PULSES OUT, ALWAYS: the ticks since STOP
+    float idleAt_ = 0.0f;
+    uint32_t runSeen_ = 0;                // Transport::playGen of the run whose leader is settled
     double outAt_ = -1.0;   // where the next tick out falls, on the sequencer's clock; under 0: not worked out yet
     uint32_t outRun_ = 0;   // Transport::playGen of the run the clock out is in
     uint32_t pulsesIn_ = 0, endsHeard_ = 0;   // SYNC pulses of that run; Transport::songEnds as last seen
     bool outOn_ = false;    // what follows MIDI OUT has had a START or CONTINUE, and no STOP since
-    bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, halfOwed_ = false, clockIn_ = false;
-    int lastSource_ = 0;
+    bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false, runOn_ = false;
+    int source_ = 0;        // who leads: 0 Folly, 1 the MIDI clock, 2 the pulses
     uint32_t blockFrames_ = 32;
-    bool following() const { return clockIn_ && !rendering_ && sounds::clockSource(*pj_) == 1; }
     void setFollowed(int bpm);
     void clockReset();
     void chainRun();
@@ -530,7 +544,13 @@ class Instrument : public AudioRenderer, public app::NoteSink {
 
     midi::SpscQueue<64>* midiIn_ = nullptr;
     bool (*midiOut_)(const uint8_t*, int) = nullptr;
-    void sendNoteOff(int ch, int note) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; midiOut_(m, 3); }
+    midi::Echo echo_;   // what was sent, for when it comes back
+    int thruOn_ = 0;    // the notes THRU has sent on and not ended
+    uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
+    bool sendOwn(const uint8_t* b, int n, bool passed = false);
+    void passThru(const midi::Event& e);
+    bool keysOnScreen(int ch) const;
+    void sendNoteOff(int ch, int note) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3); }   // count-ok: a MIDI message
     bool soundingOut(int ch, int note, int except) const;   // another sent note with that channel and note is still on
     volatile int livePart_ = 0;
     MidiHeld held_[32];

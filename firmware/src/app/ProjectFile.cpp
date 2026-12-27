@@ -265,7 +265,7 @@ void putMeta(Out& o, const Project& pj) {
     o.u8(pj.tempLand);
     for (uint16_t id : pj.hand) o.u16(id);   // (appended: an older file loads an empty hand)
     o.u8(pj.kit);   // (appended: an older file loads no kit, so no role alternates)
-    o.u8(pj.clock);
+    o.u8(0);   // (CLOCK was here: it is the instrument's now, app/Wires.h)
     o.u8(pj.loud);
     o.u8(kStepsNow);
 }
@@ -289,7 +289,7 @@ void getMeta(Cur& c, Project& pj) {
     pj.tempLand = (uint8_t)c.u8(pj.tempLand);
     for (uint16_t& id : pj.hand) id = (uint16_t)c.u16(id);
     pj.kit = (uint8_t)c.u8(pj.kit);
-    pj.clock = (uint8_t)c.u8(pj.clock);   // (a kit's META ends at its name)
+    c.u8(0);   // (CLOCK was here)
     pj.loud = (uint8_t)c.u8(0);
     c.in->steps = c.u8(0);
     if (c.in->steps > kStepsNow) c.in->ok = false;   // (written by a later build, whose steps mean something this one does not know)

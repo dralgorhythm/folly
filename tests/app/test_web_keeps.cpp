@@ -35,7 +35,7 @@ bool reopen() {
     for (const char* kind : {"REC/", "PRS/"})
         for (const auto& f : store) if (f.first.substr(0, 4) == kind) wb_keep_give(f.first.c_str(), f.second.data(), (int)f.second.size());
     wb_presets_ready();
-    for (const char* kind : {"KIT/", "MIDI", "FIND", "SONG", "LEFT", "WORK"})
+    for (const char* kind : {"KIT/", "MIDI", "FIND", "KNOC", "CABL", "SONG", "LEFT", "WORK"})
         for (const auto& f : store) if (f.first.substr(0, 4) == kind) wb_keep_give(f.first.c_str(), f.second.data(), (int)f.second.size());
     return wb_keep_open() != 0;
 }
@@ -102,11 +102,13 @@ int main() {
     int at = 0;
     ok(W->sv.keepKit(kit, at) == KitKept::Kept, "a kit is kept");
     W->sv.writeText(app::CardText::Controllers, "CC 20 = TEMPO\n", 14);
+    W->sv.writeText(app::CardText::Knock, "HEARD\n", 6);
+    W->sv.writeText(app::CardText::Cables, "SENDS 3\nSONG CHANGE 1\n", 22);
     const uint8_t preset[] = {1, 2, 3};
     W->presets.writeFile("0450.PRS", preset, sizeof(preset));
     const Bytes song = W->sv.card[4];
     const std::set<std::string> names = take();
-    for (const char* n : {"REC/0001", "REC/0002", "SONG04", "KIT/MINE", "MIDI.TXT", "PRS/0450.PRS"}) ok(names.count(n) == 1, std::string("kept: ") + n);
+    for (const char* n : {"REC/0001", "REC/0002", "SONG04", "KIT/MINE", "MIDI.TXT", "KNOCK.TXT", "CABLES.TXT", "PRS/0450.PRS"}) ok(names.count(n) == 1, std::string("kept: ") + n);
 
     store.erase("REC/0001");   // (its number must stay empty: what comes after it keeps its own)
     reopen();
@@ -119,6 +121,8 @@ int main() {
     at = W->sv.kitBank.find("MINE");
     ok(at >= 0 && W->sv.kitBank.own(at), "the kit is back, and is still the player's to replace");
     ok(W->sv.controllers == "CC 20 = TEMPO\n" && W->presets.files["0450.PRS"].size() == 3, "and so are the controllers and the preset");
+    ok(W->sv.knock == "HEARD\n" && W->sv.cables == "SENDS 3\nSONG CHANGE 1\n" && W->tp.wires.get(app::Wire::Sends) == 3, "and the knock, and how the sockets are used");
+    W->tp.wires.set(app::Wire::SongChange, 1);
     ok(take().empty(), "what was given back is not written again");
 
     // another song is loaded over one with changes, and the page is closed at once: its tape has them the next time

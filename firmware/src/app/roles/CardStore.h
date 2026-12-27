@@ -44,8 +44,8 @@ enum class Left : uint8_t { OnItsWay, Kept, Same, Failed };
 enum class KitKept : uint8_t { Kept, Taken, Full, Failed };
 
 // The SD card: the project slots.
-enum class CardText : uint8_t { Controllers, Finds, Knock, Count };
-inline constexpr const char* kCardTextFile[] = {"MIDI.TXT", "FINDS.TXT", "KNOCK.TXT"};   // in the player's folder
+enum class CardText : uint8_t { Controllers, Finds, Knock, Cables, Count };
+inline constexpr const char* kCardTextFile[] = {"MIDI.TXT", "FINDS.TXT", "KNOCK.TXT", "CABLES.TXT"};   // in the player's folder
 static_assert(sizeof(kCardTextFile) / sizeof(kCardTextFile[0]) == (size_t)CardText::Count, "a file name for each text");
 
 class CardStore {
@@ -89,7 +89,7 @@ class CardStore {
     virtual const HotSet* hotSet() const { return nullptr; }   // the project's kit's alternates, built (app/HotSet.h); none: BROWSE's ALTERNATES list is empty
     virtual const PhraseBank* phrases() const { return nullptr; }   // the phrases to scroll (app/PhraseBank.h): factory, then the card's, read at each load; none: the factory's only   // the card's kits, read when the device started (app/Kit.h); none: the factory's only
     // The small texts of the player's own folder: the controllers that learned a knob (app/Learned.h), what the player has found (app/Finds.h),
-    // the knock somebody left (app/Knock.h). Written while stopped only. False: there is none, or it was not written. `shipped`: the one a new
+    // the knock somebody left (app/Knock.h), how the sockets are used (app/Wires.h). Written while stopped only. False: there is none, or it was not written. `shipped`: the one a new
     // card comes with, where there is one (the knock). A new text is a name in CardText and in kCardTextFile.
     virtual bool readText(CardText which, char* text, size_t cap, bool shipped) { return false; }
     virtual bool writeText(CardText which, const char* text, size_t n) { return false; }
