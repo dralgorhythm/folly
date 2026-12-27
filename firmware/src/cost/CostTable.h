@@ -18,7 +18,7 @@ constexpr float kMoverVoice = 0.13f;   // each voice whose PITCH or engine a mov
 constexpr float kMoverFilter = 0.34f;
 constexpr float kMoverGain = 0.06f;
 constexpr float kStrip = 0.26f;        // a lane's LOW, MID, HIGH and COMP, one or all (fx/lane/LaneStrip.h; row fx.strip)
-constexpr float kStripCut = 0.12f, kStripWidth = 0.05f;   // and its LOW CUT and its WIDTH
+constexpr float kStripCut = 0.26f, kStripWidth = 0.08f;   // and its LOW CUT and its WIDTH
 
 // the effects
 constexpr float kCostDelay = 1.6f;
