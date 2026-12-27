@@ -141,7 +141,6 @@ class Input {
     uint16_t state_[3] = {0xFFFF, 0xFFFF, 0xFFFF};   // active low: 1 = up
     uint32_t pendingSince_[3] = {};
     bool armed_[3] = {};            // an interrupt was seen; pendingSince_ is when
-    int failures_ = 0;              // consecutive failed reads: the bus is reset after a few (the stock keyboard_resetI2C)
     uint32_t lastPoll_ = 0;
 #if DBOY_KEY_LEVEL
     PadLine line_[kPads];

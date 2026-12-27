@@ -27,7 +27,6 @@ class Leds {
     float level_ = 0;   // the left bar's falling peak
     uint32_t last_ = 0;
     bool ok_ = false;
-    int failures_ = 0;
     bool up_[kLedChips] = {};   // each chip on its own: one that stopped answering is set up again, every kReviveMs until it takes it
     uint32_t lostAt_[kLedChips] = {};
 };

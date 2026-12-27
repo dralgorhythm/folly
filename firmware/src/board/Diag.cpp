@@ -116,8 +116,7 @@ void writeDiagFile(uint32_t now, uint32_t presentMaxUs) {
 #else
     constexpr size_t kExtra = 384;   // (recoveryReport's lines)
 #endif
-    constexpr size_t kIdText = 0;
-    static char t[1536 + kKnobText + kExtra + kIdText];
+    static char t[1536 + kKnobText + kExtra];
     const int n = formatDiag(t, sizeof(t), now, presentMaxUs);
     if (n > 0) writeDiag(t, (size_t)n < sizeof(t) ? (size_t)n : sizeof(t) - 1);   // (snprintf says what it wanted, not what fitted)
 }

@@ -234,7 +234,6 @@ void Input::collect() {
             lostAt_[p] = ms;
             continue;
         }
-        failures_ = 0;
         // A key tapped while a pass took long (a song loading or being kept, #1626) is up again by now: it is taken as the pad stood when it spoke, then
         // as it stands. Only then: a read that comes soon finds the key still down, and an edge just after a change is that key's bounce, not another tap.
         const uint32_t waited = (now - at) / (SystemCoreClock / 1000u);

@@ -4220,22 +4220,21 @@ static void testColourLocks(SampleLib* lib) {
 
 // A step's effects locks reach the sound: the reverb send of one step, the amp's drive of another; and they let go.
 static void testFxLocks(SampleLib* lib) {
-    auto rig = [&](InstRig& r, bool lockSend, bool lockAmp) {
+    auto rig = [&](InstRig& r, bool lockSend) {
         auto a = laneEd(*r.pj, 0, 0);
         a.mute = 0; a.eu = 0; a.n = 16;
         for (auto st : a.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
         a.st[0].ov = 1; a.st[8].ov = 1;
         partEd(*r.pj, 0).voices = 2;
         if (lockSend) a.st[0].setLock(lockKey(PG_FXSEND, 1), 127);   // REVERB send, 0 in the part
-        if (lockAmp) a.st[0].setLock((uint8_t)fxLockKey(FX_AMP, 1), 127);   // amp DRIVE, 0 in the part
         setSend(*r.pj, 0, 1, 0);
         r.tp.playing = 1; r.tp.playGen = 1;
     };
     auto energy = [&](const std::vector<float>& x, double t0, double t1) { double s = 0; for (size_t i = (size_t)(t0 * 44100); i < (size_t)(t1 * 44100) && i < x.size(); ++i) s += (double)x[i] * x[i]; return s; };
     {   // sends
         InstRig lock(lib), plain(lib);
-        rig(lock, true, false);
-        rig(plain, false, false);
+        rig(lock, true);
+        rig(plain, false);
         ok(lock.inst->effects().asleep(fx::FxSection::REVERB) && plain.inst->effects().asleep(fx::FxSection::REVERB), "the reverb sleeps with no send");
         lock.run(40); plain.run(40);   // 0.03 s into step 1
         ok(!lock.inst->effects().asleep(fx::FxSection::REVERB), "the locked step wakes the reverb");
@@ -4256,7 +4255,7 @@ static void testFxLocks(SampleLib* lib) {
         InstRig r(lib);
         auto l0 = laneEd(*r.pj, 0, 0);
         auto l1 = laneEd(*r.pj, 0, 1);
-        rig(r, false, false);
+        rig(r, false);
         l1.part = 0; l1.mute = 0; l1.eu = 0; l1.n = 16;
         for (auto st : l1.st) { st.ov = 0; st.gate = 24; st.nLocks = 0; }
         l1.st[0].ov = 1;
@@ -4283,7 +4282,7 @@ static void testFxLocks(SampleLib* lib) {
     }
     {   // STOP lets go
         InstRig r(lib);
-        rig(r, true, false);
+        rig(r, true);
         r.run(60);
         ok(!r.inst->effects().asleep(fx::FxSection::REVERB), "locked");
         r.tp.playing = 0;
