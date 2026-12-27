@@ -134,7 +134,6 @@ void RandomHands::knock() {   // the shore, stopped: a rhythm, the answer, and g
     tap(Key::Lane);
     tap(Key::Info);
     shifted(Key::Right);   // (nine dots: on HARMONY the arrows alone walk its jetty)
-    shifted(Key::Right);
     wait(roll(90));
     for (int n = 3 + roll(6); n > 0; --n) { lane(roll(cap::kLanes), 1); wait(2 + roll(12)); }
     wait(roll(100));
@@ -144,7 +143,7 @@ void RandomHands::knock() {   // the shore, stopped: a rhythm, the answer, and g
 void RandomHands::finds() {
     tap(Key::Lane);
     tap(Key::Info);
-    for (int n = 0; n < 3; ++n) shifted(Key::Right);   // count-ok: FINDS is the third face on
+    for (int n = 0; n < 2; ++n) shifted(Key::Right);   // count-ok: FINDS is the second face on
     turns(roll(2), 5 + roll(30), roll(2) ? 1 : -1);
     wait(roll(20));
 }

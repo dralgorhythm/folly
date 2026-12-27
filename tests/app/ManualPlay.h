@@ -834,7 +834,7 @@ void readHarmony() {
     r.press("STOP"); const int slot = r.ui->harmonyCursor(); r.lane(6); r.is(p.slots[slot].degree == 5 && r.ui->harmonyCursor() != slot, "stopped: written where you stand, and on to the next"); r.press("UNDO");
     r.press("PLAY"); r.bars(1); r.wait(200); r.hold("SHIFT"); r.lane(6); r.letGo("SHIFT"); r.wait(250); r.is(r.tp.chordDegree == 5, "at once with SHIFT there too");
     r.at("The other pages of");
-    r.with("SHIFT", "FACE ON"); r.is(r.ui->face() == 1, "nine dots and the arrow: INFO's second page"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->onKnock(), "nine dots and the arrow: INFO's second page"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
     r.at("says how a lane's notes are read");
     r.press("NOTES");
     for (const char* s : {"OWN NOTES", "IN KEY", "TO CHORD", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'O' ? -1 : 1);
@@ -1486,7 +1486,7 @@ void readShow() {
     Reader r("show");
     const int was = r.pj->rowLen;
     r.at("press {{key:OK}} twice");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
+    r.with("SHIFT", "INFO"); r.press("OK"); r.is(!r.ui->showing(), "once only asks"); r.press("OK"); r.is(r.ui->showing() && r.tp.playing, "the demo plays");
     r.at("Touch any key or knob");
     r.bars(2); r.press("MIX"); r.is(!r.ui->showing() && !r.tp.playing && r.pj->rowLen == was, "the song is back"); r.is(r.ui->mode() == Mode::Info, "and the touch opened nothing");
     r.press("UNDO"); r.is(!r.ui->showing(), "UNDO is a key again");
@@ -1495,9 +1495,9 @@ void readShow() {
 
 void readShore() {
     Reader r("shore");
-    const auto evening = [&] { r.press("INFO"); r.with("SHIFT", "FACE ON"); r.with("SHIFT", "FACE ON"); };
+    const auto evening = [&] { r.press("INFO"); r.with("SHIFT", "FACE ON"); };
     r.at("Stop the song, open");
-    evening(); r.is(r.ui->onKnock(), "the evening shore is INFO's third face");
+    evening(); r.is(r.ui->onKnock(), "the evening shore is INFO's second face");
     r.sounded(); r.wait(2500); r.is(r.sounded() == 3, "three knocks");
     r.lane(1); r.lane(2); r.lane(1); r.sounded(); r.wait(5000); r.is(r.sounded() >= 3, "and an answer to yours");
     r.at("{{key:PLAY}} ends it");
@@ -1513,8 +1513,8 @@ void readFinds() {
     Reader r("finds");
     r.at("After {{key:STOP}} the screen tells you");
     r.press("PLAY"); r.hold("TEMP"); r.turn("ALL FILTER", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
-    r.at("three times to see them all");
-    r.press("INFO"); for (int i = 0; i < 3; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
+    r.at("twice to see them all");
+    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
     r.at("Turn {{knob:INFO/FIND}}");
     const std::string first = r.says("FIND"); r.is(r.turn("FIND", 1) != first, "the next one");
     r.at("goes from the shore to four places");
@@ -1524,14 +1524,20 @@ void readFinds() {
 void readMidi() {
     Reader r("midi");
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
-    r.at("The second page of {{key:INFO}}");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(r.ui->infoRow() == 0, "the song's row"); r.press("LANE DOWN"); r.is(r.ui->infoRow() == 1 && r.knob("MIDI CH"), "a lane's"); r.press("LANE UP");
+    r.at("Hold {{key:SHIFT}} and press {{key:INFO}}");
+    r.with("SHIFT", "INFO"); r.is(r.ui->onCables() && r.knob("CLOCK IN"), "how the sockets are used"); r.press("FACE ON"); r.is(!r.ui->onCables() && r.knob("HEARS"), "each lane's"); r.lane(3); r.is(r.ui->sel() == 2, "the lane on screen");
     r.press("HOME");
     const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
-    const auto setup = [&] { r.press("HOME"); r.press("INFO"); r.with("SHIFT", "FACE ON"); };
+    const auto setup = [&] { r.press("HOME"); r.with("SHIFT", "INFO"); };
     r.at("Plug in a keyboard and play");
     setup(); r.is(has(r.says("KEYS PLAY"), "LANE ON SCREEN"), "the lane on screen, from the start"); r.is(has(r.turn("KEYS PLAY", 1), "BY CHANNEL"), "or each lane its channel"); r.turn("KEYS PLAY", -1);
+    r.at("A lane sends its notes out the same way");
+    setup(); r.press("FACE ON"); r.lane(3); r.is(has(r.says("SENDS TO"), "SAME") && !has(r.turn("SENDS TO", 1), "SAME") && has(r.turn("SENDS TO", -1), "SAME"), "on the channel it hears, or another");
+    r.at("A lane that plays a synthesizer");
+    r.is(!has(r.turn("SENDS TO", 2), "SAME"), "a channel of its own to send on"); r.is(has(r.turn("PLAYS", 1), "OUT ONLY"), "and not here"); r.is(has(r.turn("PLAYS", 1), "HERE ONLY"), "or here alone"); r.turn("PLAYS", -2);
+    r.is(has(r.turn("PATCH", 5), "5"), "the program there"); r.is(!has(r.turn("AS NOTE", 40), "AS PLAYED"), "one note, for a drum machine"); r.turn("AS NOTE", -200); r.turn("PATCH", -200); r.turn("SENDS TO", -20);
     r.at("Turn {{knob:INFO/CLOCK IN}} to `FOLLOW`");
+    setup();
     r.is(has(r.turn("CLOCK IN", 1), "FOLLOW"), "a START from outside leads"); r.press("PLAY"); r.bars(1); r.is(waits().empty() && r.tp.playing, "with no clock there, it plays alone"); r.press("STOP");
     r.is(has(r.turn("CLOCK IN", -1), "IGNORE"), "and back");
     r.at("Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first");
@@ -1581,7 +1587,7 @@ void readTrouble() {
     r.press("PLAY"); r.wait(5000);
     UiFrameState f;
     r.ui->tick(); r.ui->frame(f); r.is(f.tp.waitsFor && has(f.tp.waitsFor, "SYNC"), "the screen says what it waits for");
-    r.press("INFO"); r.with("SHIFT", "FACE ON"); r.is(has(r.turn("CLOCK IN", -1), "IGNORE"), "it listens to no clock"); r.is(has(r.turn("PULSES IN", -1), "IGNORE"), "and PULSES IN is where the line says");
+    r.with("SHIFT", "INFO"); r.is(has(r.turn("CLOCK IN", -1), "IGNORE"), "it listens to no clock"); r.is(has(r.turn("PULSES IN", -1), "IGNORE"), "and PULSES IN is where the line says");
 }
 
 void readCard() {

@@ -1,11 +1,11 @@
 # MIDI DIN control
 
-How the four sockets are used is on INFO's SETUP page, first row, and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
+How the four sockets are used is on CABLES (nine dots and INFO), and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
 in `MY FOLLY/CABLES.TXT`.
 
 What comes in on the **MIDI IN** socket and what goes out of MIDI OUT, and why it behaves as it does; the words for players are the manual's (MIDI). The map
 below works on **every channel**, and any other controller can be taught a knob. Notes, pitch bend, the mod wheel and the sustain pedal go to the lanes by their
-channels (INFO's SETUP, − for a lane's) or to the lane on screen (KEYS PLAY). The bend is two semitones either way. It moves notes that already sound on every engine but STRING; GRAIN bends with its
+channels (HEARS on LANES) or to the lane on screen (KEYS PLAY). The bend is two semitones either way. It moves notes that already sound on every engine but STRING; GRAIN bends with its
 next grains.
 
 | Message | Does | Values |
@@ -37,8 +37,23 @@ back. Slices are not written.
 ## Which lane a keyboard plays
 
 KEYS PLAY starts as `LANE ON SCREEN`: a keyboard on any channel plays the lane you are looking at, so nothing has to be set. Pads on channel 10 still play the drum
-lanes by their notes. On `BY CHANNEL` each lane answers its own MIDI CH, for a sequencer that plays several lanes at once; a channel no lane is on plays the lane on
+lanes by their notes. On `BY CHANNEL` each lane answers its own channel (HEARS), for a sequencer that plays several lanes at once; a channel no lane is on plays the lane on
 screen. A held key ends on the lane where it began.
+
+## What a lane sends
+
+LANES (nine dots and INFO, then FACE ON) has it, and it is the song's (`Sound::out`, app/Model.h). Every setting starts as nothing changed, so an older song sends what it
+always did.
+
+- **SENDS TO** is the channel its notes go out on. `SAME` is the one it hears on, or a free one for a tune on lanes 8 to 10 (app/MidiMap.h).
+- **AS NOTE** sends every hit as one note, for a machine that has a sound on each. `AS PLAYED` sends the tune, or the lane's TRIG NOTE where lanes share a channel.
+- **PLAYS**: `HERE + OUT`, `OUT ONLY` or `HERE ONLY`. A lane on `OUT ONLY` is silent here (its lane key says so, and HOME draws its shutters), and a keyboard that plays it is sent on to the machine on the lane's channel;
+  with THRU on and the keyboard on that same channel, THRU has sent it already. A lane on `HERE + OUT` sends out what the song plays, not what a keyboard plays: the keyboard goes on with THRU.
+- **PATCH** sends a Program Change on the lane's channel: when it is turned and when a song brings another, and never again by itself: a synth
+  that hears its program once more loads it afresh, and what was turned on it is gone. One switched on late gets it when PATCH is turned away and back. `LEAVE` sends none.
+  A machine that answers with the same message changes nothing here.
+
+A muted lane sends nothing.
 
 ## Who leads
 
@@ -85,13 +100,17 @@ same channels.
 **THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows). A note's end goes on if its start did, also after
 THRU is turned off.
 
-**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight notes or controls
-in a row have come back in the order they went, and no clock tick between them is missing, the screen says `OUT GOES INTO IN` and from then on each start is dropped as it returns, so no lane plays twice; an end never is
-(`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same. A key you strike yourself is always heard.
+**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it, and what a lane sent never goes out
+again. When eight notes or controls in a row have come back in the order they went, the screen says `OUT GOES INTO IN` and from then on each start is dropped as it
+returns, so no lane plays twice; an end never is (`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same.
+
+- **With THRU on:** a key that comes back the long way round (more than about 25 ms, by a computer that echoes) while no lane sends notes goes round until one does (#2111). Turn THRU off.
+- **A key you strike yourself** is heard, but for one case: in a loop that is known, the same key as hard as one that went out in the last third of a second is taken for its echo.
+- **The same key again within 25 ms**, as hard, is heard and may not go through THRU.
 
 ## A keyboard that sets the chord
 
-Notes on the channel CHORDS ON names (KNOBS held on SETUP; **16** from the start, or OFF) are the chord every KEY and CHORD lane follows, unless a lane is on that channel. A keyboard stuck on another channel does the same while
+Notes on the channel CHORDS ON names (KNOBS held on CABLES; **16** from the start, or OFF) are the chord every KEY and CHORD lane follows, unless a lane is on that channel. A keyboard stuck on another channel does the same while
 INFO's key is held.
 
 - **One finger** is the chord built on that note. **More** are the chord of the key they fit best: a seventh, a ninth or an inversion is still its chord. Notes from the

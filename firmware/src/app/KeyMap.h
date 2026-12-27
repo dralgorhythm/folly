@@ -113,7 +113,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Ok, How::Tap, Where::Step, "the step held, picked or framed on or off. On a phrase from a MIDI file with chords: they become the Ground's chords", true},
     {Key::Ok, How::Tap, Where::Harmony, "BORROW the chord you stand at from the parallel scale, or put it back in key", true},
     {Key::Ok, How::Shift, Where::Harmony, "TURNAROUND on or off: the last bar of a held FILL plays the V, and the bar line it drops on the I", true, "TURNAROUND"},
-    {Key::Ok, How::Twice, Where::Any, "INFO's SETUP: the demo plays by itself; the first touch gives the song back as it was, and does nothing else", true},
+    {Key::Ok, How::Twice, Where::Any, "CABLES, LANES: the demo plays by itself; the first touch gives the song back as it was, and does nothing else", true},
     {Key::Ok, How::Tap, Where::Lists, "pick the row", true},
     {Key::Ok, How::Tap, Where::Setup, "nothing", true},
     {Key::Ok, How::Shift, Where::Projects, "save the song on the row (NEW or a factory song: into the first empty slot)", true, "SAVE"},
@@ -199,6 +199,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Grit, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Shift, Where::Any, "the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Amp, How::Shift, Where::Any, "four movers for the whole mix, in gold; the key alone: the lane's", true, "WHOLE MIX"},
+    {Key::Info, How::Shift, Where::Any, "CABLES, how the MIDI and SYNC sockets are used, and LANES, what each lane hears and sends", true, "CABLES"},
     {Key::ModK, How::Shift, Where::Any, "the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Mixer, How::Shift, Where::Any, "the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
@@ -254,10 +255,10 @@ constexpr const char* nameOf(Key k) {
     }
 }
 
-// Where a page's rows stop, the wider set it belongs to goes on: six pages are lists
+// Where a page's rows stop, the wider set it belongs to goes on: five pages are lists
 constexpr Where wider(Where w) {
     switch (w) {
-        case Where::Setup: case Where::Projects: case Where::Sounds: case Where::Deck: case Where::Table: return Where::Lists;
+        case Where::Projects: case Where::Sounds: case Where::Deck: case Where::Table: return Where::Lists;
         case Where::MixPage: return Where::Mix;
         case Where::Notes: return Where::Step;
         default: return Where::Any;
@@ -286,7 +287,7 @@ inline Where whereAt(Place p, int face) {
         case Place::World: return Where::World;
         case Place::Step: return Where::Step;
         case Place::Fx: return Where::Fx;
-        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Setup : face == 2 ? Where::Evening : Where::Any;
+        case Place::Info: return face == 0 ? Where::Harmony : face == 1 ? Where::Evening : face == 2 ? Where::Any : Where::Setup;
         case Place::Mix: return face ? Where::MixPage : Where::Mix;
         case Place::Notes: return Where::Notes;
         case Place::Deck: return face == 0 ? Where::Table : Where::Deck;
@@ -307,7 +308,7 @@ constexpr const char* howOf(How h) {
 constexpr const char* whereOf(Where w) {
     switch (w) {
         case Where::Any: return "anywhere"; case Where::Home: return "HOME"; case Where::Step: return "STEPS"; case Where::Lists: return "a list";
-        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "INFO SETUP"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, MOD, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Notes: return "NOTES";
+        case Where::Fx: return "FX"; case Where::Harmony: return "HARMONY"; case Where::Setup: return "CABLES, LANES"; case Where::Evening: return "INFO EVENING"; case Where::Projects: return "PROJECTS"; case Where::Sounds: return "SOUNDS"; case Where::Sounding: return "the sound pages, MOD, FX, SOUNDS"; case Where::Shaping: return "EXCITE, BODY, COLOUR"; case Where::Mix: return "MIX"; case Where::MixPage: return "MIX'S PAGES"; case Where::Notes: return "NOTES";
         case Where::World: return "WORLD";
         case Where::Deck: return "DECK SONG"; case Where::Table: return "DECK HAND";
     }

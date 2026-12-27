@@ -784,7 +784,7 @@ A WAV is the whole mix, `STEMS` is one file for each lane, and a MIDI file holds
 
 ## show | Let it play by itself
 
-Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} for its second page, then press {{key:OK}} twice. The demo goes round and round.
+Folly can play its demo with nobody at it: in a shop window, at a stand, or while you make coffee. Hold {{key:SHIFT}} and press {{key:INFO}}, then press {{key:OK}} twice. The demo goes round and round.
 
 Touch any key or knob and you have your instrument back: the song, the page, the cards on the table and everything {{key:UNDO}} remembers. That first touch does nothing else. Only the last pass {{key:PRINT}} would have kept is gone.
 
@@ -792,9 +792,9 @@ To have it start by itself at power-on, put an empty file named `NEMSHOW.TXT` at
 
 ## shore | An evening by the water
 
-{{shot:evening|The third face of INFO, with the song stopped. Somebody is on the other shore.}}
+{{shot:evening|The second face of INFO, with the song stopped. Somebody is on the other shore.}}
 
-Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice. It is evening. After a moment, somebody across the water knocks three times.
+Stop the song, open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}}. It is evening. After a moment, somebody across the water knocks three times.
 
 Knock back on the lane keys, in any rhythm you like. Wait a second and you get an answer, in your own sounds and softer, as it is far away. Knock again and it goes on. Each hit of yours lights a lamp on the shore, and it gets later as you play.
 
@@ -811,7 +811,7 @@ There are {{word:finds}} things on Folly to try, and it notices when you do one:
 
 While a song plays, Folly says nothing. After {{key:STOP}} the screen tells you what you found. A song that came with Folly finds nothing by itself: it has to be your doing.
 
-Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} three times to see them all.
+Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice to see them all.
 
 {{knobs:INFO/FINDS}}
 
@@ -823,16 +823,18 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 ## midi | MIDI
 
-{{shot:project-midi|Every lane and the channel it is on.}}
+{{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 
-The second page of {{key:INFO}} is the setup: {{key:SHIFT}} with {{key:FACE ON}} from the first. The first row says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. Press {{key:LANE DOWN}} for a lane's.
+Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
-{{knobs:INFO/SETUP}}
-{{screen:INFO LANE|On a lane}}
+{{knobs:INFO/CABLES}}
+{{knobs:INFO/LANES}}
 
 Plug in a keyboard and play: it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums. For a sequencer that plays several lanes at once, turn {{knob:INFO/KEYS PLAY}} to `BY CHANNEL`. Then a lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
-A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
+A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which {{knob:INFO/SENDS TO}} shows.
+
+A lane that plays a synthesizer or a drum machine: set {{knob:INFO/SENDS TO}} to its channel, and {{knob:INFO/PLAYS}} to `OUT ONLY` if you want to hear it only there. Its shutters close, on HOME too, and a keyboard goes on to that machine. {{knob:INFO/PATCH}} picks its program. If the synthesizer was switched on late, turn it away and back. For a drum machine, {{knob:INFO/AS NOTE}} is the one note that has the sound.
 
 ### Play along with another machine
 Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK IN}} to `FOLLOW` and the other machine's start, stop and continue at MIDI IN work Folly too. {{key:PLAY}} joins a clock that is already running; with none there, Folly plays alone and leads. The tempo you see is the one you hear. The song keeps its own.
@@ -897,7 +899,7 @@ Every save is read back before it counts, and the save before it stays on the ca
 
 A message at the bottom of the screen that stays there is waiting for you. It goes at your next press.
 
-If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. On the second page of {{key:INFO}}, turn {{knob:INFO/CLOCK IN}} and {{knob:INFO/PULSES IN}} to `IGNORE`.
+If {{key:PLAY}} is on, the screen says `WAITS ON MIDI` or `WAITS ON SYNC` and nothing sounds, Folly is waiting for another machine. Hold {{key:SHIFT}} and press {{key:INFO}}, then turn {{knob:INFO/CLOCK IN}} and {{knob:INFO/PULSES IN}} to `IGNORE`.
 
 {{messages}}
 

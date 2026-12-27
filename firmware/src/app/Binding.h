@@ -46,6 +46,7 @@ enum class BD : uint8_t {
     LaneFilter,
     LanePump,
     LaneLow, LaneMid, LaneHigh, LaneComp, LaneLowFreq, LaneHighFreq, LaneLowCut, LaneTilt, LaneWidth,
+    SendsTo, AsNote, Plays, Patch,
     Count
 };
 

@@ -381,8 +381,7 @@ DBOY_COLD void BrowseMode::engineOf(Sound& s, const Sound& from) {
     to.colour[engines::colour::LOUD] = from.colour[engines::colour::LOUD];
     to.priority = s.priority;
     to.mute = s.mute;
-    to.midiCh = s.midiCh;
-    to.midiNote = s.midiNote;
+    wire(to, wiredAs(s));
     s = to;
 }
 

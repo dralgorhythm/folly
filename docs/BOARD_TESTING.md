@@ -69,7 +69,7 @@ test ends, the firmware writes the result to it (`soak ... error=0` = passed; an
 ### The demo by itself, and the two-hour run (`NEMSHOW.TXT`)
 
 An empty file `NEMSHOW.TXT` at the card's root makes every start play the demo's own song (`app::makeDemoSong`: 88 bars, a little over 3 minutes)
-round and round. INFO, SETUP, the three bars twice does the same without the file. Any key, lane key or knob ends it and gives the song in memory back. Any build
+round and round. CABLES (nine dots and INFO), the three bars twice does the same without the file. Any key, lane key or knob ends it and gives the song in memory back. Any build
 does this. With `NEMDIAG.TXT` on the card too, the start and each lap **add** a line to it (and so does the usual block after the STOP), so nothing is
 written over until the next power-on:
 

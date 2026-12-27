@@ -329,6 +329,9 @@
     X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
     X(HitsFirst, "TURN HITS FIRST")                         \
     X(AlwaysStruck, "SOUND ALWAYS STRIKES")                 \
+    X(LaneStaysHere, "PLAYS IS HERE ONLY")                \
+    X(LaneOnlyOut, "LANE #: OUT ONLY")                    \
+    X(LaneOutNoNotes, "SENDS HAS NO NOTES")               \
     X(NeedsMidiChannel, "NEEDS A MIDI CHANNEL")             \
     X(LineInOnly, "LINE IN ONLY")                           \
     X(WorldMovesChords, "A WORLD MOVES CHORDS")             \

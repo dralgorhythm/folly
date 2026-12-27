@@ -34,7 +34,7 @@ std::string did(Rig& r) {
     std::string s((const char*)r.pj, sizeof(Project));
     memset(&s[offsetof(Project, loops)], 0, sizeof(r.pj->loops));   // (worked out by the device)
     for (int i = 0; i < kTableSlots; ++i) s += " " + std::to_string(r.tp.cards.idAt((CardSlot)i));   // (not its bytes: the gaps between its fields hold anything)
-    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), (int)r.ui->wholeMix(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
+    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), (int)r.ui->wholeMix(), (int)r.ui->onWires(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing, (int)r.tp.solo}) s += " " + std::to_string(v);
     return s;
 }
 std::string said(Rig& r) { return r.ui->toast() ? r.ui->toast() : ""; }
@@ -74,7 +74,7 @@ std::string words(const Spot& s) { return std::string(viewOf(s.place).name) + " 
 bool already(const Spot& s, int k) {
     if (k == (int)Key::Lane) return s.place == Place::Home;
     if (k == (int)Key::Stop) return !s.playing;
-    if (k == (int)Key::Up) return s.place == Place::File || s.place == Place::Deck || (s.place == Place::Info && s.face == 1);   // the top of a list
+    if (k == (int)Key::Up) return s.place == Place::File || s.place == Place::Deck;   // the top of a list
     return false;
 }
 
@@ -298,7 +298,7 @@ int main() {
     for (int p = 0; p < (int)Place::Count; ++p) {
         if ((Place)p == Place::Rec) continue;   // (the recorder is the device's: here REC only waits)
         for (int f = 0; f < 2 * kFacesPerKey; ++f) {
-            if ((Place)p == Place::Info && f == kFacesPerKey) break;   // (FINDS: + and - do nothing there yet, and say nothing)
+            if ((Place)p == Place::Info && f == HarmonyMode::FINDS) continue;   // (FINDS: + and - do nothing there yet, and say nothing)
             { Rig r; if (!open(r, {(Place)p, f, false})) break; }
             keys((Place)p, f);
             for (int l = 0; l < kLanes; ++l) ownKeys((Place)p, f, l);

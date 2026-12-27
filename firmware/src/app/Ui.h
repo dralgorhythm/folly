@@ -126,11 +126,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int hour() const { return evening_.hour; }
     const Knock& knock() const { return knock_; }
     int farLamp() const { return lamp_.lit; }   // how much brighter the lit window of a scene is now: 0 as painted .. gfx::kLampFull
-    bool onKnock() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::KNOCK; }   // the evening shore is on screen
+    bool onKnock() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::KNOCK; }   // the evening shore is on screen
     const Finds& finds() const { return finds_; }   // (app/UiFinds.cpp)
     const FindsMode& findsPage() const { return findsMode_; }
     uint32_t nowMs() const { return clock_.nowMs(); }
-    bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::FINDS; }   // its page is on screen
+    bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::FINDS; }   // its page is on screen
     bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
     bool onPorch() const { return onFinds() && findsMode_.onPorch(); }
     void porchScene(gfx::PorchScene& s) const;
@@ -204,8 +204,14 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
-    bool onSetup() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::LIST; }
-    bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.face() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
+    struct Heard { int ch, note, lane; bool fresh; };   // the last note MIDI IN brought: ch 0 none yet, lane -1 none is that note; fresh: a moment ago
+    Heard heard() const {
+        const uint32_t n = tp_.heardNote;
+        return {(int)(n >> 16), (int)(n & 127), (int)(n >> 8 & 255) - 1, heardFresh_};
+    }
+    bool onWires() const { return ps.mode == Mode::Info && harmonyMode_.wired(); }   // CABLES or LANES, behind nine dots
+    bool onCables() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::CABLES; }
+    bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
     static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
     uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }   // since the table's card there was put there; no more once it lies
     bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // DECK's HAND face is on screen: the lane keys are the hand's cards
@@ -234,13 +240,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int saveSource() const { return saveMode_.source(); }
     int saveTargetId() const { return saveMode_.targetId(); }
     int projSub() const { return projectMode_.sub(); }   // 0 MEMORY's slot rows, 2 its EXPORT row; 1 INFO
-    int infoRow() const { return projectMode_.infoRow(); }   // INFO: 0 the project's row, 1..10 the lanes' MIDI
-    int midiLane() const { return projectMode_.midiLane(); }
     Place place() const;   // the panel map's page on screen (Views.h), Place::Count on SAVE
     int face() const;      // its face, 0..faces()-1
     Place keyPlace() const { return ps.mode == Mode::Mixer ? mixPages().run().key : place(); }   // the place whose key stands for the page: everything's FILTER is COLOUR's
     bool wholeMix() const { return ps.mode == Mode::Mixer ? mixPages().whole() : ps.mode == Mode::Movers && moversMode_.mix(); }                 // everything's half of it (nine dots and the key)
-    int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
+    int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : ps.mode == Mode::Info ? harmonyMode_.spot() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
     int faces() const;
     bool shift() const { return ps.shift; }
     bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further
@@ -594,6 +598,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK's key held / a lane key laid a card while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    bool infoWhole_ = false;
     bool modWhole_ = false, modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
     Aimed aimed_;                                // the knob a mover is being given, in this hold
@@ -666,7 +671,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : face()) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob(const char* name);   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
@@ -779,6 +784,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int lastVel(int lane, core::Tick* tick = nullptr) const;   // how hard its last hit was, 1..127, and when (left as it is with none)
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
+    uint32_t heardAt_ = 0;     // when the panel saw the last note MIDI IN brought (Transport::notesHeard)
+    uint8_t heardCount_ = 0;
+    bool heardFresh_ = false;
     bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest
 
     // The show: what the panel had, and what the player had on the table. Their song itself waits in the card store's draft.

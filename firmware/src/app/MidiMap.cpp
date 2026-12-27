@@ -37,13 +37,14 @@ static bool tune(const Sound& s) {
 }
 
 bool leavesDrums(const Project& pj, int lane) {
-    return lane >= kDrumLane && pj.sounds[lane].midiCh == kDrumChannel && tune(pj.sounds[lane]) && lanesOnChannel(pj, kDrumChannel) > 1;
+    return lane >= kDrumLane && !pj.sounds[lane].out.ch && pj.sounds[lane].midiCh == kDrumChannel && tune(pj.sounds[lane]) && lanesOnChannel(pj, kDrumChannel) > 1;
 }
 
 int channelOut(const Project& pj, int lane) {
+    if (const int own = pj.sounds[lane].out.ch) return own;
     if (!leavesDrums(pj, lane)) return pj.sounds[lane].midiCh;
     uint32_t taken = 1u | 1u << kDrumChannel;   // a bit per channel (0 is off)
-    for (const Sound& s : pj.sounds) taken |= 1u << s.midiCh;
+    for (const Sound& s : pj.sounds) taken |= 1u << s.midiCh | 1u << s.out.ch;
     for (int l = kDrumLane;; ++l) {
         if (!leavesDrums(pj, l)) continue;
         int ch = l + 1;   // the lane's own number where it is free, so it doesn't move with what the lanes beside it play
@@ -56,8 +57,9 @@ int channelOut(const Project& pj, int lane) {
 int noteOut(const Project& pj, int lane, int pitch, bool sampler) {
     const Sound& m = pj.sounds[lane];
     int n;
+    if (m.out.note) return m.out.note - 1;
     if (leavesDrums(pj, lane)) n = sampler ? kMiddleC + pitch : pitch;   // (its trigger note is a drum's: a sample's own pitch goes out as middle C)
-    else if (m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
+    else if (!m.out.ch && m.midiCh && lanesOnChannel(pj, m.midiCh) > 1) n = m.midiNote;   // a shared channel: the lane is its trigger note
     else n = sampler ? m.midiNote + pitch : pitch;
     return n < 0 ? 0 : n > 127 ? 127 : n;
 }

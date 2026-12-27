@@ -65,7 +65,7 @@ int main() {
                 if (fx && f && !whole) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
                 r.ui->settle();
                 Screen s;
-                s.place = whole ? "WHOLE MIX" : row.name;
+                s.place = whole && row.place != Place::Info ? "WHOLE MIX" : row.name;
                 s.face = whole ? std::string(wholeFaceOf(row.place, f - own).name) : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
                 r.ui->cells(s.c);
                 if (fx && f && !whole) r.key(Key::Spare);   // (choosing again)

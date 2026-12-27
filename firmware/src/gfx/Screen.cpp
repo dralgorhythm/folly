@@ -445,13 +445,13 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const Place kp = ui.keyPlace();
         const ViewRow& row = viewOf(kp);
         const bool whole = ui.wholeMix();
-        const bool lanes = kp == Place::Notes || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File;
+        const bool lanes = kp == Place::Notes || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File || (ui.onWires() && !ui.onCables());
         Rank who = Whose;
         if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
-        else { name.add("SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
-        const char* const face = ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        else { name.add(ui.onCables() ? "FOLLY" : "SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
+        const char* const face = ui.onChords() ? row.name : whole || ui.onWires() ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // (DECK · SONG, not SONG · DECK · SONG)
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
@@ -682,7 +682,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
     if (ui.onFinds()) return page::findsBackdrop(ui);
     if (app::PanelState::modeIsHouse(ui.mode())) return page::houseBackdrop();
-    if (ui.mode() == Mode::Info && ui.face() == 0) return views::backdropOf(core::unit::Jetty);   // HARMONY
+    if (ui.onChords()) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() != Mode::Sound) return shoreByNight();
@@ -745,7 +745,7 @@ void drawScreen(Canvas& cv, const Ui& ui) {
     } else {
         cv.begin(kScreenBg);
     }
-    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene || ui.mode() == Mode::World || ui.onKnock() || (ui.mode() == Mode::Info && ui.face() == 0) ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's; HARMONY writes its top line there with its picture or without (a card older than its firmware)
+    const int top = ui.mode() == Mode::Play ? kCapTopY + kCapH + 2 : scene || ui.mode() == Mode::World || ui.onKnock() || ui.onChords() || ui.onWires() ? 0 : kMainTop;   // HOME's embers burn between the knobs and the rows; a scene goes edge to edge, as a world's; HARMONY writes its top line there with its picture or without (a card older than its firmware)
     cv.pushClip(0, top, kWidth, kMainTop + kMainH - top);
     kModeViews[(int)ui.mode()].draw(cv, ui, f, acc);
     cv.popClip();

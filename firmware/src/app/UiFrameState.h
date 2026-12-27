@@ -95,7 +95,7 @@ struct UiFrameState {
     bool plays = false;         // its picture plays: the transport runs, or a hit by hand still plays out in it
     const audio::WaveBanks* banks = nullptr;   // PRISM's card banks (the sound pages' waves), null: none
     LaneTrack track[cap::kLanes];   // what the lanes that play by themselves just played (HOME; empty elsewhere)
-    uint8_t glow[cap::kLanes] = {};   // HOME: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps
+    uint8_t glow[cap::kLanes] = {};   // HOME, LANES: how lit each lane's swatch is, 0..255: full on a hard hit, then down in kGlowSteps
     uint8_t energy = 1;         // the Energy level sounding (EnergyLevel); stopped, the one the Ground rests at
     uint16_t cards[kTableSlots] = {};      // the card on each slot of the table, 0: none
     CardLife cardLeft[kTableSlots] = {};   // the bars it has left
