@@ -114,11 +114,13 @@ struct LoopFit {
     uint8_t algo, search;
     uint8_t fadeKey;         // the fade it was found for (loopFadeKey)
     uint8_t corr;            // 0..100: how alike the two ends are, for CURVE MATCH
-    uint16_t pad;
+    int16_t wantIn;          // and the LOOP IN (loopInKey): not 0, `start` to `end` is the lap, and START (END in REVERSE) stays where the knob says
     uint32_t frames;         // the sample's length then
     uint32_t start, end;
 };
 inline uint8_t loopFadeKey(const int16_t* lp) { return lp[LP_AUTO] == AUTO_POWER ? (uint8_t)(lp[LP_XFADE] | (lp[LP_UNIT] << 7)) : 0; }   // (matching zero crossings does not depend on it)
+inline int16_t loopInKey(const int16_t* sm, const int16_t* lp) { return sm[6] == 1 ? (int16_t)-lp[LP_IN] : lp[LP_IN]; }   // count-ok: SAMPLE's REVERSE, which plays the once at the other end
+
 
 constexpr int kDrumChannel = 10, kDrumLane = 7;   // General MIDI's, and the first lane that starts on it
 void defaultMidi(LaneMidi midi[kLanes]);         // lanes 1-7 on channels 1-7; drum lanes 8-10 on 10 as kick 36, snare 38, closed hat 42
@@ -785,7 +787,7 @@ void sanitize(Phrase& ph);                            // len, kind, name and ste
 // ---- samples, slices and loop fits (as today's model had them: they go with the sample, and a sampler sound's value 0 is its sample)
 const SliceMap* findSlices(const Project& pj, int sample);   // the sample's slices, or nullptr
 SliceMap* sliceMapFor(Project& pj, int sample);              // ... a map for it: its own, a free one, or one of a sample nothing plays (nullptr: all in use)
-const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey);
+const LoopFit* findLoopFit(const Project& pj, int sample, int wantS, int wantE, int algo, int search, int fadeKey, int wantIn);
 LoopFit* loopFitFor(Project& pj);                            // an entry to fill: a free one, or one no sampler sound asks for (nullptr: all in use)
 void samplesUsed(const Project& pj, SampleSet& used, int count);  // every sample a sound (core::playsSample) or a step's sample lock names: used[i] for i < count
 // A sampler lane whose sample was just picked and is still on its way plays the one it had (SampleItem::standIn). lastHad: what each lane last had in

@@ -168,7 +168,7 @@ class Panel {
     const SliceMap* shownSlices() const;   // the slices of the sample on screen (nullptr: none)
     SliceMap* shownSlices() { return const_cast<SliceMap*>(static_cast<const Panel*>(this)->shownSlices()); }   // the one place the cast lives (SoundMode edits them)
     // The loop of the sample on screen, as it plays now. `lap`: one time round. `xfade`: the XFADE shown (a step can lock it). `sample`: the one shown.
-    bool shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample) const;
+    bool shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap, int xfade, int sample, double* in = nullptr) const;
 
     // ---- the panel's own small helpers a mode leans on
     // A toast (and a redraw): an entry of the toast table (app/Toasts.h), its numbers `a`, `b` and its `name`

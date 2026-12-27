@@ -2171,6 +2171,7 @@ static void testCost() {
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1", "MIX: LEVEL PAN LOW HIGH / COMP PUMP DELAY REVERB, all the lane's: " + r.labels(0) + "," + r.labels(4));
+    r.turn(1, 3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: LANE 1 PAN") && !has(r.toast(), "PAN 1"), "and UNDO names the lane once: " + r.toast());
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
@@ -2238,6 +2239,11 @@ static void testMixMovers() {
     for (int i = 0; i < cap::kMovers; ++i) mix[i] = Mover{};
     aim(0, 12);
     ok(mix[0].target == MIX_FILTER && mix[0].depth == 120 && has(r.toast(), "SINE TO FILTER +12%"), "MOD held and a gold knob: " + r.toast());
+    r.page(kFaceColour);
+    for (Mover& m : r.pj->sounds[r.ui->sel()].movers) m = Mover{};
+    aim(0, 5);
+    ok(r.pj->sounds[r.ui->sel()].movers[0].depth == 50 && mix[0].depth == 120, "and then a lane's knob: " + r.toast());
+    r.shiftKey(Key::Grit);
     r.pj->fx.punch[kPunchModel] = 1;
     aim(0, 5);
     ok(mix[0].depth == 120 && has(r.toast(), "NO MOD ON"), "a REPEAT is not swept: " + r.toast());
@@ -2248,6 +2254,21 @@ static void testMixMovers() {
     ok(knobAt(*r.pj, 0, (size_t)((uint8_t*)&mix[1].depth - (uint8_t*)r.pj), k) && k.at == kMixLane && k.index == 1 && knobSpot(*r.pj, k, 0).at == &mix[1].depth, "the song and a controller know its DEPTH by name");
     r.shiftKey(Key::Amp);
     ok(r.ui->keyPlace() == Place::Colour && r.ui->wholeMix(), "the same twice goes back");
+}
+
+// A knob that does nothing until another is up is dim until it is
+static void testWaits() {
+    struct Wait { core::UnitId engine; Key page; int knob, with; };
+    for (const Wait& w : {Wait{core::unit::Modal, Key::Flt1, 7, 1}, {core::unit::Modal, Key::Flt2, 7, 6}, {core::unit::String, Key::Flt1, 2, 1}, {core::unit::Fm, Key::Flt1, 7, 2}, {core::unit::Fm, Key::Flt2, 7, 6}}) {
+        Rig r;
+        makeSound(r.pj->sounds[r.ui->sel()], w.engine, engines::paramsOf);
+        r.key(w.page);
+        const std::string name = r.label(w.knob);
+        for (int i = 0; i < 200 && !r.cell(w.knob).idle; ++i) r.ui->turn(w.with, -1);   // (BEND rests at 0: dim already)
+        ok(r.cell(w.knob).idle, name + " is dim while " + r.label(w.with) + " is " + r.val(w.with));
+        r.turn(w.with, 5);
+        ok(!r.cell(w.knob).idle, "and lit at " + r.val(w.with));
+    }
 }
 
 static void testAim() {
@@ -2803,7 +2824,7 @@ static void testLearn() {
                     if (page != PG_LOOP && r.val(stands) != shown.c_str()) bad += std::string(" ") + p.name + " shows " + r.val(stands) + ", not " + shown.c_str() + ";";
                 }
             }
-        ok(learned == 46 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
+        ok(learned == 47 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
         // GRID by a controller cuts the sample again, as by hand
         makeNewProject(*r.pj);
         r.ui->ps.page = PG_SLC;
@@ -4629,16 +4650,16 @@ static void testLoops() {
         const int16_t* sm = r.lane(7).smp[lanePageIndex(PG_SMP)];
         const int16_t* lp = r.lane(7).smp[lanePageIndex(PG_LOOP)];
         r.sv.now += 60; r.ui->tick();
-        ok(!findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "the search waits for the knobs to stop");
+        ok(!findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp)), "the search waits for the knobs to stop");
         r.sv.now += 300; r.ui->tick();
-        const LoopFit* f = findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
+        const LoopFit* f = findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp));
         ok(f && f->end > f->start && f->frames == r.lib->items[smp].length, "then it finds the points");
         uint32_t s = 0, e = 0; double x = 0, lap = 0;
         ok(r.ui->shownLoop(s, e, x, lap, lp[LP_XFADE], smp) && s == f->start && e == f->end, "and the screen shows them");
         ok(!r.ui->shownLoop(s, e, x, lap, lp[LP_XFADE], smp + 1), "but not on a sample a step has locked instead");
         r.turn(6, 4);
         r.sv.now += 300; r.ui->tick();
-        ok(findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "SEARCH looks again");
+        ok(findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp)), "SEARCH looks again");
         r.home();
         r.tap(7);
         r.soundKey(Key::Sub);
@@ -4648,7 +4669,7 @@ static void testLoops() {
         MemSink sink;
         ok(writeProject(*r.pj, sink), "write loop points");
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out) && findLoopFit(*out, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "they come back from the card");
+        ok(readProject(src, *scratch, *out) && findLoopFit(*out, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp)), "they come back from the card");
         delete out; delete scratch;
     }
     {   // the table
@@ -9001,6 +9022,7 @@ int main() {
     testHarmony();
     testMixMovers();
     testAim();
+    testWaits();
     testHarmonyHeard();
     testHarmonyHold();
     testPhraseChords();

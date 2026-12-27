@@ -72,7 +72,7 @@ void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
         if (k.kind && k.unit == core::unit::Colour && k.at < kLanes && k.at != ps.sel) selectLane(k.at);   // (MIX: the lane whose knob it is)
         aimed_ = {whichKnob(enc), targetOf(k, sound())};
     }
-    if (aimed_.target == kNoTarget || !moversMode_.reaches(aimed_.target)) { say(Toast::MoverCant, name); return; }
+    if (aimed_.target == kNoTarget || !moversMode_.reaches(aimed_.target, isMixTarget(aimed_.target))) { say(Toast::MoverCant, name); return; }
     undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | 1u << 28);   // (28: a bit no other turn has)
     undo_.name("MOD");
     const int i = moversMode_.aim(aimed_.target, d);

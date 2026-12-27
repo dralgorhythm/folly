@@ -646,11 +646,12 @@ void Ui::turn(int enc, int detents) {
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);   // (a knob still turning is one gesture)
     Str<40> lab;
     lab.add(c.label.c_str());
-    if (ps.mode == Mode::Play && enc >= PlayMode::kBand) {   // (HOME's lower knobs say the lane's number, and so does UNDO)
+    if (laneKnob(enc) || (ps.mode == Mode::Play && enc >= PlayMode::kBand)) {   // (these say the lane's number, and so does UNDO)
         const char* const name = c.label.c_str();
-        const char* const end = strrchr(name, ' ');
-        lab.clear();
-        for (const char* k = name; *k && k != end; ++k) lab.ch(*k);
+        if (const char* const end = strrchr(name, ' '); end && end[1] >= '0' && end[1] <= '9') {
+            lab.clear();
+            for (const char* k = name; k != end; ++k) lab.ch(*k);
+        }
     }
     undo_.name(lab.c_str());
     const int coarse = !this->coarse() ? 1 : (int)(bigStep(enc) + 0.56f);   // (a half goes up, and so do twenty-nine values: one a click would take more than a turn)
@@ -3248,13 +3249,14 @@ void Ui::refreshLoops() {
             if (away || !isSamplerPart(l) || smp < 0 || smp >= lib_.count || sm[3] != 2 || lp[LP_AUTO] == AUTO_OFF) continue;
             const SampleItem& it = lib_.items[smp];
             if (!it.data || it.length < 2) continue;   // not in memory yet: a later tick
-            const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
+            const LoopFit* had = findLoopFit(pj_, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp));
             if (had && had->frames == it.length) continue;
             LoopFit* to = had ? const_cast<LoopFit*>(had) : loopFitFor(pj_);
             if (!to) continue;   // every entry is in use: this lane stays on its knobs' points
             LoopRegion r;
             loopRegion(sm, lp, it.length, it.rate, r);
-            uint32_t s = (uint32_t)r.start, e = (uint32_t)r.end;
+            const double in = r.in * (r.end - r.start);   // the lap's two ends are what has to match
+            uint32_t s = (uint32_t)(sm[6] == 1 ? r.start : r.start + in), e = (uint32_t)(sm[6] == 1 ? r.end - in : r.end);   // count-ok: SAMPLE's REVERSE
             float corr = 0.0f;
             const bool found = findLoopPoints(it.data, it.length, it.rate, s, e, lp[LP_AUTO], lp[LP_SEARCH], r.fade, s, e, corr);
             LoopFit fresh;
@@ -3265,6 +3267,7 @@ void Ui::refreshLoops() {
             fresh.algo = (uint8_t)lp[LP_AUTO];
             fresh.search = (uint8_t)lp[LP_SEARCH];
             fresh.fadeKey = loopFadeKey(lp);
+            fresh.wantIn = loopInKey(sm, lp);
             fresh.corr = (uint8_t)(corr * 100.0f + 0.5f);
             fresh.frames = it.length;
             fresh.start = s;

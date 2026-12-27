@@ -502,7 +502,7 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"DAMP", 0, 1000, 500, Display::Permille, kLv | kLowFine, nullptr},       {"POSITION", 0, 1000, 500, Display::Permille, kLv, nullptr},
     {"TUBE", 0, 1000, 0, Display::Permille, kLv | kLowFine, nullptr},
     {"BOUNCE", 0, 1000, 0, Display::Permille, kLv, nullptr},       {"RISE", 0, 1000, 0, Display::Ms, kLv, nullptr},
-    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Permille, kLv, nullptr},
+    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
     {"LET GO", 0, 1000, 0, Display::Permille, kLv, nullptr},
     {"WOOD", 0, 1000, 0, Display::Permille, kLv, nullptr},         {"BOX", 0, 1000, 400, Display::Permille, kLv, nullptr},
 };
@@ -511,7 +511,10 @@ constexpr PageDef kPages[] = {
     {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, TUBE, LET_GO, WOOD, BOX}},
 };
 
-const char* needs(const int16_t* v, int p) { return p == BOX && v[WOOD] <= 0 ? "WOOD" : nullptr; }
+const char* needs(const int16_t* v, int p) {
+    if (p == BOX) return v[WOOD] <= 0 ? "WOOD" : nullptr;
+    return (p == BURST || p == NOISE_TONE) && v[NOISE] <= 0 ? "NOISE" : nullptr;
+}
 
 }  // namespace
 

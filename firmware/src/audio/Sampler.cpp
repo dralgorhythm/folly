@@ -52,18 +52,19 @@ static uint8_t kindOf(const SampleHit& h, float levels, bool moving) {
     return (uint8_t)((levels > 0.0f || h.srHz > 0.0f || h.clip > 0.0f ? kGrit : 0) | (h.step > kFineFrom ? kFine : 0) | (moving ? kMove : 0));
 }
 
-// The loop as it plays, once its points are known. What fades in is what comes before the point the end goes back to, so the lap stays end - start. With too little
+// The loop as it plays, once its points are known. What fades in is what comes before the point the end goes back to, so the lap stays end - start (from LOOP IN, if it has one). With too little
 // sample before START for the fade the turn moves in, and the lap is that much shorter.
 static void settleLoop(SampleHit& h) {
-    const double span = h.end - h.start;
+    const double once = h.loopIn * (h.end - h.start), span = h.end - h.start - once;
     if (h.loopPct > 0.0) h.loopFade = h.loopPct * span;
     if (h.loopFade > span * 0.5) h.loopFade = span * 0.5;
     if (h.reverse) {
-        const double top = (double)h.length - 1.0 - h.loopFade;
-        h.loopTurn = h.end < top ? h.end : top;
+        const double top = (double)h.length - 1.0 - h.loopFade, at = h.end - once;
+        h.loopTurn = at < top ? at : top;
         h.loopLen = h.loopTurn - h.start;
     } else {
-        h.loopTurn = h.start > h.loopFade ? h.start : h.loopFade;
+        const double at = h.start + once;
+        h.loopTurn = at > h.loopFade ? at : h.loopFade;
         h.loopLen = h.end - h.loopTurn;
     }
 }
@@ -105,10 +106,12 @@ bool makeHit(const sounds::Pages* smp, const Lock* locks, int nLocks, int semis,
     loopRegion(sm, mode == 2 ? lp : nullptr, it.length, it.rate, region);
     h.start = region.start;
     h.end = region.end;
+    h.loopIn = region.in;
     h.loopFade = region.fade;
     h.loopCurve = (uint8_t)(lp[LP_CURVE] < 0 ? 0 : lp[LP_CURVE] > CURVE_MATCH ? (int)CURVE_MATCH : lp[LP_CURVE]);
     h.wantS = sm[1];
     h.wantE = sm[2];
+    h.wantIn = loopInKey(sm, lp);
     h.loopPct = mode == 2 && lp[LP_UNIT] == LOOP_PCT ? lp[LP_XFADE] / 127.0 * 0.5 : 0.0;
     h.autoLoop = (uint8_t)(mode == 2 ? lp[LP_AUTO] : 0);
     h.search = (uint8_t)lp[LP_SEARCH];
@@ -181,10 +184,12 @@ bool applySlice(SampleHit& h, const sounds::Pages* smp, const SliceMap& m, int s
 
 bool applyLoopFit(SampleHit& h, const Project& pj, int sample) {
     if (!h.autoLoop || h.mode != 2) return false;
-    const LoopFit* f = findLoopFit(pj, sample, h.wantS, h.wantE, h.autoLoop, h.search, h.fadeKey);
+    const LoopFit* f = findLoopFit(pj, sample, h.wantS, h.wantE, h.autoLoop, h.search, h.fadeKey, h.wantIn);
     if (!f || f->frames != h.length || f->end <= f->start || f->end >= h.length) return false;
-    h.start = f->start;
-    h.end = f->end;
+    const double from = h.start, to = h.end;
+    h.start = h.wantIn > 0 ? fmin(from, f->start) : f->start;   // (the end that is played once stays where its knob says)
+    h.end = h.wantIn < 0 ? fmax(to, f->end) : f->end;
+    h.loopIn = 1.0 - ((double)f->end - f->start) / (h.end - h.start);
     h.loopCorr = f->corr / 100.0f;
     settleLoop(h);
     return true;

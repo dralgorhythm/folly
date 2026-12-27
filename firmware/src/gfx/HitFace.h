@@ -28,6 +28,7 @@ struct HitFaceIn {
     Moves moves{};                   // what its scene goes by
     const Backdrop* cast = nullptr;  // the scene's figures (gfx/Cast.h), or null
     Swap swap{};                     // the list knob that changed the picture last
+    float loopIn = 0.0f;             // the sampler's LOOP IN: how much of START to END plays once, 0..1
 };
 // False: this engine's page has no picture here.
 bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in);

@@ -385,6 +385,11 @@ constexpr PageDef kPages[] = {
     {"BODY",   Group::Body,   {TUNE, ATTACK, DECAY, SUSTAIN, RELEASE, CHORD, BEND, BEND_TIME}},
 };
 
+const char* needs(const int16_t* v, int p) {
+    if (p == BEND_TIME) return v[BEND] == 0 ? "BEND" : nullptr;
+    return (p == IDX_DECAY || p == VEL_IDX || p == IDX_HOLD || p == KEY_IDX) && v[INDEX] <= 0 ? "INDEX" : nullptr;
+}
+
 }  // namespace
 
 // The presets the kernel bounds pin (tests/engines/test_fm.cpp). BELL is the demo's lane 9.
@@ -409,7 +414,7 @@ const EngineDesc kDesc = {
      {"DECAY", kPerHit | kPerBar, {DECAY, IDX_DECAY}, ListenLaw::Octaves, 3},
      {"IDX HOLD", kSmooth | kPerHit | kPerBar, {IDX_HOLD, kNoParam}, ListenLaw::Add, 1000},
      {"BEND", kPerHit | kPerBar, {BEND, kNoParam}, ListenLaw::Add, (int16_t)(kBendOctaves * 120.0f)}},
-    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), nullptr, nullptr,
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), needs, nullptr,
     {CHORD, (1u << kChordTypes) - (1u << kSus4), chordForStep},   // (with OCT or FIFTH a voice is still one note)
 };
 
