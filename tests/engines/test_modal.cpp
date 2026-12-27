@@ -6,11 +6,13 @@
 #include <algorithm>
 #include <cstdlib>
 #include <tuple>
+#include <unistd.h>
 
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
 #include "StrikeKnobs.h"
+#include "engines/Exciter.h"
 #include "engines/Modal.h"
 #include "engines/Registry.h"
 
@@ -136,6 +138,46 @@ static void testBend() {
 }
 
 // Every listen point moves what it names, is sampled per hit (moving it mid-hit changes nothing), and is clean at the ends of its range.
+// A value from outside its knob's range must not hold the audio block for ever (a write torn by a kit landing can leave an engine one that
+// another engine's knob could hold). BEND far over its two octaves made the body turn faster than RISE's search for its rubs could count:
+// these three sounds, each from a song played with such values, never came back from their first hit. A hit that does not return is ended
+// by the clock, and the test with it.
+static void testRiseEnds() {
+    static const int16_t kNeverEnded[][modal::kParams] = {
+        {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
+        {650, 0, 0, 0, 1, 0, 0, 266, 508, 301, 6645, 30, 2, 80, 399, 0},
+        {550, 60, 8, 200, 4, 600, 1000, 3200, 150, 400, 8000, 60, 0, 135, 0, 0},
+    };
+    alarm(60);
+    for (const auto& v : kNeverEnded) CHECK(enginehost::hitOnce(modal::kDesc, v, ms(100)).size() == (size_t)ms(100));
+    int16_t v[modal::kParams];
+    std::memcpy(v, presetValues(modal::kDesc, "WOOD"), sizeof v);
+    v[modal::RISE] = 200;
+    for (const int bend : {241, 2400, 32767, -32768}) {   // (just past its range, and the ends of what a value can hold)
+        v[modal::BEND] = (int16_t)bend;
+        CHECK(enginehost::hitOnce(modal::kDesc, v, ms(100)).size() == (size_t)ms(100));
+    }
+    // ... and the search itself: a turn of no length, of less than none, of none at all, and one too short to count to. Its rubs then come a
+    // pulse's width apart, and a turn a body can have is counted as it always was.
+    exciter::Patch p;
+    exciter::compile({500, 150, 10, 300, 0, 200, 0, 0}, kSr, p);
+    for (const float period : {0.0f, -3.0f, std::nanf(""), 1e-9f, 1.0f / 2048.0f}) {
+        exciter::State s{};
+        exciter::strike(s, p, 1.0f, 0.0f, 0.0f, 0);
+        exciter::rub(s, p, period, 0.3f);
+        CHECK(s.turns == 1.0f && s.step >= s.w && s.step >= (float)lean::kCtl && std::isfinite(s.step));
+    }
+    for (const float period : {1.0f / 1024.0f, 0.37f, 2.5f, 90.0f}) {
+        exciter::State s{};
+        exciter::strike(s, p, 1.0f, 0.0f, 0.0f, 0);
+        exciter::rub(s, p, period, 0.3f);
+        float turns = 1.0f;
+        while (turns * period < s.w || turns * period < (float)lean::kCtl) turns += 1.0f;
+        CHECK(s.turns == turns && s.step == turns * period);
+    }
+    alarm(0);
+}
+
 static void testListens() {
     const int16_t* tom = presetValues(modal::kDesc, "TOM");
     const double d0 = decay60(enginehost::hitOnce(modal::kDesc, tom, ms(3000)));
@@ -271,6 +313,7 @@ int main() {
     std::printf("Modal presets (velocity 127, COLOUR neutral):\n");
     for (const Bound& b : kBounds) testPreset(b, update);
     testBend();
+    testRiseEnds();
     testListens();
     testStrikeKnobs(modal::kDesc, {modal::HARDNESS, modal::NOISE, modal::BURST, modal::BOUNCE, modal::RISE, modal::SCATTER, modal::NOISE_TONE}, "WOOD");
     testNoiseTone();

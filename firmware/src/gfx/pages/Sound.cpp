@@ -45,8 +45,8 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         int lo, hi;
         stretch(smp.data, a, b, n, lo, hi);
         const float at = (float)(x * kStep) / (float)w;
-        lo16[x] = (int16_t)(mid - scenes::nearest((float)hi * amp / (float)kStep) * kStep - kStep);
-        hi16[x] = (int16_t)(mid - scenes::nearest((float)lo * amp / (float)kStep) * kStep);
+        lo16[x] = (int16_t)(mid - scenes::nearest((float)hi * amp) - kStep);
+        hi16[x] = (int16_t)(mid - scenes::nearest((float)lo * amp));
         pick[x] = at >= s0 && at <= s1 ? 0 : 1;   // dim outside the playing region
     }
     reflect(cv, x0, mid, lo16, hi16, pick, w / kStep, acc, 0x6a6058);
@@ -55,9 +55,9 @@ static void drawSample(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t
         for (const bool comes : {false, true}) {
             for (int x = 0; x < fw; ++x) {
                 const float t = ((float)(comes ? x : fw - 1 - x) + 0.5f) / (float)fw, tall = curve == CURVE_LINEAR ? t : curve == CURVE_LOG ? t * (2.0f - t) : sinf(0.5f * scenes::kPi * t);
-                lo16[x] = (int16_t)(foot - scenes::nearest((float)kMarkH * tall));
+                lo16[x] = (int16_t)scenes::nearest((float)Canvas::kFine * ((float)foot - (float)kMarkH * tall));
             }
-            cv.curve(comes ? xAt(lap0) : xAt(lap1) - fw, lo16, fw, 3, 0x7fb8c8, foot, 0x7fb8c8, 0x38);
+            cv.line(comes ? xAt(lap0) : xAt(lap1) - fw, lo16, fw, 3, 0x7fb8c8, foot, 0x7fb8c8, 0x38);
         }
     }
     if (const float gone = (float)f.hitAgeMs * 0.001f * (float)(smp.rate ? smp.rate : 44100) / (float)n; f.moves.heard > 0.0f && s1 > s0) {   // the light that goes over it, at the sample's own pitch

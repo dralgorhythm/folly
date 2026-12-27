@@ -69,22 +69,18 @@ void play(const engines::EngineDesc& d, const int16_t* v, const app::SampleLib* 
     }
 }
 
-// A hit about its centre line, a bar every two art pixels, the bars under the head lit.
+// A hit about its centre line, cut straight from point to point, two art pixels apart, and lit under the head.
 void bars(Canvas& cv, const Wave& w, int mid, int amp, int head, uint32_t c) {
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     uint8_t* const pick = gColumns.pick;
     constexpr int kBar = 2 * kPx;
     for (int i = 0; i < kRowCols; ++i) {
         const int top = mid - w.y[kRowCols + i] * amp / 127, bot = mid - w.y[i] * amp / 127;
-        for (int j = 0; j < kBar; ++j) {
-            const int x = i * kBar + j;
-            const bool gap = j >= kBar - 1;   // a hairline between bars
-            lo[x] = (int16_t)(gap ? mid : top);
-            hi[x] = (int16_t)(gap ? mid : bot + kPx);
-            pick[x] = i <= head && i > head - kHead;
-        }
+        lo[i] = (int16_t)top;
+        hi[i] = (int16_t)(bot + kPx);
+        pick[i] = (uint8_t)(Canvas::kLeads | (i <= head && i > head - kHead));
     }
-    cv.columns(0, lo, hi, pick, kWidth, c, kHot);
+    cv.columns(0, lo, hi, pick, kRowCols, c, kHot, kBar);
 }
 
 }  // namespace
@@ -106,7 +102,7 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     }
     const int head = in.playing && in.ageMs < (uint32_t)kSlowMs ? (int)(in.ageMs * (uint32_t)kRowCols / (uint32_t)kSlowMs) : -1;
     constexpr int kMidA = kTop + 110, kMidB = kTop + 252, kAmp = 66;
-    const int swells = kAmp - 9 + (int)(9.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f));   // with each hit
+    const int swells = kAmp - 6 + (int)(2.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f)) * 3;   // with each hit
     cv.fill(0, kMidA, kWidth, 1, kRule);
     bars(cv, gWaves.a, kMidA, swells, head, in.acc);
     cv.fill(0, kMidB, kWidth, 1, kRule);

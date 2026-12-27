@@ -149,6 +149,7 @@ void testOneLane() {
             if (stepOn(stepAt(g, l, j)) != (n != 0)) ok(false, in + "step " + std::to_string(j + 1) + (n ? " was heard and is not there" : " is there and was not heard"));
         }
         for (const Heard::Hit& h : heard) on += h.tick / cap::kTicksPerStep == 0;
+        ok(g.lanes[l].combine == COMB_WORLD, in + "given back to its World, the lane rests the steps that hold what the World played");
         r.stop();
     }
     ok(lanes >= 10 && on, std::to_string(lanes) + " lanes that a World plays, " + std::to_string(on) + " hits on the step it was pressed on");

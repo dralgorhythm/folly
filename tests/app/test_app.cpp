@@ -1901,7 +1901,7 @@ static void testPatterns() {   // (the SONG screen is cut, L11)
 }
 
 static void testEmptyPattern() {
-    auto empties = [](Rig& r) { r.shiftKey(Key::Clear); r.shiftKey(Key::Clear); };
+    auto empties = [](Rig& r) { r.shiftKey(Key::Clear); r.sv.now += 200; r.shiftKey(Key::Clear); };
     auto same = [](Rig& r, const Ground& p) { return memcmp(&r.pj->grounds[r.tp.pat], &p, sizeof(Ground)) == 0; };
     Rig r;
     auto L0 = r.lane(0);
@@ -1952,6 +1952,34 @@ static void testEmptyPattern() {
     r.tp.pat = 1;
     r.shiftKey(Key::Clear);
     ok(laneEd(*r.pj, 1, 0).eu, "and on another Ground, too");
+
+    {   // the question ends with its words, and with whatever else the hand does: an answer nobody can see is no answer
+        const auto asks = [](const char* after, auto&& other) {
+            Rig q;
+            q.shiftKey(Key::Clear);
+            ok(has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("asked before ") + after + ": " + q.toast());
+            q.sv.now += 1000;
+            other(q);
+            const std::unique_ptr<Project> now(new Project(*q.pj));
+            q.sv.now += 200;
+            q.shiftKey(Key::Clear);
+            ok(!memcmp(&now->grounds[0], &q.pj->grounds[0], sizeof(Ground)) && has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("after ") + after + " it asks afresh: " + q.toast());
+        };
+        asks("a page key", [](Rig& q) { q.key(Key::Osc1); });
+        asks("a lane key", [](Rig& q) { q.ui->layerDown(2); q.ui->layerUp(2); });
+        asks("a knob", [](Rig& q) { q.ui->turn(0, 1); });
+        asks("the small ring alone", [](Rig& q) { q.key(Key::Clear); });
+        asks("its words are gone", [](Rig& q) { q.sv.now += 6000; q.ui->tick(); ok(!has(q.toast(), "AGAIN"), "the words go: " + q.toast()); });
+        Rig b;
+        const std::unique_ptr<Project> was(new Project(*b.pj));
+        b.shiftKey(Key::Clear);
+        b.sv.now += 60;
+        b.shiftKey(Key::Clear);
+        ok(same(b, was->grounds[0]), "a bounce of the press that asked is no answer");
+        b.sv.now += 1000;
+        b.shiftKey(Key::Clear);
+        ok(has(b.toast(), "GROUND 1 EMPTIED"), "and the next press is: " + b.toast());
+    }
 
     for (Key k : {Key::File, Key::PartK}) {
         Rig s;
@@ -2005,7 +2033,7 @@ static void testClearDrivenLane() {
         for (LaneHead& h : g.lanes) h.euK = 0, setSource(h, SRC_STEPS);   // a Ground of nothing but driven lanes: SHIFT + CLEAR twice empties it
         for (int l = 0; l < kLanes; ++l) for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(g, l, s), false);
         setSource(g.lanes[0], source);
-        r.shiftKey(Key::Clear); r.shiftKey(Key::Clear);
+        r.shiftKey(Key::Clear); r.sv.now += 200; r.shiftKey(Key::Clear);
         ok(!lanePlaysOn(*r.pj, g, 0) && has(r.toast(), "GROUND 1 EMPTIED"), "SHIFT + CLEAR empties a Ground only a world or a leader plays: " + r.toast());
     }
 }
