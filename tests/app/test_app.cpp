@@ -2171,6 +2171,7 @@ static void testCost() {
         ok(voiceTotal(*o.pj) > kVoiceBudget, "a project that asks too much goes over: " + std::to_string(voiceTotal(*o.pj)));
     }
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1", "MIX: LEVEL PAN LOW HIGH / COMP PUMP DELAY REVERB, all the lane's: " + r.labels(0) + "," + r.labels(4));
+    r.turn(1, 3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: LANE 1 PAN") && !has(r.toast(), "PAN 1"), "and UNDO names the lane once: " + r.toast());
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
@@ -2253,6 +2254,21 @@ static void testMixMovers() {
     ok(knobAt(*r.pj, 0, (size_t)((uint8_t*)&mix[1].depth - (uint8_t*)r.pj), k) && k.at == kMixLane && k.index == 1 && knobSpot(*r.pj, k, 0).at == &mix[1].depth, "the song and a controller know its DEPTH by name");
     r.shiftKey(Key::Amp);
     ok(r.ui->keyPlace() == Place::Colour && r.ui->wholeMix(), "the same twice goes back");
+}
+
+// A knob that does nothing until another is up is dim until it is
+static void testWaits() {
+    struct Wait { core::UnitId engine; Key page; int knob, with; };
+    for (const Wait& w : {Wait{core::unit::Modal, Key::Flt1, 7, 1}, {core::unit::Modal, Key::Flt2, 7, 6}, {core::unit::String, Key::Flt1, 2, 1}, {core::unit::Fm, Key::Flt1, 7, 2}, {core::unit::Fm, Key::Flt2, 7, 6}}) {
+        Rig r;
+        makeSound(r.pj->sounds[r.ui->sel()], w.engine, engines::paramsOf);
+        r.key(w.page);
+        const std::string name = r.label(w.knob);
+        for (int i = 0; i < 200 && !r.cell(w.knob).idle; ++i) r.ui->turn(w.with, -1);   // (BEND rests at 0: dim already)
+        ok(r.cell(w.knob).idle, name + " is dim while " + r.label(w.with) + " is " + r.val(w.with));
+        r.turn(w.with, 5);
+        ok(!r.cell(w.knob).idle, "and lit at " + r.val(w.with));
+    }
 }
 
 static void testAim() {
@@ -8953,6 +8969,7 @@ int main() {
     testHarmony();
     testMixMovers();
     testAim();
+    testWaits();
     testHarmonyHeard();
     testHarmonyHold();
     testPhraseChords();
