@@ -146,11 +146,11 @@ void rooftops(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
     }
     if (freeLen > kPx) {
         int16_t* const ys = gColumns.a;
-        for (int i = 0; i < freeLen; ++i) ys[i] = (int16_t)(kLineY + nearest(wob * bow((float)(free0 + i / kPx * kPx + kPx / 2))));
-        cv.curve(free0, ys, freeLen, 2 * kPx, mix(hot, kWire, nearest(255.0f * e)));
+        for (int i = 0; i < freeLen; ++i) ys[i] = (int16_t)nearest((float)Canvas::kFine * ((float)kLineY + wob * bow((float)(free0 + i))));
+        cv.line(free0, ys, freeLen, 2 * kPx, mix(hot, kWire, nearest(255.0f * e)));
         if (const int a = nearest(lineAt(pos - wear)), b = nearest(lineAt(pos + wear)); wear > 0.0f && b > free0) {   // where the bird may land
             const int from = a > free0 ? a : free0;
-            cv.curve(from, ys + from - free0, (b < right ? b : right) - from, 2 * kPx, mix(kLit, kWire, 150));
+            cv.line(from, ys + from - free0, (b < right ? b : right) - from, 2 * kPx, mix(kLit, kWire, 150));
         }
     }
     // the pipe over the line, its holes lit while it sounds

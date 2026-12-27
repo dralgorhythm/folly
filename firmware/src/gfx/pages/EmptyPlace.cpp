@@ -37,7 +37,7 @@ const Backdrop* dusk(const Backdrop* bd) {
 const Backdrop* emptyBackdrop() { return dusk(views::backdropOf(core::unit::RiceHill)); }
 
 void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
-    constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 6;
+    constexpr int kAcross = kWidth / scenes::kPx, kRise = 78, kFoot = 420, kEachEdge = 5;
     constexpr float kFree = 70.0f, kMost = (float)(kFoot / scenes::kPx - 34) - kFree;   // art rows a crest rises freely, and the most it gets above that: clear of the names
     constexpr uint32_t kHaze = 0x47497a;
     const Heard heard = hear(ui, f, 0x4500u, ui.part());
@@ -56,24 +56,26 @@ void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         const float left = fmaxf(heard.now(i), heard.rest(i)), db = left + (at - (float)i) * (fmaxf(heard.now(i + 1), heard.rest(i + 1)) - left);
         float rows = (db + 72.0f) * (float)kRise / 12.0f * leap / scenes::kPx;
         if (rows > kFree) rows = kFree + kMost * (rows - kFree) / (rows - kFree + kMost);
-        top[x] = (int16_t)(kFoot - scenes::nearest(rows) * scenes::kPx);
-        foot[x] = kHeight;
-        gColumns.pick[x] = 0;
+        top[x] = (int16_t)scenes::nearest((float)Canvas::kFine * ((float)kFoot - rows * (float)scenes::kPx));
     }
     const uint32_t body = hillOf(ui), edge = mix(kPartHex[ui.part()], kWhite, 150);
-    cv.columns(0, top, foot, gColumns.pick, kAcross, body, body, scenes::kPx);
-    for (int x = 0; x < kAcross; ++x) foot[x] = (int16_t)(top[x] + kEachEdge);
-    cv.columns(0, top, foot, gColumns.pick, kAcross, edge, edge, scenes::kPx);
+    int16_t* const line = gColumns.b;   // the sound itself: soft, between the pixels
+    for (int x = 0; x < kWidth; ++x) {
+        const int i = x / scenes::kPx, next = i + 1 < kAcross ? i + 1 : i;
+        line[x] = (int16_t)(top[i] + (top[next] - top[i]) * (x % scenes::kPx) / scenes::kPx);
+    }
+    cv.line(0, line, kWidth, kEachEdge, edge, kHeight, body, 255);
+    for (int x = 0; x < kAcross; ++x) top[x] = (int16_t)(top[x] / Canvas::kFine);
     // its foot lies in shade, along a third of its own outline
     constexpr int kWide = 9;   // columns to each side
     int sum = 0;
     for (int i = -kWide; i <= kWide; ++i) sum += kFoot - top[i < 0 ? 0 : i];
     for (int x = 0; x < kAcross; ++x) {
-        const int shade = kFoot - scenes::nearest((float)sum / (float)(3 * (2 * kWide + 1) * scenes::kPx)) * scenes::kPx;   // count-ok: a third
+        const int shade = kFoot - sum / (3 * (2 * kWide + 1));   // count-ok: a third
         sum += top[x > kWide ? x - kWide : 0] - top[x + kWide + 1 < kAcross ? x + kWide + 1 : kAcross - 1];
         foot[x] = (int16_t)(shade > top[x] + kEachEdge ? shade : top[x] + kEachEdge);
     }
-    for (int x = 0; x < kAcross; ++x) top[x] = foot[x], foot[x] = kHeight;
+    for (int x = 0; x < kAcross; ++x) top[x] = foot[x], foot[x] = kHeight, gColumns.pick[x] = Canvas::kLeads;
     const uint32_t dark = mix(body, kNight, 165);
     cv.columns(0, top, foot, gColumns.pick, kAcross, dark, dark, scenes::kPx);
     // the ground we stand on, with grass, higher to both sides
@@ -82,6 +84,7 @@ void drawEmpty(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         const int blade = x * 37 % 11 < 4 ? x * 53 % 7 : 0;   // count-ok: art pixels
         top[x] = (int16_t)((kHeight / scenes::kPx - 37 - scenes::nearest(13.0f * side * side + 1.5f * sinf((float)x * 0.11f)) - blade - (blade ? (int)(4.0f * side) : 0)) * scenes::kPx);   // count-ok: art pixels
         foot[x] = kHeight;
+        gColumns.pick[x] = 0;
     }
     cv.columns(0, top, foot, gColumns.pick, kAcross, kNight, kNight, scenes::kPx);
 }
