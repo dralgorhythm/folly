@@ -15,7 +15,7 @@
 *(.text._ZN2fx7FxDelay7processEPKfS2_PfS3_i)
 *(.text._ZN2fx7FxLimit7processEPfS1_ifRfS2_)
 *(.text._ZN2fx7FxPlate5blockEPKfPfS3_if)
-*(.text._ZN2fx7FxPlate6stagedILb0EEEvPKfPfS4_if)
+*(.text._ZN2fx7FxPlate6stagedEPKfPfS3_if)
 *(.text._ZN2fx7FxPlate7processEPKfPfS3_if)
 *(.text._ZN2fx7FxPunch7processEPfS1_i)
 *(.text._ZN2fx8FxReverb4leanEPKfPfS3_ib)

@@ -124,7 +124,7 @@ void FxDelay::targets(float& tl, float& tr) const {
 // slice is sized so it wraps again when A is half way through (a length between a quarter and one and a quarter of A's), which keeps the pair
 // half a slice apart through any TIME change; at a steady TIME that is A's own length.
 // One sample on; returns how many more follow before a head wraps, this one counted: a block is cut there.
-static inline int reverseStep(FxDelay::RevSide& s, int target, float invFade) {
+static __attribute__((noinline)) int reverseStep(FxDelay::RevSide& s, int target, float invFade) {
     if (s.lenA == 0) {
         s.lenA = s.lenB = target;
         s.posA = 0;
@@ -218,8 +218,11 @@ static __attribute__((noinline)) void readSides(const int16_t* rl, const int16_t
     }
 }
 
-template <int M>
-float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep) {
+// The model that plays, one copy for all six: it is asked for once a piece, not once a sample. A piece is read, crushed (LORES), sent out through the
+// loop's filters, and written back with the model's character; nothing it reads was written in it, so the stages can follow each other.
+// The outputs are not the inputs (FxSection's return and bus).
+__attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep) {
+    const int M = model_;
     float tl, tr;
     targets(tl, tr);
     if (n != glideN_) {   // the call's block size is fixed in practice
@@ -252,8 +255,6 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     const float revMax = ((float)(mask + 1) - 8.0f) * 0.4f, invFade = 1.0f / fade_;
     // and never under kRevMinSlice: the heads' sizing divides by a slice and takes a quarter of one (a slice under 4 samples would be 0)
     const int revTL = (int)fminf(fmaxf(nl, kRevMinSlice), revMax), revTR = (int)fminf(fmaxf(nr, kRevMinSlice), revMax);
-    RevSide revL, revR;   // in locals (the ring writes could alias the members)
-    if (M == REVERSE) { revL = revL_; revR = revR_; }
     float* const psl = psL_.data();
     float* const psr = psR_.data();
     // INTERVAL 0 with the heads mid-window would freeze two taps half a window apart in the loop (a comb): they run on at the last step to
@@ -271,17 +272,17 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     constexpr int kPiece = 32;   // count-ok: the audio block
     const float nearest = fminf(fminf(aL, bL), fminf(aR, bR));
     const int most = M == REVERSE || nearest > (float)(kPiece + 1) ? kPiece : (int)nearest - 1;
-    float ys[2][kPiece];   // count-ok: left, right
+    float ys[2][kPiece], vs[2][kPiece];   // count-ok: left, right: what is read, and what goes round again
     for (int i0 = 0; i0 < n;) {
         int m = n - i0 < most ? n - i0 : most;
         if (mask + 1 - w < m) m = mask + 1 - w;
         const float young = fresh > 0 ? (float)(fresh + i0) : 1e30f;
         if (M == REVERSE) {   // two heads per side, half a slice apart, each running backwards through the last slice (TIME long)
-            const int l = reverseStep(revL, revTL, invFade), r = reverseStep(revR, revTR, invFade);
+            const int l = reverseStep(revL_, revTL, invFade), r = reverseStep(revR_, revTR, invFade);
             m = l < m ? l : m;
             m = r < m ? r : m;
-            reverseRead(revL, rl, mask, w, young, ys[0], m);
-            reverseRead(revR, rr, mask, w, young, ys[1], m);
+            reverseRead(revL_, rl, mask, w, young, ys[0], m);
+            reverseRead(revR_, rr, mask, w, young, ys[1], m);
         } else {
             // (PITCH: the distances are already kPitchLag nearer; its cells' age is the read distance plus the lag)
             const float dl = dL0 + sl * (float)(i0 + 1), dr = dR0 + sr * (float)(i0 + 1);
@@ -290,13 +291,12 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
         const float *const xl = inL + i0, *const xr = inR + i0;
         float *const ol = outL + i0, *const oR = outR + i0;
         int16_t *const tl16 = rl + w, *const tr16 = rr + w;
-        for (int i = 0; i < m; ++i) {
-            float yl = ys[0][i], yr = ys[1][i];
-            if (M == LORES) {   // what comes out is crushed, and so is what goes round again: each repeat a little coarser in time
+        if (M == LORES)   // what comes out is crushed, and so is what goes round again: each repeat a little coarser in time
+            for (int i = 0; i < m; ++i) {
                 holdPh += holdInc;
                 if (holdPh >= 1.0f) {
                     holdPh -= 1.0f;
-                    const float a = fmaxf(fabsf(yl), fabsf(yr));
+                    const float yl = ys[0][i], yr = ys[1][i], a = fmaxf(fabsf(yl), fabsf(yr));
                     if (a > crushLvl) {
                         crushLvl = a;
                         if (step < quant) { step = fminf(quant, kLoresFewest * a); invStep = 1.0f / step; }
@@ -304,36 +304,27 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
                     holdL = rintf(yl * invStep) * step;
                     holdR = rintf(yr * invStep) * step;
                 }
-                yl = holdL;
-                yr = holdR;
+                ys[0][i] = holdL;
+                ys[1][i] = holdR;
             }
-            // the loop: high-pass, low-pass, then the model's character
+        for (int i = 0; i < m; ++i) {   // out, and the loop: high-pass, low-pass
+            const float yl = ys[0][i], yr = ys[1][i];
             hpL += kHp * (yl - hpL);
             hpR += kHp * (yr - hpR);
             lpL += kLp * ((yl - hpL) - lpL);
             lpR += kLp * ((yr - hpR) - lpR);
-            float vl = lpL, vr = lpR;
-            float wl, wr;
-            if (M == DIGITAL) {
-                if (apG > 0.0f) {
-                    const int t = (apW - apLen) & apMask;
-                    const float tl0 = apl[t], tr0 = apr[t];
-                    const float ul = vl + apG * tl0, ur = vr + apG * tr0;
-                    apl[apW] = ul;
-                    apr[apW] = ur;
-                    apW = (apW + 1) & apMask;
-                    vl = tl0 - apG * ul;
-                    vr = tr0 - apG * ur;
-                }
-                wl = xl[i] + fb * vl;
-                wr = xr[i] + fb * vr;
-            } else if (M == PINGPONG) {
-                const float c = cross, m = 0.5f * (xl[i] + xr[i]);
-                wl = xl[i] + c * (m - xl[i]) + fb * (vl + c * (vr - vl));
-                wr = xr[i] * (1.0f - c) + fb * (vr + c * (vl - vr));
-            } else if (M == PITCH) {   // the loop goes through the shifter: the first repeat is at pitch, each one after it a step further
-                psl[psW] = vl;
-                psr[psW] = vr;
+            vs[0][i] = lpL;
+            vs[1][i] = lpR;
+            ol[i] = yl * g;
+            oR[i] = yr * g;
+            g += gStep;
+            peak = fmaxf(peak, fmaxf(fabsf(yl), fabsf(yr)));
+        }
+        if (M == PITCH) {   // the loop goes through the shifter: the first repeat is at pitch, each one after it a step further
+            for (int i = 0; i < m; ++i) {
+                float wl, wr;
+                psl[psW] = vs[0][i];
+                psr[psW] = vs[1][i];
                 psPh += psStep;
                 if (psPh < 0.0f || psPh >= 1.0f) {   // a wrap: head one's gain is zero here
                     psPh += psPh < 0.0f ? 1.0f : -1.0f;
@@ -343,14 +334,6 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
                 wl *= fb;   // the input went in kPitchLag ahead (below)
                 wr *= fb;
                 psW = (psW + 1) & (kPitchLine - 1);
-            } else if (M == TAPE) {
-                wl = xl[i] + fb * sat(vl * drive) * invDrive;
-                wr = xr[i] + fb * sat(vr * drive) * invDrive;
-            } else {   // LORES (crushed on the way out, above) and REVERSE (each repeat reversed again: forwards, backwards, forwards)
-                wl = xl[i] + fb * vl;
-                wr = xr[i] + fb * vr;
-            }
-            if (M == PITCH) {
                 // the input goes kPitchLag ahead; the shifted feedback adds onto what is here, the input written kPitchLag ago, unless that was
                 // written before the model changed (then it is another model's)
                 rl[(w + i + kPitchLag) & mask] = store16(xl[i]);
@@ -362,14 +345,34 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
                     tl16[i] = store16(load16(tl16[i]) + wl);
                     tr16[i] = store16(load16(tr16[i]) + wr);
                 }
-            } else {
-                tl16[i] = store16(wl);
-                tr16[i] = store16(wr);
             }
-            ol[i] = yl * g;
-            oR[i] = yr * g;
-            g += gStep;
-            peak = fmaxf(peak, fmaxf(fabsf(yl), fabsf(yr)));
+        } else if (M == PINGPONG) {
+            for (int i = 0; i < m; ++i) {
+                const float vl = vs[0][i], vr = vs[1][i], c = cross, mid = 0.5f * (xl[i] + xr[i]);
+                tl16[i] = store16(xl[i] + c * (mid - xl[i]) + fb * (vl + c * (vr - vl)));
+                tr16[i] = store16(xr[i] * (1.0f - c) + fb * (vr + c * (vl - vr)));
+            }
+        } else if (M == TAPE) {
+            for (int i = 0; i < m; ++i) {
+                tl16[i] = store16(xl[i] + fb * sat(vs[0][i] * drive) * invDrive);
+                tr16[i] = store16(xr[i] + fb * sat(vs[1][i] * drive) * invDrive);
+            }
+        } else {   // DIGITAL, LORES (crushed on the way out, above) and REVERSE (each repeat reversed again: forwards, backwards, forwards) as they are
+            if (M == DIGITAL && apG > 0.0f)
+                for (int i = 0; i < m; ++i) {
+                    const int t = (apW - apLen) & apMask;
+                    const float tl0 = apl[t], tr0 = apr[t];
+                    const float ul = vs[0][i] + apG * tl0, ur = vs[1][i] + apG * tr0;
+                    apl[apW] = ul;
+                    apr[apW] = ur;
+                    apW = (apW + 1) & apMask;
+                    vs[0][i] = tl0 - apG * ul;
+                    vs[1][i] = tr0 - apG * ur;
+                }
+            for (int i = 0; i < m; ++i) {
+                tl16[i] = store16(xl[i] + fb * vs[0][i]);
+                tr16[i] = store16(xr[i] + fb * vs[1][i]);
+            }
         }
         w = (w + m) & mask;
         i0 += m;
@@ -380,7 +383,6 @@ float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR,
     dR_ = nr;
     lpL_ = lpL; lpR_ = lpR; hpL_ = hpL; hpR_ = hpR;
     holdPh_ = holdPh; holdL_ = holdL; holdR_ = holdR; crushLvl_ = crushLvl;
-    if (M == REVERSE) { revL_ = revL; revR_ = revR; }
     psPh_ = psPh; psW_ = psW;
     if (fresh_ > 0 && (fresh_ += n) > mask) fresh_ = 0;
     return peak;
@@ -424,14 +426,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
     const float g0 = ret_.cur * duckG_.cur;
     const float g1 = ret_.advance(n) * duckG_.advance(n);
     const float gStep = (g1 - g0) / (float)n;
-    switch (model_) {
-        case PINGPONG: return run<PINGPONG>(inL, inR, outL, outR, n, g0, gStep);
-        case TAPE: return run<TAPE>(inL, inR, outL, outR, n, g0, gStep);
-        case LORES: return run<LORES>(inL, inR, outL, outR, n, g0, gStep);
-        case REVERSE: return run<REVERSE>(inL, inR, outL, outR, n, g0, gStep);
-        case PITCH: return run<PITCH>(inL, inR, outL, outR, n, g0, gStep);
-        default: return run<DIGITAL>(inL, inR, outL, outR, n, g0, gStep);
-    }
+    return run(inL, inR, outL, outR, n, g0, gStep);
 }
 
 void FxDelay::wake() {
