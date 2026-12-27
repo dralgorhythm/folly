@@ -86,7 +86,7 @@ struct Lane {
     }
 };
 
-struct Heard { double dry = 0, wet = 0; float peak = 0, jump = 0; int when = 0; bool sane = true, same = true; };
+struct Heard { double dry = 0, wet = 0; float peak = 0, jump = 0; int when = 0; bool sane = true, same = true, mono = true; };
 // plays `seconds`; `at(block)` may change the lane as it goes. Loudness is taken after the first second
 template <class F>
 Heard play(Lane& lane, int kind, float seconds, F at) {
@@ -102,6 +102,7 @@ Heard play(Lane& lane, int kind, float seconds, F at) {
         for (int i = 0; i < kBlock; ++i) {
             h.sane = h.sane && std::isfinite(l[i]) && std::isfinite(r[i]);
             h.same = h.same && l[i] == x[i] && r[i] == x[i];
+            h.mono = h.mono && l[i] == r[i];
             h.peak = std::max({h.peak, std::fabs(l[i]), std::fabs(r[i])});
             if (std::fabs(l[i] - 2.0f * last + before) > h.jump) h.when = b;
             h.jump = std::max(h.jump, std::fabs(l[i] - 2.0f * last + before));   // (the second difference: a sine has next to none, a step all of its height)
@@ -141,6 +142,15 @@ int main(int argc, char** argv) {
         bool ids = true, rows = true;
         for (int e = 0; e < count(); ++e) {
             const EffectDesc& d = *at(e);
+            bool mono = true;   // what goes in the same on both sides comes out so, in every preset: WIDTH's list
+            for (int p = 0; p < d.nPresets; ++p) {
+                Lane lane;
+                lane.put(0, &d, 0);
+                std::memcpy(lane.s.rec[0].v, d.presets[p].v, sizeof lane.s.rec[0].v);
+                lane.lay();
+                mono = mono && play(lane, DRUM, 2.0f).mono;
+            }
+            ok(mono == keepsMono(d.id), (std::string(d.name) + ": keepsMono() says what it does to a mono lane").c_str());
             ids = ids && find(d.id) == &d && !std::strcmp(d.params[WET].name, "WET") && !std::strcmp(d.params[MODEL].name, "MODEL") && d.params[MODEL].hi + 1 == d.nModels;
             for (int m = 0; m < d.nModels; ++m) {
                 rows = rows && d.pages[m][cap::kPageKnobs - 1] == WET;

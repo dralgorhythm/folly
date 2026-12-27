@@ -357,11 +357,13 @@ void saysWhatToTurn() {
         Open o(MixPages::LaneEq);
         Sound& s = o.r.pj->sounds[kLane];
         s.engine = core::unit::Fm; s.slots = {}; s.colour[engines::colour::PAN] = 0;
-        ok(word(o, 7) == "NEEDS PAN OR EFFECT" && s.colour[engines::colour::WIDTH] == 100, "WIDTH on a lane in the middle stays: " + o.toast());
+        ok(word(o, 7) == "NEEDS A STEREO SOUND" && s.colour[engines::colour::WIDTH] == 100, "WIDTH on a lane in the middle stays: " + o.toast());
         s.colour[engines::colour::PAN] = 300;
         ok(word(o, 7).empty() && s.colour[engines::colour::WIDTH] != 100, "WIDTH turns on a lane with PAN");
         s.colour[engines::colour::PAN] = 0; s.colour[engines::colour::WIDTH] = 100; s.slots.rec[1].effect = core::unit::LaneRoom;
-        ok(word(o, 7).empty() && s.colour[engines::colour::WIDTH] != 100, "WIDTH turns on a lane with an effect");
+        ok(word(o, 7).empty() && s.colour[engines::colour::WIDTH] != 100, "WIDTH turns on a lane with ROOM");
+        s.colour[engines::colour::WIDTH] = 100; s.slots.rec[1].effect = core::unit::LaneCrush;
+        ok(word(o, 7) == "NEEDS A STEREO SOUND" && s.colour[engines::colour::WIDTH] == 100, "CRUSH leaves a mono lane mono: " + o.toast());
     }
     for (const int page : {(int)MixPages::SendA, (int)MixPages::SendB}) {
         Open o(page);

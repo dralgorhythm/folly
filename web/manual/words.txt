@@ -267,7 +267,7 @@ LOW FREQ: Where its bass ends. Turn it down and `LOW` moves only the deepest not
 HIGH FREQ: Where its top begins. Turn it up and `HIGH` moves only the air.
 TILT: Leans the whole lane, darker to the left and brighter to the right.
 LOW CUT: Takes out everything under it. It makes room for the kick.
-WIDTH: How far the lane spreads between the speakers. All the way down it is mono. A lane that is the same on both sides has nothing to spread: give it `PAN` or an effect first.
+WIDTH: How far the lane spreads between the speakers. All the way down it is mono. A mono lane has nothing to spread: give it `PAN`, or an effect such as `CHORUS` or `ROOM`, first.
 
 [WHOLE MIX EQ]
 LOW: The bass of everything, up or down.

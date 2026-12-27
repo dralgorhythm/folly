@@ -136,12 +136,12 @@ static void dimOut(const BindCtx& x, int v, Cell& c) {
     dimHereOnly(x, v, c);
     if (!c.dis && !channelOut(x.pj, x.midiLane)) { c.dis = true; c.why = Toast::NeedsMidiChannel; }
 }
-// A lane that is the same left and right has nothing for WIDTH: its engine is one channel (engines::kMono; a sample is too), it sits in the middle, and no effect is on it
+// A lane that is the same left and right has nothing for WIDTH: its engine is one channel (engines::kMono; a sample is too), it sits in the middle, and no effect on it moves the sides apart
 static void dimOneSided(const BindCtx& x, int, Cell& c) {
     const Sound& s = x.pj.sounds[x.arg];
     const engines::EngineDesc* const d = engines::find(s.engine);
     bool two = (d && !(d->flags & engines::kMono)) || s.colour[engines::colour::PAN] || moved(s.movers, cap::kMovers, MTGT_PAN);
-    for (const auto& r : s.slots.rec) two = two || r.effect;
+    for (const auto& r : s.slots.rec) two = two || !fx::lane::keepsMono(r.effect);
     if (!two) { c.dis = true; c.why = Toast::NeedsTwoSides; }
 }
 static void warnVoices(const BindCtx& x, int, Cell& c) { c.warn = voiceTotal(x.pj) > kVoiceBudget; }
