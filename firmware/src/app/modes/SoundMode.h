@@ -51,6 +51,7 @@ class SoundMode final : public ModeController {
         const core::ParamDef* def;
         int16_t* value;
         int key;
+        UnitId engine;   // the lane's engine as it was read, once, for the row: the write goes to that one only (Panel::soundValueTo)
     };
     bool descKnob(int page, int arg, DescKnob& k) const;
     int samplerCutoffNow(int v) const;
