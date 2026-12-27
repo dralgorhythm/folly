@@ -8,22 +8,19 @@
 #include "app/PanelState.h"
 #include "app/modes/Views.h"
 
-// The key map (WB02 #343, design section 17, T48): what every key does, as data. The device's toasts say only what happened (four words of
-// state); how to do something lives on one page generated from this table and the panel map (app/modes/Views.h): docs/KEYMAP.md and the
-// printable docs/keymap.html, written by tests/build/keymap_test and diffed by ctest keymap, so the page cannot go stale against the table.
-// A key that opens a page is in kViews; everything else a key does is a row here (a press row replaces its "opens" line). A new key behaviour is a new row, in the same PR.
-// The panel map on screen (SHIFT held) reads its SHIFT rows, and ctest key_answers presses every key on every page to hold the table to what they do.
+// What every key does, as data. tests/build/keymap_test generates docs/KEYMAP.md and docs/keymap.html from this table and the panel map (app/modes/Views.h);
+// ctest key_answers holds the table to what the keys do. A key that opens a page is in kViews; everything else is a row here (a press row replaces its
+// "opens" line).
 namespace app::keymap {
 
-// What is printed on a key: `print` as the screen draws it (a letter, or the symbol's glyph), `panel` its name in web/www/panel.js, whose drawings were
-// measured from photographs of the panel (ctest keymap holds the two tables together; the top right key is M on the unit we test on, R on the
-// two units in Randomwaves' photographs), `words` for a page without the glyphs.
+// `print` as the screen draws it, `panel` its name in web/www/panel.js (ctest keymap holds the two together), `words` for a page without the glyphs. The
+// top right key reads M on some units, R on others.
 struct Cap {
     Key key;
     const char* print;
     const char* panel;
     const char* words;
-    const char* at = nullptr;   // which one, where two keys print the same (M, F, S, the curve, the ring with a dot)
+    const char* at = nullptr;   // which one, where two keys print the same
 };
 inline constexpr Cap kCaps[] = {
     {Key::Stop, "\xE2\x96\xA0", "stop", "square"}, {Key::Play, "\xE2\x96\xB6", "play", "triangle"}, {Key::Rec, GLYPH_REC, "ring", "large ring"},
@@ -46,11 +43,11 @@ constexpr const Cap* capRow(Key k) {
 }
 constexpr const char* capOf(Key k) { const Cap* c = capRow(k); return c ? c->print : "?"; }
 
-constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }   // the left keypad; the rest is the right block
+constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }
 
-constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys (they are layer keys, not a Key)
+constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys
 
-enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };   // a press; SHIFT + it; held; pressed twice; with REC held; with TEMP held
+enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };
 enum class Where : uint8_t { Any, Home, Step, Fx, Harmony, Setup, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Notes, Taught };   // on every page; on HOME; on STEP; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on NOTES
 
 struct Gesture {
@@ -59,16 +56,15 @@ struct Gesture {
     Where where;
     const char* does;   // a phrase, lower case, no full stop
     bool built;         // false: the key says so on the device and does nothing yet
-    const char* brief = nullptr;   // the few words the panel map (SHIFT held: gfx drawShiftMap) has for a SHIFT row, or for what a key is on that page, at most 11 characters
+    const char* brief = nullptr;   // at most 11 characters: a SHIFT row on the panel map (gfx drawShiftMap), or what a key is on that page
 };
 
-// The keys of the three upper rows on the right, held (not PROJECTS and SOUNDS: a song or a sound taken there belongs to no page that was before)
+// Not PROJECTS and SOUNDS: what is taken there stays
 inline constexpr const char* kBorrow = "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step";
 
-// The keys of the two pages of a lane's steps, on their own page
 inline constexpr const char* kWholeLane = "a step picked: the knobs are the whole lane's again. None: back to the page before";
 
-// In panel order: the left keypad, then the right block, then the lane keys. Taken from app::Ui (keyDown, pressKey, the modes' key()).
+// In panel order: the left keypad, the right block, the lane keys.
 inline constexpr Gesture kGestures[] = {
     {Key::Stop, How::Tap, Where::Any, "stop (and cancel an export)", true},
     {Key::Play, How::Tap, Where::Any, "play, or stop", true},
@@ -213,7 +209,7 @@ inline constexpr Gesture kGestures[] = {
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 
-// What the device itself reads: the rows with a `brief`, without the sentences (they are for the manual and the tests, and would be 4 KB of flash).
+// What the device itself reads: without the sentences, which would be 4 KB of flash.
 struct Brief { Key key; How how; Where where; const char* brief; };
 constexpr int briefCount() {
     int n = 0;
@@ -229,7 +225,7 @@ constexpr Briefs briefs() {
 }
 inline constexpr Briefs kBriefs = briefs();
 
-// What a key that opens no page is called on the panel map (SHIFT held), at most 10 characters; a page key shows its page's name (Views.h kViews).
+// At most 10 characters. A key that opens a page shows its page's name (kViews).
 constexpr const char* nameOf(Key k) {
     switch (k) {
         case Key::Stop: return "STOP"; case Key::Play: return "PLAY"; case Key::Rec: return "REC";
@@ -250,7 +246,7 @@ constexpr Where wider(Where w) {
     }
 }
 
-// The row for a press (or SHIFT + it) on a page: that page's first, then the wider set's, then anywhere's; null when none has a brief
+// The page's row first, then the wider sets'; null when none has a brief
 inline const Brief* briefAt(Key k, bool shift, Where here) {
     for (Where w = here;; w = wider(w)) {
         for (const Brief& g : kBriefs.row)
@@ -258,14 +254,13 @@ inline const Brief* briefAt(Key k, bool shift, Where here) {
         if (w == Where::Any) return nullptr;
     }
 }
-inline const char* nameOn(Key k, Where here) {   // the key's name, as that page has it
+inline const char* nameOn(Key k, Where here) {
     const Brief* g = briefAt(k, false, here);
     return g ? g->brief : nameOf(k);
 }
 // The SHIFT + key row for a page; null when nine dots change nothing about it
 inline const Brief* shiftRow(Key k, Where here) { return briefAt(k, true, here); }
 
-// The page as the rows name it
 inline Where whereAt(Place p, int face) {
     switch (p) {
         case Place::Home: return Where::Home;

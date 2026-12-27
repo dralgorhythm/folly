@@ -18,7 +18,7 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     int first = 0;
     const int n = findLocks(g, pos, &first);
     const int slice = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
-    for (const StepLock *l = g.locks + first, *end = l + n; l < end; ++l) {   // (one walk over them: a search for each was a third of HOME in a song full of locks)
+    for (const StepLock *l = g.locks + first, *end = l + n; l < end; ++l) {   // one walk: a search for each was a third of HOME in a song full of locks
         if (l->key < kLockStep) ++v.nLocks;
         if (l->key == lockKeyOfStep(LS_CHORD)) v.chord = clampi(l->value, 0, kChordCount - 1);
         else if (l->key == lockKeyOfStep(LS_INV)) v.inv = l->value;
@@ -38,7 +38,6 @@ void sampleName(Text& t, const Ui& ui, int lane) {
 }
 int slcMode(const Project& pj, int lane) { return pj.sounds[lane].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE]; }
 
-// the notes a step plays, where a picture puts them (a synth: drawnNotes; a sampler: semitones)
 ChordPlace chordPlace(const Ui& ui, const TransportView& tp) {
     if (!tp.playing || tp.shownStep < 0 || &ui.pattern() != &ui.project().grounds[tp.pat]) return {};
     const int now = tp.chordBar * cap::kStepsPerBar + tp.shownStep % cap::kStepsPerBar;
@@ -57,7 +56,6 @@ int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, in
     for (int r = 0; r < n; ++r) {
         const char* p = runs[r].s;
         while (*p) {
-            // the next word, with the spaces in front of it
             const char* q = p;
             while (*q == ' ') ++q;
             while (*q && *q != ' ') ++q;
@@ -68,7 +66,7 @@ int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, in
             for (int i = 0; i < len; ++i) word[i] = p[i];
             word[len] = 0;
             int w = Canvas::measure(*runs[r].f, word, runs[r].ls);
-            if (px + w > x + width && px > x) {   // wrap: drop the leading spaces on the new line
+            if (px + w > x + width && px > x) {
                 py += lineH;
                 px = x;
                 const char* t = word;
@@ -85,7 +83,7 @@ int drawRuns(Canvas& cv, int x, int y, int width, int lineH, const Run* runs, in
     return py + lineH;
 }
 
-// The words of `s` that go on one line no wider than w, into `line` (at least one: a single word can be wider). Returns where the next line starts.
+// No wider than w (but at least one word). Returns where the next line starts.
 static const char* lineOf(const Font& f, int w, const char* s, Str<64>& line) {
     line.clear();
     while (*s == ' ') ++s;
@@ -110,7 +108,7 @@ int wrapLines(const Font& f, int w, const char* s) {
     }
     return lines;
 }
-// Words of `s` laid into lines no wider than w, at most `maxLines` (the last one cut with an ellipsis if the words run on). Returns lines drawn.
+// The last line is cut with an ellipsis if the words run on. Returns lines drawn.
 int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxLines, const char* s, uint32_t c, Align a) {
     int lines = 0;
     while (s && *s && lines < maxLines) {
@@ -119,20 +117,19 @@ int wrapText(Canvas& cv, const Font& f, int x, int y, int w, int lineH, int maxL
         const char* const next = lineOf(f, w, s, line);
         if (line.empty()) break;
         const bool last = lines == maxLines - 1 && *next;
-        cv.text(f, a == Align::Center ? x + w / 2 : x, y + lines * lineH, last ? s : line.c_str(), c, a, 0, w);   // (a single word can be wider than the line)
+        cv.text(f, a == Align::Center ? x + w / 2 : x, y + lines * lineH, last ? s : line.c_str(), c, a, 0, w);   // a single word can be wider than the line
         ++lines;
         s = next;
     }
     return lines;
 }
-// A line in the list face; one that is wider than w in the narrower label face, and cut only when that is too wide as well. Returns its width.
+// In the narrower label face when wider than w, cut only when that is too wide as well. Returns its width.
 int fitText(Canvas& cv, int x, int y, int w, const char* s, uint32_t c, Align a, int alpha) {
     if (Canvas::measure(F::kMono400_16, s) <= w) return cv.text(F::kMono400_16, x, y, s, c, a, 0, 0, alpha);
     return cv.text(F::kDisplay600_16, x, y + 1, s, c, a, 0, w, alpha);
 }
 int capX(int i) { return kKnobCx[i % 4] - kCapW / 2; }
 
-// A capsule: a soft drop shadow, the translucent body, and a faint edge; `lit` (a colour, 0 none) tints it and draws its edge in that colour.
 void capsule(Canvas& cv, int x, int y, int w, int h, uint32_t lit, int r) {
     cv.fill(x + 2, y + 3, w, h, kScreenBg, kCapShadow, r);
     cv.fill(x, y, w, h, kCapFill, kCapAlpha, r);
@@ -150,23 +147,21 @@ void caption(Canvas& cv, const char* s) {   // top right: the top left is the PA
     cv.text(F::kDisplay600_16, kWidth - 24, kMainTop + textTopFromBaseline(F::kDisplay600_16, 28), s, kDim, Align::Right);
 }
 
-// What a page adds to the place the footer names (Screen.cpp drawPill), top left: which lanes a World plays, why a sound's picture stands still.
 void note(Canvas& cv, const char* s) {
     if (!*s) return;
-    cv.fill(15, 90, Canvas::measure(F::kDisplay600_16, s, kLs06) + 18, 27, 0x0c0e18, 170, 6);   // a painted sky under it may be pale
+    cv.fill(15, 90, Canvas::measure(F::kDisplay600_16, s, kLs06) + 18, 27, 0x0c0e18, 170, 6);
     cv.text(F::kDisplay600_16, 24, 95, s, kCapInk, Align::Left, kLs06);
 }
 
 void footer(Canvas& cv, const char* s) {
     const int y = kMainTop + textTopFromBaseline(F::kDisplay600_16, kFootBase);
-    cv.fill(16, y - 3, Canvas::measure(F::kDisplay600_16, s) + 16, 25, 0x0c0e18, 170, 6);   // it may lie on a scene
+    cv.fill(16, y - 3, Canvas::measure(F::kDisplay600_16, s) + 16, 25, 0x0c0e18, 170, 6);
     cv.text(F::kDisplay600_16, 24, y, s, kCapInk);
 }
 
-// ---- a set's big moments (gfx/Moments.h), as light: in steps an art pixel or more deep, each fainter than the last
 constexpr uint32_t kLimelight = 0xffd68a;
 
-// A Round's cards: they come in from the right one after the other, stand along the foot and sink into it.
+// In from the right one after the other, then into the foot.
 static void drawDeal(Canvas& cv, uint32_t ms) {
     constexpr int kCards = 8, kW = 36, kH = 51, kBand = 12, kFrom = 60, kFoot = kSideY - 6;
     constexpr float kEach = 70.0f, kFly = 380.0f, kStay = 900.0f, kSink = 200.0f;
@@ -184,13 +179,12 @@ static void drawDeal(Canvas& cv, uint32_t ms) {
     }
 }
 
-// A light or a shade as wide as the page is sent as whole rows of the screen's tiles, so each stays as it is while the edge goes on: a picture sends the few rows
-// that changed, not all of them.
+// Filled in whole rows of the screen's tiles, so a picture sends only the few rows that changed.
 void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
     constexpr int kRow = 20, kRows = kHeight / kRow, kBands = 5;   // board/Lcd.h's tiles
     const Moments& m = f.moments;
-    if (m.shade > 0.0f) {   // the top row first, each in kSteps of its own depth
-        constexpr float kSteps = 5.0f, kAfter = 1.2f;   // how long the last row waits, in a row's own time
+    if (m.shade > 0.0f) {
+        constexpr float kSteps = 5.0f, kAfter = 1.2f;
         for (int r = 0; r < kRows; ++r) {
             const float in = m.shade * (1.0f + kAfter) - kAfter * (float)r / kRows, deep = in <= 0.0f ? 0.0f : in >= 1.0f ? 1.0f : (float)(int)(in * kSteps) / kSteps;
             const int a = jr(deep * (scene ? 115.0f : 55.0f) * (1.0f - (float)r / (kRows + 3)));
@@ -204,12 +198,11 @@ void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
         head = kHeight - 2 * kEach - jr(t * (1.6f - 0.6f * t) * (float)(kHeight + kTail - 2 * kEach));
         foot = head + kTail < kHeight ? head + kTail : kHeight;
     }
-    // Up from the foot, and gone where the drop has been. Each row comes in on its own, the foot first, and the higher it is the less it gets, down to the least the
-    // screen can show: so the light has no edge, on its way or when it is full. kStep: what Canvas tells apart, a smaller change would only send the row again.
+    // Each row on its own and the higher the less, down to the least the screen can show, so the light has no edge. kStep: what Canvas tells apart, a smaller change would only send the row again.
     constexpr int kStep = 8, kLeast = 2 * kStep, kSwell = 9;   // kSwell: the rows PEAK's beat reaches
-    constexpr uint32_t kFaint = 0xffb060;   // the least light: the panel has more greens than reds, and limelight this thin looks green on HOME's black
+    constexpr uint32_t kFaint = 0xffb060;   // limelight this thin looks green on HOME's black: the panel has more greens than reds
     const auto lit = [](float in, int up, int rows, int most) {   // `up`: rows from the foot
-        constexpr float kAfter = 1.2f;   // how long the top row waits, in a row's own time
+        constexpr float kAfter = 1.2f;
         const float far = (float)up / (float)(rows - 1), on = in * (1.0f + kAfter) - kAfter * far;
         const int a = on <= 0.0f || up >= rows ? 0 : (int)(((float)most - (float)(most - kLeast) * far) * (on < 1.0f ? on : 1.0f)) / kStep * kStep;
         return a < kLeast ? 0 : a;
@@ -218,7 +211,7 @@ void drawMoments(Canvas& cv, const UiFrameState& f, bool scene) {
         const int climb = lit(m.climb, kRows - 1 - r, kRows, 110), swell = lit(m.swell, kRows - 1 - r, kSwell, 80), a = climb > swell ? climb : swell;
         if (a) cv.fill(0, r * kRow, kWidth, (r + 1) * kRow < foot ? kRow : foot - r * kRow, a == kLeast ? kFaint : kLimelight, a);
     }
-    if (m.drop < Moments::kSweepMs)   // up and out at the top, its tail after it
+    if (m.drop < Moments::kSweepMs)
         for (int k = 0; k < kBands; ++k) cv.fill(0, head + k * kEach, kWidth, kEach, kLimelight, 190 * (kBands - k) / kBands);
     if (m.song < Moments::kAcrossMs) {
         constexpr int kEach = 30;

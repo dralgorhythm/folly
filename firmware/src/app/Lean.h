@@ -5,20 +5,18 @@
 #include "app/Model.h"
 #include "app/Params.h"
 
-// LEAN as the panel and the pictures show it (LaneHead::lean; the sequencer plays it: Sequencer.h).
 namespace app {
 
-// The earliest a lane can LEAN: a loop runs on the song's clock, its slices not known a step ahead, so it only leans late
+// A loop's slices are not known a step ahead, so it only leans late.
 inline int leanFloor(const Project& pj, const LaneHead& h, int lane) {
     return loopRuns(pj, h, lane) ? 0 : lim::kLean.lo;
 }
-// How far the lane's hits sound off their lines, in ticks
+// In ticks.
 inline int leanOf(const Project& pj, const LaneHead& h, int lane) {
     const int lo = leanFloor(pj, h, lane);
     return h.lean < lo ? lo : h.lean;
 }
 
-// A place off the grid, in ticks, as every knob that moves one says it: a step's NUDGE, the lane's LEAN
 inline void nudgeWords(Cell& c, int ticks) {
     if (!ticks) { c.value.add("ON GRID"); return; }
     c.value.sgn((ticks * 100 + (ticks > 0 ? 1 : -1) * cap::kTicksPerStep / 2) / cap::kTicksPerStep).ch('%');

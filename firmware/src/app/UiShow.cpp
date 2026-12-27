@@ -18,7 +18,7 @@ bool Ui::startShow() {
     if (held || kitPending(tp_.kit) || tp_.songKit.on || take_.count() || tp_.draft.n || fillHold_ != FH_NONE) { say(Toast::StopToType); return false; }
 
     const uint32_t now = clock_.nowMs();
-    keepAt_ = now - kKeepMs;   // what the player has goes to the card first, if it is not there yet
+    keepAt_ = now - kKeepMs;   // what the player has goes to the card first
     keepWork(now);
     undo_.finish();
     engine_.quiet();
@@ -66,22 +66,22 @@ void Ui::showPlays() {
     tp_.playing = 1;   // last: the sequencer starts on this
 }
 
-// Every pass: the page to look at, and the times round. HOME and the worlds that play, in turn.
+// Every pass: the times round, and the page to look at, HOME and the Worlds that play in turn.
 void Ui::showTick() {
-    if (show_.waits) {   // its drums may be on the card (DemoSet.cpp): bar 1 has them, or has waited long enough for a card that does not answer
+    if (show_.waits) {   // its drums may be on the card (DemoSet.cpp)
         constexpr uint32_t kWaitMs = 4000;
         if (!card_.songReady() && clock_.nowMs() - show_.since < kWaitMs) return;
         showPlays();
     }
-    if (tp_.songRound != show_.round) { show_.round = tp_.songRound; ++show_.starts; show_.page = -1; }   // (PLAY counts one)
+    if (tp_.songRound != show_.round) { show_.round = tp_.songRound; ++show_.starts; show_.page = -1; }   // PLAY counts one
     constexpr int kPageBars = 8, kPages = 4;
     const int step = tp_.gstep < 0 ? 0 : tp_.gstep, page = step / (kPageBars * cap::kStepsPerBar) % kPages;
     if (page == show_.page) return;
     if (show_.page < 0) say(Toast::ShowOn);
     show_.page = page;
     int lane = -1;
-    for (int l = 0; page % 2 && l < kLanes; ++l)   // count-ok: every other page is a world's
-        if (heardFrom(pattern().lanes[l]) == SRC_WORLD && pattern().lanes[l].world == page / 2) { lane = l; break; }   // count-ok: the two slots in turn
+    for (int l = 0; page % 2 && l < kLanes; ++l)   // every other page is a World's
+        if (heardFrom(pattern().lanes[l]) == SRC_WORLD && pattern().lanes[l].world == page / 2) { lane = l; break; }   // the two slots in turn
     ps.sel = lane < 0 ? 0 : lane;
     setMode(lane < 0 ? Mode::Play : Mode::World);
 }
@@ -115,7 +115,7 @@ void Ui::endShow() {
     dirty();
 }
 
-// True: `input` is the show's, and the panel does nothing with it.
+// True: `input` is the show's, and the panel must do nothing with it.
 bool Ui::showTook(int input, bool down) {
     constexpr uint32_t kTurnRestMs = 300;   // a knob still turning is the turn that ended it
     const uint32_t now = clock_.nowMs();

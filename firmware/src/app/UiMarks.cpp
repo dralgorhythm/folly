@@ -2,8 +2,7 @@
 #include "app/Performers.h"
 #include "app/Ui.h"
 
-// Where a knob stands, and where its mark goes while a card or the song holds its value: worked out for every frame a page draws, with the values
-// put home for a moment and the audio held. So this file runs from flash, where the rest of the panel runs from SDRAM.
+// Where a knob stands, and where its mark goes while a card or the song holds its value. Worked out for every frame a page draws, with the audio held, so this file runs from flash; the rest of the panel runs from SDRAM.
 namespace app {
 
 // The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the other faces of Mode::Info and Mode::Song
@@ -25,10 +24,7 @@ ModeController& Ui::controller() {
 
 const ModeController& Ui::controller() const { return const_cast<Ui*>(this)->controller(); }
 
-// What a field binding can reach (Binding.h)
-// (const, because describe() reads through it while drawing. One context serves describe and apply: the Project it reaches is the Ui's by
-// reference anyway, and the REC settings are cast back for the same reason. A read-only BindCtx would drop the cast.) The step's extras are locks in
-// the model: they are loaded into ex_ here, and apply() writes them back (storeStepEx).
+// What a field binding can reach (Binding.h). Const, as describe() reads through it while drawing; one context serves apply() too, hence the cast. The step's extras are locks: loaded into ex_ here, and apply() must write them back (putStepEx).
 BindCtx Ui::bindCtx(const Bind& bd) const {
     Ground& g = pj_.grounds[tp_.pat];
     ex_ = stepEx(ps.sel, ps.cursor);
@@ -36,8 +32,7 @@ BindCtx Ui::bindCtx(const Bind& bd) const {
     return BindCtx{pj_, g, g.lanes[ps.sel], stepAt(g, ps.sel, ps.cursor), ex_, const_cast<RecSettings&>(recSess_.settings()), ps.sel, ps.sel, bd.arg};
 }
 
-// The knob's bar without building the whole cell, the same value describe() would put on c.bar: B::Table from its row, this mode's bespoke knobs from
-// their controller, and the knobs Ui's own switch owns (ROOT, FOLDER, LENGTH, HITS) here. < 0: no bar (knobPlace then uses the place() path).
+// Must be what describe() would put on c.bar, without building the whole cell. < 0: no bar.
 float Ui::knobBar(const Bind& bd) const {
     if (bd.id == B::Table) return bindBar(bindDesc(bd.bd), bindCtx(bd));
     const float b = controller().bar(bd);
@@ -52,7 +47,7 @@ float Ui::knobBar(const Bind& bd) const {
         }
         case B::Length: return ln.len / (float)kLenMax;
         case B::Hits: return ln.len ? (float)laneHits(pattern(), ps.sel) / ln.len : 0.0f;
-        case B::Root: return isSamplerPart(ps.sel) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth root has no bar: knobPlace's own switch places it
+        case B::Root: return isSamplerPart(ps.sel) ? browser_.bar(pickFor(PickLane)) : -1.0f;   // a synth's root has no bar: placeOf places it
         default: return -1.0f;
     }
 }
@@ -68,7 +63,7 @@ float Ui::placeOf(const Bind& b, float* stop) const {
         else if (!mc.gap(b, gap)) switch (b.id) {
             case B::Hits: gap = ln.len ? 1.0f / (float)ln.len : 0.0f; break;
             case B::Length: gap = 1.0f / (float)kLenMax; break;
-            // the sample knobs: their place is in the folder, so the next stop is the folder's next sample (a step's knob has LANE at its left stop)
+            // the next stop is the folder's next sample
             case B::Folder: { int at = 0; const int folders = lib_.catsInUse(browser_.folder(pickFor(arg)), at); gap = folders > 1 ? 1.0f / (float)(folders - 1) : 0.0f; break; }
             case B::Root: { const int s = lib_.catSize(browser_.folder(pickFor(PickLane))); gap = s > 1 ? 1.0f / (float)(s - 1) : 0.0f; break; }
             default: break;
@@ -85,12 +80,12 @@ float Ui::placeOf(const Bind& b, float* stop) const {
     if (mc.place(b, v, lo, hi)) {
         const float p = at(v, lo, hi);
         float g = 0.0f;
-        if (stop && mc.gap(b, g)) *stop = g;   // (what the limits do not say: an octave is twelve of the 48)
+        if (stop && mc.gap(b, g)) *stop = g;   // what the limits do not say: an octave is twelve of the 48
         return p;
     }
     switch (b.id) {   // the limits are apply()'s
         case B::Root: {
-            if (isSamplerPart(ps.sel)) return -1.0f;   // (a sample knob's place is its cell's bar: below 0 here means no samples)
+            if (isSamplerPart(ps.sel)) return -1.0f;   // a sample knob's place is its cell's bar: below 0 here means no samples
             const float p = at(ln.root, lim::kRoot.lo, lim::kRoot.hi);
             if (stop && noteLane()) *stop *= (float)kOctave;
             return p;
@@ -99,16 +94,15 @@ float Ui::placeOf(const Bind& b, float* stop) const {
     }
 }
 
-// The two below hold the audio while they look, once a picture: a sample knob is left out, and BROWSE, whose knobs move a list. No card moves a sample and no
-// song holds one (knobAt), and its place takes walks of the whole sample list: milliseconds, with a full card.
-void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the eight knobs
+// songHomes and cardHomes hold the audio while they look, once a picture. Sample knobs and BROWSE are left out: no card or song moves a sample, and its place walks the whole list, milliseconds with a full card.
+void Ui::songHomes(const Bind b[8], float home[8]) const {
     if (!tp_.knobs.n || ps.mode == Mode::Browse) return;
-    float now[8];   // count-ok: the eight knobs
-    const AudioHold hold(engine_);   // (the values are put back before the audio goes on)
+    float now[8];
+    const AudioHold hold(engine_);   // the values are put back before the audio goes on
     const KnobLog& log = tp_.knobs;
     for (int i = 0; i < log.n; ++i) wasHeld_[i] = log.k[i].home;
-    for (int atHome = 0; atHome < 2; ++atHome) {   // count-ok: as it is, then at home; after each the two change places
-        for (int i = 0; i < 8; ++i) {   // count-ok: the eight knobs
+    for (int atHome = 0; atHome < 2; ++atHome) {   // as it is, then at home; after each the two change places
+        for (int i = 0; i < 8; ++i) {
             const float at = sampleKnob(b[i]) < 0 ? knobBar(b[i]) : -1.0f;
             if (!atHome) now[i] = at;
             else if (at >= 0.0f && at != now[i] && home[i] < 0.0f) home[i] = at < 1.0f ? at : 1.0f;
@@ -122,17 +116,17 @@ void Ui::songHomes(const Bind b[8], float home[8]) const {   // count-ok: the ei
     }
 }
 
-// Where each knob goes when the cards that hold its value lift; -1: none does. (An open lock shows the step's value, which no card moves.)
+// -1: no card moves it. An open lock shows the step's value, which no card moves.
 void Ui::cardHomes(const Bind* b, float* out) const {
-    for (int i = 0; i < 8; ++i) out[i] = -1.0f;   // count-ok: the eight knobs
+    for (int i = 0; i < 8; ++i) out[i] = -1.0f;
     if (ps.lockOn || ps.mode == Mode::Browse || !tp_.cards.any()) return;
-    float now[8];   // count-ok: the same
-    for (int i = 0; i < 8; ++i) now[i] = sampleKnob(b[i]) < 0 ? placeOf(b[i], nullptr) : -1.0f;   // count-ok: the same
+    float now[8];
+    for (int i = 0; i < 8; ++i) now[i] = sampleKnob(b[i]) < 0 ? placeOf(b[i], nullptr) : -1.0f;
     {
         const AudioHold hold(engine_);
-        tp_.cards.beneath(pj_, [&] { for (int i = 0; i < 8; ++i) if (now[i] >= 0.0f) out[i] = placeOf(b[i], nullptr); });   // count-ok: the same
+        tp_.cards.beneath(pj_, [&] { for (int i = 0; i < 8; ++i) if (now[i] >= 0.0f) out[i] = placeOf(b[i], nullptr); });
     }
-    for (int i = 0; i < 8; ++i) if (now[i] < 0.0f || fabsf(out[i] - now[i]) < 1e-4f) out[i] = -1.0f;   // count-ok: the same
+    for (int i = 0; i < 8; ++i) if (now[i] < 0.0f || fabsf(out[i] - now[i]) < 1e-4f) out[i] = -1.0f;
 }
 
 }  // namespace app

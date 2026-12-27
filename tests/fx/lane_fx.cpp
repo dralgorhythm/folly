@@ -1,5 +1,4 @@
-// The effects a lane holds (fx/lane/LaneFx.h): every effect in every place and order, at any WET, without a click, a runaway or a change of loudness;
-// WET at 0 is the lane itself; a tail rings out and then nothing runs. `lane_fx --levels` prints how loud each preset is against dry.
+// The effects a lane holds (fx/lane/LaneFx.h), in every place and order, at any WET. `lane_fx --levels` prints how loud each preset is against dry.
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -32,7 +31,6 @@ using Sound = std::vector<float>;
 
 enum Kind { DRUM, BASS, PAD, SINE, KINDS };
 const char* const kKind[] = {"drum", "bass", "pad", "sine"};
-// four seconds of a lane, from a drum to a chord held through
 float source(int kind, int i, uint32_t& rng) {
     const float t = (float)i / kSr, beat = std::fmod(t, 0.5f);
     const auto saw = [&](float hz) { return 2.0f * std::fmod(t * hz, 1.0f) - 1.0f; };
@@ -49,7 +47,7 @@ float source(int kind, int i, uint32_t& rng) {
 // its steps, or its clipping, are the effect: corners and new harmonics are no fault there
 bool edgy(const EffectDesc& d) { return d.id == core::unit::LaneCrush || d.id == core::unit::LaneAmp; }
 
-// a fold makes new harmonics and a choir sings its own: those count for no fault either, but only as far as they are there with nothing moved
+// new harmonics are the effect here too, but only as far as they are there with nothing moved
 bool rich(const EffectDesc& d) { return d.id == core::unit::LaneSinger || d.id == core::unit::LaneCrease; }
 
 struct Lane {
@@ -63,8 +61,8 @@ struct Lane {
     Song song;
     double at = 0.0;       // samples since PLAY
     uint8_t notes[Place::kNotes] = {};   // what it strikes
-    bool hit = false;      // the lane strikes a note in this block
-    bool playing = false;  // (then only an effect that plays with the bar hears the difference)
+    bool hit = false;
+    bool playing = false;  // only an effect that plays with the bar hears the difference
     Lane() {
         for (int i = 0; i < cap::kLaneFx; ++i) { amps[i].prepare(kSr); holder[i] = LaneFxPool::kFreeAmp; }
         pool->setAmps(amps.get(), holder, cap::kLaneFx);
@@ -87,7 +85,7 @@ struct Lane {
 };
 
 struct Heard { double dry = 0, wet = 0; float peak = 0, jump = 0; int when = 0; bool sane = true, same = true, mono = true; };
-// plays `seconds`; `at(block)` may change the lane as it goes. Loudness is taken after the first second
+// `at(block)` may change the lane as it goes. Loudness is taken after the first second.
 template <class F>
 Heard play(Lane& lane, int kind, float seconds, F at) {
     Heard h;
@@ -105,7 +103,7 @@ Heard play(Lane& lane, int kind, float seconds, F at) {
             h.mono = h.mono && l[i] == r[i];
             h.peak = std::max({h.peak, std::fabs(l[i]), std::fabs(r[i])});
             if (std::fabs(l[i] - 2.0f * last + before) > h.jump) h.when = b;
-            h.jump = std::max(h.jump, std::fabs(l[i] - 2.0f * last + before));   // (the second difference: a sine has next to none, a step all of its height)
+            h.jump = std::max(h.jump, std::fabs(l[i] - 2.0f * last + before));   // the second difference: a sine has next to none, a step all of its height
             before = last;
             last = l[i];
             if (b * kBlock < (int)kSr) continue;
@@ -142,7 +140,7 @@ int main(int argc, char** argv) {
         bool ids = true, rows = true;
         for (int e = 0; e < count(); ++e) {
             const EffectDesc& d = *at(e);
-            bool mono = true;   // what goes in the same on both sides comes out so, in every preset: WIDTH's list
+            bool mono = true;
             for (int p = 0; p < d.nPresets; ++p) {
                 Lane lane;
                 lane.put(0, &d, 0);
@@ -190,7 +188,7 @@ int main(int argc, char** argv) {
         unknown.lay();
         ok(same && idle && unknown.chain.idle(), "WET at 0, and an effect this build lacks: the lane itself, bit for bit, and nothing runs");
     }
-    {   // every three of them in every order, at three WETs
+    {
         bool sane = true;
         float peak = 0.0f;
         for (int a = 0; a < count(); ++a) for (int b = 0; b < count(); ++b) for (int c = 0; c < count(); ++c)
@@ -225,7 +223,7 @@ int main(int argc, char** argv) {
             }
         ok(worst <= 2.0f, "WET changes the sound and not how loud it is: within 2 dB of dry");
     }
-    {   // halfway is halfway: an effect that is the same sound, changed, has to keep step with it, or the two cancel (#1327: AMP turns the low notes)
+    {   // an effect that is the same sound, changed, must keep step with it, or the two cancel (AMP turns the low notes)
         float worst = 0.0f;
         std::string where;
         for (int e = 0; e < count(); ++e)
@@ -247,7 +245,7 @@ int main(int argc, char** argv) {
         printf("     the worst: %s, %+.1f dB\n", where.c_str(), worst);
         ok(std::fabs(worst) < 2.0f, "WET at 25, 50 and 75%: between its two ends, nothing hollow");
     }
-    {   // AMP under a clean sine, DRIVE down: WET thrown, the cheaper way in and out, another model
+    {
         const EffectDesc* amp = find(core::unit::LaneAmp);
         float worst = 0.0f, peak = 0.0f;
         for (int m = 0; m < amp->nModels; ++m)
@@ -275,7 +273,7 @@ int main(int argc, char** argv) {
         printf("     sharpest corner %.4f, peak %.2f of a sine of 0.30\n", worst, peak);
         ok(worst < 0.05f && peak < 0.5f, "AMP: no click from WET, its cheaper way or its model");
     }
-    {   // hands: an effect, its place and its WET change under a held sine
+    {
         float moved = 0.0f;
         const char* where = "";
         for (int e = 0; e < count(); ++e) {
@@ -294,7 +292,7 @@ int main(int argc, char** argv) {
                 if (b == 5000) { lane.put(1, nullptr, 0); lane.lay(); }
             });
             printf("     %-7s sharpest corner %.4f, in block %d\n", at(e)->name, h.jump, h.when);
-            float own = 0.0f;   // held, and twice in a row, as `other` is for a while above
+            float own = 0.0f;   // held, and twice in a row, as `other` is above
             for (const EffectDesc* d : {at(e), other}) {
                 if (!rich(*d)) continue;
                 Lane still;
@@ -310,7 +308,7 @@ int main(int argc, char** argv) {
         printf("     the worst: %s. A sample dropped from this sine is %.2f\n", where, 0.3f);
         ok(moved < 0.01f, "another effect, another order, WET thrown from end to end: no click");
     }
-    {   // every knob of every model, thrown from end to end under a held sine: what comes up above 4 kHz, against the sine
+    {   // what comes up above 4 kHz, against the sine
         const auto above = [](std::vector<float> x) {
             double e = 0;
             for (int pass = 0; pass < 2; ++pass) {   // 24 dB an octave
@@ -357,7 +355,7 @@ int main(int argc, char** argv) {
                         float own = -200.0f;
                         for (int k = 0; k <= 8; ++k) own = std::max(own, run(d.params[p].lo + (d.params[p].hi - d.params[p].lo) * k / 8));   // nine places of the knob
                         printf("     %s %s: %.0f dB, held %.0f\n", name.c_str(), knob.c_str(), a, own);
-                        if (a < own + (p == MODEL ? 8.0f : 2.0f)) continue;   // (halfway to another MODEL is a third sound)
+                        if (a < own + (p == MODEL ? 8.0f : 2.0f)) continue;   // halfway to another MODEL is a third sound
                     }
                     if (a > -60.0f) printf("     %s %s: %.0f dB\n", name.c_str(), knob.c_str(), a);
                     if (a > worst) { worst = a; where = name + " " + knob; }
@@ -366,7 +364,7 @@ int main(int argc, char** argv) {
         printf("     the worst: %s, %.0f dB\n", where.c_str(), worst);
         ok(worst < -50.0f, "a knob thrown from end to end glides: no click");
     }
-    {   // DELAY's MODEL turned to LORES and back: no corner sharper than a held sample's own
+    {
         const auto run = [&](bool turned) {
             Lane lane;
             lane.put(0, find(core::unit::LaneDelay), 1000);
@@ -381,7 +379,7 @@ int main(int argc, char** argv) {
         printf("     LORES's own corner %.3f, turned there and back %.3f\n", own, turned);
         ok(turned < 1.3f * own, "DELAY's MODEL turned to LORES starts on what is there: no click");
     }
-    {   // another preset under a held note: ROOM's lines change length, AMP its model (the two that add next to no harmonics of their own)
+    {   // ROOM's lines change length, AMP its model (both add next to no harmonics)
         const auto turned = [&](uint16_t id, int from, int to) {
             const EffectDesc& d = *find(id);
             Lane lane;
@@ -391,10 +389,10 @@ int main(int argc, char** argv) {
             return play(lane, SINE, 5.0f, [&](int b) { if (b > 400 && b % 600 == 0) put(b / 600 % 2 ? to : from); }).jump;
         };
         const float room = std::max(turned(core::unit::LaneRoom, 0, 2), turned(core::unit::LaneRoom, 1, 3)), amp = turned(core::unit::LaneAmp, 0, 4);
-        printf("     sharpest corner: ROOM %.4f, AMP %.4f\n", room, amp);   // (0.045 and 0.009 before #1414)
+        printf("     sharpest corner: ROOM %.4f, AMP %.4f\n", room, amp);
         ok(room < 0.008f && amp < 0.0035f, "ROOM and AMP change preset under a held note: no tick");
     }
-    {   // AMP's BASS thrown from end to end under a held note: the filters get there in steps too small to hear (0.015 in one go)
+    {   // BASS' filters get there in steps (0.015 in one go)
         Lane lane;
         lane.put(0, find(core::unit::LaneAmp), 1000);
         lane.s.rec[0].v[MODEL] = 0;
@@ -403,7 +401,7 @@ int main(int argc, char** argv) {
         printf("     AMP's BASS thrown: %.4f\n", jump);
         ok(jump < 0.006f, "AMP's BASS glides");
     }
-    {   // a tail, then silence, then nothing
+    {
         bool rang = true, slept = true;
         for (int e = 0; e < count(); ++e) {
             Lane lane;
@@ -416,7 +414,7 @@ int main(int argc, char** argv) {
         }
         ok(rang && slept, "the tail rings on when the lane stops, and then the effect sleeps");
     }
-    {   // ... at FEEDBACK's top too: LORES' steps fed their own rounding, and rang at half the note's level for good
+    {   // LORES' steps fed on their own rounding can ring for good
         bool slept = true;
         for (int crush : {0, 500, 750, 1000}) {
             Lane lane;
@@ -432,7 +430,7 @@ int main(int argc, char** argv) {
         }
         ok(slept, "DELAY at full FEEDBACK falls silent, whatever its CRUSH");
     }
-    {   // ... and so does everything else that feeds itself
+    {
         bool slept = true;
         for (int e = 0; e < count(); ++e) {
             const EffectDesc& d = *at(e);
@@ -456,7 +454,7 @@ int main(int argc, char** argv) {
         }
         ok(slept, "FEEDBACK or DECAY at the top: every effect falls silent and sleeps");
     }
-    {   // echoes and resonances in a row, FEEDBACK full: they pile up to a level and no further
+    {
         float peak = 0.0f, most = -99.0f;
         const auto pile = [&](const std::vector<uint16_t>& ids, int kind) {
             Lane lane;
@@ -479,10 +477,10 @@ int main(int argc, char** argv) {
             pile({LaneDelay, LaneDelay, LanePhaser}, kind);
             pile({LaneChorus, LanePhaser, LanePhaser}, kind);
         }
-        printf("     loudest peak %.2f, %+.1f dB over dry\n", peak, most);   // (above 10, and 30 dB, before #1427)
+        printf("     loudest peak %.2f, %+.1f dB over dry\n", peak, most);
         ok(peak < 3.5f && most < 20.0f, "FEEDBACK at full in every slot: no runaway");
     }
-    {   // ROOM runs at half the rate: what a high note leaves on the wrong side of it
+    {   // what a high note leaves on the wrong side of ROOM's half rate
         const auto wrong = [&](double hz) {
             Lane lane;
             lane.put(0, find(core::unit::LaneRoom), 1000);
@@ -513,7 +511,7 @@ int main(int argc, char** argv) {
         }
         ok(worst < -26.0f, "ROOM adds no second note over a high one");
     }
-    {   // ROOM's DECAY is the time to -60 dB
+    {
         const EffectDesc* room = find(core::unit::LaneRoom);
         bool good = true;
         for (int decay : {200, 500, 900}) {
@@ -540,10 +538,10 @@ int main(int argc, char** argv) {
         }
         ok(good, "ROOM falls as fast as DECAY says");
     }
-    {   // where PHASER's sweep is, for its page: up and down once a cycle, still while the lane is asleep, the middle where nothing runs
+    {
         Lane lane;
         lane.put(1, find(core::unit::LanePhaser), 1000);
-        lane.s.rec[1].v[kOwn] = 1000;   // (RATE at 6 Hz)
+        lane.s.rec[1].v[kOwn] = 1000;   // RATE at 6 Hz
         lane.lay();
         float lo = 1.0f, hi = 0.0f, was = -1.0f;
         int turns = 0;
@@ -558,10 +556,10 @@ int main(int argc, char** argv) {
         printf("     PHASER's sweep: %.2f to %.2f, %d turns in 2 s at 6 Hz\n", lo, hi, turns);
         ok(sane && lo < 0.01f && hi > 0.99f && turns >= 23 && turns <= 25, "a page can ask where PHASER's sweep is");
     }
-    {   // STUTTER, a sixteenth caught over the last beat of the bar, at 120 BPM: the hits 5513 samples apart are those of the line, not of a drummer
+    {   // STUTTER: a sixteenth is 5513 samples at 120 BPM
         constexpr int kStep = 11025 / 2, kBar = 88200, kCatch = 3 * kBar / 4;
         struct Out { std::vector<float> in, out; float lo = 1.0f, hi = 0.0f, before = 0.0f; };
-        // a burst that dies away, on each beat in `beats` of every bar, and what comes out of two bars
+        // a burst that dies away, on each beat in `beats` of every bar; two bars of output
         const auto run = [&](unsigned beats, int speed, int fade, bool playing) {
             Lane lane;
             lane.put(0, find(core::unit::LaneStutter), 1000);
@@ -588,7 +586,7 @@ int main(int argc, char** argv) {
             }
             return o;
         };
-        // how far out[at..] is from g times in[from..], going forward or back, as a share of the hit's own height. The first and last 200 are the seams'
+        // how far out[at..] is from g times in[from..], forward or back, as a share of the hit's height. The first and last 200 are the seams'.
         const auto off = [](const Out& o, int at, int from, float g, int by) {
             float d = 0.0f;
             for (int i = 200; i < kStep - 200; ++i) d = std::max(d, std::fabs(o.out[(size_t)(at + i)] - g * o.in[(size_t)(from + by * i)]));
@@ -619,12 +617,12 @@ int main(int argc, char** argv) {
         ok(soon > 0.5 * own, "while the song stands still a hit is caught at once");
         ok(once.before == 0.0f && once.lo < 0.05f && once.hi > 0.9f && once.hi <= 1.0f, "a page can ask how far a catch has gone");
     }
-    {   // PHASER standing still: three notches at a corner's tan 15, 45 and 75 degrees, what lies between grows with FEEDBACK, and the bass stays
+    {   // three notches at a corner's tan 15, 45 and 75 degrees
         const EffectDesc& d = *find(core::unit::LanePhaser);
         const float hz = 200.0f * std::pow(20.0f, 0.46f);
         const auto at = [&](int feedback, float times) {   // dB of a sine that many times the corner
             alignas(8) unsigned char state[cap::kFxStateBytes] = {};
-            const int16_t v[cap::kFxValues] = {1000, 0, 0, 0, 460, (int16_t)feedback, 0, 1000, 2};   // (RATE lowest, DEPTH 0)
+            const int16_t v[cap::kFxValues] = {1000, 0, 0, 0, 460, (int16_t)feedback, 0, 1000, 2};   // RATE lowest, DEPTH 0
             d.start(state, nullptr, kSr);
             d.set(state, v, {});
             double in = 0, out = 0;
@@ -648,7 +646,7 @@ int main(int argc, char** argv) {
         }
         ok(notched, "PHASER takes three notches out, FEEDBACK lifts what is between, and the bass keeps its level");
     }
-    {   // RESONATOR rings the chord of the song's key, in every scale; RING is the time to -60 dB; a page can read each string
+    {   // RING is the time to -60 dB
         const EffectDesc& d = *find(core::unit::LaneResonator);
         const int kNote = kOwn, kChord = kOwn + 1, kRingAt = kOwn + 2, kCut = kOwn + 5, kSeventh = 5, kTriad = 4;   // its values, two of its chords
         alignas(8) unsigned char state[cap::kFxStateBytes];
@@ -699,7 +697,7 @@ int main(int argc, char** argv) {
                         double best = 0, at = 0;
                         for (int c = -30; c <= 30; c += 2) { const double e = strength(x, hzOf(n + c * 0.01)); if (e > best) { best = e; at = c; } }
                         worst = std::max(worst, std::fabs(at));
-                        chords = chords && best > 100.0 * strength(x, hzOf(n + 0.5));   // it stands clear of the crack beside it
+                        chords = chords && best > 100.0 * strength(x, hzOf(n + 0.5));
                     }
                 }
         printf("     its strings: at most %.0f cents off\n", worst);
@@ -730,7 +728,7 @@ int main(int argc, char** argv) {
             }
         ok(rings, "RESONATOR rings as long as RING says, and each string's level goes with it");
     }
-    {   // BITS works from the start of its travel
+    {
         const EffectDesc* crush = find(core::unit::LaneCrush);
         const auto off = [&](int bits) {   // what BITS adds to a pad, against the pad, dB
             Lane a, b;
@@ -753,7 +751,7 @@ int main(int argc, char** argv) {
         printf("     BITS adds %.0f dB at 300, %.0f dB at 1000\n", third, all);
         ok(third > -38.0f && all > third + 15.0f, "BITS is heard in its first third");
     }
-    {   // a hit after a silence long enough for everything to sleep: every effect, in every place, behind every other, hears its attack. WET up all along, or opened by a lock on the hit
+    {   // a hit after a silence long enough for everything to sleep. WET up all along, or opened by a lock on the hit.
         bool same = true;
         for (int e = 0; e < count(); ++e)
             for (const bool lock : {false, true}) {
@@ -777,13 +775,13 @@ int main(int argc, char** argv) {
                 for (int f = 0; f < count(); ++f)
                     for (int fronts = 1; fronts < cap::kLaneFx; ++fronts) {
                         const float d = hit(at(f), fronts) - alone;
-                        if (std::fabs(d) > 1.0f) {   // (CRUSH matches its level over what came before, the tail in front of it too)
+                        if (std::fabs(d) > 1.0f) {   // CRUSH matches its level over what came before, the tail in front of it too
                             same = false; printf("     %s behind %d of %s%s: %+.1f dB\n", at(e)->name, fronts, at(f)->name, lock ? ", WET opened on the hit" : "", d); }
                     }
             }
         ok(same, "a hit after silence keeps its attack through an effect in every place");
     }
-    {   // ... and one that rings past the half second an effect stays awake with its WET down: a lock on it is the same in every bar. Then WET opened under a sound that came while the effect slept
+    {   // a tail past the half second an effect stays awake with its WET down. Then WET opened under a sound that came while the effect slept.
         bool same = true, smooth = true;
         for (int e = 0; e < count(); ++e) {
             Lane lane;
@@ -811,7 +809,7 @@ int main(int argc, char** argv) {
             held.put(0, at(e), 1000);
             if (at(e)->id == core::unit::LaneDelay) held.s.rec[0].v[kOwn] = 0;   // TIME, its shortest
             held.lay();
-            float last = 0.0f, before = 0.0f, corner = 0.0f, own = 0.0f;   // (own: half a second after)
+            float last = 0.0f, before = 0.0f, corner = 0.0f, own = 0.0f;   // own: half a second after
             for (int b = 0; b < 6000; ++b) {
                 if (b == 1000 || b == 4000) { held.s.rec[0].v[WET] = b == 4000 ? 1000 : 0; held.lay(); }
                 float l[kBlock] = {}, r[kBlock] = {};
@@ -825,7 +823,7 @@ int main(int argc, char** argv) {
         ok(same, "a lock on a hit that rings on is the same in every bar");
         ok(smooth, "WET opened under a sound that came while the effect slept: no click");
     }
-    {   // every preset is about as loud as the lane without it, and no CRUSH makes it jump out
+    {
         bool loud = true, tame = true;
         for (int e = 0; e < count(); ++e)
             for (int p = 0; p < at(e)->nPresets; ++p)
@@ -836,7 +834,7 @@ int main(int argc, char** argv) {
                     lane.playing = true;
                     lane.lay();
                     const Heard h = play(lane, k, 4.0f), d = play(dry, k, 4.0f);
-                    const bool thin = !std::strcmp(at(e)->presets[p].name, "PHONE LINE");   // (a telephone has no bass)
+                    const bool thin = !std::strcmp(at(e)->presets[p].name, "PHONE LINE");   // a telephone has no bass
                     const float up = 20.0f * std::log10(h.peak / d.peak);
                     if (std::fabs(db(h)) > 2.0f + more(*at(e)) && !(thin && db(h) < 0.0f)) { loud = false; printf("     %s on %s: %+.1f dB\n", at(e)->presets[p].name, kKind[k], db(h)); }
                     if (at(e)->id == core::unit::LaneCrush && up > 3.0f) { tame = false; printf("     %s on %s: peak %+.1f dB\n", at(e)->presets[p].name, kKind[k], up); }
@@ -844,7 +842,7 @@ int main(int argc, char** argv) {
         ok(loud, "every preset within 2 dB of the lane without it");
         ok(tame, "no CRUSH preset raises a peak by more than 3 dB");
     }
-    {   // a line somebody else used: an effect waits for the part it uses and no more, and costs nothing until then
+    {   // an effect must wait for the part it uses and no more
         bool good = true;
         for (int e = 0; e < count(); ++e) {
             Lane lane;
@@ -867,7 +865,7 @@ int main(int argc, char** argv) {
         }
         ok(good, "an effect waits for the part of a used line that it needs");
     }
-    {   // a block of 64, the other length an effect is promised (LaneFx.h process): as loud as in blocks of 32, and nothing left unwritten
+    {   // the other length an effect is promised (LaneFx.h process)
         double most = 0.0;
         bool sane = true;
         for (int e = 0; e < count(); ++e) {
@@ -891,7 +889,7 @@ int main(int argc, char** argv) {
         }
         ok(sane && most < 1.0, "every effect sounds in blocks of 64 as in blocks of 32");
     }
-    {   // WET opened by a lock on one hit a bar, 0 for the rest: every one of them is heard as the first, whatever the tempo
+    {
         bool same = true, kept = true, still = true;
         for (const int bar : {600, 2760, 5000}) {   // blocks: under half a second, 2 s, 3.6 s
             Lane lane;
@@ -919,7 +917,7 @@ int main(int argc, char** argv) {
         ok(kept && still, "WET at 0: the effect keeps its unit, and nothing runs");
         ok(same, "WET opened on one hit a bar: the echo has the hit's attack, every bar");
     }
-    {   // the governor takes an effect and gives it back: nothing old comes with it
+    {
         Lane lane;
         lane.put(0, find(core::unit::LaneDelay), 1000);
         lane.s.rec[0].v[kOwn + 1] = 1000;
@@ -933,7 +931,7 @@ int main(int argc, char** argv) {
         lane.chain.shed(0, 0);
         ok(none && quiet(4000) == 0.0f, "an effect the governor took comes back clean, and its full cost never changed");
     }
-    {   // AMP: thrown knobs and the governor's LITE make no edge sharper than the amp's own, and the lane stays as loud
+    {
         const EffectDesc* amp = find(core::unit::LaneAmp);
         const auto run = [&](int drive, int model, auto at) {
             Lane lane;
@@ -954,7 +952,6 @@ int main(int argc, char** argv) {
             clean = clean && knob.jump < 1.5f * own && level.jump < 2.2f * own && lite.jump < 1.5f * own && std::fabs(db(lite)) < 2.0f && knob.peak < 1.5f;
         }
         ok(clean, "AMP: DRIVE, LEVEL and the governor's LITE move without a click");
-        // no amp left: the lane plays on dry, and gets one when another lane lets go
         Lane lane;
         lane.holder[0] = lane.holder[1] = lane.holder[2] = 5;
         lane.put(0, amp, 1000);
@@ -987,7 +984,7 @@ int main(int argc, char** argv) {
         for (LaneChain& c : lanes) c.clear();
         ok(sane && full && pool->inUse() == 0, "more effects than there is room for: the rest play dry, and every unit comes back");
     }
-    if (const EffectDesc* d = find(core::unit::LaneCrease)) {   // a note that starts sets the folds going, however loud it is: UNFOLD right lands folded and smooths, left the other way
+    if (const EffectDesc* d = find(core::unit::LaneCrease)) {   // UNFOLD right lands folded and smooths, left the other way
         const auto folded = [&](int unfold, float* soon, float* late) {
             Lane lane;
             lane.put(0, d, 1000);
@@ -1005,7 +1002,7 @@ int main(int argc, char** argv) {
         printf("     CREASE's folds 15 ms and 0.4 s after an even note's start: %.2f %.2f, UNFOLD left %.2f %.2f\n", soon[0], late[0], soon[1], late[1]);
         ok(soon[0] > 0.6f && late[0] < 0.1f && soon[1] < 0.35f && late[1] > 0.6f, "CREASE folds with every note that starts, though none is louder than the last");
     }
-    if (const EffectDesc* d = find(core::unit::LaneSinger)) {   // a note that starts says the next vowel, with SAY back at 0 the mouth is VOWEL's again, and the voices sing in the song's scale
+    if (const EffectDesc* d = find(core::unit::LaneSinger)) {   // SAY back at 0, the mouth is VOWEL's again
         Lane lane;
         lane.put(0, d, 1000);
         lane.s.rec[0].v[kOwn + 3] = 500;   // SAY, a vowel
@@ -1022,7 +1019,7 @@ int main(int argc, char** argv) {
         play(lane, PAD, 0.5f);
         const float home = lane.chain.level(0, 4);
         ok(said && (home < 0.01f || home > 0.99f), "SINGER says the next vowel with every note that starts, and none with SAY down");
-        // the harmony alone over a sound without pitch, by the notes the lane is said to play: how strong a note is among the sixteen semitones round it
+        // over a sound without pitch, by the notes the lane is said to play: how strong a note is among the sixteen semitones round it
         const auto sings = [&](std::vector<int> played, int harmony, std::vector<int> wanted) {
             Lane choir;
             choir.song = {120, 2, 2};   // D MINOR
@@ -1058,7 +1055,7 @@ int main(int argc, char** argv) {
         const bool lead = sings({62}, 3, {62, 65, 57, 50}), next = sings({64}, 3, {64, 67, 58, 52}), chord = sings({50, 53, 57}, 0, {62, 65, 69}), drum = sings({}, 3, {62, 65, 57, 50});
         ok(lead && next && chord && drum, "SINGER's voices are a triad of the scale on the note played, a chord's own notes an octave up, and the key's chord on a drum");
     }
-    {   // LAMP on a hot lane, as a chord on an organ is: DRIVE saturates it, and it stays as loud (every other loudness test here plays a lane that is not)
+    {   // every other loudness test here plays a lane that is not hot
         constexpr int kWeight = 3, kDepth = 5, kLampDrive = 7, kBlocks = 6000;   // its values, four seconds
         const auto loud = [&](int drive, int depth) {
             Lane lane;
@@ -1084,7 +1081,7 @@ int main(int argc, char** argv) {
             }
         ok(same, "LAMP is as loud as a hot lane is, whatever DRIVE and DEPTH say");
     }
-    if (const EffectDesc* d = find(core::unit::LaneLamp)) {   // nothing turned, bent or driven: the two parts come back together as they were
+    if (const EffectDesc* d = find(core::unit::LaneLamp)) {
         float worst = 0.0f;
         for (const double hz : {60.0, 150.0, 250.0, 420.0, 600.0, 1000.0, 2500.0, 5000.0}) {
             Lane lane;
@@ -1104,7 +1101,7 @@ int main(int argc, char** argv) {
         }
         ok(worst < 1.0f, "LAMP with its knobs down leaves the sound as it was");
     }
-    {   // one block that is not a number: each effect is dropped, and is back on a clean line once the pool has cleared it
+    {
         bool well = true;
         for (int e = 0; e < count(); ++e) {
             Lane lane;
@@ -1157,7 +1154,7 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 64; ++k) {   // four bars of sixteenths
             double a = 0, b = 0;
             for (int i = k * piece + piece / 4; i < k * piece + piece / 2; ++i) { a += gone[(size_t)i] * gone[(size_t)i]; b += whole[(size_t)i] * whole[(size_t)i]; }
-            lost += a < 0.2 * b;   // (what is lost still leaves the floor under the lowest band)
+            lost += a < 0.2 * b;   // what is lost still leaves the floor under the lowest band
             kept += a > b;
         }
         printf("     BAD LINE, LOSS 700 and TOGETHER all the way up: of 64 pieces of a chord %d are lost, %d come through\n", lost, kept);
@@ -1200,7 +1197,7 @@ int main(int argc, char** argv) {
     }
     if (const EffectDesc* comb = find(core::unit::LaneChorus); comb && comb->params[MODEL].hi > 1) {   // CHORUS's third model
         enum { kComb = 2, FB = 5, NOTE = 9, kNoteMover = 5 };
-        const auto rings = [&](int key, int note, int fb, float moved) {   // what it does with a click, its second side's length the same
+        const auto rings = [&](int key, int note, int fb, float moved) {
             Lane lane;
             lane.put(0, comb, 1000);
             int16_t* const v = lane.s.rec[0].v;
@@ -1210,7 +1207,7 @@ int main(int argc, char** argv) {
             std::vector<float> out;
             for (int b = 0; b < (int)(0.8f * kSr) / kBlock; ++b) {
                 float l[kBlock] = {}, r[kBlock] = {};
-                const int hit = (int)(0.3f * kSr) / kBlock;   // (NOTE has glided by then)
+                const int hit = (int)(0.3f * kSr) / kBlock;   // NOTE has glided by then
                 if (b == hit) l[0] = r[0] = 0.8f;
                 lane.chain.move(0, kNoteMover, moved);
                 lane.block(l, r, true);
@@ -1242,9 +1239,7 @@ int main(int argc, char** argv) {
         printf("     COMB's second harmonic against its first: bright %+.1f dB, hollow %+.1f\n", even(bright), even(hollow));
         ok(even(bright) > -6.0 && even(hollow) < -15.0, "COMB under the middle of FEEDBACK rings with its odd harmonics alone");
     }
-    {   // No effect stops on a value its knob cannot hold, and none lets out a sample that is no number: every effect there is, by itself, a new one too, with any
-        // int16 in every value. The song's reader and the knobs keep values in range; a write the audio interrupt got into does not. So a value that reads a table
-        // or bounds a loop is clamped where the effect reads it (the add-a-kernel skill). As tests/audio/test_engine_lanes.cpp does for the engines.
+    {   // Every effect with any int16 in every value: it stops on none, and lets out no sample that is no number. A write the audio interrupt got into is not kept in range, so a value that reads a table or bounds a loop must be clamped where the effect reads it (as tests/audio/test_engine_lanes.cpp does for the engines).
         int effects = 0, sounds = 0, outside = 0, bad = 0;
         const auto tried = [&](const EffectDesc& d, const int16_t* v, const char* what) {
             ++sounds;
@@ -1271,7 +1266,7 @@ int main(int argc, char** argv) {
             int16_t plain[cap::kFxValues] = {}, v[cap::kFxValues];
             defaults(d, plain);
             plain[WET] = 1000;
-            for (int all = 0; all < 4; ++all) {   // every value just over, just under, and at each end of int16
+            for (int all = 0; all < 4; ++all) {   // just over, just under, and at each end of int16
                 for (int i = 0; i < d.nParams; ++i) v[i] = i16(all == 0 ? d.params[i].hi + 1 : all == 1 ? d.params[i].lo - 1 : all == 2 ? 32767 : -32768);
                 tried(d, v, "every value outside");
             }

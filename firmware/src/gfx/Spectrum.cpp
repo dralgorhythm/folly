@@ -12,15 +12,14 @@ namespace {
 constexpr int kHalf = kSamples / 2, kQuarter = kSamples / 4;
 constexpr double kTurn = 6.283185307179586;
 
-// Half a turn of a sine in 16 bits, a whole turn being kSamples steps. Out of a coarse and a fine table by sin(a + b): the quarter
-// turn written out is a KB of flash. The same values: checked for every step below.
+// Half a turn of a sine in 16 bits, a whole turn being kSamples steps, out of two tables: the quarter turn written out is a KB of flash.
 constexpr int kFine = 16, kCoarse = kQuarter / kFine;
 struct Sines {
     int32_t coarse[kCoarse + 1] = {}, fine[kFine] = {}, fineCos[kFine] = {};   // 32767 with 15 bits below the point; 1 with 30
     static constexpr double exact(int step) {
         const double x = kTurn * step / kSamples;
         double term = x, sum = x;
-        for (int k = 1; k < 9; ++k) { term *= -x * x / ((2 * k) * (2 * k + 1)); sum += term; }   // count-ok: the series, past 16 bits
+        for (int k = 1; k < 9; ++k) { term *= -x * x / ((2 * k) * (2 * k + 1)); sum += term; }   // the series, past 16 bits
         return sum;
     }
     constexpr Sines() {
@@ -47,7 +46,7 @@ int size(int v) { return v < 0 ? -v : v; }
 struct Pair { int16_t re, im; };
 static_assert(sizeof gColumns >= sizeof(Pair) * kHalf, "the transform fits the pages' scratch");
 
-// The transform of kHalf pairs in place, scaled down only as far as each pass needs. Returns how many halvings it took.
+// In place, scaled down only as far as each pass needs. Returns how many halvings it took.
 int transform(Pair* z, int peak) {
     for (int i = 1, j = 0; i < kHalf; ++i) {
         int bit = kHalf >> 1;
@@ -69,14 +68,14 @@ int transform(Pair* z, int peak) {
                 const int re = (q.re * c - q.im * s) >> 15, im = (q.re * s + q.im * c) >> 15, pr = p.re, pi = p.im;
                 p.re = (int16_t)((pr + re) >> down); p.im = (int16_t)((pi + im) >> down);
                 q.re = (int16_t)((pr - re) >> down); q.im = (int16_t)((pi - im) >> down);
-                peak |= size(p.re) | size(p.im) | size(q.re) | size(q.im);   // (never less than the largest, and at most twice it)
+                peak |= size(p.re) | size(p.im) | size(q.re) | size(q.im);   // never less than the largest, and at most twice it
             }
         }
     }
     return halved;
 }
 
-// The power at step `k` of the real sound, 1..kHalf - 1, out of the pairs its samples were packed into
+// 1..kHalf - 1, out of the pairs its samples were packed into.
 float powerAt(const Pair* z, int k) {
     const Pair a = z[k], b = z[kHalf - k];
     const float er = 0.5f * (float)(a.re + b.re), ei = 0.5f * (float)(a.im - b.im), qr = 0.5f * (float)(a.im + b.im), qi = 0.5f * (float)(b.re - a.re);
@@ -97,15 +96,15 @@ float decibels(float power) {
     bits = (bits & 0x7fffffu) | 0x3f800000u;
     float m;
     memcpy(&m, &bits, sizeof m);
-    return 3.0103f * ((float)e + (-0.33582878f * m + 2.0f) * m - 1.65871022f);   // (log2 over 1..2, off by 0.009 at most)
+    return 3.0103f * ((float)e + (-0.33582878f * m + 2.0f) * m - 1.65871022f);   // log2 over 1..2, off by 0.009 at most
 }
 
 void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
     int peak = 0;
     for (int i = 0; i < kSamples; ++i) peak |= size(ring[i]);
-    if (peak < 4) { memset(out, 0, kPitches); return; }   // silence
+    if (peak < 4) { memset(out, 0, kPitches); return; }
     int up = 0;
-    while (peak << up < 8192) ++up;   // count-ok: a sample under a quarter of full scale is scaled up, so quiet sounds keep their bits
+    while (peak << up < 8192) ++up;   // quiet sounds keep their bits
     Pair* const z = reinterpret_cast<Pair*>(&gColumns);
     int most = 0;
     for (int i = 0; i < kSamples; ++i) {
@@ -134,13 +133,12 @@ void of(const int16_t* ring, int head, uint8_t out[kPitches]) {
             p = m * m;
         }
         edge = next;
-        float lean = 3.2f * (float)i * (8.6179f / (float)(kPitches - 1)) - 5.88f;   // 3.2 dB an octave from 100 Hz
+        float lean = 3.2f * (float)i * (8.6179f / (float)(kPitches - 1)) - 5.88f;
         lean = lean < -3.2f ? -3.2f : lean > 19.2f ? 19.2f : lean;
         float db = 2.0f * (decibels(p * power) + lean - kFloorDb);
         db = db < 0.0f ? 0.0f : db > 255.0f ? 255.0f : db;
         out[i] = (uint8_t)(db + 0.5f);
     }
-    // each pitch stands as a hill, not as a needle: it falls away to both sides
     constexpr int kSlope = 7;   // 3.5 dB a pitch
     for (int i = 1; i < kPitches; ++i) if (out[i] + kSlope < out[i - 1]) out[i] = (uint8_t)(out[i - 1] - kSlope);
     for (int i = kPitches - 1; i--;) if (out[i] + kSlope < out[i + 1]) out[i] = (uint8_t)(out[i + 1] - kSlope);

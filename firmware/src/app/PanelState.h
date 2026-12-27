@@ -25,14 +25,14 @@ namespace app {
     X(Mixer, "MIX", Mix, mixerMode_, drawMixer, 0xf4c868)        \
     X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
     X(ProjectM, "PROJECTS", Memory, projectMode_, drawProject, 0xd8ccb8) \
-    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* HAND: the hand and its table; and the song (design 13.1, 13.2; the old SONG mode's number) */ \
+    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* the hand and its table; and the song */ \
     X(Fx, "FX", Fx, slotPages_, drawSlots, 0xa894d0)             \
     X(Save, "SAVE", Count, saveMode_, drawSave, 0xd08a50)        \
     X(Record, "REC", Rec, recordMode_, drawRecord, 0xd4604e)     \
     X(Info, "INFO", Info, harmonyMode_, drawInfo, 0xd8ccb8)      /* HARMONY, FINDS, MIDI */ \
-    X(World, "WORLD", World, worldMode_, drawWorld, 0xf0c060)    /* the scene itself is views::kWorld's (drawScreen); its row draws what sits on it */ \
+    X(World, "WORLD", World, worldMode_, drawWorld, 0xf0c060)    /* the scene is views::kWorld's (drawScreen); this draws what sits on it */ \
     X(Movers, "MOD", Movers, moversMode_, drawMovers, 0x9cc67b) \
-    X(Notes, "NOTES", Notes, stepMode_, drawStepMode, 0xe8c07a)  /* the same house: when the lane plays, then which notes */
+    X(Notes, "NOTES", Notes, stepMode_, drawStepMode, 0xe8c07a)  /* STEPS: when the lane plays; NOTES: which notes */
 
 #define X(mode, name, place, controller, draw, accent) mode,
 enum class Mode : uint8_t { FOLLY_MODES(X) Count };

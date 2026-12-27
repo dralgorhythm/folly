@@ -6,22 +6,21 @@
 #include "app/StepNote.h"
 #include "app/Slides.h"
 #include "app/Toasts.h"
-#include "app/modes/SoundMode.h"   // turnedParam
+#include "app/modes/SoundMode.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
 
 namespace app {
 
 
-// What a step's position counts in an octave: a KEY lane's degrees (of the scale its notes were written in: stepNotch counts in that one), a CHORD
-// lane's tones, else semitones
+// A KEY lane's degrees (of the scale its notes were written in, as stepNotch), a CHORD lane's tones, else semitones
 int StepMode::notesAnOctave() const {
     const Follow f = Harmony::followOf(p_.lane(), p_.project().sounds[p_.ps.sel].role);
     return f == Follow::Key ? scaleSteps(lens::homeScale(p_.lane().home)) : f == Follow::Chord ? kTriad : 12;
 }
 
 namespace {
-// The ENERGY knob's stops: every window a step can hold, from only the lowest level through every level to only the highest.
+// Every window a step can hold, from only the lowest level through every level to only the highest.
 struct Window { uint8_t lo, hi; };
 constexpr Window kWindows[] = {{EN_BREAK, EN_BREAK}, {EN_BREAK, EN_GROUND}, {EN_GROUND, EN_GROUND}, {EN_GROUND, EN_LIFT}, {EN_LIFT, EN_LIFT},
                                {EN_BREAK, EN_LIFT}, {EN_BREAK, EN_PEAK}, {EN_GROUND, EN_PEAK}, {EN_LIFT, EN_PEAK}, {EN_PEAK, EN_PEAK}};
@@ -32,12 +31,12 @@ int windowStop(const StepCore& s) {
     return 0;
 }
 
-// The PLAYS knob's stops: the basic conditions as Cond has them, then 1 OF 2, 2 OF 2, 1 OF 3 and so on.
+// The basic conditions as Cond has them, then 1 OF 2, 2 OF 2, 1 OF 3 and so on.
 constexpr int kCondStops = kCondBasic + cap::kCondCycle * (cap::kCondCycle + 1) / 2 - 1;
 int condStop(uint8_t c) { return c < kCondAofB ? c : kCondBasic + condB(c) * (condB(c) - 1) / 2 - 1 + condA(c) - 1; }
 uint8_t condAt(int stop) {
     if (stop < kCondBasic) return (uint8_t)stop;
-    int a = stop - kCondBasic, b = 2;   // count-ok: the shortest cycle
+    int a = stop - kCondBasic, b = 2;
     while (a >= b) a -= b++;
     return condAofB(a + 1, b);
 }
@@ -55,21 +54,20 @@ int StepMode::slideMs() const {
 void StepMode::bindings(Bind b[8]) const {
     if (!stepKnobs()) {
         laneKnobs_.bindings(b);
-        if (sub() && !p_.lane().arp.mode) setBind(b, 7, StepSlide);   // (no arpeggio has a length of its own to set: the seat is the whole lane's SLIDE)
+        if (sub() && !p_.lane().arp.mode) setBind(b, 7, StepSlide);   // no arpeggio: the seat is the whole lane's SLIDE
         return;
     }
     const bool smp = p_.isSamplerPart(p_.ps.sel);
     const bool sliced = smp && p_.soundValue(p_.ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF;
-    // the row under the screen is the same on both pages: the note, and how it is struck
     setBind(b, 4, sub() && smp ? BD::Pitch : BD::Note); setBind(b, 5, BD::Velocity); setBind(b, 6, BD::Gate); setBind(b, 7, BD::Prob);
     if (!sub()) {
         setBind(b, 0, StepNudge); setBind(b, 1, StepRatchet); setBind(b, 2, StepWindow); setBind(b, 3, StepPlays);
-    } else if (smp) {   // the sample per step (a sample lock, SMP:0)
+    } else if (smp) {   // a sample lock
         setBind(b, 0, B::StepSample);
         if (sliced) setBind(b, 1, StepSlice);
     } else {
         setBind(b, 0, BD::Chord); setBind(b, 1, BD::Inversion); setBind(b, 2, BD::Voicing);
-        // how the step's notes follow: a chord's one after another, or one note into the next
+        // a chord's one after another, or one note into the next
         if (p_.stepEx(p_.ps.sel, p_.ps.cursor).chord && !p_.lane().arp.mode) setBind(b, 3, BD::Strum); else setBind(b, 3, StepSlide);
     }
 }
@@ -79,7 +77,7 @@ bool StepMode::describe(const Bind& bd, int i, Cell& c) const {
     const LaneHead& ln = p_.lane();
     const int pos = stepPos(p_.ps.sel, p_.ps.cursor);
     switch (bd.id) {
-        case StepNudge: {   // how far off its line it plays, in percent of a step
+        case StepNudge: {
             const int m = p_.step(p_.ps.sel, p_.ps.cursor).micro;
             c.label.add("NUDGE");
             nudgeWords(c, m);
@@ -155,7 +153,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             const int v = clampi(lockValue(g, pos, key, 0) + sg, 0, m ? m->count : kSlices);
             bool ok = true;
             {
-                const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                const AudioHold hold(p_.engine());   // the pool shifts under the sequencer
                 if (v == 0) removeLock(g, pos, key);
                 else ok = setLock(g, pos, key, (int16_t)v);
             }
@@ -169,7 +167,7 @@ bool StepMode::apply(const Bind& bd, int d) {
             if (at < 0) { p_.project().sounds[p_.ps.sel].colour[engines::colour::SLIDE] = (int16_t)v; return true; }
             bool ok;
             {
-                const AudioHold hold(p_.engine());   // (the pool shifts under the sequencer)
+                const AudioHold hold(p_.engine());
                 ok = setLock(g, at, (uint8_t)kSlideKey, (int16_t)v);
             }
             if (!ok) p_.say(Panel::lockRefusal(g, at));
@@ -199,27 +197,26 @@ bool StepMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool StepMode::gap(const Bind& bd, float& g) const {
     switch (bd.id) {
-        case StepSlide: g = 0.0f; return true;   // (it glides)
+        case StepSlide: g = 0.0f; return true;
         case B::StepSample: {
             const int s = p_.samples().catSize(p_.browser().folder(p_.pickFor(Panel::PickStep)));
-            g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;   // stops at 1/(s-1), as the same browser knob elsewhere (Ui B::Root, SoundMode B::Param/Sample)
+            g = s > 1 ? 1.0f / (float)(s - 1) : 0.0f;
             return true;
         }
         default: return laneKnobs_.gap(bd, g);
     }
 }
 
-// The bar describe() sets on the STEP SAMPLE knob, without building the cell (Ui::knobPlace).
 float StepMode::bar(const Bind& bd) const {
     if (bd.id == StepSlide) return travelOf(slideDef(), slideDef().hi, slideMs());
     return bd.id == B::StepSample ? p_.browser().bar(p_.pickFor(Panel::PickStep)) : laneKnobs_.bar(bd);
 }
 
-// A step's key held and an arrow: its note a step longer or shorter, to the end of a step.
+// By whole steps.
 void StepMode::lengthen(int dir) {
     PanelState::Hold& h = p_.ps.held;
     StepCore& s = p_.step(p_.ps.sel, h.idx);
-    const int was = h.note && !h.edited ? 1 : (gateLen(s.gate) + kGatePerStep - 1) / kGatePerStep;   // (a note just written: it is on one step)
+    const int was = h.note && !h.edited ? 1 : (gateLen(s.gate) + kGatePerStep - 1) / kGatePerStep;
     const int steps = clampi(was + dir, 1, p_.lane().len);
     s.gate = gateOf(steps * kGatePerStep);
     placeStep(p_.project(), p_.pattern(), p_.ps.sel, h.idx);
@@ -234,5 +231,4 @@ bool StepMode::key(Key k) {
     if (k == Key::Ok && !ownsSteps(p_.lane())) return laneKnobs_.key(k) || !mine();
     return house() && houseKey(k);
 }
-
 }  // namespace app

@@ -5,25 +5,23 @@
 
 #include "app/Model.h"
 
-// A sample's loop: where it runs, and how the end melts into the start. The region is worked out the same way for the sound and the screen; finding the
-// points is for the main loop (it reads the sample for some tens of ms), never the audio interrupt.
+// A sample's loop: where it runs, and how the end melts into the start; one sum for sound and screen.
 namespace app {
 
 struct LoopRegion {
     double start = 0, end = 0;   // frames
-    double in = 0;               // LOOP IN: how much of it plays once, 0..1, before the lap that goes round. (REVERSE plays from the end: there the once is the last of it)
-    double fade = 0;             // frames of crossfade, at most half the lap
+    double in = 0;               // how much of LOOP IN plays once before the lap, 0..1. REVERSE plays from the end: there the once comes last
+    double fade = 0;             // crossfade frames, at most half the lap
 };
 
-// From a lane's SAMPLE page (`sm`) and, for a sample that loops, its LOOP page (`lp`, or nullptr).
+// `sm`: the SAMPLE page; `lp`: the LOOP page of a sample that loops, or nullptr.
 void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t rate, LoopRegion& out);
-double loopIn(const int16_t* lp, double frames, uint32_t rate);   // LOOP IN for a stretch that long: a lap of 4 ms is left
+double loopIn(const int16_t* lp, double frames, uint32_t rate);   // leaves a lap of 4 ms
 double loopFadeFrames(const int16_t* lp, double loopFrames, uint32_t rate);
 
-// Looks near s0 and e0 for better loop points. AUTO_AMP: two rising zero crossings where the waves on both sides match, so the join needs no fade at all.
-// AUTO_POWER: two steady places where the sound is equally loud over the fade, then lined up as well as the wave allows. `corr` 0..1: how alike the two ends are
-// at the points it ended on, which is what CURVE MATCH fades by. `search` 1..127. False: nothing to go on (silence, or too short); the points are as they were.
-// Main loop only: about 50 ms on the board with the audio idle, several times that with it busy.
+// Better loop points near s0 and e0. AUTO_AMP: two rising zero crossings where the waves match, no fade needed. AUTO_POWER: two steady places equally loud over the
+// fade. `corr` 0..1: how alike the ends are (CURVE MATCH). `search` 1..127. False: silence or too short, the points stay. Main loop only: some 50 ms with the
+// audio idle, several times that when busy.
 bool findLoopPoints(const int16_t* data, uint32_t frames, uint32_t rate, uint32_t s0, uint32_t e0, int algo, int search, double fade, uint32_t& outStart, uint32_t& outEnd, float& corr);
 
 }  // namespace app

@@ -20,7 +20,7 @@ class TableMode final : public ModeController {
 
     TableMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
 
-    void bindings(Bind out[8]) const override;   // count-ok: ModeController's eight knobs
+    void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
@@ -30,23 +30,23 @@ class TableMode final : public ModeController {
     const void* value(const Bind& b) const override { return fx_.value(b); }
     bool key(Key k) override;
 
-    void pick(int slot) { cursor_ = (uint8_t)slot; }   // (its lane key was pressed: OK and CLEAR are about that card now)
+    void pick(int slot) { cursor_ = (uint8_t)slot; }   // its lane key was pressed: OK and CLEAR are about that card now
     core::LandGrid lands() const { return lands_; }   // the line a mute, a card and a chord wait for. The instrument's, until it is switched off: the BAR again
-    int cursor() const { return cursor_; }   // the hand slot picked, 0..cap::kHandSlots-1
+    int cursor() const { return cursor_; }
 
    private:
-    static constexpr int kList = 1 + 255 + cap::kMintedCards;   // count-ok: "empty", the deck's cards (a byte's worth at most), the project's own
-    int list(uint16_t* ids) const;      // the CARD knob's stops in order: empty, the deck's cards, then the ones this project minted
-    bool free(uint16_t id) const;       // a card the slot under the cursor may take: a table card that no other hand slot holds
-    uint16_t next(uint16_t id, int dir) const;   // the next such card that way along the list; `id` when there is none
-    void toHand(uint16_t id);           // a card just made (minted, or pasted from another song) goes to the hand, says so, and UNDO knows it
-    void mint();                        // TEMP held + OK: what TEMP holds becomes a card of the project's own (app/Mint.h)
-    bool throwAway(uint16_t id);        // a minted card leaves the project (it is in no hand and not on the table)
+    static constexpr int kList = 1 + 255 + cap::kMintedCards;   // empty, the deck's cards (a byte's worth at most), the project's own
+    int list(uint16_t* ids) const;      // the CARD knob's stops, in that order
+    bool free(uint16_t id) const;       // a table card that no other hand slot holds
+    uint16_t next(uint16_t id, int dir) const;   // the next free one that way; `id`: there is none
+    void toHand(uint16_t id);           // one just made; says so, and names it for UNDO
+    void mint();                        // app/Mint.h
+    bool throwAway(uint16_t id);
     Panel& p_;
     FxMode& fx_;
     uint8_t cursor_ = 0;
     core::LandGrid lands_ = core::LandGrid::Bar;
-    uint16_t out_ = kNoMinted;          // the minted card CLEAR just took out of the hand: CLEAR again throws it away
+    uint16_t out_ = kNoMinted;          // the minted card CLEAR just took out: CLEAR again throws it away
     static constexpr uint16_t kNoMinted = 0;
 };
 

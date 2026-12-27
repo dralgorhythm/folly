@@ -77,7 +77,7 @@ void hangs(const Thing& a, const Pose& p, float swing, float far, float curl, bo
     constexpr int kRows = 2;
     if (!rim && a.picked && a.g >= 1.0f) hangs(a, p, swing, far, curl, true);
     for (int y = 0; y < p.ink.h; y += kRows) {
-        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // (the last strip takes the odd row)
+        const int h = p.ink.h - y < 2 * kRows ? p.ink.h - y : kRows;   // the last strip takes the odd row
         const float u = (float)(y + h) / (float)p.ink.h;
         const int off = nearest(far * u * sinf(swing - curl * u));
         if (!rim) ink(a, {{p.ink.x, (int16_t)(p.ink.y + y), p.ink.w, (int16_t)h}, {}, p.x, (int16_t)(p.y + y)}, {off, 0});
@@ -144,9 +144,8 @@ void drawFinds(Canvas& cv, const Ui& ui, uint32_t acc) {
                 (standing ? in.stands : found ? in.around : in.missing)(a);
             }
     }
-    // the plate: how to find it, and where; or the song it turned up in
     const FindRow& row = kFindRows[picked];
-    const int x = capX(2), w = capX(3) + kCapW - x;   // count-ok: where the third and fourth knobs' capsules would be
+    const int x = capX(2), w = capX(3) + kCapW - x;   // where the third and fourth knobs' capsules would be
     capsule(cv, x, kCapTopY, w, kCapH);
     cv.text(F::kMono400_16, x + 12, kCapTopY + 6, row.hint, kCapInk);
     Text where;

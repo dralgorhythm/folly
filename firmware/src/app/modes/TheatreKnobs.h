@@ -12,18 +12,18 @@ class MixPages;
 // with nine dots and MIX the same eight of everything, in gold.
 class TheatreKnobs final : public ModeController {
    public:
-    static constexpr int kKnobs = 8;   // count-ok: the panel's
+    static constexpr int kKnobs = 8;
     TheatreKnobs(Panel& p, FxMode& fx, const MixPages& pages) : p_(p), fx_(fx), pages_(pages) {}
 
     void turned(int i);
     bool gold() const;   // everything's eight are on show
 
-    void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
+    void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool key(Key k) override;
 
    private:
-    static constexpr int kPump = 5;   // count-ok: the lane's PUMP, the second of the lower row
+    static constexpr int kPump = 5;   // the lane's PUMP
     void whyNoPump() const;
     void whyNoDepth() const;
 

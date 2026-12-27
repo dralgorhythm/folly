@@ -7,7 +7,6 @@
 
 namespace app {
 
-// EXPORT on PROJECT: a song to files
 enum ExportKind : uint8_t { EXPORT_WAV, EXPORT_STEMS, EXPORT_MIDI };
 constexpr int kExportKinds = 3;
 enum ExportResult : uint8_t { EXPORT_RUNNING, EXPORT_DONE, EXPORT_STOPPED, EXPORT_FAILED };
@@ -19,10 +18,10 @@ struct ExportStatus {
 class Exporter {
    public:
     virtual ~Exporter() {}
-    virtual bool exportStart(int kind, int song) { return false; }   // false: it did not start, and exportWhy may say why
-    virtual bool exportStep(ExportStatus& out) { return false; }     // some more of it, from the main loop. False: it is over, out.result says how
+    virtual bool exportStart(int kind, int song) { return false; }   // false: it did not start; exportWhy may say why
+    virtual bool exportStep(ExportStatus& out) { return false; }     // main loop: call until false; then out.result says how it ended
     virtual void exportCancel() {}
-    virtual Toast exportWhy() { return kNoToast; }                  // why it did not start, or failed (None: no reason known)
+    virtual Toast exportWhy() { return kNoToast; }                  // why it did not start, or failed
     virtual const char* exportWhere() { return "FOLDER EXPORT"; }      // for the message at the end
     virtual const char* exportPlace() { return "It goes to the card, in Export, in a folder with the project's name."; }
 };

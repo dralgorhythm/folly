@@ -4,13 +4,12 @@
 
 namespace gfx {
 namespace {
-constexpr uint32_t kFreshMs = 200, kGoesOnMs = 2500;                 // a gap between two notes shorter than this is no rest
+constexpr uint32_t kFreshMs = 200, kGoesOnMs = 2500;                 // a gap between two notes shorter than kGoesOnMs is no rest
 constexpr int kFull = 3072, kUp = 6, kDown = 2,      // of its pace, a millisecond: half a second to come up, one and a half to settle
               kHeard = 3000, kComes = 22, kGoes = 10;      // of `heard`: 140 ms, 300 ms
 }  // namespace
 
-// The swing is way * exp(-9 t) * cos(24 t), t in seconds, and what is seen follows it with a time constant of 60 ms: y' = (swing - y) / 0.06 from y = `from`,
-// worked out here, so that no picture rate changes it.
+// The swing is way * exp(-9 t) * cos(24 t), t in seconds, and what is seen follows it: y' = (swing - y) / 0.06 from y = `from`. Solved here, so that no picture rate changes it.
 float tiltOf(uint32_t ms, const TurnWay& t) {
     if (ms >= 600) return 0.0f;
     constexpr float kEase = 1.0f / 0.06f, kDies = 9.0f, kTurns = 24.0f, kBelow = kEase - kDies, kOf = kEase / (kBelow * kBelow + kTurns * kTurns);
@@ -35,7 +34,7 @@ void MoveClock::tick(uint32_t now, int lane, uint32_t hitAt, bool sounding, uint
         vel_ = vel;
         landed_ = place;
         way_ = (int8_t)-way_;
-        const bool fresh = now - hitAt < kFreshMs;   // (a lane just picked may have been struck long ago)
+        const bool fresh = now - hitAt < kFreshMs;   // a lane just picked may have been struck long ago
         if (fresh && (!quick_.at || now - quick_.at >= Moves::kQuickMs)) quick_ = {now, quick_.n + 1};
         if (fresh && (!slow_.at || now - slow_.at >= Moves::kSlowMs)) slow_ = {now, slow_.n + 1};
     }

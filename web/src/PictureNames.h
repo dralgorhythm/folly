@@ -1,6 +1,4 @@
-// Which unit or picture a baked backdrop belongs to, by its file's name (fireflies.nbd, fireflies_cast.nbd): the browser and the host tests hold the
-// pictures by name, the card by number (tools/make_sd_content.py). A World's or an engine's is its registry name; any other picture has a row here.
-// tests/app/ScreenStates.h stops at a stored picture this does not know, so a missing row can't reach the browser as a page without its scenery.
+// Which unit or picture a baked backdrop belongs to, by its file's name: the browser and the host tests hold the pictures by name, the card by number (tools/make_sd_content.py). A picture that is no World's or engine's must have a row here (tests/app/ScreenStates.h stops at one that has none).
 #pragma once
 #include <strings.h>
 
@@ -13,7 +11,7 @@
 
 inline core::UnitId pictureNamed(std::string name) {
     static constexpr struct { const char* name; core::UnitId id; } kPictures[] = {
-        {"sampler", core::unit::Sampler},   // (its pages are not in the engine registry)
+        {"sampler", core::unit::Sampler},   // its pages are not in the engine registry
         {"fxdelay", core::unit::FxDelay}, {"fxreverb", core::unit::FxReverb}, {"fxchorus", core::unit::FxChorus}, {"movers", core::unit::Movers},
         {"evening", core::unit::Evening}, {"porch", core::unit::Porch}, {"finds_beach", core::unit::FindsBeach},
         {"finds_village", core::unit::FindsVillage}, {"finds_woods", core::unit::FindsWoods}, {"finds_lake", core::unit::FindsLake},

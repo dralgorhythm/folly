@@ -33,65 +33,64 @@ class RowMode final : public ModeController {
 
     explicit RowMode(Panel& p) : p_(p) {}
 
-    void bindings(Bind out[8]) const override;   // count-ok: ModeController's eight knobs
+    void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool clicks(const Bind& b) const override { return b.id == StarterPick || b.id == SlotKit; }
     bool key(Key k) override;
-    void keepThat();                // nine dots + the dot, on every page: what every lane just played, as the next empty Ground (the song is left alone)
-    int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
+    void keepThat();                // what all lanes just played becomes the next empty Ground
+    int round() const;              // the Round the song is, as dealt; 0: none, or edited since
 
     // What NEXT PART, STARTER or ROUND would deal, from a turn of it until it is dealt or another knob or key takes over: the project as it would
     // be, for the page to draw faint. Null: none. `ground`: the Ground a Starter would make, -1 for a Round.
     int roundPick() const { return round_; }
     const Project* wouldBe(int* ground = nullptr) const;
 
-    const char* wouldPart(int* from) const;   // the part it shows, and the Ground that part is made from; null: it shows none
-    int wouldSlot() const { return cursor() + (shows_ == Shows::Part ? 1 : 0); }   // the slot wouldBe() picks
-    int cursor() const;             // the slot picked, inside the row (0 for an empty row)
-    RowItem picked() const;         // the change picked in it (app/RowEdit.h); at -1: none
-    int playSlot() const;           // the slot PLAY starts the song on
-    int playFrom();                 // PLAY: that slot, and the cursor goes there
-    void songLoaded() { cursor_ = 0; typed_ = -1; pick_ = 0; made_ = from_ = -1; }   // another song: from its first slot
-    void showChanges(bool on);      // the face: CHANGES, or SONG
-    // A new part of the song. roomForPart: the Ground it can go in, one that plays nothing and no slot rests on; -1 when there is none or the song is full,
-    // and then it has said so. addPart writes it there and gives it a slot after the picked one, which is then the slot picked (an empty song starts with
-    // the Ground on show). `name`: what UNDO calls it. One gesture: one UNDO takes back the Ground and its slot.
+    const char* wouldPart(int* from) const;   // `from`: the Ground it is made from; null: it shows none
+    int wouldSlot() const { return cursor() + (shows_ == Shows::Part ? 1 : 0); }
+    int cursor() const;             // inside the row (0 for an empty row)
+    RowItem picked() const;         // at -1: none
+    int playSlot() const;
+    int playFrom();                 // the cursor goes to playSlot()
+    void songLoaded() { cursor_ = 0; typed_ = -1; pick_ = 0; made_ = from_ = -1; }
+    void showChanges(bool on);
+    // roomForPart: an empty Ground no slot rests on; -1, and it has said so, when there is none or the song is full. addPart writes it there with a slot after
+    // the picked one, and picks that. `name`: what UNDO calls it; one UNDO takes back the Ground and its slot.
     int roomForPart();
     void putGround(int ground, const Ground& made, const char* name);
     void addPart(int ground, const Ground& made, const char* name);
-    int writeGround(int ground);    // which slot it wrote, -1 none (the song is full): the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
+    int writeGround(int ground);    // the slot under the cursor plays `ground` (past the end: a new slot), and the cursor moves on. Returns the slot, -1: the song is full
 
    private:
     bool insert(int at, const RowSlot& as);
-    int ground() const;   // the Ground the bottom knobs act on: the picked slot's, or the one on show when the song has no slot
+    int ground() const;   // the picked slot's, or the one on show when the song has no slot
     void deal();   // OK: the Starter under the knob makes the picked slot's Ground (an empty row: the Ground on show)
     void dealPart();    // OK, on one of the knob's first entries
     void dealRound();   // OK, once ROUND has turned
     bool onPart() const { return starter_ < kNextParts; }
-    int partOf(const Project& pj) const;   // the Ground the next part is made from
-    int emptyGround() const;               // the one it can go in, -1 none
-    int makeNext(Project& pj, int from, int to) const;   // the part under the knob, and which take of it: another than the last one dealt. -1: nothing plays there
+    int partOf(const Project& pj) const;
+    int emptyGround() const;               // -1: none
+    int makeNext(Project& pj, int from, int to) const;   // returns the take, another than the last one dealt; -1: nothing plays there
     enum class Shows : uint8_t { Nothing, Starter, Part, Round };
     void show(Shows what);
     Panel& p_;
-    const std::unique_ptr<Project> would_{new Project};   // (on the SDRAM heap, at start-up)
-    PrintPlan plan_;    // keepThat's (the panel lives in SDRAM: not on the stack)
+    const std::unique_ptr<Project> would_{new Project};   // on the SDRAM heap, at start-up
+    PrintPlan plan_;   // keepThat's; the panel lives in SDRAM: not on the stack
     Shows shows_ = Shows::Nothing, asked_ = Shows::Nothing;   // what is drawn; what three bars deals
     uint8_t cursor_ = 0;
-    int8_t typed_ = -1;       // the first slot typed since a slot was picked by hand or the song was played; -1 none
+    int8_t typed_ = -1;       // the first since one was picked by hand or the song was played; -1: none
     bool changes_ = false;
     bool held_ = false;       // C has a slot
     RowSlot heldSlot_{};
-    uint16_t pick_ = 0;       // which of the slot's changes, from 1; 0 none. Counted in slot pickSlot_: on another slot there is none
+    uint16_t pick_ = 0;       // from 1, in slot pickSlot_ only; 0: none
     uint8_t pickSlot_ = 0;
-    uint8_t starter_ = 0;            // what the fourth knob is on: a next part (NextPart), which it rests on, then the Starters (app/Starters.h kStarters)
-    int8_t made_ = -1, from_ = -1;   // the part dealt last: its Ground, the one it was made from,
-    uint8_t part_ = 0, take_ = 0;    // which part and which take of it,
-    uint32_t madeMark_ = 0;          // and what it was then
-    uint8_t round_ = 1;     // the Round under the ROUND knob
-    uint8_t dealt_ = 0;     // the last one dealt, and the song it made (app::rowMark)
+    uint8_t starter_ = 0;            // a NextPart, then the Starters (kStarters)
+    int8_t made_ = -1, from_ = -1;   // the part dealt last, and the Ground it was made from
+    uint8_t part_ = 0, take_ = 0;    // which part and take
+    uint32_t madeMark_ = 0;          // its groundMark then
+    uint8_t round_ = 1;
+    uint8_t dealt_ = 0;     // and the song it made (app::rowMark)
     uint32_t mark_ = 0;
 };
 

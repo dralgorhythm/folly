@@ -3,25 +3,24 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/EffectScenes.h"
 
-// PUMP's place. Sky, field and curtain are the backdrop; the sun, the stems, the leaves and the shadows are drawn here; the faces and Milo
-// come off the cast. All is lit from the right, where the sun is.
+// PUMP's place. The sun, the stems, the leaves and the shadows are drawn; the faces and Milo come off the cast. Lit from the right.
 namespace gfx::scenes {
 namespace {
 
 constexpr int kBigFaces = 17, kFacesRow = 6, kSmallFaces = 12, kBig = 50, kSmall = 26;   // the cast's sheet (tools/art/sun_field.py), from upright to down
-constexpr float kBigTurn = 2.3f, kSmallTurn = 1.95f;                                    // how far the last of each has bowed, in radians
+constexpr float kBigTurn = 2.3f, kSmallTurn = 1.95f;                                    // how far the last of each has bowed, radians
 constexpr float kSunX = 236.0f, kSunY = 66.0f, kBigX = 138.0f;
 constexpr int kLeft = 15, kRight = 305;                                                 // between the curtain's sides
-constexpr float kFeet = 126.0f, kPageFrom = 147.0f;                                     // the front row's; under this the page has its line
-constexpr uint32_t kStem = 0x3c6438, kLitStem = 0x90a850, kEdge = 0x1c2c24, kShadow = 0x3c5434;   // (the shadow is the painter's LOW: the grass in the shade)
+constexpr float kFeet = 126.0f, kPageFrom = 147.0f;                                     // the front row's; where the page's line is
+constexpr uint32_t kStem = 0x3c6438, kLitStem = 0x90a850, kEdge = 0x1c2c24, kShadow = 0x3c5434;   // the shadow is the painter's LOW
 constexpr uint32_t kBreezeMs = 5200;
 constexpr int kTufts = 17, kSmallOnes = 12;
 constexpr uint32_t kPetal = 0xf0c858;
 constexpr Figure kMilo[] = {{262, 102, 26, 31}, {288, 102, 26, 31}};   // his tail down, and up
 
 struct Glide {
-    float length = 0.0f, follow = 0.0f, tails = 0.0f, loud = 0.0f, turned = 0.0f;   // `turned`: how far the sun has gone from the last lane's colour to this one's
-    float dips[4] = {};                   // count-ok: the dip now and in the three pictures before: it runs over the field, away from the sun
+    float length = 0.0f, follow = 0.0f, tails = 0.0f, loud = 0.0f, turned = 0.0f;   // `turned`: from the last lane's colour to this one's
+    float dips[4] = {};                   // the dip now and in the three pictures before: it runs over the field
     float lane[cap::kLanes] = {}, up[cap::kLanes] = {}, bow[cap::kLanes] = {}, speed[cap::kLanes] = {};
     uint32_t c = 0, was = 0;
 };
@@ -29,7 +28,7 @@ Glide gGlide;
 
 float unit(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 
-// The sun's light on the sky round it, `rx` by `ry`: level bars as our clouds are, each ending somewhere else. Rose over the blue of the sky's bands (tools/art/sun_field.py), gold over the rest
+// The sun's light on the sky, `rx` by `ry`, in level bars
 void light(Canvas& cv, float rx, float ry, int alpha) {
     static constexpr uint32_t kWarm[] = {0xc06c8c, 0xe08088, 0xffc070, 0xffd8a0};
     static constexpr uint8_t kEnds[] = {60, 88, 70, 100, 78, 94, 64};
@@ -44,11 +43,11 @@ void light(Canvas& cv, float rx, float ry, int alpha) {
 }
 
 struct Tip { float x, y; };
-// A stem of `n` art pixels from (x, y), bent by `turn` radians to the left at its end, more and more on its way up. As few boxes as show it, and none if it is `w` = 0 wide.
+// `n` art pixels from (x, y), bent by `turn` radians to the left at its end. As few boxes as show it, none if `w` is 0.
 Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
     Tip t = {x, y};
     const float each = 1.0f / (float)n;
-    for (int pass = lit ? 0 : 1; pass < 2; ++pass) {   // count-ok: its dark edge, then itself, so no piece's edge lies on the piece before
+    for (int pass = lit ? 0 : 1; pass < 2; ++pass) {   // its dark edge, then itself, so no piece's edge lies on the piece before
         t = {x, y};
         float fromX = x, fromY = y;
         for (int i = 0; i < n; ++i) {
@@ -57,7 +56,7 @@ Tip stem(Canvas& cv, float x, float y, int n, float turn, float w, bool lit) {
             t.y -= cosf(a);
             const float dx = fabsf(t.x - fromX), dy = fabsf(t.y - fromY);
             if (((dx < 1.0f || dy < 1.0f) && dx + dy < 5.0f && i < n - 1) || w <= 0.0f) continue;
-            const bool lies = dx > dy;   // where it lies over it is as thick as where it stands
+            const bool lies = dx > dy;   // as thick lying as standing
             const float x0 = fminf(t.x, fromX) - 0.5f * w, y0 = fminf(t.y, fromY) - (lies ? 0.5f * w - 0.5f : 0.0f), wide = dx + w, high = dy + (lies ? w : 1.0f);
             if (!pass) block(cv, x0 - 1.0f, y0 - (lies ? 1.0f : 0.0f), wide + 2.0f, high + (lies ? 2.0f : 0.0f), kEdge);
             else {
@@ -82,15 +81,15 @@ void leaf(Canvas& cv, float x, float y, int n, int side, float droop) {
     }
     const int x0 = nearest(x * kPx) - (side > 0 ? 0 : n * kPx);
     cv.columns(x0, lo, hi, gColumns.pick, n, side > 0 ? kLitStem : kStem, kStem, kPx);
-    for (int i = 0; i < n; ++i) lo[i] = (int16_t)(lo[i] + (hi[i] - lo[i]) * 5 / 9);   // its under side
+    for (int i = 0; i < n; ++i) lo[i] = (int16_t)(lo[i] + (hi[i] - lo[i]) * 5 / 9);
     cv.columns(x0, lo, hi, gColumns.pick, n, side > 0 ? kStem : kEdge, kStem, kPx);
 }
 void face(Canvas& cv, const Backdrop& cast, const Tip& t, float turn, bool big, uint32_t c) {
     const int count = big ? kBigFaces : kSmallFaces, w = big ? kBig : kSmall, i = nearest(turn * (float)(count - 1) / (big ? kBigTurn : kSmallTurn));
     const int at = i < 0 ? 0 : i < count ? i : count - 1;
-    const float on = big ? 4.75f : 2.5f, half = 0.5f * (float)w;   // the face sits a little over the stem's end
+    const float on = big ? 4.75f : 2.5f, half = 0.5f * (float)w;
     cv.figure(nearest((t.x - on * sinf(turn) - half) * kPx), nearest((t.y - on * cosf(turn) - half) * kPx), w, w, cast, big ? 6 + at % kFacesRow * kBig : 4 + at * kSmall,
-              big ? at / kFacesRow * kBig : 3 * kBig, c, mix(0xffecc0, c, 120), 0);   // count-ok: the big ones' rows
+              big ? at / kFacesRow * kBig : 3 * kBig, c, mix(0xffecc0, c, 120), 0);   // the big ones' rows
 }
 
 }  // namespace
@@ -110,41 +109,40 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     go(g.tails, to.tails, way);
     const float loud = unit((to.pushDb + 42.0f) * (1.0f / 36.0f));
     go(g.loud, loud, part(loud > g.loud ? 0.15f : 0.80f));
-    for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];   // count-ok: Glide::dips
+    for (int i = 3; i > 0; --i) g.dips[i] = g.dips[i - 1];   // Glide::dips
     go(g.dips[0], to.dip, part(to.dip > g.dips[0] ? 0.10f : 0.35f));
 
-    // the sun: the lane that pushes, in its colour. Its rays shoot out with it, and FOLLOW is how far its light reaches: how much the flowers mind its loudness
+    // the sun; FOLLOW: how far its light reaches
     const uint32_t c = mix(g.c, g.was, nearest(255.0f * g.turned));
     const float r = 16.0f + 2.5f * g.loud;
     const int cx = nearest(kSunX * kPx), cy = nearest(kSunY * kPx);
-    const float far = sqrtf(g.follow);   // (so that the first of it is seen past the sun's own rim)
+    const float far = sqrtf(g.follow);   // so that a little of it shows past the rim
     light(cv, 15.5f + 56.5f * far, 15.5f + 28.5f * far, 80);
     const float swells = 2.0f * g.loud * g.follow;
     light(cv, 15.0f + 25.0f * g.follow + swells, 15.0f + 10.0f * g.follow + swells, 110);
-    for (int i = 0; i < 12; ++i) {   // count-ok: rays, short wedges on its rim, longer with a kick
+    for (int i = 0; i < 12; ++i) {
         const float a = (float)i * (kPi / 6.0f), s = sinf(a), k = cosf(a), foot = r - 1.0f, runs = 5.0f + 8.0f * g.loud;
         for (float d = 0.0f; d < runs; d += 1.0f) {
             const float w = 0.6f + 0.30f * r * (1.0f - d / runs);
             block(cv, kSunX + s * (foot + d) - 0.5f * w, kSunY - k * (foot + d) - 0.5f * w, w, w, c);
         }
     }
-    // its body: a rim, a tone, and the paler one of the side that is higher
     round(cv, cx, cy, r * kPx, r * kPx, c);
     round(cv, cx, cy, (r - 1.5f) * kPx, (r - 1.5f) * kPx, mix(0xfff0c4, c, 110));
     round(cv, cx + nearest(0.14f * r * kPx), cy - nearest(0.14f * r * kPx), 0.74f * r * kPx, 0.74f * r * kPx, mix(0xfff0c4, c, 190));
 
-    // the field: each lane bows as deep as it is set, and swings up again. The one that is shown stands in front
+    // the field: each lane bows as deep as it is set
     cv.pushClip(kLeft * kPx, 0, (kRight - kLeft) * kPx, kHeight);
     const auto spring = [&](int l, float want) {
         const int steps = nearest(dtMs * 0.125f);
-        for (int i = 0; i < (steps < 8 ? steps : 8); ++i) {   // count-ok: of 8 ms; a picture that took longer is not caught up with
+        for (int i = 0; i < (steps < 8 ? steps : 8); ++i) {   // of 8 ms; a longer picture is not caught up with
             g.speed[l] += (want - g.bow[l]) * 0.15f - g.speed[l] * 0.41f;
             g.bow[l] += g.speed[l];
         }
         if (fabsf(want - g.bow[l]) + fabsf(g.speed[l]) < 0.0004f) g.bow[l] = want, g.speed[l] = 0.0f;
         return g.bow[l];
     };
-    const auto place = [](int l) { return l < 4 ? 31.0f + 21.3f * (float)l : 170.0f + 21.3f * (float)(l - 4); };   // count-ok: room for the big one
+    const auto place = [](int l) { return l < 4 ? 31.0f + 21.3f * (float)l : 170.0f + 21.3f * (float)(l - 4); };
     const auto footOf = [](int l) { return kFeet + (l & 1 ? 0.0f : 4.0f); };
     for (int l = 0; l < cap::kLanes; ++l) {
         go(g.lane[l], l == to.by ? 0.0f : to.lane[l], way);
@@ -156,24 +154,24 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         for (float y = 0.0f; y < down; y += 1.0f) block(cv, x + each * y - (each < 0.0f ? 1.5f - each : 1.5f), foot + y, 3.0f + fabsf(each), 1.0f, kShadow);
         round(cv, nearest((x + across) * kPx), nearest((foot + down) * kPx), (5.0f + 3.0f * g.length) * g.up[l] * kPx, head * g.up[l] * kPx, kShadow);
     }
-    // a slow breeze goes over the field for as long as it plays: tufts and flowers lean with it one after the other
+    // a slow breeze while it plays
     const float wind = (float)(moves.runMs % kBreezeMs) * (2.0f * kPi / (float)kBreezeMs);
     const auto breeze = [&](float x) { return sinf(wind - 0.025f * x); };
     for (int i = 0; i < kTufts; ++i) {
         const float x = 24.0f + 16.5f * (float)i + (float)(i * 7 % 5), foot = 137.0f + (float)(i * 5 % 4) * 3.0f, lean = 2.0f * breeze(x);
-        for (int k = -1; k <= 1; ++k) {   // count-ok: three blades
+        for (int k = -1; k <= 1; ++k) {
             block(cv, x + 2.0f * (float)k, foot - 3.0f, 1.0f, 3.0f, kStem);
             block(cv, (float)nearest(x + 2.5f * (float)k + lean), foot - 6.0f + fabsf((float)k), 1.0f, 3.0f - fabsf((float)k), k ? kStem : kLitStem);
         }
     }
-    // TAILS: the small yellow flowers on the far side of the field bow too, as far as it says
+    // TAILS: the small yellow flowers
     for (int i = 0; i < kSmallOnes; ++i) {
         const float x = 24.0f + 24.6f * (float)i + (float)(i * 5 % 4), foot = 108.0f + (float)(i * 3 % 4), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
         const int k = (int)late;
         const float turn = 0.2f * g.tails + 2.0f * g.tails * between(g.dips[k], g.dips[k + 1], late - (float)k) + 0.06f * breeze(x), n = 12.0f + (float)(i * 7 % 3);
         const float s = sinf(turn), up = cosf(turn), tx = x - 0.7f * n * s, ty = foot - n * (0.4f + 0.6f * up);
         block(cv, x, foot - 0.45f * n, 1.0f, 0.45f * n, kStem);
-        for (int j = 0; j < 3; ++j) { const float u = 0.45f + 0.18f * (float)(j + 1); block(cv, between(x, tx, (u - 0.45f) * (1.0f / 0.55f)), between(foot - 0.45f * n, ty, (u - 0.45f) * (1.0f / 0.55f)), 1.0f, 2.0f, kLitStem); }   // count-ok: its bent half
+        for (int j = 0; j < 3; ++j) { const float u = 0.45f + 0.18f * (float)(j + 1); block(cv, between(x, tx, (u - 0.45f) * (1.0f / 0.55f)), between(foot - 0.45f * n, ty, (u - 0.45f) * (1.0f / 0.55f)), 1.0f, 2.0f, kLitStem); }
         block(cv, tx - 1.0f - s, ty - up - 2.0f, 3.0f, 5.0f, kPetal);
         block(cv, tx - 2.0f - s, ty - up - 1.0f, 5.0f, 3.0f, kPetal);
         block(cv, tx - s, ty - up, 1.0f, 1.0f, 0x8c5030);
@@ -185,7 +183,7 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         const float x = place(l), foot = footOf(l), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
         const int k = (int)late;
         const float dip = between(g.dips[k], g.dips[k + 1], late - (float)k), b = spring(l, dip * g.lane[l]), turn = 0.10f + 0.25f * g.lane[l] + 1.2f * b;
-        const int tall = (l & 1 ? 36 : 30) + l % 3;   // a tall one and a short one in turn
+        const int tall = (l & 1 ? 36 : 30) + l % 3;
         const float under = (1.0f - g.up[l]) * (float)(tall + 14);
         const bool sinks = under > 0.3f;
         if (sinks) cv.pushClip(0, 0, kWidth, nearest(foot * kPx));
@@ -195,12 +193,12 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
         if (sinks) cv.popClip();
     }
     if (cast) {
-        const Figure& m = kMilo[ringing(moves, 60.0f, 200.0f, 330.0f) > 0.4f];   // his tail minds the hits, a little later than the flowers
+        const Figure& m = kMilo[ringing(moves, 60.0f, 200.0f, 330.0f) > 0.4f];
         cv.figure(262 * kPx, 114 * kPx, m.w, m.h, *cast, m.x, m.y, 0, 0);
     }
     if (to.shown >= 0 && cast) {
         const Tip t = stem(cv, kBigX, 181.0f, 98, bent, 3.0f, true);
-        leaf(cv, kBigX - 2.0f, 137.0f, 18, -1, 0.35f);   // (low, where the stem hardly moves)
+        leaf(cv, kBigX - 2.0f, 137.0f, 18, -1, 0.35f);
         leaf(cv, kBigX, 142.0f, 18, 1, 0.35f);
         face(cv, *cast, t, bent, true, to.colours[to.shown]);
     }

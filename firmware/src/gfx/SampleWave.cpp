@@ -9,7 +9,7 @@ namespace gfx {
 namespace {
 
 static_assert(kSampleBars <= kWaveCols, "a sample's bars fit one kept wave");
-constexpr uint32_t kLooks = 64;   // a bar's share of a long sample is looked at in this many places
+constexpr uint32_t kLooks = 64;   // the places a bar's share of a long sample is looked at in
 
 const app::SampleItem* loaded(const app::SampleLib* lib, int i) {   // the audio may load after the page is opened
     return lib && i >= 0 && i < lib->count && lib->items[i].data && lib->items[i].length > 1 ? &lib->items[i] : nullptr;

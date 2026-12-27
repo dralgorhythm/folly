@@ -13,11 +13,10 @@ static inline int imax(int a, int b) { return a > b ? a : b; }
 static inline int clampAlpha(int a) { return a < 0 ? 0 : a > 255 ? 255 : a; }
 static inline int floorDiv16(int v) { return v >= 0 ? v / 16 : -((-v + 15) / 16); }
 
-// A colour at alpha a (32 steps), ready to be laid over pixels in the RGB565 domain. The channels stand apart in one word (kApart), so one multiply does
-// all three, and no channel's sum can reach the next one's bits.
+// A colour at alpha a (32 steps), to lay over RGB565 pixels. The channels stand apart in one word (kApart), so no sum reaches the next one's bits.
 constexpr uint32_t kApart = 0x07E0F81Fu;
 struct Tint {
-    uint32_t over, keep;   // the colour's share, and how many of the 32 parts of what lies under it stay
+    uint32_t over, keep;   // the colour's share; how many of 32 parts of what lies under it stay
     Tint() = default;
     Tint(uint16_t c, int a) {
         const uint32_t a5 = a <= 0 ? 0 : a >= 255 ? 32 : (uint32_t)(a + 4) >> 3;
@@ -32,21 +31,19 @@ struct Tint {
 };
 [[gnu::always_inline]] static inline void blend(uint16_t& px, uint16_t c, int a) { if (a > 0) Tint(c, a).one(px); }
 
-// one pixel at each end of a row, where the clip lets it through
 static inline void ends(uint16_t* row, int x0, int x1, int left, int right, uint16_t c, int a) {
     if (left >= x0 && left < x1) blend(row[left], c, a);
     if (right > left && right >= x0 && right < x1) blend(row[right], c, a);
 }
 
-// n pixels from p in one colour
 static void lay(uint16_t* p, int n, uint16_t c) {
     if (n > 0 && ((uintptr_t)p & 2)) { *p++ = c; --n; }
     const uint32_t two = c | (uint32_t)c << 16;
-    for (; n >= 8; n -= 8, p += 8) { memcpy(p, &two, 4); memcpy(p + 2, &two, 4); memcpy(p + 4, &two, 4); memcpy(p + 6, &two, 4); }   // count-ok: the loop unrolled
+    for (; n >= 8; n -= 8, p += 8) { memcpy(p, &two, 4); memcpy(p + 2, &two, 4); memcpy(p + 4, &two, 4); memcpy(p + 6, &two, 4); }
     while (n-- > 0) *p++ = c;
 }
 
-// A tint over n pixels from p, two at a time: one word holds the left pixel's red and blue and the right one's green, the other the rest.
+// Two pixels at a time: one word holds the left one's red and blue and the right one's green, the other the rest.
 static void wash(uint16_t* p, int n, const Tint t) {
     if (n <= 0) return;
     if (!t.keep) { lay(p, n, (uint16_t)(t.over >> 5 | t.over >> 21)); return; }
@@ -58,19 +55,19 @@ static void wash(uint16_t* p, int n, const Tint t) {
         two = l | r >> 16 | r << 16;
         memcpy(at, &two, 4);
     };
-    for (; n >= 4; n -= 4, p += 4) { pair(p); pair(p + 2); }   // count-ok: the loop unrolled
+    for (; n >= 4; n -= 4, p += 4) { pair(p); pair(p + 2); }
     if (n >= 2) { pair(p); p += 2; }
     if (n & 1) t.one(*p);
 }
 
-// -most..most: a wave of 32 steps, near enough a sine (two parabolas)
+// -most..most: 32 steps, near enough a sine (two parabolas).
 static inline int swung(int step, int most) {
     const int t = (step & 15) - 8, up = 64 - t * t;
     return (step & 16 ? -up : up) * most / 64;
 }
 
 constexpr int kCovered = 256;
-// coverage 0..kCovered of pixel (px, py) inside the rounded rectangle [0,w) x [0,h) with corner radius r (r <= 0: square)
+// Coverage 0..kCovered of pixel (px, py) in the rounded rectangle [0,w) x [0,h); r <= 0: square.
 static inline int roundCover(int px, int py, int w, int h, int r) {
     if (px < 0 || py < 0 || px >= w || py >= h) return 0;
     if (r <= 0) return 256;
@@ -84,7 +81,7 @@ static inline int roundCover(int px, int py, int w, int h, int r) {
     return 256 - (d2 - in) * 256 / (out - in);   // linear over the pixel straddling the edge
 }
 
-// The first column of row `ry` a round corner reaches, or up to two before it: a big ring's rows start there, not at the edge of its box.
+// The first column of row `ry` a round corner reaches, or up to two before it.
 static int cornerFrom(int ry, int h, int r) {
     const int fy = 2 * ry + 1, rr = 2 * r, dy = fy < rr ? rr - fy : fy > 2 * h - rr ? fy - 2 * h + rr : 0;
     return imax(0, (rr - (int)sqrtf((float)((rr + 1) * (rr + 1) - dy * dy))) / 2 - 1);
@@ -119,7 +116,7 @@ void Canvas::begin(const Backdrop& backdrop) {
 
 void* Canvas::alloc(size_t n) {
     n = (n + 7) & ~(size_t)7;
-    // latched: after one failure nothing more is recorded, so a frame never shows things drawn over a piece that is missing
+    // latched: after one failure nothing more is recorded, so nothing is drawn over a missing piece
     if (overflow_ || len_ + n > cap_) { overflow_ = true; return nullptr; }
     void* p = arena_ + len_;
     len_ += n;
@@ -139,19 +136,19 @@ void* Canvas::payload(Cmd* c, size_t n) {
     void* p = alloc(n);
     if (!p) { c->op = Op::Nop; return nullptr; }
     const size_t padded = (n + 7) & ~(size_t)7;
-    memset(p, 0, padded);   // the padding too: it would keep an earlier frame's bytes, and signatures() hashes them
+    memset(p, 0, padded);   // the padding too: signatures() hashes it
     c->size += (uint32_t)padded;
     return p;
 }
 
 static int clampRadius(int r, int w, int h) {
-    r = imin(r, imin(w, h) / 2);   // CSS: a radius never exceeds half the box
+    r = imin(r, imin(w, h) / 2);   // CSS: never more than half the box
     return imax(0, imin(r, 255));
 }
 
-// Add a fill to the one, or the run of them, the list ends with. False: there is none, or it is too large or too far off for a run's bytes.
+// False: there is none to add to, or it is too large or too far off for a run's bytes.
 inline bool Canvas::join(const Fill& f) {
-    constexpr int kMost = 255, kBack = 128;   // (a run reaches as far to the left as to the right of its first: a late lane's hits are drawn from the right)
+    constexpr int kMost = 255, kBack = 128;   // a run reaches as far left as right of its first: a late lane's hits are drawn from the right
     if (fills_ >= len_) return false;
     Cmd* const c = reinterpret_cast<Cmd*>(arena_ + fills_);
     if (fills_ + c->size != len_) return false;
@@ -171,7 +168,7 @@ inline bool Canvas::join(const Fill& f) {
     *reinterpret_cast<Small*>(arena_ + len_) = Small{(uint8_t)x, (uint8_t)y, (uint8_t)f.w, (uint8_t)f.h, (uint8_t)f.alpha, (uint8_t)f.radius, f.c};
     len_ += sizeof(Small);
     c->size += (uint32_t)sizeof(Small);
-    const int dx = f.x - c->x, dy = f.y - c->y;   // the box takes it in
+    const int dx = f.x - c->x, dy = f.y - c->y;
     if (dx < 0) { c->x = (int16_t)f.x; c->w = (int16_t)(c->w - dx); }
     if (dy < 0) { c->y = (int16_t)f.y; c->h = (int16_t)(c->h - dy); }
     if (const int w = f.x + f.w - c->x; w > c->w) c->w = (int16_t)w;
@@ -193,7 +190,7 @@ void Canvas::fill(int x, int y, int w, int h, uint32_t col, int alpha, int radiu
     c->radius = (uint8_t)f.radius;
 }
 
-static int edgeAt(int x0, int x1, int wide) { return x0 ? x0 : x1 < kWidth ? x1 - wide : -wide; }   // (all of it is open: beside the glass)
+static int edgeAt(int x0, int x1, int wide) { return x0 ? x0 : x1 < kWidth ? x1 - wide : -wide; }   // all of it is open: beside the glass
 
 void Canvas::edge(int wide, uint32_t c) {
     if (!openFrom_ && openTo_ == kWidth) return;
@@ -233,7 +230,7 @@ int Canvas::measure(const Font& f, const char* s, int spacing16) {
 int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align a, int spacing16, int clipW, int alpha) {
     if (!s || !*s || alpha <= 0) return 0;
     size_t n = strlen(s);
-    if (n > 1024) n = 1024;   // a screen line is far shorter; keeps a command's size bounded
+    if (n > 1024) n = 1024;   // keeps a command's size bounded
     int w = measure(f, s, spacing16);
     Cmd* c = push(Op::Text);
     if (!c) return w;
@@ -243,7 +240,6 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
     copy[n] = 0;
     if (clipW > 0 && w > clipW) {
         ++cuts_;
-        // cut on a character boundary so the text plus an ellipsis fits
         static const char kEll[] = "\xE2\x80\xA6";
         const int ell = measure(f, kEll, spacing16);
         int w16 = 0;
@@ -273,7 +269,7 @@ int Canvas::text(const Font& f, int x, int y, const char* s, uint32_t col, Align
     return w;
 }
 
-// A curve's columns are looked at a block at a time. How far each block goes is worked out once, when the curve is listed, in steps of 4 rows (a byte holds the screen).
+// How far each block of columns goes is worked out once, when it is listed, in steps of 4 rows so that a byte holds the screen.
 static constexpr int kLook = 32, kReachStep = 4;
 static constexpr int strokeHalf(int thickness, bool fine) { return fine ? thickness / 2 : (thickness - 1) / 2; }
 
@@ -283,9 +279,9 @@ void Canvas::trace(bool fine, int x0, const int16_t* ys, int n, int thickness, u
     Cmd* c = push(Op::Curve);
     if (!c) return;
     const int blocks = (n + kLook - 1) / kLook;
-    int16_t* copy = static_cast<int16_t*>(payload(c, sizeof(int16_t) * (size_t)n + 2 * (size_t)blocks));   // count-ok: and how far each block goes, a byte up and a byte down
+    int16_t* copy = static_cast<int16_t*>(payload(c, sizeof(int16_t) * (size_t)n + 2 * (size_t)blocks));   // and how far each block goes, a byte up and a byte down
     if (!copy) return;
-    for (int i = 0; i < n; ++i) copy[i] = fine ? (int16_t)((ys[i] + 2) & ~3) : ys[i];   // a quarter px: the eye has no use for less, and what as good as stands is not sent again
+    for (int i = 0; i < n; ++i) copy[i] = fine ? (int16_t)((ys[i] + 2) & ~3) : ys[i];
     int top = copy[0], bot = copy[0];
     for (int i = 1; i < n; ++i) { top = imin(top, copy[i]); bot = imax(bot, copy[i]); }
     if (fine) top = floorDiv16(top), bot = floorDiv16(bot) + 1;
@@ -417,14 +413,12 @@ void Canvas::rasterText(const Cmd& c, uint16_t* strip, int base, int y0, int y1,
     }
 }
 
-// How far a pixel row lies below an edge that falls by `wide - kFine` across the pixel, in 32nds: `down`: from the edge's top to the row's foot, in 1/kFine px,
-// `each` 32 / wide in 1/65536
+// How far a pixel row lies below an edge that falls by `wide - kFine` across the pixel, in 32nds. `down`: the edge's top to the row's foot, in 1/kFine px; `each`: 32 / wide in 1/65536.
 [[gnu::always_inline]] static inline int under(int down, int wide, int each) { return down <= 0 ? 0 : down >= wide ? 32 : down * each >> 16; }
 
-// The columns [from, to) of a line(), at most 32: a round pen along its points. A column's two edges are the pen's furthest reach there, and each is taken
-// half way to its neighbours', so a pixel is covered as far as the pen covers it.
+// At most 32 columns: a round pen along the points. A column's edges are the pen's furthest reach there, each taken half way to its neighbours'.
 void Canvas::rasterLine(const Cmd& c, uint16_t* strip, int base, int y0, int y1, int from, int to) {
-    constexpr int kMost = 34, kReach = 8;   // count-ok: 32 columns and one each side; the widest pen's
+    constexpr int kMost = 34, kReach = 8;   // 32 columns and one each side; the widest pen's
     static_assert(kFine == 16, "a whole px is a shift by 4 in here");
     const int16_t* const ys = reinterpret_cast<const int16_t*>(payloadOf(c));
     const int n = c.w, reach = imin(kReach, c.a1 / 2);
@@ -480,7 +474,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
         }
     else
         for (int r = 0; r < rows; ++r) lay(strip + r * kWidth + x0, x1 - x0, bg_);
-    // the column range is one more clip, under every clip the list sets
+    // one more clip, under every clip the list sets
     int cx0 = x0, cy0 = 0, cx1 = x1, cy1 = kHeight;
     size_t pos = 0;
     while (pos < len_) {
@@ -505,7 +499,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                     for (int y = ra; y < rb; ++y) {
                         uint16_t* row = strip + (y - y0) * kWidth;
                         const int ry = y - f.y;
-                        int in = 0;   // the columns at each end of this row that the corner's edge crosses: the two ends mirror each other
+                        int in = 0;   // the columns at each end that the corner's edge crosses, mirrored
                         if (f.radius > 0 && (ry < f.radius || ry >= f.h - f.radius))
                             for (int cov; in < f.radius && (cov = roundCover(in, ry, f.w, f.h, f.radius)) < kCovered; ++in) ends(row, xa, xb, f.x + in, f.x + f.w - 1 - in, f.c, f.alpha * cov >> 8);
                         const int ma = imax(xa, f.x + in);
@@ -516,7 +510,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             case Op::Stroke: {
                 const int wd = c.a1, r = c.radius;
                 const int dash = wd * 3;
-                // dashed: each side gets an odd number of segments, so every corner sits on a dash (as Chrome draws it)
+                // an odd number of segments a side, so every corner sits on a dash
                 const int segX = imax(1, c.w / dash) | 1, segY = imax(1, c.h / dash) | 1;
                 const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
                 const int innerR = r > wd ? r - wd : 0;
@@ -532,7 +526,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                         const int out = roundCover(k, ry, c.w, c.h, r);
                         if (!out) continue;
                         const int hole = roundCover(k - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
-                        if (hole == kCovered) break;   // and so is every column from here to the middle
+                        if (hole == kCovered) break;
                         ends(row, xa, xb, c.x + k, c.x + c.w - 1 - k, c.c, c.alpha * (out - hole) >> 8);
                     }
                     if (ry < wd || ry >= c.h - wd) { part(row, in, c.w - in); continue; }
@@ -552,10 +546,10 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                         const bool nearCorner = r && (ry < r || ry >= c.h - r) && (rx < r || rx >= c.w - r);
                         if (nearCorner) {
                             const int hole = roundCover(rx - wd, ry - wd, c.w - 2 * wd, c.h - 2 * wd, innerR);
-                            if (hole == kCovered) { x = imax(x, c.x + c.w - 2 - rx); continue; }   // over to the same place at the other end
+                            if (hole == kCovered) { x = imax(x, c.x + c.w - 2 - rx); continue; }
                             cov = roundCover(rx, ry, c.w, c.h, r) - hole;
                         } else if (!band && !side) {
-                            x = imax(x, right - 1);   // jump over the inside
+                            x = imax(x, right - 1);
                             continue;
                         }
                         if (cov <= 0) continue;
@@ -571,14 +565,14 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 const bool fine = c.flag;
                 const int t = c.a1, half = strokeHalf(t, fine), n = c.w;
                 const uint8_t* const reach = reinterpret_cast<const uint8_t*>(ys + n);
-                const auto rowOf = [&](int i) __attribute__((always_inline)) { return fine ? (ys[i] + kFine - 1) >> 4 : ys[i]; };   // where the ground begins
+                const auto rowOf = [&](int i) __attribute__((always_inline)) { return fine ? (ys[i] + kFine - 1) >> 4 : ys[i]; };
                 const int ia = imax(0, cx0 - c.x), ib = imin(n, cx1 - c.x);
                 const Tint under(c.c2, c.radius);
                 for (int from = ia, to; from < ib; from = to) {
                     const int b = from / kLook;
                     to = imin(ib, (b + 1) * kLook);
-                    const int top = reach[2 * b] * kReachStep, bot = reach[2 * b + 1] * kReachStep;   // how far the line goes in these columns, a stroke's reach each side included
-                    if (c.radius)   // the ground under the line: whole rows below it, and above its lowest point the runs of columns it has passed
+                    const int top = reach[2 * b] * kReachStep, bot = reach[2 * b + 1] * kReachStep;   // a stroke's reach each side included
+                    if (c.radius)   // the ground: whole rows below the line, and above its lowest point the runs of columns it has passed
                         for (int y = imax(ya, top); y < imin(yb, c.a2); ++y) {
                             uint16_t* const row = strip + (y - y0) * kWidth + c.x;
                             if (y >= bot) { wash(row + from, to - from, under); continue; }
@@ -588,12 +582,12 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                                 wash(row + first, i - first, under);
                             }
                         }
-                    if (fine) {   // (`top` and `bot`: a row round each end for the pen)
+                    if (fine) {   // `top` and `bot`: a row round each end for the pen
                         if (top - half - 2 < yb && bot + half + 2 > ya) rasterLine(c, strip, y0, ya, yb, from, to);
                         continue;
                     }
                     if (top - half >= yb || bot + half < ya) continue;
-                    // a stroked polyline: the segments touching columns i-half .. i+half, each covering its two end values
+                    // the segments touching columns i-half .. i+half
                     for (int i = from; i < to; ++i) {
                         const int ka = imax(0, i - half), kb = imin(n - 1, i + half);
                         int lo = ys[ka], hi = lo;
@@ -609,7 +603,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             case Op::Columns: {
                 const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
                 const int wide = c.a1, first = imax(0, cx0 - c.x) / wide, stays = c.a2;
-                const auto bar = [&](int at, int across, int y, int last, uint16_t col) {   // rows [y, last)
+                const auto bar = [&](int at, int across, int y, int last, uint16_t col) {
                     uint16_t* q = strip + (y - y0) * kWidth + at;
                     if (stays) { for (; y < last; ++y, q += kWidth) for (int i = 0; i < across; ++i) blend(q[i], col, 255 - stays); }
                     else if (across == kPageArt) { for (; y < last; ++y, q += kWidth) q[0] = q[1] = q[2] = col; }
@@ -639,7 +633,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 break;
             }
             case Op::Hatch: {
-                // the distance along the 135deg gradient is (x + y) / sqrt 2: in 1/256 px, 181 per pixel; a band of 9 px every 18
+                // along the 135deg gradient (x + y) / sqrt 2: in 1/256 px, 181 per pixel; a band of 9 px every 18
                 const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
                 for (int y = ya; y < yb; ++y) {
                     uint16_t* row = strip + (y - y0) * kWidth;
@@ -654,7 +648,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
             }
             case Op::Picture: {
                 const int xa = imax(cx0, c.x), xb = imin(cx1, c.x + c.w);
-                const int off = c.x - c.a1 * c.radius;   // where the stored picture's first column would be
+                const int off = c.x - c.a1 * c.radius;
                 for (int y = ya, was = -1; y < yb; ++y) {
                     const int down = (y - c.y) / c.radius;
                     uint16_t* const row = strip + (y - y0) * kWidth;
@@ -668,7 +662,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 const uint32_t* const how = reinterpret_cast<const uint32_t*>(payloadOf(c));
                 const int step = (int)how[0], art = (int)how[1], fw = c.w - 2 * c.radius;
                 const uint8_t* const px = c.bd->px;
-                const int keys[4] = {px[0] & 15, px[0] >> 4, px[1] & 15, px[1] >> 4};   // count-ok: a sheet's keys (gfx/Cast.h)
+                const int keys[4] = {px[0] & 15, px[0] >> 4, px[1] & 15, px[1] >> 4};   // a sheet's keys (gfx/Cast.h)
                 uint16_t pal[kBackdropColours];
                 memcpy(pal, c.bd->pal, sizeof pal);
                 pal[keys[1]] = c.c;
@@ -680,7 +674,7 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
                 for (int down = (ya - c.y) / art; c.y + down * art < yb; ++down) {   // a stored row: the same runs on each of its screen rows
                     const int row = c.flag & kUpset ? c.h / art - 1 - down : down;
                     const uint8_t* src = c.bd->stored((row * step >> 8) + c.a2);
-                    const int at = c.x + c.radius + (c.radius ? swung(down * 5 + (c.flag >> 2), c.radius) : 0);   // count-ok: how fast the swing goes down the water
+                    const int at = c.x + c.radius + (c.radius ? swung(down * 5 + (c.flag >> 2), c.radius) : 0);   // how fast the swing goes down the water
                     const int xa = imax(cx0, at), xb = imin(cx1, at + fw), ra = imax(ya, c.y + down * art), rb = imin(yb, c.y + (down + 1) * art);
                     if (xa >= xb) continue;
                     int over = (xa - at) / art, was = keys[0], from = xa;
@@ -703,16 +697,14 @@ void Canvas::raster(uint16_t* strip, int y0, int rows, int x0, int x1) const {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Signatures. Each command (but a curve: pieceOf) is hashed once (all its bytes, which are all set: Cmd has no unset padding and payload() zeroes its own, with the
-// clip in force), then folded, in list order, into every tile its footprint reaches. A command that moved changes the signature of the tiles
-// it left (it is missing there now) and of the tiles it reached.
+// Signatures. Each command (but a curve: pieceOf) is hashed once, all its bytes and the clip in force, then folded in list order into every tile its footprint reaches.
 
 bool Canvas::textInk(const Cmd& c, int& x0, int& x1) {
     const Font& f = *c.font;
     const char* s = reinterpret_cast<const char*>(payloadOf(c));
     int pen16 = c.x * 16;
     x0 = kWidth * 4; x1 = -kWidth * 4;
-    while (*s) {   // the pen walk of rasterText()
+    while (*s) {   // must walk as rasterText()
         const Glyph* g = f.find(utf8Next(s));
         const int gx = floorDiv16(pen16 + 8) + g->dx;
         pen16 += g->adv16 + c.a1;
@@ -728,14 +720,14 @@ static inline uint32_t fold(uint32_t sig, uint32_t h) {
     return sig ^ (sig >> 15);
 }
 
-// The columns [x0, x1) of a curve or of columns(): a hash of everything raster() reads to draw them, and where.
+// A hash of everything raster() reads to draw columns [x0, x1) of a curve or of columns(), and where.
 Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     const int16_t* p = reinterpret_cast<const int16_t*>(payloadOf(c));
     const bool curve = c.op == Op::Curve, fine = curve && c.flag;
     const int half = curve && !fine ? (c.a1 - 1) / 2 : 0, reach = fine ? c.a1 / 2 + 1 : curve ? half + 1 : 0, pen = c.a1 * (kFine / 2), each = curve ? 1 : 3, wide = curve ? 1 : c.a1;   // a stroke looks at its neighbours' ends too
     const int i0 = imax(0, x0 - c.x - reach) / wide;
     int i1 = (imin(c.w, x1 - c.x + reach) + wide - 1) / wide;
-    if (!curve && i1 > i0 && i1 * wide < c.w && p[3 * i1 - 1] & kLeads) ++i1;   // count-ok: a column's low, high and pick
+    if (!curve && i1 > i0 && i1 * wide < c.w && p[3 * i1 - 1] & kLeads) ++i1;
     Piece o{2166136261u, 0, kHeight, 0, 0, kHeight};
     auto mixIn = [&o](uint32_t word) { o.hash = (o.hash ^ word) * 16777619u; };
     mixIn((uint32_t)c.op | (uint32_t)c.radius << 8 | (uint32_t)(uint16_t)c.a1 << 16);
@@ -753,7 +745,7 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
         o.top = imin(o.top, y);
         o.bot = imax(o.bot, curve ? foot + 1 : at[1]);
         o.in0 = imax(o.in0, foot);
-        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && (pick < 0 || at[2] == pick), pick = at[2];   // count-ok: a column's low, high and pick
+        if (!curve) o.in1 = imin(o.in1, at[1]), one = one && (pick < 0 || at[2] == pick), pick = at[2];
     }
     if (curve) {
         o.top -= half; o.bot += half;
@@ -765,7 +757,6 @@ Canvas::Piece Canvas::pieceOf(const Cmd& c, int x0, int x1) {
     return o;
 }
 
-// What a live sheet's figure shows in [x0, x1) by [y0, y1): the colours of its stored pixels there. Only one that stands upright and whole is told apart so finely.
 uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
     const int art = (int)reinterpret_cast<const uint32_t*>(payloadOf(c))[1];
     if (c.flag || c.radius || c.w / art > c.bd->w || art < c.bd->art) { x0 = c.x; y0 = c.y; x1 = c.x + c.w; y1 = c.y + c.h; }
@@ -778,7 +769,7 @@ uint32_t Canvas::shownOf(const Cmd& c, int x0, int y0, int x1, int y1) {
     return h;
 }
 
-uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }   // a backdrop: its picture, by hash
+uint32_t Canvas::base() const { return bd_ ? fold(fold(0x811C9DC5u, bg_), bd_->hash) : fold(0x811C9DC5u, bg_); }
 
 void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int tilesY, uint32_t* ink) const {
     const int n = tilesX * tilesY;
@@ -788,7 +779,7 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
     const int w = imin(kWidth, tilesX * tileW), hgt = imin(kHeight, tilesY * tileH);
     int cx0 = 0, cy0 = 0, cx1 = w, cy1 = hgt;
     const auto withClip = [&](uint32_t h) { return ((h ^ (uint32_t)(cx0 | cx1 << 16)) * 16777619u ^ (uint32_t)(cy0 | cy1 << 16)) * 16777619u; };
-    const auto reach = [&](uint32_t h, int xa, int xb, int ya, int yb) {   // fold it into every tile its footprint reaches, and the footprint, cut to each, into the ink
+    const auto reach = [&](uint32_t h, int xa, int xb, int ya, int yb) {
         const int tx0 = xa / tileW, tx1 = (xb - 1) / tileW, ty1 = (yb - 1) / tileH;
         for (int ty = ya / tileH; ty <= ty1; ++ty) {
             const int ry0 = imax(ya - ty * tileH, 0), ry1 = imin(yb - ty * tileH, tileH);
@@ -808,7 +799,6 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
             cx0 = imax(0, c.x); cy0 = imax(0, c.y); cx1 = imin(w, c.x + c.w); cy1 = imin(hgt, c.y + c.h);
             continue;
         }
-        // the footprint: the rows raster() visits, and the columns each op can reach
         const int extra = c.op == Op::Text ? 4 : 0;
         const int ya = imax(cy0, c.y - extra), yb = imin(cy1, c.y + c.h + extra);
         if (ya >= yb) continue;
@@ -842,7 +832,7 @@ void Canvas::signatures(uint32_t* sig, int tileW, int tileH, int tilesX, int til
             }
             continue;
         }
-        // the command: its bytes and payload, word by word (every size is a multiple of 8), and the clip it is drawn under
+        // word by word: every size is a multiple of 8
         uint32_t h = 2166136261u;
         const uint8_t* p = reinterpret_cast<const uint8_t*>(&c);
         for (uint32_t i = 0; i < c.size; i += 4) {

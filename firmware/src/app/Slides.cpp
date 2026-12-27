@@ -40,7 +40,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
     const Sound& s = pj.sounds[lane];
     if (!ln.len || !laneSlides(pj, g, lane) || !playsOwnSteps(ln) || ln.arp.mode) return;
     struct Held {
-        int start, end;             // when it was struck or slid into, and when its GATE lets it go
+        int start, end;
         int midi, seen;             // its pitch, and where that is drawn
         float from; int over;       // on its way from this place for so long; 0: it is there
         NoteSlide* shown;           // the note of the pass on show that it is
@@ -53,7 +53,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         const StepCore& st = stepAt(g, lane, i);
         return stepPlays(g, lane, i, fill) && !belowWindow(st, energy) && !aboveWindow(st, energy) && condPlays(st.cond, energy);
     };
-    const lens::Lane lensOn = laneLens(pj, ln, lane);   // the lens the lane's notes are read through (app/Lens.h), as the sequencer reads them
+    const lens::Lane lensOn = laneLens(pj, ln, lane);
     const Follow f = gridOf(lensOn.lens);
     const uint8_t rate = ownRate(ln);
     LaneNotes tones(pj, g, ln, chords);
@@ -63,8 +63,8 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         return chords.first + (rate == PR_HALF ? 2 * own : rate == PR_DOUBLE ? floorDiv(own, 2) : own);
     };
     const auto chordOf = [&](int i) { return clampi(lockValue(g, stepPos(lane, i), lockKeyOfStep(LS_CHORD), 0), 0, kChordCount - 1); };
-    if (f == Follow::Chord) {   // a chord is voiced from the one before it, so from the round of the progression before this one (or as far back as matters)
-        constexpr int kFar = 16;   // count-ok: bars
+    if (f == Follow::Chord) {   // a chord is voiced from the one before it, so from the round of the progression before this one
+        constexpr int kFar = 16;   // bars
         const int round = clampi((progSteps(g.prog) + cap::kStepsPerBar - 1) / cap::kStepsPerBar, 1, kFar), from = (floorDiv(floorDiv(chords.first, cap::kStepsPerBar), round) - 1) * round * cap::kStepsPerBar;
         int lap = 0, led[kMaxChordNotes];
         while (songStep(lap, 0) > from) --lap;
@@ -80,16 +80,16 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
         if (rootOnly(s, lib, &g.locks[locks0], nLocks) != RootOnly::No || takesChord(s, &g.locks[locks0], nLocks)) chord = 0;
         const LaneNote own = ownNote(g, lane, st);
         drawn = drawnNotes(pj, g, lane, own, chord, inv, spread, seen);
-        if (f == Follow::Free && lensOn.lens != Follow::ToChord) { notes = drawn; for (int k = 0; k < notes; ++k) midi[k] = seen[k]; }   // (no chord is asked: it sounds where it is drawn)
+        if (f == Follow::Free && lensOn.lens != Follow::ToChord) { notes = drawn; for (int k = 0; k < notes; ++k) midi[k] = seen[k]; }   // no chord is asked: it sounds where it is drawn
         else notes = tones.at(lensOn, songStep(lap, i), own.sp, chord, inv, spread, midi);
         const int hits = ratchet(st), share = kSlideUnits / hits, gate = gateLen(st.gate) * cap::kTicksPerStep;
         // a step before its line starts while the step before it still holds its locks (Sequencer::play lets go of them at the line)
-        const int micro = rate == PR_DOUBLE ? st.micro / 2 * 2 : st.micro;   // (whole ticks: Sequencer::speedLane)
+        const int micro = rate == PR_DOUBLE ? st.micro / 2 * 2 : st.micro;   // whole ticks: Sequencer::speedLane
         const int by = micro < 0 && !lockedOn(g, lane, i) ? (i + ln.len - 1) % ln.len : i;
         const int ms = slideOn(g, pj, lane, by != i && sounds(by) ? by : i);
         for (int h = 0; h < hits; ++h) {
             const int at = (lap * ln.len + i) * kSlideUnits + micro * kGatePerStep + h * share;
-            for (int k = nHeld - 1; k >= 0; --k) if (held[k].end < at) drop(k);   // (one that ends as this starts is still there: Instrument::kTouch)
+            for (int k = nHeld - 1; k >= 0; --k) if (held[k].end < at) drop(k);
             for (int k = 0; k < notes; ++k) {
                 NoteSlide* const shown = lap == kShown && i >= first && i < first + n && h == 0 ? &out[i - first][k] : nullptr;
                 int near = -1, same = -1;
@@ -99,7 +99,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
                     if (near < 0 || abs(held[j].midi - midi[k]) < abs(held[near].midi - midi[k])) near = j;
                 }
                 Held to{at, at + (hits > 1 && gate > share ? share : gate), midi[k], seen[k < drawn ? k : drawn - 1], 0.0f, 0, shown};
-                if (same >= 0) { drop(same); near = -1; }   // its own pitch again: struck
+                if (same >= 0) { drop(same); near = -1; }
                 if (near >= 0) {
                     const Held& was = held[near];
                     to.from = was.over ? was.from + ((float)was.seen - was.from) * slidePart((float)(at - was.start) / (float)was.over) : (float)was.seen;
@@ -108,7 +108,7 @@ void slidesOf(const Project& pj, const Ground& g, const SampleLib& lib, int lane
                     if (shown) { shown->on = true; shown->from = to.from; }
                     drop(near);
                 }
-                while (nHeld >= most) drop(0);   // (the oldest first)
+                while (nHeld >= most) drop(0);
                 held[nHeld++] = to;
             }
         }

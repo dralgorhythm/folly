@@ -41,16 +41,16 @@ void ProjectMode::bindings(Bind b[8]) const {
     if (info()) {
         if (p_.onCables()) {
             static constexpr Wire kFront[] = {Wire::ClockIn, Wire::KeysPlay, Wire::Thru, Wire::Sends, Wire::PulsesIn, Wire::RateIn, Wire::RateOut, Wire::PulsesOut};   // MIDI over SYNC, in over out
-            if (!p_.ps.knobKey) { for (int i = 0; i < 8; ++i) setBind(b, i, Cable, (int)kFront[i]); return; }   // count-ok: the eight knobs
+            if (!p_.ps.knobKey) { for (int i = 0; i < 8; ++i) setBind(b, i, Cable, (int)kFront[i]); return; }
             setBind(b, 0, Cable, (int)Wire::SongChange);
             setBind(b, 1, Cable, (int)Wire::ChordsOn);
             if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
             return;
         }
-        if (p_.onTaught()) { setBind(b, 4, TaughtAt); if (p_.taughtCount()) setBind(b, 5, TaughtKnob); return; }   // (where a list has its row, and the row's own knob beside it)
+        if (p_.onTaught()) { setBind(b, 4, TaughtAt); if (p_.taughtCount()) setBind(b, 5, TaughtKnob); return; }
         setBind(b, 0, BD::SendsTo); setBind(b, 1, BD::Plays); setBind(b, 2, BD::AsNote); setBind(b, 3, BD::Patch);   // out, over in
         setBind(b, 4, BD::MidiCh); setBind(b, 5, BD::MidiNote);
-        setBind(b, 6, BD::PartVoices, p_.ps.sel); setBind(b, 7, BD::PartPrio, p_.ps.sel);   // the lane's sound's setup, off MIX since design 5 (C4)
+        setBind(b, 6, BD::PartVoices, p_.ps.sel); setBind(b, 7, BD::PartPrio, p_.ps.sel);
         return;
     }
     if (!exportRow()) { setBind(b, 0, NameAt); setBind(b, 1, NameChar); }
@@ -59,7 +59,7 @@ void ProjectMode::bindings(Bind b[8]) const {
     else setBind(b, 5, PackAt);
 }
 
-// What EXPORT makes: the session's choice, or Ground 1 when it is the song and the row has gone.
+// The session's choice, or Ground 1 when it is the song and the row has gone.
 int ProjectMode::exportSong() const {
     const int s = p_.exportSession().song();
     return s == kRowSong && !p_.project().rowLen ? 0 : s;
@@ -68,7 +68,7 @@ int ProjectMode::exportSong() const {
 bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
     const Project& pj = p_.project();
     switch (bd.id) {
-        case ExportSong: {   // the song (the row, when it has a slot: design 13.1), or one Ground once through
+        case ExportSong: {
             const int s = exportSong();
             c.label.add("EXPORTS");
             if (s == kRowSong) c.value.add("SONG");
@@ -76,9 +76,9 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             return true;
         }
         case ExportKindB: { static const char* const kKinds[kExportKinds] = {"WAV", "STEMS", "MIDI FILE"}; c.label.add("EXPORT"); c.value.add(kKinds[p_.exportSession().kind()]); return true; }
-        case NameAt: case NameChar:   // (named as SAVE PRESET's)
+        case NameAt: case NameChar:
             c.label.add(bd.id == NameAt ? "CURSOR" : "CHARACTER");
-            if (!names()) {   // (the same reason in two words: a turn says it in full)
+            if (!names()) {   // a turn says it in full
                 SlotInfo si;
                 const bool in = p_.undoing().beside.slot == p_.slot_;
                 if (in) c.value.add("SAVE FIRST");
@@ -101,7 +101,7 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
         case TaughtKnob: {
             const KnobRef& r = p_.controllers().at(taughtRow()).knob;
             LearnedSpot s;
-            c.label.add(ofAll(r) ? "ALL " : "").add(knobWords(pj, ground(), r).knob.c_str());   // (as UNDO has it)
+            c.label.add(ofAll(r) ? "ALL " : "").add(knobWords(pj, ground(), r).knob.c_str());
             if (!spot(s)) { c.value.ch('-'); c.dis = true; c.why = Toast::NotInThisSong; return true; }
             const int v = tempGet(pj, at(s));
             const int row = r.kind == KnobRef::Value && unitIsFx(r.unit) ? fxLockRow(ParamId{r.unit, r.index}) : -1;
@@ -171,18 +171,18 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             if (!names()) return true;
             char* s = p_.project().name;
             int n = (int)strnlen(s, kNameLen);
-            while (n <= cur_) s[n++] = ' ';   // (typed past its end)
+            while (n <= cur_) s[n++] = ' ';
             s[cur_] = nameChar(s[cur_], d);
             while (n > 0 && s[n - 1] == ' ') --n;
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
             return true;
         }
         case TaughtAt: if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
-        case TaughtKnob: {   // as its controller goes, a click at a time
+        case TaughtKnob: {
             LearnedSpot s;
-            taughtAt_ = p_.clock().nowMs();   // (the row is the hand's, as after ROW)
+            taughtAt_ = p_.clock().nowMs();
             if (!spot(s)) return true;
-            const int from = tempGet(p_.project(), at(s)), start = ccOf(s, from), was = s.world ? ccValue(s, start) : from;   // (a World's setting is a run of values: from the one a controller gives it)
+            const int from = tempGet(p_.project(), at(s)), start = ccOf(s, from), was = s.world ? ccValue(s, start) : from;   // a World's setting is a run of values: from the one a controller gives it
             int cc = start + (s.down ? -d : d), to = was;
             for (; to == was && cc >= 0 && cc <= kCcTop; cc += s.down ? -sg : sg) to = ccValue(s, cc);
             if (to == was) to = ccValue(s, clampi(cc, 0, kCcTop));
@@ -192,18 +192,18 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             return true;
         }
         case CardSlot:
-            if (p_.ps.knobKey) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
+            if (p_.ps.knobKey) {   // from part to part of the shelf
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
                 int to = p_.slot_;
                 for (int at : kShelfStops) if (sg > 0 ? at > p_.slot_ && to == p_.slot_ : at < p_.slot_) to = at;
                 p_.slot_ = to;
                 return true;
             }
-            // One empty slot after the last song, then EXPORT (kCardSlots): the knob passes the rest of the empty ones, + and - go through them.
+            // The knob passes the empty slots after the first; the arrows go through them.
             if (sg > 0 ? p_.slot_ >= firstFree() : p_.slot_ >= kCardSlots) p_.slot_ = sg > 0 ? kCardSlots : clampi(firstFree(), 0, kCardSlots - 1);
             else p_.slot_ = clampi(p_.slot_ + sg, kDemoRow, kCardSlots);
             return true;
-        case PackAt: {   // the next pack's first Starter; from above them the first pack's, from below them the last one's
+        case PackAt: {   // from above them the first pack's, from below them the last one's
             const int at = starter() >= 0 ? packOf(starter()).pack : p_.slot_ < kNewRow ? -1 : kStarterPackCount;
             const int to = at + sg;
             if (to >= 0 && to < kStarterPackCount) p_.slot_ = kNewRow + packFirst(to);
@@ -248,8 +248,8 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool ProjectMode::key(Key k) {
     switch (k) {
-        case Key::Left: case Key::Right: {   // the shelf's row
-            if (info()) return false;   // (CABLES, LANES, TAUGHT: one key's pages)
+        case Key::Left: case Key::Right: {
+            if (info()) return false;
             const int to = p_.slot_ + (k == Key::Left ? -1 : 1);
             if (to < kDemoRow || to > kCardSlots) { p_.say(to < kDemoRow ? Toast::LineStart : Toast::LineEnd); return true; }
             p_.slot_ = to;

@@ -23,7 +23,7 @@ void TheatreKnobs::turned(int i) {
     }
 }
 
-void TheatreKnobs::whyNoPump() const {   // the lane's PUMP turned, and nothing would be heard
+void TheatreKnobs::whyNoPump() const {
     const int s = p_.curSound();
     if (s == p_.project().fx.comp[kFxDuckSource]) p_.say(Toast::LaneIsPump, s + 1);
     else whyNoDepth();
@@ -33,7 +33,7 @@ void TheatreKnobs::whyNoDepth() const {
     if (!p_.project().fx.comp[kFxDuckDepth] && !fx_.stepsBring(fx_.lockKey(FxMode::pack(FX_COMP, kFxDuckDepth)))) p_.say(Toast::PumpDepthOff);
 }
 
-void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+void TheatreKnobs::bindings(Bind b[8]) const {
     if (gold()) {
         const auto all = [&](int i, int16_t v) { setBind(b, i, FxMode::FxParam, v); };
         all(Filter, FxMode::pack(FX_PUNCH, kPunchAmount));
@@ -59,12 +59,12 @@ void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bi
 }
 
 bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
-    if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // (HOME's ALL FILTER, by the same name)
+    if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // as on HOME
     if (!fx_.describe(b, c)) return false;
     if (b.id == FxMode::FxParam && i == Length) { c.label.clear(); c.label.add("PUMP LENGTH"); }
     return true;
 }
 
-bool TheatreKnobs::key(Key) { return false; }   // (nothing is marked here)
+bool TheatreKnobs::key(Key) { return false; }
 
 }  // namespace app

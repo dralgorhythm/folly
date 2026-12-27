@@ -7,16 +7,15 @@
 
 namespace app {
 
-// One chord of a Ground's progression as the jetty shows it and its knobs name it (#1923): the notes a CHORD lane on the key note plays in it, led from
-// the chord before as Harmony::chordVoicing leads them (from the first chord, in root position), and where it lies along the line.
+// One chord of a Ground's progression as the jetty shows it: the notes a CHORD lane on the key note plays, led as Harmony::chordVoicing leads them.
 struct ChordLook {
     int8_t note[kMaxChordNotes];   // semitones over the key note, rising
-    int8_t iv[kMaxChordNotes];     // the chord from its root up, before it is voiced
+    int8_t iv[kMaxChordNotes];     // from its root up, before it is voiced
     uint8_t n;
-    int8_t root, bass;             // semitones over the key note (the bass at its nearest place to the root)
+    int8_t root, bass;             // as note (the bass at its nearest place to the root)
     uint8_t scale, degree;
     bool borrow;
-    uint8_t turn;                  // the inversion it ended in: 0 root position
+    uint8_t turn;                  // the inversion: 0 root position
     int16_t at, steps;             // steps from the progression's start, and its length
     int8_t push;                   // steps its change lands before `at`
 };
@@ -34,15 +33,15 @@ class HarmonyMode final : public ModeController {
     enum Face : uint8_t { HARMONY,   // what Mode::Info shows: the page on I, and those of FINDS and MIDI (modes/Views.h)
         KNOCK,     // the evening shore, on the first start alone: no key opens it (app/UiKnock.cpp)
         FINDS,
-        CREDITS,   // whose work this is (CreditsMode)
+        CREDITS,   // CreditsMode
         CABLES,    // how the sockets are used, and what each lane hears and sends (ProjectMode)
         LANES,
-        TAUGHT };  // the controllers that have learned a knob (app/Learned.h)
+        TAUGHT };         // app/Learned.h
     enum Tag : int16_t { Advance = B::Mode, Chord, Stack, Bars, Push, Bass, Voicing, Spread, Octave, Turnaround };
 
     explicit HarmonyMode(Panel& p) : p_(p) {}
 
-    void bindings(Bind out[8]) const override;   // count-ok: ModeController's eight knobs
+    void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
@@ -54,21 +53,21 @@ class HarmonyMode final : public ModeController {
     bool wired() const { return face_ >= CABLES; }
     void open(int spot);
     void setFace(int f) { open(f + first()); }
-    int cursor() const;   // where you stand: a boat, or the progression's length for the NEXT berth. On another Ground than the one it was moved on: the first
-    int slot() const;     // the chord the knobs turn: the boat you stand at, the last one from the NEXT berth
-    bool upper() const { return upper_; }   // the knobs are a level up
-    void level(bool on) { upper_ = on; }   // (Ui::openLevel redraws)
+    int cursor() const;   // a boat, or the progression's length for the NEXT berth. On another Ground than it was moved on: the first
+    int slot() const;     // the chord the knobs turn: the last one from the NEXT berth
+    bool upper() const { return upper_; }
+    void level(bool on) { upper_ = on; }   // Ui::openLevel redraws
     void jump(int boat);
-    int writeSlot(int degree, bool borrow = false);   // a lane key: the chord where you stand is `degree`, and you step on; at NEXT one more is tied up. The slot written, -1: no berth left
+    int writeSlot(int degree, bool borrow = false);   // at the cursor, which steps on; at NEXT one more is tied up. The slot written, -1: no berth left
     bool takeEdit() { const bool e = edit_; edit_ = false; return e; }   // the row was changed here: the boat that sounds shows what it holds now, unlit till it sounds (Ui::keysTick)
-    bool takeHear() { const bool h = hear_; hear_ = false; return h; }   // a knob changed the chord: it is heard (Ui::keysTick)
+    bool takeHear() { const bool h = hear_; hear_ = false; return h; }   // it is heard (Ui::keysTick)
 
    private:
     Panel& p_;
     void to(int at);
-    uint8_t face_ = HARMONY, at_ = 0, ground_ = 0;   // ground_: the Ground at_ was set on
+    uint8_t face_ = HARMONY, at_ = 0, ground_ = 0;   // ground_: the one at_ was set on
     bool upper_ = false, hear_ = false, edit_ = false, held_ = false;
-    ChordSlot heldSlot_{};   // C's chord, for P on any Ground of any song
+    ChordSlot heldSlot_{};   // C's, for P on any Ground of any song
     ChordOwn heldOwn_{};
 };
 
