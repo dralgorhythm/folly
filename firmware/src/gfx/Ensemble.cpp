@@ -19,9 +19,9 @@ struct Lane {
 struct {
     uint32_t atMs = 0;
     Lane lane[kLanes];
-    uint8_t under[kLanes][Ensemble::kSpan] = {};   // steps of a spectrum
 } gKept;
-static_assert(sizeof gKept <= 1024, "ten lanes, a kilobyte");
+uint8_t gUnder[kLanes][Ensemble::kSpan];   // steps of a spectrum (apart: zeros take no flash, and a Lane doesn't start as zeros)
+static_assert(sizeof gKept + sizeof gUnder <= 1024, "ten lanes, a kilobyte");
 
 float share(float part, float ms) { return 1.0f - powf(1.0f - part, ms * 0.03f); }   // of the way, going `part` of it in a thirtieth of a second
 int16_t fine(float db) { return (int16_t)(db * kFine); }
@@ -81,15 +81,15 @@ void Ensemble::take(int lane, const uint8_t in[spectrum::kPitches]) {
     a.over = (int16_t)((float)a.over + (over - (float)a.over) * way);
     a.known = true;
     for (int i = 0; i < kSpan; ++i) {
-        const int to = peak - (in[2 * i] > in[2 * i + 1] ? in[2 * i] : in[2 * i + 1]), from = gKept.under[lane][i], by = (int)((float)(to - from) * way);
-        gKept.under[lane][i] = (uint8_t)(from + (by ? by : to > from ? 1 : to < from ? -1 : 0));
+        const int to = peak - (in[2 * i] > in[2 * i + 1] ? in[2 * i] : in[2 * i + 1]), from = gUnder[lane][i], by = (int)((float)(to - from) * way);
+        gUnder[lane][i] = (uint8_t)(from + (by ? by : to > from ? 1 : to < from ? -1 : 0));
     }
 }
 
 float Ensemble::at(int lane, int i) const {
     const Lane& a = gKept.lane[lane];
     if (!a.known) return (float)a.rest * (1.0f / kFine) - 0.05f * (float)i;   // not heard yet: a low range
-    return (float)(a.now > a.rest ? a.now : a.rest) * (1.0f / kFine) - 0.5f * (float)gKept.under[lane][i];
+    return (float)(a.now > a.rest ? a.now : a.rest) * (1.0f / kFine) - 0.5f * (float)gUnder[lane][i];
 }
 
 }  // namespace gfx
