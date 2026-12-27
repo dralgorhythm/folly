@@ -16,14 +16,15 @@ namespace fx {
 
 class Duck {
    public:
-    static constexpr float kAttackMs = 4.0f;           // the smoothed rise (one-pole): ~99% in about 4 time constants
-    static constexpr float kHoldMs = 8.0f;             // the target stays at the depth this long after a start, then lets go
+    static constexpr float kAttackMs = 4.0f;           // ATTACK at its foot, the smoothed rise (one-pole): ~99% in about 4 time constants
+    static constexpr float kHoldMs = 4.0f;             // HOLD at its foot: once it is there the target stays at the depth this long, then lets go
     static constexpr float kReleaseDefaultMs = 160.0f; // the fall back to full level (one-pole time constant)
     static constexpr float kReachDb = 24.0f;           // FOLLOW: this far under the source's loudest nothing dips
     static constexpr int kMaxHits = 4;                 // count-ok: starts held for one process() call (a kick is one a block at most; rolls fit)
 
     void prepare(float sampleRate);
     void set(float releaseMs, float depth01, float follow01 = 0.0f);
+    void shape(float attackMs, float holdMs);          // control rate: ATTACK and HOLD
     void dig(float depth01) { depth_ = depth01 < 0.0f ? 0.0f : depth01 > 1.0f ? 1.0f : depth01; }   // its DEPTH alone
     // a start of the source lane, `offset` samples into the coming process() call
     void hit(int offset);
@@ -57,6 +58,8 @@ class Duck {
     Ramp follow_;
     float level_ = 0.0f;
     float peak_ = 0.0f, loudest_ = 0.0f, dip_ = 0.0f;       // the source's level now, the loudest it has been, the dip it makes
+    float atkMs_ = kAttackMs;
+    int stay_ = 0, stayLen_ = 0;                            // FOLLOW's HOLD: samples left of it, and all of it
     float fall_ = 0.0f, forget_ = 0.0f, down_ = 0.0f, up_ = 0.0f;
 };
 

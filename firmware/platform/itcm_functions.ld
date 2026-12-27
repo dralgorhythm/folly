@@ -24,7 +24,7 @@
 *(.text._ZN2fx9FxSection5blockEPKPfS3_PKfmS1_S1_ii)
 *(.text._ZN2fx9FxSection7playPanEiPfS1_i)
 *(.text._ZN2fx9FxSection7processEPKPfS3_PKfmS1_S1_i)
-*(.text._ZN2fx9FxSection9moveStripEiPKf)
+*(.text._ZN2fx9FxSection9moveStripEiPKfS2_)
 *(.text._ZN2fxL8addPartsEPKPfPKiiS0_i)
 *(.text._ZN2fxL9readSidesEPKsS1_iiNS_4BackES2_fPA32_fi)
 *(.text._ZN3app10EnergyRamp4stepEmhh)

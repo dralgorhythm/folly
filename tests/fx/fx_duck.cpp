@@ -96,6 +96,52 @@ int main() {
         const float want = 0.5f * (1.0f - (float)(depth * 127 / 100) / 127.0f);
         ok(fabsf(least - want) < 0.01f, depth == 0 ? "DEPTH 0: the ducked part stays where it is" : "DEPTH 50%: the ducked part goes to half", least);
     }
+    {   // ATTACK: how long it takes to go down; HOLD: how long it stays there; at their feet the pump of every song before them. FOLLOW minds them too
+        const auto bow = [&](float attackMs, float holdMs, float atMs, bool follow) {
+            fx::Duck d;
+            d.prepare(sr);
+            d.set(160.0f, 1.0f, follow ? 1.0f : 0.0f);
+            d.shape(attackMs, holdMs);
+            float env[kBlock] = {}, key[kBlock], v = 0.0f;
+            for (int k = 0; (float)(k * kBlock) < atMs * 0.001f * sr; ++k) {
+                for (int i = 0; i < kBlock; ++i) key[i] = k * kBlock + i < (int)(0.03f * sr) ? 0.8f : 0.0f;   // (the source: 30 ms)
+                if (k == 0 && !follow) d.hit(0);
+                v = d.render(env, 0, kBlock, follow ? key : nullptr, follow ? key : nullptr) ? env[kBlock - 1] : 0.0f;
+                d.endCall();
+            }
+            return v;
+        };
+        ok(bow(4, 4, 8, false) > 0.99f && bow(80, 4, 8, false) < 0.4f && bow(80, 4, 80, false) > 0.95f, "ATTACK 80 ms: it goes down over that long", bow(80, 4, 8, false));
+        ok(bow(4, 4, 200, false) < 0.4f && bow(4, 200, 200, false) > 0.99f && bow(4, 200, 600, false) < 0.1f, "HOLD 200 ms: it stays down that long, and then comes back", bow(4, 200, 600, false));
+        ok(bow(4, 4, 230, true) < 0.5f && bow(4, 204, 200, true) > 0.9f, "and with FOLLOW, from where the source stops", bow(4, 204, 200, true));
+    }
+    {   // TAILS: what DELAY gives back goes down with the pump
+        const auto back = [&](int tails) {
+            static fx::FxSection c;
+            c.init(sr);
+            app::FxSettings fs;
+            app::defaultFx(fs);
+            fs.send[1][0] = 127;
+            fs.comp[app::kFxDuckTails] = (int16_t)tails;
+            c.setDuckSource(0);
+            c.apply(fs, 120);
+            float most = 0.0f;
+            for (int k = 0; (float)(k * kBlock) < 0.9f * sr; ++k) {   // a short sound on lane 2, and its echoes; the source strikes every 20 ms and is silent itself
+                float *pl[kFeeds], *pr[kFeeds], oL[kBlock] = {}, oR[kBlock] = {};
+                for (int p = 0; p < kFeeds; ++p) {
+                    for (int i = 0; i < kBlock; ++i) bl[0][p][i] = br[0][p][i] = p == 1 && k * kBlock < 4000 ? 0.4f * sinf(0.06f * (float)(k * kBlock + i)) : 0.0f;
+                    pl[p] = bl[0][p];
+                    pr[p] = br[0][p];
+                }
+                if (k % 27 == 0) c.duckHit(0);
+                c.process(pl, pr, gain, 2u, oL, oR, kBlock);
+                if (k * kBlock > 6000) for (int i = 0; i < kBlock; ++i) most = fmaxf(most, fabsf(oL[i]));
+            }
+            return most;
+        };
+        const float free = back(0), half = back(64), bowed = back(127);
+        ok(free > 0.05f && half < 0.75f * free && bowed < 0.2f * free, "TAILS: the echoes go down with the pump, as far as it says", bowed / free);
+    }
     {   // FOLLOW: the dip is the source as it sounds. A kick 12 dB softer dips half as far, a long one holds, and a stem keeps the source out and the dip in
         const auto dips = [&](float follow, float hard, float ringMs, bool stem, float& back, float& leak) {
             static fx::FxSection c;

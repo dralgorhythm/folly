@@ -254,10 +254,19 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::FxPunch, 10, FX_PUNCH, kPunchInto, "PUNCH.INTO_REVERB"),
     R(unit::FxPunch, 11, FX_PUNCH, kPunchLowFreq, "PUNCH.LOW_FREQ"),
     R(unit::FxPunch, 12, FX_PUNCH, kPunchHighFreq, "PUNCH.HIGH_FREQ"),
+    R(unit::FxPunch, 13, FX_PUNCH, kPunchLowCut, "PUNCH.LOW_CUT"),
+    R(unit::FxPunch, 14, FX_PUNCH, kPunchTilt, "PUNCH.TILT"),
+    R(unit::FxPunch, 15, FX_PUNCH, kPunchMonoLow, "PUNCH.MONO_LOW"),
+    R(unit::FxPunch, 16, FX_PUNCH, kPunchKeepLow, "PUNCH.KEEP_LOW"),
+    R(unit::FxPunch, 17, FX_PUNCH, kPunchGritMix, "PUNCH.GRIT_MIX"),
     RS(unit::FxSlot, 0, FX_SLOTS, 0, "SLOTS.A"),
     RS(unit::FxSlot, 1, FX_SLOTS, 1, "SLOTS.B"),
     RS(unit::FxComp, 10, FX_COMP, kFxDuckSource, "COMP.DUCK_SOURCE"),   // B16: the lane whose hits pump the others
     R(unit::FxComp, 11, FX_COMP, kFxFollow, "COMP.FOLLOW"),   // how much the pump follows the source as it sounds
+    R(unit::FxComp, 12, FX_COMP, kFxMost, "COMP.MOST"),
+    R(unit::FxComp, 13, FX_COMP, kFxDuckAttack, "COMP.DUCK_ATTACK"),
+    R(unit::FxComp, 14, FX_COMP, kFxDuckHold, "COMP.DUCK_HOLD"),
+    R(unit::FxComp, 15, FX_COMP, kFxDuckTails, "COMP.DUCK_TAILS"),
 };
 #undef R
 #undef RS

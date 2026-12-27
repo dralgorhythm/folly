@@ -259,7 +259,7 @@ static void testNewKnobs() {
     int16_t v[fm::kParams];
     std::memcpy(v, presetValues(fm::kDesc, "BASS"), sizeof v);
     v[fm::RATIO] = 1; v[fm::FEEDBACK] = 0; v[fm::INDEX] = 500; v[fm::IDX_DECAY] = 100; v[fm::TUNE] = 600; v[fm::DECAY] = 3000; v[fm::VEL_IDX] = 0;
-    const auto play = [&](int note, int n) { enginehost::Lane L(fm::kDesc, v); return enginehost::play(L, {{0, 127, note}}, n); };
+    const auto play = [&](int note, int n) { enginehost::Lane L(fm::kDesc, v); return enginehost::play(L, {{0, 127, (int8_t)note}}, n); };
     const auto bright = [&](int note, int at) { const std::vector<float> x = play(note, at + ms(100)); return centroid(std::vector<float>(x.begin() + at, x.end()), ms(100)); };
     // the hold keeps the index, and the hit's own brightness stays where INDEX has it
     const double hit0 = bright(60, 0), late0 = bright(60, ms(400));

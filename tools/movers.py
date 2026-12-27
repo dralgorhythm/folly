@@ -7,7 +7,7 @@ WAVES = ("SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER")   # a
 STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "BAR"), ("PITCH", "FILTER", "LEVEL", "PAN", "SEND A", "SEND B")
 READINGS = ("TENSION", "PHASE", "SPREAD")   # what every World gives, in its order (worlds/*.cpp)
 READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}   # app/Mover.h; the first three are world zero's (docs/DESIGN.md)
-LANES, PUMP = 10, 74   # app/Mover.h MSRC_LANE (108) + the lane, core/Capacity.h kLanes; MTGT_PUMP
+LANES, LATER = 10, ("PUMP", "LOW CUT", "TILT", "WIDTH", "RESO")   # app/Mover.h MSRC_LANE (108) + the lane, core/Capacity.h kLanes; from MTGT_PUMP (74)
 OF_SOUND = ("VEL", "VALUE", "WHEEL", "TOUCH")   # ... and app::ofSound: with the waves, what a preset may carry
 MIX = ("FILTER", "RESO", "WIDTH", "LOW", "MID", "HIGH", "INTO REVERB", "PUMP")   # app/Mover.h MixTarget, from 160: the whole mix's
 HANDS = ("WHEEL", "TOUCH")   # ... and what no song plays by itself
@@ -43,14 +43,14 @@ def mover_of(m, engine, points):   # engine "MIX": one of the mix's
         raise ValueError("%r is not a mover's, or it has not one of wave and from" % sorted(odd))
     own = ["%s %s" % (engine, n) for n in points.get(engine, ())]
     mix = engine == "MIX"
-    all_ = MIX if mix else TARGETS + ("PUMP",) + tuple(own)
+    all_ = MIX if mix else TARGETS + LATER + tuple(own)
     if m.get("to") not in all_:
         raise ValueError("to is one of %s" % ", ".join(all_))
     if mix and (m.get("from") in OF_SOUND or m.get("start", "SONG") != "SONG" or m.get("follow") == "HIT"):
         raise ValueError("the mix has no hit and no keyboard of its own")
     if m["to"] == "PITCH" and engine == "STRING":
         raise ValueError("STRING does not bend: PITCH moves nothing there")
-    to = 160 + MIX.index(m["to"]) if mix else own.index(m["to"]) if m["to"] in own else PUMP if m["to"] == "PUMP" else 64 + TARGETS.index(m["to"])
+    to = 160 + MIX.index(m["to"]) if mix else own.index(m["to"]) if m["to"] in own else 74 + LATER.index(m["to"]) if m["to"] in LATER else 64 + TARGETS.index(m["to"])
     v = {k: m.get(k, 0) for k in ("depth", "skew", "phase", "fade")}
     for k, (lo, hi) in {"depth": (-1000, 1000), "skew": (-1000, 1000), "phase": (0, 999), "fade": (0, 10000)}.items():
         if type(v[k]) is not int or not lo <= v[k] <= hi:
