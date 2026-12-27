@@ -47,6 +47,14 @@ void Ui::turnBack() {
     dirty();
 }
 
+// The knob key goes down or up in the middle of a turn: what is left of it was not meant for the knob that has taken the other's place.
+void Ui::turnLeft() {
+    if (turnEnc_ < 0 || levelAbove() || clock_.nowMs() - turnAt_ >= feel::kSpentMs) return;
+    Bind all[8];   // count-ok: the eight knobs
+    bindings(all);
+    if (layered() || standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
+}
+
 // The knob key down: the level above is there at once, and nobody waits to see whether it was a tap.
 void Ui::knobKeyDown() {
     ps.knobKey = true;
@@ -56,6 +64,7 @@ void Ui::knobKeyDown() {
     holds_.page = levelPage();
     if (holds_.opened) openLevel(true);
     turnOver();
+    turnLeft();
     if (ps.shift && !levelAbove()) say(Toast::HoldAndTurn);
     layers();
     dirty();
@@ -65,11 +74,7 @@ void Ui::knobKeyDown() {
 // a tap by accident must not turn the whole mix.
 void Ui::knobKeyUp() {
     if (!ps.knobKey) return;
-    if (turnEnc_ >= 0 && !levelAbove() && clock_.nowMs() - turnAt_ < feel::kSpentMs) {   // what is left of the turn was not meant for the knob it stood in for
-        Bind all[8];   // count-ok: the eight knobs
-        bindings(all);
-        if (layered() || standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
-    }
+    turnLeft();
     ps.knobKey = false;
     turnBack();
     if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)

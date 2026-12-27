@@ -50,20 +50,52 @@ struct Grid {
 struct Block {
     int high;            // the tallest a hit is, of kBlockH
     int top, foot;       // the shares FILTER takes, 0..kWhole
+    int ring;            // RESO: how bright the edge is that FILTER cuts, 0..255 (nothing cut: nothing rings)
+    bool hushed;         // a lane nobody hears
     static constexpr int kBlockH = 20, kWhole = 1000;
-    Block(const Sound& s, uint8_t main, int all) {   // `all`: the FILTER everything goes through, as a lane's own is told
+    Block(const Sound& s, uint8_t main, int all, int allRing, bool mute) : hushed(mute) {   // `all`, `allRing`: the FILTER everything goes through and its RESO in thousandths, as a lane's own are told
         constexpr int kLeast = 3;
         const int f = s.colour[engines::colour::FILTER];
         high = clampi(kLeast + jr((kBlockH - kLeast) * levelShare(s) * (float)main / kMainUsual), kLeast, kBlockH);
         top = clampi((f < 0 ? -f : 0) + (all < 0 ? -all : 0), 0, kWhole);
         foot = clampi((f > 0 ? f : 0) + (all > 0 ? all : 0), 0, kWhole - top);
+        const int own = f ? s.colour[engines::colour::RESO] : 0, whole = all ? allRing : 0;
+        ring = clampi(own > whole ? own : whole, 0, kWhole) * 255 / kWhole;
     }
     // a hit of `h` high standing on `y1`
     void draw(Canvas& cv, int x, int y1, int w, int h, uint32_t c, uint32_t shadow, int alpha) const {
         const int t = h * top / kWhole, b = h * foot / kWhole;
         if (t || b) cv.fill(x, y1 - h, w, h, shadow, alpha, 2);
         const int left = h - t - b;
-        cv.fill(x, y1 - h + t, w, left > 2 ? left : 2, c, alpha, 2);
+        const int stands = left > 2 ? left : 2, y = y1 - h + t;
+        cv.fill(x, y, w, stands, c, alpha, 2);
+        if (!ring) return;
+        constexpr int kEdge = 2;
+        const uint32_t lit = mix(kWhite, c, hushed ? 50 : 150);   // (never the white of a hand's step at the foot)
+        if (t) cv.fill(x, y, w, kEdge, lit, ring * alpha / 255, 2);
+        if (b) cv.fill(x, y + stands - kEdge, w, kEdge, lit, ring * alpha / 255, 2);
+    }
+};
+
+// REVERB on the lane picked: what a hit leaves in the room, along the row's foot from where the hit ends and falling away over DECAY. DELAY's echoes stand on it
+struct Tail {
+    int parts = 0, wide = 0;   // its height at the hit, in kRow parts of a row, so each click shows; px
+    uint32_t colour = 0;
+    static constexpr int kRow = 256, kFalls = 8, kLine = 3;   // count-ok: the steps it falls in; a hand's white line, which stays whole
+    Tail() = default;
+    Tail(const Project& pj, int li, uint32_t c) : colour(c) {
+        constexpr int kSends = 1000, kHigh = 8, kLeast = 16, kMost = 136, kLong = 4000;   // count-ok: thousandths; px; ms of DECAY that make it as long as it gets
+        if (pj.fx.slots[1] == SLOT_REVERB) parts = pj.sounds[li].colour[engines::colour::REVERB] * kHigh * kRow / kSends;
+        wide = kLeast + clampi(jr(fxReal(fxDef(FX_REVERB, 1), pj.fx.reverb[1]) * 1000.0), 0, kLong) * (kMost - kLeast) / kLong;
+    }
+    int high(int past) const { return past < 0 || past >= wide ? 0 : parts * (kFalls - past * kFalls / wide) / kFalls; }
+    void draw(Canvas& cv, int x, int end, int foot) const {   // from `x`, as far as the next hit at `end`, whose own takes over
+        for (int k = 0; k < kFalls && parts > 0; ++k) {
+            const int from = x + k * wide / kFalls, to = x + (k + 1) * wide / kFalls, w = (to < end ? to : end) - from, p = high(from - x), h = p / kRow;
+            if (w <= 0) return;
+            if (h) cv.fill(from, foot - kLine - h, w, h, colour);
+            cv.fill(from, foot - kLine - h - 1, w, 1, colour, p % kRow);   // (the row it grows into)
+        }
     }
 };
 
@@ -79,14 +111,14 @@ struct Echoes {
         apart = (float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, g)) / stepMs(pj, g, li) * grid.pitch;
         wide = clampi(jr(grid.pitch) - 3, 2, kWidest);
     }
-    // of a hit at `x`, on the line `foot`: over the white one a hand's step stands on, which stays whole
-    void draw(Canvas& cv, int x, int foot) const {
-        constexpr int kLine = 3;
+    // of a hit at `x`, `w` wide, on the line `foot`: over the white one a hand's step stands on, which stays whole
+    void draw(Canvas& cv, int x, int w, int foot, const Tail& tail) const {
         for (int k = 1; k <= kSeen && sent > 0; ++k) {
             const int at = x + jr(apart * (float)k), parts = high * sent * kRow / (kSends * k), h = parts / kRow;
             if (!parts || at + wide > kTrackX + kTrackW) return;
-            if (h) cv.fill(at, foot - kLine - h, wide, h, colour);
-            cv.fill(at, foot - kLine - h - 1, wide, 1, colour, parts % kRow);   // (the row it grows into)
+            const int on = foot - Tail::kLine - tail.high(at - x - w) / Tail::kRow;
+            if (h) cv.fill(at, on - h, wide, h, colour);
+            cv.fill(at, on - h - 1, wide, 1, colour, parts % kRow);   // (the row it grows into)
         }
     }
 };
@@ -94,8 +126,9 @@ struct Echoes {
 // The row of a lane that plays by itself: a thin track in its colour with what it just played on it, a mark a hit, as tall as it was loud. The
 // playhead writes over the pass before, which stays dim ahead of it. Nothing played yet: the track says what will play it. Returns where the words
 // start (the track's end when there are none).
-static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look, int glow, const Echoes& echoes) {
+static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, const LaneTrack& tr, int top, uint32_t c, uint32_t bg, int alpha, bool muted, Lift lift, const Grid& grid, const Block& look, int glow, const Tail& tail, const Echoes& echoes) {
     const LaneHead& ln = g.lanes[li];
+    constexpr int kWide = 8;   // a mark
     const int mid = top + 18;
     cv.fill(kTrackX, mid - 1, kTrackW, 2, mix(c, bg, 90), alpha);
     const int lean = leanPx(pj, ln, li, kTrackW / (ln.len ? ln.len : 1));
@@ -108,8 +141,9 @@ static int drawTrack(Canvas& cv, const Ground& g, const Project& pj, int li, con
         any = true;
         const int h = 3 + lift.of(k * ln.len / LaneTrack::kPlaces, v & 0x7f) * (look.high - 3) / 127, step = k * ln.len / LaneTrack::kPlaces, from = grid.at(step), at = from + (k * ln.len % LaneTrack::kPlaces) * (grid.at(step + 1) - from) / LaneTrack::kPlaces + lean, x = at < kTrackX ? kTrackX : at;   // count-ok: a hit is never nothing
         const uint32_t hc = v & LaneTrack::kBefore ? mix(c, bg, 110) : k == newest ? pale(c, glow) : c;
-        look.draw(cv, x, mid + h / 2, 8, h, hc, mix(hc, bg, 90), k == newest ? 255 : alpha);
-        echoes.draw(cv, x, top + 28);
+        tail.draw(cv, x + kWide, kTrackX + kTrackW, top + 28);   // (the hits after it lie over it)
+        look.draw(cv, x, mid + h / 2, kWide, h, hc, mix(hc, bg, 90), k == newest ? 255 : alpha);
+        echoes.draw(cv, x, kWide, top + 28, tail);
     }
     const bool loop = loopRuns(pj, ln, li);
     if (!loop && playsOwnSteps(ln)) for (int i = ln.len / 2; i < ln.len; ++i) any = any || stepOn(stepAt(g, li, i));   // (steps of its own where the words would go)
@@ -224,6 +258,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const float swing = (float)swingOf(pj, pat) * 0.01f;
     const auto gridOf = [&](int n, uint32_t first) { const float pitch = (float)(kTrackW + 3) / (float)n; return Grid{n, pitch, swing * pitch, first}; };
     const int allFilter = pj.fx.punch[kPunchModel] ? 0 : punchAmount(pj.fx.punch[kPunchAmount]);   // (REPEAT and TAPE take nothing from the top or the foot)
+    const int allReso = jr(fxReal(fxDef(FX_PUNCH, kPunchReso), pj.fx.punch[kPunchReso]) * 10.0);
     drawEmbers(cv, f, gridOf(cap::kStepsPerBar, 0), pj.master);
     drawWhoPlays(cv, pat, pj, ui.sel());
     for (int li = 0; li < kLanes; ++li) {
@@ -233,7 +268,7 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const bool sel = li == ui.sel();
         const int top = jr(kMainTop + kRowH * li), bot = jr(kMainTop + kRowH * (li + 1)) - 1;
         const int h = bot - top;
-        const Block look(pj.sounds[li], pj.master, allFilter);
+        const Block look(pj.sounds[li], pj.master, allFilter, allReso, mute);
         uint32_t rowBg = kScreenBg;
         if (sel) rowBg = mix(lc, kScreenBg, jr(10.0f + 105.0f * levelShare(pj.sounds[li])));   // (LEVEL lights the row)
         const int left = ui.flashLeftMs(li);
@@ -293,8 +328,9 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         Grid grid = gridOf(n, lift.first);
         if (lift.rate != PR_NORMAL) grid.late = 0.0f;   // (its steps no longer fall on every other line)
         const int lean = leanPx(pj, ln, li, (int)grid.pitch);   // (its hits stand off their cells, which stay)
+        const Tail tail = sel ? Tail(pj, li, mix(mute ? kHush : lc, rowBg, 90)) : Tail();
         const Echoes echoes = sel ? Echoes(pj, pat, li, grid, look, mix(mute ? kHush : lc, rowBg, 150)) : Echoes();
-        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA, ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li], echoes);
+        const int words = !itself ? kTrackX + kTrackW : drawTrack(cv, pat, pj, li, f.track[li], top, mute ? kHush : lc, rowBg, rowA, ui.muted(li), lift, grid, look, mute ? 0 : f.glow[li], tail, echoes);
         const ThinCut cut = ln.rests ? thinCut(pat, li) : ThinCut();
         for (int k = 0; k < n; ++k) {
             const int i = lean > 0 ? n - 1 - k : k;   // (a late hit lies over the cell after it)
@@ -325,9 +361,13 @@ void drawPlay(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             if (smp && sv.smpOwn >= 0) cv.fill(x + w / 2 - 3, y + sh / 2 - 3, 6, 6, kWhite, ga, 3);
             if (i == ph) cv.fill(x, y + sh + 2, w, 2, kWhite, ga);   // the playhead: one tick on the lane's own track (L19: a mark, not a column)
         }
-        for (int i = 0; echoes.sent > 0 && heard && i < n; ++i) {
+        for (int i = n - 1, end = kTrackX + kTrackW; (echoes.sent > 0 || tail.parts > 0) && heard && i >= 0; --i) {
             const StepView sv = stepView(pat, li, i, tp.fill, smp);
-            if (sv.on && !belowWindow(sv.c, f.energy) && !aboveWindow(sv.c, f.energy) && !cut.rests(sv.c, i)) echoes.draw(cv, grid.at(i), top + 28);
+            if (!sv.on || belowWindow(sv.c, f.energy) || aboveWindow(sv.c, f.energy) || cut.rests(sv.c, i)) continue;
+            const int x = grid.at(i), wide = grid.at(i + 1) - 3 - x, w = wide > 2 ? wide : 2;
+            tail.draw(cv, x + w, end, top + 28);
+            echoes.draw(cv, x, w, top + 28, tail);
+            end = x;
         }
     }
 }

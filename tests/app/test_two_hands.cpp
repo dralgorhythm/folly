@@ -54,7 +54,7 @@ void nineDots() {
     Rig r; start(r);
     const int main = r.pj->master, width = r.pj->fx.punch[kPunchWidth];
     down(r, Key::Shift); r.ui->turn(3, -1); up(r, Key::Shift);
-    ok(main - r.pj->master == 1, "nine dots and a turn is a turn");
+    ok(main - r.pj->master == 1, "nine dots and a turn is a turn"); wait(r, 400);
     down(r, Key::Spare); r.ui->turn(3, -1); up(r, Key::Spare); r.sv.now += 1000;
     ok(main - r.pj->master == 1 && r.pj->fx.punch[kPunchWidth] == width - 1, "the knob key and a turn: the knob behind it, one step");
     down(r, Key::Shift); ok(knob(r, 0) == "TEMPO", "nine dots changes no knob of HOME's"); up(r, Key::Shift); wait(r, 400);
@@ -285,6 +285,10 @@ void behindTheKnobs() {   // the knob key held: each knob is the one behind it, 
     r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] == cut, "what is left of the turn does not reach the first");
     wait(r, 400); r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] < cut, "... the next one does");
     r.key(Key::Right); r.key(Key::Right); down(r, Key::Spare); ok(knob(r, 3) == "DECAY", "on FILTER 2 the first one's are behind"); up(r, Key::Spare);
+    // ... and the same the other way: the key goes down in the middle of a turn
+    wait(r, 400); r.ui->handTurn(0, -1); const int left = p[engines::prism::F2_CUT], mine = p[engines::prism::CUTOFF];
+    down(r, Key::Spare); r.ui->handTurn(0, -1); ok(p[engines::prism::F2_CUT] == left && p[engines::prism::CUTOFF] == mine, "the key in the middle of a turn: what is left of it reaches neither");
+    up(r, Key::Spare); wait(r, 400);
     // onto another page and another lane while it is held, and back
     r.key(Key::Lane); down(r, Key::Spare); ok(knob(r, 0) == "SWING" && knob(r, 7) == "PAN 4", "HOME's");
     r.key(Key::Flt1); wait(r, 50); ok(knob(r, 0) == "OSC2 TUNE", "held onto EXCITE: what is behind OSC");

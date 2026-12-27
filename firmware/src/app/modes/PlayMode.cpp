@@ -90,6 +90,7 @@ bool PlayMode::apply(const Bind& b, int d) {
         if (needsFilter(b)) p_.say(Toast::TurnFirst, engines::colour::kParamDefs[engines::colour::FILTER].name);
         return true;
     }
+    if (b.id == B::Table && b.bd == BD::LanePump && b.arg == p_.project().fx.comp[kFxDuckSource]) p_.say(Toast::LaneIsPump, b.arg + 1);
     if (b.id != Thin) return false;
     thin(d);   // (greyed where it has nothing to rest: describe)
     return true;
