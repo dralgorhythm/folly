@@ -332,7 +332,7 @@ def channel_of(world, ch):
 
 
 SOUND_KEYS = ("role", "sound", "set", "colour", "voices")
-KIT_GROUPS = re.findall(r'"([A-Z]+)"', re.search(r"kKitGroups\[\] = \{(.*?)\}", open(os.path.join(REPO, "firmware", "src", "app", "Kit.h")).read()).group(1))   # the first is no group: the player's own
+KIT_GROUPS = re.findall(r'"([A-Z]+)"', re.search(r"kKitGroups\[\] = \{(.*?)\}", open(os.path.join(REPO, "firmware", "src", "app", "Kit.h")).read(), re.S).group(1))   # the first is no group: the player's own
 NAME_MAX = 15   # app/Kit.h Kit::name, less its zero
 
 

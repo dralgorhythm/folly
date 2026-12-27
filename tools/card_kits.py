@@ -69,7 +69,7 @@ class Source:
         self.lanes = {k: [s["role"] for s in starters.written(starters.kit_by_id(factory, c["brief"]["kit"]))] for k, c in self.starters.items()}
         self.names = {k["name"] for k in factory["kits"]}
         self.sampler = int(re.search(r"\bSampler = (\d+)", open(os.path.join(REPO, "firmware/src/core/Id.h")).read()).group(1))
-        self.bank = int(re.search(r"kKitBank\s*= (\d+)", open(os.path.join(REPO, "firmware/src/core/capacity/Kits.h")).read()).group(1))
+        self.bank = int(re.search(r"kKitBank\s*= (\d+)", registry.flat(os.path.join(REPO, "firmware/src/core/capacity/Kits.h"))).group(1))
         views = re.search(r"enum FxView[^{]*\{([^}]*)\}", open(os.path.join(REPO, "firmware/src/app/FxSettings.h")).read()).group(1)
         self.views = [v.strip() for v in views.split(",")]
         self.points = movers.points()   # each engine's own targets, in order
