@@ -8,7 +8,7 @@
 namespace app {
 
 // FINDS (app/Finds.h) on the panel: which place is on show, which of its things is picked, and the clocks its picture goes by (gfx/pages/Finds.cpp).
-// How a player gets here is not its business: it is INFO's third face for now, and whatever leads here later calls entered().
+// How a player gets here is not its business: HAND's key with nine dots, and whatever leads here later calls entered().
 class FindsMode final : public ModeController {
    public:
     enum Tag : int16_t { Where = B::Mode, Which };

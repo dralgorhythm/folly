@@ -8,10 +8,10 @@
 //   - which lanes sound?    left M held: a lane that is not muted is on; one whose mute flips on the bar line blinks slowly until it does
 //   - which steps?          STEPS held, or the keys turned to steps: a step that plays is on, the cursor blinks slowly, an open lock blinks fast
 //   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
-//   - which cards?          DECK's key held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
+//   - which cards?          HAND's key held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
 //                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark
 //   - which lanes are thrown? FX held: a lane thrown into a send is on
-//   - which chord?          INFO held, or the keys turned to chords: the degree the band is on; one that waits for the bar line blinks fast
+//   - which chord?          HARMONY held, or the keys turned to chords: the degree the band is on; one that waits for the bar line blinks fast
 //   - where is the key?     the keys are notes: the key note and its octave (1 and 8) are on; a key that sounds is turned over. Lit notes: the lit ones, and a key whose
 //                           semitone is lit blinks slowly
 //   - what does the World say?  the keys turned to a World's own things (worlds/World.h HANDS): its own lights
@@ -20,7 +20,7 @@
 //   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
 //   - which lane, and did it play?  everywhere else, and wherever SHIFT is held: the selected lane is on; a lane
 //                           still thrown blinks slowly; a lane that plays flips for a moment
-// A held key with a question of its own is a row above the page's (DECK's key and MUTE are).
+// A held key with a question of its own is a row above the page's (HAND's key and MUTE are).
 //
 // Bars. Left is the master peak (the louder side), for gain and clipping. Right is the bar clock: it fills across the bar, three segments a
 // beat, so you see the one coming; Energy is how solid the fill is, the "brightness" one-colour segments can show:
@@ -86,7 +86,7 @@ struct LedView {
     bool mute = false;                       // M held
     uint16_t muted = 0, flips = 0;           // a bit a lane: muted now; a flip posted and not landed
     // the hand
-    bool hand = false;                       // DECK's key held
+    bool hand = false;                       // HAND's key held
     bool world = false;                      // the keys are a World's (Ui::handsOn)
     uint16_t worldKeys = 0;                  // ... and its lights
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
@@ -94,7 +94,7 @@ struct LedView {
     // the other keys that hand the lane keys a job while held
     bool fx = false;                         // FX held
     uint16_t thrown = 0;                     // the lanes thrown into a send, held or latched
-    bool harmony = false;                    // INFO held
+    bool harmony = false;                    // HARMONY held
     bool chordFace = false;                  // the keys are chords
     int chord = 0;                           // the degree the band is on
     bool deck = false;                       // L held

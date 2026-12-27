@@ -229,7 +229,7 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::LaneLowCut, "LOW CUT ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::LOW_CUT]), 20, 1000, BF_FINE | BF_PART | BF_RATIO, 1.0f, 0, 1, nullptr, showLowCut},
     {BD::LaneTilt, "TILT ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::TILT]), -60, 60, BF_FINE | BF_PART, 120.0f, -60, 1, nullptr, showLevel},
     {BD::LaneWidth, "WIDTH ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::WIDTH]), 0, 200, BF_FINE | BF_PART | BF_PCT, 200.0f, 0, 2, nullptr, nullptr, dimOneSided},
-    // INFO's LANES: where a lane's notes go (LaneOut)
+    // MIDI's LANES: where a lane's notes go (LaneOut)
     {BD::SendsTo, "SENDS TO", REF(U8, x.pj.sounds[x.midiLane].out.ch), lim::kMidiCh.lo, lim::kMidiCh.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSendsTo, dimHereOnly},
     {BD::AsNote, "AS NOTE", REF(U8, x.pj.sounds[x.midiLane].out.note), lim::kOutNote.lo, lim::kOutNote.hi, BF_FINE | BF_PLACE, 0.0f, 0, 1, nullptr, showAsNote, dimOut},
     {BD::Plays, "PLAYS", REF(U8, x.pj.sounds[x.midiLane].out.plays), 0, kLanePlays - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showPlays},

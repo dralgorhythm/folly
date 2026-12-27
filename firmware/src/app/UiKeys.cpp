@@ -90,7 +90,7 @@ void Ui::knobKeyUp() {
 
 bool Ui::groundsHeld() const { return holds_.grounds && (holds_.homeWaits || clock_.nowMs() - holds_.groundsAt >= feel::kGroundsMs); }
 
-// L: HOME on the press, as ever; held on, the lane keys are the Grounds, and one of them brings the page back. On DECK's song HOME waits for the
+// L: HOME on the press, as ever; held on, the lane keys are the Grounds, and one of them brings the page back. On SONG, HOME waits for the
 // release, as the song's slots are typed there.
 void Ui::homeKeyDown() {
     holds_.grounds = true;
@@ -156,7 +156,7 @@ float Ui::valuesOf(int enc) const {
     return feel::kGlide;
 }
 // Knobs that take only which way they are turned: a click worth several is that many of them. (The rest take the turn whole: STEPS' LEAN and LILT
-// stop in the middle of one, and DECK's ROUND deals once.)
+// stop in the middle of one, and ROUND deals once.)
 bool Ui::stepped(int enc) const {
     Bind all[8];   // count-ok: the eight knobs
     bindings(all);

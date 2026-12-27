@@ -236,9 +236,9 @@ class Panel {
     virtual void pasteSlot() = 0;
     virtual void exportSong() = 0;
     virtual void playShow() = 0;            // the demo plays by itself until a key is touched (Ui::startShow); asks first
-    virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the bar; SHIFT now)
+    virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the line LANDS says)
     virtual void openSaveMode() = 0;        // SAVE PRESET (SHIFT + OK on BROWSE or a sound page)
-    virtual bool onCables() const = 0;      // INFO: CABLES is up
+    virtual bool onCables() const = 0;      // MIDI: CABLES is up
     virtual bool onTaught() const = 0;      // ... or TAUGHT
     virtual int taughtCount() const = 0;    // the controllers that have learned a knob
     virtual void forgetTaught(int i) = 0;

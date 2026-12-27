@@ -71,7 +71,7 @@ inline void waitMark(Canvas& cv, const WaitingView& w, int x, int y, int wd, int
 struct StepView {
     StepCore c;
     int notch;          // the position its note sits on, as its lane counts (app/Spelling.h stepNotch): where the page that draws notes filled it (STEP's
-                        // stepOf); stepView leaves 0, for HOME and DECK draw every step and none of its notes
+                        // stepOf); stepView leaves 0, for HOME and SONG draw every step and none of its notes
     LaneNote note;      // ... and the note itself, as the lens reads it (app/Spelling.h ownNote, or heardNote for a hit that was heard): filled with notch
     bool on, wrote;     // it plays; and a hand wrote it (else the rhythm dealt it)
     int nLocks;         // its parameter locks (the chord's extras are not counted: they show as the chord)
@@ -151,10 +151,10 @@ void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawLanes(Canvas&, const Ui&, const UiFrameState&);   // INFO with nine dots, second face: what each lane hears and sends
-void drawCables(Canvas&, const Ui&, const UiFrameState&);   // INFO with nine dots, first face: what is on each cable, and who leads
+void drawLanes(Canvas&, const Ui&, const UiFrameState&);   // MIDI, LANES: what each lane hears and sends
+void drawCables(Canvas&, const Ui&, const UiFrameState&);   // MIDI, CABLES: what is on each cable, and who leads
 void drawTaught(Canvas&, const Ui&);   // ... third face: which controller turns what
-void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
+void drawFinds(Canvas&, const Ui&, uint32_t);   // a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there
 void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* emptyBackdrop();   // a place that holds nothing yet (EmptyPlace.cpp)

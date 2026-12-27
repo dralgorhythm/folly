@@ -18,7 +18,7 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
     chordName(name, chordRoot(pj.key, scale, degree), iv, n, pj);
 }
 
-// HARMONY, the jetty (#1923): INFO's face one. The Ground's chords are boats tied up along a jetty, each as long as it lasts, a pile a bar. On a boat's mast its
+// HARMONY, the jetty (#1923): the Ground's chords are boats tied up along a jetty, each as long as it lasts, a pile a bar. On a boat's mast its
 // notes are lanterns at their heights, voiced as a lane plays them (led from the boat before; the key note's lantern has a pale heart, a borrowed chord's a stripe),
 // and its bass is the round lamp at its stern. A pushed boat hangs off its pile by a rope. You stand at the boat the knobs turn, a thread joins the notes it shares
 // with the one before, and past the last boat is the NEXT berth. Playing, a firefly goes along the deck and the boat that sounds is lit warm: the only warm
@@ -324,7 +324,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
 }
 
-// INFO (design 13): HARMONY, the evening and what turned up; with nine dots CABLES and LANES.
+// What Mode::Info draws: HARMONY, the first evening, FINDS and CREDITS, and MIDI's pages.
 void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.onChords()) { drawHarmony(cv, ui, f, acc); return; }
     if (ui.onKnock()) {

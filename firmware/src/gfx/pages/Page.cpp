@@ -14,7 +14,7 @@ StepView stepView(const Ground& g, int lane, int i, bool fill, bool smp) {
     v.on = stepPlays(g, lane, i, fill);
     v.wrote = v.on && h.under != SRC_EUCLID;
     v.smpOwn = -1;
-    if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and DECK draw every step of ten lanes)
+    if (!(g.locked[lane] >> i & 1)) return v;   // (most steps have no lock, and to look for one is seven searches: HOME and SONG draw every step of ten lanes)
     int first = 0;
     const int n = findLocks(g, pos, &first);
     const int slice = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;

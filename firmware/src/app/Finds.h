@@ -1,4 +1,4 @@
-// FINDS (INFO's third page): things in a scene that turn up as a player tries what the instrument can do. A row of kFindRows is one thing.
+// FINDS: things in a scene that turn up as a player tries what the instrument can do. A row of kFindRows is one thing.
 // This file notices: from the main loop, a pass at a time, what is heard while it plays. The audio interrupt does nothing for it.
 //
 //  - A thing is found by something HEARD that the player set going: a lane that already did it when the song came in does not count (`given_`).

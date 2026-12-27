@@ -112,7 +112,7 @@ static uint16_t laneLights(const LedView& v) {
     return (uint16_t)(bits & ~v.out);   // (dark in the break)
 }
 
-// DECK's key held: the slots with a card on, the ones on the table blinking slowly
+// HAND's key held: the slots with a card on, the ones on the table blinking slowly
 static uint16_t handKeys(const LedView& v) {
     uint16_t bits = 0;
     for (int i = 0; i < cap::kHandSlots && v.cards; ++i) {
@@ -137,7 +137,7 @@ static uint16_t muteKeys(const LedView& v) {
 // FX held: a press throws the lane, or lets a latched one go
 static uint16_t throwKeys(const LedView& v) { return v.thrown; }
 
-// INFO held: the chord the band is on, and the one coming
+// HARMONY held: the chord the band is on, and the one coming
 static uint16_t chordKeys(const LedView& v) {
     const uint16_t now = (uint16_t)(1u << v.chord);
     if (v.wait.chord < 0) return now;

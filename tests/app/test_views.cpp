@@ -57,12 +57,12 @@ static std::string screensDoc() {
             for (int k = 0; k < n; ++k) screens.insert(std::string(v.name) + "/" + faceOf(v.place, e.first, k).name);
         }
         const bool snd = soundPlace(v.place);
-        o << "| " << app::keymap::capRow(v.key)->words << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
+        o << "| " << (v.behind ? "nine dots + " : "") << app::keymap::capRow(v.key)->words << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
           << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | " << (v.performs ? "yes" : "no") << " | "
           << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\n## The whole mix: SHIFT and the page's key, in gold\n\n"
-         "The key alone is the lane's. EXCITE and BODY have no such half, and say so. SHIFT and STEPS, NOTES, WORLD or INFO turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
+         "The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place);

@@ -348,8 +348,6 @@ int main() {
     // SOUND: the page's eight parameters; three bars are not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
     ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");
-    panel.ps.shift = true;
-    panel.ps.shift = false;
 
     // BROWSE: its knobs, and FILE goes back through the panel
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::Bright && bindAt(browse, 7).id == BrowseMode::Length, "BROWSE T1 is BANK, B3 and B4 BRIGHT and LENGTH");

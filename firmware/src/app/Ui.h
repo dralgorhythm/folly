@@ -110,8 +110,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int keysOctave() const { return keys_.octave[ps.sel]; }
     uint16_t keysDown() const { return keys_.down; }
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
-    bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
-    bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
+    bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on SONG (design 13.1)
+    bool harmonyHeld() const { return infoDown_; }   // HARMONY held: the lane keys are chords (H04b)
     bool muted(int lane) const { return laneOut(pj_, tp_, lane); }   // by the hand, the song, a card or the break (Transport.h)
     bool laneHeard(int lane) const { return !laneOut(pj_, tp_, lane); }
     const char* swellHeld() const { return fillHold_ == FH_FILL ? "FILL" : fillHold_ == FH_DRAIN ? "DRAIN" : nullptr; }   // FILL's key held, and what it does
@@ -122,7 +122,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
     bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
-    bool handHeld() const { return handDown_; }   // DECK's key held: the lane keys are the hand's cards (design L15)
+    bool handHeld() const { return handDown_; }   // HAND's key held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // as stamped in the key interrupt (S07): a lane key that plays plays on that sample
     void layerUp(int i);
@@ -594,7 +594,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // THROW: the FX key held. A tap (nothing thrown while held) opens FX on its release; a lane key while it is held throws the lane into send
     // slot A (SHIFT: B) until let go; pressed again in the same hold it latches, and a press on a latched lane lets it go.
     bool fxDown_ = false, fxThrew_ = false, fxWhole_ = false;
-    bool handDown_ = false;   // DECK held: the hand's cards are on show and under the lane keys
+    bool handDown_ = false;   // HAND held: the hand's cards are on show and under the lane keys
     static constexpr uint32_t kOnlyMs = 600;   // M held and a lane key held this long: that lane alone
     void onlyLane(int l);
     int onlyKey_ = -1;             // the lane key held under M, until it has counted
@@ -639,8 +639,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and the one lane it changed lit
     void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
-    bool deckDown_ = false, deckUsed_ = false;   // DECK's key held / a lane key laid a card while held (its release then opens nothing)
-    bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
+    bool deckDown_ = false, deckUsed_ = false;   // HAND's key held / a lane key laid a card while held (its release then opens nothing)
+    bool infoDown_ = false, infoUsed_ = false;   // HARMONY held / a lane key played a chord while held (its release then opens nothing)
     bool modWhole_ = false, modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
     Aimed aimed_;                                // the knob a mover is being given, in this hold
@@ -649,13 +649,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keepNextPhrase(int ln);
     void keepNewDrums(uint8_t sel);
     uint8_t drumRoll_ = 0;   // NewDrums: another beat each time the card is played (app/Cards.h kRolls)
-    void handKey(int slot);   // DECK's key + a lane key: that card lands on the table, or lifts if it is there (design L15: on the bar, SHIFT now)
+    void handKey(int slot);   // HAND's key + a lane key: that card lands on the table, or lifts if it is there (design L15: on the line LANDS says)
     // The lanes thrown into each send slot, a bit a lane: while the key is down, latched, and tapped once in this hold of FX.
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
     Throws throws_;
     void throwsOver();   // all of them let go: the run is over, or another song is in memory
     void throwKey(int lane);
-    void chordKey(int key);   // INFO held + a lane key (H04b)
+    void chordKey(int key);   // HARMONY held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again, bool stays = false, int key = -1);   // it lands, or (stopped) is written; `again`: a held chord for one more bar, said once; `stays`: until the progression moves on
     void hearSlot();   // HARMONY, stopped: the chord you stand at
     int hearChord(int degree, bool borrow, int key, int slot = cap::kChordSlots);   // stopped: the lanes that play chords sound it, while lane key `key` is down (-1: a step long). How many lanes
@@ -732,7 +732,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller, or says that it has none
-    bool infoKnob_ = false;     // INFO held, and a knob turned since it went down: the small ring is about controllers and never clears the lane (#2095)
+    bool infoKnob_ = false;     // HARMONY held, and a knob turned since it went down: the small ring is about controllers and never clears the lane (#2095)
     void learnFrom(int cc, int channel, int value);
     void readLate();
     bool listsRead_ = false;    // the card's two lists have been read: its MIDI.TXT and CABLES.TXT
@@ -886,11 +886,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
     MoversMode moversMode_;     //   the selected lane's movers
-    RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
-    TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
+    RowMode rowMode_;           //   SONG: the song row's slot cursor
+    TableMode tableMode_;       //   HAND: the hand slot picked
     uint8_t leftOn_[(int)Place::Count][2] = {};   // the page each key was left on, alone and with nine dots, from 1; 0: its first
-    uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges
-    HarmonyMode harmonyMode_;   //   INFO's face, the progression's slot cursor
+    uint8_t deckFace_ = 0;      // Mode::Song's face on show: kDeckTable, kDeckSong, kDeckChanges
+    HarmonyMode harmonyMode_;   //   Mode::Info's face, the progression's slot cursor
     int8_t harmonyWait_ = -1;
     SourceMode sourceMode_;     //   (none: the lane's head is the state)
     uint32_t songKitSeen_ = 0;  // SongKitLog::moved, as last looked at

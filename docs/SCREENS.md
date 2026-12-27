@@ -20,14 +20,14 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
 | I | HARMONY | HARMONY | HARMONY | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
-| L | SONG | SONG | SONG | yes | yes |
-| M (top right row) | FINDS | FINDS, CREDITS | FINDS, CREDITS | no | yes |
-| D | KITS | KITS | KITS | no | yes |
-| F (top right row) | MIDI | CABLES, LANES, TAUGHT | CABLES, LANES, TAUGHT | no | yes |
+| nine dots + L | SONG | SONG | SONG | yes | yes |
+| nine dots + M (top right row) | FINDS | FINDS, CREDITS | FINDS, CREDITS | no | yes |
+| nine dots + D | KITS | KITS | KITS | no | yes |
+| nine dots + F (top right row) | MIDI | CABLES, LANES, TAUGHT | CABLES, LANES, TAUGHT | no | yes |
 
 ## The whole mix: SHIFT and the page's key, in gold
 
-The key alone is the lane's. EXCITE and BODY have no such half, and say so. SHIFT and STEPS, NOTES, WORLD or INFO turn the lane keys to steps, notes, doors or chords.
+The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords.
 
 | SHIFT + | Pages |
 |---|---|

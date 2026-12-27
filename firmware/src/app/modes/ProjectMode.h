@@ -8,11 +8,11 @@ namespace app {
 struct LearnedSpot;
 struct TempEdit;
 
-// MEMORY, and INFO's MIDI pages (U01, design 11.3).
+// MEMORY, and MIDI's pages (U01, design 11.3).
 // MEMORY (Mode::ProjectM): DEMO, an empty song, a new one from each Starter (pack by pack: PACK goes from one to the next), the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
 // goes HOME, SHIFT + OK saves (from one of the firmware's own rows: to the first empty slot), CLEAR deletes.
 // It opens on the song in memory; with none, on the first new song. A press that would lose work asks first (Ui::confirmed).
-// INFO's two MIDI pages, behind nine dots: CABLES (app/Wires.h; KNOBS held: the rest of them, and the instrument's brightness where it can be dimmed) and LANES, what the selected lane hears and sends (LaneOut); OK, twice, has the demo play by itself (Ui::startShow). The slot on the card (Panel::slot_) is shared with the load, save
+// The MIDI pages: CABLES (app/Wires.h; KNOBS held: the rest of them, and the instrument's brightness where it can be dimmed) and LANES, what the selected lane hears and sends (LaneOut); OK, twice, has the demo play by itself (Ui::startShow). The slot on the card (Panel::slot_) is shared with the load, save
 // and delete the rest of the panel does, so Ui keeps it.
 class ProjectMode final : public ModeController {
    public:

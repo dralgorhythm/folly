@@ -6,7 +6,7 @@
 // put home for a moment and the audio held. So this file runs from flash, where the rest of the panel runs from SDRAM.
 namespace app {
 
-// The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the second face of INFO (the list) and of DECK
+// The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the other faces of Mode::Info and Mode::Song
 // (the song).
 ModeController& Ui::controller() {
     if (onWires()) return projectMode_;

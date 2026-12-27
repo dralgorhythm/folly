@@ -360,7 +360,7 @@ static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
     if (ui.onCredits()) knobs = 1;   // count-ok: THANKS
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
-    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     uint8_t has = 0;
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) has |= (uint8_t)(1u << i);
     return has;
@@ -482,7 +482,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const size_t keyLen = strlen(row.name);
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");   // (then SONG 2/5 says it)
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
-        // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): DECK's HAND (design 13.2), HARMONY (its shelf
+        // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): HAND (design 13.2), HARMONY (its shelf
         // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
         const KeysAre now = ui.keysAre();
         const char* const are = now == KeysAre::Chords ? "CHORDS" : now == KeysAre::Doors ? "DOORS" : now == KeysAre::Steps ? "STEPS" : now == KeysAre::Notes && pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;

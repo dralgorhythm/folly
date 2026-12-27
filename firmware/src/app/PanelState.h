@@ -15,7 +15,7 @@ namespace app {
 
 // Song: unreachable since the L11 cut (no SONG key); the value stays so the web state's mode numbers hold until X07 renumbers them
 // A page is one row here: its Mode (this order is the enum's and is append-only: the web state names modes by number), the name in the pill,
-// its Place on the panel map (app/modes/Views.h; Count: no key opens it), its controller (a member of Ui; INFO's and DECK's second faces
+// its Place on the panel map (app/modes/Views.h; Count: no key opens it), its controller (a member of Ui; Info's and Song's other faces
 // and a sound page's Place are chosen in Ui::controller and Ui::place), its drawing (gfx/pages, called from gfx/Screen.cpp) and its accent.
 // A new page: one row, its controller as a Ui member and its draw function.
 #define FOLLY_MODES(X)                                           \
@@ -25,11 +25,11 @@ namespace app {
     X(Mixer, "MIX", Mix, mixerMode_, drawMixer, 0xf4c868)        \
     X(Browse, "SOUNDS", File, browseMode_, drawBrowse, 0xd08a50) \
     X(ProjectM, "PROJECTS", Memory, projectMode_, drawProject, 0xd8ccb8) \
-    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* DECK: the hand and its table, then the song (design 13.1, 13.2; the old SONG mode's number) */ \
+    X(Song, "DECK", Deck, tableMode_, drawDeck, 0xa8c4c8)        /* HAND: the hand and its table; and the song (design 13.1, 13.2; the old SONG mode's number) */ \
     X(Fx, "FX", Fx, slotPages_, drawSlots, 0xa894d0)             \
     X(Save, "SAVE", Count, saveMode_, drawSave, 0xd08a50)        \
     X(Record, "REC", Rec, recordMode_, drawRecord, 0xd4604e)     \
-    X(Info, "INFO", Info, harmonyMode_, drawInfo, 0xd8ccb8)      /* INFO: HARMONY, then the list */ \
+    X(Info, "INFO", Info, harmonyMode_, drawInfo, 0xd8ccb8)      /* HARMONY, FINDS, MIDI */ \
     X(World, "WORLD", World, worldMode_, drawWorld, 0xf0c060)    /* the scene itself is views::kWorld's (drawScreen); its row draws what sits on it */ \
     X(Movers, "MOD", Movers, moversMode_, drawMovers, 0x9cc67b) \
     X(Notes, "NOTES", Notes, stepMode_, drawStepMode, 0xe8c07a)  /* the same house: when the lane plays, then which notes */
