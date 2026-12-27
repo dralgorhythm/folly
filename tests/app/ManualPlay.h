@@ -1540,7 +1540,7 @@ void readMidi() {
     r.press("STOP"); r.is(waits().empty(), "stopped"); r.press("PLAY"); r.is(waits() == "SYNC", "PLAY first");
     r.is(has(r.says("RATE IN"), "2 A BEAT"), "two, from the start"); r.is(has(r.turn("RATE IN", 1), "4 A BEAT"), "and more"); r.turn("RATE IN", -1);
     r.at("{{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone");
-    r.is(has(r.turn("PULSES IN", -1), "IGNORE"), "its own clock"); r.tp.clockExt = 0; r.bars(1); r.is(waits().empty() && r.tp.playing, "it plays on");
+    r.is(has(r.turn("CLOCK IN", -1), "IGNORE") && has(r.turn("PULSES IN", -1), "IGNORE"), "its own clock"); r.tp.clockExt = 0; r.bars(1); r.is(waits().empty() && r.tp.playing, "it plays on");
     r.press("STOP");
     r.at("turn {{knob:INFO/SENDS}} to `CLOCK+START`");
     r.is(has(r.turn("SENDS", 1), "CLOCK+START"), "a clock and START, no notes"); r.turn("SENDS", -1); r.is(has(r.turn("THRU", 1), "ON"), "what comes in goes on"); r.turn("THRU", -1);

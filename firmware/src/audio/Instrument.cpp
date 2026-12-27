@@ -1042,17 +1042,23 @@ bool Instrument::keysOnScreen(int ch) const { return tp_->wires.get(app::Wire::K
 // THRU: notes and controls as they came. Not a clock: Folly sends its own, or the one it follows. A note goes on only with room for its end (midi/MidiOutRing.h),
 // and THRU switched off under held keys still ends them
 DBOY_COLD void Instrument::passThru(const midi::Event& e) {
-    const bool on = tp_->wires.get(app::Wire::Thru) != 0, start = e.type == midi::Type::NoteOn && e.data2, end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2);
-    if (!on && !(end && thruOn_)) return;
-    if (start) {
+    const bool start = e.type == midi::Type::NoteOn && e.data2, end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2);
+    uint32_t& word = thruKeys_[e.channel][e.data1 >> 5];   // count-ok: a bit a key, 32 to a word
+    const uint32_t bit = 1u << (e.data1 & 31);             // count-ok: the same
+    if (end ? !(word & bit) : !tp_->wires.get(app::Wire::Thru)) return;   // (an end goes on if its start did, whatever THRU is now)
+    if (start && !(word & bit)) {
         int out = thruOn_;
         for (const MidiSent& m : sent_) out += m.used && !m.flushed;
         if (out >= midi::kMaxNotesOut) return;
     }
     const uint8_t m[3] = {midi::Echo::statusOf(e), e.data1, e.data2};   // count-ok: a MIDI message
-    if (!sendOwn(m, e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3, true)) return;
-    if (start) ++thruOn_;
-    else if (end && thruOn_) --thruOn_;
+    const int n = e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3;
+    if (end ? !midiOut_ || !midiOut_(m, n) : !sendOwn(m, n, true)) return;   // (an end that comes back finds its start ended: nothing has to know it again)
+    if (start && !(word & bit)) ++thruOn_;
+    if (end) --thruOn_;
+    if (start || end) word ^= (word & bit) ? (end ? bit : 0) : bit;
+    if (e.type == midi::Type::ControlChange && (e.data1 == 120 || e.data1 == 123))   // count-ok: MIDI's: that ended every note of the channel
+        for (uint32_t& w : thruKeys_[e.channel]) { thruOn_ -= __builtin_popcount(w); w = 0; }
 }
 
 DBOY_COLD void Instrument::takeMidi() {
@@ -1063,6 +1069,7 @@ DBOY_COLD void Instrument::takeMidi() {
         // OUT cabled into IN: what comes back never leads and never goes out again, and once that is sure it isn't heard twice either. A leader that is
         // followed is another machine whatever it says
         const bool back = echo_.came(e, (uint32_t)clock_);
+        if (back && echo_.looped() && e.type == midi::Type::NoteOff) midiNoteOff(e.channel + 1, e.data1);   // (its start may have come back before it was sure, and plays)
         if (back && (echo_.looped() || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
         if (!back && e.type < midi::Type::Clock) passThru(e);
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it

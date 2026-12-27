@@ -67,6 +67,7 @@ class Wires {
     void print(Str<N>& out) const { for (int i = 0; i < kWireCount; ++i) out.add(kWires[i].name).ch(' ').num(v_[i]).ch('\n'); }
     DBOY_COLD void parse(const char* t) {
         reset();
+        if (!strncmp(t, "\xEF\xBB\xBF", 3)) t += 3;   // count-ok: the mark some editors put before a text
         while (*t) {
             for (int i = 0; i < kWireCount; ++i) {
                 const size_t n = strlen(kWires[i].name);

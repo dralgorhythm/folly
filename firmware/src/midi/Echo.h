@@ -37,7 +37,6 @@ class Echo {
             Sent& m = e_[(from_ + k) & (kRoom - 1)];
             const bool own = !(m.d1 & kPassed), near = (uint8_t)(t - m.at) <= kNear;
             if (m.status != s || (m.d1 & ~kPassed) != e.data1 || m.d2 != e.data2 || !(own || near || looped_)) continue;
-            if (!own && e.type == Type::NoteOff && again(k, e)) return false;   // (its key was struck again since: taken for an echo, this end would leave it sounding)
             m.status = 0;
             if (own && data) {
                 for (; k > 0; --k) drop();
@@ -70,13 +69,6 @@ class Echo {
     struct Sent { uint8_t status, d1, d2, at; };   // status: 0, it is back
     static constexpr int kRoom = 128;   // count-ok: what a full out ring holds
     static constexpr uint8_t kPassed = 0x80;   // on a message's second byte, that has seven bits: THRU's
-    bool again(int k, const Event& e) const {
-        for (++k; k < n_; ++k) {
-            const Sent& m = e_[(from_ + k) & (kRoom - 1)];
-            if (m.status == (0x90 | e.channel) && (m.d1 & ~kPassed) == e.data1) return true;
-        }
-        return false;
-    }
     void drop() {
         const Sent m = e_[from_];
         from_ = (from_ + 1) & (kRoom - 1);

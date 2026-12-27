@@ -545,6 +545,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool (*midiOut_)(const uint8_t*, int) = nullptr;
     midi::Echo echo_;   // what was sent, for when it comes back
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
+    uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
     bool sendOwn(const uint8_t* b, int n, bool passed = false);
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;

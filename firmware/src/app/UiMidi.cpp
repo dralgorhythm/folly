@@ -45,7 +45,7 @@ void Ui::cablesTick() {
 
 void Ui::midiKnobs() {
     if (learnedDue_ && !tp_.playing && !exportSess_.running()) writeLearned();
-    if (!tp_.playing && !exportSess_.running() && !(tp_.wires == cablesKept_)) writeCables();
+    if (!tp_.playing && !exportSess_.running() && !(tp_.wires == cablesKept_) && clock_.nowMs() - turnAt_ >= kKeepMs) writeCables();   // (once, when the knob rests)
     if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) { ownSounds(); morphTo(cc); } }
     const int g = tp_.pat < kGrounds ? tp_.pat : 0;
     for (int i = 0; i < learned_.count(); ++i) {
