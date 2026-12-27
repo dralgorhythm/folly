@@ -98,10 +98,10 @@ int WorldSlots::pick(uint64_t end) {
     core::Tick first = 0;
     for (int h = 0; h < kCopies && best < 0; ++h) {   // what sounds before the silent copies
         for (int s = 0; s < cap::kWorldSlots; ++s) {
-            if (h && !shadow_[s].on) continue;
             const Run& r = h ? home_[s] : slots_[s];
+            if (h ? !shadow_[s].on : !r.slot.desc) continue;   // (run() has seen to the empty slots)
             if (!due(dueTick(r), end, h ? dueHome_[s] : due_[s])) continue;
-            if (!r.slot.desc) return s * 2 + h;   // (an empty slot costs nothing and holds nobody up)
+            if (!r.slot.desc) return s * 2 + h;   // (a home copy whose Ground has no World there: it costs nothing and holds nobody up)
             if ((best >= 0 && r.next >= first) || (s && waits(r, s, h != 0))) continue;
             best = s * 2 + h;
             first = r.next;
@@ -112,6 +112,8 @@ int WorldSlots::pick(uint64_t end) {
 
 void WorldSlots::run(uint64_t end, int frames, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs) {
     for (int s = 0; s < cap::kWorldSlots; ++s) if (tp_.temp.worlds || shadow_[s].on) shadows(s, running);
+    for (int s = 0; s < cap::kWorldSlots; ++s)   // the empty slots come first, once round: they cost nothing and hold nobody up
+        if (!slots_[s].slot.desc && due(dueTick(slots_[s]), end, due_[s])) (void)tick(s, false, tap, ctx, nowMs);
     const int shares = (frames + kShare - 1) / kShare - (stepped ? 1 : 0);
     int ran = 0, placed = 0;
     for (int u; (u = pick(end)) >= 0;) {

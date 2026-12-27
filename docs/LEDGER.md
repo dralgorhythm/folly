@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5130 KB
+Samples' room, at least: 5120 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -238,8 +238,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | world.traffic.step | 6573 | Traffic, worst tick: the step tick with the most cars (24, LIMIT 5, 64 cells, 4 flags) and Mischief 64 braking: the four rules, every flag pass placed and spaced, the readings |
 | world.switchyard | 169 | Switchyard (`worlds/Switchyard.h`), SHUNT and TURNED all the way up: one tick, the mean. It has no hits: it says which beat the clock's step plays |
 | world.switchyard.turned | 5756 | As above with SHUNT turned on every beat line, the dearest tick: a round's pairs are drawn and held against the orders before |
-| seq.worlds | 1340 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
-| seq.worlds.worst | 9211 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
+| seq.worlds | 1553 | Sequencer::process on DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B hearing a fly lane: the mean (a world tick every ~8 blocks; the worlds' own ticks included) |
+| seq.worlds.worst | 9620 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
 | engine.metal | 4496 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1345 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |

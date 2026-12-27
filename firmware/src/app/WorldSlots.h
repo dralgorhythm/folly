@@ -31,6 +31,7 @@ class WorldSlots {
     // again when it next ticks, after the step). The copy TEMP tweaks answers.
     uint16_t ride(int slot, core::Tick t) const {
         const Run& r = slots_[slot];
+        if (!r.slot.desc || !r.slot.desc->ride) return 0;   // (asked of every slot on every line)
         return r.ground == tp_.pat && r.type == pj_.grounds[r.ground].worlds[slot].type ? worlds::ride(r.slot, t) : (uint16_t)0;
     }
     // HANDS: what is held on slot `s`'s page, for its home copy as well: whichever plays on has it
