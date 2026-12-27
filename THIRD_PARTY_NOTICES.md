@@ -50,7 +50,7 @@ Drumboy and Randomwaves belong to their owners. Folly is an independent project,
 | the SHED pack's clocks, fire, rain, sea and sneezes | clips of ESC-10, each itself CC0 on Freesound | Karol J. Piczak (ESC-10), and the recordist of each clip | CC BY 3.0 (the collection), CC0 1.0 (the clips) | as above |
 | the SHED pack's voices | the voices in SHED: words from Speech Commands v0.02 (its test files) | Pete Warden, Google, and its volunteer speakers | CC BY 4.0 | as above |
 | Sandpile's desert, a picture on the card | a picture made with an image model (Google Gemini), reduced to 16 colours by `tools/art/prep.py` and changed by hand; the other scenes are drawn by the code in `tools/art` | nobody else's work that we know of | GPL-3.0-or-later, as the rest of Folly | `LICENSE` |
-| newlib, in the firmware (it comes with the Arm GNU toolchain; not in this repository) | the C library | Red Hat and others | BSD-style licences | `firmware/LICENSE.newlib` |
+| newlib, in the firmware (it comes with the Arm GNU toolchain; not in this repository, but for the four numbers of its `asinf` in `firmware/src/board/SmallLibc.h`) | the C library | Red Hat and others | BSD-style licences | `firmware/LICENSE.newlib` |
 | Emscripten's runtime and musl, in the website's `.wasm` and `.js` (they come with Emscripten; not in this repository) | the C library and the glue to the browser | The Emscripten Authors; Rich Felker and others | MIT | `web/www/LICENSES.txt` |
 
 ## Not in this repository
