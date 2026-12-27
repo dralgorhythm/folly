@@ -684,7 +684,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.onFinds()) return page::findsBackdrop(ui);
     if (app::PanelState::modeIsHouse(ui.mode())) return page::houseBackdrop();
     if (ui.onChords()) return views::backdropOf(core::unit::Jetty);   // HARMONY
-    if (ui.onCables()) return views::backdropOf(core::unit::Cables);
+    if (ui.onWires()) return views::backdropOf(core::unit::Cables);
     if (ui.mode() == Mode::Movers) return views::backdropOf(core::unit::Movers);
     if (ui.mode() == Mode::Record) return byNight(views::backdropOf(core::unit::Sampler));   // a take is a sample to be
     if (ui.mode() != Mode::Sound) return shoreByNight();

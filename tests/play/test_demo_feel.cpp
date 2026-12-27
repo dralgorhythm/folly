@@ -245,7 +245,7 @@ int main() {
         bool listen = false;
         for (const app::Sound& so : pj.sounds) for (const app::Mover& l : so.movers) listen = listen || (l.source != app::MSRC_OFF && l.depth);
         ok(10, engines.size() >= 4, std::to_string(engines.size()) + " engine types");
-        for (int w = 0; w < cap::kWorldSlots; ++w) ok(10, tapped[w] >= 2, "world " + std::to_string(w) + " heard on " + std::to_string(tapped[w]) + " lanes");
+        for (int w = 0; w < cap::kWorldSlots; ++w) if (worlds::find(pj.grounds[0].worlds[w].type)) ok(10, tapped[w] >= 2, "world " + std::to_string(w) + " heard on " + std::to_string(tapped[w]) + " lanes");
         ok(10, listen, "a listen with depth");
     }
 

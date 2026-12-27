@@ -122,7 +122,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void midiControl(const midi::Control& c);   // the fixed map (midi/ControlMap.h)
     void midiKnobs();                           // each pass, after midiIn: the learned knobs turn, and a changed list is written once stopped
     void readControllers();                     // at start-up: the list on the card
-    const LearnedList& controllers() const { return learned_; }
+    const LearnedList& controllers() const override { return learned_; }
     void knockScene(gfx::KnockScene& s) const;   // (app/UiKnock.cpp)
     int hour() const { return evening_.hour; }
     const Knock& knock() const { return knock_; }
@@ -209,21 +209,24 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // CABLES: what runs on each cable now
     enum Cable { TicksIn, PulsesIn, TicksOut, PulsesOut, kCables };
     const Arrivals& cable(Cable c) const { return cables_[c]; }
-    struct Heard { int ch, note, lane; bool fresh, lately; };   // the last note MIDI IN brought: ch 0 none yet, lane -1 none is that note; fresh: a moment ago, as long as a window stays lit; lately: within two seconds
+    struct Heard { int ch, note, lane; bool fresh, lately; uint32_t at; };   // the last note MIDI IN brought: ch 0 none yet, lane -1 none is that note; fresh: a moment ago, as long as a window stays lit; lately: within two seconds
     Heard heard() const {
         const uint32_t n = tp_.heardNote;
-        return {(int)(n >> 16), (int)(n & 127), (int)(n >> 8 & 255) - 1, heardFresh_, heardLately_};
+        return {(int)(n >> 16), (int)(n & 127), (int)(n >> 8 & 255) - 1, heardFresh_, heardLately_, heardAt_};
     }
     bool onWires() const { return ps.mode == Mode::Info && harmonyMode_.wired(); }   // CABLES or LANES, behind nine dots
     bool onCables() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::CABLES; }
     bool onLanes() const { return onWires() && harmonyMode_.spot() == HarmonyMode::LANES; }
     bool onTaught() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::TAUGHT; }
     int taughtCount() const override { return learned_.count(); }
+    void clearCables() override;
     void forgetTaught(int i) override;   // asks once: UNDO does not reach the list
     void forget(int i);
     int taughtRow() const { return projectMode_.taughtRow(); }
     struct MovedCc { int cc = -1, channel = 0; uint32_t at = 0; };   // the last controller that moved, taught or not: cc -1 none yet
     const MovedCc& movedCc() const { return movedCc_; }
+    struct Came { midi::Event e; uint32_t at = 0; };   // the last control, song change or chord key MIDI IN brought: what no lane plays (type None: none yet)
+    const Came& came() const { return came_; }
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::HARMONY; }   // HARMONY is on screen: the lane keys are chords, as with I held
     static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
     uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }   // since the table's card there was put there; no more once it lies
@@ -635,6 +638,16 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // CC learn (app/Learned.h): HARMONY held, the knob turned last waits for a controller to move, until the next key
     LearnedList learned_;
     MovedCc movedCc_;
+    Came came_;
+    Learned gone_;              // the row TAUGHT forgot last, for UNDO there (its knob None: none)
+    Wires wiresWere_;           // the sockets before CABLES' last turn, for UNDO there
+    uint32_t wireAt_ = 0;
+    bool wireTurned_ = false;
+    bool wiresBack_ = false;    // UNDO took that turn back, and wiresWere_ is what REDO brings
+    int goneAt_ = 0;            // where gone_ was in the list
+    bool goneBack_ = false;     // UNDO brought it back
+    void wireTurns(const Wires& was);
+    bool undoDevice(bool again);   // UNDO on CABLES and TAUGHT, and REDO (`again`): the device's own last change; false: there is none
     // The knock (app/Knock.h), nothing in a build without it
     struct KnockMode final : ModeController { void bindings(Bind out[8]) const override { (void)out; } } knockMode_;   // no knobs: the scene has the page   // count-ok: ModeController's eight knobs
     Knock knock_;
@@ -741,7 +754,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t lastClear_ = 0;
     bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song, Show, Forget };
+    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
