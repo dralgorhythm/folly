@@ -15,7 +15,7 @@
 // Voices go last. The delay (its echoes are rhythm) and the compressor (a level jump) are in no rung: the governor never sheds them.
 namespace cost {
 
-enum class Action : uint8_t { StealVoice, AmpLite, AmpOff, DelayOff, ReverbOff, ChorusOff, CompOff,
+enum class Action : uint8_t { StealVoice, AmpLite, AmpOff, ReverbOff, ChorusOff, CompOff,
                               Detail,   // the lane's next detail rung: COLOUR's (bits, rate, filter quality), then its engine row's own
                               LaneFxLite,   // the effects in the lane's slots that have a cheaper way take it
                               LaneFx,   // the dearest effect the lane still has in its slots, an amp after the others (fx/lane)
@@ -87,11 +87,6 @@ inline float partCost(const PartDesc& p) {
     if (p.fxBus) return fxCost(p.fx);
     return static_cast<float>(p.voices) * voiceUnit(p) + p.laneAt[p.detail] + ampCost(p.amp, p.ampLite) + p.slotsAt[p.slots] + (p.slotsLite ? 0.0f : p.slotsMore);
 }
-inline float totalCost(const PartDesc* p, int n) {
-    float c = 0.0f;
-    for (int i = 0; i < n; ++i) c += partCost(p[i]);
-    return c;
-}
 
 // Apply one action to a part. Returns true if it changed something (an action with nothing to bypass is skipped, never counted as a step).
 inline bool apply(PartDesc& p, Action a) {
@@ -99,7 +94,6 @@ inline bool apply(PartDesc& p, Action a) {
         case Action::StealVoice: if (p.voices > 1) { --p.voices; return true; } return false;
         case Action::AmpLite: if (p.fxBus || p.amp == 0 || p.ampLite) return false; p.ampLite = true; return true;
         case Action::AmpOff: if (p.fxBus || p.amp == 0) return false; p.amp = 0; return true;
-        case Action::DelayOff: if (!p.fxBus || !(p.fx & kFxDelay)) return false; p.fx &= static_cast<uint8_t>(~kFxDelay); return true;
         case Action::ReverbOff: if (!p.fxBus || !(p.fx & kFxReverb)) return false; p.fx &= static_cast<uint8_t>(~kFxReverb); return true;
         case Action::ChorusOff: if (!p.fxBus || !(p.fx & kFxChorus)) return false; p.fx &= static_cast<uint8_t>(~kFxChorus); return true;
         case Action::Detail: if (p.fxBus || p.detail >= p.details) return false; ++p.detail; return true;

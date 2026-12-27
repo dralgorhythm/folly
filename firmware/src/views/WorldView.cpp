@@ -129,14 +129,6 @@ void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint
     if (d) startView(v, *d, w.knobs, w.seed);
 }
 
-const worlds::WorldDesc* drawWorldScene(gfx::Canvas& c, const app::ViewSource& ui, uint8_t& channel) {
-    State s;
-    frame(ui, &s);
-    channel = s.channel;
-    if (s.v.desc) drawScene(c, s, s.v.desc, Rect{0, 0, gfx::kWidth, gfx::kHeight});
-    return s.v.desc;
-}
-
 void setBackdrops(const gfx::BackdropShelf* shelf) { gShelf = shelf; }
 const gfx::Backdrop* backdropOf(core::UnitId unit) { return gShelf ? gShelf->find(unit) : nullptr; }
 

@@ -10,7 +10,7 @@ namespace snd = audio::sounds;
 static_assert(kSounds + 1 <= cost::kMaxRows, "the degrade ladder has a row per sound and one for the shared effects");
 
 const char* const kActionNames[] = {"release oldest voice", "amp to lite", "amp off",
-                                    "delay off", "reverb off", "chorus off", "compressor off", "less detail", "effects to lite", "an effect off"};
+                                    "reverb off", "chorus off", "compressor off", "less detail", "effects to lite", "an effect off"};
 static_assert(sizeof(kActionNames) / sizeof(kActionNames[0]) == (size_t)cost::Action::Count, "a name for every action");
 
 // One half of a lane's detail rungs (cost::Action::Detail), cumulative: what is left to pay after each, and the shed mask it means. A rung that
