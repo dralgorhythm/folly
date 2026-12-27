@@ -153,6 +153,102 @@ static void layPartSlots() {
     for (int l = 0; l < cap::kLanes; ++l) project->sounds[l].slots = slotLoad(gS->parts.at(), l);
 }
 
+// The run is over: its block goes to the card and the board starts again. Apart from sessionService(), whose frame lies under every key and knob a part turns
+[[gnu::noinline]] static void runOver(uint32_t now, uint32_t presentMaxUs) {
+    gS->phase = 2;
+    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
+    sessionKey(app::Key::Stop);
+    constexpr int kText = (int)sizeof(SessionState::report);
+    char* t = gS->report;
+    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u packed=%d\r\n",
+                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
+                     sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
+                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode);
+    n += formatDiag(t + n, kText - n, now, presentMaxUs);
+    // what each part cost while it played, in the cost model's unit (a plain voice: cost::kPlainCycles a sample)
+    const uint32_t blocks = sec.blocks - gS->sec0.blocks;
+    const uint64_t unit = (uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE;
+    auto cu = [&](uint64_t c1, uint64_t c0) { return blocks ? (unsigned long)((c1 - c0) * 100u / blocks / unit) : 0ul; };   // x100
+    n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], gS->sec0.part[p]));
+    n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, gS->sec0.sampler), cu(sec.fx, gS->sec0.fx), cu(sec.seq, gS->sec0.seq));
+    n += snprintf(t + n, kText - n, "lane_engine");   // what each lane's units above ran (core/Id.h unit ids), and whether it was muted
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%u%s", app::kPartName[p], (unsigned)project->sounds[p].engine, project->sounds[p].mute ? "m" : "");
+    n += snprintf(t + n, kText - n, "\r\n");
+    const board::Lcd::Split& sp = lcd.split;
+    if (!(gRun->load & board::LoadViews)) {
+        n += splitLine(t + n, kText - n, "lcd");
+        n += snprintf(t + n, kText - n, "\r\n");
+    }
+    else if (n + gS->viewsLen < (int)kText) { memcpy(t + n, gS->viewsText, (size_t)gS->viewsLen); n += gS->viewsLen; }
+    if (sp.tiles && sp.send)   // the bus's pixel rate: what one changed tile costs to send
+        n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
+    // the effects' split over the run (units x100, as above): faders and dry sum, amps, each shared effect with its send bus, the bus comp
+    const fx::FxSection::Cycles& fc = instrument.effects().cycles();
+    const fx::FxSection::Cycles& f0 = gS->fx0;
+    n += snprintf(t + n, kText - n, "fx_units_x100 mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n", cu(fc.mix, f0.mix), cu(fc.amp, f0.amp),
+                  cu(fc.eff[0], f0.eff[0]), cu(fc.eff[1], f0.eff[1]), cu(fc.eff[2], f0.eff[2]), cu(fc.comp, f0.comp));
+    // the block whose sections cost the most: its split (units x100 of that one block), the note starts in it, and its effects' split
+    const audio::Instrument::WorstBlock& wb = instrument.worstBlock();
+    {   // K4: the first second after PLAY, apart; worst_block and load_max above are from 1 s on, overruns counts since boot
+        const uint32_t budget = audioEngine.budgetCycles();
+        const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
+        n += snprintf(t + n, kText - n, "first_second worst_units_x100=%lu load_max=%lu.%lu%% overruns_by_then=%lu late_by_then=%lu\r\n",
+                      (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)),
+                      (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns, (unsigned long)gS->firstLate);
+    }
+    n += snprintf(t + n, kText - n, "voices max=%d pool=%d\r\n", gS->voicesMax, cap::kVoices);
+    auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };
+    n += snprintf(t + n, kText - n, "worst_block units_x100 total=%lu", cb(wb.total));
+    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cb(wb.sec.part[p]));
+    n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu starts=%lu note_on=%lu patch=%lu mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n",
+                  cb(wb.sec.sampler), cb(wb.sec.fx), cb(wb.sec.seq), (unsigned long)wb.sec.starts, cb(wb.sec.noteOnSum), cb(wb.sec.patchSum),
+                  cb(wb.fx.mix), cb(wb.fx.amp), cb(wb.fx.eff[0]), cb(wb.fx.eff[1]), cb(wb.fx.eff[2]), cb(wb.fx.comp));
+    // note starts (K2): the engine's noteOn and the patch each start applies (builds: the starts that made their own, from locks), in cycles
+    const uint32_t starts = sec.starts - gS->sec0.starts;
+    n += snprintf(t + n, kText - n, "notes starts=%lu builds=%lu note_on_avg_cycles=%lu patch_avg_cycles=%lu patch_max_cycles=%lu worst_block_starts=%lu worst_block_builds=%lu\r\n",
+                  (unsigned long)starts, (unsigned long)(sec.builds - gS->sec0.builds), starts ? (unsigned long)((sec.noteOnSum - gS->sec0.noteOnSum) / starts) : 0ul,
+                  starts ? (unsigned long)((sec.patchSum - gS->sec0.patchSum) / starts) : 0ul, (unsigned long)sec.patchMax, (unsigned long)wb.sec.starts,
+                  (unsigned long)wb.sec.builds);
+    if (const app::Sequencer* sq = instrument.sequencer()) {   // K3: the sequencer's costliest block, split (cycles, and calls in brackets)
+        const app::Sequencer::Cycles& c = sq->worstCycles();
+        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) read=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
+                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.read, c.nRead, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
+                      (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
+    }
+    {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
+        const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
+        n += snprintf(t + n, kText - n, "governor changes=%lu deepest=%d blocks_at", (unsigned long)lt.changes, lt.deepest);
+        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d%s=%lu", i, i == audio::Instrument::kTraceLevels - 1 ? "+" : "", (unsigned long)lt.blocks[i]);   // (the last also counts deeper)
+        n += snprintf(t + n, kText - n, "\r\n");
+    }
+    {   // audit fix 4: storage timing (Card::IoStats: board-session builds), boot to ready, the SD clock this build runs
+        const board::Card::IoStats& io = board::Card::io();
+        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d\r\n",
+                      (unsigned long)gReadyMs, (unsigned long)io.checks, (unsigned long)io.checkMsLast, (unsigned long)io.checkMsMax, (unsigned long)io.wavs,
+                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV);
+    }
+    {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
+        const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
+        n += snprintf(t + n, kText - n, "ahead used=%lu late=%lu\r\n", (unsigned long)(a.used - gS->ahead0.used), (unsigned long)(a.late - gS->ahead0.late));
+    }
+    // C05 (#333): the sample cache in SDRAM, its size and what the scene's samples fill of it
+    n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
+                  (unsigned long)(board::card.cacheUsedBytes() / 1024u));
+    // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
+    const board::Input::Stats& is = board::input.stats();
+    n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu pass_ms_max_playing=%lu pass_ms_max_stopped=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
+                  (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1),
+                  (unsigned long)gS->passMostMs[1], (unsigned long)gS->passMostMs[0]);
+#if DBOY_BOARD_SESSION   // since power-on. A cable from MIDI OUT to MIDI IN: as many bytes in as out, and no error
+    n += snprintf(t + n, kText - n, "seen keys=%08lx lanes=%03lx up=%02lx down=%02lx midi_in=%lu midi_errors=%lu midi_out=%lu\r\n", (unsigned long)is.keysSeen, (unsigned long)is.lanesSeen,
+                  (unsigned long)is.upSeen, (unsigned long)is.downSeen, (unsigned long)midi::stats.bytes, (unsigned long)midi::stats.errors, (unsigned long)midi::outStats.bytes);
+#endif
+    if (n > 0 && n < (int)kText) n += knobReport(t + n, kText - n);
+    if (n > (int)kText - 1) n = (int)kText - 1;
+    board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
+}
+
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!kBoardSessions) return;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn;
@@ -276,98 +372,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     const bool timeUp = gRun->parts == SessionParts::None && now - startAt >= (uint32_t)gRun->secs * 1000u;   // (parts end by their own clocks: K14's last ones were cut)
     if (!timeUp && !handDone && !viewsDone && !partsDone) return;
 
-    phase = 2;
-    const audio::Instrument::SectionCycles sec = instrument.sectionCycles();   // before STOP: the playing part only
-    sessionKey(app::Key::Stop);
-    constexpr int kText = (int)sizeof(SessionState::report);
-    char* t = gS->report;
-    int n = snprintf(t, kText, "\r\n=== %s run %d/%d \"%s\" mhz=%u scene=%s governor=%u load=%u secs=%u pass_us=%u fx=%u packed=%d\r\n",
-                     board::sessionId(), gRunIndex + 1, gRunCount, gRun->name, (unsigned)gRun->mhz,
-                     sceneName(gRun->scene), (unsigned)gRun->governor, (unsigned)gRun->load, (unsigned)gRun->secs,
-                     (unsigned)gRun->passUs, (unsigned)gRun->fx, kPackedCode);
-    n += formatDiag(t + n, kText - n, now, presentMaxUs);
-    // what each part cost while it played, in the cost model's unit (a plain voice: cost::kPlainCycles a sample)
-    const uint32_t blocks = sec.blocks - sec0.blocks;
-    const uint64_t unit = (uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE;
-    auto cu = [&](uint64_t c1, uint64_t c0) { return blocks ? (unsigned long)((c1 - c0) * 100u / blocks / unit) : 0ul; };   // x100
-    n += snprintf(t + n, kText - n, "units_x100 blocks=%lu", (unsigned long)blocks);
-    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cu(sec.part[p], sec0.part[p]));
-    n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu\r\n", cu(sec.sampler, sec0.sampler), cu(sec.fx, sec0.fx), cu(sec.seq, sec0.seq));
-    n += snprintf(t + n, kText - n, "lane_engine");   // what each lane's units above ran (core/Id.h unit ids), and whether it was muted
-    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%u%s", app::kPartName[p], (unsigned)project->sounds[p].engine, project->sounds[p].mute ? "m" : "");
-    n += snprintf(t + n, kText - n, "\r\n");
-    const board::Lcd::Split& sp = lcd.split;
-    if (!(gRun->load & board::LoadViews)) {
-        n += splitLine(t + n, kText - n, "lcd");
-        n += snprintf(t + n, kText - n, "\r\n");
-    }
-    else if (n + viewsLen < (int)kText) { memcpy(t + n, viewsText, (size_t)viewsLen); n += viewsLen; }
-    if (sp.tiles && sp.send)   // the bus's pixel rate: what one changed tile costs to send
-        n += snprintf(t + n, kText - n, "lcd_send_cycles_per_tile=%lu\r\n", (unsigned long)(sp.send / sp.tiles));
-    // the effects' split over the run (units x100, as above): faders and dry sum, amps, each shared effect with its send bus, the bus comp
-    const fx::FxSection::Cycles& fc = instrument.effects().cycles();
-    const fx::FxSection::Cycles& f0 = gS->fx0;
-    n += snprintf(t + n, kText - n, "fx_units_x100 mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n", cu(fc.mix, f0.mix), cu(fc.amp, f0.amp),
-                  cu(fc.eff[0], f0.eff[0]), cu(fc.eff[1], f0.eff[1]), cu(fc.eff[2], f0.eff[2]), cu(fc.comp, f0.comp));
-    // the block whose sections cost the most: its split (units x100 of that one block), the note starts in it, and its effects' split
-    const audio::Instrument::WorstBlock& wb = instrument.worstBlock();
-    {   // K4: the first second after PLAY, apart; worst_block and load_max above are from 1 s on, overruns counts since boot
-        const uint32_t budget = audioEngine.budgetCycles();
-        const uint32_t fm = (uint32_t)((uint64_t)gS->firstMax * 1000u / budget);
-        n += snprintf(t + n, kText - n, "first_second worst_units_x100=%lu load_max=%lu.%lu%% overruns_by_then=%lu late_by_then=%lu\r\n",
-                      (unsigned long)((uint64_t)gS->firstWorst * 100u / ((uint64_t)cost::kPlainCycles * I2S_BLOCK_SIZE)),
-                      (unsigned long)(fm / 10u), (unsigned long)(fm % 10u), (unsigned long)gS->firstOverruns, (unsigned long)gS->firstLate);
-    }
-    n += snprintf(t + n, kText - n, "voices max=%d pool=%d\r\n", gS->voicesMax, cap::kVoices);
-    auto cb = [&](uint64_t c) { return (unsigned long)(c * 100u / unit); };
-    n += snprintf(t + n, kText - n, "worst_block units_x100 total=%lu", cb(wb.total));
-    for (int p = 0; p < app::kSounds; ++p) n += snprintf(t + n, kText - n, " %s=%lu", app::kPartName[p], cb(wb.sec.part[p]));
-    n += snprintf(t + n, kText - n, " sampler=%lu fx=%lu seq=%lu starts=%lu note_on=%lu patch=%lu mix=%lu amp=%lu delay=%lu reverb=%lu chorus=%lu comp=%lu\r\n",
-                  cb(wb.sec.sampler), cb(wb.sec.fx), cb(wb.sec.seq), (unsigned long)wb.sec.starts, cb(wb.sec.noteOnSum), cb(wb.sec.patchSum),
-                  cb(wb.fx.mix), cb(wb.fx.amp), cb(wb.fx.eff[0]), cb(wb.fx.eff[1]), cb(wb.fx.eff[2]), cb(wb.fx.comp));
-    // note starts (K2): the engine's noteOn and the patch each start applies (builds: the starts that made their own, from locks), in cycles
-    const uint32_t starts = sec.starts - sec0.starts;
-    n += snprintf(t + n, kText - n, "notes starts=%lu builds=%lu note_on_avg_cycles=%lu patch_avg_cycles=%lu patch_max_cycles=%lu worst_block_starts=%lu worst_block_builds=%lu\r\n",
-                  (unsigned long)starts, (unsigned long)(sec.builds - sec0.builds), starts ? (unsigned long)((sec.noteOnSum - sec0.noteOnSum) / starts) : 0ul,
-                  starts ? (unsigned long)((sec.patchSum - sec0.patchSum) / starts) : 0ul, (unsigned long)sec.patchMax, (unsigned long)wb.sec.starts,
-                  (unsigned long)wb.sec.builds);
-    if (const app::Sequencer* sq = instrument.sequencer()) {   // K3: the sequencer's costliest block, split (cycles, and calls in brackets)
-        const app::Sequencer::Cycles& c = sq->worstCycles();
-        n += snprintf(t + n, kText - n, "seq_worst cycles total=%lu step=%lu(%u) read=%lu(%u) place=%lu(%u) queue=%lu(%u) on_synth=%lu(%u) on_sampler=%lu(%u) off=%lu(%u)\r\n",
-                      (unsigned long)c.total, (unsigned long)c.step, c.nStep, (unsigned long)c.read, c.nRead, (unsigned long)c.place, c.nPlace, (unsigned long)c.queue, c.nQueue,
-                      (unsigned long)c.onSynth, c.nOnSynth, (unsigned long)c.onSampler, c.nOnSampler, (unsigned long)c.off, c.nOff);
-    }
-    {   // K6 (#408): the governor's level changes from 1 s on, and the blocks at each level (0 = everything on)
-        const audio::Instrument::LevelTrace& lt = instrument.levelTrace();
-        n += snprintf(t + n, kText - n, "governor changes=%lu deepest=%d blocks_at", (unsigned long)lt.changes, lt.deepest);
-        for (int i = 0; i < audio::Instrument::kTraceLevels; ++i) n += snprintf(t + n, kText - n, " %d%s=%lu", i, i == audio::Instrument::kTraceLevels - 1 ? "+" : "", (unsigned long)lt.blocks[i]);   // (the last also counts deeper)
-        n += snprintf(t + n, kText - n, "\r\n");
-    }
-    {   // audit fix 4: storage timing (Card::IoStats: board-session builds), boot to ready, the SD clock this build runs
-        const board::Card::IoStats& io = board::Card::io();
-        n += snprintf(t + n, kText - n, "storage boot_ready_ms=%lu card_checks=%lu check_ms_last=%lu check_ms_max=%lu wavs=%lu wav_kb=%lu wav_ms=%lu sd_clkdiv=%d\r\n",
-                      (unsigned long)gReadyMs, (unsigned long)io.checks, (unsigned long)io.checkMsLast, (unsigned long)io.checkMsMax, (unsigned long)io.wavs,
-                      (unsigned long)(io.wavFrames * 2u / 1024u), (unsigned long)io.wavMs, (int)DBOY_SD_CLKDIV);
-    }
-    {   // P11 (#299): locked starts that took a patch the main loop built ahead, and those that had to build in the interrupt (late)
-        const audio::Instrument::AheadCounts& a = instrument.aheadCounts();
-        n += snprintf(t + n, kText - n, "ahead used=%lu late=%lu\r\n", (unsigned long)(a.used - gS->ahead0.used), (unsigned long)(a.late - gS->ahead0.late));
-    }
-    // C05 (#333): the sample cache in SDRAM, its size and what the scene's samples fill of it
-    n += snprintf(t + n, kText - n, "sample_cache_kb size=%lu used=%lu\r\n", (unsigned long)(board::card.cacheBytes() / 1024u),
-                  (unsigned long)(board::card.cacheUsedBytes() / 1024u));
-    // the keys (S07): events since PLAY, and the longest wait from a keypad interrupt to its read since boot (µs at this clock)
-    const board::Input::Stats& is = board::input.stats();
-    n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu pass_ms_max_playing=%lu pass_ms_max_stopped=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
-                  (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1),
-                  (unsigned long)gS->passMostMs[1], (unsigned long)gS->passMostMs[0]);
-#if DBOY_BOARD_SESSION   // since power-on. A cable from MIDI OUT to MIDI IN: as many bytes in as out, and no error
-    n += snprintf(t + n, kText - n, "seen keys=%08lx lanes=%03lx up=%02lx down=%02lx midi_in=%lu midi_errors=%lu midi_out=%lu\r\n", (unsigned long)is.keysSeen, (unsigned long)is.lanesSeen,
-                  (unsigned long)is.upSeen, (unsigned long)is.downSeen, (unsigned long)midi::stats.bytes, (unsigned long)midi::stats.errors, (unsigned long)midi::outStats.bytes);
-#endif
-    if (n > 0 && n < (int)kText) n += knobReport(t + n, kText - n);
-    if (n > (int)kText - 1) n = (int)kText - 1;
-    board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
+    runOver(now, presentMaxUs);
 }
 
 void sessionOpen(bool cardOk) { gRun = cardOk ? board::sessionBegin(gRunIndex, gRunCount, gRunDone) : nullptr; }

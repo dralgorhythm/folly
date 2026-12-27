@@ -2473,9 +2473,9 @@ static void testHandsHaveTheirOwnFolder() {
     CHECK(!mine.empty());
     const auto homeAt = [&](const char* run) { putText("NEMRUN.TXT", run); CHECK(boot()); board::sessionHome(); return std::string(board::ownPath("")); };
     CHECK(homeAt("K16 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K20 next=4") == "MY FOLLY/");
+    CHECK(homeAt("K20 next=3") == "MY FOLLY/");
     CHECK(homeAt("K20 next=0") == "MY FOLLY/");
-    CHECK(homeAt("K20 next=5") == std::string(board::kHandsHome) + "/");
+    CHECK(homeAt("K20 next=13") == std::string(board::kHandsHome) + "/");
     CHECK(homeAt("K20 next=1") == std::string(board::kHandsHome) + "/");   // (it saves songs)
     CHECK(homeAt("K16 next=12") == std::string(board::kHandsHome) + "/");
     app::SlotInfo si;

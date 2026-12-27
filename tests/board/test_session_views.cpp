@@ -120,7 +120,7 @@ static void hands() {
     int knocks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // count-ok: played twice, and the others
     std::string last[3];            // count-ok: played twice, and the others
-    constexpr int kRuns = 6, kFirst[] = {150, 150, 160, 170, 180, 190, 200};   // count-ok: K19's runs, one of them twice, and three more
+    constexpr int kRuns = 9, kFirst[] = {150, 150, 160, 170, 180, 190, 200, 210, 220, 230};   // count-ok: K20's runs, one of them twice
     for (int run = 0; run < kRuns + 1; ++run) {
         Rig r;
         static Project other;

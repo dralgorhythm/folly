@@ -15,18 +15,41 @@ namespace {
 // has to hold all of a player's as well, and the commit that a card's log names still has its table.
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-// K20 (#1176): the first start of a main whose start-up, drivers and C library changed after K19 (PRs 2062, 2066, 2068, 2071, 2073). A person's five minutes come first, as only hands find a dead key, a dark light or a
-// socket that says nothing; then the card written, the dearest songs, every page and ten minutes of hands at random. K19's release is the way back.
+// K20 (#1176, #1896): the first start of a main whose start-up, drivers and C library changed (docs/board_checks/start-and-drivers.md), and a night of tests in place of K19, which was never played.
+// A person's five minutes come first, as only hands find a dead key, a dark light or a socket that says nothing. The rest needs nobody and goes by worth, so that a night cut short has told the most:
+// the card written, the dearest songs, every page; then what K19 asked; last ninety minutes of hands at random, ten of them earlier.
 // K20B is the same commit with DBOY_FOUR_WORLDS (docs/board_checks/four-worlds.md): its Worlds alone, against K20's songs. Then the release; without a K20B on the card K20 goes on to it.
+constexpr int kWorldsSecs = cap::kWorldSlots > 2 ? 124 : 60;   // (DBOY_FOUR_WORLDS has two parts more)
 const SessionRun kK20[] = {
     {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
     {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
-    {"songs", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::Songs},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Songs},
     {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+    {"saves and loads", 520, SessionScene::Kept, 1, LoadNone, 400, 4000, FxPlain, SessionParts::Saves},
+    {"fills gov", 520, SessionScene::Stress, 1, LoadNone, 60, 4000, FxFull, SessionParts::Fills},
+    {"keys gov", 520, SessionScene::Demo, 1, LoadNone, 90, 4000, FxPlain, SessionParts::Keys},
+    {"full mix gov", 520, SessionScene::Stress, 1, LoadBrowse, 60, 4000, FxFull},
+    {"all at once", 520, SessionScene::AtOnce, 1, LoadNone, 120, 4000, FxPlain, SessionParts::AtOnce},
+    {"every engine gov", 520, SessionScene::Engines, 1, LoadNone, 60, 4000},
+    {"new engine gov", 520, SessionScene::Stress, 1, LoadNone, 180, 4000, FxPlain, SessionParts::NewEngine},
+    {"new world gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewWorld},
+    {"sound lists", 520, SessionScene::Demo, 1, LoadNone, 120, 4000, FxPlain, SessionParts::Lists},
+    {"hands 150 to 159", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 150},
+    {"new effects gov", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::NewFx},
+    {"slots", 520, SessionScene::DemoFull, 0, LoadNone, 300, 4000, FxPlain, SessionParts::Slots},
+    {"twelve effects gov", 520, SessionScene::Demo, 1, LoadNone, 200, 4000, FxPlain, SessionParts::Twelve},
+    {"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds},
     {"engine views", 520, SessionScene::Engines, 1, LoadViews, 600, 4000},
+    {"moves", 520, SessionScene::Stress, 1, LoadNone, 1200, 4000, FxFull, SessionParts::Moves},
+    {"hands 160 to 169", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 160},
+    {"hands 170 to 179", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 170},
     {"hands 180 to 189", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 180},
+    {"hands 190 to 199", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 190},
+    {"hands 200 to 209", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 200},
+    {"hands 210 to 219", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 210},
+    {"hands 220 to 229", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 220},
+    {"hands 230 to 239", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 230},
 };
-constexpr int kWorldsSecs = cap::kWorldSlots > 2 ? 124 : 60;   // (DBOY_FOUR_WORLDS has two parts more)
 const SessionRun kK20B[] = {{"worlds", 520, SessionScene::Demo, 1, LoadNone, kWorldsSecs, 4000, FxPlain, SessionParts::Worlds}};
 const Table kTables[] = {DBOY_TABLE("K20B", kK20B, "PLAY"), DBOY_TABLE("K20", kK20, "K20B")};   // (K20B before K20: a name is found by how it begins)
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // (A player's build names no table, so the linker leaves them all out)

@@ -138,11 +138,11 @@ over the full mix without a SCALE and with one, and on `K19B` with every lane on
 `K19B` is main with every song's notes stored another way (#1935), and plays the runs that touch notes, songs and pages again with the same hands, over the songs that K19 left in `_HANDS`: it has to open those (`song=loaded` on its first `start` line), and never write over them unasked.
 Without `K19B` the card goes on to the release. Limits: K18's, and a song's average no higher than on K17. `unpacked` above 430 and up to 450 passes too; more is for the flash room to look at, and stops nothing.
 
-**K20** (table `kK20`, #1176): the first start of a main whose start-up, drivers and C library changed after K19 (#2062, #2066, #2068, #2071, #2073), so that a fault there shows in minutes. `by hand` is a person's, about five minutes:
-PLAY, every key and knob, the lights, the screen, the card out and in while it plays, and a cable from MIDI OUT to MIDI IN if there is one; STOP held for 3 s ends it. Then it plays by itself for some 25 minutes: `projects first`, the dearest
-songs, every page, hands with the seeds 180 to 189. `K20B` is the same commit with `DBOY_FOUR_WORLDS`, and plays `worlds` alone, two minutes (`docs/board_checks/four-worlds.md` has the limits: K20's songs are what it is held against). Then the release. A log's `seen` line has what was pressed and turned since power-on, a bit each: `keys` by `app::Key`, `lanes`, the knobs `up` and `down`.
-Limits: `keys=ffffffff lanes=3ff up=ff down=ff` (a bit that is missing is a key nobody pressed, or a dead one: ask), with the cable `midi_in` within 20 of `midi_out` and `midi_errors=0`, `card_restarts=1`, `late_blocks` 0, `unpacked` at most 450, no crash; the
-songs' averages no higher than on K19. The way back is K19's release.
+**K20** (table `kK20`, #1176, #1896): a night's card, in place of K19, which was never played. It is the first start of a main whose start-up, drivers and C library changed (`docs/board_checks/start-and-drivers.md`: how to take each cut out alone), so `by hand` comes first,
+a person's five minutes: PLAY, every key and knob, the lights, the card out and in while it plays, and a cable from MIDI OUT to MIDI IN if there is one; STOP held for 3 s ends it. The rest needs nobody, some three hours, by worth: the card written, the songs, every page,
+K19's runs, and ninety minutes of hands with the seeds 150 to 239. `K20B` is the same commit with `DBOY_FOUR_WORLDS`, and plays `worlds` alone (`docs/board_checks/four-worlds.md` has the limits: K20's songs are what it is held against). Then the release.
+A log's `seen` line has what was pressed and turned since power-on, a bit each: `keys` by `app::Key`, `lanes`, the knobs `up` and `down`.
+Limits: K19's, and in `by hand` `keys=ffffffff lanes=3ff up=ff down=ff` (a bit that is missing is a key nobody pressed, or a dead one: ask), `card_restarts=1`, with the cable `midi_in` within 20 of `midi_out` and `midi_errors=0`. The way back is main 113d3e47's release.
 
 ### Staged changes (A/B builds)
 
