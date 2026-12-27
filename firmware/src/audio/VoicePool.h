@@ -2,8 +2,8 @@
 #define __AUDIO_VOICE_POOL_H
 
 // The synth voices every lane shares: cap::kVoices of cap::kVoiceBytes opaque bytes. The pool knows who holds a voice and since when, never what is
-// in it. A client must zero a voice it takes (C3: all-zero bytes are an idle voice of every engine), hold it only while it sounds, and give it back when
-// its release has faded.
+// in it. A client must zero a voice new to it, from acquire or give (C3: all-zero bytes are an idle voice of every engine),
+// hold it only while it sounds, and give it back when its release has faded.
 // Audio interrupt only, but for init() at boot. Header-only, so no build list changes.
 #include <new>
 #include <stdint.h>

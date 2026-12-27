@@ -53,7 +53,7 @@ struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; u
 // bend: octaves, signed, 0 at rest, added up by the host (the MIDI wheel, the lane's PITCH movers). An engine with kBends moves its sounding notes
 // by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
 // t: the lane's sample clock at this segment's start, so what moves with time is on one wave for all the lane's notes, whatever their patches.
-// samples: for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is not part of this contract.
+// samples: for an engine with kNeedsSamples. PROVISIONAL: app::SampleLib's shape is not part of this contract, and a second such engine may change what is handed here.
 // arena: this lane's SDRAM (arenaBytes), null when that is 0. An engine that needs it keeps the pointer in its patch at compile.
 // banks: the card's wavetable banks (audio/WaveBanks.h), or null. An engine takes a Ref in compile, checks live() once per patch per block, and
 // plays its built-in table when the Ref is dead.
@@ -116,10 +116,11 @@ struct EngineDesc {
 
     void  (*init   )(void* arena, const HitCtx&);
     // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts, never per block.
-    // The host bounds none of them: any int16 may arrive (from a write the audio interrupt got into). compile must hold what would index a table, bound
+    // The song's reader and the knobs keep the ParamDef's range, but any int16 may arrive (a write the audio interrupt got into).
+    // compile must hold what would index a table, bound
     // a loop or tune a filter (dsp::held, EngineDsp.h), and its sound must be finite and end (tests/audio/test_engine_lanes.cpp).
     void  (*compile)(const int16_t* eff, const HitCtx&, void* patch);
-    // All-zero bytes must be a valid, idle voice: the pool zeroes a voice when it binds it to an engine. kOneObject engines: start() on a voice that
+    // All-zero bytes must be a valid, idle voice: the host zeroes a voice new to a lane. kOneObject engines: start() on a voice that
     // still sounds is a re-strike, and the engine declicks it itself; choking one lane's sound from another is not in this contract. The hit's pitch
     // offset is NoteEvent::detune, read here.
     void  (*start  )(void* voice, const void* patch, const NoteEvent&, const HitCtx&);

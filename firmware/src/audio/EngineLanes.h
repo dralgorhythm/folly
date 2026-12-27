@@ -94,7 +94,8 @@ class EngineLanes {
     void render(int lane, float* l, float* r, int n);
     void advance(int lane, int n) { lanes_[lane].clock += (uint32_t)n; }   // for a lane not rendered: its clock must still move
 
-    // A step's COLOUR locks came or went. `moved` (bit i: colour::Param i): what to work out again. The engine's patch and voices stay.
+    // A step's COLOUR locks came or went: the lane follows `colourValues`, which must stay in place.
+    // `moved` (bit i: colour::Param i): what to work out again. The engine's patch and voices stay.
     void recolour(int lane, const int16_t* colourValues, uint32_t moved);
     // With no COLOUR values a plain gain. With them and faderOutside(true), COLOUR runs at 0 dB, so the amp is driven as hard whatever the level, and
     // this gain scales its pan. Otherwise COLOUR's own LEVEL and pan apply and this gain is not used.
