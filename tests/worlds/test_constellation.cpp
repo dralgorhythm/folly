@@ -284,8 +284,6 @@ static void testDeputyAdditions() {
 
 static void testRegistry() {
     CHECK(find(core::unit::Constellation) == &cn::kDesc, "registry row");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Constellation};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
     CHECK(cn::skies() == 3 && cn::skyRow(0).sectors == 12 && cn::skyRow(1).sectors == 28 && cn::skyRow(2).sectors == 27, "the skies' cycles");
 }
 

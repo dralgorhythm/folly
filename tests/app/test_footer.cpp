@@ -114,7 +114,7 @@ void nextIsTrue() {
         r.ground(); r.chord(); r.muteKeys({1, 2, 3, 4, 5, 6, 7});
         r.sv.now += 1500; r.ui->tick();
         const auto n = next(r);
-        ok(n.count("IV") && n.count("G2") && n.at("G2") == 4 && n.rbegin()->first != "" && n.begin()->first[0] == '+' && !n.begin()->second, "mutes are counted, over the beats, and the Ground stays: " + said(n));
+        ok(n.count("IV") && n.count("G2") && n.at("G2") == 4 && n.begin()->first[0] == '+' && !n.begin()->second, "mutes are counted, over the beats, and the Ground stays: " + said(n));
     }
     {
         Stage r;
@@ -187,7 +187,8 @@ void nextIsTrue() {
         r.ui->keyDown(Key::Lane); r.ui->layerDown(asks); r.ui->layerUp(asks); r.ui->keyUp(Key::Lane);
         const WaitingView w = r.ui->waiting();
         const int bars = w.groundBars;
-        if (w.ground >= 0) ok(r.lands([&] { return r.tp.pat == asks; }) == bars && bars == 1 + r.pj->grounds[first].bars, "a Ground after a Round lands when NEXT says: " + std::to_string(bars));
+        ok(w.ground == asks, "(the Ground waits)");
+        ok(r.lands([&] { return r.tp.pat == asks; }) == bars && bars == 1 + r.pj->grounds[first].bars, "a Ground after a Round lands when NEXT says: " + std::to_string(bars));
     }
 }
 

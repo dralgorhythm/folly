@@ -156,7 +156,7 @@ static void testGoesRound() {
     makeDemo(*demo);
     for (int l = 0; l < cap::kLanes; ++l) ok(laneMuted(*r.pj, r.tp, l) == (demo->sounds[l].mute != 0), "lane " + std::to_string(l + 1) + " starts the lap as the set does");
     ok(!r.tp.cards.any(), "no card is left on the table");
-    ok(r.sv.keeps == 0 || r.sv.keeps == 1, "the show itself keeps nothing");
+    ok(r.sv.keeps == 0, "the show itself keeps nothing");
 }
 
 static void testNotNow() {

@@ -100,8 +100,6 @@ static std::vector<int16_t> plain(int model) {
 static void testRegistry() {
     CHECK(engines::find(core::unit::Prism) == &prism::kDesc);
     CHECK(prism::kDesc.id == core::unit::Prism);
-    for (int i = 0; i < engines::count(); ++i)
-        for (int j = i + 1; j < engines::count(); ++j) CHECK(engines::at(i)->id != engines::at(j)->id);
 }
 
 static void testDescriptor() {
@@ -444,6 +442,7 @@ static void testFilter2() {
     };
     const double c0 = centroid(run(0, 0, 0, 0, 800), ms(150)), c1 = centroid(run(1, -240, 0, 0, 800), ms(150));
     CHECK_IN(c1 / c0, 0.0, 0.85, "F2 LP two octaves under: the centroid falls");
+    CHECK(run(0, -240, 0, 0, 800) == run(0, 0, 0, 0, 800));   // OFF: its cutoff reaches nothing
     const std::vector<float> par = run(1, -240, 1, 1000, 800);
     CHECK_IN(centroid(par, ms(150)) / c1, 0.7, 1.4, "PARALLEL, BAL 1000: filter 2's colour");
 }

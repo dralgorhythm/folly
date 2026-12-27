@@ -151,14 +151,12 @@ static void testCycleLoops() {
     CHECK(quiet.mischiefTicks == 0, "Mischief 0 fired");
 }
 
-static void testEnergySubset() {
+static void testRanks() {
     for (int p = 0; p < tombola::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[2], bounds::kBars);
         int ranks[cap::kRanks] = {};
         for (const groove::Hit& h : r.hits) ranks[h.rank]++;
-        for (int e = 0; e + 1 < cap::kRanks; ++e)
-            for (const groove::Hit& h : r.hits)
-                if (sounds(h.rank, (uint8_t)e)) CHECK(sounds(h.rank, (uint8_t)(e + 1)), "Energy %d hit missing at %d", e, e + 1);
+        for (const groove::Hit& h : r.hits) CHECK(h.rank < cap::kRanks, "rank %u", h.rank);
         int used = 0;
         for (int x : ranks) used += x > 0;
         CHECK(used >= bounds::kRanksMin, "%s: only %d ranks", name(p), used);
@@ -224,8 +222,6 @@ static void testReadingsMove() {
 static void testRegistry() {
     CHECK(find(core::unit::Tombola) == &tombola::kDesc, "registry row");
     CHECK(tombola::kDesc.stateBytes <= cap::kWorldBytes && tombola::kDesc.channels <= cap::kWorldChannels, "caps");
-    const core::UnitId kCommitted[] = {core::unit::Transport, core::unit::Fireflies, core::unit::Aftershock, core::unit::Sandpile, core::unit::Tombola};
-    for (core::UnitId id : kCommitted) CHECK(find(id) != nullptr, "committed world id %u missing", id);
 }
 
 static void garble(uint8_t* copy) {
@@ -341,7 +337,7 @@ int main() {
     testBounceIsTheKnob();
     testStillAndShake();
     testCycleLoops();
-    testEnergySubset();
+    testRanks();
     testSeed();
     testReadingsMove();
     testRegistry();

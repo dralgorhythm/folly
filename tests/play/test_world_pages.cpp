@@ -60,6 +60,7 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
         else for (uint8_t& k : knobs) k = (uint8_t)(rng() % 128);
         at_ = std::string(d.name) + ", run " + std::to_string(run);
         s = Slot{};
+        int over = 0;
         start(s, &d, (uint32_t)run + 1, knobs);
         s.mischief = (uint8_t)(run % 3 * 60);
         for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
@@ -76,8 +77,9 @@ void minutes(const WorldDesc& d, std::mt19937& rng) {
             in.hand = &v.hand;
             c.begin(0);
             d.face(in, c, WorldRect{0, 0, gfx::kWidth, gfx::kHeight});
+            over += c.overflowed();
         }
-        ok(!c.overflowed(), "the display list holds it");
+        ok(!over, "the display list holds every picture");
     }
 }
 }   // namespace
