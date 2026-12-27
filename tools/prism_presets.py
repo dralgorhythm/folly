@@ -13,7 +13,7 @@ movement: the file holds it as a mover (lfo_mover), for PRISM has no LFO of its 
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prs  # noqa: E402
+import prs, registry  # noqa: E402
 from card_levels import leveled  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -133,11 +133,11 @@ LATER = [
 
 def knobs():
     """[(name, default, {word: value})] of PRISM's knobs, from the firmware's own table (a default given by name is its list's first word)."""
-    text = open(os.path.join(ROOT, "firmware/src/engines/Prism.cpp"), encoding="utf-8").read()
-    lists = {n: re.findall(r'"([^"]+)"', body) for n, body in re.findall(r"const char\* const (k\w+)\[\w*\] = \{([^}]*)\}", text)}
+    text = registry.flat(os.path.join(ROOT, "firmware/src/engines/Prism.cpp"))
+    lists = {n: re.findall(r'"([^"]+)"', body) for n, body in re.findall(r"const char\* const (k\w+)\[\w*\] =\{([^}]*)\}", text)}
     table = text[text.index("constexpr ParamDef kParamDefs"):]
     return [(n, "0" if d.startswith("k") else d, {w: i for i, w in enumerate(lists.get(words, []))})
-            for n, d, words in re.findall(r'\{"([^"]+)", [^,]+, [^,]+, ([^,]+), Display::\w+, [\w: |]+, (\w+)\}', table[:table.index("\n};")])]
+            for n, d, words in re.findall(r'\{"([^"]+)", [^,]+, [^,]+, ([^,]+), Display::\w+, [\w: |]+, (\w+)\}', table[:table.index("};")])]
 
 
 def values(name, sets):

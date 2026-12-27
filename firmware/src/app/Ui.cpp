@@ -577,6 +577,7 @@ void Ui::kitHome() {
 }
 
 void Ui::handTurn(int enc, int clicks) {
+    songs_.whole();   // (turnStrays asks what stands here now)
     const bool known = clicks && enc >= 0 && enc < 8;
     if (known && turnStrays(enc)) return;
     if (clicks) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);   // (one feel on every page: app/KeyFeel.h)
@@ -1853,6 +1854,8 @@ void Ui::otherSong() {
     turned_ = KeysAre::Lanes;
     memset(keys_.octave, 0, sizeof(keys_.octave));
     sourceMode_.otherSong();
+    worldMode_.otherSong();
+    slotPages_.otherSong();
     browser_.forget();
     throwsOver();
     exportSess_.setSong(pj_.rowLen ? kRowSong : 0);
