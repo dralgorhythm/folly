@@ -15,7 +15,7 @@ class PartTour {
     // Moves: what a player does in the middle of a song that costs the most, first on the full mix, then on the demo.
     // AtOnce: every knob a song can hold gliding on ten busy lanes, then the MORPH pedal sweeping as many again as TEMP can hold: the dearest a player can ask for.
     // Vending, Mirror: the two heaviest Starters, every lane on; one song a run, so the run's split by lane and effect is that song's.
-    enum Kind : uint8_t { Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, Saves, Opens, Random };
+    enum Kind : uint8_t { Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, NewKnobs, Saves, Opens, Random };
     // Slots: a lane's own effects (fx/lane/LaneFx.h) over the scene as it plays, one kind at a time and then on more lanes: slotLoad().
     // Twelve: the three densest Starters, every lane on, AMP, ROOM and ROOM on the first four lanes: as many effects as a song may run (#1427).
     // Retune: the synth lanes on MODAL, still, then every knob of all of them moved in one block, over and over (#1603).
@@ -29,6 +29,8 @@ class PartTour {
     // Cables: MIDI OUT cabled into MIDI IN and SYNC OUT into SYNC IN: ten lanes on ten channels with START and a clock, pulses at 2 a beat, then at 24, then CABLES open
     // while they come. What came back is counted (board/CableCount.h). Without the cables each part ends the same.
     // Unplugged: nothing in SYNC IN, PULSES IN on FOLLOW, PLAY: Folly waits, unless the open socket hears noise as a clock (#2126).
+    // NewKnobs: the knobs that filled every page to eight (#2093 to #2114), on every lane of the dearest Starter: the strip's, the mix's own, four movers on the mix, all of these together,
+    // LOOP IN, and the struck engines' (#2099's, an effect's own, are in Slots).
     // Saves: songs saved and loaded on PROJECTS while one plays, a press by itself every few seconds, so that a part's longest pass is that press; then songs left with changes and with new notes (#1864). Before them a keep, so that
     // the card has been written to when PROJECTS opens. Opens: PROJECTS first, before anything is written, then a save. Both in the hands' own folder.
     // Random: hands at random (board/RandomHands.h), a minute a part. Part n has the seed `first` + n in its name, and plays on in the song the one before left.

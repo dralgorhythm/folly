@@ -1,6 +1,6 @@
 # Four Worlds a Ground *staged* `DBOY_FOUR_WORLDS`
 
-**Waits for:** the first card after K19
+**Waits for:** K20, whose second build has it on
 
 **Check:** The timed session on a build with the option, its run `worlds`: FOUR WORLDS is the two dearest Worlds twice at 240 BPM, each hearing the one before it, and FOUR WORLDS, TEMP the same with all four home copies running
 

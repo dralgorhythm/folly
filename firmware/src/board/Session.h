@@ -44,7 +44,7 @@ enum SessionLoad : uint16_t {
 enum SessionFx : uint8_t { FxPlain = 0, FxFull = 4 };
 
 // The parts a run plays one after another (board/SessionParts.h); the run ends with the last
-enum class SessionParts : uint8_t { None, Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, Saves, Opens, Random };
+enum class SessionParts : uint8_t { None, Songs, Moves, AtOnce, Vending, Mirror, Slots, Twelve, Retune, Hands, NewFx, NewPages, NewWorld, NewEngine, Keys, Fills, Worlds, Lists, Cables, Unplugged, NewKnobs, Saves, Opens, Random };
 
 struct SessionRun {
     const char* name;
@@ -56,7 +56,7 @@ struct SessionRun {
     uint16_t passUs = 0;   // the display's time per main-loop pass (gLcdPassUs; 0 = a frame in one pass)
     uint8_t fx = FxPlain;  // SessionFx, the stress scenes only
     SessionParts parts = SessionParts::None;
-    uint8_t first = 0;     // Random only: the seed of its first part
+    uint16_t first = 0;    // Random only: the seed of its first part
 };
 
 // Where NEMRUN.TXT says the session stands. A run that is named as running did not finish: it is skipped (a hang comes back every time), but for a
@@ -89,7 +89,7 @@ bool writeDiag(const char* text, size_t n);   // NEMDIAG.TXT, and nothing else w
 void diagKeeps();   // from here on writeDiag adds to the file, as in a session
                                            // replaces what is there, and only if the card holds the file. False: nothing was written, or not all of it
 bool sessionAgain();                       // this start goes on with a run that a drilled crash broke off
-const char* sessionId();                   // "K20", "K20B": the table NEMRUN.TXT named (after sessionBegin)
+const char* sessionId();                   // "K21", "K21B": the table NEMRUN.TXT named (after sessionBegin)
 bool sessionPoweredOn();                   // this boot came from power-on (or brown-out), not a reset (RCC reset flags, read in sessionBegin)
 bool sessionAwaitingPower();               // the run needs a power-on and this boot was a reset: it waits, and NEMRUN.TXT still names it
 void sessionFinish(int index, const char* block, size_t n);   // appends the run's block to NEMDIAG.TXT and restarts into the next run

@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "app/FactoryKits.h"
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Spelling.h"
@@ -10,10 +11,12 @@
 #include "core/capacity/Hand.h"
 #include "engines/Bow.h"
 #include "engines/ColourParams.h"
+#include "engines/Fm.h"
 #include "engines/Modal.h"
 #include "engines/Prism.h"
 #include "board/SessionViews.h"
 #include "engines/Registry.h"
+#include "engines/String.h"
 #include "fx/FxReverb.h"
 #include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
@@ -200,17 +203,18 @@ constexpr Part kAtOnce[] = {
 };
 constexpr Part kVending[] = {{"VENDING MACHINE", 20, [](Panel& p) { song(p, "VENDING MACHINE"); }}};
 constexpr Part kMirror[] = {{"MIRROR BALL", 20, [](Panel& p) { song(p, "MIRROR BALL"); }}};
-// One effect in a slot, its knobs as they come and WET at a half
-void put(fx::lane::Record& r, core::UnitId id, int model) {
+// One effect in a slot, its knobs as they come and WET at a half; `last`: that many of its last ones as far from there as they go
+void put(fx::lane::Record& r, core::UnitId id, int model, int last = 0) {
     const fx::lane::EffectDesc* d = fx::lane::find(id);
     if (!d) return;
     r.effect = d->id;
     fx::lane::defaults(*d, r.v);
     r.v[fx::lane::MODEL] = (int16_t)(model < d->nModels ? model : 0);
     r.v[fx::lane::WET] = 500;   // count-ok: a half
+    for (int k = d->nParams - last; k < d->nParams; ++k) r.v[k] = 2 * r.v[k] > d->params[k].lo + d->params[k].hi ? d->params[k].lo : d->params[k].hi;
 }
 // #1239: what each effect of a lane costs the board, alone, together, and on how many lanes. The lanes from the first on
-struct SlotLoad { const char* name; uint8_t lanes; uint8_t model; core::UnitId fx[cap::kLaneFx]; };
+struct SlotLoad { const char* name; uint8_t lanes; uint8_t model; core::UnitId fx[cap::kLaneFx]; uint8_t last = 0; };
 constexpr SlotLoad kSlotLoads[] = {
     {"NO SLOTS", 0, 0, {}},
     {"CRUSH", 1, 0, {core::unit::LaneCrush}},
@@ -229,6 +233,14 @@ constexpr SlotLoad kSlotLoads[] = {
     {"CREASE", 1, 0, {core::unit::LaneCrease}},
     {"LAMP CREASE SINGER", 1, 0, {core::unit::LaneLamp, core::unit::LaneCrease, core::unit::LaneSinger}},
     {"CHORUS COMB", 1, 2, {core::unit::LaneChorus}},
+    {"CRUSH, COMPAND", 1, 0, {core::unit::LaneCrush}, 1},   // #2099: the ninth knob, at its far end
+    {"DELAY, SPREAD AND SMEAR", 1, 0, {core::unit::LaneDelay}, 2},
+    {"ICE, TONE", 1, 0, {core::unit::LaneIce}, 1},
+    {"PHASER, STAGES", 1, 0, {core::unit::LanePhaser}, 1},
+    {"RESONATOR, DETUNE", 1, 0, {core::unit::LaneResonator}, 1},
+    {"ROOM, DIFFUSION", 1, 0, {core::unit::LaneRoom}, 1},
+    {"STUTTER, LUCK", 1, 0, {core::unit::LaneStutter}, 1},
+    {"BAD LINE, LUCK", 1, 0, {core::unit::LaneBadLine}, 1},
     {"CRUSH DELAY ROOM", 1, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
     {"CRUSH DELAY ROOM, 2 LANES", 2, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
     {"CRUSH DELAY ROOM, 3 LANES", 3, 0, {core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}},
@@ -558,6 +570,75 @@ constexpr Part kCables[] = {
 constexpr Part kUnplugged[] = {
     {"SYNC IN, EMPTY", 60, [](Panel& p) { stop(p); p.tp.wires.reset(); p.tp.wires.set(app::Wire::PulsesIn, 1); play(p); }},   // 1: FOLLOW
 };
+// ---- the knobs that made every page eight, each kind over the dearest Starter, then together
+constexpr int kNewSecs = 15;
+void strips(Panel& p, bool cutOnly) {
+    for (app::Sound& s : p.pj.sounds) {
+        s.colour[engines::colour::LOW_CUT] = 120;   // count-ok: Hz, then tenths of a dB and percent
+        if (cutOnly) continue;
+        s.colour[engines::colour::TILT] = 20;
+        s.colour[engines::colour::WIDTH] = 150;
+    }
+}
+void mixOwn(Panel& p) {   // EQ, FILTER, COMP and PUMP: a stage each
+    int16_t (&v)[app::kPunchValues] = p.pj.fx.punch;
+    v[app::kPunchModel] = 0;   // FILTER
+    for (const int k : {app::kPunchAmount, app::kPunchLow, app::kPunchMid, app::kPunchHigh, app::kPunchTilt}) v[k] = 84;   // count-ok: 64 is their middle
+    for (const int k : {app::kPunchLowCut, app::kPunchMonoLow, app::kPunchKeepLow, app::kPunchDrive, app::kPunchBits, app::kPunchRate, app::kPunchGritMix, app::kPunchInto}) v[k] = 50;   // count-ok: of 127
+    constexpr int kActive = 0, kMix = 6, kLowCut = 7;   // count-ok: COMP's, by their places in app/FxParams.cpp
+    p.pj.fx.comp[kActive] = 1;
+    p.pj.fx.comp[kMix] = p.pj.fx.comp[kLowCut] = 80;   // count-ok: of 127
+    p.pj.fx.comp[app::kFxDuckTails] = p.pj.fx.comp[app::kFxDuckDepth] = 127;
+}
+void goldMovers(Panel& p) {
+    constexpr uint8_t kTo[cap::kMovers] = {app::MIX_FILTER, app::MIX_WIDTH, app::MIX_LOW, app::MIX_INTO};
+    for (int i = 0; i < cap::kMovers; ++i) {
+        app::Mover& m = p.pj.mixMovers[i];
+        m = app::Mover{};
+        m.source = (uint8_t)(app::MSRC_WAVE + i);
+        m.target = kTo[i];
+        m.depth = app::kMoverDepth / 2;
+        m.rate = -300;   // count-ok: 3 Hz
+    }
+}
+void kite(Panel& p) { song(p, "KITE SEASON"); }
+void loopIn(Panel& p) {   // the samples every firmware has, on every lane: which kit is on the card doesn't matter
+    stop(p);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        app::Sound& s = p.pj.sounds[l];
+        app::makeSound(s, core::unit::Sampler, engines::paramsOf);
+        app::defaultSampler(s.params);
+        int16_t* const sample = s.params + app::lanePageIndex(app::PG_SMP) * app::kParamsPerPage;
+        sample[0] = (int16_t)l;
+        sample[3] = 2;   // count-ok: PLAY at LOOP
+        s.params[app::lanePageIndex(app::PG_LOOP) * app::kParamsPerPage + app::LP_IN] = 64;   // count-ok: half way
+    }
+    app::refreshIdle(p.pj);
+    play(p);
+}
+void struck(Panel& p, core::UnitId id, int from) {   // every synth lane on the engine, its knobs from `from` on at three quarters
+    stop(p);
+    const engines::EngineDesc* d = engines::find(id);
+    for (app::Sound& s : p.pj.sounds) {
+        if (!d || s.engine == core::unit::Sampler) continue;
+        app::makeSound(s, id, engines::paramsOf);
+        for (int k = from; k < d->nParams; ++k) s.params[k] = (int16_t)(d->params[k].hi * 3 / 4);
+    }
+    app::refreshIdle(p.pj);
+    play(p);
+}
+constexpr Part kNewKnobs[] = {
+    {"AS IT IS", kNewSecs, kite},
+    {"LANES' LOW CUT", kNewSecs, [](Panel& p) { strips(p, true); }},
+    {"LANES' LOW CUT, TILT, WIDTH", kNewSecs, [](Panel& p) { strips(p, false); }},
+    {"THE MIX'S OWN", kNewSecs, [](Panel& p) { kite(p); mixOwn(p); }},
+    {"FOUR GOLD MOVERS", kNewSecs, [](Panel& p) { kite(p); goldMovers(p); }},
+    {"ALL OF THESE", kNewSecs, [](Panel& p) { strips(p, false); mixOwn(p); }},   // (the movers are on)
+    {"LOOP IN, EVERY LANE", kNewSecs, [](Panel& p) { kite(p); loopIn(p); }},
+    {"MODAL, STRUCK AGAIN", kNewSecs, [](Panel& p) { kite(p); struck(p, core::unit::Modal, engines::modal::BOUNCE); }},
+    {"STRING, STRUCK AGAIN, BOXED", kNewSecs, [](Panel& p) { struck(p, core::unit::String, engines::string::BOUNCE); }},
+    {"FM, HELD AND BENT", kNewSecs, [](Panel& p) { struck(p, core::unit::Fm, engines::fm::IDX_HOLD); }},
+};
 // ---- songs saved and loaded while one plays. A press has its pass to itself: the row is found in the steps before it
 constexpr int kRowKnob = 4;   // count-ok: PROJECTS'
 constexpr int kSaveEvery = 6;   // steps of a second: the page and the row in the first, the press in the fourth
@@ -609,7 +690,7 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged), DBOY_PARTS(kNewKnobs), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 
@@ -636,7 +717,7 @@ fx::lane::Settings slotLoad(int part, int lane) {
     fx::lane::Settings s = {};
     if (part < 0 || part >= kSlotParts || lane >= kSlotLoads[part].lanes) return s;
     const SlotLoad& load = kSlotLoads[part];
-    for (int k = 0; k < cap::kLaneFx; ++k) put(s.rec[k], load.fx[k], load.model);
+    for (int k = 0; k < cap::kLaneFx; ++k) put(s.rec[k], load.fx[k], load.model, load.last);
     return s;
 }
 
