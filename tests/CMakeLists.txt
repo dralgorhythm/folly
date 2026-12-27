@@ -896,6 +896,12 @@ target_include_directories(input_queue_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/
 target_link_libraries(input_queue_test PRIVATE Threads::Threads)
 target_compile_options(input_queue_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME input_queue COMMAND input_queue_test)
+# The main loop reads what the audio interrupt writes (audio/Resolver.h moved() against lay()): the interrupt at every instruction of the read
+# (app/AtEveryInstruction.h; x86-64 Linux, elsewhere it says it was not run). At -O2: a place a host instruction, a copy of the process each.
+add_executable(resolver_reads_test app/test_resolver_reads.cpp)
+target_include_directories(resolver_reads_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+target_compile_options(resolver_reads_test PRIVATE -Wall -Wextra -Wno-unused-parameter -O2)
+add_test(NAME resolver_reads COMMAND resolver_reads_test)
 add_executable(input_queue_test_tsan board/test_input_queue.cpp)
 target_include_directories(input_queue_test_tsan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 target_link_libraries(input_queue_test_tsan PRIVATE Threads::Threads)

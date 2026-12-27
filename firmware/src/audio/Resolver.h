@@ -60,6 +60,7 @@ class Resolver {
 
     void bind(const app::Project& pj) {
         base_ = sounds::tables(pj);
+        for (int s = 0; s < kSounds; ++s) from_[s] = base_ + s;
         over_ = kNoSound;
         fxBase_ = &pj.fx;
         fxReleaseAll();
@@ -73,8 +74,9 @@ class Resolver {
     // kNoSound: the project's again.
     static constexpr int kNoSound = -1;
     void lay(int sound, const sounds::Table* as, const app::FxSettings& fx) {
-        over_ = sound;
-        overAs_ = as;
+        if (over_ != kNoSound) from_[over_] = base_ + over_;   // the lane that had the trial plays the project's again
+        over_ = as && sound >= 0 && sound < kSounds ? sound : kNoSound;
+        if (over_ != kNoSound) from_[over_] = as;
         fxBase_ = &fx;
         fxMoved_ = true;
         lookAll_ = true;
@@ -322,7 +324,7 @@ class Resolver {
         return params && !head;
     }
     static constexpr size_t kRest = sizeof(sounds::Table) - 4 * kWatched;
-    const sounds::Table& from(int s) const { return s == over_ ? *overAs_ : base_[s]; }
+    const sounds::Table& from(int s) const { return *from_[s]; }
     bool watchedMoved(int s) const {
         const Word *b = words(from(s)), *e = words(eff_[s]);
         uint32_t any = 0;
@@ -339,8 +341,11 @@ class Resolver {
     }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
-    const sounds::Table* overAs_ = nullptr;   // lay()
-    int over_ = kNoSound;
+    // Where each sound is read from: the project's table, or a trial's (lay). One word a sound, and never none after bind(): the main loop's moved() reads
+    // it while the interrupt may be ending a trial, and one word is never half of two. (It was a lane number and a pointer, read apart: a trial that ended
+    // between the two reads left the old lane with no pointer, and the board stopped on a read of address 0; K20, HANDS 153.)
+    const sounds::Table* from_[kSounds] = {};
+    int over_ = kNoSound;   // the interrupt's own: the lane on trial
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
     volatile uint32_t gen_[kSounds] = {};
