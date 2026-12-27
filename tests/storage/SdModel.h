@@ -27,6 +27,7 @@ struct Faults {
     long writeRejected = -1;       // the n-th write from now is refused: no data lands and R1 says so at the next status poll
     long stopFails = -1;           // the n-th write from now fails at its stop command, after the data has gone
     long statusStuck = -1;         // the card never leaves programming, from the n-th write from now
+    long deadSector = -1;          // every read that has this sector in it fails, for good
     bool noAnswer = false;         // the card does not start: half way in, or dead
     // a build that forgot its cache maintenance: the regression the model has to catch
     bool noClean = false, noInvalidateBefore = false, noInvalidateAfter = false;

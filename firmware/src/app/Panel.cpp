@@ -12,7 +12,6 @@
 #include "app/MidiMap.h"
 #include "app/Slicer.h"
 #include "app/Toasts.h"
-#include "app/WaveLib.h"
 #include "audio/Sounds.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"

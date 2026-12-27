@@ -26,7 +26,6 @@ constexpr uint8_t kCuts[] = {kBeat, 2 * kStep, kStep, kStep / 2};   // CUT's: ti
 constexpr uint8_t kTails[] = {0x00, 0x40, 0x44, 0x54};   // TURNED's: kLeads, one after the other, a bit a door
 constexpr uint8_t kStops[kKnobs] = {kPairs + 1, sizeof kLeads + 1, sizeof kCuts, sizeof kHomes};
 constexpr int kRest = 2;                              // rounds played as written after HOME is pressed
-constexpr int kLongestHome = 8;                       // rounds: the largest of kHomes
 enum : uint8_t { kPurposePick = 1, kPurposeStray };
 
 uint32_t swapped(uint32_t o, uint32_t pair) {
