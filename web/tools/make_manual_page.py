@@ -304,14 +304,13 @@ class Manual:
         raise Wrong(f"docs/INSTALL.txt has no section {heading}")
 
     def notices(self):
-        """THIRD_PARTY_NOTICES.md's tables, without the paths; what is only in the test tools is said to be."""
+        """THIRD_PARTY_NOTICES.md's tables, without the paths."""
         rows = []
         for line in read("THIRD_PARTY_NOTICES.md").splitlines():
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             if line.startswith("|") and len(cells) == 5 and cells[0] != "Where" and not cells[0].startswith("---"):
-                host = " (in the project's tests only, not in what you install)" if "thirdparty/plaits" in cells[0] else ""
                 plain = [re.sub(r"\s*\((?:in|not in|a separate|generated)[^)]*\)|`", "", c) for c in cells]
-                rows.append((esc(plain[1]) + host, esc(plain[2]), esc(plain[3])))
+                rows.append((esc(plain[1]), esc(plain[2]), esc(plain[3])))
         if len(rows) < 10:
             raise Wrong("THIRD_PARTY_NOTICES.md: its tables are not the ones this reads")
         return self.table(("What", "Whose", "Licence"), rows)

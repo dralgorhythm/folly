@@ -147,7 +147,6 @@ foreach(_f ${_board_srcs})
     endif()
 endforeach()
 # Unsuffixed literals in the DSP are float, so `x * 0.5` is not silently promoted to a double multiply.
-# CathodeRenderer.cpp is included because the engine's inline processSample() is compiled there.
 # Only files already converted to Real (they include Real.h); the FX sources are still double.
 # main.cpp and its files are included too: they pull the engine headers in, and their inline code needs
 # the same literal typing as the .cpp files or it fails to compile (float vs double std::clamp).

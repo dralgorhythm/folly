@@ -20,7 +20,7 @@ def ident(path):
 
 def main(out, root, macros_file, sources_file, include_dirs_file=None):
     macros = sorted(set(open(macros_file).read().split()))
-    dirs = [os.path.join(root, d) for d in ("firmware/src", "firmware/dsp/include", "firmware/dsp/thirdparty/plaits")]
+    dirs = [os.path.join(root, d) for d in ("firmware/src", "firmware/dsp/include")]
     if include_dirs_file:   # fail closed: every folder any target could resolve an include from
         dirs += [d for d in dict.fromkeys(open(include_dirs_file).read().split()) if os.path.isdir(d) and d not in dirs]
     text_of, closure_of = {}, {}

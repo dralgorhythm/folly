@@ -6,7 +6,7 @@ Nemesis beta 2 was imported into this project on 15 December 2026 and has been c
 
 ### Standing on
 - **Randomwaves** made the Drumboy Pro, and published the code that starts the board, the screen and the sound. Folly uses those parts.
-- **Emilie Gillet** of Mutable Instruments wrote Plaits and stmlib. Nemesis was built on them. Folly's engines are new: Plaits was read for reference, and its code is no longer in what you install.
+- **Emilie Gillet** of Mutable Instruments wrote Plaits and stmlib. Nemesis was built on them. Folly's engines are new: Plaits was read for reference, and none of its code is left.
 - **danigb** wrote tonal.js, where the chord names come from.
 - **David Nash** keeps the HYG star catalogue, and the **Stellarium** team and its contributors keep the sky cultures. The Constellation world and the Bright Sky pack come from their work.
 - The **Versilian Community Sample Library** gave its recordings away. The ATTIC and PORCH samples come from there, and so does every drum in the SHED breaks.

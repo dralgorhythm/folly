@@ -153,7 +153,6 @@ bool applyPresetSound(core::UnitId engine, int16_t params[cap::kSoundParams], in
 // sends to it (`othersSend`: a bit per effect, 0 delay, 1 reverb, 2 chorus; app::sendsInUse), so the project's delay time or reverb decay is
 // not overwritten while another part uses it. The amp and the shared effects go into fx; the sends (0..127) into sends[kSends], for the caller
 // to put where they live (a project: app::setSend, DELAY and REVERB are the sound's COLOUR; a preview: the section's own send rows).
-// (Generated from the upstream preset's own effects chain: content/out/FX_MAPPING.md.)
 bool applyPresetFx(FxSettings& fx, int part, int id, int16_t sends[kSends], uint8_t othersSend);
 // The same on settings the section reads as they are (a preview of the resolved effects, a bench's): the sends into fx.send[part], and the
 // other parts' send rows say who else sends.

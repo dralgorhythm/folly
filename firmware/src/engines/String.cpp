@@ -1,7 +1,7 @@
 // The String engine (engines/String.h). Written natively from public techniques: the Karplus-Strong plucked-string loop and its digital-waveguide
 // reading (Jaffe and Smith's extensions: the pick-position comb, a loss filter, fractional delay for tuning), a tube as the loop with an
 // inverting reflection at half the length, the 4-point cubic Hermite (Catmull-Rom) interpolator, the lean voice's polynomials for every exp2 and
-// sine. Rings' string model (MIT, vendored) was read for reference only.
+// sine. Rings' string model (MIT) was read for reference only.
 #include "core/Cold.h"
 #include "engines/String.h"
 

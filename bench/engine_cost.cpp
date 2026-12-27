@@ -1,8 +1,8 @@
 // The engines (Drum, Metal, FM, Modal, String, PRISM, Grain) and the COLOUR stage on the host: cost per voice-sample for each preset, re-struck on every 16th at 140 BPM, rendered in
 // 32-sample blocks as two 16-sample segments (the audio ISR's block, the contract's largest segment). Optionally writes an audition WAV.
 //   engine_cost [SECONDS] [AUDITION.wav]
-// Host numbers are relative: compare with tests/build/lean_bench -1 60 SECONDS x.wav (the plain lean voice = 1 u) on the same machine, and
-// for instructions run both under valgrind --tool=callgrind (see the PR / ledger line). No board ratio yet (K3 measures it).
+// Host numbers are relative: compare two builds on the same machine, under valgrind --tool=callgrind for instructions. What a voice costs on
+// the board is tools/qemu_kernels.py's to say.
 #include <chrono>
 #include <cmath>
 #include <cstdio>
