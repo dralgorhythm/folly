@@ -26,10 +26,10 @@ constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal
 constexpr uint32_t kStepB4 = 0x1a1c3c, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x2e2c4a, kRowNow = 0x2e2c4a, kWhite = 0xfff6e6;
 constexpr uint32_t kShutter = 0x5a4a78, kSlat = 0x2c2038;   // a lane that only plays another machine (PLAYS, on LANES)
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
-constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
+constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLsVal = -8;
 constexpr uint32_t kShoreLight = 0x201c3a;   // the lightest of the night shore under HOME and the lists: words are read against it
 constexpr int kHomeName = 217;               // how much of its ink a lane's name has there, unselected
-constexpr int kOpacityOff = 140, kOpacity60 = 153, kOpacity62 = 158, kOpacity75 = 191, kOpacity85 = 217;
+constexpr int kOpacityOff = 140, kOpacity62 = 158, kOpacity75 = 191;
 // card stock and ink: the hand's cards and BROWSE's sleeves
 constexpr uint32_t kCardStock = 0xe9dcbf, kCardInk = 0x2a2018, kCardShade = 0xcdbd9c, kCardLine = 0x6b5a46;
 inline uint32_t slotColour(CardSlot s) {   // the band of a card: when, what or where it changes; a Starter gold

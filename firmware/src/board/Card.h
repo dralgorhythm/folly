@@ -15,7 +15,6 @@
 #include "app/Params.h"
 #include "app/Services.h"
 #include "app/Toast.h"
-#include "audio/MemoryPool.h"
 #include "storage/Npk.h"
 #include "gfx/Backdrop.h"
 
@@ -78,7 +77,6 @@ class Card {
     // ---- the samples' memory
     // Sizes the pool from what SDRAM has left. Call once, before anything loads.
     void openPool();
-    audio::MemoryPool& pool() { return pool_; }
     // The free memory above the samples, for a recording. While it is lent out nothing loads or moves.
     int16_t* lendPool(size_t& frames);
     void endLend() { lent_ = false; }
@@ -250,7 +248,6 @@ class Card {
     size_t holeAt_ = 0, holeFrames_ = 0; // makeHole's, for the next sample
     int16_t* place(size_t& room);  // where the next sample goes, and how long it may be
     void placed(const int16_t* at, size_t frames);
-    audio::MemoryPool pool_;
     bool lent_ = false;
     int saveError_ = 0;
     uint32_t lateTriedAt_ = 0;   // restarts_ when a take last failed to reach the card

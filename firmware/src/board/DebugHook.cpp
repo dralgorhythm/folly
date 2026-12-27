@@ -25,7 +25,6 @@ static_assert(offsetof(DebugMailbox, capRequest) == 4 * 78, "tools/board_script.
 static_assert(offsetof(DebugMailbox, voices) == 4 * 80, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, cfgVoices) == 4 * 101, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, partPreset) == 4 * 108, "tools/board_script.py reads the mailbox by word index");
-static_assert(offsetof(DebugMailbox, waveSlots) == 4 * 115, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, isrBlocks) == 4 * 118, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, isrVoices) == 4 * 129, "tools/board_script.py reads the mailbox by word index");
 static_assert(offsetof(DebugMailbox, soak) == 4 * 136, "tools/board_script.py reads the mailbox by word index");

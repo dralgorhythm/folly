@@ -84,9 +84,7 @@ struct DebugMailbox {
     uint32_t starts;                 // 100 note starts counted
     uint32_t cfgVoices[kMbParts]; // 101..107  the VOICES setting of parts A to G (what the engine runs, sounding or not)
     int32_t partPreset[kMbParts]; // 108..114  the preset id each part holds (-1: none, a boot sound or edited)
-    uint32_t waveSlots;              // 115  wavetable banks the SDRAM has room for at once (0: none, and a preset on a bank is silent)
-    uint32_t waveResident;           // 116  banks in memory now
-    int32_t waveRefused;             // 117  a bank that could not be loaded for lack of a slot (-1: none)
+    uint32_t free115[3];             // 115..117  count-ok: nothing is here, the words after them keep their places
     // written by the AUDIO interrupt itself after every block (so they stay current when the main loop is starved by an overloaded audio): running
     // totals since boot, low 32 bits (a script reads them twice and divides the differences)
     uint32_t isrBlocks;              // 118  blocks rendered

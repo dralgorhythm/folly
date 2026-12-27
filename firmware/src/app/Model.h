@@ -626,7 +626,6 @@ enum class MoveKind : uint8_t {
     Slot,     // unit: the effect in one of the lane's slots; index: its record * kSlotStride + the value's; at: the lane
     Thin,     // the lane's THIN in the Ground (LaneHead::rests); at: the lane
 };
-constexpr int kMoveKinds = (int)MoveKind::Thin + 1;
 struct SongKnob {
     UnitId unit;
     MoveKind kind;

@@ -188,7 +188,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
     int cursor() const { return ps.cursor; }
-    int heldStep() const { return ps.held.on ? ps.held.idx : -1; }   // the step whose lane key is down, -1: none
     int stepSub() const { return stepMode_.sub(); }
     bool stepKnobs() const { return stepMode_.stepKnobs(); }   // STEPS, NOTES: the knobs are one step's
     const MoversMode& movers() const { return moversMode_; }   // the MOD page's pick and words (gfx/pages/Movers.cpp)
@@ -316,7 +315,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int browseAltRole() const { return browseMode_.altRole(); }
     const HotSound* browseAlt(int row) const { return browseMode_.alt(row); }
     int browseAltOn() const { return browseMode_.altOn(); }                             // the row last put on the lane (-1: none)
-    int songRow() const { return 0; }   // no SONG screen since L11 (the web state still reads it until X07)
     bool autoDegrade() const { return autoDegrade_; }
     const char* toast() const { return toasts_.toast(clock_.nowMs()); }   // null when no toast is showing
     bool laneFlashing(int lane) const { return toasts_.laneFlashing(lane, clock_.nowMs()); }
@@ -484,7 +482,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool farther(int enc) const { return bigStep(enc) >= 1.5f; }
     bool byStops_ = false;
     bool groundsHeld() const;
-    bool verbOnLane() const { return holds_.onLane; }
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
    private:

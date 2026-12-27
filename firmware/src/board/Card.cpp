@@ -542,7 +542,7 @@ void Card::allocate() {
 
 int16_t* Card::place(size_t& room) {
     int16_t* const out = cache_ + (holeFrames_ ? holeAt_ : cacheUsed_);
-    room = holeFrames_ ? holeFrames_ : pool_.room();
+    room = holeFrames_ ? holeFrames_ : cacheFrames_ - cacheUsed_;
     holeFrames_ = 0;   // (one try each: a file that will not read leaves a gap for the next hole)
     return out;
 }
@@ -550,18 +550,14 @@ int16_t* Card::place(size_t& room) {
 void Card::placed(const int16_t* at, size_t frames) {
     const size_t end = (size_t)(at - cache_) + frames;
     if (end > cacheUsed_) cacheUsed_ = end;
-    pool_.useSamples(cacheUsed_);
 }
 
-void Card::openPool() {
-    allocate();
-    pool_.init(cacheFrames_, 0, 0);
-}
+void Card::openPool() { allocate(); }
 
 int16_t* Card::lendPool(size_t& frames) {
     allocate();
     if (!gRead.cut) dropRead();
-    frames = pool_.room();
+    frames = cacheFrames_ - cacheUsed_;
     lent_ = true;
     return cache_ + cacheUsed_;
 }
@@ -658,7 +654,6 @@ int Card::keepRecording(SampleLib& lib, uint32_t frames, uint32_t rate) {
     }
     it.cat = (uint8_t)lib.addCategory("REC");
     cacheUsed_ += frames;
-    pool_.useSamples(cacheUsed_);
     return lib.count++;
 }
 
@@ -683,7 +678,6 @@ void Card::resetCache(SampleLib& lib) {
     }
     cacheUsed_ = 0;
     holeFrames_ = 0;
-    pool_.useSamples(0);
 }
 
 namespace {
@@ -893,7 +887,7 @@ bool Card::canEvict(const SampleLib& lib, const Project& pj) {
 bool Card::makeHole(SampleLib& lib, const Project& pj, const int16_t*& lo, const int16_t*& hi) {
     if (lent_ || !room_) return false;
     if (!gRead.cut) dropRead();   // (nothing is on its way into what moves)
-    const size_t at = room_->makeHole(lib, cache_, cacheUsed_, cacheUsed_ + pool_.room(), inUse(lib, pj), refused_);
+    const size_t at = room_->makeHole(lib, cache_, cacheUsed_, cacheFrames_, inUse(lib, pj), refused_);
     if (at == SampleCache::kNone) return false;
     holeAt_ = at;
     holeFrames_ = refused_;
@@ -910,7 +904,6 @@ void Card::liftCache(SampleLib& lib, const Project& pj) {
 void Card::packCache(SampleLib& lib) {
     if (!room_) return;
     cacheUsed_ = room_->pack(lib, cache_);
-    pool_.useSamples(cacheUsed_);
 }
 
 void Card::loadProjectSamples(SampleLib& lib, const Project& pj) {
