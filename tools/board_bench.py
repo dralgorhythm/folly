@@ -3,12 +3,12 @@
 
     board_bench.py OUT.json [--ids 10,11,300-310] [--note 57] [--hold 3.0] [--voices N]
 
-For every preset (default: all in content/*/ .PRS files, plus the factory three) it loads the preset into part A (the firmware sets the part's VOICES from
+For every preset (default: all in content/*/*.PRS) it loads the preset into part A (the firmware sets the part's VOICES from
 the preset, trimmed to its CPU budget), plays that many notes at once (a chord from --note up), adds them one at a time (each held --hold seconds: the numbers are averages over the last second, so hold longer than one; a note is not added once the part passes 85% of the budget, which keeps the board from being overloaded with the governor off), and records the part's load and the effects' load as percentages of one audio block's cycle budget.
 `perVoicePct` = (part load - the part's fixed share) / voices sounding; `stepPct` = the median rise per added note (from four notes up it is steadier than the slope: the first reading can
 carry a bank being loaded). --voices N sets the part to N voices whatever the preset says, so a mono preset gets a step too. The degrade governor is off while it
 runs. tools/board_script.py explains the board connection. About 5 seconds a preset."""
-import json, os, statistics, sys, time
+import glob, json, os, statistics, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import board_script as bs
@@ -16,17 +16,13 @@ import prs
 
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
 PART_FIXED_PCT = 5.8   # the part's share with no voice sounding but one configured (measured: tools/board_script.py profile, docs/BRINGUP.md)
-FOLDERS = ("presets", "presets2", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice")
 
 
 def library():
-    out = {0: ("Iron Squelch", 0), 1: ("Sub Pressure", 0), 2: ("Dimension Bloom", 0)}   # the factory three (voices are in the firmware)
-    for folder in FOLDERS:
-        d = os.path.join(ROOT, "content", folder)
-        for f in sorted(os.listdir(d)):
-            if f.upper().endswith(".PRS"):
-                r = prs.decode(open(os.path.join(d, f), "rb").read())
-                out[r["id"]] = (r["name"], r["voices"])
+    out = {}
+    for f in glob.glob(os.path.join(ROOT, "content/*/*.PRS")):
+        r = prs.decode(open(f, "rb").read())
+        out[r["id"]] = (r["name"], r["voices"])
     return out
 
 

@@ -38,7 +38,7 @@ constexpr int kTop = 87, kH = 366, kBase = kTop + kH - 48;   // the picture's fl
 constexpr int kFootY = kTop + kH - 35;                       // that line, clear of the side capsules
 constexpr int kMid = kTop + 176, kAmp = 114;                // a wave's centre line and full swing
 constexpr int kCols = kWaveCols;
-constexpr float kRate = 48000.0f;
+constexpr float kRate = 48000.0f;   // (the picture's own: at the board's 44.1 kHz the shapes look the same)
 
 float u01(int v) { return (float)v * 0.001f; }
 int driveSeen(const int16_t* v) { return app::travelSeen(px::kDesc.params[px::DRIVE], v[px::DRIVE]); }

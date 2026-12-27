@@ -382,13 +382,22 @@ bool Panel::shownLoop(uint32_t& start, uint32_t& end, double& fade, double& lap,
     return true;
 }
 
-void Panel::lockTo(int key, int16_t v) {
+bool Panel::soundValueTo(int16_t& at, int16_t v, UnitId madeFor) {
+    const AudioHold hold(engine_);
+    if (sound().engine != madeFor) return false;
+    at = v;
+    return true;
+}
+
+void Panel::lockTo(int key, int16_t v, UnitId madeFor) {
     const int pos = lockPos();
-    bool ok;
+    bool ok, same;
     {
         const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
-        ok = setLock(pattern(), pos, (uint8_t)key, v);
+        same = sound().engine == madeFor;
+        ok = same && setLock(pattern(), pos, (uint8_t)key, v);
     }
+    if (!same) return;
     if (!ok) say(lockRefusal(pattern(), pos));
     ps.markLockEdited();
 }

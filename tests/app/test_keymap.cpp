@@ -5,6 +5,7 @@
 //   DBOY_UPDATE_GOLDEN=1 tests/build/keymap_test    rewrite both (a change to a table is a change to the page, reviewed with it)
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <regex>
 #include <sstream>
@@ -153,6 +154,13 @@ int main() {
             ++seen;
         }
         ok(seen == (int)Key::Count - 1, "every key but the bottom-left one (drawn apart) is read from web/www/panel.js");
+        std::ifstream css(std::filesystem::path(DBOY_PANEL_JS).replace_filename("play.css"), std::ios::binary);   // a phone's layout finds the keys by name
+        const std::string style{std::istreambuf_iterator<char>(css), {}};
+        const std::regex named(R"re(data-key=([A-Z]+)\])re");
+        int laid = 0;
+        for (std::sregex_iterator it(style.begin(), style.end(), named), end; it != end; ++it, ++laid)
+            ok(js.find('"' + (*it)[1].str() + '"') != std::string::npos || (*it)[1] == "KNOBS", ("web/www/play.css lays out a key called " + (*it)[1].str() + ", and the panel has none").c_str());
+        ok(laid > 40, "the keys are read from web/www/play.css");
     }
 
     const bool update = std::getenv("DBOY_UPDATE_GOLDEN") != nullptr;
