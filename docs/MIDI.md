@@ -99,9 +99,13 @@ same channels.
 **THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows). A note's end goes on if its start did, also after
 THRU is turned off.
 
-**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight notes or controls
-in a row have come back in the order they went, and no clock tick between them is missing, the screen says `OUT GOES INTO IN` and from then on each start is dropped as it returns, so no lane plays twice; an end never is
-(`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same. A key you strike yourself is always heard.
+**OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it, and what a lane sent never goes out
+again. When eight notes or controls in a row have come back in the order they went, the screen says `OUT GOES INTO IN` and from then on each start is dropped as it
+returns, so no lane plays twice; an end never is (`midi/Echo.h`). Ticks alone prove nothing: another machine's are the same.
+
+- **With THRU on:** a key that comes back the long way round (more than about 25 ms, by a computer that echoes) while no lane sends notes goes round until one does (#2111). Turn THRU off.
+- **A key you strike yourself** is heard, but for one case: in a loop that is known, the same key as hard as one that went out in the last third of a second is taken for its echo.
+- **The same key again within 25 ms**, as hard, is heard and may not go through THRU.
 
 ## A keyboard that sets the chord
 
