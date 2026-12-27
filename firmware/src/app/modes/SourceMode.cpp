@@ -19,12 +19,11 @@ namespace app {
 namespace {
 enum Place : uint8_t { P_STEPS, P_EUCLID, P_PHRASE, P_FOLLOW, kPlaces };
 const char* const kPlaceNames[kPlaces] = {"YOUR STEPS", "EUCLID", "PHRASE", "FOLLOW LANE"};
-static_assert(kPlaces - 1 == 3, "SourceMode::kMostPlaces: a place of the picker for every source");   // count-ok: the header's constant, checked
+static_assert(kPlaces - 1 == 3, "SourceMode::kMostPlaces: a place of the picker for every source");
 const char* const kRateNames[kPhraseRates] = {"NORMAL", "HALF", "DOUBLE"};
 const char* const kOnFillNames[] = {"OFF", "ACCENT", "ROLL", "BOTH"};
 static_assert(sizeof(kOnFillNames) / sizeof(kOnFillNames[0]) == kEnergyResponses, "a name per FILL response");
-// PITCH: a name per setting, by its id (Theory.h Follow: a file's, never renumbered), the short one for AUTO's tag; and the order the knob walks them
-// in, from the lane's own notes to the ones that follow.
+// By setting id (Theory.h Follow: a file's, never renumbered); the tags are for AUTO. kPitchStops: the knob's order.
 const char* const kFollowNames[] = {"OWN NOTES", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO", "IN KEY", "TO CHORD"};
 const char* const kFollowTags[] = {"OWN", "KEY", "CHORD", "AUTO", "IN KEY", "TO CHORD"};
 static_assert(sizeof(kFollowNames) / sizeof(kFollowNames[0]) == kFollows && sizeof(kFollowTags) / sizeof(kFollowTags[0]) == kFollows, "a name per PITCH setting");
@@ -35,7 +34,6 @@ int pitchStop(uint8_t pitch) {
     return 0;
 }
 
-// The next phrase KIND from `k` in direction `dir` that `bank` has a phrase of (NONE: none)
 uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
     for (int step = 1; step < kRoleCount; ++step) {
         const uint8_t c = (uint8_t)(((int)k + dir * step + kRoleCount) % kRoleCount);
@@ -44,7 +42,6 @@ uint8_t nextKind(const PhraseShelf& bank, uint8_t k, int dir) {
     return (uint8_t)Role::None;
 }
 
-// The rate a lane's RATE knob turns: its phrase's, or its own steps'
 uint8_t rateOf(const LaneHead& h) { return h.under == SRC_PHRASE ? phraseRate(h) : stepRate(h); }
 }  // namespace
 
@@ -64,7 +61,7 @@ int SourceMode::bankNeighbour(int dir, uint8_t kind) const {
     const int at = bank.find(p_.lane().phrase);
     if (dir == 0) return at;
     int i = bank.next(at < 0 ? (dir > 0 ? -1 : bank.count()) : at, dir, kind);
-    if (i < 0) i = bank.next(dir > 0 ? -1 : bank.count(), dir, kind);   // round the bank
+    if (i < 0) i = bank.next(dir > 0 ? -1 : bank.count(), dir, kind);
     return i == at ? -1 : i;
 }
 
@@ -73,7 +70,7 @@ void SourceMode::take(int bi) {
     if (bi < 0 || bi >= bank.count()) return;
     const Phrase& ph = bank.at(bi);
     if (!p_.takePhrase(p_.ps.sel, ph)) { p_.say(Toast::PhraseTableFull); return; }
-    // The knob key held means now: the lane takes it at the next step line (core/Landing.h), else on the bar line (the sequencer's own latch)
+    // the next step line (core/Landing.h), else the bar line (the sequencer's own latch)
     Transport& tp = p_.transport();
     const bool now = p_.ps.knobKey && tp.playing;
     if (now && !tp.landings.push(core::Landing{core::LandKind::PhraseNow, core::LandGrid::Step, (uint8_t)p_.ps.sel, 0, 0})) {
@@ -81,18 +78,17 @@ void SourceMode::take(int bi) {
         return;
     }
     if (!now) waitFor(p_.ps.sel);
-    else waits_ &= (uint16_t)~(1u << p_.ps.sel);   // (at once: it is heard at the next step)
+    else waits_ &= (uint16_t)~(1u << p_.ps.sel);   // heard at the next step
     p_.say(now ? Toast::NameNow : Toast::NameAtBar, ph.name);
 }
 
 void SourceMode::waitFor(int lane) {
     const Transport& tp = p_.transport();
-    if (!tp.playing) return;   // (stopped, it is there at once)
+    if (!tp.playing) return;
     waits_ |= (uint16_t)(1u << lane);
     waitStep_ = tp.shownStep;
 }
 
-// The lane's source becomes `place` for the first time in this choice: what turning the knob there did before it waited for the hand
 void SourceMode::landOn(int to) {
     LaneHead& h = p_.lane();
     switch (to) {
@@ -101,43 +97,42 @@ void SourceMode::landOn(int to) {
             if (const int n = hitsSometimes(p_.pattern(), p_.ps.sel)) p_.say(Toast::HitsSometimes, n);
             break;
         case P_FOLLOW:
-            if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // (never itself)
+            if (h.follow >= kLanes || h.follow == p_.ps.sel) h.follow = (uint8_t)(p_.ps.sel ? p_.ps.sel - 1 : 1);   // never itself
             lanePlays(h, SRC_FOLLOW);
             break;
         case P_PHRASE: {
             const bool known = h.lenAway != 0;
             const Phrase* const had = phraseAt(p_.project(), h.phrase);
             lanePlays(h, SRC_PHRASE);
-            if (!had) {   // a lane new to phrases starts on the first of its sound's kind (a PAD, which has none: a chord's; no role: the bank's first)
+            if (!had) {   // new to phrases: the first of its sound's kind (a PAD has none: a chord's; no role: the bank's first)
                 const uint8_t role = p_.sound().role;
                 const Role kind = role == (uint8_t)Role::Pad ? Role::Chord : roleDesc(role).phraseKind;
                 const int first = PhraseShelf(p_.phrases(), p_.project()).next(-1, 1, (uint8_t)kind);
                 take(first < 0 ? 0 : first);
             } else {
                 if (!known) h.len = (uint8_t)clampi(had->len, 1, cap::kMaxSteps);
-                waitFor(p_.ps.sel);   // (the phrase it had: that too starts on the bar line)
+                waitFor(p_.ps.sel);   // it starts on the bar line too
             }
             break;
         }
         default: lanePlays(h, SRC_STEPS); break;
     }
-    if (h.combine > lastMeanwhile(h)) h.combine = COMB_WORLD;   // (ON HITS and IN GAPS ask the steps it has just left)
-    fitHits(h);   // (a phrase may have been shorter than the rhythm before it)
+    if (h.combine > lastMeanwhile(h)) h.combine = COMB_WORLD;   // ON HITS and IN GAPS ask the steps it has just left
+    fitHits(h);   // a phrase may have been shorter
 }
 
-// The hand has rested on a source, or something else is about to happen: the lane takes it. One the choice has been on before comes back whole,
-// as the lane was on it, so STEPS has the length it had before a phrase cut the lane to its own (issue 1899).
+// One the choice has been on before comes back whole: STEPS has the length it had before a phrase cut it.
 void SourceMode::rest() {
     if (!pick_.turning()) return;
     LaneHead& h = p_.lane();
-    if (memcmp(&h, &last_, sizeof last_)) { pick_.end(); return; }   // (another song, UNDO or a load came first: the click was for a lane that is gone)
+    if (memcmp(&h, &last_, sizeof last_)) { pick_.end(); return; }   // another song, UNDO or a load came first: the click was for a lane that is gone
     const int from = sourcePlace(h), to = pick_.land();
     p_.dirty();
     if (to == from) return;
     pick_.keep(from, h);
     const LaneHead* const was = pick_.kept(to);
-    if (was && (was->under != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // (a phrase the project has let go since is taken afresh)
-        const AudioHold hold(p_.engine());   // (the sequencer reads the head: all of it, or none)
+    if (was && (was->under != SRC_PHRASE || phraseAt(p_.project(), was->phrase))) {   // a phrase the project has let go since is taken afresh
+        const AudioHold hold(p_.engine());   // the sequencer reads the head: all of it, or none
         h = *was;
         if (h.under == SRC_PHRASE) waitFor(p_.ps.sel);
     } else {
@@ -149,7 +144,7 @@ void SourceMode::rest() {
 
 void SourceMode::settle() {
     const Transport& tp = p_.transport();
-    if (waits_) {   // until the playhead is in another bar, or has gone round (a Ground of one bar)
+    if (waits_) {   // until the playhead is in another bar, or has gone round
         const int16_t at = tp.shownStep;
         if (!tp.playing || at / cap::kStepsPerBar != waitStep_ / cap::kStepsPerBar || at < waitStep_) waits_ = 0;
         else waitStep_ = at;
@@ -157,11 +152,11 @@ void SourceMode::settle() {
     const bool here = p_.ps.mode == Mode::Step;
     if (pick_.on()) {
         const bool same = pickLane_ == p_.ps.sel && pickGround_ == tp.pat;
-        if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // (a page key let go at once still gets what the knob was turned to)
-        // Something else has written the lane (UNDO, REDO, a load, a key): what the choice kept is of a lane that is no more
+        if (same && pick_.turning() && (!here || pick_.due(p_.clock().nowMs()))) rest();   // a page key let go at once still gets what the knob was turned to
+        // Somebody else has written the lane: what the choice kept is of a lane that is no more
         if (!same || !here || memcmp(&p_.lane(), &last_, sizeof last_)) pick_.end();
     }
-    if (here && !pick_.on()) open();   // on its page the choice is open before the first click, which is part of it (one UNDO)
+    if (here && !pick_.on()) open();   // before the first click, which is part of the choice (one UNDO)
 }
 
 void SourceMode::open() {
@@ -172,19 +167,17 @@ void SourceMode::open() {
     last_ = h;
 }
 
-// A knob is about to turn, before the page's bindings are read for it: the choice is open, and a knob that is not PATTERN's finds the page
-// of the source the knob was left on (KIND, not the HITS that stood there a moment ago)
+// Before the bindings are read for the turn: a knob that is not PATTERN's finds the page of the source PATTERN was left on.
 void SourceMode::before(int enc) {
     settle();
     if (!pick_.turning()) return;
-    Bind b[8];   // count-ok: bindings' signature
+    Bind b[8];
     for (Bind& k : b) k = Bind();
     bindings(b);
     if (b[enc].id != Src) rest();
 }
 
-// Nine dots + three bars: the lane's own steps become a phrase of this project, one more on the PHRASE knob of every lane. The lane plays on as it
-// was, and its own PATTERN knob turned to PHRASE finds the new one.
+// The lane plays on as it was.
 void SourceMode::keepSteps() {
     LaneHead& h = p_.lane();
     if (h.under != SRC_STEPS && h.under != SRC_EUCLID) { p_.say(Toast::OwnStepsOnly); return; }
@@ -205,7 +198,7 @@ void SourceMode::keepSteps() {
     p_.dirty();
 }
 
-void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
+void SourceMode::bindings(Bind b[8]) const {
     const LaneHead& h = p_.lane();
     if (p_.ps.mode == Mode::Notes) {
         setBind(b, 0, Pitch); setBind(b, 1, B::Root, p_.isSamplerPart(p_.ps.sel)); setBind(b, 2, Base); setBind(b, 3, Stray);
@@ -215,7 +208,7 @@ void SourceMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bind
     setBind(b, 0, Src);
     setBind(b, 5, B::Length);
     switch (h.under) {
-        case SRC_PHRASE:   // (four knobs of its own and FILL: ROTATE is FILL's knob with the knob key held)
+        case SRC_PHRASE:   // ROTATE is FILL's knob with the knob key held
             setBind(b, 1, Kind); setBind(b, 2, Pick); setBind(b, 3, p_.ps.knobKey ? Rotate : OnFill); setBind(b, 4, Rate); break;
         case SRC_FOLLOW: setBind(b, 1, Target); break;
         default: setBind(b, 1, B::Hits); setBind(b, 2, EuRotate); setBind(b, 3, OnFill); setBind(b, 4, Rate); break;
@@ -229,7 +222,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
     switch (bd.id) {
         case Src:
             c.label.add("PATTERN");
-        {   // the knob is ahead of the lane until the hand rests, and says so
+        {
             const int at = shown(h);
             c.value.add(sourceName(at));
             c.pend = at != sourcePlace(h);
@@ -276,7 +269,7 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.label.add("ROTATE");
             c.value.num(h.euR);
             c.bar = h.len > 1 ? h.euR / (float)(h.len - 1) : 0.0f;
-            c.dis = !laneHits(p_.pattern(), p_.ps.sel);   // (nothing to turn round)
+            c.dis = !laneHits(p_.pattern(), p_.ps.sel);
             if (c.dis) c.why = Toast::HitsFirst;
             return true;
         case Target:
@@ -285,12 +278,12 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.bar = h.follow / (float)(kLanes - 1);
             return true;
         case Pitch: {
-            // IN KEY with SCALE off has no scale to fit a note to, so it plays as OWN NOTES does: the knob says so, and an AUTO that comes to it says OWN
+            // IN KEY with SCALE off plays as OWN NOTES does
             const Follow lens = lensOf(p_.project(), h, p_.ps.sel);
             const bool plain = lens == Follow::InKey && !p_.project().scale;
             c.label.add("PITCH");
             c.value.add(kFollowNames[h.pitch < kFollows ? h.pitch : 0]);
-            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowTags[plain ? 0 : (int)lens]);   // what AUTO means on this sound
+            if ((Follow)h.pitch == Follow::Auto) c.tag.add(kFollowTags[plain ? 0 : (int)lens]);
             else if (plain) c.value.add(", SCALE OFF"), c.idle = true;
             c.bar = pitchStop(h.pitch) / (float)(kFollows - 1);
             return true;
@@ -313,14 +306,14 @@ bool SourceMode::describe(const Bind& bd, int, Cell& c) const {
             c.value.add(kOnFillNames[h.energy < kEnergyResponses ? h.energy : 0]);
             c.bar = h.energy / (float)(kEnergyResponses - 1);
             return true;
-        case Lean: {   // the whole lane, in percent of a step: said as NUDGE says one step
+        case Lean: {
             const int l = leanOf(p_.project(), h, p_.ps.sel);
             c.label.add("LEAN");
             nudgeWords(c, l);
             c.bar = (l - lim::kLean.lo) / (float)(lim::kLean.hi - lim::kLean.lo);
             return true;
         }
-        case Lilt: {   // which hits are lifted, and how far: right of the middle every third step, left of it the beats
+        case Lilt: {   // right of the middle every third step, left of it the beats
             c.label.add("LILT");
             if (!h.accent) { c.value.add("OFF"); c.bar = 0.5f; return true; }
             c.value.num(h.accent < 0 ? -h.accent : h.accent).ch('%');
@@ -351,12 +344,12 @@ bool SourceMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 
 bool SourceMode::apply(const Bind& bd, int d) {
     if (!pick_.on()) open();
-    if (bd.id != Src) rest();   // (KIND and PHRASE turn the phrase of the source the knob was left on)
+    if (bd.id != Src) rest();   // KIND and PHRASE turn the phrase of the source the knob was left on
     const bool chooses = visit(bd) != 0;
     const bool took = turned(bd, d);
-    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("PATTERN");   // (one UNDO takes the pattern back too: it says so)
-    if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // (KIND, PHRASE: the choice's own writing)
-    else pick_.end();   // another knob: the choice is made
+    if (chooses && bd.id != Src && pick_.cameTo() != sourcePlace(p_.lane())) p_.undoing().name("PATTERN");   // one UNDO takes the pattern back too
+    if (chooses) { if (!pick_.turning()) last_ = p_.lane(); }   // KIND, PHRASE: the choice's own writing
+    else pick_.end();
     return took;
 }
 
@@ -364,7 +357,7 @@ bool SourceMode::turned(const Bind& bd, int d) {
     LaneHead& h = p_.lane();
     const int sg = d > 0 ? 1 : -1;
     switch (bd.id) {
-        case Src: {   // the name moves with every click; the lane takes it once the hand rests (rest)
+        case Src: {
             pick_.turn(clampi(shown(h) + sg, 0, kPlaces - 1), p_.clock().nowMs());
             return true;
         }
@@ -396,10 +389,10 @@ bool SourceMode::turned(const Bind& bd, int d) {
         case EuRotate:
             if (!h.len) return true;
             if (h.under == SRC_STEPS) {
-                const AudioHold hold(p_.engine());   // (the lock pool shifts under the sequencer)
+                const AudioHold hold(p_.engine());   // the lock pool shifts under the sequencer
                 turnSteps(p_.pattern(), p_.ps.sel, sg);
             }
-            h.euR = (uint8_t)((h.euR + sg + h.len) % h.len);   // (written steps: how far they have been turned)
+            h.euR = (uint8_t)((h.euR + sg + h.len) % h.len);   // how far written steps have been turned
             return true;
         case Target: {
             int t = h.follow;
@@ -407,17 +400,17 @@ bool SourceMode::turned(const Bind& bd, int d) {
             h.follow = (uint8_t)t;
             return true;
         }
-        case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;   // (the lens alone: no note is rewritten, so it turns back)
+        case Pitch: h.pitch = (uint8_t)kPitchStops[clampi(pitchStop(h.pitch) + sg, 0, kFollows - 1)]; return true;   // no note is rewritten, so it turns back
         case Base: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.base = (int8_t)clampi(h.base + d, lim::kBase.lo, lim::kBase.hi); return true;
-        case Stray: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.stray = (uint8_t)clampi(h.stray + d, 0, lim::kStray.hi); return true;   // (a FREE lane's notes have no harmony to leave)
+        case Stray: if (Harmony::followOf(h, p_.sound().role) != Follow::Free) h.stray = (uint8_t)clampi(h.stray + d, 0, lim::kStray.hi); return true;   // a FREE lane's notes have no harmony to leave
         case Lean: {
             const int was = leanOf(p_.project(), h, p_.ps.sel), to = clampi(was + d, leanFloor(p_.project(), h, p_.ps.sel), lim::kLean.hi);
-            h.lean = (int8_t)(was * to < 0 ? 0 : to);   // (a fast turn stops on the grid, the one place a hand looks for)
+            h.lean = (int8_t)(was * to < 0 ? 0 : to);   // a fast turn stops on the grid
             return true;
         }
         case Lilt: {
             const int was = h.accent, to = clampi(was + d * kLiltStep, lim::kAccent.lo, lim::kAccent.hi);
-            h.accent = (int8_t)(was * to < 0 ? 0 : to);   // (as LEAN: a fast turn stops in the middle)
+            h.accent = (int8_t)(was * to < 0 ? 0 : to);
             return true;
         }
         case OnFill: if (hasFill(h)) h.energy = (uint8_t)clampi(h.energy + sg, 0, kEnergyResponses - 1); return true;
@@ -437,7 +430,7 @@ bool SourceMode::key(Key k) {
     if (!c) return false;
     p_.undoing().name("CHORDS");
     {
-        const AudioHold hold(p_.engine());   // (the sequencer deals from it)
+        const AudioHold hold(p_.engine());   // the sequencer deals from it
         takeChords(p_.pattern().prog, *c);
     }
     p_.say(Toast::ChordsFrom, p_.phrases().at(p_.phrases().find(p_.lane().phrase)).name);

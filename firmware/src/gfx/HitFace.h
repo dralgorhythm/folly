@@ -12,20 +12,19 @@ namespace app { struct SampleLib; }
 
 namespace gfx {
 
-// The play face behind DRUM's scene (its second EXCITE page): the hit itself, each layer played alone by the engine and drawn from its first
-// sample, with a head that runs along it on every note.
+// The play face behind DRUM's scene (its second EXCITE page): each layer played alone by the engine, with a head that runs along it on every note.
 // What a face and a scene (gfx/scenes) read:
 struct HitFaceIn {
     core::UnitId engine;
     const int16_t* v;      // the engine's values as they play, an open step's locks over them
     bool playing;
-    bool sounding;         // ... and a note of the lane sounds now: what lasts as long as the note does goes by this, not by its age
+    bool sounding;         // a note of the lane sounds now: what lasts as long as the note does must go by this, not by its age
     uint32_t ageMs;        // since the lane last played a note; read only while playing
     uint32_t acc;
     const app::SampleLib* samples;   // what GRAIN reads
     uint32_t turnMs = 100000;        // since a knob last turned
-    TurnWay turnWay;                 // ... and which way
-    Moves moves{};                   // what its scene goes by
+    TurnWay turnWay;
+    Moves moves{};
     const Backdrop* cast = nullptr;  // the scene's figures (gfx/Cast.h), or null
     Swap swap{};                     // the list knob that changed the picture last
     float loopIn = 0.0f;             // the sampler's LOOP IN: how much of START to END plays once, 0..1

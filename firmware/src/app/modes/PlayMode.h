@@ -7,13 +7,11 @@
 
 namespace app {
 
-// PLAY (HOME), the main screen, for playing: over the screen the whole band (TEMPO, the FILTER everything goes through, ENERGY, MAIN), under it
-// the lane picked, each knob below the band's own of its kind (DELAY, FILTER, THIN, LEVEL). With the knob key held each shows the one behind it: SWING,
-// ALL RESO, ALL PUMP, WIDTH, and the lane's REVERB, RESO, PUMP, PAN. No view-state of its own: the lane on screen is the
-// panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
+// HOME, for playing: over the screen the band (FxMode::bindBand), under it the lane picked, each knob below the band's own of its kind; with the knob key held,
+// the one behind each.
 class PlayMode final : public ModeController {
    public:
-    enum Tag : int16_t { Thin = B::Mode + 90 };   // (past FxMode's, whose FxParam HOME binds too)
+    enum Tag : int16_t { Thin = B::Mode + 90 };   // past FxMode's, whose FxParam HOME binds too
     PlayMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
     static constexpr int kBand = FxMode::kBand;
 
@@ -26,7 +24,7 @@ class PlayMode final : public ModeController {
     bool key(Key k) override;
 
    private:
-    bool counted() const;   // THIN counts the lane's own steps; else what it takes is known only as it plays
+    bool counted() const;   // else what THIN takes is known only as it plays
     bool needsFilter(const Bind& b) const;
     void thin(int d);
 

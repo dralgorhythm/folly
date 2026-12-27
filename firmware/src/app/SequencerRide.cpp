@@ -1,5 +1,4 @@
-// RIDE and HANDS (C2, worlds/World.h): the lanes that read their steps in a World's order, and the keys a hand holds on that World's page.
-// Once a step, or once a key: a file of its own, compiled for size
+// RIDE and HANDS (C2, worlds/World.h). Once a step, or once a key: a file of its own, compiled for size
 #include "app/Sequencer.h"
 
 namespace app {
@@ -16,13 +15,13 @@ void Sequencer::askRide(core::Tick line) {
     uint32_t away = 0;
     rode_ = twice_ = 0;
     ridePat_ = tp_.pat;
-    for (int s = 0; s < cap::kWorldSlots; ++s) {   // (asked afresh on every line: what was asked a step ahead may have changed, and a step read early is not read again)
+    for (int s = 0; s < cap::kWorldSlots; ++s) {   // afresh on every line: what was asked a step ahead may have changed
         if (fingers_[s].due) {
             takeHand(s, line);
-            early_ &= (uint16_t)~ridersOf(s);   // (as in rideAgain)
+            early_ &= (uint16_t)~ridersOf(s);
         }
-        for (int k = 0; k < 2; ++k) ride_[s][k] = worlds_.ride(s, line + (core::Tick)k * cap::kTicksPerStep);   // count-ok: this line and the next
-        away |= (ride_[s][0] & 0xffu) << 8 * s;   // count-ok: a byte a slot
+        for (int k = 0; k < 2; ++k) ride_[s][k] = worlds_.ride(s, line + (core::Tick)k * cap::kTicksPerStep);
+        away |= (ride_[s][0] & 0xffu) << 8 * s;
     }
     tp_.rideAway = away;
 }
@@ -50,7 +49,6 @@ double Sequencer::intoStep(uint64_t at) const {
     return s1 > s0 ? ((double)at - s0) / (s1 - s0) : 0.0;
 }
 
-// PLAY: what is down plays from the first line
 void Sequencer::handsAtPlay() {
     for (int16_t& at : loopNext_) at = kNowhere;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
@@ -61,7 +59,7 @@ void Sequencer::handsAtPlay() {
     }
 }
 
-// A lane key on the page of a world that has them, down or up. It counts from the next line, or from the one just gone when that is hardly over
+// It counts from the next line, or from the one just gone when that is hardly over
 void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     using worlds::Hand;
     const int s = h.lane - LiveHit::kHands, key = h.key - Hand::kKeys;
@@ -72,8 +70,8 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     const bool late = into < worlds::kLateKey;
     uint32_t down = 0, mine = h.key + 1u;
     int n = 0;
-    for (uint32_t k = f.down; k; k >>= 4) if ((k & 15) != mine) { down |= (k & 15) << n; n += 4; }   // count-ok: a nibble a key
-    // A second finger a moment later: the line has been played again, and is not once more. The first door has the first turn then, as was heard
+    for (uint32_t k = f.down; k; k >>= 4) if ((k & 15) != mine) { down |= (k & 15) << n; n += 4; }   // a nibble a key
+    // A second finger a moment later: the line is not played yet again. The first door keeps the first turn
     if (!h.up) {
         f.fresh = true;
         down = down && late && (rode_ & kPlayedAgain) ? down | mine << n : down << 4 | mine;
@@ -84,14 +82,14 @@ void Sequencer::handKey(const LiveHit& h, uint64_t at) {
     Hand held = worlds_.hand(s);
     if (down) {
         f.keys = down;
-        f.due = down != held.keys || held.let != Hand::kHeld;   // (not one that came and went between two lines)
+        f.due = down != held.keys || held.let != Hand::kHeld;   // not one that came and went between two lines
         f.fresh &= f.due;
         if (!f.due || !late) return;
         takeHand(s, line);
     } else {
-        if (f.due && f.fresh) return;   // (let go again before its line came: one turn)
-        f.due = false;                  // (the last of several let go together: what waited was only the others' going)
-        const core::Tick let = line + (core::Tick)into - worlds::kLateKey;   // (let go a little after a line, it was meant for that line)
+        if (f.due && f.fresh) return;   // let go again before its line came: one turn
+        f.due = false;                  // what waited was only the others' going
+        const core::Tick let = line + (core::Tick)into - worlds::kLateKey;   // let go a little after a line, it was meant for that line
         if (let < held.from && !f.tap) held = f.was;
         held.let = let < held.from ? held.from : let;
         worlds_.hold(s, held);
@@ -109,21 +107,21 @@ void Sequencer::takeHand(int s, core::Tick line) {
     f.due = f.fresh = false;
 }
 
-// The order changed on the line just gone (HANDS): the lanes that ride and read another step now play the line again, from here, in a block that runs
-// no World (process). To PRINT and to a World that hears them it is one line, played once.
+// The lanes that ride and read another step now play the line just gone again, from here, in a block that runs no World (process). To PRINT and to a World that hears them it is one line,
+// played once.
 void Sequencer::rideAgain(uint32_t nowMs) {
-    if (ridePat_ != tp_.pat) return;   // (a Ground's last step, and the next one has its place)
+    if (ridePat_ != tp_.pat) return;   // a Ground's last step, and the next one has its place
     const uint32_t heard = heardLanes_, rode = rode_;
     const core::Tick line = core::tickOf((uint32_t)tp_.gstep, 0);
     uint16_t was[cap::kWorldSlots][2];
     memcpy(was, ride_, sizeof was);
     askRide(line);
-    uint32_t lanes = 0, riders = 0, back = 0, ahead = 0;   // who has another step on this line, and who on this one or, read ahead, on the next; both with those who follow them
+    uint32_t lanes = 0, riders = 0, back = 0, ahead = 0;   // another step on this line; on this one or, read ahead, on the next; both with those who follow them
     for (int s = 0; s < cap::kWorldSlots; ++s) {
         if (!(again_ >> s & 1)) continue;
         const uint32_t of = ridersOf(s);
         const auto other = [&](int k) { return ((was[s][k] ^ ride_[s][k]) & (worlds::kRideStep | worlds::kRideBack)) != 0; };
-        if (other(0) && !(rode & kPlayedAgain)) lanes |= of & rode;   // (else what sounds is right)
+        if (other(0) && !(rode & kPlayedAgain)) lanes |= of & rode;
         if (other(1)) riders |= of & early_;
     }
     riders |= lanes;
@@ -135,21 +133,21 @@ void Sequencer::rideAgain(uint32_t nowMs) {
         }
         if (riders >> li & 1) ahead |= with;
     }
-    // what they had queued from the line on goes, or from the next one where this one stands, and what has begun on it ends
+    // what they had queued goes, and what has begun ends
     for (int i = q_.count(); i-- > 0;) {
         Ev& e = q_.at(i);
         const uint32_t bit = 1u << e.note.lane;
         if (e.fx) continue;
-        if (e.start) { if ((e.from > line_ ? ahead : back) & bit && e.rule == OnStep && !(e.ghost & ~kLights)) { forget(e); removeAt(i); if (i < q_.count()) ++i; } }   // (another stands there now)
+        if (e.start) { if ((e.from > line_ ? ahead : back) & bit && e.rule == OnStep && !(e.ghost & ~kLights)) { forget(e); removeAt(i); if (i < q_.count()) ++i; } }
         else if (back & bit && e.rule == After && e.from >= line_) { e.rule = Fixed; e.at = clock_; }
     }
     q_.reorder();
     for (int li = 0; li < kLanes && ring_; ++li) if (ahead >> li & 1) ring_->again(li, line, back >> li & 1 ? HitRing::kSpare : 1);
     rode_ = (uint16_t)(lanes ? rode | kPlayedAgain : rode);
-    heardEarly_ |= early_ & riders;   // (a World has heard the next line's step, which now is not to be)
-    early_ = (uint16_t)((early_ & ~riders) | (riders & ~lanes));   // (as step() has it: they have played this line)
-    heardLanes_ = 0;                  // (and it hears this one once)
-    const bool turned = tp_.pstep == 0;   // (its last step, and it goes round: that step is still of the pass before)
+    heardEarly_ |= early_ & riders;   // a World has heard the next line's step, which now is not to be
+    early_ = (uint16_t)((early_ & ~riders) | (riders & ~lanes));   // as step() has it: they have played this line
+    heardLanes_ = 0;                  // and it hears this one once
+    const bool turned = tp_.pstep == 0;
     groundPass_ -= turned;
     stepLanes((uint32_t)tp_.gstep, line_, tp_.shownStep, riders, nowMs);
     groundPass_ += turned;

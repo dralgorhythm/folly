@@ -1554,7 +1554,7 @@ static void testBackdrops() {
         putFile(p, bad);
     }
     putFile("MY FOLLY/BD/bd00030.nbd", std::vector<uint8_t>(ff.begin(), ff.begin() + 5000));
-    putFile("MY FOLLY/BD/bd00031.nbd", figures);   // rows left out: only a sheet of figures may
+    putFile("MY FOLLY/BD/bd00031.nbd", figures);   // only a sheet of figures may leave rows out
     putFile("MY FOLLY/BD/bd01011.nbd", figures);
     std::vector<uint8_t> small = figures;
     small[5] = 15;
@@ -2014,7 +2014,7 @@ static void testKeepWhilePlaying() {
     CHECK(boot());
     board::card.checkSome(board::Card::kAllOfIt);
     project(5);
-    CHECK(board::card.beginKeep(*pj, {5, true}, *lib) && finish([] {}) == Keep::Failed);   // not the song this start loaded: only a stop may give it a slot
+    CHECK(board::card.beginKeep(*pj, {5, true}, *lib) && finish([] {}) == Keep::Failed);   // only a stop may give a slot to a song this start did not load
     CHECK(resumed(p) == 2);
     int n = 0;
     CHECK(keep(5, [&] {
