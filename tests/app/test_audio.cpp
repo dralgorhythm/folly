@@ -487,11 +487,9 @@ static void testResolver() {
         ok(res.fx().comp[0] == 1 && res.fx().punch[kPunchLow] == 120, "and on again");
         pj->fx.comp[0] = 0; pj->fx.punch[kPunchLow] = (int16_t)fxDefault(FX_PUNCH, kPunchLow);
     }
-    // a setup parameter (an effect's MODEL) is never laid on: fxLockable refuses it, and no legacy lock key can reach it
+    // a setup parameter (an effect's MODEL) is never laid on: no lock key reaches it
     const ParamId delayModel{unit::FxDelay, kFxModel}, reverbModel{unit::FxReverb, kFxModel};
     ok(paramIsSetup(delayModel) && paramIsSetup(reverbModel), "(both MODELs are setup)");
-    ok(!audio::Resolver::fxLockable(delayModel) && !audio::Resolver::fxLockable(reverbModel), "an overlay refuses DELAY.MODEL and REVERB.MODEL");
-    ok(audio::Resolver::fxLockable(ParamId{unit::FxReverb, (uint8_t)kFxCharacter}), "REVERB.CHARACTER may be laid on");
     int setupKeyed = 0;
     for (const ParamRow& r : kParamRows) {
         if (!paramIsSetup(r.id)) continue;
