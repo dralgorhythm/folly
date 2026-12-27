@@ -131,7 +131,9 @@ void Undo::land() {
     landsBare_ = false;
     tag_.landed = seenLanded_;
     if (n == 1) tag_.name = landing_;   // (count-ok: one)
+    else if (alike(n)) manyName(n);
     else tag_.name.num((int)n).add(" CHANGES ON THE LINE");
+    noneWait();
     wide_ = landingWide_;
     landingWide_ = false;
     at_ = 0;
@@ -200,7 +202,11 @@ void Undo::lookAt(size_t budget) {
                 if (!with_.c_str()[0]) tag_.name.add(" + ").add(landing_.c_str());
                 with_ = landing_;
                 if (j_.open()) j_.undoTag().name = tag_.name;
+            } else if (alike(seenLanded_ - tag_.landed)) {   // the last of several mutes was pressed as the line came: it has the others in it, and says so
+                manyName(seenLanded_ - tag_.landed);
+                if (j_.open()) j_.undoTag().name = tag_.name;
             }
+            if (tag_.landed != seenLanded_) noneWait();
             tag_.landed = seenLanded_;
             if (j_.open()) j_.undoTag().landed = seenLanded_;
         }
