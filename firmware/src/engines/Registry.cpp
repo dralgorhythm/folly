@@ -18,7 +18,7 @@ namespace engines {
 namespace {
 const EngineDesc* const kRows[] = {&drum::kDesc, &metal::kDesc, &fm::kDesc, &modal::kDesc, &string::kDesc, &prism::kDesc, &grain::kDesc,
     &bow::kDesc,
-};   // uniqueness and caps: tests/engines/test_drum.cpp (the rows are not constexpr)
+};   // uniqueness and caps: tests/engines/test_drum.cpp
 constexpr int kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 }  // namespace
 
@@ -38,7 +38,7 @@ const int16_t* presetValues(const EngineDesc& d, const char* name) {
 
 const ParamDef* paramsOf(UnitId id, int* count) {
     if (id == core::unit::Colour) { *count = colour::kParams; return colour::kParamDefs; }
-    if (const fx::lane::EffectDesc* e = fx::lane::find(id)) { *count = e->nParams; return e->params; }   // (a lane's effect is a unit with values, as an engine is)
+    if (const fx::lane::EffectDesc* e = fx::lane::find(id)) { *count = e->nParams; return e->params; }   // a lane's effect is a unit with values too
     const EngineDesc* d = find(id);
     if (!d) return nullptr;
     *count = d->nParams;

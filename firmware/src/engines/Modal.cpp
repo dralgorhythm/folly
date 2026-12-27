@@ -212,6 +212,8 @@ MODAL_COLD void keyGains(Patch& P, const Body& B) {
     for (int i = 0; i < kKeyPoints; ++i) P.key[i] = lean::fclamp(0.5f * kKeyEven * (mid - lean::fastLog2(sum[i])), -kKeyMaxOct, kKeyMaxOct);   // (half: a power's log)
 }
 
+int16_t asKnob(const int16_t* v, int i);   // v[i] as its knob could hold it (under the knobs, below)
+
 MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     Patch& P = *static_cast<Patch*>(out);
     memset(&P, 0, sizeof P);
@@ -222,10 +224,10 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.n = md.n;
     P.maxModes = kModes;
     for (int k = 0; k < md.n; ++k) { P.lr[k] = lean::fastLog2(md.m[k].ratio); P.amp[k] = md.m[k].amp; }
-    P.baseHz = dsp::hzOfTune(v[TUNE]);
-    P.stretch = (float)v[STRETCH] * (1.0f / 500.0f);
+    P.baseHz = dsp::hzOfTune(asKnob(v, TUNE));   // (TUNE, STRETCH, DAMP held: outside their ranges a mode's filter does not settle, and stays so for the next sound)
+    P.stretch = (float)asKnob(v, STRETCH) * (1.0f / 500.0f);
     P.decayS = (float)(v[DECAY] > 1 ? v[DECAY] : 1) * 0.001f;
-    P.damp = (float)v[DAMP] * 0.002f;   // 0..2: the decay falls with ratio^damp
+    P.damp = (float)asKnob(v, DAMP) * 0.002f;   // 0..2: the decay falls with ratio^damp
     P.pos = (float)v[POSITION] * 0.001f;
     P.bendOct = (float)v[BEND] * (0.1f / 12.0f);
     const float bendBlocks = (float)(v[BEND_TIME] > 1 ? v[BEND_TIME] : 1) * 0.001f * P.sr / (float)(2 * kCtl);
@@ -491,8 +493,9 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"BOUNCE", 0, 1000, 0, Display::Permille, kLv, nullptr},       {"RISE", 0, 1000, 0, Display::Ms, kLv, nullptr},
     {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Bipolar, kLv, nullptr},
 };
+int16_t asKnob(const int16_t* v, int i) { return dsp::held(kParamDefs[i], v[i]); }
 constexpr PageDef kPages[] = {
-    {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, NOISE_TONE, BOUNCE, RISE, SCATTER, VEL_HARD}},
+    {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, BOUNCE, RISE, SCATTER, NOISE_TONE}},
     {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, MATERIAL, STRETCH, BEND, BEND_TIME}},
 };
 

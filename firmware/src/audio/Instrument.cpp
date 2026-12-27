@@ -2,7 +2,7 @@
 #include "audio/Instrument.h"
 
 #include "audio/WaveBanks.h"
-#include "audio/HostRows.h"
+#include "engines/Registry.h"
 #include "engines/Points.h"
 #include "fx/lane/Steps.h"
 #include "engines/ColourParams.h"
@@ -68,7 +68,7 @@ DBOY_COLD void Instrument::init(double sampleRate, Project& pj, Transport& tp, c
     samplerPool_.init(cap::kSamplerVoices);   // the voices every sampler part and the audition draw from
     voicePool_.init(cap::kVoices);   // the voices every synth lane draws from (DTCM on the board)
     if (!lanes_) lanes_ = new EngineLanes;
-    lanes_->init((float)sampleRate, &voicePool_, nullptr, &lib, audio::hostArenaBytes());
+    lanes_->init((float)sampleRate, &voicePool_, &lib);
     lanes_->faderOutside(true);   // COLOUR runs in the lane (filter, drive, bits, rate, pan); LEVEL stays the fader after the amp (FxSection)
     for (int i = 0; i < kSounds; ++i) {
         type_[i] = kTypeUnset;
@@ -114,7 +114,7 @@ void Instrument::stopReading(const int16_t* lo, const int16_t* hi) {
     if (!push({ReqStopReading, 0, 0})) stopsAsked_ = stopsAsked_ - 1;
 }
 void Instrument::trySound(int part, const Sound& so, const FxSettings& fx) {
-    if (part < 0 || part >= kSounds || snd::sampler(*pj_, part) || !audio::rowOf(so.engine)) return;   // (an engine this build lacks)
+    if (part < 0 || part >= kSounds || snd::sampler(*pj_, part) || !engines::find(so.engine)) return;   // (an engine this build lacks)
     Trial& t = trial_[trialAt_ ^ 1];
     t.sound = so;
     t.fx = fx;
@@ -508,7 +508,7 @@ void Instrument::syncParts() {
             if (cap_[i] < sound(i).voices) sampler_[i].trim(cap_[i], 0.004f);
         }
         else {   // an engine row (DRUM, METAL, FM, MODAL, STRING...): its lane plays it through the C3 host
-            if (const engines::EngineDesc* row = audio::rowOf(kind)) {
+            if (const engines::EngineDesc* row = engines::find(kind)) {
                 const bool patch = (res_.dirty(i) & ~Resolver::kColourWords) || (banksMoved && kind == core::unit::Prism);
                 if (patch) ++laneGen_[i];
                 lanes_->bind(i, row, res_.eff(i).params, res_.colour(i), cap_[i], laneGen_[i]);   // (the cap is what the governor left of VOICES)
