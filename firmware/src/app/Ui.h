@@ -694,7 +694,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller, or says that it has none
     bool infoKnob_ = false;     // INFO held, and a knob turned since it went down: the small ring is about controllers and never clears the lane (#2095)
-    void learnFrom(int cc, int channel);
+    void learnFrom(int cc, int channel, int value);
+    void readLate();
+    bool listsRead_ = false;    // the card's two lists have been read: its MIDI.TXT and CABLES.TXT
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
     int morphAt_ = 0;           // where the pedal is, while it holds TEMP
     int groundNow() const { return tp_.pat < kGrounds ? tp_.pat : 0; }

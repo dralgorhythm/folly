@@ -616,6 +616,7 @@ void Ui::turn(int enc, int detents) {
     turnEnc_ = (int8_t)enc;   // its capsule lights while it turns (design 5)
     turnWay_ = {detents < 0 ? -1 : 1, gfx::tiltOf(clock_.nowMs() - turnAt_, turnWay_)};
     turnAt_ = clock_.nowMs();
+    tp_.patchWaits = onWires();   // (LANES: until the knob rests, cablesTick)
     settle();
     layers();
     if (TheatreKnobs* const t = theatre()) t->turned(enc, clock_.nowMs());
@@ -1484,6 +1485,7 @@ void Ui::pressKey(Key k) {
             break;
         }
         case Key::Stop:
+            if (!tp_.playing) tp_.hush = (uint8_t)(tp_.hush + 1);
             if (!tp_.playing && recLatched_) { recLatched_ = false; say(Toast::RecOff); }   // (it waited for PLAY: STOP calls it off)
             stop();
             tp_.shownStep = -1;
@@ -1903,6 +1905,7 @@ void Ui::cardNews(Toast why) {
     undo_.settled();
     keepDue_ = true;   // the card is back: it gets what it missed, and nothing if it has the song
     keepAt_ = clock_.nowMs();
+    if (!listsRead_) readLate();
 }
 
 void Ui::startedOn(const WorkPlace& at) {

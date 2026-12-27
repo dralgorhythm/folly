@@ -549,12 +549,24 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     midi::Echo echo_;   // what was sent, for when it comes back
     bool outOnly(int lane) const { return pj_->sounds[lane].out.plays == app::PLAYS_OUT; }
     void keyOut(int lane, int ch, int note, int vel, int pitch);
-    void tellPatch();
+    void tellPatch(int lane);
+    MidiHeld* heldPlace(int ch, int note);
+    void ctlOnward(int lane, const midi::Event& e);
+    void letGo();
+    void restThru();
+    void startsTurned();
+    void lateStart(uint32_t tick);
+    bool ledStill(int source) const;
     int patchOf(int lane) const;   // the patch it tells its machine, 0 none
     bool ownPatch(const midi::Event& e) const;
     bool backIn_ = false;   // the message being read is one of Folly's own, come back
     uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
     int patchLane_ = 0;
+    int rateIn_ = 0;             // RATE IN as the run's pulses were counted by
+    uint8_t hush_ = 0;           // Transport::hush as last seen
+    bool thruWas_ = false;
+    bool startsOut_ = false, lateStart_ = false;   // SENDS lets START out; the machine after this one waits for one, on a bar
+    uint16_t thruPedals_ = 0, thruBends_ = 0;      // the channels whose pedal, or bend, THRU has passed on and that are not back at rest
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
     uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
     bool sendOwn(const uint8_t* b, int n, bool passed = false);
