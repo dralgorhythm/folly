@@ -106,6 +106,10 @@ struct EngineDesc {
     UnitId          id;
     const char*     name;
     const ParamDef* params; uint8_t nParams;    // the engine's own parameters (COLOUR is the shared stage, not listed here)
+    // One of them the host knows by its name, TUNE. A knob called TUNE that shows Display::Pitch is where the whole sound lies: 600 plays a note as it is
+    // written and every 120 is an octave (app/Model.h kPlainTune, kTuneOctave). For a sound that follows the key or the chord the host brings it to a whole
+    // octave and counts those octaves in where the lane's notes lie (app/Params.cpp tuneToC, app::tunedBy). MOD held and a knob called TUNE turned aims a
+    // mover at PITCH, whatever it shows, where the engine has kBends (app/UiMovers.cpp). So call no other knob TUNE; an engine without one has none of this.
     const PageDef*  pages;  uint8_t nPages;     // a key's faces in list order (EXCITE, BODY first). The host owns the shared COLOUR page
     uint16_t        patchBytes;                 // <= cap::kPatchBytes
     uint16_t        voiceBytes;                 // <= cap::kVoiceBytes
