@@ -1206,6 +1206,39 @@ static void cableRun() {
     }
 }
 
+// The card's run with nothing in SYNC IN (Unplugged): a still pin passes; mains hum, one spike, or a run that doesn't listen can't
+static void unpluggedRun() {
+    enum Pin { Still, Hum, Spike, Deaf };
+    static Pin how;
+    std::unique_ptr<Project> a(new Project);
+    makeSong(*a, "A SONG", 1, 120, 0);
+    for (const Pin h : {Still, Hum, Spike, Deaf}) {
+        how = h;
+        Rig r(*a);
+        static double from;
+        r.inst->setSyncPins([] { const double t = gNow - from; return how == Hum ? fmod(t, 0.02) < 0.01 : how == Spike && t > 30 && t < 30.002; }, nullptr);
+        board::PartTour t(board::PartTour::Unplugged);
+        board::CableCount c;
+        std::string line;
+        int lines = 0;
+        r.key(Key::Play); r.seconds(1);   // (the run opens on a song that plays)
+        from = gNow;
+        for (int i = 0; i < 100000 && !t.done(); ++i) {
+            r.blocks(1);
+            if (i % 8) continue;
+            c.look(*r.pj, *r.tp);
+            if (t.step(*r.ui, *r.pj, *r.tp, r.sv.now)) { char s[200]; c.emptyLine(s, sizeof s, *r.tp); line = s; ++lines; printf("%s: %s", t.name(), s); }
+            if (t.started()) c.begin(*r.tp, {});
+            if (how == Deaf && t.at() == 0) r.tp->wires.set(Wire::PulsesIn, 0);
+        }
+        const auto says = [&](const char* w) { ok(line.find(w) != std::string::npos, std::string(w) + " in " + line); };
+        ok(lines == 1, "one part");
+        says(h == Still ? "sync=PASS" : h == Deaf ? "sync=NONE" : "sync=FAIL");
+        if (h == Still) says("listens=1 pulses_in=0 started=0 steps=0");
+        if (h == Hum) says("started=1");
+    }
+}
+
 int main() {
     projectFileInit();
     slicerInit();
@@ -1230,6 +1263,7 @@ int main() {
     keysOnScreen();
     lanesOut();
     cableRun();
+    unpluggedRun();
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

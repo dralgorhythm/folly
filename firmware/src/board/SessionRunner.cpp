@@ -156,7 +156,8 @@ static CableCount::Bytes midiBytes() {   // of one moment: again if a byte went 
     return b;
 }
 [[gnu::noinline]] static void cableLine() {   // after its part's line, whose text it takes the place of
-    const int n = gS->cables.line(gS->partLine, sizeof(gS->partLine), transport, midiBytes());
+    const int n = gRun->parts == SessionParts::Unplugged ? gS->cables.emptyLine(gS->partLine, sizeof(gS->partLine), transport)
+                                                         : gS->cables.line(gS->partLine, sizeof(gS->partLine), transport, midiBytes());
     writeDiag(gS->partLine, (size_t)n);
 }
 
@@ -372,7 +373,7 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     }
     bool partsDone = false;
     if (gRun->parts != SessionParts::None && gS->settled) {
-        const bool cabled = gRun->parts == SessionParts::Cables;
+        const bool cabled = gRun->parts == SessionParts::Cables || gRun->parts == SessionParts::Unplugged;
         if (cabled) gS->cables.look(*project, transport);
         const bool over = gS->parts.step(*ui, *project, transport, now);
         if (over) partLine(now);
