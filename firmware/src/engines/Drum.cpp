@@ -96,7 +96,7 @@ void compileLayer(const int16_t* v, int a, int d, float sr, LayerPatch& p) {
         const float ring = p.src != kNoiseBp && p.q > 1.0f ? 1.0f / sqrtf(p.q) : 1.0f;
         p.noiseGain = fminf(fmaxf(0.3f / rms, 1.0f), 4.0f) * ring;
     }
-    p.phase0 = (float)v[d + A_PHASE] * 0.001f;
+    p.phase0 = (float)asKnob(v, d + A_PHASE) * 0.001f;   // (held: the wave is a line outside one turn)
     p.attackN = (int32_t)((float)v[a + A_ATTACK] * 1e-4f * sr + 0.5f);
     p.attackStep = p.attackN > 0 ? 1.0f / (float)p.attackN : 0.0f;
     p.decayN = (int32_t)((float)v[a + A_DECAY] * 0.001f * sr + 0.5f);

@@ -664,6 +664,10 @@ int main() {
             if (how == 2) h.compileSpare(0, v);
             h.start(0, hit(0), how == 1 ? v : nullptr, how == 2);
             run(h, 0, 4096, &out);
+            h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // and the sound a player would put back, that note still ringing: the lane comes back
+            for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
+            h.start(0, hit(0), nullptr, false);
+            run(h, 0, 4096, &out);
         };
         int engines = 0, outside = 0, trials = 0;
         const auto tried = [&](const engines::EngineDesc* d, const Values& wild, const char* what) {
@@ -673,7 +677,7 @@ int main() {
                 std::vector<float> a;
                 sounds(d, wild.engine, how, a);
                 bool numbers = !a.empty();
-                for (const float x : a) numbers = numbers && std::isfinite(x);
+                for (const float x : a) numbers = numbers && std::fabs(x) < 1000.0f;   // (60 dB over full scale: a filter gone, not a level turned up; no number fails it too)
                 if (!numbers) {
                     std::printf("   %s, %s, way %d: a sample that is no number:", d->name, what, how);
                     for (int i = 0; i < d->nParams; ++i) if (wild.engine[i] < d->params[i].lo || wild.engine[i] > d->params[i].hi) std::printf(" %s=%d", d->params[i].name, wild.engine[i]);
