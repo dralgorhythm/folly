@@ -2,6 +2,7 @@
 
 #include <stdio.h>
 
+#include "app/FactoryKits.h"
 #include "app/FxParams.h"
 #include "app/Model.h"
 #include "app/Spelling.h"
@@ -601,19 +602,18 @@ void goldMovers(Panel& p) {
     }
 }
 void kite(Panel& p) { song(p, "KITE SEASON"); }
-void loopIn(Panel& p) {   // on every lane, so that the voices are the samplers' whatever kit is on the card
+void loopIn(Panel& p) {   // the samples every firmware has, on every lane: which kit is on the card doesn't matter
     stop(p);
-    const app::Sound* from = nullptr;
-    for (const app::Sound& s : p.pj.sounds) if (s.engine == core::unit::Sampler) from = &s;
-    if (from) {
-        const app::Sound one = *from;
-        for (app::Sound& s : p.pj.sounds) {
-            s = one;
-            s.params[app::lanePageIndex(app::PG_SMP) * app::kParamsPerPage + 3] = 2;   // count-ok: PLAY at LOOP
-            s.params[app::lanePageIndex(app::PG_LOOP) * app::kParamsPerPage + app::LP_IN] = 64;   // count-ok: half way
-        }
-        app::refreshIdle(p.pj);
+    for (int l = 0; l < cap::kLanes; ++l) {
+        app::Sound& s = p.pj.sounds[l];
+        app::makeSound(s, core::unit::Sampler, engines::paramsOf);
+        app::defaultSampler(s.params);
+        int16_t* const sample = s.params + app::lanePageIndex(app::PG_SMP) * app::kParamsPerPage;
+        sample[0] = (int16_t)l;
+        sample[3] = 2;   // count-ok: PLAY at LOOP
+        s.params[app::lanePageIndex(app::PG_LOOP) * app::kParamsPerPage + app::LP_IN] = 64;   // count-ok: half way
     }
+    app::refreshIdle(p.pj);
     play(p);
 }
 void struck(Panel& p, core::UnitId id, int from) {   // every synth lane on the engine, its knobs from `from` on at three quarters

@@ -12,6 +12,7 @@
 #include "app/ProjectFile.h"
 #include "engines/Fm.h"
 #include "engines/Modal.h"
+#include "engines/String.h"
 #include "worlds/Registry.h"
 #include "worlds/Switchyard.h"
 
@@ -300,12 +301,39 @@ int main() {
         check(parts[0].keys == 5 && parts[1].lit == PlayKeys::kNotes && !parts[2].lit, std::to_string(parts[0].keys) + " notes held, then " + std::to_string(parts[1].lit) + " lit, then none");   // count-ok: a hand
         check(r.ui->recOn(), "and the last part is a take");
     }
-    {   // the knobs that filled the pages, where a part says they are
+    {   // the knobs that filled the pages: on where a part says so, and none past what the instrument takes
         Rig r;
         makeDemo(*r.pj);
-        const std::vector<PartSeen> parts = playParts(r, board::PartTour::NewKnobs);
-        for (const PartSeen& p : parts) check(p.song == "KITE SEASON" && p.lanesOn == kLanes, p.name + ": KITE SEASON, every lane on");
-        for (const Sound& s : r.pj->sounds) check(s.engine == core::unit::Fm ? s.params[engines::fm::IDX_HOLD] > 0 && s.params[engines::fm::BEND] > 0 : s.engine == core::unit::Sampler, "the last part's synth lanes hold and bend");
+        static Project other, was;
+        r.tp.song.other = &other;
+        board::PartTour t(board::PartTour::NewKnobs);
+        std::map<std::string, int> on;
+        for (int i = 0; i < 1000000 && !t.done(); ++i) {
+            if (r.tp.playing) r.play(8); else { r.sv.now += 21; r.ui->tick(); }
+            if (!t.step(*r.ui, *r.pj, r.tp, r.sv.now)) continue;
+            const std::string name = t.name();
+            was = *r.pj;
+            sanitize(*r.pj);
+            check(memcmp((const void*)&was, (const void*)r.pj, sizeof(Project)) == 0, name + ": every knob inside its range");
+            int lanes = 0, movers = 0;
+            for (const Sound& s : r.pj->sounds) {
+                lanes += !s.mute;
+                on[name + " cut"] += s.colour[engines::colour::LOW_CUT] > 20;   // count-ok: Hz, where it is off
+                on[name + " width"] += s.colour[engines::colour::WIDTH] != 100;   // count-ok: percent
+                on[name + " loop"] += s.engine == core::unit::Sampler && s.params[lanePageIndex(PG_LOOP) * kParamsPerPage + LP_IN] > 0 && s.params[lanePageIndex(PG_SMP) * kParamsPerPage + 3] == 2;   // count-ok: PLAY at LOOP
+                on[name + " struck"] += (s.engine == core::unit::Modal && s.params[engines::modal::BOUNCE] > 0) || (s.engine == core::unit::String && s.params[engines::string::WOOD] > 0) || (s.engine == core::unit::Fm && s.params[engines::fm::BEND] > 0);
+            }
+            for (const Mover& m : r.pj->mixMovers) movers += m.source != MSRC_OFF && isMixTarget(m.target) && m.depth != 0;
+            on[name + " movers"] = movers;
+            on[name + " mix"] = r.pj->fx.punch[kPunchLowCut] > 0 && r.pj->fx.punch[kPunchKeepLow] > 0 && r.pj->fx.comp[0] == 1;
+            check(r.tp.playing && lanes == kLanes && std::string(r.pj->name) == "KITE SEASON", name + ": KITE SEASON plays, every lane on");
+        }
+        check(on["AS IT IS movers"] == 0 && !on["AS IT IS mix"] && on["AS IT IS cut"] < kLanes, "as it is");
+        check(on["LANES' LOW CUT cut"] == kLanes && on["LANES' LOW CUT width"] < kLanes && on["LANES' LOW CUT, TILT, WIDTH width"] == kLanes, "the strips, one stage and then three");
+        check(on["THE MIX'S OWN mix"] && on["THE MIX'S OWN cut"] < kLanes && on["FOUR GOLD MOVERS movers"] == cap::kMovers && !on["FOUR GOLD MOVERS mix"], "the mix's own, then its movers, each by itself");
+        check(on["ALL OF THESE cut"] == kLanes && on["ALL OF THESE mix"] && on["ALL OF THESE movers"] == cap::kMovers, "then all of them");
+        check(on["LOOP IN, EVERY LANE loop"] == kLanes, std::to_string(on["LOOP IN, EVERY LANE loop"]) + " lanes loop from the middle");
+        for (const char* n : {"MODAL, STRUCK AGAIN struck", "STRING, STRUCK AGAIN, BOXED struck", "FM, HELD AND BENT struck"}) check(on[n] >= 6, std::string(n) + ": " + std::to_string(on[n]));   // count-ok: KITE SEASON's synth lanes
     }
     {
         Rig r;
