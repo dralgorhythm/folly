@@ -278,14 +278,17 @@ void borrowed() {
     down(r, Key::Mixer); wait(r, 300); r.key(Key::Osc1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::World, "another page opened meanwhile stays");
 }
 void prismLane(Rig& r) { start(r); makeSound(r.sound(3), core::unit::Prism, engines::paramsOf); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); wait(r, 50); }
-void behindTheKnobs() {   // the knob key held: each knob is the one behind it, and the scene stays
+void behindTheKnobs() {   // the knob key held: each knob is the one behind it, and the scene stays until one of them turns
     Rig r; prismLane(r);
     auto& p = r.sound(3).params;
     r.key(Key::Flt2);
     const int page = r.ui->page(), cut = p[engines::prism::CUTOFF], cut2 = p[engines::prism::F2_CUT];
     down(r, Key::Spare); wait(r, 50);
     ok(knob(r, 3) == "BALANCE" && r.ui->page() == page, "PRISM's FILTER: the second one's knobs, on the same scene");
-    r.ui->handTurn(0, -1); wait(r, 50); r.ui->handTurn(0, -1); up(r, Key::Spare);
+    ok(p[engines::prism::F2_TYPE] == 0, "(FILTER 2 is off)");
+    r.ui->handTurn(0, -1); wait(r, 50); ok(r.ui->page() == page, "a knob that waits for another moves nothing there: the scene stays");
+    p[engines::prism::F2_TYPE] = 1; r.ui->handTurn(0, -1); ok(r.ui->page() != page && knob(r, 3) == "BALANCE", "turned: the scene of the page they are on");
+    up(r, Key::Spare); ok(r.ui->page() == page, "let go: the first one's again");
     ok(p[engines::prism::F2_CUT] < cut2 && p[engines::prism::CUTOFF] == cut && knob(r, 3) == "DECAY", "... turned, and let go: the first again");
     r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] == cut, "what is left of the turn does not reach the first");
     wait(r, 400); r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] < cut, "... the next one does");

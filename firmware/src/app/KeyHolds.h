@@ -32,6 +32,7 @@ struct KeyHolds {
     uint32_t borrowAt = 0, groundAt = 0;
     int lent = 0;                        // the page it opened (Ui::spotShown)
     int front = -1;                      // the sound page the knob key turned over: what lies behind it is on show; -1: none
+    bool seen = false;                   // ... and one of those knobs has turned: their own scene is there, until the key is let go
     int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
     int8_t spent = -1;                   // the knob that was turning when a borrowed page went
     uint32_t spentAt = 0, verbAt = 0;
