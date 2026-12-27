@@ -19,7 +19,7 @@ BEGIN, END = "<!-- tools/resources.py writes from here -->\n", "<!-- to here -->
 # what goes on a card beside the build that ships: what it adds to FLASH
 CARDS = {"the same with a board session (`DBOY_BOARD_SESSION`)": ["-DDBOY_BOARD_SESSION=ON"]}
 REGIONS = {"FLASH": "", "ITCMRAM": " (its limit is `gen_itcm.py --budget`)", "DTCMRAM": "", "RAM_D1": " (with the code of `d1_code.ld`)", "RAM_D2": " (PRISM's and FM's code)", "RAM_D3": "",
-           "PACKED": ": the end of the SDRAM, what flash holds packed"}
+           "NOTES": ": the start of the SDRAM, what the pages remember", "PACKED": ": the end of the SDRAM, what flash holds packed"}
 SONGS = 5   # the dearest ones listed
 kb = lambda n: f"{n / 1024:,.1f} KB"
 

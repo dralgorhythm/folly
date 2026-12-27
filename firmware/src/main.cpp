@@ -310,8 +310,8 @@ int main() {
 
 [[gnu::noinline]] static void startAndLoop() {
     bootAt("unpacked");
-    memory::makeLate();          // the instrument and the transport (board/MadeLate.cpp)
     memory::sdramHeapEnable();   // from here on `new` comes from SDRAM (see SdramHeap.h)
+    memory::makeLate();          // the instrument and the transport (board/MadeLate.cpp), and what the pages remember
     board::debugHookEarly();     // the debug mailbox's RAM (SRAM1/2) clocked and cleared before the audio interrupt writes it
     perf::cycleCounterEnable();
 
