@@ -3,7 +3,6 @@
 #include "gfx/Backdrop.h"
 #include "gfx/scenes/Shapes.h"
 
-// The live half of the start-up picture: everything here is a fill on the 3 px art grid, so it sits in the baked scenery as one craft.
 namespace gfx {
 namespace {
 
@@ -24,7 +23,7 @@ int isqrt(int v) {
     return r;
 }
 
-// a disc of art px whose centres lie in radius r (+ half a px), one fill per run of equal rows
+// The art px whose centres lie in radius r (+ half a px), one fill per run of equal rows.
 void disc(Canvas& cv, int cx, int cy, int r, uint32_t c, int alpha) {
     int runY = -r, runW = -1;
     for (int y = -r; y <= r + 1; ++y) {
@@ -41,11 +40,11 @@ void disc(Canvas& cv, int cx, int cy, int r, uint32_t c, int alpha) {
     }
 }
 
-// The water on art row y, [l, r); none: they are equal
+// The water on art row y, [l, r); none: they are equal.
 struct Water { int l, r; };
 Water waterAt(int y) { const Span& s = kPond[y - kWaterY]; return {s.l, kWidth / kArt - s.in}; }
 
-// the lit fraction, 0..256
+// Returns the lit fraction, 0..256.
 int drawMoon(Canvas& cv, uint8_t phase) {
     const int c = scenes::nearest(256.0f * cosf((float)phase * (6.2831853f / (float)kPhases)));
     disc(cv, kMoonX, kMoonY, kMoonR + 4, kMoonRim, 128);
@@ -57,8 +56,8 @@ int drawMoon(Canvas& cv, uint8_t phase) {
         const int a = phase < 128 ? t : -w, b = phase < 128 ? w : -t;
         cell(cv, kMoonX + a, kMoonY + y, b - a, 1, kMoonLit);
     }
-    if (phase > 31 && phase < 225) {   // two craters, where the light reaches them
-        const int crater[2][3] = {{-4, -3, 2}, {3, 5, 1}};   // count-ok: two craters drawn, (dx, dy, r) each
+    if (phase > 31 && phase < 225) {
+        const int crater[2][3] = {{-4, -3, 2}, {3, 5, 1}};   // (dx, dy, r) each
         for (const auto& k : crater) {
             const int dx = k[0];
             const bool lit = phase < 128 ? dx * 256 >= kMoonR * c : dx * 256 <= -kMoonR * c;
@@ -68,7 +67,7 @@ int drawMoon(Canvas& cv, uint8_t phase) {
     return (256 - c) / 2;
 }
 
-// the moon's path on the water: broken dashes under it, as wide as the moon is lit
+// The moon's path on the water, as wide as the moon is lit.
 void drawGlade(Canvas& cv, int frac) {
     if (frac < 10) return;
     int k = 0;
@@ -87,7 +86,6 @@ uint32_t emblemColour(const Stone& st, bool on, int kind) {   // kind 0 fill, 1 
     return kind == 0 ? base : kind == 1 ? mix(base, 0xFFFFFF, 140) : mix(base, kFace, 77);
 }
 
-// The runs of one emblem row: f(column, length, kind), kind 0 the colour, 1 its lit edge, 2 a dark lamp
 template <typename F>
 void runs(EmblemRow row, F f) {
     auto kindAt = [&](int k) { return (int)(row >> 2 * k & 3) - 1; };
@@ -100,8 +98,7 @@ void runs(EmblemRow row, F f) {
     }
 }
 
-// One row of a stone, r = -1..kStone (the cast shadow rings it), drawn at art row y shifted by dx, kept inside [l, rgt), each colour
-// passed through `tint`. Used for the reflection, where every other row is drawn on its own.
+// For the reflection: r = -1..kStone (the cast shadow rings it), at art row y shifted by dx, kept inside [l, rgt), each colour passed through `tint`.
 template <typename Tint>
 void stoneRow(Canvas& cv, const Stone& st, bool on, int r, int y, int dx, int l, int rgt, Tint tint) {
     auto put = [&](int x, int w, uint32_t c) {
@@ -126,7 +123,7 @@ void stoneRow(Canvas& cv, const Stone& st, bool on, int r, int y, int dx, int l,
 
 void drawStone(Canvas& cv, const Stone& st, bool on) {
     const int x0 = st.x, y0 = st.y;
-    if (on) disc(cv, x0 + kStone / 2, y0 + kStone / 2, 13, st.colour, 40);   // its glow on the night
+    if (on) disc(cv, x0 + kStone / 2, y0 + kStone / 2, 13, st.colour, 40);
     cell(cv, x0 - 1, y0 - 1, kStone + 2, kStone + 2, kShadow);
     cell(cv, x0, y0, kStone, kStone, kRim);
     cell(cv, x0, y0, kStone, 1, kRimLit);
@@ -136,7 +133,6 @@ void drawStone(Canvas& cv, const Stone& st, bool on) {
         runs(st.rows[er], [&](int k, int n, int kind) { cell(cv, x0 + 2 + k, y0 + 2 + er, n, 1, emblemColour(st, on, kind)); });
 }
 
-// The stone mirrored at the waterline: every other row, rippled, half way to the water's colour, inside the pond
 void drawReflection(Canvas& cv, const Stone& st, bool on) {
     for (int r = -1; r <= kStone; ++r) {
         const int ry = 2 * kWaterY - (st.y + r);
@@ -147,8 +143,8 @@ void drawReflection(Canvas& cv, const Stone& st, bool on) {
     }
 }
 
-// The plain mark's ground: the scenery's sky bands down to the far bank, and the bank (tools/art/splash.py P[...])
-constexpr uint32_t kSky[] = {0x0E111C, 0x131828, 0x191F31, 0x1F253A};   // count-ok: the scenery's four sky bands
+// The plain mark's ground, in the scenery's colours (tools/art/splash.py P[...]).
+constexpr uint32_t kSky[] = {0x0E111C, 0x131828, 0x191F31, 0x1F253A};
 constexpr uint32_t kBank = 0x16241D, kStoneC = 0xB7AE9A, kStoneLit = 0xDCD3BD, kStoneShade = 0x6E675C;
 constexpr int kSkyTop = 14, kSkyBand = 16, kBankY = kWaterY - 6;
 
@@ -165,9 +161,9 @@ const Backdrop* gScenery = nullptr;
 }  // namespace
 
 namespace splash {
-// The word in plain stone, lit as the scenery lights it (from above and the moon's side), with its cast shadow; one fill per run of cells
+// Lit as the scenery lights it, from above and the moon's side.
 void drawWord(Canvas& cv, int left, int top, int s) {
-    for (int pass = 0; pass < 2; ++pass)   // count-ok: two passes, the cast shadow under every cell, then the stone
+    for (int pass = 0; pass < 2; ++pass)
         for (int r = 0; r < kWordRows; ++r)
             for (int k = 0; k < kWord.cols;) {
                 if (!wordCell(r, k)) { ++k; continue; }

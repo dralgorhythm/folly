@@ -5,12 +5,10 @@
 
 namespace gfx {
 
-// Room for a picture a scene works out as it plays (a live Backdrop), one a scene, at namespace scope: `SheetRoom gSheet(bytes);`. The first Canvas takes
-// it, at start-up, as it unpacks the fonts: after that the board's heap is sealed (memory/SdramHeap.h), and a scene that took its own when it was
-// first seen took it then.
+// Room for a picture a scene works out as it plays (a live Backdrop), one a scene; it must be at namespace scope. The first Canvas takes it, at start-up: after that the board's heap is sealed (memory/SdramHeap.h).
 class SheetRoom {
    public:
-    // (inline in the static constructor that calls it: a scene's own code is packed, and nothing packed is there yet)
+    // inline in the static constructor that calls it: a scene's own code is packed, and nothing packed is there yet
     [[gnu::always_inline]] explicit SheetRoom(size_t bytes) : bytes_(bytes), next_(first()) { first() = this; }
     SheetRoom(const SheetRoom&) = delete;
     SheetRoom& operator=(const SheetRoom&) = delete;

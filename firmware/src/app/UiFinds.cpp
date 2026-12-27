@@ -1,7 +1,7 @@
 #include "app/Ui.h"
 #include "app/Toasts.h"
 
-// FINDS on the panel (app/Finds.h): what it is shown of a pass, and how it tells: after STOP, one name after another.
+// FINDS on the panel (app/Finds.h): it tells after STOP, one name after another.
 namespace app {
 
 void Ui::findsTick() {
@@ -9,12 +9,12 @@ void Ui::findsTick() {
     FindsIn in{pj_, lib_};
     in.ground = tp_.pat < kGrounds ? tp_.pat : 0;
     in.ownSong = undo_.beside.slot >= 0;
-    in.bent = tp_.temp.held && tp_.temp.n >= 2;   // count-ok: one value is a turn, two are a sound
+    in.bent = tp_.temp.held && tp_.temp.n >= 2;   // one value is a turn, two are a sound
     for (int s = 0; s < cap::kSendSlots; ++s) in.thrown[s] = thrown(s);
     finds_.tick(in, tp_, !quiet);
     const uint32_t now = clock_.nowMs();
     findsMode_.porch(finds_.across());
-    if (onFinds()) dirty();   // (its water moves)
+    if (onFinds()) dirty();   // its water moves
     if (onCredits()) { creditsMode_.tick(now); dirty(); }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
@@ -27,7 +27,7 @@ void Ui::findsTick() {
         return;
     }
     if (const int r = finds_.tell(); r >= 0) {
-        if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place) findsMode_.entered(now);   // (found in another place: the shore shows where)
+        if (onFinds() && findsMode_.inPlace() && kFindRows[r].place != kFindRows[findsMode_.picked()].place) findsMode_.entered(now);   // found in another place: the shore shows where
         findsMode_.turnedUp(r, now, onFinds());
         say(Toast::NameFound, kFindRows[r].name);
         lastTold_ = finds_.all() && !finds_.across();
@@ -35,9 +35,9 @@ void Ui::findsTick() {
     }
 }
 
-// (noinline: their text must not lie on the stack under the rest of a pass)
+// noinline: their text must not lie on the stack under the rest of a pass
 __attribute__((noinline)) void Ui::writeFinds() {
-    finds_.wrote();   // (one try, as with the controllers: a card that takes no writes says so)
+    finds_.wrote();   // one try: a card that takes no writes says so
     Str<Finds::kText> text;
     finds_.print(text);
     if (!card_.writeText(CardText::Finds, text.c_str(), (size_t)text.size()) && card_.cardProblem() != Toast::None) say(card_.cardProblem());

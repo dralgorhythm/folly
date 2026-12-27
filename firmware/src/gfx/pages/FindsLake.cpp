@@ -1,7 +1,7 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// The high lake of FINDS: snow and still water under the mountains, the last of the sun on their tops. Painted by tools/art/finds_lake.py
+// The high lake of FINDS. Painted by tools/art/finds_lake.py.
 namespace gfx::page {
 namespace {
 
@@ -31,14 +31,14 @@ constexpr uint8_t kBackToFront[kFindsAPlace] = {LIGHTS, STARS, MOON, BALLOON, CA
 Seen seen(const Thing& a) {
     Seen s = a.s;
     int k = 0;
-    if (a.i == CABIN) { constexpr uint8_t kChimes[] = {1, 2, 3, 2, 1, 0, 0, 0, 0, 0}; k = kChimes[(int)(a.t * 5.0f) % (int)sizeof(kChimes)]; }   // a breath of wind, then none
-    if (a.i == STONES) { constexpr uint8_t kStrikes[] = {2, 1, 0, 2, 1, 2, 1, 2, 2, 1, 0, 0, 0, 0}; k = kStrikes[(int)(a.t * 6.0f) % (int)sizeof(kStrikes)]; }   // one, and what follows it, closer and closer
+    if (a.i == CABIN) { constexpr uint8_t kChimes[] = {1, 2, 3, 2, 1, 0, 0, 0, 0, 0}; k = kChimes[(int)(a.t * 5.0f) % (int)sizeof(kChimes)]; }
+    if (a.i == STONES) { constexpr uint8_t kStrikes[] = {2, 1, 0, 2, 1, 2, 1, 2, 2, 1, 0, 0, 0, 0}; k = kStrikes[(int)(a.t * 6.0f) % (int)sizeof(kStrikes)]; }
     if (a.i == TELESCOPE) k = 1 + (sinf(a.t * 0.9f) > 0.0f);
     if (a.i == BALLOON) {
         s.off = {nearest(9.0f * sinf(a.t * 0.25f)) * kPx, nearest(3.0f * sinf(a.t * 0.7f)) * kPx};
-        k = cosf(a.t * 0.7f) < -0.2f;   // its flame, as it sinks
+        k = cosf(a.t * 0.7f) < -0.2f;
     }
-    if (a.i == HARE) {   // two hops, and a rest
+    if (a.i == HARE) {
         constexpr float kEvery = 3.2f, kHop = 0.36f;
         const float u = a.t - floorf(a.t / kEvery) * kEvery;
         if (u < 2.0f * kHop) s.off.y = -nearest(7.0f * fabsf(sinf(kPi * u / kHop))) * kPx;
@@ -47,7 +47,6 @@ Seen seen(const Thing& a) {
     return s;
 }
 
-// The northern lights: a curtain of rays on a hem that wanders, green at its foot and violet above
 constexpr int kRays = 80, kRay = kWidth / kPx / kRays;   // art pixels a ray is wide
 float hem(float x, float t) { return 51.0f + 5.0f * sinf(x * 0.021f + t * 0.35f) + 2.0f * sinf(x * 0.07f - t * 0.5f); }
 float tall(float x, float t) { return 17.0f + 6.0f * sinf(x * 0.034f + t * 0.6f) + 4.0f * sinf(x * 0.31f + 3.0f * sinf(x * 0.05f + t * 0.3f)); }
@@ -77,7 +76,7 @@ void constellation(const Thing& a, bool found) {
     constexpr int kStep = 4;   // art pixels between the dots of a line
     if (found)
         for (int k = 0; k < kStarN; ++k) {
-            const Spot p = kDots[k], q = k + 1 < kStarN ? kDots[k + 1] : kDots[3];   // count-ok: the last closes on the fourth
+            const Spot p = kDots[k], q = k + 1 < kStarN ? kDots[k + 1] : kDots[3];   // the last closes on the fourth
             const float dx = (float)(q.x - p.x), dy = (float)(q.y - p.y), n = sqrtf(dx * dx + dy * dy);
             for (float d = 1.0f + (float)kStep; d < n; d += (float)kStep) a.cv.fill((p.x + nearest(dx * d / n)) * kPx, (p.y + nearest(dy * d / n)) * kPx, kPx, kPx, 0xb8b4e0, nearest(150.0f * a.g));
         }
@@ -99,15 +98,15 @@ void gone(const Thing& a) {
 
 void around(const Thing& a) {
     shadow(a);
-    if (a.i == LIGHTS)   // the lake has them too
-        for (int k = 0; k < 9; ++k) {   // count-ok: glints
+    if (a.i == LIGHTS)
+        for (int k = 0; k < 9; ++k) {
             const float n = (float)k, x = 92.0f + 15.0f * n + 5.0f * sinf(a.t * 0.5f + 2.3f * n);
             a.cv.fill(nearest(x) * kPx, (106 + k * 5 % 9) * kPx, (6 + k * 3 % 7) * kPx, kPx, 0x5cd0a8, nearest((90.0f + 50.0f * sinf(a.t * 0.9f + 1.9f * n)) * a.g));
         }
     if (a.i == MOON) {
         const float r = 17.0f + 1.2f * sinf(a.t * 0.8f);
         glow(a.cv, 192.5f, 38.5f, r, r, 0xf0dcd0, 0.32f * a.g);
-        for (int k = 0; k < 8; ++k) {   // count-ok: its road over the water
+        for (int k = 0; k < 8; ++k) {
             constexpr int8_t kWide[] = {5, 3, 6, 4, 5, 3, 2, 2};
             const int w = kWide[k];
             a.cv.fill((192 - w + nearest(1.4f * sinf(a.t * 1.3f + 2.6f * (float)k))) * kPx, (103 + 2 * k) * kPx, 2 * w * kPx, kPx, 0xf8e8d0, nearest(200.0f * a.g));
@@ -116,13 +115,13 @@ void around(const Thing& a) {
     if (a.i == CABIN) {
         glow(a.cv, 37.0f, 113.0f, 16.0f, 3.6f, 0xffc880, (0.6f + 0.05f * sinf(a.t * 3.0f)) * a.g);
         glow(a.cv, 56.0f, 112.0f, 8.0f, 2.6f, 0xffc880, 0.5f * a.g);
-        for (int k = 0; k < 5; ++k) {   // count-ok: its smoke
+        for (int k = 0; k < 5; ++k) {
             const float at = a.t * 0.22f + (float)k * 0.2f, u = at - floorf(at), r = 1.4f + 2.0f * u;
             const float x = 53.5f + 8.0f * u * u + 1.6f * sinf(5.0f * u), y = 73.0f - 20.0f * u;
             a.cv.fill(nearest(x - r) * kPx, nearest(y - r) * kPx, nearest(2.0f * r) * kPx, nearest(2.0f * r) * kPx, 0xd0c4dc, nearest(150.0f * (1.0f - u) * a.g), kPx);
         }
     }
-    if (a.i == STONES && a.s.pose.ink.x == a.look().poses[2].ink.x && a.s.pose.ink.y == a.look().poses[2].ink.y)   // count-ok: struck
+    if (a.i == STONES && a.s.pose.ink.x == a.look().poses[2].ink.x && a.s.pose.ink.y == a.look().poses[2].ink.y)
         for (const Spot p : {Spot{250, 109}, {268, 104}, {285, 110}}) glow(a.cv, (float)p.x, (float)p.y, 8.0f, 9.0f, 0x9cf0dc, 0.4f * a.g);
 }
 
@@ -130,7 +129,7 @@ void there(const Thing& a) {
     if (a.i == LIGHTS) aurora(a);
     else if (a.i == STARS) constellation(a, true);
     else stands(a);
-    if (a.i == TELESCOPE) {   // a glint on its glass
+    if (a.i == TELESCOPE) {
         const float b = sinf(a.t * 2.0f);
         if (b > 0.0f) glow(a.cv, 94.0f, 120.0f, 1.0f + 4.0f * b, 1.0f + 4.0f * b, 0xfff4d8, 0.8f * b * a.g);
     }

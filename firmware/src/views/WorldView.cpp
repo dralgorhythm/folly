@@ -20,10 +20,10 @@ namespace {
 const gfx::BackdropShelf* gShelf = nullptr;
 
 struct State {
-    worlds::SlotView v;          // the slot, copied whole
-    const gfx::Backdrop* bd;     // its world's backdrop, or null
+    worlds::SlotView v;          // copied whole
+    const gfx::Backdrop* bd;     // its world's, or null
     uint8_t channel;             // the selected lane's channel on it, or worlds::kNoChannel
-    bool choosing;               // the top knobs pick the world (B10)
+    bool choosing;               // the top knobs pick the world
     uint32_t lane[cap::kWorldChannels], part[cap::kWorldChannels];   // FaceIn::lane and ::part
     int8_t preset;               // the preset its setup is, or -1
     int8_t slot;                 // A or B
@@ -37,7 +37,7 @@ struct State {
 };
 static_assert(sizeof(State) <= cap::kViewStateBytes, "the WORLD view's state over C4's cap");
 
-// `d` as PLAY starts it: reset, and its first tick run (what it draws from is worked out there)
+// `d` as PLAY starts it: reset, and its first tick run (what it draws from is worked out there).
 void startView(worlds::SlotView& v, const worlds::WorldDesc& d, const uint8_t* knobs, uint32_t seed) {
     v.desc = &d;
     memcpy(v.knobs, knobs, sizeof(v.knobs));
@@ -53,7 +53,7 @@ void startView(worlds::SlotView& v, const worlds::WorldDesc& d, const uint8_t* k
     for (int i = 0; i < cap::kReadings; ++i) v.readings[i] = out.readings[i];
 }
 
-// Energy's ghosts: a channel whose hits rank over the Energy playing still flashes in its scene, but greyed, and turns solid as Energy lets it sound.
+// Energy's ghosts: a channel whose hits rank over the Energy playing still flashes in its scene, but greyed.
 uint32_t ghost(uint32_t c) {
     constexpr uint32_t kGrey = 0x6c6c70, kLow7 = 0x7f7f7f, kLow6 = 0x3f3f3f;
     return (c >> 2 & kLow6) + (kGrey >> 1 & kLow7) + (kGrey >> 2 & kLow6);   // a quarter of the lane's colour
@@ -80,7 +80,7 @@ void frame(const app::ViewSource& ui, void* st) {
     s.why = s.v.desc && s.v.desc->why ? s.v.desc->why(ui.worldSetup(slot).knobs, s.channel, ui.worldSetup(slot).cycle) : nullptr;
     s.loud = ui.worldLoud(slot);
     s.plays = ui.plays();
-    if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);   // (stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs it has not played yet)
+    if (!s.plays && s.v.desc && s.v.desc->ride) memcpy(s.v.knobs, ui.worldSetup(slot).knobs, sizeof s.v.knobs);   // stopped no tick reads them, and the yard shows them. Another world's picture is its state: it would jump to knobs it has not played yet
     s.bd = s.v.desc && gShelf ? gShelf->find(s.v.desc->id) : nullptr;
 }
 
@@ -88,7 +88,7 @@ const gfx::Backdrop* backdrop(const void* st) { return static_cast<const State*>
 
 constexpr uint32_t kAccent = 0xf0c060;
 
-// Over the scene: what world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp)
+// What world and preset it is, or why it is silent, and the key that changes it (choosing, the names are the page's: gfx/Screen.cpp).
 void drawTitle(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d) {
     Str<64> t;
     t.add(s.up).add("  ").add(d->name);
@@ -112,7 +112,7 @@ void drawScene(gfx::Canvas& c, const State& s, const worlds::WorldDesc* d, Rect 
 void draw(gfx::Canvas& c, const void* st, Rect a) {
     const State& s = *static_cast<const State*>(st);
     const worlds::WorldDesc* d = s.v.desc;
-    if (!d) return;   // (an empty slot's place is the page's)
+    if (!d) return;   // an empty slot's place is the page's
     drawScene(c, s, d, a);
     if (!s.choosing) drawTitle(c, s, d);
 }
@@ -121,7 +121,7 @@ void draw(gfx::Canvas& c, const void* st, Rect a) {
 const ViewDesc kWorld = {"WORLD", sizeof(State), frame, draw, backdrop};
 
 void worldOnShow(const app::ViewSource& ui, worlds::SlotView& v, int& slot, uint8_t& channel) {
-    if (!ui.worldView(v, slot, channel)) v = worlds::SlotView();   // (no sequencer to copy from: the setup's own)
+    if (!ui.worldView(v, slot, channel)) v = worlds::SlotView();   // no sequencer to copy from: the setup's own
     const app::WorldSetup& w = ui.worldSetup(slot);
     const worlds::WorldDesc* d = worlds::find(w.type);
     if (d == v.desc) return;
