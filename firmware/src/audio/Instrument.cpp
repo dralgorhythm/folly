@@ -1105,12 +1105,12 @@ DBOY_COLD void Instrument::takeMidi() {
     midi::Event e;
     while (midiIn_->pop(e)) {
         if (rendering_) { for (volatile uint32_t& w : chordDown_) w = 0; continue; }   // (a note-off dropped here would hold its chord for good)
-        // OUT cabled into IN: what comes back never leads and never goes out again, and once that is sure it isn't heard twice either. A leader that is
-        // followed is another machine whatever it says
-        const bool back = backIn_ = echo_.came(e, (uint32_t)clock_);
-        if (back && echo_.looped() && e.type == midi::Type::NoteOff) midiNoteOff(e.channel + 1, e.data1);   // (its start may have come back before it was sure, and plays)
-        if (back && (echo_.looped() || e.type == midi::Type::ProgramChange || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
-        if (!back && e.type < midi::Type::Clock) passThru(e);
+        // OUT cabled into IN: what comes back never leads and never goes out again, and once that is sure it isn't heard twice either: on LANE ON SCREEN the
+        // whole song would play that one lane. Only a start can be held back. An end always counts, as a key's (its start may have come back before it
+        // was sure). A leader that is followed is another machine whatever it says
+        const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2), back = backIn_ = echo_.came(e, (uint32_t)clock_);
+        if (back && !end && (echo_.looped() || e.type == midi::Type::ProgramChange || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
+        if ((!back || end) && e.type < midi::Type::Clock) passThru(e);
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);
             continue;
