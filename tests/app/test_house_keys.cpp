@@ -47,7 +47,7 @@ void writing() {
     for (const int i : {8, 9}) { h.tap(i); CHECK(h.says(Toast::EightAreSteps) && h.ui->stepPage() == 0, "key %d rests", i + 1); }
     h.press(Key::Right); CHECK(h.ui->stepPage() == 1 && h.ui->cursor() == 8, "an arrow: eight steps on");
     h.press(Key::Right); h.tap(1); CHECK(h.on(17), "into the next bar");
-    h.press(Key::Left); h.press(Key::Left); h.press(Key::Left); CHECK(h.says(Toast::LaneStart) && h.ui->stepPage() == 0, "the start of the lane");
+    h.press(Key::Left); h.press(Key::Left); h.press(Key::Left); CHECK(h.says(Toast::LineStart) && h.ui->stepPage() == 0, "the start of the lane");
     h.shifted(Key::Up); CHECK(h.ui->stepPage() == 2, "nine dots and +: a bar on");
     h.shifted(Key::Down); CHECK(h.ui->stepPage() == 0, "nine dots and -: a bar back");
     h.shifted(Key::Right); CHECK(h.ui->cursor() == 0 && h.ui->stepMode().picked(), "nine dots and an arrow: the framed step's knobs");
@@ -190,7 +190,7 @@ void corners() {
     h.tap(2); CHECK(h.on(2) && !h.says(Toast::LaneEndsAt), "as a bar begins, its third key is its own step");
     Hands t(0, 32);
     t.press(Key::Right); t.press(Key::Right); t.press(Key::Right); t.shifted(Key::Up);
-    CHECK(t.says(Toast::LaneEnd) && t.ui->stepPage() == 3, "no bar further: the page stays (%d)", t.ui->stepPage());
+    CHECK(t.says(Toast::LineEnd) && t.ui->stepPage() == 3, "no bar further: the page stays (%d)", t.ui->stepPage());
     t.press(Key::Left); t.press(Key::Left); t.press(Key::Left);
     t.down(0); t.down(4); t.press(Key::Right); t.up(0); t.up(4);
     CHECK(gateLen(t.st(0, 0).gate) == 2 * kGatePerStep && gateLen(t.st(0, 4).gate) == 2 * kGatePerStep, "two held, both longer");

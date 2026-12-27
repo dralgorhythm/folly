@@ -38,6 +38,8 @@ The device's messages say what happened; this page says how. Every page key open
 | ◁ | press | SOUNDS | the sound before on the shelf (KITS: the kit) |
 | ◁ | press | PROJECTS | the row before on the shelf |
 | ◁ | SHIFT + | HARMONY | INFO's page before, and round |
+| ◁ | SHIFT + | INFO EVENING | INFO's page before, and round |
+| ◁ | press | INFO EVENING | nothing: it says that the other pages are nine dots with it |
 | ◁ | press | HARMONY | a walk back along the jetty, a chord at a time, and stopped it is heard; it ends at the first (nine dots: the page before) |
 | three bars | press | anywhere | nothing, where nothing is there to pick: it says so |
 | three bars | SHIFT + | EXCITE, BODY, COLOUR | save the lane's sound as a preset |
@@ -73,6 +75,8 @@ The device's messages say what happened; this page says how. Every page key open
 | ▷ | press | SOUNDS | the sound after on the shelf (KITS: the kit) |
 | ▷ | press | PROJECTS | the row after on the shelf |
 | ▷ | SHIFT + | HARMONY | INFO's page after, and round |
+| ▷ | SHIFT + | INFO EVENING | INFO's page after, and round |
+| ▷ | press | INFO EVENING | nothing: it says that the other pages are nine dots with it |
 | ▷ | press | HARMONY | a walk on along the jetty, to the NEXT berth past the last chord, where it ends (nine dots: the page after) |
 | C | press | anywhere | copy the lane's rhythm and steps (never its sound) |
 | C | hold | anywhere | + a lane key: copy that lane. The lane picked stays |

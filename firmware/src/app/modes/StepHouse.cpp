@@ -168,7 +168,7 @@ int StepMode::lift(int i) {
 bool StepMode::along(int to) {
     park();
     unpick();
-    if (to < 0 || to > lastHalf(p_.lane())) { p_.say(to < 0 ? Toast::LaneStart : Toast::LaneEnd); return true; }
+    if (to < 0 || to > lastHalf(p_.lane())) { p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd); return true; }
     p_.ps.stepPage = to;
     p_.ps.cursor = to * kHalf;
     p_.dirty();

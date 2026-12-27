@@ -766,7 +766,9 @@ int Ui::pageNow() const {
 }
 // Before the page goes: its key opens on it again. (The page a held knob key turned over to is not one: turnBack comes first. FX keeps its own.)
 void Ui::keepPage() {
-    if (const Place p = keyPlace(); p < Place::Count) leftOn_[(int)p][behind()] = (uint8_t)(pageNow() + 1);
+    const Place p = keyPlace();
+    if (p >= Place::Count || (ps.mode == Mode::Sound && keptPage(p, false, 0) >= faces())) return;   // (a lane with fewer pages: the one kept waits for a lane that has it)
+    leftOn_[(int)p][behind()] = (uint8_t)(pageNow() + 1);
 }
 
 void Ui::setMode(Mode m, int page) {
@@ -796,8 +798,11 @@ void Ui::goBack() {
 void Ui::selectLane(int i) {
     if (ps.sel != i) { lightsOut(); turnBack(); }
     if (ps.lockOn && ps.lockLane != i) ps.closeLock();
+    const Place on = ps.mode == Mode::Sound && ps.sel != i ? place() : Place::Count;
+    if (on != Place::Count) keepPage();
     if (ps.sel != i && !stepMode_.house()) ps.cursor = ps.stepPage = 0;   // (STEPS opens another lane at its first step; from lane to lane on it the place stays)
     ps.sel = i;
+    if (on != Place::Count) ps.page = faceOf(on, sound().engine, keptPage(on, false, 0)).page;   // the same page of this lane's, or its last
     fixPage();
     dirty();
 }
@@ -868,7 +873,7 @@ Ui::Line Ui::line() const {
     switch (ps.mode) {
         case Mode::Play: return {(tp_.playing && tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat) + 1, kGrounds};
         case Mode::Browse: return {browseMode_.count() ? browseMode_.idx() + 1 : 0, browseMode_.count()};
-        case Mode::ProjectM: return {slot_ >= 0 && slot_ < kCardSlots ? slot_ + 1 : 0, kCardSlots};   // (NEW, the demo, EXPORT: none of the card's)
+        case Mode::ProjectM: return {slot_ >= 0 && slot_ < kCardSlots ? slot_ + 1 : -1, kCardSlots};   // (NEW, the demo, EXPORT: none of the card's)
         case Mode::World: {
             Line l;
             for (int s = 0; s < cap::kWorldSlots; ++s)
@@ -902,7 +907,7 @@ bool Ui::stepFace(int dir) {
     }
     else if (p == Place::Movers) { moversMode_.setFace(f); return true; }   // (the slide says it)
     else if (p == Place::Deck) setDeckFace(f);
-    else setMode(Mode::Sound, faceOf(p, sound().engine, f).page);
+    else { setMode(Mode::Sound, faceOf(p, sound().engine, f).page); leftOn_[(int)p][0] = (uint8_t)(f + 1); }
     dirty();   // (the footer names the face)
     return true;
 }
@@ -1570,6 +1575,7 @@ void Ui::pressKey(Key k) {
         case Key::Lane: setMode(Mode::Play); break;   // HOME (design 11.3)
         case Key::SongK: undo(ps.shift); break;        // UNDO; SHIFT: REDO
         case Key::Left: case Key::Right:   // the pages of the key on show
+            if (!ps.shift && (onKnock() || onFinds())) { say(Toast::PagesWithDots); break; }   // (as on HARMONY, whose arrows are its chords')
             if (!stepFace(k == Key::Right ? 1 : -1)) say(Toast::OnePage);
             break;
         case Key::Up: case Key::Down:   // the lane, on every page; its name, where the page does not say it

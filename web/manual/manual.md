@@ -205,7 +205,7 @@ Hold several, and they change together.
 - {{key:LANE UP}} and {{key:LANE DOWN}} move it an octave.
 - {{key:COPY}} holds the step, and {{key:PASTE}} puts it on another. {{key:CLEAR}} takes it away.
 
-With your finger off it, a step you held stays picked: {{key:OK}} turns it on or off, {{key:COPY}} held with {{key:OK}} takes it along, and {{key:PASTE}} held with {{key:OK}} puts that on the step picked now.
+With your finger off it, a step you held stays picked: {{key:OK}} turns it on or off, {{key:COPY}} held with {{key:OK}} takes it along, and {{key:PASTE}} held with {{key:OK}} puts that on the step picked now. While the music plays, {{key:OK}} works on a step you picked, never on the one that happens to sound.
 
 A step can keep a sound of its own too, with up to {{word:locks per step}} knobs locked to it:
 
