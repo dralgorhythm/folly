@@ -17,7 +17,7 @@ namespace {
 using app::Wire;
 using art::kPx;
 
-constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xf0b050, kFast = 0xd8c08c, kBeat = 0xfff6e6, kLit = 0xf2d488, kQuiet = 0xc4b49c, kPane = 0x1c1830,
+constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xf0b050, kFast = 0xd8c08c, kNote = 0xff9428, kBeat = 0xfff6e6, kLit = 0xf2d488, kQuiet = 0xc4b49c, kPane = 0x1c1830,
                    kFrame = 0x131533, kSill = 0x8078a4;
 constexpr float kPace = 60.0f;   // px a beat goes by
 constexpr int kTicks = 24;       // count-ok: MIDI's, a beat
@@ -70,7 +70,7 @@ struct Flow {
     }
 };
 
-// The notes on their way out: a light in the lantern's colour that leaves the house and goes out along the wire, one for all that start together. (The window
+// The notes on their way out: a light of the lantern's, deeper than the wire and the clock on it, that leaves the house and goes out along the wire, one for all that start together. (The window
 // says which lane, and LANES' wires; ten colours on a wire are a garland.) It learns of a note by the time its lane last played
 struct Notes {
     static constexpr int kRoom = 16;   // more than kNoteMs holds, kGapMs apart
@@ -85,7 +85,7 @@ struct Notes {
     }
     void draw(Canvas& cv, const Cord& w, uint32_t now, uint32_t wire) const {
         for (const uint32_t at : out)
-            if (const uint32_t gone = now - at; at && gone < kNoteMs) bead(cv, w, 0.6f * (float)gone / kNoteMs, 11, 9, mix(kLeads, wire, 255 - (int)(gone * 255 / kNoteMs)));
+            if (const uint32_t gone = now - at; at && gone < kNoteMs) bead(cv, w, 0.6f * (float)gone / kNoteMs, 13, 11, mix(kNote, wire, 255 - (int)(gone * gone * 255 / (kNoteMs * kNoteMs))));
     }
 };
 
