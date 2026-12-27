@@ -198,7 +198,6 @@ class Panel {
         copyClean(pj_, tp_, engine_, card_.draft());
         return card_.draft();
     }
-    void copyGroundOn();   // into the next empty one
     ToastCenter& toasts() { return toasts_; }
     void queued() { toasts_.drop(); dirty(); }   // a press that queued something: the footer's NEXT says what
     int activeVoices(int part) const { return status_.activeVoices(part); }
@@ -221,9 +220,9 @@ class Panel {
     virtual void pasteSlot() = 0;
     virtual void exportSong() = 0;
     virtual void playShow() = 0;            // the demo plays by itself until a key is touched; asks first
-    virtual void playHand(int slot) = 0;    // lands, or lifts when it is down (on the bar; SHIFT now)
+    virtual void playHand(int slot) = 0;    // the hand's card on `slot`: it lands, or lifts when it is down (on the line LANDS says)
     virtual void openSaveMode() = 0;
-    virtual bool onCables() const = 0;
+    virtual bool onCables() const = 0;      // MIDI: CABLES is up
     virtual bool onTaught() const = 0;
     virtual int taughtCount() const = 0;    // controllers that have learned a knob
     virtual void forgetTaught(int i) = 0;
@@ -233,6 +232,7 @@ class Panel {
     virtual void browseReselect(int id) = 0;   // after a save
     virtual void soundKept(int part) = 0;   // SAVE PRESET kept it
     virtual void kitPosted() = 0;
+    virtual void goToMade(int ground) = 0;     // to a Ground the player just made
     virtual void groundCame(int ground) = 0;   // a Ground was written whole
     virtual void refreshSlices() = 0;
     virtual const Ladder& ladder() const = 0;

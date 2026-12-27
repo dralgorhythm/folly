@@ -218,7 +218,7 @@ class Sequencer {
     const LaneHead& head(int li) const { return ground().lanes[li]; }
     const StepCore& core(int li, int i) const { return stepAt(ground(), li, i); }
     int laneLen(int li) const { return head(li).len; }
-    bool laneMuted(int li) const { return app::laneMuted(pj_, tp_, li); }
+    bool laneMuted(int li) const { return app::laneOut(pj_, tp_, li); }
     bool laneSampler(int li) const { return pj_.sounds[li].engine == core::unit::Sampler; }
     __attribute__((always_inline)) int laneRoot(int li) const { return head(li).root; }   // inline: -Os outlines it, and the step block pays a call per lane
     const Arp& laneArp(int li) const { return head(li).arp; }

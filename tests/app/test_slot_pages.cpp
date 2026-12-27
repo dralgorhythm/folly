@@ -1,4 +1,5 @@
-// FX, a lane's three effects (app/modes/SlotPages.h), from the keys: what lands and when, what is heard, and what UNDO takes back.
+// FX, a lane's three effects (app/modes/SlotPages.h): a player who puts a delay before a crush on the bass, swaps them and hears it; what lands and
+// when; what UNDO, TEMP, the three bars, a step's lock and several lane keys held do there.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -267,8 +268,8 @@ void offInAGround() {
     p.r.holds(kBass, 0, LaneCrush);
     p.press(Key::ModK);
     ok(apart(dry, render(*p.r.pj)) > -20.0f, "a crush is heard");
-    p.r.shiftKey(Key::Ok);
-    ok(p.r.ui->slotPages().offHere() && apart(dry, render(*p.r.pj)) < -60.0f, "SHIFT + the three bars: off in this Ground, and the bass is dry");
+    p.r.key(Key::Ok);
+    ok(p.r.ui->slotPages().offHere() && apart(dry, render(*p.r.pj)) < -60.0f, "the three bars: off in this Ground, and the bass is dry");
     p.turn(kPlace, 0);
     p.press(Key::Spare);
     p.turn(kPlace, 1);
@@ -290,9 +291,9 @@ void restsUnderLoad() {
     ok(title().find("RESTING") != std::string::npos, "held off by the load control, its title says RESTING: " + title());
     ok(p.r.ui->slotPages().rests(0) && !p.r.ui->slotPages().rests(1), "and only it");
     p.turn(kPlace, 0);
-    p.r.shiftKey(Key::Ok);
+    p.r.key(Key::Ok);
     ok(title().find("OFF") != std::string::npos && title().find("RESTING") == std::string::npos, "switched off by the player, OFF is the word: " + title());
-    p.r.shiftKey(Key::Ok);
+    p.r.key(Key::Ok);
     p.r.sv.restingNow[kBass] = 0;
     ok(title() == before, "and with room again the title is as it was");
 

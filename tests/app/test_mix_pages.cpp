@@ -1,4 +1,5 @@
-// The pages beside MIX (app/modes/MixPages.h): every value they hold has a knob that moves it.
+// The pages beside MIX (app/modes/MixPages.h): how the arrows and the three bars go through them, that every value they hold has a knob that moves
+// it, what MODEL and TIME go through, what CLEAR and the three bars do, and whose the last knob is.
 #include <cstdio>
 #include <set>
 
@@ -110,6 +111,7 @@ void turnsEvery(int page, void (*set)(FxSettings&), std::set<std::string>& moved
         for (int i = 0; i < FxMode::kKnobs; ++i) {
             Open o(page);
             set(o.fx());
+            if (up && !o.r.ui->mixPages().level()) continue;
             if (up) o.r.key(Key::Spare);
             if (o.label(i).empty()) continue;
             const FxSettings was = o.fx();
@@ -274,9 +276,10 @@ void clearAndOff() {
     const std::string model = o.r.ui->mixPages().modelName(o.r.ui->mixPages().model()), send = o.value(kLast);
     o.r.markedKey(Key::Clear);
     ok(o.r.ui->mixPages().modelName(o.r.ui->mixPages().model()) == model && o.value(kLast) == send && o.fx().delay[2] == fxDefault(FX_DELAY, 2), "CLEAR on DELAY keeps its MODEL and the lane's send");
-    o.r.shiftKey(Key::Ok);
-    ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DELAY && o.r.ui->mixPages().page() == MixPages::SendA, "SHIFT + the three bars: off in this Ground, and the page stays");
-    o.r.shiftKey(Key::Ok);
+    o.r.sv.now += 400;   // (a press of its own)
+    o.r.key(Key::Ok);
+    ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DELAY && o.r.ui->mixPages().page() == MixPages::SendA, "the three bars: off in this Ground, and the page stays");
+    o.r.key(Key::Ok);
     ok(!o.r.pj->grounds[o.r.tp.pat].fxOff, "and on again");
 }
 
@@ -303,9 +306,9 @@ void pump() {
     ok(title() == "LANE 1 PUMPS OTHERS" && o.cell(kLast).idle, "the lane that pushes has no PUMP itself, and the title says what it does: " + title());
     o.turn(0, 1);
     ok(title().rfind("PUMP", 0) == 0 && !o.cell(kLast).idle, "PUSHED BY another lane: now it has one");
-    o.r.shiftKey(Key::Ok);
-    ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DUCK && o.r.ui->mixPages().page() == MixPages::Pump, "SHIFT + the three bars: no pumping in this Ground");
-    o.r.shiftKey(Key::Ok);
+    o.r.key(Key::Ok);
+    ok(o.r.pj->grounds[o.r.tp.pat].fxOff == 1u << OFF_DUCK && o.r.ui->mixPages().page() == MixPages::Pump, "the three bars: no pumping in this Ground");
+    o.r.key(Key::Ok);
     o.r.key(Key::Spare);
     ok(!o.r.ui->mixPages().choosing(), "there is no level above");
 }
@@ -418,15 +421,16 @@ void bothEqs() {
     ok(lane.r.pj->sounds[kLane].colour[engines::colour::LOW], "and UNDO brings them back");
 }
 
+// The three bars switch off what each page beside MIX is about, and a second press brings it back
 void everyPageSwitchesOff() {
     constexpr int kOff[MixPages::PAGES] = {-1, -1, OFF_EQ, OFF_PUNCH, OFF_DELAY, OFF_REVERB, -1, OFF_EQ, OFF_COMP, OFF_DUCK};
     for (int page = 1; page < MixPages::PAGES; ++page) {
         if (kOff[page] < 0) continue;   // the stages, and SCOPE
         Open o(page);
         Ground& g = o.r.pj->grounds[o.r.tp.pat];
-        o.r.shiftKey(Key::Ok);
+        o.r.key(Key::Ok);
         ok(g.fxOff == 1u << kOff[page] && o.r.ui->mixPages().page() == page && o.title().find("OFF IN G") != std::string::npos && o.toast().empty(), std::to_string(page) + ": off in this Ground, and its title says so: " + o.title());
-        o.r.shiftKey(Key::Ok);
+        o.r.key(Key::Ok);
         ok(!g.fxOff, "and on again");
     }
 }

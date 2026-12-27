@@ -8,14 +8,15 @@
 
 namespace engines { struct PageDef; }
 
-// The panel map: a row for every key that opens a page, so a key cannot reach two. docs/SCREENS.md is generated from it (tests/app/screens_doc), and a host
-// test checks one row per key, every page reachable.
+// The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, and a quiet page that stands behind it one more (`behind`:
+// nine dots and the key). A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes back.
+// docs/SCREENS.md is generated from this table (tests/app/screens_doc), and a host test checks it: one row per key, every page reachable.
 namespace app {
 
 using core::UnitId;
 
-// Append-only: the web state and docs/SCREENS.md name them by position.
-enum class Place : uint8_t { Home, World, Notes, Step, Excite, Body, Colour, Movers, Fx, Mix, File, Deck, Memory, Info, Rec, Count };
+// Places, append-only (the web state and docs/SCREENS.md name them by position).
+enum class Place : uint8_t { Home, World, Notes, Step, Excite, Body, Colour, Movers, Fx, Mix, File, Deck, Memory, Info, Rec, Song, Finds, Kits, Wires, Count };
 
 constexpr int kFacesPerKey = 3;   // a soft ceiling: the slice report lists a key over it
 
@@ -26,6 +27,7 @@ struct ViewRow {
     Mode mode;          // its controller
     bool performs;      // face one is played, not set
     bool built;         // false: the key says so and stays put
+    bool behind = false;   // the key opens it with nine dots; alone it opens another row
 };
 
 // A face of a place for the selected lane's engine. Every page number is unique, so PanelState::page names it alone.
@@ -51,8 +53,8 @@ Face wholeFaceOf(Place p, int face);
 extern const ViewRow kViews[];
 extern const int kViewCount;
 const ViewRow* viewOfKey(Key k);       // nullptr: it opens no page
+const ViewRow* viewBehind(Key k);      // the page it opens with nine dots, or nullptr (the mix's half of a key: wholeFacesOf)
 const ViewRow& viewOf(Place p);
-inline Key wholeKey(const ViewRow& v) { return v.place == Place::Info ? Key::File : v.key; }   // with nine dots I is the chords
 Place placeOfSoundPage(int page, UnitId engine);
 Place placeOfAnyPage(int page);                     // the sound place of a page, Count if none; placeOfAnyPage: of whichever engine (a lane changed under it)
 

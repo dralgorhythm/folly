@@ -78,7 +78,7 @@ class BrowseMode final : public ModeController {
     const NearField& field() const;       // by BRIGHT and LENGTH; empty when not sounds()
     int catCount() const;
     const char* catName(int c) const;
-    void open();                          // on the lane's own sound or sample
+    void open(bool kits = false);                          // FILE: where the sample knobs are, the folder of the lane's sample, on that sample
     void fix();
 
    private:
@@ -95,12 +95,12 @@ class BrowseMode final : public ModeController {
     void move(int dir);
     void preview();
     void load();
-    void loadKit(bool now);
+    void loadKit();
     void keepKit();
     void clearKit();
     bool kitBack();                       // false: nothing of the kind to undo
     void keepNamed();
-    void loadAlt(bool now);
+    void loadAlt();
     void setBank(int to);                 // -2 KITS, -1 ALTERNATES, 0 ALL, then each engine (or role)
     int factoryKits() const;
     int allKits() const;

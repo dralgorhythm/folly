@@ -53,17 +53,17 @@ static std::string screensDoc() {
             for (int k = 0; k < n; ++k) screens.insert(std::string(v.name) + "/" + faceOf(v.place, e.first, k).name);
         }
         const bool snd = soundPlace(v.place);
-        o << "| " << app::keymap::capRow(v.key)->words << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
+        o << "| " << (v.behind ? "nine dots + " : "") << app::keymap::capRow(v.key)->words << " | " << v.name << " | " << (snd ? "by engine, below" : facesText(v.place, core::unit::Prism)) << " | "
           << (snd ? "by engine, below" : facesText(v.place, core::unit::Sampler)) << " | " << (v.performs ? "yes" : "no") << " | "
           << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\n## The whole mix: SHIFT and the page's key, in gold\n\n"
-         "The key alone is the lane's. EXCITE and BODY have no such half, and say so. SHIFT and STEPS, NOTES, WORLD or INFO turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
+         "The key alone is the lane's. EXCITE and BODY have no such half: with SHIFT they open as they do alone. SHIFT and STEPS, NOTES, WORLD or HARMONY turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place);
         if (!n) continue;
-        o << "| " << app::keymap::capRow(wholeKey(v))->words << " (" << v.name << ") | ";
+        o << "| " << app::keymap::capRow(v.key)->words << " (" << v.name << ") | ";
         for (int k = 0; k < n; ++k) { o << (k ? ", " : "") << wholeFaceOf(v.place, k).name; screens.insert(std::string("whole ") + v.name + "/" + wholeFaceOf(v.place, k).name); }
         o << " |\n";
         if (n > deepest) deepest = n;
@@ -96,8 +96,8 @@ int main() {
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         ok((int)v.place == i, std::string(v.name) + " sits at its Place");
-        ok(keys.insert((int)v.key).second, std::string(v.name) + ": its key opens no other page");
-        ok(viewOfKey(v.key) == &v, std::string(v.name) + " is what its key opens");
+        ok(keys.insert((int)v.key + (v.behind ? 100 : 0)).second, std::string(v.name) + ": its key opens no other page");
+        ok((v.behind ? viewBehind(v.key) : viewOfKey(v.key)) == &v, std::string(v.name) + " is what its key opens");
         for (const auto& e : engineKinds())
             if (facesOf(v.place, e.first) > kFacesPerKey) printf("REPORT %s on %s has %d faces, over the soft ceiling of %d: it needs a reason in the pull request\n", v.name, e.second.c_str(), facesOf(v.place, e.first), kFacesPerKey);
     }
@@ -125,15 +125,13 @@ int main() {
             if (r.sound(lane).engine != le.second) makeSound(r.sound(lane), le.second, engines::paramsOf);
             r.ui->layerDown(lane); r.ui->layerUp(lane);
             const std::string at = std::string(v.name) + " on lane " + std::to_string(lane + 1) + " (engine " + std::to_string(le.second) + ")";
-            r.key(v.key);
+            r.openRow(v);
             if (!v.built) { ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home"); continue; }
             ok(r.ui->place() == v.place && r.ui->face() == 0, at + ": the key opens it on face one");
             const int n = r.ui->faces();
-            const bool walk = v.place == Place::Info;   // HARMONY's arrows walk its jetty: nine dots + an arrow are INFO's pages
-            const auto arrow = [&](Key k) { if (walk) r.shiftKey(k); else r.key(k); };
-            for (int f = 1; f < n; ++f) { arrow(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
-            if (n > 1) { arrow(Key::Right); ok(r.ui->face() == 0, at + ": and round"); arrow(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
-            r.key(v.key);
+            for (int f = 1; f < n; ++f) { r.key(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
+            if (n > 1) { r.key(Key::Right); ok(r.ui->face() == 0, at + ": and round"); r.key(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
+            r.openRow(v);
             ok(r.ui->mode() == Mode::Play, at + ": the key again goes home");
         }
     }
@@ -141,22 +139,22 @@ int main() {
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place), first = MixPages::wholeOf(v.place);
-        const bool wires = v.place == Place::Info, mod = v.place == Place::Movers || wires;   // its own page, with the mix's four; INFO's: the MIDI pages, no mix
+        const bool mod = v.place == Place::Movers;   // (its own page, with the mix's four)
         ok((n > 0) == (first >= 0 || mod), std::string(v.name) + ": the names and the pages agree on whether it has a whole mix");
         if (!n) continue;
         Rig r;
-        r.shiftKey(wholeKey(v));
-        ok((wires ? r.ui->onWires() : r.ui->wholeMix()) && r.ui->keyPlace() == v.place && r.ui->faces() == n && (mod || r.ui->mixPages().page() == first), std::string(v.name) + " with nine dots: its other half");
+        r.shiftKey(v.key);
+        ok(r.ui->wholeMix() && r.ui->keyPlace() == v.place && r.ui->faces() == n && (mod || r.ui->mixPages().page() == first), std::string(v.name) + " with nine dots: its other half");
         for (int f = 1; f <= n; ++f) { r.key(Key::Right); ok(r.ui->keyPlace() == v.place && r.ui->face() == f % n && (mod || r.ui->mixPages().page() == first + f % n), std::string(v.name) + ": the arrows stay in it"); }
         r.key(v.key);
-        ok(!r.ui->wholeMix() && !r.ui->onWires() && r.ui->place() == v.place && r.ui->face() == 0, std::string(v.name) + " alone: the lane's");
-        r.shiftKey(wholeKey(v)); r.shiftKey(wholeKey(v));
+        ok(!r.ui->wholeMix() && r.ui->place() == v.place && r.ui->face() == 0, std::string(v.name) + " alone: the lane's");
+        r.shiftKey(v.key); r.shiftKey(v.key);
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }
     for (const Key k : {Key::Flt1, Key::Flt2}) {   // (STEPS, NOTES, WORLD and HARMONY: what the lane keys are, ctest lane_keys)
         Rig r;
         r.shiftKey(k);
-        ok(r.ui->mode() == Mode::Play && r.ui->toast() && strstr(r.ui->toast(), "NO WHOLE MIX"), std::string(viewOfKey(k)->name) + " says it has no whole mix");
+        ok(r.ui->place() == viewOfKey(k)->place && !r.ui->wholeMix(), std::string(viewOfKey(k)->name) + " has nothing for everybody: nine dots change nothing");
     }
 
     const std::string doc = screensDoc(), path = DBOY_SCREENS_DOC;

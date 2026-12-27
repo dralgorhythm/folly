@@ -1,31 +1,38 @@
-// What the ten lane-key LEDs and the two 12-segment bars say, as pure rules over one snapshot, so the board (board/Leds.cpp) and the web page
-// (web_api.cpp wb_layer_leds) light the same bits.
+// What the lights say (design L18, T14; design-audit 04 §2.2 and §4.6): the ten lane-key LEDs and the two 12-segment bars, as pure rules over
+// one snapshot, so the board (board/Leds.cpp) and the web page (web_api.cpp wb_layer_leds) light the same bits and the host tests pin them.
 //
-// Lane keys: off, on, slow or fast blink, or the short flip of a hit; never a dim level (the I2C writes block the main loop). The rows of kLedRows
-// (LedRules.cpp) ask in the order Ui::layerDown hands the keys out, so the lights say what a press would do now; the first that asks wins:
-//   - which lanes sound?    M held: on, not muted; slow, its mute flips on the bar line
-//   - which steps?          on, it plays; slow, the cursor; fast, an open lock
-//   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick its step): steps on, the locked one fast
-//   - which cards?          DECK held: on, a card in that hand slot; slow, on the table; fast, waits for the bar line
-//   - which lanes are thrown? FX held: on, thrown into a send
-//   - which chord?          on, the degree the band is on; fast, one that waits for the bar line
-//   - where is the key?     the key note and its octave (1 and 8) on; a key that sounds is turned over. Lit notes: on; slow, a semitone over it is lit
-//   - what does the World say?  its own lights (worlds/World.h HANDS)
-//   - which Grounds?        L held: on, something plays on it; slow, the one playing; fast, the next
-//   - which note?           NOTES: the note at the cursor; playing, of the step that sounds
-//   - which lanes move?     MOD: on, a mover at work; slow, the selected lane
-//   - which lane, and did it play?  everywhere else, and with SHIFT: on, the selected lane; slow, still thrown; a lane that plays flips
+// Lane keys. An LED says off, on, slow blink, fast blink, or the short flip of a hit; never a dim level (the I2C writes block the main loop).
+// It answers only the question the held key (or the page) asks, and the screen holds everything that persists. The questions are rows in
+// kLedRows (LedRules.cpp), the first that asks wins:
+// The rows ask in the order Ui::layerDown hands the keys out, so the lights always say what a press would do now.
+//   - which lanes sound?    left M held: a lane that is not muted is on; one whose mute flips on the bar line blinks slowly until it does
+//   - which steps?          STEPS held, or the keys turned to steps: a step that plays is on, the cursor blinks slowly, an open lock blinks fast
+//   - which step is locked? a lock open on a sound or FX page (keys 1-8 pick the locked step there): steps on, the locked one blinks fast
+//   - which cards?          HAND's key held: a lane key with a card in that slot of the hand is on, and blinks slowly while that card is on the
+//                           table (the key lifts it), fast while it waits for the bar line; an empty slot is dark
+//   - which lanes are thrown? FX held: a lane thrown into a send is on
+//   - which chord?          HARMONY held, or the keys turned to chords: the degree the band is on; one that waits for the bar line blinks fast
+//   - where is the key?     the keys are notes: the key note and its octave (1 and 8) are on; a key that sounds is turned over. Lit notes: the lit ones, and a key whose
+//                           semitone is lit blinks slowly
+//   - what does the World say?  the keys turned to a World's own things (worlds/World.h HANDS): its own lights
+//   - which Grounds?        L held: a Ground something plays on is on, the one playing blinks slowly, the next one fast
+//   - which note?           NOTES with the keys turned: the key of the note at the cursor; playing, of the step that sounds
+//   - which lanes move?     MOD: a lane with a mover at work is on; the selected one blinks slowly
+//   - which lane, and did it play?  everywhere else, and wherever SHIFT is held: the selected lane is on; a lane
+//                           still thrown blinks slowly; a lane that plays flips for a moment
+// A held key with a question of its own is a row above the page's (HAND's key and MUTE are).
 //
-// Bars. Left: the master peak (the louder side). Right: the bar clock, three segments a beat; Energy is how solid its fill is:
+// Bars. Left is the master peak (the louder side), for gain and clipping. Right is the bar clock: it fills across the bar, three segments a
+// beat, so you see the one coming; Energy is how solid the fill is, the "brightness" one-colour segments can show:
 //   Break  only the first segment of each beat (and the moving head)
 //   Ground two of each beat's three
 //   Lift   solid
 //   Peak   solid, and the first segment of each beat still to come is lit already
-// On the phrase line (the Ground's first beat) it blinks fast. Stopped, it is dark. Over that (rightBar):
-//   something waits   the top segment blinks fast; slowly while a queued Ground has more than this bar to wait
-//   it lands          solid for a moment
-//   FILL held         Peak's look from the press (SHIFT + FILL: Break's), while Energy itself climbs to the line
-//   REC on            turned inside out: it empties as the bar goes. Stopped, it blinks slowly: REC waits for PLAY
+// On the phrase line (the Ground's first beat) the whole bar blinks fast. Stopped, it is dark. Over that (rightBar):
+//   something waits   the top segment, the line it lands on, blinks fast; slowly while a queued Ground has more than this bar to wait
+//   it lands          the whole bar is solid for a moment
+//   FILL held         the bar takes Peak's look from the press (SHIFT + FILL: Break's), while Energy itself climbs to the line
+//   REC on            the bar is turned inside out: it empties as the bar goes. Stopped, it blinks slowly: REC waits for PLAY
 #pragma once
 #include <stdint.h>
 
@@ -62,6 +69,8 @@ struct LedView {
     const Ground* ground = nullptr;
     int stepPage = 0, len = 0, cursor = 0;   // of the selected lane
     int lockIdx = -1;                        // the open lock's step on the selected lane, -1: none
+    bool all = false;                        // nine dots held: the next key is for all ten lanes
+    uint16_t out = 0;                        // the lanes the break has sent out, a bit each
     bool fill = false;                       // held: a Euclid lane shows its doubled hits
     int shownStep = -1;                      // sounding now, from the Ground's start (Transport::shownStep), -1: stopped
     int laneStep = -1;                       // the selected lane's own (stepSounding), -1: stopped
@@ -73,14 +82,14 @@ struct LedView {
     int nextPat = -1;                        // the Ground queued, -1: none
     bool mute = false;                       // M's key, as hand (DECK), fx, harmony (INFO) and deck (L) below
     uint16_t muted = 0, flips = 0;           // a bit a lane: muted now; a flip posted and not landed
-    bool hand = false;
+    bool hand = false;                       // HAND's key held
     bool world = false;
     uint16_t worldKeys = 0;
     const uint16_t* cards = nullptr;         // Project::hand, cap::kHandSlots card ids, 0: an empty slot
     uint16_t table[kTableSlots] = {};        // When, What, Where; 0: none
     bool fx = false;
     uint16_t thrown = 0;                     // a bit a lane, held or latched
-    bool harmony = false;
+    bool harmony = false;                    // HARMONY held
     bool chordFace = false;
     int chord = 0;                           // the degree the band is on
     bool deck = false;

@@ -64,6 +64,7 @@ inline void waitMark(Canvas& cv, const WaitingView& w, int x, int y, int wd, int
 struct StepView {
     StepCore c;
     int notch;          // the position its note sits on, as its lane counts (app/Spelling.h stepNotch): the page that draws notes must fill it and `note`; stepView leaves 0
+                        // stepOf); stepView leaves 0, for HOME and SONG draw every step and none of its notes
     LaneNote note;      // the note itself (app/Spelling.h ownNote, or heardNote for a hit that was heard)
     bool on, wrote;     // wrote: a hand wrote it (else the rhythm dealt it)
     int nLocks;         // without the chord's extras: they show as the chord
@@ -140,10 +141,10 @@ void drawMixer(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
-void drawLanes(Canvas&, const Ui&, const UiFrameState&);
-void drawCables(Canvas&, const Ui&, const UiFrameState&);
+void drawLanes(Canvas&, const Ui&, const UiFrameState&);   // MIDI, LANES: what each lane hears and sends
+void drawCables(Canvas&, const Ui&, const UiFrameState&);   // MIDI, CABLES: what is on each cable, and who leads
 void drawTaught(Canvas&, const Ui&);
-void drawFinds(Canvas&, const Ui&, uint32_t);
+void drawFinds(Canvas&, const Ui&, uint32_t);   // a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // as it is with nothing there
 void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* emptyBackdrop();

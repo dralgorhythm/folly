@@ -81,8 +81,7 @@ void everyKnob(const Page& p) {
 int kept(bool info) {
     Rig r;
     dealDemo(*r.pj);
-    r.key(Key::Glob);
-    if (r.ui->mode() != Mode::Song || r.ui->face() == 0) r.key(Key::Right);
+    if (!r.ui->onSong()) r.shiftKey(Key::Lane);
     r.ui->keyDown(Key::Rec); r.key(Key::Play); r.ui->keyUp(Key::Rec);
     r.play(20);
     ok(r.tp.draft.on, "a song is being made");

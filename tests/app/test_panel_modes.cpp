@@ -91,6 +91,7 @@ struct StubPanel : Panel {
     void browseReselect(int) override {}
     void soundKept(int) override {}
     void kitPosted() override {}
+    void goToMade(int) override {}
     void groundCame(int) override {}
 };
 
@@ -195,11 +196,11 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         const fl::Preset* first = d.presets;
         while (first->v[fl::MODEL] != d.nModels - 1) ++first;
         ok(!memcmp(slots(2).rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
-        s.key(Key::Ok);
+        s.level(true);
     }
     s.key(Key::Ok);
     slots(2).rec[0].v[fl::WET] = 123;
-    s.key(Key::Ok);
+    s.level(true);
     turn(0, -1); turn(0, 1);
     ok(slots(2).rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
     {   // the sound waits for the hand to rest: what is passed on the way never starts
@@ -212,7 +213,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         ok(s.desc() == fl::at(fl::count() - 3), "rested: the effect");
         turn(0, 1); turn(0, 1);
     }
-    turn(0, -1); s.key(Key::Ok); s.key(Key::Ok); turn(0, 1);
+    turn(0, -1); s.key(Key::Ok); s.level(true); turn(0, 1);
     ok(slots(2).rec[0].v[fl::WET] != 123, "not once the choice is closed");
     turn(kPlace, 1);
     ok(s.place() == 1 && s.inPlace(1) && !s.inPlace(0) && slots(2).places()[1] == 0, "PLACE");
@@ -227,7 +228,8 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     ok(s.place() == 0 && s.choosing(), "a lane with nothing opens on its first place");
     s.key(Key::Paste);
     ok(slots(5).rec[0].effect == slots(2).rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
-    s.key(Key::Ok); s.key(Key::Ok);
+    // a knob still in the hand does nothing on the new lane's page until it has rested
+    s.level(true); s.key(Key::Ok);
     turn(kWet, -3);
     p.selectLane(2);
     s.settle(); s.tick();
@@ -287,10 +289,14 @@ int main() {
     ok(!play.key(Key::Down) && !play.key(Key::Up), "+ and - are the panel's on HOME, as on every page: the lane");
 
 
+    // MIX: the lane's eight knobs, and everything's on the gold page
     ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::PartLevel,
        "MIX, the lane's: REVERB PAN . . / . PUMP DELAY LEVEL");
     ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
-    mix.theatre()->settle(0, true);
+    panel.ps.knobKey = true;
+    ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LaneWidth && bindAt(mix, 2).bd == BD::LaneLowFreq && bindAt(mix, 3).bd == BD::LaneHighFreq && bindAt(mix, 7).bd == BD::PartLevel, "behind them: WIDTH, LOW FREQ, HIGH FREQ; the rest stay");
+    panel.ps.knobKey = false;
+    mix.open(MixPages::Whole);
     const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
     ok(fxAt(0, FxMode::pack(FX_PUNCH, kPunchAmount)) && fxAt(1, FxMode::pack(FX_PUNCH, kPunchWidth)) && fxAt(2, FxMode::pack(FX_PUNCH, kPunchLow)) && fxAt(3, FxMode::pack(FX_PUNCH, kPunchHigh)) &&
            bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && fxAt(6, FxMode::pack(FX_PUNCH, kPunchInto)) && bindAt(mix, 7).bd == BD::Master,
@@ -327,11 +333,9 @@ int main() {
     step.unpick();
     panel.ps.mode = Mode::Play;
 
+    // SOUND: the page's eight parameters; three bars are not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
     ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");
-    panel.ps.shift = true;
-    ok(sound.key(Key::Ok) && panel.saveOpened == 1, "SOUND SHIFT + OK opens SAVE PRESET through the panel");
-    panel.ps.shift = false;
 
     ok(bindAt(browse, 0).id == BrowseMode::Bank && bindAt(browse, 6).id == BrowseMode::Bright && bindAt(browse, 7).id == BrowseMode::Length, "BROWSE T1 is BANK, B3 and B4 BRIGHT and LENGTH");
     ok(browse.key(Key::PartK) && panel.backs == backsBefore + 1, "BROWSE FILE goes back through Panel::goBack");

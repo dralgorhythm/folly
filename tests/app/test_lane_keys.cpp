@@ -136,6 +136,28 @@ void written() {
         ok(r.ui->recWritesHere(), std::string("and the strip says so on ") + viewOf(p).name);
     }
 }
+
+// A note under a finger while the ten keys turn to something else: its key up still ends it, on its own lane
+void letGo() {
+    static constexpr struct { Key key; const char* name; } kThen[] = {{Key::Sub, "STEPS"}, {Key::Mixer, "MIX"}, {Key::Osc2, "NOTES"}, {Key::Info, "HARMONY"}, {Key::Glob, "HAND"},
+        {Key::Lane, "L"}, {Key::Rec, "REC"}, {Key::Stop, "STOP"}, {Key::Play, "PLAY"}, {Key::Spare, "KNOBS"}};
+    for (const bool playing : {false, true}) for (const bool rec : {false, true}) for (const auto& then : kThen) for (const bool dots : {false, true}) {
+        Hands r;
+        open(r, viewOf(Place::Home), 0, playing);
+        r.with(Key::Shift, Key::Osc2);
+        if (rec) r.press(Key::Rec);
+        r.struck();
+        r.ui->layerDown(3);
+        LiveHit down, up;
+        const std::string who = std::string("a note held, then ") + (dots ? "nine dots + " : "") + then.name + (rec ? ", REC" : "") + (playing ? ", playing" : "");
+        if (!r.tp.live.pop(down) || down.key == LiveHit::kNoKey) { ok(false, who + ": it sounds until the key is up"); continue; }
+        if (dots) r.with(Key::Shift, then.key); else r.press(then.key);
+        r.ui->layerUp(3);
+        bool ended = false;
+        while (r.tp.live.pop(up)) ended |= up.up && up.key == down.key && up.lane == down.lane;
+        ok(ended, who + ": it ends");
+    }
+}
 }  // namespace
 
 int main() {
@@ -151,6 +173,7 @@ int main() {
     turned();
     held();
     written();
+    letGo();
     printf("lane_keys: %d checks on %d pages, %d failed\n", checks, pages, fails);
     return fails ? 1 : 0;
 }

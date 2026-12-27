@@ -1,8 +1,11 @@
 #include "core/PictureId.h"
 #include "gfx/pages/FindsPlace.h"
 
-// FINDS, INFO's third face (app/Finds.h, app/modes/FindsMode.h). What has not turned up yet is a shape a step darker than what is behind it; the one FIND has picked has an outline.
-// Keys 1 to 8 are the things, in the order of the lamps: a press moves one. On the shore 1 to 4 open a place.
+// FINDS (app/Finds.h, app/modes/FindsMode.h): a place at dusk, and in it what the player has turned up. What has not turned up yet is
+// there as a shape a step darker than what is behind it; the one FIND has picked has an outline, and the plate beside the knobs says how to find it.
+//   PLACE   the shore, then the places
+//   FIND    the thing: its hint, or the song it was found in
+//   1 to 8  the things, in the order of the lamps: a press moves one. On the shore: 1 to 4 open a place
 #include "gfx/KnockFace.h"
 #include "views/WorldView.h"
 

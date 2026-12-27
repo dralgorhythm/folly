@@ -9,26 +9,15 @@
 namespace app {
 
 namespace {
-enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places
+enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // everything's places
 }  // namespace
 
-bool TheatreKnobs::settle(uint32_t now, bool shift) {
-    const uint8_t was = gold_;
-    for (int i = 0; i < kKnobs; ++i) {
-        const uint8_t bit = (uint8_t)(1u << i);
-        if (turning_ & bit && now - at_[i] < kRestMs) continue;
-        turning_ &= (uint8_t)~bit;
-        gold_ = (uint8_t)(shift ? gold_ | bit : gold_ & ~bit);
-    }
-    return gold_ != was;
-}
+bool TheatreKnobs::gold() const { return pages_.whole(); }
 
-void TheatreKnobs::turned(int i, uint32_t now) {
-    turning_ |= (uint8_t)(1u << i);
-    at_[i] = now;
-    if (!gold(i) && i == kPump) whyNoPump();
-    if (gold(i) && i == Length) whyNoDepth();   // no lane with PUMP: FxMode says that
-    if (gold(i) && i == Into) {
+void TheatreKnobs::turned(int i) {
+    if (!gold() && i == kPump) whyNoPump();
+    if (gold() && i == Length) whyNoDepth();   // (no lane with PUMP: FxMode says that)
+    if (gold() && i == Into) {
         const auto& on = p_.project().fx.slots;
         if ((on[0] != FX_DELAY && on[1] != FX_DELAY) || (on[0] != FX_REVERB && on[1] != FX_REVERB)) p_.say(Toast::IntoNeedsBoth);
     }
@@ -45,18 +34,28 @@ void TheatreKnobs::whyNoDepth() const {
 }
 
 void TheatreKnobs::bindings(Bind b[8]) const {
+    if (gold()) {
+        const auto all = [&](int i, int16_t v) { setBind(b, i, FxMode::FxParam, v); };
+        all(Filter, FxMode::pack(FX_PUNCH, kPunchAmount));
+        all(Width, FxMode::pack(FX_PUNCH, kPunchWidth));
+        all(Low, FxMode::pack(FX_PUNCH, kPunchLow));
+        all(High, FxMode::pack(FX_PUNCH, kPunchHigh));
+        setBind(b, Comp, MixerMode::MixComp);
+        all(Length, FxMode::pack(FX_COMP, kFxDuckRelease));
+        all(Into, FxMode::pack(FX_PUNCH, kPunchInto));
+        setBind(b, Main, BD::Master);
+        return;
+    }
+    const bool behind = p_.ps.knobKey;
     const int s = p_.curSound();
-    const auto lane = [&](int i, BD bd) { if (!gold(i)) setBind(b, i, bd, s); };
-    lane(0, BD::SendB); lane(1, BD::LanePan); lane(Low, BD::LaneLow); lane(High, BD::LaneHigh); lane(Comp, BD::LaneComp); lane(kPump, BD::LanePump); lane(6, BD::SendA); lane(7, BD::PartLevel);
-    const auto all = [&](int i, int16_t v) { if (gold(i)) setBind(b, i, FxMode::FxParam, v); };
-    all(Filter, FxMode::pack(FX_PUNCH, kPunchAmount));
-    all(Width, FxMode::pack(FX_PUNCH, kPunchWidth));
-    all(Low, FxMode::pack(FX_PUNCH, kPunchLow));
-    all(High, FxMode::pack(FX_PUNCH, kPunchHigh));
-    all(Length, FxMode::pack(FX_COMP, kFxDuckRelease));
-    all(Into, FxMode::pack(FX_PUNCH, kPunchInto));
-    if (gold(Comp)) setBind(b, Comp, MixerMode::MixComp);
-    if (gold(Main)) setBind(b, Main, BD::Master);
+    setBind(b, 0, BD::SendB, s);
+    setBind(b, Width, behind ? BD::LaneWidth : BD::LanePan, s);
+    setBind(b, Low, behind ? BD::LaneLowFreq : BD::LaneLow, s);
+    setBind(b, High, behind ? BD::LaneHighFreq : BD::LaneHigh, s);
+    setBind(b, Comp, BD::LaneComp, s);
+    setBind(b, kPump, BD::LanePump, s);
+    setBind(b, 6, BD::SendA, s);
+    setBind(b, 7, BD::PartLevel, s);
 }
 
 bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {

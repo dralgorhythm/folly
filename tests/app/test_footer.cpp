@@ -145,7 +145,7 @@ void nextIsTrue() {
     }
     {
         Stage r(true);
-        r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
+        if (!r.ui->onSong()) r.shiftKey(Key::Lane);
         r.play(1); r.to(4 * cap::kStepsPerBar + 3);
         ok(r.tp.songPlaying && r.tp.playRow == 1, "(the last slot plays)");
         r.load();
@@ -179,9 +179,9 @@ void nextIsTrue() {
     }
     {   // the Ground comes at the end of the Round's first
         Stage r;
-        r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
+        if (!r.ui->onSong()) r.shiftKey(Key::Lane);
         r.play(1); r.to(5);
-        r.shiftKey(Key::Add);
+        r.ui->turn(7, 1); r.key(Key::Ok);
         ok(r.ui->waiting().song && r.ui->waiting().round, "(a Round is dealt)");
         const int first = r.pj->row[0].ground, asks = first == 1 ? 2 : 1;
         r.ui->keyDown(Key::Lane); r.ui->layerDown(asks); r.ui->layerUp(asks); r.ui->keyUp(Key::Lane);
@@ -198,10 +198,11 @@ template <class F> void everyPage(F&& f) {
     for (int p = 0; p < (int)Place::Count; ++p) {
         const Key k = viewOf((Place)p).key;
         if (k == Key::Rec) continue;   // with nine dots it is the recorder of sound; alone it is REC
+        if (viewOf((Place)p).behind) { ways.push_back({k, true}); continue; }
         for (const bool all : {false, true}) if (!all || k == Key::Grit || k == Key::ModK || k == Key::Mixer) ways.push_back({k, all});
     }
     for (const auto& [k, all] : ways) for (int right = 0; right < 4; ++right) f([k = k, all = all, right](Rig& r) {
-        if (all) r.shiftKey(k); else if (viewOf(r.ui->place()).key != k) r.key(k);
+        if (all) r.shiftKey(k); else if (viewOf(r.ui->place()).key != k || viewOf(r.ui->place()).behind) r.key(k);
         for (int i = 0; i < right; ++i) r.key(Key::Right);
         r.sv.now += 1500;
         r.ui->tick();
@@ -249,8 +250,8 @@ void placeStays() {
             Rig r;
             makeDemo(*r.pj);
             r.ui->layerDown(9); r.ui->layerUp(9);   // the longest lane number
-            if (how == Take) { r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right); }
-            if (full) { r.key(Key::Mixer); r.ui->keyDown(Key::Shift); r.ui->layerDown(9); r.ui->layerUp(9); r.key(Key::Osc2); r.ui->keyUp(Key::Shift); if (how == Take) { r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right); } }
+            if (how == Take) { if (!r.ui->onSong()) r.shiftKey(Key::Lane); }
+            if (full) { r.key(Key::Mixer); r.ui->keyDown(Key::Shift); r.ui->layerDown(9); r.ui->layerUp(9); r.key(Key::Osc2); r.ui->keyUp(Key::Shift); if (how == Take) { if (!r.ui->onSong()) r.shiftKey(Key::Lane); } }
             r.key(Key::Rec);
             if (how != Armed) r.play(300);
             open(r);
@@ -294,9 +295,9 @@ void whatIsHeldIsNamed() {
     }
     r.key(Key::Right);
     ok(!r.ui->toast(), "an arrow to another face says nothing over the seat, which names it");
-    r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
+    if (!r.ui->onSong()) r.shiftKey(Key::Lane);
     later(1500);
-    ok(has(seat(r), "DECK \xC2\xB7 SONG") && !has(seat(r), "SONG| \xC2\xB7 DECK"), "the song's page says SONG once: " + seat(r));
+    ok(has(seat(r), "SONG|") && !has(seat(r), "DECK") && !has(seat(r), "HAND"), "the song's page says SONG once: " + seat(r));
 }
 
 }  // namespace

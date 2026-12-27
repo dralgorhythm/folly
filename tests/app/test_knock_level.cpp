@@ -63,8 +63,9 @@ int main() {
     for (const StarterDef& s : kStarters) {
         Rig r;
         dealStarter(*r.pj, s.card, 0, true);
-        r.key(Key::Info);
-        r.shiftKey(Key::Right);
+        for (int i = 0; i < kFinds; ++i) r.sv.finds += std::to_string(kFindRows[i].id) + " NIGHT BUS\n";   // (everything found: the last evening, where somebody knocks)
+        r.ui->readControllers();
+        r.shiftKey(Key::Glob);
         const std::vector<LiveHit> first = theirs(r, 3000, true);
         if (first.size() != 3) { ok(false, std::string(s.name) + ": no first knock"); continue; }
         Loud top{-99, -99};

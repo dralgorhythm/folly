@@ -19,10 +19,9 @@ struct Rhythm {
     int gap(int i) const { return hit[i + 1].at - hit[i].at; }
     int pulse() const;   // the shortest gap meant as one, ms
 
-    // MY FOLLY/KNOCK.TXT: NEXT, or HEARD once somebody has heard it, then a line a hit: ms, lane, velocity
+    // As it lies on a new card (FOLLY/KNOCK.TXT): NEXT, then a line a hit: ms, lane, how hard
     static constexpr int kText = 6 + kMax * 13;   // the word, then "65535 10 127" and a line end a hit
-    void print(Str<kText + 1>& o, bool heard) const;
-    bool parse(const char* t, bool& heard);   // false, and empty: a line does not read
+    bool parse(const char* t);   // false, and empty: a line of it does not read
 };
 Rhythm answerTo(const Rhythm& r);
 

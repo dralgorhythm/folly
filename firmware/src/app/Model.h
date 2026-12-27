@@ -554,7 +554,8 @@ struct Phrase {
 };
 static_assert(sizeof(Phrase) == 528, "a phrase is 16 B of head and 512 B of steps");
 
-// The song row: Grounds in the order a song plays them. A change (core/Landing.h) is placed in a slot, so a slot that moves takes its changes with it.
+// The song row (SONG): Grounds in the order a song plays them, and the changes that land
+// along the way. A change is the landing a hand posts (core/Landing.h), placed in a slot, so a slot that moves takes its changes with it.
 struct RowSlot {
     uint8_t ground;
     uint8_t times;     // how often it plays before the next slot

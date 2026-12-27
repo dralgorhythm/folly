@@ -75,10 +75,10 @@ export const left = {
   KNOBS: ["Knobs", "hold: eight more", plain],
 };
 export const right = {
-  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], DECK: ["Deck", "hold: your cards", page],
+  PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], HAND: ["Hand", "hold: your cards", page],
   WORLD: ["World", "hold, tap lanes", sound], NOTES: ["Notes", "which notes", sound], STEPS: ["Steps", "when it plays", sound],
   EXCITE: ["Excite", "what strikes it", sound], BODY: ["Body", "what rings", sound], COLOUR: ["Colour", "filter, grit", sound],
   MOD: ["Movers", "moving knobs", sound], FX: ["Effects", "three a lane", sound], MIX: ["Mix", "its place", sound],
-  HOME: ["Home", "the ten lanes", plain], INFO: ["Info", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
+  HOME: ["Home", "the ten lanes", plain], HARMONY: ["Harmony", "key, chords", plain], UNDO: ["Undo", "256 back", plain],
   SHIFT: ["Shift", "a key's other job", plain],
 };

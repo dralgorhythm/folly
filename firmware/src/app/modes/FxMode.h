@@ -23,7 +23,8 @@ class FxMode final {
     static constexpr int kBand = 4;   // the knobs over the screen
     static void bindBand(Bind b[kKnobs]);
     static void bindBandBehind(Bind b[kKnobs]);   // while the knob key is held
-    bool describeBand(const Bind& b, Cell& c) const;   // false: not the one that is an effect's
+    bool describeBand(const Bind& b, Cell& c) const;   // those of them that are an effect's, and the lane's RESO; false: not one
+    bool applyBand(const Bind& b, int d);
 
     // As ModeController's: false (bar: -1) for a Bind that is neither
     bool describe(const Bind& b, Cell& c) const;
@@ -41,6 +42,7 @@ class FxMode final {
     void switchOff(int fx, const char* name);   // an FxOff, while the Ground on show plays; again: on
 
    private:
+    bool needsFilter(const Bind& b) const;
     int16_t& song(int arg) const;
     void stepsKeep(int arg);         // says so when the Ground's steps hold the value just turned
 

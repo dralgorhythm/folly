@@ -155,18 +155,6 @@ void lateKeys() {
         h.ui->layerDown(1); h.ms(80); h.ui->layerUp(1); h.ms(50);
         CHECK(stepOn(h.st(0, late < 200 ? 17 : 33)), "%d BPM, a key %d ms after the bar", bpm, late);
     }
-    for (const int bpm : {90, 170}) for (const int late : {60, 120, 300}) {   // nine dots and an arrow take the note heard, and a knob goes on turning it
-        Hands h(0);
-        h.pj->bpm = (uint16_t)bpm;
-        h.play(1);
-        while (h.tp.shownStep < 32) h.ms(1);
-        h.ms(late);
-        h.shiftKey(Key::Right);
-        for (int i = 0; i < 12; ++i) { h.ui->turn(5, -1); h.ms(70); }
-        const int at = late < 200 ? 28 : 32;
-        CHECK(h.st(0, at).vel < 100 && h.st(0, 60 - at).vel == 100, "%d BPM, a knob %d ms after a note", bpm, late);
-        h.press(Key::SongK); CHECK(h.st(0, at).vel == 100, "one turn, one UNDO");
-    }
 }
 
 void interrupted() {

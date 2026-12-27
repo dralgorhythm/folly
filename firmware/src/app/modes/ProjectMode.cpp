@@ -259,22 +259,14 @@ bool ProjectMode::key(Key k) {
         case Key::Ok:
             if (info()) { p_.playShow(); return true; }
             if (exportRow()) { p_.exportSong(); return true; }
-            if (p_.ps.shift) p_.saveSlot(); else p_.loadSlot();
+            p_.loadSlot();
             p_.dirty();
             return true;
-        case Key::Play: {   // a song that is not in: it goes in, and plays
-            SlotInfo si;
-            const bool tape = !info() && !exportRow() && p_.slot_ != p_.undoing().beside.slot && (p_.slot_ < 0 || p_.slotInfo(p_.slot_, si));
-            if (!tape) return false;
-            p_.loadSlot();
-            return p_.undoing().beside.slot != p_.slot_;
-        }
-        case Key::Copy: case Key::Paste:
-            if (info() || p_.ps.shift) return false;
+        case Key::Copy: case Key::Paste:   // the song on the row
+            if (info()) return false;
             if (k == Key::Copy) p_.copySlot(); else p_.pasteSlot();
             return true;
         case Key::Clear:
-            if (p_.ps.shift) return false;
             if (p_.onTaught() && p_.taughtCount()) { p_.forgetTaught(taughtRow()); p_.dirty(); return true; }
             if (p_.onCables()) { p_.clearCables(); p_.dirty(); return true; }
             if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();

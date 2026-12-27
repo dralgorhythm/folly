@@ -40,11 +40,11 @@ const KEYS = [
   [6, 310, 470, glyph("left"), "LEFT"], [7, 413, 470, glyph("bars"), "OK"], [8, 516, 470, glyph("right"), "RIGHT"],
   [9, 310, 571, letter("C", true), "COPY"], [5, 413, 571, glyph("minus"), "DOWN"], [11, 516, 571, letter("P", true), "PASTE"],
   [12, 310, 732, letter("M"), "MUTE"], [13, 413, 732, letter("F"), "FILL"], [14, 516, 732, letter("S"), "TEMP"],
-  [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [26, 1623, 213, letter("M"), "DECK"],
+  [15, 1420, 213, letter("F"), "PROJECTS"], [16, 1521, 213, letter("D"), "SOUNDS"], [26, 1623, 213, letter("M"), "HAND"],
   [18, 1420, 369, glyph("sine"), "WORLD"], [19, 1521, 369, glyph("fork"), "NOTES"], [20, 1623, 369, glyph("sub"), "STEPS"],
   [21, 1420, 470, glyph("lp"), "EXCITE"], [22, 1521, 470, glyph("lp"), "BODY"], [23, 1623, 470, glyph("sliders"), "COLOUR"],
   [24, 1420, 571, glyph("tgt1"), "MOD"], [25, 1521, 571, glyph("tgt1"), "FX"], [17, 1623, 571, glyph("tgt2"), "MIX"],
-  [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "INFO"], [29, 1623, 732, letter("S"), "UNDO"],
+  [27, 1420, 732, letter("L"), "HOME"], [28, 1521, 732, letter("I"), "HARMONY"], [29, 1623, 732, letter("S"), "UNDO"],
   [30, 1624, 891, glyph("grid"), "SHIFT"],
 ];
 const LABELS = { ADD: "Print", LEFT: "Back", RIGHT: "On", OK: "OK", FX: "FX" };   // (where a key has its name under it: play.css)
@@ -55,14 +55,14 @@ const TIPS = {
   STOP: "the square: stop", PLAY: "the triangle: play, or stop",
   REC: "the large ring: records what you play into the steps. With SHIFT: the audio recorder, where a drum loop stands in for the line input",
   ADD: "the dot: what the lane just played becomes its steps, on every page. With SHIFT: what all ten played becomes the next Ground",
-  UP: "+: the lane before, on every page. On DECK, up its list", DOWN: "\u2212: the lane after, on every page. On DECK, down its list",
+  UP: "+: the lane before, on every page", DOWN: "\u2212: the lane after, on every page",
   CLEAR: "the small ring: asks, and again empties the lane. Hold it and press three bars: the thing the page marks. Hold it and turn a knob: back where it began",
   LEFT: "\u25c1: back along what the page has. On HOME, the Ground before", RIGHT: "\u25b7: on along what the page has. On HOME, the next Ground",
   OK: "three bars: yes to what is lit",
   COPY: "C: the lane. Held, with three bars: the one thing the page marks. With SHIFT, the Ground", PASTE: "P: onto the lane. Held, with three bars: where the page marks. With SHIFT, the Ground",
   MUTE: "M on the left: mutes the lane. Hold it and tap lanes", FILL: "F on the left: a fill for as long as you hold it",
   TEMP: "S on the left: hold it and turn knobs. Let go, and they go back",
-  KNOBS: "the ring with a line: hold it and turn for big steps. On WORLD and FX it opens the choice, on MIX the whole mix",
+  KNOBS: "the ring with a line: hold it, or tap it, and each knob is the one that lies behind it. On WORLD and FX it opens the choice",
   PROJECTS: "F on the right: the songs. OK loads, SHIFT + OK saves. With SHIFT, the MIDI and SYNC sockets", SOUNDS: "D: tries sounds in the song. OK keeps one",
   MIX: "the double ring: where this lane sits in the mix. With SHIFT, the whole mix",
   WORLD: "the sine wave: the world that plays this lane. Hold it and tap lanes: into the world, or out", NOTES: "the tuning fork: which notes this lane plays. Hold it, and the lane keys are its notes; with SHIFT they stay so",
@@ -70,8 +70,8 @@ const TIPS = {
   EXCITE: "the left curve: what strikes the sound", BODY: "the middle curve: what rings", COLOUR: "two sliders: filter and grit. With SHIFT, on the whole mix",
   MOD: "the left ring with a dot: four movers. Hold it and turn a knob, and that knob moves by itself",
   FX: "the middle ring with a dot: the lane's own effects. With SHIFT, the two that all lanes share. Hold it and tap a lane: into the echo",
-  DECK: "M on the right: your cards and the order of the song. Hold it and tap a lane: that card",
-  HOME: "L: the ten lanes. Hold it and tap a lane: that Ground", INFO: "I: the key and the chords. Hold it, and the lane keys are chords; with SHIFT they stay so",
+  HAND: "M on the right: your cards. Hold it and tap a lane: that card",
+  HOME: "L: the ten lanes. Hold it and tap a lane: that Ground", HARMONY: "I: the key and the chords. Hold it, and the lane keys are chords; with SHIFT they stay so",
   UNDO: "S on the right: takes back the last change. With SHIFT, brings it back",
   SHIFT: "nine dots: click it, and the next key does its other job",
 };
@@ -251,7 +251,7 @@ function buildPlate(h) {
 
 // On a phone the plate folds (play.css): the keys that are played stay out, and "All keys" brings the thirty. A page is chosen to be played, so choosing one
 // folds them again; PROJECTS and SOUNDS are lists, worked with the keys beside them, and stay.
-const FOLDS = new Set(["MIX", "WORLD", "NOTES", "STEPS", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "DECK", "HOME", "INFO"]);
+const FOLDS = new Set(["MIX", "WORLD", "NOTES", "STEPS", "EXCITE", "BODY", "COLOUR", "MOD", "FX", "HAND", "HOME", "HARMONY"]);
 function foldPlate(plate) {
   const name = document.createElement("em"), all = document.createElement("button");
   name.id = "pageName"; all.id = "allKeys";
@@ -299,7 +299,7 @@ function plateBars(l, r) {
 // The computer keyboard on the Drumboy tab: the layer keys on 1 2 3 .. 9 0, the transport and the arrows where they are, a letter for each key that has one
 // on its cap. A held key is a held key: SHIFT, FILL and the lock's long press work.
 const KEYMAP = { " ": "PLAY", Escape: "STOP", Enter: "OK", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Shift: "SHIFT", Backspace: "CLEAR",
-  r: "REC", m: "MUTE", f: "FILL", s: "STEPS", c: "COPY", p: "PASTE", l: "HOME", i: "INFO", o: "UNDO", x: "FX", b: "SOUNDS", n: "DECK", e: "PROJECTS",
+  r: "REC", m: "MUTE", f: "FILL", s: "STEPS", c: "COPY", p: "PASTE", l: "HOME", i: "HARMONY", o: "UNDO", x: "FX", b: "SOUNDS", n: "HAND", e: "PROJECTS",
   q: "WORLD", w: "NOTES", t: "TEMP", a: "EXCITE", d: "BODY", g: "COLOUR", h: "MOD", k: "MIX", v: "KNOBS",
   "+": "UP", "=": "UP", "-": "DOWN", "_": "DOWN", ".": "ADD", 1: "LAYER 1", 2: "LAYER 2", 3: "LAYER 3", 4: "LAYER 4", 5: "LAYER 5", 6: "LAYER 6", 7: "LAYER 7", 8: "LAYER 8", 9: "LAYER 9", 0: "LAYER 10" };
 const kbd = (k) => `<kbd>${k}</kbd>`;

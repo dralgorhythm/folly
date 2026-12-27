@@ -1,4 +1,6 @@
-// The paper roll on DECK's song page (gfx/pages/Row.cpp). It stands at the slot picked, and glides to the song's when that one's sheet isn't whole on the screen.
+// Where the song's page has its paper roll (gfx/pages/Row.cpp): which slot it keeps in sight, and the glide from one to the next. It stands at the slot
+// picked. When the song moves to a slot whose sheet isn't whole on the screen, the roll glides to that one; picking a slot brings it back, until the
+// song moves on.
 #pragma once
 #include <stdint.h>
 

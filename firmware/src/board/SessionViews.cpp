@@ -44,7 +44,7 @@ constexpr View kEngines[] = {
     {"NOTES", 6, app::Key::Osc2, 0, 0, false, 2, 100, 8},
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 6, 50, 40},
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
-    {"DECK HAND", 6, app::Key::Glob, 0, 0, false, 4, 200, 4},
+    {"HAND", 6, app::Key::Glob, 0, 0, false, 4, 200, 4},
     {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},

@@ -30,9 +30,7 @@ bars 12
 6.3.0 key Play tap
 7.1.0 key Lane tap          # home
 7.1.0 turn 6 3              # THIN, on HOME
-7.1.0 key Right tap              # P3 queued (SHIFT + right twice on HOME: SHIFT + lane key selects in silence)
-7.1.0 key Right tap
-9.1.0 key Shift down        # the copied pattern pasted on P3 while it plays
+9.1.0 key Shift down        # the copied pattern into the next empty Ground while this one plays, and there
 9.1.0 key Paste tap
 9.1.0 key Shift up
 10.1.0 key Sub tap          # HITS, on STEPS

@@ -38,7 +38,7 @@
     X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
     X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
     X(StepIsCopied, "A STEP IS COPIED: " GLYPH_STEP " PASTES IT") \
-    X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_FORK " GOES THERE")
+    X(RecOnNotes, "KEYS ARE STEPS: REC WRITES NOTHING")
 
 // Every toast the panel says. A toast states what happened and never teaches; FOLLY_ERRORS may. What waits for a bar line is no toast: the footer's NEXT
 // shows it, and a press that only queues calls Panel::queued(), which takes an older message off.
@@ -52,8 +52,6 @@
     X(NotBuilt, "NO @ YET")                                 \
     X(InKey, "IN KEY")                                      \
     X(Borrowed, "BORROWED")                                 \
-    X(TurnaroundOn, "TURNAROUND ON")                        \
-    X(TurnaroundOff, "TURNAROUND OFF")                      \
     X(NoChordInKey, "NO CHORD IN KEY")                      \
     X(ChordTied, "CHORD # TIED UP")                         \
     X(ChordUntied, "CHORD # UNTIED")                        \
@@ -61,7 +59,6 @@
     X(LineStart, "THIS IS THE FIRST")                       \
     X(LineEnd, "THIS IS THE LAST")                          \
     X(LaneNamed, "LANE # @")                                \
-    X(KitIsAllLanes, "KIT IS ALL LANES")                    \
     X(NoBerthLeft, "SIXTEEN CHORDS AT MOST")                \
     X(OneChordStays, "ONE CHORD STAYS")                     \
     X(ReadOnlyMidi, "MIDI IS PER LANE")                     \
@@ -73,6 +70,7 @@
     X(OutIsIn, "OUT GOES INTO IN")                         \
     X(SongChangeOff, "SONG CHANGE: SEE CABLES")              \
     X(StayingOn, "STAYING ON GROUND #")                      \
+    X(BackToGround, "BACK TO GROUND #")                      \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
     X(ShowOver, "@ IS BACK")                               \
     X(EndOfSong, "END OF SONG")                             \
@@ -148,6 +146,17 @@
     X(AlreadySteps, "ALREADY ITS STEPS")                    \
     X(PrintedBars, "ONLY # BARS KEPT")                      \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
+    X(KnobsStay, GLYPH_KNOB " STAYS")                      \
+    X(KnobStays, "@ STAYS")                      \
+    X(EverybodyOut, "M BRINGS THEM BACK")    \
+    X(EverybodyBack, "EVERYBODY BACK")                      \
+    X(BreakOff, "NO BREAK")                   \
+    X(BreakNotRecorded, "BREAK NOT RECORDED")      \
+    X(BreakWantsPlay, "NOTHING PLAYS: NO BREAK")            \
+    X(LaneOutAtBar, "LANE # OUT NEXT")                \
+    X(LaneInAtBar, "LANE # IN NEXT")                  \
+    X(LaneInMuted, "LANE # STILL MUTED")                  \
+    X(HoldDotFirst, "HOLD " GLYPH_KEEP ", THEN " GLYPH_OK) \
     X(GroundKept, "GROUND # KEPT")                          \
     X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
     X(KeptHitsCut, "KEPT, # HITS CUT")                      \
@@ -181,7 +190,6 @@
     X(ChordsFrom, "CHORDS FROM @")                          \
     /* copy, paste, clear, undo */                          \
     X(PatternCopied, "GROUND # COPIED")                      \
-    X(CopiedOn, "COPIED TO GROUND #")                       \
     X(NoEmptyGround, "NO GROUND IS EMPTY")                   \
     X(LaneCopied, "LANE # COPIED")                          \
     X(PastedToPattern, "PASTED TO GROUND #")                 \
@@ -268,7 +276,6 @@
     X(ToLane, "@ > LANE #")                                 \
     X(NameNotKept, "@ NOT KEPT")                            \
     X(NameFound, "@ FOUND")                                 \
-    X(KnockKept, "YOUR KNOCK STAYS HERE")                   \
     X(VoicesCut, "VOICES CUT TO #")                         \
     X(LaneNow, "LANE # NOW @")                              \
     X(NameLocksLost, "@, # LOCKS LOST")                     \
@@ -390,13 +397,13 @@
     X(EffectsAllTaken, "ALL # EFFECTS TAKEN: @") \
     X(AmpsTaken, "BOTH AMPS IN USE: @") \
     X(ShowAgain, GLYPH_OK " AGAIN PLAYS THE DEMO") \
-    X(AgainReplaces, GLYPH_SHIFT " + " GLYPH_OK " AGAIN REPLACES @") \
+    X(AgainReplaces, GLYPH_OK " REPLACES @") \
+    X(AgainSavesOver, GLYPH_OK " SAVES OVER @") \
     X(SongNoSlot, "NO EMPTY SLOT: RIGHT S BRINGS BACK @") \
     X(WorkNoSlot, "NO EMPTY SLOT: SONG FROM BEFORE NOT KEPT") \
     X(NoEmptySlot, "NO EMPTY SLOT: ROW PICKS ONE TO REPLACE") \
     X(NothingToPlay, "NOTHING TO PLAY: " GLYPH_STEP " HAS STEPS, TOP F SONGS") \
     X(MusicElsewhere, "GROUND # IS EMPTY, YOUR MUSIC IS IN #") \
-    X(NothingToSave, "NOTHING TO SAVE HERE: TOP F SAVES SONGS") \
     X(NoPatternCopied, "NO GROUND COPIED: " GLYPH_SHIFT " + C COPIES IT") \
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(NothingMarked, "NOTHING MARKED HERE") \
@@ -432,7 +439,6 @@
     X(UndoNotThat, "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES @") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \
-    X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \
     X(NotUndone, "NOT UNDONE") \
     X(SlotEmpty, "SLOT # IS EMPTY: TURN ROW LEFT FOR NEW") \
     X(WorkUnreadable, "LAST SONG UNREADABLE: THIS IS THE DEMO") \
@@ -467,8 +473,7 @@
     X(PresetUnreadable, "PRESET UNREADABLE") \
     X(ShiftForSynth, GLYPH_KNOB " + TYPE: SYNTH LANE") \
     X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
-    X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
-    X(HoldForType, GLYPH_KNOB ": HOLD IT, TOP LEFT IS TYPE") \
+    X(NothingBehind, GLYPH_KNOB ": NOTHING BEHIND THESE") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(TakeIsOpen, "SONG NOT LOADED: A TAKE IS OPEN") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
@@ -476,8 +481,6 @@
     X(ExportFailed, "EXPORT FAILED") \
     X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING GLYPH_OK " DELETES A SONG") \
     X(OnePage, "ONE PAGE HERE")                             \
-    X(PagesWithDots, "OTHER PAGES: " GLYPH_SHIFT " + " GLYPH_LEFT " OR " GLYPH_RIGHT) \
-    X(NoWholeMix, "@ HAS NO WHOLE MIX")                     \
     X(StepNoWholeMix, "A STEP HAS NO WHOLE MIX")            \
     X(NoCardOnKey, "KEY # IS EMPTY")
 

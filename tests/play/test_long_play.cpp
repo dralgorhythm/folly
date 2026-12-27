@@ -420,17 +420,18 @@ struct Player {
     void press(Key k) { sealed([&] { ui->keyDown(k); }); }
     void lift(Key k) { sealed([&] { ui->keyUp(k); }); }
     void tap(Key k) { press(k); pass(4); lift(k); }
+    void dots(Key k) { press(Key::Shift); tap(k); lift(Key::Shift); }   // everybody's half of a key
     void turn(int e, int d) { sealed([&] { ui->turn(e, d); }); }
     void lane(int i, int ms) { sealed([&] { ui->layerDown(i, inst->blocks() + 1, (uint16_t)(i % kBlock)); }); run(ms); sealed([&] { ui->layerUp(i); }); }
     void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
 
+    // FINDS' shores: a rhythm knocked on the lane keys, with rests long enough for the answer, and the places looked through
     void shore(const Act& x) {
         std::mt19937 rng((uint32_t)x.a << 16 | x.c);
         if (tp->playing) tap(Key::Stop);
-        tap(viewOf(Place::Info).key);
-        for (int n = 0; n < 4 && !ui->onKnock() && !ui->onFinds(); ++n) tap(Key::Right);
+        dots(Key::Glob);
         if (x.b % 3 == 0) tap(Key::Right);
-        ++reached[ui->onKnock() ? "the knock" : ui->onPorch() ? "the porch" : ui->onFinds() ? "FINDS" : "INFO, no shore"];
+        ++reached[ui->onPorch() ? "the porch" : ui->onFinds() ? "FINDS" : "CREDITS"];
         if (x.b % 2) run(1500);
         for (int n = 4 + x.c % 12; n > 0; --n) {
             const int k = (int)(rng() % 16);
@@ -614,9 +615,8 @@ struct Player {
         }
         else if (kind < 110) {
             if (tp->playing) tap(Key::Stop);
-            tap(Key::Glob);
-            if (!ui->onSong()) tap(Key::Right);
-            if (a % 3 == 0) { for (int n = 0; n < 8; ++n) turn(n, (b >> n) % 5 - 2); press(Key::Shift); tap(Key::Add); lift(Key::Shift); }
+            dots(Key::Lane);
+            if (a % 3 == 0) { for (int n = 0; n < 8; ++n) turn(n, (b >> n) % 5 - 2); tap(Key::Ok); }
             else { press(Key::Lane); for (int n = a % 6; n >= 0; --n) lane((b >> (2 * n)) % kLanes, 15); lift(Key::Lane); for (int n = 0; n < 8; ++n) turn(n, (c >> n) % 5 - 2); }
             if (a & 8) tap(Key::Rec);
             tap(Key::Play);
@@ -653,8 +653,7 @@ struct Player {
         else if (kind < 130) cpu = a % 3 ? 0.0f : (float)(b % 130) * 0.01f;   // the governor takes voices and detail away, and gives them back
         else if (kind < 134) {
             tap(Key::Lane);
-            tap(Key::PartK);
-            for (int n = 0; n < 40; ++n) turn(0, -1);
+            dots(Key::PartK);
             if (a % 3 == 0) {
                 for (int n = 0; n < 80; ++n) turn(4, 1);
                 turn(1, b % 5); turn(2, c % 9 - 4);
@@ -679,7 +678,7 @@ struct Player {
         else if (kind < 140) {
             tap(Key::Glob);
             for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) { press(Key::Glob); lane(n, 15); lift(Key::Glob); break; }
-            for (int n = a % 9; n > 0; --n) tap(Key::Down);
+            for (int n = a % 9; n > 0; --n) tap(Key::Right);
             press(Key::Copy); tap(Key::Ok); lift(Key::Copy);
             if (b % 3 == 0) { tap(Key::File); turn(4, c % 9 - 4); tap(Key::Ok); if (ui->asking()) tap(Key::Ok); tap(Key::Glob); }
             press(Key::Paste); tap(Key::Ok); lift(Key::Paste);
@@ -692,12 +691,11 @@ struct Player {
         }
         else if (kind < 147) {
             if (!tp->playing) tap(Key::Play);
-            tap(Key::Glob);
-            if (!ui->onSong()) tap(Key::Right);
+            dots(Key::Lane);
             for (int n = a % 4; n >= 0; --n) {
                 turn(7, (b >> n) % 9 - 4);
                 if ((a >> (4 + n)) & 1) tap(Key::SongK);
-                else { press(Key::Shift); tap(Key::Add); lift(Key::Shift); }
+                else tap(Key::Ok);
                 run((c >> n) % 5 ? (c >> n) % 1500 : 4000);
             }
         }
@@ -708,8 +706,7 @@ struct Player {
                 ui->slot_ = kNewRow + a % (kFactoryProjects - 1);
                 for (int n = 0; n < 3 && (n == 0 || ui->asking()); ++n) { tap(Key::Ok); run(50); }
             }
-            tap(Key::Glob);
-            if (!ui->onSong()) tap(Key::Right);
+            dots(Key::Lane);
             press(Key::Rec); tap(Key::Play); lift(Key::Rec);
             for (int n = 2 + b % 6; n > 0; --n) {
                 static constexpr Key kWith[] = {Key::Lane, Key::Lane, Key::Mute, Key::Glob};

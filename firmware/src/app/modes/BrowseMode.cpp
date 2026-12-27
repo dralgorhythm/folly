@@ -226,8 +226,8 @@ void BrowseMode::kitCalledOff() {
 }
 bool BrowseMode::kitWaiting() const { return (kitOn_ >= 0 || altOn_ >= 0) && kitPending(p_.transport().kit); }
 
-// On the bar (now: at the next step), one undo.
-void BrowseMode::loadKit(bool now) {
+// OK: the kit on the bar, one undo. Refused, saying why: a swap still waiting, a full landing queue.
+void BrowseMode::loadKit() {
     const int row = idx_;
     if (keepRow(row)) { keepKit(); return; }
     const char* name = kitName(row);
@@ -245,7 +245,7 @@ void BrowseMode::loadKit(bool now) {
     p_.undoing().name(lab.c_str(), true);    // stopped, it is on at once, and takes locks in every Ground
     p_.undoing().lands(lab.c_str(), true);
     if (!tp.playing) for (int i = 0; i < kSounds; ++i) if (kitHas(kit_, i)) p_.rootFollows(i, kit_.sounds[i], true);   // a song just begun: its lanes play where the kit's sounds do
-    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar);
+    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, core::LandGrid::Bar);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
@@ -255,7 +255,7 @@ void BrowseMode::loadKit(bool now) {
     kitOn_ = kit;
     for (int i = 0; i < kSounds; ++i) p_.undoing().beside.loaded[i] = pj.sounds[i].preset;   // the tags as they are once it lands; a factory kit's are its own
     p_.engine().wavesChanged();   // loads the banks its sounds play before the bar
-    p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
+    p_.say(r == KitPost::Landed ? Toast::NameOn : Toast::NameAtBar, name);
     p_.ensurePage();
 }
 
@@ -278,8 +278,10 @@ __attribute__((noinline)) static void altOnto(Sound& s, const Sound& to) {
     for (int i = 0; i < cap::kColourParams; ++i) if (engines::colour::ofMix(i) && i != engines::colour::LEVEL) s.colour[i] = was.colour[i];
 }
 
-// A swap to the project's own kit with this lane's sound replaced; the landing names the lane, so what the hand turns on the others while it waits stays.
-void BrowseMode::loadAlt(bool now) {
+// OK: the alternate on the lane on the bar, one undo; refused as a kit swap is. The landing is a kit swap whose kit is the
+// project's own with this lane's sound replaced, and the landing names the lane: it changes on its line with no card read, and what the hand
+// turns on the other lanes and the effects while it waits stays turned.
+void BrowseMode::loadAlt() {
     const HotSound* h = alt(idx_);
     if (!h) return;
     Transport& tp = p_.transport();
@@ -294,7 +296,7 @@ void BrowseMode::loadAlt(bool now) {
     lab.add("SOUND ON LANE ").num(pi + 1);
     p_.undoing().name(lab.c_str(), true);    // as loadKit
     p_.undoing().lands(lab.c_str(), true);
-    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, now ? core::LandGrid::Step : core::LandGrid::Bar, pi);
+    const KitPost r = postKitSwap(pj, tp, p_.engine(), kit_, core::LandGrid::Bar, pi);
     if (r != KitPost::Posted && r != KitPost::Landed) {
         p_.say(r == KitPost::Full ? Toast::TooManyWaiting : Toast::KitLanding);
         return;
@@ -303,7 +305,7 @@ void BrowseMode::loadAlt(bool now) {
     altOn_ = idx_;
     p_.undoing().beside.loaded[pi] = (int16_t)h->id;
     p_.engine().wavesChanged();
-    p_.say(r == KitPost::Landed ? Toast::NameOn : now ? Toast::NameNow : Toast::NameAtBar, name);
+    p_.say(r == KitPost::Landed ? Toast::NameOn : Toast::NameAtBar, name);
     p_.ensurePage();
 }
 
@@ -458,8 +460,11 @@ void BrowseMode::fix() {
     idx_ = clampi(idx_, 0, n > 0 ? n - 1 : 0);
 }
 
-// On the lane's sample in its folder (or the one SOUNDS was left on); or on every engine's sounds for the lane's ROLE, at the one it plays if unchanged.
-void BrowseMode::open() {
+// FILE opens where the sample knobs are: the folder of the lane's sample (or the one its folder knob went to), on that sample. A synth lane's list
+// opens on every engine's sounds for the job the lane does (its ROLE), on the one it plays when that is among them and the lane
+// has not changed it since, else on the first.
+void BrowseMode::open(bool kits) {
+    if (kits) { open(); setBank(-2); return; }
     lane_ = (int8_t)p_.curSound();
     smp_ = p_.isSamplerPart(p_.curSound());
     cat_ = 0;
@@ -596,7 +601,6 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("ALTERNATES"); return true;
         case Category: c.label.add("ROLE"); c.value.add(altRole() ? roleDesc((uint8_t)altRole()).name : "NONE"); c.ro = true; return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
-        case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("PUTS ON NOW"); c.ro = true; return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "ON AT THE BAR" : "PUTS IT ON"); c.ro = true; return true;
         case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
@@ -613,7 +617,6 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Bank: c.label.add(p_.isSamplerPart(part) ? "ROLE" : "ENGINE"); c.value.add("KITS"); return true;
         case Category: c.label.add("GROUP"); c.value.add(kKitGroups[kitPlace(idx_).group]); return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("ALL"); c.ro = true; return true;
-        case Instrument: c.label.add(GLYPH_SHIFT " + " GLYPH_OK); c.value.add("SWAPS NOW"); c.ro = true; return true;
         case BrowseOk: c.label.add(GLYPH_OK); c.value.add(p_.transport().playing ? "SWAPS AT BAR" : "SWAPS IT"); c.ro = true; return true;
         case BrowsePreview: c.label.add("UNDO"); c.value.add("RIGHT S"); c.ro = true; return true;
         default: break;
@@ -627,7 +630,8 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument:
             typeCell(c);
-            c.tag.add(GLYPH_KNOB); c.costTag = true;
+            if (kits_ || alts_) c.ro = true;   // (not chosen here)
+            else { c.tag.add(GLYPH_KNOB); c.costTag = true; }
             return true;
         case Scroll: c.label.add("SCROLL"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
         case Scroll3: c.label.add("SCROLL x3"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
@@ -727,18 +731,13 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 }
 
 bool BrowseMode::key(Key k) {
-    if (k == viewOf(Place::File).key) { p_.goBack(); return true; }
+    if (k == viewOf(Place::File).key && !kits_) { p_.goBack(); return true; }
     switch (k) {
         case Key::Left: move(-1); return true;
         case Key::Right: move(1); return true;
-        case Key::Up: case Key::Down:
-            if (!kits_) return false;   // the shelf follows the lane (fix)
-            p_.say(Toast::KitIsAllLanes);
-            return true;
         case Key::Ok:
-            if (alts_) loadAlt(p_.ps.shift);
-            else if (kits_) loadKit(p_.ps.shift);
-            else if (p_.ps.shift) p_.openSaveMode();
+            if (alts_) loadAlt();
+            else if (kits_) loadKit();
             else load();
             return true;
         case Key::Clear:

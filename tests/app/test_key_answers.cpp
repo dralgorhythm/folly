@@ -29,7 +29,7 @@ std::string did(Rig& r) {
     std::string s((const char*)r.pj, sizeof(Project));
     memset(&s[offsetof(Project, loops)], 0, sizeof(r.pj->loops));   // worked out by the device
     for (int i = 0; i < kTableSlots; ++i) s += " " + std::to_string(r.tp.cards.idAt((CardSlot)i));   // not its bytes: the gaps between its fields hold anything
-    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), (int)r.ui->wholeMix(), (int)r.ui->onWires(), r.ui->page(), r.ui->sel(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing}) s += " " + std::to_string(v);
+    for (int v : {(int)r.tp.cards.muted, (int)r.tp.cards.unmuted, (int)r.tp.cards.replays, (int)r.ui->cursor(), (int)r.ui->mode(), (int)r.ui->wholeMix(), (int)r.ui->onWires(), r.ui->page(), r.ui->sel(), (int)r.ui->place(), r.ui->face(), (int)r.tp.pat, (int)r.tp.nextPat, (int)r.tp.playing}) s += " " + std::to_string(v);
     return s;
 }
 std::string said(Rig& r) { return r.ui->toast() ? r.ui->toast() : ""; }
@@ -46,8 +46,8 @@ bool open(Rig& r, const Spot& at) {
     dealDemo(*r.pj);
     r.sv.readsWork = false;
     handDeal(r);
-    if (at.place == Place::Deck && at.face >= 1) for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, i);
-    if (at.place == Place::Deck && at.face == 2) rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 1, 0, 1});
+    if (at.place == Place::Song) for (int i = 0; i < 2; ++i) rowSlotInsert(*r.pj, i, i);   // (a song to act on; an empty one: ctest take)
+    if (at.place == Place::Song) rowEventAdd(*r.pj, 0, 4, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 1, 0, 1});   // (and a change in it)
     if (at.place == Place::Fx) for (int i = 0; i < cap::kLaneFx; ++i) r.holds(at.lane, i, fx::lane::at(i)->id);
     r.sv.saveSlot(0, *r.pj);
     r.ui->startedOn({(int16_t)0, false});
@@ -69,7 +69,7 @@ std::string words(const Spot& s) { return std::string(viewOf(s.place).name) + " 
 bool already(const Spot& s, int k) {
     if (k == (int)Key::Lane) return s.place == Place::Home;
     if (k == (int)Key::Stop) return !s.playing;
-    if (k == (int)Key::Up) return s.place == Place::File || s.place == Place::Deck;
+    if (k == (int)Key::Up) return s.place == Place::File;   // the top of a list
     return false;
 }
 
@@ -138,7 +138,7 @@ void keys(Place place, int face) {
         }
         if (k == (int)Key::Osc2) continue;   // where no sound of a lane is on show, NOTES has KEYS, as the key alone does
         if (place == Place::Notes && (k == (int)Key::Left || k == (int)Key::Right)) continue;   // with no hit picked both pick the first: ctest house_keys has the rest
-        if (k == (int)Key::Glob || k == kLaneKey) continue;   // (SHIFT is for the lane key pressed with it; a lane played or silent is ctest lane_keys')
+        if (k == (int)Key::Glob || k == kLaneKey || (viewOf(place).behind && k == (int)viewOf(place).key)) continue;   // (nine dots are for the lane key pressed with it, ctest lane_keys'; and the key that opened this very page)
         ok(other || !keymap::shiftRow(k == kLaneKey ? keymap::kLaneKeys : (Key)k, here),
            std::string(viewOf(place).name) + " " + std::to_string(face + 1) + ": the SHIFT map names SHIFT + " + words(k) + ", and it does what the key alone does");
     }
@@ -150,28 +150,21 @@ void ownKeys(Place place, int face, int lane) {
     const Spot s{place, face, false, lane};
     for (int k = 0; k < kLaneKey; ++k) {
         if (place == Place::Home && (k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Lane)) continue;   // the same as anywhere
-        for (bool shift : {false, true}) {
-            Rig r;
-            open(r, s);
-            if (shift) r.ui->keyDown(Key::Shift);
-            if (!shift && (k == (int)Key::Copy || k == (int)Key::Paste)) continue;   // alone they are the lane's; the page's own with three bars
-            if (!shift && k == (int)Key::Clear) {   // with three bars too
-                r.ui->keyDown(Key::Clear);
-                bool row = !r.ui->verbMarks();
-                for (Where w = here; w != Where::Any; w = keymap::wider(w))
-                    for (const keymap::Gesture& g : keymap::kGestures) row = row || (g.key == Key::Clear && g.where == w && g.how == How::Hold);
-                ok(row, words(s) + "the small ring held with three bars takes something, and has no row in app/KeyMap.h");
-                continue;
-            }
-            if (!r.ui->pageKey((Key)k)) continue;
-            const bool arrow = k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Left || k == (int)Key::Right;
-            if (shift && !rowAt(here, k, true, false)) {   // the plain row is the answer
-                ok(rowAt(here, k, false, false), words(s) + "SHIFT + " + words(k) + " is the page's own, and has no row in app/KeyMap.h");
-                continue;
-            }
-            ok(rowAt(here, k, shift, false), words(s) + words(k) + " is the page's own, and has no row in app/KeyMap.h");
-            if (!shift && arrow) ok(keymap::nameOn((Key)k, here) != keymap::nameOf((Key)k), words(s) + "the map calls " + words(k) + " what it is elsewhere");
+        Rig r;   // (alone: with nine dots a key's work is the same on every page, and no page sees it: app/UiBand.cpp)
+        open(r, s);
+        if (k == (int)Key::Copy || k == (int)Key::Paste) continue;   // (alone they are the lane, on every page; the page's own with three bars)
+        if (k == (int)Key::Clear) {   // (nor the small ring: what it takes there has a row that says three bars)
+            r.ui->keyDown(Key::Clear);
+            bool row = !r.ui->verbMarks();
+            for (Where w = here; w != Where::Any; w = keymap::wider(w))
+                for (const keymap::Gesture& g : keymap::kGestures) row = row || (g.key == Key::Clear && g.where == w && g.how == How::Hold);
+            ok(row, words(s) + "the small ring held with three bars takes something, and has no row in app/KeyMap.h");
+            continue;
         }
+        if (!r.ui->pageKey((Key)k)) continue;
+        const bool arrow = k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Left || k == (int)Key::Right;
+        ok(rowAt(here, k, false, false), words(s) + words(k) + " is the page's own, and has no row in app/KeyMap.h");
+        if (arrow) ok(keymap::nameOn((Key)k, here) != keymap::nameOf((Key)k), words(s) + "the map calls " + words(k) + " what it is elsewhere");
     }
 }
 
@@ -299,7 +292,7 @@ int main() {
     for (int p = 0; p < (int)Place::Count; ++p) {
         if ((Place)p == Place::Rec) continue;   // the recorder is the device's: here REC only waits
         for (int f = 0; f < 2 * kFacesPerKey; ++f) {
-            if ((Place)p == Place::Info && (f == HarmonyMode::FINDS || f == HarmonyMode::CREDITS)) continue;   // + and - do nothing there yet, and say nothing
+            if ((Place)p == Place::Finds) continue;   // (FINDS and CREDITS: + and - do nothing there yet, and say nothing)
             { Rig r; if (!open(r, {(Place)p, f, false})) break; }
             keys((Place)p, f);
             for (int l = 0; l < kLanes; ++l) ownKeys((Place)p, f, l);

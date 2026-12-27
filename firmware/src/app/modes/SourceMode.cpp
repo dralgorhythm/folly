@@ -425,7 +425,6 @@ const PhraseChords* SourceMode::chords() const {
 
 bool SourceMode::key(Key k) {
     if (k != Key::Ok) return false;
-    if (p_.ps.shift) { keepSteps(); return true; }
     const PhraseChords* c = chords();
     if (!c) return false;
     p_.undoing().name("CHORDS");

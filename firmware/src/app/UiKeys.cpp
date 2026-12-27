@@ -6,21 +6,24 @@
 namespace app {
 
 bool Ui::levelAbove() const {
-    if (onChords()) return true;
+    if (onChords() || onSong()) return true;   // (the jetty: the key, the scale and what the whole Ground has; SONG: the changes in the slot)
     return !(ps.lockOn && ps.mode != Mode::World) && (ps.mode == Mode::World || ps.mode == Mode::Fx || (ps.mode == Mode::Mixer && mixPages().level()));
 }
-bool Ui::levelOpen() const { return ps.mode == Mode::Info ? harmonyMode_.upper() : ps.mode == Mode::World ? worldMode_.choosing() : ps.mode == Mode::Fx ? slotPages_.choosing() : mixPages().choosing(); }
+bool Ui::levelOpen() const { return ps.mode == Mode::Song ? onChanges() : ps.mode == Mode::Info ? harmonyMode_.upper() : ps.mode == Mode::World ? worldMode_.choosing() : ps.mode == Mode::Fx ? slotPages_.choosing() : mixPages().choosing(); }
 void Ui::openLevel(bool on) {
-    if (ps.mode == Mode::Info) harmonyMode_.level(on);
+    if (ps.mode == Mode::Song) setDeckFace(on ? kDeckChanges : kDeckSong);
+    else if (ps.mode == Mode::Info) harmonyMode_.level(on);
     else if (ps.mode == Mode::World) worldMode_.level(on);
     else if (ps.mode == Mode::Fx) slotPages_.level(on);
     else mixerMode_.level(on);
     dirty();
 }
-int Ui::levelPage() const { return (int)ps.mode << 8 | spot().face; }
+int Ui::levelPage() const { return (int)ps.mode << 8 | (ps.mode == Mode::Song ? onSong() : spot().face); }
 
-// The knobs behind the knobs, while the knob key is held. HOME and MOVERS bind theirs themselves (modes/); a sound page takes those of the page behind it. The scene stays until one turns, so a press alone flashes no picture.
-bool Ui::layered() const { return holds_.front >= 0 || ps.mode == Mode::Play || onCables() || (ps.mode == Mode::Movers && moversMode_.face() == MoversMode::ALL); }
+// ---- the knobs behind the knobs: the knob key shows for each of them the one that lies behind it. HOME, MOVERS, HAND and MIX bind theirs themselves
+// (modes/); a sound page takes those of the page behind it, and MIX's EQ everything's.
+// Only the knobs change: the scene stays (Ui::page) until one of them turns. Then theirs is there, and shows what the turn does; so a key that is
+// pressed and let go again never flashes a picture.
 void Ui::turnOver() {
     if (holds_.front >= 0) return;
     if (ps.mode == Mode::Sound) {
@@ -45,35 +48,84 @@ void Ui::turnBack() {
     dirty();
 }
 
-void Ui::knobKeyDown() {
+// The knobs the knob key changes on the page on show, a bit each, and kLeaps where one of the page's own goes farther with it: asked of the page itself, so a
+// page that binds one behind another needs no row here.
+uint16_t Ui::othersHere() {
+    if (levelAbove()) return 0;
+    if (holds_.front >= 0) return 0xff;   // count-ok: all eight
+    const bool was = ps.knobKey;
+    Bind in[8], behind[8];   // count-ok: the eight knobs
+    ps.knobKey = false;
+    bindings(in);
     ps.knobKey = true;
-    holds_.knobAt = clock_.nowMs();
-    holds_.used = ps.shift;
-    holds_.opened = levelAbove() && !levelOpen();
-    holds_.page = levelPage();
-    if (holds_.opened) openLevel(true);
+    bindings(behind);
+    ps.knobKey = was;
+    uint16_t out = 0;
+    for (int i = 0; i < cap::kPageKnobs; ++i) {
+        if (in[i].id != behind[i].id || in[i].arg != behind[i].arg || in[i].bd != behind[i].bd) out |= (uint16_t)(1u << i);
+        else if (leaps(in[i])) out |= KeyHolds::kLeaps;
+    }
+    return out;
+}
+
+// Before every input and every frame: the knobs behind follow to another lane's page, and one tapped to stay goes with the page it was tapped on
+void Ui::knobsFollow() {
+    if (!ps.knobKey) return;
+    if (!holds_.knobDown && holds_.knobPage != spotShown()) { knobsFront(); return; }
     turnOver();
-    if (ps.shift && !levelAbove()) say(Toast::HoldAndTurn);
-    layers();
+    holds_.others = othersHere();
+    if (holds_.knobDown || holds_.others) return;
+    knobsFront();
+    say(Toast::NothingBehind);
+}
+
+void Ui::knobsFront() {
+    if (!ps.knobKey) return;
+    ps.knobKey = false;
+    holds_.others = 0;
+    turnBack();
     dirty();
 }
 
-// A tap leaves the level open, or closes one that was; a hold gives back what it opened. MIX's gold layer and the big steps are only ever held: an accidental tap must not turn the whole mix.
+// The knob key down: what is above or behind is there at once, and nobody waits to see whether it was a tap.
+void Ui::knobKeyDown() {
+    if (knobsBehind()) toasts_.drop();   // ("STAYS" is over)
+    holds_.knobDown = true;
+    holds_.knobAt = clock_.nowMs();
+    holds_.used = false;
+    holds_.stayed = ps.knobKey;
+    holds_.page = levelPage();
+    if (holds_.stayed) return;
+    holds_.opened = levelAbove() && !levelOpen();
+    if (holds_.opened) openLevel(true);
+    ps.knobKey = true;
+    knobsFollow();
+    if (!knobsBehind()) say(Toast::NothingBehind);
+    dirty();
+}
+
+// Up: a tap leaves the level or the knobs behind on show, or puts away what was; a hold gives back what it brought.
 void Ui::knobKeyUp() {
-    if (!ps.knobKey) return;
-    ps.knobKey = false;
-    turnBack();
-    browseMode_.rest();   // the engine TYPE is at: nothing more turns it
+    if (!holds_.knobDown) return;
+    holds_.knobDown = false;
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
+    if (ps.knobKey && holds_.others && tap != holds_.stayed) {
+        if (tap) say(Toast::KnobsStay);
+        holds_.knobPage = spotShown();
+        dirty();
+        return;
+    }
+    knobsFront();
+    browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
-    if (tap && !levelAbove()) say(SoundMode::onExcite(*this) && !ps.lockOn ? Toast::HoldForType : Toast::HoldAndTurn);
-    layers();
+    if (tap && knobsBehind()) say(Toast::KnobsStay);
     dirty();
 }
 
 bool Ui::groundsHeld() const { return holds_.grounds && (holds_.homeWaits || clock_.nowMs() - holds_.groundsAt >= feel::kGroundsMs); }
 
-// L: HOME on the press; held on, the lane keys are the Grounds. On DECK's song HOME waits for the release, as slots are typed there.
+// L: HOME on the press, as ever; held on, the lane keys are the Grounds, and one of them brings the page back. On SONG, HOME waits for the
+// release, as the song's slots are typed there.
 void Ui::homeKeyDown() {
     holds_.grounds = true;
     holds_.rolled = -1;
@@ -109,9 +161,16 @@ void Ui::groundKey(int i) {
     else selectPattern(i);
 }
 
-// Knobs that are there only while the knob key is held. One click, one step.
+// The knobs that are there only behind another and go one step a click: ROTATE in FILL's place on STEPS, LANDS in TEMP LAND's on HAND, TYPE on EXCITE and
+// the sampler's FOLDER beside it.
 bool Ui::standsIn(const Bind& b) const {
-    return ps.knobKey && ((ps.mode == Mode::Step && b.id == SourceMode::Rotate) || (ps.mode == Mode::Sound && (b.id == SoundMode::Type || b.id == B::Folder)));
+    return ps.knobKey && ((ps.mode == Mode::Step && b.id == SourceMode::Rotate) || (onTable() && b.id == TableMode::Lands) || (ps.mode == Mode::Sound && (b.id == SoundMode::Type || b.id == B::Folder)));
+}
+
+// The knob is the same with the knob key and goes farther: to the next folder or shelf, to a phrase at once, past the synths to the samplers
+bool Ui::leaps(const Bind& b) const {
+    const auto is = [&](Mode m, int id) { return ps.mode == m && b.id == id; };
+    return b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick) || (is(Mode::Browse, BrowseMode::Instrument) && !browseMode_.kits());   // (KITS only shows it)
 }
 
 // 0: one a click whatever the hand does; kGlide: it has no stops.
@@ -121,7 +180,7 @@ float Ui::valuesOf(int enc) const {
     bindings(all);
     const Bind& b = all[enc];
     const auto is = [&](Mode m, int id) { return ps.mode == m && b.id == id; };
-    if (ps.knobKey && (b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick) || standsIn(b))) return 0.0f;
+    if (ps.knobKey && ((leaps(b) && !is(Mode::Browse, BrowseMode::Instrument)) || standsIn(b))) return 0.0f;
     if (is(Mode::Browse, BrowseMode::Bright) || is(Mode::Browse, BrowseMode::Length)) return 0.0f;
     // knobs that go round, or that do not say how many they have
     if (is(Mode::Step, SourceMode::EuRotate)) return (float)lane().len;
@@ -136,7 +195,8 @@ float Ui::valuesOf(int enc) const {
     if (b.id == B::Table) { const BindDesc& e = bindDesc(b.bd); return (float)(bindHi(e, bindCtx(b)) - e.lo) / (float)e.mul; }
     return feel::kGlide;
 }
-// Knobs that take only which way they are turned: a click worth several must be sent that many times.
+// Knobs that take only which way they are turned: a click worth several is that many of them. (The rest take the turn whole: STEPS' LEAN and LILT
+// stop in the middle of one, and ROUND deals once.)
 bool Ui::stepped(int enc) const {
     Bind all[8];
     bindings(all);
@@ -170,10 +230,10 @@ void Ui::keysTick() {
         if (!tp_.playing || s != harmonyWait_ || s >= progLength(pg) || (tp_.chordDegree == pg.slots[s].degree && ((tp_.chordFlags & kChordBorrow) != 0) == ((pg.slots[s].flags & kSlotBorrow) != 0))) { harmonyWait_ = -1; dirty(); }
     }
     if (harmonyMode_.takeHear() && onChords() && !tp_.playing) hearSlot();
-    if (ps.knobKey && holds_.page != levelPage()) {   // held onto another page: up a level there too
+    if (holds_.knobDown && holds_.page != levelPage()) {   // held onto another page: up a level there too
         holds_.page = levelPage();
         holds_.used = true;
-        holds_.opened = levelAbove() && !levelOpen();
+        holds_.opened = levelAbove() && (holds_.opened || !levelOpen());   // (still this hold's: a World picked in it is another page)
         if (holds_.opened) openLevel(true);
         dirty();
     }
@@ -185,7 +245,7 @@ void Ui::keysTick() {
 
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face();   // MIX's pages by their own number; WORLD's by the World on show
+    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : ps.mode == Mode::Song ? deckFace_ : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -249,7 +309,8 @@ void Ui::borrowKeyUp(Key k) {
     goTo(holds_.from);
     holds_.back = holds_.fromBack;
 }
-// The sine key and a lane key: a lane in no World goes into the one on show, any other comes out, a second tap undoes it. On the first bar line after the key is let go; with nine dots, now.
+// The sine key held and a lane key: a lane in no World goes into the one on show, a lane in any World comes out, and a second tap leaves it as it was.
+// They all go on the first bar line after the key is let go.
 void Ui::worldTap(int i) {
     holds_.borrowUsed = true;
     const uint16_t bit = (uint16_t)(1u << i);
@@ -273,8 +334,7 @@ void Ui::worldTap(int i) {
     undo_.name("LANES IN AND OUT");
     {
         const AudioHold hold(engine_);
-        if (ps.shift) tp_.reseat = (uint16_t)(tp_.reseat | bit);
-        else tp_.seatsHeld = 1;
+        tp_.seatsHeld = 1;
     }
     if (in) { Str<24> name; name.upper(d->name); say(Toast::LaneInName, name.c_str(), i + 1); }
     else say(h.under <= SRC_EUCLID && !laneHits(pattern(), i) ? Toast::LaneNoSteps : Toast::LaneOut, i + 1);
@@ -315,7 +375,8 @@ const char* Ui::verbName() const {
 }
 const char* Ui::verbMarks() const {
     const Key k = holds_.verb;
-    if (k == Key::Count || k == Key::Add || holds_.marked) return nullptr;
+    if (k == Key::Count || holds_.marked) return nullptr;
+    if (k == Key::Add) return stepMode_.house() ? "PHRASE" : ps.mode == Mode::Sound || ps.mode == Mode::Movers || (ps.mode == Mode::Browse && !browseKits()) ? "SOUND" : nullptr;
     const bool ring = k == Key::Clear;
     if (ring && ps.lockOn) return "LOCKS";
     if (stepMode_.house()) return stepMode_.marked() ? "STEP" : nullptr;
@@ -356,7 +417,8 @@ void Ui::verbKeyUp(Key k) {
 // With three bars, on what the page marks. Once in a hold.
 void Ui::verbMarked() {
     const Key k = holds_.verb;
-    if (holds_.marked || k == Key::Add) return;   // the dot keeps lanes, and nothing else
+    if (holds_.marked) return;
+    if (k == Key::Add) { keepMarked(); return; }
     holds_.marked = true;
     if (k == Key::Clear && ps.lockOn) clearStepLocks();
     else if (!pageKey(k)) say(Toast::NothingMarked);
@@ -366,7 +428,8 @@ void Ui::sayCopied() {
     holds_.copied = -1;
 }
 void Ui::verbTap(Key k) {
-    if (k == Key::Clear) {   // asks first
+    if (k == Key::Clear && ask_ == Ask::Ground) emptyGroundKey();   // (it was asked about, and this is the answer)
+    else if (k == Key::Clear) {   // on every page: it asks, by the lane's name, and again empties it
         Str<24> name;
         name.num(ps.sel + 1).add(" ").upper(laneName(ps.sel));
         if (!laneHasContent(ps.sel) || confirmed(Ask::Lane, ps.sel, Toast::EmptyAgain, name.c_str())) clearKey();

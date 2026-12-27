@@ -25,7 +25,6 @@ class PlayMode final : public ModeController {
 
    private:
     bool counted() const;   // else what THIN takes is known only as it plays
-    bool needsFilter(const Bind& b) const;
     void thin(int d);
 
     Panel& p_;

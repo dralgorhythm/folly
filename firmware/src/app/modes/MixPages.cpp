@@ -113,7 +113,7 @@ void MixPages::whyNot(const Bind& b) const {
     const FxSettings& fx = p_.project().fx;
     const auto rests = [&](int arg) { return !fx_.stepsBring(fx_.lockKey(arg)); };
     switch (page_) {
-        case LaneEq: case Eq: {   // a corner is heard where the levels on its two sides differ
+        case Theatre: case Scope: case LaneEq: case Eq: {   // a corner is heard where the levels on its two sides differ
             const bool low = b.id == B::Table ? b.bd == BD::LaneLowFreq : b.arg == punch(kPunchLowFreq);
             if (!low && !(b.id == B::Table ? b.bd == BD::LaneHighFreq : b.arg == punch(kPunchHighFreq))) break;
             const Sound& so = p_.project().sounds[p_.curSound()];
@@ -264,12 +264,10 @@ bool MixPages::key(Key k) {
     if (!beside()) return false;
     switch (k) {
         case Key::Ok:
-            if (p_.ps.shift) fx_.switchOff(off(), name());
-            else if (level()) { up_ = !up_; presets_ = false; p_.dirty(); }
-            else p_.say(Toast::NothingToPick);
+            if (level() && up_) { up_ = presets_ = false; p_.dirty(); }
+            else fx_.switchOff(off(), name());
             return true;
         case Key::Clear:
-            if (p_.ps.shift) return false;
             reset();
             return true;
         default: return false;

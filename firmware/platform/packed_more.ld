@@ -6,5 +6,6 @@
     */src/app/UiMidi.cpp.*(.text .text.*)
     */src/app/UiFinds.cpp.*(.text .text.*)
     */src/app/UiKnock.cpp.*(.text .text.*)
+    */src/app/UiBand.cpp.*(.text .text.*)
     */src/app/UiMovers.cpp.*(.text .text.*)
     */src/app/UiShow.cpp.*(.text .text.*)

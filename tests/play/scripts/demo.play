@@ -26,7 +26,7 @@ bars 88
 8.4.4 lane 2 tap
 8.4.90 key Rec up
 9.2.0 shot worlds-in
-16.4.0 key Glob down        # DECK's key held: Fireflies Wake lands on 17.1 and ramps COUPLING over 8 bars
+16.4.0 key Glob down        # HAND's key held: Fireflies Wake lands on 17.1 and ramps COUPLING over 8 bars
 16.4.0 lane 1 tap
 16.4.0 key Glob up
 20.1.0 shot waking
@@ -61,11 +61,11 @@ bars 88
 39.2.0 shot wreck
 39.4.80 key Step up         # ... let go: everything punches home on the next 16th
 40.1.0 key Lane tap         # HOME
-44.4.0 key Glob down        # DECK's key held: the Dare Nothing on the One lands on 45.1 (feel 6)
+44.4.0 key Glob down        # HAND's key held: the Dare Nothing on the One lands on 45.1 (feel 6)
 44.4.0 lane 2 tap
 44.4.0 key Glob up
 47.3.0 key Fill down
-47.4.0 key Glob down        # DECK's key held: the Dare lifts on 48.1
+47.4.0 key Glob down        # HAND's key held: the Dare lifts on 48.1
 47.4.0 lane 2 tap
 47.4.0 key Glob up
 48.1.0 key Right tap              # Ground 2 next (the arrow alone: the Ground)
@@ -81,7 +81,7 @@ bars 88
 59.1.0 lane 6 tap
 59.4.0 lane 6 tap
 60.2.48 lane 6 tap
-60.4.0 key Glob down        # DECK's key held: Throw It to the Hall lands on 61.1, the busiest lane washes out ...
+60.4.0 key Glob down        # HAND's key held: Throw It to the Hall lands on 61.1, the busiest lane washes out ...
 60.4.0 lane 4 tap
 60.4.0 key Glob up
 63.1.0 key Right tap              # Ground 3 next (the arrow alone: the Ground)
@@ -92,11 +92,11 @@ bars 88
 64.4.0 key Glob up
 64.4.90 key Fill up         # ... the drop on 65.1 into Ground 3 at 124, straight
 65.2.0 shot tight
-72.4.0 key Glob down        # DECK's key held: Chop It Up lands on 73.1
+72.4.0 key Glob down        # HAND's key held: Chop It Up lands on 73.1
 72.4.0 lane 3 tap
 72.4.0 key Glob up
 73.2.0 shot chopped
-80.4.0 key Glob down        # DECK's key held: Fireflies Wake lifts on 81.1
+80.4.0 key Glob down        # HAND's key held: Fireflies Wake lifts on 81.1
 80.4.0 lane 1 tap
 80.4.0 key Glob up
 80.4.0 key Shift down

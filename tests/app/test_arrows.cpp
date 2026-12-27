@@ -36,7 +36,7 @@ void page(const ViewRow& row, int face, bool playing) {
         for (int i = 1; i <= 4; ++i) {   // and leaned on
             r.press(a.key);
             ok(r.ui->place() == at, who + " leaves the page's key, press " + std::to_string(i));
-            if (row.place != Place::Deck) ok(r.ui->sel() == ((sel + a.lane * i) % cap::kLanes + cap::kLanes) % cap::kLanes, who + ": lane " + std::to_string(r.ui->sel() + 1) + ", press " + std::to_string(i));
+            ok(r.ui->sel() == ((sel + a.lane * i) % cap::kLanes + cap::kLanes) % cap::kLanes, who + ": lane " + std::to_string(r.ui->sel() + 1) + ", press " + std::to_string(i));
         }
         ok(projectMark(r.ui->clean()) == song, who + " changes the song");
         ++pages;
@@ -44,16 +44,15 @@ void page(const ViewRow& row, int face, bool playing) {
     if (row.place == Place::Home) return;
     Hands r;
     makeDemo(*r.pj);
-    r.key(row.key);
+    r.openRow(row);
     const int faces = r.ui->faces();
     r.press(Key::Lane);
     r.openFace(row, face);
     const bool whole = face >= faces;
-    const bool visit = row.place == Place::Info && !whole;   // the evening and FINDS are visits: I opens on HARMONY
-    const int was = visit ? 0 : r.ui->face();
+    const int was = row.place == Place::Finds ? 0 : r.ui->face();   // (CREDITS is a visit: top M opens on FINDS)
     const Place at = r.ui->place();
     r.press(Key::Lane);
-    if (whole) r.shiftKey(wholeKey(row)); else r.key(row.key);
+    if (whole) r.shiftKey(row.key); else r.openRow(row);
     ok(r.ui->face() == was && r.ui->place() == at, std::string(row.name) + " page " + std::to_string(face + 1) + " opens again where it was left, not on " + std::to_string(r.ui->face() + 1));
 }
 

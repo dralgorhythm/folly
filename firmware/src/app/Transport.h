@@ -107,6 +107,8 @@ struct Transport {
     volatile uint8_t songPlaying = 0;
     volatile uint8_t pat = 0;
     volatile int8_t nextPat = -1;      // queued: switches at the end of the current pattern
+    volatile uint16_t breakWant = 0;   // the break: the lanes a hand has sent out, a bit each (app/UiBand.cpp). The main loop's
+    volatile uint16_t breakOut = 0;    // ... and who is out, from the last bar line on. The audio interrupt's
     volatile uint8_t fill = 0;         // FILL held, for the screen's preview. The sequencer acts on fillLanded
     volatile uint8_t songIdx = 0;
     volatile uint8_t clockExt = 0;     // what the steps come from: 0 inside, 1 a MIDI clock, 2 the SYNC socket's pulses. Stopped: what PLAY would follow. The interrupt's
@@ -201,6 +203,8 @@ inline bool laneMuted(const Project& pj, const Transport& tp, int lane) {
     if (!(tp.cards.muted | tp.songMutes)) return pj.sounds[lane].mute != 0;
     return tp.cards.mutes(lane) || laneMuteSet(pj, tp, lane);
 }
+// Muted, or out in the break: nothing the song has plays it. (What a mute is stays laneMuted's: a break is nobody's mute.)
+inline bool laneOut(const Project& pj, const Transport& tp, int lane) { return (tp.breakOut >> lane & 1) != 0 || laneMuted(pj, tp, lane); }
 // The hand flips a lane's mute: what is heard turns over, and is the player's now. The interrupt's while playing; the main loop's, stopped.
 inline void handFlipsMute(Project& pj, Transport& tp, int lane) {
     pj.sounds[lane].mute = laneMuted(pj, tp, lane) ? 0 : 1;

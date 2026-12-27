@@ -28,6 +28,7 @@ static void ok(bool c, const std::string& m) {
 namespace {
 
 void key(Rig& r, Key k) { r.key(k); r.sv.now += 500; r.ui->tick(); }
+void dots(Rig& r, Key k) { r.shiftKey(k); r.sv.now += 500; r.ui->tick(); }
 uint8_t& knobOf(WorldSetup& w, int i) { return i == cap::kWorldKnobs ? w.mischief : w.knobs[i]; }
 void run(Rig& r, int blocks) {   // the sequencer, whether or not it plays
     if (!r.seq) { r.seq = new Sequencer(*r.pj, r.tp, r.sink); r.seq->setSampleRate(48000); r.sv.seq = r.seq; }
@@ -803,7 +804,7 @@ void randomSets() {
         save(r);
         const auto song = inSlot(r, 0);
         const auto play = [&] {
-            if (rows) { r.ui->debugFirstPages(); key(r, Key::Glob); if (r.ui->mode() != Mode::Song || r.ui->face() == 0) key(r, Key::Right); while (r.ui->rowCursor()) key(r, Key::Up); }
+            if (rows) { r.ui->debugFirstPages(); if (!r.ui->onSong()) dots(r, Key::Lane); while (r.ui->rowCursor()) key(r, Key::Left); }
             key(r, Key::Play);
         };
         r.ui->undoing().start();
@@ -928,8 +929,7 @@ void loadOverASongInTheMaking() {
     while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
     r.ui->undoing().start();
     run(r, 1);
-    key(r, Key::Glob);
-    if (r.ui->mode() != Mode::Song || r.ui->face() == 0) key(r, Key::Right);
+    if (!r.ui->onSong()) dots(r, Key::Lane);
     r.ui->keyDown(Key::Rec); key(r, Key::Play); r.ui->keyUp(Key::Rec);
     run(r, 200);
     ok(r.tp.draft.on && !r.pj->rowLen, "a song is being made");

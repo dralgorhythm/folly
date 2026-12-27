@@ -1,4 +1,4 @@
-# Landings (P01 #166, core/Landing.h): MUTE lands on the bar line, SHIFT + MUTE on the next step, and the audio interrupt applies both, so the
+# Landings (P01 #166, core/Landing.h): MUTE lands on the bar line, and on the next step with HAND's LANDS at 16TH, and the audio interrupt applies both, so the
 # muted lane's last hit and its first one back are exact in the hit list, and each landing's tick is pinned in the `lands` lines.
 project boot
 seed 1
@@ -6,9 +6,16 @@ bars 9
 1.1.0 key Play tap
 2.2.0 key Mute tap          # lane 1, mid-bar: it plays on to the end of bar 2 and mutes on 3.1.0
 2.2.0 shot mute-at-the-bar
-4.2.30 key Shift down       # SHIFT + MUTE between two steps: back on at the next step, 4.2.48
-4.2.30 key Mute tap
-4.2.30 key Shift up
+4.1.0 key Glob tap          # HAND, KNOBS held, the last knob: LANDS at 16TH
+4.1.0 key Spare down
+4.1.0 turn 7 -1
+4.1.0 turn 7 -1
+4.1.0 key Spare up
+4.2.30 key Mute tap         # between two steps: back on at the next step, 4.2.48
+5.1.0 key Spare down        # LANDS at BAR again
+5.1.0 turn 7 1
+5.1.0 turn 7 1
+5.1.0 key Spare up
 5.3.0 key Mute tap          # two taps before the bar: both land on 6.1.0, and the lane stays on
 5.3.0 key Mute tap
 5.3.0 shot stays-on

@@ -111,7 +111,7 @@ void undoAndSave() {
     press(r, Key::File);
     toRow(*r.ui, 0);
     shifted(r, Key::Ok);
-    ok(r.sv.card[0] == first && has(toast(r), "AGAIN REPLACES PORCH"), "a save over another song asks, and names it: " + toast(r));
+    ok(r.sv.card[0] == first && has(toast(r), "REPLACES PORCH"), "a save over another song asks, and names it: " + toast(r));
     shifted(r, Key::Ok);
     ok(r.sv.card[0] != first && name(r) == second, "the second press saves, and the song keeps its name: " + name(r));
     tapNotes(r);
@@ -267,6 +267,7 @@ void powerOff() {
     press(r, Key::Stop);
     press(r, Key::File);
     shifted(r, Key::Ok);
+    press(r, Key::Ok);   // (its own tape asks, once something changed)
     wait(r, 1000);
     ok(!r.ui->unsaved() && !r.ui->edited(), "and the next save takes it off: " + toast(r));
     const std::vector<uint8_t> slot = r.sv.card[0];

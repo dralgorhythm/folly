@@ -21,6 +21,7 @@ struct Hands : Rig {
     void up(int i) { ui->layerUp(i); }
     void tap(int i) { down(i); wait(60); up(i); wait(60); }
     void wait(int ms) { for (int i = 0; i < ms; i += 20) { sv.now += 20; ui->tick(); } }
+    void pick(int i) { down(i); wait(500); up(i); wait(60); }   // held, looked at, let go: it is framed
     void press(Key k) { key(k); wait(60); }
     void marked(Key k) { ui->keyDown(k); wait(200); key(Key::Ok); ui->keyUp(k); wait(60); }   // held, and three bars
     void shifted(Key k) { shiftKey(k); wait(60); }
@@ -48,10 +49,7 @@ void writing() {
     h.press(Key::Right); CHECK(h.ui->stepPage() == 1 && h.ui->cursor() == 8, "an arrow: eight steps on");
     h.press(Key::Right); h.tap(1); CHECK(h.on(17), "into the next bar");
     h.press(Key::Left); h.press(Key::Left); h.press(Key::Left); CHECK(h.says(Toast::LineStart) && h.ui->stepPage() == 0, "the start of the lane");
-    h.shifted(Key::Up); CHECK(h.ui->stepPage() == 2, "nine dots and +: a bar on");
-    h.shifted(Key::Down); CHECK(h.ui->stepPage() == 0, "nine dots and -: a bar back");
-    h.shifted(Key::Right); CHECK(h.ui->cursor() == 0 && h.ui->stepMode().picked(), "nine dots and an arrow: the framed step's knobs");
-    h.shifted(Key::Right); CHECK(h.ui->cursor() == 1 && h.ui->stepMode().picked(), "again: the next step");
+    h.pick(1); CHECK(h.ui->cursor() == 1 && h.ui->stepMode().picked() && h.on(1), "held and let go: that step's knobs");
     h.press(Key::Ok); CHECK(!h.on(1), "three bars: the framed step");
     h.press(Key::Down); CHECK(h.ui->sel() == 1, "-: the lane below");
     h.ui->keyDown(Key::Shift); h.tap(4); h.ui->keyUp(Key::Shift); CHECK(h.ui->sel() == 4 && !h.ui->noteKeys(), "nine dots and a key: that lane");
@@ -100,10 +98,10 @@ void following() {
         h.music(200);
         h.marked(Key::Clear); CHECK(h.steps() == was && h.follows() && h.says(Toast::PickAStep), "following, no step is picked: none is taken, and it goes on");
     }
-    h.shifted(Key::Right); h.marked(Key::Clear); CHECK(h.steps() != was, "a step picked: that one goes");
+    h.pick(0); h.marked(Key::Clear); CHECK(h.steps() != was, "a step picked: that one goes");
     h.press(Key::SongK);
     h.press(Key::Sub); CHECK(h.follows() && h.ui->mode() == Mode::Step, "STEPS: back with the music");
-    h.shifted(Key::Right); h.ui->turn(5, -5); CHECK(!h.follows() && h.on(h.ui->cursor()) && h.st(0, h.ui->cursor()).vel < 100, "nine dots and an arrow take the note just heard, and the knobs are its");
+    h.pick(0); h.ui->turn(5, -5); CHECK(!h.follows() && h.on(h.ui->cursor()) && h.st(0, h.ui->cursor()).vel < 100, "a step held and let go: the page stays with it, and the knobs are its");
     const int bar = h.ui->stepPage();
     h.music(400); CHECK(h.ui->stepPage() == bar, "and the page stays while the music goes on");
     h.press(Key::Sub); h.press(Key::Right); CHECK(!h.follows(), "an arrow stops it too");
@@ -184,8 +182,8 @@ void corners() {
     for (int i = 0; i < 400 && h.tp.shownStep % 16; ++i) h.music(1);
     h.tap(2); CHECK(h.on(2) && !h.says(Toast::LaneEndsAt), "as a bar begins, its third key is its own step");
     Hands t(0, 32);
-    t.press(Key::Right); t.press(Key::Right); t.press(Key::Right); t.shifted(Key::Up);
-    CHECK(t.says(Toast::LineEnd) && t.ui->stepPage() == 3, "no bar further: the page stays (%d)", t.ui->stepPage());
+    for (int i = 0; i < 4; ++i) t.press(Key::Right);
+    CHECK(t.says(Toast::LineEnd) && t.ui->stepPage() == 3, "no step further: the page stays (%d)", t.ui->stepPage());
     t.press(Key::Left); t.press(Key::Left); t.press(Key::Left);
     t.down(0); t.down(4); t.press(Key::Right); t.up(0); t.up(4);
     CHECK(gateLen(t.st(0, 0).gate) == 2 * kGatePerStep && gateLen(t.st(0, 4).gate) == 2 * kGatePerStep, "two held, both longer");
@@ -223,7 +221,7 @@ void corners() {
 void pages() {
     for (const Key k : {Key::Osc1, Key::Osc2, Key::Flt1, Key::Flt2, Key::Grit, Key::ModK, Key::Mixer, Key::Amp, Key::Glob, Key::File, Key::Info}) for (const bool whole : {false, true}) {
         Hands h(2);
-        h.press(Key::Right); h.shifted(Key::Right);
+        h.press(Key::Right); h.pick(0);
         const int page = h.ui->stepPage(), at = h.ui->cursor();
         const std::string was = h.steps();
         if (whole) h.shifted(k); else h.press(k);

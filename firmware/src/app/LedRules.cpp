@@ -30,9 +30,11 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.energy = tp.energy;
     v.mute = ui.muteHeld();
     for (int i = 0; i < cap::kLanes; ++i) {
-        if (laneMuted(ui.project(), tp, i)) v.muted |= (uint16_t)(1u << i);
-        if (mutePending(tp, i)) v.flips |= (uint16_t)(1u << i);
+        if (laneOut(ui.project(), tp, i)) v.muted |= (uint16_t)(1u << i);
+        if (tp.breakWant | tp.breakOut ? (tp.breakWant ^ tp.breakOut) >> i & 1 : mutePending(tp, i)) v.flips |= (uint16_t)(1u << i);
     }
+    v.out = tp.breakOut;
+    v.all = ui.everybody();
     v.fillHold = tp.fillLanded;
     v.rec = ui.recOn();
     v.landedAtMs = tp.landedAtMs;
@@ -98,6 +100,7 @@ static uint16_t gridKeys(const LedView& v) {
 static uint16_t lockKeys(const LedView& v) { return stepKeys(v, false); }
 
 static uint16_t laneLights(const LedView& v) {
+    if (v.all) return (1u << cap::kLanes) - 1u;   // nine dots held: everybody
     uint16_t bits = 0;
     for (int i = 0; i < cap::kLanes; ++i) {
         bool on = i == v.sel;
@@ -105,9 +108,10 @@ static uint16_t laneLights(const LedView& v) {
         if (v.playing && v.hitAtMs && v.ms - v.hitAtMs[i] < kHitMs) on = !on;
         if (on) bits |= (uint16_t)(1u << i);
     }
-    return bits;
+    return (uint16_t)(bits & ~v.out);   // (dark in the break)
 }
 
+// HAND's key held: the slots with a card on, the ones on the table blinking slowly
 static uint16_t handKeys(const LedView& v) {
     uint16_t bits = 0;
     for (int i = 0; i < cap::kHandSlots && v.cards; ++i) {
@@ -130,6 +134,7 @@ static uint16_t muteKeys(const LedView& v) {
 
 static uint16_t throwKeys(const LedView& v) { return v.thrown; }
 
+// HARMONY held: the chord the band is on, and the one coming
 static uint16_t chordKeys(const LedView& v) {
     const uint16_t now = (uint16_t)(1u << v.chord);
     if (v.wait.chord < 0) return now;
@@ -161,9 +166,9 @@ static bool asksWorld(const LedView& v) { return v.world; }
 static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksKeys(const LedView& v) { return v.keys; }
-static bool asksMovers(const LedView& v) { return v.movers; }
+static bool asksMovers(const LedView& v) { return v.movers && !v.all && !v.out; }
 static bool asksSteps(const LedView& v) { return v.stepGrid; }
-static bool asksLock(const LedView& v) { return v.lockOnPage; }
+static bool asksLock(const LedView& v) { return v.lockOnPage && !v.all; }
 static bool asksLanes(const LedView&) { return true; }
 
 struct LedRow {

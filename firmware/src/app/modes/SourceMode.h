@@ -40,9 +40,9 @@ class SourceMode final : public ModeController {
     static bool hasFill(const LaneHead& h) { return h.under != SRC_FOLLOW; }
     // The phrase `dir` steps from the lane's (-1, +1, round the end; 0: the lane's own), of `kind` (Role; NONE: any): its place on the PhraseShelf, or -1.
     int bankNeighbour(int dir, uint8_t kind) const;
+    void keepSteps();
 
    private:
-    void keepSteps();
     void take(int bankIndex);   // from the next bar line
     void open();
     bool turned(const Bind& b, int d);

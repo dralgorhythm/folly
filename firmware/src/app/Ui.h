@@ -101,16 +101,19 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int keysOctave() const { return keys_.octave[ps.sel]; }
     uint16_t keysDown() const { return keys_.down; }
     bool noteLane() const;    // the lane follows KEY or CHORD, so on STEP its lane keys are notes
-    bool deckHeld() const { return groundsHeld(); }      // the lane keys are the Grounds
-    bool harmonyHeld() const { return infoDown_; }   // the lane keys are chords
-    bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }
-    bool laneHeard(int lane) const { return !laneMuted(pj_, tp_, lane); }
+    bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on SONG (design 13.1)
+    bool harmonyHeld() const { return infoDown_; }   // HARMONY held: the lane keys are chords (H04b)
+    bool muted(int lane) const { return laneOut(pj_, tp_, lane); }   // by the hand, the song, a card or the break (Transport.h)
+    bool laneHeard(int lane) const { return !laneOut(pj_, tp_, lane); }
     const char* swellHeld() const { return fillHold_ == FH_FILL ? "FILL" : fillHold_ == FH_DRAIN ? "DRAIN" : nullptr; }
+    bool everybody() const { return dotsHeld() && ps.mode != Mode::Save && ps.mode != Mode::Record && !keysOn() && !keysLentOut(); }   // nine dots held: the next key is for all ten lanes
+    core::LandGrid lands() const { return tableMode_.lands(); }   // HAND's LANDS: the line a mute, a card and a chord wait for
+    bool breaking() const { return tp_.breakWant | tp_.breakOut; }
     bool fxHeld() const { return fxDown_; }
     bool modHeld() const { return modDown_; }
-    bool bigSteps() const { return coarse(); }
+    bool knobsBehind() const { return (ps.knobKey && holds_.others) || (levelAbove() && levelOpen() && !(ps.mode == Mode::Fx && !slotPages_.desc())); }   // the page shows knobs that lie behind its own, or a level above them (an empty place has only that one)
     bool muteHeld() const { return muteDown_; }
-    bool handHeld() const { return handDown_; }   // the lane keys are the hand's cards
+    bool handHeld() const { return handDown_; }   // HAND's key held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
     void layerDown(int i, uint32_t block, uint16_t frame);   // on the sample the key interrupt stamped
     void layerUp(int i);
@@ -203,7 +206,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const Project* rowWouldBe(int* ground) const { return rowMode_.wouldBe(ground); }   // what STARTER or ROUND would deal, null: none
     int rowRoundPick() const { return rowMode_.roundPick(); }
     int rowRound() const { return rowMode_.round(); }     // 0: none
-    static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces
+    static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // what Mode::Song shows: HAND, SONG, and SONG with KNOBS (CHANGES)
     enum Cable { TicksIn, PulsesIn, TicksOut, PulsesOut, kCables };
     const Arrivals& cable(Cable c) const { return cables_[c]; }
     struct Heard { int ch, note, lane; bool fresh, lately; uint32_t at; };   // the last note MIDI IN brought. ch 0: none yet; lane -1: no lane's; lately: within two seconds
@@ -211,10 +214,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
         const uint32_t n = tp_.heardNote;
         return {(int)(n >> 16), (int)(n & 127), (int)(n >> 8 & 255) - 1, heardFresh_, heardLately_, heardAt_};
     }
-    bool onWires() const { return ps.mode == Mode::Info && harmonyMode_.wired(); }
-    bool onCables() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::CABLES; }
-    bool onLanes() const { return onWires() && harmonyMode_.spot() == HarmonyMode::LANES; }
-    bool onTaught() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::TAUGHT; }
+    bool onWires() const { return ps.mode == Mode::Info && harmonyMode_.wired(); }   // MIDI: CABLES, LANES or TAUGHT
+    bool onCables() const override { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::CABLES; }
+    bool onLanes() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::LANES; }
+    bool onTaught() const override { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::TAUGHT; }
     int taughtCount() const override { return learned_.count(); }
     void clearCables() override;
     void forgetTaught(int i) override;   // asks first: UNDO does not reach the list
@@ -227,8 +230,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool onChords() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::HARMONY; }   // as with INFO held
     static constexpr uint32_t kLayMs = 180;   // a card on its way down to the table
     uint32_t laid(int slot) const { const uint32_t ms = clock_.nowMs() - laidAt_[slot]; return ms < kLayMs ? ms : kLayMs; }
-    bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }
-    bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }
+    bool onTable() const { return ps.mode == Mode::Song && deckFace_ == kDeckTable; }   // HAND is on screen
+    bool onSong() const { return ps.mode == Mode::Song && deckFace_ != kDeckTable; }   // the song is on screen, its CHANGES or not (modes/RowMode.h)
     bool onChanges() const { return ps.mode == Mode::Song && deckFace_ == kDeckChanges; }
     int rowPlaySlot() const { return rowMode_.playSlot(); }
     RowItem rowPicked() const { return rowMode_.picked(); }
@@ -256,12 +259,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int face() const;
     Place keyPlace() const { return ps.mode == Mode::Mixer ? mixPages().run().key : place(); }   // the place whose key stands for the page: everything's FILTER is COLOUR's
     bool wholeMix() const { return ps.mode == Mode::Mixer ? mixPages().whole() : ps.mode == Mode::Movers && moversMode_.mix(); }
-    int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : ps.mode == Mode::Info ? harmonyMode_.spot() : face(); }   // as the key map counts faces (KeyMap.h whereAt)
+    int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : onSong() ? onChanges() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
     int faces() const;
     struct Line { int at = 0, n = 0; };   // what the arrows walk where a key has one page: the one marked, from 1 (0: none; -1: not one of the counted), of n. n 0: nothing
     Line line() const;
     bool shift() const { return ps.shift; }
-    bool knobShift() const { return ps.knobKey; }
     const char* upKey() const override { return GLYPH_KNOB; }
     bool fill() const { return tp_.fill != 0; }
     bool tempHeld() const { return temp_.held(); }
@@ -396,7 +398,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
     bool shiftMap() const;
-    bool layers();   // MIX's theatre: which of its two layers each knob is on
     TheatreKnobs* theatre() { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }
     Key peek_ = Key::Count;
     uint32_t peekAt_ = 0;
@@ -430,7 +431,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void knobKeyDown();
     void turnOver();
     void turnBack();
-    bool layered() const;   // the knob key held shows a second eight
+    uint16_t othersHere();
+    void knobsFollow();
+    void knobsFront();      // the page's own knobs again
     void knobKeyUp();
     void homeKeyDown();
     void homeKeyUp();
@@ -466,21 +469,19 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keysTick();
     float valuesOf(int enc) const;
     bool standsIn(const Bind& b) const;
+    bool leaps(const Bind& b) const;
     bool stepped(int enc) const;
     float quickStep(int enc) const;  // bigStep, but for a tempo that plays
-    float bigStep(int enc) const;    // the values a quick click, or one with the knob key held, is worth
-    bool farther(int enc) const { return bigStep(enc) >= 1.5f; }
+    float bigStep(int enc) const;    // how many of its values a quick click is worth
     bool byStops_ = false;
     bool groundsHeld() const;
    public:
     const char* verbName() const;    // null: none
     const char* verbMarks() const;   // what three bars would give it here, or null
    private:
-    bool coarse() const { return ps.knobKey && !layered() && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // A controller answers for its own knobs; those several modes share are the switch in Ui.cpp; those that only turn a number are rows of app/Binding.h.
     ModeController& controller();
     void ownSteps(Ground& g, int l);   // says so
-    bool biggerAction() const;   // nine dots + three bars does something here
     const ModeController& controller() const;
     void finishCell(int i, Cell& c) const;
     void bindings(Bind out[8]) const;
@@ -494,7 +495,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
 
     void pressKey(Key k) override;
     bool stepFace(int dir);
-    static bool lanesOwn(Place p) { return p == Place::World || p == Place::Notes || p == Place::Excite || p == Place::Body; }   // before the lanes meet: no half of everything's
     int spotOf(Place p, bool whole) const;
     int spotShown() const;
     void openPlace(const ViewRow& v, bool whole = false);   // `whole`: everything's half of it
@@ -508,7 +508,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void fixPage();
     void ensurePage() override;
     void openSaveMode() override;
-    void start();
+    void start(bool song = false);   // `song`: the whole of it, from its first slot, whatever the page
     void stop();
     void waitsOutside();
     void loadSlot() override { songs_.load(); }
@@ -534,18 +534,34 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void exportSong() override;
     const char* laneName(int lane) const;
     void setDeckFace(int f);
-    bool behind() const { return wholeMix() || onWires(); }
+    bool behind() const { return wholeMix(); }   // the page is one of the mix's half of a key
     int pageNow() const;   // of its key, as its controller counts them
     void keepPage();
     int keptPage(Place p, bool whole, int first) const { const uint8_t k = leftOn_[(int)p][whole]; return k ? k - 1 : first; }
     void rowKey(int key);   // L held + a lane key
+    // nine dots held (app/UiBand.cpp)
+    bool dotsKey(Key k) const;
+    bool bandKeyDown(Key k);
+    void plainDown(Key k);
+    void goToMade(int ground) override;
+    uint32_t madeLeaves_ = 0;   // the step of UNDO whose Ground goes once it no longer plays; 0: none
+    bool leavesMade(const Undo::Tag& t);
+    void madeGoes();
+    bool oldAsks(const Undo::Tag& t);
+    void pasteGroundOn();
+    void playAll();
+    void saveAll();
+    void breakKey();
+    void breakLane(int i);
+    void breakOver();
+    void keepMarked();
     void clearKey();
     void clearStepLocks();
     void emptyPattern();
     void copyKey();
     void pasteKey();
     void addKey();
-    void muteLane(int lane, bool now);   // on the bar line; `now`: on the next step; stopped: at once
+    void muteLane(int lane, bool now = false);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
 
@@ -561,13 +577,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
 
     // THROW, FX held: a lane key throws its lane into send slot A (SHIFT: B) until let go; pressed again in the same hold it latches; a press on a latched lane frees it.
     bool fxDown_ = false, fxThrew_ = false, fxWhole_ = false;
-    bool handDown_ = false;
+    bool handDown_ = false;   // HAND held: the hand's cards are on show and under the lane keys
     static constexpr uint32_t kOnlyMs = 600;
-    void onlyLane(int l, bool now);
+    void onlyLane(int l);
     int onlyKey_ = -1;
     uint32_t onlyAt_ = 0;
     uint16_t onlyMuted_ = 0;       // the lanes onlyLane muted: the same again brings them back
-    bool muteDown_ = false, muteUsed_ = false, muteNow_ = false;   // held / used while held / pressed with SHIFT
+    bool muteDown_ = false, muteUsed_ = false;   // M held / a lane key muted its lane while held
     // A card or a chord posted for the bar line, for the screen: it waits while its step is ahead, in the run it was asked in
     struct BarWait {
         int32_t at = 0;
@@ -606,8 +622,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void toldLane(const Undo::Tag& t, bool again, const uint32_t* before);   // UNDO's words, and lights the one lane it changed
     void laneMarks(uint32_t* out) const;
     int32_t muteStep_ = -1;                                        // the step playing when M went down
-    bool deckDown_ = false, deckUsed_ = false;   // `Used`: a lane key was, so the release opens nothing; the same for INFO and MOD
-    bool infoDown_ = false, infoUsed_ = false;
+    bool deckDown_ = false, deckUsed_ = false;   // HAND's key held / a lane key laid a card while held (its release then opens nothing)
+    bool infoDown_ = false, infoUsed_ = false;   // HARMONY held / a lane key played a chord while held (its release then opens nothing)
     bool modWhole_ = false, modDown_ = false;
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // whichKnob; ~0: none
     Aimed aimed_;                                // the knob a mover is being given, in this hold
@@ -616,13 +632,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keepNextPhrase(int ln);
     void keepNewDrums(uint8_t sel);
     uint8_t drumRoll_ = 0;
-    void handKey(int slot);   // lands on the bar (SHIFT: now), or lifts if it is on the table
+    void handKey(int slot);   // HAND's key + a lane key: that card lands on the table, or lifts if it is there (design L15: on the line LANDS says)
     // A bit a lane: key down, latched, tapped once in this hold of FX
     struct Throws { uint32_t held[cap::kSendSlots] = {}, latch[cap::kSendSlots] = {}, tapped[cap::kSendSlots] = {}; };
     Throws throws_;
     void throwsOver();   // call when the run is over, or another song is in memory
     void throwKey(int lane);
-    void chordKey(int key);
+    void chordKey(int key);   // HARMONY held + a lane key (H04b)
     void playChord(int degree, bool borrow, bool again, bool stays = false, int key = -1);   // lands, or (stopped) is written. `again`: a held chord for one more bar; `stays`: until the progression moves on
     void hearSlot();
     int hearChord(int degree, bool borrow, int key, int slot = cap::kChordSlots);   // stopped: the lanes that play chords sound it while `key` is down (-1: a step long). Returns how many
@@ -664,12 +680,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void knockKey(int lane);
     void knockTick(uint32_t now);
     int knockLane() const;
-    // The last knock played on this page is knocked once at the next start
+    // The knock on a new card: knocked at the first start, once
     struct Left {
         Rhythm knock;
-        bool heard = false, due = false;       // due: to be written to the card, once stopped
-        bool calls = false, quiet = false;     // calls: it knocks now, until the first key; quiet: only its light is seen
-        Rhythm mine;                           // the last whole one of this visit
+        bool due = false;                      // it has been heard: the card is to be written, once stopped
+        bool calls = false;     // it is what knocks now, from the start until the first key
     } left_;
     void readKnock();
     void writeKnock();
@@ -695,12 +710,12 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t learnedAt_ = 0;
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // None: not one that can be named
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : holds_.others >> enc & 1) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold() ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob(const char* name);   // MOD or INFO held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);
     bool learnAsk(const char* name);
     bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
-    bool infoKnob_ = false;     // a knob turned while INFO is held: the small ring is about controllers and never clears the lane
+    bool infoKnob_ = false;     // HARMONY held, and a knob turned since it went down: the small ring is about controllers and never clears the lane (#2095)
     void learnFrom(int cc, int channel, int value);
     void readLate();
     bool listsRead_ = false;    // the card's MIDI.TXT and CABLES.TXT
@@ -754,7 +769,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // a slot, the undos there are
     uint32_t askAt_ = 0;
-    bool confirmed(Ask what, int on, Toast question, const char* name = nullptr);
+    bool confirmed(Ask what, int on, Toast question, const char* name = nullptr, uint32_t bounceMs = 0);
+    bool askOpen() const;
     int unkeptAt_ = 0;                  // the undos there were, and one, when the device's own (a cable, a controller forgotten) last changed; UNDO does not reach those. 0: none
     void letAskGo();
     static constexpr uint32_t kOldMs = 30000, kOldGoesOnMs = 10000;   // while playing, a change this old is asked about before UNDO takes it back; then not again for so long
@@ -852,11 +868,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     RecordMode recordMode_;
     WorldMode worldMode_;
     MoversMode moversMode_;
-    RowMode rowMode_;
-    TableMode tableMode_;
+    RowMode rowMode_;           //   SONG: the song row's slot cursor
+    TableMode tableMode_;       //   HAND: the hand slot picked
     uint8_t leftOn_[(int)Place::Count][2] = {};   // the page each key was left on, alone and with nine dots, from 1; 0: its first
-    uint8_t deckFace_ = 0;
-    HarmonyMode harmonyMode_;
+    uint8_t deckFace_ = 0;      // Mode::Song's face on show: kDeckTable, kDeckSong, kDeckChanges
+    HarmonyMode harmonyMode_;   //   Mode::Info's face, the progression's slot cursor
     int8_t harmonyWait_ = -1;
     SourceMode sourceMode_;
     uint32_t songKitSeen_ = 0;  // as last seen

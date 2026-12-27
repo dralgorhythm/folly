@@ -159,7 +159,7 @@ static void muteRules() {
     r.ui->keyDown(Key::Shift);
     tap(5);
     v = ledView(*r.ui, off);
-    ok(!strcmp(laneQuestion(v), "WHICH LANE") && laneKeys(v) == 1u << 5, "SHIFT on MIX: the lane it picked");
+    ok(!strcmp(laneQuestion(v), "WHICH LANE") && laneKeys(v) == 0x3FFu && r.ui->sel() == 5, "nine dots on MIX, as on any page: everybody, and the lane it picked");
     r.ui->keyUp(Key::Shift);
 }
 

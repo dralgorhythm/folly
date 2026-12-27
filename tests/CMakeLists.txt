@@ -295,7 +295,7 @@ add_test(NAME fuzz_project COMMAND fuzz_project)
 # The mode controllers (firmware/src/app/modes/) over the app::Panel boundary, with no app::Ui: a host unit test proving each is constructible from
 # PanelState + the Project/Transport/samples + the collaborators + the roles, and driving its bindings/cells and the typed lock transitions (issue #33).
 set(_panel_srcs ${FW_APP_SRCS})
-list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiFinds|UiKeys|UiKnock|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
+list(FILTER _panel_srcs EXCLUDE REGEX "/(Ui|UiBand|UiFinds|UiKeys|UiKnock|UiMarks|UiMidi|UiMovers|UiShow|LedRules)\\.cpp$")   # the point of this test: the pages work without the Ui
 add_executable(panel_modes_test app/test_panel_modes.cpp ${_panel_srcs} ${FW_ENGINES})
 target_include_directories(panel_modes_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(panel_modes_test)
@@ -531,9 +531,10 @@ add_executable(house_test app/test_house.cpp $<FILTER:$<TARGET_PROPERTY:screens_
 add_executable(house_keys_test app/test_house_keys.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(arrows_test app/test_arrows.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(lane_keys_test app/test_lane_keys.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+add_executable(everybody_test app/test_everybody.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_hands_test app/test_house_hands.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 add_executable(house_edits_test app/test_house_edits.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
-foreach(_t screen_budget_house house house_keys arrows lane_keys house_hands house_edits)
+foreach(_t screen_budget_house house house_keys arrows lane_keys everybody house_hands house_edits)
     target_include_directories(${_t}_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
     with_engines(${_t}_test)
     target_compile_definitions(${_t}_test PRIVATE $<$<STREQUAL:${_t},screen_budget_house>:DBOY_LCD_FAKE_BUS=1> $<$<STREQUAL:${_t},screen_budget_house>:BUDGET_HOUSE=1> DBOY_LEDGER="${CMAKE_CURRENT_SOURCE_DIR}/../docs/LEDGER.md")

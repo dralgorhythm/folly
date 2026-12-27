@@ -316,19 +316,13 @@ bool StepMode::houseKey(Key k) {
             return true;
         }
         case Key::Left: case Key::Right:
-            if (held && !ps.shift) { if (mine()) longer(dir); return true; }
-            if (!ps.shift) return sub() ? hit(dir) : along(ps.stepPage + dir);
-            park();
-            return false;   // a step at a time (StepMode::key)
+            if (held) { if (mine()) longer(dir); return true; }
+            return sub() ? hit(dir) : along(ps.stepPage + dir);
         case Key::Up: case Key::Down:
-            if (ps.shift) {
-                return along((ps.stepPage / kHalves + dir) * kHalves);
-            }
             if (!held) { letGo(); return false; }
             if (mine()) octave(dir);
             return true;
-        case Key::Ok: return !ps.shift && verb(k);
-        case Key::Copy: case Key::Paste: case Key::Clear: return !ps.shift && verb(k);
+        case Key::Ok: case Key::Copy: case Key::Paste: case Key::Clear: return verb(k);
         default: return false;
     }
 }

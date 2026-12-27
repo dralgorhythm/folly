@@ -86,7 +86,6 @@ void tapePunch(Panel& p, int n) {   // TEMP held, PUNCH far one way, let go; the
 void table(Panel& p) {   // the dearest cards on their bar: every filter closed, every lane replayed
     for (int k = 0; k < kDearCards; ++k) p.pj.hand[k] = kDearCard[k];
     page(p, app::Key::Glob);
-    if (p.ui.onSong()) tap(p.ui, app::Key::Left);
     play(p);
 }
 void land(Panel& p, int n) { p.ui.keyDown(app::Key::Glob); laneTap(p.ui, n % kDearCards); p.ui.keyUp(app::Key::Glob); }   // each down, and up the next time round
@@ -123,15 +122,16 @@ void loadAndUndo(Panel& p, int n) {   // each second: a load, which waits for th
     if (at == 0 || at == 3 || at == kPeriod) play(p);
 }
 void songPage(Panel& p) {
-    page(p, app::Key::Glob);
-    if (!p.ui.onSong()) tap(p.ui, app::Key::Right);
+    tap(p.ui, app::Key::Lane);
+    p.ui.debugFirstPages();
+    shiftTap(p.ui, app::Key::Lane);
 }
 void round(Panel& p) {
     stop(p);
     load(p, app::kDemoRow);
     songPage(p);
     p.ui.turn(7, 3);
-    shiftTap(p.ui, app::Key::Add);
+    tap(p.ui, app::Key::Ok);
     tap(p.ui, app::Key::Play);
 }
 void record(Panel& p) {   // the dealt Round is a song: six of COLOUR's knobs go into it

@@ -464,7 +464,7 @@ DBOY_COLD void Sequencer::litTurns(uint64_t end, bool stepped) {
     }
     if (at >= end) return;
     litTurn_ = (uint8_t)((litTurn_ + 1) % lit_.n);
-    if (running_ && app::laneMuted(pj_, tp_, lit_.lane)) { heldEnds(kLitToken, clock_); return; }
+    if (running_ && laneMuted(lit_.lane)) { heldEnds(kLitToken, clock_); return; }   // (as its steps are, by MUTE)
     litStrike(at < clock_ ? clock_ : at);
 }
 
@@ -645,6 +645,7 @@ inline void Sequencer::seat(uint32_t g, int ps) {
     seatLine(g, in);
 }
 DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
+    if (in == 0) tp_.breakOut = tp_.breakWant;
     const LaneHead* const lanes = ground().lanes;
     const auto read = [&](Seats& to) {   // the lanes whose World is another than the one they play in now
         uint32_t other = 0;
@@ -1920,6 +1921,7 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     pushFxLocks(li, (uint8_t)li, fxl, nf, stepAt + leant, stepAt + kPosPerStep + leant);
 }
 
+// model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; SONG is their successor).
 DBOY_COLD bool Sequencer::patternEnd() {
     tp_.pstep = 0;
     if (rowOn_ && tp_.nextPat < 0) {   // the row says what plays next (a Ground queued by hand goes first, below, and the row waits)

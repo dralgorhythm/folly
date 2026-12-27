@@ -54,7 +54,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
         Cell c[8];
         r.ui->settle();
         r.ui->cells(c);
-        parts.push_back({t.name(), t.turning(), r.ui->place(), (r.ui->wholeMix() || r.ui->onWires() ? wholeFaceOf(r.ui->keyPlace(), r.ui->face()) : faceOf(r.ui->place(), r.pj->sounds[r.ui->part()].engine, r.ui->face())).name, std::string(c[0].label.c_str()) + "," + c[2].label.c_str() + "," + c[5].label.c_str() + "," + c[7].label.c_str(), r.sv.now - from});
+        parts.push_back({t.name(), t.turning(), r.ui->place(), (r.ui->wholeMix() ? wholeFaceOf(r.ui->keyPlace(), r.ui->face()) : faceOf(r.ui->place(), r.pj->sounds[r.ui->part()].engine, r.ui->face())).name, std::string(c[0].label.c_str()) + "," + c[2].label.c_str() + "," + c[5].label.c_str() + "," + c[7].label.c_str(), r.sv.now - from});
         from = r.sv.now;
     }
     check(t.done() && (int)parts.size() == 2 * board::ViewTour::count(kind), "the tour ends, two parts a view");
@@ -119,11 +119,12 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     return out;
 }
 
-// A card's whole hour of board/RandomHands.h: the song stays whole and nothing stays held.
+// The hands at random (board/RandomHands.h), a card's whole hour: they get to the pages, the songs and the break, the song stays whole, nothing
+// stays held, and the same seed does the same again.
 static void hands() {
     std::map<int, int> places;
     std::map<std::string, int> songs;
-    int knocks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
+    int breaks = 0, finds = 0, takes = 0, keys = 0, lit = 0, kept = 0, playing = 0, looks = 0;
     std::vector<uint32_t> did[3];   // 0 and 1: the same seed; 2: the others
     std::string last[3];
     constexpr int kRuns = 9, kFirst[] = {240, 240, 250, 260, 270, 280, 290, 300, 310, 320};   // K21's runs, the first of them twice
@@ -141,7 +142,7 @@ static void hands() {
             playing += r.tp.playing != 0;
             ++places[(int)r.ui->place()];
             ++songs[r.pj->name];
-            knocks += r.ui->onKnock();
+            breaks += r.ui->breaking();
             finds += r.ui->onFinds();
             takes += r.ui->recOn();
             keys += r.ui->keysOn();
@@ -161,9 +162,9 @@ static void hands() {
         check(t.done(), "every part ends");
     }
     check(did[0] == did[1] && last[0] == last[1], "the same seeds, the same hands");
-    printf("hands: %zu places, %zu songs, knock %d, FINDS %d, takes %d, KEYS %d (lit %d, REC on %d), playing %d of %d, %u presses and turns in the first minute\n", places.size(), songs.size(), knocks, finds, takes, keys, lit, kept, playing, looks, did[0].empty() ? 0 : did[0][0]);
+    printf("hands: %zu places, %zu songs, the break %d, FINDS %d, takes %d, KEYS %d (lit %d, REC on %d), playing %d of %d, %u presses and turns in the first minute\n", places.size(), songs.size(), breaks, finds, takes, keys, lit, kept, playing, looks, did[0].empty() ? 0 : did[0][0]);
     check(places.size() >= 12 && songs.size() >= 5, "they get to the pages and to other songs");
-    check(knocks && finds && takes, "to the knock, to FINDS and to a take");
+    check(breaks && finds && takes, "to the break, to FINDS and to a take");
     check(keys > looks / 50 && lit && kept, "and they play a lane from its keys, lit and with REC on");
     check(playing > looks / 2, "and the song mostly plays");
 }

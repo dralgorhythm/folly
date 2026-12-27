@@ -226,24 +226,9 @@ void StepMode::lengthen(int dir) {
     p_.dirty();
 }
 
-// Three bars is the lane's where it is not a step's.
+// The house's keys (StepHouse.cpp). Three bars is the lane's where it is not a step's: on a phrase with chords they become the Ground's.
 bool StepMode::key(Key k) {
-    if (k == Key::Ok && (p_.ps.shift || !ownsSteps(p_.lane()))) return laneKnobs_.key(k) || !mine();
-    if (house() && houseKey(k)) return true;
-    switch (k) {
-        case Key::Left: case Key::Right: {
-            if (!p_.ps.shift) return false;
-            if (!picked_) { pick(p_.ps.cursor); return true; }   // the framed one first
-            const int n = p_.lane().len;
-            const bool past = k == Key::Right && p_.ps.wrote.is(p_.ps.sel, p_.transport().pat, p_.ps.cursor);
-            p_.ps.cursor = (p_.ps.cursor + (k == Key::Left ? n - 1 : past ? p_.ps.wrote.steps : 1)) % n;
-            p_.ps.wrote.lane = -1;
-            p_.ps.stepPage = p_.ps.cursor / 8;
-            p_.dirty();
-            return true;
-        }
-        default: return false;
-    }
+    if (k == Key::Ok && !ownsSteps(p_.lane())) return laneKnobs_.key(k) || !mine();
+    return house() && houseKey(k);
 }
-
 }  // namespace app

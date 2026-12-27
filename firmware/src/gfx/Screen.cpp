@@ -136,7 +136,6 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
             cv.fill(x + 14 + (gw < mid ? gw : mid), y + 4, gw < mid ? mid - gw : gw - mid, 3, col, a, 1);
             cv.fill(x + 14 + mid - 1, y + 2, 2, 7, col, a);
         } else cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
-        for (int k = 1; c.cuts && k < app::feel::kTurnSteps; ++k) cv.fill(x + 14 + k * kGw / (int)app::feel::kTurnSteps, y + 3, 2, 5, kCapFill, 255);
         if (live >= 0.0f) {   // a mover: from the knob's own place to where it sounds now
             const int at = jr(live * (kGw - 4)), from = at < gw ? at : gw, to = at < gw ? gw : at;
             if (!c.middle) cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
@@ -342,7 +341,7 @@ static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;
     if (ui.onCredits()) knobs = 1;
     if (ui.onKnock()) knobs = 0;
-    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // these pages have no empty capsules
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     uint8_t has = 0;
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) has |= (uint8_t)(1u << i);
     return has;
@@ -400,7 +399,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     // Rank 0 is always there, the others come in by rank while there is room.
     struct Part { const char* t; uint8_t rank; bool own, dot, glue; int8_t with; int w; };   // `glue`: no dot after it; `with`: only beside this one
     enum Rank : uint8_t { Always, First, Whose, Count, Face, Word, SoundName, Ranks };
-    constexpr int kSeatWords = 10;
+    constexpr int kSeatWords = 11;
     Part parts[kSeatWords];
     int n = 0;
     const auto add = [&](const char* t, Rank rank, bool own = false, bool dot = true, bool glue = false, int with = -1) {
@@ -411,8 +410,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     bool what = false;
     uint32_t nameC = acc;
     const auto job = [&](const char* t, const char* how = nullptr) { add(t, Always, true); if (how) add(how, First, true); };
-    if (ui.muteHeld()) job("MUTE", "LANE KEYS");
-    else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), ui.shift())); job(name.c_str(), "LANE KEYS"); }
+    if (ui.everybody()) { nameC = MixPages::kEverything; job("ALL", "KEYS PICK A LANE"); }
+    else if (ui.muteHeld()) job("MUTE", "LANE KEYS");
+    else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), 0)); job(name.c_str(), "LANE KEYS"); }
     else if (const char* verb = ui.verbName()) {
         job(name.add(verb).add(" LANE ").num(ui.sel() + 1).c_str());
         if (const char* const marks = ui.verbMarks()) add(taken.add(GLYPH_OK " ").add(marks).c_str(), First, true);
@@ -421,9 +421,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.handHeld()) job("HAND");
     else if (ui.harmonyHeld()) job("CHORDS");
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
-    else if (ui.bigSteps()) job(app::SoundMode::onExcite(ui) ? "TOP LEFT: TYPE" : "KNOBS", "BIG STEPS");
     else if (ui.deckHeld()) job("GROUNDS");
-    else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
+    else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str(), ui.knobsBehind() ? "KNOBS" : nullptr); }
     else if (pl != Place::Count) {
         const Place kp = ui.keyPlace();
         const ViewRow& row = viewOf(kp);
@@ -434,7 +433,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; if (kp == Place::Home) who = Word; }
         else { name.add(ui.onWires() ? "FOLLY" : "SONG"); nameC = kCapInk; who = Word; }
-        const char* const face = ui.onChords() ? row.name : whole || ui.onWires() ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        const char* const face = ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // DECK · SONG, not SONG · DECK · SONG
         if (lanes && !whole) {
             const Project& pj = ui.project();
@@ -444,10 +443,13 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             page::upper(sn);
             if (sn.n) { sound.ch(' ').add(sn.c_str()); add(sound.c_str(), SoundName, true, false, false, 0); }
         }
-        add(ui.onChords() ? "HARMONY" : row.name, Always);
+        add(row.name, Always);
         const size_t keyLen = strlen(row.name);
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);
+        if (ui.knobsBehind()) add("KNOBS", First);   // (the knob key held, or tapped to stay: these are not the page's own eight)
+        // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): HAND (design 13.2), HARMONY (its shelf
+        // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
         const KeysAre now = ui.keysAre();
         const char* const are = now == KeysAre::Chords ? "CHORDS" : now == KeysAre::Doors ? "DOORS" : now == KeysAre::Steps ? "STEPS" : now == KeysAre::Notes && pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
         what = are != nullptr;
@@ -464,7 +466,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const bool plays = ui.keysOn();
     if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }
-    const int faces = ui.faces() > 1 && !ui.onChords() && !ui.onKnock() && !ui.onFinds() && !ui.onCredits() ? ui.faces() : 0, face = ui.face();
+    // What the arrows move, between them, closes the seat: a key's pages as dots, or how far along a line the mark is. With neither, no arrows
+    const int faces = ui.faces() > 1 ? ui.faces() : 0, face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12, kArrowW = 14;
     const Ui::Line line = faces ? Ui::Line{} : ui.line();
     Str<12> along;
@@ -472,8 +475,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (walks && line.at >= 0) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
     int movesW = (moves || walks) && !ui.verbName() ? moves + 2 * kArrowW : 0;
-    const Mark on[] = {recMark(ui), ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
-                       plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};
+    // before the words, a mark for what is on whatever the page: REC, and TEMP and FILL while held
+    const Mark on[] = {recMark(ui), ui.breaking() ? Mark{"BREAK", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
+                       plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{},
+                       ui.lands() == core::LandGrid::Bar ? Mark{} : Mark{ui.lands() == core::LandGrid::Beat ? "LANDS BEAT" : "LANDS 16TH", kCapInk, false}};   // (the lanes' own lamps say which, where they stand)
     const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
     int head = kPad;
     for (const Mark& m : on) head += m.word ? markW(m) + 6 : 0;

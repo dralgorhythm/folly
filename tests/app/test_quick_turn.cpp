@@ -57,11 +57,10 @@ struct Hand {
     }
 };
 
-bool gGold = false;   // MIX's second layer: the knob key held
+bool gGold = false;   // MIX's half for everybody: nine dots and MIX
 void open(Rig& r, int enc, bool left) {   // MIX, the knob at one end
     makeDemo(*r.pj);
-    r.key(Key::Mixer);
-    if (gGold) r.ui->keyDown(Key::Spare);
+    if (gGold) r.shiftKey(Key::Mixer); else r.key(Key::Mixer);
     for (int i = 0; i < 400; ++i) r.ui->turn(enc, left ? -1 : 1);
     r.sv.now += 1000;
 }
@@ -89,7 +88,7 @@ int main() {
     for (int k = 0; k < 2 * kKnobs; ++k) {
         const int enc = k % kKnobs;
         gGold = k >= kKnobs;
-        const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", the knob key held" : "");
+        const std::string name = "MIX knob " + std::to_string(enc + 1) + (gGold ? ", gold" : "");
         { Rig r; open(r, enc, true); ok(r.ui->knobPlace(enc) >= 0.0f, name + " has a place"); }
         for (const int longest : {1, 12, 33}) {   // ms: an idle loop, a usual page, the slowest a page may be
             const auto at = [&](const char* how, float p) { char b[80]; snprintf(b, sizeof b, "%s, passes to %d ms, %s: %.3f", name.c_str(), longest, how, (double)p); return std::string(b); };

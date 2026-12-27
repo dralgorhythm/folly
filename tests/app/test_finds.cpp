@@ -80,8 +80,7 @@ void printed(Rig& r) {
 void playSong(Rig& r, double n) {
     if (r.tp.playing) r.key(Key::Stop);
     r.ui->debugFirstPages();
-    r.key(Key::Glob);
-    r.key(Key::Right);
+    r.shiftKey(Key::Play);
     bars(r, n);
     r.key(Key::Lane);
 }
@@ -141,7 +140,7 @@ void does(Rig& r, int row) {
         case TENT:
             shippedPresets();   // a copy of the library, to write in
             r.key(Key::Grit);
-            r.shiftKey(Key::Ok);
+            r.ui->keyDown(Key::Add); wait(r, 400); r.key(Key::Ok); r.ui->keyUp(Key::Add); wait(r, 400);
             r.ui->turn(1, 1);
             r.key(Key::Ok);
             ok(toast(r).find("SAVED") != std::string::npos, "a sound is kept: " + toast(r));
@@ -280,7 +279,7 @@ void notForNothing() {
         }
     }
     {   // a Ground the machine wrote
-        for (const char* const how : {"COPY", "PASTE", "KEEP THAT", "CHORUS", "BREAKDOWN", "DROP", "BRIDGE"}) {
+        for (const char* const how : {"PASTE", "KEEP THAT", "CHORUS", "BREAKDOWN", "DROP", "BRIDGE"}) {
             auto r = plain();
             toWorld(*r, 0, 0, core::unit::Fireflies);
             toWorld(*r, 1, 1, core::unit::Loom);
@@ -291,8 +290,7 @@ void notForNothing() {
             ok(foundIn(*r).empty(), std::string("the song finds nothing before ") + how);
             bars(*r, r->pj->grounds[0].bars * 2 + 1);
             const std::string what = how;
-            if (what == "COPY") r->shiftKey(Key::Right);
-            else if (what == "PASTE") {
+            if (what == "PASTE") {
                 r->shiftKey(Key::Copy);
                 r->key(Key::Stop);
                 r->tp.pat = 5;
@@ -301,11 +299,10 @@ void notForNothing() {
                 r->ui->debugFirstPages();
                 if (what == "KEEP THAT") r->shiftKey(Key::Add);
                 else {
-                    r->key(Key::Glob);
-                    r->key(Key::Right);
+                    r->shiftKey(Key::Lane);
                     for (int i = 0; i < 60; ++i) r->ui->turn(3, -1);
                     for (int i = 0; i < 4 && std::string(kNextPartNames[i]) != what; ++i) r->ui->turn(3, 1);
-                    r->shiftKey(Key::Ok);
+                    r->key(Key::Ok);
                 }
             }
             int to = -1;
@@ -494,7 +491,7 @@ int differ(const Shot& a, const Shot& b, int x0 = 0, int y0 = 60, int x1 = gfx::
     for (int y = y0; y < y1; ++y) for (int x = x0; x < x1; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n;
 }
-void toFinds(Rig& r) { r.key(Key::Info); for (int i = 0; i < 3 && !r.ui->onFinds(); ++i) r.shiftKey(Key::Right); }
+void toFinds(Rig& r) { r.ui->debugFirstPages(); r.shiftKey(Key::Glob); }
 std::unique_ptr<Rig> opened(const std::string& file) {
     auto r = std::make_unique<Rig>();
     r->sv.finds = file;
@@ -515,7 +512,7 @@ void aPlace(int place) {
     const int first = place * kFindsAPlace;
     const std::string where = std::to_string(place) + "_";
     auto none = opened(""), full = opened(all()), some = opened(std::to_string(first + 2) + " VELVET\n" + std::to_string(first + 8) + " PORCH LIGHT\n" + std::to_string(first + 3) + " NIGHT BUS\n");
-    ok(none->ui->onFinds() && none->ui->face() == none->ui->faces() - 2, "FINDS is INFO's last face but CREDITS");
+    ok(none->ui->onFinds() && none->ui->face() == none->ui->faces() - 2, "FINDS is nine dots and top M, and CREDITS after it");
     for (Rig* r : {none.get(), full.get(), some.get()}) goTo(*r, place);
     ok(none->ui->findsPage().picked() == first, "PLACE goes there");
     size_t used = 0;
@@ -613,7 +610,7 @@ void theShore() {
 void theCredits() {
     auto r = opened("");
     const CreditsMode& page = r->ui->credits();
-    r->shiftKey(Key::Right);
+    r->key(Key::Right);
     ok(r->ui->onCredits() && page.who() == -1, "CREDITS is the page after FINDS, and opens on the word");
     wait(*r, 500);
     write("credits_title", shot(*r));
@@ -632,21 +629,21 @@ void theCredits() {
     ok(used < gfx::kFrameArenaBytes / 2, "all of them well within the board's list");
     r->ui->turn(0, -1);
     ok(page.who() == kThankCount - 2 && page.out(kThankCount - 1), "THANKS goes back to a name, and its boat stays out");
-    r->shiftKey(Key::Left);
+    r->key(Key::Left);
     ok(r->ui->onFinds() && r->ui->findsPage().onShore(), "and back is FINDS");
-    r->shiftKey(Key::Right);
+    r->key(Key::Right);
     r->key(Key::Ok); r->key(Key::Ok);
     ok(page.who() == 1 && page.out(0) && page.out(1) && !page.out(2), "opened again they are ashore, and three bars sends the next at once");
     r->ui->layerDown(9); r->ui->layerUp(9);
     ok(page.who() == 1 && r->ui->sel() == 9, "a lane key is its lane, as on every page");
     for (int i = 0; i < 4; ++i) wait(*r, 6600);
     ok(page.out(2) && page.out(3), "the ones after them still go, by themselves");
-    r->key(Key::Lane); r->key(Key::Info);
-    for (int i = 0; i < 3; ++i) r->shiftKey(Key::Right);
+    r->key(Key::Lane); r->shiftKey(Key::Glob);
+    if (!r->ui->onCredits()) r->key(Key::Right);
     r->ui->turn(0, 8);
     ok(page.who() == kThankCount - 1, "THANKS turned to the end shows the last");
-    r->key(Key::Glob); wait(*r, 3000); r->key(Key::Glob);
-    ok(r->ui->onCredits() && page.who() == -1 && !page.allOut(), "back by the key that left it, it starts over");
+    r->shiftKey(Key::Glob); wait(*r, 3000); r->shiftKey(Key::Glob); r->key(Key::Right);
+    ok(r->ui->onCredits() && page.who() == -1 && !page.allOut(), "opened again, it starts over");
     for (int i = 0; i < kThankCount; ++i) r->ui->turn(0, 1);
     for (int i = 1; i < kThankCount; ++i) ok(page.outMs(i - 1, r->sv.now + 9000) == page.outMs(i, r->sv.now + 9000) + 300, "and swept, the boats still go one behind the other");
     ok(r->sv.findsWrites == 0, "nothing of it goes to the card");
