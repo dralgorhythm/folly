@@ -48,7 +48,7 @@ constexpr bool leftBlock(Key k) { return k <= Key::StepK || k == Key::Spare; }
 constexpr Key kLaneKeys = Key::Count;   // a row for the ten lane keys
 
 enum class How : uint8_t { Tap, Shift, Hold, Twice, WithRec, WithTemp };
-enum class Where : uint8_t { Any, Home, Step, Fx, Harmony, Setup, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Notes, Taught };   // on every page; on HOME; on STEP; on FX; on INFO's HARMONY; on INFO's SETUP; on INFO's evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on NOTES
+enum class Where : uint8_t { Any, Home, Step, Fx, Harmony, Setup, Projects, Sounds, Sounding, Shaping, Mix, MixPage, World, Deck, Table, Notes, Taught };   // on every page; on HOME; on STEP; on FX; on HARMONY; on MIDI's pages; on the evening shore (staged: app/Knock.h); on PROJECTS; on SOUNDS; on the pages that shape a sound or hear it; on EXCITE, BODY and COLOUR; on MIX; on a page beside MIX; on WORLD; on DECK (the song); on DECK's TABLE face; on NOTES
 
 struct Gesture {
     Key key;
@@ -56,7 +56,7 @@ struct Gesture {
     Where where;
     const char* does;   // a phrase, lower case, no full stop
     bool built;         // false: the key says so on the device and does nothing yet
-    const char* brief = nullptr;   // at most 11 characters: a SHIFT row on the panel map (gfx drawShiftMap), or what a key is on that page
+    const char* brief = nullptr;   // at most 11 characters: a nine dots row on the panel map (gfx drawShiftMap), or what a key is on that page
 };
 
 // Not PROJECTS and SOUNDS: what is taken there stays
@@ -237,7 +237,7 @@ constexpr const char* nameOf(Key k) {
     }
 }
 
-// Where a page's rows stop, the wider set it belongs to goes on: MIX's, and STEPS and NOTES
+// The wider set a page belongs to: MIX's, and STEPS and NOTES
 constexpr Where wider(Where w) {
     switch (w) {
         case Where::MixPage: return Where::Mix;
@@ -258,7 +258,7 @@ inline const char* nameOn(Key k, Where here) {
     const Brief* g = briefAt(k, false, here);
     return g ? g->brief : nameOf(k);
 }
-// The SHIFT + key row for a page; null when nine dots change nothing about it
+// Null: nine dots change nothing about the key there
 inline const Brief* shiftRow(Key k, Where here) { return briefAt(k, true, here); }
 
 inline Where whereAt(Place p, int face) {

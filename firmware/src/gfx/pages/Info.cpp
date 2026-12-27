@@ -18,11 +18,7 @@ void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& r
     chordName(name, chordRoot(pj.key, scale, degree), iv, n, pj);
 }
 
-// HARMONY, the jetty (#1923): the Ground's chords are boats tied up along a jetty, each as long as it lasts, a pile a bar. On a boat's mast its
-// notes are lanterns at their heights, voiced as a lane plays them (led from the boat before; the key note's lantern has a pale heart, a borrowed chord's a stripe),
-// and its bass is the round lamp at its stern. A pushed boat hangs off its pile by a rope. You stand at the boat the knobs turn, a thread joins the notes it shares
-// with the one before, and past the last boat is the NEXT berth. Playing, a firefly goes along the deck and the boat that sounds is lit warm: the only warm
-// light here is a chord that sounds. Over eight bars the view goes with you. Under it, the shelf: what each lane key writes.
+// HARMONY: the Ground's chords are boats, each as long as it lasts, a pile a bar. On the mast its notes are lanterns, voiced as a lane plays them; its bass is the round lamp at the stern. The only warm light here is a chord that sounds.
 constexpr uint32_t kSounding = 0xf2d488, kWarm = 0xffe9a8, kNightSky = 0x10112c, kNightSea = 0x0a0b20, kNightInk = 0x0b0d28, kThread = 0x7fd0c8;
 constexpr uint32_t kWood = 0x3a2848, kWoodLit = 0x8078a4, kWoodDark = 0x1e1630, kPile = 0x4a3c62, kHull = 0x93622a, kRim = 0xe2b25e, kPaleWood = 0xe6c07c, kPaleRim = 0xfae8b8, kPaper = 0x8c86b8, kHome = 0xdcd8f0, kMast = 0x3a3050;
 // tools/art/jetty.py's windows, in art pixels. With no sheet on the card each is drawn plain, so the page still reads.
@@ -310,7 +306,6 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     }
 }
 
-// What Mode::Info draws: HARMONY, the first evening, FINDS and CREDITS, and MIDI's pages.
 void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.onChords()) { drawHarmony(cv, ui, f, acc); return; }
     if (ui.onKnock()) {

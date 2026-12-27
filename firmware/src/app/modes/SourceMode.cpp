@@ -92,7 +92,7 @@ void SourceMode::waitFor(int lane) {
 void SourceMode::landOn(int to) {
     LaneHead& h = p_.lane();
     switch (to) {
-        case P_EUCLID: lanePlays(h, SRC_EUCLID); 
+        case P_EUCLID: lanePlays(h, SRC_EUCLID);
             dealHits(p_.pattern(), p_.ps.sel);
             if (const int n = hitsSometimes(p_.pattern(), p_.ps.sel)) p_.say(Toast::HitsSometimes, n);
             break;

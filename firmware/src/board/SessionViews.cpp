@@ -114,7 +114,7 @@ void ViewTour::open(app::Ui& ui) {
     if (v.whole) ui.keyDown(app::Key::Shift);
     tap(ui, v.key);
     if (v.whole) ui.keyUp(app::Key::Shift);
-    const bool walks = v.key == app::Key::Info && v.faces;   // HARMONY's arrows walk its jetty: nine dots with them for INFO's pages
+    const bool walks = v.key == app::Key::Info && v.faces;   // HARMONY's arrows walk its jetty: nine dots with them go on
     if (walks) ui.keyDown(app::Key::Shift);
     for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
     if (walks) ui.keyUp(app::Key::Shift);

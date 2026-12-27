@@ -9,7 +9,7 @@
 namespace app {
 
 namespace {
-enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // everything's places
+enum Gold : int { Filter, Width, Low, High, Comp, Length, Into, Main };   // the knobs' places
 }  // namespace
 
 bool TheatreKnobs::gold() const { return pages_.whole(); }

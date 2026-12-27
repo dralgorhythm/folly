@@ -1419,7 +1419,7 @@ void Instrument::laySlots() {
         const int l = __builtin_ctz(m);
         for (int k = 0; k < cap::kLaneFx; ++k) if (sound(l).slots.rec[k].effect == core::unit::LaneAmp) off |= app::v10::laneFxBit(l, k);
     }
-    if (off != slotsOff_) {   // another Ground, or SHIFT + the three bars
+    if (off != slotsOff_) {   // another Ground, or a slot switched off
         for (int l = 0; l < kSounds; ++l) if (((off ^ slotsOff_) >> (l * cap::kLaneFx)) & ((1u << cap::kLaneFx) - 1)) slotsMoved_ |= 1u << l;
         slotsOff_ = off;
     }

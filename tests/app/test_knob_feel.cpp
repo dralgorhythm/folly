@@ -1,4 +1,4 @@
-// How far each knob of every page and face goes from end to end, by slow clicks, quick ones and with SHIFT held: app/KeyFeel.h's rule holds on all.
+// How far each knob of every page and face goes from end to end, by slow clicks and quick ones: app/KeyFeel.h's rule holds on all.
 // `knob_feel_test report` writes the table, tab between: page, face, lane, knob, name, clicks slow, quick (30 a second) and shift-held slow (0: does not turn,
 // 999: no end found),
 // then which held keys take it: T TEMP brings it home, M a mover can move it, I a controller can.
@@ -111,7 +111,7 @@ int main(int argc, char** argv) {
                     ++knobs;
                     if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held, holds(p, k).c_str()); continue; }
                     const auto bad = [&](const char* what) { ++fails; printf("FAIL %s, %s, %s lane, %s: %s (%d clicks slow, %d quick, %d with the knob key held)\n", row.name, face.c_str(), kind.name.c_str(), name.c_str(), what, slow, quick, held); };
-                    const bool round = slow >= kMost;   // it goes round: no end, so a quick turn is told by how far it got
+                    const bool round = slow >= kMost;   // it goes round: a quick turn is told by how far it got
                     if (slow <= kShort && quick != slow) bad("a short list goes one a click");
                     if (slow > kShort && !round && quick > kATurn) bad("a quick turn does not cross it");
                     if (!other && held != slow) bad("nothing lies behind, and the knob key changes how far it goes");

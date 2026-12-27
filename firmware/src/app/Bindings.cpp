@@ -195,14 +195,14 @@ static constexpr BindDesc kBindDescs[] = {
     {BD::RecBars, "BARS", REF(U8, x.rec.bars), 0, kRecBarChoices - 1, 0, 0.0f, 0, 1, nullptr, showRecBars, idleBars},
     // HOME: the Ground's Energy rest level
     {BD::Energy, "ENERGY", REF(U8, x.g.rest), EN_BREAK, EN_PEAK, BF_PLACE, 0.0f, 0, 1, nullptr, showEnergy},
-    // INFO, PROJECT
+    // MIDI, PROJECT
     {BD::TempRelease, "TEMP RELEASE", REF(U8, x.pj.tempRelease), 0, kTempReleases - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempRelease},
     {BD::TempLand, "TEMP LAND", REF(U8, x.pj.tempLand), 0, kTempLands - 1, BF_PLACE, 0.0f, 0, 1, nullptr, showTempLand},
     // MIX's top row: send A feeds slot A (COLOUR's DELAY column), B slot B (REVERB): app::sendOf
     {BD::LanePan, "PAN ", REF(I16, x.pj.sounds[x.arg].colour[engines::colour::PAN]), -1000, 1000, BF_FINE | BF_PART, 2000.0f, -1000, 20, nullptr, showPan},
     {BD::SendA, nullptr, REF(I16, x.pj.sounds[x.arg].colour[engines::colour::DELAY]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSendA},
     {BD::SendB, nullptr, REF(I16, x.pj.sounds[x.arg].colour[engines::colour::REVERB]), 0, 1000, BF_FINE | BF_PART, 1000.0f, 0, 10, nullptr, showSendB},
-    // INFO, HARMONY
+    // HARMONY
     {BD::ProgStack, "STACK", REF(U8, x.g.prog.stack), lim::kStack.lo, lim::kStack.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showStack},
     {BD::ProgSpread, "SPREAD", REF(U8, x.g.prog.spread), lim::kSpread.lo, lim::kSpread.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showSpread},
     {BD::ProgRate, "RATE", REF(U8, x.g.prog.rate), lim::kChordRate.lo, lim::kChordRate.hi, BF_PLACE, 0.0f, 0, 1, nullptr, showRate, dimRate},

@@ -77,7 +77,6 @@ bool PlayMode::gap(const Bind& b, float& g) const {
 }
 float PlayMode::bar(const Bind& b) const { return b.id == Thin ? (float)p_.lane().rests / (float)kThinAll : fx_.bar(b); }
 
-// the lanes are on show: UP and DOWN pick one, ◁ ▷ the Ground, L (already home) stays
 bool PlayMode::key(Key k) {
     switch (k) {
         case Key::Lane: p_.setMode(Mode::Play); return true;

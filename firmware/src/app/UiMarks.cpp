@@ -5,8 +5,7 @@
 // Where a knob stands, and where its mark goes while a card or the song holds its value. Worked out for every frame a page draws, with the audio held, so this file runs from flash; the rest of the panel runs from SDRAM.
 namespace app {
 
-// The controller of the mode on screen: its row's in FOLLY_MODES (app/PanelState.h), but for the other faces of Mode::Info and Mode::Song
-// (the song).
+// The row in FOLLY_MODES (app/PanelState.h), but for the other faces of Mode::Info and Mode::Song.
 ModeController& Ui::controller() {
     if (onWires()) return projectMode_;
     if (onKnock()) return knockMode_;

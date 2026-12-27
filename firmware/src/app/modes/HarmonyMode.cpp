@@ -309,7 +309,7 @@ bool HarmonyMode::key(Key k) {
     const int len = progLength(pg), at = cursor(), s = slot();
     edit_ = edit_ || (k == Key::Paste && held_) || k == Key::Clear || k == Key::Ok;
     switch (k) {
-        case Key::Left: case Key::Right: {   // a walk along the jetty, and its ends are ends
+        case Key::Left: case Key::Right: {
             const int next = at + (k == Key::Right ? 1 : -1);
             if (next < 0) p_.say(Toast::LineStart);
             else if (next > (len < cap::kChordSlots ? len : len - 1)) p_.say(at < len ? Toast::NoBerthLeft : Toast::LineEnd);

@@ -1921,7 +1921,6 @@ DBOY_COLD void Sequencer::syncLane(int li, uint32_t nowMs, int laneStep) {
     pushFxLocks(li, (uint8_t)li, fxl, nf, stepAt + leant, stepAt + kPosPerStep + leant);
 }
 
-// model: the queued Ground takes over on the playing one's wrap. Songs went with the SONG key (design L11; SONG is their successor).
 DBOY_COLD bool Sequencer::patternEnd() {
     tp_.pstep = 0;
     if (rowOn_ && tp_.nextPat < 0) {   // the row says what plays next (a Ground queued by hand goes first, below, and the row waits)

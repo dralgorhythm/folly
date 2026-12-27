@@ -8,12 +8,9 @@ namespace app {
 struct LearnedSpot;
 struct TempEdit;
 
-// MEMORY, and MIDI's pages (U01, design 11.3).
-// MEMORY (Mode::ProjectM): DEMO, an empty song, a new one from each Starter (pack by pack: PACK goes from one to the next), the card's slots, then EXPORT; OK loads (EXPORT: starts it) and
-// goes HOME, SHIFT + OK saves (from one of the firmware's own rows: to the first empty slot), CLEAR deletes.
-// It opens on the song in memory; with none, on the first new song. A press that would lose work asks first (Ui::confirmed).
-// The MIDI pages: CABLES (app/Wires.h; KNOBS held: the rest of them, and the instrument's brightness where it can be dimmed) and LANES, what the selected lane hears and sends (LaneOut); OK, twice, has the demo play by itself (Ui::startShow). The slot on the card (Panel::slot_) is shared with the load, save
-// and delete the rest of the panel does, so Ui keeps it.
+// PROJECTS (Mode::ProjectM), and MIDI's pages CABLES, LANES and TAUGHT. PROJECTS' shelf: DEMO, an empty song, the Starters, the card's slots, then EXPORT. It
+// opens on the song in memory; with none, on the first new song. Saving from one of the firmware's own rows goes to the first empty slot. A press that
+// would lose work asks first (Ui::confirmed). The slot on the card (Panel::slot_) is Ui's: the rest of the panel loads, saves and deletes too.
 class ProjectMode final : public ModeController {
    public:
     // past the shared tags (Binding.h)
@@ -33,7 +30,7 @@ class ProjectMode final : public ModeController {
     int taughtRow() const;   // -1: nothing is taught
     void setTaughtRow(int i);
     void taughtMoved(int i);        // a controller moved: to its row, unless a hand has just picked one
-    int sub() const;                           // 0 PROJECTS' slots, 1 INFO, 2 PROJECTS' EXPORT row
+    int sub() const;                           // 0 PROJECTS' slots, 1 MIDI, 2 PROJECTS' EXPORT row
     // the row is the song in memory, so its name can be typed
     bool names() const;
     int nameCursor() const { return cur_; }

@@ -313,7 +313,7 @@ static void testAll() {
     if (getenv("SEE")) printf("the fullest list: %d bytes\n", (int)s.fullest);
     CHECK(s.fullest < sizeof arena - 6 * 1024, "its list takes %d bytes: the page round it needs 6 KB", (int)s.fullest);
     CHECK(s.covered == 0, "the curtain hangs before it all: %d art pixels are covered", s.covered);
-    // SHIFT changes everything in one picture, and only one
+    // Nine dots + MIX changes everything in one picture, and only one
     s.w.all = false;
     const std::vector<uint16_t> lane = s.next(true, 30);
     s.w.all = true;

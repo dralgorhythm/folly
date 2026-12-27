@@ -34,7 +34,7 @@ class SoundMode final : public ModeController {
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     uint32_t visit(const Bind& b) const override;
     void rest() override;
-    bool key(Key k) override;   // SHIFT + OK: save as a preset. OK on SLICE: the slice knobs on
+    bool key(Key k) override;   // OK on SLICE: the slice knobs on
 
     int sliceSel() const { return sel_; }
     bool editing() const { return edit_; }   // asked for; on only when no step lock is open (Ui::sliceEdit)

@@ -589,9 +589,9 @@ int walkPage(Walk page, int knob) {
     r.ui->layerDown(me); r.ui->layerUp(me);
     const bool mix = page == Walk::Mix || page == Walk::Gold;
     if (mix && page != Walk::Gold) r.key(Key::Mixer);
-    if (mix) r.pj->fx.comp[kFxDuckDepth] = fxMax(fxDef(FX_COMP, kFxDuckDepth));   // (the demo keeps PUMP's DEPTH down until its third Ground)
+    if (mix) r.pj->fx.comp[kFxDuckDepth] = fxMax(fxDef(FX_COMP, kFxDuckDepth));   // the demo keeps PUMP's DEPTH down until its third Ground
     if (page == Walk::Gold) r.shiftKey(Key::Mixer);
-    if (page == Walk::Notes) {   // a tune of the lane's own, in the key
+    if (page == Walk::Notes) {
         LaneHead& h = r.pj->grounds[0].lanes[6];
         setSource(h, SRC_STEPS); h.root = 60; h.len = 16;
         h.pitch = (uint8_t)(knob == 1 ? Follow::Free : Follow::Key);

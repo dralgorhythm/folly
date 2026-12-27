@@ -765,8 +765,7 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
-// A tape loaded and played with no block between: what the hand posts in the new song is the new song's. STOP before
-// the bar line lands it, and UNDO has it (#1315). What waited in the song that left goes with it.
+// What the hand posts after PLAY is the new song's, and what waited in the old one goes with it.
 static void testTapePlays() {
     const auto press = [](Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); };
     const std::unique_ptr<Kit> staged(new Kit), kit(new Kit);

@@ -99,6 +99,7 @@ public:
         tag_.madeFrom = (int8_t)from;
         if (own_ && j_.open()) j_.undoTag() = tag_;
     }
+    // The name in UNDONE: @. `wide`: it changes more than the sounds, the effects and the Ground on show.
     void name(const char* what, bool wide = false, Kind kind = Kind::Edit, int slot = 0) {
         tag_.name.clear();
         tag_.name.add(what);

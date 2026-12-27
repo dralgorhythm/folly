@@ -5,9 +5,7 @@
 #include "app/Transport.h"
 #include "app/Ui.h"
 
-// A player's two hands, at random and at a player's speed (issue #1776): lane keys, knobs, TEMP, FILL, throws, STEP, a World's doors, songs loaded, saved
-// and changed while they play, takes, the break, FINDS, UNDO, a lane played from its keys. The seed alone says what they do, whatever the panel answers, so what a board did in a part
-// of its log is played again on a host (tests/board/test_session_views.cpp). The heavier play, with a card pulled and MIDI in, is tests/play/test_long_play.cpp.
+// A player's hands, at random. The seed alone says what they do, whatever the panel answers, so what a board did in a part of its log can be played again on a host (tests/board/test_session_views.cpp).
 namespace board {
 
 class RandomHands {

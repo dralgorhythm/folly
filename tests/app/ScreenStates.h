@@ -297,7 +297,7 @@ inline void shiftMapUp(Rig& r) {
     for (int i = 0; i < kShiftMapParts; ++i) { r.ui->tick(); r.sv.now += 40; }
 }
 
-// two more: a Where card and a Starter (which only the DECK page plays)
+// two more: a Where card and a Starter (which only the song's page plays)
 inline void handDeal(Rig& r) {
     static constexpr const char* kKeys[] = {"M01", "D01", "M13", "M02", "S04"};
     for (int i = 0; i < (int)(sizeof kKeys / sizeof kKeys[0]); ++i) r.pj->hand[i] = app::cardId(kKeys[i]);
@@ -710,7 +710,7 @@ inline const ScreenStateList& screenStates() {
             r.ui->tick();
         }},
         {"evening", [](Rig& r) { r.sv.newKnock = "NEXT\n0 2 100\n200 2 100\n600 5 100\n"; r.ui->readControllers(); for (int i = 0; i < 40; ++i) r.sv.now += 100, r.ui->tick(); for (int l : {0, 7, 8}) r.ui->layerDown(l), r.ui->layerUp(l); }},   // the first start: three knocks from the other shore, and yours
-        {"finds", [](Rig& r) {   // a light for each thing found
+        {"finds", [](Rig& r) {
              for (int id : {2, 3, 5, 6, 8, 9, 13, 14, 16, 19, 21, 25, 26, 32}) r.sv.finds += std::to_string(id) + " NIGHT BUS\n";
              r.ui->readControllers();
              r.shiftKey(Key::Glob); r.ui->turn(0, 0);
@@ -1004,15 +1004,15 @@ inline const ScreenStateList& screenStates() {
         {"lilt_ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 80; r.play(20 * 8); r.key(Key::Sub); }},
         {"lilt_phrase", [](Rig& r) { phraseLane(r, 49); r.lane(0).accent = -90; r.key(Key::Sub); }},
         {"lilt_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).accent = (int8_t)(l % 2 ? 90 : -90); r.play(6 * 375); }},
-        // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); the knob key and a turn: no map
+        // with the knob key and a turn there is no map, but big steps
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
-        {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
+        {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // + and − are the rows
         {"shift_map_sound", [](Rig& r) { r.key(Key::Flt1); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},   // three bars reads SAVE
         {"shift_turn", [](Rig& r) { r.soundPage(PG_FLT1); r.ui->keyDown(Key::Spare); r.ui->turn(0, 1); r.sv.now += 400; r.ui->tick(); }},
         // stopped, the two cards land at once
         {"hand", [](Rig& r) { handDeal(r); r.ui->keyDown(Key::Glob); }},
-        {"deck-table", [](Rig& r) {   // HAND (design 13.2): the hand dealt, one card down, the third slot picked
+        {"deck-table", [](Rig& r) {
              handDeal(r);
              r.key(Key::Glob);
              r.ui->keyDown(Key::Glob); r.ui->layerDown(1); r.ui->layerUp(1); r.ui->keyUp(Key::Glob);

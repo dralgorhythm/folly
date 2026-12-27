@@ -132,7 +132,7 @@ static void handRules() {
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
 }
 
-// left M held: the keys answer "which lanes sound", a flip that waits for the bar line blinking; SHIFT: which lane
+// left M held: the keys answer "which lanes sound", a flip that waits for the bar line blinking; nine dots: which lane
 static void muteRules() {
     Rig r;
     const uint32_t on = at(true, false), off = at(false, false);

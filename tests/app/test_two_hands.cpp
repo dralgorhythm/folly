@@ -35,7 +35,7 @@ void upALevel() {
     down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(knob(r, 0) != above, "held long and let go: down again");
     tap(r, Key::Ok); ok(knob(r, 0) != above, "three bars does not go up");
 }
-void gold() {   // the whole mix is nine dots' and never the knob key's
+void gold() {
     Rig r; start(r);
     r.key(Key::Mixer);
     down(r, Key::Shift); wait(r, 400); ok(knob(r, 1) == "PAN 1", "nine dots leaves MIX's knobs alone"); up(r, Key::Shift);
@@ -345,7 +345,6 @@ void behindTheKnobs() {
     r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] == cut, "what is left of the turn does not reach the first");
     wait(r, 400); r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] < cut, "... the next one does");
     r.key(Key::Right); r.key(Key::Right); down(r, Key::Spare); ok(knob(r, 3) == "DECAY", "on FILTER 2 the first one's are behind"); wait(r, 400); up(r, Key::Spare);
-    // ... and the same the other way: the key goes down in the middle of a turn
     wait(r, 400); r.ui->handTurn(0, -1); const int left = p[engines::prism::F2_CUT], mine = p[engines::prism::CUTOFF];
     down(r, Key::Spare); r.ui->handTurn(0, -1); ok(p[engines::prism::F2_CUT] == left && p[engines::prism::CUTOFF] == mine, "the key in the middle of a turn: what is left of it reaches neither");
     up(r, Key::Spare); wait(r, 400);

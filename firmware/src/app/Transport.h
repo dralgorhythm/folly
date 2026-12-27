@@ -141,7 +141,7 @@ struct Transport {
     volatile uint32_t hitAtMs[kLanes] = {};
     volatile uint32_t handAtMs[kLanes] = {};  // the same as hitAtMs: the last hit was by hand (its dice go by this: NoteStart::hand)
     volatile uint8_t hitSlice[kLanes] = {};   // which slice it was (+ 0x80: the other way round). The audio interrupt's
-    // The chord the band hears (design 14.3, H03): the sequencer writes it at the step line, the HARMONY page reads it. The slot of the
+    // The chord the band hears: the sequencer writes it at the step line, the HARMONY page reads it. The slot of the
     // Ground's progression and the degree it plays (WANDER may have swapped it).
     // flags: kChordBorrow (the slot's BORROW) | kChordWandered.
     volatile uint8_t chordSlot = 0, chordDegree = 0, chordFlags = 0;

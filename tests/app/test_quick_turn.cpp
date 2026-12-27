@@ -57,7 +57,7 @@ struct Hand {
     }
 };
 
-bool gGold = false;   // MIX's half for everybody: nine dots and MIX
+bool gGold = false;   // MIX's second layer: the knob key held
 void open(Rig& r, int enc, bool left) {   // MIX, the knob at one end
     makeDemo(*r.pj);
     if (gGold) r.shiftKey(Key::Mixer); else r.key(Key::Mixer);

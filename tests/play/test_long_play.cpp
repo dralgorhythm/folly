@@ -425,7 +425,6 @@ struct Player {
     void lane(int i, int ms) { sealed([&] { ui->layerDown(i, inst->blocks() + 1, (uint16_t)(i % kBlock)); }); run(ms); sealed([&] { ui->layerUp(i); }); }
     void send(midi::Type t, int ch, int a, int b) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
 
-    // FINDS' shores: a rhythm knocked on the lane keys, with rests long enough for the answer, and the places looked through
     void shore(const Act& x) {
         std::mt19937 rng((uint32_t)x.a << 16 | x.c);
         if (tp->playing) tap(Key::Stop);

@@ -150,7 +150,7 @@ void ownKeys(Place place, int face, int lane) {
     const Spot s{place, face, false, lane};
     for (int k = 0; k < kLaneKey; ++k) {
         if (place == Place::Home && (k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Lane)) continue;   // the same as anywhere
-        Rig r;   // (alone: with nine dots a key's work is the same on every page, and no page sees it: app/UiBand.cpp)
+        Rig r;
         open(r, s);
         if (k == (int)Key::Copy || k == (int)Key::Paste) continue;   // (alone they are the lane, on every page; the page's own with three bars)
         if (k == (int)Key::Clear) {   // (nor the small ring: what it takes there has a row that says three bars)

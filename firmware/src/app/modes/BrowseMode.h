@@ -14,7 +14,7 @@
 namespace app {
 
 // SOUNDS: presets (a synth lane) or samples (a sampler lane), or a stop of the ENGINE knob left of ALL: ALTERNATES, then KITS.
-// ALTERNATES: the project's kit's sounds for the lane's role, held ready in RAM (app/HotSet.h). OK puts one on the lane on the bar (SHIFT + OK: now); the lane
+// ALTERNATES: the project's kit's sounds for the lane's role, held ready in RAM (app/HotSet.h). OK puts one on the lane on the bar; the lane
 // keeps its MIDI, mute and PAN.
 // KITS: the factory's, then the card's; OK swaps every lane's sound and the effects (app/KitSwap.h). With a card's bank the last row, KEEP AS KIT, writes the
 // song's sounds and effects to the card. The small ring twice deletes a kit the player kept; UNDO straight after puts it back.

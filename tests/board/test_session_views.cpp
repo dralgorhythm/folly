@@ -119,8 +119,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     return out;
 }
 
-// The hands at random (board/RandomHands.h), a card's whole hour: they get to the pages, the songs and the break, the song stays whole, nothing
-// stays held, and the same seed does the same again.
+// A card's whole hour of board/RandomHands.h: the song stays whole and nothing stays held.
 static void hands() {
     std::map<int, int> places;
     std::map<std::string, int> songs;

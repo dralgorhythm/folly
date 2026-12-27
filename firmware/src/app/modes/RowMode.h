@@ -10,23 +10,13 @@
 
 namespace app {
 
-// ROW (design 13.1; release review B1): the song, the page SONG. The project's row (app/Row.h) as a list: ◁ and ▷ pick a slot, the
-// knobs GROUND and TIMES act on it and LOOP on the row, OK puts a copy of the slot in after it (the first slot is the Ground on show),
-// CLEAR takes it out. Bottom row, on the picked slot's Ground: BARS (its length; while it plays, the wrap
-// stays a bar line and no step is erased) and TEMPO, SONG or OWN (OWN: the Ground keeps the tempo and swing heard now as its own, and HOME's
-// TEMPO and SWING then turn that Ground only; SONG: it follows the project again). Stopped, L held and a lane key types that Ground into the slot and moves on (Ui::rowKey). PLAY pressed here
-// plays the row from the slot under the cursor, or from the first slot typed if no other was picked since (Ui::start). The fourth knob, past its first entries, picks a Starter and OK deals it onto the slot's Ground
-// (app/Starters.h dealStarter without the kit: the Ground only; the sounds, the hand, the key and the scale stay).
-// The knob's first entries are the next parts of the song (app/NextPart.h): dealt, one is made from the picked slot's Ground into the next empty
-// Ground, with a slot of its own after the picked one. While the part made last is picked, untouched, the next one is made from the Ground it came
-// from, so a song grows from one Ground; the same part asked for again is another take.
-// CHANGES, with the knob key held or tapped, is the same page with BARS and TEMPO given over to one of the slot's changes: CHANGE picks it (first to last; all
-// the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h). A knob's recorded moves in the
-// slot are one of them: LANE 6 WET, WHEN it starts.
-// Nine dots + the dot keeps what all ten lanes just played, luck, Worlds and fills with it, as the next empty Ground (keepThat), from any page.
-// The last knob picks a Round and OK deals it: the whole song, shuffled (app/Round.h). While anything plays it starts on the next bar line, and UNDO brings
-// back what played, on the next one.
-// gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
+// SONG, the project's row (app/Row.h) as a list of slots. BARS and TEMPO are the picked slot's Ground's: BARS while it plays keeps
+// the wrap on a bar line and erases no step; OWN keeps the tempo and swing heard now, and HOME's TEMPO and SWING then turn that Ground only.
+// The fourth knob: first the next parts of the song (app/NextPart.h), then the Starters; OK deals it. A part is made from the picked slot's Ground
+// into the next empty one, with a slot after the picked one. While the part made last is picked, untouched, the next comes from the Ground that one came
+// from; the same part again is another take. A Starter replaces the slot's Ground alone; sounds, hand, key and scale stay.
+// CHANGES, with the knob key, has CHANGE and WHEN in place of BARS and TEMPO (app/RowEdit.h); CLEAR there never takes the slot. A knob's recorded moves in the
+// slot are one change. The last knob picks a Round (app/Round.h) and OK deals it: while anything plays it starts on the next bar line.
 class RowMode final : public ModeController {
    public:
     enum Tag : int16_t { SlotGround = B::Mode, SlotTimes, RowLoop, StarterPick, RoundPick, GroundBars, GroundPace, ChangePick, ChangeWhen, SlotKit };
@@ -42,8 +32,8 @@ class RowMode final : public ModeController {
     void keepThat();                // what all lanes just played becomes the next empty Ground
     int round() const;              // the Round the song is, as dealt; 0: none, or edited since
 
-    // What NEXT PART, STARTER or ROUND would deal, from a turn of it until it is dealt or another knob or key takes over: the project as it would
-    // be, for the page to draw faint. Null: none. `ground`: the Ground a Starter would make, -1 for a Round.
+    // What NEXT PART, STARTER or ROUND would deal, for the page to draw faint, from a turn of the knob until it is dealt,
+    // kShowMs. Null: none. `ground`: the Ground a Starter would make, -1 for a Round.
     int roundPick() const { return round_; }
     const Project* wouldBe(int* ground = nullptr) const;
 
@@ -65,9 +55,9 @@ class RowMode final : public ModeController {
    private:
     bool insert(int at, const RowSlot& as);
     int ground() const;   // the picked slot's, or the one on show when the song has no slot
-    void deal();   // OK: the Starter under the knob makes the picked slot's Ground (an empty row: the Ground on show)
-    void dealPart();    // OK, on one of the knob's first entries
-    void dealRound();   // OK, once ROUND has turned
+    void deal();
+    void dealPart();
+    void dealRound();
     bool onPart() const { return starter_ < kNextParts; }
     int partOf(const Project& pj) const;
     int emptyGround() const;               // -1: none

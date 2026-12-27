@@ -192,7 +192,7 @@ bool Ui::refusedMoves(const midi::Event& e, const midi::Control& c) {
 
 bool Ui::learnKey(Key k) {
     refused_ = Refused{};
-    if (infoDown_ && k == Key::StepK) {   // INFO held + TEMP: the controller moved next is MORPH's
+    if (infoDown_ && k == Key::StepK) {   // HARMONY held + TEMP: the controller moved next is MORPH's
         infoUsed_ = infoKnob_ = true;
         learnKnob_ = KnobRef{KnobRef::Morph, 0, 0, 0};
         learnName_.clear();

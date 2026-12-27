@@ -171,7 +171,7 @@ __attribute__((noinline)) int Harmony::toChord(int pitch, core::Tick at) {
     return pj_.key + lens::toChord(pitch - pj_.key, c);
 }
 
-// A tapped chord replaces the one dealt for this line, or with SHIFT the one sounding. The progression moves on at its next change (without kChordStays, at the next
+// A tapped chord replaces the one dealt for this line, or, landing at once, the one sounding. The progression moves on at its next change (without kChordStays, at the next
 // bar line). With kChordWrite (REC) it is written into the slot it replaced.
 void Harmony::tap(core::Tick t, const core::Landing& l) {
     if (tp_.pstep % cap::kStepsPerBar == 0 && t != chord_.at) dealLine(t, playing());   // a song queues no Ground: at its slot's end the chord dealt is the old Ground's

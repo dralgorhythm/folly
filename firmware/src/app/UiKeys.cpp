@@ -19,11 +19,6 @@ void Ui::openLevel(bool on) {
     dirty();
 }
 int Ui::levelPage() const { return (int)ps.mode << 8 | (ps.mode == Mode::Song ? onSong() : spot().face); }
-
-// ---- the knobs behind the knobs: the knob key shows for each of them the one that lies behind it. HOME, MOVERS, HAND and MIX bind theirs themselves
-// (modes/); a sound page takes those of the page behind it, and MIX's EQ everything's.
-// Only the knobs change: the scene stays (Ui::page) until one of them turns. Then theirs is there, and shows what the turn does; so a key that is
-// pressed and let go again never flashes a picture.
 void Ui::turnOver() {
     if (holds_.front >= 0) return;
     if (ps.mode == Mode::Sound) {
@@ -52,9 +47,9 @@ void Ui::turnBack() {
 // page that binds one behind another needs no row here.
 uint16_t Ui::othersHere() {
     if (levelAbove()) return 0;
-    if (holds_.front >= 0) return 0xff;   // count-ok: all eight
+    if (holds_.front >= 0) return 0xff;
     const bool was = ps.knobKey;
-    Bind in[8], behind[8];   // count-ok: the eight knobs
+    Bind in[8], behind[8];
     ps.knobKey = false;
     bindings(in);
     ps.knobKey = true;
@@ -104,7 +99,7 @@ void Ui::knobKeyDown() {
     dirty();
 }
 
-// Up: a tap leaves the level or the knobs behind on show, or puts away what was; a hold gives back what it brought.
+// A tap leaves the level or the knobs behind on show, or puts away what was; a hold gives back what it opened.
 void Ui::knobKeyUp() {
     if (!holds_.knobDown) return;
     holds_.knobDown = false;
@@ -124,8 +119,7 @@ void Ui::knobKeyUp() {
 
 bool Ui::groundsHeld() const { return holds_.grounds && (holds_.homeWaits || clock_.nowMs() - holds_.groundsAt >= feel::kGroundsMs); }
 
-// L: HOME on the press, as ever; held on, the lane keys are the Grounds, and one of them brings the page back. On SONG, HOME waits for the
-// release, as the song's slots are typed there.
+// L: HOME on the press; held on, the lane keys are the Grounds. On SONG, HOME waits for the release, as slots are typed there.
 void Ui::homeKeyDown() {
     holds_.grounds = true;
     holds_.rolled = -1;
@@ -161,8 +155,7 @@ void Ui::groundKey(int i) {
     else selectPattern(i);
 }
 
-// The knobs that are there only behind another and go one step a click: ROTATE in FILL's place on STEPS, LANDS in TEMP LAND's on HAND, TYPE on EXCITE and
-// the sampler's FOLDER beside it.
+// Knobs that are there only behind another: one click, one step.
 bool Ui::standsIn(const Bind& b) const {
     return ps.knobKey && ((ps.mode == Mode::Step && b.id == SourceMode::Rotate) || (onTable() && b.id == TableMode::Lands) || (ps.mode == Mode::Sound && (b.id == SoundMode::Type || b.id == B::Folder)));
 }
@@ -195,8 +188,7 @@ float Ui::valuesOf(int enc) const {
     if (b.id == B::Table) { const BindDesc& e = bindDesc(b.bd); return (float)(bindHi(e, bindCtx(b)) - e.lo) / (float)e.mul; }
     return feel::kGlide;
 }
-// Knobs that take only which way they are turned: a click worth several is that many of them. (The rest take the turn whole: STEPS' LEAN and LILT
-// stop in the middle of one, and ROUND deals once.)
+// Knobs that take only which way they are turned: a click worth several must be sent that many times.
 bool Ui::stepped(int enc) const {
     Bind all[8];
     bindings(all);
@@ -208,7 +200,7 @@ bool Ui::stepped(int enc) const {
         default: break;
     }
     if (ps.mode == Mode::Sound) { float stop = 0.0f; placeOf(b, &stop); return stop > 0.0f; }
-    return ps.mode != Mode::Info && controller().clicks(b);   // INFO's list is PROJECTS' controller
+    return ps.mode != Mode::Info && controller().clicks(b);   // MIDI's pages are PROJECTS' controller
 }
 float Ui::bigStep(int enc) const {
     const float w = valuesOf(enc) / feel::kTurnSteps;
@@ -245,7 +237,7 @@ void Ui::keysTick() {
 
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : ps.mode == Mode::Song ? deckFace_ : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
+    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : ps.mode == Mode::Song ? deckFace_ : face();   // MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -309,8 +301,7 @@ void Ui::borrowKeyUp(Key k) {
     goTo(holds_.from);
     holds_.back = holds_.fromBack;
 }
-// The sine key held and a lane key: a lane in no World goes into the one on show, a lane in any World comes out, and a second tap leaves it as it was.
-// They all go on the first bar line after the key is let go.
+// The sine key and a lane key: a lane in no World goes into the one on show, any other comes out, a second tap undoes it. On the first bar line after the key is let go.
 void Ui::worldTap(int i) {
     holds_.borrowUsed = true;
     const uint16_t bit = (uint16_t)(1u << i);

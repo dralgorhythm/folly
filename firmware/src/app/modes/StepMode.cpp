@@ -226,9 +226,9 @@ void StepMode::lengthen(int dir) {
     p_.dirty();
 }
 
-// The house's keys (StepHouse.cpp). Three bars is the lane's where it is not a step's: on a phrase with chords they become the Ground's.
+// Three bars is the lane's where it is not a step's.
 bool StepMode::key(Key k) {
     if (k == Key::Ok && !ownsSteps(p_.lane())) return laneKnobs_.key(k) || !mine();
     return house() && houseKey(k);
 }
-}  // namespace app
+}

@@ -335,7 +335,6 @@ bool SoundMode::apply(const Bind& bd, int d) {
     }
 }
 
-// OK on the SLICE face turns the slice knobs on and off (the slices one by one)
 bool SoundMode::key(Key k) {
     if (k != Key::Ok) return false;
     if (p_.ps.page != PG_SLC || p_.ps.lockOn) return false;

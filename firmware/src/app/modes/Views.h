@@ -8,9 +8,8 @@
 
 namespace engines { struct PageDef; }
 
-// The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, and a quiet page that stands behind it one more (`behind`:
-// nine dots and the key). A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes back.
-// docs/SCREENS.md is generated from this table (tests/app/screens_doc), and a host test checks it: one row per key, every page reachable.
+// The panel map: a row for every key that opens a page, and one for each page behind it (nine dots + the key). docs/SCREENS.md is generated from it (tests/app/screens_doc), and a host
+// test checks one row per key, every page reachable.
 namespace app {
 
 using core::UnitId;

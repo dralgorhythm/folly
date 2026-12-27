@@ -502,7 +502,7 @@ bool RowMode::key(Key k) {
             p_.dirty();
             return true;
         }
-        case Key::Ok:   // a copy of the slot, after it; an empty row starts with the Ground on show. What a knob has drawn is dealt instead
+        case Key::Ok:
             if (asked != Shows::Nothing) { if (asked == Shows::Round) dealRound(); else deal(); return true; }
             if (!insert(n ? at + 1 : 0, n ? RowSlot(pj.row[at]) : RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0})) { p_.say(Toast::RowFull); return true; }
             cursor_ = (uint8_t)(n ? at + 1 : 0);

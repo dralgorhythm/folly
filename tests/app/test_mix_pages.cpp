@@ -1,5 +1,4 @@
-// The pages beside MIX (app/modes/MixPages.h): how the arrows and the three bars go through them, that every value they hold has a knob that moves
-// it, what MODEL and TIME go through, what CLEAR and the three bars do, and whose the last knob is.
+// The pages beside MIX (app/modes/MixPages.h): every value they hold has a knob that moves it.
 #include <cstdio>
 #include <set>
 
@@ -421,7 +420,6 @@ void bothEqs() {
     ok(lane.r.pj->sounds[kLane].colour[engines::colour::LOW], "and UNDO brings them back");
 }
 
-// The three bars switch off what each page beside MIX is about, and a second press brings it back
 void everyPageSwitchesOff() {
     constexpr int kOff[MixPages::PAGES] = {-1, -1, OFF_EQ, OFF_PUNCH, OFF_DELAY, OFF_REVERB, -1, OFF_EQ, OFF_COMP, OFF_DUCK};
     for (int page = 1; page < MixPages::PAGES; ++page) {

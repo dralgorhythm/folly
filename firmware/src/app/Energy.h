@@ -1,6 +1,6 @@
 // FILL's Energy: a world hit sounds when its rank is at most the level, a step when the level is inside its window. A Ground rests at its ENERGY knob. FILL lifts
 // to Peak on the last beat before the next bar line, and the line is the drop; still held a step after it, Peak again until let go, then a drop on the next line.
-// SHIFT + FILL drains to Break by the line and stays while held. Let go before the line: back at rest from the next step.
+// Nine dots + FILL drains to Break by the line and stays while held. Let go before the line: back at rest from the next step.
 // Run once a step line in the audio interrupt, from the hold the landing queue delivered (LandKind::Fill), so a tap shorter than a step counts.
 #pragma once
 #include <stdint.h>
@@ -11,7 +11,7 @@ namespace app {
 
 enum EnergyLevel : uint8_t { EN_BREAK, EN_GROUND, EN_LIFT, EN_PEAK };
 static_assert(EN_PEAK == cap::kRanks - 1, "a level for each rank");
-enum FillHold : uint8_t { FH_NONE, FH_FILL, FH_DRAIN };   // nothing, FILL, SHIFT + FILL
+enum FillHold : uint8_t { FH_NONE, FH_FILL, FH_DRAIN };   // nothing, FILL, nine dots + FILL
 // Under FILL each hit is accented, and the bar's last is a ratchet of this many.
 constexpr int kFillRatchets = 3;
 static_assert(kFillRatchets <= cap::kRatchets, "a ratchet a step can hold");

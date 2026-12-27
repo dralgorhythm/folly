@@ -262,7 +262,7 @@ bool ProjectMode::key(Key k) {
             p_.loadSlot();
             p_.dirty();
             return true;
-        case Key::Copy: case Key::Paste:   // the song on the row
+        case Key::Copy: case Key::Paste:
             if (info()) return false;
             if (k == Key::Copy) p_.copySlot(); else p_.pasteSlot();
             return true;

@@ -56,14 +56,14 @@ struct Rig {
         key(Key::Glob);
         sv.now += 1000;   // (a turn of its own)
         ui->keyDown(Key::Spare);
-        for (int i = 0; i < 4 && ui->lands() != to; ++i) { sv.now += 200; ui->turn(7, to < ui->lands() ? -1 : 1); }   // count-ok: more clicks than it has
+        for (int i = 0; i < 4 && ui->lands() != to; ++i) { sv.now += 200; ui->turn(7, to < ui->lands() ? -1 : 1); }   // more clicks than it has
         ui->keyUp(Key::Spare);
         key(Key::Glob);
     }
     void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); sv.now += 200; ui->tick(); }   // C, P or the small ring held, and three bars: the thing the page marks
     void home() { key(Key::Lane); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
-    void with(Key k, int lane, bool now = false) {   // `k` held, a lane key tapped; `now`: with HAND's LANDS at 16TH
+    void with(Key k, int lane, bool now = false) {   // `k` held, a lane key tapped; `now`: HAND's LANDS at 16TH
         if (now) at(core::LandGrid::Step);
         ui->keyDown(k);
         tap(lane);

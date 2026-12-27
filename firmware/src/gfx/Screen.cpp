@@ -341,7 +341,7 @@ static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;
     if (ui.onCredits()) knobs = 1;
     if (ui.onKnock()) knobs = 0;
-    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
+    const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // these pages have no empty capsules
     uint8_t has = 0;
     for (int i = 0; i < knobs; ++i) if (!bare || f.cells[i].label.n) has |= (uint8_t)(1u << i);
     return has;
@@ -448,8 +448,6 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);
         if (ui.knobsBehind()) add("KNOBS", First);   // (the knob key held, or tapped to stay: these are not the page's own eight)
-        // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): HAND (design 13.2), HARMONY (its shelf
-        // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
         const KeysAre now = ui.keysAre();
         const char* const are = now == KeysAre::Chords ? "CHORDS" : now == KeysAre::Doors ? "DOORS" : now == KeysAre::Steps ? "STEPS" : now == KeysAre::Notes && pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
         what = are != nullptr;
@@ -559,7 +557,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     }
 }
 
-// SHIFT held alone: each key with its print, what it is now, and what SHIFT + it does here. `parts`: how many of its thirds are up.
+// Nine dots held alone: each key with its print, what it is now, and what nine dots + it does. `parts`: how many of its thirds are up.
 static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
     using namespace app::keymap;
     static constexpr Key kLeft[] = {Key::Stop, Key::Play, Key::Rec, Key::Add, Key::Up, Key::Clear, Key::Left, Key::Ok, Key::Right,

@@ -209,7 +209,7 @@ struct Rig {
     void okLoad() { const int s = ui->slot(); memory(s); key(Key::Ok); again(Key::Ok, false); memory(s); }
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
-    // INFO's SETUP list, its face two (HARMONY is face one)
+    // MIDI's CABLES
     void info() { if (!ui->onCables()) shiftKey(Key::File); }
     void harmony() { if (ui->place() != Place::Info) key(Key::Info); }
     void file() { key(Key::PartK); }
@@ -447,7 +447,7 @@ static void testRowFace() {
     ok(r.pj->rowLen == 3 && r.pj->row[0].ground == 1 && has(r.toast(), "UNDONE: SLOT 1 REMOVED"), "UNDO brings the removed slot back: " + r.toast());
     r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->row[0].ground == 8, "and it can go again");
-    {   // SHIFT + OK deals a Starter onto the picked slot's Ground only
+    {   // OK deals a Starter onto the picked slot's Ground only
         ok(r.label(3) == "NEXT PART" && r.val(3) == kNextPartNames[0], "the fourth knob rests on NEXT PART, CHORUS: " + r.val(3));
         for (int i = 0; i < kNextParts; ++i) { r.sv.now += 200; r.turn(3, 1); }
         ok(r.label(3) == "STARTER" && r.val(3) == kStarters[0].name, "past the parts it is STARTER: " + r.val(3));
@@ -467,7 +467,7 @@ static void testRowFace() {
         r.key(Key::SongK);
         ok(!memcmp(&r.pj->grounds[g], &was->grounds[g], sizeof(Ground)) && has(r.toast(), "UNDONE"), "UNDO brings the Ground back: " + r.toast());
     }
-    {   // SHIFT + PRINT deals a Round: the song alone, the same for the same number
+    {   // OK deals a Round: the song alone, the same for the same number
         const std::unique_ptr<Project> was(new Project(*r.pj)), first(new Project);
         for (int l = 0; l < 4; ++l) { r.pj->sounds[l].engine = core::unit::Drum; laneEd(*r.pj, 0, l).st[l * 2].ov = 1; }
         *was = *r.pj;
@@ -870,7 +870,7 @@ static void testUndoWaits() {
     ok(has(r.toast(), "REDONE: LOAD") && r.pj->bpm == 99, "stopped, REDO doesn't ask: " + r.toast());
 }
 
-// A held key wins over the page on DECK's TABLE, and throws end with the run and with the song.
+// A held key wins over the page on HAND, and throws end with the run and with the song.
 static void testThrowsEnd() {
     Rig r;
     r.pj->hand[0] = cardId("D01");
@@ -1460,8 +1460,8 @@ static void testStepRecord() {
     ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "SHIFT + REC opens the audio recorder");
 }
 
-// MIX (#1188): eight knobs of the lane, and with nine dots and MIX, eight of everything
-static void testTheatrePump() {   // a lane's PUMP says why when nothing would be heard of it
+// behind the lane's eight knobs, nine dots held shows everything's
+static void testTheatrePump() {   // PUMP says why when nothing would be heard of it
     Rig r;
     r.home();
     r.key(Key::Mixer);
@@ -2345,7 +2345,6 @@ static void testAim() {
 }
 
 // At a chord the arrows walk, + and - tie up and untie, the knobs are the chord's; the knob key's level is the whole Ground's.
-// Off the ends, and with nine dots, the arrows are INFO's pages.
 static void testHarmony() {
     Rig r;
     r.key(Key::Info);
@@ -5640,7 +5639,7 @@ static void testTypeOnExcite() {
             pass(r, 400);
         }
     }
-    {   // tapped, the knob key leaves TYPE there, for as many turns as the player likes
+    {
         Rig r; open(r, core::unit::Fm);
         r.key(Key::Spare); ok(has(r.toast(), "STAYS") && r.label(0) == "TYPE", "a tap on EXCITE: " + r.toast());
         const UnitId was = r.pj->sounds[kLane].engine;
@@ -5695,7 +5694,7 @@ static void testTypeOnExcite() {
             to(-kTypes); to(k + 1);
             const std::string at = engineName(presetEngineAt(k));
             ok(r.pj->sounds[kLane].engine == presetEngineAt(k), "(on " + at + ")");
-            if (held) r.ui->keyDown(Key::Spare);   // (it moves only TYPE)
+            if (held) r.ui->keyDown(Key::Spare);
             for (int i : {1, 2, 5}) { r.turn(i, 2); pass(r, 400); r.turn(i, -1); pass(r, 400); }
             const Project mine = *r.pj;
             if (k + way >= presetEngineCount()) continue;
@@ -9005,7 +9004,7 @@ static void testSecondEvening() {
         r.key(Key::SongK);
         ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && groundEmpty(*r.pj, r.pj->grounds[1]) && r.pj->sounds[empty].engine == core::kNoUnit, "UNDO takes all of it back: " + r.toast());
     }
-    {   // playing: C, the next Ground, P. A Ground goes into the first empty one, never over one; a lane that would change nothing here goes to the Ground that waits
+    {   // the paste changes nothing on the Ground it came from, so it is for the one that waits
         Rig r;
         starter(r, "PORCH LIGHT");
         const auto quiet = [&]() { r.sv.now += 3000; r.ui->tick(); };
@@ -9036,7 +9035,7 @@ static void testSecondEvening() {
         r.key(Key::SongK); quiet(); r.key(Key::SongK); quiet();
         ok(!memcmp(&r.pj->grounds[0], &one, sizeof one), "(the Ground is the copy again)");
     }
-    {   // stopped, it is there at once
+    {
         Rig r;
         starter(r, "PORCH LIGHT");
         const Ground one = r.pj->grounds[0];

@@ -2,10 +2,7 @@
 #include "app/Toasts.h"
 #include "app/Ui.h"
 
-// The show: the demo set plays its own song round and round with nobody at the keys (CABLES, three bars twice; on the board also a file on the card).
-// Nothing of the player's is played over: their song is copied aside, byte for byte, with the cards on their table, their page and what is thrown,
-// and UNDO looks at nothing meanwhile, so all of it is there again at the first touch. Nothing is kept on the card while it runs: the song kept
-// there is the player's.
+// The show: the demo plays its own song round and round. The player's song waits in the card's draft with their cards, page and throws beside it, UNDO looks at nothing, and nothing is kept on the card, so all of it is there again at the first touch.
 namespace app {
 
 void Ui::playShow() { if (confirmed(Ask::Show, 0, Toast::ShowAgain)) startShow(); }

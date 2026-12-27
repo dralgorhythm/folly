@@ -98,7 +98,7 @@ class Reader : public Rig {
 
     // ---- the hands
     void hold(const char* key) { const Key k = keyCalled(key); done_.insert(std::string("key:") + key); touched(k); from_[k] = here(); held_[k] = sv.now; { const HeapSealed s; ui->keyDown(k); } rest(60); }
-    void letGo(const char* key) {   // (KNOBS up sooner, and nothing used, was a tap)
+    void letGo(const char* key) {
         if (keyCalled(key) == Key::Spare) rest(app::feel::kTapMs);
         lift(key);
     }

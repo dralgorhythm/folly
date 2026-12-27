@@ -1,5 +1,4 @@
-// FX, a lane's three effects (app/modes/SlotPages.h): a player who puts a delay before a crush on the bass, swaps them and hears it; what lands and
-// when; what UNDO, TEMP, the three bars, a step's lock and several lane keys held do there.
+// FX, a lane's three effects (app/modes/SlotPages.h), from the keys: what lands and when, what is heard, and what UNDO takes back.
 #include <cmath>
 #include <cstdio>
 #include <cstring>

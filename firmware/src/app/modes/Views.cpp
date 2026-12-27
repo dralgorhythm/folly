@@ -6,9 +6,8 @@
 
 namespace app {
 
-// The right block (design section 5): PROJECTS SOUNDS HAND (on F, D and M) over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX),
-// then HOME HARMONY UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
-// F and D hold what they held in the stock firmware (FILE: new, load, save; DRUMKIT), so the letters say it.
+// PROJECTS SOUNDS HAND over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX), then HOME HARMONY UNDO.
+// F and D hold what they held in the stock firmware (FILE; DRUMKIT). What is printed on each key: app/KeyMap.h kCaps.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
     {Place::World, Key::Osc1, "WORLD", Mode::World, true, true},
@@ -21,7 +20,7 @@ const ViewRow kViews[] = {
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Mixer, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
-    {Place::Deck, Key::Glob, "HAND", Mode::Song, true, true},   // the table and the hand (design 13.2)
+    {Place::Deck, Key::Glob, "HAND", Mode::Song, true, true},   // the table and the hand
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
     {Place::Info, Key::Info, "HARMONY", Mode::Info, true, true},   // the harmony to play (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},

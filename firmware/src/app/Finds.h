@@ -1,9 +1,6 @@
-// FINDS: things in a scene that turn up as a player tries what the instrument can do. A row of kFindRows is one thing.
-// This file notices: from the main loop, a pass at a time, what is heard while it plays. The audio interrupt does nothing for it.
-//
-//  - A thing is found by something HEARD that the player set going: a lane that already did it when the song came in does not count (`given_`).
-//  - It is told after STOP, never over the music.
-//  - It belongs to the instrument and not to a song: no load, UNDO or update takes it back. It is kept in MY FOLLY/FINDS.TXT.
+// FINDS: things in a scene that turn up as a player tries the instrument. Noticed from the main loop, never the audio interrupt. Found by
+// something HEARD that the player set going: what the song did when it came in does not count (`given_`). Told after STOP. It is the instrument's: no load, UNDO
+// or update takes it back (MY FOLLY/FINDS.TXT).
 #pragma once
 
 

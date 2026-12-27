@@ -23,7 +23,7 @@ class FxMode final {
     static constexpr int kBand = 4;   // the knobs over the screen
     static void bindBand(Bind b[kKnobs]);
     static void bindBandBehind(Bind b[kKnobs]);   // while the knob key is held
-    bool describeBand(const Bind& b, Cell& c) const;   // those of them that are an effect's, and the lane's RESO; false: not one
+    bool describeBand(const Bind& b, Cell& c) const;   // false: not the one that is an effect's
     bool applyBand(const Bind& b, int d);
 
     // As ModeController's: false (bar: -1) for a Bind that is neither

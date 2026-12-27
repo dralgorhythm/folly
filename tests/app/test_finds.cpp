@@ -466,7 +466,7 @@ void theTable() {
     }
 }
 
-// ---- the page, INFO's third face
+// ---- the page
 using Shot = std::vector<uint16_t>;
 Shot shot(Rig& r, size_t* used = nullptr) {
     static uint8_t arena[gfx::kFrameArenaBytes];

@@ -289,7 +289,6 @@ int main() {
     ok(!play.key(Key::Down) && !play.key(Key::Up), "+ and - are the panel's on HOME, as on every page: the lane");
 
 
-    // MIX: the lane's eight knobs, and everything's on the gold page
     ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::PartLevel,
        "MIX, the lane's: REVERB PAN . . / . PUMP DELAY LEVEL");
     ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
@@ -333,7 +332,6 @@ int main() {
     step.unpick();
     panel.ps.mode = Mode::Play;
 
-    // SOUND: the page's eight parameters; three bars are not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
     ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");
 

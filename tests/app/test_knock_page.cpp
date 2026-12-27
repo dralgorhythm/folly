@@ -1,6 +1,5 @@
-// The evening shore (app/UiKnock.cpp), at the first start with a new card: it knocks, waits, and answers the lane keys with the lanes' own sounds, softer. It
-// is heard on its own page only and with the song stopped, and it leaves the song as it found it.
-// Run: ctest --test-dir tests/build -R knock_page
+// The evening shore (app/UiKnock.cpp), on the first start with a new card, which knocks and answers the lane keys.
+//   ctest --test-dir tests/build -R knock_page
 #include <set>
 
 #include "ScreenStates.h"
@@ -163,7 +162,7 @@ void theFirstStart() {
         listen(*r, 100);
         ok(r->sv.knock == "HEARD\n" && r->sv.knockWrites == 1, "and it has been heard: " + r->sv.knock);
         ok(!start(r->sv.knock, knock)->ui->onKnock(), "so the start after that is as ever");
-        for (int p = 0; p < (int)Place::Count; ++p) for (int f = 0; f < 4; ++f) {   // count-ok: more than the most faces a key has
+        for (int p = 0; p < (int)Place::Count; ++p) for (int f = 0; f < 4; ++f) {   // more than the most faces a key has
             r->openRow(viewOf((Place)p));
             for (int i = 0; i < f; ++i) r->key(Key::Right);
             ok(!r->ui->onKnock(), std::string("no key opens it: ") + viewOf((Place)p).name);

@@ -2,8 +2,7 @@
 #include "app/Toasts.h"
 #include "app/Ui.h"
 
-// The evening shore, on the first start alone, and FINDS' last evening (app/Knock.h listens and answers, gfx/KnockFace.cpp draws): the far window plays the lanes' own sounds, softer, only
-// while this page is open and the song is stopped. Nothing it plays is written anywhere.
+// The evening shore, on the first start and FINDS' last evening (app/Knock.h, gfx/KnockFace.cpp). The far window plays the lanes' own sounds, only while this page is open and the song is stopped; nothing it plays is written anywhere.
 namespace app {
 
 namespace {
@@ -131,7 +130,7 @@ void Ui::knockScene(gfx::KnockScene& s) const {
     }
 }
 
-// At the first start with a card: the knock that is on it, on the evening shore, once. The player's own folder then says that it was heard.
+// A knock nobody has heard yet is knocked at the start. It sounds on a new card only, so that no start is loud.
 void Ui::readKnock() {
     char text[Rhythm::kText + 1];
     if (card_.readText(CardText::Knock, text, sizeof(text), false) || !card_.readText(CardText::Knock, text, sizeof(text), true)) return;

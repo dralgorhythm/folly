@@ -1,4 +1,4 @@
-// CLEAR, INFO or MOD held while a knob turns, on every page: a knob the key can do nothing for stays where it was, INFO moves none, and UNDO, REDO
+// CLEAR, HARMONY or MOD held while a knob turns, on every page: a knob the key can do nothing for stays where it was, HARMONY moves none, and UNDO, REDO
 // and a take see nothing of it.
 #include <memory>
 #include <string>

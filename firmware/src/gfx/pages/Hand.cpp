@@ -84,10 +84,7 @@ static void cardPlace(Canvas& cv, int x, int y, int w, int h, const char* name, 
     if (name) cv.text(F::kDisplay600_16, x + w / 2, y + h / 2 - 9, name, c, Align::Center, kLs06);
 }
 
-// HAND's key held (design L15, section 11 rule 5: a hold is a peek): the table's three cards big on top, the hand fanned below, one card per lane
-// key (its number under it). A card on its way to the table is there already, faint in its waiting mark, and one that lifts has the mark. A card on
-// the table is raised and ringed in the hand (its key lifts it).
-// `cursor`: the hand slot HAND has picked (-1: the held peek has none).
+// The table's three cards on top, the hand below, one card per lane key. `cursor`: the hand slot HAND has picked (-1: the held peek has none).
 static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, int cursor) {
     const Project& pj = ui.project();
     const CardTable& table = ui.transport().cards;
@@ -135,8 +132,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
 
 void drawHand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) { hand(cv, ui, f, acc, -1); }
 
-// HAND (design 13.2): the same table and hand, with the slot the CARD knob fills marked, and over the table in the margin beside the table the
-// state of that slot: its number, its card and the card's own line.
+// HAND: the hand, and in the margin the slot the CARD knob fills.
 void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     hand(cv, ui, f, acc, ui.handCursor());
     CardDef own;
@@ -154,7 +150,6 @@ void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (line) wrapText(cv, F::kMono400_16, kX, 126 + y * 18 + 8, kW, 18, 6, line, kDim, Align::Left);
 }
 
-// What Mode::Deck draws: HAND, or the song.
 void drawDeck(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.onSong()) drawRow(cv, ui, f, acc);
     else drawTable(cv, ui, f, acc);

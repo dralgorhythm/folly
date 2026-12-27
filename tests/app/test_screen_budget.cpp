@@ -95,7 +95,7 @@ const std::vector<View>& budgetViews() {
         {"SONG roll", [](Rig& r) {
             makeDemo(*r.pj);
             for (int i = 0; i < 4; ++i) app::rowSlotInsert(*r.pj, i, i);
-            r.shiftKey(Key::Lane);   // (DECK's key opens on TABLE)
+            r.shiftKey(Key::Lane);
         }, nullptr},
         {"SOUNDS trial", [](Rig& r) { r.key(Key::PartK); r.ui->turn(6, 1); r.sv.now += 400; r.ui->tick(); }, nullptr},
         {"SOUNDS turn", [](Rig& r) { r.key(Key::PartK); }, [](Rig& r, int f) { if (f % 8 == 0) r.ui->turn(f / 40 % 2 ? 7 : 6, f / 80 % 2 ? -1 : 1); }},

@@ -39,7 +39,7 @@ constexpr uint32_t kSpringMs = 500;    // a scene swings from it this long (gfx/
 constexpr uint32_t kTurnLitMs = 600;
 constexpr uint32_t kMapPartMs = 34;
 constexpr uint32_t kPeekMs = 3000;
-constexpr uint32_t kShiftMapMs = 350;  // so a quick SHIFT + gesture never flashes the map
+constexpr uint32_t kShiftMapMs = 350;  // so a quick nine dots + gesture never flashes the map
 constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
 
@@ -644,8 +644,7 @@ void Ui::turn(int enc, int detents) {
     if (!visit) controller().rest();
     if (visit) undo_.begin(clock_.nowMs(), Undo::kRunPick | (visit & 0xffff) << 8 | (uint32_t)ps.mode << 24, Undo::kNoEnd);
     else undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | (uint32_t)(ps.lockOn ? 1 + ps.lockIdx : 0) << 18);
-    // Everything's, and UNDO says so. FxParam and MixComp are knobs of HOME, MIX and HAND: another page's own knobs start at the same number
-    // (Binding.h), and a lane's mover, a World's knob, PATTERN, a chord or a slot's Ground is nobody's ALL.
+    // Only for the band's knobs: other pages' own knobs start at the same number (Binding.h).
     const bool band = ps.mode == Mode::Play || ps.mode == Mode::Mixer || onTable();
     const bool every = (band && (b[enc].id == FxMode::FxParam || b[enc].id == MixerMode::MixComp)) || (ps.mode == Mode::Movers && wholeMix());
     Str<40> lab;
@@ -812,7 +811,7 @@ void Ui::ensurePage() {
     holds_.front = -1;
 }
 
-Place Ui::place() const {   // its row's in FOLLY_MODES, or what stands behind that key; a sound page's is its page's (Count on SAVE: no key opens it)
+Place Ui::place() const {
     if (onSong()) return Place::Song;
     if (onWires()) return Place::Wires;
     if (onFinds() || onCredits()) return Place::Finds;
@@ -1006,7 +1005,7 @@ void Ui::start(bool all) {
     if (tp_.clockExt == 2) say(Toast::WaitingSync);
     tp_.patchWaits = 0;   // a PATCH just turned must go before the first note
     tp_.pstep = 0;
-    // PLAY on SONG plays the song from the slot under the cursor; anywhere else it loops the Ground on show (design 13.1). `all`: the song, from its top
+    // PLAY on SONG plays the song from the slot under the cursor; anywhere else it loops the Ground on show. `all`: the song, from its top
     const bool song = (all || onSong()) && pj_.rowLen > 0;
     if (all) rowMode_.songLoaded();
     tp_.startRow = (int8_t)(song ? rowMode_.playFrom() : -1);
@@ -1069,6 +1068,7 @@ void Ui::plainDown(Key k) {
     keyDown(k);
     ps.shift = true;
 }
+
 
 void Ui::keyDown(Key k) {
 #if DBOY_BOARD_SESSION
@@ -1137,8 +1137,6 @@ void Ui::keyDown(Key k) {
             temp_.press(); say(Toast::Temp); dirty(); return;   // held, the knobs' turns go home when it is let go
         case Key::Rec:
             if (ps.mode == Mode::Record) { recordMode_.key(k); return; }
-            // design L9: REC records the beat. Held, for as long as it is held; tapped (or with PLAY), until it is tapped again or the song stops;
-            // tapped while stopped, it waits for PLAY.
             if (recLatched_) { recLatched_ = false; say(Toast::RecOff); dirty(); return; }
             recHeld_ = true;
             recUsed_ = false;
@@ -1147,14 +1145,14 @@ void Ui::keyDown(Key k) {
         case Key::Lane: homeKeyDown(); return;
         case Key::Spare:
             knobKeyDown(); return;
-        case Key::Glob:   // HAND: opens on its release, unless a lane key laid a card while it was held
+        case Key::Glob:
             deckDown_ = true;
             deckUsed_ = false;
             handDown_ = true;
             holds_.deckAt = clock_.nowMs();
             dirty();
             return;
-        case Key::Info:   // HARMONY: opens on its release, unless a lane key played a chord while held
+        case Key::Info:
             infoDown_ = true;
             infoUsed_ = infoKnob_ = false;
             holds_.infoAt = clock_.nowMs();
@@ -1317,10 +1315,7 @@ void Ui::throwKey(int lane) {
 
 }
 
-// HAND's key + a lane key (design L15): the card in that slot of the hand lands on the table, covering the card of its type (When, What, Where), or
-// lifts if it is the one there, bringing back what it covered. Playing, it goes through the landing queue: on LANDS' line, the bar as it comes (Sequencer::cardLand, which latches its roles against the last bar's hits). Stopped, it lands here and now, roles against no hits.
-// The bank's phrase after lane `ln`'s, of its KIND, is put in the project for a card about to land on it: the card lands in the interrupt, which
-// has no bank to read.
+// Puts the bank's next phrase of lane `ln`'s KIND in the project: the card lands in the interrupt, which has no bank to read.
 void Ui::keepNextPhrase(int ln) {
     const LaneHead& h = pattern().lanes[ln];
     const Phrase* own = heardFrom(h) == SRC_PHRASE ? phraseAt(pj_, h.phrase) : nullptr;
@@ -1361,7 +1356,7 @@ void Ui::handKey(int slot) {
     CardDef own;
     const CardDef* d = cardOf(pj_, id, own);
     if (!d) { say(Toast::NoCardOnKey, slot + 1); return; }
-    if (d->slot == CardSlot::None) { say(Toast::StartersMakeGrounds); return; }   // (a Starter is not a table card: the song's page plays it)
+    if (d->slot == CardSlot::None) { say(Toast::StartersMakeGrounds); return; }
     const bool lift = tp_.cards.idAt(d->slot) == id;
     undo_.name(d->name);
     undo_.lands(d->name);
@@ -1415,9 +1410,6 @@ void Ui::rowKey(int key) {
     if (const int at = rowMode_.writeGround(key); at >= 0) say(Toast::SlotIsGround, at + 1, key + 1);
 }
 
-// I held, or the keys turned to chords on HARMONY (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again.
-// Playing, a chord lands on the next bar line (or the line LANDS says) in place of the progression's, and with REC it is written into the slot it
-// replaced. Stopped it is heard; with REC, on HARMONY where it can be seen, it is written at the slot cursor, which moves on.
 void Ui::chordKey(int key) {
     constexpr int kDegrees = lim::kChordDegree.hi + 1, kAgain = kDegrees;
     infoUsed_ = true;
@@ -1431,7 +1423,7 @@ static const char* chordName(int degree) {
     static const char* const kNumerals[lim::kChordDegree.hi + 1] = {"I", "II", "III", "IV", "V", "VI", "VII"};
     return kNumerals[clampi(degree, 0, lim::kChordDegree.hi)];
 }
-// Playing, it lands on the bar line (SHIFT: now) in place of the progression's, and with REC is written into that slot. Stopped it is heard; with REC, on HARMONY, it is written at the cursor.
+// Playing, it lands on the line LANDS says in place of the progression's, and with REC is written into that slot. Stopped it is heard; with REC, on HARMONY, it is written at the cursor.
 void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     Str<40> lab, name;
     name.add(chordName(degree));
@@ -1609,8 +1601,7 @@ void Ui::postFill(uint8_t hold) {
     fillRepost_ = !post(core::Landing{core::LandKind::Fill, core::LandGrid::Step, hold, 0, 0}, fillTaken_ && songOn());
 }
 
-// MUTE lands on the bar line, or the one LANDS says. The audio
-// interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
+// On the bar line, or `now` at the next step: the audio interrupt flips it (core/Landing.h). Stopped, here and now.
 void Ui::muteLane(int l, bool now) {
     Sound& so = pj_.sounds[l];
     Str<40> lab;
@@ -1643,8 +1634,7 @@ void Ui::muteLane(int l, bool now) {
 
 }
 
-// M held and a lane key held: that lane alone, on the bar line as its mute was going to be. The press has flipped the lane's own mute already, so
-// that goes back. The same again while it plays alone: the lanes this muted come back.
+// The press has already flipped the lane's own mute, so that goes back. The same again while it plays alone: the lanes this muted come back.
 void Ui::onlyLane(int l) {
     uint16_t will = 0;
     {
@@ -2923,9 +2913,9 @@ void Ui::layerDown(int i) {
     if (holds_.verb != Key::Count && i < kLanes) { verbPress(i); return; }
     if (peek_ == Key::Shift) endPeek();
     if (plays) { keysPress(i); return; }
-    if (handHeld() && i < cap::kHandSlots) { deckUsed_ = true; if (onTable()) tableMode_.pick(i); handKey(i); return; }   // HAND held: the hand's cards
+    if (handHeld() && i < cap::kHandSlots) { deckUsed_ = true; if (onTable()) tableMode_.pick(i); handKey(i); return; }
     if (fxDown_ && i < kLanes) { throwKey(i); return; }
-    if (infoDown_ && i < kLanes) { chordKey(i); return; }   // HARMONY held: chords
+    if (infoDown_ && i < kLanes) { chordKey(i); return; }
     if (groundsHeld() && i < kLanes) { groundKey(i); return; }
     if (holds_.grounds && i < kLanes) { rolledDown(i); return; }
     if (knocking() && !onKnock()) { if (!ps.shift) knockKey(i); selectLane(i); return; }
