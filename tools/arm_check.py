@@ -2,8 +2,7 @@
 """CI's ARM job (T2) on this machine, before the push: the same compiler, so the same numbers.
 
     tools/arm_check.py            build this tree and its base on main, then the memory ratchet, the kernels under QEMU, ITCM placement and the start-up
-    tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows the gate refuses, the
-                                  ITCM bytes line past its slack)
+    tools/arm_check.py --seed     the same, and first write docs/LEDGER.md's lines that this tree moved (Kernels rows the gate refuses)
 
 Most PR runs that failed on 2026-12-21 (10 of 11 jobs) failed on these lines, which nobody could see without pushing: another gcc
 counts a few percent differently. The first run fetches CI's gcc (about 600 MB down, 340 MB kept in ~/.cache/folly-arm). Linux x86-64

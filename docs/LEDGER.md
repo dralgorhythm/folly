@@ -10,8 +10,8 @@ For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the ba
 1. **Growth.** `delta` may not exceed the region's growth per PR.
 2. **Floor, once met, holds.** If the base has at least `floor` bytes free, the PR must too.
 3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, `delta <= 0`.
-4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a name in that list is no
-   longer in the build: a renamed function would leave ITCM with every count unchanged.
+4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` fails when a function in that list is
+   not at an ITCM address: a renamed one would leave with every count unchanged.
 
 Samples' room, at least: 5076 KB
 
