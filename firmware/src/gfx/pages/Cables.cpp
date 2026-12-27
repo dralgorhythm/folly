@@ -16,7 +16,7 @@ namespace {
 using app::Wire;
 using art::kPx;
 
-constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xe8a640, kFast = 0xd8c08c, kBeat = 0xfff6e6, kLit = 0xf2d488, kQuiet = 0xc4b49c, kPane = 0x1c1830,
+constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xf0b050, kFast = 0xd8c08c, kBeat = 0xfff6e6, kLit = 0xf2d488, kQuiet = 0xc4b49c, kPane = 0x1c1830,
                    kFrame = 0x131533, kSill = 0x8078a4;
 constexpr float kPace = 60.0f;   // px a beat goes by
 constexpr int kTicks = 24;       // count-ok: MIDI's, a beat
