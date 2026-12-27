@@ -8,7 +8,6 @@
 #include <string.h>
 
 #include <algorithm>
-#include <chrono>
 #include <string>
 #include <vector>
 
@@ -418,27 +417,6 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {   // the worst case: four live rolls, Mischief on
-    Slot s;
-    start(s, &aftershock::kDesc, 7, preset(aftershock::kSeismic));
-    s.mischief = 64;
-    TimedHit h[64];
-    constexpr int kTicks = 64 * kTicksPerBar;
-    std::vector<long long> ns(kTicks);
-    long long total = 0;
-    const WorldHit shock{0, 127, 64, 0};
-    for (Tick t = 0; t < kTicks; ++t) {
-        const bool hit = t % kTicksPerBeat == 0;
-        const auto a = std::chrono::steady_clock::now();
-        worlds::tick(s, t, h, 64, hit ? &shock : nullptr, hit);
-        ns[t] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a).count();
-        total += ns[t];
-    }
-    std::sort(ns.begin(), ns.end());
-    printf("  cost: Aftershock (4 rolls) host %lld ns/tick mean, p99 %lld ns, over %d ticks; state %u B\n", total / kTicks, ns[kTicks * 99 / 100], kTicks,
-           aftershock::kDesc.stateBytes);
-}
-
 int main() {
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/aftershock_hits.golden";
@@ -458,7 +436,6 @@ int main() {
     testFace();
     testPathAhead();
     testGoldens(golden.c_str());
-    costPerTick();
     printf(g_fail ? "aftershock: %d FAILED\n" : "aftershock: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -6,8 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <algorithm>
-#include <chrono>
 #include <string>
 #include <vector>
 
@@ -399,24 +397,6 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {
-    worlds::Slot s;
-    worlds::start(s, &fireflies::kDesc, 7, preset(fireflies::kFlams));
-    worlds::TimedHit h[64];
-    constexpr int kTicks = 64 * kTicksPerBar;
-    std::vector<long long> ns(kTicks);
-    long long total = 0;
-    for (Tick t = 0; t < kTicks; ++t) {
-        const auto a = std::chrono::steady_clock::now();
-        worlds::tick(s, t, h, 64);
-        ns[t] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a).count();
-        total += ns[t];
-    }
-    std::sort(ns.begin(), ns.end());
-    printf("  cost: Fireflies (8 flies) host %lld ns/tick mean, p99 %lld ns, over %d ticks; state %u B\n", total / kTicks, ns[kTicks * 99 / 100], kTicks,
-           fireflies::kDesc.stateBytes);
-}
-
 int main() {
     // next to this file, so the host and the WASM build (NODERAWFS) read the same golden
     std::string golden = __FILE__;
@@ -435,7 +415,6 @@ int main() {
     testFace();
     testArrivals();
     testGoldens(golden.c_str());
-    costPerTick();
     printf(g_fail ? "worlds: %d FAILED\n" : "worlds: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

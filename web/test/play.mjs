@@ -3,7 +3,7 @@
 // fails here; a change on both sides fails the host's play_test.
 //   emcmake cmake -S tests/play -B build-play && cmake --build build-play --target play_run
 //   node web/test/play.mjs [build-play/play_run.js]
-// It runs in Node (the V8 engine Chrome runs the page's module in; cdp.mjs drives the page itself). Node 22+, no packages.
+// It runs in Node (the V8 engine Chrome runs the page's module in; site.mjs drives the page itself). Node 22+, no packages.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";

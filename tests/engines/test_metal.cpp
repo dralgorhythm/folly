@@ -142,10 +142,6 @@ static void testPreset(const Bound& b, bool update) {
     }
     std::printf("\n");
     checkHit(metal::kDesc, v, x, dec, tail, metal::kDeclickMs);
-    // METAL_DUMP=prefix: the raw float render of each preset, for comparing the host's with the WASM build's (tests/engines/CMakeLists.txt)
-    if (const char* dump = std::getenv("METAL_DUMP")) {
-        if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
-    }
     checkGolden(fileName(b.name), x, tail, update);
 }
 

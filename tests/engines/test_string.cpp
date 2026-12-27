@@ -142,10 +142,6 @@ static void testPreset(const Bound& b, bool update) {
             CHECK_IN(dbfs(even) - dbfs(odd), -200, -20, "PIPE: an even harmonic against its odd neighbours, dB");
         }
     checkHit(st::kDesc, v, x, dec, tail, 1.5f);
-    // STRING_DUMP=prefix: the raw float render of each preset, for comparing the host's with the WASM build's
-    if (const char* dump = std::getenv("STRING_DUMP")) {
-        if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
-    }
     checkGolden(fileName(b.name), x, tail, update);
 }
 
