@@ -1051,7 +1051,40 @@ void mintedPlaysWhatTempPlayed() {
 
 }  // namespace
 
+// DBOY_FOUR_WORLDS: the third and fourth World in the song file, as what a lane rides, as what a minted card names, and in a chain of listeners under TEMP
+void fourWorlds() {
+    if (cap::kWorldSlots < 4) return;   // count-ok: the option's
+    constexpr int kC = cap::kWorldSlots - 2, kD = cap::kWorldSlots - 1;
+    Rig r;
+    Ground& g = r.pj->grounds[0];
+    static const core::UnitId types[] = {core::unit::Fireflies, core::unit::Aftershock, core::unit::Owls, core::unit::Sandpile};
+    for (int s = 0; s < cap::kWorldSlots; ++s) {
+        g.worlds[s] = WorldSetup{};
+        g.worlds[s].type = types[s];
+        g.worlds[s].seed = 100u + (uint32_t)s;
+        g.worlds[s].hear = s && s < kD ? (uint8_t)(s - 1) : kHearNone;   // C hears B, who hears A; D hears nobody
+        setSource(g.lanes[s], SRC_WORLD);
+        g.lanes[s].world = (uint8_t)s;
+    }
+    setRide(g.lanes[kLanes - 1], cap::kWorldSlots);
+    const auto song = copyOf(*r.pj);
+    static std::vector<uint8_t> file(v10::kMaxFileBytes);
+    file.resize(encodeProject(*r.pj, file.data(), (uint32_t)file.size()));
+    static Project scratch, back;
+    MemSource in(file);
+    ok(readProject(in, scratch, back) && !memcmp(back.grounds[0].worlds, g.worlds, sizeof g.worlds) && back.grounds[0].lanes[kD].world == kD && rideOf(back.grounds[0].lanes[kLanes - 1]) == cap::kWorldSlots,
+       "a song keeps four Worlds, who plays what, and who rides the fourth");
+    TempOverlay over(*r.pj, r.tp.temp, r.tp.pat);
+    r.ui->temp().press();
+    r.ui->temp().edit(*r.pj, 0, [&] { g.worlds[0].knobs[0] ^= 9; });
+    ok(r.tp.temp.worlds == (1u << kD) - 1, "TEMP on A gives a home copy to A, to B who hears it, and to C who hears B, not to D (" + std::to_string(r.tp.temp.worlds) + ")");
+    over.swapWorlds(g);
+    ok(g.worlds[0].type == types[1] && g.worlds[1].type == types[0] && !memcmp(&g.worlds[kC], &song->grounds[0].worlds[kC], 2 * sizeof(WorldSetup)), "TRADE SKIES trades the first two and leaves the others");
+    ok(worldSlotOf(CardTarget::WorldB) == 1 && worldSlotOf(CardTarget::WorldC) == kC && worldSlotOf(CardTarget::WorldD) == kD && worldSlotOf(CardTarget::All) < 0, "a card names each World");
+}
+
 int main() {
+    fourWorlds();
     slotsAreApart();
     sectionCards();
     phrasesTrade();
