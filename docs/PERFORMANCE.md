@@ -160,7 +160,7 @@ picture of a page took what was estimated (0.99 of it at the middle), and up to 
 ## Flash: what the free part is for
 
 What lies above the floor is all there is to spend, and the floor is not a store for features: it keeps a card build linking, and that build is the real limit (the table).
-A session's code and tables take 14.6 KB, also with every place and sound of card K14 in (counted), so 16 KB is the lowest floor that keeps its promise; the 2 KB above that are for
+A session's code and tables take 14.6 KB, also with every place and sound of card K14 in (counted), so 16 KB is the lowest floor that keeps its promise; the 4 KB above that are for
 more runs. There is
 one copy of nearly everything (256 B of identical functions, counted), and the built-in songs, kits and texts are only 28 KB packed, so neither is a way out. The packed form knows
 what an instruction looks like and foretells each byte by two things before it (`memory/PackedForm.h`: 26 KB less than plain LZMA, counted 2026-12-26). What is left
@@ -184,7 +184,7 @@ now is in the issue labelled `queue`.
 
 ## Room that nobody uses yet
 
-- **Little SDRAM behind the packed code.** It has 960 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already.
+- **Little SDRAM behind the packed code.** It has 960 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already. The other way is a table back in plain flash: fonts, the splash and the kits' tables went for 0.47 B of flash each byte (#1176), since they pack badly.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
 ## What nobody has measured

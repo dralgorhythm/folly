@@ -246,8 +246,8 @@ DBOY_COLD uint32_t CardTable::lanes(const Project& pj, const Ground& g, CardTarg
     for (int l = 0; l < cap::kLanes; ++l) {
         const LaneHead& h = g.lanes[l];
         switch (tg) {
-            case CardTarget::WorldA: case CardTarget::WorldB:
-                if (heardFrom(h) == SRC_WORLD && h.world == (tg == CardTarget::WorldA ? 0 : 1)) m |= 1u << l;
+            case CardTarget::WorldA: case CardTarget::WorldB: case CardTarget::WorldC: case CardTarget::WorldD:
+                if (heardFrom(h) == SRC_WORLD && h.world == worldSlotOf(tg)) m |= 1u << l;
                 break;
             case CardTarget::Floor: case CardTarget::Motion: case CardTarget::Harmony: case CardTarget::Air:
                 if ((int)roleDesc(pj.sounds[l].role).group - (int)RoleGroup::Floor == (int)tg - (int)CardTarget::Floor) m |= 1u << l;
@@ -376,7 +376,7 @@ int CardTable::phrasesUnder(uint16_t* out, int room) const {
 uint32_t CardTable::slots(const Ground& g, const CardFx& f) {
     uint32_t m = 0;
     for (int s = 0; s < cap::kWorldSlots; ++s) {
-        const bool on = f.target == CardTarget::All || (f.target == CardTarget::WorldA && s == 0) || (f.target == CardTarget::WorldB && s == 1)
+        const bool on = f.target == CardTarget::All || worldSlotOf(f.target) == s
                      || (f.target == CardTarget::World && g.worlds[s].type == f.arg);
         if (on && g.worlds[s].type != core::kNoUnit) m |= 1u << s;
     }

@@ -70,13 +70,13 @@ inline bool fxOf(const Project& pj, const TempEdit& e, int d, const CardCtx& c, 
     }
     if (within(e.off, gAt + offsetof(Ground, worlds), sizeof(Ground::worlds))) {
         const size_t in = (e.off - gAt - offsetof(Ground, worlds)) % sizeof(WorldSetup), slot = (e.off - gAt - offsetof(Ground, worlds)) / sizeof(WorldSetup);
-        if (slot > 1 || g.worlds[slot].type == core::kNoUnit) return false;   // (a card names world A or world B)
+        if (g.worlds[slot].type == core::kNoUnit) return false;
         if (within((uint32_t)in, offsetof(WorldSetup, knobs), cap::kWorldKnobs)) f.index = (uint8_t)(in - offsetof(WorldSetup, knobs));
         else if (in == offsetof(WorldSetup, mischief)) f.index = kKnobMischief;
         else if (in == offsetof(WorldSetup, quantize)) f.index = kKnobQuantize;
         else return false;
         f.what = (uint8_t)CardDo::WorldKnob;
-        f.target = (uint8_t)(slot ? CardTarget::WorldB : CardTarget::WorldA);
+        f.target = (uint8_t)(slot < 2 ? (int)CardTarget::WorldA + (int)slot : (int)CardTarget::WorldC + (int)slot - 2);
         return true;
     }
     return false;
@@ -88,7 +88,7 @@ inline const char* word(const MintFx& f) {
         case CardTarget::Highest: return "HIGHEST";
         case CardTarget::Busiest: return "BUSIEST";
         case CardTarget::Quietest: return "QUIETEST";
-        case CardTarget::WorldA: case CardTarget::WorldB: return "WORLD";
+        case CardTarget::WorldA: case CardTarget::WorldB: case CardTarget::WorldC: case CardTarget::WorldD: return "WORLD";
         case CardTarget::Lane: return "LANE";
         default: return "GROUND";
     }

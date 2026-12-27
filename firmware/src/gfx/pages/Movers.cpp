@@ -375,9 +375,9 @@ void drawOne(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         for (int k = 0; k < n; ++k) {
             const int p = k * points * 256 / (n - 1), i = p >> 8 < points ? p >> 8 : points - 1, u = p - (i << 8);
             const int next = jumps && abs(at[i + 1]) > abs(at[i]) ? at[i] : at[i + 1];
-            ys[k] = (int16_t)(kMid - (at[i] * (256 - u) + next * u) / 256 * kAmp / 1000);
+            ys[k] = (int16_t)(kMid * Canvas::kFine - (at[i] * (256 - u) + next * u) / 256 * (kAmp * Canvas::kFine) / 1000);
         }
-        cv.curve(x0, ys, n, 3, 0xd8c4d0);
+        cv.line(x0, ys, n, 3, 0xd8c4d0);
     }
     const bool heeds = from >= 0 || (isWave(m.source) ? m.start != (uint8_t)audio::WaveStart::WithSong : m.source == MSRC_VEL || m.source == MSRC_VALUE || m.follow == MFOL_PER_HIT);   // hits have a say in it: a mark at each
     for (int s = 0; s < kSteps; ++s) {
