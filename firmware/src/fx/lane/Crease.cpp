@@ -23,7 +23,7 @@ const ParamDef kDefs[kParams] = {
     {"KEEP LOW", 0, 1000, 0, core::Display::Permille, 0, nullptr},
     {"TONE", 0, 1000, 800, core::Display::Permille, 0, nullptr},
 };
-const uint8_t kPages[kModels][cap::kPageKnobs] = {{FOLD, UNFOLD, TIME, LEAN, EDGE, KEEP_LOW, TONE, WET}, {FOLD, UNFOLD, TIME, LEAN, EDGE, KEEP_LOW, TONE, WET}};
+const uint8_t kPages[kModels][cap::kPageKnobs] = {{FOLD, UNFOLD, TIME, LEAN, EDGE, TONE, KEEP_LOW, WET}, {FOLD, UNFOLD, TIME, LEAN, EDGE, TONE, KEEP_LOW, WET}};
 constexpr int kStep = 4;
 constexpr float kMostFolds = 8.0f, kQuiet = 0.002f, kSteep = 0.26f;
 struct State {

@@ -29,7 +29,7 @@ The full texts of the Apache License 2.0, of the two fonts' licences and of newl
 
 What is in this website and whose it is
 
-drumboy.wasm and drumboy_hr.wasm are Folly built for the browser. They hold the chord tables and the stars named above, under the same licences. Emscripten, the compiler that made them, adds its own runtime and the C library musl: MIT licence, below, for both.
+drumboy.wasm is Folly built for the browser. It holds the chord tables and the stars named above, under the same licences. Emscripten, the compiler that made it, adds its own runtime and the C library musl: MIT licence, below, for both.
 
 The wavetable banks in data/banks are by Ulf Sandfrost, with changes since, under the GNU General Public License version 3 or later: COPYING.txt
 

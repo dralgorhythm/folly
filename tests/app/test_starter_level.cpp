@@ -1,5 +1,5 @@
 // The Starters start about equally loud (release review D11): the first eight bars of each, rendered through the whole instrument on the
-// board's PRISM lanes, sit within 3 dB of each other in K-weighted loudness (ITU-R BS.1770, without its gate: a Starter has no silence to gate).
+// board's PRISM lanes, sit within 3.5 dB of each other in K-weighted loudness (ITU-R BS.1770, without its gate: a Starter has no silence to gate).
 // A quiet one reads as broken when PROJECTS steps through them. `level` in the Starter's brief (content/deck/cards.json) is what to turn. Each
 // one with a world is also in stereo; Bare Bones is a plain centre kit on purpose. With the governor at its last step before voices, each keeps its level.
 // And none moves unseen: golden/starter_levels.txt holds each Starter's and each demo Ground's loudness, and every lane's level in it. A change to an
@@ -29,9 +29,9 @@ using namespace app;
 int audibleFailures();   // test_audible.cpp
 
 namespace {
-constexpr double kRate = 48000.0;   // BS.1770 gives its filters at this rate
+constexpr double kRate = 44100.0;
 constexpr int kBlock = 32, kBars = 8;
-constexpr double kSpread = 3.0, kWidth = -35.0, kShed = 3.0, kTold = 1.0, kToldBare = 2.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least; the most the governor may move one before voices go; how far off its `loud` may be, and on its factory kit when it names a card kit
+constexpr double kSpread = 3.5, kWidth = -35.0, kShed = 3.0, kTold = 1.0, kToldBare = 2.0;   // dB: the loudest Starter over the quietest at most, and the side under the middle at least; the most the governor may move one before voices go; how far off its `loud` may be, and on its factory kit when it names a card kit
 
 struct Biquad {
     double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;

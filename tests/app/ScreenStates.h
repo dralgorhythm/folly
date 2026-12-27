@@ -517,7 +517,7 @@ inline const ScreenStateList& screenStates() {
             static std::vector<int16_t> take(211680);
             for (size_t i = 0; i < take.size(); ++i) take[i] = (int16_t)((i / 26460 % 4 == 2 ? 24000.0 : 14000.0) * exp(-(double)(i % 26460) / 5000.0) * sin((double)i * 0.05));
             r.sv.recNow.state = app::REC_DONE; r.sv.recNow.data = take.data(); r.sv.recNow.frames = 211680; r.sv.recNow.playing = 130000; r.sv.recNow.peak = 0.5f; r.sv.now += 3000; r.ui->tick(); }},
-        {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(0, -2); }},   // three lane keys held, LEVEL turned: three faders move
+        {"mix_hold", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); for (int l : {0, 2, 6}) r.ui->layerDown(l); for (int i = 0; i < 10; ++i) r.ui->turn(7, -2); }},   // three lane keys held, LEVEL turned: three faders move
         {"mix_master", [](Rig& r) {   // the whole mix: MAIN down, COMP half on, PUNCH swung right, WIDTH narrow
              makeDemo(*r.pj); r.key(Key::Mixer);
              r.pj->fx.comp[0] = 1; r.pj->fx.comp[6] = 90; r.pj->fx.punch[kPunchAmount] = 900; r.pj->fx.punch[kPunchWidth] = 40; }},

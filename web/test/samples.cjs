@@ -3,7 +3,7 @@
 //   python3 web/tools/make_data.py; node web/test/samples.cjs
 const fs = require("fs"), path = require("path");
 const www = path.join(__dirname, "..", "www"), data = path.join(www, "data");
-const createDrumboy = require(path.join(www, "drumboy_hr.js"));
+const createDrumboy = require(path.join(www, "drumboy.js"));
 const presets = JSON.parse(fs.readFileSync(path.join(__dirname, "../../content/engines/presets.json"))).presets.filter((p) => p.sample);
 const TONAL = "Doum Organ", NOTE = 60, VEL = 100, BLOCK = 128, SECONDS = 1.5, WITHIN = 35, SHARE = 0.6;
 

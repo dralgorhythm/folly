@@ -92,7 +92,6 @@ export function createLesson({ toast }) {
 
   return {
     async wire() {
-      if (!box) return;
       $("#alongSkip").onclick = () => { see(); close(); };
       if (!seen()) reserve();
       try { lesson = await (await fetch("lesson-play-it.json")).json(); } catch (e) { close(); throw e; }
@@ -116,11 +115,10 @@ export function createLesson({ toast }) {
     },
     // what the firmware shows
     frame(m) {
-      if (!box) return;
       now = readState(m.state);
       if (song !== m.song) { song = m.song; if (at === 0 && lesson && song !== lesson.song) close(); }
       if (lesson) look(m.knobs);
     },
-    close: () => { if (box && !box.hidden) close(); },
+    close: () => { if (!box.hidden) close(); },
   };
 }

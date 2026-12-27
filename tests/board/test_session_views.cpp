@@ -197,7 +197,7 @@ int main() {
     {
         Rig r;
         makeDemo(*r.pj);
-        for (const PartSeen& p : playParts(r, board::PartTour::Twelve)) check(p.song == p.name && p.lanesOn == kLanes && p.effects >= cap::kLaneFxRunning, p.name + " plays, every lane on, with " + std::to_string(p.effects) + " effects");
+        for (const PartSeen& p : playParts(r, board::PartTour::Twelve)) check(p.song == p.name && p.lanesOn == kLanes && p.effects == cap::kLaneFxRunning, p.name + " plays, every lane on, with " + std::to_string(p.effects) + " effects");
     }
     {
         Rig r;
@@ -395,7 +395,7 @@ int main() {
         board::makeViewsScene(*r.pj);
         const Place want[] = {Place::Home, Place::Body, Place::Excite, Place::Body, Place::Mix, Place::Mix, Place::World};
         const std::vector<Part> parts = walk(r, board::ViewTour::Views);
-        const char* const knobs[] = {"TEMPO,ENERGY,FILTER 1,LEVEL 1", "CUTOFF,", "SRC A,", "TUNE,", "PUSHED BY,FOLLOW", "LEVEL 7,LOW 7", "LANE 3 IN,SEED,"};   // the page each view is there for
+        const char* const knobs[] = {"TEMPO,ENERGY,FILTER 1,LEVEL 1", "CUTOFF,", "SRC A,", "TUNE,", "PUSHED BY,FOLLOW", "REVERB 7,LOW 7", "LANE 3 IN,SEED,"};   // the page each view is there for
         for (size_t i = 0; i < parts.size(); ++i) {
             printf("%-14s %-7s %s %u ms, knobs 1, 3, 6, 8: %s\n", parts[i].name.c_str(), parts[i].turning ? "turning" : "still", parts[i].face.c_str(), (unsigned)parts[i].ms, parts[i].knobs.c_str());
             check(parts[i].place == want[i / 2], parts[i].name + " opens its page");

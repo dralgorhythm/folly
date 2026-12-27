@@ -21,7 +21,7 @@ const ParamDef kDefs[kParams] = {
     {"DRIFT", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
     {"COMPAND", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, TONE, DRIFT, COMPAND, LOW_CUT, WET}};
+const uint8_t kPages[1][cap::kPageKnobs] = {{BITS, RATE, DRIVE, COMPAND, DRIFT, TONE, LOW_CUT, WET}};
 
 constexpr float kMostBits = 10.0f, kLeastBits = 1.0f, kSlowest = 1.0f / 32.0f, kFall = 1.0f / (0.05f * 44100.0f), kFloor = 1e-5f, kMatch = 1.0f / (0.2f * 44100.0f);
 constexpr float kOctaves = 1.3f, kSlowHz = 0.21f;   // DRIFT at full: its clock this far either way, and how slowly

@@ -5,7 +5,7 @@
 
 #include "cost/CostTable.h"
 
-// What the effects in use cost, from the table. The amp is a mono insert.
+// What the effects in use cost. The amp is a mono insert.
 namespace cost {
 
 enum FxBit : uint8_t { kFxDelay = 1, kFxReverb = 2, kFxChorus = 4, kFxComp = 8 };

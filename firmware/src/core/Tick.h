@@ -1,6 +1,5 @@
-// C1 musical time. A Tick counts from PLAY in unswung musical time, cap::kTicksPerStep per step.
-// The pinned artefact across targets is the hit list in ticks; sample positions are never pinned.
-// core/TickClock.h is the one tick -> sample conversion, with swing and tempo anchors.
+// C1 musical time. A Tick counts from PLAY, unswung, cap::kTicksPerStep per step. Targets agree on hits in ticks, never on sample positions.
+// Only core/TickClock.h turns ticks into samples.
 #pragma once
 #include <stdint.h>
 
@@ -8,7 +7,7 @@
 
 namespace core {
 
-using Tick = uint32_t;   // 129 days at 240 BPM before it wraps
+using Tick = uint32_t;   // wraps after 129 days at 240 BPM
 
 constexpr Tick kTicksPerBeat = cap::kStepsPerBeat * cap::kTicksPerStep;
 constexpr Tick kTicksPerBar  = cap::kStepsPerBar * cap::kTicksPerStep;

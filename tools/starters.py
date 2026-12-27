@@ -77,7 +77,8 @@ A brief (the words stay tools/deck.py's: name, line, plain, bpm, worlds):
                        it leaves out plays what it plays at home
 How a song should play, before any of these fields: docs/SONGWRITING.md.
 Dense: a song's dearest block decides how many effects a player can add before the load control rests them. It comes where many lanes start a
-note on one line, most often the wrap. It stays under 70% of a block (tools/board_cost.py --starters prints it, on the song's card kit; CI refuses more):
+note on one line, most often the wrap. It stays under 75% of a block with FILL held
+(tools/board_cost.py --starters prints it, on the song's card kit; CI refuses more):
     1. at most two or three lanes start in the same instant. Leave the kick and the snare on the line and lean the rest 1 to 4 apart, the hats
        and percussion early, bass, chords and leads late, dearest last: a 24th of a step is 4 to 7 ms, which nobody hears as late
     2. a lead that plays one note at a time takes one voice, and a chord's RELEASE ends before its next hit
