@@ -589,9 +589,9 @@ void Ui::handTurn(int enc, int clicks) {
 }
 
 // MOD or I is down and a knob that can't be reached was turned: the player used the hold and was told why, so letting go opens nothing
-void Ui::heldForKnob() {
+void Ui::heldForKnob(const char* name) {
     if (modDown_ && aimed_.at == ~0u) aimed_.at = ~1u;   // (no knob)
-    if (infoDown_) infoUsed_ = true;
+    if (infoDown_) { infoUsed_ = infoKnob_ = true; learnKnob_ = KnobRef{}; learnName_.clear(); learnName_.add(name); }
 }
 
 void Ui::turn(int enc, int detents) {
@@ -624,11 +624,11 @@ void Ui::turn(int enc, int detents) {
     if (c.dis) {
         // the disabling controller's describe() put the reason on the cell; whoever set c.dis owns the message
         if (c.why != Toast::None) say(c.why, (c.why == Toast::LaneFollows ? lane().follow : ps.sel) + 1);
-        heldForKnob();
+        heldForKnob(c.label.c_str());
         return;
     }
     if (c.ro) {
-        heldForKnob();
+        heldForKnob(c.label.c_str());
         if (c.value == "IN PROJECT") say(Toast::ReadOnlyMidi);   // the part's old MIDI CH
         else say(Toast::ReadOnly, c.label.c_str());
         return;
@@ -1067,7 +1067,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
             infoDown_ = true;
-            infoUsed_ = false;
+            infoUsed_ = infoKnob_ = false;
             holds_.infoAt = clock_.nowMs();
             dirty();
             return;

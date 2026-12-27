@@ -106,32 +106,33 @@ KnobRef Ui::knobOf(const Bind& bd) {
 }
 
 bool Ui::learnTurn(const Bind& bd, const char* name) {
-    infoUsed_ = true;
+    infoUsed_ = infoKnob_ = true;
     learnKnob_ = knobOf(bd);
     return learnAsk(name);
 }
 
 bool Ui::learnAsk(const char* name) {
-    if (!learnKnob_.kind) { say(Toast::NotLearnable, name); return false; }
     learnName_.clear();
     learnName_.add(name);
+    if (!learnKnob_.kind) { say(Toast::NotLearnable, name); return false; }
     say(Toast::MoveController);
     return true;
 }
 
 bool Ui::learnKey(Key k) {
     if (infoDown_ && k == Key::StepK) {   // HARMONY held + TEMP: the controller moved next is MORPH's
-        infoUsed_ = true;
+        infoUsed_ = infoKnob_ = true;
         learnKnob_ = KnobRef{KnobRef::Morph, 0, 0, 0};
         learnName_.clear();
         learnName_.add("MORPH");
         say(Toast::MoveController);
         return true;
     }
-    if (!learnKnob_.kind) return false;
-    const int i = k == Key::Clear ? learned_.find(learnKnob_) : -1;
+    const bool asked = learnKnob_.kind != KnobRef::None || (infoDown_ && infoKnob_);
+    const int i = learnKnob_.kind && k == Key::Clear ? learned_.find(learnKnob_) : -1;
     learnKnob_ = KnobRef{};
-    if (i < 0) return false;
+    if (k != Key::Clear || !asked) return false;
+    if (i < 0) { say(Toast::ControllerNone, learnName_.c_str()); return true; }
     say(Toast::ControllerForgot, learned_.at(i).cc);
     learned_.forget(i);
     learnedDue_ = true;
