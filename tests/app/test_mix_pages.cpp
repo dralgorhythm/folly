@@ -348,7 +348,10 @@ void saysWhatToTurn() {
         Open o(MixPages::Pump);
         for (Sound& s : o.r.pj->sounds) s.colour[engines::colour::DUCK] = 0;
         o.fx().comp[kFxDuckDepth] = 80;
-        for (const int i : {0, 1, 2, 3}) ok(word(o, i, i ? 1 : -1) == "NO LANE HAS PUMP" || o.toast().empty() == (i == 0), o.label(i) + ": no lane goes down: " + o.toast());
+        for (const int i : {0, 1, 2, 3, 4, 5, 6}) ok(word(o, i, i ? 1 : -1) == "NO LANE HAS PUMP" || o.toast().empty() == (i == 0), o.label(i) + ": no lane goes down: " + o.toast());
+        Open c(MixPages::Comp);
+        for (Sound& s : c.r.pj->sounds) s.colour[engines::colour::DUCK] = 0;
+        for (int i = 0; i < FxMode::kKnobs; ++i) if (c.label(i) == "MOST") { word(c, i, -20); ok(c.toast() != "NO LANE HAS PUMP", "MOST is COMP's, whoever pumps"); }
     }
     for (const int page : {(int)MixPages::SendA, (int)MixPages::SendB}) {
         Open o(page);

@@ -177,8 +177,8 @@ DBOY_COLD void EngineLanes::moveTo(Lane& L, float filter, float level, float pan
 
 // RESO: halfway there each block, as FILTER
 DBOY_COLD void EngineLanes::ring(Lane& L, float reso) {
-    const float to = 4.0f * reso, next = L.cs.ring + 0.5f * (to - L.cs.ring);   // count-ok: the knob's four octaves of Q
-    L.cs.ring = to == 0.0f && fabsf(next) < 0.01f ? 0.0f : next;
+    const float next = 0.5f * (L.cs.ring + lean::fastExp2(4.0f * reso));   // count-ok: the knob's four octaves of Q
+    L.cs.ring = reso == 0.0f && fabsf(next - 1.0f) < 0.01f ? 1.0f : next;
 }
 
 bool EngineLanes::fader(int lane, int n, bool silent, fx::lane::Pan& p) {

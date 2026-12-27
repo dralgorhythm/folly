@@ -68,27 +68,27 @@ void row(Canvas& cv, const Row& r, const Moves& moves) {
             const auto [w, step, cx] = jetAt(r, x);
             if (cx >= (float)kRight) break;   // half a jet is none
             const float h = r.high[k], top = (float)base - h, from = x - 0.5f * (step - w);
-            // WIDTH and MONO LOW: from a straight pillar to a bow that all but meets the next
-            const float wide = r.wide * unit(1.0f + 2.5f * (octaveOf(cx) - r.mono)), falls = wide < 1.0f ? w * wide : between(w, step, wide - 1.0f);
+            // WIDTH and MONO LOW: from a fall close along the stem to a bow that all but meets the next. It comes from as high and lands as wide
+            const float wide = r.wide * unit(1.0f + 2.5f * (octaveOf(cx) - r.mono)), falls = wide < 1.0f ? w * (0.4f + 0.6f * wide) : between(w, step, wide - 1.0f);
             const float run = (float)(moves.runMs % 100000u) * 0.0021f + (float)k * 0.37f, on = run - floorf(run);
             for (int c = nearest(from); c < nearest(from + step); ++c) {
                 if (c < kLeft || c >= kRight) continue;
-                const float off = fabsf((float)c + 0.5f - cx), out = off / fmaxf(0.5f * falls, 0.3f);
+                const float off = fabsf((float)c + 0.5f - cx), out = off / (0.5f * falls);
                 float a = 0.0f, b = 0.0f;
                 const float fall = fminf(0.42f * h, (r.near ? 1.5f : 0.6f) * falls), line = top + fall * out * out;   // the way the water comes down again
                 if (layer == Mist) {            // under the bow, and a low mound where it lands
                     if (out < 0.80f) a = line, b = fminf(line + 0.55f * fall * (1.0f - out * out) + 1.0f, (float)base);
-                    if (r.near && off < 0.10f * w + 1.7f) a = top, b = (float)base;   // and an edge down the pillar, for a lane as pale as the house
+                    if (r.near && off < 0.10f * w + 1.7f) a = fminf(line, top + fall), b = (float)base;   // and an edge down the pillar, for a lane as pale as the house
                 } else if (layer == Stem) {     // one strong pillar, a little wider at the foot
-                    if (off < (r.near ? 0.10f * w + 0.7f : 0.9f)) a = top, b = (float)base;
+                    if (off < (r.near ? 0.10f * w + 0.7f : 0.9f)) a = fminf(line, top + fall), b = (float)base;
                 } else if (layer == Bow) {      // over and down on both sides, thinner as it falls
-                    if (out < 1.0f) a = line - 0.5f, b = fminf(line + 1.5f + 3.4f * fall * out / fmaxf(falls, 1.0f), (float)base);
+                    if (out < 1.0f) a = line - 0.5f, b = fminf(line + 1.5f + 3.4f * fall * out / falls, (float)base);
                 } else if (layer == Core) {     // light goes up the pillar
                     if (r.near && off < 0.8f && h > 5.0f) a = fmaxf((float)base - h * on - 0.34f * h, top + 1.0f), b = fmaxf((float)base - h * on, a);
                 } else if (layer == Crest) {    // foam where it turns over
                     if (out < 0.42f) a = line - 1.0f, b = line + 1.0f;
                 } else if (layer == Foot) {     // and where it lands
-                    const float rise = 1.0f - out * out * 0.8f;
+                    const float lands = off / (0.5f * fmaxf(falls, w)), rise = 1.0f - lands * lands * 0.8f;
                     if (rise > 0.0f && h > 4.0f) a = (float)base - 2.4f * rise, b = (float)base;
                 } else {                        // a drop on each side goes on where the bow ends
                     const int side = c - nearest(cx - 0.5f), at = nearest(0.5f * falls);

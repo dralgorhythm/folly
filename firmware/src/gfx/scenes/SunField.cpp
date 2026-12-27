@@ -15,7 +15,7 @@ constexpr int kLeft = 15, kRight = 305;                                         
 constexpr float kFeet = 126.0f, kPageFrom = 147.0f;                                     // the front row's; under this the page has its line
 constexpr uint32_t kStem = 0x3c6438, kLitStem = 0x90a850, kEdge = 0x1c2c24, kShadow = 0x3c5434;   // (the shadow is the painter's LOW: the grass in the shade)
 constexpr uint32_t kBreezeMs = 5200;
-constexpr int kTufts = 17, kSmallOnes = 20;
+constexpr int kTufts = 17, kSmallOnes = 12;
 constexpr uint32_t kPetal = 0xf0c858;
 constexpr Figure kMilo[] = {{262, 102, 26, 31}, {288, 102, 26, 31}};   // his tail down, and up
 
@@ -168,14 +168,14 @@ void sunField(Canvas& cv, const Backdrop* cast, const Pump& to, const Moves& mov
     }
     // TAILS: the small yellow flowers on the far side of the field bow too, as far as it says
     for (int i = 0; i < kSmallOnes; ++i) {
-        const float x = 21.0f + 14.3f * (float)i + (float)(i * 5 % 4), foot = 106.0f + (float)(i * 3 % 4) * 2.0f, late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
+        const float x = 24.0f + 24.6f * (float)i + (float)(i * 5 % 4), foot = 108.0f + (float)(i * 3 % 4), late = unit((kSunX - x) * (1.0f / 210.0f)) * 2.9f;
         const int k = (int)late;
-        const float turn = 0.45f * g.tails + 1.2f * g.tails * between(g.dips[k], g.dips[k + 1], late - (float)k) + 0.06f * breeze(x), n = 8.0f + (float)(i * 7 % 3);
+        const float turn = 0.2f * g.tails + 2.0f * g.tails * between(g.dips[k], g.dips[k + 1], late - (float)k) + 0.06f * breeze(x), n = 12.0f + (float)(i * 7 % 3);
         const float s = sinf(turn), up = cosf(turn), tx = x - 0.7f * n * s, ty = foot - n * (0.4f + 0.6f * up);
         block(cv, x, foot - 0.45f * n, 1.0f, 0.45f * n, kStem);
         for (int j = 0; j < 3; ++j) { const float u = 0.45f + 0.18f * (float)(j + 1); block(cv, between(x, tx, (u - 0.45f) * (1.0f / 0.55f)), between(foot - 0.45f * n, ty, (u - 0.45f) * (1.0f / 0.55f)), 1.0f, 2.0f, kLitStem); }   // count-ok: its bent half
-        block(cv, tx - 1.0f - s, ty - up - 1.0f, 3.0f, 3.0f, kPetal);
-        block(cv, tx - 2.0f - s, ty - up, 5.0f, 1.0f, kPetal);
+        block(cv, tx - 1.0f - s, ty - up - 2.0f, 3.0f, 5.0f, kPetal);
+        block(cv, tx - 2.0f - s, ty - up - 1.0f, 5.0f, 3.0f, kPetal);
         block(cv, tx - s, ty - up, 1.0f, 1.0f, 0x8c5030);
     }
     const float amount = to.shown >= 0 ? g.lane[to.shown] : 0.0f, bow = to.shown >= 0 ? spring(to.shown, g.dips[0] * amount) : 0.0f;

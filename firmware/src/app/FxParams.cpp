@@ -161,6 +161,7 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
     if (d.top && v == 127) { out.add(d.top); return; }
     if (d.foot && v <= 0) { out.add(d.foot); return; }
     if (d.unit == FxUnit::Db && d.a == -d.b) { out.fixed(toneDb(v), 1).add(" dB"); return; }   // (a tone, in tenths as the lanes' own)
+    if (d.unit == FxUnit::Db && d.a > 0) { out.num((int)floor(fxReal(d, v) + 0.5)).add(" dB"); return; }   // (MOST: how much, not up or down)
     const double r = fxReal(d, v);
     if (d.unit == FxUnit::List) out.num(v); else formatReal(out, d.unit, r);
 }

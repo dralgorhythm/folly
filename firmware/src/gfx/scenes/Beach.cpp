@@ -178,7 +178,7 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     float base = (float)cutHz(v[CUTOFF]), k = 1.0f / (0.5f + (float)v[RESO] * 14.0f / 127.0f), hp = v[HPF] > 0 ? (float)cutHz(v[HPF]) / 8.0f : 0.0f;
     constexpr int kFoot = 345;
     constexpr float kSecond = 0.74f, kThird = 0.36f;   // of the wave's height: where its middle tone and its dark one begin
-    constexpr float kRest = 114.0f;   // px: how high it stands where the filter lets all through
+    constexpr float kSqrt2 = 1.4142136f, kRest = 114.0f;   // px: how high it stands where the filter lets all through
     int16_t *const ys = gColumns.a, *const rise = gColumns.b;
     auto wave = [&](float env, float swell, uint32_t at) {   // the filter's curve with that much of a hit's envelope on it (as audio/Sampler.cpp throws it), and a swell running along it
         const float cut = clampf(base * (1.0f + env * high * 6.0f), 20.0f, 18000.0f), run = 2.0f * kPi * (float)(at % 3600u) / 3600.0f;
@@ -192,9 +192,9 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
             const float hz = 20.0f * exp2f(kOctaves * (float)x / (float)kWidth), r = hz / cut, a = 1.0f - r * r, d = a * a + k * k * r * r;
             float m = (v[MODEL] == 0 ? 1.0f : v[MODEL] == 1 ? k * k * r * r : r * r * r * r) / d;   // power
             if (hp > 0.0f) m *= hz * hz / (hz * hz + hp * hp);
-            if (keepHz > 0.0f) {   // what is under it goes round the filter
-                const float q = hz / keepHz, stays = 1.0f / sqrtf(1.0f + q * q * q * q), all = stays + (1.0f - stays) * sqrtf(m);
-                m = all * all;
+            if (keepHz > 0.0f) {   // what is under it goes round the filter and joins it again (fx/LowCut.h take): both filters, phase and all
+                const float q = hz / keepHz, n = v[MODEL] ? -r * r : 1.0f, re = a - q * q * n, im = k * r + kSqrt2 * q * n;
+                m = (re * re + im * im) / (d * (1.0f + q * q * q * q));
             }
             const float h = clampf(kRest + 30.0f * log10f(m > 1e-6f ? m : 1e-6f), 0.0f, 195.0f);   // 3 px a dB
             const float up = h + swell * (h < 60.0f ? h / 60.0f : 1.0f) * sinf((float)x * 0.019f - run);
@@ -241,8 +241,8 @@ void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float 
     shade(cv, 154, 142, 28, 3);
     shade(cv, 199, 142, 13, 6);
     stand(cv, cast, kTent, 120, kSand + 6, lane, kLit);
-    const int big = 84 + v[DRIVE] * 200 / 127 + nearest(40.0f * turn.spring() + 60.0f * hit + 9.0f * swaying(ms, 700)), glow = nearest((float)(42 + v[DRIVE] * 3 / 4 + nearest(24.0f * hit)) * grit);
-    for (int i = 0; i < 3 && glow > i * 15; ++i) cv.fill(kFireX - glow - (v[DRIVE] & 3) + i * 15, kSand + 6 + i * 6, 2 * glow - i * 30, 2 * kPx, kFlame, 130 - 30 * i);   // count-ok: its light on the sand
+    const int big = 84 + v[DRIVE] * 200 / 127 + nearest(40.0f * turn.spring() + 60.0f * hit + 9.0f * swaying(ms, 700)), glow = grit > 0.0f ? 33 + nearest((float)(9 + v[DRIVE] * 5 / 4 + nearest(24.0f * hit)) * grit) : 0;   // (GRIT MIX: how far its light lies on the sand, and DRIVE alone the fire)
+    for (int i = 0; i < 3 && glow > i * 15; ++i) cv.fill(kFireX - glow - (v[DRIVE] & 3) + i * 15, kSand + 6 + i * 6, 2 * glow - i * 30, 2 * kPx, kFlame, 200 - 40 * i);   // count-ok: its light on the sand
     stand(cv, cast, kFires[ms / 130 & 3], kFireX, kSand, lane, kLit, big);
     stand(cv, cast, kLogs, kFireX, kSand + 6, lane, kLit, 210);
     for (int i = 0; i < 6; ++i) {   // count-ok: sparks

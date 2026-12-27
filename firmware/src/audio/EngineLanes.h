@@ -140,7 +140,7 @@ class EngineLanes {
     void move(int lane, float filter, float level, float pan, float reso = 0.0f) {
         Lane& L = lanes_[lane];
         if (filter != 0.0f || level != 0.0f || pan != 0.0f || L.swept || L.swayed || L.outside) moveTo(L, filter, level, pan);
-        if (reso != 0.0f || L.cs.ring != 0.0f) ring(L, reso);
+        if (reso != 0.0f || L.cs.ring != 1.0f) ring(L, reso);
     }
     // PAN, and what movers add to PAN and LEVEL, at the lane's fader: the lane puts out its sound unpanned, for its own effects to hear, and the caller
     // lays fader() on it after them. Once a block, before render(). It takes hold with the next move(), where the sound is the same either way.

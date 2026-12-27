@@ -46,7 +46,7 @@ const MixPages::Knob* MixPages::knobs(bool up) const {
     static constexpr Knob kComp[] = {{F, comp(1), nullptr}, {F, comp(2), nullptr}, {F, comp(3), nullptr}, {F, comp(4), nullptr},
                                      {F, comp(7), nullptr}, {F, comp(5), nullptr}, {F, comp(kFxMost), nullptr}, {MixerMode::MixComp, 0, nullptr}};
     static constexpr Knob kPump[] = {{F, comp(kFxDuckSource), "PUSHED BY"}, {F, comp(kFxDuckRelease), "LENGTH"}, {F, comp(kFxFollow), nullptr}, {F, comp(kFxDuckDepth), "DEPTH"},
-                                     {F, comp(kFxDuckAttack), nullptr}, {F, comp(kFxDuckHold), nullptr}, {F, comp(kFxDuckTails), nullptr}, {L, (int8_t)BD::LanePump, nullptr}};
+                                     {F, comp(kFxDuckAttack), "ATTACK"}, {F, comp(kFxDuckHold), "HOLD"}, {F, comp(kFxDuckTails), nullptr}, {L, (int8_t)BD::LanePump, nullptr}};
     constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
     constexpr Knob named = {Preset, 0, nullptr};
     static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: the page, and the upper row of the level above it (the lower one stays)
@@ -129,7 +129,7 @@ void MixPages::whyNot(const Bind& b) const {
         }
         case Filter:
             if ((b.arg == punch(kPunchReso) || b.arg == punch(kPunchKeepLow)) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, name());
-            else if (b.arg == punch(kPunchGritMix) && !fx.punch[kPunchDrive] && !fx.punch[kPunchBits] && !fx.punch[kPunchRate] && rests(punch(kPunchDrive)) && rests(punch(kPunchBits)) && rests(punch(kPunchRate))) p_.say(Toast::TurnFirst, "DRIVE");
+            else if (b.arg == punch(kPunchGritMix) && !fx.punch[kPunchDrive] && !fx.punch[kPunchBits] && !fx.punch[kPunchRate] && rests(punch(kPunchDrive)) && rests(punch(kPunchBits)) && rests(punch(kPunchRate))) p_.say(Toast::TurnFirst, fxDef(FX_PUNCH, kPunchDrive).name);
             break;
         case Comp:
             if (!fx.comp[0]) p_.say(Toast::TurnFirst, name());

@@ -109,7 +109,7 @@ void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: th
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key;
     if (n) p_.say(Toast::StepsKeep, fxLabel(fx, view, idx), n);
-    else if (view == FX_COMP && idx >= kFxDuckDepth && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor PUMP's four, with every lane's own DUCK at 0)
+    else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor the rest of PUMP, with every lane's own DUCK at 0)
 }
 
 int FxMode::shown(int arg) const {
