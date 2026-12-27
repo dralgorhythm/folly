@@ -96,34 +96,33 @@ void bends(uint32_t runMs) {
     }
 }
 
-void bend(uint8_t* h) {
-    uint8_t* const was = gColumns.pick;
+void bend(High* h) {
+    int16_t* const was = gColumns.a;   // (what a sheet is drawn from: free until then)
     if (const Bends& r = gBends; r.to) {
-        memcpy(was, h, kAcross);
-        const auto once = [&](int times, uint8_t* to) {   // one of them: its peaks stay
+        memcpy(was, h, kAcross * sizeof *h);
+        const auto once = [&](int times, int16_t* to) {   // one of them: its peaks stay
             for (int x = 0; x * times < kAcross; ++x) {
                 const int i = x * times, end = i + times < kAcross ? i + times : kAcross;
                 int most = was[i];
                 for (int k = i + 2; k < end; k += 2) most = was[k] > most ? was[k] : most;
-                to[x] = (uint8_t)most;
+                to[x] = (int16_t)most;
             }
         };
-        uint8_t *const a = was + kAcross, *const b = a + kAcross;
-        static_assert(sizeof gColumns.pick >= 2 * kAcross + kAcross / 2, "the row, one of what it was, one of what it becomes");
-        once(r.from, a);
+        int16_t *const a = r.from > 1 ? gColumns.b : was, *const b = gColumns.b + kAcross / 2;   // one of what it was, one of what it becomes: it stands there twice at least
+        if (r.from > 1) once(r.from, a);
         once(r.to, b);
         const int16_t *const from = gColumns.a + kAcross, *const to = gColumns.b + kAcross;
         for (int x = 0; x < kAcross; ++x) {
             const uint16_t v = (uint16_t)to[x];
-            h[x] = (uint8_t)(((a[from[x]] * (255 - r.on) + b[v & 255] * r.on) * (v >> 8) + 32512) / 65025);
+            h[x] = (High)(((a[from[x]] * (255 - r.on) + b[v & 255] * r.on) * (v >> 8) + 32512) / 65025);
         }
     }
     if (gBends.slides) {
-        memcpy(was, h, kAcross);
+        memcpy(was, h, kAcross * sizeof *h);
         const int16_t *const at = gColumns.a + 2 * kAcross, *const tall_ = gColumns.b + 2 * kAcross;
         for (int x = 0; x < kAcross; ++x) {
             const int i = at[x] / kReads, on = at[x] % kReads, v = was[i] * (kReads - on) + was[i + 1] * on;
-            h[x] = (uint8_t)((v * tall_[x] + 512 * kReads) / (1024 * kReads));   // count-ok: rounded
+            h[x] = (High)((v * tall_[x] + 512 * kReads) / (1024 * kReads));   // count-ok: rounded
         }
     }
 }
@@ -159,7 +158,7 @@ struct Lane {
     float sinks = 0.0f;           // dB: how much further down it goes between its hits than what is kept of it, so that a hit stands out
     float peak = 0.0f;
     float a[2 * kSpan] = {};
-    uint8_t h[kAcross] = {}, front[kAcross] = {};
+    High h[kAcross] = {}, front[kAcross] = {};
 
     Lane(const Heard& hd, const Play& pl) : heard(hd), p(pl) {
         if (heard.opened()) gKept.room = 0.0f, gKept.comp = p.comp;
@@ -202,12 +201,12 @@ struct Lane {
         under(a, kPitches);
         for (float& v : a) v = fminf(fmaxf(v, floor), top);
         cut(a, kPitches, stand, front);
-        const int step = p.step > 1 ? p.step : 1, block = p.block > 1 ? p.block : 1;
-        if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (uint8_t)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest);
+        const int step = p.step > 1 ? p.step * kPx : 1, block = p.block > 1 ? p.block : 1;
+        if (step > 1 || block > 1) for (int x = 0; x < kAcross; ++x) front[x] = (High)whole((float)((front[x - x % block] + step / 2) / step * step), 0, kTallest * kPx);
         for (int x = 1, was = front[0]; x + 1 < kAcross; ++x) {   // no notch or needle an art pixel wide
             const int at = front[x], lo = was < front[x + 1] ? was : front[x + 1], hi = was < front[x + 1] ? front[x + 1] : was;
             was = at;
-            front[x] = (uint8_t)(at < lo ? lo : at > hi ? hi : at);
+            front[x] = (High)(at < lo ? lo : at > hi ? hi : at);
         }
         if (mixed) bend(front);
         const uint32_t cool = mix(kDusk, p.c, 26), body = mix(0x5c1822, cool, part(hot * sqrtf(hot)));
@@ -215,7 +214,7 @@ struct Lane {
         paper.rim = mixed ? 2 : 1;   // the sound itself: an unbroken line, but none on the flat land under it
         paper.flat = mixed ? nearest(floor) + 2 : paper.flat;
         lights(paper, p.turned, stand.wide, p.meet);
-        stage.front(front, paper, hot, 200);
+        stage.front(front, paper, hot);
     }
     // ---- behind it, from the front to the back
     void behind(Stage& stage) {
@@ -296,7 +295,7 @@ struct Lane {
             for (int x = 0; x < kAcross; ++x) {
                 const float at = (float)(x - drift), of = at + 77.0f * (float)n, end = half - fabsf(at - middle), in = unit(end * (1.0f / 40.0f)), tears = 4.5f * (unit(1.0f - fabsf(end - 10.0f) * 0.25f) + unit(1.0f - fabsf(end - 24.0f) * 0.2f));   // count-ok: near its ends it tears, twice
                 const float torn = 1.3f * sinf(0.071f * of) + 0.9f * sinf(0.173f * of) + 0.4f * sinf(0.41f * of);
-                up[x] = in > 0.0f ? (uint8_t)whole(((float)h[x] + torn) * in * (2.0f - in) - tears + 0.3f, 0, 10) : (uint8_t)0;   // count-ok: art pixels
+                up[x] = in > 0.0f ? (uint8_t)whole(((float)((h[x] + 1) / kPx) + torn) * in * (2.0f - in) - tears + 0.3f, 0, 10) : (uint8_t)0;   // count-ok: art pixels
             }
             stage.bank(up, kBase - 11 - nearest((9.0f + 12.0f * amount) * (float)n), n, theatre::mist(n));   // count-ok: a step up the stage, in art pixels
         }

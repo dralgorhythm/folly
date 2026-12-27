@@ -329,17 +329,29 @@ void testABlocksShare() {
               "scene %d: %d ticks in a block at most, %d once it runs, %d blocks of a step with a World (%u ticks)", what, most, steady, withStep, had);
         double late = 0;
         for (size_t k = 0; k < r.sink.hits.size(); ++k) late = std::max(late, (double)r.sink.at[k] - (double)r.sink.hits[k].tick * kRate * 60 / r.pj->bpm / (4 * cap::kTicksPerStep));
-        CHECK(late <= (what == 1 ? 352 : 64), "scene %d: a hit is %.0f frames late", what, late);
+        CHECK(late <= (what == 1 ? 176 * cap::kWorldSlots : 64), "scene %d: a hit is %.0f frames late", what, late);
     }
 }
 
-// Coupled, both home copies running (TEMP held): the notes of 60 BPM at 240, swung or not, and none of them later than the next block but one. With the
+// As many Worlds as a Ground holds, all of them busy: each hears a lane of the one before it. (Two of them are makeWorldsCoupled, near enough)
+void makeFullHouse(app::Project& pj) {
+    play::makeWorldsCoupled(pj);
+    static const core::UnitId more[] = {core::unit::Traffic, core::unit::Aftershock};
+    app::Ground& g = pj.grounds[0];
+    for (int s = 2; s < cap::kWorldSlots; ++s) {
+        play::setWorld(g, s, more[s % 2]);
+        g.worlds[s].hear = (uint8_t)(s == 2 ? 2 : 5);   // B's first lane, then C's
+        for (int c = 0; c < 2; ++c) play::tap(g, 5 + (s - 2) * 2 + c, s, c);
+    }
+}
+
+// Coupled, every slot full, the home copies running (TEMP held): the notes of 60 BPM at 240, swung or not, and none of them later than the next block but one. With the
 // World heard far ahead of its listener (QUANTIZE), and with no lead at all to hide a late tick in.
 void testInOrderAndOnTime() {
     for (const int quantize : {100, 0}) {
         std::vector<Hit> slow;
         for (const auto [bpm, swing] : {std::pair{60, 0}, {240, 0}, {240, 50}}) {
-            Run r(play::makeWorldsCoupled);
+            Run r(makeFullHouse);
             app::Ground& g = r.pj->grounds[0];
             r.pj->bpm = (uint16_t)bpm;
             r.pj->swing = (uint8_t)swing;

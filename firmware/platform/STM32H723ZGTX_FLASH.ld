@@ -150,7 +150,7 @@ SECTIONS
     _slate = .;
     KEEP (*/src/board/MadeLate.cpp.*(.init_array .init_array.*))   /* what memory::makeLate() runs */
     _elate = .;
-    */src/app/Factory*.cpp.*(.rodata .rodata.*)
+    */src/app/Factory[!K]*.cpp.*(.rodata .rodata.*)
     */src/app/Starters.cpp.*(.rodata .rodata.*)
     */src/app/DemoSet.cpp.*(.rodata .rodata.*)
     */src/app/WaveLib.cpp.*(.rodata .rodata.*)
@@ -166,16 +166,11 @@ SECTIONS
     */src/gfx/*Face.cpp.*(.rodata .rodata.*)
     */src/gfx/Screen.cpp.*(.rodata .rodata.*)
     */src/worlds/*Face.cpp.*(.rodata .rodata.*)
-    */src/gfx/SplashArt.cpp.*(.rodata .rodata.*)
-    */src/gfx/Spectrum.cpp.*(.rodata .rodata.*)
-    */src/gfx/fonts/Fonts.cpp.*(.rodata.*_glyphs*)
     */src/engines/*(.rodata.*8kPresetsE)
     */src/board/Lcd.cpp.*(.rodata.*kNt35510Init*)
     */src/board/Session.cpp.*(.rodata.*)   /* its runs. (Not .rodata itself: what a static constructor copies) */
-    */ffunicode.c.*(.rodata .rodata.*)
-    *(.rodata.*3app10kParamRowsE .rodata.*6keymap5kCapsE .rodata.*6keymap7kBriefsE)
-    */src/app/Params.cpp.*(.rodata.*kPages* .rodata.*14kEnginePresetsE)
-    *(.rodata.*3app11kChordTypesE)
+    *(.rodata.*3app10kParamRowsE .rodata.*6keymap7kBriefsE)
+    */src/app/Params.cpp.*(.rodata.*kPages*)
     *(.rodata.str* .rodata.*.str*)
     . = ALIGN(4);
     _epacked = .;

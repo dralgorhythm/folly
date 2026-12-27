@@ -60,7 +60,7 @@ static std::vector<Part> walk(Rig& r, board::ViewTour::Kind kind) {
 }
 
 // K9's parts, played: `seen` looks at the panel as each part ends
-struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0, worlds = 0; };
+struct PartSeen { std::string name, song, toast; Place place; int lanesOn; bool playing, kitOn, asSong; int effects, reverb; std::string face; int doors, bows; core::UnitId fx; int categories = 0, rows = 0; std::set<core::UnitId> engines = {}; int keys = 0, lit = 0, worlds = 0, running = 0, homes = 0; };
 static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     static Project other;   // as on the board: a song loaded while one plays waits for the bar
     r.tp.song.other = &other;
@@ -74,6 +74,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
     int doors = 0;   // of SWITCHYARD, held at once
     std::set<core::UnitId> worldsSeen;   // on WORLD's page
     int keys = 0, lit = 0;   // of KEYS: lane keys that play at once, and lit notes
+    int running = 0, homes = 0;   // Worlds at once, and those that TEMP gave a home copy
     std::set<int> categories, rows;   // of SOUNDS: those the list was on
     std::set<core::UnitId> engines;   // that the lane under the hands was on
     for (int i = 0; i < 1000000 && !t.done(); ++i) {
@@ -87,6 +88,10 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
         uint8_t channel;
         if (r.ui->place() == Place::World && r.ui->worldView(v, slot, channel) && v.hand.let == worlds::Hand::kHeld) doors = std::max(doors, v.hand.count());
         if (r.ui->place() == Place::World && worlds::find(r.pj->grounds[0].worlds[r.ui->face()].type)) worldsSeen.insert(r.pj->grounds[0].worlds[r.ui->face()].type);
+        int now = 0;
+        for (const uint32_t w : r.tp.worldRuns) now += (w & 0xffffu) != core::kNoUnit;
+        running = std::max(running, now);
+        homes = std::max(homes, __builtin_popcount(r.tp.temp.worlds));
         if (r.ui->keysOn()) { keys = std::max(keys, __builtin_popcount(r.ui->keysDown())); lit = std::max(lit, __builtin_popcount(r.ui->keysLit())); }
         if (r.ui->place() == Place::File) { categories.insert(r.ui->browseCat()); rows.insert(r.ui->browseIdx()); }
         engines.insert(r.pj->sounds[r.ui->part()].engine);
@@ -98,14 +103,14 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
             bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit, (int)worldsSeen.size()});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit, (int)worldsSeen.size(), running, homes});
         worldsSeen.clear();
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
         engines.clear();
         categories.clear();
         rows.clear();
-        doors = keys = lit = 0;
+        doors = keys = lit = running = homes = 0;
     }
     check(t.done() && (int)out.size() == board::PartTour::count(kind), "every part ends");
     for (const PartSeen& p : out) check(p.playing || p.name == "ROUND", p.name + " still plays at its end");
@@ -281,7 +286,10 @@ int main() {
     {
         Rig r;
         makeDemo(*r.pj);
-        for (const PartSeen& p : playParts(r, board::PartTour::Worlds)) check(p.worlds == worlds::places() && p.lanesOn == kLanes, p.name + ": " + std::to_string(p.worlds) + " of " + std::to_string(worlds::places()));
+        for (const PartSeen& p : playParts(r, board::PartTour::Worlds)) {
+            if (p.name.rfind("FOUR", 0)) check(p.worlds == worlds::places() && p.lanesOn == kLanes, p.name + ": " + std::to_string(p.worlds) + " of " + std::to_string(worlds::places()));
+            else check(p.running == cap::kWorldSlots && p.lanesOn == kLanes && p.homes == (p.name == "FOUR WORLDS" ? 0 : cap::kWorldSlots), p.name + ": " + std::to_string(p.running) + " run, " + std::to_string(p.homes) + " have a home copy");
+        }
     }
     {   // a lane played from its keys, over the dearest Starter
         Rig r;

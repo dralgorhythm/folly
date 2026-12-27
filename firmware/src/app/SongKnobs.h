@@ -188,11 +188,11 @@ class SongKnobs {
     // A kit landed: the sounds' and the effects' values are the kit's now.
     DBOY_COLD void kitLanded() { for (int i = 0; i < log_.n; ++i) if (!ofGround(log_.k[i].knob.kind)) drop(i--); }
 
-    // Ground g's worlds traded places, and their knobs with them.
+    // Ground g's first two worlds traded places, and their knobs with them.
     DBOY_COLD void worldsSwapped(const Ground& g) {
         for (int i = 0; i < log_.n; ++i) {
             HeldKnob& h = log_.k[i];
-            if (h.knob.kind != MoveKind::World || &pj_.grounds[groundOf(h)] != &g) continue;
+            if (h.knob.kind != MoveKind::World || h.knob.at > 1 || &pj_.grounds[groundOf(h)] != &g) continue;
             h.off += h.knob.at ? (uint32_t)-(int32_t)sizeof(WorldSetup) : (uint32_t)sizeof(WorldSetup);
             h.knob.at ^= 1;
         }
