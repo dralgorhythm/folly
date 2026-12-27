@@ -10,6 +10,10 @@
 // Every struct an effect fills or is handed grows at the end only: a new member goes last, with a default that means "as before", and none is
 // moved, retyped or removed (docs/ARCHITECTURE.md, "Adding instead of changing").
 //
+// Ids are new ones, not the shared effects' (core/Id.h FxDelay ...): a lane's DELAY has a value list of its own.
+// The host's side: a lane keeps its effects in fixed records and the order beside them, so a record's step locks and movers stay with their effect
+// when it changes place. Lines are one pool of one size: an effect can get any of them, and a used one is silenced 2 KB a block first.
+//
 // The chain is stereo. A line is mono, so at WET 100% an effect says itself how wide it is.
 #include <stdint.h>
 
@@ -29,7 +33,8 @@ using core::ParamDef;
 enum Value : uint8_t { WET, MODEL, kOwn };
 constexpr uint8_t kNoValue = 0xFF;
 
-// Blend: the effect is the same sound, changed (CRUSH), so the two add up in step. Power: another sound (echoes, a room), so the crossing keeps the power.
+// How WET crosses from the lane's own sound to the effect. Blend: the effect is the same sound, changed (CRUSH), so the two add up in step.
+// Power: another sound (echoes, a room), so the crossing keeps the power.
 enum class Mix : uint8_t { Blend, Power };
 
 // What a mover reaches besides WET: a value, and how far an offset of 1 takes it, in the value's own units
@@ -87,8 +92,8 @@ struct EffectDesc {
     // A cheaper way to sound nearly the same, which the governor takes before it takes the effect. nullptr: none
     void  (*lite)(void* state, bool on) = nullptr;
     float (*liteCost)(const int16_t* v) = nullptr;
-    // For an effect that shifts the phase of what it changes: turns the lane's own sound, in place, by as much, or the two cancel. Near WET 0 it
-    // must do next to nothing: at 0 it is not called. nullptr: the effect keeps step
+    // For an effect that shifts the phase of what it changes: turns the lane's own sound, in place, by as much, or the two cancel. `wet` is
+    // where WET is; near 0 it must do next to nothing, for at 0 it is not called. nullptr: the effect keeps step
     void  (*turn)(void* state, float* l, float* r, int n, float wet) = nullptr;
     float (*sweep)(const void* state) = nullptr;   // for its page: where what it moves by itself is now, 0 low to 1 high. nullptr: nothing to draw
     // What value `k` of `v` stands for. set() takes it from here too, so the panel says what is heard. nullptr: every knob reads as its ParamDef
@@ -107,7 +112,7 @@ int count();
 
 void defaults(const EffectDesc& d, int16_t* v);
 float echoMs(int time, float bpm);   // what DELAY's TIME says (Delay.cpp)
-// In full and in its cheaper way. 0 with its WET at 0, unless a mover opens it (`opened`, a bit a record).
+// What each record costs while it runs, in full and in its cheaper way. 0 with its WET at 0, unless a mover opens it (`opened`, a bit a record).
 struct Units { float full[cap::kLaneFx], lite[cap::kLaneFx]; uint8_t last = 0; };   // last: the records to give up after the others (cost::setSlots)
 Units unitsOf(const Settings& s, uint8_t opened = 0);
 

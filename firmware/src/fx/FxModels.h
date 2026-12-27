@@ -48,7 +48,7 @@ inline constexpr ModelDef kReverbModels[] = {
     {"CLOUD", "SHIMMER", 0.5f},    // a larger plate with an octave-up shifter in its loop
 };
 inline constexpr int kReverbModelCount = (int)(sizeof(kReverbModels) / sizeof(kReverbModels[0]));
-// HALL measured 4.5 u on the board against the 2.5 u slot. A new project and the engine at boot both start here.
+// PLATE, because HALL measured 4.5 u on the board against the 2.5 u slot. A new project and the engine at boot both start here.
 inline constexpr int kReverbDefaultModel = 1;
 static_assert(detail::sameName(kReverbModels[kReverbDefaultModel].name, "PLATE"), "the default reverb is PLATE");
 

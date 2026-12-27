@@ -60,14 +60,14 @@ class LaneChain {
     // lite: records in their cheaper way (EffectDesc::lite).
     void shed(uint8_t mask, uint8_t lite) { shed_ = mask; if (lite != lite_) { lite_ = lite; for (Slot& s : slot_) s.stale = true; } }
 
-    uint8_t resting() const { return shed_; }   // main loop: a block stale at worst
+    uint8_t resting() const { return shed_; }   // main loop: the records it holds off, a block stale at worst
 
     bool idle() const;      // process() need not be called. Else call it once a block, played or not
     bool ringing() const;   // a tail may still sound
     // n is 32 or 64, in place. `sounding`: the buffers hold something (else they are zeros); `before`: so did the block before.
     void process(float* l, float* r, int n, bool sounding, bool before);
     void clear();           // every tail gone at once
-    float level(int record, int k) const;
+    float level(int record, int k) const;   // main loop, a block stale at worst; 0 if nothing runs or it has no parts
     float sweep(int record) const;   // main loop, a block stale at worst; 0.5 if nothing runs
     float cost() const;     // voice units of what runs now
     float fullCost() const; // asleep or not
