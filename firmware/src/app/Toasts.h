@@ -69,10 +69,10 @@
     X(ReadOnly, "@ IS ONLY SHOWN")                           \
     /* the transport, patterns and lanes */                 \
     X(WaitingSync, "WAITING FOR SYNC")                      \
-    X(StartIgnored, "START IGNORED: CLOCK IN")         \
+    X(StartIgnored, "NO START: SEE CABLES")           \
     X(FollyLeads, "FOLLY LEADS: STOP FIRST")               \
     X(OutIsIn, "OUT GOES INTO IN")                         \
-    X(SongChangeOff, "SONG CHANGE IS OFF")                  \
+    X(SongChangeOff, "SONG CHANGE: SEE CABLES")              \
     X(StayingOn, "STAYING ON GROUND #")                      \
     X(ShowOn, "DEMO: ANY KEY ENDS")                  \
     X(ShowOver, "@ IS BACK")                               \
@@ -109,6 +109,10 @@
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllerNone, "@ HAS NO CONTROLLER")                \
     X(NothingTaught, "NO CONTROLLER TAUGHT")               \
+    X(ControllerLeaves, "CC # NOW @")                      \
+    X(NotInThisSong, "NOT IN THIS SONG")                    \
+    X(SocketsAgain, GLYPH_RING " AGAIN RESETS SOCKETS") \
+    X(SocketsNew, "SOCKETS AS NEW")                       \
     X(ControllersFull, "CONTROLLER LIST FULL")              \
     X(NotLearnable, "NO CONTROLLER FOR @")                  \
     X(ThrowLatched, "LANE # THROW STAYS")                 \
@@ -144,6 +148,7 @@
     X(Recorder, "RECORDER")                                 \
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
+    X(PrintedBars, "ONLY # BARS KEPT")                      \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(GroundKept, "GROUND # KEPT")                          \
     X(KeptMerged, "KEPT, # DOUBLES MERGED")                 \
@@ -185,6 +190,7 @@
     X(PastedSoundsDiffer, "PASTED, SOUNDS DIFFER")           \
     X(PastedEffectsFull, "PASTED, 12 FX MAX")                \
     X(PastedToLane, "PASTED TO LANE #")                     \
+    X(PastedToLaneOf, "PASTED: G# LANE #")                  \
     X(PastedLocksLost, "PASTED, SOME LOCKS LOST")           \
     X(LockCleared, "LOCK CLEARED")                          \
     X(LocksCleared, "# LOCKS CLEARED")                      \
@@ -328,6 +334,7 @@
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
+    X(NeedsTwoSides, "NEEDS A STEREO SOUND")                \
     X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
     X(HitsFirst, "TURN HITS FIRST")                         \
     X(AlwaysStruck, "SOUND ALWAYS STRIKES")                 \
@@ -352,7 +359,7 @@
     X(LaneFollows, "IT FOLLOWS LANE #")            \
     X(NothingToThin, "NOTHING TO THIN HERE")       \
     X(ThinRestsIt, "HOME'S THIN RESTS IT")         \
-    X(WorldsBusy, "BOTH WORLDS ARE BUSY")          \
+    X(WorldsBusy, "ALL WORLDS ARE BUSY")           \
     X(OneWorldHere, "ONE WORLD HERE")                       \
     X(NoStepsYet, "NO STEPS YET")                  \
     X(LaneNoSteps, "LANE # OUT: EMPTY")            \

@@ -1,7 +1,7 @@
 // MIDI OUT cabled into MIDI IN, straight or through a box that passes on what it hears: what Folly sends comes back. This knows its own messages again, by
 // their order: on a cable they come back as they went, one after another. A keyboard or a sequencer doesn't do that, so it is only believed (looped) after
 // kSure in a row, and from then on each message sent takes away one that comes in, never more: a key struck on the same note at the same moment is still
-// heard. One clock tick is like any other machine's, so one that is back proves nothing, only one that isn't. What THRU passed on is, until it is sure,
+// heard. One clock tick is like any other machine's, so one that is back proves nothing, only one that isn't. What THRU or a lane on OUT ONLY passed on is, until it is sure,
 // only taken for back within kNear: the same key again at a sixty-fourth's distance is a new one. The audio interrupt's alone. ctest midi_gear.
 #pragma once
 #include <stdint.h>
@@ -23,7 +23,7 @@ class Echo {
         if (n_ == kRoom) drop();
         e_[(from_ + n_++) & (kRoom - 1)] = {status, (uint8_t)(d1 | (passed ? kPassed : 0)), d2, t};
     }
-    // Bytes as they went to the socket: whole messages, all of three bytes or one alone. `passed`: THRU's, that came in
+    // Bytes as they went to the socket: whole messages, all of three bytes or one alone. `passed`: it came in, and THRU or a key's lane sends it on
     void sent(const uint8_t* b, int n, uint32_t now, bool passed = false) {
         if (n < 3) { sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now, passed); return; }
         for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // count-ok: a MIDI message
@@ -38,6 +38,7 @@ class Echo {
             const bool own = !(m.d1 & kPassed), near = (uint8_t)(t - m.at) <= kNear;
             if (m.status != s || (m.d1 & ~kPassed) != e.data1 || m.d2 != e.data2 || !(own || near || looped_)) continue;
             m.status = 0;
+            own_ = own;
             if (own && data) {
                 for (; k > 0; --k) drop();
                 if (run_ < kSure) ++run_;
@@ -51,6 +52,7 @@ class Echo {
         return false;
     }
     bool looped() const { return looped_; }
+    bool own() const { return own_; }   // the last that came back was a lane's: until a loop is sure, a player can have struck the same
     void quiet(uint32_t now) { old((uint8_t)(now / kTick)); }   // time goes on with nothing sent or heard
 
     static uint8_t statusOf(const Event& e) {
@@ -80,7 +82,7 @@ class Echo {
     void old(uint8_t now) { while (n_ && (!e_[from_].status || (uint8_t)(now - e_[from_].at) > kWait)) drop(); }
     Sent e_[kRoom];
     int from_ = 0, n_ = 0, run_ = 0, lost_ = 0;
-    bool looped_ = false;
+    bool looped_ = false, own_ = false;
 };
 static_assert((int)Type::NoteOff == 1 && (int)Type::PitchBend == 7, "Echo::statusOf counts the types");
 

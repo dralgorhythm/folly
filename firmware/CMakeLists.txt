@@ -248,12 +248,6 @@ if(DBOY_FILL_LOAD)
     target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FILL_LOAD=${DBOY_FILL_PERCENT})
 endif()
 
-# Four Worlds a Ground in place of two (core/Capacity.h): the rule that shares the blocks out holds them (app/WorldSlots.h), and a card times them first.
-option(DBOY_FOUR_WORLDS "Four Worlds a Ground (staged: not yet timed on the board)" OFF)
-if(DBOY_FOUR_WORLDS)
-    target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_FOUR_WORLDS=1)
-endif()
-
 # The screen's bus (#75, board/Lcd.cpp).
 option(DBOY_LCD_SOFT_EDGES "Slower edges on the screen's lines, for less noise near the codec (staged: not yet verified on the board)" OFF)
 if(DBOY_LCD_SOFT_EDGES)
@@ -270,7 +264,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, up to the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 999424)   # 976 KB. How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 1015808)   # 992 KB. How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()

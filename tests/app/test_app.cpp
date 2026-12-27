@@ -1901,7 +1901,7 @@ static void testPatterns() {   // (the SONG screen is cut, L11)
 }
 
 static void testEmptyPattern() {
-    auto empties = [](Rig& r) { r.shiftKey(Key::Clear); r.shiftKey(Key::Clear); };
+    auto empties = [](Rig& r) { r.shiftKey(Key::Clear); r.sv.now += 200; r.shiftKey(Key::Clear); };
     auto same = [](Rig& r, const Ground& p) { return memcmp(&r.pj->grounds[r.tp.pat], &p, sizeof(Ground)) == 0; };
     Rig r;
     auto L0 = r.lane(0);
@@ -1952,6 +1952,34 @@ static void testEmptyPattern() {
     r.tp.pat = 1;
     r.shiftKey(Key::Clear);
     ok(laneEd(*r.pj, 1, 0).eu, "and on another Ground, too");
+
+    {   // the question ends with its words, and with whatever else the hand does: an answer nobody can see is no answer
+        const auto asks = [](const char* after, auto&& other) {
+            Rig q;
+            q.shiftKey(Key::Clear);
+            ok(has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("asked before ") + after + ": " + q.toast());
+            q.sv.now += 1000;
+            other(q);
+            const std::unique_ptr<Project> now(new Project(*q.pj));
+            q.sv.now += 200;
+            q.shiftKey(Key::Clear);
+            ok(!memcmp(&now->grounds[0], &q.pj->grounds[0], sizeof(Ground)) && has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("after ") + after + " it asks afresh: " + q.toast());
+        };
+        asks("a page key", [](Rig& q) { q.key(Key::Osc1); });
+        asks("a lane key", [](Rig& q) { q.ui->layerDown(2); q.ui->layerUp(2); });
+        asks("a knob", [](Rig& q) { q.ui->turn(0, 1); });
+        asks("the small ring alone", [](Rig& q) { q.key(Key::Clear); });
+        asks("its words are gone", [](Rig& q) { q.sv.now += 6000; q.ui->tick(); ok(!has(q.toast(), "AGAIN"), "the words go: " + q.toast()); });
+        Rig b;
+        const std::unique_ptr<Project> was(new Project(*b.pj));
+        b.shiftKey(Key::Clear);
+        b.sv.now += 60;
+        b.shiftKey(Key::Clear);
+        ok(same(b, was->grounds[0]), "a bounce of the press that asked is no answer");
+        b.sv.now += 1000;
+        b.shiftKey(Key::Clear);
+        ok(has(b.toast(), "GROUND 1 EMPTIED"), "and the next press is: " + b.toast());
+    }
 
     for (Key k : {Key::File, Key::PartK}) {
         Rig s;
@@ -2005,7 +2033,7 @@ static void testClearDrivenLane() {
         for (LaneHead& h : g.lanes) h.euK = 0, setSource(h, SRC_STEPS);   // a Ground of nothing but driven lanes: SHIFT + CLEAR twice empties it
         for (int l = 0; l < kLanes; ++l) for (int s = 0; s < cap::kMaxSteps; ++s) setStepOn(stepAt(g, l, s), false);
         setSource(g.lanes[0], source);
-        r.shiftKey(Key::Clear); r.shiftKey(Key::Clear);
+        r.shiftKey(Key::Clear); r.sv.now += 200; r.shiftKey(Key::Clear);
         ok(!lanePlaysOn(*r.pj, g, 0) && has(r.toast(), "GROUND 1 EMPTIED"), "SHIFT + CLEAR empties a Ground only a world or a leader plays: " + r.toast());
     }
 }
@@ -2185,6 +2213,67 @@ static void testCost() {
     r.sv.now += 1000; r.ui->tick();
     r.ui->keyDown(Key::Spare); r.turn(1, -3); r.ui->keyUp(Key::Spare); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: ALL WIDTH"), "a knob of everything's is named so: " + r.toast());
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
+    {   // ... and only such a knob: another page's own knobs start at the same number as everything's (Binding.h), and are nobody's ALL
+        Rig o;
+        const auto undone = [&]() { o.sv.now += 1000; o.ui->tick(); o.key(Key::SongK); const std::string t = o.toast(); o.sv.now += 3000; o.ui->tick(); return t; };
+        o.key(Key::Amp); ok(o.ui->mode() == Mode::Movers && !o.ui->wholeMix() && o.label(0) == "TO FILTER", "MOD, the lane's: " + o.labels(0));
+        o.turn(0, 3); { const std::string t = undone(); ok(has(t, "UNDONE: LANE 1 TO FILTER") && !has(t, "ALL"), "a lane's mover is not ALL: " + t); }
+        o.turn(4, 1); { const std::string t = undone(); ok(has(t, "UNDONE: LANE 1 RATE") && !has(t, "ALL"), "nor its RATE: " + t); }
+        o.key(Key::Lane);
+        o.ui->keyDown(Key::Amp); o.turn(5, 3); o.ui->keyUp(Key::Amp);   // the hold on HOME: the lane's FILTER
+        { const std::string t = undone(); ok(has(t, "UNDONE: LANE 1 TO FILTER") && !has(t, "ALL"), "a mover made by the hold is named as its knob on MOVERS: " + t); }
+        o.ui->keyDown(Key::Amp); o.turn(1, 3); o.ui->keyUp(Key::Amp);   // ... and ALL FILTER: the mix's
+        { const std::string t = undone(); ok(has(t, "UNDONE: ALL TO FILTER"), "and the mix's says ALL: " + t); }
+        o.key(Key::Info); o.turn(0, 1); { const std::string t = undone(); ok(has(t, "UNDONE:") && !has(t, "ALL"), "a chord is not ALL: " + t); }
+    }
+    {   // a TEMP hold is one gesture: once the key is let go, UNDO finds of it only the knob that stayed, and says that one
+        Rig o;
+        const auto undone = [&]() { o.sv.now += 1000; o.ui->tick(); o.key(Key::SongK); const std::string t = o.toast(); o.sv.now += 3000; o.ui->tick(); return t; };
+        const auto home = [&]() { o.ui->keyUp(Key::StepK); o.run(6000); o.ui->tick(); };
+        o.key(Key::Lane);
+        ok(o.label(0) == "TEMPO" && o.label(1) == "ALL FILTER", "HOME: " + o.labels(0));
+        const float bpm = o.pj->bpm;
+        const std::string filter = o.val(1);
+        o.ui->keyDown(Key::StepK); o.turn(0, 10); o.turn(1, 6); home();
+        ok(o.pj->bpm != bpm && o.val(1) == filter, "TEMP let go: the TEMPO stays, the filter is home: " + o.val(0) + ", " + o.val(1));
+        { const std::string t = undone(); ok(has(t, "UNDONE: TEMPO") && o.pj->bpm == bpm, "UNDO says the TEMPO, which is what it takes back: " + t); }
+        o.ui->keyDown(Key::StepK); o.turn(1, 6); o.turn(0, 10); home();
+        { const std::string t = undone(); ok(has(t, "UNDONE: TEMPO") && o.pj->bpm == bpm, "in the other order too: " + t); }
+        o.ui->keyDown(Key::StepK); o.turn(1, 6); o.key(Key::Add); home();
+        ok(o.val(1) != filter, "a tweak kept with the dot stays: " + o.val(1));
+        { const std::string t = undone(); ok(has(t, "UNDONE: ALL FILTER") && o.val(1) == filter, "and UNDO names it, the next hold being a fresh one: " + t); }
+        o.ui->keyDown(Key::StepK); o.turn(0, 10); o.turn(1, 6); o.key(Key::Add); home();
+        { const std::string t = undone(); ok(has(t, "UNDONE: TEMP") && !has(t, "TEMPO") && o.pj->bpm == bpm && o.val(1) == filter, "a knob that stayed and a tweak kept: UNDO takes both and names the hold: " + t); }
+    }
+    {   // mutes that land on one line are called what they are, when they are all there is on it
+        Rig o;
+        const auto mute = [&](int l) { o.ui->keyDown(Key::Mute); o.ui->layerDown(l); o.ui->layerUp(l); o.ui->keyUp(Key::Mute); };
+        const auto line = [&]() { for (int i = 0; i < 40 && (mutePending(o.tp, 0) || mutePending(o.tp, 1) || mutePending(o.tp, 2)); ++i) { o.run(6000); o.ui->tick(); } o.sv.now += 3000; o.ui->tick(); };
+        const auto undone = [&]() { o.key(Key::SongK); const std::string t = o.toast(); o.sv.now += 3000; o.ui->tick(); return t; };
+        o.pj->hand[0] = cardId("D01");
+        o.key(Key::Play); o.run(6000); o.ui->tick();
+        mute(0); mute(1); mute(2);
+        ok(mutePending(o.tp, 0) && mutePending(o.tp, 1) && mutePending(o.tp, 2), "three mutes wait for the line");
+        line();
+        ok(laneMuted(*o.pj, o.tp, 0) && laneMuted(*o.pj, o.tp, 2), "three mutes landed");
+        { const std::string t = undone(); ok(has(t, "UNDONE: 3 MUTES") && !laneMuted(*o.pj, o.tp, 0) && !laneMuted(*o.pj, o.tp, 2), "UNDO calls them mutes: " + t); }
+        mute(0); mute(1); mute(2);
+        for (int i = 0; i < 200; ++i) { o.sv.now += 10; o.ui->tick(); }   // (pressed well before the line: UNDO has looked at the presses before it comes)
+        line();
+        { const std::string t = undone(); ok(has(t, "UNDONE: 3 MUTES") && !laneMuted(*o.pj, o.tp, 1), "pressed early or as the line comes: " + t); }
+        mute(1); line();
+        { const std::string t = undone(); ok(has(t, "UNDONE: MUTE OF LANE 2"), "one is named with its lane, as before: " + t); }
+        mute(0); mute(1); mute(2);
+        o.key(Key::SongK); ok(has(o.toast(), "CALLED OFF: MUTE OF LANE 3"), "UNDO calls the newest off: " + o.toast());
+        line();
+        { const std::string t = undone(); ok(has(t, "UNDONE: 2 CHANGES ON THE LINE"), "after a call-off the count is no longer sure: the plain words: " + t); }
+        const auto waitsCard = [&]() { static UiFrameState f; f = UiFrameState(); o.ui->frame(f); return f.wait.card[0]; };
+        mute(0); o.ui->keyDown(Key::Glob); o.tap(0); o.ui->keyUp(Key::Glob); mute(1);
+        ok(waitsCard() && mutePending(o.tp, 0) && mutePending(o.tp, 1), "two mutes and a card wait");
+        for (int i = 0; i < 40 && waitsCard(); ++i) { o.run(6000); o.ui->tick(); }
+        line();
+        { const std::string t = undone(); ok(has(t, "UNDONE:") && !has(t, "MUTES"), "a card among them: not MUTES: " + t); }
+    }
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
         Ladder fresh;
@@ -2679,12 +2768,15 @@ static void testLearn() {
         r.sv.now += 500; r.key(Key::Clear);
         ok(r.ui->controllers().count() == 2 && r.ui->controllers().at(0).cc == 74 && r.ui->controllers().at(1).cc == 76 && has(r.toast(), "CC 75 FORGOTTEN"), "the ring forgets the row, and the rest stay in order: " + r.toast());
         ok(!memcmp(&was, r.pj, sizeof was), "and nothing in the song moves");
-        r.sv.now += 3000; r.key(Key::SongK);   // UNDO keeps no record of a forget: it says so, and what it would take back instead (the PAN taught first was turned by its controller)
-        ok(has(r.toast(), "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES") && !memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 2, "UNDO straight after a forget asks, and takes nothing back: " + r.toast());
+        r.sv.now += 3000; r.key(Key::SongK);   // UNDO straight after a forget is the list's; the next one is the song's (the PAN taught first was turned by its controller)
+        ok(has(r.toast(), "UNDONE: CC 75") && !memcmp(&was, r.pj, sizeof was) && r.ui->controllers().find(75, 0) >= 0, "UNDO straight after a forget has the row again, and leaves the song alone: " + r.toast());
         r.sv.now += 500; r.key(Key::SongK);
-        ok(has(r.toast(), "UNDONE") && memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 2, "the second press undoes the song's last change, as on any page: " + r.toast());
+        ok(has(r.toast(), "UNDONE") && memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 3, "the next press undoes the song's last change, as on any page: " + r.toast());
         r.shiftKey(Key::SongK);
         ok(!memcmp(&was, r.pj, sizeof was), "and REDO has it again");
+        ok(r.ui->controllers().at(1).cc == 75 && r.val(4) == "2/3", "the row is in its old place, and under the hand: " + r.val(4));
+        r.sv.now += 3000; r.key(Key::Clear); r.sv.now += 500; r.key(Key::Clear);
+        ok(r.ui->controllers().count() == 2 && r.ui->controllers().find(75, 0) < 0, "forgotten again");
         r.ui->midiKnobs();
         ok(!has(r.sv.controllers, "75 1") && has(r.sv.controllers, "76 5"), "the card has it so: " + r.sv.controllers);
         for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.key(Key::Clear); }
@@ -3665,9 +3757,9 @@ static void testMidiMap() {
         c.turn(0, 1);
         c.sv.now += 3000; c.ui->tick();
         c.key(Key::SongK);
-        ok(has(c.toast(), "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES") && !memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) != clock, "after CLOCK IN's turn UNDO asks: the song stays, and so does the cable: " + c.toast());
+        ok(has(c.toast(), "UNDONE: CLOCK IN") && !memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) == clock, "UNDO after CLOCK IN's turn takes it back, and leaves the song alone: " + c.toast());
         c.sv.now += 500; c.key(Key::SongK);
-        ok(has(c.toast(), "UNDONE") && memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) != clock, "the second press is the song's undo: " + c.toast());
+        ok(has(c.toast(), "UNDONE") && memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) == clock, "the next press is the song's undo: " + c.toast());
     }
     // Nine dots and INFO: CABLES, then LANES, whose knobs are the selected lane's
     Rig r2;
@@ -3675,27 +3767,27 @@ static void testMidiMap() {
     ok(r2.ui->projSub() == 1 && r2.ui->onCables(), "nine dots and INFO: CABLES");
     r2.key(Key::Right);
     ok(r2.ui->onWires() && !r2.ui->onCables(), "the arrow: LANES");
-    ok(r2.labels(0) == "HEARS,BASE NOTE,SENDS TO,AS NOTE" || r2.labels(0) == "HEARS,TRIG NOTE,SENDS TO,AS NOTE", "a lane's knobs: " + r2.labels(0));
-    ok(r2.labels(4) == "VOICES 1,PRIO 1,PLAYS,PATCH", "and below: " + r2.labels(4));
-    ok(r2.val(0) == "CH 1" && r2.val(2) == "SAME, CH 1" && r2.val(3) == "AS PLAYED" && r2.val(6) == "HERE + OUT" && r2.val(7) == "LEAVE", "lane 1: " + r2.val(0) + ", " + r2.val(2) + ", " + r2.val(6));
+    ok(r2.labels(0) == "SENDS TO,PLAYS,AS NOTE,PATCH", "a lane's knobs: " + r2.labels(0));
+    ok(r2.labels(4) == "HEARS,BASE NOTE,VOICES 1,PRIO 1" || r2.labels(4) == "HEARS,TRIG NOTE,VOICES 1,PRIO 1", "and below: " + r2.labels(4));
+    ok(r2.val(4) == "CH 1" && r2.val(0) == "SAME, CH 1" && r2.val(2) == "AS PLAYED" && r2.val(1) == "HERE + OUT" && r2.val(3) == "LEAVE", "lane 1: " + r2.val(4) + ", " + r2.val(0) + ", " + r2.val(1));
     for (int i = 0; i < 8; ++i) r2.key(Key::Down);
-    ok(r2.ui->sel() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2", "lane 9: " + r2.val(1));
+    ok(r2.ui->sel() == 8 && r2.label(5) == "TRIG NOTE" && r2.val(5) == "38 D2", "lane 9: " + r2.val(5));
     r2.pj->sounds[8].role = (uint8_t)Role::Lead;
-    ok(r2.val(2) == "SAME, CH 9", "a lead there: the channel its notes go out on: " + r2.val(2));
+    ok(r2.val(0) == "SAME, CH 9", "a lead there: the channel its notes go out on: " + r2.val(0));
     r2.pj->sounds[8].role = (uint8_t)Role::Snare;
-    r2.turn(1, 2);
-    ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
-    r2.turn(0, -10);
-    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(0) == "OFF" && r2.cell(1).dis, "HEARS down to OFF; the note is then unused");
-    r2.turn(0, 30);
+    r2.turn(5, 2);
+    ok(r2.pj->sounds[8].midiNote == 40, "the knob sets the trigger note");
+    r2.turn(4, -10);
+    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(4) == "OFF" && r2.cell(5).dis, "HEARS down to OFF; the note is then unused");
+    r2.turn(4, 30);
     ok(r2.pj->sounds[8].midiCh == 16, "HEARS stops at 16");
-    r2.turn(2, 3); r2.turn(3, 200); r2.turn(7, 12); r2.turn(6, 9);
-    ok(r2.val(2) == "CH 3" && r2.pj->sounds[8].out.note == 128 && r2.val(6) == "HERE ONLY" && r2.pj->sounds[8].out.patch == 12, "each stops at its end: " + r2.val(2) + ", " + r2.val(3) + ", " + r2.val(6) + ", " + r2.val(7));
-    ok(r2.cell(2).dis && r2.cell(3).dis && r2.cell(7).dis, "HERE ONLY: nothing goes out, and the knobs of what goes out say so");
+    r2.turn(0, 3); r2.turn(2, 200); r2.turn(3, 12); r2.turn(1, 9);
+    ok(r2.val(0) == "CH 16" && r2.pj->sounds[8].out.note == 128 && r2.val(1) == "HERE ONLY" && r2.pj->sounds[8].out.patch == 12, "each stops at its end: " + r2.val(0) + ", " + r2.val(2) + ", " + r2.val(1) + ", " + r2.val(3));
+    ok(r2.cell(0).dis && r2.cell(2).dis && r2.cell(3).dis, "HERE ONLY: nothing goes out, and the knobs of what goes out say so");
     r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK);
     ok(!r2.pj->sounds[8].out.ch && !r2.pj->sounds[8].out.note && !r2.pj->sounds[8].out.plays && !r2.pj->sounds[8].out.patch, "UNDO, a knob at a time");
     r2.ui->layerDown(3); r2.ui->layerUp(3);
-    ok(r2.ui->sel() == 3 && r2.val(0) == "CH 4", "a lane key picks the lane here too");
+    ok(r2.ui->sel() == 3 && r2.val(4) == "CH 4", "a lane key picks the lane here too");
     r2.key(Key::Up);
     ok(r2.ui->sel() == 2, "UP: the lane before");
     r2.key(Key::Info); ok(r2.ui->onChords(), "INFO alone from there: HARMONY");
@@ -4966,6 +5058,25 @@ static void testSampleBrowser() {
         }
     };
 
+    {   // a look in SOUNDS that loads nothing: the sound page goes on naming what the lane plays, and SOUNDS opens where it was left
+        Card r;
+        const int start = r.lane(7).sample();
+        const std::string own = r.val(0);
+        r.key(Key::PartK);
+        const int was = r.ui->browseCat();
+        r.turn(1, 1); r.turn(4, 2); r.later(1000);
+        const int cat = r.ui->browseCat();
+        ok(r.ui->mode() == Mode::Browse && cat != was, "(SOUNDS, and CATEGORY moved)");
+        r.key(Key::Lane); r.soundKey(Key::Osc1);
+        ok(r.val(0) == own && !r.cell(0).pend && r.lane(7).sample() == start, "after a look in SOUNDS with no load the sound page names the lane's sample: " + r.val(0));
+        r.key(Key::PartK);
+        ok(r.ui->browseCat() == cat, "and SOUNDS opens in the folder it was left in");
+        r.key(Key::Lane); r.soundKey(Key::Osc1);
+        r.toFolder(0, "SNARE");
+        ok(r.cell(0).pend, "(the sound page's folder knob moved)");
+        r.key(Key::PartK);
+        ok(r.ui->browseCat() == cat, "the sound page's folder knob is not SOUNDS' place either");
+    }
     {   // the two moves
         Card r;
         const int start = r.lane(7).sample(), kicks = r.lib->catSize(r.cat("KICK"));
@@ -5294,7 +5405,7 @@ static void testSampleBrowser() {
         r.turn(1, -1);
         ok(!strcmp(r.lib->cats[r.ui->browseCat()], "VINYL"), "(one back)");
         r.key(Key::PartK);
-        ok(r.label(0) == "VINYL" && r.lane(7).sample() == s, "the folder chosen in FILE is the one the sample knob is in");
+        ok(r.label(0) == "FOLEY" && !r.cell(0).pend && r.lane(7).sample() == s, "the folder chosen in FILE is FILE's own: the sample knob names what the lane plays");
         r.key(Key::PartK);
         ok(r.ui->browseCat() == r.cat("VINYL"), "and FILE opens there again: it remembers");
         r.turn(4, 3);
@@ -6244,7 +6355,7 @@ static void testGlobalAndMod() {
     {   // another machine's START and song change, not listened to: the screen says so
         r.tp.startsIgnored = r.tp.startsIgnored + 1;
         r.ui->tick();
-        ok(has(r.toast(), "START IGNORED: CLOCK IN"), "a START nobody follows: " + r.toast());
+        ok(has(r.toast(), "NO START: SEE CABLES"), "a START nobody follows: " + r.toast());
         r.tp.midiLoops = 1;
         r.ui->tick();
         ok(has(r.toast(), "OUT GOES INTO IN"), "a cable from OUT to IN: " + r.toast());
@@ -6252,7 +6363,7 @@ static void testGlobalAndMod() {
         const int was = r.ui->loadedSlot();
         r.sv.saveSlot(4, *r.pj);
         r.ui->midiControl(c);
-        ok(r.ui->loadedSlot() == was && has(r.toast(), "SONG CHANGE IS OFF"), "a Program Change: " + r.toast());
+        ok(r.ui->loadedSlot() == was && has(r.toast(), "SONG CHANGE: SEE CABLES"), "a Program Change: " + r.toast());
     }
     r.tap(7);
     r.page(PG_SFLT);
@@ -8997,6 +9108,52 @@ static void testSecondEvening() {
         ok(!memcmp(&bass, &r.pj->sounds[5], sizeof(Sound)), "a lane with a sound kept it");
         r.key(Key::SongK);
         ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && groundEmpty(*r.pj, r.pj->grounds[1]) && r.pj->sounds[empty].engine == core::kNoUnit, "UNDO takes all of it back: " + r.toast());
+    }
+    {   // playing: C, the next Ground, P. The paste would change nothing on the Ground it came from, so it is meant for the one that waits
+        Rig r;
+        starter(r, "PORCH LIGHT");
+        const auto quiet = [&]() { r.sv.now += 3000; r.ui->tick(); };
+        r.key(Key::Play); r.run(6000); r.ui->tick();
+        const Ground one = r.pj->grounds[0], two = r.pj->grounds[1];
+        const auto twoAsWas = [&]() { return !memcmp(&r.pj->grounds[1], &two, sizeof two); };
+        ok(memcmp(one.steps, two.steps, sizeof one.steps) != 0, "two Grounds that differ");
+        r.shiftKey(Key::Copy); quiet();
+        r.key(Key::Right);
+        ok(r.tp.playing && r.tp.pat == 0 && r.tp.nextPat == 1, "Ground 2 waits for its line");
+        r.shiftKey(Key::Paste);
+        ok(has(r.toast(), "PASTED TO GROUND 2") && !memcmp(r.pj->grounds[1].steps, one.steps, sizeof one.steps), "the Ground goes where the player turned, and the words say it: " + r.toast());
+        ok(!memcmp(&r.pj->grounds[0], &one, sizeof one) && r.tp.pat == 0 && r.tp.nextPat == 1, "the Ground that plays is as it was, and the next still waits");
+        quiet();
+        r.key(Key::SongK);
+        ok(has(r.toast(), "STAYING ON GROUND 1") && r.tp.nextPat < 0 && !twoAsWas(), "UNDO calls off what waits first, as ever: " + r.toast());
+        quiet();
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: PASTE ON GROUND 2") && twoAsWas(), "and then takes the paste back, by its Ground: " + r.toast());
+        quiet();
+        r.key(Key::Right); r.tap(2); r.key(Key::Copy); quiet();   // a lane, the same way
+        r.key(Key::Paste);
+        ok(r.tp.nextPat == 1 && has(r.toast(), "PASTED: G2 LANE 3") && !memcmp(&r.pj->grounds[1].steps[stepPos(2, 0)], &one.steps[stepPos(2, 0)], sizeof(StepCore) * kMaxSteps), "a lane pasted on itself goes to the Ground that waits: " + r.toast());
+        quiet();
+        r.key(Key::SongK); quiet(); r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: PASTE ON LANE 3 OF GROUND 2") && twoAsWas(), "and UNDO names it: " + r.toast());
+        quiet();
+        r.key(Key::Right); r.tap(4); r.key(Key::Paste);   // another lane: that changes something here, so it is meant here
+        ok(r.tp.nextPat == 1 && has(r.toast(), "PASTED TO LANE 5") && twoAsWas() && !memcmp(&r.pj->grounds[0].steps[stepPos(4, 0)], &one.steps[stepPos(2, 0)], sizeof(StepCore) * kMaxSteps), "a lane pasted on another lane stays on the Ground that plays: " + r.toast());
+        quiet();
+        r.key(Key::SongK); quiet(); r.key(Key::SongK); quiet();
+        ok(!memcmp(&r.pj->grounds[0], &one, sizeof one), "(the Ground is the copy again)");
+        r.key(Key::Right);
+        r.pj->grounds[0].steps[stepPos(0, 3)].vel ^= 1;   // (the Ground has changed since the copy)
+        r.shiftKey(Key::Paste);
+        ok(r.tp.nextPat == 1 && has(r.toast(), "PASTED TO GROUND 1") && twoAsWas() && !memcmp(r.pj->grounds[0].steps, one.steps, sizeof one.steps), "a Ground that is no longer the copy takes the paste itself, as ever: " + r.toast());
+    }
+    {   // stopped, the next Ground is there at once, and nothing waits: as ever
+        Rig r;
+        starter(r, "PORCH LIGHT");
+        const Ground one = r.pj->grounds[0];
+        r.shiftKey(Key::Copy);
+        r.shiftKey(Key::Paste);
+        ok(has(r.toast(), "PASTED TO GROUND 1") && !memcmp(r.pj->grounds[0].steps, one.steps, sizeof one.steps), "stopped, a paste on itself stays: " + r.toast());
     }
 }
 

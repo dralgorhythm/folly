@@ -4,7 +4,6 @@
     */src/app/Take.cpp.*(.text .text.*)
     */src/app/Toasts.cpp.*(.text .text.*)
     */src/app/SampleCache.cpp.*(.text .text.*)
-    */src/app/KnobHand.cpp.*(.text._ZN3app8KnobHand* .text._ZNK3app8KnobHand* .text._ZZN3app8KnobHand* .text._ZN3app9SongKnobs6turned* .text._ZN3app9SongKnobs8returned*)
     */src/app/Params.cpp.*(.text._ZN3app[^15]* .text._ZN3app1[^16]* .text._ZNK3app* .text._ZN3app11[^s]*)
     */src/app/Model.cpp.*(.text._ZN3app3v107setLock* .text._ZN3app3v1010makeGround* .text._ZN3app3v1010keepPhrase* .text._ZN3app3v109lockKeyOf*
                           .text._ZN3app3v109setEngine* .text._ZZN3app13rowGroundBars* .text._ZN3app11rowKitsFree* .text._ZN3app3v1010removeLock*

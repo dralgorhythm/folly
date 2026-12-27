@@ -127,12 +127,24 @@ public:
     // The gesture goes on: what it has changed since is looked for (a key let go, a hold that has lasted).
     void more() { if (own_ && !away()) at_ = 0; }
     // A change posted for its line: the name of the gesture it is when it lands.
-    void lands(const char* what, bool wide = false) {
+    // `many`: what several of its kind on one line are called (MUTES), where they are all there is on it.
+    void lands(const char* what, bool wide = false, const char* many = nullptr) {
         landing_.clear();
         landing_.add(what);
         landingWide_ = landingWide_ || wide;
+        if (!tp_.playing) noneWait();   // (stopped, it is done at once: nothing waits for a line)
+        else {
+            alike_ = many && (!posted_ || many_ == many) ? (uint8_t)(alike_ + 1) : 0;
+            many_ = many;
+            ++posted_;
+        }
         posts();
     }
+    // The count of what waits is no longer sure (one was called off, the song stopped): the next landing is named the plain way.
+    void noneWait() { alike_ = posted_ = 0; many_ = nullptr; }
+    // n landed on one line: were they all that was posted, and all of one kind? Then they are named as that (3 MUTES).
+    bool alike(uint32_t n) const { return n > 1 && many_ && alike_ == n && posted_ == n; }
+    void manyName(uint32_t n) { tag_.name.clear(); tag_.name.num((int)n).ch(' ').add(many_); }
     void posts() { postedAt_ = j_.undos(); postedIn_ = opens_; }   // something waits for its line from this press on (a Ground too: it changes no value when it lands)
     // After ready(): the last gesture is what the press that posted the newest change did besides (a kit's tags, a phrase kept for a card).
     bool besidePost() const { return j_.undos() && j_.undos() == postedAt_ + 1 && j_.undoTag().opened == postedIn_; }   // (a take written since is another)
@@ -375,6 +387,8 @@ private:
     Tag tag_;                          // the gesture's, given to the journal when a change of it is found
     Str<cap::kUndoName> landing_, with_;   // (with_: what landed inside the gesture going on, named with it)
     bool landingWide_ = false;
+    const char* many_ = nullptr;         // the word for several of the kind posted last, and how many of that kind in a row wait for the line
+    uint8_t alike_ = 0, posted_ = 0;
     bool own_ = false;                 // what is found is the open gesture's (false: it follows from the last one)
     bool wide_ = false, restDue_ = false, lateLook_ = false;
     int postedAt_ = -1;   // the gestures there were when a change was last posted

@@ -340,7 +340,6 @@ static void testSampler(const SampleLib& lib) {
     ok(v.active() >= 1, "a stale handle does not release a later hit");
 }
 
-
 // The resolver (audio/Resolver.h, S12): eff follows base a block later, word by word, with the words that moved as dirty bits; a note's
 // locks resolve over eff exactly as makePatch laid them over the part's pages; parameter ids find their place
 static void testResolver() {
@@ -390,7 +389,7 @@ static void testResolver() {
         ok(res.recompose() == whole, "asked for all: all of them, at once");
         pj->fx.reverb[0] ^= 1;
         turn();
-        res.lay(audio::Resolver::kNoSound, nullptr, pj->fx);
+        res.lift(pj->fx);
         ok(res.recompose(kSounds, res.inTurn()) == whole && res.fx().reverb[0] == pj->fx.reverb[0], "a sound laid on or taken off: no turns in that block");
     }
     {   // a pedal's turn: a lane a block follows it, none when the block has no room, each in its turn; what is not an engine's knob never waits

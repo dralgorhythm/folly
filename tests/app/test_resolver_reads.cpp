@@ -1,5 +1,5 @@
 // The main loop reads what the audio interrupt writes: Resolver::moved() (Instrument::watch(), once a pass) while a sound goes on trial, comes off
-// or moves to another lane (Instrument::takeTrial -> Resolver::lay, in a block). The interrupt is tried at every instruction of moved()
+// or moves to another lane (Instrument::takeTrial -> Resolver::lay or lift, in a block). The interrupt is tried at every instruction of moved()
 // (AtEveryInstruction.h). K20 stopped on the board here: a trial ended between moved()'s read of the trial's lane and its read of the trial's pointer.
 #include <stdio.h>
 #include <string.h>
@@ -31,23 +31,23 @@ int main() {
     res.recompose();
 
     // what a trial is, as before: the lane plays the trial, and the project's again when it ends
-    res.lay(3, &trial[0], pj.fx);
+    res.lay(3, trial[0], pj.fx);
     res.recompose();
     check(res.eff(3).trim == trial[0].trim && res.eff(2).trim == pj.sounds[2].trim, "a lane on trial plays the trial, the others their own");
-    res.lay(5, &trial[1], pj.fx);
+    res.lay(5, trial[1], pj.fx);
     res.recompose();
     check(res.eff(5).trim == trial[1].trim && res.eff(3).trim == pj.sounds[3].trim, "the trial moves to another lane: the first plays its own again");
-    res.lay(Resolver::kNoSound, nullptr, pj.fx);
+    res.lift(pj.fx);
     res.recompose();
     check(res.eff(5).trim == pj.sounds[5].trim && !res.moved(), "the trial ends: the project's again, and nothing left to look at");
 
     if (!every_instruction::kCanStep) {
         printf("resolver_reads: the interrupt at every instruction was NOT run (it needs x86-64 Linux)\n");
     } else {
-        const auto interrupt = [] { if (gTo == Resolver::kNoSound) res.lay(gTo, nullptr, pj.fx); else res.lay(gTo, &trial[gAs], pj.fx); };
+        const auto interrupt = [] { if (gTo == Resolver::kNoSound) res.lift(pj.fx); else res.lay(gTo, trial[gAs], pj.fx); };
         const auto run = [&](int from, int to, const std::string& what) {
-            res.lay(Resolver::kNoSound, nullptr, pj.fx);
-            if (from != Resolver::kNoSound) res.lay(from, &trial[0], pj.fx);
+            res.lift(pj.fx);
+            if (from != Resolver::kNoSound) res.lay(from, trial[0], pj.fx);
             res.recompose();
             gTo = to;
             gAs = 1;

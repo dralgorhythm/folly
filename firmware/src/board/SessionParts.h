@@ -24,7 +24,7 @@ class PartTour {
     // NewWorld: SWITCHYARD's depot in two Starters and in its own, their lanes riding it, then its knobs turned, then doors held. NewEngine: every synth lane on STRING's PIPE, then on BOW's three hands, then CELLO from silence, the card's bowed basses, and a lane through every engine by TYPE.
     // Keys: a lane played from its lane keys over the dearest Starter: a hand's worth of notes held and changed, eight lit, both with two knobs turned, then a take (#1929).
     // Fills: FILL held over the full mix, every lane rolling on the bar's last step with its locks, without a SCALE and with one: the sequencer's dearest block (tests/qemu/kernels.cpp, seq.step.fill).
-    // Worlds: WORLD's page, its first knob through every World there is, ten lanes playing (#1908); with DBOY_FOUR_WORLDS also four at once, and with TEMP held.
+    // Worlds: WORLD's page, its first knob through every World there is, ten lanes playing (#1908); then four at once, and with TEMP held.
     // Lists: SOUNDS on a lane that plays a sample, over a song, with the card's whole library: a category scrolled, category after category, then one role's sounds (#1873).
     // Cables: MIDI OUT cabled into MIDI IN and SYNC OUT into SYNC IN: ten lanes on ten channels with START and a clock, pulses at 2 a beat, then at 24, then CABLES open
     // while they come. What came back is counted (board/CableCount.h). Without the cables each part ends the same.

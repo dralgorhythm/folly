@@ -37,7 +37,7 @@ static const FxParamDef kComp[kFxParams] = {
 static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};
 static_assert(sizeof(kDuckSources) / sizeof(kDuckSources[0]) == cap::kSounds, "every sound can be DUCK's source");
 static const FxParamDef kCompDuck[kCompValues - kFxParams] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160), LST("SOURCE", kDuckSources, 0), LIN("FOLLOW", Pct, 0, 100, 0),
-    LIN("MOST", Db, 1, 24, 24, "NO LIMIT"), EXP("DUCK ATTACK", Ms, 4, 100, 4), EXP("DUCK HOLD", Ms, 4, 400, 4), LIN("TAILS", Pct, 0, 100, 0)};
+    LIN("MOST", Db, 1, 24, 24, "NO LIMIT"), LIN("DUCK ATTACK", Ms, 4, 100, 4), LIN("DUCK HOLD", Ms, 4, 400, 4), LIN("TAILS", Pct, 0, 100, 0)};
 static const FxParamDef kAmp[kFxParams] = {
     LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
     LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};
@@ -319,6 +319,8 @@ int fxStops(const FxSettings& fx, int view, int i) {
 
 void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     const fx::ModelDef* m = modelOf(fx, view);
+    if (view == FX_PUNCH && i == kPunchAmount && punchAmount(v) == 0) { out.add("OFF"); return; }   // (the centre: 63 and 64 read 0, app/FxParams.h)
+    if (view == FX_PUNCH && i == kPunchWidth && mixWidth(v) == 1.0f) { out.add("100%"); return; }   // (likewise: exactly as it came in)
     if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
     const int top = topOf(fx, view, i);
     formatFx(out, fxDef(view, i), v < top ? v : top);

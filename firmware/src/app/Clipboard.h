@@ -66,6 +66,20 @@ public:
         hasStep_ = false;
     }
     const LaneClip& lane() const { return lane_; }
+    // Is this lane the clip still: would a paste on it change nothing? (C, the next Ground, P: it is not meant for the lane it came from.)
+    bool laneIs(const Project& pj, int ground, int lane) const {
+        const Ground& g = pj.grounds[ground];
+        if (memcmp(&lane_.head, &g.lanes[lane], sizeof(LaneHead)) || memcmp(lane_.steps, &g.steps[stepPos(lane, 0)], sizeof(lane_.steps))) return false;
+        int n = 0;
+        for (int i = 0; i < g.nLocks; ++i) {
+            if (g.locks[i].pos / kMaxSteps != lane) continue;
+            StepLock k = g.locks[i];
+            k.pos = (uint16_t)(k.pos % kMaxSteps);
+            if (n == lane_.nLocks || memcmp(&k, &lane_.locks[n], sizeof(StepLock))) return false;
+            ++n;
+        }
+        return n == lane_.nLocks;
+    }
 
     // ---- a step. It and a lane are one clip: the last C counts
     bool hasStep() const { return hasStep_; }
@@ -95,6 +109,7 @@ public:
         hasPattern_ = true;
     }
     const GroundClip& pattern() const { return pattern_; }
+    bool patternIs(const Project& pj, int ground) const { return !memcmp(&pattern_.ground, &pj.grounds[ground], sizeof(Ground)); }   // (as laneIs)
 
     // ---- a card of the player's own (app/Mint.h): whole, so it can be made again in another song
     bool hasCard() const { return card_.id != 0; }

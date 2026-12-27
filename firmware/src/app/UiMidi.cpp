@@ -17,8 +17,22 @@ static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((u
 
 void Ui::midiIn(const midi::Event& e) {
     if (show_.on) return;   // (nobody is playing: a wire does not end the show, and changes nothing in it)
+    if (e.type == midi::Type::ControlChange || e.type == midi::Type::ProgramChange || e.type == midi::Type::NoteOn) {
+        came_ = {e, clock_.nowMs()};
+        if (onCables()) dirty();
+    }
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
-        if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
+        constexpr uint32_t kHalfMs = 20;   // the two halves of one fader come together
+        const bool near = movedCc_.channel == e.channel && clock_.nowMs() - movedCc_.at < kHalfMs;
+        if (midi::ControlMap::halfOf(e.data1) == movedCc_.cc && near && learned_.find(movedCc_.cc, e.channel) >= 0 && learned_.find(e.data1, e.channel) < 0) return;   // (the fine half of a fader that has a knob)
+        if (learnKnob_.kind) {
+            if (midi::ControlMap::names(e.data1)) return;
+            movedCc_ = {e.data1, e.channel, clock_.nowMs()};
+            learnFrom(e.data1, e.channel, e.data2);
+            return;
+        }
+        if (const int half = midi::ControlMap::halfOf(movedCc_.cc) == e.data1 && near && learned_.find(e.data1, e.channel) < 0 ? learned_.find(movedCc_.cc, e.channel) : -1; half >= 0 && clock_.nowMs() - learnedAt_ < kHalfMs)
+            learned_.at(half).cc = e.data1;   // (taught by its fine half, that came first)
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
         movedCc_ = {e.data1, e.channel, clock_.nowMs()};
         if (i >= 0) learned_.at(i).last = (int8_t)e.data2;
@@ -46,6 +60,8 @@ __attribute__((noinline)) void Ui::writeCables() {
 
 // What the sockets have to say on any page: another machine pressed START and nobody listens, or the two MIDI sockets are cabled together
 void Ui::cablesTick() {
+    constexpr uint32_t kPatchMs = 400;
+    if (tp_.patchWaits && clock_.nowMs() - turnAt_ >= kPatchMs) tp_.patchWaits = 0;
     if (tp_.startsIgnored != startsIgnored_) { startsIgnored_ = tp_.startsIgnored; say(tp_.wires.get(Wire::ClockIn) ? Toast::FollyLeads : Toast::StartIgnored); }
     if ((tp_.midiLoops != 0) != loops_) { loops_ = !loops_; if (loops_) say(Toast::OutIsIn); dirty(); }
 }
@@ -97,7 +113,24 @@ void Ui::morphTo(int cc) {
     dirty();
 }
 
+// The card came after the start: its two lists are read now, before one of ours is written over them. What was taught or turned meanwhile stays
+DBOY_COLD __attribute__((noinline)) void Ui::readLate() {
+    const LearnedList ours = learned_;
+    const Wires turned = tp_.wires;
+    const bool cables = !(turned == cablesKept_);
+    char text[LearnedList::kTextMax];
+    if (card_.readText(CardText::Controllers, text, sizeof(text), false)) learned_.parse(text);
+    if (card_.readText(CardText::Cables, text, sizeof(text), false)) tp_.wires.parse(text);
+    cablesKept_ = tp_.wires;
+    if (cables) tp_.wires = turned;
+    for (int i = 0; i < ours.count(); ++i) learned_.learn(ours.at(i).cc, ours.at(i).channel, ours.at(i).knob);
+    learnedDue_ = ours.count() > 0;
+    listsRead_ = true;
+    dirty();
+}
+
 void Ui::readControllers() {
+    listsRead_ = card_.cardProblem() == Toast::None;
     char text[LearnedList::kTextMax];
     if (card_.readText(CardText::Controllers, text, sizeof(text), false)) learned_.parse(text);
     if (card_.readText(CardText::Cables, text, sizeof(text), false)) tp_.wires.parse(text);
@@ -189,20 +222,76 @@ void Ui::forgetTaught(int i) {
     if (confirmed(Ask::Forget, l.channel * (kCcTop + 1) + l.cc, Toast::ForgetAgain, cc.c_str())) forget(i);   // (of this one: a row that moved meanwhile is asked about by itself)
 }
 
+// CABLES: a turn, or a run of them within a second, is one thing UNDO takes back
+void Ui::wireTurns(const Wires& was) {
+    const uint32_t now = clock_.nowMs();
+    if (!wireTurned_ || wiresBack_ || now - wireAt_ >= 1000) wiresWere_ = was;
+    wireTurned_ = true;
+    wiresBack_ = false;
+    if (goneBack_) gone_ = Learned{}, goneBack_ = false;   // (what was undone before this is no longer REDO's)
+    wireAt_ = now;
+    unkeptAt_ = undo_.undos() + 1;
+}
+
+void Ui::clearCables() {
+    Wires fresh;
+    if (tp_.wires == fresh) { say(Toast::SocketsNew); return; }
+    if (!confirmed(Ask::Sockets, 0, Toast::SocketsAgain)) return;
+    wireTurned_ = false;
+    wireTurns(tp_.wires);
+    tp_.wires = fresh;
+    turnAt_ = clock_.nowMs();   // (writeCables waits for the hand)
+    say(Toast::SocketsNew);
+}
+
+bool Ui::undoDevice(bool again) {
+    if (unkeptAt_ != undo_.undos() + 1) return false;   // (the song has changed since)
+    Str<40> what;
+    if (onCables() && wireTurned_ && wiresBack_ == again) {
+        for (int i = 0; i < kWireCount; ++i) if (tp_.wires.get((Wire)i) != wiresWere_.get((Wire)i)) { if (what.n) { what.clear(); what.add("THE SOCKETS"); break; } what.add(kWires[i].name); }
+        const Wires now = tp_.wires;
+        tp_.wires = wiresWere_;
+        wiresWere_ = now;
+        wiresBack_ = !again;
+    } else if (onTaught() && gone_.knob.kind && goneBack_ == again) {
+        what.add("CC ").num(gone_.cc);
+        if (again) learned_.forget(goneAt_);
+        else {   // (there is room: a controller taught since ends this)
+            learned_.learn(gone_.cc, gone_.channel, gone_.knob);
+            learned_.lastTo(goneAt_);
+            projectMode_.setTaughtRow(goneAt_);
+        }
+        goneBack_ = !again;
+        learnedDue_ = true;
+    } else return false;
+    say(again ? Toast::Redone : Toast::Undone, what.c_str());
+    dirty();
+    return true;
+}
+
 void Ui::forget(int i) {
     say(Toast::ControllerForgot, learned_.at(i).cc);
+    gone_ = learned_.at(i);
+    goneAt_ = i;
+    goneBack_ = false;
+    if (wiresBack_) wireTurned_ = wiresBack_ = false;   // (as in wireTurns)
     learned_.forget(i);
     learnedDue_ = true;
     unkeptAt_ = undo_.undos() + 1;
 }
 
-void Ui::learnFrom(int cc, int channel) {
+void Ui::learnFrom(int cc, int channel, int value) {
     const KnobRef r = learnKnob_;
     learnKnob_ = KnobRef{};
+    const int had = learned_.find(cc, channel);
+    const bool leaves = had >= 0 && !(learned_.at(had).knob == r);
+    gone_ = Learned{};   // (its controller, its knob or its room may be this one's now)
     if (!learned_.learn(cc, channel, r)) { say(Toast::ControllersFull); return; }
+    learned_.at(learned_.count() - 1).last = (int8_t)value;
+    learnedAt_ = clock_.nowMs();
     learnedDue_ = true;
     toasts_.pressed();
-    say(Toast::ControllerHas, learnName_.c_str(), cc);
+    say(leaves ? Toast::ControllerLeaves : Toast::ControllerHas, learnName_.c_str(), cc);
 }
 
 void Ui::midiControl(const midi::Control& c) {

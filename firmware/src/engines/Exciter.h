@@ -233,19 +233,26 @@ inline void strike(State& s, const Patch& p, float vel, float hardShift, float b
 // the hit is all there after the rise. ringS: how long the body rings (-60 dB): what it loses meanwhile is made up, as far as one pulse goes.
 // more: how much stronger the rubs are, for a body whose other modes don't fall in with them.
 EXCITER_COLD inline void rub(State& s, const Patch& p, float period, float ringS, float more = 1.0f) {
+    // No body turns faster than this, eleven octaves over the highest note: such a `period` (or none, or less than nothing) comes of a value from
+    // outside its knob's range, and the search below would never end (a float stops counting at 2^24). Its rubs come a pulse's width apart.
+    constexpr float kLeastTurn = 1.0f / 1024.0f;   // count-ok: samples
+    if (!(period >= kLeastTurn)) period = s.w > (float)lean::kCtl ? s.w : (float)lean::kCtl;
     float turns = 1.0f;
     while (turns * period < s.w || turns * period < (float)lean::kCtl) turns += 1.0f;   // (no pulse starts inside another)
     s.turns = turns;
     s.step = turns * period;
     s.rubsAll = s.rubs = (uint16_t)(p.rise / s.step);
     s.upLeft = p.rise;
+    const float x = 6.907755f * p.rise * p.invSr / ringS;   // what the body loses over the rise, in nepers
+    // A swell as high as the hit holds 1 + 2x/3 times its power, 15 dB on a short block of wood: two fifths of those dB are taken back, so the peak eases down.
+    const float ease = lean::fastExp2(-0.2f * lean::fastLog2(1.0f + x * (2.0f / 3.0f)));
+    s.env *= ease;
     s.up = s.env / p.rise;
     s.env = s.up;
     if (s.rubs == 0) return;
-    const float x = 6.907755f * p.rise * p.invSr / ringS;   // what the body loses over the rise, in nepers
     const float kept = x > 0.05f ? (1.0f - (1.0f - lean::fastExp2(-1.44269504f * x)) / x) / x : 0.5f - x * (1.0f / 6.0f);
     const float sum = kept * (float)(s.rubsAll + 1);
-    s.push = sum > more ? more / sum : 1.0f;
+    s.push = ease * (sum > more ? more / sum : 1.0f);
     s.force = s.push / (float)(s.rubsAll + 1);
     s.next = s.step;
 }

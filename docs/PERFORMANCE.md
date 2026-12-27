@@ -10,7 +10,7 @@ fast code in the `embedded-perf` skill.
   now borrow from the next, so the average limits what fits, and the load control thins the sound by the average too.
 - **Samples' memory:** the tightest of all. With a full card it is a few dozen KB over its floor.
 - **Flash:** nearly all of what lies over its floor is given out, so whatever adds code brings its own room. What is free today, and for whom: the issue labelled `queue`.
-- **Fast memory:** little in DTCM and ITCM, more in RAM_D1. The stack has about 1 KB more than the margin it must keep.
+- **Fast memory:** little in DTCM and ITCM, and little in RAM_D1 since it took more code (#1176). The stack has about 1 KB more than the margin it must keep.
 - **Screen:** on card K12 none of 74 pages took more than 33 ms for a picture. One picture did while presets were scrolled (106 ms).
 
 ## How sure a number is
@@ -211,7 +211,7 @@ last, for the card a release is cut from (`docs/RELEASE.md`). A list for ITCM pi
 
 ## Room that nobody uses yet
 
-- **Little SDRAM behind the packed code.** It has 976 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already. The other way is a table back in plain flash: fonts, the splash and the kits' tables went for 0.47 B of flash each byte (#1176), since they pack badly.
+- **Little SDRAM behind the packed code.** It has 992 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already. The samples pay nothing for a step when 16 KB more of what is only copied on (the code for ITCM and RAM_D1) stand before it: the heap has that part back. The other way is a table back in plain flash: fonts, the splash and the kits' tables went for 0.47 B of flash each byte (#1176), since they pack badly.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
 ## What nobody has measured
