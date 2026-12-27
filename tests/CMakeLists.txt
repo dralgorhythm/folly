@@ -21,6 +21,7 @@ add_compile_options(-ffunction-sections -fdata-sections)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../firmware/cmake/warnings.cmake)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     add_compile_options(${DBOY_CLEARED})
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-Werror=narrowing>)   # GCC only warns where the browser's compiler stops
 endif()
 
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
