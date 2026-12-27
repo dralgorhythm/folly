@@ -1483,7 +1483,7 @@ static void testTapesRemember(bool playing) {
         saidIn(r, 6000);
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
-        tapKey(r, Key::Clear); saidIn(r, 500); tapKey(r, Key::Clear);
+        for (int i = 0; i < 2; ++i) { r.ui->keyDown(Key::Clear); tapKey(r, Key::Ok); r.ui->keyUp(Key::Clear); saidIn(r, 500); }   // count-ok: asked, and the same again
         SlotInfo si;
         ok(!r.ui->slotInfo(0, si) && r.sv.card[0].empty(), "deleted, both of it: " + r.toast());
         tapKey(r, Key::SongK);

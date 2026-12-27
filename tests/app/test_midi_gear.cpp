@@ -141,6 +141,7 @@ struct Rig {
     void send(midi::Type t, int ch = 0, int a = 0, int b = 0) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
     void lead(double bpm) { tickEvery = bpm > 0 ? kRate * 60 / bpm / 24 : 0; }
     void key(Key k) { ui->keyDown(k); blocks(1); ui->keyUp(k); blocks(1); }
+    void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); }   // held, and three bars
     void to(int step) { for (int i = 0; i < 400000 && tp->playing && tp->gstep < step; ++i) blocks(1); }
     void load(int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; ui->midiControl(c); }
 };
@@ -1269,9 +1270,9 @@ static void iterated() {
     r.key(Key::SongK);
     ok(r.tp->wires == fresh && r.ui->undoing().undos() == undos, "UNDO on CABLES takes the turn back, and leaves the song alone");
     r.tp->wires.set(Wire::Thru, 1); r.tp->wires.set(Wire::RateOut, 4);
-    r.key(Key::Clear); r.seconds(0.6);
+    r.marked(Key::Clear); r.seconds(0.6);
     ok(r.tp->wires.get(Wire::Thru) == 1, "CLEAR asks first");
-    r.key(Key::Clear); r.blocks(2);
+    r.marked(Key::Clear); r.blocks(2);
     ok(r.tp->wires == fresh, "and pressed again has every socket as new");
     r.key(Key::SongK);
     ok(r.tp->wires.get(Wire::Thru) == 1 && r.tp->wires.get(Wire::RateOut) == 4, "UNDO brings them back");
@@ -1290,7 +1291,7 @@ static void iterated() {
     ok(up > 40, "the knob beside ROW is the row's: " + std::to_string(up));
     r.ui->turn(5, -3); r.blocks(2);
     ok(r.pj->master < up, "both ways");
-    r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    r.marked(Key::Clear); r.seconds(0.6); r.marked(Key::Clear); r.blocks(2);
     ok(r.ui->controllers().count() == 0, "CLEAR twice forgets the row");
     r.key(Key::SongK);
     ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 74, "and UNDO has it back");
@@ -1313,7 +1314,7 @@ static void iterated() {
     r.send(midi::Type::ControlChange, 0, 75, 44); r.blocks(4);
     ok(r.ui->taughtRow() == 1, "for two seconds");
     r.ui->turn(4, -1);
-    r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    r.marked(Key::Clear); r.seconds(0.6); r.marked(Key::Clear); r.blocks(2);
     r.key(Key::SongK);
     ok(list.at(0).cc == 74 && r.ui->taughtRow() == 0, "UNDO puts a row back in its place, and shows it");
     // a World's knob anywhere in its setting: where its controller would stand gives that setting, and a click is the next one
@@ -1359,7 +1360,7 @@ static void iterated() {
     r.key(Key::SongK);
     const Wires undone = r.tp->wires;
     r.key(Key::Right); r.key(Key::Right);
-    r.seconds(0.6); r.key(Key::Clear); r.seconds(0.6); r.key(Key::Clear); r.blocks(2);
+    r.seconds(0.6); r.marked(Key::Clear); r.seconds(0.6); r.marked(Key::Clear); r.blocks(2);
     ok(list.count() == 1, "(a row is forgotten)");
     r.key(Key::Left); r.key(Key::Left);
     again(Key::SongK);

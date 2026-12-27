@@ -41,6 +41,16 @@ void starter(Rig& r, int s) {
     r.sv.ring = &r.ring;
 }
 
+void toWorldForDot(Rig& r, int lane) {   // a busy World on it
+    WorldSetup& w = r.pj->grounds[0].worlds[0];
+    w.type = core::unit::Fireflies;
+    for (uint8_t& k : w.knobs) k = 100;
+    LaneHead& h = r.pj->grounds[0].lanes[lane];
+    h.over = 1;
+    h.world = 0;
+    h.channel = 0;
+}
+
 // Plays `r`'s Ground twice round and a step, keeps it on the SONG page, and plays what was kept from its own PLAY to the same step.
 struct Kept {
     std::vector<Heard::Hit> heard, kept;
@@ -51,8 +61,7 @@ Kept keep(Rig& r, const Project& was) {
     Kept v;
     const int from = r.tp.pat, bars = r.pj->grounds[from].bars, round = bars * cap::kStepsPerBar;
     r.to(2 * round + 1);
-    r.songPage();
-    r.key(Key::Add);
+    r.shiftKey(Key::Add);
     v.said = r.toast();
     const int last = r.ring.lastStep() - 1;
     v.heard = pass(r, last, bars);
@@ -90,7 +99,7 @@ void testStarters(bool peak) {
         if (peak) r.ui->keyUp(Key::Fill);
         const std::string in = std::string(peak ? "FILL held, " : "") + "Starter " + std::to_string(s + 1) + ": ";
         ok(has(k.said, "KEPT") && k.to >= 0, in + k.said);
-        ok(r.pj->rowLen == (was->rowLen ? was->rowLen : 1) + 1 && r.pj->row[r.ui->rowCursor()].ground == k.to, in + "a slot of its own, and the picked one: " + slots(*r.pj));
+        ok(slots(*r.pj) == slots(*was), in + "the song's slots stay as they are: " + slots(*r.pj));
         std::vector<Heard::Hit> gone;
         for (const Heard::Hit& h : k.heard) if (!isIn(k.kept, h)) gone.push_back(h);
         int more = 0;
@@ -191,21 +200,20 @@ void testLimits() {
     r.home();
     const std::unique_ptr<Project> was(new Project(*r.pj));
     const auto same = [&] { return !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds) && slots(*r.pj) == slots(*was); };
-    r.songPage();
-    r.key(Key::Add);
+    r.shiftKey(Key::Add);
     ok(has(r.toast(), "PLAY GROUND 1 ONCE") && same(), "nothing has played: " + r.toast());
     r.home();
     r.key(Key::Play);
     r.to(r.pj->grounds[0].bars * cap::kStepsPerBar - 2);
-    r.songPage();
-    r.key(Key::Add);
+    r.shiftKey(Key::Add);
     ok(has(r.toast(), "PLAY GROUND 1 ONCE") && same(), "not a whole pass yet: " + r.toast());
 
     r.with(Key::Mute, 1, true);   // lane 2 muted: it was not heard, and stays as it is
     r.to(3 * r.pj->grounds[0].bars * cap::kStepsPerBar + 1);
-    r.key(Key::Add);
-    ok(has(r.toast(), "KEPT"), r.toast());
-    const int to = r.pj->row[r.ui->rowCursor()].ground;
+    r.shiftKey(Key::Add);
+    ok(has(r.toast(), "KEPT") && slots(*r.pj) == slots(*was), "kept, and the song's slots stay: " + r.toast());
+    int to = 0;
+    for (int g = 0; g < cap::kGrounds; ++g) if (memcmp(&was->grounds[g], &r.pj->grounds[g], sizeof(Ground)) && groundEmpty(*was, was->grounds[g])) to = g;
     const Ground &a = r.pj->grounds[0], &b = r.pj->grounds[to];
     ok(to != 0 && !memcmp(&a.lanes[1], &b.lanes[1], sizeof a.lanes[1]), "a muted lane keeps its own steps");
     ok(b.bars == a.bars && heardFrom(b.lanes[0]) == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
@@ -239,9 +247,11 @@ void testLimits() {
         l.home();
         l.key(Key::Play);
         l.to(cap::kGroundBars * cap::kStepsPerBar + 2);
-        l.songPage();
-        l.key(Key::Add);
-        const Ground& long_ = l.pj->grounds[l.pj->row[l.ui->rowCursor()].ground];
+        const std::unique_ptr<Project> before(new Project(*l.pj));
+        l.shiftKey(Key::Add);
+        int at = 0;
+        for (int g = 0; g < cap::kGrounds; ++g) if (memcmp(&before->grounds[g], &l.pj->grounds[g], sizeof(Ground))) at = g;
+        const Ground& long_ = l.pj->grounds[at];
         ok(has(l.toast(), "HITS CUT") && long_.bars == cap::kGroundBars && long_.lanes[0].len == cap::kMaxSteps, "a Ground longer than a lane: " + l.toast());
         l.stop();
     }
@@ -249,14 +259,112 @@ void testLimits() {
     for (int g = 0; g < cap::kGrounds; ++g) if (groundEmpty(*r.pj, r.pj->grounds[g])) r.pj->grounds[g] = r.pj->grounds[0];
     *was = *r.pj;
     r.to(5 * r.pj->grounds[0].bars * cap::kStepsPerBar + 1);
-    r.key(Key::Add);
+    r.shiftKey(Key::Add);
     ok(has(r.toast(), "GROUND") && !has(r.toast(), "KEPT") && same(), "no empty Ground: it says so and changes nothing: " + r.toast());
     r.stop();
+}
+
+// The dot is one key: on every page a tap keeps the lane in hand, a lane key under it that lane, and nine dots the whole Ground (docs: PRINT)
+void testEveryPage() {
+    const struct { const char* name; std::vector<Key> keys; } pages[] = {
+        {"HOME", {}}, {"STEPS", {Key::Sub}}, {"NOTES", {viewOf(Place::Notes).key}}, {"WORLD", {viewOf(Place::World).key}}, {"EXCITE", {viewOf(Place::Excite).key}}, {"BODY", {viewOf(Place::Body).key}},
+        {"COLOUR", {viewOf(Place::Colour).key}}, {"MOD", {Key::Amp}}, {"FX", {Key::ModK}}, {"MIX", {Key::Mixer}}, {"HARMONY", {Key::Info}}, {"SOUNDS", {viewOf(Place::Memory).key}}, {"HAND", {Key::Glob}},
+        {"SONG", {Key::Glob, Key::Right}}, {"CHANGES", {Key::Glob, Key::Right, Key::Right}}, {"PROJECTS", {viewOf(Place::File).key}}};
+    std::string first;
+    for (const auto& p : pages) {
+        const std::string in = std::string(p.name) + ": ";
+        Rig r;
+        starter(r, 0);
+        toWorldForDot(r, 0);
+        toWorldForDot(r, 2);
+        r.home();
+        r.key(Key::Play);
+        r.to(2 * r.pj->grounds[0].bars * cap::kStepsPerBar + 5);
+        for (Key k : p.keys) r.key(k);
+        const std::string row = slots(*r.pj);
+        const Ground was = r.pj->grounds[0];
+        r.key(Key::Add);
+        const Ground& g = r.pj->grounds[0];
+        ok(heardFrom(g.lanes[0]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_WORLD && slots(*r.pj) == row, in + "the lane in hand, and nothing else: " + r.toast());
+        if (first.empty()) first = r.toast();
+        ok(r.toast() == first, in + "it says the same: " + r.toast());
+        r.sv.now += 1000;
+        r.key(Key::SongK);
+        ok(!memcmp(&g, &was, sizeof was), in + "one UNDO: " + r.toast());
+        r.sv.now += 1000;
+        r.with(Key::Add, 2);
+        ok(heardFrom(g.lanes[0]) == SRC_WORLD && heardFrom(g.lanes[2]) == SRC_STEPS && r.ui->ps.sel == 0, in + "a lane key under it: that lane, and the one in hand stays: " + r.toast());
+        r.sv.now += 1000;
+        r.key(Key::SongK);
+        r.stop();
+    }
+}
+
+// What the finger meant: the dot beside + and -, held while the music goes on, pressed twice
+void testDotSlips() {
+    Rig r;
+    starter(r, 0);
+    toWorldForDot(r, 0);
+    r.home();
+    r.key(Key::Play);
+    r.to(2 * r.pj->grounds[0].bars * cap::kStepsPerBar + 5);
+    const std::unique_ptr<Project> was(new Project(*r.pj));
+    const auto same = [&] { return !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds); };
+    for (Key k : {Key::Up, Key::Down}) {
+        r.ui->keyDown(k); r.ui->keyDown(Key::Add); r.ui->keyUp(Key::Add); r.ui->keyUp(k);
+        ok(same(), "the dot while + or - is down is a slip");
+        r.key(Key::Add);
+        ok(same(), "and so is one right after it went down");
+        r.sv.now += 1000;
+        r.ui->keyDown(Key::Add); r.ui->keyDown(k); r.ui->keyUp(k); r.ui->keyUp(Key::Add);
+        ok(same(), "or before it, still held");
+        r.sv.now += 1000;
+        r.key(k == Key::Up ? Key::Down : Key::Up);
+        r.sv.now += 1000;
+        r.key(k);
+        r.sv.now += 1000;
+    }
+    const auto made = [&] { int n = 0; for (int g = 0; g < cap::kGrounds; ++g) n += memcmp(&was->grounds[g], &r.pj->grounds[g], sizeof(Ground)) != 0; return n; };
+    r.ui->keyDown(Key::Shift); r.key(Key::Add); r.sv.now += 60; r.key(Key::Add); r.ui->keyUp(Key::Shift);
+    ok(made() == 1, "nine dots and the dot, bounced: one Ground, not two alike (" + std::to_string(made()) + ")");
+    r.key(Key::SongK);
+    ok(same(), "(and UNDO)");
+    r.sv.now += 1000;
+    r.ui->keyDown(Key::Add); r.sv.now += 500; r.ui->turn(0, 1); const std::string said = r.toast(); r.ui->keyUp(Key::Add);
+    ok(same() && has(said, "TO TURN A KNOB"), "the dot held and a knob: it says why nothing turns: " + said);
+    r.sv.now += 1000;
+    r.ui->keyDown(Key::Shift); r.tap(0); r.ui->keyUp(Key::Shift);
+    const int at = r.ring.lastStep();
+    const std::unique_ptr<Rig> late(new Rig);
+    r.ui->keyDown(Key::Add);
+    for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 0;   // (what it plays from here on is something else)
+    r.to(at + 6);
+    r.ui->keyUp(Key::Add);
+    ok(heardFrom(r.pj->grounds[0].lanes[0]) == SRC_STEPS, "pressed for six steps, it keeps the lane: " + r.toast());
+    const Ground kept = r.pj->grounds[0];
+    r.stop();
+    starter(*late, 0);   // the same music, tapped at the step the finger went down on
+    toWorldForDot(*late, 0);
+    late->home();
+    late->key(Key::Play);
+    late->to(at);
+    late->key(Key::Add);
+    int differ = 0;
+    for (int j = 0; j < cap::kMaxSteps; ++j) differ += memcmp(&stepAt(kept, 0, j), &stepAt(late->pj->grounds[0], 0, j), sizeof(StepCore)) != 0;
+    ok(late->ring.lastStep() == at && !differ, "... as it was when the finger went down: step " + std::to_string(late->ring.lastStep()) + " of " + std::to_string(at) + ", " + std::to_string(differ) + " differ");
+    late->to(at + 2 * kept.bars * cap::kStepsPerBar + 5);
+    late->key(Key::Add);
+    const Ground once = late->pj->grounds[0];
+    ok(has(late->toast(), "ALREADY ITS STEPS"), "kept again, it is what it was: " + late->toast());
+    ok(!memcmp(&once, &late->pj->grounds[0], sizeof once), "and nothing has changed");
+    late->stop();
 }
 
 }  // namespace
 
 void takerig::testKeep() {
+    testEveryPage();
+    testDotSlips();
     testStarters(false);
     testStarters(true);
     testOneLane();

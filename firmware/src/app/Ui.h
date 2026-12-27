@@ -487,6 +487,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool verbOnLane() const { return holds_.onLane; }
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
+    const char* verbMarks() const;   // and what three bars would give it here, null: the page marks nothing it takes
    private:
     bool coarse() const { return ps.knobKey && !layered() && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
@@ -553,7 +554,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keepPage();
     int keptPage(Place p, bool whole, int first) const { const uint8_t k = leftOn_[(int)p][whole]; return k ? k - 1 : first; }
     void rowKey(int key);   // L held + a lane key: that Ground into the song
-    void clearKey();
+    void clearKey();         // the lane in hand is emptied
+    void clearStepLocks();
     void emptyPattern();
     void copyKey();
     void pasteKey();
@@ -764,10 +766,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
     bool fillRepost_ = false;      // the queue was full: post it again
     bool fillTaken_ = false;       // the press was in a take, so its release is, REC still on or not
-    uint32_t lastClear_ = 0;
-    bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets, Ground };
+    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets, Ground, Lane };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
