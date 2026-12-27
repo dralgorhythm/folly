@@ -75,7 +75,9 @@ void Ui::knobsFollow() {
     if (!holds_.knobDown && holds_.knobPage != spotShown()) { knobsFront(); return; }
     turnOver();
     holds_.others = othersHere();
-    if (!holds_.knobDown && !holds_.others) knobsFront();
+    if (holds_.knobDown || holds_.others) return;
+    knobsFront();
+    say(Toast::NothingBehind);
 }
 
 void Ui::knobsFront() {
@@ -98,7 +100,7 @@ void Ui::knobKeyDown() {
     if (holds_.opened) openLevel(true);
     ps.knobKey = true;
     knobsFollow();
-    if (!levelAbove() && !holds_.others) say(Toast::NothingBehind);
+    if (!knobsBehind()) say(Toast::NothingBehind);
     dirty();
 }
 
@@ -116,6 +118,7 @@ void Ui::knobKeyUp() {
     knobsFront();
     browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
+    if (tap && knobsBehind()) say(Toast::KnobsStay);
     dirty();
 }
 
@@ -167,7 +170,7 @@ bool Ui::standsIn(const Bind& b) const {
 // The knob is the same with the knob key and goes farther: to the next folder or shelf, to a phrase at once, past the synths to the samplers
 bool Ui::leaps(const Bind& b) const {
     const auto is = [&](Mode m, int id) { return ps.mode == m && b.id == id; };
-    return b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick) || is(Mode::Browse, BrowseMode::Instrument);
+    return b.id == B::Folder || is(Mode::ProjectM, ProjectMode::CardSlot) || is(Mode::Step, SourceMode::Pick) || (is(Mode::Browse, BrowseMode::Instrument) && !browseMode_.kits());   // (KITS only shows it)
 }
 
 // How many values a knob has: 0, one a click whatever the hand does; kGlide, it has no stops
@@ -230,7 +233,7 @@ void Ui::keysTick() {
     if (holds_.knobDown && holds_.page != levelPage()) {   // held onto another page: up a level there too
         holds_.page = levelPage();
         holds_.used = true;
-        holds_.opened = levelAbove() && !levelOpen();
+        holds_.opened = levelAbove() && (holds_.opened || !levelOpen());   // (still this hold's: a World picked in it is another page)
         if (holds_.opened) openLevel(true);
         dirty();
     }

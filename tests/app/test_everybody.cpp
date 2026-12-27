@@ -134,6 +134,40 @@ void groundsBack() {
     ok(shown(r) == had && r.tp.pat == 0, "two made, two UNDOs: back on the first");
 }
 
+// Nothing is written over by a key nobody aimed at it
+void saves() {
+    Hands r;
+    r.open(viewOf(Place::Memory), 0, false);
+    toRow(*r.ui, kCardSlots);
+    r.all(Key::Ok);
+    ok(!r.sv.card[0].empty() && r.ui->slot() == 0, "on EXPORT's row the song goes where it would from any page: " + r.said());
+    r.pj->bpm = 99;
+    r.all(Key::Ok);
+    ok(r.said().find("SAVES OVER") != std::string::npos, "its own earlier save, changed since: it asks: " + r.said());
+    r.rest(7000);
+    const std::string was((const char*)r.sv.card[0].data(), r.sv.card[0].size());
+    const auto same = [&] { return was == std::string((const char*)r.sv.card[0].data(), r.sv.card[0].size()); };
+    r.press(Key::Ok);
+    r.press(Key::Ok);
+    ok(same(), "a question nobody answered is over: three bars alone writes nothing");
+    if (r.ui->mode() != Mode::ProjectM) r.press(Key::File);
+    makeDemo(*r.pj);
+    toRow(*r.ui, 1);
+    r.all(Key::Ok);
+    toRow(*r.ui, 0);
+    r.all(Key::Ok);
+    ok(same() && r.said().find("REPLACES") != std::string::npos, "over another song it asks: " + r.said());
+    r.press(Key::Mixer);
+    r.press(Key::File);
+    toRow(*r.ui, 0);
+    r.ui->keyDown(Key::Shift);
+    r.key(Key::Ok); r.sv.now += 200; r.key(Key::Ok);
+    ok(same(), "a double tap is no answer");
+    r.sv.now += 400; r.key(Key::Ok);
+    r.ui->keyUp(Key::Shift);
+    ok(!same(), "a press after it is");
+}
+
 int heard(Hands& r) { int n = 0; for (int l = 0; l < kLanes; ++l) n += r.ui->laneHeard(l); return n; }
 uint32_t lastHit(Hands& r) { uint32_t at = 0; for (int l = 0; l < kLanes; ++l) at = at > r.tp.hitAtMs[l] ? at : (uint32_t)r.tp.hitAtMs[l]; return at; }
 
@@ -186,6 +220,7 @@ int main() {
     everyPage();
     groundsOn();
     groundsBack();
+    saves();
     theBreak();
     printf("everybody: %d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;

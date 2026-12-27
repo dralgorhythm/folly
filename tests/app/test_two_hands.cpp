@@ -66,14 +66,16 @@ void everyPage() {   // held: while held. Tapped: until tapped again, or another
             wait(r, 600); up(r, Key::Spare); wait(r, 400);
             ok(eight(r) == own && r.ui->mode() == m, name + ": held and let go, the page's own again: " + own + " / " + eight(r));
             if (says) { ++none; ok(held == own, name + ": nothing behind changes nothing"); tap(r, Key::Spare); ok(eight(r) == own && !r.ui->ps.knobKey, name + ": ... tapped neither"); continue; }
-            if (!other) continue;   // (a level up: upALevel)
+            ok(other, name + ": the line says KNOBS");
             ++have;
-            tap(r, Key::Spare); wait(r, 1000);
+            tap(r, Key::Spare); ok(r.ui->toast() && strstr(r.ui->toast(), " STAYS"), name + ": a tap says they stay"); wait(r, 1000);
             ok(eight(r) == held && r.ui->knobsBehind(), name + ": a tap leaves the knobs behind on show: " + held + " / " + eight(r));
             down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(eight(r) == held, name + ": held once more, they stay");
             tap(r, Key::Spare); ok(eight(r) == own && !r.ui->ps.knobKey, name + ": a second tap brings the page's own back");
             tap(r, Key::Spare); r.key(kViews[v].place == Place::Home ? Key::Mixer : Key::Lane); wait(r, 50);
             ok(!r.ui->ps.knobKey, name + ": another page, and they are put away: " + held + " / " + eight(r));
+            wait(r, 6000); if (kViews[v].place == Place::Home) r.key(Key::Lane); else r.openFace(kViews[v], f); wait(r, 6000);
+            ok((eight(r) == own || kViews[v].place == Place::Fx) && !r.ui->knobsBehind(), name + ": ... and back on it they are the page's own: " + own + " / " + eight(r));
         }
     }
     ok(have >= 12 && none >= 6, "pages with knobs behind " + std::to_string(have) + ", with none " + std::to_string(none));
@@ -85,7 +87,7 @@ void everyPage() {   // held: while held. Tapped: until tapped again, or another
 void stays() {   // TEMP held: a knob that will not go home says so, once
     Rig r; start(r);
     down(r, Key::StepK); wait(r, 100);
-    r.ui->turn(0, 2); ok(r.ui->toast() && !strcmp(r.ui->toast(), "TEMPO STAYS"), std::string("TEMPO under TEMP: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    r.ui->turn(0, 1); wait(r, 100); r.ui->turn(0, 1); wait(r, 100); ok(r.ui->toast() && !strcmp(r.ui->toast(), "TEMPO STAYS"), std::string("TEMPO under TEMP: ") + (r.ui->toast() ? r.ui->toast() : ""));
     wait(r, 6000); r.ui->turn(0, 1); ok(!r.ui->toast(), "... and not again while it turns");
     r.ui->turn(2, -1); ok(r.ui->toast() && strstr(r.ui->toast(), "ENERGY STAYS"), "ENERGY too");
     wait(r, 6000); r.ui->turn(7, -3); ok(!r.ui->toast() || !strstr(r.ui->toast(), "STAYS"), "LEVEL goes home, and says nothing of it");

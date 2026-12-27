@@ -91,7 +91,7 @@ void Ui::madeGoes() {
 void Ui::pasteGroundOn() {
     if (!clip_.hasPattern()) { say(Toast::NoPatternCopied); return; }
     const int from = tp_.playing && tp_.nextPat >= 0 ? tp_.nextPat : tp_.pat;
-    const int to = groundEmpty(pj_, pj_.grounds[from]) ? from : nextEmptyGround(pj_, from, false);
+    const int to = groundEmpty(pj_, pj_.grounds[from]) ? from : nextEmptyGround(pj_, from, true);   // (not one the song plays as a rest)
     if (to < 0) { say(Toast::NoEmptyGround); return; }
     Str<40> lab;
     lab.add("PASTE ON GROUND ").num(to + 1);
@@ -135,7 +135,7 @@ void Ui::playAll() {
 
 // The song, saved: on PROJECTS to the row picked, from any other page where it lives, or in the first empty slot. Over a save it asks, and three bars answers.
 void Ui::saveAll() {
-    if (ps.mode != Mode::ProjectM) slot_ = undo_.beside.slot >= 0 ? undo_.beside.slot : kNewRow;
+    if (ps.mode != Mode::ProjectM || projectMode_.sub() != 0) slot_ = undo_.beside.slot >= 0 ? undo_.beside.slot : kNewRow;
     saveSlot();
 }
 

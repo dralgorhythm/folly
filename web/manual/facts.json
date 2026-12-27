@@ -468,8 +468,6 @@
   "ShiftForSynth": " + TYPE: SYNTH LANE",
   "ShiftChangesInstrument": " + TURN CHANGES TYPE",
   "NothingBehind": ": NOTHING BEHIND THESE",
-  "KnobsStay": " STAYS. TAP IT AGAIN TO GO BACK",
-  "KnobStays": "@ STAYS",
   "LetGoOfTemp": "LET GO OF TEMP FIRST: LEFT S",
   "TakeIsOpen": "SONG NOT LOADED: A TAKE IS OPEN",
   "KitTookTweak": "NEW SOUNDS REPLACED THE KNOBS YOU HELD",

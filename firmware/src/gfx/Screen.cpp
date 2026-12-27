@@ -453,7 +453,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
     else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
-    else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
+    else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str(), ui.knobsBehind() ? "KNOBS" : nullptr); }
     else if (pl != Place::Count) {
         // The place, one sentence on every page (hints-and-state): whose it is, the key's page, its face. A lane's page leads with the lane and its sound,
         // the mix's half of a key with ALL in gold, HOME, WORLD and HARMONY with the Ground, the rest with SONG.

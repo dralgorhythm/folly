@@ -152,6 +152,8 @@
     X(AlreadySteps, "ALREADY ITS STEPS")                    \
     X(PrintedBars, "ONLY # BARS KEPT")                      \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
+    X(KnobsStay, GLYPH_KNOB " STAYS")                      \
+    X(KnobStays, "@ STAYS")                      \
     X(EverybodyOut, "M BRINGS THEM BACK")    \
     X(EverybodyBack, "EVERYBODY BACK")                      \
     X(BreakOff, "NO BREAK")                   \
@@ -479,8 +481,6 @@
     X(ShiftForSynth, GLYPH_KNOB " + TYPE: SYNTH LANE") \
     X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
     X(NothingBehind, GLYPH_KNOB ": NOTHING BEHIND THESE") \
-    X(KnobsStay, GLYPH_KNOB " STAYS. TAP IT AGAIN TO GO BACK") \
-    X(KnobStays, "@ STAYS") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(TakeIsOpen, "SONG NOT LOADED: A TAKE IS OPEN") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \

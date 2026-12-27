@@ -775,6 +775,7 @@ void Ui::keepPage() {
 void Ui::setMode(Mode m, int page) {
     turnBack();
     keepPage();
+    if (m != Mode::Info) harmonyMode_.level(false);
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     if (ps.mode != m) toasts_.turned();
     ps.enterMode(m, page);
@@ -788,6 +789,7 @@ void Ui::goBack() {
     const Mode bm = ps.backTarget(bp);
     if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
     turnBack();
+    if (bm != Mode::Info) harmonyMode_.level(false);
     toasts_.turned();
     ps.goBack(bm, bp);
     if (ps.mode == Mode::Record) {   // back on the REC screen: its input was closed on the way out
@@ -2054,6 +2056,7 @@ void Ui::saveSlot() {
         if (to == kCardSlots) { say(Toast::NoEmptySlot); return; }
         slot_ = to;
     }
+    if (slot_ >= kCardSlots) { say(Toast::PickASlotFirst); return; }   // (EXPORT's row: past the slots lies the kept work)
     int i = slot_;
     SlotInfo there;
     songs_.leftEnds(true);   // (it may be on its way to this slot)

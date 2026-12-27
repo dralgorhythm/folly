@@ -120,7 +120,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool breaking() const { return tp_.breakWant | tp_.breakOut; }
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
-    bool knobsBehind() const { return ps.knobKey && holds_.others; }   // the page shows knobs that lie behind its own
+    bool knobsBehind() const { return (ps.knobKey && holds_.others) || (levelAbove() && levelOpen() && !(ps.mode == Mode::Fx && !slotPages_.desc())); }   // the page shows knobs that lie behind its own, or a level above them (an empty place has only that one)
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND's key held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);

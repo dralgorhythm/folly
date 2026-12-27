@@ -15,13 +15,13 @@ class RandomHands {
     static constexpr uint32_t kEveryMs = 40;   // a press, a turn or a wait each
 
     void begin(uint32_t seed) {   // in place: a copy of the plan is 300 B of the main loop's stack
-        rng_ = seed * 2654435761u + 1u;   // count-ok: Knuth's multiplier
+        rng_ = seed * 2654435761u + 1u;   // Knuth's multiplier
         done_ = 0;
         keys_ = 0;
         lanes_ = 0;
         at_ = count_ = waits_ = 0;
     }
-    void step(app::Ui& ui, app::Transport& tp);   // every kEveryMs
+    void step(app::Ui& ui, app::Transport& tp);   // call every kEveryMs
     void letGo(app::Ui& ui);                      // every key that is down goes up
     uint32_t done() const { return done_; }       // presses and turns so far
 
@@ -32,7 +32,7 @@ class RandomHands {
     struct Gesture { uint8_t weight; void (RandomHands::*plan)(); };
     static const Gesture kGestures[];
 
-    int roll(int n) { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return (int)((rng_ >> 8) % (uint32_t)n); }   // count-ok: xorshift32
+    int roll(int n) { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return (int)((rng_ >> 8) % (uint32_t)n); }   // xorshift32
     void add(Do what, int at = 0, int n = 0) { if (count_ < kActs) acts_[count_++] = {what, (uint8_t)at, (int8_t)n}; }
     void wait(int n) { add(Do::Wait, 0, n); }
     void down(app::Key k) { add(Do::Down, (int)k); }
@@ -43,7 +43,6 @@ class RandomHands {
     void turns(int knob, int events, int by) { for (int i = 0; i < events; ++i) add(Do::Turn, knob, by); }
     app::Key page();
 
-    // what hands do
     void playLanes(); void holdLanes(); void turnKnobs(); void temp(); void fill(); void withKey(); void steps(); void doors(); void loadSong(); void saveSong();
     void sounds(); void deck(); void round(); void take(); void theBreak(); void finds(); void undo(); void stopAndGo(); void playKeys(); void anyKeys(); void rest();
 
