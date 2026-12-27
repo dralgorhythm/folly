@@ -864,7 +864,7 @@ To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
 
 {{shot:taught|TAUGHT: every controller that turns a knob, and which.}}
 
-`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}} forgets the one on the row, and {{key:LANE UP}} and {{key:LANE DOWN}} pick another.
+`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row for good, and {{key:LANE UP}} and {{key:LANE DOWN}} pick another.
 
 {{knobs:INFO/TAUGHT}}
 

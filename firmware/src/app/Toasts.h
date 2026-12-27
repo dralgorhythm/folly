@@ -105,6 +105,7 @@
     X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
+    X(ForgetAgain, GLYPH_RING " AGAIN FORGETS @")           \
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllerNone, "@ HAS NO CONTROLLER")                \
     X(NothingTaught, "NO CONTROLLER TAUGHT")               \

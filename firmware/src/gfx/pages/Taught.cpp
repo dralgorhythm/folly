@@ -14,6 +14,16 @@ constexpr uint32_t kQuiet = 0xb8a890, kTrack = 0x4a4468, kStands = 0xb8b2cc;
 
 struct Turns { Text knob, where; int lane = -1; };   // the knob's name, whose it is, and its lane
 
+// Where a player finds one of COLOUR's values: eight are on its page, the rest on HOME and MIX
+const char* colourPlace(int p) {
+    using namespace engines::colour;
+    switch (p) {
+        case FILTER: case RESO: case ENV: case ENV_DECAY: case DRIVE: case BITS: case RATE: case DRIFT: return "COLOUR";
+        case LEVEL: case DELAY: return "HOME";
+        default: return "MIX";
+    }
+}
+
 Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
     using app::KnobRef;
     using app::MoveKind;
@@ -48,7 +58,7 @@ Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
             }
             t.lane = r.at;
             named(r.unit == core::unit::Colour ? MoveKind::Colour : MoveKind::Sound);
-            t.where.add(r.unit == core::unit::Colour ? "COLOUR" : app::engineName(r.unit));
+            t.where.add(r.unit != core::unit::Colour ? app::engineName(r.unit) : colourPlace(r.index));
     }
     upper(t.knob);
     upper(t.where);
