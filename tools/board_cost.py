@@ -23,8 +23,8 @@
                                                              the songs' dearest blocks wait for, with and without effects. About ten minutes; then
                                                              tools/gen_itcm.py says what the list does to each engine, World and effect alone
     tools/board_cost.py [FIRMWARE_BUILD] --order             lay the rest of the busy functions out in flash and write firmware/platform/code_order.ld: the order that has a song's
-                                                             own fight least over the instruction cache. Three minutes, no byte and no instruction more. After an engine or an
-                                                             effect comes or goes, and after --itcm
+                                                             own fight least over the instruction cache. Two minutes, no instruction more. It ages in
+                                                             a few merges: made last, for the build a release is cut from (docs/RELEASE.md)
 
 tools/qemu_kernels.py counts instructions, which is right for comparing two versions of a loop. It cannot see that a loop waits for SDRAM: on the
 board PLATE spent two thirds of its time there. This plays whole songs (tests/qemu/board.cpp) through a model of the M7's caches
