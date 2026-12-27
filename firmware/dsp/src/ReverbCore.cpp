@@ -105,15 +105,10 @@ namespace nemesis::dsp
     }
 
     DBOY_COLD void ReverbCore::prepare (Real sampleRate,
-        int numLines,
-        Mixing mixing,
         Real maxLineDelayMs,
         Real maxPreDelayMs)
     {
         sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
-
-        numLines_ = numLines <= 4 ? 4 : (numLines <= 8 ? 8 : 16);
-        mixing_ = mixing;
 
         // The longest delay, the modulation's depth and the read's neighbour, up to a power of two for masking.
         const Real wantLine = clampD (maxLineDelayMs, 1.0, 1.0e6) * sampleRate_ * 0.001;
@@ -136,7 +131,7 @@ namespace nemesis::dsp
         moving_ = -1;
 
         lineStride_ = lineSize_ + 261; // so each line's write is in a D-cache set of its own
-        lineBuf_.assign (static_cast<std::size_t> (numLines_) * static_cast<std::size_t> (lineStride_), 0.0);
+        lineBuf_.assign (static_cast<std::size_t> (kLines) * static_cast<std::size_t> (lineStride_), 0.0);
 
         const Real wantPre = clampD (maxPreDelayMs, 0.0, 1.0e6) * sampleRate_ * 0.001;
         int prePow2 = 8;
@@ -153,18 +148,18 @@ namespace nemesis::dsp
             ap.prepare (maxDiffSamples);
 
         // Defaults a caller may set over: lines from 20 to 80 ms. All of one length would be a comb.
-        for (int i = 0; i < kMaxLines; ++i)
+        for (int i = 0; i < kLines; ++i)
         {
-            const Real frac = numLines_ > 1 ? static_cast<Real> (i) / static_cast<Real> (numLines_ - 1) : 0.0;
+            const Real frac = static_cast<Real> (i) / static_cast<Real> (kLines - 1);
             requestedDelay_[static_cast<std::size_t> (i)] = (20.0 + 60.0 * frac) * sampleRate_ * 0.001;
         }
 
-        constexpr Real kDefaultDiffuserMs[kMaxDiffusers] = { 4.8, 7.3, 10.0, 12.7, 16.1, 19.3 };
-        for (int i = 0; i < kMaxDiffusers; ++i)
+        constexpr Real kDefaultDiffuserMs[kDiffusers] = { 4.8, 7.3, 10.0, 12.7 };
+        for (int i = 0; i < kDiffusers; ++i)
             diffuserMs_[static_cast<std::size_t> (i)] = kDefaultDiffuserMs[i];
 
         // An impulse puts unit energy into the network, and each side's tap is level-neutral for uncorrelated lines.
-        const Real m = static_cast<Real> (numLines_);
+        const Real m = static_cast<Real> (kLines);
         inputGain_ = 1.0 / std::sqrt (m);
         constexpr Real kTapLift = 1.12; // the level the lines' shared mode added before the taps alternated in sign
         tapGain_ = std::sqrt (2.0 / m) * kTapLift;
@@ -209,7 +204,7 @@ namespace nemesis::dsp
         glide_ = false; // nothing left to fade
         moving_ = -1;
 
-        for (int i = 0; i < kMaxLines; ++i)
+        for (int i = 0; i < kLines; ++i)
         {
             dampState_[static_cast<std::size_t> (i)] = 0.0;
             dcState_[static_cast<std::size_t> (i)] = 0.0;
@@ -234,7 +229,7 @@ namespace nemesis::dsp
 
     void ReverbCore::setLineDelaySamples (int line, Real samples) noexcept
     {
-        if (line < 0 || line >= kMaxLines)
+        if (line < 0 || line >= kLines)
             return;
 
         requestedDelay_[static_cast<std::size_t> (line)] = samples;
@@ -243,7 +238,7 @@ namespace nemesis::dsp
 
     void ReverbCore::setDiffuserDelayMs (int idx, Real ms) noexcept
     {
-        if (idx < 0 || idx >= kMaxDiffusers)
+        if (idx < 0 || idx >= kDiffusers)
             return;
 
         diffuserMs_[static_cast<std::size_t> (idx)] = ms;
@@ -257,7 +252,7 @@ namespace nemesis::dsp
 
         auto& len = glide_ ? target_ : lineDelay_; // gliding, these are where the lines are going
         auto& gain = glide_ ? gainTo_ : decayGain_;
-        for (int i = 0; i < numLines_; ++i)
+        for (int i = 0; i < kLines; ++i)
         {
             const int p = pickDistinctPrime (requestedDelay_[static_cast<std::size_t> (i)],
                 len.data(),
@@ -312,10 +307,10 @@ namespace nemesis::dsp
 
         // Different primes here too.
         {
-            std::array<Real, kMaxDiffusers> taken {};
+            std::array<Real, kDiffusers> taken {};
             const int dLo = 1;
             const int dHi = static_cast<int> (kMaxDiffuserMs * sampleRate_ * 0.001);
-            for (int i = 0; i < kMaxDiffusers; ++i)
+            for (int i = 0; i < kDiffusers; ++i)
             {
                 const Real want = diffuserMs_[static_cast<std::size_t> (i)] * sampleRate_ * 0.001;
                 const int p = pickDistinctPrime (want, taken.data(), i, dLo, dHi);
@@ -338,10 +333,10 @@ namespace nemesis::dsp
             lineDelay_[static_cast<std::size_t> (moving_)] = static_cast<Real> (to_ + kSwing / 2);
             moving_ = -1;
         }
-        for (int k = 0; k < numLines_ && moving_ < 0; ++k)
+        for (int k = 0; k < kLines && moving_ < 0; ++k)
         {
             const int i = next_;
-            next_ = next_ + 1 < numLines_ ? next_ + 1 : 0;
+            next_ = next_ + 1 < kLines ? next_ + 1 : 0;
             const auto u = static_cast<std::size_t> (i);
             if (lineDelay_[u] == target_[u])
                 continue;
@@ -360,7 +355,7 @@ namespace nemesis::dsp
             glide_ = false;
             return;
         }
-        for (int i = 0; i < numLines_; ++i)
+        for (int i = 0; i < kLines; ++i)
         {
             const auto u = static_cast<std::size_t> (i);
             decayGain_[u] += 0.1 * (gainTo_[u] - decayGain_[u]);

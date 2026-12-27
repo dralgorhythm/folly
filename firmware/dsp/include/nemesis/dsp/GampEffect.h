@@ -21,7 +21,7 @@ namespace nemesis::dsp
     //
     // What looks odd and is meant:
     //   - The clip is odd, so it makes odd harmonics only. The bias is what adds the even ones.
-    //   - Lows are taken out before each stage distorts them, so the coupling corner climbs with a model's gain (12 to 220 Hz).
+    //   - Lows are taken out before each stage distorts them, so the coupling corner climbs with a model's gain (12 to 120 Hz).
     //   - The band split is LR4: 24 dB/oct a side, the two sum to an allpass. Not `x − lp`: at 60 Hz the low-pass's phase would leave
     //     0.65 of the note in the high band, against 49 dB down here.
     //   - The rail divides the clip's input as well as scaling its output, so sag takes headroom and not volume.
@@ -46,10 +46,9 @@ namespace nemesis::dsp
             Clean = 0,
             Crunch,
             Lead,
-            HiGain,
             Bass
         };
-        static constexpr int kNumModels = 5;
+        static constexpr int kNumModels = 4;
 
         // A model's gain structure. The values are picks, free to be tuned.
         struct Voicing
@@ -74,10 +73,8 @@ namespace nemesis::dsp
         // The tone stack's bell and the presence shelf. AmpLite reads the bell and rangeDb too.
         struct Tone
         {
-            Real bassHz; // the low shelf's corner; nothing reads it here
             Real midHz; // the bell's centre
             Real midQ;
-            Real trebleHz; // the high shelf's corner; nothing reads it here
             Real presenceHz;
             Real rangeDb; // ± what a knob does about noon
             Real midOffsetDb; // the bell's gain at noon
@@ -104,19 +101,9 @@ namespace nemesis::dsp
             Quad12 = 0, // 4×12, closed back
             Dual12, // 2×12, open back
             Single12,
-            Single10,
-            Octal10, // 8×10, the bass cab
             Direct // no speaker and no mic: a bypass
         };
-        static constexpr int kNumCabs = 6;
-
-        // The order of kMic's rows.
-        enum class Microphone : std::uint8_t {
-            Dynamic = 0,
-            Condenser,
-            Ribbon
-        };
-        static constexpr int kNumMics = 3;
+        static constexpr int kNumCabs = 4;
 
         // A speaker as four sections: three bells side by side, then a 24 dB/oct low-pass.
         struct Cab
@@ -127,16 +114,7 @@ namespace nemesis::dsp
             Real notchHz, notchDb, notchQ; // the dip where the cone breaks up
         };
 
-        // A mic changes any cabinet the same three ways.
-        struct Mic
-        {
-            Real bellHz, bellDb, bellQ;
-            Real lpScale; // times the cabinet's lpHz
-            Real lowShelfDb; // at kMicShelfHz
-        };
-
         [[nodiscard]] static const Cab& cabFor (Cabinet c) noexcept;
-        [[nodiscard]] static const Mic& micFor (Microphone m) noexcept;
 
         void prepare (Real sampleRate);
         void reset() noexcept;
@@ -178,11 +156,10 @@ namespace nemesis::dsp
         static constexpr Real kXfmrRefHz = 41.2; // a bass's low E: where flux reads as amplitude
         static constexpr Real kXoverWidth = 0.005; // in the clip's units, where its knee is 1
 
-        static constexpr Real kMicShelfHz = 150.0;
         static constexpr Real kSilenceDb = -120.0;
 
     private:
-        static constexpr int kMaxStages = 4;
+        static constexpr int kMaxStages = 3;
         static constexpr int kMaxRun = 64; // samples through one stage before the next takes them
 
         struct Channel
@@ -238,7 +215,7 @@ namespace nemesis::dsp
         void cabinet (float* x, int n, Slope mix) noexcept;
         // Works the network out at these pot positions: a cubic's roots and two `tan`s.
         void resolveNetwork (float l, float m, float t) noexcept;
-        void applyModel() noexcept; // what no knob moves: the model's own corners, power amp and noon
+        void applyModel() noexcept; // what no knob moves: the model's own corners, power amp and noon, and the mic
         // Call these after a corner or a gain of the tone's or the cabinet's filters has moved.
         void mixTone() noexcept;
         void mixCab() noexcept;
@@ -256,7 +233,6 @@ namespace nemesis::dsp
         Real treblePercent_ = 47.24409448818898;
         Real presencePercent_ = 36.22047244094488;
         Cabinet cab_ = Cabinet::Quad12;
-        Microphone mic_ = Microphone::Dynamic;
         // The last real cabinet, never `Direct`: the filters hold it, so that a switch to `Direct` can fade it out.
         Cabinet voicedCab_ = Cabinet::Quad12;
 
@@ -272,8 +248,6 @@ namespace nemesis::dsp
         float cabLfGain_ = 1.0f, cabLfK_ = 1.0f;
         float cabPresGain_ = 1.0f, cabPresK_ = 1.0f;
         float cabNotchGain_ = 1.0f, cabNotchK_ = 1.0f;
-        float micBellGain_ = 1.0f, micBellK_ = 1.0f;
-        float micShelfGain_ = 1.0f;
         // The rail's follower. It follows the previous output.
         Real sagAttack_ = 0.0, sagRelease_ = 0.0;
         Real sagEnv_ = 0.0;
@@ -321,7 +295,7 @@ namespace nemesis::dsp
                 return true;
             }
         };
-        Glide gPre_, gMid_, gPresence_, gCabLf_, gCabPres_, gCabNotch_, gMicBell_, gMicShelf_, gOut_;
+        Glide gPre_, gMid_, gPresence_, gCabLf_, gCabPres_, gCabNotch_, gOut_;
         Glide gCabMix_; // the cabinet's share: 1 a cabinet, 0 `Direct`, between them in a switch
         // The pot positions. While they glide the network is worked out again every kResolveEvery samples.
         Glide gNetBass_, gNetMid_, gNetTreble_;
@@ -336,12 +310,12 @@ namespace nemesis::dsp
         bool fresh_ = true;
         Model cornerModel_ = Model::Crunch; // the model applyModel() last ran for
         Model glideModel_ = Model::Crunch; // the model the glides were last worked out for
-        [[nodiscard]] std::array<Glide*, 10> glides() noexcept
+        [[nodiscard]] std::array<Glide*, 8> glides() noexcept
         {
-            return { &gPre_, &gMid_, &gPresence_, &gCabLf_, &gCabPres_, &gCabNotch_, &gMicBell_, &gMicShelf_, &gOut_, &gCabMix_ };
+            return { &gPre_, &gMid_, &gPresence_, &gCabLf_, &gCabPres_, &gCabNotch_, &gOut_, &gCabMix_ };
         }
         void advanceGlides (int n) noexcept;
-        // The cabinet's and mic's corners glide too, Hz geometrically and Q in a line: a stepped corner kinks the wave.
+        // The cabinet's corners glide too, Hz geometrically and Q in a line: a stepped corner kinks the wave.
         // A new target in mid-glide starts from the corners in force. While cornerLeft_ > 0, every kResolveEvery samples cost an `exp` and a `tan`
         // per section.
         struct Corner
@@ -350,7 +324,7 @@ namespace nemesis::dsp
             float q = 0.70710678f;
             bool operator== (const Corner& o) const noexcept { return hz == o.hz && q == o.q; }
         };
-        static constexpr int kCorners = 5; // cabLf, cabPres, cabNotch, cabLp (both sections), micBell
+        static constexpr int kCorners = 4; // cabLf, cabPres, cabNotch, cabLp (both sections)
         using Corners = std::array<Corner, kCorners>;
         Corners cornerFrom_ {}, cornerTo_ {};
         std::array<Real, kCorners> cornerLnRatio_ {}; // ln(to.hz / from.hz)

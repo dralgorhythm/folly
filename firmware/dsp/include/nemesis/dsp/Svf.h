@@ -14,7 +14,6 @@ namespace nemesis::dsp
             float lp = 0.0f;
             float bp = 0.0f;
             float hp = 0.0f;
-            float notch = 0.0f;
         };
 
         // Clears the state too. Call before use and when the rate changes.
@@ -43,32 +42,11 @@ namespace nemesis::dsp
             const Real lp = v2;
             const Real bp = v1;
             const Real hp = v0 - k_ * v1 - v2;
-            const Real notch = v0 - k_ * v1; // hp + lp
 
             return { static_cast<float> (lp),
                 static_cast<float> (bp),
-                static_cast<float> (hp),
-                static_cast<float> (notch) };
+                static_cast<float> (hp) };
         }
-
-        // The filter in a loop's own registers: hold(), step() a sample at a time, keep(). lp and bp are the last step's.
-        struct Held
-        {
-            Real a1, a2, a3, k, z1, z2;
-            Real lp = 0.0, bp = 0.0;
-            void step (const Real x) noexcept
-            {
-                const Real v3 = x - z2;
-                bp = a1 * z1 + a2 * v3;
-                lp = z2 + a2 * z1;
-                lp += a3 * v3;
-                z1 = 2.0 * bp - z1;
-                z2 = 2.0 * lp - z2;
-            }
-            [[nodiscard]] Real hp (const Real x) const noexcept { return x - k * bp - lp; }
-        };
-        [[nodiscard]] Held hold() const noexcept { return { a1_, a2_, a3_, k_, ic1eq_, ic2eq_ }; }
-        void keep (const Held& h) noexcept { ic1eq_ = h.z1; ic2eq_ = h.z2; }
 
     private:
         Real sampleRate_ = 48000.0;
