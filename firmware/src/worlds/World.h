@@ -174,7 +174,7 @@ constexpr uint16_t kRideStep  = 0x01f;   // how far round that window from the c
 constexpr uint16_t kRideBack  = 0x020;   // a loop on the song's clock (SLICE MODE SYNC) plays this step backwards; single hits have nothing to turn
 constexpr uint16_t kRideTwice = 0x040;   // it plays again half a step later
 constexpr uint16_t kRideHeld  = 0x180;   // a held piece shorter than a beat begins here, this many steps long: a lane with nothing in it plays the first set step of that beat
-constexpr int      kRideHeldAt = 7;      // count-ok: kRideHeld's lowest bit
+constexpr int      kRideHeldAt = 7;      // kRideHeld's lowest bit
 static_assert(kRideSteps == kRideStep + 1, "a place in two bars of steps fits its bits");
 
 }   // namespace worlds

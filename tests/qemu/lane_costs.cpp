@@ -1,9 +1,6 @@
-// What a lane's effect says it costs (EffectDesc::cost, liteCost) beside what it costs, for every effect of the registry: each model as it starts and each
-// value at both its ends, every preset, and all of it again in its cheaper way. Under boardmem.c, because an instruction count can't see that a delay line
-// waits for SDRAM. The effect has the caches to itself, as an engine has in costs.cpp: what a full song adds to both is in the governor's own unit
-// (audio/Instrument.cpp kUnitCycles).
+// What each lane effect says it costs beside what it costs; tools/qemu_kernels.py holds the two together. Under boardmem.c: an instruction
+// count can't see a delay line wait for SDRAM. The effect has the caches to itself, as an engine in costs.cpp.
 //   cost <effect>|<preset or model>|<case>|<said, thousandths of a unit>|<counted, cycles a block>
-// tools/qemu_kernels.py runs it and holds the two together.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +17,7 @@ constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 24, kRuns = 32;   // blocks
 constexpr float kRate = 44100.0f;
 
 uint32_t line[cap::kFxLineBytes / sizeof(uint32_t)] __attribute__((section(".sdram")));
-__attribute__((section(".dtcm_bss"))) LaneFxPool pool;    // where the board has them (LaneRack)
+__attribute__((section(".dtcm_bss"))) LaneFxPool pool;    // as on the board (LaneRack)
 __attribute__((section(".dtcm_bss"))) LaneChain chain;
 fx::FxAmp amp;
 int8_t holder;
@@ -28,7 +25,7 @@ float l[kBlock], r[kBlock];
 uint32_t noise = 22222;
 float next() { noise = noise * 1664525u + 1013904223u; return (float)(int32_t)noise * (0.25f / 2147483648.0f); }
 
-// One that plays with the bar: the last bar of four, with everything it may do at the end of one, and the dearest kRuns blocks in a row
+// One that plays with the bar: the dearest kRuns blocks in a row of the last bar of four, where it does the most
 constexpr float kFast = 240.0f, kBeat = kFast * (float)kBlock / (60.0f * kRate);   // BPM; beats a block
 unsigned dearest() {
     uint32_t took[kRuns] = {}, sum = 0, most = 0;

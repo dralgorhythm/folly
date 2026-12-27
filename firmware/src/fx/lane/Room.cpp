@@ -27,7 +27,7 @@ const ParamDef kDefs[kParams] = {
 };
 const uint8_t kPages[1][cap::kPageKnobs] = {{SIZE, DECAY, DIFFUSION, PRE_DELAY, EARLY, DAMP, LOW_CUT, WET}};
 
-constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;   // count-ok: the network's shape
+constexpr int kLines = 4, kDiff = 3, kLoop = 2, kTaps = 4, kSides = 2, kRings = kLines + kDiff + kLoop;   // the network's shape
 // kStep: a ring to the next. Back to back the rings land on the same lines of the cache and push each other out: 98 lines read a block, 36 with
 // this gap (counted on a model of the board)
 constexpr int kStep = 2048 + 400, kRing = 2048, kMask = kRing - 1, kPre = 4096, kPreMask = kPre - 1;
@@ -247,7 +247,7 @@ float finish(State& s, const Half* pre, const Pair* t, const Pair* end, float* o
         level.at += level.by;
         const Two r0 = load2(p0), r1 = load2(p1), r2 = load2(p2), r3 = load2(p3);
         const auto step = [&](float Two::*i, float* l, float* r) {
-            const float eL = r0.*i * kEarlyG[0] - r2.*i * kEarlyG[2], eR = r1.*i * kEarlyG[1] - r3.*i * kEarlyG[3];   // count-ok: indices
+            const float eL = r0.*i * kEarlyG[0] - r2.*i * kEarlyG[2], eR = r1.*i * kEarlyG[1] - r3.*i * kEarlyG[3];
             const float nL = t->nL.*i + level.at * eL + kNear * (t->nearL.*i), nR = t->nR.*i + level.at * eR + kNear * (t->nearR.*i);
             pk = fmaxf(pk, fmaxf(fabsf(nL), fabsf(nR)));
             l[0] = a.ya = kHalfA * (nL - a.ya) + a.x;
@@ -321,7 +321,7 @@ float cost(const int16_t*) { return 1.0f; }
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, DECAY, DAMP, PRE-DLY, EARLY, LOW CUT, DIFFUSION
-    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350, 1000}},   // count-ok: values
+    {"CLOSET", {400, 0, 300, 150, 550, 0, 900, 350, 1000}},
     {"TILED HALL", {400, 0, 800, 600, 1000, 15, 600, 550, 1000}},
     {"SOFT FLOOR", {500, 0, 1000, 900, 350, 35, 100, 250, 1000}},
     {"NEXT DOOR", {900, 0, 500, 450, 150, 8, 300, 100, 1000}},
@@ -333,7 +333,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kRoom;
 constexpr EffectDesc kRoom = {
     core::unit::LaneRoom, "ROOM", kDefs, kParams, kPages, 1, Mix::Power, sizeof(State), (kPreStep + kRings * kStep + kRow) * sizeof(Half), 0.35f,
-    {{DECAY, 1000}, {DAMP, 1000}, {DIFFUSION, 1000}, {kNoValue, 0}},   // count-ok: mover reach
+    {{DECAY, 1000}, {DAMP, 1000}, {DIFFUSION, 1000}, {kNoValue, 0}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kRoom), "ROOM fits its unit");

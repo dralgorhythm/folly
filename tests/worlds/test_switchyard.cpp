@@ -1,6 +1,4 @@
-// SWITCHYARD (#1612): the promises of the trial it was picked from, on the kernel. What the page shows is what is heard; beat 1 stays and like swaps with
-// like; no order comes twice in a row; home is home; a turned knob answers at once; what a step plays is settled before the sequencer asks. Then
-// what every World holds: exact CYCLE loops, MISCHIEF as the only noise, a garbled copy, and goldens per preset x 3 seeds x 16 bars.
+// SWITCHYARD on the kernel: what the page shows is what is heard, like swaps with like, home is home, CYCLE loops are exact, and goldens.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,12 +28,12 @@ namespace {
 constexpr uint32_t kSeed[bounds::kSeeds] = {1, 0xC0FFEE, 20261224};
 constexpr int kStep = cap::kTicksPerStep, kBeatSteps = cap::kStepsPerBeat, kBeat = (int)kTicksPerBeat, kRound = 2 * (int)kTicksPerBar;
 constexpr uint8_t kAll = 127, kOff = 0;
-constexpr uint8_t kHomeAt[] = {0, 38, 64, 90, 115};   // HOME: ALWAYS, 4, 8, 16 BARS, NEVER
+constexpr uint8_t kHomeAt[] = {0, 38, 64, 90, 115};   // ALWAYS, 4, 8, 16 BARS, NEVER
 constexpr uint8_t kNever = kHomeAt[4];
 
 const State& stateOf(const Slot& s) { return *reinterpret_cast<const State*>(s.state); }
 
-// The host's part: every line asks for its own step and the next, then the ticks of the step run
+// The host's part: every line asks for its own step and the next, then the step's ticks run.
 struct Yard {
     Slot slot;
     Tick t;
@@ -59,7 +57,6 @@ struct Yard {
             fired += slot.mischiefFired;
         }
     }
-    // The line of the next step, and the step: what it answers
     uint8_t line() {
         const uint8_t now = (uint8_t)ride(slot, t);
         ahead = (uint8_t)ride(slot, t + kStep);
@@ -68,7 +65,6 @@ struct Yard {
     }
 };
 
-// What a step reads: the tram and the place in its beat
 struct Read { int tram, at; bool back, twice; };
 Read readOf(int step, uint8_t answer) {
     const int named = (step + (answer & kRideStep)) & (kRideSteps - 1);
@@ -77,7 +73,7 @@ Read readOf(int step, uint8_t answer) {
 int doorOf(int step) { return step % kRideSteps / kBeatSteps; }
 int likeOf(int door) { return !door ? 0 : door & 1 ? 1 : 2; }
 
-// The trams as they are heard, a letter a beat: small when it runs backwards, a dot behind one that comes in pieces
+// A letter a beat: small when the tram runs backwards, a dot behind one that comes in pieces.
 struct Round { std::string text; int order[kDoors]; };
 std::vector<Round> rounds(Yard& y, int n) {
     std::vector<Round> all;
@@ -97,7 +93,7 @@ std::vector<Round> rounds(Yard& y, int n) {
 }
 bool isHome(const Round& h) { for (int d = 0; d < kDoors; ++d) if (h.order[d] != d) return false; return true; }
 
-void testHome() {   // nobody out of place: every step is the lane's own, on any bar it starts on
+void testHome() {
     for (Tick from : {(Tick)0, (Tick)kTicksPerBar, (Tick)(3 * kTicksPerBar)})
         for (const auto& k : {std::vector<uint8_t>{kAll, kOff, kAll, kHomeAt[0]}, {kOff, kOff, kAll, kNever}}) {
             Yard y(k.data(), 1, from);
@@ -105,7 +101,7 @@ void testHome() {   // nobody out of place: every step is the lane's own, on any
         }
 }
 
-void testShownIsHeard() {   // knobs turned at any moment: the tram the page shows in the door is the tram that plays, for its whole beat
+void testShownIsHeard() {
     uint32_t r = 7;
     const auto roll = [&](uint32_t n) { r = core::mix32(r + 0x9e3779b9u); return core::below(r, n); };
     int steps = 0;
@@ -134,7 +130,7 @@ void testShownIsHeard() {   // knobs turned at any moment: the tram the page sho
     CHECK(steps == 80000, "ran");
 }
 
-void testByItself() {   // beat 1 stays, like swaps with like, a swap is heard, and no order comes again soon
+void testByItself() {
     int out = 0, heard = 0;
     for (uint32_t seed : kSeed) {
         const uint8_t k[kKnobs] = {kAll, kOff, 48, kNever};
@@ -155,7 +151,7 @@ void testByItself() {   // beat 1 stays, like swaps with like, a swap is heard, 
     CHECK(out > 200 && heard * 100 >= bounds::kHeardPct * out, "a tram out of its door is on another beat of the bar: %d of %d", heard, out);
 }
 
-void testHomeRounds() {   // HOME turned at any moment: a round that is due home plays as written, from its third beat at the latest
+void testHomeRounds() {   // A round due home plays as written from its third beat at the latest.
     uint32_t r = 3;
     const auto roll = [&](uint32_t n) { r = core::mix32(r + 0x9e3779b9u); return core::below(r, n); };
     int due = 0;
@@ -174,7 +170,7 @@ void testHomeRounds() {   // HOME turned at any moment: a round that is due home
         }
     }
     CHECK(due > 500, "rounds were due home: %d", due);
-    for (int h = 1; h <= 3; ++h) {   // ... and as often as its name says: 4, 8, 16 bars
+    for (int h = 1; h <= 3; ++h) {
         const uint8_t k[kKnobs] = {kAll, kOff, kOff, kHomeAt[h]};
         Yard y(k);
         const std::vector<Round> all = rounds(y, 33);
@@ -182,31 +178,31 @@ void testHomeRounds() {   // HOME turned at any moment: a round that is due home
     }
 }
 
-void testAnswers() {   // a turned knob is seen at once and heard soon, whatever beat it is turned on
+void testAnswers() {   // whatever beat the knob is turned on
     for (int at = kRideSteps; at < 3 * kRideSteps; ++at) {
         const auto ready = [&](const std::vector<uint8_t>& k) { Yard y(k.data()); while (y.step() < at) y.line(); return y; };
-        for (int v = 1; v <= kPairs; ++v) {   // SHUNT up a pair: a swap now
+        for (int v = 1; v <= kPairs; ++v) {
             Yard y = ready({(uint8_t)(v * 32 - 16), kOff, 48, kNever});
             const uint32_t was = y.st().order;
             y.knob[kShunt] = (uint8_t)(v * 32 + 16);
             y.ticks(kStep);
             CHECK(y.st().order != was, "SHUNT %d to %d on step %d moves nobody", v - 1, v, at);
         }
-        for (int v = 1; v < 4; ++v) {   // TURNED: a tram turns now, and the next of the three it may be is at most half a round away
+        for (int v = 1; v < 4; ++v) {
             Yard y = ready({kOff, (uint8_t)(v * 32 - 16), 48, kNever});
             const uint8_t was = y.st().turned;
             y.knob[kTurned] = (uint8_t)(v * 32 + 16);
             y.ticks(kStep);
             CHECK(y.st().turned != was && __builtin_popcount(y.st().turned) == v, "TURNED %d on step %d", v, at);
         }
-        for (int v = 1; v < 4; ++v) {   // CUT: a beat in pieces within two beats
+        for (int v = 1; v < 4; ++v) {   // a beat in pieces within two beats
             Yard y = ready({kOff, kOff, kOff, kNever});
             y.knob[kCut] = (uint8_t)(v * 32 + 16);
             int heard = -1;
             for (int i = 0; i < 2 * bounds::kAnswerBeats * kBeatSteps && heard < 0; ++i) if (y.line()) heard = i;
             CHECK(heard >= 0 && heard <= bounds::kAnswerBeats * kBeatSteps + kBeatSteps / 2, "CUT %d turned on step %d is heard after %d steps", v, at, heard);
         }
-        Yard y = ready({kAll, kOff, 48, kNever});   // HOME at ALWAYS: all home within a round and a beat
+        Yard y = ready({kAll, kOff, 48, kNever});
         y.knob[kHome] = kHomeAt[0];
         int beats = 0;
         while (y.st().order != kHomeOrder && beats < 4 * kDoors) { for (int i = 0; i < kBeatSteps; ++i) y.line(); ++beats; }
@@ -214,7 +210,7 @@ void testAnswers() {   // a turned knob is seen at once and heard soon, whatever
     }
 }
 
-void testSettled() {   // World.h, RIDE b: the sequencer reads a step ahead, and the answer on the line is the same one
+void testSettled() {   // World.h: the sequencer reads a step ahead, and the answer on the line must be the same
     for (const WorldPreset& p : kPreset)
         for (uint32_t seed : kSeed)
             for (Tick from : {(Tick)0, (Tick)kTicksPerBar}) {
@@ -227,7 +223,7 @@ void testSettled() {   // World.h, RIDE b: the sequencer reads a step ahead, and
             }
 }
 
-void testCycle() {   // at MISCHIEF 0 a loop is the same every time; so is every PLAY
+void testCycle() {
     for (const WorldPreset& p : kPreset)
         for (int bars : {2, 4, 8, 16}) {
             Yard y(p.knobs, kSeed[1], 0, 0, (uint8_t)bars), again(p.knobs, kSeed[1], 0, 0, (uint8_t)bars);
@@ -243,7 +239,7 @@ void testCycle() {   // at MISCHIEF 0 a loop is the same every time; so is every
         }
 }
 
-void testMischief() {   // MISCHIEF swaps across the backbeat now and then, says so, and leaves the first beat alone
+void testMischief() {
     for (uint32_t seed : kSeed) {
         const uint8_t k[kKnobs] = {80, kOff, 48, kNever};
         Yard plain(k, seed), y(k, seed, 0, 64);
@@ -260,7 +256,7 @@ void testMischief() {   // MISCHIEF swaps across the backbeat now and then, says
     }
 }
 
-void testStart() {   // PLAY, or a Ground that comes in on any bar: the first beat as written, the first swaps heard in the first two bars
+void testStart() {
     for (Tick from : {(Tick)0, (Tick)kTicksPerBar, (Tick)(2 * kTicksPerBar), (Tick)(7 * kTicksPerBar)})
         for (uint32_t seed : kSeed) {
             const uint8_t k[kKnobs] = {48, kOff, 48, kNever};
@@ -271,7 +267,7 @@ void testStart() {   // PLAY, or a Ground that comes in on any bar: the first be
         }
 }
 
-void testGarbled() {   // the page draws from a copy: whatever is in it, the answers stay in range
+void testGarbled() {   // The page draws from a copy that may be torn.
     uint32_t r = 11;
     for (int i = 0; i < 20000; ++i) {
         State s;
@@ -333,7 +329,7 @@ void testGoldens(const std::string& path) {
 // ---- HANDS (World.h): the doors held, SWAP and HOME
 struct Hands : Yard {
     using Yard::Yard;
-    void hold(std::initializer_list<int> doors) {   // from the next line on, the newest last
+    void hold(std::initializer_list<int> doors) {
         Hand h;
         for (int d : doors) h.keys = h.keys << 4 | (uint32_t)(d + 1);
         h.from = t;
@@ -346,7 +342,7 @@ struct Hands : Yard {
 uint8_t cutAt(int stop) { return (uint8_t)(stop * 32 + 16); }
 constexpr int kPieceSteps[] = {4, 2, 1, 1};
 
-void testHeld() {   // a held door keeps its tram coming in pieces of CUT, two take turns, the newest first; let go, the piece ends and the clock's door is where it would be
+void testHeld() {   // A held door's tram comes in pieces of CUT; two take turns, the newest first.
     for (int cut = 0; cut < 4; ++cut)
         for (int at = kRideSteps; at < 2 * kRideSteps; ++at)
             for (int tails : {0, 3}) {
@@ -354,7 +350,7 @@ void testHeld() {   // a held door keeps its tram coming in pieces of CUT, two t
                 Hands y(k);
                 while (y.step() < at) y.line();
                 const int piece = kPieceSteps[cut];
-                const auto wants = [&](const char* what, int i, int door) {   // step i of a hold plays this door's tram, home
+                const auto wants = [&](const char* what, int i, int door) {   // home
                     const bool back = y.st().tails >> door & 1;
                     const int in = i % piece;
                     const uint16_t a = ride(y.slot, y.t);
@@ -377,7 +373,7 @@ void testHeld() {   // a held door keeps its tram coming in pieces of CUT, two t
                 }
             }
     const uint8_t k[kKnobs] = {kOff, kOff, cutAt(2), kNever};
-    for (int gone : {0, 1, kStep, kStep + 1}) {   // however short a press is, it plays; a turn that has begun is played out
+    for (int gone : {0, 1, kStep, kStep + 1}) {   // however short a press is, it plays
         Hands y(k);
         while (y.step() < kRideSteps) y.line();
         y.hold({6});
@@ -388,7 +384,7 @@ void testHeld() {   // a held door keeps its tram coming in pieces of CUT, two t
     }
 }
 
-void testHeldStays() {   // the yard leaves a held door alone, whatever the knobs do, and the page shows the tram that is heard
+void testHeldStays() {
     uint32_t r = 5;
     const auto roll = [&](uint32_t n) { r = core::mix32(r + 0x9e3779b9u); return core::below(r, n); };
     for (int run = 0; run < 60; ++run) {
@@ -409,7 +405,7 @@ void testHeldStays() {   // the yard leaves a held door alone, whatever the knob
 }
 
 void testSwapKey() {
-    for (int at = kRideSteps; at < 3 * kRideSteps; ++at) {   // SHUNT off: only the hand's swaps, each like with like, heard before it can go, and there until HOME
+    for (int at = kRideSteps; at < 3 * kRideSteps; ++at) {   // SHUNT off: only the hand's swaps
         const uint8_t k[kKnobs] = {kOff, kOff, 48, kNever};
         Hands y(k, (uint32_t)at);
         while (y.step() < at) y.line();
@@ -428,7 +424,7 @@ void testSwapKey() {
     uint32_t r = 9;
     const auto roll = [&](uint32_t n) { r = core::mix32(r + 0x9e3779b9u); return core::below(r, n); };
     int kept = 0;
-    for (int run = 0; run < 200; ++run) {   // the yard at work: a swap by hand is heard before the yard moves either tram again
+    for (int run = 0; run < 200; ++run) {   // a swap by hand is heard before the yard moves either tram again
         const uint8_t k[kKnobs] = {(uint8_t)roll(128), kOff, 48, kHomeAt[1 + roll(4)]};
         Hands y(k, roll(1u << 30));
         for (int i = 0; i < 1 + (int)roll(120); ++i) y.line();
@@ -448,7 +444,7 @@ void testSwapKey() {
         CHECK(!due, "both are heard within a round");
     }
     CHECK(kept > 2000, "looked: %d", kept);
-    for (int cut = 0; cut < 4; ++cut) {   // two doors held: those two trade, and what is heard goes on without a break; let go, they stand where they were put
+    for (int cut = 0; cut < 4; ++cut) {
         const uint8_t k[kKnobs] = {kOff, kOff, cutAt(cut), kNever};
         Hands y(k), plain(k);
         for (int i = 0; i < kRideSteps + 3; ++i) { y.line(); plain.line(); }
@@ -465,7 +461,7 @@ void testSwapKey() {
     }
 }
 
-void testHomeKey() {   // whatever beat it is pressed on, the rest of the round is as written once the beats that were out are over, and the next one whole; then the yard goes on
+void testHomeKey() {   // The beats that are out end, the rest of the round and the next one are as written, then the yard goes on.
     for (int at = 2 * kRideSteps; at < 3 * kRideSteps; ++at)
         for (int every : {2, 4}) {
             const uint8_t k[kKnobs] = {kAll, kOff, 48, kHomeAt[every]};
@@ -473,14 +469,14 @@ void testHomeKey() {   // whatever beat it is pressed on, the rest of the round 
             while (y.step() < at) y.line();
             y.press(kHomeKey);
             int plain = 0, i = 0;
-            for (; i < 2 * kBeatSteps + 2; ++i) y.line();   // (the beat it was pressed on ends, and the next may have been read)
+            for (; i < 2 * kBeatSteps + 2; ++i) y.line();   // the beat it was pressed on ends, and the next may have been read
             while (plain < 8 * kRideSteps && !ride(y.slot, y.t)) { y.line(); ++plain; }
             const int end = at + 2 * kBeatSteps + 2 + plain, rounds = end / kRideSteps - at / kRideSteps;
             CHECK(rounds >= 2 && rounds <= 4, "HOME on step %d: as written until step %d", at, end);
         }
 }
 
-void testHandsAndCycle() {   // CYCLE brings the yard back, never the hand; and a press starts the loop again, with the swap in it
+void testHandsAndCycle() {
     const uint8_t k[kKnobs] = {kOff, kOff, cutAt(2), kNever};
     Hands y(k, 1, 0, 0, 4);
     for (int i = 0; i < 40; ++i) y.line();
@@ -495,11 +491,11 @@ void testHandsAndCycle() {   // CYCLE brings the yard back, never the hand; and 
     for (int i = 0; i < 20 * kRideSteps; ++i) { y.line(); CHECK(y.st().order == order, "the loop keeps the swap"); }
 }
 
-void testLights() {   // a door's light is its tram at home, turned over as it begins; the last two say what SWAP did and what HOME would do
+void testLights() {   // a door's light is its tram at home, turned over as it begins
     const uint8_t k[kKnobs] = {kOff, kOff, 48, kNever};
     Hands y(k);
     SlotView v;
-    const auto now = [&] { view(y.slot, y.t, v); return kDesc.lights(v.state, {v.ran(), v.knobs, 0, 0, nullptr, 0, &v.hand}); };   // (as Ui::handLights)
+    const auto now = [&] { view(y.slot, y.t, v); return kDesc.lights(v.state, {v.ran(), v.knobs, 0, 0, nullptr, 0, &v.hand}); };   // as Ui::handLights
     for (int i = 0; i < kRideSteps; ++i) y.line();
     y.ticks(2);
     CHECK(now() == (0xfe | 1 << kSwapKey), "all home, door 1 plays: %x", now());
@@ -516,7 +512,7 @@ void testLights() {   // a door's light is its tram at home, turned over as it b
     CHECK(!(now() & 1 << 7) == (tramAt(y.st().order, 7) == 7), "a held door's light turns over with its pieces: %x", now());
 }
 
-// The page, at every tick of a round and from garbled copies: it stays inside its list, and what the picture says is in it
+// The page, also from garbled copies.
 void testFace(const std::string& art) {
     std::ifstream f(art + "switchyard_cast.nbd", std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());

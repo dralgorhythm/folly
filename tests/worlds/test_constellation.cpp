@@ -1,7 +1,4 @@
-// Constellation (W05): the bounds (ConstellationBounds.h) on every preset over 3 seeds x 16 bars, the contract rules, an exact loop
-// that ignores the seed, rank by brightness (Energy), TILT as a second seed, the shooting star (Mischief), TENSION ahead of the
-// stars, a knob turn that keeps the line's place, CYCLE, both faces on a garbled copy, hit goldens and the host cost per tick.
-// The same binary runs under WASM (node) against the same golden file.
+// Constellation: ConstellationBounds.h on every preset, what every World must hold, and hit goldens, which the WASM build shares.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -63,7 +60,6 @@ static std::string key(const groove::Hit& h, Tick len) {
            std::to_string(h.rank) + ";";
 }
 
-// The bounds, preset by preset.
 static void testBounds() {
     int odd = 0;
     for (int p = 0; p < cn::kPresets; ++p) {
@@ -85,7 +81,6 @@ static void testBounds() {
             const int quiet = groove::longestSilence(r.hits, 0, bounds::kBars * kTicksPerBar);
             CHECK(quiet <= bounds::kLongestSilenceMax, "%s: a silence of %d ticks", name(p), quiet);
             for (const groove::Hit& h : r.hits) CHECK(h.tick % bounds::kGridTicks == 0, "%s: a hit off the grid at %u", name(p), h.tick);
-            // an exact loop: each cycle's hits are the first's
             std::map<Tick, std::string> per;
             for (const groove::Hit& h : r.hits) per[h.tick / len] += key(h, len);
             const Tick whole = (Tick)bounds::kBars * kTicksPerBar / len;
@@ -112,7 +107,6 @@ static void testContract() {
             for (const groove::Hit& h : r.hits) CHECK(h.vel >= 1 && h.vel <= 127 && h.value <= 127 && h.rank < cap::kRanks, "%s: vel %u rank %u", name(p), h.vel, h.rank);
         }
     CHECK(cn::kDesc.stateBytes <= cap::kWorldBytes && cn::kDesc.channels <= cap::kWorldChannels, "caps");
-    // every channel of the default sky sounds over a cycle at full LIMIT
     uint8_t k[kKnobs];
     memcpy(k, preset(cn::kZodiac), kKnobs);
     k[cn::kLimit] = 127;
@@ -122,7 +116,6 @@ static void testContract() {
     CHECK(heard == (1u << cap::kWorldChannels) - 1, "strips heard over a cycle at full LIMIT: %02x", heard);
 }
 
-// Energy: rank is brightness alone, brighter never after fainter, and rank 0 sounds in every cycle.
 static void testEnergy() {
     for (uint8_t limit : {(uint8_t)0, (uint8_t)40, (uint8_t)70, (uint8_t)127})
         for (uint8_t a = 10; a < 140; a += 5)
@@ -161,7 +154,6 @@ static void testTilt() {
     printf("  TILT +42 changes %d%% of the (step, strip) hits\n", changed);
 }
 
-// Mischief: shooting stars fire; the stars' own hits are all still there.
 static void testMischief() {
     for (int p = 0; p < cn::kPresets; ++p) {
         const Run a = run(preset(p), kSeeds[0], bounds::kBars), b = run(preset(p), kSeeds[0], bounds::kBars, 127);
@@ -175,7 +167,6 @@ static void testMischief() {
     }
 }
 
-// TENSION read at a sector's start follows the next sector's hits.
 static void testTension() {
     uint8_t k[kKnobs];
     memcpy(k, preset(cn::kLodges), kKnobs);
@@ -198,7 +189,7 @@ static void testTension() {
     printf("  TENSION vs the next sector's hits: r = %d%%\n", corr);
 }
 
-// A SPEED turn keeps the line's place in the cycle, as a share of it.
+// as a share of the cycle
 static void testTurnKeepsPlace() {
     uint8_t k[kKnobs];
     memcpy(k, preset(cn::kZodiac), kKnobs);   // a beat a sector: 48 steps
@@ -228,14 +219,11 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 127 with CYCLE 2: loops identical");
 }
 
-// The demo deputy's additions (2026-12-21).
 static void testDeputyAdditions() {
-    // Velocity monotone in brightness.
     for (int a = 0; a < 255; ++a) CHECK(cn::velOf((uint8_t)a) >= cn::velOf((uint8_t)(a + 1)), "velocity rises from mag %d to %d", a, a + 1);
     int moved[cap::kReadings] = {};
     for (int p = 0; p < cn::kPresets; ++p) {
         const Run r = run(preset(p), kSeeds[0], bounds::kBars);
-        // Energy subset, exact.
         for (int k = 0; k + 1 < cap::kRanks; ++k) {
             std::set<std::string> lo, hi;
             for (const groove::Hit& h : r.hits) {
@@ -245,14 +233,12 @@ static void testDeputyAdditions() {
             }
             for (const std::string& x : lo) CHECK(hi.count(x) > 0, "%s: rank <= %d hit %s missing at rank <= %d", name(p), k, x.c_str(), k + 1);
         }
-        // Rank 0 at least once every 2 bars (the windows wrap nothing: the run starts on a bar line).
         Tick last = 0;
         int worst = 0;
         for (const groove::Hit& h : r.hits)
             if (h.rank == 0) { worst = std::max(worst, (int)(h.tick - last)); last = h.tick; }
         worst = std::max(worst, (int)((Tick)bounds::kBars * kTicksPerBar - last));
         CHECK(worst <= bounds::kRankZeroGapBarsMax * (int)kTicksPerBar, "%s: rank 0 silent for %d ticks", name(p), worst);
-        // Readings move over one cycle or 8 bars, the shorter.
         Slot s;
         start(s, &cn::kDesc, 1, preset(p));
         TimedHit h[64];
@@ -269,8 +255,7 @@ static void testDeputyAdditions() {
         }
         printf("  %s readings move: TENSION %d%%, PHASE %d%%, SPREAD %d%%\n", name(p), (hi[0] - lo[0]) * 100 / 65535, (hi[1] - lo[1]) * 100 / 65535,
                (hi[2] - lo[2]) * 100 / 65535);
-        // A shooting star: at most one a bar, through all eight channels in order, quieter than any star.
-        const Run m = run(preset(p), kSeeds[0], bounds::kBars + 1, 127);   // (a bar more: the last star falls to its end)
+        const Run m = run(preset(p), kSeeds[0], bounds::kBars + 1, 127);   // a bar more: the last star falls to its end
         std::multiset<std::string> plain;
         for (const groove::Hit& x : run(preset(p), kSeeds[0], bounds::kBars + 1).hits) plain.insert(key(x, 1u << 30));
         std::vector<groove::Hit> fall;

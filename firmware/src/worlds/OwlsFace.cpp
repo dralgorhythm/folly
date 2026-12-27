@@ -77,7 +77,7 @@ void evening(gfx::Canvas& c, const FaceIn& in, int q) {
     const int y = between(kMoonY, q) / kPx, h = kHill - y < kMoon.h ? kHill - y : kMoon.h;
     c.figure(kMoonX * kPx, y * kPx, kMoon.w, h, *in.cast, kMoon.x, kMoon.y, 0, 0);
     for (int r = kTreesFrom; r < y + h; ++r) {   // the tree in front of it
-        const int wide = (r - kTreesFrom + 1) / 3;   // count-ok: how a tree widens
+        const int wide = (r - kTreesFrom + 1) / 3;   // how a tree widens
         c.fill(kMoonX * kPx, r * kPx, (wide + 1) * kPx, kPx, skyAt(kSkies - 1, q));
     }
 }
@@ -122,7 +122,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     if (!in.cast) return;
 
     const uint32_t mine = in.hears ? in.hears : kYouPlain;
-    const int you = s.heard + in.rest < kSingTicks ? 2 : theirs ? 1 : 0;   // count-ok: kYou's three
+    const int you = s.heard + in.rest < kSingTicks ? 2 : theirs ? 1 : 0;
     c.figure((kYouX - kYouFeet[you][0]) * kPx, (kBeam - kYouFeet[you][1]) * kPx, kYou[you].w, kYou[you].h, *in.cast, kYou[you].x, kYou[you].y, mine, lit(mine));
 
     uint8_t look[kChannels];

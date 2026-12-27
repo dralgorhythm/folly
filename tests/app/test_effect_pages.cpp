@@ -1,7 +1,5 @@
-// BAD LINE, ICE and CHORUS's COMB on their pages: each has its place, every knob of it moves the place while the song plays
-// and while it stands still, and what BAD LINE does to a band is seen, whether the sound says it or the page works it out.
-// LAMP, SINGER and CREASE are held to it too in a build that has them (staged).
-// test_effect_scenes.cpp picks at the places themselves. `effect_pages_test DIR` leaves a picture of each there.
+// BAD LINE, ICE, CHORUS's COMB, LAMP, SINGER and CREASE: every knob moves the page's picture, playing and standing still. An argument names a folder
+// for the pictures.
 #include "ScreenStates.h"
 
 using namespace app;
@@ -10,10 +8,10 @@ int fails = 0;
 #define CHECK(ok, ...) do { if (!(ok)) { printf("FAIL %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); ++fails; } } while (0)
 
 using Shot = std::vector<uint16_t>;
-Shot shot(Rig& r, int at = 29) {   // that many pictures on
+Shot shot(Rig& r, int at = 29) {
     static uint8_t arena[gfx::kFrameArenaBytes];
     Shot px((size_t)gfx::kWidth * gfx::kHeight);
-    for (int i = 0; i <= at; ++i) {   // a second, and what glides is there
+    for (int i = 0; i <= at; ++i) {   // a second, so what glides is there
         r.sv.now += 33;
         r.ui->tick();
         gfx::Canvas cv(arena, sizeof(arena));
@@ -29,7 +27,8 @@ int differ(const Shot& a, const Shot& b) {   // art pixels of the scene, between
     for (int y = 96; y < 444; ++y) for (int x = 0; x < gfx::kWidth; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n / 9;
 }
-Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.0f, int model = 0, int knob = -1) {   // `knob`: the one just turned, a click short of there
+Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.0f, int model = 0, int knob = -1) {   // `knob`: the one just turned, a click
+                                                                                                                      // short of there
     Rig r;
     r.holds(0, 0, effect);
     r.pj->sounds[0].slots.rec[0].v[fx::lane::MODEL] = (int16_t)model;
@@ -49,7 +48,7 @@ void write(const std::string& path, const Shot& px) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    constexpr int kSeen = 100;   // art pixels
+    constexpr int kSeen = 100;
     constexpr int kComb = 2, kFeedback = 5;   // CHORUS's
     for (const core::UnitId id : {core::unit::LaneBadLine, core::unit::LaneIce, core::unit::LaneChorus,
         core::unit::LaneLamp,
@@ -57,7 +56,8 @@ int main(int argc, char** argv) {
         core::unit::LaneCrease,
     }) {
         const int model = id == core::unit::LaneChorus ? kComb : 0;
-        const bool own = id == core::unit::LaneLamp || id == core::unit::LaneSinger || id == core::unit::LaneCrease;   // their scenes go by the sound's own levels
+        const bool own = id == core::unit::LaneLamp || id == core::unit::LaneSinger || id == core::unit::LaneCrease;   // their scenes go by the sound's own
+                                                                                                                       // levels
         const auto levelAt = [&](bool playing) { return own && playing ? 0.3f : 0.0f; };
         const fx::lane::EffectDesc* const d = fx::lane::find(id);
         CHECK(d, "effect %d is in this build", (int)id);
@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
                 const int at = d->pages[model][k];
                 if (at == fx::lane::kNoValue) continue;
                 const std::string knob = d->params[at].name;
-                if (own && playing && (knob == "TIME" || knob == "UNFOLD" || knob == "VOWEL" || knob == "SAY" || knob == "HOLD")) continue;   // the sound itself says what these do; with none, a knob that turns shows how it would be
+                if (own && playing && (knob == "TIME" || knob == "UNFOLD" || knob == "VOWEL" || knob == "SAY" || knob == "HOLD")) continue;   // the sound itself says what these do
                 const int moved = differ(page(id, at, d->params[at].lo, playing, levelAt(playing), model, k), page(id, at, d->params[at].hi, playing, levelAt(playing), model, k));
                 CHECK(moved > kSeen, "%s %s, %s: from end to end %d art pixels", d->name, d->params[at].name, playing ? "playing" : "standing still", moved);
             }

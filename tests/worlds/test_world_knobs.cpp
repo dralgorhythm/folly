@@ -1,6 +1,5 @@
-// The hand's way through every World's knobs (World.h KnobStop): from end to end and back, each detent is another setting, a setting's value reads
-// back as that setting, and a turn is heard: at most kQuiet detents in a row leave every shipped preset's hits as they were.
-// Every knob value a song may hold plays as it did: the kernels' own goldens hold that, since nothing here changes a value on its own.
+// Every World's knobs by hand (World.h KnobStop): each detent is another setting, reads back as that setting, and at most kQuiet detents in a row leave every
+// shipped preset's hits as they were.
 #include <stdio.h>
 #include <string.h>
 
@@ -28,7 +27,7 @@ Hits play(const WorldDesc& d, const uint8_t* knobs) {
     for (Tick t = 0; t < kBars * kTicksPerBar; ++t) {
         const bool hears = d.ear == Ear::Needs && t % (2 * kTicksPerBeat) == 0;
         const int n = hears ? tick(s, t, out, sizeof out / sizeof out[0], &kick, 1) : tick(s, t, out, sizeof out / sizeof out[0]);
-        if (d.ride && t % cap::kTicksPerStep == 0) all.push_back((uint32_t)ride(s, t));   // (a World that lanes ride has no hits: the order it gives is what is heard)
+        if (d.ride && t % cap::kTicksPerStep == 0) all.push_back((uint32_t)ride(s, t));   // a World that lanes ride has no hits: its order is what is heard
         for (int i = 0; i < n; ++i) { all.push_back(out[i].tick); all.push_back((uint32_t)out[i].channel << 24 | (uint32_t)out[i].vel << 16 | (uint32_t)out[i].value << 8 | out[i].rank); }
     }
     return all;
@@ -49,7 +48,7 @@ int main() {
                 if (last > most) most = last;
                 knobs[k] = 0;
                 if (stopOf(d, knobs, k).at != 0) fail(who + ": value 0 is not its first setting");
-                for (int v = 1, seen = 1, before = 0; v <= 127; ++v) {   // each setting one run of values: World.h KnobStop
+                for (int v = 1, seen = 1, before = 0; v <= 127; ++v) {
                     knobs[k] = (uint8_t)v;
                     const int at = stopOf(d, knobs, k).at;
                     if (at != before) ++seen;

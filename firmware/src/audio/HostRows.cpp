@@ -4,7 +4,7 @@
 
 namespace audio {
 namespace {
-const engines::EngineDesc* const kHostRows[] = {nullptr};   // none since CATHODE went (#368): every row is the kernel registry's
+const engines::EngineDesc* const kHostRows[] = {nullptr};   // none now: every row is the registry's
 }  // namespace
 
 const engines::EngineDesc* rowOf(core::UnitId id) {

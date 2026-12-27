@@ -5,12 +5,11 @@
 
 #include "storage/Npk.h"
 
-// PRISM's card wavetable banks: a pack on the card, /FOLLY/PACKS/PRISM/BANKS.NPK (tools/bake_banks.cpp), one "BANK" section a bank, and kSlots banks in
-// SDRAM that the main loop fills. A bank is kFrames frames of kLen samples, stored INTEGRATED like PRISM's built-in tables (the engine differences the
-// running integral over the phase step), with one wrap sample a frame (kStride = kLen + 1).
+// PRISM's card wavetables: /FOLLY/PACKS/PRISM/BANKS.NPK (tools/bake_banks.cpp), a "BANK" section each, and kSlots of them in SDRAM. A bank is kFrames frames of
+// kLen samples, stored INTEGRATED like the built-in tables (the engine differences the running integral over the phase step), plus a wrap sample a frame.
 //
 // The audio interrupt only reads, the main loop only writes. A slot's generation is odd while it is written: a reader holds a Ref, checks live() once per
-// patch per block, and plays its flash bank when the Ref is dead. The store-wide gen() moves when any slot changes, so the host recompiles patches.
+// patch per block, and plays its flash bank when the Ref is dead. gen() moves when any slot changes, so the host recompiles patches.
 // A slot whose bank the live project names is never reused (want()). Slot numbers are RAM only: files name the bank id.
 //
 // "BANK" section, little endian: 0 u16 bank id (0..kIds-1, append-only), 2 u8 frames (kFrames), 3 u8 0,
@@ -31,22 +30,22 @@ class WaveBanks {
     };
 
     // ---- the audio side (and the host's compile)
-    Ref find(int id) const;   // inline below: engines that read a bank link without the main-loop half
+    Ref find(int id) const;   // inline below, so engines link without the main-loop half
     bool live(const Ref& r) const { return r.frames && slot_[r.slot].gen == r.gen; }
     uint32_t gen() const { return gen_; }
 
     // ---- the main loop
-    // Reads the pack's directory (nullptr: no pack) and lets every slot go. Returns the banks it holds.
+    // Reads the pack's directory (nullptr: no pack) and lets every slot go. Returns how many banks it holds.
     int attach(storage::NpkSource* src);
     bool has(int id) const { return id >= 0 && id < kIds && dir_[id] != 0; }
-    // The last part of the pack's id ("factory.basic.tricircle": "tricircle"); "" when the pack lacks it.
+    // The last part of its id ("factory.basic.tricircle": "tricircle"); "" when the pack lacks it.
     static constexpr int kNameMax = 15;
     const char* name(int id) const { return has(id) ? names_[id] : ""; }
-    // Loads the listed banks the pack has, one per call, into slots no listed id holds. True when each is resident or failed (refused() names it).
+    // Loads the listed banks, one per call, into slots no listed id holds. True when each is resident or failed (refused() names it).
     bool want(const int16_t* ids, int n);
-    void retry() { for (uint8_t& b : bad_) b = 0; refused_ = -1; }   // the card came back: try the banks that failed again
+    void retry() { for (uint8_t& b : bad_) b = 0; refused_ = -1; }   // the card came back
     bool resident(int id) const;
-    int refused() const { return refused_; }   // the last bank that could not be loaded (no free slot, a read error or a bad CRC); -1 none
+    int refused() const { return refused_; }   // the last bank that could not be loaded (no free slot, read error, bad CRC); -1: none
 
    private:
     struct Slot {
@@ -58,9 +57,9 @@ class WaveBanks {
     bool load(int slot, int id);
     void bump(Slot& s);
     Slot slot_[kSlots];
-    uint32_t dir_[kIds] = {};   // each id's section offset in the pack; 0 = not there
+    uint32_t dir_[kIds] = {};   // 0: not there
     char names_[kIds][kNameMax + 1] = {};
-    uint8_t bad_[kIds / 8] = {};   // banks that failed: not tried again until attach() or retry()
+    uint8_t bad_[kIds / 8] = {};   // failed banks, not tried again until attach() or retry()
     volatile uint32_t gen_ = 0;
     storage::NpkSource* src_ = nullptr;
     int refused_ = -1;

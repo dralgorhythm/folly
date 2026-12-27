@@ -1,6 +1,5 @@
-// app/Lens.h (issue 1935): a step stores its pitch and the chord it was written over, and the lane's PITCH is a lens. What must hold: a note
-// under its own chord at home plays itself; a position (a degree, a chord tone) written and read through the lens plays what the position maths
-// played before; what is heard and spelt plays back as it was heard, whatever the key, scale, BASE and chord are.
+// app/Lens.h: a step stores its pitch and the chord it was written over; the lane's PITCH is a lens. What is heard and spelt plays back as heard,
+// whatever the key, scale, BASE and chord.
 #include "Check.h"
 #include "app/Lens.h"
 
@@ -22,7 +21,7 @@ void deal(Now& n, int scale, int degree, bool borrow, int kind /* a ChordKind, -
     n.c.tri = kind >= 0 && notes < kTriad ? notes : kTriad;
     n.c.bass = bassTone ? bassBy(n.c.root, n.c.root + n.iv[bassTone]) : n.c.root;
     n.c.tag = lens::tagOf(degree, borrow, lens::shapeOf(kind));
-    n.c.all = notes;   // (0: the Ground's STACK, a triad here unless the test says)
+    n.c.all = notes;   // 0: the Ground's STACK, a triad here unless the test says
 }
 lens::Lane lane(Follow f, int over, int hs, int now, int base = 0, bool bass = false) {
     return {f, (uint8_t)(over | hs << 4), (int8_t)base, (uint8_t)now, bass};
@@ -75,20 +74,19 @@ void testItself() {
     ok(shortcut == 0, "... and by the short way, on FOLLOWS CHORD and FOLLOWS KEY");
 }
 
-// A position written over one chord plays, under another, what the position played before the cutover: the chord's tone, BASE and all.
+// Written over one chord, a position plays the same position of another.
 void testPositions() {
     long chord = 0, fifth = 0, key = 0, round = 0;
     for (int sc = 0; sc < kScaleCount; ++sc)
         for (int over = 0; over < 12; over += 5)
             for (int notch = -9; notch <= 12; ++notch) {
                 const uint8_t home = (uint8_t)(over | sc << 4);
-                // KEY: a degree, under every scale of its size, on every BASE
+                // Every scale of its size.
                 const lens::Spelt k = lens::atNotch(notch, Follow::Key, home, lens::tagOf(0, false, lens::Thirds));
                 round += lens::notchOf(k.note, k.marks, Follow::Key, home) != notch;
                 for (int now = 0; now < kScaleCount; ++now)
                     for (int base = -3; base <= 3; ++base)
                         if (scaleSteps(now) == scaleSteps(sc)) key += lens::plays(k.note, k.marks, lane(Follow::Key, over, sc, now, base), nullptr) != degreeNote(0, now, notch + base);
-                // CHORD: a chord tone
                 for (int wd = 0; wd < 7; ++wd)
                     for (int wk : kKinds) {
                         Now w;
@@ -124,7 +122,7 @@ void testBass() {
     ok(lens::plays(up.note, up.marks, lane(Follow::Chord, 0, minor, minor, 0, true), &n.c) == n.c.bass + 12, "... in every octave");
     ok(lens::plays(root.note, root.marks, lane(Follow::Chord, 0, minor, minor, 0, false), &n.c) == n.c.root, "another lane plays the root");
     ok(lens::plays(third.note, third.marks, lane(Follow::Chord, 0, minor, minor, 0, true), &n.c) == n.c.root + n.iv[1], "a bass's third is the third");
-    // the chord it was written over, with a bass of its own since: no short way round it
+    // No short way round a bass of the chord's own.
     deal(n, minor, 0, false, -1, 2);
     ok(lens::plays(root.note, root.marks, lane(Follow::Chord, 0, minor, minor, 0, true), &n.c) == n.c.bass, "under its own chord too");
 }
@@ -137,7 +135,6 @@ void testLenses() {
     const auto through = [&](Follow lens, const lens::Spelt& s, const Now& n, int scale = kScaleMajor, int k = 0) {
         return lens::pitch(s.note, s.marks, lane(lens, 0, major, scale), root, k, false, &n.c);
     };
-    // F sharp, written over C in C major
     const lens::Spelt fs = lens::spell(66, lane(Follow::Free, 0, major, major), root, key, false, &c.c);
     ok(fs.note == 6 && !(fs.marks & lens::kKept), "OWN NOTES stores what was played");
     ok(through(Follow::Free, fs, c) == 66 && through(Follow::Free, fs, f, minor, 3) == 66, "... and plays it, whatever the key and chord");
@@ -145,22 +142,22 @@ void testLenses() {
     ok(through(Follow::InKey, fs, c) == 65, "IN KEY: the nearest note of the scale, the lower on a tie");
     ok(through(Follow::ToChord, fs, c) == 67, "TO CHORD: the nearest note of the chord");
     ok(through(Follow::Chord, fs, c) == 66, "FOLLOWS CHORD under its own chord: itself");
-    // ... of every note the chord sounds with: under G with a seventh (its own, or the Ground's STACK) an F is the chord's and stays; a triad sends it to G
+    // Under G with a seventh (its own, or the Ground's STACK) an F is the chord's; a triad sends it to G.
     const lens::Spelt fn = lens::Spelt{5, 0};
     Now g7, g, e9, e9own;
     deal(g7, major, 4, false, CK_SEVENTH);
     deal(g, major, 4, false, -1);
     ok(through(Follow::ToChord, fn, g7) == 65 && through(Follow::ToChord, fn, g) == 67, "TO CHORD: a note on the chord's seventh is not moved");
-    g.c.all = kSeventh;   // (the Ground's STACK is 7TH)
+    g.c.all = kSeventh;   // 7TH
     ok(through(Follow::ToChord, fn, g) == 65, "... nor when the seventh is the Ground's");
     ok(through(Follow::Chord, lens::atNotch(3, Follow::Chord, 0 | major << 4, g7.c.tag), g7) == 67 + 12, "FOLLOWS CHORD still counts round three: the fourth tone is the root, an octave up");
-    // E minor's ninth in C major is F, a semitone on its root: a chord lane plays A there (Theory.h easeNinth), so an F goes to the E
+    // E minor's ninth in C major rubs its root: a chord lane plays A there (Theory.h easeNinth), so an F goes to the E.
     deal(e9, major, 2, false, -1);
     e9.c.all = kNinth;
     deal(e9own, major, 2, false, CK_NINTH);
     ok(e9.iv[4] == 13 && through(Follow::ToChord, fn, e9) == 64 && through(Follow::ToChord, fn, e9own) == 64 && through(Follow::ToChord, lens::Spelt{9, 0}, e9) == 69, "TO CHORD: a ninth chord's ninth is the one it is played with");
     ok(through(Follow::Chord, fs, f) == 72, "... under F: the same job, a semitone over the scale's note above the third");
-    // E over C: the third. Under F it is F's third; in C minor, FOLLOWS KEY, the minor third; in D it moves with the key, IN KEY it stays and fits
+    // E over C, the third
     const lens::Spelt e = lens::spell(64, lane(Follow::Free, 0, major, major), root, key, false, &c.c);
     ok(through(Follow::Chord, e, f) == 69, "a third is the third of the chord sounding");
     ok(through(Follow::Key, e, c, minor) == 63, "FOLLOWS KEY: a major third is the minor's when the scale is");
@@ -169,7 +166,7 @@ void testLenses() {
     lens::Spelt kept = e;
     kept.marks |= lens::kKept;
     ok(through(Follow::Key, kept, c, minor) == 64 && through(Follow::ToChord, kept, f) == 64 && through(Follow::InKey, lens::Spelt{6, lens::kKept}, c) == 66, "a kept note is moved by no lens");
-    // no chord in the marks and not kept: no hand wrote the step, and a lane that follows plays its resting position, whatever the byte holds
+    // No hand wrote the step: a lane that follows plays its resting position, whatever the byte holds.
     Now five;
     deal(five, major, 4, false, -1);   // G
     ok(through(Follow::Chord, lens::Spelt{4, 0}, c) == 60 && through(Follow::Chord, lens::Spelt{4, 0}, f) == 65 && through(Follow::Chord, lens::Spelt{0, 0}, five) == 67,
@@ -194,11 +191,10 @@ void testLenses() {
                     }
                 }
     ok(rest == 0, "the resting position is where a note written on position 0 plays (a lane with no home scale: BASE's degree of the scale now), or that tone of the chord now");
-    // a sampler lane: semitones over the sample's own pitch, or over its tonic when it follows
+    // A sampler lane: semitones over the sample's own pitch, or over its tonic when it follows.
     ok(lens::pitch(3, 0, lane(Follow::Free, 0, major, major), root, key, true, nullptr) == 3 && lens::pitch(4, c.c.tag, lane(Follow::Chord, 0, major, major), root, key, true, &f.c) == 9, "a sampler lane's are semitones");
 }
 
-// Whatever is heard, on any lens, in any state: spelt and played back through that lens it is what was heard.
 void testSpell() {
     long checked = 0, differ = 0, kept = 0, keptHome = 0, sized = 0, keptSized = 0;
     const Follow lenses[] = {Follow::Free, Follow::InKey, Follow::ToChord, Follow::Key, Follow::Chord};
@@ -229,7 +225,7 @@ void testSpell() {
     ok(keptHome == 0, "OWN NOTES keeps none, and at home neither does a lane that follows (but a bass under a chord with a BASS of its own: its root is not the lane's to play)");
 }
 
-// With BASE turned, a chord tone stored under one chord is a chord tone under the other six, and a note of the scale stays in it
+// With BASE turned, a chord tone stays one under the other six chords.
 void testStays() {
     int tones = 0, left = 0, out = 0;
     for (int sc = kScaleMajor; sc <= kScaleMinor; ++sc)

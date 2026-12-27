@@ -1,5 +1,4 @@
-// The paper theatre (gfx/scenes/Theatre.h) and the sound its ridges are (gfx/Spectrum.h, gfx/Heard.h): a note stands where its pitch is, as tall as it
-// is loud; a hit rises at once and sinks without a jump; an echo is the same shape, later; and no ridge covers the curtain, the cats or the stage.
+// The paper theatre (gfx/scenes/Theatre.h) and the sound its ridges are (gfx/Spectrum.h, gfx/Heard.h).
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +14,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/TheatrePlay.h"
 
-namespace gfx {   // (the pages' scratch lives beside the first page that used it, which this test leaves out)
+namespace gfx {   // their own file is left out of this test
 Waves gWaves;
 Columns gColumns;
 PictureVoice gPictureVoice;
@@ -76,7 +75,7 @@ static void testHeard() {
         if (n == 39) { h.past(400, past); CHECK(past[25] < -75.0f, "and goes by (%.1f)", (double)past[25]); }
     }
     CHECK(most < 14.0f, "it sinks softly: %.1f dB in a picture at most", (double)most);
-    {   // a hit of one pitch in a lane whose others are at the floor: they stay there
+    {   // one pitch in a lane whose others are at the floor
         uint8_t one[spectrum::kPitches] = {};
         for (int i = 60; i < 70; ++i) one[i] = 170;
         const float floor[Heard::kSpan] = {-90, -90, -90, -90, -90, -90, -90, -90, -90, -90};
@@ -96,14 +95,15 @@ static std::vector<uint16_t> picture(const Canvas& cv) {
 
 // The banks of mist in a picture, by their colours, in art pixels.
 struct Mist {
-    int land = 1000, straight = 0, square = 0, banks = 0;   // the least between two banks, the longest level edge, a highest bank whose end is not round
+    int land = 1000, straight = 0, square = 0, banks = 0;   // the least between two banks, the longest level edge, whether a highest bank's end is
+                                                            // not round
     explicit Mist(const std::vector<uint16_t>& px) {
         const auto at = [&](int x, int y) { return px[(size_t)(y * 3 + 1) * kWidth + (size_t)x * 3 + 1]; };
         int left = theatre::kAcross, thick[theatre::kAcross] = {};
         for (int n = 1; n <= 3; ++n) {
             const uint16_t mine = rgb565(theatre::mist(n));
             int was = -1, level = 0, wide = 0;
-            for (int x = 14; x < theatre::kAcross - 14; ++x) {   // (between the curtain's halves)
+            for (int x = 14; x < theatre::kAcross - 14; ++x) {   // between the curtain's halves
                 int top = -1, last = -1;
                 for (int y = 40; y < theatre::kBase; ++y) if (at(x, y) == mine) { if (top < 0) top = y; last = y; }
                 wide += top >= 0;
@@ -140,7 +140,7 @@ static void testStage() {
     const std::vector<uint16_t> empty = picture(cv);
     theatre::High tall[theatre::kAcross], low[theatre::kAcross];
     std::fill_n(tall, theatre::kAcross, 765);
-    std::fill_n(low, theatre::kAcross, 66);   // (its foot lies in shade, in a darker tone)
+    std::fill_n(low, theatre::kAcross, 66);   // its foot lies in shade, in a darker tone
     uint8_t torn[theatre::kAcross];
     memset(torn, 22, sizeof torn);
     cv.begin(*bd);
@@ -171,10 +171,10 @@ static void testStage() {
     CHECK(green_ > 2500, "the front ridge stands before the one behind");
 }
 
-// ---- ten lanes at once: each a hill of its own, and every knob of both layers
+// ---- ten lanes at once
 
 static constexpr int kTen = cap::kLanes;
-struct Show {   // the lanes play, a picture at a time
+struct Show {
     Canvas cv{arena, sizeof arena};
     theatre::Player lanes[kTen];
     theatre::Whole w;
@@ -191,18 +191,18 @@ struct Show {   // the lanes play, a picture at a time
         w.play.back[0] = {theatre::Back::Echo, 0.0f, 250.0f, 0.5f};
         w.play.back[1] = {theatre::Back::Room, 0.0f, 2000.0f, 0.0f};
     }
-    size_t fullest = 0;   // the longest list yet
+    size_t fullest = 0;
     std::vector<uint16_t> next(bool playing = true, int pictures = 1) {
         for (int n = 0; n < pictures; ++n) {
             now += 33;
             float db[kTen];
-            for (int l = 0; l < kTen; ++l) db[l] = playing && l != 9 ? -14.0f : -90.0f;   // (lane 10 says nothing)
+            for (int l = 0; l < kTen; ++l) db[l] = playing && l != 9 ? -14.0f : -90.0f;   // lane 10 says nothing
             Ensemble ten(now, db, playing);
             uint8_t in[spectrum::kPitches];
             const auto sound = [&](int l) {
                 for (int i = 0; i < spectrum::kPitches; ++i) {
-                    const float hz = spectrum::pitchAt((float)i), eq = l != w.picked ? 0.0f : hz < 200.0f ? w.play.tone[0] : hz > 2500.0f ? w.play.tone[2] : 0.0f;   // (heard after its EQ)
-                    in[i] = (uint8_t)(std::max(76, 140 - 3 * abs(i - 12 - 15 * l)) + (int)(2.0f * eq));   // a hill, and a little noise at every pitch
+                    const float hz = spectrum::pitchAt((float)i), eq = l != w.picked ? 0.0f : hz < 200.0f ? w.play.tone[0] : hz > 2500.0f ? w.play.tone[2] : 0.0f;   // heard after its EQ
+                    in[i] = (uint8_t)(std::max(76, 140 - 3 * abs(i - 12 - 15 * l)) + (int)(2.0f * eq));   // a little noise at every pitch
                 }
             };
             for (int k = 0; k < 2 && playing; ++k) if (const int l = ten.due(w.picked); l >= 0) { sound(l); ten.take(l, in); }
@@ -248,7 +248,7 @@ static void testAll() {
                 const float was = *k.v;
                 *k.v += k.by;
                 const std::vector<uint16_t> at = s.next(playing), end = s.next(playing, 20);
-                const int first = differs(before, at), then = k.v == &s.w.lengthMs ? 150 : differs(before, end);   // (LENGTH's sun is down again by then)
+                const int first = differs(before, at), then = k.v == &s.w.lengthMs ? 150 : differs(before, end);   // LENGTH's sun is down again by then
                 CHECK(first >= 40, "%s%s, %s: %d art pixels in the next picture", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", first);
                 CHECK(then >= 150, "%s%s, %s: a quarter turn moves %d art pixels", all ? "everything: " : "", k.name, playing ? "playing" : "stopped", then);
                 *k.v = was;
@@ -257,7 +257,6 @@ static void testAll() {
         }
         s.next(true, 30);
     }
-    // every click of a knob is seen, up to its end
     s.next(true, 40);
     for (const bool all : {false, true}) {
         struct Knob { const char* name; bool all; float* v; };
@@ -268,7 +267,7 @@ static void testAll() {
             const float was = *k.v;
             *k.v = 0.0f;
             s.w.duck = k.v == &s.w.play.pump ? 1.0f : 0.0f;
-            s.lanes[s.w.picked].gain = k.v == &s.w.play.back[1].amount ? -12.0f : 0.0f;   // (a quiet lane's reverb)
+            s.lanes[s.w.picked].gain = k.v == &s.w.play.back[1].amount ? -12.0f : 0.0f;   // a quiet lane's reverb
             std::vector<uint16_t> last = s.next(false, 60), quarter = last;
             int same = 0, least = 1 << 30;
             for (int i = 1; i <= 100; ++i) {
@@ -286,7 +285,7 @@ static void testAll() {
         }
     }
     s.lanes[s.w.picked].pump = 0.5f;
-    // REVERB's mist stays banks at every setting: land between two of them, no long straight edge, and the highest ends round on the stage
+    // REVERB's mist
     for (const bool all : {false, true}) {
         s.w.all = all;
         float& v = all ? s.w.into : s.w.play.back[1].amount;
@@ -304,7 +303,7 @@ static void testAll() {
               all ? "everything: INTO " : "", land, straight, square, seen);
         v = was;
     }
-    {   // the same moment drawn twice is the same picture, on its way to another lane too
+    {
         s.w.picked = 6;
         const std::vector<uint16_t> once = s.next();
         s.now -= 33;
@@ -320,7 +319,6 @@ static void testAll() {
     s.w.all = true;
     const std::vector<uint16_t> gold = s.next(), later = s.next();
     CHECK(differs(lane, gold) > 5000 && differs(gold, later) < 600, "SHIFT: %d art pixels, then %d", differs(lane, gold), differs(gold, later));
-    // while it plays, a lane that has fallen silent sinks to the stage; stopped, it stays as it was
     float loud[kTen], none[kTen];
     for (int l = 0; l < kTen; ++l) loud[l] = -14.0f, none[l] = -90.0f;
     const auto high = [&](const Ensemble& e) { float most = -200.0f; for (int i = 0; i < Ensemble::kSpan; ++i) most = std::max(most, e.at(3, i)); return most; };

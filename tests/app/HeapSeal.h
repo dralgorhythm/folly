@@ -1,7 +1,7 @@
 #pragma once
-// The board's heap is sealed after start-up (firmware/src/memory/SdramHeap.h): nothing gives memory back there, so a `new` while someone plays is a
-// leak that ends in a frozen board. This is the same rule on the host. While a HeapSealed lives, every allocation counts as late, except under a
-// HeapOpen, which a test double puts round its own vectors. The counting needs HEAP_SEAL_COUNTS defined before the include, in one file of a test.
+// The board never gives heap memory back (memory/SdramHeap.h): a `new` while someone plays is a leak that ends in a frozen board. While a HeapSealed
+// lives every allocation counts as late, except under a HeapOpen, which a test double puts round its own vectors. One file of a test defines
+// HEAP_SEAL_COUNTS before the include.
 inline int gHeapSealed = 0, gHeapOpen = 0;
 inline long gLateAllocs = 0, gLateBytes = 0;
 
@@ -30,7 +30,7 @@ static void* sealedAlloc(size_t n, size_t align) {
     if (posix_memalign(&p, align, n ? n : 1)) abort();
     return p;
 }
-__attribute__((noinline)) static void sealedFree(void* p) { free(p); }   // (inlined, the compiler takes new and free for a mismatch)
+__attribute__((noinline)) static void sealedFree(void* p) { free(p); }   // inlined, the compiler takes new and free for a mismatch
 void* operator new(size_t n) { return sealedAlloc(n, alignof(max_align_t)); }
 void* operator new[](size_t n) { return sealedAlloc(n, alignof(max_align_t)); }
 void* operator new(size_t n, std::align_val_t a) { return sealedAlloc(n, (size_t)a); }

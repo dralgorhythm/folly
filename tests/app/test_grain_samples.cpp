@@ -1,5 +1,4 @@
-// GRAIN and the card's samples (N06 #155): its SAMPLE is a number of this card's list, so everything that keeps a sound keeps the sample's lasting
-// name instead (project, kit, preset), and the cache never moves audio a grain still reads.
+// GRAIN's SAMPLE is a number of this card's list, so whatever keeps a sound must keep the sample's lasting name.
 #include <stdio.h>
 #include <string.h>
 
@@ -64,7 +63,7 @@ struct MemPresets : PresetStorage {
     bool writeIndex(size_t, const uint8_t*, size_t) override { return true; }
 };
 
-// A card: the built-in twelve, then these files (sorted), each half a second of a tone.
+// The built-in twelve, then these files (sorted), each half a second of a tone.
 constexpr int kFrames = 22050;
 struct CardLib {
     std::unique_ptr<SampleLib> lib{new SampleLib};
@@ -154,7 +153,7 @@ static void testPresets() {
     PresetRecord l = grainPreset(1001, "Long", longest.c_str());
     encodePresetFile(l, b);
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Ok && got.sample == longest, "the longest name fits");
-    {   // a player's own files: an accent in the card's code page, and a path longer than the place for it, kept by its end
+    {   // an accent in the card's code page, and a path too long, kept by its end
         const char* const accent = "Caf\x82/Cr\x8Ame.wav";
         const std::string pack = "My downloaded pack of field recordings/Night at the lake/", one = pack + "Take 1.wav", two = pack + "Take 2.wav";
         const CardLib own({accent, one.c_str(), two.c_str()});
@@ -169,7 +168,7 @@ static void testPresets() {
     b[kPresetOffValues + 2 * grain::kParams + 3] = 0x07;
     presetWr32(b + kPresetSize - 4, presetCrc(b, kPresetSize - 4));
     ok(parsePresetFile(b, sizeof b, got) == PresetParse::Field, "a name with a control character is refused");
-    PresetRecord drum = r;   // (an engine with no sample writes nothing past its values)
+    PresetRecord drum = r;   // an engine with no sample writes nothing past its values
     drum.engine = core::unit::Drum;
     encodePresetFile(drum, b);
     int nd = 0;
@@ -230,7 +229,7 @@ static void testMove(bool all) {
     };
     run(1);
     inst->beginBlock();
-    for (int n : {60, 64, 67}) {   // held notes, as the sequencer starts them
+    for (int n : {60, 64, 67}) {
         NoteStart ns{};
         ns.pitch = (int8_t)n;
         ns.vel01 = 0.8f;

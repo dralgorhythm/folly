@@ -19,7 +19,7 @@ const float kMs[] = {15, 25, 40, 60, 90, 130};
 const float kBeats[] = {0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.5f, 2.0f};
 constexpr int kFree = (int)(sizeof(kMs) / sizeof(kMs[0])), kTimesN = (int)(sizeof(kTimes) / sizeof(kTimes[0]));
 static_assert(kFree + (int)(sizeof(kBeats) / sizeof(kBeats[0])) == kTimesN, "a length for every name");
-constexpr int kEighthDotted = 13;   // count-ok: kTimes' row
+constexpr int kEighthDotted = 13;
 
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 350, core::Display::Permille, core::kLive, nullptr},
@@ -229,7 +229,7 @@ float cost(const int16_t* v) { return 0.6f + (v[SPREAD] > 0 ? 0.2f : 0.0f) + (v[
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH, SPREAD, SMEAR
-    {"SLAP BACK", {300, TAPE, 4, 120, 600, 350, 0, 300, 500, 0, 0}},   // count-ok: values
+    {"SLAP BACK", {300, TAPE, 4, 120, 600, 350, 0, 300, 500, 0, 0}},
     {"OFF BEAT", {350, DIGITAL, 13, 400, 700, 400, 0, 400, 500, 0, 0}},
     {"DUB TAIL", {450, TAPE, 14, 740, 350, 500, 150, 800, 500, 0, 0}},
     {"BROKEN TOY", {500, LORES, 11, 500, 800, 450, 0, 400, 750, 0, 0}},
@@ -244,7 +244,7 @@ float echoMs(int time, float bpm) { return timeMs(time < 0 ? 0 : time < kTimesN 
 extern const EffectDesc kDelay;
 constexpr EffectDesc kDelay = {
     core::unit::LaneDelay, "DELAY", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kRing * sizeof(int16_t), 1.6f,
-    {{TIME, 6}, {FEEDBACK, 1000}, {TONE, 1000}, {SPREAD, 1000}},   // count-ok: mover reach
+    {{TIME, 6}, {FEEDBACK, 1000}, {TONE, 1000}, {SPREAD, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, nullptr, real};
 static_assert(fitsCaps(kDelay), "DELAY fits its unit");

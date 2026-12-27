@@ -1,8 +1,8 @@
-// The parameter-id registry (firmware/src/app/ParamIds.h) on the host: every row is in the committed id list (tests/core/ids/params.ids), every knob
-// on every page has exactly one id within its unit, and the lock key a row gives is the legacy page * 8 + slot the step lock list and the files store.
-// New parameter: add its row at the end of kParamRows with the unit's next index, and append its line to params.ids
-// (DBOY_PARAM_IDS_PRINT=1 tests/build/param_ids_test prints every line). check_ids.py fails any edit to a line already on main.
-// Run: ctest --test-dir tests/build
+// The parameter-id registry (app/ParamIds.h): every row is in the committed list (tests/core/ids/params.ids), every knob on every page has exactly one id in
+// its unit,
+// and a row's lock key is page * 8 + slot, which the step lock list and the files store.
+// New parameter: add its row at the end of kParamRows with the unit's next index and append its line to params.ids (DBOY_PARAM_IDS_PRINT=1 param_ids_test
+// prints them).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -31,11 +31,10 @@ static std::string line(const ParamRow& r) {
     return b;
 }
 
-// One committed line per id: `<Unit>.<index> <name>`, the row's identity name. Page and slot are not part of the id: a knob may move (keys() covers them).
+// `<Unit>.<index> <name>`. Page and slot are not part of the id: a knob may move.
 static IdRow idRow(const ParamRow& r) { return IdRow{std::string(paramUnit(r.id.unit)->name) + "." + std::to_string(r.id.index), r.name}; }
 
-// The committed list (tests/core/ids/params.ids; check_ids.py holds it to main's, so lines are only ever appended): every row is in it under its name.
-// DBOY_PARAM_IDS_PRINT=1 prints the list this table makes, to append the new lines from.
+// check_ids.py holds the list to main's, so lines are only ever appended.
 static void appendOnly() {
     std::vector<IdRow> live;
     for (const ParamRow& r : kParamRows) live.push_back(idRow(r));
@@ -45,7 +44,6 @@ static void appendOnly() {
     ok(err.empty(), "the committed id list: " + err);
 }
 
-// Within a unit the indices are 0, 1, 2 ... with no gap kept for later.
 static void denseIndices() {
     for (const ParamUnit& pu : kParamUnits) {
         const UnitId u = pu.id;
@@ -56,7 +54,7 @@ static void denseIndices() {
     }
 }
 
-// Which pages each unit owns today. Every knob that holds a value (its name is not "-") has exactly one row in its unit; no row points at an empty slot.
+// Every knob that holds a value (its name is not "-") has exactly one row in its unit; no row points at an empty slot.
 static void coverage() {
     struct Owner { UnitId u; std::vector<int> pages; };
     std::vector<Owner> owners = {
@@ -68,7 +66,7 @@ static void coverage() {
     int owned = 0;
     for (const Owner& o : owners)
         for (int pg : o.pages) {
-            const int slots = unitIsFx(o.u) ? fxValueCount(pg) : kParamsPerPage;   // (DELAY and REVERB: + MODEL and CHARACTER, X10)
+            const int slots = unitIsFx(o.u) ? fxValueCount(pg) : kParamsPerPage;   // DELAY and REVERB have MODEL and CHARACTER on top
             for (int s = 0; s < (slots > kParamsPerPage ? slots : kParamsPerPage); ++s) {
                 const bool live = s < slots && strcmp(unitIsFx(o.u) ? fxDef(pg, s).name : pageDef(pg).p[s].name, "-") != 0;
                 const ParamRow* r = findParamAt(o.u, pg, s);
@@ -81,7 +79,7 @@ static void coverage() {
     ok(owned == kParamRowCount, "every row belongs to its unit's pages");
 }
 
-// The key a row gives is the one lockKey(page, param) gave before the registry; an effect parameter's is its kFxLocks row (X10b part 1).
+// lockKey(page, param); an effect parameter's is its kFxLocks row
 static void keys() {
     int rows = 0;
     for (const ParamRow& r : kParamRows) {
@@ -110,8 +108,7 @@ static void descriptors() {
     ok(paramDesc(ParamId{unit::Cathode, 0}, d) && !strcmp(d.name, "WAVE") && d.page == PG_OSC1, "Cathode 0 is OSC1 WAVE");
 }
 
-// X10: each slot's MODEL and CHARACTER (design 12.1a). CHARACTER's label is the model's; PITCH's INTERVAL shows its stops; SPRING dims MOD;
-// a model's default CHARACTER reaches the engine as the row's own number (so the default sound is untouched); MODEL is setup only.
+// Each slot's MODEL and CHARACTER: CHARACTER's label is the model's, and its default reaches the engine as the row's own number; MODEL is setup only.
 static int rowNamed(const fx::ModelDef* rows, int n, const char* name) {
     for (int i = 0; i < n; ++i) if (!strcmp(rows[i].name, name)) return i;
     return -1;

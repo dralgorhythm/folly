@@ -61,7 +61,7 @@ struct Song {
 // within 30 ms) stand from notes[0] in the order struck, the rest 0; a fifth is left out. A slide changes them without a hit. All 0: nothing
 // struck while a lane held an effect with place(), a drum, a sample of unknown note on a FREE lane, or MIDI note 0. They outlive the note, for
 // its tail, and are forgotten when PLAY starts, a song or kit lands or the lane changes engine.
-constexpr float kPlaceBeats = 16.0f;   // count-ok: four bars of four
+constexpr float kPlaceBeats = 16.0f;   // four bars of four
 struct Place { float beat = 0.0f; bool playing = false; bool hit = false; uint32_t now = 0; static constexpr int kNotes = 4; uint8_t notes[kNotes] = {}; };
 
 struct EffectDesc {

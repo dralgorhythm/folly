@@ -1,6 +1,6 @@
-// FxPlate's flat path (no stream wraps the ring in the block: the block a stage at a time, #361) against the masked per-sample loop: bit
-// for bit the same output, for PLATE, ROOM and CLOUD with modulation and early reflections, at the largest lines the test reaches and the
-// smallest and through turns of SIZE, over block sizes that make many blocks straddle the ring's end.
+// FxPlate's flat path (no stream wraps the ring in the block) against the masked per-sample loop, bit for bit: PLATE, ROOM and CLOUD with modulation and early
+// reflections,
+// at the largest and smallest lines and through turns of SIZE, over block sizes that make many blocks straddle the ring's end.
 #include <cstdio>
 #include <cstring>
 

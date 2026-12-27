@@ -324,22 +324,22 @@ struct EngineLane {
         blocks = 0;
     }
     void block(int up = 0) {
-        if (blocks++ % 8 == 0) {   // count-ok: the re-strike period, in blocks
+        if (blocks++ % 8 == 0) {   // the re-strike period, in blocks
             core::NoteEvent ev{};
             ev.note = (int8_t)(60 + up); ev.vel = 127; ev.step = core::kNoStep; ev.ratchet = 1;
             d->start(voice, patch, ev, ctx);
         }
         void* vs[1] = {voice};
         float* r = (d->flags & engines::kMono) ? nullptr : outR;
-        for (int i = 0; i < kBlock; i += 16) {   // count-ok: C3's largest segment
-            const int n = kBlock - i < 16 ? kBlock - i : 16;   // count-ok: C3's largest segment
+        for (int i = 0; i < kBlock; i += 16) {   // C3's largest segment
+            const int n = kBlock - i < 16 ? kBlock - i : 16;   // C3's largest segment
             d->render(vs, 1, patch, mod, outL + i, r ? r + i : nullptr, n);
             mod.t += (uint32_t)n;
         }
     }
     // the pitch never still: a mover on PITCH, or a hand on the wheel (W100). Two semitones either way, a new value every block
     void bendBlock() {
-        mod.bend = (float)(blocks % 64 - 32) * (1.0f / 192.0f);   // count-ok: a saw of 64 blocks
+        mod.bend = (float)(blocks % 64 - 32) * (1.0f / 192.0f);   // a saw of 64 blocks
         block();
     }
 };
@@ -356,7 +356,7 @@ void grainPrepare(bool shed) {
         freeStress();
         lib = new app::SampleLib;
         uint32_t s = 1;
-        for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // count-ok: a noise word's top half
+        for (int16_t& x : grainAudio) { s = s * 1664525u + 1013904223u; x = (int16_t)(s >> 16); }   // a noise word's top half
         lib->items[0] = {};
         lib->items[0].length = sizeof grainAudio / sizeof grainAudio[0];
         lib->items[0].rate = 48000;   // as the shipped samples are
@@ -368,7 +368,7 @@ void grainPrepare(bool shed) {
     v[SAMPLE] = 0; v[DENSITY] = 1000; v[TUNE] = 120;
     lane.ctx.samples = lib;
     lane.prepare(kDesc, v);
-    if (shed) kDesc.shed(lane.patch, 3);   // count-ok: rungs 0 and 1
+    if (shed) kDesc.shed(lane.patch, 3);   // rungs 0 and 1
     lane.ctx.samples = nullptr;   // the patch holds the sample
 }
 
@@ -411,7 +411,7 @@ void prismCardSetup(bool two) {
     m.n = sizeof cardPack;
     cardBanks.attach(&m);
     const int16_t ids[] = {0};
-    for (int i = 0; i < 4 && !cardBanks.want(ids, 1); ++i) {}   // count-ok: one bank loads in one call
+    for (int i = 0; i < 4 && !cardBanks.want(ids, 1); ++i) {}   // one bank loads in one call
     static int16_t v[engines::prism::kParams];
     memcpy(v, engines::presetValues(engines::prism::kDesc, "GLASS"), sizeof v);
     v[engines::prism::BANK] = 0;
@@ -498,7 +498,7 @@ void seqFillChordPrepare() {
         for (int i = 0; i < g.lanes[l].len; ++i)
             if (app::stepOn(app::stepAt(g, l, i))) app::setStepNotch(seqProject, g, l, i, i % cap::kLanes);
     }
-    for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // count-ok: a fourth up, of the scale's seven
+    for (app::ChordSlot& c : g.prog.slots) c.degree = (uint8_t)((c.degree + 3) % 7);   // a fourth up, of the scale's seven
 }
 // THIN on ten lanes of 64 steps, half of what they play
 void thinAll(bool fill) {
@@ -526,7 +526,7 @@ void rideAgainPrepare() {
     seqPrepare();
     rideAll();
     while (seqTransport.gstep < cap::kStepsPerBeat) seq->process(kBlock, 0);
-    for (int b = 0; b < 8; ++b) seq->process(kBlock, 0);   // count-ok: 6 ms after the line
+    for (int b = 0; b < 8; ++b) seq->process(kBlock, 0);   // 6 ms after the line
     app::LiveHit key{app::LiveHit::kHands, 0, 0, 0, 0};
     key.key = 5;
     seqTransport.live.push(key);
@@ -610,7 +610,7 @@ void restPrepare() {
 }
 // stress.wires: stress.step.late, its instrument started again with every cable at work: a MIDI clock leads it, ten lanes send their notes, THRU passes on a wheel that moves at every tick, and
 // each message sent is remembered, as OUT may be cabled into IN (midi/Echo.h)
-midi::SpscQueue<64> wiredIn;   // count-ok: the firmware's own (main.cpp)
+midi::SpscQueue<64> wiredIn;   // the firmware's own (main.cpp)
 int wiredAt = 0;
 void wiresPrepare() {
     lateTp.wires.set(app::Wire::ClockIn, 1);
@@ -623,8 +623,8 @@ void wiresPrepare() {
     wiredIn.push(e);
 }
 void wiresBlock() {
-    if ((wiredAt += kBlock) >= 787) {   // count-ok: a tick at 140 BPM
-        wiredAt -= 787;                 // count-ok: the same
+    if ((wiredAt += kBlock) >= 787) {   // a tick at 140 BPM
+        wiredAt -= 787;
         midi::Event e;
         e.type = midi::Type::Clock;
         wiredIn.push(e);
@@ -727,7 +727,7 @@ void laneClearBlock() {
 // fx.lane.three.moved: the same three with all four of a lane's movers on them, so each hands its values over every block (LaneChain::move)
 uint32_t laneMoves = 0;
 void laneFxMoved() {
-    const float by = (float)(++laneMoves % 64) * (1.0f / 128.0f) - 0.25f;   // count-ok: a saw of 64 blocks, half the travel
+    const float by = (float)(++laneMoves % 64) * (1.0f / 128.0f) - 0.25f;   // a saw of 64 blocks, half the travel
     laneChain.move(0, 1, by);
     laneChain.move(1, 0, by);
     laneChain.move(1, 2, by);
@@ -947,7 +947,7 @@ void knobsPrepare() {
     };
     using app::MoveKind;
     for (int l = 0; l < cap::kLanes; ++l) glides({core::unit::Colour, MoveKind::Colour, engines::colour::FILTER, (uint8_t)l});
-    for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // count-ok: an engine's first knobs
+    for (int i = 0; i < 4; ++i) for (int l = 0; l < cap::kLanes; ++l) glides({knobsPj.sounds[l].engine, MoveKind::Sound, (uint8_t)i, (uint8_t)l});   // an engine's first knobs
     delete cardInst;   // (stress.replay has run: there is not room for one more beside it)
     cardInst = nullptr;
     knobsInst = dryInstrument();
@@ -971,7 +971,7 @@ int pedalAt = 0, pedalBlocks = 0;
 void pedalPrepare() {
     app::TempLog& log = knobsTp.temp;
     int n = 0;
-    for (int i = 4; i < cap::kSoundParams; ++i)   // count-ok: past the knobs the song has
+    for (int i = 4; i < cap::kSoundParams; ++i)   // past the knobs the song has
         for (int l = 0; l < cap::kLanes && n < cap::kTempEdits; ++l) {
             app::LearnedSpot s;
             if (!app::knobSpot(knobsPj, 0, app::KnobRef{app::KnobRef::Value, (uint8_t)l, (uint8_t)i, knobsPj.sounds[l].engine}, s)) continue;
@@ -988,7 +988,7 @@ void pedalPrepare() {
     log.pedal = 1;
 }
 void pedalBlock() {
-    if (++pedalBlocks % 11 == 0) {   // count-ok: about 8 ms
+    if (++pedalBlocks % 11 == 0) {   // about 8 ms
         pedalAt = (pedalAt + 3) % (2 * app::kCcTop);
         pedal.sweep(knobsPj, 0, knobsTp.temp, pedalEngine, pedalAt < app::kCcTop ? pedalAt : 2 * app::kCcTop - pedalAt);
     }
@@ -1034,7 +1034,7 @@ void retunePrepare() {
     retuneTp.playGen = 1;
 }
 void retuneBlock() {
-    if (++retuneAt % 37 == 0)   // count-ok: often, and a block or two before a step line
+    if (++retuneAt % 37 == 0)   // often, and a block or two before a step line
         for (app::Sound& so : knobsPj.sounds)
             if (so.engine == core::unit::Modal)
                 for (int p = 0; p < engines::modal::kDesc.nParams; ++p) so.params[p] = (int16_t)retuneDraw(engines::modal::kDesc.params[p]);
@@ -1083,7 +1083,7 @@ void mixPrepareWith(bool movers, bool gold = false) {
                 constexpr uint8_t kTo[cap::kMovers] = {app::MTGT_FILTER, app::MTGT_SEND_B, app::MTGT_PAN, app::MTGT_PITCH};
                 app::Mover& m = cardPj.sounds[l].movers[i];
                 m = app::moverOn(app::moverWave((audio::Wave)((l + i) % audio::kWaves)), kTo[i], 500);
-                m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // count-ok: some by the bar, some in Hz
+                m.rate = (int16_t)(i & 1 ? -300 - 40 * l : core::kTicksPerBar >> i);   // some by the bar, some in Hz
             }
     for (int i = 0; i < cap::kMovers; ++i) {
         constexpr uint8_t kTo[cap::kMovers] = {app::MIX_FILTER, app::MIX_LOW, app::MIX_MID, app::MIX_HIGH};
@@ -1122,7 +1122,7 @@ void compileRun(bool dear) {
         const engines::EngineDesc& d = *engines::at(e);
         if (((d.flags & engines::kDearCompile) != 0) != dear) continue;
         retuneSeed = 1;
-        for (int i = 0; i < 200; ++i) {   // count-ok: enough to meet the dearest settings within a few per cent
+        for (int i = 0; i < 200; ++i) {   // enough to meet the dearest settings within a few per cent
             int16_t v[cap::kSoundParams] = {};
             for (int p = 0; p < d.nParams; ++p) v[p] = (int16_t)retuneDraw(d.params[p]);
             const uint32_t from = HoldClock::ticks();
@@ -1148,7 +1148,7 @@ uint32_t holdLongest = 0;
 void holdFor(int blocks) {
     for (int b = 0; b < blocks; ++b) {
         holdSeq->process(kBlock, holds->now);
-        if (b % 11 == 10) { holds->now += 8; holdUi->tick(); }   // count-ok: about 8 ms
+        if (b % 11 == 10) { holds->now += 8; holdUi->tick(); }   // about 8 ms
     }
 }
 void holdPrepare() {
@@ -1220,15 +1220,15 @@ void holdPedalPrepare() {
         for (int l = 0; l < app::kLanes && holdTp.temp.n < cap::kTempEdits; ++l) {
             holdUi->layerDown(l);
             holdUi->layerUp(l);
-            for (int n = 0; n < 12; ++n) holdUi->turn(k, k % 2 ? 1 : -1);   // count-ok: far enough that each value moves
+            for (int n = 0; n < 12; ++n) holdUi->turn(k, k % 2 ? 1 : -1);   // far enough that each value moves
         }
     holdUi->keyUp(app::Key::StepK);
-    holdFor(11);   // count-ok: one pass of the panel
+    holdFor(11);   // one pass of the panel
 }
 void holdPedalRun() {
     const bool all = holdTp.temp.n == cap::kTempEdits && holdTp.songPlaying;
     holds->longest = 0;
-    for (int cc = 4; cc < app::kCcTop; cc += 3) {   // count-ok: the pedal's steps
+    for (int cc = 4; cc < app::kCcTop; cc += 3) {   // the pedal's steps
         holdUi->pedalTo(cc);
         holdUi->midiKnobs();
         holdFor(11);
@@ -1240,8 +1240,8 @@ void holdPedalRun() {
 uint32_t passLongest = 0;
 void passPedalRun() {
     passLongest = 0;
-    for (int cc = 4; cc < app::kCcTop; cc += 3) {   // count-ok: the pedal's steps
-        holds->now += 8;   // count-ok: about 8 ms
+    for (int cc = 4; cc < app::kCcTop; cc += 3) {   // the pedal's steps
+        holds->now += 8;   // about 8 ms
         holdUi->pedalTo(cc);
         const uint32_t from = HoldClock::ticks();
         holdUi->midiKnobs();
@@ -1262,7 +1262,7 @@ void passListRun() {
     holdUi->keyUp(app::Key::Shift);
     holdUi->settle();
     gfx::drawScreen(cv, *holdUi);   // (tables made once)
-    holdUi->pedalTo(64);   // count-ok: half way
+    holdUi->pedalTo(64);
     holdUi->midiKnobs();
     const uint32_t from = HoldClock::ticks();
     gfx::drawScreen(cv, *holdUi);
@@ -1424,7 +1424,7 @@ void moverLanesPrepare() {
     moverIn = {};
     moverIn.invRate = 1.0f / kRate;
     moverIn.seconds = (float)kBlock / kRate;
-    moverIn.ticksPerSecond = 192.0f;   // count-ok: 120 BPM
+    moverIn.ticksPerSecond = 192.0f;
     for (int l = 0; l < app::kLanes; ++l)
         for (int i = 0; i < cap::kMovers; ++i) {
             app::Mover& m = moverLane[l][i];
@@ -1451,13 +1451,13 @@ void moverHitsPrepare() {
 }
 void moverLanesRun(bool glide) {
     const uint32_t at = moverBlock++;
-    const float ticks = (float)(at * kBlock) * (192.0f / kRate);   // count-ok: 120 BPM
+    const float ticks = (float)(at * kBlock) * (192.0f / kRate);
     moverIn.tick = (core::Tick)ticks;
     moverIn.part = ticks - (float)moverIn.tick;
     moverIn.sample = at * kBlock;
-    moverIn.world[0][0] = (uint16_t)(at * 97);   // count-ok: any walk
+    moverIn.world[0][0] = (uint16_t)(at * 97);
     for (int l = 0; l < app::kLanes; ++l) {
-        if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
+        if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // two rates, a click every block
         if (at % 8 == 0) { moverHost.struck(l, (uint8_t)(60 + l)); moverHost.hit(l, (uint8_t)(60 + l), 0); }
         moverHost.block(l, moverLane[l], engines::drum::kDesc.listen, true, moverIn, 7, moverSum);
     }
@@ -1482,7 +1482,7 @@ void padBlock() {
     padLanes->setGain(0, 1.0f);
     for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
-int32_t padHeld[6];   // count-ok: the notes
+int32_t padHeld[6];
 void padPrepare(bool together) {
     static audio::VoicePool pool;
     pool.init(cap::kVoices);
@@ -1492,7 +1492,7 @@ void padPrepare(bool together) {
     const engines::EngineDesc* d = engines::find(core::unit::Prism);
     for (int i = 0; i < d->nParams; ++i) padParams[i] = d->params[i].def;
     for (int i = 0; i < engines::colour::kParams; ++i) padColour[i] = engines::colour::kParamDefs[i].def;
-    padLanes->bind(0, core::unit::Prism, padParams, padColour, 6, 1);   // count-ok: six notes
+    padLanes->bind(0, core::unit::Prism, padParams, padColour, 6, 1);
     moverHost.reset();
     for (app::Mover& m : padMovers) m = app::Mover{};
     for (int i = 0; i < 2; ++i) {
@@ -1507,8 +1507,8 @@ void padPrepare(bool together) {
     padIn = {};
     padIn.invRate = 1.0f / kRate;
     padIn.seconds = (float)kBlock / kRate;
-    padIn.ticksPerSecond = 192.0f;   // count-ok: 120 BPM
-    for (int n = 0; n < 6; ++n) {   // count-ok: the notes
+    padIn.ticksPerSecond = 192.0f;
+    for (int n = 0; n < 6; ++n) {
         if (!together || !n) {
             moverHost.hit(0, 100, 0);
             moverHost.block(0, padMovers, d->listen, true, padIn, 7, moverSum);
@@ -1526,7 +1526,7 @@ void padPrepare(bool together) {
 }
 // lane.slide: those six with no mover, each on a glide of its own that never ends (SLIDE, #1484). mover.chord less its movers is what they cost at rest.
 void slideBlock() {
-    if (moverBlock++ % 32 == 0)   // count-ok: a new glide every 23 ms
+    if (moverBlock++ % 32 == 0)   // a new glide every 23 ms
         for (int n = 0; n < 6; ++n) padLanes->slide(0, padHeld[n], (moverBlock & 32 ? 1 : -1) * (n + 2), 0.06f);
     for (int i = 0; i < kBlock; i += audio::EngineLanes::kSeg) padLanes->render(0, outL + i, outR + i, audio::EngineLanes::kSeg);
 }
@@ -1546,7 +1546,7 @@ void swayPrepare() {
 }
 void swayRun(float depth) {
     const int at = (int)(moverBlock++ % 200);
-    const float w = depth * 0.01f * (float)(at < 100 ? at - 50 : 150 - at);   // count-ok: a slow triangle
+    const float w = depth * 0.01f * (float)(at < 100 ? at - 50 : 150 - at);   // a slow triangle
     for (int l = 0; l < app::kLanes; ++l) {
         swayLanes->setGain(l, 1.0f);
         swayLanes->move(l, w, 0.5f * w, 0.5f - w);
@@ -1654,8 +1654,8 @@ const Kernel kKernels[] = {
     {"fx.lane.three", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxBlock},
     {"fx.lane.three.moved", [] { laneFx({core::unit::LaneCrush, core::unit::LaneDelay, core::unit::LaneRoom}); }, laneFxMoved},
     {"fx.lane.clear", [] { laneFx({}); }, laneClearBlock},
-    {"fx.lane.asleep", [] { laneFx({core::unit::LaneAmp, core::unit::LaneDelay, core::unit::LaneRoom}); laneSilent(16384); }, [] { laneSilent(1); }},   // count-ok: 12 seconds, past any tail
-    {"fx.lane.listens", [] { laneFx({core::unit::LaneStutter}); lanePool.place = {}; for (int b = 0; b < 4000; ++b) laneFxBlock(); }, laneFxBlock},   // count-ok: past the catch its first hit starts
+    {"fx.lane.asleep", [] { laneFx({core::unit::LaneAmp, core::unit::LaneDelay, core::unit::LaneRoom}); laneSilent(16384); }, [] { laneSilent(1); }},   // 12 seconds, past any tail
+    {"fx.lane.listens", [] { laneFx({core::unit::LaneStutter}); lanePool.place = {}; for (int b = 0; b < 4000; ++b) laneFxBlock(); }, laneFxBlock},   // past the catch its first hit starts
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},
     {"fx.strip.cut", stripCutSetup, stripBlock},
@@ -1735,7 +1735,7 @@ const Kernel kKernels[] = {
     {"sampler.voice", [] { samplerPrepare(false); }, samplerRun},
     {"sampler.grit", [] { samplerPrepare(true); }, samplerRun},
     {"sampler.fine", [] { samplerPrepare(false, 7); }, samplerRun},
-    {"sampler.bend", [] { samplerPrepare(false); sampler.setBend(1.0f / 12.0f); }, samplerRun},   // count-ok: a semitone
+    {"sampler.bend", [] { samplerPrepare(false); sampler.setBend(1.0f / 12.0f); }, samplerRun},
     {"sampler.noteon", samplerNoteOnPrepare, samplerNoteOn},
     {"engine.metal", [] { lane.prepare(engines::metal::kDesc, engines::presetValues(engines::metal::kDesc, "CYMBAL")); }, [] { lane.block(); }},
     {"engine.fm", [] { lane.prepare(engines::fm::kDesc, engines::presetValues(engines::fm::kDesc, "BELL")); }, [] { lane.block(); }},
@@ -1825,7 +1825,7 @@ void laneFxRows() {
                 laneFx({laneRow.id}, laneRow.model, laneRow.lite);
                 const bool bar = fx::lane::find(laneRow.id)->place != nullptr;
                 lanePool.place = {fx::lane::kPlaceBeats - 1.05f, bar};
-                for (int b = 0; bar && b < 400; ++b) { for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); } laneFxBlock(); }   // count-ok: past the catch's first slice
+                for (int b = 0; bar && b < 400; ++b) { for (int i = 0; i < kBlock; ++i) { inL[i] = next(); inR[i] = next(); } laneFxBlock(); }   // past the catch's first slice
             }, laneFxBlock});
         }
     }

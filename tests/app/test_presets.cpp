@@ -1,5 +1,5 @@
-// The preset library on the card (firmware/src/app/PresetFile.h and the library part of Params.cpp): the file format and what is done with bad files, the
-// index and when it is read again, and that a preset's file is read only when it is asked for.
+// The preset library on the card (app/PresetFile.h, the library part of Params.cpp): bad files, a stale index, and that a file is read only
+// when asked for.
 #include <stdio.h>
 #include <string.h>
 
@@ -25,8 +25,7 @@ static void ok(bool c, const std::string& m) {
     if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); }
 }
 
-// ---- helpers
-// A PRISM preset record at PRISM's defaults (makeSound's) (cat: a category, which gives its role).
+// `cat`: a category, which gives its role
 static PresetRecord makeRec(int id, const char* name, int cat = 1, int voices = 2) {
     PresetRecord r;
     memset(&r, 0, sizeof(r));
@@ -35,7 +34,7 @@ static PresetRecord makeRec(int id, const char* name, int cat = 1, int voices = 
     r.role = (uint8_t)roleOfPresetCat(cat);
     r.voices = (uint8_t)voices;
     strncpy(r.name, name, kPresetNameMax);
-    int np = 0;   // PRISM's defaults, as makeSound gives a sound (past its count: 0)
+    int np = 0;   // as makeSound gives a sound (past its count: 0)
     const core::ParamDef* pd = engines::paramsOf(core::unit::Prism, &np);
     for (int i = 0; i < np && i < cap::kSoundParams; ++i) r.v[i] = pd[i].def;
     r.send[0] = 40;
@@ -63,15 +62,13 @@ static PresetParse parseBytes(const std::vector<uint8_t>& b, PresetRecord* out =
 }
 static int role(int cat) { return (int)roleOfPresetCat(cat); }
 static bool isBuiltin(int id) { return !presetIdOk(id); }
-// the card's presets as the list walks them (the built-in ones left out)
 static std::vector<int> cardIds() {
     std::vector<int> v;
     for (int k = 0; k < presetCount(); ++k) if (!isBuiltin(presetIdAt(k))) v.push_back(presetIdAt(k));
     return v;
 }
-static int gBuiltins = 0;   // the built-in presets: the engines' own
+static int gBuiltins = 0;
 
-// A card in memory.
 struct MemStore : PresetStorage {
     struct F { std::vector<uint8_t> data; uint32_t stamp = 1; };
     std::map<std::string, F> files;
@@ -168,7 +165,7 @@ static void testFormat() {
         b[x.off] = x.val;
         if ((x.off == 6 || x.off == 8) && x.val < 16) b[x.off + 1] = 0;
         if (x.off == 36) { for (int i = 16; i < 36; ++i) b[i] = 'a'; }
-        if (x.off == 16 + 11) b[16 + 5] = 0;   // the name ends at 5, a stray byte follows
+        if (x.off == 16 + 11) b[16 + 5] = 0;
         refix(b);
         ok(parseBytes(b) == PresetParse::Field, std::string("refused with a good checksum: ") + x.what);
     }
@@ -193,7 +190,7 @@ static void testFormat() {
         presetWr16(&b[6], 77); b[10] = 0; refix(b);
         ok(parseBytes(b) == PresetParse::Ok, "role NONE is allowed (shown under ALL only)");
     }
-    {   // values are brought into their ParamDef's range; a value or COLOUR entry past the file's count takes its default
+    {
         std::vector<uint8_t> b = good;
         int count = 0;
         const core::ParamDef* d = engines::paramsOf(core::unit::Prism, &count);
@@ -216,7 +213,7 @@ static void testFormat() {
         ok(parseBytes(b, &r) == PresetParse::Ok && r.v[20] == d[20].def && r.v[9] == base.v[9] && r.colour[6] == cd[6].def && r.colour[3] == base.colour[3],
            "an older file's missing values (an engine's appended parameters) take their defaults");
     }
-    {   // another engine: values outside int8, the engine's own count
+    {
         PresetRecord dr = makeRec(78, "Deep Kick");
         dr.engine = core::unit::Drum;
         dr.role = (uint8_t)Role::Kick;
@@ -292,14 +289,12 @@ static void testLibrary() {
            strcmp(presetName(500), "") == 0 && presetRole(500) == 0 && presetEngine(500) == core::kNoUnit && presetVoices(500) == 0,
        "the name, engine, role and voices come from the index; an unknown number has none");
 
-    // opening again: the index is enough, no file is read
     st.fileReads = 0;
     freshLibrary();
     r = presetsOpen(st);
     ok(!r.rebuilt && r.count == 4 && st.fileReads == 0 && st.indexWrites == 1, "the next open uses the index and reads no preset file");
     ok(presetCount() == gBuiltins + 4 && presetIdAt(presetCount() - 1) == 1000 && strcmp(presetName(20), "Twenty") == 0, "the same list");
 
-    // lazy: a file is read when the preset is asked for, once
     int16_t pg[cap::kSoundParams], keep[cap::kSoundParams], col[cap::kColourParams];
     for (int i = 0; i < cap::kSoundParams; ++i) pg[i] = 7777;
     for (int16_t& c : col) c = 0;
@@ -316,7 +311,6 @@ static void testLibrary() {
     ok(presetReady(kPresetBuiltinFirst) && presetLoad(kPresetBuiltinFirst) && st.fileReads == 1, "a built-in preset is always ready, with no file");
     ok(!presetLoad(500) && !presetLoad(-1) && !presetLoad(11), "a number not on the list cannot be loaded");
 
-    // the cache: the least recently used goes
     {
         MemStore s2;
         for (int i = 0; i < 20; ++i) s2.put(makeRec(2000 + i, "Many"), fname(2000 + i, "Many"));
@@ -335,7 +329,6 @@ static void testLibrary() {
         ok(all, "every one of twenty presets can be loaded in turn");
     }
 
-    // the folder changes: the index is built again
     auto reopen = [&](MemStore& s) { freshLibrary(); return presetsOpen(s); };
     st.put(makeRec(40, "Forty"), "e_forty.PRS");
     r = reopen(st);
@@ -343,7 +336,7 @@ static void testLibrary() {
     r = reopen(st);
     ok(!r.rebuilt && r.count == 5, "and the index was rewritten");
     st.put(makeRec(40, "Forty Two"), "e_forty.PRS");
-    st.files["e_forty.PRS"].stamp += 1;   // writing a file sets its date
+    st.files["e_forty.PRS"].stamp += 1;
     r = reopen(st);
     ok(r.rebuilt && strcmp(presetName(40), "Forty Two") == 0, "a file replaced (its date changed): read again");
     st.files["e_forty.PRS"].stamp += 7;
@@ -352,7 +345,7 @@ static void testLibrary() {
     st.files.erase("e_forty.PRS");
     r = reopen(st);
     ok(r.rebuilt && r.count == 4 && !presetExists(40), "a file removed: gone at the next open");
-    {   // renamed: same content, another name
+    {
         auto node = st.files.extract("d_twenty.PRS");
         node.key() = "z_twenty.PRS";
         st.files.insert(std::move(node));
@@ -360,7 +353,6 @@ static void testLibrary() {
         ok(r.rebuilt && r.count == 4 && presetExists(20), "a file renamed: read again");
     }
 
-    // a damaged index is rebuilt, never trusted
     for (int what = 0; what < 5; ++what) {
         reopen(st);
         std::vector<uint8_t> saved = st.index;
@@ -374,7 +366,7 @@ static void testLibrary() {
         ok(r.rebuilt && r.count == 4 && presetExists(1000) && strcmp(presetName(30), "Thirty") == 0, std::string("an index with ") + why + " is built again");
         (void)saved;
     }
-    {   // an index that checks out but lists ids out of order, or a name that fails: refused
+    {
         reopen(st);
         // swap two entries and fix the checksum
         std::vector<uint8_t> ix = st.index;
@@ -388,7 +380,6 @@ static void testLibrary() {
         ok(r.rebuilt && presetIdAt(0) == 10 && presetIdAt(1) == 20, "an index whose ids are out of order is built again");
     }
 
-    // a card that cannot be written: the list still works, the files are read at each start
     {
         MemStore s3;
         s3.put(makeRec(50, "Fifty"), fname(50, "Fifty"));
@@ -399,7 +390,6 @@ static void testLibrary() {
         ok(r.rebuilt && r.count == 1, "and reads them again next time");
     }
 
-    // bad and duplicate files are left out, and counted
     {
         MemStore s4;
         s4.put(makeRec(60, "Good"), fname(60, "Good"));
@@ -424,7 +414,6 @@ static void testLibrary() {
         ok(!r.rebuilt && r.count == 2 && s4.fileReads == 0, "the bad files do not cause a rebuild at every start");
     }
 
-    // a full list
     {
         MemStore s5;
         for (int i = 0; i < 8; ++i) s5.put(makeRec(70 + i, "Cap"), fname(70 + i, "Cap"));
@@ -439,7 +428,6 @@ static void testLibrary() {
         ok(r.rebuilt && r.count == 2, "a smaller list than the index holds rebuilds it");
     }
 
-    // no folder, no card
     {
         MemStore s6;
         s6.folder = false;
@@ -451,7 +439,6 @@ static void testLibrary() {
         ok(presetCount() == gBuiltins, "forgotten");
     }
 
-    // files that cannot be read when the preset is asked for; or that changed under the index
     {
         MemStore s7;
         s7.put(makeRec(90, "Reader"), fname(90, "Reader"));
@@ -464,7 +451,7 @@ static void testLibrary() {
         int16_t p2[cap::kSoundParams] = {}, c2[cap::kColourParams] = {};
         ok(!presetLoad(90) && !presetReady(90) && !applyPresetSound(core::unit::Prism, p2, c2, 90), "a file that cannot be read: not loaded, nothing applied");
         s7.failRead = false;
-        // replaced with another preset's content but the same size and date: the index is stale; the id in the file must match
+        // another preset's content, the same size and date: the index is stale
         s7.files[fname(91, "Mover")].data = bytesOf(makeRec(92, "Other"));
         ok(!presetLoad(91) && !presetReady(91) && !presetReady(92), "a file whose id is not the index's is refused");
         ok(presetLoad(90), "and the others still load");
@@ -472,7 +459,6 @@ static void testLibrary() {
 }
 
 
-// a read error while the files are read for the index must not become a permanent hole in the list
 static void testReadErrors() {
     MemStore st;
     for (int i = 0; i < 5; ++i) st.put(makeRec(100 + i, "Item"), fname(100 + i, "Item"));
@@ -484,7 +470,6 @@ static void testReadErrors() {
     freshLibrary();
     r = presetsOpen(st);
     ok(r.rebuilt && r.count == 5 && r.readErrors == 0 && r.wrote, "the next start reads them all and writes the index");
-    // a file the card fails on among good ones
     st.index.clear(); st.hasIndex = false;
     struct Flaky : PresetStorage {
         MemStore& m; int failOn;
@@ -507,7 +492,6 @@ static void testReadErrors() {
     ok(r.count == 5 && r.wrote, "and the next start has all five");
 }
 
-// a full list keeps the smallest ids whatever order the files come in
 static void testCapacity() {
     std::vector<int> ids = {500, 20, 300, 40, 100, 60, 90, 11};
     for (int round = 0; round < 3; ++round) {
@@ -523,7 +507,7 @@ static void testCapacity() {
     }
 }
 
-// files that are not presets (hidden, system, macOS's ._ copies) are not part of the folder
+// hidden, system, macOS's ._ copies
 static void testJunk() {
     MemStore st;
     st.put(makeRec(10, "Good"), fname(10, "Good"));
@@ -538,7 +522,7 @@ static void testJunk() {
     ok(!r.rebuilt && r.count == fpFiles && r.ignored == 0, "a dot file is neither listed nor does it change the folder");
 }
 
-// a stale index (a file replaced with the same name, size and date) takes the file's description when the preset is loaded
+// an index gone stale: a file replaced with the same name, size and date
 static void testStale() {
     MemStore st;
     st.put(makeRec(30, "Old Name", 2, 3), fname(30, "x"));
@@ -546,8 +530,8 @@ static void testStale() {
     presetsOpen(st);
     PresetRecord changed = makeRec(30, "New Name", 6, 1);
     changed.place[0] = 50;
-    changed.v[pr::BANK] = 12;   // (WAVETABLE on card bank 12)
-    st.files[fname(30, "x")].data = bytesOf(changed);   // (same size, same date)
+    changed.v[pr::BANK] = 12;   // WAVETABLE on card bank 12
+    st.files[fname(30, "x")].data = bytesOf(changed);   // same size, same date
     freshLibrary();
     presetsOpen(st);
     ok(strcmp(presetName(30), "Old Name") == 0 && presetRole(30) == role(2) && presetVoices(30) == 3, "the list still shows the old description");
@@ -566,26 +550,23 @@ static void testSave() {
     PresetRecord rec = makeRec(0, "First Save", 4, 3);
     rec.place[0] = 120;
     rec.place[1] = 60;
-    rec.v[pr::BANK] = 33;   // (card bank 33: in its BANK value)
+    rec.v[pr::BANK] = 33;   // card bank 33, in its BANK value
     int id = -1;
     ok(presetSave(rec, -1, id) == PresetSave::Ok && id == 1000 && presetCount() == n0 + 1 && presetIdAt(presetCount() - 1) == 1000, "a new preset gets 1000 and goes last");
     ok(st.files.count("1000 First Save.PRS") == 1, "its file is '<id> <name>.PRS'");
     ok(strcmp(presetName(1000), "First Save") == 0 && presetRole(1000) == role(4) && presetVoices(1000) == 3, "the list has its name, role and voices");
     ok(st.files["1000 First Save.PRS"].data.size() == (size_t)kPresetSize && st.files["1000 First Save.PRS"].data[4] == 2, "it is written as version 2");
     ok(presetNextId() == 1001, "the next one is 1001");
-    // the index was brought up to date: the next start does not read the files
     st.fileReads = 0;
     freshLibrary();
     PresetOpen r = presetsOpen(st);
     ok(!r.rebuilt && r.count == 3 && st.fileReads == 0 && presetExists(1000), "the index already lists it");
     ok(presetBright(1000) == 120 && presetLength(1000) == 60 && presetBright(555) == 0 && presetLength(-1) == 0, "with its place on the shelf; a number that is not there has none");
-    // the saved file is a good preset file: it loads, and holds what was saved
     int16_t pg[cap::kSoundParams] = {}, col[cap::kColourParams] = {};
     ok(presetLoad(1000) && applyPresetSound(core::unit::Prism, pg, col, 1000) && pg[pr::BANK] == 33, "it loads, with its BANK");
     FxSettings fx;
     defaultFx(fx);
     ok(applyPresetFx(fx, 0, 1000) && fx.send[0][0] == 40 && fx.send[0][1] == 20 && fx.amp[0][0] == 2, "and its effects");
-    // a sound that moves by itself (W100)
     {
         PresetRecord mv = makeRec(0, "Moving", 4, 3);
         mv.movers[0] = {moverWave(audio::Wave::Sine), 2, 1, 0, 480, -550, 100, 250, 300};
@@ -611,7 +592,7 @@ static void testSave() {
         full[3] = {};
         applyPresetMovers(full, at);
         ok(full[2].source == moverWorld(1, 0) && !memcmp(&full[3], &mv.movers[0], sizeof full[3]), "with one slot free the first of them comes");
-        // replaced by one that stands still: the file is shorter, and the index follows
+        // a shorter file
         PresetRecord still = makeRec(0, "Moving", 4, 3);
         ok(presetSave(still, at, at) == PresetSave::Ok && st.files["1001 Moving.PRS"].data.size() == (size_t)kPresetSize, "one that stopped moving is saved short");
         freshLibrary();
@@ -630,11 +611,9 @@ static void testSave() {
         freshLibrary();
         presetsOpen(st);
     }
-    // names with characters a file name cannot have
     PresetRecord odd = makeRec(0, "A/B:C*D?E", 1, 1);
     ok(presetSave(odd, -1, id) == PresetSave::Ok && id == 1001 && st.files.count("1001 A_B_C_D_E.PRS") == 1, "odd characters become '_' in the file name only");
     ok(strcmp(presetName(1001), "A/B:C*D?E") == 0, "(the name itself is kept as typed)");
-    // replace: same id, new name; the file keeps its name
     PresetRecord again = makeRec(0, "Renamed", 5, 2);
     int id2 = -1;
     ok(presetSave(again, 1000, id2) == PresetSave::Ok && id2 == 1000 && presetCount() == n0 + 2, "replacing keeps the id and the count");
@@ -643,14 +622,13 @@ static void testSave() {
     ok(presetLoad(1000) && presetReady(1000), "it loads again");
     applyPresetSound(core::unit::Prism, pg, col, 1000);
     ok(pg[pr::BANK] != 33, "from the new file, not from a cache");
-    // only the player's own: the library is the release's, and an update replaces its folder
+    // the library is the release's, and an update replaces its folder
     PresetRecord lib = makeRec(0, "Lib A Edit", 3, 2);
     ok(presetSave(lib, 10, id) == PresetSave::Missing && strcmp(presetName(10), "Lib A Edit") != 0, "a library preset cannot be replaced");
     PresetRecord fac = makeRec(0, "Nope");
     ok(presetSave(fac, 2, id) == PresetSave::Missing && presetSave(fac, 0, id) == PresetSave::Missing && presetSave(fac, 555, id) == PresetSave::Missing &&
            presetSave(fac, kPresetBuiltinFirst, id) == PresetSave::Missing, "a built-in preset or an unknown id cannot be replaced");
     ok(strcmp(presetName(kPresetBuiltinFirst), "KICK") == 0, "the built-in preset is as it was");
-    // bad presets
     PresetRecord bad = makeRec(0, "Bad");
     bad.role = (uint8_t)Role::Arp;
     ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "a role no sound has (ARP) is refused");
@@ -660,27 +638,22 @@ static void testSave() {
     ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "an empty name is refused");
     bad = makeRec(0, "Bad"); bad.voices = 9;
     ok(presetSave(bad, -1, id) == PresetSave::BadPreset, "9 voices is refused");
-    // the card cannot be written
     const int before = presetCount();
     st.failFileWrite = true;
     PresetRecord w = makeRec(0, "Unwritten");
     ok(presetSave(w, -1, id) == PresetSave::WriteFailed && presetCount() == before && presetNextId() == 1002, "a failed write changes nothing");
     st.failFileWrite = false;
-    // a name that is already a file: not overwritten
     st.files["1002 Taken.PRS"].data = bytesOf(makeRec(7777, "Other"));
     PresetRecord tk = makeRec(0, "Taken");
     ok(presetSave(tk, -1, id) == PresetSave::Exists && presetCount() == before, "an existing file of that name is not overwritten");
     st.files.erase("1002 Taken.PRS");
-    // the list is full
     freshLibrary(3);
     presetsOpen(st);
     ok(presetCount() == gBuiltins + 3 && presetNextId() == -1, "no room: no id");
     PresetRecord full = makeRec(0, "Full");
     ok(presetSave(full, -1, id) == PresetSave::Full, "a new preset is refused");
-    // no card
     presetsForget();
     ok(presetSave(full, -1, id) == PresetSave::NoCard && presetNextId() == -1, "no card");
-    // the highest ids
     freshLibrary();
     MemStore st2;
     st2.put(makeRec(31999, "High"), fname(31999, "High"));
@@ -690,14 +663,13 @@ static void testSave() {
     PresetRecord h2 = makeRec(0, "H2");
     ok(presetSave(h2, -1, id) == PresetSave::Ok && id == 1000, "at the top, the first free id from 1000 is used");
     ok(st2.files.count("32000 H1.PRS") == 1, "five-digit ids keep all their digits in the file name");
-    {   // a hand-made preset at the very top does not block saving
+    {
         MemStore st3;
         st3.put(makeRec(32000, "Top"), fname(32000, "Top"));
         freshLibrary();
         presetsOpen(st3);
         PresetRecord x = makeRec(0, "Below");
         ok(presetNextId() == 1000 && presetSave(x, -1, id) == PresetSave::Ok && id == 1000, "one preset at id 32000 does not make the list full");
-        // ids of 10000 and more do not collide with ids below
         PresetRecord a1 = makeRec(12345, "Same"), a2 = makeRec(2345, "Same");
         st3.put(a1, "12345 Same.PRS");
         st3.put(a2, "2345 Same.PRS");
@@ -706,7 +678,6 @@ static void testSave() {
         PresetRecord rep = makeRec(0, "Same", 2, 1);
         ok(presetSave(rep, 12345, id) == PresetSave::Ok && presetLoad(2345) && presetLoad(12345), "replacing id 12345 leaves id 2345 alone");
     }
-    // an index written for a small list is not used for a bigger one
     {
         MemStore st4;
         for (int i = 0; i < 10; ++i) st4.put(makeRec(200 + i, "Many"), fname(200 + i, "Many"));
@@ -718,8 +689,7 @@ static void testSave() {
     }
 }
 
-// the engines' own presets: built-in rows of the same list (ids 900...), and a sound of any engine takes a preset of its engine
-// Whose a number is. A number never changes meaning: a line here may be added, never changed.
+// A number never changes meaning: a line of kSays may be added, never changed.
 static void testOwners() {
     struct { int from, to; PresetOwner who; } const kSays[] = {
         {-2, 9, PresetOwner::None}, {10, 899, PresetOwner::Factory}, {900, 999, PresetOwner::BuiltIn}, {1000, 32000, PresetOwner::Player},
@@ -737,7 +707,6 @@ static void testOwners() {
         }
     ok(wrong == 0 && slots == 890 + 767, "each number is whose it always was, and a factory one has a place of its own: " + std::to_string(wrong) + " wrong");
 
-    // the factory's second range on a card, with the player's own
     MemStore st;
     for (const int id : {32767, 1000, 32001, 10, 31000, 899}) st.put(makeRec(id, ("P" + std::to_string(id)).c_str()), fname(id, "P"));
     freshLibrary();
@@ -754,12 +723,11 @@ static void testOwners() {
     ok(presetSave(r, -1, id) == PresetSave::Ok && id == 31001, "a save takes it");
     freshLibrary();
     ok(!presetsOpen(st).rebuilt && cardIds() == std::vector<int>({10, 899, 32001, 32767, 1000, 31000, 31001}), "the index keeps that order");
-    // a build before the second range writes an index without it, over the same files: not believed
+    // index version 4: a build before the second range writes one over the same files
     st.index[4] = 4;
     presetWr32(&st.index[st.index.size() - 4], presetCrc(st.index.data(), st.index.size() - 4));
     freshLibrary();
     ok(presetsOpen(st).rebuilt && presetExists(32001), "an older build's index is read again from the files");
-    // no player's sound yet; and the player's range full to the top
     MemStore only;
     only.put(makeRec(32001, "New"), fname(32001, "New"));
     freshLibrary();
@@ -770,7 +738,6 @@ static void testOwners() {
     freshLibrary();
     presetsOpen(only);
     ok(presetNextId() == 1001, "at the player's top, the first free number of the player's");
-    // a list with no room leaves out the player's newest, as it always did
     freshLibrary(2);
     presetsOpen(only);
     ok(cardIds() == std::vector<int>({32001, 1000}), "a full list keeps the factory's");
@@ -809,7 +776,6 @@ static void testEngines() {
            presetEngineAt(3) == core::unit::Fm && presetEngineAt(4) == core::unit::Modal && presetEngineAt(5) == core::unit::String && presetEngineAt(6) == core::unit::Grain && presetEngineAt(7) == last && presetEngineAt(8) == core::kNoUnit,
        "the engines the list has presets for, PRISM first (its presets are the card's)");
     ok(strcmp(engineName(core::unit::Drum), "DRUM") == 0 && strcmp(engineName(core::unit::Prism), "PRISM") == 0 && strcmp(engineName(999), "?") == 0, "engine names");
-    // on a sound
     int16_t params[cap::kSoundParams], colour[cap::kColourParams];
     for (int i = 0; i < cap::kSoundParams; ++i) params[i] = 7;
     int nc = 0;
@@ -836,7 +802,6 @@ static void testEngines() {
     defaultFx(fx);
     fx.send[3][0] = 50;
     ok(applyPresetFx(fx, 3, kPresetBuiltinFirst) && fx.send[3][0] == 0 && fx.amp[3][0] == 0, "an engine preset's effects: no sends, the amp off");
-    // a PRISM preset on a sound: its values and COLOUR
     MemStore st;
     PresetRecord c = makeRec(40, "Pages");
     c.v[pr::CUTOFF] = 99;
@@ -850,7 +815,7 @@ static void testEngines() {
     ok(applyPresetSound(core::unit::Prism, params, colour, 40) && params[pr::CUTOFF] == 99 && memcmp(params, c.v, sizeof(params)) == 0 &&
            colour[engines::colour::DRIVE] == 444 && colour[engines::colour::LEVEL] == -55,
        "a card preset: its values and its COLOUR (the lane's LEVEL kept)");
-    {   // a factory engine preset carries its level (PM_LEVEL, design 16.8 E4): it becomes the sound's trim, and the lane keeps its LEVEL and PAN
+    {
         PresetRecord t = makeRec(720, "Trimmed");
         t.engine = core::unit::Drum;
         t.role = (uint8_t)Role::Kick;
@@ -865,7 +830,7 @@ static void testEngines() {
         ok(parseBytes(b, &back) == PresetParse::Ok && back.mask == PM_LEVEL, "PM_LEVEL reads back from a version 2 file");
         b[kPresetOffSends + kPresetSends] = 64; refix(b);
         ok(parseBytes(b) == PresetParse::Field, "a mask bit past PM_MATCHED is refused");
-        // DRIVE and BITS: written as today's; the same bytes without PM_MATCHED are an older file
+        // the same bytes without PM_MATCHED are an older file
         namespace col = engines::colour;
         t.colour[col::DRIVE] = 500; t.colour[col::BITS] = 500;
         encodePresetFile(t, b.data());
@@ -890,7 +855,6 @@ static void testEngines() {
         ok(applyPresetSound(core::unit::Drum, params, colour, kPresetBuiltinFirst, &trim) && trim < 0 && trim != -120, "a built-in preset has its own trim");
         colour[engines::colour::LEVEL] = -55;
     }
-    // a DRUM sound saved and read back
     PresetRecord d = makeRec(0, "My Kick");
     d.engine = core::unit::Drum;
     d.role = (uint8_t)Role::Kick;
@@ -906,9 +870,9 @@ static void testEngines() {
        "and loads back on a DRUM sound from the index and its file");
 }
 
-// Whose each number is, as ranges, for tools/preset_owner_lint.py --against
+// For tools/preset_owner_lint.py --against
 static int printOwners() {
-    const char* const names[] = {"none", "factory", "built in", "player"};   // (in PresetOwner's order)
+    const char* const names[] = {"none", "factory", "built in", "player"};   // in PresetOwner's order
     int from = 0;
     for (int id = 0; id <= 65535; ++id)
         if (id == 65535 || presetOwner(id + 1) != presetOwner(id)) { printf("%d %d %s\n", from, id, names[(int)presetOwner(id)]); from = id + 1; }

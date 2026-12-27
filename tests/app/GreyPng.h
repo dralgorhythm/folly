@@ -1,5 +1,4 @@
-// A grey picture as a PNG file, for the screen references (test_screens_golden.cpp): 8 bits a pixel, no loss, a thirtieth of the raw bytes, and a
-// pull request on GitHub shows what changed in it. Host tests only; zlib does the packing.
+// An 8-bit grey PNG for test_screens_golden.cpp, so that a pull request shows what changed in it
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
@@ -26,7 +25,7 @@ static const uint8_t kSign[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
 
 inline bool write(const std::string& path, int w, int h, const uint8_t* grey) {
     std::vector<uint8_t> rows((size_t)h * (w + 1)), o(kSign, kSign + 8);
-    for (int y = 0; y < h; ++y) {   // each row as it is (filter 0): flat screens pack best that way
+    for (int y = 0; y < h; ++y) {   // filter 0: flat screens pack best that way
         rows[(size_t)y * (w + 1)] = 0;
         memcpy(&rows[(size_t)y * (w + 1) + 1], grey + (size_t)y * w, (size_t)w);
     }
@@ -46,7 +45,7 @@ inline bool write(const std::string& path, int w, int h, const uint8_t* grey) {
     return fclose(f) == 0 && good;
 }
 
-// False: no file, not an 8-bit grey PNG of w by h, or damaged. Every row filter is read, so a picture saved again by another tool still opens
+// False: no file, not w by h, or damaged. Reads every row filter, so a picture another tool saved still opens
 inline bool read(const std::string& path, int w, int h, std::vector<uint8_t>& grey) {
     FILE* f = fopen(path.c_str(), "rb");
     if (!f) return false;

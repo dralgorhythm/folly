@@ -1,5 +1,5 @@
-// STEP as a house (gfx/pages/House.cpp): every knob of the page is seen in the picked lane's room, on a drum, a synth and a sampler lane; a
-// turned bar, a short lane and a lane a world plays are drawn whole. `house_test DIR` leaves a picture of each there.
+// STEP as a house (gfx/pages/House.cpp): every knob is seen in the picked lane's room, on a drum, a synth and a sampler lane. `house_test DIR`
+// leaves the pictures there.
 #include "ScreenStates.h"
 
 using namespace app;
@@ -24,7 +24,7 @@ Shot shot(Rig& r, const char* name = nullptr) {
     }
     return px;
 }
-int differ(const Shot& a, const Shot& b) {   // screen pixels of the house, between the capsules
+int differ(const Shot& a, const Shot& b) {   // of the house, between the capsules
     int n = 0;
     for (int y = 90; y < 436; ++y) for (int x = 190; x < gfx::kWidth; ++x) n += a[(size_t)y * gfx::kWidth + x] != b[(size_t)y * gfx::kWidth + x];
     return n;
@@ -47,7 +47,7 @@ void knobs() {
             setSource(r.lane(lane), SRC_STEPS);
             setStepOn(r.st(lane, 0), true);
             open(r, lane);
-            r.ui->layerDown(0); rests(r, 500); r.ui->layerUp(0);   // (held a while, the knobs are the step's)
+            r.ui->layerDown(0); rests(r, 500); r.ui->layerUp(0);   // held a while, the knobs are the step's
             rests(r, 500);
             const Shot was = shot(r);
             r.ui->turn(k, k == 7 ? -20 : k == 2 ? 20 : k == 5 ? -40 : 4);
@@ -58,7 +58,6 @@ void knobs() {
     }
 }
 
-// NOTES' own pictures: a chord, an arpeggio's stairs, SLIDE's bends, slices, a lane that follows the chords
 void line(Rig& r, int l, UnitId engine) {
     r.pj->sounds[l].engine = engine;
     setSource(r.lane(l), SRC_STEPS);
@@ -77,14 +76,14 @@ void notes() {
         CHECK(moved >= 60, "%s is seen (%d pixels)", what, moved);
     };
     { Rig r; line(r, 9, core::unit::Prism); seen(r, "n-chord", "a chord", [&] { for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_CHORD), 2); }); }
-    {   // each note of a strummed chord begins later than the one below it, and ends with it
+    {   // each begins later than the one below it, and ends with it
         Rig r;
         line(r, 9, core::unit::Prism);
         for (int i = 0; i < 16; i += 4) { r.lock(9, i, lockKeyOfStep(LS_CHORD), 2); r.st(9, i).gate = gateOf(3 * kGatePerStep); setStepOn(r.st(9, i + 2), false); }
         open(r, 9, Key::Osc2); shot(r, "n-strum-0");
         seen(r, "n-strum", "STRUM", [&] { for (int i = 0; i < 16; i += 4) r.lock(9, i, lockKeyOfStep(LS_STRUM), 72); });
     }
-    {   // a message is the footer's, and leaves the house alone
+    {
         Rig r;
         makeDemo(*r.pj);
         open(r, 6);
@@ -108,7 +107,7 @@ void notes() {
         seen(r, n, "an arpeggio", [&] { r.lane(9).arp = {(uint8_t)mode, 3, 2, 80}; });
         if (mode == 1) { r.play(330); r.sv.now += 30; shot(r, "n-arp-plays"); }
     }
-    {   // one voice plays a chord's root: one lantern, and the name says so
+    {   // one lantern
         Rig r;
         line(r, 9, core::unit::Prism);
         r.lock(9, 0, lockKeyOfStep(LS_CHORD), 2);
@@ -126,8 +125,8 @@ void notes() {
         for (int i = 0; i < 16; ++i) { r.setNotch(8, i, 0); setStepOn(r.st(8, i), !(i % 2)); }
         SliceMap& m = r.pj->slices[0];
         m.sample = r.pj->sounds[8].params[Panel::kSampleKey];
-        m.count = 16;   // (even ones)
-        m.frames = r.lib->items[m.sample].length;   // (another length is cut anew)
+        m.count = 16;   // even ones
+        m.frames = r.lib->items[m.sample].length;   // another length is cut anew
         for (int k = 0; k < 16; ++k) { m.s[k] = Slice{}; m.s[k].start = (uint32_t)k * (m.frames / 16); }
         r.pj->sounds[8].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = (int16_t)mode;
         r.ui->layerDown(8); r.ui->layerUp(8);
@@ -163,7 +162,7 @@ void notes() {
         r.play(300); r.sv.now += 30;
         const Shot early = shot(r, mode == SLICE_STEP ? "n-slices-play" : "n-sync-play");
         if (mode == SLICE_STEP) continue;
-        // the loop is 32 steps long, the lane 16: the second time round the other half of it is in the room, and the slice that sounds is lit there
+        // The loop is 32 steps, the lane 16: the second time round, the room has the loop's other half.
         const int then = r.tp.gstep;
         while (r.tp.gstep < then + 16) r.play(1);
         r.sv.now += 30;
@@ -175,7 +174,7 @@ void notes() {
     { Rig r; line(r, 9, core::unit::Prism); r.pj->scale = 1; seen(r, "n-follows", "a lane on the chords", [&] { r.lane(9).pitch = (uint8_t)Follow::Chord; }); }
 }
 
-// Another lane: its room is there at once, its lanterns come in from the left, stopped too
+// Its lanterns come in from the left, stopped too.
 void opening() {
     Rig r;
     makeDemo(*r.pj);

@@ -1,10 +1,7 @@
-// A song outlives the build that saved it and everything done with it. Songs saved by builds since 113d3e47 (tests/storage/fixtures/since, random play
-// there with a song row, knob moves, own cards, phrases and a slot's kit) play the notes they played in their own build. Every song read and saved again is the
-// same file. And sessions of SAVE, load, KEEP, a Ground copied from one song to another, a kit from the card in a slot of the song, UNDO and REDO
-// and lanes given effects and movers lose nothing: a slot gives back what was saved in it, UNDO all the way is the first song, and REDO all the way the last.
-//   ctest --test-dir tests/build -R song_keeps       (song_keeps_test <first seed> <sessions>: more of them)
-// A song that plays other notes: before the release, kSoundsNow moves and the older song is refused (app/ProjectFile.cpp); after it, it is converted on load. Where the notes were wrong before and are meant to change,
-// DBOY_UPDATE_GOLDEN=1 writes notes.txt again, and the pull request says which song and why.
+// Songs saved by older builds (tests/storage/fixtures/since) play the notes they played there, a song read and saved again is the same file, and random
+// sessions lose nothing. song_keeps_test <first seed> <sessions>: more of them
+// A song that plays other notes: before the release, kSoundsNow moves and the older song is refused (app/ProjectFile.cpp); after it, it is converted on
+// load. Where the old notes were wrong, DBOY_UPDATE_GOLDEN=1 writes notes.txt again; the pull request says which song and why.
 #include <memory>
 #include <random>
 #include <vector>
@@ -32,7 +29,7 @@ bool load(const Bytes& file, Project& out, const SampleLib* lib) {
     return readProject(src, scratch, out, lib);
 }
 
-// Where two files part: the section, which of its kind, and the byte in it
+// The section, which of its kind, and the byte in it
 std::string parts(const Bytes& a, const Bytes& b) {
     const auto u32 = [&](size_t i) { return (size_t)a[i] | (size_t)a[i + 1] << 8 | (size_t)a[i + 2] << 16 | (size_t)a[i + 3] << 24; };
     std::string out = a.size() == b.size() ? "" : std::to_string(a.size()) + " and " + std::to_string(b.size()) + " bytes, ";
@@ -46,7 +43,7 @@ std::string parts(const Bytes& a, const Bytes& b) {
     return out + "nowhere";
 }
 
-// The notes a song plays from PLAY: its row's first bars, or two rounds of each Ground
+// From PLAY: its row's first bars, or two rounds of each Ground
 struct Notes : NoteSink {
     uint32_t hash = 2166136261u;
     int n = 0;
@@ -62,7 +59,7 @@ struct Notes : NoteSink {
 Notes notesOf(const Project& from) {
     Notes out;
     for (int g = from.rowLen ? -1 : 0; g < (from.rowLen ? 0 : kGrounds); ++g) {
-        static Project pj;   // (a song that plays moves its own values)
+        static Project pj;   // a song that plays moves its own values
         pj = from;
         const std::unique_ptr<Transport> tp(new Transport);
         const std::unique_ptr<Sequencer> seq(new Sequencer(pj, *tp, out));
@@ -75,8 +72,8 @@ Notes notesOf(const Project& from) {
     return out;
 }
 
-// Two songs byte by byte in memory, so a value no file holds is missed too; but what the device works out by itself,
-// letters past a name's end and a kit's name no slot plays on
+// In memory, so a value no file holds is missed too; but for what the device works out by itself, letters past a name's end and a kit's name no slot
+// plays on
 bool sameSong(const Project& a, const Project& b, std::string& where) {
     static Project x, y;
     x = a; y = b;
@@ -153,9 +150,9 @@ struct Session {
         static Kit staged, home;
         r.tp.kit.staged = &staged;
         r.tp.songKit.home = &home;
-        r.sv.lib = r.lib;   // (a save names its samples)
+        r.sv.lib = r.lib;
         r.sv.withKits();
-        for (const char* name : {"ATTIC", "BELFRY"}) {   // two of the card's kits
+        for (const char* name : {"ATTIC", "BELFRY"}) {
             Kit k;
             kitOf(*r.pj, name, k);
             k.sounds[0].colour[engines::colour::LEVEL] = name[0] == 'A' ? -70 : -90;
@@ -180,7 +177,7 @@ struct Session {
         copyClean(*r.pj, r.tp, r.sv, clean);
         return fileOf(clean, r.lib);
     }
-    void sure(Key k, bool shift) {   // pressed, and again where it asks
+    void sure(Key k, bool shift) {
         for (int i = 0; i < 2; ++i) {
             if (shift) r.shiftKey(k); else r.key(k);
             if (!r.ui->asking()) return;
@@ -193,7 +190,7 @@ struct Session {
         toRow(*r.ui, s);
         return s;
     }
-    void aLane() {   // picked, without its sound
+    void aLane() {
         const int l = one(kLanes);
         r.ui->keyDown(Key::Shift); r.ui->layerDown(l); r.ui->layerUp(l); r.ui->keyUp(Key::Shift);
     }
@@ -207,7 +204,7 @@ struct Session {
         const Bytes before = song();
         r.key(Key::Lane);   // HOME
         switch (what) {
-            case 0: {   // SAVE
+            case 0: {
                 const int s = toSlot();
                 done.push_back("SAVE " + std::to_string(s + 1));
                 sure(Key::Ok, true);
@@ -222,21 +219,21 @@ struct Session {
                 ++saved;
                 break;
             }
-            case 1: {   // another song
+            case 1: {
                 const int s = toSlot();
                 done.push_back("LOAD " + std::to_string(s + 1));
-                // the song that goes leaves its changes on its own tape; the one that comes has its own, but from that very song changed the save comes back
+                // but loading the edited song's own slot gives the save back
                 const int from = r.ui->loadedSlot();
                 const bool edited = r.ui->edited(), left = r.sv.hasLeft(s, r.sv.saveOf(s)) && !(edited && from == s);
                 const Bytes was = left ? Bytes(r.sv.left[s].begin() + 4, r.sv.left[s].end()) : slots[s];
-                const Bytes tapeHad = from >= 0 && r.sv.hasLeft(from, r.sv.saveOf(from)) ? r.sv.left[from] : Bytes();   // (as it was left before)
+                const Bytes tapeHad = from >= 0 && r.sv.hasLeft(from, r.sv.saveOf(from)) ? r.sv.left[from] : Bytes();
                 sure(Key::Ok, false);
                 static Project back;
                 if (edited && from >= 0) {
                     if (!r.sv.hasLeft(from, r.sv.saveOf(from))) fail("the song left has no changes on its tape");
                     else {
                         load(Bytes(r.sv.left[from].begin() + 4, r.sv.left[from].end()), back, r.lib);
-                        // (one that came of the saved song does not go over the changes that were there: test_song_change.cpp has when)
+                        // when changes do not go over the ones there: test_song_change.cpp
                         if (fileOf(back, r.lib) != before && r.sv.left[from] != tapeHad) fail("the changes on its tape are not what was left: " + parts(fileOf(back, r.lib), before));
                     }
                 }
@@ -245,7 +242,7 @@ struct Session {
                 ++loaded;
                 break;
             }
-            case 2: {   // a lane's steps kept as a phrase of the song
+            case 2: {
                 done.push_back("KEEP");
                 aLane();
                 r.key(Key::Osc2);
@@ -253,7 +250,7 @@ struct Session {
                 kept += song() != before;
                 break;
             }
-            case 3: {   // a Ground, copied into another (and into another song)
+            case 3: {
                 done.push_back("COPY");
                 r.tp.pat = (uint8_t)one(4);
                 r.shiftKey(Key::Copy);
@@ -263,9 +260,9 @@ struct Session {
                 copied += song() != before;
                 break;
             }
-            case 4: {   // a slot of the song on a kit
+            case 4: {
                 done.push_back("KIT IN SLOT");
-                r.key(Key::Glob); r.key(Key::Right);   // (DECK, its SONG face)
+                r.key(Key::Glob); r.key(Key::Right);   // DECK, its SONG face
                 if (!r.pj->rowLen) for (int i = 0; i < 3; ++i) r.key(Key::Ok);
                 r.ui->turn(4, one(2) ? 60 : -(1 + one(4)));
                 for (int i = 0; i < 40 && one(12); ++i) r.ui->turn(4, 1);
@@ -274,7 +271,7 @@ struct Session {
             }
             case 5: done.push_back("KNOB"); r.ui->turn(one(8), one(9) - 4); break;
             case 6: done.push_back("UNDO"); sure(Key::SongK, false); break;
-            case 7: {   // an effect in one of a lane's places, its values, its place in the chain
+            case 7: {
                 done.push_back("EFFECT");
                 aLane();
                 r.key(Key::ModK);
@@ -289,7 +286,7 @@ struct Session {
                 effects += song() != before;
                 break;
             }
-            case 8: {   // a mover on one of its values, or on the sound
+            case 8: {
                 done.push_back("MOVER");
                 aLane();
                 r.key(Key::Amp);
@@ -323,7 +320,7 @@ struct Session {
         for (int i = 0; i < 3; ++i) if (r.sv.card[i] != slots[i]) fail("slot " + std::to_string(i + 1) + " changed by itself");
     }
 };
-// Two slots on two kits, then the second slot on the first one's: the name nothing plays on any more is not in the file
+// The name of a kit that nothing plays on any more must not be in the file
 void kitLetGo(const SampleLib* lib) {
     static Project pj;
     makeDemo(pj);
@@ -332,7 +329,7 @@ void kitLetGo(const SampleLib* lib) {
     sameAgain("a song that let a kit go", pj, lib);
 }
 
-// As many effects as a song holds, a mover on a value of each and a move of each in the song's row: all of it is in the file
+// with a mover on a value of each and a move of each in the song's row
 void fullOfEffects(const SampleLib* lib) {
     static Project pj;
     makeDemo(pj);

@@ -1,6 +1,6 @@
-// A song as a player leaves it when it is finished: the demo has no kit, no locks outside its first Ground and a small file, and a fault that needs one of
-// those passes every test that plays the demo. Eight Grounds that differ, 64 parameter locks in each (one knob locked on every step of four 16-step
-// lanes), a factory kit. Use it beside the demo wherever a test's cost or outcome hangs on the size of the song: undo, holds, saves, card reads.
+// A song as a player leaves it: the demo has no kit, no locks outside its first Ground and a small file. Eight Grounds that differ, 64 locks in each
+// (one knob on every step of four 16-step lanes), a factory kit. Use it beside the demo wherever cost or outcome hangs on the song's size: undo, holds, saves,
+// card reads.
 #pragma once
 
 #include "app/FactoryKits.h"

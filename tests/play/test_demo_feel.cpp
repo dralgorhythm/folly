@@ -1,19 +1,5 @@
-// The demo set's feel tests (D04 #179) on the set's own play-through, tests/play/scripts/demo.play: the run
-// the hit-list golden pins, scored here against what each test means. Two-run tests play the same script with one gesture taken out.
-//   1  alive at once: the kick, hats and bass sound within a beat of PLAY
-//   2  tight (the logic half): every lane-key tap sounds on its own tick, and what REC wrote plays back on the same ticks a Ground later
-//   3  TEMP is free: from TEMP's landing on, hits and every sound and effect value equal the run without the wreck; under TEMP they differ
-//   4  FILL on the one: each drop lands on the Ground change's bar line from Peak (the bar-line rule itself is Runner::feelFour, every script)
-//   5  keep what you heard: BELL printed at 24.4 replays bars 21-24 in 25-28 and 29-32, tick and velocity
-//   6  a Dare bites and lets go: no lane sounds on the one while it is down, its bars differ from the run without it, and the bar after its
-//      lift equals that run again
-//   7  an arc (hit-count proxies; the loudness bands need a render): opening < build < peak per bar, the break below the build, no empty bar
-//      before the outro, no more than 16 identical bars in a row
-//   10 range (static half): four engine types or more, each world heard on two lanes or more, a listen with depth. The dynamic half (STAB's
-//      brightness tracks Sandpile TENSION) needs the lean voice's audio: tests/app/test_demo_listen.cpp
-//   11 surprise: the seeded Mischief fires, its bar differs from the cycle's repeat, and PRINT carries the bar it fell in
-// Tests 8 (cost) and 9 (the key strip's reasons) are scored elsewhere. Prints "feel <n> pass|fail" for the slice report's demo score.
-//   ctest --test-dir tests/build -R demo_feel
+// The demo's feel tests on its scripted play-through (tests/play/scripts/demo.play), some against the script with one gesture taken out.
+// Tests 8, 9 and 10's dynamic half (tests/app/test_demo_listen.cpp) are scored elsewhere.
 #include <algorithm>
 #include <map>
 #include <set>
@@ -24,8 +10,8 @@
 
 namespace {
 
-constexpr uint32_t kBar = cap::kStepsPerBar * cap::kTicksPerStep;   // ticks in a bar (hits and probes count from PLAY, on bar 1's line)
-constexpr uint32_t bar(int b) { return (uint32_t)(b - 1) * kBar; }   // the script's bar b (1-based) as a tick
+constexpr uint32_t kBar = cap::kStepsPerBar * cap::kTicksPerStep;   // hits and probes count from PLAY, on bar 1's line
+constexpr uint32_t bar(int b) { return (uint32_t)(b - 1) * kBar; }   // 1-based, as the script counts
 enum Lane { KICK, CLAP, HAT, RIDE, PERC, TOM, BASS, STAB, BELL, AIR };   // DemoSet.cpp's lanes
 
 std::map<int, bool> feel;
@@ -39,10 +25,10 @@ struct Run {
     std::vector<play::Hit> hits;
     std::vector<core::ProbeEvent> lands, energy, cards, mischief;
     std::vector<std::string> errors;
-    bool snapped = false;            // the sounds and effects as they were on the first block at or after `snapTick`
+    bool snapped = false;            // the first block at or after `snapTick` was seen
     app::Sound sounds[app::kLanes];
     app::FxSettings fx;
-    bool differedUnder = false;      // some block between `underFrom` and `snapTick` had sounds or effects unlike the base run's
+    bool differedUnder = false;
 };
 
 std::string scriptText() {
@@ -50,7 +36,7 @@ std::string scriptText() {
     if (!play::readFile(std::string(DBOY_PLAY_DIR) + "/scripts/demo.play", t)) printf("FAIL cannot read scripts/demo.play\n");
     return t;
 }
-// The script without the lines that `drop` names (a substring of the line, comment included).
+// Drops the lines that hold a substring in `drop`, comment included.
 std::string without(const std::string& text, const std::vector<std::string>& drop) {
     std::string o;
     size_t pos = 0;
@@ -72,8 +58,7 @@ void onProbe(void* ctx, const core::ProbeEvent& e) {
     if (gCapture && e.kind == core::ProbeKind::Mischief) gCapture->mischief.push_back(e);
 }
 
-// One play-through. `snapTick`: snapshot the sounds and effects there; `base` (with `underFrom`): note whether any block in
-// [underFrom, snapTick) differs from the base run's values at the same step.
+// `snapTick`: snapshot the sounds and effects; `base` with `underFrom`: compare with that run step by step.
 struct Snap { uint32_t step; app::Sound sounds[app::kLanes]; app::FxSettings fx; };
 Run playOnce(const std::string& text, uint32_t snapTick = ~0u, std::vector<Snap>* record = nullptr, const std::vector<Snap>* base = nullptr) {
     Run out;
@@ -88,7 +73,7 @@ Run playOnce(const std::string& text, uint32_t snapTick = ~0u, std::vector<Snap>
         work();
         if (!rr.tp.playing) return;
         if (step0 < 0) step0 = rr.tp.gstep < 0 ? 0 : rr.tp.gstep;
-        if (rr.tp.gstep < step0) return;   // (PLAY's pre-roll: no step yet)
+        if (rr.tp.gstep < step0) return;   // PLAY's pre-roll: no step yet
         const uint32_t step = (uint32_t)(rr.tp.gstep - step0), tick = step * cap::kTicksPerStep;
         if (record && (record->empty() || record->back().step != step)) {
             Snap sn{step, {}, rr.pj->fx};
@@ -132,7 +117,7 @@ bool same(const std::vector<play::Hit>& a, const std::vector<play::Hit>& b, bool
 }
 int perBar(const std::vector<play::Hit>& v, int b0, int b1) { return (int)in(v, bar(b0), bar(b1)).size() / (b1 - b0); }
 
-}  // namespace
+}
 
 int main() {
     const std::string text = scriptText();
@@ -147,8 +132,8 @@ int main() {
         ok(1, !first.empty() && first[0].tick < cap::kTicksPerStep * 4, "lane " + std::to_string(l + 1) + " sounds within a beat of PLAY");
     }
 
-    // 2: the taps on CLAP (bars 5-8, beats 2 and 4, 4 ticks late) sound in their own step (a played hit carries its step's tick), and REC (held
-    // through bars 7-8) wrote them with their timing: bar 9 replays bar 7's taps within a tick (REC keeps the offset to the tick it read)
+    // 2: the taps on CLAP are 4 ticks late; a played hit carries its step's tick. REC is held through bars 7-8, so bar 9 replays bar 7
+    // within a tick (REC keeps the offset to the tick it read)
     for (int b = 5; b <= 8; ++b)
         for (const int beat : {1, 3}) {
             const uint32_t t = bar(b) + (uint32_t)beat * play::kTicksPerBeat;
@@ -161,7 +146,7 @@ int main() {
            "REC wrote the taps with their timing: bar 9's claps on beats 2 and 4, 4 ticks late within a tick (" + std::to_string(rec.size()) + " hits)");
     }
 
-    // 3: TEMP is free. The release lands on the next 16th after the hand lets go (TempRelease); from there everything equals the run without it.
+    // 3: TEMP is free. The release lands on the next 16th after the hand lets go; from there everything equals the run without it
     uint32_t release = 0;
     for (const core::ProbeEvent& e : set.lands) if (e.a == (uint8_t)core::LandKind::TempRelease) release = e.tick;
     ok(3, release == bar(40), "TEMP's release lands on 40.1 (tick " + std::to_string(release) + ")");
@@ -180,7 +165,6 @@ int main() {
         ok(3, same(in(t.hits, release, ~0u), in(p.hits, release, ~0u)), "from the release the hits equal the plain run's");
     }
 
-    // 4: each Ground change drops from Peak on its bar line (33, 49, 65)
     for (const int b : {33, 49, 65}) {
         int before = -1, after = -1;
         for (const core::ProbeEvent& e : set.energy) {
@@ -190,7 +174,6 @@ int main() {
         ok(4, before == 3 && after >= 0 && after < 3, "FILL peaks into bar " + std::to_string(b) + " and drops on its line");
     }
 
-    // 5: BELL printed at 24.4: bars 25-28 replay 21-24, and 29-30 replay 25-26 (FILL comes in on 31.3)
     {
         const auto heard = in(H, bar(21), bar(25), BELL, 0), once = in(H, bar(25), bar(29), BELL, 4 * kBar), twice = in(H, bar(29), bar(31), BELL, 8 * kBar);
         ok(5, !heard.empty(), "BELL played in bars 21-24");
@@ -206,7 +189,7 @@ int main() {
         for (int b = 45; b < 48; ++b) onTheOne += (int)in(H, bar(b), bar(b) + 1).size();
         ok(6, onTheOne == 0, "nothing sounds on the one in bars 45-47 (" + std::to_string(onTheOne) + " hits)");
         ok(6, !same(in(H, bar(45), bar(48)), in(d.hits, bar(45), bar(48))), "the Dare changed bars 45-47");
-        // (the step lanes: a world keeps what it grew while the Dare covered Fireflies Wake, as a card is not a TEMP)
+        // step lanes only: a world keeps what it grew while the Dare covered Fireflies Wake
         bool back = true;
         for (const int l : {KICK, CLAP, BASS, STAB, AIR}) back = back && same(in(H, bar(48), bar(49), l), in(d.hits, bar(48), bar(49), l));
         ok(6, back, "bar 48's step lanes equal the run without the Dare");
@@ -218,7 +201,7 @@ int main() {
         ok(6, lands == 1 && lifts == 1, "the Dare lands on 45.1 and lifts on 48.1");
     }
 
-    // 7: an arc, in hits per bar
+    // 7: an arc, in hits per bar: a proxy, as loudness needs a render
     {
         const int opening = perBar(H, 1, 9), build = perBar(H, 33, 49), brk = perBar(H, 49, 65), peak = perBar(H, 65, 81);
         printf("arc: hits per bar opening %d, build %d, break %d, peak %d\n", opening, build, brk, peak);

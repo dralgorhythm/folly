@@ -32,7 +32,7 @@ struct SampleHit {
     double loopTurn = 0, loopLen = 0;   // where the end goes back to (the start, or later if too little lies before it for the fade), and the lap that makes
     uint8_t loopCurve = 0;
     float loopCorr = 0;            // 0..1: how alike the two ends are (CURVE MATCH)
-    int16_t wantS = 0, wantE = 0, wantIn = 0;   // the START, END and LOOP IN this hit asked for; below, how to improve them (0: as they are)
+    int16_t wantS = 0, wantE = 0, wantIn = 0;   // what this hit asked for; below, how to improve them (0: as they are)
     uint8_t autoLoop = 0, search = 0, fadeKey = 0;
     double sliceTail = 0;          // a slice: frames past its end that it plays and fades over, to crossfade with the next
     uint8_t model = 0;             // 0 LP, 1 BP, 2 HP
@@ -94,7 +94,7 @@ class Sampler {
         uint32_t age = 0;
         int startIn = 0, releaseIn = -1;   // samples until the hit starts / the gate ends (-1: not scheduled)
         double pos = 0;
-        float half[5] = {};                // the last reads of a hit read twice a sample, oldest first // count-ok: the half-band is seven long
+        float half[5] = {};                // the last reads of a hit read twice a sample, oldest first
         int stage = 0;                     // 0 waiting, 1 attack, 2 decay/sustain, 3 release, 4 fast fade, 5 a one-shot's own release
         float env = 0, fadeStep = 0;
         float sweepT = 0;                  // seconds since the start, for the cutoff sweep
@@ -149,7 +149,7 @@ class Sampler {
     int held_ = 0;
     SamplerPool* pool_ = nullptr;
     uint32_t gen_ = 1, age_ = 0;
-    uint32_t ageWas_[2] = {};    // age_ at the last two renders // count-ok: now and before
+    uint32_t ageWas_[2] = {};    // age_ at the last two renders
     float bend_ = 0, cut_ = 0, wheel_ = 0;
 };
 

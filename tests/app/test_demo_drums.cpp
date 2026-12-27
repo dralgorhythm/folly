@@ -1,5 +1,4 @@
-// The demo's four drums from the card (app/DemoSet.cpp cardDrums, #1550): recordings from our packs when all four are there, the firmware's own when
-// one is not. A tap on a lane key sits with the others too (#1619). Either way KICK is heard in bar 1, the notes are the same, and each drum stands as loud as the other set's.
+// The demo's four drums (app/DemoSet.cpp cardDrums): the card's recordings when all four are there, else the firmware's own, and as loud.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -25,7 +24,7 @@ static const struct { int lane; const char *name, *pack, *file; } kDrums[] = {{K
     {CLAP, "CLAP", "BARN", "BARN DRUMS/Fat Snare.wav"}, {HAT, "HAT", "VAULT", "VAULT DRUMS/Dirty Hat.wav"}, {PERC, "PERC", "VAULT", "VAULT DRUMS/Glitch Spill.wav"}};
 constexpr int kRate = 44100, kBlock = 32;   // the board's
 
-static std::unique_ptr<kitspec::Lib> card(int without = -1) {   // a card with the set's samples, but for one
+static std::unique_ptr<kitspec::Lib> card(int without = -1) {   // `without`: one of the set's samples
     auto lib = std::make_unique<kitspec::Lib>();
     std::string tags;
     for (int i = 0; i < (int)std::size(kDrums); ++i) {
@@ -38,7 +37,7 @@ static std::unique_ptr<kitspec::Lib> card(int without = -1) {   // a card with t
     return lib;
 }
 
-// K-weighted loudness, dB, of lane `lane` alone (-1: the mix) over `bars` bars of Ground `g`
+// K-weighted, dB; lane -1: the mix
 static double loud(const SampleLib& lib, int g, int lane, int bars) {
     static Project pj;
     makeDemo(pj);
@@ -67,7 +66,7 @@ static double loud(const SampleLib& lib, int g, int lane, int bars) {
     return 10 * log10(sum / frames + 1e-12);
 }
 
-// A tap on `lane` with the song stopped, or (-1) four bars of the song: its peak and its level, dB
+// A tap on `lane`, the song stopped; -1: four bars of the song
 struct Heard { double peak = 0, level = 0; };
 static Heard heard(const SampleLib& lib, int lane) {
     static Project pj;
@@ -107,7 +106,7 @@ int main() {
         const Sound& s = with.sounds[d.lane];
         ok(s.engine == core::unit::Sampler && s.params[0] == all->lib.find(d.file), std::string(d.name) + " plays " + d.file + " with the card in");
     }
-    static Project a, b;   // (a drum that is a sample has its notes over another home: the same positions)
+    static Project a, b;   // a sample's notes have another home: compare positions
     a = own;
     b = with;
     for (Ground& g : a.grounds) asPositions(own, g);

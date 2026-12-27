@@ -1,7 +1,5 @@
-// P11 #235: locked patches built a step ahead in the main loop (Instrument::prebuild) play exactly what the audio interrupt would have
-// built, and none is built late when the main loop keeps up. The board's stress scene (every lane on every step, half the steps locked),
-// rendered with no prebuild and with one every 8 blocks (~6 ms, a slow main-loop pass), must be the same samples; then the same with a knob
-// and a lock moved between a prebuild and the step that plays it (the stale patch must not be used).
+// Patches built ahead in the main loop (Instrument::prebuild) play exactly what the audio interrupt would have built, and a stale one is
+// never used. Every 8 blocks (~6 ms) is a slow main-loop pass.
 #include <stdio.h>
 #include <string.h>
 
@@ -29,8 +27,8 @@ SampleLib& lib() {
 
 struct Run { std::vector<float> out; audio::Instrument::AheadCounts n; };
 
-// `every`: blocks between prebuild calls (0: never). `edit`: at block editAt, a knob and the next locked step's lock move (after a prebuild).
-// `rebind`: at block editAt, after a prebuild, lane 1's sound changes engine (to DRUM): its lane is rebound, and no CATHODE patch may be copied in
+// `every`: blocks between prebuilds (0: never). At block editAt, after a prebuild, `edit` moves a knob and the next locked step's lock,
+// `rebind` changes lane 1's engine.
 Run play(int every, bool edit, bool rebind = false) {
     static Project pj;
     makeStressProject(pj);
@@ -50,10 +48,10 @@ Run play(int every, bool edit, bool rebind = false) {
             pj.sounds[1].engine = core::unit::Drum;
         }
         if (edit && b == editAt) {
-            if (every) inst->prebuild();   // built from the values before the edit
-            pj.sounds[0].params[PG_FLT1 * kParamsPerPage + 2] = 90;   // a knob of lane 0's sound: a new generation
+            if (every) inst->prebuild();   // from the values before the edit
+            pj.sounds[0].params[PG_FLT1 * kParamsPerPage + 2] = 90;   // a new generation of lane 0's sound
             Ground& g = pj.grounds[tp.pat];
-            for (int li = 1; li < 6; ++li)   // every locked lane's lock on the step that plays next
+            for (int li = 1; li < 6; ++li)   // on the step that plays next
                 for (int k = 0; k < g.nLocks; ++k)
                     if (g.locks[k].pos == stepPos(li, tp.pstep % g.lanes[li].len)) g.locks[k].value = (int16_t)(g.locks[k].value + 7);
         }

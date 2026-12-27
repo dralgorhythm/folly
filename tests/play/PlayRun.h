@@ -1,24 +1,17 @@
 #pragma once
-// The headless play-through (architecture-contracts.md section 4b): a run is a function of (project, seed, script), and what it pins is the hit list in
-// ticks, (tick, lane, vel, rank), and the screen's hash at named points. The same file is compiled for the host (play_test, play_race_test) and for
-// WebAssembly (play_run under Node, web/test/play.mjs), so the two targets are held to one golden: tests/play/golden/<script>.hits.
-//
+// The headless play-through: a run is a function of (project, seed, script). The host (play_test, play_race_test) and WebAssembly (play_run under
+// Node, web/test/play.mjs) are held to one tests/play/golden/<script>.hits.
 // A script (tests/play/scripts/*.play) is text, one record a line, `#` to the end of a line is a comment:
-//   project NAME              a project by name: a row of kProjects below. Default boot
-//   seed N                    the run's seed: HostServices' dice. Default 1
-//   bars N                    the run ends with bar N (after the pre-roll, bar 0). Default 8
-//   BAR.BEAT.TICK key NAME down|up|tap      a panel key (kKeyNames below; tap = down and up in the same block)
-//   BAR.BEAT.TICK lane N down|up|tap        a layer (lane) key, 1..kLanes as the panel prints it
+//   project NAME              a row of kProjects. Default boot
+//   seed N                    HostServices' dice. Default 1
+//   bars N                    the run ends with bar N. Default 8
+//   BAR.BEAT.TICK key NAME down|up|tap      a panel key (kKeyNames; tap = down and up in one block)
+//   BAR.BEAT.TICK lane N down|up|tap        a lane key, 1..kLanes as the panel prints it
 //   BAR.BEAT.TICK turn ENC DELTA            encoder ENC (0-based) by DELTA detents
-//   BAR.BEAT.TICK shot NAME                 the screen's hash at that point (after the main loop's work of that block)
-// BAR and BEAT count from 1, TICK from 0 (cap::kTicksPerStep a 16th, so 96 a beat), all at the project's tempo from boot, unswung. Bar 0 is the
-// pre-roll: the run boots at 0.1.0, so set-up goes in bar 0 and PLAY at 1.1.0 makes the script's bar 1 the music's. The run ends with bar `bars`. A time becomes
-// an audio block (I2S_BLOCK_SIZE frames) with integer maths, counted from the last PLAY (so a bar line lands with that bar's step), and every
-// target puts every event in the same block. Events apply at the start of their
-// block, in file order, before the audio of that block: the board's key interrupt (S07) stamps the same record.
-//
-// A hit's tick is the sequencer's own (NoteStart::tick, from the tick clock, S05): unswung musical time since PLAY, so an arpeggio's notes fall
-// on their sub-steps; a strum's notes share their step's tick (the spread is in ms). Sample positions are never compared across targets (C1 rule 1).
+//   BAR.BEAT.TICK shot NAME                 the screen's hash after that block's main-loop work
+// BAR and BEAT count from 1, TICK from 0 (96 a beat), unswung. The run boots at 0.1.0: set-up goes in bar 0, PLAY at 1.1.0.
+// Times become blocks in integers, so every target agrees; events apply at the start of their block, in file order. Never compare sample positions
+// across targets.
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -42,37 +35,37 @@
 
 namespace play {
 
-constexpr int kTicksPerStep = cap::kTicksPerStep;   // the hit list's unit
+constexpr int kTicksPerStep = cap::kTicksPerStep;
 constexpr int kTicksPerBeat = kTicksPerStep * 4;
 constexpr int kTicksPerBar = kTicksPerBeat * 4;
-constexpr int kBlock = 32;                 // the board's audio block, I2S_BLOCK_SIZE (Global.h, which needs the board's headers)
+constexpr int kBlock = 32;                 // I2S_BLOCK_SIZE (Global.h needs the board's headers)
 constexpr uint32_t kRate = 44100;
 
-// app::Key by name, in the enum's order (app/PanelState.h). Scripts store names, so a key added at the end of the enum costs a row here.
+// app::Key by name, in the enum's order (app/PanelState.h).
 inline const char* const kKeyNames[] = {"Stop", "Play", "Rec", "Up", "Add", "Down", "Left", "Ok", "Right", "Copy", "Clear", "Paste", "Mute", "Fill", "Step",
                                         "File", "Part", "Mixer", "Osc1", "Osc2", "Sub", "Flt1", "Flt2", "Grit", "Amp", "Mod", "Glob", "Lane", "Info", "Song",
                                         "Shift", "Spare"};
 static_assert(sizeof(kKeyNames) / sizeof(kKeyNames[0]) == (size_t)app::Key::Count, "a name for every app::Key");
 
-// The shape of core/InputEvent.h (S00), plus the shot, which is the harness's own
+// As core/InputEvent.h, plus the harness's own shot.
 enum Kind : uint8_t { KeyDown, KeyUp, LaneDown, LaneUp, Turn, Shot };
 struct Event {
-    uint32_t block;     // at the project's tempo (parseScript); a run moves it when the music's tempo differs (Runner::follow)
-    uint64_t tick;      // as written: ticks from bar 0
+    uint32_t block;     // moved when the music's tempo differs (Runner::follow)
+    uint64_t tick;      // ticks from bar 0
     uint8_t kind, id;
     int8_t delta;
-    std::string shot;   // Shot: its name
-    int line;           // in the script, for messages
+    std::string shot;
+    int line;
 };
 
 struct Script {
     std::string name;
-    std::string project = "boot";                   // a kProjects name
-    std::function<void(app::Project&)> build;        // makes it
+    std::string project = "boot";
+    std::function<void(app::Project&)> build;
     uint32_t seed = 1;
     int bars = 8;
     std::vector<Event> ev;
-    uint32_t end = 0;   // the first block after the run: the end of bar `bars`, counted like the events (parseScript)
+    uint32_t end = 0;   // the first block after bar `bars`
 };
 
 struct Hit {
@@ -80,15 +73,14 @@ struct Hit {
     uint8_t lane, vel, rank;
 };
 
-// Projects a script may name.
 struct NamedProject { const char* name; void (*build)(app::Project&); };
 inline const NamedProject kProjects[] = {
-    {"boot", app::makeDefaultProject}, // the default kit and its seed rhythms
+    {"boot", app::makeDefaultProject},
     {"new", app::makeNewProject},      // what the Drumboy boots with when it has no save
-    {"demo-v0", app::makeDemoV0},      // the demo play-through's project (tests/demo, D00)
-    {"demo", [](app::Project& pj) { app::makeDemo(pj); }},   // the demo set (D02): its play-through grows with D03 and D04
-    {"hats", makeHats},                // two hats and a bass: WorldProjects.h
-    {"worlds-fireflies", makeWorldsFireflies},   // lanes on worlds (W00): WorldProjects.h
+    {"demo-v0", app::makeDemoV0},
+    {"demo", [](app::Project& pj) { app::makeDemo(pj); }},
+    {"hats", makeHats},
+    {"worlds-fireflies", makeWorldsFireflies},
     {"worlds-sandpile", makeWorldsSandpile},
     {"worlds-coupled", makeWorldsCoupled},
 };
@@ -98,12 +90,12 @@ inline std::function<void(app::Project&)> projectBuilder(const std::string& p) {
     return nullptr;
 }
 
-// a tick (unswung, at `bpm`) to its audio block, counted from an anchor (tick, sample), in integers
+// Integers only, so every target agrees.
 inline uint32_t blockAt(uint64_t tick, uint64_t anchorTick, uint64_t anchorSample, int bpm) {
     return (uint32_t)((anchorSample + (tick - anchorTick) * kRate * 60 / ((uint64_t)bpm * kTicksPerBeat)) / kBlock);
 }
 
-// Parses `text` into `out` (times in the tempo of the project it names). False with `err` set on the first bad line.
+// False with `err` set on the first bad line.
 inline bool parseScript(const std::string& text, const std::string& name, Script& out, std::string& err) {
     out = Script{};
     out.name = name;
@@ -158,12 +150,11 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
             return bad("expected key, lane, turn or shot");
         }
     }
-    static app::Project scratch;   // (the tempo the times are in)
+    static app::Project scratch;   // for its tempo
     out.build(scratch);
     const int bpm = scratch.bpm;
     uint64_t last = 0;
-    // A time after a PLAY counts from that PLAY's block, where the sequencer's first step falls: an event on a bar line then lands in the block of
-    // that bar's step and applies before it, whatever the rounding of the bar's length to blocks.
+    // Counted from the PLAY's block, an event on a bar line applies before that bar's step, however the bar rounds to blocks.
     uint64_t anchorTick = 0, anchorSample = 0;
     for (const Raw& r : raw) {
         if (r.tick < last) { err = name + ":" + std::to_string(r.e.line) + ": events must be in time order"; return false; }
@@ -175,25 +166,25 @@ inline bool parseScript(const std::string& text, const std::string& name, Script
         if (e.kind == KeyDown && e.id == (uint8_t)app::Key::Play) { anchorTick = r.tick; anchorSample = (uint64_t)e.block * kBlock; }
         out.ev.push_back(e);
     }
-    const uint64_t endTick = (uint64_t)(out.bars + 1) * kTicksPerBar;   // (the end of bar `bars`: blocks before the block of its next bar's first step)
+    const uint64_t endTick = (uint64_t)(out.bars + 1) * kTicksPerBar;
     out.end = blockAt(endTick, anchorTick, anchorSample, bpm);
     return true;
 }
 
-// The sequencer's notes, kept as hits. Also checks what any block may hand the instrument (the race harness reads `problems`).
+// Also checks what any block may hand the instrument.
 struct HitRecorder : app::NoteSink {
     std::vector<Hit> hits;
     std::vector<std::string> problems;
     int32_t nextHandle = 0;
-    std::vector<uint8_t> open;   // a handle's note is sounding
+    std::vector<uint8_t> open;   // by handle
     bool probing = false;        // a race probe: check, record nothing, start nothing that lives on
     int probeOns = 0;
-    std::string probeLog;        // a probe's calls, every field but a handle, one line each: what the race harness's linearisability check compares
-    uint32_t probeBlock = 0;     // the probe's block, counted from its first: each line of probeLog starts with it
+    std::string probeLog;        // every field but a handle, one line a call
+    uint32_t probeBlock = 0;
 
-    std::vector<core::ProbeEvent> lands;   // the landings (core/Landing.h) as the sequencer's probe reports them: their tick is pinned too
-    std::vector<core::ProbeEvent> energy;  // each change of Energy (app/Energy.h): feel test 4 reads its peak and its drop from these
-    std::vector<core::ProbeEvent> cards;   // cards landing and lifting (app/Cards.h): ProbeKind::CardLand and CardLift
+    std::vector<core::ProbeEvent> lands;
+    std::vector<core::ProbeEvent> energy;
+    std::vector<core::ProbeEvent> cards;
 
     void problem(const std::string& p) { if (problems.size() < 32) problems.push_back(p); }
     static void onProbe(void* ctx, const core::ProbeEvent& e) {
@@ -210,7 +201,7 @@ struct HitRecorder : app::NoteSink {
         if (!(n.vel01 >= 0.0f && n.vel01 <= 1.0f)) problem("velocity " + std::to_string(n.vel01));
         if (n.sampler ? (n.pitch < -48 || n.pitch > 48) : n.pitch < 0) problem("pitch " + std::to_string(n.pitch));
         if (n.ahead != app::NoteStart::kNoAhead && n.ahead >= kept.size()) problem("a note naming lock set " + std::to_string(n.ahead) + ", never kept");
-        if (probing) {   // (no end is queued for it: the probe's sequencer is thrown away)
+        if (probing) {   // no end is queued: the probe's sequencer is thrown away
             ++probeOns;
             char l[160];
             snprintf(l, sizeof l, "%u on tick %u lane %u @%d part %u pat %u pitch %d smp %u vel %a slice %d rev %u locks", probeBlock, (unsigned)n.tick, n.lane, offset, n.part, n.pattern,
@@ -220,7 +211,7 @@ struct HitRecorder : app::NoteSink {
             else logLocks(nullptr, 0);
             return -1;
         }
-        const int vel = (int)lroundf(n.vel01 * 127.0f);   // (no a*b+c for a compiler to fuse: host builds with FMA, WASM has none)
+        const int vel = (int)lroundf(n.vel01 * 127.0f);   // no a*b+c for a compiler to fuse: host builds have FMA, WASM has none
         hits.push_back({n.tick, n.lane, (uint8_t)(vel < 1 ? 1 : vel > 127 ? 127 : vel), n.rank});
         open.push_back(1);
         return nextHandle++;
@@ -249,8 +240,8 @@ struct HitRecorder : app::NoteSink {
     void sliceCut(int part, int lane) override {
         if (probing) probeLog += std::to_string(probeBlock) + " cut " + std::to_string(part) + " " + std::to_string(lane) + "\n";
     }
-    // The sound locks a start names (NoteSink::reserveAhead, X03c): kept by what they are, never let go, so a race probe's copy of the sequencer
-    // and the real run read the same set for a handle whatever order they reserved in. 254 distinct sets are far more than a play script makes.
+    // Never let go, so a race probe's copy of the sequencer and the real run read the same set for a handle, whatever order they reserved in. A
+    // play script makes far fewer than 254 sets.
     struct Kept { uint8_t lane, n; app::Lock l[app::kLocksPerStep]; };
     std::vector<Kept> kept;
     uint8_t reserveAhead(int lane, const app::Lock* locks, int n) override {
@@ -274,12 +265,12 @@ struct HitRecorder : app::NoteSink {
     int sounding() const { int k = 0; for (uint8_t o : open) k += o; return k; }
 };
 
-// HostServices, plus a hook on AudioHold (roles/EngineControl.h): the race harness treats the stores made under it as one, as the board does
+// AudioHold (roles/EngineControl.h): the race harness treats the stores under it as one, as the board does.
 struct PlayServices : HostServices {
     std::function<void(bool)> onHold;
-    const app::HitRing* ring = nullptr;   // the run's sequencer's, for PRINT (●)
+    const app::HitRing* ring = nullptr;
     const app::HitRing* hitRing() override { return ring; }
-    const app::HotSet* hot = nullptr;   // role scroll's sounds (app/HotSet.h), when a test gives some
+    const app::HotSet* hot = nullptr;
     const app::HotSet* hotSet() const override { return hot; }
     void holdAudio(bool h) override {
         HostServices::holdAudio(h);
@@ -287,7 +278,7 @@ struct PlayServices : HostServices {
     }
 };
 
-// One run. `around`, if set, is called for each block's main-loop work instead of doing it: it must call `work()` once (the race harness wraps it).
+// `around`, if set, must call `work()` once.
 struct Runner {
     app::Project* pj = new app::Project;
     app::Transport tp;
@@ -301,7 +292,7 @@ struct Runner {
     std::vector<std::pair<std::string, uint64_t>> shots;
     std::function<void(Runner&, const std::function<void()>& work)> around;
     std::vector<std::string> errors;
-    bool eventsDue = false;   // this block's main-loop work applies script events (for `around`)
+    bool eventsDue = false;   // for `around`
 
     explicit Runner(const Script& s) {
         s.build(*pj);
@@ -323,14 +314,14 @@ struct Runner {
         return h;
     }
     uint64_t screenHash() {
-        static constexpr size_t kArenaBytes = 192 * 1024;   // the host's display-list arena (tests/app/ScreenStates.h renderScreen)
+        static constexpr size_t kArenaBytes = 192 * 1024;
         static uint8_t arena[kArenaBytes];
         static uint16_t strip[gfx::kWidth * 20];
         gfx::Canvas cv(arena, sizeof(arena));
         ui->settle();
         gfx::drawScreen(cv, *ui);
         uint64_t h = 1469598103934665603ull;
-        for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board (tests/app/ScreenStates.h renderScreen)
+        for (int y = 0; y < gfx::kHeight; y += 20) {   // strip by strip, as on the board
             const int rows = gfx::kHeight - y < 20 ? gfx::kHeight - y : 20;
             cv.raster(strip, y, rows);
             h = fnv(strip, sizeof(uint16_t) * gfx::kWidth * rows, h);
@@ -350,13 +341,12 @@ struct Runner {
     }
     uint32_t msOf(uint64_t block) const { return (uint32_t)(block * kBlock * 1000 / kRate); }
 
-    // The music's tempo (a Ground's own BPM, an edit) moves the script's times with it: from a PLAY, the times count at the playing tempo, and a
-    // new tempo takes hold at the next step, where the old one put it (as the sequencer's tick clock does). At the project's tempo throughout,
-    // every block stays where parseScript put it.
+    // A tempo change moves the script's times with it, from the next step on, as the sequencer's tick clock does. At the project's tempo every
+    // block stays where parseScript put it.
     struct Follow {
-        uint64_t tick = 0, sample = 0;   // the anchor: script tick `tick` falls on sample `sample`
+        uint64_t tick = 0, sample = 0;
         int bpm = 0;                     // 0: not playing (parseScript's blocks hold)
-        int32_t step0 = 0;               // the transport step the PLAY's first step was
+        int32_t step0 = 0;
         uint64_t playTick = 0;
     };
     void follow(Follow& f, std::vector<Event>& ev, size_t next, uint32_t& end, int bars) {
@@ -367,11 +357,11 @@ struct Runner {
 
     void run(const Script& s) {
         std::vector<Event> ev = s.ev;
-        uint32_t end = s.end;   // bar 0 (the pre-roll) to the end of bar `bars`
+        uint32_t end = s.end;
         size_t next = 0;
         Follow f;
         for (uint32_t b = 0; b < end; ++b) {
-            sv.now = msOf(b);   // the one clock (contracts 4b): derived from the block count
+            sv.now = msOf(b);   // the one clock, derived from the block count
             bool played = false;
             uint64_t playTick = 0;
             auto work = [&]() {
@@ -386,10 +376,10 @@ struct Runner {
             const int32_t step0 = tp.gstep + 1;
             seq->process(kBlock, sv.now);
             if (!tp.playing) { f.bpm = 0; continue; }
-            if (played) {   // the first step fell on this block's start, at the playing Ground's tempo
+            if (played) {
                 f = Follow{playTick, (uint64_t)b * kBlock, seq->bpm(), step0, playTick};
                 follow(f, ev, next, end, s.bars);
-            } else if (f.bpm && seq->bpm() != f.bpm) {   // a new tempo from the next step on, which starts where the old tempo put it
+            } else if (f.bpm && seq->bpm() != f.bpm) {
                 const uint64_t t = f.playTick + (uint64_t)(tp.gstep + 1 - f.step0) * kTicksPerStep;
                 f.sample += (t - f.tick) * kRate * 60 / ((uint64_t)f.bpm * kTicksPerBeat);
                 f.tick = t;
@@ -397,15 +387,15 @@ struct Runner {
                 follow(f, ev, next, end, s.bars);
             }
         }
-        // the run is over: STOP, and let every gate finish (a sounding note must end)
+        // STOP, and let every gate finish: a sounding note must end
         tp.playing = 0;
         for (uint32_t b = end; b < end + (uint32_t)(kRate * 4 / kBlock) && rec.sounding(); ++b) {
             seq->process(kBlock, msOf(b));
         }
         if (rec.sounding()) errors.push_back(std::to_string(rec.sounding()) + " notes still sounding 4 s after STOP");
     }
-    // Feel test 4, "FILL lands on the one" (app/Energy.h), in every script: Energy leaves Peak only on a bar line, unless the hand let go on
-    // that very step before reaching it (a fill abandoned); and it comes back from Break only on a bar line. (Ticks count from PLAY, at a bar.)
+    // FILL lands on the one (app/Energy.h), in every script: Energy leaves Peak only on a bar line, unless the hand let go on the very step before
+    // reaching it, and leaves Break only on one. Ticks count from PLAY, at a bar.
     void feelFour() {
         int was = -1;
         for (const core::ProbeEvent& e : rec.energy) {
@@ -418,7 +408,7 @@ struct Runner {
         }
     }
 
-    // The golden text: what both targets must print, byte for byte
+    // Both targets must print this byte for byte.
     std::string report(const Script& s) const {
         std::string o = "# tests/play golden for scripts/" + s.name + ".play: (tick lane vel rank), ticks from the tick clock. Regenerate: DBOY_UPDATE_GOLDEN=1 tests/build/play/play_test\n";
         char line[96];
@@ -427,12 +417,12 @@ struct Runner {
         snprintf(line, sizeof line, "hits %zu\n", rec.hits.size());
         o += line;
         for (const Hit& h : rec.hits) { snprintf(line, sizeof line, "%u %u %u %u\n", h.tick, h.lane, h.vel, h.rank); o += line; }
-        if (!rec.lands.empty()) {   // (tick kind lane value): a change lands on its step line, exactly
+        if (!rec.lands.empty()) {   // tick kind lane value
             snprintf(line, sizeof line, "lands %zu\n", rec.lands.size());
             o += line;
             for (const core::ProbeEvent& e : rec.lands) { snprintf(line, sizeof line, "%u %u %u %u\n", (unsigned)e.tick, e.a, e.b, e.c); o += line; }
         }
-        if (!rec.energy.empty()) {   // (tick level): Energy changes on step lines only
+        if (!rec.energy.empty()) {   // tick level
             snprintf(line, sizeof line, "energy %zu\n", rec.energy.size());
             o += line;
             for (const core::ProbeEvent& e : rec.energy) { snprintf(line, sizeof line, "%u %u\n", (unsigned)e.tick, e.a); o += line; }
@@ -455,7 +445,6 @@ inline bool readFile(const std::string& path, std::string& out) {
     return true;
 }
 
-// script text -> its report (or an "error" line)
 inline std::string playText(const std::string& text, const std::string& name) {
     std::string err;
     Script s;
@@ -466,7 +455,7 @@ inline std::string playText(const std::string& text, const std::string& name) {
     return r.report(s);
 }
 
-// script path -> its report (or an "error" line). The one entry point both targets use.
+// The entry point both targets use.
 inline std::string playFile(const std::string& path) {
     std::string text;
     if (!readFile(path, text)) return "error cannot read " + path + "\n";

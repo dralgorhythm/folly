@@ -1,5 +1,4 @@
-// Takes as they are really made (tests/app/test_take.cpp has each kind of change alone): UNDO in the middle of one, the pedal and a save in the
-// middle of one, and whole performances, played back note by note.
+// Takes as they are really made (test_take.cpp has each kind of change alone), and whole performances played back note by note.
 #include <algorithm>
 
 #include "TakeRig.h"
@@ -14,14 +13,14 @@ namespace {
 const std::string M = std::to_string((int)core::LandKind::MuteSet), F = std::to_string((int)core::LandKind::Fill), L = std::to_string((int)core::LandKind::CardLand),
                   C = std::to_string((int)core::LandKind::Chord);
 
-void fresh(Rig& r, int starter = 1) {   // a Starter with no song, on the song page
+void fresh(Rig& r, int starter = 1) {
     makeFactoryProject(starter ? kNewRow - kDemoRow + starter - 1 : 0, *r.pj);
     while (r.pj->rowLen) rowSlotRemove(*r.pj, 0);
     r.pj->grounds[0].bars = 2;
     r.ui->undoing().start();
     r.songPage();
 }
-void withSong(Rig& r, int times) {   // the same with Ground 1 in the song
+void withSong(Rig& r, int times) {
     fresh(r);
     rowSlotInsert(*r.pj, 0, 0);
     r.pj->row[0].times = (uint8_t)times;
@@ -31,7 +30,7 @@ bool muted(const Rig& r, int lane) { return laneMuted(*r.pj, r.tp, lane); }
 
 }  // namespace
 
-// UNDO while recording: a change that waits is called off; else the last one goes, from what plays and from the take; the recording goes on.
+// A change that waits is called off; else the last one goes, from what plays and from the take.
 void takerig::testUndoWhileRecording() {
     for (const bool over : {false, true}) {
         const std::string in = over ? "over a song: " : "a song in the making: ";
@@ -40,7 +39,7 @@ void takerig::testUndoWhileRecording() {
         r.rec();
         r.to(3); r.with(Key::Mute, 1);
         r.to(20); r.with(Key::Mute, 2);
-        r.to(40); r.with(Key::Mute, 3);   // (for the bar at 48)
+        r.to(40); r.with(Key::Mute, 3);   // for the bar at 48
         r.key(Key::SongK);
         ok(has(r.toast(), "CALLED OFF: MUTE OF LANE 4") && r.ui->taking() && r.ui->take().count() == 2, in + "what waits is called off, and nothing else: " + r.toast());
         r.key(Key::SongK);
@@ -48,7 +47,7 @@ void takerig::testUndoWhileRecording() {
         r.shiftKey(Key::SongK);
         ok(has(r.toast(), "REDONE: MUTE OF LANE 3") && muted(r, 2) && r.ui->take().count() == 2, in + "REDO brings it back: " + r.toast());
         r.key(Key::SongK);
-        r.to(50); r.with(Key::Info, 3, true);   // a chord, now
+        r.to(50); r.with(Key::Info, 3, true);
         r.to(54); r.ui->keyDown(Key::Fill); r.to(56); r.with(Key::Mute, 4, true); r.to(60); r.ui->keyUp(Key::Fill);
         r.to(63);
         ok(r.ui->take().count() == 5, in + "a chord, a mute and FILL around it: " + std::to_string(r.ui->take().count()));
@@ -67,7 +66,7 @@ void takerig::testUndoWhileRecording() {
         r.key(Key::SongK);
         ok(has(r.toast(), "SONG TAKE") && !r.pj->nRowEvents && r.pj->rowLen == (over ? 1 : 0), in + "and after STOP one UNDO takes back all of it: " + r.toast());
     }
-    {   // the last thing done was not one of the take's: that goes, and the take keeps its own
+    {
         Rig r; withSong(r, 4);
         r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20);
         r.home(); r.ui->turn(0, 5);
@@ -76,7 +75,7 @@ void takerig::testUndoWhileRecording() {
         r.key(Key::SongK);
         ok(!muted(r, 1) && !r.ui->take().count() && r.ui->taking(), "then the mute: " + r.toast());
     }
-    for (const bool over : {false, true}) {   // knobs turned in the take
+    for (const bool over : {false, true}) {
         const std::string in = over ? "over a song, " : "in the making, ";
         Rig r; if (over) withSong(r, 4); else fresh(r);
         const std::unique_ptr<Project> own(new Project(*r.pj));
@@ -108,7 +107,7 @@ void takerig::testUndoWhileRecording() {
         r.key(Key::SongK);
         ok(!r.pj->moves.n, in + "after STOP one UNDO takes back all of it: " + r.toast());
     }
-    {   // a knob the song moves: UNDO of the hand's turn gives it back to the song, which goes on with it
+    {
         Rig r; withSong(r, 4);
         const int lane = r.ui->sel();
         const SongKnob k{core::unit::Colour, MoveKind::Colour, 0, (uint8_t)lane};
@@ -127,7 +126,7 @@ void takerig::testUndoWhileRecording() {
         r.key(Key::SongK); r.stop();
         ok(at(r) == home && r.pj->moves.n == 2, "undone and stopped, the song is as it was, and the sound is home");
     }
-    {   // a mute of the song's that the hand opened: UNDO gives it back to the song
+    {
         Rig r; withSong(r, 4);
         rowEventAdd(*r.pj, 0, 0, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 2, 0, 1});
         r.ui->undoing().start();
@@ -140,7 +139,7 @@ void takerig::testUndoWhileRecording() {
         r.stop();
         ok(lines(*r.pj) == "0:0 " + M + "/2/1; 0:5 " + M + "/2/0; ", "and that is the take: " + lines(*r.pj));
     }
-    {   // a card
+    {
         Rig r; fresh(r);
         r.pj->hand[0] = cardId("D07");
         r.ui->undoing().start();
@@ -149,7 +148,7 @@ void takerig::testUndoWhileRecording() {
         r.key(Key::SongK);
         ok(r.tp.cards.idAt(CardSlot::What) == kNoCard && !r.ui->take().count() && r.ui->taking(), "UNDO lifts it, and the recording goes on: " + r.toast());
     }
-    {   // Another Drummer lands inside the bar: the new beat plays from there, and the song played back has the same one
+    {
         Rig r; withSong(r, 4);
         dealStarter(*r.pj, cardId("S08"), 0, true);
         r.pj->hand[0] = cardId("M30");
@@ -162,9 +161,9 @@ void takerig::testUndoWhileRecording() {
             return v;
         };
         r.to(16);
-        int on = 0, off = 0;   // the drum hits of steps 5 to 15, by whether the new phrase has one there
+        int on = 0, off = 0;   // by whether the new phrase has one there
         for (const Heard::Hit& h : r.sink.hits) {
-            const int step = (int)(h.tick / cap::kTicksPerStep), next = (int)((h.tick + cap::kTicksPerStep / 4) / cap::kTicksPerStep);   // (a hit may start before its line)
+            const int step = (int)(h.tick / cap::kTicksPerStep), next = (int)((h.tick + cap::kTicksPerStep / 4) / cap::kTicksPerStep);   // a hit may start before its line
             if (step < 5 || step > 15 || !CardTable::drumLane(*r.pj, r.pj->grounds[0], r.ui->sel(), h.lane)) continue;
             const Phrase* p = phraseAt(*r.pj, r.pj->grounds[0].lanes[h.lane].phrase);
             (p && (stepOn(p->steps[step % p->len]) || stepOn(p->steps[next % p->len])) ? on : off)++;
@@ -193,7 +192,7 @@ void takerig::testUndoWhileRecording() {
     }
 }
 
-// The pedal in a take: how far it goes is the song's, and so is its way back. A knob the hand takes from it goes home at STOP to where the pedal had it from.
+// A knob the hand takes from the pedal goes home at STOP to where the pedal had it from.
 void takerig::testPedal() {
     Rig r; withSong(r, 4);
     r.home();
@@ -219,7 +218,7 @@ void takerig::testPedal() {
     ok(down == away && up == home, "played back it goes there and comes home: " + std::to_string(down) + ", " + std::to_string(up));
     q.stop();
     ok(at(q) == home, "and at STOP it is home");
-    {   // UNDO and REDO with the pedal parked on the knob the song has: its value, and the song's, are nobody's
+    {   // the pedal parked on the knob the song has: neither value is an edit
         const std::unique_ptr<Project> clean(new Project(*q.pj));
         q.home(); q.ui->keyDown(Key::StepK); q.key(viewOf(Place::Colour).key); q.ui->turn(0, -6); q.ui->keyUp(Key::StepK);
         q.rest(300); q.songPage(); q.key(Key::Play);
@@ -243,9 +242,9 @@ void takerig::testPedal() {
     ok(at(r) == home, "at STOP it is where the player had it: " + std::to_string(at(r)) + ", not " + std::to_string(away));
 }
 
-// Nothing but the song itself empties a take: not a pedal left part way (it holds TEMP, and UNDO waits for it), not the next recording, not a save.
+// A pedal left part way holds TEMP, and UNDO waits for it.
 void takerig::testNothingLost() {
-    const auto parked = [](Rig& r) {   // the pedal has a move of TEMP's to make
+    const auto parked = [](Rig& r) {
         r.home();
         r.ui->keyDown(Key::StepK);
         for (int i = 0; i < 8; ++i) r.ui->turn(i, 6);
@@ -261,7 +260,7 @@ void takerig::testNothingLost() {
         r.rec(); r.to(8); r.pedal(0); r.to(12); r.stop();
         ok(lines(*r.pj) == take, "REC + PLAY again keeps it: " + lines(*r.pj));
     }
-    {   // the song ends by itself under the pedal: the next run finds the take still there
+    {
         Rig r; withSong(r, 2); parked(r);
         r.rec(); r.to(3); r.with(Key::Mute, 1); r.to(20); r.pedal(60); r.to(1000);
         ok(!r.tp.playing, "the song has ended");
@@ -280,11 +279,9 @@ void takerig::testNothingLost() {
     }
 }
 
-// Whole performances: Grounds with lengths and tempos of their own, a card kept from TEMP, and the player's hands on everything a song keeps. Played
-// back from the file, the song sounds the notes that were heard; UNDO gives back the project from before, and REDO the song.
 namespace {
 
-enum : unsigned { kMutes = 1, kHand = 2, kChords = 4, kFill = 8, kGround = 16 };   // what the player does; `hand`: which of the hand's cards (a bit each, 1: the one kept from TEMP)
+enum : unsigned { kMutes = 1, kHand = 2, kChords = 4, kFill = 8, kGround = 16 };   // hand: a bit a card (1: the one kept from TEMP)
 struct Mix { const char* name; unsigned does, hand; };
 const Mix kMixes[] = {
     {"mutes", kMutes, 0}, {"mutes, Grounds", kMutes | kGround, 0}, {"FILL", kFill, 0}, {"FILL, Grounds", kFill | kGround, 0},
@@ -308,7 +305,6 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
         if (roll(2)) at.bpm = (uint16_t)(90 + roll(60));
     }
     r.ui->undoing().start();
-    // a card kept from TEMP
     r.home(); r.ui->keyDown(Key::StepK);
     r.key(Key::Mixer); r.ui->turn(0, -9); r.ui->turn(1, 7); r.key(Key::Glob); r.key(Key::Ok);
     r.ui->keyUp(Key::StepK); r.rest(700);
@@ -323,11 +319,10 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
     int total = 0;
     for (int s = 0; s < r.pj->rowLen; ++s) total += (int)rowSlotSteps(*r.pj, s);
 
-    // now and then a card lies on the table before PLAY
     if (!over && (mix.does & kHand) && roll(2)) r.with(Key::Glob, 1 + roll(7));
     r.sink.hits.clear();
     r.rec();
-    const int end = over ? total - 40 : 220 + roll(100);   // (what waits for a bar after the end is not the song's)
+    const int end = over ? total - 40 : 220 + roll(100);   // what waits for a bar after the end is not the song's
     bool fill = false;
     int last = 0;
     for (int s = 2; s < end; s += 3 + roll(14)) {
@@ -341,13 +336,12 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
         else if (what == 7) { if (mix.does & kFill) { fill = !fill; if (fill) r.ui->keyDown(Key::Fill); else r.ui->keyUp(Key::Fill); } }
         else if (mix.does & kGround && !over) r.with(Key::Lane, lane % 3);
     }
-    if (fill) r.ui->keyUp(Key::Fill);   // (held into STOP it ends on its bar line: test_take.cpp)
+    if (fill) r.ui->keyUp(Key::Fill);   // held into STOP it ends on its bar line: test_take.cpp
     r.to(last + 18);
     r.stop(); r.rest(2000);
     std::vector<Heard::Hit> heard = r.sink.hits;
     const std::string song = slots(*r.pj) + lines(*r.pj);
 
-    // saved, loaded in another instrument, played
     Rig q;
     const std::unique_ptr<Project> clean(new Project), scratch(new Project);
     copyClean(*r.pj, r.tp, r.sv, *clean);
@@ -358,7 +352,6 @@ void perform(const Mix& mix, int starter, uint32_t dice, bool over) {
     ok(readProject(src, *scratch, *q.pj, q.lib.get(), &missing) && slots(*q.pj) + lines(*q.pj) == song, name + "the file has the song");
     q.ui->undoing().start();
     q.songPage(); q.key(Key::Play); q.to(last + 1); q.stop();
-    // ... and every play after it is that one again: here, where it was recorded, and there, where it was loaded
     const auto again = [&](Rig& at) {
         at.sink.hits.clear();
         at.songPage();

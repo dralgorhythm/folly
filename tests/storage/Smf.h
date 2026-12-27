@@ -1,4 +1,4 @@
-// A Standard MIDI File in memory, for the phrase reader's tests and fuzzer (app/MidiPhrase.h): format 1, a tempo track, then the note tracks.
+// A Standard MIDI File in memory, format 1, for app/MidiPhrase.h's tests and fuzzer
 #pragma once
 #include <stdint.h>
 
@@ -20,7 +20,7 @@ inline void vlq(std::vector<uint8_t>& o, uint32_t v) {
     do { b[n++] = (uint8_t)(v & 0x7f); v >>= 7; } while (v);
     while (n--) o.push_back((uint8_t)(b[n] | (n ? 0x80 : 0)));
 }
-// One track: note-ons and note-offs (as note-on velocity 0, in running status where it can), in time order.
+// Note-offs are note-ons of velocity 0, in running status where it can
 inline std::vector<uint8_t> track(const std::vector<Note>& notes) {
     struct Ev { uint32_t t; uint8_t s, a, b; };
     std::vector<Ev> ev;
@@ -28,7 +28,7 @@ inline std::vector<uint8_t> track(const std::vector<Note>& notes) {
         ev.push_back({n.at, (uint8_t)(0x90 | n.ch), n.pitch, n.vel});
         ev.push_back({n.at + n.len, (uint8_t)(0x90 | n.ch), n.pitch, 0});
     }
-    for (size_t i = 1; i < ev.size(); ++i)   // stable insertion sort by time, offs before ons at the same tick
+    for (size_t i = 1; i < ev.size(); ++i)   // offs before ons at the same tick
         for (size_t j = i; j > 0 && (ev[j].t < ev[j - 1].t || (ev[j].t == ev[j - 1].t && !ev[j].b && ev[j - 1].b)); --j) std::swap(ev[j], ev[j - 1]);
     std::vector<uint8_t> body;
     uint32_t t = 0;

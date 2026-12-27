@@ -1,6 +1,4 @@
-// RecordSession on the host, against a fake Recorder + CardStore: arm / take / keep / discard, the REC-again-drops-it question, the full sample list,
-// walking off the screen, the 40 ms poll (meter and state-change messages), and the card-save note.
-// Run: ctest --test-dir tests/build
+// RecordSession against a fake Recorder and CardStore: what REC does in each state and what poll() says.
 #include <stdio.h>
 #include <string.h>
 
@@ -47,19 +45,17 @@ static void keyTests() {
     Toast m = r.key(0);   // manual: starts a take
     ok(sv.starts == 1 && m == Toast::Recording, "manual REC starts a take and says so");
     ok(sv.listens == 0, "key() does not touch the input");
-    m = r.key(0);                // taking: REC stops it, silently
+    m = r.key(0);
     ok(sv.stops == 1 && m == Toast::None, "REC on a take stops it, no toast");
     ok(sv.st.state == REC_DONE, "the stop left a finished take");
 
-    // a finished take: the first REC only asks, the second drops it and starts over
     m = r.key(0);
     ok(m == Toast::RecAgainDrops && sv.discards == 0 && sv.starts == 1, "first REC on a finished take asks");
     m = r.key(0);
     ok(sv.discards == 1 && sv.starts == 2 && m == Toast::Recording, "second REC drops it and starts over");
 
-    // AUTO arms, and REC gives up the wait
     r.settings().autoCapture = 1;
-    sv.st.state = REC_ARMED;   // (the fake's recStart goes straight to TAKING: the arm is set here)
+    sv.st.state = REC_ARMED;   // the fake's recStart goes straight to TAKING: the arm is set here
     m = r.key(0);
     ok(m == Toast::RecDisarmed && sv.st.state == REC_IDLE, "REC while armed gives up the wait");
 }
@@ -71,7 +67,7 @@ static void armedStartTests() {
     sv.room = true;
     Toast m = r.key(0);
     ok(m == Toast::WaitingForSound, "AUTO says it is waiting");
-    // the arm is told apart from a take by what poll sees next: the fake went straight to TAKING, so poll says SOUND: RECORDING
+    // poll tells the arm from a take by what it sees next, and the fake went straight to TAKING
     Toast msg = Toast::None;
     ok(r.poll(1000, msg), "poll runs");
     ok(msg == Toast::Recording, "armed then taking says the sound came");
@@ -121,7 +117,7 @@ static void keepClearsDropAskTests() {
     int n;
     ok(r.keep(n), "keeps");
     sv.st.state = REC_DONE;
-    const Toast m = r.key(0);    // asks again: the keep cleared the earlier question
+    const Toast m = r.key(0);
     ok(m == Toast::RecAgainDrops && sv.discards == 0, "a keep puts the drop question back");
 }
 

@@ -42,9 +42,9 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, int flash, uint32_t
     const uint32_t heart = flash && lane ? lane : kCore, glint = flash && lane ? lane : kMid;
     // A small warm heart and faint glints round it: a whole disc of glow reads as a bubble.
     A::disc(c, x, y, flash ? 9 + A::kPx * (flash == kFlashSteps) : 6, heart, (flash ? 240 : 110) * k >> 8, true);
-    static constexpr int8_t kGlint[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};   // count-ok: eight compass points
+    static constexpr int8_t kGlint[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};   // eight compass points
     const int gr = A::snap(g + 3), gd = A::snap((g + 3) * 7 / 10);
-    for (int j = flash ? 0 : (i + swell / 2) & 1; j < 8; j += flash ? 1 : 2) {   // count-ok: every other compass point, alternating as the glow swells; all on a flash
+    for (int j = flash ? 0 : (i + swell / 2) & 1; j < 8; j += flash ? 1 : 2) {   // every other compass point, alternating as the glow swells; all on a flash
         const int gx = kGlint[j][0] * (kGlint[j][1] ? gd : gr), gy = kGlint[j][1] * (kGlint[j][0] ? gd : gr);
         c.fill(x + gx, y + gy, A::kPx, A::kPx, glint, (flash ? 240 : 90) * k >> 8);
     }

@@ -1,12 +1,9 @@
-// Films a page while it plays, as the board shows it: the firmware's own Ui, sequencer and presenter, redrawn only when Ui asks for it, at most
-// every kFrameMs, and each frame up for as long as the panel takes to get it (what the K7 card measured a changed tile to cost). Stills cannot
-// show rough motion, and a test that draws 30 frames a second whether or not the board would hides it: watch this instead.
-//
-//   film <starter, "demo", or "demo2".. for its other Grounds> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] [step | excite | body | colour: the lane's sound page, not its world; excite2: the second face] > out.rgb
+// Films a page while it plays, as the board shows it: redrawn only when Ui asks, at most every kFrameMs, each frame up for as long as the panel
+// takes to get it. Shows rough motion that stills can't.
+//   film <starter, "demo", or "demo2".. for its other Grounds> <lane 1..> <seconds> [skip seconds] [mischief 0..127] [us a tile] [step | excite |
+// body | colour: the lane's sound page, not its world; excite2: the second face] > out.rgb
 //   ffmpeg -f rawvideo -pix_fmt rgb565le -s 960x540 -r 60 -i out.rgb out.mp4
-//
-// Prints to stderr the frames a second shown, the changed tiles and estimated time of a frame, and how alive the picture is: of the quarter
-// seconds in which the lane sounded, how many moved nothing between the knobs. (A lane this Ground gives no notes stands still, and should.)
+// Prints to stderr the frames a second, a frame's changed tiles and time, and how many quarter seconds the lane sounded in moved nothing.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,21 +18,21 @@
 namespace {
 constexpr int kRate = 48000, kFrameMs = 33;   // main.cpp's limit
 constexpr int kVideoFps = 60, kMs = 1000;
-constexpr int kTileUs = 150;                   // K7, demo playing: raster + send, 0.12 ms a changed tile; a fuller mix 0.24
+constexpr int kTileUs = 150;                   // measured with the demo playing: raster + send, 0.12 ms a changed tile; a fuller mix 0.24
 constexpr int kFixedUs = 1000;                // and the signatures
 
 void raster(const gfx::Canvas& cv, std::vector<uint16_t>& fb) {
     for (int y = 0; y < gfx::kHeight; y += board::Lcd::kStripRows) cv.raster(&fb[(size_t)y * gfx::kWidth], y, board::Lcd::kStripRows, cv.openFrom(), cv.openTo());
 }
 
-constexpr int kPictureTop = 112, kPictureFoot = 432, kQuarterMs = 250, kStillPx = 100;   // between the knobs and the lane pill; fewer pixels is no movement
+constexpr int kPictureTop = 112, kPictureFoot = 432, kQuarterMs = 250, kStillPx = 100;   // between the knobs and the lane pill, pixels
 int moved(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
     int n = 0;
     for (size_t i = (size_t)kPictureTop * gfx::kWidth; i < (size_t)kPictureFoot * gfx::kWidth; ++i) n += a[i] != b[i];
     return n;
 }
 
-// About how long the lane's last note sounds: its gate and the engine's RELEASE, or a struck engine's longest DECAY. The board counts the voices themselves.
+// Its gate and the engine's RELEASE, or a struck engine's longest DECAY.
 int noteMs(const Rig& r, int lane) {
     const int n = r.ring.count(lane);
     if (!n) return 0;
@@ -51,7 +48,8 @@ int noteMs(const Rig& r, int lane) {
     const int bpm = app::tempoHeard(*r.pj, r.tp, r.pj->grounds[r.tp.pat].bpm);
     return r.ring.at(lane, n - 1).gate * (kStepsPerMinute / 16 / std::max(1, bpm)) / kGateParts + release;
 }
-// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and + - < > s d r p (STEP, nine dots, the small ring, PLAY) pressed
+// What a hand does meanwhile, "ms:what ms:what": 1..10 a lane key down, -1..-10 up, k5+3 and k5-3 knob 5 (1..8), and + - < > s d r p (STEP, nine
+// dots, the small ring, PLAY) pressed.
 void hands(Rig& r, const char* script, int ms) {
     for (const char* p = script; *p; p += strcspn(p, " "), p += strspn(p, " ")) {
         const char* what = strchr(p, ':');
@@ -83,7 +81,7 @@ int main(int argc, char** argv) {
     else r.starter(argv[1], lane, 0);
     if (argc > 5 && atoi(argv[5]) >= 0)
         for (auto& g : r.pj->grounds) for (auto& w : g.worlds) w.mischief = (uint8_t)atoi(argv[5]);
-    if (argc > 7 && argv[7][0] == 's') r.key(Key::Sub);   // STEP
+    if (argc > 7 && argv[7][0] == 's') r.key(Key::Sub);
     else if (argc > 7) {
         r.key(argv[7][0] == 'b' ? Key::Flt2 : argv[7][0] == 'c' ? Key::Grit : Key::Flt1);
         for (int face = argv[7][strlen(argv[7]) - 1] - '0'; face > 1 && face < 10; --face) r.key(Key::Right);

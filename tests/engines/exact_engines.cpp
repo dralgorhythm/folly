@@ -1,16 +1,6 @@
-// The exact tier for engines and COLOUR (audit A1-F2, #226): every registered engine and the COLOUR stage, built with -ffp-contract=off
-// (tests/CMakeLists.txt, engine_exact; not a test_*.cpp, so the folder glob leaves it to that target), rendered and hashed bit for bit against tests/engines/golden/exact.txt.
-//
-// The WAV goldens in test_drum.cpp are toleranced at 1e-3 (C3 rule 7), so a refactor can move the output inside that window unseen. This
-// tier can't be fooled that way: an engine or COLOUR change that means to be output-neutral leaves every line identical; one that means
-// to change the sound rewrites it and says why in the pull request. Like tests/audio's exact tier it holds for one g++ and
-// one libm (compile() calls powf): CI's pinned host runner. A mismatch prints the runner's hash, so the file can be taken from the log.
-//
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engine_exact_test     rewrite golden/exact.txt
-//
-// Cases, generic so a new engine or parameter is covered with no edit here: each engine at its defaults and with each parameter at its
-// lo and at its hi (the rest at defaults), one hit at velocity 127 then a re-strike at 100; COLOUR over the same engine-free noise with
-// the same sweep, plus a busy setting.
+// Every engine and COLOUR with -ffp-contract=off, bit for bit (engine_exact in tests/CMakeLists.txt; not a test_*.cpp, so the folder glob leaves it to
+// that target): it catches what the WAV goldens' 1e-3 tolerance lets by. It holds for CI's pinned g++ and libm; a mismatch prints the runner's hash.
+// DBOY_UPDATE_GOLDEN=1 tests/build/engine_exact_test rewrites it; a change that means to move the sound says why in the pull request.
 #include <cinttypes>
 #include <cstdio>
 #include <cstdlib>
@@ -24,8 +14,8 @@
 
 namespace {
 
-constexpr int kLen = 11025;        // 0.25 s at the host rate
-constexpr int kRestrikeAt = 6000;  // inside the tail: the re-strike path (declick) is hashed too
+constexpr int kLen = 11025;   // 0.25 s at the host rate
+constexpr int kRestrikeAt = 6000;   // inside the tail: the re-strike path (declick) is hashed too
 
 uint64_t fnv(const float* x, size_t n, uint64_t h = 1469598103934665603ull) {
     for (size_t i = 0; i < n; ++i) {
@@ -40,7 +30,7 @@ std::string here() {
     return f.substr(0, f.find_last_of('/'));
 }
 
-// name -> values: defaults, then each parameter at lo and at hi
+// so a new engine or parameter needs no edit here
 std::vector<std::pair<std::string, std::vector<int16_t>>> sweep(const engines::ParamDef* p, int n) {
     std::vector<int16_t> def((size_t)n);
     for (int i = 0; i < n; ++i) def[(size_t)i] = p[i].def;
