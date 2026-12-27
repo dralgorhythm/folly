@@ -22,7 +22,8 @@ void unpack() {
     // more lie in RAM_D1, where the instrument is made only when this is done.
     static_assert(sizeof(packed::Model) <= 64 * 1024 - 0x100, "ITCMRAM in the linker script");
     packed::Second& second = *(packed::Second*)lent();
-    packed::Reader(*(packed::Model*)_sitcm, second, form + sizeof(uint32_t)).read(_siitcm, bytes, code);
+    void* const first = _sitcm;
+    packed::Reader(*(packed::Model*)first, second, form + sizeof(uint32_t)).read(_siitcm, bytes, code);
     memset(&second, 0, sizeof(second));
     packed::turnCode(_siitcm, code, -1);
     if (packed::checksum(_siitcm, bytes) != *(const uint32_t*)form) Error_Handler();
