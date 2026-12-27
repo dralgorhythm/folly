@@ -413,6 +413,7 @@
     X(UndoOlder, "OLDER: RIGHT S AGAIN UNDOES @") \
     X(RedoAgainStops, "RIGHT S AGAIN STOPS AND REDOES @") \
     X(NothingToUndo, "NOTHING TO UNDO") \
+    X(UndoNotThat, "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES @") \
     X(TempHoldsNothing, "TEMP HOLDS NOTHING") \
     X(NothingToRedo, "NOTHING TO REDO") \
     X(UndoIsS, "RIGHT S UNDOES: " GLYPH_RING " ONLY ERASES") \

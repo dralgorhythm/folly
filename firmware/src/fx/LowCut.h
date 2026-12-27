@@ -41,35 +41,47 @@ class LowCut {
             use(at, m, was);
         }
     }
+    // Zavalishin's state-variable filter: its low pass, and with `band` of its band pass what a high pass leaves out
+    struct Law {
+        float a, b, c;
+        explicit Law(float g) : a(1.0f / (1.0f + g * (g + 1.4142136f))), b(g * a), c(g * b) {}
+        __attribute__((always_inline)) float next(float x, float& p, float& q, float band) const {
+            const float d = x - q, v = a * p + b * d, u = q + b * p + c * d;
+            p = 2.0f * v - p;
+            q = 2.0f * u - q;
+            return band * v + u;
+        }
+    };
+    float held(float s) const { return !running() || fabsf(s) < 1e-15f ? 0.0f : s; }   // (a tail lands on nothing)
     void lows(const float* x, float* low, int n, int side, float band, float was);
     float z_[4] = {};   // count-ok: two sides, a second-order filter
     float g_ = 0.0f, toG_ = 0.0f, part_ = 0.0f, to_ = 0.0f;   // the corner, and how much of what is under it goes
 };
 
-// Zavalishin's state-variable filter: its low pass, and with `band` of its band pass what a high pass leaves out
 __attribute__((noinline)) inline void LowCut::lows(const float* x, float* low, int n, int side, float band, float was) {
-    constexpr float kDamp = 1.4142136f;
-    const float g = g_, a = 1.0f / (1.0f + g * (g + kDamp)), b = g * a, c = g * b, step = (part_ - was) / (float)n;
+    const Law k(g_);
+    const float step = (part_ - was) / (float)n;
     float w = was, p = z_[2 * side], q = z_[2 * side + 1];
     for (int i = 0; i < n; ++i) {
         w += step;
-        const float d = x[i] - q, v = a * p + b * d, u = q + b * p + c * d;
-        p = 2.0f * v - p;
-        q = 2.0f * u - q;
-        low[i] = w * (band * v + u);
+        low[i] = w * k.next(x[i], p, q, band);
     }
-    const auto held = [&](float s) { return !running() || fabsf(s) < 1e-15f ? 0.0f : s; };   // (a tail lands on nothing)
     z_[2 * side] = held(p);
     z_[2 * side + 1] = held(q);
 }
 
+// Both sides in one loop, not lows() for each: a third less work, and ten lanes and the mix may run it
 __attribute__((noinline)) inline void LowCut::both(float* l, float* r, int n, float glide) {
     each(n, glide, [&](int at, int m, float was) {
-        float low[kStretch];
-        for (float* const x : {l + at, r + at}) {
-            lows(x, low, m, x == r + at, kWhole, was);
-            for (int i = 0; i < m; ++i) x[i] -= low[i];
+        const Law k(g_);
+        const float step = (part_ - was) / (float)m;
+        float w = was, p = z_[0], q = z_[1], p2 = z_[2], q2 = z_[3];
+        for (int i = at; i < at + m; ++i) {
+            w += step;
+            l[i] -= w * k.next(l[i], p, q, kWhole);
+            r[i] -= w * k.next(r[i], p2, q2, kWhole);
         }
+        z_[0] = held(p), z_[1] = held(q), z_[2] = held(p2), z_[3] = held(q2);
     });
 }
 

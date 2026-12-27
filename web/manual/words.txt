@@ -463,7 +463,7 @@ GRIT DRIFT: The converter's clock wanders.
 LOOP ERR: A buzz, as from a badly cut loop.
 WOW: A slow wander in pitch, like a worn tape.
 CLIP: Hard edges.
-MIX: How much of all this you hear.
+GRIT MIX: How much of all this you hear.
 
 [DRUM]
 SRC A: What layer A is made of.
@@ -857,5 +857,6 @@ PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:
 PrintAfterTheBar: The phrase you just chose starts on the next bar line. Let it play, then {{key:PRINT}} keeps what you heard.
 UndoAgainStops: The next thing to go back is a whole song, and the music is playing. Press {{key:UNDO}} again to stop and have it back.
 UndoOlder: The next thing to go back is more than half a minute old, and the music is playing. Press {{key:UNDO}} again if you mean it.
+UndoNotThat: What you just did on CABLES or TAUGHT is the instrument's, not the song's, and UNDO keeps no record of it: turn the knob back, or teach the controller again. Press {{key:UNDO}} again if you mean the change to the song that it names.
 RedoAgainStops: The same, the other way: {{key:SHIFT}} with {{key:UNDO}} once more stops the music and brings the later song back.
 ShiftForSynth: This lane plays samples, and there are none of this kind. Hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}} for a synth lane.

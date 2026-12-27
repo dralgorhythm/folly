@@ -1502,6 +1502,15 @@ static void testTheatrePump() {   // a lane's PUMP says why when nothing would b
     r.key(Key::Mixer);
     r.ui->turn(5, 1);
     ok(has(r.toast(), "LANE 1 PUMPS OTHERS"), "the lane the others follow: " + r.toast());
+    {   // HOME has the same knob behind REVERB's neighbour, dim on that lane: it says the same
+        Rig h;
+        h.home();
+        h.ui->keyDown(Key::Spare);
+        ok(has(h.label(6), "PUMP 1") && h.cell(6).idle, "HOME, the knob key held: PUMP 1 is dim on the lane that pumps: " + h.label(6));
+        h.ui->turn(6, 1);
+        ok(has(h.toast(), "LANE 1 PUMPS OTHERS"), "and its turn says why: " + h.toast());
+        h.ui->keyUp(Key::Spare);
+    }
     r.sv.now += 5000;
     r.key(Key::Down);
     r.ui->turn(5, 1);
@@ -2669,6 +2678,12 @@ static void testLearn() {
         r.sv.now += 500; r.key(Key::Clear);
         ok(r.ui->controllers().count() == 2 && r.ui->controllers().at(0).cc == 74 && r.ui->controllers().at(1).cc == 76 && has(r.toast(), "CC 75 FORGOTTEN"), "the ring forgets the row, and the rest stay in order: " + r.toast());
         ok(!memcmp(&was, r.pj, sizeof was), "and nothing in the song moves");
+        r.sv.now += 3000; r.key(Key::SongK);   // UNDO keeps no record of a forget: it says so, and what it would take back instead (the PAN taught first was turned by its controller)
+        ok(has(r.toast(), "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES") && !memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 2, "UNDO straight after a forget asks, and takes nothing back: " + r.toast());
+        r.sv.now += 500; r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE") && memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 2, "the second press undoes the song's last change, as on any page: " + r.toast());
+        r.shiftKey(Key::SongK);
+        ok(!memcmp(&was, r.pj, sizeof was), "and REDO has it again");
         r.ui->midiKnobs();
         ok(!has(r.sv.controllers, "75 1") && has(r.sv.controllers, "76 5"), "the card has it so: " + r.sv.controllers);
         for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.key(Key::Clear); }
@@ -3577,6 +3592,25 @@ static void testMidiMap() {
     }
     delete pj;
 
+    {   // UNDO keeps no record of a cable's knob (the device's own): straight after one it says so, and what it would take back instead
+        Rig c;
+        c.home();
+        c.turn(7, 3);   // (LEVEL 1: the song's last change)
+        c.rests();
+        const Project turned = *c.pj;
+        c.info();
+        c.key(Key::SongK);
+        ok(has(c.toast(), "UNDONE") && memcmp(&turned, c.pj, sizeof turned), "CABLES, nothing of its own turned: UNDO takes back the song's last change, as on any page: " + c.toast());
+        c.shiftKey(Key::SongK);
+        ok(!memcmp(&turned, c.pj, sizeof turned), "and REDO has it again");
+        const int clock = c.tp.wires.get(Wire::ClockIn);
+        c.turn(0, 1);
+        c.sv.now += 3000; c.ui->tick();
+        c.key(Key::SongK);
+        ok(has(c.toast(), "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES") && !memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) != clock, "after CLOCK IN's turn UNDO asks: the song stays, and so does the cable: " + c.toast());
+        c.sv.now += 500; c.key(Key::SongK);
+        ok(has(c.toast(), "UNDONE") && memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) != clock, "the second press is the song's undo: " + c.toast());
+    }
     // Nine dots and INFO: CABLES, then LANES, whose knobs are the selected lane's
     Rig r2;
     r2.info();
