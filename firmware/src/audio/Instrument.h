@@ -552,6 +552,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
     int patchLane_ = 0;
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
+    uint32_t thruKeys_[16][4] = {};   // count-ok: which: a bit a key, of MIDI's channels and notes
     bool sendOwn(const uint8_t* b, int n, bool passed = false);
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;

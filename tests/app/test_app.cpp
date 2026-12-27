@@ -5988,6 +5988,9 @@ static void testGlobalAndMod() {
     r.ui->midiKnobs();
     ok(r.sv.cableWrites == 0, "nothing is written while it plays");
     r.tp.playing = 0;
+    r.ui->midiKnobs();
+    ok(r.sv.cableWrites == 0, "nor on every click");
+    r.sv.now += 1000;
     r.ui->midiKnobs(); r.ui->midiKnobs();
     ok(r.sv.cableWrites == 1 && has(r.sv.cables, "CLOCK IN 1\n") && has(r.sv.cables, "CHORDS ON 0\n"), "stopped it is, once: " + r.sv.cables);
     {
@@ -5995,6 +5998,8 @@ static void testGlobalAndMod() {
         w.parse(r.sv.cables.c_str());
         ok(w == r.tp.wires, "and reads back the same");
         for (const char* bad : {"", "CLOCK IN", "CLOCK IN x", "CLOCK IN 9\nSENDS 77777777777777\nTEA 2", "CLOCK IN2"}) { w.set(Wire::Sends, 3); w.parse(bad); ok(w == Wires(), std::string("a line that is none changes nothing: ") + bad); }
+        w.reset(); w.parse("\xEF\xBB\xBF" "CLOCK IN 1\r\nTHRU 1\r\n");
+        ok(w.get(Wire::ClockIn) == 1 && w.get(Wire::Thru) == 1, "an editor's mark before it is no line");
         Rig u;
         u.sv.cables = r.sv.cables;
         u.ui->readControllers();

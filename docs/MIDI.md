@@ -96,7 +96,8 @@ Lanes 8 to 10 start on channel 10. While one of them shares it with another lane
 channel no lane is on: 8, 9 or 11, or the next free one. INFO shows it. A MIDI CH you choose is used as it is, and the exported MIDI file has the same notes on the
 same channels.
 
-**THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows).
+**THRU** sends on what comes in at MIDI IN, notes and controls but no clock (Folly sends its own, or the one it follows). A note's end goes on if its start did, also after
+THRU is turned off.
 
 **OUT cabled into IN**, straight or through a machine with its own THRU, brings Folly's own messages back. They never lead it and never go out again. When eight notes or controls
 in a row have come back in the order they went, and no clock tick between them is missing, the screen says `OUT GOES INTO IN` and from then on each is dropped as it returns, so no lane plays twice

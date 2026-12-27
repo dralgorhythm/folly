@@ -948,6 +948,9 @@ static void loopback() {
         r.key(Key::Stop); run(1);
         const int n = sent;
         run(2);
+        int left = 0;
+        for (int s = 0; s < kSounds; ++s) left += r.inst->activeVoices(s);
+        ok(left == 0, "and no key is held that came back before it was sure" + how + ": " + std::to_string(left));
         ok(sent == n && !r.tp->playing && r.f.hanging() == 0, "STOP, and the cable is silent" + how + ": " + std::to_string(sent - n));
         r.key(Key::Play); run(0.5); r.key(Key::Stop); r.key(Key::Play); r.key(Key::Stop); run(1);
         ok(!r.tp->playing && r.f.hanging() == 0, "PLAY and STOP in one breath: it stays stopped" + how);
@@ -1006,6 +1009,14 @@ static void thru() {
             r.send(midi::Type::NoteOff, 6, 62, 0); r.seconds(ms / 2000.0);
         }
         ok(r.f.notes.size() - had == 16 && !r.f.out[6][62], "sixteen of one key, " + std::to_string(ms) + " ms apart: " + std::to_string(r.f.notes.size() - had) + " go on");
+    }
+    {   // four keys round and round while it is stopped, a chord again and again: every note goes on, is heard, and ends
+        const size_t had = r.f.notes.size();
+        for (int i = 0; i < 40; ++i) { const uint8_t k = (uint8_t)(70 + i % 4); r.send(midi::Type::NoteOn, 6, k, 100); r.seconds(0.03); r.send(midi::Type::NoteOff, 6, k, 0); r.seconds(0.01); }
+        for (int i = 0; i < 10; ++i) { for (uint8_t k = 80; k < 84; ++k) r.send(midi::Type::NoteOn, 6, k, 100); r.seconds(0.1); for (uint8_t k = 80; k < 84; ++k) r.send(midi::Type::NoteOff, 6, k, 0); r.seconds(0.1); }
+        int held = 0;
+        for (int k = 0; k < 128; ++k) held += r.f.out[6][k] != 0;
+        ok(r.f.notes.size() - had == 80 && !held && !r.tp->midiLoops, "keys round and chords again: " + std::to_string(r.f.notes.size() - had) + " of 80 go on, " + std::to_string(held) + " hang");
     }
     r.tp->wires.set(Wire::Thru, 0);
     r.send(midi::Type::NoteOff, 4, 60, 0); r.blocks(4);
