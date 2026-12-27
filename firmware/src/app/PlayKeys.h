@@ -1,5 +1,5 @@
 #pragma once
-// KEYS: the lane keys as a keyboard for the lane picked, on the pages that shape its sound (nine dots + the tuning fork; L ends it). Keys 1 to 8 are the
+// The lane keys as a keyboard for the lane picked, on NOTES and the pages that shape its sound (the tuning fork held, or nine dots + it). Keys 1 to 8 are the
 // song's scale from the key note to its octave, nine dots a semitone above them, 9 and 10 an octave down and up. The notes are semitones from the key
 // note, whatever the lane's PITCH says, so the row is the same on every lane.
 #include <stdint.h>
@@ -26,7 +26,6 @@ struct Lit {
 struct PlayKeys {
     static constexpr int kNotes = 8, kDown = 8, kUp = 9;   // count-ok: the keys that are notes, then the two that move them
     static constexpr int kOctaves = 3;                     // either way
-    bool on = false;
     bool latch = false;                 // the dot: a key lights its note, or puts it out
     Lit lit;
     bool sharp = false;                 // a note was played while nine dots is held: until it is let go, the other keys are themselves

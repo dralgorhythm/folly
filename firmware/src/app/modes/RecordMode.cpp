@@ -50,7 +50,7 @@ bool RecordMode::pace(Toast& say) {
     const Transport& tp = p_.transport();
     const int bars = kRecBars[rec.settings().bars], bpm = tempoHeard(p_.project(), tp, p_.pattern().bpm);
     if (rec.status().state != REC_TAKING) { if (rec.status().state != REC_DONE) in_ = 0; }
-    else if (rec.settings().source) for (int l = 0; l < cap::kLanes; ++l) if (p_.activeVoices(l) && laneHeard(tp.solo, l, laneMuted(p_.project(), tp, l))) in_ = (uint16_t)(in_ | 1u << l);
+    else if (rec.settings().source) for (int l = 0; l < cap::kLanes; ++l) if (p_.activeVoices(l) && !laneMuted(p_.project(), tp, l)) in_ = (uint16_t)(in_ | 1u << l);
     if (rec.status().state == REC_ARMED) swing_ = (uint8_t)(tp.clockExt ? 0 : swingOf(p_.project(), p_.pattern()));
     say = rec.pace(tp.playing && bpm ? (uint32_t)((uint64_t)rec.status().rate * 60 * bars * cap::kStepsPerBar / cap::kStepsPerBeat / bpm) : 0, tp.clockExt ? 0.02f : 0.0f);   // (an outside clock's tempo is read, and wavers)
     return say != Toast::None;
@@ -116,7 +116,6 @@ void RecordMode::keepTake(bool toLane) {
                     handFlipsMute(p_.project(), p_.transport(), l);
                     if (l != li) ++muted, last = l;
                 }
-            p_.soloTakes(in, li);
         }
         asLoudAsHeard(p_.project(), s);
         if (bars) {   // ... on the song's clock

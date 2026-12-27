@@ -59,9 +59,9 @@ constexpr View kEngines[] = {
     {"MIX'S COMP", 6, app::Key::Mixer, 2, 0, false, 1, 50, 40, true},
     {"MIX'S MOVERS", 6, app::Key::Amp, 0, 0, false, 0, 50, 40, true},
     {"MIX'S ONE MOVER", 6, app::Key::Amp, 1, 0, false, 2, 50, 40, true},
-    {"CABLES", 6, app::Key::Info, 0, 0, false, 0, 400, 2, true},
-    {"CABLES, LANES", 6, app::Key::Info, 1, 0, false, 0, 200, 4, true},
-    {"CABLES, TAUGHT", 6, app::Key::Info, 2, 0, false, 0, 200, 4, true},
+    {"CABLES", 6, app::Key::File, 0, 0, false, 0, 400, 2, true},
+    {"CABLES, LANES", 6, app::Key::File, 1, 0, false, 0, 200, 4, true},
+    {"CABLES, TAUGHT", 6, app::Key::File, 2, 0, false, 0, 200, 4, true},
 };
 struct List { const View* view; int n; };
 constexpr List listOf(ViewTour::Kind k) {   // (the worlds are a registry, not a list)

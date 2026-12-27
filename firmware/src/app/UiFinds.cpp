@@ -35,27 +35,6 @@ void Ui::findsTick() {
     }
 }
 
-bool Ui::findsKey(int i) {
-    if (onCredits()) {   // a lane key for each boat
-        if (i >= kThankCount) return false;
-        creditsMode_.thank(i, clock_.nowMs());
-        dirty();
-        return true;
-    }
-    if (!onFinds()) return false;
-    if (knocking()) { if (ps.shift) selectLane(i); else knockKey(i); return true; }
-    if (findsMode_.onShore()) {   // a lane key for each place
-        if (i >= (int)FindPlace::Count) return false;
-        findsMode_.open((FindPlace)i, clock_.nowMs());
-        dirty();
-        return true;
-    }
-    if (i >= kFindsAPlace) return false;
-    findsMode_.play(firstOf(kFindRows[findsMode_.picked()].place) + i, clock_.nowMs());
-    dirty();
-    return true;
-}
-
 // (noinline: their text must not lie on the stack under the rest of a pass)
 __attribute__((noinline)) void Ui::writeFinds() {
     finds_.wrote();   // (one try, as with the controllers: a card that takes no writes says so)

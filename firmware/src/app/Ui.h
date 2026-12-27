@@ -89,10 +89,19 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool noteKeys() const { return stepMode_.sub() == 1; }   // NOTES: the lane keys are notes
     const StepMode& stepMode() const { return stepMode_; }
     bool waitsForBar(int lane) const { return sourceMode_.waitsForBar(lane); }   // its new phrase has not played a note
-    bool laneByPage() const {   // the key of STEPS or NOTES held on: a lane key is that lane, and the page stays
-        return stepMode_.house() && holds_.borrow == (stepMode_.sub() ? Key::Osc2 : Key::Sub) && clock_.nowMs() - holds_.borrowAt >= feel::kGroundsMs;
+    // What the lane keys are with no other key held: a page alone never changes them
+    KeysAre keysAre() const {
+        if (holds_.borrow == Key::Sub && keysFit(KeysAre::Steps)) return KeysAre::Steps;
+        if (holds_.borrow == Key::Osc2 && keysFit(KeysAre::Notes)) return KeysAre::Notes;
+        return keysFit(turned_) ? turned_ : KeysAre::Lanes;
     }
-    bool keysOn() const { return keysHere() && !muteDown_ && holds_.verb == Key::Count && !handHeld() && !fxDown_ && !infoDown_ && !holds_.grounds && !laneByPage(); }   // KEYS: the lane keys play the lane, and no held key has them
+    bool keysLentOut() const { return muteDown_ || holds_.verb != Key::Count || handHeld() || fxDown_ || infoDown_ || holds_.grounds; }   // another key is held that has them
+    bool doorsHere() const { return keysFit(KeysAre::Doors); }
+    struct KeyName { Str<8> name; bool there = false, on = false; };   // `there`: it has something; `on`: marked, or it plays
+    bool keyName(int i, KeyName& out) const;   // what lane key `i` is now, by name. False: the keys are the lanes, or notes (keyHeard)
+    KeysAre keysTurned() const { return turned_; }   // what they stay when nothing is held
+    bool keysOnlyPick() const { return ps.mode == Mode::Mixer || wholeMix(); }   // the mix: three lanes held to turn them together must not strike them
+    bool keysOn() const { return keysHere() && !keysLentOut(); }   // KEYS: the lane keys play the lane, and no held key has them
     int keyNote(int i) const;     // the note lane key `i` asks for there, -1: none
     int keyHeard(int i) const;    // ... and the scale's note that an IN KEY lane makes of it
     bool keysLatch() const { return keys_.latch; }
@@ -103,10 +112,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool noteLane() const;    // STEP: the selected lane follows the harmony (KEY or CHORD), so its lane keys are notes (H04c)
     bool deckHeld() const { return groundsHeld(); }      // L held: the lane keys are the Grounds, and type them into the song on DECK (design 13.1)
     bool harmonyHeld() const { return infoDown_; }   // INFO held: the lane keys are chords (H04b)
-    bool soloing() const { return solo_ != 0; }
-    bool soloed(int lane) const { return solo_ >> lane & 1; }
     bool muted(int lane) const { return laneMuted(pj_, tp_, lane); }   // by the hand, the song or a card (Transport.h)
-    bool laneHeard(int lane) const { return app::laneHeard(tp_.solo, lane, laneMuted(pj_, tp_, lane)); }   // not muted, or picked by a solo
+    bool laneHeard(int lane) const { return !laneMuted(pj_, tp_, lane); }
     const char* swellHeld() const { return fillHold_ == FH_FILL ? "FILL" : fillHold_ == FH_DRAIN ? "DRAIN" : nullptr; }   // FILL's key held, and what it does
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
@@ -557,10 +564,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void copyKey();
     void pasteKey();
     void addKey();
-    void soloLane(int lane);   // MIX, SHIFT + its key: heard alone, with the others picked so; again: not
-    void soloTakes(uint16_t lanes, int lane) override;
-    uint16_t soloHeard() const;
-    uint16_t solo_ = 0;        // a bit per lane picked
     void muteLane(int lane, bool now);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once
     void postFill(uint8_t hold);   // FillHold
     void tempUp();
@@ -625,7 +628,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK's key held / a lane key laid a card while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
-    bool infoWhole_ = false;
     bool modWhole_ = false, modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
     Aimed aimed_;                                // the knob a mover is being given, in this hold
@@ -699,7 +701,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
     void findsTick();
     bool lastTold_ = false;   // the last find was told just now: the shore is shown next
-    bool findsKey(int i);   // a lane key on its page: that thing moves
     void readFinds();
     void writeFinds();
     KnobRef learnKnob_;
@@ -747,11 +748,16 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint16_t keysUp_ = 0;                // ... that are up, and the sequencer has not been told yet
     void keysEnds();
     PlayKeys keys_;
-    bool notesKeys() const { return ps.mode == Mode::Notes && !(isSamplerPart(ps.sel) && soundValue(ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF); }   // NOTES is a keyboard (a sliced lane's keys are its slices)
-    bool keysLent() const { return keys_.on && !ps.lockOn && PanelState::modeHasKeys(ps.mode); }   // ... and so is a sound page, asked with nine dots + the tuning fork
+    KeysAre turned_ = KeysAre::Lanes;   // nine dots + STEPS, the fork, I or the wave: until the same again, L, or a page they don't fit
+    bool turnSpent_ = false;            // the nine dots still down did that: to the lane keys they are up
+    bool keysFit(KeysAre k) const;
+    void turnKeys(KeysAre to);
+    void keysBack(bool lightsToo);
+    void keysFollow();                  // a page they don't fit was opened, to stay
+    bool dotsHeld() const { return ps.shift && !turnSpent_; }   // as the lane keys see it
+    bool notesKeys() const { return ps.mode == Mode::Notes && keysAre() == KeysAre::Notes && !(isSamplerPart(ps.sel) && soundValue(ps.sel, PG_SLC, SLC_MODE) != SLICE_OFF); }   // NOTES is a keyboard (a sliced lane's keys are its slices)
+    bool keysLent() const { return keysAre() == KeysAre::Notes && !ps.lockOn && ps.mode != Mode::Notes; }   // ... and so is a sound page
     bool keysHere() const { return notesKeys() || keysLent(); }
-    void keysKey();                // nine dots + the tuning fork
-    void keysEnd();
     void keysPress(int i);
     void keysRest();
     int keyOver(int i) const;      // semitones from the key note, of a key that has a note

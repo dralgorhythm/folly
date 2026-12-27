@@ -156,7 +156,6 @@ void drawCables(Canvas&, const Ui&, const UiFrameState&);   // INFO with nine do
 void drawTaught(Canvas&, const Ui&);   // ... third face: which controller turns what
 void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there
-void findLamp(Canvas&, const Ui&, int key, int cx, int cy, uint32_t);   // in the pill, over its lane key: lit when it is found
 void drawSlots(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 const Backdrop* emptyBackdrop();   // a place that holds nothing yet (EmptyPlace.cpp)
 void drawEmpty(Canvas&, const Ui&, const UiFrameState&);

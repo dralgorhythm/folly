@@ -1976,7 +1976,7 @@ DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int f
         if (seq_->energyLevel() == EN_BREAK) return true;
         const uint32_t idle = snd::idle(*pj_);
         for (int l = 0; l < kLanes; ++l)
-            if (!(idle >> l & 1) && !laneHeard(tp_->solo, l, laneMuted(*pj_, *tp_, l)) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
+            if (!(idle >> l & 1) && laneMuted(*pj_, *tp_, l) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
         return false;
     };
     if (loud_.take(left, right, frames, matchGain_, thin)) tp_->song.loud = loud_.thin() && pj_->loud ? 0 : loud_.value();

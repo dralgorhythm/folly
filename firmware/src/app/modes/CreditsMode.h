@@ -8,11 +8,11 @@
 namespace app {
 
 // CREDITS, the page after FINDS (app/Thanks.h, gfx::drawThanks): the word folly, then a paper boat for each thank-you. They go by themselves, one after another;
-// THANKS or a lane key sends one at once. One that is out stays out, until the page is opened again.
+// THANKS or three bars sends one at once. One that is out stays out, until the page is opened again.
 class CreditsMode final : public ModeController {
    public:
     enum Tag : int16_t { Who = B::Mode };
-    static_assert(kThankCount <= 8 && kThankCount <= cap::kLanes, "a bit and a lane key for each boat");
+    static_assert(kThankCount <= 8, "a bit for each boat");
 
     explicit CreditsMode(Panel& p) : p_(p) {}
 
@@ -32,6 +32,13 @@ class CreditsMode final : public ModeController {
     bool apply(const Bind& b, int d) override {
         if (b.id != Who) return false;
         thank(clampi(who_ + d, -1, kThankCount - 1), p_.clock().nowMs());
+        return true;
+    }
+
+    bool key(Key k) override {   // three bars: the next boat ashore
+        if (k != Key::Ok || p_.ps.shift) return false;
+        for (int i = 0; i < kThankCount; ++i) if (!out(i)) { thank(i, p_.clock().nowMs()); break; }
+        p_.dirty();
         return true;
     }
 

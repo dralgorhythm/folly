@@ -687,7 +687,7 @@ static void testMixMovers(SampleLib* lib) {
     ok(plays(MIX_FILTER, -1000, 0, 0, MSRC_LANE).moved < -0.0001f, "a lane's hits do");
 }
 
-// How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, a solo or a BREAK don't change it, the song's own mutes do.
+// How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, or a BREAK don't change it, the song's own mutes do.
 static void testLoudWithAllLanes(SampleLib* lib) {
     const int second = 44100 / 32;
     constexpr uint32_t kFew = 7u << 7;   // the last three lanes alone play 1.3 dB quieter
@@ -709,9 +709,6 @@ static void testLoudWithAllLanes(SampleLib* lib) {
     for (int l = 0; l < kLanes; ++l) r.pj->sounds[l].mute = !(kFew >> l & 1);
     keeps("three lanes left on for half a minute are not the song");
     for (Sound& s : r.pj->sounds) s.mute = 0;
-    r.tp.solo = kFew;
-    keeps("nor is a solo of them");
-    r.tp.solo = 0;
     r.tp.songMutes = r.tp.songMuted = (uint16_t)(0x3ff & ~kFew);
     r.run(40 * second);
     ok(r.tp.song.loud >= all + 4, "what the song's row mutes is: " + std::to_string(r.tp.song.loud));
