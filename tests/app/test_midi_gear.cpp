@@ -867,7 +867,7 @@ static void rates() {
     static bool high, outWas;
     static int risen;
     static std::vector<double> up;
-    const auto pins = [](Rig& r) { high = outWas = false; risen = 0; up.clear(); r.inst->setSyncPins([] { return high; }, [](bool p, bool) { if (p && !outWas) { ++risen; up.push_back(gNow); } outWas = p; }); };
+    const auto pins = [](Rig& r) { high = outWas = false; risen = 0; up.clear(); r.inst->setSyncPins([] { return high; }, [](bool p) { if (p && !outWas) { ++risen; up.push_back(gNow); } outWas = p; }); };
     const auto even = [](double every) { int bad = 0; for (size_t i = 1; i < up.size(); ++i) bad += fabs(up[i] - up[i - 1] - every) > 2.1 * kBlock / kRate; return bad; };
     for (int in = 0; in <= kWires[(int)Wire::RateIn].top; ++in) for (const int out : {1, 4, 5}) for (const double bpm : {60.0, 120.0, 200.0}) {
         makeSong(*a, "A SONG", 1, 110, 2);
@@ -1177,8 +1177,8 @@ static void cableRun() {
         });
         static bool pin;
         pin = false;
-        if (how == Both || how == Losing) r.inst->setSyncPins([] { return pin; }, [](bool pulse, bool) { pin = pulse; });
-        else r.inst->setSyncPins([] { return false; }, [](bool, bool) {});
+        if (how == Both || how == Losing) r.inst->setSyncPins([] { return pin; }, [](bool pulse) { pin = pulse; });
+        else r.inst->setSyncPins([] { return false; }, [](bool) {});
         board::PartTour t(board::PartTour::Cables);
         board::CableCount c;
         const auto bytes = [&] { return board::CableCount::Bytes{(uint32_t)in, (uint32_t)out, (uint32_t)errors}; };

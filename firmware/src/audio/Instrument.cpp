@@ -946,7 +946,7 @@ DBOY_COLD void Instrument::runClock() {
         wasPlaying_ = outOn_ = false;
         pulseLeft_ = halfOut_ = 0;
         pulsesDue_ = 0;
-        if (syncOut_) syncOut_(false, false);
+        if (syncOut_) syncOut_(false);
         return;
     }
     tellPatch();
@@ -1010,7 +1010,7 @@ DBOY_COLD void Instrument::runClock() {
         pulseLeft_ = (int32_t)(pulsesDue_ ? blockFrames_ : pulseWide_);
     }
     pulseUp_ = pulseLeft_ > 0;
-    if (syncOut_) syncOut_(pulseUp_, playing);
+    if (syncOut_) syncOut_(pulseUp_);
     if (pulseLeft_ > 0) pulseLeft_ -= (int)blockFrames_;
 }
 

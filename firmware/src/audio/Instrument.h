@@ -121,8 +121,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
         insertOffWant_ = on ? (insertOffWant_ & ~(1u << lane)) : (insertOffWant_ | (1u << lane));
     }
     // A render (SongExport): only this lane's notes and effects locks get through, -1 all of them. The sequencer still plays every lane, so its chances fall the same.
-    // The SYNC sockets. `in`: the input's level; `out`: the output's pulse and gate. Read and written from the audio block, so they must be quick
-    void setSyncPins(bool (*in)(), void (*out)(bool pulse, bool gate)) { syncIn_ = in; syncOut_ = out; }
+    // The SYNC sockets. `in`: the input's level; `out`: the output's pulse, on the plug's tip. Read and written from the audio block, so they must be quick
+    void setSyncPins(bool (*in)(), void (*out)(bool pulse)) { syncIn_ = in; syncOut_ = out; }
     void setClockInput(bool on) { clockIn_ = on; }   // a clock can arrive here. Not in a browser: there CLOCK stays inside, or PLAY would wait for nothing
     // A lane's own effects (fx/lane/LaneFx.h). Their lines before init, for a bench that has less memory than a song may use (0: every lane plays dry); else init takes them
     void setLaneLines(uint32_t* lines, int n) { fx_.setLaneLines(lines, n); }
@@ -360,7 +360,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void hearPulses();
     bool follows();
     bool (*syncIn_)() = nullptr;
-    void (*syncOut_)(bool, bool) = nullptr;
+    void (*syncOut_)(bool) = nullptr;
     uint16_t sustain_ = 0;            // the channels whose pedal is down, bit 0 is channel 1
     uint32_t tick_ = 0, outTicks_ = 0, sinceTick_ = 0x10000000u, sincePulse_ = 0, pulsePeriod_ = 0, beatFrames_ = 0, beatTicks_ = 0;
     uint32_t pulseAt_ = 0;                // over four a beat: which pulse of its step comes next

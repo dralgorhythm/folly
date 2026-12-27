@@ -61,7 +61,7 @@ Not one change's check but how it feels, for any session with ten minutes to spa
   does not stay up.
 - **Card out and in** while SOUNDS is open; a card with its write-protect on; a damaged `.PRS` in the folder (the start says how many were ignored).
 - **Sync.** Another box following our MIDI clock over a cable, and we following it; the sync jack's pulse (5 ms, two to a quarter) into a Volca or a Pocket Operator;
-  a pulse into SYNC in; a sustain pedal through MIDI in.
+  a 3.3 V pulse into SYNC IN, never 5 V (`docs/HARDWARE_AUDIT.md`, Sync); a sustain pedal through MIDI in.
 - **Export** of a long song: how long it takes, whether the stems line up in an editor, whether the sound comes back cleanly after STOP halfway.
 - **Switching off** (`docs/STORAGE.md`): turn a knob, STOP, wait two seconds, pull the power: the song comes back as it was. Again, right after STOP: the song of
   this stop or of the one before, never a broken one.

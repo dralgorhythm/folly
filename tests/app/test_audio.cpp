@@ -4124,16 +4124,15 @@ static void testLiveControls(SampleLib* lib) {
     // the SYNC sockets
     static bool syncLevel;
     static int risen;
-    static bool outWas, gateNow;
-    syncLevel = false; risen = 0; outWas = false; gateNow = false;
-    inst.setSyncPins([] { return syncLevel; }, [](bool pulse, bool gate) { risen += pulse && !outWas; outWas = pulse; gateNow = gate; });
+    static bool outWas;
+    syncLevel = false; risen = 0; outWas = false;
+    inst.setSyncPins([] { return syncLevel; }, [](bool pulse) { risen += pulse && !outWas; outWas = pulse; });
     tp.playGen = tp.playGen + 1; tp.gstep = -1; tp.pstep = 0;
     tp.playing = 1;
     blocks(1378);
-    ok(gateNow, "SYNC out: the gate is up while it plays");
     tp.playing = 0;
     blocks(2);
-    ok(!gateNow && risen >= 3 && risen <= 5, "and two pulses to a beat: " + std::to_string(risen));
+    ok(!outWas && risen >= 3 && risen <= 5, "SYNC OUT: two pulses to a beat, and low after STOP: " + std::to_string(risen));
     leader(tp, 2);
     tp.gstep = -1; tp.pstep = 0; tp.playGen = tp.playGen + 1;
     tp.playing = 1;
