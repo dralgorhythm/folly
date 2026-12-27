@@ -333,9 +333,9 @@ const char* Ui::verbMarks() const {
     if (onTable()) return "CARD";
     if (onSong()) return !onChanges() ? "SLOT" : ring ? "CHANGE" : nullptr;
     if (ps.mode == Mode::ProjectM) return "SONG";
-    if (place() == Place::Fx) return "EFFECT";
+    if (place() == Place::Fx) return ring ? "RESET" : "EFFECT";
     if (!ring) return nullptr;
-    return onCables() ? "CABLES" : onTaught() ? "ROW" : ps.mode == Mode::Browse && browseKits() ? "KIT" : ps.mode == Mode::Mixer && mixPages().beside() ? "PAGE" : nullptr;
+    return onCables() ? "CABLES" : onTaught() ? "ROW" : ps.mode == Mode::Browse && browseKits() ? "KIT" : ps.mode == Mode::Mixer && mixPages().beside() ? "RESET" : nullptr;
 }
 void Ui::verbKeyDown(Key k) {
     if (holds_.rolled >= 0 && holds_.verb != Key::Count) verbLane(holds_.rolled);

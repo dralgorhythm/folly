@@ -650,9 +650,12 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
-    if (holds_.verb == Key::Add && clock_.nowMs() - holds_.verbAt >= feel::kTapMs) return;   // (the dot held is for the lanes; tapped in the middle of a turn, the turn goes on)
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
-    if (holds_.verb == Key::Copy || holds_.verb == Key::Paste) { holds_.verbUsed = true; say(Toast::KnobsWait, holds_.verb == Key::Copy ? "C" : "P"); return; }
+    if (holds_.verb == Key::Copy || holds_.verb == Key::Paste || (holds_.verb == Key::Add && clock_.nowMs() - holds_.verbAt >= feel::kTapMs)) {   // (the dot tapped in the middle of a turn: the turn goes on)
+        holds_.verbUsed = true;
+        say(Toast::KnobsWait, keymap::capOf(holds_.verb));
+        return;
+    }
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey || layered() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
@@ -1103,6 +1106,7 @@ void Ui::keyDown(Key k) {
     if (k != Key::Clear && !takes) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
     if (k != Key::Shift && !(takes && (ask_ == Ask::Forget || ask_ == Ask::Sockets)) && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground || ask_ == Ask::Lane ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift) || (ask_ == Ask::Lane && ps.shift))) letAskGo();   // (the small ring alone is the lane's)
+    if (k != Key::Ok) holds_.verbUp = 0;   // (three bars after another key is that key's, not rolled off C, P or a dot)
     if (k == Key::Up || k == Key::Down) {
         holds_.pickAt = clock_.nowMs();
         holds_.picking |= k == Key::Up ? 1 : 2;
@@ -1191,7 +1195,10 @@ void Ui::keyDown(Key k) {
             if (k == Key::Add && (holds_.picking || (holds_.pickAt && clock_.nowMs() - holds_.pickAt < feel::kSlipMs))) return;   // (the finger meant + or -)
             if (k == Key::Add && ps.shift && !temp_.byHand() && ps.mode != Mode::Save && ps.mode != Mode::Record) {   // every lane; on SONG it deals the Round
                 if (onSong()) pressKey(k);
-                else rowMode_.keepThat();
+                else if (!holds_.keptAt || clock_.nowMs() - holds_.keptAt >= feel::kSlipMs) {   // (else a bounce: two Grounds alike)
+                    holds_.keptAt = clock_.nowMs();
+                    rowMode_.keepThat();
+                }
             } else if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || keysLent())) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
             else if (k == Key::Clear && ps.shift && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
             else if (verbHere(k)) {
@@ -1555,7 +1562,7 @@ void Ui::okNow() {
 
 void Ui::pressKey(Key k) {
     if (k == Key::Ok && !ps.shift && holds_.verb != Key::Count) { verbMarked(); return; }
-    if (k == Key::Ok && !ps.shift && holds_.marked && clock_.nowMs() - holds_.verbUp < feel::kHandOpensMs) return;   // (the same three bars, bounced as the hand opens)
+    if (k == Key::Ok && !ps.shift && holds_.verbUp && clock_.nowMs() - holds_.verbUp < feel::kHandOpensMs) return;   // (rolled off C, P or a dot, or bounced as the hand opens: it would load a song that was to be deleted)
     if (k == Key::Ok && ps.shift && !biggerAction()) { say(Toast::NothingToSave); return; }
     if (k == Key::Ok && !ps.shift && levelAbove() && !levelOpen() && !onChords()) { say(Toast::NothingToPick); return; }   // (the knob key goes up)
     // The mode's own keys; the rest do the same in every mode. C and P alone are the lane in hand, on every page, and so is the small ring on HARMONY:

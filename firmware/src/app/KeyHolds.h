@@ -40,6 +40,7 @@ struct KeyHolds {
     bool verbDid = false, marked = false;   // the held verb has worked on a lane; on what the page marks
     uint32_t pickAt = 0;                 // when + or - went down last, and which of them are down, a bit each
     uint8_t picking = 0;
+    uint32_t keptAt = 0;                 // when nine dots and the dot last kept the Ground
     int32_t heardTo = -1;                // the step just read as the dot went down: PRINT keeps what was heard then
     int8_t copied = -1;                  // the lane C has just copied, not said yet
     uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
