@@ -574,6 +574,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;
     void sendNoteOff(int ch, int note, bool passed = false) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3, passed); }   // count-ok: a MIDI message
+    int notesOut() const;   // the notes the lanes and THRU have out, each with an end to come: midi::kMaxNotesOut at most, or the out ring has no room for them
     bool soundingOut(int ch, int note, int except) const;   // another sent note with that channel and note is still on
     volatile int livePart_ = 0;
     MidiHeld held_[32];
