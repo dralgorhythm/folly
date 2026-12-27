@@ -678,7 +678,7 @@ struct Player {
                 tap(Key::Ok);
                 if (sh) lift(Key::Shift);
             }
-            if (c % 4 == 0) { tap(Key::Clear); tap(Key::Clear); run(b % 300); if (a & 1) tap(Key::SongK); }
+            if (c % 4 == 0) { for (int i = 0; i < 2; ++i) { press(Key::Clear); tap(Key::Ok); lift(Key::Clear); } run(b % 300); if (a & 1) tap(Key::SongK); }
         }
         else if (kind < 137) {   // ALTERNATES: a lane's sound from another build of the kit
             tap(Key::Lane);

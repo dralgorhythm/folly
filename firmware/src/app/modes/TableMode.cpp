@@ -148,6 +148,7 @@ bool TableMode::key(Key k) {
             else p_.playHand(cursor_);
             return true;
         case Key::Clear: {   // the card leaves the hand; down on the table, it lifts first (on the bar while playing)
+            if (p_.ps.shift) return false;   // (the Ground, as everywhere)
             const uint16_t id = pj.hand[cursor_];
             CardDef own;
             const CardDef* d = cardOf(pj, id, own);

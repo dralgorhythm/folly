@@ -52,6 +52,7 @@ struct Rig {
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
+    void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); sv.now += 200; ui->tick(); }   // C, P or the small ring held, and three bars: the thing the page marks
     void home() { key(Key::Lane); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
     void with(Key k, int lane, bool now = false) {   // `k` held, a lane key tapped; `now`: with the nine dots

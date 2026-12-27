@@ -381,7 +381,7 @@ PLAYS: Where the lane sounds: here and on the other machine, only there, or only
 PATCH: The program the other machine is set to on this channel, sent as you play. `LEAVE` sends none.
 VOICES: How many notes the lane can hold at once.
 PRIO: Who keeps its notes when the box runs out.
-ROW: Which taught controller {{key:CLEAR}} would forget.
+ROW: Which taught controller {{key:CLEAR}} held with {{key:OK}} would forget.
 PLACE: Where you look: the whole shore, or one of its four places.
 FIND: Which of the things to find you look at. Its hint and its page stand beside it.
 
@@ -793,9 +793,8 @@ NothingToPlay: The song is empty. Open {{key:PROJECTS}} and load one, or put in 
 MusicElsewhere: This Ground has no steps yet. {{key:FACE BACK}} and {{key:FACE ON}} on HOME go to the Ground it names.
 NothingToSave: This page has nothing to keep. Songs are saved on {{key:PROJECTS}}.
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
-ClearWorksBeside: The stage has nothing to clear. {{key:FACE ON}} goes on to its `EQ`, and there {{key:CLEAR}} puts it back.
 NothingMarked: {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} held with {{key:OK}} is for the one thing a page marks, and this page marks none.
-KnobsWait: {{key:COPY}} and {{key:PASTE}} held are for lane keys and {{key:OK}}. Let go and the knob turns.
+KnobsWait: {{key:COPY}}, {{key:PASTE}} and {{key:PRINT}} held are for lane keys and {{key:OK}}. Let go and the knob turns.
 NoChordHere: This berth is empty. Press a lane key to tie a chord up here, or {{key:FACE BACK}} to go to one.
 ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at another berth, and it ties up after that one.
 NoChordCopied: Copy a chord first: stand at it, hold {{key:COPY}} and press {{key:OK}}.
@@ -806,7 +805,7 @@ PickAHit: While the music plays, no hit is picked until you pick one: {{key:FACE
 NoMusicPast: The Grounds on that side are empty, and an arrow never brings silence. To go to one anyway, hold {{key:HOME}} and press its lane key.
 NothingCopied: Copy a lane first: {{key:COPY}}.
 NoSongCopied: Turn {{knob:PROJECTS/ROW}} to one of your songs, hold {{key:COPY}} and press {{key:OK}} first.
-StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} empties it.
+StepLocksFull: One step holds {{n:locks per step}} locks. {{key:CLEAR}} held with {{key:OK}} empties it.
 PatternLocksFull: The Ground can hold no more locks. Clear some you do not need.
 NothingToUndo: You are back as far as UNDO goes.
 NothingToRedo: There is nothing to bring back: UNDO has not been used, or you have changed something since.
@@ -854,14 +853,14 @@ TakeIsOpen: Another machine asked for a song while the recorder waits for a soun
 KitTookTweak: You were holding {{key:TEMP}} when a new kit or sound came in. Its own values stand.
 NotExported: Nothing was written. Try again.
 ExportFailed: The files were not finished. Check that the card has room.
-CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEAR}}, twice, deletes the one you are on. Samples and exports take far more room, and you delete those on a computer.
+CardFull: Nothing was written. {{key:PROJECTS}} opens your songs, and {{key:CLEAR}} held with {{key:OK}}, twice, deletes the one you are on. Samples and exports take far more room, and you delete those on a computer.
 NoCardOnKey: That lane key holds no card.
 TempHoldsNothing: To make a card, hold {{key:TEMP}}, turn a knob a card can carry, and press again before you let go. The engines' own knobs and the effects cannot go on a card.
 MoversBusy: The lane has four movers and all of them are moving something. On {{key:MOD}} turn one back to `OFF`, then try again.
 KitStays: That kit came with Folly, or with the card. You can delete only the ones you kept yourself.
 KitNameTaken: A kit that came with Folly has that name. The third knob changes the letter that the second one picks.
 KitNeedsName: The second knob picks a place and the third a letter. Then keep the kit again.
-KitsFull: The card holds as many kits as it can. Go to one of your own and press {{key:CLEAR}} twice.
+KitsFull: The card holds as many kits as it can. Go to one of your own, hold {{key:CLEAR}} and press {{key:OK}}, twice.
 NoCardCopied: On HAND, the first page of {{key:DECK}}, pick a card you made, hold {{key:COPY}} and press {{key:OK}} first.
 CopiesOwnCards: Cards that come with Folly are in every song already. Only the ones you make need copying.
 PrintWantsAPass: Let the Ground play from its start to its end once. Then {{key:PRINT}} has all of it to keep.

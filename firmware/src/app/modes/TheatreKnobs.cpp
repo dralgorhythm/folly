@@ -66,10 +66,6 @@ bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
     return true;
 }
 
-bool TheatreKnobs::key(Key k) {
-    if (k != Key::Clear || p_.ps.shift) return false;
-    p_.say(Toast::ClearWorksBeside);
-    return true;
-}
+bool TheatreKnobs::key(Key) { return false; }   // (nothing is marked here)
 
 }  // namespace app

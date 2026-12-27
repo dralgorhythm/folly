@@ -269,7 +269,7 @@ void StepMode::wipe(int idx) {
 
 bool StepMode::marked() const { return !onMusic() || picked_ || p_.ps.held.on || anyDown(); }
 bool StepMode::verb(Key k) {
-    if (k != Key::Clear && !marked()) { p_.say(sub() ? Toast::PickAHit : Toast::PickAStep); return true; }   // (never the step that happens to sound)
+    if (!marked()) { p_.say(sub() ? Toast::PickAHit : Toast::PickAStep); return true; }   // (never the step that happens to sound)
     if (!mine() || (k != Key::Copy && caught())) return true;
     park();
     const int first = p_.ps.held.on ? p_.ps.held.idx : p_.ps.cursor, sel = p_.ps.sel;

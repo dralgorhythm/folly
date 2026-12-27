@@ -84,7 +84,7 @@ int applyPrint(const Project& pj, Ground& g, int lane, const PrintPlan& p, const
         else setStepMarks(s, 0);   // (a rhythm's hit on a step no hand wrote: it is the resting position still)
     }
     setSource(h, SRC_STEPS);   // frozen to steps
-    h.combine = COMB_WORLD;   // (what a World played is in the steps now: given back to it, the lane rests them, or it would sound twice)
+    if (was.over) h.combine = COMB_WORLD;   // (what a World played is in the steps now: given back to it, the lane rests them, or it would sound twice)
     h.rests = 0;   // (what THIN rested was not heard, so it is not here)
     setStepRate(h, PR_NORMAL);   // (as they were heard)
     setRide(h, 0);   // (the order it rode is in the steps now)

@@ -46,8 +46,7 @@ list(FILTER HAL_SRCS EXCLUDE REGEX "hal_dma\\.c$")   # (platform/Src/hal_dma_str
 file(GLOB PLAT_SRCS CONFIGURE_DEPENDS ${PLAT}/Src/*.c)
 # What is left of the CATHODE DSP fork (firmware/dsp/, see THIRD_PARTY_NOTICES): the AMP and REVERB effects' cores and what they use.
 set(DSP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/dsp)
-set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/EnvelopeFollower.cpp
-    ${DSP_DIR}/src/Svf.cpp)
+set(DSP_FX_SRCS ${DSP_DIR}/src/GampEffect.cpp ${DSP_DIR}/src/ReverbCore.cpp ${DSP_DIR}/src/Svf.cpp)
 file(GLOB APP_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/src/*/*/*.cpp)
 # The redesign's folders (src/core, src/worlds, src/engines) are in APP_SRCS by this glob: a new world or engine is a file in its folder.
 # Worlds are integer-only (#pragma GCC poison float double); engines are DSP and take the single-precision literals below.
@@ -126,7 +125,6 @@ target_compile_definitions(dboy_cathode.elf PRIVATE
     DBOY_CARD_BUILD="${DBOY_CARD_BUILD}"
     DBOY_BOARD_SESSION=$<BOOL:${DBOY_BOARD_SESSION}>   # the runner itself (board/Session.h kBoardSessions)
     FX_HALF_RATE=1   # the reverb and delay cores at half the sample rate (fx/FxUtil.h; the owner's choice, 2026-10-29)
-    NEMESIS_FORK_APPROX=1
     NEMESIS_DSP_FLOAT=1   # single precision: the M7 does it in hardware (nemesis/dsp/Real.h)
     NEMESIS_DSP_FAST_MATH=1   # nemesis/dsp/FastMath.h in place of newlib's
     SCREENSAVER_MS=${DBOY_SCREENSAVER_MS}
@@ -263,8 +261,8 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 1048576)   # 1 MB. How much of it is used: docs/PERFORMANCE.md
-option(DBOY_MORE_SOUND_IN_D1 "Run DRUM and six effects from RAM_D1, packed in flash: 11 KB of flash. OFF if a card says so (docs/board_checks/more-sound-in-ram.md)" ON)
+set(PACKED_BYTES 1064960)   # 1 MB and 16 KB. How much of it is used: docs/PERFORMANCE.md
+option(DBOY_MORE_SOUND_IN_D1 "Run DRUM, eight effects and the movers from RAM_D1, packed in flash: 18 KB of flash. OFF if a card says so (docs/board_checks/more-sound-in-ram.md)" ON)
 if(NOT DBOY_MORE_SOUND_IN_D1)
     math(EXPR PACKED_BYTES "${PACKED_BYTES} - 32768")
 endif()

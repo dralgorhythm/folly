@@ -184,7 +184,7 @@ static void drawTape(Canvas& cv, int x, int y, int w, int h, uint32_t col, const
 void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     if (ui.projSub() == 2) { drawExport(cv, ui, acc); return; }
     // the line at the top: words, then a key, in turn
-    static const char* const kOwn[] = {"ROW picks a project" GLYPH_DOT, GLYPH_OK, " loads" GLYPH_DOT, GLYPH_SHIFT " + " GLYPH_OK, " saves" GLYPH_DOT, "C + " GLYPH_OK, " copies" GLYPH_DOT, GLYPH_RING, " deletes"};
+    static const char* const kOwn[] = {"ROW picks a project" GLYPH_DOT, GLYPH_OK, " loads" GLYPH_DOT, GLYPH_SHIFT " + " GLYPH_OK, " saves" GLYPH_DOT, "C + " GLYPH_OK, " copies" GLYPH_DOT, GLYPH_RING " + " GLYPH_OK, " deletes"};
     static const char* const kOver[] = {"", GLYPH_SHIFT " + " GLYPH_OK, " saves over it" GLYPH_DOT "on an empty row it keeps both"};
     const bool over = ui.unsaved() && ui.slot() >= 0 && ui.rowLoaded(ui.slot());   // (a save here is the end of the one on the card)
     const int nRuns = over ? 3 : ui.slot() < 0 ? 7 : 9;                              // count-ok: the parts of each line
@@ -222,7 +222,7 @@ void drawProject(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) 
             } else {
                 p.name.add("EMPTY");
             }
-            if (ui.deleteAsked() == i) { p.line.clear(); p.line.add(GLYPH_RING " again deletes this project"); p.lineC = kWarn; }
+            if (ui.deleteAsked() == i) { p.line.clear(); p.line.add(GLYPH_RING GLYPH_OK " again deletes this song"); p.lineC = kWarn; }
         }
         p.col = tapeColour(i, p.name.c_str());
     };

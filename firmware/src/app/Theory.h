@@ -381,47 +381,49 @@ inline int voiceLead(const int* prev, int np, int root, const int* iv, int n, in
         sortUp(out, n);
         return n;
     }
-    auto absi = [](int v) { return v < 0 ? -v : v; };
+    const auto absi = [](int v) { return v < 0 ? -v : v; };
     const int prevTop = prev[np - 1];
-    // (added up only where two voicings tie: it was most of the work, in the block that starts a chord's notes)
-    const auto total = [&](const int* v) {
+    int up[kMaxChordNotes];   // the inversion being tried (each lifts one note more, from the lowest)
+    for (int i = 0; i < n; ++i) up[i] = root + iv[i];
+    // (added up only where two voicings tie, in the block that starts a chord's notes)
+    const auto total = [&](const int* v, int shift) {
         int sum = 0;
         for (int i = 0; i < n; ++i) {
-            int d = absi(v[i] - prev[0]);
-            for (int j = 1; j < np; ++j) if (absi(v[i] - prev[j]) < d) d = absi(v[i] - prev[j]);
-            sum += d;
+            const int at = v[i] + shift;
+            int j = 0;
+            while (j < np - 1 && prev[j] < at) ++j;   // (prev rises: its nearest is this one or the one under it)
+            const int over = absi(prev[j] - at), under = j ? at - prev[j - 1] : over;
+            sum += under < over ? under : over;
         }
         return sum;
     };
     int best[kMaxChordNotes];
     bool bestFits = false;
-    int bestTop = 0, bestSum = -1, bestHigh = 0;
-    bool found = false;
+    int bestTop = -1, bestSum = -1, bestHigh = 0, bestShift = 0;
     for (int inv = 0; inv < n; ++inv) {
-        int u[kMaxChordNotes];
-        for (int i = 0; i < n; ++i) u[i] = root + iv[i];
-        invertUp(u, n, inv);
-        sortUp(u, n);
-        const int near = 12 * floorDiv(prevTop - u[n - 1] + 5, 12);   // top note within a tritone of prev's (the lower on a tie)
-        for (int oct = -1; oct <= 1; ++oct) {   // the nearest octave, and one either side for when the window refuses it
-            int v[kMaxChordNotes];
-            for (int i = 0; i < n; ++i) v[i] = u[i] + near + 12 * oct;
-            const bool fits = v[0] >= lo && v[n - 1] <= hi;
-            const int top = absi(v[n - 1] - prevTop);
-            bool better = !found || (fits != bestFits ? fits : top < bestTop);
+        if (inv) up[inv - 1] += 12;
+        int low = up[0], high = up[0];
+        for (int i = 1; i < n; ++i) { if (up[i] < low) low = up[i]; if (up[i] > high) high = up[i]; }
+        const int near = 12 * floorDiv(prevTop - high + 5, 12);   // top note within a tritone of prev's (the lower on a tie)
+        const bool only = low + near >= lo && high + near <= hi && high + near - prevTop > -6;   // the nearest octave; and one either side when the window refuses it, or the next is as near
+        for (int shift = only ? near : near - 12; shift <= (only ? near : near + 12); shift += 12) {
+            const bool fits = low + shift >= lo && high + shift <= hi, first = bestTop < 0;
+            const int top = absi(high + shift - prevTop);
+            bool better = first || (fits != bestFits ? fits : top < bestTop);
             int sum = -1;
-            if (found && fits == bestFits && top == bestTop) {
-                if (bestSum < 0) bestSum = total(best);
-                sum = total(v);
-                better = sum != bestSum ? sum < bestSum : v[n - 1] < bestHigh;
+            if (!first && fits == bestFits && top == bestTop) {
+                if (bestSum < 0) bestSum = total(best, bestShift);
+                sum = total(up, shift);
+                better = sum != bestSum ? sum < bestSum : high + shift < bestHigh;
             }
             if (better) {
-                for (int i = 0; i < n; ++i) best[i] = v[i];
-                bestFits = fits; bestTop = top; bestSum = sum; bestHigh = v[n - 1]; found = true;
+                for (int i = 0; i < n; ++i) best[i] = up[i];
+                bestFits = fits; bestTop = top; bestSum = sum; bestHigh = high + shift; bestShift = shift;
             }
         }
     }
-    for (int i = 0; i < n; ++i) out[i] = best[i];
+    for (int i = 0; i < n; ++i) out[i] = best[i] + bestShift;
+    sortUp(out, n);
     return n;
 }
 

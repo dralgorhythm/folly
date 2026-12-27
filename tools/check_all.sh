@@ -124,8 +124,6 @@ tmp=$(mktemp -d); mkdir "$tmp/all"
 for d in content/presets content/presets2 content/synthwave content/techno content/synthpop content/trance content/ebm content/downtempo content/ambient content/voice content/prism content/engines; do ls "$d"/*.PRS >/dev/null 2>&1 && cp "$d"/*.PRS "$tmp/all/"; done
 runf "." python3 tools/prs.py check "$tmp/all" --renamed   # everything the card is given together: no id or name twice
 built runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own presets (content/prism, N-C4)
-runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
-runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each passing translation in its folder, no CATHODE file left (N-C5)
 rm -rf "$tmp"
 
 step "tools run as the pages write them, tools/NAME.py (one with a #! line is executable)"

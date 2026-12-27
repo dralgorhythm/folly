@@ -88,12 +88,6 @@ static void testTake() {
         ok(!r.pj->nRowEvents && has(r.toast(), "SONG TAKE"), "one UNDO takes the whole take out: " + r.toast());
         r.shiftKey(Key::SongK);
         ok(lines(*r.pj) == want, "and REDO puts it back");
-        // SHIFT + the small ring: the picked slot's changes only
-        while (r.ui->rowCursor()) r.key(Key::Up);
-        r.shiftKey(Key::Clear);
-        ok(r.pj->rowLen == 2 && lines(*r.pj) == "1:0 " + L + "/4/" + card + "; 1:3 " + C + "/3/2; " && has(r.toast(), "SLOT 1 CLEARED"), "SHIFT + the small ring clears a slot's changes and keeps it: " + r.toast());
-        r.key(Key::SongK);
-        ok(lines(*r.pj) == want, "one UNDO");
     }
     {   // REC let go before the bar line: what was pressed under it is kept; a press after it is not
         Rig r; setUp(r, false);
@@ -621,9 +615,9 @@ static void testEmptySong() {
     makeNewProject(*r.pj);
     sanitize(*r.pj);
     r.key(Key::Glob); r.key(Key::Right);
-    for (Key k : {Key::Up, Key::Down, Key::Clear}) { r.sv.now += 5000; r.ui->tick(); r.key(k); ok(has(r.toast(), "SONG IS EMPTY"), "an empty song says so: " + r.toast()); }
+    for (Key k : {Key::Up, Key::Down}) { r.sv.now += 5000; r.ui->tick(); r.key(k); ok(has(r.toast(), "SONG IS EMPTY"), "an empty song says so: " + r.toast()); }
     r.sv.now += 5000; r.ui->tick();
-    r.shiftKey(Key::Clear); ok(has(r.toast(), "SONG IS EMPTY"), "SHIFT + the small ring too: " + r.toast());
+    r.marked(Key::Clear); ok(has(r.toast(), "SONG IS EMPTY"), "the small ring held and three bars too: " + r.toast());
 }
 
 // What the take leaves behind: one gesture each, and the song made is as long as it was played.
@@ -728,7 +722,7 @@ static void testKnobsInChanges() {
     const RowItem level = r.ui->rowPicked();
     ok(level.run, "the LEVEL is still picked");
     const int first = level.at, end = rowRunEnd(was->moves, first), n = was->moves.n;
-    r.key(Key::Clear);
+    r.marked(Key::Clear);
     bool others = r.pj->moves.n == n - (end - first) && r.pj->nRowEvents == was->nRowEvents && r.pj->rowLen == 1;
     for (int i = 0; others && i < r.pj->moves.n; ++i) others = !memcmp(&r.pj->moves.v[i], &was->moves.v[i < first ? i : i + end - first], sizeof(SongMove));
     ok(others && has(r.toast(), "LANE 6 LEVEL REMOVED"), "the small ring takes that knob's turn out, and the rest of the take is as it was: " + r.toast());

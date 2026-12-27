@@ -1,5 +1,6 @@
 #include "core/capacity/Hand.h"
 #include "app/Ui.h"
+#include "core/Crc32.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"
 #include "app/ProjectFile.h"
@@ -40,7 +41,7 @@ constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long a
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kPeekMs = 3000;     // SHIFT tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
+constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -652,7 +653,11 @@ void Ui::turn(int enc, int detents) {
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
-    if (holds_.verb == Key::Copy || holds_.verb == Key::Paste) { holds_.verbUsed = true; say(Toast::KnobsWait, holds_.verb == Key::Copy ? "C" : "P"); return; }
+    if (holds_.verb == Key::Copy || holds_.verb == Key::Paste || (holds_.verb == Key::Add && clock_.nowMs() - holds_.verbAt >= feel::kTapMs)) {   // (the dot tapped in the middle of a turn: the turn goes on)
+        holds_.verbUsed = true;
+        say(Toast::KnobsWait, keymap::capOf(holds_.verb));
+        return;
+    }
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey || layered() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     if (!visit) controller().rest();
@@ -1099,13 +1104,18 @@ void Ui::keyDown(Key k) {
     const Key peeked = peek_;
     endPeek();
     if (learnKey(k)) return;
-    if (k != Key::Clear) deleteAsked_ = -1;
+    const bool takes = k == Key::Ok && holds_.verb == Key::Clear;   // (the small ring held + three bars: the same two again answer what they asked)
+    if (k != Key::Clear && !takes) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
-    if (k != Key::Shift && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift))) letAskGo();   // (the small ring alone is the lane's)
-    const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
+    if (k != Key::Shift && !(takes && (ask_ == Ask::Forget || ask_ == Ask::Sockets)) && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground || ask_ == Ask::Lane ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift) || (ask_ == Ask::Lane && ps.shift))) letAskGo();   // (the small ring alone is the lane's)
+    if (k != Key::Ok) holds_.verbUp = 0;   // (three bars after another key is that key's, not rolled off C, P or a dot)
+    if (k == Key::Up || k == Key::Down) {
+        holds_.pickAt = clock_.nowMs();
+        holds_.picking |= k == Key::Up ? 1 : 2;
+        if (holds_.verb == Key::Add) holds_.verbUsed = true;   // (the dot, still down, was the slip: nothing is kept)
+    }
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
-    if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
-    else if (k != Key::Shift && k != Key::SongK) press();
+    if (k != Key::Shift && k != Key::SongK) press();
     if (k != Key::Shift) shiftUse();
     if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
         const bool gesture = takeHas() || tp_.draft.n;
@@ -1184,8 +1194,15 @@ void Ui::keyDown(Key k) {
             return;
         case Key::Count: return;
         case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
-            if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || (keysLent() && !ps.shift))) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
-            else if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
+            if (k == Key::Add && (holds_.picking || (holds_.pickAt && clock_.nowMs() - holds_.pickAt < feel::kSlipMs))) return;   // (the finger meant + or -)
+            if (k == Key::Add && ps.shift && !temp_.byHand() && ps.mode != Mode::Save && ps.mode != Mode::Record) {   // every lane; on SONG it deals the Round
+                if (onSong()) pressKey(k);
+                else if (!holds_.keptAt || clock_.nowMs() - holds_.keptAt >= feel::kSlipMs) {   // (else a bounce: two Grounds alike)
+                    holds_.keptAt = clock_.nowMs();
+                    rowMode_.keepThat();
+                }
+            } else if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || keysLent())) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
+            else if (k == Key::Clear && ps.shift && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
             else if (verbHere(k)) {
                 verbKeyDown(k);
                 if (both) { holds_.verbUsed = true; verbMarked(); }
@@ -1233,6 +1250,7 @@ void Ui::keyUp(Key k) {
         ps.shift = shift;
         return;
     }
+    if (k == Key::Up || k == Key::Down) holds_.picking &= k == Key::Up ? 2 : 1;
     okNow();   // (it may start the show, which this key then belongs to)
     if (showTook((int)k, false)) return;
     letGo();
@@ -1546,7 +1564,7 @@ void Ui::okNow() {
 
 void Ui::pressKey(Key k) {
     if (k == Key::Ok && !ps.shift && holds_.verb != Key::Count) { verbMarked(); return; }
-    if (k == Key::Ok && !ps.shift && holds_.marked && clock_.nowMs() - holds_.verbUp < feel::kHandOpensMs) return;   // (the same three bars, bounced as the hand opens)
+    if (k == Key::Ok && !ps.shift && holds_.verbUp && clock_.nowMs() - holds_.verbUp < feel::kHandOpensMs) return;   // (rolled off C, P or a dot, or bounced as the hand opens: it would load a song that was to be deleted)
     if (k == Key::Ok && ps.shift && !biggerAction()) { say(Toast::NothingToSave); return; }
     if (k == Key::Ok && !ps.shift && levelAbove() && !levelOpen() && !onChords()) { say(Toast::NothingToPick); return; }   // (the knob key goes up)
     // The mode's own keys; the rest do the same in every mode. C and P alone are the lane in hand, on every page, and so is the small ring on HARMONY:
@@ -1741,11 +1759,12 @@ void Ui::addKey() {
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan, thinCut(g, li, ph));   // a phrase lane keeps its phrase, every hit of it but what THIN rests (design 15)
     else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
-        const int32_t last = ring ? ring->lastStep() : -1;
+        const int32_t now = ring ? ring->lastStep() : -1;
+        const int32_t last = holds_.heardTo >= 0 && holds_.heardTo < now ? holds_.heardTo : now;   // (a tap: as it was when the dot went down)
         const bool toCome = !again && (heardFrom(g.lanes[li]) == SRC_WORLD || heardFrom(g.lanes[li]) == SRC_FOLLOW);   // (a World's hits of the step just read are not decided yet: up to the one before)
         if (last >= 0) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan, last - toCome);
         else plan.hits = 0;
-        part = last >= 0 && ring->heard(gi) - toCome < g.bars * cap::kStepsPerBar;
+        part = last >= 0 && ring->heard(gi) - (now - last) - toCome < g.bars * cap::kStepsPerBar;
     }
     if (part) { say(Toast::PrintWantsAPass, gi + 1); return; }   // (the steps not heard yet would go)
     if (!plan.hits) {
@@ -1759,6 +1778,12 @@ void Ui::addKey() {
     int nOld = 0;   // the lane's locks as they are
     for (int i = 0; i < g.nLocks; ++i)
         if (g.locks[i].pos >= stepPos(li, 0) && g.locks[i].pos < stepPos(li + 1, 0)) printed_[nOld++] = g.locks[i];
+    const auto laneSum = [&] {
+        uint32_t c = crc32(&g.steps[stepPos(li, 0)], sizeof(StepCore) * cap::kMaxSteps, crc32(&g.lanes[li], sizeof(LaneHead)));
+        for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].pos / cap::kMaxSteps == li) c = crc32(&g.locks[i], sizeof(StepLock), c);
+        return c;
+    };
+    const uint32_t had = laneSum();
     int lost;
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
@@ -1770,8 +1795,12 @@ void Ui::addKey() {
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     if (worlds) finds_.printed(pj_, gi, li);
-    if (!ph && plan.window > plan.len) say(Toast::PrintedBars, plan.len / cap::kStepsPerBar);   // (a lane holds no more: they come round again)
+    if (!ph && plan.window > plan.len) {   // (a lane holds no more: they come round again)
+        say(Toast::PrintedBars, plan.len / cap::kStepsPerBar);
+        if (lost) toasts_.then({Toast::PrintedLocksLost, lost});
+    }
     else if (lost) say(Toast::PrintedLocksLost, lost);
+    else if (had == laneSum()) say(Toast::AlreadySteps);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
 }
@@ -1837,44 +1866,35 @@ void Ui::pasteKey() {
 
 void Ui::clearKey() {
     if (ps.shift) { say(Toast::UndoIsS); return; }   // (this key only erases)
-    if (ps.lockOn) {
-        const int pos = lockPos();
-        if (pos < 0) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
-        int first = 0;
-        const int n = findLocks(pattern(), pos, &first);
-        {
-            const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
-            clearLocks(pattern(), pos);
-        }
-        if (n) say(n > 1 ? Toast::LocksCleared : Toast::LockCleared, n);
-        else say(Toast::NoLocksOnStep);
-        return;
-    }
     LaneHead& ln = lane();
-    const uint32_t now = clock_.nowMs();
     if (!laneHasContent(ps.sel)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.under <= SRC_EUCLID && !ln.over);   // (what is heard is the lane's own: it goes at once)
     Str<40> label;
-    if (second) {
-        label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
-        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
-        std::atomic_signal_fence(std::memory_order_seq_cst);   // (the steps first: none of those that waited under a rhythm is heard on the way)
-        lanePlays(ln, SRC_STEPS);
-        ln.over = 0;
-        ln.rests = 0;
-        tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
-    } else {
-        label.add("EDITS CLEARED");
-        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
-    }
-    lastClear_ = now;
-    hasClearPress_ = true;
+    label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
+    for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
+    std::atomic_signal_fence(std::memory_order_seq_cst);   // (the steps first: none of those that waited under a rhythm is heard on the way)
+    lanePlays(ln, SRC_STEPS);
+    ln.over = 0;
+    ln.rests = 0;
+    tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
     undo_.name(label.c_str());
-    if (second) say(Toast::LaneEmptied, ps.sel + 1);
-    else say(Toast::EditsCleared);
+    say(Toast::LaneEmptied, ps.sel + 1);
+}
+
+// The open lock's step loses its locks
+void Ui::clearStepLocks() {
+    const int pos = lockPos();
+    if (pos < 0) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
+    int first = 0;
+    const int n = findLocks(pattern(), pos, &first);
+    {
+        const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
+        clearLocks(pattern(), pos);
+    }
+    if (n) say(n > 1 ? Toast::LocksCleared : Toast::LockCleared, n);
+    else say(Toast::NoLocksOnStep);
 }
 
 // Nine dots and the small ring, twice: every lane loses its rhythm, its tapped steps and whatever the steps held. The lanes keep their sounds, levels and mutes.
@@ -1910,7 +1930,7 @@ void Ui::letAskGo() {
 // True on the second press; the first says `question` and waits.
 bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
     const uint32_t now = clock_.nowMs();
-    const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs;
+    const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs && toasts_.holds(askAt_ + kAskMs);   // (another message took its place, a controller's say: it is asked again)
     if (open && now - askAt_ < (what == Ask::Forget ? kForgetBounceMs : kBounceMs)) return false;   // a bounce of the press that asked (longer where UNDO does not reach: two quick taps are no answer)
     if (open) { ask_ = Ask::None; return true; }
     ask_ = what;
@@ -2189,7 +2209,7 @@ void Ui::deleteSlot() {
         deleteAsked_ = i;
         deleteAskedAt_ = now;
         deleteUnread_ = false;
-        say(Toast::DeleteAgain, si.name);
+        say(Toast::TakeAgain, si.name);
         toasts_.hold(now + kDeleteAskMs);
         dirty();
         return;

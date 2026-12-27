@@ -246,13 +246,13 @@ void verbs() {
     down(r, Key::Paste); wait(r, 20); r.ui->layerDown(4); wait(r, 400); ok(written(r, 4) == written(r, sel), "P and a lane key held on: pasted, without waiting for a key to come up");
     r.ui->layerUp(4); up(r, Key::Paste);
 }
-void twoLanesAreNotTwice() {
+void eachLaneAtOnce() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
     for (int l = 2; l < 4; ++l) { setSource(g.lanes[l], SRC_FOLLOW); g.lanes[l].follow = 1; setStepOn(stepAt(g, l, 0), true); }
+    setSource(g.lanes[1], SRC_STEPS); setStepOn(stepAt(g, 1, 0), true);
     down(r, Key::Clear); lane(r, 2); lane(r, 3); up(r, Key::Clear);
-    ok(heardFrom(g.lanes[2]) == SRC_FOLLOW && heardFrom(g.lanes[3]) == SRC_FOLLOW, "two lanes cleared quickly: both go on following");
-    down(r, Key::Clear); lane(r, 3); up(r, Key::Clear); ok(heardFrom(g.lanes[3]) == SRC_STEPS && heardFrom(g.lanes[2]) == SRC_FOLLOW, "one lane twice: it is emptied");
+    ok(!r.ui->laneHasContent(2) && !r.ui->laneHasContent(3) && r.ui->laneHasContent(1), "the small ring and two lane keys: both empty, what they followed too, and the next one as it was");
 }
 void borrowed() {
     Rig r; start(r);
@@ -367,7 +367,7 @@ void knobHome() {
 
 int main() {
     shippedPresets();
-    verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
+    verbs(); eachLaneAtOnce(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
     upALevel(); gold(); wholeMix(); behindTheKnobs(); oneNameOnePlace(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
