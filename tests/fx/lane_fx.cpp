@@ -1242,6 +1242,59 @@ int main(int argc, char** argv) {
         printf("     COMB's second harmonic against its first: bright %+.1f dB, hollow %+.1f\n", even(bright), even(hollow));
         ok(even(bright) > -6.0 && even(hollow) < -15.0, "COMB under the middle of FEEDBACK rings with its odd harmonics alone");
     }
+    {   // No effect stops on a value its knob cannot hold, and none lets out a sample that is no number: every effect there is, by itself, a new one too, with any
+        // int16 in every value. The song's reader and the knobs keep values in range; a write the audio interrupt got into does not. So a value that reads a table
+        // or bounds a loop is clamped where the effect reads it (the add-a-kernel skill). As tests/audio/test_engine_lanes.cpp does for the engines.
+        int effects = 0, sounds = 0, outside = 0, bad = 0;
+        const auto tried = [&](const EffectDesc& d, const int16_t* v, const char* what) {
+            ++sounds;
+            for (int i = 0; i < d.nParams; ++i) outside += v[i] < d.params[i].lo || v[i] > d.params[i].hi;
+            for (const int kind : {DRUM, PAD}) {
+                Lane lane;
+                lane.put(0, &d, 0);
+                std::memcpy(lane.s.rec[0].v, v, sizeof(int16_t) * d.nParams);
+                lane.playing = true;
+                lane.lay();
+                const Heard h = play(lane, kind, 0.25f);
+                if (h.sane) continue;
+                if (++bad <= 12) {   // count-ok: enough to read
+                    printf("     %s, %s: a sample that is no number:", d.name, what);
+                    for (int i = 0; i < d.nParams; ++i) if (v[i] < d.params[i].lo || v[i] > d.params[i].hi) printf(" %s=%d", d.params[i].name, v[i]);
+                    printf("\n");
+                }
+            }
+        };
+        const auto i16 = [](int at) { return (int16_t)(at > 32767 ? 32767 : at < -32768 ? -32768 : at); };
+        for (int e = 0; e < count(); ++e) {
+            const EffectDesc& d = *at(e);
+            ++effects;
+            int16_t plain[cap::kFxValues] = {}, v[cap::kFxValues];
+            defaults(d, plain);
+            plain[WET] = 1000;
+            for (int all = 0; all < 4; ++all) {   // every value just over, just under, and at each end of int16
+                for (int i = 0; i < d.nParams; ++i) v[i] = i16(all == 0 ? d.params[i].hi + 1 : all == 1 ? d.params[i].lo - 1 : all == 2 ? 32767 : -32768);
+                tried(d, v, "every value outside");
+            }
+            for (int i = 0; i < d.nParams; ++i)   // one value outside, near and far, the rest as it starts
+                for (const int to : {-32768, d.params[i].lo - 100, d.params[i].lo - 1, d.params[i].hi + 1, d.params[i].hi + 100, 2 * d.params[i].hi + 50, 32767}) {
+                    if (to < -32768 || to > 32767 || (to >= d.params[i].lo && to <= d.params[i].hi)) continue;
+                    std::memcpy(v, plain, sizeof v);
+                    v[i] = (int16_t)to;
+                    tried(d, v, "one value outside");
+                }
+            uint32_t rnd = 0x9E3779B9u * (uint32_t)(e + 1);
+            for (int mix = 0; mix < 60; ++mix) {   // a third of them anywhere
+                std::memcpy(v, plain, sizeof v);
+                for (int i = 0; i < d.nParams; ++i) {
+                    rnd = rnd * 1664525u + 1013904223u;
+                    if ((rnd >> 28) < 5) v[i] = (int16_t)(rnd >> 8);
+                }
+                tried(d, v, "a mix");
+            }
+        }
+        printf("     values outside their knobs' ranges: %d effects, %d sounds, %d values outside, %d with a sample that is no number\n", effects, sounds, outside, bad);
+        ok(effects >= 10 && outside > 3000 && !bad, "no effect lets out a sample that is no number, whatever its values are");
+    }
     printf("%s lane_fx\n", fails ? "FAIL" : "ok");
     return fails ? 1 : 0;
 }
