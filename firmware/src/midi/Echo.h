@@ -24,7 +24,7 @@ class Echo {
     // Bytes as they went to the socket: whole messages, all of three bytes or one alone
     void sent(const uint8_t* b, int n, uint32_t now) {
         if (n < 3) { sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now); return; }
-        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now);
+        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now);   // count-ok: a MIDI message
     }
     // Something came in: is it one of those?
     bool came(const Event& e, uint32_t now) {

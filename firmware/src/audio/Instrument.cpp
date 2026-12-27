@@ -1049,7 +1049,7 @@ DBOY_COLD void Instrument::passThru(const midi::Event& e) {
         for (const MidiSent& m : sent_) out += m.used && !m.flushed;
         if (out >= midi::kMaxNotesOut) return;
     }
-    const uint8_t m[3] = {midi::Echo::statusOf(e), e.data1, e.data2};
+    const uint8_t m[3] = {midi::Echo::statusOf(e), e.data1, e.data2};   // count-ok: a MIDI message
     if (!sendOwn(m, e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3)) return;
     if (start) ++thruOn_;
     else if (end && thruOn_) --thruOn_;
