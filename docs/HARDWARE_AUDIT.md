@@ -21,7 +21,8 @@ measured it here: settle it on the board before it decides anything. RM0468 and 
 | I2C4 | SCL PD12 / SDA PD13, 10 kΩ pull-ups; U4-U6 at 0x22-0x24 (LEDs); **their INT pins reach no MCU pin** | PCB nets |
 | Encoders | PEC12R-4017F-N0024 ×8; A = PE2, PE3, PE4, PE5, PG6, PG7, PF8, PF9; B = PE6, PA5, PA6, PA7, PG2, PG3, PC14, PC15; 10 kΩ pull-up + 10 kΩ series + 10 nF ⇒ τ ≈ 100 µs (verified on encoder 0 only) | PCB nets, `.ioc` |
 | SD | SDMMC2 CK PD6, CMD PD7, D0-3 PG9-12, 47 kΩ data pull-ups, detect PC13 | PCB nets |
-| Misc | USB-C is **power only** (PA11/PA12 used as sync out); MIDI in PA9 (USART1 half-duplex), out PC6 (USART6); status LEDs LED0-2 on PC1, PC2_C, PC3_C | PCB nets |
+| Misc | USB-C is **power only** (its data pins PA11, PA12 serve sync out); MIDI in PA9 (USART1 half-duplex), out PC6 (USART6); status LEDs LED0-2 on PC1, PC2_C, PC3_C | PCB nets |
+| Sync | Jacks straight to the MCU, no part between. Out (J5): tip PA10 pulse, ring PA12 gate, sleeve PA11 held low. In (J4): tip PA15, ring PF6, sleeve PF7 held low. Out is 3.3 V (VDD). PA15 is FT and PF6 FT_ha: up to VDD + 4.0 V, but over 4 V only with the internal pulls off, and we set pull-downs; with the power off, 4.0 V. A mono plug in OUT shorts the gate to PA11, one pin against another; stock raises the gate in its MODE-B alone, we do whenever it plays | PCB nets, DS13313 rev 2, Table 9 and pin table (the PDF is in the maker's repository) |
 
 ## Core, clock and memory
 
