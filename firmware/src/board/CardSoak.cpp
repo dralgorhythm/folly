@@ -132,7 +132,6 @@ void soakStep(const app::Project& pj, app::Project& scratch, const app::SampleLi
         r.engine = core::unit::Prism;
         r.role = (uint8_t)app::Role::Bass;
         r.voices = 2;
-        r.bank[0] = r.bank[1] = 255;
         strcpy(r.name, "SOAK TEST");
         r.v[2] = (int8_t)(round % 100);
         int got = -1;

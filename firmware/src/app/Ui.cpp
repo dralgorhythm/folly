@@ -27,7 +27,6 @@
 #include "app/Slicer.h"
 #include "app/Thin.h"
 #include "app/Toasts.h"
-#include "app/WaveLib.h"
 #include "engines/Exciter.h"
 #include "engines/Registry.h"
 #include "audio/Sounds.h"

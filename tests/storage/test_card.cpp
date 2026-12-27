@@ -87,7 +87,6 @@ static PresetRecord preset(const char* name, int value) {
     r.engine = core::unit::Prism;
     r.role = (uint8_t)Role::Bass;
     r.voices = 2;
-    r.bank[0] = r.bank[1] = 255;
     strncpy(r.name, name, kPresetNameMax);
     r.v[2] = (int16_t)value;
     return r;

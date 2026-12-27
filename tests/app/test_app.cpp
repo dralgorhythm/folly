@@ -47,7 +47,6 @@
 #include "app/MidiExport.h"
 #include "app/Sequencer.h"
 #include "app/Slicer.h"
-#include "app/WaveLib.h"
 #include "app/Theory.h"
 #include "app/Performers.h"
 #include "app/Ui.h"
