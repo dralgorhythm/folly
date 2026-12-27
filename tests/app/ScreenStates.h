@@ -32,7 +32,6 @@
 #include "app/Starters.h"
 #include "app/Cards.h"
 #include "app/Ui.h"
-#include "app/WaveLib.h"
 #include "engines/Bow.h"
 #include "engines/ColourParams.h"
 #include "engines/Fm.h"
@@ -530,8 +529,6 @@ inline const ScreenStateList& screenStates() {
              r.key(Key::Mixer); }},
         {"browse", [](Rig& r) { r.key(Key::PartK); r.key(Key::Right); r.key(Key::Right); }},
         {"project", [](Rig& r) { r.pj->key = 9; r.pj->scale = 2; r.key(Key::File); }},   // MEMORY
-        {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
-        {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
         // FX: a lane's own effects, a page each (app/modes/SlotPages.h)
         {"fx_delay_wide", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[1] = 0; v[2] = 14; v[3] = 550; v[9] = 1000; v[10] = 800; r.key(Key::ModK); }},
         {"fx_room_slaps", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 0; r.key(Key::ModK); }},
@@ -847,7 +844,7 @@ inline const ScreenStateList& screenStates() {
         {"picker-folder", [](Rig& r) { r.card(); r.folder(4, 3); }},
         {"picker-moved", [](Rig& r) { r.card(); r.folder(4, 3); r.pick(4, 0); }},
         {"picker-end", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 500); }},
-        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(0, 1); r.pick(0, 12); }},
+        {"picker-sound", [](Rig& r) { r.card(); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.folder(1, 1); r.pick(0, 12); }},
         {"picker-step", [](Rig& r) {
              r.card(); r.key(Key::Osc2); for (int i = 0; i < 3; ++i) r.shiftKey(Key::Right);
              setStepOn(r.st(7, 2), false);
@@ -855,7 +852,7 @@ inline const ScreenStateList& screenStates() {
          }},
         {"picker-lock", [](Rig& r) {
              r.card(); r.stepNext();
-             r.ui->layerDown(2); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.ui->layerUp(2); r.folder(0, 1); r.pick(0, 4);
+             r.ui->layerDown(2); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.ui->layerUp(2); r.folder(1, 1); r.pick(0, 4);
          }},
         {"picker-file", [](Rig& r) { r.card(); r.folder(4, 2); r.pick(4, 12); r.key(Key::PartK); }},
         // C07: BROWSE's ENGINE knob turned left past ALL lists KITS; the third one swapped in while stopped (on at once: its row says ON)

@@ -63,7 +63,7 @@ constexpr double kLoopFadeMaxMs = 2000.0;
 constexpr int kSliceGridChoices = 5;
 static const uint8_t kSliceGrid[kSliceGridChoices] = {0, 4, 8, 16, 32};   // 0: at the transients
 
-enum class Unit : uint8_t { Plain, Pct, Cutoff, Hpf, Ms, Pan, Oct, Semi, Cents, Bend, Bits, Rate, LfoRate, Unison, MidiCh, Sample, Wave, Slice };
+enum class Unit : uint8_t { Plain, Pct, Cutoff, Hpf, Ms, Pan, Oct, Semi, Cents, Bend, Bits, Rate, LfoRate, Unison, MidiCh, Sample, Slice };
 
 struct ParamDef {
     const char* name;
@@ -109,7 +109,7 @@ constexpr int kPresetCatCount = 12;   // ALL BASS LEAD PAD PLUCK STAB (the facto
 
 // The presets as one numbered list, for every engine (C06 #334): the library on the card (/FOLLY/PRESETS, and the player's in /MY FOLLY/PRESETS), and
 // the engines' own presets (built in: Drum's KICK, Metal's CLOSED HAT ...). A preset's NUMBER is its id: a project stores it (Sound::preset), and a
-// number never changes meaning; app/PresetFile.h presetOwner says whose it is. The numbers are not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles, voices and banks cost nothing to ask for; a
+// number never changes meaning; app/PresetFile.h presetOwner says whose it is. The numbers are not contiguous, so walk the list with presetCount() / presetIdAt(k). The names, engines, roles and voices cost nothing to ask for; a
 // card preset's sound is read from its file by presetLoad() (main loop; it may take a few milliseconds), after which applyPresetSound /
 // applyPresetFx can use it (also from the audio interrupt).
 int presetCount();
@@ -126,7 +126,6 @@ int presetRole(int id);                        // app::Role (Role::None: none, o
 int presetBright(int id);                      // 1 dark..255 bright, one scale for every role; 0: it has no place, or is not on the list
 int presetLength(int id);                      // 1 short..255 long, likewise
 int presetVoices(int id);                      // 0: leave the sound's voices as they are (the built-in presets)
-void presetBanks(int id, int out[2]);          // the banks it plays, -1 none
 bool presetLoad(int id);                       // makes the preset's sound ready (false: its file is missing or damaged). Main loop only.
 bool presetReady(int id);                      // true when applyPresetSound / applyPresetFx will find it
 // The engines the presets are for, PRISM first (its presets are the card's; BROWSE's ENGINE knob walks these).

@@ -8,7 +8,6 @@
 #include "app/Roles.h"
 #include "app/SamplerKnob.h"
 #include "app/SampleLib.h"
-#include "app/WaveLib.h"
 #include "app/Theory.h"
 #include "engines/Bow.h"
 #include "engines/Drum.h"
@@ -46,9 +45,9 @@ static const char* const kLoopCurves[] = {"LINEAR", "EQ POWER", "LOG", "MATCH"};
 #define RETIRED {"-", 0, 127, 0, nullptr, Unit::Plain}
 
 static constexpr PageDef kPages[PG_COUNT] = {
-    {"OSC 1", 0xd0688c, {P("WAVE", 0, 0, kWaveMax, Wave), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
+    {"OSC 1", 0xd0688c, {P("WAVE", 0, 0, 203, Plain), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
                          P("SEMI", 0, -12, 12, Semi), P("FINE", 0, -50, 50, Cents), P("LEVEL", 100, 0, 127, Pct), RETIRED}},
-    {"OSC 2", 0xd0688c, {P("WAVE", 2, 0, kWaveMax, Wave), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
+    {"OSC 2", 0xd0688c, {P("WAVE", 2, 0, 203, Plain), P("PD SHAPE", 40, 0, 127, Pct), P("PD AMT", 0, 0, 127, Pct), P("OCT", 0, -2, 2, Oct),
                          P("SEMI", 7, -12, 12, Semi), P("FINE", 6, -50, 50, Cents), P("LEVEL", 0, 0, 127, Pct), P("SYNC", 0, 0, 127, Pct)}},
     {"SUB / UNISON", 0xb07ccc, {P("SUB LVL", 0, 0, 127, Pct), P("SUB OCT", -1, -2, -1, Oct), P("NOISE", 0, 0, 127, Pct), P("RING", 0, 0, 127, Pct),
                                 P("UNISON", 1, 1, 4, Unison), P("UNI DET", 20, 0, 127, Pct), P("UNI BLND", 64, 0, 127, Pct), P("WIDTH", 64, 0, 127, Pct)}},
@@ -141,7 +140,6 @@ void formatParam(Text& out, int page, int param, int v, const SampleLib* lib) {
         case Unit::Unison: out.ch('x').num(v); return;
         case Unit::MidiCh: if (v == 0) out.add("OMNI"); else out.add("CH").num(v); return;
         case Unit::Sample: out.add(lib && v >= 0 && v < lib->count ? lib->items[v].name : "?"); return;
-        case Unit::Wave: formatWave(out, v); return;
         case Unit::Slice: if (v == 0) out.add("AUTO"); else out.num(v); return;
         case Unit::Plain: break;
     }
@@ -345,13 +343,6 @@ int presetVoices(int id) {
     const int k = listFind(id);
     return k < 0 ? 0 : gList[k].voices;
 }
-void presetBanks(int id, int out[2]) {
-    out[0] = out[1] = -1;
-    if (builtin(id)) return;
-    const int k = listFind(id);
-    if (k < 0) return;
-    for (int s = 0; s < 2; ++s) out[s] = gList[k].bank[s] == 255 ? -1 : gList[k].bank[s];
-}
 int presetEngineCount() {
     int n = 1;   // PRISM (its presets are the card's: no built-in rows)
     for (int i = 0; i < kEngineRows; ++i) n += i == 0 || kEnginePresets[i].engine != kEnginePresets[i - 1].engine;
@@ -430,8 +421,6 @@ bool presetLoad(int id) {
     gList[k].engine = rec.engine;
     gList[k].role = rec.role;
     gList[k].voices = rec.voices;
-    gList[k].bank[0] = rec.bank[0];
-    gList[k].bank[1] = rec.bank[1];
     memcpy(gList[k].place, rec.place, sizeof rec.place);
     memcpy(gList[k].name, rec.name, sizeof(gList[k].name));
     if (memcmp(&was, &gList[k], sizeof was)) listChanged();
@@ -468,8 +457,6 @@ static int listAdd(const PresetRecord& r, const char* file, bool force) {
     x.engine = r.engine;
     x.role = r.role;
     x.voices = r.voices;
-    x.bank[0] = r.bank[0];
-    x.bank[1] = r.bank[1];
     memcpy(x.place, r.place, sizeof x.place);
     memcpy(x.name, r.name, sizeof(x.name));
     strncpy(x.file, file, kPresetFileMax);
@@ -655,8 +642,7 @@ static void indexFollows() {
 bool presetLibraryOpen() { return gStorage && gList; }
 PresetSave presetSave(PresetRecord& rec, int overwriteId, int& idOut) {
     if (!gStorage || !gList) return PresetSave::NoCard;
-    presetBanksOf(rec);
-    if (!presetHeadOk(kPresetIdMin, rec.engine, rec.role, rec.voices, rec.bank, rec.name)) return PresetSave::BadPreset;
+    if (!presetHeadOk(kPresetIdMin, rec.engine, rec.role, rec.voices, rec.name)) return PresetSave::BadPreset;
     int id;
     char oldFile[kPresetFileMax + 1] = {0};
     if (overwriteId >= 0) {

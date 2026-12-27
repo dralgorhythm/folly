@@ -94,7 +94,7 @@ Code the audio ISR runs (engines, worlds, COLOUR, effects, the sequencer's step,
 
 - **A change with no number does not merge.** Record the kernel's QEMU row before and
   after, and the board's load (DWT) when the claim is about the board.
-- Host timings (`bench/engine_cost.cpp`) are relative at best: the M7 has no NEON and a smaller
+- Host timings are relative at best: the M7 has no NEON and a smaller
   cache, so the ranking can shift. Compare `docs/LEDGER.md` Kernels rows (`tools/arm_check.py`),
   then the board. Emulator gains shrink there: 12% counted was 5% measured (W1), and W5's gave nothing.
 - Know the hot spots first: the Kernels rows rank kernels, `tools/board_profile.py` (probe) functions.
