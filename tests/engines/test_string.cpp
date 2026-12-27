@@ -10,6 +10,7 @@
 #include "../core/IdList.h"
 #include "EngineHost.h"
 #include "Measure.h"
+#include "StrikeKnobs.h"
 #include "engines/Registry.h"
 #include "engines/String.h"
 
@@ -246,6 +247,46 @@ static void testRestrike() {
 }
 
 // Shed rungs lower cost() and stay clean; the cost model sits under the gate; two lanes' noise differs; no arena, no sound.
+static void testLetGo() {
+    const auto let = [](int knob, bool ends) {
+        int16_t v[st::kParams];
+        std::memcpy(v, presetValues(st::kDesc, "PLUCK"), sizeof v);
+        v[st::LET_GO] = (int16_t)knob;
+        enginehost::Lane L(st::kDesc, v);
+        std::vector<float> y((size_t)ms(3000), 0.0f);
+        L.strike(127);
+        L.render(y.data(), ms(200));
+        if (ends) st::kDesc.release(L.voice);
+        L.render(y.data() + ms(200), (int)y.size() - ms(200));
+        return y;
+    };
+    const std::vector<float> rings = let(0, false);
+    CHECK(rings == let(0, true));       // at 0 the note's end is nothing
+    CHECK(rings == let(1000, false));   // and at any value while the note lasts
+    double last = decay60(rings);
+    for (const int k : {200, 500, 800, 1000}) {
+        const double t = decay60(let(k, true));
+        CHECK(t < 0.95 * last);
+        last = t;
+    }
+    CHECK_IN(1000 * last, 200, 260, "LET GO 1000 with the note over at 200 ms: still by, ms");
+}
+
+static void testBox() {
+    int16_t v[st::kParams];
+    for (int p = 0; p < st::kPresetCount; ++p) {
+        std::memcpy(v, st::kPresets[p].v, sizeof v);
+        v[st::BOX] = 900;
+        const std::vector<float> bare = enginehost::hitOnce(st::kDesc, st::kPresets[p].v, ms(500));
+        CHECK(bare == enginehost::hitOnce(st::kDesc, v, ms(500)));   // WOOD 0: no box, whatever its size
+        v[st::WOOD] = 1000;
+        const std::vector<float> y = enginehost::hitOnce(st::kDesc, v, ms(500));
+        CHECK(allClean(y) && y != bare);
+        CHECK_IN(20 * std::log10(peakOf(y) / peakOf(bare)), -5, 1.5, "in the box against bare, dB");
+        CHECK(centroid(y, ms(200)) < centroid(bare, ms(200)));       // the wood takes the top
+    }
+}
+
 static void testShedAndLanes() {
     for (int p = 0; p < st::kPresetCount; ++p) {
         int16_t v[st::kParams];
@@ -336,6 +377,9 @@ int main() {
     testTuning();
     testKeysLevel();
     testListens();
+    testStrikeKnobs(st::kDesc, {st::HARDNESS, st::NOISE, st::BURST, st::BOUNCE, st::RISE, st::SCATTER, st::NOISE_TONE}, "MUTE");
+    testLetGo();
+    testBox();
     testRestrike();
     testShedAndLanes();
     std::printf("string: %d checks, %d failed\n", gChecks, gFail);

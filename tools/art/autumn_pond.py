@@ -97,6 +97,8 @@ def cast():
 "........KK....KK........"], {'K': KOI, 'W': KOIW, 'd': DARK})
     # two fallen leaves
     p.text(100, 66, ["...KK..", ".KKKKK.", "KKkkKKl", ".kKKK.."], {'K': KOI, 'k': LEAF, 'l': WOODD}); p.text(110, 66, [".KK...", "KKKKK.", ".KkkKKl", "..KKk.."], {'K': LEAF, 'k': KOI, 'l': WOODD})
+    # and as a hit throws them up, in the colour NOISE TONE gives them
+    p.text(120, 66, ["...LL..", ".LAAAA.", "LAssAAs", ".sAAA.."], {'A': LANE, 'L': LIT, 's': SHADE}); p.text(130, 66, [".LL...", "LAAAA.", ".AssAAs", "..AAs.."], {'A': LANE, 'L': LIT, 's': SHADE})
     return p
 if __name__ == '__main__':
     pic = paint(); pic.save(sys.argv[1]); print('orphans', round(pic.orphans(), 4))

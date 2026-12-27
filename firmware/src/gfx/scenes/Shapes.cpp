@@ -1,5 +1,6 @@
 #include "gfx/scenes/Shapes.h"
 
+#include "engines/Exciter.h"
 #include "gfx/WaveScratch.h"
 
 namespace gfx {
@@ -43,7 +44,7 @@ float bout(uint32_t ms, uint32_t from, uint32_t to) {
     return s * s;
 }
 
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha) {
+void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha, int from, int to) {
     constexpr int kHalf = 216;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     static const uint8_t pick[2 * kHalf] = {};
@@ -54,7 +55,8 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha
         lo[half + i] = lo[half - 1 - i] = (int16_t)(cy - h);
         hi[half + i] = hi[half - 1 - i] = (int16_t)(cy + h);
     }
-    cv.columns(cx - half, lo, hi, pick, 2 * half, c, c, 1, alpha);
+    const int a = from > cx - half ? from - cx + half : 0, b = to < cx + half ? to - cx + half : 2 * half;
+    if (b > a) cv.columns(cx - half + a, lo + a, hi + a, pick, b - a, c, c, 1, alpha);
 }
 
 Passing::Passing(int first, uint32_t runMs, float loud) {
@@ -71,6 +73,24 @@ void Passing::draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const {
     if (b - a >= kPx) cv.line(a, ys + a, b - a, 5, c);
 }
 
+Hops::Hops(int bounce, float force) {
+    const engines::exciter::Falls f = engines::exciter::fallsOf((float)bounce * 0.001f, force);
+    keeps = f.keeps;
+    gapMs = f.gapMs;
+}
+float Hops::lift(float ageMs) const {
+    float gap = gapMs, high = keeps;
+    while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) {
+        if (ageMs < gap) { const float u = ageMs / gap; return 4.0f * u * (1.0f - u) * high; }
+        ageMs -= gap; gap *= keeps; high *= keeps;
+    }
+    return 0.0f;
+}
+float Hops::overMs() const {
+    float gap = gapMs, high = keeps, all = 0.0f;
+    while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) { all += gap; gap *= keeps; high *= keeps; }
+    return all;
+}
 float stair(float at, float tall, float hard) {
     const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);   // the edge is half way between two floors
     return tall * (k + (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge));

@@ -32,7 +32,7 @@ void formatDisplay(Text& out, const core::ParamDef& d, int v) {
     using core::Display;
     switch (d.show) {
         case Display::List: out.add(d.list && v >= d.lo && v <= d.hi ? d.list[v - d.lo] : "?"); break;
-        case Display::Permille: out.num((v + 5) / 10).ch('%'); break;
+        case Display::Permille: out.num((v < 0 ? v - 5 : v + 5) / 10).ch('%'); break;
         case Display::Bipolar: out.sgn(v / 10).ch('%'); break;
         case Display::Pitch: {   // tenths of a MIDI semitone: the note and its frequency
             const int semi = (v + 5) / 10;

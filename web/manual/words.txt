@@ -500,6 +500,10 @@ HARDNESS: From a soft mallet to a hard stick.
 NOISE: Breath and scrape in the strike.
 BURST: How long the strike lasts.
 VEL HARD: Harder hits use a harder stick.
+BOUNCE: The stick falls again, lower and sooner each time.
+RISE: The stick leans in and rubs, and the ring swells.
+SCATTER: No two hits land on the same spot.
+NOISE TONE: The scrape, from dark to bright.
 MATERIAL: What is being hit.
 TUNE: Its pitch.
 STRETCH: Pulls its overtones together or apart.
@@ -514,11 +518,18 @@ HARDNESS: From a fingertip to a pick.
 NOISE: Breath and scrape in the pluck.
 BURST: How long the pluck lasts.
 VEL HARD: Harder hits use a harder pick.
+BOUNCE: The pick falls again, lower and sooner each time.
+RISE: The string is rubbed, and swells before it rings.
+SCATTER: No two plucks land on the same spot.
+NOISE TONE: The scrape, from dark to bright.
 TUNE: The pitch.
 DECAY: How long it rings.
 DAMP: A palm on the strings.
 POSITION: Where it is plucked, middle to bridge.
 TUBE: Turns the string into a pipe.
+LET GO: How fast a hand stops the string when the note ends. At 0 it rings on.
+WOOD: Puts the string on a wooden box.
+BOX: How big the box is.
 
 [GRAIN]
 SAMPLE: Which sample the cloud is made of.

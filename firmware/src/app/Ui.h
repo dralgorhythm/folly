@@ -769,7 +769,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // HOME's lanes light when they play: a step of kGlowMs each, brightest first (0: out). Two bits a lane, packed, to see a change
     static constexpr int kGlowSteps = 3, kGlowMs = 70;
     int glowStep(int lane) const;
-    int lastVel(int lane) const;   // how hard its last hit was, 1..127
+    int lastVel(int lane, core::Tick* tick = nullptr) const;   // how hard its last hit was, 1..127, and when (left as it is with none)
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
     bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest

@@ -58,7 +58,7 @@ struct Turn {
 
 // A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide. It works them out in gColumns (gfx/WaveScratch.h), as every wide curve
 // here does: the stack has no room for them (tools/stack_check.py). So fill one, draw it, and only then start the next.
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha = 255);
+void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha = 255, int from = 0, int to = kWidth);   // (only its columns from `from` to `to`)
 
 // The note going through a filter: a light that runs up its curve from column `first`, again and again, as long as the note is `loud` (0..1), and goes
 // out where the curve comes down to `floor`. `ys`: the curve, one for each of the page's columns, and `floor`, in 1/Canvas::kFine px.
@@ -67,6 +67,15 @@ struct Passing {
     Passing(int first, uint32_t runMs, float loud);
     bool lights(int x) const { return x >= from && x < to; }
     void draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const;
+};
+
+// A stick, or a bird, that falls again after a hit (BOUNCE of engines/Exciter.h, 0..1000): how high it is now, of the height it came from.
+// Each fall is `keeps` of the one before, in height and in time: a picture of them at rest goes by that.
+struct Hops {
+    float keeps, gapMs;
+    explicit Hops(int bounce, float force = 1.0f);
+    float lift(float ageMs) const;    // 0..1; 0 where it lands and once it lies still
+    float overMs() const;             // when that is
 };
 
 float stair(float at, float tall, float hard);   // a height on floors `tall` apart; `hard` 0..1: from a slope to steps

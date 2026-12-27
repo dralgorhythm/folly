@@ -294,10 +294,10 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | pass.list | 793162 | Working out one picture of PRISM's filter page in that song, before a pixel is drawn: part of a picture's 29 ms (board/Lcd.h drawing()) |
 | pass.home | 504721 | Working out one picture of HOME in that song, every Ground full of locks (720,956 when each locked step was searched seven times over) |
 | pass.keep | 336064 | That song kept while it plays: the longest pass of copying and comparing it, then packing it a Ground a pass (3,249,280 when all of it was one pass) |
-| stress.retune | 179842 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
+| stress.retune | 190873 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8520661 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1866 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |
-| engine.compile.dear | 12336 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
+| engine.compile.dear | 12820 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
 | sampler.voice | 4436 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 two semitones up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles |
 | sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |

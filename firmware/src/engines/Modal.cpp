@@ -91,7 +91,7 @@ struct Mode { float u, v, c, s, g, f, r; };
 struct Voice {
     Mode m[kModes];
     exciter::State ex;
-    float vel, hard, pitchMul, bend, bent;   // bend: the hit's own, falling; bent: the octaves the coefficients were made for
+    float vel, hard, pitchMul, place, bend, bent;   // bend: the hit's own, falling; bent: the octaves the coefficients were made for
     int32_t ctl, blocks;
     dsp::Level lv;                     // level() (W13 B)
     uint8_t n, nb, lane, active, fresh, exciting, loose;   // n: modes rendered; nb: modes the hit set (the bend moves those). A mode from n up is at rest: u = v = 0
@@ -209,7 +209,7 @@ MODAL_COLD void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.bendOct = (float)v[BEND] * (0.1f / 12.0f);
     const float bendBlocks = (float)(v[BEND_TIME] > 1 ? v[BEND_TIME] : 1) * 0.001f * P.sr / (float)(2 * kCtl);
     P.bendK = lean::fastExp2(kLog2Of1e3 / bendBlocks);
-    exciter::compile({v[HARDNESS], v[NOISE], v[BURST], v[VEL_HARD]}, P.sr, P.ex);
+    exciter::compile({v[HARDNESS], v[NOISE], v[BURST], v[VEL_HARD], v[BOUNCE], v[RISE], v[SCATTER], v[NOISE_TONE]}, P.sr, P.ex);
     const float f0 = topped(P.baseHz * P.invSr);
     while (P.sounding < P.n && f0 * lean::fastExp2(P.lr[P.sounding] * P.stretch) < kTopCycles) ++P.sounding;
     if (ctx.costOnly) return;
@@ -248,6 +248,7 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     v.hard = dsp::hardOf(ev.vel);
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     v.lane = ev.lane;
+    v.place = exciter::landing(ev.lane, ev.tick);
     v.lv = dsp::Level{};   // a new hit reads at least its velocity again until its level has been measured
     v.active = 1;
     v.fresh = 1;   // the coefficients wait for render(), which has the listens (every point is sampled per hit)
@@ -293,9 +294,9 @@ void tighten(Voice& v) {
 // The hit's first render: the listens are read once, the exciter struck, every mode's coefficients and gain set.
 void strike(Voice& v, const Patch& P, const ModIn& mod) {
     const float decayScale = lean::fastExp2(2.0f * mod.listen[0]);       // DECAY: x4 to /4
-    const float pos = lean::fclamp(P.pos + mod.listen[1], 0.0f, 1.0f);   // POSITION: +-the whole range
+    const float pos = lean::fclamp(P.pos + mod.listen[1] + P.ex.scatter * v.place, 0.0f, 1.0f);   // POSITION: +-the whole range
     const float tuneOct = mod.listen[3];                                  // TUNE: +-1 octave
-    exciter::strike(v.ex, P.ex, v.hard, mod.listen[2], v.lane, P.sr);     // HARDNESS: +-the whole range
+    exciter::strike(v.ex, P.ex, v.hard, mod.listen[2], mod.listen[4], v.lane);     // HARDNESS: +-the whole range
     tighten(v);
     v.exciting = 1;
     const float f0 = topped(P.baseHz * v.pitchMul * lean::fastExp2(tuneOct) * P.invSr);
@@ -311,6 +312,11 @@ void strike(Voice& v, const Patch& P, const ModIn& mod) {
     for (int k = n; k < kModes; ++k) v.m[k].g = 0.0f;
     v.nb = (uint8_t)n;
     if (v.n < n) v.n = (uint8_t)n;
+    if (P.ex.rise > 0.0f && n > 0) {
+        float all = 0.0f;
+        for (int k = 0; k < n; ++k) all += g[k];
+        exciter::rub(v.ex, P.ex, 1.0f / (f[0] * lean::fastExp2(P.bendOct + mod.bend)), P.decayS * decayScale, fminf(sqrtf(all / g[0]), 1.6f));
+    }
     v.bend = P.bendOct;
     setCoefs(v, v.bend + mod.bend);
     v.ctl = kCtl;
@@ -377,7 +383,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
                 if (turn) {
                     v.bend *= P.bendK;
                     if (fabsf(v.bend) < kBendDone) v.bend = 0.0f;
-                    if (v.bend + mod.bend != v.bent) { tighten(v); setCoefs(v, v.bend + mod.bend); }
+                    if (v.bend + mod.bend != v.bent) { tighten(v); setCoefs(v, v.bend + mod.bend); if (v.ex.rubs) v.ex.step = v.ex.turns / (v.m[0].f * lean::fastExp2(v.bent)); }
                 }
                 if (v.exciting && !exciter::active(v.ex)) v.exciting = 0;   // (asked here, not only when a segment finds it over: loosen() is on the grid)
                 if (!v.exciting) {   // a damped high mode dies long before the body: stop it before it reaches denormals, and run fewer
@@ -398,8 +404,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             const int m = n - i < v.ctl ? n - i : v.ctl;
             float x[kCtl], y[kCtl];
             for (int j = 0; j < m; ++j) y[j] = 0.0f;
-            if (v.exciting && exciter::fill(v.ex, v.vel, x, m)) body(v, x, y, m);
-            else { v.exciting = 0; body(v, nullptr, y, m); }
+            body(v, v.exciting && exciter::fill(v.ex, P.ex, v.vel, x, m) ? x : nullptr, y, m);
             float pk = 0.0f;
             for (int j = 0; j < m; ++j) { l[i + j] += y[j]; pk = fmaxf(pk, fabsf(y[j])); }
             if (r) for (int j = 0; j < m; ++j) r[i + j] += y[j];   // a stereo caller gets the same signal (Modal is kMono)
@@ -414,11 +419,14 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice), fitted to the M7's instructions under QEMU re-struck every 8 blocks (tests/qemu/costs.cpp), counting every mode
-// as if it rang the whole hit and the bend as always moving, so it is an upper bound.
-float cost(const void* patch) {
+// as if it rang the whole hit and the bend as always moving: the modes, then the stick while it is on the body (its noise: all of it from
+// a BURST of 8 ms; and a soft one's long touch).
+MODAL_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const int n = P.sounding < P.maxModes ? P.sounding : P.maxModes;
-    return 0.2f + 0.061f * (float)n + (P.bendOct != 0.0f ? 0.13f : 0.0f);
+    const float ofMs = 1000.0f * P.invSr, burst = lean::fclamp(0.83f * ofMs / (1.0f - P.ex.burstK), 0.0f, 1.0f);
+    const float stick = P.ex.rise > 0.0f ? 0.08f : P.ex.noise > 0.0f ? 0.19f * burst : 0.0f;
+    return 0.185f + 0.041f * (float)n + (P.bendOct != 0.0f ? 0.02f + 0.008f * (float)n : 0.0f) + stick + 0.06f * ofMs * exciter::widthOf(P.ex.hardness, P.sr);
 }
 
 // Rung 0: at most 8 modes. Rung 1: at most 6. The low modes, which carry the pitch and most of the body, always stay.
@@ -442,7 +450,7 @@ MODAL_COLD float tail(const void* patch) {
         const float t = B.decay[k] * (1.0f + logf(a[k] / sum) * (1.0f / 6.907755f));
         if (t > longest) longest = t;
     }
-    return longest;
+    return exciter::lasts(P.ex, longest);
 }
 
 void init(void*, const HitCtx&) {}   // no arena
@@ -458,9 +466,11 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"STRETCH", 0, 1000, 500, Display::Permille, kLv, nullptr},    {"DECAY", 10, 4000, 450, Display::Ms, kLv, nullptr},
     {"DAMP", 0, 1000, 500, Display::Permille, kLv, nullptr},       {"POSITION", 0, 1000, 300, Display::Permille, kLv, nullptr},
     {"BEND", -240, 240, 0, Display::Semis, kLv, nullptr},          {"BEND TIME", 5, 1000, 60, Display::Ms, kLv, nullptr},
+    {"BOUNCE", 0, 1000, 0, Display::Permille, kLv, nullptr},       {"RISE", 0, 1000, 0, Display::Ms, kLv, nullptr},
+    {"SCATTER", 0, 1000, 0, Display::Permille, kLv, nullptr},      {"NOISE TONE", -1000, 1000, 0, Display::Permille, kLv, nullptr},
 };
 constexpr PageDef kPages[] = {
-    {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, kNoParam, kNoParam, kNoParam, kNoParam}},
+    {"EXCITE", Group::Excite, {HARDNESS, NOISE, BURST, VEL_HARD, BOUNCE, RISE, SCATTER, NOISE_TONE}},
     {"BODY",   Group::Body,   {TUNE, DECAY, DAMP, POSITION, MATERIAL, STRETCH, BEND, BEND_TIME}},
 };
 
@@ -486,7 +496,8 @@ const EngineDesc kDesc = {
     {{"DECAY", kPerHit | kPerBar, {DECAY, kNoParam}, ListenLaw::Octaves, 2},
      {"POSITION", kPerHit | kPerBar, {POSITION, kNoParam}, ListenLaw::Add, 1000},
      {"HARDNESS", kPerHit | kPerBar, {HARDNESS, kNoParam}, ListenLaw::Add, 1000},
-     {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120}},
+     {"TUNE", kPerHit | kPerBar, {TUNE, kNoParam}, ListenLaw::Add, 120},
+     {"BOUNCE", kPerHit | kPerBar, {BOUNCE, kNoParam}, ListenLaw::Add, 1000}},
     init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
 };
 

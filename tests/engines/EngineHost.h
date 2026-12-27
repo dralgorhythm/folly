@@ -33,6 +33,7 @@ struct Lane {
     engines::HitCtx ctx{kSr, nullptr, nullptr, nullptr};
     engines::ModIn mod{};
     uint8_t lane = 0;
+    core::Tick tick = 0;   // the next strike's
     explicit Lane(const engines::EngineDesc& desc, const int16_t* values, uint8_t laneNo = 0, const app::SampleLib* lib = nullptr, const audio::WaveBanks* banks = nullptr)
         : d(desc), arena(desc.arenaBytes), lane(laneNo) {
         ctx.banks = banks;
@@ -45,7 +46,7 @@ struct Lane {
     }
     void strike(uint8_t vel, int8_t note = 60) {
         engines::NoteEvent ev{};
-        ev.lane = lane; ev.step = core::kNoStep; ev.note = note; ev.vel = vel; ev.ratchet = 1;
+        ev.lane = lane; ev.step = core::kNoStep; ev.note = note; ev.vel = vel; ev.ratchet = 1; ev.tick = tick;
         d.start(voice, patch, ev, ctx);
     }
     // n samples into out (added), in segments whose sizes cycle through `segs` (all kSeg by default). Returns the last render's alive bits.

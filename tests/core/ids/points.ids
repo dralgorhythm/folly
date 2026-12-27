@@ -35,3 +35,5 @@ string.3 TUNE
 sampler.0 CUTOFF
 fm.4 IDX_HOLD
 fm.5 BEND
+modal.4 BOUNCE
+string.4 BOUNCE

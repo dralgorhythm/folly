@@ -17,6 +17,8 @@ namespace string {
 enum Param : uint8_t {
     HARDNESS, NOISE, BURST, VEL_HARD,         // EXCITE: the shared exciter
     TUNE, DECAY, DAMP, POSITION, TUBE,        // BODY: the waveguide
+    BOUNCE, RISE, SCATTER, NOISE_TONE,        // EXCITE again
+    LET_GO, WOOD, BOX,                        // BODY again: the paw, and the box the string is strung on
     kParams
 };
 
