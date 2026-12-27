@@ -60,6 +60,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
 }
 
 inline void tempOver(TempLog& t) {   // nothing held, nothing to take home
+    t.replaced = (uint8_t)(t.replaced + 1);
     t.n = 0;
     t.worlds = 0;
     t.held = t.pedal = 0;

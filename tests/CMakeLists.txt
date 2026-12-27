@@ -397,6 +397,12 @@ target_include_directories(performers_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/.
 with_engines(performers_test)
 target_compile_options(performers_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME performers COMMAND performers_test)
+# TEMP held and a kit lands inside a knob's turn, or as TEMP is let go: the landing at every instruction (tests/app/test_temp_landing.cpp)
+add_executable(temp_landing_test app/test_temp_landing.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
+target_include_directories(temp_landing_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
+with_engines(temp_landing_test)
+target_compile_options(temp_landing_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
+add_test(NAME temp_landing COMMAND temp_landing_test)
 # UNDO covers every change (app/Undo.h): every key and knob on every page, and long random sessions
 add_executable(undo_sweep_test app/test_undo_sweep.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(undo_sweep_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)

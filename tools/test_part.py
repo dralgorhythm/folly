@@ -19,7 +19,7 @@ REST = {
     "under a sanitizer": ["fuzz_midi", "fuzz_project", "lane_edges", "long_play", "mid_picture", "play_race", "world_pages"],
     "compiled for half the rate": ["bank_preset"],
     "rounded as the board rounds": ["audio_golden_fused"],
-    "slow": ["films", "lane_fx"],
+    "slow": ["films", "lane_fx", "temp_landing"],
 }
 MEASURING = ["bake_banks", "card_kit", "preset_lab"]   # what measure_sounds runs: a program one of its tools starts is named here
 STEPS = MEASURING + ["phrase_card", "web_state"]   # what the gate's steps after the tests run (the measuring programs share its build)
