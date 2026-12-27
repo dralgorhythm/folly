@@ -135,7 +135,8 @@ The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a pag
 - On HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN` under it.
 - On {{key:MOD}}: what each mover moves, and what moves it.
 - On {{key:MIX}} and its `EQ`: the same page for the whole mix, in gold.
-- On the sound pages of a PRISM lane: the second oscillator behind {{key:EXCITE}}, the second filter behind {{key:BODY}}. A DRUM lane has more of {{key:EXCITE}} there, and {{key:COLOUR}} has the `GRIT` page of a PRISM or a sampler lane.
+- On the sound pages of a PRISM lane: the second oscillator behind {{key:EXCITE}}, all but its `TUNE`, the second filter behind {{key:BODY}}. A DRUM lane has more of {{key:EXCITE}} there, and {{key:COLOUR}} has the `GRIT` page of a PRISM or a sampler lane.
+- On every page of {{key:EXCITE}}: `TYPE` behind the top left knob, which puts the lane on another engine.
 
 On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place.
 
@@ -411,7 +412,7 @@ Press {{key:SHIFT}} + {{key:NOTES}} again, or {{key:HOME}}, and the lane keys ar
 
 An engine is a way of making sound. To hear what one can do, turn {{knob:SOUNDS/ENGINE}} on {{key:SOUNDS}}: the shelf holds its sounds alone.
 
-To put your lane on another engine and keep the rest, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}: `SAMPLER`, then every engine. Stop on one and the lane plays a plain sound that suits its job, for you to shape. Its notes, its colour and its effects stay. Step locks on the old engine's knobs go, and the screen says how many. Turn back before you leave the page and your own sound is there again, locks and all, and one {{key:UNDO}} takes back the whole turn.
+To put your lane on another engine and keep the rest, hold {{key:KNOBS}} and turn {{knob:SOUNDS/TYPE}}: `SAMPLER`, then every engine. The top left knob of EXCITE does the same while you hold {{key:KNOBS}}. Stop on one and the lane plays a plain sound that suits its job, for you to shape. Its notes, its colour and its effects stay. Step locks on the old engine's knobs go, and the screen says how many. Turn back before you leave the page and your own sound is there again, locks and all, and one {{key:UNDO}} takes back the whole turn.
 
 {{engines}}
 
@@ -459,7 +460,7 @@ The filters are {{list:PRISM/FTYPE}}. A wobble is a mover's job, on the MOD page
 
 {{shot:smp|A sample from the card.}}
 
-A sampler lane plays a sample from the card's `Sample` folder. Hold {{key:KNOBS}} and turn the sample's knob to change folder.
+A sampler lane plays a sample from the card's `Sample` folder. Hold {{key:KNOBS}} and `FOLDER` stands beside it, to change folder.
 
 The sample tells the lane its job: put a snare on a bass lane and the lane is a snare, which no longer moves with the chords. A break, a voice or a recording of your own plays as it was recorded. If Folly has it wrong, press {{key:SOUNDS}} and turn {{knob:SOUNDS/LANE ROLE}}: a recorded bass line set to `BASS` follows the chords.
 

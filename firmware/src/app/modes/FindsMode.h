@@ -41,7 +41,7 @@ class FindsMode final : public ModeController {
 
    private:
     static constexpr float kRound = 20.0f, kMoves = 5.0f;   // seconds
-    static constexpr uint32_t kComesMs = 600, kNewMs = 1500, kPlaysMs = 3000;
+    static constexpr uint32_t kComesMs = 600, kNewMs = 1500;
     float turns(int row, uint32_t now) const;    // seconds into its place in the round
     Panel& p_;
     uint32_t openedAt_ = 0;

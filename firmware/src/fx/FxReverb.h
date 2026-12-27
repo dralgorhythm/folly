@@ -34,9 +34,6 @@ class FxReverb {
     void setModel(int model);
     void setCharacter(float c01);
     int model() const { return model_; }
-    // Board probe (P09 #212, K2): 1 cuts every line to 1/16 of its length, so the network's memory fits the D-cache. It sounds wrong; the
-    // cycle difference against 0 is what the cache misses cost. Set between runs (the lines jump, no dip). 0 = normal, bit for bit.
-    void setProbe(int probe);
     static constexpr int kClearSlice = 4096;   // samples of a model's memory silenced per block while models change (16 KB: about 23 ms for the Hall)
     // test probe (fx_switch): the most PLATE/ROOM/SPRING line samples one clear call wrote since the last reset (never more than kClearSlice)
     int clearWritePeak() const { return plate_.writePeak() > spring_.writePeak() ? plate_.writePeak() : spring_.writePeak(); }
@@ -71,7 +68,6 @@ class FxReverb {
     float lowCut_ = 120.0f, damp_ = 6000.0f, pre_ = 20.0f, mod_ = 0.3f;
     float return_ = 0.0f;   // RETURN, as set
     float sr_ = 44100.0f, size_ = 0.6f, appliedSize_ = -1.0f, decay_ = 2.5f;
-    int probe_ = 0;
     Smooth ret_, duckG_, width_, inG_;   // duckG_: the fade out and in around a model change; inG_: the input, faded out while frozen
 #if FX_HALF_RATE
     Decim2 dec_;

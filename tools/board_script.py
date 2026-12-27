@@ -217,8 +217,6 @@ class Board:
         s["startOnMaxKc"], s["startPatchMaxKc"], s["startOnSumKc"], s["starts"] = v[2 * n + 3:2 * n + 7]   # a note start, thousands of cycles
         s["voices"] = v[0:n]
         s["cfgVoices"] = self.ocd.read_words(self.w(101), n)
-        s["waveSlots"], s["waveResident"], refused = self.ocd.read_words(self.w(115), 3)
-        s["waveRefused"] = refused - (1 << 32) if refused >= 1 << 31 else refused
         s["partPreset"] = [x - (1 << 32) if x >= 1 << 31 else x for x in self.ocd.read_words(self.w(108), n)]
         s["partLoad"] = [x / 10.0 for x in v[n:2 * n]]   # % of the audio block budget, averaged over the last second
         s["samplerLoad"], s["fxLoad"], s["seqLoad"] = v[2 * n] / 10.0, v[2 * n + 1] / 10.0, v[2 * n + 2] / 10.0
@@ -335,7 +333,7 @@ def run_line(bd, line, lineno, out_dir):
             print("  load avg %.1f%% (worst block %.0f%%, %d overruns) | parts A-G %s%% with %s voices | sampler %.1f%% | effects %.1f%% | sequencer %.1f%% | degrade %d"
                   % (s["loadAvg"], s["loadMax"], s["overruns"], "/".join("%.1f" % x for x in s["partLoad"]), "/".join(map(str, s["voices"])),
                      s["samplerLoad"], s["fxLoad"], s["seqLoad"], s["degrade"]))
-            print("  wavetable banks: %d slots, %d resident, refused %d; SDRAM free %d KB" % (s["waveSlots"], s["waveResident"], s["waveRefused"], s["sdramFreeKb"]))
+            print("  SDRAM free %d KB" % s["sdramFreeKb"])
             print("  note starts: %d, the engine's noteOn at most %d kcycles (avg %d), applying the patch at most %d kcycles  [one audio block = %d kcycles]"
                   % (s["starts"], s["startOnMaxKc"], s["startOnSumKc"] // max(s["starts"], 1), s["startPatchMaxKc"], 399))
         elif c == "expect":

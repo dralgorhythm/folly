@@ -87,7 +87,6 @@ static PresetRecord preset(const char* name, int value) {
     r.engine = core::unit::Prism;
     r.role = (uint8_t)Role::Bass;
     r.voices = 2;
-    r.bank[0] = r.bank[1] = 255;
     strncpy(r.name, name, kPresetNameMax);
     r.v[2] = (int16_t)value;
     return r;
@@ -201,7 +200,7 @@ static void testSongRead() {
     sd::resetCounts();
     CHECK(board::card.loadSlot(3, got, *scratch, *lib, missing));
     const long transfers = sd::stats.transfers;
-    long none = 0, before = 0, whole = 0, wrong = 0;
+    long none = 0, before = 0, whole = 0, wrong = 0, unsaid = 0;
     for (long n = 0; n < transfers; ++n) {
         CHECK(boot());
         sd::faults.directAll = true;
@@ -210,12 +209,43 @@ static void testSongRead() {
         const bool ok = board::card.loadSlot(3, got, *scratch, *lib, missing);
         sd::faults = sd::Faults{};
         if (!ok) ++none;
-        else if (got.bpm == 61) ++before;
+        else if (got.bpm == 61) { ++before; unsaid += !board::card.loadFellBack(); }
         else if (!memcmp((const void*)&got, (const void*)&want, sizeof(got))) ++whole;
         else ++wrong;
     }
     printf("  card: a song of %u bytes read in %ld transfers; each failing twice: %ld none, %ld the save before, %ld whole, %ld wrong\n", (unsigned)bytes, transfers, none, before, whole, wrong);
+    CHECK(unsaid == 0);
     CHECK(transfers < (long)bytes / 4096 + 24 && wrong == 0 && none + before + whole == transfers);   // count-ok: the looks at the slot's two files
+}
+
+// A sector of the card is dead for good. The slot gives its newest save, or the one before it and says so (#2162).
+static void testDeadSector() {
+    static Project got;
+    baseCard(8);
+    CHECK(boot());
+    int missing = 0;
+    for (int m = 1; m <= 2; ++m) { project(m); CHECK(board::card.saveSlot(3, *pj, *lib)); }
+    const auto card = sd::copy();
+    std::vector<uint32_t> of;   // the sectors with something in them, where a load may read
+    for (uint32_t s = 0; s < sd::sectors(); ++s) {
+        const uint8_t* b = sd::view() + (size_t)s * 512;
+        if (!memcmp(b, "NMPJ", 4)) for (uint32_t k = 0; k < 400 && s + k < sd::sectors(); ++k) of.push_back(s + k);
+    }
+    std::sort(of.begin(), of.end());
+    of.erase(std::unique(of.begin(), of.end()), of.end());
+    long none = 0, before = 0, newest = 0, unsaid = 0, asTold = 0;
+    for (const uint32_t s : of) {
+        sd::restore(card);
+        CHECK(boot());
+        sd::faults.deadSector = (long)s;
+        const bool ok = board::card.loadSlot(3, got, *scratch, *lib, missing);
+        sd::faults = sd::Faults{};
+        if (!ok) ++none;
+        else if (got.bpm == 61) { ++before; unsaid += !board::card.loadFellBack(); }
+        else { ++newest; asTold += board::card.loadFellBack(); }
+    }
+    printf("  card: one dead sector, each of %u: %ld none, %ld the save before (%ld unsaid), %ld the newest (%ld called older)\n", (unsigned)of.size(), none, before, unsaid, newest, asTold);
+    CHECK(before > 0 && newest > 0 && unsaid == 0 && none == 0);
 }
 
 static void testSaves() {
@@ -3700,6 +3730,7 @@ void testCard() {
     testSaves();
     testSlotUnread();
     testSongRead();
+    testDeadSector();
     testSessionLog();
     testSessionNextBuild();
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});

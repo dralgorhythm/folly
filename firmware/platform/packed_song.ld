@@ -9,7 +9,6 @@
                           .text._ZN3app3v109setEngine* .text._ZZN3app13rowGroundBars* .text._ZN3app11rowKitsFree* .text._ZN3app3v1010removeLock*
                           .text._ZN3app3v1013nextOwnPhrase*)
     */src/app/CostBridge.cpp.*(.text._ZN3app8partDescERKNS_3v107ProjectEih .text._ZN3app3StrILi24EE3num* .text._ZN3app3StrILi96EE3num*)
-    */src/app/WaveLib.cpp.*(.text._ZN3app10formatWave*)
     */src/worlds/*(.text._ZN6worlds*4stopEPKhi .text._ZN6worlds*3whyEPKhhh .rodata._ZZN6worlds*4stopEPKhiE*)
     */src/worlds/WorldHost.cpp.*(.text._ZN6worlds4viewE* .text._ZN6worlds6settleE*)
     */src/worlds/Switchyard.cpp.*(.text._ZN6worlds10switchyard5heardE* .text._ZN6worlds10switchyard6tramInE*)
