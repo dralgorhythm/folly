@@ -113,7 +113,7 @@ SECTIONS
   {
     . = ALIGN(4);
     _sd1code = .;
-    INCLUDE d1_code.ld
+    INCLUDE d1_code_choice.ld
     . = ALIGN(4);
     _ed1code = .;
   } >RAM_D1 AT> PACKED
@@ -320,6 +320,7 @@ SECTIONS
     *(.RAM_D3*)
     . = ALIGN(4);
   } >RAM_D3
+  ASSERT(PACKED_BYTES - _copied_on / 16K * 16K <= 1M, "PACKED_BYTES: what stays unpacked is more than the 1 MB that memory/Mpu.cpp can keep from being written")
   ASSERT(SIZEOF(.RAM_D3) <= 2K, "RAM_D3: only its first 2 KB are not cached (memory/Mpu.cpp)")
 
   /DISCARD/ :

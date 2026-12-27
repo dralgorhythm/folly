@@ -861,7 +861,7 @@ void readHarmony() {
     r.press("STOP"); const int slot = r.ui->harmonyCursor(); r.lane(6); r.is(p.slots[slot].degree == 5 && r.ui->harmonyCursor() != slot, "stopped: written where you stand, and on to the next"); r.press("UNDO");
     r.press("PLAY"); r.bars(1); r.wait(200); r.hold("SHIFT"); r.lane(6); r.letGo("SHIFT"); r.wait(250); r.is(r.tp.chordDegree == 5, "at once with SHIFT there too");
     r.at("The other pages of");
-    r.with("SHIFT", "FACE ON"); r.is(r.ui->onKnock(), "nine dots and the arrow: INFO's second page"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->face() == 0, "and back"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->onFinds(), "and round"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->onKnock(), "nine dots and the arrow: INFO's second page"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->face() == 0, "and back"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->onCredits(), "and round"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
     r.at("says how a lane's notes are read");
     r.press("NOTES");
     for (const char* s : {"OWN NOTES", "IN KEY", "TO CHORD", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'O' ? -1 : 1);
@@ -1548,11 +1548,13 @@ void readFinds() {
     r.at("After {{key:STOP}} the screen tells you");
     r.press("PLAY"); r.hold("TEMP"); r.turn("ALL FILTER", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
     r.at("twice to see them all");
-    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
+    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's third face");
     r.at("Turn {{knob:INFO/FIND}}");
     const std::string first = r.says("FIND"); r.is(r.turn("FIND", 1) != first, "the next one");
     r.at("goes from the shore to four places");
     r.is(has(r.turn("PLACE", 1), "BEACH"), "the first place"); r.is(has(r.turn("PLACE", -1), "SHORE"), "and back"); r.lane(2); r.is(has(r.says("PLACE"), "VILLAGE"), "lane key 2 goes to the second");
+    r.at("The face after it is `CREDITS`");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->onCredits(), "one face on"); r.is(has(r.turn("THANKS", 1), "ULF"), "the first of them"); r.lane(3); r.is(has(r.says("THANKS"), "EMILIE"), "lane key 3 sends the third");
 }
 
 void readMidi() {

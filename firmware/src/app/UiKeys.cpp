@@ -218,7 +218,7 @@ void Ui::goTo(const Spot& s) {
     setMode(m, s.page);
     if (m == Mode::Fx) slotPages_.setPlace(s.face);
     else if (m == Mode::Mixer) mixerMode_.open(s.face);
-    else if (m == Mode::Info) harmonyMode_.open(s.face);
+    else if (m == Mode::Info) { harmonyMode_.open(s.face); creditsMode_.entered(clock_.nowMs()); }
     else if (m == Mode::Movers) moversMode_.open(s.face);
     else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();

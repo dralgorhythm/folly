@@ -307,7 +307,7 @@ int main() {
     for (int p = 0; p < (int)Place::Count; ++p) {
         if ((Place)p == Place::Rec) continue;   // (the recorder is the device's: here REC only waits)
         for (int f = 0; f < 2 * kFacesPerKey; ++f) {
-            if ((Place)p == Place::Info && f == HarmonyMode::FINDS) continue;   // (FINDS: + and - do nothing there yet, and say nothing)
+            if ((Place)p == Place::Info && (f == HarmonyMode::FINDS || f == HarmonyMode::CREDITS)) continue;   // (FINDS and CREDITS: + and - do nothing there yet, and say nothing)
             { Rig r; if (!open(r, {(Place)p, f, false})) break; }
             keys((Place)p, f);
             for (int l = 0; l < kLanes; ++l) ownKeys((Place)p, f, l);
