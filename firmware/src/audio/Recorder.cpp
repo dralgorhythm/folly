@@ -113,7 +113,7 @@ void Recorder::follow(const BarNow& now) {
 // The take, round and round from the line where it began
 void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
     if (turned_) {   // the same place in it, and the same lines
-        if (playAt_ < used_) playAt_ = playAt_ < turned_ ? playAt_ + used_ - turned_ : playAt_ - turned_;
+        if (playAt_ < used_ || now.playing) playAt_ = playAt_ < turned_ ? playAt_ + used_ - turned_ : playAt_ - turned_;
         firstBar_ = 0;
         turned_ = 0;
         turning_ = false;
