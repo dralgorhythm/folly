@@ -203,11 +203,9 @@ The ITCM list ages as the sound's code moves: a day-old one cost another 1.1 poi
 of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 
-The busy code that stays in flash can lie there in an order of its own (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`): a song runs 13 to 25 KB of it in a block, which fits
-the 32 KB cache, but in the linker's order its lines throw each other out. For 83 B and no instruction more, 37 songs' mean falls by 0.6 points, with effects on four lanes by 0.9, KITE SEASON with
-twelve effects by 1.9; the dearest blocks and `--cold` stay as they were, for those wait for code that wasn't there at all (modelled, cfe06022). It ages in days: four merges later the same list
-gained nothing and six heavy songs' dearest blocks stood a point higher, and a fixed place for every function kept half the gain for 3.5 to 6 KB. So the list on `main` is empty, and it is made
-last, for the card a release is cut from (`docs/RELEASE.md`). A list for ITCM picked anew on top of it gained nothing.
+The busy code that stays in flash can lie there in an order of its own (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`), so that its lines don't throw each other out of
+the cache. It was worth 0.6 to 1.9 points of the mean until ROOM, a lane's DELAY and the Movers ran from RAM_D1 (PR 2187). Now it is worth 0.2, the dearest blocks don't move (modelled), and it
+ages in a few merges. So the list is empty, for a release too. If `DBOY_MORE_SOUND_IN_D1` is ever turned off, count it again.
 
 ## Room that nobody uses yet
 

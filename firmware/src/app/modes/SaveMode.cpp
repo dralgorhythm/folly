@@ -147,7 +147,6 @@ void SaveMode::record(PresetRecord& rec) const {
     rec.colour[engines::colour::LEVEL] = so.trim;   // the sound's loudness match; the lane's LEVEL is the mix's, not the sound's
     rec.mask |= PM_LEVEL;
     for (int i = 0; i < cap::kMovers; ++i) if (ofSound(so.movers[i]) && so.movers[i].depth) rec.movers[i] = so.movers[i];
-    presetBanksOf(rec);
     const FxSettings& fx = p_.project().fx;
     const int part = p_.curSound();
     for (int e = 0; e < kSendsUsed; ++e) rec.send[e] = (uint8_t)sendOf(p_.project(), part, e);   // (DELAY and REVERB: the sound's COLOUR)

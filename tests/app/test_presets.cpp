@@ -34,7 +34,6 @@ static PresetRecord makeRec(int id, const char* name, int cat = 1, int voices = 
     r.engine = core::unit::Prism;
     r.role = (uint8_t)roleOfPresetCat(cat);
     r.voices = (uint8_t)voices;
-    r.bank[0] = r.bank[1] = 255;
     strncpy(r.name, name, kPresetNameMax);
     int np = 0;   // PRISM's defaults, as makeSound gives a sound (past its count: 0)
     const core::ParamDef* pd = engines::paramsOf(core::unit::Prism, &np);
@@ -129,7 +128,7 @@ static void testFormat() {
     std::vector<uint8_t> good = bytesOf(base);
     PresetRecord got;
     ok(parseBytes(good, &got) == PresetParse::Ok && got.id == 77 && strcmp(got.name, "Round Trip") == 0 && got.engine == core::unit::Prism && got.role == role(3) &&
-           got.voices == 4 && got.bank[0] == 255 && got.send[0] == 40 && got.mask == (PM_DELAY | PM_AMP) && memcmp(got.v, base.v, sizeof(got.v)) == 0 &&
+           got.voices == 4 && got.send[0] == 40 && got.mask == (PM_DELAY | PM_AMP) && memcmp(got.v, base.v, sizeof(got.v)) == 0 &&
            memcmp(got.colour, base.colour, sizeof(got.colour)) == 0 && memcmp(got.delay, base.delay, kFxParams) == 0 && memcmp(got.amp, base.amp, kFxParams) == 0 &&
            got.place[0] == 200 && got.place[1] == 7,
        "a preset file reads back as it was written");
@@ -227,7 +226,7 @@ static void testFormat() {
         std::vector<uint8_t> b = bytesOf(dr);
         PresetRecord r;
         ok(parseBytes(b, &r) == PresetParse::Ok && r.engine == core::unit::Drum && r.role == (uint8_t)Role::Kick && memcmp(r.v, dr.v, sizeof(r.v)) == 0 &&
-               r.bank[0] == 255 && r.bank[1] == 255 && b[12] == engines::drum::kDesc.nParams,
+               b[12] == engines::drum::kDesc.nParams,
            "a DRUM preset reads back as written (its TUNE 512 is no int8), with DRUM's value count");
         presetWr16(&b[8], 999); refix(b);
         ok(parseBytes(b) == PresetParse::Field, "an engine this build lacks is refused");
@@ -243,14 +242,14 @@ static void testNames() {
        "names that are refused: no stem, hidden, wrong extension, separators, non-ASCII, empty, too long");
     PresetInfo e;
     memset(&e, 0, sizeof(e));
-    e.id = 500; e.engine = core::unit::Prism; e.role = (uint8_t)Role::Lead; e.voices = 3; e.bank[0] = 12; e.bank[1] = 255;
+    e.id = 500; e.engine = core::unit::Prism; e.role = (uint8_t)Role::Lead; e.voices = 3;
     strcpy(e.name, "Entry"); strcpy(e.file, "0500 Entry.PRS");
     e.place[0] = 9; e.place[1] = 255;
     uint8_t buf[kPresetIndexEntry];
     encodePresetIndexEntry(e, buf);
     PresetInfo g;
     ok(decodePresetIndexEntry(buf, g) && g.id == 500 && g.engine == core::unit::Prism && g.role == (uint8_t)Role::Lead && strcmp(g.name, "Entry") == 0 &&
-           strcmp(g.file, "0500 Entry.PRS") == 0 && g.bank[0] == 12 && g.place[0] == 9 && g.place[1] == 255, "an index entry reads back");
+           strcmp(g.file, "0500 Entry.PRS") == 0 && g.place[0] == 9 && g.place[1] == 255, "an index entry reads back");
     buf[2] = (uint8_t)Role::Arp;
     ok(!decodePresetIndexEntry(buf, g), "an entry with a role no sound has is refused");
     encodePresetIndexEntry(e, buf);
@@ -292,9 +291,6 @@ static void testLibrary() {
     ok(strcmp(presetName(1000), "User One") == 0 && presetRole(1000) == role(5) && presetEngine(1000) == core::unit::Prism && presetVoices(1000) == 1 &&
            strcmp(presetName(500), "") == 0 && presetRole(500) == 0 && presetEngine(500) == core::kNoUnit && presetVoices(500) == 0,
        "the name, engine, role and voices come from the index; an unknown number has none");
-    int b[2];
-    presetBanks(500, b);
-    ok(b[0] == -1 && b[1] == -1, "an unknown number plays no banks");
 
     // opening again: the index is enough, no file is read
     st.fileReads = 0;
@@ -550,16 +546,13 @@ static void testStale() {
     presetsOpen(st);
     PresetRecord changed = makeRec(30, "New Name", 6, 1);
     changed.place[0] = 50;
-    changed.v[pr::BANK] = 12;   // (WAVETABLE on card bank 12: its BANK value, not the record's bank field)
+    changed.v[pr::BANK] = 12;   // (WAVETABLE on card bank 12)
     st.files[fname(30, "x")].data = bytesOf(changed);   // (same size, same date)
     freshLibrary();
     presetsOpen(st);
     ok(strcmp(presetName(30), "Old Name") == 0 && presetRole(30) == role(2) && presetVoices(30) == 3, "the list still shows the old description");
     ok(presetLoad(30) && strcmp(presetName(30), "New Name") == 0 && presetRole(30) == role(6) && presetVoices(30) == 1 && presetBright(30) == 50,
        "loading takes the file's name, role, voices and place");
-    int b[2];
-    presetBanks(30, b);
-    ok(b[0] == -1 && b[1] == -1, "and no banks in the list (CATHODE's; a PRISM preset names its bank in BANK)");
 }
 
 static void testSave() {
@@ -579,9 +572,6 @@ static void testSave() {
     ok(st.files.count("1000 First Save.PRS") == 1, "its file is '<id> <name>.PRS'");
     ok(strcmp(presetName(1000), "First Save") == 0 && presetRole(1000) == role(4) && presetVoices(1000) == 3, "the list has its name, role and voices");
     ok(st.files["1000 First Save.PRS"].data.size() == (size_t)kPresetSize && st.files["1000 First Save.PRS"].data[4] == 2, "it is written as version 2");
-    int b[2];
-    presetBanks(1000, b);
-    ok(b[0] == -1 && b[1] == -1, "and no list banks");
     ok(presetNextId() == 1001, "the next one is 1001");
     // the index was brought up to date: the next start does not read the files
     st.fileReads = 0;

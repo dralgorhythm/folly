@@ -130,9 +130,6 @@ int main(int argc, char** argv) {
     fxs.apply(s, 140);
     fxs.setDelayModel(model);   // picked before any sound: lands at once, no dip
     fxs.setReverbModel(rmodel);
-#ifdef FX_COST_PROBE
-    fxs.setReverbProbe(FX_COST_PROBE);   // the board's K2 short-lines row, counted here first (fx_cost_arm.sh, FX_COST_PROBE=1)
-#endif
     const int step = (int)lround(60.0 / 140.0 / 4.0 * kSr);
     Hit hit[P];
     for (int p = 0; p < P; ++p) { hit[p].inc = (55.0f * (float)(p + 2)) / kSr; hit[p].rng = 1u + (uint32_t)p * 7919u; }

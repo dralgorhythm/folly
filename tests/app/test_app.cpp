@@ -47,7 +47,6 @@
 #include "app/MidiExport.h"
 #include "app/Sequencer.h"
 #include "app/Slicer.h"
-#include "app/WaveLib.h"
 #include "app/Theory.h"
 #include "app/Performers.h"
 #include "app/Ui.h"
@@ -3501,7 +3500,7 @@ static void testSilentKnobs() {
             auto snap = [&]() {
                 std::vector<uint8_t> s((const uint8_t*)q.pj, (const uint8_t*)q.pj + sizeof(Project));
                 s.push_back((uint8_t)q.tp.pat); s.push_back((uint8_t)q.tp.nextPat); s.push_back((uint8_t)q.tp.songIdx);
-                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->songRow()); s.push_back((uint8_t)q.ui->autoDegrade());
+                s.push_back((uint8_t)q.ui->slot()); s.push_back((uint8_t)q.ui->autoDegrade());
                 return s;
             };
             const auto s0 = snap();

@@ -110,10 +110,7 @@ constexpr uint32_t kDiagAfterMs = 4000;   // NEMDIAG.TXT is written this long af
 // is until the frame is out, and the next frame shows what the input changed). 4 ms: a steady frame in about two passes, a key waits at most
 // about 5 ms. 0: a whole frame in one pass, as before S06. Default 4000 since K1 (docs/BOARD_TESTING.md): passes run 6-8 ms because the
 // raster is not split yet. A variable, so a board session sets it per run in one build.
-#ifndef DBOY_LCD_PASS_US
-#define DBOY_LCD_PASS_US 4000
-#endif
-uint32_t gLcdPassUs = DBOY_LCD_PASS_US;
+uint32_t gLcdPassUs = 4000;
 // A longer picture (another World's backdrop, a knob that recolours a whole scene) goes as pictures of at most about this long (board/Lcd.h pictureUs): under the 33 ms limit by one pass of this loop, whatever that is busy with.
 constexpr uint32_t kPictureUs = 29000;
 alignas(8) static uint8_t frameArena[gfx::kFrameArenaBytes];   // one frame's display list (its size and the tests that hold it: gfx/Canvas.h)

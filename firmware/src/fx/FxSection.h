@@ -53,8 +53,6 @@ class FxSection {
     // `gain` is each part's level fader: applied AFTER the amp (the fader must not change how hard the amp is driven) and before the sends
     // `sounding`: a bit per part whose buffers hold anything (the others are all zeros and cost nothing here)
     void process(float* const partL[kSounds], float* const partR[kSounds], const float gain[kSounds], uint32_t sounding, float* outL, float* outR, int n);
-    void setReverbProbe(int probe) { reverb_.setProbe(probe); }   // board K2 only: FxReverb::setProbe
-    void setAmpLiteProbe(bool on) { FxAmp::setLiteProbe(on); degDirty_ = true; }   // board K6 only: every amp held at LITE (its cost)
     // A lane's own effects (fx/lane/LaneFx.h), control rate. The project does not hold them yet (#1240): tests and the board's timing build set them.
     void setLane(int part, const lane::Settings& s) { rack_->set(part, s); }
     void moveLane(int part, int record, int k, float by) { rack_->move(part, record, k, by); }
