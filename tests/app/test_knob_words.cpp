@@ -105,6 +105,12 @@ int main() {
             for (const Words& p : s.pages) has += " \"" + p.first + "\" at \"" + p.second + "\"";
             ok(false, what + " is called \"" + w.first + "\" at \"" + w.second + "\"; the pages have it" + has);
         }
+    {   // a line of MIDI.TXT nobody's knob wrote is a row too: it has words, and reads nothing past a table's end (the sanitizers look)
+        Rig r;
+        for (const char kind : {'V', 'E', 'L', 'W', 'N'})
+            for (int unit = 0; unit < 64; ++unit) for (const int at : {0, 9, 10, 255}) for (int index = 0; index < 256; index += 5)
+                knobWords(*r.pj, 0, KnobRef{kind, (uint8_t)at, (uint8_t)index, (core::UnitId)unit});
+    }
     ok(seen.size() > 500, "knobs seen: " + std::to_string(seen.size()));
     printf("knob words: %d knobs taught, %d different, %d failed\n", taught, (int)seen.size(), fails);
     return fails ? 1 : 0;

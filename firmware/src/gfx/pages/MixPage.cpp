@@ -112,6 +112,30 @@ void drawPress(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 }
 
 // PUMP, the sunflowers: a flower a lane, and the lane that pushes them is the sun
+// What LENGTH, ATTACK and HOLD make of a kick, 0..1, played once when one of them turns and no kick comes: the two short ones three times as slow, and
+// with a short way back. A click meanwhile waits for the bow under way, and then there is one more, of the last value.
+float shownBow(const UiFrameState& f, const int16_t* v) {
+    enum { AtLength = 1, AtAttack = 4, AtHold };   // their places on the page
+    constexpr uint32_t kQuietMs = 2000;
+    constexpr float kSlower = 3.0f, kBackMs = 60.0f, kGone = 4.0f;   // (so many times its LENGTH, and it is up)
+    static struct { uint32_t at = 0, click = 0, kickAt = 0; float down = 0.0f, held = 0.0f, back = 0.0f; bool on = false, waits = false; } b;
+    const uint32_t click = f.nowMs - f.turnMs;
+    if (f.duck > 0.01f) b.kickAt = f.nowMs;
+    if (f.nowMs - b.kickAt < kQuietMs && b.kickAt) return b.on = b.waits = false, 0.0f;
+    const bool length = f.active == AtLength;
+    if ((length || f.active == AtAttack || f.active == AtHold) && (int32_t)(click - b.click) > 2) {   // (the clock may be read twice)
+        b.click = click;
+        b.waits = true;
+    }
+    if (!b.on && b.waits) {
+        const float slow = length ? 1.0f : kSlower;
+        b.on = true, b.waits = false, b.at = f.nowMs;
+        b.down = slow * compReal(v, kFxDuckAttack), b.held = b.down + slow * compReal(v, kFxDuckHold), b.back = length ? compReal(v, kFxDuckRelease) : kBackMs;
+    }
+    const float gone = (float)(f.nowMs - b.at);
+    if (gone > b.held + kGone * b.back) b.on = false;
+    return !b.on ? 0.0f : gone < b.down ? gone / b.down : gone <= b.held ? 1.0f : expf((b.held - gone) / b.back);
+}
 void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     int16_t v[kCompValues];
     easedComp(ui, v);
@@ -135,7 +159,7 @@ void drawPump(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     p.tails = compReal(v, kFxDuckTails) * 0.01f * depth;
     p.lane = lane;
     p.colours = colours;
-    p.dip = depth > 0.0f ? f.duck / depth : 0.0f;
+    p.dip = fmaxf(depth > 0.0f ? f.duck / depth : 0.0f, shownBow(f, v));
     p.pushDb = depth > 0.0f ? laneDb(f, p.by) + 20.0f * log10f(depth) : kUnheard;   // (at DEPTH 0 its kick moves nobody: the sun stays small)
     const Heard clock(kPumpKey, f.nowMs, nullptr);
     scenes::sunField(cv, views::backdropOf(core::unit::SunField + kCast), p, f.moves, clock.dtMs(), clock.opened());

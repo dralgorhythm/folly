@@ -69,7 +69,8 @@ void Ui::midiKnobs() {
         if (tp_.playing) touched();
         else wireTouched();
         undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Knob, i));
-        undo_.name(knobWords(pj_, g, l.knob).knob.c_str());
+        Str<40> what;   // (by the names a hand's turn has)
+        undo_.name(what.add(ofAll(l.knob) ? "ALL " : "").add(knobWords(pj_, g, l.knob).knob.c_str()).c_str());
         tempTurn(nullptr, v, &to);
         if (l.knob.unit == core::unit::Sampler) sampleKnobTurned(l.knob.at, kLanePageIds[l.knob.index / kParamsPerPage], l.knob.index % kParamsPerPage);
         dirty();
@@ -224,7 +225,8 @@ void Ui::midiControl(const midi::Control& c) {
             return;
         case midi::Ctl::Punch: {
             int16_t& v = pj_.fx.punch[kPunchAmount];
-            undo_.name(fxLabel(pj_.fx, FX_PUNCH, kPunchAmount));
+            Str<40> what;
+            undo_.name(what.add("ALL ").add(fxLabel(pj_.fx, FX_PUNCH, kPunchAmount)).c_str());
             if (v != c.value) { v = (int16_t)c.value; wireTouched(); dirty(); }   // (no toast: a pedal sweeps, and the desk draws the knob)
             return;
         }

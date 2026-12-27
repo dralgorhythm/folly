@@ -396,6 +396,12 @@ constexpr PageDef kPages[] = {
     {"MORE",   Group::Excite, {A_MOD, A_RES, A_PHASE, A_SPACE, B_MOD, B_RES, B_PHASE, B_SPACE}},   // EXCITE's second face
 };
 
+const char* needs(const int16_t* v, int p) {   // a tone has nothing for RES to ring at, and only a clap has bursts to space
+    const bool b = p == B_RES || p == B_SPACE;
+    if (p == A_RES || p == B_RES) return v[b ? B_SRC : A_SRC] < kNoiseLp ? "NOISE" : nullptr;
+    return (p == A_SPACE || p == B_SPACE) && v[b ? B_SHAPE : A_SHAPE] != kMulti ? "SHAPE MULTI" : nullptr;
+}
+
 }  // namespace
 
 // The four presets the kernel bounds pin (tests/engines/test_drum.cpp).
@@ -418,7 +424,7 @@ const EngineDesc kDesc = {
      {"DECAY", kPerHit | kPerBar, {A_DECAY, B_DECAY}, ListenLaw::Octaves, 1},
      {"BALANCE", kSmooth | kPerHit | kPerBar, {A_LEVEL, B_LEVEL}, ListenLaw::Balance, 0},
      {"BEND", kSmooth | kPerHit | kPerBar, {A_BEND, B_BEND}, ListenLaw::Scale, 0}},
-    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets),
+    init, compile, start, release, render, cost, shed, tail, level, presetRows(kPresets), needs,
 };
 
 }  // namespace drum

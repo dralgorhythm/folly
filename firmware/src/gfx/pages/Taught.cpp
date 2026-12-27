@@ -19,8 +19,7 @@ Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
     t.knob = w.knob;
     if (r.kind == KnobRef::World) t.where.add("WORLD ").ch((char)('A' + r.at)).add(": ");
     t.where.add(w.page.c_str());
-    const bool all = r.kind == KnobRef::Listen ? r.at >= kLanes : r.kind == KnobRef::Value && app::unitIsFx(r.unit) && r.unit != core::unit::FxAmp;
-    if (all) t.where.add(", WHOLE MIX");
+    if (app::ofAll(r)) t.where.add(", WHOLE MIX");
     else if (r.kind != KnobRef::World && r.kind != KnobRef::Master && r.kind != KnobRef::Morph && r.at < kLanes) t.lane = r.at;
     return t;
 }

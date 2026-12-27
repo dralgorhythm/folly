@@ -38,6 +38,7 @@ const char* colourPage(int i) {
 // The face of a sound key that holds a knob, behind the key's own name as the pill has it ("BODY · FILTER 2"): a sampler's by its page, an engine's by the row's list
 void soundPage(core::UnitId engine, int index, Text& out) {
     const bool sampler = engine == core::unit::Sampler;
+    if (sampler && index >= kLanePages * kParamsPerPage) return;   // (a line of MIDI.TXT nobody's knob wrote)
     const int from = sampler ? kLanePageIds[index / kParamsPerPage] : -1, page = from == PG_MOD ? PG_SFLT : from;   // (what is left of MOD is on FILTER: pageKnob)
     int n = 0;
     const engines::PageDef* const pages = enginePages(engine, &n);
@@ -77,7 +78,7 @@ DBOY_COLD KnobWords knobWords(const Project& pj, const SongKnob& k) {
             w.page.upper(d ? d->name : "FX");
             break;
         }
-        case MoveKind::Listen: depthLabel(pj, k.at, k.index, w.knob); w.page.upper("MOD"); break;
+        case MoveKind::Listen: if (k.index < cap::kMovers) depthLabel(pj, k.at, k.index, w.knob); w.page.upper("MOD"); break;
         case MoveKind::Fx: {
             const int row = fxLockRow(ParamId{k.unit, k.index});
             if (row < 0) { w.knob.upper("KNOB"); break; }

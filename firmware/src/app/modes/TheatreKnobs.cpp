@@ -60,7 +60,12 @@ void TheatreKnobs::bindings(Bind b[8]) const {   // count-ok: ModeController::bi
     if (gold(Main)) setBind(b, Main, BD::Master);
 }
 
-bool TheatreKnobs::describe(const Bind& b, int, Cell& c) const { return fx_.describe(b, c); }
+bool TheatreKnobs::describe(const Bind& b, int i, Cell& c) const {
+    if (b.id == FxMode::FxParam && i == Filter) return fx_.describeBand(b, c);   // (HOME's ALL FILTER, by the same name)
+    if (!fx_.describe(b, c)) return false;
+    if (b.id == FxMode::FxParam && i == Length) { c.label.clear(); c.label.add("PUMP LENGTH"); }
+    return true;
+}
 
 int TheatreKnobs::pageOf() const {
     static constexpr uint8_t kPage[kKnobs] = {MixPages::Filter, 0, MixPages::Eq, MixPages::Eq, MixPages::Comp, MixPages::Pump, MixPages::SendA, 0};

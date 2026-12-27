@@ -178,7 +178,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     float knobPlace(int encoder, float* stop = nullptr);
     int placeOfKnob(int own) const;   // where the page's own knob stands (UiKeys.cpp knobOrder)
     Mode mode() const { return ps.mode; }
-    int page() const { return ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; }   // the page whose scene is on show: it stays while the knobs are those behind it
+    int page() const { return ps.mode == Mode::Sound && holds_.front >= 0 && !holds_.seen ? holds_.front : ps.page; }   // the page whose scene is on show: with the knobs behind it, it stays until one of them turns
     int knobsPage() const { return ps.page; }   // the page whose knobs are in hand: the one behind page(), while the knob key holds it there
     int sel() const { return ps.sel; }
     int part() const { return curSound(); }   // the selected lane's sound

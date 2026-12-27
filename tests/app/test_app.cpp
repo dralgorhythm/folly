@@ -1525,7 +1525,7 @@ static void testTheatrePump() {   // a lane's PUMP says why when nothing would b
         r.ui->tick();
         r.ui->keyDown(Key::Spare);
         r.ui->tick();
-        ok(r.label(5) == "LENGTH", "the gold one: " + r.label(5));
+        ok(r.label(5) == "PUMP LENGTH", "the gold one: " + r.label(5));
         r.ui->turn(5, r.pj->fx.comp[kFxDuckRelease] > 60 ? -2 : 2);
         r.ui->keyUp(Key::Spare);
         return r.toast();
@@ -1567,7 +1567,7 @@ static void testTheatreLayers() {
     ok(r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1", "the lane's: " + r.labels(0) + "," + r.labels(4));
     const uint32_t lane = r.cell(0).col;
     r.ui->keyDown(Key::Spare);
-    ok(r.label(0) == "FILTER" && r.label(1) == "WIDTH" && r.label(2) == "LOW" && r.label(3) == "HIGH" && r.label(4) == "COMP" && r.label(5) == "LENGTH" && r.label(7) == "MAIN", "everything's: " + r.labels(0) + "," + r.labels(4));
+    ok(r.label(0) == "ALL FILTER" && r.label(1) == "WIDTH" && r.label(2) == "LOW" && r.label(3) == "HIGH" && r.label(4) == "COMP" && r.label(5) == "PUMP LENGTH" && r.label(7) == "MAIN", "everything's: " + r.labels(0) + "," + r.labels(4));
     ok(r.cell(0).col != lane && !r.cell(0).cuts, "in gold, and a click is one value");
     r.sv.now += 2000;
     r.ui->tick();
@@ -2182,6 +2182,8 @@ static void testCost() {
     }
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "LEVEL 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1", "MIX: LEVEL PAN LOW HIGH / COMP PUMP DELAY REVERB, all the lane's: " + r.labels(0) + "," + r.labels(4));
     r.turn(1, 3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: LANE 1 PAN") && !has(r.toast(), "PAN 1"), "and UNDO names the lane once: " + r.toast());
+    r.sv.now += 1000; r.ui->tick();
+    r.ui->keyDown(Key::Spare); r.turn(1, -3); r.ui->keyUp(Key::Spare); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: ALL WIDTH"), "a knob of everything's is named so: " + r.toast());
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     {   // the panel's ladder follows a sound's own knobs, as the instrument's does: the step a message names is the step taken
         Rig o;
@@ -2278,6 +2280,18 @@ static void testWaits() {
         ok(r.cell(w.knob).idle, name + " is dim while " + r.label(w.with) + " is " + r.val(w.with));
         r.turn(w.with, 5);
         ok(!r.cell(w.knob).idle, "and lit at " + r.val(w.with));
+    }
+    namespace dr = engines::drum;
+    Rig r;
+    Sound& s = r.pj->sounds[r.ui->sel()];
+    makeSound(s, core::unit::Drum, engines::paramsOf);
+    r.key(Key::Flt1); r.key(Key::Right);
+    const auto dim = [&](int knob) { r.ui->settle(); return r.cell(knob).idle; };
+    for (const bool b : {false, true}) {
+        const int res = b ? 5 : 1, space = b ? 7 : 3;
+        int16_t &src = s.params[b ? dr::B_SRC : dr::A_SRC], &shape = s.params[b ? dr::B_SHAPE : dr::A_SHAPE];
+        src = 0; shape = 0; ok(dim(res) && dim(space), r.label(res) + " waits for noise, " + r.label(space) + " for a clap");
+        src = 2; shape = 2; ok(!dim(res) && !dim(space), "... which they have");
     }
 }
 
@@ -2842,7 +2856,7 @@ static void testLearn() {
         r.mixPage(MixPages::Pump);
         learn(r, 5); cc(r, 70, 0); cc(r, 70, 90);
         r.key(Key::SongK);
-        ok(has(r.toast(), "UNDONE: HOLD"), "a sweep of gold PUMP's HOLD: " + r.toast());
+        ok(has(r.toast(), "UNDONE: ALL HOLD"), "a sweep of gold PUMP's HOLD: " + r.toast());
     }
     {   // TEMP held: what the controller moves goes home with the rest
         Rig r;
@@ -2982,6 +2996,11 @@ static void testLearn() {
         ok(again.count() == 1 && again.at(0).knob == k, "the card's file keeps it");
         t.rec[1].effect = core::unit::LaneRoom;
         ok(!knobSpot(*r.pj, 0, k, at), "another effect there: it does nothing");
+        // a line of MIDI.TXT that no knob wrote: a sampler's value past its pages. It is nobody's, and no table is read past its end to say so
+        // (a build with the address and undefined-behaviour checks is what sees the read; here, only that it stays nothing)
+        bool none = true;
+        for (int i = kLanePages * kParamsPerPage; i < 256; ++i) none &= !knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Sampler}, at);   // count-ok: a byte
+        ok(none, "a sampler's value past its pages is no knob");
     }
     {   // the file: junk is skipped, the longest list fits
         LearnedList l;

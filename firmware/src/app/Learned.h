@@ -35,6 +35,9 @@ struct KnobRef {
     bool operator==(const KnobRef& o) const { return kind == o.kind && at == o.at && index == o.index && unit == o.unit; }
 };
 
+// Whether it is a knob of the whole mix's: a shared effect's, or a gold mover's
+constexpr bool ofAll(const KnobRef& r) { return r.kind == KnobRef::Listen ? r.at >= cap::kLanes : r.kind == KnobRef::Value && unitIsFx(r.unit) && r.unit != core::unit::FxAmp; }
+
 namespace learned {
 
 // A sample, a wave: a choice from a list on the card, not a knob to sweep
@@ -77,7 +80,11 @@ DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot
     switch (k.kind) {
         case MoveKind::Slot: d = knobDef(k, engines::paramsOf); break;
         case MoveKind::Sound: case MoveKind::Colour:
-            if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
+            if (r.unit == core::unit::Sampler) {   // (0: the sample; past the pages: a line of MIDI.TXT nobody's knob wrote)
+                if (!r.index || r.index >= kLanePages * kParamsPerPage) return false;
+                range = samplerRange(r.index);
+                break;
+            }
             if (!(d = knobDef(k, engines::paramsOf)) || learned::picks(*d)) return false;
             break;
         default: break;   // (of the shared effects, what a step can lock is what a controller can have)
