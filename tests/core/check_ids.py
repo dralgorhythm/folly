@@ -213,10 +213,7 @@ def base_branch():
 
 def pushed_before():
     """The fixed base this CI run is held to: on a push, the commit before the push (github.event.before); on a pull request,
-    the base commit its merge ref was built on (pull_request.base.sha); on main, which runs on a clock and so covers several merges,
-    the last commit main passed on (MAIN_GREEN, from ci.yml). None for new branches or outside an event."""
-    if os.environ.get("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch"):
-        return os.environ.get("MAIN_GREEN") or None
+    the base commit its merge ref was built on (pull_request.base.sha). None for new branches or outside an event."""
     try:
         with open(os.environ.get("GITHUB_EVENT_PATH", "")) as f:
             ev = json.load(f)

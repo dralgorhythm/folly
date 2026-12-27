@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The checks that need no board. A pull request waits for --quick and the ARM build; main runs the rest once an hour (.github/workflows/ci.yml).
+# The checks that need no board. A pull request waits for --quick and the ARM build; main runs the rest after every merge (.github/workflows/ci.yml).
 #   tools/check_all.sh           all of it: before a release
 #   tools/check_all.sh --quick   what a pull request waits for: the host tests that share one build of the firmware, and the content's data; every sound measured too when it changes a
 #                                preset, a kit or a sample

@@ -34,6 +34,12 @@ def api(*args):
     return json.loads(subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True).stdout or "{}")
 
 
+def ours(pr):
+    """Stops on a branch that isn't this repository's: a trial runs the scripts and tests it carries, on this machine."""
+    if (pr["head"]["repo"] or {}).get("full_name") != pr["base"]["repo"]["full_name"]:
+        sys.exit(f"#{pr['number']} comes from a fork: read the change, then merge it on GitHub. Nothing of it is run here")
+
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True)
 
@@ -248,6 +254,7 @@ if __name__ == "__main__":
         sys.exit(self_test())
     if len(sys.argv) != 2 or not sys.argv[1].isdigit():
         sys.exit(__doc__)
+    ours(api(f"repos/{REPO}/pulls/{sys.argv[1]}"))
     wrong = findings(sys.argv[1])
     print(f"main plus #{sys.argv[1]}: " + (wrong or "nothing wrong that this can show"))
     sys.exit(1 if wrong else 0)

@@ -36,13 +36,13 @@ minutes under the sanitizers and prints the shortest list of actions for each fa
 ## What CI checks
 
 - **On a pull request:** the gate, and the ARM build with its memory and instruction counts when an input changed; the WASM build and Chrome only when the change edits them. A docs-only change stops after the text checks.
-- **On `main`, at most once an hour:** all of that, the tests the gate leaves out, every sound measured, the staged options, and the site in Chrome. A red `main` reverts the
-  culprit or opens a "main is red" issue, and merges wait while the gate or the ARM job is what's red. One owner repairs it, in one pull request merged with `--fix`: don't copy the fix into yours.
-  If yours was reverted, fix it and open a new one.
-- Starting `ci.yml` by hand on your branch runs everything there. Don't push just to run CI again: minutes are paid for.
+- **On `main`, after every merge:** the same, and the tests the gate leaves out, every sound measured, the staged options, and the site in Chrome. A red `main` opens a "main is red"
+  issue that names the commit, and merges wait while the gate or the ARM job is what's red. Run the failed jobs again once; failed twice, mend it or revert that commit, in one pull request
+  merged with `--fix`. Don't copy the fix into yours.
+- Starting `ci.yml` by hand on your branch runs everything there.
 - **A new test joins the gate by itself.** It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
   Before writing one, ask what would have to break for it to fail, and whether a test there already fails then.
-- **A check on `main` compares against a fixed base:** the last commit `main` passed on (`MAIN_GREEN`) or its own parent, never the moving `origin/main`.
+- **A check on `main` compares against a fixed base:** the commit before it, never the moving `origin/main`.
 - **Budgets** (`docs/LEDGER.md`): a kernel fails when your step makes it more than 3% dearer, when it is 10% over its row, or over its ceiling. Make it cheaper, or let `tools/arm_check.py --seed`
   write the row and say what it buys. A looser budget has its reason in the pull request.
 

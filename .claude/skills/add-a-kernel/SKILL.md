@@ -93,7 +93,7 @@ header wins and this skill gets fixed.
    the same output. Kernels never emit probes; tests that need to see why something was
    silenced read the host's `core/Probe.h` trace. Engines: identical second run.
 4. **Parity.** The same hit list (world) or render within tolerance (engine) from the WASM build. Your `tests/<folder>/test_*.cpp` runs there
-   unchanged (`tests/kernels.cmake`; CI's T3 and `check_all.sh` run it): `emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels`.
+   unchanged (`tests/kernels.cmake`; CI's web job and `check_all.sh` run it): `emcmake cmake -S tests -B build-kernels && cmake --build build-kernels && ctest --test-dir build-kernels`.
 5. **Cost.** Instructions per tick or per block from the ARM build under QEMU, recorded in the
    ledger; the unit estimate against the engine's cost gate (board DWT later, never a merge gate).
 6. **Its set.** The presets, kit and Starter that show it (`docs/PRESET_STRATEGY.md`); `tools/feature_sets.py check` names what is missing.

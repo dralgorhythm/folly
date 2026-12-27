@@ -154,7 +154,7 @@ Limits: K20's; in `new knobs gov` 0 late blocks in every part. `ALL OF THESE` is
 
 ### Staged changes (A/B builds)
 
-`main` builds the firmware, once an hour, with all the options that are OFF turned ON together, and a card's build, which must fit under the flash floor (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
+`main` builds the firmware, after every merge that touches it, with all the options that are OFF turned ON together, and a card's build, which must fit under the flash floor (`tools/staged_build.sh`), so declare a staged option as one `option(DBOY_... OFF)` line in `firmware/CMakeLists.txt`.
 
 Changes that only the board can judge land behind a CMake option that defaults to **OFF**, so main builds what was
 last verified. To test one, build it both ways from the same commit and install each by SD in turn:
