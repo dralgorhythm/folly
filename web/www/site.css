@@ -82,6 +82,5 @@ body.tool .strip .kept{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto
 @media (min-width:920px){ h2{font-size:46px} }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  #plate .coach{animation:none}
 }
 @media (max-width:350px){ body.site .menubar,.guide .menubar{font-size:calc(15px*var(--k,1));padding-left:16px;padding-right:16px} }
