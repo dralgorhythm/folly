@@ -321,8 +321,8 @@ void thanks(Canvas& cv, const app::Thank& k, float a01) {
     if (!k.name) {
         constexpr int kScale = 2;
         splash::drawWord(cv, (kWidth / art::kPx - splash::kWord.cols * kScale) / 2, 22, kScale);
-        cv.fill(kCentre - what / 2 - kPad, 150, what + 2 * kPad, 24, 0x141a40, a * 200 / 255, 10);
-        cv.text(fonts::kMono400_16, kCentre, 153, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
+        cv.fill(kCentre - what / 2 - kPad, 148, what + 2 * kPad, 26, 0x141a40, a * 200 / 255, 10);
+        cv.text(fonts::kMono400_16, kCentre, 150, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
         return;
     }
     const int name = Canvas::measure(fonts::kDisplay700_22, k.name, kLs), w = (name > what ? name : what) + 2 * kPad;
