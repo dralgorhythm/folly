@@ -176,6 +176,8 @@ def main(argv):
         pr = api(f"repos/{REPO}/pulls/{n}")
     if pr["state"] != "open":
         sys.exit(f"#{n} is {pr['state']}")
+    if merge_trial.from_fork(pr):
+        sys.exit(f"#{n} {merge_trial.FORK}")
     head, base = pr["head"]["sha"], pr["base"]["ref"]
     if pr.get("mergeable") is False:
         sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
