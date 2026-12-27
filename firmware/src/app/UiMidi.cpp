@@ -17,6 +17,7 @@ static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((u
 
 void Ui::midiIn(const midi::Event& e) {
     if (show_.on) return;   // (nobody is playing: a wire does not end the show, and changes nothing in it)
+    songs_.whole();
     if (e.type == midi::Type::ControlChange || e.type == midi::Type::ProgramChange || e.type == midi::Type::NoteOn) {
         came_ = {e, clock_.nowMs()};
         if (onCables()) dirty();
@@ -67,6 +68,7 @@ void Ui::cablesTick() {
 }
 
 void Ui::midiKnobs() {
+    songs_.whole();
     if (learnedDue_ && !tp_.playing && !exportSess_.running()) writeLearned();
     if (!tp_.playing && !exportSess_.running() && !(tp_.wires == cablesKept_) && clock_.nowMs() - turnAt_ >= kKeepMs) writeCables();   // (once, when the knob rests)
     if (morphWant_ >= 0) { const int cc = morphWant_; morphWant_ = -1; if (!exportSess_.running()) { ownSounds(); morphTo(cc); } }

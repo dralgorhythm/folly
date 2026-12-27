@@ -45,7 +45,7 @@ class SongLoads {
     // two songs it always brings the one with changes, where a press again brings the other.
     void load(bool wire = false);
     void tick();   // every pass: posts the song that waits once its samples are in, finishes the one that has landed
-    void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand: the board reads the panel ahead of tick(), so a song may be half in
+    void whole() { if (tp_.song.settled != tp_.song.landed) tick(); }   // before a hand or a wire, down or up: the board reads the panel ahead of tick(), so a song may be half in
     // UNDO or REDO of the change of song `t`, while playing and with the other song still beside this one: it is on its way back. False: not so.
     bool turnsBack(const Undo::Tag& t, bool again);
     bool posted() const { return next_.posted; }   // one has its bar line

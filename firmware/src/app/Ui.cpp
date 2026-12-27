@@ -1255,6 +1255,7 @@ void Ui::keyUp(Key k) {
     okNow();   // (it may start the show, which this key then belongs to)
     if (showTook((int)k, false)) return;
     if (holds_.rests == k) holds_.rests = Key::Count;
+    songs_.whole();
     letGo();
     undo_.more();
     if (k == Key::Rec && recHeld_) {
@@ -1550,6 +1551,7 @@ void Ui::tempUp() {
 void Ui::okNow() {
     if (!holds_.okWaits) return;
     holds_.okWaits = false;
+    songs_.whole();   // (every caller comes here ahead of its own)
     pressKey(Key::Ok);
 }
 
@@ -2996,6 +2998,7 @@ void Ui::layerDown(int i) {
 }
 
 void Ui::layerUp(int i) {
+    songs_.whole();
     if (onlyKey_ == i) onlyKey_ = -1;
     if (holds_.rolled == i) { holds_.rolled = -1; if (holds_.verb != Key::Count) verbLane(i); else groundKey(i); return; }
     if (keysPlay_ >> i & 1) {   // (first: whatever else the key's release does, its note ends)
