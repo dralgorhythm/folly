@@ -111,7 +111,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
                 const int far = p.gap / kDragShare, drag = far < kDragLeast ? kDragLeast : far;
                 nudge = (int)((r >> 24) % (uint32_t)(2 * drag + 1)) - drag;
                 out.mischiefFired = 1;
-                s.flared = 0;
+                if (s.flared >= kBatTicks) s.flared = 0;
             }
         }
         const uint8_t echo = p.bounce;

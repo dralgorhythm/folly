@@ -14,6 +14,8 @@ enum Channel : uint8_t { kFirst, kSecond, kTail, kChannels };   // by echo order
 constexpr int kPulses = 4;   // live rolls; a fifth shock takes over the quietest
 constexpr int kMaxRollBars = 4;   // every roll is silent within this many bars of its shock: a decay, never a drone
 
+constexpr int kBatTicks = 72;     // how long Milo's bat takes, there and back: a flare inside it doesn't start another
+
 struct Pulse {
     uint32_t wQ8;      // corridor width in ticks, Q8; 0 = not live
     uint16_t gap;      // ticks of the current flight (for PHASE and the face)
@@ -31,7 +33,7 @@ struct State {
     uint8_t quiet[kChannels];   // ticks since each channel last hit (saturates), for kMinHitGap across rolls
     // For the face only: nothing below decides a hit.
     uint8_t knobs[kKnobs];      // as last ticked: the small face has no others
-    uint8_t flared;             // ticks since Mischief flared an echo (saturates): the cat's paw
+    uint8_t flared;             // ticks since Milo began to bat at an echo Mischief flared (saturates)
 };
 static_assert(sizeof(State) <= cap::kWorldBytes, "Aftershock state over the world cap");
 

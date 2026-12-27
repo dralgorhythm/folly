@@ -2626,6 +2626,62 @@ static void testLearn() {
         ok(r.pj->fx.punch[kPunchAmount] == punch && r.ui->controllers().count() == 1, "a CC of the fixed map can learn too, and then has only that job");
         (void)before;
     }
+    // INFO held and a knob turned: the small ring forgets its controller or says that it has none, and never clears the lane (#2095)
+    for (const int where : {0, 1, 2}) {   // the lane's sound, the lane's knob on MIX, a gold one
+        Rig r;
+        if (where) r.mix(); else r.page(kFaceColour);
+        const int enc = where == 2 ? 7 : 0;
+        const std::string at = where == 2 ? "a gold knob: " : where ? "a lane's knob on MIX: " : "a sound's knob: ";
+        setSource(r.pj->grounds[0].lanes[0], SRC_STEPS);
+        setStepOn(stepAt(r.pj->grounds[0], 0, 0), true);
+        r.ui->undoing().start();
+        if (where == 2) { r.ui->keyDown(Key::Spare); r.ui->turn(enc, 1); r.ui->turn(enc, -1); }
+        r.ui->undoing().start();
+        const std::unique_ptr<Project> p0(new Project(*r.pj));
+        const auto ring = [&](const char* says) {
+            r.key(Key::Clear);
+            ok(!memcmp((const void*)p0->grounds, (const void*)r.pj->grounds, sizeof p0->grounds) && !r.ui->undoing().undos() && has(r.toast(), says), at + "the small ring says " + says + ": " + r.toast());
+        };
+        r.ui->keyDown(Key::Info);
+        r.ui->turn(enc, 1);
+        ok(has(r.toast(), "NOW MOVE A CONTROLLER"), at + r.toast());
+        ring("HAS NO CONTROLLER");
+        const std::string name = r.toast().substr(0, r.toast().find(" HAS"));
+        ring("HAS NO CONTROLLER");
+        cc(r, 76, 10);
+        ok(!r.ui->controllers().count(), at + "the ring ended the question");
+        r.ui->turn(enc, 1);
+        cc(r, 76, 10);
+        ok(r.ui->controllers().count() == 1 && has(r.toast(), ("CC 76 TURNS " + name).c_str()), at + "it is named as the ring named it, " + name + ": " + r.toast());
+        r.ui->turn(enc, 1);
+        ring("CC 76 FORGOTTEN");
+        ring("HAS NO CONTROLLER");
+        r.ui->keyUp(Key::Info);
+        if (where == 2) r.ui->keyUp(Key::Spare);
+        ok(!r.ui->controllers().count(), at + "forgotten");
+        r.key(Key::Clear);
+        ok(!has(r.toast(), "CONTROLLER") && (where || has(r.toast(), "EMPTIED")), at + "INFO let go, the ring is the lane's again: " + r.toast());
+    }
+    {   // every knob of the lane's sound and of MIX, a greyed one or one that nothing can learn too
+        Rig r;
+        setSource(r.pj->grounds[0].lanes[0], SRC_STEPS);
+        setStepOn(stepAt(r.pj->grounds[0], 0, 0), true);
+        int none = 0;
+        std::set<std::string> faces;
+        for (int pg = 0; pg < 24; ++pg) {   // (four faces of six places; a place with fewer comes round again)
+            const Place at[] = {Place::Excite, Place::Colour, Place::Movers, Place::Fx, Place::World, Place::Mix};
+            if (pg % 4 == 0) r.key(viewOf(at[pg / 4]).key); else r.key(Key::Right);
+            faces.insert(std::to_string(pg / 4) + r.labels(0) + r.labels(4));
+            for (int i = 0; i < 8; ++i) {
+                r.ui->keyDown(Key::Info); r.ui->turn(i, 1);
+                none += !has(r.toast(), "NOW MOVE");
+                r.key(Key::Clear); r.ui->keyUp(Key::Info);
+                ok(stepOn(stepAt(r.pj->grounds[0], 0, 0)) && has(r.toast(), "HAS NO CONTROLLER"), "page " + std::to_string(pg) + ", knob " + std::to_string(i) + ": " + r.toast());
+            }
+        }
+        ok(faces.size() >= 10, "faces seen: " + std::to_string(faces.size()));
+        ok(none > 0, "some of them cannot learn one: " + std::to_string(none));
+    }
     {   // TEMP held: what the controller moves goes home with the rest
         Rig r;
         r.mixPage(MixPages::SendA);

@@ -48,7 +48,6 @@
                            .text._ZN3app16encodePresetFile* .text._ZN3app17presetFileNameFor* .text._ZN3appL14writeIndexFile* .text._ZN3app11formatParam*)
     */src/app/SampleLib.cpp.*(.text._ZN3app9SampleLib* .text._ZN3app19buildFactorySamples* .text._ZN3app12_GLOBAL__N_13Gen* .text._ZZN3app12_GLOBAL__N_13Gen*)
     /* What a song's file is put right with as it is read, a sample's loop points, what is set up once at start-up, and the text of NEMDIAG.TXT. */
-    */src/app/Model.cpp.*(.text._ZN3app3v108sanitize* .text._ZN3app3v1012_GLOBAL__N_1*sanitize* .text._ZN3app*sanitize* .text._ZN3app9ampToSlot*)
     */src/app/FxParams.cpp.*(.text._ZN3app10sanitizeFx*)
     */src/app/Looper.cpp.*(.text._ZN3app14findLoopPoints* .text._ZN3appL10powerMatch* .text._ZN3appL9zeroMatch* .text._ZN3appL7alikeAt*
                            .text._ZN3appL13crossingsNear* .text._ZN3appL10energyOver*)
@@ -66,7 +65,8 @@
     */src/app/Knock.cpp.*(.text .text.*)
     */src/board/Diag.cpp.*(.text._ZN5board10formatDiag* .text._ZN5board8showDiag* .text._ZN5board10knobReport* .text._ZN5board13writeDiagFile*)
     /* What a page's knobs say, and what one press or the start-up runs. Passed on K12. Not Undo.cpp, Starters.cpp or CardTable::trade:
-       nearly all of each runs while the audio is held (undo alone 5.5 KB). */
+       nearly all of each runs while the audio is held (undo alone 5.5 KB). Nor Model.cpp and LedRules.cpp, which pack worst of all files: here their
+       12.8 KB of SDRAM would win 4.9 KB of flash (#1176). */
     */src/app/Bindings.cpp.*(.text .text.*)
     */src/app/StepNote.cpp.*(.text .text.*)
     */src/app/LaneNotes.cpp.*(.text .text.*)
@@ -77,13 +77,6 @@
     */src/app/Clipboard.cpp.*(.text .text.*)
     */src/app/HotSet.cpp.*(.text .text.*)
     */src/gfx/FontBits.cpp.*(.text .text.*)
-    */src/app/Model.cpp.*(.text._ZN3app3v109turnSteps* .text._ZN3app3v1011riddenPlace* .text._ZN3app3v109rideAsked* .text._ZN3app3v1011samplesUsed* .text._ZN3app3v1011makeProject* .text._ZN3app3v109makeSound*
-                          .text._ZN3app3v1010loopFitFor* .text._ZN3app3v109barsToFit* .text._ZN3app3v109groundFit* .text._ZN3app3v1011phraseInUse*
-                          .text._ZN3app3v1010sendsInUse* .text._ZN3app3v1010spreadHits* .text._ZN3app3v1011laneToSteps*
-                          .text._ZN3app3v1011sliceMapFor* .text._ZN3app3v1020clearLaneEngineLocks* .text._ZN3app3v1011lanePlaysOn*
-                          .text._ZN3app3v1013openLaneLocks* .text._ZN3app3v1011refreshIdle* .text._ZN3app3v1017keepLanesSounding*
-                          .text._ZN3app3v1012_GLOBAL__N_113defaultValues* .text._ZN3app13rowGroundBars* .text._ZN3app9movesSort*
-                          .text._ZN3app13putLaneEffect* .text._ZN3app8applyKit* .text._ZN3app13applyKitSound* .text._ZN3app5kitOf*)
     */src/app/Params.cpp.*(.text._ZN3app13applyPresetFx* .text._ZN3app13soundIsPreset* .text._ZN3app14presetMoversIn* .text._ZN3app12presetNextId*
                            .text._ZN3app11bringMovers* .text._ZN3app5fmtMs* .text._ZN3app5fmtHz* .text._ZN3app11presetsInit*
                            .text._ZN3app15parsePresetFile* .text._ZN3app11IndexWriter* .text._ZN3appL11readOneFile* .text._ZN3appL9stampFile*
