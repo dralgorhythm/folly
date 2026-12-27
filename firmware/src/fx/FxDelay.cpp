@@ -218,11 +218,13 @@ static __attribute__((noinline)) void readSides(const int16_t* rl, const int16_t
     }
 }
 
-// The model that plays, one copy for all six: it is asked for once a piece, not once a sample. A piece is read, crushed (LORES), sent out through the
+// The model that plays, one copy for all but one: it is asked for once a piece, not once a sample. A piece is read, crushed (LORES), sent out through the
 // loop's filters, and written back with the model's character; nothing it reads was written in it, so the stages can follow each other.
-// The outputs are not the inputs (FxSection's return and bus).
+// The outputs are not the inputs (FxSection's return and bus). TAPE has a copy of its own (1 KB, in ITCM), being what the dearest songs echo with: the code for all
+// six is 26 more lines to fetch in a block.
+template <int kOnly>
 __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR, float* outL, float* outR, int n, float g0, float gStep) {
-    const int M = model_;
+    const int M = kOnly < 0 ? model_ : kOnly;
     float tl, tr;
     targets(tl, tr);
     if (n != glideN_) {   // the call's block size is fixed in practice
@@ -426,7 +428,7 @@ float FxDelay::process(const float* inL, const float* inR, float* outL, float* o
     const float g0 = ret_.cur * duckG_.cur;
     const float g1 = ret_.advance(n) * duckG_.advance(n);
     const float gStep = (g1 - g0) / (float)n;
-    return run(inL, inR, outL, outR, n, g0, gStep);
+    return model_ == TAPE ? run<TAPE>(inL, inR, outL, outR, n, g0, gStep) : run<-1>(inL, inR, outL, outR, n, g0, gStep);
 }
 
 void FxDelay::wake() {
