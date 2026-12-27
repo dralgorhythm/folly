@@ -1,5 +1,6 @@
 // What a cable run counts (board/SessionParts.h Cables; docs/board_checks/cables.md): MIDI OUT cabled into MIDI IN and SYNC OUT into SYNC IN on one board,
-// so that what comes in can be held against what went out, and the log says pass or fail with nobody watching. Main loop. ctest midi_gear plays it.
+// so that what comes in can be held against what went out, and the log says pass or fail with nobody watching. And what an empty SYNC IN hears (Unplugged).
+// Main loop. ctest midi_gear plays both.
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
@@ -45,6 +46,13 @@ class CableCount {
         return snprintf(t, cap, "cables midi=%s sync=%s steps=%lu rate=%lu pulses_due=%lu pulses_in=%lu midi_out=%lu midi_in=%lu midi_errors=%lu loop_found=%lu notes_written=%lu notes_back=%lu\r\n",
                         in ? midi ? "PASS" : "FAIL" : "NONE", pulses_ ? sync ? "PASS" : "FAIL" : "NONE", (unsigned long)steps_, (unsigned long)rate, (unsigned long)due,
                         (unsigned long)pulses_, (unsigned long)out, (unsigned long)in, (unsigned long)errors, (unsigned long)found_, (unsigned long)written_, (unsigned long)back_);
+    }
+
+    // Nothing in SYNC IN while Folly follows it: no pulse, so no step. NONE: it didn't listen, so this says nothing
+    int emptyLine(char* t, size_t cap, const app::Transport& tp) const {
+        const bool listens = tp.playing && tp.clockExt == 2, started = tp.gstep >= 0 || steps_;
+        return snprintf(t, cap, "unplugged sync=%s listens=%d pulses_in=%lu started=%d steps=%lu\r\n", !listens ? "NONE" : pulses_ || started ? "FAIL" : "PASS",
+                        listens, (unsigned long)pulses_, started, (unsigned long)steps_);
     }
 
    private:

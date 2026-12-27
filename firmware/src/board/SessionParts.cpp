@@ -555,6 +555,9 @@ constexpr Part kCables[] = {
     {"CABLES, 24 A BEAT", 30, [](Panel& p) { pulsesOut(p, 4); }},
     {"CABLES, ITS PAGE", 30, [](Panel& p) { shiftTap(p.ui, app::Key::Info); }},
 };
+constexpr Part kUnplugged[] = {
+    {"SYNC IN, EMPTY", 60, [](Panel& p) { stop(p); p.tp.wires.reset(); p.tp.wires.set(app::Wire::PulsesIn, 1); play(p); }},   // 1: FOLLOW
+};
 // ---- songs saved and loaded while one plays. A press has its pass to itself: the row is found in the steps before it
 constexpr int kRowKnob = 4;   // count-ok: PROJECTS'
 constexpr int kSaveEvery = 6;   // steps of a second: the page and the row in the first, the press in the fourth
@@ -606,7 +609,7 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 
