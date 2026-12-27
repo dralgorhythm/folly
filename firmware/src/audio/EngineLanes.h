@@ -199,6 +199,7 @@ class EngineLanes {
         float panL = 1.0f, panR = 1.0f;           // COLOUR's gains at 0 dB (faderOutside: setGain scales them)
         bool compiled = false;
         bool stale = false;                       // the values moved and the base patch has not followed yet (settleChanges)
+        bool sure = false;                        // the base patch was made from values all inside their knobs' ranges, and they have not moved since (engines/InRange.h)
         int cap = 1;
         PatchBuf base;
         engines::colour::Patch cp{};
