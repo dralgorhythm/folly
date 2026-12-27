@@ -72,7 +72,7 @@ export const left = {
   "FACE BACK": ["Back", "part before", move], OK: ["OK", "yes", move], "FACE ON": ["On", "next part", move],
   COPY: ["Copy", "", move], "LANE DOWN": ["Lane down", "", move], PASTE: ["Paste", "", move],
   MUTE: ["Mute", "hold, tap lanes", hold], FILL: ["Fill", "hold, let go", hold], TEMP: ["Temp", "hold: try it", hold],
-  KNOBS: ["Knobs", "hold: a level up", plain],
+  KNOBS: ["Knobs", "hold: eight more", plain],
 };
 export const right = {
   PROJECTS: ["Songs", "", page], SOUNDS: ["Sounds", "", page], DECK: ["Deck", "hold: your cards", page],
