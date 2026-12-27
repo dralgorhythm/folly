@@ -35,7 +35,8 @@ the ordered code and the code in RAM_D1 to D3 lie, for the cache's sets are chos
 COSTS below were fitted to 26 timings of cards K7 and K10 (docs/BOARD_TESTING.md): 10% off on average, up to a third on the small parts. Trust a
 difference between two builds more than one number, and a card more than either. Room is what could still be added to every block: `alone` before the
 dearest block takes 93%, late in a build that makes no block ahead (there the load control acts at 85 to 90%, cost/Governor.h), and `ahead` before a block is late or the sound takes 75% of the
-processor. Sound is made one block ahead (DBOY_AUDIO_AHEAD), so a block over its own time borrows from the next.
+processor. A line of code from RAM_D1 costs what a line of data from there does, one memory over one bus: no card has timed it by itself. RAM_D2's and
+RAM_D3's cost what flash's do (card K16). Sound is made one block ahead (DBOY_AUDIO_AHEAD), so a block over its own time borrows from the next.
 
 FIRMWARE_BUILD (default firmware/build) as for qemu_kernels.py. About three minutes on four cores.
 """
@@ -47,7 +48,7 @@ import starters
 from gen_itcm import ALIGN, ITCM_LD, write_list
 from mem_ratchet import itcm_budget
 
-COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "flash": 60}   # cycles
+COSTS = {"insn": 1.4, "sdram.load": 130, "sdram.store": 130, "sdram.back": 20, "axi.load": 15, "axi.store": 15, "axi.code": 15, "flash": 60}   # cycles
 BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
@@ -92,7 +93,7 @@ def layout(at):
     """qemu_kernels.LINKER with the board's fast memories: DTCM apart from the rest, the ITCM list in one piece, and the ordered code and RAM_D1 to D3's in the
     sets of the instruction cache where the firmware (its symbols: `at`) has them."""
     out = qk.LINKER
-    placed = " ".join(f". = ALIGN({CACHE_WAY}) + {at[first] % CACHE_WAY}; INCLUDE {name}" for first, name in [(first, name) for first, _, name in RAM_CODE] + [("_sorder", "code_order.ld")])
+    placed = " ".join(f". = ALIGN({CACHE_WAY}) + {at[first] % CACHE_WAY}; {first}0 = .; INCLUDE {name} {first}1 = .;" for first, name in [(first, name) for first, _, name in RAM_CODE] + [("_sorder", "code_order.ld")])
     for was, now in (("ORIGIN = 0x20000000, LENGTH = 4M", "ORIGIN = 0x20000000, LENGTH = 3M DTCM (rwx) : ORIGIN = 0x20300000, LENGTH = 1M"),
                      (".text : { KEEP(*(.vectors)) ", ".text : { KEEP(*(.vectors)) . = ALIGN(8); boardClock = .; KEEP(*(.boardclock)) . = ALIGN(32); itcm0 = .; "
                                                       "*(.itcm*) INCLUDE itcm_functions.ld . = ALIGN(32); itcm1 = .; " + placed + "\n"),
@@ -134,7 +135,7 @@ class Board:
                 a = int(p[0], 16) & (~1 if p[2] in "tTwW" else ~0)
                 place[p[3]] = a
                 self.symbols.append((a, a + int(p[1], 16), p[3]))
-        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},rest={place.get('boardRest', 0):x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x}," + \
+        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},rest={place.get('boardRest', 0):x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x},d10={place['_sd1code0']:x},d11={place['_sd1code1']:x}," + \
             ",".join(f"{k}={v}" for k, v in COSTS.items())
 
     def run(self, args, plugin=None):
@@ -383,7 +384,7 @@ def why(board, tmp, row, block, blocks, slots, control, cards, knobs):
             continue
         kinds[kind] += n
         code[board.name(pc)] += cost
-        if kind != "flash":
+        if kind not in ("flash", "axi.code"):
             data[board.name(a)] += cost
     print("lines fetched:", ", ".join(f"{k} {n:.0f}" for k, n in kinds.most_common()), f"= {100 * sum(code.values()) / BLOCK:.1f}% of a block")
     for title, count in ((f"code that ran, {100 * sum(ran.values()) / BLOCK:.1f}% of a block", ran), ("code that waited", code), ("data it waited for", data)):
