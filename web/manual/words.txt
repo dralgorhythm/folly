@@ -798,6 +798,7 @@ EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one 
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
 AgainReplaces: There is another song in that slot. Press the same keys again to replace it.
+AgainSavesOver: You have changed this song since you saved it. Press the same keys again to save over the older one: {{key:UNDO}} cannot bring that back.
 SongNoSlot: The new song you just left found every slot taken. {{key:UNDO}}, the right S, brings it back until you switch off. Then save it over a song you can lose.
 WorkNoSlot: You started with another song, and the card still had one that you never saved. Every slot was taken, so it is gone.
 NoEmptySlot: All your slots are full. Turn {{knob:PROJECTS/ROW}} to one you can lose, and save there.

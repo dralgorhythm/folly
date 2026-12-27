@@ -1115,6 +1115,7 @@ void Ui::keyDown(Key k) {
     if (learnKey(k)) return;
     const bool takes = k == Key::Ok && holds_.verb == Key::Clear;   // (the small ring held + three bars: the same two again answer what they asked)
     if (k != Key::Clear && !takes) deleteAsked_ = -1;
+    if (!askOpen()) ask_ = Ask::None;   // (its words have gone: the key is only itself)
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
     if (k != Key::Shift && !(takes && (ask_ == Ask::Forget || ask_ == Ask::Sockets)) && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground || ask_ == Ask::Lane ? Key::Clear : Key::Ok) || (ask_ == Ask::Lane && ps.shift))) letAskGo();   // (the small ring alone is the lane's)
     if (k != Key::Ok) holds_.verbUp = 0;   // (three bars after another key is that key's, not rolled off C, P or a dot)
@@ -1862,10 +1863,11 @@ void Ui::letAskGo() {
 }
 
 // True on the second press; the first says `question` and waits.
-bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
+bool Ui::askOpen() const { return ask_ != Ask::None && clock_.nowMs() - askAt_ < kAskMs && toasts_.holds(askAt_ + kAskMs); }   // (another message took its place, a controller's say: it is asked again)
+bool Ui::confirmed(Ask what, int on, Toast question, const char* name, uint32_t bounceMs) {
     const uint32_t now = clock_.nowMs();
-    const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs && toasts_.holds(askAt_ + kAskMs);   // (another message took its place, a controller's say: it is asked again)
-    if (open && now - askAt_ < (what == Ask::Forget ? kForgetBounceMs : kBounceMs)) return false;   // a bounce of the press that asked (longer where UNDO does not reach: two quick taps are no answer)
+    const bool open = askOpen() && ask_ == what && askOn_ == on;
+    if (open && now - askAt_ < (bounceMs ? bounceMs : what == Ask::Forget ? kForgetBounceMs : kBounceMs)) return false;   // a bounce of the press that asked (longer where UNDO does not reach: two quick taps are no answer)
     if (open) { ask_ = Ask::None; return true; }
     ask_ = what;
     askOn_ = on;
@@ -2059,8 +2061,8 @@ void Ui::saveSlot() {
     SlotInfo there;
     songs_.leftEnds(true);   // (it may be on its way to this slot)
     cardSlots_.look(i);   // (it may not have answered when the card came back)
-    const bool over = cardSlots_.info(i, there) && (i != undo_.beside.slot || !onItsTape() || edited());   // another song is in that slot, or this one as it was
-    if (over && !confirmed(Ask::Save, i, Toast::AgainReplaces, there.name)) return;
+    const bool other = i != undo_.beside.slot || !onItsTape();   // another song is in that slot; else this one, as it was
+    if (cardSlots_.info(i, there) && (other || edited()) && !confirmed(Ask::Save, i, other ? Toast::AgainReplaces : Toast::AgainSavesOver, there.name, other ? kForgetBounceMs : kBounceMs)) return;
     writeTake();   // (what is being recorded is in the song that is saved)
     SlotInfo prev;
     const bool had = cardSlots_.info(i, prev);
@@ -2189,6 +2191,18 @@ void Ui::undo(bool again) {
     if (kitPending(tp_.kit)) { say(Toast::KitLanding); return; }   // (it would land over the redo)
     if (undo_.away()) { undoDue_ = again ? DueRedo : DueUndo; return; }
     undoNow(again);
+}
+
+// Playing, one press too many and something set minutes ago would jump in front of everybody: true, it has asked.
+bool Ui::oldAsks(const Undo::Tag& t) {
+    const uint32_t now = clock_.nowMs();
+    oldGoesOn_ = oldGoesOn_ && now - oldAt_ < kOldGoesOnMs;
+    if (!oldGoesOn_ && now - t.at >= kOldMs) {
+        if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoOlder, t.name.c_str())) return true;
+        oldGoesOn_ = true;
+    }
+    oldAt_ = now;
+    return false;
 }
 
 bool Ui::callOff() {
@@ -2321,6 +2335,7 @@ void Ui::undoNow(bool again) {
     }
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
+    if (!again && leavesMade(t)) return;
     const bool song = t.kind == Undo::Kind::Song;
     if (!again && song && (onCables() || onTaught())) {   // the device's pages: what is not theirs is asked about, before a whole song goes
         if (!confirmed(Ask::Song, undo_.undos() * 2, (onCables() ? wiresBack_ : goneBack_) ? Toast::UndoOlder : Toast::UndoNotThat, t.name.c_str())) return;
@@ -2330,15 +2345,7 @@ void Ui::undoNow(bool again) {
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;
         stop();
     }
-    if (!song && !again && tp_.playing) {   // one press too many, and something set minutes ago jumps in front of everybody
-        const uint32_t now = clock_.nowMs();
-        oldGoesOn_ = oldGoesOn_ && now - oldAt_ < kOldGoesOnMs;
-        if (!oldGoesOn_ && now - t.at >= kOldMs) {
-            if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoOlder, t.name.c_str())) return;
-            oldGoesOn_ = true;
-        }
-        oldAt_ = now;
-    }
+    if (!song && !again && tp_.playing && oldAsks(t)) return;
     if (song) songs_.goes();
     if (song) kitHome();
     if (song) {
@@ -3228,6 +3235,7 @@ void Ui::tick() {
         undoDue_ = DueNone;
         undoNow(again);
     }
+    madeGoes();
     if (fillRepost_) postFill(fillHold_);
     const uint32_t now = clock_.nowMs();
     movesTick(now);
