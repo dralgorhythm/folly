@@ -115,16 +115,15 @@ DBOY_COLD inline void tempHome(Project& pj, const TempLog& t) {
     for (int i = 0; i < t.n; ++i) if ((all || t.e[i].glide) && tempMine(pj, t, t.e[i])) tempPut(pj, t.e[i], t.e[i].home);
 }
 
-// A kit landed: the edits on the sounds and the effects held the old kit's values, and are void. `home`: they go home in it first (the old kit
+// A kit landed: the edits on the sounds, the effects and the mix's movers held the old kit's values, and are void. `home`: they go home in it first (the old kit
 // is kept, app/KitSwap.h).
 // `lane`: that lane's sound alone.
 DBOY_COLD inline void tempVoid(TempLog& t, Project* home = nullptr, int lane = -1) {
-    constexpr size_t kFrom = parts::kSounds, kFxAt = parts::kFx;
     if (!tempAway(t) && !t.gliding) return;
     bool any = false;
     for (int i = 0; i < t.n; ++i) {
         const uint32_t off = t.e[i].off;
-        if (lane >= 0 ? ofLaneSound(off, lane) : (off >= kFrom && off < kFrom + sizeof(Project::sounds)) || (off >= kFxAt && off < kFxAt + sizeof(Project::fx))) {
+        if (lane >= 0 ? ofLaneSound(off, lane) : parts::ofKit(off, off + 1)) {
             if (home && tempMine(*home, t, t.e[i])) tempPut(*home, t.e[i], t.e[i].home);
             t.e[i].off = kTempVoid;
             any = true;
@@ -257,9 +256,10 @@ class TempOverlay : public Overlay {
 // scope(off, len, wide, glide): a run of values TEMP may take (glide: GLIDE glides them); guard(off, len): bytes a TEMP move never changes.
 // `kinds` (tempKinds), the low half: the sounds a sampler plays (bit = sound). A sampler keeps part-wide settings in its GLOBAL page (level, bend
 // range, tuning), which are guarded; an engine's values there are its own parameters 64 to 71, in scope as the rest (release review A18).
-// The high half of `kinds`: the lanes that hold effects of their own; one without any has nothing there to look through.
+// The high half of `kinds`: the lanes that hold effects of their own; one without any has nothing there to look through. The bit after the
+// lanes': the mix has a mover (without one all four are setup).
 constexpr uint32_t kTempEffects = 0xFFFF0000u;   // count-ok: every lane may
-static_assert(cap::kLanes <= 16, "tempKinds has two bits a lane");   // count-ok: half a word
+static_assert(kMixLane < 16, "tempKinds has two bits a lane, and one for the mix");   // count-ok: half a word
 template <class Scope, class Guard>
 constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds = kTempEffects) {
     constexpr size_t kSounds = parts::kSounds;
@@ -302,6 +302,13 @@ constexpr void tempRanges(int gi, Scope&& scope, Guard&& guard, uint32_t kinds =
         }
         guard(s + offsetof(Sound, engine), offsetof(Sound, mute) - offsetof(Sound, engine));   // engine, preset, VOICES, PRIORITY (mute: a landing's)
         guard(s + offsetof(Sound, midiCh), 2);
+    }
+    if (!((kinds >> (16 + kMixLane)) & 1)) guard(parts::kMixMovers, sizeof(Project::mixMovers));
+    else for (int k = 0; k < cap::kMovers; ++k) {   // the mix's movers, as a lane's
+        const size_t c = parts::kMixMovers + (size_t)k * sizeof(Mover);
+        guard(c, offsetof(Mover, depth));
+        scope(c + offsetof(Mover, depth), 2, 2, true);
+        guard(c + offsetof(Mover, rate), sizeof(Mover) - offsetof(Mover, rate));
     }
     {   // the shared effects: every value but the setup ones
         const size_t f = parts::kFx;
@@ -372,10 +379,11 @@ inline void eachChanged(const uint8_t* was, const uint8_t* now, size_t len, int 
     }
 }
 
-// The sounds a sampler plays and the lanes with effects of their own, for tempRanges. (Both ids are guarded, so the answer holds through a turn TEMP takes.)
+// The sounds a sampler plays, the lanes with effects of their own and whether the mix has a mover, for tempRanges. (All of it is guarded, so the answer holds through a turn TEMP takes.)
 inline uint32_t tempKinds(const Project& pj) {
     uint32_t m = 0;
     for (int i = 0; i < cap::kLanes; ++i) m |= (pj.sounds[i].engine == core::unit::Sampler ? 1u << i : 0u) | (pj.sounds[i].slots.any() ? 0x10000u << i : 0u);
+    for (const Mover& v : pj.mixMovers) if (v.source != MSRC_OFF) m |= 0x10000u << kMixLane;
     return m;
 }
 

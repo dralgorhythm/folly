@@ -3,11 +3,12 @@
 #include <math.h>
 #include <string.h>
 
-#include "app/FxSettings.h"
+#include "app/FxParams.h"
 #include "app/ListenFrom.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "app/WorldWord.h"
+#include "app/modes/MixPages.h"
 #include "app/modes/SlotPages.h"
 #include "app/modes/SoundMode.h"
 #include "core/Id.h"
@@ -29,6 +30,9 @@ const char* const kFollowNames[kMoverFollows] = {"SMOOTH", "PER HIT", "PER BAR"}
 constexpr uint8_t kTargets[] = {MTGT_FILTER, MTGT_PITCH, MTGT_PAN, MTGT_LEVEL, MTGT_SEND_A, MTGT_SEND_B, MTGT_LOW, MTGT_MID, MTGT_HIGH, MTGT_COMP, MTGT_PUMP, 0, 1, 2, 3, 4, 5};
 constexpr int kTargetCount = sizeof kTargets;
 static_assert(kTargetCount == kLaneTargets + cap::kListenPoints, "every target is on TO");
+// TO of the gold ones
+constexpr uint8_t kMixOrder[] = {MIX_FILTER, MIX_RESO, MIX_LOW, MIX_MID, MIX_HIGH, MIX_WIDTH, MIX_INTO, MIX_PUMP};
+static_assert(sizeof kMixOrder == kMixTargets, "every one is on TO");
 constexpr int kAllTargets = kTargetCount + cap::kLaneFx * kSlotReach;
 constexpr uint8_t targetAt(int i) { return i < kTargetCount ? kTargets[i] : slotTarget((i - kTargetCount) / kSlotReach, (i - kTargetCount) % kSlotReach); }
 
@@ -61,7 +65,18 @@ int fadePlace(uint16_t ms) { return clampi((int)lroundf(sqrtf((float)ms / (float
 
 }  // namespace
 
+// The knob of the shared effects behind a gold target; its own name, where the pages call it otherwise than the table
+struct MixKnob { uint8_t view, index; const char* name; };
+static MixKnob mixKnob(uint8_t target) {
+    static constexpr MixKnob k[] = {{FX_PUNCH, kPunchAmount, "FILTER"}, {FX_PUNCH, kPunchReso, nullptr}, {FX_PUNCH, kPunchWidth, nullptr}, {FX_PUNCH, kPunchLow, nullptr},
+                                    {FX_PUNCH, kPunchMid, nullptr}, {FX_PUNCH, kPunchHigh, nullptr}, {FX_PUNCH, kPunchInto, "REVERB"}, {FX_COMP, kFxDuckDepth, "PUMP"}};
+    static_assert(sizeof k / sizeof k[0] == kMixTargets, "a row each, in MixTarget's order");
+    return k[target - MIX_FILTER];
+}
+
 bool MoversMode::reaches(uint8_t target) const {
+    if (isMixTarget(target)) return target > MIX_RESO || p_.project().fx.punch[kPunchModel] == 0;   // count-ok: FILTER; REPEAT and TAPE are held at a place, not swept
+    if (mix_) return false;
     const engines::EngineDesc* d = engines::find(p_.sound().engine);
     const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
     if (target < cap::kListenPoints) return pt && pt[target].name;
@@ -85,6 +100,7 @@ const core::ParamDef* MoversMode::slotDef(uint8_t target) const {
 void MoversMode::targetName(uint8_t target, Text& out) const {
     static const char* const kNames[] = {"PITCH", "FILTER", "LEVEL", "PAN"};
     const engines::ListenPoint* pt = engines::pointsOf(p_.sound().engine);
+    if (isMixTarget(target)) { const MixKnob k = mixKnob(target); out.add(k.name ? k.name : fxDef(k.view, k.index).name); return; }
     if (target < cap::kListenPoints) out.add(pt && pt[target].name ? pt[target].name : "-");
     else if (target == MTGT_PUMP) out.add("PUMP");
     else if (target >= MTGT_LOW && target <= MTGT_COMP) out.add(engines::colour::kParamDefs[engines::colour::LOW + target - MTGT_LOW].name);
@@ -97,6 +113,13 @@ void MoversMode::targetName(uint8_t target, Text& out) const {
 void MoversMode::targetRest(uint8_t target, Text& out) const {
     namespace colour = engines::colour;
     targetName(target, out);
+    if (isMixTarget(target)) {
+        const MixKnob k = mixKnob(target);
+        out.ch(' ');
+        const int v = fxValues(p_.project().fx, k.view, 0)[k.index];
+        if (target == MIX_FILTER && !punchAmount(v)) out.add("OFF"); else formatFx(out, fxDef(k.view, k.index), v);
+        return;
+    }
     const Sound& s = p_.sound();
     const engines::EngineDesc* d = engines::find(s.engine);
     const core::ParamDef* def = nullptr;
@@ -130,6 +153,14 @@ Mover MoversMode::readied(int i) const {
     m.rate = core::kTicksPerBar;
     m.source = moverWave(Wave::Sine);
     m.target = MTGT_FILTER;
+    if (mix_) {   // a slow sweep of it all, the sides that open and close, a World on the treble, and the echoes into the reverb as ENERGY rises
+        static constexpr uint8_t kTo[cap::kMovers] = {MIX_FILTER, MIX_WIDTH, MIX_HIGH, MIX_INTO};
+        m.target = kTo[i];
+        m.rate = (int16_t)(core::kTicksPerBar * (i ? 2 : 4));   // count-ok: bars
+        if (i == 2) m.source = moverWorld(0, 0);
+        else if (i == 3) m.source = MSRC_ZERO + 2;   // count-ok: ENERGY (app/ListenFrom.h)
+        return m;
+    }
     if (i == 1) {   // a vibrato on each note; a tremolo where the sound does not bend
         const bool bends = reaches(MTGT_PITCH);
         m.target = bends ? MTGT_PITCH : MTGT_LEVEL;
@@ -142,7 +173,7 @@ Mover MoversMode::readied(int i) const {
 }
 
 Mover MoversMode::mover(int i) const {
-    const Mover& m = p_.sound().movers[i];
+    const Mover& m = all(lane())[i];
     return m.source == MSRC_OFF ? readied(i) : m;
 }
 
@@ -154,9 +185,9 @@ float MoversMode::cycleMs(int bpm) const {
 }
 
 float MoversMode::shape(int i) const {
-    const Mover m = p_.sound().movers[i];
+    const Mover m = all(lane())[i];
     if (m.source == MSRC_OFF || !m.depth || !reaches(m.target)) return 0.0f;
-    const float v = p_.status().moverNow(p_.curSound(), i).out, d = fabsf((float)m.depth) * 0.001f;
+    const float v = p_.status().moverNow(lane(), i).out, d = fabsf((float)m.depth) * 0.001f;
     return m.target == MTGT_PITCH ? v / d : v;   // (PITCH takes the square of its DEPTH: audio/Movers.h reach)
 }
 
@@ -177,9 +208,10 @@ bool MoversMode::span(const Bind& b, const Mover& m, int& v, int& lo, int& hi) c
         case Rate:
             if (wave) { v = ratePlace(m.rate); hi = kRates - 1; }
             else if (hitLane(m.source) >= 0) { hi = kBeatCount - 1; v = clampi(ratePlace(m.rate), 0, hi); }
-            else { const auto* const at = m.target < cap::kListenPoints && reaches(m.target) ? engines::pointsOf(p_.sound().engine) : nullptr; v = at ? moverFollow(m.follow, at[m.target].modes) : m.follow; hi = kMoverFollows - 1; }
+            else { v = moverFollow(m.follow, follows(m.target)); hi = kMoverFollows - 1; }
             return true;
         case To:   // (to the last one the lane has, so the knob's travel is the choice there is)
+            if (mix_) { hi = kMixTargets - 1; for (v = hi; v && kMixOrder[v] != m.target; --v) {} return true; }
             for (hi = kAllTargets - 1; hi >= kTargetCount && !reaches(targetAt(hi)); --hi) {}
             for (v = 0; v < hi && targetAt(v) != m.target; ++v) {}
             return true;
@@ -187,7 +219,7 @@ bool MoversMode::span(const Bind& b, const Mover& m, int& v, int& lo, int& hi) c
         case Skew: v = m.skew; hi = kMoverDepth; if (m.source != moverWave(audio::Wave::Random)) lo = -kMoverDepth; else if (v < 0) v = 0; return wave;
         case Phase: v = m.phase; hi = kMoverPhase - kDetent; return wave;
         case Fade: v = fadePlace(m.fade); hi = kFades; return true;
-        case Start: v = m.start < audio::kWaveStarts ? m.start : 0; hi = audio::kWaveStarts - 1; return wave;
+        case Start: v = m.start < audio::kWaveStarts ? m.start : 0; hi = audio::kWaveStarts - 1; return wave && !mix_;
         default: return false;
     }
 }
@@ -199,7 +231,7 @@ float MoversMode::bar(const Bind& b) const {
     return place(b, v, lo, hi) ? (float)(v - lo) / (float)(hi - lo) : -1.0f;
 }
 
-float MoversMode::live(const Bind& b) const { return b.id == Depth && p_.sound().movers[b.arg].depth ? 0.5f + 0.5f * shape(b.arg) : -1.0f; }
+float MoversMode::live(const Bind& b) const { return b.id == Depth && all(lane())[b.arg].depth ? 0.5f + 0.5f * shape(b.arg) : -1.0f; }
 
 void MoversMode::depthText(const Mover& m, Text& out) const {
     if (!m.depth) { out.add("OFF"); return; }
@@ -214,11 +246,12 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
     const Mover m = mover(b.arg);
     const bool wave = isWave(m.source);
     c.bar = bar(b);
+    if (mix_) c.col = MixPages::kEverything;
     c.middle = b.id == Depth || (b.id == Skew && m.source != moverWave(audio::Wave::Random));
-    if (c.bar < 0.0f) { c.dis = true; c.why = b.id == Depth ? Toast::SoundLacksIt : Toast::OnlyAWave; }
+    if (c.bar < 0.0f) { c.dis = true; c.why = b.id == Depth ? mix_ ? Toast::ModelNotFilter : Toast::SoundLacksIt : b.id == Start && wave ? Toast::MixHasNoHits : Toast::OnlyAWave; }
     switch (b.id) {
         case Depth:
-            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add(m.target < MTGT_SLOT ? "TO " : "").add(to.c_str()); }   // (an effect and its knob fill the label)
+            if (face_ == ALL) { Text to; targetName(m.target, to); c.label.add(m.target < MTGT_SLOT || mix_ ? "TO " : "").add(to.c_str()); }   // (an effect and its knob fill the label)
             else c.label.add("DEPTH");
             if (c.dis) c.value.ch('-');
             else depthText(m, c.value);
@@ -260,10 +293,10 @@ bool MoversMode::describe(const Bind& b, int, Cell& c) const {
         case Fade:
             c.label.add(wave ? "FADE" : "GLIDE");
             if (!m.fade) c.value.add("OFF"); else if (m.fade < 1000) c.value.num(m.fade).add(" ms"); else c.value.fixed((float)m.fade * 0.001f, 1).add(" s");
-            if (wave && m.start != (uint8_t)audio::WaveStart::EachNote && m.start != (uint8_t)audio::WaveStart::Once) { c.dis = true; c.why = Toast::FadeNeedsNote; }   // (a wave with the song has no beginning)
+            if (wave && m.start != (uint8_t)audio::WaveStart::EachNote && m.start != (uint8_t)audio::WaveStart::Once) { c.dis = true; c.why = mix_ ? Toast::MixHasNoHits : Toast::FadeNeedsNote; }   // (a wave with the song has no beginning)
             if (!wave && !glides(m)) { c.dis = true; c.why = Toast::GlideNeedsSmooth; }
             break;
-        default: c.label.add("START"); c.value.add(c.dis ? "-" : kStartNames[m.start < audio::kWaveStarts ? m.start : 0]); break;
+        default: c.label.add("START"); c.value.add(!wave ? "-" : kStartNames[mix_ ? 0 : m.start < audio::kWaveStarts ? m.start : 0]); break;
     }
     return true;
 }
@@ -281,7 +314,8 @@ void MoversMode::sourceName(uint8_t source, Text& out) const {
 }
 
 int MoversMode::aim(uint8_t target, int d) {
-    Mover* const all = p_.sound().movers;
+    mix_ = isMixTarget(target);
+    Mover* const all = this->all(lane());
     const auto rests = [&](int i) { return all[i].source == MSRC_OFF || !all[i].depth; };
     int at = -1;
     for (int i = 0; i < cap::kMovers && at < 0; ++i) if (!rests(i) && all[i].target == target) at = i;
@@ -296,30 +330,37 @@ int MoversMode::aim(uint8_t target, int d) {
     return at;
 }
 
+int MoversMode::lane() const { return mix_ ? kMixLane : p_.curSound(); }
+Mover* MoversMode::all(int lane) const { return lane == kMixLane ? p_.project().mixMovers : p_.project().sounds[lane].movers; }
+
+uint8_t MoversMode::follows(uint8_t target) const {
+    if (isMixTarget(target)) return engines::kSmooth | engines::kPerBar;   // (the mix has no hit of its own)
+    const auto* const at = target < cap::kListenPoints ? engines::pointsOf(p_.sound().engine) : nullptr;   // (none: another song has landed)
+    return at ? at[target].modes : (uint8_t)((1u << kMoverFollows) - 1);
+}
+
 void MoversMode::setFace(int f) {
     if (f != face_ && p_.ps.mode == Mode::Movers) p_.uncovers(f > face_ ? 1 : -1);
     face_ = (uint8_t)f;
 }
 
 bool MoversMode::glides(const Mover& m) const {
-    const auto* const at = m.target < cap::kListenPoints ? engines::pointsOf(p_.sound().engine) : nullptr;
-    const uint8_t modes = at ? at[m.target].modes : (uint8_t)((1u << kMoverFollows) - 1);
-    return moverFollow(hitLane(m.source) >= 0 ? (int)MFOL_SMOOTH : m.follow, modes) == MFOL_SMOOTH;
+    return moverFollow(hitLane(m.source) >= 0 ? (int)MFOL_SMOOTH : m.follow, follows(m.target)) == MFOL_SMOOTH;
 }
 
-const void* MoversMode::value(const Bind& b) const { return b.id == Depth ? &p_.sound().movers[b.arg].depth : nullptr; }
+const void* MoversMode::value(const Bind& b) const { return b.id == Depth ? &all(lane())[b.arg].depth : nullptr; }
 
 void MoversMode::wake(const Bind& b) {
-    Mover* const m = p_.sound().movers;
+    Mover* const m = all(lane());
     if (b.id != Depth || m[b.arg].source != MSRC_OFF) return;
     m[b.arg] = readied(b.arg);
-    woken_[p_.ps.sel] |= (uint8_t)(1u << b.arg);
+    woken_[lane()] |= (uint8_t)(1u << b.arg);
 }
 
 void MoversMode::sleep() {
-    for (int l = 0; l < cap::kLanes; ++l) {
+    for (int l = 0; l <= kMixLane; ++l) {
         for (uint32_t w = woken_[l]; w; w &= w - 1) {
-            Mover& m = p_.project().sounds[l].movers[__builtin_ctz(w)];
+            Mover& m = all(l)[__builtin_ctz(w)];
             if (!m.depth) m = Mover{};
         }
         woken_[l] = 0;
@@ -340,18 +381,20 @@ bool MoversMode::apply(const Bind& b, int d) {
         case Rate:
             if (isWave(m.source) || hitLane(m.source) >= 0) m.rate = rateAt(v);
             else {   // the next way its target allows
-                const auto* const at = m.target < cap::kListenPoints ? engines::pointsOf(p_.sound().engine) : nullptr;   // (none: another song has landed)
-                const uint8_t modes = at ? at[m.target].modes : (uint8_t)((1u << kMoverFollows) - 1);
+                const uint8_t modes = follows(m.target);
                 while (v != was && !(modes >> v & 1)) { const int next = v + (d > 0 ? 1 : -1); v = next < lo || next > hi ? was : next; }
                 m.follow = (uint8_t)v;
             }
             break;
-        case To:
-            while (v != was && !reaches(targetAt(v))) { const int next = v + (d > 0 ? 1 : -1); v = next < lo || next > hi ? was : next; }
-            m.target = targetAt(v);
+        case To: {
+            const auto to = [&](int i) { return mix_ ? kMixOrder[i] : targetAt(i); };
+            while (v != was && !reaches(to(v))) { const int next = v + (d > 0 ? 1 : -1); v = next < lo || next > hi ? was : next; }
+            m.target = to(v);
             break;
+        }
         case Source: {
             const bool waved = isWave(m.source);
+            while (mix_ && !ofMix(sourceAt(v))) v += d > 0 ? 1 : -1;   // (past what only a lane's hit or a keyboard says)
             m.source = sourceAt(v);
             if (!m.rate || (m.rate < 0 && hitLane(m.source) >= 0)) m.rate = core::kTicksPerBar;
             if (waved && !isWave(m.source)) m.fade = 0;   // (a vibrato's slow start is no reading's GLIDE)
@@ -362,8 +405,8 @@ bool MoversMode::apply(const Bind& b, int d) {
         case Fade: m.fade = (uint16_t)(v * v * kFadeStep); break;
         default: m.start = (uint8_t)v; break;
     }
-    if (b.id != Depth) woken_[p_.ps.sel] &= (uint8_t)~(1u << b.arg);   // (set up by hand: it stays)
-    p_.sound().movers[b.arg] = m;   // (the audio interrupt may see half of it for one block: every change of these glides)
+    if (b.id != Depth) woken_[lane()] &= (uint8_t)~(1u << b.arg);   // (set up by hand: it stays)
+    all(lane())[b.arg] = m;   // (the audio interrupt may see half of it for one block: every change of these glides)
     return true;
 }
 

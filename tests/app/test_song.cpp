@@ -409,7 +409,7 @@ static void testSongKit() {
         }
     };
     const auto same = [](const Project& a, const Project& b) {
-        return !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) && !memcmp(&a.fx, &b.fx, sizeof a.fx) && a.kit == b.kit &&
+        return !memcmp((const void*)a.sounds, (const void*)b.sounds, sizeof a.sounds) && !memcmp(&a.fx, &b.fx, sizeof a.fx) && !memcmp(a.mixMovers, b.mixMovers, sizeof a.mixMovers) && a.kit == b.kit &&
                !memcmp((const void*)a.grounds, (const void*)b.grounds, sizeof a.grounds);
     };
     const std::unique_ptr<Project> was(new Project), copy(new Project);
@@ -463,6 +463,46 @@ static void testSongKit() {
         r.stop(); r.play(2); r.to(0);
         r.to(1000); r.go(4);
         ok(r.tp.songEnds == 1 && same(*r.pj, *was), "the song's end brings them back too");
+    }
+    for (const bool own : {true, false}) {   // the mix's movers go and come with the kit, and no part of that is a gesture to undo: the player's own song has one, or the kit has
+        KitRig r;
+        const Mover gold = moverOn(moverWave(audio::Wave::Sine), MIX_FILTER, 300);
+        if (own) r.pj->mixMovers[0] = gold;
+        r.go(400); r.ui->undoing().start(); *was = *r.pj;
+        const int undos = r.ui->undoing().undos();
+        r.play(0);
+        if (!own) r.staged->mixMovers[0] = gold;
+        r.to(17);
+        ok(r.tp.songKit.on && r.pj->mixMovers[0].depth == (own ? 0 : 300), "a slot's kit brings its own movers for the mix, or none");
+        r.sv.now += 5000; r.go(400);
+        ok(r.ui->undoing().undos() == undos, "(landing it is nothing to undo)");
+        r.stop(); r.sv.now += 5000; r.go(400);
+        ok(same(*r.pj, *was) && r.ui->undoing().undos() == undos, "STOP: the player's own are back, with nothing to undo");
+    }
+    {   // one set up on the song's kit goes with it
+        KitRig r;
+        r.pj->mixMovers[0] = moverOn(moverWave(audio::Wave::Sine), MIX_FILTER, 300);
+        r.go(400); r.ui->undoing().start(); *was = *r.pj;
+        r.play(0); r.to(17);
+        r.sv.now += 5000; r.ui->undoing().begin(r.sv.now);
+        r.pj->mixMovers[1] = moverOn(moverWave(audio::Wave::Sine), MIX_WIDTH, -500);
+        r.ui->undoing().name("DEPTH"); r.go(200);
+        r.stop(); r.sv.now += 5000; r.go(400);
+        ok(same(*r.pj, *was), "a mover for the mix set up on the song's kit is gone with it");
+        r.undo();
+        ok(same(*r.pj, *was), "and UNDO puts nothing of the kit's on the player's own");
+    }
+    {   // TEMP held on one while the kit lands
+        KitRig r;
+        r.pj->mixMovers[0] = moverOn(moverWave(audio::Wave::Sine), MIX_FILTER, 300);
+        r.go(400); r.ui->undoing().start(); *was = *r.pj;
+        r.play(0); r.to(2);
+        r.ui->keyDown(Key::StepK);
+        r.ui->temp().edit(*r.pj, 0, [&] { r.pj->mixMovers[0].depth = -900; });
+        r.to(17);
+        r.ui->keyUp(Key::StepK);
+        r.to(20); r.stop(); r.sv.now += 5000; r.go(400);
+        ok(same(*r.pj, *was), "TEMP held over the change leaves nothing on the player's movers for the mix");
     }
     {   // round again, and straight on: 2, own, 2
         KitRig r; *was = *r.pj;

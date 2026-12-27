@@ -152,6 +152,7 @@ bool putFactoryKit(Project& pj, int id, int plays) {
         applyKitSound(pj, l, snd);
     }
     factoryKitFx(*k, pj.fx);
+    for (Mover& m : pj.mixMovers) m = Mover{};
     pj.kit = k->id;
     return true;
 }
@@ -205,7 +206,7 @@ bool dealStarter(Project& pj, uint16_t card, int ground, bool kit, const KitBank
         if (onCard >= 0) {
             const Kit& k = kits->at(onCard);   // (whole, as a kit in flash: a lane it has no sound for has none)
             for (int l = 0; l < cap::kLanes; ++l) applyKitSound(pj, l, k.sounds[l]);
-            pj.fx = k.fx;
+            copyMix(pj, k);
             pj.kit = k.kit;
         } else {
             if (!putFactoryKit(pj, s->kit, s->nLanes)) return false;

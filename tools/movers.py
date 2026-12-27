@@ -2,24 +2,28 @@
 (tools/engine_presets.py)."""
 import os, re
 
-ENGINES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "src", "engines")
+POINTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "core", "ids", "points.ids")
 WAVES = ("SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER")   # audio/Waves.h
 STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "BAR"), ("PITCH", "FILTER", "LEVEL", "PAN", "SEND A", "SEND B")
 READINGS = ("TENSION", "PHASE", "SPREAD")   # what every World gives, in its order (worlds/*.cpp)
 READS = {"BAR": 96, "BEAT": 97, "ENERGY": 98, "VEL": 104, "VALUE": 105, "WHEEL": 106, "TOUCH": 107}   # app/Mover.h; the first three are world zero's (docs/DESIGN.md)
 LANES, PUMP = 10, 74   # app/Mover.h MSRC_LANE (108) + the lane, core/Capacity.h kLanes; MTGT_PUMP
 OF_SOUND = ("VEL", "VALUE", "WHEEL", "TOUCH")   # ... and app::ofSound: with the waves, what a preset may carry
+MIX = ("FILTER", "RESO", "WIDTH", "LOW", "MID", "HIGH", "INTO REVERB", "PUMP")   # app/Mover.h MixTarget, from 160: the whole mix's
 HANDS = ("WHEEL", "TOUCH")   # ... and what no song plays by itself
 BAR_TICKS = 384   # core/Tick.h
 
 
 def points():
-    """{engine: its own targets, in order}, from the engines' listen points."""
+    """{engine: its own targets, in order}: the listen points as tests/core/ids/points.ids holds them, each line its engine's next index."""
     out = {}
-    for f in os.listdir(ENGINES):
-        names = re.findall(r'\{"([A-Z ]+)", (?:kSmooth \| )?kPerHit \| kPerBar,', open(os.path.join(ENGINES, f)).read())
-        if names:
-            out[os.path.splitext(f)[0].upper()] = names
+    for line in open(POINTS):
+        if line.strip() and not line.startswith("#"):
+            engine, index, name = re.fullmatch(r"(\w+)\.(\d+) (.+)", line.strip()).groups()
+            own = out.setdefault(engine.upper(), [])
+            if int(index) != len(own):
+                raise ValueError("%s: %s's point %s is not its next" % (POINTS, engine, index))
+            own.append(name.replace("_", " "))   # the list writes a space as _
     return out
 
 
@@ -32,17 +36,21 @@ def ticks_of(every):
     return int(t) if t == int(t) and BAR_TICKS / 32 <= t <= 8 * BAR_TICKS else None
 
 
-def mover_of(m, engine, points):
+def mover_of(m, engine, points):   # engine "MIX": one of the mix's
     """A mover as stored, app/Mover.h's nine numbers. ValueError: what is wrong with it."""
     odd = set(m) - {"wave", "every", "hz", "start", "skew", "phase", "fade", "from", "follow", "to", "depth"}
     if odd or ("wave" in m) == ("from" in m):
         raise ValueError("%r is not a mover's, or it has not one of wave and from" % sorted(odd))
     own = ["%s %s" % (engine, n) for n in points.get(engine, ())]
-    if m.get("to") not in TARGETS + ("PUMP",) + tuple(own):
-        raise ValueError("to is one of %s" % ", ".join(TARGETS + ("PUMP",) + tuple(own)))
+    mix = engine == "MIX"
+    all_ = MIX if mix else TARGETS + ("PUMP",) + tuple(own)
+    if m.get("to") not in all_:
+        raise ValueError("to is one of %s" % ", ".join(all_))
+    if mix and (m.get("from") in OF_SOUND or m.get("start", "SONG") != "SONG" or m.get("follow") == "HIT"):
+        raise ValueError("the mix has no hit and no keyboard of its own")
     if m["to"] == "PITCH" and engine == "STRING":
         raise ValueError("STRING does not bend: PITCH moves nothing there")
-    to = own.index(m["to"]) if m["to"] in own else PUMP if m["to"] == "PUMP" else 64 + TARGETS.index(m["to"])
+    to = 160 + MIX.index(m["to"]) if mix else own.index(m["to"]) if m["to"] in own else PUMP if m["to"] == "PUMP" else 64 + TARGETS.index(m["to"])
     v = {k: m.get(k, 0) for k in ("depth", "skew", "phase", "fade")}
     for k, (lo, hi) in {"depth": (-1000, 1000), "skew": (-1000, 1000), "phase": (0, 999), "fade": (0, 10000)}.items():
         if type(v[k]) is not int or not lo <= v[k] <= hi:

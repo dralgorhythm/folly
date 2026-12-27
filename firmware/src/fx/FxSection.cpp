@@ -11,6 +11,8 @@ namespace fx {
 
 static_assert(FxPunch::MODELS == app::kPunchModels, "PUNCH's MODEL list names every model");
 
+static constexpr float kStill[app::kMixTargets] = {};   // what the mix's movers add when there are none
+static float duckDepth(const app::FxSettings& fx) { return (float)app::fxReal(app::fxDef(app::FX_COMP, app::kFxDuckDepth), fx.comp[app::kFxDuckDepth]) / 100.0f; }
 static const float kSilent = 1e-6f;   // what counts as nothing coming in: -120 dBFS
 
 using namespace app;
@@ -58,13 +60,13 @@ void FxSection::setDegrade(uint16_t fxMask, const uint16_t ampMask[kSounds]) {
     for (int p = 0; p < kSounds; ++p) if (ampMask[p] != degAmp_[p]) { degAmp_[p] = ampMask[p]; degDirty_ = true; }
 }
 
-DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
-    if (!inited_) return;
+DBOY_COLD bool FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
+    if (!inited_) return false;
     const bool known = made && made == made_;
     made_ = made;
     if (haveApplied_ && !degDirty_ && bpm == bpm_ && (known || memcmp(&applied_, &fx, sizeof(fx)) == 0)) {
         if (ampWaiting_) bindAmps();   // a part waits for an amp slot: one may have freed since (its amp faded out)
-        return;
+        return false;
     }
     degDirty_ = false;
     // each slot's MODEL and CHARACTER (X10), set only when the stored value moves (after the shared knobs, which CHARACTER's voicing reads):
@@ -85,13 +87,10 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     }
     // PUNCH: its MODEL is setup (a change starts it clean), AMOUNT and RESO the knobs
     punch_.setModel(fx.punch[kPunchModel]);
-    punch_.set(punchAmount(fx.punch[kPunchAmount]), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0));
-    width_.set(mixWidth(fx.punch[kPunchWidth]));   // the master WIDTH, after COMP
-    tone_.set(toneDb(fx.punch[kPunchLow]), toneDb(fx.punch[kPunchMid]), toneDb(fx.punch[kPunchHigh]));
+    layMix(fx, 0, kStill);
     tone_.corners(toneHz(kPunchLowFreq, fx.punch[kPunchLowFreq]), toneHz(kPunchHighFreq, fx.punch[kPunchHighFreq]));
     const auto share = [&](int i) { return (float)fx.punch[i] * (1.0f / 127.0f); };
     grit_.set((int)(share(kPunchDrive) * 1000.0f + 0.5f), (int)(share(kPunchBits) * 1000.0f + 0.5f), (int)(share(kPunchRate) * 1000.0f + 0.5f));
-    into_.set(share(kPunchInto));
     applied_ = fx;
     bpm_ = bpm;
     rack_->setSong({(float)bpm, rack_->song().key, rack_->song().scale});
@@ -122,7 +121,7 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
     byp_[CHORUS].set(off(degFx_, cost::Action::ChorusOff) ? 0.0f : 1.0f);
     comp_.set(k[0] != 0 && !off(degFx_, cost::Action::CompOff), R(FX_COMP, k, 1), (float)compRatio(k[2]), R(FX_COMP, k, 3), R(FX_COMP, k, 4), R(FX_COMP, k, 5), R(FX_COMP, k, 6) / 100.0f,
               R(FX_COMP, k, 7));
-    duck_.set(R(FX_COMP, k, kFxDuckRelease), R(FX_COMP, k, kFxDuckDepth) / 100.0f, R(FX_COMP, k, kFxFollow) / 100.0f);
+    duck_.set(R(FX_COMP, k, kFxDuckRelease), duckDepth(fx), R(FX_COMP, k, kFxFollow) / 100.0f);
     for (int p = 0; p < kSounds; ++p) {
         const int16_t* a = fx.amp[p];
         AmpSettings& st = ampSet_[p];
@@ -140,6 +139,7 @@ DBOY_COLD void FxSection::apply(const FxSettings& fx, int bpm, uint32_t made) {
         st.levelDb = R(FX_AMP, a, 7);
     }
     bindAmps();
+    return true;
 }
 
 DBOY_COLD void FxSection::bindAmps() {
@@ -273,9 +273,34 @@ void FxSection::setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int
     wantStrip(part);
 }
 
+void FxSection::moveMix(const FxSettings& fx, uint8_t off, const float by[app::kMixTargets]) {
+    if (!haveApplied_) return;
+    layMix(fx, off, by);
+    if (!(off >> app::OFF_DUCK & 1)) duck_.dig(duckDepth(fx) + by[app::MIX_PUMP - app::MIX_FILTER]);
+}
+
+// The mix's stages as the knobs have them, with what its movers add
+void FxSection::layMix(const FxSettings& fx, uint8_t off, const float by[app::kMixTargets]) {
+    const auto at = [&](int t) { return by[t - app::MIX_FILTER]; };
+    const auto kept = [](float v, float lo, float hi) { return v < lo ? lo : v > hi ? hi : v; };
+    if (!(off >> app::OFF_PUNCH & 1))
+        punch_.set(punchAmount(fx.punch[kPunchAmount]) + (int)(at(app::MIX_FILTER) * 1000.0f), (int)(fxReal(fxDef(FX_PUNCH, kPunchReso), fx.punch[kPunchReso]) * 10.0) + (int)(at(app::MIX_RESO) * 1000.0f));
+    width_.set(kept(mixWidth(fx.punch[kPunchWidth]) + at(app::MIX_WIDTH), 0.0f, 2.0f));   // the master WIDTH, after COMP   // count-ok: its own ends
+    if (!(off >> app::OFF_EQ & 1)) {
+        const auto db = [&](int knob, int t) { return kept(toneDb(fx.punch[knob]) + at(t) * kToneDb, -kToneDb, kToneDb); };
+        tone_.set(db(kPunchLow, app::MIX_LOW), db(kPunchMid, app::MIX_MID), db(kPunchHigh, app::MIX_HIGH));
+    }
+    if (!(off >> app::OFF_REVERB & 1)) into_.set(kept((float)fx.punch[kPunchInto] * (1.0f / 127.0f) + at(app::MIX_INTO), 0.0f, 1.0f));
+}
+
 void FxSection::moveStrip(int part, const float by[lane::LaneStrip::kKnobs]) {
     rack_->strip[part].move(by);
     wantStrip(part);
+}
+
+void FxSection::struck(uint32_t lanes) {
+    rack_->struck(lanes);
+    if (lanes) punch_.hold();
 }
 
 void FxSection::flatStrips(bool on) {

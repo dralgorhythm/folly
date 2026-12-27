@@ -3,6 +3,7 @@
 
 #include "core/capacity/Voices.h"
 #include "app/FxSettings.h"
+#include "app/Mover.h"
 #include "core/Capacity.h"
 #include "cost/Degrade.h"
 #include "fx/FxAmp.h"
@@ -37,9 +38,9 @@ class FxSection {
     // The lines of the lanes' own effects, `n` of cap::kFxLineBytes, before init, for a bench short of memory (0: every lane plays dry). Without this call init takes room for a song's most.
     void setLaneLines(uint32_t* lines, int n) { laneLines_ = lines; laneLinesN_ = n; }
     void init(float sampleRate);   // allocates the delay lines and the reverb network: boot only
-    void apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again
+    bool apply(const app::FxSettings& fx, int bpm, uint32_t made = 0);   // control rate: only what changed is pushed on. `made`: which composition `fx` is (Resolver::made; 0: not known), so the same one is not compared again. True: it laid the knobs, bare of what the mix's movers add (moveMix follows)
     void setPlace(float beat, bool playing, int frames) { rack_->setPlace(beat, playing, frames); }   // LaneRack::setPlace, before process()
-    void struck(uint32_t lanes) { rack_->struck(lanes); }
+    void struck(uint32_t lanes);   // the lanes whose notes start in the coming process(), a bit each
     void sound(int lane, int midi, bool with) { rack_->sound(lane, midi, with); }   // LaneRack::sound
     void forget(int lane) { rack_->forget(lane); }
     void setKey(uint8_t key, uint8_t scale) { rack_->setSong({rack_->song().bpm, key, scale}); }   // the song's, for the lanes' effects: once a block, a compare while it stays
@@ -65,6 +66,7 @@ class FxSection {
     void setPanned(uint32_t which) { rack_->panned = which; }
     // A lane's LOW, MID, HIGH and COMP (LaneStrip::set), and the two corners
     void setStrip(int part, const int16_t v[lane::LaneStrip::kKnobs], int lowHz = (int)FxTone::kLowHz, int highHz = (int)FxTone::kHighHz);
+    void moveMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);   // what the mix's movers add, after apply() has laid what `fx` says. `off`: a Ground's (FxOff)
     void moveStrip(int part, const float by[lane::LaneStrip::kKnobs]);                 // what its movers add, -1..1 of each knob's whole way
     void flatStrips(bool on);   // every lane's LOW, MID and HIGH switched off (app::OFF_EQ), COMP as it is
     const lane::LaneStrip& strip(int part) const { return rack_->strip[part]; }
@@ -190,6 +192,7 @@ class FxSection {
     Duck duck_;
     FxPunch punch_;
     FxTone tone_;   // the mix's LOW, MID and HIGH
+    void layMix(const app::FxSettings& fx, uint8_t off, const float by[app::kMixTargets]);
     MixGrit grit_;
     Ramp into_;               // INTO REVERB, as a gain on what DELAY gave back in this block
     float duckAmt_[kSounds] = {}, duckWas_[kSounds] = {};   // each lane's PUMP now, and at the end of the last piece

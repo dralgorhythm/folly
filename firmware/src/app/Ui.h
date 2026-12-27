@@ -238,7 +238,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     Place place() const;   // the panel map's page on screen (Views.h), Place::Count on SAVE
     int face() const;      // its face, 0..faces()-1
     Place keyPlace() const { return ps.mode == Mode::Mixer ? mixPages().run().key : place(); }   // the place whose key stands for the page: everything's FILTER is COLOUR's
-    bool wholeMix() const { return ps.mode == Mode::Mixer && mixPages().whole(); }                 // everything's half of it (nine dots and the key)
+    bool wholeMix() const { return ps.mode == Mode::Mixer ? mixPages().whole() : ps.mode == Mode::Movers && moversMode_.mix(); }                 // everything's half of it (nine dots and the key)
     int mapFace() const { return ps.mode == Mode::Mixer ? mixPages().beside() : face(); }   // the face as the key map counts it (KeyMap.h whereAt): MIX's stages, or a page beside them
     int faces() const;
     bool shift() const { return ps.shift; }
@@ -417,6 +417,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void openLevel(bool on);
     int levelPage() const;
     void knobKeyDown();
+    void turnLeft();
     void turnOver();
     void turnBack();
     bool layered() const;   // the knob key held shows a second eight on this page
@@ -592,7 +593,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int32_t muteStep_ = -1;                                        // the step playing when M went down
     bool deckDown_ = false, deckUsed_ = false;   // DECK's key held / a lane key laid a card while held (its release then opens nothing)
     bool infoDown_ = false, infoUsed_ = false;   // INFO held / a lane key played a chord while held (its release then opens nothing)
-    bool modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
+    bool modWhole_ = false, modDown_ = false;                       // MOD held (a knob aimed at meanwhile: its release opens nothing)
     struct Aimed { uint32_t at = ~0u; uint8_t target = 0; };   // `at`: which knob it is (whichKnob); ~0: none yet
     Aimed aimed_;                                // the knob a mover is being given, in this hold
     uint8_t lastChord_ = 0;                      // the last tapped chord's degree: lane key 8 plays it again
@@ -662,7 +663,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : face()) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob();   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
@@ -804,7 +805,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     SlotPages slotPages_;       //   the place on show, and an effect copied
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
-    MoversMode moversMode_;     //   the selected lane's four listen columns
+    MoversMode moversMode_;     //   the selected lane's movers
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)

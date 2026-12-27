@@ -101,6 +101,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
         in->beginBlock();   // (the interrupt's as well: audio/AudioEngine.cpp)
         in->render(outL, outR, kBlock);
         const uint32_t cycles = boardClock() - from;
+        boardRest();
         behind = (behind > budget ? behind - budget : 0) + cycles;
         aheadLoad.add(cycles, behind, budget);
         load01 = control == 2 ? aheadLoad.block() : (float)cycles / (float)budget;

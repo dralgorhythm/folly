@@ -1237,6 +1237,55 @@ static uint8_t vel127(float vel01) {
     return (uint8_t)(v < 1 ? 1 : v > 127 ? 127 : v);
 }
 
+// Three notes for a sound on trial, on a lane with none. (As moveMix)
+__attribute__((noinline)) void Instrument::previewNotes(int frames) {
+    const uint64_t end = clock_ + (uint64_t)frames;
+    bool live = false;
+    for (PreviewNote& pn : preview_) {
+        if (pn.state == 0 && pn.at < end) {
+            const int k = allocNote(previewPart_, pn.midi, true);
+            Ev e;
+            e.on = 1;
+            e.part = (uint8_t)previewPart_;
+            e.offset = (int16_t)(pn.at > clock_ ? pn.at - clock_ : 0);
+            e.vel = 100.0f / 127.0f;
+            e.live = 1;
+            if (k >= 0) {
+                e.note = (uint8_t)k;
+                e.gen = notes_[previewPart_][k].gen;
+                if (queue(e)) { pn.slot = (int8_t)k; pn.gen = e.gen; pn.state = 1; }
+                else { notes_[previewPart_][k].used = false; pn.state = 2; }
+            } else {
+                pn.state = 2;   // no slot: this note is skipped
+            }
+        }
+        if (pn.state == 1 && pn.off < end) {
+            Ev e;
+            e.on = 0;
+            e.part = (uint8_t)previewPart_;
+            e.note = (uint8_t)pn.slot;
+            e.gen = pn.gen;
+            e.offset = (int16_t)(pn.off > clock_ ? pn.off - clock_ : 0);
+            if (!queue(e)) endLaneNote(previewPart_, pn.slot, pn.gen);
+            pn.state = 2;
+        }
+        live = live || pn.state != 2;
+    }
+    if (!live) previewPart_ = -1;
+}
+__attribute__((noinline)) void Instrument::keepTrial() {   // (as moveMix)
+    trialStep_ = kTrialKept;
+    if (trialOn_ >= 0) leaving_ |= 1u << trialOn_;
+    if (trialNext_ >= 0) leaving_ |= 1u << trialNext_;
+}
+__attribute__((noinline)) void Instrument::meterStarts() {   // (as moveMix)
+    meterAsked_ = false;
+    meterLeft_ = (int)(kMeterRest * sr_);
+}
+__attribute__((noinline)) void Instrument::moveMix(uint8_t rests) {   // (out of render(), which lies in ITCM)
+    fx_.moveMix(res_.fx(), rests, mixMoved_);
+    mixDue_ = false;
+}
 void Instrument::layDuck(int p) {   // what the pump takes of a lane: its knob, a lock's, and its movers' on top. The lane that pushes has none
     fx_.setDuckAmount(p, p == duckSource_ ? 0.0f : lean::fclamp((float)res_.colour(p)[engines::colour::DUCK] * 0.001f + duckMoved_[p], 0.0f, 1.0f));
 }
@@ -1554,62 +1603,6 @@ void Instrument::fxRelease(int lane, uint32_t token, int) { res_.fxRelease(lane,
 
 void Instrument::fxReleaseAll() { res_.fxReleaseAll(); }
 
-// The movers: what they read is gathered only when some lane has one at work; world zero's bar position falling marks a bar line.
-void Instrument::updateMovers(int frames) {
-    MoverHost::Block b;
-    bool have = false;
-    for (int p = 0; p < kSounds; ++p) {
-        if (!((movable_ | moving_) >> p & 1)) { lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }   // (what they moved goes on home)
-        const app::Mover* m = sound(p).movers;
-        const bool quiet = movers_.quiet(p, m);
-        if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }
-        if (!have) {
-            for (int s = 0; s < cap::kWorldSlots; ++s)
-                for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
-            seq_->zeroReadings(b.zero);
-            b.bar = barPosValid_ && b.zero[0] < lastBarPos_;
-            seq_->songPlace(moverTick_, moverPart_);
-            b.tick = moverTick_;
-            b.part = moverPart_;
-            b.sample = (uint32_t)clock_;
-            b.invRate = 1.0f / sr_;
-            b.seconds = (float)frames * b.invRate;
-            b.ticksPerSecond = (float)bpm() * (float)(cap::kTicksPerStep * cap::kStepsPerBeat) * (1.0f / 60.0f);
-            have = true;
-        }
-        moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // (a lane gone quiet has one more block: zeros)
-        const engines::EngineDesc* d = lanes_->engine(p);
-        MoverSum sum;
-        movers_.block(p, m, d ? d->listen : type_[p] == core::unit::Sampler ? engines::kSamplerPoints : nullptr, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);
-        lanes_->move(p, sum.lane[app::MTGT_FILTER - app::MTGT_PITCH], sum.lane[app::MTGT_LEVEL - app::MTGT_PITCH], sum.lane[app::MTGT_PAN - app::MTGT_PITCH]);
-        for (int s = 0; s < cap::kSendSlots; ++s) fx_.moveSend(p, s, sum.lane[app::MTGT_SEND_A - app::MTGT_PITCH + s]);
-        for (uint32_t t = sum.slots | slotMoved_[p]; t; t &= t - 1) {   // (one that had something goes back to its knob)
-            const int i = __builtin_ctz(t);
-            fx_.moveLane(p, i / app::kSlotRoom, i % app::kSlotRoom, (sum.slots >> i) & 1 ? sum.slot[i] : 0.0f);
-        }
-        slotMoved_[p] = sum.slots;
-        fx_.moveStrip(p, sum.lane + (app::MTGT_LOW - app::MTGT_PITCH));
-        if (const float by = sum.lane[app::MTGT_PUMP - app::MTGT_PITCH]; by != duckMoved_[p]) { duckMoved_[p] = by; layDuck(p); }
-        if (memcmp(mod_[p].listen, sum.point, sizeof sum.point) != 0) {
-            memcpy(mod_[p].listen, sum.point, sizeof sum.point);
-            lanes_->setMod(p, mod_[p]);
-            sampler_[p].setCut(sum.point[0]);
-        }
-        const uint32_t bit = 1u << p;
-        if (sum.notes || (parted_ & bit)) {   // the notes still sounding from hits before the newest
-            bool apart = false;
-            for (int j = 0; j < (d ? cap::kLaneVoices : Sampler::kVoices); ++j)
-                if (NoteMove* n = d ? lanes_->noteMove(p, j) : sampler_[p].noteMove(j)) apart |= movers_.note(p, *n, sum, b);
-            parted_ = (parted_ & ~bit) | (uint32_t)apart << p;
-            lanes_->partNotes(p, apart);
-        }
-        if (sum.lane[0] != moverBend_[p]) { moverBend_[p] = sum.lane[0]; layBend(p); }
-    }
-    movers_.heard();
-    barPosValid_ = have;
-    if (have) lastBarPos_ = b.zero[0];
-}
-
 // MIDI's slot and insert switches onto the section (rare: kept out of render, and out of ITCM)
 __attribute__((noinline)) void Instrument::laySwitches() {
     const uint32_t so = slotOffWant_, io = insertOffWant_;
@@ -1751,18 +1744,15 @@ void Instrument::render(float* left, float* right, int frames) {
         const app::FxSettings& fx = res_.fx();
         if (fx_.lanes().timed()) placeFx(frames);
         fx_.setKey(pj_->key, pj_->scale);
-        fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
+        const bool laid = fx_.apply(fx, bpm(), res_.made());   // the project's effects, with the steps' effects locks laid on (audio/Resolver.h)
+        if (mixDue_ || (laid && moving_ >> app::kMixLane & 1)) moveMix(rests);   // (also in a block the movers leave out: never the bare knobs)
         useFx = fx_.active();
     }
-    if (meterAsked_) { meterAsked_ = false; meterLeft_ = (int)(kMeterRest * sr_); }
+    if (meterAsked_) meterStarts();
     else if (meterLeft_ > 0) meterLeft_ -= frames;
     const bool meters = meterLeft_ > 0, looked = fx_.look(frames);
     leaving_ = seq_->soundsLanded() ? enginesGoing() : 0u;
-    if (trialStep_ == kTrialAsked) {
-        trialStep_ = kTrialKept;
-        if (trialOn_ >= 0) leaving_ |= 1u << trialOn_;
-        if (trialNext_ >= 0) leaving_ |= 1u << trialNext_;
-    }
+    if (trialStep_ == kTrialAsked) keepTrial();
     if ((meters || looked || leaving_) && !fxHoldReq_) useFx = true;   // (a lane has a buffer of its own to look at only there)
     if (useFx != useFx_)   // a sampler's fader moves into the section or out of it: its glide goes on from the same level
         for (int p = 0; p < kSounds; ++p) {
@@ -1796,42 +1786,7 @@ void Instrument::render(float* left, float* right, int frames) {
         }
     }
     if (useFx) wrote_ = 0;
-    // three notes for a sound on trial, on a lane with none
-    if (previewPart_ >= 0) {
-        const uint64_t end = clock_ + (uint64_t)frames;
-        bool live = false;
-        for (PreviewNote& pn : preview_) {
-            if (pn.state == 0 && pn.at < end) {
-                const int k = allocNote(previewPart_, pn.midi, true);
-                Ev e;
-                e.on = 1;
-                e.part = (uint8_t)previewPart_;
-                e.offset = (int16_t)(pn.at > clock_ ? pn.at - clock_ : 0);
-                e.vel = 100.0f / 127.0f;
-                e.live = 1;
-                if (k >= 0) {
-                    e.note = (uint8_t)k;
-                    e.gen = notes_[previewPart_][k].gen;
-                    if (queue(e)) { pn.slot = (int8_t)k; pn.gen = e.gen; pn.state = 1; }
-                    else { notes_[previewPart_][k].used = false; pn.state = 2; }
-                } else {
-                    pn.state = 2;   // no slot: this note is skipped
-                }
-            }
-            if (pn.state == 1 && pn.off < end) {
-                Ev e;
-                e.on = 0;
-                e.part = (uint8_t)previewPart_;
-                e.note = (uint8_t)pn.slot;
-                e.gen = pn.gen;
-                e.offset = (int16_t)(pn.off > clock_ ? pn.off - clock_ : 0);
-                if (!queue(e)) endLaneNote(previewPart_, pn.slot, pn.gen);
-                pn.state = 2;
-            }
-            live = live || pn.state != 2;
-        }
-        if (!live) previewPart_ = -1;
-    }
+    if (previewPart_ >= 0) previewNotes(frames);
     // events in time order (they arrive in order per source; the previews may interleave)
     for (int i = 1; i < nev_; ++i)
         for (int j = i; j > 0 && ev_[j - 1].offset > ev_[j].offset; --j) { const Ev t = ev_[j]; ev_[j] = ev_[j - 1]; ev_[j - 1] = t; }

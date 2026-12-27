@@ -66,8 +66,8 @@ KIT_MOST = 100 * LATE      # % of a block: a player lays any kit over any song, 
 ITCM_PLAYED = ((0.6, 0, ()), (1.0, 4, ("AMP", "ROOM", "ROOM")), (0.7, 4, ("CRUSH", "DELAY", "CHORUS")))
 ITCM_DEAREST, ITCM_BLOCKS = 24, 3000      # of a song's blocks, how many count, and how many it plays
 ITCM_ROUNDS = (0.60, 0.78, 0.90, 1.0)     # of the budget: what moved changes which lines collide, so the rest is picked again from what still waits
-ITCM_KEPT = ("_ZN2fx5FxAmp7processEPKfS2_PfS3_iRf",   # AMP's model and PRISM's voice: card K15 timed AMP 13% and PRISM's lanes 20% dearer without
-             "_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i")   # them and with the small code (#1176); the model can't see it
+ITCM_KEPT = ("_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i",   # PRISM's voice: card K15 timed its lanes 20% dearer without it, which the model can't see (AMP's outer function gained nothing here on K17, #1176)
+             "_ZN5audio10Instrument12updateMoversEi", "_ZN5audio11EngineLanes4swayERNS0_4LaneEPKfS4_PfS5_i")   # every lane, every block: a point of KITE SEASON
 
 
 def layout():
@@ -114,7 +114,7 @@ class Board:
                 a = int(p[0], 16) & (~1 if p[2] in "tTwW" else ~0)
                 place[p[3]] = a
                 self.symbols.append((a, a + int(p[1], 16), p[3]))
-        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x}," + \
+        self.plugin = f"{at('boardmem.so')},clock={place['boardClock'] & ~1:x},mark={place['boardMark']:x},rest={place.get('boardRest', 0):x},itcm0={place['itcm0']:x},itcm1={place['itcm1']:x}," + \
             ",".join(f"{k}={v}" for k, v in COSTS.items())
 
     def run(self, args, plugin=None):

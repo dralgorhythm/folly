@@ -131,7 +131,7 @@ inline size_t usedRowEvents(const Project& a, const Project& b) { const size_t n
 // that comes plays its row; `grounds` is the one Ground it starts on, but for its steps and locks (groundSteps); the last three, one by one, only those SongNeed names.
 constexpr size_t kStepsAt = offsetof(Ground, steps), kLocksTo = offsetof(Ground, locks) + sizeof(Ground::locks);
 struct FirstPart { uint32_t at; uint16_t bytes, count; };
-enum FirstRow : uint8_t { FP_ROW, FP_EVENTS, FP_TAIL, FP_HEAD, FP_SOUNDS, FP_FX, FP_GROUND, FP_MARKS, FP_KIT, FP_CLOCK, FP_LOUD, FP_SLICES, FP_LOOPS, FP_PHRASES, FP_COUNT };
+enum FirstRow : uint8_t { FP_ROW, FP_EVENTS, FP_TAIL, FP_HEAD, FP_SOUNDS, FP_FX, FP_MOVERS, FP_GROUND, FP_MARKS, FP_KIT, FP_CLOCK, FP_LOUD, FP_SLICES, FP_LOOPS, FP_PHRASES, FP_COUNT };
 inline constexpr FirstPart kFirstParts[] = {
     {offsetof(Project, row), sizeof(Project::row), 1},
     {offsetof(Project, rowEvents), sizeof(Project::rowEvents), 1},
@@ -139,6 +139,7 @@ inline constexpr FirstPart kFirstParts[] = {
     {kHeadFrom, kHeadTo - kHeadFrom, 1},
     {offsetof(Project, sounds), sizeof(Project::sounds), 1},
     {offsetof(Project, fx), sizeof(Project::fx), 1},
+    {offsetof(Project, mixMovers), sizeof(Project::mixMovers), 1},
     {offsetof(Project, grounds), kStepsAt, 1},
     {offsetof(Project, grounds) + kLocksTo, sizeof(Ground) - kLocksTo, 1},
     {offsetof(Project, kit), sizeof(Project::kit), 1},

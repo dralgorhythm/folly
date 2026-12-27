@@ -47,6 +47,14 @@ void Ui::turnBack() {
     dirty();
 }
 
+// The knob key goes down or up in the middle of a turn: what is left of it was not meant for the knob that has taken the other's place.
+void Ui::turnLeft() {
+    if (turnEnc_ < 0 || levelAbove() || clock_.nowMs() - turnAt_ >= feel::kSpentMs) return;
+    Bind all[8];   // count-ok: the eight knobs
+    bindings(all);
+    if (layered() || standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
+}
+
 // The knob key down: the level above is there at once, and nobody waits to see whether it was a tap.
 void Ui::knobKeyDown() {
     ps.knobKey = true;
@@ -56,6 +64,7 @@ void Ui::knobKeyDown() {
     holds_.page = levelPage();
     if (holds_.opened) openLevel(true);
     turnOver();
+    turnLeft();
     if (ps.shift && !levelAbove()) say(Toast::HoldAndTurn);
     layers();
     dirty();
@@ -65,11 +74,7 @@ void Ui::knobKeyDown() {
 // a tap by accident must not turn the whole mix.
 void Ui::knobKeyUp() {
     if (!ps.knobKey) return;
-    if (turnEnc_ >= 0 && !levelAbove() && clock_.nowMs() - turnAt_ < feel::kSpentMs) {   // what is left of the turn was not meant for the knob it stood in for
-        Bind all[8];   // count-ok: the eight knobs
-        bindings(all);
-        if (layered() || standsIn(all[turnEnc_])) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
-    }
+    turnLeft();
     ps.knobKey = false;
     turnBack();
     if (ps.mode == Mode::Browse) browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
@@ -196,7 +201,7 @@ void Ui::keysTick() {
 // ---- a page as it was, and back to it
 Ui::Spot Ui::spot() const {
     Spot s;
-    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
+    s.mode = ps.mode; s.page = ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; s.face = ps.mode == Mode::Mixer ? (int)mixPages().page() : ps.mode == Mode::World ? worldMode_.slot() : ps.mode == Mode::Movers ? moversMode_.spot() : face();   // count-ok: MIX's pages by their own number, whichever key they stand behind; WORLD's by the World on show
     s.sel = ps.sel;
     s.lock = ps.lockOn; s.lockPat = ps.lockPat; s.lockIdx = ps.lockIdx;
     return s;
@@ -212,7 +217,7 @@ void Ui::goTo(const Spot& s) {
     if (m == Mode::Fx) slotPages_.setPlace(s.face);
     else if (m == Mode::Mixer) mixerMode_.open(s.face);
     else if (m == Mode::Info) harmonyMode_.setFace(s.face);
-    else if (m == Mode::Movers) moversMode_.setFace(s.face);
+    else if (m == Mode::Movers) moversMode_.open(s.face);
     else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();
     turnEnc_ = -1;   // (the capsule that lit was the other page's)

@@ -334,6 +334,7 @@ inline void checkPoints(const char* unit, const engines::ListenPoint* pt) {
     const std::string e = checkIdList(here() + "/../core/ids/points.ids", pointRows(unit, pt));
     if (!e.empty()) std::printf("FAIL %s\n", e.c_str());
     CHECK(e.empty());
+    for (int i = 1; i < cap::kListenPoints; ++i) CHECK(!pt[i].name || pt[i - 1].name);   // no gap: a new point is the next one
 }
 
 // C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard; one in kRetired on none), and

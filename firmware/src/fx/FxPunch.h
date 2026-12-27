@@ -28,6 +28,8 @@ class FxPunch {
     // amount -1000..1000 (0, or within COLOUR's dead zone, is off); reso 0..1000 (Q 0.7..11)
     void set(int amount, int reso);
     void hit(int offset) { if (model_ == REPEAT) repeat_.hit(offset); }   // a note starts there in the coming process(): a slice begins on one
+    // In the next process() a sweep keeps the last one's cutoff (never twice running): that block has much else to do, as notes start in it
+    void hold() { hold_ = !held_; }
     // in place on the mix; returns at once while off and still
     void process(float* l, float* r, int n);
     void reset();
@@ -43,7 +45,7 @@ class FxPunch {
     float sr_ = 44100.0f, k_ = 0.0f;
     Ramp amt_;   // the knob as glided (setTime in prepare)
     int reso_ = 0, compiled_ = 0x7fffffff, compiledReso_ = -1;
-    bool on_ = false;
+    bool on_ = false, hold_ = false, held_ = false;
     engines::colour::Patch p_{}, last_{};   // the knob's patch; the last one that filtered (it runs the fade out)
     engines::colour::State s_{};
     FxRepeat repeat_;

@@ -226,6 +226,10 @@ static void testOlderIsRefused() {
         ok(load(y, b) && b.sounds[0].movers[0].fade == 0 && b.sounds[0].movers[1].fade == 700, "a sound from before GLIDE opens as it played");
         m[0] = was[0];
         m[1] = was[1];
+        a.mixMovers[2] = app::moverOn(app::MSRC_LANE + 3, app::MIX_INTO, -700);
+        a.mixMovers[2].rate = 96;
+        ok(load(save(a), b) && !memcmp(a.mixMovers, b.mixMovers, sizeof a.mixMovers), "the mix's own movers are saved");
+        a.mixMovers[2] = {};
     }
     // The mark on a song's steps, the last byte of META: only a song with a lit step under a rhythm meant something else before it
     const auto unmarked = [&] {
@@ -306,7 +310,7 @@ static void testFxModels() {
             at += 2 * (size_t)cols;
         }
     }
-    ++at;   // (the byte after the blocks: that writer had none)
+    at = (size_t)fx + 12 + (size_t)(f[(size_t)fx + 8] | f[(size_t)fx + 9] << 8);   // (a byte after the blocks, and the mix's movers: that writer had neither)
     const uint32_t len = (uint32_t)(g.size() - (size_t)fx - 12);
     memcpy(&g[(size_t)fx + 8], &len, 4);
     g.insert(g.end(), f.begin() + (long)at, f.end());
@@ -899,10 +903,11 @@ static void testFactoryPhrases() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 3608, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 3664, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
+    a.mixMovers[1] = app::moverOn(app::MSRC_LANE + 1, app::MIX_INTO, 350);
     sanitize(a, registryParams);
     kitOf(a, "PORCH LIGHT", ka);
     ok(ka.group == 0, "a kit from a song is in no group: the player's own");
@@ -950,6 +955,10 @@ static void testKits() {
     applyKit(b, ka);
     ok(b.sounds[0].engine == ka.sounds[0].engine && b.sounds[0].midiCh == 5 && b.sounds[0].mute == 1, "a lane takes the kit's sound and keeps its MIDI and mute");
     ok(!memcmp(b.sounds[4].colour, ka.sounds[4].colour, sizeof ka.sounds[4].colour) && !memcmp(&b.fx, &ka.fx, sizeof b.fx), "COLOUR and the effects come with the kit");
+    ok(b.mixMovers[1].target == app::MIX_INTO && b.mixMovers[1].depth == 350, "and what moves the mix");
+    ka.mixMovers[1] = {};
+    applyKit(b, ka);
+    ok(b.mixMovers[1].source == app::MSRC_OFF, "one without movers leaves none of the last kit's");
     bool locks = true;
     for (int gi = 0; gi < 2; ++gi) {
         locks = locks && lockValue(b.grounds[gi], stepPos(0, 1), 2, -1) == -1;

@@ -30,7 +30,8 @@ namespace audio {
 struct MoverSum {
     float point[cap::kListenPoints];   // the engine's points, -1..1 (engines::ModIn::listen)
     float lane[app::kLaneTargets];     // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's whole way
-
+    uint32_t touched;                  // which of the two have something, points first: the others are 0
+    static_assert(cap::kListenPoints + app::kLaneTargets <= 32);
     uint32_t slots;                    // the lane's own effects: which of them have something (target - MTGT_SLOT), and how much, -1..1. The others aren't written
     float slot[app::kSlotTargets];
 
@@ -60,7 +61,7 @@ class MoverHost {
         float ticksPerSecond;
     };
 
-    void reset() { for (Lane& L : lanes_) L = Lane(); }
+    void reset() { for (Lane& L : lanes_) L = Lane(); forget(); }
 
     // Lane `lane` was struck: for the movers of any lane that follow it, whether or not it sounds here (a stem leaves lanes out). Before the block's
     // movers run, and heard() after them all, so it does not matter which lane is worked out first.
@@ -99,7 +100,7 @@ class MoverHost {
         for (MoverSum::Each& e : out.each) e.own = MoverSum::Own::No;
         out.close = 1.0f;
         out.notes = false;
-        out.slots = 0;
+        out.touched = out.slots = 0;
         for (int i = 0; i < cap::kMovers; ++i) {
             Run& R = L.run[i];
             const app::Mover& m = movers[i];
@@ -110,9 +111,46 @@ class MoverHost {
         L.hit = false;
         for (int t = 0; t < cap::kListenPoints; ++t) out.whole[t] = out.point[t];
         out.whole[NoteMove::kBend] = out.lane[0];
-        for (float& v : out.point) v = lean::fclamp(v, -1.0f, 1.0f);
-        for (float& v : out.lane) v = lean::fclamp(v, -1.0f, 1.0f);
+        for (uint32_t m = out.touched; m; m &= m - 1) {
+            const int t = __builtin_ctz(m);
+            float& v = t < cap::kListenPoints ? out.point[t] : out.lane[t - cap::kListenPoints];
+            v = lean::fclamp(v, -1.0f, 1.0f);
+        }
         for (uint32_t m = out.slots; m; m &= m - 1) { float& v = out.slot[__builtin_ctz(m)]; v = lean::fclamp(v, -1.0f, 1.0f); }
+    }
+
+    // The mix's four, as lane kMixLane: one by one the same, and what they add up to for each MixTarget, -1..1. `reach`: a bit for each there is something to move of
+    void mix(const app::Mover* movers, uint32_t reach, Block& b, uint32_t seed, float out[app::kMixTargets]) {
+        static_assert(app::kMixTargets <= app::kLaneTargets, "they add up where a lane's do");
+        if (waits_) {   // the blocks that waited, with this one
+            b.seconds += waited_;
+            b.bar |= waitedBar_;
+            for (int l = 0; l < cap::kLanes; ++l) struck(l, waitedHits_[l]);
+            forget();
+        }
+        MoverSum sum;
+        for (float& v : sum.lane) v = 0.0f;
+        sum.close = 1.0f;
+        sum.touched = 0;
+        sum.slots = 0;
+        Lane& L = lanes_[app::kMixLane];
+        for (int i = 0; i < cap::kMovers; ++i) {
+            const app::Mover& m = movers[i];
+            const bool on = live(m) && app::isMixTarget(m.target) && (reach >> (m.target - app::MIX_FILTER) & 1) && app::ofMix(m.source);
+            if (on || L.run[i].on) one(L, L.run[i], m, on, nullptr, b, seed ^ (uint32_t)(app::kMixLane * cap::kMovers + i + 1) * 0x85EBCA6Bu, sum, sum.each[i]);
+        }
+        for (int t = 0; t < app::kMixTargets; ++t) out[t] = lean::fclamp(sum.lane[t], -1.0f, 1.0f);
+    }
+
+    bool waits() const { return waits_ > 0; }
+    // The mix's movers leave this block out, and mix() makes it up in the next. False once they have left out as many in a row as may be: work them out.
+    bool wait(const Block& b) {
+        if (waits_ == kMostWaits) return false;
+        ++waits_;
+        waited_ += b.seconds;
+        waitedBar_ |= b.bar;
+        for (int l = 0; l < cap::kLanes; ++l) if (struck_[l] > waitedHits_[l]) waitedHits_[l] = struck_[l];
+        return true;
     }
 
     app::MoverNow view(int lane, int i) const { const Run& R = lanes_[lane].run[i]; return {R.out, R.phase}; }
@@ -212,8 +250,9 @@ class MoverHost {
         return (target > app::MTGT_PITCH && target < app::kMoverTargetsEnd) || app::isSlotTarget(target);
     }
     static void add(MoverSum& out, uint8_t target, float v) {
-        if (target < cap::kListenPoints) out.point[target] += v;
-        else if (target < app::MTGT_SLOT) out.lane[target - app::MTGT_PITCH] += v;
+        if (target < cap::kListenPoints) { out.point[target] += v; out.touched |= 1u << target; }
+        else if (target < app::MTGT_SLOT) { out.lane[target - app::MTGT_PITCH] += v; out.touched |= 1u << (cap::kListenPoints + target - app::MTGT_PITCH); }
+        else if (target >= app::MIX_FILTER) out.lane[target - app::MIX_FILTER] += v;   // (mix() clamps all of its own)
         else {
             const int i = target - app::MTGT_SLOT;
             out.slot[i] = (out.slots >> i) & 1 ? out.slot[i] + v : v;
@@ -351,7 +390,17 @@ class MoverHost {
         R.on = on || R.go > 0.0f;
     }
 
-    Lane lanes_[cap::kLanes];
+    Lane lanes_[cap::kLanes + 1];        // and the mix's
+    void forget() {
+        waits_ = 0;
+        waited_ = 0.0f;
+        waitedBar_ = false;
+        for (uint8_t& v : waitedHits_) v = 0;
+    }
+    static constexpr int kMostWaits = 3;   // count-ok: 2 ms, under glides of 20
+    uint8_t waits_ = 0, waitedHits_[cap::kLanes] = {};   // the blocks the mix's movers have still to make up (wait()): how many, and what fell in them
+    bool waitedBar_ = false;
+    float waited_ = 0.0f;
     uint8_t struck_[cap::kLanes] = {};   // how hard each was hit in this block, 0 not
 };
 

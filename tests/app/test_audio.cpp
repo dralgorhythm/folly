@@ -600,6 +600,61 @@ static void testLaneHits(SampleLib* lib) {
     ok(most(0, 7, false, true) > 0.5f, "the moved lane's stem still hears the hits it leaves out");
 }
 
+// The song's four gold movers: over everything, on top of the knobs, and gone with what they move.
+static void testMixMovers(SampleLib* lib) {
+    struct Heard { float all, apart, moved; };   // how loud, how far left and right differ, and what the mover gave out
+    const auto plays = [&](uint8_t target, int depth, int model = 0, uint8_t off = 0, uint8_t source = moverWave(audio::Wave::Square)) {
+        InstRig r(lib);
+        for (Sound& s : r.pj->sounds) s.mute = 0;
+        r.pj->sounds[0].colour[engines::colour::PAN] = -600;
+        r.pj->fx.punch[kPunchModel] = (int16_t)model;
+        for (Ground& g : r.pj->grounds) g.fxOff = off;
+        Mover& m = r.pj->mixMovers[0];
+        m = moverOn(source, target, depth);
+        m.rate = kSlowestTicks;   // its first half: held at the top
+        laneEd(*r.pj, 0, 0).st[1].ov = 1;
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        r.run(44100 / 32);
+        Heard h{0.0f, 0.0f, r.inst->moverNow(kMixLane, 0).out};
+        for (size_t i = 4410; i < r.L.size(); ++i) { h.all += r.L[i] * r.L[i] + r.R[i] * r.R[i]; h.apart = fmaxf(h.apart, fabsf(r.L[i] - r.R[i])); }
+        return h;
+    };
+    enum Turned { Nothing, Knob, Tempo };
+    const auto apart = [&](int depth, Turned turned) {   // WIDTH held, while something has the section lay its knobs again on every block
+        InstRig r(lib);
+        for (Sound& s : r.pj->sounds) s.mute = 0;
+        r.pj->sounds[0].colour[engines::colour::PAN] = -600;
+        Mover& m = r.pj->mixMovers[0];
+        m = moverOn(moverWave(audio::Wave::Square), MIX_WIDTH, depth);
+        m.rate = kSlowestTicks;
+        laneEd(*r.pj, 0, 0).st[1].ov = 1;
+        r.tp.playing = 1;
+        r.tp.playGen = 1;
+        for (int b = 0; b < 44100 / 32; ++b) {
+            if (turned == Knob) { r.pj->fx.chorus[1] = (int16_t)(40 + (b & 1)); r.tp.knobs.touched = ~0u; }
+            if (turned == Tempo) r.pj->bpm = (uint16_t)(120 + (b & 1));
+            r.run(1);
+        }
+        float a = 0.0f;
+        for (size_t i = 4410; i < r.L.size(); ++i) a = fmaxf(a, fabsf(r.L[i] - r.R[i]));
+        return a;
+    };
+    ok(apart(0, Nothing) > 0.01f && apart(-1000, Nothing) < 0.001f, "WIDTH held at nothing");
+    ok(apart(-1000, Knob) < 0.001f, "stays there while an effect's knob moves");
+    ok(apart(-1000, Tempo) < 0.001f, "and while the tempo does");
+    const Heard still = plays(MIX_FILTER, 0);
+    ok(still.all > 0.0f && still.apart > 0.01f, "the mix as the knobs have it");
+    ok(plays(MIX_FILTER, 1000).all < still.all * 0.3f, "FILTER moved up takes the lows out of the whole mix");
+    ok(plays(MIX_FILTER, -1000, 0, 1u << OFF_PUNCH).all == still.all, "not where the Ground has the filter off");
+    ok(plays(MIX_FILTER, -1000, 1).moved == 0.0f, "nor when the filter's MODEL is another");
+    ok(plays(MIX_WIDTH, -1000).apart < 0.001f, "WIDTH moved to nothing: both sides are one");
+    ok(plays(MIX_LOW, 1000).all > still.all * 2.0f, "LOW moved lifts the kick");
+    ok(plays(MIX_LOW, 1000, 0, 1u << OFF_EQ).all == still.all, "not where the Ground has the EQ off");
+    ok(plays(MTGT_LEVEL, -1000).all == still.all && plays(MIX_FILTER, -1000, 0, 0, MSRC_VEL).all == still.all, "a lane's target and a lane's reading move nothing here");
+    ok(plays(MIX_FILTER, -1000, 0, 0, MSRC_LANE).moved < -0.0001f, "a lane's hits do");
+}
+
 // How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, a solo or a BREAK don't change it, the song's own mutes do.
 static void testLoudWithAllLanes(SampleLib* lib) {
     const int second = 44100 / 32;
@@ -4440,6 +4495,7 @@ int main() {
     testKitLevelDownbeat(&lib, core::unit::Prism);
     testKitLevelDownbeat(&lib, core::unit::Sampler);
     testLaneHits(&lib);
+    testMixMovers(&lib);
     testLoudWithAllLanes(&lib);
     for (const uint8_t fxOff : {0, 0xFF}) for (const core::UnitId to : {core::unit::Sampler, core::unit::Prism}) testRingsOverAKit(&lib, to, fxOff);
     for (const uint8_t fxOff : {0, 0xFF}) {

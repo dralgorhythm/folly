@@ -214,7 +214,7 @@ void readPanel() {
     }
     for (const char* page : {"STEPS", "NOTES"}) { r.press(page); r.hold(page); r.wait(300); r.lane(4); r.letGo(page); r.is(r.ui->sel() == 3 && r.ui->place() == viewOfKey(keyCalled(page))->place, std::string(page) + " held and a lane key: that lane"); r.press("HOME"); r.lane(1); }
     r.at("the same place for the **whole mix**");
-    for (const char* page : {"COLOUR", "FX", "MIX"}) { r.with("SHIFT", page); r.is(r.ui->wholeMix(), std::string(page) + " in gold"); r.press(page); r.is(!r.ui->wholeMix(), "and the lane's"); r.press("HOME"); }
+    for (const char* page : {"COLOUR", "MOD", "FX", "MIX"}) { r.with("SHIFT", page); r.is(r.ui->wholeMix(), std::string(page) + " in gold"); r.press(page); r.is(!r.ui->wholeMix(), "and the lane's"); r.press("HOME"); }
     r.press("COLOUR"); r.press("MOD"); r.press("MOD"); r.is(r.ui->place() == Place::Colour, "the same key again: the page before it"); r.press("HOME");
     r.at("Only need a page for a moment?");
     for (const char* page : {"MIX", "WORLD", "STEPS", "NOTES", "EXCITE", "BODY", "COLOUR"}) {
@@ -1053,6 +1053,11 @@ void readMovers() {
     r.at("its hits move this sound");
     r.turn("SOURCE", 2); r.is(m(r.ui->movers().picked()).source == MSRC_LANE && m(r.ui->movers().picked()).rate > 0, "the first lane's hits, with a fall in time");
     r.turn("SOURCE", -5); r.turn("GLIDE", 4); r.is(m(r.ui->movers().picked()).source == MSRC_ZERO + 2 && m(r.ui->movers().picked()).fade > 0, "ENERGY, slowly");
+    r.at("has four movers of its own, in gold");
+    r.with("SHIFT", "MOD"); r.is(r.ui->place() == Place::Movers && r.ui->wholeMix(), "in gold");
+    r.turn("TO FILTER", 6); r.is(r.pj->mixMovers[0].target == MIX_FILTER && r.pj->mixMovers[0].depth > 0, "they sweep its filter");
+    r.with("SHIFT", "COLOUR"); r.hold("MOD"); r.turn("FILTER", 4); r.letGo("MOD"); r.is(r.pj->mixMovers[0].depth > 60 && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "aimed at from its own page");
+    r.press("COLOUR"); r.press("MOD");
     r.at("are at the far end of");
     r.press("FX"); r.turnTo("EFFECT", "CRUSH"); r.wait(500); r.press("MOD"); if (r.ui->movers().face() != MoversMode::ONE) r.press("FACE ON");
     r.turnTo("TO", "CRUSH"); r.is(isSlotTarget(m(r.ui->movers().picked()).target), "a mover on the lane's effect");
@@ -1092,6 +1097,8 @@ void readMix() {
     r.is(r.ui->face() == 0, "and round again");
     r.at("the filter.");
     r.with("SHIFT", "COLOUR"); r.is(r.ui->mixPages().page() == MixPages::Filter, "its page");
+    r.at("four movers for the mix itself");
+    r.with("SHIFT", "MOD"); r.is(r.ui->place() == Place::Movers && r.ui->wholeMix(), "gold movers");
     r.at("the two that every lane shares");
     r.with("SHIFT", "FX"); r.is(r.ui->mixPages().page() == MixPages::SendA, "effect A"); r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::SendB, "effect B"); r.press("FACE BACK");
     const auto send = [&](int lane) { return r.sound(lane).colour[engines::colour::DELAY]; };
