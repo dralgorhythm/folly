@@ -144,8 +144,8 @@ void drawRow(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         const Way starts[] = {{{app::keymap::capOf(Key::Ok), nullptr}, "adds the Ground on show"},
                             {{app::keymap::capOf(Key::Lane), "1-10"}, "hold, and type Grounds on the lane keys"},
                             {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "makes it as you play"},
-                            {{app::keymap::capOf(Key::Add), nullptr}, "keeps what all lanes just played"}};
-        const Way first[] = {{{app::keymap::capOf(Key::Left), nullptr}, "SONG, to put a Ground in first"},   // CHANGES: what they need, and what makes them
+                            {{app::keymap::capOf(Key::Shift), app::keymap::capOf(Key::Add)}, "keeps what all lanes just played"}};
+        const Way first[] = {{{app::keymap::capOf(Key::Spare), nullptr}, "the slots, to put a Ground in first"},   // CHANGES: what they need, and what makes them
                              {{app::keymap::capOf(Key::Rec), app::keymap::capOf(Key::Play)}, "keeps mutes, fills and cards as you play"}};
         const bool none = ui.onChanges() && !would;
         const Way* const ways = none ? first : starts;

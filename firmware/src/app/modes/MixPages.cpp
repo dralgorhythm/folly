@@ -273,12 +273,10 @@ bool MixPages::key(Key k) {
     if (!beside()) return false;
     switch (k) {
         case Key::Ok:
-            if (p_.ps.shift) fx_.switchOff(off(), name());
-            else if (level()) { up_ = !up_; presets_ = false; p_.dirty(); }
-            else p_.say(Toast::NothingToPick);
+            if (level() && up_) { up_ = presets_ = false; p_.dirty(); }
+            else fx_.switchOff(off(), name());
             return true;
         case Key::Clear:
-            if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is)
             reset();
             return true;
         default: return false;

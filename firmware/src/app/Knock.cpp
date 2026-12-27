@@ -25,13 +25,7 @@ void Rhythm::add(uint32_t at, uint8_t lane, uint8_t vel, bool added) {
     ++n;
 }
 
-void Rhythm::print(Str<kText + 1>& o, bool heard) const {
-    o.clear();
-    o.add(heard ? kHeard : kNext).ch('\n');
-    for (int i = 0; i < n; ++i) o.num(hit[i].at).ch(' ').num(hit[i].lane + 1).ch(' ').num(hit[i].vel).ch('\n');
-}
-
-bool Rhythm::parse(const char* t, bool& heard) {
+bool Rhythm::parse(const char* t) {
     n = 0;
     const auto word = [&](const char* w) { const size_t l = strlen(w); if (strncmp(t, w, l)) return false; t += l; return true; };
     const auto number = [&](int from, int to) {   // -1: none, or not one from `from` to `to`
@@ -41,9 +35,7 @@ bool Rhythm::parse(const char* t, bool& heard) {
     };
     const auto lineEnds = [&] { if (*t == '\r') ++t; if (*t != '\n') return *t == 0; ++t; return true; };   // (a computer may have written it)
     const auto bad = [&] { n = 0; return false; };
-    heard = word(kHeard);
-    if (!heard && !word(kNext)) return bad();
-    if (!lineEnds()) return bad();
+    if (!word(kNext) || !lineEnds()) return bad();
     while (*t) {
         const int at = number(0, UINT16_MAX);
         if (at < 0 || !word(" ")) return bad();

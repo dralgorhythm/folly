@@ -16,10 +16,14 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | ring with a dot (middle) | FX | FIRST, SECOND, THIRD | FIRST, SECOND, THIRD | yes | yes |
 | double ring | MIX | MIX, SCOPE, EQ | MIX, SCOPE, EQ | yes | yes |
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
-| M (top right row) | DECK | HAND, SONG, CHANGES | HAND, SONG, CHANGES | yes | yes |
+| M (top right row) | HAND | HAND | HAND | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
-| I | INFO | HARMONY, EVENING, FINDS, CREDITS | HARMONY, EVENING, FINDS, CREDITS | yes | yes |
+| I | HARMONY | HARMONY | HARMONY | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
+| L | SONG | SONG | SONG | yes | yes |
+| M (top right row) | FINDS | FINDS, CREDITS | FINDS, CREDITS | no | yes |
+| D | KITS | KITS | KITS | no | yes |
+| F (top right row) | MIDI | CABLES, LANES, TAUGHT | CABLES, LANES, TAUGHT | no | yes |
 
 ## The whole mix: SHIFT and the page's key, in gold
 
@@ -31,7 +35,6 @@ The key alone is the lane's. EXCITE and BODY have no such half, and say so. SHIF
 | ring with a dot (left) (MOD) | MOVERS, ONE MOVER |
 | ring with a dot (middle) (FX) | EFFECT A, EFFECT B |
 | double ring (MIX) | MIX, EQ, COMP, PUMP |
-| F (top right row) (INFO) | CABLES, LANES, TAUGHT |
 
 ## The line over the lower knobs, the same on every page
 
@@ -68,4 +71,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 50. Deepest key: 4 faces (soft ceiling 3).
+Screens: 49. Deepest key: 4 faces (soft ceiling 3).

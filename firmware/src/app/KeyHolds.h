@@ -22,7 +22,7 @@ struct KeyHolds {
     bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
     bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
     PageSpot back, from, fromBack;           // where a page key goes back to; what a held page key covers
-    Key borrow = Key::Count, verb = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held
+    Key borrow = Key::Count, verb = Key::Count, rests = Key::Count;   // a page key held that opened its page; C, P, the small ring or the dot held; one of them that did its job with nine dots, and is still down
     bool borrowUsed = false, verbUsed = false, onLane = false;   // something was used meanwhile; the verb works on a lane key's lane now
     bool ownPage = false;                // a page key went down on its own page: what it does there waits to see whether it is held
     uint16_t worldTaps = 0;              // the lanes sent in or out of the World while it is held, a bit each

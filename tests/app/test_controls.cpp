@@ -55,17 +55,17 @@ int main() {
             Rig r;
             if (r.sound(k.lane).engine != k.id) makeSound(r.sound(k.lane), k.id, engines::paramsOf);
             r.ui->keyDown(Key::Shift); r.ui->layerDown(k.lane); r.ui->layerUp(k.lane); r.ui->keyUp(Key::Shift);
-            if (row.place != Place::Home) r.key(row.key);
+            if (row.place != Place::Home) r.openRow(row);
             const bool fx = row.place == Place::Fx;   // FX: an empty place, then each effect a lane can hold in it
             const int own = fx ? 1 + fx::lane::count() : r.ui->faces(), faces = own + wholeFacesOf(row.place);   // then everything's half: nine dots and the key
             for (int f = 0; f < faces; ++f) {
                 const bool whole = f >= own;
-                if (f == own) r.shiftKey(wholeKey(row));
+                if (f == own) r.shiftKey(row.key);
                 else if (f && (!fx || whole)) r.nextFace();
                 if (fx && f && !whole) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT goes on by one, and the knob key: done
                 r.ui->settle();
                 Screen s;
-                s.place = whole && row.place != Place::Info ? "WHOLE MIX" : row.name;
+                s.place = whole ? "WHOLE MIX" : row.name;
                 s.face = whole ? std::string(wholeFaceOf(row.place, f - own).name) : !fx ? std::string(faceOf(row.place, k.id, f).name) : f == 0 ? std::string("EMPTY") : std::string(fx::lane::at(f - 1)->name);
                 r.ui->cells(s.c);
                 if (fx && f && !whole) r.key(Key::Spare);   // (choosing again)

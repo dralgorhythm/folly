@@ -213,7 +213,6 @@ class Panel {
         copyClean(pj_, tp_, engine_, card_.draft());
         return card_.draft();
     }
-    void copyGroundOn();   // the Ground on show into the next empty one, and there (playing: on its last bar)
     ToastCenter& toasts() { return toasts_; }
     void queued() { toasts_.drop(); dirty(); }   // a press that queued something: the footer's NEXT says what, so no message does
     int activeVoices(int part) const { return status_.activeVoices(part); }   // (the voice meters)
@@ -249,6 +248,7 @@ class Panel {
     virtual void browseReselect(int id) = 0;   // after a save: BROWSE comes back on the preset just saved
     virtual void soundKept(int part) = 0;   // SAVE PRESET has just kept this lane's sound
     virtual void kitPosted() = 0;   // a kit lands on the bar
+    virtual void goToMade(int ground) = 0;     // to a Ground the player just made
     virtual void groundCame(int ground) = 0;   // a Ground was written whole: a copy, a paste, a part made from another, a Starter
     virtual void refreshSlices() = 0;       // the lanes that want slices have them, for the sample as it is
     virtual const Ladder& ladder() const = 0;     // the cost model's view, for the MIXER

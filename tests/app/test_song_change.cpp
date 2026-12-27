@@ -661,19 +661,19 @@ static void testStopMeanwhile() {
     ok(r.all(0, 8, kNew), "PLAY plays it");
 }
 
-// PLAY on a tape loads it and plays, in one press, with no block stopped between: what the hand posts in the new song is the new song's. STOP before
+// A tape loaded and played with no block between: what the hand posts in the new song is the new song's. STOP before
 // the bar line lands it, and UNDO has it (#1315). What waited in the song that left goes with it.
 static void testTapePlays() {
     const auto press = [](Rig& r, Key k) { r.ui->keyDown(k); r.ui->keyUp(k); };
     const std::unique_ptr<Kit> staged(new Kit), kit(new Kit);
     const uint16_t card = cardId("D07");
     const auto mute = [](Rig& r, int l) { r.tp.muteFlips[l] = (uint8_t)(r.tp.muteFlips[l] + 1); return postLanding(r.tp, core::Landing{core::LandKind::MuteFlip, core::LandGrid::Bar, (uint8_t)l, 0, r.tp.muteFlips[l]}); };
-    const auto tape = [&](Rig& r) { press(r, Key::File); toRow(*r.ui, 3); press(r, Key::Play); };
+    const auto tape = [&](Rig& r) { press(r, Key::File); toRow(*r.ui, 3); press(r, Key::Ok); if (r.ui->asking()) press(r, Key::Ok); press(r, Key::Play); };
     {
         Rig r;
         r.tp.kit.staged = staged.get();
         tape(r);
-        ok(r.tp.playing && r.isNew(), "(PLAY on the row: the new song is in and plays) " + r.toast());
+        ok(r.tp.playing && r.isNew(), "(three bars and PLAY: the new song is in and plays) " + r.toast());
         r.to(5);
         *kit = Kit{};
         kitOf(*r.pj, "OTHER", *kit);
@@ -1324,6 +1324,9 @@ static void testTapesRemember(bool playing) {
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
         r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+        ok(r.ui->asking(), "over the save it came from it asks" + how);
+        r.sv.now += 500;
+        tapKey(r, Key::Ok);
         ok(r.sv.card[0] == old && r.ui->slotInfo(0, si) && !si.left, "a save makes one of the two: " + r.toast() + how);
         bring(r, false, 3);
         bring(r, false, 0);
@@ -1419,6 +1422,7 @@ static void testTapesRemember(bool playing) {
         tapKey(r, Key::File);
         toRow(*r.ui, 0);
         r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
+        if (r.ui->asking()) { r.sv.now += 500; tapKey(r, Key::Ok); }
         tapKey(r, Key::File);
         change(r);
         bring(r, false, 3);
@@ -1813,8 +1817,7 @@ static void testTakeGoesAlong() {
     for (const bool loads : {false, true}) {
         Rig r;
         onTheTape(r, kNewRow, false);
-        tapKey(r, Key::Glob);
-        if (!r.ui->onSong()) tapKey(r, Key::Right);
+        r.ui->keyDown(Key::Shift); tapKey(r, Key::Lane); r.ui->keyUp(Key::Shift);
         tapKey(r, Key::Rec);
         tapKey(r, Key::Play);
         ok(!r.pj->rowLen && r.ui->recKeeps(), "(a song is being made)");
@@ -1869,7 +1872,7 @@ static void testPromiseNotKept(bool playing, bool swapped) {
     if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
     toRow(*r.ui, 0);
     r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
-    ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), "AGAIN REPLACES"), "and a SAVE there asks: " + r.toast() + how);
+    ok(!was.empty() && r.sv.card[0] == was && has(r.toast(), " REPLACES "), "and a SAVE there asks: " + r.toast() + how);
 }
 
 // The card comes out and another goes in, with another song in the slot this one came from: SAVE there asks (#1967). `same`: the same card, and it does not.
@@ -1896,7 +1899,7 @@ static void testOtherCard(bool playing, bool same, bool loaded) {
         toRow(*r.ui, 3);
         const auto save = [&] { r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift); };
         save();
-        ok(has(r.toast(), "AGAIN REPLACES") != same, "SAVE asks before it writes over another card's song, and not on its own: " + r.toast() + how);
+        ok(has(r.toast(), " REPLACES ") != same, "SAVE asks before it writes over another card's song, and not on its own: " + r.toast() + how);
         ok(same || r.sv.card[3] == was, "and has written nothing" + how);
         if (same) continue;
         saidIn(r, 500);
@@ -1914,7 +1917,7 @@ static void testOtherCardLate(bool same) {
         if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
         toRow(*r.ui, 3);
         r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
-        ok(has(r.toast(), "AGAIN REPLACES") != same && (same || r.sv.card[3] == was), "SAVE asks on another card alone: " + r.toast() + how);
+        ok(has(r.toast(), " REPLACES ") != same && (same || r.sv.card[3] == was), "SAVE asks on another card alone: " + r.toast() + how);
     };
     {
         Rig r;
@@ -1958,7 +1961,7 @@ static void testSaveOverComing() {
     if (r.ui->mode() != Mode::ProjectM) tapKey(r, Key::File);
     toRow(*r.ui, 0);
     r.ui->keyDown(Key::Shift); tapKey(r, Key::Ok); r.ui->keyUp(Key::Shift);
-    ok(has(r.toast(), "AGAIN REPLACES"), "SAVE asks: " + r.toast());
+    ok(has(r.toast(), " REPLACES "), "SAVE asks: " + r.toast());
     r.sv.leftLate = false;
     saidIn(r, 3000);
     int missing = 0;

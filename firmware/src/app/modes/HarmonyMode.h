@@ -23,22 +23,21 @@ struct ChordLook {
 int chordLooks(const Project& pj, const Progression& pg, ChordLook* out);   // out: cap::kChordSlots. Returns the progression's length
 void chordTitle(const Project& pj, const ChordLook& c, Str<12>& roman, Str<16>& name);   // "VIm7", "Fmaj7/A"
 
-// HARMONY, the jetty (#1923): face one of the INFO key, the evening is face two, FINDS (FindsMode) face three, CREDITS (CreditsMode) after it; the MIDI pages (ProjectMode) stand behind nine dots. Every chord of the Ground is a boat
-// tied up along a jetty, and you stand at one: ◁ ▷ walk and stop at the ends (nine dots + an arrow: INFO's other faces), the lane keys write the
+// HARMONY, the jetty (#1923), the page on I. Every chord of the Ground is a boat
+// tied up along a jetty, and you stand at one: ◁ ▷ walk and stop at the ends, the lane keys write the
 // chord there (app/Ui.cpp chordKey). Held with OK, C holds the chord, P ties it up after where you stand, the small ring unties the one there. OK borrows it from the parallel scale, SHIFT + OK is the Ground's TURNAROUND. Past the
 // last boat is the NEXT berth: a lane key there ties up one more. The knobs are the chord you stand at: CHORD STACK BARS PUSH, then BASS VOICING SPREAD
 // OCTAVE. With the knob key held (a tap leaves it so) they are a level up: KEY SCALE WANDER ADVANCE, then TURNAROUND and the Ground's own STACK SPREAD RATE.
 // gfx/pages/Info.cpp draws it.
 class HarmonyMode final : public ModeController {
    public:
-    enum Face : uint8_t { HARMONY,
-        KNOCK,   // the evening shore (app/UiKnock.cpp)
+    enum Face : uint8_t { HARMONY,   // what Mode::Info shows: the page on I, and those of FINDS and MIDI (modes/Views.h)
+        KNOCK,     // the evening shore, on the first start alone: no key opens it (app/UiKnock.cpp)
         FINDS,
         CREDITS,   // whose work this is (CreditsMode)
-        FACES,
-        CABLES = FACES,   // behind nine dots: how the sockets are used, and what each lane hears and sends (ProjectMode)
+        CABLES,    // how the sockets are used, and what each lane hears and sends (ProjectMode)
         LANES,
-        TAUGHT };         // the controllers that have learned a knob (app/Learned.h)
+        TAUGHT };  // the controllers that have learned a knob (app/Learned.h)
     enum Tag : int16_t { Advance = B::Mode, Chord, Stack, Bars, Push, Bass, Voicing, Spread, Octave, Turnaround };
 
     explicit HarmonyMode(Panel& p) : p_(p) {}
@@ -49,11 +48,12 @@ class HarmonyMode final : public ModeController {
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool key(Key k) override;
 
-    int face() const { return face_ - (wired() ? FACES : 0); }   // counted from its half's first
+    int first() const { return wired() ? (int)CABLES : face_ >= FINDS ? (int)FINDS : (int)face_; }   // of the pages one key has
+    int face() const { return face_ - first(); }
     int spot() const { return face_; }
-    bool wired() const { return face_ >= FACES; }   // the half behind nine dots
+    bool wired() const { return face_ >= CABLES; }
     void open(int spot);
-    void setFace(int f) { open(f + (wired() ? FACES : 0)); }
+    void setFace(int f) { open(f + first()); }
     int cursor() const;   // where you stand: a boat, or the progression's length for the NEXT berth. On another Ground than the one it was moved on: the first
     int slot() const;     // the chord the knobs turn: the boat you stand at, the last one from the NEXT berth
     bool upper() const { return upper_; }   // the knobs are a level up

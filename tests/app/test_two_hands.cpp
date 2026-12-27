@@ -107,7 +107,7 @@ void longHolds() {
     down(r, Key::Lane); wait(r, 300); lane(r, 1); wait(r, 900); ok(r.ui->mode() == Mode::Mixer, "L held on after a Ground: the page stays"); up(r, Key::Lane);
     down(r, Key::Glob); wait(r, 900); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "DECK's key held to look at the cards: the page stays");
     down(r, Key::Glob); r.ui->turn(0, 1); up(r, Key::Glob); ok(r.ui->mode() == Mode::Mixer, "... and a knob turned meanwhile is not a tap");
-    r.key(Key::Glob); r.key(Key::Right);
+    r.shiftKey(Key::Lane);
     ok(r.ui->mode() == Mode::Song, "DECK's SONG");
     down(r, Key::Lane); wait(r, 900); ok(r.ui->mode() == Mode::Song, "L held there: HOME waits"); lane(r, 1); up(r, Key::Lane); ok(r.ui->mode() == Mode::Song, "... and typed, it stays");
     down(r, Key::Lane); r.key(Key::Mixer); up(r, Key::Lane); ok(r.ui->mode() == Mode::Mixer, "another page opened meanwhile: not HOME");

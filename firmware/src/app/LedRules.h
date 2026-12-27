@@ -70,6 +70,8 @@ struct LedView {
     const Ground* ground = nullptr;          // the Ground on screen
     int stepPage = 0, len = 0, cursor = 0;   // the selected lane's page of steps, its length, the cursor step
     int lockIdx = -1;                        // the open lock's step on the selected lane, -1: none
+    bool all = false;                        // nine dots held: the next key is for all ten lanes
+    uint16_t out = 0;                        // the lanes the break has sent out, a bit each
     bool fill = false;                       // FILL held (a Euclid lane shows its doubled hits)
     // the clock bar
     int shownStep = -1;                      // the step sounding now, from the Ground's start (Transport::shownStep), -1: stopped

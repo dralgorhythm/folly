@@ -142,22 +142,6 @@ bool Panel::takePhrase(int ln, const Phrase& ph) {
     return true;
 }
 
-void Panel::copyGroundOn() {
-    const int from = tp_.pat, to = nextEmptyGround(pj_, from, false);
-    if (to < 0) { say(Toast::NoEmptyGround); return; }
-    Str<40> lab;
-    lab.add("COPY TO GROUND ").num(to + 1);
-    undo_.name(lab.c_str(), true);   // (another Ground than the one on show)
-    const Ground& own = clean().grounds[from];   // (a card on the table or a held TEMP stays here)
-    {
-        const AudioHold hold(engine_);
-        pj_.grounds[to] = own;
-    }
-    groundCame(to);
-    selectPattern(to);
-    say(Toast::CopiedOn, to + 1);
-}
-
 void Panel::emptyLane(int ln) { emptyLane(pattern(), ln); }
 void Panel::emptyLane(Ground& g, int ln) {
     LaneHead& h = g.lanes[ln];

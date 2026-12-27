@@ -50,6 +50,7 @@ struct Rig {
         seq.reset(new Sequencer(*pj, tp, sink));
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
+    void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); }   // held, and three bars
     std::string toast() { const char* t = ui->toast(); return t ? t : ""; }
     void run(int blocks) { for (int b = 0; b < blocks; ++b) seq->process(32, sv.now); }
@@ -236,7 +237,7 @@ static void testOneChange() {
     const auto same = [&](const Project& was) { return r.pj->nRowEvents == was.nRowEvents && r.pj->rowLen == was.rowLen && !memcmp(r.pj->rowEvents, was.rowEvents, sizeof was.rowEvents); };
     const std::unique_ptr<Project> was(new Project(*r.pj));
     constexpr int kChange = 5, kWhen = 6;
-    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Right);
+    r.shiftKey(Key::Lane); r.key(Key::Spare);   // (KNOBS: a level up, CHANGES)
     ok(says(kChange) == "2 HERE" && r.ui->rowPicked().at < 0, "nothing is picked until the knob turns");
     r.ui->turn(kWhen, 1);
     ok(same(*was), "and WHEN moves nothing then");
@@ -255,14 +256,14 @@ static void testOneChange() {
     rest();
     r.key(Key::SongK);
     ok(same(*was), "one UNDO brings it back");
-    r.key(Key::Down);
+    r.key(Key::Right);
     ok(r.ui->rowPicked().at < 0 && says(kChange) == "1 HERE", "on another slot nothing is picked");
     r.ui->turn(kChange, 1);
     r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && r.pj->nRowEvents == 2 && says(kChange) == "NONE", "the last of a slot goes, and the knob says so");
     r.marked(Key::Clear);
     ok(r.pj->rowLen == 2 && has(r.toast(), "NO CHANGES"), "with none there the small ring says so, and never takes the slot: " + r.toast());
-    r.key(Key::Left); r.marked(Key::Clear);
+    r.key(Key::Spare); r.marked(Key::Clear);
     ok(r.pj->rowLen == 1, "on SONG it takes the slot");
     rest();
     r.key(Key::Clear); r.sv.now += 60; r.key(Key::Ok);
@@ -276,7 +277,7 @@ static void testOneChange() {
 static void testTyping() {
     Rig r;
     makeNewProject(*r.pj);
-    r.key(Key::Glob); r.key(Key::Right);   // DECK's song
+    r.shiftKey(Key::Lane);
     const auto type = [&](int g) { r.ui->keyDown(Key::Lane); r.ui->layerDown(g); r.ui->layerUp(g); r.ui->keyUp(Key::Lane); };
     const int song[] = {0, 0, 1, 0};
     for (int i = 0; i < 4; ++i) {
@@ -288,14 +289,14 @@ static void testTyping() {
     r.key(Key::Play);
     ok(r.tp.songPlaying && r.tp.startRow == 0, "PLAY starts on the first slot typed");
     r.key(Key::Stop);
-    r.key(Key::Down); r.key(Key::Down);
+    r.key(Key::Right); r.key(Key::Right);
     r.key(Key::Play);
     ok(r.tp.startRow == 2, "and on the slot picked after that");
     r.key(Key::Stop);
     type(1);
     ok(r.pj->rowLen == 4 && r.pj->row[2].ground == 1 && has(r.toast(), "SLOT 3 "), "typing over a slot names it: " + r.toast());
     type(1);
-    r.key(Key::Up);
+    r.key(Key::Left);
     r.key(Key::Play);
     ok(r.tp.startRow == 2, "a slot picked by hand after typing is where PLAY starts, slot " + std::to_string(r.tp.startRow + 1));
     r.key(Key::Stop);
@@ -315,7 +316,7 @@ static void testPlayLooksAhead() {
     r.pj->rowLen = 0;
     rowSlotInsert(*r.pj, 0, 0);
     r.tp.pat = empty;
-    r.key(Key::Glob); r.key(Key::Right); r.key(Key::Play);
+    r.shiftKey(Key::Lane); r.key(Key::Play);
     ok(!has(r.toast(), "NOTHING TO PLAY"), "the song plays Ground 1: " + r.toast());
     r.key(Key::Stop);
     r.pj->row[0].ground = (uint8_t)empty;
@@ -890,26 +891,26 @@ static void testWouldBe() {
     r.ui->tick();
     const std::unique_ptr<Project> was(new Project(*r.pj)), would(new Project);
     int ground = 5;
-    r.key(Key::Glob); r.key(Key::Right);
+    r.shiftKey(Key::Lane);
     ok(!r.ui->rowWouldBe(&ground), "nothing is shown until a knob is turned");
     r.ui->turn(7, 6);
     ok(r.ui->rowWouldBe(&ground) && ground == -1 && !r.pj->rowLen && !memcmp((const void*)r.pj.get(), (const void*)was.get(), sizeof(Project)), "ROUND shows a song and changes none");
     *would = *r.ui->rowWouldBe(&ground);
-    r.ui->keyDown(Key::Shift); r.key(Key::Add); r.ui->keyUp(Key::Shift);
+    r.key(Key::Ok);
     ok(r.pj->rowLen && rowMark(*r.pj) == rowMark(*would) && !r.ui->rowWouldBe(&ground), "dealt, it is that song, and the picture goes");
     for (int i = 0; i <= kNextParts; ++i) { r.sv.now += 200; r.ui->turn(3, 1); }   // (past the parts)
     ok(r.ui->rowWouldBe(&ground) && ground == r.pj->row[0].ground, "STARTER shows the picked slot's Ground");
     *would = *r.ui->rowWouldBe(&ground);
-    r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift);
+    r.key(Key::Ok);
     ok(!memcmp((const void*)&r.pj->grounds[ground], (const void*)&would->grounds[ground], sizeof(Ground)), "dealt, it is that Ground");
     r.ui->turn(7, 1);
     r.ui->turn(0, 1);
     ok(!r.ui->rowWouldBe(&ground), "another knob ends it");
     r.ui->turn(7, 1);
-    r.sv.now += 4000; r.ui->tick();
-    ok(r.ui->rowWouldBe(&ground), "it stays a few seconds");
-    r.sv.now += 2000; r.ui->tick();
-    ok(!r.ui->rowWouldBe(&ground), "and goes by itself");
+    r.sv.now += 60000; r.ui->tick();
+    ok(r.ui->rowWouldBe(&ground), "it stays while three bars would deal it");
+    r.key(Key::Right);
+    ok(!r.ui->rowWouldBe(&ground), "and an arrow ends it");
 }
 
 // The song page's roll (app/SongRoll.h): at the slot picked, after the song when that leaves the screen, and back for a slot picked by hand.
@@ -955,11 +956,11 @@ static void testNextPart() {
     Rig r;
     makeFactoryProject(2, *r.pj);   // count-ok: the first Starter: its Grounds 1 to 3 have something in them
     r.ui->tick();
-    const auto deal = [&] { r.ui->keyDown(Key::Shift); r.key(Key::Ok); r.ui->keyUp(Key::Shift); };
+    const auto deal = [&] { int g; if (!r.ui->rowWouldBe(&g)) { r.ui->turn(3, 1); r.ui->turn(3, -1); } r.key(Key::Ok); };   // (drawn, then dealt)
     const auto undo = [&] { r.key(Key::SongK); };
     const auto knob = [&] { Cell c[8]; r.ui->settle(); r.ui->cells(c); return std::string(c[3].value.c_str()); };
     const auto same = [](const Ground& a, const Ground& b) { return !memcmp((const void*)&a, (const void*)&b, sizeof a); };
-    r.key(Key::Glob); r.key(Key::Right);
+    r.shiftKey(Key::Lane);
     const std::unique_ptr<Project> was(new Project(*r.pj)), would(new Project);
     int to = -1;
     ok(knob() == "CHORUS", "the knob rests on CHORUS: " + knob());
@@ -982,7 +983,7 @@ static void testNextPart() {
     ok(knob() == "BREAKDOWN", "then the BREAKDOWN: " + knob());
     deal();
     ok(r.pj->rowLen == 3 && r.pj->row[2].ground == 4 && has(r.toast(), "G5 IS G1'S BREAKDOWN"), "from the same Ground, not from its chorus: " + r.toast());
-    r.key(Key::Up);
+    r.key(Key::Left);
     deal();
     ok(r.pj->rowLen == 4 && has(r.toast(), "G4'S"), "a slot picked by hand is where the next comes from: " + r.toast());
     while (r.pj->rowLen < cap::kGrounds) {   // count-ok: as many slots as Grounds, more than are free

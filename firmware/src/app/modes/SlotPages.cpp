@@ -469,16 +469,14 @@ bool SlotPages::key(Key k) {
     const EffectDesc* const d = desc();
     switch (k) {
         case Key::Ok:
-            if (p_.ps.shift) switchOff();
-            else if (choosing()) close();
-            else { up_ = true; choice_ = Effect; open(); p_.dirty(); }
+            if (choosing()) close();
+            else switchOff();
             return true;
         case Key::Left: case Key::Right:
-            if (p_.ps.shift) return false;
             setPlace((place_ + (k == Key::Right ? 1 : cap::kLaneFx - 1)) % cap::kLaneFx);
             return true;
         case Key::Clear: {   // the effect on show on the first preset of its model
-            if (p_.ps.shift || p_.ps.lockOn) return false;
+            if (p_.ps.lockOn) return false;
             if (!d) { p_.say(Toast::NoEffectInPlace); return true; }
             Record to;
             fill(to, d->id);
@@ -491,13 +489,11 @@ bool SlotPages::key(Key k) {
             return true;
         }
         case Key::Copy:
-            if (p_.ps.shift) return false;
             if (!d) { p_.say(Toast::NoEffectInPlace); return true; }
             copy_ = record();
             p_.say(Toast::EffectCopied, d->name);
             return true;
         case Key::Paste: {
-            if (p_.ps.shift) return false;
             const EffectDesc* const has = find(copy_.effect);
             if (!has) { p_.say(Toast::NoEffectCopied); return true; }
             if (const ToastMsg no = why(placeOf(has->id)); no) { p_.say(no); return true; }

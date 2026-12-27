@@ -48,8 +48,9 @@ class SourceMode final : public ModeController {
     // any): its place on the shelf, or -1. The screen's neighbours are the same walk.
     int bankNeighbour(int dir, uint8_t kind) const;
 
-   private:
     void keepSteps();           // the lane's own steps as a phrase of this project
+
+   private:
     void take(int bankIndex);   // the lane plays the bank's phrase `bankIndex` (kept in the project), from the next bar line
     void open();                // a choice begins, from the lane as it is
     bool turned(const Bind& b, int d);   // apply's own work

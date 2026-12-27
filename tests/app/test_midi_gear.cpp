@@ -141,6 +141,7 @@ struct Rig {
     void send(midi::Type t, int ch = 0, int a = 0, int b = 0) { in.push({t, (uint8_t)ch, (uint8_t)a, (uint8_t)b}); }
     void lead(double bpm) { tickEvery = bpm > 0 ? kRate * 60 / bpm / 24 : 0; }
     void key(Key k) { ui->keyDown(k); blocks(1); ui->keyUp(k); blocks(1); }
+    void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
     void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); }   // held, and three bars
     void to(int step) { for (int i = 0; i < 400000 && tp->playing && tp->gstep < step; ++i) blocks(1); }
     void load(int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; ui->midiControl(c); }
@@ -267,7 +268,7 @@ static void songFollows() {
     a->rowLoop = 0;
     rowEventAdd(*a, 0, 20, core::Landing{core::LandKind::MuteSet, core::LandGrid::Step, 9, 0, 1});
     const int kGround[] = {0, 0, 1, 2};
-    const auto page = [](Rig& r) { while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob); r.blocks(2); };
+    const auto page = [](Rig& r) { if (!r.ui->onSong()) r.shiftKey(Key::Lane); r.blocks(2); };
     const auto plays = [&](Rig& r, int from, int to, const std::string& how) {   // each step of the song from `from` on, and lane 9 as the song has it there (on a Ground's last step the next is in already)
         std::string bad;
         for (int s = from; s < to && bad.empty(); ++s) {
@@ -363,7 +364,7 @@ static void chain() {
         makeSong(*a, "A SONG", 1, 120, 1);
         a->rowLen = 1; a->row[0] = RowSlot{0, 1, 0, 0}; a->rowLoop = 0;
         Rig r(*a);
-        while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
+        if (!r.ui->onSong()) r.shiftKey(Key::Lane);
         r.blocks(2);
         r.send(midi::Type::Start); r.lead(120); r.seconds(3);
         ok(!r.tp->playing && r.f.running && r.f.stops == 0, "a song that ends stops Folly, not the leader's other machines");
@@ -503,7 +504,7 @@ static void pickedInSilence() {
         r.sv.saveSlot(3, *b);
         high = false;
         r.inst->setSyncPins([] { return high; }, nullptr);
-        if (what >= 2) while (!r.ui->onSong()) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
+        if (what >= 2) if (!r.ui->onSong()) r.shiftKey(Key::Lane);
         const auto go = [&](int steps) {
             if (!sync) { r.lead(120); r.blocks((int)(steps * kRate / 8 / kBlock)); r.lead(0); return; }
             for (int p = 0; p < steps / 2; ++p) { high = true; r.blocks(8); high = false; r.blocks((int)(kRate / 4 / kBlock + 0.5) - 8); }
@@ -694,7 +695,7 @@ static void loadOrder(const LoadOrder& o) {
     r.tp->kit.staged = &staged;
     r.sv.saveSlot(3, *b);
     r.ui->refreshCard();
-    for (int i = 0; i < 12 && !r.ui->onSong(); ++i) r.key(r.ui->place() == Place::Deck ? Key::Right : Key::Glob);
+    if (!r.ui->onSong()) r.shiftKey(Key::Lane);
     r.blocks(300);
     r.ui->undoing().start();
     const auto own = [&](Project& out) {   // the song's own sounds: without the kit of the slot it is on and without what the cards on the table add
@@ -1194,7 +1195,7 @@ static void cableRun() {
             c.look(*r.pj, *r.tp);
             const bool over = t.step(*r.ui, *r.pj, *r.tp, r.sv.now);
             if (over) { char s[700]; c.line(s, sizeof s, *r.tp, bytes()); lines.push_back(s); printf("%s: %s", t.name(), s); }
-            if (over && t.at() == 2) ok(r.ui->place() == Place::Info, "the last part is on CABLES");
+            if (over && t.at() == 2) ok(r.ui->place() == Place::Wires, "the last part is on CABLES");
             if (t.started()) c.begin(*r.tp, bytes());
         }
         ok(lines.size() == 3 && r.tp->playing, "three parts, and it still plays");

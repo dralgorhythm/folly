@@ -117,10 +117,9 @@ void RandomHands::deck() {
 }
 void RandomHands::round() {
     tap(Key::Lane);
-    tap(Key::Glob);
-    tap(Key::Right);
+    shifted(Key::Lane);
     turns(7, 1 + roll(4), roll(2) ? 1 : -1);   // count-ok: ROUND
-    shifted(Key::Add);
+    tap(Key::Ok);
     wait(50 + roll(60));
     if (roll(2)) tap(Key::SongK);
 }

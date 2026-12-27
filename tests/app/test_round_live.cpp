@@ -13,8 +13,10 @@ namespace {
 
 void deal(Rig& r, int number) {
     r.songPage();
-    r.ui->turn(7, number - r.ui->rowRoundPick());
-    r.shiftKey(Key::Add);
+    const int to = number - r.ui->rowRoundPick();
+    r.ui->turn(7, to ? to : 1);
+    if (!to) r.ui->turn(7, -1);   // (drawn, and three bars deals it)
+    r.key(Key::Ok);
 }
 bool sameSong(const Project& a, const Project& b) { return rowMark(a) == rowMark(b); }
 void fresh(Rig& r, int starter, bool song) {

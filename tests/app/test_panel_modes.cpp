@@ -97,6 +97,7 @@ struct StubPanel : Panel {
     void browseReselect(int) override {}
     void soundKept(int) override {}
     void kitPosted() override {}
+    void goToMade(int) override {}
     void groundCame(int) override {}
 };
 
@@ -203,12 +204,12 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         const fl::Preset* first = d.presets;
         while (first->v[fl::MODEL] != d.nModels - 1) ++first;
         ok(!memcmp(slots(2).rec[0].v, first->v, sizeof(int16_t) * d.nParams), "the small ring: the first preset of its model");
-        s.key(Key::Ok);
+        s.level(true);
     }
     // there and back while choosing: the values come back; closed, they are gone
     s.key(Key::Ok);
     slots(2).rec[0].v[fl::WET] = 123;
-    s.key(Key::Ok);
+    s.level(true);
     turn(0, -1); turn(0, 1);
     ok(slots(2).rec[0].v[fl::WET] == 123, "EFFECT turned back brings the values back");
     {   // the name goes at once, the sound when the hand rests: what is passed on the way never starts
@@ -221,7 +222,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
         ok(s.desc() == fl::at(fl::count() - 3), "rested: the effect");
         turn(0, 1); turn(0, 1);
     }
-    turn(0, -1); s.key(Key::Ok); s.key(Key::Ok); turn(0, 1);
+    turn(0, -1); s.key(Key::Ok); s.level(true); turn(0, 1);
     ok(slots(2).rec[0].v[fl::WET] != 123, "not once the choice is closed");
     // PLACE moves the effect and the page goes with it; its record stays the same one
     turn(kPlace, 1);
@@ -238,7 +239,7 @@ static void testSlotPages(StubPanel& p, FakeServices& sv) {
     s.key(Key::Paste);
     ok(slots(5).rec[0].effect == slots(2).rec[0].effect && !s.choosing(), "P puts the effect into the place on show");
     // a knob still in the hand does nothing on the new lane's page until it has rested
-    s.key(Key::Ok); s.key(Key::Ok);
+    s.level(true); s.key(Key::Ok);
     turn(kWet, -3);
     p.selectLane(2);
     s.settle(); s.tick();
@@ -344,11 +345,10 @@ int main() {
     step.unpick();
     panel.ps.mode = Mode::Play;
 
-    // SOUND: the page's eight parameters; SHIFT + OK asks the panel for SAVE PRESET, a plain OK is not its own
+    // SOUND: the page's eight parameters; three bars are not its own
     for (int i = 0; i < 8; ++i) ok(bindAt(sound, i).id == B::Param && bindAt(sound, i).arg == i, "SOUND knob " + std::to_string(i + 1) + " is its page's parameter");
     ok(!sound.key(Key::Ok) && panel.saveOpened == 0, "SOUND OK without SHIFT falls through");
     panel.ps.shift = true;
-    ok(sound.key(Key::Ok) && panel.saveOpened == 1, "SOUND SHIFT + OK opens SAVE PRESET through the panel");
     panel.ps.shift = false;
 
     // BROWSE: its knobs, and FILE goes back through the panel

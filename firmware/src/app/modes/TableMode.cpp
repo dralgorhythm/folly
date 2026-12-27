@@ -15,7 +15,8 @@ void TableMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eigh
     setBind(b, 4, HandCard);
     setBind(b, 5, BD::Swing);
     setBind(b, 6, BD::TempRelease);   // how a held TEMP lets go, and on which line (design L12)
-    setBind(b, 7, BD::TempLand);
+    if (p_.ps.knobKey) setBind(b, 7, Lands);   // (behind TEMP LAND: the same question, for a mute, a card and a chord)
+    else setBind(b, 7, BD::TempLand);
 }
 
 static_assert(kDeckCards <= 255, "TableMode::kList has room for the deck");   // count-ok: the bound kList names
@@ -99,6 +100,11 @@ bool TableMode::throwAway(uint16_t id) {
 
 bool TableMode::describe(const Bind& bd, int, Cell& c) const {
     if (fx_.describeBand(bd, c)) return true;
+    if (bd.id == Lands) {
+        c.label.add("LANDS");
+        c.value.add(lands_ == core::LandGrid::Bar ? "BAR" : lands_ == core::LandGrid::Beat ? "BEAT" : "16TH");
+        return true;
+    }
     if (bd.id != HandCard) return false;
     CardDef own;
     const CardDef* d = cardOf(p_.project(), p_.project().hand[cursor_], own);
@@ -109,6 +115,11 @@ bool TableMode::describe(const Bind& bd, int, Cell& c) const {
 
 bool TableMode::apply(const Bind& bd, int d) {
     if (fx_.apply(bd, d)) return true;
+    if (bd.id == Lands) {
+        lands_ = (core::LandGrid)clampi((int)lands_ + signOf(d), (int)core::LandGrid::Step, (int)core::LandGrid::Bar);
+        p_.dirty();
+        return true;
+    }
     if (bd.id != HandCard) return false;
     Project& pj = p_.project();
     const uint16_t was = pj.hand[cursor_];
@@ -124,6 +135,7 @@ bool TableMode::apply(const Bind& bd, int d) {
 }
 
 bool TableMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
+    if (bd.id == Lands) { value = (int)lands_; lo = 0; hi = (int)core::LandGrid::Bar; return true; }
     if (bd.id != HandCard) return false;
     uint16_t ids[kList];
     const int n = list(ids);
@@ -139,16 +151,18 @@ bool TableMode::key(Key k) {
     const uint16_t out = out_;
     out_ = kNoMinted;   // (any other key: the card CLEAR took out stays in the list)
     switch (k) {
-        case Key::Up: case Key::Down:   // + and −: the hand slot (the list pattern, design 11.2)
-            cursor_ = (uint8_t)clampi(cursor_ + (k == Key::Down ? 1 : -1), 0, cap::kHandSlots - 1);
+        case Key::Left: case Key::Right: {   // the hand slot, and its ends are ends
+            const int to = cursor_ + (k == Key::Right ? 1 : -1);
+            if (to < 0 || to >= cap::kHandSlots) p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd);
+            else cursor_ = (uint8_t)to;
             p_.dirty();
             return true;
+        }
         case Key::Ok:   // the slot's card, as its lane key plays it; with TEMP held, a card is minted
             if (tempByHand(p_.transport().temp)) mint();
             else p_.playHand(cursor_);
             return true;
         case Key::Clear: {   // the card leaves the hand; down on the table, it lifts first (on the bar while playing)
-            if (p_.ps.shift) return false;   // (the Ground, as everywhere)
             const uint16_t id = pj.hand[cursor_];
             CardDef own;
             const CardDef* d = cardOf(pj, id, own);
@@ -167,7 +181,6 @@ bool TableMode::key(Key k) {
             return true;
         }
         case Key::Copy: {   // the minted card under the cursor is held, for PASTE here or in another song (SHIFT: the Ground's, as everywhere)
-            if (p_.ps.shift) return false;
             const MintedCard* m = mintedById(pj, pj.hand[cursor_]);
             if (!m) { p_.say(Toast::CopiesOwnCards); return true; }
             p_.clipboard().putCard(*m);
@@ -175,7 +188,6 @@ bool TableMode::key(Key k) {
             return true;
         }
         case Key::Paste: {   // the held card becomes one of this song's own, in the hand as a mint is
-            if (p_.ps.shift) return false;
             if (!p_.clipboard().hasCard()) { p_.say(Toast::NoCardCopied); return true; }
             uint16_t id = kNoCard;
             Minted made;

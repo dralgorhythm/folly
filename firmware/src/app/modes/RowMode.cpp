@@ -144,12 +144,6 @@ const char* RowMode::wouldPart(int* from) const {
     return kNextPartNames[starter_];
 }
 
-bool RowMode::lapsed() {
-    if (shows_ == Shows::Nothing || p_.clock().nowMs() - showAt_ < kShowMs) return false;
-    shows_ = Shows::Nothing;
-    return true;
-}
-
 // Dealt on a copy of its own, clean of cards and TEMP as the deal itself is: the same picture the deal then makes.
 void RowMode::show(Shows what) {
     Project& w = *would_;
@@ -161,12 +155,12 @@ void RowMode::show(Shows what) {
         if (!w.rowLen) rowSlotInsert(w, 0, p_.transport().pat);
         any = rowSlotInsert(w, cursor() + 1, to);
     }
+    asked_ = what;   // (nothing to draw: three bars says why)
     shows_ = any ? what : Shows::Nothing;
-    showAt_ = p_.clock().nowMs();
 }
 
 bool RowMode::apply(const Bind& bd, int d) {
-    if (bd.id != StarterPick && bd.id != RoundPick) shows_ = Shows::Nothing;
+    if (bd.id != StarterPick && bd.id != RoundPick) shows_ = asked_ = Shows::Nothing;
     Project& pj = p_.project();
     RowSlot& s = pj.row[cursor()];
     if (bd.id == StarterPick) {   // (the panel's own: nothing in the project moves until it is dealt)
@@ -318,6 +312,7 @@ void RowMode::addPart(int ground, const Ground& made, const char* name) {
 
 void RowMode::showChanges(bool on) {
     changes_ = on;
+    shows_ = asked_ = Shows::Nothing;
     pick_ = 0;
 }
 
@@ -354,7 +349,7 @@ void RowMode::deal() {
     Project& pj = p_.project();
     const Transport& tp = p_.transport();
     const int g = pj.rowLen ? pj.row[cursor()].ground : tp.pat;
-    if (tp.playing && (g == tp.pat || g == tp.nextPat)) { p_.say(Toast::StopToType); return; }
+    if (tp.playing && (g == tp.pat || g == tp.nextPat)) { show(Shows::Starter); p_.say(Toast::StopToType); return; }   // (still drawn: three bars again asks for it again)
     const StarterDef& s = kStarters[starter_ - kNextParts];
     Str<24> what;
     what.ch('G').num(g + 1).add(" FROM ").add(s.name);
@@ -391,7 +386,7 @@ int RowMode::makeNext(Project& pj, int from, int to) const {
 // The next part of the song, made on the clean copy the page draws from, then brought over.
 void RowMode::dealPart() {
     const int to = roomForPart();
-    if (to < 0) return;
+    if (to < 0) { asked_ = Shows::Part; return; }
     Project& w = *would_;
     copyClean(p_.project(), p_.transport(), p_.engine(), w);
     const int from = partOf(w);
@@ -419,7 +414,7 @@ int RowMode::round() const {
 void RowMode::dealRound() {
     Transport& tp = p_.transport();
     const bool plays = tp.playing;
-    if (p_.recKeeps()) { p_.say(Toast::StopToType); return; }
+    if (p_.recKeeps()) { show(Shows::Round); p_.say(Toast::StopToType); return; }
     Project& pj = p_.project();
     Project& work = p_.card().draft();
     copyClean(pj, p_.transport(), p_.engine(), work);
@@ -465,7 +460,7 @@ void RowMode::keepThat() {
     if (heard < steps) { p_.say(Toast::PrintWantsAPass, from + 1); return; }
     const int to = nextEmptyGround(pj, tp.pat, true, tp.playing ? tp.nextPat : -1);   // (as emptyGround, whatever room the song has)
     if (to < 0) { p_.say(Toast::NoEmptyGround); return; }
-    shows_ = Shows::Nothing;   // (would_ is what it draws from)
+    shows_ = asked_ = Shows::Nothing;   // (would_ is what it draws from)
     const Ground& was = pj.grounds[from];
     Ground& made = would_->grounds[to];
     made = was;
@@ -491,6 +486,7 @@ void RowMode::keepThat() {
     Str<cap::kUndoName> what;
     what.add("KEEP GROUND ").num(to + 1);
     putGround(to, made, what.c_str());
+    p_.goToMade(to);
     if (cut) p_.say(Toast::KeptHitsCut, cut);   // (past a lane's longest)
     else if (locks) p_.say(Toast::KeptLocksLeft, locks);
     else if (merged) p_.say(Toast::KeptMerged, merged);
@@ -498,43 +494,42 @@ void RowMode::keepThat() {
 }
 
 bool RowMode::key(Key k) {
-    shows_ = Shows::Nothing;
+    const Shows asked = asked_;
+    shows_ = asked_ = Shows::Nothing;
     Project& pj = p_.project();
     const int n = pj.rowLen, at = cursor();
-    if (k == Key::Up || k == Key::Down || k == Key::Ok || k == Key::Clear) typed_ = -1;   // (a slot was picked by hand)
+    if (k == Key::Left || k == Key::Right || k == Key::Ok || k == Key::Clear) typed_ = -1;   // (a slot was picked by hand)
     switch (k) {
-        case Key::Up: case Key::Down:   // + and −: the slot (the list pattern, design 11.2)
+        case Key::Left: case Key::Right: {   // the slot, and the song's ends are ends
             if (!n) { p_.say(Toast::SongEmpty); return true; }
-            cursor_ = (uint8_t)clampi(at + (k == Key::Down ? 1 : -1), 0, n - 1);
+            const int to = at + (k == Key::Right ? 1 : -1);
+            if (to < 0 || to >= n) p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd);
+            else cursor_ = (uint8_t)to;
             p_.dirty();
             return true;
-        case Key::Ok:   // a copy of the slot, after it; an empty row starts with the Ground on show. SHIFT: deal the Starter
-            if (p_.ps.shift) { deal(); return true; }
+        }
+        case Key::Ok:   // a copy of the slot, after it; an empty row starts with the Ground on show. What a knob has drawn is dealt instead
+            if (asked != Shows::Nothing) { if (asked == Shows::Round) dealRound(); else deal(); return true; }
             if (!insert(n ? at + 1 : 0, n ? RowSlot(pj.row[at]) : RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0})) { p_.say(Toast::RowFull); return true; }
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
         case Key::Copy:
-            if (p_.ps.shift || changes_) return false;   // (the Ground, as anywhere; a change is not copied)
+            if (changes_) return false;   // (a change is not copied)
             if (!n) { p_.say(Toast::SongEmpty); return true; }
             heldSlot_ = pj.row[at];
             held_ = true;
             p_.say(Toast::SlotCopied, at + 1);
             return true;
         case Key::Paste:   // the held slot, after this one
-            if (p_.ps.shift || changes_) return false;
+            if (changes_) return false;
             if (!held_) { p_.say(Toast::NoSlotCopied); return true; }
             p_.undoing().name("PASTE SLOT", true);
             if (!insert(n ? at + 1 : 0, heldSlot_)) { p_.say(Toast::RowFull); return true; }
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
-        case Key::Add:   // (alone it is the lane's, as on every page)
-            if (!p_.ps.shift) return false;
-            dealRound();
-            return true;
         case Key::Clear:
-            if (p_.ps.shift) return false;   // (the Ground, as everywhere)
             if (!n) { p_.say(Toast::SongEmpty); return true; }
             if (const RowItem it = picked(); it.at >= 0) {   // the change picked, and not the slot; the next one takes its place under the knob
                 Str<cap::kUndoName> what, of;

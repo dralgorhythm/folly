@@ -249,7 +249,7 @@ struct Session {
                 done.push_back("KEEP");
                 aLane();
                 r.key(Key::Osc2);
-                r.shiftKey(Key::Ok);
+                r.ui->keyDown(Key::Add); r.sv.now += 400; r.key(Key::Ok); r.ui->keyUp(Key::Add);
                 kept += song() != before;
                 break;
             }
@@ -265,7 +265,7 @@ struct Session {
             }
             case 4: {   // a slot of the song on a kit
                 done.push_back("KIT IN SLOT");
-                r.key(Key::Glob); r.key(Key::Right);   // (DECK, its SONG face)
+                r.shiftKey(Key::Lane);   // (SONG)
                 if (!r.pj->rowLen) for (int i = 0; i < 3; ++i) r.key(Key::Ok);
                 r.ui->turn(4, one(2) ? 60 : -(1 + one(4)));
                 for (int i = 0; i < 40 && one(12); ++i) r.ui->turn(4, 1);
@@ -279,13 +279,13 @@ struct Session {
                 aLane();
                 r.key(Key::ModK);
                 for (int i = one(cap::kLaneFx); i > 0; --i) r.key(Key::Right);
-                if (!r.ui->slotPages().choosing()) r.key(Key::Ok);
+                if (!r.ui->slotPages().choosing()) r.key(Key::Spare);
                 r.ui->turn(0, one(2) ? 1 + one(5) : -1 - one(5));
                 rest();
                 for (int i = 1; i < 4; ++i) if (one(2)) { r.ui->turn(i, one(5) - 2); rest(); }   // count-ok: MODEL, PRESET, PLACE
                 if (!r.ui->slotPages().choosing() || r.ui->slotPages().desc()) r.key(Key::Ok);
                 for (int i = 0; i < 8; ++i) if (one(2)) r.ui->turn(i, one(41) - 20);   // count-ok: the knobs
-                if (!one(4)) r.shiftKey(Key::Ok);
+                if (!one(4)) r.key(Key::Ok);
                 effects += song() != before;
                 break;
             }

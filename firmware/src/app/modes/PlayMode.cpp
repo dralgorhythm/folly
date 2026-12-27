@@ -103,12 +103,11 @@ bool PlayMode::gap(const Bind& b, float& g) const {
 }
 float PlayMode::bar(const Bind& b) const { return b.id == Thin ? (float)p_.lane().rests / (float)kThinAll : fx_.bar(b); }
 
-// the lanes are on show: UP and DOWN pick one, ◁ ▷ the Ground (SHIFT + ▷ a copy of this one in the next empty one), L (already home) stays
+// the lanes are on show: UP and DOWN pick one, ◁ ▷ the Ground, L (already home) stays
 bool PlayMode::key(Key k) {
     switch (k) {
         case Key::Lane: p_.setMode(Mode::Play); return true;
         case Key::Left: case Key::Right: {
-            if (k == Key::Right && p_.ps.shift) { p_.copyGroundOn(); return true; }
             const Transport& tp = p_.transport();
             const int dir = k == Key::Right ? 1 : -1;
             int to = (tp.nextPat >= 0 ? tp.nextPat : tp.pat) + dir;

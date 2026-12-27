@@ -8,15 +8,15 @@
 
 namespace engines { struct PageDef; }
 
-// The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, so a key cannot reach two pages by
-// construction. A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes home.
+// The panel map (U01 #156, design section 11.3): every key that opens a page is one row here, and a quiet page that stands behind it one more (`behind`:
+// nine dots and the key). A page's extra faces move with the arrows and show as marks in the header; pressing the key again goes back.
 // docs/SCREENS.md is generated from this table (tests/app/screens_doc), and a host test checks it: one row per key, every page reachable.
 namespace app {
 
 using core::UnitId;
 
 // Places, append-only (the web state and docs/SCREENS.md name them by position).
-enum class Place : uint8_t { Home, World, Notes, Step, Excite, Body, Colour, Movers, Fx, Mix, File, Deck, Memory, Info, Rec, Count };
+enum class Place : uint8_t { Home, World, Notes, Step, Excite, Body, Colour, Movers, Fx, Mix, File, Deck, Memory, Info, Rec, Song, Finds, Kits, Wires, Count };
 
 constexpr int kFacesPerKey = 3;   // design 11.2: the soft ceiling on faces (the slice report lists a key over it; it is not a wall)
 
@@ -27,6 +27,7 @@ struct ViewRow {
     Mode mode;          // the controller that runs it
     bool performs;      // face one is played, not set
     bool built;         // false: its stream has not landed, so the key says so and stays put
+    bool behind = false;   // the key opens it with nine dots; alone it opens another row
 };
 
 // The faces of a place for the selected lane's engine: their names and, on a sound place, the page each one is. A sound face's page is either one
@@ -54,8 +55,8 @@ Face wholeFaceOf(Place p, int face);
 extern const ViewRow kViews[];
 extern const int kViewCount;
 const ViewRow* viewOfKey(Key k);       // the page a key opens, or nullptr (a held key, or a key that is not a page)
+const ViewRow* viewBehind(Key k);      // the page it opens with nine dots, or nullptr (the mix's half of a key: wholeFacesOf)
 const ViewRow& viewOf(Place p);
-inline Key wholeKey(const ViewRow& v) { return v.place == Place::Info ? Key::File : v.key; }   // with nine dots, what opens everything's half of it (I with nine dots is the chords)
 Place placeOfSoundPage(int page, UnitId engine);
 Place placeOfAnyPage(int page);                     // the same for whichever engine the page belongs to (a lane changed under it)   // the sound place a page belongs to (Excite, Body or Colour), Place::Count if none
 

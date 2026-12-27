@@ -105,7 +105,7 @@ static std::vector<PartSeen> playParts(Rig& r, board::PartTour::Kind kind) {
             for (const fx::lane::Record& k : s.slots.rec) effects += k.effect != core::kNoUnit;
             bows += s.engine == core::unit::Bow;
         }
-        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onKnock() ? "KNOCK" : r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit, (int)worldsSeen.size(), running, homes});
+        out.push_back({t.name(), r.pj->name, said, r.ui->place(), on, r.tp.playing != 0, r.ui->browseKitOn() >= 0, r.tp.songPlaying != 0, effects, r.pj->fx.reverb[kFxParams], r.ui->onFinds() ? "FINDS" : "", doors, bows, r.pj->sounds[0].slots.rec[0].effect, (int)categories.size(), (int)rows.size(), engines, keys, lit, (int)worldsSeen.size(), running, homes});
         worldsSeen.clear();
         printf("part %-26s song %-14s place %d, %d lanes on, playing %d, as a song %d | %s\n", t.name(), r.pj->name, (int)r.ui->place(), on, r.tp.playing, r.tp.songPlaying, said.substr(0, 300).c_str());
         said.clear();
@@ -219,7 +219,7 @@ int main() {
         check((int)places.size() == fx::lane::count(), std::to_string(places.size()) + " effects have been looked at, of " + std::to_string(fx::lane::count()));
         for (const PartSeen& p : playParts(r, board::PartTour::NewPages)) {
             if (p.name.rfind("STEP", 0) == 0) check(p.place == Place::Step && p.song == "RUSH HOUR" && p.playing, p.name + ": STEP, over a song that plays");
-            else check(p.face == (p.name == "KNOCK" ? "KNOCK" : "FINDS"), p.name + " opens " + p.face);
+            else check(p.face == "FINDS" && p.song == "VENDING MACHINE", p.name + " opens " + p.face);
         }
         for (const PartSeen& p : playParts(r, board::PartTour::NewWorld)) {
             int riders = 0, depots = 0;

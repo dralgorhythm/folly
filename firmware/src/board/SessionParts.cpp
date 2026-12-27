@@ -86,7 +86,6 @@ void tapePunch(Panel& p, int n) {   // TEMP held, PUNCH far one way, let go; the
 void table(Panel& p) {   // the cards that cost the most on their bar: every filter closed, every lane replayed
     for (int k = 0; k < kDearCards; ++k) p.pj.hand[k] = kDearCard[k];
     page(p, app::Key::Glob);
-    if (p.ui.onSong()) tap(p.ui, app::Key::Left);
     play(p);
 }
 void land(Panel& p, int n) { p.ui.keyDown(app::Key::Glob); laneTap(p.ui, n % kDearCards); p.ui.keyUp(app::Key::Glob); }   // each down, and up again the next time round
@@ -123,15 +122,16 @@ void loadAndUndo(Panel& p, int n) {   // each second: a load, which waits for th
     if (at == 0 || at == 3 || at == kPeriod) play(p);
 }
 void songPage(Panel& p) {
-    page(p, app::Key::Glob);
-    if (!p.ui.onSong()) tap(p.ui, app::Key::Right);
+    tap(p.ui, app::Key::Lane);
+    p.ui.debugFirstPages();
+    shiftTap(p.ui, app::Key::Lane);
 }
 void round(Panel& p) {
     stop(p);
     load(p, app::kDemoRow);
     songPage(p);
     p.ui.turn(7, 3);
-    shiftTap(p.ui, app::Key::Add);
+    tap(p.ui, app::Key::Ok);
     tap(p.ui, app::Key::Play);
 }
 void record(Panel& p) {   // the dealt Round is a song: six of COLOUR's knobs go into it
@@ -319,15 +319,8 @@ void turnPage(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / 
 constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0), DBOY_PLACE("DELAY", LaneDelay, 0), DBOY_PLACE("CHORUS", LaneChorus, 0), DBOY_PLACE("COMB", LaneChorus, 2), DBOY_PLACE("ROOM", LaneRoom, 0),
                            DBOY_PLACE("AMP", LaneAmp, 0), DBOY_PLACE("PHASER", LanePhaser, 0), DBOY_PLACE("STUTTER", LaneStutter, 0), DBOY_PLACE("RESONATOR", LaneResonator, 0),
                            DBOY_PLACE("BAD LINE", LaneBadLine, 0), DBOY_PLACE("ICE", LaneIce, 0), DBOY_PLACE("LAMP", LaneLamp, 0), DBOY_PLACE("CREASE", LaneCrease, 0), DBOY_PLACE("SINGER", LaneSinger, 0)};
-// ... the knock's page and FINDS: INFO's second and third face; and STEP. (A build without them stays on the face it has)
-void face(Panel& p, int right) {
-    page(p, app::Key::Info);
-    p.ui.keyDown(app::Key::Shift);   // (nine dots: on HARMONY the arrows alone walk its jetty)
-    for (int i = 0; i < right && p.ui.face() < p.ui.faces() - 1; ++i) tap(p.ui, app::Key::Right);
-    p.ui.keyUp(app::Key::Shift);
-}
-void knockPage(Panel& p) { face(p, 1); play(p); }
-void findsPage(Panel& p) { face(p, 2); play(p); }
+// ... FINDS and STEP
+void findsPage(Panel& p) { tap(p.ui, app::Key::Lane); shiftTap(p.ui, app::Key::Glob); play(p); }
 void hitLanes(Panel& p, int n) { laneTap(p.ui, n % cap::kLanes); }
 void stepPage(Panel& p) { song(p, "RUSH HOUR"); page(p, app::Key::Sub); }   // the fastest Starter; every lane is looked at in turn
 void nextLane(Panel& p, int) { tap(p.ui, app::Key::Down); }
@@ -336,8 +329,7 @@ void turnFinds(Panel& p, int n) {   // FIND through the place, and every so ofte
     p.ui.turn(n % kStay ? kFind : kPlace, (n / (4 * kStay)) % 2 ? -1 : 1);   // count-ok: the four places, there and back
 }
 constexpr Part kNewPages[] = {
-    {"KNOCK", 20, [](Panel& p) { song(p, "VENDING MACHINE"); knockPage(p); }, hitLanes, 300},
-    {"FINDS", 24, findsPage, turnFinds, 250},
+    {"FINDS", 24, [](Panel& p) { song(p, "VENDING MACHINE"); findsPage(p); }, turnFinds, 250},
     {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
     {"STEP, LANE BY LANE", 30, stepPage, nextLane, 1500},
     {"STEP, TURNED", 24, play, turnPage, 30},

@@ -52,20 +52,27 @@ struct Rig {
     }
     void key(Key k) { ui->keyDown(k); ui->keyUp(k); }
     void shiftKey(Key k) { ui->keyDown(Key::Shift); key(k); ui->keyUp(Key::Shift); }
+    void at(core::LandGrid to) {   // HAND's LANDS, and back to the page
+        key(Key::Glob);
+        sv.now += 1000;   // (a turn of its own)
+        ui->keyDown(Key::Spare);
+        for (int i = 0; i < 4 && ui->lands() != to; ++i) { sv.now += 200; ui->turn(7, to < ui->lands() ? -1 : 1); }   // count-ok: more clicks than it has
+        ui->keyUp(Key::Spare);
+        key(Key::Glob);
+    }
     void marked(Key k) { ui->keyDown(k); key(Key::Ok); ui->keyUp(k); sv.now += 200; ui->tick(); }   // C, P or the small ring held, and three bars: the thing the page marks
     void home() { key(Key::Lane); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
-    void with(Key k, int lane, bool now = false) {   // `k` held, a lane key tapped; `now`: with the nine dots
+    void with(Key k, int lane, bool now = false) {   // `k` held, a lane key tapped; `now`: with HAND's LANDS at 16TH
+        if (now) at(core::LandGrid::Step);
         ui->keyDown(k);
-        if (now) ui->keyDown(Key::Shift);   // (after it: nine dots first, and I turns the lane keys to chords)
         tap(lane);
         ui->keyUp(k);
-        if (now) ui->keyUp(Key::Shift);
+        if (now) at(core::LandGrid::Bar);
     }
     void rec() { ui->keyDown(Key::Rec); key(Key::Play); ui->keyUp(Key::Rec); }
     void songPage() {
-        if (ui->mode() != Mode::Song) key(Key::Glob);
-        if (!ui->onSong()) key(Key::Right);
+        if (!ui->onSong()) shiftKey(Key::Lane);
     }
     void pedal(int v) {   // MORPH's
         midi::Event e{};

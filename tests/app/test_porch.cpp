@@ -51,7 +51,7 @@ std::unique_ptr<Rig> with(const std::string& found) {
     r->ui->readControllers();
     return r;
 }
-void openFinds(Rig& r) { r.key(Key::Info); for (int i = 0; i < 3 && !r.ui->onFinds(); ++i) r.shiftKey(Key::Right); ok(r.ui->onFinds(), "FINDS is on screen"); }
+void openFinds(Rig& r) { r.ui->debugFirstPages(); r.shiftKey(Key::Glob); ok(r.ui->onFinds(), "FINDS is on screen"); }
 void toTheEnd(Rig& r) { for (int i = 0; i < 9; ++i) r.ui->turn(0, 1); }
 const std::string kSeen = std::to_string(Finds::kAcross) + " ";
 

@@ -81,7 +81,7 @@ class BrowseMode final : public ModeController {
     const NearField& field() const;       // the list's sounds by BRIGHT and LENGTH (synth sounds; empty for samples, KITS and ALTERNATES)
     int catCount() const;
     const char* catName(int c) const;
-    void open();                          // FILE: where the sample knobs are, the folder of the lane's sample, on that sample
+    void open(bool kits = false);                          // FILE: where the sample knobs are, the folder of the lane's sample, on that sample
     void fix();                           // the category and the row made valid for the part on screen (Panel::settle)
 
    private:
@@ -97,12 +97,12 @@ class BrowseMode final : public ModeController {
     void move(int dir);
     void preview();
     void load();
-    void loadKit(bool now);
+    void loadKit();
     void keepKit();                       // the three bars on the KEEP row: the song's sounds and effects to the card, under the name on the row
     void clearKit();                      // the small ring on the KITS list: twice deletes a kit the player kept
     bool kitBack();                       // UNDO straight after that: the kit is on the card again. false: there is nothing of the kind to undo
     void keepNamed();                     // the KEEP row's name starts as the song's
-    void loadAlt(bool now);
+    void loadAlt();
     void setBank(int to);                 // the ENGINE/BANK knob's stop: -2 KITS, -1 ALTERNATES, then ALL and each engine (or role)
     int factoryKits() const;
     int allKits() const;                  // the factory's and the bank's

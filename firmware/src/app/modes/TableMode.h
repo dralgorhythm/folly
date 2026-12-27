@@ -6,7 +6,7 @@
 
 namespace app {
 
-// TABLE (design 13.2; #171): DECK's first face, HAND, where the hand is built. + and − move along the ten hand slots, the CARD knob scrolls the
+// TABLE (design 13.2; #171): the page HAND, where the hand is built. ◁ and ▷ move along the ten hand slots, the CARD knob scrolls the
 // deck for the slot under the cursor (a card sits in a hand once; Starters are dealt from the song face and are left out), OK plays the
 // slot's card as its lane key does (Ui::handKey: lands, or lifts when it is down), CLEAR takes the card out of the hand (a card that is
 // down lifts first). The hand is Project::hand: a plain project edit, so UNDO covers it. gfx/pages/Hand.cpp draws it.
@@ -16,7 +16,7 @@ namespace app {
 // outlives a load, so that is how a card reaches another song.
 class TableMode final : public ModeController {
    public:
-    enum Tag : int16_t { HandCard = B::Mode + 90 };   // (past FxMode's, whose FxParam HAND binds too)
+    enum Tag : int16_t { HandCard = B::Mode + 90, Lands };   // (past FxMode's, whose FxParam HAND binds too)
 
     TableMode(Panel& p, FxMode& fx) : p_(p), fx_(fx) {}
 
@@ -31,6 +31,7 @@ class TableMode final : public ModeController {
     bool key(Key k) override;
 
     void pick(int slot) { cursor_ = (uint8_t)slot; }   // (its lane key was pressed: OK and CLEAR are about that card now)
+    core::LandGrid lands() const { return lands_; }   // the line a mute, a card and a chord wait for. The instrument's, until it is switched off: the BAR again
     int cursor() const { return cursor_; }   // the hand slot picked, 0..cap::kHandSlots-1
 
    private:
@@ -44,6 +45,7 @@ class TableMode final : public ModeController {
     Panel& p_;
     FxMode& fx_;
     uint8_t cursor_ = 0;
+    core::LandGrid lands_ = core::LandGrid::Bar;
     uint16_t out_ = kNoMinted;          // the minted card CLEAR just took out of the hand: CLEAR again throws it away
     static constexpr uint16_t kNoMinted = 0;
 };

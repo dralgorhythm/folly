@@ -27,7 +27,7 @@ void open(Rig& r, const Page& p) {
     if (r.sound(p.kind.lane).engine != p.kind.id) makeSound(r.sound(p.kind.lane), p.kind.id, engines::paramsOf);
     r.ui->keyDown(Key::Shift); r.ui->layerDown(p.kind.lane); r.ui->layerUp(p.kind.lane); r.ui->keyUp(Key::Shift);
     if (p.whole) r.openFace(*p.row, p.face);
-    else if (p.row->place != Place::Home) r.key(p.row->key);
+    else if (p.row->place != Place::Home) r.openRow(*p.row);
     if (p.whole) {}
     else if (p.row->place == Place::Fx && p.face) {
         for (int i = 0; i < p.face; ++i) { r.sv.now += 300; r.ui->turn(0, 1); }
@@ -103,7 +103,7 @@ int main(int argc, char** argv) {
                 const Page p{&row, kind, gold ? 0 : whole ? f - faces + own : f, gold, whole};
                 const std::string face = whole ? std::string("WHOLE ") + wholeFaceOf(row.place, f - faces).name : gold ? "GOLD" : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
                 // the knob key held goes to other knobs here (which effect, which World, the gold ones, another folder or shelf): not to bigger steps
-                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || row.place == Place::Home || (row.place == Place::Movers && f == 0) || (row.place == Place::Info && f == 0) || whole
+                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || row.place == Place::Home || row.place == Place::Deck || row.place == Place::Finds || row.place == Place::Song || row.place == Place::Wires || (row.place == Place::Movers && f == 0) || (row.place == Place::Info && f == 0) || whole
                     || (sound && behindOf(row.place, kind.id, faceOf(row.place, kind.id, f).page) >= 0);   // (the knob behind each of them; HARMONY: the key and the whole Ground; CABLES: more of the sockets' settings)
                 for (int k = 0; k < 8; ++k) {   // count-ok: the eight knobs
                     std::string name;

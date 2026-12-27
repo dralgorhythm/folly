@@ -26,6 +26,7 @@ class StepMode final : public ModeController {
     bool clicks(const Bind& b) const override { return b.id == StepPlays || b.id == StepSlice || b.id == B::StepSample || laneKnobs_.clicks(b); }
     uint32_t visit(const Bind& b) const override { return laneKnobs_.visit(b); }
     void rest() override { laneKnobs_.rest(); }
+    void keepSteps() { laneKnobs_.keepSteps(); }
     bool gap(const Bind& b, float& g) const override;
     float bar(const Bind& b) const override;
     bool key(Key k) override;

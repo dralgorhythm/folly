@@ -475,7 +475,7 @@ DBOY_COLD void Sequencer::litTurns(uint64_t end, bool stepped) {
     }
     if (at >= end) return;
     litTurn_ = (uint8_t)((litTurn_ + 1) % lit_.n);
-    if (running_ && app::laneMuted(pj_, tp_, lit_.lane)) { heldEnds(kLitToken, clock_); return; }   // (as its steps are, by MUTE)
+    if (running_ && laneMuted(lit_.lane)) { heldEnds(kLitToken, clock_); return; }   // (as its steps are, by MUTE)
     litStrike(at < clock_ ? clock_ : at);
 }
 
@@ -657,6 +657,7 @@ inline void Sequencer::seat(uint32_t g, int ps) {
     seatLine(g, in);
 }
 DBOY_COLD void Sequencer::seatLine(uint32_t g, int in) {
+    if (in == 0) tp_.breakOut = tp_.breakWant;
     const LaneHead* const lanes = ground().lanes;
     const auto read = [&](Seats& to) {   // the lanes whose World is another than the one they play in now
         uint32_t other = 0;

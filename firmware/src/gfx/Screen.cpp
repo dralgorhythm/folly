@@ -438,8 +438,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     bool what = false;   // it says what the lane keys are
     uint32_t nameC = acc;
     const auto job = [&](const char* t, const char* how = nullptr) { add(t, Always, true); if (how) add(how, First, true); };   // a held key's: what it is, and what to press
-    if (ui.muteHeld()) job("MUTE", "LANE KEYS");
-    else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), ui.shift())); job(name.c_str(), "LANE KEYS"); }
+    if (ui.everybody()) { nameC = MixPages::kEverything; job("ALL", "KEYS PICK A LANE"); }
+    else if (ui.muteHeld()) job("MUTE", "LANE KEYS");
+    else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), 0)); job(name.c_str(), "LANE KEYS"); }
     else if (const char* verb = ui.verbName()) {   // the lane a tap is for, and what three bars would give it instead
         job(name.add(verb).add(" LANE ").num(ui.sel() + 1).c_str());
         if (const char* const marks = ui.verbMarks()) add(taken.add(GLYPH_OK " ").add(marks).c_str(), First, true);
@@ -463,7 +464,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; if (kp == Place::Home) who = Word; }   // (between HOME's arrows it stands again: a song's slot goes before it)
         else { name.add(ui.onWires() ? "FOLLY" : "SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
-        const char* const face = ui.onChords() ? row.name : whole || ui.onWires() ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
+        const char* const face = ui.onChords() ? row.name : whole ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // (DECK · SONG, not SONG · DECK · SONG)
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it
             const Project& pj = ui.project();
@@ -473,7 +474,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             page::upper(sn);
             if (sn.n) { sound.ch(' ').add(sn.c_str()); add(sound.c_str(), SoundName, true, false, false, 0); }
         }
-        add(ui.onChords() ? "HARMONY" : row.name, Always);
+        add(row.name, Always);
         const size_t keyLen = strlen(row.name);
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");   // (then SONG 2/5 says it)
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
@@ -496,7 +497,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
     // What the arrows move, between them, closes the seat: a key's pages as dots, or how far along a line the mark is. With neither, no arrows
-    const int faces = ui.faces() > 1 && !ui.onChords() && !ui.onKnock() && !ui.onFinds() && !ui.onCredits() ? ui.faces() : 0, face = ui.face();
+    const int faces = ui.faces() > 1 ? ui.faces() : 0, face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12, kArrowW = 14;
     const Ui::Line line = faces ? Ui::Line{} : ui.line();
     Str<12> along;
@@ -505,8 +506,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
     int movesW = (moves || walks) && !ui.verbName() ? moves + 2 * kArrowW : 0;   // (C, P or a dot held needs the room: what it would take)
     // before the words, a mark for what is on whatever the page: REC, and TEMP and FILL while held
-    const Mark on[] = {recMark(ui), ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
-                       plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)
+    const Mark on[] = {recMark(ui), ui.breaking() ? Mark{"BREAK", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
+                       plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{},
+                       ui.lands() == core::LandGrid::Bar ? Mark{} : Mark{ui.lands() == core::LandGrid::Beat ? "LANDS BEAT" : "LANDS 16TH", kCapInk, false}};   // (the lanes' own lamps say which, where they stand)
     const auto markW = [](const Mark& m) { return m.word ? Canvas::measure(F::kDisplay600_16, m.word, 0) + 12 : 0; };
     int head = kPad;
     for (const Mark& m : on) head += m.word ? markW(m) + 6 : 0;

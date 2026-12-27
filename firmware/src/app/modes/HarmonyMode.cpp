@@ -309,8 +309,7 @@ bool HarmonyMode::key(Key k) {
     const int len = progLength(pg), at = cursor(), s = slot();
     edit_ = edit_ || (k == Key::Paste && held_) || k == Key::Clear || k == Key::Ok;
     switch (k) {
-        case Key::Left: case Key::Right: {   // a walk along the jetty, and its ends are ends; with SHIFT, INFO's other faces
-            if (p_.ps.shift) return false;
+        case Key::Left: case Key::Right: {   // a walk along the jetty, and its ends are ends
             const int next = at + (k == Key::Right ? 1 : -1);
             if (next < 0) p_.say(Toast::LineStart);
             else if (next > (len < cap::kChordSlots ? len : len - 1)) p_.say(at < len ? Toast::NoBerthLeft : Toast::LineEnd);
@@ -318,7 +317,6 @@ bool HarmonyMode::key(Key k) {
             return true;
         }
         case Key::Copy:
-            if (p_.ps.shift) return false;   // (the Ground, as anywhere)
             if (at == len) { p_.say(Toast::NoChordHere); return true; }   // (at the NEXT berth no boat is marked)
             heldSlot_ = pg.slots[s];
             heldOwn_ = pg.own[s];
@@ -326,7 +324,6 @@ bool HarmonyMode::key(Key k) {
             p_.say(Toast::ChordCopied, s + 1);
             return true;
         case Key::Paste: {   // the held chord is tied up after this one, and you stand at it
-            if (p_.ps.shift) return false;
             if (!held_) { p_.say(Toast::NoChordCopied); return true; }
             if (len == cap::kChordSlots) { p_.say(Toast::NoBerthLeft); return true; }
             p_.undoing().name("TIE UP A CHORD");
@@ -342,7 +339,6 @@ bool HarmonyMode::key(Key k) {
             return true;
         }
         case Key::Clear: {   // this one is untied, and the ones after it close up
-            if (p_.ps.shift) return false;
             if (at == len) { p_.say(Toast::NoChordHere); return true; }
             if (len == 1) { p_.say(Toast::OneChordStays); return true; }
             p_.undoing().name("UNTIE A CHORD");
@@ -357,12 +353,6 @@ bool HarmonyMode::key(Key k) {
             return true;
         }
         case Key::Ok:
-            if (p_.ps.shift) {
-                p_.undoing().name("TURNAROUND");
-                pg.turnaround ^= 1;
-                p_.say(pg.turnaround ? Toast::TurnaroundOn : Toast::TurnaroundOff);
-                return true;
-            }
             if (at == len) { p_.say(Toast::NoChordHere); return true; }
             p_.undoing().name("BORROW");
             pg.slots[s].flags ^= kSlotBorrow;

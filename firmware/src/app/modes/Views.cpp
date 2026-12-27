@@ -6,8 +6,8 @@
 
 namespace app {
 
-// The right block (design section 5): PROJECTS SOUNDS DECK (on F, D and M) over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX),
-// then HOME INFO UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
+// The right block (design section 5): PROJECTS SOUNDS HAND (on F, D and M) over the 3x3 (WHEN: WORLD NOTES STEPS / WHAT: EXCITE BODY COLOUR / WHERE: MOD FX MIX),
+// then HOME HARMONY UNDO. REC is the left block's ring. What is printed on each key: app/KeyMap.h kCaps.
 // F and D hold what they held in the stock firmware (FILE: new, load, save; DRUMKIT), so the letters say it.
 const ViewRow kViews[] = {
     {Place::Home, Key::Lane, "HOME", Mode::Play, true, true},
@@ -21,10 +21,15 @@ const ViewRow kViews[] = {
     {Place::Fx, Key::ModK, "FX", Mode::Fx, true, true},
     {Place::Mix, Key::Mixer, "MIX", Mode::Mixer, true, true},
     {Place::File, Key::PartK, "SOUNDS", Mode::Browse, false, true},
-    {Place::Deck, Key::Glob, "DECK", Mode::Song, true, true},   // HAND, then the song (design 13.1, 13.2)
+    {Place::Deck, Key::Glob, "HAND", Mode::Song, true, true},   // the table and the hand (design 13.2)
     {Place::Memory, Key::File, "PROJECTS", Mode::ProjectM, false, true},
-    {Place::Info, Key::Info, "INFO", Mode::Info, true, true},   // face one HARMONY plays (T34)
+    {Place::Info, Key::Info, "HARMONY", Mode::Info, true, true},   // the harmony to play (T34)
     {Place::Rec, Key::Rec, "REC", Mode::Record, true, true},
+    // Behind another page's key: L holds the Grounds, one and all of them; M the cards and what is found; D one sound and all ten; F the songs and the sockets
+    {Place::Song, Key::Lane, "SONG", Mode::Song, true, true, true},
+    {Place::Finds, Key::Glob, "FINDS", Mode::Info, false, true, true},
+    {Place::Kits, Key::PartK, "KITS", Mode::Browse, false, true, true},
+    {Place::Wires, Key::File, "MIDI", Mode::Info, false, true, true},
 };
 const int kViewCount = (int)(sizeof(kViews) / sizeof(kViews[0]));
 static_assert(sizeof(kViews) / sizeof(kViews[0]) == (int)Place::Count, "one row per place, in Place order");
@@ -40,14 +45,9 @@ constexpr Face kMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // MOD (W100): th
 constexpr Face kWholeMod[] = {{"MOVERS", -1}, {"ONE MOVER", -1}};   // ... and with nine dots the four that move the mix
 constexpr Face kFx[] = {{"FIRST", -1}, {"SECOND", -1}, {"THIRD", -1}};   // FX: the lane's effects, in the order it goes through them (app/modes/SlotPages.h)
 constexpr Face kMix[] = {{"MIX", -1}, {"SCOPE", -1}, {"EQ", -1}};   // MIX: the lane's (app/modes/MixPages.h). What is done to every lane stands behind nine dots:
-constexpr Face kWired[] = {{"CABLES", -1}, {"LANES", -1}, {"TAUGHT", -1}};   // INFO with nine dots: how the sockets are used, what each lane hears and sends, which controller turns what
+constexpr Face kWires[] = {{"CABLES", -1}, {"LANES", -1}, {"TAUGHT", -1}};   // MIDI: how the sockets are used, what each lane hears and sends, which controller turns what
 constexpr Face kWholeColour[] = {{"FILTER", -1}}, kWholeFx[] = {{"EFFECT A", -1}, {"EFFECT B", -1}}, kWholeMix[] = {{"MIX", -1}, {"EQ", -1}, {"COMP", -1}, {"PUMP", -1}};
-constexpr Face kDeck[] = {{"HAND", -1}, {"SONG", -1}, {"CHANGES", -1}};   // DECK (design 13.1, 13.2): the table and the hand, the song, the changes in one slot of it
-constexpr Face kInfo[] = {{"HARMONY", -1},   // INFO (H04a, T34): the harmony to play
-                          {"EVENING", -1},   // somebody across the water knocks (app/UiKnock.cpp)
-                          {"FINDS", -1},
-                          {"CREDITS", -1},
-};
+constexpr Face kFinds[] = {{"FINDS", -1}, {"CREDITS", -1}};
 
 constexpr int kFaceSlots = 7;   // room for a key's faces as built; the soft ceiling (kFacesPerKey) is what trims them, it sizes nothing
 static_assert(kFaceSlots >= kFacesPerKey, "the ceiling fits the list");
@@ -102,14 +102,14 @@ Faces facesFor(Place p, UnitId engine) {
         case Place::Fx: return table(kFx);
         case Place::Mix: return table(kMix);
         case Place::Movers: return table(kMod);
-        case Place::Info: return table(kInfo);
-        case Place::Deck: return table(kDeck);
+        case Place::Wires: return table(kWires);
+        case Place::Finds: return table(kFinds);
         default: return Faces{{{viewOf(p).name, -1}}, 1};
     }
 }
 }  // namespace
 
-static Faces wholeFor(Place p) { return p == Place::Colour ? table(kWholeColour) : p == Place::Fx ? table(kWholeFx) : p == Place::Mix ? table(kWholeMix) : p == Place::Movers ? table(kWholeMod) : p == Place::Info ? table(kWired) : Faces{}; }
+static Faces wholeFor(Place p) { return p == Place::Colour ? table(kWholeColour) : p == Place::Fx ? table(kWholeFx) : p == Place::Mix ? table(kWholeMix) : p == Place::Movers ? table(kWholeMod) : Faces{}; }
 int wholeFacesOf(Place p) { return wholeFor(p).n; }
 Face wholeFaceOf(Place p, int face) { return wholeFor(p).f[face]; }
 
@@ -136,7 +136,13 @@ Face faceOf(Place p, UnitId engine, int face) {
 
 const ViewRow* viewOfKey(Key k) {
     for (const ViewRow& v : kViews)
-        if (v.key == k) return &v;
+        if (v.key == k && !v.behind) return &v;
+    return nullptr;
+}
+
+const ViewRow* viewBehind(Key k) {
+    for (const ViewRow& v : kViews)
+        if (v.key == k && v.behind) return &v;
     return nullptr;
 }
 

@@ -31,7 +31,7 @@ static void testTake() {
         rowSlotInsert(*r.pj, 0, 0); rowSlotInsert(*r.pj, 1, 1);
         r.pj->rowLoop = loop;
         r.ui->undoing().start();
-        r.key(Key::Glob); r.key(Key::Right);
+        r.shiftKey(Key::Lane);
     };
     const auto to = [](Rig& r, int step) {   // until `step` steps of the run have been read (the panel ticks as it would)
         for (int b = 0; b < 200000 && r.tp.playing && r.tp.gstep < step; ++b) { r.run(1); if (b % 16 == 0) { r.sv.now += 11; r.ui->tick(); } }
@@ -51,12 +51,12 @@ static void testTake() {
         r.ui->keyDown(Key::Fill); to(r, 10); r.ui->keyUp(Key::Fill);   // on the next step, down and up
         r.home(); r.tap(4);   // (the take goes on, on any page)
         ok(has(r.toast(), "TAPS ARE NOT KEPT"), "a lane key sounds and says it is not written: " + r.toast());
-        r.key(Key::Glob); r.key(Key::Right);
+        r.shiftKey(Key::Lane);
         to(r, 18);
         ok(r.ui->take().count() == 3 && !r.pj->nRowEvents, "what landed is held, and the song is not touched yet: " + std::to_string(r.ui->take().count()));
         r.ui->keyDown(Key::Glob); r.tap(0); r.ui->keyUp(Key::Glob);   // the card, on slot 2's first step
         to(r, 34);
-        r.ui->keyDown(Key::Info); r.ui->keyDown(Key::Shift); r.tap(3); r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Info);   // the chord IV, now
+        r.at(core::LandGrid::Step); r.ui->keyDown(Key::Info); r.tap(3); r.ui->keyUp(Key::Info); r.at(core::LandGrid::Bar);   // the chord IV, now
         to(r, 40);
         r.key(Key::Stop);
         r.run(1); r.ui->tick();
@@ -78,7 +78,7 @@ static void testTake() {
         std::vector<std::string> got;
         r.pj->sounds[2].mute = 0;
         { Rig q; *q.pj = *r.pj; q.pj->sounds[2].mute = 1;   // (whatever the hand left)
-          q.key(Key::Glob); q.key(Key::Right); q.key(Key::Play);
+          q.shiftKey(Key::Lane); q.key(Key::Play);
           to(q, 1); ok(!laneMuted(*q.pj, q.tp, 2), "played back: the lane starts as it was before the take, whatever the hand has left");
           to(q, 8); ok(q.tp.fillLanded == FH_FILL, "FILL is down where it was pressed");
           to(q, 12); ok(q.tp.fillLanded == FH_NONE, "and up where it was let go");
@@ -104,7 +104,7 @@ static void testTake() {
     {   // a song that loops: the second round plays the first one's changes, those on its very first steps too, and the hand's come over them
         Rig r; setUp(r, true);
         rec(r);
-        r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift);   // lane 4, now: step 1
+        r.at(core::LandGrid::Step); r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute); r.at(core::LandGrid::Bar);   // lane 4, now: step 1
         to(r, 20);
         r.ui->keyDown(Key::Mute); r.tap(3); r.ui->keyUp(Key::Mute);   // back on the bar: slot 2's first step
         to(r, 47);
@@ -126,7 +126,7 @@ static void testTake() {
         to(r, 4);
         r.tp.nextPat = 5;
         to(r, 34);
-        r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(1); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift);
+        r.at(core::LandGrid::Step); r.ui->keyDown(Key::Mute); r.tap(1); r.ui->keyUp(Key::Mute); r.at(core::LandGrid::Bar);
         to(r, 38);
         r.key(Key::Stop); r.run(1); r.ui->tick();
         ok(!r.pj->nRowEvents, "a mute made in a Ground the hand queued stays out of the song: " + lines(*r.pj));
@@ -134,7 +134,7 @@ static void testTake() {
     {   // no song yet: REC + PLAY makes one, a slot for each Ground played, with what landed in it
         const auto empty = [&](Rig& r) { setUp(r, false); rowSlotRemove(*r.pj, 0); rowSlotRemove(*r.pj, 0); };
         const auto slots = [](const Project& pj) { std::string v; for (int s = 0; s < pj.rowLen; ++s) v += "G" + std::to_string(pj.row[s].ground + 1) + "x" + std::to_string(pj.row[s].times) + " "; return v; };
-        const auto mute = [](Rig& r, int l) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift); };
+        const auto mute = [](Rig& r, int l) { r.at(core::LandGrid::Step); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.at(core::LandGrid::Bar); };
         {
             Rig r; empty(r);
             rec(r);
@@ -168,7 +168,7 @@ static void testTake() {
             r.key(Key::Lane);
             r.ui->keyDown(Key::StepK); for (int e = 3; e < 8; ++e) r.ui->turn(e, 6); r.ui->keyUp(Key::StepK);
             r.run(1); r.ui->tick();
-            r.key(Key::Glob); r.key(Key::Right);
+            r.shiftKey(Key::Lane);
             const Sound sound = r.pj->sounds[r.ui->sel()];
             rec(r);
             pedal(64);
@@ -209,7 +209,7 @@ static void testTake() {
     {   // a card that lay on the table before the take is heard in it, so the song has it too
         const uint16_t under = cardId("D07");
         const auto lay = [&](Rig& r) { r.ui->keyDown(Key::Glob); r.tap(0); r.ui->keyUp(Key::Glob); };
-        const auto mute = [](Rig& r, int l) { r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.ui->keyUp(Key::Shift); };
+        const auto mute = [](Rig& r, int l) { r.at(core::LandGrid::Step); r.ui->keyDown(Key::Mute); r.tap(l); r.ui->keyUp(Key::Mute); r.at(core::LandGrid::Bar); };
         Rig r; setUp(r, false);
         r.key(Key::Play); to(r, 2); lay(r); to(r, 18);
         ok(r.tp.cards.idAt(CardSlot::What) == under && !r.tp.cards.isSongs(CardSlot::What), "a card played before REC is the hand's");
@@ -267,7 +267,7 @@ static void testKnobs() {
         sanitize(*r.pj);
         rowSlotInsert(*r.pj, 0, 0); rowSlotInsert(*r.pj, 1, 1);
         r.ui->undoing().start();
-        r.key(Key::Glob); r.key(Key::Right);
+        r.shiftKey(Key::Lane);
     };
     const auto to = [](Rig& r, int step) {
         for (int b = 0; b < 200000 && r.tp.playing && r.tp.gstep < step; ++b) { r.run(1); if (b % 16 == 0) { r.sv.now += 11; r.ui->tick(); } }
@@ -275,7 +275,7 @@ static void testKnobs() {
     };
     const auto stop = [](Rig& r) { r.key(Key::Stop); r.run(2); r.ui->tick(); };
     const auto rec = [](Rig& r) { r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Play); r.ui->keyUp(Key::Play); r.ui->keyUp(Key::Rec); r.run(1); r.home(); };
-    const auto play = [](Rig& r) { if (r.ui->mode() != Mode::Song) { r.key(Key::Glob); if (r.ui->face() == 0) r.key(Key::Right); } while (r.ui->rowCursor()) r.key(Key::Up); r.key(Key::Play); };
+    const auto play = [](Rig& r) { r.shiftKey(Key::Play); };
     const auto knob = [](Rig& r, const char* label) { Cell c[8]; r.ui->settle(); r.ui->cells(c); for (int i = 0; i < 8; ++i) if (has(c[i].label.c_str(), label)) return i; return -1; };
     const auto level = [](Rig& r) -> int16_t& { return r.pj->sounds[r.ui->sel()].colour[engines::colour::LEVEL]; };
     const auto same = [](const Project& a, const Project& b) { return !memcmp(a.sounds, b.sounds, sizeof a.sounds) && !memcmp(&a.fx, &b.fx, sizeof a.fx) && !memcmp(a.grounds, b.grounds, sizeof a.grounds); };
@@ -614,15 +614,15 @@ static void testEmptySong() {
     Rig r;
     makeNewProject(*r.pj);
     sanitize(*r.pj);
-    r.key(Key::Glob); r.key(Key::Right);
-    for (Key k : {Key::Up, Key::Down}) { r.sv.now += 5000; r.ui->tick(); r.key(k); ok(has(r.toast(), "SONG IS EMPTY"), "an empty song says so: " + r.toast()); }
+    r.shiftKey(Key::Lane);
+    for (Key k : {Key::Left, Key::Right}) { r.sv.now += 5000; r.ui->tick(); r.key(k); ok(has(r.toast(), "SONG IS EMPTY"), "an empty song says so: " + r.toast()); }
     r.sv.now += 5000; r.ui->tick();
     r.marked(Key::Clear); ok(has(r.toast(), "SONG IS EMPTY"), "the small ring held and three bars too: " + r.toast());
 }
 
 // What the take leaves behind: one gesture each, and the song made is as long as it was played.
 static void testGestures() {
-    const auto page = [](Rig& r) { r.key(Key::Glob); if (r.ui->mode() != Mode::Song || r.ui->face() == 0) r.key(Key::Right); };
+    const auto page = [](Rig& r) { if (!r.ui->onSong()) r.shiftKey(Key::Lane); };
     const auto to = [](Rig& r, int step) { while (r.tp.playing && r.tp.gstep < step) { r.run(1); r.sv.now += 1; r.ui->tick(); } };
     const auto make = [&](Rig& r) {   // REC + PLAY on the empty song page
         page(r);
@@ -639,7 +639,7 @@ static void testGestures() {
         r.ui->undoing().start();
         const std::unique_ptr<Project> was(new Project(*r.pj));
         page(r);
-        r.shiftKey(Key::Add);
+        r.ui->turn(7, 1); r.key(Key::Ok);
         ok(has(r.toast(), "ROUND") && !moves(*r.pj, *was), "a Round takes the song's place, and its knob moves: " + r.toast());
         r.key(Key::SongK);
         ok(moves(*r.pj, *was) && r.pj->rowLen == 2, "UNDO brings the song back with its knob moves");
@@ -689,7 +689,7 @@ static void testKnobsInChanges() {
     const auto rest = [&] { for (int i = 0; i < 80; ++i) { r.sv.now += 20; r.ui->tick(); } };
     const auto cell = [&](const char* label, bool value) { Cell c[8]; r.ui->settle(); r.ui->cells(c); for (const Cell& x : c) if (!strncmp(x.label.c_str(), label, strlen(label))) return std::string(value ? x.value.c_str() : x.label.c_str()); return std::string("?"); };
     const auto knob = [&](const char* label) { Cell c[8]; r.ui->settle(); r.ui->cells(c); for (int i = 0; i < 8; ++i) if (!strncmp(c[i].label.c_str(), label, strlen(label))) return i; return 0; };
-    r.key(Key::Glob); r.key(Key::Right);
+    r.shiftKey(Key::Lane);
     r.ui->keyDown(Key::Rec); r.ui->keyDown(Key::Play); r.ui->keyUp(Key::Play); r.ui->keyUp(Key::Rec); r.run(1);
     r.home();
     r.tap(5);
@@ -699,7 +699,7 @@ static void testKnobsInChanges() {
     to(20); r.ui->turn(en, r.pj->grounds[0].rest ? -1 : 1);
     to(24); r.key(Key::Stop); r.run(2); r.ui->tick();
     ok(has(r.toast(), "3 CHANGES KEPT"), "a mute and two knobs: " + r.toast());
-    r.key(Key::Glob); while (!r.ui->onChanges()) r.key(Key::Right);
+    r.shiftKey(Key::Lane); if (!r.ui->onChanges()) r.key(Key::Spare);
     ok(cell("CHANGE", true) == "4 HERE", "CHANGES counts them, and the lane's mute as the song starts (Take::atStart): " + cell("CHANGE", true));
     std::string list;
     int steps[4] = {};
