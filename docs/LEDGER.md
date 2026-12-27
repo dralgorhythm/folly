@@ -165,7 +165,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb.size | 6215 | The same with SIZE turned end to end without a pause: a line always on its way to its new length |
 | fx.duck | 765 | One ducked fader, a start in every block |
 | fx.pump | 1756 | PUMP with FOLLOW up: the dip worked out from the source's own sound, and one ducked fader |
-| fx.punch | 2015 | PUNCH on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
+| fx.punch | 2355 | PUNCH on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 1181 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u) |
 | fx.punch.repeat | 1559 | REPEAT looping a sixteenth: one int16 head and the seam's crossfade (about 0.25 u) |
 | fx.punch.stop | 3772 | PUNCH's TAPE stopping over a half note (fx/FxTape.h): the mix recorded, one stereo head read between four samples, the brake (about 0.47 u; next to nothing at the centre) |
@@ -267,7 +267,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.first | 154863 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here |
 | stress.mix | 150816 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
 | stress.mix.movers | 155658 | stress.mix with the mix's own four movers on FILTER, LOW, MID and HIGH, the dearest it has. The same block takes 150,756 with the movers worked out in it, 3,679 more than stress.mix's 147,077, most of it the filter and the EQ that are flat without them. They wait for the block after the notes (`MoverHost::wait`), and the start limiter spends the room on one more of the step's ten notes |
-| stress.movers | 158851 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 23,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
+| stress.movers | 165981 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 30,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
 | stress.step.late | 142741 | The same as stress.step with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a pass of the main loop under a redraw (52-80 ms) can outlast a 16th |
 | stress.rest | 18938 | That instrument after STOP, rung out, its four sampled lanes silent: what a block costs before any sound. A silent lane is not mixed (22,356 when it was) |
 | stress.wires | 144448 | stress.step.late with every cable at work: led by a MIDI clock, ten lanes sending, THRU passing on a wheel, each message sent remembered in case OUT goes into IN |
@@ -283,7 +283,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.notes | 25421 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
 | mover.chord | 23479 | The same six struck at once: one call, since they move alike |
 | lane.slide | 24875 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
-| mover.colour | 24294 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,390 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
+| mover.colour | 27723 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,730 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
 | song.land | 9867 | The interrupt's half of a song change alone, plain: what the new song's first Ground has, 5 KB or so, changes places a word at a time. Inside stress.song |
 | song.land.most | 39732 | The same at the very most: every slice map, loop fit and phrase in use and every step and lock a Ground can hold, a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there; otherwise song.land.ground |
 | song.land.ground | 27635 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane), the main loop's first piece the others |
