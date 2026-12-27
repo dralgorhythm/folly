@@ -1,5 +1,5 @@
-// memory/MemoryTest.h: the march finds every single broken bit, address line and disturbed neighbour, and nothing in a sound memory. The faults are put in
-// through the march's own hook, between its passes, or by handing it a memory that aliases.
+// memory/MemoryTest.h finds every single broken bit, address line and disturbed neighbour, and nothing in a sound memory. Faults go in through the
+// march's own hook, or by a memory that aliases.
 #include <cstdio>
 #include <vector>
 
@@ -18,7 +18,7 @@ int main() {
     for (Pattern p : kPatterns) march(m.data(), kWords, p, sound, none);
     CHECK(sound.errors == 0 && sound.badBits == 0);
 
-    // a bit stuck at 0 or at 1: every pattern alone finds it, and names it
+    // By every pattern alone.
     for (Pattern p : kPatterns)
         for (int bit = 0; bit < 32; ++bit)
             for (int level = 0; level < 2; ++level) {
@@ -28,7 +28,7 @@ int main() {
                 CHECK(r.errors >= 1 && r.badBits == 1u << bit && r.first == at);
             }
 
-    // two words that are one (an address line that does nothing): the values must differ between them
+    // Two words that are one: the values must differ between them.
     for (uint32_t line = 1; line < kWords; line <<= 1) {
         TestResult r;
         for (Pattern p : {Pattern::Address, Pattern::Noise})
@@ -36,7 +36,7 @@ int main() {
         CHECK(r.errors >= kWords / 2);
     }
 
-    // the hook is called often enough for a watchdog on a big memory, and four times with 0
+    // Often enough for a watchdog; four times with 0.
     std::vector<uint32_t> big(3 * kChunk + 1);
     int chunks = 0, passes = 0;
     TestResult r;

@@ -1,5 +1,5 @@
-// The late-block counter (firmware/src/audio/LateBlocks.h) against a model of the I2S transfer: a DMA that goes round two halves whatever the CPU does, an
-// interrupt pending at every half, and holds that keep it waiting. The model knows which blocks were played before they were written.
+// audio/LateBlocks.h against a model of the I2S transfer: a DMA that goes round two halves whatever the CPU does, and holds that
+// keep its interrupt waiting.
 #include <stdio.h>
 
 #include <vector>
@@ -14,7 +14,7 @@ struct Hold { uint32_t from, length; };   // interrupts off
 
 struct Heard { uint32_t counted, stale, gapMax; };
 
-// Each half k of the stream plays during [k, k+1) * kBudget; its interrupt is due when half k-1 begins, and writes it. Flags do not queue: of the
+// Half k plays during [k, k+1) * kBudget; its interrupt is due when half k-1 begins, and writes it. Flags do not queue: of the
 // interrupts that came due while one waited, the newest for each half runs.
 Heard play(uint32_t blocks, uint32_t render, const std::vector<Hold>& holds) {
     audio::LateBlocks late;
@@ -33,7 +33,7 @@ Heard play(uint32_t blocks, uint32_t render, const std::vector<Hold>& holds) {
         const uint32_t start = now;
         now += render;
         const uint32_t playing = now / kBudget;   // the half being played, counted from the start; half k was freed as k + 1 began
-        const uint32_t next = (playing + 1) & 1u ? playing : playing + 1;   // (the next odd or even one that is still to come)
+        const uint32_t next = (playing + 1) & 1u ? playing : playing + 1;   // the next odd or even one that is still to come
         for (uint32_t k = next; k <= next + 2 && k < fresh.size(); ++k) if ((int)((k + 1) & 1u) == half && k > playing) { fresh[k] = true; break; }
         late.add(start, half, (int)((playing + 1) & 1u), kBudget);
     }
@@ -56,7 +56,6 @@ int main() {
     check(h.counted == 0 && h.stale == 0 && h.gapMax == kBudget, "a healthy run", h);
     h = play(200, 990, {});
     check(h.counted == 0 && h.stale == 0, "a render just inside its time", h);
-    // every length of hold up to six blocks, begun anywhere in one, with a light and a heavy render: a stale block is counted, a clean run is not
     int runs = 0;
     for (uint32_t render : {100u, 450u, 900u})
         for (uint32_t length = 50; length <= 6 * kBudget; length += 50)
@@ -65,7 +64,7 @@ int main() {
                 ++runs;
                 check((h.counted > 0) == (h.stale > 0), "one hold", h);
             }
-    // the fault behind it: a hold of most of a block, a normal render, and a timer that saw nothing
+    // Most of a block and a normal render: a timer sees nothing.
     h = play(60, 450, {{20 * kBudget, 700}});
     check(h.counted == 1 && h.stale == 1, "held for 70% of a block", h);
     h = play(60, 300, {{20 * kBudget, 7 * kBudget + 100}});

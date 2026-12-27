@@ -170,7 +170,7 @@ void sheep(gfx::Canvas& c, int x, int y, int dir, int age) {
 
 // They drift with the wind.
 constexpr Part kGlints[] = {{3, 3, 36, 3, 0, 255, 0, 0}, {0, 0, 36, 3, 1, 255, 0, 0}, {54, 12, 24, 3, 0, 255, 0, 0}, {51, 9, 24, 3, 1, 255, 0, 0}};
-void pond(gfx::Canvas& c, uint32_t ms) { sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kSheepPal); }   // count-ok: kGlints. There and back in about four seconds
+void pond(gfx::Canvas& c, uint32_t ms) { sprite(c, 615 + (wmath::sinQ15(ms << 20) >> 12), 216, 1, 0, kGlints, 4, kSheepPal); }   // kGlints. There and back in about four seconds
 
 // Fern runs from end to end of the field, then sits.
 void herd(gfx::Canvas& c, const gfx::Pets& p) {

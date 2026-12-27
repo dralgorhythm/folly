@@ -16,7 +16,7 @@ using core::UnitId;
 struct Record { UnitId effect; int16_t v[cap::kFxValues]; };   // kNoUnit: empty. An id this build lacks is kept, and silent
 
 // The stored number is the row. Append only.
-constexpr uint8_t kOrders[][cap::kLaneFx] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};   // count-ok: the six
+constexpr uint8_t kOrders[][cap::kLaneFx] = {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
 constexpr uint8_t kOrderCount = sizeof(kOrders) / sizeof(kOrders[0]);
 
 // These give equal sides for equal sides in, so a mono lane's WIDTH has nothing to spread (tests/fx/lane_fx.cpp holds the list).
@@ -28,7 +28,7 @@ constexpr bool keepsMono(UnitId e) {
 struct Settings {
     Record rec[cap::kLaneFx];
     uint8_t order;   // kOrders' row
-    uint8_t spare[3];   // count-ok: 0, up to a whole word
+    uint8_t spare[3];   // 0, up to a whole word
 
     const uint8_t* places() const { return kOrders[order < kOrderCount ? order : 0]; }   // the record in each place, first to last
     // Swaps the effects in two places.

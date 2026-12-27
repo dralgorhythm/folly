@@ -1,8 +1,6 @@
-// Rounds (P07 #172, app/Round.h). Dealt on every kind of project there is (each Starter alone, four Starters in one song, the demo, a bare one):
-// the row is a valid one, every card it lands and every FILL it holds is let go, the same number gives the same song, and only the song moves.
-// Then played by the real sequencer: an arc in hits per bar (the break under the build, the peak over both), no bar that stands empty, no card
-// that turns out to do nothing, and about three minutes long.
-//   ctest --test-dir tests/build -R '^round$'      round_test --list 7: what Round 7 is on each project
+// Rounds (app/Round.h) dealt on every kind of project: a valid row, nothing left down at its end, only the song moves. Then played: an arc in hits
+// per bar, no empty bar, about three minutes long.
+//   round_test --list 7    what Round 7 is on each project
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +44,7 @@ std::vector<Named> projects() {
     }
     v.push_back({"demo", {}});
     app::makeDemo(v.back().pj);
-    v.push_back({"demo with a card of its own", {}});   // (Project::minted: in the hand, so among the first dealt)
+    v.push_back({"demo with a card of its own", {}});   // Project::minted: in the hand, so among the first dealt
     Project& pj = v.back().pj;
     app::makeDemo(pj);
     const app::CardFx f = app::deckCard(app::cardId("D07"))->fx(0);
@@ -62,7 +60,6 @@ std::vector<Named> projects() {
     return v;
 }
 
-// The row as it stands: valid, and nothing left down at its end.
 void checkRow(const Named& n, const Project& pj, int number) {
     const char* who = n.name.c_str();
     static Project s;
@@ -89,7 +86,7 @@ void checkRow(const Named& n, const Project& pj, int number) {
     CHECK(!fill && !down[0] && !down[1] && !down[2], "%s %d: something is still down at the end", who, number);
 }
 
-struct Sink : app::NoteSink {   // hits, a chord's notes one, and none on a lane with no sound
+struct Sink : app::NoteSink {   // a chord's notes are one hit
     const Project& pj;
     int hits = 0;
     int64_t last[cap::kLanes];
@@ -124,13 +121,13 @@ Played play(Project& pj) {
             down[c] = id;
         }
     }
-    seq.process(32, (uint32_t)(f * 1000 / kRate));   // (it leaves the project as it was in its first block stopped)
+    seq.process(32, (uint32_t)(f * 1000 / kRate));   // it leaves the project as it was in its first block stopped
     r.seconds = (double)f / kRate;
     CHECK(tp.songEnds == 1, "the Round ends");
     return r;
 }
 
-double most3(const std::vector<double>& mean) { return 3 * *std::max_element(mean.begin(), mean.end()); }   // a bar's most: three times the fullest part's (a chop)
+double most3(const std::vector<double>& mean) { return 3 * *std::max_element(mean.begin(), mean.end()); }   // three times the fullest part's (a chop)
 
 void list(const Project& pj, const Played& p) {
     int e = 0;
@@ -149,8 +146,7 @@ void list(const Project& pj, const Played& p) {
     }
 }
 
-// The demo set as a song (makeDemoSong): the row alone moves, and three times round it is the same song each time: the lanes that sound, the table and
-// FILL as they were at its start, no bar empty, every lane heard at once somewhere, all four Grounds; stopped, the project is as it was.
+// Three times round the demo's song is the same each time.
 void demoSong() {
     static Project pj, was;
     app::makeDemo(pj);
@@ -225,7 +221,7 @@ int main(int argc, char** argv) {
             CHECK(app::dealRound(pj, number), "%s %d", n.name.c_str(), number);
             checkRow(n, pj, number);
             if (pj.nRowEvents > most) most = pj.nRowEvents;
-            before = pj;   // only the song has moved
+            before = pj;
             memcpy(before.row, n.pj.row, sizeof before.row);
             memcpy(before.rowEvents, n.pj.rowEvents, sizeof before.rowEvents);
             before.nRowEvents = n.pj.nRowEvents; before.rowLen = n.pj.rowLen; before.rowLoop = n.pj.rowLoop;
@@ -241,7 +237,7 @@ int main(int argc, char** argv) {
             const int cards = (int)std::count_if(pj.rowEvents, pj.rowEvents + pj.nRowEvents, [](const app::RowEvent& e) { return e.what.kind == LandKind::CardLand; });
             CHECK(p.landed == cards, "%s %d: %d of %d cards landed", n.name.c_str(), number, p.landed, cards);
             CHECK(p.seconds > 120 && p.seconds < 270, "%s %d: %.0f s", n.name.c_str(), number, p.seconds);
-            // the arc, by slot: the last five are break, build, peak, peak, end
+            // by slot: the last five are break, build, peak, peak, end
             std::vector<double> mean(pj.rowLen, 0);
             std::vector<int> count(pj.rowLen, 0);
             for (size_t b = 0; b < p.bars.size(); ++b) {
@@ -264,8 +260,7 @@ int main(int argc, char** argv) {
     }
     printf("%d Rounds played: %d of %d bars empty, %d with an arc, at most %d changes in a row\n", songs, dead, bars, arcs, most);
     CHECK(minted > 0, "a Round never deals the project's own card");
-    CHECK(arcs * 20 >= songs * 19, "%d of %d Rounds climb break, build, peak", arcs, songs);   // (a card may bite the build or the break: not all)
-    // nothing to play: no Round, and the song stays
+    CHECK(arcs * 20 >= songs * 19, "%d of %d Rounds climb break, build, peak", arcs, songs);   // a card may bite the build or the break: not all
     app::makeProject(pj, nullptr);
     app::rowSlotInsert(pj, 0, 3);
     CHECK(!app::dealRound(pj, 1) && pj.rowLen == 1 && pj.row[0].ground == 3, "an empty project keeps its song");

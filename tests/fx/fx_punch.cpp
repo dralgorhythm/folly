@@ -1,6 +1,4 @@
-// PUNCH (fx/FxPunch.h): off at the centre and bit for bit untouched there; left closes a low pass over the mix, right opens a high pass; the
-// knob glides, so a jump is no click; back at the centre the mix is untouched again. REPEAT: untouched at the centre while it records; right
-// loops the slice that just played (its length from the tempo and the knob's stop), rolls and lets go without a click.
+// PUNCH (fx/FxPunch.h): bit for bit untouched at the centre, and no click on the way there or back.
 #include <math.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -18,12 +16,12 @@ static void ok(bool c, const char* what, double v) {
 constexpr float kSr = 44100.0f;
 constexpr int kBlock = 32;
 
-// RMS of a sine at `hz` through the punch at `amount`, after it has settled (0.5 s), over the next 0.2 s
+// RMS after it has settled (0.5 s), over the next 0.2 s
 static double through(int amount, float hz) {
     fx::FxPunch p;
     p.prepare(kSr);
     p.set(amount, 0);
-    p.reset();   // (no glide from the centre: straight to the knob)
+    p.reset();   // no glide from the centre: straight to the knob
     double s = 0;
     long n = 0;
     float l[kBlock], r[kBlock];
@@ -35,7 +33,7 @@ static double through(int amount, float hz) {
     return sqrt(s / (double)n) / sqrt(0.5);
 }
 
-// a signal where every sample differs (a slow sweep plus a fast one), so a looped slice can be found exactly
+// Every sample differs, so a looped slice can be found exactly.
 static float sig(long t) { return 0.4f * sinf(0.0007f * (float)t) + 0.3f * sinf(0.031f * (float)t + 0.000002f * (float)t * (float)t); }
 
 static void repeat() {
@@ -51,9 +49,8 @@ static void repeat() {
     p.setModel(fx::FxPunch::REPEAT);
     p.setBpm(kBpm);
     p.set(0, 0);
-    // 1 s at the centre: untouched, bit for bit, while it records
     const long grabAt = (long)kSr / kBlock * kBlock;
-    std::vector<float> in, out;   // (compare against what went in, not sig() again: a second inlining may round its phase differently)
+    std::vector<float> in, out;   // compare against what went in, not sig() again: a second inlining may round its phase differently
     bool same = true;
     long t = 0;
     float l[kBlock], r[kBlock];
@@ -67,7 +64,6 @@ static void repeat() {
     run(grabAt);
     for (long i = 0; i < grabAt; ++i) same = same && out[(size_t)i] == in[(size_t)i];
     ok(same && !p.running(), "REPEAT at the centre: the mix is untouched (it only records)", 0.0);
-    // a sixteenth: the slice that just played, then the same slice again and again
     p.set(700, 0);
     run(grabAt + 4 * sixteenth);
     double err = 0, per = 0;
@@ -76,7 +72,6 @@ static void repeat() {
         per = fmax(per, fabs(out[(size_t)(grabAt + 2 * sixteenth + k)] - out[(size_t)(grabAt + sixteenth + k)]));
     ok(err < 1.0 / fx::kStore16, "REPEAT: it loops the sixteenth that just played (largest error against it)", err);
     ok(per == 0.0 && p.running(), "REPEAT: each pass of the slice is the same, seams included", per);
-    // left: the sixteenth triplet, two thirds as long, from the same grab point
     p.set(-700, 0);
     run(t + 4 * sixteenth);
     ok(p.running() && std::abs(p.repeat().sliceLen() - sixteenth * 2 / 3) <= 1, "REPEAT left: a sixteenth triplet (slice length)", (double)p.repeat().sliceLen());
@@ -86,14 +81,12 @@ static void repeat() {
         for (int k = 0; k < p.repeat().sliceLen(); ++k) tp = fmax(tp, fabs(out[(size_t)(a + k)] - out[(size_t)(a - p.repeat().sliceLen() + k)]));
         ok(tp == 0.0, "REPEAT left: each pass of the triplet is the same", tp);
     }
-    // let go: after one fade the mix is back, bit for bit
     p.set(0, 0);
     const long back = t;
     run(back + 2 * quarter);
     same = true;
     for (long i = back + R::kFade; i < t; ++i) same = same && out[(size_t)i] == in[(size_t)i];
     ok(same && !p.running(), "REPEAT let go: the mix is back untouched after one fade", 0.0);
-    // clicks: a 220 Hz sine, grab an eighth, roll down to a thirty-second, back up to a quarter, let go
     fx::FxPunch q;
     q.prepare(kSr);
     q.setModel(fx::FxPunch::REPEAT);
@@ -110,8 +103,7 @@ static void repeat() {
     ok(maxStep < 0.05f, "REPEAT: grab, rolls, a triplet and release make no click (largest step; the sine moves 0.016)", maxStep);
 }
 
-// TAPE: nothing at the centre; left stops in the knob's note length and stays silent; right bends the pitch by no more than it says; both let go
-// into the untouched mix, and nothing clicks. (A click is what a tone's own recursion cannot explain.)
+// A click is a large second difference: a tone has none.
 struct TapeRun {
     fx::FxPunch p;
     std::vector<float> in, out;
@@ -126,7 +118,7 @@ struct TapeRun {
             for (int i = 0; i < kBlock; ++i) out.push_back(l[i]);
         }
     }
-    double worst(size_t from) const {   // the largest second difference: a 220 Hz tone at 0.5 makes 0.0005, a step of 1% makes 0.005
+    double worst(size_t from) const {   // a 220 Hz tone at 0.5 makes 0.0005, a step of 1% makes 0.005
         double w = 0;
         for (size_t i = from < 2 ? 2 : from; i < out.size(); ++i) w = fmax(w, fabs((double)out[i] - 2.0 * out[i - 1] + out[i - 2]));
         return w;
@@ -159,7 +151,7 @@ static void tape() {
         t.run(0.05, -1000);
         ok(early > 0.0f && early < 0.3f && t.p.tape().speed() == 0.0f, "TAPE hard left: a sixteenth (speed after 100 ms; still by 150)", early);
     }
-    {   // the longest stop there is, out of a full wobble: the head stays inside the ring
+    {   // the head must stay inside the ring
         TapeRun t(40, 220.0f);
         t.run(1.0, 1000);
         t.run(3.2, -200);
@@ -187,8 +179,7 @@ static void tape() {
     ok(was > 0.035, "TAPE hard right bends it far enough to hear plainly", was);
 }
 
-// Chosen with its knob already turned (#1203): it has heard nothing yet, so the mix plays on until it has, and is never silent after. The same from TAPE,
-// which wrote in the ring, from a stop, and on rolling to a longer slice at once.
+// REPEAT has heard nothing yet, and TAPE has written in the ring.
 static void repeatFromNothing() {
     using P = fx::FxPunch;
     for (const int before : {(int)P::FILTER, (int)P::TAPE})
@@ -223,8 +214,7 @@ static void repeatFromNothing() {
             }
 }
 
-// REPEAT on drums: short hits on a grid with silence between them, grabbed anywhere in a step, at every stop on both sides. The loop is never the
-// gap between two hits, never far over the mix, starts in time, and an unlucky moment sounds like a lucky one.
+// The loop must not be the gap between two hits.
 static void repeatOnHits() {
     using R = fx::FxRepeat;
     constexpr int kBpm = 120, kStep = (int)(kSr * 60.0f / kBpm) / 4;
@@ -260,7 +250,7 @@ static void repeatOnHits() {
             const double db = 10.0 * log10(loop / mix + 1e-12);
             least = fmin(least, db);
             most = fmax(most, db);
-            if (knob > 0) {   // straight: each hit starts on the grid the song was on (32nds at the shortest)
+            if (knob > 0) {   // each hit starts on the song's grid
                 int quiet = 0, onset = -1;
                 for (int i = 0; i < 2 * len && onset < 0; ++i) {
                     if (fabsf(out[(size_t)(from + i)]) < 0.002f) ++quiet;
@@ -279,7 +269,7 @@ static void repeatOnHits() {
 int main() {
     repeatFromNothing();
     repeatOnHits();
-    {   // centre: untouched, bit for bit, and nothing runs
+    {
         fx::FxPunch p;
         p.prepare(kSr);
         p.set(0, 500);
@@ -295,7 +285,7 @@ int main() {
     const double lpHi = through(-700, 5000.0f), lpLo = through(-700, 80.0f), hpLo = through(700, 80.0f), hpHi = through(700, 5000.0f);
     ok(lpHi < 0.05 && lpLo > 0.9, "left: a low pass (5 kHz gone, 80 Hz kept)", lpHi);
     ok(hpLo < 0.05 && hpHi > 0.9, "right: a high pass (80 Hz gone, 5 kHz kept)", hpLo);
-    {   // a jump of the knob glides: no sample step on a DC-free signal beyond what the signal itself makes; back at the centre, untouched
+    {
         fx::FxPunch p;
         p.prepare(kSr);
         p.set(0, 0);

@@ -33,8 +33,7 @@ namespace nemesis::dsp
 
     void TptSvf::setCutoff (float cutoffHz, float q) noexcept
     {
-        // Keep the prewarped cutoff strictly below Nyquist so tan() stays bounded,
-        // and the damping term k = 1/q finite for any requested resonance.
+        // Under Nyquist, or tan() has no bound; Q above 0, or k has none.
         const Real nyquistGuard = 0.49 * sampleRate_;
         const Real fc = clampT (static_cast<Real> (cutoffHz), 1.0, nyquistGuard);
         const Real safeQ = clampT (static_cast<Real> (q), 1.0e-3, 1.0e4);

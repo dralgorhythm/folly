@@ -31,7 +31,7 @@ struct Open {
     std::string toast() { const char* const t = r.ui->toast(); return t ? t : ""; }
     std::string title() { Text t; r.ui->mixPages().title(t); return t.c_str(); }
 };
-constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};   // those with a level above them
+constexpr int kPages[] = {MixPages::Filter, MixPages::SendA, MixPages::SendB};
 
 std::string wordOf(int view, int i) { return std::string(fxViewName(view)) + " " + fxDef(view, i).name; }
 
@@ -51,7 +51,7 @@ void goesThrough() {
     for (const int page : kPages) {
         Open o(page);
         const std::string first = o.label(0);
-        if (page == MixPages::Filter) {   // (MODEL is one of its eight)
+        if (page == MixPages::Filter) {   // MODEL is one of its eight
             ok(o.label(kFilterModel) == "MODEL", "FILTER has its MODEL");
             o.r.key(Key::Spare); ok(o.label(0) == first && !o.r.ui->mixPages().choosing(), "... and nothing above");
             continue;
@@ -67,10 +67,10 @@ void goesThrough() {
     }
 }
 
-// SCOPE's boat crosses in two bars whatever the Ground's length is: on one of a bar, step 9 of the second time round is half the page further on
+// In two bars whatever the Ground's length: on one of a bar, step 9 of the second time round is half the page further on
 void crossesInTwoBars() {
     static uint8_t arena[gfx::kFrameArenaBytes];
-    const auto boatAt = [&](int gstep) {   // the column its hull begins at, screen px
+    const auto boatAt = [&](int gstep) {
         Rig r;
         r.sv.readsWork = false;
         r.mixPage(MixPages::Scope);
@@ -78,7 +78,7 @@ void crossesInTwoBars() {
         gfx::Canvas cv(arena, sizeof arena);
         gfx::drawScreen(cv, *r.ui);
         std::vector<uint16_t> row(gfx::kWidth);
-        for (int y = 220; y < 255; ++y) {   // over the sea and just under its edge
+        for (int y = 220; y < 255; ++y) {
             cv.raster(row.data(), y, 1);
             for (int x = 0; x < gfx::kWidth; ++x) if (row[(size_t)x] == gfx::rgb565(0xc83c30)) return x;
         }
@@ -89,7 +89,7 @@ void crossesInTwoBars() {
     ok(third == once, "and comes in again after two");
 }
 
-// A little of FILTER is a loop of REPEAT's, and a stopped tape of TAPE's: a new MODEL starts at OFF (#1203), and one undo has the old one back as it was
+// A little of FILTER would be a loop of REPEAT's or a stopped tape of TAPE's; one undo has the old one back.
 void aModelStartsAtOff() {
     for (int to = 1; to < kPunchModels; ++to) {
         Open o(MixPages::Filter);
@@ -105,7 +105,7 @@ void aModelStartsAtOff() {
     }
 }
 
-// Every knob of a page and of the level above it, turned from end to end: its reading moves, and what moved, of all that the effects store
+// Every knob of a page and of the level above it, end to end; `moved`: what changed of all that the effects store
 void turnsEvery(int page, void (*set)(FxSettings&), std::set<std::string>& moved) {
     for (const bool up : {false, true})
         for (int i = 0; i < FxMode::kKnobs; ++i) {
@@ -142,7 +142,7 @@ void everyValueHasAKnob() {
     turnsEvery(MixPages::Pump, [](FxSettings&) {}, have);
     for (const int v : {FX_DELAY, FX_REVERB, FX_CHORUS, FX_PUNCH, FX_COMP})
         for (int k = 0; k < fxValueCount(v); ++k)
-            if (v != FX_PUNCH || (k != kPunchWidth && k != kPunchInto)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // (WIDTH is on MIX itself, INTO REVERB on its gold layer)
+            if (v != FX_PUNCH || (k != kPunchWidth && k != kPunchInto)) ok(have.count(wordOf(v, k)), wordOf(v, k) + " has a knob");   // WIDTH is on MIX itself, INTO REVERB on its gold layer
 }
 
 void models() {
@@ -197,13 +197,13 @@ void presets() {
     ok(!memcmp(mine.delay, o.fx().delay, sizeof(mine.delay)), "UNDO brings your own knobs back after a run of presets");
 }
 
-// TIME only ever gets longer to the right and shorter to the left, at every tempo and from any time a song holds; a fast turn stops at the first length
+// At every tempo and from any time a song holds; a fast turn stops at the first length
 void time() {
     const auto ms = [](DelayTime t, int bpm) { return delayMs(t.mode, t.time, bpm); };
     for (const int bpm : {40, 59, 60, 61, 100, 118, 180, 300})
         for (const int way : {1, -1}) {
             DelayTime t = {0, (int16_t)(way > 0 ? 0 : 127)};
-            if (way < 0) t = delayTimeTurned(delayTimeTurned({1, 0}, 1, bpm), 127, bpm);   // the knob's right end
+            if (way < 0) t = delayTimeTurned(delayTimeTurned({1, 0}, 1, bpm), 127, bpm);
             int seen = 0, turns = 0;
             bool only = true;
             for (;; ++turns) {
@@ -259,7 +259,7 @@ void clearAndOff() {
     {
         Open o(MixPages::Filter);
         int16_t* const p = o.fx().punch;
-        for (const int i : {4, 5, 6}) o.turn(i, 40);   // DRIVE, BITS, RATE, and AMOUNT stands at rest
+        for (const int i : {4, 5, 6}) o.turn(i, 40);   // DRIVE, BITS, RATE: AMOUNT stays at rest
         p[kPunchLow] = 90;
         const int16_t was[] = {p[kPunchDrive], p[kPunchBits], p[kPunchRate]};
         auto rest = [&] { return p[kPunchDrive] == fxDefault(FX_PUNCH, kPunchDrive) && p[kPunchBits] == fxDefault(FX_PUNCH, kPunchBits) && p[kPunchRate] == fxDefault(FX_PUNCH, kPunchRate); };
@@ -324,7 +324,7 @@ void comp() {
     o.r.key(Key::SongK);
     ok(o.fx().comp[1] == was, "UNDO brings it back");
 }
-// A knob that is not heard while another stands at rest says which to turn first, for as long as any word on the panel stands; one that is heard says nothing
+// A knob not heard while another is at rest says which to turn first
 void saysWhatToTurn() {
     const auto word = [](Open& o, int i, int d = 1) { o.r.sv.now += 3000; o.r.ui->tick(); o.turn(i, d); return o.toast(); };
     const struct { int page, opens; uint32_t wait; void (*shut)(FxSettings&); const char* says; } kWaits[] = {
@@ -358,7 +358,7 @@ void saysWhatToTurn() {
         for (Sound& s : c.r.pj->sounds) s.colour[engines::colour::DUCK] = 0;
         for (int i = 0; i < FxMode::kKnobs; ++i) if (c.label(i) == "MOST") { word(c, i, -20); ok(c.toast() != "NO LANE HAS PUMP", "MOST is COMP's, whoever pumps"); }
     }
-    {   // a lane that is the same left and right: WIDTH says what it needs, and turns once it has it
+    {   // a lane the same left and right: WIDTH says what it needs, and turns once it has it
         Open o(MixPages::LaneEq);
         Sound& s = o.r.pj->sounds[kLane];
         s.engine = core::unit::Fm; s.slots = {}; s.colour[engines::colour::PAN] = 0;
@@ -389,7 +389,6 @@ void saysWhatToTurn() {
     }
 }
 
-// The lane's own EQ and everything's have the same three knobs in the same three places, and each turns its own
 void bothEqs() {
     Open lane(MixPages::LaneEq), all(MixPages::Eq);
     for (int i = 0; i < 3; ++i) {
@@ -400,7 +399,6 @@ void bothEqs() {
         ok(!memcmp(&fx, &lane.fx(), sizeof fx) && lane.r.pj->sounds[kLane].colour[engines::colour::LOW + i], "the lane's turns the lane alone");
         ok(!memcmp(&was, &all.r.pj->sounds[kLane], sizeof was) && memcmp(&fx, &all.fx(), sizeof fx), "the gold one turns the mix alone");
     }
-    // the frequency under LOW and the one under HIGH, a lane's and the mix's alike: from the same place, over the same travel
     for (const int i : {4, 6}) {
         Open l(MixPages::LaneEq), a(MixPages::Eq);
         ok(l.label(i).substr(0, a.label(i).size()) == a.label(i) && a.label(i) == (i == 4 ? "LOW FREQ" : "HIGH FREQ"), "the same name in the same place: " + l.label(i));

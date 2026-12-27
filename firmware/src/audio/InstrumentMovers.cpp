@@ -1,4 +1,4 @@
-// The movers' part of a block (audio/Movers.h): out of Instrument.cpp, which is compiled for size, because this runs for every lane of every block.
+// The movers' part of a block (audio/Movers.h). Not in Instrument.cpp, which is compiled for size: this runs for every lane of every block.
 #include "audio/Instrument.h"
 #include "engines/Points.h"
 
@@ -7,7 +7,7 @@
 namespace audio {
 using namespace app;
 
-// What the movers of a block read, once and only for a lane, or the mix, that asks
+// What the movers read: gathered once a block, and only if a lane or the mix asks
 void Instrument::readForMovers(MoverHost::Block& b, int frames) {
     for (int s = 0; s < cap::kWorldSlots; ++s)
         for (int i = 0; i < cap::kReadings; ++i) b.world[s][i] = seq_->reading(s, i);
@@ -23,21 +23,20 @@ void Instrument::readForMovers(MoverHost::Block& b, int frames) {
 }
 
 void Instrument::updateMixMovers(MoverHost::Block& b) {
-    // Every second block, and not one with notes to start, the song's dearest: the next one takes its time and its hits too
+    // Every second block, and not one with notes to start (the dearest): the next one takes its time and its hits too
     const bool dear = starts_ || nev_ > lateEnds_;
     if ((dear || !movers_.waits()) && movers_.wait(b)) return;
     const uint32_t mix = 1u << app::kMixLane, filter = 1u << (app::MIX_RESO - app::MIX_FILTER) | 1u;   // (REPEAT and TAPE are held at a place, not swept)
-    moving_ = (moving_ & ~mix) | (movers_.quiet(app::kMixLane, pj_->mixMovers) ? 0u : mix);   // (gone quiet: one more block of zeros, as a lane)
+    moving_ = (moving_ & ~mix) | (movers_.quiet(app::kMixLane, pj_->mixMovers) ? 0u : mix);   // gone quiet: one more block of zeros, as a lane
     movers_.mix(pj_->mixMovers, pj_->fx.punch[app::kPunchModel] == fx::FxPunch::FILTER ? ~0u : ~filter, b, seq_->runSeed(), mixMoved_);
     mixDue_ = true;
 }
 
-// The movers: what they read is gathered only when some lane has one at work; world zero's bar position falling marks a bar line.
 void Instrument::updateMovers(int frames) {
     MoverHost::Block b;
     bool have = false;
     for (int p = 0; p < kSounds; ++p) {
-        if (!((movable_ | moving_) >> p & 1)) { lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }   // (what they moved goes on home)
+        if (!((movable_ | moving_) >> p & 1)) { lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }   // what they moved goes on home
         const app::Mover* m = sound(p).movers;
         const bool quiet = movers_.quiet(p, m);
         if (quiet && !(moving_ >> p & 1)) { movers_.skip(p); lanes_->move(p, 0.0f, 0.0f, 0.0f); continue; }
@@ -45,7 +44,7 @@ void Instrument::updateMovers(int frames) {
             readForMovers(b, frames);
             have = true;
         }
-        moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // (a lane gone quiet has one more block: zeros)
+        moving_ = (moving_ & ~(1u << p)) | (uint32_t)!quiet << p;   // a lane gone quiet has one more block: zeros
         const engines::EngineDesc* d = lanes_->engine(p);
         MoverSum sum;
         movers_.block(p, m, d ? d->listen : type_[p] == core::unit::Sampler ? engines::kSamplerPoints : nullptr, d ? (d->flags & engines::kBends) != 0 : type_[p] == core::unit::Sampler, b, seq_->runSeed(), sum);

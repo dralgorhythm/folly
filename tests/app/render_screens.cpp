@@ -1,8 +1,5 @@
-// Draws the firmware's screen on the host, in the same states as the mockup reference shots (scratchpad ref/mockref.py), through the
-// same strip rasteriser the board uses. Writes <out>/<state>.ppm.   render_screens <out dir> [state ...]
-// (the states are in ScreenStates.h; screens_golden_test holds them against committed reference images)
-// A state named splash-<phase>-<lit> draws the start-up picture at that moon phase (0..255) with that many stones lit, for the site's title
-// screen (web/tools/make_splash.py).
+// Draws the states of ScreenStates.h, as the board's strips do, to <out>/<state>.ppm.
+// splash-<phase>-<lit> is the start-up picture at that moon phase (0..255) with that many stones lit, for web/tools/make_splash.py.
 #include "ScreenStates.h"
 #include <cstdlib>
 
@@ -36,7 +33,7 @@ static bool splashState(const char* name, std::vector<uint16_t>& fb) {
 }
 
 int main(int argc, char** argv) {
-    shippedPresets();   // the library, as the card would give it
+    shippedPresets();
     if (argc < 2) { fprintf(stderr, "usage: render_screens <out dir> [state ...]\n"); return 2; }
     std::vector<uint16_t> fb;
     int done = 0;

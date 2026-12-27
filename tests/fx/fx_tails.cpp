@@ -1,7 +1,6 @@
-// What a good reverb tail does, held for every model (audit W76): it repeats no pattern (a metallic ring), it falls evenly, its two sides stay
-// apart, and DECAY changes its length over the whole knob. An impulse through each model at the knobs' defaults. Fading noise, the ideal,
-// reads 0.02 repeat, 0.3 dB of sag and 0.0 alike. Each limit is what the model reads today and a little room: lower one that
-// gets better, and raise none without a listen.
+// A good reverb tail, on every model: no pattern (a metallic ring), an even fall, two sides apart, and a DECAY that works over the whole
+// knob. Fading noise, the ideal, reads repeat 0.02, sag 0.3 dB, alike 0.0. Limits are each model's reading and a little room: lower one
+// that gets better, raise none without a listen.
 #include <math.h>
 
 #include <algorithm>
@@ -20,8 +19,8 @@ struct Limits { float repeat, sag, alike, decays; };   // `decays`: the tail at 
 constexpr Limits kLimits[] = {
     {0.38f, 1.3f, 0.10f, 2.0f},   // HALL
     {0.28f, 1.15f, 0.10f, 1.3f},   // PLATE
-    {0.28f, 1.1f, 0.10f, 2.0f},   // ROOM (0.23 at its longest)
-    {0.64f, 1.0f, 0.10f, 3.0f},   // SPRING: two springs, and a spring repeats
+    {0.28f, 1.1f, 0.10f, 2.0f},   // ROOM
+    {0.64f, 1.0f, 0.10f, 3.0f},   // SPRING: a spring repeats
     {0.30f, 1.2f, 0.10f, 1.2f},   // CLOUD
 };
 static_assert(sizeof(kLimits) / sizeof(kLimits[0]) == (size_t)fx::kReverbModelCount, "a row for every reverb model");
@@ -41,7 +40,7 @@ void impulse(int model, float decay, float sec, Side& l, Side& r) {
         in[0] = 0.0f;
     }
 }
-// Seconds to -60 dB, from the energy still to come between -5 and -35 dB
+// Seconds to -60 dB, from the energy still to come
 float fall(const Side& x) {
     std::vector<double> left(x.size() + 1, 0.0);
     for (size_t i = x.size(); i-- > 0;) left[i] = left[i + 1] + (double)x[i] * x[i];
@@ -51,11 +50,11 @@ float fall(const Side& x) {
     return 2.0f * (float)(b - a) / kSr;
 }
 struct Tail { float repeat = 0.0f, ms = 0.0f, sag = 0.0f; };
-// The tail between 0.4 and 1.65 s, 300 Hz up, its fall taken out: how much one pattern comes back (the largest autocorrelation 3 to 200 ms
-// apart). And how far 50 ms steps stray from a straight fall over the first 3 s.
+// repeat: the largest autocorrelation at 3 to 200 ms (`ms`: where), above 300 Hz, the fall taken out. sag: how far 50 ms steps stray from a
+// straight fall, dB RMS.
 constexpr int kStep = (int)(0.05f * kSr);
 struct Line { double base, slope, off; };
-Line fit(const float* x, int steps) {   // the straight line through the steps' levels in dB, and the RMS distance from it
+Line fit(const float* x, int steps) {   // through the steps' levels in dB; off: the RMS distance from it
     std::vector<double> db((size_t)steps);
     double st = 0, sd = 0, stt = 0, sxd = 0, off = 0;
     for (int s = 0; s < steps; ++s) {
@@ -109,7 +108,7 @@ int main() {
         const float low = fall(s);
         impulse(m, 0.8f, 3.0f, s, t);
         const float decays = fall(s) / low;
-        impulse(m, 11.0f, 3.2f, s, t);   // the longest DECAY: no pattern then either
+        impulse(m, 11.0f, 3.2f, s, t);   // the longest DECAY
         const float longest = std::max(look(s, fl).repeat, look(t, fr).repeat);
         const Limits& k = kLimits[m];
         const bool ok = worst.repeat <= k.repeat && longest <= k.repeat && sag <= k.sag && alike <= k.alike && decays >= k.decays;

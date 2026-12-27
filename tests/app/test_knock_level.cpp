@@ -1,6 +1,5 @@
-// The knock (app/UiKnock.cpp) is heard: in every Starter its first knock stands close under the loudest drum of the kit, and an answer close
-// under the hit it answers, both as they are and on a small speaker (what is left of them over 400 Hz). A page that waits for a knock nobody heard is broken.
-// Run: ctest --test-dir tests/build -R knock_level
+// The knock (app/UiKnock.cpp) is heard: in every Starter it stands close under the kit's loudest drum, and an answer close under its hit, also on a
+// small speaker (over 400 Hz).
 #include <math.h>
 
 #include <algorithm>
@@ -14,8 +13,9 @@ namespace {
 
 constexpr double kRate = 44100.0, kSilent = -60.0;
 constexpr int kBlock = 32, kSettle = 30, kBlocks = 900;   // 0.6 s of a hit
-constexpr int kFirm = 100;                                // Ui::kLiveVel: a hit by hand
-constexpr double kUnder = 9.5, kOwn = 10.0, kOver = 0.5;  // dB: at most so far under (their own hits are another note, which a sound may have softer), and never over
+constexpr int kFirm = 100;                                // Ui::kLiveVel
+constexpr double kUnder = 9.5, kOwn = 10.0, kOver = 0.5;  // dB: at most so far under (their own hits are another note, which may be softer), and
+                                                          // never over
 
 int fails = 0;
 void ok(bool c, const std::string& m) { if (!c) { ++fails; printf("FAIL %s\n", m.c_str()); } }
@@ -45,7 +45,7 @@ Loud heard(Project& pj, const SampleLib& lib, const LiveHit& hit) {
     }
     return {20 * log10(peak + 1e-6), 10 * log10(most + 1e-12)};
 }
-std::vector<LiveHit> theirs(Rig& r, uint32_t ms, bool first) {   // what the far side plays while time goes by
+std::vector<LiveHit> theirs(Rig& r, uint32_t ms, bool first) {
     std::vector<LiveHit> out;
     for (uint32_t t = 0; t < ms; t += 10) {
         r.sv.now += 10;
@@ -72,7 +72,7 @@ int main() {
         double least = 99, most = -99;
         for (int l = 0; l < s.nLanes; ++l) {
             const Loud yours = heard(*r.pj, *r.lib, LiveHit{(uint8_t)l, kFirm, 0, 0, 0});
-            if (yours.peak < kSilent) continue;   // (a sample that is only on the card)
+            if (yours.peak < kSilent) continue;   // a sample that is only on the card
             if (drum((Role)r.pj->sounds[l].role)) top = {std::max(top.peak, yours.peak), std::max(top.small, yours.small)};
             r.ui->layerDown(l);
             r.ui->layerUp(l);

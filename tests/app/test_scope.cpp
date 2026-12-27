@@ -1,5 +1,5 @@
-// SCOPE (gfx/scenes/Scope.h) and the wave it holds still (gfx/Trace.h), at the board's pace: every knob of the lane is seen on it, for each of the ten colours;
-// nothing jumps while it plays; a lane that says nothing is calm water; after STOP it comes to rest; and a held note stands still in the water.
+// SCOPE (gfx/scenes/Scope.h) and the wave it holds still (gfx/Trace.h), at the board's pace: every knob of the lane is seen in all ten colours, nothing jumps,
+// and it comes to rest after STOP.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +16,7 @@
 #include "gfx/WaveScratch.h"
 #include "gfx/scenes/Scope.h"
 
-namespace gfx {   // (the pages' scratch lives beside the first page that used it, which this test leaves out)
+namespace gfx {   // (this test leaves out the page the pages' scratch lives beside)
 Waves gWaves;
 Columns gColumns;
 PictureVoice gPictureVoice;
@@ -30,14 +30,14 @@ static int fails = 0;
 static uint8_t arena[kFrameArenaBytes];
 using Picture = std::vector<uint16_t>;
 
-// A lane played at 120 BPM: a note every quarter of a second, two bars in four
+// At 120 BPM: a note every quarter of a second, two bars in four
 struct Water {
     std::vector<uint8_t> file;
     Backdrop still;
     scenes::ScopeIn in;
     int16_t ring[spectrum::kSamples] = {};
     double at = 0.0;                                      // samples
-    float hz = 110.0f, loud = 0.5f, low = 1.0f, high = 0.3f, decays = 9.0f;   // the sound: its body, its highs, how fast a note dies (1/s)
+    float hz = 110.0f, loud = 0.5f, low = 1.0f, high = 0.3f, decays = 9.0f;   // body, highs, how fast a note dies (1/s)
     Water() {
         const std::string here = __FILE__;
         std::ifstream f(here.substr(0, here.rfind('/')) + "/../board/backdrops/openwater.nbd", std::ios::binary);
@@ -88,7 +88,7 @@ static Picture after(const std::function<void(Water&)>& before, const std::funct
     before(w);
     w.play(150);
     turn(w);
-    w.play(45);   // a second and a half: what it shows of a sound is what was heard since
+    w.play(45);   // a second and a half: older sound has left the picture
     Picture p;
     w.next(&p);
     return p;
@@ -111,7 +111,7 @@ static void testKnobs() {
     }
 }
 
-static void testColours() {   // the land has to be made out in every lane's colour, from the sky behind it and from a lane that is silent
+static void testColours() {   // against the sky behind it, and against a silent lane
     for (int lane = 0; lane < app::kSounds; ++lane) {
         const auto pick = [&](Water& w) { w.in.lane = lane; w.in.c = app::kPartHex[lane]; };
         const int n = differs(after(pick, [](Water&) {}), after([&](Water& w) { pick(w); w.loud = 0.0f; }, [](Water&) {}), 0, 249);
@@ -119,7 +119,7 @@ static void testColours() {   // the land has to be made out in every lane's col
     }
 }
 
-static void testNoJump() {   // over two times two bars, a place's worth at a time, the boat coming round included
+static void testNoJump() {   // two times two bars, so that the boat comes round
     Water w;
     w.in.echo = w.in.room = 0.5f;
     w.play(60);
@@ -153,7 +153,7 @@ static void testRest() {
     CHECK(differs(a, b) > 150, "at rest a knob is seen too");
 }
 
-static void testLaneChange() {   // the wave and the land of the lane before go on from where they were
+static void testLaneChange() {
     Water w;
     w.loud = 0.8f; w.decays = 1.0f;
     w.play(160);
@@ -172,7 +172,7 @@ static int highest(const Picture& p, const Picture& calm) {   // the row of the 
     return 249;
 }
 
-static void testTwoLaneChanges() {   // the second while the first lane's land still sinks: nothing comes up again
+static void testTwoLaneChanges() {   // the second while the first lane's land still sinks
     Water w;
     w.loud = 0.0f;
     Picture calm, p;
@@ -192,7 +192,7 @@ static void testTwoLaneChanges() {   // the second while the first lane's land s
     }
 }
 
-static void testSlow() {   // 40 BPM: the boat needs longer for a column than a picture takes, and a short hit still leaves land
+static void testSlow() {   // 40 BPM: the boat needs longer for a column than a picture takes
     for (const int ms : {16, 25, 33}) {
         Water w;
         w.in.bpm = 40.0f;
@@ -201,7 +201,7 @@ static void testSlow() {   // 40 BPM: the boat needs longer for a column than a 
         Picture calm, p;
         for (int hit = 0; hit < 24; ++hit) {
             gWaves.key = 0;
-            const double from = at, tick = from + 0.4 + 0.0071 * hit;   // it falls anywhere between two pictures
+            const double from = at, tick = from + 0.4 + 0.0071 * hit;   // between two pictures
             for (int f = 0; f < 1300 / ms; ++f) {
                 const int n = (int)(spectrum::kRate * 0.001f * (float)ms);
                 static int16_t ring[spectrum::kSamples];
@@ -223,7 +223,7 @@ static void testSlow() {   // 40 BPM: the boat needs longer for a column than a 
     }
 }
 
-static void testLight() {   // PAN: a hill has its light on the side the sun is
+static void testLight() {   // a hill is lit on the side the sun is
     const auto one = [&](float pan) { return after([](Water& w) { w.decays = 3.0f; }, [=](Water& w) { w.in.pan = pan; }); };
     const Picture left = one(-1.0f), right = one(1.0f);
     const int n = differs(left, right, 130, 215);   // over the sun itself: only hills are there
@@ -231,7 +231,7 @@ static void testLight() {   // PAN: a hill has its light on the side the sun is
     printf("the hills turn over with the sun: %d art px\n", n);
 }
 
-static void testUnheard() {   // LEVEL at OFF, or another lane alone: calm water and no land, whatever the lane still plays
+static void testUnheard() {   // LEVEL at OFF, or another lane alone
     const auto unheard = [](Water& w) { w.in.gain = -60.0f; };
     const Picture calm = after([&](Water& w) { unheard(w); w.loud = 0.0f; }, [](Water&) {}), off = after(unheard, [](Water&) {});
     int n = 0;
@@ -248,7 +248,7 @@ static void testNothing() {
     for (int i = 0; i < 20; ++i) { in.nowMs += 33; in.lane = i % app::kSounds; in.bpm = i & 1 ? 20.0f : 300.0f; in.gain = i & 1 ? -90.0f : 12.0f; cv.begin(w.still); scenes::scope(cv, in); CHECK(!cv.overflowed(), "it fits the list"); }
 }
 
-// A steady tone is the same picture each time, however far on the ring is, and as many cycles as can be read
+// However far on the ring is
 static void testStill() {
     for (const float hz : {55.0f, 110.0f, 261.6f, 587.3f, 880.0f, 1318.5f, 2793.8f}) {
         static int16_t ring[spectrum::kSamples];

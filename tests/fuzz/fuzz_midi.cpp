@@ -1,6 +1,5 @@
-// The phrase reader's fuzzer (F05 #311, app/MidiPhrase.h). For any bytes: midiPhrases never reads or writes outside its buffers (ASan, UBSan),
-// never hangs, gives at most kMidiPhrasesMax phrases, and each is valid (sanitize changes nothing) with an id from the one it was given.
-// main(): a deterministic mutation run sized for CI from a few real files (DBOY_FUZZ_ITERS, default 20000); LLVMFuzzerTestOneInput for libFuzzer.
+// For any bytes midiPhrases (app/MidiPhrase.h) stays inside its buffers (ASan, UBSan), never hangs, and gives only valid phrases.
+// main(): a deterministic mutation run sized for CI (DBOY_FUZZ_ITERS, default 20000); LLVMFuzzerTestOneInput for libFuzzer.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

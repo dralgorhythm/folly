@@ -1,4 +1,4 @@
-// A keyboard that sets the chord (app/ChordKeys.h): what held notes spell in a key, and when a chord is played, held on or written.
+// A keyboard that sets the chord (app/ChordKeys.h).
 #include <string>
 
 #include "app/ChordKeys.h"
@@ -14,7 +14,7 @@ NoteSet notes(std::initializer_list<int> ns) {
     return s;
 }
 bool is(const FoundChord& c, int degree, bool borrow = false) { return c.degree == degree && c.borrow == borrow; }
-constexpr int kC = 0, kA = 9, kOff = 0, kPent = 11;   // keys and scales (kScales rows)
+constexpr int kC = 0, kA = 9, kOff = 0, kPent = 11;   // kScales rows
 
 void testSpelling() {
     ok(is(chordOf(notes({60, 64, 67}), kC, kScaleMajor), 0), "C E G in C major: I");
@@ -35,7 +35,7 @@ void testSpelling() {
     ok(is(chordOf(notes({64, 68, 71}), kA, kScaleMinor), 4, true), "E G# B in A minor: V borrowed");
     ok(is(chordOf(notes({64, 67, 71}), kA, kScaleMinor), 4), "E G B: V in key");
     ok(is(chordOf(notes({65, 69, 72}), kC, kOff), 3), "no scale: MAJOR's chords, F A C is IV");
-    // every triad of every seven-note scale in every key and inversion is itself, or its twin with the same notes (an augmented triad's)
+    // an augmented triad's twin has the same notes, and counts as found
     int wrong = 0, sevenths = 0;
     for (int sc = 1; sc < kScaleCount; ++sc) {
         const int n = scaleSteps(sc);
@@ -65,7 +65,7 @@ void testSpelling() {
     ok(chordOf(notes({57}), kA, kPent).degree < scaleSteps(kPent), "a pentatonic key has its five");
 }
 
-struct Hands {   // a pass of the main loop every 5 ms, as main.cpp runs it: poll, then the queue
+struct Hands {   // as main.cpp runs it: poll, then the queue
     ChordKeys k;
     NoteSet down;
     uint32_t now = 1000;
@@ -92,13 +92,13 @@ void testStopped() {
     ok(h.pass() == Say::Write && is(chordOf(h.k.chord(), kC, kScaleMajor), 0), "the first finger to lift writes the whole chord");
     h.lift(60);
     ok(h.wait(100) == Say::None, "and the others write nothing more");
-    // legato: G stays down from I to V; F of the old chord is not in the new one
+    // legato: G stays down; F of the old chord is not in the new one
     h.press(59); h.press(62); h.pass({59, 62});
     h.lift(67);
     ok(h.pass() == Say::Write && is(chordOf(h.k.chord(), kC, kScaleMajor), 4), "the next chord is what is still held and what is struck: G B D");
     h.down = NoteSet{};
     h.wait(20);
-    h.pass({65});   // struck and let go between two passes: never seen down
+    h.pass({65});   // never seen down
     ok(h.pass() == Say::Write && is(chordOf(h.k.chord(), kC, kScaleMajor), 3), "a tap too short to be seen held still counts");
 }
 
@@ -119,7 +119,7 @@ void testPlaying() {
     h.step = 60; ok(h.wait(50) == Say::None, "let go: the progression goes on");
     h.playing = false;
     ok(h.wait(50) == Say::None, "STOP writes nothing");
-    // held over STOP: letting go is not a chord to write
+    // held over STOP
     h.playing = true; h.step = 0; h.press(62); h.pass({62}); ok(h.wait(50) == Say::Play, "again");
     h.playing = false; h.wait(10); h.lift(62);
     ok(h.wait(50) == Say::None, "a chord that has played is not written when it is let go after STOP");

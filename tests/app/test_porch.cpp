@@ -1,6 +1,4 @@
-// What the shore shows once everything is found (Ui::lastEvening, gfx::drawPorch): it comes by itself after the last find
-// is told, once; from then on it is PLACE's last stop.
-// Run: ctest --test-dir tests/build -R porch
+// The shore once everything is found (Ui::lastEvening, gfx::drawPorch): it comes by itself, once; then it is PLACE's last stop
 
 #include "ScreenStates.h"
 #include "app/LedRules.h"
@@ -28,7 +26,7 @@ Shot shot(Rig& r) {
     return px;
 }
 int differ(const Shot& a, const Shot& b) { int n = 0; for (size_t i = 0; i < a.size(); ++i) n += a[i] != b[i]; return n; }
-int pass(Rig& r, uint32_t ms) {   // time goes by; how much of what sounds was not played by hand
+int pass(Rig& r, uint32_t ms) {   // returns what was not played by hand
     int theirs = 0;
     for (uint32_t t = 0; t < ms; t += kTick) {
         r.sv.now += kTick;
@@ -113,7 +111,7 @@ void onlyOnceItIsWhole() {
     ok(seen->ui->findsPage().inPlace(), "and PLACE leads back");
 }
 
-void theCut() {   // the one light both pictures have is the same on both sides of it
+void theCut() {
     auto r = with(all());
     openFinds(*r);
     pass(*r, 4000);

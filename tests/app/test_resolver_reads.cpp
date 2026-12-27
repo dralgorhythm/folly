@@ -1,6 +1,7 @@
-// The main loop reads what the audio interrupt writes: Resolver::moved() (Instrument::watch(), once a pass) while a sound goes on trial, comes off
-// or moves to another lane (Instrument::takeTrial -> Resolver::lay or lift, in a block). The interrupt is tried at every instruction of moved()
-// (AtEveryInstruction.h). K20 stopped on the board here: a trial ended between moved()'s read of the trial's lane and its read of the trial's pointer.
+// The main loop's Resolver::moved() (Instrument::watch(), once a pass) reads what the audio interrupt writes while a sound's trial starts, ends or changes
+// lane
+// (Instrument::takeTrial -> Resolver::lay or lift). The interrupt is tried at every instruction of moved() (AtEveryInstruction.h): the trial's lane and its
+// pointer are two reads.
 #include <stdio.h>
 #include <string.h>
 
@@ -30,7 +31,6 @@ int main() {
     res.bind(pj);
     res.recompose();
 
-    // what a trial is, as before: the lane plays the trial, and the project's again when it ends
     res.lay(3, trial[0], pj.fx);
     res.recompose();
     check(res.eff(3).trim == trial[0].trim && res.eff(2).trim == pj.sounds[2].trim, "a lane on trial plays the trial, the others their own");

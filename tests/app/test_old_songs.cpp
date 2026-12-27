@@ -1,7 +1,5 @@
-// Sounds from before today's effects, where presets, kits and songs still bring them: a lane's amp becomes the AMP effect (app/OldAmp.h), and
-// they sound as they did. A kit K18 wrote opens; a sound saved from CATHODE, the engine that is gone, stays out.
-// A song from before a step stored its pitch is refused (tests/storage: test_card.cpp testOldSong, test_project_file_v10.cpp testOlderIsRefused).
-//   ctest --test-dir tests/build -R old_songs
+// Old presets and kits: a lane's amp insert becomes the AMP effect (app/OldAmp.h) and sounds as it did; a sound of CATHODE, the engine that is gone,
+// stays out. Old songs are refused: tests/storage.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -47,11 +45,12 @@ struct Rig {
     SampleLib lib;
     std::vector<int16_t> store = std::vector<int16_t>(kFactoryFrames);
     Rig() { buildFactorySamples(lib, store.data(), store.size()); }
-    double level(const Project& song, int only, std::vector<float>* heard = nullptr, float rest = 0.0f) {   // (after `rest` seconds stopped) RMS dBFS of the song with lane `only` alone (-1: all of them)
+    double level(const Project& song, int only, std::vector<float>* heard = nullptr, float rest = 0.0f) {   // RMS dBFS; `only` -1: all lanes; `rest`:
+                                                                                                            // seconds stopped before it
         auto pj = std::make_unique<Project>(song);
         if (only >= 0) {
             for (int l = 0; l < kLanes; ++l) pj->sounds[l].mute = l != only;
-            pj->fx.comp[0] = 0;   // (alone, a lane would sit at another point of the compressor's curve)
+            pj->fx.comp[0] = 0;   // alone, a lane would sit at another point of the compressor's curve
         }
         Transport tp;
         auto inst = std::make_unique<audio::Instrument>();
@@ -72,7 +71,7 @@ struct Rig {
     }
 };
 
-// A sound the player saved from K6's synth: skipped as a bad file is, whatever its number (that engine is gone).
+// Whatever its number.
 void sound() {
     const char* name = "k6_sound.PRS";
     uint8_t file[kPresetSize];
@@ -87,7 +86,6 @@ void sound() {
 }
 }  // namespace
 
-// The amp a lane had as an insert is the AMP in one of its slots (app/OldAmp.h): first, with its locks, and it sounds as it did.
 void oldAmp(Rig& rig) {
     const char* name = "old amp";
     for (int i = 0; i < kFxParams; ++i)
@@ -103,7 +101,8 @@ void oldAmp(Rig& rig) {
     makeNewProject(*was);
     Sound& so = was->sounds[kLane];
     makeSound(so, core::unit::Prism, engines::paramsOf);
-    so.colour[engines::colour::PAN] = 0;   // (off centre it differs on purpose: the insert summed a panned lane to the middle, a slot is panned after it)
+    so.colour[engines::colour::PAN] = 0;   // off centre it differs on purpose: the insert summed a panned lane to the middle, a slot is panned after
+                                           // it
     Ground& g = was->grounds[0];
     for (int i = 0; i < kMaxSteps; i += 4) { StepCore& s = stepAt(g, kLane, i); setStepOn(s, true); s.gate = 60; }
     g.lanes[kLane].euK = 0;
@@ -117,8 +116,8 @@ void oldAmp(Rig& rig) {
     printf("  an old amp in a slot: %.2f dB, was %.2f; %.1f dB apart\n", loudNow, loud, 10 * log10(sum / (err + 1e-20)));
     ok(loud > -60 && fabs(loud - loudNow) < 0.1 && sum > 300 * err, name, "it sounds as it did, 25 dB over what differs");
 
-    // the first note, after silence: the amp is in from its start, however much softer it plays than what goes in (issue 1366)
-    was->fx.amp[kLane][7] = 10;   // (LEVEL)
+    // the first note after silence: the amp is in from its start
+    was->fx.amp[kLane][7] = 10;   // LEVEL
     *now = *was;
     oldAmpsMove(*now);
     a.clear();
@@ -129,14 +128,14 @@ void oldAmp(Rig& rig) {
         size_t from = 0;
         while (from < x.size() && fabsf(x[from]) < 1e-5f) ++from;
         float top = 0.0f;
-        for (size_t i = from; i < x.size() && i < from + 8820; ++i) top = std::max(top, fabsf(x[i]));   // (100 ms, both sides)
+        for (size_t i = from; i < x.size() && i < from + 8820; ++i) top = std::max(top, fabsf(x[i]));   // 100 ms, both sides
         return 20.0 * log10(top + 1e-9);
     };
     printf("  its first note's peak: %.2f dB, was %.2f\n", first(b), first(a));
     ok(first(a) > -90 && first(b) < first(a) + 0.5, name, "its first note comes through the amp, not dry");
     memcpy(was->fx.amp[kLane], kSet, sizeof kSet);
 
-    // among effects of the lane's own, with locks: read as an old file
+    // among effects of the lane's own, with locks
     so.slots.rec[0].effect = core::unit::LaneDelay;
     so.slots.rec[2].effect = core::unit::LaneCrush;
     so.slots.order = 5;   // 3 2 1
@@ -164,7 +163,6 @@ void oldAmp(Rig& rig) {
     *was = *back;
     ok(load() && !memcmp(&back->sounds[kLane], &was->sounds[kLane], sizeof(Sound)), name, "saved again, it is the same");
 
-    // where it stays an insert
     memcpy(was->fx.amp[kLane], kSet, sizeof kSet);
     was->sounds[kLane].slots.rec[1].effect = core::unit::LaneChorus;
     was->sounds[kLane].slots.rec[1].v[old_amp::kGain] = 0;

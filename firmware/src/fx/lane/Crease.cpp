@@ -126,7 +126,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
             steep = fmaxf(steep, fabsf(d));
             const float over = overFold(to, edge, soft);
             float y;
-            if (fabsf(d) > 0.004f) y = (over - overA) / d;   // count-ok: rounds
+            if (fabsf(d) > 0.004f) y = (over - overA) / d;
             else y = foldAt(0.5f * (to + at), edge, soft);
             at = to;
             overA = over;

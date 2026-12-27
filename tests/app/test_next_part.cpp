@@ -1,5 +1,4 @@
-// NEXT PART (app/NextPart.h): every Starter, every part, several takes. What makes a part arrive is held in numbers; whether one would keep it is
-// for the ear (the clips on issue #1483).
+// NEXT PART (app/NextPart.h): every Starter, every part, several takes. Whether one would keep it is for the ear.
 #include <stdio.h>
 #include <string.h>
 
@@ -31,7 +30,7 @@ const char* const kNames[kNextParts] = {"chorus", "breakdown", "drop", "bridge"}
 
 bool same(const Ground& a, const Ground& b) { return !memcmp((const void*)&a, (const void*)&b, sizeof a); }
 
-// The hits lane `l` surely plays in a bar on average, at the Ground's own ENERGY; a phrase's too. A world's are not counted.
+// At the Ground's own ENERGY, a phrase's too. A world's are not counted.
 double hits(const Project& pj, const Ground& g, int l) {
     const LaneHead& h = g.lanes[l];
     if (heardFrom(h) == SRC_FOLLOW || !ownSounds(h) || pj.sounds[l].engine == core::kNoUnit) return 0;
@@ -40,7 +39,7 @@ double hits(const Project& pj, const Ground& g, int l) {
     int n = 0;
     const int steps = 4 * cap::kStepsPerBar;
     for (int p = 0; ph && h.len && p < steps; ++p) n += stepOn(ph->steps[p % h.len % ph->len]);
-    const uint8_t rate = ownRate(h);   // (a lane's SPEED: as many of its own steps as it plays in that time)
+    const uint8_t rate = ownRate(h);   // a lane's SPEED
     const int own = rate == PR_HALF ? steps / 2 : rate == PR_DOUBLE ? 2 * steps : steps;
     for (int p = 0; !ph && h.len && p < own; ++p) {
         const int i = p % h.len;
@@ -59,7 +58,7 @@ uint32_t degrees(const Ground& g) {
     return m;
 }
 
-int held = 0;   // the breakdowns that hold a bass on such a sound
+int held = 0;   // breakdowns with a bass on such a sound
 void starter(const StarterDef& s) {
     static Project pj;
     static Ground was, first;
@@ -75,7 +74,7 @@ void starter(const StarterDef& s) {
         int others = 0;
         for (int take = 0; take < kTakes; ++take) {
             Ground& g = pj.grounds[kTo];
-            memset((void*)&g, 0x55, sizeof g);   // whatever was there
+            memset((void*)&g, 0x55, sizeof g);
             ok(makePart(pj, kFrom, kTo, part, (uint32_t)take), what + "is made");
             ok(same(pj.grounds[kFrom], was), what + "leaves its Ground alone");
             static Ground once, clean;
@@ -105,7 +104,7 @@ void starter(const StarterDef& s) {
                 for (int l = 0; l < cap::kLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, g, l));
                 for (int l = 0; tune && l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick) ok(!hits(pj, g, l), what + "has no kick");
             }
-            // a bass held on a sound that goes on sounding is let down, so that the drop is louder than what it follows (measured: its page's PR)
+            // A bass that goes on sounding is let down, so that the drop is louder than what it follows.
             if (part == NextPart::Breakdown) for (int l = 0; l < cap::kLanes; ++l) {
                 if ((Role)pj.sounds[l].role != Role::Bass || heardFrom(g.lanes[l]) != SRC_STEPS) continue;
                 int defs = 0, loudest = 0, shortest = 127 * kGatePerStep;
@@ -120,23 +119,23 @@ void starter(const StarterDef& s) {
                 ok(g.rest >= EN_LIFT, what + "rests high");
                 for (int l = 0; l < cap::kLanes; ++l) if ((Role)pj.sounds[l].role == Role::Kick && hits(pj, was, l) > 0) ok(hits(pj, g, l) >= hits(pj, was, l), what + "keeps every kick");
             }
-            // (HARM MIN has four chords that are neither diminished nor augmented: a song on all of them has no other to turn to, and gets them in another order)
+            // Only four of HARM MIN's chords are neither diminished nor augmented: a song on all of them has no other to turn to.
             const bool allFour = !strcmp(kScales[pj.scale].name, "HARM MIN") && (degrees(was) & 0x39) == 0x39;   // I, IV, V, VI
             if (part == NextPart::Bridge && degrees(was) != degrees(g) && !allFour) ok(degrees(g) & ~degrees(was), what + "brings a chord the song has not had");
         }
         fresh += others > 0;
     }
-    bool tune = false;   // a lane that follows the key. A song of recordings only, cut in slices (Loud Mouth), has no notes to write anew: its other take is the same one
+    bool tune = false;   // a song of sliced recordings only (Loud Mouth) has no notes to write anew
     for (int l = 0; l < s.nLanes; ++l) tune = tune || (roleDesc(pj.sounds[l].role).group >= RoleGroup::Harmony && lanePlaysOn(pj, was, l) && Harmony::followOf(was.lanes[l], pj.sounds[l].role) != Follow::Free);
     ok(fresh >= 2 || s.nLanes < 4 || !tune, who + "another take is another part");
 }
 
-// What lane `l` plays over four bars, as heard: where (in half steps), which note, how hard.
+// `at` in half steps.
 struct Heard {
     int at, note, vel;
     bool operator==(const Heard& o) const { return at == o.at && note == o.note && vel == o.vel; }
 };
-std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {   // (each note the position its lane counts: app/Spelling.h)
+std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {   // positions, as the lane counts them: app/Spelling.h
     std::vector<Heard> out;
     const LaneHead& h = g.lanes[l];
     const uint32_t steps = (uint32_t)g.bars * cap::kStepsPerBar;
@@ -148,7 +147,7 @@ std::vector<Heard> heard(const Project& pj, const Ground& g, int l) {   // (each
     }
     return out;
 }
-// Lane `l` written so that it sounds the same at SPEED `rate`. False: that can't be written.
+// So that it sounds the same at SPEED `rate`. False: that can't be written.
 bool rewrite(const Project& pj, Ground& g, int l, uint8_t rate) {
     static Ground was;
     was = g;
@@ -176,7 +175,7 @@ bool rewrite(const Project& pj, Ground& g, int l, uint8_t rate) {
 }
 
 int respelt[2] = {};   // the lanes tried at HALF and at DOUBLE
-// A lane that sounds the same gets the same part, whatever SPEED it is written at (issue #1577).
+// Whatever SPEED it is written at.
 void speeds(const StarterDef& s) {
     static Project pj, other;
     makeFactoryProject(1, pj);
@@ -218,7 +217,6 @@ int main() {
     was = pj.grounds[kTo];
     ok(!makePart(pj, 3, kTo, NextPart::Drop, 0) && same(was, pj.grounds[kTo]), "nothing from an empty Ground, and nothing changes");
 
-    // any Ground a file may hold makes one a file may hold
     std::mt19937 dice(7);
     for (int n = 0; n < 3000; ++n) {
         Ground& g = pj.grounds[kFrom];

@@ -1,6 +1,5 @@
-// The amp's LITE voicing (perf audit W17) against the full model it stands in for: every model across its drive, with and without a cabinet,
-// lands within kTolDb of the full model's loudness (so the governor's step down is no level jump), stays bounded, and is silent on silence.
-// FxAmp switches between the two through its fade, and back. And the full model's filter (TapSvf) is TptSvf, also while its corner moves.
+// The amp's LITE voicing against the full model's loudness (the governor's step down must be no level jump), and the full model's filter,
+// TapSvf, against TptSvf.
 #include <cmath>
 #include <cstdio>
 
@@ -19,7 +18,7 @@ constexpr float kSr = 44100.0f;
 constexpr int kBlock = 32;
 constexpr float kTolDb = 2.0f;
 
-// plucked notes: a decaying saw an octave apart, a new note every 0.25 s, loud ones and quiet ones
+// a decaying saw, two pitches an octave apart, loud and quiet
 static float pluck(long n) {
     const long note = n / 11025, t = n % 11025;
     const float hz = (note & 1) ? 110.0f : 220.0f;
@@ -70,7 +69,7 @@ int main() {
                 std::snprintf(what, sizeof what, "%s cab %d drive %.1f: peak", kNames[model], cab, drive);
                 ok(std::isfinite(peak) && peak < 4.0f, what, peak);
             }
-    {   // silence in, silence out
+    {
         fx::AmpLite lt;
         lt.prepare(kSr);
         lt.set(3, 1.0f, 6.0f, -6.0f, 6.0f, 0, 6.0f);
@@ -83,7 +82,7 @@ int main() {
         }
         ok(pk == 0.0f, "silence in, silence out", pk);
     }
-    {   // FxAmp steps to LITE and back through its fade: no jump bigger than the signal's own
+    {
         static fx::FxAmp amp;
         amp.prepare(kSr);
         fx::AmpSettings s;
@@ -101,7 +100,7 @@ int main() {
         }
         ok(worst < 0.5f, "FxAmp full -> LITE -> full: largest step between samples", worst);
     }
-    {   // TapSvf against TptSvf: any mix of the taps, corners from the core's flux to the cabinet's top, another corner every 50 samples
+    {   // any mix of the taps, a corner that moves every 50 samples
         using nemesis::dsp::Real;
         for (float hz : {15.0f, 250.0f, 5000.0f, 15000.0f}) {
             nemesis::dsp::TptSvf was;

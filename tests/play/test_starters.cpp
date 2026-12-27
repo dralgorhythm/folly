@@ -1,9 +1,5 @@
-// The Starters (C03 #164): each deals onto a new project and plays. The table is tools/starters.py's (content/deck/cards.json); this
-// holds what the data alone cannot: a dealt project is a valid one (sanitize leaves it byte for byte), every lane the Starter fills sounds within
-// eight bars and the empty ones stay silent, the Ground runs at the Starter's tempo, and the kit fits the voice budget (design 16 E7: every
-// factory kit playing its Starter stays under the board line). A Starter with a world never stands still (release review D10): each pass of its
-// chords differs from the pass before.
-//   ctest --test-dir tests/build -R starters
+// Each Starter (tools/starters.py's table, content/deck/cards.json) dealt onto a new project: valid, every filled lane heard, within the
+// voice budget, and with a world never a plain loop.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,16 +33,16 @@ constexpr int kBars = 8;
 
 struct Sink : app::NoteSink {
     int hits[app::kLanes] = {};
-    std::vector<int> pitches;   // every hit's lane * 128 + pitch, in order
-    std::vector<int> frames;    // and when it sounded: a card may move hits in time alone
-    float power = 0.0f;         // the sum of every hit's velocity squared
+    std::vector<int> pitches;
+    std::vector<int> frames;    // when: a card may move hits in time alone
+    float power = 0.0f;         // velocity squared, summed
     int block = 0;
     int32_t n = 0;
     int32_t noteOn(const app::NoteStart& s, int offset) override { ++hits[s.lane]; power += s.vel01 * s.vel01; frames.push_back(block + offset); pitches.push_back(s.lane * 128 + s.pitch); return n++; }
     void noteOff(int, int32_t, int) override {}
 };
 
-// `bars` bars of `pj` from PLAY; `card` lands on the first bar line (0: none), or on bar line `at`; FILL is held for the second bar with `fill`.
+// `card` lands on the first bar line or on bar line `at`; `fill` holds FILL for the second bar.
 Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kBars, int at = 0, bool fill = false) {
     app::Transport tp;
     Sink sink;
@@ -69,15 +65,14 @@ Sink play(app::Project& pj, int bpm, uint16_t card = app::kNoCard, int bars = kB
     return sink;
 }
 
-// How much of one pass the next repeats, 0..1: hits with the same lane, pitch and place, of all the hits either plays. The highest of
-// `passes` neighbours, each `bars` long.
+// The share of one pass's hits (lane, pitch, place) that the next repeats, 0..1: the highest of `passes` neighbours, each `bars` long.
 constexpr int kPasses = 4;
 constexpr float kSame = 0.97f;   // at most: 1 is a loop
 float repeats(const Sink& s, int bpm, int bars) {
     const double step = kRate * 60.0 / bpm / 4;
     std::vector<int64_t> pass[kPasses];
     for (size_t i = 0; i < s.frames.size(); ++i) {
-        const int64_t at = (int64_t)(s.frames[i] / step * 4 + 0.5), len = (int64_t)bars * 16 * 4;   // quarter steps
+        const int64_t at = (int64_t)(s.frames[i] / step * 4 + 0.5), len = (int64_t)bars * 16 * 4;
         if (at / len < kPasses) pass[at / len].push_back(at % len * 4096 + s.pitches[i]);
     }
     float most = 0;
@@ -97,7 +92,7 @@ const app::PhraseBank& factoryPhrases() {
     return bank;
 }
 
-// What the panel does before NextPhrase lands (Ui::keepNextPhrase): the project holds the phrase after lane 1's, of its kind.
+// As Ui::keepNextPhrase does before NextPhrase lands.
 void keepNext(app::Project& pj) {
     const app::PhraseBank& bank = factoryPhrases();
     const app::LaneHead& h = pj.grounds[0].lanes[0];
@@ -108,7 +103,7 @@ void keepNext(app::Project& pj) {
     if (at >= 0) app::keepPhrase(pj, bank.at(at));
 }
 
-// What the panel does before NewDrums lands (Ui::keepNewDrums): the project holds a phrase for each drum lane it deals to, lane 1 selected.
+// As Ui::keepNewDrums does before NewDrums lands, lane 1 selected.
 void keepDrums(app::Project& pj) {
     const app::PhraseBank& bank = factoryPhrases();
     uint16_t kept[cap::kLanes];
@@ -124,11 +119,10 @@ void keepDrums(app::Project& pj) {
     }
 }
 
-// ENERGY (W49): what a player hears at each of its four levels, counted in hits over eight bars. Each level plays more than the one under it by
-// kMoreHits at least, so a turn of the knob is heard, and at BREAK the kick has gone or thinned, so there is something to come back to.
+// Each level has at least kMoreHits times the hits of the one under it over eight bars, so a turn of the knob is heard.
 constexpr float kMoreHits = 1.08f;
-constexpr float kBreakKick = 0.55f;   // of the hits it has at GROUND, at most
-constexpr float kPeakPower = 1.4f;    // PEAK is heard to arrive: more hits, each played harder, in velocity squared over GROUND
+constexpr float kBreakKick = 0.55f;   // of its hits at GROUND, at most
+constexpr float kPeakPower = 1.4f;    // PEAK's velocity squared over GROUND's
 
 void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) {
     using namespace app;
@@ -157,7 +151,6 @@ void energyLevels(app::Project& pj, const app::StarterDef& s, const char* name) 
 
 int main() {
     using namespace app;
-    // The table and the deck agree: one Starter per Starter card, in deck order
     int cards = 0;
     for (int i = 0; i < kDeckCards; ++i) cards += kDeck[i].suit == CardSuit::Starter;
     CHECK(kStarterCount == cards && kStarterCount == cap::kStarters, "%d Starters for %d Starter cards", kStarterCount, cards);
@@ -172,7 +165,7 @@ int main() {
     CHECK(!dealStarter(pj, cardId("D01"), 0, true) && memcmp(&pj, &before, sizeof pj) == 0, "a Dare is not a Starter: nothing changes");
     CHECK(!dealStarter(pj, kStarters[0].card, cap::kGrounds, true) && memcmp(&pj, &before, sizeof pj) == 0, "no such Ground: nothing changes");
 
-    {   // `when`: each mark's levels, repeated over the lane, on hits only, and a ratchet stays one
+    {   // `when`: each mark's levels, repeated over the lane, on hits only; a ratchet stays one
         Ground& g = pj.grounds[1];
         for (int i = 0; i < 12; ++i) { setStepOn(stepAt(g, 0, i), !(i == 7)); stepAt(g, 0, i).energy = packEnergy(EN_BREAK, EN_PEAK, i == 1 ? 3 : 1); }
         dealWindows(g, 0, 12, ".-+!bg");
@@ -187,8 +180,8 @@ int main() {
 
     float worst = 0;
     int phraseLanes = 0;
-    bool dealt[kDeckCards] = {};   // by a card's place in the deck: some Starter deals it
-    int owns = 0;   // Starters with a chord that has a length, push, stack or bass of its own
+    bool dealt[kDeckCards] = {};   // some Starter deals it
+    int owns = 0;   // with a length, push, stack or bass of its own
     for (const StarterDef& s : kStarters) {
         const char* name = deckCard(s.card)->name;
         makeNewProject(pj);
@@ -210,7 +203,7 @@ int main() {
         if (!kit) continue;
         static Kit k;
         CHECK(factoryKitInto(s.kit, k) && !strcmp(k.name, kit->name), "%s: its kit builds whole", name);
-        auto fills = [&](int l) { return l < kit->nStarter || (l >= s.nLanes && l < kit->nSounds); };   // (a line past the sounds it was written for waits for its card kit)
+        auto fills = [&](int l) { return l < kit->nStarter || (l >= s.nLanes && l < kit->nSounds); };   // a line past the kit's sounds waits for its card kit
         for (int l = 0; l < cap::kLanes; ++l) {
             if (!fills(l)) factoryKitSound(*kit, cap::kLanes, k.sounds[l]);
             CHECK((pj.sounds[l].engine != core::kNoUnit) == fills(l), "%s: lane %d has a sound only if the kit fills it", name, l + 1);
@@ -230,7 +223,7 @@ int main() {
         CHECK(pj.kit == s.kit && k.kit == s.kit, "%s: the project and the kit know the kit's id (%d)", name, pj.kit);
         CHECK(!memcmp(&pj.fx, &k.fx, sizeof k.fx), "%s: the effects are the kit's", name);
 
-        // dealt into Ground 3 of a project that has its own kit: only that Ground changes
+        // into Ground 3 of a project with its own kit
         static Project other;
         makeNewProject(other);
         before = other;
@@ -240,7 +233,7 @@ int main() {
         CHECK(other.bpm == before.bpm && other.swing == before.swing && other.grounds[3].bpm == s.bpm && other.grounds[3].swing == s.swing, "%s: dealt into a song, the Ground has the tempo and swing and the song keeps its own", name);
         other.grounds[3].bpm = kFollowBpm;
         other.grounds[3].swing = kFollowSwing;
-        if (s.cardKit) for (int l = 0; l < s.nLanes; ++l) other.grounds[3].lanes[l].root = pj.grounds[0].lanes[l].root;   // (its roots follow the sounds it lands with)
+        if (s.cardKit) for (int l = 0; l < s.nLanes; ++l) other.grounds[3].lanes[l].root = pj.grounds[0].lanes[l].root;   // its roots follow the sounds it lands with
         static Ground there, here;
         there = other.grounds[3];
         here = pj.grounds[0];
@@ -248,10 +241,10 @@ int main() {
         asPositions(pj, here);
         CHECK(memcmp(&there, &here, sizeof(Ground)) == 0, "but for those, %s makes the same Ground wherever it is dealt: every note on the same position", name);
 
-        // a lane that names a phrase plays it from the project's table (M14); with no room there it holds the same steps as its own
+        // with no room in the project's table, a lane that names a phrase holds the same steps as its own
         static Project full;
         makeNewProject(full);
-        for (int i = 0; i < cap::kProjectPhrases; ++i) {   // every slot played by a lane of another Ground
+        for (int i = 0; i < cap::kProjectPhrases; ++i) {
             full.phrases[i].id = (uint16_t)(kCardPhraseId0 + i);
             full.phrases[i].len = 1;
             LaneHead& h = full.grounds[1 + i / cap::kLanes].lanes[i % cap::kLanes];
@@ -264,13 +257,13 @@ int main() {
             if (!id) continue;
             const LaneHead &h = g.lanes[l], &own = full.grounds[0].lanes[l];
             const Phrase* ph = phraseAt(pj, id);
-            if (*kStarterLanes[s.lane0 + l].when) {   // (its own windows: its own steps, room or none)
+            if (*kStarterLanes[s.lane0 + l].when) {   // its own windows: its own steps, room or none
                 CHECK(heardFrom(h) == SRC_STEPS && !memcmp(&stepAt(pj.grounds[0], l, 0), &stepAt(full.grounds[0], l, 0), sizeof(StepCore) * h.len), "%s: lane %d holds its phrase's steps", name, l + 1);
                 continue;
             }
             CHECK(heardFrom(h) == SRC_PHRASE && h.phrase == id && ph && h.len == ph->len, "%s: lane %d plays phrase %d", name, l + 1, id);
             bool same = ph && heardFrom(own) == SRC_STEPS && own.len == ph->len;
-            for (int i = 0; same && i < ph->len; ++i) {   // (the lane's step is the phrase's, on the position the phrase names)
+            for (int i = 0; same && i < ph->len; ++i) {
                 StepCore st = stepAt(full.grounds[0], l, i);
                 setPhraseNotch(st, stepNotch(full, full.grounds[0], l, st));
                 same = !memcmp(&st, &ph->steps[i], sizeof(StepCore));
@@ -279,18 +272,16 @@ int main() {
             ++phraseLanes;
         }
 
-        // it plays: every lane it fills sounds within eight bars, the rest stay silent
         const Sink sink = play(pj, s.bpm);
         for (int l = 0; l < cap::kLanes; ++l) {
-            if (l < s.nLanes && kStarterLanes[s.lane0 + l].mute) continue;   // (one it hands over muted, for the player to bring in)
+            if (l < s.nLanes && kStarterLanes[s.lane0 + l].mute) continue;
             if (l < s.nLanes) CHECK(sink.hits[l] > 0, "%s: lane %d (%s) sounds within %d bars", name, l + 1, l < kit->nSounds ? kKitSounds[kit->sound0 + l].preset : s.cardKit, kBars);
             else CHECK(sink.hits[l] == 0, "%s: empty lane %d is silent", name, l + 1);
         }
 
         energyLevels(pj, s, name);
 
-        // its next parts (W51): each its own Ground of the same song, on the same worlds and sounds, that shares a chord with the first and is
-        // told from it by what plays; the lift is fuller, the break barer, and FILL brings hits in every one of them
+        // its next parts share worlds, sounds and a chord, not hits; the lift fuller, the break barer
         const auto hitsOn = [&](int ground, int rest) {
             static Project at;
             at = pj;
@@ -317,7 +308,7 @@ int main() {
         for (int p = s.nParts + 1; p < cap::kGrounds; ++p)
             for (int l = 0; l < cap::kLanes; ++l) CHECK(!lanePlaysOn(pj, pj.grounds[p], l), "%s: Ground %d is empty", name, p + 1);
 
-        // it changes as it goes on (D10); one with no world is a plain loop to build on
+        // one with no world is a plain loop to build on
         if (s.worlds[0].type != core::kNoUnit) {
             const int pass = progSteps(pj.grounds[0].prog) / cap::kStepsPerBar;
             CHECK(progSteps(pj.grounds[0].prog) % cap::kStepsPerBar == 0, "%s: its chords come round on a bar line", name);
@@ -326,7 +317,7 @@ int main() {
             printf("%-16s repeats %.0f%% of each %d bars\n", name, same * 100, pass);
         }
 
-        // its hand (B2): each card is one that lands here: it changes what the lanes play, or how a lane sounds. A words-only Dare asks the player
+        // its hand: a words-only Dare asks the player and changes nothing
         before = pj;
         for (uint16_t id : before.hand) {
             const CardDef* c = deckCard(id);
@@ -336,7 +327,7 @@ int main() {
             dealt[c - kDeck] = true;
             pj = before;
             int at = 0;          // a card that plays the last bars again lands when it has heard them
-            bool fill = false;   // and one that turns FILL's last chord is heard with FILL held
+            bool fill = false;   // one that turns FILL's last chord is heard with FILL held
             for (int i = 0; i < c->nFx; ++i) {
                 if (c->fx(i).what == CardDo::NewDrums) keepDrums(pj);
                 if (c->fx(i).what == CardDo::NextPhrase) keepNext(pj);
@@ -351,7 +342,6 @@ int main() {
         CHECK(before.hand[0] && before.hand[1] && before.hand[2], "%s deals a hand of at least three cards", name);
         pj = before;
 
-        // the progression reaches the notes: the same eight bars over a drone on I play other pitches
         if (s.chords.n > 1) {
             before = pj;
             pj.grounds[0].prog.length = 1;
@@ -361,8 +351,7 @@ int main() {
             pj = before;
         }
 
-        // chords of their own (#1923): each thing a chord was given is heard, not only stored. The same bars with that one thing taken away play
-        // other pitches, or the same ones at other moments
+        // without what a chord was given: other pitches or other moments
         for (int i = 0; s.chords.own && i < s.chords.n; ++i) {
             const ChordOwn& o = kStarterOwns[s.chords.own + i];
             before = pj;
@@ -379,7 +368,6 @@ int main() {
         }
         owns += s.chords.own != 0;
 
-        // design 16 E7: the kit playing its Starter fits the voice budget
         const float cost = voiceTotal(pj);
         worst = cost > worst ? cost : worst;
         CHECK(cost <= kVoiceBudget, "%s: %.2f voice units, the budget is %d", name, cost, kVoiceBudget);

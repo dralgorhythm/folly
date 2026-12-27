@@ -1,7 +1,7 @@
-// How far each knob goes: every knob of every page and face, turned from one end to the other by slow clicks, by quick ones, and with the shift key
-// held. The rule (app/KeyFeel.h) holds on all of them. `knob_feel_test report` writes the table, one row a knob, tab between: page, face, lane, knob, name, clicks from end to end slow, quick
-// (30 clicks a second) and shift-held slow; 0: it does not turn, 999: no end found. Then which held keys take it: T, TEMP brings it
-// home; M, a mover can move it (MOD held); I, a controller can (I held).
+// How far each knob of every page and face goes from end to end, by slow clicks, quick ones and with SHIFT held: app/KeyFeel.h's rule holds on all.
+// `knob_feel_test report` writes the table, tab between: page, face, lane, knob, name, clicks slow, quick (30 a second) and shift-held slow (0: does not turn,
+// 999: no end found),
+// then which held keys take it: T TEMP brings it home, M a mover can move it, I a controller can.
 #include <stdio.h>
 
 #include <set>
@@ -17,11 +17,10 @@ std::vector<Kind> kinds() {
     return k;
 }
 
-constexpr int kMost = 999, kShort = 20, kATurn = 26, kHeld = 28;   // clicks: no end; a list this short goes one a click; a quick turn, and one with the first slow clicks of it
+constexpr int kMost = 999, kShort = 20, kATurn = 26, kHeld = 28;   // clicks: no end; a list this short goes one a click; a quick turn, and one with its first slow clicks
 
 struct Page { const ViewRow* row; Kind kind; int face; bool gold, whole = false; };   // gold: the knob key held on MIX. whole: everything's half, its faces counted on from the key's own
 
-// The page as a player reaches it, on a fresh song
 void open(Rig& r, const Page& p) {
     makeDemo(*r.pj);
     if (r.sound(p.kind.lane).engine != p.kind.id) makeSound(r.sound(p.kind.lane), p.kind.id, engines::paramsOf);
@@ -114,8 +113,8 @@ int main(int argc, char** argv) {
                     ++knobs;
                     if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held, holds(p, k).c_str()); continue; }
                     const auto bad = [&](const char* what) { ++fails; printf("FAIL %s, %s, %s lane, %s: %s (%d clicks slow, %d quick, %d with the knob key held)\n", row.name, face.c_str(), kind.name.c_str(), name.c_str(), what, slow, quick, held); };
-                    const bool round = slow >= kMost;   // it goes round: no end, so a quick turn is told by how far it got
-                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW" || (row.place == Place::Excite && k < (kind.id == core::unit::Sampler ? 2 : 1));   // (the knob key goes to the next folder, the next shelf; on EXCITE to TYPE, and the folder beside it)
+                    const bool round = slow >= kMost;   // it goes round: a quick turn is told by how far it got
+                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW" || (row.place == Place::Excite && k < (kind.id == core::unit::Sampler ? 2 : 1));   // the knob key goes to the next folder or shelf; on EXCITE to TYPE, and the folder beside it
                     if (slow <= kShort && quick != slow) bad("a short list goes one a click");
                     if (slow > kShort && !round && quick > kATurn) bad("a quick turn does not cross it");
                     if (above || round || other) continue;

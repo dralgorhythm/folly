@@ -685,7 +685,7 @@ int main() {
         // and this walks the registry to see that it is: every engine there is, by itself, a new one too, with any int16 in every parameter, by each way a
         // sound is compiled (the lane's own patch, a note's locks, a patch made a step ahead). MODAL never came back from the first three (#2165).
         alarm(240);
-        static const int16_t kNeverCameBack[][16] = {   // count-ok: MODAL's sixteen
+        static const int16_t kNeverCameBack[][16] = {
             {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
             {650, 0, 0, 0, 1, 0, 0, 266, 508, 301, 6645, 30, 2, 80, 399, 0},
             {550, 60, 8, 200, 4, 600, 1000, 3200, 150, 400, 8000, 60, 0, 135, 0, 0}};
@@ -698,7 +698,7 @@ int main() {
             h.bind(0, d->id, how == 0 ? v : plain.engine, plain.colour, 1, 1);
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
             if (how == 2) h.compileSpare(0, v);
-            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // count-ok: a step's velocity as it is written, and the next note's is another
+            h.start(0, hit(0, 100), how == 1 ? v : nullptr, how == 2);   // a step's velocity as it is written, and the next note's is another
             run(h, 0, 4096, &out);
             h.bind(0, d->id, plain.engine, plain.colour, 1, 1);   // and the sound a player would put back, that note still ringing: the lane comes back
             for (int i = 0; i < 2 * cap::kLanes; ++i) h.settleChanges();
@@ -769,7 +769,7 @@ int main() {
             }
         }
         std::printf("  values outside their knobs' ranges: %d engines, %d sounds, %d values outside, all came back\n", engines, trials, outside);
-        CHECK(engines >= 8 && outside > 15000);   // count-ok: the engines there are, and that the trials were outside at all
+        CHECK(engines >= 8 && outside > 15000);   // the engines there are, and that the trials were outside at all
         alarm(0);
     }
     std::printf("%d checks, %d failed\n", gChecks, gFail);

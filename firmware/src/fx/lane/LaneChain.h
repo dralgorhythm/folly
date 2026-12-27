@@ -96,7 +96,7 @@ class LaneChain {
     LaneFxPool* pool_ = nullptr;
     Settings want_ = {};
     const EffectDesc* d_[cap::kLaneFx] = {};
-    uint8_t order_[cap::kLaneFx] = {0, 1, 2};  // count-ok: the order that plays: want_'s, once every effect has faded out
+    uint8_t order_[cap::kLaneFx] = {0, 1, 2};  // the order that plays: want_'s, once every effect has faded out
     Slot slot_[cap::kLaneFx];
     Song song_;
     uint8_t shed_ = 0, lite_ = 0;

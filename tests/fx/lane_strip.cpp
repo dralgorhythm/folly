@@ -1,5 +1,4 @@
-// A lane's LOW, MID, HIGH and COMP (fx/lane/LaneStrip.h) in the section: only their lane, nothing at 0, no click however fast a knob is turned, and COMP
-// holds the lane together without moving it in the mix.
+// A lane's LOW, MID, HIGH and COMP (fx/lane/LaneStrip.h) in the section: only their lane, nothing at 0, no click, and COMP doesn't move the lane in the mix.
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -100,14 +99,14 @@ int main() {
         for (int k = 0; k < 3; ++k) for (int t = 0; t < 3; ++t) own = own && (k == t ? db[k][t] > 6.5 : db[k][t] < 4.0);
         ok(own, "LOW, MID and HIGH each lean on their own part");
     }
-    {   // every knob thrown to and fro on a held tone, twenty times a second, against the tone at its loudest
+    {   // every knob thrown to and fro twenty times a second on a held tone, against the tone at its loudest
         Rig a;
         const std::vector<float> got = a.play(1, 1.0f, sine(220.0f, 0.2f), [&](int b) { if (b % 69 == 0) { const bool up = (b / 69) & 1; a.set(0, up ? 120 : -120, up ? -120 : 120, up ? 120 : -120, up ? 1000 : 0); } });
         const float still = 0.2f * 4.0f * std::pow(6.2832f * 220.0f / kSr, 2.0f);   // 12 dB up
         printf("     sharpest corner %.5f, a still tone 12 dB up has %.5f\n", corner(got), still);
         ok(corner(got) < 1.5f * still, "a fast turn of all four never clicks");
     }
-    {   // both corners thrown from end to end twenty times a second under a held tone, LOW up and HIGH down
+    {   // both corners thrown twenty times a second under a held tone, LOW up and HIGH down
         Rig a;
         const auto at = [&](bool far) { const int16_t v[Strip::kKnobs] = {120, 0, -120, 0}; a.s->setStrip(0, v, far ? 790 : 60, far ? 8000 : 1200); };
         at(false);
@@ -117,7 +116,7 @@ int main() {
         printf("     corners thrown: sharpest corner %.5f, a still tone 12 dB up has %.5f\n", corner(got), still);
         ok(corner(got) < 1.5f * still, "a fast turn of the corners never clicks");
     }
-    {   // LOW CUT, TILT and WIDTH: each does what it says, alone it is its own pass, and back at rest the lane goes through as it came
+    {   // LOW CUT, TILT and WIDTH
         const auto shaped = [&](int cut, int tilt, int width, float hz, float side) {
             Rig a, b;
             const int16_t v[Strip::kTurns] = {(int16_t)cut, (int16_t)tilt, (int16_t)width};
@@ -140,7 +139,7 @@ int main() {
         a.play(2, 0.4f, hit); b.play(2, 0.4f, hit);
         ok(!a.s->active(), "all at rest again: the section has nothing to do");
         ok(a.play(2, 0.3f, hit) == b.play(2, 0.3f, hit), "bit for bit");
-        Rig m, k;   // a mover at a half: LOW CUT half its way in octaves, the others half theirs
+        Rig m, k;   // a mover at a half: LOW CUT goes half its way in octaves
         const float by[Strip::kKnobs] = {}, turned[Strip::kTurns] = {0.5f, 0.5f, 0.5f};
         const int16_t same[Strip::kTurns] = {141, 30, 150};
         m.s->moveStrip(1, by, turned);
@@ -153,7 +152,7 @@ int main() {
         printf("     the three thrown: sharpest corner %.5f, a still tone 6 dB up has %.5f\n", corner(got), still);
         ok(corner(got) < 1.5f * still, "a fast turn of all three never clicks");
     }
-    {   // EQ switched off in a Ground: flat, whatever the song and a mover say, and back without a click
+    {   // EQ switched off in a Ground
         Rig a, b;
         const float by[Strip::kKnobs] = {0.0f, 0.0f, 0.4f, 0.0f};
         a.set(1, 90, -60, 40, 0);
@@ -175,7 +174,7 @@ int main() {
         c.set(0, 0, 0, 0, 1000);
         const std::vector<float> dry = a.play(1, 4.0f, hit), wet = b.play(1, 4.0f, hit);
         const std::vector<float> loud = c.play(1, 4.0f, [](int i) { return 0.05f * hit(i); });
-        const auto ends = [](const std::vector<float>& v) {   // a hit's first 60 ms against what is left of it a fifth of a second on
+        const auto ends = [](const std::vector<float>& v) {   // a hit's first 60 ms against what is left a fifth of a second on
             const size_t at = 11025 * 12;
             return level(std::vector<float>(v.begin() + at, v.begin() + at + 2600)) - level(std::vector<float>(v.begin() + at + 8000, v.begin() + at + 10600));
         };
@@ -184,7 +183,7 @@ int main() {
         ok(std::fabs(level(wet, 1.0f) - level(dry, 1.0f)) < 2.0, "and the lane keeps its place in the mix");
         ok(std::fabs(level(loud, 1.0f) + 26.02 - level(wet, 1.0f)) < 0.1, "a sound 26 dB softer is held just as much");
     }
-    {   // the start of a hit after a rest (#1349): no jump, whether the lane fell silent before it or only quiet
+    {   // the start of a hit after a rest, the lane silent before it or only quiet
         struct Sound { const char* name; float (*at)(int); };
         static constexpr int kEvery = 22050;   // two a second
         const Sound sounds[] = {
@@ -200,7 +199,7 @@ int main() {
                     Rig a;
                     a.set(0, 0, 0, 0, amount);
                     std::vector<float> out;
-                    for (int b = 0; b < (int)(5.0f * kSr) / kBlock; ++b) {   // a lane that is silent is out of the mask, as the instrument leaves it
+                    for (int b = 0; b < (int)(5.0f * kSr) / kBlock; ++b) {   // a silent lane is out of the mask, as the instrument leaves it
                         bool any = false;
                         for (int i = 0; i < kBlock; ++i) any = any || s.at(a.at + i) != 0.0f;
                         const std::vector<float> one = a.play(any ? 1u : 0u, (kBlock + 0.5f) / kSr, s.at);
@@ -214,9 +213,9 @@ int main() {
                 ok(up < 3.0 && std::fabs(more) < 2.0, "a hit after a rest peaks no more than 3 dB higher, and is as loud");
             }
     }
-    {   // no tick in front of a round note over the tail of the last (#1362): above 5 kHz it grows by no more than COMP can lift
+    {   // no tick in front of a round note over the tail of the last: above 5 kHz it grows by no more than COMP can lift
         const auto bass = [](int i) {
-            const int k = i % 22050;   // two a second, each up in 2 ms without a corner, and falling to a hush
+            const int k = i % 22050;   // two a second, each up in 2 ms without a corner
             const float rise = k < 88 ? 0.5f - 0.5f * (float)std::cos(3.14159265 * k / 88.0) : 1.0f;
             const auto ring = [](int n) { return std::exp(-(float)n / 6000.0f) * (float)std::cos(6.283185307 * 110.0 * n / kSr); };
             return 0.6f * (rise * ring(k) + ring(k + 22050));
@@ -236,12 +235,12 @@ int main() {
             Rig a;
             a.set(0, 0, 0, 0, comp);
             const std::vector<float> now = a.play(1, 5.0f, bass);
-            const double grows = above(now) - std::fmax(above(was), 20.0 * std::log10(0.6e-3));   // (what is 60 dB under the note is not heard)
+            const double grows = above(now) - std::fmax(above(was), 20.0 * std::log10(0.6e-3));   // (60 dB under the note is not heard)
             printf("     a soft bass, COMP %d%%: %+.1f dB above 5 kHz\n", comp / 10, grows);
             ok(grows < 12.0, "no tick at the front of a soft note");
         }
     }
-    {   // the same on both sides
+    {
         Rig a;
         a.set(0, 70, -30, 50, 800);
         bool same = true;

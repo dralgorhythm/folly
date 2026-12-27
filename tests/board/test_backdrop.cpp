@@ -1,14 +1,5 @@
-// World backdrops (gfx/Backdrop.h, issue V01): the stored format, the Canvas drawing live marks over one, and board::Lcd on the fake bus.
-//   - the worlds' backdrops (Fireflies, Sandpile, Loom, Traffic), baked by tools/bake_backdrop.py, rasterise bit-identical to the visual package's PNGs: the frame
-//     hashes in backdrops/frames.txt come from the PNGs themselves, not from the stored files. Five pictures hold the raster to that; the other files
-//     need no row there (the screens' goldens show them). Checked whole, and as the panel receives it
-//     (32-px tiles across 3-px art pixels).
-//   - A backdrop plus a moving mark sends exactly the tiles whose pixels changed, and only those are rastered; an unchanged frame sends
-//     none; a new backdrop is looked at everywhere.
-//   - parse() refuses damaged files.
-//   - Prints the SDRAM a full shelf takes, for the slice report.
-//
-//   ctest --test-dir tests/build -R backdrop
+// World backdrops (gfx/Backdrop.h) and board::Lcd on the fake bus. The hashes in backdrops/frames.txt come from the PNGs, not from the
+// stored files.
 #include <stdio.h>
 #include <string.h>
 
@@ -47,7 +38,7 @@ static uint32_t expectedHash(const char* world) {
     return at == std::string::npos ? 0 : (uint32_t)strtoul(s.c_str() + at + strlen(world) + 1, nullptr, 16);
 }
 
-// FNV-1a over a whole frame's RGB565 pixels, little-endian bytes, row-major (tools/bake_backdrop.py frame_hash)
+// As tools/bake_backdrop.py frame_hash
 static uint32_t frameHash(const uint16_t* px) {
     uint32_t h = 2166136261u;
     for (int i = 0; i < gfx::kWidth * gfx::kHeight; ++i) {
@@ -97,7 +88,7 @@ static void testPackage(const char* world, gfx::Backdrop& bd, std::vector<uint8_
     rasterFull(cv, gFull.data());
     const uint32_t want = expectedHash(world), got = frameHash(gFull.data());
     ok(want != 0 && got == want, std::string(world) + ": the raster is the package's PNG, bit for bit");
-    // the same through the presenter: every tile, rastered over its own column range
+    // the same through the presenter: 32 px tiles across 3 px art pixels
     board::Lcd lcd;
     lcd.init();
     const size_t at = gLcdBus.writes.size();
@@ -115,8 +106,8 @@ static void testMovingMark(const gfx::Backdrop& bd, const gfx::Backdrop& other) 
     std::vector<uint16_t> before(gFull.size());
     auto frame = [&](const gfx::Backdrop& b, int markX) {
         cv.begin(b);
-        cv.fill(markX, 205, 18, 18, 0xFFE08A, 255, 9);   // a lit firefly
-        cv.fill(markX - 6, 199, 30, 30, 0xFFE08A, 60, 15);   // and its glow
+        cv.fill(markX, 205, 18, 18, 0xFFE08A, 255, 9);
+        cv.fill(markX - 6, 199, 30, 30, 0xFFE08A, 60, 15);   // its glow
     };
     frame(bd, 300);
     lcd.present(cv);
@@ -130,7 +121,7 @@ static void testMovingMark(const gfx::Backdrop& bd, const gfx::Backdrop& other) 
         lcd.present(cv);
         const std::set<int> sent = tilesWritten(at);
         ok(sent == want, "moving mark, step " + std::to_string(step) + ": exactly the tiles whose pixels changed are sent");
-        // rastered: only the tiles the mark's footprint (its glow, the larger) left or reached; the backdrop's own tiles are skipped
+        // the mark's footprint is its glow, the larger
         std::set<int> touched;
         for (int x : {300 + 7 * (step - 1), 300 + 7 * step})
             for (int ty = 199 / board::Lcd::kStripRows; ty <= (199 + 29) / board::Lcd::kStripRows; ++ty)
@@ -142,7 +133,6 @@ static void testMovingMark(const gfx::Backdrop& bd, const gfx::Backdrop& other) 
     size_t at = gLcdBus.writes.size();
     lcd.present(cv);
     ok(gLcdBus.writes.size() == at && lcd.tilesRastered == 0, "the same frame again: nothing rastered, nothing sent");
-    // a world switch: every tile's signature moves
     frame(other, 384);
     at = gLcdBus.writes.size();
     lcd.present(cv);
@@ -150,8 +140,8 @@ static void testMovingMark(const gfx::Backdrop& bd, const gfx::Backdrop& other) 
     printf("  backdrop + moving mark: at most %d tiles a frame; world switch: %u tiles sent\n", worst, lcd.tilesSent);
 }
 
-// A sheet of figures is stored without its blank last rows (tools/bake_backdrop.py). Any window of any sheet draws as it does on the whole one, also where
-// it reaches below what is stored: so no scene has to know how much of its sheet there is.
+// A sheet is stored without its blank last rows (tools/bake_backdrop.py): a window below them must draw as on the whole sheet, so that no
+// scene has to know.
 static void testFigures() {
     int sheets = 0, left = 0;
     for (const char* dir : {DBOY_BACKDROP_DIR, DBOY_BACKDROP_DIR "/../../../content/art"})
@@ -177,7 +167,7 @@ static void testFigures() {
             }
             ok(blank, name + ": what is left out is see-through");
             for (const int sx : {0, cut.w / 2}) {
-                const auto draw = [&](const gfx::Backdrop& sheet) {   // half the sheet, all its rows, every way round, still and swinging
+                const auto draw = [&](const gfx::Backdrop& sheet) {   // half the sheet, every way round, still and swinging
                     gfx::Canvas cv(gArena, sizeof gArena);
                     cv.begin(0x203040);
                     for (int i = 0; i < 8; ++i)
@@ -224,7 +214,7 @@ int main() {
     testPackage("loom", loom, lFile);
     gfx::Backdrop tombola;
     std::vector<uint8_t> tFile;
-    testPackage("tombola", tombola, tFile);   // W07: the browser embeds every file here, as the board loads bd00022.nbd
+    testPackage("tombola", tombola, tFile);   // the browser embeds every file here, as the board loads bd00022.nbd
     ok(tombola.hash != fireflies.hash && tombola.hash != sandpile.hash && tombola.hash != loom.hash, "Tombola's picture is its own");
     gfx::Backdrop traffic;
     std::vector<uint8_t> trFile;

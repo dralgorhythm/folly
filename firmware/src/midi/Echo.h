@@ -25,7 +25,7 @@ class Echo {
     // Whole messages, all of three bytes or one alone. `passed`: it came in, and THRU or a key's lane sends it on.
     void sent(const uint8_t* b, int n, uint32_t now, bool passed = false) {
         if (n < 3) { sent(b[0], n > 1 ? b[1] : (uint8_t)0, 0, now, passed); return; }
-        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // count-ok: a MIDI message
+        for (; n >= 3; b += 3, n -= 3) sent(b[0], b[1], b[2], now, passed);   // a MIDI message
     }
     bool came(const Event& e, uint32_t now) {
         const uint8_t t = (uint8_t)(now / kTick), s = statusOf(e);
@@ -67,7 +67,7 @@ class Echo {
 
    private:
     struct Sent { uint8_t status, d1, d2, at; };   // status 0: it is back
-    static constexpr int kRoom = 128;   // count-ok: what a full out ring holds
+    static constexpr int kRoom = 128;   // what a full out ring holds
     static constexpr uint8_t kPassed = 0x80;   // marks THRU's, on the second byte's unused top bit
     void drop() {
         const Sent m = e_[from_];

@@ -12,7 +12,7 @@ namespace fx {
 
 class FxTape {
    public:
-    static constexpr int kFade = 64;             // count-ok: samples per crossfade, as REPEAT's
+    static constexpr int kFade = 64;             // samples per crossfade, as REPEAT's
     static constexpr float kWowHz = 0.8f, kFlutterHz = 6.3f;
     static constexpr float kWow = 0.05f, kFlutter = 0.006f;
     static constexpr float kGlideMs = 150.0f;    // a faster glide of the depth would yelp

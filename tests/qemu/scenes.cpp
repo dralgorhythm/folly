@@ -1,10 +1,6 @@
-// The whole instrument, as a player would push it, for tools/gen_itcm.py: which code misses the instruction cache depends on what else is
-// playing, so the ITCM list is checked on songs, not on single kernels (tests/qemu/kernels.cpp has those).
-//
-// A scene is a song, a change to it, and what happens while it plays. `scenes` lists their names; `scenes N` plays the Nth, with every block
-// between sim_begin and sim_end (what the cache model counts). Engines, worlds and effect models come from their registries: a new one gets
-// its scenes by itself, except an engine's presets, which need a row in kPresets. A new way of playing (a page, a card, a MIDI switch) needs
-// a scene here, or gen_itcm.py cannot see its code.
+// The whole instrument for tools/gen_itcm.py: instruction cache misses depend on what else plays, so the ITCM list is checked on songs too.
+// `scenes` lists the names, `scenes N` plays the Nth. A new engine's presets need a row in kPresets, and a new way of playing (a page, a
+// card, a MIDI switch) a scene here, or gen_itcm.py cannot see its code.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,7 +34,7 @@
 #include "app/Deck.h"
 
 extern "C" __attribute__((noinline, noclone)) void sim_begin() { __asm volatile("nop"); }
-extern "C" __attribute__((noinline, noclone)) void sim_end() { __asm volatile("nop\nnop"); }   // (two: one body would be folded into one symbol)
+extern "C" __attribute__((noinline, noclone)) void sim_end() { __asm volatile("nop\nnop"); }   // two: equal bodies would be folded into one symbol
 
 namespace {
 #define IN_SDRAM __attribute__((section(".sdram")))
@@ -68,7 +64,7 @@ void demoV0() { app::makeDemoV0(pj); }
 template <int N> void factory() { app::makeFactoryProject(N, pj); }
 void exact() { app::makeExactScene(pj); }
 
-// ---- engines: every preset, then random sounds, six at a time, new ones every step
+// ---- engines, six lanes at a time, new ones every step
 void playPresets(int engine, int block) {
     const engines::EngineDesc& d = *engines::at(engine);
     if (block % kStep || !d.presets.count) return;
@@ -112,7 +108,7 @@ void randomColour(int, int block) {
 void neutralColour(int) {
     using namespace engines::colour;
     for (int lane = 0; lane < kLanes; ++lane) for (int i = 0; i < kParams; ++i) pj.sounds[lane].colour[i] = kParamDefs[i].def;
-    pj.sounds[0].colour[RATE] = (int16_t)((kParamDefs[RATE].lo + kParamDefs[RATE].hi) / 2);   // (one part alone: chance rarely deals it)
+    pj.sounds[0].colour[RATE] = (int16_t)((kParamDefs[RATE].lo + kParamDefs[RATE].hi) / 2);   // alone: chance rarely deals it
 }
 void loopedSamples(int grit) {
     constexpr int kLoop = 3, kGritPage = 4;
@@ -122,7 +118,7 @@ void loopedSamples(int grit) {
     }
 }
 
-void slicedSamples(int mode) {   // STEP or SYNC, slices at random, some backwards
+void slicedSamples(int mode) {   // STEP or SYNC, some backwards
     for (int lane = kSynths; lane < kLanes; ++lane) {
         const auto param = [lane](int p) -> int16_t& {
             int page = 0;
@@ -142,8 +138,8 @@ void slicedSamples(int mode) {   // STEP or SYNC, slices at random, some backwar
     }
 }
 
-// PRISM on wavetables from the card: one bank, every frame the integral of a saw.
-audio::WaveBanks* playBanks = nullptr;   // the instrument plays these when set
+// PRISM on wavetables from the card: every frame the integral of a saw.
+audio::WaveBanks* playBanks = nullptr;
 struct MemPack : storage::NpkSource {
     uint8_t b[storage::kNpkHeader + storage::kNpkEntry + audio::WaveBanks::kSectionBytes];
     uint32_t size() override { return sizeof b; }
@@ -196,7 +192,6 @@ void cardBanks(int) {
     playBanks = &banks;
 }
 
-// ---- lanes and worlds
 void world(int k) {
     const worlds::WorldDesc& d = *worlds::at(k);
     for (int s = 0; s < 2; ++s) {
@@ -218,7 +213,7 @@ void newWorlds(int, int block) {
     w.type = worlds::at(block / kStep % worlds::count())->id;
     w.seed += 1;
 }
-void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, dice, ratchets, micro
+void laneSources(int) {
     app::Ground& g = ground();
     app::Phrase& ph = pj.phrases[0];
     ph.id = 1;
@@ -242,7 +237,7 @@ void laneSources(int) {   // FOLLOW, PHRASE, KEY and CHORD pitch, conditions, di
             c.energy = app::packEnergy(0, 3, 1 + k % 4);
         }
 }
-void inKey(int) {   // every lane in key, every step on, arpeggios of every kind
+void inKey(int) {
     for (int l = 0; l < kLanes; ++l) {
         app::LaneHead& h = ground().lanes[l];
         h.pitch = (uint8_t)(l & 1 ? app::Follow::Key : app::Follow::Chord);
@@ -250,13 +245,13 @@ void inKey(int) {   // every lane in key, every step on, arpeggios of every kind
         if (l % 2 == 0) { h.arp.mode = (uint8_t)(1 + l / 2); h.arp.rate = 5; h.arp.oct = 2; h.arp.gate = 50; }
         for (int k = 0; k < 16; ++k) {
             app::StepCore& c = app::stepAt(ground(), l, k);
-            app::setStepNotch(pj, ground(), l, k, k % 5);   // (as the lane counts: a degree, a chord tone)
+            app::setStepNotch(pj, ground(), l, k, k % 5);   // as the lane counts: a degree, a chord tone
             app::setStepOn(c, true);
             c.energy = app::packEnergy(0, 3, 1 + k % 3);
         }
     }
 }
-void fullQueue(int) {   // wide strums of the biggest chord behind long gates, faster than they leave: starts are dropped, a world's first
+void fullQueue(int) {   // wide strums behind long gates, faster than they leave: starts are dropped, a world's first
     world(1);
     pj.bpm = 240;
     int big = 0, most = 0, v[app::kMaxChordNotes];
@@ -274,7 +269,6 @@ void fullQueue(int) {   // wide strums of the biggest chord behind long gates, f
     }
 }
 
-// ---- effects
 void fullMix(int) {
     pj.fx.comp[0] = 1;
     pj.fx.slots[0] = app::SLOT_CHORUS;
@@ -285,14 +279,14 @@ void fullMix(int) {
 int models(int view) { return app::fxDef(view, view == app::FX_AMP ? 0 : app::kFxModel).nList; }
 void delayModel(int m) { app::setFxModel(pj.fx, app::FX_DELAY, m); if (m == 0) pj.fx.delay[app::kFxCharacter] = 64; }
 void reverbModel(int m) { app::setFxModel(pj.fx, app::FX_REVERB, m); }
-void ampModel(int m) { pj.fx.amp[0][0] = pj.fx.amp[1][0] = (int16_t)(m + 1); pj.fx.amp[0][1] = 90; }   // (0 is OFF)
+void ampModel(int m) { pj.fx.amp[0][0] = pj.fx.amp[1][0] = (int16_t)(m + 1); pj.fx.amp[0][1] = 90; }   // 0 is OFF
 void punch(int repeat) { pj.fx.punch[0] = (int16_t)repeat; pj.fx.punch[1] = 100; pj.fx.punch[2] = 60; }
 void duckAndComp(int) {
     using namespace engines::colour;
     pj.fx.comp[0] = 1;
     for (int i = 0; i < kSynths; ++i) pj.sounds[i].colour[DUCK] = (int16_t)(kParamDefs[DUCK].hi / 2);
 }
-void turnEffects(int, int block) {   // every knob of every effect, and every model
+void turnEffects(int, int block) {
     if (block % 15) return;
     if (block % 450 == 0) {
         const int n = block / 450;
@@ -328,7 +322,7 @@ void cards(int, int block) {   // one down each step, up two steps later: ramps 
     if (block % kStep == 20) post(core::LandKind::CardLand, n % kLanes, 0, app::kDeck[n % app::kDeckCards].id);
     if (block % kStep == 60 && n >= 2) post(core::LandKind::CardLift, (int)app::kDeck[(n - 2) % app::kDeckCards].slot, 0, 0);
 }
-void temp(int, int block) {   // held for two steps with two turns in it, let go, every six steps
+void temp(int, int block) {   // held for two steps with two turns in it, every six steps
     static app::EngineControl engine;
     static app::Temp& t = *new app::Temp(tp.temp, tp.cards, engine);
     const int at = block % (6 * kStep);
@@ -355,7 +349,7 @@ void swapKits(int, int block) {
 void liveKeys(int, int block) {
     if (block % 23 == 0) for (int l = 0; l < kLanes; l += 3) tp.live.push({(uint8_t)((l + block / 23) % kLanes), 100, 0, (uint32_t)block, 1});
 }
-void transport(int, int block) {   // stop and play, tempo, chords, sends to nothing and back, send slots swapped
+void transport(int, int block) {
     switch (block % 600) {
         case 100: pj.bpm = (uint16_t)(90 + block / 10); break;
         case 150: post(core::LandKind::Chord, 3, 0, 0); break;
@@ -368,7 +362,7 @@ void transport(int, int block) {   // stop and play, tempo, chords, sends to not
         default: break;
     }
 }
-void midiSwitches(int, int block) {   // a send slot and an insert off and on, the reverb asleep and awake
+void midiSwitches(int, int block) {
     const int at = block % 700;
     if (at == 100 || at == 300) { in->slotOn(0, at == 300); in->insertOn(0, at == 300); }
     if (at == 350) { sendAll(1, 1, 0); pj.fx.reverb[1] = 0; }

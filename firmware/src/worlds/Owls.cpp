@@ -41,7 +41,7 @@ struct List { uint32_t round[kTimes]; };
 constexpr uint32_t kAll = (1u << kMost) - 1;
 List listOf(const uint8_t* b) {
     const uint32_t low = b[0] | b[1] << 8 | b[2] << 16;
-    return {{low & kAll, low >> kMost | (uint32_t)b[3] << (24 - kMost) | (uint32_t)b[4] << (32 - kMost)}};   // count-ok: bits in three bytes, in four
+    return {{low & kAll, low >> kMost | (uint32_t)b[3] << (24 - kMost) | (uint32_t)b[4] << (32 - kMost)}};   // bits in three bytes, in four
 }
 void keep(uint8_t* b, const List& l) {
     const uint32_t low = l.round[0] | l.round[1] << kMost;
@@ -64,7 +64,7 @@ int answerAt(int way, int p, int t) {
 // The strongest third of a call, a bit a hit (the earlier of two alike)
 uint32_t strongest(const uint16_t* hit, int n) {
     uint32_t all = 0;
-    for (int left = n < 3 ? 1 : n / 3; left > 0; --left) {   // count-ok: a third
+    for (int left = n < 3 ? 1 : n / 3; left > 0; --left) {
         int best = -1, vel = -1;
         for (int i = 0; i < n; ++i) if ((hit[i] & kVel) > vel && !(all >> i & 1)) best = i, vel = hit[i] & kVel;
         if (best < 0) break;
@@ -152,7 +152,7 @@ Said due(State& s, int owl, bool take) {
 
 void sing(State& s, int owl, Said it, int manners, WorldOut& out) {
     if (s.sung[owl] < kMinHitGap || out.n >= out.cap) return;
-    int v = it.vel * kLoud[manners] / 4;   // count-ok: quarters
+    int v = it.vel * kLoud[manners] / 4;
     v = v < 1 ? 1 : v > kVel ? kVel : v;
     out.hits[out.n++] = WorldHit{(uint8_t)owl, (uint8_t)v, it.vel, it.rank};
     s.sung[owl] = 0;
@@ -227,7 +227,7 @@ int startOf(uint8_t set, int owl) { const int t = turnOf(set); return t + kWaits
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
 DBOY_COLD KnobStop stop(const uint8_t* knobs, int knob) {
-    static constexpr const char* kWord[][4] = {{"1 BEAT", "2 BEATS", "1 BAR", "2 BARS"}, {"NONE", "1/16", "3/16", "3/8"}, {"ROWDY", "FAIR", "POLITE", nullptr}};   // count-ok: the longest list
+    static constexpr const char* kWord[][4] = {{"1 BEAT", "2 BEATS", "1 BAR", "2 BARS"}, {"NONE", "1/16", "3/16", "3/8"}, {"ROWDY", "FAIR", "POLITE", nullptr}};   // the longest list
     const int i = stopAt(knob, knobs[knob]);
     return {(uint8_t)i, (int16_t)(i + 1), knob == kAwake ? nullptr : kWord[knob][i]};
 }

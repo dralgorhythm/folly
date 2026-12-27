@@ -1,8 +1,4 @@
-// Replay (roadmap M18, app/HitRing.h): a card that makes its lanes play their last bars again, on the demo set through the sequencer. What is held:
-// each time round, a lane's hits are the ones it played in the bars before the card landed, tick for tick; with mischief they are out of place, the
-// same way every time; from the lift on, a lane of steps plays as if the card had never been; PRINT keeps what the repeat sounds like; and a lane
-// that has nothing to repeat yet (the card down at PLAY) plays by itself until it has.
-//   ctest --test-dir tests/build -R replay
+// Replay (app/HitRing.h): a lane plays its last bars again, tick for tick, and after the lift goes on as if the card had never been.
 #include <stdio.h>
 #include <string.h>
 
@@ -33,7 +29,7 @@ struct Hit {
     bool operator==(const Hit& o) const { return tick == o.tick && vel == o.vel; }
 };
 
-// The demo, played bar by bar, with a card of the project's own that makes every lane repeat `bars` bars.
+// The demo with a card that makes every lane repeat `bars` bars.
 struct Run {
     play::Script s;
     play::Runner* r = nullptr;
@@ -58,13 +54,13 @@ struct Run {
     Run(const Run&) = delete;
     Run& operator=(const Run&) = delete;
     void play() { r->tp.playing = 1; r->tp.playGen = r->tp.playGen + 1; }
-    void to(int step) {   // until step `step` (since PLAY) has been read
+    void to(int step) {
         while (r->tp.gstep < step) { r->sv.now = r->msOf(block++); r->ui->tick(); r->seq->process(play::kBlock, r->sv.now); }
     }
     void land() { ok(r->tp.landings.push(core::Landing{core::LandKind::CardLand, core::LandGrid::Bar, 0, 0, kMintBase}), "posted"); }
     void lift() { ok(r->tp.landings.push(core::Landing{core::LandKind::CardLift, core::LandGrid::Bar, (uint8_t)CardSlot::When, 0, 0}), "posted the lift"); }
-    // the lane's hits on the steps of bars [a, b), counted from bar a. A hit read a step early on the line the card landed plays on the line, so
-    // the first step can be left out.
+    // On bars [a, b), counted from bar a. `first`: a hit read a step early on the line the card landed plays on the line, so the first step
+    // can be left out.
     std::vector<Hit> in(int li, int a, int b, bool first = true) const {
         std::vector<Hit> v;
         for (const Hit& h : hits[li])
@@ -76,7 +72,6 @@ struct Run {
 std::string lane(int li) { return "lane " + std::to_string(li + 1) + ": "; }
 bool follows(const Run& a, int li) { return heardFrom(a.r->pj->grounds[a.r->tp.pat].lanes[li]) == SRC_FOLLOW; }
 
-// Ground 1's first pass and the start of the second: the card lands on bar 3's line, lifts on bar 9's.
 constexpr int kLand = 2, kLift = 8, kBars = 2;
 
 void repeats() {
@@ -115,7 +110,7 @@ void arrivesWrong() {
     ok(moved >= 3, "the bars arrive out of place: " + std::to_string(moved) + " lanes");
 }
 
-// PRINT in the middle of a repeat: the lane's steps become what is heard, though the ring keeps nothing new while a lane repeats.
+// PRINT in the middle of a repeat, when the ring keeps nothing new.
 void printKeeps() {
     for (int mischief : {0, 50}) {
         Run a(kBars, mischief);
@@ -142,8 +137,7 @@ void printKeeps() {
     }
 }
 
-// The card is down when PLAY starts: nothing has been heard, so the lanes play their own two bars and then repeat them. And a lane muted for a
-// while comes back to the same bars.
+// Down at PLAY nothing has been heard: the lanes play their own two bars and repeat them. A muted lane comes back to the same bars.
 void fromPlay() {
     Run a(kBars), u(kBars);
     a.land();

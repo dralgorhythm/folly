@@ -1,11 +1,7 @@
-// A song or a kit that lands while a picture is drawn or a knob turned (#1576). On the board the audio interrupt changes the lanes' sounds and
-// effects and the Ground in one go, wherever the main loop is: code that asks twice which engine, effect or World a lane has can take its index from one song
-// to a table of the other. Here every page and face is walked, and a timer's signal lands another song at a random moment of each draw and turn, but not
-// while the audio is held (as on the board). Built with the address and undefined-behaviour checks: what goes past the end stops the run, and says where.
-//
-//   ctest --test-dir tests/build -R mid_picture     two walks of every page, the second with a knob turned under each picture
-//   mid_picture_test <seed> [walks]                 those walks. When the signal falls is the machine's: a walk that fails may pass the next time, and is a fault still
-//   PLACE=<page> mid_picture_test <seed>            that page only
+// The board's audio interrupt can land a song anywhere in the main loop: code that asks twice which engine a lane has can index one song's table with
+// the other's number. A timer's signal lands one at a random moment of each draw and turn, but not while the audio is held.
+// mid_picture_test <seed> [walks]; PLACE=<page>: that page only. When the signal falls is the machine's: a walk that fails may pass next time, and is a
+// fault still.
 #define main long_play_main
 #include "test_long_play.cpp"
 #undef main
@@ -39,7 +35,6 @@ double nowNs() {
     return (double)t.tv_sec * 1e9 + (double)t.tv_nsec;
 }
 
-// Another song: a Starter with its lanes turned round, often other engines, other effects and other settings
 void deal(std::mt19937& rng) {
     makeFactoryProject((int)(rng() % kFactoryProjects), *other);
     std::rotate(other->sounds, other->sounds + rng() % kLanes, other->sounds + kLanes);
@@ -69,7 +64,7 @@ void walk(uint32_t seed, bool turning) {
     timer_create(CLOCK_MONOTONIC, &se, &timer);
 
     long draws = 0, hit = 0;
-    double took = 1e5;   // ns a draw, as it goes: the signal falls anywhere in it, or just after
+    double took = 1e5;   // ns a draw: the signal falls anywhere in it, or just after
     p.tap(Key::Play);
     p.run(300);
     if (seed % 2) p.tap(Key::Stop);
@@ -106,7 +101,7 @@ void walk(uint32_t seed, bool turning) {
             ++draws;
             hit += landed;
             p.sv.now += 20;
-            if ((landed & 1) && k % 3) songswap::first(*p.pj, *other, ground);   // (home again, mostly: the page goes on with its own song)
+            if ((landed & 1) && k % 3) songswap::first(*p.pj, *other, ground);   // home again, mostly
         }
         if (p.ui->shift()) p.lift(Key::Shift);
         p.lift(Key::Spare);

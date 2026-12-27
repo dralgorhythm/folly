@@ -1,9 +1,5 @@
-// Every press and every turn is answered, and the key table (app/KeyMap.h: the manual's key map and the SHIFT map on screen) tells the truth.
-// Each case is played on two panels alike but for the input, so whatever differs between their pictures is the answer. On every page and face,
-// stopped and playing: each key, plain and with SHIFT, changes the picture; SHIFT + a key does something else than the key exactly where the table
-// has a row for it; each held key shows it is held; each knob moves its picture one way and back, or says why it can't.
-// (Ergonomics review, 2026-12-21: 26 key names in docs were wrong because nothing compared the words with the keys.)
-// Run: ctest --test-dir tests/build -R key_answers
+// Every press and turn is answered, and app/KeyMap.h tells the truth. Two panels alike but for the input: what differs between their pictures is the
+// answer.
 #include <memory>
 
 #include "ScreenStates.h"
@@ -20,7 +16,7 @@ namespace {
 using keymap::How;
 using keymap::Where;
 
-std::string look(Rig& r) {   // the picture, as its list of shapes and texts
+std::string look(Rig& r) {
     static uint8_t arena[192 * 1024];
     memset(arena, 0, sizeof(arena));
     gfx::Canvas cv(arena, sizeof(arena));
@@ -29,7 +25,6 @@ std::string look(Rig& r) {   // the picture, as its list of shapes and texts
     return std::string((const char*)arena, cv.used());
 }
 
-// What a key did: the song, the table, and where the panel is
 std::string did(Rig& r) {
     std::string s((const char*)r.pj, sizeof(Project));
     memset(&s[offsetof(Project, loops)], 0, sizeof(r.pj->loops));   // (worked out by the device)
@@ -39,8 +34,8 @@ std::string did(Rig& r) {
 }
 std::string said(Rig& r) { return r.ui->toast() ? r.ui->toast() : ""; }
 
-constexpr int kLane = 3;       // the lane picked: not an end of the row, so up and down both move
-constexpr int kOther = 1;      // the lane key pressed (a card in the hand too)
+constexpr int kLane = 3;   // not an end of the row, so up and down both move
+constexpr int kOther = 1;   // a card in the hand too
 constexpr int kLaneKey = (int)Key::Count;
 
 struct Spot { Place place; int face; bool playing; int lane = kLane; };
@@ -70,7 +65,7 @@ void up(Rig& r, int k) { if (k == kLaneKey) r.ui->layerUp(kOther); else r.ui->ke
 std::string words(int k) { return k == kLaneKey ? "a lane key" : keymap::capRow((Key)k)->words; }
 std::string words(const Spot& s) { return std::string(viewOf(s.place).name) + " " + std::to_string(s.face + 1) + (s.playing ? ", playing" : ", stopped") + ", lane " + std::to_string(s.lane + 1) + ": "; }
 
-// Nothing to answer: the picture already shows that it is so
+// The picture already shows that it is so
 bool already(const Spot& s, int k) {
     if (k == (int)Key::Lane) return s.place == Place::Home;
     if (k == (int)Key::Stop) return !s.playing;
@@ -78,7 +73,7 @@ bool already(const Spot& s, int k) {
     return false;
 }
 
-// Whether the table has a row for the key here: this page's, or the wider set's it belongs to; `anywhere` counts too
+// This page's row, or a wider set's; `anywhere` counts too
 bool rowAt(Where here, int k, bool shift, bool anywhere) {
     for (Where w = here;; w = keymap::wider(w)) {
         if (w == Where::Any && !anywhere) return false;
@@ -95,17 +90,17 @@ Knob knob(Rig& r, int e) {
     r.ui->cells(c);
     return {std::string(c[e].label.c_str()) + " " + c[e].value.c_str() + " " + c[e].dest.c_str() + " " + std::to_string(c[e].bar), c[e].bar, c[e].dis || c[e].ro};
 }
-// A place in a list that is its last ("16/16"), or its only one: the panel says so already.
+// The last of a list ("16/16"), or its only one
 bool atEnd(const std::string& v) {
     const size_t at = v.find('/');
     if (at == std::string::npos) return false;
     const size_t from = v.rfind(' ', at) + 1;
     return atoi(v.c_str() + from) == atoi(v.c_str() + at + 1);
 }
-// The host holds the engines' own sounds alone, so a drum's list on SOUNDS is one or two long: as bright and as long as each other, nothing moves.
+// The host holds the engines' own sounds alone, so a drum's list is one or two long: nothing may move
 bool shortList(const std::string& v) { return v.find("/1 ") != std::string::npos || v.find("/2 ") != std::string::npos; }
 
-// The page of the key map that a face is on: everything's pages are MIX's, whichever key they stand behind
+// Everything's pages are MIX's, whichever key they stand behind
 Where whereOf(Place place, int face) {
     Rig r;
     open(r, {place, face, false});
@@ -116,7 +111,7 @@ void keys(Place place, int face) {
     const Where here = whereOf(place, face);
     for (int k = 0; k <= kLaneKey; ++k) {
         if (k == (int)Key::Shift) continue;
-        bool other = false;   // SHIFT + the key is something else, stopped or playing
+        bool other = false;
         for (bool playing : {false, true}) {
             const Spot s{place, face, playing};
             Rig still;
@@ -139,7 +134,7 @@ void keys(Place place, int face) {
                 ok(held || look(r) != idle || already(s, k) || (k == (int)Key::Down && s.place == Place::File && atEnd(knob(still, 4).value)), words(s) + (sh ? "SHIFT + " : "") + words(k) + " says nothing");
             }
             other = other || act[0] != act[1] || say[0] != say[1];
-            ok(act[0] == act[1] || act[1] == did(still) || rowAt(here, k, true, true), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // (a refusal needs no row)
+            ok(act[0] == act[1] || act[1] == did(still) || rowAt(here, k, true, true), words(s) + "SHIFT + " + words(k) + " is not in app/KeyMap.h");   // a refusal needs no row
         }
         if (k == (int)Key::Osc2) continue;   // (KEYS on every page; where no sound of a lane is on show it is NOTES that has them, as the key alone does)
         if (place == Place::Notes && (k == (int)Key::Left || k == (int)Key::Right)) continue;   // (with no hit picked both pick the first: ctest house_keys has the steps between hits)
@@ -149,8 +144,7 @@ void keys(Place place, int face) {
     }
 }
 
-// A key one page answers in its own way has that page's row, and where the key's usual name would be wrong there, a name of its own: else the
-// key map says it does what it does anywhere (it said LANE UP on every list, and STEP BACK where SHIFT + an arrow picked a lane: 2026-12-22)
+// A key that a page answers itself needs that page's row, and a name of its own where the usual one would be wrong
 void ownKeys(Place place, int face, int lane) {
     const Where here = whereOf(place, face);
     const Spot s{place, face, false, lane};
@@ -174,7 +168,7 @@ void ownKeys(Place place, int face, int lane) {
     }
 }
 
-// (The capsule lights under any turn: that is not an answer. The value moves, or the panel says why not.)
+// The capsule lights under any turn: that is no answer
 void knobs(const Spot& s) {
     for (int e = 0; e < 8; ++e) {
         bool answers = false;
@@ -185,15 +179,14 @@ void knobs(const Spot& s) {
             r.ui->turn(e, d);
             const Knob now = knob(r, e);
             answers = answers || now.value != was.value || !said(r).empty() || shortList(was.value);
-            if (was.bar >= 0 && now.bar >= 0 && !was.fixed && was.value.rfind("ROTATE ", 0))   // (ROTATE goes round: back from 0 is the last step)
+            if (was.bar >= 0 && now.bar >= 0 && !was.fixed && was.value.rfind("ROTATE ", 0))   // ROTATE goes round: back from 0 is the last step
                 ok(d < 0 ? now.bar <= was.bar : now.bar >= was.bar, words(s) + "knob " + std::to_string(e + 1) + " runs backwards: " + was.value + " to " + now.value);
         }
         ok(answers, words(s) + "knob " + std::to_string(e + 1) + " says nothing");
     }
 }
 
-// What a gesture left going shows for as long as it is heard, on every page: not only while it waits, or in the message as it lands (design review
-// 2026-12-22, findings 2 and 4). Two bars on, with the message gone, the page still differs from one where nothing was done.
+// What a gesture left going shows for as long as it is heard, its message gone
 struct Left { const char* what; void (*start)(Rig&); };
 void card(Rig& r, int lane) { r.ui->keyDown(Key::Glob); r.ui->layerDown(lane); r.ui->layerUp(lane); r.ui->keyUp(Key::Glob); }
 void latch(Rig& r, bool b) {
@@ -226,10 +219,9 @@ void stays(Place place, int face) {
     for (const Left& g : kLeft) ok(after(&g) != still, words(s) + g.what + " can be heard and not seen");
 }
 
-// An answer is one change of the picture, not a flicker on the way to it (rows F1 to F5 of the release review; found by filming every page).
 void steady() {
     UiFrameState f;
-    {   // a list knob turned fast: the number at once, the whole picture no more than about seven times a second
+    {   // the number at once, the whole picture at most about seven times a second
         Rig r;
         r.engine(core::unit::Metal, Key::Flt1, 0);
         const auto drawn = [&] { r.ui->frame(f); return f.late == 0 ? f.lateValue : (int)r.pj->sounds[3].params[0]; };
@@ -255,7 +247,7 @@ void steady() {
         r.ui->frame(f);
         ok(f.late < 0, "another page doesn't wait for this one's knob");
     }
-    {   // the panel map comes and goes in parts, and a key that ends it leaves nothing behind
+    {
         Rig r;
         r.ui->keyDown(Key::Shift);
         pass(r, 400);
@@ -263,19 +255,19 @@ void steady() {
         r.ui->keyUp(Key::Shift);
         for (int want = kShiftMapParts - 1; want >= 0; --want) { pass(r, 40); r.ui->frame(f); ok(f.shiftMap == want, "the map going, to " + std::to_string(want)); }
     }
-    {   // a step tapped off: its knobs go dark once
+    {
         Rig r;
         r.stepNext();
         setSource(r.pj->grounds[r.tp.pat].lanes[0], SRC_STEPS);
         setStepOn(r.st(0, 2), true);
         setStepOn(r.st(0, 3), false);
-        r.ui->layerDown(2); pass(r, 400); r.ui->layerUp(2);   // (held a while: the knobs are the step's)
+        r.ui->layerDown(2); pass(r, 400); r.ui->layerUp(2);   // held a while: the knobs are the step's
         const auto dim = [&] { r.ui->frame(f); return f.cells[0].idle; };
         ok(!dim(), "a step that plays: lit"); r.key(Key::Ok); ok(dim(), "three bars take it off: dark");
         r.ui->layerDown(3); ok(!dim(), "a dark step's key down: lit"); r.ui->layerUp(3); ok(!dim(), "and lit after it");
         r.ui->layerDown(3); pass(r, 400); ok(!dim(), "held, it is that step's own knobs"); r.ui->layerUp(3);
     }
-    {   // a world's setting is named at rest, not on the way past it
+    {
         Rig r;
         makeDemo(*r.pj);
         r.ui->layerDown(3); r.ui->layerUp(3);
@@ -298,7 +290,7 @@ int main() {
     shippedPresets();
     steady();
     for (int p = 0; p < (int)Place::Count; ++p) {
-        if ((Place)p == Place::Rec) continue;   // (the recorder is the device's: here REC only waits)
+        if ((Place)p == Place::Rec) continue;   // the recorder is the device's: here REC only waits
         for (int f = 0; f < 2 * kFacesPerKey; ++f) {
             if ((Place)p == Place::Finds) continue;   // (FINDS and CREDITS: + and - do nothing there yet, and say nothing)
             { Rig r; if (!open(r, {(Place)p, f, false})) break; }

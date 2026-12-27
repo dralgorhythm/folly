@@ -14,7 +14,7 @@ namespace lane {
 
 class LaneStrip {
    public:
-    static constexpr int kStretch = 16;   // count-ok: samples from one gain to the next
+    static constexpr int kStretch = 16;   // samples from one gain to the next
     struct Law { float sr, glide, attack, release, fall, forget, learn, turn; void prepare(float sampleRate); };   // what a sample rate makes, the same for every lane
     enum Knob { LOW, MID, HIGH, COMP, kKnobs };
     // LOW, MID, HIGH in tenths of a dB, COMP in thousandths. Cheap when nothing is new
@@ -39,10 +39,10 @@ class LaneStrip {
     void spread(const Law& w, float* l, float* r, int n);
     bool neutral() const;
     float hear(const Law& w, float peak);
-    static void parts(float g, float out[3], const float k[kKnobs]) { out[0] = k[HIGH] * g; out[1] = (k[MID] - k[HIGH]) * g; out[2] = (k[LOW] - k[MID]) * g; }   // count-ok: x, and what is under each corner
+    static void parts(float g, float out[3], const float k[kKnobs]) { out[0] = k[HIGH] * g; out[1] = (k[MID] - k[HIGH]) * g; out[2] = (k[LOW] - k[MID]) * g; }   // x, and what is under each corner
     float tgt_[kKnobs] = {1.0f, 1.0f, 1.0f, 0.0f}, cur_[kKnobs] = {1.0f, 1.0f, 1.0f, 0.0f};
     float kl_ = 0.0f, kh_ = 0.0f, toKl_ = 0.0f, toKh_ = 0.0f;
-    float p_[2] = {}, q_[2] = {};   // count-ok: the two filters of each side
+    float p_[2] = {}, q_[2] = {};   // the two filters of each side
     static constexpr float kGiven = 10.0f;   // dB: what the top of COMP takes off most sounds
     float top_ = 0.0f, given_ = kGiven;     // the lane's loudest of late; what the top of COMP would take of it
     float peak_ = 0.0f, env_ = 0.0f, down_ = 0.0f, gain_ = 1.0f;

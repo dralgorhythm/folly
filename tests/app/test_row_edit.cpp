@@ -1,6 +1,6 @@
-// One change of the song at a time (firmware/src/app/RowEdit.h): moved, it lands where it was sent and takes no other change out; the row stays in
-// order, which is what its player and its file need. Long random sessions against the plainest model there is, a list sorted by place.
-// Run: ctest --test-dir tests/build -R row_edit
+// One change of the song at a time (app/RowEdit.h): a moved change lands where it was sent, takes no other out, and the row stays in the order its player and
+// its file need.
+// Random sessions against a plain list sorted by place.
 #include <stdio.h>
 
 #include <algorithm>
@@ -68,7 +68,7 @@ void moves() {
     ok(rowEventMove(*pj, -1, 3) == -1 && rowEventMove(*pj, 99, 3) == 99, "no such change: nothing");
     ok(inOrder(*pj), "the row is in order");
 
-    pj->grounds[0].bars = 1;   // the Ground got shorter: what lay past its end is kept (sanitizeRow), and a turn brings it in
+    pj->grounds[0].bars = 1;   // what lies past a shorter Ground's end is kept (sanitizeRow), and a turn brings it in
     const int s = (int)rowSlotSteps(*pj, 1);
     int past = -1;
     for (int k = 0; k < pj->nRowEvents; ++k) if (pj->rowEvents[k].slot == 1 && pj->rowEvents[k].step >= s) past = k;
@@ -99,7 +99,6 @@ void names() {
     ok(when(0) == "1.1.1" && when(cap::kStepsPerBar) == "2.1.1" && when(cap::kStepsPerBar + cap::kStepsPerBeat + 2) == "2.2.3", "counted from 1: " + when(cap::kStepsPerBar + cap::kStepsPerBeat + 2));
 }
 
-// Every change that went in is still there after any number of moves, and the row reads as a list sorted by place
 void sessions() {
     for (uint32_t seed = 1; seed <= 200; ++seed) {
         std::mt19937 rng(seed);
@@ -130,7 +129,7 @@ void sessions() {
     }
 }
 
-// Knob moves as changes (#1436): the slot's list against one sorted by step, each place found and found again; a run moves whole
+// Knob moves as changes: the slot's list against one sorted by step; a run moves whole
 void runs() {
     for (uint32_t seed = 1; seed <= 60; ++seed) {
         std::mt19937 rng(seed);

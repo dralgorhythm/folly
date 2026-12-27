@@ -15,7 +15,7 @@ enum Model { STRINGS, PIPES, kModels };
 const char* const kModelNames[] = {"STRINGS", "PIPES"};
 const char* const kChordNames[] = {"UNISON", "OCTAVES", "FIFTHS", "SUS", "TRIAD", "SEVENTH", "NINTH", "WIDE"};
 constexpr int kOct = kSeven;
-constexpr uint8_t kSteps[][kStrings] = {{0, 0, 0, 0}, {0, 7, 14, 7}, {0, 4, 7, 11}, {0, 3, 4, 7}, {0, 2, 4, 7}, {0, 2, 4, 6}, {0, 4, 6, 8}, {0, 4, 9, 14}};   // count-ok: the chords
+constexpr uint8_t kSteps[][kStrings] = {{0, 0, 0, 0}, {0, 7, 14, 7}, {0, 4, 7, 11}, {0, 3, 4, 7}, {0, 2, 4, 7}, {0, 2, 4, 6}, {0, 4, 6, 8}, {0, 4, 9, 14}};
 constexpr int kChords = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
 static_assert(kChords == (int)(sizeof(kChordNames) / sizeof(kChordNames[0])), "a name for every chord");
 constexpr int kNotes = 21;
@@ -23,7 +23,7 @@ const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, kModels - 1, STRINGS, core::Display::List, 0, kModelNames},
     {"NOTE", -kOct, kNotes - kOct, 0, core::Display::Plain, core::kLive, nullptr},
-    {"CHORD", 0, kChords - 1, 4, core::Display::List, core::kLive, kChordNames},   // count-ok: TRIAD
+    {"CHORD", 0, kChords - 1, 4, core::Display::List, core::kLive, kChordNames},
     {"RING", 0, 1000, 550, core::Display::Permille, core::kLive, nullptr},
     {"TONE", 0, 1000, 600, core::Display::Permille, core::kLive, nullptr},
     {"WIDTH", 0, 1000, 600, core::Display::Permille, 0, nullptr},
@@ -243,7 +243,7 @@ float cost(const int16_t*) { return 1.2f; }   // measured on the board
 
 const Preset kPresets[] = {
     // WET, MODEL, NOTE, CHORD, RING, TONE, WIDTH, LOW CUT, DETUNE
-    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500, 0}},   // count-ok: values
+    {"SINGING HATS", {600, STRINGS, 7, 4, 600, 550, 700, 500, 0}},
     {"HOLLOW PIPES", {550, PIPES, 0, 2, 450, 450, 400, 400, 0}},
     {"GLASS NINTH", {600, STRINGS, 7, 6, 700, 900, 1000, 600, 0}},
     {"LOW DRONE", {500, STRINGS, -7, 1, 850, 350, 500, 300, 0}},
@@ -259,7 +259,7 @@ DBOY_COLD void stringNotes(const int16_t* v, const Song& song, uint8_t* notes) {
 extern const EffectDesc kResonator;
 constexpr EffectDesc kResonator = {
     core::unit::LaneResonator, "RESONATOR", kDefs, kParams, kPages, kModels, Mix::Power, sizeof(State), kStrings * kStep * sizeof(float), 0.1f,
-    {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}, {DETUNE, 1000}},   // count-ok: mover reach
+    {{NOTE, kOct}, {RING, 1000}, {TONE, 1000}, {CHORD, kChords - 1}, {DETUNE, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, noteAt, real, nullptr, level};
 static_assert(fitsCaps(kResonator), "RESONATOR fits its unit");
