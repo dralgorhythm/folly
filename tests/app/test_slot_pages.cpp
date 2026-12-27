@@ -48,7 +48,7 @@ struct Player {
 
 // Two seconds of the song's first Ground through the whole instrument, the left ear
 std::vector<float> render(const Project& from) {
-    constexpr int kBlock = 32, kRate = 48000;
+    constexpr int kBlock = 32, kRate = 44100;
     static SampleLib lib;
     static std::vector<int16_t> store;
     if (store.empty()) { store.resize(kFactoryFrames); buildFactorySamples(lib, store.data(), store.size()); }

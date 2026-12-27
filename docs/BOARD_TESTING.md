@@ -121,7 +121,7 @@ Limits for every card since K9:
 another build of the same commit run by run, by its name. Last comes a release, `Drumboy_Pro_Fw_PLAY.bin`, to play on: the session's log is then `NEMDIAG_CARD.TXT`, and `NEMDIAG.TXT` is the
 release's own. A build that is left off the card is passed over. The card needs the pictures and kits of every staged place in the build (`tools/make_sd_content.py -h`).
 A run's `input` line has `pass_ms_max_playing` and `pass_ms_max_stopped`, the longest pass of the main loop: a key can wait that long. In a part, `slots_units_x100` less that of `NO SLOTS`
-is what a lane's effects cost. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` the runs of the newest card and the one before it, and the commit in a card's log its own.
+is what a lane's effects cost; the songs with twelve effects have it too. `load_max_at` is the block that took `load_max`, counted from the part's start: `at` in `tools/board_cost.py`'s table. `busy_us_max` may reach 6,000. The cards K0 to K17 have been played: the log has what they said, `board/Session.cpp` the runs of the newest card and the one before it, and the commit in a card's log its own.
 
 **K16** (#1776; its table went with K18): what a player gets, then `K16B`, the same commit with `DBOY_SOUND_IN_SRAM`, LAMP and CREASE on seven of its runs (the two give its price, peaks first), then the release. In K16: the dearest scenes and the songs, then `hands 0 to 9` up to `hands 50 to 59`: an hour of hands at random
 (`board/RandomHands.h`: keys, knobs, TEMP, FILL, throws, STEPS and NOTES, a World's doors, songs loaded and saved while they play, takes, the knock, FINDS, UNDO), a minute a part. They play on a kept song

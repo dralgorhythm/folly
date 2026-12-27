@@ -3487,6 +3487,7 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
     if (!to) { say(Toast::MostSamplesCut, kSliceMaps); return false; }
     const bool clean = !asked && !edited();   // (a cut the device makes by itself is not the player's edit)
     const bool had = to->sample == smp, taken = had && !to->count;   // (taken: REC has just put it there, and says so itself)
+    const bool over = !had && to->sample >= 0;   // (every map is in use: another sample's goes)
     const int swing = had ? to->s[0].flags >> kSliceSwing : 0;
     const int n = detectSlices(it.data, it.length, it.rate, slc[SLC_SENS], kSliceGrid[clampi(slc[SLC_GRID], 0, kSliceGridChoices - 1)], fresh);
     fresh.s[0].flags = (uint8_t)(fresh.s[0].flags | swing << kSliceSwing);
@@ -3496,7 +3497,7 @@ bool Ui::cutSlices(int l, int smp, bool asked) {
         *to = fresh;
     }
     if (clean) markSaved();
-    if (!asked) undo_.workedOut(*to);
+    if (!asked) undo_.workedOut(*to, over);
     soundMode_.resetSel();
     if (taken || l != curLaneIndex()) return true;
     say(Toast::Slices, n, kSliceBeats[clampi(slc[SLC_BEATS], 0, kSliceBeatChoices - 1)]);

@@ -23,7 +23,7 @@ using namespace app;
 int audibleFailures();   // test_audible.cpp
 
 namespace {
-constexpr double kRate = 48000.0;
+constexpr double kRate = 44100.0;
 constexpr int kBlock = 32, kBars = 16, kStab = 7, kSandpile = 1, kTension = 0;   // DemoSet.cpp: lane 8, world slot B, reading 0
 
 struct Take { std::vector<float> mono; std::vector<double> tension; int bpm = 0; };

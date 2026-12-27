@@ -1,10 +1,11 @@
 // What a block of a song costs on the board, for tools/board_cost.py: the stress song, the same as a full mix (every shared effect), the demo song
-// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD [KNOBS]]]` plays rows FIRST..LAST-1
+// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD [KNOBS [FILL]]]]` plays rows FIRST..LAST-1
 // and writes, a row each, "song <name> <part cycles, the mean of a block>...", "blocks <cycles / 16, a block each>" and "control <the mean rung, in
 // tenths> <the deepest> <what of the lanes' own effects ran, their cost in thousandths of a voice, the mean of a block>".
 // A last line, "lane", has each lane's part cycles, the mean of a block.
 // LANES lanes hold the three effects (core/Id.h; 0: none), and the load control is on if LOAD is 1, fed as main.cpp feeds it, or as with
 // DBOY_AUDIO_AHEAD if it is 2. KNOBS 1: the knobs no Starter turns, all up (allKnobs).
+// FILL: the block in which the FILL key goes down, for 13 s, as in a card's SONGS part (board/SessionParts.cpp, fillHalf); 0: never.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,7 @@
 #include "../app/HostServices.h"
 #include "../app/KitSpec.h"
 #include "../engines/EngineDump.h"
+#include "app/Landings.h"
 #include "app/Model.h"
 #include "app/Params.h"
 #include "app/SampleLib.h"
@@ -28,7 +30,7 @@
 
 namespace {
 #define IN_SDRAM __attribute__((section(".sdram")))
-constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 600, kMost = 60000, kPlay = 300;   // kWarm: blocks before the means start; kPlay: before PLAY, where the load control is on
+constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 600, kMost = 60000, kPlay = 300, kFillHeld = 17915;   // kWarm: blocks before the means start; kPlay: before PLAY, where the load control is on; kFillHeld: 13 s
 enum Row { STRESS, FULL_MIX, DEMO_SONG, STARTERS, kRows = STARTERS + cap::kStarters };
 
 // everything where main.cpp has it: the instrument in RAM_D1, the project and the samples in SDRAM
@@ -39,7 +41,7 @@ uint16_t took[kMost] IN_SDRAM;
 uint32_t laneLines[cap::kLaneFxRunning * (cap::kFxLineBytes / sizeof(uint32_t))] IN_SDRAM;
 int withSlots;   // lanes that hold `put`, over their own effects
 core::UnitId put[cap::kLaneFx];
-int control, knobs;
+int control, knobs, fill;
 float load01;    // of the block before
 audio::AheadLoad aheadLoad;
 app::Transport tp;
@@ -83,6 +85,11 @@ void allKnobs() {
     for (int i = 0; i < cap::kMovers; ++i) pj.mixMovers[i] = app::Mover{(uint8_t)(app::MSRC_WAVE + i), kTo[i], 0, 0, 500, (int16_t)(-70 - 30 * i), 0, 0, 0};
 }
 
+void holdFill(bool down) {   // as Ui does with the key
+    tp.fill = down;
+    app::postLanding(tp, core::Landing{core::LandKind::Fill, core::LandGrid::Step, down ? app::FH_FILL : app::FH_NONE, 0, 0});
+}
+
 void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
     tp.~Transport();
     new (&tp) app::Transport();
@@ -115,6 +122,8 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
         if (b == kWarm) { was = in->sectionCycles(); fxWas = in->effects().cycles(); }
         // with the load control on a player presses PLAY on an instrument that runs: its very first block, cold, would thin the song for seconds
         if (b == (control ? kPlay : 0)) { tp.playing = 1; tp.playGen = tp.playGen + 1; }
+        if (fill && b == fill) holdFill(true);
+        if (fill && b == fill + kFillHeld) holdFill(false);
         in->watch();
         in->prebuild();
         boardMark();
@@ -184,7 +193,8 @@ bool playKits(const char* path, int blocks) {
         app::makeNewProject(pj);
         if (op == "demo") {
             app::makeDemo(pj);
-            app::makeDemoSong(pj);
+            if (fill) for (app::Sound& s : pj.sounds) s.mute = 0;   // (the set, every lane on: the card's DEMO part)
+            else app::makeDemoSong(pj);
         } else if (op == "starter") {
             app::KitBank bank;
             bank.init(&spec->kit, 1);
@@ -215,7 +225,7 @@ bool playKits(const char* path, int blocks) {
         }
         cutSlices(spec->lib->lib);
         app::refreshIdle(pj);
-        play(name.c_str(), spec->lib->lib, op == "demo", blocks);
+        play(name.c_str(), spec->lib->lib, op == "demo" && !fill, blocks);
     }
     return true;
 }
@@ -245,6 +255,7 @@ int main(int argc, char** argv) {
     for (int i = 0; i < cap::kLaneFx && argc > 5 + i; ++i) put[i] = (core::UnitId)atoi(argv[5 + i]);
     control = argc > 5 + cap::kLaneFx ? atoi(argv[5 + cap::kLaneFx]) : 0;
     knobs = argc > 6 + cap::kLaneFx ? atoi(argv[6 + cap::kLaneFx]) : 0;
+    fill = argc > 7 + cap::kLaneFx ? atoi(argv[7 + cap::kLaneFx]) : 0;
     if (blocks <= kWarm || blocks > kMost) return 1;
     toBoardStack();
 }

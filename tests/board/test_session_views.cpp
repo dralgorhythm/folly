@@ -197,7 +197,7 @@ int main() {
     {
         Rig r;
         makeDemo(*r.pj);
-        for (const PartSeen& p : playParts(r, board::PartTour::Twelve)) check(p.song == p.name && p.lanesOn == kLanes && p.effects >= cap::kLaneFxRunning, p.name + " plays, every lane on, with " + std::to_string(p.effects) + " effects");
+        for (const PartSeen& p : playParts(r, board::PartTour::Twelve)) check(p.song == p.name && p.lanesOn == kLanes && p.effects == cap::kLaneFxRunning, p.name + " plays, every lane on, with " + std::to_string(p.effects) + " effects");
     }
     {
         Rig r;

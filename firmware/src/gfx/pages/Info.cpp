@@ -318,7 +318,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
         if (d < kDegrees) chordLabels(pj, pj.scale, d, pg.stack, roman, name);
         else name.add("AGAIN");
         const bool here = !live && d == at.degree && !at.borrow, lit = live && d == tp.chordDegree && !(tp.chordFlags & kChordBorrow);
-        if (here || lit) cv.fill(x - 6, kShelfY + 4, kKeyW - 4, 26, here ? kCardStock : kSounding, 255, 6);
+        if (here || lit) cv.fill(x - 6, kShelfY + 4, kKeyW - 1, 26, here ? kCardStock : kSounding, 255, 6);
         cv.text(F::kMono400_16, x, kShelfY + 8, n.c_str(), here || lit ? kCardLine : kDim);
         cv.text(F::kDisplay600_16, x + 16, kShelfY + 8, name.c_str(), here || lit ? kDark : kInk, Align::Left, 0, kKeyW - 26);
     }

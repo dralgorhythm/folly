@@ -108,7 +108,7 @@ static void hand(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc, 
         const CardDef* d = cardOf(pj, comes ? comes : table.idAt((CardSlot)s), own);
         const int x = sx0 + s * (kBigW + kBigGap);
         const uint32_t ms = ui.laid(s);   // one that has just come falls the last of its way
-        const int up = (int)(kFalls - kFalls * ms * ms / (Ui::kLayMs * Ui::kLayMs));
+        const int up = comes ? 0 : (int)(kFalls - kFalls * ms * ms / (Ui::kLayMs * Ui::kLayMs));   // (one that waits lies still, whole under its veil)
         if (d) drawCard(cv, x, kTop - up, kBigW, kBigH, *d, true, false, acc, up);
         else {
             const bool any = offers(cv, pj, (CardSlot)s, x, kTop, kBigW, kBigH);

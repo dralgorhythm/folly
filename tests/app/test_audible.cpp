@@ -28,7 +28,7 @@ using namespace app::v10;
 namespace col = engines::colour;
 
 namespace {
-constexpr double kRate = 48000.0, kFloorDb = -70.0;   // a change quieter than this under the mix counts as none
+constexpr double kRate = 44100.0, kFloorDb = -70.0;   // a change quieter than this under the mix counts as none
 constexpr int kBlock = 32, kKick = 0, kTone = 1, kGate = 120, kBlocks = 1200;   // 0.8 s: two kicks and a delay's first repeats
 int failures = 0, checks = 0;
 
@@ -342,7 +342,7 @@ void testPumpNewKick() {
 void testTempTail() {
     static Project pj;
     static SampleLib lib;
-    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400;   // the second note's step; blocks
+    constexpr int kSecond = 8, kPress = 60, kUp = 300, kEnd = 2400, kNext = 300;   // the second note's step; blocks, the last of them how much of that note is compared
     enum { Held, LetGo, Never, Runs };
     std::vector<float> out[Runs];
     int second = 0;
@@ -385,8 +385,8 @@ void testTempTail() {
         for (int i = from; i < to; ++i) { d += (out[a][i] - out[b][i]) * (out[a][i] - out[b][i]); s += out[a][i] * out[a][i]; }
         return 10 * log10((d + 1e-20) / (s + 1e-20));
     };
-    const int up = kUp * kBlock, end = kEnd * kBlock, on = second - 2 * kBlock;
-    const double kept = apart(Held, LetGo, up, on), teeth = apart(Held, Never, up, on), next = apart(Never, LetGo, second + (end - second) / 2, end);
+    const int up = kUp * kBlock, on = second - 2 * kBlock;
+    const double kept = apart(Held, LetGo, up, on), teeth = apart(Held, Never, up, on), next = apart(Never, LetGo, second, second + kNext * kBlock);
     printf("TEMP let go under a note: the note moves by %.0f dB (going home would be %.0f), the next plays home to %.0f dB\n", kept, teeth, next);
     ++checks;
     if (kept < -100 && teeth > -20 && next < -40) return;
