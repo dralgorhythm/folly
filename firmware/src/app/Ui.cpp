@@ -1042,7 +1042,7 @@ void Ui::keyDown(Key k) {
     if (learnKey(k)) return;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
-    if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets ? Key::Clear : Key::Ok)) letAskGo();
+    if (k != Key::Shift && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift))) letAskGo();   // (the small ring alone is the lane's)
     const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
     if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
@@ -1698,7 +1698,8 @@ void Ui::addKey() {
         tp_.reread = (uint16_t)(tp_.reread | 1u << li);   // (the step before read its next step as it was, #456)
     }
     if (worlds) finds_.printed(pj_, gi, li);
-    if (lost) say(Toast::PrintedLocksLost, lost);
+    if (!ph && plan.window > plan.len) say(Toast::PrintedBars, plan.len / cap::kStepsPerBar);   // (a lane holds no more: they come round again)
+    else if (lost) say(Toast::PrintedLocksLost, lost);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
 }

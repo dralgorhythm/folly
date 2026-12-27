@@ -384,6 +384,44 @@ static void edges() {
     }
 }
 
+// A lane that plays beside its World, kept and given back to it: the World's hits are in the steps now, and they sound once. And a Ground longer than a
+// lane says how much of it was kept.
+static void backToItsWorld() {
+    play::Script s;
+    std::string err;
+    play::parseScript("project demo\nseed 1\nbars 6\n1.1.0 key Play tap\n", "back", s, err);
+    play::Runner r(s);
+    r.run(s);
+    Ground& g = r.pj->grounds[r.tp.pat];
+    LaneHead& h = g.lanes[2];
+    ok(heardFrom(h) == SRC_WORLD && h.combine == COMB_BOTH, "the demo's hat plays beside its World");
+    const int slot = h.world, channel = h.channel;
+    r.ui->keyDown(Key::Shift);
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Add);
+    r.ui->keyUp(Key::Add);
+    ok(heardFrom(h) == SRC_STEPS && has(r.ui->toast(), "LANE 3 PRINTED"), std::string("kept: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    r.ui->keyDown(Key::Osc1);   // the sine key held, and the lane's own: back into the World on show
+    r.ui->layerDown(2);
+    r.ui->layerUp(2);
+    r.ui->keyUp(Key::Osc1);
+    ok(heardFrom(h) == SRC_WORLD && h.world == slot && h.channel == channel && !ownSounds(h), "back in its World, and its kept steps rest");
+}
+
+static void longGround() {
+    play::Script s;
+    std::string err;
+    play::parseScript("project demo\nseed 1\nbars 10\n1.1.0 key Play tap\n", "long", s, err);
+    play::Runner r(s);
+    r.pj->grounds[0].bars = 8;
+    r.run(s);
+    r.ui->keyDown(Key::Add);
+    r.ui->keyUp(Key::Add);
+    ok(has(r.ui->toast(), "ONLY 4 BARS KEPT"), std::string("a Ground of 8 bars: ") + (r.ui->toast() ? r.ui->toast() : ""));
+}
+
 // ---- 4. PRINT never takes a step it has not heard (fresh audit, ergonomics 3): pressed at every beat from PLAY on, and into the next Ground, a lane is
 // either left alone, and the panel says why, or it has a whole pass
 static void wholePass() {
@@ -426,6 +464,8 @@ int main() {
     undoUnderPhrase();
     edges();
     wholePass();
+    backToItsWorld();
+    longGround();
     printf("feel 5 %s\n", five ? "pass" : "fail");
     printf("%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
