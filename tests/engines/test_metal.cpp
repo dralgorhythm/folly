@@ -180,6 +180,19 @@ static void testListens() {
 }
 
 // A closed hit on an open hat's lane chokes it: the open tail is gone after the declick, and the cut is no larger than a clean re-strike.
+// VEL BRIGHT: a soft hit is darker, a full one is what it was.
+static void testVelBright() {
+    int16_t v[metal::kParams];
+    std::memcpy(v, presetValues(metal::kDesc, "CYMBAL"), sizeof v);
+    const auto bright = [&](int vel) { enginehost::Lane L(metal::kDesc, v); return centroid(enginehost::play(L, {{0, vel, 60}}, ms(200)), ms(100)); };
+    const double hard = bright(127), soft = bright(40);
+    CHECK(std::fabs(soft / hard - 1.0) < 0.01);   // at rest velocity is loudness alone
+    v[metal::VEL_BRIGHT] = 1000;
+    std::printf("  VEL BRIGHT: a soft hit's centroid %.0f to %.0f Hz\n", soft, bright(40));
+    CHECK(std::fabs(bright(127) / hard - 1.0) < 0.001 && bright(40) < 0.8 * soft && bright(90) > bright(40));
+    CHECK(allClean(enginehost::hitOnce(metal::kDesc, v, ms(200))));
+}
+
 static void testChoke() {
     const int16_t* o = presetValues(metal::kDesc, "OPEN HAT");
     const int16_t* c = presetValues(metal::kDesc, "CLOSED HAT");
@@ -259,7 +272,7 @@ static void testFalseTones() {
     CHECK(off < 1e-3 * tot);
 }
 
-static const int16_t kBowl[] = {metal::kPlate, 880, 420, metal::kTriangle, 100, 0, 960, 1060, 300, 2600, 900, 1160, 0, 1800, 600};   // Temple Bowl (content/engines)
+static const int16_t kBowl[] = {metal::kPlate, 880, 420, metal::kTriangle, 100, 0, 960, 1060, 300, 2600, 900, 1160, 0, 1800, 600, 0};   // Temple Bowl (content/engines)
 static_assert(sizeof kBowl / sizeof kBowl[0] == metal::kParams, "a value per knob");
 
 // W17: a bowl at C6 has nothing of its own under 2 kHz (its lowest tone is at 5.3, the ring's lowest at 2.5): what is there has folded back.
@@ -307,6 +320,7 @@ int main() {
     testHighBowl();
     testKeysLevel();
     testListens();
+    testVelBright();
     testChoke();
     testShedAndLanes();
     std::printf("metal: %d checks, %d failed\n", gChecks, gFail);

@@ -242,7 +242,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
 | resolver.idle | 1345 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
 | resolver.note | 1616 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
-| engine.fm | 2325 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
+| engine.fm | 2406 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
 | engine.bow | 3724 | Bow engine, CELLO (two delay lines with the bow between them, coefficients twice a block), one lane re-struck every 8 blocks |

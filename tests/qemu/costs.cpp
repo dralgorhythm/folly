@@ -149,7 +149,7 @@ int main() {
     lib->count = 1;
     using namespace engines;
     sweep({prism::kDesc, 64, 2, 0}, true);
-    sweep({fm::kDesc, 64, 2, 0}, false);
+    sweep({fm::kDesc, 64, 2, 0}, true);
     sweep({modal::kDesc, 8, 8, 0}, false);
     sweep({metal::kDesc, 64, 2, 0}, true);
     sweep({string::kDesc, 64, 3, 0}, true);

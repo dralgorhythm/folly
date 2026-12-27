@@ -475,20 +475,25 @@ HI FREQ: Where the upper band sits.
 HI RES: How narrow it is.
 HI DECAY: How long it lasts.
 HI LEVEL: How loud it is.
+VEL BRIGHT: Soft hits are darker, not only quieter.
 
 [FM]
 RATIO: Whole numbers are sweet, the ones between are bells.
 FINE: Slightly out, for movement.
 INDEX: How bright it is.
 IDX DECAY: How fast the brightness fades.
+IDX HOLD: How much of the brightness stays when IDX DECAY has run.
 FEEDBACK: Adds an edge.
 VEL IDX: Harder hits are brighter.
+KEY IDX: High notes are rounder, low ones keep their edge.
 TUNE: The pitch.
 ATTACK: How slowly it starts.
 DECAY: How long it rings.
 SUSTAIN: How loud it holds. At 0 it is struck, not held.
 RELEASE: How long it lasts after the step.
 CHORD: A whole chord from one voice.
+BEND: How far off its pitch each note starts, above or below.
+BEND TIME: How long it takes to arrive.
 
 [MODAL]
 HARDNESS: From a soft mallet to a hard stick.

@@ -15,6 +15,7 @@ namespace metal {
 enum Param : uint8_t {
     SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF,                       // EXCITE: the cluster
     LO_FREQ, LO_RES, LO_DECAY, LO_LEVEL, HI_FREQ, HI_RES, HI_DECAY, HI_LEVEL,   // BODY: the two bands, a row each
+    VEL_BRIGHT,                                                      // EXCITE
     kParams
 };
 constexpr int kBandStride = HI_FREQ - LO_FREQ;   // the HI band's params = the LO band's + this
@@ -24,7 +25,7 @@ enum Wave : uint8_t { kSquare, kTriangle };
 
 // Units: TUNE, the bands' FREQ and HPF in tenths of a MIDI semitone (690 = A4 440 Hz; HPF 0 is off). TUNE is the cluster's lowest oscillator.
 // SPREAD 0..1000: 500 is the set's own ratios, 0 puts every oscillator on TUNE, 1000 squares the ratios. RING, NOISE, LEVEL, RES 0..1000.
-// DECAY: ms from the hit to -60 dB.
+// DECAY: ms from the hit to -60 dB. VEL BRIGHT 0..1000: how much darker a soft hit is than a hard one (the bands stand lower; 0: only quieter).
 constexpr float kDeclickMs = 1.5f;   // a re-strike fades the old voice's last value out over this (kernel bounds: 1 to 2 ms)
 
 extern const EngineDesc kDesc;

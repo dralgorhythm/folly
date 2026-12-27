@@ -94,7 +94,12 @@ std::string facts() {
     }
     {
         Section s(o, "points", '{');   // the knobs of its own that a mover can turn (MOD)
-        for (int i = 0; i < engines::count(); ++i) s.row() << q(engines::at(i)->name) << ": " << list(cap::kListenPoints, [&](int k) { const char* n = engines::at(i)->listen[k].name; return n ? n : ""; });
+        for (int i = 0; i < engines::count(); ++i) {
+            const engines::EngineDesc& e = *engines::at(i);
+            int n = 0;
+            while (n < cap::kListenPoints && e.listen[n].name) ++n;   // the named ones come first
+            s.row() << q(e.name) << ": " << list(n, [&](int k) { return e.listen[k].name; });
+        }
     }
     {
         Section s(o, "lists", '{');   // every knob that picks from a list, by engine or effect and the table's own name for the knob

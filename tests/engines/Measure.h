@@ -334,6 +334,7 @@ inline void checkPoints(const char* unit, const engines::ListenPoint* pt) {
     const std::string e = checkIdList(here() + "/../core/ids/points.ids", pointRows(unit, pt));
     if (!e.empty()) std::printf("FAIL %s\n", e.c_str());
     CHECK(e.empty());
+    for (int i = 1; i < cap::kListenPoints; ++i) CHECK(!pt[i].name || pt[i - 1].name);   // no gap: a new point is the next one
 }
 
 // C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard; one in kRetired on none), and
@@ -363,6 +364,19 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
             ++onPage[k];
             if (face > 0 && (d.params[k].flags & core::kLive)) { std::printf("DEPTH %s: live %s is on face %d of its key\n", d.name, d.params[k].name, face + 1); ++deep; }
         }
+    }
+    std::vector<int> named((size_t)d.nPages, 0);
+    for (int pg = 0; pg < d.nPages; ++pg) {   // the page behind: another of this group, on neither side twice, and a name keeps its place
+        const int to = d.pages[pg].behind;
+        if (to == kNoPage) continue;
+        CHECK(to < d.nPages && to != pg);
+        if (to >= d.nPages) continue;
+        CHECK(d.pages[to].group == d.pages[pg].group && d.pages[to].behind == kNoPage && ++named[(size_t)to] == 1);
+        for (int a = 0; a < cap::kPageKnobs; ++a)
+            for (int b = 0; b < cap::kPageKnobs; ++b) {
+                const uint8_t front = d.pages[pg].knob[a], back = d.pages[to].knob[b];
+                if (a != b && front < d.nParams && back < d.nParams) CHECK(std::strcmp(d.params[front].name, d.params[back].name) != 0);
+            }
     }
     for (int g = 0; g <= (int)Group::Colour; ++g)
         if (faces[g] > cap::kFacesPerKey) { std::printf("DEPTH %s: %d faces behind key %d (bias: %d)\n", d.name, faces[g], g, cap::kFacesPerKey); ++deep; }

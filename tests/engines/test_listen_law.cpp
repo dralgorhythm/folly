@@ -43,6 +43,7 @@ static void engine(const EngineDesc& d) {
     constexpr int kLen = 9600;
     for (int p = 0; p < cap::kListenPoints; ++p) {
         const ListenPoint& pt = d.listen[p];
+        if (!pt.name && p) continue;   // (an engine names as many as it has)
         CHECK(pt.name && pt.knob[0] < d.nParams && (pt.knob[1] == kNoParam || pt.knob[1] < d.nParams));
         double miss = 0, moved = 0, worst = 0;
         std::string at;

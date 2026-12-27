@@ -214,7 +214,7 @@
 "points": {
   "DRUM": ["PITCH", "DECAY", "BALANCE", "BEND"],
   "METAL": ["DECAY", "TONE", "SPREAD", "NOISE"],
-  "FM": ["INDEX", "RATIO", "FEEDBACK", "DECAY"],
+  "FM": ["INDEX", "RATIO", "FEEDBACK", "DECAY", "IDX HOLD", "BEND"],
   "MODAL": ["DECAY", "POSITION", "HARDNESS", "TUNE"],
   "STRING": ["DECAY", "POSITION", "HARDNESS", "TUNE"],
   "PRISM": ["TIMBRE", "MORPH", "CUTOFF", "DECAY"],

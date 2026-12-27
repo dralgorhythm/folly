@@ -37,7 +37,8 @@ constexpr uint8_t kNoParam = 0xFF;
 enum class Group : uint8_t { Excite, Body, Colour };
 constexpr uint8_t kNoPage = 0xFF;
 // behind: the index in pages[] of the page whose knobs lie behind these, place for place (the panel shows them while the knob key is held, and these behind
-// them there). A knob of one name keeps its place on both. kNoPage: a page with none, or one that another names.
+// them there): a page of the same group that names none itself and that no other names. A knob of one name keeps its place on both. kNoPage: a page with none,
+// or one that another names. An engine's first Colour page names nothing: it lies behind the host's shared COLOUR page.
 struct PageDef { const char* name; Group group; uint8_t knob[cap::kPageKnobs]; uint8_t behind = kNoPage; };
 
 enum ListenMode : uint8_t { kSmooth = 1, kPerHit = 2, kPerBar = 4 };
@@ -51,7 +52,7 @@ struct ListenPoint {
     ListenLaw law;
     int16_t by;
 };
-struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode
+struct ModIn  { float listen[cap::kListenPoints]; float bend, wheel, pressure; uint32_t t; };   // listen[] in -1..1, held by the host per mode: cap::kListenPoints of them, and an engine reads those it names
 // bend: octaves, signed, 0 at rest: the MIDI wheel's (audio/Instrument.cpp scales it) and what moves the lane's PITCH, added up by the host. An
 // engine with kBends moves its sounding notes by it at control rate (GRAIN: its new grains); at 0 it changes no sample.
 // t: the lane's sample clock at this segment's start, for what moves with time across a lane's notes: every note
@@ -119,7 +120,7 @@ struct EngineDesc {
     uint16_t        voiceBytes;                 // <= cap::kVoiceBytes
     uint32_t        arenaBytes;                 // SDRAM per lane, taken in init only
     uint8_t         flags;                      // EngineFlag
-    ListenPoint     listen[cap::kListenPoints];
+    ListenPoint     listen[cap::kListenPoints]; // the named ones first, no gap
 
     void  (*init   )(void* arena, const HitCtx&);
     // int16 values in (nParams of them), physical units out. Runs when a value changes or a note with locks starts. Never per block.

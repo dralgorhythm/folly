@@ -33,3 +33,5 @@ string.1 POSITION
 string.2 HARDNESS
 string.3 TUNE
 sampler.0 CUTOFF
+fm.4 IDX_HOLD
+fm.5 BEND

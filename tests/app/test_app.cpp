@@ -8661,7 +8661,7 @@ static void testListenMarks() {
             Sound& so = r.pj->sounds[0];
             makeSound(so, d.id, engines::paramsOf);
             for (const uint8_t k : pt.knob) if (k != engines::kNoParam) so.params[k] = (int16_t)((d.params[k].lo + 3 * d.params[k].hi) / 4);
-            so.movers[p] = moverOn(MSRC_ZERO, (uint8_t)p, -600, MFOL_PER_HIT);
+            so.movers[0] = moverOn(MSRC_ZERO, (uint8_t)p, -600, MFOL_PER_HIT);
             r.sv.listenNow[p] = -0.3f;
             int want = 0, marks = 0;
             for (const uint8_t k : pt.knob) want += k != engines::kNoParam;

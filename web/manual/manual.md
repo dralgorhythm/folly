@@ -525,7 +525,7 @@ A mover that reads a world, the bar or `ENERGY` can take its time: `GLIDE`, wher
 
 The whole mix has four movers of its own, in gold: hold {{key:SHIFT}} and press {{key:MOD}}. They sweep its `FILTER`, widen it, lift its highs or send the echoes into the reverb, and the kick can work them as it works a lane's. Holding {{key:MOD}} and turning a gold knob starts one too. They belong to the song, and a kit brings its own along with its effects: `CONCRETE ROOM`, `VELVET ROPE` and `TIDE TABLE` each show them another way. `FILTER` and `RESO` move only while the mix's `MODEL` is `FILTER`.
 
-Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH, COMP and PUMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds four knobs of its own:
+Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH, COMP and PUMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds knobs of its own:
 
 {{points}}
 

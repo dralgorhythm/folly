@@ -18,6 +18,7 @@ namespace {
 using lean::kCtl;                  // pitch, spread and band cutoffs move every kCtl samples when a listen moves them
 constexpr float kCoherent = 0.5f;      // spread exponent (SPREAD 250) under which the cluster starts to sum in phase
 constexpr float kCoherentCut = 0.3f;   // the bands' cut at SPREAD 0 (3 dB)
+constexpr float kVelOctaves = 2.0f;    // VEL BRIGHT at its top: how far the softest hit's bands stand under the hardest's
 constexpr float kIdle = dsp::kTailEnd;   // a band's envelope below this is over (-60 dB, engines/EngineDsp.h)
 // Six squares make a dense, noise-like band: its last sample over -60 dB of the hit's spiky first peak lands 5 to 10% before the envelope's own
 // -60 dB point (measured on the 808 presets); a tonal cluster (two squares, or triangles) tracks its envelope. tail() reports the sound's, as
@@ -56,6 +57,7 @@ struct Patch {
     float spread;        // the ratios' exponent: 1 = the set's own
     float ring, noise;
     float hpHz;
+    float velBright;     // octaves the bands fall for the softest hit
     float work;          // what the oscillators cost, in voice units (cost)
     lean::SvfCoef hp;
     BandPatch b[kBands];
@@ -75,6 +77,7 @@ struct Voice {
     lean::Svf hp;
     uint32_t rng;
     float vel, pitchMul;
+    float velTone;                        // octaves the bands stand under their FREQ for this hit's velocity
     float pitchNow, spreadNow, toneNow;   // the bend and the listen values the increments and the band coefficients were made for
     float off, offStep; int32_t offN;     // the re-strike declick: the old voice's last value, faded to 0
     float last;
@@ -100,6 +103,7 @@ void compile(const int16_t* v, const HitCtx& ctx, void* out) {
     P.ring = (float)v[RING] * 0.001f;
     const float nz = (float)v[NOISE] * 0.001f;
     P.noise = nz * nz;   // the knob's low half stays a tint
+    P.velBright = (float)v[VEL_BRIGHT] * 0.001f * kVelOctaves;
     P.hpOn = v[HPF] > 0;
     P.hpHz = dsp::hzOfTune(v[HPF]);
     P.hp = lean::svfCoef(P.hpHz, 0.7071f, P.sr);
@@ -204,7 +208,8 @@ void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {
     new (&v) Voice();   // (in place: v = Voice{} is built on the stack and copied)
     v.pitchMul = ev.note >= 0 || ev.detune ? lean::fastExp2(((float)(ev.note >= 0 ? ev.note - 60 : 0) + (float)ev.detune * 0.01f) * (1.0f / 12.0f)) : 1.0f;   // detune: cents (design L22)
     setIncs(v, P, 0.0f, P.spread);
-    setBands(v, P, 0.0f);
+    v.velTone = -P.velBright * (1.0f - dsp::hardOf(ev.vel));
+    setBands(v, P, v.velTone);
     for (int k = 0; k < kBands; ++k) {
         v.b[k].env = P.b[k].on ? 1.0f : 0.0f;
         v.b[k].decayK = P.b[k].decayK;
@@ -386,7 +391,7 @@ void cluster(Voice& v, const Patch& P, float noise, float* buf, int m) {
 uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod, float* l, float* r, int n) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const float spread = fmaxf(P.spread + mod.listen[2], 0.0f);   // SPREAD: +-500 of the knob
-    const float toneOct = mod.listen[1];                          // TONE: the bands +-1 octave
+    const float tone = mod.listen[1];                          // TONE: the bands +-1 octave
     const float noise = lean::fclamp(P.noise + mod.listen[3], 0.0f, 1.0f);   // NOISE: added to the mix
     uint32_t alive = 0;
     for (int vi = 0; vi < nv; ++vi) {
@@ -405,7 +410,7 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
             if (v.ctl == 0) {   // on the control grid, so the segment sizes never move a sample
                 for (Band& b : v.b) if (b.env < kIdle) b.env = 0.0f;
                 if (spread != v.spreadNow || mod.bend != v.pitchNow) setIncs(v, P, mod.bend, spread);
-                if (toneOct != v.toneNow) setBands(v, P, toneOct);
+                if (tone + v.velTone != v.toneNow) setBands(v, P, tone + v.velTone);
                 v.ctl = kCtl;
             }
             const int m = n - i < v.ctl ? n - i : v.ctl;
@@ -469,9 +474,10 @@ constexpr ParamDef kParamDefs[kParams] = {
     {"LO DECAY", 5, 8000, 40, Display::Ms, kLv, nullptr},         {"LO LEVEL", 0, 1000, 500, Display::Permille, kLv | kLowFine, nullptr},
     {"HI FREQ", 0, 1350, 1190, Display::Pitch, kLv | kHighFine, nullptr},     {"HI RES", 0, 1000, 400, Display::Permille, kLv, nullptr},
     {"HI DECAY", 5, 8000, 60, Display::Ms, kLv, nullptr},         {"HI LEVEL", 0, 1000, 900, Display::Permille, kLv | kLowFine, nullptr},
+    {"VEL BRIGHT", 0, 1000, 0, Display::Permille, 0, nullptr},
 };
 constexpr PageDef kPages[] = {
-    {"EXCITE", Group::Excite, {SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF, kNoParam}},
+    {"EXCITE", Group::Excite, {SET, TUNE, SPREAD, WAVE, RING, NOISE, HPF, VEL_BRIGHT}},
     {"BODY",   Group::Body,   {LO_FREQ, LO_RES, LO_DECAY, LO_LEVEL, HI_FREQ, HI_RES, HI_DECAY, HI_LEVEL}},
 };
 

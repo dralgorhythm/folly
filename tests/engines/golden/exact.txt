@@ -105,6 +105,10 @@ engine.DRUM TUNE B.hi 831894f3df8713d8
 engine.DRUM TUNE B.lo 34520234a76b26eb
 engine.DRUM default 66c1fc0a4cc9832c
 engine.FM ATTACK.hi c09e88cb7a81b548
+engine.FM BEND TIME.hi 605c97aebfddb9bf
+engine.FM BEND TIME.lo 605c97aebfddb9bf
+engine.FM BEND.hi ea247c5353100215
+engine.FM BEND.lo 1add1d1e24ca0203
 engine.FM CHORD.hi e9d1315509aa075b
 engine.FM DECAY.hi 7f716ec7e3680c11
 engine.FM DECAY.lo 67342627673a994b
@@ -113,8 +117,10 @@ engine.FM FINE.hi 5b03ed2f2802f000
 engine.FM FINE.lo 34a4d2e025e09db0
 engine.FM IDX DECAY.hi b6674666be7cb38d
 engine.FM IDX DECAY.lo 845b5ddea817d0e0
+engine.FM IDX HOLD.hi d562f4ede699d4d5
 engine.FM INDEX.hi d5cf071de2dd8417
 engine.FM INDEX.lo be3e46a79d77d9fc
+engine.FM KEY IDX.hi 605c97aebfddb9bf
 engine.FM RATIO.hi 30b61ca5509523d5
 engine.FM RATIO.lo 34a4d2e025e09db0
 engine.FM RELEASE.hi 605c97aebfddb9bf
@@ -178,6 +184,7 @@ engine.METAL SPREAD.hi e99603ee90388f91
 engine.METAL SPREAD.lo 291a597cf72119fe
 engine.METAL TUNE.hi 1e2b78dab0d4d86e
 engine.METAL TUNE.lo 491a910b7adfba27
+engine.METAL VEL BRIGHT.hi 56d782e3915efd6f
 engine.METAL WAVE.hi 21a9f877c0ce1b7a
 engine.METAL default 2966f4625da1abc7
 engine.MODAL BEND TIME.hi c96ed5faaeb4c98a
