@@ -57,7 +57,7 @@ struct PorchScene {
 };
 void drawPorch(Canvas& cv, const PorchScene& s);
 // The credits (app/Thanks.h), late on the same shore: under the word from the start-up picture, or a name, a paper boat with a candle goes out along the far
-// light's road for each thank-you, and stays out there with the others. When yours has got there, the far window comes on
+// light's road for each thank-you, and stays out there with the others. When all have got there, the far window comes on
 struct ThanksScene {
     static constexpr uint32_t kAshore = ~0u;   // a boat that has not gone
     const Backdrop* cast = nullptr;

@@ -333,24 +333,20 @@ void thanks(Canvas& cv, const app::Thank& k, float a01) {
 }  // namespace
 
 void drawThanks(Canvas& cv, const ThanksScene& s) {
-    constexpr int kLast = app::kThankCount - 1;
     const float t = (float)(s.ms % 628319u) * 0.001f;
     quiet(cv, t);
     stand(cv, s.cast, kShore.boathouse, 0);
-    const uint32_t yours = s.boatMs[kLast];
-    if (yours != ThanksScene::kAshore && yours > kSailMs) {   // they have seen it
-        const float on = clamp1((float)(yours - kSailMs) / 900.0f);
+    uint32_t went = ThanksScene::kAshore;   // since the last one
+    bool all = true;
+    for (const uint32_t ms : s.boatMs) { all &= ms != ThanksScene::kAshore; if (ms < went) went = ms; }
+    if (all && went > kSailMs) {   // every one is there, and they have seen them
+        const float on = clamp1((float)(went - kSailMs) / 900.0f);
         glow(cv, kShore.far.x, kShore.far.y, 13.0f, 0.5f * on);
         pane(cv, kShore.farPane, on);
         road(cv, 0.6f * on, t);
     }
     lantern(cv, 0.0f, 0.42f);
-    uint32_t went = ThanksScene::kAshore;   // since the last one
-    for (int i = 0; i <= kLast; ++i) {
-        if (s.boatMs[i] == ThanksScene::kAshore) continue;
-        boat(cv, s.boatMs[i], kMoored[i], t, (float)i);
-        if (s.boatMs[i] < went) went = s.boatMs[i];
-    }
+    for (int i = 0; i < app::kThankCount; ++i) if (s.boatMs[i] != ThanksScene::kAshore) boat(cv, s.boatMs[i], kMoored[i], t, (float)i);
     stand(cv, s.cast, kShore.you, (went > 250 && went < 2600 ? Looking : Resting) * kYouStep);   // you look after it, and Fern is pleased
     stand(cv, s.cast, kShore.drum, 0);
     const float wag = went < 2600 ? (1.0f - (float)went / 2600.0f) * (0.5f - 0.5f * cosf((float)went * 0.0132f)) : 0.0f;

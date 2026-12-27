@@ -35,28 +35,33 @@ class CreditsMode final : public ModeController {
         return true;
     }
 
-    void entered(uint32_t now) { who_ = -1; out_ = 0; since_ = now; }
-    void tick(uint32_t now) { if (who_ < kThankCount - 1 && whoMs(now) >= kStaysMs) thank(who_ + 1, now); }
+    void entered(uint32_t now) { who_ = -1; out_ = 0; since_ = lastAt_ = now; }
+    void tick(uint32_t now) {   // the first that is still ashore, whichever were sent by hand
+        if (whoMs(now) < kStaysMs) return;
+        for (int i = 0; i < kThankCount; ++i) if (!out(i)) { thank(i, now); return; }
+    }
     void thank(int boat, uint32_t now) {
         if (boat == who_) return;
         who_ = (int8_t)boat;
         since_ = now;
         if (boat < 0 || out(boat)) return;
-        wentAt_[boat] = now;
+        const uint32_t next = lastAt_ + kApartMs;   // one behind the other, however fast THANKS is turned
+        wentAt_[boat] = lastAt_ = out_ && (int32_t)(next - now) > 0 ? next : now;
         out_ |= (uint8_t)(1u << boat);
     }
     int who() const { return who_; }          // whose name is up, of kThanks; -1: the title
     uint32_t whoMs(uint32_t now) const { return now - since_; }   // ... since when
     bool out(int boat) const { return out_ >> boat & 1; }
     uint8_t allOut() const { return out_; }   // a bit each
-    uint32_t outMs(int boat, uint32_t now) const { return now - wentAt_[boat]; }
+    uint32_t outMs(int boat, uint32_t now) const { return (int32_t)(now - wentAt_[boat]) > 0 ? now - wentAt_[boat] : 0; }
 
    private:
     static constexpr uint32_t kStaysMs = 6500;   // a name, if nobody turns on
+    static constexpr uint32_t kApartMs = 300;
     Panel& p_;
     int8_t who_ = -1;
     uint8_t out_ = 0;                            // wentAt_ is set
-    uint32_t since_ = 0, wentAt_[kThankCount] = {};
+    uint32_t since_ = 0, lastAt_ = 0, wentAt_[kThankCount] = {};
 };
 
 }  // namespace app

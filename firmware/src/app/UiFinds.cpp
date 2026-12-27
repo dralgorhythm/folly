@@ -37,7 +37,9 @@ void Ui::findsTick() {
 
 bool Ui::findsKey(int i) {
     if (onCredits()) {   // a lane key for each boat
-        if (i < kThankCount) { creditsMode_.thank(i, clock_.nowMs()); dirty(); }
+        if (i >= kThankCount) return false;
+        creditsMode_.thank(i, clock_.nowMs());
+        dirty();
         return true;
     }
     if (!onFinds()) return false;

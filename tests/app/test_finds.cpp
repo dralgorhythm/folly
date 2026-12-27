@@ -646,7 +646,17 @@ void theCredits() {
     r->ui->layerDown(4); r->ui->layerUp(4);
     ok(page.who() == 4 && page.out(4) && !page.out(3), "opened again they are ashore, and a lane key sends its own at once");
     r->ui->layerDown(9); r->ui->layerUp(9);
-    ok(page.who() == 4 && r->ui->onCredits(), "a lane key without a boat does nothing there");
+    ok(page.who() == 4 && r->ui->sel() == 9, "a lane key without a boat picks its lane, as on FINDS");
+    for (int i = 0; i < 4; ++i) wait(*r, 6600);
+    ok(page.out(0) && page.out(3), "the ones before it still go, by themselves");
+    r->key(Key::Lane); r->key(Key::Info);
+    for (int i = 0; i < 3; ++i) r->shiftKey(Key::Right);
+    r->ui->turn(0, 8);
+    ok(page.who() == kThankCount - 1, "THANKS turned to the end shows the last");
+    r->key(Key::Glob); wait(*r, 3000); r->key(Key::Glob);
+    ok(r->ui->onCredits() && page.who() == -1 && !page.allOut(), "back by the key that left it, it starts over");
+    for (int i = 0; i < kThankCount; ++i) r->ui->turn(0, 1);
+    for (int i = 1; i < kThankCount; ++i) ok(page.outMs(i - 1, r->sv.now + 9000) == page.outMs(i, r->sv.now + 9000) + 300, "and swept, the boats still go one behind the other");
     ok(r->sv.findsWrites == 0, "nothing of it goes to the card");
 }
 
