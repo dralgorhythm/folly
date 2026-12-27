@@ -2805,6 +2805,7 @@ void Ui::layerDown(int i) {
     }
     if (showTook(kShowLanes + i, true)) return;
     if (exportSess_.running()) return;
+    refused_ = Refused{};
     songs_.whole();
     ownSounds();
     touched();

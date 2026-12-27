@@ -2807,6 +2807,22 @@ static void testLearn() {
         cc(r, 20, 127);
         ok(thrown(), "rested, it throws lane 1 again");
         cc(r, 20, 0);
+        const auto asked = [&] { r.sv.now += 1100; r.home(); r.ui->keyDown(Key::Info); r.ui->turn(0, 1); r.ui->keyUp(Key::Info); ok(has(r.toast(), "NO CONTROLLER FOR TEMPO"), r.toast()); };
+        asked();
+        cc(r, 20, 0);
+        ok(!thrown(), "a throw is let go, whatever was asked");
+        cc(r, 90, 5); cc(r, 23, 127);
+        ok(!(r.ui->thrown(0) & 8), "one with no job twitched: the next is still the one that was meant");
+        asked();
+        r.ui->layerDown(1); r.ui->layerUp(1);
+        cc(r, 23, 127);
+        ok(r.ui->thrown(0) & 8, "a lane key ends the wait too");
+        cc(r, 23, 0);
+        r.mix(); learn(r, 0); cc(r, 74, 0);
+        const int16_t level = r.pj->sounds[1].colour[engines::colour::LEVEL];
+        asked();
+        cc(r, 74, 127);
+        ok(r.pj->sounds[1].colour[engines::colour::LEVEL] != level, "a controller that has a knob turns it, whatever was asked");
         learn(r, 0);   // TEMPO; the next key lets it go
         r.key(Key::Lane);
         cc(r, 20, 127);

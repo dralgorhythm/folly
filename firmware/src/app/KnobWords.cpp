@@ -1,5 +1,7 @@
 #include "app/KnobWords.h"
 
+#include <string.h>
+
 #include "app/FxParams.h"
 #include "app/ParamIds.h"
 #include "app/SongMoves.h"
@@ -33,20 +35,21 @@ const char* colourPage(int i) {
     }
 }
 
-// The face of a sound key that holds a knob: a sampler's by its page, an engine's by the row's list
-const char* soundPage(core::UnitId engine, int index) {
+// The face of a sound key that holds a knob, behind the key's own name as the pill has it ("BODY · FILTER 2"): a sampler's by its page, an engine's by the row's list
+void soundPage(core::UnitId engine, int index, Text& out) {
     const bool sampler = engine == core::unit::Sampler;
     const int from = sampler ? kLanePageIds[index / kParamsPerPage] : -1, page = from == PG_MOD ? PG_SFLT : from;   // (what is left of MOD is on FILTER: pageKnob)
     int n = 0;
     const engines::PageDef* const pages = enginePages(engine, &n);
+    const auto say = [&](Place p, const char* face) { if (strcmp(viewOf(p).name, face)) out.add(viewOf(p).name).add(GLYPH_DOT); out.upper(face); };
     for (const Place p : {Place::Excite, Place::Body, Place::Colour})
         for (int f = 0; f < facesOf(p, engine); ++f) {
             const Face at = faceOf(p, engine, f);
-            if (sampler) { if (at.page == page) return at.name; continue; }
+            if (sampler) { if (at.page == page) { say(p, at.name); return; } continue; }
             if (at.page < kFaceEngine || enginePageOf(at.page) >= n) continue;
-            for (const uint8_t k : pages[enginePageOf(at.page)].knob) if (k == index) return at.name;
+            for (const uint8_t k : pages[enginePageOf(at.page)].knob) if (k == index) { say(p, at.name); return; }
         }
-    return engineName(engine);
+    out.upper(engineName(engine));
 }
 
 }  // namespace
@@ -64,7 +67,7 @@ DBOY_COLD KnobWords knobWords(const Project& pj, const SongKnob& k) {
                 const char* const now = here && def && d && d->nameNow ? d->nameNow(pj.sounds[k.at].params, k.index) : nullptr;
                 w.knob.upper(now ? now : def ? def->name : "KNOB");
             }
-            w.page.upper(soundPage(k.unit, k.index));
+            soundPage(k.unit, k.index, w.page);
             break;
         }
         case MoveKind::Colour: w.knob.upper(def ? colourLabel(pj, k.index) : "KNOB"); w.page.upper(colourPage(k.index)); break;

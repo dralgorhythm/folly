@@ -3,6 +3,8 @@
 #include "app/KnobWords.h"
 #include "app/Toasts.h"
 
+#include <string.h>
+
 // MIDI DIN control (#400; the map is midi/ControlMap.h, the table for players docs/MIDI.md). A switcher or controller does what the panel's own
 // keys do, through the same paths: PC is a slot LOAD (stops what plays; one undo takes it back), CC69 picks a Ground (playing, it queues for the
 // end of this one), PUNCH is the FX desk's knob, a THROW is a latched throw into slot A or B (the screen shows it; FX + the lane key lets it go too).
@@ -16,7 +18,6 @@ static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((u
 void Ui::midiIn(const midi::Event& e) {
     if (show_.on) return;   // (nobody is playing: a wire does not end the show, and changes nothing in it)
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
-        if (refusedMoves(e.data1, e.channel)) return;
         if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
         movedCc_ = {e.data1, e.channel, clock_.nowMs()};
@@ -25,7 +26,7 @@ void Ui::midiIn(const midi::Event& e) {
         if (i >= 0) { (learned_.at(i).knob.kind == KnobRef::Morph ? morphWant_ : learned_.at(i).want) = (int8_t)e.data2; return; }
     }
     midi::Control c;
-    if (midi::ControlMap::map(e, c)) midiControl(c);
+    if (midi::ControlMap::map(e, c) && !(e.type == midi::Type::ControlChange && refusedMoves(e, c))) midiControl(c);
 }
 
 // (noinline: its text must not lie on the stack under a knob's turn, which can end in a drawn screen)
@@ -142,25 +143,21 @@ bool Ui::learnAsk(const char* name) {
     return true;
 }
 
-// A knob that can't have a controller was asked for one. The controller moved next was meant for it, and does nothing until it rests: not its fixed job either.
+// A knob that can't have a controller was asked for one. The controller moved next was meant for it, so its fixed job (midi/ControlMap.h) waits until it
+// has rested. One that the player taught a knob, or that has no job, never comes here; and a throw let go is always let go.
 void Ui::refuse() {
-    say(Toast::NotLearnable, learnName_.c_str());
+    if (strcmp(learnName_.c_str(), "-")) say(Toast::NotLearnable, learnName_.c_str());   // (an empty place has said why)
     refused_ = {true, 0, 0, clock_.nowMs()};
 }
 
-bool Ui::refusedMoves(int cc, int channel) {
+bool Ui::refusedMoves(const midi::Event& e, const midi::Control& c) {
     constexpr uint32_t kAsksMs = 10000, kRestsMs = 1000;
+    if (c.what == midi::Ctl::Throw && !c.value) return false;
     const uint32_t now = clock_.nowMs(), since = now - refused_.at;
-    if (refused_.waits && since < kAsksMs) {
-        refuse();
-        movedCc_ = {cc, channel, now};   // (TAUGHT's foot says what it does otherwise)
-        dirty();
-        refused_ = {false, (int8_t)(cc + 1), (uint8_t)channel, now};
-        return true;
-    }
-    if (!refused_.waits && refused_.cc == cc + 1 && refused_.channel == channel && since < kRestsMs) { refused_.at = now; return true; }
-    refused_ = Refused{};
-    return false;
+    if (refused_.waits && since < kAsksMs) refuse();
+    else if (refused_.waits || refused_.cc != e.data1 + 1 || refused_.channel != e.channel || since >= kRestsMs) { refused_ = Refused{}; return false; }
+    refused_ = {false, (int8_t)(e.data1 + 1), e.channel, now};
+    return true;
 }
 
 bool Ui::learnKey(Key k) {

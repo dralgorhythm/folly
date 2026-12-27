@@ -23,7 +23,7 @@ std::string pageName(const Rig& r, const ViewRow& row, int face) {
     const core::UnitId engine = r.pj->sounds[r.ui->sel()].engine;
     switch (row.place) {
         case Place::Excite: case Place::Body: case Place::Colour:
-            if (r.ui->mode() == Mode::Sound) return faceOf(row.place, engine, face).name;
+            if (r.ui->mode() == Mode::Sound) { const std::string f = faceOf(row.place, engine, face).name; return f == row.name ? f : std::string(row.name) + GLYPH_DOT + f; }
             return r.ui->mixPages().name();
         case Place::Mix: return r.ui->mixPages().name();
         case Place::Fx:
