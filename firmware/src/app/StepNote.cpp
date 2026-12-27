@@ -18,8 +18,8 @@ void noteWords(const Project& pj, const Ground& g, int lane, const LaneNote& n, 
     const bool smp = pj.sounds[lane].engine == core::unit::Sampler, degree = stepDegree(pj, g, lane, n, c.value);
     c.label.add(smp && !degree ? "PITCH" : "NOTE");
     if (!degree) c.value.sgn(note);
-    if (smp) { if (!degree) c.value.add(" st"); return; }   // (its pitch is its sample's root, tuned to the key: no note to name)
-    const int m = stepPitch(pj, g, lane, n);   // what plays: a high root and +24 run out of notes
+    if (smp) { if (!degree) c.value.add(" st"); return; }   // a sample's root, tuned to the key: no note to name
+    const int m = stepPitch(pj, g, lane, n);   // what plays: +24 can run out of notes
     if (m >= 0) noteName(c.dest, m, pj);
 }
 
@@ -30,7 +30,7 @@ void stepChordName(const Project& pj, const Ground& g, int lane, const LaneNote&
     const int n = drawnNotes(pj, g, lane, note, chord, 0, 0, v), root = v[0];
     for (int k = 0; k < n; ++k) v[k] -= root;
     const int type = chordType(v, n);
-    for (const Chord& c : kChords) {   // (the knob's own word where there is one)
+    for (const Chord& c : kChords) {   // the knob's own word
         int iv[kMaxChordNotes];
         for (int k = 0; k < c.count; ++k) iv[k] = c.iv[k];
         if (c.count == n && chordType(iv, n) == type && type >= 0) { out.add(c.name); return; }
@@ -39,7 +39,7 @@ void stepChordName(const Project& pj, const Ground& g, int lane, const LaneNote&
 }
 
 int nextStepChord(const Project& pj, const Ground& g, int lane, const LaneNote& at, int chord, int dir) {
-    if (followOf(pj, g, lane) == Follow::Chord) return dir > 0 ? (chord ? chord : 1) : 0;   // (it is the Ground's chord, or one note of it)
+    if (followOf(pj, g, lane) == Follow::Chord) return dir > 0 ? (chord ? chord : 1) : 0;   // the Ground's chord, or one note
     int was[kMaxChordNotes], v[kMaxChordNotes];
     const int n = drawnNotes(pj, g, lane, at, chord, 0, 0, was);
     for (int c = chord + dir; c >= 0 && c < kChordCount; c += dir)

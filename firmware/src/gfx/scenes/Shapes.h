@@ -5,8 +5,7 @@
 
 #include "gfx/ArtPixel.h"
 
-// What the scenes share. Their marks are an art pixel (3 px) thick like the backdrops, but placed to the screen pixel, so a slow one glides and a
-// knob's every click moves it.
+// Marks are an art pixel (3 px) thick, but placed to the screen pixel, so slow ones glide.
 #include "gfx/Cast.h"
 #include "gfx/Moves.h"
 
@@ -15,40 +14,34 @@ namespace scenes {
 
 using art::kPx;
 constexpr float kPi = 3.14159265f;
-constexpr float kDb60 = 6.9078f;   // exp(-kDb60) is -60 dB: how every DECAY is given
+constexpr float kDb60 = 6.9078f;   // exp(-kDb60) is -60 dB, as every DECAY is given
 
 inline int nearest(float v) { return (int)floorf(v + 0.5f); }
-inline float root4(float v) { return sqrtf(sqrtf(v)); }   // a time as a distance: 1 ms and 4 s both to be seen, and a click near the top still a pixel
-inline float turns(float ms) { return logf(1.0f + ms * 0.05f); }   // a time as an angle, 0..6: it goes on by as much each click, as the knob does (app/KnobTravel.h)
+inline float root4(float v) { return sqrtf(sqrtf(v)); }   // a time as a distance: 1 ms and 4 s both show
+inline float turns(float ms) { return logf(1.0f + ms * 0.05f); }   // a time as an angle, 0..6: even clicks (app/KnobTravel.h)
 
-// How much is left of a fall of `decayMs`, 1..0, as the eye can follow it: a hit of 60 ms is over before the display's second frame, and what it
-// lit would only blink. So a short fall is drawn over about a quarter of a second, and a long one as it is.
+// What is left of a fall of `decayMs`, 1..0, over a quarter of a second at least: shorter would blink.
 inline float seenFall(float ageMs, float decayMs) {
     constexpr float kSeenMs = 250.0f;
     return expf(-kDb60 * ageMs / sqrtf(decayMs * decayMs + kSeenMs * kSeenMs));
 }
-// What a hit lights, 1..0 in even steps over a quarter of a second.
 inline float struckFor(float ageMs) { return ageMs < 250.0f ? 1.0f - ageMs * 0.004f : 0.0f; }
 
-// How brightly the lane's hits still light something `at` ms away from where they are made, 0..1. Each comes up over `rise` and sinks by `fall`
-// (`held`: does not sink), and the brightest counts: a new hit takes over from the last without a flash or a drop.
+// How brightly the hits still light something `at` ms away, 0..1: up over `rise` ms, down by `fall` (`held`: never). The brightest counts.
 float ringing(const Moves& m, float rise, float fall, float at = 0.0f, bool held = false);
-// What the hits set swinging, each on top of the last and each from nothing: a swing of 1 at most a hit, `rate` radians a ms, gone after `decayMs`,
-// and beginning `at` ms after the hit.
+// What the hits set swinging, summed: at most 1 a hit, `rate` radians a ms, gone after `decayMs`, from `at` ms after it.
 float shaken(const Moves& m, float decayMs, float rate, float at = 0.0f);
-// Where a vibrato of `hz` that starts with each hit is now, -1..1; 0 while nothing sounds. It is the mean of the last tenth of a second: a new note's
-// start is crossed and not jumped. One too quick to follow by eye lies still instead of flickering: all of it to 5 Hz, none from 9.
+// A vibrato of `hz` that starts with each hit, -1..1; 0 in silence. The mean of a tenth of a second, so a new note doesn't jump. Full to 5 Hz, none from 9.
 float swung(const Moves& m, float hz);
-// A slow swing, -1..1, that goes by a clock of milliseconds (Moves::runMs): `period` ms there and back, `phase` in radians.
+// A slow swing, -1..1: `period` ms there and back, `phase` in radians.
 float swaying(uint32_t ms, uint32_t period, float phase = 0.0f);
-// How far a runner is, 0..1, `part` (0..1) of its time gone: off and to a stop over a seventh of the way each, at one pace between.
+// How far a runner is, 0..1, with `part` (0..1) of its time gone, eased at both ends.
 float strides(float part);
-// Up from 0 to 1 and down again, soft at both ends, while `ms` goes from `from` to `to`; 0 outside. What a creature does and then has done.
+// 0 to 1 and back while `ms` goes from `from` to `to`; 0 outside.
 float bout(uint32_t ms, uint32_t from, uint32_t to);
 
 inline float between(float from, float to, float part) { return from + (to - from) * part; }
 
-// A knob's turn as the scenes feel it: what it moves goes past where it is going and swings back.
 struct Turn {
     uint32_t ms;
     TurnWay way;
@@ -56,12 +49,12 @@ struct Turn {
     float spring() const { return tiltOf(ms, way); }   // -1..1
 };
 
-// A filled round, `rx` by `ry` (at most 216), in columns an art pixel wide. It works them out in gColumns (gfx/WaveScratch.h), as every wide curve
-// here does: the stack has no room for them (tools/stack_check.py). So fill one, draw it, and only then start the next.
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha = 255, int from = 0, int to = kWidth);   // (only its columns from `from` to `to`)
+// A filled round, `rx` by `ry` (at most 216). Works in gColumns, as every wide curve here: the stack has no room (tools/stack_check.py). So fill one and draw it
+// before starting the next.
+void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha = 255, int from = 0, int to = kWidth);   // only columns `from`..`to`
 
-// The note going through a filter: a light that runs up its curve from column `first`, again and again, as long as the note is `loud` (0..1), and goes
-// out where the curve comes down to `floor`. `ys`: the curve, one for each of the page's columns, and `floor`, in 1/Canvas::kFine px.
+// A light that runs up a filter's curve from column `first` while the note is `loud` (0..1), and goes out where it falls to `floor`. `ys`: the curve, a column
+// each; both in 1/Canvas::kFine px.
 struct Passing {
     int from, to;   // the columns it lights
     Passing(int first, uint32_t runMs, float loud);
@@ -69,16 +62,15 @@ struct Passing {
     void draw(Canvas& cv, const int16_t* ys, int floor, uint32_t c) const;
 };
 
-// A stick, or a bird, that falls again after a hit (BOUNCE of engines/Exciter.h, 0..1000): how high it is now, of the height it came from.
-// Each fall is `keeps` of the one before, in height and in time: a picture of them at rest goes by that.
+// A bounce after a hit (BOUNCE of engines/Exciter.h, 0..1000): each fall is `keeps` of the one before, in height and in time.
 struct Hops {
     float keeps, gapMs;
     explicit Hops(int bounce, float force = 1.0f);
-    float lift(float ageMs) const;    // 0..1; 0 where it lands and once it lies still
-    float overMs() const;             // when that is
+    float lift(float ageMs) const;   // 0..1; 0 where it lands and once it lies still
+    float overMs() const;
 };
 
-float stair(float at, float tall, float hard);   // a height on floors `tall` apart; `hard` 0..1: from a slope to steps
+float stair(float at, float tall, float hard);   // a height on floors `tall` apart; `hard` 0..1: slope to steps
 
 }  // namespace scenes
 }  // namespace gfx

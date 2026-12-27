@@ -13,7 +13,7 @@ using scenes::nearest;
 constexpr int kPad = 20;
 
 FilterShape::FilterShape(int filter, int reso) {   // engines/Colour.cpp compile(): left closes a low pass from 20 kHz, right opens a high pass from 20 Hz
-    constexpr int kOff = 10;   // count-ok: the stage's own dead zone
+    constexpr int kOff = 10;   // the stage's own dead zone
     on = filter < -kOff || filter > kOff;
     highPass = filter > 0;
     hz = kLowestHz * powf(2.0f, kOctavesShown * ((highPass ? 0.0f : 1.0f) + (float)filter * 0.001f));
@@ -28,22 +28,21 @@ float FilterShape::db(float at, float octaves) const {
 float hzAt(float across) { return kLowestHz * powf(2.0f, kOctavesShown * across); }
 float acrossOf(float hz) { return log2f(hz / kLowestHz) / kOctavesShown; }
 
-// PUNCH on the whole mix, as the surface it makes of it
 void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, int left) {
     const Moves& m = f.moves;
     const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
     const auto share = [&](int i) { return (float)v[i] / 127.0f; };
     const float grit = share(kPunchGritMix), drive = share(kPunchDrive) * grit, keep = lowHz(kPunchKeepLow, v[kPunchKeepLow]);
-    Surface s{m, 0.0f, (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive), {drive, share(kPunchBits) * grit, share(kPunchRate) * grit}, left};   // (as COLOUR wears them)
+    Surface s{m, 0.0f, (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive), {drive, share(kPunchBits) * grit, share(kPunchRate) * grit}, left};   // as COLOUR wears them
     const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
     const float all = (float)(kWidth - left);
-    if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
-    if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // count-ok: TAPE: a half note is the width
-    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // count-ok: ... and it sways
+    if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // REPEAT: a quarter to a thirty-second, triplets on the left
+    if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // TAPE: a half note is the width
+    if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // ... and it sways
     const FilterShape open(model ? 0 : fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
     s.tone([&](float hz) {   // KEEP LOW: what is under it stands over the rest, and stays there
         const float q = keep > 0.0f ? hz / keep : 0.0f, stays = keep > 0.0f ? 1.0f / (1.0f + q * q * q * q) : 0.0f, db = open.db(hz, 0.0f);
-        return db + (10.0f - db) * stays;   // count-ok: dB over the line
+        return db + (10.0f - db) * stays;   // dB over the line
     });
     s.shape();
     s.flames(cv, drive, kEmber);
@@ -60,7 +59,7 @@ Heard hear(const Ui& ui, const UiFrameState& f, uint32_t page, int lane) {
 }
 
 void dimmed(Canvas& cv) {
-    cv.popClip();   // (a page's own clip ends above the lower knobs, its place doesn't: gfx/Screen.cpp)
+    cv.popClip();   // a page's own clip ends above the lower knobs, its place doesn't: gfx/Screen.cpp
     cv.fill(0, 0, kWidth, kHeight, kBox, 150);
     cv.pushClip(0, 0, kWidth, kMainTop + kMainH);
 }

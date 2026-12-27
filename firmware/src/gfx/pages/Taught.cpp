@@ -1,5 +1,4 @@
-// TAUGHT (nine dots and the information key): the controllers that have learned a knob, a row each: which it is, where it stands, whose knob it turns. One
-// that is moved comes to its row by itself, so "what does this knob on my keyboard do?" is asked by turning it. The list is the instrument's (app/Learned.h).
+// TAUGHT: the controllers that have learned a knob (app/Learned.h), a row each. One that is moved comes to its row by itself.
 #include "app/KnobWords.h"
 #include "app/Learned.h"
 #include "gfx/pages/Page.h"
@@ -33,7 +32,7 @@ void drawTaught(Canvas& cv, const Ui& ui) {
     const app::LearnedList& list = ui.controllers();
     const int n = list.count(), row = ui.taughtRow(), ground = ui.transport().pat;
     const Ui::MovedCc& moved = ui.movedCc();
-    cv.fill(kWallX, 0, kWidth - 2 * kWallX, kHeight, kWallColour);   // the house's wall, a step closer than LANES: nothing stands behind a row
+    cv.fill(kWallX, 0, kWidth - 2 * kWallX, kHeight, kWallColour);
     cv.fill(kWallX, 0, 3, kHeight, kMoonEdge);
     const int head = kRowTop - 28;
     if (n) {
@@ -43,14 +42,14 @@ void drawTaught(Canvas& cv, const Ui& ui) {
         of.num(n).add(" of ").num(cap::kLearned);
         cv.text(F::kMono400_16, kWidth - kEdge, head, of.c_str(), kQuiet, Align::Right);
     }
-    const int first = n <= kRows ? 0 : clampi(row - kRows / 2, 0, n - kRows);   // (the row stays in the middle of a long list)
+    const int first = n <= kRows ? 0 : clampi(row - kRows / 2, 0, n - kRows);   // the row stays in the middle of a long list
     for (int i = first; i < n && i < first + kRows; ++i) {
         const app::Learned& l = list.at(i);
         const int y = kRowTop + (i - first) * kRowH, ty = y + 6;
         const bool me = i == row;
         const Font& font = me ? F::kMono600_18 : F::kMono400_16;
         app::LearnedSpot spot;
-        const bool here = l.knob.kind == app::KnobRef::Morph || app::knobSpot(const_cast<Project&>(ui.project()), ground, l.knob, spot);   // (it only looks)
+        const bool here = l.knob.kind == app::KnobRef::Morph || app::knobSpot(const_cast<Project&>(ui.project()), ground, l.knob, spot);
         const Turns t = turnsWhat(ui.project(), ground, l.knob);
         const uint32_t ink = here ? kInk : kQuiet;
         if (me) {
@@ -78,7 +77,7 @@ void drawTaught(Canvas& cv, const Ui& ui) {
         cv.text(font, kKnobX, ty, t.knob.c_str(), ink);
         cv.text(F::kMono400_16, kWidth - kEdge, ty, here ? t.where.c_str() : "NOT IN THIS SONG", kQuiet, Align::Right);
     }
-    if (n > kRows) {   // how much of the list this is
+    if (n > kRows) {
         cv.fill(kWidth - kWallX - 10, kRowTop, 4, kRows * kRowH, kTrack);
         cv.fill(kWidth - kWallX - 10, kRowTop + kRows * kRowH * first / n, 4, kRows * kRowH * kRows / n, kStands);
     }
@@ -87,7 +86,7 @@ void drawTaught(Canvas& cv, const Ui& ui) {
     if (moved.cc >= 0 && list.find(moved.cc, moved.channel) < 0) app::untaught(ui.project(), moved.cc, moved.channel, foot);
     else if (n) foot.add(GLYPH_RING " + " GLYPH_OK " forgets the row.  Move a controller to find its row");
     if (foot.n) cv.text(F::kMono400_16, n ? kEdge : kWidth / 2, kFoot, foot.c_str(), kQuiet, n ? Align::Left : Align::Center);
-    if (!n) {   // what the page is for, while it is empty
+    if (!n) {
         cv.text(F::kMono600_18, kWidth / 2, 200, "On any other page: hold I, turn a knob, then move a controller", kInk, Align::Center);
         cv.text(F::kMono400_16, kWidth / 2, 234, "From then on it turns that knob, in every song", kQuiet, Align::Center);
     }

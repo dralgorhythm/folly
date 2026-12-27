@@ -24,7 +24,7 @@ float swung(const Moves& m, float hz) {
     if (m.heard <= 0.0f || hz >= 9.0f) return 0.0f;
     float sum = 0.0f;
     for (uint32_t ago = 0; ago < kLooks * kEach; ago += kEach) {
-        const uint32_t since = m.past[0] >= ago ? m.past[0] - ago : m.past[1] - ago;   // (before the last note it was the one before's)
+        const uint32_t since = m.past[0] >= ago ? m.past[0] - ago : m.past[1] - ago;   // before the last note, the one before it counts
         const float c = (float)(since % 3600000u) * hz * 0.001f;
         sum += sinf(2.0f * kPi * (c - floorf(c)));
     }
@@ -61,7 +61,7 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha
 
 Passing::Passing(int first, uint32_t runMs, float loud) {
     constexpr int kSweepMs = 2200, kLongest = 72;   // half its length
-    const float swells = 4.0f * bout(runMs % kSweepMs, 0, kSweepMs);   // it comes up at the start of its way and goes out at the end
+    const float swells = 4.0f * bout(runMs % kSweepMs, 0, kSweepMs);   // up at the start of its way, out at the end
     const int half = nearest(loud * (swells < 1.0f ? swells : 1.0f) * (float)kLongest), at = first - kLongest + (int)(runMs % kSweepMs) * (kWidth + 2 * kLongest - first) / kSweepMs;
     from = at - half < first ? first : at - half;
     to = at + half > kWidth ? kWidth : at + half;

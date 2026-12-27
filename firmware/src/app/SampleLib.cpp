@@ -16,7 +16,7 @@ int SampleLib::addCategory(const char* name) {
     const auto taken = [&](const char* n) { for (int i = 0; i < catCount; ++i) if (!strcmp(cats[i], n)) return true; return false; };
     if (catCount == 0) { strcpy(cats[0], "ALL"); catCount = 1; }
     char cut[kLen + 1] = "";
-    uint32_t whole = 2166136261u;   // FNV-1a
+    uint32_t whole = 2166136261u;
     int n = 0;
     for (; name[n]; ++n) {
         const char c = upc(name[n]);
@@ -24,10 +24,10 @@ int SampleLib::addCategory(const char* name) {
         if (n < kLen) cut[n] = c;
     }
     for (int i = 1; i < catCount; ++i) if (whole_[i] == whole) return i;
-    if (strcmp(cut, "REC") != 0 && catCount >= kMaxSampleCats - 1) {   // the last place is kept for the takes
+    if (strcmp(cut, "REC") != 0 && catCount >= kMaxSampleCats - 1) {   // the last place is the takes'
         int more = kMaxSampleCats - 2;
         if (!strcmp(cats[more], "REC")) --more;
-        if (!inMore_++) { strcpy(cats[more], "MORE"); inMore_ = 2; }   // (the folder that had the place shares it)
+        if (!inMore_++) { strcpy(cats[more], "MORE"); inMore_ = 2; }   // the folder there shares it
         return more;
     }
     if (n > kLen && taken(cut)) {   // DRUM M~909
@@ -94,7 +94,7 @@ void SampleLib::keyWithin(int i, char* out, int size) const {
 
 int SampleLib::find(const char* key) const {
     if (!key || !*key) return -1;
-    if (key[0] == '*') {   // the end of a long path (keyWithin)
+    if (key[0] == '*') {   // keyWithin's
         const size_t k = strlen(++key);
         for (int i = 0; i < count; ++i) {
             const char* p = items[i].path;
@@ -103,12 +103,12 @@ int SampleLib::find(const char* key) const {
         }
         return -1;
     }
-    if (key[0] == '@') {   // a built-in sample, by name
+    if (key[0] == '@') {   // built in, by name
         for (int i = 0; i < count; ++i) if (!items[i].path && strcmp(items[i].name, key + 1) == 0) return i;
         return -1;
     }
     if (const int i = whole(key); i >= 0) return i;
-    // Other capitals: FAT does not tell Rec/ from REC/, so a take kept as REC/ is the file a later index finds as Rec/
+    // FAT does not tell Rec/ from REC/: capitals may differ
     const auto lower = [](char c) { return c >= 'A' && c <= 'Z' ? (char)(c + 32) : c; };
     for (int i = 0; i < count; ++i) {
         const char* a = items[i].path;
@@ -121,7 +121,7 @@ int SampleLib::find(const char* key) const {
 }
 
 void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
-    constexpr int kHead = 8, kTail = 8;   // (together what a knob's cell shows)
+    constexpr int kHead = 8, kTail = 8;   // together what a knob's cell shows
     const int n = (int)strlen(file) - 4;
     if (n < kSampleNameLen) { memcpy(out, file, (size_t)n); out[n] = 0; return; }
     memcpy(out, file, kHead);
@@ -134,7 +134,7 @@ void SampleLib::nameOf(const char* file, char (&out)[kSampleNameLen]) {
 }
 
 int SampleLib::whole(const char* key) const {
-    // the card's samples are one run sorted by path (Card::indexSamples): a binary search over it
+    // one run sorted by path (Card::indexSamples)
     int lo = 0;
     while (lo < count && !items[lo].path) ++lo;
     const int run = sortedEnd > 0 ? sortedEnd : count;
@@ -146,7 +146,7 @@ int SampleLib::whole(const char* key) const {
         if (c < 0) lo = mid + 1;
         else hi = mid - 1;
     }
-    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // kept or put on the card since the start
+    for (int i = run; i < count; ++i) if (items[i].path && strcmp(items[i].path, key) == 0) return i;   // added since the start
     return -1;
 }
 
@@ -169,7 +169,7 @@ int SampleLib::catPlace(int i) const {
     const int c = items[i].cat;
     const Cat& k = cat(c);
     int n = 0;
-    if (i - k.first <= k.last - i) {   // from the end that is nearer
+    if (i - k.first <= k.last - i) {
         for (int j = k.first; j < i; ++j) n += items[j].cat == c;
         return n;
     }
@@ -230,23 +230,22 @@ struct Gen {
     size_t cap, used = 0;
     uint32_t seed = 20251026u;
 
-    double rnd() {   // the mockup's LCG: [-1, 1)
+    double rnd() {   // -1..1
         seed = seed * 1664525u + 1013904223u;
         return (seed / 4294967296.0) * 2.0 - 1.0;
     }
 
     struct St { double p = 0, l = 0, y = 0; };
-    // sin(2 pi cycles) in float on the wrapped phase: float keeps double libm out of the link (W19), the wrap keeps the argument small
+    // float: no double libm in the link; the wrap keeps the argument small
     static double sine(double cycles) { return sinf((float)(6.283185307179586 * (cycles - floor(cycles)))); }
     static double hp(St& st, double x, double a) { st.l = st.l * a + x * (1 - a); return x - st.l; }
 
-    // `peak`: the loudest the formula gets, which sets the sample's level. Written down and not found by a first pass as long as the second, at every
-    // start (#1559). After a change to a formula the test says the new one (testFactoryLevels in test_app.cpp).
+    // `peak`: the loudest the formula gets. After a change testFactoryLevels (test_app.cpp) says the new one.
     template <class Fn>
     void add(const char* name, const char* cat, double len, float peak, Fn fn) {
         make(name, cat, len, peak, &fn, [](void* f, double t, St& st) -> double { return (*static_cast<Fn*>(f))(t, st); });
     }
-    // (one loop for all of them, not one a sample: 2 KB of flash)
+    // one loop a sample costs 2 KB of flash
     void make(const char* name, const char* cat, double len, float peak, void* of, double (*at)(void*, double, St&)) {
         const auto fn = [&](double t, St& st) { return at(of, t, st); };
         const size_t n = (size_t)floor(len * kFactoryRate);
@@ -264,7 +263,7 @@ struct Gen {
         it.data = d;
         it.path = nullptr;
         it.bad = 0;
-        it.role = SampleLib::roleOfFolder(cat);   // (FX: none)
+        it.role = SampleLib::roleOfFolder(cat);
         it.root = 0;
         it.level = 0;
         it.partial = 0;
@@ -277,13 +276,13 @@ struct Gen {
 
 void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     Gen g{lib, storage, capacity};
-    // the mockup's category order, so the BROWSE categories match it
+    // BROWSE's order
     static const char* const kCats[] = {"KICK", "SNARE", "HAT", "PERC", "BASS", "FX"};
     for (const char* c : kCats) lib.addCategory(c);
     const double SR = kFactoryRate;
     using St = Gen::St;
     g.add("Kick 808", "KICK", 0.7, 1.10539234f, [&](double t, St& s) { s.p += (45 + 120 * expf(-t * 28)) / SR; return Gen::sine(s.p) * expf(-t * 4.5) + g.rnd() * expf(-t * 500) * 0.25; });
-    g.add("Kick Punch", "KICK", 0.35, 0.912103415f, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11); });   // (tanh of 1.6 x: the library's own is 0.9 KB, for this one)
+    g.add("Kick Punch", "KICK", 0.35, 0.912103415f, [&](double t, St& s) { s.p += (60 + 200 * expf(-t * 45)) / SR; return (1.0f - 2.0f / (expf(3.2 * Gen::sine(s.p)) + 1.0f)) * expf(-t * 11); });   // tanh(1.6 x): the library's is 0.9 KB
     g.add("Snare Crack", "SNARE", 0.4, 1.42671251f, [&](double t, St& s) { s.p += (185 + 60 * expf(-t * 40)) / SR; return Gen::sine(s.p) * expf(-t * 22) * 0.7 + Gen::hp(s, g.rnd(), 0.6) * expf(-t * 16); });
     g.add("Clap Wide", "SNARE", 0.4, 0.862300217f, [&](double t, St& s) {
         double e = 0;
@@ -310,10 +309,9 @@ void buildFactorySamples(SampleLib& lib, int16_t* storage, size_t capacity) {
     });
 }
 
-// ---- tags (C11)
 
 
-static bool sameWord(const char* a, size_t na, const char* b) {   // a[0..na) is b, capitals not counted
+static bool sameWord(const char* a, size_t na, const char* b) {   // capitals not counted
     size_t i = 0;
     for (; i < na && b[i]; ++i) if (upc(a[i]) != upc(b[i])) return false;
     return i == na && !b[i];
@@ -322,7 +320,7 @@ static bool sameWord(const char* a, size_t na, const char* b) {   // a[0..na) is
 static uint8_t roleOfWord(const char* w, size_t n) {
     for (int i = 1; i < kRoleCount; ++i)
         if (isSoundRole((uint8_t)i) && sameWord(w, n, kRoles[i].name)) return (uint8_t)i;
-    // what sample_prep.py's words file under a role, as a folder might be named
+    // as sample_prep.py files them
     static const struct { const char* word; Role role; } kAlias[] = {
         {"HIHAT", Role::Hat}, {"HH", Role::Hat}, {"CLAP", Role::Snare}, {"RIM", Role::Snare}, {"CYMBAL", Role::Ride},
         {"CRASH", Role::Ride}, {"SUB", Role::Bass}, {"KEYS", Role::Chord}, {"STAB", Role::Chord}};
@@ -341,9 +339,9 @@ uint8_t SampleLib::roleOfFolder(const char* folder) {
     return n > 1 && upc(w[n - 1]) == 'S' ? roleOfWord(w, n - 1) : 0;   // KICKS, Hats
 }
 
-constexpr int kTagFields = 8, kTagRoot = 2, kTagLevel = 6, kTagWhole = 7;   // name, role, root, (rms, bpm, seconds: not the device's), level, WHOLE
+constexpr int kTagFields = 8, kTagRoot = 2, kTagLevel = 6, kTagWhole = 7;   // name, role, root, (rms, bpm, seconds: not read), level, WHOLE
 
-// "-3.5" as half dBs: a file's SampleItem::level.
+// "-3.5" as half dBs
 static int8_t halfDbs(const char* s, size_t n) {
     size_t i = 0;
     const bool neg = n && s[0] == '-';
@@ -351,7 +349,7 @@ static int8_t halfDbs(const char* s, size_t n) {
     int v = 0;
     for (; i < n && v < 100 && s[i] >= '0' && s[i] <= '9'; ++i) v = v * 10 + (s[i] - '0');
     v = v * 2 + (i + 1 < n && s[i] == '.' && s[i + 1] >= '5');
-    v = v > 48 ? 48 : v;   // (24 dB: past that the line is not a level)
+    v = v > 48 ? 48 : v;   // 24 dB
     return (int8_t)(neg ? -v : v);
 }
 
@@ -382,7 +380,7 @@ int SampleLib::applyTags(int first, int end, const char* text, size_t n, size_t*
             if (sameWord(f[0], len[0], slash ? slash + 1 : p)) hit = i;
         }
         if (hit < 0) continue;
-        items[hit].role = roleOfWord(f[1], len[1]);   // (a role the device has no use for, BREAK or VOX: none)
+        items[hit].role = roleOfWord(f[1], len[1]);   // BREAK, VOX: none
         int root = 0;
         for (size_t i = 0; i < len[kTagRoot] && root < 128 && f[kTagRoot][i] >= '0' && f[kTagRoot][i] <= '9'; ++i) root = root * 10 + (f[kTagRoot][i] - '0');
         items[hit].root = (uint8_t)(root > 0 && root < 128 ? root : 0);
