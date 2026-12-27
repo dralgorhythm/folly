@@ -600,7 +600,8 @@ static void drawShiftMap(Canvas& cv, const Ui& ui, uint32_t acc, int parts) {
         }
 }
 
-// The scene's picture by night, under the pages behind it: the same pixels, every colour near the dark, so a page's lines and words read as on black.
+// The scene's picture by night, under the pages behind it: the same pixels, every colour darker, so a page's lines and words lead and the place is still the
+// one its first page stands in: with KNOBS held a turn goes from the one to the other in a cut.
 const Backdrop* page::byNight(const Backdrop* bd) {
     static Backdrop night;
     if (!bd) return nullptr;
@@ -611,7 +612,7 @@ const Backdrop* page::byNight(const Backdrop* bd) {
     constexpr int kEvery = 61;   // bytes of the picture looked at: enough to tell a snow field from a night
     int sum = 0, n = 0;
     for (int i = 0; i < bd->w * bd->h / 2; i += kEvery, ++n) { const uint16_t c = bd->pal[bd->px[i] & 15]; sum += (c >> 11) * 2 + (c >> 5 & 63) * 2 + (c & 31); }   // its light, 0..219
-    constexpr float kLeft = 100.0f, kDark = 45.0f;   // of 256: how much of a colour is left; less of a picture that is pale by day
+    constexpr float kLeft = 165.0f, kDark = 45.0f;   // of 256: how much of a colour is left; less of a picture that is pale by day
     const float light = (float)sum / (float)(n ? n : 1);
     const int left = jr(light > kDark ? kLeft * sqrtf(kDark / light) : kLeft);
     for (uint16_t& c : night.pal) {   // nearest step of each, and green gives way only where it would be the strongest
