@@ -42,8 +42,7 @@ inline SoundId ofLane(const Project&, int, int lane) { return (SoundId)lane; }
 inline const Pages* samplerPages(const Project& pj, int, int lane) { return pagesOf(pj.sounds[lane]); }
 inline int midiCh(const Project& pj, int lane) { return pj.sounds[lane].midiCh; }
 
-// Project-wide: CLOCK, and a bit per sound nothing plays (app::refreshIdle).
-inline int clockSource(const Project& pj) { return pj.clock; }
+// Project-wide: a bit per sound nothing plays (app::refreshIdle).
 inline uint32_t idle(const Project& pj) { return pj.idle; }
 inline bool idleSound(const Project& pj, SoundId s) { return (idle(pj) >> s) & 1; }
 

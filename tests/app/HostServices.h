@@ -9,6 +9,7 @@
 
 #include "core/capacity/Kits.h"
 #include "SaveTo.h"
+#include "app/Transport.h"
 #include "app/PhraseBank.h"
 #include "app/HotSet.h"
 #include "app/ProjectFile.h"
@@ -35,6 +36,12 @@ struct MemSource : app::ByteSource {
         return true;
     }
 };
+
+// Who may lead: 0 nobody, 1 the MIDI clock, 2 the SYNC socket's pulses (app/Wires.h)
+inline void leader(app::Transport& tp, int who) {
+    tp.wires.set(app::Wire::ClockIn, who == 1);
+    tp.wires.set(app::Wire::PulsesIn, who == 2);
+}
 
 class HostServices : public app::Services {
    public:
@@ -133,18 +140,20 @@ class HostServices : public app::Services {
     const app::PhraseBank* phrases() const override { return bank; }
     std::string controllers;   // MY FOLLY/MIDI.TXT
     std::string finds;   // MY FOLLY/FINDS.TXT
+    std::string cables;   // MY FOLLY/CABLES.TXT
+    int cableWrites = 0;
     std::string knock, newKnock;   // MY FOLLY/KNOCK.TXT, FOLLY/KNOCK.TXT
     int controllerWrites = 0, findsWrites = 0, knockWrites = 0;
     bool readText(app::CardText which, char* text, size_t cap, bool shipped) override {
-        const std::string& from = which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : shipped ? newKnock : knock;
+        const std::string& from = which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : which == app::CardText::Cables ? cables : shipped ? newKnock : knock;
         if (from.empty() || from.size() >= cap) return false;
         memcpy(text, from.c_str(), from.size() + 1);
         return true;
     }
     bool writeText(app::CardText which, const char* text, size_t n) override {
         const HeapOpen own;
-        (which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : knock).assign(text, n);
-        ++(which == app::CardText::Controllers ? controllerWrites : which == app::CardText::Finds ? findsWrites : knockWrites);
+        (which == app::CardText::Controllers ? controllers : which == app::CardText::Finds ? finds : which == app::CardText::Cables ? cables : knock).assign(text, n);
+        ++(which == app::CardText::Controllers ? controllerWrites : which == app::CardText::Finds ? findsWrites : which == app::CardText::Cables ? cableWrites : knockWrites);
         return true;
     }
     static const app::PhraseBank& chordPhrase() {

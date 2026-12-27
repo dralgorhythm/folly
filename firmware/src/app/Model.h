@@ -39,7 +39,6 @@ constexpr Range kNote{-24, 24};                      // the position a knob, a k
 constexpr Range kVel{1, 127}, kGate{1, 188}, kProb{0, 100}, kInv{0, 3}, kStrum{0, 120};
 constexpr Range kArpOct{1, 4}, kArpGate{5, 100};
 constexpr Range kRowTimes{1, 16}, kRampBars{0, 8}, kMidiCh{0, 16}, kMidiNote{0, 127};
-constexpr Range kClock{0, 2};                       // INT, MIDI, SYNC
 constexpr Range kMicro{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2 - 1};   // a step's timing offset, ticks
 constexpr Range kLean{-cap::kTicksPerStep / 2, cap::kTicksPerStep / 2};          // a whole lane's, on top of its steps' own
 constexpr Range kAccent{-100, 100};                 // % (app/Accent.h): under 0 the beats, over 0 every third step
@@ -685,7 +684,6 @@ struct Project {
     uint8_t rowLen;
     uint8_t rowLoop;   // at the end: 1 back to the first slot, 0 stop
     uint8_t kit;       // the factory kit its sounds came from (a Starter's, or one swapped in), 0 none: whose role alternates it scrolls (16.7a)
-    uint8_t clock;     // CLOCK, what the sequencer follows: 0 INT, 1 MIDI, 2 SYNC (lim::kClock). In the kit id's alignment: no growth
     uint16_t mints;    // cards minted in this project so far: the next one's number (a number is never used twice, so a stored hand or row means one card)
     MintedCard minted[cap::kMintedCards];   // its own cards (app/Mint.h); id 0: free
     uint8_t loud;      // how loud it plays, measured (audio/Loudness.h), in quarter dB below full scale; 0: never measured. Written when it is saved

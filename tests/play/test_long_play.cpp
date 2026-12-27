@@ -569,10 +569,10 @@ struct Player {
             }
         }
         else if (kind < 85) {   // a clock from outside, now and then with the song following it: GLOBAL's CLOCK
-            if (a % 3) { pj->clock = 1; pass(4); send(b % 4 ? midi::Type::Start : midi::Type::Continue, 0, 0, 0); }
+            if (a % 3) { leader(*tp, 1); pass(4); send(b % 4 ? midi::Type::Start : midi::Type::Continue, 0, 0, 0); }
             for (int n = 0; n < 24 + a % 100; ++n) { send(midi::Type::Clock, 0, 0, 0); pass(4 + b % 12); }
             if (c % 3) { send(midi::Type::Stop, 0, 0, 0); pass(4); }
-            if (c % 5) pj->clock = 0;
+            if (c % 5) leader(*tp, 0);
         }
         else if (kind < 86) {   // a controller that learns a knob, and turns it
             tap(kOpens[b % kOpenKeys]);

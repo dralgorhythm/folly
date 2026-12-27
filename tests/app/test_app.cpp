@@ -862,6 +862,7 @@ static void testUndoWaits() {
     r.sv.saveSlot(4, *r.pj);
     r.pj->bpm = 77;
     r.ui->startedOn({(int16_t)kNoSlot, false});
+    r.tp.wires.set(Wire::SongChange, 1);
     midi::Control load; load.what = midi::Ctl::LoadSlot; load.index = 4;
     r.ui->midiControl(load);
     r.key(Key::Play);
@@ -912,6 +913,7 @@ static void testThrowsEnd() {
     r.key(Key::Stop);
     ok(!r.sv.thrown[0] && !r.ui->thrown(0), "STOP lets it go");
     latch(2);
+    r.tp.wires.set(Wire::SongChange, 1);
     midi::Control load; load.what = midi::Ctl::LoadSlot; load.index = 4;
     r.ui->midiControl(load);
     ok(!r.sv.thrown[0] && !r.ui->thrown(0), "so does another song");
@@ -2435,7 +2437,7 @@ static void testHarmony() {
     r.key(Key::SongK); ok(pg.turnaround == 0, "one UNDO takes it back");
     // INFO's other pages
     pg.length = 2; r.ui->harmonyJump(0);
-    r.shiftKey(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK", "nine dots + the right arrow: the SETUP list, from anywhere on the jetty");
+    r.shiftKey(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK IN", "nine dots + the right arrow: the SETUP list, from anywhere on the jetty");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
     r.key(Key::Right); r.key(Key::Right); ok(r.ui->face() == 0 && r.ui->harmonyCursor() == 2, "two chords: two steps to the NEXT berth");
     r.key(Key::Right); ok(r.ui->face() == 1, "and off the jetty's end, SETUP");
@@ -2883,6 +2885,7 @@ static void testMorph() {
         hold(r);
         cc(r, 89, 127);
         ok(r.sv.saveSlot(4, home), "slot 5 written");
+        r.tp.wires.set(Wire::SongChange, 1);
         midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = 4;
         r.ui->midiControl(c);
         ok(!r.ui->tempHeld() && !memcmp(&home.fx, &r.pj->fx, sizeof(home.fx)), "a load with the pedal down: the new song, at home");
@@ -3678,6 +3681,7 @@ static void testFx() {
     {
         Rig r;
         auto ctl = [&](midi::Ctl w, int i, int v) { midi::Control c; c.what = w; c.index = (uint8_t)i; c.value = (uint8_t)v; r.ui->midiControl(c); };
+        r.tp.wires.set(Wire::SongChange, 1);
         r.pj->bpm = 99;
         ok(r.sv.saveSlot(4, *r.pj), "slot 5 written");
         r.pj->bpm = 77;
@@ -5951,25 +5955,64 @@ static void testCathodeProject() {
 }
 
 // PROJECT's third view: only STOP while a song goes to files
-// CLOCK is the project's (on PROJECT since the GLOBAL page was cut, L11), and a sampler lane's LFO has three places to go
+// How the sockets are used is the instrument's (app/Wires.h), and a sampler lane's LFO has three places to go
 static void testGlobalAndMod() {
     Rig r;
     r.info();
-    ok(r.label(0) == "CLOCK", "SETUP's project row has CLOCK on T1: " + r.label(0));
-    r.turn(0, 1);
-    ok(r.pj->clock == 1 && r.val(0) == "MIDI", "it is set for the project: " + r.val(0));
-    r.turn(0, 5);
-    ok(r.pj->clock == 2 && r.val(0) == "SYNC", "and stops at SYNC");
-    r.turn(0, -5);
+    const Project song = *r.pj;
+    ok(r.labels(0) == "CLOCK IN,KEYS PLAY,THRU,SENDS" && r.labels(4) == "PULSES IN,RATE IN,RATE OUT,PULSES OUT", "SETUP's first row: MIDI over SYNC, " + r.labels(0) + "," + r.labels(4));
+    ok(r.val(0) == "IGNORE" && r.val(1) == "LANE ON SCREEN" && r.val(3) == "ALL" && r.val(5) == "2 A BEAT" && r.val(6) == "2 A BEAT" && r.val(7) == "WITH PLAY", "a new instrument leads, and sends all");
+    r.turn(0, 5); r.turn(5, 30);
+    ok(r.val(0) == "FOLLOW" && r.val(5) == "48 A BEAT" && r.tp.wires.rateIn() == 48, "a turn stops at the last choice: " + r.val(5));
+    r.ui->keyDown(Key::Spare);
+    ok(r.label(0) == "SONG CHANGE" && r.val(0) == "OFF" && r.label(1) == "CHORDS ON" && r.val(1) == "CH 16", "KNOBS held: " + r.label(0) + ", " + r.label(1));
+    r.turn(1, -30);
+    ok(r.val(1) == "OFF", "no channel sets the chord");
+    r.ui->keyUp(Key::Spare);
+    ok(!memcmp(&song, r.pj, sizeof(Project)), "none of it is the song's");
+    {   // CABLES.TXT keeps names and places in a list: neither may move (a new one goes at the end, here and there)
+        const char* const kKept[] = {"CLOCK IN:IGNORE,FOLLOW", "PULSES IN:IGNORE,FOLLOW", "RATE IN:1 A BEAT,2 A BEAT,4 A BEAT,8 A BEAT,24 A BEAT,48 A BEAT", "SENDS:ALL,CLOCK+START,NOTES+CLOCK,NOTES,OFF",
+                                     "RATE OUT:1 A BEAT,2 A BEAT,4 A BEAT,8 A BEAT,24 A BEAT,48 A BEAT", "PULSES OUT:WITH PLAY,ALWAYS,OFF", "KEYS PLAY:LANE ON SCREEN,BY CHANNEL", "THRU:OFF,ON", "SONG CHANGE:OFF,ON", "CHORDS ON:"};
+        int i = 0;
+        for (const char* kept : kKept) {
+            std::string now = std::string(kWires[i].name) + ":";
+            for (int c = 0; kWires[i].choices && c <= kWires[i].top; ++c) now += std::string(c ? "," : "") + kWires[i].choices[c];
+            ok(!now.compare(0, strlen(kept), kept), "a kept setting means what it did: " + now);
+            ++i;
+        }
+    }
+    r.tp.playing = 1;
+    r.ui->midiKnobs();
+    ok(r.sv.cableWrites == 0, "nothing is written while it plays");
+    r.tp.playing = 0;
+    r.ui->midiKnobs();
+    ok(r.sv.cableWrites == 0, "nor on every click");
+    r.sv.now += 1000;
+    r.ui->midiKnobs(); r.ui->midiKnobs();
+    ok(r.sv.cableWrites == 1 && has(r.sv.cables, "CLOCK IN 1\n") && has(r.sv.cables, "CHORDS ON 0\n"), "stopped it is, once: " + r.sv.cables);
+    {
+        Wires w;
+        w.parse(r.sv.cables.c_str());
+        ok(w == r.tp.wires, "and reads back the same");
+        for (const char* bad : {"", "CLOCK IN", "CLOCK IN x", "CLOCK IN 9\nSENDS 77777777777777\nTEA 2", "CLOCK IN2"}) { w.set(Wire::Sends, 3); w.parse(bad); ok(w == Wires(), std::string("a line that is none changes nothing: ") + bad); }
+        w.reset(); w.parse("\xEF\xBB\xBF" "CLOCK IN 1\r\nTHRU 1\r\n");
+        ok(w.get(Wire::ClockIn) == 1 && w.get(Wire::Thru) == 1, "an editor's mark before it is no line");
+        Rig u;
+        u.sv.cables = r.sv.cables;
+        u.ui->readControllers();
+        ok(u.tp.wires == r.tp.wires, "the next start has it");
+        u.ui->midiKnobs();
+        ok(u.sv.cableWrites == 0, "and writes nothing");
+    }
     r.home();
-    r.tp.clockExt = 1;
-    r.pj->clock = 1;
+    leader(r.tp, 2);
+    r.tp.clockExt = 2;
     r.key(Key::Play);
-    ok(has(r.toast(), "WAITING FOR MIDI CLOCK"), "PLAY says what it waits for: " + r.toast());
+    ok(has(r.toast(), "WAITING FOR SYNC"), "PLAY says what it waits for: " + r.toast());
     {   // ... and goes on saying it for as long as nothing comes
         const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
         r.sv.now += 60000;
-        ok(waits() == "MIDI" && r.toast().empty(), "a minute later the transport still says what it waits for: " + waits());
+        ok(waits() == "SYNC" && r.toast().empty(), "a minute later the transport still says what it waits for: " + waits());
         for (int s = 0; s < 8; ++s) {   // steps at the slowest tempo there is
             r.tp.gstep = s; r.tp.shownStep = (int16_t)s;
             ok(waits().empty(), "the clock came: it plays");
@@ -5977,37 +6020,15 @@ static void testGlobalAndMod() {
         }
         ok(waits().empty(), "nor between two of the slowest steps");
         r.sv.now += 2000;
-        ok(waits() == "MIDI", "the clock stands still: it waits again");
+        ok(waits() == "SYNC", "the clock stands still: it waits again");
         r.tp.gstep = 8; r.tp.shownStep = 8;
         ok(waits().empty(), "and plays on");
         r.sv.now += 2000;
-        ok(waits() == "MIDI", "it stands still once more");
+        ok(waits() == "SYNC", "it stands still once more");
         r.tp.gstep = 0; r.tp.playGen = r.tp.playGen + 1;   // (Instrument::fromTheTop: a new run, the same step shown)
         ok(waits().empty(), "and begins again on the step it stopped on");
         r.key(Key::Stop);
         ok(waits().empty(), "stopped, it waits for nobody");
-    }
-    {   // a song loaded while stopped brings its own CLOCK, and says so when it is another
-        Rig u;
-        const auto told = [&] { u.sv.now += 1200; u.ui->tick(); return u.toast(); };
-        const auto loads = [&](int slot) { midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = (uint8_t)slot; c.value = 0; u.ui->midiControl(c); };
-        std::unique_ptr<Project> a(new Project), b(new Project);
-        makeNewProject(*a); makeNewProject(*b);
-        a->clock = 2;
-        u.sv.saveSlot(0, *a); u.sv.saveSlot(1, *b);
-        loads(0);
-        ok(u.pj->clock == 2 && has(u.toast(), "LOADED"), "the load first: " + u.toast());
-        ok(has(told(), "CLOCK IS NOW SYNC"), "then the clock: " + u.toast());
-        loads(1);
-        ok(has(told(), "CLOCK IS NOW INT"), "back to its own: " + u.toast());
-        u.key(Key::SongK);
-        ok(u.pj->clock == 2 && has(u.toast(), "UNDONE") && has(told(), "CLOCK IS NOW SYNC"), "UNDO of a load says it too: " + u.toast());
-        u.shiftKey(Key::SongK);
-        ok(u.pj->clock == 0 && has(told(), "CLOCK IS NOW INT"), "and REDO: " + u.toast());
-        loads(0); told();
-        u.pj->clock = 0;
-        loads(1);
-        ok(!has(told(), "CLOCK"), "the same clock is no news: " + u.toast());
     }
     {   // the screen shows the clock's tempo; the song keeps its own (audit 1222, performance 2)
         const int own = r.pj->bpm;
@@ -6018,29 +6039,19 @@ static void testGlobalAndMod() {
         r.tp.extBpm = 0;
     }
     r.tp.clockExt = 0;
-    r.pj->clock = 0;
-    {   // CLOCK is the project's: a preset, a kit, a changed engine and an undo leave it, and a save keeps it whatever plays on lane 1
-        Rig u;
-        u.info();
-        u.turn(0, 1);
-        u.home();
-        const int id = presetIdAt(4);
-        ok(presetLoad(id) && u.ui->debugLoadPreset(0, id) && u.pj->clock == 1, "a preset from the card leaves CLOCK alone");
-        laneEd(*u.pj, 0, 0).root = 50;
-        u.key(Key::Clear); u.key(Key::SongK);
-        ok(u.pj->clock == 1, "and so does an undo");
-        Project* scratch = new Project; Project* out = new Project; Kit* kit = new Kit;
-        kitOf(*out, "K", *kit);
-        applyKit(*u.pj, *kit);
-        ok(u.pj->clock == 1, "and a kit");
-        for (UnitId e : {core::unit::Prism, core::unit::Drum, core::unit::Sampler}) {
-            makeSound(u.pj->sounds[0], e, engines::paramsOf);
-            MemSink sink;
-            ok(writeProject(*u.pj, sink), "saved");
-            MemSource src(sink.bytes);
-            ok(readProject(src, *scratch, *out) && out->clock == 1, std::string("CLOCK comes back from the card with lane 1 on ") + engineName(e));
-        }
-        delete scratch; delete out; delete kit;
+    leader(r.tp, 0);
+    {   // another machine's START and song change, not listened to: the screen says so
+        r.tp.startsIgnored = r.tp.startsIgnored + 1;
+        r.ui->tick();
+        ok(has(r.toast(), "START IGNORED: CLOCK IN"), "a START nobody follows: " + r.toast());
+        r.tp.midiLoops = 1;
+        r.ui->tick();
+        ok(has(r.toast(), "OUT GOES INTO IN"), "a cable from OUT to IN: " + r.toast());
+        midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = 4;
+        const int was = r.ui->loadedSlot();
+        r.sv.saveSlot(4, *r.pj);
+        r.ui->midiControl(c);
+        ok(r.ui->loadedSlot() == was && has(r.toast(), "SONG CHANGE IS OFF"), "a Program Change: " + r.toast());
     }
     r.tap(7);
     r.page(PG_SFLT);

@@ -29,7 +29,6 @@ struct ControlMap {
     static constexpr uint8_t kThrowCC = 20;       // + lane, into slot A; + 32 too, into slot B
     static constexpr uint8_t kThrowB = 32;
     static constexpr uint8_t kInsertCC = 102;     // + lane
-    static constexpr uint8_t kChordChannel = 16;  // notes on it (1..16) are the band's chord while no lane is on it (app/ChordKeys.h)
     static_assert(kSlotCC + cap::kSendSlots <= kPunchCC, "the slot switches run into PUNCH");
     static_assert(kThrowCC + cap::kLanes <= 32 && kInsertCC + cap::kLanes <= 120, "a lane CC left MIDI's undefined range");
     static_assert(cap::kSendSlots == 2 && kThrowCC + kThrowB + cap::kLanes <= 64, "a slot B throw ran into the pedals");   // count-ok: A and B; CC64 is sustain

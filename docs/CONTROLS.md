@@ -53,7 +53,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | DECK | CHANGES | any | *GROUND* · *TIMES* · LOOP · NEXT PART | *KIT* · *CHANGE* · *WHEN* · ROUND |
 | PROJECTS | PROJECTS | any | *CURSOR* · *CHARACTER* · — · — | ROW · PACK · — · — |
 | INFO | HARMONY | any | CHORD · STACK · BARS · PUSH | BASS · VOICING · SPREAD · OCTAVE |
-| INFO | SETUP | any | CLOCK · — · — · — | — · — · — · — |
+| INFO | SETUP | any | CLOCK IN · KEYS PLAY · THRU · SENDS | PULSES IN · RATE IN · RATE OUT · PULSES OUT |
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
 | WORLD | WORLD | SAMPLER | LANE 8 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
