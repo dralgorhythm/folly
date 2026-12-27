@@ -83,7 +83,7 @@ one takes a reason in the pull request.
 | FILTER turn | 233 | PRISM's FILTER page while CUTOFF turns and the lane plays: the northern lights stand on the curve, so every ray it moves is redrawn (while turning only; under 33 ms a picture by estimate since #1568) |
 | MIX pump | 11 | nine lanes ducked by the kick: their faders drop at each of its hits and ride back up |
 | COLOUR hits | 153 | the surface swells and every hit rolls through it, the light on the floor and its repeats beat with it (gfx/pages/ColourPicture.cpp): about 24 ms a picture, 27 at the most with its knobs up and 37 with DELAY and REVERB full too (the Lcd ends it in the next picture), by estimate (emulated M7, K9's send time) |
-| MIX theatre | 185 | MIX itself: ten lanes struck twice a second, the one in front with DELAY and REVERB at half, a harder case than a song (three filmed ones are under it); mean 118 |
+| MIX theatre | 185 | MIX itself: ten lanes struck twice a second, the one in front with DELAY and REVERB at half, a harder case than a song (three filmed ones are under it); mean 123 |
 | MIX scope | 164 | SCOPE: the lane's last two bars as land, DELAY and REVERB at half, struck twice a second, and its wave across the water in front (gfx/scenes/Scope.cpp); mean 121 |
 | MIX filter | 148 | the mix's filter as a wave that comes in, while its knob turns (gfx/pages/MixPage.cpp) |
 | MIX eq | 158 | EQ's fountains, all ten lanes struck at once twice a second as loud as the limiter lets a mix be, while its knobs turn; a loud Starter with every knob up takes less (gfx/scenes/Fountains.cpp) |

@@ -203,7 +203,9 @@ struct RandomList {
                     std::vector<uint8_t> pick((size_t)c.w);
                     for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + (i * 7 + c.b) % 30 + dent(c, i)); hi[(size_t)i] = (int16_t)(lo[(size_t)i] + (i * 13) % 40); pick[(size_t)i] = (uint8_t)(i % 3 == 0); }
                     if (c.b & 1) for (int i = 0; i < c.w; ++i) { lo[(size_t)i] = (int16_t)(c.y + dent(c, i)); hi[(size_t)i] = (int16_t)(i % 3 == c.a % 4 ? lo[(size_t)i] : c.y + c.h); pick[(size_t)i] = c.a & 1; }   // bars of one colour with gaps between, the most of a tile inside them
-                    cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w, c.col, c.col ^ 0xFFFFFF);
+                    if (c.a & 2) for (int i = 0; i < c.w; ++i) if (i % 11) pick[(size_t)i] |= gfx::Canvas::kLeads;
+                    if (c.a & 4) cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w / 3, c.col, c.col ^ 0xFFFFFF, 3);
+                    else cv.columns(c.x, lo.data(), hi.data(), pick.data(), c.w, c.col, c.col ^ 0xFFFFFF);
                     break;
                 }
                 case 5: cv.hatch(c.x, c.y, c.w, c.h, c.col, 60 + c.b / 2); break;
@@ -235,6 +237,38 @@ struct RandomList {
         while (depth-- > 0) cv.popClip();
     }
 };
+
+// Two sheets cut straight from column to column (Canvas::kLeads), one behind the other: no seam between them and nothing of one over the other, and
+// where a single column moves, or goes under, the panel follows, also in the tile beside it.
+static void cutSheets() {
+    constexpr int kCols = gfx::kWidth / 3, kLow = 400;
+    static uint8_t arena[64 * 1024];
+    gfx::Canvas cv(arena, sizeof arena);
+    Pair p;
+    int16_t front[kCols], back[kCols], foot[kCols];
+    uint8_t pick[kCols];
+    std::fill_n(foot, kCols, (int16_t)kLow);
+    std::fill_n(pick, kCols, gfx::Canvas::kLeads);
+    std::vector<uint16_t> px((size_t)gfx::kWidth * gfx::kHeight);
+    int seams = 0, over = 0;
+    for (int f = 0; f < 96; ++f) {
+        for (int i = 0; i < kCols; ++i) front[i] = (int16_t)(260 + (i * 5) % 40), back[i] = (int16_t)(200 + (i / 20 % 2 ? 120 : 0) + (i * 7) % 30);   // (every other piece of it lies hidden)
+        front[f % 48 + 20] -= 90;
+        back[f % 48 + 40] = (int16_t)(f & 1 ? 390 : 150);
+        cv.begin(0u);
+        cv.columns(0, front, foot, pick, kCols, 0xff0000, 0xff0000, 3);
+        cv.columns(0, back, front, pick, kCols, 0x00ff00, 0x00ff00, 3);
+        p.present(cv, "cut sheets, one column moved, " + std::to_string(f));
+        for (int y = 0; y < gfx::kHeight; y += 27) cv.raster(&px[(size_t)y * gfx::kWidth], y, 27);
+        for (int x = 0; x < 3 * (kCols - 1); ++x) {
+            const int i = x / 3, o = x % 3, y0 = front[i] + (front[i + 1] - front[i]) * o / 3;
+            const auto at = [&](int y) { return px[(size_t)y * gfx::kWidth + (size_t)x]; };
+            over += at(y0) != gfx::rgb565(0xff0000);
+            seams += back[i] < front[i] && back[i + 1] < front[i + 1] && at(y0 - 1) != gfx::rgb565(0x00ff00);
+        }
+    }
+    ok(!seams && !over, "cut sheets meet: " + std::to_string(seams) + " seams, " + std::to_string(over) + " px of the front one covered");
+}
 
 // The signatures hash every byte of a command: what the arena held before must not show through (payload padding), on any target.
 static void byteStability() {
@@ -436,6 +470,7 @@ int main() {
     anotherWorld();
     uncovered();
     byteStability();
+    cutSheets();
     toastOver();
 
     Pair p;
