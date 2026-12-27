@@ -1,6 +1,6 @@
 # A knob's turn and TEMP run from RAM_D1 (#1176)
 
-**Waits for:** the card after K20
+**Waits for:** K21
 
 **Check:** in the card's own runs, a song that plays recorded knob turns and one of the five dearest Starters, beside the same runs on K20. The image unpacks 5 KB more than without this.
 
