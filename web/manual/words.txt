@@ -256,6 +256,8 @@ DRIVE: Warm at first, then dirty, about as loud as before.
 MODEL: Which filter the whole mix goes through.
 BITS: Fewer bits: grainy, then broken.
 RATE: A lower sample rate: hollow, then ringing.
+KEEP LOW: Everything under it goes round the filter, so the kick stays while the rest opens and closes.
+GRIT MIX: How much of `DRIVE`, `BITS` and `RATE` you hear beside the clean mix.
 
 [MIX EQ]
 LOW: The lane's bass, up or down.
@@ -263,6 +265,9 @@ MID: The same for its middle.
 HIGH: The same for its top.
 LOW FREQ: Where its bass ends. Turn it down and `LOW` moves only the deepest notes.
 HIGH FREQ: Where its top begins. Turn it up and `HIGH` moves only the air.
+TILT: Leans the whole lane, darker to the left and brighter to the right.
+LOW CUT: Takes out everything under it. It makes room for the kick.
+WIDTH: How far the lane spreads between the speakers. All the way down it is mono.
 
 [WHOLE MIX EQ]
 LOW: The bass of everything, up or down.
@@ -270,6 +275,9 @@ MID: The same for the middle.
 HIGH: The same for the top.
 LOW FREQ: Where the bass ends.
 HIGH FREQ: Where the top begins.
+TILT: Leans the whole mix, darker to the left and brighter to the right.
+LOW CUT: Takes out everything under it.
+MONO LOW: Everything under it comes from the middle, so the bass stays firm on any speakers.
 
 [WHOLE MIX COMP]
 THRESH: How loud the mix gets before it's held down.
@@ -278,6 +286,7 @@ ATTACK: How soon it takes hold. Slower lets the front of each hit through.
 RELEASE: How soon it lets go.
 LOW CUT: Keeps the bass from setting it off.
 MAKE-UP: Turns the result back up.
+MOST: The most it may ever turn down.
 COMP: How much of it you hear. All the way down is off.
 
 [WHOLE MIX PUMP]
@@ -285,6 +294,9 @@ PUSHED BY: The lane that pushes the others down each time it plays.
 LENGTH: How long the others take to come back up.
 FOLLOW: Softer hits push less.
 DEPTH: Scales every lane's PUMP at once.
+ATTACK: How long the others take to go down. Slower lets the front of their notes through.
+HOLD: How long they stay down before they come back.
+TAILS: How far the echoes and the room go down with them.
 PUMP: How far the lane you picked goes down.
 
 [WHOLE MIX EFFECT A]

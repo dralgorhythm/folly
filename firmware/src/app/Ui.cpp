@@ -13,6 +13,7 @@
 #include "app/ChordSound.h"
 #include "app/Fmt.h"
 #include "app/FxParams.h"
+#include "fx/Duck.h"
 #include "app/KitSwap.h"
 #include "app/LoopHeld.h"
 #include <atomic>
@@ -360,10 +361,11 @@ void Ui::frame(UiFrameState& f) const {
     cells(f.cells);
     for (int i = 0; i < kSounds; ++i) f.voices[i] = activeVoices(i);
     const bool colour = ps.mode == Mode::Sound && page() == kFaceColour;
-    if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {   // fx/Duck.h's fall since its source last struck
+    if ((ps.mode == Mode::Mixer || colour) && tp_.playing) {   // fx/Duck.h's way down, its HOLD and its fall since its source last struck
         const uint32_t at = tp_.hitAtMs[clampi(pj_.fx.comp[kFxDuckSource], 0, kLanes - 1)];
-        const float rel = (float)fxReal(fxDef(FX_COMP, kFxDuckRelease), pj_.fx.comp[kFxDuckRelease]);
-        if (at) f.duck = (float)fxReal(fxDef(FX_COMP, kFxDuckDepth), pj_.fx.comp[kFxDuckDepth]) * 0.01f * expf(-(float)(clock_.nowMs() - at) / rel);
+        const auto real = [&](int i) { return (float)fxReal(fxDef(FX_COMP, i), pj_.fx.comp[i]); };
+        const float gone = (float)(clock_.nowMs() - at), down = real(kFxDuckAttack) - fx::Duck::kAttackMs, held = down + real(kFxDuckHold) - fx::Duck::kHoldMs;   // (at their feet both are shorter than a picture)
+        if (at) f.duck = real(kFxDuckDepth) * 0.01f * (gone < down ? gone / down : gone <= held ? 1.0f : expf((held - gone) / real(kFxDuckRelease)));
         if (constexpr uint32_t kDownMs = 120; colour && clock_.nowMs() - at < kDownMs) f.duck *= (float)(clock_.nowMs() - at) / (float)kDownMs;   // a whole surface goes under, and is not just there
     }
     if (ps.mode == Mode::Mixer)

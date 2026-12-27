@@ -150,20 +150,25 @@ void deadKnob() {   // MOD or I held and a knob that only says why: the player u
     const Key keys[] = {Key::Amp, Key::Info};
     int found = 0;
     for (const Key k : keys) {
-        Rig r; start(r);
-        r.key(Key::Mixer);
-        for (int f = 0; f < r.ui->faces(); ++f, r.key(Key::Right)) {
-            Cell c[8]; r.ui->settle(); r.ui->cells(c);   // count-ok: the eight knobs
-            int dead = -1;
-            for (int e = 0; e < 8; ++e) if (c[e].dis && c[e].why != Toast::None) dead = e;   // count-ok: the eight knobs
-            if (dead < 0) continue;
-            ++found;
-            down(r, k); wait(r, 200); r.ui->turn(dead, 1); wait(r, 200); up(r, k);
-            ok(r.ui->mode() == Mode::Mixer, "MOD or I held and a knob greyed: the page stays");
-            break;
+        bool tried = false;
+        for (int page = 0; page < (int)Key::Count && !tried; ++page) {   // the first page that has one
+            if (!viewOfKey((Key)page)) continue;
+            Rig r; start(r);
+            r.key((Key)page);
+            for (int f = 0; f < r.ui->faces() && !tried; ++f, r.key(Key::Right)) {
+                Cell c[8]; r.ui->settle(); r.ui->cells(c);   // count-ok: the eight knobs
+                int dead = -1;
+                for (int e = 0; e < 8; ++e) if (c[e].dis && c[e].why != Toast::None) dead = e;   // count-ok: the eight knobs
+                if (dead < 0) continue;
+                tried = true;
+                const Mode here = r.ui->mode();
+                down(r, k); wait(r, 200); r.ui->turn(dead, 1); wait(r, 200); up(r, k);
+                ok(r.ui->mode() == here, "MOD or I held and a knob greyed: the page stays");
+            }
         }
+        found += tried;
     }
-    ok(found == 2, "MIX has a greyed knob to try");
+    ok(found == 2, "some page has a greyed knob to try");
 }
 void worldFace() {
     Rig r; start(r);

@@ -35,7 +35,12 @@ static float moverUnits(const Sound& so) {
 static float stripUnits(const Sound& so) {
     bool on = false;
     for (int i = 0; i <= MTGT_COMP - MTGT_LOW; ++i) on = on || so.colour[engines::colour::LOW + i] || moved(so.movers, cap::kMovers, (uint8_t)(MTGT_LOW + i));
-    return on ? cost::kStrip : 0.0f;
+    const int16_t* const c = so.colour;
+    const auto turned = [&](bool off, uint8_t target) { return !off || moved(so.movers, cap::kMovers, target); };
+    float u = on || turned(c[engines::colour::TILT] == 0, MTGT_TILT) ? cost::kStrip : 0.0f;
+    if (turned(c[engines::colour::LOW_CUT] <= 20, MTGT_LOW_CUT)) u += cost::kStripCut;   // count-ok: fx::LowCut::kOffHz
+    if (turned(c[engines::colour::WIDTH] == 100, MTGT_WIDTH)) u += cost::kStripWidth;
+    return u;
 }
 // COLOUR's (bits, rate, drive, filter quality), for the lane, with its movers and its strip
 static Rungs colourRungs(const Sound& so) {

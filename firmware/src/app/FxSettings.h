@@ -20,7 +20,10 @@ constexpr int kFxValues = 10;                   // count-ok: eight knobs + two (
 constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9, kFxDuckSource = 10, kFxFollow = 11;   // count-ok: COMP's value indices after the eight knobs
 // FOLLOW: how much of the pump is the source as it sounds, and not that it started (fx/Duck.h). 0 is the pump of every song made before it had
 // one, so that is what a file, a kit or a Starter without it plays; an empty project starts at the top (app/FactoryProjects.cpp).
-constexpr int kCompValues = kFxFollow + 1;
+// ATTACK, HOLD and TAILS shape the pump further: how fast it bows, how long it stays down, and how far what DELAY, REVERB and CHORUS give back bows too.
+// MOST is COMP's own: the most it takes off, whatever comes in.
+constexpr int kFxMost = 12, kFxDuckAttack = 13, kFxDuckHold = 14, kFxDuckTails = 15;   // count-ok
+constexpr int kCompValues = kFxDuckTails + 1;
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)
 constexpr int kSendsUsed = 3;
 constexpr int kFxParts = cap::kSounds;   // a row per sound
@@ -37,12 +40,15 @@ struct MixNow {
 // ids and file column kept.
 enum FxView : uint8_t { FX_DELAY, FX_REVERB, FX_CHORUS, FX_COMP, FX_AMP, FX_SENDS, FX_PUNCH, FX_SLOTS, FX_VIEWS };
 constexpr int kPunchModels = 3;   // count-ok: FILTER, REPEAT, TAPE (fx::FxPunch::Model)
-constexpr int kPunchValues = 13;   // count-ok: MODEL, AMOUNT, RESO, and the mix's own: WIDTH, LOW, MID, HIGH, DRIVE, BITS, RATE, INTO REVERB, LOW FREQ, HIGH FREQ
+constexpr int kPunchValues = 18;   // count-ok: MODEL, AMOUNT, RESO, and the mix's own: WIDTH, LOW, MID, HIGH, DRIVE, BITS, RATE, INTO REVERB, LOW FREQ, HIGH FREQ, LOW CUT, TILT, MONO LOW, KEEP LOW, GRIT MIX
 constexpr int kPunchModel = 0, kPunchAmount = 1, kPunchReso = 2, kPunchWidth = 3;   // count-ok: FX_PUNCH's value indices (WIDTH: the master's, on the MIX row)
 constexpr int kPunchLow = 4, kPunchMid = 5, kPunchHigh = 6;   // count-ok: the mix's tone (fx/FxTone.h)
 constexpr int kPunchDrive = 7, kPunchBits = 8, kPunchRate = 9;   // count-ok: after the filter (fx/MixGrit.h)
 constexpr int kPunchInto = 10;   // count-ok: how much of what the shared DELAY gives back goes into REVERB
 constexpr int kPunchLowFreq = 11, kPunchHighFreq = 12;   // count-ok: the corners of the mix's tone
+constexpr int kPunchLowCut = 13, kPunchTilt = 14, kPunchMonoLow = 15;   // count-ok: the rest of the mix's tone (fx/LowCut.h)
+constexpr int kPunchKeepLow = 16;   // count-ok: what is under it goes round PUNCH
+constexpr int kPunchGritMix = 17;   // count-ok: how much of the mix DRIVE, BITS and RATE take
 constexpr int kDelayModes = 8;   // count-ok: DELAY's MODE: FREE, then note lengths
 constexpr int kSlotValues = 2;    // count-ok: slot A, slot B (cap::kSendSlots)
 enum SlotEffect : uint8_t { SLOT_DELAY, SLOT_REVERB, SLOT_CHORUS, SLOT_EFFECTS };   // = fx::FxSection::Eff
@@ -59,6 +65,7 @@ struct FxParamDef {
     const char* const* list;  // a list: its names; the value is the index
     const char* top = nullptr;   // shown instead of the value at the top stop (127): REVERB DECAY's FREEZE
     float far = 0.0f;            // the value at the last stop under that word: from kFarFrom on, the stops reach for it instead of `b` (0: they do not)
+    const char* foot = nullptr;  // shown instead of the value at 0
 };
 const FxParamDef& fxDef(int view, int i);   // (FX_SENDS: i 0..2 are DELAY, REVERB, CHORUS)
 inline int fxMax(const FxParamDef& d) { return d.list ? d.nList - 1 : 127; }

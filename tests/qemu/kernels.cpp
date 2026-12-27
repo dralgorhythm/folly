@@ -700,6 +700,21 @@ void stripBlock() {
     for (int i = 0; i < kBlock; ++i) { outL[i] = inL[i]; outR[i] = inR[i]; }
     strip.process(stripLaw, outL, outR, kBlock);
 }
+// fx.strip.cut: LOW CUT alone. fx.strip.wide: WIDTH alone
+void stripCutSetup() {
+    static const int16_t none[fx::lane::LaneStrip::kKnobs] = {}, v[fx::lane::LaneStrip::kTurns] = {200, 0, 100};
+    stripSetup();
+    strip.set(none);
+    strip.shape(stripLaw, v);
+    strip.wake();
+}
+void stripWideSetup() {
+    static const int16_t v[fx::lane::LaneStrip::kTurns] = {20, 0, 160};
+    stripCutSetup();
+    strip.clear();
+    strip.shape(stripLaw, v);
+    strip.wake();
+}
 // one line after another to be cleared, 2 KB of it a block
 void laneClearBlock() {
     if (!lanePool.clearing()) {
@@ -1643,6 +1658,8 @@ const Kernel kKernels[] = {
     {"fx.lane.listens", [] { laneFx({core::unit::LaneStutter}); lanePool.place = {}; for (int b = 0; b < 4000; ++b) laneFxBlock(); }, laneFxBlock},   // count-ok: past the catch its first hit starts
     {"fx.scope", scopeSetup, scopeBlock},
     {"fx.strip", stripSetup, stripBlock},
+    {"fx.strip.cut", stripCutSetup, stripBlock},
+    {"fx.strip.wide", stripWideSetup, stripBlock},
     {"fx.grit", [] { grit.reset(); grit.set(500, 400, 300); memcpy(outL, inL, sizeof outL); memcpy(outR, inR, sizeof outR); },   /* the mix's DRIVE, BITS and RATE, all three */
      [] { grit.process(outL, outR, gritL, gritR, kBlock, kRate); }},
     {"pool.tailrung", rungPrepare, rungRun, kRuns, true},

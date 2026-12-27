@@ -18,6 +18,7 @@ colour HIGH.lo ced2bffe85b8797f
 colour LEVEL.hi 2d72363d09ebf70f
 colour LEVEL.lo 498b9b56505db7e3
 colour LOUD.hi ced2bffe85b8797f
+colour LOW CUT.hi ced2bffe85b8797f
 colour LOW FREQ.hi ced2bffe85b8797f
 colour LOW FREQ.lo ced2bffe85b8797f
 colour LOW.hi ced2bffe85b8797f
@@ -30,6 +31,10 @@ colour RATE.hi 5fd8edcd32b46623
 colour RESO.hi ced2bffe85b8797f
 colour REVERB.hi ced2bffe85b8797f
 colour SLIDE.hi ced2bffe85b8797f
+colour TILT.hi ced2bffe85b8797f
+colour TILT.lo ced2bffe85b8797f
+colour WIDTH.hi ced2bffe85b8797f
+colour WIDTH.lo ced2bffe85b8797f
 colour busy f977c1cf2692399f
 colour busy DRIFT.hi ba378d190b8114cb
 colour default ced2bffe85b8797f

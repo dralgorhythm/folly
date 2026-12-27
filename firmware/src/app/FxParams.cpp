@@ -14,8 +14,8 @@ static const char* const kCab[] = {"OFF", "1X12", "2X12", "4X12"};
 static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
-#define LIN(n, u, a, b, d) {n, FxUnit::u, false, 0, a, b, d, nullptr}
-#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word; a seventh: how far the stops under it reach)
+#define LIN(n, u, a, b, d, ...) {n, FxUnit::u, false, 0, a, b, d, nullptr, ##__VA_ARGS__}
+#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word; a seventh: how far the stops under it reach; an eighth: the foot's word)
 #define LST(n, l, d) {n, FxUnit::List, false, (int8_t)(sizeof(l) / sizeof(l[0])), 0, 0, d, l}
 
 static const FxParamDef kDelay[kFxParams] = {
@@ -35,7 +35,8 @@ static const FxParamDef kComp[kFxParams] = {
 // SOURCE: the lane whose hits pump the others; lane 1, the kick, unless told otherwise (a file without it reads that too)
 static const char* const kDuckSources[] = {"LANE 1", "LANE 2", "LANE 3", "LANE 4", "LANE 5", "LANE 6", "LANE 7", "LANE 8", "LANE 9", "LANE 10"};
 static_assert(sizeof(kDuckSources) / sizeof(kDuckSources[0]) == cap::kSounds, "every sound can be DUCK's source");
-static const FxParamDef kCompDuck[kCompValues - kFxParams] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160), LST("SOURCE", kDuckSources, 0), LIN("FOLLOW", Pct, 0, 100, 0)};
+static const FxParamDef kCompDuck[kCompValues - kFxParams] = {LIN("DUCK DEPTH", Pct, 0, 100, 100), EXP("DUCK REL", Ms, 40, 1000, 160), LST("SOURCE", kDuckSources, 0), LIN("FOLLOW", Pct, 0, 100, 0),
+    LIN("MOST", Db, 1, 24, 24, "NO LIMIT"), EXP("DUCK ATTACK", Ms, 4, 100, 4), EXP("DUCK HOLD", Ms, 4, 400, 4), LIN("TAILS", Pct, 0, 100, 0)};
 static const FxParamDef kAmp[kFxParams] = {
     LST("MODEL", kAmpModel, 0), LIN("DRIVE", Pct, 0, 100, 40), LIN("BASS", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0),
     LIN("TREBLE", Db, -12, 12, 0), LIN("PRESENCE", Pct, 0, 100, 40), LST("CAB", kCab, 2), LIN("LEVEL", Db, -24, 6, 0)};
@@ -62,7 +63,8 @@ static const FxParamDef kReverbModel[2] = {   // count-ok: MODEL, CHARACTER
 static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0), LIN("PUNCH", Pct, -100, 100, 0), LIN("RESO", Pct, 0, 100, 20), LIN("WIDTH", Pct, 0, 200, 100),
     LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0),
     LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0),
-    EXP("LOW FREQ", Hz, 60, 790, 220), EXP("HIGH FREQ", Hz, 1200, 8000, 3200)};   // (as a lane's: engines/Colour.cpp)
+    EXP("LOW FREQ", Hz, 60, 790, 220), EXP("HIGH FREQ", Hz, 1200, 8000, 3200),   // (as a lane's: engines/Colour.cpp)
+    EXP("LOW CUT", Hz, 20, 1000, 20, nullptr, 0, "OFF"), LIN("TILT", Db, -6, 6, 0), EXP("MONO LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"), EXP("KEEP LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"), LIN("GRIT MIX", Pct, 0, 100, 100)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 
@@ -92,6 +94,12 @@ float toneDb(int stored) {
     const float db = (float)fxReal(kPunch[kPunchLow], stored);
     return fabsf(db) < 0.15f ? 0.0f : db;   // (63 and 64 are 0.09 dB off; a step is 0.19)
 }
+float tiltDb(int stored) {
+    const float db = (float)fxReal(kPunch[kPunchTilt], stored);
+    return fabsf(db) < 0.07f ? 0.0f : db;   // (63 and 64 are 0.05 dB off; a step is 0.09)
+}
+float lowHz(int i, int stored) { return stored <= 0 ? 0.0f : (float)fxReal(kPunch[i], stored); }
+float compMost(int stored) { return stored >= 127 ? 1e9f : (float)fxReal(kCompDuck[kFxMost - kFxParams], stored); }
 float toneHz(int i, int stored) { return stored == fxDefault(FX_PUNCH, i) ? kPunch[i].defReal : (float)fxReal(kPunch[i], stored); }
 int punchAmount(int stored) {   // the two stored centre stops (63, 64: -8 and +8) are exactly off, so an idle PUNCH costs nothing (fx::FxPunch::running)
     constexpr int kCentre = 10;   // count-ok: under one stored step (15.7) either side of 0
@@ -151,7 +159,9 @@ void formatFx(Text& out, const FxParamDef& d, int v) {
     if (d.list) { out.add(d.list[v < 0 ? 0 : v >= d.nList ? d.nList - 1 : v]); return; }
     v = v < 0 ? 0 : v > 127 ? 127 : v;
     if (d.top && v == 127) { out.add(d.top); return; }
+    if (d.foot && v <= 0) { out.add(d.foot); return; }
     if (d.unit == FxUnit::Db && d.a == -d.b) { out.fixed(toneDb(v), 1).add(" dB"); return; }   // (a tone, in tenths as the lanes' own)
+    if (d.unit == FxUnit::Db && d.a > 0) { out.num((int)floor(fxReal(d, v) + 0.5)).add(" dB"); return; }   // (MOST: how much, not up or down)
     const double r = fxReal(d, v);
     if (d.unit == FxUnit::List) out.num(v); else formatReal(out, d.unit, r);
 }
@@ -191,7 +201,9 @@ void restFx(FxSettings& fx, uint8_t off) {
     if (off >> OFF_DUCK & 1) fx.comp[kFxDuckDepth] = 0;
     if (off >> OFF_PUNCH & 1) fx.punch[kPunchAmount] = (int16_t)fxDefault(FX_PUNCH, kPunchAmount);
     if (off >> OFF_COMP & 1) fx.comp[0] = 0;   // (its ACTIVE)
-    if (off >> OFF_EQ & 1) fx.punch[kPunchLow] = fx.punch[kPunchMid] = fx.punch[kPunchHigh] = (int16_t)fxDefault(FX_PUNCH, kPunchLow);
+    static constexpr uint8_t kEq[] = {kPunchLow, kPunchMid, kPunchHigh, kPunchLowCut, kPunchTilt, kPunchMonoLow};
+    if (off >> OFF_EQ & 1)
+        for (const int i : kEq) fx.punch[i] = (int16_t)fxDefault(FX_PUNCH, i);
 }
 
 void defaultFx(FxSettings& fx) {
