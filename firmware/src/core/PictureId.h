@@ -35,5 +35,6 @@ constexpr UnitId Chapel = 72;     // SINGER, and its cast (staged); 71 is the ef
 constexpr UnitId OpenWater = 73;  // SCOPE, beside MIX (gfx/scenes/Scope.h)
 constexpr UnitId Jetty = 74;      // HARMONY, and its cast (gfx/pages/Info.cpp)
 constexpr UnitId Pets = 75;       // Fern, Milo and Tiny in the Worlds: a cast sheet and no picture (gfx/Pets.h)
+constexpr UnitId Cables = 76;     // CABLES, the house and its wires (gfx/pages/Cables.cpp)
 }  // namespace unit
 }  // namespace core

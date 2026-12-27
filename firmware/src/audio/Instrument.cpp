@@ -11,6 +11,7 @@
 
 #include <atomic>
 
+#include "app/Arrivals.h"
 #include "app/ChordSound.h"
 #include "app/Spelling.h"
 #include "app/FxSettings.h"
@@ -694,14 +695,23 @@ DBOY_COLD void Instrument::keyOut(int lane, int ch, int note, int vel, int pitch
     }
 }
 
+int Instrument::patchOf(int lane) const {
+    const app::LaneOut& o = pj_->sounds[lane].out;
+    return o.plays == app::PLAYS_HERE ? 0 : o.patch;
+}
+DBOY_COLD bool Instrument::ownPatch(const midi::Event& e) const {   // the one its channel was told last, and a lane still has it
+    if (patches_[e.channel] != e.data1 + 1) return false;
+    for (int l = 0; l < kLanes; ++l) if (patchOf(l) == e.data1 + 1 && channelOut(*pj_, l) == e.channel + 1) return true;
+    return false;
+}
+
 // PATCH: a lane's machine is told its patch when the song comes in and when the knob turns, and never again by itself: a synth that hears its program once more
 // loads it afresh, and what was turned on it since is gone. A lane a block; the first of those that share a channel says it
 DBOY_COLD void Instrument::tellPatch() {
     const int l = patchLane_ = patchLane_ + 1 < kLanes ? patchLane_ + 1 : 0;
-    const auto of = [this](int i) { const app::LaneOut& o = pj_->sounds[i].out; return o.plays == app::PLAYS_HERE ? 0 : (int)o.patch; };
-    const int patch = of(l), ch = patch && tp_->wires.sends() & app::wires::kNotes ? channelOut(*pj_, l) : 0;
+    const int patch = patchOf(l), ch = patch && tp_->wires.sends() & app::wires::kNotes ? channelOut(*pj_, l) : 0;
     if (!ch || patches_[ch - 1] == patch) return;
-    for (int i = 0; i < l; ++i) if (of(i) && channelOut(*pj_, i) == ch) return;
+    for (int i = 0; i < l; ++i) if (patchOf(i) && channelOut(*pj_, i) == ch) return;
     const uint8_t m[] = {(uint8_t)(0xC0 | (ch - 1)), (uint8_t)(patch - 1)};
     if (sendOwn(m, sizeof(m))) patches_[ch - 1] = (uint8_t)patch;
 }
@@ -756,8 +766,11 @@ bool Instrument::sendOwn(const uint8_t* b, int n, bool passed) {
 }
 
 // A clock, START, CONTINUE or STOP, as SENDS lets it out. `passed`: a leader's own
+uint32_t Instrument::stamp() const { return (uint32_t)((double)(uint32_t)(clock_ / 32) * (32.0 * 1000 * app::Arrivals::kFine / sr_)); }   // now, for app/Arrivals.h
+
 void Instrument::sendByte(uint8_t b, bool passed) {
     if (!(tp_->wires.sends() & (b == 0xF8 ? app::wires::kClock : app::wires::kStart))) return;
+    if (b == 0xF8) tp_->ticksOut = app::Arrivals::more(tp_->ticksOut, stamp());
     if (!passed) sendOwn(&b, 1);
     else if (midiOut_) midiOut_(&b, 1);
 }
@@ -921,6 +934,11 @@ DBOY_COLD void Instrument::runClock() {
     }
     if (sinceTick_ < 0x10000000u) sinceTick_ += (int)blockFrames_;
     if (source == 2 && syncIn_) hearPulses();
+    if (syncIn_) {
+        const bool high = syncIn_();
+        if (high && !socketHigh_) tp_->pulsesIn = app::Arrivals::more(tp_->pulsesIn, stamp());
+        socketHigh_ = high;
+    }
     echo_.quiet((uint32_t)clock_);
     tp_->midiLoops = echo_.looped();
     if (rendering_) {
@@ -988,6 +1006,7 @@ DBOY_COLD void Instrument::runClock() {
     wasPlaying_ = playing;
     if (pulsesDue_ && pulseLeft_ <= 0 && !pulseUp_) {   // (each has an edge of its own: several at once, as when a leader's tempo is not known yet, go out short, one after another)
         --pulsesDue_;
+        tp_->pulsesOut = app::Arrivals::more(tp_->pulsesOut, stamp());
         pulseLeft_ = (int32_t)(pulsesDue_ ? blockFrames_ : pulseWide_);
     }
     pulseUp_ = pulseLeft_ > 0;
@@ -1107,7 +1126,7 @@ DBOY_COLD void Instrument::takeMidi() {
         // was sure). A leader that is followed is another machine whatever it says
         const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2), back = backIn_ = echo_.came(e, (uint32_t)clock_);
         if (back && !end && (echo_.looped() || e.type == midi::Type::ProgramChange || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
-        if (e.type == midi::Type::ProgramChange && patches_[e.channel] == e.data1 + 1) continue;   // (a lane's PATCH, back by a way too slow for the echo to know it: no song change)
+        if (e.type == midi::Type::ProgramChange && ownPatch(e)) continue;   // (a lane's PATCH, back by a way too slow for the echo to know it: no song change)
         if ((!back || end) && e.type < midi::Type::Clock) passThru(e);
         if (midi::ControlMap::is(e)) {   // a switcher's or controller's message (midi/ControlMap.h): the main loop acts on it
             if (ctlOut_) ctlOut_->push(e);
@@ -1162,6 +1181,7 @@ DBOY_COLD void Instrument::takeMidi() {
                 }
                 break;
             case midi::Type::Clock:
+                tp_->ticksIn = app::Arrivals::more(tp_->ticksIn, stamp());
                 if (follows()) clockTick();
                 else sinceTick_ = 0;
                 break;

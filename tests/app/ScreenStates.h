@@ -613,6 +613,11 @@ inline const ScreenStateList& screenStates() {
              r.struckLane(r.ui->part(), 530);
          }},
         {"project-info", [](Rig& r) { r.shiftKey(Key::Info); r.ui->tick(); }},   // CABLES: how the four sockets are used
+        {"cables_led", [](Rig& r) {   // CABLES while another machine leads: its clock on the wire, the lamp on that pole, lanes in their windows, a key just in
+             makeDemo(*r.pj); leader(r.tp, 1); r.tp.extBpm = 124; r.tp.wires.set(app::Wire::KeysPlay, 0);
+             r.shiftKey(Key::Info); r.tp.playing = 1; ++r.tp.playGen; r.tp.clockExt = 1; r.tp.gstep = r.tp.shownStep = 5; r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
+             for (int t = 0; t < 24 * 7; ++t) { r.tp.ticksOut = r.tp.ticksIn = app::Arrivals::more(r.tp.ticksIn, r.sv.now * app::Arrivals::kFine); if (t % 12 == 0) r.tp.pulsesOut = app::Arrivals::more(r.tp.pulsesOut, r.sv.now * app::Arrivals::kFine); r.sv.now += 20; if (t == 164) r.tp.hitAtMs[0] = r.tp.hitAtMs[6] = r.sv.now; r.ui->tick(); }
+         }},
         {"clock_waits", [](Rig& r) { makeDemo(*r.pj); leader(r.tp, 2); r.tp.clockExt = 2; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
         {"step-notes", [](Rig& r) {   // STEP on a KEY lane (H04c): lane keys wrote III and V, the frame on III, and the word over it
             int li = 0;

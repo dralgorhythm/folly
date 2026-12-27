@@ -51,7 +51,8 @@ always did.
   with THRU on and the keyboard on that same channel, THRU has sent it already. A lane on `HERE + OUT` sends out what the song plays, not what a keyboard plays: the keyboard goes on with THRU.
 - **PATCH** sends a Program Change on the lane's channel: when it is turned and when a song brings another, and never again by itself: a synth
   that hears its program once more loads it afresh, and what was turned on it is gone. One switched on late gets it when PATCH is turned away and back. `LEAVE` sends none.
-  A machine that answers with the same message changes nothing here.
+  A machine that answers with the same message changes nothing here, and neither does a pedal that sends that very program on that channel: with SONG CHANGE on, give it
+  another channel.
 
 A muted lane sends nothing.
 
