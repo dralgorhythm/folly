@@ -524,7 +524,7 @@ constexpr int toastWords(const char* t) {
 }
 constexpr bool toastFits(const char* t) { return toastWords(t) <= kToastWords && toastChars(t) <= kToastChars; }
 
-#define FOLLY_TOAST_CHECK(id, text) static_assert(toastFits(text), "toast " #id " is over four words or 24 characters (design 11.5)");
+#define FOLLY_TOAST_CHECK(id, text) static_assert(toastFits(text), "toast " #id " is over four words or 24 characters");
 FOLLY_TOASTS(FOLLY_TOAST_CHECK)
 #undef FOLLY_TOAST_CHECK
 #define FOLLY_ERROR_CHECK(id, text) static_assert(toastWords(text) <= kErrorWords && toastChars(text) <= kErrorChars, "error " #id " is over ten words or 48 characters");

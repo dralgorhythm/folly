@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The factory phrases as data (issue F04 #310; design section 15 and the palette, 16.11): content/phrases/factory.json holds them, this
+"""The factory phrases as data: content/phrases/factory.json holds them, this
 tool checks them and bakes them. Flash is tight, so only the few marked `builtin` are compiled in (firmware/src/app/PhraseTable.inc, which
 app/FactoryPhrases.cpp unpacks at start-up: a card-less instrument still scrolls one of each KIND); the rest ship on the card as project
 files of phrases, content/made/phrases/FACTORYn.PHR, which make_sd_content.py puts in /FOLLY/PHRASES and board::Card::readPhrases reads
@@ -12,7 +12,7 @@ files of phrases, content/made/phrases/FACTORYn.PHR, which make_sd_content.py pu
     tools/phrases.py --self-test  planted faults are each reported
 
 A phrase: id (stable, append-only, 1..999: card and kept phrases take 1000 up), name (the device's, capitals, at most 11 characters),
-kind (a phrase KIND, app/Roles.h: kick snare hat perc bass chord lead arp), pole (Dust, Haunt or Glitch: design 16.11), for (the Starter
+kind (a phrase KIND, app/Roles.h: kick snare hat perc bass chord lead arp), pole (Dust, Haunt or Glitch: the palette's three), for (the Starter
 that deals it, its card key, as the 16.11 table lists), builtin (true: compiled in, as is any a Starter's lane names; one of each KIND, at most BUILTIN_MAX), and its steps:
     hits    one character a step, its length the phrase's (1..64): X accent, x hit, o ghost, 2 3 4 a ratchet of that many, y a hit every 2nd
             time round, z one every 4th (a turnaround, as in a Starter's hits), . rest, and _ to hold the note before it one step more
@@ -39,7 +39,7 @@ POLES = ("Dust", "Haunt", "Glitch")
 HITS, HOLD = set("Xxo234yz."), "_"
 MAX_STEPS, NAME, ID_HI = 64, 11, 999          # core/Capacity.h kPhraseSteps, app/Model.h kPhraseName - 1, the factory's ids
 NOTE, MICRO, PROB, GATE, MAX_HOLD = (-24, 24), (-12, 11), (0, 100), (1, 127), 63   # app/Model.h lim::
-POLE_SHARE = (0.28, 0.39)                     # design 16.11: about a third each
+POLE_SHARE = (0.28, 0.39)                     # about a third each
 
 
 def as_list(v):
@@ -93,7 +93,7 @@ def check(data, deck):
     for pole in POLES:
         share = sum(p.get("pole") == pole for p in ps) / max(1, len(ps))
         if not POLE_SHARE[0] <= share <= POLE_SHARE[1]:
-            errs.append("pole %s is %.0f%% of the phrases (design 16.11: about a third)" % (pole, 100 * share))
+            errs.append("pole %s is %.0f%% of the phrases: about a third is wanted" % (pole, 100 * share))
     built = [p for p in ps if p.get("builtin") is True]
     if any("builtin" in p and p["builtin"] is not True for p in ps):
         errs.append("builtin is true or left out")
@@ -104,7 +104,7 @@ def check(data, deck):
     for c in deck["cards"]:
         b = c.get("brief")
         if b and b.get("poles", "none") != "none" and c["key"] not in dealt:
-            errs.append("Starter %s deals no phrase (design 16.11's table lists its phrases)" % c["key"])
+            errs.append("Starter %s deals no phrase" % c["key"])
     return errs
 
 

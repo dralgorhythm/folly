@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""The factory deck's lint (issue C02; design L15, L16, T7, T8; feel test 6's text rule).
+"""The factory deck's lint.
 
     tools/deck.py check [content/deck/cards.json]   exit 1 on a finding (and when firmware/src/app/DeckTable.inc is stale)
     tools/deck.py gen                               writes firmware/src/app/DeckTable.inc, the deck the firmware plays (app/Cards.h)
     tools/deck.py --self-test                       planted faults are each reported
 
 Checks: ids 1..N (then, in a build that is not main's, its own from the kept range: tools/id_ranges.py), stable keys (a suit's run S01, S02 ... with no gap); text fits the card face; Starters carry a brief for C03 and no effects;
-Dares and Moves sit in one table slot (when, what, where) that matches what they do; every effect is an L16 kind
+Dares and Moves sit in one table slot (when, what, where) that matches what they do; every effect is a kind the firmware knows
 whose names exist in the firmware (COLOUR's ParamDefs, the world's own knobs); and the plain line names each
-effect's target role and its action, so the words predict the change (T8). Only a Dare may act by words alone
-(T7), and its plain line then starts "No effect.".
-The face limits are provisional until the DECK page is drawn (viewport-redesign).
+effect's target role and its action, so the words predict the change. Only a Dare may act by words alone,
+and its plain line then starts "No effect.".
 """
 import copy, json, os, re, sys
 
@@ -23,10 +22,9 @@ DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
 LIMITS = {"name": 20, "line": 44, "plain": 64}
 PREFIX = {"starter": "S", "dare": "D", "move": "M"}
 WORLDS = {w.name: w for w in registry.worlds() if not w.staged}   # (a staged one waits for its switch)
-HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
-PENDING = {"COLOUR.DRIFT": "L22 appends DRIFT to COLOUR"}   # named by design, not in the firmware yet
+HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs)
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
-              "floor", "motion", "harmony", "air")   # L16 (+ T58's Music Box; design 16.2's role groups)
+              "floor", "motion", "harmony", "air")   # the roles, and groups of them
 OLD_PLACE = re.compile(r"\b([Oo]n|[Ww]orlds?|WORLDS?) [AB]\b(?! (major|minor)\b)")   # a text that says such a place sends a player looking for it
 PLACES = {"world A": "World", "world B": "World"}   # what a card says for a slot: which place a World sits in is nowhere on the screen
 WORLD_TARGETS = ("world A", "world B", "all")
@@ -137,7 +135,7 @@ def check(deck, params, knobs, main=None):
             if not isinstance(b, dict):
                 errs.append("%s: a Starter needs a brief (the Ground C03 makes)" % tag); continue
             if "slot" in c or c.get("effects"):
-                errs.append("%s: a Starter makes a Ground; it has no table slot or effects (L15)" % tag)
+                errs.append("%s: a Starter makes a Ground; it has no table slot or effects" % tag)
             if not isinstance(b.get("bpm"), int) or not 40 <= b["bpm"] <= 240:
                 errs.append("%s: brief bpm" % tag)
             for k in ("world_a", "world_b", "world_c", "world_d"):
@@ -156,7 +154,7 @@ def check(deck, params, knobs, main=None):
             errs.append("%s: no effects list" % tag); continue
         if not effects:
             if suit != "dare":
-                errs.append("%s: only a Dare may act by words alone (T7)" % tag)
+                errs.append("%s: only a Dare may act by words alone" % tag)
             elif not c["plain"].startswith("No effect."):
                 errs.append("%s: a words-only Dare's plain line starts \"No effect.\"" % tag)
             continue
@@ -170,7 +168,7 @@ def check(deck, params, knobs, main=None):
         for e in effects:
             kind = e.get("do")
             if kind not in KINDS:
-                errs.append("%s: %r is not an L16 effect" % (tag, kind)); continue
+                errs.append("%s: %r is no effect a card can have" % (tag, kind)); continue
             need, kslot, verbs = KINDS[kind]
             for f in need:
                 if f not in e:
@@ -180,7 +178,7 @@ def check(deck, params, knobs, main=None):
             t = e.get("target")
             if kind == "offset":
                 p = e.get("param", "")
-                if p not in params and p not in PENDING:
+                if p not in params:
                     errs.append("%s: %s is not a firmware parameter" % (tag, p))
                 kslot = "where" if p.split(".")[-1] in WHERE_PARAMS else "what"
                 short = SHOWN.get(p.split(".")[-1], p.split(".")[-1])
@@ -204,7 +202,7 @@ def check(deck, params, knobs, main=None):
                 if t not in WORLD_TARGETS:
                     errs.append("%s: %s targets world A, world B or all" % (tag, kind))
             elif "target" in need and t not in LANE_ROLES:
-                errs.append("%s: target %r is not an L16 role" % (tag, t))
+                errs.append("%s: target %r is no role a card can aim at" % (tag, t))
             if t is not None:
                 if not says(c["plain"], PLACES.get(t, t)):
                     errs.append("%s: plain line does not name the target %r" % (tag, t))
@@ -235,7 +233,7 @@ def check(deck, params, knobs, main=None):
             if kind == "replay" and (e.get("bars") not in (1, 2, 4) or not isinstance(e.get("mischief"), int) or not 0 <= e["mischief"] <= 100):
                 errs.append("%s: replay repeats 1, 2 or 4 bars, mischief 0..100 percent" % tag)
             if kind == "rate" and e.get("times") not in (0.5, 2):
-                errs.append("%s: rate halves or doubles (L16)" % tag)
+                errs.append("%s: rate halves or doubles" % tag)
             if kind == "mask" and not all(isinstance(s, int) and s >= 1 for s in e.get("steps", [])):
                 errs.append("%s: mask steps count from 1" % tag)
             r = e.get("ramp_bars", 0)

@@ -78,7 +78,7 @@ else()
     add_executable(cards_play_test test_cards.cpp)
     target_link_libraries(cards_play_test PRIVATE play_core)
     add_test(NAME cards_play COMMAND cards_play_test)
-    # the twelve Starters (issue #164): each deals a valid project whose lanes all sound, at its tempo, inside the voice budget (design 16 E7)
+    # the Starters: each deals a valid project whose lanes all sound, at its tempo, inside the voice budget
     add_executable(starters_test test_starters.cpp)
     target_link_libraries(starters_test PRIVATE play_core)
     add_test(NAME starters COMMAND starters_test)

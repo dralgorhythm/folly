@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every preset as loud as its role asks (release review B14; design 16.8 E4), so loading one never jumps.
+"""Every preset as loud as its role asks, so loading one never jumps.
 
     tools/card_levels.py gen      measure PRISM's card presets and the built-in rows, and write their trims:
                                     content/data/levels.json (preset id -> 0.1 dB), the .PRS files (COLOUR LEVEL with PM_LEVEL, which loading
