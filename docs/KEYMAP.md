@@ -48,6 +48,7 @@ The device's messages say what happened; this page says how. Every page key open
 | three bars | twice | anywhere | CABLES, LANES: the demo plays by itself; the first touch gives the song back as it was, and does nothing else |
 | three bars | press | a list | pick the row |
 | three bars | press | CABLES, LANES | nothing |
+| three bars | press | TAUGHT | nothing |
 | three bars | SHIFT + | PROJECTS | save the song on the row (NEW or a factory song: into the first empty slot) |
 | three bars | press | SOUNDS | on KITS' last row, KEEP AS KIT: the song's sounds and effects go to the card as a kit, under the name the second and third knobs type |
 | three bars | SHIFT + | SOUNDS | save the lane's sound as a preset; on a kit or an alternate, swap now instead of on the bar |
@@ -93,6 +94,7 @@ The device's messages say what happened; this page says how. Every page key open
 | small ring | press | MIX | nothing: it works on the pages after it |
 | small ring | press | MIX'S PAGES | the effect on show back to its defaults (its model stays, and the lane's send) |
 | small ring | press | CABLES, LANES | nothing |
+| small ring | press | TAUGHT | the controller on the row is forgotten: its knob is yours alone again |
 | small ring | press | DECK SONG | take the picked slot out of the song (CHANGES: the change picked with CHANGE, and the slot stays) |
 | small ring | SHIFT + | DECK SONG | take the picked slot's changes out, and keep the slot |
 | small ring | twice | PROJECTS | delete the song on the row from the card |
@@ -158,7 +160,7 @@ The device's messages say what happened; this page says how. Every page key open
 | I | press | anywhere | opens INFO (HARMONY, EVENING, FINDS); again: the page before |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the chord where you stand on HARMONY, and the lanes that play chords sound it while the key is down |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
-| I | SHIFT + | anywhere | CABLES, how the MIDI and SYNC sockets are used, and LANES, what each lane hears and sends |
+| I | SHIFT + | anywhere | CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what |
 | S (right) | press | anywhere | undo: what still waits for the bar, then every press and every turn, the last first |
 | S (right) | SHIFT + | anywhere | redo what undo took back |
 | nine dots | hold | anywhere | the other half of a key (SHIFT + it) |
