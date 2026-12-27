@@ -41,7 +41,7 @@ a binary without its source, added terms such as "non-commercial only", and a mo
    that is offered: the public repository with the release's tag linked, or `folly-source.zip` (a `git archive` of the tag) beside the downloads.
 2. **All of the source** needed to make the same bytes: CMake files, the linker script, `tools/make_*`, and the generators of checked-in tables. `tools/make_release.sh` proves it.
 3. **That it was modified, and when** (§5a): `THIRD_PARTY_NOTICES.md`, LICENSES.txt, the manual and the credits page say so.
-4. **How to install a modified build** (§6, User Products): `docs/INSTALL.txt` and `docs/BRINGUP.md`. The stock bootloader checks no signature, so no
+4. **How to install a modified build** (§6, User Products): `docs/INSTALL.txt` and `docs/BOARD_TESTING.md` (Tier 0). The stock bootloader checks no signature, so no
    keys are owed.
 5. **Notices on the device** (§5d) are not required of us, because Nemesis showed none. The credit and the licence are in the repository, the release's texts and the site's credits page.
 
@@ -53,8 +53,8 @@ a binary without its source, added terms such as "non-commercial only", and a mo
    the code (`nemesis::`, `NEMDIAG.TXT`, the project file's magic) carry no legal weight.
 3. **Allowed**, in plain text and without logos: "firmware for the Randomwaves Drumboy Pro", "based on Nemesis by Ulf Sandfrost". Keep the "not made
    or supported by Randomwaves" line.
-4. **Not allowed**: "official"; a name that contains or echoes Drumboy, Randomwaves, Nemesis, Plaits or Mutable; CATHODE as a product name (a private
-   engine's, owner unconfirmed). The file prefix `Drumboy_Pro_Fw_` stays, because the stock bootloader needs it.
+4. **Not allowed**: "official"; a name that contains or echoes Drumboy, Randomwaves, Nemesis, Plaits or Mutable; CATHODE as a product name (the old
+   engine's). The file prefix `Drumboy_Pro_Fw_` stays, because the stock bootloader needs it.
 5. **No SysEx of our own.** 0x7D "is not to be used on any product released to the public", and the free 0x7C excludes custom formats. A format of our own
    needs a paid ID ([MIDI Association](https://midi.org/new-midi-association-sysex-id-policies-as-of-oct-15-2025)).
 
