@@ -194,7 +194,7 @@
                  {"hits": "X..x..x...X..x..X..x..x...X..x..X..x..x...X..x..X..x..x.........", "len": 64, "when": "...!..+...-..!..-..!..+...-..!.....!..+...-..!..-..!..+.........", "level": 23, "bare": 41},
                  {"world": "A", "channel": 1, "combine": "agree", "hits": "....x.......4...", "len": 32, "lean": 4, "level": -48, "bare": 6},
                  {"world": "A", "channel": 2, "combine": "both", "hits": "x.x.x.x.x.3.x.x.x.x.x.x.4.x.x2x.", "len": 32, "accent": -40, "pan": -25, "level": -11, "bare": -24},
-                 {"hits": "x.....x...........x.....x.......x.....x...........x...x...x...y.", "len": 64, "when": "..........................................................-.....", "root": 60, "gate": 48, "chord": "MIN", "pan": -35, "level": 33, "bare": 27},
+                 {"hits": "x.....x...........x.....x.......x.....x...........x...x...x...y.", "len": 64, "when": "..........................................................-.....", "root": 60, "gate": 48, "chord": "MIN", "lean": 2, "pan": -35, "level": 33, "bare": 27},
                  {"phrase": "808 SLIDE", "root": 40, "lean": 2, "level": -69, "bare": -19},
                  {"phrase": "TIN HEART", "root": 72, "lean": 2, "level": 22, "bare": 18},
                  {"hits": "..............................y.", "len": 32, "when": "+", "pan": 60, "level": 60},
@@ -203,7 +203,7 @@
                  {"hits": "X...............................", "len": 32, "pitch": "auto", "gate": 127, "level": -37}],
                "parts": [
                  {"energy": "high", "progression": {"chords": ["VI", "VII", "i", "III"], "rate": 1}, "lanes": {
-                   "4": {"hits": "x.....x...x.....x.....x...x..x..", "len": 32, "root": 60, "gate": 48, "chord": "MIN"},
+                   "4": {"hits": "x.....x...x.....x.....x...x..x..", "len": 32, "root": 60, "gate": 48, "chord": "MIN", "lean": 2},
                    "5": {"hits": "X__x..x..x..X_x.", "len": 32, "root": 40, "notes": [0, 0, 2, 0, 0, 4], "lean": 2},
                    "6": {"hits": "x.x.x_..x.x_x_..x.x.x_..x.x_x_x.", "len": 32, "root": 72, "notes": [4, 5, 7, 4, 5, 9, 4, 5, 7, 9, 7, 5], "lean": 2},
                    "8": {"hits": "x...x...x...x.x.", "len": 32, "root": 72, "chord": "MIN", "arp": ["UP/DN", 2, 2]}}},
@@ -211,7 +211,7 @@
                    "1": {"hits": "X...............", "len": 32},
                    "2": {"hits": "x...x...x.x.xxxx", "len": 32, "when": "+...+...+.+.++!!", "lean": 4},
                    "3": null,
-                   "4": {"hits": "x.....x.....x...", "len": 32, "root": 60, "gate": 48, "chord": "MIN"},
+                   "4": {"hits": "x.....x.....x...", "len": 32, "root": 60, "gate": 48, "chord": "MIN", "lean": 2},
                    "6": {"phrase": "TIN HEART", "rotate": 32, "speed": "half", "root": 72, "lean": 2}}}]}},
     {"id": 9, "key": "S09", "suit": "starter", "name": "Bare Bones", "pack": "workbench",
      "line": "Just the frame. You build the house.",
