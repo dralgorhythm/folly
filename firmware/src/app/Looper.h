@@ -11,11 +11,13 @@ namespace app {
 
 struct LoopRegion {
     double start = 0, end = 0;   // frames
-    double fade = 0;             // frames of crossfade, at most half the loop
+    double in = 0;               // LOOP IN: how much of it plays once, 0..1, before the lap that goes round. (REVERSE plays from the end: there the once is the last of it)
+    double fade = 0;             // frames of crossfade, at most half the lap
 };
 
 // From a lane's SAMPLE page (`sm`) and, for a sample that loops, its LOOP page (`lp`, or nullptr).
 void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t rate, LoopRegion& out);
+double loopIn(const int16_t* lp, double frames, uint32_t rate);   // LOOP IN for a stretch that long: a lap of 4 ms is left
 double loopFadeFrames(const int16_t* lp, double loopFrames, uint32_t rate);
 
 // Looks near s0 and e0 for better loop points. AUTO_AMP: two rising zero crossings where the waves on both sides match, so the join needs no fade at all.

@@ -1120,6 +1120,11 @@ inline const ScreenStateList& screenStates() {
         }
         // the sampler's two, a snare 80 ms in
         all.push_back({"sampler_sample_play", [](Rig& r) { r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SMP); r.struckLane(8, 80); }});
+        all.push_back({"sampler_loop_in", [](Rig& r) {   // what comes before LOOP IN plays once
+                           r.ui->layerDown(8); r.ui->layerUp(8); r.page(8, lanePageIndex(PG_SMP))[3] = 2;
+                           r.page(8, lanePageIndex(PG_LOOP))[LP_XFADE] = 18; r.page(8, lanePageIndex(PG_LOOP))[LP_IN] = 50;
+                           r.soundPage(PG_LOOP); r.struckLane(8, 80);
+                       }});
         all.push_back({"sampler_filter_play", [](Rig& r) {
                            r.ui->layerDown(8); r.ui->layerUp(8); r.soundPage(PG_SFLT);
                            r.page(8, lanePageIndex(PG_SFLT))[1] = 70; r.page(8, lanePageIndex(PG_SFLT))[4] = 60;

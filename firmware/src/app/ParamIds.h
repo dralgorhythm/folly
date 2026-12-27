@@ -181,6 +181,7 @@ inline constexpr ParamRow kParamRows[] = {
     R(unit::Sampler, 50, PG_LOOP, 4, "LOOP.S_FINE"),
     R(unit::Sampler, 51, PG_LOOP, 5, "LOOP.E_FINE"),
     R(unit::Sampler, 52, PG_LOOP, 6, "LOOP.SEARCH"),
+    R(unit::Sampler, 53, PG_LOOP, 7, "LOOP.IN"),
     // unit::FxDelay
     R(unit::FxDelay, 0, FX_DELAY, 0, "DELAY.MODE"),
     R(unit::FxDelay, 1, FX_DELAY, 1, "DELAY.TIME"),

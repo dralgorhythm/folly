@@ -11,12 +11,12 @@
 
 namespace app {
 
-// Is byte `off` of the project a value that moves lane `lane`'s loop: START, END, the fade or a FINE?
+// Is byte `off` of the project a value that moves lane `lane`'s loop: START, END, LOOP IN, the fade or a FINE?
 inline bool movesLoop(uint32_t off, int lane) {
     constexpr uint32_t kSmp = 0, kLoop = 6 * kParamsPerPage;   // count-ok: the places of SMP and LOOP (kLanePageIds)
     static_assert(kLanePageIds[0] == PG_SMP && kLanePageIds[6] == PG_LOOP, "the sampler's pages in a sound's values");
     const uint32_t i = (off - (uint32_t)(offsetof(Project, sounds) + (size_t)lane * sizeof(Sound) + offsetof(Sound, params))) / 2;   // (one before the sound's wraps past them)
-    return i == kSmp + 1 || i == kSmp + 2 || i == kLoop + LP_XFADE || i == kLoop + LP_UNIT || i == kLoop + LP_SFINE || i == kLoop + LP_EFINE;
+    return i == kSmp + 1 || i == kSmp + 2 || i == kLoop + LP_XFADE || i == kLoop + LP_UNIT || i == kLoop + LP_SFINE || i == kLoop + LP_EFINE || i == kLoop + LP_IN;
 }
 inline bool loopHeld(const Project& pj, const Transport& tp, int lane, bool temp) {   // `temp`: what TEMP holds counts too
     for (int i = 0; i < tp.knobs.n; ++i) if (movesLoop(tp.knobs.k[i].off, lane) && tp.knobs.k[i].last != tp.knobs.k[i].home) return true;
