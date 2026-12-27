@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "app/Theory.h"
 #include "fx/FxModels.h"
 
 namespace app {
@@ -286,7 +287,23 @@ void setPunchModel(FxSettings& fx, int model) {
 const char* fxLabel(const FxSettings& fx, int view, int i) {
     const fx::ModelDef* m = modelOf(fx, view);
     if (m && i == kFxCharacter) return m->character;
+    if (view == FX_PUNCH && i == kPunchAmount) return kPunchModelNames[clampi(fx.punch[kPunchModel], 0, kPunchModels - 1)];
+    if (view == FX_COMP && i == kCompMix) return "COMP";   // (how much of it there is, from OFF on: MixerMode's knob)
+    if (view == FX_COMP && i >= kFxParams && i < kCompValues) {
+        static const char* const kOnPump[kCompValues - kFxParams] = {"DEPTH", "LENGTH", "PUSHED BY", nullptr, nullptr, "ATTACK", "HOLD", nullptr};
+        if (const char* const own = kOnPump[i - kFxParams]) return own;
+    }
     return fxDef(view, i).name;
+}
+
+const char* fxPage(int view, int i) {
+    if (view == FX_COMP) return i >= kFxParams && i != kFxMost ? "PUMP" : "COMP";
+    if (view != FX_PUNCH) return fxViewName(view);
+    switch (i) {
+        case kPunchLow: case kPunchMid: case kPunchHigh: case kPunchTilt: case kPunchLowFreq: case kPunchHighFreq: case kPunchLowCut: case kPunchMonoLow: return "EQ";
+        case kPunchWidth: case kPunchInto: return "MIX";
+        default: return "FILTER";
+    }
 }
 
 // The last value the running model still hears.

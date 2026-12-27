@@ -1,10 +1,8 @@
 // TAUGHT (nine dots and the information key): the controllers that have learned a knob, a row each: which it is, where it stands, whose knob it turns. One
 // that is moved comes to its row by itself, so "what does this knob on my keyboard do?" is asked by turning it. The list is the instrument's (app/Learned.h).
-#include "app/FxParams.h"
+#include "app/KnobWords.h"
 #include "app/Learned.h"
-#include "fx/lane/LaneFx.h"
 #include "gfx/pages/Page.h"
-#include "worlds/Registry.h"
 
 namespace gfx::page {
 namespace {
@@ -14,54 +12,16 @@ constexpr uint32_t kQuiet = 0xb8a890, kTrack = 0x4a4468, kStands = 0xb8b2cc;
 
 struct Turns { Text knob, where; int lane = -1; };   // the knob's name, whose it is, and its lane
 
-// Where a player finds one of COLOUR's values: eight are on its page, the rest on HOME and MIX
-const char* colourPlace(int p) {
-    using namespace engines::colour;
-    switch (p) {
-        case FILTER: case RESO: case ENV: case ENV_DECAY: case DRIVE: case BITS: case RATE: case DRIFT: return "COLOUR";
-        case LEVEL: case DELAY: return "HOME";
-        default: return "MIX";
-    }
-}
-
 Turns turnsWhat(const Project& pj, int ground, const app::KnobRef& r) {
     using app::KnobRef;
-    using app::MoveKind;
+    const app::KnobWords w = app::knobWords(pj, ground, r);
     Turns t;
-    const auto named = [&](MoveKind kind) { t.knob.add(app::knobName({r.unit, kind, r.index, r.at}, engines::paramsOf)); };
-    switch (r.kind) {
-        case KnobRef::Master: t.knob.add("MAIN"); t.where.add("MIX"); break;
-        case KnobRef::Morph: t.knob.add("MORPH"); t.where.add("WHAT TEMP LAST TURNED"); break;
-        case KnobRef::Thin: t.lane = r.at; t.knob.add("THIN"); t.where.add("HOME"); break;
-        case KnobRef::Listen: t.lane = r.at < kLanes ? r.at : -1; t.knob.add("DEPTH ").num(r.index + 1); t.where.add(t.lane < 0 ? "MOD, WHOLE MIX" : "MOD"); break;
-        case KnobRef::World: {
-            const worlds::WorldDesc* const w = worlds::find(pj.grounds[ground].worlds[r.at % cap::kWorldSlots].type);
-            t.knob.add(r.index == app::kKnobMischief ? "MISCHIEF" : w && r.index < worlds::kKnobs ? w->knob[r.index].name : "KNOB");
-            t.where.add("WORLD ").ch((char)('A' + r.at));
-            if (w) t.where.add(": ").add(w->name);
-            break;
-        }
-        case KnobRef::Effect: {
-            const auto* const fx = fx::lane::find(r.unit);
-            t.lane = r.at;
-            named(MoveKind::Slot);
-            t.where.add(fx ? fx->name : "FX");
-            break;
-        }
-        default:
-            if (app::unitIsFx(r.unit)) {
-                const int row = app::fxLockRow(app::ParamId{r.unit, r.index});
-                if (r.unit == core::unit::FxAmp) t.lane = r.at;
-                named(MoveKind::Fx);
-                t.where.add(row < 0 ? "MIX" : app::fxViewName(app::kFxLocks.view[row]));
-                break;
-            }
-            t.lane = r.at;
-            named(r.unit == core::unit::Colour ? MoveKind::Colour : MoveKind::Sound);
-            t.where.add(r.unit != core::unit::Colour ? app::engineName(r.unit) : colourPlace(r.index));
-    }
-    upper(t.knob);
-    upper(t.where);
+    t.knob = w.knob;
+    if (r.kind == KnobRef::World) t.where.add("WORLD ").ch((char)('A' + r.at)).add(": ");
+    t.where.add(w.page.c_str());
+    if (r.kind == KnobRef::Listen && r.at >= kLanes) t.where.add(", WHOLE MIX");
+    const bool lanes = r.kind == KnobRef::Listen || r.kind == KnobRef::Thin || r.kind == KnobRef::Effect || (r.kind == KnobRef::Value && (!app::unitIsFx(r.unit) || r.unit == core::unit::FxAmp));
+    if (lanes && r.at < kLanes) t.lane = r.at;
     return t;
 }
 
@@ -112,7 +72,7 @@ void drawTaught(Canvas& cv, const Ui& ui) {
     }
     constexpr int kFoot = kRowTop + kRows * kRowH + 14;
     Text foot;
-    if (moved.cc >= 0 && list.find(moved.cc, moved.channel) < 0) foot.add("CC ").num(moved.cc).add(", CH ").num(moved.channel + 1).add(" just moved: it has learned no knob");
+    if (moved.cc >= 0 && list.find(moved.cc, moved.channel) < 0) app::untaught(ui.project(), moved.cc, moved.channel, foot);
     else if (n) foot.add(GLYPH_RING " forgets the row.  Move a controller to find its row");
     if (foot.n) cv.text(F::kMono400_16, n ? kEdge : kWidth / 2, kFoot, foot.c_str(), kQuiet, n ? Align::Left : Align::Center);
     if (!n) {   // what the page is for, while it is empty

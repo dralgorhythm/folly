@@ -678,6 +678,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void writeFinds();
     KnobRef learnKnob_;
     Str<16> learnName_;
+    struct Refused { bool waits = false; int8_t cc = 0; uint8_t channel = 0; uint32_t at = 0; } refused_;   // the last knob asked can't have a controller: `waits` for one to move; then its number + 1
+    void refuse();
+    bool refusedMoves(int cc, int channel);   // true: this controller was moved for a knob that can't have it
     void writeLearned();
     void writeCables();
     void cablesTick();

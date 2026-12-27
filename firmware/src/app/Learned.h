@@ -42,40 +42,45 @@ inline bool picks(const core::ParamDef& d) { return d.show == core::Display::Sam
 
 }  // namespace learned
 
+// What the song's knob moves call it (app/SongMoves.h), Ground `g` playing. False: none of theirs (the master level, MORPH).
+DBOY_COLD inline bool songKnob(const Project& pj, int g, const KnobRef& r, SongKnob& k) {
+    k = SongKnob{r.unit, MoveKind::Sound, r.index, r.at};
+    switch (r.kind) {
+        case KnobRef::World:
+            k.unit = r.at < cap::kWorldSlots ? pj.grounds[g].worlds[r.at].type : core::kNoUnit;
+            k.kind = MoveKind::World;
+            break;
+        case KnobRef::Listen: k.kind = MoveKind::Listen; break;
+        case KnobRef::Thin: k.kind = MoveKind::Thin; break;
+        case KnobRef::Effect: k.kind = MoveKind::Slot; break;
+        case KnobRef::Value:
+            if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
+            else if (unitIsFx(r.unit)) k.kind = MoveKind::Fx;
+            if (r.unit == core::unit::FxAmp && r.at < cap::kLanes && pj.fx.amp[r.at][0] == 0)   // learned on a lane's old insert, which is in a slot now
+                if (const int amp = soundsAmp(pj.sounds[r.at].slots); amp >= 0) k = {core::unit::LaneAmp, MoveKind::Slot, (uint8_t)(amp * kSlotStride + old_amp::slotValue(r.index)), r.at};
+            break;
+        default: return false;
+    }
+    return true;
+}
+
 // The value `r` names in `pj`, Ground `g` playing. False: there is no such value now. Where a knob sits and what it runs over is what a song's knob
 // moves use (app/SongMoves.h); a controller has the master level as well, and any world in its slot.
 struct LearnedSpot : KnobSpot { const worlds::WorldDesc* world = nullptr; int knob = 0; bool down = false; };   // and the World it is a knob of, if one; `down`: a right turn takes it down (countsDown)
 DBOY_COLD inline bool knobSpot(Project& pj, int g, const KnobRef& r, LearnedSpot& s) {
-    SongKnob k{r.unit, MoveKind::Sound, r.index, r.at};
+    if (r.kind == KnobRef::Master) { s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true; }
+    if (r.kind == KnobRef::World && r.at >= cap::kWorldSlots) return false;
+    SongKnob k;
+    if (!songKnob(pj, g, r, k)) return false;
     KnobRange range;
     const core::ParamDef* d = nullptr;
-    switch (r.kind) {
-        case KnobRef::Master: s = {&pj.master, 1, lim::kLevel.lo, lim::kLevel.hi}; return true;
-        case KnobRef::World:
-            if (r.at >= cap::kWorldSlots) return false;
-            k.kind = MoveKind::World;
-            k.unit = pj.grounds[g].worlds[r.at].type;
-            break;
-        case KnobRef::Listen: k.kind = MoveKind::Listen; break;
-        case KnobRef::Thin: k.kind = MoveKind::Thin; break;
-        case KnobRef::Effect: k.kind = MoveKind::Slot; d = knobDef(k, engines::paramsOf); break;
-        case KnobRef::Value:
-            if (unitIsFx(r.unit)) {   // (what a step can lock is what a controller can have)
-                k.kind = MoveKind::Fx;
-                const int amp = r.unit == core::unit::FxAmp && r.at < cap::kLanes && pj.fx.amp[r.at][0] == 0 ? soundsAmp(pj.sounds[r.at].slots) : -1;
-                if (amp >= 0) k = {core::unit::LaneAmp, MoveKind::Slot, (uint8_t)(amp * kSlotStride + old_amp::slotValue(r.index)), r.at}, d = knobDef(k, engines::paramsOf);   // learned on a lane's old insert, which is in a slot now
-                break;
-            }
+    switch (k.kind) {
+        case MoveKind::Slot: d = knobDef(k, engines::paramsOf); break;
+        case MoveKind::Sound: case MoveKind::Colour:
             if (r.unit == core::unit::Sampler) { if (!r.index) return false; range = samplerRange(r.index); break; }   // (0: the sample)
-            if (r.unit == core::unit::Colour) k.kind = MoveKind::Colour;
-            {
-                int n = 0;
-                d = engines::paramsOf(r.unit, &n);
-                if (!d || r.index >= n || learned::picks(d[r.index])) return false;
-                d += r.index;
-            }
+            if (!(d = knobDef(k, engines::paramsOf)) || learned::picks(*d)) return false;
             break;
-        default: return false;
+        default: break;   // (of the shared effects, what a step can lock is what a controller can have)
     }
     s = LearnedSpot{knobSpot(pj, k, g)};
     if (!range.known) range = knobRange(k, engines::paramsOf);

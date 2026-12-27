@@ -35,6 +35,7 @@ class MixPages final : public ModeController {
     void level(bool on) { up_ = on; presets_ = false; }   // the choosing knobs shown, or put away (app/KeyFeel.h)
     int view() const;                // the effect on show, as FxView: a send slot's is what it holds
     int off() const;                 // what the Ground on show can switch off here (FxOff)
+    const char* name() const;      // "DELAY": the page on show
     void title(Text& t) const;       // "DELAY · TAPE · EVERY LANE"
     int models() const;              // how many names the choosing knob goes through; model(), modelName(): the one that is on, and each
     bool level() const { return page_ == SendA || page_ == SendB; }   // what it is, its model and a preset are chosen a level up (FILTER has MODEL among its eight)
@@ -61,7 +62,6 @@ class MixPages final : public ModeController {
     void open(int page, int way);
     struct Knob;
     const Knob* knobs(bool up) const;   // the page's eight; `up`: the level above it, whose lower row is the page's
-    const char* name() const;
     int slot() const { return page_ == SendB; }
     int presets() const;
     int preset() const;          // -1: the knobs stand on none of them

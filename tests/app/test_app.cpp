@@ -21,6 +21,7 @@
 #include "PresetHost.h"
 #include "HostServices.h"
 #include "ToRow.h"
+#include "app/KnobWords.h"
 #include "app/LaneNotes.h"
 #include "app/StepNote.h"
 #include "app/Starters.h"
@@ -2776,6 +2777,42 @@ static void testLearn() {
         ok(faces.size() >= 10, "faces seen: " + std::to_string(faces.size()));
         ok(none > 0, "some of them cannot learn one: " + std::to_string(none));
     }
+    {   // a knob that can't have a controller: the one moved next was meant for it, and throws no lane until it has rested. Then its fixed job is its own again
+        Rig r;
+        r.home();
+        r.ui->keyDown(Key::Info); r.ui->keyDown(Key::Spare); r.ui->turn(0, 1); r.ui->keyUp(Key::Spare); r.ui->keyUp(Key::Info);
+        ok(has(r.toast(), "NO CONTROLLER FOR SWING"), r.toast());
+        const auto thrown = [&] { return r.ui->thrown(0) & 1; };
+        for (int v = 60; v < 128; v += 4) { r.sv.now += 20; cc(r, 20, v); }
+        ok(!thrown() && has(r.toast(), "NO CONTROLLER FOR SWING"), "the controller moved for it throws no lane: " + r.toast());
+        cc(r, 21, 127);
+        ok(r.ui->thrown(0) & 2, "another one has its job");
+        cc(r, 21, 0);
+        r.sv.now += 1100;
+        cc(r, 20, 127);
+        ok(thrown(), "rested, it throws lane 1 again");
+        cc(r, 20, 0);
+        learn(r, 0);   // TEMPO; the next key lets it go
+        r.key(Key::Lane);
+        cc(r, 20, 127);
+        ok(thrown(), "a key pressed since: the controller is not that knob's");
+        Text t;
+        untaught(*r.pj, 20, 0, t);
+        ok(t == "CC 20, CH 1 throws lane 1 into DELAY until you teach it a knob", t.c_str());
+        t.clear(); untaught(*r.pj, 61, 15, t);
+        ok(t == "CC 61, CH 16 throws lane 10 into REVERB until you teach it a knob", t.c_str());
+        t.clear(); untaught(*r.pj, 87, 0, t);
+        ok(t == "CC 87, CH 1 turns FILTER of the whole mix until you teach it a knob", t.c_str());
+        t.clear(); untaught(*r.pj, 74, 0, t);
+        ok(t == "CC 74, CH 1 just moved: it has learned no knob", t.c_str());
+    }
+    {   // UNDO says which knob a sweep turned, by its page's name
+        Rig r;
+        r.mixPage(MixPages::Pump);
+        learn(r, 5); cc(r, 70, 0); cc(r, 70, 90);
+        r.key(Key::SongK);
+        ok(has(r.toast(), "UNDONE: HOLD"), "a sweep of gold PUMP's HOLD: " + r.toast());
+    }
     {   // TEMP held: what the controller moves goes home with the rest
         Rig r;
         r.mixPage(MixPages::SendA);
@@ -2905,7 +2942,7 @@ static void testLearn() {
         const int in = ampToSlot(r.pj->sounds[5].slots, amp);
         ok(in >= 0 && knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 5, 1, core::unit::FxAmp}, at) && at.at == &r.pj->sounds[5].slots.rec[in].v[old_amp::slotValue(1)], "a controller that learned an old amp's DRIVE turns it in its slot");
         ok(!knobAt(*r.pj, 0, off(&t.rec[1].effect)).kind && !knobAt(*r.pj, 0, off(&t.rec[0].v[2])).kind && !knobAt(*r.pj, 0, off(&t.order)).kind, "which effect it is, an empty slot and the order are no knobs");
-        ok(!strcmp(knobName(SongKnob{core::unit::LaneDelay, MoveKind::Slot, 18, 3}, engines::paramsOf), d[2].name), "it goes by its name");
+        ok(!strcmp(knobWords(*r.pj, SongKnob{core::unit::LaneDelay, MoveKind::Slot, 18, 3}).knob.c_str(), d[2].name), "it goes by its name");
         LearnedList l, again;
         l.learn(20, 0, k);
         char text[LearnedList::kTextMax];

@@ -22,6 +22,7 @@ constexpr int kFxDuckDepth = 8, kFxDuckRelease = 9, kFxDuckSource = 10, kFxFollo
 // one, so that is what a file, a kit or a Starter without it plays; an empty project starts at the top (app/FactoryProjects.cpp).
 // ATTACK, HOLD and TAILS shape the pump further: how fast it bows, how long it stays down, and how far what DELAY, REVERB and CHORUS give back bows too.
 // MOST is COMP's own: the most it takes off, whatever comes in.
+constexpr int kCompActive = 0, kCompMix = 6;   // count-ok: COMP's ACTIVE and MIX value indices (app/FxParams.cpp kComp)
 constexpr int kFxMost = 12, kFxDuckAttack = 13, kFxDuckHold = 14, kFxDuckTails = 15;   // count-ok
 constexpr int kCompValues = kFxDuckTails + 1;
 constexpr int kSends = 4;        // DELAY, REVERB, CHORUS, and one kept for later (always 0)

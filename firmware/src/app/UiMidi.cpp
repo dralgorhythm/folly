@@ -1,4 +1,6 @@
 #include "app/Ui.h"
+#include "app/FxParams.h"
+#include "app/KnobWords.h"
 #include "app/Toasts.h"
 
 // MIDI DIN control (#400; the map is midi/ControlMap.h, the table for players docs/MIDI.md). A switcher or controller does what the panel's own
@@ -14,6 +16,7 @@ static uint32_t midiRun(midi::Ctl what, int index) { return Undo::kRunMidi + ((u
 void Ui::midiIn(const midi::Event& e) {
     if (show_.on) return;   // (nobody is playing: a wire does not end the show, and changes nothing in it)
     if (e.type == midi::Type::ControlChange && !exportSess_.running()) {
+        if (refusedMoves(e.data1, e.channel)) return;
         if (learnKnob_.kind) { learnFrom(e.data1, e.channel); return; }
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
         movedCc_ = {e.data1, e.channel, clock_.nowMs()};
@@ -65,7 +68,7 @@ void Ui::midiKnobs() {
         if (tp_.playing) touched();
         else wireTouched();
         undo_.begin(clock_.nowMs(), midiRun(midi::Ctl::Knob, i));
-        undo_.name("CONTROLLER");
+        undo_.name(knobWords(pj_, g, l.knob).knob.c_str());
         tempTurn(nullptr, v, &to);
         if (l.knob.unit == core::unit::Sampler) sampleKnobTurned(l.knob.at, kLanePageIds[l.knob.index / kParamsPerPage], l.knob.index % kParamsPerPage);
         dirty();
@@ -133,12 +136,35 @@ bool Ui::learnTurn(const Bind& bd, const char* name) {
 bool Ui::learnAsk(const char* name) {
     learnName_.clear();
     learnName_.add(name);
-    if (!learnKnob_.kind) { say(Toast::NotLearnable, name); return false; }
+    refused_ = Refused{};
+    if (!learnKnob_.kind) { refuse(); return false; }
     say(Toast::MoveController);
     return true;
 }
 
+// A knob that can't have a controller was asked for one. The controller moved next was meant for it, and does nothing until it rests: not its fixed job either.
+void Ui::refuse() {
+    say(Toast::NotLearnable, learnName_.c_str());
+    refused_ = {true, 0, 0, clock_.nowMs()};
+}
+
+bool Ui::refusedMoves(int cc, int channel) {
+    constexpr uint32_t kAsksMs = 10000, kRestsMs = 1000;
+    const uint32_t now = clock_.nowMs(), since = now - refused_.at;
+    if (refused_.waits && since < kAsksMs) {
+        refuse();
+        movedCc_ = {cc, channel, now};   // (TAUGHT's foot says what it does otherwise)
+        dirty();
+        refused_ = {false, (int8_t)(cc + 1), (uint8_t)channel, now};
+        return true;
+    }
+    if (!refused_.waits && refused_.cc == cc + 1 && refused_.channel == channel && since < kRestsMs) { refused_.at = now; return true; }
+    refused_ = Refused{};
+    return false;
+}
+
 bool Ui::learnKey(Key k) {
+    refused_ = Refused{};
     if (infoDown_ && k == Key::StepK) {   // HARMONY held + TEMP: the controller moved next is MORPH's
         infoUsed_ = infoKnob_ = true;
         learnKnob_ = KnobRef{KnobRef::Morph, 0, 0, 0};
@@ -200,7 +226,7 @@ void Ui::midiControl(const midi::Control& c) {
             return;
         case midi::Ctl::Punch: {
             int16_t& v = pj_.fx.punch[kPunchAmount];
-            undo_.name("PUNCH");
+            undo_.name(fxLabel(pj_.fx, FX_PUNCH, kPunchAmount));
             if (v != c.value) { v = (int16_t)c.value; wireTouched(); dirty(); }   // (no toast: a pedal sweeps, and the desk draws the knob)
             return;
         }

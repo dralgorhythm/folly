@@ -8,10 +8,6 @@
 
 namespace app {
 
-namespace {
-constexpr int kCompActive = 0, kCompMix = 6;   // count-ok: COMP's ACTIVE and MIX value indices (app/FxParams.cpp kComp)
-}  // namespace
-
 void MixerMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     if (pages_.beside()) pages_.bindings(b);
     else theatre_.bindings(b);

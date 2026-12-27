@@ -2,6 +2,7 @@
 
 #include "app/FxParams.h"
 #include "app/KitSwap.h"
+#include "app/KnobWords.h"
 #include "app/Panel.h"
 #include "app/Take.h"
 #include "app/RowEdit.h"
@@ -43,23 +44,15 @@ RowItem RowMode::picked() const {
 
 // Whose knob a run turns, and its name: LANE 6 WET, REVERB DECAY, DRIFT WIND, ENERGY.
 template <int N>
-static void runName(Str<N>& out, const SongKnob& k) {
-    if (k.kind == MoveKind::World) {
-        const worlds::WorldDesc* w = worlds::find(k.unit);
-        if (!w) { out.add("WORLD KNOB"); return; }
-        out.upper(w->name).ch(' ').upper(k.index == kKnobMischief ? "MISCHIEF" : k.index < worlds::kKnobs ? w->knob[k.index].name : "KNOB");
-        return;
-    }
-    if (k.kind == MoveKind::Fx) {
-        const int row = fxLockRow(ParamId{k.unit, k.index}), view = row < 0 ? FX_VIEWS : (int)kFxLocks.view[row];
-        if (view != FX_AMP) { if (row >= 0) out.add(fxViewName(view)).ch(' '); out.add(knobName(k, engines::paramsOf)); return; }
-    }
-    if (k.kind != MoveKind::Energy) out.add("LANE ").num(k.at + 1).ch(' ');
-    out.upper(knobName(k, engines::paramsOf));
+static void runName(Str<N>& out, const Project& pj, const SongKnob& k) {
+    const KnobWords w = knobWords(pj, k);
+    if ((k.kind == MoveKind::Fx && k.unit != core::unit::FxAmp) || k.kind == MoveKind::World) { if (strcmp(w.page.c_str(), w.knob.c_str())) out.add(w.page.c_str()).ch(' '); }
+    else if (k.kind != MoveKind::Energy) out.add("LANE ").num(k.at + 1).ch(' ');
+    out.add(w.knob.c_str());
 }
 template <int N>
 static void itemName(Str<N>& out, const Project& pj, const RowItem& it) {
-    if (it.run) runName(out, knobOf(pj.moves.v[it.at]));
+    if (it.run) runName(out, pj, knobOf(pj.moves.v[it.at]));
     else rowEventName(out, pj, pj.rowEvents[it.at]);
 }
 static int itemStep(const Project& pj, const RowItem& it) { return it.run ? pj.moves.v[it.at].step : pj.rowEvents[it.at].step; }

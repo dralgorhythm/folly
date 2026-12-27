@@ -40,8 +40,9 @@ void formatFx(Text& out, const FxParamDef& d, int v);
 double delayMs(int mode, int timeValue, int bpm);
 
 // The model-aware face of DELAY and REVERB (X10): the CHARACTER knob's label is the running model's, its value may be a stop, and a shared
-// knob the model does not use is dimmed. Any other view or index: the plain definition.
+// knob the model does not use is dimmed. PUNCH is named by what it does (FILTER, REPEAT, TAPE), PUMP's six without their DUCK: their page says it.
 const char* fxLabel(const FxSettings& fx, int view, int i);
+const char* fxPage(int view, int i);         // the page of the whole mix's that holds the knob: "PUMP" of COMP's, "EQ", "FILTER" or "MIX" of PUNCH's
 void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v);
 int fxTurned(const FxSettings& fx, int view, int i, int v, int detents);   // v after a turn: a choice or a stop at a time, and no further than the model hears
 float fxPlace(const FxSettings& fx, int view, int i, int v);               // where v stands on the knob's travel, 0..1

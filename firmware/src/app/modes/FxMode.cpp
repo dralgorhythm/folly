@@ -3,6 +3,7 @@
 #include "app/Fmt.h"
 #include "app/FxParams.h"
 #include "app/KnobTravel.h"
+#include "app/KnobWords.h"
 #include "app/Panel.h"
 #include "app/Toasts.h"
 #include "app/modes/SoundMode.h"
@@ -52,7 +53,7 @@ void FxMode::bindBand(Bind b[kKnobs]) {
 bool FxMode::describeBand(const Bind& b, Cell& c) const {
     if (!describe(b, c)) return false;
     c.label.clear();
-    c.label.add("ALL ").add(fxDef(FX_PUNCH, kPunchModel).list[clampi(p_.project().fx.punch[kPunchModel], 0, kPunchModels - 1)]);
+    c.label.add("ALL ").add(fxLabel(p_.project().fx, FX_PUNCH, kPunchAmount));
     return true;
 }
 
@@ -60,8 +61,7 @@ bool FxMode::describe(const Bind& bd, Cell& c) const {
     if (bd.id == LaneColour) {
         const core::ParamDef& d = engines::colour::kParamDefs[bd.arg];
         const int s = p_.curSound(), v = laneColour(bd.arg);
-        const bool send = bd.arg == engines::colour::DELAY || bd.arg == engines::colour::REVERB;   // (named by what its slot holds)
-        c.label.add(send ? sendName(p_.project(), bd.arg == engines::colour::REVERB) : d.name).ch(' ').num(s + 1);
+        c.label.add(colourLabel(p_.project(), bd.arg)).ch(' ').num(s + 1);
         formatDisplay(c.value, d, v);
         c.bar = travelOf(d, d.hi, v);
         c.col = kPartHex[s];
@@ -108,7 +108,12 @@ void FxMode::stepsKeep(int arg) {   // (the kick's steps may hold DUCK DEPTH: th
     const Ground& g = p_.pattern();
     int n = 0;
     for (int i = 0; i < g.nLocks; ++i) n += g.locks[i].key == key;
-    if (n) p_.say(Toast::StepsKeep, fxLabel(fx, view, idx), n);
+    if (n) {
+        const char *const page = fxPage(view, idx), *const name = fxLabel(fx, view, idx);
+        Str<40> what;
+        if (strcmp(page, name)) what.add(page).ch(' ');
+        p_.say(Toast::StepsKeep, what.add(name).c_str(), n);
+    }
     else if (view == FX_COMP && idx >= kFxDuckDepth && idx != kFxMost && !anyDuck()) p_.say(Toast::NoLaneDucks);   // (nor the rest of PUMP, with every lane's own DUCK at 0)
 }
 

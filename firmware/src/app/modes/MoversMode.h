@@ -57,7 +57,6 @@ class MoversMode final : public ModeController {
     uint8_t follows(uint8_t target) const;   // the FOLLOWs it allows (engines::ListenMode bits)
     bool span(const Bind& b, const Mover& m, int& value, int& lo, int& hi) const;   // a knob's place on its travel
     Mover readied(int i) const;
-    const core::ParamDef* slotDef(uint8_t target) const;
 
     Panel& p_;
     uint8_t face_ = ALL;
@@ -65,6 +64,9 @@ class MoversMode final : public ModeController {
     bool mix_ = false;
     uint8_t woken_[cap::kLanes + 1] = {};   // a bit a mover, by lane()
 };
+
+// What the DEPTH of lane `lane`'s mover `i` is called beside the other three (kMixLane: the whole mix's): "TO FILTER", "CHORUS WET"
+void depthLabel(const Project& pj, int lane, int i, Text& out);
 
 }  // namespace app
 
