@@ -306,8 +306,8 @@ class Resolver {
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
     // Where each sound is read from: the project's table or a trial's. One pointer each, never null after bind(), because
-    // moved() reads it in the main loop while the interrupt may end a trial.
-    const sounds::Table* from_[kSounds] = {};   // never null after bind(). Read each once: the interrupt may end a trial between two reads
+    // moved() reads it in the main loop while the interrupt may end a trial: read it once.
+    const sounds::Table* from_[kSounds] = {};
     int over_ = kNoSound;   // the interrupt's own: the sound on trial
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
