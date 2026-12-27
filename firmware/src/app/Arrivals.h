@@ -41,10 +41,10 @@ struct Arrivals {
         first_ = false;
         counted_ += come;
         if (const uint32_t gone = ((word >> 8) - from_) & 0xffffff; gone >= kFine * (exact_ ? kWindow : kFirst)) {   // (from one arrival to another, so a slow pulse is measured as well as a tick)
-            const uint32_t fast = (uint32_t)(((uint64_t)counted_ * (60000u * kFine * kParts) + gone / 2) / gone), off = fast > exact_ ? fast - exact_ : exact_ - fast;
+            const uint32_t fast = (uint32_t)(((uint64_t)counted_ * (60000u * kFine * kShare) + gone / 2) / gone), off = fast > exact_ ? fast - exact_ : exact_ - fast;
             if (!whole_ || off > exact_ / 250) exact_ = fast;   // (a steady clock between two numbers keeps the one it has: it is measured to a part in a thousand)
             whole_ = gone >= kFine * kWindow;
-            const uint32_t round = (exact_ + kParts / 2) / kParts;
+            const uint32_t round = (exact_ + kShare / 2) / kShare;
             perMinute = (uint16_t)(round > 0xffff ? 0xffff : round);
             from_ = word >> 8;
             counted_ = 0;
@@ -59,7 +59,7 @@ struct Arrivals {
     }
 
 private:
-    static constexpr uint32_t kParts = 16;
+    static constexpr uint32_t kShare = 16;
     uint8_t last_ = 0;
     bool first_ = false, whole_ = false;   // whole_: measured over a whole window, not the first short one
     uint32_t at_ = 0, from_ = 0, counted_ = 0, exact_ = 0;   // exact_: a minute's, in sixteenths
