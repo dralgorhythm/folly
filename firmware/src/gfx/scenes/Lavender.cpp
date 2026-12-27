@@ -126,7 +126,7 @@ void lavender(Canvas& cv, const Backdrop& still, const Backdrop* cast, const Hea
         if (there(i) < 0.02f) continue;
         const auto& c = kClouds[i];
         const float x = at[i] - 0.5f * (float)c.front.w;
-        const int tall = c.foot - c.front.h - nearest(rises * (float)(c.tower.h - c.front.h - 3)), clear = nearest(34.0f * (1.0f - g.there[1])), top = tall > clear ? tall : clear;   // (all of it is behind the front at DEPTH 0, its foot always; one on its own stays clear of the names)
+        const int tall = c.foot - c.front.h - nearest(rises * (float)(c.tower.h - c.front.h - 3)), clear = nearest(34.0f - 13.0f * g.there[1]), top = tall > clear ? tall : clear;   // (all of it is behind the front at DEPTH 0, its foot always; one on its own stays clear of the names)
         if (rises > 0.01f) figure(cv, *cast, c.tower, at[i] - 0.5f * (float)c.tower.w, top, c.foot - 3 - top, nearest(255.0f * there(i)));
         figure(cv, *cast, c.front, x, c.foot - c.front.h, c.front.h, nearest(255.0f * unit(3.0f * g.wet) * there(i)));
     }

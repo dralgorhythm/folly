@@ -74,7 +74,13 @@ void Ui::aimTurn(int enc, const Bind& bd, int d, const char* name) {
     }
     if (aimed_.target == kNoTarget || !moversMode_.reaches(aimed_.target, isMixTarget(aimed_.target))) { say(Toast::MoverCant, name); return; }
     undo_.begin(clock_.nowMs(), Undo::kRunKnob | whichKnob(enc) | 1u << 28);   // (28: a bit no other turn has)
-    undo_.name(isMixTarget(aimed_.target) ? "ALL MOD" : "MOD");
+    Str<40> lab;   // as the knob of MOVERS that it turns is called: TO FILTER, and ALL TO FILTER for the whole mix's
+    Text to;
+    moversMode_.targetName(aimed_.target, to);
+    if (isMixTarget(aimed_.target)) lab.add("ALL ");
+    if (aimed_.target < MTGT_SLOT || isMixTarget(aimed_.target)) lab.add("TO ");   // (an effect and its knob fill the label: depthLabel)
+    lab.add(to.c_str());
+    undo_.name(lab.c_str());
     const int i = moversMode_.aim(aimed_.target, d);
     dirty();
     if (i < 0) { say(Toast::MoversBusy); return; }
