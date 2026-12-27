@@ -2,7 +2,7 @@
 (tools/engine_presets.py)."""
 import os, re
 
-ENGINES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "firmware", "src", "engines")
+POINTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "core", "ids", "points.ids")
 WAVES = ("SINE", "TRIANGLE", "SAW", "SQUARE", "PLUCK", "RANDOM", "WANDER")   # audio/Waves.h
 STARTS, FOLLOWS, TARGETS = ("SONG", "NOTE", "ONCE", "HOLD"), ("SMOOTH", "HIT", "BAR"), ("PITCH", "FILTER", "LEVEL", "PAN", "SEND A", "SEND B")
 READINGS = ("TENSION", "PHASE", "SPREAD")   # what every World gives, in its order (worlds/*.cpp)
@@ -14,12 +14,15 @@ BAR_TICKS = 384   # core/Tick.h
 
 
 def points():
-    """{engine: its own targets, in order}, from the engines' listen points."""
+    """{engine: its own targets, in order}: the listen points as tests/core/ids/points.ids holds them, each line its engine's next index."""
     out = {}
-    for f in os.listdir(ENGINES):
-        names = re.findall(r'\{"([A-Z ]+)", (?:kSmooth \| )?kPerHit \| kPerBar,', open(os.path.join(ENGINES, f)).read())
-        if names:
-            out[os.path.splitext(f)[0].upper()] = names
+    for line in open(POINTS):
+        if line.strip() and not line.startswith("#"):
+            engine, index, name = re.fullmatch(r"(\w+)\.(\d+) (.+)", line.strip()).groups()
+            own = out.setdefault(engine.upper(), [])
+            if int(index) != len(own):
+                raise ValueError("%s: %s's point %s is not its next" % (POINTS, engine, index))
+            own.append(name.replace("_", " "))   # the list writes a space as _
     return out
 
 

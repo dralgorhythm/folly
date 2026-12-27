@@ -805,7 +805,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     SlotPages slotPages_;       //   the place on show, and an effect copied
     RecordMode recordMode_;     //   (none: the session is the panel's, above)
     WorldMode worldMode_;       //   the world slot on show
-    MoversMode moversMode_;     //   the selected lane's four listen columns
+    MoversMode moversMode_;     //   the selected lane's movers
     RowMode rowMode_;           //   DECK's ROW face: the song row's slot cursor
     TableMode tableMode_;       //   DECK's HAND face: the hand slot picked
     uint8_t deckFace_ = 0;      // DECK's face on show: kDeckTable, kDeckSong, kDeckChanges (DECK's key always opens HAND: design 13.2)

@@ -521,7 +521,7 @@ The last of all on {{knob:MOD/SOURCE}} are the lanes, `LANE 1` to `LANE 10`. Pic
 
 A mover that reads a world, the bar or `ENERGY` can take its time: `GLIDE`, where a wave has `FADE`, is how long `SMOOTH` takes to get there.
 
-Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH, COMP and PUMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds four knobs of its own:
+Any sound can be moved in FILTER, PAN, LEVEL, its two sends, LOW, MID, HIGH, COMP and PUMP, and all but STRING in PITCH. The effects the lane holds ({{ref:fx}}) are at the far end of {{knob:MOD/TO}}. Each engine adds knobs of its own:
 
 {{points}}
 

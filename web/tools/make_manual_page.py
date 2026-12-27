@@ -286,7 +286,7 @@ class Manual:
 
     def points(self):
         """What each engine lets a mover turn beside what every sound has."""
-        return self.table(("Engine", "Its own four"), [(e, ", ".join(f'<b class="scr">{esc(k)}</b>' for k in names if k)) for e, names in self.facts["points"].items()])
+        return self.table(("Engine", "Its own"), [(e, ", ".join(f'<b class="scr">{esc(k)}</b>' for k in names)) for e, names in self.facts["points"].items()])
 
     def mdtable(self, path):
         """The first table of one of the project's own documents."""
