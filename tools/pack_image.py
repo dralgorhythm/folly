@@ -27,7 +27,7 @@ ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memo
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 200 M. Not seconds: a busy machine is slow, not stuck
 HELD_MOST = 2400     # bytes of packed code one AudioHold may run: at a cold cache 75 lines of 32 B, 130 cycles each from SDRAM and 60 from flash
                      # (tools/board_cost.py), so the audio waits 10 us longer than it did in flash, 1.4% of a block. What holds it for every frame
-                     # or pass belongs in RAM_D1 (app/UiMarks.cpp, app/Undo.cpp: d1_code.ld) or stays in flash. Estimated: no card has timed it
+                     # or pass stays in flash (app/UiMarks.cpp, app/Undo.cpp). Estimated: no card has timed it
 
 
 CALLED = [   # who calls the packed code that a table, an object's virtual functions or a callback leads to. A new one fails until it has a line here, so

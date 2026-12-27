@@ -64,6 +64,7 @@ struct Patch {
     float sr, invSr;
     float tail;
     int32_t declickN;
+    mutable float at60;  // throughBands at note 60, once a note has asked for it (0: none has)
 };
 
 struct Band {
@@ -167,37 +168,57 @@ DBOY_COLD float throughBands(const Patch& P, float mul) {
     const float plain = (1.0f - P.ring) * (1.0f - P.ring), rung = P.ring * P.ring * (tri ? 0.22f : 0.5f);
     float hz[kOsc];
     for (int i = 0; i < P.n; ++i) hz[i] = fminf(P.baseHz * mul * lean::fastExp2(P.lr[i] * P.spread), 0.45f * P.sr);
-    float sum = 0.0f;
-    for (const BandPatch& b : P.b) {
-        if (!b.on) continue;
-        const float inv = 1.0f / b.hz, q2 = b.q * b.q;
-        const auto heard = [&](float f) {               // the band's, the high-pass's and the ear's gain at f, squared
-            f = fmaxf(f, 1.0f);
-            const float x = f * inv, x2 = x * x, d = x2 - 1.0f, e = f * f * (1.0f / (kEarHz * kEarHz));
-            const float h = f * hpInv, h4 = h * h * h * h;
-            return x2 * (1.0f + kEar * e) * h4 / ((x2 + q2 * d * d) * (1.0f + e) * (1.0f + h4));
-        };
-        const float width = 1.57f * b.hz / b.q, mid = heard(b.hz);   // the band as wide as an even spectrum sees it
-        float got = 0.0f;
-        for (int i = 0; i < P.n; ++i) {
-            for (int k = 0; k < kHarmonics; ++k) {
-                const float h = (float)(2 * k + 1), f = hz[i] * h, a = 1.0f / (h * h);
-                if (f < 0.5f * P.sr) got += plain * (tri ? a * a : a) * heard(f);
-            }
-            const float h = b.hz / hz[i];
-            if (h > (float)(2 * kHarmonics)) got += plain * (tri ? 1.0f / (h * h * h * h) : 1.0f / (h * h)) * width / (2.0f * hz[i]) * mid;
+    struct Through { float inv, q2, width, mid, got; } bands[kBands];
+    // the band's, the high-pass's and the ear's gain at f, squared, for each band: the last two are the same for all of them
+    const auto heard = [&](float f, float* out, int from, int to) {
+        f = fmaxf(f, 1.0f);
+        const float e = f * f * (1.0f / (kEarHz * kEarHz)), h = f * hpInv, h4 = h * h * h * h, ear = 1.0f + kEar * e, earDiv = 1.0f + e, hpDiv = 1.0f + h4;
+        for (int k = from; k < to; ++k) {
+            if (!P.b[k].on) continue;
+            const float x = f * bands[k].inv, x2 = x * x, d = x2 - 1.0f;
+            out[k] = x2 * ear * h4 / ((x2 + bands[k].q2 * d * d) * earDiv * hpDiv);
         }
-        for (int i = 0; rung > 0.0f && i + 1 < P.n; i += 2) got += rung * (heard(fabsf(hz[i] - hz[i + 1])) + heard(hz[i] + hz[i + 1]));
-        sum += b.weight * (got * tones + P.noise * P.noise * 0.66f * width / (0.5f * P.sr) * mid);
+    };
+    float at[kBands], over[kBands];
+    for (int k = 0; k < kBands; ++k) {
+        const BandPatch& b = P.b[k];
+        if (!b.on) continue;
+        bands[k] = {1.0f / b.hz, b.q * b.q, 1.57f * b.hz / b.q, 0.0f, 0.0f};   // width: the band as an even spectrum sees it
+        heard(b.hz, at, k, k + 1);
+        bands[k].mid = at[k];
+    }
+    for (int i = 0; i < P.n; ++i) {
+        for (int j = 0; j < kHarmonics; ++j) {
+            const float h = (float)(2 * j + 1), f = hz[i] * h, a = 1.0f / (h * h), weight = plain * (tri ? a * a : a);
+            if (f >= 0.5f * P.sr) continue;
+            heard(f, at, 0, kBands);
+            for (int k = 0; k < kBands; ++k) if (P.b[k].on) bands[k].got += weight * at[k];
+        }
+        for (int k = 0; k < kBands; ++k) {
+            if (!P.b[k].on) continue;
+            const float h = P.b[k].hz / hz[i];
+            if (h > (float)(2 * kHarmonics)) bands[k].got += plain * (tri ? 1.0f / (h * h * h * h) : 1.0f / (h * h)) * bands[k].width / (2.0f * hz[i]) * bands[k].mid;
+        }
+    }
+    for (int i = 0; rung > 0.0f && i + 1 < P.n; i += 2) {
+        heard(fabsf(hz[i] - hz[i + 1]), at, 0, kBands);
+        heard(hz[i] + hz[i + 1], over, 0, kBands);
+        for (int k = 0; k < kBands; ++k) if (P.b[k].on) bands[k].got += rung * (at[k] + over[k]);
+    }
+    float sum = 0.0f;
+    for (int k = 0; k < kBands; ++k) {
+        const BandPatch& b = P.b[k];
+        if (b.on) sum += b.weight * (bands[k].got * tones + P.noise * P.noise * 0.66f * bands[k].width / (0.5f * P.sr) * bands[k].mid);
     }
     return sum;
 }
 // The gain that keeps a note as loud as note 60: the bands stand still while the oscillators move under them, so a bowl was 22 dB louder two
-// octaves up. A drum at its own pitch asks nothing; another note costs about 1% of a block, once, here and not in compile().
+// octaves up. A drum at its own pitch asks nothing; another note costs about half a point of a block, once, here and not in compile(), and the sound's first one twice that.
 float keyGain(const Patch& P, float mul) {
     constexpr float kMost = 4.0f;                       // 12 dB either way: a note the bands all but shut out stays the quieter one
     if (mul == 1.0f) return 1.0f;
-    return lean::fclamp(sqrtf((throughBands(P, 1.0f) + 1e-12f) / (throughBands(P, mul) + 1e-12f)), 1.0f / kMost, kMost);
+    if (P.at60 == 0.0f) P.at60 = throughBands(P, 1.0f);
+    return lean::fclamp(sqrtf((P.at60 + 1e-12f) / (throughBands(P, mul) + 1e-12f)), 1.0f / kMost, kMost);
 }
 
 void start(void* voice, const void* patch, const NoteEvent& ev, const HitCtx&) {

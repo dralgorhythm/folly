@@ -161,7 +161,7 @@ def write_list(path, names, note="a trial"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("build")
-    ap.add_argument("--budget", type=int, default=61 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
+    ap.add_argument("--budget", type=int, default=62 * 1024)   # bytes of the 64 KB ITCM region the firmware may use; tools/mem_ratchet.py gates it
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         model = Model(a.build, tmp)
