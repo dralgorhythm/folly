@@ -1331,7 +1331,7 @@ void pagePrepare() {
         c.fill(x, y, 156, 50, 0x202830, 200, 12);
         c.stroke(x, y, 156, 50, 1, 0xffffff, false, 40, 12);
     }
-    for (int i = 0; i < 40; ++i) c.text(*gfx::fonts::kFaces[0], 20 + i % 4 * 230, 80 + i / 4 * 36, "CUTOFF 1200 HZ", 0xe0e8f0);
+    for (int i = 0; i < 40; ++i) c.text(gfx::fonts::kDisplay600_16, 20 + i % 4 * 230, 80 + i / 4 * 36, "CUTOFF 1200 HZ", 0xe0e8f0);
 }
 uint32_t pageTook = 0;   // a strip at a time: the whole page is longer than SysTick's 24 bits
 void pageBlock() {
