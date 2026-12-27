@@ -684,7 +684,7 @@ namespace nemesis::dsp
     // Control rate
     //--------------------------------------------------------------------------
 
-    void GampEffect::advanceGlides (const int n) noexcept
+    DBOY_COLD void GampEffect::advanceGlides (const int n) noexcept
     {
         // (each puts its filters right by itself: a DRIVE that glides moves no filter)
         const auto move = [n] (const std::initializer_list<Glide*> some) {

@@ -16,7 +16,7 @@ constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (
 // a function that runs from ITCM (tools/pack_image.py --check).
 void unpack();
 
-// The objects of board/MadeLate.cpp get their constructors run: once, right after unpack().
+// The objects of board/MadeLate.cpp, and what the pages remember (.sdram_bss), get their constructors run: once, right after sdramHeapEnable().
 void makeLate();
 void* lent();   // the room of the largest of them, for unpack() alone, which leaves it all zero again as a constructor expects it (MadeLate.cpp has it)
 
