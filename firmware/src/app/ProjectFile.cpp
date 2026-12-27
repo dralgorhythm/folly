@@ -876,7 +876,7 @@ void putLoops(Out& o, const Project& pj) {
             r.u8(i);
             r.u16(f.sample); r.u16(f.wantS); r.u16(f.wantE);
             r.u8(f.algo); r.u8(f.search); r.u8(f.fadeKey); r.u8(f.corr);
-            r.u32(f.frames); r.u32(f.start); r.u32(f.end);
+            r.u32(f.frames); r.u32(f.start); r.u32(f.end); r.u16(f.wantIn);
         });
     }
 }
@@ -890,7 +890,7 @@ void getLoops(Cur& c, Project& pj) {
             memset(&f, 0, sizeof(f));
             f.sample = r.i16(-1); f.wantS = r.i16(0); f.wantE = r.i16(0);
             f.algo = (uint8_t)r.u8(0); f.search = (uint8_t)r.u8(0); f.fadeKey = (uint8_t)r.u8(0); f.corr = (uint8_t)r.u8(0);
-            f.frames = r.u32(0); f.start = r.u32(0); f.end = r.u32(0);
+            f.frames = r.u32(0); f.start = r.u32(0); f.end = r.u32(0); f.wantIn = r.i16(0);
         }
         r.skip();
     }

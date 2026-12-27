@@ -135,6 +135,6 @@ void takerig::testSamplerKnobs() {
             if (now == was || value(r, i) != was || back != now) bad += " " + name + " " + std::to_string(was) + ">" + std::to_string(now) + ", played " + std::to_string(back) + ", home " + std::to_string(value(r, i)) + ";";
             else ++kept;
         }
-        ok(kept == 42 && bad.empty(), "a sampler's knobs in a take: " + std::to_string(kept) + bad);
+        ok(kept == 43 && bad.empty(), "a sampler's knobs in a take: " + std::to_string(kept) + bad);
     }
 }

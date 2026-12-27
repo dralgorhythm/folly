@@ -429,6 +429,7 @@ CURVE: The shape of that fade.
 S FINE: Nudges the loop's start.
 E FINE: Nudges its end.
 SEARCH: How far AUTO may look.
+LOOP IN: What comes before it plays once, and only the rest goes round. A real attack can lead into an endless note.
 
 [SAMPLER FILTER]
 MODEL: Low, band or high-pass.

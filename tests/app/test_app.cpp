@@ -2758,7 +2758,7 @@ static void testLearn() {
                     if (page != PG_LOOP && r.val(stands) != shown.c_str()) bad += std::string(" ") + p.name + " shows " + r.val(stands) + ", not " + shown.c_str() + ";";
                 }
             }
-        ok(learned == 46 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
+        ok(learned == 47 && bad.empty(), "a sampler's knobs learn: " + std::to_string(learned) + bad);
         // GRID by a controller cuts the sample again, as by hand
         makeNewProject(*r.pj);
         r.ui->ps.page = PG_SLC;
@@ -4576,16 +4576,16 @@ static void testLoops() {
         const int16_t* sm = r.lane(7).smp[lanePageIndex(PG_SMP)];
         const int16_t* lp = r.lane(7).smp[lanePageIndex(PG_LOOP)];
         r.sv.now += 60; r.ui->tick();
-        ok(!findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "the search waits for the knobs to stop");
+        ok(!findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp)), "the search waits for the knobs to stop");
         r.sv.now += 300; r.ui->tick();
-        const LoopFit* f = findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp));
+        const LoopFit* f = findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp));
         ok(f && f->end > f->start && f->frames == r.lib->items[smp].length, "then it finds the points");
         uint32_t s = 0, e = 0; double x = 0, lap = 0;
         ok(r.ui->shownLoop(s, e, x, lap, lp[LP_XFADE], smp) && s == f->start && e == f->end, "and the screen shows them");
         ok(!r.ui->shownLoop(s, e, x, lap, lp[LP_XFADE], smp + 1), "but not on a sample a step has locked instead");
         r.turn(6, 4);
         r.sv.now += 300; r.ui->tick();
-        ok(findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "SEARCH looks again");
+        ok(findLoopFit(*r.pj, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp)), "SEARCH looks again");
         r.home();
         r.tap(7);
         r.soundKey(Key::Sub);
@@ -4595,7 +4595,7 @@ static void testLoops() {
         MemSink sink;
         ok(writeProject(*r.pj, sink), "write loop points");
         MemSource src(sink.bytes);
-        ok(readProject(src, *scratch, *out) && findLoopFit(*out, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp)), "they come back from the card");
+        ok(readProject(src, *scratch, *out) && findLoopFit(*out, smp, sm[1], sm[2], lp[LP_AUTO], lp[LP_SEARCH], loopFadeKey(lp), loopInKey(sm, lp)), "they come back from the card");
         delete out; delete scratch;
     }
     {   // the table

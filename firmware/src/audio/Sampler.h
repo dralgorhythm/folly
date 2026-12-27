@@ -29,12 +29,13 @@ struct SampleHit {
     float level = 1, pan = 0;      // pan -1..1
     uint8_t choke = 0;             // 0 none, 1..4 a group: a new hit cuts the others in it
     uint8_t cutLane = 0;           // a slice: its lane + 1. The next slice of the lane cuts it (a chopped loop is one voice)
+    double loopIn = 0;             // LOOP IN: how much of the region plays once, 0..1, before the lap that goes round
     double loopFade = 0;           // frames at the end of a LOOP that melt into what comes before its start (0: a plain jump)
     double loopPct = 0;            // the fade as a share of the loop (0: it is in frames)
     double loopTurn = 0, loopLen = 0;   // where the end goes back to: the start, unless the sample has too little before it for the fade; and the lap that makes
     uint8_t loopCurve = 0;         // app::LoopCurve
     float loopCorr = 0;            // 0..1: how alike the two ends are (CURVE MATCH)
-    int16_t wantS = 0, wantE = 0;  // the START and END this hit asked for, and how it wants them improved (0: as they are)
+    int16_t wantS = 0, wantE = 0, wantIn = 0;   // the START, END and LOOP IN this hit asked for, and how it wants them improved (0: as they are)
     uint8_t autoLoop = 0, search = 0, fadeKey = 0;
     double sliceTail = 0;          // a slice: frames past its end it runs on and fades, so the next one crossfades with it instead of leaving a hole
     uint8_t model = 0;             // 0 LP, 1 BP, 2 HP

@@ -1355,7 +1355,7 @@ void Instrument::driftHit(int part, SampleHit& h, core::Tick t) {
 __attribute__((noinline)) void Instrument::loopHit(int lane, const snd::Pages* smp, SampleHit& h) {
     if (h.mode != 2) return;
     LoopSeen& was = loopSeen_[lane];
-    const int16_t now[] = {snd::smp(smp, PG_SMP, 0), snd::smp(smp, PG_SMP, 1), snd::smp(smp, PG_SMP, 2), snd::smp(smp, PG_LOOP, LP_XFADE), snd::smp(smp, PG_LOOP, LP_SFINE), snd::smp(smp, PG_LOOP, LP_EFINE)};
+    const int16_t now[] = {snd::smp(smp, PG_SMP, 0), snd::smp(smp, PG_SMP, 1), snd::smp(smp, PG_SMP, 2), snd::smp(smp, PG_LOOP, LP_XFADE), snd::smp(smp, PG_LOOP, LP_SFINE), snd::smp(smp, PG_LOOP, LP_EFINE), snd::smp(smp, PG_LOOP, LP_IN)};
     static_assert(sizeof now == sizeof was.knob, "one of each");
     if (memcmp(was.knob, now, sizeof now)) {
         if (was.any && was.knob[0] == now[0]) was.moved = clock_ + (uint64_t)(uint32_t)sr_;   // (another sample is another loop, not a turn)

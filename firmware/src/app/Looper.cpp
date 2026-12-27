@@ -10,9 +10,15 @@ double loopFadeFrames(const int16_t* lp, double loopFrames, uint32_t rate) {
     return f < loopFrames * 0.5 ? f : loopFrames * 0.5;
 }
 
+static double leastLap(uint32_t rate) { return 0.004 * rate > 2 ? 0.004 * rate : 2; }   // 4 ms, and two frames
+double loopIn(const int16_t* lp, double frames, uint32_t rate) {
+    const double most = 1.0 - leastLap(rate) / frames, in = lp[LP_IN] / 127.0;
+    return in < most ? in : most > 0 ? most : 0;
+}
+
 void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t rate, LoopRegion& r) {
     // START and END as fractions of the sample, at least 4 ms (and two frames): a START at or past END moves START back, so the region is never empty or reversed
-    const double len = length, last = len - 1, minLen = 0.004 * rate > 2 ? 0.004 * rate : 2;
+    const double len = length, last = len - 1, minLen = leastLap(rate);
     double s0 = sm[1] / 127.0 * len, s1 = sm[2] / 127.0 * len;
     if (lp && lp[LP_AUTO] == AUTO_OFF) {   // S FINE and E FINE: 63 steps inside one of START's and END's
         const double fine = len / (127.0 * 63.0);
@@ -26,7 +32,8 @@ void loopRegion(const int16_t* sm, const int16_t* lp, uint32_t length, uint32_t 
     if (s1 - s0 < minLen) s0 = s1 - minLen > 0 ? s1 - minLen : 0;
     r.start = s0;
     r.end = s1;
-    r.fade = lp ? loopFadeFrames(lp, s1 - s0, rate) : 0.0;
+    r.in = lp ? loopIn(lp, s1 - s0, rate) : 0.0;
+    r.fade = lp ? loopFadeFrames(lp, (s1 - s0) * (1.0 - r.in), rate) : 0.0;
 }
 
 // Rising zero crossings around `c`, evenly over the whole reach however many there are
