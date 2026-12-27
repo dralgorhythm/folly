@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 // The bytes waiting for the MIDI out socket: the audio interrupt puts whole messages in, the UART interrupt takes bytes out.
-// A note-on is only taken while `reserve` bytes stay free for the note-off of every note that can be out, so no note is left hanging.
+// A note-on, or a control that THRU could fill the cable with, is only taken while `reserve` bytes stay free for the note-off of every note that can be out, so no note is left hanging.
 namespace midi {
 
 constexpr int kMaxNotesOut = 63;                    // notes the instrument can have out at once
@@ -21,9 +21,9 @@ class OutRing {
     bool put(const uint8_t* bytes, uint32_t n) {
         const uint32_t h = head_;
         const uint32_t room = N - (h - tail_);
-        bool noteOn = false;
-        for (uint32_t i = 0; i + 2 < n; i += 3) noteOn = noteOn || ((bytes[i] & 0xF0) == 0x90 && bytes[i + 2] > 0);
-        if (room < n || (noteOn && room < n + reserve_)) { ++dropped_; return false; }
+        bool keepsOff = false;
+        for (uint32_t i = 0; i < n; i += 3) keepsOff = keepsOff || !settles(bytes + i);
+        if (room < n || (keepsOff && room < n + reserve_)) { ++dropped_; return false; }
         for (uint32_t i = 0; i < n; ++i) buf_[(h + i) & (N - 1)] = bytes[i];
         barrier();   // the bytes before the new head
         head_ = h + n;
@@ -52,6 +52,16 @@ class OutRing {
     uint32_t dropped() const { return dropped_; }
 
    private:
+    // It ends something, or never comes in a stream (the clock, a patch).
+    static bool settles(const uint8_t* m) {
+        switch (m[0] & 0xF0) {
+            case 0x90: case 0xA0: return m[2] == 0;   // a note, a key's pressure
+            case 0xB0: return m[2] == 0 || m[1] >= 120;   // a control, or ALL NOTES OFF and its kind
+            case 0xD0: return m[1] == 0;                // the channel's pressure
+            case 0xE0: return m[1] == 0 && m[2] == 64;   // a bend
+            default: return true;
+        }
+    }
     static inline void barrier() {
 #if defined(__arm__)
         __asm volatile("dmb" ::: "memory");
