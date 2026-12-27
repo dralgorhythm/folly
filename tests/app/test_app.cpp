@@ -2236,6 +2236,11 @@ static void testMixMovers() {
     for (int i = 0; i < cap::kMovers; ++i) mix[i] = Mover{};
     aim(0, 12);
     ok(mix[0].target == MIX_FILTER && mix[0].depth == 120 && has(r.toast(), "SINE TO FILTER +12%"), "MOD held and a gold knob: " + r.toast());
+    r.page(kFaceColour);
+    for (Mover& m : r.pj->sounds[r.ui->sel()].movers) m = Mover{};
+    aim(0, 5);
+    ok(r.pj->sounds[r.ui->sel()].movers[0].depth == 50 && mix[0].depth == 120, "and then a lane's knob: " + r.toast());
+    r.shiftKey(Key::Grit);
     r.pj->fx.punch[kPunchModel] = 1;
     aim(0, 5);
     ok(mix[0].depth == 120 && has(r.toast(), "NO MOD ON"), "a REPEAT is not swept: " + r.toast());
