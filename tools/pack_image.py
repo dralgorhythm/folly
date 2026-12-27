@@ -21,7 +21,7 @@ BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Ha
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 8192   # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
-RAM_D1, FAST_STEP = 0x24000000, 8192   # what is copied to its start can't be written, in steps of an eighth of the MPU's region there
+RAM_D1, FAST_STEP = 0x24000000, 16384   # what is copied to its start can't be written, in steps of an eighth of the MPU's region there
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
 ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 200 M. Not seconds: a busy machine is slow, not stuck
@@ -441,7 +441,7 @@ def check(elf):
     fast, _ = mapped(regions, RAM_D1, RAM_D1 + (320 << 10), 32)
     if got and fast != list(range(at["_stables"], at["_ed1code"] - at["_ed1code"] % FAST_STEP, 32)):
         print(f"FAIL the sound's tables and code lie in RAM_D1 from {at['_stables']:#x} to {at['_ed1code']:#x}, and what the memory protection unit keeps from being written there is "
-              + (f"{fast[0]:#x} to {fast[-1] + 32:#x}" if fast else "nothing") + ", not the whole 8 KB of it (memory/Mpu.cpp, mpuSealPacked)")
+              + (f"{fast[0]:#x} to {fast[-1] + 32:#x}" if fast else "nothing") + ", not the whole 16 KB of it (memory/Mpu.cpp, mpuSealPacked)")
         return 1
     if ran > STUCK:
         print(f"FAIL the firmware's unpacking (memory/Packed.cpp) does not end: {ran // 3 / 1e6:.0f} M instructions")

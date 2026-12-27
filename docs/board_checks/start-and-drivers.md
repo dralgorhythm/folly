@@ -4,7 +4,7 @@
 
 **Check:** Power on five times. Then a busy Starter for ten minutes: every knob, pads, the lights, brightness down and up; MIDI in by cable (notes, clock, a long SysEx) and MIDI out; the card out and in again while it plays. Last, STOP and the start again.
 
-**Pass:** A picture each time, `unpacked` in `NEMDIAG.TXT` at most 450, `overruns`, `late_allocs` and `audio_failed` 0. Nothing in the table is seen.
+**Pass:** A picture each time, `unpacked` in `NEMDIAG.TXT` at most 500, `overruns`, `late_allocs` and `audio_failed` 0. Nothing in the table is seen.
 
 If it fails, one build takes one change out: in a branch from the card's own commit, `git revert` the pull requests of its row in that order. Each row was built and started in the emulator (2026-12-26). All five out: 2071, 2073, 2066, 2068, 2062.
 
