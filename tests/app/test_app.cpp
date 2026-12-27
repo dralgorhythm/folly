@@ -1165,7 +1165,7 @@ static void testSampler() {
     r.key(Key::Lane); ok(r.ui->mode() == Mode::Play, "L from a sound page");
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::World && r.ui->place() == Place::World, "WORLD opens its page (U04)");
     r.key(Key::Osc1); ok(r.ui->mode() == Mode::Play, "and its key again goes home");
-    r.page(PG_SAMP); r.turn(7, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
+    r.page(PG_SAMP); r.turn(5, 1); ok(r.lane(7).smpParam(PG_SAMP, 7) == 1, "AMP page works for a sampler lane (choke group)"); r.home();
     r.step(); r.lockStep(2, Key::Flt1); ok(r.ui->lockOpen() && r.ui->page() == PG_SMP, "a step held and EXCITE on the sampler lane: its lock");
     r.turn(1, 5); ok(r.lane(7).st[2].hasLock(lockKey(PG_SMP, 1)), "sample START can be p-locked");
     r.key(Key::Flt1); r.ui->tick(); ok(r.ui->mode() == Mode::Step && !r.ui->lockOpen(), "the key again with a lock open goes back to STEP, the lock closed");
@@ -2465,7 +2465,7 @@ static void testHarmony() {
     r.key(Key::Info);
     ok(r.ui->mode() == Mode::Info && r.ui->face() == 0, "INFO opens on HARMONY");
     static const char* const kLabels[] = {"CHORD", "STACK", "BARS", "PUSH", "BASS", "VOICING", "SPREAD", "OCTAVE"};
-    static const char* const kUpper[] = {"KEY", "SCALE", "WANDER", "ADVANCE", "TURNAROUND", "STACK", "SPREAD", "RATE"};
+    static const char* const kUpper[] = {"KEY", "STACK", "RATE", "ADVANCE", "SCALE", "WANDER", "SPREAD", "TURNAROUND"};
     bool labels = true;
     for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kLabels[i];
     ok(labels, "HARMONY's knobs are the chord you stand at: CHORD STACK BARS PUSH / BASS VOICING SPREAD OCTAVE");
@@ -2540,16 +2540,16 @@ static void testHarmony() {
     r.key(Key::Spare);
     labels = true;
     for (int i = 0; i < 8; ++i) labels = labels && r.label(i) == kUpper[i];
-    ok(labels, "the knob key: KEY SCALE WANDER ADVANCE / TURNAROUND and the Ground's STACK SPREAD RATE");
-    r.turn(5, 1); ok(pg.stack == 1, "the Ground's STACK: a seventh");
-    r.turn(7, 1); ok(pg.rate == 2, "RATE: two bars a chord");
-    r.turn(2, 1); ok(pg.wander > 0, "WANDER");
-    r.turn(4, 1); ok(pg.turnaround == 1 && r.val(4) == "ON", "TURNAROUND");
+    ok(labels, "the knob key: KEY, the Ground's STACK, RATE, ADVANCE / SCALE WANDER SPREAD TURNAROUND");
+    r.turn(1, 1); ok(pg.stack == 1, "the Ground's STACK: a seventh");
+    r.turn(2, 1); ok(pg.rate == 2, "RATE: two bars a chord");
+    r.turn(5, 1); ok(pg.wander > 0, "WANDER");
+    r.turn(7, 1); ok(pg.turnaround == 1 && r.val(7) == "ON", "TURNAROUND");
     Ground& g = r.pj->grounds[r.tp.pat];
     r.turn(3, 1); ok(pg.advance == ADV_BAR && has(r.toast(), "NO WORLD"), "ADVANCE with no world on the Ground stays on BAR and says why: " + r.toast());
     g.worlds[0].type = core::unit::Fireflies; g.worlds[1].type = core::unit::Sandpile;
     const int inA = worlds::find(core::unit::Fireflies)->channels, inB = worlds::find(core::unit::Sandpile)->channels;
-    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(7).dis && r.val(3) == "FIRE FLY 1", "ADVANCE: FIREFLIES' first channel; RATE is then dimmed: " + r.val(3));
+    r.turn(3, 1); ok(pg.advance == ADV_WORLD && pg.world == 0 && pg.channel == 0 && r.cell(2).dis && r.val(3) == "FIRE FLY 1", "ADVANCE: FIREFLIES' first channel; RATE is then dimmed: " + r.val(3));
     for (int i = 0; i < inA; ++i) r.turn(3, 1);
     ok(pg.world == 1 && pg.channel == 0 && r.val(3).substr(0, 5) == "SAND ", "past its channels, SANDPILE's: " + r.val(3));
     for (int i = 0; i < inB + 3; ++i) r.turn(3, 1);
@@ -3450,8 +3450,8 @@ static void testSongNames() {
 
 static void testProjectFile() {
     Rig r;
-    r.harmony(); r.key(Key::Spare); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(1) == "SCALE", "HARMONY, a level up: T1 KEY, T2 SCALE");
-    r.turn(0, 9); r.turn(1, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
+    r.harmony(); r.key(Key::Spare); ok(r.ui->mode() == Mode::Info && r.label(0) == "KEY" && r.label(4) == "SCALE", "HARMONY, a level up: KEY, and SCALE under it");
+    r.turn(0, 9); r.turn(4, 2); ok(r.pj->key == 9 && std::string(kScales[r.pj->scale].name) == "MINOR", "A minor");
     r.turn(0, -9); r.turn(1, -2);
     r.key(Key::Spare);
     r.memory(); ok(r.ui->mode() == Mode::ProjectM && r.label(4) == "ROW", "MEMORY: ROW picks the row");
@@ -3927,20 +3927,20 @@ static void testFx() {
         const auto model = [&](int by) { r.key(Key::Spare); r.turn(0, by); r.key(Key::Spare); };
         r.mixPage(MixPages::SendA);
         model(1);
-        ok(has(r.labels(4), "CROSS") && r.val(5) == "100%", "PINGPONG crosses from the first click: " + r.labels(4) + " " + r.val(5));
+        ok(has(r.labels(0), "CROSS") && r.val(2) == "100%", "PINGPONG crosses from the first click: " + r.labels(0) + " " + r.val(2));
         for (int i = 0; i < 4; ++i) model(1);
-        ok(has(r.labels(4), "INTERVAL") && r.val(5) == "+12", "PITCH climbs an octave: " + r.val(5));
+        ok(has(r.labels(0), "INTERVAL") && r.val(2) == "+12", "PITCH climbs an octave: " + r.val(2));
         std::string stops;
-        for (int i = 0; i < 7; ++i) { r.turn(5, -1); stops += r.val(5) + " "; }
+        for (int i = 0; i < 7; ++i) { r.turn(2, -1); stops += r.val(2) + " "; }
         ok(stops == "+7 +5 0 -5 -7 -12 -12 " && r.pj->fx.delay[kFxCharacter] == 0, "INTERVAL is a stop a click: " + stops);
         r.mixPage(MixPages::SendB);
         model(1); model(1);
         ok(!strcmp(fxDef(FX_REVERB, kFxModel).list[r.pj->fx.reverb[kFxModel]], "SPRING") && !has(r.labels(4), "MOD"), "SPRING has no MOD: " + r.labels(4));
         r.pj->fx.reverb[2] = 127;
-        ok(r.val(2) == "4.0 kHz", "DAMP reads what SPRING plays: " + r.val(2));
-        r.turn(2, -1);
+        ok(r.val(5) == "4.0 kHz", "DAMP reads what SPRING plays: " + r.val(5));
+        r.turn(5, -1);
         ok(r.pj->fx.reverb[2] == 63, "and is heard from its first click down");
-        r.turn(2, 99);
+        r.turn(5, 99);
         ok(r.pj->fx.reverb[2] == 64, "SPRING's DAMP ends at 4 kHz");
     }
     {

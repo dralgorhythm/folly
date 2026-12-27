@@ -179,7 +179,7 @@ void presets() {
         ok(fxValues(o.fx(), view, 0)[back] == 90, name + ": RETURN stays");
         o.r.key(Key::Spare);
         ok(o.value(kLast) == send, name + ": and so does the lane's send");
-        o.turn(2, 3); o.r.key(Key::Spare);
+        o.turn(3, 3); o.r.key(Key::Spare);
         ok(o.value(kPreset) == "YOUR OWN", name + ": a knob turned makes it your own");
         o.turn(kPreset, -1);
         ok(p.choice() == n - 1, name + ": to the left, the wildest comes first");
