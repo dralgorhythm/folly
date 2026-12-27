@@ -319,6 +319,8 @@ int fxStops(const FxSettings& fx, int view, int i) {
 
 void formatFxValue(Text& out, const FxSettings& fx, int view, int i, int v) {
     const fx::ModelDef* m = modelOf(fx, view);
+    if (view == FX_PUNCH && i == kPunchAmount && punchAmount(v) == 0) { out.add("OFF"); return; }   // (the centre: 63 and 64 read 0, app/FxParams.h)
+    if (view == FX_PUNCH && i == kPunchWidth && mixWidth(v) == 1.0f) { out.add("100%"); return; }   // (likewise: exactly as it came in)
     if (m && i == kFxCharacter && m->nStops > 1) { out.add(m->stops[stopOf(*m, v)]); return; }
     const int top = topOf(fx, view, i);
     formatFx(out, fxDef(view, i), v < top ? v : top);

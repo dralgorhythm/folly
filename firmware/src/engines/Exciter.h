@@ -233,6 +233,10 @@ inline void strike(State& s, const Patch& p, float vel, float hardShift, float b
 // the hit is all there after the rise. ringS: how long the body rings (-60 dB): what it loses meanwhile is made up, as far as one pulse goes.
 // more: how much stronger the rubs are, for a body whose other modes don't fall in with them.
 EXCITER_COLD inline void rub(State& s, const Patch& p, float period, float ringS, float more = 1.0f) {
+    // No body turns faster than this, eleven octaves over the highest note: such a `period` (or none, or less than nothing) comes of a value from
+    // outside its knob's range, and the search below would never end (a float stops counting at 2^24). Its rubs come a pulse's width apart.
+    constexpr float kLeastTurn = 1.0f / 1024.0f;   // count-ok: samples
+    if (!(period >= kLeastTurn)) period = s.w > (float)lean::kCtl ? s.w : (float)lean::kCtl;
     float turns = 1.0f;
     while (turns * period < s.w || turns * period < (float)lean::kCtl) turns += 1.0f;   // (no pulse starts inside another)
     s.turns = turns;

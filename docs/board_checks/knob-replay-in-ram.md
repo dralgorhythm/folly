@@ -1,4 +1,4 @@
-# A knob's turn and TEMP run from RAM_D1 (#1176)
+# A knob's turn runs from RAM_D1 (#1176)
 
 **Waits for:** K21
 

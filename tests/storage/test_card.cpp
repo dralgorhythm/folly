@@ -28,6 +28,7 @@
 #include "app/Kit.h"
 #include "app/MidiPhrase.h"
 #include "app/ProjectFile.h"
+#include "app/ProjectMark.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
 #include "board/CrashGuard.h"
@@ -105,9 +106,9 @@ static size_t problems(bool print) {
 }
 
 // A card as a computer leaves it: folders, a library of presets, some samples
-static void baseCard() {
-    sd::open(90000);
-    sd::format(1);
+static void baseCard(uint32_t cluster = 1) {   // sectors
+    sd::open(90000 * cluster);
+    sd::format(cluster);
     sd::faults = sd::Faults{};
     sd::powerCycle();
     disk.is_initialized[0] = 0;
@@ -180,6 +181,41 @@ static void testSlotUnread() {
     }
     printf("  card: a slot read, each of its %ld transfers failing twice: %ld unread, %ld wrong\n", transfers, unread, wrong);
     CHECK(unread > 0 && wrong == 0);
+}
+
+// A song is read 4 KB of the card at a time, however small its values are, and nothing keeps the panel longer (#1661). A transfer that fails gives the song before it or none.
+static void testSongRead() {
+    static Project want, got;
+    baseCard(8);   // (a card's clusters are longer than a sector, and one read goes no further)
+    CHECK(boot());
+    int missing = 0;
+    project(1);
+    CHECK(board::card.saveSlot(3, *pj, *lib));
+    app::makeFactoryProject(app::kFactoryProjects - 1, *pj);
+    CHECK(board::card.saveSlot(3, *pj, *lib) && board::card.loadSlot(3, want, *scratch, *lib, missing));
+    CHECK(app::projectMark(want) == app::projectMark(*pj));
+    uint32_t bytes = 0;
+    board::card.songCrc(*pj, *lib, &bytes);
+    CHECK(boot());
+    sd::faults.directAll = true;   // (as the board's memory is: a read of many sectors is one transfer)
+    sd::resetCounts();
+    CHECK(board::card.loadSlot(3, got, *scratch, *lib, missing));
+    const long transfers = sd::stats.transfers;
+    long none = 0, before = 0, whole = 0, wrong = 0;
+    for (long n = 0; n < transfers; ++n) {
+        CHECK(boot());
+        sd::faults.directAll = true;
+        sd::faults.transferFails = n;
+        sd::faults.transferHangs = n + 1;   // (and the second try)
+        const bool ok = board::card.loadSlot(3, got, *scratch, *lib, missing);
+        sd::faults = sd::Faults{};
+        if (!ok) ++none;
+        else if (got.bpm == 61) ++before;
+        else if (!memcmp((const void*)&got, (const void*)&want, sizeof(got))) ++whole;
+        else ++wrong;
+    }
+    printf("  card: a song of %u bytes read in %ld transfers; each failing twice: %ld none, %ld the save before, %ld whole, %ld wrong\n", (unsigned)bytes, transfers, none, before, whole, wrong);
+    CHECK(transfers < (long)bytes / 4096 + 24 && wrong == 0 && none + before + whole == transfers);   // count-ok: the looks at the slot's two files
 }
 
 static void testSaves() {
@@ -1714,6 +1750,15 @@ static void testFullCache() {
 
 // Phrases (F05 #311): /PHRASES and one folder down, .MID by the folder's role (none: a drum split or a lead) and .PHR (a project file's
 // phrases), sorted by path, ids from kCardPhraseId0 in that order; a damaged file and other files skipped; nothing written.
+// the card's phrases after what `bank` holds, all at once: how many came
+static int loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped = nullptr) {
+    const int was = bank.count();
+    board::card.beginPhrases(bank);
+    board::card.phrasesFor(bank, key, scale);
+    while (board::card.phrasesLeft()) board::card.readPhrases(bank, scratch, lib);
+    if (skipped) *skipped = board::card.phrasesSkipped();
+    return bank.count() - was;
+}
 static void testPhrases() {
     static app::Phrase mem[cap::kPhraseBank];
     app::PhraseBank bank;
@@ -1756,7 +1801,7 @@ static void testPhrases() {
     CHECK(boot());
     sd::resetCounts();
     int skipped = -1;
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
+    CHECK(loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5);
     CHECK(skipped == 1);
     CHECK(bank.at(0).id == 1000 && bank.at(0).kind == (uint8_t)app::Role::Lead && !strcmp(bank.at(0).name, "B") && phraseNotch(bank.at(0).steps[4]) == 2);
     CHECK(bank.at(1).id == 1001 && bank.at(1).kind == (uint8_t)app::Role::Bass && !strcmp(bank.at(1).name, "LOW"));
@@ -1768,16 +1813,49 @@ static void testPhrases() {
     gFirmwareBytes = 0;
     for (int load = 0; load < 100; ++load) {
         bank.clear();
-        CHECK(board::card.loadPhrases(bank, *scratch, *lib, load % 12, 2, &skipped) == 5);
+        CHECK(loadPhrases(bank, *scratch, *lib, load % 12, 2, &skipped) == 5);
     }
     CHECK(gFirmwareBytes == 0);
     gFirmwareBytes = -1;
+    // the next song: what its key cannot change is not read again (#1661), and what is read comes a file a call and is what a first read gives, wherever a load cut the last one short
+    const auto same = [&] {
+        static app::Phrase freshMem[cap::kPhraseBank];
+        static app::PhraseChords freshChords[cap::kPhraseBank];
+        app::PhraseBank fresh;
+        fresh.init(freshMem, cap::kPhraseBank, freshChords);
+        CHECK(boot());
+        loadPhrases(fresh, *scratch, *lib, 4, 1);
+        return fresh.count() == bank.count() && !memcmp((const void*)freshMem, (const void*)mem, sizeof(app::Phrase) * (size_t)bank.count());
+    };
+    for (int cut = 0; cut <= 4; ++cut) {   // count-ok: its .MID files, one of them damaged, and the .PHR after them
+        bank.clear();
+        loadPhrases(bank, *scratch, *lib, 9, 2);
+        sd::resetCounts();
+        board::card.phrasesFor(bank, 9, 2);
+        CHECK(!board::card.phrasesLeft() && bank.count() == 5 && sd::stats.sectorsRead == 0);
+        board::card.phrasesFor(bank, 7, 2);
+        CHECK(sd::stats.sectorsRead == 0 && bank.count() == 0);
+        for (int i = 0; i < cut; ++i) board::card.readPhrases(bank, *scratch, *lib);
+        board::card.phrasesFor(bank, 4, 1);
+        int files = 0;
+        while (board::card.phrasesLeft()) { board::card.readPhrases(bank, *scratch, *lib); ++files; }
+        CHECK(files == 5 && board::card.phrasesSkipped() == 1 && same());
+    }
+    // the card started again: all of it is read again, once, after what the bank had before the card's
+    bank.clear();
+    CHECK(bank.add(kept));
+    loadPhrases(bank, *scratch, *lib, 9, 2);
+    CHECK(bank.count() == 6 && boot());
+    board::card.phrasesFor(bank, 9, 2);
+    CHECK(board::card.phrasesLeft() && bank.count() == 1);
+    while (board::card.phrasesLeft()) board::card.readPhrases(bank, *scratch, *lib);
+    CHECK(bank.count() == 6 && bank.at(5).id == 1004);
     // a .PHR phrase whose id the bank holds already gets a card id
     bank.clear();
     app::Phrase seven = kept;
     seven.kind = (uint8_t)app::Role::Kick;
     CHECK(bank.add(seven));
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
+    CHECK(loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 5 && bank.at(5).id == 1004 && bank.at(5).kind == (uint8_t)app::Role::Arp);
     // the controllers that learned a knob: a small text, made, rewritten shorter, read back (app/Learned.h)
     char text[32];
     CHECK(!board::card.readIfPresent("MY FOLLY/MIDI.TXT", text, sizeof text));
@@ -1791,14 +1869,14 @@ static void testPhrases() {
     f_mount(nullptr, SDPath, 0);
     CHECK(boot());
     bank.clear();
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 2 && !bank.chordsOf(1000));
+    CHECK(loadPhrases(bank, *scratch, *lib, 9, 2, &skipped) == 2 && !bank.chordsOf(1000));
     const app::PhraseChords* pc = bank.chordsOf(1001);
     CHECK(pc && pc->length == 2 && pc->rate == 1 && pc->slots[0].degree == 0 && pc->slots[1].degree == 5);
     // no folder: nothing added
     baseCard();
     CHECK(boot());
     bank.clear();
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    CHECK(loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
     printf("  card: phrases read at boot by path (.MID by folder role or drum split, .PHR), damaged and other files skipped, nothing written\n");
 }
 
@@ -2057,6 +2135,19 @@ static void testLeft() {
     CHECK(leaves(0, 2) == Left::Same && sd::stats.sectorsWritten == wrote);
     CHECK(leaves(0, 3) == Left::Kept && leaves(0, 4) == Left::Kept && left(0) == 4 && loaded(0) == 9);
     CHECK(start() && left(0) == 4 && loaded(0) == 9);
+    // copied a part a call from where it lies: the same file, whoever cuts the copying short
+    int half = 0;
+    for (int cut = 0; cut < 24; ++cut) {   // count-ok: past its last part
+        project(cut % 2 ? 4 : 3);
+        const std::unique_ptr<Project> stays(new Project(*pj));
+        board::card.beginLeft(0, *stays, *lib, false, true);
+        CHECK(board::card.packing() && board::card.leftEnds(false) == Left::OnItsWay);
+        for (int i = 0; i < cut; ++i) board::card.keepSome();
+        half += board::card.packing();
+        if (cut % 3) { board::card.packRest(); makeNewProject(*stays); }
+        CHECK(board::card.leftEnds(true) == Left::Kept && left(0) == (cut % 2 ? 4 : 3) && loaded(0) == 9);
+    }
+    CHECK(half > 10 && half < 24);
     // the work wants the card meanwhile: playing it comes back later, at a stop what is left of the other is done first
     project(5);
     board::card.beginLeft(0, *pj, *lib);
@@ -2084,6 +2175,13 @@ static void testLeft() {
         while (board::card.checkSome()) {}
         CHECK(rest() != Keep::Failed && board::card.leftEnds(false) == Left::Same);
     }
+    CHECK(boot());   // (its copying does not wait for the check)
+    project(7);
+    board::card.beginLeft(0, *pj, *lib, false, true);
+    board::card.packRest();
+    CHECK(!board::card.packing() && board::card.keepSome() == Keep::Idle && board::card.leftGoes());
+    project(50);
+    CHECK(board::card.leftEnds(true) == Left::Kept && left(0) == 7);
     CHECK(leaves(0, 5) == Left::Kept);
     // a refused write leaves the one before it
     project(7);
@@ -2353,7 +2451,7 @@ static void testSealedHeap() {
     CHECK(board::card.saveSlot(0, *pj, *lib) && board::card.saveSlot(0, *pj, *lib) && board::card.slotInfo(0, info));
     CHECK(board::card.loadSlot(0, *pj, *scratch, *lib, missing));
     CHECK(board::card.keepWork(*pj, {0, true}, *lib));
-    board::card.loadPhrases(bank, *scratch, *lib, 0, 0);
+    loadPhrases(bank, *scratch, *lib, 0, 0);
     CHECK(presetSave(rec, -1, id) == PresetSave::Ok);
     sd::faults.writeRejected = 2;
     CHECK(!board::card.saveSlot(0, *pj, *lib));
@@ -2918,7 +3016,7 @@ static void testShippedFolder() {
     static app::PhraseChords chords[cap::kPhraseBank];
     app::PhraseBank pb;
     pb.init(phrases, cap::kPhraseBank, chords);
-    CHECK(board::card.loadPhrases(pb, *scratch, *lib, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") && !strcmp(pb.at(1).name, "MINE"));
+    CHECK(loadPhrases(pb, *scratch, *lib, 0, 0, &skipped) == 2 && skipped == 0 && !strcmp(pb.at(0).name, "NEW") && !strcmp(pb.at(1).name, "MINE"));
     new (lib) SampleLib;
     lib->count = kMaxSamples - 4;   // room for these four and no more: a file in both folders takes one place
     CHECK(board::card.indexSamples(*lib) == 4);
@@ -3319,7 +3417,7 @@ static void testOtherPeoplesFiles() {
     PhraseBank bank;
     bank.init(phrases, cap::kPhraseBank, chords);
     skipped = -1;
-    CHECK(board::card.loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
+    CHECK(loadPhrases(bank, *scratch, *lib, 0, 0, &skipped) == 0 && skipped == 0);
     static SampleLib found;
     CHECK(board::card.indexSamples(found) == 1);
     CHECK(presetCount() == kCardPresets);
@@ -3563,7 +3661,7 @@ static void testFullStart() {
     static PhraseChords chordMem[cap::kPhraseBank];
     static PhraseBank phrases;
     phrases.init(phraseMem, cap::kPhraseBank, chordMem);
-    board::card.loadPhrases(phrases, *scratch, all, 0, 0);
+    loadPhrases(phrases, *scratch, all, 0, 0);
     const double rest = ms();
     CHECK(bank.count() == 0);
     int passes = 1;
@@ -3601,6 +3699,7 @@ void testCard() {
     testBootWritesNothing();
     testSaves();
     testSlotUnread();
+    testSongRead();
     testSessionLog();
     testSessionNextBuild();
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});
