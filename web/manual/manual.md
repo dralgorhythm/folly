@@ -811,7 +811,7 @@ There are {{word:finds}} things on Folly to try, and it notices when you do one:
 
 While a song plays, Folly says nothing. After {{key:STOP}} the screen tells you what you found. A song that came with Folly finds nothing by itself: it has to be your doing.
 
-Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} three times to see them all.
+Open {{key:INFO}}, hold {{key:SHIFT}} and press {{key:FACE ON}} twice to see them all.
 
 {{knobs:INFO/FINDS}}
 
@@ -825,21 +825,23 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 {{shot:project-midi|Every lane and the channel it is on.}}
 
-The second page of {{key:INFO}} is the setup: {{key:SHIFT}} with {{key:FACE ON}} from the first. The first row says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. Press {{key:LANE DOWN}} for a lane's.
+Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
-{{knobs:INFO/SETUP}}
-{{screen:INFO LANE|On a lane}}
+{{knobs:INFO/CABLES}}
+{{knobs:INFO/LANES}}
 
 Plug in a keyboard and play: it plays the lane on screen, whatever channel it sends on, and pads on channel 10 play the drums. For a sequencer that plays several lanes at once, turn {{knob:INFO/KEYS PLAY}} to `BY CHANNEL`. Then a lane alone on its channel is played by the whole keyboard. Lanes that share a channel, like drums on 10, each answer to one note.
 
-A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which `SHARING` shows.
+A lane sends its notes out the same way. Lanes 8 to 10 start on 10 with the drums: put a bass or a lead on one of them and its notes go out on a free channel, which {{knob:INFO/SENDS TO}} shows.
+
+A lane that plays a synthesizer or a drum machine: set {{knob:INFO/SENDS TO}} to its channel, and {{knob:INFO/PLAYS}} to `OUT ONLY` if you want to hear it only there. Its shutters close, and a keyboard goes on to that machine too. {{knob:INFO/PATCH}} picks its program. For a drum machine, {{knob:INFO/AS NOTE}} is the one note that has the sound.
 
 ### Play along with another machine
 Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK IN}} to `FOLLOW` and the other machine's start, stop and continue at MIDI IN work Folly too. {{key:PLAY}} joins a clock that is already running; with none there, Folly plays alone and leads. The tempo you see is the one you hear. The song keeps its own.
 
 A pocket machine sends only pulses. Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first, then start the other machine: the screen says `WAITS ON SYNC` until one is heard. When it stops and starts again, Folly begins again at step 1. {{knob:INFO/RATE IN}} is how many pulses it sends to a beat. Two suits most small machines. If Folly runs at half or double speed, that is the knob.
 
-If the cable is gone, press {{key:STOP}} and {{key:PLAY}} and Folly plays on alone. Pulses it waits for: turn {{knob:INFO/PULSES IN}} back to `IGNORE` first.
+If the cable is gone, turn {{knob:INFO/CLOCK IN}} or {{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone.
 
 ### What goes out
 MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:INFO/SENDS}} to `CLOCK+START`. {{knob:INFO/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain.

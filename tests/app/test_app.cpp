@@ -210,7 +210,7 @@ struct Rig {
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
     // INFO's SETUP list (its face two; HARMONY is face one, H04a)
-    void info() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() == 0) shiftKey(Key::Right); }
+    void info() { if (!ui->onCables()) shiftKey(Key::Info); }
     void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) shiftKey(Key::Left); }
     void file() { key(Key::PartK); }
     // the keys as tests written before the panel map pressed them: STEP's key cycled its faces (in the old order), a sound key opened its page
@@ -2432,10 +2432,10 @@ static void testHarmony() {
     r.key(Key::SongK); ok(pg.turnaround == 0, "one UNDO takes it back");
     // INFO's other pages
     pg.length = 2; r.ui->harmonyJump(0);
-    r.shiftKey(Key::Right); ok(r.ui->face() == 1 && r.label(0) == "CLOCK IN", "nine dots + the right arrow: the SETUP list, from anywhere on the jetty");
+    r.shiftKey(Key::Right); ok(r.ui->onKnock(), "nine dots + the right arrow: the evening, from anywhere on the jetty");
     r.key(Key::Info); r.key(Key::Info); ok(r.ui->face() == 0, "the INFO key opens face one again");
     r.key(Key::Right); r.key(Key::Right); ok(r.ui->face() == 0 && r.ui->harmonyCursor() == 2, "two chords: two steps to the NEXT berth");
-    r.key(Key::Right); ok(r.ui->face() == 1, "and off the jetty's end, SETUP");
+    r.key(Key::Right); ok(r.ui->face() == 1, "and off the jetty's end, the evening");
     r.key(Key::Left); ok(r.ui->face() == 0, "the left arrow there: HARMONY again");
 }
 
@@ -3471,28 +3471,35 @@ static void testMidiMap() {
     }
     delete pj;
 
-    // INFO (one list page): the project's row, then a row for each lane's MIDI; UP and DOWN pick the row, the knobs are its
+    // Nine dots and INFO: CABLES, then LANES, whose knobs are the selected lane's
     Rig r2;
     r2.info();
-    ok(r2.ui->projSub() == 1 && r2.ui->infoRow() == 0, "INFO opens on the project's row");
-    r2.key(Key::Down);
-    ok(r2.ui->infoRow() == 1 && r2.ui->midiLane() == 0, "DOWN: lane 1's MIDI");
-    ok(r2.labels(0) == "MIDI CH,BASE NOTE,SHARING," || r2.labels(0) == "MIDI CH,TRIG NOTE,SHARING,", "a lane row's knobs: " + r2.labels(0));
-    ok(r2.val(0) == "CH 1" && r2.val(2) == "ALONE", "lane 1: " + r2.val(0) + " " + r2.val(2));
+    ok(r2.ui->projSub() == 1 && r2.ui->onCables(), "nine dots and INFO: CABLES");
+    r2.key(Key::Right);
+    ok(r2.ui->onWires() && !r2.ui->onCables(), "the arrow: LANES");
+    ok(r2.labels(0) == "HEARS,BASE NOTE,SENDS TO,AS NOTE" || r2.labels(0) == "HEARS,TRIG NOTE,SENDS TO,AS NOTE", "a lane's knobs: " + r2.labels(0));
+    ok(r2.labels(4) == "VOICES 1,PRIO 1,PLAYS,PATCH", "and below: " + r2.labels(4));
+    ok(r2.val(0) == "CH 1" && r2.val(2) == "SAME, CH 1" && r2.val(3) == "AS PLAYED" && r2.val(6) == "HERE + OUT" && r2.val(7) == "LEAVE", "lane 1: " + r2.val(0) + ", " + r2.val(2) + ", " + r2.val(6));
     for (int i = 0; i < 8; ++i) r2.key(Key::Down);
-    ok(r2.ui->midiLane() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2" && r2.val(2) == "3 LANES", "lane 9: " + r2.val(1) + " " + r2.val(2));
-    ok(r2.cell(2).ro, "SHARING is read-only");
+    ok(r2.ui->sel() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2", "lane 9: " + r2.val(1));
     r2.pj->sounds[8].role = (uint8_t)Role::Lead;
-    ok(r2.val(2) == "OUT CH 9", "a lead there: the channel its notes go out on: " + r2.val(2));
+    ok(r2.val(2) == "SAME, CH 9", "a lead there: the channel its notes go out on: " + r2.val(2));
     r2.pj->sounds[8].role = (uint8_t)Role::Snare;
     r2.turn(1, 2);
     ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
     r2.turn(0, -10);
-    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(0) == "OFF" && r2.cell(1).dis, "MIDI CH down to OFF; the note is then unused");
+    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(0) == "OFF" && r2.cell(1).dis, "HEARS down to OFF; the note is then unused");
     r2.turn(0, 30);
-    ok(r2.pj->sounds[8].midiCh == 16, "MIDI CH stops at 16");
+    ok(r2.pj->sounds[8].midiCh == 16, "HEARS stops at 16");
+    r2.turn(2, 3); r2.turn(3, 200); r2.turn(6, 9); r2.turn(7, 12);
+    ok(r2.val(2) == "CH 3" && r2.pj->sounds[8].out.note == 128 && r2.val(6) == "HERE ONLY" && r2.pj->sounds[8].out.patch == 12, "each stops at its end: " + r2.val(2) + ", " + r2.val(3) + ", " + r2.val(6) + ", " + r2.val(7));
+    ok(r2.cell(2).dis && r2.cell(3).dis && r2.cell(7).dis, "HERE ONLY: nothing goes out, and the knobs of what goes out say so");
+    r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK);
+    ok(!r2.pj->sounds[8].out.ch && !r2.pj->sounds[8].out.note && !r2.pj->sounds[8].out.plays && !r2.pj->sounds[8].out.patch, "UNDO, a knob at a time");
+    r2.ui->layerDown(3); r2.ui->layerUp(3);
+    ok(r2.ui->sel() == 3 && r2.val(0) == "CH 4", "a lane key picks the lane here too");
     r2.key(Key::Up);
-    ok(r2.ui->midiLane() == 7, "UP moves the row");
+    ok(r2.ui->sel() == 2, "UP: the lane before");
     r2.key(Key::Info); ok(r2.ui->mode() == Mode::Play, "INFO again goes home");
 }
 
@@ -5955,7 +5962,7 @@ static void testGlobalAndMod() {
     Rig r;
     r.info();
     const Project song = *r.pj;
-    ok(r.labels(0) == "CLOCK IN,KEYS PLAY,THRU,SENDS" && r.labels(4) == "PULSES IN,RATE IN,RATE OUT,PULSES OUT", "SETUP's first row: MIDI over SYNC, " + r.labels(0) + "," + r.labels(4));
+    ok(r.labels(0) == "CLOCK IN,KEYS PLAY,THRU,SENDS" && r.labels(4) == "PULSES IN,RATE IN,RATE OUT,PULSES OUT", "CABLES: MIDI over SYNC, " + r.labels(0) + "," + r.labels(4));
     ok(r.val(0) == "IGNORE" && r.val(1) == "LANE ON SCREEN" && r.val(3) == "ALL" && r.val(5) == "2 A BEAT" && r.val(6) == "2 A BEAT" && r.val(7) == "WITH PLAY", "a new instrument leads, and sends all");
     r.turn(0, 5); r.turn(5, 30);
     ok(r.val(0) == "FOLLOW" && r.val(5) == "48 A BEAT" && r.tp.wires.rateIn() == 48, "a turn stops at the last choice: " + r.val(5));

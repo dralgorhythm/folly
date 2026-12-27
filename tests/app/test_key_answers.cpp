@@ -74,7 +74,7 @@ std::string words(const Spot& s) { return std::string(viewOf(s.place).name) + " 
 bool already(const Spot& s, int k) {
     if (k == (int)Key::Lane) return s.place == Place::Home;
     if (k == (int)Key::Stop) return !s.playing;
-    if (k == (int)Key::Up) return s.place == Place::File || s.place == Place::Deck || (s.place == Place::Info && s.face == 1);   // the top of a list
+    if (k == (int)Key::Up) return s.place == Place::File || s.place == Place::Deck;   // the top of a list
     return false;
 }
 
