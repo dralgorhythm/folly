@@ -21,9 +21,8 @@ namespace app {
 #error "the project file is little-endian (host and Cortex-M7 both are)"
 #endif
 
-// The project file is NMPJ (v10 below), written and read with the registries. DBPJ, the file before the flip, has no importer (sequencing-plan
-// decision 5): its reader went with the type flip (X04).
-// Until the sampler is a registry row (X04 phase 2), the registries don't know its ranges: today's page tables clamp them here.
+// The project file is NMPJ, written and read with the registries.
+// The sampler is no registry row, so its page tables clamp its values here.
 
 // STACK in the file: 2 was the only ninth until 2026-12-22, and it kept every flat ninth, so it still says that one, and 3 the ninth that eases them.
 static uint8_t fileStack(uint8_t stack) {

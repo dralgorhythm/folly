@@ -2,8 +2,7 @@
 #define __AUDIO_VOICE_POOL_H
 
 // The synth voices every lane shares (design: one pool of cap::kVoices; C3: "one pool serves them all"). A voice is cap::kVoiceBytes of opaque
-// memory: the pool knows who holds it and since when, never what is in it. Its clients are lean::Part (CATHODE today) and, from the cutover, the
-// C3 engine lanes. A client holds a voice only while it sounds: it takes one at note-on and gives it back when its release has faded.
+// memory: the pool knows who holds it and since when, never what is in it. Its clients are the engine lanes. A client holds a voice only while it sounds: it takes one at note-on and gives it back when its release has faded.
 // The instrument's pool is the first full one made on the board, and it sits in DTCM (a voice's state is touched on every sample). Audio
 // interrupt only. Header-only, so no build list changes (the board, the host tests and the web build all compile it where it is included).
 #include <new>
@@ -21,7 +20,7 @@ namespace audio {
 class VoiceClient {
    public:
     // The kinds of state a voice can hold. A client that takes a voice last held by another kind (or never held) must set it up from nothing:
-    // lean::Part constructs its Voice; a C3 lane zeroes it (C3: all-zero bytes are an idle voice of every engine).
+    // an engine lane zeroes it (C3: all-zero bytes are an idle voice of every engine).
     enum Kind : uint8_t { kNone = 0, kLean, kEngine };
     virtual Kind voiceKind() const = 0;
     virtual bool voiceHeld(const void* voice) const = 0;                          // its key is still down (a released voice is the cheaper loss)
