@@ -174,9 +174,9 @@ def main(argv):
                  f"{' and more' if len(shared) > 4 else ''}. Retry after it lands; merge {base} in only if the retry reports a conflict (docs/WORKFLOW.md, hot files).")
     main_head = api(f"repos/{REPO}/git/ref/heads/{base}")["object"]["sha"]
     red = main_red() if base == "main" else None
+    issue = next((i["html_url"] for i in api(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1")), None) if base == "main" else None
     if red and not fix:
-        issues = api(f"repos/{REPO}/issues?state=open&labels=main-red&per_page=1")
-        sys.exit(f"main is red ({red}{', ' + issues[0]['html_url'] if issues else ''}): merges wait until a main run finishes "
+        sys.exit(f"main is red ({red}{', ' + issue if issue else ''}): merges wait until a main run finishes "
                  "green. One owner fixes it (the integrator, unless the issue names another), in one PR merged with --fix: "
                  "don't copy the fix into your PR, just retry after main is green.")
     if base == "main":
@@ -195,6 +195,8 @@ def main(argv):
             sys.exit(f"#{n} conflicts with {base}: merge {base} into the branch, push, and merge after its CI is green")
         sys.exit(f"#{n}: GitHub refused the merge: {why}")
     print(f"#{n} squash-merged onto {base} {main_head[:7]}")
+    if issue and not fix:   # red in what holds no merge: the longer checks
+        print(f"main is red in a check that holds no merge, the integrator's to put right unless it names another: {issue}")
     if fix and base == "main":   # the push runs only what the fix touches, and the job that was red may not be among it
         subprocess.run(["gh", "api", "-X", "POST", f"repos/{REPO}/actions/workflows/ci.yml/dispatches", "-f", "ref=main"], check=True)
         print("started everything on main")

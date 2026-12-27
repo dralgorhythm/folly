@@ -367,4 +367,4 @@ jobs:
           if [ -n "$open" ]; then gh issue comment "$open" --body "$body"
           else gh issue create --label main-red --title "main is red" --body "$body
 
-          Run the failed jobs again once. Failed twice: mend it, or revert that commit, in one pull request merged with \`tools/merge_pr.py N --fix\`. Close this once main is green."; fi
+          The integrator's to put right, unless a comment here names another. Run the failed jobs again once. Failed twice: mend it, or revert that commit, in one pull request merged with \`tools/merge_pr.py N --fix\`. Close this once main is green."; fi
