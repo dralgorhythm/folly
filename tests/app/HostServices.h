@@ -222,9 +222,31 @@ class HostServices : public app::Services {
         for (int i = 0; i < 4 && !fresh; ++i) leftBytes.push_back((uint8_t)(of >> 8 * i));   // count-ok: a word's bytes
         leftBytes.insert(leftBytes.end(), sink.bytes.begin(), sink.bytes.end());
         leftHow = app::Left::OnItsWay;
-        if (!leftLate) storeLeft();
+        if (&pj == leftFrom && leftEvery) {
+            leftRoom.assign(sink.bytes.size() + 4096, 0);
+            leftPack = app::v10::ProjectPack(leftRoom.data(), (uint32_t)leftRoom.size());
+            leftMoment = sink.bytes;
+            leftPacking = true;
+        }
+        else if (!leftLate) storeLeft();
     }
+    // ... the one that left on its bar line, `leftFrom` (Transport::song.other), a part in `leftEvery` passes, as the board does it. 0: at once. leftTorn: songs that were not all of one moment.
+    const app::Project* leftFrom = nullptr;
+    int leftEvery = 0, leftPass = 0, leftPacked = 0, leftTorn = 0;
+    bool leftPacking = false;
+    app::v10::ProjectPack leftPack;
+    std::vector<uint8_t> leftRoom, leftMoment;
+    bool leftSome() {
+        if (!leftPacking || app::packMore(leftPack, *leftFrom, lib)) return leftPacking;
+        ++leftPacked;
+        if (leftPack.bytes() != leftMoment.size() || memcmp(leftRoom.data(), leftMoment.data(), leftMoment.size()) != 0) ++leftTorn;
+        return leftPacking = false;
+    }
+    void leftCopied() override { while (leftSome()) {} }
     app::Left leftEnds(bool now) override {
+        const HeapOpen own;
+        if (now) leftCopied();
+        else if (leftPacking && (++leftPass % leftEvery || leftSome())) return leftHow;
         if (leftHow == app::Left::OnItsWay && (now || !leftLate)) storeLeft();
         return leftHow;
     }

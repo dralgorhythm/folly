@@ -1,5 +1,5 @@
 // The factory phrases' card files (F04 #310, the flash freeze): every phrase that is not compiled in (FactoryPhrases.h), cap::kProjectPhrases
-// to a file, as project files that hold only phrases: <dir>/FACTORY1.PHR, FACTORY2.PHR ... board::Card::loadPhrases reads them from
+// to a file, as project files that hold only phrases: <dir>/FACTORY1.PHR, FACTORY2.PHR ... board::Card::readPhrases reads them from
 // /PHRASES/FACTORY with their ids. Built with DBOY_ALL_PHRASES (every phrase); tools/phrases.py card runs it, and check compares.
 //   phrase_card <dir>
 #include <stdio.h>
