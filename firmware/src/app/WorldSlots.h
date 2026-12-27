@@ -45,6 +45,7 @@ class WorldSlots {
     void view(int slot, worlds::SlotView& out) const { worlds::view(slots_[slot].slot, slots_[slot].next, out); }   // (under an AudioHold)
     uint32_t ticks(int slot) const { return slots_[slot].ticks; }
     uint32_t heardLate() const { return heardLate_; }
+    int heardWaiting() const;   // hits in the ring that a World has still to hear (the test of its size)
     // The first step any slot's next tick can fall due in: before it, a block skips the world section (seq.block)
     uint32_t firstStep() const { return worldStep_; }
     int settles() const { return settles_; }   // how many steps before a bar line the first of its hits may be placed, one at least
@@ -106,7 +107,7 @@ class WorldSlots {
         uint8_t taken;   // a bit per slot that has heard it (or may never); a shadow's home copy of slot s is bit kWorldSlots + s
         uint8_t side;    // a shadowed slot's proposal: its sideTag (TEMP); 0 an ordinary hit
     };
-    static constexpr int kHeard = 32;   // a ring: two heard lanes' hits for the few steps a slot runs ahead
+    static constexpr int kHeard = 32;   // a ring: the heard lanes' hits, kept for the few steps a slot runs ahead. 17 waited at most in 2,376 runs (#2148); world_lanes holds 24
     // TEMP's shadow worlds: a slot whose knobs TEMP moved runs a home copy beside it, on the home knobs, until the landing hands the lanes back to it
     struct Shadow {
         bool on = false;

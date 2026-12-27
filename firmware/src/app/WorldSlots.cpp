@@ -112,7 +112,9 @@ int WorldSlots::pick(uint64_t end) {
 
 void WorldSlots::run(uint64_t end, int frames, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs) {
     for (int s = 0; s < cap::kWorldSlots; ++s) if (tp_.temp.worlds || shadow_[s].on) shadows(s, running);
-    for (int s = 0; s < cap::kWorldSlots; ++s)   // the empty slots come first, once round: they cost nothing and hold nobody up
+    // The empty slots come first, once round: they cost nothing and hold nobody up. One that A's bar line makes due further down waits for the next block
+    // on purpose: its World starts on its own tick all the same, and pick() needn't ask them.
+    for (int s = 0; s < cap::kWorldSlots; ++s)
         if (!slots_[s].slot.desc && due(dueTick(slots_[s]), end, due_[s])) (void)tick(s, false, tap, ctx, nowMs);
     const int shares = (frames + kShare - 1) / kShare - (stepped ? 1 : 0);
     int ran = 0, placed = 0;
@@ -288,6 +290,20 @@ int WorldSlots::heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit
             if (!hears) continue;
         }
         if (n < cap) out[n++] = worlds::WorldHit{0, h.vel, h.value, h.rank};
+    }
+    return n;
+}
+
+int WorldSlots::heardWaiting() const {
+    const Ground& g = pj_.grounds[tp_.pat < kGrounds ? tp_.pat : 0];
+    int n = 0;
+    for (const HeardHit& h : heard_) {
+        bool waits = false;
+        for (int s = 0; h.vel && s < cap::kWorldSlots; ++s) {
+            if (g.worlds[s].hear != h.lane || !slots_[s].slot.desc) continue;
+            waits = waits || !(h.taken >> s & 1) || (shadow_[s].on && !(h.taken >> (cap::kWorldSlots + s) & 1));
+        }
+        n += waits;
     }
     return n;
 }

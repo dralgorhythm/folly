@@ -187,6 +187,7 @@ class Sequencer {
     uint32_t worldTicks(int slot) const { return worlds_.ticks(slot); }
     // Hits a slot heard after their own tick (known later than its lead: the diagnostics, and X03b's test of the step lookahead)
     uint32_t heardLate() const { return worlds_.heardLate(); }
+    int heardWaiting() const { return worlds_.heardWaiting(); }
     // Step lock sets that had no room (the sink's for sound locks, the sequencer's for effects locks) and played without them; a sink that keeps
     // none (a test's, a MIDI export's) counts every locked start
     uint32_t locksUnkept() const { return locksUnkept_; }
