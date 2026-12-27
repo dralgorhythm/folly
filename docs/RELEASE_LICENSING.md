@@ -51,7 +51,8 @@ a binary without its source, added terms such as "non-commercial only", and a mo
 3. **That it was modified, and when** (§5a): `THIRD_PARTY_NOTICES.md`, LICENSES.txt, the manual and the credits page say so.
 4. **How to install a modified build** (§6, User Products): `docs/INSTALL.txt` and `docs/BRINGUP.md`. The stock bootloader checks no signature, so no
    keys are owed.
-5. **Notices on the device** (§5d) are not required of us, because Nemesis showed none. INFO shows the licence and "no warranty" all the same.
+5. **Notices on the device** (§5d) are not required of us, because Nemesis showed none (read in the import, `0920a03`). No page of Folly's shows one, by the
+   owner's choice (2026-12-27): the credit and the licence are in the repository, the release's texts and the site's credits page.
 
 ## (c) Naming
 
