@@ -497,11 +497,11 @@ inline const ScreenStateList& screenStates() {
              r.ui->layerDown(4); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SFLT : PG_FLT1); r.ui->layerUp(4); r.sv.now += 2000;
          }},
         {"mix1", [](Rig& r) { r.key(Key::Mixer); }},
-        {"mix_solo", [](Rig& r) {   // levels coming out, one lane panned with sends up, one muted, one heard alone
+        {"mix_muted", [](Rig& r) {   // levels coming out, one lane panned with sends up, one muted
              r.key(Key::Mixer);
              for (int i = 0; i < kSounds; ++i) r.sv.laneNow[i] = i == 9 ? 0.0f : 0.5f / (float)(1 << i);
              r.pj->sounds[1].mute = 1; r.ui->turn(1, -30); r.ui->turn(2, 40); r.ui->turn(3, 15);
-             r.ui->keyDown(Key::Shift); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Shift); r.sv.now += 5000; r.ui->tick(); }},
+             r.sv.now += 5000; r.ui->tick(); }},
         {"mix_duck", [](Rig& r) {   // the kick struck 90 ms ago: the lanes that duck are on their way back up
              const int16_t duck[] = {0, 0, 200, 0, 0, 350, 600, 1000, 0, 0};
              for (int i = 0; i < kSounds; ++i) r.sound(i).colour[engines::colour::DUCK] = duck[i];

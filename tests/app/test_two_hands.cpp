@@ -187,7 +187,7 @@ void wholeMix() {   // everything's half of a page: again, borrow and the lane's
     down(r, Key::Shift); down(r, Key::Grit); wait(r, 400); up(r, Key::Shift); ok(r.ui->wholeMix(), "COLOUR's half held"); r.ui->turn(0, 3); up(r, Key::Grit);
     ok(r.ui->mode() == Mode::World, "... let go: back on WORLD");
     whole(r, Key::Mixer); r.key(Key::Mixer); ok(!r.ui->wholeMix() && r.ui->mode() == Mode::Mixer, "from the whole mix to the lane"); r.key(Key::Mixer); ok(r.ui->mode() == Mode::World, "... and again: still the way back");
-    whole(r, Key::Mixer); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); ok(r.ui->soloing() && r.ui->wholeMix(), "nine dots + a lane key: solo, on the gold pages too");
+    whole(r, Key::Mixer); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); ok(r.ui->sel() == 3 && r.ui->wholeMix(), "nine dots + a lane key picks it, and the gold page stays");
 }
 void ontoAnotherPage() {
     Rig r; start(r);

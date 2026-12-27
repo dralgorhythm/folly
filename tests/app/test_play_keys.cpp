@@ -47,7 +47,6 @@ struct Player : Rig {
     LaneHead& head() { return pj->grounds[0].lanes[kLane]; }
     void go(int ms) { for (int t = 0; t < ms; ++t) { seq->process(48, sv.now); ear.now += 48; ++sv.now; ui->tick(); } }
     void pick(int l) { home(); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); }
-    void solo(int l) { key(Key::Mixer); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); pick(kLane); keys(); }
     void keys() { if (ui->mode() == Mode::Play) key(Key::Flt1); shiftKey(Key::Osc2); }   // from HOME by way of EXCITE, where the dot lights notes
     std::string play(std::initializer_list<int> ks) {   // each for 50 ms; the pitches of the lane that sounded
         ear.clear();
@@ -222,9 +221,9 @@ void testRest() {
     ok(r.ui->laneHeard(kLane), "it is not shown as muted");
     r.go(600); r.ear.clear(); r.go(2000);
     ok(count(kLane, 67) >= 3, "a bar after the last key they are back");
-    r.solo(0); r.go(100); r.play({1}); r.ear.clear(); r.go(1500);
-    ok(count(0, -1) >= 2 && count(kLane, -1) == 0, "a solo stays a solo");
-    r.solo(0); r.go(2500);
+    r.pj->sounds[kLane].mute = 1; r.go(100); r.play({1}); r.ear.clear(); r.go(1500);
+    ok(count(0, -1) >= 2 && count(kLane, -1) == 0, "a lane that is muted stays so");
+    r.pj->sounds[kLane].mute = 0; r.go(2500);
     r.key(Key::Rec); r.go(20); r.play({1}); r.go(1900);
     ok(count(kLane, 67) >= 3, "with REC on they sound: the take joins them");
     r.key(Key::Rec); r.go(2500);

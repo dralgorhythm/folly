@@ -1121,9 +1121,10 @@ void readMix() {
     r.letGo("KNOBS"); r.wait(400);
     r.is(slowly == 4 && quickly > 2 * slowly, "four clicks of MAIN, slow and quick");
     r.at("to hear that lane alone");
-    r.hold("SHIFT"); r.lane(1); r.lane(3); r.letGo("SHIFT"); r.is(r.ui->laneHeard(0) && r.ui->laneHeard(2) && !r.ui->laneHeard(1), "two alone");
-    r.press("HOME"); r.is(r.ui->soloing(), "it stays on when you leave"); r.press("MIX");
-    r.hold("SHIFT"); r.lane(1); r.lane(3); r.letGo("SHIFT"); r.is(!r.ui->soloing(), "until you let the last one go");
+    const auto alone = [&] { r.hold("MUTE"); r.laneDown(3); r.wait(700); r.laneUp(3); r.letGo("MUTE"); };
+    alone(); r.is(r.ui->laneHeard(2) && !r.ui->laneHeard(0) && !r.ui->laneHeard(1), "that lane alone");
+    r.press("HOME"); r.is(!r.ui->laneHeard(0), "it stays so when you leave"); r.press("MIX");
+    alone(); r.is(r.ui->laneHeard(0) && r.ui->laneHeard(1), "the same again: the others are back");
     r.at("The last thing before the sockets is a limiter");
     const int main = r.pj->master;
     r.hold("KNOBS"); r.turn("MAIN", -5); r.letGo("KNOBS"); r.wait(400); r.is(r.pj->master < main, "MAIN down");

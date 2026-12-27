@@ -143,7 +143,7 @@ static void handRules() {
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
 }
 
-// left M held: the keys answer "which lanes sound", a flip that waits for the bar line blinking; SHIFT on MIX: which lanes are solo
+// left M held: the keys answer "which lanes sound", a flip that waits for the bar line blinking; SHIFT: which lane
 static void muteRules() {
     Rig r;
     const uint32_t on = at(true, false), off = at(false, false);
@@ -168,10 +168,9 @@ static void muteRules() {
     ok(!strcmp(laneQuestion(ledView(*r.ui, off)), "WHICH LANE"), "let go, the keys are lanes again");
     r.key(Key::Mixer);
     r.ui->keyDown(Key::Shift);
+    tap(5);
     v = ledView(*r.ui, off);
-    ok(!strcmp(laneQuestion(v), "WHICH LANES ARE SOLO") && laneKeys(v) == 0, "SHIFT on MIX, no solo: dark");
-    tap(0); tap(5);
-    ok(laneKeys(ledView(*r.ui, off)) == 0x21u, "two lanes solo: " + bin(laneKeys(ledView(*r.ui, off)), 10));
+    ok(!strcmp(laneQuestion(v), "WHICH LANE") && laneKeys(v) == 1u << 5, "SHIFT on MIX: the lane it picked");
     r.ui->keyUp(Key::Shift);
 }
 
@@ -208,7 +207,8 @@ static void heldKeyRules() {
     r.play(3000);
     ok(lights(off) == lights(fastOn) || r.tp.chordDegree != now, "landed, it waits no more");
     r.ui->keyUp(Key::Info);
-    r.key(Key::Info); asks("WHICH CHORD", "HARMONY on screen");
+    r.key(Key::Info); asks("WHICH LANE", "HARMONY on screen");
+    r.shiftKey(Key::Info); asks("WHICH CHORD", "HARMONY, the keys turned to chords");
     r.key(Key::Lane);
     // L held: the Grounds
     r.ui->keyDown(Key::Lane);
@@ -249,7 +249,9 @@ static void pageRules() {
     r.ui->keyUp(Key::Shift);
     r.lane(0).pitch = (uint8_t)app::Follow::Key;
     r.key(Key::Osc2);
-    asks("WHERE IS THE KEY", "NOTES");
+    asks("WHICH LANE", "NOTES");
+    r.shiftKey(Key::Osc2);
+    asks("WHERE IS THE KEY", "NOTES, the keys turned to notes");
     ok(laneKeys(ledView(*r.ui, off)) == (1u | 1u << 7), "the key note and its octave: " + bin(laneKeys(ledView(*r.ui, off)), 10));
     setStepOn(r.st(0, 0), true);
     r.key(Key::Right);

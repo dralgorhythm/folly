@@ -99,7 +99,6 @@ void following() {
     h.music(200); h.wait(20);
     CHECK(h.follows() && h.ui->stepPage() % 2 == 1, "PLAY: the page follows, the half stays");
     const std::string was = h.steps();
-    h.shifted(Key::Sub); CHECK(h.says(Toast::AlreadyFollows), "already with the music");
     h.press(Key::Stop); CHECK(h.ui->stepPage() == 3, "STOP: the page as PLAY was pressed (%d)", h.ui->stepPage());
     {
         h.music(200); h.shifted(Key::Sub);

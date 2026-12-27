@@ -1663,7 +1663,7 @@ static void testLaneKeyHands() {
     r.key(Key::Mixer);
     ok(plays(5) && r.ui->ps.sel == 5 && r.ui->mode() == Mode::Mixer, "MIX: the lane key plays, selects and stays on the page");
     r.ui->keyDown(Key::Shift);
-    ok(!plays(4) && r.ui->soloed(4), "with nine dots held it is that lane's solo, in silence");
+    ok(!plays(4) && r.ui->ps.sel == 4, "with nine dots held it selects in silence there too");
     r.ui->keyUp(Key::Shift);
     {   // while the song plays, lanes held to balance them are not struck, and with REC on nothing is written (#1256)
         for (int l = 1; l < 4; ++l) {
@@ -1715,41 +1715,6 @@ static void testLaneKeyHands() {
     const int at = r.tp.gstep;
     while (r.tp.gstep < at + 2) r.run(1);
     ok(r.lane(1).mute, "the mute lands on the next step");
-}
-
-// B15: on MIX nine dots + a lane key hears that lane alone; it is not part of the song
-static void testSolo() {
-    Rig r;
-    r.key(Key::Mixer);
-    r.lane(2).mute = 1;
-    const auto song = std::unique_ptr<Project>(new Project(*r.pj));
-    const auto solo = [&](int l) { r.ui->keyDown(Key::Shift); r.tap(l); r.ui->keyUp(Key::Shift); };
-    solo(2);
-    ok(r.ui->soloed(2) && r.ui->laneHeard(2) && !r.ui->laneHeard(0) && has(r.toast(), "LANE 3 SOLO"), "a lane is heard alone, though it is muted: " + std::string(r.toast()));
-    solo(5);
-    ok(r.ui->laneHeard(2) && r.ui->laneHeard(5) && !r.ui->laneHeard(0), "a second joins it");
-    r.home();
-    ok(r.ui->soloing() && !r.ui->laneHeard(0), "it stays on the other pages");
-    r.key(Key::Mixer);
-    solo(2);
-    ok(!r.ui->laneHeard(2) && r.ui->laneHeard(5), "again lets that one go");
-    solo(5);
-    ok(!r.ui->soloing() && r.ui->laneHeard(0) && !r.ui->laneHeard(2) && has(r.toast(), "SOLO OFF"), "and the last: each lane's own mute again");
-    ok(!memcmp(song.get(), r.pj, sizeof(Project)), "the song has not changed");
-    // a lane that follows another needs the hits it follows
-    LaneHead& f = r.pj->grounds[r.tp.pat].lanes[4];
-    setSource(f, SRC_FOLLOW);
-    f.follow = 0;
-    solo(4);
-    ok(r.ui->laneHeard(4) && r.ui->laneHeard(0) && !r.ui->laneHeard(1), "a FOLLOW lane is heard with what it follows");
-    solo(4);
-    // the sequencer plays what is heard: lanes 1 and 2 with steps, lane 2 alone
-    for (int l : {0, 1}) { LaneHead& h = r.pj->grounds[r.tp.pat].lanes[l]; setSource(h, SRC_STEPS); r.lane(l).mute = 0; for (int i = 0; i < h.len; ++i) setStepOn(stepAt(r.pj->grounds[r.tp.pat], l, i), true); }
-    solo(1);
-    r.key(Key::Play);
-    r.sv.now += 1000;
-    r.run(3000);
-    ok(r.tp.hitAtMs[1] != 0 && r.tp.hitAtMs[0] == 0, "only the lane picked plays");
 }
 
 // The three short ways of O11 (2026-12-22): the next part from this one, a tape that plays, a first note on a lane something else played
@@ -9312,7 +9277,6 @@ int main() {
     testTheatreReach();
     testTheatreLock();
     testLaneKeyHands();
-    testSolo();
     testPatterns();
     testShortWays();
     testClearDrivenLane();

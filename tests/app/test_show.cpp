@@ -115,7 +115,7 @@ static void testAnyInput() {
         was.check(r, t.name);
         r.rest();
         was.check(r, std::string(t.name) + ", later");
-        ok(!r.ui->shift() && !r.ui->recWaits() && !r.tp.solo, std::string(t.name) + ": nothing is left held");
+        ok(!r.ui->shift() && !r.ui->recWaits(), std::string(t.name) + ": nothing is left held");
         r.key(Key::Play);   // and the panel answers again
         r.run(400);
         ok(r.tp.playing, std::string(t.name) + ": PLAY plays");

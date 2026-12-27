@@ -484,7 +484,7 @@ Plug something into LINE IN, hold {{key:SHIFT}} and press {{key:REC}}.
 
 While a song plays, a take is as long as {{knob:REC/BARS}} says. {{key:REC}} waits for the bar line, and the take ends by itself. Then it goes round in time with the song, so you hear it before you decide. {{key:OK}} keeps it: it goes to the card, in `Sample/REC`, and the lane you picked is a loop from then on, in time and as loud as you heard it. The steps it had go, and if you took what Folly plays, the lanes you hear in the take are muted. {{key:UNDO}} brings it all back. {{key:CLEAR}} drops the take.
 
-{{knob:REC/HEARS}} on `FOLLY` takes what Folly itself plays. Solo a lane first to take that lane alone.
+{{knob:REC/HEARS}} on `FOLLY` takes what Folly itself plays. Hear a lane alone first ({{key:MUTE}} and its lane key, both held) to take that lane alone.
 
 With the song stopped, or {{knob:REC/BARS}} on `FREE`, {{key:REC}} waits for the first sound instead, and {{key:REC}} again stops the take.
 
@@ -556,7 +556,7 @@ The eight knobs are for that lane, and {{key:FACE ON}} goes on to its `SCOPE` an
 
 To move several lanes together, hold their lane keys and turn a knob. Each lane moves from where it is, and one {{key:UNDO}} takes them all back.
 
-Hold {{key:SHIFT}} and tap a lane key to hear that lane alone. Tap others the same way to add them, and tap one again to let it go. The bar at the bottom says `SOLO` until you let the last one go, on every page. A solo is not part of the song.
+Hold {{key:MUTE}}, and hold a lane key with it, to hear that lane alone. The same again brings the others back. It works on every page. While a song plays it lands on the bar line.
 
 {{knobs:MIX/MIX|The lane}}
 {{knobs:MIX/EQ|The lane's EQ}}
