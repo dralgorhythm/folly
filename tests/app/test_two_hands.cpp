@@ -340,6 +340,36 @@ void turnsStay() {
     }
     ok(!took, "what is left of a turn reaches no other knob");
     ok(kept > 500 && later > 500, "... and after a rest that knob turns");
+    // another lane is picked: a lane's own knob is another one there, and one of everything's goes on
+    for (const bool plus : {false, true}) for (const Key from : {Key::Lane, Key::Flt1, Key::Flt2, Key::Grit, Key::Sub, Key::ModK, Key::Amp, Key::Mixer}) for (int k = 0; k < 8; ++k) {
+        Rig r; start(r); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); tap(r, from); wait(r, 400);
+        for (int i = 0; i < 3; ++i) { r.ui->handTurn(k, 1); wait(r, 20); }
+        if (plus) { down(r, Key::Up); wait(r, 10); up(r, Key::Up); } else { down(r, Key::Shift); r.ui->layerDown(5); r.ui->layerUp(5); up(r, Key::Shift); }
+        const Project before = *r.pj;
+        r.ui->handTurn(k, 2); r.ui->tick();
+        const bool still = !memcmp(&before, r.pj, sizeof before);
+        if (from != Key::Lane || k >= 4) { ok(still, "a lane's own knob stops as another lane is picked"); if (!still) printf("   %s, knob %d: %s\n", keymap::capRow(from)->words, k + 1, knob(r, k).c_str()); }
+        else if (k == 0) ok(r.pj->bpm > before.bpm, "... and TEMPO goes on");
+    }
+    // a step's key goes down in the middle of a lane knob's turn, and comes up again
+    for (int k = 0; k < 8; ++k) {
+        Rig r; start(r); down(r, Key::Shift); lane(r, 8); tap(r, Key::Sub); up(r, Key::Shift); wait(r, 400);
+        r.ui->handTurn(k, 1); wait(r, 30);
+        r.ui->layerDown(2); wait(r, 90);
+        const Project before = *r.pj;
+        r.ui->handTurn(k, 2); wait(r, 200); r.ui->handTurn(k, 2); r.ui->tick();
+        ok(!memcmp(&before, r.pj, sizeof before), "a step pressed in the middle of a turn: what is left is not that step's");
+        if (k == 5) { wait(r, 400); r.ui->handTurn(k, 2); r.ui->tick(); ok(memcmp(&before, r.pj, sizeof before) != 0, "... and after a rest it is"); }
+        r.ui->layerUp(2);
+    }
+    {
+        Rig r; start(r); tap(r, Key::Lane); wait(r, 400);
+        const auto told = [](Rig& r) { const char* const t = r.ui->toast(); return t && !strncmp(t, "ANOTHER KNOB NOW", 16); };
+        r.ui->handTurn(0, 1); wait(r, 30); tap(r, Key::Mixer);
+        r.ui->handTurn(0, 1); ok(!told(r), "the end of a turn is dropped without a word");
+        for (int i = 0; i < 40; ++i) { wait(r, 20); r.ui->handTurn(0, 1); }
+        ok(told(r), "a hand that goes on turning is told");
+    }
     printf("turns: %d reached another knob, %d didn't, %d turned after a rest\n", took, kept, later);
 }
 void oneNameOnePlace() {   // a knob of one name stands in one place on a page and on the one behind it

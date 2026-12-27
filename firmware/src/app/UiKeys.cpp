@@ -297,14 +297,19 @@ Ui::KnobHere Ui::knobHere(int enc) const {
     Bind all[8];
     bindings(all);
     const Bind& b = all[enc];
-    constexpr uint32_t kLane = 15u << 14;   // whichKnob's: a turn goes on over a change of lane
-    return {(whichKnob(enc) & ~kLane) | (uint32_t)(stepKnobs() || ps.lockOn) << 14, (uint32_t)(uint16_t)b.id << 16 | (uint32_t)(uint8_t)b.arg << 8 | (uint32_t)b.bd};
+    constexpr uint32_t kLane = 15u << 14, kStep = 1u << 18;   // whichKnob's lane, and a bit it leaves free
+    const bool lanes = ps.mode == Mode::Sound || ps.mode == Mode::Step || ps.mode == Mode::Notes || ps.mode == Mode::Browse || (ps.mode == Mode::Movers && !wholeMix()) || (ps.mode == Mode::Play && enc >= PlayMode::kBand);   // (MIX and FX have the lane in the Bind; TEMPO, a World and a chord are no lane's)
+    return {(whichKnob(enc) & (lanes ? ~0u : ~kLane)) | (stepKnobs() || ps.lockOn || (ps.held.on && !ps.held.note) ? kStep : 0u), (uint32_t)(uint16_t)b.id << 16 | (uint32_t)(uint8_t)b.arg << 8 | (uint32_t)b.bd};
 }
 bool Ui::turnStrays(int enc) {
     const uint32_t now = clock_.nowMs();
-    const bool goesOn = now - turns_[enc].at < feel::kSpentMs;
-    turns_[enc].at = now;
-    return goesOn && !(turns_[enc].on == knobHere(enc));
+    Turning& t = turns_[enc];
+    const bool goesOn = now - t.at < feel::kSpentMs;
+    t.at = now;
+    if (!goesOn || t.on == knobHere(enc)) { t.strays = false; return false; }
+    if (!t.strays) { t.strays = true; t.strayed = now; }
+    else if (now - t.strayed >= feel::kSpentMs) say(Toast::KnobRests);
+    return true;
 }
 
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed

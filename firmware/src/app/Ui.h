@@ -476,7 +476,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
         uint32_t place = 0, bind = 0;
         bool operator==(const KnobHere& o) const { return place == o.place && bind == o.bind; }
     };
-    struct Turning { KnobHere on; uint32_t at = 0u - feel::kSpentMs; } turns_[8];   // the knob each turn began on, and its last click
+    struct Turning { KnobHere on; uint32_t at = 0u - feel::kSpentMs, strayed = 0; bool strays = false; } turns_[8];   // the knob each turn began on, its last click, and since when its clicks are dropped
     KnobHere knobHere(int enc) const;
     bool turnStrays(int enc);
     void emptyGroundKey();
