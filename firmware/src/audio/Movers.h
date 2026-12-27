@@ -30,7 +30,8 @@ namespace audio {
 struct MoverSum {
     float point[cap::kListenPoints];   // the engine's points, -1..1 (engines::ModIn::listen)
     float lane[app::kLaneTargets];     // PITCH in octaves (engines::ModIn::bend); the others -1..1 of the knob's whole way
-
+    uint32_t touched;                  // which of the two have something, points first: the others are 0
+    static_assert(cap::kListenPoints + app::kLaneTargets <= 32);
     uint32_t slots;                    // the lane's own effects: which of them have something (target - MTGT_SLOT), and how much, -1..1. The others aren't written
     float slot[app::kSlotTargets];
 
@@ -99,7 +100,7 @@ class MoverHost {
         for (MoverSum::Each& e : out.each) e.own = MoverSum::Own::No;
         out.close = 1.0f;
         out.notes = false;
-        out.slots = 0;
+        out.touched = out.slots = 0;
         for (int i = 0; i < cap::kMovers; ++i) {
             Run& R = L.run[i];
             const app::Mover& m = movers[i];
@@ -110,8 +111,11 @@ class MoverHost {
         L.hit = false;
         for (int t = 0; t < cap::kListenPoints; ++t) out.whole[t] = out.point[t];
         out.whole[NoteMove::kBend] = out.lane[0];
-        for (float& v : out.point) v = lean::fclamp(v, -1.0f, 1.0f);
-        for (float& v : out.lane) v = lean::fclamp(v, -1.0f, 1.0f);
+        for (uint32_t m = out.touched; m; m &= m - 1) {
+            const int t = __builtin_ctz(m);
+            float& v = t < cap::kListenPoints ? out.point[t] : out.lane[t - cap::kListenPoints];
+            v = lean::fclamp(v, -1.0f, 1.0f);
+        }
         for (uint32_t m = out.slots; m; m &= m - 1) { float& v = out.slot[__builtin_ctz(m)]; v = lean::fclamp(v, -1.0f, 1.0f); }
     }
 
@@ -212,8 +216,8 @@ class MoverHost {
         return (target > app::MTGT_PITCH && target < app::kMoverTargetsEnd) || app::isSlotTarget(target);
     }
     static void add(MoverSum& out, uint8_t target, float v) {
-        if (target < cap::kListenPoints) out.point[target] += v;
-        else if (target < app::MTGT_SLOT) out.lane[target - app::MTGT_PITCH] += v;
+        if (target < cap::kListenPoints) { out.point[target] += v; out.touched |= 1u << target; }
+        else if (target < app::MTGT_SLOT) { out.lane[target - app::MTGT_PITCH] += v; out.touched |= 1u << (cap::kListenPoints + target - app::MTGT_PITCH); }
         else {
             const int i = target - app::MTGT_SLOT;
             out.slot[i] = (out.slots >> i) & 1 ? out.slot[i] + v : v;
