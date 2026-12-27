@@ -94,14 +94,14 @@ void instrument() {
     ok(a == b, "and replays the same samples");
     ok(play(moverOn(MSRC_ZERO, 0, 0)) == plain, "a mover with DEPTH 0 changes nothing");
     ok(play(moverOn(MSRC_ZERO, 40, 1000)) == plain, "nor one on a point the engine lacks");
-    ok(play(moverOn(200, 0, 1000)) == plain && play(moverOn(MSRC_VEL, 200, 1000)) == plain, "nor one with a source or a target from a later build");   // count-ok: no such ids
+    ok(play(moverOn(200, 0, 1000)) == plain && play(moverOn(MSRC_VEL, 200, 1000)) == plain, "nor one with a source or a target from a later build");
     ok(play(moverOn(MSRC_VEL, 1, -1000, MFOL_PER_HIT)) != plain, "DRUM DECAY per hit from velocity is heard");
     ok(play(moverOn(MSRC_VALUE, 0, 1000, MFOL_PER_HIT), core::unit::Metal, true) != play(Mover{}, core::unit::Metal, true), "METAL DECAY from a world hit's value is heard");   // (the demo's hat is played by Fireflies too)
     ok(play(moverOn(MSRC_VEL, 0, 800), core::unit::Modal) != play(Mover{}, core::unit::Modal), "MODAL DECAY (per hit only) set to SMOOTH still plays, per hit");
     for (core::UnitId e : {core::unit::Drum, core::unit::Prism, core::unit::Sampler}) {
         const std::vector<float> still = play(Mover{}, e);
         for (uint8_t t : {(uint8_t)MTGT_PITCH, (uint8_t)MTGT_FILTER, (uint8_t)MTGT_LEVEL, (uint8_t)MTGT_PAN, (uint8_t)MTGT_SEND_A, (uint8_t)MTGT_SEND_B})
-            for (int rate : {96, -550}) {   // count-ok: a beat, 5.5 Hz
+            for (int rate : {96, -550}) {
                 const std::vector<float> w = play(wave(t, 700, rate), e);
                 if (w == still) printf("  engine %d target %d rate %d\n", (int)e, (int)t, rate);
                 ok(w != still, "a wave reaches it");
@@ -172,7 +172,7 @@ void slots() {
             if (model) as.rec[record].v[fx::lane::MODEL] = (int16_t)model;
             const bool dice = k && d.points[k - 1].value != fx::lane::kNoValue && !strcmp(d.params[d.points[k - 1].value].name, "LUCK");
             if (dice) { as.rec[record].v[fx::lane::kOwn + 1] = 0; as.rec[record].v[d.points[k - 1].value] = 500; }   // a catch a beat and even odds, so that two seconds hold a throw the wave turns
-            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);   // count-ok: a beat; and a beat and a half, off the catches
+            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);
             if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == alone, "a point the effect lacks moves nothing"); continue; }
             if (w == alone) printf("  %s point %d\n", d.name, k);
             ok(w != alone, "a wave reaches a lane effect");
@@ -183,7 +183,7 @@ void slots() {
         other.swap(0, 2);
         ok(withSlots(wave(slotTarget(record, 0), 700), other) != withSlots(Mover{}, other), "in another place the effect keeps its mover");
     }
-    const core::UnitId later = 60000;   // count-ok: an id no build has
+    const core::UnitId later = 60000;
     ok(withSlots(wave(slotTarget(0, 0), 700), holding(later, 0, 500)) == withSlots(Mover{}, holding(later, 0, 500)), "an effect this build lacks: still, and kept");
 
     static Project pj;

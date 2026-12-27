@@ -171,7 +171,7 @@ static void testNearField() {
 // FX, a lane's places for effects (app/modes/SlotPages.h)
 static void testSlotPages(StubPanel& p, FakeServices& sv) {
     namespace fl = fx::lane;
-    constexpr int kPreset = 2, kPlace = 3, kWet = 7;   // count-ok: where they sit
+    constexpr int kPreset = 2, kPlace = 3, kWet = 7;
     p.selectLane(2);
     SlotPages s(p);
     p.ps.mode = Mode::Fx;
@@ -304,8 +304,8 @@ int main() {
 
 
     // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
-    ok(bindAt(mix, 0).bd == BD::PartLevel && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::SendB,
-       "MIX, the lane's: LEVEL PAN . . / . PUMP DELAY REVERB");
+    ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::PartLevel,
+       "MIX, the lane's: REVERB PAN . . / . PUMP DELAY LEVEL");
     ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
     mix.theatre()->settle(0, true);
     const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
@@ -690,7 +690,7 @@ int main() {
             if (on.type == was) break;
             ++offered;
             transport |= on.type == core::unit::Transport;
-            ok(worlds::find(gr.worlds[1 - s].type) == nullptr, "a World only walked past leaves nothing");   // count-ok: two places
+            ok(worlds::find(gr.worlds[1 - s].type) == nullptr, "a World only walked past leaves nothing");
             d = worlds::find(on.type);
             ok(d->presets > 0 && worlds::presetOf(*d, on.knobs) >= 0, std::string("a world starts on a preset: ") + d->name);
             wm.key(Key::Ok);
@@ -703,7 +703,7 @@ int main() {
             wm.key(Key::Ok);
         }
         ok(!transport && offered == worlds::places(), "every World is offered but world zero, which plays nothing (B3): " + std::to_string(offered));
-        ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));   // count-ok: nine worlds of four at least
+        ok(named >= 36 && named == presets, "and every preset of each: " + std::to_string(named));
         int value = 0, lo = 0, hi = 0;
         ok(wm.place(bindAt(wm, 0), value, lo, hi) && value == hi && hi == worlds::places(), "its place runs from NO WORLD to the last");
         // the level above, and the World's own four on the page

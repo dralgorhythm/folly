@@ -1,11 +1,6 @@
-// Ringing face: the ringers' own diagram, the lead now ringing, row under row, worked out from the copy's lead
-// head, with the treble's path in red, the followed bell's in blue and the row ringing now marked. The lead is static
-// for a whole lead (8 to 16 rows), so a frame changes the row mark and the striking bell only: the cheap drawing L19 asks
-// for, with nothing scrolling (audit 04: "move the highlight").
-//
-// The WORLD page's scene sits over the belfry village backdrop:
-// the diagram is pinned on its parchment, the bells hang in the dark belfry opening (the one that just struck swings mouth
-// up), the clock below shows PHASE, home to rounds at twelve, and a lead end that was called says so in a bubble.
+// Ringing's face: the lead now ringing, row under row, pinned to a parchment, with the treble's path in red, the followed bell's in blue
+// and the present row marked. A lead lasts 8 to 16 rows, so a frame redraws only the mark and the striking bell. The bells hang in the
+// belfry, the clock shows PHASE (rounds at twelve), and a called lead end says so in a bubble.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -21,7 +16,7 @@ constexpr int kMaxLead = 2 * kMaxBells;   // the longest lead (Plain Bob Major),
 static_assert(kMaxLead >= 12, "Stedman's lead is twelve rows");
 const char* const kDigit[kMaxBells] = {"1", "2", "3", "4", "5", "6", "7", "8"};
 
-// The copy, clamped: everything the drawings index with.
+// The copy, clamped: everything the drawings index with
 struct Lead {
     uint8_t rows[kMaxLead][kMaxBells];
     int n, w, len, now;           // bells, working bells, rows in the lead, the row ringing
@@ -41,7 +36,7 @@ void work(const State& s, Lead& d) {
         for (int p = 0; p < kMaxBells; ++p) d.rows[r][p] = d.rows[r - 1][p];
         apply(d.rows[r], (uint8_t)d.w, placesMade(d.method, (uint8_t)d.w, (uint8_t)(r - 1), s.call <= kSingle ? s.call : (uint8_t)kPlain));
     }
-    const bool last = !s.place && d.now > 0;   // (a lead's last strike has no row left to show it on)
+    const bool last = !s.place && d.now > 0;   // a lead's last strike has no row left to show it on
     d.struck = s.age >= cap::kTicksPerStep ? -1 : last ? d.n - 1 : s.place > 0 && s.place <= d.n ? s.place - 1 : -1;
     d.struckRow = last ? d.now - 1 : d.now;
 }
@@ -52,7 +47,7 @@ int placeOf(const Lead& d, int r, int bell) {
     return 0;
 }
 
-// The path of one bell down the lead, a dotted thread from row to row.
+// The path of one bell down the lead, a dotted thread from row to row
 void path(gfx::Canvas& c, const Lead& d, int bell, int x0, int px, int y0, int py, uint32_t col) {
     for (int r = 0; r + 1 < d.len; ++r)
         gfx::art::dots(c, x0 + placeOf(d, r, bell) * px, y0 + r * py, x0 + placeOf(d, r + 1, bell) * px, y0 + (r + 1) * py, gfx::art::kPx, col);
@@ -62,21 +57,20 @@ void path(gfx::Canvas& c, const Lead& d, int bell, int x0, int px, int y0, int p
 
 namespace {
 namespace A = gfx::art;
-// Where the backdrop puts things, in page pixels (its art pixels times 3).
-constexpr int kSheetX = 660, kSheetW = 226, kSheetY = 132, kSheetH = 312;   // inside the pinned parchment (art 213..301 x 32..151)
+// Where the backdrop puts things, in page pixels
+constexpr int kSheetX = 660, kSheetW = 226, kSheetY = 132, kSheetH = 312;   // inside the pinned parchment
 constexpr int kTitleY = 112;
-constexpr int kBayX = 192, kBayW = 126, kBeamY = 210, kTierH = 48, kTiers = 2;        // the belfry opening (art 63..106 x 68..100): two tiers of the frame
-constexpr int kClockX = 255, kClockY = 345, kHand = 18;                     // the clock face (art 85, 115, radius 8)
+constexpr int kBayX = 192, kBayW = 126, kBeamY = 210, kTierH = 48, kTiers = 2;        // the belfry opening: two tiers of the frame
+constexpr int kClockX = 255, kClockY = 345, kHand = 18;                     // the clock face
 constexpr int kBubbleX = 336, kBubbleY = 141;
 constexpr uint32_t kInk = 0x4a3a2a, kRed = 0xb83a32, kBlue = 0x3a5aa0, kMark = 0xe8d0a0, kRope = 0xd070a8;
 constexpr uint32_t kBronze = 0xb8863a, kBronzeLit = 0xe8b860, kBronzeDk = 0x6a4a22, kBeam = 0x5a3c22, kPaper = 0xf7ebce;
 const char* const kMethodName[kMethods] = {"PLAIN HUNT", "PLAIN BOB", "GRANDSIRE", "STEDMAN"};
 const char* const kStage[kMaxBells + 1] = {"", "", "", "SINGLES", "MINIMUS", "DOUBLES", "MINOR", "TRIPLES", "MAJOR"};
 
-// A bell of `wa` art px wide in a slot centred on cx, hanging under the beam: crown, waist, flared lip. Up: it has just
-// struck and is swung mouth up (the lip on top), then comes down by way of its side, with the sound leaving it: rings of brackets, one more ring half a
-// step, each fainter than the last, in the colour of the lane that plays it (0: none does, and no sound leaves).
-constexpr int kSideTicks = 14;   // when it is on its side again
+// A bell `wa` art px wide, hanging under the beam. `up`: it has just struck and is mouth up, then on its side, with rings of sound in the
+// colour of the lane that plays it (0: none).
+constexpr int kSideTicks = 14;   // ticks until it is on its side again
 void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t sound) {
     const int x = A::snap(cx - wa * A::kPx / 2), y = beamY + A::kPx, h = (wa + 1) * A::kPx;
     const int crown = wa / 2 > 1 ? wa / 2 : 1, cxs = x + (wa - crown) / 2 * A::kPx;
@@ -84,7 +78,7 @@ void bell(gfx::Canvas& c, int cx, int beamY, int wa, bool up, int age, uint32_t 
     const int lipY = over ? y + A::kPx : y + h - A::kPx, crownY = over ? y + h - A::kPx : y + A::kPx;
     c.fill(x + A::kPx, y + 2 * A::kPx, (wa - 2) * A::kPx, h - 3 * A::kPx, up ? kBronzeLit : kBronze);
     c.fill(x + (wa - 2) * A::kPx, y + 2 * A::kPx, A::kPx, h - 3 * A::kPx, kBronzeLit);   // the light falls from the right
-    if (side) {   // its mouth to the right, and the lip a little past the middle: on its way down
+    if (side) {   // its mouth to the right, on its way down
         c.fill(x, y + 3 * A::kPx, A::kPx, h - 5 * A::kPx, kBronzeDk);
         c.fill(x + (wa - 1) * A::kPx, y + A::kPx, A::kPx, h - A::kPx, kBronzeLit);
     } else {
@@ -115,7 +109,6 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     Lead d;
     work(s, d);
 
-    // The diagram on the parchment: the method's name, the lead, the row ringing now.
     char title[32];
     {
         const char* parts[] = {kMethodName[d.method], " ", kStage[d.w]};
@@ -130,12 +123,12 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const bool places = in.knobs && tapOf(in.knobs[kTap]) == kTapPlace;
     const int chan = places ? d.struck : s.lastBell;
     const uint32_t sound = chan >= 0 && chan < cap::kWorldChannels ? in.lane[chan] : 0;   // the lane that plays the strike
-    // the mark slides down to a new row once the last one's final strike is over
+    // The mark slides down to a new row once the last one's final strike is over.
     constexpr int kSlideTicks = 6;
     const int slid = s.place || s.age >= kSlideTicks || !d.now ? 0 : py - py * s.age / kSlideTicks;
     c.fill(A::snap(x0 - px / 2), A::snap(y0 - py / 2) + d.now * py - slid, px * d.n, py, kMark);
     path(c, d, 0, x0, px, y0, py, kRed);
-    // the selected lane's tap: with TAP on BELLS its bell's blue line; on PLACES its place, a column down the lead
+    // The selected lane's tap: its bell's blue line on BELLS, its place's column on PLACES
     const int follow = !places && in.channel < d.n && in.channel > 0 ? in.channel : -1;
     if (follow > 0) path(c, d, follow, x0, px, y0, py, kBlue);
     if (places && in.channel < d.n) c.fill(A::snap(x0 + in.channel * px - px / 2 + 3), A::snap(y0 - py / 2), px - 6, py * d.len, kBlue, 48, 3);
@@ -146,8 +139,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
             c.text(gfx::fonts::kMono400_16, x0 + p * px, row + (py - 18) / 2 - 2, kDigit[b], b == 0 ? kRed : b == follow ? kBlue : kInk, gfx::Align::Center);
         }
 
-    // The bells in the belfry, hung in two tiers of the frame as towers hang a ring: the lighter half above, treble on the left.
-    // The one that just struck swings up.
+    // Two tiers, as towers hang a ring: the lighter half above
     const int upper = (d.n + 1) / 2;
     for (int tier = 0; tier < kTiers; ++tier) {
         const int beamY = kBeamY + tier * kTierH, first = tier ? upper : 0, count = tier ? d.n - upper : upper;
@@ -160,13 +152,13 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         }
     }
 
-    // The clock: PHASE, the course, home to rounds at twelve.
+    // The clock: PHASE, rounds at twelve
     const uint32_t ph = (uint32_t)in.readings[1] << 16;
     A::dots(c, kClockX, kClockY, kClockX + (int)(wmath::sinQ15(ph) * kHand >> 15), kClockY - (int)(wmath::cosQ15(ph) * kHand >> 15), A::kPx, kInk);
 
-    if (in.pets) in.pets->draw(c, gfx::pets::kMiloFar, in.pets->wags(), 420, 348);   // Milo on the nearer cottage's ridge
+    if (in.pets) in.pets->draw(c, gfx::pets::kMiloFar, in.pets->wags(), 420, 348);
 
-    if (in.pets) {   // the postie walks the treble's path, the red one: from the gate at the lead up to the tower, and home. Standing over, a wave
+    if (in.pets) {   // the postie walks the treble's path, and waves when it stands still
         constexpr int kGateX = 36, kPlace = 4, kFeetY = 432, kStride = 2;   // kPlace: art px a place; kStride: art px a step
         uint8_t next[kMaxBells];
         for (int p = 0; p < kMaxBells; ++p) next[p] = d.rows[d.now][p];
@@ -181,7 +173,6 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
         in.pets->draw(c, gfx::pets::kPostie, pose, kGateX + at * A::kPx, kFeetY, walks && to < from);
     }
 
-    // A called lead end, for the first rows of the lead that follows it.
     constexpr int kBubbleRows = 4;
     if (s.lastCall && s.lastCall <= kSingle && d.now < kBubbleRows) {
         const char* say = s.lastCall == kBobCall ? "BOB!" : "SINGLE!";

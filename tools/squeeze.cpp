@@ -240,7 +240,7 @@ private:
             const Price copy = x.price + price(m_.match[s][k], 1), rep = copy + price(m_.rep[s], 1), match = copy + price(m_.rep[s], 0);
             if (p > x.back[0] && raw_[p] == raw_[p - x.back[0] - 1])
                 offer(rep + price(m_.rep0[s], 0) + price(m_.rep0Long[s][k], 0), {What::One, 0, 1, x.back[0]}, x.back);
-            for (int w = 0; w < 4; ++w) {   // count-ok: the last four distances
+            for (int w = 0; w < 4; ++w) {
                 if (p <= x.back[w]) continue;
                 const Price c = rep + (!w ? price(m_.rep0[s], 0) + price(m_.rep0Long[s][k], 1)
                     : price(m_.rep0[s], 1) + price(m_.rep1[s], w > 1) + (w > 1 ? price(m_.rep2[s], w == 3) : 0));

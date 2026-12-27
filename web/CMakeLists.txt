@@ -25,59 +25,13 @@ file(GLOB FW_KERNELS CONFIGURE_DEPENDS ${FW}/src/core/*.cpp ${FW}/src/worlds/*.c
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/backdrops.cmake)   # gen/WebBackdrops.inc
 
-# The firmware files the programs below compile alike are compiled once: half of this build was the same objects again. A file has a copy of
-# its own only where it can read a definition that sets one program apart (tests/share_reach.py finds which, as for the host tests).
-set(_all ${FW_APP_SRCS} ${FW_AUDIO} ${FW_GFX_SRCS} ${FW_KERNELS})
-find_package(Python3 COMPONENTS Interpreter REQUIRED)
-string(REPLACE ";" "\n" _lines "${_all}")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt "${_lines}\n")
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt "FX_HALF_RATE\n")   # every definition below that not both have
-execute_process(COMMAND ${Python3_EXECUTABLE} ${ROOT}/tests/share_reach.py ${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake ${ROOT}
-    ${CMAKE_CURRENT_BINARY_DIR}/share_macros.txt ${CMAKE_CURRENT_BINARY_DIR}/share_sources.txt RESULT_VARIABLE _rc)
-if(NOT _rc EQUAL 0)
-    message(FATAL_ERROR "tests/share_reach.py failed")
-endif()
-include(${CMAKE_CURRENT_BINARY_DIR}/share_reach.cmake)
-file(GLOB_RECURSE _read CONFIGURE_DEPENDS ${FW}/src/*.h ${FW}/src/*.cpp ${FORK_DSP}/include/*.h)   # an edit can change what reads what
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_read} ${ROOT}/tests/share_reach.py)
-set(_page "")      # the two modules alike
-set(_own "")       # a copy for each module
-foreach(_s ${_all})
-    get_filename_component(_a ${_s} ABSOLUTE)
-    string(MAKE_C_IDENTIFIER "${_a}" _id)
-    if(NOT DEFINED _reach_${_id})
-        message(FATAL_ERROR "tests/share_reach.py did not read ${_a}")
-    endif()
-    if("FX_HALF_RATE" IN_LIST _reach_${_id})
-        list(APPEND _own ${_s})
-    else()
-        list(APPEND _page ${_s})
-    endif()
-endforeach()
-add_library(folly_page OBJECT ${_page})
-target_include_directories(folly_page PRIVATE ${FW}/src)
-target_link_libraries(folly_page PRIVATE fw_dsp)
-target_compile_options(folly_page PRIVATE -Wall -Wextra -Wno-unused-parameter)
-
-# The instrument for the browser: one module for a Web Worker (web/www/engine-worker.js); the page, the worklet and the data are in web/www.
-add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${_own} $<TARGET_OBJECTS:folly_page>)
+# One module for a Web Worker (web/www/engine-worker.js), with the reverb and delay cores at half the sample rate as on the board (firmware/CMakeLists.txt).
+# The browser has no card, so every factory phrase is in the module, as the backdrops are (the board reads the ones that are not built in off its card).
+add_executable(drumboy ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${FW_APP_SRCS} ${FW_AUDIO} ${FW_GFX_SRCS} ${FW_KERNELS})
 target_include_directories(drumboy PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
 target_link_libraries(drumboy PRIVATE fw_dsp)
+target_compile_definitions(drumboy PRIVATE FX_HALF_RATE=1 DBOY_ALL_PHRASES=1)
 target_compile_options(drumboy PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(drumboy PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=96MB -sSTACK_SIZE=2MB
     -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free)
 set_target_properties(drumboy PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/www)
-
-# The same instrument with the reverb and delay cores at half the sample rate (src/fx/FxUtil.h, FX_HALF_RATE): the page switches between the two modules to hear what it costs in sound.
-add_executable(drumboy_hr ${CMAKE_CURRENT_SOURCE_DIR}/src/web_api.cpp ${_own} $<TARGET_OBJECTS:folly_page>)
-target_include_directories(drumboy_hr PRIVATE ${FW}/src ${ROOT}/tests/app ${CMAKE_CURRENT_BINARY_DIR}/gen)
-target_link_libraries(drumboy_hr PRIVATE fw_dsp)
-target_compile_definitions(drumboy_hr PRIVATE FX_HALF_RATE=1)
-# The browser has no card, so every factory phrase is in the module, as the backdrops are (the board reads the ones that are not built in off its card).
-foreach(t drumboy drumboy_hr folly_page)
-    target_compile_definitions(${t} PRIVATE DBOY_ALL_PHRASES=1)
-endforeach()
-target_compile_options(drumboy_hr PRIVATE -Wall -Wextra -Wno-unused-parameter)
-target_link_options(drumboy_hr PRIVATE -sMODULARIZE=1 -sEXPORT_NAME=createDrumboy -sENVIRONMENT=worker,node -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=96MB -sSTACK_SIZE=2MB
-    -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPF32,UTF8ToString -sEXPORTED_FUNCTIONS=_malloc,_free)
-set_target_properties(drumboy_hr PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/www)

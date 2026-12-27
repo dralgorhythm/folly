@@ -1,10 +1,5 @@
-// Tombola face. Two drawings from one geometry: the small face (a hexagon outline, the beads, the gravity arrow, in any
-// area) and the WORLD page's scene, an origami table
-// (indigo linen, a terracotta board, a folded-paper hexagon, glazed clay beads, the crane on the rim).
-// Design L19: the hexagon is fixed (it draws the same commands every frame, so it costs no tiles); what moves is the
-// gravity arrow (it swings to each click), the beads, the struck wall and the crane's hop. A bead that strikes is ringed
-// in the colour of the lane that plays it, and so is the wall it struck. The package turned
-// the hexagon itself (100 tiles a click); turning gravity instead plays the same tumble for a fraction of that.
+// Tombola's face: an origami table with a folded-paper hexagon, clay beads and a crane on the rim. The hexagon never moves, so it costs no
+// tiles. The arrow swings to each click; a bead that strikes, and the wall it struck, light in the colour of the lane that plays it.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -12,7 +7,7 @@
 #include "worlds/Q15Sine.h"
 #include "worlds/Tombola.h"
 
-// Main-loop drawing, never in the audio path: compiled for size, as the firmware's other cold code is (firmware/CMakeLists.txt).
+// Main-loop drawing, never in the audio path: compiled for size.
 #if defined(__GNUC__) && !defined(__clang__)
 #define FACE_COLD __attribute__((optimize("Os")))
 #else
@@ -24,20 +19,20 @@ namespace tombola {
 namespace {
 namespace A = gfx::art;
 
-// The scene's geometry, in page pixels (render.py: the board CX, CY; the hexagon RH).
+// The scene's geometry, in page pixels (render.py: the board CX, CY; the hexagon RH)
 constexpr int kCx = 420, kCy = 261, kRh = 144;
 constexpr int kMaxCols = 2 * kRh + 2 * A::kPx;   // the widest shape a column fill draws
-constexpr uint32_t kPaper[3] = {0xf4ead4, 0xe2d4b6, 0xcbb994};   // lit, middle, shaded facets
+constexpr uint32_t kPaper[3] = {0xf4ead4, 0xe2d4b6, 0xcbb994};   // lit, middle, shaded
 constexpr uint32_t kEdge = 0x6a5a44, kEdgeShade = 0x8a7a5e, kRust = 0xd8582e, kPin = 0xf4ead4;
 constexpr uint32_t kDeep = 0x0e1322, kGlint = 0xfff4e0, kCream = 0xf0e6cf, kArrowHead = 0xd8705a, kArrowFold = 0xa84a3a, kCoffee = 0x5a3820, kRing = 0x8a6444;
 constexpr uint32_t kBead[kMaxBalls] = {0xc4623e, 0x5a7aa4, 0xd4a03e, 0x6e9468, 0x8e5e86, 0xc87a8a, 0x66788e, 0xe0d2b0};   // the channel names
-constexpr uint8_t kFacetTone[kEdges] = {2, 2, 1, 0, 0, 1};   // facet behind wall e, by how it faces the window (top left)
-constexpr int kGlowTicks = kTicksPerBeat / 2;   // how long a struck wall glows
-constexpr int kStruckTicks = cap::kTicksPerStep; // and how long the bead that struck it is ringed
-constexpr int kSwingTicks = cap::kTicksPerStep / 2;   // how long the arrow takes to swing to a click
-constexpr int kHopTicks = kTicksPerBeat;        // how long the crane stays up
+constexpr uint8_t kFacetTone[kEdges] = {2, 2, 1, 0, 0, 1};   // by how each facet faces the window (top left)
+constexpr int kGlowTicks = kTicksPerBeat / 2;
+constexpr int kStruckTicks = cap::kTicksPerStep;
+constexpr int kSwingTicks = cap::kTicksPerStep / 2;
+constexpr int kHopTicks = kTicksPerBeat;
 constexpr int kCraneX = 591, kCraneY = 168;
-constexpr int kTri = 3;           // a triangle's corners (facets, the arrow's head)
+constexpr int kTri = 3;           // a triangle's corners
 constexpr int kHopMarks = 3;      // motion ticks under the hopping crane
 constexpr int kGlowWashes = 3;    // spark points along a struck wall
 
@@ -51,7 +46,7 @@ FACE_COLD uint32_t lighten(uint32_t c, int k8) {
 
 struct Pt { int x, y; };
 
-// The hexagon's corners in an area of half-width r about (cx, cy): corner k at 60k degrees, y down.
+// The hexagon's corners at half-width r about (cx, cy): corner k at 60k degrees, y down
 FACE_COLD void corners(Pt* p, int cx, int cy, int r) {
     for (int k = 0; k < kEdges; ++k) {
         const uint32_t ph = (uint32_t)(((uint64_t)k << 32) / kEdges);
@@ -59,7 +54,7 @@ FACE_COLD void corners(Pt* p, int cx, int cy, int r) {
     }
 }
 
-// A convex polygon as one column fill on the art grid (render.py poly_px): per art column, the rows between its edges.
+// A convex polygon as one column fill on the art grid: per art column, the rows between its edges
 FACE_COLD void poly(gfx::Canvas& c, const Pt* p, int n, uint32_t col) {
     int x0 = p[0].x, x1 = p[0].x;
     for (int i = 1; i < n; ++i) { x0 = p[i].x < x0 ? p[i].x : x0; x1 = p[i].x > x1 ? p[i].x : x1; }
@@ -85,7 +80,7 @@ FACE_COLD void poly(gfx::Canvas& c, const Pt* p, int n, uint32_t col) {
     c.columns(x0, lo, hi, pick, cols, col, col);
 }
 
-// A straight stroke, art-pixel stepped: a fill when it is level, else one curve over its columns.
+// A straight stroke, art-pixel stepped: a fill when it is level, else one curve over its columns
 FACE_COLD void seg(gfx::Canvas& c, Pt a, Pt b, int t, uint32_t col) {
     if (a.x > b.x) { const Pt s = a; a = b; b = s; }
     const int xa = A::snap(a.x), xb = A::snap(b.x);
@@ -106,7 +101,7 @@ FACE_COLD Pt toScreen(const Ball& b, int cx, int cy, int r) {
     return Pt{cx + x * r / kRadius, cy + y * r / kRadius};
 }
 
-// Gravity's direction as a phase: the click it is on, or on its way there.
+// Gravity's direction as a phase: the click it is on, or on its way there
 constexpr uint32_t kClick = (uint32_t)(0x100000000ull / 48), kQuarter = 0x40000000u;
 uint32_t heading(const State& s) {
     const uint32_t ph = s.angle % 48 * kClick;
@@ -114,13 +109,13 @@ uint32_t heading(const State& s) {
     const int left = (kSwingTicks - s.turnAge) * 256 / kSwingTicks;
     return ph - (uint32_t)(int32_t)((int64_t)s.turned * kClick * (left * left >> 8) >> 8);
 }
-// The direction `ph` as a vector of len px (0 = straight down).
+// The direction `ph` as a vector of len px (0 = straight down)
 FACE_COLD Pt along(uint32_t ph, int len) {
     return Pt{-(int)((int64_t)wmath::sinQ15(ph) * len >> 15), (int)((int64_t)wmath::cosQ15(ph) * len >> 15)};
 }
 
-// A glazed clay bead (render.py ball): contact shadow, a dark rim, the body up-left, a lit patch and a glint; speed lines
-// trail a fast one. `ring`: the colour it has just struck in, or 0. `hoop`: the selected lane's colour on the bead it hears, or 0.
+// A bead, with speed lines behind a fast one. `ring`: the colour it has just struck in, or 0. `hoop`: the selected lane's colour on the
+// bead it hears, or 0
 FACE_COLD void bead(gfx::Canvas& c, Pt p, int r, uint32_t col, int speedLines, int dir, uint32_t ring, uint32_t hoop) {
     for (int k = 1; k <= speedLines; ++k) c.fill(p.x - dir * (r + 3 + 9 * k) - 6, p.y - 6 + 3 * k, 12, 3, kEdgeShade, 200 - 40 * k);
     A::disc(c, p.x + 6, p.y + 6, r, kDeep, 90, true);
@@ -135,7 +130,7 @@ FACE_COLD void bead(gfx::Canvas& c, Pt p, int r, uint32_t col, int speedLines, i
     c.fill(p.x - r / 2, p.y - r / 2, 3, 3, kGlint);
 }
 
-// The coral crane on the rim (render.py crane), its facets as column fills; on MISCHIEF it hops off.
+// The crane on the rim; on MISCHIEF it hops off
 FACE_COLD void crane(gfx::Canvas& c, int x, int y, bool hop) {
     if (hop) {
         c.fill(A::snap(x - 21), A::snap(y + 18), 45, 6, kDeep, 70);
@@ -157,7 +152,7 @@ FACE_COLD void crane(gfx::Canvas& c, int x, int y, bool hop) {
     }
 }
 
-// The gravity arrow from the hexagon's centre: a folded paper shaft with its shadow, and a coral head.
+// The gravity arrow from the hexagon's centre
 FACE_COLD void arrow(gfx::Canvas& c, int cx, int cy, uint32_t a, int len, int t) {
     const Pt tip = along(a, len), back = along(a, len - 4 * t), side = along(a + kQuarter, 3 * t);
     const Pt wide = along(a + kQuarter, t);
@@ -175,7 +170,7 @@ FACE_COLD int speedOf(const Ball& b, int vRef) {
 
 FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const State s = atRest<State>(in, kDesc);
-    (void)a;   // the scene is laid out on the full screen, as its backdrop is
+    (void)a;   // the scene always fills the screen
     Pt p[kEdges];
     corners(p, kCx, kCy, kRh);
     for (int e = 0; e < kEdges; ++e) {   // the folded facets, then the shadow band under the shaded walls
@@ -187,14 +182,14 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const bool glow = s.hitAge < kGlowTicks;
     const int hitEdge = s.hitEdge < kEdges ? s.hitEdge : 0;
     const int n = s.n < 1 ? 1 : s.n > kMaxBalls ? kMaxBalls : s.n;
-    uint32_t wall = kEdgeShade;   // the struck wall's colour: the lane of the bead that struck it last (plain when none plays it)
+    uint32_t wall = kEdgeShade;   // the lane of the bead that struck it last
     for (int i = 0; i < n; ++i)
         if (s.b[i].edge == hitEdge && s.b[i].quiet == s.hitAge && in.lane[i]) wall = in.lane[i];
     for (int e = 0; e < kEdges; ++e) {
         const Pt u = p[e], v = p[(e + 1) % kEdges];
         if (glow && e == hitEdge) {
             const int hard = s.hitVel >= 92;
-            for (int q = 1; q <= kGlowWashes; ++q) {   // sparks thrown off the struck wall, outward (soft washes read as bubbles)
+            for (int q = 1; q <= kGlowWashes; ++q) {   // sparks thrown outward off the struck wall
                 const int mx = u.x + (v.x - u.x) * q / (kGlowWashes + 1), my = u.y + (v.y - u.y) * q / (kGlowWashes + 1);
                 const int ox = (mx - kCx) * (9 + 6 * hard) / kRh, oy = (my - kCy) * (9 + 6 * hard) / kRh;   // a step outward, longer when hard
                 c.fill(A::snap(mx + ox), A::snap(my + oy), A::kPx, A::kPx, wall);
@@ -219,7 +214,7 @@ FACE_COLD void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
         constexpr Pt kWaits{654, 402};
         bead(c, kWaits, ballRadius(in.channel) * kRh / kRadius, kBead[in.channel], 0, 1, 0, mineIn(in));
     }
-    if (glow) {   // the table shakes: a ring goes out in the coffee
+    if (glow) {   // a ring goes out in the coffee
         constexpr int kX = 118, kY = 166, kSteps = 3;
         const int r = (3 + 2 * (s.hitAge * kSteps / kGlowTicks)) * A::kPx;
         A::disc(c, kX, kY, r, kRing);

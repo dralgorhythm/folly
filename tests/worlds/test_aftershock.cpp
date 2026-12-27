@@ -329,7 +329,7 @@ static void testFace() {
     const WorldHit shock[] = {{0, 127, 64, 0}, {0, 90, 64, 0}};
     for (Tick t = 0; t < kTicksPerBeat; ++t) worlds::tick(s, t, h, 64, t % 24 ? nullptr : shock, 2);
     int lit = 0;
-    for (int garble = 0; garble < 3; ++garble) {   // count-ok: a real copy, one with wild knobs and balls, one of nothing but ones
+    for (int garble = 0; garble < 3; ++garble) {
         uint8_t copy[cap::kWorldBytes];
         memcpy(copy, s.state, sizeof copy);
         if (garble == 1) {

@@ -1,23 +1,20 @@
 #!/usr/bin/env python3
 """The slice report: what a change does to the numbers the redesign is held to, as Markdown in the CI log and the run's
-summary page (no PR comment). Each CI tier prints its own section, so the report costs no extra job:
+summary page (no PR comment):
 
-    tools/slice_report.py host [BUILD]          screen budgets per view, demo score (BUILD defaults to tests/build); by hand, CI's tests gate both
     tools/slice_report.py memory BASE_LOG PR_LOG [FIRMWARE_BUILD]   T2: memory per region (mem_ratchet.py), memory per
                                                 owner folder (mem_owners.py; against BASE_LOG's .map twin when there is one)
                                                 and instructions per block per kernel under QEMU (qemu_kernels.py), the hot code placed in ITCM (itcm_cover.py)
                                                 the start-up in an emulated core (boot_check.py), what is unpacked to SDRAM (pack_image.py) the stack's depth (stack_check.py)
                                                 and the SDRAM left for the samples (sample_room.py)
 
-A no-op PR shows an empty delta: no lint finding, every budget equal to its row. The gates
-live in their own tools and tests (mem_ratchet.py, qemu_kernels.py, screen_budget_test);
+A no-op PR shows an empty delta. The gates
+live in their own tools (mem_ratchet.py, qemu_kernels.py and the rest);
 this gathers their output and exits non-zero when one of the gates it ran failed, so the CI step is gate and report at once.
 """
-import glob, os, re, subprocess, sys
+import glob, os, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEMO_TESTS = ["demo_v0_test", "play/print_test", "play/temp_test", "play/demo_feel_test", "demo_listen_test"]   # tests/build binaries that print "feel <n> pass|fail" (print_test: feel test 5, #169; demo_feel_test and demo_listen_test: the set, D04)
-FEEL_TESTS = 11   # the demo's feel tests (demo-plan.md §3): the score is the green ones out of these
 
 
 def sh(*args, check=False):
@@ -31,32 +28,6 @@ def tool(name, *args):
 
 def block(text):
     return "```\n" + text + "\n```"
-
-
-def host(build="tests/build"):
-    out = ["## Slice report: T1"]
-    rc, screens = sh(os.path.join(build, "screen_budget_test"))
-    out.append(("Screen budgets (tiles per frame while playing, docs/LEDGER.md Screens):\n" if rc == 0 else
-                "Screen budgets: OVER BUDGET\n") + block(screens))
-    # SDRAM is not a link-time region: what the world backdrops take when the shelf is full (V01, tests/board/test_backdrop.cpp)
-    bdt = os.path.join(build, "backdrop_test")
-    bd = sh(bdt)[1] if os.path.exists(bdt) else ""
-    line = next((l for l in bd.splitlines() if l.startswith("sdram backdrops:")), "sdram backdrops: not measured (backdrop_test missing)")
-    out.append("SDRAM: " + line[len("sdram "):])
-    # The demo play-through (D00 #175, later the demo project): each test that checks a feel test prints "feel <n> pass|fail".
-    feel = {}
-    for t in DEMO_TESTS:
-        path = os.path.join(build, t)
-        if os.path.exists(path):
-            _, f = sh(path)
-            for n, r in re.findall(r"^feel (\d+) (pass|fail)$", f, re.M):
-                feel[int(n)] = feel.get(int(n), True) and r == "pass"
-            last = f.splitlines()[-1] if f else ""
-            out.append(f"{t}: {last}")
-    green = sorted(n for n, ok in feel.items() if ok)
-    out.append(f"Demo score: {len(green)}/{FEEL_TESTS} feel tests green" + (f" ({', '.join(map(str, green))})" if green else
-               " (no test reports feel lines yet)"))
-    return "\n\n".join(out), rc
 
 
 def memory(base_log, pr_log, build="firmware/build"):
@@ -83,10 +54,9 @@ def memory(base_log, pr_log, build="firmware/build"):
 
 
 def main(argv):
-    cmds = {"host": host, "memory": memory}
-    if not argv or argv[0] not in cmds:
+    if not argv or argv[0] != "memory":
         sys.exit(__doc__)
-    text, rc = cmds[argv[0]](*argv[1:])
+    text, rc = memory(*argv[1:])
     print(text)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:

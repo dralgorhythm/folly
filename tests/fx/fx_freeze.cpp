@@ -9,7 +9,7 @@
 
 namespace {
 constexpr float kSr = 44100.0f;
-constexpr int kBlock = 32;   // count-ok: FxSection's chunk
+constexpr int kBlock = 32;
 constexpr float kHoldDb = 1.0f;   // a held tail may drift this far in 4 s (a loop gain over 1 grows it: the Hall's DC blocker did, 1.7 dB)
 
 struct Pair {

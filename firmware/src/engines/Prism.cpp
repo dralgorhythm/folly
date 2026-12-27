@@ -1749,10 +1749,10 @@ constexpr ParamDef kParamDefs[kParams] = {
 constexpr PageDef kPages[] = {
     {"OSC",      Group::Excite, {MODEL, SHAPE, TIMBRE, MORPH, BANK, O2_LEVEL, SUB, NOISE}, 2},   // the tone and what is mixed into it
     {"FILTER",   Group::Body,   {CUTOFF, RESO, FENV, FDECAY, FTYPE, DRIVE, KEYTRK, VEL_CUT}, 5},
-    {"OSC 2",    Group::Excite, {O2_TUNE, O2_SHAPE, O2_FINE, RING, O2_BANK, OSC_LEVEL, SUB_OCT, SUB_TUNE}},
-    {"VOICE",    Group::Excite, {TUNE, FINE, STACK, STACK_DET, STACK_MIX, SUB_INV, GAIN, VEL_TIMB}},
+    {"OSC 2",    Group::Excite, {RING, O2_SHAPE, O2_TUNE, O2_FINE, O2_BANK, OSC_LEVEL, SUB_OCT, SUB_TUNE}},
+    {"VOICE",    Group::Excite, {TUNE, FINE, STACK, STACK_DET, STACK_MIX, SUB_INV, VEL_TIMB, GAIN}},
     {"AMP",      Group::Body,   {ATTACK, DECAY, SUSTAIN, RELEASE, ATK_CURVE, GATE, LOW_CUT, HI_CUT}},
-    {"FILTER 2", Group::Body,   {F2_CUT, F2_RESO, F2_ENV, F2_BAL, F2_TYPE, F2_ROUTE, F2_KEYT, ENV_TIMB}},
+    {"FILTER 2", Group::Body,   {F2_CUT, F2_RESO, F2_ENV, ENV_TIMB, F2_TYPE, F2_ROUTE, F2_KEYT, F2_BAL}},
     {"GRIT",     Group::Colour, {COMPAND, WOW, LOOP_ERR, GRIT_MIX, CLIP, BITS, RATE, DRIFT}},
 };
 

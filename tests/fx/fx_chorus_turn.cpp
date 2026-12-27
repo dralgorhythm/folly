@@ -16,7 +16,7 @@ static void ok(bool c, const char* what, double v) {
 // A tone of `hz` through CHORUS with DELAY at `from` ms, then turned to `to` at once: the loudest sample heard from the turn on
 static float turned(float hz, float from, float to, float depth) {
     constexpr float kSr = 44100.0f, kTone = 0.98f;
-    constexpr int kBlock = 32;   // count-ok: the board's block
+    constexpr int kBlock = 32;
     static fx::FxChorus c;
     c.prepare(kSr);
     c.reset();

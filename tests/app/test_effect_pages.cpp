@@ -39,7 +39,7 @@ Shot page(core::UnitId effect, int value, int to, bool playing, float level = 0.
     r.tp.playing = playing;
     r.sv.laneNow[0] = playing ? 0.5f : 0.0f;
     if (knob >= 0) r.key(Key::Spare), r.ui->turn(knob, to > fx::lane::find(effect)->params[value].lo ? -1 : 1);
-    return shot(r, knob >= 0 ? 19 : 29);   // count-ok: while the knob's value is still up
+    return shot(r, knob >= 0 ? 19 : 29);
 }
 void write(const std::string& path, const Shot& px) {
     std::ofstream f(path, std::ios::binary);

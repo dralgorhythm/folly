@@ -126,6 +126,31 @@ static void pieceTests() {
     ok(sv.reads == 3 * kCardSlots, "and not again in its turn");
 }
 
+// The card started again after a fault, with a song on its way to an empty slot (#2196): the slot is that song's until it is known whether it came
+static void comingTests() {
+    for (int came = 0; came < 2; ++came) {
+        FakeSv sv;
+        sv.put(0, "A", 120);
+        CardSlots c(sv);
+        c.ensureRead();
+        static Project song;
+        makeDefaultProject(song);
+        strcpy(song.name, "NEW");
+        c.takes(1, song);
+        c.readAgain();
+        c.ensureRead();
+        SlotInfo si;
+        ok(c.info(1, si) && std::string(si.name) == "NEW" && c.firstFree() == 2, "every slot read again, and the one it goes to is still its own");
+        if (came) sv.put(1, "NEW", 120);
+        else c.missed(1);
+        c.refresh(1);
+        ok(c.has(1) == (came != 0), "then as the card has it");
+        sv.deleteSlot(1);
+        c.readAgain();
+        ok(!c.has(1), "and from there on it is read as any other");
+    }
+}
+
 // The card out before the slots were read again: what they hold is not known, and stays as it was
 static void cardOutTests() {
     FakeSv sv;
@@ -177,6 +202,7 @@ static void refreshAllTests() {
 int main() {
     listingTests();
     refreshTests();
+    comingTests();
     pieceTests();
     cardOutTests();
     refreshAllTests();

@@ -46,7 +46,7 @@ void CardCheck::begin(SectorReader& disk, uint32_t cardSectors, uint32_t volume,
 
 bool CardCheck::step(uint32_t reads) {
     reads_ = 0;
-    window_ = kNoWindow;   // (the buffer is lent: between two calls anybody may have used it)
+    window_ = kNoWindow;   // the buffer is lent: anybody may have used it between two calls
     while (at_ != At::Done && reads_ < reads) {
         const CardFault f = at_ == At::Volume ? volume() : at_ == At::Table ? table() : at_ == At::Folder ? folder() : at_ == At::Entries ? entries(reads) : tail();
         if (f == CardFault::None) continue;
@@ -62,7 +62,7 @@ bool CardCheck::read(uint32_t lba, uint8_t* to, uint32_t count) {
     return disk_->read(lba, to, count);
 }
 
-// An entry of the table, through a window of a few sectors: chains mostly run forward
+// Through a window of a few sectors: chains mostly run forward
 bool CardCheck::entry(uint32_t cluster, uint32_t& value) {
     const uint32_t sector = cluster / (kSector / 4), first = sector & ~(kBufferSectors - 1);
     if (sector >= fatSize_) return false;
@@ -75,12 +75,11 @@ bool CardCheck::entry(uint32_t cluster, uint32_t& value) {
     return true;
 }
 
-// Marks a chain used, and says how long it is
 CardFault CardCheck::chain(uint32_t first, uint32_t& length) {
     length = 0;
     for (uint32_t c = first;;) {
-        if (length >= clusters_) return fault(CardFault::CrossLink, c);   // (longer than the volume: a ring, outside this walk's mapful)
-        if (const uint32_t bit = c - mapBase_; bit < mapBytes_ * 8u) {      // (the others are another walk's)
+        if (length >= clusters_) return fault(CardFault::CrossLink, c);   // longer than the volume: a ring, outside this walk's map
+        if (const uint32_t bit = c - mapBase_; bit < mapBytes_ * 8u) {      // others belong to another walk
             if (map_[bit >> 3] >> (bit & 7) & 1) return fault(CardFault::CrossLink, c);
             map_[bit >> 3] = (uint8_t)(map_[bit >> 3] | 1 << (bit & 7));
         }
@@ -106,7 +105,7 @@ CardFault CardCheck::volume() {
     if ((uint64_t)part_ + total > cardSectors_) return CardFault::VolumeTooBig;
     if ((uint64_t)reserved + (uint64_t)nfats * fatSize >= total) return CardFault::NoVolume;
     if (backup != 0 && backup < reserved) {
-        // the shape of the volume only: an operating system sets a dirty flag in the first copy alone, and a backup never written is no fault
+        // the volume's shape only: an OS sets a dirty flag in the first copy alone, and a backup never written is no fault
         if (!read(part_ + backup, buffer, 1)) return CardFault::ReadFailed;
         if (rd16(buffer + 510) == 0xAA55 && (rd16(buffer + 11) != bps || buffer[13] != spc || rd16(buffer + 14) != reserved || buffer[16] != nfats ||
                                              rd32(buffer + 32) != total || rd32(buffer + 36) != fatSize || rd32(buffer + 44) != root))
@@ -141,7 +140,7 @@ void CardCheck::walk() {
     at_ = At::Folder;
 }
 
-// Every entry of the FAT, the only pass that sees all of it, a bufferful at a time. The second copy is not read: it may be behind the first, and nobody plays from it.
+// Every entry of the FAT, a bufferful at a time. The second copy isn't read: it may be behind the first, and nothing uses it.
 CardFault CardCheck::table() {
     const uint32_t s = sector_, n = fatSize_ - s < kBufferSectors ? fatSize_ - s : kBufferSectors;
     if (!read(fat_ + s, buffer_, n)) return fault(CardFault::ReadFailed, fat_ + s);
@@ -158,9 +157,8 @@ CardFault CardCheck::table() {
     return CardFault::None;
 }
 
-// Every folder from the root, every file in them. The folders wait in a ring.
 CardFault CardCheck::folder() {
-    if (head_ == tail_) {   // all of them: again for the clusters past the map, if any is in use
+    if (head_ == tail_) {   // all walked: again for the clusters past the map, if any is in use
         mapBase_ += (uint32_t)mapBytes_ * 8u;
         if (mapBase_ <= highest_) walk();
         else at_ = At::Done;
@@ -175,7 +173,6 @@ CardFault CardCheck::folder() {
     return chain(cluster_, length);
 }
 
-// The entries of one of a folder's sectors, or as many as `reads` allows
 CardFault CardCheck::entries(uint32_t reads) {
     const uint32_t c = cluster_;
     if (byte_ == 0 && !read(data_ + (c - 2) * perCluster_ + sector_, sectorBuf_, 1)) return fault(CardFault::ReadFailed, c);
@@ -209,7 +206,7 @@ CardFault CardCheck::entries(uint32_t reads) {
     return nextCluster();
 }
 
-// From the end mark to the end of the chain, a cluster at a time: all zeros, or a job for the caller
+// From the end mark to the end of the chain: anything but zeros is a job for the caller
 CardFault CardCheck::tail() {
     const uint32_t c = cluster_, lba = data_ + (c - 2) * perCluster_;
     bool dirty = false;
@@ -225,7 +222,6 @@ CardFault CardCheck::tail() {
     return nextCluster();
 }
 
-// The folder's next cluster (chain() has seen all of them), or the next folder after its last
 CardFault CardCheck::nextCluster() {
     uint32_t next;
     if (!entry(cluster_, next)) return fault(CardFault::ReadFailed, cluster_);

@@ -33,7 +33,7 @@ const ParamDef kDefs[kParams] = {
     {"LOW CUT", 0, 1000, 400, core::Display::Permille, 0, nullptr},
     {"DETUNE", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
 };
-const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, TONE, WIDTH, DETUNE, LOW_CUT, WET}, {NOTE, CHORD, RING, TONE, WIDTH, DETUNE, LOW_CUT, WET}};
+const uint8_t kPages[kModels][cap::kPageKnobs] = {{NOTE, CHORD, RING, DETUNE, WIDTH, TONE, LOW_CUT, WET}, {NOTE, CHORD, RING, DETUNE, WIDTH, TONE, LOW_CUT, WET}};
 
 constexpr int kRing = 1024, kMask = kRing - 1, kStep = kRing + 72;   // floats a string; the gap keeps the four off the same lines of the cache
 constexpr int kFade = 128;                                           // samples from one note to the next

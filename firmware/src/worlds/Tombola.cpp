@@ -1,29 +1,13 @@
-// Tombola kernel. Integer only; the face (drawing) is in TombolaFace.cpp.
+// Tombola kernel. TombolaFace.cpp draws it.
 //
-// The hexagon is fixed, flat side down, circumradius kRadius. Gravity turns instead (design L19: a fixed polygon and
-// a moving arrow; the audit's turning walls and contact-point wall speeds are gone). In the hexagon's frame the two are
-// the same tumble, without the centrifugal terms, which a tombola turning a few times a bar does not hear.
+// The hexagon is fixed, flat side down. SPIN turns gravity on the grid: every `period` ticks, `clicks` clicks of 7.5 degrees. Low BOUNCE
+// makes each click a short phrase that repeats; high, the beads never settle and no bar repeats.
 //
-// SPIN turns gravity in clicks of 7.5 degrees (48 to a turn), on the grid: every `period` ticks it turns `clicks`
-// clicks one way or the other. Eight clicks (60 degrees) bring the next wall round as the floor, and a 60-degree turn
-// maps the hexagon onto itself, so once the beads have settled every such click plays the same tumble: Tombola loops
-// by itself, with the bar if the period divides it. BOUNCE is what keeps it from settling: low, each click is a short
-// found phrase and the rest is silence; high, the beads are still flying at the next click and no bar repeats (the
-// audit's "too random", now one knob away from a groove). GRAVITY is how fast they fall, so where the hits land
-// after the click; BALLS how many beads (one channel each).
+// Each tick, per bead: gravity, move, then the other beads, then the walls. Only the hardest wall of a corner sounds, at most once per
+// kMinHitGap. Loudness is the strike's speed against a fall across the hexagon at this GRAVITY, so GRAVITY moves time and not level; rank
+// is a band of it. Value is the wall, 0..127.
 //
-// Beads have their own sizes (ballRadius) and collide with each other, so they rest side by side, never at one spot,
-// and they never fall as one. Each tick, per bead: gravity, move, then the other beads, then the walls. A bead that
-// strikes a wall faster than a floor is a hit on its channel (only the hardest wall of a corner sounds), at most one
-// per kMinHitGap ticks, so a bead resting on a wall is silent. Loudness is the strike's speed against the speed of a
-// fall across the hexagon at this GRAVITY (so GRAVITY moves time, not level); rank is a band of it, so Energy adds soft
-// bounces as it rises. Value is the wall, 0..127 round the hexagon: a LISTEN on value tunes a bead by the wall it
-// hits, which is the OP-1 tombola's trick.
-//
-// Deterministic at Mischief 0: the state is everything (positions, speeds, the gravity click) and the clicks fall on
-// transport ticks, so CYCLE loops exactly. The seed only places the beads at reset. MISCHIEF is the crane on the
-// rim: on a hit it may knock the bead sideways (drawn by bead and transport tick, so each pass of a loop differs).
-// The input bus shakes the table: a heard hit throws every bead up against gravity, by its velocity.
+// The seed only places the beads. MISCHIEF may knock a striking bead sideways. A heard hit throws every bead up against gravity.
 #include "worlds/Tombola.h"
 
 #include "core/Cold.h"
@@ -33,7 +17,7 @@
 
 #pragma GCC poison float double
 
-// Code that runs on a bar line or a knob turn, not every tick: compiled for size (flash is the scarcer resource).
+// Code that runs on a bar line or a knob turn, not every tick: compiled for size.
 #if defined(__GNUC__) && !defined(__clang__)
 #define TOMBOLA_COLD __attribute__((noinline, optimize("Os")))
 #else
@@ -48,20 +32,19 @@ enum Purpose : uint8_t { kPurposePlace = 1, kPurposeMischief };
 
 constexpr int kClicksPerTurn = 48;   // 7.5 degrees
 constexpr int kClicksPerWall = kClicksPerTurn / kEdges;
-// Outward wall normals, Q15, wall e between corners e and e + 1 (corner k at 60k degrees, y down): 30 + 60e degrees.
+// Outward wall normals, Q15: wall e lies between corners e and e + 1, at 30 + 60e degrees (y down)
 constexpr int32_t kNormal[kEdges][2] = {{28378, 16384}, {0, 32767}, {-28378, 16384}, {-28378, -16384}, {0, -32767}, {28378, -16384}};
-constexpr int32_t kRadii[kMaxBalls] = {1500, 1250, 1700, 1350, 1600, 1150, 1800, 1420};   // world units (the face scales them)
-constexpr int32_t kMaxSpeedQ4 = 30000;   // a bead never moves more than this (keeps every product in range)
+constexpr int32_t kRadii[kMaxBalls] = {1500, 1250, 1700, 1350, 1600, 1150, 1800, 1420};   // world units
+constexpr int32_t kMaxSpeedQ4 = 30000;   // keeps every product in range
 // A strike sounds when its speed into the wall is over vRef / kFloorDiv; quieter is a bead settling.
 constexpr int32_t kFloorDiv = 14;
 constexpr int kVelFloor = 18;                          // the softest strike that sounds
-constexpr int kLoudMul = 3;                            // a strike at vRef / kLoudMul (a fall of a ninth of the hexagon, or a tumble) is 127
-constexpr uint8_t kRankVel[cap::kRanks - 1] = {100, 76, 56};   // rank 0 at or over 100, 1 over 76, 2 over 56, else 3 (the settling taps)
-constexpr int kDrag = 6;          // a bead on a wall loses 1/64 of its sliding speed a tick (it rolls, a little)
-constexpr int32_t kStickQ4 = 24;  // slower than this along a wall it stops (so beads settle, then wait for a click)
+constexpr int kLoudMul = 3;                            // a strike at vRef / kLoudMul is 127
+constexpr uint8_t kRankVel[cap::kRanks - 1] = {100, 76, 56};   // rank 0 from 100, 1 from 76, 2 from 56, else 3
+constexpr int kDrag = 6;          // a bead on a wall loses 1/64 of its sliding speed a tick
+constexpr int32_t kStickQ4 = 24;  // slower than this along a wall it stops, so beads settle
 constexpr uint32_t kTensionLeak = 4;
-// MISCHIEF: each strike has mischief * 129 / 65536 chance (25% at the top) of the crane knocking the bead sideways by up
-// to half vRef.
+// MISCHIEF: each strike has a chance of mischief * 129 / 65536 (25% at the top) of knocking the bead sideways by up to half vRef.
 constexpr uint32_t kMischiefScale = 129;
 constexpr int kShakeDiv = 3;      // a heard hit at 127 throws the beads up at vRef / kShakeDiv
 
@@ -98,7 +81,7 @@ TOMBOLA_COLD void place(State& s, uint32_t seed) {
 
 void refresh(State& s, uint8_t gravityKnob) {
     if (s.gravityAs == gravityKnob) return;
-    // vRef = sqrt(2 g d) for d = two apothems, in Q4: sqrt(4 * A * gQ4 * 16).
+    // vRef = sqrt(2 g d) for d = two apothems, in Q4: sqrt(4 * A * gQ4 * 16)
     s.vRef = (uint16_t)wmath::isqrt64((uint64_t)64 * kApothem * (uint64_t)gravityQ4(gravityKnob));
     s.gravityAs = gravityKnob;
 }
@@ -143,8 +126,8 @@ void collide(Ball& a, Ball& b, int32_t ra, int32_t rb, uint32_t e) {
 
 struct Strike { int32_t vn; int edge; };
 
-// Keep a bead inside the hexagon. Returns its hardest strike this tick (vn 0 if none). Walls e and e + 3 face opposite
-// ways, so three products give all six distances; only a wall the bead is past costs more.
+// Keeps a bead inside the hexagon and returns its hardest strike this tick (vn 0 if none). Walls e and e + 3 face opposite ways, so three
+// products give all six distances.
 Strike walls(Ball& b, int32_t r, uint32_t e) {
     Strike hard{0, -1};
     const int32_t lim = kApothem - r;
@@ -164,7 +147,7 @@ Strike walls(Ball& b, int32_t r, uint32_t e) {
             vy -= mulQ15(j, ny);
             if (vn > hard.vn) hard = Strike{vn, w};
         }
-        // Along the wall (tangent (-ny, nx)): a little drag, and a slow bead stops.
+        // Along the wall (tangent (-ny, nx)): a little drag, and a slow bead stops
         const int32_t vt = mulQ15(vx, -ny) + mulQ15(vy, nx);
         const int32_t cut = vt > -kStickQ4 && vt < kStickQ4 ? vt : (int32_t)wmath::shrFloor(vt, kDrag);
         vx -= mulQ15(cut, -ny);
@@ -196,7 +179,6 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
     }
     const Gravity g = gravity((int)s.angle, gravityQ4(k[kGravity]));
 
-    // The input bus: a heard hit throws every bead up against gravity.
     int32_t shake = 0;
     for (int h = 0; h < in.nHeard && in.heard; ++h) shake += in.heard[h].vel;
     if (shake > 127) shake = 127;
@@ -236,7 +218,7 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
             if (in.mischief) {
                 const uint32_t r = core::rnd(in.seed, (uint8_t)i, in.tick, kPurposeMischief);
                 if ((r & 0xFFFF) < in.mischief * kMischiefScale) {
-                    // the crane knocks it along the wall it struck, either way, up to half vRef
+                    // along the wall it struck, either way
                     const int32_t kick = (int32_t)((r >> 16 & 0x7FFF) * (uint32_t)(vRef / 2) >> 15) * ((r >> 31) ? 1 : -1);
                     b.vx = (int16_t)clampSpeed(b.vx + mulQ15(kick, -kNormal[hit.edge][1]));
                     b.vy = (int16_t)clampSpeed(b.vy + mulQ15(kick, kNormal[hit.edge][0]));
@@ -253,8 +235,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
         if (b.y > y1) y1 = b.y;
     }
 
-    // Readings. Tension: the beads' kinetic energy against n beads at vRef / 2, leaky-averaged. Phase: gravity's turn
-    // (the bar, when SPIN is still). Spread: the beads' bounding box against the hexagon's width.
+    // TENSION: the beads' kinetic energy against n beads at vRef / 2, leaky-averaged. PHASE: gravity's turn (the bar, when SPIN is still).
+    // SPREAD: the beads' bounding box against the hexagon's width.
     const uint32_t ref = (uint32_t)(vRef >> kVelShift) + 1;
     const uint32_t full = (uint32_t)n * ref * ref / 4;   // ke * 64 / (full / 1024) reads ke / full in Q16, all in 32 bits
     const uint32_t q = ke * 64 / ((full >> 10) + 1);
@@ -268,9 +250,8 @@ void tick(void* st, const WorldIn& in, WorldOut& out) {
 
 }   // namespace
 
-// SPIN: still at the centre, then outward each way: a wall a bar (the next floor on every one, the loop of one bar),
-// a wall every two bars, a wall a half bar, a half wall a beat (gravity into a corner, then onto the next wall), a wall
-// a beat, a click a step (a slow drift: three bars a turn), two clicks a step. Left turns the other way.
+// SPIN: still at the centre, then outward each way: a wall a bar, a wall every two bars, a wall a half bar, a half wall a beat, a wall a
+// beat, a click a step, two clicks a step. Left turns the other way.
 constexpr Spin kSpinTable[] = {
     {kTicksPerBar, kClicksPerWall, 1},       {2 * kTicksPerBar, kClicksPerWall, 1}, {kTicksPerBar / 2, kClicksPerWall, 1},
     {kTicksPerBeat, kClicksPerWall / 2, 1},  {kTicksPerBeat, kClicksPerWall, 1},    {cap::kTicksPerStep, 1, 1},
@@ -297,10 +278,9 @@ int balls(uint8_t b) { return 1 + b * kMaxBalls / 128; }
 int32_t ballRadius(int i) { return kRadii[i & (kMaxBalls - 1)]; }
 uint8_t edgeValue(int e) { return (uint8_t)((e < 0 ? 0 : e >= kEdges ? kEdges - 1 : e) * 127 / (kEdges - 1)); }
 
-void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);                // TombolaFace.cpp too (the WORLD page)
+void face(const FaceIn& in, gfx::Canvas& c, WorldRect area);
 
-// What the hand steps through (World.h KnobStop).
-// BOUNCE under the hand: its first third hardly moves a hit and its last is where the pattern lives, so the low values go four a click, then two.
+// BOUNCE goes four a click, then two, then one: its low values hardly change a hit, its high ones make the pattern.
 constexpr int kBounceTwos = 44, kBounceOnes = 80;
 int bounceStop(int v) {
     if (v < kBounceTwos) return v / 4;
@@ -333,10 +313,10 @@ const WorldDesc kDesc = {
 };
 
 const WorldPreset kPreset[kPresets] = {
-    {"Tumble", {72, 64, 48, 48}},      // four beads, the next wall down on every bar: a short tumble after the one, about 6 hits, nearly the same each bar
-    {"Cartwheel", {88, 72, 40, 48}},   // the same, a wall every half bar and a little heavier: two tumbles a bar, about 10 hits
-    {"Drift", {120, 64, 60, 64}},      // five beads, gravity creeping a click a step: soft rolls that never quite land the same
-    {"Rattle", {88, 64, 100, 24}},     // three lively beads, a wall every half bar, never settling: a new scatter every bar (the audit's Tombola; CYCLE keeps one)
+    {"Tumble", {72, 64, 48, 48}},      // about 6 hits a bar
+    {"Cartwheel", {88, 72, 40, 48}},   // about 10
+    {"Drift", {120, 64, 60, 64}},
+    {"Rattle", {88, 64, 100, 24}},     // never settles
 };
 
 }   // namespace tombola

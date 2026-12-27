@@ -161,13 +161,13 @@ void HarmonyMode::bindings(Bind b[8]) const {   // count-ok: ModeController's ei
         return;
     }
     setBind(b, 0, BD::Key);
-    setBind(b, 1, BD::Scale);
-    setBind(b, 2, BD::ProgWander);
+    setBind(b, 1, BD::ProgStack);   // (STACK, RATE and SPREAD behind the chord's STACK, BARS and SPREAD)
+    setBind(b, 2, BD::ProgRate);
     setBind(b, 3, Advance);
-    setBind(b, 4, Turnaround);
-    setBind(b, 5, BD::ProgStack);
+    setBind(b, 4, BD::Scale);
+    setBind(b, 5, BD::ProgWander);
     setBind(b, 6, BD::ProgSpread);
-    setBind(b, 7, BD::ProgRate);
+    setBind(b, 7, Turnaround);
 }
 
 bool HarmonyMode::describe(const Bind& bd, int, Cell& c) const {

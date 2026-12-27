@@ -4,8 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Hardware-independent MIDI types. Nothing in this directory except MidiIn.cpp touches the HAL, so the parser, the
-// queue and the router are unit-tested on the host (tests/test_midi.cpp).
+// MIDI types and the queue, free of hardware: only MidiIn.cpp, MidiOut.cpp and MidiPort.cpp touch the HAL.
 namespace midi {
 
 enum class Type : uint8_t {
@@ -17,8 +16,8 @@ enum class Type : uint8_t {
     ProgramChange,
     ChannelPressure,
     PitchBend,   // data1 = LSB, data2 = MSB (14-bit, centre 8192)
-    Clock, Start, Continue, Stop,   // real time: no channel
-    SongPosition,   // where the leader's song is, in sixteenths from its start: data1 = LSB, data2 = MSB. No channel
+    Clock, Start, Continue, Stop,   // no channel
+    SongPosition,   // sixteenths from the song's start: data1 = LSB, data2 = MSB. No channel
 };
 
 struct Event {
@@ -28,9 +27,8 @@ struct Event {
     uint8_t data2 = 0;
 };
 
-// Single-producer / single-consumer ring. The producer is the UART interrupt, the consumer is the audio interrupt, and
-// either can preempt the other (different priorities), so the indices are the only shared state and each has exactly one
-// writer. A full queue drops the NEW event and counts it: losing a note-on is better than corrupting the ring.
+// Ring from the UART interrupt to the audio interrupt. Either can preempt the other, so each index has exactly one writer.
+// A full queue drops the NEW event and counts it.
 template <size_t N>
 class SpscQueue {
     static_assert((N & (N - 1)) == 0 && N >= 2, "N must be a power of two");
@@ -43,7 +41,7 @@ class SpscQueue {
             return false;
         }
         buf_[h & (N - 1)] = e;
-        barrier();            // the slot must be visible before the new head is
+        barrier();            // the slot before the new head
         head_ = h + 1;
         return true;
     }
@@ -53,7 +51,7 @@ class SpscQueue {
         if (t == head_) return false;
         barrier();
         e = buf_[t & (N - 1)];
-        barrier();            // finish reading the slot before handing it back
+        barrier();            // the slot is read before it is handed back
         tail_ = t + 1;
         return true;
     }

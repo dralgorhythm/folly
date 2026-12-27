@@ -3,7 +3,7 @@
 //   python3 web/tools/make_data.py; node web/test/banks.cjs
 const fs = require("fs"), path = require("path");
 const www = path.join(__dirname, "..", "www"), data = path.join(www, "data");
-const createDrumboy = require(path.join(www, "drumboy_hr.js"));   // the effects at half rate: the board's build, and the page's default
+const createDrumboy = require(path.join(www, "drumboy.js"));
 const PRESET = 570, NOTE = 52, VEL = 100, SETTLE = 69, CALLS = 120, BLOCK = 128, FLOOR_DB = 60;
 
 (async () => {
