@@ -242,8 +242,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | seq.worlds.worst | 9211 | that run's dearest block: up to five World ticks, two that place hits (app/WorldSlots.h), and never a step's; the step's block (seq.step.fill) stays the dearer |
 | engine.metal | 4496 | Metal engine, CYMBAL (the 808 cluster, both bands, high-pass), one lane re-struck every 8 blocks |
 | engine.metal.bend | 4951 | As above with the pitch moving every block (`ModIn::bend`): six increments worked out again |
-| resolver.idle | 1416 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
-| resolver.note | 1693 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
+| resolver.idle | 1345 | Resolver: one block's recompose, nothing moved and nobody telling it so: ten sounds' heads compared, and two sounds whole with their movers and effects (Resolver::kLooks). With a main loop that watches, a block does none of it |
+| resolver.note | 1616 | Resolver: the sound the main loop named compared and its knob taken, then a note's eight locks resolved over eff |
 | engine.fm | 2406 | FM engine, BELL (one carrier + modulator pair), one lane re-struck every 8 blocks |
 | engine.fm.chord | 7163 | FM engine, CHORD (MIN7: four pairs in one voice), as above |
 | engine.fm.chord.bend | 7612 | As above with the pitch moving every block (`ModIn::bend`): four pairs' increments and band limits. DRUM, PRISM and GRAIN work out their pitch at control rate anyway, so their own rows hold it |
