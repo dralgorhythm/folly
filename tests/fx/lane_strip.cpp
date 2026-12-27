@@ -222,7 +222,7 @@ int main() {
             return 0.6f * (rise * ring(k) + ring(k + 22050));
         };
         const auto above = [](const std::vector<float>& v) {   // the highest above 5 kHz, once COMP has learnt the lane
-            double z[4] = {}, top = 0.0;   // count-ok: four poles
+            double z[4] = {}, top = 0.0;
             for (size_t i = 0; i < v.size(); ++i) {
                 double y = v[i];
                 for (double& p : z) { p += 0.41 * (y - p); y -= p; }

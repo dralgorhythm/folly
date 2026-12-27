@@ -31,7 +31,7 @@ static void against(size_t size, size_t room, size_t most, int takes, uint32_t s
     std::vector<int> tags;
     size_t at = 0;
     long undone = 0, redone = 0, forgotten = 0;
-    const int cells = 7;   // an undo in parts: a stretch of cells in the middle, some at a time (count-ok: fewer than 32)
+    const int cells = 7;   // an undo in parts: a stretch of cells in the middle, some at a time
     const size_t cell = size / 10;
     j.cells(size / 5, cell, cells);
     const auto turn = [&](bool back) {
@@ -94,7 +94,7 @@ int main() {
     against(4096, 6000, 64, 1, 2);           // the ring wraps
     against(4096, 5200, 4096, 1, 3);         // one gesture nearly fills it
     against(4099, 7001, 200, 5, 4);          // a gesture that goes over itself, odd sizes
-    against(153800, 327680, 153800, 1, 5);   // a project and its ring (count-ok: today's sizes)
+    against(153800, 327680, 153800, 1, 5);   // a project and its ring
 
     // a range that was not looked at stays the caller's to find
     uint8_t b[64] = {}, s[64], ring[256];

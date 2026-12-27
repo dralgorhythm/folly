@@ -8,7 +8,7 @@
 
 namespace {
 constexpr float kSr = 44100.0f;
-constexpr int kBlock = 32, kBlocks = 2756;   // count-ok: two seconds of the board's blocks
+constexpr int kBlock = 32, kBlocks = 2756;
 
 struct Knobs { const char* name; float thresh, ratio, attack, release, makeup, mix, hpf; };
 
@@ -54,7 +54,7 @@ Out steadyAt(const Knobs& k, float level, float hz) {
             r[i] = 0.25f * x[i];
         }
         c.process(l, r, kBlock);
-        if (b < kBlocks * 3 / 4) continue;   // count-ok: the slowest release has settled
+        if (b < kBlocks * 3 / 4) continue;
         for (int i = 0; i < kBlock; ++i) { in += x[i] * x[i]; l2 += l[i] * l[i]; r2 += r[i] * r[i]; }
     }
     return {(float)std::sqrt(l2 / in), 4.0f * (float)std::sqrt(r2 / in)};
@@ -136,7 +136,7 @@ bool smooth() {
         sound(b * kBlock, l, r);
         for (int i = 0; i < kBlock; ++i) { x[i] = l[i]; y[i] = r[i]; }
         whole.process(l, r, kBlock);
-        for (int i = 0; i < kBlock; i += 11) { const int n = kBlock - i < 11 ? kBlock - i : 11; bits.process(x + i, y + i, n); }   // count-ok: no step's multiple
+        for (int i = 0; i < kBlock; i += 11) { const int n = kBlock - i < 11 ? kBlock - i : 11; bits.process(x + i, y + i, n); }
         for (int i = 0; i < kBlock; ++i) same = same && l[i] == x[i] && r[i] == y[i];
     }
     float last = 0.0f, most = 0.0f;
@@ -169,7 +169,7 @@ bool steady() {
                     sound(b * kBlock, l, r);
                     for (int i = 0; i < kBlock; ++i) { l[i] *= kAsSong; r[i] *= kAsSong; }
                     c.process(l, r, kBlock);
-                    if (b >= kBlocks / 8) for (int i = 0; i < kBlock; ++i) sum += l[i] * l[i] + r[i] * r[i];   // count-ok: ACTIVE has faded in
+                    if (b >= kBlocks / 8) for (int i = 0; i < kBlock; ++i) sum += l[i] * l[i] + r[i] * r[i];
                 }
                 const float db = dbOf(sum, 1.0);
                 lo = fminf(lo, db); hi = fmaxf(hi, db);

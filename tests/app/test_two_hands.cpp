@@ -13,8 +13,8 @@ void down(Rig& r, Key k) { r.ui->keyDown(k); }
 void up(Rig& r, Key k) { r.ui->keyUp(k); }
 void tap(Rig& r, Key k) { down(r, k); wait(r, 80); up(r, k); wait(r, 80); }
 void lane(Rig& r, int i) { r.ui->layerDown(i); wait(r, 40); r.ui->layerUp(i); }
-std::string knob(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].label.c_str(); }   // count-ok: the eight knobs
-std::string value(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].value.c_str(); }   // count-ok: the eight knobs
+std::string knob(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].label.c_str(); }
+std::string value(Rig& r, int k) { Cell c[8]; r.ui->settle(); r.ui->cells(c); return c[k].value.c_str(); }
 
 void whole(Rig& r, Key k) { down(r, Key::Shift); tap(r, k); up(r, Key::Shift); }   // everything's half of a page
 void upALevel() {
@@ -126,9 +126,9 @@ void chordsOnTheirPage() {   // HARMONY's lane keys are its chords, and what is 
 void handKnobs() {   // HAND has HOME's upper row; a card that moved ENERGY takes only its own part back
     Rig r; start(r);
     std::string home, hand;
-    for (int k = 0; k < 4; ++k) home += knob(r, k) + " ";   // count-ok: the top row
+    for (int k = 0; k < 4; ++k) home += knob(r, k) + " ";
     r.key(Key::Glob);
-    for (int k = 0; k < 4; ++k) hand += knob(r, k) + " ";   // count-ok: the top row
+    for (int k = 0; k < 4; ++k) hand += knob(r, k) + " ";
     ok(home == hand, "HAND's top knobs are HOME's");
     const std::string was = value(r, 2); r.ui->turn(2, 1); ok(value(r, 2) != was, "ENERGY turns there");
 }
@@ -156,9 +156,9 @@ void deadKnob() {   // MOD or I held and a knob that only says why: the player u
             Rig r; start(r);
             r.key((Key)page);
             for (int f = 0; f < r.ui->faces() && !tried; ++f, r.key(Key::Right)) {
-                Cell c[8]; r.ui->settle(); r.ui->cells(c);   // count-ok: the eight knobs
+                Cell c[8]; r.ui->settle(); r.ui->cells(c);
                 int dead = -1;
-                for (int e = 0; e < 8; ++e) if (c[e].dis && c[e].why != Toast::None) dead = e;   // count-ok: the eight knobs
+                for (int e = 0; e < 8; ++e) if (c[e].dis && c[e].why != Toast::None) dead = e;
                 if (dead < 0) continue;
                 tried = true;
                 const Mode here = r.ui->mode();
@@ -199,11 +199,11 @@ void ontoAnotherPage() {
 void oneAtATime() {   // folders and shelves go one a click with the knob key
     Rig r; start(r);
     r.key(Key::File);
-    r.ui->turn(4, -1); for (int i = 0; i < 60; ++i) r.ui->turn(4, -1);   // count-ok: past the top
+    r.ui->turn(4, -1); for (int i = 0; i < 60; ++i) r.ui->turn(4, -1);
     std::string was = value(r, 4);
     down(r, Key::Spare);
     int stops = 0;
-    for (int i = 0; i < 9; ++i) { r.sv.now += 300; r.ui->handTurn(4, 1); if (value(r, 4) != was) ++stops; was = value(r, 4); }   // count-ok: more than the shelf has parts
+    for (int i = 0; i < 9; ++i) { r.sv.now += 300; r.ui->handTurn(4, 1); if (value(r, 4) != was) ++stops; was = value(r, 4); }
     up(r, Key::Spare);
     ok(stops >= 3, "ROW with the knob key stops at each part of the shelf");
 }
@@ -220,7 +220,7 @@ void verbs() {
     Rig r; start(r);
     Ground& g = r.pj->grounds[0];
     for (int l = 0; l < kLanes; ++l) { setSource(g.lanes[l], SRC_STEPS); for (int i = 0; i < kMaxSteps; ++i) setStepOn(stepAt(g, l, i), false); }
-    for (int i = 0; i < 3; ++i) setStepOn(stepAt(g, 2, i), true);   // count-ok: lane 3's hits
+    for (int i = 0; i < 3; ++i) setStepOn(stepAt(g, 2, i), true);
     const int sel = r.ui->sel();
     down(r, Key::Copy); lane(r, 2); up(r, Key::Copy);
     down(r, Key::Paste); lane(r, 4); lane(r, 6); up(r, Key::Paste);
@@ -237,7 +237,7 @@ void verbs() {
     down(r, Key::Copy); down(r, Key::Paste); up(r, Key::Copy); lane(r, 8); up(r, Key::Paste);
     ok(written(r, 8) == 3 && r.ui->sel() == sel, "C rolled into P: P has the lane keys");
     // copy the lane picked, pick another, paste, all of it early: C up before the lane key is a tap
-    for (int i = 3; i < 5; ++i) setStepOn(stepAt(g, sel, i), true);   // count-ok: two more hits, to tell the lanes apart
+    for (int i = 3; i < 5; ++i) setStepOn(stepAt(g, sel, i), true);
     down(r, Key::Copy); wait(r, 60); r.ui->layerDown(9); wait(r, 30); up(r, Key::Copy); wait(r, 60); r.ui->layerUp(9);
     ok(r.ui->sel() == 9, "a lane key rolled onto a quick C picks its lane"); tap(r, Key::Paste);
     ok(written(r, 9) == written(r, sel) && written(r, 9) > 3, "... and P puts there the lane that was copied");
@@ -267,7 +267,7 @@ void borrowed() {
     down(r, Key::Mixer); wait(r, 120); r.ui->turn(0, 1); up(r, Key::Mixer); ok(r.ui->mode() == Mode::Mixer, "a tap with a knob on the move is a tap"); tap(r, Key::Mixer);
     r.key(Key::Lane); wait(r, 400); const std::string tempo = value(r, 0);
     down(r, Key::Mixer); wait(r, 260); r.ui->turn(0, 1); up(r, Key::Mixer);
-    for (int i = 0; i < 4; ++i) { wait(r, 50); r.ui->turn(0, 1); }   // count-ok: the clicks still to come
+    for (int i = 0; i < 4; ++i) { wait(r, 50); r.ui->turn(0, 1); }
     ok(r.ui->mode() == Mode::Play && value(r, 0) == tempo, "the end of a turn does not reach the page that comes back");
     wait(r, 400); r.ui->turn(0, 1); ok(value(r, 0) != tempo, "... the next one does");
     r.key(Key::Sub); r.key(Key::Right); wait(r, 50);
@@ -316,9 +316,9 @@ void behindTheKnobs() {   // the knob key held: each knob is the one behind it, 
 void oneNameOnePlace() {   // a knob of one name stands in one place on a page and on the one behind it
     for (const auto e : {core::unit::Prism, core::unit::Drum, core::unit::Sampler}) for (const Key k : {Key::Flt1, Key::Flt2, Key::Grit}) {
         Rig r; start(r); makeSound(r.sound(3), e, engines::paramsOf); down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); r.key(k); wait(r, 50);
-        Cell a[8], b[8];   // count-ok: the eight knobs
+        Cell a[8], b[8];
         r.ui->cells(a); down(r, Key::Spare); r.ui->settle(); r.ui->cells(b);
-        for (int i = 0; i < 8; ++i) for (int j = 0; j < 8; ++j)   // count-ok: the eight knobs
+        for (int i = 0; i < 8; ++i) for (int j = 0; j < 8; ++j)
             if (i != j && a[i].label.n && a[i].label == b[j].label.c_str()) { printf("%s at %d and %d\n", a[i].label.c_str(), i, j); ok(false, "one name, one place"); }
     }
 }

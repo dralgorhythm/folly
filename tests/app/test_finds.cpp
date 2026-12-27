@@ -532,7 +532,7 @@ void aPlace(int place) {
     ok(used < gfx::kFrameArenaBytes / 2, "and well within the board's");
     {   // nothing found: only its water shimmers, a few short lines at a time
         int most = 0;
-        for (int k = 0; k < 20; ++k) { wait(*none, 500); most = std::max(most, differ(empty, shot(*none))); }   // count-ok: ten seconds of it
+        for (int k = 0; k < 20; ++k) { wait(*none, 500); most = std::max(most, differ(empty, shot(*none))); }
         ok(most > 0 && most < 1000, "with nothing found only the water moves: " + std::to_string(most) + " pixels");
     }
     for (int k = 0; k < kFindsAPlace; ++k) {   // each lane key picks its thing; there it is, and it moves at once
