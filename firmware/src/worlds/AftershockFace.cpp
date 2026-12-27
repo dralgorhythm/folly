@@ -4,7 +4,7 @@
 // up or opens them out. With no roll live the path is the one a hit would take.
 //   A ball wears the colour of the lane its next landing plays; the landing throws chalk in that colour, bigger the louder.
 //   The first landing is ringed, the second underlined, the tail ticked: the three channels.
-//   Mischief is the cat's: its paw bats out as an echo flares.
+//   Mischief is Milo's: he bats at the ball as an echo flares.
 // The board, its frame and the cat (Milo: tools/art/chalk_milo.py) are the backdrop; the small face draws the same balls over a bare floor.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
@@ -18,7 +18,6 @@ namespace {
 namespace A = gfx::art;
 constexpr uint32_t kChalk = 0xe4e6da, kFaint = 0x8a8f7a, kGlint = 0xfffef4;
 constexpr int kBurstTicks = 20;    // how long a landing's chalk hangs
-constexpr int kPawTicks = 30;      // and the cat's paw
 constexpr int kMaxPxQ8 = 4 << 8;   // the widest a tick is drawn
 constexpr int kMaxLandings = 64;   // more than any roll has
 constexpr int kDabs = 360;         // the most a path is dotted with: the frame's arena is shared
@@ -145,24 +144,62 @@ void rolls(const State& s, gfx::Canvas& c, const Stage& g, uint32_t accent, cons
     }
 }
 
-// The chalk cat's arm, thrown out from the shoulder to bat at the ball: row by row, black board under a chalk edge, the toes marked.
-void paw(gfx::Canvas& c, int since) {
-    static constexpr uint8_t kRow[][2] = {{15, 21}, {12, 21}, {8, 20}, {2, 17}, {1, 14}, {0, 11}, {0, 8}, {0, 7}, {1, 6}};   // each row's first and last column
-    constexpr int kRows = sizeof kRow / sizeof kRow[0], kToes = 5;
-    const int back = since < 6 ? 6 - since : since > kPawTicks - 9 ? since - kPawTicks + 9 : 0, x = 768 + 5 * back, y = 327;
-    for (int r = 0; r < kRows; ++r) {
-        const int to = kRow[r][1] * A::kPx < 822 - x ? kRow[r][1] * A::kPx : 822 - x, from = kRow[r][0] * A::kPx;   // (drawn back, it goes in under his chest)
-        c.fill(x + from, y + r * A::kPx, to - from, A::kPx, kChalk, 225);
-        if (r >= kToes && r % 2) c.fill(x + from, y + r * A::kPx, 3 * A::kPx, A::kPx, kFaint);
+// Milo's bat. The foreleg he bats with is the nearer one he sits on: while it is up, bare board stands where the backdrop has it, and it is drawn here from
+// the shoulder, bent at the elbow, in the same slantwise chalk. In art pixels from kShoulder; it lifts, goes out over the ball's last landing, and comes down.
+struct Leg { int ex, ey, px, py; };   // elbow and paw
+constexpr int kShoulderX = 277, kShoulderY = 108, kLegTop = 116, kFoot = 132;
+constexpr Leg kSat{-3, 11, -3, 22}, kUp{-6, 7, -9, -1}, kOut{-9, 4, -15, 10};
+constexpr uint32_t kSide = 0xd6d6c6, kSlant = 0x8c8e7b, kSeam = 0x181008, kSlate = 0x212421, kSlateLit = 0x293129;   // the backdrop's own
+
+Leg between(const Leg& a, const Leg& b, int t, int of) {   // in sixteenths, eased at both ends
+    const int f = t * 1024 / of, e = (int)((int64_t)f * f * (3 * 1024 - 2 * f) >> 20);
+    const auto at = [e](int from, int to) { return from * 16 + (to - from) * e / 64; };
+    return {at(a.ex, b.ex), at(a.ey, b.ey), at(a.px, b.px), at(a.py, b.py)};
+}
+
+// One bone from (xa, ya) to (xb, yb), sixteenths of an art pixel, `r` thick: a run a row, `slanted` with the side of the chalk.
+void bone(gfx::Canvas& c, int xa, int ya, int xb, int yb, int r, uint32_t col, bool slanted) {
+    const int top = ((ya < yb ? ya : yb) - r) / 16, bottom = ((ya > yb ? ya : yb) + r) / 16;
+    for (int y = top; y <= bottom; ++y) {
+        int from = kShoulderX * 2, to = 0;
+        for (int i = 0; i <= 16; ++i) {   // count-ok: places along the bone
+            const int cx = xa + (xb - xa) * i / 16, dy = y * 16 + 8 - (ya + (yb - ya) * i / 16);
+            for (int x = (cx - r) / 16; x <= (cx + r) / 16; ++x) {
+                const int dx = x * 16 + 8 - cx;
+                if (dx * dx + dy * dy > r * r) continue;
+                if (x < from) from = x;
+                if (x > to) to = x;
+            }
+        }
+        if (to < from) continue;
+        c.fill(from * A::kPx, y * A::kPx, (to - from + 1) * A::kPx, A::kPx, col);
+        for (int x = from; slanted && x <= to; ++x)
+            if ((x + y) % 4 == 0) c.fill(x * A::kPx, y * A::kPx, A::kPx, A::kPx, kSlant);
     }
-    for (int i = 0; i < 3; ++i) c.fill(x + 18 - 9 * i, y - 3 + 5 * i, 3 * A::kPx, A::kPx, kChalk, 200);   // count-ok: three strokes of its swing
+}
+
+void bat(gfx::Canvas& c, int since) {
+    constexpr int kLifted = 10, kThere = 20, kStays = 32, kBack = 50;
+    const Leg l = since < kLifted ? between(kSat, kUp, since, kLifted) : since < kThere ? between(kUp, kOut, since - kLifted, kThere - kLifted)
+                : since < kStays ? between(kOut, kOut, 0, 1) : since < kBack ? between(kOut, kUp, since - kStays, kBack - kStays) : between(kUp, kSat, since - kBack, kBatTicks - kBack);
+    for (int y = kLegTop; y < kFoot; ++y) {   // where it stood, up to a slant under his chest
+        const int from = 272, to = y < kLegTop + 8 ? 273 + (y - kLegTop) / 2 : 277;
+        c.fill(from * A::kPx, y * A::kPx, (to - from + 1) * A::kPx, A::kPx, kSlate);
+        for (int x = from; x <= to; ++x) if ((x + y) % 2) c.fill(x * A::kPx, y * A::kPx, A::kPx, A::kPx, kSlateLit);
+    }
+    const int sx = kShoulderX * 16, sy = kShoulderY * 16, ex = sx + l.ex, ey = sy + l.ey, px = sx + l.px, py = sy + l.py;
+    bone(c, sx + l.ex / 2, sy + l.ey / 2, ex, ey, 58, kSeam, false);   // the shoulder itself has no line round it
+    bone(c, ex, ey, px, py, 50, kSeam, false);
+    bone(c, sx, sy, ex, ey, 46, kSide, true);
+    bone(c, ex, ey, px, py, 34, kSide, true);
+    bone(c, px, py, px, py, 42, kSide, false);   // the paw
 }
 }   // namespace
 
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     const State s = atRest<State>(in, kDesc);
     constexpr Stage kBoard{129, 645, 393, 270, 15, 11, true};   // render.py's X0 and BASE, up to the cat
-    if (s.flared < kPawTicks) paw(c, s.flared);
+    if (s.flared < kBatTicks) bat(c, s.flared);
     rolls(s, c, kBoard, in.accent, in.lane, in.channel, mineIn(in), in.rest);
 }
 

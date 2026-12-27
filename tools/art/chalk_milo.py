@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """chalk_milo.py IN.nbd OUT.png : Aftershock's chalkboard with Milo drawn on it, in chalk, in place of the cat its painter drew (the backdrop
 came from the visual package, so it is changed here, not there). His white is chalk laid on with its side, his black is the bare board inside a
-chalk line. He looks at the balls; his paw is the face's own (worlds/AftershockFace.cpp, at art pixel 260, 117)."""
+chalk line. He looks at the balls; when he bats, the face lifts his nearer foreleg (worlds/AftershockFace.cpp: move him and move kShoulder)."""
 import struct, sys
 import numpy as np
 from PIL import Image
