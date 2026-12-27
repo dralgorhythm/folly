@@ -228,7 +228,6 @@ class EngineLanes {
         uint32_t taken = 0;                       // a bit per slot that holds a voice (start and drop keep it), and how many: every lane is asked in every segment
         uint8_t voices = 0;
         static_assert(cap::kLaneVoices <= 32, "a bit a slot");
-        Kind voiceKind() const override { return kEngine; }
         bool voiceHeld(const void* voice) const override;
         void fadeVoice(void* voice, float* l, float* r, int frames) override;
         void voiceTaken(int slot) override { host->drop(index, slot, false); }

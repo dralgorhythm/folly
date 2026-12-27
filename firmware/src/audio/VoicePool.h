@@ -2,8 +2,8 @@
 #define __AUDIO_VOICE_POOL_H
 
 // The synth voices every lane shares (design: one pool of cap::kVoices; C3: "one pool serves them all"). A voice is cap::kVoiceBytes of opaque
-// memory: the pool knows who holds it and since when, never what is in it. Its clients are lean::Part (CATHODE today) and, from the cutover, the
-// C3 engine lanes. A client holds a voice only while it sounds: it takes one at note-on and gives it back when its release has faded.
+// memory: the pool knows who holds it and since when, never what is in it. Its clients are the engine lanes
+// (EngineLanes.h), which zero a voice when they take it (C3: all-zero bytes are an idle voice of every engine). A client holds a voice only while it sounds: it takes one at note-on and gives it back when its release has faded.
 // The instrument's pool is the first full one made on the board, and it sits in DTCM (a voice's state is touched on every sample). Audio
 // interrupt only. Header-only, so no build list changes (the board, the host tests and the web build all compile it where it is included).
 #include <new>
@@ -20,10 +20,6 @@ namespace audio {
 // What the pool needs from whoever holds a voice. Called only when a voice is stolen, never per sample.
 class VoiceClient {
    public:
-    // The kinds of state a voice can hold. A client that takes a voice last held by another kind (or never held) must set it up from nothing:
-    // lean::Part constructs its Voice; a C3 lane zeroes it (C3: all-zero bytes are an idle voice of every engine).
-    enum Kind : uint8_t { kNone = 0, kLean, kEngine };
-    virtual Kind voiceKind() const = 0;
     virtual bool voiceHeld(const void* voice) const = 0;                          // its key is still down (a released voice is the cheaper loss)
     virtual void fadeVoice(void* voice, float* l, float* r, int frames) = 0;     // render its next `frames` into l/r (added), for the steal fade
     virtual void voiceTaken(int slot) = 0;                                        // the pool gave the voice in `slot` to another client
@@ -72,7 +68,6 @@ class VoicePool {
         for (int i = 0; i < n_; ++i) {
             v_[i] = fast_ ? fastStorage() + (size_t)kBytes * i : reinterpret_cast<uint8_t*>(new Slot);
             own_[i] = Owner();
-            kind_[i] = VoiceClient::kNone;
         }
         fades_.clear();
         stamp_ = steals_ = tailsEnded_ = 0;
@@ -92,11 +87,11 @@ class VoicePool {
     int peak() const { return peak_; }     // the most voices in use at once since init
     uint32_t steals() const { return steals_; }   // notes that took a sounding voice because none was free
 
-    // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds. *foreign: it last held another kind's state.
-    void* acquire(VoiceClient* client, int slot, bool* foreign) {
+    // The lowest free voice for `client`'s `slot`, or nullptr when every voice sounds.
+    void* acquire(VoiceClient* client, int slot) {
         for (int i = 0; i < n_; ++i)
             if (!own_[i].client) {
-                bind(i, client, slot, foreign);
+                bind(i, client, slot);
                 const int u = inUse();
                 if (u > peak_) peak_ = u;
                 return v_[i];
@@ -104,9 +99,9 @@ class VoicePool {
         return nullptr;
     }
     // A voice taken from another client (victim()) now plays here.
-    void give(void* v, VoiceClient* client, int slot, bool* foreign) {
+    void give(void* v, VoiceClient* client, int slot) {
         const int i = index(v);
-        if (i >= 0) bind(i, client, slot, foreign);
+        if (i >= 0) bind(i, client, slot);
     }
     void release(void* v) {
         const int i = index(v);
@@ -189,10 +184,7 @@ class VoicePool {
         own_[i] = Owner();
         return true;
     }
-    void bind(int i, VoiceClient* client, int slot, bool* foreign) {
-        const uint8_t k = client->voiceKind();
-        if (foreign) *foreign = kind_[i] != k;
-        kind_[i] = k;
+    void bind(int i, VoiceClient* client, int slot) {
         own_[i].client = client; own_[i].slot = (int8_t)slot; own_[i].at = ++stamp_;
     }
     StealRank rank(int i) const {
@@ -221,7 +213,6 @@ class VoicePool {
     StealFades<VoiceClient> fades_;
     uint8_t* v_[cap::kVoices] = {};
     Owner own_[cap::kVoices];
-    uint8_t kind_[cap::kVoices] = {};
     int n_ = 0;
     uint32_t stamp_ = 0, steals_ = 0, tailsEnded_ = 0;
     int peak_ = 0;

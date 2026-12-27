@@ -19,11 +19,6 @@
 // REVERB sends read from its COLOUR; a step's effects locks are an overlay per lane, held for the step's length, the latest set winning where
 // two lanes lock the same knob. fx() composes again only when a set comes or goes, a send moves or base moves. TEMP and cards are the same shape.
 //
-// Keyed by parameter id: a sound's values sit at page * kParamsPerPage + slot, which is what today's lock keys already are; slotOf() maps
-// a ParamId (app/ParamIds.h) to that place, so callers that name parameters by id (cards, TEMP, MIDI maps) need not know the layout.
-// That layout is phase 1's only: at the cutover eff becomes one int16 array per sound in its engine's ParamDef index order (C3's
-// compile(eff), the v10 model's Sound::params), and slotOf goes with it. Build on ParamId and slotOf, never on page * 8 + slot.
-//
 // Generations: each sound's eff carries a counter that recompose bumps whenever it changes that sound's engine side (not its COLOUR).
 // Something built from eff outside the interrupt (P11: a locked patch made a step ahead in the main loop) records the generation it read and is
 // used only if it still matches.
@@ -56,7 +51,6 @@ class Resolver {
                   "the watched words are the head, params and COLOUR");
     static constexpr uint64_t kColourWords = (~0ull >> (64 - kWatched)) & ~(~0ull >> (64 - kColourWord));   // dirty bits of COLOUR's words
     static constexpr int kParamWord = (int)(offsetof(sounds::Table, params) / 4);   // the engine's params: up to COLOUR
-    static constexpr int kNoSlot = -1;
 
     void bind(const app::Project& pj) {
         base_ = sounds::tables(pj);
@@ -282,20 +276,6 @@ class Resolver {
                 app::fxValues(fxEff_, view, o.part)[idx] = clampFx(o.locks[i].value, app::fxMax(app::fxDef(view, idx)));
             }
         }
-    }
-
-    // ---- any thread
-    // Where a sound's parameter sits in its table (page * kParamsPerPage + slot), or kNoSlot for an id a sound's table does not hold
-    // (a sampler lane's, an effect's). A search of the registry: for set-up and tests, not for every block.
-    static constexpr int slotOf(core::ParamId id) {
-        if (id.unit != core::unit::Cathode && id.unit != core::unit::SoundGlobal) return kNoSlot;
-        for (const app::ParamRow& r : app::kParamRows)
-            if (r.id == id) return r.page * app::kParamsPerPage + r.slot;
-        return kNoSlot;
-    }
-    int16_t eff(int sound, core::ParamId id) const {
-        const int at = slotOf(id);
-        return at == kNoSlot ? 0 : eff_[sound].params[at];
     }
 
    private:

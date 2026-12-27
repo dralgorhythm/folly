@@ -398,14 +398,13 @@ int32_t EngineLanes::start(int lane, const core::NoteEvent& ev, const int16_t* l
         pick = -1;
         for (int j = 0; j < cap::kLaneVoices && pick < 0; ++j) if (!L.slots[j].v) pick = j;
         if (pick < 0) return kNoVoice;
-        bool foreign = false;
-        void* v = pool_->acquire(&L, pick, &foreign);
+        void* v = pool_->acquire(&L, pick);
         int own = -1;
         if (!v) {
             v = pool_->victim(&L, own);
             if (!v) return kNoVoice;
             if (own >= 0) pick = own;   // one of this lane's: taken in place, as a re-strike
-            else pool_->give(v, &L, pick, &foreign);
+            else pool_->give(v, &L, pick);
         }
         if (own < 0) {
             memset(v, 0, L.d->voiceBytes);   // C3: the pool zeroes a voice when it binds it to an engine; all-zero is idle for every engine

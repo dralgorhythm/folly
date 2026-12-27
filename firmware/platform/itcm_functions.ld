@@ -162,7 +162,6 @@
 *(.text._ZNK4core9TickClock12sampleOfStepEm)
 *(.text._ZNK4core9TickClock8sampleOfEy)
 *(.text._ZNK5audio11EngineLanes11firstToLoseERKNS0_4LaneERi)
-*(.text._ZNK5audio11EngineLanes4Lane9voiceKindEv)
 *(.text._ZNK5audio11EngineLanes4busyEi)
 *(.text._ZNK5audio11EngineLanes5driftEimfRN7engines6colour5DriftERm)
 *(.text._ZNK5audio11EngineLanes9startCostEi)

@@ -422,11 +422,6 @@ static void testResolver() {
         }
         ok(all, "a lock on any engine parameter index reaches the note's patch");
     }
-    // ids
-    ok(audio::Resolver::slotOf(ParamId{unit::Cathode, 24}) == PG_FLT1 * kParamsPerPage + 1, "FLT1.CUTOFF's place");
-    ok(audio::Resolver::slotOf(ParamId{unit::SoundGlobal, 0}) == PG_GLOB * kParamsPerPage + 0, "GLOB.MASTER's place");
-    ok(audio::Resolver::slotOf(ParamId{unit::Sampler, 0}) == audio::Resolver::kNoSlot, "a sampler lane's parameter is not a sound's");
-    ok(res.eff(2, ParamId{unit::Cathode, 24}) == 17, "eff by id");
     // the effects overlay: base when nothing is held; the latest set wins; a release lets go of only its own set; base moving under a set shows
     // (the sends: each sound's DELAY and REVERB from its COLOUR, the chorus from its column)
     auto plain = [&] {
@@ -511,10 +506,6 @@ static void testResolver() {
         }
     }
     ok(setupKeyed == 0, "no setup parameter has a lock key the effects overlay takes");
-    int rows = 0, matched = 0;   // every Cathode and SoundGlobal row has the place its lock key names
-    for (const ParamRow& r : kParamRows)
-        if (r.id.unit == unit::Cathode || r.id.unit == unit::SoundGlobal) { ++rows; matched += audio::Resolver::slotOf(r.id) == lockKey(r.page, r.slot); }
-    ok(rows > 0 && matched == rows, "every row of a sound finds the place its lock key names: " + std::to_string(matched) + " of " + std::to_string(rows));
     delete pj;
 }
 

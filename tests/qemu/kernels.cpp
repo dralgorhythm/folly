@@ -132,7 +132,6 @@ void drumRun() {
 // through the steal fade: 64 frames of the voice rendered now), the fades play, and the voices it ended come back (a copy of a struck
 // voice, so the row is the rung's own cost). The worst block: ranking sixteen voices, two fades, their playing out.
 struct RungClient final : audio::VoiceClient {
-    Kind voiceKind() const override { return kEngine; }
     bool voiceHeld(const void*) const override { return false; }
     void fadeVoice(void* v, float* l, float* r, int frames) override {
         void* vs[1] = {v};
@@ -150,8 +149,7 @@ alignas(16) unsigned char rungStruck[cap::kVoiceBytes];   // a KICK struck and o
 void rungStrike(void* v) { memcpy(v, rungStruck, cap::kVoiceBytes); }
 void rungFill() {
     for (;;) {
-        bool foreign = false;
-        void* v = rungPool.acquire(&rungClient, 0, &foreign);
+        void* v = rungPool.acquire(&rungClient, 0);
         if (!v) break;
         rungStrike(v);
     }
