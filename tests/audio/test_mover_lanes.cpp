@@ -139,6 +139,7 @@ fx::lane::Settings holding(core::UnitId effect, int record, int wet) {
     s.rec[record].effect = effect;
     if (const fx::lane::EffectDesc* d = fx::lane::find(effect)) fx::lane::defaults(*d, s.rec[record].v);
     s.rec[record].v[fx::lane::WET] = (int16_t)wet;
+    if (effect == core::unit::LaneStutter) s.rec[record].v[fx::lane::kOwn + 1] = 0;   // EVERY: a catch a beat, so that two seconds hold more than one of LUCK's throws
     return s;
 }
 // The first MODEL that has the value on its page: a value of COMB's alone does nothing in CHORUS
