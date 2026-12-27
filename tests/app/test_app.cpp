@@ -2595,6 +2595,44 @@ static void testLearn() {
     using engines::colour::FILTER;
     auto cc = [](Rig& r, int n, int v, int ch = 0) { r.ui->midiIn({midi::Type::ControlChange, (uint8_t)ch, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
     auto learn = [](Rig& r, int enc, int d = 1) { r.ui->keyDown(Key::Info); r.ui->turn(enc, d); r.ui->keyUp(Key::Info); };
+    {   // TAUGHT lists them: moving one finds its row, the small ring forgets the row
+        Rig r;
+        const auto open = [&] { r.home(); r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); };
+        open();
+        ok(r.ui->onTaught() && r.label(4) == "ROW" && r.cell(4).dis && r.ui->taughtRow() == -1, "TAUGHT, with nothing taught");
+        r.key(Key::Clear); ok(has(r.toast(), "NOTHING TO CLEAR"), "nothing to forget: " + r.toast());
+        r.turn(4, 1); ok(has(r.toast(), "NO CONTROLLER TAUGHT"), "and the knob says so: " + r.toast());
+        r.mix();
+        learn(r, 0); cc(r, 74, 10); learn(r, 1); cc(r, 75, 10); learn(r, 2); cc(r, 76, 10, 4);
+        open();
+        ok(r.val(4) == "1/3", "a row each: " + r.val(4));
+        cc(r, 76, 90, 4);
+        ok(r.val(4) == "3/3" && r.ui->controllers().at(2).last == 90, "the one that moves comes to its row: " + r.val(4));
+        cc(r, 76, 90, 5);
+        ok(r.val(4) == "3/3" && r.ui->movedCc().cc == 76 && r.ui->movedCc().channel == 5, "one that is not taught moves no row, and is named");
+        r.key(Key::Up); r.key(Key::Up); r.key(Key::Up);
+        ok(r.val(4) == "1/3", "the row stops at the top");
+        r.turn(4, 1);
+        ok(r.val(4) == "2/3", "the knob is the row too");
+        cc(r, 76, 40, 4);
+        ok(r.val(4) == "2/3", "a row picked by hand stays while a worn controller chatters");
+        const Project was = *r.pj;
+        r.key(Key::Clear); r.sv.now += 230; r.key(Key::Clear);
+        ok(r.ui->controllers().count() == 3 && has(r.toast(), "AGAIN FORGETS CC 75"), "the ring asks, and a bounce is no answer: " + r.toast());
+        r.sv.now += 500; r.key(Key::Clear);
+        ok(r.ui->controllers().count() == 2 && r.ui->controllers().at(0).cc == 74 && r.ui->controllers().at(1).cc == 76 && has(r.toast(), "CC 75 FORGOTTEN"), "the ring forgets the row, and the rest stay in order: " + r.toast());
+        ok(!memcmp(&was, r.pj, sizeof was), "and nothing in the song moves");
+        r.ui->midiKnobs();
+        ok(!has(r.sv.controllers, "75 1") && has(r.sv.controllers, "76 5"), "the card has it so: " + r.sv.controllers);
+        for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.key(Key::Clear); }
+        ok(!r.ui->controllers().count() && r.val(4) == "-", "the last one gone");
+        r.mix();
+        learn(r, 0); cc(r, 74, 10); learn(r, 1); cc(r, 75, 10);
+        open();
+        r.key(Key::Up);
+        r.sv.now += 2500; cc(r, 75, 60);
+        ok(r.val(4) == "2/2", "and later the one that moves comes to its row again");
+    }
     {
         Rig r;
         r.mix();

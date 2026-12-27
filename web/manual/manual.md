@@ -858,6 +858,12 @@ Hold {{key:INFO}}, turn a knob on Folly, then move a knob or a pedal on your con
 
 To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
 
+{{shot:taught|TAUGHT: every controller that turns a knob, and which.}}
+
+`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row for good, and {{key:LANE UP}} and {{key:LANE DOWN}} pick another.
+
+{{knobs:INFO/TAUGHT}}
+
 ### Morph with a pedal
 Hold {{key:TEMP}}, turn a few knobs, and let go. The song goes home, and the pedal remembers where you went. Press it down and every one of those knobs travels there together. Bring it up and the song is home again.
 

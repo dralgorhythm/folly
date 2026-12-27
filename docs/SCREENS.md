@@ -31,7 +31,7 @@ The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such h
 | ring with a dot (left) (MOD) | MOVERS, ONE MOVER |
 | ring with a dot (middle) (FX) | EFFECT A, EFFECT B |
 | double ring (MIX) | MIX, EQ, COMP, PUMP |
-| I (INFO) | CABLES, LANES |
+| I (INFO) | CABLES, LANES, TAUGHT |
 
 ## The line over the lower knobs, the same on every page
 
@@ -68,4 +68,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 48. Deepest key: 4 faces (soft ceiling 3).
+Screens: 49. Deepest key: 4 faces (soft ceiling 3).

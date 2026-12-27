@@ -381,6 +381,7 @@ PLAYS: Where the lane sounds: here and on the other machine, only there, or only
 PATCH: The program the other machine is set to on this channel, sent as you play. `LEAVE` sends none.
 VOICES: How many notes the lane can hold at once.
 PRIO: Who keeps its notes when the box runs out.
+ROW: Which taught controller {{key:CLEAR}} would forget.
 PLACE: Where you look: the whole shore, or one of its four places.
 FIND: Which of the things to find you look at. Its hint and its page stand beside it.
 

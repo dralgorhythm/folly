@@ -57,6 +57,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
 | INFO | CABLES | any | CLOCK IN · KEYS PLAY · THRU · SENDS | PULSES IN · RATE IN · RATE OUT · PULSES OUT |
 | INFO | LANES | any | HEARS · TRIG NOTE · SENDS TO · AS NOTE | VOICES 1 · PRIO 1 · PLAYS · PATCH |
+| INFO | TAUGHT | any | — · — · — · — | *ROW* · — · — · — |
 | WORLD | WORLD | SAMPLER | LANE 8 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | NOTES | NOTES | SAMPLER | PITCH · KICK · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · *SLIDE* |
 | EXCITE | SAMPLE | SAMPLER | KICK · START · END · PLAY | PITCH · FINE · REVERSE · GAIN |

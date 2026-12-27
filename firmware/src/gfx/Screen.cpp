@@ -445,12 +445,12 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const Place kp = ui.keyPlace();
         const ViewRow& row = viewOf(kp);
         const bool whole = ui.wholeMix();
-        const bool lanes = kp == Place::Notes || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File || (ui.onWires() && !ui.onCables());
+        const bool lanes = kp == Place::Notes || kp == Place::Step || kp == Place::Excite || kp == Place::Body || kp == Place::Colour || kp == Place::Fx || kp == Place::Mix || kp == Place::Movers || kp == Place::File || ui.onLanes();
         Rank who = Whose;
         if (whole) { name.add("ALL"); nameC = MixPages::kEverything; }
         else if (lanes) { name.add("LANE ").num(ui.sel() + 1); nameC = kPartHex[ui.sel()]; }
         else if (kp == Place::Home || kp == Place::World || ui.onChords()) { name.add("GROUND ").num(f.tp.pat + 1); nameC = kCapInk; }
-        else { name.add(ui.onCables() ? "FOLLY" : "SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
+        else { name.add(ui.onWires() ? "FOLLY" : "SONG"); nameC = kCapInk; who = Word; }   // (the page's own face says more)
         const char* const face = ui.onChords() ? row.name : whole || ui.onWires() ? wholeFaceOf(kp, ui.face()).name : faceOf(kp, ui.project().sounds[ui.sel()].engine, ui.face()).name;
         if (strcmp(name.c_str(), face)) add(name.c_str(), who, true);   // (DECK · SONG, not SONG · DECK · SONG)
         if (lanes && !whole) {   // the lane's sound, as HOME's rows call it

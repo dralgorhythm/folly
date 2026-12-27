@@ -380,6 +380,7 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     }
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
     if (ui.onCables()) { drawCables(cv, ui); return; }
+    if (ui.onTaught()) { drawTaught(cv, ui); return; }
     drawLanes(cv, ui, f);
 }
 

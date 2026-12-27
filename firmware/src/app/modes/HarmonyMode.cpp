@@ -299,7 +299,7 @@ int HarmonyMode::writeSlot(int degree, bool borrow) {
 }
 
 void HarmonyMode::open(int spot) {
-    face_ = (uint8_t)(spot > HARMONY && spot <= LANES ? spot : HARMONY);
+    face_ = (uint8_t)(spot > HARMONY && spot <= TAUGHT ? spot : HARMONY);
     p_.dirty();
 }
 

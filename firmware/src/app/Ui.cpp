@@ -39,7 +39,7 @@ constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long a
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kPeekMs = 3000;     // SHIFT tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kBusyHoldMs = 10000;
+constexpr uint32_t kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -401,7 +401,7 @@ void Ui::frame(UiFrameState& f) const {
     f.banks = status_.waveBanks();
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
     const bool house = stepMode_.house();   // a window for every step of every lane
-    const bool wired = onWires() && !onCables();   // LANES: a window lights as HOME's swatch does
+    const bool wired = onLanes();   // LANES: a window lights as HOME's swatch does
     if (ps.mode != Mode::Play && !song && !house && !wired) return;
     const bool home = ps.mode == Mode::Play || song || house;   // STEPS and NOTES draw the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
@@ -1021,7 +1021,7 @@ void Ui::keyDown(Key k) {
     if (learnKey(k)) return;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
-    if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : Key::Ok)) letAskGo();
+    if (k != Key::Shift && k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget ? Key::Clear : Key::Ok)) letAskGo();
     const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
     if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
@@ -1805,7 +1805,7 @@ void Ui::letAskGo() {
 bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
     const uint32_t now = clock_.nowMs();
     const bool open = ask_ == what && askOn_ == on && now - askAt_ < kAskMs;
-    if (open && now - askAt_ < kBounceMs) return false;   // a bounce of the press that asked
+    if (open && now - askAt_ < (what == Ask::Forget ? kForgetBounceMs : kBounceMs)) return false;   // a bounce of the press that asked (longer where UNDO does not reach: two quick taps are no answer)
     if (open) { ask_ = Ask::None; return true; }
     ask_ = what;
     askOn_ = on;

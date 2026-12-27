@@ -17,6 +17,11 @@ bool ProjectMode::info() const { return p_.ps.mode == Mode::Info; }
 bool ProjectMode::exportRow() const { return !info() && p_.slot_ >= kCardSlots; }
 int ProjectMode::sub() const { return info() ? 1 : exportRow() ? 2 : 0; }
 
+int ProjectMode::taughtRow() const { const int n = p_.taughtCount(); return n ? clampi(taught_, 0, n - 1) : -1; }
+void ProjectMode::setTaughtRow(int i) { taught_ = i; taughtAt_ = p_.clock().nowMs(); }
+void ProjectMode::taughtMoved(int i) {
+    if (p_.clock().nowMs() - taughtAt_ >= kHandStaysMs) taught_ = i;
+}
 int ProjectMode::starter() const { return p_.slot_ >= kNewRow && p_.slot_ < 0 ? p_.slot_ - kNewRow : -1; }
 
 void ProjectMode::bindings(Bind b[8]) const {
@@ -29,6 +34,7 @@ void ProjectMode::bindings(Bind b[8]) const {
             if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
             return;
         }
+        if (p_.onTaught()) { setBind(b, 4, TaughtAt); return; }   // (where a list has its row)
         setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, BD::SendsTo); setBind(b, 3, BD::AsNote);
         setBind(b, 4, BD::PartVoices, p_.ps.sel); setBind(b, 5, BD::PartPrio, p_.ps.sel);   // the lane's sound's setup, off MIX since design 5 (C4)
         setBind(b, 6, BD::Plays); setBind(b, 7, BD::Patch);
@@ -72,6 +78,12 @@ bool ProjectMode::describe(const Bind& bd, int, Cell& c) const {
             if (bd.id == NameAt) c.value.num(cur_ + 1).ch('/').num(kNameLen);
             else if (pj.name[cur_] > ' ') c.value.ch(pj.name[cur_]);
             else c.value.add("SPACE");
+            return true;
+        case TaughtAt:
+            c.label.add("ROW");
+            c.dis = !p_.taughtCount();
+            if (c.dis) { c.value.ch('-'); c.why = Toast::NothingTaught; }
+            else c.value.num(taughtRow() + 1).ch('/').num(p_.taughtCount());
             return true;
         case CardSlot: {
             SlotInfo si;
@@ -136,6 +148,7 @@ bool ProjectMode::apply(const Bind& bd, int d) {
             memset(s + n, 0, (size_t)(kNameLen + 1 - n));
             return true;
         }
+        case TaughtAt: if (p_.taughtCount()) setTaughtRow(clampi(taughtRow() + sg, 0, p_.taughtCount() - 1)); return true;
         case CardSlot:
             if (p_.ps.knobKey) {   // from part to part of the shelf: DEMO, the new songs (the empty one leads them), yours, EXPORT
                 static constexpr int kShelfStops[] = {kDemoRow, kEmptyRow, 0, kCardSlots};
@@ -176,6 +189,7 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
         case ExportSong: value = exportSong(); lo = p_.project().rowLen ? kRowSong : 0; hi = kGrounds - 1; return true;
         case PackAt: if (starter() < 0) return false; value = packOf(starter()).pack; lo = 0; hi = kStarterPackCount - 1; return true;
         case ExportKindB: value = p_.exportSession().kind(); lo = 0; hi = kExportKinds - 1; return true;
+        case TaughtAt: if (!p_.taughtCount()) return false; value = taughtRow(); lo = 0; hi = p_.taughtCount() - 1; return true;
         case CardSlot: value = p_.slot_; lo = kDemoRow; hi = kCardSlots; return true;
         case ScreenLight: case KeyLights: {
             const Brightness* l = p_.lights().brightness();
@@ -192,6 +206,8 @@ bool ProjectMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
 bool ProjectMode::key(Key k) {
     switch (k) {
         case Key::Up: case Key::Down: {   // the list's row
+            if (p_.onTaught() && !p_.taughtCount()) { p_.say(Toast::NothingTaught); return true; }
+            if (p_.onTaught()) { setTaughtRow(clampi(taughtRow() + (k == Key::Up ? -1 : 1), 0, p_.taughtCount() - 1)); p_.dirty(); return true; }
             if (info()) return false;   // (LANES: the lane, as anywhere)
             p_.slot_ = clampi(p_.slot_ + (k == Key::Up ? -1 : 1), kDemoRow, kCardSlots);
             p_.dirty();
@@ -216,6 +232,7 @@ bool ProjectMode::key(Key k) {
             return true;
         case Key::Clear:
             if (p_.ps.shift) return false;   // (SHIFT + CLEAR says where UNDO is: the same everywhere)
+            if (p_.onTaught() && p_.taughtCount()) { p_.forgetTaught(taughtRow()); p_.dirty(); return true; }
             if (info() || exportRow()) p_.say(Toast::NothingToClear); else p_.deleteSlot();
             return true;
         default: return false;

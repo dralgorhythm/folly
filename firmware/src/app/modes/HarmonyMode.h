@@ -36,7 +36,8 @@ class HarmonyMode final : public ModeController {
         FINDS,
         FACES,
         CABLES = FACES,   // behind nine dots: how the sockets are used, and what each lane hears and sends (ProjectMode)
-        LANES };
+        LANES,
+        TAUGHT };         // the controllers that have learned a knob (app/Learned.h)
     enum Tag : int16_t { Advance = B::Mode, Chord, Stack, Bars, Push, Bass, Voicing, Spread, Octave, Turnaround };
 
     explicit HarmonyMode(Panel& p) : p_(p) {}
