@@ -154,14 +154,16 @@ DBOY_COLD void aside(State& s, const int16_t* ring, float to, float* out, int n)
     s.at2 = next; s.lp2 = lp; s.hp2 = hp; s.hold2 = hold;
 }
 
-template <int M>
-float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, float* or_, int n) {
+float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
+    State& s = *(State*)p;
+    int16_t* const ring = (int16_t*)line;
+    const bool tape = s.model == TAPE, lores = s.model == LORES;   // (asked once a stage: a loop for each model was 2 KB more)
     const float inv = 1.0f / (float)n;
     float to = s.to;
     if (s.mod != 0.0f) to += s.mod * lean::fastSinCycles(s.phase);
     s.phase += 0.7f * (float)n / s.sr;
     if (s.phase >= 1.0f) s.phase -= 1.0f;
-    if (M == TAPE) {
+    if (tape) {
         to += s.to * s.wow * lean::fastSinCycles(s.wowPh) + s.flutter * lean::fastSinCycles(s.flPh);
         s.wowPh += 0.6f * (float)n / s.sr;
         s.flPh += 7.3f * (float)n / s.sr;
@@ -170,13 +172,13 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
     }
     const float from = s.at, next = lean::fclamp(from + (float)n * kGlide * (to - from), kLeastBack, kMostBack), dt = (next - from) * inv;
     float fbTo = s.fbTo * (s.loud > kFull ? kFull / s.loud : 1.0f);
-    if (M == LORES && s.outE > s.inE) fbTo *= sqrtf(s.inE / s.outE);   // (a step rounds up as well as down: fed back as it is, the echoes would live on their own rounding)
+    if (lores && s.outE > s.inE) fbTo *= sqrtf(s.inE / s.outE);   // (a step rounds up as well as down: fed back as it is, the echoes would live on their own rounding)
     const float ease = (float)n * (1.0f / 512.0f), dfb = (fbTo - s.fb) * ease * inv, dtone = (s.toneTo - s.tone) * ease * inv;
     float fb = s.fb, tone = s.tone, cut = s.cut, lp = s.lp, hp = s.hp, pk = 0.0f;
-    if (M == TAPE) s.drive += ease * (s.driveTo - s.drive);
-    const float dcut = (s.cutTo - s.cut) * ease * inv, drive = s.drive, invDrive = M == TAPE ? 1.0f / drive : 1.0f, holdInc = s.holdInc;
-    float level = M == LORES ? fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet) : 0.0f;
-    const float step = fminf(s.quant, kFewest * level), invStep = M == LORES ? 1.0f / step : 0.0f;
+    if (tape) s.drive += ease * (s.driveTo - s.drive);
+    const float dcut = (s.cutTo - s.cut) * ease * inv, drive = s.drive, invDrive = tape ? 1.0f / drive : 1.0f, holdInc = s.holdInc;
+    float level = lores ? fmaxf(s.level * (1.0f - (float)n / (0.06f * s.sr)), kQuiet) : 0.0f;
+    const float step = fminf(s.quant, kFewest * level), invStep = lores ? 1.0f / step : 0.0f;
     float holdPh = s.holdPh, hold = s.hold, all = 0.0f, inE = 0.0f, outE = 0.0f;
     const int w = s.w;
     float echo[kMost], right[kMost];
@@ -184,51 +186,48 @@ float run(State& s, int16_t* ring, const float* l, const float* r, float* ol, fl
     const bool wide = s.aside != 0.0f || fabsf(s.at2 - from) > 0.5f;
     if (wide) aside(s, ring, to + s.aside, right, n);
     for (int i = 0; i < n; ++i) {
-        float y = echo[i];
-        fb += dfb;
         tone += dtone;
         cut += dcut;
-        lp += tone * (y - lp);
+        lp += tone * (echo[i] - lp);
         hp += cut * (lp - hp);
-        y = lp - hp;
-        if (M == LORES) {
-            holdPh += holdInc;
-            if (holdPh >= 1.0f) {
-                holdPh -= 1.0f;
-                hold = (float)lean::floorInt(y * invStep + 0.5f) * step;
-                level = fmaxf(level, fabsf(y));
-            }
-            inE += y * y;
-            outE += hold * hold;
-            y = hold;
+        echo[i] = lp - hp;
+    }
+    if (lores) for (int i = 0; i < n; ++i) {
+        const float y = echo[i];
+        holdPh += holdInc;
+        if (holdPh >= 1.0f) {
+            holdPh -= 1.0f;
+            hold = (float)lean::floorInt(y * invStep + 0.5f) * step;
+            level = fmaxf(level, fabsf(y));
         }
+        inE += y * y;
+        outE += hold * hold;
+        echo[i] = hold;
+    }
+    for (int i = 0; i < n; ++i) {
+        const float y = echo[i];
+        fb += dfb;
         const float x = 0.5f * (l[i] + r[i]) + fb * y;
         all += x;
-        ring[(w + i) & kMask] = cut16(M == TAPE ? sat(x * drive) * invDrive : x);
+        ring[(w + i) & kMask] = cut16(tape ? sat(x * drive) * invDrive : x);
         pk = fmaxf(pk, fabsf(y));
         ol[i] = or_[i] = kLoud * y;
     }
     if (wide) for (int i = 0; i < n; ++i) { or_[i] = right[i]; pk = fmaxf(pk, fabsf(right[i])); }
     else { s.at2 = next; s.lp2 = lp; s.hp2 = hp; s.hold2 = hold; }
     s.at = next; s.fb = fb; s.tone = tone; s.cut = cut; s.lp = lp; s.hp = hp; s.holdPh = holdPh; s.hold = hold; s.level = level;
-    if (M == LORES) {
+    if (lores) {
         const float keep = 1.0f - (float)n * kListen;
         s.inE = s.inE * keep + inE;
         s.outE = s.outE * keep + outE;
     }
-    if (M == DIGITAL && (s.blurOn != kUnheard || s.blurTo > 0.0f)) blurred(s, ring, n);
+    if (!tape && !lores && (s.blurOn != kUnheard || s.blurTo > 0.0f)) blurred(s, ring, n);
     s.loud = fmaxf(pk, s.loud * (1.0f - (float)n * kFall));
     s.w = (w + n) & kMask;
     return pk + 0.0f * (all + s.hp);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float process(void* p, void* line, const float* l, const float* r, float* ol, float* or_, int n) {
-    State& s = *(State*)p;
-    int16_t* const ring = (int16_t*)line;
-    return s.model == TAPE ? run<TAPE>(s, ring, l, r, ol, or_, n) : s.model == LORES ? run<LORES>(s, ring, l, r, ol, or_, n) : run<DIGITAL>(s, ring, l, r, ol, or_, n);
-}
-
-float cost(const int16_t* v) { return 0.55f + (v[SPREAD] > 0 ? 0.2f : 0.0f) + (v[MODEL] == DIGITAL && v[SMEAR] > 0 ? 0.42f : 0.0f); }
+float cost(const int16_t* v) { return 0.6f + (v[SPREAD] > 0 ? 0.2f : 0.0f) + (v[MODEL] == DIGITAL && v[SMEAR] > 0 ? 0.42f : 0.0f); }
 
 const Preset kPresets[] = {
     // WET, MODEL, TIME, FEEDBACK, TONE, LOW CUT, MOD, AGE, CRUSH, SPREAD, SMEAR

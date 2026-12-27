@@ -176,9 +176,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.chorus | 2681 | CHORUS: LFO, glides and tone at control rate, 16 samples |
 | fx.tone | 1091 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 280 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 2840 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
-| fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
+| fx.lane.delay | 2993 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay.tape | 3508 | the same on TAPE: wow, flutter and the soft clip in the loop |
+| fx.lane.delay.lores | 3476 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 2758 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.chorus.flanger | 2713 | the same on FLANGER |
