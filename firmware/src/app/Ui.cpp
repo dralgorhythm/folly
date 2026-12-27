@@ -544,8 +544,10 @@ void Ui::apply(const Bind& bd, int d) {
         }
         if (e.flags & BF_RELISTEN) recSess_.listen(true);
         if (e.flags & BF_RATIO) mixPages().whyNot(bd);   // (a lane's EQ corner between two equal levels)
+        if (bd.bd == BD::LanePump && x.arg == pj_.fx.comp[kFxDuckSource]) say(Toast::LaneIsPump, x.arg + 1);   // (HOME's PUMP n, dim: the lane that pumps never pumps itself)
         return;
     }
+    if (onCables()) unkeptAt_ = undo_.undos() + 1;   // (every knob of CABLES is the device's)
     if (controller().apply(bd, d)) return;
     switch (bd.id) {
         case B::Root:
@@ -2259,6 +2261,10 @@ void Ui::undoNow(bool again) {
     if (!top) { say(again ? Toast::NothingToRedo : Toast::NothingToUndo); return; }
     const Undo::Tag t = *top;
     const bool song = t.kind == Undo::Kind::Song;
+    if (!again && unkeptAt_ == undo_.undos() + 1 && (onCables() || onTaught())) {   // the last thing done here was a cable's knob or a controller forgotten: the device's, which UNDO keeps no record of. It says so, and what it would take back instead
+        if (!confirmed(Ask::Song, undo_.undos() * 2, Toast::UndoNotThat, t.name.c_str())) return;
+        unkeptAt_ = 0;
+    }
     if (song && songs_.turnsBack(t, again)) return;   // the other song is still beside this one: they change places on the bar line, playing
     if (song && tp_.playing) {   // (as a load does, but nobody asked for a load: the music stops on the second press)
         if (!confirmed(Ask::Song, undo_.undos() * 2 + again, again ? Toast::RedoAgainStops : Toast::UndoAgainStops, t.name.c_str())) return;

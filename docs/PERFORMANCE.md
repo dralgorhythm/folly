@@ -98,6 +98,27 @@ Sound is made one block ahead (`DBOY_AUDIO_AHEAD`, on in every build since #1491
 
 What a card must show is in the limits table of `docs/BOARD_TESTING.md`.
 
+## What the wave of 26 December costs together
+
+Main at `681adb1d` against `0a06548f`, the build on card K20: every song for 9 seconds with the kits of a full card, modelled, sound made a block ahead. Shares of a block, the average of 37 songs:
+
+| Played | Mean, K20 | Mean, main | Dearest block, K20 | Dearest block, main | KITE SEASON's dearest, main |
+|---|---:|---:|---:|---:|---:|
+| As they ship | 31.1 | 31.9 | 53.7 | 54.9 | 78.4 |
+| Twelve effects on four lanes (`--slots 4`) | 45.7 | 46.7 | 69.4 | 70.8 | 96.2 |
+| ... and the mix's four gold Movers | | 49.7 | | 73.3 | 98.8 |
+| ... and LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION and LOOP IN (`--knobs`) | | 58.2 | | 85.2 | 104.4 |
+| ... and forty Movers on those knobs | | 66.0 | | 95.7 | 111.1 |
+
+- **No block is late in any of them.** Up to the gold Movers the load control takes nothing away. With every new knob up it does in four songs: KITE SEASON, VENDING MACHINE and LAST CAROUSEL, in that order, then hardly TWO WEATHERS.
+  It goes by the average there, and rests the lanes' own effects long before a block could come late. With the forty Movers it does in 15.
+- The fourth row has LOW CUT as one loop for both sides (1,220 instructions a block for a lane, 1,736 before); the fifth hasn't.
+- The longest time the panel holds the sound off is 14,731 instructions against 14,543, and under the pedal 22,641 against 22,371 (counted).
+- **Pictures** (instructions and pixels of the page while a knob turns, estimated): EQ, FILTER, COMP and PUMP take 5 to 15 ms on average, up to 0.8 more than on K20, and 22 at most. KNOBS held on HOME is no dearer than
+  HOME. CABLES with clocks and pulses on all four wires takes 6.6 ms, 8.2 at most. Working a picture out, about 2 ms, comes on top. The mix's MODEL swaps the scene, one picture of about 42 ms, which goes out in pieces.
+
+`tools/board_cost.py BUILD --slots 4 --control --ahead --knobs --blocks 12000` plays the fourth row, in two minutes.
+
 ## How far to trust the model
 
 It was fitted to cards K7 and K10, then compared with two it had not seen. Here is K12 (851f1e45, both sides; the model played 20 s, the card 20 to 60). *Thinned*: the
