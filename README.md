@@ -40,7 +40,7 @@ This is the mix. The lane you picked is the hill in front, and the other nine ar
 | **Wreck it** | Hold TEMP and turn a few knobs. Let go, and you are home on the beat. |
 | **Keep an accident** | PRINT turns what a lane just played into steps. |
 | **Play a card** | 43 of them. Each changes one rule of the song, and lifts off again. |
-| **Start from something** | 34 Starters: unfinished songs, each with a kit, chords and cards. |
+| **Start from something** | 35 Starters: unfinished songs, each with a kit, chords and cards. |
 | **Change your mind** | Undo, up to 256 moves back. |
 | **Take it with you** | One WAV, a stem for each lane, or MIDI. |
 

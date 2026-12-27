@@ -5,7 +5,7 @@
 // the sequencer hands the notes over.
 //   notes_dump <out dir> [scenario ...]      (no scenario: all of them)
 // writes <out dir>/<scenario>/<song>-g<ground>.notes for every song and each of its Grounds that plays anything (Ground 0 is the first), and
-// prints a line of counts for each file. Songs: the 34 Starters by their card number (as render_song's STARTER), then demo (DemoSet's
+// prints a line of counts for each file. Songs: the 35 Starters by their card number (as render_song's STARTER), then demo (DemoSet's
 // project, each Ground), demosong (the same as its song row, once through: demosong-row.notes), default, demov0, exact and stress.
 // Scenarios, each set before PLAY (kScenarios below): home, key+2, key+7, scale-swap, scale-pent, base+1, root+12, root+3, wander, fill.
 // Environment: ONLY=<song> one song; BARS=<n> how long a Ground plays (32); VIA=instrument the notes as the whole Instrument is handed

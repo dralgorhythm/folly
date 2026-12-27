@@ -3,6 +3,7 @@
 // one and drive it against fakes (mirror tests/app/test_record_session, tests/app/test_card_slots). Here: several modes are built over the stub, their eight
 // knob bindings are asked for, RecordMode's cells are read off a real RecordSession over a fake Recorder, and the typed lock transitions on PanelState are
 // checked. Run: ctest --test-dir tests/build
+#include <algorithm>
 #include <stdio.h>
 #include <string.h>
 
@@ -749,14 +750,28 @@ int main() {
         ok(!gr.lanes[other].over && wm.give(other, on) && gr.lanes[other].channel == part && gr.lanes[other].combine == COMB_AGREE, "out and in again: the part and what its steps do are as they were");
         pick(-1);
         ok(h.over && h.world != on && worlds::find(gr.worlds[on].type), "a World others are in stays when one lane goes to another");
+        // every slot full, and a lane in each: nothing may be pushed out
         gr.lanes[7].over = 1;
         gr.lanes[7].world = h.world;
-        const core::UnitId a = gr.worlds[0].type, b = gr.worlds[1].type;
+        std::set<int> full = {-1};
+        core::UnitId were[cap::kWorldSlots];
+        for (int w = 0; w < cap::kWorldSlots; ++w) {
+            for (int p = 1; !worlds::find(gr.worlds[w].type); ++p)   // (one that no other slot holds)
+                if (std::none_of(gr.worlds, gr.worlds + cap::kWorldSlots, [&](const WorldSetup& o) { return o.type == worlds::atPlace(p)->id; })) gr.worlds[w].type = worlds::atPlace(p)->id;
+            were[w] = gr.worlds[w].type;
+            full.insert(w);
+            bool held = false;
+            for (int l = 0; l < cap::kLanes; ++l) held = held || (l != lane && gr.lanes[l].over && gr.lanes[l].world == w);
+            for (int l = 0; !held && l < cap::kLanes; ++l)
+                if (l != lane && l != 8 && !gr.lanes[l].over) { gr.lanes[l].over = 1; gr.lanes[l].world = (uint8_t)w; held = true; }
+        }
         const int seven = h.world;
         wm.entered();
         std::set<int> stops;
         for (int i = 0; i < 2 * worlds::places(); ++i) { pick(i < worlds::places() ? -1 : 1); stops.insert(worldOfLane(h)); }
-        ok(gr.worlds[0].type == a && gr.worlds[1].type == b && stops == std::set<int>({-1, 0, 1}), "both Worlds are others' too: the knob goes between NO WORLD and those, and neither goes");
+        bool stay = true;
+        for (int w = 0; w < cap::kWorldSlots; ++w) stay = stay && gr.worlds[w].type == were[w];
+        ok(stay && stops == full, "every World is others' too: the knob goes between NO WORLD and those, and none goes");
         (void)wm.give(lane, seven);
         gr.lanes[7].over = 0;
         setSource(gr.lanes[8], SRC_FOLLOW);

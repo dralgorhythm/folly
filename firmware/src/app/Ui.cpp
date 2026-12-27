@@ -828,7 +828,7 @@ int Ui::faces() const {
     const Place p = place();
     if (p == Place::Mix) return mixPages().run().n;
     if (onWires()) return wholeFacesOf(p);
-    if (p == Place::World) return 1;   // (the arrows show the other World: the scene says which, not the place)
+    if (p == Place::World) return 1;   // (the arrows show the Ground's Worlds: the scene says which, not the place)
     return p == Place::Count ? 1 : facesOf(p, sound().engine);
 }
 
