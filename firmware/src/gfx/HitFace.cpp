@@ -20,7 +20,7 @@ using art::kPx;
 
 constexpr uint32_t kDim = 0xc8bca8, kRule = 0x241e19, kHot = 0xfff6e6, kTwo = 0x5cb8b0;
 constexpr int kTop = 87, kH = 366, kFoot = kTop + kH - 30;
-constexpr float kRate = 48000.0f;
+constexpr float kRate = 48000.0f;   // (the picture's own: at the board's 44.1 kHz the shapes look the same)
 constexpr int kSeg = 16;            // the most render() takes
 constexpr int kRowCols = kWaveCols / 2;   // a drawn hit is a bar two art pixels wide, so its low and high ends fill one Wave
 constexpr int kMs = 60, kSlowMs = 700, kHead = 6;   // near enough to see the pitch fall, cycle by cycle; the head runs over it in slow motion
