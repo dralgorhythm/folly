@@ -7,11 +7,11 @@
 //   POSITION  where the mallet comes down, the middle to the edge; the modes it misses there fade
 //   HARDNESS  the core of the mallet's head: big and soft, to small and hard
 //   VEL HARD  the wool round it: as thick as a soft stroke is softer than a hard one. A hit comes down with as much of the core as it is hard
-//   BOUNCE    how often it falls again, each time lower and sooner; the dashes beside it stand where it turns round
-//   RISE      how close it hangs over the skin, and how long it leans in at a hit while the rings swell
+//   BOUNCE    how often it falls again, each time lower and sooner; the flat rings on the water beside it are as a skimmed stone leaves them, as far apart and as small
+//   RISE      how far the skin gives under it, and how slowly it comes down and leans in at a hit while the rings swell
 //   SCATTER   the worn patch on the skin round POSITION: every hit lands inside it
 //   NOISE     the leaves the stroke throws up, and BURST how far they go and how large
-//   NOISE TONE   the leaves again: low and dark brown, to high and pale gold
+//   NOISE TONE   the leaves again: low and brown, to high and gold
 //   BEND      the koi's leap, over the water or under it, and BEND TIME how far it carries
 // A hit brings the mallet down, stirs the leaves and lights the rings from the rock outwards, each until its own mode is over. The koi leaps with some
 // of them, and swims back under the water before it leaps again.
@@ -28,9 +28,11 @@ namespace {
 namespace md = engines::modal;
 
 constexpr int kMiddle = 480, kRock = 345, kRingY = 352, kShore = 192, kFishX = 690, kFishY = 402;
-constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kWool = 0xd0a878, kWoolDark = 0xa87850, kStain = 0x7c5438, kPale = 0x90b4a0, kBrown = 0x5a3020, kGold = 0xffe08a;
+constexpr uint32_t kLit = 0xfff4dc, kWater = 0x20585c, kWool = 0xd0a878, kWoolDark = 0xa87850, kStain = 0x7c5438, kPale = 0x90b4a0, kBrown = 0x6a3a22, kRust = 0xd87838, kGold = 0xffe08a;
 constexpr int kReeds = 6, kThrown = 14, kFallen = 40;
 constexpr float kRingMs = 45.0f;
+constexpr int kSkims = 6, kSkimY = 300;       // the skimmed stone's rings
+constexpr float kHangs = 48.0f, kFalls = 70.0f;   // px the mallet waits over the skin, and how high a whole fall would take it
 
 // The first six modes of each material, in octaves over the lowest (the engine's ratios), and the last of them: STRETCH spreads all by one reach.
 struct Body { float octave[kReeds]; int n; };
@@ -45,6 +47,7 @@ static_assert(sizeof kBodies / sizeof kBodies[0] == md::kBell + 1, "a body per M
 constexpr Figure kFigures[] = {{3, 4, 62, 47}, {71, 6, 46, 46}, {122, 19, 64, 33}, {190, 19, 64, 33}, {259, 0, 54, 51}};
 constexpr int16_t kSkinRow[] = {6, 6, 2, 2, 7};   // the stored row the mallet lands on
 constexpr Figure kHead = {3, 66, 18, 17}, kStick = {30, 67, 28, 28}, kKoi = {70, 66, 24, 9}, kLeaf[2] = {{100, 66, 7, 4}, {110, 66, 7, 4}};
+constexpr int kTinted = 20;   // columns on: the same two in a colour they are given
 
 uint32_t scatter(int i) { return (uint32_t)(i + 1) * 2654435761u >> 16; }
 
@@ -155,13 +158,15 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
         }
     }
     const int sx = nearest(skinAt(pos + wear * m.place)), sy = nearest(skin);
-    if (rise > 0.0f) round(cv, kMiddle + nearest((float)(sx - kMiddle) * (1.0f - 0.7f * leans)), sy + kPx, 9.0f + 63.0f * leans, 3.0f + 11.0f * leans, kWool, 40 + nearest(150.0f * leans));   // the skin gives under it
+    if (rise > 0.0f) {   // the skin gives under it, as far as its rim
+        const int half = nearest(0.39f * between(from.wide, to.wide, part));
+        round(cv, sx, sy + kPx, 9.0f + 81.0f * leans, 3.0f + 11.0f * leans, kWool, 40 + nearest(150.0f * leans), kMiddle - half, kMiddle + half);
+    }
     if (const float r = ringing(m, 100.0f, 130.0f); r > 0.05f) round(cv, sx, sy, 15.0f + 45.0f * r, 4.0f + 7.0f * r, kLit);
     // the leaves over the stroke
     if (v[md::NOISE] > 0) {
-        const float tone = (float)v[md::NOISE_TONE] * 0.001f, high = tone < 0.0f ? 1.0f + 0.65f * tone : 1.0f + 0.3f * tone;
-        const int much = nearest(230.0f * fabsf(tone));
-        const uint32_t stain = tone < 0.0f ? kBrown : kGold;
+        const float tone = (float)v[md::NOISE_TONE] * 0.001f, high = tone < 0.0f ? 1.0f + 0.65f * tone : 1.0f + 0.45f * tone;
+        const uint32_t leaf = mix(tone < 0.0f ? kBrown : kGold, kRust, nearest(255.0f * fabsf(tone)));
         const float t = 0.86f + 0.17f * ringing(m, 160.0f, 500.0f);
         const float long_ = root4((float)v[md::BURST] * 0.002f), far = 45.0f + 150.0f * long_, spin = (float)v[md::BURST] * 0.003f;
         for (int i = 0; i < kThrown; ++i) {
@@ -170,19 +175,32 @@ void autumnPond(Canvas& cv, const HitFaceIn& in, uint32_t lane) {
             const float a = kPi * ((float)i + 0.5f) / (float)kThrown + 0.25f * sinf(spin + (float)i) + 0.05f * swaying(m.runMs, 3300, (float)i), d = far * t * (0.65f + 0.35f * (float)(i % 3) * 0.5f);
             const Figure& l = kLeaf[i & 1];
             const int x = sx - 9 + nearest(1.5f * d * cosf(a)), y = sy - 12 - nearest(high * d * sinf(a)), big = nearest((40.0f + 38.0f * long_) * (float)(grown + 1));
-            cv.figure(x, y, l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, big);
-            const int w = l.w * kPx * big >> 8, h = l.h * kPx * big >> 8;
-            if (much > 0) cv.fill(x + w / 5, y + h / 5, w * 3 / 5, h * 3 / 5, stain, much, h / 4);
+            if (tone == 0.0f) cv.figure(x, y, l.w, l.h, cast, l.x, l.y, lane, up, i & 2 ? Canvas::kMirror : 0, 255, 0, 0, big);
+            else cv.figure(x, y, l.w, l.h, cast, l.x + kTinted, l.y, leaf, mix(leaf, kLit, 150), i & 2 ? Canvas::kMirror : 0, 255, 0, 0, big);
         }
     }
-    // the mallet: it has just struck, leans in for the RISE, falls again as often as BOUNCE has it, and goes back up
-    const Hops hops(v[md::BOUNCE], m.force);
-    const float since = (float)m.past[0], lies = rise + hops.overMs();
-    const float down = since < 80.0f ? ringing(m, 80.0f, 260.0f) : since < lies ? 1.0f - 0.8f * hops.lift(since - rise) : ringing(m, 80.0f + lies, 260.0f);
+    // the mallet: it comes down for as long as RISE has it and leans in, falls again as often as BOUNCE has it, and goes back up
+    const Hops hops(v[md::BOUNCE], m.force), all(v[md::BOUNCE]);
+    const auto heightAt = [&](float since, float from) {   // over the skin; `from`: where the hit found it
+        if (since < rise) return from * (1.0f - strides(since / (0.7f * rise)));
+        if (since < rise + hops.overMs()) return kFalls * hops.lift(since - rise);
+        const float back = since - (rise + hops.overMs()) - 80.0f;
+        return back > 0.0f ? kHangs * (1.0f - expf(back * (-1.0f / 260.0f))) : 0.0f;
+    };
+    const float down = ringing(m, 80.0f + rise, 260.0f), high = heightAt((float)m.past[0], heightAt((float)(m.past[1] - m.past[0]), kHangs));
     const float soft = hard * (1.0f - 0.8f * (float)v[md::VEL_HARD] * 0.001f), struck = between(hard, between(soft, hard, m.force), down);
+    if (all.keeps > 0.0f) {   // a skimmed stone's rings, away from the rock
+        float x = 268.0f, far = 78.0f, size = 1.0f;
+        for (int i = 0; i < kSkims && size > 0.08f; ++i, x -= far, far *= all.keeps, size *= all.keeps) {
+            const float rx = 7.0f + 30.0f * size, ry = 3.0f + 7.5f * size;
+            for (int k = -2; k <= 2; ++k) {   // count-ok: five strokes a side, the outer ones lower
+                const float at = 0.38f * (float)k, h = ry * sqrtf(1.0f - at * at * 1.5f), wide = 0.4f * rx * (k == 0 ? 1.0f : 0.85f);
+                for (int side = -1; side <= 1; side += 2) cv.fill(nearest(x + rx * at - 0.5f * wide), kSkimY + nearest((float)side * h), nearest(wide), kPx, side < 0 ? kPale : kLit, 210);
+            }
+        }
+    }
     const int rests = nearest(36.0f - 21.0f * struck);
-    Hops(v[md::BOUNCE]).marks(cv, sx - 48, sy - rests, 60, kLit);
-    mallet(cv, cast, sx, sy - rests - nearest((1.0f - down) * (48.0f - 40.0f * leans) + 12.0f * pos), struck, soft);
+    mallet(cv, cast, sx, sy - rests - nearest(high + 12.0f * pos), struck, soft);
 }
 
 }  // namespace scenes

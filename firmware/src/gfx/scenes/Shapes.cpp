@@ -44,7 +44,7 @@ float bout(uint32_t ms, uint32_t from, uint32_t to) {
     return s * s;
 }
 
-void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha) {
+void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha, int from, int to) {
     constexpr int kHalf = 216;
     int16_t *const lo = gColumns.a, *const hi = gColumns.b;
     static const uint8_t pick[2 * kHalf] = {};
@@ -55,7 +55,8 @@ void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha
         lo[half + i] = lo[half - 1 - i] = (int16_t)(cy - h);
         hi[half + i] = hi[half - 1 - i] = (int16_t)(cy + h);
     }
-    cv.columns(cx - half, lo, hi, pick, 2 * half, c, c, 1, alpha);
+    const int a = from > cx - half ? from - cx + half : 0, b = to < cx + half ? to - cx + half : 2 * half;
+    if (b > a) cv.columns(cx - half + a, lo + a, hi + a, pick, b - a, c, c, 1, alpha);
 }
 
 Passing::Passing(int first, uint32_t runMs, float loud) {
@@ -90,15 +91,6 @@ float Hops::overMs() const {
     while (high > engines::exciter::kHopLeast && gap > engines::exciter::kGapLeastMs) { all += gap; gap *= keeps; high *= keeps; }
     return all;
 }
-void Hops::marks(Canvas& cv, int x, int y, int tall, uint32_t c) const {
-    constexpr int kMarks = 5;
-    float high = keeps;
-    for (int i = 0; i < kMarks && (high > 0.1f || (i == 0 && high > 0.0f)); ++i, high *= keeps) {
-        const int w = 3 + nearest(51.0f * high);
-        cv.fill(x - w, y - nearest((float)tall * high), w, kPx, c, nearest(110.0f + 145.0f * high));
-    }
-}
-
 float stair(float at, float tall, float hard) {
     const float n = at / tall, k = floorf(n), edge = 0.5f + (n - k - 0.5f) * (1.0f + 11.0f * hard);   // the edge is half way between two floors
     return tall * (k + (edge < 0.0f ? 0.0f : edge > 1.0f ? 1.0f : edge));
