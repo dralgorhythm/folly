@@ -20,7 +20,8 @@ struct KeyHolds {
     int page = 0, soundPage = 0;      // where the knob key went down; the page L left
     int knobPage = 0;                 // the page the knobs behind were tapped to stay on (Ui::spotShown)
     bool knobDown = false, stayed = false;   // the knob key is down; the knobs behind were on show before it went down
-    uint8_t others = 0;                  // the knobs it changes on the page on show, a bit each
+    static constexpr uint16_t kLeaps = 1u << 8;
+    uint16_t others = 0;                 // the knobs it changes on the page on show, a bit each; kLeaps: one goes farther with it
     Mode mode = Mode::Play;
     bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
     bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
@@ -36,8 +37,7 @@ struct KeyHolds {
     int front = -1;                      // the sound page the knob key turned over: what lies behind it is on show; -1: none
     bool seen = false;                   // ... and one of those knobs has turned: their own scene is there, until the key is let go
     int8_t rolled = -1;                  // a lane key that went down right after L, C, P, the small ring or the dot
-    int8_t spent = -1;                   // the knob that was turning when a borrowed page went
-    uint32_t spentAt = 0, verbAt = 0, verbUp = 0, okAt = 0;
+    uint32_t verbAt = 0, verbUp = 0, okAt = 0;
     bool okWaits = false;                // three bars is down, and does its work when it comes up or C, P or the small ring didn't follow
     bool verbDid = false, marked = false;   // the held verb has worked on a lane; on what the page marks
     uint32_t pickAt = 0;                 // when + or - went down last, and which of them are down, a bit each

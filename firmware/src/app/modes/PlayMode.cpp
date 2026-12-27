@@ -8,17 +8,6 @@
 
 namespace app {
 
-namespace {
-constexpr int8_t kAllReso = FxMode::pack(FX_PUNCH, kPunchReso), kAllPump = FxMode::pack(FX_COMP, kFxDuckDepth), kAllWidth = FxMode::pack(FX_PUNCH, kPunchWidth);
-}
-
-// A RESO behind a FILTER that is off is not heard: the lane's, or everything's
-bool PlayMode::needsFilter(const Bind& b) const {
-    const Sound& so = p_.sound();
-    if (b.id == FxMode::LaneColour) return !engines::colour::filterOpen(so.colour[engines::colour::FILTER]) && !moved(so.movers, cap::kMovers, MTGT_FILTER);
-    return b.id == FxMode::FxParam && b.arg == kAllReso && !punchAmount(p_.project().fx.punch[kPunchAmount]);
-}
-
 void PlayMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings' signature, the panel's eight knobs
     const int s = p_.ps.sel;
     if (p_.ps.knobKey) {   // what lies behind each of them
@@ -39,14 +28,6 @@ void PlayMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindin
 bool PlayMode::counted() const { return heardFrom(p_.lane()) <= SRC_EUCLID || heardFrom(p_.lane()) == SRC_PHRASE; }
 
 bool PlayMode::describe(const Bind& b, int, Cell& c) const {
-    if (b.id == FxMode::LaneColour || (b.id == FxMode::FxParam && b.arg != FxMode::pack(FX_PUNCH, kPunchAmount))) {
-        fx_.describe(b, c);
-        c.idle = needsFilter(b) || (b.arg == kAllPump && b.id == FxMode::FxParam && !fx_.anyDuck());
-        if (b.id == FxMode::LaneColour || b.arg == kAllWidth) return true;
-        c.label.clear();
-        c.label.add(b.arg == kAllReso ? "ALL RESO" : "ALL PUMP");
-        return true;
-    }
     if (fx_.describeBand(b, c)) return true;
     if (b.id != Thin) return false;
     const int v = p_.lane().rests;
@@ -82,11 +63,7 @@ void PlayMode::thin(int d) {
 }
 
 bool PlayMode::apply(const Bind& b, int d) {
-    if (b.id == FxMode::FxParam || b.id == FxMode::LaneColour) {
-        fx_.apply(b, d);
-        if (needsFilter(b)) p_.say(Toast::TurnFirst, engines::colour::kParamDefs[engines::colour::FILTER].name);
-        return true;
-    }
+    if (fx_.applyBand(b, d)) return true;
     if (b.id != Thin) return false;
     thin(d);   // (greyed where it has nothing to rest: describe)
     return true;

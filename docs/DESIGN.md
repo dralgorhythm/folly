@@ -34,7 +34,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L24 | Swing stretches the whole step, and ratchets, arpeggios, slices and gates inside it stretch with it |
 | L25 | Chance is dealt from the Ground's seed, so a song plays the same from every PLAY; a reseed is the way to new dice |
 | L26 | A card may have a LIFE in bars; when it ends the card lifts itself on the bar line, as a hand would |
-| L27 | Two hands. The left corner key (KNOBS, a ring with a line) is for the knobs and the right one (SHIFT, nine dots) for the keys, and neither does the other's job. A key that comes up with nothing used was a tap; one that was used while down was a hold. A page held and used is borrowed, and springs back. One slow click is one step on every knob, and a quick turn crosses it (`app/KeyFeel.h`, ctest two_hands, knob_feel) |
+| L27 | Two hands. The left corner key (KNOBS, a ring with a line) is for the knobs and the right one (SHIFT, nine dots) for the keys, and neither does the other's job. KNOBS shows the knobs that lie behind the page's own, on every page that has any: held, while it is held; tapped, until it is tapped again or another page is opened; a page with none says so. A key that comes up with nothing used was a tap; one that was used while down was a hold. A page held and used is borrowed, and springs back. One slow click is one step on every knob, and a quick turn crosses it (`app/KeyFeel.h`, ctest two_hands, knob_feel) |
 | L28 | SHIFT + a key is that key's job for everybody, the same on every page: HOME the song, SOUNDS a kit, STEPS and NOTES the lane keys, MUTE the break, PLAY the whole song, three bars a save (`app/UiBand.cpp`). A key with nothing for everybody does what it does alone |
 
 ## Choices of feel (T)

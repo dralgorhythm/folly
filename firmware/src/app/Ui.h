@@ -450,10 +450,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void openLevel(bool on);
     int levelPage() const;
     void knobKeyDown();
-    void turnLeft();
     void turnOver();
     void turnBack();
-    uint8_t othersHere();
+    uint16_t othersHere();
     void knobsFollow();
     void knobsFront();      // the page's own knobs again
     void knobKeyUp();
@@ -476,7 +475,13 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void verbTap(Key k);
     void verbLane(int i);
     void verbPress(int i);
-    bool turnSpent(int enc);         // ... of a turn that began on a page given back
+    struct KnobHere {   // what stands in a knob's place
+        uint32_t place = 0, bind = 0;
+        bool operator==(const KnobHere& o) const { return place == o.place && bind == o.bind; }
+    };
+    struct Turning { KnobHere on; uint32_t at = 0u - feel::kSpentMs, strayed = 0; bool strays = false; } turns_[8];   // the knob each turn began on, its last click, and since when its clicks are dropped
+    KnobHere knobHere(int enc) const;
+    bool turnStrays(int enc);
     void emptyGroundKey();
     void knobHome(int enc, const Bind& b, const char* name);
     // The page's own knob that stands in each place, or null: as the page has them. A Bind from bindings() is already in its place; an index into a page's own table is
@@ -726,7 +731,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t learnedAt_ = 0;    // when a controller was last given a knob
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold() ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : holds_.others >> enc & 1) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold() ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob(const char* name);   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);

@@ -98,14 +98,18 @@ class Reader : public Rig {
 
     // ---- the hands
     void hold(const char* key) { const Key k = keyCalled(key); done_.insert(std::string("key:") + key); touched(k); from_[k] = here(); held_[k] = sv.now; { const HeapSealed s; ui->keyDown(k); } rest(60); }
-    void letGo(const char* key) {
+    void letGo(const char* key) {   // (KNOBS up sooner, and nothing used, was a tap)
+        if (keyCalled(key) == Key::Spare) rest(app::feel::kTapMs);
+        lift(key);
+    }
+    void lift(const char* key) {
         const Key k = keyCalled(key);
         if (held_.count(k) && sv.now - held_[k] > 400) { tell(k, app::keymap::How::Hold, here()); if (from_[k] != here()) tell(k, app::keymap::How::Hold, from_[k]); }   // (a page borrowed: a gesture of the page it was held on)
         held_.erase(k);
         { const HeapSealed s; ui->keyUp(k); }
         rest(60);
     }
-    void press(const char* key) { hold(key); letGo(key); rest(380); }
+    void press(const char* key) { hold(key); lift(key); rest(380); }
     void with(const char* held, const char* key) { hold(held); press(key); letGo(held); }
     void turned(const char* key) { const KeysAre to = keyCalled(key) == Key::Sub ? KeysAre::Steps : keyCalled(key) == Key::Osc2 ? KeysAre::Notes : KeysAre::Chords; if (ui->keysAre() != to || (to == KeysAre::Notes && ui->mode() != Mode::Notes)) { if (to == KeysAre::Notes) open(key); if (ui->keysAre() != to) with("SHIFT", key); } is(ui->keysAre() == to, std::string("SHIFT and ") + key + ": the lane keys are its"); }
     void laneDown(int n) { touched(app::keymap::kLaneKeys); laneAt_ = sv.now; laneDown_ = true; const HeapSealed s; ui->layerDown(n - 1); }   // lane key 1 to 10
@@ -299,11 +303,17 @@ void readPanel() {
     for (const char* k : {"ALL RESO", "ALL PUMP", "WIDTH", "REVERB", "RESO", "PUMP", "PAN"}) r.is(r.knob(k), std::string(k) + " behind the others");
     r.letGo("KNOBS");
     r.is(r.knob("TEMPO"), "and TEMPO when it goes up"); r.wait(400);
+    r.press("KNOBS"); r.is(r.knob("SWING"), "a tap leaves them"); r.lane(2); r.is(r.knob("SWING") && r.knob("PAN"), "on another lane too"); r.press("KNOBS"); r.is(r.knob("TEMPO"), "until it is tapped again");
+    r.press("KNOBS"); r.press("MIX"); r.is(r.knob("PAN") && !r.knob("WIDTH"), "or another page is opened"); r.press("HOME");
+    r.with("SHIFT", "MIX"); r.press("KNOBS"); r.is(has(toast(r), "NOTHING BEHIND"), "a page with nothing behind says so: " + toast(r)); r.press("HOME"); r.lane(1);
+    r.at("has the same four on top");
+    r.press("HAND"); r.hold("KNOBS"); r.is(r.knob("SWING") && r.knob("WIDTH") && r.knob("LANDS"), "HOME's four and LANDS on HAND"); r.letGo("KNOBS"); r.press("HOME");
     r.at("what each mover moves, and what moves it");
     r.press("MOD"); r.hold("KNOBS"); r.is(r.knob("TO") && r.knob("SOURCE"), "TO and SOURCE behind the balloons"); r.letGo("KNOBS");
-    r.at("the same page for the whole mix, in gold");
+    r.at("of the whole mix, in gold");
     r.front("MIX");
-    for (const char* k : {"MAIN", "MONO LOW"}) { r.hold("KNOBS"); r.is(r.knob(k), std::string(k) + ", everything's"); r.letGo("KNOBS"); r.is(!r.knob(k), "and the lane's again"); if (!r.knob("TILT")) r.face(2); }
+    r.hold("KNOBS"); r.is(r.knob("WIDTH") && r.knob("LOW FREQ") && r.knob("HIGH FREQ") && !r.knob("PAN") && !r.ui->wholeMix(), "the lane's three on MIX"); r.letGo("KNOBS"); r.is(r.knob("PAN"), "and the first are back");
+    r.face(2); r.hold("KNOBS"); r.is(r.knob("MONO LOW"), "the EQ of everything"); r.letGo("KNOBS"); r.is(!r.knob("MONO LOW"), "and the lane's again");
     r.press("HOME");
     r.at("On the sound pages of a PRISM lane");
     {
@@ -327,7 +337,6 @@ void readPanel() {
     r.hold("KNOBS"); r.is(r.knob("ROTATE") && !r.knob("FILL"), "ROTATE in its place"); r.letGo("KNOBS"); r.press("UNDO");
     r.press("WORLD"); r.turn("LANE IN", 1); r.wait(400); r.hold("KNOBS"); r.is(r.knob("PRESET"), "on WORLD, how it runs"); r.letGo("KNOBS"); r.press("UNDO");
     r.press("FX"); r.hold("KNOBS"); r.is(r.knob("EFFECT"), "on FX, which effect"); r.letGo("KNOBS");
-    r.press("HAND"); r.hold("KNOBS"); r.is(r.knob("LANDS"), "on HAND, where things land"); r.letGo("KNOBS");
     r.with("SHIFT", "FX");
     r.press("KNOBS"); r.is(r.knob("MODEL"), "on a gold effect, which model, and a tap leaves it up"); r.press("KNOBS"); r.is(!r.knob("MODEL"), "until it is tapped again");
     r.hold("KNOBS"); r.is(r.knob("MODEL"), "held"); r.wait(600); r.letGo("KNOBS"); r.is(!r.knob("MODEL"), "it closes when you let go");
@@ -1142,7 +1151,7 @@ void readMix() {
     r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::Scope && r.knob("PAN"), "SCOPE, with MIX's knobs");
     r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::LaneEq && r.knob("MID"), "the lane's EQ");
     r.with("SHIFT", "MIX"); r.is(r.ui->wholeMix() && r.knob("WIDTH"), "gold"); r.press("MIX"); r.is(!r.ui->wholeMix() && r.knob("MID"), "the lane again, on the page it was left on"); r.press("FACE ON");
-    r.is(r.knob("PAN"), "the lane's"); r.hold("KNOBS"); r.is(r.knob("WIDTH") && !r.knob("PAN"), "everything's"); r.letGo("KNOBS"); r.is(r.knob("PAN"), "and the lane's again");
+    r.is(r.knob("PAN"), "the lane's"); r.hold("KNOBS"); r.is(r.knob("WIDTH") && r.knob("LOW FREQ") && r.knob("HIGH FREQ") && !r.ui->wholeMix(), "the lane's, behind them"); r.letGo("KNOBS"); r.is(r.knob("PAN"), "and the first again");
     r.at("hold their lane keys and turn a knob");
     const Sound a = r.sound(0), b = r.sound(2);
     r.laneDown(1); r.laneDown(3); r.turn("LEVEL", -4); r.laneUp(1); r.laneUp(3);
@@ -1150,9 +1159,9 @@ void readMix() {
     r.is(level(r.sound(0)) < level(a) && level(r.sound(2)) < level(b), "they move together");
     r.wait(2000); r.press("UNDO"); r.is(level(r.sound(0)) == level(a) && level(r.sound(2)) == level(b), "one UNDO takes them all back");
     const auto main4 = [&](int apart) { const int was = r.pj->master; for (int i = 0; i < 4; ++i) { r.wait(apart); r.ui->handTurn(7, -1); } r.wait(500); const int by = was - r.pj->master; r.pj->master = (int16_t)was; return by; };
-    r.hold("KNOBS"); r.wait(400);
+    r.with("SHIFT", "MIX"); r.wait(400);
     const int slowly = main4(200), quickly = main4(15);
-    r.letGo("KNOBS"); r.wait(400);
+    r.press("MIX"); r.wait(400);
     r.is(slowly == 4 && quickly > 2 * slowly, "four clicks of MAIN, slow and quick");
     r.at("to hear that lane alone");
     const auto alone = [&] { r.hold("MUTE"); r.laneDown(3); r.wait(700); r.laneUp(3); r.letGo("MUTE"); };
@@ -1161,7 +1170,7 @@ void readMix() {
     alone(); r.is(r.ui->laneHeard(0) && r.ui->laneHeard(1), "the same again: the others are back");
     r.at("The last thing before the sockets is a limiter");
     const int main = r.pj->master;
-    r.hold("KNOBS"); r.turn("MAIN", -5); r.letGo("KNOBS"); r.wait(400); r.is(r.pj->master < main, "MAIN down");
+    r.with("SHIFT", "MIX"); r.turn("MAIN", -5); r.press("MIX"); r.wait(400); r.is(r.pj->master < main, "MAIN down");
     r.at("then {{key:FACE ON}} goes round its pages");
     r.with("SHIFT", "MIX"); for (const int page : {MixPages::Whole, MixPages::Eq, MixPages::Comp, MixPages::Pump}) { r.is(r.ui->mixPages().page() == page, "page " + std::to_string(page)); r.press("FACE ON"); }
     r.is(r.ui->face() == 0, "and round again");

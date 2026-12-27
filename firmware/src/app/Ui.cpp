@@ -591,8 +591,11 @@ void Ui::kitHome() {
 }
 
 void Ui::handTurn(int enc, int clicks) {
-    if (clicks) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);
+    const bool known = clicks && enc >= 0 && enc < 8;
+    if (known && turnStrays(enc)) return;
+    if (clicks) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);   // (one feel on every page: app/KeyFeel.h)
     turn(enc, clicks);
+    if (known) turns_[enc].on = knobHere(enc);   // (after it: a knob may change what stands in its own place)
 }
 
 // MOD or I is down and a knob that can't be reached was turned: the player used the hold and was told why, so letting go opens nothing
@@ -607,7 +610,6 @@ void Ui::turn(int enc, int detents) {
 #if DBOY_BOARD_SESSION
     gLastControl = 100 + enc;
 #endif
-    if (turnSpent(enc)) return;
     okNow();
     songs_.whole();
     ownSounds();
@@ -3194,8 +3196,7 @@ void Ui::tick() {
     else songKitStage(pj_, tp_);
     if (songKitSeen_ != tp_.songKit.moved) { songKitSeen_ = tp_.songKit.moved; engine_.wavesChanged(); ensurePage(); dirty(); }   // the song changed the kit
     settle();
-    if (const bool one = stepKnobs(); one != stepKnobs_) {   // the knobs have just gone back to the lane: a hand still turning one meant the step
-        if (stepKnobs_ && stepMode_.house() && turnEnc_ >= 0 && clock_.nowMs() - turnAt_ < feel::kSpentMs) { holds_.spent = turnEnc_; holds_.spentAt = clock_.nowMs(); }
+    if (const bool one = stepKnobs(); one != stepKnobs_) {
         stepKnobs_ = one;
         dirty();
     }

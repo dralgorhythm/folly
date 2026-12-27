@@ -410,6 +410,7 @@
     X(NothingCopied, "NOTHING COPIED: C COPIES THE LANE") \
     X(NothingMarked, "NOTHING MARKED HERE") \
     X(KnobsWait, "LET GO OF @ TO TURN A KNOB") \
+    X(KnobRests, "ANOTHER KNOB NOW: LET GO, THEN TURN") \
     X(NoChordHere, "NO CHORD HERE YET") \
     X(ChordCopied, "CHORD # COPIED") \
     X(NoChordCopied, "NO CHORD COPIED: HOLD C, PRESS " GLYPH_OK) \

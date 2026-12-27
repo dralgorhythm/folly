@@ -11,7 +11,7 @@ constexpr uint32_t kTapMs = 350;       // let go sooner, with nothing else touch
 constexpr uint32_t kGroundsMs = 250;   // L held this long: the lane keys are the Grounds (a lane key rolled onto a quick L still plays its lane)
 constexpr uint32_t kTogetherMs = 80;   // C, P or the small ring this long before a step's key: two fingers that meant one press, and the step was held first
 constexpr uint32_t kSlipMs = 150;      // the dot this soon after + or - went down, its neighbours: a slip of the finger
-constexpr uint32_t kSpentMs = 300;     // a borrowed page let go in the middle of a turn: that knob does nothing until it has rested this long
+constexpr uint32_t kSpentMs = 300;     // a knob at rest this long begins a new turn (Ui::turnStrays)
 constexpr uint32_t kThoughtMs = 1000;  // a key that acts on its release, held this long with nothing used: the player thought better of it
 constexpr uint32_t kHandOpensMs = 150;  // three bars this soon after C, P or a dot let go belongs to that hand, and does nothing of its own
 

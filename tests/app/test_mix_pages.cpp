@@ -111,6 +111,7 @@ void turnsEvery(int page, void (*set)(FxSettings&), std::set<std::string>& moved
         for (int i = 0; i < FxMode::kKnobs; ++i) {
             Open o(page);
             set(o.fx());
+            if (up && !o.r.ui->mixPages().level()) continue;
             if (up) o.r.key(Key::Spare);
             if (o.label(i).empty()) continue;
             const FxSettings was = o.fx();

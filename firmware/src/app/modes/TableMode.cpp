@@ -114,7 +114,7 @@ bool TableMode::describe(const Bind& bd, int, Cell& c) const {
 }
 
 bool TableMode::apply(const Bind& bd, int d) {
-    if (fx_.apply(bd, d)) return true;
+    if (fx_.applyBand(bd, d)) return true;
     if (bd.id == Lands) {
         lands_ = (core::LandGrid)clampi((int)lands_ + signOf(d), (int)core::LandGrid::Step, (int)core::LandGrid::Bar);
         p_.dirty();

@@ -62,7 +62,7 @@ const TIPS = {
   COPY: "C: the lane. Held, with three bars: the one thing the page marks. With SHIFT, the Ground", PASTE: "P: onto the lane. Held, with three bars: where the page marks. With SHIFT, the Ground",
   MUTE: "M on the left: mutes the lane. Hold it and tap lanes", FILL: "F on the left: a fill for as long as you hold it",
   TEMP: "S on the left: hold it and turn knobs. Let go, and they go back",
-  KNOBS: "the ring with a line: hold it and turn for big steps. On WORLD and FX it opens the choice, on MIX the whole mix",
+  KNOBS: "the ring with a line: hold it, or tap it, and each knob is the one that lies behind it. On WORLD and FX it opens the choice",
   PROJECTS: "F on the right: the songs. OK loads, SHIFT + OK saves. With SHIFT, the MIDI and SYNC sockets", SOUNDS: "D: tries sounds in the song. OK keeps one",
   MIX: "the double ring: where this lane sits in the mix. With SHIFT, the whole mix",
   WORLD: "the sine wave: the world that plays this lane. Hold it and tap lanes: into the world, or out", NOTES: "the tuning fork: which notes this lane plays. Hold it, and the lane keys are its notes; with SHIFT they stay so",

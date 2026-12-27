@@ -792,8 +792,9 @@ NoteNotKept: You heard the note, but this lane's sample is cut in slices, and it
 RecOnNotes: On {{key:STEPS}} a lane key switches a step, so there is nothing to record. Press {{key:NOTES}}, or play on {{key:HOME}}.
 OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
 StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
-HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
-HoldForType: You tapped {{key:KNOBS}} on EXCITE. Hold it, and the top left knob is `TYPE`: it puts the lane on another engine.
+NothingBehind: This page's knobs have none behind them. {{key:KNOBS}} changes nothing here.
+KnobsStay: You tapped {{key:KNOBS}}, so the knobs that lie behind this page's stay on show. Tap it again for the first ones, or open another page.
+KnobStays: You are holding {{key:TEMP}}, and this knob won't go home when you let go. {{key:UNDO}} takes it back.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
@@ -806,6 +807,7 @@ MusicElsewhere: This Ground has no steps yet. {{key:FACE BACK}} and {{key:FACE O
 NoPatternCopied: Copy a Ground first: {{key:SHIFT}} with {{key:COPY}}.
 NothingMarked: {{key:COPY}}, {{key:PASTE}} or {{key:CLEAR}} held with {{key:OK}} is for the one thing a page marks, and this page marks none.
 KnobsWait: {{key:COPY}}, {{key:PASTE}} and {{key:PRINT}} held are for lane keys and {{key:OK}}. Let go and the knob turns.
+KnobRests: Another knob took this place while you were turning. Let the knob rest for a moment, and the next turn is the new one's.
 NoChordHere: This berth is empty. Press a lane key to tie a chord up here, or {{key:FACE BACK}} to go to one.
 ChordCopied: Hold {{key:PASTE}} and press {{key:OK}} at another berth, and it ties up after that one.
 NoChordCopied: Copy a chord first: stand at it, hold {{key:COPY}} and press {{key:OK}}.

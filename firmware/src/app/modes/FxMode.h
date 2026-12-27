@@ -25,7 +25,8 @@ class FxMode final {
     // HOME's and HAND's upper row, the whole band: TEMPO, the FILTER everything goes through (ALL FILTER), ENERGY, MAIN
     static void bindBand(Bind b[kKnobs]);
     static void bindBandBehind(Bind b[kKnobs]);   // and behind it, while the knob key is held: SWING, ALL RESO, ALL PUMP, WIDTH
-    bool describeBand(const Bind& b, Cell& c) const;   // the one of them that is an effect's; false: not it
+    bool describeBand(const Bind& b, Cell& c) const;   // those of them that are an effect's, and the lane's RESO; false: not one
+    bool applyBand(const Bind& b, int d);
 
     // As ModeController's: false (bar: -1) for a Bind whose id is none of the two
     bool describe(const Bind& b, Cell& c) const;
@@ -43,6 +44,7 @@ class FxMode final {
     void switchOff(int fx, const char* name);   // that effect (FxOff) off while the Ground on show plays, or on again
 
    private:
+    bool needsFilter(const Bind& b) const;
     int16_t& song(int arg) const;    // its value in the song
     void stepsKeep(int arg);         // says so when the Ground's steps hold the value just turned
 

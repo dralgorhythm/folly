@@ -27,7 +27,6 @@ class PlayMode final : public ModeController {
 
    private:
     bool counted() const;   // THIN counts the lane's own steps; else what it takes is known only as it plays
-    bool needsFilter(const Bind& b) const;
     void thin(int d);
 
     Panel& p_;

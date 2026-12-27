@@ -144,17 +144,17 @@ A key that has nothing for everybody does what it does alone. Lost? Tap {{key:SH
 {{shot:shift_map|Tap SHIFT and the screen shows what every key does.}}
 
 ### KNOBS
-The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and a page shows the second eight that lie behind its knobs, or, where it has none, turns every knob in big steps and says so. Let go and the first are back. Turn one while you hold the key:
+The key in the bottom left corner is for the knobs. Hold {{key:KNOBS}} and each knob is the one that lies behind it; let go and the first are back. Tap it, and the knobs behind stay, on whichever lane you pick, until you tap it again or open another page. A page with nothing behind its knobs says so. What lies behind is a relative of the knob in front:
 
-- On HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN` under it.
+- On HOME: `SWING`, `ALL RESO`, `ALL PUMP` and `WIDTH` over the screen, and the lane's `REVERB`, `RESO`, `PUMP` and `PAN` under it. {{key:HAND}} has the same four on top, and `LANDS` last.
 - On {{key:MOD}}: what each mover moves, and what moves it.
-- On {{key:MIX}} and its `EQ`: the same page for the whole mix, in gold.
+- On {{key:MIX}}: the lane's `WIDTH` behind `PAN`, and behind `LOW` and `HIGH` the `LOW FREQ` and `HIGH FREQ` where they begin. On its `EQ`: the `EQ` of the whole mix, in gold.
 - On the sound pages of a PRISM lane: the second oscillator behind {{key:EXCITE}}, all but its `TUNE`, the second filter behind {{key:BODY}}. A DRUM lane has more of {{key:EXCITE}} there, and {{key:COLOUR}} has the `GRIT` page of a PRISM or a sampler lane.
 - On every page of {{key:EXCITE}}: `TYPE` behind the top left knob, which puts the lane on another engine.
 
-On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place. On {{key:HAND}} it has `LANDS`, and on the song's page the changes in the part you picked.
+On {{key:WORLD}}, {{key:FX}} and the gold effects it opens a page above the knobs: how the world runs, which effect, which model. Tap it and the choice stays until you tap again; hold it and the choice closes when you let go. On {{key:STEPS}}, where a phrase plays, it puts `ROTATE` in `FILL`'s place. On the song's page it has the changes in the part you picked.
 
-Without it, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
+On every page, a slow turn moves a knob by one with each click, and a quick turn goes from one end to the other.
 
 To put a knob of a sound, an effect, the mix or a world back to its plain setting, hold {{key:CLEAR}} and turn it a little.
 
@@ -560,7 +560,7 @@ While it plays, a knob that something moves shows it on its own page: the bar en
 
 {{key:MIX}} is a paper theatre, and the hills on its stage are what you hear: low notes at the left, high ones at the right. The lane you picked stands in front, in its own colour, and the other nine are one ridge far behind it. `PAN` makes its hill lean, `DELAY` puts echoes behind it, `REVERB` brings mist, and at `PUMP` the sun comes up with each kick and the hill bows.
 
-The eight knobs are for that lane, and {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`. Hold {{key:SHIFT}} and press {{key:MIX}}, and the stage turns gold: now the knobs are for everything you hear. {{key:MIX}} alone brings you back to the lane. For one quick turn, hold {{key:KNOBS}} on the lane's stage: it is gold until you let go.
+The eight knobs are for that lane, and {{key:FACE ON}} goes on to its `SCOPE` and its `EQ`. Hold {{key:SHIFT}} and press {{key:MIX}}, and the stage turns gold: now the knobs are for everything you hear. {{key:MIX}} alone brings you back to the lane. {{key:KNOBS}} never leaves the lane: it brings `WIDTH`, `LOW FREQ` and `HIGH FREQ`.
 
 `SCOPE` shows the same lane as an oscilloscope would. A boat crosses in two bars and leaves land behind it, high where the lane was loud, measured against its own loudest hit. So each hit has its outline: a kick is a cliff, a bell a long slope. The light on the hills is how bright the sound is. The water in front is its wave, held still. The knobs are the lane's, as on `MIX`, and each one changes the picture.
 

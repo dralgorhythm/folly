@@ -56,10 +56,27 @@ void FxMode::bindBandBehind(Bind b[kKnobs]) {
     setBind(b, 3, FxParam, pack(FX_PUNCH, kPunchWidth));
 }
 
+// A RESO behind a FILTER that is off is not heard: the lane's, or everything's
+bool FxMode::needsFilter(const Bind& b) const {
+    const Sound& so = p_.sound();
+    if (b.id == LaneColour) return !engines::colour::filterOpen(so.colour[engines::colour::FILTER]) && !moved(so.movers, cap::kMovers, MTGT_FILTER);
+    return b.id == FxParam && b.arg == pack(FX_PUNCH, kPunchReso) && !punchAmount(p_.project().fx.punch[kPunchAmount]);
+}
+
 bool FxMode::describeBand(const Bind& b, Cell& c) const {
     if (!describe(b, c)) return false;
+    c.idle = c.idle || needsFilter(b);
+    if (b.id == LaneColour || b.arg == pack(FX_PUNCH, kPunchWidth)) return true;
+    const bool pump = b.arg == pack(FX_COMP, kFxDuckDepth);
+    if (pump) c.idle = !anyDuck();
     c.label.clear();
-    c.label.add("ALL ").add(fxLabel(p_.project().fx, FX_PUNCH, kPunchAmount));
+    c.label.add("ALL ").add(pump ? "PUMP" : b.arg == pack(FX_PUNCH, kPunchReso) ? "RESO" : fxLabel(p_.project().fx, FX_PUNCH, kPunchAmount));
+    return true;
+}
+
+bool FxMode::applyBand(const Bind& b, int d) {
+    if (!apply(b, d)) return false;
+    if (needsFilter(b)) p_.say(Toast::TurnFirst, engines::colour::kParamDefs[engines::colour::FILTER].name);
     return true;
 }
 
