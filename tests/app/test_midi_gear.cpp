@@ -1118,6 +1118,10 @@ static void lanesOut() {
         ok(!r.control.pop(e), "its own patch, back by a slow way, is no song change");
         r.send(midi::Type::ProgramChange, 2, 5); r.blocks(1);
         ok(r.control.pop(e) && e.data1 == 5, "another machine's is");
+        r.pj->sounds[0].out.patch = 0; r.pj->sounds[4].out.patch = 0; r.blocks(12);
+        r.send(midi::Type::ProgramChange, 2, 11); r.blocks(1);
+        ok(r.control.pop(e) && e.data1 == 11, "and that one too, once no lane has it");
+        r.pj->sounds[0].out.patch = 12; r.pj->sounds[4].out.patch = 99;
         r.f.patches.clear();
         r.key(Key::Play); r.seconds(1);
         ok(r.f.patches.empty(), "none while it plays");

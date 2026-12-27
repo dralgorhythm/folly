@@ -549,6 +549,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     bool outOnly(int lane) const { return pj_->sounds[lane].out.plays == app::PLAYS_OUT; }
     void keyOut(int lane, int ch, int note, int vel, int pitch);
     void tellPatch();
+    int patchOf(int lane) const;   // the patch it tells its machine, 0 none
+    bool ownPatch(const midi::Event& e) const;
     bool backIn_ = false;   // the message being read is one of Folly's own, come back
     uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
     int patchLane_ = 0;
