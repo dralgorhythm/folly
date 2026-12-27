@@ -458,6 +458,7 @@
     X(ShiftForSynth, GLYPH_KNOB " + TYPE: SYNTH LANE") \
     X(ShiftChangesInstrument, GLYPH_KNOB " + TURN CHANGES TYPE") \
     X(HoldAndTurn, GLYPH_KNOB ": HOLD IT AND TURN") \
+    X(HoldForType, GLYPH_KNOB ": HOLD IT, TOP LEFT IS TYPE") \
     X(LetGoOfTemp, "LET GO OF TEMP FIRST: LEFT S") \
     X(TakeIsOpen, "SONG NOT LOADED: A TAKE IS OPEN") \
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \

@@ -471,6 +471,7 @@
   "ShiftForSynth": " + TYPE: SYNTH LANE",
   "ShiftChangesInstrument": " + TURN CHANGES TYPE",
   "HoldAndTurn": ": HOLD IT AND TURN",
+  "HoldForType": ": HOLD IT, TOP LEFT IS TYPE",
   "LetGoOfTemp": "LET GO OF TEMP FIRST: LEFT S",
   "TakeIsOpen": "SONG NOT LOADED: A TAKE IS OPEN",
   "KitTookTweak": "NEW SOUNDS REPLACED THE KNOBS YOU HELD",

@@ -780,6 +780,7 @@ OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, an
 NoWholeMix: This page is always one lane's or one Ground's. The whole mix is {{key:SHIFT}} with {{key:COLOUR}}, {{key:FX}} or {{key:MIX}}.
 StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
 HoldAndTurn: Nothing lies above this page. Hold {{key:KNOBS}} and turn, and the knob takes big steps.
+HoldForType: You tapped {{key:KNOBS}} on EXCITE. Hold it, and the top left knob is `TYPE`: it puts the lane on another engine.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.

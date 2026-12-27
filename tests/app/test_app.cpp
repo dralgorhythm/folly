@@ -5790,6 +5790,12 @@ static void testTypeOnExcite() {
             pass(r, 400);
         }
     }
+    {   // a tap of the knob key says what holding it has here
+        Rig r; open(r, core::unit::Fm);
+        r.key(Key::Spare); ok(has(r.toast(), "TOP LEFT IS TYPE"), "a tap on EXCITE: " + r.toast());
+        r.home(); r.key(Key::Flt2); pass(r, 100);
+        r.key(Key::Spare); ok(!has(r.toast(), "TYPE"), "and on BODY nothing of it: " + r.toast());
+    }
     {   // a quick spin through them all while the lane plays: nothing changes on the way, one engine lands, one UNDO
         Rig r; open(r, core::unit::Prism);
         r.tp.playing = 1;

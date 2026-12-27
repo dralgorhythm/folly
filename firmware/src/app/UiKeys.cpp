@@ -82,7 +82,7 @@ void Ui::knobKeyUp() {
     browseMode_.rest();   // (the engine TYPE is at: nothing more turns it)
     const bool tap = !holds_.used && clock_.nowMs() - holds_.knobAt < feel::kTapMs;
     if (levelAbove() && holds_.page == levelPage() && levelOpen() && holds_.opened != tap) openLevel(false);
-    if (tap && !levelAbove()) say(Toast::HoldAndTurn);   // (nothing above here to stay on)
+    if (tap && !levelAbove()) say(SoundMode::onExcite(*this) && !ps.lockOn ? Toast::HoldForType : Toast::HoldAndTurn);   // (nothing above here to stay on)
     layers();
     dirty();
 }
