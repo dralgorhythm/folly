@@ -23,7 +23,7 @@ daytime, but late in it: light low from one side, the sky in bands, long shadows
 | Neighbourhood | Places | What they share |
 |---|---|---|
 | The point | DELAY's water, the sampler's beach (SAMPLE, FILTER, REC, LOOP, SLICE, MIX's FILTER), FINDS' beach, LAMP, CREASE a bay further on, CHORUS and COMB under that water; SCOPE's open water off it | the lighthouse, the sails, a low sun over the sea |
-| Our side | the knock's jetty, HARMONY's boats moored along it after dark, HOME, SONG and the menu pages by night, the house of STEPS and NOTES | the jetty, the pines, the hills across |
+| Our side | the knock's jetty, HARMONY's boats moored along it after dark, HOME, SONG and the menu pages by night, the house of STEPS and NOTES, and the same house from the road at dusk with its wires (CABLES) | the jetty, the pines, the hills across |
 | The quay and the town | BAD LINE's wharf, SWITCHYARD's depot, STRING's rooftops, AMP's smithy, BOW's window | wires and poles, steep roofs, the evening behind them |
 | The village on the rise | RINGING, TRAFFIC, FINDS' village, LOOM, AFTERSHOCK's schoolroom, TOMBOLA's table, SINGER's chapel | the tower, cottages, the road |
 | Its hall | MIX, EQ, COMP, PUMP | one pair of curtains |

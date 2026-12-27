@@ -208,10 +208,10 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // CABLES: what comes in on each socket now, and the time the page is drawn for
     const Arrivals& ticksIn() const { return ticksIn_; }
     const Arrivals& pulsesIn() const { return pulsesIn_; }
-    struct Heard { int ch, note, lane; bool fresh; };   // the last note MIDI IN brought: ch 0 none yet, lane -1 none is that note; fresh: a moment ago
+    struct Heard { int ch, note, lane; bool fresh, lately; };   // the last note MIDI IN brought: ch 0 none yet, lane -1 none is that note; fresh: a moment ago, as long as a window stays lit; lately: within two seconds
     Heard heard() const {
         const uint32_t n = tp_.heardNote;
-        return {(int)(n >> 16), (int)(n & 127), (int)(n >> 8 & 255) - 1, heardFresh_};
+        return {(int)(n >> 16), (int)(n & 127), (int)(n >> 8 & 255) - 1, heardFresh_, heardLately_};
     }
     bool onWires() const { return ps.mode == Mode::Info && harmonyMode_.wired(); }   // CABLES or LANES, behind nine dots
     bool onCables() const override { return onWires() && harmonyMode_.spot() == HarmonyMode::CABLES; }
@@ -799,7 +799,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t heardAt_ = 0;     // when the panel saw the last note MIDI IN brought (Transport::notesHeard)
     Arrivals ticksIn_, pulsesIn_;
     uint8_t heardCount_ = 0;
-    bool heardFresh_ = false;
+    bool heardFresh_ = false, heardLately_ = false;
+    uint32_t wiresAt_ = 0;   // when something last ran on a cable
     bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest
 
     // The show: what the panel had, and what the player had on the table. Their song itself waits in the card store's draft.

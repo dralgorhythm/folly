@@ -2574,6 +2574,23 @@ static void testLearn() {
     using engines::colour::FILTER;
     auto cc = [](Rig& r, int n, int v, int ch = 0) { r.ui->midiIn({midi::Type::ControlChange, (uint8_t)ch, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
     auto learn = [](Rig& r, int enc, int d = 1) { r.ui->keyDown(Key::Info); r.ui->turn(enc, d); r.ui->keyUp(Key::Info); };
+    {   // CABLES' measure of what comes in: how fast, from one arrival to another, and gone when it stops
+        for (const int perMinute : {30, 120, 240, 2976, 11520}) {   // a pulse a beat at 30 BPM ... 48 a beat at 240
+            Arrivals in;
+            uint32_t now = 1000;
+            uint8_t count = 7;
+            in.look(count, now);
+            const double each = 60000.0 / perMinute;
+            for (double t = each, ms = 0; ms < 6000; ms += 4) { now += 4; for (; t <= ms; t += each) ++count; in.look(count, now); }
+            ok(in.on && abs((int)in.perMinute - perMinute) <= 1 + perMinute / 100, "what comes in is measured: " + std::to_string(in.perMinute) + " for " + std::to_string(perMinute));
+            const float at = in.at(now);
+            ok(at >= (float)in.count && at <= (float)in.count + 1.0f, "and runs on between two");
+            for (int i = 0; i < 600; ++i) { now += 4; in.look(count, now); }
+            ok(perMinute == 30 || !in.on, "2.4 s of silence: nothing comes in");
+            for (int i = 0; i < 800; ++i) { now += 4; in.look(count, now); }
+            ok(!in.on, "and 5.6 s after the slowest there is");
+        }
+    }
     {   // TAUGHT lists them: moving one finds its row, the small ring forgets the row
         Rig r;
         const auto open = [&] { r.home(); r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); };

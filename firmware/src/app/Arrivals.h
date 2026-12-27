@@ -8,10 +8,10 @@
 namespace app {
 
 struct Arrivals {
-    static constexpr uint32_t kGone = 2100, kFirst = 400, kWindow = 2000;   // ms. kGone: a little over the slowest there is, a pulse a beat at 30 BPM
+    static constexpr uint32_t kGone = 2100, kFirst = 400, kWindow = 2000;   // ms. kGone, before the speed is known: a little over the slowest there is, a pulse a beat at 30 BPM
 
     bool on = false;
-    uint16_t perMinute = 0;   // 0: not known yet
+    uint16_t perMinute = 0;   // 0: not known yet; the last one's when it has stopped
     uint32_t count = 0;       // since it came on
 
     // The main loop's, at every pass. True: something a page shows has changed
@@ -19,15 +19,15 @@ struct Arrivals {
         const uint8_t more = (uint8_t)(now - last_);
         last_ = now;
         if (!more) {
-            if (!on || ms - at_ < kGone) return false;
+            if (!on || ms - at_ < (perMinute ? 150000u / perMinute + 100 : kGone)) return false;   // (two and a half times what lies between two, once that is known)
             on = false;
-            perMinute = 0;
             return true;
         }
         at_ = ms;
         if (!on) {
             on = true;
             count = counted_ = 0;
+            perMinute = 0;
             from_ = ms;
             return true;
         }

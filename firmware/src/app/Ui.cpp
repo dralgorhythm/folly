@@ -3185,8 +3185,10 @@ void Ui::tick() {
     if (ps.mode == Mode::Play || onWires())
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
     const bool ticked = ticksIn_.look(tp_.ticksIn, now), pulsed = pulsesIn_.look(tp_.pulsesIn, now);
-    if (onCables() && (ticked || pulsed || ticksIn_.on || pulsesIn_.on || tp_.playing)) dirty();   // what runs along its wires
-    if (const uint8_t n = tp_.notesHeard; n != heardCount_) { heardCount_ = n; heardAt_ = now; heardFresh_ = true; if (onWires()) dirty(); }
+    if (ticked || pulsed || ticksIn_.on || pulsesIn_.on || tp_.playing) wiresAt_ = now;
+    if (onCables() && now - wiresAt_ < 600) dirty();   // what runs along its wires, and fades when it ends
+    if (heardLately_ && now - heardAt_ >= 2000) { heardLately_ = false; if (onWires()) dirty(); }
+    if (const uint8_t n = tp_.notesHeard; n != heardCount_) { heardCount_ = n; heardAt_ = now; heardFresh_ = heardLately_ = true; if (onWires()) dirty(); }
     else if (heardFresh_ && now - heardAt_ >= (uint32_t)(kGlowSteps * kGlowMs)) { heardFresh_ = false; if (onWires()) dirty(); }
     const bool byHand = playsByHand();
     if (tp_.playing) { playedAt_ = now; played_ = true; }

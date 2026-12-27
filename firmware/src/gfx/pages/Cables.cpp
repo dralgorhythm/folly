@@ -1,21 +1,27 @@
 // CABLES (nine dots and the information key): the house at dusk with a pole each side of it, and a wire for each socket. What runs on a wire is what is
-// on the cable now: a clock is beads that go by a beat at a time, a note lights a window. The lamp burns at whoever leads: on MIDI IN's pole, on SYNC IN's,
+// on the cable now: a clock is bright runs of the wire that go by a beat at a time, a note lights a window. The lamp burns at whoever leads: on MIDI IN's pole, on SYNC IN's,
 // or in the gable, where Folly keeps its own time. The picture (tools/art/cables.py) has the poles and the insulators these lines hang from.
 #include <math.h>
 
 #include "app/Arrivals.h"
 #include "app/Wires.h"
+#include "gfx/ArtPixel.h"
+#include "gfx/Pets.h"
 #include "gfx/pages/Page.h"
+#include "views/WorldView.h"
 
 namespace gfx::page {
 namespace {
 
 using app::Wire;
+using art::kPx;
 
 constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xe8a640, kFast = 0xd8c08c, kBeat = 0xfff6e6, kLit = 0xf2d488, kQuiet = 0xc4b49c, kPane = 0x1c1830,
                    kFrame = 0x131533, kSill = 0x8078a4;
 constexpr float kPace = 60.0f;   // px a beat goes by
 constexpr int kTicks = 24;       // count-ok: MIDI's, a beat
+constexpr int kBeatWide = 15;
+constexpr uint32_t kFadeMs = 500;
 
 struct Cord {
     int16_t x, from, to, sag;
@@ -30,16 +36,36 @@ void hang(Canvas& cv, const Cord& w, uint32_t c) {
     cv.line(w.x, ys, kSpan, 3, c);
 }
 
-// `beat`: how many beats have come since it began. Up to 4 beads a beat can be counted by eye; over that the wire itself is lit and only the beat goes by.
-void run(Canvas& cv, const Cord& w, float beat, int rate) {
-    const int show = rate < 8 ? rate : 1;
-    for (int k = (int)floorf(beat * show); k >= 0; --k) {
-        const float t = (beat - (float)k / show) * kPace / kSpan;
-        if (t > 1) break;
-        const int size = k % show ? 6 : 9;
-        cv.fill(w.x + (int)(kSpan * t) - size / 2, w.y(t) - size / 2, size, size, k % show ? kCord : kBeat);
-    }
+// The bright run of a wire `long` px round its place t, over the wire
+void bead(Canvas& cv, const Cord& w, float t, int wide, int thick, uint32_t c) {
+    int16_t ys[kBeatWide];
+    const int at = (int)(kSpan * t) - wide / 2, from = at < 0 ? 0 : at, n = (at + wide > kSpan ? kSpan : at + wide) - from;
+    if (n <= 0) return;
+    for (int i = 0; i < n; ++i) ys[i] = (int16_t)(w.y((float)(from + i) / kSpan) * Canvas::kFine);
+    cv.line(w.x + from, ys, n, thick, c);
 }
+
+// What runs on a wire, and for half a second runs on and fades when it has ended
+struct Flow {
+    float beat = 0, perMs = 0;
+    uint32_t at = 0;
+    int rate = 1;
+    bool ran = false;
+    // `beats`: how many have come since it began. Up to 4 beads a beat can be counted by eye; over that the wire itself is lit and only the beat goes by.
+    void draw(Canvas& cv, const Cord& w, uint32_t now, bool on, float beats, int bpm, int perBeat, uint32_t wire) {
+        const uint32_t gone = now - at;
+        if (on) { beat = beats; perMs = (float)bpm / 60000.0f; at = now; rate = perBeat; ran = true; }
+        else if (!ran || gone >= kFadeMs) { ran = false; return; }
+        const int fade = on ? 255 : (int)((kFadeMs - gone) * 255 / kFadeMs), show = rate < 8 ? rate : 1;
+        const float to = on ? beat : beat + (float)gone * perMs;
+        for (int k = (int)floorf(beat * show); k >= 0; --k) {   // (none sets out once it has ended)
+            const float t = (to - (float)k / show) * kPace / kSpan;
+            if (t > 1) break;
+            const bool small = k % show;
+            bead(cv, w, t, small ? 7 : kBeatWide, small ? 5 : 6, mix(small ? kCord : kBeat, wire, fade));
+        }
+    }
+};
 
 void lamp(Canvas& cv, int x, int y, bool on, bool beat) {
     if (on) {
@@ -51,16 +77,16 @@ void lamp(Canvas& cv, int x, int y, bool on, bool beat) {
     if (on && beat) cv.fill(x - 3, y - 6, 6, 12, kBeat);
 }
 
-void say(Canvas& cv, bool out, int y, const char* name, const Text& a, bool lit, const Text& b) {
+void say(Canvas& cv, bool out, int y, const char* name, const Text& a, bool lit, const Text& b, bool now = false) {
     const int x = out ? kWidth - 92 : 92;
     const Align at = out ? Align::Right : Align::Left;
     cv.text(F::kDisplay600_16, x, y, name, kInk, at, kLs04);
     cv.text(F::kMono400_16, x, y + 21, a.c_str(), lit ? kLit : kCellText, at);
-    cv.text(F::kMono400_16, x, y + 42, b.c_str(), lit ? kLit : kQuiet, at);
+    cv.text(F::kMono400_16, x, y + 42, b.c_str(), lit ? kLit : now ? kInk : kQuiet, at);
 }
 
-// What a clock that comes in is, and what Folly does with it. `rate`: how many of them a beat has, as the knob says; `leads`: the tempo Folly takes from it, 0 when it leads nothing
-void clock(Text& a, Text& b, const app::Arrivals& in, const char* what, int rate, bool followed, int leads, bool plays) {
+// What a clock that comes in is, and what Folly does with it. `rate`: how many of them a beat has, as the knob says; `leads`: PLAY goes with it, or did; `tempo`: what Folly takes from it, 0 not known
+void clock(Text& a, Text& b, const app::Arrivals& in, const char* what, int rate, bool followed, bool leads, int tempo, bool runs) {
     if (!in.on) { a.add(followed ? "waits for a clock" : "nothing comes in"); return; }
     a.add(what);
     const int bpm = (in.perMinute + rate / 2) / rate;
@@ -69,8 +95,8 @@ void clock(Text& a, Text& b, const app::Arrivals& in, const char* what, int rate
         b.add(bpm > 300 ? "RATE IN is too low" : "RATE IN is too high");
         return;
     }
-    if (in.perMinute) a.ch(' ').num(leads ? leads : bpm).add(" BPM");
-    b.add(leads && plays ? "leads Folly" : !followed ? "heard, not followed" : plays ? "heard, does not lead" : "PLAY goes with it");
+    if (in.perMinute) a.ch(' ').num(leads && tempo ? tempo : bpm).add(" BPM");
+    b.add(!followed ? "heard, not followed" : !leads ? "heard, does not lead" : runs ? "leads Folly" : "PLAY goes with it");
 }
 
 }  // namespace
@@ -93,14 +119,17 @@ void drawCables(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     const float part = phase - floorf(phase), beat = part + (sent > part ? floorf(sent - part + 0.5f) : 0.0f);
     const bool onBeat = runs && part < 0.3f;
 
-    hang(cv, kMidiIn, ticks.on && byClock ? kLeads : ticks.on ? kFast : kCord);
-    hang(cv, kSyncIn, pulses.on && byPulses ? kLeads : pulses.on && w.rateIn() >= 8 ? kFast : kCord);
-    hang(cv, kMidiOut, clockOut ? kGoes : kCord);
-    hang(cv, kSyncOut, pulsesOut ? kGoes : kCord);
-    if (ticks.on) run(cv, kMidiIn, ticks.at(f.nowMs) / kTicks, kTicks);
-    if (pulses.on) run(cv, kSyncIn, pulses.at(f.nowMs) / (float)w.rateIn(), w.rateIn());
-    if (clockOut) run(cv, kMidiOut, beat, kTicks);
-    if (pulsesOut) run(cv, kSyncOut, beat, w.rateOut());
+    const uint32_t midiIn = ticks.on ? byClock ? kLeads : kFast : kCord, syncIn = !pulses.on ? kCord : byPulses ? kLeads : w.rateIn() >= 8 ? kFast : kCord;
+    const uint32_t midiOut = clockOut ? kGoes : kCord, syncOut = pulsesOut ? kGoes : kCord;
+    hang(cv, kMidiIn, midiIn);
+    hang(cv, kSyncIn, syncIn);
+    hang(cv, kMidiOut, midiOut);
+    hang(cv, kSyncOut, syncOut);
+    static Flow flows[4];   // count-ok: the sockets
+    flows[0].draw(cv, kMidiIn, f.nowMs, ticks.on, ticks.at(f.nowMs) / kTicks, ticks.perMinute / kTicks, kTicks, midiIn);
+    flows[1].draw(cv, kSyncIn, f.nowMs, pulses.on, pulses.at(f.nowMs) / (float)w.rateIn(), pulses.perMinute / w.rateIn(), w.rateIn(), syncIn);
+    flows[2].draw(cv, kMidiOut, f.nowMs, clockOut, beat, f.tp.bpm, kTicks, midiOut);
+    flows[3].draw(cv, kSyncOut, f.nowMs, pulsesOut, beat, f.tp.bpm, w.rateOut(), syncOut);
 
     for (int l = 0; l < kLanes; ++l) {   // a window a lane, two to a floor
         const int x = l % 2 ? 492 : 390, y = 162 + l / 2 * 50, glow = f.glow[l];
@@ -119,20 +148,23 @@ void drawCables(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     lamp(cv, 67, 118, byClock, onBeat);
     lamp(cv, 67, 268, byPulses, onBeat);
 
+    // Milo on the ridge looks where the time comes from: out at the poles, or ahead
+    if (const Backdrop* const sheet = views::backdropOf(kPetsSheet)) Pets{sheet, f.moves}.draw(cv, pets::kMiloBack, !byClock && !byPulses, 159 * kPx, 31 * kPx);
+
     Text a, b;
     if (tp.midiLoops) { a.add("Folly hears itself:"); b.add("OUT is cabled into IN"); }
     else {
-        clock(a, b, ticks, "clock", kTicks, w.get(Wire::ClockIn), byClock ? tp.extBpm : 0, plays);
-        if (heard.ch && (heard.fresh || !ticks.on)) {
+        clock(a, b, ticks, "clock", kTicks, w.get(Wire::ClockIn), byClock, tp.extBpm, runs);
+        if (heard.ch && (heard.lately || !ticks.on)) {
             b.clear();
             noteName(b, heard.note, pj);
             b.add(", channel ").num(heard.ch);
         }
     }
-    say(cv, false, 72, "MIDI IN", a, tp.midiLoops || (byClock && plays), b);
+    say(cv, false, 72, "MIDI IN", a, tp.midiLoops || (byClock && runs), b, heard.lately);
     a.clear(); b.clear();
-    clock(a, b, pulses, "pulses", w.rateIn(), w.get(Wire::PulsesIn), byPulses ? tp.extBpm : 0, plays);
-    say(cv, false, 222, "SYNC IN", a, byPulses && plays, b);
+    clock(a, b, pulses, "pulses", w.rateIn(), w.get(Wire::PulsesIn), byPulses, tp.extBpm, runs);
+    say(cv, false, 222, "SYNC IN", a, byPulses && runs, b);
     a.clear(); b.clear();
     if (!sends) a.add("nothing of its own");
     else {

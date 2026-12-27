@@ -827,6 +827,10 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument, and no song changes it. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
+{{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
+
+What runs along a wire is what is on that cable now. Beads are a clock, a big one for each beat, and a window lights when its lane plays. The lamp burns at whoever leads: on a pole, or under the roof when Folly keeps its own time. So if nothing moves on the wire, nothing comes in.
+
 {{knobs:INFO/CABLES}}
 {{knobs:INFO/LANES}}
 
