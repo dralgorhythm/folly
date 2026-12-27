@@ -12,6 +12,7 @@
 //                      [Words in square brackets] say where a key is: a page that lights the key leaves them out
 //   roll / cut         film from here / stop filming (the setting up is not filmed)
 //   starter NAME       open PROJECTS, go to the Starter of that name, load it: a Starter's row changes when the packs do, its name stays
+//   sound NAME         on SOUNDS, turn SCROLL to the sound of that name: the shelf grows, a name stays
 //   press KEY          keys by the names the panel map gives them: PLAY, WORLD, FACE ON; LANE 1 to LANE 10
 //   hold KEY / let KEY
 //   turn KNOB by N     N clicks of the knob the screen calls that now
@@ -260,6 +261,14 @@ void starter(const std::string& name) {
     wrong("no Starter is called " + name);
 }
 
+void sound(const std::string& name) {
+    const BrowseMode& shelf = W->ui->browse();
+    int want = -1;
+    shelf.eachSound([&](int row, const PresetRow& s) { if (name == presetName(s.id)) want = row; });
+    if (want < 0) wrong("no sound on the shelf here is called " + name);
+    for (const int knob = knobOf("SCROLL"); shelf.idx() != want;) click(knob, shelf.idx() < want ? 1 : -1);
+}
+
 void bars(int n) {
     const Transport& tp = W->tp;
     if (!tp.playing) wrong("nothing plays, so no bar comes");
@@ -296,6 +305,7 @@ void obey(const std::string& line) {
     else if (verb == "cut") gFilm.rolling = false;
     else if (verb == "press") { teach(rest); press(rest); }
     else if (verb == "starter") starter(rest);
+    else if (verb == "sound") sound(rest);
     else if (verb == "hold") { teach(rest, ",\"hold\":true"); key(rest, true); run(kPressS); }
     else if (verb == "let") { key(rest, false); run(kAfterPressS); }
     else if (verb == "wait") run(atof(rest.c_str()));
