@@ -6,3 +6,6 @@
     /* And what the main loop runs with the sound held, or for every picture: SDRAM would answer later, and the hold would last longer. */
     */src/app/Undo.cpp.*(.text .text.*)
     */src/app/UiMarks.cpp.*(.text .text.*)
+    */src/app/KnobHand.cpp.*(.text .text.*)
+    */src/app/Temp.cpp.*(.text .text.*)
+    */src/app/Starters.cpp.*(.text .text.*)
