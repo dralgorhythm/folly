@@ -417,6 +417,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void openLevel(bool on);
     int levelPage() const;
     void knobKeyDown();
+    void turnLeft();
     void turnOver();
     void turnBack();
     bool layered() const;   // the knob key held shows a second eight on this page

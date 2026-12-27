@@ -56,7 +56,7 @@ static constexpr PageDef kPages[PG_COUNT] = {
                             P("KEYTRK", 40, 0, 127, Pct), P("ENV AMT", 40, 0, 127, Pct), P("HPF", 0, 0, 127, Hpf), P("MIX F1/F2", 0, 0, 127, Pct)}},
     {"FILTER 2", 0x9cc87a, {L("MODEL", 1, 0, 7, kModels), P("CUTOFF", 100, 0, 127, Cutoff), P("RESO", 10, 0, 127, Pct), P("DRIVE", 0, 0, 127, Pct),
                             L("ROUTE", 0, 0, 1, kRoute), L("ACTIVE", 0, 0, 1, kOffOn), P("KEYTRK", 0, 0, 127, Pct), P("ENV AMT", 0, 0, 127, Pct)}},
-    {"GRIT", 0xe06650, {P("BITS", 16, 1, 16, Bits), P("COMPAND", 0, 0, 127, Pct), P("RATE", 127, 0, 127, Rate), P("DRIFT", 0, 0, 127, Pct),
+    {"GRIT", 0xe06650, {P("GRIT BITS", 16, 1, 16, Bits), P("COMPAND", 0, 0, 127, Pct), P("GRIT RATE", 127, 0, 127, Rate), P("GRIT DRIFT", 0, 0, 127, Pct),
                         P("LOOP ERR", 0, 0, 127, Pct), P("WOW", 0, 0, 127, Pct), P("CLIP", 0, 0, 127, Pct), P("MIX", 127, 0, 127, Pct)}},
     {"AMP ENV", 0xe0bc4c, {P("ATTACK", 4, 0, 127, Ms), P("DECAY", 50, 0, 127, Ms), P("SUSTAIN", 70, 0, 127, Pct), P("RELEASE", 40, 0, 127, Ms),
                            P("VEL SENS", 80, 0, 127, Pct), P("LEVEL", 100, 0, 127, Pct), P("PAN", 64, 0, 127, Pan), P("VEL>ATK", 0, 0, 127, Pct)}},

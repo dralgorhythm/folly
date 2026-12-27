@@ -424,10 +424,10 @@ PAN: Left or right.
 CHOKE: Lanes in the same group cut each other, like an open and a closed hat.
 
 [SAMPLER GRIT]
-BITS: Fewer bits, grainier.
+GRIT BITS: Fewer bits, grainier.
 COMPAND: The hiss and squash of an early sampler.
-RATE: A lower sample rate.
-DRIFT: The converter's clock wanders.
+GRIT RATE: A lower sample rate.
+GRIT DRIFT: The converter's clock wanders.
 LOOP ERR: A buzz, as from a badly cut loop.
 WOW: A slow wander in pitch, like a worn tape.
 CLIP: Hard edges.
@@ -594,11 +594,11 @@ KEY TRACK: Higher notes open it more.
 ENV>TIMBRE: The filter's envelope moves TIMBRE too.
 
 [PRISM GRIT]
-BITS: Fewer bits, grainier.
-RATE: A lower sample rate.
+GRIT BITS: Fewer bits, grainier.
+GRIT RATE: A lower sample rate.
 COMPAND: The hiss and squash of an early sampler.
 CLIP: Hard edges.
-DRIFT: The converter's clock wanders.
+GRIT DRIFT: The converter's clock wanders.
 WOW: A slow wander in pitch, like a worn tape.
 LOOP ERR: A buzz, as from a badly cut loop.
 GRIT MIX: How much of all this you hear.

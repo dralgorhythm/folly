@@ -1788,6 +1788,9 @@ PRISM_COLD const char* nameNow(const int16_t* v, int p) {
         if (p == MORPH) return "SIDES";
     }
     switch (p) {   // under its page's name a knob needs no prefix; the row's own name stays the one that is unique (core/ids/prism.ids)
+        case BITS: return "GRIT BITS";   // (COLOUR's own three lie in front of these)
+        case RATE: return "GRIT RATE";
+        case DRIFT: return "GRIT DRIFT";
         case VEL_TIMB: return "VEL>TIMBRE";
         case FTYPE: case F2_TYPE: return "TYPE";
         case FENV: case F2_ENV: return "ENV";
