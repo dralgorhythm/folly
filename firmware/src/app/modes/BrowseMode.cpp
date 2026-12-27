@@ -12,6 +12,7 @@
 #include "app/Roles.h"
 #include "app/Toasts.h"
 #include "app/modes/SaveMode.h"
+#include "app/modes/SoundMode.h"
 #include "app/modes/Views.h"
 #include "engines/ColourParams.h"
 #include "engines/Registry.h"
@@ -358,10 +359,15 @@ uint32_t BrowseMode::typeStamp() const {
 
 uint32_t BrowseMode::visit(const Bind& b) const { return b.id == Instrument && p_.ps.knobKey ? type_.visit() : 0; }
 
+bool BrowseMode::typeHere() const {
+    if (p_.ps.mode != Mode::Sound) return p_.ps.mode == Mode::Browse && !kits_ && !alts_;
+    return SoundMode::onExcite(p_) && !p_.ps.lockOn;   // (a step has no engine of its own)
+}
+
 void BrowseMode::choosing() {
-    const bool here = p_.ps.mode == Mode::Browse && !kits_ && !alts_;
+    const bool here = typeHere();
     if (type_.on()) {
-        if (!here || typeLane_ != p_.curSound() || typeIs_ != p_.sound().engine || typeIn_ != typeStamp()) {
+        if (!here || typeOn_ != p_.ps.mode || typeLane_ != p_.curSound() || typeIs_ != p_.sound().engine || typeIn_ != typeStamp()) {
             if (here && typeIs_ != p_.sound().engine && p_.undoing().redos()) open();   // (UNDO: the list goes back to the lane's sound with it)
             type_.end();
             away_ = false;
@@ -371,6 +377,7 @@ void BrowseMode::choosing() {
     if (!here || !p_.ps.knobKey || type_.on()) return;
     type_.begin(0, Passed{});
     typeLane_ = (int8_t)p_.curSound();
+    typeOn_ = p_.ps.mode;
     typeIs_ = p_.sound().engine;
     typeIn_ = typeStamp();
 }
@@ -425,7 +432,7 @@ DBOY_COLD void BrowseMode::rest() {
     p_.undoing().more();
     p_.previewPending_ = -1;
     open();   // (and with it a sound on trial is over: Ui::tick)
-    p_.ensurePage();
+    if (typeOn_ == Mode::Sound && p_.ps.mode == Mode::Sound) p_.setMode(Mode::Sound, faceOf(Place::Excite, to, 0).page);   // (the new engine's first, whichever the old one was on)
     const char* const name = engineName(to);
     if (!all) p_.say(Toast::PatternLocksFull);
     else if ((to == core::unit::Sampler || core::playsSample(to)) && !p_.samples().count) p_.say(Toast::NoSamplesOnCard);
@@ -623,9 +630,7 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         case Category: c.label.add(p_.isSamplerPart(part) ? "CATEGORY" : "ROLE"); c.value.add(catName(cat_)); return true;
         case BrowseLane: c.label.add("LANE"); c.value.add("LANE ").num(p_.ps.sel + 1); c.col = kPartHex[part]; return true;
         case Instrument:
-            c.label.add("TYPE");
-            if (const int at = typeNow(); at >= 0) c.value.add(engineName(typeAt(at)));
-            else c.value.add(p_.sound().engine == core::kNoUnit ? "NONE" : "?");
+            typeCell(c);
             c.tag.add(GLYPH_KNOB); c.costTag = true;
             return true;
         case Scroll: c.label.add("SCROLL"); c.value.num(count() ? idx_ + 1 : 0).ch('/').num(count()); return true;
@@ -642,6 +647,20 @@ bool BrowseMode::describe(const Bind& bd, int, Cell& c) const {
         }
         default: return false;
     }
+}
+
+void BrowseMode::typeCell(Cell& c) const {
+    c.label.add("TYPE");
+    if (const int at = typeNow(); at >= 0) c.value.add(engineName(typeAt(at)));
+    else c.value.add(p_.sound().engine == core::kNoUnit ? "NONE" : "?");
+}
+
+bool BrowseMode::typeTurn(int way) {
+    if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
+    if (!p_.ps.knobKey) { p_.say(Toast::ShiftChangesInstrument); return true; }
+    const int from = typeNow(), to = clampi(from + way, 0, presetEngineCount());
+    if (to != from) type_.turn(to, p_.clock().nowMs());
+    return true;
 }
 
 bool BrowseMode::apply(const Bind& bd, int d) {
@@ -674,14 +693,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             if (alts_) { altOn_ = -1; idx_ = 0; return true; }   // (the next lane's alternates)
             open();
             return true;
-        case Instrument: {
-            if (kits_ || alts_) return true;
-            if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return true; }   // (its locks would name another engine than the player's own lane has)
-            if (!p_.ps.knobKey) { p_.say(Toast::ShiftChangesInstrument); return true; }
-            const int from = typeNow(), to = clampi(from + sg, 0, presetEngineCount());
-            if (to != from) type_.turn(to, p_.clock().nowMs());
-            return true;
-        }
+        case Instrument: return kits_ || alts_ || typeTurn(sg);
         case Scroll: idx_ = clampi(idx_ + sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         case Scroll3: idx_ = clampi(idx_ + 3 * sg, 0, count() > 0 ? count() - 1 : 0); preview(); return true;
         case LaneRole: {   // NONE, then the roles

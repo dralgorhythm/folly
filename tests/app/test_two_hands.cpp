@@ -299,9 +299,9 @@ void behindTheKnobs() {   // the knob key held: each knob is the one behind it, 
     up(r, Key::Spare); wait(r, 400);
     // onto another page and another lane while it is held, and back
     r.key(Key::Lane); down(r, Key::Spare); ok(knob(r, 0) == "SWING" && knob(r, 7) == "PAN 4", "HOME's");
-    r.key(Key::Flt1); wait(r, 50); ok(knob(r, 0) == "OSC2 TUNE", "held onto EXCITE: what is behind OSC");
+    r.key(Key::Flt1); wait(r, 50); ok(knob(r, 0) == "TYPE" && knob(r, 1) == "OSC2 SHAPE", "held onto EXCITE: what is behind OSC, and TYPE");
     makeSound(r.sound(5), core::unit::Metal, engines::paramsOf);
-    down(r, Key::Shift); lane(r, 5); up(r, Key::Shift); wait(r, 50); ok(knob(r, 0) == "SET", "onto a lane whose page has nothing behind it: its own");
+    down(r, Key::Shift); lane(r, 5); up(r, Key::Shift); wait(r, 50); ok(knob(r, 0) == "TYPE" && knob(r, 1) != "OSC2 SHAPE", "onto a lane whose page has nothing behind it: its own");
     down(r, Key::Shift); lane(r, 3); up(r, Key::Shift); wait(r, 50); up(r, Key::Spare); wait(r, 50); ok(knob(r, 0) == "MODEL", "let go on PRISM again: OSC, not what is behind it");
     // MOD and the knob key: a mover on the knob behind
     r.key(Key::Lane); wait(r, 400); down(r, Key::Spare); down(r, Key::Amp); r.ui->handTurn(7, 1); up(r, Key::Amp); up(r, Key::Spare);
@@ -368,7 +368,7 @@ void knobHome() {
 int main() {
     shippedPresets();
     verbs(); twoLanesAreNotTwice(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
-    upALevel(); gold(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
+    upALevel(); gold(); wholeMix(); behindTheKnobs(); oneNameOnePlace(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
 }
