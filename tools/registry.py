@@ -7,6 +7,13 @@ SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 Unit = namedtuple("Unit", "name id file staged flags")   # name: as the player reads it; id: its core::unit name; file: its source; staged: the option its row waits for, or ""; flags: an engine's
 
 
+def flat(path):
+    """A source file as one line with no comments: a pattern reads it the same however it is laid out."""
+    with open(path, encoding="utf-8") as f:
+        text = re.sub(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/', lambda m: m[1] or " ", f.read(), flags=re.S)
+    return re.sub(r"\s*([{}])\s*", r"\1", re.sub(r"\s+", " ", text))
+
+
 def units(folder):
     """Every row of a folder's registry, in its order. ValueError: a row whose file or descriptor is not where they all are."""
     at = os.path.join(SRC, folder)
@@ -19,11 +26,11 @@ def units(folder):
             staged = m[2] if m[1] == "if" else ""
             continue
         path = files.get(m[3])
-        text = open(path, encoding="utf-8").read() if path else ""
+        text = flat(path) if path else ""
         desc = re.search(r'Desc kDesc\s*=\s*\{\s*(?:core::)?unit::(\w+),\s*"([^"]+)"(.*)', text, re.S)
         if not desc:
             raise ValueError("%s/Registry.cpp: %s::kDesc was not read from %s" % (folder, m[3], path or "a file of its name"))
-        flags = re.search(r"^\s*(k\w+(?: \| k\w+)*),$", desc[3], re.M) if folder == "engines" else None
+        flags = re.search(r'(k\w+(?: \| k\w+)*),\{\{"', desc[3]) if folder == "engines" else None
         out.append(Unit(desc[2], desc[1], path, staged, frozenset(flags[1].split(" | ")) if flags else frozenset()))
     if not out:
         raise ValueError("%s/Registry.cpp: no kRows was read" % folder)

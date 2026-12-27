@@ -1,0 +1,17 @@
+# The board pack, and code that isn't ours
+# (a star stops at a slash)
+firmware/platform/*
+firmware/platform/*/*
+firmware/platform/*/*/*
+firmware/platform/*/*/*/*
+firmware/platform/*/*/*/*/*
+firmware/platform/*/*/*/*/*/*
+firmware/platform/*/*/*/*/*/*/*
+firmware/src/codec/SGTL5000.h
+# Generated
+firmware/src/app/TheoryTables.h
+firmware/src/core/capacity/Starters.h
+firmware/src/gfx/Font.h
+firmware/src/gfx/SplashArt.cpp
+firmware/src/gfx/fonts/*
+tests/core/fixtures/theory_tonal.h
