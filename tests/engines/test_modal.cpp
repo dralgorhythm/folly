@@ -5,6 +5,7 @@
 //                                                           say why in the pull request)
 #include <algorithm>
 #include <cstdlib>
+#include <tuple>
 
 #include "../core/IdList.h"
 #include "EngineHost.h"
@@ -241,6 +242,26 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
+// NOISE TONE, with NOISE at half: each end moves the sound its own way by some 5 dB, heard against the other end
+static void testNoiseTone() {
+    const auto tilt = [](const char* preset, int tone, double split, double top) {   // dB: what is over `split` Hz against what is under it
+        std::vector<int16_t> v(engines::presetValues(modal::kDesc, preset), engines::presetValues(modal::kDesc, preset) + modal::kDesc.nParams);
+        v[modal::NOISE] = 500;
+        v[modal::NOISE_TONE] = (int16_t)tone;
+        const Spectrum s = spectrum(enginehost::hitOnce(modal::kDesc, v.data(), 8192), 8192);
+        double low = 0, high = 0;
+        for (size_t k = 1; k < s.mag.size() && (double)k * s.hzPerBin < top; ++k) ((double)k * s.hzPerBin < split ? low : high) += s.mag[k] * s.mag[k];
+        return 10 * std::log10(high / low);
+    };
+    for (const auto& [name, split, top] : {std::tuple<const char*, double, double>{"TOM", 270, 1500}, {"BELL", 300, 2000}}) {
+        const double rest = tilt(name, 0, split, top);
+        CHECK_IN(tilt(name, -1000, split, top) - rest, -12, -2, "NOISE TONE down, the modes' tilt, dB");
+        CHECK_IN(tilt(name, 1000, split, top) - rest, 0.5, 12, "NOISE TONE up, the modes' tilt, dB");
+    }
+    CHECK_IN(tilt("TOM", 1000, 2000, 20000) - tilt("TOM", 0, 2000, 20000), 10, 40, "and its hiss over the modes, dB");
+    CHECK_IN(tilt("TOM", -1000, 2000, 20000) - tilt("TOM", 0, 2000, 20000), -20, 1, "which is not there going down, dB");
+}
+
 int main() {
     const char* u = std::getenv("DBOY_UPDATE_GOLDEN");
     const bool update = u && *u && *u != '0';
@@ -252,6 +273,7 @@ int main() {
     testBend();
     testListens();
     testStrikeKnobs(modal::kDesc, {modal::HARDNESS, modal::NOISE, modal::BURST, modal::BOUNCE, modal::RISE, modal::SCATTER, modal::NOISE_TONE}, "WOOD");
+    testNoiseTone();
     testRestrike();
     testShedAndLanes();
     std::printf("modal: %d checks, %d failed\n", gChecks, gFail);
