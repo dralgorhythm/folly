@@ -35,7 +35,7 @@ ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i"]   # the audio render
 # Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
 # (engines::<name>::(anon)::render, clones included) and COLOUR (C5 later): any C3/C5 entry called per segment belongs here.
 ITCM_LD = os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")
-PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE|^_ZN7engines6colour12_GLOBAL__N_19runEither")
+PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE")
 
 
 def per_sample(elf, objdump, nm, roots=None):

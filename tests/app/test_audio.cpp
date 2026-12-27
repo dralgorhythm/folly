@@ -892,7 +892,7 @@ static void testSlotDownbeat(SampleLib* lib) {
         }
         const engines::EngineDesc* d = engines::find(core::unit::Drum);
         const auto turned = [&](int p) { return (int16_t)((d->params[p].hi + pj.sounds[0].params[p]) / 2); };
-        const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+        const std::unique_ptr<Kit> staged(new Kit()), own(new Kit());
         staged->fx = pj.fx;
         staged->kit = 1;
         for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -948,7 +948,7 @@ static void testKitLevelDownbeat(SampleLib* lib, core::UnitId engine) {
         c.vel = 110;
         c.gate = pj.grounds[0].lanes[0].gate;
     }
-    const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+    const std::unique_ptr<Kit> staged(new Kit()), own(new Kit());
     staged->fx = pj.fx;
     staged->kit = 1;
     for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -989,7 +989,7 @@ static double testKitCutsNoStep(SampleLib* lib, uint8_t fxOff, int root) {
     setStepOn(c, true);
     c.vel = 110;
     c.gate = gateOf(32 * kGatePerStep);
-    const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+    const std::unique_ptr<Kit> staged(new Kit()), own(new Kit());
     staged->fx = pj.fx;
     staged->kit = 1;
     for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -1036,7 +1036,7 @@ static void testRingsOverAKit(SampleLib* lib, core::UnitId to, uint8_t fxOff) {
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
     for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; }
     setStepOn(stepAt(pj.grounds[0], 0, 0), true);
-    const std::unique_ptr<Kit> staged(new Kit), home(new Kit);
+    const std::unique_ptr<Kit> staged(new Kit()), home(new Kit());
     staged->fx = pj.fx;
     staged->kit = 1;
     for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
