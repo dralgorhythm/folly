@@ -23,7 +23,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 
 ## The whole mix: SHIFT and the page's key, in gold
 
-The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such half, and say so.
+The key alone is the lane's. EXCITE and BODY have no such half, and say so. SHIFT and STEPS, NOTES, WORLD or INFO turn the lane keys to steps, notes, doors or chords.
 
 | SHIFT + | Pages |
 |---|---|
@@ -31,7 +31,7 @@ The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such h
 | ring with a dot (left) (MOD) | MOVERS, ONE MOVER |
 | ring with a dot (middle) (FX) | EFFECT A, EFFECT B |
 | double ring (MIX) | MIX, EQ, COMP, PUMP |
-| I (INFO) | CABLES, LANES, TAUGHT |
+| F (top right row) (INFO) | CABLES, LANES, TAUGHT |
 
 ## The line over the lower knobs, the same on every page
 

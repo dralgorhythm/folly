@@ -561,6 +561,7 @@ int Instrument::sendOn(const NoteStart& n, bool passed) {
         // Still on: end it first, so the synth starts it again. Only its last end goes out (sendOff).
         uint8_t m[6] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0, (uint8_t)(0x90 | (ch - 1)), (uint8_t)note, (uint8_t)vel};
         const bool again = soundingOut(ch, note, -1);
+        if (thruOn_ && !again && notesOut() >= midi::kMaxNotesOut) return 0;   // (what THRU holds needs room for its ends too)
         if (!sendOwn(again ? m : m + 3, again ? 6 : 3, passed)) return 0;   // the socket is behind: dropped
         sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note, passed};
         return s + 1;
@@ -572,6 +573,12 @@ bool Instrument::soundingOut(int ch, int note, int except) const {
     for (int s = 0; s < kMidiSent; ++s)
         if (s != except && sent_[s].used && !sent_[s].flushed && sent_[s].ch == ch && sent_[s].note == note) return true;
     return false;
+}
+
+int Instrument::notesOut() const {
+    int out = thruOn_;
+    for (const MidiSent& m : sent_) out += m.used && !m.flushed;
+    return out;
 }
 
 void Instrument::sendOff(int slot) {
@@ -1143,11 +1150,7 @@ DBOY_COLD void Instrument::passThru(const midi::Event& e) {
     uint32_t& word = thruKeys_[e.channel][e.data1 >> 5];
     const uint32_t bit = 1u << (e.data1 & 31);
     if (end ? !(word & bit) : !tp_->wires.get(app::Wire::Thru)) return;   // an end goes on if its start did, whatever THRU is now
-    if (start && !(word & bit)) {
-        int out = thruOn_;
-        for (const MidiSent& m : sent_) out += m.used && !m.flushed;
-        if (out >= midi::kMaxNotesOut) return;
-    }
+    if (start && !(word & bit) && notesOut() >= midi::kMaxNotesOut) return;
     const uint8_t m[3] = {midi::Echo::statusOf(e), e.data1, e.data2};
     const int n = e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3;
     if (end ? !midiOut_ || !midiOut_(m, n) : !sendOwn(m, n, true)) return;   // the echo need not know it: its start has ended
@@ -1944,7 +1947,7 @@ DBOY_COLD void Instrument::hearSong(const float* left, const float* right, int f
         if (seq_->energyLevel() == EN_BREAK) return true;
         const uint32_t idle = snd::idle(*pj_);
         for (int l = 0; l < kLanes; ++l)
-            if (!(idle >> l & 1) && !laneHeard(tp_->solo, l, laneMuted(*pj_, *tp_, l)) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
+            if (!(idle >> l & 1) && laneMuted(*pj_, *tp_, l) && !((tp_->songMutes & tp_->songMuted) >> l & 1)) return true;
         return false;
     };
     if (loud_.take(left, right, frames, matchGain_, thin)) tp_->song.loud = loud_.thin() && pj_->loud ? 0 : loud_.value();

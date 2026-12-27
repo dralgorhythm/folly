@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include <algorithm>
-#include <chrono>
 #include <string>
 #include <vector>
 
@@ -439,29 +438,6 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {   // Landslide at full pour: the biggest dams
-    uint8_t k[kKnobs];
-    memcpy(k, preset(sandpile::kLandslide), kKnobs);
-    k[sandpile::kPour] = 127;
-    Slot s;
-    start(s, &sandpile::kDesc, 7, k);
-    s.mischief = 64;
-    TimedHit h[64];
-    constexpr int kTicks = 64 * kTicksPerBar;
-    std::vector<long long> ns(kTicks);
-    long long total = 0, worst = 0;
-    for (Tick t = 0; t < kTicks; ++t) {
-        const auto a = std::chrono::steady_clock::now();
-        worlds::tick(s, t, h, 64);
-        ns[t] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a).count();
-        total += ns[t];
-        worst = std::max(worst, ns[t]);
-    }
-    std::sort(ns.begin(), ns.end());
-    printf("  cost: Sandpile (Landslide, POUR 127) host %lld ns/tick mean, p99 %lld ns, worst %lld ns, over %d ticks; state %u B\n", total / kTicks,
-           ns[kTicks * 99 / 100], worst, kTicks, sandpile::kDesc.stateBytes);
-}
-
 int main() {
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/sandpile_hits.golden";
@@ -482,7 +458,6 @@ int main() {
     testPath();
     testAim();
     testGoldens(golden.c_str());
-    costPerTick();
     printf(g_fail ? "sandpile: %d FAILED\n" : "sandpile: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -18,7 +18,7 @@ struct Hands : Rig {
         }
         if (sliced) pj->sounds[l].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = SLICE_STEP;
         ui->layerDown(l); ui->layerUp(l);
-        press(Key::Sub);
+        shiftKey(Key::Sub);
         wait(400);
     }
     void wait(int ms) { for (int i = 0; i < ms; i += 20) { sv.now += 20; ui->tick(); } }
@@ -32,7 +32,7 @@ struct Hands : Rig {
         while (ui->stepPage() < i / 8) press(Key::Right);
         ui->layerDown(i % 8); wait(60); f(); wait(60); ui->layerUp(i % 8); wait(60);
     }
-    void notes(bool hit = true) { if (!ui->noteKeys()) press(Key::Osc2); if (hit) press(Key::Right); }   // with its first hit picked
+    void notes(bool hit = true) { if (!ui->noteKeys()) { shiftKey(Key::Osc2); wait(60); } if (hit) press(Key::Right); }   // ... with its first hit picked
     std::string words(const Ground& old) const {   // what differs, step by step
         const Ground& g = pj->grounds[0];
         const auto step = [this](const Ground& in, int l, int i) {

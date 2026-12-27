@@ -32,7 +32,7 @@ int differ(const Shot& a, const Shot& b) {   // of the house, between the capsul
 void open(Rig& r, int lane, Key page = Key::Sub) {
     r.key(Key::Lane);
     r.ui->layerDown(lane); r.ui->layerUp(lane);
-    r.key(page);
+    r.shiftKey(page);
     r.rests();
     r.sv.now += 2000;
     r.ui->tick();
@@ -130,7 +130,7 @@ void notes() {
         for (int k = 0; k < 16; ++k) { m.s[k] = Slice{}; m.s[k].start = (uint32_t)k * (m.frames / 16); }
         r.pj->sounds[8].params[lanePageIndex(PG_SLC) * kParamsPerPage + SLC_MODE] = (int16_t)mode;
         r.ui->layerDown(8); r.ui->layerUp(8);
-        r.key(Key::Sub); r.rests();
+        r.stepNext(); r.rests();
         const int key = lanePageIndex(PG_SLC) * kParamsPerPage + SLC_SLICE;
         r.ui->layerDown(4); r.key(Key::Up); r.ui->layerUp(4);
         CHECK(lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0) == 9, "held and +, four slices on (%d)", lockValue(r.pj->grounds[0], stepPos(8, 4), (uint8_t)key, 0));

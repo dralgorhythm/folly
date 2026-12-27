@@ -97,7 +97,7 @@ bool SongExport::start(int kind, int song) {
         savedStart_ = tp_.startRow;
         savedDegrade_ = inst_.autoDegrade();
         tp_.fill = 0;
-        tp_.solo = tp_.rests = 0;         // no solo in a file; the panel restores it
+        tp_.rests = 0;
         tp_.fillLanded = 0;   // nor a FILL
         inst_.setAutoDegrade(false);
         inst_.setRendering(true);

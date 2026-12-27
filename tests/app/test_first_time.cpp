@@ -24,7 +24,7 @@ void wait(Rig& r, uint32_t ms) { const HeapSealed s; r.sv.now += ms; r.ui->tick(
 void press(Rig& r, Key k) { const HeapSealed s; r.key(k); wait(r, 500); }   // as a person presses
 void shifted(Rig& r, Key k) { const HeapSealed s; r.ui->keyDown(Key::Shift); r.key(k); r.ui->keyUp(Key::Shift); wait(r, 500); }
 void tapNotes(Rig& r) {
-    press(r, Key::Sub);
+    if (r.ui->mode() != Mode::Step || r.ui->keysAre() != KeysAre::Steps) shifted(r, Key::Sub);
     for (int i = 0; i < 5; ++i) { r.ui->layerDown(i); r.ui->layerUp(i); wait(r, 100); }
 }
 

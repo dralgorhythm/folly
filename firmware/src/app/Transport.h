@@ -158,9 +158,6 @@ struct Transport {
     volatile uint8_t drops = 0;   // counted by the main loop when a song goes (app/Performers.h): the changes that waited for a bar line go with it
     volatile uint8_t muteFlips[kLanes] = {};
     volatile uint8_t muteLanded[kLanes] = {};
-    // Solo: a bit per lane that is heard, 0: no solo, each lane's own mute decides (laneHeard). The main loop writes it (Ui::soloLane); it is
-    // how the player listens, not part of the song: no save, UNDO or export has it.
-    volatile uint16_t solo = 0;
     volatile uint16_t rests = 0;   // KEYS: the lanes a hand plays, whose own notes wait (their followers and the worlds go on). The main loop's
     TapRing<LiveHit> live;     // lane keys played on HOME (L9): main loop to sequencer
     volatile uint8_t recKeys = 0;   // REC is on and the music plays: a MIDI keyboard's notes are written as the lane keys' are
@@ -201,9 +198,6 @@ struct Transport {
     volatile uint8_t patchWaits = 0;   // a hand is turning what a lane sends: its PATCH is told once that rests (the main loop's)
     volatile uint8_t ranSong = 0;      // the last run was the song's, so a CONTINUE from outside is too
 };
-
-// Whether lane `lane`, muted or not, is heard: a solo decides for every lane while there is one.
-inline bool laneHeard(uint32_t solo, int lane, bool muted) { return solo ? (solo >> lane & 1) != 0 : !muted; }
 
 // THE one place that says whether a lane is muted. Three may say so and only the first is stored in the song: the player's hand
 // (Sound::mute), the song row while it plays (Transport::songMutes: it decides for the lanes it has set), and a card on the table

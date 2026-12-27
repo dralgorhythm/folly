@@ -4,7 +4,6 @@
 #include <string.h>
 
 #include <algorithm>
-#include <chrono>
 #include <map>
 #include <set>
 #include <string>
@@ -364,27 +363,6 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {   // the densest sky
-    uint8_t k[kKnobs];
-    memcpy(k, preset(cn::kZodiac), kKnobs);
-    k[cn::kLimit] = 127;
-    Slot s;
-    start(s, &cn::kDesc, 7, k);
-    s.mischief = 64;
-    TimedHit h[64];
-    constexpr int kTicks = 64 * kTicksPerBar;
-    long long total = 0, worst = 0;
-    for (Tick t = 0; t < kTicks; ++t) {
-        const auto a = std::chrono::steady_clock::now();
-        worlds::tick(s, t, h, 64);
-        const long long ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a).count();
-        total += ns;
-        worst = std::max(worst, ns);
-    }
-    printf("  cost: Constellation (Zodiac, LIMIT 127) host %lld ns/tick mean, worst %lld ns, over %d ticks; state %u B\n", total / kTicks, worst, kTicks,
-           cn::kDesc.stateBytes);
-}
-
 int main() {
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/constellation_hits.golden";
@@ -400,7 +378,6 @@ int main() {
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());
-    costPerTick();
     printf(g_fail ? "constellation: %d FAILED\n" : "constellation: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -290,25 +290,6 @@ void lineIn() {
     ok(p.sv.recorder.state() == audio::Recorder::Idle && p.said() == "REC DISARMED", "HOME gives the wait up: " + p.said());
 }
 
-void solo() {
-    Player p;
-    p.key(Key::Play);
-    p.key(Key::Mixer);
-    p.ui->keyDown(Key::Shift);
-    p.ui->layerDown(0);
-    p.ui->layerUp(0);
-    p.ui->keyUp(Key::Shift);
-    p.run(0.1);
-    ok(p.tp->solo == 1, "lane 1 alone: " + std::to_string(p.tp->solo));
-    p.openRec(true);
-    ok((p.key(Key::Rec), p.until(REC_DONE, 9.0)), "taken");
-    p.ui->layerDown(kLane);
-    p.ui->layerUp(kLane);
-    p.key(Key::Ok);
-    p.run(0.1);
-    ok(p.tp->solo == 1u << kLane && p.pj->sounds[0].mute && !p.pj->sounds[1].mute, "lane 10 alone now, lane 1 muted and no other: " + std::to_string(p.tp->solo) + " " + p.said());
-}
-
 
 // Kept between its end and the line where it begins again: the recorder alone
 void turnedAtItsEnd() {
@@ -365,7 +346,6 @@ void mapsFull() {
 int main() {
     turnedAtItsEnd();
     mapsFull();
-    solo();
     twoBars(100, 0);
     twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it

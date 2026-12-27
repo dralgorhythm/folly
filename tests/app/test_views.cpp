@@ -58,12 +58,12 @@ static std::string screensDoc() {
           << (v.built ? "yes" : "not yet") << " |\n";
     }
     o << "\n## The whole mix: SHIFT and the page's key, in gold\n\n"
-         "The key alone is the lane's. WORLD, STEPS, NOTES, EXCITE and BODY have no such half, and say so.\n\n| SHIFT + | Pages |\n|---|---|\n";
+         "The key alone is the lane's. EXCITE and BODY have no such half, and say so. SHIFT and STEPS, NOTES, WORLD or INFO turn the lane keys to steps, notes, doors or chords.\n\n| SHIFT + | Pages |\n|---|---|\n";
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place);
         if (!n) continue;
-        o << "| " << app::keymap::capRow(v.key)->words << " (" << v.name << ") | ";
+        o << "| " << app::keymap::capRow(wholeKey(v))->words << " (" << v.name << ") | ";
         for (int k = 0; k < n; ++k) { o << (k ? ", " : "") << wholeFaceOf(v.place, k).name; screens.insert(std::string("whole ") + v.name + "/" + wholeFaceOf(v.place, k).name); }
         o << " |\n";
         if (n > deepest) deepest = n;
@@ -145,15 +145,15 @@ int main() {
         ok((n > 0) == (first >= 0 || mod), std::string(v.name) + ": the names and the pages agree on whether it has a whole mix");
         if (!n) continue;
         Rig r;
-        r.shiftKey(v.key);
+        r.shiftKey(wholeKey(v));
         ok((wires ? r.ui->onWires() : r.ui->wholeMix()) && r.ui->keyPlace() == v.place && r.ui->faces() == n && (mod || r.ui->mixPages().page() == first), std::string(v.name) + " with nine dots: its other half");
         for (int f = 1; f <= n; ++f) { r.key(Key::Right); ok(r.ui->keyPlace() == v.place && r.ui->face() == f % n && (mod || r.ui->mixPages().page() == first + f % n), std::string(v.name) + ": the arrows stay in it"); }
         r.key(v.key);
         ok(!r.ui->wholeMix() && !r.ui->onWires() && r.ui->place() == v.place && r.ui->face() == 0, std::string(v.name) + " alone: the lane's");
-        r.shiftKey(v.key); r.shiftKey(v.key);
+        r.shiftKey(wholeKey(v)); r.shiftKey(wholeKey(v));
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }
-    for (const Key k : {Key::Osc1, Key::Flt1, Key::Flt2}) {   // NOTES: KEYS, ctest play_keys
+    for (const Key k : {Key::Flt1, Key::Flt2}) {   // (STEPS, NOTES, WORLD and HARMONY: what the lane keys are, ctest lane_keys)
         Rig r;
         r.shiftKey(k);
         ok(r.ui->mode() == Mode::Play && r.ui->toast() && strstr(r.ui->toast(), "NO WHOLE MIX"), std::string(viewOfKey(k)->name) + " says it has no whole mix");

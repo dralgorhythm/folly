@@ -6,8 +6,9 @@ A lane's steps, drawn as a house: a room for each lane, a window for each step o
 
 ## Two pages
 
-They are one house and two questions. **STEPS** (the ring between two dots) is when the lane plays: the lane keys 1 to 8 are eight steps, and the arrows go eight on or
-back. Eight and not ten, because a bar is two halves of eight. **NOTES** (the tuning fork) is which notes: the lane keys are a keyboard, and the arrows pick a hit.
+They are one house and two questions. **STEPS** (the ring between two dots) is when the lane plays: lane keys 1 to 8 are eight steps while
+its key is held, or once SHIFT and its key have turned them, and the arrows go eight on or back. Eight and not ten, because a bar is two halves of eight. **NOTES** (the tuning fork) is which notes: the lane keys are a keyboard in the
+same two ways, and the arrows pick a hit. With nothing held or turned they are the ten lanes, as on every page: they play and pick.
 
 The knobs are the whole lane's: on STEPS the pattern it plays and how it goes, on NOTES what its notes follow and its arpeggio (`app/modes/SourceMode.h`). Take one step in
 hand and they are that step's, and stay so after the hand is off it: hold its key on STEPS, or pick it with an arrow on NOTES. The page's key, a tap or an arrow on STEPS
@@ -18,14 +19,14 @@ writes where the key fell. A keyboard that wrote whenever the song stood still l
 
 **SLIDE** on NOTES is the whole lane's, and a picked hit has its own. It has the seat of ARP GATE while there is no arpeggio, so no knob there is dead for long.
 
-A page's own key held with a lane key goes to that lane, and the page stays. On both the lane keys are something else already.
+With the lane keys turned, SHIFT held makes them lanes for a moment on STEPS (on NOTES it is a semitone up, so there it is + and −).
 
 ## While the song plays
 
 The page goes with the music, and what a knob takes is **the note just heard**: a hand lands about 200 ms after the ear asked for it (`kReachMs`), so the step under
 the playhead would be the wrong one. The same goes for a key pressed just after the bar has turned: it is still meant for the bar that was there.
 
-The first thing a hand does to a step stops the page there, and the music plays on. SHIFT with the ring between two dots goes back to it. A key that takes something away (clear, paste, the
+The first thing a hand does to a step stops the page there, and the music plays on. The page's own key goes back to it. A key that takes something away (clear, paste, the
 middle key) only stops the page the first time: the next press acts. So nothing is lost that no hand was on.
 
 A step's key is a tap or a hold. A tap switches the step as the key comes up; held for 350 ms, or used with a knob or another key, it switches nothing.

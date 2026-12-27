@@ -47,8 +47,8 @@ void RandomHands::temp() {
     up(Key::StepK);
 }
 void RandomHands::fill() { down(Key::Fill); wait(10 + roll(50)); if (roll(2)) lane(roll(cap::kLanes), 2); up(Key::Fill); }
-void RandomHands::withKey() {   // a key held and lanes with it: throws, mutes, Grounds, cards, PRINT
-    static constexpr Key kWith[] = {Key::ModK, Key::ModK, Key::Mute, Key::Mute, Key::Lane, Key::Glob, Key::Mixer, Key::Osc1, Key::Copy, Key::Paste};
+void RandomHands::withKey() {   // a key held and lanes with it: throws, mutes, Grounds, cards, steps, notes, chords
+    static constexpr Key kWith[] = {Key::ModK, Key::ModK, Key::Mute, Key::Mute, Key::Lane, Key::Glob, Key::Mixer, Key::Osc1, Key::Copy, Key::Paste, Key::Sub, Key::Osc2, Key::Info};
     const Key k = kWith[roll((int)(sizeof(kWith) / sizeof(kWith[0])))];
     down(k);
     for (int n = 1 + roll(3); n > 0; --n) { lane(roll(cap::kLanes), 1 + roll(20)); wait(roll(5)); }
@@ -57,7 +57,7 @@ void RandomHands::withKey() {   // a key held and lanes with it: throws, mutes, 
 void RandomHands::steps() {
     lane(roll(cap::kLanes), 1);
     tap(Key::Lane);
-    tap(Key::Sub);
+    shifted(Key::Sub);
     for (int n = 2 + roll(6); n > 0; --n) {
         const int at = roll(cap::kLanes);
         if (roll(3)) lane(at, 1);
@@ -69,6 +69,7 @@ void RandomHands::steps() {
 void RandomHands::doors() {   // WORLD, its knobs and what its lane keys do
     tap(Key::Lane);
     tap(Key::Osc1);
+    if (roll(2)) shifted(Key::Osc1);   // its doors, where it has some
     if (roll(3) == 0) turns(0, 1 + roll(3), 1);
     turns(1 + roll(kKnobs - 1), 3 + roll(15), roll(2) ? 2 : -2);
     const int a = roll(cap::kLanes), b = roll(cap::kLanes);

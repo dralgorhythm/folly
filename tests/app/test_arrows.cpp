@@ -53,7 +53,7 @@ void page(const ViewRow& row, int face, bool playing) {
     const int was = visit ? 0 : r.ui->face();
     const Place at = r.ui->place();
     r.press(Key::Lane);
-    if (whole) r.shiftKey(row.key); else r.key(row.key);
+    if (whole) r.shiftKey(wholeKey(row)); else r.key(row.key);
     ok(r.ui->face() == was && r.ui->place() == at, std::string(row.name) + " page " + std::to_string(face + 1) + " opens again where it was left, not on " + std::to_string(r.ui->face() + 1));
 }
 

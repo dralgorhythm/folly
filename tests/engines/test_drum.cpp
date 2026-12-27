@@ -131,10 +131,6 @@ static void testPreset(const Bound& b, bool update) {
     std::printf("\n");
 
     checkHit(drum::kDesc, v, x, dec, tail, drum::kDeclickMs);
-    // DRUM_DUMP=prefix writes the raw float renders, to compare the host's with the WASM build's (tests/engines/CMakeLists.txt)
-    if (const char* dump = std::getenv("DRUM_DUMP")) {
-        if (FILE* f = std::fopen((std::string(dump) + "_" + b.name + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
-    }
     {
         std::string name = b.name;
         for (char& c : name) c = (char)std::tolower((unsigned char)c);

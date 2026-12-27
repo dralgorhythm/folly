@@ -120,10 +120,6 @@ static void testPreset(const Bound& b, bool update) {
     }
     std::printf("\n");
     checkHit(fm::kDesc, v, x, dec, tail, fm::kDeclickMs);
-    // FM_DUMP=prefix writes each preset's raw float render, to compare the host's with the WASM build's.
-    if (const char* dump = std::getenv("FM_DUMP")) {
-        if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
-    }
     checkGolden(fileName(b.name), x, tail, update);
 }
 

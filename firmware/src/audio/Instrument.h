@@ -550,6 +550,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;
     void sendNoteOff(int ch, int note, bool passed = false) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3, passed); }
+    int notesOut() const;   // the lanes' and THRU's, each with an end to come. At most midi::kMaxNotesOut, or the out ring has no room for the ends
     bool soundingOut(int ch, int note, int except) const;
     volatile int livePart_ = 0;
     MidiHeld held_[32];

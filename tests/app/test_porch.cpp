@@ -96,8 +96,8 @@ void onlyOnceItIsWhole() {
     ok(pass(*unseen, 3000) == 3, "still knocking");
     openFinds(*seen);
     ok(!seen->ui->lastEvening() && pass(*seen, 6000) == 0, "once seen, the shore is the way in to the places again");
-    tap(*seen, 1);
-    ok(seen->ui->findsPage().inPlace(), "and its lane keys open them");
+    seen->key(Key::Ok);
+    ok(seen->ui->findsPage().inPlace(), "and three bars opens the one the light is in");
     toTheEnd(*seen);
     ok(seen->ui->onPorch(), "the porch is PLACE's last stop");
     ok(!seen->ui->hushed(), "and PLACE says so");

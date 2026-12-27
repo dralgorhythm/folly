@@ -83,7 +83,7 @@ int main() {
             const int own = fx ? 1 + fx::lane::count() : r.ui->faces(), faces = own + wholeFacesOf(row.place);   // then everything's half
             for (int f = 0; f < faces; ++f) {
                 const bool whole = f >= own;
-                if (f == own) r.shiftKey(row.key);
+                if (f == own) r.shiftKey(wholeKey(row));
                 else if (f && (!fx || whole)) r.nextFace();
                 if (fx && f && !whole) { r.ui->turn(0, 1); r.sv.now += 1000; r.ui->tick(); r.key(Key::Spare); }   // EFFECT on by one, and the knob key: done
                 r.ui->settle();

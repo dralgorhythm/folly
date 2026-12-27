@@ -5,7 +5,6 @@
 #include <string.h>
 
 #include <algorithm>
-#include <chrono>
 #include <set>
 #include <string>
 #include <vector>
@@ -366,26 +365,6 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {   // the dearest: thread errors drawn on every pick
-    Slot s;
-    uint8_t k[kKnobs] = {120, 24, 127, 127};
-    start(s, &loom::kDesc, 7, k);
-    s.mischief = 64;
-    TimedHit h[64];
-    constexpr int kTicks = 64 * kTicksPerBar;
-    std::vector<long long> ns(kTicks);
-    long long total = 0;
-    for (Tick t = 0; t < kTicks; ++t) {
-        const auto a = std::chrono::steady_clock::now();
-        worlds::tick(s, t, h, 64);
-        ns[t] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a).count();
-        total += ns[t];
-    }
-    std::sort(ns.begin(), ns.end());
-    printf("  cost: Loom (satin 8, Mischief 64) host %lld ns/tick mean, p99 %lld ns, over %d ticks; state %u B\n", total / kTicks, ns[kTicks * 99 / 100], kTicks,
-           loom::kDesc.stateBytes);
-}
-
 int main() {
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/loom_hits.golden";
@@ -400,7 +379,6 @@ int main() {
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());
-    costPerTick();
     printf(g_fail ? "loom: %d FAILED\n" : "loom: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -89,7 +89,7 @@ void table(Panel& p) {   // the cards that cost the most on their bar: every fil
     if (p.ui.onSong()) tap(p.ui, app::Key::Left);
     play(p);
 }
-void land(Panel& p, int n) { laneTap(p.ui, n % kDearCards); }   // each down, and up again the next time round
+void land(Panel& p, int n) { p.ui.keyDown(app::Key::Glob); laneTap(p.ui, n % kDearCards); p.ui.keyUp(app::Key::Glob); }   // each down, and up again the next time round
 
 // ---- ... and on the demo
 void sounds(Panel& p) {
@@ -365,6 +365,7 @@ void depot(Panel& p, const char* name) {
 constexpr int kDoorSecs = 30, kDoorA = 0, kDoorB = 1, kDoorC = 4, kCutKnob = kWorldRow + 2;   // count-ok: doors, and CUT's place on the page
 void doorsDown(Panel& p) {
     play(p);
+    shiftTap(p.ui, app::Key::Osc1);   // the lane keys, its doors
     for (int i = 0; i < kSweep; ++i) p.ui.turn(kCutKnob, 1);
     p.ui.layerDown(kDoorA);
     p.ui.layerDown(kDoorB);
@@ -565,7 +566,7 @@ void tenLanes(Panel& p) {   // a hit a beat each, one after another, on a channe
 constexpr Part kCables[] = {
     {"CABLES, 2 A BEAT", 60, tenLanes},
     {"CABLES, 24 A BEAT", 30, [](Panel& p) { pulsesOut(p, 4); }},
-    {"CABLES, ITS PAGE", 30, [](Panel& p) { p.ui.debugFirstPages(); shiftTap(p.ui, app::Key::Info); }},
+    {"CABLES, ITS PAGE", 30, [](Panel& p) { p.ui.debugFirstPages(); shiftTap(p.ui, app::Key::File); }},
 };
 constexpr Part kUnplugged[] = {
     {"SYNC IN, EMPTY", 60, [](Panel& p) { stop(p); p.tp.wires.reset(); p.tp.wires.set(app::Wire::PulsesIn, 1); play(p); }},   // 1: FOLLOW
@@ -670,7 +671,7 @@ void leaveChanged(Panel& p, int n) {
 void leaveWritten(Panel& p, int n) {
     const int at = n % (2 * kSaveEvery);
     if (at < kSaveEvery) loadTwo(p, at, starterRow("KITE SEASON"), 0);
-    if (at == kSaveEvery - 1) { page(p, app::Key::Sub); laneTap(p.ui, 2); }   // count-ok: a step
+    if (at == kSaveEvery - 1) { page(p, app::Key::Sub); shiftTap(p.ui, app::Key::Sub); laneTap(p.ui, 2); }   // count-ok: a step
     if (at >= kSaveEvery) loadTwo(p, at - kSaveEvery, 1, 1);
 }
 void openOnce(Panel& p, int n) { if (n == kSaveEvery / 2) page(p, app::Key::File); }

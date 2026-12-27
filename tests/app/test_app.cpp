@@ -191,7 +191,10 @@ struct Rig {
     void home() { key(Key::Lane); }
     // Bounded: a face that never comes is a failed check, not a hang
     void step(int notes = 0) { house(notes); const_cast<StepMode&>(ui->stepMode()).pick(ui->cursor()); }   // with the cursor's step picked: the knobs are its own
-    void house(int notes) { if (ui->mode() != (notes ? Mode::Notes : Mode::Step)) key(notes ? Key::Osc2 : Key::Sub); }
+    void house(int notes) { if (notes) { if (ui->mode() != Mode::Notes) key(Key::Osc2); } else if (ui->mode() != Mode::Step || ui->keysAre() != KeysAre::Steps) shiftKey(Key::Sub); }   // NOTES, or STEPS with the lane keys its steps
+    void noteKeys() { house(1); if (ui->keysAre() != KeysAre::Notes) shiftKey(Key::Osc2); }   // NOTES, the lane keys its notes
+    void card(int i) { ui->keyDown(Key::Glob); tap(i); ui->keyUp(Key::Glob); }
+    void chordKeys() { if (ui->keysAre() != KeysAre::Chords) shiftKey(Key::Info); }
     void page(int pg) {
         const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
         if (p == Place::Count) return;
@@ -207,7 +210,7 @@ struct Rig {
     void undoes() { key(Key::SongK); again(Key::SongK, false); }
     void saves() { shiftKey(Key::Ok); again(Key::Ok, true); }
     // INFO's SETUP list, its face two (HARMONY is face one)
-    void info() { if (!ui->onCables()) shiftKey(Key::Info); }
+    void info() { if (!ui->onCables()) shiftKey(Key::File); }
     void harmony() { if (ui->mode() != Mode::Info) key(Key::Info); if (ui->face() != 0) shiftKey(Key::Left); }
     void file() { key(Key::PartK); }
     // the older tests' keys: STEP's cycled its faces, a sound key opened its page
@@ -235,7 +238,7 @@ struct Rig {
     }
     void cursorBy(int n) { for (int i = 0; i < (n > 0 ? n : -n); ++i) shiftKey(n > 0 ? Key::Right : Key::Left); }
     void tap(int i) { ui->layerDown(i); ui->layerUp(i); }
-    void laneOn(int i) { const Key k = ui->mode() == Mode::Notes ? Key::Osc2 : Key::Sub; ui->keyDown(k); sv.now += 300; ui->tick(); tap(i); ui->keyUp(k); }   // its own key held, and a lane key is that lane
+    void laneOn(int i) { if (ui->mode() == Mode::Notes && ui->keysAre() == KeysAre::Notes) { shiftKey(Key::Osc2); tap(i); shiftKey(Key::Osc2); return; } ui->keyDown(Key::Shift); tap(i); ui->keyUp(Key::Shift); }   // that lane, whatever the keys are
     void hold(int i, uint32_t ms) { ui->layerDown(i); sv.now += ms; ui->tick(); ui->layerUp(i); }
     void lockStep(int i, Key page) { ui->layerDown(i); key(page); ui->layerUp(i); }   // a step's key held and a page's pressed
     // PATTERN waits until the hand rests; a test of the wait turns `ui` itself
@@ -805,8 +808,8 @@ static void testTableFace() {
     r.key(Key::SongK);
     ok(has(r.toast(), "UNDONE"), "a hand edit is a project edit: UNDO takes it back (" + r.toast() + ")");
     r.pj->hand[0] = d01; r.pj->hand[1] = m13;
-    r.tap(0);
-    ok(r.tp.cards.idAt(CardSlot::When) == d01 && has(r.toast(), "DOWN") && r.ui->sel() != 0 + 100, "on TABLE lane key 1 plays hand card 1, no hold: " + r.toast());
+    r.card(0);
+    ok(r.tp.cards.idAt(CardSlot::When) == d01 && has(r.toast(), "DOWN") && r.ui->sel() != 0 + 100, "on TABLE its key held + lane key 1 plays hand card 1: " + r.toast());
     r.key(Key::Up);
     r.turn(4, 1);
     ok(r.pj->hand[0] == d01 && has(r.toast(), "LIFT Nothing on the One FIRST"), "a card that is down is not swapped out by the knob: " + r.toast());
@@ -884,7 +887,9 @@ static void testThrowsEnd() {
     r.ui->keyUp(Key::Info);
     ok(r.ui->onTable() && !r.tp.cards.any() && has(r.toast(), "II"), "I held + lane key 2 is a chord: " + r.toast());
     r.tap(0);
-    ok(r.tp.cards.any(), "nothing held: the hand's card");
+    ok(!r.tp.cards.any() && r.ui->sel() == 0, "nothing held: the lane");
+    r.card(0);
+    ok(r.tp.cards.any(), "its own key held: the hand's card");
     r.key(Key::Play);
     latch(2);
     ok(r.sv.thrown[0] == 4u, "a latched throw");
@@ -919,8 +924,8 @@ static void testFirstTenMinutes() {
         r.pj->hand[0] = cardId("D01");
         r.key(Key::Glob);
         ok(r.ui->onTable(), "DECK tapped: its cards stay up");
-        r.tap(0);
-        ok(r.tp.cards.idAt(CardSlot::When) == cardId("D01"), "and a lane key plays the card it shows");
+        r.card(0);
+        ok(r.tp.cards.idAt(CardSlot::When) == cardId("D01"), "and its key held, a lane key plays the card it shows");
         r.key(Key::Lane);
         r.tap(1);
         ok(r.ui->sel() == 1, "HOME closes them: a lane key is a lane again");
@@ -940,7 +945,7 @@ static void testFirstTenMinutes() {
         r.pj->hand[1] = cardId("M13");
         r.key(Key::Glob);
         ok(r.ui->onTable(), "DECK opens on its table");
-        r.tap(1);
+        r.card(1);
         r.key(Key::Ok);
         ok(!r.tp.cards.any(), "a card's key, then OK: that card lifts, and no other lands");
     }
@@ -1395,7 +1400,7 @@ static void testLaneKeysPlay() {
     ok(r.rec.ons.size() == n1 && r.ui->sel() == 5, "SHIFT + lane key selects silently");
     r.run(2000);
     ok(r.seq->pending() == 0 && r.rec.offs.size() >= r.rec.ons.size() - n0 - 0, "every played note is let go (one step long, stopped or not)");
-    r.key(Key::Sub);
+    r.shiftKey(Key::Sub);   // STEP: turned, the lane keys edit steps there, they never play
     const size_t n2 = r.rec.ons.size();
     r.tap(0); r.run(1);
     ok(r.rec.ons.size() == n2, "on STEP a lane key toggles a step and plays nothing");
@@ -1574,7 +1579,7 @@ static void testTheatreLock() {
     r.home();
     setSource(r.pj->grounds[0].lanes[2], SRC_STEPS);
     r.tap(2);
-    r.key(Key::Sub);
+    r.shiftKey(Key::Sub);
     r.lockStep(3, Key::Mixer);
     ok(r.ui->ps.lockOn && r.ui->mode() == Mode::Mixer, "a step held and MIX: its lock");
     const int16_t level = r.pj->sounds[2].colour[engines::colour::LEVEL];
@@ -1612,9 +1617,9 @@ static void testLaneKeyHands() {
     }
     r.home();
     r.key(Key::Mixer);
-    ok(plays(5) && r.ui->ps.sel == 5 && r.ui->mode() == Mode::Mixer, "MIX: the lane key plays, selects and stays on the page");
+    ok(!plays(5) && r.ui->ps.sel == 5 && r.ui->mode() == Mode::Mixer, "MIX: the lane key selects in silence and stays on the page");
     r.ui->keyDown(Key::Shift);
-    ok(!plays(4) && r.ui->soloed(4), "with nine dots held it is that lane's solo, in silence");
+    ok(!plays(4) && r.ui->ps.sel == 4, "with nine dots held it selects in silence there too");
     r.ui->keyUp(Key::Shift);
     {   // the song plays: lanes held to balance them are not struck
         for (int l = 1; l < 4; ++l) {
@@ -1664,39 +1669,6 @@ static void testLaneKeyHands() {
     const int at = r.tp.gstep;
     while (r.tp.gstep < at + 2) r.run(1);
     ok(r.lane(1).mute, "the mute lands on the next step");
-}
-
-// Nine dots + a lane key on MIX; not part of the song
-static void testSolo() {
-    Rig r;
-    r.key(Key::Mixer);
-    r.lane(2).mute = 1;
-    const auto song = std::unique_ptr<Project>(new Project(*r.pj));
-    const auto solo = [&](int l) { r.ui->keyDown(Key::Shift); r.tap(l); r.ui->keyUp(Key::Shift); };
-    solo(2);
-    ok(r.ui->soloed(2) && r.ui->laneHeard(2) && !r.ui->laneHeard(0) && has(r.toast(), "LANE 3 SOLO"), "a lane is heard alone, though it is muted: " + std::string(r.toast()));
-    solo(5);
-    ok(r.ui->laneHeard(2) && r.ui->laneHeard(5) && !r.ui->laneHeard(0), "a second joins it");
-    r.home();
-    ok(r.ui->soloing() && !r.ui->laneHeard(0), "it stays on the other pages");
-    r.key(Key::Mixer);
-    solo(2);
-    ok(!r.ui->laneHeard(2) && r.ui->laneHeard(5), "again lets that one go");
-    solo(5);
-    ok(!r.ui->soloing() && r.ui->laneHeard(0) && !r.ui->laneHeard(2) && has(r.toast(), "SOLO OFF"), "and the last: each lane's own mute again");
-    ok(!memcmp(song.get(), r.pj, sizeof(Project)), "the song has not changed");
-    LaneHead& f = r.pj->grounds[r.tp.pat].lanes[4];
-    setSource(f, SRC_FOLLOW);
-    f.follow = 0;
-    solo(4);
-    ok(r.ui->laneHeard(4) && r.ui->laneHeard(0) && !r.ui->laneHeard(1), "a FOLLOW lane is heard with what it follows");
-    solo(4);
-    for (int l : {0, 1}) { LaneHead& h = r.pj->grounds[r.tp.pat].lanes[l]; setSource(h, SRC_STEPS); r.lane(l).mute = 0; for (int i = 0; i < h.len; ++i) setStepOn(stepAt(r.pj->grounds[r.tp.pat], l, i), true); }
-    solo(1);
-    r.key(Key::Play);
-    r.sv.now += 1000;
-    r.run(3000);
-    ok(r.tp.hitAtMs[1] != 0 && r.tp.hitAtMs[0] == 0, "only the lane picked plays");
 }
 
 // The next part from this one, a tape that plays, a first note on another's lane
@@ -1804,7 +1776,7 @@ static void testShortWays() {
         const Ground was = r.pj->grounds[0];
         int hits = 0;
         for (int i = 0; i < 16; ++i) hits += source == SRC_EUCLID && stepPlays(was, r.ui->sel(), i, false);
-        r.house(1);
+        r.noteKeys();
         r.ui->ps.cursor = 1;
         r.key(Key::Rec);
         r.tap(2);
@@ -2443,16 +2415,17 @@ static void testHarmony() {
     r.key(Key::SongK); ok(ownOctave(pg.own[1]) != -1 && ownSpread(pg.own[1]) == 2, "UNDO takes the OCTAVE turn back, and no other knob's");
     r.key(Key::Right); r.key(Key::Right);
     ok(r.ui->harmonyCursor() == 3 && r.ui->harmonySlot() == 2, "past the last chord, the NEXT berth: the knobs stay on the last chord");
-    r.tap(4);
-    ok(pg.length == 4 && pg.slots[3].degree == 4 && pg.own[3].beats == 0 && r.ui->harmonyCursor() == 4, "a lane key there ties up one more, and you stand at the berth after it");
+    r.chordKeys(); r.tap(4); ok(pg.length == 3, "a chord key is heard, and without REC nothing is written");
+    r.key(Key::Rec); r.tap(4);
+    ok(pg.length == 4 && pg.slots[3].degree == 4 && pg.own[3].beats == 0 && r.ui->harmonyCursor() == 4, "with REC on it ties up one more there, and you stand at the berth after it");
     r.ui->harmonyJump(0); r.tap(5);
     ok(pg.slots[0].degree == 5 && r.ui->harmonyCursor() == 1, "at a chord a lane key writes it, and you step on");
-    r.ui->keyDown(Key::Shift); r.tap(2); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 2 && pg.slots[2].degree == 2, "nine dots + a lane key, stopped: to that chord, and nothing written");
+    r.ui->keyDown(Key::Shift); r.tap(2); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 1 && pg.slots[2].degree == 2 && r.ui->sel() == 2, "nine dots + a lane key: that lane, and nothing written");
     pg.length = 3; pg.own[2].beats = 2; r.ui->harmonyJump(2); r.marked(Key::Clear);
     ok(pg.length == 2 && pg.own[2].beats == 0, "an untied chord leaves an empty berth: the next one tied up there has no length of its own");
     r.ui->harmonyJump(2); r.tap(0); ok(pg.length == 3 && pg.own[2].beats == 0, "and it is a chord as the Ground has them");
     pg.length = 12;
-    { const int key = r.pj->key; r.ui->keyDown(Key::Shift); r.tap(9); r.ui->keyUp(Key::Shift); ok(r.ui->harmonyCursor() == 9 && r.pj->key == key, "nine dots + lane key 10, stopped: to the tenth chord, and the key stays"); }
+    r.ui->harmonyJump(9);
     pg.rate = 8; pg.own[9].beats = 0; ok(r.val(2) == "RATE: 8 BARS", "a chord the Ground makes longer than four bars says so on BARS: " + r.val(2));
     pg.rate = 1;
     pg.own[4].voice = 0xe0; sanitize(*r.pj); ok(ownOctave(pg.own[4]) == 0 && pg.own[4].voice == 0, "a voicing byte with bits no stop has comes back plain");
@@ -2511,7 +2484,7 @@ static void testHarmonyHeard() {
     r.pj->sounds[5].voices = 1;
     r.pj->sounds[6].voices = 4;
     r.pj->sounds[7].voices = 4; r.pj->sounds[7].mute = 1;
-    r.harmony();
+    r.harmony(); r.chordKeys(); r.key(Key::Rec);
     const auto on = [&](int lane) { std::vector<int> p; for (auto& o : r.rec.ons) if (o.lane == lane) p.push_back(o.pitch); return p; };
     r.ui->layerDown(0); r.run(4);
     const std::vector<int> root1 = on(5), triad1 = on(6);
@@ -2548,15 +2521,17 @@ static void testHarmonyHold() {
     Progression& pg = r.pj->grounds[r.tp.pat].prog;
     pg.length = 4;
     for (int i = 0; i < 4; ++i) { pg.slots[i].degree = 0; pg.slots[i].flags = 0; }
+    r.ui->keyDown(Key::Info); r.tap(4); r.ui->keyUp(Key::Info);
+    ok(pg.slots[0].degree == 0 && r.ui->mode() == Mode::Play, "stopped: a chord is only heard; the hold opens no page");
+    r.key(Key::Info); r.key(Key::Rec);
     r.ui->keyDown(Key::Info); r.tap(4); r.tap(3); r.ui->keyUp(Key::Info);
-    ok(pg.slots[0].degree == 4 && pg.slots[1].degree == 3 && r.ui->mode() == Mode::Play, "stopped: V then IV written at the cursor; the hold opens no page");
+    ok(pg.slots[0].degree == 4 && pg.slots[1].degree == 3 && r.ui->mode() == Mode::Info, "on HARMONY with REC on: V then IV written at the cursor, and the page stays");
     r.ui->keyDown(Key::Info); r.tap(7); r.ui->keyUp(Key::Info);
     ok(pg.slots[2].degree == 3, "lane key 8: the last chord again");
     const int k0 = r.pj->key;
-    r.ui->keyDown(Key::Info); r.tap(9); r.ui->keyUp(Key::Info);
-    ok(r.pj->key == (k0 + 7) % 12, "lane key 10: the key a fifth up");
-    r.ui->keyDown(Key::Info); r.tap(8); r.ui->keyUp(Key::Info);
-    ok(r.pj->key == k0, "lane key 9: a fifth down");
+    r.ui->keyDown(Key::Info); r.tap(9); r.tap(8); r.ui->keyUp(Key::Info);
+    ok(r.pj->key == k0 && pg.slots[3].degree == 0 && has(r.toast(), "END AT EIGHT"), "lane keys 9 and 10 are no chord, and say so: " + r.toast());
+    r.key(Key::Rec); r.key(Key::Lane);
     r.key(Key::Info); ok(r.ui->mode() == Mode::Info, "INFO tapped alone opens HARMONY");
     r.key(Key::Info);
     for (int i = 0; i < 4; ++i) pg.slots[i].degree = 0;
@@ -2569,7 +2544,7 @@ static void testHarmonyHold() {
     int blocks = 0;
     while (r.tp.chordDegree != 5 && blocks < 4000) { r.run(1); ++blocks; }
     ok(r.tp.chordDegree == 5 && pg.slots[0].degree == 0, "VI sounds from the bar line; the progression keeps its slot");
-    r.ui->keyDown(Key::Shift); r.ui->keyDown(Key::Info); r.tap(1); r.ui->keyUp(Key::Info); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Info); r.ui->keyDown(Key::Shift); r.tap(1); r.ui->keyUp(Key::Shift); r.ui->keyUp(Key::Info);
     blocks = 0;
     while (r.tp.chordDegree != 1 && blocks < 4000) { r.run(1); ++blocks; }
     ok(r.tp.chordDegree == 1 && blocks <= 200, "SHIFT: II on the next step, not the bar (" + std::to_string(blocks) + " blocks)");
@@ -2592,9 +2567,10 @@ static void testChordKeyboard() {
     NoteSet down;
     auto press = [&](std::initializer_list<int> ns) { r.ui->chordKeys(down); for (int n : ns) { down.set(n); midi::Control c; c.what = midi::Ctl::ChordKey; c.index = (uint8_t)n; r.ui->midiControl(c); } r.ui->chordKeys(down); };
     auto lift = [&] { down = NoteSet{}; r.ui->chordKeys(down); };
+    r.key(Key::Info); r.key(Key::Rec);   // HARMONY, and what is played is written
     r.ui->keyDown(Key::Info); press({62, 66, 69}); lift(); r.ui->keyUp(Key::Info);
     ok(pg.slots[0].degree == 3 && (pg.slots[0].flags & kSlotBorrow) && r.ui->harmonySlot() == 1 && has(r.toast(), "IV BORROWED"), "stopped: D F# A in A minor writes IV borrowed, the cursor moves on: " + r.toast());
-    ok(r.ui->mode() == Mode::Play, "and HARMONY's hold opens no page");
+    ok(r.ui->mode() == Mode::Info, "and HARMONY's hold leaves the page as it is");
     press({67}); lift();
     ok(pg.slots[1].degree == 6 && !(pg.slots[1].flags & kSlotBorrow), "one finger on G: VII");
     press({60, 61}); lift();
@@ -2607,6 +2583,7 @@ static void testChordKeyboard() {
     ok(r.ui->harmonySlot() == 0, "another Ground's chords are written from its first slot");
     r.tp.pat = 0;
     pg.slots[0].degree = pg.slots[1].degree = pg.slots[2].degree = pg.slots[3].degree = 0;
+    r.key(Key::Rec); r.key(Key::Lane);
     r.key(Key::Play);
     const auto toBar = [&](int bar) { for (int b = 0; r.tp.gstep < bar * cap::kStepsPerBar + 1 && b < 20000; ++b) { r.run(1); r.ui->chordKeys(down); } };
     toBar(0);
@@ -2667,7 +2644,7 @@ static void testLearn() {
     }
     {   // TAUGHT: moving one finds its row, the small ring forgets it
         Rig r;
-        const auto open = [&] { r.home(); r.ui->debugFirstPages(); r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); };
+        const auto open = [&] { r.home(); r.ui->debugFirstPages(); r.shiftKey(Key::File); r.key(Key::Right); r.key(Key::Right); };
         open();
         ok(r.ui->onTaught() && r.label(4) == "ROW" && r.cell(4).dis && r.ui->taughtRow() == -1, "TAUGHT, with nothing taught");
         r.marked(Key::Clear); ok(has(r.toast(), "NOTHING TO CLEAR"), "nothing to forget: " + r.toast());
@@ -3203,7 +3180,7 @@ static void testNoteKeys() {
     const auto notch = [&](int i) { return stepNotch(*r.pj, g, li, stepAt(g, li, i)); };
     const auto rest = [&](int i) { setStepOn(stepAt(g, li, i), false); setStepNotch(*r.pj, g, li, i, 0); };
     for (int i = 0; i < h.len; ++i) rest(i);
-    r.house(1);
+    r.noteKeys();
     r.ui->ps.cursor = 0;
     const Ground none = g;
     r.tap(2);
@@ -3211,7 +3188,7 @@ static void testNoteKeys() {
     r.key(Key::Rec);
     r.tap(2);
     ok(stepOn(stepAt(g, li, 0)) && notch(0) == 2 && r.ui->ps.cursor == 0, "stopped with REC on: lane key 3 writes degree III at the cursor, which stays on it");
-    r.step(1); r.turn(5, -1);
+    r.noteKeys(); r.step(1); r.turn(5, -1);
     ok(stepAt(g, li, 0).vel != 100 && !stepOn(stepAt(g, li, 1)), "picked, the knobs are that note's, and no other step is touched");
     r.tap(3);
     ok(notch(0) == 3 && !stepOn(stepAt(g, li, 1)), "and a key gives it another note, REC or not");
@@ -3244,7 +3221,7 @@ static void testNoteKeys() {
     for (int i = 4; i < 11; ++i) rest(i);
     r.step(0); r.ui->ps.cursor = 0;
     ok(r.label(4) == "NOTE" && has(r.val(4), "III"), "NOTE shows the degree: " + r.val(4));
-    r.ui->ps.cursor = 1; r.step(1);
+    r.ui->ps.cursor = 1; r.noteKeys(); r.step(1);
     r.tap(PlayKeys::kUp); r.tap(2); r.tap(PlayKeys::kDown);
     ok(notch(1) == 9 && has(r.val(4), "III +1"), "lane key 3 with the keys an octave up: degree III an octave up: " + r.val(4));
     h.pitch = (uint8_t)Follow::Chord;   // (the note stays E an octave up, named by the new lens)
@@ -3260,7 +3237,7 @@ static void testNoteKeys() {
     r.step(0);
     r.tap(3);
     ok(stepOn(stepAt(g, li, 3)) != was && notch(3) == had, "STEPS: lane key 4 toggles step 4, and writes no note");
-    r.house(1);
+    r.noteKeys();
     h.pitch = (uint8_t)Follow::Key;
     for (int i = 0; i < h.len; ++i) setStepOn(stepAt(g, li, i), false);
     r.key(Key::Play);
@@ -3314,7 +3291,7 @@ static void testNoteKeys() {
         ok(wrote && same(), std::string(home ? "HOME" : "STEP") + ": UNDO while the key is held keeps, after it is up");
         r.key(Key::Rec);
     }
-    r.house(1);
+    r.noteKeys();
     fill(2, 20);
     r.ui->keyDown(Key::Rec);
     r.ui->layerDown(6);
@@ -3686,7 +3663,7 @@ static void testMidiMap() {
     r2.key(Key::Up);
     ok(r2.ui->sel() == 2, "UP: the lane before");
     r2.key(Key::Info); ok(r2.ui->onChords(), "INFO alone from there: HARMONY");
-    r2.shiftKey(Key::Info); r2.shiftKey(Key::Info); ok(r2.ui->mode() == Mode::Play, "nine dots and INFO twice goes home");
+    r2.home(); r2.shiftKey(Key::File); r2.shiftKey(Key::File); ok(r2.ui->mode() == Mode::Play, "nine dots and the top right F twice goes home");
 }
 
 // UI state that pointed past the model after the model changed under it
@@ -5227,7 +5204,8 @@ static void testSampleBrowser() {
         knobTo(0, 0.5f);   // (the first detent takes the sample shown)
         knobTo(0, 0.5f);
         ok(fabsf(r.ui->knobPlace(0) - 0.5f) < 2.0f / vin && r.lib->items[r.lane(7).sample()].cat == r.cat("VINYL"), "and a drag from there picks in it");
-        r.step(1);
+        // STEP SAMPLE: LANE, then the folder
+        r.noteKeys(); r.step(1);
         r.ui->layerDown(2); r.ui->layerUp(2);
         const float lane = r.ui->knobPlace(0);
         r.turn(0, 1);
@@ -7384,7 +7362,7 @@ static void testSoundsOnAndWords() {
     setStepOn(stepAt(g, 0, 0), true);
     r.clears(); ok(has(r.toast(), "LANE 1 EMPTIED"), "the small ring on written steps empties the lane, and says so: " + r.toast());
     g.lanes[0].pitch = (uint8_t)Follow::Key;
-    r.house(1);
+    r.noteKeys();
     r.tp.playing = 1;
     r.ui->layerDown(2); r.ui->layerUp(2);
     ok(has(r.toast(), "NOT RECORDED: REC OFF") && !stepOn(stepAt(g, 0, 0)), "a note key while it plays writes nothing, and says what would: " + r.toast());
@@ -9232,7 +9210,6 @@ int main() {
     testTheatreReach();
     testTheatreLock();
     testLaneKeyHands();
-    testSolo();
     testPatterns();
     testShortWays();
     testClearDrivenLane();
