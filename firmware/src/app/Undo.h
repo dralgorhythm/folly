@@ -378,6 +378,10 @@ private:
     void owned(size_t from, size_t to, Look look);
     void take(size_t from, size_t to, bool rest) { owned(from, to, rest ? Look::Rest : Look::Hot); }
     void compare(size_t from, size_t to, bool rest, const uint8_t* as);
+    // Into the gesture. A sample's cut goes in whole: the device may cut a sample where it lies while the gesture is undone (workedOut), and what was equal
+    // on both sides of it would then come back as that one's (#2181).
+    bool takes(size_t from, size_t to, const uint8_t* as);
+    static constexpr size_t kCuts = offsetof(Project, slices), kCutsTo = kCuts + sizeof(Project::slices);
     void joins(size_t from, size_t to, const uint8_t* as);   // the last gesture, which it follows from
 
     Project& pj_;

@@ -213,11 +213,12 @@ void Undo::lookAt(size_t budget) {
         if (own_ && (onKit_ || kitIn_)) songOnOwn();
     }
     lookOn(budget);
-    if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud and the slot are each song's own, though they be the same: one gets another as it leaves (saved, settled)
+    if (own_ && j_.open() && tag_.kind == Kind::Song && covered_ != tag_.opened) {   // the name, how loud, the slot and the cuts are each song's own, though they be the same: one gets another as it leaves (saved, settled)
         covered_ = tag_.opened;
         j_.cover(offsetof(Project, name), offsetof(Project, name) + sizeof(Project::name));
         j_.cover(offsetof(Project, loud), offsetof(Project, loud) + sizeof(Project::loud));
         j_.cover(kBeside, kAllBytes);
+        for (size_t at = kCuts; at < kCutsTo; at += sizeof(SliceMap)) j_.cover(at, at + sizeof(SliceMap));   // (another song's cuts, where this one has none, are not its own)
     }
     if (stamp() != seenAt_) {   // (or in the middle of this one)
         seen();
@@ -403,13 +404,21 @@ void Undo::compare(size_t from, size_t to, bool rest, const uint8_t* as) {   // 
         joins(from, to, as);
         return;
     }
-    if (j_.take(from, to, tag_, as) && rest && lateLook_) ++late_;
+    if (takes(from, to, as) && rest && lateLook_) ++late_;
 }
 
 void Undo::joins(size_t from, size_t to, const uint8_t* as) {
     if (j_.same(from, to, as)) return;
     if (!j_.reopen()) { if (!as) j_.absorb(from, to); return; }
-    j_.take(from, to, tag_, as);
+    takes(from, to, as);
     j_.close();
+}
+
+DBOY_COLD bool Undo::takes(size_t from, size_t to, const uint8_t* as) {
+    if (to <= kCuts || from >= kCutsTo) return j_.take(from, to, tag_, as);
+    bool any = from < kCuts && j_.take(from, kCuts, tag_);
+    for (size_t at = kCuts; at < kCutsTo; at += sizeof(SliceMap))
+        if (at < to && from < at + sizeof(SliceMap)) any = j_.takeWhole(at, at + sizeof(SliceMap), tag_) || any;
+    return any;
 }
 }  // namespace app
