@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5189 KB
+Samples' room, at least: 5185 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -264,6 +264,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.step | 144547 | The whole instrument on the same scene: its worst block in 600, the step where ten notes start (sampler hits, locked patches, voices, effects), with the main loop's `prebuild` before every block: the best case |
 | stress.first | 154863 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here |
 | stress.mix | 150816 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
+| stress.mix.movers | 150937 | stress.mix with the mix's own four movers on FILTER, LOW, MID and HIGH, the dearest it has: about 3,900 more than stress.mix, most of it the filter and the EQ that are flat without them |
 | stress.movers | 158851 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 23,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
 | stress.step.late | 142741 | The same as stress.step with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a pass of the main loop under a redraw (52-80 ms) can outlast a 16th |
 | stress.rest | 18938 | That instrument after STOP, rung out, its four sampled lanes silent: what a block costs before any sound. A silent lane is not mixed (22,356 when it was) |
