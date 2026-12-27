@@ -852,12 +852,16 @@ Whoever starts first leads, until you press {{key:STOP}}. Turn {{knob:INFO/CLOCK
 
 A pocket machine sends only pulses. Turn {{knob:INFO/PULSES IN}} to `FOLLOW`, press {{key:PLAY}} first, then start the other machine: the screen says `WAITS ON SYNC` until one is heard. When it stops and starts again, Folly begins again at step 1. {{knob:INFO/RATE IN}} is how many pulses it sends to a beat. Two suits most small machines. If Folly runs at half or double speed, that is the knob.
 
+SYNC IN is made for pulses of 3.3 volts. Many small machines send 5 and modular systems send more, and that can damage Folly: put something between that brings them down to 3.3, or use MIDI.
+
 If the cable is gone, turn {{knob:INFO/CLOCK IN}} or {{knob:INFO/PULSES IN}} back to `IGNORE` and Folly plays on alone.
 
 ### What goes out
 MIDI OUT sends your notes, a clock, start and stop. For a drum machine that should keep your time but play its own beat, turn {{knob:INFO/SENDS}} to `CLOCK+START`. {{knob:INFO/THRU}} passes on what comes in at MIDI IN, so Folly can sit in the middle of a chain.
 
-SYNC OUT sends {{knob:INFO/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:INFO/PULSES OUT}} to `ALWAYS`.
+SYNC OUT sends {{knob:INFO/RATE OUT}} pulses to a beat while you play, or all the time if you turn {{knob:INFO/PULSES OUT}} to `ALWAYS`. The pulses are 3.3 volts, on the tip of the plug.
+
+The MIDI sockets are small ones, type A, and want a stereo plug, with two black rings. A mono plug in MIDI OUT heats a part inside.
 
 ### A keyboard for the chords
 As long as no lane is on channel 16, notes there play none. They set the chord for the lanes whose {{knob:NOTES/PITCH}} follows the key or the chords. One finger is the chord built on that note, and a whole chord is read as the nearest one in the key.
