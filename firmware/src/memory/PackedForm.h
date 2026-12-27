@@ -6,17 +6,22 @@
 
 // The packed form, for both ends: tools/squeeze.cpp writes it where the firmware is built, memory::unpack() reads it at start-up. It is LZMA, but the code
 // comes first, each halfword with its high byte ahead of the low one, and what a byte is likely to be is learned apart for an instruction's first and second
-// halfword: the high byte says what the rest of it can be. That is 4% smaller than plain LZMA, for 2% more bits to read.
+// halfword: the high byte says what the rest of it can be. A byte that is not copied is foretold twice, by two things that came before it, and the mean of the
+// two counts. Together that is 5% smaller than plain LZMA.
 namespace memory::packed {
 
-using Chance = uint16_t;                  // that a bit is 0, of 2048
-constexpr int kEven = 1024, kLearn = 5;
+using Chance = uint16_t;                  // that a bit is 0, of 65,536, and never nearer to sure than 512 (a bit then costs one byte of the file at most)
+constexpr Chance kEven = 32768;
+template <int kSlow> [[gnu::always_inline]] inline Chance learned(int p, int b) { return (Chance)(p + (((b ? 512 : 65024) - p) >> kSlow)); }
+constexpr int kAlone = 5, kFirst = 4, kOther = 3;   // how slowly: a chance that foretells alone, and the two whose mean does
+inline uint32_t share(uint32_t p) { return p >> 4; }                    // of 4096
+inline uint32_t share(uint32_t p, uint32_t q) { return (p + q) >> 5; }
 
 constexpr int kStates = 12, kFirstLiteral = 7;   // states below that: the last thing read was a literal
 constexpr int kKinds = 4;                 // of byte: in the code high or low, of a first or a second halfword. What follows the code: even or odd
-constexpr int kLenStates = 4, kAligned = 16;
+constexpr int kLenStates = 4, kAlignedBits = 4, kAligned = 1 << kAlignedBits;
 constexpr int kNearSlots = 14;            // distances below this slot have bits of their own; above it all but the last four are even chances
-constexpr int kTrees = 108, kNearlyTrees = kKinds + 1;
+constexpr int kTrees = 96, kNearlyTrees = kKinds + 1;
 constexpr uint32_t kLongest = 273, kShortNear = 10, kShortMid = 18;
 
 struct Length { Chance far, farther, near[kKinds][8], mid[kKinds][8], high[256]; };
@@ -26,9 +31,15 @@ struct Model {
     Chance slot[kLenStates][64], dist[128], aligned[kAligned];
     Length matchLen, repLen;
     Chance plain[kTrees][256], nearly[kNearlyTrees][2][256];   // a byte's; and that of one that the last distance foretells, by the bit it foretells
-
-    void clear() { for (Chance* p = (Chance*)this; p < (Chance*)(this + 1); ++p) *p = kEven; }
 };
+constexpr int kRows = 192;
+struct Second { Chance plain[kRows][256]; };   // the other thing that foretells a byte
+
+// An upper byte has a row of its own where it says much about the lower one, and shares it where Model::plain knows enough (as tried on the image of
+// 26 December): by its upper four bits, the first row, and how many of the lower four do not count.
+constexpr struct { uint8_t row, shift; } kUpper[16] = {{0, 3}, {2, 4}, {3, 4}, {4, 4}, {5, 0}, {21, 4}, {22, 2}, {26, 4}, {27, 4}, {28, 4}, {29, 4}, {30, 1}, {38, 4}, {39, 1}, {47, 0}, {63, 0}};
+
+template <typename T> void clear(T& t) { for (Chance* p = (Chance*)&t; p < (Chance*)(&t + 1); ++p) *p = kEven; }
 
 inline int afterLiteral(int state) { return state < 4 ? 0 : state < 10 ? state - 3 : state - 6; }
 inline int lenState(uint32_t n) { return n < kLenStates + 2 ? (int)n - 2 : kLenStates - 1; }
@@ -41,13 +52,24 @@ public:
     uint32_t pos() const { return pos_; }
     int kind() const { return (int)(pos_ & 1) | second_ << 1; }
     int nearly() const { return pos_ < code_ ? kind() : kKinds; }
-    int tree() const {
-        if (!pos_) return 0;
+    // What foretells it, as rows of Model::plain and of Second: an upper byte by the halfword before, a lower one by its upper one.
+    struct Rows { int one, other; };
+    Rows rows() const {
         const uint8_t* const at = out_ + pos_;
+        if (pos_ >= code_) return {(int)(pos_ & 3), pos_ > 3 && !at[-4]};
+        if (!pos_) return {4, 0};
         const int odd = pos_ & 1;
-        if (pos_ >= code_) return 104 + (pos_ & 3);
-        if (second_) return 72 + (odd << 4 | (at[odd ? -3 : -2] >> 1 & 15));   // by the first halfword's high byte
-        return odd ? 8 + (at[-1] >> 2) : at[-2] >> 5;
+        if (second_) {
+            const int first = at[odd ? -3 : -2];   // the upper byte of the first halfword: 0xE8 at least
+            return odd ? Rows{80 + (first >> 1 & 15), 96 + (at[-2] >> 4)} : Rows{72 + (first >> 2 & 7), first & 31};
+        }
+        const int upper = at[odd ? -1 : -2];
+        return odd ? Rows{8 + (upper >> 2), 112 + kUpper[upper >> 4].row + ((upper & 15) >> kUpper[upper >> 4].shift)} : Rows{4, 32 + (upper >> 2)};
+    }
+    void passOne() {   // pass(1)
+        const uint32_t from = pos_++;
+        if (!(from & 1) || from >= code_) return;
+        second_ = !second_ && out_[from - 1] >= 0xE8 && pos_ < code_;
     }
     void pass(uint32_t n) {   // that many bytes are there now
         const uint32_t from = pos_;
@@ -66,9 +88,10 @@ private:
 
 class Reader {
 public:
-    Reader(Model& m, const uint8_t* in) : m_(m), in_(in + 1) {   // (the first byte is always 0)
-        m.clear();
-        for (int i = 0; i < 4; ++i) code_ = code_ << 8 | *in_++;   // count-ok: the bytes of a uint32_t
+    Reader(Model& m, Second& second, const uint8_t* in) : m_(m), second_(second), start_{0xFFFFFFFFu, 0, in + 1} {   // (the first byte is always 0)
+        clear(m);
+        clear(second);
+        for (int i = 0; i < 4; ++i) start_.code = start_.code << 8 | *start_.in++;   // count-ok: the bytes of a uint32_t
     }
 
     // The first `code` bytes are code.
@@ -76,34 +99,43 @@ public:
         uint32_t back[4] = {0, 0, 0, 0};   // count-ok: LZMA keeps the last four distances, less one
         int state = 0;
         Place at(out, code);
+        Coder c = start_;   // (never handed on, so that it stays in registers)
         while (at.pos() < bytes) {
             const uint32_t pos = at.pos();
             const int kind = at.kind();
-            if (!bit(m_.match[state][kind])) {
-                Chance* const plain = m_.plain[at.tree()];
-                out[pos] = state < kFirstLiteral ? (uint8_t)tree(plain, 8) : nearly(plain, m_.nearly[at.nearly()], out[pos - back[0] - 1]);
-                at.pass(1);
+            if (!bit(c, m_.match[state][kind])) {
+                const Place::Rows rows = at.rows();
+                const bool guess = state >= kFirstLiteral;
+                const Got byte = literal(c, m_.plain[rows.one], second_.plain[rows.other], guess ? m_.nearly[at.nearly()] : nullptr, guess ? out[pos - back[0] - 1] : 0);
+                c = byte.then;
+                out[pos] = (uint8_t)byte.v;
+                at.passOne();
                 state = afterLiteral(state);
                 continue;
             }
             const bool plain = state < kFirstLiteral;
             uint32_t n = 1;
-            if (!bit(m_.rep[state])) {
+            if (!bit(c, m_.rep[state])) {
                 back[3] = back[2]; back[2] = back[1]; back[1] = back[0];
-                n = length(m_.matchLen, kind);
-                back[0] = distance(n);
+                const Got length = this->length(c, m_.matchLen, kind), d = distance(length.then, m_.slot[lenState(n = length.v)]);
+                back[0] = d.v;
+                c = d.then;
                 state = plain ? 7 : 10;
             } else {
                 bool one = false;
-                if (!bit(m_.rep0[state])) {
-                    one = !bit(m_.rep0Long[state][kind]);
+                if (!bit(c, m_.rep0[state])) {
+                    one = !bit(c, m_.rep0Long[state][kind]);
                 } else {
-                    const int which = !bit(m_.rep1[state]) ? 1 : 2 + bit(m_.rep2[state]);
+                    const int which = !bit(c, m_.rep1[state]) ? 1 : 2 + bit(c, m_.rep2[state]);
                     const uint32_t d = back[which];
                     for (int i = which; i > 0; --i) back[i] = back[i - 1];
                     back[0] = d;
                 }
-                if (!one) n = length(m_.repLen, kind);
+                if (!one) {
+                    const Got length = this->length(c, m_.repLen, kind);
+                    n = length.v;
+                    c = length.then;
+                }
                 state = one ? (plain ? 9 : 11) : plain ? 8 : 11;
             }
             if (back[0] >= pos || n > bytes - pos) return;   // not what was packed: the checksum says so
@@ -113,77 +145,99 @@ public:
     }
 
 private:
-    [[gnu::always_inline]] void refill() {
-        if (range_ >> 24) return;
-        range_ <<= 8;
-        code_ = code_ << 8 | *in_++;
+    struct Coder { uint32_t range, code; const uint8_t* in; };
+    struct Got { uint32_t v; Coder then; };
+
+    [[gnu::always_inline]] static void refill(Coder& c) {
+        if (c.range >> 24) return;
+        c.range <<= 8;
+        c.code = c.code << 8 | *c.in++;
     }
-    int bit(Chance& p) { return quick(p); }
-    [[gnu::always_inline]] int quick(Chance& p) {   // (inlined where nearly all of the time goes)
-        refill();
-        const uint32_t zero = (range_ >> 11) * p;
-        if (code_ < zero) {
-            range_ = zero;
-            p = (Chance)(p + ((2048 - p) >> kLearn));
+    [[gnu::always_inline]] static int below(Coder& c, uint32_t of4096) {
+        refill(c);
+        const uint32_t zero = (c.range >> 12) * of4096;
+        if (c.code < zero) {
+            c.range = zero;
             return 0;
         }
-        range_ -= zero;
-        code_ -= zero;
-        p = (Chance)(p - (p >> kLearn));
+        c.range -= zero;
+        c.code -= zero;
         return 1;
     }
-    uint32_t tree(Chance* p, int bits) {
-        uint32_t node = 1;
-        for (int i = 0; i < bits; ++i) node = node << 1 | quick(p[node]);
-        return node - (1u << bits);
+    [[gnu::always_inline]] static int bit(Coder& c, Chance& p) {
+        const int b = below(c, share(p));
+        p = learned<kAlone>(p, b);
+        return b;
     }
-    uint32_t backwards(Chance* p, int bits) {   // lowest bit first
-        uint32_t node = 1, v = 0;
-        for (int i = 0; i < bits; ++i) {
-            const int b = bit(p[node]);
-            node = node << 1 | b;
-            v |= (uint32_t)b << i;
-        }
-        return v;
+    [[gnu::always_inline]] static int bit(Coder& c, Chance& p, Chance& q) {
+        const int b = below(c, share(p, q));
+        p = learned<kFirst>(p, b);
+        q = learned<kOther>(q, b);
+        return b;
     }
-    uint8_t nearly(Chance* plain, Chance (*near)[256], uint32_t guess) {   // until a bit is not the one foretold
+    // Each of these has the registers for itself.
+    [[gnu::noinline]] static Got literal(Coder c, Chance* plain, Chance* other, Chance (*near)[256], uint32_t guess) {
         uint32_t node = 1;
-        while (node < 0x100) {
-            const int g = guess >> 7 & 1;
+        while (near && node < 0x100) {   // until a bit is not the one foretold
+            const uint32_t g = guess >> 7 & 1, b = (uint32_t)bit(c, near[g][node]);
             guess <<= 1;
-            const int b = quick(near[g][node]);
             node = node << 1 | b;
             if (b != g) break;
         }
-        while (node < 0x100) node = node << 1 | bit(plain[node]);
-        return (uint8_t)node;
+        while (node < 0x100) node = node << 1 | bit(c, plain[node], other[node]);
+        return {node, c};
     }
-    uint32_t length(Length& l, int kind) {
-        if (!bit(l.far)) return 2 + tree(l.near[kind], 3);
-        if (!bit(l.farther)) return kShortNear + tree(l.mid[kind], 3);
-        return kShortMid + tree(l.high, 8);
+    [[gnu::noinline]] static Got tree(Coder c, Chance* p, uint32_t end, uint32_t first) {   // `end`: 1 << bits; what the first of its values stands for
+        uint32_t node = 1;
+        while (node < end) node = node << 1 | bit(c, p[node]);
+        return {node - end + first, c};
     }
-    uint32_t distance(uint32_t n) {
-        const uint32_t slot = tree(m_.slot[lenState(n)], 6);
-        if (slot < 4) return slot;
-        const int bits = (int)(slot >> 1) - 1;
-        const uint32_t top = (2 | (slot & 1)) << bits;
-        if (slot < kNearSlots) return top + backwards(m_.dist + top - slot, bits);
-        uint32_t v = 0;
-        for (int i = 4; i < bits; ++i) {
-            refill();
-            range_ >>= 1;
-            const uint32_t b = code_ >= range_;
-            if (b) code_ -= range_;
-            v = v << 1 | b;
+    [[gnu::noinline]] static Got length(Coder c, Length& l, int kind) {
+        if (!bit(c, l.far)) return tree(c, l.near[kind], 8, 2);
+        if (!bit(c, l.farther)) return tree(c, l.mid[kind], 8, kShortNear);
+        return tree(c, l.high, 256, kShortMid);
+    }
+    [[gnu::noinline]] Got distance(Coder c, Chance* slots) {
+        const Got slot = tree(c, slots, 64, 0);
+        if (slot.v < 4) return slot;
+        c = slot.then;
+        uint32_t bits = (slot.v >> 1) - 1, d = (2 | (slot.v & 1)) << bits;
+        Chance* low = m_.dist + d - slot.v;
+        if (slot.v >= kNearSlots) {
+            uint32_t v = 0;
+            for (; bits > kAlignedBits; --bits) {
+                refill(c);
+                c.range >>= 1;
+                const uint32_t b = c.code >= c.range;
+                if (b) c.code -= c.range;
+                v = v << 1 | b;
+            }
+            d += v << kAlignedBits;
+            low = m_.aligned;
         }
-        return top + (v << 4) + backwards(m_.aligned, 4);
+        for (uint32_t node = 1, i = 0; i < bits; ++i) {   // lowest bit first
+            const uint32_t b = (uint32_t)bit(c, low[node]);
+            node = node << 1 | b;
+            d += b << i;
+        }
+        return {d, c};
     }
 
     Model& m_;
-    const uint8_t* in_;
-    uint32_t range_ = 0xFFFFFFFFu, code_ = 0;
+    Second& second_;
+    Coder start_;
 };
+
+// Whether it came back whole (whole words): their sum, and a turned sum of the sums, which their order changes. A CRC-32 of a megabyte would be 20 ms of the start.
+inline uint32_t checksum(const void* data, uint32_t bytes) {
+    using Word [[gnu::may_alias]] = uint32_t;   // (turnCode() writes halfwords)
+    uint32_t sum = 0, sums = 0;
+    for (const Word *w = (const Word*)data, *const end = w + bytes / sizeof(Word); w < end; ++w) {
+        sum += *w;
+        sums = (sums << 5 | sums >> 27) + sum;
+    }
+    return sums;
+}
 
 // Calls are packed with the address they reach in place of the distance to it, so that calls of one function look alike (`way` 1), and every halfword of
 // the code with its high byte first. Back again: `way` -1.

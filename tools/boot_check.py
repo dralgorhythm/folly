@@ -78,9 +78,6 @@ def boot(elf):
             v |= 1 << 16
         write(at, v)
 
-    def usart(_uc, _access, at, _size, _value, _):
-        write(at & ~3, 3 << 21)              # USART_ISR: transmitter and receiver answer their enables
-
     def no_such(uc, _):                      # the M7 has it, the emulator's M7 refuses it (it asks for a newer FPU): do what it says
         pc = uc.reg_read(r.UC_ARM_REG_PC) & ~1
         loaded = double_constant(*struct.unpack("<HH", mu.mem_read(pc, 4)))
@@ -107,8 +104,6 @@ def boot(elf):
     mu.hook_add(u.UC_HOOK_INSN_INVALID, doubles)
     mu.hook_add(u.UC_HOOK_MEM_WRITE, nvic, begin=NVIC_ON, end=NVIC_OFF + 0x1F)
     mu.hook_add(u.UC_HOOK_MEM_READ, clocks, begin=0x58024000, end=0x58025000)
-    for base in (0x40011000, 0x40011400):
-        mu.hook_add(u.UC_HOOK_MEM_READ, usart, begin=base + 0x1C, end=base + 0x1F)
     get_tick = names["HAL_GetTick"] & ~1
     mu.hook_add(u.UC_HOOK_INSN_INVALID, no_such)
     mu.hook_add(u.UC_HOOK_CODE, tick, begin=get_tick, end=get_tick + 1)

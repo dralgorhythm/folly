@@ -20,9 +20,7 @@ extern SpscQueue<64> rxQueue;
 extern Stats stats;
 
 void setChannel(uint8_t ch1to16OrOmni);   // 0 = omni (default)
-void start();                              // enable the receiver and arm the first byte; call once, after the HAL is up
-void onByteReceived();                     // HAL_UART_RxCpltCallback for USART1
-void onReceiveError();                     // HAL_UART_ErrorCallback for USART1
+void start();                              // listen; once, after setUpPorts() (midi/MidiPort.h)
 
 }  // namespace midi
 

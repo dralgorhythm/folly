@@ -46,8 +46,8 @@ frame that changes while it is read is torn, and it does not show the panel's ow
 6. **SD card.** `Card::mount` (detect pin PC13 low = card in). The driver copy (`platform/FatFs/Target/sd_diskio.c`) differs from stock: unaligned
    buffers go through its aligned scratch block (the DMA ignores address bits 1:0), the timeout is 1 s, and each transfer cleans or invalidates the D-cache.
    Without that every directory and table write loses its data. Why: `docs/STORAGE.md`.
-7. **MIDI.** In on USART1, out on USART6 (`midi/MidiOut.cpp`: an interrupt-driven byte ring). Nothing goes out: `huart6.TxISR` must be the hook
-   (`midi::startOut`), and USART6's interrupt enabled (`usart.c`, priority 2). `midi::outStats.dropped` counts messages that did not fit the ring.
+7. **MIDI.** In on USART1, out on USART6 (`midi/MidiOut.cpp`: an interrupt-driven byte ring). Nothing goes out: USART6's interrupt must be
+   enabled (`midi/MidiPort.cpp`, priority 2) and its CR1 have TE (`midi::startOut`). `midi::outStats.dropped` counts messages that did not fit the ring.
 
 ## What only a hand on the board can tell
 

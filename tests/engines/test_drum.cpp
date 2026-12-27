@@ -16,6 +16,7 @@
 #include "Measure.h"
 #include "engines/Colour.h"
 #include "engines/Drum.h"
+#include "engines/Points.h"
 #include "core/Registry.h"
 #include "engines/Registry.h"
 
@@ -310,6 +311,7 @@ static void testIdLists() {
     if (!b.empty()) std::printf("FAIL %s\n", b.c_str());
     CHECK(a.empty());
     CHECK(b.empty());
+    checkPoints("sampler", engines::kSamplerPoints);   // (no engine of the registry: its test is nobody's, so its points are held here, beside COLOUR's knobs)
 }
 
 // An idle lane's COLOUR: the tail rings out exactly as zeros would, then the stage settles and a call touches no sample at all.

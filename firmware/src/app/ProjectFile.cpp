@@ -183,7 +183,7 @@ SampleTable& sampleTable() {
 }
 // What a file's sounds are, written after each: DRIVE, BITS, the levels across STRING's and METAL's keys, a chord sound on a chord step and REVERB's DECAY
 // as they are today. A file from before is refused, not misread; so is a song whose steps hold no pitch (getGround).
-constexpr int kSoundsNow = 4;
+constexpr int kSoundsNow = 5, kSoundsOldest = 4;   // 5: a mover's FADE is a reading's GLIDE too
 // A mark a build of 2026-12-26 or before left on what was to sound as it did in an older song: nothing plays that way now, so the file is refused
 void noOldMark(Cur& c) { if (c.u8(0)) c.in->ok = false; }
 constexpr int kNoOldMark = 0, kTodays = 1;   // what those builds take for "as today" where such a mark, or a word on the values before it, goes
@@ -314,7 +314,8 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const int role = c.u8(0);
     s.trim = c.i16(0);
     s.role = isSoundRole((uint8_t)role) ? (uint8_t)role : 0;   // (a newer file's role this build lacks reads as NONE)
-    if (c.u8(0) < kSoundsNow) c.in->ok = false;
+    const int mark = c.u8(0);
+    if (mark < kSoundsOldest) c.in->ok = false;
     noOldMark(c);
     const int movers = c.u8(0), each = c.u8(0);
     for (int i = 0; i < movers; ++i) {
@@ -330,6 +331,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
             m.skew = r.i16(0);
             m.phase = (uint16_t)r.u16(0);
             m.fade = (uint16_t)r.u16(0);
+            if (mark < 5 && !isWave(m.source)) m.fade = 0;   // count-ok: kSoundsNow's (a reading kept its last wave's, and nobody heard it)
         }
         r.skip();
     }

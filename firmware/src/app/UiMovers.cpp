@@ -1,3 +1,5 @@
+#include <string.h>
+
 #include "app/Learned.h"
 #include "app/Toasts.h"
 #include "app/Ui.h"
@@ -31,6 +33,7 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
             case colour::PAN: return MTGT_PAN;
             case colour::DELAY: return MTGT_SEND_A;
             case colour::REVERB: return MTGT_SEND_B;
+            case colour::DUCK: return MTGT_PUMP;
             case colour::LOW: case colour::MID: case colour::HIGH: case colour::COMP: return (uint8_t)(MTGT_LOW + k.index - colour::LOW);
             default: return kNoTarget;
         }
@@ -44,8 +47,8 @@ uint8_t targetOf(const KnobRef& k, const Sound& s) {
     if (!d || k.unit != s.engine || k.index >= d->nParams) return kNoTarget;
     for (int p = 0; p < cap::kListenPoints; ++p)
         if (d->listen[p].name && (d->listen[p].knob[0] == k.index || d->listen[p].knob[1] == k.index)) return (uint8_t)p;
-    const core::Display show = d->params[k.index].show;
-    return (show == core::Display::Pitch || show == core::Display::Semis) && (d->flags & engines::kBends) ? (uint8_t)MTGT_PITCH : kNoTarget;
+    // TUNE is where the whole sound lies. Others read in notes too, and are a filter's (LOW CUT, F2 CUT), one oscillator's or a bend's
+    return !strcmp(d->params[k.index].name, "TUNE") && (d->flags & engines::kBends) ? (uint8_t)MTGT_PITCH : kNoTarget;
 }
 }  // namespace
 

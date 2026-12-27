@@ -361,9 +361,11 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
         const float g = gain[p];
         float* const xl = partL[p];
         float* const xr = partR[p];
-        if (ducking && duckAmt_[p] > 0.0f) {   // DUCK: the fader pumps (1 - amount * envelope), so the part's sends pump with it
-            const float a = duckAmt_[p] * g;
+        if (ducking && (duckAmt_[p] > 0.0f || duckWas_[p] > 0.0f)) {   // DUCK: the fader pumps (1 - amount * envelope), so the part's sends pump with it
+            float a = duckWas_[p] * g;
+            const float to = (duckAmt_[p] - duckWas_[p]) * g / (float)n;   // (a mover's PUMP goes there over the piece, not in a step)
             for (int i = 0; i < n; ++i) {
+                a += to;
                 const float gi = g - a * duckEnv[i];
                 const float l = xl[i] * gi, r = xr[i] * gi;
                 xl[i] = l;
@@ -379,6 +381,7 @@ void FxSection::block(float* const partL[kSounds], float* const partR[kSounds], 
                 el += l * l;
                 er += r * r;
             }
+        duckWas_[p] = duckAmt_[p];
         // under 8 x 8 together, every sample is under 8; a NaN fails it too. One dropped: LOW, MID, HIGH and COMP held it before this, and would for as long as the lane plays
         if (!(el < 64.0f && er < 64.0f) && onlySane(xl, xr, n)) rack_->strip[p].clear();
     }

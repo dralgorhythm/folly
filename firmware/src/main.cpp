@@ -46,7 +46,6 @@
 #include "midi/MidiOut.h"
 #include "perf/CycleCounter.h"
 #include "sdmmc.h"
-#include "usart.h"
 #include "views/WorldView.h"
 
 extern "C" void SystemClock_Config();
@@ -667,15 +666,6 @@ void HAL_I2SEx_TxRxCpltCallback(I2S_HandleTypeDef* hi2s) {
 #endif
 
 void HAL_I2SEx_TxRxErrorCallback(I2S_HandleTypeDef* hi2s) {}
-
-/* MIDI in: one byte per interrupt, parsed in MidiIn.cpp. */
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef* huart) {
-    if (huart == &huart1) midi::onByteReceived();
-}
-
-void HAL_UART_ErrorCallback(UART_HandleTypeDef* huart) {
-    if (huart == &huart1) midi::onReceiveError();
-}
 
 /* The keypads' interrupt lines (gpio.c enables the EXTI lines). */
 void HAL_GPIO_EXTI_Callback(uint16_t pin) {
