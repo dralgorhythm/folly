@@ -995,7 +995,7 @@ PRISM_COLD void setOscs(Voice& v, const Patch& P, float semis, float timbre, flo
         case kFormant: {
             auto& w = b.vowel;
             const float pos = shape * (float)(kVowels - 1);
-            const int i = (int)pos < kVowels - 1 ? (int)pos : kVowels - 2;
+            const int i = pos < 0.0f ? 0 : (int)pos < kVowels - 1 ? (int)pos : kVowels - 2;   // (a SHAPE from under its range reads the first vowel, not what lies before the table)
             const float f = pos - (float)i, shift = ex2(1.2f * (timbre - 0.5f));    // TIMBRE: the formants 0.66 .. 1.5 times
             const float hz = cyc * P.sr;
             float tot = 0.0f;
