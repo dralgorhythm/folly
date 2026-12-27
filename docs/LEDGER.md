@@ -272,9 +272,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.song | 138530 | The stress scene when another song comes in on a downbeat and plays its row (app/SongSwap.h): six lanes change engine, the sounds, the effects and the Ground change places, a card lands on the new song's first step. No slices, loops or phrases in use |
 | rec.round | 2702 | The recorder while a take in bars goes round in place of the song (audio/Recorder.h): the meter and the take, a sample at a time. Only on the REC page, with a take done and not kept. About 1% of a block |
 | mover.waves | 5055 | A mover's waves (audio/MoverWave.h): forty of them, four on each of ten lanes, all seven waves, half WITH SONG and half runs from a note, each smoothed. 2.0% of a block; a mover at DEPTH 0 is not asked |
-| mover.lanes | 15024 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
-| mover.hits | 14166 | The same with all forty on other lanes' hits, each falling over a beat and with GLIDE |
-| mover.glide | 17458 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
+| mover.lanes | 15674 | Forty movers as a song plays them (audio/Movers.h): ten lanes of two waves, a World and VEL on four targets, a hit on every lane every 8 blocks. 4.9% of a block, about 235 a mover |
+| mover.hits | 14816 | The same with all forty on other lanes' hits, each falling over a beat and with GLIDE |
+| mover.glide | 18108 | The same with every RATE clicked every block, so all forty glide: the dearest a block of movers gets |
 | mover.notes | 26385 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
 | mover.chord | 24501 | The same six struck at once: one call, since they move alike |
 | lane.slide | 24875 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
