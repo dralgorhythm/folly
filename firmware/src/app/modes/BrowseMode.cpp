@@ -270,6 +270,17 @@ const HotSound* BrowseMode::alt(int row) const {
     return h && altRole() ? h->at(altRole(), row) : nullptr;
 }
 
+// The alternate `to` in the place of `s`.
+// (noinline: a whole Sound must not lie on the stack under what loadAlt goes on to, tools/stack_check.py)
+__attribute__((noinline)) static void altOnto(Sound& s, const Sound& to) {
+    const Sound was = s;   // (what is the mix's stays, as a preset load keeps it; LEVEL is the kit's)
+    s = to;
+    s.slots = was.slots;   // (a preset has no effects of the lane's own: the lane keeps what it holds)
+    memcpy(s.movers, was.movers, sizeof s.movers);
+    bringMovers(s.movers, to.movers);
+    for (int i = 0; i < cap::kColourParams; ++i) if (engines::colour::ofMix(i) && i != engines::colour::LEVEL) s.colour[i] = was.colour[i];
+}
+
 // OK: the alternate on the lane on the bar (now: at the next step), one undo; refused as a kit swap is. The landing is a kit swap whose kit is the
 // project's own with this lane's sound replaced, and the landing names the lane: it changes on its line with no card read, and what the hand
 // turns on the other lanes and the effects while it waits stays turned.
@@ -282,16 +293,7 @@ void BrowseMode::loadAlt(bool now) {
     Project& pj = p_.project();
     const int pi = p_.curSound();
     kitOf(p_.clean(), pj.name, kit_);   // (without what the cards add, or they would add it twice, and without what TEMP holds)
-    Sound& s = kit_.sounds[pi];
-    const Sound was = s;   // (what is the mix's stays, as a preset load keeps it; LEVEL is the kit's)
-    Mover movers[cap::kMovers];
-    memcpy(movers, s.movers, sizeof movers);
-    bringMovers(movers, h->sound.movers);
-    const fx::lane::Settings own = s.slots;
-    s = h->sound;
-    s.slots = own;   // (a preset has no effects of the lane's own: the lane keeps what it holds)
-    memcpy(s.movers, movers, sizeof movers);
-    for (int i = 0; i < cap::kColourParams; ++i) if (engines::colour::ofMix(i) && i != engines::colour::LEVEL) s.colour[i] = was.colour[i];
+    altOnto(kit_.sounds[pi], h->sound);
     const char* name = presetName(h->id);
     Str<40> lab;
     lab.add("SOUND ON LANE ").num(pi + 1);
@@ -519,6 +521,30 @@ void BrowseMode::preview() {
     p_.previewAt_ = p_.clock().nowMs() + SampleBrowser::kPreviewDelayMs;
 }
 
+// Preset `it` on lane `pi`; `other`: of another engine than the lane's. False: it can't be read, and nothing has changed.
+// (noinline: a Sound and the effects must not lie on the stack under what load goes on to, tools/stack_check.py)
+__attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, bool other) {
+    Project& pj = p.project();
+    Sound& so = pj.sounds[pi];
+    Sound ns;
+    FxSettings nf;
+    if (!presetSound(pj, pi, it, ns, nf)) return false;   // worked out outside the hold: the audio is held only for the copy
+    bool swaps = false;   // the old sound's amp goes, or this one brings one: the steps' locks of that slot go along, in every Ground
+    for (int k = 0; k < cap::kLaneFx; ++k) swaps = swaps || so.slots.rec[k].effect != ns.slots.rec[k].effect;
+    Str<40> lab;
+    lab.add("PRESET ON LANE ").num(pi + 1);
+    p.undoing().name(lab.c_str(), other || swaps || p.rootMoves(pi, ns));
+    // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
+    const AudioHold hold(p.engine());
+    laneSoundGoes(p.transport(), pi);
+    p.rootFollows(pi, ns, false);
+    if (other) v10::setEngine(pj, pi, presetEngine(it), engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
+    for (int k = 0; k < cap::kLaneFx; ++k) putLaneEffect(pj, pi, k, ns.slots.rec[k]);
+    so = ns;
+    pj.fx = nf;
+    return true;
+}
+
 // OK: the preset on the part, or the sample on the lane; then back to where the player came from
 void BrowseMode::load() {
     const int it = item(idx_);
@@ -534,26 +560,9 @@ void BrowseMode::load() {
     } else {
         const int pi = p_.curSound();
         if (!presetLoad(it)) { p_.say(Toast::PresetUnreadable); return; }   // from the card: nothing has changed
-        Sound& so = pj.sounds[pi];
-        const UnitId to = presetEngine(it);
-        const bool other = to != so.engine;   // a preset of another engine makes the lane that engine (one undo brings the old sound back)
-        Str<40> lab;
-        lab.add("PRESET ON LANE ").num(pi + 1);
-        Sound ns;
-        FxSettings nf;
-        if (!presetSound(pj, pi, it, ns, nf)) { p_.say(Toast::PresetUnreadable); return; }   // worked out outside the hold: the audio is held only for the copy
-        bool swaps = false;   // the old sound's amp goes, or this one brings one: the steps' locks of that slot go along, in every Ground
-        for (int k = 0; k < cap::kLaneFx; ++k) swaps = swaps || so.slots.rec[k].effect != ns.slots.rec[k].effect;
-        p_.undoing().name(lab.c_str(), other || swaps || p_.rootMoves(pi, ns));
-        {   // the engine, its values, COLOUR, the sends and the amp change together (the audio reads them every block)
-            const AudioHold hold(p_.engine());
-            laneSoundGoes(p_.transport(), pi);
-            p_.rootFollows(pi, ns, false);
-            if (other) v10::setEngine(pj, pi, to, engines::paramsOf);   // (the lane's locks of the old engine's values go, as switching engines does)
-            for (int k = 0; k < cap::kLaneFx; ++k) putLaneEffect(pj, pi, k, ns.slots.rec[k]);
-            so = ns;
-            pj.fx = nf;
-        }
+        const Sound& so = pj.sounds[pi];
+        const bool other = presetEngine(it) != so.engine;   // a preset of another engine makes the lane that engine (one undo brings the old sound back)
+        if (!presetToLane(p_, it, pi, other)) { p_.say(Toast::PresetUnreadable); return; }
         const bool trimmed = presetVoices(it) > 0 && fitVoicesToBudget(pj, pi) < presetVoices(it);   // as many as it and its effects fit in the CPU budget
         p_.undoing().beside.loaded[pi] = (int16_t)it;
         p_.engine().wavesChanged();   // a bank it plays is loaded now, not at the next sweep

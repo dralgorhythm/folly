@@ -67,6 +67,16 @@ static void asLoudAsHeard(const Project& pj, Sound& s) {
     if (whole - s.trim > level) level = (int16_t)clampi(whole - s.trim, -600, 60);   // (a lane that was far down)
 }
 
+// The effects, sends and movers of a sampler nobody has touched, on `s`.
+// (noinline: a whole Sound must not lie on the stack under what keepTake goes on to, tools/stack_check.py)
+__attribute__((noinline)) static void plainUnder(Sound& s) {
+    Sound plain;
+    makeSound(plain, core::unit::Sampler, engines::paramsOf);
+    memcpy(s.colour, plain.colour, sizeof s.colour);
+    memcpy(s.movers, plain.movers, sizeof s.movers);
+    s.slots = plain.slots;
+}
+
 void RecordMode::keepTake(bool toLane) {
     int n;
     p_.recSession().refresh();
@@ -92,11 +102,7 @@ void RecordMode::keepTake(bool toLane) {
         }
         Sound& s = p_.project().sounds[li];
         if (bars) {   // as it went round: the lane is the take's now. The effects, sends and movers of the sound before would change it
-            Sound plain;
-            makeSound(plain, core::unit::Sampler, engines::paramsOf);
-            memcpy(s.colour, plain.colour, sizeof s.colour);
-            memcpy(s.movers, plain.movers, sizeof s.movers);
-            s.slots = plain.slots;
+            plainUnder(s);
             p_.transport().cards.leaveLane(li);
             for (Ground& g : p_.project().grounds) {   // (... and so would the notes and velocities under it, or a World)
                 p_.emptyLane(g, li);
