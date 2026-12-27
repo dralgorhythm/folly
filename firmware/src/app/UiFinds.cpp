@@ -15,6 +15,7 @@ void Ui::findsTick() {
     const uint32_t now = clock_.nowMs();
     findsMode_.porch(finds_.across());
     if (onFinds()) dirty();   // (its water moves)
+    if (onCredits()) { creditsMode_.tick(now); dirty(); }
     if (tp_.playing || quiet) return;
     if (finds_.due()) writeFinds();
     if (toast()) return;

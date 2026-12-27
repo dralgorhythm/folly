@@ -245,7 +245,8 @@ void readPanel() {
     r.at("are for the lane you picked, on every page");
     r.press("COPY"); r.is(has(toast(r), "LANE 1 COPIED"), "the lane"); r.press("PASTE"); r.is(has(toast(r), "PASTED TO LANE 1"), "and here again"); r.hold("COPY"); r.wait(300); r.lane(2); r.letGo("COPY"); r.is(has(toast(r), "LANE 2 COPIED") && r.ui->sel() == 0, "that lane");
     r.press("STEPS"); r.laneDown(1); r.wait(500); r.laneUp(1); r.marked("COPY"); r.is(r.ui->clipboard().hasStep() || has(toast(r), "NO"), "the step it marks"); r.press("STEPS"); r.press("HOME");
-    r.press("SOUNDS"); r.press("CLEAR"); r.press("UNDO");
+    r.press("SOUNDS"); r.press("CLEAR"); r.is(r.hits(1), "it asks, here as anywhere"); r.press("CLEAR"); r.is(!r.hits(1), "again, and the lane is empty"); r.press("UNDO");
+    r.press("PLAY"); r.bars(r.ground().bars + 1); r.press("PRINT"); r.is(has(toast(r), "PRINTED") || has(toast(r), "KEPT") || has(toast(r), "ALREADY"), "the dot too: " + toast(r)); r.press("STOP"); r.press("UNDO");
     r.at("says yes to whatever is marked");
     r.press("SOUNDS"); if (r.ui->mode() != Mode::Browse) r.press("SOUNDS"); r.press("FACE ON"); const uint32_t before = projectMark(*r.pj);
     r.press("OK"); r.is(projectMark(*r.pj) != before && r.ui->mode() == Mode::Browse, "the sound is taken, and the shelf stays");
@@ -440,16 +441,17 @@ void readHome() {
     for (int i = 1; i <= r.head().len; ++i) same &= r.on(6, i) == r.on(1, i);
     r.is(same && !memcmp(&own, &r.snd(), sizeof own), "the rhythm comes, the sound stays");
     r.hold("PASTE"); r.wait(300); r.lane(7); r.lane(8); r.letGo("PASTE"); r.is(r.hits(7) == r.hits(1) && r.hits(8) == r.hits(1) && r.ui->sel() == 5, "PASTE held: on two more, and the lane picked stays");
-    r.hold("CLEAR"); r.wait(300); r.lane(7); r.lane(7); r.letGo("CLEAR"); r.is(!r.hits(7) && r.hits(8) && r.ui->sel() == 5, "CLEAR held: that lane alone");
+    r.hold("CLEAR"); r.wait(300); r.lane(7); r.letGo("CLEAR"); r.is(!r.hits(7) && r.hits(8) && r.ui->sel() == 5, "CLEAR held: that lane alone");
     r.hold("PRINT"); r.wait(300); r.lane(8); r.letGo("PRINT"); r.is(r.ui->sel() == 5, "PRINT held: that lane's");
     r.hold("COPY"); r.wait(300); r.lane(8); r.letGo("COPY"); r.is(r.ui->sel() == 5, "COPY held: from that lane");
-    r.at("clears your edits to the lane");
+    r.at("asks, by the lane's name");
     r.press("STEPS"); r.lane(2); r.press("HOME");
-    r.press("CLEAR"); r.is(!r.hits(6), "written steps all go");
+    r.press("CLEAR"); r.is(r.hits(6) && has(toast(r), "6 "), "it asks: " + toast(r)); r.press("CLEAR"); r.is(!r.hits(6), "the steps go");
     r.wait(5000);
     r.press("STEPS"); r.turnTo("PATTERN", "PHRASE"); r.press("HOME");
-    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_PHRASE, "a phrase plays on");
-    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_STEPS && !r.hits(6), "twice, and the lane is empty");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_PHRASE, "a phrase plays on while it asks");
+    r.press("CLEAR"); r.is(heardFrom(r.head()) == SRC_STEPS && !r.hits(6), "and goes too");
+    r.hold("CLEAR"); r.wait(300); r.lane(8); r.letGo("CLEAR"); r.is(!r.hits(8), "held with a lane key, at once"); r.press("UNDO"); r.is(r.hits(8), "and back");
     r.at("plays less of the lane you picked");
     r.lane(1);
     const int all = r.hits(1);
@@ -538,13 +540,13 @@ void readStep() {
     r.at("With your finger off it");
     r.lane(1); r.lane(1);
     r.laneDown(1); r.wait(500); r.laneUp(1); r.is(r.ui->stepMode().picked(), "held and let go, it stays picked");
-    r.marked("COPY"); r.press("OK"); r.is(!r.on(1, 1), "the step picked off"); r.press("OK"); r.is(r.on(1, 1), "and on"); r.press("OK"); r.marked("PASTE"); r.is(r.on(1, 1), "and the copy on it"); r.press("STEPS");
+    r.marked("COPY"); r.press("OK"); r.is(!r.on(1, 1), "the step picked off"); r.press("OK"); r.is(r.on(1, 1), "and on"); r.press("OK"); r.marked("PASTE"); r.is(r.on(1, 1), "and the copy on it"); r.marked("CLEAR"); r.is(!r.on(1, 1), "taken away"); r.press("UNDO"); r.is(r.on(1, 1), "and back"); r.press("STEPS");
     r.laneDown(1); r.press("MIX"); r.laneUp(1); r.is(r.ui->ps.lockOn && has(toast(r), "LOCK"), "its lock opens, and the screen says so");
     r.at("2. Let go of both and turn a knob");
     r.turn("LEVEL", -5);
     int first = 0;
     r.is(findLocks(r.ground(), stepPos(0, 0), &first) == 1 && !findLocks(r.ground(), stepPos(0, 1), &first), "the step remembers it, the others do not");
-    r.press("CLEAR"); r.is(!findLocks(r.ground(), stepPos(0, 0), &first), "CLEAR throws its locks away");
+    r.marked("CLEAR"); r.is(!findLocks(r.ground(), stepPos(0, 0), &first), "CLEAR throws its locks away");
     r.at("3. Press {{key:STEPS}} to close the lock");
     r.press("STEPS"); r.is(!r.ui->ps.lockOn && r.on(1, 1), "closed, and the step as it was");
 
@@ -859,7 +861,7 @@ void readHarmony() {
     r.press("STOP"); const int slot = r.ui->harmonyCursor(); r.lane(6); r.is(p.slots[slot].degree == 5 && r.ui->harmonyCursor() != slot, "stopped: written where you stand, and on to the next"); r.press("UNDO");
     r.press("PLAY"); r.bars(1); r.wait(200); r.hold("SHIFT"); r.lane(6); r.letGo("SHIFT"); r.wait(250); r.is(r.tp.chordDegree == 5, "at once with SHIFT there too");
     r.at("The other pages of");
-    r.with("SHIFT", "FACE ON"); r.is(r.ui->onKnock(), "nine dots and the arrow: INFO's second page"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->face() == 0, "and back"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->onFinds(), "and round"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->onKnock(), "nine dots and the arrow: INFO's second page"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->face() == 0, "and back"); r.with("SHIFT", "FACE BACK"); r.is(r.ui->onCredits(), "and round"); r.press("INFO"); r.press("INFO"); r.is(r.ui->mode() == Mode::Info && r.ui->face() == 0, "and INFO opens on HARMONY again");
     r.at("says how a lane's notes are read");
     r.press("NOTES");
     for (const char* s : {"OWN NOTES", "IN KEY", "TO CHORD", "FOLLOWS KEY", "FOLLOWS CHORD", "AUTO"}) r.turnTo("PITCH", s, s[0] == 'O' ? -1 : 1);
@@ -912,7 +914,7 @@ void readSounds() {
     r.at("Your own ten sounds can be a kit too");
     r.sv.withKits(); r.press("HOME"); r.press("SOUNDS"); r.turnTo("ENGINE", "KITS", -1); r.turn("SCROLL", 200);
     r.is(r.knob("CHARACTER"), "the last row takes a name"); r.press("OK"); r.is(r.sv.kitBank.count() == 1, "kept on the card");
-    r.press("CLEAR"); r.is(r.sv.kitBank.count() == 1, "it asks"); r.press("CLEAR"); r.is(!r.sv.kitBank.count(), "deleted");
+    r.marked("CLEAR"); r.is(r.sv.kitBank.count() == 1, "it asks"); r.marked("CLEAR"); r.is(!r.sv.kitBank.count(), "deleted");
     r.press("UNDO"); r.is(r.sv.kitBank.count() == 1, "and back"); r.sv.hasKits = false; r.press("HOME");
     r.at("On {{key:SOUNDS}}, with a sound in the picture");
     r.press("BODY");
@@ -1145,7 +1147,7 @@ void readMix() {
     r.at("switches it off while this Ground plays");
     r.hold("SHIFT"); r.press("OK"); r.is(r.ui->pattern().fxOff == 1u << OFF_DELAY, "off here"); r.press("OK"); r.letGo("SHIFT"); r.is(!r.ui->pattern().fxOff, "and back");
     r.at("puts the page back as it was in a new song");
-    r.turn("FEEDBACK", 9); r.press("CLEAR");
+    r.turn("FEEDBACK", 9); r.marked("CLEAR");
     r.is(r.pj->fx.delay[2] == fxDefault(FX_DELAY, 2) && r.pj->fx.delay[kFxModel] == 1 && send(0) > one, "but for its model and what the lanes send");
     r.press("FACE ON"); r.is(r.ui->mixPages().page() == MixPages::SendB, "effect B");
     r.press("FACE ON"); r.is(r.ui->face() == 0, "and round again");
@@ -1182,7 +1184,7 @@ void readFx() {
     r.at("to take the effect on show along");
     r.marked("COPY"); r.lane(3); r.marked("PASTE"); r.is(here().effect == core::unit::LaneDelay && r.ui->sel() == 2, "on lane 3");
     r.at("puts it back on its first preset");
-    r.press("CLEAR"); r.is(here().v[fx::lane::WET] != r.sound(0).slots.rec[r.sound(0).slots.places()[1]].v[fx::lane::WET], "as it is when you pick it");
+    r.marked("CLEAR"); r.is(here().v[fx::lane::WET] != r.sound(0).slots.rec[r.sound(0).slots.places()[1]].v[fx::lane::WET], "as it is when you pick it");
     r.at("switches it off while this Ground plays");
     r.with("SHIFT", "OK"); r.is(r.ground().laneFxOff && !r.pj->grounds[1].laneFxOff, "off in this Ground alone"); r.with("SHIFT", "OK"); r.is(!r.ground().laneFxOff, "and back");
     r.at("to **throw** that lane into the shared delay");
@@ -1242,7 +1244,7 @@ void readPerform() {
     r.at("takes the picked card out of the hand");
     r.press("LANE DOWN");
     const int gone = r.pj->hand[1];
-    r.press("CLEAR"); r.is(r.pj->hand[1] != gone, "out of the hand");
+    r.marked("CLEAR"); r.is(r.pj->hand[1] != gone, "out of the hand");
     r.press("UNDO");
 
     r.at("1. Hold {{key:TEMP}} and turn knobs");
@@ -1262,9 +1264,9 @@ void readPerform() {
     r.turn("CARD", 1); r.turn("CARD", -1);
     while (r.ui->handCursor() < mine) r.press("LANE DOWN");
     while (r.ui->handCursor() > mine) r.press("LANE UP");
-    r.press("CLEAR"); r.press("CLEAR"); r.is(!r.pj->minted[0].id, "thrown away");
+    r.marked("CLEAR"); r.marked("CLEAR"); r.is(!r.pj->minted[0].id, "thrown away");
     r.at("To take a card of yours to another song");
-    r.press("UNDO"); r.is(r.pj->minted[0].id, "(it is there again)");
+    r.press("UNDO"); r.press("UNDO"); r.is(r.pj->minted[0].id, "(it is there again)");
     r.marked("COPY"); r.is(has(toast(r), "COPIED"), "copied");
     r.press("PROJECTS"); r.turn("ROW", 2); r.press("OK"); r.wait(3000); r.is(!r.pj->minted[0].id, "another song, with none of its own");
     r.press("DECK"); r.marked("PASTE"); r.is(r.pj->minted[0].id, "and there it is"); r.press("UNDO"); r.press("UNDO");
@@ -1349,14 +1351,14 @@ void readProjects() {
             r.is(!was && r.ui->slotInfo(2, si) == written, written ? "the first empty tape has it" : "one that was played with takes none");
             if (!written) continue;
             r.press("PROJECTS"); rowTo(2); r.press("OK"); r.is(notesMark(*r.pj) == song && !r.ui->edited(), "whole, and saved");
-            r.press("PROJECTS"); r.press("CLEAR"); r.wait(500); r.press("CLEAR"); r.is(!r.ui->slotInfo(2, si), "(and off it again)");
+            r.press("PROJECTS"); r.marked("CLEAR"); r.wait(500); r.marked("CLEAR"); r.is(!r.ui->slotInfo(2, si), "(and off it again)");
         }
         r.at("to take the saved song on the row along");
         rowTo(0); r.marked("COPY"); rowTo(2); r.marked("PASTE"); r.is(name(2) == first + " 3" && r.sv.card[0] == before, "a second one of it");
         rowTo(0);
     }
     r.at("deletes one of your songs");
-    r.press("CLEAR"); r.is(!r.sv.card[0].empty(), "once asks"); r.press("CLEAR"); r.is(r.sv.card[0].empty(), "twice deletes");
+    r.marked("CLEAR"); r.is(!r.sv.card[0].empty(), "once asks"); r.marked("CLEAR"); r.is(r.sv.card[0].empty(), "again deletes");
 }
 
 void readSong() {
@@ -1377,9 +1379,9 @@ void readSong() {
     r.press("LANE UP"); r.press("LANE DOWN");
     r.marked("COPY"); r.marked("PASTE"); r.is(row() == "1 2 2 2 3 " || r.pj->rowLen == 5, "a part taken along: " + row()); r.press("UNDO");
     const int at = r.ui->rowCursor();
-    r.press("CLEAR"); r.is(r.pj->rowLen == 3, "CLEAR takes it out: " + row() + std::to_string(at));
+    r.marked("CLEAR"); r.is(r.pj->rowLen == 3, "CLEAR takes it out: " + row() + std::to_string(at));
     r.at("With the music stopped, hold {{key:HOME}}");
-    for (int i = 0; i < 40 && r.pj->rowLen; ++i) r.press("CLEAR");
+    for (int i = 0; i < 40 && r.pj->rowLen; ++i) r.marked("CLEAR");
     r.hold("HOME"); r.lane(1); r.lane(2);
     r.is(has(toast(r), "SLOT 2 GROUND 2"), "each says its slot");
     r.lane(1); r.is(has(toast(r), "SLOT 3 GROUND 1"), "the third too"); r.letGo("HOME"); r.is(row() == "1 2 1 ", "one after another: " + row());
@@ -1448,13 +1450,13 @@ void readSong() {
     r.turnTo("TEMPO", "OVER 4 BARS", 1);
     r.press("PLAY"); r.wait(300); r.is(r.tp.slideBpm && r.tp.slideBpm < songs + 20, "it slides in from the Ground before"); r.press("STOP");
     r.turnTo("TEMPO", "SONG", -1);
-    r.at("Press {{key:PRINT}} on this page");
+    r.at("Hold {{key:SHIFT}} and press {{key:PRINT}}, on any page but the song's");
     {
         const std::string parts = row();
         const std::unique_ptr<Project> was(new Project(*r.pj));
-        r.press("HOME"); r.press("PLAY"); r.bars(r.pj->grounds[r.tp.pat].bars + 1); r.song();
-        r.press("PRINT"); r.is(has(toast(r), "KEPT") && r.pj->rowLen == was->rowLen + 1, "a new Ground and its part: " + row() + toast(r));
-        r.press("UNDO"); r.is(row() == parts && !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds), "one UNDO takes all of it back"); r.press("STOP");
+        r.press("HOME"); r.press("PLAY"); r.bars(r.pj->grounds[r.tp.pat].bars + 1);
+        r.with("SHIFT", "PRINT"); r.is(has(toast(r), "KEPT") && row() == parts, "a new Ground, and the song as it was: " + row() + toast(r));
+        r.press("UNDO"); r.is(row() == parts && !memcmp(was->grounds, r.pj->grounds, sizeof was->grounds), "one UNDO takes all of it back"); r.press("STOP"); r.song();
     }
     r.at("Put your parts in order");
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
@@ -1466,7 +1468,6 @@ void readSong() {
     r.press("STOP"); r.press("UNDO"); r.is(!r.pj->nRowEvents, "one UNDO takes the whole take out"); r.with("SHIFT", "UNDO"); r.is(r.pj->nRowEvents, "");
     r.song();
     while (r.ui->rowCursor() > 0) r.press("LANE UP");
-    r.with("SHIFT", "CLEAR"); r.is(!r.pj->nRowEvents && r.pj->rowLen == 3, "SHIFT with CLEAR empties the part of its changes and keeps the part");
     r.at("Your sounds stay as you made them.");
     const int own = r.pj->sounds[0].colour[engines::colour::LEVEL];
     const auto level = [&] { return (int)r.pj->sounds[0].colour[engines::colour::LEVEL]; };
@@ -1494,7 +1495,7 @@ void readSong() {
     r.turn("CHANGE", 1); r.is(r.ui->rowPicked().at == 0, "a change in the slot");
     const int step = r.pj->rowEvents[0].step;
     r.turn("WHEN", 1); r.is(r.ui->rowPicked().at >= 0 && r.pj->rowEvents[r.ui->rowPicked().at].step > step, "moves a step");
-    r.press("CLEAR"); r.is(rowSlotEvents(*r.pj, 0) == changes - 1 && r.pj->rowLen == 2, "CLEAR takes it out, and the slot stays");
+    r.marked("CLEAR"); r.is(rowSlotEvents(*r.pj, 0) == changes - 1 && r.pj->rowLen == 2, "CLEAR takes it out, and the slot stays");
     *r.pj = *full; r.wait(200);
     r.at("Turn {{knob:DECK/ROUND}} to a number");
     r.turn("ROUND", 3);
@@ -1547,11 +1548,13 @@ void readFinds() {
     r.at("After {{key:STOP}} the screen tells you");
     r.press("PLAY"); r.hold("TEMP"); r.turn("ALL FILTER", 0); r.letGo("TEMP"); r.bars(1); r.press("STOP");
     r.at("twice to see them all");
-    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's last face");
+    r.press("INFO"); for (int i = 0; i < 2; ++i) r.with("SHIFT", "FACE ON"); r.is(r.ui->onFinds(), "FINDS is INFO's third face");
     r.at("Turn {{knob:INFO/FIND}}");
     const std::string first = r.says("FIND"); r.is(r.turn("FIND", 1) != first, "the next one");
     r.at("goes from the shore to four places");
     r.is(has(r.turn("PLACE", 1), "BEACH"), "the first place"); r.is(has(r.turn("PLACE", -1), "SHORE"), "and back"); r.lane(2); r.is(has(r.says("PLACE"), "VILLAGE"), "lane key 2 goes to the second");
+    r.at("The face after it is `CREDITS`");
+    r.with("SHIFT", "FACE ON"); r.is(r.ui->onCredits(), "one face on"); r.is(has(r.turn("THANKS", 1), "ULF"), "the first of them"); r.lane(3); r.is(has(r.says("THANKS"), "EMILIE"), "lane key 3 sends the third");
 }
 
 void readMidi() {
@@ -1559,7 +1562,7 @@ void readMidi() {
     const auto cc = [&](int n, int v) { r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)n, (uint8_t)v}); r.ui->midiKnobs(); };
     r.at("Hold {{key:SHIFT}} and press {{key:INFO}}");
     r.cables(); r.is(r.ui->onCables() && r.knob("CLOCK IN"), "how the sockets are used");
-    r.turn("THRU", 1); r.press("UNDO"); r.is(has(r.says("THRU"), "OFF"), "undo takes the turn back"); r.turn("THRU", 1); r.press("CLEAR"); r.wait(600); r.is(has(r.says("THRU"), "ON"), "it asks"); r.press("CLEAR"); r.is(has(r.says("THRU"), "OFF"), "every socket as on the first day");
+    r.turn("THRU", 1); r.press("UNDO"); r.is(has(r.says("THRU"), "OFF"), "undo takes the turn back"); r.turn("THRU", 1); r.marked("CLEAR"); r.wait(600); r.is(has(r.says("THRU"), "ON"), "it asks"); r.marked("CLEAR"); r.is(has(r.says("THRU"), "OFF"), "every socket as on the first day");
     r.press("FACE ON"); r.is(!r.ui->onCables() && r.knob("HEARS"), "each lane's"); r.lane(3); r.is(r.ui->sel() == 2, "the lane on screen");
     r.press("HOME");
     const auto waits = [&] { UiFrameState f; r.ui->tick(); r.ui->frame(f); return std::string(f.tp.waitsFor ? f.tp.waitsFor : ""); };
@@ -1607,7 +1610,7 @@ void readMidi() {
     r.at("`TAUGHT`, the page after `LANES`");
     r.hold("INFO"); r.turn("FILTER", 1); cc(74, 64); r.letGo("INFO");
     r.cables(); while (!r.ui->onTaught()) r.press("FACE ON"); cc(74, 60); r.is(r.ui->onTaught() && r.says("ROW") == "1/1", "its row"); r.turn("ROW", 1);
-    r.press("CLEAR"); r.is(r.ui->controllers().count() == 1, "it asks first"); r.wait(500); r.press("CLEAR"); r.is(!r.ui->controllers().count(), "forgotten here too"); r.press("COLOUR"); r.lane(1);
+    r.marked("CLEAR"); r.is(r.ui->controllers().count() == 1, "it asks first"); r.wait(500); r.marked("CLEAR"); r.is(!r.ui->controllers().count(), "forgotten here too"); r.press("COLOUR"); r.lane(1);
     r.at("the pedal remembers where you went");
     const int home = filter();
     r.hold("TEMP"); r.turn("FILTER", -20);

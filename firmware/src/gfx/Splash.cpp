@@ -11,7 +11,7 @@ using namespace splash;
 
 constexpr uint32_t kPondC = 0x0F1724;   // the scenery's water (tools/art/splash.py P["POND"])
 constexpr uint32_t kMoonLit = 0xE8DEC6, kMoonDark = 0x242B40, kMoonRim = 0x343C56, kCrater = 0xCFC5AD, kGlade = 0xC9C0A8;
-constexpr uint32_t kCast = 0x0B0D11, kRim = 0x6E675C, kRimLit = 0xB7AE9A, kFace = 0x1E1C1F, kUnlit = 0x37343A;
+constexpr uint32_t kShadow = 0x0B0D11, kRim = 0x6E675C, kRimLit = 0xB7AE9A, kFace = 0x1E1C1F, kUnlit = 0x37343A;
 constexpr int kMoonX = 282, kMoonY = 24, kMoonR = 9;
 
 void cell(Canvas& cv, int x, int y, int w, int h, uint32_t c, int alpha = 255) {
@@ -111,9 +111,9 @@ void stoneRow(Canvas& cv, const Stone& st, bool on, int r, int y, int dx, int l,
         cell(cv, x, y, w, 1, tint(c));
     };
     const int x0 = st.x;
-    if (r < 0 || r >= kStone) { put(x0 - 1, kStone + 2, kCast); return; }
-    put(x0 - 1, 1, kCast);
-    put(x0 + kStone, 1, kCast);
+    if (r < 0 || r >= kStone) { put(x0 - 1, kStone + 2, kShadow); return; }
+    put(x0 - 1, 1, kShadow);
+    put(x0 + kStone, 1, kShadow);
     if (r == 0) { put(x0, kStone, kRimLit); return; }
     put(x0, 1, kRim);
     put(x0 + kStone - 1, 1, kRimLit);
@@ -127,7 +127,7 @@ void stoneRow(Canvas& cv, const Stone& st, bool on, int r, int y, int dx, int l,
 void drawStone(Canvas& cv, const Stone& st, bool on) {
     const int x0 = st.x, y0 = st.y;
     if (on) disc(cv, x0 + kStone / 2, y0 + kStone / 2, 13, st.colour, 40);   // its glow on the night
-    cell(cv, x0 - 1, y0 - 1, kStone + 2, kStone + 2, kCast);
+    cell(cv, x0 - 1, y0 - 1, kStone + 2, kStone + 2, kShadow);
     cell(cv, x0, y0, kStone, kStone, kRim);
     cell(cv, x0, y0, kStone, 1, kRimLit);
     cell(cv, x0 + kStone - 1, y0, 1, kStone, kRimLit);
@@ -154,30 +154,6 @@ constexpr int kSkyTop = 14, kSkyBand = 16, kBankY = kWaterY - 6;
 
 bool wordCell(int r, int k) { return r >= 0 && r < kWordRows && k >= 0 && k < kWord.cols && (kWord.rows[r] >> k & 1); }
 
-// The word in plain stone, lit as the scenery lights it (from above and the moon's side), with its cast shadow; one fill per run of cells
-void drawWord(Canvas& cv) {
-    const int s = kWord.scale;
-    for (int pass = 0; pass < 2; ++pass)   // count-ok: two passes, the cast shadow under every cell, then the stone
-        for (int r = 0; r < kWordRows; ++r)
-            for (int k = 0; k < kWord.cols;) {
-                if (!wordCell(r, k)) { ++k; continue; }
-                int n = 1;
-                while (wordCell(r, k + n)) ++n;
-                const int x = kWord.x + k * s, y = kWord.y + r * s;
-                if (pass == 0) cell(cv, x + 2, y + 2, n * s, s, kCast);
-                else cell(cv, x, y, n * s, s, kStoneC);
-                k += n;
-            }
-    for (int r = 0; r < kWordRows; ++r)
-        for (int k = 0; k < kWord.cols; ++k) {
-            if (!wordCell(r, k)) continue;
-            const int x = kWord.x + k * s, y = kWord.y + r * s;
-            if (!wordCell(r, k + 1)) cell(cv, x + s - 1, y, 1, s, kStoneLit);
-            if (!wordCell(r, k - 1)) cell(cv, x, y, 1, s, kStoneShade);
-            if (!wordCell(r - 1, k)) cell(cv, x, y, s, 1, kStoneLit);
-        }
-}
-
 void drawPlainGround(Canvas& cv) {
     cv.begin(kSky[0]);
     for (int i = 1; i < (int)(sizeof kSky / sizeof kSky[0]); ++i) cell(cv, 0, kSkyTop + i * kSkyBand, kWidth / kArt, kBankY - kSkyTop - i * kSkyBand, kSky[i]);
@@ -188,6 +164,31 @@ const Backdrop* gScenery = nullptr;
 
 }  // namespace
 
+namespace splash {
+// The word in plain stone, lit as the scenery lights it (from above and the moon's side), with its cast shadow; one fill per run of cells
+void drawWord(Canvas& cv, int left, int top, int s) {
+    for (int pass = 0; pass < 2; ++pass)   // count-ok: two passes, the cast shadow under every cell, then the stone
+        for (int r = 0; r < kWordRows; ++r)
+            for (int k = 0; k < kWord.cols;) {
+                if (!wordCell(r, k)) { ++k; continue; }
+                int n = 1;
+                while (wordCell(r, k + n)) ++n;
+                const int x = left + k * s, y = top + r * s;
+                if (pass == 0) cell(cv, x + s / 2, y + s / 2, n * s, s, kShadow);
+                else cell(cv, x, y, n * s, s, kStoneC);
+                k += n;
+            }
+    for (int r = 0; r < kWordRows; ++r)
+        for (int k = 0; k < kWord.cols; ++k) {
+            if (!wordCell(r, k)) continue;
+            const int x = left + k * s, y = top + r * s;
+            if (!wordCell(r, k + 1)) cell(cv, x + s - 1, y, 1, s, kStoneLit);
+            if (!wordCell(r, k - 1)) cell(cv, x, y, 1, s, kStoneShade);
+            if (!wordCell(r - 1, k)) cell(cv, x, y, s, 1, kStoneLit);
+        }
+}
+}  // namespace splash
+
 void setSplashScenery(const Backdrop* scenery) { gScenery = scenery; }
 
 void drawSplash(Canvas& cv, const SplashState& s) {
@@ -195,7 +196,7 @@ void drawSplash(Canvas& cv, const SplashState& s) {
     else drawPlainGround(cv);
     const int frac = drawMoon(cv, s.phase);
     if (gScenery) drawGlade(cv, frac);
-    else drawWord(cv);
+    else drawWord(cv, kWord.x, kWord.y, kWord.scale);
     bool on[kStoneCount] = {};
     for (int i = 0; i < s.lit && i < kStoneCount; ++i) on[i & 1 ? kStoneCount - 1 - i / 2 : i / 2] = true;   // from both feet: the top two close the arch
     if (gScenery)

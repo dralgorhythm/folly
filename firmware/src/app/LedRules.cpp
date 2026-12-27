@@ -39,7 +39,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.wait = ui.waiting();
     v.nextPat = v.playing ? tp.nextPat : -1;
     v.hand = ui.handHeld();
-    const KeysAre are = ui.shift() && ui.keysAre() != KeysAre::Notes ? KeysAre::Lanes : ui.keysAre();   // (nine dots: the lanes, or the sharps)
+    const KeysAre are = ui.verbName() || (ui.shift() && ui.keysAre() != KeysAre::Notes) ? KeysAre::Lanes : ui.keysAre();   // (nine dots: the lanes, or the sharps. C, P or a dot held: that lane)
     v.chordFace = are == KeysAre::Chords;
     v.world = ui.handLights(v.worldKeys);
     v.cards = ui.project().hand;

@@ -16,7 +16,6 @@
     X(StepOff, "STEP # OFF")                                \
     X(StepsSwitched, "# STEPS SWITCHED")                    \
     X(StepYours, "THIS STEP IS YOURS")                      \
-    X(PressPlayFirst, "PRESS PLAY FIRST")                   \
     X(KeysOn, "KEYS PLAY LANE #")                           \
     X(KeysLanes, "KEYS ARE LANES")                          \
     X(KeysSteps, "KEYS ARE STEPS")                          \
@@ -108,13 +107,13 @@
     X(Thrown, "LANE # INTO @")                              \
     X(MoveController, "NOW MOVE A CONTROLLER")              \
     X(ControllerHas, "CC # TURNS @")                        \
-    X(ForgetAgain, GLYPH_RING " AGAIN FORGETS @")           \
+    X(ForgetAgain, GLYPH_RING GLYPH_OK " AGAIN FORGETS @")           \
     X(ControllerForgot, "CC # FORGOTTEN")                   \
     X(ControllerNone, "@ HAS NO CONTROLLER")                \
     X(NothingTaught, "NO CONTROLLER TAUGHT")               \
     X(ControllerLeaves, "CC # NOW @")                      \
     X(NotInThisSong, "NOT IN THIS SONG")                    \
-    X(SocketsAgain, GLYPH_RING " AGAIN RESETS SOCKETS") \
+    X(SocketsAgain, GLYPH_RING GLYPH_OK " AGAIN RESETS SOCKETS") \
     X(SocketsNew, "SOCKETS AS NEW")                       \
     X(ControllersFull, "CONTROLLER LIST FULL")              \
     X(NotLearnable, "NO CONTROLLER FOR @")                  \
@@ -152,6 +151,7 @@
     X(Recorder, "RECORDER")                                 \
     X(LanePlayedNothing, "LANE # PLAYED NOTHING")           \
     X(LanePrinted, "LANE # PRINTED")                        \
+    X(AlreadySteps, "ALREADY ITS STEPS")                    \
     X(PrintedBars, "ONLY # BARS KEPT")                      \
     X(PrintedLocksLost, "PRINTED, # LOCKS LOST")            \
     X(GroundKept, "GROUND # KEPT")                          \
@@ -232,8 +232,9 @@
     X(KitBack, "@ BACK")                                    \
     X(UndoLosesSamples, "UNDO LOSES # SAMPLES")             \
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
-    X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
-    X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
+    X(EmptyAgain, GLYPH_RING " AGAIN EMPTIES @")            \
+    X(TakeAgain, GLYPH_RING GLYPH_OK " AGAIN DELETES @")    \
+    X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING GLYPH_OK " DELETES")  \
     X(Loaded, "@ LOADED")                                   \
     X(LoadedLeft, "@ WITH YOUR CHANGES")                    \
     X(LoadedSaved, "@ AS SAVED")                            \
@@ -421,10 +422,10 @@
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \
-    X(KitsFull, "# KITS: " GLYPH_RING " TWICE DELETES YOURS") \
+    X(KitsFull, "# KITS: " GLYPH_RING GLYPH_OK " DELETES YOURS") \
     X(NoCardCopied, "NO CARD COPIED: HOLD C, PRESS " GLYPH_OK) \
     X(CopiesOwnCards, "A FACTORY CARD: EVERY SONG HAS IT") \
-    X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
+    X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING GLYPH_OK " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(PrintAfterTheBar, "NOT HEARD YET: PRINT AFTER THE BAR LINE") \
@@ -478,8 +479,7 @@
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
-    X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
-    X(ClearWorksBeside, GLYPH_RING " WORKS ON THE PAGES BESIDE: " GLYPH_RIGHT) \
+    X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING GLYPH_OK " DELETES A SONG") \
     X(OnePage, "ONE PAGE HERE")                             \
     X(PagesWithDots, "OTHER PAGES: " GLYPH_SHIFT " + " GLYPH_LEFT " OR " GLYPH_RIGHT) \
     X(NoWholeMix, "@ HAS NO WHOLE MIX")                     \

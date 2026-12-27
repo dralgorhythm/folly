@@ -253,7 +253,7 @@ static void testColour() {
             CHECK((colour::cost(p) > 0.0f) == (o.part != 0));
             CHECK(allClean(ol) && allClean(orr));
         }
-        // a neutral part has no code in the loop that runs (one loop per combination of parts): with the others on, it changes no sample
+        // a neutral part does nothing: with the others on, it changes no sample
         std::vector<float> a, b, ar, br;
         run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}}, a, ar);
         run({{colour::FILTER, -300}, {colour::DRIVE, 500}, {colour::RATE, 300}, {colour::BITS, 0}}, b, br);
@@ -272,7 +272,7 @@ static void testColour() {
             mask |= (uint16_t)(1u << r);
             colour::shed(p, mask);
             CHECK((uint8_t)(before & ~p.parts) == order[r]);   // exactly the next part in the order, nothing else
-            CHECK(colour::cost(p) < prev);
+            CHECK(colour::cost(p) < prev || order[r] == colour::kRate);   // (RATE works DRIVE out once a held sample: without it DRIVE costs more, and app/CostBridge.cpp keeps RATE)
             prev = colour::cost(p);
         }
         CHECK(p.parts == (colour::kFilter | colour::kDrive));

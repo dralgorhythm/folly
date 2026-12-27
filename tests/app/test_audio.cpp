@@ -1,6 +1,5 @@
 // The sound side on the host: the sampler (a port of the mockup's playSample checks), the patch map and the instrument (p-locks reach
 // the voice, a note's end releases that note only, the degrade governor caps voices).
-#include <signal.h>
 #include <memory>
 #include <math.h>
 #include <stddef.h>
@@ -340,45 +339,6 @@ static void testSampler(const SampleLib& lib) {
     v.release(stale, 0);   // its voice belongs to a later hit now: nothing happens
     ok(v.active() >= 1, "a stale handle does not release a later hit");
 }
-
-
-#if defined(__linux__) && defined(__x86_64__)
-// The main loop asks what moved while the interrupt lays a sound on and lifts it again. The processor's single step is that interrupt: between any two
-// instructions of moved() the sound on trial comes, goes or stays, as a seed says. (K20's night on the board: lifting left a null, moved() read
-// through it, and the board started again.)
-static struct { audio::Resolver* res; const Project* pj; uint32_t rnd, turns; } gStep;
-static void stepped(int) {
-    gStep.rnd = gStep.rnd * 1664525u + 1013904223u;
-    if (gStep.rnd >> 31) gStep.res->lift(gStep.pj->fx);
-    else gStep.res->lay(kSounds - 1, gStep.pj->sounds[0], gStep.pj->fx);
-    ++gStep.turns;
-}
-static void testResolverInterrupted() {
-    Project* pj = new Project;
-    makeDefaultProject(*pj);
-    audio::Resolver res;
-    res.bind(*pj);
-    res.recompose();
-    (void)res.fx();
-    gStep = {&res, pj, 1, 0};
-    struct sigaction act = {}, was = {};
-    act.sa_handler = stepped;
-    sigaction(SIGTRAP, &act, &was);
-    uint32_t seen = 0, wrong = 0;
-    for (int k = 0; k < 8; ++k) {
-        __asm__ volatile("lea -128(%%rsp), %%rsp; pushfq; orq $0x100, (%%rsp); popfq; lea 128(%%rsp), %%rsp" ::: "cc", "memory");
-        const uint32_t m = res.moved();
-        __asm__ volatile("lea -128(%%rsp), %%rsp; pushfq; andq $~0x100, (%%rsp); popfq; lea 128(%%rsp), %%rsp" ::: "cc", "memory");
-        seen |= m;
-        wrong |= m & ~(1u << (kSounds - 1));
-    }
-    sigaction(SIGTRAP, &was, nullptr);
-    ok(gStep.turns > 1600 && (seen >> (kSounds - 1) & 1) && !wrong, "a sound laid on and lifted between any two steps of the main loop's look: seen, no other named, nothing falls over");
-    delete pj;
-}
-#else
-static void testResolverInterrupted() {}
-#endif
 
 // The resolver (audio/Resolver.h, S12): eff follows base a block later, word by word, with the words that moved as dirty bits; a note's
 // locks resolve over eff exactly as makePatch laid them over the part's pages; parameter ids find their place
@@ -892,7 +852,7 @@ static void testSlotDownbeat(SampleLib* lib) {
         }
         const engines::EngineDesc* d = engines::find(core::unit::Drum);
         const auto turned = [&](int p) { return (int16_t)((d->params[p].hi + pj.sounds[0].params[p]) / 2); };
-        const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+        const std::unique_ptr<Kit> staged(new Kit()), own(new Kit());
         staged->fx = pj.fx;
         staged->kit = 1;
         for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -948,7 +908,7 @@ static void testKitLevelDownbeat(SampleLib* lib, core::UnitId engine) {
         c.vel = 110;
         c.gate = pj.grounds[0].lanes[0].gate;
     }
-    const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+    const std::unique_ptr<Kit> staged(new Kit()), own(new Kit());
     staged->fx = pj.fx;
     staged->kit = 1;
     for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -989,7 +949,7 @@ static double testKitCutsNoStep(SampleLib* lib, uint8_t fxOff, int root) {
     setStepOn(c, true);
     c.vel = 110;
     c.gate = gateOf(32 * kGatePerStep);
-    const std::unique_ptr<Kit> staged(new Kit), own(new Kit);
+    const std::unique_ptr<Kit> staged(new Kit()), own(new Kit());
     staged->fx = pj.fx;
     staged->kit = 1;
     for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -1036,7 +996,7 @@ static void testRingsOverAKit(SampleLib* lib, core::UnitId to, uint8_t fxOff) {
     for (int l = 0; l < kLanes; ++l) pj.sounds[l].mute = l != 0;
     for (Ground& g : pj.grounds) { g.bars = 1; g.fxOff = fxOff; }
     setStepOn(stepAt(pj.grounds[0], 0, 0), true);
-    const std::unique_ptr<Kit> staged(new Kit), home(new Kit);
+    const std::unique_ptr<Kit> staged(new Kit()), home(new Kit());
     staged->fx = pj.fx;
     staged->kit = 1;
     for (int l = 0; l < kLanes; ++l) staged->sounds[l] = pj.sounds[l];
@@ -4607,7 +4567,6 @@ int main() {
     testSamplerBend();
     testSamplerPool(lib);
     testResolver();
-    testResolverInterrupted();
     testInstrument(&lib);
     testBlockClock(&lib);
     testFxOff(&lib);

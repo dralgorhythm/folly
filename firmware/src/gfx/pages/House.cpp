@@ -310,7 +310,9 @@ struct House {
 
     // The way SLIDE takes into a note: from the height of the one before it
     void bends(int from, int last, int fl) const {
-        static NoteSlide into[kCols][kMaxChordNotes];   // (not on the stack: 1.1 KB)
+        using Into = NoteSlide[kCols][kMaxChordNotes];
+        alignas(Into) static uint8_t room[sizeof(Into)];   // (not on the stack: 1 KB; bytes, for a NoteSlide doesn't start as zeros and would have as much in flash)
+        Into& into = *reinterpret_cast<Into*>(room);
         if (!steps || arps || smp || last <= 0 || !laneSlides(pj, g, sel)) return;
         for (auto& c : into) for (NoteSlide& s : c) s = NoteSlide{};
         slidesOf(pj, g, ui.samples(), sel, chordPlace(ui, f.tp), f.tp.fill, f.energy, from, last, into);

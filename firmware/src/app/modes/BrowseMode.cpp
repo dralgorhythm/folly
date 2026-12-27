@@ -191,7 +191,7 @@ void BrowseMode::clearKit() {
     if (ask_ != idx_ || (int32_t)(now - askUntil_) >= 0) {
         ask_ = idx_;
         askUntil_ = now + kAskMs;
-        p_.say(Toast::DeleteAgain, name);
+        p_.say(Toast::TakeAgain, name);
         p_.dirty();
         return;
     }

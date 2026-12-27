@@ -1,6 +1,6 @@
 // COLOUR, the shared per-lane stage (engines/Colour.h).
 #include "engines/Colour.h"
-
+#include "core/Cold.h"
 
 #include <math.h>
 #include <string.h>
@@ -113,14 +113,14 @@ namespace {
 uint8_t partsLeft(uint8_t parts, uint16_t mask) {
     return (uint8_t)(parts & ~((mask & kShedBits ? kBits : 0) | (mask & kShedRate ? kRate : 0) | (mask & kShedFilterQuality ? kFilterEnv : 0)));
 }
-float costOf(uint8_t parts) {   // the M7's instructions (tests/qemu/costs.cpp); under RATE the bits are worked out once a held sample
+float costOf(uint8_t parts) {   // the M7's instructions (tests/qemu/costs.cpp); under RATE the drive and the bits are worked out once a held sample
     const bool rate = parts & kRate;
-    return (parts & kFilter ? 0.16f : 0.0f) + (parts & kFilterEnv ? 0.02f : 0.0f) + (parts & kDrive ? 0.12f : 0.0f) +
+    return (parts & kFilter ? 0.16f : 0.0f) + (parts & kFilterEnv ? 0.02f : 0.0f) + (parts & kDrive ? (rate ? 0.01f : 0.12f) : 0.0f) +
            (rate ? 0.06f : 0.0f) + (parts & kBits ? (rate ? 0.01f : 0.12f) : 0.0f);
 }
 }  // namespace
 
-float costOf(const int16_t* v, uint16_t mask) { return costOf(partsLeft(partsOf(v), mask)); }   // (no patch made: the governor asks for every rung of every lane when a card moves them all)
+DBOY_COLD float costOf(const int16_t* v, uint16_t mask) { return costOf(partsLeft(partsOf(v), mask)); }   // (no patch made: the governor asks for every rung of every lane when a card moves them all)
 float cost(const Patch& p) { return costOf(p.parts); }
 void shed(Patch& p, uint16_t mask) { p.parts = partsLeft(p.parts, mask); }
 
@@ -144,7 +144,7 @@ namespace {
 inline float tri(uint32_t r) { return (float)((int32_t)(r & 0xFFFFu) + (int32_t)(r >> 16) - 65535) * (1.0f / 65535.0f); }
 }  // namespace
 
-Drift drift(float amount, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
+DBOY_COLD Drift drift(float amount, uint32_t rLevel, uint32_t rPitch, uint32_t rTone) {
     Drift d;
     if (amount <= 0.0f) return d;
     d.gain = lean::fastExp2(amount * kDriftDb * tri(rLevel) * (3.3219281f / 20.0f));   // dB -> gain: 2^(dB log2(10) / 20)
@@ -182,42 +182,61 @@ void level(State& s, float* inL, float* inR, int n) {
 }
 
 namespace {
-inline float drive(float x, const Patch& p) {
-    return x + p.driveMix * (kClipGain * lean::softClip(p.driveG * x) - x);   // 1.5 softClip(g x): full scale stays full scale, quiet parts come up
+inline float drive(float x, float g, float mix) {
+    return x + mix * (kClipGain * lean::softClip(g * x) - x);   // 1.5 softClip(g x): full scale stays full scale, quiet parts come up
 }
-inline float crush(float x, const Patch& p) { return (float)lean::floorInt(x * p.bitScale + 0.5f) * p.bitInv; }
+inline float crush(float x, float scale, float inv) { return (float)lean::floorInt(x * scale + 0.5f) * inv; }
 
-// One loop per combination of parts: a part that is off has no instruction in it.
-template <int P, bool Stereo>
-void run(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
-    lean::Svf fl = s.fl, fr = s.fr;
-    float hl = s.holdL, hr = s.holdR, ph = s.ph;
-    for (int j = 0; j < m; ++j) {
-        float x = inL[j], y = Stereo ? inR[j] : 0.0f;
-        if (P & kFilter) { x = fl.tick(x, s.c, p.mode); if (Stereo) y = fr.tick(y, s.c, p.mode); }
-        if (P & kDrive) { x = drive(x, p); if (Stereo) y = drive(y, p); }
-        if (P & kBits) { x = crush(x, p); if (Stereo) y = crush(y, p); }
-        if (P & kRate) {
-            ph += p.rate;
-            if (ph >= 1.0f) { ph -= 1.0f; hl = x; hr = y; }
-            x = hl; if (Stereo) y = hr;
-        }
-        outL[j] += x * p.gainL;
-        outR[j] += (Stereo ? y : x) * p.gainR;
+// Each part does its samples by itself, one side at a time: a part that is off costs nothing, and there is one copy of each (a loop for every mix of
+// them was 9 KB). `x`: kCtl samples at most.
+float side(lean::Svf& svf, float& held, const State& s, const Patch& p, const float* in, float* x, int m) {
+    const int parts = p.parts;
+    const float g = p.driveG, mix = p.driveMix, scale = p.bitScale, inv = p.bitInv;
+    if (parts & kFilter) {
+        lean::Svf f = svf;
+        const lean::SvfCoef c = s.c;
+        const int mode = p.mode;
+        for (int j = 0; j < m; ++j) x[j] = f.tick(in[j], c, mode);
+        svf = f;
+        in = x;
     }
-    s.fl = fl; s.fr = fr; s.holdL = hl; s.holdR = hr; s.ph = ph;
+    float ph = s.ph;
+    if (parts & kRate) {   // (what it doesn't take needs none of the rest)
+        float h = held;
+        const float rate = p.rate;
+        for (int j = 0; j < m; ++j) {
+            ph += rate;
+            if (ph >= 1.0f) {
+                ph -= 1.0f;
+                h = in[j];
+                if (parts & kDrive) h = drive(h, g, mix);
+                if (parts & kBits) h = crush(h, scale, inv);
+            }
+            x[j] = h;
+        }
+        held = h;
+        return ph;
+    }
+    if (parts & kDrive) {
+        for (int j = 0; j < m; ++j) x[j] = drive(in[j], g, mix);
+        in = x;
+    }
+    if (parts & kBits) for (int j = 0; j < m; ++j) x[j] = crush(in[j], scale, inv);
+    return ph;
 }
-template <int P>
-void runEither(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
-    if (inR) run<P, true>(s, p, inL, inR, outL, outR, m);
-    else run<P, false>(s, p, inL, inR, outL, outR, m);
+void run(State& s, const Patch& p, const float* inL, const float* inR, float* outL, float* outR, int m) {
+    float x[kCtl];
+    const float ph = side(s.fl, s.holdL, s, p, inL, x, m), gl = p.gainL, gr = p.gainR;
+    if (inR) {
+        for (int j = 0; j < m; ++j) outL[j] += x[j] * gl;
+        side(s.fr, s.holdR, s, p, inR, x, m);
+        for (int j = 0; j < m; ++j) outR[j] += x[j] * gr;
+    } else {
+        for (int j = 0; j < m; ++j) { outL[j] += x[j] * gl; outR[j] += x[j] * gr; }
+        if (p.parts & kRate) s.holdR = 0.0f;
+    }
+    s.ph = ph;
 }
-using RunFn = void (*)(State&, const Patch&, const float*, const float*, float*, float*, int);
-constexpr RunFn kRun[16] = {   // (none of the four: process() does that itself)
-    nullptr,       runEither<1>,  runEither<2>,  runEither<3>,  runEither<4>,  runEither<5>,  runEither<6>,  runEither<7>,
-    runEither<8>,  runEither<9>,  runEither<10>, runEither<11>, runEither<12>, runEither<13>, runEither<14>, runEither<15>,
-};
-static_assert(sizeof kRun / sizeof kRun[0] == (kFilter | kDrive | kBits | kRate) + 1, "one loop per combination of the four parts");
 }  // namespace
 
 bool ringing(const State& s) {
@@ -241,7 +260,6 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
         else for (int i = 0; i < n; ++i) { const float x = inL[i]; outL[i] += x * p.gainL; outR[i] += x * p.gainR; }
         return;
     }
-    const RunFn fn = kRun[parts];
     int i = 0;
     while (i < n) {
         if (s.ctl <= 0) {
@@ -259,7 +277,7 @@ void process(State& s, const Patch& p, float sr, const float* inL, const float* 
             s.ctl = kCtl;
         }
         const int m = n - i < s.ctl ? n - i : s.ctl;
-        fn(s, p, inL + i, inR ? inR + i : nullptr, outL + i, outR + i, m);
+        run(s, p, inL + i, inR ? inR + i : nullptr, outL + i, outR + i, m);
         s.ctl -= m;
         i += m;
     }

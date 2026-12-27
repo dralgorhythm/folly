@@ -354,6 +354,7 @@ static uint8_t capsulesOf(const Ui& ui, const UiFrameState& f) {
     if (ui.hushed()) return 0;
     int knobs = kCells;
     if (ui.onFinds()) knobs = ui.lastEvening() ? 0 : ui.onPorch() ? 1 : 2;   // count-ok: PLACE and FIND; the page has its hint where the next two would be
+    if (ui.onCredits()) knobs = 1;   // count-ok: THANKS
     if (ui.onKnock()) knobs = 0;   // (nothing to turn: the scene has the whole page)
     const bool bare = ui.mode() == Mode::Fx || (ui.mode() == Mode::Mixer && !ui.theatre()) || ui.onTable();   // FX, DECK's HAND and a page beside MIX have a capsule for each knob that does something, and no empty ones
     uint8_t has = 0;
@@ -433,12 +434,17 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         parts[n++] = {t, rank, own, dot, glue, (int8_t)with, Canvas::measure(F::kDisplay600_16, t, kLs02)};
     };
     Str<32> name, sound, playing, count, lit;
+    Str<16> taken;
     bool what = false;   // it says what the lane keys are
     uint32_t nameC = acc;
     const auto job = [&](const char* t, const char* how = nullptr) { add(t, Always, true); if (how) add(how, First, true); };   // a held key's: what it is, and what to press
     if (ui.muteHeld()) job("MUTE", "LANE KEYS");
     else if (ui.fxHeld()) { name.add("THROW ").add(app::sendName(ui.project(), ui.shift())); job(name.c_str(), "LANE KEYS"); }
-    else if (const char* verb = ui.verbName()) job(verb, "LANE KEYS");
+    else if (const char* verb = ui.verbName()) {   // the lane a tap is for, and what three bars would give it instead
+        job(name.add(verb).add(" LANE ").num(ui.sel() + 1).c_str());
+        if (const char* const marks = ui.verbMarks()) add(taken.add(GLYPH_OK " ").add(marks).c_str(), First, true);
+        add("LANE KEYS", Word, true);
+    }
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
@@ -490,14 +496,14 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     if (plays) { if (pl != Place::Notes) { playing.add(ui.keysLatch() ? "LIT L" : "KEYS L").num(ui.sel() + 1); add(playing.c_str(), First); } lit.add("OCT ").num(app::floorDiv(ui.keyNote(0), 12) - 1); add(lit.c_str(), Count, false, true, false, pl != Place::Notes ? n - 1 : -1); }
     else if (ui.litLane() >= 0) { lit.add("LIT L").num(ui.litLane() + 1); add(lit.c_str(), First); }   // (they play on under every page: the dot puts them out)
     // What the arrows move, between them, closes the seat: a key's pages as dots, or how far along a line the mark is. With neither, no arrows
-    const int faces = ui.faces() > 1 && !ui.onChords() && !ui.onKnock() && !ui.onFinds() ? ui.faces() : 0, face = ui.face();
+    const int faces = ui.faces() > 1 && !ui.onChords() && !ui.onKnock() && !ui.onFinds() && !ui.onCredits() ? ui.faces() : 0, face = ui.face();
     constexpr int kPitch = 30, kPad = 14, kDot = 12, kArrowW = 14;
     const Ui::Line line = faces ? Ui::Line{} : ui.line();
     Str<12> along;
     const bool walks = line.n > 1 || (line.n && line.at > line.n);
     if (walks && line.at >= 0) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
-    int movesW = moves || walks ? moves + 2 * kArrowW : 0;
+    int movesW = (moves || walks) && !ui.verbName() ? moves + 2 * kArrowW : 0;   // (C, P or a dot held needs the room: what it would take)
     // before the words, a mark for what is on whatever the page: REC, and TEMP and FILL while held
     const Mark on[] = {recMark(ui), ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
                        plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)
@@ -546,7 +552,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         cv.text(F::kMono400_16, moves0 + movesW, y0 + 5, GLYPH_RIGHT, kCapInk, Align::Right);
         if (!faces) cv.text(F::kMono400_16, dots0 + moves / 2, y0 + 5, along.c_str(), kCapInk, Align::Center);
     }
-    for (int k = 0; k < faces; ++k) {
+    for (int k = 0; movesW && k < faces; ++k) {
         const int cx = dots0 + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
         if (k == face) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
@@ -703,6 +709,7 @@ static const Backdrop* sceneBackdrop(const Ui& ui) {
     if (ui.mode() == Mode::Mixer) return page::mixBackdrop(ui);
     if (ui.onKnock()) return evening(views::backdropOf(core::unit::Evening), ui.hour());
     if (ui.onFinds()) return page::findsBackdrop(ui);
+    if (ui.onCredits()) return evening(views::backdropOf(core::unit::Evening), kEveningSteps);   // the same shore, late
     if (app::PanelState::modeIsHouse(ui.mode())) return page::houseBackdrop();
     if (ui.onChords()) return views::backdropOf(core::unit::Jetty);   // HARMONY
     if (ui.onWires()) return views::backdropOf(core::unit::Cables);
