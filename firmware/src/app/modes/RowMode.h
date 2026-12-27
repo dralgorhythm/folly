@@ -23,8 +23,8 @@ namespace app {
 // CHANGES, the face after it, is the same page with BARS and TEMPO given over to one of the slot's changes: CHANGE picks it (first to last; all
 // the way left: none), WHEN moves it, a step a click, and CLEAR takes it out and never the slot (app/RowEdit.h). A knob's recorded moves in the
 // slot are one of them: LANE 6 WET, WHEN it starts.
-// PRINT keeps what all ten lanes just played, luck, Worlds and fills with it, as the next empty Ground, and gives it a slot after the picked one (keepThat).
-// The last knob picks a Round and SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). While anything plays it starts on the next bar line, and UNDO brings
+// Nine dots + the dot keeps what all ten lanes just played, luck, Worlds and fills with it, as the next empty Ground (keepThat), from any page.
+// The last knob picks a Round and here SHIFT + PRINT deals it: the whole song, shuffled (app/Round.h). While anything plays it starts on the next bar line, and UNDO brings
 // back what played, on the next one.
 // gfx/pages/Row.cpp draws it as a paper roll, a punched sheet a slot.
 class RowMode final : public ModeController {
@@ -39,6 +39,7 @@ class RowMode final : public ModeController {
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
     bool clicks(const Bind& b) const override { return b.id == StarterPick || b.id == SlotKit; }
     bool key(Key k) override;
+    void keepThat();                // nine dots + the dot, on every page: what every lane just played, as the next empty Ground (the song is left alone)
     int round() const;              // the Round the song is, as it was dealt; 0: it is none, or has been edited since
 
     // What NEXT PART, STARTER or ROUND would deal, from a turn of it until it is dealt, another knob or key takes over, or kShowMs: the project as it would
@@ -60,6 +61,7 @@ class RowMode final : public ModeController {
     // and then it has said so. addPart writes it there and gives it a slot after the picked one, which is then the slot picked (an empty song starts with
     // the Ground on show). `name`: what UNDO calls it. One gesture: one UNDO takes back the Ground and its slot.
     int roomForPart();
+    void putGround(int ground, const Ground& made, const char* name);
     void addPart(int ground, const Ground& made, const char* name);
     int writeGround(int ground);    // which slot it wrote, -1 none (the song is full): the slot under the cursor plays `ground` (an empty row, or the cursor past its end: a new slot), and the cursor moves on
 
@@ -74,7 +76,6 @@ class RowMode final : public ModeController {
     int emptyGround() const;               // the one it can go in, -1 none
     int makeNext(Project& pj, int from, int to) const;   // the part under the knob, and which take of it: another than the last one dealt. -1: nothing plays there
     enum class Shows : uint8_t { Nothing, Starter, Part, Round };
-    void keepThat();    // PRINT: what every lane just played, as the next empty Ground
     void show(Shows what);
     Panel& p_;
     const std::unique_ptr<Project> would_{new Project};   // (on the SDRAM heap, at start-up)

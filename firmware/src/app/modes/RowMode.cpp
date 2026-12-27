@@ -295,14 +295,19 @@ int RowMode::roomForPart() {
     return g;
 }
 
-void RowMode::addPart(int ground, const Ground& made, const char* name) {
-    Project& pj = p_.project();
-    p_.undoing().name(name, true);   // (another Ground than the one on show, and the song)
+void RowMode::putGround(int ground, const Ground& made, const char* name) {
+    p_.undoing().name(name, true);   // (another Ground than the one on show)
     {
         const AudioHold hold(p_.engine());
-        pj.grounds[ground] = made;
+        p_.project().grounds[ground] = made;
     }
     p_.groundCame(ground);
+    p_.dirty();
+}
+
+void RowMode::addPart(int ground, const Ground& made, const char* name) {
+    Project& pj = p_.project();
+    putGround(ground, made, name);
     if (!pj.rowLen) insert(0, RowSlot{(uint8_t)p_.transport().pat, 1, 0, 0});
     const int at = cursor() + 1;
     insert(at, RowSlot{(uint8_t)ground, 1, 0, 0});
@@ -458,8 +463,8 @@ void RowMode::keepThat() {
         heard = ring->heard(from) - 1;
     }
     if (heard < steps) { p_.say(Toast::PrintWantsAPass, from + 1); return; }
-    const int to = roomForPart();
-    if (to < 0) return;
+    const int to = nextEmptyGround(pj, tp.pat, true, tp.playing ? tp.nextPat : -1);   // (as emptyGround, whatever room the song has)
+    if (to < 0) { p_.say(Toast::NoEmptyGround); return; }
     shows_ = Shows::Nothing;   // (would_ is what it draws from)
     const Ground& was = pj.grounds[from];
     Ground& made = would_->grounds[to];
@@ -485,7 +490,7 @@ void RowMode::keepThat() {
     made.fitted = 0;
     Str<cap::kUndoName> what;
     what.add("KEEP GROUND ").num(to + 1);
-    addPart(to, made, what.c_str());
+    putGround(to, made, what.c_str());
     if (cut) p_.say(Toast::KeptHitsCut, cut);   // (past a lane's longest)
     else if (locks) p_.say(Toast::KeptLocksLeft, locks);
     else if (merged) p_.say(Toast::KeptMerged, merged);
@@ -509,9 +514,8 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
-        case Key::Add:   // SHIFT: deal the Round. Alone it is PRINT, of the whole Ground
-            if (p_.ps.shift) dealRound();
-            else keepThat();
+        case Key::Add:   // (with nine dots: Ui::keyDown)
+            dealRound();
             return true;
         case Key::Clear:
             if (!n) { p_.say(Toast::SongEmpty); return true; }

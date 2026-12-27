@@ -301,10 +301,10 @@ void notForNothing() {
                 r->tp.pat = 5;
                 r->shiftKey(Key::Paste);
             } else {
-                r->key(Key::Glob);
-                r->key(Key::Right);
-                if (what == "KEEP THAT") r->key(Key::Add);
+                if (what == "KEEP THAT") r->shiftKey(Key::Add);
                 else {
+                    r->key(Key::Glob);
+                    r->key(Key::Right);
                     for (int i = 0; i < 60; ++i) r->ui->turn(3, -1);
                     for (int i = 0; i < 4 && std::string(kNextPartNames[i]) != what; ++i) r->ui->turn(3, 1);
                     r->shiftKey(Key::Ok);

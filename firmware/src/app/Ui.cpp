@@ -1,5 +1,6 @@
 #include "core/capacity/Hand.h"
 #include "app/Ui.h"
+#include "core/Crc32.h"
 #include "app/KeyMap.h"
 #include "app/PhraseBank.h"
 #include "app/ProjectFile.h"
@@ -648,6 +649,7 @@ void Ui::turn(int enc, int detents) {
         return;
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
+    if (holds_.verb == Key::Add && clock_.nowMs() - holds_.verbAt >= feel::kTapMs) return;   // (the dot held is for the lanes; tapped in the middle of a turn, the turn goes on)
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
     if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey || layered() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
@@ -1043,6 +1045,11 @@ void Ui::keyDown(Key k) {
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
     if (k != Key::Shift && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift))) letAskGo();   // (the small ring alone is the lane's)
+    if (k == Key::Up || k == Key::Down) {
+        holds_.pickAt = clock_.nowMs();
+        holds_.picking |= k == Key::Up ? 1 : 2;
+        if (holds_.verb == Key::Add) holds_.verbUsed = true;   // (the dot, still down, was the slip: nothing is kept)
+    }
     const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
     if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
@@ -1125,7 +1132,11 @@ void Ui::keyDown(Key k) {
             return;
         case Key::Count: return;
         case Key::Copy: case Key::Paste: case Key::Clear: case Key::Add:
-            if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || (keysLent() && !ps.shift))) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
+            if (k == Key::Add && (holds_.picking || (holds_.pickAt && clock_.nowMs() - holds_.pickAt < feel::kSlipMs))) return;   // (the finger meant + or -)
+            if (k == Key::Add && ps.shift && !temp_.byHand() && ps.mode != Mode::Save && ps.mode != Mode::Record) {   // every lane; on SONG it deals the Round
+                if (onSong()) pressKey(k);
+                else rowMode_.keepThat();
+            } else if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || keysLent())) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
             else if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
             else if (verbHere(k)) verbKeyDown(k);
             else pressKey(k);
@@ -1170,6 +1181,7 @@ void Ui::keyUp(Key k) {
         ps.shift = shift;
         return;
     }
+    if (k == Key::Up || k == Key::Down) holds_.picking &= k == Key::Up ? 2 : 1;
     if (showTook((int)k, false)) return;
     letGo();
     undo_.more();
@@ -1669,11 +1681,12 @@ void Ui::addKey() {
     if (ph) planPhrasePrint(*ph, g.lanes[li], plan, thinCut(g, li, ph));   // a phrase lane keeps its phrase, every hit of it but what THIN rests (design 15)
     else {
         const AudioHold hold(engine_);   // the ring is the audio interrupt's: read it whole
-        const int32_t last = ring ? ring->lastStep() : -1;
+        const int32_t now = ring ? ring->lastStep() : -1;
+        const int32_t last = holds_.heardTo >= 0 && holds_.heardTo < now ? holds_.heardTo : now;   // (a tap: as it was when the dot went down)
         const bool toCome = !again && (heardFrom(g.lanes[li]) == SRC_WORLD || heardFrom(g.lanes[li]) == SRC_FOLLOW);   // (a World's hits of the step just read are not decided yet: up to the one before)
         if (last >= 0) planPrint(*ring, gi, li, g.bars * cap::kStepsPerBar, g.lanes[li].gate, plan, last - toCome);
         else plan.hits = 0;
-        part = last >= 0 && ring->heard(gi) - toCome < g.bars * cap::kStepsPerBar;
+        part = last >= 0 && ring->heard(gi) - (now - last) - toCome < g.bars * cap::kStepsPerBar;
     }
     if (part) { say(Toast::PrintWantsAPass, gi + 1); return; }   // (the steps not heard yet would go)
     if (!plan.hits) {
@@ -1687,6 +1700,12 @@ void Ui::addKey() {
     int nOld = 0;   // the lane's locks as they are
     for (int i = 0; i < g.nLocks; ++i)
         if (g.locks[i].pos >= stepPos(li, 0) && g.locks[i].pos < stepPos(li + 1, 0)) printed_[nOld++] = g.locks[i];
+    const auto laneSum = [&] {
+        uint32_t c = crc32(&g.steps[stepPos(li, 0)], sizeof(StepCore) * cap::kMaxSteps, crc32(&g.lanes[li], sizeof(LaneHead)));
+        for (int i = 0; i < g.nLocks; ++i) if (g.locks[i].pos / cap::kMaxSteps == li) c = crc32(&g.locks[i], sizeof(StepLock), c);
+        return c;
+    };
+    const uint32_t had = laneSum();
     int lost;
     {
         const AudioHold hold(engine_);   // the sequencer reads the lane's steps and locks: it sees all of it, or none
@@ -1700,6 +1719,7 @@ void Ui::addKey() {
     if (worlds) finds_.printed(pj_, gi, li);
     if (!ph && plan.window > plan.len) say(Toast::PrintedBars, plan.len / cap::kStepsPerBar);   // (a lane holds no more: they come round again)
     else if (lost) say(Toast::PrintedLocksLost, lost);
+    else if (had == laneSum()) say(Toast::AlreadySteps);
     else say(ph ? Toast::PhrasePrinted : Toast::LanePrinted, li + 1);
     dirty();
 }

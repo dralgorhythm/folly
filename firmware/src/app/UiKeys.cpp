@@ -312,8 +312,8 @@ bool Ui::turnSpent(int enc) {
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
 bool Ui::verbHere(Key k) const {
     if (ps.shift || ps.held.on || peek_ != Key::Count) return false;
+    if (k == Key::Add) return !temp_.byHand() && ps.mode != Mode::Save && ps.mode != Mode::Record;   // (TEMP held: it keeps the turns, now)
     if (ps.mode == Mode::Song || ps.mode == Mode::Browse || ps.mode == Mode::ProjectM || ps.mode == Mode::Save || ps.mode == Mode::Record) return false;   // (these keys have their own things there)
-    if (k == Key::Add && temp_.byHand()) return false;   // (TEMP held: it keeps the turns, now)
     return !(k == Key::Clear && ps.lockOn);
 }
 const char* Ui::verbName() const {
@@ -330,6 +330,7 @@ void Ui::verbKeyDown(Key k) {
     holds_.rolled = -1;
     holds_.verbDid = false;
     holds_.verbAt = clock_.nowMs();
+    holds_.heardTo = k == Key::Add && status_.hitRing() ? status_.hitRing()->lastStep() : -1;
     holds_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
     holds_.verbUsed = false;
     holds_.homed = 0;
@@ -346,6 +347,7 @@ void Ui::verbKeyUp(Key k) {
     holds_.rolled = -1;
     dirty();
     if (!holds_.verbUsed && k != Key::Copy && clock_.nowMs() - holds_.verbAt < feel::kThoughtMs) verbTap(k);
+    holds_.heardTo = -1;
     if (rolled >= 0) layerDown(rolled);   // the verb was a tap, and the lane key came early: that lane, after it
 }
 void Ui::sayCopied() {
@@ -357,7 +359,8 @@ void Ui::verbTap(Key k) {
         if (holds_.clearLane != ps.sel) hasClearPress_ = false;
         holds_.clearLane = (int8_t)ps.sel;
     }
-    pressKey(k);
+    if (k == Key::Add) addKey();   // (on every page: none has another use for it)
+    else pressKey(k);
 }
 // A lane key right after the verb: as with L, which of the two comes up first says what was meant
 void Ui::verbPress(int i) {
@@ -382,6 +385,7 @@ void Ui::verbLane(int i) {
     const Key k = holds_.verb;
     holds_.verbDid = true;
     holds_.verbUsed = true;
+    holds_.heardTo = -1;   // (a lane's own press: what it has played by now)
     const int sel = ps.sel;
     const bool fx = ps.mode == Mode::Fx && k != Key::Add;
     const int at = fx ? slotPages_.place() : 0;
