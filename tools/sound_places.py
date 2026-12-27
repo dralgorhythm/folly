@@ -21,7 +21,6 @@ import phrase_level, prs  # noqa: E402
 
 PLACES = os.path.join(REPO, "content", "data", "places.json")
 PARAMS = os.path.join(REPO, "firmware", "src", "app", "Params.cpp")
-NOT_CARD = ("content/prism-migrated",)
 LOUD_TOL, DRIVE_TOL = 2, 1.5   # dB: LOUD a step or two out moves DRIVE's match by less than it is allowed; the most DRIVE may move a sound's loudness
 PM_LEVEL, LEVEL, LOUD, TOL = 16, 4, 13, 9   # app/PresetFile.h, engines/Colour.h; a quarter of an octave: less than a player hears as another place
 ROW = re.compile(r"ROW\((\w+), (\w+), (\d+), (\w+), (-?\d+)(?:, (\d+), (\d+), (\d+))?\)")
@@ -54,7 +53,7 @@ def colour_defaults():
 
 
 def card_files():
-    return [f for f in sorted(glob.glob(os.path.join(REPO, "content", "*", "*.PRS"))) if os.path.relpath(os.path.dirname(f), REPO) not in NOT_CARD]
+    return sorted(glob.glob(os.path.join(REPO, "content", "*", "*.PRS")))
 
 
 def card_sounds():
