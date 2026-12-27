@@ -19,6 +19,7 @@ constexpr int kLane = 3, kLast = FxMode::kKnobs - 1, kModel = 0, kFilterModel = 
 struct Open {
     Rig r;
     explicit Open(int page) {
+        r.sv.readsWork = false;
         r.ui->layerDown(kLane); r.ui->layerUp(kLane);
         r.mixPage(page);
     }
@@ -36,6 +37,7 @@ std::string wordOf(int view, int i) { return std::string(fxViewName(view)) + " "
 
 void goesThrough() {
     Rig r;
+    r.sv.readsWork = false;
     r.key(Key::Mixer);
     ok(r.ui->faces() == 3 && r.ui->face() == 0, "MIX opens on itself");
     r.key(Key::Right); ok(r.ui->mixPages().page() == MixPages::Scope, "the right arrow goes to SCOPE");
@@ -70,6 +72,7 @@ void crossesInTwoBars() {
     static uint8_t arena[gfx::kFrameArenaBytes];
     const auto boatAt = [&](int gstep) {   // the column its hull begins at, screen px
         Rig r;
+        r.sv.readsWork = false;
         r.mixPage(MixPages::Scope);
         r.tp.playing = 1; r.tp.gstep = gstep; r.tp.shownStep = (int16_t)(gstep % cap::kStepsPerBar); r.tp.pstep = (uint16_t)(gstep % cap::kStepsPerBar);
         gfx::Canvas cv(arena, sizeof arena);
