@@ -276,7 +276,7 @@ class BoardServices : public app::Services {
     app::Left leftEnds(bool now) override { return board::card.leftEnds(now); }
     bool hasLeft(int slot, uint32_t save) override { return board::card.hasLeft(slot, save); }
     const app::Project* peekLeft(int slot, int& missing) override { return peek(slot, missing, true); }
-    app::Project& draft() override { scratchFree(); return *scratchProject; }
+    app::Project& draft() override { scratchLent(); return *scratchProject; }   // (the show leaves the player's song in it)
     void takePeek(app::Project& pj) override {
         beforeLoad();
         pj = *scratchProject;
