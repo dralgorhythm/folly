@@ -98,7 +98,7 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
     std::vector<uint16_t> px;
     std::vector<uint8_t> now, was;   // an art pixel in one byte a colour
     float ringsMs = kDrumMs;
-    uint32_t songMs = 0;
+    uint32_t songMs = 0, crushMs = 0;
     // An effect that keeps time with the song (EffectDesc::place) has a song that goes on, and catches as its EVERY and LENGTH say. It starts at beat 13.8:
     // walkHeard looks at its last picture before beat 16, where every EVERY has its catch.
     // LAMP turns as fast as SPEED says, after WEIGHT's time, for as long as the lane sounds; CREASE is folded by a hit, and unfolds as UNFOLD and TIME say.
@@ -129,6 +129,7 @@ struct Film {   // the lane plays three uneven hits a bar, as fast as most songs
             r.sv.levelsNow[kOwnVoice] = loud * (1.0f - voices);
             r.sv.levelsNow[kOwnVoice + 1] = 60.0f / 128.0f;   // the note played: a C
         }
+        if (e.effect == core::unit::LaneCrush && r.tp.playing) r.sv.sweepNow = 0.5f + 0.45f * sinf(1.0f + (float)(crushMs += kTickMs) * 0.0013f);   // its clock wanders (DRIFT)
         if (e.effect != core::unit::LaneStutter || !r.tp.playing) return;
         constexpr int kEvery = 3, kLength = 4;   // its values (tests/core/ids/lane_fx.ids)
         constexpr float kEverys[] = {1, 2, 4, 8, 16}, kLengths[] = {0.5f, 1, 2, 3, 4};

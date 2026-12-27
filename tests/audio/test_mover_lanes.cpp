@@ -156,7 +156,9 @@ void slots() {
             fx::lane::Settings as = on;
             const int model = k ? modelWith(d, d.points[k - 1].value) : 0;
             if (model) as.rec[record].v[fx::lane::MODEL] = (int16_t)model;
-            const std::vector<float> alone = model ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700), as);
+            const bool dice = k && d.points[k - 1].value != fx::lane::kNoValue && !strcmp(d.params[d.points[k - 1].value].name, "LUCK");
+            if (dice) { as.rec[record].v[fx::lane::kOwn + 1] = 0; as.rec[record].v[d.points[k - 1].value] = 500; }   // a catch a beat and even odds, so that two seconds hold a throw the wave turns
+            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);   // count-ok: a beat; and a beat and a half, off the catches
             if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == alone, "a point the effect lacks moves nothing"); continue; }
             if (w == alone) printf("  %s point %d\n", d.name, k);
             ok(w != alone, "a wave reaches a lane effect");

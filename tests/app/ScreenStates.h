@@ -531,6 +531,13 @@ inline const ScreenStateList& screenStates() {
         {"osc-bank", [](Rig& r) { waveSet().present[4] = true; r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 4); r.page(r.ui->part(), PG_OSC1)[1] = 70; }},
         {"osc-bank-missing", [](Rig& r) { r.ui->layerDown(0); r.ui->layerUp(0); r.soundPage(r.ui->isSamplerPart(r.ui->sel()) ? PG_SMP : PG_OSC1); r.page(r.ui->part(), PG_OSC1)[0] = (int16_t)(kBasicWaves + 77); }},
         // FX: a lane's own effects, a page each (app/modes/SlotPages.h)
+        {"fx_delay_wide", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[1] = 0; v[2] = 14; v[3] = 550; v[9] = 1000; v[10] = 800; r.key(Key::ModK); }},
+        {"fx_room_slaps", [](Rig& r) { r.holds(0, 0, core::unit::LaneRoom); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 0; r.key(Key::ModK); }},
+        {"fx_crush_drift", [](Rig& r) { r.holds(0, 0, core::unit::LaneCrush); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[7] = 1000; v[8] = 900; r.key(Key::ModK); }},
+        {"fx_phaser_one", [](Rig& r) { r.holds(0, 0, core::unit::LanePhaser); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 0; r.key(Key::ModK); }},
+        {"fx_stutter_luck", [](Rig& r) { r.holds(0, 0, core::unit::LaneStutter); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 300; r.key(Key::ModK); }},
+        {"fx_resonator_detune", [](Rig& r) { r.holds(0, 0, core::unit::LaneResonator); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 1000; r.sv.levelNow = 0.2f; r.key(Key::ModK); }},
+        {"fx_ice_dark", [](Rig& r) { r.holds(0, 0, core::unit::LaneIce); int16_t* const v = r.pj->sounds[0].slots.rec[0].v; v[8] = 100; r.key(Key::ModK); }},
         {"fx_empty", [](Rig& r) { r.key(Key::ModK); }},
         {"fx_delay", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); }},
         {"fx_room", [](Rig& r) { r.holds(0, 0, core::unit::LaneDelay); r.holds(0, 1, core::unit::LaneRoom); r.key(Key::ModK); r.key(Key::Right); r.sv.now += 1000; r.ui->tick(); }},

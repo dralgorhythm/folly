@@ -133,3 +133,12 @@ singer.6 OPEN
 singer.7 HOLD
 singer.8 BREATH
 singer.model.0 CHOIR
+delay.9 SPREAD
+delay.10 SMEAR
+room.8 DIFFUSION
+crush.7 DRIFT
+crush.8 COMPAND
+phaser.8 STAGES
+stutter.8 LUCK
+resonator.8 DETUNE
+ice.8 TONE

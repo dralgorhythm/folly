@@ -25,7 +25,7 @@ constexpr Shape kShape[Sill::kBottles] = {{0xa8682c, 1.0f, 0.34f, 0.24f}, {0x5c8
 
 struct State {
     float tall[Sill::kBottles], ring[Sill::kBottles], x[Sill::kBottles];
-    float fill, far, tone, width, cut, wet, pipe, push;
+    float fill, far, tone, width, cut, apart, wet, pipe, push, rock;   // rock: where the beat is, in cycles
 };
 State gState;
 Backdrop gGlass[Sill::kBottles], gLine[Sill::kBottles], gCloth;   // (the picture is drawn after this has returned)
@@ -86,6 +86,10 @@ void bottle(const Sheet& glass, const Sheet& line, int k, const State& s, uint32
     };
     // NOTE is the water: less air over it, a higher note, as when you blow over one
     const int room = n - throat - shoulder / 2 - 3, level = n - 3 - nearest((float)room * s.fill);
+    // DETUNE: a string that is sharper has more in it, a flatter one less, and they rock against each other as they beat
+    static constexpr int8_t kSharp[] = {0, 3, -3, 6};   // as its cents go
+    const float sets = s.apart * (float)kSharp[k], tips = 5.0f * sqrtf(s.apart) * (k & 1 ? -1.0f : 1.0f) * cosf(2.0f * kPi * s.rock);
+    const auto rowAt = [&](float u) { const int row = level - nearest(sets + tips * (u - 0.5f)); return row < throat + 2 ? throat + 2 : row > n - 3 ? n - 3 : row; };   // count-ok: the glass under it
     for (int j = 0; j < n; ++j) {
         const bool lip = j < 3, foot = j >= n - 2;
         const float r = lip ? neck + 1.4f : foot && j == n - 1 ? w - 1.0f : half(j);
@@ -94,7 +98,7 @@ void bottle(const Sheet& glass, const Sheet& line, int k, const State& s, uint32
             const int in = x - x0;
             const float u = ((float)in + 0.5f) / (float)wide;
             if (lip) { line.put(x, top + j, in && u < 0.4f ? RIM_LIT : RIM); continue; }
-            const bool wet = j >= level;
+            const bool wet = j >= rowAt(u);
             uint8_t c = j < throat ? (u < 0.25f ? DARK : u < 0.5f ? MID : u < 0.75f ? CORE : MID) : u < 0.16f ? DARK : u < 0.40f ? MID : u < 0.52f ? LITE : u < 0.74f ? CORE : u < 0.88f ? MID : DARK;
             if (wet) c = c == CORE || c == LITE ? WATER : DEEP;
             glass.put(x, top + j, c);
@@ -104,7 +108,7 @@ void bottle(const Sheet& glass, const Sheet& line, int k, const State& s, uint32
         }
     }
     const int q = nearest(half(level)) - 1;   // it shivers as the bottle sings
-    for (int i = -q; i < q; ++i) line.put(mid + i, top + level + nearest(1.7f * s.ring[k] * sinf((float)i * 0.9f + (float)(ms % 100000u) * 0.022f)), WAVE);
+    for (int i = -q; i < q; ++i) line.put(mid + i, top + rowAt(0.5f + 0.5f * (float)i / (float)(q + 1)) + nearest(1.7f * s.ring[k] * sinf((float)i * 0.9f + (float)(ms % 100000u) * 0.022f)), WAVE);
 }
 
 // What the dry sound strikes: a breath of air in the cloth. LOW CUT takes it up from the bottom
@@ -134,8 +138,10 @@ void windowSill(Canvas& cv, const Backdrop* cast, uint32_t lane, bool opened, fl
     const auto part = [&](float left) { return opened ? 1.0f : 1.0f - powf(left, frames); };
     const auto go = [&](float& v, float where, float left) { v += (where - v) * part(left); };
     const auto glide = [&](float& v, float where) { const float d = (where - v) * part(0.5f); v += opened ? d : fmaxf(-most, fminf(most, d)); };   // art pixels
-    const float knobs[] = {0.06f + 0.88f * to.note, to.ring, to.tone, to.width, to.lowCut, to.wet, to.pipes ? 1.0f : 0.0f};   // as State has them, from `fill`
-    for (int i = 0; i < 7; ++i) go((&s.fill)[i], knobs[i], 0.57f);   // count-ok: the knobs
+    const float knobs[] = {0.06f + 0.88f * to.note, to.ring, to.tone, to.width, to.lowCut, to.apart, to.wet, to.pipes ? 1.0f : 0.0f};   // as State has them, from `fill`
+    for (int i = 0; i < 8; ++i) go((&s.fill)[i], knobs[i], 0.57f);   // count-ok: the knobs
+    if (moves.running) s.rock += 0.001f * dtMs * fminf(to.beatHz, 2.5f);
+    s.rock -= floorf(s.rock);
     const bool struck = moves.running && moves.past[0] < 110u;   // count-ok: ms a breath lasts
     go(s.push, struck ? 1.0f : 0.12f + 0.12f * sinf((float)(moves.runMs % 6283u) * 0.001f), struck ? 0.55f : 0.88f);
     const float strong = sqrtf(s.wet);

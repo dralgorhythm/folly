@@ -33,7 +33,7 @@ constexpr uint32_t kColours[kSteps][kInks] = {
 };
 
 struct State {
-    float coarse, rate, drive, dull, cut, wet;   // the knobs, 0..1, on their way
+    float coarse, rate, drive, dull, cut, wet, lean, grain;   // the knobs, 0..1, on their way
     float loud, whole, jump, rises;              // how loud it is of the loudest it has been, and that; Fern in the air, art pixels
     uint32_t column, ranMs;                      // the ground's column at the right edge
     uint8_t ground[kKept];                       // 0..255 high
@@ -120,6 +120,8 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
     go(s.dull, unit(dull));
     go(s.cut, unit(log2f(fmaxf(to.lowCut, 20.0f) * (1.0f / 20.0f)) * (1.0f / 5.9f)));
     go(s.wet, to.wet);
+    go(s.lean, to.lean);
+    go(s.grain, to.grain);
 
     // the ground: how loud the lane is comes in at the right and goes by. It comes up under what has just come in, too, so a hit is a hill and not a wall
     float db = -90.0f;
@@ -223,6 +225,28 @@ void television(Canvas& cv, const Backdrop* cast, uint32_t lane, const Heard& he
                 sheet.put(x, y, left * 2 > tail ? SUN : SK2);
                 --left;
             }
+        }
+    }
+    // COMPAND: its steps are coarse where it is loud and fine where it is quiet: a hit brings snow into the dark parts, and it clears as the sound dies
+    if (const uint32_t many = (uint32_t)nearest(76.0f * s.grain * (0.2f + 0.8f * s.loud))) {
+        uint32_t dice = moves.runMs / 90u * 2654435761u + 1u;   // count-ok: Knuth's
+        for (int y = 0; y < kSH; ++y)
+            for (int x = 0; x < wet; ++x) {
+                dice = dice * 1664525u + 1013904223u;
+                if (dice >> 24 >= many) continue;
+                const int c = inkAt(gCrushed, x, y + 1);
+                if (c == SK0 || c == M0 || c == G0 || c == G1) sheet.put(x, y, (uint8_t)(c + 1));
+            }
+    }
+    // DRIFT: the picture tips, one side down and the other up
+    if (fabsf(s.lean) > 0.01f) {
+        constexpr float kTips = 4.0f;   // art pixels, at its edges
+        uint8_t* const was = gColumns.pick;
+        for (int x = 0; x < wet; ++x) {
+            const int by = nearest(kTips * s.lean * ((float)x * (2.0f / (float)(kSW - 1)) - 1.0f));
+            if (!by) continue;
+            for (int y = 0; y < kSH; ++y) was[y] = inkAt(gCrushed, x, y + 1);
+            for (int y = 0; y < kSH; ++y) sheet.put(x, y, was[y - by < 0 ? 0 : y - by < kSH ? y - by : kSH - 1]);
         }
     }
     static constexpr struct { uint8_t in, down; } kCorner[] = {{5, 0}, {4, 1}, {3, 2}, {2, 3}, {1, 4}};

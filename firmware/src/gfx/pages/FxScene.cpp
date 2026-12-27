@@ -47,8 +47,10 @@ float apartMs(const UiFrameState& f, const int16_t* v, int bpm) {
     return to + ((float)delayMs(was.mode, was.time, bpm) - to) * left * left * (3.0f - 2.0f * left);
 }
 
-// `ms`: from one echo to the next
-void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast) {
+// `ms`: from one echo to the next. A lane's DELAY has two of its own: `spread`, the right ear's echoes in a row nearer to us, which sail the other way and up to half an
+// echo later, and `smear`, which has what the water mirrors run out, the later the more
+void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, float spread = 0.0f, float smear = 0.0f) {
+    constexpr int kSecond = 5;   // boats in the right ear's row
     constexpr int kLine = 288, kLightX = 346, kFrom = kLightX + 8, kMost = 32, kPx = scenes::kPx, kLampX = kLightX + 2 * kPx, kLampY = 41 * kPx;
     constexpr uint32_t kMist = 0x8c7898, kDusk = 0x3c4468, kWorn = 0x9890ac;
     const int model = clampi(v[kFxModel], 0, fx::kDelayModelCount - 1);
@@ -107,10 +109,16 @@ void delayLake(Canvas& cv, int bpm, float ms, const UiFrameState& f, const int16
             coarse[px].art = (uint8_t)px;
             const int tall = clampi(nearest(156.0f * whole / (float)px), 5, e.h), size = (tall * 256 + e.h - 1) / e.h, high = tall * px, left = x - (e.w * size >> 8) * px / 2;   // (whole rows, or its hull's last is lost)
             const int sy = side ? e.h * (k > 1 ? 5 : 2) / 8 : 0, y = side ? b.foot - px : b.foot - high, alpha = side ? fog * 110 / 255 : fog;   // (the far ones are only touched in: water that moves is what this page costs)
-            const auto sail = [&](int off, int a) { cv.figure(left + off, y, e.w, e.h - sy, coarse[px], e.x, e.y + sy, c, l, flip | (about ? Canvas::kMirror : 0), a, side ? 3 + swing : 0, sway + k, size); };
+            const auto sail = [&](int off, int a) { cv.figure(left + off, y, e.w, e.h - sy, coarse[px], e.x, e.y + sy, c, l, flip | (about ? Canvas::kMirror : 0), a, side ? 3 + swing + nearest(9.0f * smear) : 0, sway + k, size); };
             if (own > 0.02f && model != TAPE && model != PINGPONG && model != LORES)   // SMEAR, SWELL: what it drags along
                 for (int g = model == DIGITAL ? 1 : 2; g; --g) sail(-nearest((float)g * 27.0f * own), alpha / (1 + g));
-            sail(0, alpha);
+            const float runs = smear * (0.5f + 0.5f * age);
+            if (side && smear > 0.0f) for (int way = -1; way <= 1; way += 2) sail(way * nearest(39.0f * runs), nearest((float)alpha * 0.6f));   // count-ok: to both sides
+            sail(0, side ? nearest((float)alpha * (1.0f - 0.6f * runs)) : alpha);
+            if (spread > 0.0f && !side && k <= kSecond) {
+                const float glow2 = scenes::ringing(f.moves, 110.0f, 190.0f, at + 0.5f * spread * spread * ms);
+                cv.figure(left + nearest(0.5f * gap * spread), y + nearest(33.0f * b.size) - nearest(9.0f * (glow2 - glow)), e.w, e.h, coarse[px], e.x, e.y, mix(mix(kWhite, acc, nearest(150.0f * glow2)), kDusk, lost), mix(mix(kWhite, up, nearest(255.0f * glow2)), kDusk, lost), about ? 0 : Canvas::kMirror, nearest((float)alpha * fminf(6.0f * spread, 1.0f)), 0, sway + k, size);
+            }
             if (glow > 0.05f && !side) for (int r = 0; r < 2; ++r) {   // count-ok: the two rings round it
                 const int wide = nearest((20.0f + 56.0f * (1.0f - glow)) * (0.4f + 0.6f * b.size)) + r * 24;
                 cv.fill(x - wide, b.foot + 3 + r * 9, 2 * wide, kPx, r ? up : kWhite, nearest(glow * (float)(220 - r * 70)));
@@ -156,10 +164,11 @@ constexpr uint32_t kDogCoat = 0xa8481f;   // as DOG in tools/art/reverb_fjord.py
 constexpr Figure kHull = {190, 57, 60, 15}, kLantern = {240, 73, 10, 18}, kDog = {252, 57, 15, 15}, kDogLooks = {268, 57, 17, 10}, kDogFaces = {286, 57, 17, 10}, kDogTail[] = {{268, 68, 16, 7}, {304, 57, 10, 15}};
 constexpr Figure kStrokes[] = {{190, 74, 23, 22}, {214, 74, 23, 22}, {252, 77, 23, 22}, {277, 77, 23, 22}};   // you, a hand going over her back
 static_assert(sizeof kShores / sizeof kShores[0] == fx::kReverbModelCount, "a shore for each reverb model");
-// `loud`: how much more a hit lights than the shared REVERB's at its loudest (1: that)
-void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, float loud = 1.0f) {
+// `loud`: how much more a hit lights than the shared REVERB's at its loudest (1: that). `wash`, a lane's DIFFUSION: at 1 a shore lights all at once and the fog with it; under
+// that its houses light one after the other, each a slap of its own
+void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t acc, const Backdrop& cast, float loud = 1.0f, float wash = 1.0f) {
     constexpr int8_t kHomeOf[] = {1, -1, 3, 0, -1, 2, 1, 3};   // which homes stand on each shore, the nearest first; -1 the model's landmark
-    constexpr int kFar = 258, kMiddle = 640, kLayers = 8, kPx = scenes::kPx, kWater = 156;   // y of the far end of the water, and how much nearer your feet are
+    constexpr int kFar = 258, kMiddle = 640, kLayers = 8, kSlapped = 5, kPx = scenes::kPx, kWater = 156;   // y of the far end of the water, and how much nearer your feet are
     constexpr uint32_t kEmber = 0xd05010, kNight = 0x1c2444, kPale = 0xc4ccec, kFog = 0x7886b0, kFogTop = 0xa8b4d4;
     const int model = clampi(v[kFxModel], 0, fx::kReverbModelCount - 1);
     const float size = real(FX_REVERB, v, 0) / 100.0f, dec = real(FX_REVERB, v, 1) * 1000.0f, dampTop = model == SPRING ? (float)kSpringDampTop : 127.0f, dull = v[2] < dampTop ? 1.0f - v[2] / dampTop : 0.0f, late = real(FX_REVERB, v, 3), back = real(FX_REVERB, v, 7) / 100.0f, own = (float)v[kFxCharacter] / 127.0f;
@@ -194,9 +203,15 @@ void reverbFjord(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
         const int side = k & 1;   // from the right, then from the left, and so on into the dark
         const int edge = side ? kMiddle - out : kMiddle + out;
         const int x = side ? edge - wide : edge, top = y - high - lift - hang, flip = side ? 0 : Canvas::kMirror;
-        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, 335.0f * n + 42.0f, 115.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
+        if (lit > 0.2f) glow(x + wide * (side ? 3 : 2) / 5, y - high * 2 / 3 - lift, (335.0f * n + 42.0f) * (0.25f + 0.75f * wash), 115.0f * lit * (0.5f + 0.5f * loud) * (1.0f - 0.3f * n), answer);   // the fog round it takes the light
         if (own > 0.02f && model <= PLATE) cv.figure(x + (side ? -1 : 1) * nearest(66.0f * own * n), top - nearest(24.0f * own * n), g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen * 3 / 7, 0, 0, s);   // one more behind
         cv.figure(x, top, g.w, g.h, cast, g.x, g.y, rim, windows, flip, seen, 0, 0, s);
+        if (wash < 1.0f && k < kSlapped) for (int i = 0; i < 4; ++i) {   // count-ok: houses
+            const float apart = 55.0f * (1.0f - wash), on = fmaxf(age < 0.0f ? 0.35f : scenes::ringing(f.moves, 60.0f, 60.0f + 0.4f * fall, at + apart * (float)i, frozen), f.turnMs < 900u ? 0.6f : 0.0f);   // (a turn shows them)
+            const int hx = x + nearest((float)wide * (0.2f + 0.2f * (float)(side ? 3 - i : i))), hy = y - nearest((float)high * (0.22f + 0.1f * (float)(i & 1))), big = (n > 0.5f ? 4 : n > 0.35f ? 3 : 2) * kPx, a = nearest(255.0f * (0.35f + 0.65f * on) * (1.0f - wash));
+            glow(hx, hy, (40.0f + 170.0f * (1.0f - wash)) * (0.4f + n), 230.0f * on * (1.0f - wash), answer);
+            cv.fill(hx - big / 2, hy - big / 2, big, big, mix(mix(kEmber, kWhite, nearest(255.0f * cold)), kNight, 80 + nearest(175.0f * on)), a);
+        }
         if (model == CLOUD && own > 0.02f) for (int i = 0; i < 3; ++i) {   // count-ok: three stars a cloud
             const int up = nearest(own * (float)(45 + 36 * i) * (0.5f + n)), z = i ? kPx : 2 * kPx;
             if (top - up > 66) cv.fill(x + wide * (i + 1) / 4, top - up, z, z, windows, 230);
@@ -360,12 +375,12 @@ namespace {
 constexpr int kNone = -1;
 struct Shown { int8_t to[cap::kFxValues]; uint8_t top[cap::kFxValues]; };
 constexpr Shown kLaneShown[SLOT_EFFECTS] = {   // count-ok: rows of tests/core/ids/lane_fx.ids: WET, MODEL, then the effect's own
-    {{7, kNone, kNone, 2, 3, 6, 5, kFxCharacter, kFxCharacter, kNone}, {127, 0, 0, 127, 127, 127, 127, 127, 127, 0}},
-    {{7, kNone, 0, 1, 2, 3, kFxCharacter, 6, kNone, kNone}, {127, 0, 127, 66, 127, 51, 127, 127, 0, 0}},
-    {{7, kNone, 0, 1, 2, 3, 4, 5, 6, kNone}, {127, 0, 127, 127, 127, 127, 127, 127, 127, 0}},
+    {{7, kNone, kNone, 2, 3, 6, 5, kFxCharacter, kFxCharacter, kNone, kNone}, {127, 0, 0, 127, 127, 127, 127, 127, 127, 0, 0}},
+    {{7, kNone, 0, 1, 2, 3, kFxCharacter, 6, kNone, kNone, kNone}, {127, 0, 127, 66, 127, 51, 127, 127, 0, 0, 0}},
+    {{7, kNone, 0, 1, 2, 3, 4, 5, 6, kNone, kNone}, {127, 0, 127, 127, 127, 127, 127, 127, 127, 0, 0}},
 };
 constexpr int kRoomStays = 34;   // even its shortest DECAY is long enough to be seen
-constexpr int kPreDelay = 5, kPreMost = 80, kDelayTime = 2, kDelayModel = 1, kDelayTape = 1;   // count-ok: places in the same list
+constexpr int kPreDelay = 5, kPreMost = 80, kDelayTime = 2, kDelayModel = 1, kDelayTape = 1, kDelayCrush = 8, kDelaySpread = 9, kDelaySmear = 10, kDiffusion = 8;   // count-ok: places in the same list
 
 float laneEchoMs(const UiFrameState& f, const int16_t* v, int bpm) {   // TIME slides to a click's new length, as the shared one's does
     constexpr float kSlideMs = 200.0f;
@@ -382,20 +397,20 @@ void drawLanePlace(Canvas& cv, const Ui& ui, const UiFrameState& f, int effect, 
     int16_t v[kFxValues] = {};
     const bool crushes = effect == SLOT_DELAY && own[kDelayModel] > kDelayTape;
     for (int i = 0; i < cap::kFxValues; ++i) {
-        if (s.to[i] == kNone || (effect == SLOT_DELAY && s.to[i] == kFxCharacter && (own[kDelayModel] == 0 || (i == cap::kFxValues - 2) != crushes))) continue;   // (AGE is TAPE's, CRUSH LORES')
+        if (s.to[i] == kNone || (effect == SLOT_DELAY && s.to[i] == kFxCharacter && (own[kDelayModel] == 0 || (i == kDelayCrush) != crushes))) continue;   // (AGE is TAPE's, CRUSH LORES')
         v[s.to[i]] = (int16_t)(own[i] * s.top[i] / (effect == SLOT_REVERB && i == kPreDelay ? kPreMost : 1000));   // count-ok: a knob's top
     }
     const uint32_t lane = kPartHex[ui.part()];
     const int bpm = bpmOf(ui.project(), ui.pattern());
     if (effect == SLOT_DELAY) {
         v[kFxModel] = own[kDelayModel] == 0 ? DIGITAL : crushes ? LORES : TAPE;
-        delayLake(cv, bpm, laneEchoMs(f, own, bpm), f, v, lane, *cast);
+        delayLake(cv, bpm, laneEchoMs(f, own, bpm), f, v, lane, *cast, (float)own[kDelaySpread] * 0.001f, own[kDelayModel] == 0 ? (float)own[kDelaySmear] * 0.001f : 0.0f);
     } else if (effect == SLOT_REVERB) {
         v[kFxModel] = ROOM;
         v[1] = (int16_t)(v[1] + kRoomStays);
         v[7] = (int16_t)(127.0f * sqrtf(sqrtf((float)own[0] * 0.001f)));   // count-ok: WET, as the ear has it: a little is plain already
         v[4] = 127; v[5] = 38;   // count-ok: WIDTH and MOD, the shared one's as it is chosen: a lane's has neither
-        reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f));   // (past the preset's WET the shores are all out of the mist: from there on a hit lights them more)
+        reverbFjord(cv, f, v, lane, *cast, 1.0f + 3.0f * fmaxf((float)own[0] * 0.001f - 0.35f, 0.0f), (float)own[kDiffusion] * 0.001f);   // (past the preset's WET the shores are all out of the mist: from there on a hit lights them more)
     } else {
         constexpr int kOwnModel = 1, kOwnNote = 9, kComb = 2;   // count-ok: places in the same list, and one in its MODELs
         const float octaves = (float)(own[kOwnNote] + 10 * ui.project().key) / 120.0f;   // count-ok: tenths of a semitone

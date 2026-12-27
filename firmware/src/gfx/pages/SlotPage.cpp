@@ -18,8 +18,10 @@ namespace gfx::page {
 
 namespace {
 
+constexpr uint32_t kLookMs = 1500;   // a knob that turns while nothing sounds is shown for so long, and then the place comes to rest
+
 void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kBits = 2, kRate = 3, kDrive = 4, kTone = 5, kLowCut = 6, kDrift = 7, kCompand = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneCrush);
     scenes::Crush c;
     c.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -28,6 +30,9 @@ void crushSet(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
     c.drive = (float)v[kDrive] * 0.001f;
     c.corner = d.real(v, kTone).x;
     c.lowCut = d.real(v, kLowCut).x;
+    const float drift = (float)v[kDrift] * 0.001f;
+    c.lean = f.turnMs < kLookMs ? drift : f.tp.playing ? drift * (2.0f * ui.slotSweep(ui.part(), ui.slotPages().recordAt()) - 1.0f) : 0.0f;   // (a turn shows how far it goes)
+    c.grain = (float)v[kCompand] * 0.001f;
     const Heard heard = hear(ui, f, 0x4300u, ui.part());
     scenes::television(cv, views::backdropOf(core::unit::Television + kCast), kPartHex[ui.part()], heard, c, f.moves);
 }
@@ -46,7 +51,7 @@ void ampForge(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v)
 }
 
 void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kRate = 2, kDepth = 3, kCentre = 4, kFeedback = 5, kWidthOf = 6, kTone = 7, kStages = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LanePhaser);
     scenes::Phaser p;
     p.wet = (float)v[fx::lane::WET] * 0.001f;
@@ -56,6 +61,7 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
     p.feedback = (float)v[kFeedback] * 0.001f;
     p.width = (float)v[kWidthOf] * 0.001f;
     p.corner = d.real(v, kTone).x;
+    p.notches = v[kStages] + 1;
     p.place = ui.slotSweep(ui.part(), ui.slotPages().recordAt());
     const Heard heard = hear(ui, f, 0x4600u, ui.part());
     scenes::lavender(cv, *views::backdropOf(core::unit::Lavender), views::backdropOf(core::unit::Lavender + kCast), heard, p, f.moves);
@@ -63,7 +69,7 @@ void phaserField(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t*
 
 constexpr int kSinceLast = 740;   // samples of a lane's ring in a picture's time
 void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kSize = 2, kEvery = 3, kLength = 4, kSpeed = 5, kFade = 6, kTone = 7, kLuck = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneStutter);
     const auto real = [&](int k) { return d.real(v, k).x; };
     scenes::Stutter t;
@@ -78,6 +84,8 @@ void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     if (t.playing) t.beat = ((float)(f.tp.gstep % (16 * cap::kStepsPerBeat)) + (float)f.tp.stepPart * (1.0f / 256.0f)) / (float)cap::kStepsPerBeat;   // count-ok: fx::lane::kPlaceBeats
     t.bpm = fmaxf((float)f.tp.bpm, 20.0f);
     t.share = ui.slotSweep(ui.part(), ui.slotPages().recordAt());
+    t.luck = (float)v[kLuck] * 0.001f;
+    t.fails = ui.slotLevel(ui.part(), ui.slotPages().recordAt(), 0) > 0.0f;
     t.turning = f.turnMs < 400;
     int head = 0, peak = 0;
     if (const int16_t* const ring = ui.laneScope(ui.part(), head))
@@ -87,7 +95,7 @@ void stutterRecord(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
 }
 
 void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kModel = 1, kNote = 2, kRing = 4, kTone = 5, kWidthOf = 6, kLowCut = 7, kDetune = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const core::ParamDef& note = fx::lane::find(core::unit::LaneResonator)->params[kNote];
     const int lane = ui.part(), record = ui.slotPages().recordAt();
     scenes::Sill s;
@@ -104,6 +112,8 @@ void resonatorSill(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_
     uint8_t notes[scenes::Sill::kBottles];
     const Project& pj = ui.project();
     fx::lane::stringNotes(plain, {(float)f.tp.bpm, (uint8_t)pj.key, (uint8_t)pj.scale}, notes);
+    s.apart = (float)v[kDetune] * 0.001f;
+    s.beatHz = 440.0f * exp2f((float)(notes[0] - 69) * (1.0f / 12.0f)) * 0.0087f * s.apart;   // count-ok: A above middle C; the first two are fifteen cents apart at the top
     int low = notes[0];
     for (const uint8_t n : notes) low = n < low ? n : low;
     for (int k = 0; k < scenes::Sill::kBottles; ++k) {
@@ -144,18 +154,16 @@ void badLineWharf(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t
 }
 
 void iceSea(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
-    constexpr int kDistance = 2, kShore = 5, kKeepLow = 7;   // count-ok: its values (tests/core/ids/lane_fx.ids)
+    constexpr int kDistance = 2, kShore = 5, kTone = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
     const fx::lane::EffectDesc& d = *fx::lane::find(core::unit::LaneIce);
     const auto part = [&](int k) { return (float)v[k] / (float)d.params[k].hi; };
     scenes::Ice s;
     s.wet = part(fx::lane::WET);
-    for (int k = kDistance; k <= kKeepLow; ++k) (&s.far)[k - kDistance] = part(k);   // (Ice has them in the same order)
+    for (int k = kDistance; k <= kTone; ++k) (&s.far)[k - kDistance] = part(k);   // (Ice has them in the same order)
     s.shoreMs = d.real(v, kShore).x * 60000.0f / fmaxf((float)f.tp.bpm, 20.0f);
     const Heard heard = hear(ui, f, 0x4a00u, ui.part());
     scenes::iceShip(cv, views::backdropOf(core::unit::IceShip + kCast), kPartHex[ui.part()], heard.opened(), heard.dtMs(), s, f.moves);
 }
-
-constexpr uint32_t kLookMs = 1500;   // a knob that turns while nothing sounds is shown for so long, and then the place comes to rest
 
 void lampRoom(Canvas& cv, const Ui& ui, const UiFrameState& f, const int16_t* v) {
     constexpr int kSpeed = 2, kWeight = 3, kBend = 4, kDepth = 5, kWidthOf = 6, kDrive = 7, kLow = 8;   // count-ok: its values (tests/core/ids/lane_fx.ids)
