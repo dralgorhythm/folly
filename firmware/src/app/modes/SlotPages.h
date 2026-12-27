@@ -18,6 +18,7 @@ namespace app {
 class SlotPages final : public ModeController {
    public:
     // Value: a value of the effect, its index added; `arg` is the lane, so that a turn with several lane keys held reaches each of them
+    static constexpr int kChoosers = 4;   // count-ok: the upper row, which chooses while the knobs are a level up; the lower one is the effect's own always
     enum Tag : int16_t { Effect = B::Mode, Model, Preset, Place, Value, kTagEnd = Value + cap::kFxValues };
     using Settings = fx::lane::Settings;
     using Record = fx::lane::Record;

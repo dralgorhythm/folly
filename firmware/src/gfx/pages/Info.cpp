@@ -433,7 +433,7 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const bool sel = ui.infoRow() == 0;
     if (sel) cv.fill(0, 93, 5, 58, acc);
     cv.text(F::kDisplay600_16, 32, 102, "PROJECT", sel ? acc : kDim, Align::Left, kLs04);
-    cv.text(F::kMono400_16, 224, 101, "CLOCK" GLYPH_DOT "TEMP RELEASE AND LAND", kInk);
+    cv.text(F::kMono400_16, 224, 101, "CLOCK", kInk);
     Text t;
     t.add("KEY ").add(spelt(pj.key, pj)).ch(' ').add(kScales[pj.scale].name).add(GLYPH_DOT "SET ON HARMONY, ").add(app::keymap::capOf(Key::Left));
     cv.text(F::kMono400_16, 224, 131, t.c_str(), kDim);

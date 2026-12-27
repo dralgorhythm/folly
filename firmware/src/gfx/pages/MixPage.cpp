@@ -71,7 +71,7 @@ void drawEq(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     e.allMeet = meetOf(v);
     e.laneMeet = meetOf(ui.project().sounds[me]);
     static constexpr int8_t kPart[] = {0, 1, 2, -1, 0, -1, 2, -1};   // count-ok: the part each of its knobs is about, a level's or the frequency's under it
-    if (f.active >= 0 && kPart[f.active] >= 0) e.turned = (ui.wholeMix() ? theatre::kTones : 0) + kPart[f.active];
+    if (f.active >= 0 && kPart[f.active] >= 0) e.turned = (ui.wholeMix() != ui.mixPages().over() ? theatre::kTones : 0) + kPart[f.active];
     scenes::fountains(cv, Heard(kEqKey + (uint32_t)me, f.nowMs, heard ? in : nullptr, nullptr, f.tp.playing), ten, e, f.moves);
 }
 
@@ -170,7 +170,7 @@ void drawMixPage(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         return;
     }
     Text t;
-    if (p.models()) t.add(ui.upKey()).add("  ");
+    if (p.level() || p.behind()) t.add(ui.upKey()).add("  ");
     p.title(t);
     names::title(cv, t.c_str(), ink);
 }

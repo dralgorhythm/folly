@@ -37,6 +37,10 @@ class MixPages final : public ModeController {
     int off() const;                 // what the Ground on show can switch off here (FxOff)
     void title(Text& t) const;       // "DELAY · TAPE · EVERY LANE"
     int models() const;              // how many names the choosing knob goes through; model(), modelName(): the one that is on, and each
+    bool level() const { return page_ == SendA || page_ == SendB; }   // what it is, its model and a preset are chosen a level up (FILTER has MODEL among its eight)
+    bool behind() const { return page_ == LaneEq || page_ == Eq; }   // the lane's EQ and everything's lie behind each other
+    void turnOver(bool on) { over_ = on; }                           // ... and that one's knobs are here (Ui::turnOver)
+    bool over() const { return over_; }
     int model() const;
     const char* modelName(int i) const;
     int choices() const { return presets_ ? presets() : models(); }   // the names on show while choosing: the last knob turned says whose
@@ -56,7 +60,7 @@ class MixPages final : public ModeController {
    private:
     void open(int page, int way);
     struct Knob;
-    const Knob* knobs() const;   // the page's eight
+    const Knob* knobs(bool up) const;   // the page's eight; `up`: the level above it, whose lower row is the page's
     const char* name() const;
     int slot() const { return page_ == SendB; }
     int presets() const;
@@ -71,7 +75,7 @@ class MixPages final : public ModeController {
     Panel& p_;
     FxMode& fx_;
     Page page_ = Theatre;
-    bool up_ = false, presets_ = false;
+    bool up_ = false, presets_ = false, over_ = false;
 };
 
 }  // namespace app

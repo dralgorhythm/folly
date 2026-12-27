@@ -51,12 +51,13 @@ struct Result {
 };
 
 // The script: worlds-coupled (Fireflies on A snapped to 8ths, Aftershock on B hearing A's lane), PLAY in bar 1, TEMP held from bar 2 to the
-// middle of bar 3's second beat. The INFO page is open on its SETUP face, so a turn of encoder 0 is KEY (TEMP's) and encoder 4 is TEMP RELEASE (setup: it stays).
+// middle of bar 3's second beat. The INFO page is open on its SETUP face, so a turn of encoder 0 is
+// CLOCK; then DECK's HAND, where encoder 6 is TEMP RELEASE. Both are setup, and stay.
 std::string script(bool temp, const Case& c) {
     std::string s = "project worlds-coupled\nbars 8\n0.2.0 key Info tap\n0.2.0 key Shift down\n0.2.0 key Right tap\n0.2.0 key Shift up\n1.1.0 key Play down\n1.1.0 key Play up\n";
     if (!temp) return s;
-    s += "2.1.0 key Step down\n2.1.8 turn 0 3\n";
-    s += c.release == app::TEMP_PUNCH ? "2.1.16 turn 4 -1\n" : "2.1.16 turn 4 1\n";   // TEMP RELEASE from the other value to the case's: a setup turn
+    s += "2.1.0 key Step down\n2.1.8 turn 0 3\n2.1.12 key Glob tap\n";
+    s += c.release == app::TEMP_PUNCH ? "2.1.16 turn 6 -1\n" : "2.1.16 turn 6 1\n";   // TEMP RELEASE from the other value to the case's: a setup turn
     if (c.keep) s += "3.1.0 key Add tap\n";
     s += "3.2.50 key Step up\n";
     if (c.rePress) s += "3.2.60 key Step down\n3.3.50 key Step up\n";

@@ -1,6 +1,7 @@
 #ifndef __APP_MODES_FXMODE_H
 #define __APP_MODES_FXMODE_H
 
+#include "app/Panel.h"
 #include "app/modes/ModeController.h"
 
 namespace app {
@@ -30,7 +31,7 @@ class FxMode final {
     bool apply(const Bind& b, int d);
     bool gap(const Bind& b, float& g) const;
     float bar(const Bind& b) const;
-    const void* value(const Bind& b) const { return b.id == FxParam ? &song(b.arg) : nullptr; }
+    const void* value(const Bind& b) const { return b.id == FxParam ? &song(b.arg) : b.id == LaneColour ? &p_.project().sounds[p_.curSound()].colour[b.arg] : nullptr; }
 
     int laneColour(int param) const;   // LaneColour's value now: the step's lock, else the lane's own
     int lockKey(int arg) const;      // the knob's key in the Ground's lock pool (-1: it does not lock)

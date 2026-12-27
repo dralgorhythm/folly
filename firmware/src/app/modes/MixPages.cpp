@@ -32,13 +32,12 @@ constexpr int8_t comp(int i) { return at(FX_COMP, i); }
 constexpr int8_t punch(int i) { return at(FX_PUNCH, i); }
 }  // namespace
 
-const MixPages::Knob* MixPages::knobs() const {
+const MixPages::Knob* MixPages::knobs(bool up) const {
     constexpr int16_t F = FxMode::FxParam, M = Model, L = B::Table;
     constexpr Knob none = {B::None, 0, nullptr};
     static constexpr Knob kNone[FxMode::kKnobs] = {none, none, none, none, none, none, none, none};
-    static constexpr Knob kFilter[2][FxMode::kKnobs] = {   // count-ok: the page, and the level above it (so do the sends)
-        {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, none, none, {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none},
-        {{M, 0, nullptr}, none, none, none, none, none, none, none}};
+    static constexpr Knob kFilter[FxMode::kKnobs] = {{F, punch(kPunchAmount), nullptr}, {F, punch(kPunchReso), nullptr}, {M, 0, nullptr}, none,
+                                                     {F, punch(kPunchDrive), nullptr}, {F, punch(kPunchBits), nullptr}, {F, punch(kPunchRate), nullptr}, none};
     static constexpr Knob kEq[2][FxMode::kKnobs] = {   // the lane's, and everything's: the same places, and a frequency under its level
         {{L, (int8_t)BD::LaneLow, nullptr}, {L, (int8_t)BD::LaneMid, nullptr}, {L, (int8_t)BD::LaneHigh, nullptr}, none, {L, (int8_t)BD::LaneLowFreq, nullptr}, none, {L, (int8_t)BD::LaneHighFreq, nullptr}, none},
         {{F, punch(kPunchLow), nullptr}, {F, punch(kPunchMid), nullptr}, {F, punch(kPunchHigh), nullptr}, none, {F, punch(kPunchLowFreq), nullptr}, none, {F, punch(kPunchHighFreq), nullptr}, none}};
@@ -48,7 +47,7 @@ const MixPages::Knob* MixPages::knobs() const {
                                      none, none, none, {L, (int8_t)BD::LanePump, nullptr}};
     constexpr Knob share = {L, (int8_t)BD::SendA, nullptr};   // the lane's send into this slot (bindings() names the slot)
     constexpr Knob named = {Preset, 0, nullptr};
-    static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: as above
+    static constexpr Knob kSend[SLOT_EFFECTS][2][FxMode::kKnobs] = {   // count-ok: the page, and the upper row of the level above it (the lower one stays)
         {{{Time, 0, nullptr}, {F, delay(2), nullptr}, {F, delay(3), nullptr}, {F, delay(4), nullptr}, {F, delay(5), nullptr}, {F, delay(6), nullptr}, {F, delay(kFxCharacter), nullptr}, share},
          {{M, 0, nullptr}, named, none, {F, delay(kReturn), nullptr}, none, none, none, none}},
         {{{F, reverb(0), nullptr}, {F, reverb(1), nullptr}, {F, reverb(2), nullptr}, {F, reverb(3), nullptr}, {F, reverb(5), nullptr}, {F, reverb(6), nullptr}, {F, reverb(kFxCharacter), nullptr}, share},
@@ -57,11 +56,11 @@ const MixPages::Knob* MixPages::knobs() const {
          {{M, 0, nullptr}, named, none, {F, chorus(kReturn), nullptr}, none, none, none, none}}};
     static_assert(sizeof(kComp) == sizeof(kNone) && sizeof(kPump) == sizeof(kNone), "eight knobs a page");
     switch (page_) {
-        case Filter: return kFilter[up_];
-        case LaneEq: case Eq: return kEq[page_ == Eq];
+        case Filter: return kFilter;
+        case LaneEq: case Eq: return kEq[(page_ == Eq) != over_];
         case Comp: return kComp;
         case Pump: return kPump;
-        case SendA: case SendB: return kSend[view()][up_];
+        case SendA: case SendB: return kSend[view()][up];
         default: return kNone;
     }
 }
@@ -133,7 +132,7 @@ void MixPages::whyNot(const Bind& b) const {
             if (!fx.comp[0]) p_.say(Toast::TurnFirst, name());
             break;
         case Pump:
-            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, knobs()[kDepth].label);
+            if (b.arg != comp(kFxDuckDepth) && !fx.comp[kFxDuckDepth] && rests(comp(kFxDuckDepth))) p_.say(Toast::TurnFirst, knobs(false)[kDepth].label);
             break;
         case SendA: case SendB:
             if (!fed()) p_.say(Toast::NoLaneSends);
@@ -159,19 +158,20 @@ void MixPages::open(int page, int way) {
     const Page was = page_;
     page_ = (Page)clampi(page, 0, PAGES - 1);
     if (page_ != was && p_.ps.mode == Mode::Mixer) p_.uncovers(way);
-    up_ = presets_ = false;
+    up_ = presets_ = over_ = false;
     p_.dirty();
 }
 
 // The shared DELAY and REVERB keep LOW CUT where a lane's effects have it (a knob with one name keeps one place)
 const uint8_t* MixPages::order() const {
     static constexpr uint8_t kSendOrder[FxMode::kKnobs] = {0, 1, 2, 3, 4, 6, 5, 7};
-    return !up_ && (page_ == SendA || page_ == SendB) ? kSendOrder : nullptr;
+    return (page_ == SendA || page_ == SendB) ? kSendOrder : nullptr;
 }
 
 void MixPages::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
-    const Knob* const k = knobs();
+    const Knob* k = knobs(up_);
     for (int i = 0; i < FxMode::kKnobs; ++i) {
+        if (i == kTop) k = knobs(false);
         if (k[i].id == B::None) continue;
         if (k[i].id == B::Table) { const BD bd = (BD)k[i].arg; setBind(b, i, bd == BD::SendA && slot() ? BD::SendB : bd, p_.curSound()); continue; }
         if (k[i].id == FxMode::FxParam && fxIgnored(p_.project().fx, FxMode::viewOf(k[i].arg), FxMode::indexOf(k[i].arg))) continue;   // (its model does not hear it)
@@ -208,7 +208,7 @@ bool MixPages::describe(const Bind& b, int i, Cell& c) const {
         return true;
     }
     if (!fx_.describe(b, c)) return false;
-    const char* own = knobs()[i].label;
+    const char* own = knobs(up_ && i < kTop)[i].label;
     if (b.arg == punch(kPunchAmount)) own = modelName(model());   // the knob is what it does: FILTER, REPEAT, TAPE
     if (own) { c.label.clear(); c.label.add(own); }
     return true;
@@ -277,7 +277,7 @@ bool MixPages::key(Key k) {
     switch (k) {
         case Key::Ok:
             if (p_.ps.shift) fx_.switchOff(off(), name());
-            else if (models()) { up_ = !up_; presets_ = false; p_.dirty(); }
+            else if (level()) { up_ = !up_; presets_ = false; p_.dirty(); }
             else p_.say(Toast::NothingToPick);
             return true;
         case Key::Clear:
