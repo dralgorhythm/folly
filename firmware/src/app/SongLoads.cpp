@@ -283,6 +283,7 @@ void SongLoads::loadBeside(int i, bool wire) {
     foundAgain();
     callsOff();   // (the last one chosen is the one that comes)
     otherGoes();  // (it may have finished one that had just landed)
+    card_.leftCopied();
     Next n;
     n.on = true;
     n.slot = (int16_t)i;
@@ -415,6 +416,7 @@ bool SongLoads::canTurnBack(const Undo::Tag& t, bool again) const {
 bool SongLoads::turnsBack(const Undo::Tag& t, bool again) {
     if (!canTurnBack(t, again)) return false;
     otherGoes();
+    card_.leftCopied();
     Next n;
     n.on = n.posted = true;
     n.back = again ? ByRedo : ByUndo;

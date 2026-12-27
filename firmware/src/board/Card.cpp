@@ -1539,27 +1539,22 @@ struct PhraseRead {
     app::Phrase got[app::kMidiPhrasesMax];
 };
 PhraseRead* gPhraseRead = nullptr;
-}  // namespace
 
-void Card::allocateOnce() {
-    if (gCheckMap) return;
-    gCheckMap = new uint8_t[kClusterMapBytes];
-    gCheckFolders = new uint32_t[storage::kCardCheckFolders];
-    gPhraseRead = new PhraseRead;
-    gKeepBytes = new uint8_t[kKeepBytes];
-}
+// Where the reading of those files is, and what of the bank another key changes: what came from the first .MID file on
+struct PhraseJob {
+    struct Place { int file = 0, bank = 0, skipped = 0; uint16_t id = app::kCardPhraseId0; } at, midi;   // the next file, and what was there before it
+    bool hasMidi = false;    // `midi` has been passed
+    bool listed = false;
+    int files = 0, listSkipped = 0, first = 0;   // first: what the bank held before the card's
+    int key = 0, scale = 0;
+    uint32_t volume = 0;
+} gPhraseJob;
 
-int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib, int key, int scale, int* skipped) {
-    int skip = 0, added = 0;
-    if (skipped) *skipped = 0;
-    if (!mounted()) return 0;
-    // the paths first, sorted: a card's phrases get the same ids at every start
-    constexpr int kMaxFiles = cap::kPhraseBank;
-    PhraseRead& mem = *gPhraseRead;
-    char (*paths)[kPhrasePathMax] = mem.paths;
-    uint8_t* buf = mem.file;
-    app::Phrase* got = mem.got;
-    int n = 0;
+// The paths, sorted: a card's phrases get the same ids at every start
+void listPhrases() {
+    PhraseJob& job = gPhraseJob;
+    char (*paths)[kPhrasePathMax] = gPhraseRead->paths;
+    int n = 0, skip = 0;
     static DIR dir, sub;
     FILINFO fi;
     for (const char* from : {"FOLLY/PHRASES/", "PHRASES/"}) {
@@ -1572,7 +1567,7 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
             strcat(at, fi.fname);
             if (!(fi.fattrib & AM_DIR)) {
                 if (!phraseFile(fi.fname)) continue;
-                if (n < kMaxFiles) strcpy(paths[n++], at); else ++skip;
+                if (n < cap::kPhraseBank) strcpy(paths[n++], at); else ++skip;
                 continue;
             }
             if (gShipped && !strcasecmp(at, "PHRASES/FACTORY")) continue;   // an older release's
@@ -1580,7 +1575,7 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
             FILINFO fj;
             while (f_readdir(&sub, &fj) == FR_OK && fj.fname[0]) {
                 if ((fj.fattrib & AM_DIR) || computers(fj) || !phraseFile(fj.fname)) continue;
-                if (n == kMaxFiles || strlen(at) + 1 + strlen(fj.fname) >= (size_t)kPhrasePathMax) { ++skip; continue; }
+                if (n == cap::kPhraseBank || strlen(at) + 1 + strlen(fj.fname) >= (size_t)kPhrasePathMax) { ++skip; continue; }
                 strcpy(paths[n], at);
                 strcat(paths[n], "/");
                 strcat(paths[n++], fj.fname);
@@ -1590,46 +1585,93 @@ int Card::loadPhrases(app::PhraseBank& bank, app::Project& scratch, const app::S
         f_closedir(&dir);
     }
     qsort(paths, (size_t)n, sizeof paths[0], byText);
-    uint16_t id = app::kCardPhraseId0;
-    for (int i = 0; i < n; ++i) {
-        const char* path = paths[i];
-        const char* name = strrchr(path, '/') + 1;
-        char folder[kPhrasePathMax] = {};
-        const char* const in = strstr(path, "PHRASES/") + strlen("PHRASES/");
-        if (const char* slash = strchr(in, '/')) memcpy(folder, in, (size_t)(slash - in));
-        int made = 0;
-        if (f_open(&gFile, path, FA_READ) != FR_OK) { ++skip; continue; }
-        if (phraseFile(name) == PF_MIDI) {
-            UINT len = 0;
-            const bool whole = f_size(&gFile) <= (FSIZE_t)cap::kPhraseFileBytes && f_read(&gFile, buf, cap::kPhraseFileBytes, &len) == FR_OK;
-            f_close(&gFile);
-            char stem[app::kPhraseName] = {};
-            for (int c = 0; c < app::kPhraseName - 1 && name[c] && name[c] != '.'; ++c) stem[c] = name[c];
-            app::MidiPhraseOpts o;
-            o.kind = (app::Role)SampleLib::roleOfFolder(folder);
-            o.key = key;
-            o.scale = scale;
-            o.id = id;
-            o.name = stem;
-            app::PhraseChords chords{};
-            made = whole ? app::midiPhrases(buf, len, o, got, &chords) : 0;
-            if (!made) { ++skip; continue; }
-            for (int k = 0; k < made; ++k) added += bank.add(got[k], &chords) ? 1 : (++skip, 0);
-        } else {
+    job.files = n;
+    job.listSkipped = skip;
+}
+}  // namespace
+
+void Card::allocateOnce() {
+    if (gCheckMap) return;
+    gCheckMap = new uint8_t[kClusterMapBytes];
+    gCheckFolders = new uint32_t[storage::kCardCheckFolders];
+    gPhraseRead = new PhraseRead;
+    gKeepBytes = new uint8_t[kKeepBytes];
+}
+
+void Card::beginPhrases(app::PhraseBank& bank) {
+    gPhraseJob = PhraseJob{};
+    gPhraseJob.first = gPhraseJob.at.bank = bank.count();
+}
+void Card::phrasesFor(app::PhraseBank& bank, int key, int scale) {
+    PhraseJob& job = gPhraseJob;
+    const bool other = key != job.key || scale != job.scale;
+    job.key = key;
+    job.scale = scale;
+    if (mounted() && (!job.listed || job.volume != gVolume)) {   // (a card that comes back is another volume)
+        job.at = {0, job.first};
+        job.hasMidi = false;
+        job.listed = true;
+        job.volume = gVolume;
+        listPhrases();
+    } else if (other && job.hasMidi) {
+        job.at = job.midi;
+    }
+    bank.cut(job.at.bank);
+}
+bool Card::phrasesLeft() { return gPhraseJob.at.file < gPhraseJob.files && gPhraseJob.volume == gVolume && mounted(); }
+int Card::phrasesSkipped() const { return gPhraseJob.listSkipped + gPhraseJob.at.skipped; }
+
+void Card::readPhrases(app::PhraseBank& bank, app::Project& scratch, const app::SampleLib& lib) {
+    if (!phrasesLeft()) return;
+    PhraseJob& job = gPhraseJob;
+    const char* path = gPhraseRead->paths[job.at.file];
+    const char* name = strrchr(path, '/') + 1;
+    const bool midi = phraseFile(name) == PF_MIDI;
+    if (midi && !job.hasMidi) {
+        job.hasMidi = true;
+        job.midi = job.at;
+    }
+    ++job.at.file;
+    int made = 0;
+    const auto add = [&](const app::Phrase& ph, const app::PhraseChords* chords) { if (!bank.add(ph, chords)) ++job.at.skipped; };
+    const auto read = [&] {
+        if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
+        if (!midi) {
             FileSource src(gFile);
             const bool ok = app::readProject(src, scratch, scratch, &lib);
             f_close(&gFile);
-            if (!ok) { ++skip; continue; }
+            if (!ok) return false;
             for (app::Phrase& ph : scratch.phrases) {   // each keeps its id (the factory's card files) unless the bank holds it
                 if (!ph.id) continue;
-                if (bank.find(ph.id) >= 0) ph.id = (uint16_t)(id + made++);
-                added += bank.add(ph) ? 1 : (++skip, 0);
+                if (bank.find(ph.id) >= 0) ph.id = (uint16_t)(job.at.id + made++);
+                add(ph, nullptr);
             }
+            return true;
         }
-        id = (uint16_t)(id + made);
-    }
-    if (skipped) *skipped = skip;
-    return added;
+        uint8_t* buf = gPhraseRead->file;
+        app::Phrase* got = gPhraseRead->got;
+        UINT len = 0;
+        const bool whole = f_size(&gFile) <= (FSIZE_t)cap::kPhraseFileBytes && f_read(&gFile, buf, cap::kPhraseFileBytes, &len) == FR_OK;
+        f_close(&gFile);
+        char folder[kPhrasePathMax] = {};
+        const char* const in = strstr(path, "PHRASES/") + strlen("PHRASES/");
+        if (const char* slash = strchr(in, '/')) memcpy(folder, in, (size_t)(slash - in));
+        char stem[app::kPhraseName] = {};
+        for (int c = 0; c < app::kPhraseName - 1 && name[c] && name[c] != '.'; ++c) stem[c] = name[c];
+        app::MidiPhraseOpts o;
+        o.kind = (app::Role)SampleLib::roleOfFolder(folder);
+        o.key = job.key;
+        o.scale = job.scale;
+        o.id = job.at.id;
+        o.name = stem;
+        app::PhraseChords chords{};
+        made = whole ? app::midiPhrases(buf, len, o, got, &chords) : 0;
+        for (int k = 0; k < made; ++k) add(got[k], &chords);
+        return made > 0;
+    };
+    if (!read()) ++job.at.skipped;
+    job.at.id = (uint16_t)(job.at.id + made);
+    job.at.bank = bank.count();
 }
 
 namespace {
@@ -1872,9 +1914,9 @@ struct KeepJob {
     uint32_t done = 0, seen = 0;                     // of the step, and its CRC so far
     uint32_t volume = 0;
     SlotFile f[2];   // count-ok: WORK.DBP and WORK.BAK, taken in turn
-    int slot = kCardSlots;   // or LEFTn's two
+    int slot = kCardSlots;   // or LEFTn's two, or a slot's own
     LeftMark of = {};        // ... and the save they are of
-    WorkMark at = {};        // Pack: where the song stands, and the copy of it that is being packed
+    WorkMark at = {};        // Pack: where the song stands (WORK's own), and the copy of it that is being packed
     const Project* pj = nullptr;
     const SampleLib* lib = nullptr;
     v10::ProjectPack pack;
@@ -1909,16 +1951,27 @@ bool Card::beginKeep(const Project& pj, const WorkPlace& at, const SampleLib& li
     const WorkMark w = workMark(at);
     if (!looked_ && !checked_) return false;
     if (!stays) return begin(pj, lib, kWorkSlot, &w);
-    if (!ready(true)) return false;
+    if (!packs(pj, lib, kWorkSlot)) return false;
+    gKeep.at = w;
+    return true;
+}
+bool Card::packs(const Project& pj, const SampleLib& lib, int slot) {
+    if (!ready(slot == kWorkSlot)) return false;
     gKeep = KeepJob{};
     gKeep.volume = gVolume;
-    gKeep.at = w;
+    gKeep.slot = slot;
     gKeep.pj = &pj;
     gKeep.lib = &lib;
     gKeep.pack = v10::ProjectPack(gKeepBytes, kSongMost);
     gKeep.step = KeepJob::Pack;
+    goesTo(slot);
     return true;
 }
+void Card::goesTo(int slot) {
+    leftGoes_ = slot != kWorkSlot;
+    if (leftGoes_) left_ = app::Left::OnItsWay;
+}
+uint8_t Card::keepStep() const { return gKeep.step; }
 bool Card::packing() const { return gKeep.step == KeepJob::Pack; }
 void Card::packRest() { while (gKeep.step == KeepJob::Pack && keepSome() == Keep::More) {} }
 bool Card::ready(bool checked) {
@@ -1941,14 +1994,14 @@ void Card::starts(int slot, uint32_t bytes, const void* mark) {
     gKeep.volume = gVolume;
     gKeep.slot = slot;
     gKeep.step = slot >= kLeftSlots ? KeepJob::Slot : KeepJob::Look;
-    leftGoes_ = slot != kWorkSlot;
-    if (leftGoes_) left_ = app::Left::OnItsWay;
+    goesTo(slot);
 }
 
-// The song a load leaves with changes no save holds, copied into memory at once and written by keepSome: over the older of LEFTn's two files, as every
+// The song a load leaves with changes no save holds, copied into memory at once (`stays`: a part a call) and written by keepSome: over the older of LEFTn's two files, as every
 // keep is, so that a cut leaves the one before it. `fresh`: it is of no slot yet, and slot n, which is empty, gets it.
-void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh) {
-    if (!begin(song, lib, fresh ? slot : kLeftSlots + slot, nullptr)) left_ = app::Left::Failed;
+void Card::beginLeft(int slot, const Project& song, const SampleLib& lib, bool fresh, bool stays) {
+    const int to = fresh ? slot : kLeftSlots + slot;
+    if (!(stays ? packs(song, lib, to) : begin(song, lib, to, nullptr))) left_ = app::Left::Failed;
 }
 app::Left Card::leftEnds(bool now) {
     if (now) dropLeft();
@@ -1996,7 +2049,7 @@ void Card::letGoKeep() {
 Card::Keep Card::keepSome() {
     if (gKeep.step == KeepJob::Idle) return Keep::Idle;
     if (gKeep.volume != gVolume || !mounted() || readOnly_) { letGoKeep(); return Keep::Failed; }
-    if (leftGoes_ && !checked_) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
+    if (leftGoes_ && !checked_ && gKeep.step != KeepJob::Pack) {   // (a load on the bar does not hold the panel for the check: the song is in memory, and waits for it)
         if (!looked_) return Keep::Idle;   // (not More: a stop's pass would go on asking, and the check waits for the pass to end)
         if (!beginWrite()) { letGoKeep(); return Keep::Failed; }
     }
@@ -2006,7 +2059,8 @@ Card::Keep Card::keepSome() {
             if (packMore(gKeep.pack, *gKeep.pj, gKeep.lib)) break;
             const WorkMark at = gKeep.at;
             const uint32_t bytes = gKeep.pack.bytes();
-            if (bytes) starts(kWorkSlot, bytes, &at);
+            const int slot = gKeep.slot;
+            if (bytes) starts(slot, bytes, slot == kWorkSlot ? &at : nullptr);
             ok = bytes != 0;
             break;
         }

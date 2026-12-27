@@ -236,8 +236,10 @@ static void keepPiece() {
     const bool left = board::card.leftGoes();   // (not the work: how it goes is leftEnds')
     const uint32_t t0 = HAL_GetTick();
     Keep k;
+    const uint8_t step = board::card.keepStep();
     do k = board::card.keepSome(); while (k == Keep::More && gKeep.atStop && HAL_GetTick() - t0 < 10);
     if (k == Keep::Idle) return;
+    if (const uint32_t took = HAL_GetTick() - t0; !gKeep.atStop && took > gKeep.pieceMaxMs) { gKeep.pieceMaxMs = took; gKeep.pieceStep = step; }
     (gKeep.atStop ? gKeep.inPass : gKeep.inPlayPass) = true;
     if (k == Keep::More || left) return;
     if (!gKeep.atStop) ++(k == Keep::Done ? gKeep.playing : gKeep.playingFailed);
@@ -406,7 +408,7 @@ int main() {
     bootAt("song");
     gCardOk = cardOk;
     gPhrases.init(new app::Phrase[cap::kPhraseBank], cap::kPhraseBank, new app::PhraseChords[cap::kPhraseBank]);
-    board::fillPhrases(*project);
+    board::beginPhrases(*project);
     gAlts.init(new app::KitAltRow[cap::kKitAltRows], cap::kKitAltRows);
     if (cardOk) board::card.loadKitAlts(gAlts);
     gHot.init(new app::HotSound[cap::kHotSet], cap::kHotSet);
@@ -506,8 +508,11 @@ int main() {
         const uint32_t now = HAL_GetTick();
         const uint32_t keepMs = now - passFrom - gKeep.indexInPass;
         if (gKeep.inPass && keepMs > gKeep.maxPassMs) gKeep.maxPassMs = keepMs;
-        if (gKeep.inPlayPass && now - passFrom > gKeep.playPassMaxMs) gKeep.playPassMaxMs = now - passFrom;
-        gKeep.inPass = gKeep.inPlayPass = false;
+        if (gKeep.inPlayPass || gKeep.songInPass) {   // (a load's own time is not the keep's, whichever pieces fall in one pass)
+            uint32_t& most = gKeep.songInPass ? gKeep.songPassMaxMs : gKeep.playPassMaxMs;
+            if (now - passFrom > most) most = now - passFrom;
+        }
+        gKeep.inPass = gKeep.inPlayPass = gKeep.songInPass = false;
         gKeep.indexInPass = 0;
         passFrom = now;
 #if DBOY_BOARD_SESSION
@@ -565,7 +570,7 @@ int main() {
         if (board::auditionPump() && board::auditionProblem() != app::Toast::None) ui->say(board::auditionProblem());
         board::keepLanesSounding();
         DBOY_PASS_DID("audition");
-        if (!board::nextKit() && (board::card.reading() || !ui->readSlot())) checkCardPiece();   // (the card's kits, then its songs' names, then the check)
+        if (!board::nextPhrases() && !board::nextKit() && (board::card.reading() || !ui->readSlot())) checkCardPiece();   // (the card's kits, then its songs' names, then the check)
         keepPresetIndex();
         DBOY_PASS_DID("kits");
         const bool due = now - lastSamples >= 200;
