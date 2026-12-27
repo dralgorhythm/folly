@@ -98,7 +98,11 @@ class Input {
     // For the board diagnostics (K1 row): events queued, events dropped because the queue was full, and the longest wait in cycles
     // from a keypad interrupt to the read that queued its keys. That wait includes main-loop latency (a whole frame on the default
     // build), not only the 1 ms settle, and covers keypads only: Turn events are stamped at the poll, not at the encoder edge.
-    struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0, maxPlayCycles = 0; };   // maxPlayCycles: from a PLAY press to the transport starting
+    struct Stats { uint32_t keys = 0, turns = 0, dropped = 0, maxWaitCycles = 0, maxPlayCycles = 0;   // maxPlayCycles: from a PLAY press to the transport starting
+#if DBOY_BOARD_SESSION   // what a person's run has pressed and turned, a bit each: a key by app::Key, a lane key, a knob each way
+        uint32_t keysSeen = 0, lanesSeen = 0, upSeen = 0, downSeen = 0;
+#endif
+    };
     const Stats& stats() const { return stats_; }
     const Knob::Stats& knobStats(int enc) const { return knobs_[enc].stats(); }   // by encoder number, since power-on
 

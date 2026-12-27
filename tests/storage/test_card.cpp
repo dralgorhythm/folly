@@ -2515,6 +2515,29 @@ static void testSessionLeavesARelease(const std::vector<std::string>& builds) { 
     for (const char* f : {"NEMRUN.TXT", "NEMDIAG.TXT", "NEMDIAG_CARD.TXT"}) CHECK(f_unlink(f) == FR_OK);
 }
 
+// K20 begins with a person's run: a power cut brings it back as often as it comes, and the next run starts only when they end it.
+static void testHandsComeFirst() {
+    baseCard();
+    CHECK(boot());
+    putText("NEMRUN.TXT", "K20");
+    putText("NEMDIAG.TXT", "");
+    int index = -1, count = 0;
+    bool done = false;
+    const board::SessionRun* r = nullptr;
+    for (int start = 0; start < 3; ++start) {   // count-ok: the first, and two after a power cut
+        r = board::sessionBegin(index, count, done);
+        CHECK(r && index == 0 && (r->load & board::LoadByHand) && r->secs > 0);
+    }
+    CHECK(diagText().empty());   // nothing was skipped
+    try { board::sessionFinish(index, "end\r\n", 5); } catch (const Restart&) {}
+    while ((r = board::sessionBegin(index, count, done))) {
+        CHECK(index > 0 && !(r->load & board::LoadByHand));   // the rest needs nobody
+        try { board::sessionFinish(index, "end\r\n", 5); } catch (const Restart&) {}
+    }
+    CHECK(done);
+    for (const char* f : {"NEMRUN.TXT", "NEMDIAG.TXT"}) CHECK(f_unlink(f) == FR_OK);
+}
+
 // A card with three samples more than the list holds: every place is filled, the list is sorted and each sample is found by its name, and the three
 // are counted for the player (main.cpp says so at start-up).
 static void testFullSampleList() {
@@ -3581,6 +3604,8 @@ void testCard() {
     testSessionLeavesARelease({"K19", "K19B", "PLAY"});
     testSessionLeavesARelease({"K19", "PLAY"});   // a build left off the card
     testSessionLeavesARelease({"K19B", "PLAY"});
+    testSessionLeavesARelease({"K20", "PLAY"});
+    testHandsComeFirst();
     testHandsHaveTheirOwnFolder();
     testDamagedCard();
     testWriteErrors();

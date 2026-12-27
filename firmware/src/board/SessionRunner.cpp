@@ -21,6 +21,8 @@
 #include "engines/ColourParams.h"
 #include "main.h"
 #include "memory/SdramHeap.h"
+#include "midi/MidiIn.h"
+#include "midi/MidiOut.h"
 
 using namespace device;
 
@@ -359,6 +361,10 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
     n += snprintf(t + n, kText - n, "input keys=%lu turns=%lu dropped=%lu max_wait_us=%lu pass_ms_max_playing=%lu pass_ms_max_stopped=%lu\r\n", (unsigned long)(is.keys - gS->in0.keys),
                   (unsigned long)(is.turns - gS->in0.turns), (unsigned long)(is.dropped - gS->in0.dropped), (unsigned long)cyclesToUs(is.maxWaitCycles, 1),
                   (unsigned long)gS->passMostMs[1], (unsigned long)gS->passMostMs[0]);
+#if DBOY_BOARD_SESSION   // since power-on. A cable from MIDI OUT to MIDI IN: as many bytes in as out, and no error
+    n += snprintf(t + n, kText - n, "seen keys=%08lx lanes=%03lx up=%02lx down=%02lx midi_in=%lu midi_errors=%lu midi_out=%lu\r\n", (unsigned long)is.keysSeen, (unsigned long)is.lanesSeen,
+                  (unsigned long)is.upSeen, (unsigned long)is.downSeen, (unsigned long)midi::stats.bytes, (unsigned long)midi::stats.errors, (unsigned long)midi::outStats.bytes);
+#endif
     if (n > 0 && n < (int)kText) n += knobReport(t + n, kText - n);
     if (n > (int)kText - 1) n = (int)kText - 1;
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board

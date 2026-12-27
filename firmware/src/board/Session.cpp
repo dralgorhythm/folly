@@ -41,7 +41,17 @@ const SessionRun kK19[] = {
 constexpr int kK19Own = 9, kK19Shared = 11;
 struct Table { const char* id; const SessionRun* runs; int count; const char* then = nullptr; };   // then: the card's next build plays that one, or is a release if no table has the name
 #define DBOY_TABLE(id, t, ...) {id, t, (int)(sizeof(t) / sizeof(t[0])), ##__VA_ARGS__}
-const Table kTables[] = {{"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B")};   // (K19B before K19: a name is found by how it begins)
+// K20: the first start of a main whose start-up, drivers and C library changed after K19 (#1176: PRs 2062, 2066, 2068, 2071, 2073). A person's five minutes come first, as only hands find a dead key, a dark light or a
+// socket that says nothing; then the card written, the dearest songs, every page and ten minutes of hands at random. K19's release is the way back.
+const SessionRun kK20[] = {
+    {"by hand", 520, SessionScene::Demo, 1, LoadByHand, 3600, 4000},
+    {"projects first", 520, SessionScene::Demo, 1, LoadNone, 60, 4000, FxPlain, SessionParts::Opens},
+    {"songs", 520, SessionScene::Demo, 1, LoadNone, 240, 4000, FxPlain, SessionParts::Songs},
+    {"views", 520, SessionScene::Views, 1, LoadViews, 600, 4000},
+    {"engine views", 520, SessionScene::Engines, 1, LoadViews, 600, 4000},
+    {"hands 180 to 189", 520, SessionScene::Kept, 1, LoadNone, 600, 4000, FxPlain, SessionParts::Random, 180},
+};
+const Table kTables[] = {{"K19B", kK19 + kK19Own, kK19Shared, "PLAY"}, DBOY_TABLE("K19", kK19, "K19B"), DBOY_TABLE("K20", kK20, "PLAY")};   // (K19B before K19: a name is found by how it begins)
 const Table* gTable = kBoardSessions ? &kTables[(int)(sizeof(kTables) / sizeof(kTables[0])) - 1] : nullptr;   // (A player's build names no table, so the linker leaves them all out)
 bool gPoweredOn = false, gAwaitPower = false, gAgain = false, gActive = false;
 
@@ -58,7 +68,7 @@ bool backupValid() { return RTC->BKP0R == kMagic; }
 // BKP1R: the run the registers were set for; BKP2R: the bits below
 constexpr uint32_t kBit520 = 1u, kBitMemory = 2u;   // (kBitMemory: test the SDRAM on the way up)
 
-bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K19" to start, "K19 next=N" after a run, "K19 done" at the end
+bool readRunFile(char* t, size_t cap) {   // NEMRUN.TXT: "K20" to start, "K20 next=N" after a run, "K20 done" at the end
     if (!card.readIfPresent("NEMRUN.TXT", t, cap)) return false;
     for (const Table& tb : kTables)
         if (strncmp(t, tb.id, strlen(tb.id)) == 0) { gTable = &tb; return true; }
