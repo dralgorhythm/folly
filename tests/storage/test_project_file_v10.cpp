@@ -200,7 +200,7 @@ static void testOlderIsRefused() {
     std::vector<uint8_t> f = save(a);
     size_t at = (size_t)findSection(f, kTagKit) + 12;
     const int n = f[at++];
-    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1;
+    constexpr size_t kAfter = 1 + 2 + 14 * cap::kMovers + 1 + sizeof(app::LaneOut);
     const size_t first = at + 2 + (size_t)(f[at] | f[at + 1] << 8) - kAfter - 1;
     ok(n == cap::kLanes && f[first] == 5, "a sound says which build's values it holds");
     makeProject(b, registryParams);
@@ -903,7 +903,7 @@ static void testFactoryPhrases() {
 // effects and keeps the Grounds, the lanes' MIDI and mutes, and every lock but a changed engine's.
 static Kit ka, kb;
 static void testKits() {
-    static_assert(sizeof(Kit) == 3744, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
+    static_assert(sizeof(Kit) == 3784, "a kit moved: the bank is cap::kKitBank of them in SDRAM (core/Capacity.h says the size)");
     makeTypical(a);
     a.sounds[4].colour[engines::colour::PAN] = -300;
     a.fx.reverb[0] = 99;
@@ -1284,6 +1284,42 @@ static void makeEveryField(Project& pj) {
     sanitize(pj, registryParams);
     ok(!memcmp(&same, &pj, sizeof pj), "every value makeEveryField sets is one a song may hold");
 }
+// What a lane sends (LaneOut) is the last of its sound: a song or a kit from before it ends earlier, and every lane then sends what it always did
+static std::vector<uint8_t> beforeLaneOut(const std::vector<uint8_t>& f) {
+    const size_t kit = (size_t)findSection(f, kTagKit);
+    size_t at = kit + 12;
+    std::vector<uint8_t> x(f.begin(), f.begin() + (long)at + 1);
+    for (int n = f[at++]; n > 0; --n) {
+        const size_t len = (size_t)(f[at] | f[at + 1] << 8), keep = len - sizeof(app::LaneOut);
+        x.push_back((uint8_t)keep);
+        x.push_back((uint8_t)(keep >> 8));
+        x.insert(x.end(), f.begin() + (long)at + 2, f.begin() + (long)(at + 2 + keep));
+        at += 2 + len;
+    }
+    const uint32_t len = (uint32_t)(x.size() - kit - 12);
+    memcpy(&x[kit + 8], &len, 4);
+    x.insert(x.end(), f.begin() + (long)at, f.end());
+    restamp(x);
+    return x;
+}
+static void testLaneOut() {
+    makeTypical(a);
+    app::putLaneEffect(a, 2, 0, {core::unit::LaneCrush, {900}});   // (a lane with effects of its own ends another way)
+    for (int l = 0; l < cap::kLanes; ++l) a.sounds[l].out = {(uint8_t)(l + 1), (uint8_t)(128 - l), (uint8_t)(l % app::kLanePlays), (uint8_t)(l * 14)};
+    sanitize(a, registryParams);
+    const std::vector<uint8_t> f = save(a);
+    ok(load(f, b) && !memcmp(&a, &b, sizeof a), "what each lane sends is saved with the song");
+    Kit was, k;
+    kitOf(a, "PORCH LIGHT", was);
+    const std::vector<uint8_t> kf = save(was);
+    const auto kitOpens = [&](const std::vector<uint8_t>& file) { MemSource src(file); memset(&k, 0, sizeof k); return readKit(src, c, k, registryParams); };
+    ok(kitOpens(kf) && !memcmp(&was, &k, sizeof k), "and with a kit");
+    for (Sound& s : a.sounds) s.out = {};
+    ok(load(beforeLaneOut(f), b) && !memcmp(&a, &b, sizeof a), "an older song sends what it always did, and is the same in all else");
+    for (Sound& s : was.sounds) s.out = {};
+    ok(kitOpens(beforeLaneOut(kf)) && !memcmp(&was, &k, sizeof k), "and so does an older kit");
+}
+
 static void testFieldOrder() {
     std::vector<uint8_t> f;
     if (FILE* in = fopen(DBOY_STORAGE_FIXTURES "/every_field.nmpj", "rb")) {
@@ -1303,6 +1339,7 @@ static void testFieldOrder() {
 
 int main() {
     testFieldOrder();
+    testLaneOut();
     testEveryByteIsSaved();
     testNoRoom();
     testPhrases();

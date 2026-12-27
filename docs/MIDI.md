@@ -49,7 +49,7 @@ always did.
 - **AS NOTE** sends every hit as one note, for a machine that has a sound on each. `AS PLAYED` sends the tune, or the lane's TRIG NOTE where lanes share a channel.
 - **PLAYS**: `HERE + OUT`, `OUT ONLY` or `HERE ONLY`. A lane on `OUT ONLY` is silent here, and a keyboard that plays it is sent on to the machine on the lane's channel;
   with THRU on and the keyboard on that same channel, THRU has sent it already.
-- **PATCH** sends a Program Change on the lane's channel, once at PLAY and whenever it is turned or another song or kit brings another. `LEAVE` sends none. A machine that
+- **PATCH** sends a Program Change on the lane's channel: when it is turned, when another song or kit brings another, and again after STOP. `LEAVE` sends none. A machine that
   answers with the same message changes nothing here.
 
 A muted lane sends nothing.

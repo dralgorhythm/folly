@@ -3491,7 +3491,7 @@ static void testMidiMap() {
     ok(r2.pj->sounds[8].midiCh == 0 && r2.val(0) == "OFF" && r2.cell(1).dis, "HEARS down to OFF; the note is then unused");
     r2.turn(0, 30);
     ok(r2.pj->sounds[8].midiCh == 16, "HEARS stops at 16");
-    r2.turn(2, 3); r2.turn(3, 200); r2.turn(6, 9); r2.turn(7, 12);
+    r2.turn(2, 3); r2.turn(3, 200); r2.turn(7, 12); r2.turn(6, 9);
     ok(r2.val(2) == "CH 3" && r2.pj->sounds[8].out.note == 128 && r2.val(6) == "HERE ONLY" && r2.pj->sounds[8].out.patch == 12, "each stops at its end: " + r2.val(2) + ", " + r2.val(3) + ", " + r2.val(6) + ", " + r2.val(7));
     ok(r2.cell(2).dis && r2.cell(3).dis && r2.cell(7).dis, "HERE ONLY: nothing goes out, and the knobs of what goes out say so");
     r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK);
@@ -3500,7 +3500,8 @@ static void testMidiMap() {
     ok(r2.ui->sel() == 3 && r2.val(0) == "CH 4", "a lane key picks the lane here too");
     r2.key(Key::Up);
     ok(r2.ui->sel() == 2, "UP: the lane before");
-    r2.key(Key::Info); ok(r2.ui->mode() == Mode::Play, "INFO again goes home");
+    r2.key(Key::Info); ok(r2.ui->onChords(), "INFO alone from there: HARMONY");
+    r2.shiftKey(Key::Info); r2.shiftKey(Key::Info); ok(r2.ui->mode() == Mode::Play, "nine dots and INFO twice goes home");
 }
 
 // The end-to-end stress's findings: UI state that pointed past the model after the model changed under it.
