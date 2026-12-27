@@ -11,15 +11,11 @@ import glob, os, shutil, struct, subprocess, sys, tempfile, wave
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "web", "www", "data")
-FOLDERS = ("presets", "presets2", "engines", "synthwave", "techno", "synthpop", "trance", "ebm", "downtempo", "ambient", "voice", "prism")
 os.makedirs(OUT, exist_ok=True)
 blob = bytearray(); n = 0
-for f in FOLDERS:
-    d = os.path.join(ROOT, "content", f)
-    for name in sorted(os.listdir(d) if os.path.isdir(d) else []):
-        if name.upper().endswith(".PRS") and not name.startswith("."):
-            b = open(os.path.join(d, name), "rb").read(); nb = name.encode()
-            blob += struct.pack("<B", len(nb)) + nb + struct.pack("<H", len(b)) + b; n += 1
+for path in sorted(glob.glob(os.path.join(ROOT, "content", "*", "*.PRS"))):
+    b = open(path, "rb").read(); nb = os.path.basename(path).encode()
+    blob += struct.pack("<B", len(nb)) + nb + struct.pack("<H", len(b)) + b; n += 1
 open(os.path.join(OUT, "prs.bin"), "wb").write(blob)
 print("prs.bin:", n, "files,", len(blob), "bytes")
 
