@@ -535,7 +535,7 @@ namespace nemesis::dsp
         rail_ = rail;
     }
 
-    void GampEffect::resolveNetwork (const float l, const float m, const float t) noexcept
+    DBOY_COLD void GampEffect::resolveNetwork (const float l, const float m, const float t) noexcept
     {
         const ToneNetwork* n = toneNetworkFor (model_);
         Real b[4], a[4];
@@ -727,7 +727,7 @@ namespace nemesis::dsp
         return k;
     }
 
-    void GampEffect::applyCorners (const Corners& k) noexcept
+    DBOY_COLD void GampEffect::applyCorners (const Corners& k) noexcept
     {
         ch_.cabLf.setCutoff (sampleRate_, k[0].hz, k[0].q);
         ch_.cabPres.setCutoff (sampleRate_, k[1].hz, k[1].q);
@@ -942,13 +942,13 @@ namespace nemesis::dsp
             mixCab();
     }
 
-    void GampEffect::mixTone() noexcept
+    DBOY_COLD void GampEffect::mixTone() noexcept
     {
         ch_.midSvf.mix (1.0, gMid_.cur, 0.0);
         ch_.presenceSvf.mixHigh (1.0, gPresence_.cur);
     }
 
-    void GampEffect::mixCab() noexcept
+    DBOY_COLD void GampEffect::mixCab() noexcept
     {
         // the cab's three peaks and dips stand side by side: one of them carries the sound itself
         ch_.cabLf.mix (1.0, gCabLf_.cur, 0.0);
