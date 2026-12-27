@@ -107,7 +107,7 @@ class WorldSlots {
         uint8_t taken;   // a bit per slot that has heard it (or may never); a shadow's home copy of slot s is bit kWorldSlots + s
         uint8_t side;    // a shadowed slot's proposal: its sideTag (TEMP); 0 an ordinary hit
     };
-    static constexpr int kHeard = 32;   // a ring: the heard lanes' hits, kept for the few steps a slot runs ahead. 17 waited at most in 2,376 runs (#2148); world_lanes holds 24
+    static constexpr int kHeard = 32;   // a ring: the heard lanes' hits, kept for the few steps a slot runs ahead. 24 waited at most in 2,376 runs, Tombola's with TEMP held (#2148); world_lanes plays that one
     // TEMP's shadow worlds: a slot whose knobs TEMP moved runs a home copy beside it, on the home knobs, until the landing hands the lanes back to it
     struct Shadow {
         bool on = false;

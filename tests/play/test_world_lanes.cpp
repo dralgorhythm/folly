@@ -675,12 +675,12 @@ void testHeldLanesTurnTogether() {
 // Three Worlds hear three lanes of the first, whose hits are made far ahead (QUANTIZE): the ring of heard hits has room to spare, with TEMP held as well
 void testHeardRing() {
     int most = 0;
-    for (const core::UnitId heard : {core::unit::Fireflies, core::unit::Sandpile, core::unit::Traffic}) for (const bool temp : {false, true}) for (uint32_t seed = 1; seed <= 4; ++seed) {
+    for (const core::UnitId heard : {core::unit::Fireflies, core::unit::Sandpile, core::unit::Tombola}) for (const int quantize : {50, 100}) for (const bool temp : {false, true}) for (uint32_t seed = 1; seed <= 4; ++seed) {
         Run r(makeFullHouse);
         app::Ground& g = r.pj->grounds[0];
         g.rest = app::EN_PEAK;
         r.pj->bpm = 240;
-        play::setWorld(g, 0, heard, 100, app::QG_4);
+        play::setWorld(g, 0, heard, (uint8_t)quantize, app::QG_4);
         g.worlds[0].seed = seed;
         for (uint8_t& k : g.worlds[0].knobs) k = 127;
         for (int c = 0; c < 3; ++c) play::tap(g, c, 0, c);
@@ -695,9 +695,9 @@ void testHeardRing() {
             r.tp.temp.held = 1;
             r.tp.temp.worlds = 1;
         }
-        r.play(4, 32, [&](Run& x) { most = std::max(most, x.seq->heardWaiting()); });
+        r.play(8, 32, [&](Run& x) { most = std::max(most, x.seq->heardWaiting()); });
     }
-    CHECK(most > 4 && most <= 24, "%d hits wait to be heard at once, in a ring of 32", most);
+    CHECK(most > 4 && most <= 28, "%d hits wait to be heard at once, in a ring of 32", most);
     printf("world lanes: %d hits wait to be heard at most\n", most);
 }
 
