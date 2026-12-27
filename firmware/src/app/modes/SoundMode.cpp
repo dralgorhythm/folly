@@ -84,18 +84,19 @@ bool SoundMode::descKnob(int page, int arg, DescKnob& k) const {
     if (page == kFaceColour) {
         const uint8_t i = engines::colour::kPage.knob[arg];
         if (i == engines::kNoParam || i >= engines::colour::kParams || i >= cap::kColourParams) return false;
-        k = DescKnob{&engines::colour::kParamDefs[i], &so.colour[i], kLockColour + i};
+        k = DescKnob{&engines::colour::kParamDefs[i], &so.colour[i], kLockColour + i, so.engine};
         return true;
     }
     if (page < kFaceEngine) return false;
     int np = 0, nd = 0;
-    const engines::PageDef* pages = enginePages(so.engine, &np);
-    const core::ParamDef* defs = engines::paramsOf(so.engine, &nd);
+    const UnitId engine = so.engine;   // (read once: a landing may change it under this)
+    const engines::PageDef* pages = enginePages(engine, &np);
+    const core::ParamDef* defs = engines::paramsOf(engine, &nd);
     if (!pages || !defs || enginePageOf(page) >= np) return false;
     const engines::PageDef& pg = pages[enginePageOf(page)];
     const uint8_t i = pg.knob[arg];
     if (i == engines::kNoParam || i >= nd || i >= cap::kSoundParams) return false;
-    k = DescKnob{&defs[i], &so.params[i], i};
+    k = DescKnob{&defs[i], &so.params[i], i, engine};
     return true;
 }
 
@@ -142,11 +143,13 @@ bool SoundMode::applyDesc(int arg, int d) {
     if (!descKnob(p_.ps.page, arg, k) || descHi(*k.def) <= k.def->lo) return true;
     const int pos = p_.lockPos();
     if (pos < 0) {
-        *k.value = (int16_t)descTurn(*k.def, *k.value, d);
+        const int16_t to = (int16_t)descTurn(*k.def, *k.value, d);
+        if (k.key >= kLockColour) *k.value = to;   // (COLOUR's ranges are every lane's)
+        else p_.soundValueTo(*k.value, to, k.engine);
         return true;
     }
     if (k.key < kLockColour && p_.songsEngine()) { p_.say(Toast::SongHasKit); return true; }
-    p_.lockTo(k.key, (int16_t)descTurn(*k.def, descShown(k), d));
+    p_.lockTo(k.key, (int16_t)descTurn(*k.def, descShown(k), d), k.key >= kLockColour ? p_.sound().engine : k.engine);
     return true;
 }
 
@@ -296,6 +299,7 @@ bool SoundMode::apply(const Bind& bd, int d) {
         case B::Param: {
             if (isDescFace(p_.ps.page)) return applyDesc(arg, d);
             Project& pj = p_.project();
+            const UnitId engine = p_.sound().engine;   // the sampler, as the page was drawn for: a landing may put an engine here under this, and each write asks again
             const auto [page, arg] = pageKnob(p_.ps.page, bd.arg);
             const ParamDef& p = pageDef(page).p[arg];
             if (p.unit == Unit::Sample) { p_.pickTurn(p_.pickFor(Panel::PickPage), sg); return true; }
@@ -312,17 +316,17 @@ bool SoundMode::apply(const Bind& bd, int d) {
                 if (!lockable || key < 0) { p_.say(Toast::NotLockable); return true; }
                 if (key < kLockColour && p_.songsEngine()) { p_.say(Toast::SongHasKit); return true; }
                 const int val = p_.shownValue(page, arg);
-                p_.lockTo(key, Panel::toLock(key, stepClamp(val, turn, lo, hi, flags, 1)));
+                p_.lockTo(key, Panel::toLock(key, stepClamp(val, turn, lo, hi, flags, 1)), engine);
             } else {
                 int16_t& v = p_.pageValue(page, arg);
                 const int before = v;
-                v = (int16_t)stepClamp(v, turn, lo, hi, flags, 1);
+                if (!p_.soundValueTo(v, (int16_t)stepClamp(v, turn, lo, hi, flags, 1), engine)) return true;
                 p_.sampleKnobTurned(p_.curLaneIndex(), page, arg);
                 if (page == PG_LOOP && arg == LP_AUTO && v != before && v != AUTO_OFF)   // a search measures how alike the ends are: the fade made to use that
-                    p_.pageValue(PG_LOOP, LP_CURVE) = CURVE_MATCH;
+                    p_.soundValueTo(p_.pageValue(PG_LOOP, LP_CURVE), CURVE_MATCH, engine);
                 if (page == PG_SLC && arg == SLC_MODE) {
                     const int si = p_.laneSample(p_.curLaneIndex());
-                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) p_.pageValue(PG_SLC, SLC_BEATS) = (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm);   // turned on: how long is this loop?
+                    if (si >= 0 && si < p_.samples().count && v != SLICE_OFF && before == SLICE_OFF) p_.soundValueTo(p_.pageValue(PG_SLC, SLC_BEATS), (int16_t)guessBeats(p_.samples().items[si].length, p_.samples().items[si].rate, pj.bpm), engine);   // turned on: how long is this loop?
                     p_.refreshSlices();
                 }
             }
