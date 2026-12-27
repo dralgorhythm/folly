@@ -14,7 +14,7 @@ static void setUp(USART_TypeDef* port, GPIO_TypeDef* gpio, uint32_t pin, uint32_
     HAL_GPIO_Init(gpio, &to);
 
     constexpr uint32_t kBaud = 31250;
-    port->CR1 = 0;   // off, whatever the bootloader did with it: the rest can only be set then
+    port->CR1 = 0;   // off, whatever the bootloader left: the rest can only be set then
     port->CR2 = 0;   // one stop bit
     port->CR3 = USART_CR3_HDSEL;
     port->PRESC = 0;
@@ -31,8 +31,7 @@ void setUpPorts() {
     __HAL_RCC_USART6_CLK_ENABLE();
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE();
-    // In: with the FIFO. A byte lasts 320 us and an audio block can keep its interrupt out for longer, which without a FIFO loses the byte, and
-    // with it a whole preset message. Single notes never showed it: a long SysEx does.
+    // In with the FIFO: a byte lasts 320 us and an audio block can keep the interrupt out for longer, which would lose bytes of a long SysEx.
     setUp(USART1, MIDI_RX_GPIO_Port, MIDI_RX_Pin, GPIO_AF7_USART1, USART1_IRQn, USART_CR1_FIFOEN);
     setUp(USART6, MIDI_TX_GPIO_Port, MIDI_TX_Pin, GPIO_AF7_USART6, USART6_IRQn, 0);
 }

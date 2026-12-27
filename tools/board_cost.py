@@ -10,9 +10,11 @@
                                                              control on, how many blocks came late all the same, and how much of the effects was left
     ... --control --ahead                                    ... spending the block made ahead (DBOY_AUDIO_AHEAD), as the firmware does
     ... --slots 4 --control --ahead --knobs                  ... and with what no Starter does: LOW CUT, TILT and WIDTH up on ten lanes, DIFFUSION, LOOP IN and the mix's four gold Movers
+    tools/board_cost.py [FIRMWARE_BUILD] --as-card           ... as a card's SONGS part plays them, 30 s each with FILL held from the middle on: only this may be set beside a card's log (load_max, load_avg),
+                                                             and with a build that has DBOY_BOARD_SESSION and DBOY_SEQ_CYCLES on, as a card's has: its clocks cost 1 to 2 points. With --why, a block of that table
     ... --cold                                               ... each block starting with no code in the cache, as after a main loop that ran much of its own.
                                                              The board lies between this and the table without it: for where code runs from, look at both
-    tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block while its tune plays twice, exit 1 over STARTER_MOST: two and a half minutes, or
+    tools/board_cost.py [FIRMWARE_BUILD] --starters [BASE]   each Starter's dearest block played as with --as-card, exit 1 over STARTER_MOST: three minutes, or
                                                              only those whose song or kit differs from commit BASE (CI does it: tools/starters.py, Dense). Each on its card kit, as a player with the card hears it
     tools/board_cost.py [FIRMWARE_BUILD] --kits [BASE]       each card kit's dearest block over its own Starter and over KIT_SONGS, exit 1 over KIT_MOST (CI's compiler can say a point more): six minutes,
                                                              or only the kits that differ from commit BASE, their presets included (CI does it)
@@ -53,14 +55,15 @@ BLOCK = 520e6 * 32 / 44100
 LATE, AHEAD = 0.93, 0.75   # of a block: one that has only its own time; the mean over a quarter of a second
 QUARTER = 344              # blocks
 DEMO_SONG, FIRST_STARTER = 2, 3          # their rows (tests/qemu/board.cpp Row)
+CARD_BLOCKS, CARD_FILL = 41344, 20672    # 30 s, and the block FILL goes down in: a part of a card's SONGS (firmware/src/board/SessionParts.cpp)
 STARTER_BLOCKS = 19000     # four bars of the slowest Starter, 72 BPM
-STARTER_TWICE = 37000      # and its tune twice: the bar where it begins again has the last one's tails under it, and was RUSH HOUR's dearest
-STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect added: over about 70 the load control rests most of what a player adds (#1456)
-# What a song may take instead, and why. KITE SEASON: cards K12 and K16 played it with twelve effects on top and no block was late. Most of its last point is
-# the movers' own code, since one may go by another lane's hits (#2069); with the load control on and twelve effects none of 37,000 blocks is late. All three have LAMP, CREASE or
-# SINGER in their kit (#1612) and leave 17 to 32% of every block with the sound made ahead (`room: ahead`), where one dear block borrows from the next.
-# RUSH HOUR's is one block in eight bars, where its four-bar tune begins again; its stab leans 2 to stay out of that block (88% on the line). With twelve effects on top (`--slots 4 --control --ahead`) none is late and the load control rests nothing.
-STARTER_MORE = {"KITE SEASON": 80, "RUSH HOUR": 77, "LEMON SODA": 73}
+# % of a block for a Starter on its card kit with no effect added, played as a card plays it: 30 s are its tune twice, and the bar where it begins again has the last one's
+# tails under it; a player holds FILL, which adds up to 13 points (WARP AND WEFT). Over it a song leaves little for what a player adds (#1456). It was 70 without FILL.
+STARTER_MOST = 75
+# What a song may take instead, 2 points over what it takes. All three have LAMP, CREASE or SINGER in their kit (#1612), and KITE SEASON's movers go by other lanes' hits (#2069).
+# With twelve effects on top (`--as-card --slots 4 --fx AMP ROOM ROOM --control --ahead`) none has a late block, and the load control rests something only in KITE SEASON: there one dear
+# block borrows from the next. RUSH HOUR's is one block in eight bars, where its four-bar tune begins again; its stab leans 2 to stay out of that block (88% on the line, without FILL).
+STARTER_MORE = {"KITE SEASON": 84, "RUSH HOUR": 80, "LEMON SODA": 84}
 
 KIT_SONGS = ("S01", "S14")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
 WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter
@@ -215,10 +218,10 @@ def on_card(board, tmp):
     return songs
 
 
-def table(board, blocks, rows, slots, control, cards={}, knobs=0):
+def table(board, blocks, rows, slots, control, cards={}, knobs=0, fill=0):
     rows = rows or range(int(board.run([]).split()[0]))
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control, knobs], board.plugin), rows))
+        played = list(pool.map(lambda r: board.run([*cards.get(r, [r, r + 1]), blocks, *slots, control, knobs, fill], board.plugin), rows))
     dearest = []   # (song, % of a block, the block)
     print(f"{'row':>3} {'song':<17} {'mean':>5} {'most':>5} {'at':>6} | {'lanes':>5} {'smplr':>5} {'fx':>5} {'reverb':>6} {'seq':>5} | room: {'alone':>5} {'ahead':>5}   % of a block" + (" | late, rungs, own effects left" if control else ""))
     for r, out in zip(rows, played):
@@ -256,7 +259,7 @@ def check_starters(board, tmp, base):
     rows = changed_starters(base) if base else list(range(FIRST_STARTER, int(board.run([]).split()[0])))
     if not rows:
         return print(f"no Starter's song or kit differs from {base}")
-    most = table(board, STARTER_TWICE, rows, (0, 0, 0, 0), 0, on_card(board, tmp))
+    most = table(board, CARD_BLOCKS, rows, (0, 0, 0, 0), 0, on_card(board, tmp), fill=CARD_FILL)
     if over := [f"{name} ({m:.1f}% at block {at})" for name, m, at in most if m > STARTER_MORE.get(name, STARTER_MOST)]:
         sys.exit(f"over {STARTER_MOST}% of a block, or its own limit in STARTER_MORE: {', '.join(over)}. tools/starters.py's notes (Dense) say what makes a song lighter")
 
@@ -373,10 +376,10 @@ def spread(blocks, count):
     return list(range(first, blocks, step))
 
 
-def why(board, tmp, row, block, blocks, slots, control, cards, knobs):
+def why(board, tmp, row, block, blocks, slots, control, cards, knobs, fill):
     which = spread(blocks, WHY_MEAN) if block == "mean" else [int(block)]
     code, data, kinds, ran = (collections.Counter() for _ in range(4))
-    for pc, a, kind, n in logged(board, (row, *slots, control, knobs), which, os.path.join(tmp, "why"), cards):
+    for pc, a, kind, n in logged(board, (row, *slots, control, knobs, fill), which, os.path.join(tmp, "why"), cards):
         n /= len(which)
         cost = n * COSTS[kind]
         if kind == "insn":
@@ -496,6 +499,7 @@ def main():
     ap.add_argument("--control", action="store_true")
     ap.add_argument("--ahead", action="store_true")
     ap.add_argument("--knobs", action="store_true")
+    ap.add_argument("--as-card", action="store_true")
     ap.add_argument("--cold", action="store_true")
     ap.add_argument("--bare", action="store_true")
     ap.add_argument("--itcm", action="store_true")
@@ -523,7 +527,8 @@ def main():
         if a.watch:
             return watch(board, tmp, os.path.abspath(a.watch))
         cards = {} if a.bare else on_card(board, tmp)
-        why(board, tmp, int(a.why[0]), a.why[1], a.blocks, slots, control, cards, int(a.knobs)) if a.why else table(board, a.blocks, a.rows, slots, control, cards, int(a.knobs))
+        blocks, held = (CARD_BLOCKS, CARD_FILL) if a.as_card else (a.blocks, 0)
+        why(board, tmp, int(a.why[0]), a.why[1], blocks, slots, control, cards, int(a.knobs), held) if a.why else table(board, blocks, a.rows, slots, control, cards, int(a.knobs), held)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,5 @@
 #pragma once
-// CRC-32, half a byte a step (a bit a step cost 46 instructions a byte; a byte a step takes 1 KB of flash). `crc`: what the bytes before gave.
-// Inline, so that every file that needs it has one it may call.
+// CRC-32, four bits at a time: a byte at a time would take a 1 KB table. `crc`: the result for the bytes before.
 #include <stddef.h>
 #include <stdint.h>
 

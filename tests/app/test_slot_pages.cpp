@@ -48,7 +48,7 @@ struct Player {
 
 // Two seconds of the song's first Ground through the whole instrument, the left ear
 std::vector<float> render(const Project& from) {
-    constexpr int kBlock = 32, kRate = 48000;
+    constexpr int kBlock = 32, kRate = 44100;
     static SampleLib lib;
     static std::vector<int16_t> store;
     if (store.empty()) { store.resize(kFactoryFrames); buildFactorySamples(lib, store.data(), store.size()); }
@@ -242,7 +242,7 @@ void readsInTheWorld() {   // a knob says the number the sound is made with, as 
     p.press(Key::ModK);
     const fx::lane::EffectDesc& d = *fx::lane::find(LaneRoom);
     v[3] = 1000; v[4] = 0; v[7] = 1000;   // count-ok: DECAY, DAMP, LOW CUT at their ends
-    ok(p.value(1) == "4.0 s" && p.value(2) == "900 Hz" && p.value(6) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(2) + ", " + p.value(6));
+    ok(p.value(1) == "4.0 s" && p.value(5) == "900 Hz" && p.value(6) == "900 Hz", "ROOM in seconds and Hz: " + p.value(1) + ", " + p.value(5) + ", " + p.value(6));
     ok(d.real(v, 3).x > 3.99f && d.real(v, 3).x < 4.01f && p.value(0).back() == '%', "the same number, and SIZE has none");
 }
 

@@ -3,14 +3,12 @@
 
 #include <stdint.h>
 
-// The bytes waiting for the MIDI out socket: one producer (the audio interrupt) puts whole messages in, one consumer (the UART
-// interrupt) takes bytes out. A note-on is only taken while the ring still has room for the note-off of every note that can be out at
-// once (`reserve` bytes), so a note-off never finds it full and no note is left hanging on the synth listening. Hardware-free, so it is
-// tested on the host (tests/app/test_audio.cpp).
+// The bytes waiting for the MIDI out socket: the audio interrupt puts whole messages in, the UART interrupt takes bytes out.
+// A note-on is only taken while `reserve` bytes stay free for the note-off of every note that can be out, so no note is left hanging.
 namespace midi {
 
-constexpr int kMaxNotesOut = 63;                    // notes the instrument can have out at once (audio/Instrument.h)
-constexpr uint32_t kNoteOffReserve = 3 * (kMaxNotesOut + 1);   // room kept for all their note-offs
+constexpr int kMaxNotesOut = 63;                    // notes the instrument can have out at once
+constexpr uint32_t kNoteOffReserve = 3 * (kMaxNotesOut + 1);
 
 template <uint32_t N>
 class OutRing {
@@ -19,8 +17,7 @@ class OutRing {
    public:
     explicit OutRing(uint32_t reserve) : reserve_(reserve) {}
 
-    // Whole 3-byte channel messages, all or none (a retrigger: a note-off and its note-on). False: they did not fit (a note-on beyond
-    // the reserve, or no room at all) and nothing was queued.
+    // All or none. False: nothing was queued.
     bool put(const uint8_t* bytes, uint32_t n) {
         const uint32_t h = head_;
         const uint32_t room = N - (h - tail_);
@@ -37,7 +34,7 @@ class OutRing {
         const uint8_t m[3] = {status, d1, d2};
         return put(m, 3);
     }
-    // Held: what is put in waits for release(), up to the head() of a moment before. For a producer that works ahead of the time its messages are for.
+    // Held: what is put in waits for release(), up to an earlier head(). For a producer that works ahead of time.
     void hold(bool on) { held_ = on; if (!on) limit_ = head_; }
     uint32_t head() const { return head_; }
     void release(uint32_t head) { limit_ = head; }

@@ -267,6 +267,66 @@ void cutsWhole() {
             same(now);
         }
     }
+    // The device cuts before UNDO has found the first byte of what was just done, with something else to redo (#2193): the cut goes with that
+    for (int song = 0; song < 2; ++song) {
+        std::unique_ptr<Project> pj(new Project), a(new Project);
+        std::unique_ptr<Transport> tp(new Transport);
+        std::mt19937 rng(7);
+        makeDemo(*pj);
+        EngineControl engine;
+        Undo u(*pj, *tp, engine);
+        const auto done = [&] { for (uint32_t t = 0; t < 2000; t += 5) u.tick(t); };
+        u.begin(0);
+        ++pj->bpm;
+        u.name("BEFORE", true);
+        done();
+        u.ready();
+        u.undo();
+        *a = *pj;
+        u.begin(10000);
+        if (song) u.leaves(0);
+        cut(pj->slices[1], 20, 16, 96000, rng);
+        ++pj->key;
+        u.name("THIS", true, song ? Undo::Kind::Song : Undo::Kind::Edit);
+        u.follows();
+        cut(pj->slices[0], 30, 8, 48000, rng);
+        u.workedOut(pj->slices[0]);
+        const std::unique_ptr<Project> b(new Project(*pj));
+        done();
+        u.ready();
+        u.undo();
+        ok(!memcmp(pj->slices, a->slices, sizeof a->slices) && pj->key == a->key, std::string(song ? "a song" : "an edit") + " cut before it was looked at: UNDO takes the cut back with it");
+        u.redo();
+        ok(!memcmp(pj->slices, b->slices, sizeof b->slices), "and REDO brings it again");
+    }
+    // Every map is in use and the cut takes another sample's: what is redone may play that one, so it ends REDO, and UNDO has the map as it was. Another song has its own
+    for (int song = 0; song < 2; ++song) {
+        std::unique_ptr<Project> pj(new Project);
+        std::unique_ptr<Transport> tp(new Transport);
+        std::mt19937 rng(9);
+        makeDemo(*pj);
+        for (int k = 0; k < kSliceMaps; ++k) cut(pj->slices[k], 10 + k, 8, 48000, rng);
+        EngineControl engine;
+        Undo u(*pj, *tp, engine);
+        const auto done = [&] { for (uint32_t t = 0; t < 2000; t += 5) u.tick(t); };
+        const std::unique_ptr<Project> a(new Project(*pj));
+        for (int g = 0; g < 2; ++g) {
+            u.begin(10000u * (uint32_t)g);
+            ++pj->bpm;
+            u.name("THIS", true, song ? Undo::Kind::Song : Undo::Kind::Edit);
+            done();
+        }
+        u.ready();
+        u.undo();
+        u.follows();
+        cut(pj->slices[3], 40, 16, 96000, rng);
+        u.workedOut(pj->slices[3], true);
+        done();
+        ok(u.redos() == song, song ? "a song can still come again" : "a cut over another sample's ends REDO");
+        u.ready();
+        if (song) u.redo(); else u.undo();
+        ok(!memcmp(pj->slices, a->slices, sizeof a->slices), "and the map it took is as it was");
+    }
     ok(!torn, "a cut made after UNDO leaves the maps on its other side whole: " + std::to_string(torn) + " of " + std::to_string(runs) + " came back torn");
 }
 

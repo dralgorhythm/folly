@@ -8,6 +8,7 @@
 //   tests/build/controls_test                           check, diff docs/CONTROLS.md
 //   DBOY_UPDATE_GOLDEN=1 tests/build/controls_test      rewrite docs/CONTROLS.md, drop fixed entries from the list (never adds)
 //   DBOY_UPDATE_GOLDEN=1 DBOY_CONTROLS_ADD=1 ...         also accept new entries
+#include <algorithm>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -41,6 +42,36 @@ static std::string label(const Cell& c) {
     std::string l = c.label.c_str();
     while (!l.empty() && l.back() == ' ') l.pop_back();
     return l == "-" ? "" : l;
+}
+
+// A place that differs from where the page's relatives have the same knob: a thing to look at, never a fault (it fails nothing, and nobody has to excuse it).
+// Effects are compared with effects and sound pages with sound pages, by the knob's name; Worlds and all other pages with nothing.
+static std::vector<std::string> unusualPlaces(const std::vector<Screen>& screens) {
+    constexpr size_t kLeast = 5;      // count-ok: so many other pages have the knob,
+    constexpr int kAgree = 80;        // count-ok: so many in a hundred of them in one place
+    static const char* const kNth[] = {"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"};
+    std::vector<std::string> out;
+    for (const bool effects : {true, false}) {
+        struct Page { std::string name, row; std::vector<std::string> knob; };
+        std::vector<Page> pages;
+        for (const Screen& s : screens) {
+            const bool fx = (s.place == "FX" && s.face != "EMPTY") || s.face.rfind("EFFECT", 0) == 0, sound = s.place == "EXCITE" || s.place == "BODY" || s.place == "COLOUR";
+            if (effects ? !fx : !sound) continue;
+            Page p{s.place + " " + s.face + (s.engine.empty() || s.engine == "any" ? "" : " (" + s.engine + ")"), "", {}};
+            for (const Cell& c : s.c) { p.knob.push_back(label(c)); p.row += p.knob.back() + "|"; }
+            if (std::none_of(pages.begin(), pages.end(), [&](const Page& q) { return q.row == p.row; })) pages.push_back(p);   // (a page many lanes share counts once)
+        }
+        for (const Page& p : pages)
+            for (size_t i = 0; i < p.knob.size(); ++i) {
+                size_t others = 0, at[8] = {};   // count-ok: the eight knobs
+                for (const Page& q : pages)
+                    for (size_t k = 0; &q != &p && !p.knob[i].empty() && k < q.knob.size(); ++k) if (q.knob[k] == p.knob[i]) { ++others; ++at[k]; }
+                const size_t usual = (size_t)(std::max_element(at, at + 8) - at);   // count-ok: the eight knobs
+                if (others < kLeast || usual == i || at[usual] * 100 < others * kAgree) continue;
+                out.push_back(p.name + ": " + p.knob[i] + " is " + kNth[i] + "; " + std::to_string(at[usual]) + " of " + std::to_string(others) + " other " + (effects ? "effects" : "sound pages") + " have it " + kNth[usual]);
+            }
+    }
+    return out;
 }
 
 int main() {
@@ -91,6 +122,15 @@ int main() {
          "Every knob on every built page, by its on-screen label. Instructions name a knob by this label (\"turn LEVEL\"), never by a number.\n"
          "Knobs sit in two rows of four, above and below the screen. `—` is a knob that does nothing there; *italic* is greyed (it says why when turned,\n"
          "or is listed in `tests/app/golden/controls_blank.txt`).\n\n"
+         "## Where a new page starts\n\n"
+         "Design the page first: its picture, its hands, its sound. Where nothing better decides, start here.\n\n"
+         "1. **First:** what it is, or what you reach for first.\n"
+         "2. **Last:** how much comes out, if anything does. A knob that is both goes last.\n"
+         "3. **Families stay together,** in the order you'd say them (ATTACK, DECAY, SUSTAIN, RELEASE).\n"
+         "4. **Effects end** tone, low guard, wet.\n"
+         "5. **KNOBS brings a relative** to the same place. On EXCITE the first is TYPE.\n\n"
+         "Leave any of these for a better page. A place may stay empty (DBOY_CONTROLS_ADD=1 lists it). Never move or rename a knob to quiet a note under \"Unusual places\".\n\n"
+         "## Every page\n\n"
          "| Page | Face | Lane | Top row | Bottom row |\n|---|---|---|---|---|\n";
     std::set<std::string> blanks;
     int nBlank = 0;
@@ -111,6 +151,10 @@ int main() {
     int unbuilt = 0;   // (held keys not built yet are in docs/KEYMAP.md)
     for (int v = 0; v < kViewCount; ++v) if (!kViews[v].built) { o << " " << kViews[v].name; ++unbuilt; }
     o << " (" << unbuilt << ").\n";
+    const std::vector<std::string> unusual = unusualPlaces(screens);
+    o << "\n## Unusual places\n\nFor information: a knob that most of the page's relatives have somewhere else. Meant? Keep it, there is nothing to add. Not meant? Move it.\n\n";
+    for (const std::string& u : unusual) o << "- " << u << "\n";
+    if (unusual.empty()) o << "None.\n";
     const std::string doc = o.str();
 
     // the ratchet

@@ -2,8 +2,8 @@
 
 #include <algorithm>
 
-// What a knob's turn does with the audio held, and what UNDO does to a take's turns. In a file of its own, which runs from RAM_D1 and
-// not from SDRAM with the panel's code (platform/d1_code.ld; tools/pack_image.py, HELD_MOST).
+// What a knob's turn does with the audio held, and what UNDO does to a take's turns. In a file of its own, which runs from flash and
+// not from SDRAM with the panel's code (tools/pack_image.py, HELD_MOST).
 namespace app {
 
 bool KnobHand::place(int& slot, uint32_t& step) const {
