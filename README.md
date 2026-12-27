@@ -82,7 +82,6 @@ Worlds, engines, effects, Starters, cards, kits and presets are all open collect
 - [How a change goes in](docs/WORKFLOW.md), and [how a release is made](docs/RELEASE.md).
 - [Flashing a board](docs/BOARD_TESTING.md), and [what to look at when a layer fails](docs/BRINGUP.md).
 - [What it may cost](docs/PERFORMANCE.md), in time and memory.
-- A comment that cites `design L12` or `design 14.3` means a row of [docs/DESIGN.md](docs/DESIGN.md).
 
 </details>
 

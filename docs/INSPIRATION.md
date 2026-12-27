@@ -1,6 +1,6 @@
 # Inspiration and external sources
 
-What we took from other instruments and firmwares, and what is still there to take. The design itself is in `docs/DESIGN.md`.
+What we took from other instruments and firmwares, and what is still there to take.
 
 ## Firmware and DSP
 
