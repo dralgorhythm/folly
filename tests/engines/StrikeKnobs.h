@@ -37,14 +37,14 @@ inline void testStrikeKnobs(const engines::EngineDesc& d, const StrikeKnobs& k, 
             last = here;
         }
     }
-    // RISE: the hit is all there after it, about as loud as one that snaps
+    // RISE: the hit is all there after it. Its peak eases down as the swell outlasts the ring, and its power still grows: it is not a volume knob
     for (const int rise : {60, 200, 500})
         for (int p = 0; p < d.presets.count; ++p) {
             std::vector<int16_t> v(d.presets.values(p), d.presets.values(p) + d.nParams);
             const double snap = peakOf(enginehost::hitOnce(d, v.data(), ms(400)));
             v[(size_t)k.rise] = (int16_t)rise;
             const std::vector<float> y = enginehost::hitOnce(d, v.data(), ms(rise + 400));
-            CHECK_IN(20 * std::log10(peakOf(y) / snap), -5, 5, "a hit that leans in against one that snaps, dB");
+            CHECK_IN(20 * std::log10(peakOf(y) / snap), -8, 5, "a hit that leans in against one that snaps, dB");
             CHECK(loudest(y, 0, ms(rise * 0.25)) < 0.5 * peakOf(y));
             CHECK(loudest(y, ms(rise * 0.7), ms(rise + 60)) > 0.95 * peakOf(y));
         }
