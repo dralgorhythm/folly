@@ -20,7 +20,7 @@ namespace memory {
 constexpr uintptr_t kSdram = 0xC0000000u;
 constexpr size_t kSdramBytes = 16u * 1024u * 1024u;
 
-void sdramHeapEnable();               // call after memory::unpack(): the heap ends in what that copied on
+void sdramHeapEnable();               // call after memory::unpack(): the heap ends in what that copied on. It also clears .sdram_bss, the pages' notes, behind which the heap begins
 size_t sdramHeapBytesUsed();
 size_t sdramHeapBytesFree();
 void sdramHeapSeal();                 // start-up is over

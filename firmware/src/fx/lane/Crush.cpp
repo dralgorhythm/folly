@@ -128,7 +128,7 @@ float process(void* p, void*, const float* l, const float* r, float* ol, float* 
     return pk + 0.0f * (match + bl + br);   // (fmaxf drops what is not a number: this shows it)
 }
 
-float sweep(const void* p) { const State& s = *(const State*)p; return 0.5f + 0.5f * wander(s); }
+DBOY_COLD float sweep(const void* p) { const State& s = *(const State*)p; return 0.5f + 0.5f * wander(s); }
 
 float cost(const int16_t* v) { return 0.4f + (v[COMPAND] > 0 ? 0.3f * expo(1000 - v[RATE], kSlowest, 1.0f) : 0.0f); }
 

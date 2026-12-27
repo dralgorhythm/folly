@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5120 KB
+Samples' room, at least: 5094 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -42,7 +42,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 20480 | 8192 | 20 KB are never spent, so that a card build links: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the other 6.4 KB are for a card's new runs: `tools/staged_build.sh` fails when 1 KB of them is left. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash), and the main loop's that runs with the sound held (UNDO, the knobs' marks, a knob's turn and its replay, 16 KB, which give back 5 KB). (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 2.8 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
+| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash), and the main loop's that runs with the sound held (UNDO, the knobs' marks, a knob's turn and its replay, 16 KB, which give back 5 KB). (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 2.8 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed. What the pages remember from one picture to the next (27 KB: `gfx/`, and the panel's tiles) lies at the start of the SDRAM instead (`.sdram_bss`): a page pays at most 0.1 ms a picture for it (modelled, 47 pages), and the samples 27 KB |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest holds COLOUR's code (12.0 of 14 KB). Longer tails and more voices, which had an eye on both, stay in SDRAM |
@@ -176,9 +176,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.chorus | 2681 | CHORUS: LFO, glides and tone at control rate, 16 samples |
 | fx.tone | 1091 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 280 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 2840 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
-| fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
+| fx.lane.delay | 2993 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay.tape | 3508 | the same on TAPE: wow, flutter and the soft clip in the loop |
+| fx.lane.delay.lores | 3476 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 2758 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.chorus.flanger | 2713 | the same on FLANGER |
@@ -305,7 +305,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
 | sampler.bend | 4527 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or a mover on it |
-| sampler.noteon | 6338 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
+| sampler.noteon | 6611 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
 | engine.string | 4231 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 5170 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 6224 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |

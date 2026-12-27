@@ -90,7 +90,7 @@ COPIED = ("_sitcm", "_eitcm"), ("_stables", "_etables"), ("_sd1code", "_ed1code"
 
 
 def made_late(elf, at):
-    """The constructors that memory::makeLate() runs after the unpacking (board/MadeLate.cpp): its list, between _slate and _elate."""
+    """The constructors that memory::makeLate() runs after the unpacking (board/MadeLate.cpp, and the pages'): its list, between _slate and _elate."""
     start = at["_slate"] - at["_siitcm"]
     return {f & ~1 for f, in struct.iter_unpack("<I", content(elf)[start:at["_elate"] - at["_siitcm"]])}
 
@@ -198,6 +198,11 @@ def reached(elf):
     found |= {(image.name[f], "memory::lent(), the unpacking's alone") for f in image.calls if f != at[UNPACK] and any(image.name.get(t) == "memory::lent()" for t in image.calls[f])}
     for start, size, name in objects_of(elf, late):   # (what runs before the unpacking would have its writes wiped by the constructor)
         found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}   # (whose room the unpacking has, and nobody else)
+    notes = at["_ssdram_bss"] + 32, at["_esdram_bss"]   # the pages' notes (.sdram_bss): cleared after the unpacking, and an interrupt would wait for the SDRAM
+    asked = way.keys() | {f for f, n in image.name.items() if n in ("main", "Reset_Handler", "startAndLoop()")}   # (these three run before the clearing, or part of them does)
+    found |= {(image.name[f], f"{a:#x} in .sdram_bss, which is the main loop's alone") for f, a in named(elf) if f in asked and notes[0] <= a < notes[1] and image.name[f] != "memory::sdramHeapEnable()"}
+    raw = open(os.path.splitext(elf)[0] + ".bin", "rb").read()[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]
+    found |= {("a table in flash or RAM_D1, or .data,", f"{a:#x} in .sdram_bss, which an interrupt could reach through it") for a in set().union(*held.values(), (w for w, in struct.iter_unpack("<I", raw[:len(raw) & ~3]))) if notes[0] <= a < notes[1]}
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
@@ -353,8 +358,8 @@ def unpacked(elf):
         return b"", ran[0], {}
     got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
     copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in COPIED)
-    late = objects_of(elf, made_late(elf, at))   # (their room must be zero for the constructors: the unpacking learned in one of them)
-    clean = late and not any(any(mu.mem_read(start, size)) for start, size, _ in late)
+    late = objects_of(elf, made_late(elf, at))   # (their room must be zero for the constructors: the unpacking learned in one of them. memory::sdramHeapEnable() clears .sdram_bss)
+    clean = late and not any(any(mu.mem_read(start, size)) for start, size, _ in late if not at["_ssdram_bss"] <= start < at["_esdram_bss"])
     return got if clean and got.startswith(copied) else b"", ran[0], regions
 
 
@@ -390,14 +395,14 @@ def check(elf):
     for way in code:
         print("FAIL packed code is reached by an interrupt, or before it is unpacked: " + " -> ".join(n[:60] for n in way))
     for f, t in read:
-        print(f"FAIL a packed table is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
+        print(f"FAIL a packed table, or a page's note, is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
     for way in blind:
         print("FAIL an interrupt that is not the sound's, or what runs before the unpacking, calls through a pointer, and nobody has said whom: " + " -> ".join(n[:60] for n in way))
     if blind:
         print("Say whom it can call in CALLS (tools/stack_check.py), so that the way is followed.")
         return 1
     if code or read:
-        print("Take it out of .packed or .tables (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
+        print("Take it out of .packed, .tables or .sdram_bss (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
         return 1
     unasked = [(n, f) for n, fs in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)
                for v, f in fs.items()]

@@ -99,6 +99,7 @@
                            .text.HAL_SD_GetCardStatus .text.HAL_SD_Init .text.SD_PowerON .text.HAL_SD_GetCardCID .text.HAL_SD_GetCardInfo)
     */sdmmc.c.*(.text.HAL_SD_MspInit)
     */src/board/MadeLate.cpp.*(.text.startup .text.startup.* .text.*C1E* .text.*C2E*)
+    */src/gfx/*(.text.startup .text.startup.*)
     */src/app/Panel.cpp.*(.text._ZN3app5Panel12switchEngine* .text._ZN3app5Panel7pickPut* .text._ZN3app5Panel13setLaneSample*
                           .text._ZN3app5Panel12copyGroundOn* .text._ZN3app5Panel11rootFollows* .text._ZN3app5Panel10takePhrase*
                           .text._ZN3app5Panel9emptyLane* .text._ZN3app5Panel9putStepEx* .text._ZN3app5Panel6lockTo* .text._ZN3app5Panel5clean*
