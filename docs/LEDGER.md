@@ -248,8 +248,8 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | engine.bow.start | 6345 | As above, every block a note from silence, the lowest the lines hold: seven lanes that start together pay it seven times |
 | engine.grain | 20852 | Grain engine, eight grains an octave up (Hermite, spans copied from SDRAM), one lane re-struck every 8 blocks |
 | engine.grain.shed | 11890 | As above after both shed rungs (straight-line reads; the overlap was already falling) |
-| engine.modal | 6047 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
-| engine.modal.bend | 5937 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`): every mode's coefficients, as engine.modal's own fall does |
+| engine.modal | 6378 | Modal engine, TOM (twelve membrane modes, the bend always moving), one lane re-struck every 8 blocks |
+| engine.modal.bend | 6259 | Modal engine, BELL with the pitch moving every block (`ModIn::bend`): every mode's coefficients, as engine.modal's own fall does |
 | seq.block | 375 | Sequencer alone (null sink), the stress scene (`app::makeStressProject`) playing: the mean over 1,024 blocks |
 | seq.step | 16466 | Sequencer's worst block in the same run: a step where ten lanes read their step, place and queue their notes. The scene locks every even step, and QEMU models no SDRAM misses: the board's `seq_worst` `stepRead` measures what skipping the search on unlocked steps (`Ground::locked`) gives |
 | seq.step.fill | 27554 | The same scene with FILL held from PLAY (app/Energy.h): the worst block is the bar's last step at Peak, where all ten lanes accent and roll (three hits each, thirty notes queued) and each step holds locks |
@@ -295,13 +295,13 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.retune | 179842 | The stress scene with its six synth lanes on MODAL and every knob of all six moved at random in one block, 37 blocks apart, the governor reading the scene's own load; the interrupt's part alone. Harsher than a kit or a card |
 | screen.page | 8520661 | Not a block: one page opening, its 27 strips drawn once (gfx::Canvas::raster, the main loop): a noisy backdrop, eight knob caps, forty labels, a filled curve, a comb of columns, a figure. Every key press that opens a page waits for it |
 | engine.compile | 1866 | The dearest `compile()` over 200 random sounds of any engine without `kDearCompile`: it runs in the audio interrupt for every lane that changes in a block |
-| engine.compile.dear | 12336 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
+| engine.compile.dear | 12821 | The same for engines marked `kDearCompile` (MODAL), which take turns, a lane a block |
 | sampler.voice | 4436 | Sampler (audio/Sampler.h), one hit of the stress scene's KICK_808 two semitones up (gated), the low pass sweeping 9000 -> 1200 Hz at Q 2, high-pass 60 Hz, drive 0.3; re-struck every 128 blocks on one voice so the sweep never settles |
 | sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
 | sampler.bend | 4527 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or a mover on it |
 | sampler.noteon | 6073 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
-| engine.string | 4231 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
+| engine.string | 4766 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 5170 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 6224 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |
 | engine.prism.va.grit | 10113 | PRISM, VA: SAW BASS through GRIT (engines/PrismGrit.h): BITS 8, RATE 220, COMPAND 1000, DRIFT, LOOP ERR and WOW 500 (CATHODE's character; the converter 0.15 u, mu-law 0.13 u at this rate), the stage out of line in ITCM, its captures in flash |

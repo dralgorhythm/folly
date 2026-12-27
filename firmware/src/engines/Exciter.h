@@ -274,6 +274,34 @@ __attribute__((noinline)) inline void again(State& s, const Patch& p, float late
 
 inline int whole(float x) { const int n = (int)x; return (float)n < x ? n + 1 : n; }   // the samples until a time that falls between two
 
+// n samples of the noise into x (overwritten): low-passed, under its envelope. The plain loop is every hit's; the other one's NOISE TONE and RISE's.
+inline void burst(State& s, float nv, float* x, int n) {
+    float env = s.env, lp = s.lp;
+    const float a = s.lpA;
+    uint32_t rng = s.rng;
+    int i = 0;
+    if (s.thin > 0.0f || s.upLeft > 0.0f) {
+        const float k = s.upLeft > 0.0f ? 1.0f : s.burstK, up = s.upLeft > 0.0f ? s.up : 0.0f, thin = s.thin;
+        float low = s.low;
+        for (; i < n && env > 1e-6f; ++i) {
+            lp += a * (dsp::white(rng) - lp);
+            low += kLowA * (lp - low);
+            x[i] = nv * env * (lp - thin * low);
+            env = env * k + up;
+        }
+        s.low = low;
+    } else {
+        const float k = s.burstK;
+        for (; i < n && env > 1e-6f; ++i) {
+            lp += a * (dsp::white(rng) - lp);
+            x[i] = nv * env * lp;
+            env *= k;
+        }
+    }
+    for (; i < n; ++i) x[i] = 0.0f;
+    s.env = env > 1e-6f ? env : 0.0f; s.lp = lp; s.rng = rng;
+}
+
 // Writes m samples of excitation into x (overwritten), the pulse scaled by vel and the burst by noiseVel (a body that does not weigh the pulse
 // by its area, as String's loop does not, sets the two apart; by default both are vel). Returns false (and writes zeros) while the stick is off
 // the body: active() says whether it comes back.
@@ -288,24 +316,12 @@ inline bool fill(State& s, const Patch& p, float vel, float* x, int m, float noi
         const int run = stop - j;
         if (s.t < s.w || s.env > 1e-6f) {
             wrote = true;
-            float t = s.t, env = s.env, lp = s.lp, low = s.low;
-            const float w = s.w, invW = s.invW, hgt = s.height * vel * s.force, k = rising ? 1.0f : s.burstK, up = rising ? s.up : 0.0f, a = s.lpA, nv = noiseVel, thin = s.thin;
-            uint32_t rng = s.rng;
-            for (; j < stop; ++j) {
-                float y = 0.0f;
-                if (t < w) y = hgt * lean::fastSinCycles(0.5f * t * invW);
-                if (env > 1e-6f) {
-                    lp += a * (dsp::white(rng) - lp);
-                    low += kLowA * (lp - low);
-                    y += nv * env * (lp - thin * low);
-                    env = env * k + up;
-                } else {
-                    env = 0.0f;
-                }
-                x[j] = y;
-                t += 1.0f;
-            }
-            s.t = t; s.env = env; s.lp = lp; s.low = low; s.rng = rng;
+            burst(s, noiseVel, x + j, run);
+            float t = s.t;
+            const float w = s.w, invW = s.invW, hgt = s.height * vel * s.force;
+            for (int i = j; i < stop && t < w; ++i, t += 1.0f) x[i] += hgt * lean::fastSinCycles(0.5f * t * invW);
+            s.t = t;   // (past the width it says only that the pulse is over)
+            j = stop;
         } else {
             for (; j < stop; ++j) x[j] = 0.0f;
         }

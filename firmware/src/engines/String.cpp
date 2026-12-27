@@ -467,12 +467,13 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice). Fitted to the M7's instructions (tests/qemu/costs.cpp), re-struck every 16th: the loop with one
-// linear tap, the second tap, the Hermite reads, and the burst's share of the note.
+// linear tap, the second tap, the Hermite reads, and the burst's share of the note, or the falls and the rise; then the box.
 DBOY_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const bool two = P.taps > 1 && P.tube > 0.0f && P.tube < 1.0f;
     const float burst = P.ex.noise > 0.0f ? lean::fclamp(P.burstN * P.invSr * 25.0f, 0.0f, 1.0f) : 0.0f;   // 40 ms of it lasts a 16th with its tail
-    return 0.32f + (two ? 0.15f : 0.0f) + (P.points == 4 ? 0.06f : 0.0f) + 0.375f * burst;
+    return 0.32f + (two ? 0.15f : 0.0f) + (P.points == 4 ? 0.06f : 0.0f) + (P.ex.rise > 0.0f ? 0.2f : 0.375f * burst)
+         + (P.ex.bounce > 0.0f ? 0.1f : 0.0f) + (P.boxed ? 0.11f : 0.0f);
 }
 
 // Rung 0: one tap (TUBE snaps to its nearer end). Rung 1: linear reads instead of Hermite. Both take hold at the next hit.

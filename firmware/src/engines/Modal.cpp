@@ -419,11 +419,14 @@ uint32_t render(void* const* voices, int nv, const void* patch, const ModIn& mod
 }
 
 // Voice units (1 u = one plain lean voice), fitted to the M7's instructions under QEMU re-struck every 8 blocks (tests/qemu/costs.cpp), counting every mode
-// as if it rang the whole hit and the bend as always moving, so it is an upper bound.
-float cost(const void* patch) {
+// as if it rang the whole hit and the bend as always moving: the modes, then the stick while it is on the body (its noise: all of it from
+// a BURST of 8 ms; and a soft one's long touch).
+MODAL_COLD float cost(const void* patch) {
     const Patch& P = *static_cast<const Patch*>(patch);
     const int n = P.sounding < P.maxModes ? P.sounding : P.maxModes;
-    return 0.2f + 0.061f * (float)n + (P.bendOct != 0.0f ? 0.13f : 0.0f);
+    const float ofMs = 1000.0f * P.invSr, burst = lean::fclamp(0.83f * ofMs / (1.0f - P.ex.burstK), 0.0f, 1.0f);
+    const float stick = P.ex.rise > 0.0f ? 0.08f : P.ex.noise > 0.0f ? 0.19f * burst : 0.0f;
+    return 0.185f + 0.041f * (float)n + (P.bendOct != 0.0f ? 0.02f + 0.008f * (float)n : 0.0f) + stick + 0.06f * ofMs * exciter::widthOf(P.ex.hardness, P.sr);
 }
 
 // Rung 0: at most 8 modes. Rung 1: at most 6. The low modes, which carry the pitch and most of the body, always stay.
