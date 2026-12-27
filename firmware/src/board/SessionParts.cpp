@@ -531,6 +531,30 @@ constexpr Part kSampleLists[] = {
     {"SOUNDS, CATEGORIES", 36, sampleSounds, turnCategory, 300},
     {"SOUNDS, ONE ROLE", 36, oneRole, roles, 100},
 };
+// ---- the sockets cabled into each other. The settings are this run's alone: a timed run writes no CABLES.TXT, and the board restarts after it
+void pulsesOut(Panel& p, uint8_t rate) {   // a place in wires::kRate
+    p.tp.wires.set(app::Wire::RateIn, rate);
+    p.tp.wires.set(app::Wire::RateOut, rate);
+}
+void tenLanes(Panel& p) {   // a hit a beat each, one after another, on a channel of its own
+    stop(p);
+    load(p, app::kEmptyRow);
+    everyLane(p);
+    app::Ground& g = p.pj.grounds[0];
+    for (int l = 0; l < cap::kLanes; ++l) {
+        p.pj.sounds[l].midiCh = (uint8_t)(l + 1);
+        for (int i = 0; i < g.lanes[l].len; ++i) app::setStepOn(app::stepAt(g, l, i), i % cap::kStepsPerBeat == l % cap::kStepsPerBeat);
+    }
+    app::refreshIdle(p.pj);
+    p.tp.wires.reset();
+    pulsesOut(p, 1);
+    play(p);
+}
+constexpr Part kCables[] = {
+    {"CABLES, 2 A BEAT", 60, tenLanes},
+    {"CABLES, 24 A BEAT", 30, [](Panel& p) { pulsesOut(p, 4); }},
+    {"CABLES, ITS PAGE", 30, [](Panel& p) { shiftTap(p.ui, app::Key::Info); }},
+};
 // ---- songs saved and loaded while one plays. A press has its pass to itself: the row is found in the steps before it
 constexpr int kRowKnob = 4;   // count-ok: PROJECTS'
 constexpr int kSaveEvery = 6;   // steps of a second: the page and the row in the first, the press in the fourth
@@ -582,7 +606,7 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 
