@@ -11,6 +11,8 @@ namespace gfx::page {
 
 constexpr int kFlat = kMainTop + 116, kHigh = kMainTop + 34, kLow = kMainTop + kMainH + 6;   // no lift, and the furthest up and down
 constexpr float kPerDb = 4.0f;
+constexpr int kFine = Canvas::kFine;
+constexpr int rowOf(int fine) { return (fine + kFine / 2) / kFine; }
 constexpr uint32_t kEmber = 0xff6a30;
 
 // What a sound is put through on its way, each 0..1, as the surface shows it.
@@ -35,7 +37,7 @@ struct Surface {
             gColumns.b[i] = (int16_t)((db < -120.0f ? -120.0f : db > 120.0f ? 120.0f : db) * 256.0f);
         }
     }
-    // Its heights over that tone in gColumns.a, a value a screen column. `off`: how far this strand stands from the surface, `own` its phase.
+    // Its heights over that tone in gColumns.a, a value a screen column in 1/kFine px. `off`: how far this strand stands from the surface, `own` its phase.
     void shape(float off = 0.0f, float own = 0.0f) const;
     void line(Canvas& cv, int thick, uint32_t ink, uint32_t fill = 0, int alpha = 0) const;   // draws them
     void strand(Canvas& cv, const FilterShape& s, float oct, float stray, uint32_t ink) const;

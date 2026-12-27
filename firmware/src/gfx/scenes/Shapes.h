@@ -61,7 +61,7 @@ struct Turn {
 void round(Canvas& cv, int cx, int cy, float rx, float ry, uint32_t c, int alpha = 255);
 
 // The note going through a filter: a light that runs up its curve from column `first`, again and again, as long as the note is `loud` (0..1), and goes
-// out where the curve comes down to `floor`. `ys`: the curve, a row for each of the page's columns.
+// out where the curve comes down to `floor`. `ys`: the curve, one for each of the page's columns, and `floor`, in 1/Canvas::kFine px.
 struct Passing {
     int from, to;   // the columns it lights
     Passing(int first, uint32_t runMs, float loud);

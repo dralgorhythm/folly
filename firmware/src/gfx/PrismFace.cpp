@@ -155,13 +155,21 @@ float level(const PrismFaceIn& in) {
     return in.moves.heard * (s + (1.0f - s) * expf(-6.9078f * (t - a) / (float)(v[px::DECAY] > 0 ? v[px::DECAY] : 1)));
 }
 
-void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
-    int16_t* const ys = gColumns.a;
+// A value a column, in 1/kFine px, as a line across the page: straight from one to the next
+constexpr int kFine = Canvas::kFine;
+template <class Of> const int16_t* smoothly(int16_t* to, Of&& of) {
+    int at = of(0);
     for (int i = 0; i < kCols; ++i) {
-        const int y = kMid - iround((float)w.y[i] * amp * (float)kAmp / 127.0f);
-        for (int j = 0; j < kPx; ++j) ys[i * kPx + j] = (int16_t)y;
+        const int next = of(i + 1 < kCols ? i + 1 : i);
+        for (int k = 0; k < kPx; ++k) to[i * kPx + k] = (int16_t)(at + (next - at) * k / kPx);
+        at = next;
     }
-    cv.curve(0, ys, kWidth, thickness, c);
+    return to;
+}
+
+void trace(Canvas& cv, const Wave& w, float amp, uint32_t c, int thickness) {
+    const float size = amp * (float)(kAmp * kFine) / 127.0f;
+    cv.line(0, smoothly(gColumns.a, [&](int i) { return kMid * kFine - iround((float)w.y[i] * size); }), kWidth, thickness, c);
 }
 
 // The wave swells with each note while the lane plays (it comes up over a tenth of a second and a new hit adds to the last, so it never jumps), breathes
@@ -175,7 +183,7 @@ float swellOf(const PrismFaceIn& in) {
 }
 void struck(Canvas& cv, const Wave& w, const PrismFaceIn& in, float amp = 1.0f) {
     const int lit = in.playing ? iround(4.0f * scenes::struckFor((float)in.ageMs)) : 0;   // the hit's light, in fourths: long enough to see
-    trace(cv, w, amp * swellOf(in), lit ? mix(in.acc, kHot, 255 * lit / 4) : in.acc, 4);
+    trace(cv, w, amp * swellOf(in), lit ? mix(in.acc, kHot, 255 * lit / 4) : in.acc, 3);
 }
 
 void legend(Canvas& cv, int& x, const char* name, uint32_t c) {
@@ -202,8 +210,8 @@ void rays(Canvas& cv, const int16_t* hem, const int16_t* tall, const Band* bands
     float from = 0.0f;
     for (int b = 0; b < n; from = bands[b++].to) {
         for (int i = 0; i < kCols; ++i) {
-            lo[i] = (int16_t)(hem[i] - art::snap(iround((float)tall[i] * bands[b].to)));
-            hi[i] = (int16_t)(hem[i] - art::snap(iround((float)tall[i] * from)));
+            lo[i] = (int16_t)art::snap(hem[i] - iround((float)tall[i] * bands[b].to));
+            hi[i] = (int16_t)art::snap(hem[i] - iround((float)tall[i] * from));
         }
         cv.columns(0, lo, hi, pick, kCols, bands[b].c, bands[b].dark, kPx);
     }
@@ -298,9 +306,8 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     Band lights[3];   // count-ok: the lane's colour, green, violet
     lightsOf(in.acc, lights);
     curtain(cv, gWaves.a, lights, 3, 48, 78, turn, at, loud, kSkyMid, (float)kSkyAmp);
-    int16_t* const ys = gColumns.a;
-    for (int i = 0; i < kWidth; ++i) ys[i] = (int16_t)hemOf(gWaves.a, i / kPx);
-    cv.curve(0, ys, kWidth, 5, mix(in.acc, kHot, 120));
+    const int16_t* const ys = smoothly(gColumns.a, [](int i) { return kSkyMid * kFine - gWaves.a.y[i] * kSkyAmp * kFine / 127; });
+    cv.line(0, ys, kWidth, 4, mix(in.acc, kHot, 120));
     // on the ice: what of them it gives back
     constexpr int kPools = 40;
     for (int i = 0; i < kPools; ++i) {
@@ -310,7 +317,7 @@ void lightsFace(Canvas& cv, const PrismFaceIn& at0) {
     }
     if (loud > 0.0f) {   // the light on the hem, over the fox
         const int from = at - 16 < 0 ? 0 : at - 16, to = at + 16 > kCols ? kCols : at + 16;
-        if (to > from) cv.curve(from * kPx, ys + from * kPx, (to - from) * kPx, 9, kHot);
+        if (to > from) cv.line(from * kPx, ys + from * kPx, (to - from) * kPx, 9, kHot);
     }
     if (in.cast) {
         const uint32_t lit = mix(in.acc, kHot, 130);
@@ -462,10 +469,12 @@ C two(const int16_t* v, float f, float fc) {   // F2 TYPE 1..4
     const C h = svf(f / fc, k, t == 2 ? 1 : t == 3 ? 2 : 0);
     return t == 4 ? mul(h, h) : h;
 }
-int dbY(C h) {
+int dbFine(C h) {   // in 1/kFine px
     const float m = sqrtf(h.re * h.re + h.im * h.im), db = 20.0f * log10f(m > 1e-4f ? m : 1e-4f);
-    return iround(clampf((float)(kTop + 130) - db * 4.6f, (float)(kTop + 40), (float)kBase));
+    return iround((float)kFine * clampf((float)(kTop + 130) - db * 4.6f, (float)(kTop + 40), (float)kBase));
 }
+constexpr int px16(int v) { return (v + kFine / 2) / kFine; }   // the row it is in
+int dbY(C h) { return px16(dbFine(h)); }
 int xOfHz(float hz) { return iround(logf(hz / 20.0f) / logf(1000.0f) * (float)kWidth); }
 float hzAt(int x) { return 20.0f * powf(1000.0f, (float)x / (float)kWidth); }
 // The curves at a column, on the way from the last TYPE to this one: each kind's own, and the picture between the two.
@@ -479,7 +488,8 @@ struct Kinds {
         old[knob] = (int16_t)in.swap.was;
     }
     template <class Y> int y(Y&& of) const { return part < 1.0f ? iround(scenes::between((float)of(old), (float)of(v), part)) : of(v); }
-    int firstY(float f, float fc) const { return y([&](const int16_t* p) { return dbY(one(p, f, fc)); }); }
+    int firstFine(float f, float fc) const { return y([&](const int16_t* p) { return dbFine(one(p, f, fc)); }); }
+    int firstY(float f, float fc) const { return px16(firstFine(f, fc)); }
 };
 // The first filter page as a scene, on the bay's ice: the curve is a ridge of light, and what the other knobs do to it stands round it.
 //   ENV      the dotted ridge: where a hit throws it open (or shut; while playing, the curve goes there itself), and the pennant on the pole; DECAY the pole its lantern hangs from: how long until it is back
@@ -547,26 +557,26 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
     const float env = filterEnv(in);
     const float base = 9.965784f * u01(in.cutoff);   // as it is set: the lantern and the marks stay there
     const float oct1 = 9.965784f * u01(v[px::CUTOFF]) + 7.0f * u01(v[px::FENV]) * env;   // ... and the lights go where it sounds
-    auto stepped = [](float oct) { return cutHz((float)iround(oct * 24.0f) / 24.0f); };   // half semitones: a slow fall doesn't redraw every frame
+    auto stepped = [](float oct) { return cutHz((float)iround(oct * 96.0f) / 96.0f); };   // a pixel: a slow fall glides, and one that has as good as ended sends nothing
     const float fc1 = stepped(oct1);
     const bool on2 = v[px::F2_TYPE] > 0;
     const float fc2 = stepped(oct1 + (float)v[px::F2_CUT] / 120.0f + 7.0f * u01(v[px::F2_ENV]) * env);
     const bool par = v[px::F2_ROUTE] > 0;
     const scenes::Turn turn{in.turnMs, in.turnWay};
     const Kinds kinds(in, second ? px::F2_TYPE : px::FTYPE);
-    int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;   // an art pixel each; laid out in gColumns.b to be drawn
-    auto across = [&](const int16_t* y) { for (int i = 0; i < kWidth; ++i) gColumns.b[i] = y[i / kPx]; return gColumns.b; };
+    int16_t *const ys = gColumns.a, *const y1 = ys + kCols, *const tall = y1 + kCols;   // one for each art pixel, the curves in 1/kFine px; laid out in gColumns.b to be drawn
+    auto across = [&](const int16_t* y) { return smoothly(gColumns.b, [y](int i) { return (int)y[i]; }); };
     const bool other = on2 || second;   // the thin curve is drawn
     for (int i = 0; i < kCols; ++i) {
         const float f = hzAt(i * kPx);
         ys[i] = (int16_t)kinds.y([&](const int16_t* p) {
             const C a = one(p, f, fc1);
-            if (p[px::F2_TYPE] <= 0) return dbY(a);
+            if (p[px::F2_TYPE] <= 0) return dbFine(a);
             const C b = two(p, f, fc2);
             const float g1 = 1.0f - u01(v[px::F2_BAL]);
-            return dbY(par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b));
+            return dbFine(par ? C{a.re * g1 + b.re, a.im * g1 + b.im} : mul(a, b));
         });
-        if (other) y1[i] = (int16_t)kinds.y([&](const int16_t* p) { return dbY(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1)); });   // the thin curve: the other filter alone
+        if (other) y1[i] = (int16_t)kinds.y([&](const int16_t* p) { return dbFine(second && p[px::F2_TYPE] > 0 ? two(p, f, fc2) : one(p, f, fc1)); });   // the thin curve: the other filter alone
     }
     constexpr float kNote = 110.0f;   // A2: a note whose harmonics fill the picture
     const scenes::Passing light(xOfHz(kNote), in.moves.runMs, level(in));   // the note on its way through, from its fundamental up
@@ -588,7 +598,7 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
         constexpr int kNotch = 3 * kStep;   // a bar goes up and down by this much, so a small move of the curve redraws few of them
         for (int n = 1; n <= kHarmonics; ++n) {
             const int x = art::snap(xOfHz(kNote * (float)n));
-            const int full = gWaves.b.y[n - 1] * kStep, thru = full - (ys[x / kPx] - (kTop + 130)) / kNotch * kNotch;
+            const int full = gWaves.b.y[n - 1] * kStep, thru = full - (px16(ys[x / kPx]) - (kTop + 130)) / kNotch * kNotch;
             if (full <= 0) continue;
             cv.fill(x, kBase - full, kStep, full, 0x24384c);
             const int lit = thru < kTall ? thru : kTall;
@@ -597,53 +607,50 @@ void filterFace(Canvas& cv, const PrismFaceIn& in, bool second) {
             cv.fill(x, kBase - lit, kStep, lit, light.lights(x) ? mix(in.acc, kHot, 170) : mix(in.acc, kNight, 150));
         }
     }
-    const auto firstAt = [&](float fc, int16_t* y) { for (int i = 0; i < kCols; ++i) y[i] = (int16_t)kinds.firstY(hzAt(i * kPx), fc); };
     Band lights[3];   // count-ok: the lane's colour (or the page's), green, violet
+    int16_t* const hem = gColumns.b + 2 * kCols;   // whole rows (rays() lays out in the two before it)
     const auto lit = [&](float more) {   // the lights on the curve, burning higher and further up through each other by `more`
         lights[0].to += 0.4f * more;
         lights[1].to += 0.26f * more;
         for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((float)tall[i] * (1.0f + 0.5f * more));
-        rays(cv, ys, tall, lights, 3);
+        for (int i = 0; i < kCols; ++i) hem[i] = (int16_t)px16(ys[i]);
+        rays(cv, hem, tall, lights, 3);
     };
     if (!second) {
         // the lights stand on the curve: what gets through burns, the louder the higher, and what is cut is night
         if (v[px::FENV] && !in.playing) {   // where a hit throws the curve: the same lights, faint, waiting there
             const float fc = cutHz(base + 7.0f * u01(v[px::FENV]));
-            int16_t* const then = gColumns.b + 2 * kCols;   // (rays() lays out in the two before it)
-            firstAt(fc, then);
-            for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)((kBase - then[i]) * 2 / 5);
+            for (int i = 0; i < kCols; ++i) hem[i] = (int16_t)kinds.firstY(hzAt(i * kPx), fc), tall[i] = (int16_t)((kBase - hem[i]) * 2 / 5);
             const Band ghost[] = {{0.5f, mix(kHighViolet, kNight, 95), mix(kHighViolet, kNight, 70)}, {1.0f, mix(kHighViolet, kNight, 55), mix(kHighViolet, kNight, 35)}};
-            rays(cv, then, tall, ghost, 2);
+            rays(cv, hem, tall, ghost, 2);
         }
         for (int i = 0; i < kCols; ++i) {
-            const int over = kTop + 130 - ys[i];   // what RESO lifts over the rest burns highest
-            tall[i] = (int16_t)((kBase - ys[i]) * 2 / 5 + (over > 0 ? over * 2 : 0));
+            const int y = px16(ys[i]), over = kTop + 130 - y;   // what RESO lifts over the rest burns highest
+            tall[i] = (int16_t)((kBase - y) * 2 / 5 + (over > 0 ? over * 2 : 0));
         }
         burn(tall, turn, light.lights(light.from) ? (light.from + light.to) / 2 / kPx : -1000, (float)(light.to - light.from) / 144.0f);
         lightsOf(in.acc, lights);
         lit(u01(driveSeen(v)));   // DRIVE: the lane's own colour burns up through the others
         if (v[px::KEYTRK]) for (int o = -2; o <= 2; o += 4) {   // count-ok: KEY TRACK, the same curve for the lowest key and the highest
-            int16_t* const far = gColumns.b;
-            firstAt(cutHz(base + u01(v[px::KEYTRK]) * (float)o), far);
-            for (int i = kWidth - 1; i >= 0; --i) far[i] = far[i / kPx];
-            cv.curve(0, far, kWidth, 3, o < 0 ? 0x8a7a58 : 0xc8a868);
+            const float fc = cutHz(base + u01(v[px::KEYTRK]) * (float)o);
+            cv.line(0, smoothly(gColumns.b, [&](int i) { return kinds.firstFine(hzAt(i * kPx), fc); }), kWidth, 3, o < 0 ? 0x8a7a58 : 0xc8a868);
         }
         bayFace(cv, kinds, base);
     }
     else {
-        for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)(12 + (kBase - ys[i]) * 2 / 5);
+        for (int i = 0; i < kCols; ++i) tall[i] = (int16_t)(12 + (kBase - px16(ys[i])) * 2 / 5);
         burn(tall, turn, -1000, 0.0f);
         nightLightsOf(in.acc, lights);
         lit((float)v[px::ENV_TIMB] * 0.001f * (in.playing ? env : 1.0f));   // ENV>TIMBRE: the tone brightens with each note (or dulls), and the lights with it
         if (on2) secondMarks(cv, kinds, base + (float)v[px::F2_CUT] / 120.0f, in.playing);
     }
-    if (other) cv.curve(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
-    cv.curve(0, across(ys), kWidth, 5, mix(in.acc, kHot, 120));
-    light.draw(cv, gColumns.b, kBase, kHot);
+    if (other) cv.line(0, across(y1), kWidth, 2, second && on2 ? kTwo : kOff);
+    cv.line(0, across(ys), kWidth, 4, mix(in.acc, kHot, 120));
+    light.draw(cv, gColumns.b, kBase * kFine, kHot);
     constexpr int kAdded = 14;
     for (int n = 0; n < kAdded && !second; ++n) {
         const int h = (driveSeen(v) / 4 + n) / kAdded, x = 90 + n * 60;   // each click but a few raises one of them
-        if (h > 0) cv.fill(x, ys[x / kPx] - h, kPx, h, kHot);
+        if (h > 0) cv.fill(x, px16(ys[x / kPx]) - h, kPx, h, kHot);
     }
     if (!second) flag(cv, in, in.playing ? 0.55f + 0.45f * env : 1.0f);
     if (!second && in.cast) {   // the fox sits by the lantern and looks up at what a note lights; when CUTOFF moves the lantern it runs after it
@@ -685,13 +692,14 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
         if (ring || t < hold) return x;
         return (s + (1.0f - s) * expf(-6.9078f * (hold - a) / d)) * expf(-6.9078f * (t - hold) / r);
     };
-    auto yOf = [&](float e) { return floorY - art::snap(iround(powf(clampf(e, 0.0f, 1.0f), 0.6f) * (float)(floorY - ceilY))); };
+    auto fineOf = [&](float e) { return floorY * kFine - iround(powf(clampf(e, 0.0f, 1.0f), 0.6f) * (float)((floorY - ceilY) * kFine)); };
+    auto yOf = [&](float e) { return floorY - art::snap(floorY - px16(fineOf(e))); };
     constexpr int x0 = 24, w = kWidth - 2 * x0;
     auto yAt = [&](int x) { return yOf(at((float)(x / kPx * kPx) * total / (float)w)); };
     lightsOn(cv, in.acc, scenes::Turn{in.turnMs, in.turnWay}, x0, w, floorY, 0.35f, yAt);
     int16_t* const ys = gColumns.a;
-    for (int x = 0; x < w; ++x) ys[x] = (int16_t)yAt(x);
-    cv.curve(x0, ys, w, 4, in.acc);
+    for (int x = 0; x < w; ++x) ys[x] = (int16_t)fineOf(at((float)x * total / (float)w));
+    cv.line(x0, ys, w, 4, in.acc);
     if (!ring) {
         const int hx = x0 + iround(hold / total * (float)w);
         art::dots(cv, hx, ceilY, hx, floorY, 12, kDim);
@@ -702,7 +710,7 @@ void ampFace(Canvas& cv, const PrismFaceIn& in) {
     }
     if (in.playing && (float)in.ageMs < total) {
         const int bx = (int)((float)in.ageMs / total * (float)w);
-        art::disc(cv, x0 + bx, ys[bx < w ? bx : w - 1], 9, kHot);
+        art::disc(cv, x0 + bx, px16(ys[bx < w ? bx : w - 1]), 9, kHot, 255, true);
     }
     // 20 Hz .. 20 kHz
     auto fx = [](int hz) { return x0 + art::snap(xOfHz((float)(hz < 20 ? 20 : hz)) * w / kWidth); };

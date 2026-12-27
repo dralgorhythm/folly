@@ -68,8 +68,8 @@ void Surface::shape(float off, float own) const {
             held = worn(raw(at, off, own));
         }
         const float h = w.mix < 1.0f ? held * w.mix + (1.0f - w.mix) * raw(x, off, own) : held;
-        const int y = clampi(kFlat - nearest(h + lift), kHigh, kLow);
-        if (i) for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = last;   // (in art pixels across; up and down it goes by one, so that it moves smoothly)
+        const int y = clampi(kFlat * kFine - nearest((float)kFine * (h + lift)), kHigh * kFine, kLow * kFine);
+        if (i) for (int k = 0; k < kStep; ++k) ys[(i - 1) * kStep + k] = (int16_t)(last + (y - last) * k / kStep);
         last = (int16_t)y;
     }
 }
@@ -83,7 +83,7 @@ void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha
         uint8_t* const pick = gColumns.pick;
         const int n = cols(), floor_ = kMainTop + kMainH;
         for (int i = 0; i < n; ++i) { ys[i] = ys[i * kStep]; pick[i] = 0; }   // a value a column while the light is drawn
-        for (int i = 0; i < n; ++i) from[i] = ys[i];
+        for (int i = 0; i < n; ++i) from[i] = (int16_t)(rowOf(ys[i]));
         for (int k = 0; k < 3; ++k) {   // count-ok: the falls
             for (int i = 0; i < n; ++i) {
                 const int rest = clampi(kFlat - nearest(kPerDb * (float)gColumns.b[i] / 256.0f + lift), kHigh, kLow), y = (rest / kRung + kFalls[k]) * kRung + kRays[(i / 5 + i / 80 * 5 + 5 * k) & 15] * kStep;
@@ -94,15 +94,20 @@ void Surface::line(Canvas& cv, int thick, uint32_t ink, uint32_t fill, int alpha
             from = foot;
             foot = last;
         }
-        for (int i = n - 1; i >= 0; --i) for (int k = kStep - 1; k >= 0; --k) ys[i * kStep + k] = ys[i];
+        for (int i = n - 1; i >= 0; --i) {
+            const int at = ys[i], next = i + 1 < n ? ys[(i + 1) * kStep] : at;
+            for (int k = kStep - 1; k >= 0; --k) ys[i * kStep + k] = (int16_t)(at + (next - at) * k / kStep);
+        }
     }
-    cv.curve(left, ys, cols() * kStep, thick, ink);
+    cv.line(left, ys, cols() * kStep, thick, ink);
 }
 
 void Surface::strand(Canvas& cv, const FilterShape& s, float oct, float stray, uint32_t ink) const {
     tone(s, oct);
     shape(34.0f * stray, 1.9f * stray);
-    line(cv, kStep, ink);
+    const int n = cols() * kStep;
+    for (int i = 0; i < n; ++i) gColumns.a[i] = i % kStep ? gColumns.a[i - 1] : (int16_t)rowOf(gColumns.a[i]);
+    cv.curve(left, gColumns.a, n, kStep, ink);   // (what could be heard, or was: only the sound itself is soft, and that costs)
 }
 
 void Surface::frayed(Canvas& cv, const FilterShape& s, float drift, uint32_t ink) const {
@@ -115,9 +120,9 @@ void Surface::flames(Canvas& cv, float drive, uint32_t c, int every) const {
     const int16_t* const ys = gColumns.a;
     for (int i = left + 2 * kStep, k = 0; i < kWidth; i += every, ++k) {
         const float lick = 0.62f + 0.38f * sinf((float)(m.runMs % 6283u) * 0.007f + (float)((k * 5) % 7));
-        const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), top = clampi(ys[i] - tall, kHigh, kLow);
-        if (ys[i] <= top || ys[i] >= kLow) continue;
-        const int half = (ys[i] - top) / 2 / kStep * kStep, foot = ys[i] - half, tip = top / kStep * kStep;   // a tongue: broad at its foot
+        const int tall = nearest(78.0f * drive * lick * flare * (0.6f + 0.4f * (float)((k * 3) % 5) / 4.0f)), y = rowOf(ys[i]), top = clampi(y - tall, kHigh, kLow);
+        if (y <= top || y >= kLow) continue;
+        const int half = (y - top) / 2 / kStep * kStep, foot = y - half, tip = top / kStep * kStep;   // a tongue: broad at its foot
         cv.fill(i - kStep, foot, 3 * kStep, half, c, 170);
         cv.fill(i, tip, kStep, foot - tip, c, 170);
     }
