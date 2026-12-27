@@ -649,7 +649,7 @@ int main() {
         // and this walks the registry to see that it is: every engine there is, by itself, a new one too, with any int16 in every parameter, by each way a
         // sound is compiled (the lane's own patch, a note's locks, a patch made a step ahead). MODAL never came back from the first three (#2165).
         alarm(240);
-        static const int16_t kNeverCameBack[][16] = {   // count-ok: MODAL's sixteen
+        static const int16_t kNeverCameBack[][16] = {
             {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
             {650, 0, 0, 0, 1, 0, 0, 266, 508, 301, 6645, 30, 2, 80, 399, 0},
             {550, 60, 8, 200, 4, 600, 1000, 3200, 150, 400, 8000, 60, 0, 135, 0, 0}};
@@ -731,7 +731,7 @@ int main() {
             }
         }
         std::printf("  values outside their knobs' ranges: %d engines, %d sounds, %d values outside, all came back\n", engines, trials, outside);
-        CHECK(engines >= 8 && outside > 15000);   // count-ok: the engines there are, and that the trials were outside at all
+        CHECK(engines >= 8 && outside > 15000);   // the engines there are, and that the trials were outside at all
         alarm(0);
     }
     std::printf("%d checks, %d failed\n", gChecks, gFail);

@@ -1257,7 +1257,7 @@ int main(int argc, char** argv) {
                 lane.lay();
                 const Heard h = play(lane, kind, 0.25f);
                 if (h.sane) continue;
-                if (++bad <= 12) {   // count-ok: enough to read
+                if (++bad <= 12) {   // enough to read
                     printf("     %s, %s: a sample that is no number:", d.name, what);
                     for (int i = 0; i < d.nParams; ++i) if (v[i] < d.params[i].lo || v[i] > d.params[i].hi) printf(" %s=%d", d.params[i].name, v[i]);
                     printf("\n");
