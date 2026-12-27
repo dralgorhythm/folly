@@ -31,7 +31,7 @@ void Ui::midiIn(const midi::Event& e) {
             learnFrom(e.data1, e.channel, e.data2);
             return;
         }
-        if (const int half = midi::ControlMap::halfOf(movedCc_.cc) == e.data1 && near && learned_.find(e.data1, e.channel) < 0 ? learned_.find(movedCc_.cc, e.channel) : -1; half >= 0 && learnedDue_)
+        if (const int half = midi::ControlMap::halfOf(movedCc_.cc) == e.data1 && near && learned_.find(e.data1, e.channel) < 0 ? learned_.find(movedCc_.cc, e.channel) : -1; half >= 0 && clock_.nowMs() - learnedAt_ < kHalfMs)
             learned_.at(half).cc = e.data1;   // (taught by its fine half, that came first)
         const int i = learned_.find(e.data1, e.channel);   // (before the map: a controller the player gave a knob has no other job)
         movedCc_ = {e.data1, e.channel, clock_.nowMs()};
@@ -277,6 +277,7 @@ void Ui::learnFrom(int cc, int channel, int value) {
     const bool leaves = had >= 0 && !(learned_.at(had).knob == r);
     if (!learned_.learn(cc, channel, r)) { say(Toast::ControllersFull); return; }
     learned_.at(learned_.count() - 1).last = (int8_t)value;
+    learnedAt_ = clock_.nowMs();
     learnedDue_ = true;
     toasts_.pressed();
     say(leaves ? Toast::ControllerLeaves : Toast::ControllerHas, learnName_.c_str(), cc);

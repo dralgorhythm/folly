@@ -45,7 +45,7 @@ struct Follower {
     struct Note { double at; int ticks, ch, note; };   // `ticks`: the clocks since START when it came (the first is the first step)
     std::vector<Note> notes;
     std::vector<double> clocks;   // when each came
-    int ticks = 0, starts = 0, stops = 0, out[16][128] = {};
+    int ticks = 0, starts = 0, stops = 0, out[16][128] = {}, pedal[16] = {};
     bool running = false;
     std::vector<std::pair<int, int>> patches;   // a program change: its channel and its number, from 0
     void bytes(const uint8_t* b, int n, double now) {
@@ -60,6 +60,7 @@ struct Follower {
             const int ch = b[0] & 15, what = b[0] >> 4;
             if (what == 9 && b[2]) { ++out[ch][b[1]]; notes.push_back({now, ticks, ch, b[1]}); }
             else if (what == 8 || what == 9) out[ch][b[1]] = 0;
+            else if (what == 11 && b[1] == 64) pedal[ch] = b[2];
         }
     }
     int hanging() const { int n = 0; for (auto& c : out) for (int k : c) n += k != 0; return n; }
@@ -1342,9 +1343,9 @@ static void attacked() {
         Rig r(*a);
         r.tp->wires.set(Wire::KeysPlay, 0); r.tp->wires.set(Wire::Thru, 1);
         r.send(midi::Type::NoteOn, 4, 64, 100); r.send(midi::Type::ControlChange, 4, 64, 127); r.send(midi::Type::PitchBend, 4, 0, 90); r.blocks(20);
-        ok(r.f.out[4][64] && r.inst->activeVoices(r.ui->part()) > 0, "(it sounds here and on the next machine)");
+        ok(r.f.out[4][64] && r.f.pedal[4] && r.inst->activeVoices(r.ui->part()) > 0, "(it sounds here and on the next machine)");
         r.key(Key::Stop); r.seconds(20);
-        ok(!r.f.out[4][64], "STOP ends it on the machine THRU goes to");
+        ok(!r.f.out[4][64] && !r.f.pedal[4], "STOP ends it on the machine THRU goes to, its pedal too");
         ok(r.inst->activeVoices(r.ui->part()) == 0, "and here");
     }
     {   // keys held on a lane another machine plays, while songs come in
@@ -1425,6 +1426,13 @@ static void attacked() {
             r.ui->midiIn({midi::Type::ControlChange, 2, 52, 91});
             ok(!r.ui->toast() || !strstr(r.ui->toast(), "INTO"), "and throws no lane");
         }
+        Rig r(*a);   // a box whose knobs are 32 apart: the one taught keeps its number, whoever moves with it later
+        r.key(Key::Lane); r.ui->keyDown(Key::Info); r.ui->turn(5, 1); r.ui->keyUp(Key::Info); r.blocks(2);
+        r.ui->midiIn({midi::Type::ControlChange, 2, 52, 90});
+        r.seconds(0.5);
+        r.ui->midiIn({midi::Type::ControlChange, 2, 52, 91});
+        r.ui->midiIn({midi::Type::ControlChange, 2, 20, 91});
+        ok(r.ui->controllers().count() == 1 && r.ui->controllers().at(0).cc == 52, "a knob on CC 52 keeps it when CC 20 moves with it");
     }
 }
 
