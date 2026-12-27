@@ -16,7 +16,7 @@ differ from a row, fix the row. `tools/doc_refs.py` fails on a citation that has
 | L6 | A world publishes three readings, 0 to 65535 read as 0 to 1, never floats. World zero (the transport) gives bar position, beat pulse and Energy |
 | L7 | EXCITE and BODY belong to the engine. COLOUR is one shared stage (filter, drive, level, pan, sends) that runs once a lane, after its voices are summed, and each part of it costs nothing when neutral |
 | L8 | A sound has four movers (`app/Mover.h`). Each has a source (one of seven waves, a world's reading, world zero's, a hit's velocity or value, MIDI's wheel or pressure, another lane's hits), a target (one of the engine's own points, the lane's PITCH, FILTER, LEVEL, PAN, LOW, MID, HIGH, COMP, PUMP or a send, or a value of one of its three effects) and a DEPTH; readings are followed smoothly, per hit or per bar. MOD is their page |
-| L9 | Lane keys on HOME play and select; SHIFT + key selects silently. MIX's do too while nothing plays, and select silently while it does (SHIFT + key is solo there). Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
+| L9 | The ten lane keys are the ten lanes on every page: a key plays its lane and selects it, SHIFT + key selects silently, and on MIX and the whole mix's pages both are silent. A held key lends them its own things (STEPS, NOTES, HARMONY, HOME's Grounds, the hand, a World); SHIFT with STEPS, NOTES, HARMONY or WORLD keeps them so, until L, the same again or a page they don't fit. Velocity is fixed, with accent while FILL is held. While REC is held or latched, what you play is written |
 | L10 | The panel map: what each key opens. `app/KeyMap.h` is the truth, `docs/KEYMAP.md` prints it |
 | L11 | What the redesign cut: parts and the PART key, patterns 1 to 16, the GLOBAL page, the mixer's four views |
 | L12 | TEMP takes knob turns on sound, world, mix and effects; never tempo, model or source changes, never key presses. Letting go sends everything home on one landing: PUNCH (a hard cut, the default) or GLIDE |
@@ -87,7 +87,7 @@ Decided by ear or eye, so a change to one is a question for the owner, not a ref
 | 14, 14.2 | Harmony: one chord the whole band hears. PITCH says how a lane follows: FREE, KEY (a degree of the scale), CHORD (a chord tone), or AUTO by the sound's role. STRAY lets a note land one step off |
 | 14.3 | A Ground's progression: chord slots as degrees, RATE, LENGTH, WANDER, BORROW from the parallel scale, and what moves it on |
 | 14.4 | A world's hit value becomes melody through BASE and RANGE |
-| 14.5 | Playing harmony: hold HARMONY and the lane keys are chords; TURNAROUND; notes on NOTES' lane keys |
+| 14.5 | Playing harmony: hold HARMONY and the lane keys are chords, NOTES and they are notes; REC writes them; TURNAROUND |
 | 14.6, 14.7 | Libraries of progressions; what harmony costs (a table lookup when a note starts) |
 | 15 | Phrases: a lane's worth of steps, read-only, scrolled while the band plays. PRINT makes one your own |
 | 16, 16.1 | Sound content: what a set of sounds is for |

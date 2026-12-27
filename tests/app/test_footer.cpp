@@ -245,22 +245,21 @@ void recIsTrue() {
 
 void placeStays() {
     enum { On, Armed, Take };
-    for (const bool full : {false, true}) for (const int how : {On, Armed, Take})   // `full`: with SOLO on and KEYS playing the lane, too
+    for (const bool full : {false, true}) for (const int how : {On, Armed, Take})   // `full`: with KEYS playing the lane, too
         everyPage([&](const auto& open, const std::string& way) {
             Rig r;
             makeDemo(*r.pj);
             r.ui->layerDown(9); r.ui->layerUp(9);   // the longest lane number
             if (how == Take) { r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right); }
-            if (full) { r.key(Key::Mixer); r.ui->keyDown(Key::Shift); r.ui->layerDown(9); r.ui->layerUp(9); r.key(Key::Osc2); r.ui->keyUp(Key::Shift); ok(r.ui->soloing(), "(SOLO is on)"); if (how == Take) { r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right); } }
+            if (full) { r.key(Key::Mixer); r.ui->keyDown(Key::Shift); r.ui->layerDown(9); r.ui->layerUp(9); r.key(Key::Osc2); r.ui->keyUp(Key::Shift); if (how == Take) { r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right); } }
             r.key(Key::Rec);
             if (how != Armed) r.play(300);
             open(r);
             if (r.ui->place() == Place::Count || r.ui->hushed()) return;
-            const std::string in = std::string(how == On ? "REC on" : how == Armed ? "REC armed" : "a take") + (full ? ", SOLO, KEYS, " : ", ") + viewOf(r.ui->place()).name + " (" + way + "): ";
+            const std::string in = std::string(how == On ? "REC on" : how == Armed ? "REC armed" : "a take") + (full ? ", KEYS, " : ", ") + viewOf(r.ui->place()).name + " (" + way + "): ";
             const auto whole = [&](const std::string& s, const char* what) {
                 ok(!has(s, "\xE2\x80\xA6"), in + what + " nothing is cut: " + s);
                 ok(has(s, how == Armed ? "REC \xE2\x96\xB6|" : "REC|"), in + what + " REC is there: " + s);
-                if (full) ok(has(s, "SOLO|"), in + what + " SOLO is there: " + s);
             };
             const std::string s = seat(r);
             whole(s, "the place,");

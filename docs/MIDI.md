@@ -1,6 +1,6 @@
 # MIDI DIN control
 
-How the four sockets are used is on CABLES (nine dots and INFO), and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
+How the four sockets are used is on CABLES (nine dots and PROJECTS), and with KNOBS held (`app/Wires.h`). It belongs to the instrument: no song changes it, and it is kept
 in `MY FOLLY/CABLES.TXT`. On CABLES, UNDO takes back the last turn there (a run of turns within a second is one), and CLEAR, pressed
 again when it asks, puts every socket as a new instrument has it. Anywhere else UNDO is the song's: straight after one of these knobs it says so, and what in the song it would take back if pressed again.
 
@@ -43,7 +43,7 @@ screen. A held key ends on the lane where it began.
 
 ## What a lane sends
 
-LANES (nine dots and INFO, then FACE ON) has it, and it is the song's (`Sound::out`, app/Model.h). Every setting starts as nothing changed, so an older song sends what it
+LANES (nine dots and PROJECTS, then FACE ON) has it, and it is the song's (`Sound::out`, app/Model.h). Every setting starts as nothing changed, so an older song sends what it
 always did.
 
 - **SENDS TO** is the channel its notes go out on. The first click goes on from the channel it shows. `SAME` is the one it hears on, or a free one for a tune on lanes 8 to 10 (app/MidiMap.h).
@@ -149,7 +149,7 @@ Hold INFO's key, turn the knob, then move the controller. The knob itself stays 
   rests at 64. It jumps to where the controller is.
 - **TEMP held**, a controller's moves go home on release like any knob's. UNDO takes a sweep back as one.
 - **To forget:** hold INFO's key, turn the knob, press the small ring. A knob that has none says so, and the lane keeps its steps.
-- One controller a knob, one knob a controller, 32 in all. TAUGHT (nine dots and INFO, then FACE ON twice) lists them, each by the name and the page the knob has on the panel; one that has learned nothing is named at the foot with its job from the table above, if it has one; a controller that is moved comes to its row, and CLEAR, pressed again when it asks, forgets the row (UNDO, straight after, brings it back). The knob beside ROW is the row's own, so it can be set from there; the mark on a row's bar is where that knob stands, the bar where its controller does. They belong to the instrument, not the song, and are kept in `MY FOLLY/MIDI.TXT` (written once you stop).
+- One controller a knob, one knob a controller, 32 in all. TAUGHT (nine dots and PROJECTS, then FACE ON twice) lists them, each by the name and the page the knob has on the panel; one that has learned nothing is named at the foot with its job from the table above, if it has one; a controller that is moved comes to its row, and CLEAR, pressed again when it asks, forgets the row (UNDO, straight after, brings it back). The knob beside ROW is the row's own, so it can be set from there; the mark on a row's bar is where that knob stands, the bar where its controller does. They belong to the instrument, not the song, and are kept in `MY FOLLY/MIDI.TXT` (written once you stop).
 
 ## MORPH: a pedal into your last TEMP hold
 

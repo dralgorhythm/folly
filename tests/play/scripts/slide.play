@@ -6,7 +6,9 @@ bars 9
 1.1.0 key Shift down
 1.1.0 lane 1 tap
 1.1.1 key Shift up
-1.1.4 key Sub tap              # STEPS
+1.1.4 key Shift down           # STEPS, and the lane keys its steps
+1.1.4 key Sub tap
+1.1.4 key Shift up
 1.1.6 lane 1 tap
 1.1.8 lane 2 tap
 1.1.10 lane 3 tap
@@ -27,7 +29,9 @@ bars 9
 4.3.4 turn 3 14
 4.4.0 shot slides
 5.1.0 turn 3 12                # the last of them slower than the rest
-5.3.0 key Sub tap              # STEPS: the notes join
+5.3.0 key Shift down           # STEPS, the lane keys its steps: the notes join
+5.3.0 key Sub tap
+5.3.0 key Shift up
 5.4.0 shot steps
 6.1.0 lane 2 down              # step 2 shorter: 3 is struck again
 6.1.2 turn 6 -12

@@ -47,7 +47,6 @@ struct Player : Rig {
     LaneHead& head() { return pj->grounds[0].lanes[kLane]; }
     void go(int ms) { for (int t = 0; t < ms; ++t) { seq->process(48, sv.now); ear.now += 48; ++sv.now; ui->tick(); } }
     void pick(int l) { home(); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); }
-    void solo(int l) { key(Key::Mixer); ui->keyDown(Key::Shift); tap(l); ui->keyUp(Key::Shift); pick(kLane); keys(); }
     void keys() { if (ui->mode() == Mode::Play) key(Key::Flt1); shiftKey(Key::Osc2); }   // from HOME by way of EXCITE, where the dot lights notes
     std::string play(std::initializer_list<int> ks) {   // each for 50 ms; the pitches of the lane that sounded
         ear.clear();
@@ -222,9 +221,9 @@ void testRest() {
     ok(r.ui->laneHeard(kLane), "it is not shown as muted");
     r.go(600); r.ear.clear(); r.go(2000);
     ok(count(kLane, 67) >= 3, "a bar after the last key they are back");
-    r.solo(0); r.go(100); r.play({1}); r.ear.clear(); r.go(1500);
-    ok(count(0, -1) >= 2 && count(kLane, -1) == 0, "a solo stays a solo");
-    r.solo(0); r.go(2500);
+    r.pj->sounds[kLane].mute = 1; r.go(100); r.play({1}); r.ear.clear(); r.go(1500);
+    ok(count(0, -1) >= 2 && count(kLane, -1) == 0, "a lane that is muted stays so");
+    r.pj->sounds[kLane].mute = 0; r.go(2500);
     r.key(Key::Rec); r.go(20); r.play({1}); r.go(1900);
     ok(count(kLane, 67) >= 3, "with REC on they sound: the take joins them");
     r.key(Key::Rec); r.go(2500);
@@ -360,13 +359,13 @@ void testHands() {
     r.key(Key::Sub); ok(!r.ui->keysOn(), "STEP: steps"); r.key(Key::Flt1); ok(r.ui->keysOn(), "and back");
     r.ui->keyDown(Key::Lane); r.go(400); r.tap(1); r.ui->keyUp(Key::Lane); r.go(20);
     ok(r.ui->keysOn() && r.ui->place() == Place::Excite, "L held for a Ground: still on");
-    r.key(Key::Lane); ok(!r.ui->keysOn() && has(r.toast(), "KEYS OFF"), "L ends it: " + r.toast());
+    r.key(Key::Lane); ok(!r.ui->keysOn() && has(r.toast(), "KEYS ARE LANES"), "L ends it: " + r.toast());
     r.key(Key::Flt1); ok(!r.ui->keysOn(), "for good");
     r.keys(); r.keys(); ok(!r.ui->keysOn() && r.ui->place() == Place::Excite, "and so does the same press again");
     r.home(); r.shiftKey(Key::Osc2); ok(r.ui->keysOn() && r.ui->mode() == Mode::Notes, "from HOME it opens NOTES, where the keys are notes already");
-    r.shiftKey(Key::Osc2); ok(r.ui->keysOn() && has(r.toast(), "LANE 10"), "and says so there: " + r.toast());
+    r.shiftKey(Key::Osc2); ok(!r.ui->keysOn() && r.ui->mode() == Mode::Notes && has(r.toast(), "KEYS ARE LANES"), "the same again: lanes, and the page stays: " + r.toast());
     r.key(Key::Osc2); ok(!r.ui->keysOn() && r.ui->mode() == Mode::Play, "its key goes back to the page it left");
-    r.pick(0); r.key(Key::Sub); r.ui->layerDown(0); r.key(Key::Flt1); r.ui->layerUp(0);
+    r.pick(0); r.shiftKey(Key::Sub); r.ui->layerDown(0); r.key(Key::Flt1); r.ui->layerUp(0);
     ok(r.ui->lockOpen(), "a step's lock"); r.keys(); ok(!r.ui->lockOpen() && r.ui->keysOn(), "is closed by KEYS");
 }
 

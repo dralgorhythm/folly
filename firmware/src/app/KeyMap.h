@@ -65,8 +65,7 @@ struct Gesture {
 // The keys of the three upper rows on the right, held (not PROJECTS and SOUNDS: a song or a sound taken there belongs to no page that was before)
 inline constexpr const char* kBorrow = "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step";
 
-// ... and of the two pages of a lane's steps
-inline constexpr const char* kPageLanes = "held on: a lane key is that lane, and the page stays";
+// The keys of the two pages of a lane's steps, on their own page
 inline constexpr const char* kWholeLane = "a step picked: the knobs are the whole lane's again. None: back to the page before";
 
 // In panel order: the left keypad, then the right block, then the lane keys. Taken from app::Ui (keyDown, pressKey, the modes' key()).
@@ -189,25 +188,25 @@ inline constexpr Gesture kGestures[] = {
     {Key::ModK, How::Hold, Where::Any, "THROW: + a lane key, the lane full into the shared DELAY while held (SHIFT: REVERB), or what MIX has in their places; the lane key again in the hold latches it, once more lets it go", true},
     {Key::Glob, How::Hold, Where::Any, "the table and the hand on screen; + a lane key, that card lands on the bar line (on the table: lifts)", true},
     {Key::Glob, How::Shift, Where::Any, "+ a lane key: the card lands or lifts on the next step", true, "CARD NOW"},
-    {Key::Info, How::Hold, Where::Any, "HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the chord where you stand on HARMONY, and the lanes that play chords sound it while the key is down", true},
+    {Key::Info, How::Hold, Where::Any, "+ lane keys 1 to 7: the chords I to VII, 8 the last again. Playing, a chord lands on the bar (nine dots too: now), and REC writes it into the slot, or into the song while it plays. Stopped, the lanes that play chords sound it while the key is down, and on HARMONY REC writes it where you stand and you step on", true},
     {Key::Info, How::Hold, Where::Any, "MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned", true},
     {Key::PartK, How::Tap, Where::Sounds, "back to the page before", true},
     {Key::Mixer, How::Hold, Where::Any, kBorrow, true},
     {Key::Osc1, How::Hold, Where::Any, "held, the lane keys send lanes into the World on show, and out of theirs, all on one bar line (again: that lane stays)", true},
-    {Key::Osc2, How::Hold, Where::Any, kBorrow, true},
-    {Key::Osc2, How::Hold, Where::Notes, kPageLanes, true},
+    {Key::Osc2, How::Hold, Where::Any, "+ lane keys: the notes of the lane in hand, 1 to 8 the song's scale from the key note, 9 and 10 an octave down and up (NOTES on a sliced lane: its first ten slices). On a page of its sound the page and its knobs stay; from any other, NOTES is there while it is held", true},
     {Key::Osc2, How::Tap, Where::Notes, kWholeLane, true},
-    {Key::Osc2, How::Shift, Where::Any, "KEYS: on the pages of one lane's sound (EXCITE, BODY, COLOUR, SOUNDS, MOD, FX) the lane keys play it, as they always do on NOTES: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up. From any other page it opens NOTES. Again, or L: the lane keys are the lanes", true, "KEYS"},
-    {Key::Sub, How::Hold, Where::Any, kBorrow, true},
-    {Key::Sub, How::Hold, Where::Step, kPageLanes, true},
+    {Key::Osc2, How::Shift, Where::Any, "the lane keys stay notes, along the pages of the lane's sound too (EXCITE, BODY, COLOUR, SOUNDS, MOD, FX), and nine dots held is then a semitone higher; from any other page it opens NOTES. Again, L tapped, or another page: they are the lanes", true, "NOTE KEYS"},
+    {Key::Sub, How::Hold, Where::Any, "+ lane keys 1 to 8: those of the eight steps on show, on or off, with REC or without; held on, a step's knobs. Let go, the page before is back", true},
     {Key::Sub, How::Tap, Where::Step, kWholeLane, true},
-    {Key::Sub, How::Shift, Where::Step, "back to the music: the page goes with the song again", true, "FOLLOW"},
+    {Key::Sub, How::Shift, Where::Any, "STEPS, and the lane keys stay its steps. Again, L tapped, or another page: they are the lanes", true, "STEP KEYS"},
     {Key::Flt1, How::Hold, Where::Any, kBorrow, true},
     {Key::Flt2, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Shift, Where::Any, "the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Amp, How::Shift, Where::Any, "four movers for the whole mix, in gold; the key alone: the lane's", true, "WHOLE MIX"},
-    {Key::Info, How::Shift, Where::Any, "CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what", true, "CABLES"},
+    {Key::Info, How::Shift, Where::Any, "HARMONY, and the lane keys stay its chords. Again, L tapped, or another page: they are the lanes", true, "CHORD KEYS"},
+    {Key::File, How::Shift, Where::Any, "CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what", true, "CABLES"},
+    {Key::Osc1, How::Shift, Where::Any, "WORLD, and the lane keys stay the things of a World that has some to play (SWITCHYARD's doors). Again, L tapped, or another page: they are the lanes", true, "DOOR KEYS"},
     {Key::ModK, How::Shift, Where::Any, "the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Mixer, How::Shift, Where::Any, "the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},
@@ -215,23 +214,13 @@ inline constexpr Gesture kGestures[] = {
     {Key::SongK, How::Tap, Where::Any, "undo: what still waits for the bar, then every press and every turn, the last first", true},
     {Key::SongK, How::Shift, Where::Any, "redo what undo took back", true, "REDO"},
     {Key::Shift, How::Hold, Where::Any, "the other half of a key (SHIFT + it)", true},
-    {kLaneKeys, How::Tap, Where::Home, "play the lane's sound and select the lane", true},
-    {kLaneKeys, How::Shift, Where::Home, "select the lane without playing it", true, "SELECT"},
-    {kLaneKeys, How::Tap, Where::Sounding, "play the lane's sound and select the lane (nine dots held: select it in silence)", true},
-    {kLaneKeys, How::Tap, Where::Table, "the hand's cards: key n lands card n on the bar, or lifts it when it is down", true},
-    {kLaneKeys, How::Shift, Where::Table, "the hand's card lands or lifts now", true, "NOW"},
-    {kLaneKeys, How::Tap, Where::Harmony, "keys 1-7 play chords I-VII on the bar, 8 the last again, 9 and 10 move the key, as with I held; stopped, they write the chord where you stand and you step on (at the NEXT berth one more is tied up), and the lanes that play chords sound it while the key is down", true},
-    {kLaneKeys, How::Shift, Where::Harmony, "playing, the chord plays now; stopped, you go to that chord of the jetty", true, "NOW / GO TO"},
-    {kLaneKeys, How::Tap, Where::Step, "1 to 8 are the eight steps on show, on or off", true},
-    {kLaneKeys, How::Tap, Where::Notes, "play the lane: 1 to 8 the song's scale from the key note, nine dots held a semitone higher, 9 and 10 an octave down and up (a sliced lane: its first ten slices). A hit picked takes the note; REC on writes, playing where it falls, stopped one step after another", true},
-    {kLaneKeys, How::Hold, Where::Step, "a step, or several: the knobs are theirs alone, and stay so until the page's key, a tap or an arrow; meanwhile the arrows make them longer or shorter, + and \xE2\x88\x92 go an octave (on a sliced lane four slices), and C, P and the small ring work on them", true},
-    {kLaneKeys, How::Shift, Where::Step, "select the lane", true},
-    {kLaneKeys, How::Tap, Where::Any, "select the lane, in silence", true},
-    {kLaneKeys, How::Tap, Where::Mix, "select the lane; while nothing plays, hear its sound too", true},
+    {kLaneKeys, How::Tap, Where::Any, "play the lane's sound and select the lane, on every page (REC on: it is recorded), until another key is held or nine dots has turned them", true},
+    {kLaneKeys, How::Shift, Where::Any, "select the lane without a sound (while they are notes: a semitone higher)", true, "SELECT"},
+    {kLaneKeys, How::Tap, Where::Mix, "select the lane, in silence; so it is on every page of the whole mix, in gold", true},
     {kLaneKeys, How::Hold, Where::Mix, "several at once: the knobs in the lane's colour turn those lanes together, each from where it is", true},
-    {kLaneKeys, How::Shift, Where::Mix, "solo: hear that lane alone, with any others picked so; again: no more. It stays on other pages until it is let go", true, "SOLO"},
+    {kLaneKeys, How::Hold, Where::Step, "as steps, one or several: the knobs are theirs alone, and stay so until the page's key, a tap or an arrow; meanwhile the arrows make them longer or shorter, + and \xE2\x88\x92 go an octave (on a sliced lane four slices), and C, P and the small ring work on them", true},
+    {kLaneKeys, How::Tap, Where::Notes, "as notes: play the lane. A hit picked takes the note; REC on writes, playing where it falls, stopped one step after another", true},
     {kLaneKeys, How::Tap, Where::Evening, "knock back: the lane plays, and while the song is stopped it is answered", true},
-    {kLaneKeys, How::Shift, Where::Evening, "select the lane without playing it", true, "SELECT"},
 };
 inline constexpr int kGestureCount = (int)(sizeof(kGestures) / sizeof(kGestures[0]));
 

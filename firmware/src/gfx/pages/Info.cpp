@@ -307,7 +307,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     // the shelf: what a lane key does now, and the chord each one is
     cv.fill(24, kShelfY, 912, 34, 0x0c0c18, 255, 8);
     cv.stroke(24, kShelfY, 912, 34, 1, kLine, false, 255, 8);
-    cv.text(F::kMono400_16, 38, kShelfY + 8, live ? "A KEY PLAYS IT" : cur == len ? "A KEY TIES ONE UP" : "A KEY WRITES HERE", kDim);
+    cv.text(F::kMono400_16, 38, kShelfY + 8, ui.keysAre() != app::KeysAre::Chords && !ui.harmonyHeld() ? "HOLD I: KEYS ARE" : live ? "A KEY PLAYS IT" : !ui.recOn() ? "A KEY IS HEARD" : cur == len ? "A KEY TIES ONE UP" : "A KEY WRITES HERE", kInk);
     const ChordLook& at = looks[ui.harmonySlot()];
     constexpr int kKeyX = 236, kKeyW = 86;
     for (int d = 0; d <= kDegrees; ++d) {

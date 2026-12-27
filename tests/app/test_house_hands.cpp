@@ -21,7 +21,7 @@ struct Hands : Rig {
             for (int i = 0; i < kMaxSteps; ++i) { freshStep(st(k, i), 16); if (i % 4 == 0) setStepOn(st(k, i), true); }
         }
         ui->layerDown(l); ui->layerUp(l);
-        key(Key::Sub);
+        shiftKey(Key::Sub);
         rests();
         if (!playing) return;
         play(1);
@@ -140,7 +140,7 @@ void wrongOrder() {
     h.ui->keyDown(Key::Clear); h.ms(300); h.ui->layerDown(4); h.ms(60); h.ui->layerUp(4); h.ui->keyUp(Key::Clear); h.ms(50);
     CHECK(!stepOn(h.st(4, 0)) && stepOn(h.st(0, 4)), "held first: lane 5");
     Hands n(0);   // on NOTES a key is no step: the wrong note goes, and the right one is the hit's, however close
-    n.press(Key::Osc2); n.press(Key::Right); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
+    n.shiftKey(Key::Osc2); n.press(Key::Right); n.ui->layerDown(3); n.ms(60); n.ui->layerUp(3); n.ms(300);
     n.ui->keyDown(Key::Clear); n.ms(30); n.ui->layerDown(6); n.ms(40); n.ui->layerUp(6); n.ms(20); n.ui->keyUp(Key::Clear); n.ms(50);
     CHECK(stepOn(n.st(6, 0)) && stepOn(n.st(0, 0)) && n.notch(0, 0) == 11, "NOTES: the ring, then the right note at once (%d)", n.notch(0, 0));
 }
@@ -187,7 +187,7 @@ void legato() {
     for (const int gap : {40, 90, 250}) for (const int over : {-20, 10, 30}) {
         Hands h(0);
         for (int i = 0; i < kMaxSteps; ++i) setStepOn(h.st(0, i), false);
-        h.press(Key::Osc2); h.press(Key::Rec);   // (stopped with REC on: a key writes the step after the last)
+        h.shiftKey(Key::Osc2); h.press(Key::Rec);   // (stopped with REC on: a key writes the step after the last)
         const int white[] = {0, 2, 4, 5, 7, 9, 11, 12};
         const int tune[] = {2, 4, 6, 4, 2, 0};
         int last = -1;

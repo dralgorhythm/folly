@@ -10,7 +10,9 @@ bars 12
 3.1.0 key Clear tap         # lane 2: its steps cleared
 3.1.48 key Clear tap        # and emptied (double press)
 4.1.0 key Song tap         # undo
-4.3.0 key Sub tap           # STEPS (the panel map: the 3x3 top right)
+4.3.0 key Shift down        # STEPS, and the lane keys its steps
+4.3.0 key Sub tap
+4.3.0 key Shift up
 4.3.0 turn 5 -1             # LENGTH, before a step is held (then the knobs are the step's)
 4.3.0 lane 3 tap            # steps 3, 5, 8 on lane 2
 4.3.0 lane 5 tap

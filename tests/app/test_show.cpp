@@ -80,7 +80,7 @@ static void prepare(Rig& r) {   // a song with some work in it, a card on the ta
     r.ui->layerDown(3); r.ui->layerUp(3);
     r.key(Key::Mute);
     r.ui->keyDown(Key::Glob); r.ui->layerDown(0); r.ui->layerUp(0); r.ui->keyUp(Key::Glob);
-    r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Shift); r.key(Key::File); r.ui->keyUp(Key::Shift);
     r.rest();
 }
 
@@ -115,7 +115,7 @@ static void testAnyInput() {
         was.check(r, t.name);
         r.rest();
         was.check(r, std::string(t.name) + ", later");
-        ok(!r.ui->shift() && !r.ui->recWaits() && !r.tp.solo, std::string(t.name) + ": nothing is left held");
+        ok(!r.ui->shift() && !r.ui->recWaits(), std::string(t.name) + ": nothing is left held");
         r.key(Key::Play);   // and the panel answers again
         r.run(400);
         ok(r.tp.playing, std::string(t.name) + ": PLAY plays");
@@ -177,7 +177,7 @@ static void testNotNow() {
     ok(!r.ui->startShow(), "not with a key held");
     r.ui->keyUp(Key::Shift);
     // OK, then something else, then OK: it asks again
-    r.ui->keyDown(Key::Shift); r.key(Key::Info); r.ui->keyUp(Key::Shift);
+    r.ui->keyDown(Key::Shift); r.key(Key::File); r.ui->keyUp(Key::Shift);
     r.key(Key::Ok);
     r.run(400);
     r.ui->layerDown(1); r.ui->layerUp(1);

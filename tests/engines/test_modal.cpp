@@ -113,10 +113,6 @@ static void testPreset(const Bound& b, bool update) {
         CHECK(!p2.empty() && std::fabs(cents(p2[0], 2 * tuned)) <= 50);
     }
     checkHit(modal::kDesc, v, x, dec, tail, 1.5f);
-    // MODAL_DUMP=prefix: the raw float render of each preset, for comparing the host's with the WASM build's
-    if (const char* dump = std::getenv("MODAL_DUMP")) {
-        if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
-    }
     checkGolden(fileName(b.name), x, tail, update);
 }
 

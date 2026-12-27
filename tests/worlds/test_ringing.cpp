@@ -7,7 +7,6 @@
 #include <string.h>
 
 #include <algorithm>
-#include <chrono>
 #include <string>
 #include <vector>
 
@@ -426,27 +425,6 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {   // the dearest: eight bells at 16th triplets, Mischief on, a heard hit every beat
-    Slot s;
-    start(s, &ringing::kDesc, 7, preset(ringing::kWedding));
-    s.mischief = 127;
-    TimedHit h[64];
-    constexpr int kTicks = 64 * kTicksPerBar;
-    std::vector<long long> ns(kTicks);
-    long long total = 0;
-    const WorldHit heard{0, 100, 64, 0};
-    for (Tick t = 0; t < kTicks; ++t) {
-        const bool hit = t % kTicksPerBeat == 0;
-        const auto a = std::chrono::steady_clock::now();
-        worlds::tick(s, t, h, 64, hit ? &heard : nullptr, hit);
-        ns[t] = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - a).count();
-        total += ns[t];
-    }
-    std::sort(ns.begin(), ns.end());
-    printf("  cost: Ringing (Wedding) host %lld ns/tick mean, p99 %lld ns, over %d ticks; state %u B\n", total / kTicks, ns[kTicks * 99 / 100], kTicks,
-           ringing::kDesc.stateBytes);
-}
-
 int main() {
     std::string golden = __FILE__;
     golden = golden.substr(0, golden.find_last_of('/') + 1) + "golden/ringing_hits.golden";
@@ -467,7 +445,6 @@ int main() {
     testRegistry();
     testFaces();
     testGoldens(golden.c_str());
-    costPerTick();
     printf(g_fail ? "ringing: %d FAILED\n" : "ringing: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

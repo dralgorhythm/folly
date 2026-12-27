@@ -676,7 +676,7 @@ static void testMixMovers(SampleLib* lib) {
     ok(plays(MIX_FILTER, -1000, 0, 0, MSRC_LANE).moved < -0.0001f, "a lane's hits do");
 }
 
-// How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, a solo or a BREAK don't change it, the song's own mutes do.
+// How loud a song plays is heard with all its lanes (#1227): lanes the hand holds back, or a BREAK don't change it, the song's own mutes do.
 static void testLoudWithAllLanes(SampleLib* lib) {
     const int second = 44100 / 32;
     constexpr uint32_t kFew = 7u << 7;   // the last three lanes alone play 1.3 dB quieter
@@ -698,9 +698,6 @@ static void testLoudWithAllLanes(SampleLib* lib) {
     for (int l = 0; l < kLanes; ++l) r.pj->sounds[l].mute = !(kFew >> l & 1);
     keeps("three lanes left on for half a minute are not the song");
     for (Sound& s : r.pj->sounds) s.mute = 0;
-    r.tp.solo = kFew;
-    keeps("nor is a solo of them");
-    r.tp.solo = 0;
     r.tp.songMutes = r.tp.songMuted = (uint16_t)(0x3ff & ~kFew);
     r.run(40 * second);
     ok(r.tp.song.loud >= all + 4, "what the song's row mutes is: " + std::to_string(r.tp.song.loud));
@@ -1754,6 +1751,11 @@ static void testMidi(SampleLib* lib) {
         const uint32_t before = ring.size();
         const uint8_t pair[6] = {0x80, 60, 0, 0x90, 60, 100};
         ok(!ring.put(pair, 6) && ring.size() == before, "a retrigger over the reserve: nothing queued");
+        // nor does a stream of controls that THRU passes on; what brings one back to rest, the clock and a patch still go
+        const uint8_t press[2] = {0xD0, 9}, patch[2] = {0xC0, 9}, clock = 0xF8;
+        ok(!ring.put(0xE0, 3, 65) && !ring.put(0xB0, 1, 9) && !ring.put(0xA0, 60, 9) && !ring.put(press, 2) && ring.size() == before, "nor a bend, a wheel or pressure");
+        ok(ring.put(0xE0, 0, 64) && ring.put(0xB0, 64, 0) && ring.put(patch, 2) && ring.put(&clock, 1), "a bend and a pedal back at rest, a patch and the clock are taken");
+        ok(ring.put(0xB0, 0, 1) && ring.put(0xB0, 32, 5) && ring.put(0xB0, 123, 1), "a patch's bank goes with it, and ALL NOTES OFF whatever its value");
     }
     {   // MIDI in on a sampler lane alone on its channel: transposed from the base note
         InstRig r(lib);

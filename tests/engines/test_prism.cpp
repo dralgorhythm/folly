@@ -135,9 +135,6 @@ static void testPreset(const Bound& b, bool update) {
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
     CHECK_IN(dec, 0.9 * tail, 1.1 * tail, "decay against the descriptor");
     checkHit(prism::kDesc, v, x, dec, tail, prism::kDeclickMs);
-    if (const char* dump = std::getenv("PRISM_DUMP")) {   // the raw float render, for comparing the host's with the WASM build's
-        if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
-    }
     checkGolden(fileName(b.name), x, std::fmin(tail, kGoldenSec / 1.1), update);
 }
 
