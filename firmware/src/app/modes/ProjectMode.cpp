@@ -24,7 +24,6 @@ void ProjectMode::bindings(Bind b[8]) const {
         if (row_ == 0) {
             if (p_.lights().brightness()) { setBind(b, 2, ScreenLight); setBind(b, 3, KeyLights); }
             setBind(b, 0, ClockSrc);   // (KEY and SCALE are HARMONY's, INFO's face one: H04)
-            setBind(b, 4, BD::TempRelease); setBind(b, 5, BD::TempLand);   // TEMP's, per project (design L12)
             return;
         }
         setBind(b, 0, BD::MidiCh); setBind(b, 1, BD::MidiNote); setBind(b, 2, MidiShared);

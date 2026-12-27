@@ -3163,7 +3163,7 @@ static void testSilentKnobs() {
                 return s;
             };
             const auto s0 = snap();
-            const auto turns = [&](int by) { if (q.ui->mode() == Mode::Mixer || q.ui->mode() == Mode::Info) q.turn(k, by); else q.farTurn(k, by); };   // (there the knob key shows other knobs)
+            const auto turns = [&](int by) { if (q.ui->mode() == Mode::Mixer || q.ui->mode() == Mode::Info || q.ui->mode() == Mode::Play) q.turn(k, by); else q.farTurn(k, by); };   // (there the knob key shows other knobs)
             turns(1);
             bool changed = snap() != s0;
             if (!changed) { turns(-1); changed = snap() != s0; }

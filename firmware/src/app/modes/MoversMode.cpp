@@ -193,7 +193,7 @@ float MoversMode::shape(int i) const {
 
 void MoversMode::bindings(Bind b[8]) const {   // count-ok: ModeController::bindings signature
     if (face_ == ALL) {
-        for (int i = 0; i < cap::kMovers; ++i) { setBind(b, i, Depth, i); setBind(b, cap::kMovers + i, Rate, i); }
+        for (int i = 0; i < cap::kMovers; ++i) { setBind(b, i, p_.ps.knobKey ? To : Depth, i); setBind(b, cap::kMovers + i, p_.ps.knobKey ? Source : Rate, i); }
         return;
     }
     static constexpr int16_t kOne[] = {To, Depth, Rate, Source, Skew, Phase, Fade, Start};

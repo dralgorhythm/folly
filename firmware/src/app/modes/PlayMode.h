@@ -7,8 +7,9 @@
 
 namespace app {
 
-// PLAY (HOME), the main screen, for playing: over the screen the whole band (TEMPO, the FILTER everything goes through, ENERGY, MAIN; with the knob
-// key held TEMPO's knob is SWING), under it the lane picked, each knob below the band's own of its kind (DELAY, FILTER, THIN, LEVEL). No view-state of its own: the lane on screen is the
+// PLAY (HOME), the main screen, for playing: over the screen the whole band (TEMPO, the FILTER everything goes through, ENERGY, MAIN), under it
+// the lane picked, each knob below the band's own of its kind (DELAY, FILTER, THIN, LEVEL). With the knob key held each shows the one behind it: SWING,
+// ALL RESO, ALL PUMP, WIDTH, and the lane's REVERB, RESO, PUMP, PAN. No view-state of its own: the lane on screen is the
 // panel's (PanelState::sel). Its keys are the lane-picking ones: the arrows and UP/DOWN walk the lanes, L comes home.
 class PlayMode final : public ModeController {
    public:
@@ -26,6 +27,7 @@ class PlayMode final : public ModeController {
 
    private:
     bool counted() const;   // THIN counts the lane's own steps; else what it takes is known only as it plays
+    bool needsFilter(const Bind& b) const;
     void thin(int d);
 
     Panel& p_;

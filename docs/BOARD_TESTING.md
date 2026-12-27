@@ -133,10 +133,16 @@ in `slots`, and BOW's card basses and TYPE through every engine in `new engine g
 Limits: 0 late blocks, no picture over 33 ms while a list is scrolled, and every pass over 100 ms has a name (`pass_in`, `pass_page`, `pass_after`). `boot_at` says at most 430 for
 `unpacked`; `sdram_free_kb` is 31 or 32 and `late_allocs` 0 in every run (#1176).
 
-**K19** (table `kK19`, #1896): what K18 asks, and what came after it, in two builds from two commits. `keys gov` plays a lane of the dearest Starter from its lane keys: five notes held and changed, eight lit, a take (#1929). `fills gov` holds FILL
+**K19** (#1896; its table went when K20's came, and its two builds' commits have it): what K18 asks, and what came after it, in two builds from two commits. `keys gov` plays a lane of the dearest Starter from its lane keys: five notes held and changed, eight lit, a take (#1929). `fills gov` holds FILL
 over the full mix without a SCALE and with one, and on `K19B` with every lane on FOLLOWS CHORD away from the chord it was written over: the sequencer's dearest block. `worlds` opens every World's page (#1908). `new world gov`, `every engine gov` and `all at once` are K17's. The hands, seeds 150 to 179, play lanes from their keys too.
 `K19B` is main with every song's notes stored another way (#1935), and plays the runs that touch notes, songs and pages again with the same hands, over the songs that K19 left in `_HANDS`: it has to open those (`song=loaded` on its first `start` line), and never write over them unasked.
 Without `K19B` the card goes on to the release. Limits: K18's, and a song's average no higher than on K17. `unpacked` above 430 and up to 450 passes too; more is for the flash room to look at, and stops nothing.
+
+**K20** (table `kK20`, #1176, #1896): a night's card, in place of K19, which was never played. It is the first start of a main whose start-up, drivers and C library changed (`docs/board_checks/start-and-drivers.md`: how to take each cut out alone), so `by hand` comes first,
+a person's five minutes: PLAY, every key and knob, the lights, the card out and in while it plays, and a cable from MIDI OUT to MIDI IN if there is one; STOP held for 3 s ends it. The rest needs nobody, some three hours, by worth: the card written, the songs, every page,
+K19's runs, and ninety minutes of hands with the seeds 150 to 239. `K20B` is the same commit with `DBOY_FOUR_WORLDS`, and plays `worlds` alone (`docs/board_checks/four-worlds.md` has the limits: K20's songs are what it is held against). Then the release.
+A log's `seen` line has what was pressed and turned since power-on, a bit each: `keys` by `app::Key`, `lanes`, the knobs `up` and `down`.
+Limits: K19's, and in `by hand` `keys=ffffffff lanes=3ff up=ff down=ff` (a bit that is missing is a key nobody pressed, or a dead one: ask), `card_restarts=1`, with the cable `midi_in` within 20 of `midi_out` and `midi_errors=0`. The way back is main 113d3e47's release.
 
 ### Staged changes (A/B builds)
 

@@ -111,6 +111,20 @@ static Faces wholeFor(Place p) { return p == Place::Colour ? table(kWholeColour)
 int wholeFacesOf(Place p) { return wholeFor(p).n; }
 Face wholeFaceOf(Place p, int face) { return wholeFor(p).f[face]; }
 
+int behindOf(Place p, UnitId engine, int page) {
+    if (p == Place::Colour) {
+        const Faces f = facesFor(p, engine);
+        return f.n < 2 ? -1 : page == f.f[0].page ? f.f[1].page : page == f.f[1].page ? f.f[0].page : -1;
+    }
+    int n = 0;
+    const engines::PageDef* const pages = enginePages(engine, &n);
+    const int at = page >= kFaceEngine ? enginePageOf(page) : n;
+    if (at >= n) return -1;
+    int to = pages[at].behind;
+    for (int i = 0; to == engines::kNoPage && i < n; ++i) if (pages[i].behind == at) to = i;
+    return to < n ? engineFace((int)pages[at].group, to) : -1;
+}
+
 int facesOf(Place p, UnitId engine) { return facesFor(p, engine).n; }
 
 Face faceOf(Place p, UnitId engine, int face) {

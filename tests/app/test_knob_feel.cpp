@@ -103,7 +103,8 @@ int main(int argc, char** argv) {
                 const Page p{&row, kind, gold ? 0 : whole ? f - faces + own : f, gold, whole};
                 const std::string face = whole ? std::string("WHOLE ") + wholeFaceOf(row.place, f - faces).name : gold ? "GOLD" : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
                 // the knob key held goes to other knobs here (which effect, which World, the gold ones, another folder or shelf): not to bigger steps
-                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || (row.place == Place::Info && f == 0) || whole;   // (HARMONY: the key and the whole Ground)
+                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || row.place == Place::Home || (row.place == Place::Movers && f == 0) || (row.place == Place::Info && f == 0) || whole
+                    || (sound && behindOf(row.place, kind.id, faceOf(row.place, kind.id, f).page) >= 0);   // (the knob behind each of them; HARMONY: the key and the whole Ground)
                 for (int k = 0; k < 8; ++k) {   // count-ok: the eight knobs
                     std::string name;
                     const int slow = travel(p, k, 300, false, &name);
@@ -114,7 +115,7 @@ int main(int argc, char** argv) {
                     if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held, holds(p, k).c_str()); continue; }
                     const auto bad = [&](const char* what) { ++fails; printf("FAIL %s, %s, %s lane, %s: %s (%d clicks slow, %d quick, %d with the knob key held)\n", row.name, face.c_str(), kind.name.c_str(), name.c_str(), what, slow, quick, held); };
                     const bool round = slow >= kMost;   // it goes round: no end, so a quick turn is told by how far it got
-                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW" || (row.place == Place::Home && name == "TEMPO");   // (the knob key goes to the next folder, the next shelf; it is SWING)
+                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW";   // (the knob key goes to the next folder, the next shelf)
                     if (slow <= kShort && quick != slow) bad("a short list goes one a click");
                     if (slow > kShort && !round && quick > kATurn) bad("a quick turn does not cross it");
                     if (above || round || other) continue;

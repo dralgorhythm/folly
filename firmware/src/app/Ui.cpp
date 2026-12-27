@@ -60,6 +60,7 @@ void Ui::settle() {
     if (!saveMarked_) startedOn({(int16_t)undo_.beside.slot, false});   // (the project the device started with)
     browseMode_.fix();
     ensurePage();
+    if (ps.knobKey) turnOver();   // (held onto another page, or another lane)
     fixPage();
     slotPages_.settle();
     stepMode_.fix();
@@ -483,7 +484,7 @@ uint16_t Ui::heldTogether() const {
     return all & (all - 1) ? all : 0;
 }
 bool Ui::laneKnob(int i) const {
-    if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i == cap::kPageKnobs - 1;   // (WET stays while choosing)
+    if (ps.mode == Mode::Fx) return !slotPages_.choosing() || i >= SlotPages::kChoosers;   // (the lower row stays while choosing)
     return mixerMode_.laneKnob(i);
 }
 bool Ui::layers() { return mixerMode_.theatre() && mixerMode_.theatre()->settle(clock_.nowMs(), ps.knobKey || wholeMix()); }
@@ -581,7 +582,7 @@ void Ui::kitHome() {
 
 void Ui::handTurn(int enc, int clicks) {
     layers();   // one feel on every page (app/KeyFeel.h)
-    if (clicks && !coarse() && !(modDown_ && ps.knobKey)) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);
+    if (clicks && !coarse() && !(modDown_ && ps.knobKey && !layered())) clicks = quick_.values(enc, clicks, clock_.nowMs(), quickStep(enc), feel::kSlow, feel::kFast);
     turn(enc, clicks);
 }
 
@@ -632,7 +633,7 @@ void Ui::turn(int enc, int detents) {
     }
     if (ps.mode == Mode::Save) saveMode_.touch();
     if (holds_.verb == Key::Clear) { knobHome(enc, b[enc], c.label.c_str()); return; }   // the small ring held: that knob back to its start
-    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
+    if (modDown_ && !temp_.byHand()) { aimTurn(enc, b[enc], detents * (!ps.knobKey || layered() ? 1 : (int)feel::kMover / (int)feel::kTurnSteps), c.label.c_str()); return; }
     if (infoDown_ && !temp_.byHand()) { learnTurn(b[enc], c.label.c_str()); return; }
     const uint32_t visit = controller().visit(b[enc]);
     if (!visit) controller().rest();
@@ -729,6 +730,7 @@ Temp::Edit Ui::tempTurn(const Bind* bd, int d, const TempEdit* to, uint16_t grou
 void Ui::setMode(Mode m, int page) {
     if (ps.mode == Mode::Record && m != Mode::Record) recordMode_.leave();
     if (ps.mode != m) toasts_.turned();
+    turnBack();
     ps.enterMode(m, page);
     lanesHeld_ = 0;
     dirty();
@@ -739,6 +741,7 @@ void Ui::goBack() {
     int bp = 0;
     const Mode bm = ps.backTarget(bp);
     if (ps.mode == Mode::Record && bm != Mode::Record) recordMode_.leave();
+    turnBack();
     toasts_.turned();
     ps.goBack(bm, bp);
     if (ps.mode == Mode::Record) {   // back on the REC screen: its input was closed on the way out
@@ -748,7 +751,7 @@ void Ui::goBack() {
 }
 
 void Ui::selectLane(int i) {
-    if (ps.sel != i) lightsOut();
+    if (ps.sel != i) { lightsOut(); turnBack(); }
     if (ps.lockOn && ps.lockLane != i) ps.closeLock();
     if (ps.sel != i && !stepMode_.house()) ps.cursor = ps.stepPage = 0;   // (STEPS opens another lane at its first step; from lane to lane on it the place stays)
     ps.sel = i;
@@ -816,6 +819,7 @@ bool Ui::stepFace(int dir) {
     const Place p = place();
     soundMode_.endEdit();
     toasts_.turned();
+    turnBack();
     if (p == Place::Fx) { slotPages_.setPlace(f); return true; }   // (its title says which)
     else if (p == Place::Mix) { mixerMode_.step(dir); return true; }   // (its title says which)
     else if (p == Place::Info) {
@@ -841,6 +845,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     }
     if (whole && v.place == Place::Notes) { keysKey(); return; }
     soundMode_.endEdit();
+    turnBack();
     const int all = whole && wholeFacesOf(v.place) ? v.place == Place::Movers ? (int)MoversMode::FACES : MixPages::wholeOf(v.place) : -1;
     if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
     if (spotShown() == spotOf(v.place, all >= 0)) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)

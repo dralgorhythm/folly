@@ -177,7 +177,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     float knobPlace(int encoder, float* stop = nullptr);
     int placeOfKnob(int own) const;   // where the page's own knob stands (UiKeys.cpp knobOrder)
     Mode mode() const { return ps.mode; }
-    int page() const { return ps.page; }
+    int page() const { return ps.mode == Mode::Sound && holds_.front >= 0 ? holds_.front : ps.page; }   // the page whose scene is on show: it stays while the knobs are those behind it
     int sel() const { return ps.sel; }
     int part() const { return curSound(); }   // the selected lane's sound
     int stepPage() const { return ps.stepPage; }
@@ -396,7 +396,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // the picture at most once in kPictureMs. late_: the knob the picture still shows as it was, -1 none.
     // swap_: the knob whose picture changed last, at pictureAt_, from lateValue_: a scene goes over from one to the other (gfx::Swap)
     void pictureLater(int enc, int was);
-    bool onLatePage() const { return latePage_ == ps.page && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
+    bool onLatePage() const { return latePage_ == ps.page && holds_.front < 0 && lateLane_ == ps.sel && ps.mode == Mode::Sound; }
     bool pictureIsLate() const { return late_ >= 0 && onLatePage(); }
     int8_t late_ = -1, swap_ = -1, lateLane_ = 0;
     int16_t lateValue_ = 0;
@@ -417,6 +417,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void openLevel(bool on);
     int levelPage() const;
     void knobKeyDown();
+    void turnOver();
+    void turnBack();
+    bool layered() const;   // the knob key held shows a second eight on this page
     void knobKeyUp();
     void homeKeyDown();
     void homeKeyUp();
@@ -455,7 +458,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
    private:
-    bool coarse() const { return ps.knobKey && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
+    bool coarse() const { return ps.knobKey && !layered() && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
@@ -659,7 +662,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool learnedDue_ = false;   // the list changed: written once stopped
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.page & 63) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : face()) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob();   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);

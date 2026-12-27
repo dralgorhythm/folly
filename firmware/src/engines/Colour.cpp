@@ -28,7 +28,6 @@ const ParamDef kParamDefs[kParams] = {
 const PageDef kPage = {"COLOUR", Group::Colour, {FILTER, RESO, ENV, ENV_DECAY, DRIVE, BITS, RATE, DRIFT}};   // (LEVEL, PAN, the EQ, the sends and DUCK are MIX's)
 
 namespace {
-constexpr int16_t kDeadZone = 10;   // FILTER within +-10 of the centre is off: an endless encoder needs somewhere to rest
 inline float flush(float x) { return fabsf(x) < 1e-20f ? 0.0f : x; }
 }  // namespace
 
@@ -62,7 +61,7 @@ __attribute__((optimize("Os"))) float driveCut(int drive, int loud) {   // (a tu
 namespace {
 constexpr uint32_t bit(Param q) { return 1u << q; }
 constexpr uint32_t kFilterGroup = bit(FILTER) | bit(ENV), kGainGroup = bit(LEVEL) | bit(PAN) | bit(DRIVE) | bit(LOUD);   // (DRIVE: its cut, taken after BITS so the crusher hears the driven level)
-bool filterRuns(const int16_t* v) { return v[FILTER] < -kDeadZone || v[FILTER] > kDeadZone; }
+bool filterRuns(const int16_t* v) { return filterOpen(v[FILTER]); }
 uint8_t partsOf(const int16_t* v) {   // the parts these values run (Part bits): all that a lane's cost depends on
     const bool filterOn = filterRuns(v);
     return (uint8_t)((filterOn ? kFilter : 0) | (filterOn && v[ENV] != 0 ? kFilterEnv : 0) | (v[DRIVE] > 0 ? kDrive : 0) | (v[BITS] > 0 ? kBits : 0) |
