@@ -182,6 +182,10 @@ The ITCM list ages as the sound's code moves: a day-old one cost another 1.1 poi
 of running them from SDRAM saves at most half a point for 20 KB of it (modelled), so it is not done. How much a pull request may add
 now is in the issue labelled `queue`.
 
+The busy code that stays in flash lies there in an order of its own (`firmware/platform/code_order.ld`, `tools/board_cost.py --order`): a song runs 13 to 25 KB of it in a block, which fits
+the 32 KB cache, but in the linker's order its lines threw each other out. 83 B, no instruction. Over 37 songs the mean falls by 0.6 points, with effects on four lanes by 0.9, KITE SEASON with
+twelve effects by 1.9; the dearest blocks and `--cold` stay as they were, for those wait for code that wasn't there at all (modelled, cfe06022). A list for ITCM picked anew on top of it gained nothing.
+
 ## Room that nobody uses yet
 
 - **Little SDRAM behind the packed code.** It has 976 KB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time, up to 1 MB, out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`). A card build has the 1 MB already. The other way is a table back in plain flash: fonts, the splash and the kits' tables went for 0.47 B of flash each byte (#1176), since they pack badly.

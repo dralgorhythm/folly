@@ -343,8 +343,8 @@ set_property(SOURCE ${CMAKE_CURRENT_SOURCE_DIR}/src/board/SessionRunner.cpp APPE
 # ST's HAL and CubeMX output are not held to our warning bar. (APPEND: setting the property would drop their -Os.)
 set_property(SOURCE ${HAL_SRCS} ${PLAT_SRCS} APPEND PROPERTY COMPILE_OPTIONS -w)
 
-# itcm_functions.ld (tools/gen_itcm.py) is INCLUDEd by the linker script: relink when either changes.
-set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${PLAT}/d1_code.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
+# itcm_functions.ld and code_order.ld (tools/board_cost.py) are INCLUDEd by the linker script: relink when one changes.
+set_target_properties(dboy_cathode.elf PROPERTIES LINK_DEPENDS "${PLAT}/STM32H723ZGTX_FLASH.ld;${PLAT}/itcm_functions.ld;${PLAT}/code_order.ld;${PLAT}/d1_code.ld;${CMAKE_BINARY_DIR}/packed_code_choice.ld;${CMAKE_BINARY_DIR}/d2_code_choice.ld;${CMAKE_BINARY_DIR}/d3_code_choice.ld")
 target_link_options(dboy_cathode.elf PRIVATE ${CPU_FLAGS}
     -T${PLAT}/STM32H723ZGTX_FLASH.ld -L${PLAT} -L${CMAKE_BINARY_DIR} -specs=nano.specs -specs=nosys.specs
     -Wl,--gc-sections -Wl,-Map=${CMAKE_BINARY_DIR}/dboy_cathode.map -Wl,--print-memory-usage)

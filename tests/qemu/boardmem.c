@@ -2,11 +2,12 @@
 // replacement, instructions 2-way) in front of SDRAM, AXI SRAM and flash, with DTCM and ITCM free, and keeps a running total of cycles: so
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
-//   boardmem.so,clock=ADDR,mark=ADDR,rest=ADDR,itcm0=ADDR,itcm1=ADDR[,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
+//   boardmem.so,clock=ADDR,mark=ADDR,rest=ADDR,itcm0=ADDR,itcm1=ADDR[,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE][,used=1]]
 //     cold: every block starts with an empty instruction cache, as if the main loop had run all of its own code in between: the most it can take
 //     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>".
 //     rest: one it calls when a block has ended. What runs from there to the next mark is timed and fills the caches, but is in no log
 //     only: of those blocks, the ones whose numbers FILE holds
+//     used: the log has a line for each place on a line of flash that ran, too: "<pc> <address> used <in how many of those blocks>"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -43,7 +44,7 @@ enum { LINE_BITS = 5, DSETS = 256, DWAYS = 4, ISETS = 512, IWAYS = 2, SDRAM = 0x
 static uint32_t dtag[DSETS][DWAYS], itag[ISETS][IWAYS];   // a line's number + 1; 0: empty
 static uint8_t dirty[DSETS][DWAYS], oldest[ISETS];
 static uint32_t dice = 1;
-static uint32_t clockAt, markAt, restAt, itcm0, itcm1, cold;
+static uint32_t clockAt, markAt, restAt, itcm0, itcm1, cold, used;
 static uint32_t* clockWord;
 
 enum { SEEN = 1 << 18 };
@@ -52,8 +53,10 @@ static int block, resting, from = -1, to = -1;
 static char logName[256];
 static uint8_t* only;   // a byte a block, 0 .. to
 
+static int logs(void) { return !resting && block >= from && block <= to && (!only || only[block]); }
+
 static void noted(uint32_t pc, uint32_t line, int kind, uint32_t times) {
-    if (resting || block < from || block > to || (only && !only[block])) return;
+    if (!logs()) return;
     uint32_t h = (pc * 2654435761u ^ line * 40503u ^ (uint32_t)kind) & (SEEN - 1);
     while (seen[h].times && (seen[h].pc != pc || seen[h].line != line || seen[h].kind != kind)) h = (h + 1) & (SEEN - 1);
     seen[h].pc = pc;
@@ -96,13 +99,25 @@ static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
 }
 
 typedef struct { double cycles; uint32_t pc, insns; int n; uint32_t at[]; } Run;   // a run of instructions with no branch in it, and its first address on each flash line it lies on
+static struct { uint32_t pc, last, blocks; } ran[SEEN];   // an open hash: the places that ran, and in how many logged blocks
+
+static void ranIn(uint32_t pc) {
+    uint32_t h = (pc * 2654435761u) & (SEEN - 1);
+    while (ran[h].blocks && ran[h].pc != pc) h = (h + 1) & (SEEN - 1);
+    if (ran[h].blocks && ran[h].last == (uint32_t)block) return;
+    ran[h].pc = pc;
+    ran[h].last = (uint32_t)block;
+    ++ran[h].blocks;
+}
 
 static void onRun(unsigned cpu, void* p) {
     const Run* r = p;
     total += r->cycles;
     noted(r->pc, 0, INSN, r->insns);
+    const int count = used && logs();
     for (int i = 0; i < r->n; ++i) {
         const uint32_t line = r->at[i] >> LINE_BITS, set = line % ISETS;
+        if (count) ranIn(r->at[i]);
         if (itag[set][0] == line + 1 || itag[set][1] == line + 1) continue;
         itag[set][oldest[set]] = line + 1;
         oldest[set] ^= 1;
@@ -138,6 +153,8 @@ static void onExit(qemu_plugin_id_t id, void* p) {
     if (!f) return;
     for (int h = 0; h < SEEN; ++h)
         if (seen[h].times) fprintf(f, "%x %x %s %u\n", seen[h].pc, seen[h].line << LINE_BITS, kNames[seen[h].kind], seen[h].times);
+    for (int h = 0; h < SEEN; ++h)
+        if (ran[h].blocks) fprintf(f, "%x %x used %u\n", ran[h].pc, ran[h].pc >> LINE_BITS << LINE_BITS, ran[h].blocks);
     fclose(f);
 }
 
@@ -152,6 +169,7 @@ EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int
         else if (!strcmp(argv[i], "itcm0")) itcm0 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "itcm1")) itcm1 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "cold")) cold = atoi(v);
+        else if (!strcmp(argv[i], "used")) used = atoi(v);
         else if (!strcmp(argv[i], "from")) from = atoi(v);
         else if (!strcmp(argv[i], "to")) to = atoi(v);
         else if (!strcmp(argv[i], "only")) {   // (after `to`)
