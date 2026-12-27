@@ -40,6 +40,7 @@ minutes under the sanitizers and prints the shortest list of actions for each fa
   issue that names the commit, and merges wait while the gate or the ARM job is what's red. Run the failed jobs again once; failed twice, mend it or revert that commit, in one pull request
   merged with `--fix`. Don't copy the fix into yours.
 - Starting `ci.yml` by hand on your branch runs everything there.
+- A push cancels the run before it, and that run's `gate` ends red. Nothing to look into: only the newest commit counts.
 - **A new test joins the gate by itself.** It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
   Before writing one, ask what would have to break for it to fail, and whether a test there already fails then.
 - **A check on `main` compares against a fixed base:** the commit before it, never the moving `origin/main`.
