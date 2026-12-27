@@ -22,7 +22,7 @@ constexpr uint32_t kCord = 0xb8b2cc, kGoes = 0xc8b48c, kLeads = 0xf0b050, kFast 
 constexpr float kPace = 60.0f;   // px a beat goes by
 constexpr int kTicks = 24;       // count-ok: MIDI's, a beat
 constexpr int kBeatWide = 15;
-constexpr uint32_t kFadeMs = 500, kNoteMs = 700, kGapMs = 26, kInMs = 160;   // a note's way out; two that leave together go one behind the other, as on the cable; the last of its way in
+constexpr uint32_t kFadeMs = 500, kNoteMs = 700, kGapMs = 30, kInMs = 160;   // a note's way out; two that leave together go one behind the other, as on the cable; the last of its way in
 constexpr int kThin = 3, kThick = 5;
 
 struct Cord {
@@ -87,7 +87,7 @@ struct Notes {
     }
     void draw(Canvas& cv, const Cord& w, uint32_t now) const {
         for (const Bead& b : beads)
-            if (b.at && now - b.at < kNoteMs) bead(cv, w, (float)(now - b.at) / kNoteMs, 9, 8, kPartHex[b.lane]);
+            if (b.at && now - b.at < kNoteMs) bead(cv, w, (float)(now - b.at) / kNoteMs, 11, 9, kPartHex[b.lane]);
     }
 };
 

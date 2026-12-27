@@ -2679,12 +2679,14 @@ static void testLearn() {
         r.sv.now += 500; r.key(Key::Clear);
         ok(r.ui->controllers().count() == 2 && r.ui->controllers().at(0).cc == 74 && r.ui->controllers().at(1).cc == 76 && has(r.toast(), "CC 75 FORGOTTEN"), "the ring forgets the row, and the rest stay in order: " + r.toast());
         ok(!memcmp(&was, r.pj, sizeof was), "and nothing in the song moves");
-        r.sv.now += 3000; r.key(Key::SongK);   // UNDO keeps no record of a forget: it says so, and what it would take back instead (the PAN taught first was turned by its controller)
-        ok(has(r.toast(), "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES") && !memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 2, "UNDO straight after a forget asks, and takes nothing back: " + r.toast());
+        r.sv.now += 3000; r.key(Key::SongK);   // UNDO straight after a forget is the list's; the next one is the song's (the PAN taught first was turned by its controller)
+        ok(has(r.toast(), "UNDONE: CC 75") && !memcmp(&was, r.pj, sizeof was) && r.ui->controllers().find(75, 0) >= 0, "UNDO straight after a forget has the row again, and leaves the song alone: " + r.toast());
         r.sv.now += 500; r.key(Key::SongK);
-        ok(has(r.toast(), "UNDONE") && memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 2, "the second press undoes the song's last change, as on any page: " + r.toast());
+        ok(has(r.toast(), "UNDONE") && memcmp(&was, r.pj, sizeof was) && r.ui->controllers().count() == 3, "the next press undoes the song's last change, as on any page: " + r.toast());
         r.shiftKey(Key::SongK);
         ok(!memcmp(&was, r.pj, sizeof was), "and REDO has it again");
+        r.turn(4, 9); r.sv.now += 3000; r.key(Key::Clear); r.sv.now += 500; r.key(Key::Clear);
+        ok(r.ui->controllers().count() == 2 && r.ui->controllers().find(75, 0) < 0, "forgotten again, from the end of the list");
         r.ui->midiKnobs();
         ok(!has(r.sv.controllers, "75 1") && has(r.sv.controllers, "76 5"), "the card has it so: " + r.sv.controllers);
         for (int i = 0; i < 4; ++i) { r.sv.now += 500; r.key(Key::Clear); }
@@ -3665,9 +3667,9 @@ static void testMidiMap() {
         c.turn(0, 1);
         c.sv.now += 3000; c.ui->tick();
         c.key(Key::SongK);
-        ok(has(c.toast(), "NO UNDO FOR THAT: RIGHT S AGAIN UNDOES") && !memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) != clock, "after CLOCK IN's turn UNDO asks: the song stays, and so does the cable: " + c.toast());
+        ok(has(c.toast(), "UNDONE: CLOCK IN") && !memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) == clock, "UNDO after CLOCK IN's turn takes it back, and leaves the song alone: " + c.toast());
         c.sv.now += 500; c.key(Key::SongK);
-        ok(has(c.toast(), "UNDONE") && memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) != clock, "the second press is the song's undo: " + c.toast());
+        ok(has(c.toast(), "UNDONE") && memcmp(&turned, c.pj, sizeof turned) && c.tp.wires.get(Wire::ClockIn) == clock, "the next press is the song's undo: " + c.toast());
     }
     // Nine dots and INFO: CABLES, then LANES, whose knobs are the selected lane's
     Rig r2;
@@ -3675,27 +3677,27 @@ static void testMidiMap() {
     ok(r2.ui->projSub() == 1 && r2.ui->onCables(), "nine dots and INFO: CABLES");
     r2.key(Key::Right);
     ok(r2.ui->onWires() && !r2.ui->onCables(), "the arrow: LANES");
-    ok(r2.labels(0) == "HEARS,BASE NOTE,SENDS TO,AS NOTE" || r2.labels(0) == "HEARS,TRIG NOTE,SENDS TO,AS NOTE", "a lane's knobs: " + r2.labels(0));
-    ok(r2.labels(4) == "VOICES 1,PRIO 1,PLAYS,PATCH", "and below: " + r2.labels(4));
-    ok(r2.val(0) == "CH 1" && r2.val(2) == "SAME, CH 1" && r2.val(3) == "AS PLAYED" && r2.val(6) == "HERE + OUT" && r2.val(7) == "LEAVE", "lane 1: " + r2.val(0) + ", " + r2.val(2) + ", " + r2.val(6));
+    ok(r2.labels(0) == "SENDS TO,PLAYS,AS NOTE,PATCH", "a lane's knobs: " + r2.labels(0));
+    ok(r2.labels(4) == "HEARS,BASE NOTE,VOICES 1,PRIO 1" || r2.labels(4) == "HEARS,TRIG NOTE,VOICES 1,PRIO 1", "and below: " + r2.labels(4));
+    ok(r2.val(4) == "CH 1" && r2.val(0) == "SAME, CH 1" && r2.val(2) == "AS PLAYED" && r2.val(1) == "HERE + OUT" && r2.val(3) == "LEAVE", "lane 1: " + r2.val(4) + ", " + r2.val(0) + ", " + r2.val(1));
     for (int i = 0; i < 8; ++i) r2.key(Key::Down);
-    ok(r2.ui->sel() == 8 && r2.label(1) == "TRIG NOTE" && r2.val(1) == "38 D2", "lane 9: " + r2.val(1));
+    ok(r2.ui->sel() == 8 && r2.label(5) == "TRIG NOTE" && r2.val(5) == "38 D2", "lane 9: " + r2.val(5));
     r2.pj->sounds[8].role = (uint8_t)Role::Lead;
-    ok(r2.val(2) == "SAME, CH 9", "a lead there: the channel its notes go out on: " + r2.val(2));
+    ok(r2.val(0) == "SAME, CH 9", "a lead there: the channel its notes go out on: " + r2.val(0));
     r2.pj->sounds[8].role = (uint8_t)Role::Snare;
-    r2.turn(1, 2);
-    ok(r2.pj->sounds[8].midiNote == 40, "T2 sets the trigger note");
-    r2.turn(0, -10);
-    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(0) == "OFF" && r2.cell(1).dis, "HEARS down to OFF; the note is then unused");
-    r2.turn(0, 30);
+    r2.turn(5, 2);
+    ok(r2.pj->sounds[8].midiNote == 40, "the knob sets the trigger note");
+    r2.turn(4, -10);
+    ok(r2.pj->sounds[8].midiCh == 0 && r2.val(4) == "OFF" && r2.cell(5).dis, "HEARS down to OFF; the note is then unused");
+    r2.turn(4, 30);
     ok(r2.pj->sounds[8].midiCh == 16, "HEARS stops at 16");
-    r2.turn(2, 3); r2.turn(3, 200); r2.turn(7, 12); r2.turn(6, 9);
-    ok(r2.val(2) == "CH 3" && r2.pj->sounds[8].out.note == 128 && r2.val(6) == "HERE ONLY" && r2.pj->sounds[8].out.patch == 12, "each stops at its end: " + r2.val(2) + ", " + r2.val(3) + ", " + r2.val(6) + ", " + r2.val(7));
-    ok(r2.cell(2).dis && r2.cell(3).dis && r2.cell(7).dis, "HERE ONLY: nothing goes out, and the knobs of what goes out say so");
+    r2.turn(0, 3); r2.turn(2, 200); r2.turn(3, 12); r2.turn(1, 9);
+    ok(r2.val(0) == "CH 16" && r2.pj->sounds[8].out.note == 128 && r2.val(1) == "HERE ONLY" && r2.pj->sounds[8].out.patch == 12, "each stops at its end: " + r2.val(0) + ", " + r2.val(2) + ", " + r2.val(1) + ", " + r2.val(3));
+    ok(r2.cell(0).dis && r2.cell(2).dis && r2.cell(3).dis, "HERE ONLY: nothing goes out, and the knobs of what goes out say so");
     r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK); r2.key(Key::SongK);
     ok(!r2.pj->sounds[8].out.ch && !r2.pj->sounds[8].out.note && !r2.pj->sounds[8].out.plays && !r2.pj->sounds[8].out.patch, "UNDO, a knob at a time");
     r2.ui->layerDown(3); r2.ui->layerUp(3);
-    ok(r2.ui->sel() == 3 && r2.val(0) == "CH 4", "a lane key picks the lane here too");
+    ok(r2.ui->sel() == 3 && r2.val(4) == "CH 4", "a lane key picks the lane here too");
     r2.key(Key::Up);
     ok(r2.ui->sel() == 2, "UP: the lane before");
     r2.key(Key::Info); ok(r2.ui->onChords(), "INFO alone from there: HARMONY");
@@ -6244,7 +6246,7 @@ static void testGlobalAndMod() {
     {   // another machine's START and song change, not listened to: the screen says so
         r.tp.startsIgnored = r.tp.startsIgnored + 1;
         r.ui->tick();
-        ok(has(r.toast(), "START IGNORED: CLOCK IN"), "a START nobody follows: " + r.toast());
+        ok(has(r.toast(), "NO START: SEE CABLES"), "a START nobody follows: " + r.toast());
         r.tp.midiLoops = 1;
         r.ui->tick();
         ok(has(r.toast(), "OUT GOES INTO IN"), "a cable from OUT to IN: " + r.toast());
@@ -6252,7 +6254,7 @@ static void testGlobalAndMod() {
         const int was = r.ui->loadedSlot();
         r.sv.saveSlot(4, *r.pj);
         r.ui->midiControl(c);
-        ok(r.ui->loadedSlot() == was && has(r.toast(), "SONG CHANGE IS OFF"), "a Program Change: " + r.toast());
+        ok(r.ui->loadedSlot() == was && has(r.toast(), "SONG CHANGE: SEE CABLES"), "a Program Change: " + r.toast());
     }
     r.tap(7);
     r.page(PG_SFLT);
