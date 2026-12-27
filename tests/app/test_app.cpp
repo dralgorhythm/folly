@@ -1947,7 +1947,7 @@ static void testEmptyPattern() {
 
     r.sv.now += 9000;
     r.shiftKey(Key::Clear);
-    ok(same(r, *before) && has(r.toast(), "AGAIN DELETES GROUND 1"), "once, it asks: " + r.toast());
+    ok(same(r, *before) && has(r.toast(), "AGAIN EMPTIES GROUND 1"), "once, it asks: " + r.toast());
     r.sv.now += 9000;
     r.shiftKey(Key::Clear);
     ok(same(r, *before), "long after, it asks again");
@@ -1959,13 +1959,13 @@ static void testEmptyPattern() {
         const auto asks = [](const char* after, auto&& other) {
             Rig q;
             q.shiftKey(Key::Clear);
-            ok(has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("asked before ") + after + ": " + q.toast());
+            ok(has(q.toast(), "AGAIN EMPTIES GROUND 1"), std::string("asked before ") + after + ": " + q.toast());
             q.sv.now += 1000;
             other(q);
             const std::unique_ptr<Project> now(new Project(*q.pj));
             q.sv.now += 200;
             q.shiftKey(Key::Clear);
-            ok(!memcmp(&now->grounds[0], &q.pj->grounds[0], sizeof(Ground)) && has(q.toast(), "AGAIN DELETES GROUND 1"), std::string("after ") + after + " it asks afresh: " + q.toast());
+            ok(!memcmp(&now->grounds[0], &q.pj->grounds[0], sizeof(Ground)) && has(q.toast(), "AGAIN EMPTIES GROUND 1"), std::string("after ") + after + " it asks afresh: " + q.toast());
         };
         asks("a page key", [](Rig& q) { q.key(Key::Osc1); });
         asks("a lane key", [](Rig& q) { q.ui->layerDown(2); q.ui->layerUp(2); });

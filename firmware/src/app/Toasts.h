@@ -236,8 +236,7 @@
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
     X(EmptyAgain, GLYPH_RING " AGAIN EMPTIES @")            \
     X(TakeAgain, GLYPH_RING GLYPH_OK " AGAIN DELETES @")    \
-    X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
-    X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
+    X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING GLYPH_OK " DELETES")  \
     X(Loaded, "@ LOADED")                                   \
     X(LoadedLeft, "@ WITH YOUR CHANGES")                    \
     X(LoadedSaved, "@ AS SAVED")                            \
@@ -425,10 +424,10 @@
     X(KitStays, "@ IS NOT ONE YOU KEPT: IT STAYS") \
     X(KitNameTaken, "NAME TAKEN: CHARACTER TYPES ANOTHER") \
     X(KitNeedsName, "NO NAME: CHARACTER TYPES ONE") \
-    X(KitsFull, "# KITS: " GLYPH_RING " TWICE DELETES YOURS") \
+    X(KitsFull, "# KITS: " GLYPH_RING GLYPH_OK " DELETES YOURS") \
     X(NoCardCopied, "NO CARD COPIED: C COPIES YOURS") \
     X(CopiesOwnCards, "A FACTORY CARD: EVERY SONG HAS IT") \
-    X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING " CLEARS THEM") \
+    X(StepLocksFull, "STEP LOCKS FULL: " GLYPH_RING GLYPH_OK " CLEARS THEM") \
     X(PatternLocksFull, "NO ROOM FOR MORE LOCKS") \
     X(PrintWantsAPass, "PRINT KEEPS A WHOLE PASS: PLAY GROUND # ONCE") \
     X(PrintAfterTheBar, "NOT HEARD YET: PRINT AFTER THE BAR LINE") \
@@ -482,7 +481,7 @@
     X(KitTookTweak, "NEW SOUNDS REPLACED THE KNOBS YOU HELD") \
     X(NotExported, "NOT EXPORTED") \
     X(ExportFailed, "EXPORT FAILED") \
-    X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING " DELETES A SONG") \
+    X(CardFull, "CARD FULL: TOP F, THEN " GLYPH_RING GLYPH_OK " DELETES A SONG") \
     X(OnePage, "ONE PAGE HERE")                             \
     X(NoWholeMix, "@ HAS NO WHOLE MIX")                     \
     X(StepNoWholeMix, "A STEP HAS NO WHOLE MIX")            \

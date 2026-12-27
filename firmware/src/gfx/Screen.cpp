@@ -493,7 +493,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     Str<12> along;
     if (line.n > 1 || (line.n && line.at > line.n)) { if (line.at > line.n) along.add("NEXT"); else { if (line.at) along.num(line.at); else along.ch('-'); along.ch('/').num(line.n); } }
     const int moves = faces ? faces * kDot : along.empty() ? 0 : Canvas::measure(F::kMono400_16, along.c_str());
-    int movesW = moves ? moves + 2 * kArrowW : 0;
+    int movesW = moves && !ui.verbName() ? moves + 2 * kArrowW : 0;   // (C, P or a dot held needs the room: what it would take)
     // before the words, a mark for what is on whatever the page: REC, SOLO, which silences the other lanes until it is let go, and TEMP and FILL while held
     const Mark on[] = {recMark(ui), ui.soloing() ? Mark{"SOLO", kCapInk, false} : Mark{}, ui.tempHeld() ? Mark{"TEMP", kCapInk, false} : Mark{}, Mark{ui.swellHeld(), kCapInk, false},
                        plays && (ui.thrown(0) | ui.thrown(1)) ? Mark{"THROWN", kCapInk, false} : Mark{}};   // (the lanes' own lamps say which, where they stand)
@@ -547,7 +547,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         cv.text(F::kMono400_16, moves0 + movesW, y0 + 5, GLYPH_RIGHT, kCapInk, Align::Right);
         if (!faces) cv.text(F::kMono400_16, dots0 + moves / 2, y0 + 5, along.c_str(), kCapInk, Align::Center);
     }
-    for (int k = 0; k < faces; ++k) {
+    for (int k = 0; movesW && k < faces; ++k) {
         const int cx = dots0 + k * kDot + kDot / 2, cy = y0 + kPillH / 2;
         if (k == face) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);

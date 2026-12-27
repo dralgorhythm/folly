@@ -158,7 +158,7 @@ static void drawHarmony(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_
     cv.text(F::kMono400_16, kX + keyW + 4, 67, t.c_str(), kDim, Align::Left, 0, room);
     cv.text(F::kMono400_16, kX + kW, 67, hint.c_str(), ui.harmonyUpper() ? kInk : kDim, Align::Right);
     hint.clear();   // the keys the shelf has no room for
-    hint.add(app::keymap::capOf(Key::Up)).add(" COPY" GLYPH_DOT).add(app::keymap::capOf(Key::Down)).add(" UNTIE" GLYPH_DOT).add(app::keymap::capOf(Key::Ok)).add(" BORROW");
+    hint.add("C" GLYPH_OK " COPY" GLYPH_DOT GLYPH_RING GLYPH_OK " UNTIE" GLYPH_DOT GLYPH_OK " BORROW");
     cv.text(F::kMono400_16, kX, 89, hint.c_str(), kDim);
 
     // where the view begins: all of it up to eight bars, past that it goes with the firefly, or with you

@@ -423,7 +423,7 @@ void Ui::verbLane(int i) {
 void Ui::emptyGroundKey() {
     Str<16> what;
     what.add("GROUND ").num(tp_.pat + 1);
-    if (confirmed(Ask::Ground, tp_.pat, Toast::DeleteAgain, what.c_str())) emptyPattern();
+    if (confirmed(Ask::Ground, tp_.pat, Toast::EmptyAgain, what.c_str())) emptyPattern();
 }
 
 // The small ring held and a knob turned: the knob goes to the value a new sound, effect or World starts with. Its further clicks wait until the ring is up.
