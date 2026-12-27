@@ -11,6 +11,7 @@ static constexpr float kRestDb = 1e-6f;   // this near no reduction is none
 static constexpr float kHpfOff = 20.0f;
 static constexpr float kSilent = 1e-12f;
 static constexpr float kGlideMs = 10.0f;
+static constexpr float kSongDb = -12.5f;  // what the detector reads of a whole song (measured on the Starters: -12 to -14)
 
 DBOY_COLD void FxComp::prepare(float sr) {
     sr_ = sr;
@@ -41,7 +42,7 @@ void FxComp::set(bool active, float threshDb, float ratio, float attackMs, float
         a2_ = off ? 0.0f : (1.0f - 1.4142136f * g + g * g) * d;
     }
     on_.set(active ? 1.0f : 0.0f);
-    makeup_.set(dbToLin(makeupDb));
+    makeup_.set(dbToLin(makeupDb - fmaxf(0.0f, slope_ * (kSongDb - threshDb) - mostDb)));   // MAKEUP gives way by what MOST leaves in, so MOST isn't a volume knob
     mix_.set(mix01);
 }
 

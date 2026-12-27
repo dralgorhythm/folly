@@ -328,6 +328,7 @@
     X(NoSamplesOnCard, "NO SAMPLES ON CARD")                \
     X(NeedsArpMode, "NEEDS AN ARP MODE")                    \
     X(NeedsChord, "NEEDS A CHORD")                          \
+    X(NeedsTwoSides, "NEEDS PAN OR EFFECT")                 \
     X(ArpSplitsStep, "ARP SPLITS THE STEP")                 \
     X(HitsFirst, "TURN HITS FIRST")                         \
     X(AlwaysStruck, "SOUND ALWAYS STRIKES")                 \

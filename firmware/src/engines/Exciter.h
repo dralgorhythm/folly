@@ -239,13 +239,16 @@ EXCITER_COLD inline void rub(State& s, const Patch& p, float period, float ringS
     s.step = turns * period;
     s.rubsAll = s.rubs = (uint16_t)(p.rise / s.step);
     s.upLeft = p.rise;
+    const float x = 6.907755f * p.rise * p.invSr / ringS;   // what the body loses over the rise, in nepers
+    // A swell as high as the hit holds 1 + 2x/3 times its power, 15 dB on a short block of wood: two fifths of those dB are taken back, so the peak eases down.
+    const float ease = lean::fastExp2(-0.2f * lean::fastLog2(1.0f + x * (2.0f / 3.0f)));
+    s.env *= ease;
     s.up = s.env / p.rise;
     s.env = s.up;
     if (s.rubs == 0) return;
-    const float x = 6.907755f * p.rise * p.invSr / ringS;   // what the body loses over the rise, in nepers
     const float kept = x > 0.05f ? (1.0f - (1.0f - lean::fastExp2(-1.44269504f * x)) / x) / x : 0.5f - x * (1.0f / 6.0f);
     const float sum = kept * (float)(s.rubsAll + 1);
-    s.push = sum > more ? more / sum : 1.0f;
+    s.push = ease * (sum > more ? more / sum : 1.0f);
     s.force = s.push / (float)(s.rubsAll + 1);
     s.next = s.step;
 }
