@@ -558,7 +558,7 @@ void Instrument::setBanks(const WaveBanks* banks) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // MIDI
 
-int Instrument::sendOn(const NoteStart& n) {
+int Instrument::sendOn(const NoteStart& n, bool passed) {
     if (!midiOut_ || n.lane >= kLanes || !(tp_->wires.sends() & app::wires::kNotes)) return 0;
     const int ch = pj_->sounds[n.lane].out.plays == app::PLAYS_HERE ? 0 : channelOut(*pj_, n.lane);
     if (!ch) return 0;
@@ -572,7 +572,7 @@ int Instrument::sendOn(const NoteStart& n) {
         // so the synth listening starts it again; only its last end goes out (sendOff)
         uint8_t m[6] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0, (uint8_t)(0x90 | (ch - 1)), (uint8_t)note, (uint8_t)vel};
         const bool again = soundingOut(ch, note, -1);
-        if (!sendOwn(again ? m : m + 3, again ? 6 : 3)) return 0;   // the socket is behind: dropped (the retrigger's end with it)
+        if (!sendOwn(again ? m : m + 3, again ? 6 : 3, passed)) return 0;   // the socket is behind: dropped (the retrigger's end with it)
         sent_[s] = MidiSent{true, false, (uint8_t)ch, (uint8_t)note};
         return s + 1;
     }
@@ -684,7 +684,8 @@ DBOY_COLD Instrument::MidiHeld* Instrument::heldPlace(int ch, int note) {
     return nullptr;
 }
 
-// A key for a lane that another machine plays goes on to it, on that lane's channel. Its own note come back does not, nor one THRU has sent there already
+// A key for a lane that another machine plays goes on to it, on that lane's channel. One that came back does not, nor one THRU has sent there already. It came in, so
+// it goes out as THRU's do: the same key struck again is a new one, and proves no loop (midi/Echo.h)
 DBOY_COLD void Instrument::keyOut(int lane, int ch, int note, int vel, int pitch) {
     if (backIn_ || (tp_->wires.get(app::Wire::Thru) && channelOut(*pj_, lane) == ch)) return;
     MidiHeld* const m = heldPlace(ch, note);
@@ -694,7 +695,7 @@ DBOY_COLD void Instrument::keyOut(int lane, int ch, int note, int vel, int pitch
     n.pitch = (int8_t)pitch;
     n.sampler = snd::sampler(*pj_, lane);
     n.vel01 = (float)vel / 127.0f;
-    *m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)lane, false, sendOn(n), 0};
+    *m = MidiHeld{true, (uint8_t)ch, (uint8_t)note, (uint8_t)lane, false, sendOn(n, true), 0};
     m->sent = true;
     if (seq_) seq_->handHeard(lane, vel);
     keepKey(*m, vel, pitch);
@@ -705,7 +706,7 @@ DBOY_COLD void Instrument::ctlOnward(int lane, const midi::Event& e) {
     const int ch = channelOut(*pj_, lane);
     if (!ch || backIn_ || !(tp_->wires.sends() & app::wires::kNotes) || (tp_->wires.get(app::Wire::Thru) && ch == e.channel + 1)) return;
     const uint8_t m[3] = {(uint8_t)((midi::Echo::statusOf(e) & 0xF0) | (ch - 1)), e.data1, e.data2};   // count-ok: a MIDI message
-    sendOwn(m, e.type == midi::Type::ChannelPressure ? 2 : 3);
+    sendOwn(m, e.type == midi::Type::ChannelPressure ? 2 : 3, true);
 }
 
 int Instrument::patchOf(int lane) const {
@@ -818,7 +819,8 @@ DBOY_COLD void Instrument::letGo() {
     sustain_ = 0;
     for (MidiHeld& m : held_) if (m.used) releaseHeld(m);
     for (int ch = 0; ch < 16; ++ch)   // count-ok: MIDI's channels
-        for (int note = 0; thruOn_ > 0 && note < 128; ++note) passThru({midi::Type::NoteOff, (uint8_t)ch, (uint8_t)note, 0});   // count-ok: MIDI's notes
+        for (int k = 0; thruOn_ > 0 && k < 4; ++k)   // count-ok: thruKeys_' words
+            for (uint32_t w = thruKeys_[ch][k]; w; w &= w - 1) passThru({midi::Type::NoteOff, (uint8_t)ch, (uint8_t)(32 * k + __builtin_ctz(w)), 0});   // (as many as are held, and no walk over every key)
     restThru();
 }
 
@@ -1199,7 +1201,8 @@ DBOY_COLD void Instrument::takeMidi() {
         // OUT cabled into IN: what comes back never leads and never goes out again, and once that is sure it isn't heard twice either: on LANE ON SCREEN the
         // whole song would play that one lane. Only a start can be held back. An end always counts, as a key's (its start may have come back before it
         // was sure). A leader that is followed is another machine whatever it says
-        const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2), back = backIn_ = echo_.came(e, (uint32_t)clock_);
+        const bool end = e.type == midi::Type::NoteOff || (e.type == midi::Type::NoteOn && !e.data2), back = echo_.came(e, (uint32_t)clock_);
+        backIn_ = back && (echo_.looped() || !echo_.own());
         if (back && !end && (echo_.looped() || e.type == midi::Type::ProgramChange || (e.type >= midi::Type::Clock && !(tp_->playing && source_ == 1)))) continue;
         if (e.type == midi::Type::ProgramChange && ownPatch(e)) continue;   // (a lane's PATCH, back by a way too slow for the echo to know it: no song change)
         if ((!back || end) && e.type < midi::Type::Clock) passThru(e);

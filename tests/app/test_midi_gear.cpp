@@ -1415,6 +1415,31 @@ static void attacked() {
         ok(r.ui->controllers().count() == 3, "the card's two controllers and the new one: " + std::to_string(r.ui->controllers().count()));
         ok(std::count(r.sv.controllers.begin(), r.sv.controllers.end(), '\n') == 3, "and the card has all three");
     }
+    // one key struck again and again at one velocity (pads, a sequencer's sixteenths) into a lane another machine plays: each goes on, and none of it is a loop
+    a->sounds[1].out.plays = PLAYS_OUT;
+    for (const int ch : {0, 12}) for (const double gap : {0.06, 0.125, 0.25, 0.5}) {
+        a->sounds[1].out.ch = (uint8_t)ch;
+        Rig r(*a);
+        for (int i = 0; i < 16; ++i) {
+            r.send(midi::Type::NoteOn, 1, 60, 100); r.seconds(gap / 2);
+            r.send(midi::Type::NoteOff, 1, 60, 0); r.seconds(gap / 2);
+        }
+        ok(r.f.notes.size() == 16 && !r.f.hanging() && !r.tp->midiLoops, "one key sixteen times, " + std::to_string(gap) + " s apart: " + std::to_string(r.f.notes.size()) + " go on");
+    }
+    {   // the cable from OUT back into IN, and a key on such a lane: it goes out, and does not go round
+        a->sounds[1].out.ch = 0;
+        static Rig* rig;
+        static int outs;
+        Rig r(*a);
+        rig = &r; outs = 0;
+        r.inst->setMidi(&r.in, [](const uint8_t* b, int n) {
+            for (; n >= 3; b += 3, n -= 3) { outs += b[0] >> 4 == 9; rig->in.push({b[0] >> 4 == 9 ? midi::Type::NoteOn : midi::Type::NoteOff, (uint8_t)(b[0] & 15), b[1], b[2]}); }
+            return true;
+        });
+        for (int i = 0; i < 4; ++i) { r.send(midi::Type::NoteOn, 1, 60 + i, 100); r.seconds(0.2); r.send(midi::Type::NoteOff, 1, 60 + i, 0); r.seconds(0.2); }
+        ok(outs == 4, "with OUT cabled into IN a key goes out once: " + std::to_string(outs) + " for 4");
+    }
+    a->sounds[1].out.plays = 0;
     {   // teaching: a fader of 14 bits, and what NRPN sends
         for (const bool fineFirst : {true, false}) {
             Rig r(*a);
