@@ -28,6 +28,7 @@
 #include "app/Kit.h"
 #include "app/MidiPhrase.h"
 #include "app/ProjectFile.h"
+#include "app/ProjectMark.h"
 #include "board/Card.h"
 #include "board/CardSoak.h"
 #include "board/CrashGuard.h"
@@ -105,9 +106,9 @@ static size_t problems(bool print) {
 }
 
 // A card as a computer leaves it: folders, a library of presets, some samples
-static void baseCard() {
-    sd::open(90000);
-    sd::format(1);
+static void baseCard(uint32_t cluster = 1) {   // sectors
+    sd::open(90000 * cluster);
+    sd::format(cluster);
     sd::faults = sd::Faults{};
     sd::powerCycle();
     disk.is_initialized[0] = 0;
@@ -180,6 +181,41 @@ static void testSlotUnread() {
     }
     printf("  card: a slot read, each of its %ld transfers failing twice: %ld unread, %ld wrong\n", transfers, unread, wrong);
     CHECK(unread > 0 && wrong == 0);
+}
+
+// A song is read 4 KB of the card at a time, however small its values are, and nothing keeps the panel longer (#1661). A transfer that fails gives the song before it or none.
+static void testSongRead() {
+    static Project want, got;
+    baseCard(8);   // (a card's clusters are longer than a sector, and one read goes no further)
+    CHECK(boot());
+    int missing = 0;
+    project(1);
+    CHECK(board::card.saveSlot(3, *pj, *lib));
+    app::makeFactoryProject(app::kFactoryProjects - 1, *pj);
+    CHECK(board::card.saveSlot(3, *pj, *lib) && board::card.loadSlot(3, want, *scratch, *lib, missing));
+    CHECK(app::projectMark(want) == app::projectMark(*pj));
+    uint32_t bytes = 0;
+    board::card.songCrc(*pj, *lib, &bytes);
+    CHECK(boot());
+    sd::faults.directAll = true;   // (as the board's memory is: a read of many sectors is one transfer)
+    sd::resetCounts();
+    CHECK(board::card.loadSlot(3, got, *scratch, *lib, missing));
+    const long transfers = sd::stats.transfers;
+    long none = 0, before = 0, whole = 0, wrong = 0;
+    for (long n = 0; n < transfers; ++n) {
+        CHECK(boot());
+        sd::faults.directAll = true;
+        sd::faults.transferFails = n;
+        sd::faults.transferHangs = n + 1;   // (and the second try)
+        const bool ok = board::card.loadSlot(3, got, *scratch, *lib, missing);
+        sd::faults = sd::Faults{};
+        if (!ok) ++none;
+        else if (got.bpm == 61) ++before;
+        else if (!memcmp((const void*)&got, (const void*)&want, sizeof(got))) ++whole;
+        else ++wrong;
+    }
+    printf("  card: a song of %u bytes read in %ld transfers; each failing twice: %ld none, %ld the save before, %ld whole, %ld wrong\n", (unsigned)bytes, transfers, none, before, whole, wrong);
+    CHECK(transfers < (long)bytes / 4096 + 24 && wrong == 0 && none + before + whole == transfers);   // count-ok: the looks at the slot's two files
 }
 
 static void testSaves() {
@@ -3663,6 +3699,7 @@ void testCard() {
     testBootWritesNothing();
     testSaves();
     testSlotUnread();
+    testSongRead();
     testSessionLog();
     testSessionNextBuild();
     testSessionLeavesARelease({"K21", "K21B", "PLAY"});

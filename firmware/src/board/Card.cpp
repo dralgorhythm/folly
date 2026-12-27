@@ -952,6 +952,28 @@ struct FileSource : ByteSource {
         return f_read(&f, d, (UINT)n, &got) == FR_OK && got == n;
     }
 };
+// The same for a file that is read from its start to its end, a few bytes at a time: 4 KB of the card at once through gBuf, which nobody else has
+// meanwhile. FatFs asked for each value, and the card for each 512 bytes, held the panel most of the time a song took to read.
+struct SongSource : ByteSource {
+    FIL& f;
+    UINT at = 0, has = 0;
+    explicit SongSource(FIL& x) : f(x) {}
+    bool read(void* d, size_t n) override {
+        for (uint8_t* to = static_cast<uint8_t*>(d); n;) {
+            if (at == has) {
+                at = 0;
+                if (f_read(&f, gBuf, sizeof(gBuf), &has) != FR_OK) has = 0;
+                if (!has) return false;
+            }
+            const size_t part = n < has - at ? n : has - at;
+            memcpy(to, gBuf + at, part);
+            to += part;
+            at += (UINT)part;
+            n -= part;
+        }
+        return true;
+    }
+};
 constexpr int kLeftSlots = kCardSlots + 1;   // after the slots and the kept work, the songs as they were left (Card::beginLeft)
 void slotPath(char* out, int slot, const char* ext) {
     if (slot == kCardSlots) {   // the kept work (Card::keepWork)
@@ -1452,7 +1474,7 @@ bool Card::readKit(app::KitBank& bank, app::Project& scratch, const app::SampleL
     app::Kit* kit = bank.next();
     const auto read = [&] {
         if (!kit || f_open(&gFile, path, FA_READ) != FR_OK) return false;
-        FileSource src(gFile);
+        SongSource src(gFile);
         const bool whole = app::readKit(src, scratch, *kit, &lib);
         f_close(&gFile);
         return whole;
@@ -1637,7 +1659,7 @@ void Card::readPhrases(app::PhraseBank& bank, app::Project& scratch, const app::
     const auto read = [&] {
         if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
         if (!midi) {
-            FileSource src(gFile);
+            SongSource src(gFile);
             const bool ok = app::readProject(src, scratch, scratch, &lib);
             f_close(&gFile);
             if (!ok) return false;
@@ -2377,11 +2399,11 @@ bool Card::readSlot(int slot, Project& pj, Project& scratch, const SampleLib& li
         char path[32];
         slotPath(path, slot, kSlotExt[which]);
         if (f_open(&gFile, path, FA_READ) != FR_OK) return false;
-        FileSource src(gFile);
+        SongSource src(gFile);
         bool ok = readProject(src, scratch, pj, &lib, &missing);
         if (ok && at) {
             WorkMark w;
-            ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && src.read(&w, sizeof(w)) &&
+            ok = f[which].marked && f[which].projectBytes > sizeof(w) && f_lseek(&gFile, f[which].projectBytes - sizeof(w)) == FR_OK && FileSource(gFile).read(&w, sizeof(w)) &&
                  memcmp(w.magic, "WORK", 4) == 0;
             if (ok) *at = WorkPlace::of(w.slot, w.bits);
             if (ok) workSeen_ = {f[which].generation, f[which].crc};
