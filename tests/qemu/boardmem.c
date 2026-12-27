@@ -2,9 +2,10 @@
 // replacement, instructions 2-way) in front of SDRAM, AXI SRAM and flash, with DTCM and ITCM free, and keeps a running total of cycles: so
 // much an instruction, so much a line fetched. The probe reads that total by calling boardClock(), whose literal this rewrites.
 //
-//   boardmem.so,clock=ADDR,mark=ADDR,itcm0=ADDR,itcm1=ADDR[,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
+//   boardmem.so,clock=ADDR,mark=ADDR,rest=ADDR,itcm0=ADDR,itcm1=ADDR[,cold=1][,<kind>=CYCLES...][,from=N,to=N,log=FILE[,only=FILE]]
 //     cold: every block starts with an empty instruction cache, as if the main loop had run all of its own code in between: the most it can take
 //     mark: a function the probe calls before each block. from, to, log: write what blocks N..N fetched and ran, a line each: "<pc> <address> <kind> <times>".
+//     rest: one it calls when a block has ended. What runs from there to the next mark is timed and fills the caches, but is in no log
 //     only: of those blocks, the ones whose numbers FILE holds
 #include <stdint.h>
 #include <stdio.h>
@@ -42,17 +43,17 @@ enum { LINE_BITS = 5, DSETS = 256, DWAYS = 4, ISETS = 512, IWAYS = 2, SDRAM = 0x
 static uint32_t dtag[DSETS][DWAYS], itag[ISETS][IWAYS];   // a line's number + 1; 0: empty
 static uint8_t dirty[DSETS][DWAYS], oldest[ISETS];
 static uint32_t dice = 1;
-static uint32_t clockAt, markAt, itcm0, itcm1, cold;
+static uint32_t clockAt, markAt, restAt, itcm0, itcm1, cold;
 static uint32_t* clockWord;
 
 enum { SEEN = 1 << 18 };
 static struct { uint32_t pc, line, times; int kind; } seen[SEEN];   // an open hash: what the logged blocks fetched
-static int block, from = -1, to = -1;
+static int block, resting, from = -1, to = -1;
 static char logName[256];
 static uint8_t* only;   // a byte a block, 0 .. to
 
 static void noted(uint32_t pc, uint32_t line, int kind, uint32_t times) {
-    if (block < from || block > to || (only && !only[block])) return;
+    if (resting || block < from || block > to || (only && !only[block])) return;
     uint32_t h = (pc * 2654435761u ^ line * 40503u ^ (uint32_t)kind) & (SEEN - 1);
     while (seen[h].times && (seen[h].pc != pc || seen[h].line != line || seen[h].kind != kind)) h = (h + 1) & (SEEN - 1);
     seen[h].pc = pc;
@@ -68,8 +69,10 @@ static void fetched(uint32_t pc, uint32_t line, int kind) {
 
 static void onMark(unsigned cpu, void* p) {
     ++block;
+    resting = 0;
     if (cold) memset(itag, 0, sizeof itag);
 }
+static void onRest(unsigned cpu, void* p) { resting = 1; }
 static void onClock(unsigned cpu, void* p) { *clockWord = (uint32_t)(uint64_t)total; }
 
 static void onMemory(unsigned cpu, uint32_t info, uint64_t address, void* pc) {
@@ -123,6 +126,7 @@ static void onTranslate(qemu_plugin_id_t id, struct qemu_plugin_tb* tb) {
             qemu_plugin_register_vcpu_insn_exec_cb(in, onClock, 0, 0);
         }
         if (at == markAt) qemu_plugin_register_vcpu_insn_exec_cb(in, onMark, 0, 0);
+        if (at == restAt) qemu_plugin_register_vcpu_insn_exec_cb(in, onRest, 0, 0);
         if ((at < itcm0 || at >= itcm1) && at >> LINE_BITS != last) { last = at >> LINE_BITS; r->at[r->n++] = at; }
         qemu_plugin_register_vcpu_mem_cb(in, onMemory, 0, 3 /* loads and stores */, (void*)(uintptr_t)at);
     }
@@ -144,6 +148,7 @@ EXPORT int qemu_plugin_install(qemu_plugin_id_t id, const qemu_info_t* info, int
         *v++ = 0;
         if (!strcmp(argv[i], "clock")) clockAt = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "mark")) markAt = strtoul(v, 0, 16);
+        else if (!strcmp(argv[i], "rest")) restAt = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "itcm0")) itcm0 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "itcm1")) itcm1 = strtoul(v, 0, 16);
         else if (!strcmp(argv[i], "cold")) cold = atoi(v);
