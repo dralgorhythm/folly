@@ -49,6 +49,12 @@ Say what it costs and what it replaces: it adds nothing to CI time or tokens unl
 
 Each finding that still stands on `main` becomes an issue, and its fix lands with the check that would have caught it.
 
+## Choices that are the owner's
+
+Made by ear or eye. A change to one is a question, not a refactor: PRINT replaces a lane's steps and doesn't merge; COLOUR has the same eight knobs on every lane; the right light
+bar is the bar's clock, not a second meter; the arrows go round the pages of one key and never leave it; CHORUS is a choice for a send, not a third send; changing an effect's model
+drops the old tail; a card has a playful line over a dry line that says what it does; how-to lives in the key map, and messages on the screen only say what happened.
+
 ## Milestone close
 
 - Does the reason for every changed golden and looser budget hold up?

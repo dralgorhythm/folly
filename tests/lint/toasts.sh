@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Toasts (#418, design 11.5): every toast is a row of the one table, app/Toasts.h, where a static_assert holds it to 4 words and 24
+# Toasts: every toast is a row of the one table, app/Toasts.h, where a static_assert holds it to 4 words and 24
 # characters. A toast built in code skips that check, so device code may only say a Toast id (with numbers, and a name from data such as
 # a sample's, a preset's or a project's). Fails on: say("..."), a say() of a built string (.c_str()), a string literal as say()'s name,
 # and the retired Cell::disabledMsg. Tests are not device code and may build toasts to check them.

@@ -1,4 +1,4 @@
-# Each factory kit's alternates per role (design 16.7a), for role scroll: kit id, role (app/Roles.h), preset ids.
+# Each factory kit's alternates per role, for role scroll: kit id, role (app/Roles.h), preset ids.
 # Made by tools/engine_presets.py gen from content/kits/factory.json "alts"; never edited by hand.
 1 1 722 730 723 726   # PORCH LIGHT KICK
 1 2 733 735 736 430   # PORCH LIGHT SNARE

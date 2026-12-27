@@ -9,7 +9,7 @@ bars 32
 1.1.0 key Play tap          # P1 (open) plays: the first kick sounds on this step
 1.2.0 shot opening
 8.1.0 key Right tap              # P2 (build) next, at the end of this pass
-9.1.0 key Shift down        # (SHIFT: select without playing it, design L9)
+9.1.0 key Shift down        # (SHIFT: select without playing it)
 9.1.0 lane 4 tap            # the stab lane, as it comes in with the build
 9.1.0 key Shift up
 11.1.0 turn 7 12            # twist the stab lane's level (HOME's LEVEL) ...
@@ -20,7 +20,7 @@ bars 32
 16.1.0 key Right tap              # P3 (peak) next
 16.1.10 key Fill up         # let go on the drop: 16.1 drops
 17.2.0 shot peak
-21.1.0 key Shift down        # (SHIFT: select without playing it, design L9)
+21.1.0 key Shift down        # (SHIFT: select without playing it)
 21.1.0 lane 10 tap          # the hats drop out for two bars of the peak
 21.1.0 key Shift up
 21.1.0 key Mute tap

@@ -1,7 +1,7 @@
 {
   "name": "ATTIC",
   "prefix": "ATTIC",
-  "about": "The first factory sample pack (C12 #340, T45): acoustic one-shots for the Floor and Motion roles, the Dust pole's real rooms and objects (design 16.11). Name provisional.",
+  "about": "The first factory sample pack: acoustic one-shots for the Floor and Motion roles, the Dust pole's real rooms and objects.",
   "upstream": {"name": "Versilian Community Sample Library (VCSL)", "repo": "sgossner/VCSL", "url": "https://github.com/sgossner/VCSL", "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", "licence": "CC0-1.0", "author": "Sam Gossner and the VCSL contributors"},
   "caps": {"KICK": 0.8, "SNARE": 0.5, "HAT": 0.35, "RIDE": 0.9, "PERC": 0.5, "TOM": 0.8},
   "samples": [

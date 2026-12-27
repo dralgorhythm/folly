@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The card's kits (M27; design 16.3, 16.7a): content/kits/card.json is their home, content/made/kits/*.KIT the files the card gets
+"""The card's kits: content/kits/card.json is their home, content/made/kits/*.KIT the files the card gets
 (tools/make_sd_content.py). A flash kit is engine presets only; a card kit also plays the sample packs, by their lasting names.
 
     tools/card_kits.py check        exit 1 on a finding

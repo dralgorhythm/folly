@@ -217,7 +217,7 @@ target_compile_definitions(param_ids_test PRIVATE DBOY_PARAM_IDS="${CMAKE_CURREN
 target_compile_options(param_ids_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME param_ids COMMAND param_ids_test)
 
-# The role table (firmware/src/app/Roles.h, design 16.2, C04): header only, held to tests/core/ids/roles.ids.
+# The role table (firmware/src/app/Roles.h): header only, held to tests/core/ids/roles.ids.
 add_executable(roles_test app/test_roles.cpp)
 target_include_directories(roles_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src ${CMAKE_CURRENT_SOURCE_DIR}/core)
 target_compile_definitions(roles_test PRIVATE DBOY_ROLE_IDS="${CMAKE_CURRENT_SOURCE_DIR}/core/ids/roles.ids")
@@ -477,7 +477,7 @@ target_compile_definitions(controls_test PRIVATE DBOY_CONTROLS_DOC="${CMAKE_CURR
 target_compile_options(controls_test PRIVATE -Wall -Wextra -Wno-unused-parameter)
 add_test(NAME controls COMMAND controls_test)
 
-# The LED rules (app/LedRules.h, design L18): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
+# The LED rules (app/LedRules.h): the lane keys on a real Ui as each page and held key asks, the bar clock and the peak bar.
 add_executable(leds_test app/test_leds.cpp $<FILTER:$<TARGET_PROPERTY:screens_golden_test,SOURCES>,EXCLUDE,test_screens_golden>)
 target_include_directories(leds_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 with_engines(leds_test)
@@ -791,7 +791,7 @@ add_test(NAME sound_ids COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sound_ids.
 add_test(NAME knob_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/knob_names.sh)   # control clarity: knobs are named by label, never numbered (ceiling only goes down)
 add_test(NAME key_names COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/key_names.sh)   # the device names a key by the symbol printed on it
 add_test(NAME fx_params_reach COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/fx_params_reach.sh)   # #1429: no header includes app/FxParams.h, which changes most days
-add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # design 11.5: every toast is a row of app/Toasts.h (4 words, 24 characters)
+add_test(NAME toasts COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/toasts.sh)   # every toast is a row of app/Toasts.h (4 words, 24 characters)
 add_test(NAME sync_gate COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/sync_gate.sh)   # #2126: SYNC OUT's ring stays low, so a mono plug joins two low pins
 add_test(NAME amber COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/lint/amber.sh)   # amber means only that something waits
 # web/www/web-state.js: the page's reading of wb_state, made from web/src/WebState.def (tools/gen_web_state.cpp; check_all.sh checks it)
