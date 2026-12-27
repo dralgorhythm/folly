@@ -343,12 +343,13 @@ private:
     template <class Fn>
     static void kitBytes(Fn&& absorbs) {
         // (not what a kit leaves with the lane: its mute, how it is wired: LaneWired)
-        constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, out) + sizeof(Sound::out);
-        static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == sizeof(uint8_t) + sizeof(LaneWired), "the lane's own, side by side");
+        constexpr size_t kMute = offsetof(Sound, mute), kAfter = offsetof(Sound, midiNote) + sizeof(Sound::midiNote), kOut = offsetof(Sound, out);
+        static_assert(kMute < offsetof(Sound, midiCh) && offsetof(Sound, midiCh) < kAfter && kAfter - kMute == 3, "the lane's own three, side by side");   // count-ok: three bytes
+        static_assert(kOut + sizeof(LaneOut) == sizeof(Sound), "and what it sends, last");
         for (int i = 0; i < cap::kLanes; ++i) {
             const size_t at = parts::soundAt(i);
             absorbs(at, at + kMute);
-            absorbs(at + kAfter, at + sizeof(Sound));
+            absorbs(at + kAfter, at + kOut);
         }
         absorbs(parts::kFx, parts::kFxTo);
         absorbs(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));

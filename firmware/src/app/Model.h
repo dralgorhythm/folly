@@ -564,13 +564,13 @@ struct Sound {
     uint8_t mute;
     uint8_t midiCh;    // lim::kMidiCh, 0 off
     uint8_t midiNote;  // lim::kMidiNote: its note on a shared channel
-    LaneOut out;       // what it sends
     uint8_t role;      // app::Role it plays (design 16.2): set by a factory kit or a preset load; NONE for a sound made by hand
     int16_t trim;      // its loudness match in 0.1 dB (lim::kTrim), under COLOUR LEVEL: a preset or a kit brings it, so LEVEL stays the player's mix
     int16_t params[cap::kSoundParams];   // the engine's own, by its ParamDef index; past its count: 0
     int16_t colour[cap::kColourParams];  // COLOUR's, by its ParamDef index; past its count: 0
     Mover movers[cap::kMovers];          // what moves its knobs by itself (app/Mover.h, audio/Movers.h)
     fx::lane::Settings slots;            // its lane's own effects (fx/lane/Slots.h)
+    LaneOut out;                         // what it sends. Last, away from what every kit changes: UNDO moves the bytes between two changes too
 };
 
 // What a lane keeps when another sound comes in, from a kit, a preset or a builder: how it is wired
