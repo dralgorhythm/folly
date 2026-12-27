@@ -220,7 +220,12 @@ jobs:
         run: |
           cp pr-link.log base-link.log && cp firmware/build/*.map base-link.map   # for pull requests to compare with
           python3 tools/qemu_kernels.py firmware/build --check --lag-warns | tee base-counts.txt
-          python3 tools/itcm_cover.py firmware/build/dboy_cathode.elf --check && python3 tools/boot_check.py firmware/build/dboy_cathode.elf && python3 tools/pack_image.py firmware/build/dboy_cathode.elf --check && python3 tools/stack_check.py firmware/build/dboy_cathode.elf && python3 tools/sample_room.py firmware/build/dboy_cathode.elf
+          elf=firmware/build/dboy_cathode.elf
+          python3 tools/itcm_cover.py $elf
+          python3 tools/boot_check.py $elf
+          python3 tools/pack_image.py $elf --check
+          python3 tools/stack_check.py $elf
+          python3 tools/sample_room.py $elf
       # What a whole song costs, with the time it waits for memory: no change may make it 2 points dearer unseen (#1538). A minute.
       - uses: actions/cache/restore@v6
         if: github.event_name != 'pull_request'

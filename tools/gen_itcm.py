@@ -10,8 +10,6 @@ world, effect model and governor rung), and tests/qemu/icache.c replays its fetc
 addresses. It prints the tree's list against BUILD's own, in points of a block: do not commit one that costs a scene more than about 1.5
 points (moving code alone does 0.8%). The board decides: its run of 2026-12-22 (K7B, docs/BOARD_TESTING.md) found a list level with one
 twice its size. About three minutes. Needs qemu-system-arm, gcc, and BUILD configured with -DCMAKE_EXPORT_COMPILE_COMMANDS=ON (Makefiles).
-
-The call-graph walk below (what CAN run per sample) serves tools/itcm_cover.py's tripwire.
 """
 import argparse
 import os
@@ -23,61 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import qemu_kernels
 
-COLD = re.compile(r"prepare|noteOn|noteOff|assign|setNoteHz|Table|Generator|gateOn|gateOff|landLayout|landMorph|startMorph|latch|Pending|"
-                  r"resolve|recompute|trigger|[Ss]et[A-Z]|Steal|panic|reset|Reset|reshape|Request|request|bind|Bind|seed|Seed|"
-                  r"^__|Error_Handler|HAL_|rem_pio|^cos|^sin|^pow|^exp|^log|^tan|memcpy|memset|init|Init|Lanes|lanes")
-HOT_FIRST = re.compile(r"processPoly|processMono|midPass|ampPass|processSample|chainPre|filterStage|foldPair|modulateSample|processCore|"
-                       r"processPost|finishBody|finishSample|slotArm|singleArm|stackSample|fmLeg|ringLeg|decimate|Oversampler|AdaaSoftClip|"
-                       r"coreStep|drivenStep|linearStep|crossStep|refreshLive|tickModEnv|shapeValue|driveScalar|render")
-
-
-ROOTS = ["_ZN5audio10Instrument6renderEPfS1_i"]   # the audio render
-# Entries the host calls per segment through a pointer, which a direct-call walk can't follow. Every C3 engine row's render
-# (engines::<name>::(anon)::render, clones included) and COLOUR (C5 later): any C3/C5 entry called per segment belongs here.
 ITCM_LD = os.path.join(qemu_kernels.ROOT, "firmware/platform/itcm_functions.ld")
-PER_SEGMENT = re.compile(r"^_ZN7engines\w*?6renderE|^_ZN7engines6colour7processE")
-
-
-def per_sample(elf, objdump, nm, roots=None):
-    """What can run per sample: the functions reachable from the render over direct calls, less the cold ones (by name).
-    Returns (hot, first, size, addr, reachable): hot = every per-sample function, first = those HOT_FIRST names (the voice loop's passes and
-    the per-sample DSP), size and addr by mangled name, reachable = everything the walk reached (cold too). tools/itcm_cover.py reads the same walk (one home for these rules).
-    Follows direct calls only (bl, b, b.w, ld's veneers): a call or tail call through a register (blx, bx) or a table of function
-    pointers is not followed, so code reached that way is missing unless it is a root. Full coverage is not proof."""
-    dis = subprocess.run([objdump, "-d", "--no-show-raw-insn", elf], capture_output=True, text=True, check=True).stdout
-    calls, cur = {}, None
-    call = re.compile(r"\b(?:bl|b\.w|b)\s+[0-9a-f]+ <([^>+]+)")
-    for line in dis.splitlines():
-        m = re.match(r"^[0-9a-f]+ <(.+)>:$", line)
-        if m:
-            cur = m.group(1)
-            calls[cur] = set()
-        elif cur:
-            c = call.search(line)
-            if c:
-                n = c.group(1)
-                calls[cur].add(n[2:-7] if n.startswith("__") and n.endswith("_veneer") else n)   # follow ld's long-branch veneers
-    size, addr = {}, {}
-    for line in subprocess.run([nm, "-S", elf], capture_output=True, text=True, check=True).stdout.splitlines():
-        p = line.split()
-        if len(p) >= 4 and p[2] in "tTwW":
-            size[p[3]] = int(p[1], 16)
-            addr[p[3]] = int(p[0], 16)
-
-    seen, stack = set(), list(roots or ROOTS + sorted(f for f in size if PER_SEGMENT.match(f)))
-    while stack:
-        f = stack.pop()
-        if f in seen or f not in calls:
-            continue
-        seen.add(f)
-        stack.extend(calls[f])
-    demangled = dict(zip(sorted(seen), subprocess.run(["c++filt"], input="\n".join(sorted(seen)), capture_output=True, text=True).stdout.split("\n")))
-    hot = [f for f in seen if f in size and not COLD.search(demangled.get(f, f).split("(")[0].split("::")[-1])]
-    first = [f for f in hot if HOT_FIRST.search(demangled.get(f, f))]
-    return hot, first, size, addr, seen
-
-
-ITCM_END = 0x10000
 BLOCK = 32 * 520e6 / 44100   # cycles
 ALIGN = 8                 # bytes a function may lose to alignment; most lose fewer, which leaves the budget about 2 KB for merges to grow into
 

@@ -57,9 +57,6 @@ header wins and this skill gets fixed.
   governor's tail rung read it). Set `kDecaysHeld` if the sound falls away under a held key. `tests/engines/test_level.cpp` checks it.
 - `render` gets segments of 1 to 32 samples, because the host splits the block at event
   offsets: never assume a fixed `n`, and keep no per-call state that depends on it.
-- Names are load-bearing: an engine's render is `engines::<name>::(anonymous)::render` and its row
-  `engines::<name>::kDesc` (in `engines/Registry.cpp`). `tools/itcm_cover.py` finds the hot code behind the
-  row's indirect call by those names, and fails a linked row whose render it can't find.
 - `presetRows(kPresets)` comes last in the row, before the optional members (a knob that waits, a chord in one voice). They are the engine's own presets: the kits, the tests and the ITCM scenes find them there. `tests/app/test_units.cpp` names what a new
   engine or World still lacks.
 - An engine gets a `sweep` line in `tests/qemu/costs.cpp`: CI holds its `cost()` and what each shed rung claims to the M7's instruction counts.
