@@ -97,9 +97,9 @@ void drawGrit(Canvas& cv, const UiFrameState& f, const int16_t* pg, bool loops, 
     worn.shape();
     worn.line(cv, 5, mix(kWhite, c, 140), c, 0x34);
     enum { AtCompand, AtLoopErr = 2, AtMix };   // f.active is a place on the page: app::Ui::knobOrder has them in another order than app/Params.cpp
-    if (f.active == AtCompand && pg[BITS] == 16) says(cv, "TURN BITS TO HEAR COMPAND");
+    if (f.active == AtCompand && pg[BITS] == 16) says(cv, "TURN GRIT BITS TO HEAR COMPAND");
     if (f.active == AtLoopErr && !loops) says(cv, "SET PLAY TO LOOP TO HEAR LOOP ERR");
-    if (f.active == AtMix && pg[BITS] == 16 && pg[RATE] == 127 && !(pg[DRIFT] | pg[LOOP_ERR] | pg[WOW] | pg[CLIP])) says(cv, "TURN ANOTHER KNOB TO HEAR MIX");
+    if (f.active == AtMix && pg[BITS] == 16 && pg[RATE] == 127 && !(pg[DRIFT] | pg[LOOP_ERR] | pg[WOW] | pg[CLIP])) says(cv, "TURN ANOTHER KNOB TO HEAR GRIT MIX");
 }
 
 // The sampler's AMP: how loud a hit is from its first moment to its last, left to right. Each part is as wide as its time (a little of it for a long
