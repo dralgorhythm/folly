@@ -2929,6 +2929,11 @@ static void testLearn() {
         ok(again.count() == 1 && again.at(0).knob == k, "the card's file keeps it");
         t.rec[1].effect = core::unit::LaneRoom;
         ok(!knobSpot(*r.pj, 0, k, at), "another effect there: it does nothing");
+        // a line of MIDI.TXT that no knob wrote: a sampler's value past its pages. It is nobody's, and no table is read past its end to say so
+        // (a build with the address and undefined-behaviour checks is what sees the read; here, only that it stays nothing)
+        bool none = true;
+        for (int i = kLanePages * kParamsPerPage; i < 256; ++i) none &= !knobSpot(*r.pj, 0, KnobRef{KnobRef::Value, 0, (uint8_t)i, core::unit::Sampler}, at);   // count-ok: a byte
+        ok(none, "a sampler's value past its pages is no knob");
     }
     {   // the file: junk is skipped, the longest list fits
         LearnedList l;
