@@ -106,7 +106,7 @@ bool drawHitFace(Canvas& cv, const engines::PageDef& page, const HitFaceIn& in) 
     }
     const int head = in.playing && in.ageMs < (uint32_t)kSlowMs ? (int)(in.ageMs * (uint32_t)kRowCols / (uint32_t)kSlowMs) : -1;
     constexpr int kMidA = kTop + 110, kMidB = kTop + 252, kAmp = 66;
-    const int swells = kAmp - 12 + (int)(12.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f));   // with each hit
+    const int swells = kAmp - 9 + (int)(9.0f * (in.playing ? scenes::ringing(in.moves, 60.0f, 300.0f) : 1.0f));   // with each hit
     cv.fill(0, kMidA, kWidth, 1, kRule);
     bars(cv, gWaves.a, kMidA, swells, head, in.acc);
     cv.fill(0, kMidB, kWidth, 1, kRule);
