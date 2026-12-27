@@ -249,12 +249,26 @@ static void layPartSlots() {
     board::sessionFinish(gRunIndex, t, (size_t)n);   // restarts the board
 }
 
+// A view is over: its line (apart from sessionService() for the same reason as runOver())
+[[gnu::noinline]] static void viewLine(uint32_t now) {
+    int& viewsLen = gS->viewsLen;
+    char* viewsText = gS->viewsText;
+    constexpr int kViewsText = (int)sizeof(SessionState::viewsText);
+    char what[40];
+    snprintf(what, sizeof(what), "view %s%s", gS->views.name(), gS->views.turning() ? " (knob)" : "");
+    viewsLen += splitLine(viewsText + viewsLen, kViewsText - viewsLen, what);
+    viewsLen += snprintf(viewsText + viewsLen, kViewsText - viewsLen, " ms=%lu overruns=%lu late_blocks=%lu\r\n", (unsigned long)(now - gS->viewFrom),
+                        (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate));
+    gS->viewFrom = now;
+    gS->viewOverruns = audioEngine.stats.overruns;
+    gS->viewLate = audioEngine.late.count;
+}
+
 void sessionService(uint32_t now, uint32_t presentMaxUs) {
     if (!kBoardSessions) return;
     uint32_t &startAt = gS->startAt, &lastSay = gS->lastSay, &lastBrowse = gS->lastBrowse, &lastTurn = gS->lastTurn;
-    int &phase = gS->phase, &browse = gS->browse, &viewsLen = gS->viewsLen;
+    int &phase = gS->phase, &browse = gS->browse;
     audio::Instrument::SectionCycles& sec0 = gS->sec0;
-    char* viewsText = gS->viewsText;
     constexpr int kViewsText = (int)sizeof(SessionState::viewsText), kSplitText = 300;   // (room for one line)
     if (gRunDone) {
         if (now - lastSay >= 3000) { lastSay = now; ui->say(app::Toast::RunDone, board::sessionId()); }   // (then the card to the computer: the run sheet)
@@ -340,15 +354,8 @@ void sessionService(uint32_t now, uint32_t presentMaxUs) {
         }
     }
     if ((gRun->load & board::LoadBrowse) && now - lastTurn >= 1000) { lastTurn = now; sessionKey(app::Key::Sub); }   // screens and LEDs change (STEP, then home)
-    if ((gRun->load & board::LoadViews) && gS->views.step(*ui, now) && viewsLen < kViewsText - kSplitText) {
-        char what[40];
-        snprintf(what, sizeof(what), "view %s%s", gS->views.name(), gS->views.turning() ? " (knob)" : "");
-        viewsLen += splitLine(viewsText + viewsLen, kViewsText - viewsLen, what);
-        viewsLen += snprintf(viewsText + viewsLen, kViewsText - viewsLen, " ms=%lu overruns=%lu late_blocks=%lu\r\n", (unsigned long)(now - gS->viewFrom),
-                            (unsigned long)(audioEngine.stats.overruns - gS->viewOverruns), (unsigned long)(audioEngine.late.count - gS->viewLate));
-        gS->viewFrom = now;
-        gS->viewOverruns = audioEngine.stats.overruns;
-        gS->viewLate = audioEngine.late.count;
+    if ((gRun->load & board::LoadViews) && gS->views.step(*ui, now) && gS->viewsLen < kViewsText - kSplitText) {
+        viewLine(now);
         lcd.resetSplit();
     }
     bool partsDone = false;
