@@ -21,7 +21,7 @@ BEFORE = r"^_GLOBAL__sub_I_|^(Reset|\w+Fault|NMI|SVC|DebugMon|PendSV|SysTick)_Ha
 UNPACK = "_ZN6memory6unpackEv"
 STACK = 0x20020000   # the end of DTCM (_estack)
 NEARLY_FULL = 8192   # bytes left of PACKED_BYTES: every new text goes there, and past its end nothing links
-RAM_D1, FAST_STEP = 0x24000000, 8192   # what is copied to its start can't be written, in steps of an eighth of the MPU's region there
+RAM_D1 = 0x24000000
 SDRAM_END, STEP, MPU_RNR, MPU_RBAR, MPU_RASR = 0xC1000000, 16384, 0xE000ED98, 0xE000ED9C, 0xE000EDA0
 ORDINARY = 0x130B       # the upper half of MPU_RASR for the heap's memory (memory/Mpu.cpp, region 4): read and written, never run, cached, written back
 STUCK = 3_000_000_000   # bytes of code the emulated unpacking may run before it is taken for endless: 1,000 M instructions, where it needs about 200 M. Not seconds: a busy machine is slow, not stuck
@@ -90,7 +90,7 @@ COPIED = ("_sitcm", "_eitcm"), ("_stables", "_etables"), ("_sd1code", "_ed1code"
 
 
 def made_late(elf, at):
-    """The constructors that memory::makeLate() runs after the unpacking (board/MadeLate.cpp): its list, between _slate and _elate."""
+    """The constructors that memory::makeLate() runs after the unpacking (board/MadeLate.cpp, and the pages'): its list, between _slate and _elate."""
     start = at["_slate"] - at["_siitcm"]
     return {f & ~1 for f, in struct.iter_unpack("<I", content(elf)[start:at["_elate"] - at["_siitcm"]])}
 
@@ -198,6 +198,11 @@ def reached(elf):
     found |= {(image.name[f], "memory::lent(), the unpacking's alone") for f in image.calls if f != at[UNPACK] and any(image.name.get(t) == "memory::lent()" for t in image.calls[f])}
     for start, size, name in objects_of(elf, late):   # (what runs before the unpacking would have its writes wiped by the constructor)
         found |= {(image.name[f], name + ", which is made after the unpacking (board/MadeLate.cpp)") for f, a in named(elf) if f in first and start <= a < start + size and image.name[f] != "memory::lent()"}   # (whose room the unpacking has, and nobody else)
+    notes = at["_ssdram_bss"] + 32, at["_esdram_bss"]   # the pages' notes (.sdram_bss): cleared after the unpacking, and an interrupt would wait for the SDRAM
+    asked = way.keys() | {f for f, n in image.name.items() if n in ("main", "Reset_Handler", "startAndLoop()")}   # (these three run before the clearing, or part of them does)
+    found |= {(image.name[f], f"{a:#x} in .sdram_bss, which is the main loop's alone") for f, a in named(elf) if f in asked and notes[0] <= a < notes[1] and image.name[f] != "memory::sdramHeapEnable()"}
+    raw = open(os.path.splitext(elf)[0] + ".bin", "rb").read()[at["_sidata"] - at["g_pfnVectors"]:][:at["_edata"] - at["_sdata"]]
+    found |= {("a table in flash or RAM_D1, or .data,", f"{a:#x} in .sdram_bss, which an interrupt could reach through it") for a in set().union(*held.values(), (w for w, in struct.iter_unpack("<I", raw[:len(raw) & ~3]))) if notes[0] <= a < notes[1]}
     todo = [(f, a) for f, a in named(elf) if f in way and (f != at[UNPACK] or a not in (at["_siitcm"], *(at[s] for ends in COPIED for s in ends)))]   # (where it writes to)
     found |= {(image.name[f], f"a constant without a name at {a:#x}") for f, a in todo if packed(a) and nameless(f, a)}
     while todo:
@@ -353,8 +358,8 @@ def unpacked(elf):
         return b"", ran[0], {}
     got = bytes(mu.mem_read(at["_siitcm"], at["_epacked"] - at["_siitcm"]))
     copied = b"".join(mu.mem_read(at[a], at[b] - at[a]) for a, b in COPIED)
-    late = objects_of(elf, made_late(elf, at))   # (their room must be zero for the constructors: the unpacking learned in one of them)
-    clean = late and not any(any(mu.mem_read(start, size)) for start, size, _ in late)
+    late = objects_of(elf, made_late(elf, at))   # (their room must be zero for the constructors: the unpacking learned in one of them. memory::sdramHeapEnable() clears .sdram_bss)
+    clean = late and not any(any(mu.mem_read(start, size)) for start, size, _ in late if not at["_ssdram_bss"] <= start < at["_esdram_bss"])
     return got if clean and got.startswith(copied) else b"", ran[0], regions
 
 
@@ -390,14 +395,14 @@ def check(elf):
     for way in code:
         print("FAIL packed code is reached by an interrupt, or before it is unpacked: " + " -> ".join(n[:60] for n in way))
     for f, t in read:
-        print(f"FAIL a packed table is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
+        print(f"FAIL a packed table, or a page's note, is read by an interrupt, or before it is unpacked: {f[:90]} names {t}")
     for way in blind:
         print("FAIL an interrupt that is not the sound's, or what runs before the unpacking, calls through a pointer, and nobody has said whom: " + " -> ".join(n[:60] for n in way))
     if blind:
         print("Say whom it can call in CALLS (tools/stack_check.py), so that the way is followed.")
         return 1
     if code or read:
-        print("Take it out of .packed or .tables (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
+        print("Take it out of .packed, .tables or .sdram_bss (firmware/platform: STM32H723ZGTX_FLASH.ld, packed_*.ld).")
         return 1
     unasked = [(n, f) for n, fs in sorted(handed(elf).items()) if not any(re.search(who, n) for who, _ in CALLED)
                for v, f in fs.items()]
@@ -433,10 +438,11 @@ def check(elf):
         print(f"FAIL the packed part is {starts:#x} to {SDRAM_END:#x}, all of it from {runs:#x} on is run and read, and what the memory protection unit keeps from being written is "
               + (f"{len(shut)} steps of 16 KB from {shut[0]:#x} to {shut[-1] + STEP:#x}" if shut else "nothing") + (f"; {len(odd)} steps from {odd[0]:#x} on are not the heap's kind of memory" if odd else "") + " (memory/Mpu.cpp, mpuSealPacked)")
         return 1
+    step = 8192 if at["_ed1code"] - RAM_D1 <= 64 << 10 else 16384   # what is copied to its start can't be written, in steps of an eighth of the MPU's region there
     fast, _ = mapped(regions, RAM_D1, RAM_D1 + (320 << 10), 32)
-    if got and fast != list(range(at["_stables"], at["_ed1code"] - at["_ed1code"] % FAST_STEP, 32)):
+    if got and fast != list(range(at["_stables"], at["_ed1code"] - at["_ed1code"] % step, 32)):
         print(f"FAIL the sound's tables and code lie in RAM_D1 from {at['_stables']:#x} to {at['_ed1code']:#x}, and what the memory protection unit keeps from being written there is "
-              + (f"{fast[0]:#x} to {fast[-1] + 32:#x}" if fast else "nothing") + ", not the whole 8 KB of it (memory/Mpu.cpp, mpuSealPacked)")
+              + (f"{fast[0]:#x} to {fast[-1] + 32:#x}" if fast else "nothing") + f", not the whole {step >> 10} KB of it (memory/Mpu.cpp, mpuSealPacked)")
         return 1
     if ran > STUCK:
         print(f"FAIL the firmware's unpacking (memory/Packed.cpp) does not end: {ran // 3 / 1e6:.0f} M instructions")

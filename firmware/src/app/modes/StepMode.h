@@ -45,6 +45,7 @@ class StepMode final : public ModeController {
     static constexpr uint32_t kOpenMs = 150;          // a lane's room opens in so long
     uint32_t openedAt() const { return openedAt_; }
     bool anyDown() const;
+    bool marked() const;   // the screen frames a step, and it is not the one that happens to sound: what three bars work on, alone or with C or P held
     bool holds(int i) const { return i < kHeldKeys && down_[i].on; }   // the lane key went down as a step
     bool taps(int i) const { return !down_[i].used; }                  // ... and nothing has been done with it yet
     void usedDown();                                  // what is held was held for something

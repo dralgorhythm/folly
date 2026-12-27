@@ -22,9 +22,7 @@ class TheatreKnobs final : public ModeController {
 
     void bindings(Bind out[8]) const override;   // count-ok: ModeController::bindings signature
     bool describe(const Bind& b, int i, Cell& c) const override;
-    bool key(Key k) override;   // the ones that stay here; SHIFT + the three bars is MixerMode's
-
-    int pageOf() const;   // MixPages::Page of that knob, or 0: it has none
+    bool key(Key k) override;
 
    private:
     static constexpr int kPump = 5;   // count-ok: the lane's PUMP, the second of the lower row
@@ -35,7 +33,6 @@ class TheatreKnobs final : public ModeController {
     FxMode& fx_;
     uint32_t at_[kKnobs] = {};
     uint8_t gold_ = 0, turning_ = 0;
-    int8_t last_ = 0;   // FILTER, until one is turned
 };
 
 }  // namespace app

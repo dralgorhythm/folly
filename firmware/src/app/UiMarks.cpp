@@ -12,6 +12,7 @@ ModeController& Ui::controller() {
     if (onWires()) return projectMode_;
     if (onKnock()) return knockMode_;
     if (onFinds()) return findsMode_;
+    if (onCredits()) return creditsMode_;
     if (onSong()) return rowMode_;
     switch (ps.mode) {
 #define X(mode, name, place, controller, draw, accent) case Mode::mode: return controller;

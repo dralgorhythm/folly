@@ -28,7 +28,7 @@ For each region, `delta` is the PR's used bytes minus its base's, and `free` is 
 
 ITCM hot bytes placed: 11172 B
 
-Samples' room, at least: 5120 KB
+Samples' room, at least: 5076 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
@@ -42,7 +42,7 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 | Region | Floor (free bytes) | Growth per PR (bytes) | Why |
 |---|---:|---:|---|
 | FLASH | 20480 | 8192 | 20 KB are never spent, so that a card build links: `DBOY_BOARD_SESSION` with `DBOY_SEQ_CYCLES` needs 13.6 KB more than a player's build (counted 2026-12-26), and the other 6.4 KB are for a card's new runs: `tools/staged_build.sh` fails when 1 KB of them is left. A kernel is about 3 KB. While FLASH sits within 10 KB of the floor, a PR that adds flash trims the same in the PR unless the integrator signs off. |
-| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash), and the main loop's that runs with the sound held (UNDO, the knobs' marks, a knob's turn and its replay, 16 KB, which give back 5 KB). (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 2.8 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed |
+| RAM_D1 | 8192 | 30720 | 8 KB floor: above it lies code (`platform/d1_code.ld`): the sound's (MODAL, STRING, METAL and GRAIN, 29 KB, which give back 11 KB of flash; DRUM, TONE, SPRING, CRUSH, AMP, ICE and the master's drive, 23 KB, which give back 11 more, `platform/d1_more.ld`), and the main loop's that runs with the sound held (UNDO, the knobs' marks, a knob's turn and its replay, 16 KB, which give back 5 KB). (What the internal memories hold of the packed part is the heap's again in steps of 16 KB: taking more than 8 KB out of ITCM and these together costs the samples one.) When something needs the room more, take a file out of that list; `app::Sequencer` (29 KB, the note queue; 450 B of it are THIN's: the last sixteen hits of each lane a World plays, and a cut a lane, `app/Thin.h`) and PLATE's short lines (32 KB, `fx/FxPlate.h`) are here because the interrupt waits less for them than in SDRAM. So are the rows that name each knob and its limits and what an engine, an effect and a World is (`.tables`, 12 KB with every one of them on), which flash holds packed. What the pages remember from one picture to the next (27 KB: `gfx/`, and the panel's tiles) lies at the start of the SDRAM instead (`.sdram_bss`): a page pays at most 0.1 ms a picture for it (modelled, 47 pages), and the samples 27 KB |
 | DTCMRAM | 8192 | 4096 | 8 KB floor; `audio::EngineLanes` (21 KB, the patches every sounding voice reads), `fx::lane::LaneRack` (11.6 KB, what the lanes' effects remember) and the 16 KB stack are here |
 | RAM_D2 | - | - | PRISM's and FM's code (`platform/d2_code.ld`): what they grow by must fit in what is left. In a build with `DBOY_DEBUG_HOOK` the debug mailbox (19.3 KB) instead |
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest holds COLOUR's code (12.0 of 14 KB). Longer tails and more voices, which had an eye on both, stay in SDRAM |
@@ -72,9 +72,9 @@ one takes a reason in the pull request.
 | NEXT lanes | 132 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
 | NEXT ground | 44 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
 | HOUSE new song | 50 | STEPS, a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
-| HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
-| HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
-| HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
+| HOUSE demo | 42 | the same on the demo, the next bar coming in included; mean 18 |
+| HOUSE full | 58 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
+| HOUSE stairs | 52 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
 | HOUSE short | 51 | the same on a lane of eleven steps: the other lanes' windows move on behind an edge each time it begins again; mean 23 |
 | HOUSE slices | 46 | a sample that plays its slices by itself (SYNC), and hits of its own over it, their light a quarter of a second long; mean 20 |
 | HOUSE notes | 50 | NOTES: the same room under a keyboard; the notes that sound are named beside it |
@@ -132,7 +132,7 @@ one takes a reason in the pull request.
 | SAMPLER filter | 171 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
-| SOUNDS turn | 122 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
+| SOUNDS turn | 125 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 201 | four balloons at work, each going the whole of its reach, the picked one's streamer, light on the ice and cats |
 | MOD one mover | 57 | the mover opened: its balloon, and the bar as a line with a light going along it |
 | MOD mix movers | 243 | the same four in gold, for the whole mix: WIDTH's sides going out and in, a ring round REVERB's |
@@ -165,7 +165,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.reverb.size | 6215 | The same with SIZE turned end to end without a pause: a line always on its way to its new length |
 | fx.duck | 765 | One ducked fader, a start in every block |
 | fx.pump | 1756 | PUMP with FOLLOW up: the dip worked out from the source's own sound, and one ducked fader |
-| fx.punch | 2015 | PUNCH on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
+| fx.punch | 2355 | PUNCH on the mix: COLOUR's filter in stereo, a low pass half way down (about 0.4 u; 0 at the centre) |
 | fx.punch.rec | 1181 | PUNCH holding REPEAT at the centre: it records the mix into its int16 ring (about 0.17 u) |
 | fx.punch.repeat | 1559 | REPEAT looping a sixteenth: one int16 head and the seam's crossfade (about 0.25 u) |
 | fx.punch.stop | 3772 | PUNCH's TAPE stopping over a half note (fx/FxTape.h): the mix recorded, one stereo head read between four samples, the brake (about 0.47 u; next to nothing at the centre) |
@@ -176,9 +176,9 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | fx.chorus | 2681 | CHORUS: LFO, glides and tone at control rate, 16 samples |
 | fx.tone | 1091 | FxTone: the mix's LOW, MID and HIGH off their 0, stereo; nothing at 0 |
 | fx.lane.none | 280 | the bench itself and a chain with nothing in it: its copy of the input, and the pool's look for a line to clear (a lane with empty slots is not called at all once they are wired) |
-| fx.lane.delay | 2840 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
-| fx.lane.delay.tape | 3228 | the same on TAPE: wow, flutter and the soft clip in the loop |
-| fx.lane.delay.lores | 3097 | the same on LORES: held samples and steps in the loop |
+| fx.lane.delay | 2993 | DELAY, DIGITAL, an eighth dotted, WET at a half: one mono int16 line, with the lane's host (the dry kept, WET, the watch for silence) |
+| fx.lane.delay.tape | 3508 | the same on TAPE: wow, flutter and the soft clip in the loop |
+| fx.lane.delay.lores | 3476 | the same on LORES: held samples and steps in the loop |
 | fx.lane.room | 4122 | ROOM at half the rate: three diffusers, four lines through a Hadamard, two diffusers in the loop |
 | fx.lane.chorus | 2758 | CHORUS: one line read at two moving points, FEEDBACK and TONE |
 | fx.lane.chorus.flanger | 2713 | the same on FLANGER |
@@ -267,7 +267,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | stress.first | 154863 | The first block a fresh instrument renders on the same scene, PLAY down, no warm-up: the step's ten starts with nothing built by an earlier block. What an engine builds on its first note lands only here |
 | stress.mix | 150816 | The full mix from PLAY with an amp, the chorus, the reverb and COMP on, the load of the block before and the cycle counter fed as on the board: worst of two seconds, the block where every effect wakes included. Without the block made ahead, one is late from about 180,000 (93%, K9) |
 | stress.mix.movers | 155658 | stress.mix with the mix's own four movers on FILTER, LOW, MID and HIGH, the dearest it has. The same block takes 150,756 with the movers worked out in it, 3,679 more than stress.mix's 147,077, most of it the filter and the EQ that are flat without them. They wait for the block after the notes (`MoverHost::wait`), and the start limiter spends the room on one more of the step's ten notes |
-| stress.movers | 158851 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 23,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
+| stress.movers | 165981 | stress.mix with the most movers there can be: four at work on every lane, a filter sweep, a sweep of the reverb send, a pan and a vibrato each. They add about 30,000 at the worst block. Under 180,000 because a note that waits for room waits until a given-up effect is gone (`kStartWait`, 16 blocks) |
 | stress.step.late | 142741 | The same as stress.step with no prebuild: every locked patch built in the interrupt. **The bound the governor must assume**: a pass of the main loop under a redraw (52-80 ms) can outlast a 16th |
 | stress.rest | 18938 | That instrument after STOP, rung out, its four sampled lanes silent: what a block costs before any sound. A silent lane is not mixed (22,356 when it was) |
 | stress.wires | 144448 | stress.step.late with every cable at work: led by a MIDI clock, ten lanes sending, THRU passing on a wheel, each message sent remembered in case OUT goes into IN |
@@ -283,7 +283,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | mover.notes | 25421 | One PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first point, both on EACH NOTE (audio/NoteMove.h): an engine call for each note |
 | mover.chord | 23479 | The same six struck at once: one call, since they move alike |
 | lane.slide | 24875 | Those six with no mover, each on a glide of its own that never ends (SLIDE, #1484): an engine call for each note |
-| mover.colour | 24294 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,390 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
+| mover.colour | 27723 | Ten lanes whose FILTER, LEVEL and PAN all swing on movers (EngineLanes::move), through a COLOUR otherwise at rest (5,383 without). FILTER adds 1,730 a lane, nearly all of it the filter that its mover opens; LEVEL and PAN add 220 |
 | song.land | 9867 | The interrupt's half of a song change alone, plain: what the new song's first Ground has, 5 KB or so, changes places a word at a time. Inside stress.song |
 | song.land.most | 39732 | The same at the very most: every slice map, loop fit and phrase in use and every step and lock a Ground can hold, a full song row with all its changes, 26.4 KB. Every phrase comes on the line only when the new song's row lands a card on its first slot, which can give a lane another phrase there; otherwise song.land.ground |
 | song.land.ground | 27635 | The same two songs with no such card in the row: the line brings the phrases its first Ground plays (at the most one a lane), the main loop's first piece the others |
@@ -305,7 +305,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 | sampler.grit | 6859 | The same with GRIT: 8 bits, 11,025 Hz, compand 0.5, clip 0.4, drift and wow 0.3 (the moving path) |
 | sampler.fine | 5962 | sampler.voice a fifth up: over a step of 1.2 frames a hit is read twice a sample and low-passed, so nothing folds back as a false tone |
 | sampler.bend | 4527 | sampler.voice bent a semitone: its pitch worked out again every block, as with the wheel or a mover on it |
-| sampler.noteon | 6338 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
+| sampler.noteon | 6611 | The four sampled lanes' note-ons in one block: makeHit (pages and a locked DECAY into a SampleHit) and start, as a step striking them all does in the interrupt |
 | engine.string | 4231 | String engine, PIPE (the tube tap, Hermite reads, the 40 ms burst run twice by the pick comb), one lane re-struck every 8 blocks, so the burst never ends |
 | engine.prism.va | 5170 | PRISM engine, VA: SAW BASS (two polyBLEP oscillators, sub, drive, the ladder), one lane re-struck every 8 blocks |
 | engine.prism.va.hicut | 6224 | PRISM, VA: SAW BASS with HI CUT 9500 Hz (three Butterworth SVF stages over the oscillators, 0.25 u), as above |

@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Preset files for the Drumboy Pro (firmware/src/app/PresetFile.h): one .PRS file per preset in /MY FOLLY/PRESETS on the card.
-Version 2 (256 bytes, 320 with movers, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. Version 1 (148 bytes, CATHODE only) is read
-here for the translator's originals in tests/ref/content, tools/cathode_migrate.py's input (#368).
+Version 2 (256 bytes, 320 with movers, any engine, C06 #334) is what the firmware reads and writes, and what `new` makes. No other is read.
 
   prs.py show FILE...            print presets
   prs.py export FILE             a preset as JSON on stdout (edit it, then `new`)
@@ -12,9 +11,6 @@ The JSON is what `export` prints: "version" 2, "name", "engine" (core/Id.h), "ro
 index), "colour", "sends", "movers" (the sound's own, each with MOVER's names and numbers) and, where "mask" says so, "amp", "delay", "reverb", "chorus". The firmware brings a value outside a knob's range into it."""
 import json, os, re, struct, sys, zlib
 
-CATS = ["ALL", "BASS", "LEAD", "PAD", "PLUCK", "STAB", "POLY", "KEYS", "FX", "SEQ", "TEXTURE", "BELL"]   # = kPresetCats
-PAGES = ["OSC1", "OSC2", "SUB", "FLT1", "FLT2", "GRIT", "AMP", "MOD", "GLOB"]
-BODY = 148
 BODY2 = 256   # version 2: any engine (PresetFile.h)
 MOVING = 320  # ... of a sound that moves by itself: its movers before the CRC
 MOVER = ("source", "target", "start", "follow", "depth", "rate", "skew", "phase", "fade")   # = app/Mover.h, in the file's order
@@ -22,7 +18,6 @@ MOVER_PACK, MOVERS_MAX = "<4B3h2H", 4
 ROLES = ["NONE", "KICK", "SNARE", "HAT", "RIDE", "PERC", "TOM", "BASS", "CHORD", "LEAD", "PAD", "ARP"]   # = app/Roles.h kRoles
 ENGINES = {1: "CATHODE", 12: "DRUM", 15: "METAL", 17: "FM", 18: "MODAL", 24: "STRING", 25: "PRISM", 28: "GRAIN", 63: "BOW"}   # = core/Id.h (the engines with presets)
 NAME_MAX = 20
-BANKS = 200
 SAMPLE_ENGINES = (28,)   # = core/Id.h playsSample, of ENGINES: value 0 is a sample, a card one by its lasting name after the values
 SAMPLE_MAX = 63          # = PresetFile.h kPresetSampleMax
 VOICES_MAX = 5
@@ -60,14 +55,6 @@ class PresetError(ValueError):
     pass
 
 
-def _bank(b):
-    if b is None or b == 255:
-        return 255
-    if not (0 <= b < BANKS):
-        raise PresetError(f"bank {b} is not a catalogue number (0-{BANKS - 1})")
-    return b
-
-
 FILE_OK = re.compile(r"^[0-9A-Za-z _().-]+$")
 
 
@@ -81,20 +68,6 @@ def check_file_name(f):
 def check_name(name):
     if not (1 <= len(name) <= NAME_MAX) or any(not (0x20 <= ord(c) <= 0x7E) for c in name) or name[0] == " ":
         raise PresetError(f"name {name!r}: 1-{NAME_MAX} printable ASCII characters, not starting with a space")
-
-
-def validate(p):
-    """The rules the firmware applies to a file it reads (PresetFile.h), so `check` says what the Drumboy will do."""
-    check_id(p["id"])
-    if not (1 <= p["cat"] < len(CATS)):
-        raise PresetError(f"category {p['cat']} is not one of BASS..BELL (1-{len(CATS) - 1})")
-    if not (1 <= p["voices"] <= VOICES_MAX):
-        raise PresetError(f"voices {p['voices']} is not 1-{VOICES_MAX}")
-    for b in p["banks"]:
-        if b != 255 and not (0 <= b < BANKS):
-            raise PresetError(f"bank {b} is not a catalogue number (0-{BANKS - 1}) or 255")
-    if p["mask"] & ~15:
-        raise PresetError("unknown effect flags")
 
 
 OF_SOUND = 14   # COLOUR's values a preset file holds (engines/ColourParams.h kOfSound): those after them are the lane's
@@ -167,31 +140,9 @@ def encode_v2(p):
 def decode(b):
     if len(b) in (BODY2, MOVING) and b[0:4] == b"DBPR" and b[4] == 2 and b[5] == 0:
         return decode_v2(b)
-    if len(b) != BODY:
-        raise PresetError(f"{len(b)} bytes (a preset file is {BODY})")
-    if b[0:4] != b"DBPR" or b[4] != 1 or b[5] != 0:
-        raise PresetError("not a version 1 or 2 preset file")
-    if zlib.crc32(b[:BODY - 4]) & 0xFFFFFFFF != struct.unpack_from("<I", b, BODY - 4)[0]:
-        raise PresetError("the checksum does not match")
-    name = bytes(b[12:36]).rstrip(b"\0").decode("ascii", "replace")
-    p = dict(id=struct.unpack_from("<H", b, 6)[0], name=name, cat=b[8], voices=b[9], banks=[b[10], b[11]],
-             v=[x - 256 if x > 127 else x for x in b[36:108]], sends=list(b[108:111]), mask=b[111],
-             amp=list(b[112:120]), delay=list(b[120:128]), reverb=list(b[128:136]), chorus=list(b[136:144]))
-    check_name(name)
-    if bytes(b[12 + len(name):36]).strip(b"\0"):
-        raise PresetError("the name field has stray bytes")
-    validate(p)
-    return p
-
-
-def to_spec(p):
-    """The JSON description of a decoded preset."""
-    fx = {"sends": p["sends"], "amp": p["amp"] if p["mask"] & 8 else None}
-    for k, bit in (("delay", 1), ("reverb", 2), ("chorus", 4)):
-        fx[k] = p[k] if p["mask"] & bit else None
-    return {"id": p["id"], "name": p["name"], "category": CATS[p["cat"]] if p["cat"] < len(CATS) else p["cat"], "voices": p["voices"],
-            "banks": [None if x == 255 else x for x in p["banks"]],
-            "pages": {n: p["v"][i * 8:(i + 1) * 8] for i, n in enumerate(PAGES)}, "fx": fx}
+    if len(b) not in (BODY2, MOVING):
+        raise PresetError(f"{len(b)} bytes (a preset file is {BODY2}, or {MOVING} with movers)")
+    raise PresetError("not a version 2 preset file")
 
 
 def file_name(p):
@@ -215,10 +166,7 @@ def load_dir(d, strict=True):
 def cmd_show(files):
     for f in files:
         p = decode(open(f, "rb").read())
-        if p.get("version") == 2:
-            print(f"{p['id']:5d}  {ENGINES[p['engine']]:8s} {ROLES[p['role']]:6s} voices {p['voices']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
-        else:
-            print(f"{p['id']:5d}  {CATS[p['cat']]:8s} voices {p['voices']}  banks {p['banks']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
+        print(f"{p['id']:5d}  {ENGINES[p['engine']]:8s} {ROLES[p['role']]:6s} voices {p['voices']}  {p['name']}   sends {p['sends']} fx mask {p['mask']:04b}")
 
 
 def near_doubles(roles):
@@ -242,7 +190,7 @@ def cmd_check(d, renamed=False):
             check_file_name(f)
             data = open(os.path.join(d, f), "rb").read()
             p = decode(data)
-            if p.get("version") == 2 and encode_v2(p) != data:
+            if encode_v2(p) != data:
                 raise PresetError("written back it is not the same file: `new` and PresetFile.h no longer agree")
             if p["id"] in ids:
                 raise PresetError(f"the id {p['id']} is already used by {ids[p['id']]}")
@@ -300,7 +248,7 @@ def main(argv):
             cmd_show(argv[2:])
         elif argv[1] == "export":
             p = decode(open(argv[2], "rb").read())
-            json.dump(p if p.get("version") == 2 else to_spec(p), sys.stdout, indent=1)
+            json.dump(p, sys.stdout, indent=1)
             print()
         elif argv[1] == "new":
             d = argv[argv.index("-d") + 1] if "-d" in argv else "."

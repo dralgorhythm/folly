@@ -7,7 +7,7 @@
 // What is packed in flash and used from SDRAM: every text, tables that are read when something is chosen or loaded, and
 // the pages and scenes and what the keys do on them. A pointer to it is an ordinary pointer: the linker places it where it is used
 // (.packed in platform/STM32H723ZGTX_FLASH.ld says what), and it is unpacked there once. The code that runs from ITCM is packed with it, and copied,
-// and so are the tables that the sound's interrupt reads (.tables) and more of the sound's code (platform/d1_code.ld), to RAM_D1.
+// and so are the tables that the sound's interrupt reads (.tables) and more of the sound's code (platform/d1_code.ld, d1_more.ld), to RAM_D1.
 namespace memory {
 
 constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (firmware/CMakeLists.txt)
@@ -16,7 +16,7 @@ constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (
 // a function that runs from ITCM (tools/pack_image.py --check).
 void unpack();
 
-// The objects of board/MadeLate.cpp get their constructors run: once, right after unpack().
+// The objects of board/MadeLate.cpp, and what the pages remember (.sdram_bss), get their constructors run: once, right after sdramHeapEnable().
 void makeLate();
 void* lent();   // the room of the largest of them, for unpack() alone, which leaves it all zero again as a constructor expects it (MadeLate.cpp has it)
 

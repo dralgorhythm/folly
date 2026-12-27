@@ -8,7 +8,7 @@
 namespace board {
 namespace {
 
-// faces, rows: RIGHT and DOWN that often; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back
+// faces: RIGHT that often; rows: kChorus or none; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back
 struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false, held = false; };   // whole: nine dots with the key, everything's half; held: KNOBS down for as long as it is looked at
 constexpr View kViews[] = {
     {"HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
@@ -110,6 +110,7 @@ void ViewTour::open(app::Ui& ui) {
     const View& v = listOf(kind_).view[at_];
     if (kind_ == Engines) tap(ui, app::Key::Lane);   // from HOME, so every page opens on its first face
     select(ui, v.lane);
+    ui.debugFirstPages();
     if (v.whole) ui.keyDown(app::Key::Shift);
     tap(ui, v.key);
     if (v.whole) ui.keyUp(app::Key::Shift);
@@ -123,7 +124,6 @@ void ViewTour::open(app::Ui& ui) {
         tap(ui, app::Key::Spare);
         return;
     }
-    for (int i = 0; i < v.rows; ++i) tap(ui, app::Key::Down);
     if (v.held) ui.keyDown(app::Key::Spare);
     if (v.ok) tap(ui, app::Key::Spare);
 }

@@ -32,7 +32,7 @@ void laneTap(app::Ui& ui, int lane) { ui.layerDown(lane); ui.layerUp(lane); }
 void play(Panel& p) { if (!p.tp.playing) tap(p.ui, app::Key::Play); }
 void stop(Panel& p) { if (p.tp.playing) tap(p.ui, app::Key::Stop); }
 void everyLane(Panel& p) { for (app::Sound& s : p.pj.sounds) s.mute = 0; }
-void page(Panel& p, app::Key k) { tap(p.ui, app::Key::Lane); tap(p.ui, k); }   // from HOME, so its first face opens
+void page(Panel& p, app::Key k) { tap(p.ui, app::Key::Lane); p.ui.debugFirstPages(); tap(p.ui, k); }   // from HOME, its first face
 
 // PROJECTS, ROW to one of the firmware's own songs, the three bars, and again where that would lose an edit
 void load(Panel& p, int row) {
@@ -65,6 +65,7 @@ void sweep(Panel& p, int knob, int n) { p.ui.turn(knob, (n / kSweep) % 2 ? -1 : 
 template <int Model> void reverbSize(Panel& p) {   // EFFECT B's page: SIZE is its first knob
     app::setFxModel(p.pj.fx, app::FX_REVERB, Model);
     tap(p.ui, app::Key::Lane);
+    p.ui.debugFirstPages();
     shiftTap(p.ui, app::Key::ModK);
     tap(p.ui, app::Key::Right);
     play(p);
@@ -318,7 +319,7 @@ void turnPage(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / 
 constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0), DBOY_PLACE("DELAY", LaneDelay, 0), DBOY_PLACE("CHORUS", LaneChorus, 0), DBOY_PLACE("COMB", LaneChorus, 2), DBOY_PLACE("ROOM", LaneRoom, 0),
                            DBOY_PLACE("AMP", LaneAmp, 0), DBOY_PLACE("PHASER", LanePhaser, 0), DBOY_PLACE("STUTTER", LaneStutter, 0), DBOY_PLACE("RESONATOR", LaneResonator, 0),
                            DBOY_PLACE("BAD LINE", LaneBadLine, 0), DBOY_PLACE("ICE", LaneIce, 0), DBOY_PLACE("LAMP", LaneLamp, 0), DBOY_PLACE("CREASE", LaneCrease, 0), DBOY_PLACE("SINGER", LaneSinger, 0)};
-// ... the knock's page and FINDS: INFO's second and last face; and STEP. (A build without them stays on the face it has)
+// ... the knock's page and FINDS: INFO's second and third face; and STEP. (A build without them stays on the face it has)
 void face(Panel& p, int right) {
     page(p, app::Key::Info);
     p.ui.keyDown(app::Key::Shift);   // (nine dots: on HARMONY the arrows alone walk its jetty)
@@ -563,7 +564,7 @@ void tenLanes(Panel& p) {   // a hit a beat each, one after another, on a channe
 constexpr Part kCables[] = {
     {"CABLES, 2 A BEAT", 60, tenLanes},
     {"CABLES, 24 A BEAT", 30, [](Panel& p) { pulsesOut(p, 4); }},
-    {"CABLES, ITS PAGE", 30, [](Panel& p) { shiftTap(p.ui, app::Key::Info); }},
+    {"CABLES, ITS PAGE", 30, [](Panel& p) { p.ui.debugFirstPages(); shiftTap(p.ui, app::Key::Info); }},
 };
 constexpr Part kUnplugged[] = {
     {"SYNC IN, EMPTY", 60, [](Panel& p) { stop(p); p.tp.wires.reset(); p.tp.wires.set(app::Wire::PulsesIn, 1); play(p); }},   // 1: FOLLOW

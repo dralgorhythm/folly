@@ -221,7 +221,7 @@ void Ui::goTo(const Spot& s) {
     setMode(m, s.page);
     if (m == Mode::Fx) slotPages_.setPlace(s.face);
     else if (m == Mode::Mixer) mixerMode_.open(s.face);
-    else if (m == Mode::Info) harmonyMode_.open(s.face);
+    else if (m == Mode::Info) { harmonyMode_.open(s.face); creditsMode_.entered(clock_.nowMs()); }
     else if (m == Mode::Movers) moversMode_.open(s.face);
     else if (m == Mode::World && s.sel == ps.sel) worldMode_.show(s.face);   // (another lane since: its own world)
     ensurePage();
@@ -315,6 +315,7 @@ bool Ui::turnSpent(int enc) {
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
 bool Ui::verbHere(Key k) const {
     if (ps.shift || ps.held.on || peek_ != Key::Count) return false;
+    if (k == Key::Copy || k == Key::Paste) return ps.mode != Mode::Save && ps.mode != Mode::Record;   // (the same on every page)
     if (ps.mode == Mode::Song || ps.mode == Mode::Browse || ps.mode == Mode::ProjectM || ps.mode == Mode::Save || ps.mode == Mode::Record) return false;   // (these keys have their own things there)
     if (k == Key::Add && temp_.byHand()) return false;   // (TEMP held: it keeps the turns, now)
     return !(k == Key::Clear && ps.lockOn);
@@ -334,7 +335,7 @@ void Ui::verbKeyDown(Key k) {
     holds_.verbDid = false;
     holds_.verbAt = clock_.nowMs();
     holds_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
-    holds_.verbUsed = false;
+    holds_.verbUsed = holds_.marked = false;
     holds_.homed = 0;
     holds_.copied = -1;
     if (k == Key::Copy) pressKey(k);   // (it takes nothing away: at once)
@@ -343,6 +344,7 @@ void Ui::verbKeyDown(Key k) {
 void Ui::verbKeyUp(Key k) {
     if (k != holds_.verb) return;
     holds_.verb = Key::Count;
+    holds_.verbUp = clock_.nowMs();
     if (!holds_.verbUsed) sayCopied();   // (else that lane key's own message stands)
     holds_.copied = -1;
     const int rolled = holds_.rolled;
@@ -350,6 +352,13 @@ void Ui::verbKeyUp(Key k) {
     dirty();
     if (!holds_.verbUsed && k != Key::Copy && clock_.nowMs() - holds_.verbAt < feel::kThoughtMs) verbTap(k);
     if (rolled >= 0) layerDown(rolled);   // the verb was a tap, and the lane key came early: that lane, after it
+}
+// ... and with three bars, on what the page marks: its step, effect, card, slot, chord or song. Once in a hold
+void Ui::verbMarked() {
+    const Key k = holds_.verb;
+    if (holds_.marked || k == Key::Add) return;   // (the dot keeps lanes, and nothing else)
+    holds_.marked = true;
+    if (!pageKey(k)) say(Toast::NothingMarked);
 }
 void Ui::sayCopied() {
     if (holds_.copied >= 0) say(Toast::LaneCopied, holds_.copied + 1);
@@ -367,7 +376,7 @@ void Ui::verbPress(int i) {
     if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
         sayCopied();
-        if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed hit, then its next note)
+        if (stepMode_.sub() && k == Key::Clear) verbTap(k);   // (NOTES: the framed hit, then its next note)
         layerDown(i);
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }
         return;
@@ -386,7 +395,7 @@ void Ui::verbLane(int i) {
     holds_.verbDid = true;
     holds_.verbUsed = true;
     const int sel = ps.sel;
-    const bool fx = ps.mode == Mode::Fx && k != Key::Add;
+    const bool fx = ps.mode == Mode::Fx && k == Key::Clear;
     const int at = fx ? slotPages_.place() : 0;
     ps.sel = i;
     holds_.onLane = true;
@@ -408,18 +417,9 @@ void Ui::verbLane(int i) {
 
 // Nine dots and the small ring, twice: the Ground is emptied, as nine dots and C or P take the whole of it
 void Ui::emptyGroundKey() {
-    const uint32_t now = clock_.nowMs();
-    if (!holds_.groundAsked || now - holds_.groundAt >= feel::kAgainMs || holds_.groundAsk != tp_.pat) {
-        holds_.groundAsked = true;
-        holds_.groundAt = now;
-        holds_.groundAsk = tp_.pat;
-        Str<16> what;
-        what.add("GROUND ").num(tp_.pat + 1);
-        say(Toast::DeleteAgain, what.c_str());
-        return;
-    }
-    holds_.groundAsked = false;
-    emptyPattern();
+    Str<16> what;
+    what.add("GROUND ").num(tp_.pat + 1);
+    if (confirmed(Ask::Ground, tp_.pat, Toast::DeleteAgain, what.c_str())) emptyPattern();
 }
 
 // The small ring held and a knob turned: the knob goes to the value a new sound, effect or World starts with. Its further clicks wait until the ring is up.
