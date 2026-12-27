@@ -30,6 +30,7 @@ public:
     void pressed() { if (stays_) drop(); }
     // A question ends with the time to answer it; `drop` takes the toast off.
     void hold(uint32_t until) { toastUntil_ = until; stays_ = false; }
+    bool holds(uint32_t until) const { return toastUntil_ == until; }   // (its words are still the ones showing)
     void drop() { toast_.clear(); stays_ = false; }
     // Another page opens: the name of a face or a row on the page before goes with it.
     void turned() { if (ofPage_) { drop(); ofPage_ = false; } }

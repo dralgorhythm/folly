@@ -54,7 +54,7 @@ Patch patch(UnitId engine, int priority) {
     if (engine == core::unit::Sampler) defaultSampler(p.s.params);
     return p;
 }
-// A PRISM sound translated from one of the CATHODE patches these projects were written with (N-C5 #368; tools/factory_prism.py).
+// A PRISM sound translated from one of the CATHODE patches these projects were written with (N-C5 #368).
 Patch synth(fp::Id id, int priority) {
     Patch p = patch(core::unit::Prism, priority);
     memcpy(p.s.params, fp::kSounds[id].v, sizeof fp::kSounds[id].v);

@@ -74,7 +74,8 @@ void editing() {
     h.down(5); h.press(Key::Paste); h.up(5); CHECK(h.on(5) && h.notch(0, 5) == 24 && h.ui->stepEx(0, 5).chord == 2, "P puts it, its chord too");
     h.down(5); h.press(Key::Clear); h.up(5); CHECK(!h.on(5) && h.ui->stepEx(0, 5).chord == 0 && h.on(4), "the small ring takes it");
     h.down(4); h.up(4); h.down(4); h.up(4);   // (framed)
-    h.press(Key::Clear); CHECK(!h.on(4) && h.on(0) && h.on(8), "alone it takes the framed step, not the lane");
+    h.press(Key::Clear); CHECK(h.on(4) && h.on(0) && h.on(8), "alone it asks for the lane, here as on any page");
+    h.marked(Key::Clear); CHECK(!h.on(4) && h.on(0) && h.on(8), "with three bars it takes the framed step, not the lane");
     h.press(Key::SongK); CHECK(h.on(4), "and UNDO brings it back");
     h.down(0); h.down(1); h.press(Key::Clear); h.up(0); h.up(1); CHECK(!h.on(0) && !h.on(1), "two held, both go");
     // held first, the verbs are a lane's
@@ -101,11 +102,10 @@ void following() {
     h.shifted(Key::Sub); CHECK(h.says(Toast::AlreadyFollows), "already with the music");
     h.press(Key::Stop); CHECK(h.ui->stepPage() == 3, "STOP: the page as PLAY was pressed (%d)", h.ui->stepPage());
     {
-        const Key k = Key::Clear;
         h.music(200); h.shifted(Key::Sub);
-        h.press(k); CHECK(h.steps() == was && !h.follows() && h.says(Toast::StepYours), "following, a key that takes away only stops");
+        h.marked(Key::Clear); CHECK(h.steps() == was && h.follows() && h.says(Toast::PickAStep), "following, no step is picked: none is taken, and it goes on");
     }
-    h.press(Key::Clear); CHECK(h.steps() != was, "the next press acts");
+    h.shifted(Key::Right); h.marked(Key::Clear); CHECK(h.steps() != was, "a step picked: that one goes");
     h.press(Key::SongK);
     h.shifted(Key::Sub); CHECK(h.follows(), "nine dots and STEPS: back with the music");
     h.shifted(Key::Right); h.ui->turn(5, -5); CHECK(!h.follows() && h.on(h.ui->cursor()) && h.st(0, h.ui->cursor()).vel < 100, "nine dots and an arrow take the note just heard, and the knobs are its");
@@ -142,7 +142,7 @@ void faces() {
     Hands w;
     w.lane(0).under = SRC_FOLLOW;
     const std::string was = w.steps();
-    w.press(Key::Clear); CHECK(w.says(Toast::DotKeeps), "a lane that follows says what keeps it");
+    w.marked(Key::Clear); CHECK(w.says(Toast::DotKeeps), "a lane that follows says what keeps it");
     w.tap(0); w.press(Key::Osc2); w.tap(0);
     CHECK(w.steps() == was && w.lane(0).under == SRC_FOLLOW, "and is not changed");
     Hands u;

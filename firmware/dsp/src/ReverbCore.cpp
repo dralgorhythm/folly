@@ -317,7 +317,7 @@ namespace nemesis::dsp
         tcActive_ = false;
         tcB_ = 0.0;
         tcGain_ = 1.0;
-        if (tonalCorrectionOn_ && dampActive_)
+        if (dampActive_)
         {
             const Real d = 1.0 - dampCoef_;
             const Real a = (1.0 - d) / (1.0 + d);

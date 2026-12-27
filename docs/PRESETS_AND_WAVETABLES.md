@@ -9,7 +9,7 @@ A preset's number is its **id**. It never changes meaning, projects store it, an
 | Ids | Folder | Made by | What |
 |---|---|---|---|
 | 0-2 | in the firmware | `app/Params.cpp` | Iron Squelch, Sub Pressure, Dimension Bloom. 3-9 stay unused |
-| 10-140 | `content/presets` | `tools/cathode_swap.py` from `content/prism-migrated` | the first round of the first synth's sounds, as PRISM |
+| 10-140 | `content/presets` | by hand: the file is the source | the first round of the first synth's sounds, as PRISM |
 | 141-199, 207-249, 420-455, 464-484, 704-799, 880-899 | `content/engines` | `tools/engine_presets.py` from `presets.json` | the engines' factory presets: 32 or more each for DRUM, METAL, FM, MODAL, STRING, GRAIN; from 880, PRISM sounds that move by themselves |
 | 200-206, 250-419, 456-463, 485-499, 600-703 | `content/synthwave`, `techno`, `synthpop`, `trance`, `ebm`, `downtempo`, `ambient`, `voice` | the same | the genre sets |
 | 500-596 | `content/presets2` | the same | the second round |
@@ -31,8 +31,9 @@ nothing else compares (`tools/preset_owner_lint.py`). While a pack is not on mai
 **An older firmware and a number from 32001.** It passes over the file. A song with that sound plays the same, because a song holds its sounds whole, but shows no name for it. If
 the older firmware then saves the song, the number is lost and so is the name, for good in that file.
 
-**The translated ones.** They were CATHODE presets. They were translated once (the originals and the translator are in git at `3288f8421`, `tests/ref`), and
-`content/prism-migrated` (with a report and a grade each) has been their source since: change a preset there, then `tools/cathode_swap.py` puts those that pass on the card.
+**The translated ones.** They were CATHODE presets. They were translated once, and the file on the card is now its own source: change a value with
+`tools/prs.py`, then run `tools/card_levels.py gen` and `tools/sound_places.py gen`. In git at `3288f8421`: the originals and the translator (`tests/ref`), and the
+translations that never went on the card (`content/prism-migrated`).
 
 **Every preset is as loud as its role asks** (`tools/card_levels.py`, `engine_presets.py trim`; targets in `content/engines/presets.json`), so stepping through a role does not
 jump. Loading keeps the lane's own LEVEL and PAN.

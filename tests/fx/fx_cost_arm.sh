@@ -13,7 +13,7 @@ trap 'rm -rf "$T"' EXIT
 D=$R/firmware/dsp
 FL=(-mcpu=cortex-m7 -mthumb -mfpu=fpv5-d16 -mfloat-abi=hard -O2 -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti
     -fno-threadsafe-statics -fno-math-errno -fsingle-precision-constant -std=gnu++17 -w -Dthread_local= -DNEMESIS_DSP_FLOAT=1
-    -DNEMESIS_DSP_FAST_MATH=1 -DNEMESIS_FORK_APPROX=1 -DFX_HALF_RATE=${FX_HALF_RATE:-1}
+    -DNEMESIS_DSP_FAST_MATH=1 -DFX_HALF_RATE=${FX_HALF_RATE:-1}
     -DFX_COST_ARM=1 -DFX_COST_SENDS=${FX_COST_SENDS:-3} -DFX_COST_SECONDS=$S ${FX_COST_COMP:+-DFX_COST_COMP=$FX_COST_COMP} ${FX_COST_PROBE:+-DFX_COST_PROBE=$FX_COST_PROBE} ${FX_COST_DELAY_MODEL:+-DFX_COST_DELAY_MODEL=$FX_COST_DELAY_MODEL} ${FX_COST_REVERB_MODEL:+-DFX_COST_REVERB_MODEL=$FX_COST_REVERB_MODEL} ${OUT:+-DFX_COST_OUT=\"$OUT\"} -DDBOY_FX_GOLDEN_DIR=\"\" -I"$R/firmware/src" -I"$D/include")
 cat > "$T/start.cpp" <<'C'
 #include <stdint.h>
@@ -44,7 +44,7 @@ SECTIONS {
 }
 L
 SRCS=("$R/tests/fx/fx_cost.cpp" "$R"/firmware/src/fx/*.cpp "$R/firmware/src/app/FxParams.cpp" "$R/firmware/src/engines/Colour.cpp" "$D/src/ReverbCore.cpp"
-      "$D/src/CompEffect.cpp" "$D/src/GampEffect.cpp" "$D/src/EnvelopeFollower.cpp" "$D/src/Svf.cpp")
+      "$D/src/GampEffect.cpp" "$D/src/Svf.cpp")
 arm-none-eabi-g++ "${FL[@]}" "$T/start.cpp" "${SRCS[@]}" -T "$T/link.ld" --specs=rdimon.specs -Wl,--gc-sections -lm -o "$T/fx.elf"
 qemu-system-arm -M mps2-an500 -cpu cortex-m7 -nographic -monitor none -serial none -semihosting-config enable=on,target=native \
     -icount shift=0 -kernel "$T/fx.elf"
