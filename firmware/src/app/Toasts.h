@@ -38,7 +38,7 @@
     X(NoStepCopied, "NO STEP COPIED: C COPIES ONE") \
     X(LaneIsCopied, "A LANE IS COPIED: HOLD P, PRESS ITS KEY") \
     X(StepIsCopied, "A STEP IS COPIED: " GLYPH_STEP " PASTES IT") \
-    X(RecOnNotes, "REC WRITES ON NOTES, NOT HERE: " GLYPH_FORK " GOES THERE")
+    X(RecOnNotes, "KEYS ARE STEPS: REC WRITES NOTHING")
 
 // What waits for the bar line or the end of a Ground is no toast: the footer's NEXT shows it (gfx/Screen.cpp drawNext). A press that only queues something
 // calls Panel::queued(), which takes an older message off.

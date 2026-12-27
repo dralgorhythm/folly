@@ -789,12 +789,10 @@ NoStepCopied: Hold a step on {{key:STEPS}} and press {{key:COPY}} first.
 LaneIsCopied: What you copied is a whole lane. Hold {{key:PASTE}} and tap the lane key it goes to.
 StepIsCopied: What you copied is one step. Go to {{key:STEPS}} and paste it there.
 NoteNotKept: You heard the note, but this lane's sample is cut in slices, and its steps play slices, not notes. The lane keys in {{ref:sounds}} say more.
-RecOnNotes: On {{key:STEPS}} a lane key switches a step, so there is nothing to record. Press {{key:NOTES}}, or play on {{key:HOME}}.
+RecOnNotes: The lane keys are steps now, and a step is written without {{key:REC}}. Press {{key:SHIFT}} with {{key:STEPS}} again and they are lanes, which {{key:REC}} writes.
 OnePage: {{key:FACE BACK}} and {{key:FACE ON}} go round the pages of one key, and this key has one. {{key:LANE UP}} and {{key:LANE DOWN}} change the lane.
 StepNoWholeMix: A held step opens the page for that step of its lane. Let go of it first.
 NothingBehind: This page's knobs have none behind them. {{key:KNOBS}} changes nothing here.
-KnobsStay: You tapped {{key:KNOBS}}, so the knobs that lie behind this page's stay on show. Tap it again for the first ones, or open another page.
-KnobStays: You are holding {{key:TEMP}}, and this knob won't go home when you let go. {{key:UNDO}} takes it back.
 EffectsAllTaken: A song runs this many effects on its lanes at a time. Take one out on a lane it names: {{key:FX}}, {{key:KNOBS}}, {{knob:FX/EFFECT}} to `EMPTY`.
 AmpsTaken: A song has two amps. Take one out on a lane it names, and this one is free.
 ShowAgain: Press {{key:OK}} again and the demo plays by itself until you touch something. Your song waits, as it is.
