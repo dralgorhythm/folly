@@ -101,10 +101,9 @@ struct TextFit {
         int pen16 = c.x * 16;
         while (*s) {
             const Glyph* g = font.find(utf8Next(s));
-            if (!g) continue;
             const int v = pen16 + 8, gx = (v >= 0 ? v / 16 : -((-v + 15) / 16)) + g->dx, gy = c.y + g->top;
             pen16 += g->adv16 + c.a1;
-            const uint8_t* bits = fontBits + font.at + g->off;
+            const uint8_t* bits = fontBits + g->off;
             for (int i = 0; i < g->w * g->h; ++i)
                 if (((bits[i >> 1] >> ((i & 1) * 4)) & 15) >= 6) f(gx + i % g->w, gy + i / g->w);
         }

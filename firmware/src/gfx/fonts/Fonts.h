@@ -7,17 +7,16 @@
 
 namespace gfx::fonts {
 
-extern const Font kDisplay600_16;   // ChakraPetch-SemiBold.ttf 16 px
-extern const Font kDisplay700_22;   // ChakraPetch-Bold.ttf 22 px
-extern const Font kMono400_16;   // IBMPlexMono-Regular.ttf 16 px
-extern const Font kMono600_18;   // IBMPlexMono-SemiBold.ttf 18 px
+inline constexpr Font kDisplay600_16 = {0, 16, 5, 16};   // ChakraPetch-SemiBold.ttf 16 px
+inline constexpr Font kDisplay700_22 = {1, 22, 7, 22};   // ChakraPetch-Bold.ttf 22 px
+inline constexpr Font kMono400_16 = {2, 17, 5, 16};   // IBMPlexMono-Regular.ttf 16 px
+inline constexpr Font kMono600_18 = {3, 19, 5, 18};   // IBMPlexMono-SemiBold.ttf 18 px
 
-// Every face's nibbles, one face after the other, as gfx/FontBits.cpp unpacks them.
+// Every face's glyphs, one face after the other, as gfx/FontBits.cpp unpacks them.
 constexpr int kFaceCount = 4;
-extern const Font* const kFaces[kFaceCount];
-constexpr size_t kPackedSize = 13120;
+constexpr size_t kPackedSize = 12914;
 extern const uint8_t kPacked[kPackedSize];
 constexpr size_t kBitsSize = 31730;
-constexpr uint32_t kBitsCrc = 0x4B510A6B;   // for the test: CRC-32 of them
+constexpr uint32_t kBitsCrc = 0x4B510A6B, kGlyphsCrc = 0xD7B1A690;   // for the test: CRC-32 of the nibbles, and of the glyphs
 
 }  // namespace gfx::fonts
