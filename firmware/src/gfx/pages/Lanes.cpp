@@ -8,18 +8,21 @@
 namespace gfx::page {
 namespace {
 
-constexpr int kRowTop = 96, kRowH = 34, kWallX = 336, kWallW = 288, kWindowX = 354, kEdge = 36;
-constexpr int kWireLen = 90, kInX = 112, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
+constexpr int kRowTop = 96, kRowH = 34, kWallX = 336, kWallW = 288, kWindowX = 354, kEdge = 104;   // (clear of the poles)
+constexpr int kLowRow = 7;   // the first of the lanes in front of the horizon
+constexpr int kWireLen = 70, kInX = kEdge + 60, kOutX = kWallX + kWallW + kWireLen + 10, kOutAs = kOutX + 60, kInWire = kWallX - kWireLen, kOutWire = kWallX + kWallW;
 constexpr uint32_t kIdleWire = 0xb8b2cc, kQuiet = 0xb8a890, kWallColour = 0x3a2844, kCourse = 0x2c2038, kMoonEdge = 0x6a6290, kFrame = 0x0e1028, kPane = 0x1c1830, kChosen = 0x4a4078;
 
 // A wire that hangs a little, from the wall's insulator outward
-void wire(Canvas& cv, int x, int cy, uint32_t c, bool out) {
+void wire(Canvas& cv, int x, int cy, uint32_t colour, bool runs, bool out) {   // `runs`: a note is on it now
+    const uint32_t c = runs ? colour : kIdleWire;
+    const int alpha = runs ? 255 : 120;
     constexpr int kPieces = 10, kPart = kWireLen / kPieces;
     for (int i = 0; i < kPieces; ++i) {
         const int d = 2 * i + 1 - kPieces, sag = 4 - 4 * d * d / (kPieces * kPieces);
-        cv.fill(x + i * kPart, cy - 2 + sag, kPart, 3, c);
+        cv.fill(x + i * kPart, cy - 2 + sag, kPart, 3, c, alpha);
     }
-    cv.fill(out ? x : x + kWireLen - 6, cy - 5, 6, 10, c);
+    cv.fill(out ? x : x + kWireLen - 6, cy - 5, 6, 10, c, alpha);
 }
 
 void window(Canvas& cv, int y, uint32_t colour, int glow, bool shut) {
@@ -51,8 +54,8 @@ void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
 
     const int head = kRowTop - 24;
     cv.text(F::kDisplay600_16, kEdge, head, "MIDI IN", kInk, Align::Left, kLs04);
-    cv.text(F::kDisplay600_16, kWidth - kEdge, head, "MIDI OUT", kInk, Align::Right, kLs04);
-    if (!notesOut) cv.text(F::kMono400_16, kWidth - kEdge, kRowTop + 6, "SENDS HAS NO NOTES", kQuiet, Align::Right);
+    cv.text(F::kDisplay600_16, kOutX, head, "MIDI OUT", kInk, Align::Left, kLs04);
+    if (!notesOut) cv.text(F::kMono400_16, kOutX, kRowTop + 6, "SENDS HAS NO NOTES", kQuiet);
     Text t;
     if (tp.midiLoops) t.add("OUT is cabled into IN");
     else if (!heard.ch) t.add("nothing heard yet");
@@ -69,39 +72,40 @@ void drawLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         const int y = kRowTop + l * kRowH, cy = y + kRowH / 2, ty = cy - 11;
         const bool me = l == ui.sel(), shared = app::lanesOnChannel(pj, s.midiCh) > 1;
         const uint32_t colour = kPartHex[l];
-        const Font& font = me ? F::kMono600_18 : F::kMono400_16;
+        const Font& font = F::kMono400_16;
         if (me) {
             cv.fill(0, y, kWidth, kRowH - 1, kChosen, 150);
             cv.fill(0, y, 5, kRowH - 1, colour);
         }
 
-        // what plays it from outside
+        const uint32_t quiet = l < kLowRow ? kQuiet : kCellText;   // (the sky is bright down there)
+        // what plays it from outside: its channel always, dim while the keyboard goes to the lane on screen
         const bool pads = s.midiCh && (!toScreen || s.midiCh == app::kDrumChannel), keys = me && (toScreen || !s.midiCh);
-        if (pads || keys) {
-            Text from, which;
-            if (keys) from.add("KEYS"); else from.add("CH ").num(s.midiCh);
-            if (keys && pads) which.add("+ CH ").num(s.midiCh).ch(' ');
-            if (pads && shared) noteName(which, s.midiNote, pj);
-            else if (!keys) which.add("every note");
-            else if (!pads) which.add(toScreen ? "any channel" : "any other");
-            cv.text(font, kEdge, ty, from.c_str(), kInk);
-            cv.text(F::kMono400_16, kInX, ty, which.c_str(), kQuiet);
-            wire(cv, kInWire, cy, heard.fresh && heard.lane == l ? colour : kIdleWire, false);
-        }
+        Text from, which;
+        if (s.midiCh) from.add("CH ").num(s.midiCh); else from.ch('-');
+        if (pads && shared) noteName(which, s.midiNote, pj); else if (pads && !keys) which.add("every note");
+        if (keys) which.add(which.n ? " + keys" : "keys play");
+        cv.text(font, kEdge, ty, from.c_str(), pads ? kInk : quiet);
+        cv.text(font, kInX, ty, which.c_str(), keys ? kInk : quiet);
+        if (pads || keys) wire(cv, kInWire, cy, colour, heard.fresh && heard.lane == l, false);
 
         // where it goes
         const int ch = app::channelOut(pj, l);
         if (notesOut && ch && s.out.plays != app::PLAYS_HERE) {
+            const bool goes = app::laneSends(pj, tp, l);
             Text to, as;
             to.add("CH ").num(ch);
-            if (s.out.patch) as.add("patch ").num(s.out.patch);
-            if (s.out.note || (shared && !s.out.ch && !app::leavesDrums(pj, l))) {
-                if (as.n) as.ch(' ');
-                noteName(as, s.out.note ? s.out.note - 1 : s.midiNote, pj);
+            if (!goes) as.add("MUTED");
+            else {
+                if (s.out.patch) as.add("patch ").num(s.out.patch);
+                if (s.out.note || (shared && !s.out.ch && !app::leavesDrums(pj, l))) {
+                    as.add(as.n ? ", " : "as ");
+                    noteName(as, s.out.note ? s.out.note - 1 : s.midiNote, pj);
+                }
             }
-            cv.text(font, kWidth - kEdge, ty, to.c_str(), kInk, Align::Right);
-            cv.text(F::kMono400_16, kWidth - kInX, ty, as.c_str(), kQuiet, Align::Right);
-            wire(cv, kOutWire, cy, f.glow[l] ? colour : kIdleWire, true);
+            cv.text(font, kOutX, ty, to.c_str(), goes ? kInk : quiet);
+            cv.text(font, kOutAs, ty, as.c_str(), quiet);
+            if (goes) wire(cv, kOutWire, cy, colour, f.glow[l], true);
         }
 
         window(cv, y, colour, f.glow[l], s.out.plays == app::PLAYS_OUT);

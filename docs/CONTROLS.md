@@ -56,7 +56,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | INFO | EVENING | any | — · — · — · — | — · — · — · — |
 | INFO | FINDS | any | PLACE · FIND · — · — | — · — · — · — |
 | INFO | CABLES | any | CLOCK IN · KEYS PLAY · THRU · SENDS | PULSES IN · RATE IN · RATE OUT · PULSES OUT |
-| INFO | LANES | any | HEARS · TRIG NOTE · SENDS TO · AS NOTE | VOICES 1 · PRIO 1 · PLAYS · PATCH |
+| INFO | LANES | any | SENDS TO · PLAYS · AS NOTE · PATCH | HEARS · TRIG NOTE · VOICES 1 · PRIO 1 |
 | INFO | TAUGHT | any | — · — · — · — | *ROW* · — · — · — |
 | WORLD | WORLD | SAMPLER | LANE 8 IN · *PART* · *STEPS* · *RANGE* | — · — · — · — |
 | NOTES | NOTES | SAMPLER | PITCH · KICK · *BASE* · *STRAY* | ARP · *ARP RATE* · *ARP OCT* · *SLIDE* |
@@ -73,7 +73,7 @@ or is listed in `tests/app/golden/controls_blank.txt`).
 | EXCITE | MORE | DRUM | MOD A · RES A · PHASE A · SPACE A | MOD B · RES B · PHASE B · SPACE B |
 | BODY | BODY | DRUM | SHAPE A · ATTACK A · DECAY A · LEVEL A | SHAPE B · ATTACK B · DECAY B · LEVEL B |
 | COLOUR | COLOUR | DRUM | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |
-| INFO | LANES | DRUM | HEARS · *TRIG NOTE* · SENDS TO · *AS NOTE* | VOICES 3 · PRIO 3 · PLAYS · *PATCH* |
+| INFO | LANES | DRUM | SENDS TO · PLAYS · *AS NOTE* · *PATCH* | HEARS · *TRIG NOTE* · VOICES 3 · PRIO 3 |
 | EXCITE | EXCITE | METAL | SET · TUNE · SPREAD · WAVE | RING · NOISE · LOW CUT · VEL BRIGHT |
 | BODY | BODY | METAL | LO FREQ · LO RES · LO DECAY · LO LEVEL | HI FREQ · HI RES · HI DECAY · HI LEVEL |
 | COLOUR | COLOUR | METAL | FILTER · RESO · ENV · ENV DECAY | DRIVE · BITS · RATE · DRIFT |

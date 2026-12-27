@@ -832,7 +832,7 @@ The list is in `MY FOLLY` on the card, in `FINDS.TXT`. An update leaves it alone
 
 {{shot:project-midi|LANES: what comes in for each lane, and where it goes out.}}
 
-Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it, and undo does not turn it back. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
+Hold {{key:SHIFT}} and press {{key:INFO}}. `CABLES` says how the MIDI and SYNC sockets are used. It belongs to the instrument: no song changes it. Undo there takes back your last turn, and {{key:CLEAR}}, pressed again when it asks, sets every socket as it was on the first day. A note leaves along the wire as a small amber light. {{key:FACE ON}} goes to `LANES`: a wire on the left is what plays a lane, a wire on the right is where it sends its notes. The knobs are for the lane on screen, and they stay with the song.
 
 {{shot:cables_led|CABLES: another machine's clock comes in on the left, and leads.}}
 
@@ -875,7 +875,7 @@ To undo it, hold {{key:INFO}}, turn the knob again and press {{key:CLEAR}}.
 
 {{shot:taught|TAUGHT: every controller that turns a knob, and which.}}
 
-`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row for good, and {{key:LANE UP}} and {{key:LANE DOWN}} pick another.
+`TAUGHT`, the page after `LANES`, lists them all. Move a controller and its row comes up. {{key:CLEAR}}, pressed again when it asks, forgets the one on the row (undo brings it back), and {{key:LANE UP}} and {{key:LANE DOWN}} pick another. The knob beside `ROW` is the one that row turns, so you can set it from here.
 
 {{knobs:INFO/TAUGHT}}
 
