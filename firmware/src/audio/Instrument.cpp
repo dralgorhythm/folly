@@ -921,6 +921,11 @@ DBOY_COLD void Instrument::runClock() {
     }
     if (sinceTick_ < 0x10000000u) sinceTick_ += (int)blockFrames_;
     if (source == 2 && syncIn_) hearPulses();
+    if (syncIn_) {
+        const bool high = syncIn_();
+        if (high && !socketHigh_) tp_->pulsesIn = (uint8_t)(tp_->pulsesIn + 1);
+        socketHigh_ = high;
+    }
     echo_.quiet((uint32_t)clock_);
     tp_->midiLoops = echo_.looped();
     if (rendering_) {
@@ -1164,6 +1169,7 @@ DBOY_COLD void Instrument::takeMidi() {
                 }
                 break;
             case midi::Type::Clock:
+                tp_->ticksIn = (uint8_t)(tp_->ticksIn + 1);
                 if (follows()) clockTick();
                 else sinceTick_ = 0;
                 break;

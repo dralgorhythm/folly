@@ -5,6 +5,7 @@
 
 #include "core/capacity/Hand.h"
 #include "app/SongRoll.h"
+#include "app/Arrivals.h"
 #include "app/Binding.h"
 #include "app/Cell.h"
 #include "app/Ease.h"
@@ -204,6 +205,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     int rowRoundPick() const { return rowMode_.roundPick(); }   // the number under ROUND
     int rowRound() const { return rowMode_.round(); }     // the Round the song is, 0 none
     static constexpr int kDeckTable = 0, kDeckSong = 1, kDeckChanges = 2;   // DECK's faces (modes/Views.cpp kDeck)
+    // CABLES: what comes in on each socket now, and the time the page is drawn for
+    const Arrivals& ticksIn() const { return ticksIn_; }
+    const Arrivals& pulsesIn() const { return pulsesIn_; }
     struct Heard { int ch, note, lane; bool fresh; };   // the last note MIDI IN brought: ch 0 none yet, lane -1 none is that note; fresh: a moment ago
     Heard heard() const {
         const uint32_t n = tp_.heardNote;
@@ -793,6 +797,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t glowSteps() const;
     uint32_t lastGlow_ = 0;
     uint32_t heardAt_ = 0;     // when the panel saw the last note MIDI IN brought (Transport::notesHeard)
+    Arrivals ticksIn_, pulsesIn_;
     uint8_t heardCount_ = 0;
     bool heardFresh_ = false;
     bool byHand_ = false;     // playsByHand(), a pass ago: once more when it ends, for the picture at rest

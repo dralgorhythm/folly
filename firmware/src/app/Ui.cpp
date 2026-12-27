@@ -399,7 +399,7 @@ void Ui::frame(UiFrameState& f) const {
     f.banks = status_.waveBanks();
     const bool song = onSong() && songOn();   // the song page: the sheet being played shows it too
     const bool house = stepMode_.house();   // a window for every step of every lane
-    const bool wired = onLanes();   // LANES: a window lights as HOME's swatch does
+    const bool wired = onWires();   // CABLES, LANES: a window lights as HOME's swatch does
     if (ps.mode != Mode::Play && !song && !house && !wired) return;
     const bool home = ps.mode == Mode::Play || song || house;   // STEPS and NOTES draw the selected lane, and the one it follows with every hit it has
     const HitRing* ring = status_.hitRing();
@@ -3184,6 +3184,8 @@ void Ui::tick() {
     if (const bool waits = waitsForClock(); waits != waited_) { waited_ = waits; dirty(); }
     if (ps.mode == Mode::Play || onWires())
         if (const uint32_t g = glowSteps(); g != lastGlow_) { lastGlow_ = g; dirty(); }
+    const bool ticked = ticksIn_.look(tp_.ticksIn, now), pulsed = pulsesIn_.look(tp_.pulsesIn, now);
+    if (onCables() && (ticked || pulsed || ticksIn_.on || pulsesIn_.on || tp_.playing)) dirty();   // what runs along its wires
     if (const uint8_t n = tp_.notesHeard; n != heardCount_) { heardCount_ = n; heardAt_ = now; heardFresh_ = true; if (onWires()) dirty(); }
     else if (heardFresh_ && now - heardAt_ >= (uint32_t)(kGlowSteps * kGlowMs)) { heardFresh_ = false; if (onWires()) dirty(); }
     const bool byHand = playsByHand();

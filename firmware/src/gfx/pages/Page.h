@@ -151,6 +151,7 @@ void drawBrowse(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawInfo(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawProject(Canvas&, const Ui&, const UiFrameState&, uint32_t);
 void drawLanes(Canvas&, const Ui&, const UiFrameState&);   // INFO with nine dots, second face: what each lane hears and sends
+void drawCables(Canvas&, const Ui&, const UiFrameState&);   // INFO with nine dots, first face: what is on each cable, and who leads
 void drawTaught(Canvas&, const Ui&);   // ... third face: which controller turns what
 void drawFinds(Canvas&, const Ui&, uint32_t);   // INFO's third face: a place, and what has turned up in it
 const Backdrop* findsBackdrop(const Ui&);              // ... as it is with nothing there

@@ -11,50 +11,6 @@
 
 namespace gfx::page {
 
-// CABLES: the four sockets, what comes in on the left and what goes out on the right, each with how it is used now (app/Wires.h).
-static void drawCables(Canvas& cv, const Ui& ui) {
-    using app::Wire;
-    const app::Transport& tp = ui.transport();
-    const app::Wires& w = tp.wires;
-    constexpr int kEdge = 36, kUp = 104, kDown = 236, kLine = 26;
-    const auto socket = [&](bool out, int y, const char* name, bool on, const char* first, const char* second) {
-        const int x = out ? kWidth - kEdge : kEdge;
-        const Align a = out ? Align::Right : Align::Left;
-        cv.text(F::kDisplay600_16, x, y, name, kInk, a, kLs04);
-        cv.text(F::kMono400_16, x, y + kLine, first, on ? kInk : kCellText, a);
-        cv.text(F::kMono400_16, x, y + 2 * kLine, second, kCellText, a);
-    };
-    Text a, b;
-    const bool follows = w.get(Wire::ClockIn), led = tp.clockExt == 1;
-    if (led && tp.extBpm) a.add("clock ").num(tp.extBpm).add(" BPM leads"); else a.add(follows ? "waits for a clock" : "a clock is ignored");
-    b.add(w.get(Wire::KeysPlay) ? "keys play lanes by channel" : "keys play the lane on screen");
-    socket(false, kUp, "MIDI IN", led, a.c_str(), b.c_str());
-    a.clear(); b.clear();
-    const bool pulses = w.get(Wire::PulsesIn), paced = tp.clockExt == 2;   // count-ok: Transport::clockExt
-    a.add(paced && tp.playing ? "pulses lead" : pulses ? "waits for pulses" : "pulses are ignored");
-    if (pulses) b.num(w.rateIn()).add(" a beat");
-    socket(false, kDown, "SYNC IN", paced && tp.playing, a.c_str(), b.c_str());
-    a.clear(); b.clear();
-    const int sends = w.sends();
-    if (!sends) a.add("sends nothing of its own");
-    else {
-        if (sends & app::wires::kNotes) a.add("notes");
-        if (sends & app::wires::kClock) a.add(a.n ? ", clock" : "clock");
-        if (sends & app::wires::kStart) a.add(", START");
-    }
-    b.add(w.get(Wire::Thru) ? "and what MIDI IN hears" : "");
-    socket(true, kUp, "MIDI OUT", sends && tp.playing, a.c_str(), b.c_str());
-    a.clear(); b.clear();
-    const int when = w.get(Wire::PulsesOut);
-    a.add(when == app::wires::Never ? "no pulses" : when == app::wires::Always ? "pulses all the time" : "pulses while it plays");
-    if (when != app::wires::Never) b.num(w.rateOut()).add(" a beat");
-    socket(true, kDown, "SYNC OUT", when != app::wires::Never && tp.playing, a.c_str(), b.c_str());
-    if (tp.midiLoops) cv.text(F::kMono400_16, kWidth / 2, 330, "MIDI OUT is cabled into MIDI IN", kInk, Align::Center);
-    // whose work this is and its licence (GPL-3.0 section 5d); the whole list is the site's credits page
-    cv.text(F::kMono400_16, kWidth / 2, 376, "FOLLY, BUILT ON NEMESIS BY ULF SANDFROST", kCapMute, Align::Center);
-    cv.text(F::kMono400_16, kWidth / 2, 402, "GPL 3 OR LATER, NO WARRANTY", kCapMute, Align::Center);
-}
-
 void chordLabels(const Project& pj, int scale, int degree, int stack, Str<12>& roman, Str<12>& name) {
     int iv[kMaxChordNotes];
     const int n = stackedChord(scale, degree, stack, iv), type = chordType(iv, n);
@@ -379,7 +335,7 @@ void drawInfo(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         return;
     }
     if (ui.onFinds()) { drawFinds(cv, ui, acc); return; }
-    if (ui.onCables()) { drawCables(cv, ui); return; }
+    if (ui.onCables()) { drawCables(cv, ui, f); return; }
     if (ui.onTaught()) { drawTaught(cv, ui); return; }
     drawLanes(cv, ui, f);
 }

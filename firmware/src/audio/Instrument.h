@@ -373,7 +373,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint32_t outRun_ = 0;   // Transport::playGen of the run the clock out is in
     uint32_t pulsesIn_ = 0, endsHeard_ = 0;   // SYNC pulses of that run; Transport::songEnds as last seen
     bool outOn_ = false;    // what follows MIDI OUT has had a START or CONTINUE, and no STOP since
-    bool syncHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false, runOn_ = false;
+    bool syncHigh_ = false, socketHigh_ = false, wasPlaying_ = false, tickSeen_ = false, clockIn_ = false, runOn_ = false;
     int source_ = 0;        // who leads: 0 Folly, 1 the MIDI clock, 2 the pulses
     uint32_t blockFrames_ = 32;
     void setFollowed(int bpm);
