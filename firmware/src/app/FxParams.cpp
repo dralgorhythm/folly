@@ -3,7 +3,6 @@
 #include <math.h>
 
 #include "fx/FxModels.h"
-#include "fx/LowCut.h"
 
 namespace app {
 
@@ -16,8 +15,7 @@ static const char* const kPunchModelNames[] = {"FILTER", "REPEAT", "TAPE"};
 static const char* const kSlotEffectNames[] = {"DELAY", "REVERB", "CHORUS"};
 
 #define LIN(n, u, a, b, d, ...) {n, FxUnit::u, false, 0, a, b, d, nullptr, ##__VA_ARGS__}
-#define LOWS(n, b) {n, FxUnit::Hz, true, 0, fx::LowCut::kOffHz, b, fx::LowCut::kOffHz, nullptr, nullptr, 0.0f, "OFF"}   // a corner under which something goes: none at the foot
-#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word; a seventh: how far the stops under it reach)
+#define EXP(n, u, a, b, d, ...) {n, FxUnit::u, true, 0, a, b, d, nullptr, ##__VA_ARGS__}   // (a sixth argument: the top stop's word; a seventh: how far the stops under it reach; an eighth: the foot's word)
 #define LST(n, l, d) {n, FxUnit::List, false, (int8_t)(sizeof(l) / sizeof(l[0])), 0, 0, d, l}
 
 static const FxParamDef kDelay[kFxParams] = {
@@ -66,7 +64,7 @@ static const FxParamDef kPunch[kPunchValues] = {LST("MODEL", kPunchModelNames, 0
     LIN("LOW", Db, -12, 12, 0), LIN("MID", Db, -12, 12, 0), LIN("HIGH", Db, -12, 12, 0),
     LIN("DRIVE", Pct, 0, 100, 0), LIN("BITS", Pct, 0, 100, 0), LIN("RATE", Pct, 0, 100, 0), LIN("INTO REVERB", Pct, 0, 100, 0),
     EXP("LOW FREQ", Hz, 60, 790, 220), EXP("HIGH FREQ", Hz, 1200, 8000, 3200),   // (as a lane's: engines/Colour.cpp)
-    LOWS("LOW CUT", 1000), LIN("TILT", Db, -kTiltDb, kTiltDb, 0), LOWS("MONO LOW", 500), LOWS("KEEP LOW", 500), LIN("GRIT MIX", Pct, 0, 100, 100)};
+    EXP("LOW CUT", Hz, 20, 1000, 20, nullptr, 0, "OFF"), LIN("TILT", Db, -6, 6, 0), EXP("MONO LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"), EXP("KEEP LOW", Hz, 20, 500, 20, nullptr, 0, "OFF"), LIN("GRIT MIX", Pct, 0, 100, 100)};
 static const FxParamDef kSlots[kSlotValues] = {LST("SLOT A", kSlotEffectNames, 0), LST("SLOT B", kSlotEffectNames, 1)};
 static const FxParamDef kSend[3] = {LIN("DELAY", Pct, 0, 100, 0), LIN("REVERB", Pct, 0, 100, 0), LIN("CHORUS", Pct, 0, 100, 0)};
 

@@ -128,7 +128,8 @@ void MixPages::whyNot(const Bind& b) const {
             break;
         }
         case Filter:
-            if (b.arg == punch(kPunchReso) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, name());
+            if ((b.arg == punch(kPunchReso) || b.arg == punch(kPunchKeepLow)) && !punchAmount(fx.punch[kPunchAmount]) && rests(punch(kPunchAmount))) p_.say(Toast::TurnFirst, name());
+            else if (b.arg == punch(kPunchGritMix) && !fx.punch[kPunchDrive] && !fx.punch[kPunchBits] && !fx.punch[kPunchRate] && rests(punch(kPunchDrive)) && rests(punch(kPunchBits)) && rests(punch(kPunchRate))) p_.say(Toast::TurnFirst, "DRIVE");
             break;
         case Comp:
             if (!fx.comp[0]) p_.say(Toast::TurnFirst, name());

@@ -22,7 +22,6 @@ float toneDb(int stored);
 // LOW FREQ or HIGH FREQ (i: its value index) in Hz; the default stop reads fx/FxTone.h's own corner exactly, so a song that never moved it sounds as it did
 float toneHz(int i, int stored);
 
-constexpr float kTiltDb = 6.0f;
 float tiltDb(int stored);   // the mix's TILT, -6..6: HIGH up by it and LOW down; the two centre stops read exactly 0
 float lowHz(int i, int stored);   // LOW CUT, MONO LOW or KEEP LOW (i) in Hz, 0 at the foot of the knob: off
 float compMost(int stored);   // COMP's MOST in dB, no end to it at the top

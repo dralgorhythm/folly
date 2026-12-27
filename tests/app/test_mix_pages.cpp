@@ -323,9 +323,9 @@ void comp() {
 void saysWhatToTurn() {
     const auto word = [](Open& o, int i, int d = 1) { o.r.sv.now += 3000; o.r.ui->tick(); o.turn(i, d); return o.toast(); };
     const struct { int page, opens; uint32_t wait; void (*shut)(FxSettings&); const char* says; } kWaits[] = {
-        {MixPages::Filter, 0, 1u << 1, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }, "TURN FILTER FIRST"},
-        {MixPages::Comp, kLast, 0x3f, [](FxSettings& fx) { fx.comp[0] = 0; }, "TURN COMP FIRST"},
-        {MixPages::Pump, 3, 7, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }, "TURN DEPTH FIRST"},
+        {MixPages::Filter, 0, 1u << 1 | 1u << 3, [](FxSettings& fx) { fx.punch[kPunchAmount] = fxDefault(FX_PUNCH, kPunchAmount); }, "TURN FILTER FIRST"},
+        {MixPages::Comp, kLast, 0x7f, [](FxSettings& fx) { fx.comp[0] = 0; }, "TURN COMP FIRST"},
+        {MixPages::Pump, 3, 0x77, [](FxSettings& fx) { fx.comp[kFxDuckDepth] = 0; }, "TURN DEPTH FIRST"},
     };
     for (const auto& w : kWaits) {
         Open o(w.page);
@@ -337,7 +337,7 @@ void saysWhatToTurn() {
             ok(said == (w.wait >> i & 1u ? w.says : ""), o.label(i) + " says what it waits for, or nothing: " + said);
         }
         o.turn(w.opens, 20);
-        for (int i = 0; i < FxMode::kKnobs; ++i) if (!o.label(i).empty()) ok(word(o, i).empty(), o.label(i) + ": and then nothing waits: " + o.toast());
+        for (int i = 0; i < FxMode::kKnobs; ++i) if (!o.label(i).empty() && o.label(i) != "MODEL") ok(word(o, i).empty(), o.label(i) + ": and then nothing waits: " + o.toast());
     }
     {
         Open o(MixPages::Filter);

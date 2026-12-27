@@ -11,7 +11,7 @@
 namespace app {
 
 static_assert((int)SLOT_DELAY == (int)FX_DELAY && (int)SLOT_REVERB == (int)FX_REVERB && (int)SLOT_CHORUS == (int)FX_CHORUS, "a slot's effect is its FX view");
-static_assert((FX_VIEWS - 1) * FxMode::kArgStride + kFxValues - 1 <= 127, "a packed knob fits Bind::arg");
+static_assert(kFxValues <= FxMode::kArgStride && kCompValues <= FxMode::kArgStride && FxMode::pack(FX_SLOTS, kSlotValues - 1) <= 127 && FX_SLOTS == FX_VIEWS - 1, "a packed knob fits Bind::arg");
 
 int16_t& FxMode::song(int arg) const { return fxValues(p_.project().fx, viewOf(arg), 0)[indexOf(arg)]; }
 

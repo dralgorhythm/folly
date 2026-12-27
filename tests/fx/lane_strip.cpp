@@ -117,6 +117,42 @@ int main() {
         printf("     corners thrown: sharpest corner %.5f, a still tone 12 dB up has %.5f\n", corner(got), still);
         ok(corner(got) < 1.5f * still, "a fast turn of the corners never clicks");
     }
+    {   // LOW CUT, TILT and WIDTH: each does what it says, alone it is its own pass, and back at rest the lane goes through as it came
+        const auto shaped = [&](int cut, int tilt, int width, float hz, float side) {
+            Rig a, b;
+            const int16_t v[Strip::kTurns] = {(int16_t)cut, (int16_t)tilt, (int16_t)width};
+            a.s->shapeStrip(1, v);
+            a.play(2, 0.5f, sine(hz, 0.2f), [](int) {}, side);
+            b.play(2, 0.5f, sine(hz, 0.2f), [](int) {}, side);
+            return (float)(level(a.play(2, 0.5f, sine(hz, 0.2f), [](int) {}, side)) - level(b.play(2, 0.5f, sine(hz, 0.2f), [](int) {}, side)));
+        };
+        const float under = shaped(200, 0, 100, 50.0f, 1.0f), over = shaped(200, 0, 100, 2000.0f, 1.0f);
+        printf("     LOW CUT at 200 Hz: %.1f dB at 50 Hz, %.1f at 2 kHz\n", under, over);
+        ok(under < -22.0f && over > -0.3f, "LOW CUT takes what is under it, 12 dB an octave");
+        ok(shaped(20, 60, 100, 40.0f, 1.0f) < -4.0f && shaped(20, 60, 100, 12000.0f, 1.0f) > 4.0f, "TILT takes from the low end what it gives the high one");
+        ok(shaped(20, 0, 0, 440.0f, -1.0f) < -60.0f && std::fabs(shaped(20, 0, 200, 440.0f, -1.0f) - 6.02f) < 0.05f, "WIDTH: at 0 what stands apart is gone, at 200% it is twice as loud");
+        ok(shaped(20, 0, 200, 440.0f, 1.0f) == 0.0f, "and a lane in the middle stays as it came");
+        Rig a, b;
+        const int16_t all[Strip::kTurns] = {400, -60, 180}, rest[Strip::kTurns] = {20, 0, 100};
+        a.s->shapeStrip(1, all);
+        a.play(2, 0.2f, hit); b.play(2, 0.2f, hit);
+        a.s->shapeStrip(1, rest);
+        a.play(2, 0.4f, hit); b.play(2, 0.4f, hit);
+        ok(!a.s->active(), "all at rest again: the section has nothing to do");
+        ok(a.play(2, 0.3f, hit) == b.play(2, 0.3f, hit), "bit for bit");
+        Rig m, k;   // a mover at a half: LOW CUT half its way in octaves, the others half theirs
+        const float by[Strip::kKnobs] = {}, turned[Strip::kTurns] = {0.5f, 0.5f, 0.5f};
+        const int16_t same[Strip::kTurns] = {141, 30, 150};
+        m.s->moveStrip(1, by, turned);
+        k.s->shapeStrip(1, same);
+        m.play(2, 0.4f, hit, [](int) {}, 0.3f); k.play(2, 0.4f, hit, [](int) {}, 0.3f);
+        ok(std::fabs(level(m.play(2, 0.5f, hit, [](int) {}, 0.3f)) - level(k.play(2, 0.5f, hit, [](int) {}, 0.3f))) < 0.1, "a mover at a half is each knob at a half");
+        Rig f;
+        const std::vector<float> got = f.play(1, 1.0f, sine(220.0f, 0.2f), [&](int b2) { if (b2 % 69 == 0) f.s->shapeStrip(0, (b2 / 69) & 1 ? all : rest); }, 0.3f);
+        const float still = 0.2f * 2.0f * std::pow(6.2832f * 220.0f / kSr, 2.0f);   // 6 dB up
+        printf("     the three thrown: sharpest corner %.5f, a still tone 6 dB up has %.5f\n", corner(got), still);
+        ok(corner(got) < 1.5f * still, "a fast turn of all three never clicks");
+    }
     {   // EQ switched off in a Ground: flat, whatever the song and a mover say, and back without a click
         Rig a, b;
         const float by[Strip::kKnobs] = {0.0f, 0.0f, 0.4f, 0.0f};
