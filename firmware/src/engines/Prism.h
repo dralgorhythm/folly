@@ -5,7 +5,7 @@
 // three macros per model, SHAPE, TIMBRE and MORPH, each musical over its whole travel; a sub an octave down and noise; then a per-voice
 // filter with its own decaying envelope and an ADSR amplitude envelope. Written natively from public techniques (polyBLEP steps applied as
 // events with one sample of look-ahead, Simper's TPT state-variable filter, Zavalishin's zero-delay ladder, integrated-wavetable
-// differencing); Plaits (MIT, vendored) was read for reference only. Polyphonic: chords come from the host as notes (kChords), one voice each.
+// differencing); Plaits (MIT) was read for reference only. Polyphonic: chords come from the host as notes (kChords), one voice each.
 // Mono; COLOUR pans. It replaces CATHODE after launch (N-C5).
 //
 // Models (slice one, N-C1):

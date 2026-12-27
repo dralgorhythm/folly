@@ -11,9 +11,8 @@ private, and LICENSES.txt, the manual and the credits page point there for the s
 | Part | Licence | A release must |
 |---|---|---|
 | Nemesis beta 2 (Ulf Sandfrost), imported as `0920a03` on 2026-12-15 | GPL-3.0+ | stay GPL-3.0+; keep his copyright line; ship the GPL text; offer our full source (b) |
-| CATHODE DSP, which came inside Nemesis: `firmware/dsp` keeps the amp, compressor and reverb cores; the rest is the host's reference in `tests/ref`, in no build we ship | GPL-3.0+, as part of Nemesis | as Nemesis. `firmware/dsp` itself is the source we ship |
+| CATHODE DSP, which came inside Nemesis: `firmware/dsp` keeps the amp, compressor and reverb cores; the rest is gone (2026-12-27) | GPL-3.0+, as part of Nemesis | as Nemesis. `firmware/dsp` itself is the source we ship |
 | Randomwaves stock firmware parts (board start-up, panel init, SGTL5000 codec driver) | MIT | keep the copyright and permission text in the release notices (done: `firmware/LICENSE.stock-mit`, LICENSES.txt) |
-| Plaits + stmlib (Emilie Gillet) | MIT | same; keep the per-file headers. Never vendor `plaits/test` or `stmlib/test` (GPL upstream). In no build we ship |
 | STM32 HAL, CubeMX output, device headers, CMSIS | BSD-3 / Apache-2.0 | keep `LICENSE.txt` files and headers; ship the Apache text (done by `make_install_zip.sh`) |
 | newlib (the C library in the firmware), Emscripten's runtime and musl (in the `.wasm`) | BSD-style; MIT | keep the notices in the release's texts: `firmware/LICENSE.newlib`, LICENSES.txt |
 | FatFs (ChaN) | FatFs BSD-style | keep the notice in source; binary-only redistribution needs no notice, we ship it anyway |

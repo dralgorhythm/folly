@@ -127,7 +127,6 @@ built runf "FAILED" python3 tools/prism_presets.py --check   # PRISM's own prese
 runf "FAIL" python3 tools/factory_prism.py --check   # the firmware's own lanes as PRISM (content/prism-migrated -> app/FactoryPrism.h, N-C5)
 runf "FAIL" python3 tools/cathode_swap.py --check   # the card library: each passing translation in its folder, no CATHODE file left (N-C5)
 rm -rf "$tmp"
-runf "FAIL" python3 tools/check_ref.py   # the CATHODE reference (tests/ref) is the translator's alone: no firmware, web or other target links it
 
 step "tools run as the pages write them, tools/NAME.py (one with a #! line is executable)"
 for f in $(git ls-files tools web/tools tests | grep -E '\.(py|sh)$'); do
