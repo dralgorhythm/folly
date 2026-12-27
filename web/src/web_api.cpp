@@ -781,14 +781,7 @@ EMSCRIPTEN_KEEPALIVE void wb_keep_now() {
     W->sv.keepWork(W->ui->clean(), {(int16_t)W->ui->loadedSlot(), W->ui->edited()});
 }
 
-// ---- the library
-EMSCRIPTEN_KEEPALIVE int wb_preset_count() { return presetCount(); }
-EMSCRIPTEN_KEEPALIVE int wb_preset_id(int k) { return presetIdAt(k); }
-EMSCRIPTEN_KEEPALIVE const char* wb_preset_name(int id) { return presetName(id); }
-EMSCRIPTEN_KEEPALIVE int wb_preset_role(int id) { return presetRole(id); }
-EMSCRIPTEN_KEEPALIVE const char* wb_preset_engine(int id) { return engineName(presetEngine(id)); }
-EMSCRIPTEN_KEEPALIVE int wb_preset_voices(int id) { return presetVoices(id); }
-EMSCRIPTEN_KEEPALIVE const char* wb_role_name(int r) { return roleDesc((uint8_t)r).name; }
+// ---- the library (what plays one preset by itself is for web/test/banks.cjs and samples.cjs)
 EMSCRIPTEN_KEEPALIVE void wb_preset_banks(int id, int* out) {
     int16_t ids[audio::kBanksPerSound];
     const int n = cardBanksOfPreset(id, ids);
@@ -810,14 +803,7 @@ EMSCRIPTEN_KEEPALIVE void wb_device_preview(int id) {
 }
 
 // ---- engine and sound
-// the effect-model A/B (bench page): slot 0 = the delay (fx/FxDelay.h kDelayModels), 1 = the reverb (fx/FxReverb.h kReverbModels). Not in the project yet: X10 gives MODEL a page and a place in the file
-EMSCRIPTEN_KEEPALIVE void wb_fx_model(int slot, int model) {
-    if (slot == 0) W->inst->effects().setDelayModel(model);
-    else if (slot == 1) W->inst->effects().setReverbModel(model);
-}
 EMSCRIPTEN_KEEPALIVE void wb_note_on(int note, int vel) { if (W->ui->exporting()) return; pushMidi(midi::Type::NoteOn, note, vel); }
-EMSCRIPTEN_KEEPALIVE void wb_note_off(int note) { if (W->ui->exporting()) return; pushMidi(midi::Type::NoteOff, note, 0); }
-EMSCRIPTEN_KEEPALIVE void wb_all_off() { if (!W->ui->exporting()) W->inst->stopAllSound(); }
 EMSCRIPTEN_KEEPALIVE void wb_master(int v) { if (W->ui->exporting()) return; W->pj->master = (uint8_t)(v < 0 ? 0 : v > 127 ? 127 : v); }
 EMSCRIPTEN_KEEPALIVE float wb_peak(int ch) { const float a = W->inst->peak(ch), b = W->sv.monitorPeak[ch & 1]; return a > b ? a : b; }
 EMSCRIPTEN_KEEPALIVE void wb_clear_peaks() { W->inst->clearPeaks(); W->sv.monitorPeak[0] = W->sv.monitorPeak[1] = 0.0f; }

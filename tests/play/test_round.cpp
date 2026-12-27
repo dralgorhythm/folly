@@ -86,7 +86,7 @@ void checkRow(const Named& n, const Project& pj, int number) {
             down[(int)c->slot] = !c->life || c->life * cap::kStepsPerBar > left;
         }
     }
-    CHECK(!fill && !down[0] && !down[1] && !down[2], "%s %d: something is still down at the end", who, number);   // count-ok: the three table slots
+    CHECK(!fill && !down[0] && !down[1] && !down[2], "%s %d: something is still down at the end", who, number);
 }
 
 struct Sink : app::NoteSink {   // hits, a chord's notes one, and none on a lane with no sound

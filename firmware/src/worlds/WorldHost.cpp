@@ -7,14 +7,14 @@ void start(Slot& s, const WorldDesc* d, uint32_t seed, const uint8_t* knobs) {
     s.seed = seed;
     memcpy(s.knobs, knobs, sizeof(s.knobs));
     s.armed = false;
-    if (!d) return;   // (nobody reads an empty slot's state, and PLAY starts every slot in one block)
+    if (!d) return;   // nobody reads an empty slot's state, and PLAY starts every slot in one block
     memset(s.state, 0, sizeof(s.state));
     d->reset(s.state, seed, s.knobs);
 }
 
 namespace {
-// One body for both entry points. A world that hears nothing (most slots, most ticks) takes the four-argument
-// call: on the M7 a fifth and sixth argument go on the stack, which cost the host ~6 instructions a tick.
+// One body for both entry points. A world that hears nothing takes the four-argument call: on the M7 a fifth and sixth argument go on the
+// stack, about 6 instructions a tick.
 __attribute__((always_inline)) inline int run(Slot& s, Tick t, TimedHit* out, int cap, const WorldHit* heard, uint8_t nHeard) {
     if (!s.desc) return 0;
     const uint32_t bytes = s.desc->stateBytes;

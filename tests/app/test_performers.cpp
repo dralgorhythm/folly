@@ -324,7 +324,7 @@ void demoBreaks() {
                 ++more[energyLo(s)];
             }
         const int d = (int)(&g - r.pj->grounds);
-        if (d < 4) ok(more[EN_LIFT] >= 4 && more[EN_LIFT] + more[EN_PEAK] <= 40, "a few hits of each of the demo's Grounds wait for LIFT");   // count-ok: the demo's four Grounds
+        if (d < 4) ok(more[EN_LIFT] >= 4 && more[EN_LIFT] + more[EN_PEAK] <= 40, "a few hits of each of the demo's Grounds wait for LIFT");
     }
     ok(cut > 50, "ENERGY at BREAK takes the floor out of the demo");
 }
@@ -396,7 +396,7 @@ void undoOfOldThings() {
 void stepsKeepTheirOwn() {
     Rig r;
     dealDemo(*r.pj);
-    r.tp.pat = cap::kGrounds > 3 ? 3 : 0;   // count-ok: Ground 4
+    r.tp.pat = cap::kGrounds > 3 ? 3 : 0;
     r.shiftKey(Key::Mixer);
     r.key(Key::Left);   // round to PUMP
     r.ui->turn(3, 5);
@@ -562,7 +562,7 @@ void savedMidGlide() {
     TempLog& t = r.tp.temp;
     t.e[0] = TempEdit{(uint32_t)((const uint8_t*)&column.depth - (const uint8_t*)r.pj), home, 2, 1};
     t.e[1] = TempEdit{kTempVoid, 0, 2, 1};   // (one a new sound made void meanwhile: nothing to glide)
-    t.n = 2;   // count-ok: the two above
+    t.n = 2;
     column.depth = (int16_t)(home + 500);
     tempLetGo(*r.pj, t);
     r.tp.landings.push(core::Landing{core::LandKind::TempRelease, core::LandGrid::Step, 1, 0, t.posted});

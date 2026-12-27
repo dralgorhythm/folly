@@ -267,8 +267,14 @@ static void testSaveFaults() {
             if (kind == 0) return board::card.saveSlot(3, *pj, *lib);
             if (kind == 1 || kind == 4) return board::card.keepWork(*pj, WorkPlace{-5, true}, *lib);
             if (kind == 2) return board::card.beginKeep(*pj, WorkPlace{-5, true}, *lib) && rest() == Keep::Done;
-            board::card.beginLeft(3, *pj, *lib);
-            const app::Left how = board::card.leftEnds(true);
+            board::card.beginLeft(3, *pj, *lib, false, m == 3);   // (the third as the main loop does it on a bar line: a part a pass, with the look at the card in pieces)
+            app::Left how = board::card.leftEnds(m != 3);
+            for (int pass = 0; how == app::Left::OnItsWay && pass < 100000; ++pass) {
+                board::card.poll();
+                board::card.checkSome();
+                board::card.keepSome();
+                how = board::card.leftEnds(false);
+            }
             return how == app::Left::Kept || how == app::Left::Same;   // (Same: it was the reading back that failed)
         };
         const auto on = [] { const bool in = boot(); board::card.checkSome(board::Card::kAllOfIt); return in; };   // as the start does

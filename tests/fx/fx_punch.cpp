@@ -16,7 +16,7 @@ static void ok(bool c, const char* what, double v) {
 }
 
 constexpr float kSr = 44100.0f;
-constexpr int kBlock = 32;   // count-ok: the board's block
+constexpr int kBlock = 32;
 
 // RMS of a sine at `hz` through the punch at `amount`, after it has settled (0.5 s), over the next 0.2 s
 static double through(int amount, float hz) {
@@ -45,7 +45,7 @@ static void repeat() {
     ok(R::stopOf(11) == R::QUARTER && R::stopOf(400) == R::EIGHTH && R::stopOf(700) == R::SIXTEENTH && R::stopOf(1000) == R::THIRTYSECOND,
        "REPEAT: the stops run quarter to thirty-second to the right", 0.0);
     constexpr int kBpm = 120;
-    const int quarter = (int)(kSr * 60.0f / kBpm), sixteenth = quarter / 4;   // count-ok: a quarter holds four sixteenths
+    const int quarter = (int)(kSr * 60.0f / kBpm), sixteenth = quarter / 4;
     fx::FxPunch p;
     p.prepare(kSr);
     p.setModel(fx::FxPunch::REPEAT);
@@ -69,7 +69,7 @@ static void repeat() {
     ok(same && !p.running(), "REPEAT at the centre: the mix is untouched (it only records)", 0.0);
     // a sixteenth: the slice that just played, then the same slice again and again
     p.set(700, 0);
-    run(grabAt + 4 * sixteenth);   // count-ok: four slices
+    run(grabAt + 4 * sixteenth);
     double err = 0, per = 0;
     for (int k = R::kFade; k < sixteenth - R::kFade; ++k) err = fmax(err, fabs(out[(size_t)(grabAt + k)] - in[(size_t)(grabAt - sixteenth + k)]));
     for (int k = 0; k < sixteenth; ++k)
@@ -78,8 +78,8 @@ static void repeat() {
     ok(per == 0.0 && p.running(), "REPEAT: each pass of the slice is the same, seams included", per);
     // left: the sixteenth triplet, two thirds as long, from the same grab point
     p.set(-700, 0);
-    run(t + 4 * sixteenth);   // count-ok: a few passes
-    ok(p.running() && std::abs(p.repeat().sliceLen() - sixteenth * 2 / 3) <= 1, "REPEAT left: a sixteenth triplet (slice length)", (double)p.repeat().sliceLen());   // count-ok: a triplet is two thirds
+    run(t + 4 * sixteenth);
+    ok(p.running() && std::abs(p.repeat().sliceLen() - sixteenth * 2 / 3) <= 1, "REPEAT left: a sixteenth triplet (slice length)", (double)p.repeat().sliceLen());
     {
         const long a = t - 2 * p.repeat().sliceLen();
         double tp = 0;
@@ -100,9 +100,9 @@ static void repeat() {
     q.setBpm(kBpm);
     float prev = 0.0f, maxStep = 0.0f;
     for (int b = 0; b < (int)(4.0f * kSr) / kBlock; ++b) {
-        const int at[] = {0, 1000, 1400, 1800, 2200, 2600, 3000};                        // count-ok: blocks where the knob moves
-        const int to[] = {0, 400, 700, 1000, 11, -700, 0};                         // count-ok: centre, 1/8, 1/16, 1/32, 1/4, 1/16T, centre
-        for (int k = 0; k < 7; ++k) if (b == at[k]) q.set(to[k], 0);              // count-ok: the moves above
+        const int at[] = {0, 1000, 1400, 1800, 2200, 2600, 3000};
+        const int to[] = {0, 400, 700, 1000, 11, -700, 0};
+        for (int k = 0; k < 7; ++k) if (b == at[k]) q.set(to[k], 0);
         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.5f * sinf(6.2831853f * 220.0f * (float)(b * kBlock + i) / kSr);
         q.process(l, r, kBlock);
         for (int i = 0; i < kBlock; ++i) { maxStep = fmaxf(maxStep, fabsf(l[i] - prev)); prev = l[i]; }
@@ -145,8 +145,8 @@ static void tape() {
         ok(fabs((double)(last - at) / kSr - 1.0) < 0.01, "TAPE left: a half note to stand still (s)", (double)(last - at) / kSr);
         int up = 0, down = 0;   // rising zero crossings in the first and the last third
         for (size_t i = at + 1; i < last; ++i)
-            if (t.out[i - 1] < 0.0f && t.out[i] >= 0.0f) { if (i - at < (last - at) / 3) ++up; else if (i - at > (last - at) * 2 / 3) ++down; }   // count-ok: thirds
-        ok(up > 4 * down && down > 0, "TAPE left: the pitch falls all the way (turns in the first third for each in the last)", (double)up / fmax(down, 1));   // count-ok: 5 to 1 on a straight fall
+            if (t.out[i - 1] < 0.0f && t.out[i] >= 0.0f) { if (i - at < (last - at) / 3) ++up; else if (i - at > (last - at) * 2 / 3) ++down; }
+        ok(up > 4 * down && down > 0, "TAPE left: the pitch falls all the way (turns in the first third for each in the last)", (double)up / fmax(down, 1));
         const size_t back = t.out.size();
         t.run(0.3, 0);
         ok(t.dry(back + fx::FxTape::kFade) && !t.p.running(), "TAPE let go: the mix is back untouched after one fade", 0.0);
@@ -171,7 +171,7 @@ static void tape() {
         TapeRun t(120, 220.0f);
         t.run(1.0, amount);
         double most = 0, prev = 0;   // the pitch, from the head's distance every 10 ms
-        for (int k = 0; k < 400; ++k) {   // count-ok: four seconds
+        for (int k = 0; k < 400; ++k) {
             t.run(0.01, amount);
             const double lag = t.p.tape().lag();
             if (k) most = fmax(most, fabs(lag - prev) / (double)(size_t)(((size_t)(0.01 * kSr) + kBlock - 1) / kBlock * kBlock));
@@ -196,7 +196,7 @@ static void repeatFromNothing() {
             for (const float rest : {0.0f, 2.0f}) {   // seconds of a stopped song first
                 P p;
                 p.prepare(kSr);
-                p.setBpm(97);   // count-ok: any tempo
+                p.setBpm(97);
                 p.setModel(before);
                 p.set(-150, 0);
                 float l[kBlock], r[kBlock], quietest = 1.0f, most = 0.0f;
@@ -207,7 +207,7 @@ static void repeatFromNothing() {
                         for (int i = 0; i < kBlock; ++i) l[i] = r[i] = gain * sig(t + i);
                         p.process(l, r, kBlock);
                         for (int i = 0; i < kBlock; ++i) most = fmaxf(most, fabsf(l[i]));
-                        if (gain > 0.0f && t % (kBlock * 64) == 0) { quietest = fminf(quietest, most); most = 0.0f; }   // count-ok: the loudest of each 46 ms
+                        if (gain > 0.0f && t % (kBlock * 64) == 0) { quietest = fminf(quietest, most); most = 0.0f; }
                     }
                 };
                 run(1.0f, 1.0f);
@@ -227,27 +227,27 @@ static void repeatFromNothing() {
 // gap between two hits, never far over the mix, starts in time, and an unlucky moment sounds like a lucky one.
 static void repeatOnHits() {
     using R = fx::FxRepeat;
-    constexpr int kBpm = 120, kStep = (int)(kSr * 60.0f / kBpm) / 4;   // count-ok: four steps a beat
+    constexpr int kBpm = 120, kStep = (int)(kSr * 60.0f / kBpm) / 4;
     double least = 1e9, most = 0.0, late = 0.0;
     for (const int knob : {11, 400, 700, 1000, -11, -400, -700, -1000})
-        for (int part = 0; part < 8; ++part) {   // count-ok: eighths of a step
+        for (int part = 0; part < 8; ++part) {
             fx::FxPunch p;
             p.prepare(kSr);
             p.setModel(fx::FxPunch::REPEAT);
             p.setBpm(kBpm);
             p.set(0, 0);
-            const long grab = 24L * kStep + part * kStep / 8;   // count-ok: a bar and a half in
+            const long grab = 24L * kStep + part * kStep / 8;
             std::vector<float> out;
             double mix = 0.0;
-            for (long t = 0; t < grab + 16L * kStep; t += kBlock) {   // count-ok: a bar of the loop
+            for (long t = 0; t < grab + 16L * kStep; t += kBlock) {
                 float l[kBlock], r[kBlock];
                 if (t >= grab && t < grab + kBlock) p.set(knob, 0);
                 for (int i = 0; i < kBlock; ++i) {
                     const long at = t + i, step = at / kStep, in = at % kStep;
                     if (!in) p.hit(i);
-                    const float a = step % 4 == 0 ? 0.8f : 0.2f;   // count-ok: a kick on the beat, hats between
-                    l[i] = r[i] = in < 1500 ? a * sinf(6.2831853f * (step % 4 ? 3000.0f : 80.0f) * (float)in / kSr) * expf(-(float)in / 400.0f) : 0.0f;   // count-ok: 34 ms
-                    if (at >= 8L * kStep && at < 24L * kStep) mix += (double)l[i] * l[i];   // count-ok: the bar before
+                    const float a = step % 4 == 0 ? 0.8f : 0.2f;
+                    l[i] = r[i] = in < 1500 ? a * sinf(6.2831853f * (step % 4 ? 3000.0f : 80.0f) * (float)in / kSr) * expf(-(float)in / 400.0f) : 0.0f;
+                    if (at >= 8L * kStep && at < 24L * kStep) mix += (double)l[i] * l[i];
                 }
                 p.process(l, r, kBlock);
                 out.insert(out.end(), l, l + kBlock);
@@ -264,7 +264,7 @@ static void repeatOnHits() {
                 int quiet = 0, onset = -1;
                 for (int i = 0; i < 2 * len && onset < 0; ++i) {
                     if (fabsf(out[(size_t)(from + i)]) < 0.002f) ++quiet;
-                    else if (quiet > 400) onset = i;   // count-ok: a gap no wave of these leaves
+                    else if (quiet > 400) onset = i;
                     else quiet = 0;
                 }
                 const int grid = kStep / 2, off = (int)((from + onset) % grid);
@@ -285,7 +285,7 @@ int main() {
         p.set(0, 500);
         float l[kBlock], r[kBlock];
         bool same = true;
-        for (int b = 0; b < 100; ++b) {   // count-ok: blocks
+        for (int b = 0; b < 100; ++b) {
             for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.3f * sinf(0.01f * (float)(b * kBlock + i));
             p.process(l, r, kBlock);
             for (int i = 0; i < kBlock; ++i) same = same && l[i] == 0.3f * sinf(0.01f * (float)(b * kBlock + i)) && r[i] == l[i];
@@ -302,13 +302,13 @@ int main() {
         float l[kBlock], r[kBlock], prev = 0.0f, maxStep = 0.0f;
         bool back = true;
         for (int b = 0; b < (int)(2.0f * kSr) / kBlock; ++b) {
-            if (b == 100) p.set(-1000, 0);   // count-ok: hard left after ~70 ms
-            if (b == 1500) p.set(0, 0);      // count-ok: back to the centre after ~1.1 s
+            if (b == 100) p.set(-1000, 0);
+            if (b == 1500) p.set(0, 0);
             for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.5f * sinf(6.2831853f * 220.0f * (float)(b * kBlock + i) / kSr);
             const float in0 = l[0];
             p.process(l, r, kBlock);
             for (int i = 0; i < kBlock; ++i) { maxStep = fmaxf(maxStep, fabsf(l[i] - prev)); prev = l[i]; }
-            if (b > 1900) back = back && l[0] == in0 && !p.running();   // count-ok: after the glide and the tail
+            if (b > 1900) back = back && l[0] == in0 && !p.running();
         }
         ok(maxStep < 0.04f, "a jump of the knob glides: the largest sample step (a 220 Hz sine moves 0.016)", maxStep);
         ok(back, "back at the centre: untouched again, and nothing runs", 0.0);

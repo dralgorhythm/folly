@@ -1,4 +1,4 @@
-// Fireflies face: the swarm over its meadow at night.
+// Fireflies' face: the swarm over its meadow at night.
 #include "gfx/ArtPixel.h"
 #include "gfx/Canvas.h"
 #include "gfx/Pets.h"
@@ -9,18 +9,16 @@
 namespace worlds {
 namespace fireflies {
 
-// ---- the WORLD page's scene (U04): the visual package's pixel night (worlds/fireflies/render.py), over its backdrop. One cluster of lights a
-// channel, at a home of its own in the meadow; its glow swells as the firefly nears its flash, and on it the cluster bursts into '+' sparkles in the colour of
-// the lane that plays it, dying down as the light does, and the nearest pond catches it.
-// COUNT flies them in from the trees at the meadow's edges, one by one, and out again. COUPLING draws dotted threads (bright while TENSION is high), the moon's phase is the cycle, and the lane's
-// channel is ringed. Swell and moon are stepped (a few levels), so a frame changes only the clusters that moved a step: L19's few marks.
+// The WORLD page's scene, over its backdrop. A cluster of lights a channel swells toward its flash, then bursts in the colour of the lane
+// that plays it, and the nearest pond catches it. The moon's phase is the cycle. Swell and moon move in a few steps, so a frame redraws
+// little.
 namespace {
 namespace A = gfx::art;
 struct Pond { int16_t x, y, rx, ry; };
 constexpr Pond kPonds[] = {{170, 384, 100, 24}, {420, 420, 76, 16}, {612, 360, 62, 13}, {800, 404, 112, 26}, {335, 350, 28, 10}};
 constexpr int16_t kHome[cap::kWorldChannels][2] = {{120, 300}, {213, 339}, {384, 318}, {330, 399}, {489, 378}, {606, 327}, {681, 372}, {834, 339}};
-constexpr int kLightsPer = 6;   // lights in a cluster
-constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // each cluster's six lights (render.py: rng(100 + i), snapped to the art pixel)
+constexpr int kLightsPer = 6;
+constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // snapped to the art pixel
     {{6, 6}, {-9, 3}, {-9, -3}, {0, -9}, {3, 9}, {12, 3}},    {{-6, 9}, {6, -3}, {-9, 6}, {-3, 3}, {3, -3}, {-3, 9}},
     {{0, -6}, {0, 3}, {-6, 6}, {-6, -3}, {-9, 3}, {3, 0}},    {{0, -3}, {-12, -6}, {6, -6}, {0, 6}, {0, 6}, {-3, -9}},
     {{6, 6}, {-3, 3}, {-6, -6}, {-9, -6}, {3, -3}, {-9, 6}},  {{-6, 3}, {12, 9}, {6, -9}, {3, 0}, {0, -3}, {-6, -6}},
@@ -28,21 +26,21 @@ constexpr int8_t kLights[cap::kWorldChannels][kLightsPer][2] = {   // each clust
 };
 constexpr uint8_t kPairs[][2] = {{0, 1}, {1, 2}, {2, 4}, {3, 4}, {4, 5}, {5, 6}, {6, 7}, {2, 3}};   // the threads COUPLING draws
 constexpr uint32_t kMid = 0xe8d838, kCore = 0xfff07a, kDot = 0xfffbe0, kDim = 0x6a6a38, kWarm = 0xe8d870;
-constexpr int kSwellSteps = 8;       // glow sizes between flashes (each is a frame that redraws the cluster)
+constexpr int kSwellSteps = 8;       // each redraws the cluster
 constexpr int kMoonSteps = 16;       // moon phases over a cycle
 constexpr int kMoonX = 717, kMoonY = 123, kMoonR = 36;
-constexpr Tick kFlashTicks = kTicksPerBeat / 2;   // how long a flash shows
-constexpr int kFlashSteps = 4;                   // and the steps it dies down in
+constexpr Tick kFlashTicks = kTicksPerBeat / 2;
+constexpr int kFlashSteps = 4;                   // the steps a flash dies down in
 
 int absi(int v) { return v < 0 ? -v : v; }
 
-// The cluster's glow: two stepped pixel discs (no wide halo: its hard rim read as a bubble, and on a flash it doubled the tiles), then its six lights (a flash puts a '+' on four of them). swell 0..kSwellSteps-1; `flash`: kFlashSteps as it bursts, down to 1, 0 between flashes, in `lane`'s colour (0: no lane plays it).
+// swell: 0..kSwellSteps-1; flash: kFlashSteps as it bursts, down to 1, 0 between flashes; lane: its colour (0: no lane plays it)
 void cluster(gfx::Canvas& c, int i, int x, int y, int swell, int flash, uint32_t lane) {
     const int top = kSwellSteps - 1;
     const int g = flash ? 9 + A::kPx * flash : 9 + A::snap(7 * swell / top);
     const int k = flash ? 256 - 40 * (kFlashSteps - flash) : 115 + 141 * swell / top;   // 0.45 + 0.55 swell, Q8
     const uint32_t heart = flash && lane ? lane : kCore, glint = flash && lane ? lane : kMid;
-    // a small warm heart and a scatter of faint glints round it (a whole disc of glow read as a bubble): points of light, as fireflies are
+    // A small warm heart and faint glints round it: a whole disc of glow reads as a bubble.
     A::disc(c, x, y, flash ? 9 + A::kPx * (flash == kFlashSteps) : 6, heart, (flash ? 240 : 110) * k >> 8, true);
     static constexpr int8_t kGlint[8][2] = {{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}};   // count-ok: eight compass points
     const int gr = A::snap(g + 3), gd = A::snap((g + 3) * 7 / 10);
@@ -63,7 +61,7 @@ void cluster(gfx::Canvas& c, int i, int x, int y, int swell, int flash, uint32_t
     }
 }
 
-// Where firefly i is: at home, or on its way between there and the nearer edge's trees, on a wandering arc that slows as it lands.
+// At home, or on an arc between there and the nearer edge's trees that slows as it lands
 void whereIs(const State& s, int i, int& x, int& y) {
     x = kHome[i][0]; y = kHome[i][1];
     const int here = s.here[i] < kArrive ? s.here[i] : kArrive, away = (kArrive - here) * 256 / kArrive;   // 256 gone .. 0 home
@@ -73,7 +71,7 @@ void whereIs(const State& s, int i, int& x, int& y) {
     y += -60 * go / 256 + (int)(wmath::sinQ15((uint32_t)away << 25) * 18 >> 15);
 }
 
-// The nearest pond catches a cluster's light: staggered dashes under it, warm or the lane's. strength Q8.
+// The nearest pond catches a cluster's light, warm or the lane's. strength Q8
 void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     int best = 0;
     int32_t bestD = absi(kPonds[0].x - x) * 60 + absi(kPonds[0].y - y) * kPonds[0].rx;
@@ -94,14 +92,14 @@ void reflect(gfx::Canvas& c, int x, int y, int strength, uint32_t lane) {
     }
 }
 
-// The painting's strands and reeds beside each home that lie in tiles its glow already draws: a flash lights them, and they fade with it.
+// The painting's reeds that lie in tiles a glow already draws: a flash lights them.
 constexpr struct { uint8_t fly, x, y, h; } kReeds[] = {   // art px
     {1, 71, 107, 5}, {1, 67, 107, 10}, {1, 69, 112, 5}, {3, 114, 135, 4}, {4, 162, 133, 4}, {4, 167, 130, 3}};
 
-// The moon: its phase is the cycle's place (new at CYCLE, full at the turn), a lit side over a dark disc, a pixel moon on the backdrop's halo.
+// The moon: new at CYCLE's start, full half way
 void moon(gfx::Canvas& c, uint16_t cycle) {
     constexpr int R = kMoonR / A::kPx;   // 12 art px
-    const uint32_t ph = (uint32_t)(cycle * kMoonSteps >> 16) * (0x100000000ull / kMoonSteps);   // the phase, stepped, as a turn
+    const uint32_t ph = (uint32_t)(cycle * kMoonSteps >> 16) * (0x100000000ull / kMoonSteps);   // stepped, as a turn
     const int32_t cq = wmath::cosQ15(ph);
     for (int ay = 0; ay < 2 * R; ++ay) {
         const int v = 2 * ay + 1 - 2 * R, y = kMoonY - kMoonR + ay * A::kPx;   // half art px from the centre
@@ -116,22 +114,22 @@ void moon(gfx::Canvas& c, uint16_t cycle) {
 void face(const FaceIn& in, gfx::Canvas& c, WorldRect a) {
     const State& s = *static_cast<const State*>(in.st);
     const int n = s.n > cap::kWorldChannels ? cap::kWorldChannels : s.n;   // a copy: clamp what we index with
-    const int awake = in.rest < kRestTicks ? kRestTicks - in.rest : 0;   // after STOP the last flash dies down, and the glows with it
-    (void)a;   // the scene is laid out on the full screen, as its backdrop is
+    const int awake = in.rest < kRestTicks ? kRestTicks - in.rest : 0;   // after STOP the glows die down
+    (void)a;   // the scene always fills the screen
     moon(c, in.cycle);
-    if (in.knobs[kCoupling] > 20) {   // the threads: bright while the swarm is pulling together
+    if (in.knobs[kCoupling] > 20) {   // the threads: bright while the swarm is far from the beat
         const uint32_t col = in.readings[0] >= 0x8000 ? 0xf0e078 : 0x8a8a48;
         for (const auto& p : kPairs)
             if (p[0] < n && p[1] < n) A::dots(c, kHome[p[0]][0], kHome[p[0]][1], kHome[p[1]][0], kHome[p[1]][1], 12, col);
     }
-    if (in.pets) in.pets->draw(c, gfx::pets::kFernLies, in.pets->moves.slow.ms < 1600, 513, 429, 0, 205);   // Fern on the bank: she looks up at them now and then
+    if (in.pets) in.pets->draw(c, gfx::pets::kFernLies, in.pets->moves.slow.ms < 1600, 513, 429, 0, 205);
     for (int i = n; i < cap::kWorldChannels; ++i) {   // leaving: a dim light on its way out
         if (!s.here[i]) continue;
         int x, y;
         whereIs(s, i, x, y);
         cluster(c, i, x, y, 0, 0, 0);
     }
-    if (in.channel < cap::kWorldChannels) {   // the lane's own cluster, or the place one it waits for would have: a dotted ring in the lane's colour (a filled disc read as a bubble)
+    if (in.channel < cap::kWorldChannels) {   // a dotted ring round the lane's cluster, or its empty home
         int x, y;
         whereIs(s, in.channel, x, y);
         if (in.channel >= n) { x = kHome[in.channel][0]; y = kHome[in.channel][1]; }

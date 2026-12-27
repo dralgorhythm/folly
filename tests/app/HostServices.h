@@ -164,7 +164,7 @@ class HostServices : public app::Services {
         app::Phrase ph{};
         ph.id = 1000;
         ph.kind = (uint8_t)app::Role::Chord;
-        ph.len = 16;   // count-ok: a bar
+        ph.len = 16;
         memcpy(ph.name, "NIGHT BUS", 9);
         for (int i = 0; i < ph.len; ++i) { app::freshStep(ph.steps[i], 16); if (i % 4 == 0) app::setStepOn(ph.steps[i], true); }
         app::PhraseChords c{};
@@ -219,7 +219,7 @@ class HostServices : public app::Services {
         leftHow = app::Left::Failed;
         if (pulled || card[slot].empty() != fresh || slot == notOurs || !app::writeProject(pj, sink, lib)) return;
         const uint32_t of = saveOf(slot);
-        for (int i = 0; i < 4 && !fresh; ++i) leftBytes.push_back((uint8_t)(of >> 8 * i));   // count-ok: a word's bytes
+        for (int i = 0; i < 4 && !fresh; ++i) leftBytes.push_back((uint8_t)(of >> 8 * i));
         leftBytes.insert(leftBytes.end(), sink.bytes.begin(), sink.bytes.end());
         leftHow = app::Left::OnItsWay;
         if (&pj == leftFrom && leftEvery) {
@@ -407,10 +407,10 @@ class HostServices : public app::Services {
     int degradeLevel() override { return level; }
     void setAutoDegrade(bool on) override { autoDeg = on; }
     void throwSend(int lane, int slot, bool on) override {   // THROW: the bits the panel holds (a bit per lane, per send slot)
-        if (lane < 0 || lane >= 32 || slot < 0 || slot > 1) return;   // count-ok: a test double's bounds
+        if (lane < 0 || lane >= 32 || slot < 0 || slot > 1) return;
         thrown[slot] = on ? (thrown[slot] | (1u << lane)) : (thrown[slot] & ~(1u << lane));
     }
-    uint32_t thrown[2] = {};   // count-ok: slots A and B
+    uint32_t thrown[2] = {};
     uint32_t slotOff = 0, insertOff = 0;   // MIDI's switches (#400): a bit per send slot, per lane, that is off
     void slotOn(int slot, bool on) override { slotOff = on ? slotOff & ~(1u << slot) : slotOff | (1u << slot); }
     void insertOn(int lane, bool on) override { insertOff = on ? insertOff & ~(1u << lane) : insertOff | (1u << lane); }

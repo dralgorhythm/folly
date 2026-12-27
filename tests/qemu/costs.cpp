@@ -22,7 +22,7 @@
 #include "engines/String.h"
 
 namespace {
-constexpr int kBlock = I2S_BLOCK_SIZE, kSeg = 32;   // count-ok: C3's largest segment
+constexpr int kBlock = I2S_BLOCK_SIZE, kSeg = 32;
 constexpr float kRate = 48000.0f;
 constexpr int kNsPerTick = 40, kNsPerInstruction = 64;   // SysTick at 25 MHz, qemu_kernels.py's -icount shift
 
@@ -89,7 +89,7 @@ uint32_t swept = 0;   // engines, by registry index
 void sweep(const Engine& e, bool knobs) {
     const engines::PresetRows& p = e.d.presets;
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id == e.d.id) swept |= 1u << i;
-    constexpr int kRungs = 4;   // count-ok: the most an engine has
+    constexpr int kRungs = 4;
     static int16_t v[128];
     for (int k = 0; k < p.count; ++k) {
         memcpy(v, p.values(k), e.d.nParams * sizeof(int16_t));

@@ -56,7 +56,7 @@ using namespace app;
 
 namespace {
 
-constexpr int kRate = 44100, kBlock = 32;   // count-ok: the board's rate and block
+constexpr int kRate = 44100, kBlock = 32;
 
 
 // As the panel cuts a sliced lane's sample when it lands (Ui::cutSlices).
@@ -145,7 +145,7 @@ constexpr Phrase kBreakPhrase = {Role::None, "x...............................",
 const Phrase& phraseOf(const Sound& s) {
     if (s.engine == core::unit::Sampler && audio::sounds::pagesOf(s)[lanePageIndex(PG_SLC)][SLC_MODE] != SLICE_OFF) return kBreakPhrase;
     for (const Phrase& p : kPhrases) if ((uint8_t)p.role == s.role) return p;
-    return kPhrases[4];   // count-ok: PERC, for a sound with no role
+    return kPhrases[4];
 }
 
 void atRest(Project& pj) {
@@ -220,7 +220,7 @@ bool dealt(const Kit& k, const SampleLib& lib, int card, int lane, std::vector<f
 }
 
 bool driveLoud(const Kit& k, const SampleLib& lib, int card) {
-    constexpr int kDrives[] = {150, 400, 1000};   // count-ok: places of the knob; what lies between follows
+    constexpr int kDrives[] = {150, 400, 1000};
     for (int lane = 0; lane < cap::kLanes; ++lane) {
         if (k.sounds[lane].engine == core::kNoUnit) continue;
         bool there = card > 0;
@@ -274,7 +274,7 @@ bool oneNote(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L
     applyKit(pj, k);
     atRest(pj);
     defaultFx(pj.fx);
-    pj.bpm = 60;   // count-ok: a step is a quarter of a second
+    pj.bpm = 60;
     pj.key = 0;
     Ground& g = pj.grounds[0];
     makeGround(g);
@@ -300,7 +300,7 @@ bool oneNote(const Kit& k, const SampleLib& lib, int lane, std::vector<float>& L
 // two octaves under where its role is played to one over.
 struct Heard { double tune = -99, low = 0; };
 Heard hear(const std::vector<float>& L, const std::vector<float>& R, Role role) {
-    constexpr size_t kFft = 1 << 17, kAttack = kRate / 100, kLong = kRate * 6 / 5;   // count-ok: 0.34 Hz a bin; 10 ms; 1.2 s from the hit on
+    constexpr size_t kFft = 1 << 17, kAttack = kRate / 100, kLong = kRate * 6 / 5;
     constexpr double kNear = 0.45;   // semitones
     const auto power = [](std::vector<std::complex<double>> x) {
         place::fft(x);
@@ -370,7 +370,7 @@ bool play(const Kit& k, const SampleLib& lib, int card, double seconds, int brea
     cut(pj, lib);
     LaneHead& h = pj.grounds[0].lanes[breakLane];
     setSource(h, SRC_STEPS);
-    h.len = 32;   // count-ok: two bars, a break's length
+    h.len = 32;
     h.root = 60;
     StepCore& st = stepAt(pj.grounds[0], breakLane, 0);
     setStepOn(st, true);

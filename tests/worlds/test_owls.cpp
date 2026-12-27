@@ -96,7 +96,7 @@ struct Knobs { uint8_t v[kKnobs]; };
 Knobs knobsOf(const Set& s) {
     Knobs k;
     const int at[kKnobs] = {s.turn, s.wait, s.manners, s.awake};
-    for (int i = 0; i < kKnobs; ++i) k.v[i] = (uint8_t)((at[i] * 256 + 128) / (2 * stopsOf(i)));   // count-ok: the middle of a stop
+    for (int i = 0; i < kKnobs; ++i) k.v[i] = (uint8_t)((at[i] * 256 + 128) / (2 * stopsOf(i)));
     return k;
 }
 Run runAt(const Set& s, const Input& in, uint8_t mischief = 0) { return run(knobsOf(s).v, in, kSeed[0], mischief); }
@@ -253,7 +253,7 @@ void testEnergySubset() {
         for (int e = 0; e + 1 < cap::kRanks; ++e) CHECK(!sounds(h.rank, (uint8_t)e) || sounds(h.rank, (uint8_t)(e + 1)), "ENERGY %d hit missing at %d", e, e + 1);
         CHECK((h.rank == 0) == (h.value == 118), "the strongest is rank 0: %d is %d", h.value, h.rank);
     }
-    for (int k = 0; k < 3; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);   // count-ok: strongest, strong, the rest
+    for (int k = 0; k < 3; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);
 }
 
 // Left alone for hours, or turned at every tick, it stays inside its state: the ages wrap, and it still answers.

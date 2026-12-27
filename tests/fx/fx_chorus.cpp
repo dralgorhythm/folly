@@ -24,7 +24,7 @@ static Back clicks(float sr, float ms, double sec) {
     c.reset();
     c.set(0.5f, 1.0f, ms, 0.0f, 0.0f, 16000.0f, 20.0f, 1.0f);
     c.wake();
-    constexpr int kBlock = 32;   // count-ok: the board's block
+    constexpr int kBlock = 32;
     const int gap = (int)(sr * 0.068f) | 1;   // longer than the line: one click sounds at a time
     std::vector<float> out;
     for (long t = 0; t < (long)(sec * sr); t += kBlock) {
@@ -59,7 +59,7 @@ int main() {
         // One click after silence at 24 places of the LFO's turn, and when it is first heard on the right (FEEDBACK's later rounds come after it)
         const app::FxParamDef& rate = app::fxDef(app::FX_CHORUS, 0), &fb = app::fxDef(app::FX_CHORUS, 3), &width = app::fxDef(app::FX_CHORUS, 4);
         constexpr float kSr = 44100.0f;
-        constexpr int kBlock = 32, kPlaces = 24;   // count-ok: the board's block; places of the turn tried
+        constexpr int kBlock = 32, kPlaces = 24;
         int most = 0, least = 1 << 30, lost = 0;
         for (const float r : {rate.a, rate.b})
             for (const float f : {fb.a, fb.b})

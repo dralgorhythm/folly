@@ -2,7 +2,7 @@
 // set's Ground 1b plays for 16 bars on the board's PRISM lanes, STAB alone, twice: with its CUTOFF listen and with
 // the listen's DEPTH at 0. Per bar, the spectral centroid with the listen over the centroid without it (the chord's own pitch divides out)
 // must follow the bar's mean TENSION, correlation >= 0.7, and open the stab by 10% or more in the bars where the pile is most loaded.
-// Prints "feel 10 pass|fail" (tools/slice_report.py ANDs it with demo_feel's static half).
+// Prints "feel 10 pass|fail".
 //   ctest --test-dir tests/build -R demo_listen
 #include <math.h>
 #include <stdio.h>

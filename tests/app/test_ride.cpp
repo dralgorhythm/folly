@@ -94,7 +94,7 @@ std::vector<core::Tick> ticks(const std::vector<Heard>& h, int lane) {
 
 // ---- HANDS (C2): the depot's doors held while lanes ride it. SHUNT is off, so every tram is at home and door d plays steps 4d to 4d + 3
 struct Press { double at; int key; bool up; };   // `at` in steps; below 0: before PLAY
-struct Take { std::vector<Heard> all; std::vector<double> when; int root[2]; PrintPlan printed; };   // each hit, and the step it was heard at (count-ok: two lanes)
+struct Take { std::vector<Heard> all; std::vector<double> when; int root[2]; PrintPlan printed; };   // each hit, and the step it was heard at
 Take press(const std::vector<Press>& keys, int cut, bool phrase = false, bool only10 = false, const std::vector<int>& early = {}) {
     static Project pj;
     makeNewProject(pj);
@@ -241,7 +241,7 @@ void lateKey() {
             setStepNotch(pj, g, kPad, i, i - 16);
             setStepOn(sc, true);
             sc.cond = cond;
-            sc.gate = 64;   // two steps: the first hit is still sounding when the second comes (count-ok: 32nds of a step)
+            sc.gate = 64;   // two steps: the first hit is still sounding when the second comes
             sc.micro = (int8_t)(i == (line + 1) % 32 ? lead : 0);
         }
         if (phrase) {
@@ -273,7 +273,7 @@ void lateKey() {
         const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
         std::vector<int> stepped;
         int down = 0;
-        for (gBlock = 0; gBlock * 64 < (line + (line == 4 ? 4.5 : 0.95)) * perStep; ++gBlock) {   // count-ok: a block's samples
+        for (gBlock = 0; gBlock * 64 < (line + (line == 4 ? 4.5 : 0.95)) * perStep; ++gBlock) {
             if (!down && (gBlock - later) * 64 >= (line + 0.3) * perStep) { LiveHit k{LiveHit::kHands, 0, 0, 0, 0}; k.key = 2; tp->live.push(k); down = gBlock; }
             const int was = tp->gstep;
             seq->process(64, (uint32_t)gBlock);
@@ -336,14 +336,14 @@ std::vector<std::pair<double, int>> attacks(const std::vector<Finger>& fingers, 
     const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
     size_t down = 0;
     int zero = 0;
-    for (gBlock = 0; gBlock * 64 < 12.5 * perStep; ++gBlock) {   // count-ok: a block's samples
+    for (gBlock = 0; gBlock * 64 < 12.5 * perStep; ++gBlock) {
         for (; down < fingers.size() && gBlock * 64 >= fingers[down].at * perStep; ++down) { LiveHit k{LiveHit::kHands, 0, 0, 0, 0}; k.key = (uint8_t)fingers[down].door; k.up = fingers[down].up; tp->live.push(k); }
         seq->process(64, (uint32_t)gBlock);
         if (!zero && !out.all.empty()) zero = out.all[0].pitch;
     }
     std::vector<std::pair<double, int>> said;
     for (const Sounds::Note& n : out.all) said.push_back({n.block * 64 / perStep, n.pitch - zero});
-    int kept[13] = {};   // count-ok: the lines
+    int kept[13] = {};
     for (int k = 0; k < ring.count(0); ++k) if (ringSlot(ring.at(0, k)) < 13) ++kept[ringSlot(ring.at(0, k))];
     CHECK(kept[4] == 1 && kept[5] + (lead ? 1 : 0) >= 1, "PRINT has one hit on the line (%d, and %d on the next)", kept[4], kept[5]);
     return said;
@@ -370,7 +370,7 @@ void sameLuck() {
     constexpr int kPhraseLane = 6, kDoor = 5;
     int said = 0;
     for (int lead : {0, -6}) for (int line = 4; line < 16; ++line) {
-        std::vector<int> heard[2][2];   // by when the key came (in time, late), and by lane: the door's steps, as they sound (count-ok: two of each)
+        std::vector<int> heard[2][2];   // by when the key came (in time, late), and by lane: the door's steps, as they sound
         for (int late = 0; late < 2; ++late) {
             static Project pj;
             makeNewProject(pj);
@@ -406,7 +406,7 @@ void sameLuck() {
             tp->playing = 1;
             const double perStep = 44100.0 * 60.0 / pj.bpm / cap::kStepsPerBeat;
             bool down = false;
-            for (gBlock = 0; gBlock * 64 < (line + 3.5) * perStep; ++gBlock) {   // count-ok: a block's samples
+            for (gBlock = 0; gBlock * 64 < (line + 3.5) * perStep; ++gBlock) {
                 if (!down && gBlock * 64 >= (line + (late ? 0.2 : -0.4)) * perStep) { LiveHit k{LiveHit::kHands, 0, 0, 0, 0}; k.key = kDoor; tp->live.push(k); down = true; }
                 seq->process(64, (uint32_t)gBlock);
             }
