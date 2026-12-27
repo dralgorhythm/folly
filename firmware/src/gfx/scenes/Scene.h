@@ -27,7 +27,7 @@ void nextDoor(Canvas& cv, const HitFaceIn& in, uint32_t lane);  // BOW
 void rainField(Canvas& cv, const HitFaceIn& in, uint32_t lane);    // GRAIN
 void beach(Canvas& cv, const HitFaceIn& in, uint32_t lane);     // the sampler's SAMPLE; `in.v` is the page's knobs
 void beachWave(Canvas& cv, const HitFaceIn& in, uint32_t lane);   // its FILTER
-void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate);   // ... and the mix's: BITS cuts the wave into terraces, RATE into blocks (0..1)
+void beachMix(Canvas& cv, const HitFaceIn& in, uint32_t lane, float bits, float rate, float keepHz = 0.0f, float grit = 1.0f);   // ... and the mix's: BITS cuts the wave into terraces, RATE into blocks (0..1); under KEEP LOW it stays up; GRIT MIX is how far the fire's light lies
 void fernSits(Canvas& cv, const Backdrop& beachCast, int x, int y, uint32_t turnMs, bool right);   // Fern off the beach's sheet, her paws at (x, y): she looks up when a knob turns
 }
 

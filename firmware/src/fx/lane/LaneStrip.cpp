@@ -10,6 +10,8 @@ namespace fx {
 namespace lane {
 
 static constexpr float kMostDb = 12.0f;      // LOW, MID and HIGH either way
+static constexpr float kMostTilt = 6.0f;     // and TILT: LOW as far down as HIGH goes up
+static constexpr float kCutOct = 5.6438562f, kMostCut = 1000.0f;   // LOW CUT's whole way: from 20 Hz to here
 static constexpr float kUnderDb = 18.0f, kKneeDb = 8.0f;
 static constexpr float kSlope = 0.7f;        // at the top of COMP: 3.3:1
 static constexpr float kAttackMs = 3.0f, kReleaseMs = 110.0f, kPeakMs = 12.0f, kGlideMs = 20.0f;
@@ -29,6 +31,7 @@ DBOY_COLD void LaneStrip::Law::prepare(float rate) {
     fall = 1.0f - by(kPeakMs);
     forget = 1.0f - by(kTopMs);
     learn = by(kLearnMs);
+    turn = LowCut::perSample(sr);
 }
 
 void LaneStrip::set(const int16_t v[kKnobs]) {
@@ -51,11 +54,19 @@ void LaneStrip::move(const float by[kKnobs]) {
 
 DBOY_COLD void LaneStrip::aim() {
     for (int k = LOW; k <= HIGH; ++k) {
-        const float db = flat_ ? 0.0f : lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb);
+        const float lean = k == LOW ? -tilt_ : k == HIGH ? tilt_ : 0.0f, db = flat_ ? 0.0f : lean::fclamp(0.1f * (float)seen_[k] + kMostDb * moved_[k], -kMostDb, kMostDb) + lean;
         tgt_[k] = db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * kDbToOct);
     }
     tgt_[COMP] = lean::fclamp(0.001f * (float)seen_[COMP] + moved_[COMP], 0.0f, 1.0f);
     for (int k = 0; k < kKnobs; ++k) on_ = on_ || tgt_[k] != cur_[k];
+}
+
+DBOY_COLD void LaneStrip::reshape(const Law& w) {
+    const float hz = (float)shape_[LOW_CUT], up = turned_[LOW_CUT];
+    cut_.set(flat_ ? 0.0f : up == 0.0f ? hz : lean::fclamp(hz * lean::fastExp2(kCutOct * up), LowCut::kOffHz, kMostCut), w.sr);
+    toWide_ = flat_ ? 1.0f : lean::fclamp(0.01f * (float)shape_[WIDTH] + turned_[WIDTH], 0.0f, 2.0f);   // count-ok: twice as wide
+    const float tilt = lean::fclamp(0.1f * (float)shape_[TILT] + kMostTilt * turned_[TILT], -kMostTilt, kMostTilt);
+    if (tilt != tilt_) { tilt_ = tilt; aim(); }
 }
 
 bool LaneStrip::neutral() const {
@@ -71,6 +82,8 @@ DBOY_COLD void LaneStrip::wake() {
     down_ = -cur_[COMP] * given_;   // held by what is given back: a hit starts as it was played, and a soft one comes up from there
     gain_ = 1.0f;
     on_ = !neutral();
+    cut_.rest();
+    wide_ = toWide_;
 }
 
 // The gain a stretch on, from the peak of the last one. Nothing of COMP left: 1, and no sums
@@ -89,8 +102,7 @@ float LaneStrip::hear(const Law& w, float peak) {
 }
 
 // As FxTone::process, x = high (x - q) + mid (q - p) + low p, with COMP's gain in the three
-void LaneStrip::process(const Law& w, float* l, float* r, int n) {
-    if (!on_) return;
+void LaneStrip::tone(const Law& w, float* l, float* r, int n) {
     float p = p_[0], q = q_[0], p2 = p_[1], q2 = q_[1];
     for (int left = n; left > 0;) {
         const int run = left < kStretch ? left : kStretch;
@@ -144,6 +156,26 @@ void LaneStrip::process(const Law& w, float* l, float* r, int n) {
     const auto rest = [](float s) { return fabsf(s) < 1e-15f ? 0.0f : s; };   // (a tail lands on nothing; what is no number is dropped at the fader)
     p_[0] = rest(p); q_[0] = rest(q); p_[1] = rest(p2); q_[1] = rest(q2);
     on_ = !neutral();
+}
+
+// WIDTH: what left and right do not share, more of it or less. A lane that is the same on both has none, and stays as it is
+__attribute__((noinline)) void LaneStrip::spread(const Law& w, float* l, float* r, int n) {
+    const float by = 2.0f * fminf((float)n * w.turn, 1.0f), was = wide_;   // (its whole way in one glide)
+    wide_ = toWide_ > was ? fminf(was + by, toWide_) : fmaxf(was - by, toWide_);
+    float k = 0.5f * (was - 1.0f);
+    const float step = 0.5f * (wide_ - was) / (float)n;
+    for (int i = 0; i < n; ++i) {
+        k += step;
+        const float s = k * (l[i] - r[i]);
+        l[i] += s;
+        r[i] -= s;
+    }
+}
+
+void LaneStrip::process(const Law& w, float* l, float* r, int n) {
+    if (cut_.running()) cut_.both(l, r, n, w.turn);
+    if (on_) tone(w, l, r, n);
+    if (wide_ != 1.0f || toWide_ != 1.0f) spread(w, l, r, n);
 }
 
 }  // namespace lane
