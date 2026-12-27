@@ -22,7 +22,7 @@ DEFAULT = os.path.join(REPO, "content", "deck", "cards.json")
 LIMITS = {"name": 20, "line": 44, "plain": 64}
 PREFIX = {"starter": "S", "dare": "D", "move": "M"}
 WORLDS = {w.name: w for w in registry.worlds() if not w.staged}   # (a staged one waits for its switch)
-HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs comment, L5)
+HOST_KNOBS = ("CYCLE", "MISCHIEF", "QUANTIZE")   # the host's world knobs (core/Capacity.h kWorldKnobs)
 LANE_ROLES = ("selected", "busiest", "quietest", "lowest", "highest", "world A", "world B", "all", "all but highest",
               "floor", "motion", "harmony", "air")   # the roles, and groups of them
 OLD_PLACE = re.compile(r"\b([Oo]n|[Ww]orlds?|WORLDS?) [AB]\b(?! (major|minor)\b)")   # a text that says such a place sends a player looking for it
