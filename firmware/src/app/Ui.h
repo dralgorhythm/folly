@@ -664,10 +664,11 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
     uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : face()) << 25; }   // one knob of one page of one lane
-    void heldForKnob();   // MOD or I held + a knob that only says why
+    void heldForKnob(const char* name);   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);
-    bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller
+    bool learnKey(Key k);       // true: the small ring, which forgets the knob's controller, or says that it has none
+    bool infoKnob_ = false;     // INFO held, and a knob turned since it went down: the small ring is about controllers and never clears the lane (#2095)
     void learnFrom(int cc, int channel);
     MorphHold morph_;           // MORPH (app/Learned.h): what the last TEMP hold turned
     int morphAt_ = 0;           // where the pedal is, while it holds TEMP
