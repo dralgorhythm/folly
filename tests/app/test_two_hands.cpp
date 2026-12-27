@@ -72,6 +72,7 @@ void everyPage() {   // held: while held. Tapped: until tapped again, or another
             ok(eight(r) == held && r.ui->knobsBehind(), name + ": a tap leaves the knobs behind on show: " + held + " / " + eight(r));
             down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(eight(r) == held, name + ": held once more, they stay");
             tap(r, Key::Spare); ok(eight(r) == own && !r.ui->ps.knobKey, name + ": a second tap brings the page's own back");
+            tap(r, Key::Spare); tap(r, Key::Spare); ok(!r.ui->toast() || !strstr(r.ui->toast(), " STAYS"), name + ": ... and takes the words down, however soon");
             tap(r, Key::Spare); r.key(kViews[v].place == Place::Home ? Key::Mixer : Key::Lane); wait(r, 50);
             ok(!r.ui->ps.knobKey, name + ": another page, and they are put away: " + held + " / " + eight(r));
             wait(r, 6000); if (kViews[v].place == Place::Home) r.key(Key::Lane); else r.openFace(kViews[v], f); wait(r, 6000);

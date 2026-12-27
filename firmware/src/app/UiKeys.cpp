@@ -89,6 +89,7 @@ void Ui::knobsFront() {
 
 // The knob key down: what is above or behind is there at once, and nobody waits to see whether it was a tap.
 void Ui::knobKeyDown() {
+    if (knobsBehind()) toasts_.drop();   // ("STAYS" is over)
     holds_.knobDown = true;
     holds_.knobAt = clock_.nowMs();
     holds_.used = false;
