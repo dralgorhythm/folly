@@ -1,4 +1,4 @@
-/* tools/board_cost.py --itcm, evened by hand (#1176): 166 functions; out are those that hardly ran and the main loop's, in its ITCM_KEPT */
+/* tools/board_cost.py --itcm, evened by hand (#1176): 165 functions; out are those that hardly ran and the main loop's, in its ITCM_KEPT */
 *(.text._ZN2fx10readLine16EPKsiiffPfi)
 *(.text._ZN2fx4Duck3hitEi)
 *(.text._ZN2fx4Duck6struckEPfii)
@@ -10,7 +10,6 @@
 *(.text._ZN2fx4lane9LaneChain6settleEv)
 *(.text._ZN2fx4lane9LaneChain7processEPfS2_ibb)
 *(.text._ZN2fx4lane9LaneScope7runningEi)
-*(.text._ZN2fx5FxAmp7processEPKfS2_PfS3_iRf)
 *(.text._ZN2fx6FxComp7processEPfS1_i)
 *(.text._ZN2fx6FxTone7processEPfS1_i)
 *(.text._ZN2fx7FxDelay7processEPKfS2_PfS3_i)

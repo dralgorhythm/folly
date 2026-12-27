@@ -45,7 +45,7 @@ DBOY_COLD inline void copyClean(const Project& pj, const Transport& tp, EngineCo
     {
         const AudioHold hold(engine);   // (some 4 KB: a ramp or a landing may have come since the big copy began, so what performers move is read again, with their logs)
         moved |= grounds();
-        memcpy((void*)&out, &pj, offsetof(Project, fx) + sizeof(Project::fx));
+        memcpy((void*)&out, &pj, parts::kSoundsTo);
         out.kit = pj.kit;
         for (; moved; moved &= moved - 1) {
             const int g = __builtin_ctz(moved);

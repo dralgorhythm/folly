@@ -846,12 +846,12 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
     if (whole && v.place == Place::Notes) { keysKey(); return; }
     soundMode_.endEdit();
     turnBack();
-    const int all = whole ? MixPages::wholeOf(v.place) : -1;
+    const int all = whole && wholeFacesOf(v.place) ? v.place == Place::Movers ? (int)MoversMode::FACES : MixPages::wholeOf(v.place) : -1;
     if (whole && all < 0 && lanesOwn(v.place)) { say(Toast::NoWholeMix, v.name); return; }
     if (spotShown() == spotOf(v.place, all >= 0)) { goTo(holds_.back); holds_.back = Spot{}; return; }   // (again: back where the player was)
     if (keyPlace() != v.place) holds_.back = spot();   // (from the lane's half to everything's and round: the way back stays)
     if (v.mode == Mode::Step) holds_.back.lock = false;   // (these pages close a step's lock: the way back is to the lane's own sound)
-    if (all >= 0) {
+    if (all >= 0 && v.place != Place::Movers) {
         mixerMode_.open(all);
         setMode(Mode::Mixer);
         layers();
@@ -870,7 +870,7 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
             break;
         case Place::World: worldMode_.entered(); setMode(Mode::World); break;
         case Place::Info: harmonyMode_.setFace(HarmonyMode::HARMONY); setMode(Mode::Info); break;   // face one first (design 11.2)
-        case Place::Movers: moversMode_.setFace(MoversMode::ALL); setMode(Mode::Movers); break;
+        case Place::Movers: moversMode_.open(all >= 0 ? all : (int)MoversMode::ALL); setMode(Mode::Movers); break;
         case Place::Deck: setDeckFace(kDeckTable); setMode(v.mode); break;   // always TABLE: a key takes you to one known place (design 13.2)
         default: setMode(v.mode); break;
     }
@@ -1080,6 +1080,7 @@ void Ui::keyDown(Key k) {
             return;
         case Key::Amp:   // MOD: opens on its release, unless a knob was aimed at while held
             modDown_ = true;
+            modWhole_ = ps.shift;
             aimed_ = Aimed{};
             holds_.modAt = clock_.nowMs();
             dirty();
@@ -1110,7 +1111,7 @@ void Ui::keyDown(Key k) {
 bool Ui::lockHeldStep(Key k) {
     const ViewRow* v = viewOfKey(k);
     if (!v || !stepMode_.house() || !stepMode_.anyDown() || !(v->mode == Mode::Mixer || v->mode == Mode::Fx || v->mode == Mode::Sound || (v->place == Place::Notes && !ps.shift && !stepMode_.sub()))) return false;
-    if (ps.shift && MixPages::wholeOf(v->place) >= 0) { stepMode_.usedDown(); say(Toast::StepNoWholeMix); return true; }
+    if (ps.shift && wholeFacesOf(v->place)) { stepMode_.usedDown(); say(Toast::StepNoWholeMix); return true; }
     if (!stepMode_.mine()) return true;
     const int idx = ps.held.idx;
     stepMode_.usedDown();
@@ -1488,7 +1489,7 @@ void Ui::pressKey(Key k) {
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
         default:
-            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : ps.shift);
+            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : k == Key::Amp ? modWhole_ : ps.shift);
             break;
     }
 }
@@ -2945,11 +2946,11 @@ bool Ui::movesBetweenSteps() const {
     return clock_.nowMs() - tp_.hitAtMs[sel()] < kPlaysOutMs || activeVoices(sel()) > 0 || ran_;
 }
 
-// Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER, EQ and COMP all of them.
+// Whose hits the page moves by: the lane on show; on MIX's PUMP the lane that pushes, on its FILTER, EQ and COMP and under the gold balloons all of them.
 void Ui::movesTick(uint32_t now) {
     const MixPages::Page beside = ps.mode == Mode::Mixer ? mixerMode_.pages().page() : MixPages::Theatre;
     const bool pump = beside == MixPages::Pump;
-    if (!pump && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) {
+    if (!pump && !(ps.mode == Mode::Movers && wholeMix()) && beside != MixPages::Filter && beside != MixPages::Eq && beside != MixPages::Comp) {
         const uint32_t at = tp_.hitAtMs[ps.sel];
         return moves_.tick(now, ps.sel, at, sounding(), moves_.knows(ps.sel, at) ? 0 : (uint8_t)lastVel(ps.sel));   // (the ring is asked once a hit)
     }
@@ -2970,11 +2971,11 @@ void Ui::moverTick(uint32_t now) {
     uint8_t flies = 0;
     for (int i = 0; i < cap::kMovers; ++i) {
         v[i] = moversMode_.shape(i);
-        const Mover& m = sound().movers[i];
-        if (m.source != MSRC_OFF && m.depth && moversMode_.reaches(m.target)) flies |= (uint8_t)(1u << i);
+        const Mover m = moversMode_.mover(i);
+        if (m.depth && moversMode_.reaches(m.target)) flies |= (uint8_t)(1u << i);
     }
     const uint32_t since = now - shownAt_;
-    moverTrail_.tick(now, ps.sel, v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since, moversMode_.cycleMs(tempoHeard(pj_, tp_, pattern().bpm)));
+    moverTrail_.tick(now, moversMode_.lane(), v, flies, tp_.playing ? tp_.shownStep : -1, now - tp_.hitAtMs[ps.sel] <= since, moversMode_.cycleMs(tempoHeard(pj_, tp_, pattern().bpm)));
     if (!moverTrail_.still(flies)) dirty();
 }
 

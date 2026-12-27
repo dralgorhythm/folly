@@ -12,7 +12,7 @@ namespace app {
 class MoversMode final : public ModeController {
    public:
     enum Tag : int16_t { Depth = B::Mode, Rate, To, Source, Skew, Phase, Fade, Start };
-    enum Face : uint8_t { ALL, ONE };
+    enum Face : uint8_t { ALL, ONE, FACES };
     static constexpr int kDetent = 10;   // of a thousand: 1%
 
     explicit MoversMode(Panel& p) : p_(p) {}
@@ -27,6 +27,10 @@ class MoversMode final : public ModeController {
 
     int face() const { return face_; }
     void setFace(int f);
+    bool mix() const { return mix_; }            // nine dots and MOD: the song's own four, that move the mix (MixTarget), on the same two faces
+    int spot() const { return face_ + (mix_ ? FACES : 0); }
+    void open(int spot) { mix_ = spot >= FACES; setFace(spot % FACES); }
+    int lane() const;
     int picked() const { return pick_; }         // the mover turned last: ONE opens it, and it flies the flag
     int reaching() const { return reaching_; }   // ... if it was its DEPTH that turned; -1
     Mover mover(int i) const;                    // the selected lane's, or what stands ready in its place
@@ -48,6 +52,8 @@ class MoversMode final : public ModeController {
     void sourceName(uint8_t source, Text& out) const;   // "SINE", "FIRE TENSION" (the only World: "TENSION"; a slot with none: "WORLD"), "VEL"
 
    private:
+    Mover* all(int lane) const;
+    uint8_t follows(uint8_t target) const;   // the FOLLOWs it allows (engines::ListenMode bits)
     bool span(const Bind& b, const Mover& m, int& value, int& lo, int& hi) const;   // a knob's place on its travel
     Mover readied(int i) const;
     const core::ParamDef* slotDef(uint8_t target) const;
@@ -55,7 +61,8 @@ class MoversMode final : public ModeController {
     Panel& p_;
     uint8_t face_ = ALL;
     int8_t pick_ = 0, reaching_ = -1;
-    uint8_t woken_[cap::kLanes] = {};   // a bit a mover
+    bool mix_ = false;
+    uint8_t woken_[cap::kLanes + 1] = {};   // a bit a mover, by lane()
 };
 
 }  // namespace app

@@ -40,6 +40,7 @@ class SaveMode final : public ModeController {
     void initName();
     void stepChar(int d);
     void record(PresetRecord& rec) const;
+    PresetSave write(int len, int over, int& id) const;
     void commit();
 
     Panel& p_;

@@ -76,7 +76,7 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.latch = ui.keysLatch();
     v.keysLit = ui.keysLit();
     v.keysHalf = ui.keysLit(true);
-    v.movers = ui.mode() == Mode::Movers;
+    v.movers = ui.mode() == Mode::Movers && !ui.wholeMix();
     for (int l = 0; v.movers && l < cap::kLanes; ++l)
         for (const Mover& p : pj.sounds[l].movers)
             if (p.source != MSRC_OFF && p.depth) v.moved |= (uint16_t)(1u << l);

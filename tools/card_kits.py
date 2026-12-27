@@ -22,6 +22,8 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
                      "1 BAR", "1/8", "1/8T", "1/8.") or `hz`, and, optional, `start` (SONG, NOTE, ONCE, HOLD), `skew`, `phase`, `fade` ms; or `from` ("WORLD A TENSION",
                      PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL", "TOUCH") and, optional, `follow` (SMOOTH, HIT, BAR), `fade` ms (GLIDE); or `from`: "LANE 1", that lane's hits, and `every`, how long each takes to fall away; then `to`
                      (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, PUMP, or the engine's own: "GRAIN POSITION") and `depth`, -1000..1000: the knob's whole way
+                     A kit's `mix` has four more of the same, that move the whole mix: `to` FILTER, RESO, WIDTH, LOW, MID, HIGH, INTO REVERB or PUMP, and
+                     none that wants a hit or a keyboard of its own (VEL, VALUE, WHEEL, TOUCH, `start`)
     slots            the effects the lane holds itself, three at most, in the order it plays them (fx/lane). Each: `fx` ("DELAY"), `preset` (the effect's own,
                      "DUB TAIL") and, optional, `set` {KNOB: value} over it. A kit holds twelve at most
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks
@@ -50,7 +52,7 @@ COMP_MIX, COMP_TOL = (0, 50, 100), 0.2   # %, dB
 MOVERS, SLOTS, KIT_SLOTS, HEARD = 4, 3, 12, -30.0   # core/Capacity.h kMovers, capacity/LaneFx.h kLaneFx and kLaneFxRunning; dB of the lane that must be another sound without the mover or the effect
 KEPT = 3.0   # dB an effect may move the level of its lane in the song
 LEFT = {("VOLT GARDEN", 8), ("HOT FUSE", 6), ("HOT FUSE", 7), ("LONG SHADOW", 3), ("SUGAR LIFT", 2)}   # older than that rule: their songs were mixed with them as they are
-KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
+KIT_KEYS, SOUND_KEYS = {"name", "group", "starter", "about", "fx", "mix", "sounds"}, {"role", "voices", "preset", "sound", "sample", "set", "colour", "level", "movers", "slots"}
 ALIKE = 0.9   # over this a Starter repeats like a machine: `check` names it and passes. The songs that play well are at 0.3 to 0.8, the stiff ones were at 0.83 to 1 (2026-12-23)
 OWN = 20   # kits of the bank left for the player's
 
@@ -95,6 +97,10 @@ def engine_of(snd, src):
     return "SAMPLER" if "sample" in snd else (snd.get("sound") or src.presets.get(snd.get("preset"), {}).get("sound") or "").split("/")[0].upper()
 
 
+def mover_lines(all_, eng, src):
+    return ["m " + " ".join(map(str, movers.mover_of(m, eng, src.points))) for m in all_]
+
+
 def lines_of(kit, src):
     """The bench's lines that describe this kit."""
     sounds = [dict(s, preset_spec=src.presets[s["preset"]]) if "preset" in s else s for s in kit["sounds"]]
@@ -102,6 +108,7 @@ def lines_of(kit, src):
     out = ["kit " + kit["name"], "group %d" % starters.KIT_GROUPS.index(kit["group"])] + ["file %s\t%s" % (f, presets.sample_path(f)) for f in files]
     out += ["tags " + os.path.join(os.path.dirname(presets.sample_path(f)), "TAGS.TXT") for f in files]
     out += ["fx %d %d %d" % (src.views.index(starters.FX_VIEWS[e][0]), i, v) for e, i, v in starters.fx_sets(kit.get("fx", {}), src.fw)[0]]
+    out += mover_lines(kit.get("mix", ()), "MIX", src)   # (before any sound: the mix's)
     names = [p["name"] for p in src.colour]
     for lane, s in enumerate(sounds):
         role = presets.prs.ROLES.index(s["role"].upper())
@@ -122,7 +129,7 @@ def lines_of(kit, src):
                 out.append("s %s\t%s\t%s" % (page, knob, v))
         if sample_of(s):
             out.append("sample " + sample_of(s))
-        out += ["m " + " ".join(map(str, movers.mover_of(m, engine_of(s, src), src.points))) for m in s.get("movers", ())]
+        out += mover_lines(s.get("movers", ()), engine_of(s, src), src)
         out += ["e %s\t%s\t%s" % (e["fx"], e["preset"], ", ".join("%s %d" % kv for kv in e.get("set", {}).items())) for e in s.get("slots", ())]
     return out
 
@@ -136,6 +143,16 @@ def loop_beats(f):
             with wave.open(path) as w:
                 return w.getnframes() / w.getframerate() * float(col[4]) / 60
     return None
+
+
+def mover_errs(tag, all_, eng, src):
+    errs = ["%s: %d movers at most" % (tag, MOVERS)] if len(all_) > MOVERS else []
+    for m in all_:
+        try:
+            movers.mover_of(m, eng, src.points)
+        except ValueError as e:
+            errs.append("%s: mover: %s" % (tag, e))
+    return errs
 
 
 def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD (`trim` is what sets it)
@@ -152,6 +169,7 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
         if k.get("group") not in starters.KIT_GROUPS[1:]:
             errs.append("%s: group is one of %s" % (tag, ", ".join(starters.KIT_GROUPS[1:])))
         errs += ["%s: %s" % (tag, e) for e in starters.fx_sets(k.get("fx", {}), src.fw)[1]]
+        errs += mover_errs(tag + " mix", k.get("mix", ()), "MIX", src)
         sounds = k.get("sounds") or []
         if len(sounds) != starters.LANES:
             errs.append("%s: a kit has %d sounds, one for every lane of the song it is given to" % (tag, starters.LANES))
@@ -171,16 +189,10 @@ def check_data(data, src, loud=True):   # loud: every sound has its COLOUR LOUD 
             voices += s.get("voices", 1) if isinstance(s.get("voices", 1), int) else 0
             presets.check_vals(st, "COLOUR", s.get("colour"), src.colour, errs)
             eng = engine_of(s, src)
-            if len(s.get("movers", ())) > MOVERS:
-                errs.append("%s: a lane has %d movers" % (st, MOVERS))
             slots = s.get("slots", ())
             if len(slots) > SLOTS or any(set(e) - {"fx", "preset", "set"} or not {"fx", "preset"} <= set(e) for e in slots):
                 errs.append("%s: slots are %d at most, each {fx, preset, set}" % (st, SLOTS))
-            for m in s.get("movers", ()):
-                try:
-                    movers.mover_of(m, eng, src.points)
-                except ValueError as e:
-                    errs.append("%s: mover: %s" % (st, e))
+            errs += mover_errs(st, s.get("movers", ()), eng, src)
             if s["role"] == "chord" and eng in registry.ONE_NOTE:
                 errs.append("%s: %s plays one note at a time, so it can't play a chord lane's chords" % (st, eng))
             if {"LEVEL", "PAN"} & set(s.get("colour") or {}):
@@ -408,7 +420,7 @@ def save(data):
     kits = []
     for k in data["kits"]:
         head = ", ".join("%s: %s" % (dump(x), dump(k[x])) for x in ("name", "group", "starter", "about") if x in k)
-        kits.append("    {%s,\n     \"fx\": %s,\n     \"sounds\": [\n%s]}" % (head, dump(k.get("fx", {})), ",\n".join("       " + dump(s) for s in k["sounds"])))
+        kits.append("    {%s,\n     \"fx\": %s,%s\n     \"sounds\": [\n%s]}" % (head, dump(k.get("fx", {})), "\n     \"mix\": %s," % dump(k["mix"]) if k.get("mix") else "", ",\n".join("       " + dump(s) for s in k["sounds"])))
     top = ",\n".join("  %s: %s" % (dump(x), dump(data[x])) for x in data if x != "kits")
     open(DATA, "w").write("{\n%s,\n  \"kits\": [\n%s\n  ]\n}\n" % (top, ",\n".join(kits)))
 

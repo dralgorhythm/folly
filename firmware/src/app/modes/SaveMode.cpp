@@ -167,6 +167,15 @@ void SaveMode::record(PresetRecord& rec) const {
     if (rec.send[2] > 0) rec.mask |= PM_CHORUS;
 }
 
+// The sound to the card under the first `len` characters of the name, over preset `over` (-1: a new one).
+// (noinline: the record must not lie on the stack under the page commit goes back to, tools/stack_check.py)
+__attribute__((noinline)) PresetSave SaveMode::write(int len, int over, int& id) const {
+    PresetRecord rec;
+    record(rec);
+    memcpy(rec.name, name_, (size_t)len);
+    return presetSave(rec, over, id);
+}
+
 void SaveMode::commit() {
     if (!touched_ && (int32_t)(p_.clock().nowMs() - openedAt_) < 400) return;   // the same press that opened the editor, or a bounce, does not save
     int len = kPresetNameMax;
@@ -184,23 +193,20 @@ void SaveMode::commit() {
             return;
         }
     }
-    PresetRecord rec;
-    record(rec);
-    memcpy(rec.name, name_, (size_t)len);
     int id = -1;
     p_.card().busy(Toast::SavingPreset);
-    const PresetSave r = presetSave(rec, replace ? src_ : -1, id);
+    const PresetSave r = write(len, replace ? src_ : -1, id);
     armUntil_ = 0;
     switch (r) {
         case PresetSave::Ok: {
             const int part = p_.curSound();
             p_.project().sounds[part].preset = (int16_t)id;
-            p_.giveRole(part, rec.role);
+            p_.giveRole(part, (uint8_t)category());
             p_.undoing().beside.loaded[part] = (int16_t)id;
             p_.soundKept(part);
             p_.goBack();
             if (p_.ps.mode == Mode::Browse) p_.browseReselect(id);   // BROWSE comes back on the preset just saved (a stray OK then loads what it just saved)
-            p_.say(Toast::PresetSaved, rec.name);
+            p_.say(Toast::PresetSaved, presetName(id));
             p_.dirty();
             return;
         }

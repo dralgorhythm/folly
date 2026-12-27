@@ -350,7 +350,7 @@ private:
             absorbs(at, at + kMute);
             absorbs(at + kAfter, at + sizeof(Sound));
         }
-        absorbs(offsetof(Project, fx), offsetof(Project, fx) + sizeof(Project::fx));
+        absorbs(parts::kFx, parts::kFxTo);
         absorbs(offsetof(Project, kit), offsetof(Project, kit) + sizeof(Project::kit));
     }
     // One gesture back or forth, on the sounds it was made on.

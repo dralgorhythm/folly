@@ -81,7 +81,8 @@
        {"role": "perc", "sample": "SHED FOLEY/Tent Rain.wav", "level": -95, "colour": {"LOUD": 28, "DRIFT": 250}},
        {"role": "perc", "sample": "BARN BREAK/Brush Shuffle 88.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 30}, "colour": {"DELAY": 100, "LOUD": 18, "DRIFT": 250}, "level": 13}]},
     {"name": "CONCRETE ROOM", "group": "CLUB", "starter": "S02", "about": "techno: a rumbling kick in a bare hall, one stab, a piano with bolts in its strings, a ride that never stops",
-     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 50, "TONE": 2600, "LOW CUT": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 5000, "LOW CUT": 250}, "COMP": {"DUCK REL": 170}, "PUNCH": {"MODEL": "FILTER", "RESO": 45}},
+     "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 50, "TONE": 2600, "LOW CUT": 300}, "REVERB": {"MODEL": "HALL", "DECAY": 2.4, "DAMP": 5000, "LOW CUT": 250}, "COMP": {"DUCK REL": 170}, "PUNCH": {"MODEL": "FILTER", "RESO": 12}},
+     "mix": [{"wave": "SINE", "to": "FILTER", "depth": -300, "every": "8 BARS"}, {"from": "LANE 1", "to": "WIDTH", "depth": -800, "every": "1/4"}],
      "sounds": [
        {"role": "kick", "preset": 420, "level": -133, "colour": {"LOUD": 9, "DRIFT": 150}},
        {"role": "snare", "preset": 430, "colour": {"REVERB": 200, "LOUD": 16, "DRIFT": 400}, "level": -138},
@@ -342,6 +343,7 @@
        {"role": "perc", "sample": "BARN BREAK/Two Step Yard 132.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 100}, "colour": {"DRIVE": 150, "DUCK": 250, "LOUD": 23, "DRIFT": 250}, "level": 50}]},
     {"name": "VELVET ROPE", "group": "BEATS", "starter": "S23", "about": "R&B with a bounce: a short thump, a late clap, a fingered bass behind the beat, worn tines, a breath on top",
      "fx": {"PUNCH": {"WIDTH": 150}, "DELAY": {"MODEL": "TAPE", "CHARACTER": 45, "MODE": "1/8.", "FEEDBACK": 38, "TONE": 3000, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "DECAY": 1.8, "LOW CUT": 250}, "COMP": {"ACTIVE": "ON", "RATIO": "4:1", "THRESH": -22, "ATTACK": 5, "RELEASE": 150, "MAKE-UP": 10, "MIX": 50, "DUCK REL": 190}},
+     "mix": [{"from": "LANE 2", "to": "HIGH", "depth": 400, "every": "1/4"}, {"from": "LANE 2", "to": "WIDTH", "depth": 800, "every": "1/2"}],
      "sounds": [
        {"role": "kick", "sample": "VAULT DRUMS/Round Kick.wav", "colour": {"DRIVE": 150, "LOUD": 14, "DRIFT": 100}, "level": 35},
        {"role": "snare", "sample": "VAULT DRUMS/Garage Clap.wav", "colour": {"REVERB": 160, "LOUD": 17, "DRIFT": 200}, "level": 17},
@@ -485,6 +487,7 @@
        {"role": "perc", "sample": "SHED BREAK/Wrong Foot 92.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 70}, "colour": {"LOUD": 18, "DRIFT": 300, "DRIVE": 150}, "movers": [{"wave": "TRIANGLE", "to": "FILTER", "depth": 220, "every": "4 BARS", "phase": 750}], "level": 19}]},
     {"name": "TIDE TABLE", "group": "TAPE", "starter": "S16", "about": "no drums, and nothing still: a far organ, vibes and a choir, each on a tide of its own length, the stars leaning on all three",
      "fx": {"DELAY": {"MODEL": "PINGPONG", "MODE": "1/4", "FEEDBACK": 45, "TONE": 3000, "LOW CUT": 300}, "REVERB": {"MODEL": "PLATE", "SIZE": 80, "DECAY": 4.0, "DAMP": 4500, "PRE-DLY": 30, "LOW CUT": 200}},
+     "mix": [{"wave": "SINE", "to": "WIDTH", "depth": 350, "every": "8 BARS"}, {"from": "WORLD A TENSION", "to": "INTO REVERB", "depth": 800, "fade": 400}],
      "sounds": [
        {"role": "kick", "sample": "ATTIC KICK/Timpani Low Thump.wav", "colour": {"REVERB": 350, "LOUD": 20, "DRIFT": 100}, "level": 43},
        {"role": "snare", "sample": "VAULT DRUMS/Dub Rim.wav", "colour": {"DELAY": 350, "REVERB": 300, "LOUD": 24, "DRIFT": 200}, "movers": [{"wave": "SINE", "to": "PAN", "depth": 700, "every": "2 BARS"}], "level": 20},

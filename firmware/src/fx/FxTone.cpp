@@ -1,5 +1,6 @@
 #include "fx/FxTone.h"
 #include "core/Cold.h"
+#include "lean/LeanDsp.h"
 
 namespace fx {
 
@@ -13,7 +14,8 @@ DBOY_COLD void FxTone::prepare(float sr) {
     reset();
 }
 
-static float levelOf(float db) { return db == 0.0f ? 1.0f : dbToLin(FxTone::partDb(db)); }
+// dB / 20 * log2(10), without libm: the mix's movers ask on every block
+static float levelOf(float db) { return db == 0.0f ? 1.0f : lean::fastExp2(FxTone::partDb(db) * 0.16609640f); }
 
 void FxTone::set(float lowDb, float midDb, float highDb) {
     const float db[kKnobs] = {lowDb, midDb, highDb};
