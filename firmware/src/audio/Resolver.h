@@ -70,15 +70,14 @@ class Resolver {
 
     // ---- the audio interrupt
     // A sound on trial (Instrument::trySound): from the next recompose `sound` plays `as`, with the effects `fx`, and base is not looked at for it.
-    // kNoSound: the project's again.
     static constexpr int kNoSound = -1;
-    void lay(int sound, const sounds::Table* as, const app::FxSettings& fx) {
-        over_ = sound;
-        overAs_ = as;
-        fxBase_ = &fx;
-        fxMoved_ = true;
-        lookAll_ = true;
+    void lay(int sound, const sounds::Table& as, const app::FxSettings& fx) {
+        overAs_ = &as;
+        playFrom(sound, fx);
     }
+    // The project's sounds again. The table laid on stays pointed at, so it has to outlive this: the main loop may be between moved()'s look at
+    // over_ and its read of that table when the interrupt comes here (a null there stopped the board in K20's night).
+    void lift(const app::FxSettings& fx) { playFrom(kNoSound, fx); }
     // At the start of a block: every word of base that moved since the last block goes into eff and sets its dirty bit. Returns a bit per
     // sound that changed. (Phase 1: a memcmp per sound when nothing moved, the cost of the check it replaced.)
     // `patches`: of the sounds that moved in their engine's own params (and COLOUR) alone, how many follow in this block; the rest wait their
@@ -322,6 +321,12 @@ class Resolver {
         return params && !head;
     }
     static constexpr size_t kRest = sizeof(sounds::Table) - 4 * kWatched;
+    void playFrom(int sound, const app::FxSettings& fx) {
+        over_ = sound;
+        fxBase_ = &fx;
+        fxMoved_ = true;
+        lookAll_ = true;
+    }
     const sounds::Table& from(int s) const { return s == over_ ? *overAs_ : base_[s]; }
     bool watchedMoved(int s) const {
         const Word *b = words(from(s)), *e = words(eff_[s]);
@@ -339,7 +344,7 @@ class Resolver {
     }
     static_assert(offsetof(app::Project, sounds) % 4 == 0, "the project's sounds start on a word");
     const sounds::Table* base_ = nullptr;
-    const sounds::Table* overAs_ = nullptr;   // lay()
+    const sounds::Table* overAs_ = nullptr;   // lay()'s, and never null again
     int over_ = kNoSound;
     alignas(4) sounds::Table eff_[kSounds];
     uint64_t dirty_[kSounds] = {};
