@@ -137,6 +137,7 @@ class BrowseMode final : public ModeController {
     Own own_{};                           // while away_: the lane's own sound
     int16_t ownLoaded_ = -1;              // its tag in the list (Beside::loaded)
     bool away_ = false;
+    uint32_t left_ = 0;                   // the sound's knobs as rest() left them: turned since, they are the player's, and the way back is to them
     int lost_ = 0;                        // the steps' locks that wait with it
     int8_t typeLane_ = -1;
     Mode typeOn_ = Mode::Browse;          // the page it began on: each page's choice is its own

@@ -1,5 +1,6 @@
 #include "core/capacity/Kits.h"
 #include "core/Cold.h"
+#include "core/Crc32.h"
 #include "app/modes/BrowseMode.h"
 
 #include <cstring>
@@ -402,7 +403,7 @@ DBOY_COLD void BrowseMode::rest() {
     if (to == so.engine) return;
     if (p_.transport().songKit.on) { p_.say(Toast::SongHasKit); return; }
     int16_t& loaded = p_.undoing().beside.loaded[ln];
-    if (!away_) {
+    if (!away_ || left_ != crc32(so.params, sizeof so.params)) {
         own_.sound = so;
         ownLoaded_ = loaded;
         for (int g = 0; g < cap::kGrounds; ++g) own_.head[g] = {pj.grounds[g].lanes[ln].root, pj.grounds[g].lanes[ln].gate};
@@ -425,6 +426,7 @@ DBOY_COLD void BrowseMode::rest() {
     const bool all = !back || p_.heldLocks().giveBack(pj, p_.engine(), 0);
     loaded = back ? ownLoaded_ : (int16_t)-1;
     away_ = !back;
+    left_ = crc32(so.params, sizeof so.params);
     typeIs_ = to;
     const int voices = so.voices;
     const bool cut = !back && to != core::unit::Sampler && fitVoicesToBudget(pj, ln) < voices;

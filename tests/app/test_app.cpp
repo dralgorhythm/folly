@@ -5834,6 +5834,25 @@ static void testTypeOnExcite() {
         for (int i = 0; i < cap::kSoundParams; ++i) moved += a[i] != b[i];
         ok(r.pj->sounds[kLane].engine == core::unit::Modal && moved == 1, "another knob straight after it is the new engine's");
     }
+    {   // shaped on the new engine: a look at the next one and back gives the shaped sound, and the locks made on it
+        for (int k = 0; k < presetEngineCount(); ++k) for (int way : {1, -1}) for (bool held : {false, true}) {
+            Rig r; open(r, presetEngineAt((k + 3) % presetEngineCount()));
+            const Project before = *r.pj;
+            const auto to = [&](int d) { if (r.ui->ps.knobKey) { r.turn(0, d); pass(r, 400); } else { r.ui->keyDown(Key::Spare); r.turn(0, d); pass(r, 400); r.ui->keyUp(Key::Spare); pass(r, 400); } };
+            to(-kTypes); to(k + 1);
+            const std::string at = engineName(presetEngineAt(k));
+            ok(r.pj->sounds[kLane].engine == presetEngineAt(k), "(on " + at + ")");
+            if (held) r.ui->keyDown(Key::Spare);   // (big steps, on a page with nothing behind it)
+            for (int i : {1, 2, 5}) { r.turn(i, 2); pass(r, 400); r.turn(i, -1); pass(r, 400); }
+            const Project mine = *r.pj;
+            if (k + way >= presetEngineCount()) continue;
+            to(way); ok(r.pj->sounds[kLane].engine != presetEngineAt(k), "(away from " + at + ")");
+            to(-way);
+            ok(!memcmp(&mine.sounds[kLane], &r.pj->sounds[kLane], sizeof(Sound)), "a sound shaped after TYPE comes back from a look at the next engine: " + at);
+            for (int i = 0; i < 16 && !same(before, *r.pj); ++i) { r.ui->keyUp(Key::Spare); r.key(Key::SongK); pass(r, 400); }
+            ok(same(before, *r.pj), "and UNDO goes all the way home: " + at);
+        }
+    }
     {   // a sound on trial in SOUNDS, its KITS list left open, and each page's choice its own
         Rig r; open(r, core::unit::Prism);
         const Project before = *r.pj;
