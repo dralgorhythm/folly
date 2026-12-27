@@ -381,8 +381,8 @@ void borrowedUnderALock() {
     Ground& g = r.pj->grounds[0];
     setSource(g.lanes[r.ui->sel()], SRC_STEPS);
     r.shiftKey(Key::Sub);
-    r.ui->layerDown(0); wait(r, 600); r.ui->layerUp(0);
-    if (!r.ui->lockOpen()) return;   // this lane's keys are notes
+    r.ui->layerDown(0); wait(r, 50); r.key(Key::Flt1); r.ui->layerUp(0);
+    ok(r.ui->lockOpen(), "(a step held and a page: its lock)");
     down(r, Key::Osc1); wait(r, 400); r.ui->turn(0, 1); up(r, Key::Osc1);
     ok(r.ui->lockOpen(), "a page borrowed under an open lock: the lock is open again");
 }

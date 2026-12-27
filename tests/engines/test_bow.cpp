@@ -147,7 +147,7 @@ static void testPlays() {
 static void testHands() {
     const auto bright = [](std::initializer_list<std::pair<int, int>> set) { return centroid(held(Values(set), 48, 600), ms(600), true); };
     CHECK(bright({{BRIGHT, 900}}) > 1.3 * bright({{BRIGHT, 200}}));
-    CHECK(bright({{PLACE, 0}}) > 1.05 * bright({{PLACE, 1000}}) || bright({{PLACE, 0}}) < 0.95 * bright({{PLACE, 1000}}));
+    CHECK(bright({{PLACE, 1000}}) > 1.05 * bright({{PLACE, 0}}));
     for (int hand = 0; hand < kHands; ++hand) {
         const Values dry({{HAND, hand}, {AIR, 0}}), wet({{HAND, hand}, {AIR, 1000}});
         const std::vector<float> a = held(dry, 60, 1000), b = held(wet, 60, 1000);
