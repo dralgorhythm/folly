@@ -1,11 +1,8 @@
-// COMP (fx/FxComp.h) against the compressor it replaced (nemesis::dsp::CompEffect as its Bus voicing, a peak detector, the gain worked out every 8 samples),
-// with MIX and MAKEUP blended here as they were: every corner of the knobs plays as it did, so no song that uses COMP moved.
+// COMP (fx/FxComp.h) held to what its knobs say: the curve, the two times, the detector's high pass, and that a throw of a knob makes no click.
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
-
-#include <nemesis/dsp/CompEffect.h>
 
 #include "fx/FxComp.h"
 
@@ -33,45 +30,100 @@ void sound(int at, float* l, float* r) {
 }
 
 constexpr float kAsSong = 0.35f;   // sound() at a whole song's level
+constexpr float kNoHpf = 20.0f, kKneeDb = 7.5f;   // HPF at its foot; how wide the knee is
 
-bool asBefore(const Knobs& k) {
-    nemesis::dsp::CompEffect was;
-    was.prepare(kSr, kBlock);
-    was.setType((int)nemesis::dsp::CompEffect::Type::Bus);
-    was.setPeakDetector(5.0f);
-    was.setAsAsked(true);
-    was.setSaturationEnabled(false);
-    was.setMixPercent(100.0f);
-    was.setMakeupDb(0.0f);
-    was.setKneeDb(6.0f);
-    was.setControlStep(8);   // count-ok: the step it ran at
-    was.setThresholdDb(k.thresh);
-    was.setRatio(k.ratio);
-    was.setAttackMs(k.attack);
-    was.setReleaseMs(k.release);
-    was.setSidechainHpHz(k.hpf);
-    fx::FxComp now;
-    now.prepare(kSr);
-    now.set(true, k.thresh, k.ratio, k.attack, k.release, k.makeup, k.mix, k.hpf);
-    const float g = fx::dbToLin(k.makeup);
-    double apart = 0, loud = 0;
+// What the curve takes off a level, in dB: nothing under the knee, 1 - 1/ratio of what is over the threshold above it, a parabola between.
+float lawDb(float db, float thresh, float ratio) {
+    const float over = db - thresh, slope = 1.0f - 1.0f / ratio;
+    if (over <= -0.5f * kKneeDb) return 0.0f;
+    return over >= 0.5f * kKneeDb ? -slope * over : -slope * (over + 0.5f * kKneeDb) * (over + 0.5f * kKneeDb) / (2.0f * kKneeDb);
+}
+
+// The factor a steady level comes out at: a tone of `hz`, or 0 for one that stands still. Louder on the left, and both sides must be turned down alike.
+struct Out { float l, r; };
+Out steadyAt(const Knobs& k, float level, float hz) {
+    fx::FxComp c;
+    c.prepare(kSr);
+    c.set(true, k.thresh, k.ratio, k.attack, k.release, k.makeup, k.mix, k.hpf);
+    double in = 0, l2 = 0, r2 = 0;
     for (int b = 0; b < kBlocks; ++b) {
-        float dl[kBlock], dr[kBlock], wl[kBlock], wr[kBlock], l[kBlock], r[kBlock];
-        sound(b * kBlock, dl, dr);
-        for (int i = 0; i < kBlock; ++i) { wl[i] = l[i] = dl[i]; wr[i] = r[i] = dr[i]; }
-        was.process(wl, wr, kBlock);
-        now.process(l, r, kBlock);
-        if (b < kBlocks / 8) continue;   // count-ok: ACTIVE has faded in
+        float x[kBlock], l[kBlock], r[kBlock];
         for (int i = 0; i < kBlock; ++i) {
-            const float a = dl[i] * (1.0f - k.mix) + wl[i] * g * k.mix, c = dr[i] * (1.0f - k.mix) + wr[i] * g * k.mix;
-            apart += (l[i] - a) * (l[i] - a) + (r[i] - c) * (r[i] - c);
-            loud += a * a + c * c;
+            x[i] = level * (hz > 0.0f ? (float)std::sin(6.283185307179586 * hz * (b * kBlock + i) / kSr) : 1.0f);
+            l[i] = x[i];
+            r[i] = 0.25f * x[i];
         }
+        c.process(l, r, kBlock);
+        if (b < kBlocks * 3 / 4) continue;   // count-ok: the slowest release has settled
+        for (int i = 0; i < kBlock; ++i) { in += x[i] * x[i]; l2 += l[i] * l[i]; r2 += r[i] * r[i]; }
     }
-    const float db = dbOf(apart, loud);
-    constexpr float kSame = -75.0f;
-    printf("%s %-30s %.1f dB under the sound\n", db < kSame ? "  " : "FAIL", k.name, db);
-    return db < kSame;
+    return {(float)std::sqrt(l2 / in), 4.0f * (float)std::sqrt(r2 / in)};
+}
+
+bool near(float a, float b, float db) { return std::fabs(20.0f * std::log10(a / b)) < db; }
+
+// THRESH, RATIO, MAKEUP and MIX, on levels from under the knee to full scale
+bool curve(Knobs k) {
+    k.hpf = kNoHpf;
+    bool ok = true;
+    float worst = 0.0f;
+    for (float over = -9.0f; over <= 40.0f; over += 1.0f) {
+        const float db = k.thresh + over;
+        if (db > 0.0f) break;
+        const float want = 1.0f - k.mix + k.mix * fx::dbToLin(lawDb(db, k.thresh, k.ratio) + k.makeup);
+        const Out got = steadyAt(k, fx::dbToLin(db), 0.0f);
+        worst = fmaxf(worst, fabsf(20.0f * std::log10(got.l / want)));
+        ok = ok && near(got.l, want, 0.02f) && near(got.r, got.l, 0.001f);
+    }
+    printf("%s %-20s within %.4f dB of its curve\n", ok ? "  " : "FAIL", k.name, worst);
+    return ok;
+}
+
+// HPF: a tone under it reaches the detector as much quieter as a second-order high pass makes it, and no more of the sound is changed
+bool deaf() {
+    bool ok = true;
+    for (const float hpf : {100.0f, 300.0f, 1000.0f}) {
+        constexpr float kLevel = 0.5f;
+        const float hz = 0.5f * hpf, w = std::tan(3.1415927f * hz / kSr) / std::tan(3.1415927f * hpf / kSr), let = w * w / std::sqrt(1.0f + w * w * w * w);
+        Knobs k = {"", -40, 4, 30, 30, 0, 1, hpf};
+        const float got = steadyAt(k, kLevel, hz).l;
+        k.hpf = kNoHpf;
+        const float want = steadyAt(k, kLevel * let, hz).l, all = steadyAt(k, kLevel, hz).l;
+        const bool fits = near(got, want, 0.05f) && !near(got, all, 3.0f);
+        printf("%s HPF %.0f: a tone an octave under it is turned down %.2f dB, %.2f by the filter's own curve, %.2f with none\n", fits ? "  " : "FAIL", hpf,
+               -20.0f * std::log10(got), -20.0f * std::log10(want), -20.0f * std::log10(all));
+        ok &= fits;
+    }
+    return ok;
+}
+
+// ATTACK and RELEASE: the time to 63 % of the way, in dB, when the level steps up and when it falls (which the detector hears a little late)
+bool times() {
+    bool ok = true;
+    for (const float ms : {10.0f, 30.0f, 100.0f, 250.0f}) {
+        fx::FxComp c;
+        c.prepare(kSr);
+        c.set(true, -40.0f, 4.0f, ms, ms, 0.0f, 1.0f, kNoHpf);
+        constexpr float kLow = 0.001f, kHigh = 0.5f;
+        const float most = lawDb(20.0f * std::log10(kHigh), -40.0f, 4.0f);
+        const auto until = [&](float level, bool down, float mark, int n) {   // samples until the gain has passed `mark` dB; n in all
+            int at = -1;
+            for (int i = 0; i < n; ++i) {
+                float l = level, r = level;
+                c.process(&l, &r, 1);
+                const float db = 20.0f * std::log10(l / level);
+                if (at < 0 && (down ? db <= mark : db >= mark)) at = i;
+            }
+            return (float)at * 1000.0f / kSr;
+        };
+        const int settled = (int)(kSr * (ms * 0.012f + 0.1f));
+        until(kLow, true, 0.0f, settled);
+        const float up = until(kHigh, true, most * 0.632f, settled), back = until(kLow, false, most * 0.368f, settled);
+        const bool fits = std::fabs(up - ms) < 0.03f * ms + 0.4f && back > ms + 8.0f && back < ms + 14.0f;
+        printf("%s %.0f ms: down in %.1f, back in %.1f\n", fits ? "  " : "FAIL", ms, up, back);
+        ok &= fits;
+    }
+    return ok;
 }
 
 // Any block size plays the same, and a knob thrown across its travel moves no sample further than the sound itself does.
@@ -139,7 +191,9 @@ int main() {
         {"deaf to the bass", -40, 20, 1, 50, 0, 1, 300},
     };
     bool ok = true;
-    for (const Knobs& k : kKnobs) ok &= asBefore(k);
+    for (const Knobs& k : kKnobs) ok &= curve(k);
+    ok &= deaf();
+    ok &= times();
     ok &= smooth();
     ok &= steady();
     printf("%s fx_comp\n", ok ? "ok" : "FAIL");

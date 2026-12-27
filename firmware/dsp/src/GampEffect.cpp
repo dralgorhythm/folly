@@ -45,10 +45,6 @@ namespace nemesis::dsp
         //          Lead 3–4 · Hi-gain 4–6 · Bass "clean + driven high band" · Acoustic none.
         //          Hi-gain takes the bottom of its range because four cascaded ADAA clips
         //          already reach §4's "enormous gain" and the fifth costs 8× its own arithmetic.
-        //  os      §0.2's table: 2–4× clean/acoustic · 4× crunch · 4–8× lead · 8–16× hi-gain.
-        //          `AdaaSoftClip` carries part of the floor by construction (M1-02's whole
-        //          point), so each voicing takes the LOW end of its bracket and the
-        //          `[gamp][alias]` case is what says that was enough.
         //  gainOff the model's gain STRUCTURE — what the row's dB means here. At the shipped
         //          row (15.31 dB) this puts Clean 1.3 dB into one stage (§1.2's "gain stages
         //          run well below clipping") and Hi-gain 15.3 dB into four.
@@ -91,12 +87,12 @@ namespace nemesis::dsp
         //  xover   [D-M-0304] §0.5's class-AB crossover, the slope dip at zero. Hi-gain's pair is
         //          biased coldest; Clean's is where it is HEARD (§1's quiet picked notes).
         constexpr GampEffect::Voicing kVoicing[GampEffect::kNumModels] = {
-            // stages, os, gainOff, stgGain, bias, interHp, stageLp, makeup, pwrDrive, sag, atk, rel, xfmr, xover
-            { 1, 2, -14.0, 0.0, 0.03, 12.0, 12000.0, -3.15, 1.5, 0.12, 30.0, 60.0, 1.0, 0.20 }, // Clean
-            { 2, 4, -6.0, 6.0, 0.16, 60.0, 10000.0, -6.85, 6.8, 0.35, 25.0, 40.0, 1.3, 0.15 }, // Crunch
-            { 3, 4, -4.0, 8.0, 0.10, 120.0, 8000.0, -5.80, 6.0, 0.45, 40.0, 120.0, 1.3, 0.15 }, // Lead
-            { 4, 8, 0.0, 10.0, 0.20, 220.0, 7000.0, -2.45, 4.0, 0.05, 8.0, 20.0, 1.0, 0.25 }, // Hi-gain
-            { 2, 4, -10.0, 4.0, 0.08, 40.0, 6000.0, -3.30, 1.0, 0.15, 20.0, 80.0, 1.9, 0.20 }, // Bass
+            // stages, gainOff, stgGain, bias, interHp, stageLp, makeup, pwrDrive, sag, atk, rel, xfmr, xover
+            { 1, -14.0, 0.0, 0.03, 12.0, 12000.0, -3.15, 1.5, 0.12, 30.0, 60.0, 1.0, 0.20 }, // Clean
+            { 2, -6.0, 6.0, 0.16, 60.0, 10000.0, -6.85, 6.8, 0.35, 25.0, 40.0, 1.3, 0.15 }, // Crunch
+            { 3, -4.0, 8.0, 0.10, 120.0, 8000.0, -5.80, 6.0, 0.45, 40.0, 120.0, 1.3, 0.15 }, // Lead
+            { 4, 0.0, 10.0, 0.20, 220.0, 7000.0, -2.45, 4.0, 0.05, 8.0, 20.0, 1.0, 0.25 }, // Hi-gain
+            { 2, -10.0, 4.0, 0.08, 40.0, 6000.0, -3.30, 1.0, 0.15, 20.0, 80.0, 1.9, 0.20 }, // Bass
         };
 
         // ==================== §0.4's TONE STACK + §0.5's PRESENCE, AS DATA ====================
@@ -266,31 +262,6 @@ namespace nemesis::dsp
         return clampD (percent, 0.0, kTonePercentMax) / kTonePercentMax;
     }
 
-    std::complex<Real> GampEffect::toneNetworkResponse (const Model m, const Real bassPercent, const Real midPercent, const Real treblePercent, const Real hz) noexcept
-    {
-        const ToneNetwork* n = toneNetworkFor (m);
-        if (n == nullptr)
-            return { 1.0, 0.0 };
-        // The pots as the hot path holds them (float), so noon here IS the hot path's noon.
-        const auto pots = [] (Real b, Real mid, Real t, Real (&out)[3]) {
-            out[0] = static_cast<Real> (static_cast<float> (bassPot (b)));
-            out[1] = static_cast<Real> (static_cast<float> (linearPot (mid)));
-            out[2] = static_cast<Real> (static_cast<float> (linearPot (t)));
-        };
-        const std::complex<Real> s (0.0, 6.283185307179586 * hz);
-        const auto h = [&] (const Real (&p)[3]) {
-            Real b[4], a[4];
-            networkPolys (*n, p[0], p[1], p[2], b, a);
-            return (b[1] * s + b[2] * s * s + b[3] * s * s * s) / (a[0] + a[1] * s + a[2] * s * s + a[3] * s * s * s);
-        };
-        Real at[3], noon[3];
-        pots (bassPercent, midPercent, treblePercent, at);
-        pots (kToneNoonPercent, kToneNoonPercent, kToneNoonPercent, noon);
-        if (at[0] == noon[0] && at[1] == noon[1] && at[2] == noon[2])
-            return { 1.0, 0.0 }; // exactly, as the hot path is (a complex division of equals is not)
-        return h (at) / h (noon);
-    }
-
     const GampEffect::Cab& GampEffect::cabFor (const Cabinet c) noexcept
     {
         const int i = static_cast<int> (c);
@@ -344,8 +315,6 @@ namespace nemesis::dsp
     void GampEffect::prepare (const Real sampleRate)
     {
         sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
-        // [leaf 4] The sag detector: §0.5's droop follows the current the amp delivers, a PEAK reading.
-        sag_.prepare (sampleRate_);
         // …so `refresh` re-prepares (and CLEARS) every filter, and the glides snap: nothing sounds yet.
         preparedRate_ = 0.0;
         fresh_ = true;
@@ -483,7 +452,7 @@ namespace nemesis::dsp
         // a HEADROOM change and not a volume change. It follows the PREVIOUS output, which is why this is the one stage that can't be parted.
         AdaaSoftClip clip = ch_.power;
         TapSvf::Held flux = ch_.xfmrFlux.hold();
-        const Real atk = sag_.attackCoefficient(), rel = sag_.releaseCoefficient();
+        const Real atk = sagAttack_, rel = sagRelease_;
         const float drive = powerDrive_, sag = sagAmount_, inv = xfmrInvDrive_, ninth = inv / 9.0f;
         const Real depth = static_cast<Real> (xoverDepth_) * kXoverWidth * 0.125f;
         constexpr Real perW = 1.0f / kXoverWidth;
@@ -793,8 +762,10 @@ namespace nemesis::dsp
         // [leaf 4] §0.5's power amp, from the same table.
         powerDrive_ = gainForDb (v.powerDriveDb);
         sagAmount_ = static_cast<float> (clampD (v.sagAmount, 0.0, 0.9));
-        sag_.setAttackMs (static_cast<float> (v.sagAttackMs));
-        sag_.setReleaseMs (static_cast<float> (v.sagReleaseMs));
+        // The droop follows the current the amp delivers, a PEAK reading: α = exp(−1/(τ·fs)) for each way.
+        const auto alpha = [&] (Real ms) { return std::exp (-1.0 / (ms * 1.0e-3 * sampleRate_)); };
+        sagAttack_ = alpha (v.sagAttackMs);
+        sagRelease_ = alpha (v.sagReleaseMs);
         // [D-M-0304] …and its two colours, the flux band-pass: Q = ½ makes it two coincident real poles, and `k·bp` unity at the
         // corner.
         xfmrDrive_ = static_cast<float> (v.xfmrDrive);

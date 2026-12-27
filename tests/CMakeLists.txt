@@ -27,11 +27,10 @@ endif()
 # Hardware-independent firmware code, tested on the host. Run: ctest --test-dir build
 enable_testing()
 
-# The DSP fork's headers and the build it is configured for: fw_dsp and fw_dsp_exact below, and the engines (kernels.cmake), which use its headers only.
+# The DSP fork's headers: for fw_dsp below, and the engines (kernels.cmake), which use its headers only.
 set(FORK_DSP ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp)
 add_library(fw_dsp_config INTERFACE)
 target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # src: core/Cold.h
-target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_APPROX=1)
 
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
 # CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
@@ -68,7 +67,7 @@ set(FW ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
 # The engine registry and its rows: the factory builders and the project file hand the model engines::paramsOf (X04's type flip)
 file(GLOB FW_ENGINES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src/engines/*.cpp)
 # (they build on the DSP fork's headers, as fw_dsp_config gives them, in whichever target lists them)
-set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")   # (the target's fw_dsp_config gives the fork's definitions)
+set(FW_ENGINES_PROPS INCLUDE_DIRECTORIES "${FORK_DSP}/include")
 set_source_files_properties(${FW_ENGINES} ${FW_LANE_FX_SRCS} PROPERTIES ${FW_ENGINES_PROPS})
 # ... and the world registry, which the sequencer runs (W00): every target that lists the engines gets it, faces and the Canvas they draw on included
 file(GLOB FW_WORLDS CONFIGURE_DEPENDS ${FW}/worlds/*.cpp)
@@ -597,9 +596,8 @@ add_test(NAME picker COMMAND picker_test)
 
 # The whole instrument on the host: the CATHODE fork with the firmware's optimizations and 8-voice pool, in double (clang cannot build the
 # float variant), the sampler, the sequencer. render_song plays a project into a WAV file.
-# What is left of the CATHODE fork: the AMP, COMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
-set(FW_DSP_SRCS ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
-    ${FORK_DSP}/src/Svf.cpp)
+# What is left of the CATHODE fork: the AMP and REVERB effects' cores (firmware/CMakeLists.txt DSP_FX_SRCS)
+set(FW_DSP_SRCS ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp STATIC ${FW_DSP_SRCS})
 target_link_libraries(fw_dsp PUBLIC fw_dsp_config)
 
@@ -955,11 +953,10 @@ endif()
 # cost change is held to: fx_cost_render compares it with tests/fx/golden (60 dB, the "same sound" line of design section 12.3).
 set(FX_SRCS ../firmware/src/fx/FxDelay.cpp ../firmware/src/fx/FxReverb.cpp ../firmware/src/fx/FxPlate.cpp ../firmware/src/fx/FxSpring.cpp ../firmware/src/fx/FxChorus.cpp ../firmware/src/fx/FxComp.cpp
     ../firmware/src/fx/FxAmp.cpp ../firmware/src/fx/FxSection.cpp ${FX_LANE_SRCS} ../firmware/src/fx/Duck.cpp ../firmware/src/fx/FxPunch.cpp ../firmware/src/fx/FxLimit.cpp ../firmware/src/fx/FxTone.cpp ../firmware/src/fx/FxRepeat.cpp ../firmware/src/fx/FxTape.cpp ../firmware/src/fx/MixGrit.cpp ../firmware/src/engines/Colour.cpp)
-set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${FORK_DSP}/src/GampEffect.cpp
-    ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
+set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
 target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_APPROX=1)
+target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1)
 target_compile_options(fw_dsp_float PRIVATE -fsingle-precision-constant)
 add_executable(fx_cost fx/fx_cost.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)
 target_include_directories(fx_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -982,7 +979,7 @@ target_compile_definitions(fx_models PRIVATE FX_HALF_RATE=1 DBOY_IDS_DIR="${CMAK
 target_compile_options(fx_models PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_models PRIVATE fw_dsp_float)
 add_test(NAME fx_models COMMAND fx_models)
-add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp ${FORK_DSP}/src/CompEffect.cpp)   # COMP against the class it replaced, which only the tests build now
+add_executable(fx_comp fx/fx_comp.cpp ../firmware/src/fx/FxComp.cpp)
 target_compile_options(fx_comp PRIVATE -fsingle-precision-constant)
 target_link_libraries(fx_comp PRIVATE fw_dsp_float)
 add_test(NAME fx_comp COMMAND fx_comp)
