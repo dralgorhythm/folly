@@ -31,7 +31,7 @@ enable_testing()
 set(FORK_DSP ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/dsp)
 add_library(fw_dsp_config INTERFACE)
 target_include_directories(fw_dsp_config INTERFACE "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)   # src: core/Cold.h
-target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_definitions(fw_dsp_config INTERFACE NEMESIS_FORK_APPROX=1)
 
 # Under emcmake: only the kernel folders, the same sources and goldens as the host, run by ctest under node (the toolchain's emulator).
 # CI's WASM tier (T3) runs this: a world's hit list or an engine's render that differs from the host's goldens fails there.
@@ -725,7 +725,6 @@ target_compile_options(fastmath_check PRIVATE -Wall -Wextra)
 set_property(SOURCE lean/fastmath_check.cpp APPEND PROPERTY COMPILE_OPTIONS -ffp-contract=fast)   # its limits are the board's: a*b+c in one rounding
 add_test(NAME lean_fastmath COMMAND fastmath_check)
 
-include(ref/ref.cmake)   # the CATHODE reference for the translator (host only)
 
 # PRISM's card banks (N-C5): the baker (tools/bake_banks.cpp; check_all.sh makes content/data/banks/BANKS.NPK) and the pack reader + store
 add_executable(bake_banks ../tools/bake_banks.cpp)
@@ -952,7 +951,7 @@ set(FX_DSP_SRCS ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/CompEffect.cpp ${
     ${FORK_DSP}/src/EnvelopeFollower.cpp ${FORK_DSP}/src/Svf.cpp)
 add_library(fw_dsp_float STATIC ${FX_DSP_SRCS})
 target_include_directories(fw_dsp_float PUBLIC "${FORK_DSP}/include" ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
-target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_definitions(fw_dsp_float PUBLIC NEMESIS_DSP_FLOAT=1 NEMESIS_FORK_APPROX=1)
 target_compile_options(fw_dsp_float PRIVATE -fsingle-precision-constant)
 add_executable(fx_cost fx/fx_cost.cpp ${FX_SRCS} ../firmware/src/app/FxParams.cpp)
 target_include_directories(fx_cost PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../firmware/src)
@@ -1141,7 +1140,7 @@ endif()
 # The tests' own files at -O1: they are most of a build and little of a run. The firmware they judge stays at -O3, and so
 # does the check that carries the maths it measures in its own file
 file(GLOB_RECURSE _own CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
-list(FILTER _own EXCLUDE REGEX "/tests/(ref|build[^/]*)/|/fastmath_check\\.cpp$")
+list(FILTER _own EXCLUDE REGEX "/tests/build[^/]*/|/fastmath_check\\.cpp$")
 set_property(SOURCE ${_own} DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/play APPEND PROPERTY COMPILE_OPTIONS -O1)
 # ... and the bench that plays every sound for four minutes of a check: a quarter of that was its own loops
 set_property(SOURCE app/card_kit.cpp APPEND PROPERTY COMPILE_OPTIONS -O2)

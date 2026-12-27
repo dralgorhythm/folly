@@ -2,7 +2,7 @@
 // events with one sample of look-ahead, so a step anywhere inside a sample (a wrap, a pulse edge, a hard-sync reset) is corrected on both
 // sides of it; Simper's TPT state-variable filter; Zavalishin's zero-delay ladder; the integrated-wavetable read (difference the running
 // integral over the phase step: a box filter over one sample's travel, so one short table per frame needs no mip levels). Plaits' engines
-// (MIT, vendored) were read for reference only. Phases are 32-bit integers and every increment is rounded to 2^-20 cycle, so an edge lands on
+// (MIT) were read for reference only. Phases are 32-bit integers and every increment is rounded to 2^-20 cycle, so an edge lands on
 // the same sample on every target (S11's lesson: one float ulp of FMA moved square edges by whole samples between host and WASM).
 #include "engines/Prism.h"
 
@@ -63,7 +63,7 @@ static_assert(sizeof kShapeNames / sizeof kShapeNames[0] == kLfoShapes, "a name 
 // SUPERSAW: the saws' places in the spread (the centre first, then pairs outward) and their starting phases (fixed, so every hit is the same,
 // and spread, so seven saws never start as one loud edge).
 constexpr float kSawSpread[kSaws] = {0.0f, -0.34f, 0.34f, -0.67f, 0.67f, -1.0f, 1.0f};
-// STACK: CATHODE's unison (lean/LeanPart.cpp): N members at det x 100 x (k / (N - 1) - 0.5) cents, started at these phases
+// STACK: CATHODE's unison: N members at det x 100 x (k / (N - 1) - 0.5) cents, started at these phases
 constexpr int kStackMax = 4;
 constexpr uint32_t kStackPhase[kStackMax] = {0xE6B39A00u, 0x85799E00u, 0xC51ADA00u, 0x5E9C3480u};   // kUnisonSeed x 2^32
 constexpr uint32_t kSawPhase[kSaws] = {0u, 0x2F1A0000u, 0x9B3C0000u, 0x5D7E0000u, 0xC4210000u, 0x1E8B0000u, 0x7A650000u};

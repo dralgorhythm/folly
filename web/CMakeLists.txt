@@ -16,7 +16,7 @@ set(FORK_DSP ${FW}/dsp)
 add_library(fw_dsp STATIC ${FORK_DSP}/src/GampEffect.cpp ${FORK_DSP}/src/ReverbCore.cpp ${FORK_DSP}/src/EnvelopeFollower.cpp
     ${FORK_DSP}/src/Svf.cpp)
 target_include_directories(fw_dsp PUBLIC "${FORK_DSP}/include" PRIVATE ${FW}/src)   # src: core/Cold.h
-target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_EXACT=1 NEMESIS_FORK_APPROX=1 NEMESIS_FORK_MAX_VOICES=8 DSP_IS_FORK=1)
+target_compile_definitions(fw_dsp PUBLIC NEMESIS_FORK_APPROX=1)
 
 include(${FW}/src/sources.cmake)   # FW_APP_SRCS and FW_GFX_SRCS: the same lists as the host tests
 set(FW_AUDIO ${FW}/src/audio/Sampler.cpp ${FW}/src/audio/Instrument.cpp ${FW}/src/audio/InstrumentMovers.cpp ${FW}/src/audio/EngineLanes.cpp ${FW}/src/audio/HostRows.cpp ${FW}/src/audio/Recorder.cpp ${FW}/src/audio/SongExport.cpp ${FW}/src/audio/WaveBanks.cpp

@@ -5,21 +5,7 @@ build_*/
 .DS_Store
 __pycache__/
 # benchmark outputs and generated content (rebuilt by the scripts that make them)
-/content/out/sdcard/
-/content/out/listen.html
-/content/data/wtp/
-/content/out/listen2.html
-/content/out/synthwave*.html
-/content/out/candidates.html
-/content/out/techno.html
-/content/out/synthpop.html
-/content/out/trance.html
-/content/out/ebm.html
-/content/out/downtempo.html
-/content/out/ambient.html
-/content/out/voice.html
 /web/feedback/
-/content/data/wtp
 /content/data/banks
 # the card's kits and phrases, made from their JSON (tools/card_files.py)
 /content/made/

@@ -787,7 +787,7 @@ static void testBank() {
     delete &w;
 }
 
-// GRIT (engines/PrismGrit.h): CATHODE's COMPAND, DRIFT, LOOP ERR and WOW, measured against lean's maths (tests/ref/src/lean/LeanPart.cpp).
+// GRIT (engines/PrismGrit.h): CATHODE's COMPAND, DRIFT, LOOP ERR and WOW, measured against its maths.
 static void testGrit() {
     using namespace prism::grit;
     const float sr = 48000.0f;
