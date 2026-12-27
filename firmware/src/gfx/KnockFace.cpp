@@ -280,7 +280,7 @@ void drawPorch(Canvas& cv, const PorchScene& s) {
 namespace {
 constexpr uint32_t kSailMs = 9000;
 // Where each comes to rest, far out: clear of each other, and of the road down the middle
-constexpr Spot kMoored[] = {{131, 97}, {171, 95}, {116, 102}, {186, 100}, {142, 93}, {161, 101}, {126, 107}, {151, 96}};
+constexpr Spot kMoored[] = {{131, 97}, {171, 95}, {116, 102}, {186, 100}, {142, 93}, {161, 101}, {141, 105}, {151, 96}};
 static_assert(sizeof(kMoored) / sizeof(kMoored[0]) == app::kThankCount, "a place for each boat");
 
 // A folded paper boat, a candle behind its sail: as large as its row on the water makes it, and the same shape at every size
@@ -320,9 +320,9 @@ void thanks(Canvas& cv, const app::Thank& k, float a01) {
     const int what = Canvas::measure(fonts::kMono400_16, k.what);
     if (!k.name) {
         constexpr int kScale = 2;
-        splash::drawWord(cv, (kWidth / art::kPx - splash::kWord.cols * kScale) / 2, 22, kScale);
-        cv.fill(kCentre - what / 2 - kPad, 148, what + 2 * kPad, 26, 0x141a40, a * 200 / 255, 10);
-        cv.text(fonts::kMono400_16, kCentre, 150, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
+        splash::drawWord(cv, (kWidth / art::kPx - splash::kWord.cols * kScale) / 2, 19, kScale);
+        cv.fill(kCentre - what / 2 - kPad, 139, what + 2 * kPad, 26, 0x141a40, a * 200 / 255, 10);
+        cv.text(fonts::kMono400_16, kCentre, 141, k.what, 0xd8d4e8, Align::Center, 0, 0, a);
         return;
     }
     const int name = Canvas::measure(fonts::kDisplay700_22, k.name, kLs), w = (name > what ? name : what) + 2 * kPad;
