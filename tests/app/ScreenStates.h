@@ -377,8 +377,17 @@ inline void slotMovers(Rig& r) {
     const uint8_t to[cap::kMovers] = {slotTarget(0, 2), slotTarget(0, 3), slotTarget(1, 3), slotTarget(2, 0)};   // CHORUS DEPTH and FDBK, AMP TREBLE, DELAY WET
     for (int i = 0; i < cap::kMovers; ++i) s.movers[i].target = to[i];
 }
+// The mix's four: a slow sweep, sides that open and close, the kick on the treble, ENERGY into the reverb
+inline void mixMovers(Rig& r) {
+    makeDemo(*r.pj);
+    Mover* m = r.pj->mixMovers;
+    m[0] = {moverWave(audio::Wave::Sine), MIX_FILTER, 0, 0, 600, 96, 0, 0, 0};
+    m[1] = {moverWave(audio::Wave::Triangle), MIX_WIDTH, 0, 0, 700, 48, 0, 0, 0};
+    m[2] = moverOn(MSRC_LANE, MIX_PUMP, 700);
+    m[3] = moverOn(MSRC_ZERO + 2, MIX_INTO, 700);
+}
 inline void playMovers(Rig& r, int blocks) {
-    const Mover* m = r.pj->sounds[0].movers;
+    const Mover* m = r.ui->wholeMix() ? r.pj->mixMovers : r.pj->sounds[0].movers;
     for (int b = 0; b < blocks; b += 8) {   // count-ok: Rig::play's tick
         const float t = (float)b / 375.0f * 4.0f;   // count-ok: blocks a second, and sixteenths about as many as a kick needs
         for (int i = 0; i < cap::kMovers; ++i) {
@@ -916,6 +925,9 @@ inline const ScreenStateList& screenStates() {
         {"movers_one", [](Rig& r) { fourMovers(r); r.sound(0).movers[0].rate = 768; r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         {"movers_each_note", [](Rig& r) { fourMovers(r); r.key(Key::Amp); r.ui->turn(1, 1); r.key(Key::Right); playMovers(r, 2 * 375); }},
         {"movers_lane_hits", [](Rig& r) { fourMovers(r); Mover& m = r.sound(0).movers[0]; m.source = MSRC_LANE + 1; m.target = MTGT_FILTER; m.rate = 96; m.fade = 0; setSource(r.lane(1), SRC_STEPS); r.lane(1).len = 16; for (const int at : {0, 4, 7, 12}) setStepOn(stepAt(r.pj->grounds[r.tp.pat], 1, at), true); r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},   // another lane's hits open this one's FILTER
+        // the mix's own, nine dots and MOD
+        {"movers_mix", [](Rig& r) { mixMovers(r); r.shiftKey(Key::Amp); playMovers(r, 5 * 375 + 180); }},
+        {"movers_mix_one", [](Rig& r) { mixMovers(r); r.shiftKey(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},
         // movers on the lane's own effects (#1240), with the longest names there are
         {"movers_effects", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); playMovers(r, 5 * 375); }},
         {"movers_effects_one", [](Rig& r) { fourMovers(r); slotMovers(r); r.key(Key::Amp); r.ui->turn(0, 1); r.key(Key::Right); playMovers(r, 5 * 375); }},

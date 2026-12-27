@@ -585,6 +585,7 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
         sanitizeSlots(s.slots, left, paramsOf);
     }
     sanitizeFx(pj.fx);
+    for (Mover& m : pj.mixMovers) sanitize(m);
     for (int i = 0; i < cap::kProjectPhrases; ++i) {   // one slot per id: a second copy goes
         Phrase& ph = pj.phrases[i];
         if (ph.id && findPhrase(pj, ph.id) != i) ph.id = 0;
@@ -871,7 +872,7 @@ void kitOf(const Project& pj, const char* name, Kit& out) {
     memset(out.name, 0, sizeof(out.name));
     strncpy(out.name, name, sizeof(out.name) - 1);
     memcpy(out.sounds, pj.sounds, sizeof(out.sounds));
-    out.fx = pj.fx;
+    copyMix(out, pj);
     out.kit = pj.kit;
     out.group = 0;
 }
@@ -961,7 +962,7 @@ DBOY_COLD LockLoss putKitPart(Project& pj, const Kit& k, const Kit* home) {
         else if (home) putKitSound(pj.sounds[l], home->sounds[l]);
     }
     for (int l = 0; l < cap::kLanes; ++l) if (!kitHas(k, l)) lost |= dropLaneEffects(pj, l);
-    pj.fx = k.fx;
+    copyMix(pj, k);
     pj.kit = k.kit;
     return lost;
 }

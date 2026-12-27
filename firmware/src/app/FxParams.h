@@ -17,6 +17,7 @@ int punchAmount(int stored);
 // The master WIDTH (mid/side on the bus after COMP) as a side gain, 0 mono .. 2: the two stored centre stops read exactly 1 (no stage at all)
 float mixWidth(int stored);
 // LOW, MID or HIGH in dB, -12..12: the two stored centre stops read exactly 0 (nothing runs)
+constexpr float kToneDb = 12.0f;
 float toneDb(int stored);
 // LOW FREQ or HIGH FREQ (i: its value index) in Hz; the default stop reads fx/FxTone.h's own corner exactly, so a song that never moved it sounds as it did
 float toneHz(int i, int stored);

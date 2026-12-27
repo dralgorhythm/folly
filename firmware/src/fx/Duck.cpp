@@ -32,7 +32,7 @@ void Duck::set(float releaseMs, float depth01, float follow01) {
     relMs_ = ms;
     if (!rising_) env_.setTime(relMs_, sr_);
     follow_.set(follow01);
-    depth_ = depth01 < 0.0f ? 0.0f : depth01 > 1.0f ? 1.0f : depth01;
+    dig(depth01);
 }
 
 void Duck::hit(int offset) {

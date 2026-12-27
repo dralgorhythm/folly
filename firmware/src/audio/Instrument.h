@@ -376,10 +376,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     EngineLanes* lanes_ = nullptr;          // the C3 host (made in init: DTCM on the board, 20 KB): each synth sound plays its engine row on its lane
     engines::ModIn mod_[app::kSounds] = {}; // each sound's bend, wheel and pressure, as its lane reads them
     uint32_t laneGen_[app::kSounds] = {};   // moves when a sound's values or the banks move: its lane recompiles
-    MoverHost movers_;                      // each lane's four movers (W100), once a block: into its ModIn, its COLOUR and its sampler
     uint32_t parted_ = 0;                   // the lanes with a note that goes its own way (EngineLanes::partNotes)
     uint32_t movable_ = 0;                  // the lanes with a mover set (a bit each)
-    uint32_t moving_ = 0;                   // the lanes they moved in the last block
+    uint32_t moving_ = 0;                   // the lanes they moved in the last block (bit kMixLane: the mix)
     core::Tick moverTick_ = 0;              // where the song was: a stopped song's waves hang there
     float moverPart_ = 0.0f;
     float wheelBend_[app::kSounds] = {}, moverBend_[app::kSounds] = {};   // PITCH's two hands, in octaves: a lane gets their sum
@@ -387,9 +386,12 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
     bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
     void updateMovers(int frames);
+    void readForMovers(MoverHost::Block& b, int frames);
+    void updateMixMovers(MoverHost::Block& b);
     void layBend(int p);
     void moverHit(int p, const app::NoteStart& ns);
     void layDuck(int p);
+    void moveMix(uint8_t rests);
     void ctlBend(int p, float v);
     void ctlWheel(int p, float v);
     void ctlPressure(int p, float v);
@@ -464,6 +466,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     volatile bool chordAll_ = false;      // the main loop's
     volatile uint32_t chordDown_[4] = {};   // the interrupt's   // count-ok: 128 notes in words
     uint32_t throwOn_[cap::kSendSlots] = {};               // what the section has (the audio's)
+    bool mixDue_ = false;                   // the section has something of theirs to take, or to let go of
     bool useFx_ = false;            // this block's parts go through the effects section
     uint32_t struck_ = 0;           // a bit per part with a hit since the last block's glideLevels
     uint32_t soundAt_[app::kSounds] = {};   // when each lane's last chord started, for tellNote()
@@ -558,6 +561,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     int meterLeft_ = 0;   // samples the lane meters still run
     static constexpr float kMeterRest = 0.5f, kMeterFall = 0.13f;   // seconds; the time a level takes to fall to 1/e (20 dB in 0.3 s)
     void meterLanes(int frames);
+    void meterStarts();
+    void keepTrial();
+    void previewNotes(int frames);
     float partGain_[app::kSounds] = {}, partGoal_[app::kSounds] = {};   // each lane's LEVEL as it plays, and where its knob is (glideLevels)
     static constexpr float kLevelMs = 10.0f;
     float main_ = 0.0f;   // MAIN's gain as it plays
@@ -571,6 +577,9 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     float matchGain_ = 1.0f;        // Transport::song.match as a gain
     int8_t matched_ = 0;
     uint8_t loudSong_ = 0;
+    // Last, because every member after them is reached by longer code
+    MoverHost movers_;                      // each lane's four movers and the mix's (W100), once a block: into its ModIn, its COLOUR and its sampler
+    float mixMoved_[app::kMixTargets] = {};   // what the mix's add up to, for FxSection::moveMix
 };
 
 }  // namespace audio

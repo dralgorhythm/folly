@@ -219,6 +219,38 @@ void getValues(Cur& c, int16_t* v, int size) {
 // before would play otherwise than it was made, so that song is refused (getGround); any other means the same in both, and loads.
 constexpr int kStepsNow = 1;
 
+// Four movers, a lane's or the mix's: how many, the bytes of one, and each
+void putMovers(Out& o, const Mover (&all)[cap::kMovers]) {
+    o.u8(cap::kMovers);
+    o.u8(kMoverBytes);
+    for (const Mover& m : all) {
+        o.u8(m.source);
+        o.u8(m.target);
+        o.u8(m.start);
+        o.u8(m.follow);
+        for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
+    }
+}
+void getMovers(Cur& c, Mover (&all)[cap::kMovers], int mark) {   // `mark`: the sound's, which says what its values mean
+    const int movers = c.u8(0), each = c.u8(0);
+    for (int i = 0; i < movers; ++i) {
+        Cur r = c.sub((uint32_t)each);
+        if (i < cap::kMovers) {
+            Mover& m = all[i];
+            m.source = (uint8_t)r.u8(0);
+            m.target = (uint8_t)r.u8(0);
+            m.start = (uint8_t)r.u8(0);
+            m.follow = (uint8_t)r.u8(0);
+            m.depth = r.i16(0);
+            m.rate = r.i16(0);
+            m.skew = r.i16(0);
+            m.phase = (uint16_t)r.u16(0);
+            m.fade = (uint16_t)r.u16(0);
+            if (mark < 5 && !isWave(m.source)) m.fade = 0;   // count-ok: kSoundsNow's (a reading kept its last wave's, and nobody heard it)
+        }
+        r.skip();
+    }
+}
 // ---- META
 void putMeta(Out& o, const Project& pj) {
     const int len = textLen(pj.name, (int)sizeof(pj.name) - 1);
@@ -279,15 +311,7 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u16(s.trim);
     o.u8(kSoundsNow);
     o.u8(kNoOldMark);   // (a chord step played by a chord sound)
-    o.u8(cap::kMovers);
-    o.u8(kMoverBytes);
-    for (const Mover& m : s.movers) {
-        o.u8(m.source);
-        o.u8(m.target);
-        o.u8(m.start);
-        o.u8(m.follow);
-        for (int v : {(int)m.depth, (int)m.rate, (int)m.skew, (int)m.phase, (int)m.fade}) o.u16(v);
-    }
+    putMovers(o, s.movers);
     const bool own = s.slots.any() || s.slots.order;
     o.u8(own ? cap::kLaneFx : 0);   // the lane's own effects
     if (!own) return;
@@ -317,24 +341,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     const int mark = c.u8(0);
     if (mark < kSoundsOldest) c.in->ok = false;
     noOldMark(c);
-    const int movers = c.u8(0), each = c.u8(0);
-    for (int i = 0; i < movers; ++i) {
-        Cur r = c.sub((uint32_t)each);
-        if (i < cap::kMovers) {
-            Mover& m = s.movers[i];
-            m.source = (uint8_t)r.u8(0);
-            m.target = (uint8_t)r.u8(0);
-            m.start = (uint8_t)r.u8(0);
-            m.follow = (uint8_t)r.u8(0);
-            m.depth = r.i16(0);
-            m.rate = r.i16(0);
-            m.skew = r.i16(0);
-            m.phase = (uint16_t)r.u16(0);
-            m.fade = (uint16_t)r.u16(0);
-            if (mark < 5 && !isWave(m.source)) m.fade = 0;   // count-ok: kSoundsNow's (a reading kept its last wave's, and nobody heard it)
-        }
-        r.skip();
-    }
+    getMovers(c, s.movers, mark);
     const int slots = c.u8(0), wide = slots ? c.u8(0) : 0;
     if (slots) s.slots.order = (uint8_t)c.u8(0);
     for (int i = 0; i < slots; ++i) {
@@ -986,7 +993,7 @@ bool putPart(Out& o, const Project& pj, ParamsOf paramsOf, const SampleLib* lib,
     if (part == 0) {
         section(o, kTagMeta, sections, [&](Out& s) { putMeta(s, pj); });
         putKit(o, pj.sounds, paramsOf, sections);   // ahead of every GRND: a lock resolves against its lane's engine
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, pj.fx); putMovers(s, pj.mixMovers); });   // (the movers appended: an older file has none)
         return true;
     }
     if (const int i = part - 1; i < cap::kGrounds) {
@@ -1076,7 +1083,7 @@ uint32_t encodeKit(const Kit& k, uint8_t* out, uint32_t room, ParamsOf paramsOf,
             s.raw(k.name, (size_t)len);
         });
         putKit(o, k.sounds, paramsOf, sections);
-        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); });
+        section(o, kTagFx, sections, [&](Out& s) { putFx(s, k.fx); putMovers(s, k.mixMovers); });
         section(o, kTagSamples, sections, [&](Out& s) { putKitSamples(s, k.sounds, lib); });
     });
 }
@@ -1146,7 +1153,7 @@ bool readProject(ByteSource& src, Project& scratch, Project& out, ParamsOf param
                     if (k < cap::kLanes) getSound(r, scratch.sounds[k], paramsOf);
                     r.skip();
                 }
-            } else if (t == kTagFx) getFx(s, scratch.fx);
+            } else if (t == kTagFx) { getFx(s, scratch.fx); s.u8(0); getMovers(s, scratch.mixMovers, kSoundsNow); }   // (over kTodays)
             else if (t == kTagGround) getGround(s, scratch);
             else if (t == kTagSlices) getSlices(s, scratch);
             else if (t == kTagLoops) getLoops(s, scratch);

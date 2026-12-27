@@ -162,6 +162,7 @@
   {"key": 22, "how": "hold", "where": "anywhere", "does": "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step", "built": true},
   {"key": 23, "how": "hold", "where": "anywhere", "does": "borrow its page: use a knob or a key there, let go, and the page before is back, on the same step", "built": true},
   {"key": 23, "how": "SHIFT +", "where": "anywhere", "does": "the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's", "built": true},
+  {"key": 24, "how": "SHIFT +", "where": "anywhere", "does": "four movers for the whole mix, in gold; the key alone: the lane's", "built": true},
   {"key": 25, "how": "SHIFT +", "where": "anywhere", "does": "the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's", "built": true},
   {"key": 17, "how": "SHIFT +", "where": "anywhere", "does": "the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's", "built": true},
   {"key": 27, "how": "press", "where": "anywhere", "does": "HOME", "built": true},

@@ -51,7 +51,9 @@ void FxPunch::compile() {
     v[colour::FILTER] = (int16_t)punchFilter(compiled_);
     v[colour::RESO] = (int16_t)reso_;
     v[colour::ENV_DECAY] = 200;   // (no envelope: ENV is 0; a decay keeps the coefficient finite)
-    colour::compile(v, sr_, p_);  // LEVEL 0 dB and PAN centre: unity, only the filter runs
+    // LEVEL 0 dB and PAN centre: unity, only the filter runs. After the first time only what moved: a sweep comes here on every block
+    if (compiledReso_ < 0) colour::compile(v, sr_, p_);
+    else colour::lay(v, 1u << colour::FILTER | (reso_ != compiledReso_ ? 1u << colour::RESO : 0u), sr_, p_);
     compiledReso_ = reso_;
 }
 
@@ -71,7 +73,9 @@ void FxPunch::process(float* l, float* r, int n) {
 
 void FxPunch::filter(float* l, float* r, int n) {
     const int a = (int)lrintf(amt_.advance(n));   // glide: per call (a block), toward the knob
-    if (a != compiled_ || reso_ != compiledReso_) {
+    held_ = hold_ && on_;
+    hold_ = false;
+    if (!held_ && (a != compiled_ || reso_ != compiledReso_)) {
         compiled_ = a;
         compile();
         if (p_.parts & colour::kFilter) last_ = p_;

@@ -198,6 +198,7 @@ inline constexpr Gesture kGestures[] = {
     {Key::Flt2, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Hold, Where::Any, kBorrow, true},
     {Key::Grit, How::Shift, Where::Any, "the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's", true, "WHOLE MIX"},
+    {Key::Amp, How::Shift, Where::Any, "four movers for the whole mix, in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::ModK, How::Shift, Where::Any, "the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Mixer, How::Shift, Where::Any, "the whole mix (MIX, EQ, COMP, PUMP), in gold; the key alone: the lane's", true, "WHOLE MIX"},
     {Key::Lane, How::Tap, Where::Any, "HOME", true},

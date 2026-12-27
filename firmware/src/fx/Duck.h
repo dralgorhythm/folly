@@ -24,6 +24,7 @@ class Duck {
 
     void prepare(float sampleRate);
     void set(float releaseMs, float depth01, float follow01 = 0.0f);
+    void dig(float depth01) { depth_ = depth01 < 0.0f ? 0.0f : depth01 > 1.0f ? 1.0f : depth01; }   // its DEPTH alone
     // a start of the source lane, `offset` samples into the coming process() call
     void hit(int offset);
     // FOLLOW hears another sound from here on: how loud the last one got says nothing about it

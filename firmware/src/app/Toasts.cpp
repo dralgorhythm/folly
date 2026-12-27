@@ -11,6 +11,6 @@ void toastWrite(char* out, int cap, const ToastMsg& m) {
     out[n] = 0;
 }
 bool toastStaysUp(Toast t) { return toastStays(t); }
-bool toastOfPage(Toast t) { return t == Toast::Name || t == Toast::NoEffectInPlace || t == Toast::NoWorldInSlot || t == Toast::OnlyOneSetting || t == Toast::OnlyAWave || t == Toast::FadeNeedsNote || t == Toast::GlideNeedsSmooth; }
+bool toastOfPage(Toast t) { return t == Toast::Name || t == Toast::NoEffectInPlace || t == Toast::NoWorldInSlot || t == Toast::OnlyOneSetting || t == Toast::OnlyAWave || t == Toast::FadeNeedsNote || t == Toast::GlideNeedsSmooth || t == Toast::ModelNotFilter || t == Toast::MixHasNoHits; }
 
 }  // namespace app
