@@ -19,7 +19,6 @@
 #include "app/modes/Views.h"
 #include "midi/ControlMap.h"
 #include "app/Deck.h"
-#include "app/FxParams.h"
 #include "app/FxSettings.h"
 #include "worlds/Switchyard.h"
 
@@ -1055,7 +1054,7 @@ void readMovers() {
     r.at("has four movers of its own, in gold");
     r.with("SHIFT", "MOD"); r.is(r.ui->place() == Place::Movers && r.ui->wholeMix(), "in gold");
     r.turn("TO FILTER", 6); r.is(r.pj->mixMovers[0].target == MIX_FILTER && r.pj->mixMovers[0].depth > 0, "they sweep its filter");
-    r.with("SHIFT", "COLOUR"); r.hold("MOD"); r.turn("FILTER", 4); r.letGo("MOD"); r.is(r.pj->mixMovers[0].depth > 60 && punchAmount(r.pj->fx.punch[kPunchAmount]) == 0, "aimed at from its own page");
+    r.with("SHIFT", "COLOUR"); r.hold("MOD"); r.turn("FILTER", 4); r.letGo("MOD"); r.is(r.pj->mixMovers[0].depth > 60 && r.pj->fx.punch[kPunchAmount] == fxDefault(FX_PUNCH, kPunchAmount), "aimed at from its own page");
     r.press("COLOUR"); r.press("MOD");
     r.at("are at the far end of");
     r.press("FX"); r.turnTo("EFFECT", "CRUSH"); r.wait(500); r.press("MOD"); if (r.ui->movers().face() != MoversMode::ONE) r.press("FACE ON");

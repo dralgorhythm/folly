@@ -135,6 +135,7 @@ one takes a reason in the pull request.
 | SOUNDS turn | 122 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 201 | four balloons at work, each going the whole of its reach, the picked one's streamer, light on the ice and cats |
 | MOD one mover | 57 | the mover opened: its balloon, and the bar as a line with a light going along it |
+| MOD mix movers | 243 | the same four in gold, for the whole mix: WIDTH's sides going out and in, a ring round REVERB's |
 | HARMONY keys | 64 | the jetty (#1923): the firefly goes along the deck, a tile or two a picture; at a change the boat that sounds, its lanterns, its bass lamp's glow and its boat's lit rail, from stern to bow (seven tiles more than 57, since the page was painted), the shelf's name and the bar counter do, once (mean 3.5; the Ground is as long as its eight chords) |
 | WORLD ringing | 30 | a row slides the row mark on the pinned lead and the struck bell swings mouth up with sound rings beside it; the postie walks the treble's path; the lead itself is static |
 | WORLD loom | 157 | the shuttle flies across in half a step laying the weft, over a warp that never changes (mean 25); the worst is the bar's wind-on, which winds the cloth down over a beat (L19 aim ~60: over) |

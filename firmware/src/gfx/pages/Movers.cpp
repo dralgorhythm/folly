@@ -12,8 +12,8 @@ namespace gfx::page {
 
 // MOD (W100): the lane's four movers as balloons over a frozen lake, each under its DEPTH knob and over its RATE.
 //   on the ice, or up     DEPTH off, or something is moved
-//   how it moves          what it does to the sound: the light climbs in the cloth (a tone), it rises and dips (PITCH), it swings (PAN), it swells (LEVEL), it is pushed down (PUMP),
-//                         each hit sends a ring out (a send). Only that: still means not moved
+//   how it moves          what it does to the sound: the light climbs in the cloth (a tone), it rises and dips (PITCH), it swings (PAN), it swells (LEVEL), its sides go out and in (WIDTH), it is pushed down (PUMP),
+//                         each hit sends a ring out (a send; the mix's has one that goes out and in with the value). Only that: still means not moved
 //   the picked streamer   what it gave out, newest at the top: the wave's own shape, falling at one pace, so close waves are fast ones
 //   by it on the ice      who drives it when no wave does: glints a World, a post of lamps VEL or a lane's hits
 //   the flag, the cats    the mover turned last, which the second face opens: there the bar is a line from pole to pole, a mark where a hit moves it, and a light where the song is
@@ -23,12 +23,13 @@ namespace {
 
 constexpr int kGround = 417;                              // the ice under the balloons
 constexpr int kLit = 0xfffae2, kGlow = 0xffc46e;          // a lamp at its brightest, and the light it gives
-enum class Moves4 : uint8_t { Tone, Pitch, Pan, Level, Pump, Space };
+enum class Moves4 : uint8_t { Tone, Pitch, Pan, Level, Wide, Pump, Space };
 Moves4 familyOf(uint8_t target) {
     switch (target) {
         case MTGT_PITCH: return Moves4::Pitch;
         case MTGT_PAN: return Moves4::Pan;
-        case MTGT_LEVEL: case MIX_WIDTH: return Moves4::Level;
+        case MTGT_LEVEL: return Moves4::Level;
+        case MIX_WIDTH: return Moves4::Wide;
         case MTGT_PUMP: case MIX_PUMP: return Moves4::Pump;
         case MTGT_SEND_A: case MTGT_SEND_B: case MIX_INTO: return Moves4::Space;
         default: return isSlotTarget(target) && slotPoint(target) == 0 ? Moves4::Space : Moves4::Tone;   // (an effect's WET is how far the sound goes into it)
@@ -73,28 +74,37 @@ const Cast& cast(bool gold) {
     return c;
 }
 void put(Canvas& cv, const Backdrop& b, const Figure& f, int x, int y, int size = 256) { cv.figure(x, y, f.w, f.h, b, f.x, f.y, 0, 0, 0, 255, 0, 0, size); }
+// The same at its own size, `more` columns wider (under 0: narrower) and no taller: columns all along it are drawn twice, or left out.
+void putWide(Canvas& cv, const Backdrop& b, const Figure& f, int x, int y, int more) {
+    const int cuts = more < 0 ? -more : more, step = more < 0 ? -1 : 1;
+    for (int k = 0; k <= cuts; ++k) {
+        const int from = k * f.w / (cuts + 1), to = (k + 1) * f.w / (cuts + 1) + (k < cuts ? step : 0);
+        put(cv, b, {(int16_t)(f.x + from), f.y, (int16_t)(to - from), f.h}, x + (from + k * step) * art::kPx, y);
+    }
+}
 
 float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 float smooth(float v) { v = clamp01(v); return v * v * (3.0f - 2.0f * v); }
 
 // An envelope with its mouth at (cx, mouth), lit from the mouth up to `level` of its height (1 and more: all of it), the fire's own light `fire` high in
 // it. The light's top edge bows, as on something round: it is cut in five columns. `tone`: that edge is lit, and stitches show where the knob was left,
-// at half its height; without it the cloth only fills.
+// at half its height; without it the cloth only fills. `more`: columns wider than it is.
 struct Envelope { int x, y, w, h; };
-Envelope envelope(Canvas& cv, const Cast& c, const Figure& f, int cx, int mouth, float level, float fire, int size, bool tone) {
+Envelope envelope(Canvas& cv, const Cast& c, const Figure& f, int cx, int mouth, float level, float fire, int size, bool tone, int more = 0) {
     constexpr int kCuts = 5;
     constexpr float kAt[kCuts + 1] = {0.0f, 0.12f, 0.32f, 0.68f, 0.88f, 1.0f}, kBow[kCuts] = {-0.010f, 0.004f, 0.017f, 0.004f, -0.010f};
-    const int w = (f.w * size >> 8) * art::kPx, h = (f.h * size >> 8) * art::kPx, x = cx - w / 2, y = mouth - h;
+    const int w = ((f.w * size >> 8) + more) * art::kPx, h = (f.h * size >> 8) * art::kPx, x = cx - w / 2, y = mouth - h;
+    const auto cloth = [&](Wear wear) { if (more) putWide(cv, c.as[wear], f, x, y, more); else put(cv, c.as[wear], f, x, y, size); };
     const auto upTo = [&](Wear wear, float top, int thick) {   // the cloth in another light, from the mouth up to `top` of its height (`thick`: only that much of it)
         for (int k = 0; k < kCuts; ++k) {
             const int x0 = x + jr(kAt[k] * w), x1 = x + jr(kAt[k + 1] * w), edge = mouth - jr((top - kBow[k]) * h);
             cv.pushClip(x0, edge, x1 - x0, thick ? thick : mouth - edge);
-            put(cv, c.as[wear], f, x, y, size);
+            cloth(wear);
             cv.popClip();
         }
     };
     const bool whole = level >= 1.0f;
-    put(cv, c.as[whole ? Glow : Night], f, x, y, size);
+    cloth(whole ? Glow : Night);
     if (!whole && level > 0.0f) upTo(Glow, level, 0);
     const float hot = (level * 0.42f < 0.16f ? level * 0.42f : 0.16f) + 0.30f * fire;
     if (level > 0.0f) upTo(Hot, hot < level ? hot : level, 0);
@@ -184,7 +194,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     const MoversMode& mm = ui.movers();
     const MoverTrail& trail = ui.moverTrail();
     const float fire = f.plays ? fireOf(f) : 0.0f, part = f.tp.playing ? trail.part(f.nowMs) : 0.0f;
-    constexpr int kMouth = 257, kLow = kGround - 48, kSwing = 96, kBob = 46, kPush = 60, kRing = 86, kRings = 29;   // (a ring ends inside its own quarter)
+    constexpr int kMouth = 257, kLow = kGround - 48, kSwing = 96, kBob = 46, kPush = 60, kSides = 6, kRing = 86, kRings = 29;   // (a ring ends inside its own quarter)
     struct One { app::Mover m; Moves4 kind; float v, up, lift; int home, x, y; } one[cap::kMovers];
     for (int i = 0; i < cap::kMovers; ++i) {
         One& o = one[i];
@@ -203,6 +213,11 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     for (int i = 0; i < cap::kMovers; ++i) {   // a send: every hit leaves a ring, and it travels as far as that hit was sent
         const One& o = one[i];
         if (o.kind != Moves4::Space || o.lift < 0.5f || !f.plays) continue;
+        if (c.gold) {   // the whole mix's has no hit of its own: one ring, as far out as the value is
+            const float far = clamp01(fabsf(o.v));
+            if (far > 0.02f) ring(cv, o.x, o.y - 92, kRing + jr(kRings * far / art::kPx) * art::kPx, 0xffc478, jr(5.0f * clamp01(far * 2.0f)) * 40);   // (in steps, so a slow one is not drawn anew in every picture)
+            continue;
+        }
         for (const uint32_t age : f.moves.past) {
             if (age > 800) break;   // count-ok: ms: the longest a ring goes
             const float far = clamp01(fabsf(trail.at(i, (int)(age / MoverTrail::kRowMs) - 2 > 0 ? (int)(age / MoverTrail::kRowMs) - 2 : 0))), p = (float)age * 0.001f / (0.25f + 0.55f * far), q = 1.0f - p;
@@ -247,7 +262,8 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
         }
         const float level = (o.kind == Moves4::Tone ? 0.5f + o.v * 0.78f : 1.03f) * puff;
         const int swell = o.kind == Moves4::Level ? jr(size * (0.80f + 0.20f * o.v)) : size;
-        const Envelope e = envelope(cv, c, kSmall[i], gone < 1.0f ? o.home - jr((float)(side * 14) * (1.0f - gone)) : o.x, mouth, level > 0.06f || !on ? level : 0.06f, fire * puff, swell < 256 ? swell : 256, o.kind == Moves4::Tone && o.lift > 0.5f);
+        const int wider = o.kind == Moves4::Wide && size == 256 ? 2 * jr(kSides * o.v * o.lift) : 0;   // (a column more on either side at a time)
+        const Envelope e = envelope(cv, c, kSmall[i], gone < 1.0f ? o.home - jr((float)(side * 14) * (1.0f - gone)) : o.x, mouth, level > 0.06f || !on ? level : 0.06f, fire * puff, swell < 256 ? swell : 256, o.kind == Moves4::Tone && o.lift > 0.5f, wider);
         if (o.lift > 0.0f) flame(cv, o.x, mouth + 14, fire, f.moves.runMs / 90 % 2, 2);
         put(cv, c.as[Wicker], kBasket, bx, o.lift > 0.0f ? mouth + 22 : kGround + 6 - kBasket.h * 3);
         if (pick == i) flag(cv, e.x + e.w / 2, e.y, trail.wave(), acc);
@@ -259,6 +275,7 @@ void drawAll(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
             case Moves4::Pitch: dashes(cv, o.x - 70, o.x + 70, kMouth - e.h - jr(s * d * kBob), acc, a); break;
             case Moves4::Pump: if (s < 0) dashes(cv, o.x - 70, o.x + 70, kMouth - e.h + jr(d * kPush), acc, a); break;
             case Moves4::Level: dashes(cv, o.x - 70, o.x + 70, kMouth - jr(kSmall[i].h * 3 * (0.80f + 0.20f * s * d)), acc, a); break;
+            case Moves4::Wide: for (int y = kMouth - 130; y < kMouth - 36; y += 15) cv.fill(o.x + s * (kSmall[i].w * art::kPx / 2 + jr(d * kSides * art::kPx)) - 1, y, 3, 9, acc, a); break;
             case Moves4::Pan: for (int y = kMouth - 130; y < kMouth - 36; y += 15) cv.fill(o.home + s * jr(d * kSwing + 72.0f) - 1, y, 3, 9, acc, a); break;
             case Moves4::Space: if (s > 0) ring(cv, o.x, o.y - 92, kRing + jr(kRings * d), acc, a, true); break;
         }

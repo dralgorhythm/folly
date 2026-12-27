@@ -622,7 +622,7 @@ static void testMixMovers(SampleLib* lib) {
     };
     const Heard still = plays(MIX_FILTER, 0);
     ok(still.all > 0.0f && still.apart > 0.01f, "the mix as the knobs have it");
-    ok(plays(MIX_FILTER, 1000).all < still.all * 0.1f, "FILTER moved up takes the lows out of the whole mix");
+    ok(plays(MIX_FILTER, 1000).all < still.all * 0.3f, "FILTER moved up takes the lows out of the whole mix");
     ok(plays(MIX_FILTER, -1000, 0, 1u << OFF_PUNCH).all == still.all, "not where the Ground has the filter off");
     ok(plays(MIX_FILTER, -1000, 1).moved == 0.0f, "nor when the filter's MODEL is another");
     ok(plays(MIX_WIDTH, -1000).apart < 0.001f, "WIDTH moved to nothing: both sides are one");

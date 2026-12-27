@@ -146,6 +146,7 @@ The device's messages say what happened; this page says how. Every page key open
 | two sliders | SHIFT + | anywhere | the whole mix's filter, drive, bits and rate, in gold; the key alone: the lane's |
 | ring with a dot (left) | press | anywhere | opens MOD (MOVERS, ONE MOVER); again: the page before |
 | ring with a dot (left) | hold | anywhere | MOD: + a turned knob: a mover starts to move what the knob sets, and the turn is how far; the knob itself stays (MIX: the lane whose knob it is) |
+| ring with a dot (left) | SHIFT + | anywhere | four movers for the whole mix, in gold; the key alone: the lane's |
 | ring with a dot (middle) | press | anywhere | opens FX (FIRST, SECOND, THIRD); again: the page before |
 | ring with a dot (middle) | hold | anywhere | THROW: + a lane key, the lane full into the shared DELAY while held (SHIFT: REVERB), or what MIX has in their places; the lane key again in the hold latches it, once more lets it go |
 | ring with a dot (middle) | SHIFT + | anywhere | the two effects every lane shares (EFFECT A, EFFECT B), in gold; the key alone: the lane's |
