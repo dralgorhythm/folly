@@ -229,6 +229,8 @@
     X(KitBack, "@ BACK")                                    \
     X(UndoLosesSamples, "UNDO LOSES # SAMPLES")             \
     X(UndoBringsOlderSave, "UNDO BRINGS OLDER SAVE")        \
+    X(EmptyAgain, GLYPH_RING " AGAIN EMPTIES @")            \
+    X(NothingMarked, "NOTHING MARKED")                      \
     X(DeleteAgain, GLYPH_RING " AGAIN DELETES @")           \
     X(DeleteUnreadable, "UNREADABLE: " GLYPH_RING " DELETES")  \
     X(Loaded, "@ LOADED")                                   \

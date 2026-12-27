@@ -41,7 +41,6 @@ struct KeyHolds {
     uint8_t picking = 0;
     int32_t heardTo = -1;                // the step just read as the dot went down: PRINT keeps what was heard then
     int8_t copied = -1;                  // the lane C has just copied, not said yet
-    int8_t clearLane = -1;               // the lane the small ring cleared last
     uint8_t homed = 0;                   // the knobs put back to their start in this hold, a bit each
 };
 

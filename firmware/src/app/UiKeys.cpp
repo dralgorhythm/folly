@@ -312,9 +312,9 @@ bool Ui::turnSpent(int enc) {
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
 bool Ui::verbHere(Key k) const {
     if (ps.shift || ps.held.on || peek_ != Key::Count) return false;
-    if (k == Key::Add) return !temp_.byHand() && ps.mode != Mode::Save && ps.mode != Mode::Record;   // (TEMP held: it keeps the turns, now)
+    if (k == Key::Add || k == Key::Clear) return !(k == Key::Add && temp_.byHand()) && ps.mode != Mode::Save && ps.mode != Mode::Record;   // (TEMP held: the dot keeps the turns, now)
     if (ps.mode == Mode::Song || ps.mode == Mode::Browse || ps.mode == Mode::ProjectM || ps.mode == Mode::Save || ps.mode == Mode::Record) return false;   // (these keys have their own things there)
-    return !(k == Key::Clear && ps.lockOn);
+    return true;
 }
 const char* Ui::verbName() const {
     switch (holds_.verb) {
@@ -355,11 +355,11 @@ void Ui::sayCopied() {
     holds_.copied = -1;
 }
 void Ui::verbTap(Key k) {
-    if (k == Key::Clear) {
-        if (holds_.clearLane != ps.sel) hasClearPress_ = false;
-        holds_.clearLane = (int8_t)ps.sel;
-    }
-    if (k == Key::Add) addKey();   // (on every page: none has another use for it)
+    if (k == Key::Clear) {   // on every page: it asks, by the lane's name, and again empties it
+        Str<24> name;
+        name.num(ps.sel + 1).add(" ").upper(soundName(sound().engine, sound().preset, sound().role));
+        if (!laneHasContent(ps.sel) || confirmed(Ask::Lane, ps.sel, Toast::EmptyAgain, name.c_str())) clearKey();
+    } else if (k == Key::Add) addKey();   // (on every page: none has another use for it)
     else pressKey(k);
 }
 // A lane key right after the verb: as with L, which of the two comes up first says what was meant
@@ -387,7 +387,7 @@ void Ui::verbLane(int i) {
     holds_.verbUsed = true;
     holds_.heardTo = -1;   // (a lane's own press: what it has played by now)
     const int sel = ps.sel;
-    const bool fx = ps.mode == Mode::Fx && k != Key::Add;
+    const bool fx = ps.mode == Mode::Fx && k != Key::Add && k != Key::Clear;
     const int at = fx ? slotPages_.place() : 0;
     ps.sel = i;
     holds_.onLane = true;
@@ -395,15 +395,20 @@ void Ui::verbLane(int i) {
     else if (k == Key::Copy) copyKey();
     else if (k == Key::Paste) pasteKey();
     else if (k == Key::Add) addKey();
-    else {
-        if (holds_.clearLane != i) hasClearPress_ = false;   // (twice is twice on one lane)
-        holds_.clearLane = (int8_t)i;
-        clearKey();
-    }
+    else clearKey();
     holds_.onLane = false;
     ps.sel = sel;
     if (fx) slotPages_.setPlace(at);
     fixPage();
+    dirty();
+}
+
+// The small ring held and three bars: what is marked on the page is taken out, once a hold
+void Ui::takeMarked() {
+    if (holds_.verbDid) return;
+    holds_.verbDid = holds_.verbUsed = true;
+    if (ps.lockOn) clearStepLocks();
+    else if (!(ps.mode == Mode::Song || ps.mode == Mode::ProjectM || ps.mode == Mode::Browse || ps.mode == Mode::Fx || ps.mode == Mode::Mixer || stepMode_.house()) || !pageKey(Key::Clear)) say(Toast::NothingMarked);
     dirty();
 }
 

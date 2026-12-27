@@ -41,7 +41,7 @@ constexpr uint32_t kTurnLitMs = 600;   // a knob's capsule stays lit this long a
 constexpr uint32_t kMapPartMs = 34;    // between two parts of the panel map: a frame
 constexpr uint32_t kPeekMs = 3000;     // SHIFT tapped and nothing else: its picture stays this long, or until the next touch
 constexpr uint32_t kShiftMapMs = 350;  // SHIFT held this long alone draws the panel map (a quick SHIFT + gesture never flashes it)
-constexpr uint32_t kDoubleClearMs = 650, kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
+constexpr uint32_t kDeleteAskMs = 4000, kAskMs = 6000, kBounceMs = 150, kForgetBounceMs = 400, kBusyHoldMs = 10000;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // small helpers
@@ -1044,22 +1044,21 @@ void Ui::keyDown(Key k) {
     if (learnKey(k)) return;
     if (k != Key::Clear) deleteAsked_ = -1;
     if (k != Key::Shift) toasts_.pressed();   // (SHIFT may be half of what the error asks for)
-    if (k != Key::Shift && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift))) letAskGo();   // (the small ring alone is the lane's)
+    if (k != Key::Shift && (k != (ask_ == Ask::Song ? Key::SongK : ask_ == Ask::Forget || ask_ == Ask::Sockets || ask_ == Ask::Ground || ask_ == Ask::Lane ? Key::Clear : Key::Ok) || (ask_ == Ask::Ground && !ps.shift) || (ask_ == Ask::Lane && ps.shift))) letAskGo();   // (the small ring alone is the lane's)
     if (k == Key::Up || k == Key::Down) {
         holds_.pickAt = clock_.nowMs();
         holds_.picking |= k == Key::Up ? 1 : 2;
         if (holds_.verb == Key::Add) holds_.verbUsed = true;   // (the dot, still down, was the slip: nothing is kept)
     }
-    const bool alone = stepMode_.house();   // (a step at a time: each its own UNDO)
     if (k != Key::Shift) stepMode_.usedDown();   // (what is held is held for this key: let go, it is not tapped)
-    if (k == Key::Clear && !ps.shift && !alone) undo_.begin(clock_.nowMs(), Undo::kRunClear + ((uint32_t)(ps.sel + 1) << 8), kDoubleClearMs);   // (again: the same gesture goes further)
-    else if (k != Key::Shift && k != Key::SongK) press();
+    if (k != Key::Shift && k != Key::SongK) press();
     if (k != Key::Shift) shiftUse();
     if ((k == Key::SongK && !(tp_.playing && songOn())) || (onSong() && (k == Key::Ok || k == Key::Clear))) {   // what the take has goes in first: UNDO takes it (while recording, only its last change: undoNow), and a slot takes its own along
         const bool gesture = takeHas() || tp_.draft.n;
         writeTake();
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
     }
+    if (k == Key::Ok && holds_.verb == Key::Clear) { takeMarked(); return; }
     switch (k) {
         case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = peeked == k; layers(); dirty(); return;   // (tapped again: its map goes)
         case Key::Fill:   // momentary: Energy lifts to the bar line while held; SHIFT + FILL drains it (app/Energy.h)
@@ -1137,7 +1136,7 @@ void Ui::keyDown(Key k) {
                 if (onSong()) pressKey(k);
                 else rowMode_.keepThat();
             } else if (k == Key::Add && !temp_.byHand() && (keys_.lit.n || keysLent())) latchKey();   // KEYS: the dot is lit notes', and wherever one still plays it puts them out
-            else if (k == Key::Clear && ps.shift && !onSong() && ps.mode != Mode::Browse && ps.mode != Mode::ProjectM && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
+            else if (k == Key::Clear && ps.shift && ps.mode != Mode::Save && ps.mode != Mode::Record) emptyGroundKey();
             else if (verbHere(k)) verbKeyDown(k);
             else pressKey(k);
             return;
@@ -1785,44 +1784,35 @@ void Ui::pasteKey() {
 
 void Ui::clearKey() {
     if (ps.shift) { say(Toast::UndoIsS); return; }   // (this key only erases)
-    if (ps.lockOn) {
-        const int pos = lockPos();
-        if (pos < 0) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
-        int first = 0;
-        const int n = findLocks(pattern(), pos, &first);
-        {
-            const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
-            clearLocks(pattern(), pos);
-        }
-        if (n) say(n > 1 ? Toast::LocksCleared : Toast::LockCleared, n);
-        else say(Toast::NoLocksOnStep);
-        return;
-    }
     LaneHead& ln = lane();
-    const uint32_t now = clock_.nowMs();
     if (!laneHasContent(ps.sel)) {   // nothing to take, so the undo stays: after a hold it is the whole pattern
         say(Toast::LaneEmpty, ps.sel + 1);
         return;
     }
-    const bool second = (hasClearPress_ && now - lastClear_ < kDoubleClearMs) || (ln.under <= SRC_EUCLID && !ln.over);   // (what is heard is the lane's own: it goes at once)
     Str<40> label;
-    if (second) {
-        label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
-        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
-        std::atomic_signal_fence(std::memory_order_seq_cst);   // (the steps first: none of those that waited under a rhythm is heard on the way)
-        lanePlays(ln, SRC_STEPS);
-        ln.over = 0;
-        ln.rests = 0;
-        tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
-    } else {
-        label.add("EDITS CLEARED");
-        for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
-    }
-    lastClear_ = now;
-    hasClearPress_ = true;
+    label.add("LANE ").num(ps.sel + 1).add(" EMPTIED");
+    for (int i = 0; i < kMaxSteps; ++i) setStepOn(step(ps.sel, i), false);
+    std::atomic_signal_fence(std::memory_order_seq_cst);   // (the steps first: none of those that waited under a rhythm is heard on the way)
+    lanePlays(ln, SRC_STEPS);
+    ln.over = 0;
+    ln.rests = 0;
+    tp_.reseat = (uint16_t)(tp_.reseat | 1u << ps.sel);
     undo_.name(label.c_str());
-    if (second) say(Toast::LaneEmptied, ps.sel + 1);
-    else say(Toast::EditsCleared);
+    say(Toast::LaneEmptied, ps.sel + 1);
+}
+
+// The open lock's step loses its locks
+void Ui::clearStepLocks() {
+    const int pos = lockPos();
+    if (pos < 0) { ps.closeLock(); return; }   // the sequencer switched pattern since settle(): the lock went with it (#57)
+    int first = 0;
+    const int n = findLocks(pattern(), pos, &first);
+    {
+        const AudioHold hold(engine_);   // (the pool shifts under the sequencer)
+        clearLocks(pattern(), pos);
+    }
+    if (n) say(n > 1 ? Toast::LocksCleared : Toast::LockCleared, n);
+    else say(Toast::NoLocksOnStep);
 }
 
 // Nine dots and the small ring, twice: every lane loses its rhythm, its tapped steps and whatever the steps held. The lanes keep their sounds, levels and mutes.

@@ -541,7 +541,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void okKey();   // three bars, where the page has no use of its own for it
     void setDeckFace(int f);
     void rowKey(int key);   // L held + a lane key: that Ground into the song
-    void clearKey();
+    void clearKey();         // the lane in hand is emptied
+    void clearStepLocks();
+    void takeMarked();       // the small ring held + three bars
     void emptyPattern();
     void copyKey();
     void pasteKey();
@@ -751,10 +753,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint8_t fillHold_ = FH_NONE;   // what the FILL key holds, as posted (app/Energy.h)
     bool fillRepost_ = false;      // the queue was full: post it again
     bool fillTaken_ = false;       // the press was in a take, so its release is, REC still on or not
-    uint32_t lastClear_ = 0;
-    bool hasClearPress_ = false;
     // A press that would lose work asks, and again within kAskMs does it; any other key or knob lets the question go (SHIFT may be let go and held again).
-    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets, Ground };
+    enum class Ask : uint8_t { None, Save, Song, Show, Forget, Sockets, Ground, Lane };
     Ask ask_ = Ask::None;
     int askOn_ = 0;                     // what it is about (a slot, the undos there are)
     uint32_t askAt_ = 0;
