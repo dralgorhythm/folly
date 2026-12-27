@@ -139,7 +139,6 @@ fx::lane::Settings holding(core::UnitId effect, int record, int wet) {
     s.rec[record].effect = effect;
     if (const fx::lane::EffectDesc* d = fx::lane::find(effect)) fx::lane::defaults(*d, s.rec[record].v);
     s.rec[record].v[fx::lane::WET] = (int16_t)wet;
-    if (effect == core::unit::LaneStutter) s.rec[record].v[fx::lane::kOwn + 1] = 0;   // EVERY: a catch a beat, so that two seconds hold more than one of LUCK's throws
     return s;
 }
 // The first MODEL that has the value on its page: a value of COMB's alone does nothing in CHORUS
@@ -157,7 +156,9 @@ void slots() {
             fx::lane::Settings as = on;
             const int model = k ? modelWith(d, d.points[k - 1].value) : 0;
             if (model) as.rec[record].v[fx::lane::MODEL] = (int16_t)model;
-            const std::vector<float> alone = model ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700), as);
+            const bool dice = k && d.points[k - 1].value != fx::lane::kNoValue && !strcmp(d.params[d.points[k - 1].value].name, "LUCK");
+            if (dice) { as.rec[record].v[fx::lane::kOwn + 1] = 0; as.rec[record].v[d.points[k - 1].value] = 500; }   // a catch a beat and even odds, so that two seconds hold a throw the wave turns
+            const std::vector<float> alone = model || dice ? withSlots(Mover{}, as) : still, w = withSlots(wave(slotTarget(record, k), 700, dice ? 144 : 96), as);   // count-ok: a beat; and a beat and a half, off the catches
             if (k && d.points[k - 1].value == fx::lane::kNoValue) { ok(w == alone, "a point the effect lacks moves nothing"); continue; }
             if (w == alone) printf("  %s point %d\n", d.name, k);
             ok(w != alone, "a wave reaches a lane effect");
