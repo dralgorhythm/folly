@@ -17,13 +17,13 @@
 
 namespace {
 constexpr float kSr = 44100.0f, kMaxDb = 1.5f;
-constexpr int kN = 44100 * 3, kBlock = 64;
+constexpr int kBlock = 64, kN = 44100 * 3 / kBlock * kBlock;   // three seconds, in whole blocks
 
 // Four hits, 0.5 s apart: a saw at `hz` (0: noise), falling to -60 dB in `sec`.
 std::vector<float> phrase(float hz, float sec) {
     std::vector<float> x((size_t)kN, 0.0f);
     uint32_t seed = 1;
-    for (int i = 0; i < 4 * 24000; ++i) {
+    for (int i = 0; i < 4 * ((int)kSr / 2); ++i) {
         const float t = (float)(i % ((int)kSr / 2)) / kSr;
         seed = seed * 1664525u + 1013904223u;
         const float saw = 2.0f * fmodf(t * hz, 1.0f) - 1.0f, noise = (float)(int32_t)seed / 2147483648.0f;
