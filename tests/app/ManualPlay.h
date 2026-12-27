@@ -1570,7 +1570,7 @@ void readMidi() {
     r.at("`TAUGHT`, the page after `LANES`");
     r.hold("INFO"); r.turn("FILTER", 1); cc(74, 64); r.letGo("INFO");
     r.with("SHIFT", "INFO"); r.press("FACE ON"); r.press("FACE ON"); cc(74, 60); r.is(r.ui->onTaught() && r.says("ROW") == "1/1", "its row"); r.press("LANE DOWN"); r.press("LANE UP"); r.turn("ROW", 1);
-    r.press("CLEAR"); r.is(!r.ui->controllers().count(), "forgotten here too"); r.press("COLOUR"); r.lane(1);
+    r.press("CLEAR"); r.is(r.ui->controllers().count() == 1, "it asks first"); r.wait(500); r.press("CLEAR"); r.is(!r.ui->controllers().count(), "forgotten here too"); r.press("COLOUR"); r.lane(1);
     r.at("the pedal remembers where you went");
     const int home = filter();
     r.hold("TEMP"); r.turn("FILTER", -20);
