@@ -814,6 +814,7 @@ inline const ScreenStateList& screenStates() {
              r.ui->midiKnobs(); r.ui->tick();
          }},   // TAUGHT: the controller that just moved came to its row
         {"taught_none", [](Rig& r) { r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); r.ui->tick(); }},   // ... with nothing taught
+        {"home_out_only", [](Rig& r) { r.pj->sounds[6].out.plays = app::PLAYS_OUT; r.ui->layerDown(6); r.ui->layerUp(6); r.ui->tick(); }},   // the bass is another machine's: shutters, and its key says so
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);
              int row = 0;

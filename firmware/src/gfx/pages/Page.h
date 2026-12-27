@@ -24,6 +24,7 @@ namespace F = fonts;
 constexpr uint32_t kScreenBg = 0x0c0d1c, kInk = 0xf0e8d8, kDim = 0x9a8d7c, kLine = 0x22223e, kLock = 0xd9cf5a, kWarn = 0xe06650;
 constexpr uint32_t kGood = 0x9cc87a, kAmber = 0xe8a640, kDark = 0x0f0b08, kRoVal = 0xb0a593, kStepOff = 0x10122a, kBorrow = 0xd0a0f0;
 constexpr uint32_t kStepB4 = 0x1a1c3c, kCellText = 0xddd3c2, kOffText = 0x756959, kTabLine = 0x2e2c4a, kRowNow = 0x2e2c4a, kWhite = 0xfff6e6;
+constexpr uint32_t kShutter = 0x5a4a78, kSlat = 0x2c2038;   // a lane that only plays another machine (PLAYS, on LANES)
 // letter-spacing in 1/16 px: .02em, .04em, .06em, .1em of 16 px; -.02em of 25 px
 constexpr int kLs02 = 5, kLs04 = 10, kLs06 = 15, kLs10 = 26, kLsVal = -8;
 constexpr uint32_t kShoreLight = 0x201c3a;   // the lightest of the night shore under HOME and the lists: words are read against it
