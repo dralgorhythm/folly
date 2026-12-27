@@ -6,14 +6,13 @@
 #include "app/Ui.h"
 #include "board/Recovery.h"
 
-// The ten lane-key LEDs (one colour each, one MCP23017 on I2C4) and the two 12-segment bars (two more). What they show is app/LedRules.h
-// (shared with the web page); this only writes it. Expander set-up as the stock firmware (led_initialize).
+// The ten lane-key LEDs (one colour each, one MCP23017 on I2C4) and the two 12-segment bars (two more). What they show is app/LedRules.h; this only writes it.
 namespace board {
 
 class Leds {
    public:
     void init();
-    // Main loop; writes only what changed, at most every 20 ms. True when it took the peaks (the caller then clears them).
+    // Main loop; writes only what changed, at most every 20 ms. True when it took the peaks: the caller must then clear them.
     bool update(app::Ui& ui, float peakL, float peakR);
 
    private:

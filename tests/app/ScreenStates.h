@@ -739,7 +739,7 @@ inline const ScreenStateList& screenStates() {
             for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
             pg.slots[2].flags = app::kSlotBorrow;
             r.key(Key::Info); r.key(Key::Right); r.key(Key::Right);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.chordBar = 1; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2; r.tp.queuedFlags = app::kChordBorrow;
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.chordBar = 1;
             r.ui->tick();
         }},
         {"harmony_played", [](Rig& r) {   // a chord played over the second slot: drawn dimmer, with what the slot holds; lanes 3 and 8 play the chords
@@ -750,7 +750,7 @@ inline const ScreenStateList& screenStates() {
             for (int i = 0; i < 4; ++i) { pg.slots[i].degree = deg[i]; pg.slots[i].flags = 0; }
             for (int l = 0; l < app::kLanes; ++l) r.lane(l).pitch = (uint8_t)(l == 2 || l == 7 ? app::Follow::Chord : app::Follow::Free);
             r.key(Key::Info);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 3; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2;
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 3;
             r.ui->tick();
         }},
         {"harmony_stopped", [](Rig& r) {   // stopped: the keys write. Eight chords, the fourth borrowed (too narrow for the word: its name), no lane plays them
@@ -798,7 +798,7 @@ inline const ScreenStateList& screenStates() {
             g.worlds[1].type = core::unit::Sandpile;
             g.prog.length = 3; g.prog.advance = app::ADV_WORLD; g.prog.world = 1; g.prog.channel = 0; g.prog.turnaround = 1;
             r.key(Key::Info);
-            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn; r.tp.queuedSlot = 2;
+            r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 4; r.tp.chordFlags = app::kChordBorrow | app::kChordTurn;
             r.ui->tick();
         }},
         {"project-midi", [](Rig& r) { 

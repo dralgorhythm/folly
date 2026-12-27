@@ -15,7 +15,7 @@ import board_script as bs
 import prs
 
 ROOT = os.path.abspath(os.path.join(HERE, ".."))
-PART_FIXED_PCT = 5.8   # the part's share with no voice sounding but one configured (measured: tools/board_script.py profile, docs/BRINGUP.md)
+PART_FIXED_PCT = 5.8   # the part's share with no voice sounding but one configured (measured: tools/board_script.py profile)
 
 
 def library():

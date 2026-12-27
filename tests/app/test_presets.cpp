@@ -355,7 +355,6 @@ static void testLibrary() {
 
     for (int what = 0; what < 5; ++what) {
         reopen(st);
-        std::vector<uint8_t> saved = st.index;
         const char* why = "";
         if (what == 0) { st.index[st.index.size() / 2] ^= 0x01; why = "a flipped byte"; }
         if (what == 1) { st.index.resize(st.index.size() - 10); why = "a short file"; }
@@ -364,7 +363,6 @@ static void testLibrary() {
         if (what == 4) { st.index.assign(st.index.size(), 0xFF); why = "garbage"; }
         r = reopen(st);
         ok(r.rebuilt && r.count == 4 && presetExists(1000) && strcmp(presetName(30), "Thirty") == 0, std::string("an index with ") + why + " is built again");
-        (void)saved;
     }
     {
         reopen(st);

@@ -20,7 +20,9 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mem_ratchet  # noqa: E402  (its ledger reader is the one home of the table's format)
 
-REPO = "dralgorhythm/drumboy-nemesis"
+# owner/name of this clone's origin, so a renamed repository needs only `git remote set-url`
+REPO = "/".join(re.split("[/:]", re.sub(r"(\.git)?/?$", "", subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "remote", "get-url", "origin"],
+                                                                          capture_output=True, text=True).stdout.strip()))[-2:])
 ARM_JOB = "firmware (ARM"   # ci.yml's ARM job, by the start of its name
 # The host tests that failed on main and on neither PR (2026-12-20 to 22: a saved field against a stored song, a word against its frame, pictures,
 # a control's list, a changed signature). A new kind of pair adds its test here, if it builds from what these build already.

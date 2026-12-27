@@ -11,6 +11,9 @@ python3 tools/run_tests.py tests/build -j4      # every host test, about 3 minut
 tools/check_all.sh --text                       # every check that needs no build, 5 seconds
 ```
 
+**For more than the host tests:** `tools/arm_check.py` fetches the ARM compiler CI uses (Linux x86-64 only, 600 MB, and `qemu-system-arm` from apt). To build the
+firmware yourself, the Arm GNU toolchain, with `ARM_GNU_ROOT` naming its folder (`/usr` with apt's `gcc-arm-none-eabi`). For the browser, Emscripten: `docs/ARCHITECTURE.md`.
+
 **One test**, by the name in the table:
 
 ```sh
@@ -68,7 +71,7 @@ number, songs saved with the old one do not follow: choose the unit again in tho
 
 ## What it may cost
 
-`docs/PERFORMANCE.md` says what is left; `docs/LEDGER.md` holds the limits; the `embedded-perf` skill says how to write to them.
+`docs/PERFORMANCE.md` says how to measure; `docs/LEDGER.md` holds the limits; the `embedded-perf` skill says how to write to them.
 
 | Budget | Limit | Read it with |
 |---|---|---|

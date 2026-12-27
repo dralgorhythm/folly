@@ -3,15 +3,14 @@
 
 #include <stdint.h>
 
-// The codec's waits as times to look at, in place of HAL_Delay (#73): what is due next, asked every pass of the main loop. Dac.cpp does the register
-// writes; this only keeps the clock, so the host tests it (tests/board/test_recovery.cpp).
+// The codec's waits as times to look at, in place of HAL_Delay: what is due next, asked every pass of the main loop. Dac.cpp does the register writes; this only keeps the clock, so the host can test it.
 namespace codec {
 
 enum class Due : uint8_t { Nothing, Outputs, LineInDigital, LineInOpen };
 
 class Settle {
    public:
-    static constexpr uint32_t kVagMs = 400;         // the reference voltage's slow ramp (SMALL_POP): the outputs stay muted until it is up
+    static constexpr uint32_t kVagMs = 400;         // the reference voltage's slow ramp (SMALL_POP): the outputs must stay muted until it is up
     static constexpr uint32_t kRetryMs = 100;       // an unmute that did not hold is tried again: a lost write must not mean a silent board
     static constexpr uint32_t kLineFirstMs = 400;   // the first time the line input also charges its coupling capacitors
     static constexpr uint32_t kLineMs = 100, kDigitalMs = 50;
@@ -33,7 +32,7 @@ class Settle {
         line_ = d == Due::LineInDigital ? Due::LineInOpen : Due::Nothing;
         lineFrom_ = ms;
         lineWait_ = kDigitalMs;
-        charged_ = true;   // (only once the wait is over: a page left sooner starts the long one again)
+        charged_ = true;   // only once the wait is over: a page left sooner starts the long one again
         return d;
     }
 

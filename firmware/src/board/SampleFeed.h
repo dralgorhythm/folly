@@ -7,7 +7,7 @@
 // What the song needs from the card while it plays, a few ms a main-loop pass: its samples, PRISM's wave banks, and the sample someone asked to hear.
 namespace board {
 
-// The sample asked to be heard. heard false: only read (a board session's browsing)
+// The sample asked to be heard. heard false: only read (a board session's browsing).
 void auditionStart(int sample, bool heard);
 bool auditionPump();   // some more of it. True: it has just ended, well or not
 app::Toast auditionProblem();
@@ -19,7 +19,7 @@ void keepLanesSounding();
 void songWaits(const app::Project* pj);
 bool songReady();   // they are in memory, or will not be (no room beside what plays)
 bool songLost();    // the card is out, and one of them is not in memory
-void feedNewSong();   // another project is in: nothing known about the last one's samples holds
+void feedNewSong();   // call when another project is in: nothing known about the last one's samples holds
 
 void loadNeededWaves();
 void wavesChangedAt(uint32_t now);   // a preset or the WAVE knob changed: looked at once the knob has settled

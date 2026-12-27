@@ -8,7 +8,7 @@
 namespace board {
 namespace {
 
-// faces: RIGHT that often; rows: kChorus or none; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back
+// faces: RIGHT that often; rows: kChorus or none; ok: then three bars. knob: the encoder that turns, a detent every `everyMs`, `sweep` detents one way and then back.
 struct View { const char* name; int8_t lane; app::Key key; uint8_t faces, rows; bool ok; uint8_t knob; uint16_t everyMs; uint8_t sweep; bool whole = false, held = false; };   // whole: nine dots with the key, everything's half; held: KNOBS down for as long as it is looked at
 constexpr View kViews[] = {
     {"HOME", 0, app::Key::Lane, 0, 0, false, 5, 50, 40},
@@ -45,12 +45,12 @@ constexpr View kEngines[] = {
     {"STEPS", 6, app::Key::Sub, 0, 0, false, 6, 50, 40},
     {"MIX", 6, app::Key::Mixer, 0, 0, false, 0, 50, 40},
     {"HAND", 6, app::Key::Glob, 0, 0, false, 4, 200, 4},
-    {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones (K11)
+    {"PRISM OSC 2", 6, app::Key::Flt1, 1, 0, false, 0, 50, 40},   // the pages under the first ones
     {"PRISM GRIT", 6, app::Key::Grit, 1, 0, false, 4, 50, 40},
     {"DRUM MORE", 0, app::Key::Flt1, 1, 0, false, 1, 50, 40},
     {"SAMPLER SLICE", 7, app::Key::Flt1, 1, 0, false, 1, 100, 8},
-    {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},   // (a sound it stops on plays in the song: the turns are quicker than that)
-    {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},   // the pages that came with the eighth knobs (K21)
+    {"SOUNDS BRIGHT", 6, app::Key::PartK, 0, 0, false, 6, 200, 12},   // a sound it stops on plays in the song: the turns are quicker than that
+    {"KNOBS HELD", 3, app::Key::Flt2, 0, 0, false, 2, 50, 40, false, true},   // the pages of the eighth knobs
     {"SAMPLER LOOP", 7, app::Key::Flt1, 2, 0, false, 7, 50, 40},
     {"MIX EQ", 6, app::Key::Mixer, 2, 0, false, 0, 50, 40},
     {"ONE MOVER", 0, app::Key::Amp, 1, 0, false, 2, 50, 40},
@@ -64,7 +64,7 @@ constexpr View kEngines[] = {
     {"CABLES, TAUGHT", 6, app::Key::File, 2, 0, false, 0, 200, 4, true},
 };
 struct List { const View* view; int n; };
-constexpr List listOf(ViewTour::Kind k) {   // (the worlds are a registry, not a list)
+constexpr List listOf(ViewTour::Kind k) {
     return k == ViewTour::Engines ? List{kEngines, (int)(sizeof(kEngines) / sizeof(kEngines[0]))} : List{kViews, (int)(sizeof(kViews) / sizeof(kViews[0]))};
 }
 
@@ -88,7 +88,7 @@ void makeViewsScene(app::Project& pj) {
 
 void makeEnginesScene(app::Project& pj) {
     app::makeStressProject(pj);
-    const app::Sound sampler = pj.sounds[cap::kLanes - 1];   // (one that has a sample)
+    const app::Sound sampler = pj.sounds[cap::kLanes - 1];   // one that has a sample
     app::makeDemo(pj);
     for (app::Sound& s : pj.sounds) s.mute = 0;
     constexpr core::UnitId kOnLane[] = {core::unit::Drum, core::unit::Metal, core::unit::Modal, core::unit::Fm, core::unit::Grain, core::unit::String, core::unit::Prism};
@@ -114,7 +114,7 @@ void ViewTour::open(app::Ui& ui) {
     if (v.whole) ui.keyDown(app::Key::Shift);
     tap(ui, v.key);
     if (v.whole) ui.keyUp(app::Key::Shift);
-    const bool walks = v.key == app::Key::Info && v.faces;   // (HARMONY's arrows walk its jetty: nine dots with them for INFO's pages)
+    const bool walks = v.key == app::Key::Info && v.faces;   // HARMONY's arrows walk its jetty: nine dots with them for INFO's pages
     if (walks) ui.keyDown(app::Key::Shift);
     for (int i = 0; i < v.faces; ++i) tap(ui, app::Key::Right);
     if (walks) ui.keyUp(app::Key::Shift);

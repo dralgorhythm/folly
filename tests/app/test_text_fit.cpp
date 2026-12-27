@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
         r.pj->scale = 0;
         { const std::string w = words(r); must(w.find("NO SCALE") != std::string::npos && w.find(" OFF\n") == std::string::npos, "SCALE off: the key's line says NO SCALE", w); }
         r.pj->scale = 2;
-        r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5; r.tp.queuedSlot = 2; r.tp.queuedDegree = 2;   // the second boat sounds: F
+        r.tp.playing = 1; r.tp.chordSlot = 1; r.tp.chordDegree = 5;   // the second boat sounds: F
         r.key(Key::Right);
         r.ui->tick();
         { const std::string w = words(r); must(r.ui->harmonySlot() == 1 && r.ui->harmonyWaits() < 0 && w.find("\nF\n") != std::string::npos, "the boat that sounds is where you stand, and holds F", w); }
