@@ -5,105 +5,71 @@ description: Build, test, goldens, CI tiers and merging in this repo. Use when b
 
 # verify-and-ship
 
-## Overview
+How a change goes in: `docs/WORKFLOW.md`. Set-up on a new machine, and which test proves which change: `docs/CHANGING.md`.
 
-The one feedback loop every change passes through in Nemesis. The repo's whole safety
-net is `tools/check_all.sh` plus the golden screen gate — this skill is how to run
-them, read them, and ship. Canonical process doc: `docs/WORKFLOW.md`.
+## The loop, from fast to slow
 
-## The loop (inner → outer)
-
-1. **Edit.** Smallest change that advances one concern.
-2. **Build + host tests** (seconds–minutes, your inner loop). First, on a fresh machine: `apt-get install -y ccache qemu-system-arm` (after
-   `apt-get update`). What was compiled once in a folder is then not compiled again.
+1. **One test** (seconds once compiled):
    ```sh
-   cmake -S tests -B tests/build && cmake --build tests/build -j4   # as many at once as you have cores: a bare -j starts hundreds, and runs out of memory
-   ctest --test-dir tests/build --output-on-failure
+   cmake -S tests -B tests/build      # once; again after adding a file
+   cmake --build tests/build -j4 --target views_test && ctest --test-dir tests/build -R '^views$' --output-on-failure
    ```
-3. **The gate**, what a pull request waits for (a minute and a half once compiled; the first compile takes some minutes more, so run it in the background):
+   The target is the test's name with `_test` after it. The tests of `core`, `worlds` and `engines` use one name for both: `worlds_test_loom`, `engines_test_drum`.
+   The few others: `tests/CMakeLists.txt`. `-j` takes a number: bare, it starts hundreds of compilers and runs out of memory.
+2. **The gate**, what a pull request waits for (a minute and a half once compiled; the first compile takes some minutes, so run it in the background):
    ```sh
    tools/check_all.sh --quick     # the host tests that share one build of the firmware, and the content's data
+   tools/check_all.sh --text      # only what needs no build: 5 seconds
    ```
    A changed preset, kit or sample adds three minutes: every sound is measured, and `tools/sound_places.py gen` rewrites the places that moved.
-   Working on a staged option or a scene? Run the test that is about it too (the gate adds one whose source you edited): `REST` in
-   `tools/test_part.py` names what the gate leaves to `main`, and `tools/check_all.sh --part rest` is all of it.
-4. **ARM gate** (any firmware code; 5.5 min the first time on 4 cores: it fetches 600 MB, builds twice and counts both; after that the compile and about 2 min):
+   What the gate leaves to `main` is `REST` in `tools/test_part.py`; `tools/check_all.sh --part rest` runs it. Changing a staged option or a scene? Run the test about it too.
+3. **ARM gate**, for any firmware code (5.5 minutes the first time on 4 cores, with a 600 MB download; then the compile and about 2 minutes). Linux x86-64 only, needs `qemu-system-arm`:
    ```sh
-   tools/arm_check.py --seed      # CI's ARM job with CI's gcc: memory, QEMU counts, ITCM; re-seeds your ledger rows
+   tools/arm_check.py --seed      # CI's ARM job with CI's compiler: memory, instruction counts, ITCM; writes the ledger rows you moved
    ```
-   **Full gate** (before a release, `docs/RELEASE.md`): `tools/check_all.sh`, which adds WASM and headless Chrome.
-   A step whose toolchain/artifact is absent (no `web/www/drumboy.wasm`, no
-   `firmware/build`) **fails** the run; `--allow-skip` accepts a partial run, which is not
-   a pass for the target you skipped. Toolchains: `ARM_GNU_ROOT` (firmware; apt's
-   `gcc-arm-none-eabi` with `ARM_GNU_ROOT=/usr` works), Emscripten (web). See `docs/BRINGUP.md`.
-   **Long random play** (a change to the sequencer, the engines, UNDO, TEMP or a load): `tools/long_play.sh 10` plays everything at random for ten
-   minutes under the sanitizers and prints the shortest list of actions for each failure. `ctest -R long_play` is a minute of it.
-5. If red → fix → back to the smallest step that was green. If green → ship.
+4. **Everything** (before a release, `docs/RELEASE.md`): `tools/check_all.sh`, which adds the WASM build and headless Chrome. A step whose toolchain is missing
+   **fails** the run; `--allow-skip` accepts a partial run, which is not a pass for the target you skipped. Toolchains: `ARM_GNU_ROOT` for the firmware (`/usr` with apt's `gcc-arm-none-eabi`), Emscripten for the web.
 
-## The gates (read the CI log, not just the badge)
+**Long random play**, for a change to the sequencer, the engines, UNDO, TEMP or a load: `tools/long_play.sh 10` plays at random for ten
+minutes under the sanitizers and prints the shortest list of actions for each failure. The test `long_play` is a minute of it.
 
-- **What CI runs.** On a PR: the change detector (a docs-only PR stops there), the gate above, and the ARM link with its memory and QEMU counts when
-  an input changed; the WASM build and Chrome only when the PR edits them. On `main`, at most once an hour: all of that, the tests the gate leaves out,
-  every sound measured, the staged options, the WASM build and the site in Chrome, each when its inputs haven't passed yet. A red `main` reverts the
-  culprit or opens a "main is red" issue; merges wait only while the gate or the ARM job is what's red. Starting `ci.yml` by hand on your branch runs everything there. Don't push just to re-run CI:
-  minutes are paid for.
-- **A new test joins the gate by itself.** One that turns a staged option on goes to `main` by itself. It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
+## What CI checks
+
+- **On a pull request:** the gate, and the ARM build with its memory and instruction counts when an input changed; the WASM build and Chrome only when the change edits them. A docs-only change stops after the text checks.
+- **On `main`, at most once an hour:** all of that, the tests the gate leaves out, every sound measured, the staged options, and the site in Chrome. A red `main` reverts the
+  culprit or opens a "main is red" issue, and merges wait while the gate or the ARM job is what's red. One owner repairs it, in one pull request merged with `--fix`: don't copy the fix into yours.
+  If yours was reverted, fix it and open a new one.
+- Starting `ci.yml` by hand on your branch runs everything there. Don't push just to run CI again: minutes are paid for.
+- **A new test joins the gate by itself.** It goes in `REST`, with the reason, only when it needs the firmware compiled its own way or takes over 20 s.
   Before writing one, ask what would have to break for it to fail, and whether a test there already fails then.
-- **A check on `main` compares against a fixed base**: the last commit `main` passed on
-  (`MAIN_GREEN`) or its own parent (`HEAD^1`), never the moving `origin/main`, or a later merge makes an
-  earlier commit's run falsely red. PRs use the base commit their merge ref was built on (`pull_request.base.sha`).
-- **Goldens of every kind** (screens, LCD stream, audio renders within stored tolerance, hit
-  lists `(tick, lane, vel, rank)`) follow the rule below: unchanged, or regenerated on purpose, with the reason in the pull request.
-- **Ledger.** `docs/LEDGER.md` holds a budget per owner per region. A floor not yet met is a
-  ratchet: the region may not get worse than `main`. Loosening a budget takes a reason in the pull request,
-  beside the cost delta its template asks for (`tools/arm_check.py` prints it).
-- **Kernels rows** stop a kernel that got slower: more than 3% over its row by your own step, 10% in all, or past its absolute ceiling
-  (`## Kernel ceilings`). Make it cheaper, or write the row and say what it buys. A cheaper one is a warning, and `tools/arm_check.py --seed`
-  writes the rows your change moved; leave the others alone.
+- **A check on `main` compares against a fixed base:** the last commit `main` passed on (`MAIN_GREEN`) or its own parent, never the moving `origin/main`.
+- **Budgets** (`docs/LEDGER.md`): a kernel fails when your step makes it more than 3% dearer, when it is 10% over its row, or over its ceiling. Make it cheaper, or let `tools/arm_check.py --seed`
+  write the row and say what it buys. A looser budget has its reason in the pull request.
 
-## Golden screen gate
+## Goldens
 
-`tests/app/golden/*.png` pins what every screen state renders. Refactors must keep it
-green **with no change to the references**.
+`tests/app/golden/*.png` holds what every screen draws. The LCD stream, the audio renders and the hit lists have goldens too. A refactor leaves them all unchanged. A change that means to move one writes it again:
 
-- A change that *means* to change pixels (new/edited screen) regenerates them and
-  **says so in the PR**:
-  ```sh
-  DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test   # rewrites golden/*.png and *.hash
-  ```
-- Then `git diff` the PGMs so the pixel change is reviewable. Do not regenerate to
-  "make it pass" a change that wasn't supposed to move pixels — that hides a bug.
+```sh
+DBOY_UPDATE_GOLDEN=1 tests/build/screens_golden_test   # writes the .png and .hash files that changed
+```
 
-## Gotchas this catches (and one it doesn't)
+Look at the changed PNGs, and give the reason in the pull request. Never regenerate to make a check pass: a picture you didn't mean to change is a bug.
 
-- **Preset/wavetable data** is regenerated and diffed; if it rewrote `content/`, look
-  at `git diff` — your generator inputs changed.
-- **Rounding:** host programs round `a*b+c` twice (`-ffp-contract=off`, `tests/CMakeLists.txt`), as the browser does, so the exact sound goldens
-  hold on the one build every test shares. The board fuses the two: `audio_golden_fused`, on `main`, holds that sound to the same goldens at 60 dB, and a curve
+**The manual's pictures** are drawn from the same screens and can go stale when one changes. That fails nothing until a release, when they are drawn again (`docs/RELEASE.md`).
+
+## Gotchas
+
+- **Preset and wavetable data** is made again and compared. If a check rewrote `content/`, your generator's inputs changed: look at `git diff`.
+- **Rounding:** host programs round `a*b+c` twice (`-ffp-contract=off`), as the browser does. The board fuses the two: `audio_golden_fused`, on `main`, holds that sound to the same goldens at 60 dB, and a curve
   on a screen may differ from the board's by a few pixels.
-- **Not caught by `check_all.sh` on macOS:** a missing `<cmath>`/`<math.h>` include
-  that only breaks the Linux build. Add includes yourself; confirm on another system.
-- **Label shared WAVs.** Name the binary and commit beside any WAV shared for ears. The host renders (`render_song`, `demo_listen`) play the board's engine lanes.
+- **A WAV shared for ears** names the binary and commit that made it.
 
-## Firmware / hardware-touching changes
+## What only the board can prove
 
-`check_all.sh --quick` (and CI) cannot see the board. For anything under `firmware/src/board`,
-`memory/`, `platform/`, the linker script, NVIC/DMA/MPU/clock config or a perf claim:
+No check here sees the board. For `firmware/src/board`, `memory/`, `platform/`, the linker script, interrupts, DMA, MPU, clocks or a claim about speed:
 
-- Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md` (DMA reach, cache
-  alignment, NVIC levels, no I2C/LCD/FatFs in ISRs, flash ceiling) and say so in the PR.
-- Prove it at the highest layer that can see it (`docs/BOARD_TESTING.md` § The line); add the board steps as
-  a file in `docs/board_checks/` and to the PR.
-- If only the board can prove it, **stage it**: a CMake option defaulting OFF, A/B on the board
-  (the `NEMDIAG.TXT` `staged` line names the build), and a one-line PR flips the default when its
-  check passes. Board macros used by files the host tests also compile (e.g. `Card.cpp`) need an
-  `#ifndef` default.
-- Perf changes carry a before/after DWT number (`tools/board_bench.py` / DebugHook mailbox);
-  name the playbook step used. No board run ⇒ list it under **Not checked (only on the board)**,
-  with the exact step to run.
-
-## Shipping
-
-`docs/WORKFLOW.md` has the steps; merge as soon as your checks are green and a named review is in. While `main` is red, one owner (the
-integrator, unless the "main is red" issue names another) lands the fix in one PR with `--fix`: don't copy it into yours, retry once main is
-green. If a bot says your PR was reverted, fix it and open a new one.
+- Check it against the **Hard Hardware Contract** in `docs/HARDWARE_AUDIT.md`.
+- **Stage it:** a CMake option, default OFF, with a file in `docs/board_checks/`. A one-line pull request turns it on when its check passes (`docs/BOARD_TESTING.md`).
+  A board macro in a file the host tests also compile (`Card.cpp`) needs an `#ifndef` default.
+- A claim about speed carries a DWT number from the board before and after (`tools/board_bench.py`). Without a board run, say in the pull request what is unproven, with the exact step to run.

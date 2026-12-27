@@ -1,30 +1,18 @@
 # Memory ledger
 
-What each memory region of the board firmware may spend, checked on every pull request by `tools/mem_ratchet.py`
-in CI's ARM job (the PR's link against its base's, same runner, same toolchain).
-
-Who owns what: the board deputy owns the measured numbers, the build-order deputy owns the budgets, the audit
-deputy owns the floors and the ratchet rules. **Loosening a number here (a larger growth, a smaller floor, a row
-removed) needs its reason in the pull request.**
+What each memory region, screen and kernel of the board firmware may spend, checked on every pull request in CI's ARM job and host tests (`tools/arm_check.py` here).
+**Loosening a number (a larger growth, a smaller floor, a higher budget or ceiling, a row removed) needs its reason in the pull request.**
 
 ## Rules
 
-For each region, `delta` is the PR's used bytes minus its base's, and `free` is region size minus used.
+For each region (`tools/mem_ratchet.py`), `delta` is the used bytes minus the base's, and `free` is region size minus used.
 
 1. **Growth.** `delta` may not exceed the region's growth per PR.
 2. **Floor, once met, holds.** If the base has at least `floor` bytes free, the PR must too.
-3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, the PR may not use more than
-   the base (`delta <= 0`), so the region only gets better until a merge lifts it over the floor.
-4. **ITCM has no free-bytes floor.** `tools/board_cost.py --itcm` picks the functions that whole songs' dearest blocks
-   wait for, with and without effects, up to `gen_itcm.py`'s `--budget`, and `tools/gen_itcm.py` says what that does to each engine, World and
-   effect alone; the rest of the 64 KB is free on purpose and is spent
-   by raising the budget with a reason and a board row. Its gate is that the ITCM region's used bytes fit that
-   budget (the default in `gen_itcm.py`, read from there), and a layout tripwire: `tools/itcm_cover.py` walks the call graph from the render
-   and every per-segment entry reached through a pointer (engine rows, COLOUR) with gen_itcm's own rules, and holds the
-   HOT_FIRST bytes placed in ITCM to the line below: more than 512 B under fails (a rename that left the voice in flash,
-   #285 on v10: 23.7 KB to 8.3 KB). More than 512 B over is a warning: raise the line.
-   A real shrink lowers the line, with the reason. The share and the hot code in flash are reported, not gated:
-   cached flash is as fast for a hot loop (K0, K3B, K6C).
+3. **Floor not yet met is a ratchet.** If the base has less than `floor` free, `delta <= 0`.
+4. **ITCM has no free-bytes floor.** What it holds must fit `gen_itcm.py`'s default `--budget`; `tools/board_cost.py --itcm` picks the functions. `tools/itcm_cover.py` also walks the call graph from the render
+   and holds the hot bytes placed in ITCM to the line below. More than 512 B under fails: a renamed function would leave the voice in flash with every count unchanged.
+   More than 512 B over is a warning: raise the line. A real shrink lowers it, with the reason.
 
 ITCM hot bytes placed: 11172 B
 
@@ -32,9 +20,7 @@ Samples' room, at least: 5076 KB
 
 The samples and the recordings get the SDRAM that is left when all else has its own (`Card::allocate`). `tools/sample_room.py` runs the start-up in an
 emulated core and fails under the line above; `--spends` says who took what. 1 MB is 12 s of mono recording, and three of the heaviest kits may be wanted
-at once (4.3 MB: the one that plays, the next slot's, the waiting song's). A PR that needs the room lowers the line, with the reason in the pull request.
-
-The numbers are bytes. SDRAM is not a link-time region: what counts there is the samples' room, above.
+at once (4.3 MB: the one that plays, the next slot's, the waiting song's).
 
 ## Regions
 
@@ -48,16 +34,20 @@ The numbers are bytes. SDRAM is not a link-time region: what counts there is the
 | RAM_D3 | - | - | its first 2 KB are not cached, for transfers. The rest holds the code of COLOUR, TAPE and three Worlds (13.8 of 14 KB, `platform/d3_code.ld`). (What is copied on stands 0.7 KB over a step of 16 KB: more than that taken out of ITCM and RAM_D1 to D3 costs the samples 16 KB, and `tools/sample_room.py` fails.) Longer tails and more voices, which had an eye on both, stay in SDRAM |
 | ITCMRAM | - | - | gate: used bytes fit `gen_itcm.py --budget` (rule 4) |
 
-SDRAM spends (their sum is gated, by the samples' room; the heap never frees and is sealed after start-up, `memory/SdramHeap.h`, so each is taken once at boot): PRISM's card banks (audio::WaveBanks, #368): 24 slots × 32 KB (64 frames × 257 int16 = 32,896 B a slot), with its directory and names 794,860 B (`main.cpp` holds it); taken only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`, before the samples' share is sized. Audio reads a slot only through a live Ref (even generation, id set after the bank is fully written). The song that waits for its bar line, then the one that left (`Transport::song.other`, `app/SongSwap.h`): one `Project`, 167,304 B (sizeof), taken in main() with the staged kit. The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB = 1,572,864 B, taken in `FxSection::init`, before the samples' share is sized, whether or not a song uses them. The sound pages read (fx/lane/LaneScope.h, #1241): 2,048 int16 for each of ten lanes and the mix, 45,056 B, taken in FxSection::init; written only while a page asks. What FX keeps of the steps' locks of the effects it passes, and SOUNDS' TYPE of the lane's own engine (`app/HeldLocks.h`, one for both): as many as sixteen full Grounds hold, 65,536 B in the Ui. What is unpacked at start-up (`memory/Packed.h`), 1 MB at the end: texts, tables, the pages' and panel's code, and 58 KB that stay there after they are copied to ITCM.
+What takes SDRAM, each once at start-up (the heap never frees and is sealed after it, `memory/SdramHeap.h`); the samples' room gates the sum:
+
+- PRISM's card banks (`audio::WaveBanks`): 24 slots of 32 KB, 795 KB with the directory, only when the card has `/FOLLY/PACKS/PRISM/BANKS.NPK`.
+- The song that waits for its bar line, then the one that left (`app/SongSwap.h`): one `Project`, 167 KB.
+- The lines of the lanes' own effects (`cap::kLaneFxRunning` of `cap::kFxLineBytes`): 12 x 128 KB, whether or not a song uses them.
+- What the sound pages read (`fx/lane/LaneScope.h`): 45 KB.
+- What FX and SOUNDS keep of the steps' locks they pass (`app/HeldLocks.h`): 64 KB, as many as sixteen full Grounds hold.
+- What is unpacked at start-up (`memory/Packed.h`), at the end of the SDRAM: `PACKED_BYTES` in `firmware/CMakeLists.txt`.
 
 ## Screens
 
-The bus cost of the worst frame of each view **while playing**, in tiles (32 x 20 px): the board's `Lcd::present()` sends each
-changed tile as the window around what changed in it, so a frame costs its pixels sent plus 24 a window (the window's set-up), over 664
-(a whole tile, so a whole tile still counts 1); the test also prints how many tiles changed. Counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`: two bars at 30 frames a second; the frame of a key press is exempt; the
-FILTER row turns an encoder every frame). Design L19 sets the direction: about 60 tiles a frame during play, no idle
-animation. **Budgets ratchet down only**: lower a row when a change beats it (the test prints the new number); raising
-one takes a reason in the pull request.
+The bus cost of the worst frame of each view **while playing**, in tiles (32 x 20 px). A frame costs its pixels sent plus 24 for each window's set-up, over 664,
+so a whole tile counts 1. Counted by the board's own presenter on the host's fake bus (`tests/app/test_screen_budget.cpp`): two bars at 30 frames a second, without the frame of a key press.
+Aim for about 60 tiles while playing and no idle animation. When a change beats a row, lower it: the test prints the number.
 
 <!-- tests/app/test_screen_budget.cpp reads this table: view, budget (the worst frame's bus cost, in tiles). -->
 | View | Budget (tiles) | Today |
@@ -150,11 +140,11 @@ one takes a reason in the pull request.
 ## Kernels
 
 Instructions per audio block (`I2S_BLOCK_SIZE` frames) per kernel on the Cortex-M7 as QEMU runs it
-(`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). Deterministic, so gated exactly:
-**a change that moves a kernel more than 3% against main, past 3% of its row, fails**, up or down (write the row in that PR: a row that lags stops gating), and so does the change that takes one more than 10% off its row, however small its step. A smaller step prints and is not written: two changes that each move one total by a little then never conflict here.
-**A row is a gate, not the measurement:** what a kernel costs today is the count the ARM job prints for main. Instructions, not cycles: the board deputy's
-DWT runs give the per-kernel ratio to cost units. A kernel without a row fails until its row is added, and so does an engine or world in the registries that no row measures. The rows are CI's
-numbers (the ARM job's apt toolchain on ubuntu-26.04); another arm-none-eabi-gcc counts a few percent differently.
+(`tools/qemu_kernels.py`: mps2-an500, `-icount`, the firmware's own objects and flags). They repeat exactly. They are not cycles.
+
+- **Fails:** a change whose own step makes a kernel more than 3% dearer and leaves it more than 3% over its row; the change that takes one past 10% over its row; a kernel, engine or World with no row; a row no kernel measures.
+- **Warns:** a cheaper kernel, and small steps that add up. Leave rows your change did not move alone: two changes that each move a total a little then never conflict here.
+- `tools/arm_check.py --seed` writes the rows with the compiler below. Another counts a few percent differently.
 
 Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 
@@ -324,9 +314,7 @@ Toolchain: `arm-none-eabi-gcc (15:14.2.rel1-1) 14.2.1 20241119`
 
 ## Kernel ceilings
 
-Absolute limits on peak rows, because a peak can creep inside the 3% a change may take. `tools/qemu_kernels.py --check` fails a kernel over its
-ceiling, whatever its row says. Raising a ceiling is a loosening: a note to the integrator first (who owns this table) and
-a reason in the pull request.
+Absolute limits on peak rows, because a peak can creep inside the 3% a change may take. A kernel over its ceiling fails, whatever its row says.
 
 | Kernel | Ceiling | Why |
 |---|---|---|
@@ -355,5 +343,4 @@ a reason in the pull request.
 
 ## Not gated
 
-What an engine's voice or a lane's effect costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` and `lane_costs.cpp`; what CI costs is `tools/ci_minutes.py`.
-What a card measured is in the log in `docs/BOARD_TESTING.md`.
+What an engine's voice or a lane's effect costs is its `cost()`, held to the emulator by `tests/qemu/costs.cpp` and `lane_costs.cpp`. What a card measured: the log in `docs/BOARD_TESTING.md`.
