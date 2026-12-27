@@ -386,6 +386,8 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint16_t lastBarPos_ = 0;               // world zero's bar position at the last block that read it (a fall is a bar line)
     bool barPosValid_ = false;              // the last block read it (else no bar line is claimed)
     void updateMovers(int frames);
+    void readForMovers(MoverHost::Block& b, int frames);
+    void updateMixMovers(MoverHost::Block& b);
     void layBend(int p);
     void moverHit(int p, const app::NoteStart& ns);
     void layDuck(int p);

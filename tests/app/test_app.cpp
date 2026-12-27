@@ -2210,6 +2210,14 @@ static void testMixMovers() {
     ok(mix[0].target == MIX_FILTER && mix[0].depth == 200 && s.movers[0].source == MSRC_OFF, "a turn moves the mix, and no lane");
     r.undoes();
     ok(!mix[0].depth, "UNDO takes it back");
+    r.ui->keyDown(Key::Spare);
+    const std::string behind = r.label(1);
+    r.ui->turn(1, 1);
+    r.ui->keyUp(Key::Spare);
+    ok(behind == "TO" && isMixTarget(mix[1].target) && mix[1].target != MIX_FILTER && s.movers[1].source == MSRC_OFF, "KNOBS held: TO, of the mix's: " + behind);
+    mix[1] = Mover{};
+    r.ui->turn(0, 1);
+    r.undoes();
     r.key(Key::Right);
     ok(r.ui->wholeMix() && r.label(0) == "TO" && r.val(0) == "FILTER", "the arrows open the one turned last");
     std::string to, from;
