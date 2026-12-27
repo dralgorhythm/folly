@@ -39,7 +39,7 @@ __attribute__((noinline)) void Ui::writeCables() {
 
 // What the sockets have to say on any page: another machine pressed START and nobody listens, or the two MIDI sockets are cabled together
 void Ui::cablesTick() {
-    if (tp_.startsIgnored != startsIgnored_) { startsIgnored_ = tp_.startsIgnored; say(Toast::StartIgnored); }
+    if (tp_.startsIgnored != startsIgnored_) { startsIgnored_ = tp_.startsIgnored; say(tp_.wires.get(Wire::ClockIn) ? Toast::FollyLeads : Toast::StartIgnored); }
     if ((tp_.midiLoops != 0) != loops_) { loops_ = !loops_; if (loops_) say(Toast::OutIsIn); dirty(); }
 }
 

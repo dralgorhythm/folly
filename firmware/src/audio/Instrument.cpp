@@ -749,9 +749,9 @@ DBOY_COLD void Instrument::releaseHeld(MidiHeld& m) {
 static constexpr uint32_t kPulseFrames = 220;   // 5 ms
 static constexpr int kTicksABeat = 24;          // count-ok: MIDI's
 
-bool Instrument::sendOwn(const uint8_t* b, int n) {
+bool Instrument::sendOwn(const uint8_t* b, int n, bool passed) {
     if (!midiOut_ || !midiOut_(b, n)) return false;
-    echo_.sent(b, n, (uint32_t)clock_);
+    echo_.sent(b, n, (uint32_t)clock_, passed);
     return true;
 }
 
@@ -1089,7 +1089,7 @@ DBOY_COLD void Instrument::passThru(const midi::Event& e) {
         if (out >= midi::kMaxNotesOut) return;
     }
     const uint8_t m[3] = {midi::Echo::statusOf(e), e.data1, e.data2};   // count-ok: a MIDI message
-    if (!sendOwn(m, e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3)) return;
+    if (!sendOwn(m, e.type == midi::Type::ProgramChange || e.type == midi::Type::ChannelPressure ? 2 : 3, true)) return;
     if (start) ++thruOn_;
     else if (end && thruOn_) --thruOn_;
 }
@@ -1161,7 +1161,7 @@ DBOY_COLD void Instrument::takeMidi() {
                 else sinceTick_ = 0;
                 break;
             case midi::Type::Start:
-                if (!follows()) { if (!tp_->playing && clockIn_) tp_->startsIgnored = (uint8_t)(tp_->startsIgnored + 1); break; }
+                if (!follows()) { if (clockIn_ && (!tp_->playing || (source_ != 1 && tp_->wires.get(app::Wire::ClockIn)))) tp_->startsIgnored = (uint8_t)(tp_->startsIgnored + 1); break; }
                 sendByte(0xFA, true);
                 outOn_ = true;
                 if (!tp_->playing) {   // (else as it was: PLAY waited for this, or it starts over)

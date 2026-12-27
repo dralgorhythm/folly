@@ -190,7 +190,7 @@ struct Transport {
     volatile int32_t startAt = -1;     // the song is entered here instead, in steps from its first slot (a clock outside that says where it is, or goes on). The run that starts takes it
     Wires wires;                       // how the sockets are used: the instrument's, not the song's (app/Wires.h). The main loop's
     volatile uint8_t midiLoops = 0;    // MIDI OUT is cabled into MIDI IN (midi/Echo.h). These two are the audio interrupt's
-    volatile uint8_t startsIgnored = 0;   // counted: another machine's START while CLOCK IN ignores it
+    volatile uint8_t startsIgnored = 0;   // counted: another machine's START that does nothing: CLOCK IN ignores it, or Folly plays and leads
     // The last note MIDI IN brought: its channel (1..16) << 16, its lane + 1 (0: no lane is that note) << 8, and the note, in one word; and a count, for the
     // same key again. The audio interrupt's
     volatile uint32_t heardNote = 0;

@@ -184,7 +184,7 @@ static void testListens() {
 static void testVelBright() {
     int16_t v[metal::kParams];
     std::memcpy(v, presetValues(metal::kDesc, "CYMBAL"), sizeof v);
-    const auto bright = [&](int vel) { enginehost::Lane L(metal::kDesc, v); return centroid(enginehost::play(L, {{0, vel, 60}}, ms(200)), ms(100)); };
+    const auto bright = [&](int vel) { enginehost::Lane L(metal::kDesc, v); return centroid(enginehost::play(L, {{0, (uint8_t)vel, 60}}, ms(200)), ms(100)); };
     const double hard = bright(127), soft = bright(40);
     CHECK(std::fabs(soft / hard - 1.0) < 0.01);   // at rest velocity is loudness alone
     v[metal::VEL_BRIGHT] = 1000;

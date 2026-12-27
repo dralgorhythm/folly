@@ -43,7 +43,7 @@ screen. A held key ends on the lane where it began.
 ## Who leads
 
 CLOCK IN on `FOLLOW` listens to the MIDI IN socket's clock, PULSES IN on `FOLLOW` to the SYNC IN socket's pulses. Both start on `IGNORE`, because many keyboards send
-a clock all the time; a START that comes in then is told on screen (`MIDI START IGNORED`). **Whoever starts first leads, until STOP:**
+a clock all the time; a START that comes in then is told on screen (`START IGNORED: CLOCK IN`). **Whoever starts first leads, until STOP:**
 
 - The other machine's START leads Folly.
 - PLAY joins a MIDI clock that is running already. With none there, Folly plays by itself and leads.

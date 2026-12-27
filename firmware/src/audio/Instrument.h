@@ -552,7 +552,7 @@ class Instrument : public AudioRenderer, public app::NoteSink {
     uint8_t patches_[app::lim::kMidiCh.hi] = {};   // the patch each channel was told last (0: none)
     int patchLane_ = 0;
     int thruOn_ = 0;    // the notes THRU has sent on and not ended
-    bool sendOwn(const uint8_t* b, int n);
+    bool sendOwn(const uint8_t* b, int n, bool passed = false);
     void passThru(const midi::Event& e);
     bool keysOnScreen(int ch) const;
     void sendNoteOff(int ch, int note) { const uint8_t m[3] = {(uint8_t)(0x80 | (ch - 1)), (uint8_t)note, 0}; sendOwn(m, 3); }   // count-ok: a MIDI message

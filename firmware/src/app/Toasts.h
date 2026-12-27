@@ -69,7 +69,8 @@
     X(ReadOnly, "@ IS ONLY SHOWN")                           \
     /* the transport, patterns and lanes */                 \
     X(WaitingSync, "WAITING FOR SYNC")                      \
-    X(StartIgnored, "MIDI START IGNORED")                  \
+    X(StartIgnored, "START IGNORED: CLOCK IN")         \
+    X(FollyLeads, "FOLLY LEADS: STOP FIRST")               \
     X(OutIsIn, "OUT GOES INTO IN")                         \
     X(SongChangeOff, "SONG CHANGE IS OFF")                  \
     X(StayingOn, "STAYING ON GROUND #")                      \
