@@ -525,6 +525,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void pasteKey();
     void addKey();
     void soloLane(int lane);   // MIX, SHIFT + its key: heard alone, with the others picked so; again: not
+    void soloTakes(uint16_t lanes, int lane) override;
     uint16_t soloHeard() const;
     uint16_t solo_ = 0;        // a bit per lane picked
     void muteLane(int lane, bool now);   // flip its mute: on the bar line, `now`: on the next step; stopped: at once

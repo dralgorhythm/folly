@@ -64,6 +64,7 @@ struct StubPanel : Panel {
     bool keyPressed = false;
     void setMode(Mode m, int) override { modeSet = (int)m; }
     void goBack() override { ++backs; }
+    void soloTakes(uint16_t, int) override {}
     bool recKeeps() const override { return false; }
     void selectLane(int i) override { lanePicked = i; ps.sel = i; }
     void selectPattern(int p) override { patternPicked = p; }
@@ -520,6 +521,21 @@ int main() {
         Cell off;
         mm.describe(bindAt(mm, 4), 4, off);
         ok(off.dis && off.why == Toast::OnlyAWave, "SKEW is off for a reading, and says why");
+        {   // a lane's hits have a FALL in time, a reading that goes smoothly a GLIDE
+            const Mover was = s.movers[0];
+            s.movers[0] = moverOn(MSRC_ZERO + 2, MTGT_FILTER, 500);
+            mm.apply(bindAt(mm, 6), 3);
+            ok(label(6) == "GLIDE" && s.movers[0].fade > 0, "ENERGY can glide: " + value(6));
+            s.movers[0].follow = MFOL_PER_HIT;
+            Cell c;
+            mm.describe(bindAt(mm, 6), 6, c);
+            ok(c.dis && c.why == Toast::GlideNeedsSmooth, "not once a hit, and it says why");
+            for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 3), 1);
+            ok(s.movers[0].source == MSRC_LANE + cap::kLanes - 1 && value(3) == "LANE 10" && label(2) == "FALL", "SOURCE ends with the lanes' hits");
+            for (int i = 0; i < 100; ++i) mm.apply(bindAt(mm, 2), 1);
+            ok(value(2) == "1/32" && s.movers[0].rate > 0, "FALL ends with the song's shortest, never Hz: " + value(2));
+            s.movers[0] = was;
+        }
         s.engine = core::unit::String;
         s.movers[0] = Mover{};
         mm.setFace(MoversMode::ALL);

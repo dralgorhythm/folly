@@ -509,7 +509,7 @@
        {"role": "lead", "preset": 711, "voices": 1, "colour": {"DELAY": 350, "DUCK": 400, "LOUD": 22, "DRIFT": 200}, "level": -24, "slots": [{"fx": "CREASE", "preset": "HALF THE SHEET"}]},
        {"role": "perc", "sample": "BARN BREAK/Loom Hands 110.wav", "set": {"SLICE MODE": "SYNC", "FILTER LOW CUT": 90}, "colour": {"DUCK": 500, "LOUD": 19, "DRIFT": 250}, "level": -8},
        {"role": "tom", "preset": 444, "colour": {"REVERB": 200, "LOUD": 7, "DRIFT": 200}, "level": -138}]},
-    {"name": "SLOW LUNGS", "group": "TAPE", "starter": "S20", "about": "a heartbeat under a glowing sky: every hit breathes out through the whole room and the room breathes back",
+    {"name": "SLOW LUNGS", "group": "TAPE", "starter": "S20", "about": "a heartbeat under a glowing sky: each beat opens a pad, and the whole room breathes back",
      "fx": {"DELAY": {"MODEL": "TAPE", "CHARACTER": 60, "MODE": "1/4", "FEEDBACK": 35, "TONE": 2800}, "REVERB": {"MODEL": "CLOUD", "CHARACTER": 65, "DECAY": 6.0, "DAMP": 7000, "LOW CUT": 220}, "COMP": {"DUCK REL": 620, "FOLLOW": 100}},
      "sounds": [
        {"role": "kick", "preset": 425, "colour": {"LOUD": 10, "LOW": 25, "DRIFT": 100}, "level": -91},
@@ -518,7 +518,7 @@
        {"role": "lead", "preset": 790, "colour": {"REVERB": 350, "DUCK": 300, "LOUD": 17, "COMP": 600, "HIGH": 60, "HIGH FREQ": 5500, "DRIFT": 200}, "level": -135},
        {"role": "chord", "voices": 3, "level": -172, "preset": 32031, "colour": {"REVERB": 400, "DUCK": 550, "LOUD": 8, "DRIFT": 200}},
        {"role": "lead", "preset": 172, "colour": {"REVERB": 450, "DELAY": 150, "DUCK": 400, "LOUD": 19, "DRIFT": 200}, "level": -135},
-       {"role": "pad", "preset": 230, "voices": 3, "colour": {"REVERB": 350, "DUCK": 900, "LOUD": 12, "DRIFT": 200}, "level": -297},
+       {"role": "pad", "preset": 230, "voices": 3, "colour": {"FILTER": -600, "RESO": 300, "REVERB": 350, "LOUD": 11, "DRIFT": 200}, "movers": [{"from": "LANE 1", "to": "FILTER", "depth": 600, "every": "1/2"}], "level": -266},
        {"role": "bass", "preset": 164, "colour": {"DUCK": 600, "LOUD": 9, "MID": -30, "COMP": 350, "DRIFT": 200}, "level": -82},
        {"role": "hat", "preset": 748, "colour": {"REVERB": 150, "LOUD": 20, "DRIFT": 250}, "level": -190},
        {"role": "pad", "preset": 245, "voices": 3, "colour": {"REVERB": 400, "DUCK": 1000, "LOUD": 12, "DRIFT": 200}, "level": -328}]},

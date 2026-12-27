@@ -620,7 +620,9 @@ void sanitize(Project& pj, ParamsOf paramsOf) {
             if (s.start >= m.frames || (n > 0 && s.start <= last)) continue;
             clampTo(s.pitch, lim::kNote.lo, lim::kNote.hi);
             clampTo(s.level, 0, 127);
-            s.flags &= SLICE_REVERSE | SLICE_MUTED;
+            int swing = n ? 0 : s.flags >> kSliceSwing;
+            clampTo(swing, lim::kSwing.lo, lim::kSwing.hi);
+            s.flags = (uint8_t)((s.flags & (SLICE_REVERSE | SLICE_MUTED)) | swing << kSliceSwing);
             s.pad = 0;
             last = s.start;
             m.s[n++] = s;

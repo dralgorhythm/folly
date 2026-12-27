@@ -1,6 +1,6 @@
 // Writes the packed form that memory::unpack() reads (firmware/src/memory/PackedForm.h, which both ends share). tools/pack_image.py builds and runs it.
 //
-//     squeeze CODE_BYTES < RAW > PACKED        the first CODE_BYTES of RAW are Thumb-2 code
+//     squeeze CODE_BYTES < RAW > PACKED        the first CODE_BYTES of RAW are Thumb-2 code. PACKED: the checksum of RAW, then the packed form
 //
 // It looks for the cheapest way through the next 1024 bytes at a time, at the prices the model has then, and reads its own work back before it writes it.
 // The prices are whole numbers, so that every machine makes the same file.
@@ -20,21 +20,24 @@ namespace {
 using Bytes = std::vector<uint8_t>;
 using Price = uint32_t;                       // of a bit's 1/256
 constexpr Price kNever = ~0u >> 1;
-constexpr Price kLiteralTime = 64;            // what a literal takes longer to read than a copied byte: a quarter bit each makes the file 0.2% larger and 4% quicker to read
 constexpr uint32_t kAhead = 1024;             // bytes planned at once
 constexpr int kLooks = 20000;                 // earlier places with the same three bytes that are tried
 
-Price kPrice[2049];
-Price price(Chance p, int b) { return kPrice[b ? 2048 - p : p]; }
+Price kPrice[4097];
+Price priceOf(uint32_t of4096, int b) { return kPrice[b ? 4096 - of4096 : of4096]; }
+Price price(Chance p, int b) { return priceOf(share(p), b); }
 
 // The range coder's other end.
 class Writer {
 public:
     void bit(Chance& p, int b) {
-        const uint32_t zero = (range_ >> 11) * p;
-        if (b) low_ += zero, range_ -= zero, p = (Chance)(p - (p >> kLearn));
-        else range_ = zero, p = (Chance)(p + ((2048 - p) >> kLearn));
-        settle();
+        at(share(p), b);
+        p = learned<kAlone>(p, b);
+    }
+    void bit(Chance& p, Chance& q, int b) {
+        at(share(p, q), b);
+        p = learned<kFirst>(p, b);
+        q = learned<kOther>(q, b);
     }
     void even(uint32_t v, int bits) {
         while (bits--) {
@@ -62,6 +65,12 @@ public:
     }
 
 private:
+    void at(uint32_t of4096, int b) {
+        const uint32_t zero = (range_ >> 12) * of4096;
+        if (b) low_ += zero, range_ -= zero;
+        else range_ = zero;
+        settle();
+    }
     void settle() { while (range_ < 1u << 24) range_ <<= 8, shift(); }
     void shift() {
         if ((uint32_t)low_ < 0xFF000000u || low_ >> 32) {
@@ -126,8 +135,9 @@ void toFront(uint32_t* back, int which) { std::rotate(back, back + which, back +
 class Squeezer {
 public:
     Squeezer(const Bytes& raw, uint32_t code) : raw_(raw), size_((uint32_t)raw.size()), plan_(kAhead + kLongest + 1) {
-        m_.clear();
-        for (Place at(raw.data(), code); at.pos() < size_; at.pass(1)) kind_.push_back((uint8_t)at.kind()), tree_.push_back((uint8_t)at.tree()), nearly_.push_back((uint8_t)at.nearly());
+        clear(m_);
+        clear(second_);
+        for (Place at(raw.data(), code); at.pos() < size_; at.pass(1)) kind_.push_back((uint8_t)at.kind()), rows_.push_back(at.rows()), nearly_.push_back((uint8_t)at.nearly());
         look();
     }
 
@@ -196,16 +206,15 @@ private:
         priceLengths(m_.repLen, repPrice_);
     }
     Price literalPrice(uint32_t p, int state, uint32_t back) const {
-        const Chance* const plain = m_.plain[tree_[p]];
-        if (state < kFirstLiteral) return treePrice(plain, 8, raw_[p]);
+        const Chance *const plain = m_.plain[rows_[p].one], *const other = second_.plain[rows_[p].other];
         const Chance (*near)[256] = m_.nearly[nearly_[p]];
-        const uint32_t guess = raw_[p - back - 1];
+        bool on = state >= kFirstLiteral;
+        const uint32_t guess = on ? raw_[p - back - 1] : 0;
         Price sum = 0;
         uint32_t node = 1;
-        bool on = true;
         for (int i = 7; i >= 0; --i) {
             const int b = raw_[p] >> i & 1, g = guess >> i & 1;
-            sum += price(on ? near[g][node] : plain[node], b);
+            sum += on ? price(near[g][node], b) : priceOf(share(plain[node], other[node]), b);
             on = on && b == g;
             node = node << 1 | b;
         }
@@ -227,7 +236,7 @@ private:
                 if (c >= to.price) return;
                 to = {c, i, step, after(s, step.what), {back[0], back[1], back[2], back[3]}};
             };
-            offer(x.price + kLiteralTime + price(m_.match[s][k], 0) + literalPrice(p, s, x.back[0]), {What::Literal, 0, 1, 0}, x.back);
+            offer(x.price + price(m_.match[s][k], 0) + literalPrice(p, s, x.back[0]), {What::Literal, 0, 1, 0}, x.back);
             const Price copy = x.price + price(m_.match[s][k], 1), rep = copy + price(m_.rep[s], 1), match = copy + price(m_.rep[s], 0);
             if (p > x.back[0] && raw_[p] == raw_[p - x.back[0] - 1])
                 offer(rep + price(m_.rep0[s], 0) + price(m_.rep0Long[s][k], 0), {What::One, 0, 1, x.back[0]}, x.back);
@@ -261,16 +270,16 @@ private:
         out_.tree(l.high, 8, n - kShortMid);
     }
     void writeLiteral() {
-        Chance* const plain = m_.plain[tree_[pos_]];
+        Chance *const plain = m_.plain[rows_[pos_].one], *const other = second_.plain[rows_[pos_].other];
         const uint8_t v = raw_[pos_];
-        if (state_ < kFirstLiteral) return out_.tree(plain, 8, v);
         Chance (*near)[256] = m_.nearly[nearly_[pos_]];
-        const uint32_t guess = raw_[pos_ - back_[0] - 1];
+        bool on = state_ >= kFirstLiteral;
+        const uint32_t guess = on ? raw_[pos_ - back_[0] - 1] : 0;
         uint32_t node = 1;
-        bool on = true;
         for (int i = 7; i >= 0; --i) {
             const int b = v >> i & 1, g = guess >> i & 1;
-            out_.bit(on ? near[g][node] : plain[node], b);
+            if (on) out_.bit(near[g][node], b);
+            else out_.bit(plain[node], other[node], b);
             on = on && b == g;
             node = node << 1 | b;
         }
@@ -311,10 +320,12 @@ private:
 
     const Bytes& raw_;
     const uint32_t size_;
-    std::vector<uint8_t> kind_, tree_, nearly_;
+    std::vector<uint8_t> kind_, nearly_;
+    std::vector<Place::Rows> rows_;
     std::vector<std::vector<Found>> found_;
     std::vector<Node> plan_;
     Model m_;
+    Second second_;
     Price slotPrice_[kLenStates][64], nearPrice_[kLenStates][128], alignedPrice_[kAligned], matchPrice_[kKinds][kLongest + 1], repPrice_[kKinds][kLongest + 1];
     Writer out_;
     uint32_t pos_ = 0, back_[4] = {0, 0, 0, 0};
@@ -330,7 +341,7 @@ int main(int argc, char** argv) {
     for (int c; (c = getchar()) != EOF;) raw.push_back((uint8_t)c);
     if (code > raw.size()) return fprintf(stderr, "squeeze: more code than there is\n"), 2;
     kPrice[0] = 20 * 256;
-    for (int i = 1; i <= 2048; ++i) kPrice[i] = (Price)std::lround(-std::log2(i / 2048.0) * 256);
+    for (int i = 1; i <= 4096; ++i) kPrice[i] = (Price)std::lround(-std::log2(i / 4096.0) * 256);
 
     Bytes turned = raw;
     turnCode(turned.data(), code, 1);
@@ -338,9 +349,11 @@ int main(int argc, char** argv) {
     const Bytes packed = squeezer.run();
 
     static Model model;
+    static Second second;
     Bytes back(raw.size());
-    Reader(model, packed.data()).read(back.data(), (uint32_t)back.size(), code);
+    Reader(model, second, packed.data()).read(back.data(), (uint32_t)back.size(), code);
     turnCode(back.data(), code, -1);
     if (back != raw) return fprintf(stderr, "squeeze: what was packed does not unpack to the same\n"), 1;
-    return fwrite(packed.data(), 1, packed.size(), stdout) == packed.size() ? 0 : 1;
+    const uint32_t sum = checksum(raw.data(), (uint32_t)raw.size());
+    return fwrite(&sum, sizeof sum, 1, stdout) == 1 && fwrite(packed.data(), 1, packed.size(), stdout) == packed.size() ? 0 : 1;
 }

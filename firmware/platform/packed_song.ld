@@ -24,5 +24,3 @@
     */src/board/Lcd.cpp.*(.text._ZN5board3Lcd4init* .text._ZN5board3Lcd5start* .text._ZN5board3Lcd5power*)
     */src/gfx/Backdrop.cpp.*(.text._ZN3gfx8Backdrop5parse*)
     */src/codec/Dac.cpp.*(.text._ZN3Dac[^CD]* .text._ZL9codecRead*)
-    /* ST's driver names these, and nothing here asks for them: MIDI is a byte at a time through the FIFO. */
-    */stm32h7xx_hal_uart.c.*(.text.UART_RxISR_16BIT*)

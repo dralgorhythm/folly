@@ -20,8 +20,8 @@ order, then the extra lanes), about, fx (as a factory kit's: tools/starters.py),
     level            the sound's loudness match, 0.1 dB (Sound::trim), set by `trim`
     movers           what moves by itself, four at most (app/Mover.h). Each: `wave` (SINE, TRIANGLE, SAW, SQUARE, PLUCK, RANDOM, WANDER) with `every` ("4 BARS",
                      "1 BAR", "1/8", "1/8T", "1/8.") or `hz`, and, optional, `start` (SONG, NOTE, ONCE, HOLD), `skew`, `phase`, `fade` ms; or `from` ("WORLD A TENSION",
-                     PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL", "TOUCH") and, optional, `follow` (SMOOTH, HIT, BAR); then `to`
-                     (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, or the engine's own: "GRAIN POSITION") and `depth`, -1000..1000: the knob's whole way
+                     PHASE or SPREAD, "ENERGY", "BAR", "BEAT", "VEL", "VALUE", "WHEEL", "TOUCH") and, optional, `follow` (SMOOTH, HIT, BAR), `fade` ms (GLIDE); or `from`: "LANE 1", that lane's hits, and `every`, how long each takes to fall away; then `to`
+                     (PITCH, FILTER, LEVEL, PAN, SEND A, SEND B, PUMP, or the engine's own: "GRAIN POSITION") and `depth`, -1000..1000: the knob's whole way
     slots            the effects the lane holds itself, three at most, in the order it plays them (fx/lane). Each: `fx` ("DELAY"), `preset` (the effect's own,
                      "DUB TAIL") and, optional, `set` {KNOB: value} over it. A kit holds twelve at most
 Rules: loudness (tools/phrase_level.py's measure) within 3 dB of the role's target (content/engines/presets.json "targets"; a break has its own, "break_target" here); peaks

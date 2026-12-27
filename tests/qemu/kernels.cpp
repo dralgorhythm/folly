@@ -31,6 +31,7 @@
 #include "DryInstrument.h"
 #include "audio/MoverWave.h"
 #include "audio/Movers.h"
+#include "audio/Recorder.h"
 #include "audio/Resolver.h"
 #include "audio/Sampler.h"
 #include "audio/WaveBanks.h"
@@ -537,8 +538,8 @@ void yardTurned() {   // SHUNT turned on every beat line, where the depot has th
 }
 
 // Worlds driving lanes (W00): DEMO's steps with Fireflies (FLAMS) on A and Sandpile (SCREE) on B, four lanes on each through every COMBINE, B
-// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, Sandpile's release alone in
-// its block (worlds/WorldHost.h: one of a step's notes, slot A's tick, slot B's tick per block).
+// hearing a fly lane. seq.worlds is the mean (a world tick every ~8 blocks); seq.worlds.worst the run's dearest block, a share of
+// World ticks (app/WorldSlots.h), never in a step's block.
 app::Sequencer* worldSeq = nullptr;
 void worldsPrepare() {
     static app::Project pj __attribute__((section(".sdram")));
@@ -1365,6 +1366,7 @@ void moversRun() {
 }
 // mover.lanes: the same forty as a song plays them (audio/Movers.h): ten lanes of four, each lane with two waves, a World and VEL on four targets,
 // a hit on every lane every eighth block. mover.glide: every one of them in the glide after a click of its RATE, the dearest a block of movers gets.
+// mover.hits: all forty on other lanes' hits, each falling over a beat and gliding.
 audio::MoverHost moverHost;
 audio::MoverSum moverSum;
 audio::MoverHost::Block moverIn;
@@ -1385,9 +1387,19 @@ void moverLanesPrepare() {
             m.depth = 700;
             m.rate = (int16_t)(i ? -550 : 96);
             m.skew = 300;
-            m.fade = 500;
+            m.fade = i < 2 ? 500 : 0;   // (a reading's is its GLIDE: mover.hits has them)
         }
     moverBlock = 0;
+}
+void moverHitsPrepare() {
+    moverLanesPrepare();
+    for (int l = 0; l < app::kLanes; ++l)
+        for (int i = 0; i < cap::kMovers; ++i) {
+            app::Mover& m = moverLane[l][i];
+            m.source = (uint8_t)(app::MSRC_LANE + (l + i) % cap::kLanes);
+            m.rate = core::kTicksPerBeat;
+            m.fade = 500;
+        }
 }
 void moverLanesRun(bool glide) {
     const uint32_t at = moverBlock++;
@@ -1398,9 +1410,10 @@ void moverLanesRun(bool glide) {
     moverIn.world[0][0] = (uint16_t)(at * 97);   // count-ok: any walk
     for (int l = 0; l < app::kLanes; ++l) {
         if (glide) for (app::Mover& m : moverLane[l]) m.rate = (int16_t)(at & 1 ? 96 : 48);   // count-ok: two rates, a click every block
-        if (at % 8 == 0) moverHost.hit(l, (uint8_t)(60 + l), 0);
+        if (at % 8 == 0) { moverHost.struck(l, (uint8_t)(60 + l)); moverHost.hit(l, (uint8_t)(60 + l), 0); }
         moverHost.block(l, moverLane[l], engines::drum::kDesc.listen, true, moverIn, 7, moverSum);
     }
+    moverHost.heard();
 }
 // mover.notes: a pad under a mover for each note (W100, audio/NoteMove.h): one PRISM lane, six notes struck apart, a vibrato on PITCH and a wave on its first
 // point, both from the note, so each note is an engine call of its own. mover.chord: the same six struck at once, which stay one call.
@@ -1516,6 +1529,29 @@ struct Kernel {
     int warm = kWarm;      // blocks before counting; 0 counts the very first block (what a first note builds late shows only there)
     const uint32_t* own = nullptr;   // the row times itself: its ticks, left here by `block`
 };
+
+
+// A take of one bar that goes round with the song (REC, in bars), in place of the mix
+audio::Recorder* taker;
+int takeAt;
+void takeBlock() {
+    BarNow now;
+    now.playing = true;
+    if (takeAt % 64 == 0) { now.at = 3; now.bar = takeAt / 64; }
+    ++takeAt;
+    taker->block(nullptr, outL, outR, kBlock, now);
+}
+void takePrepare() {
+    static audio::Recorder r;
+    static int16_t room[66 * kBlock];
+    taker = &r;
+    audio::Recorder::Config c;
+    c.source = audio::Recorder::Output;
+    c.bars = 1;
+    r.start(room, sizeof room / sizeof room[0], c);
+    takeAt = 0;
+    while (r.state() != audio::Recorder::Done) takeBlock();
+}
 
 const Kernel kKernels[] = {
     {"fx.reverb", [] { reverb.prepare(kRate); reverb.set(0.7f, 2.5f, 6000, 20, 1, 0.3f, 120, 0.5f); },
@@ -1679,6 +1715,7 @@ const Kernel kKernels[] = {
     {"engine.prism.pd", [] { lane.prepare(engines::prism::kDesc, engines::presetValues(engines::prism::kDesc, "PD KEYS")); }, [] { lane.block(); }},
     {"mover.waves", moversPrepare, moversRun},
     {"mover.lanes", moverLanesPrepare, [] { moverLanesRun(false); }},
+    {"mover.hits", moverHitsPrepare, [] { moverLanesRun(false); }},
     {"mover.glide", moverLanesPrepare, [] { moverLanesRun(true); }},
     {"mover.notes", [] { padPrepare(false); }, padBlock},
     {"mover.chord", [] { padPrepare(true); }, padBlock},
@@ -1687,7 +1724,8 @@ const Kernel kKernels[] = {
     {"song.land", [] { landPrepare(false); }, [] { app::songswap::first(landA, landB, 0, false, landNeed); }, 8, true, 0},
     {"song.land.most", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true); }, 8, true, 0},
     {"song.land.ground", [] { landPrepare(true); }, [] { app::songswap::first(landA, landB, 0, true, landNeed); }, 8, true, 0},
-    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last: an instrument more than the rows above leave room for)
+    {"stress.song", songPrepare, songBlock, kSongKitRuns, true, kSongKitFrom},   // (last but one: an instrument more than the rows above leave room for)
+    {"rec.round", takePrepare, takeBlock},
 };
 
 // SysTick runs from QEMU's virtual clock; under -icount shift=S an instruction is 2^S ns and the 25 MHz SysTick ticks every 40 ns

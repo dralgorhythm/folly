@@ -997,12 +997,22 @@ void readRecording() {
     r.sv.recOn = true;
     r.at("Plug something into LINE IN");
     r.lane(8); r.with("SHIFT", "REC"); r.is(r.ui->mode() == Mode::Record, "the recorder");
-    r.at("gets it ready");
-    r.press("REC"); r.is(r.sv.recNow.state == REC_ARMED, "it waits for the first sound");
-    r.sv.recNow.state = REC_TAKING;
-    r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "stopped");
-    r.press("OK"); r.is(r.sv.recKeeps == 1, "kept");
+    r.at("a take is as long as");
+    r.press("PLAY"); r.turn("BARS", -1); r.turn("BARS", 1); r.press("REC");
+    r.is(r.sv.recNow.state == REC_ARMED && r.sv.recNow.bars == 2 && r.sv.recLast.need > 0, "it waits for the bar line, two bars of it");
+    r.sv.recNow.state = REC_DONE;   // (it ends by itself: tests/app/test_take_bars.cpp)
+    r.press("OK"); r.is(r.sv.recKeeps == 1 && r.ui->soundValue(r.ui->part(), PG_SLC, SLC_MODE) == SLICE_SYNC, "kept, a loop");
     r.press("UNDO");
+    r.press("REC"); r.sv.recNow.state = REC_DONE;
+    r.press("CLEAR"); r.is(r.sv.recDrops == 1, "dropped");
+    r.at("takes what Folly itself plays");
+    r.turn("HEARS", 1); r.is(r.sv.recLast.source == 1, "FOLLY");
+    r.at("waits for the first sound instead");
+    r.turn("BARS", -2); r.wait(100); r.is(r.ui->recSettings().need == 0, "FREE");
+    r.press("STOP"); r.press("REC"); r.is(r.sv.recNow.state == REC_ARMED && !r.sv.recLast.need, "stopped, it waits for the first sound");
+    r.sv.recNow.state = REC_TAKING;
+    r.press("REC"); r.is(r.sv.recNow.state == REC_DONE, "and REC stops it");
+    r.press("OK");
     r.at("records your playing");
     r.press("HOME"); r.press("REC"); r.is(r.ui->recWaits(), "on its own it is for the lane keys");
 }
@@ -1038,8 +1048,11 @@ void readMovers() {
     r.at("quicker way to begin");
     r.press("MIX"); r.hold("MOD"); r.turn("PAN", 8); r.letGo("MOD"); r.is(r.ui->place() == Place::Mix && m(r.ui->movers().picked()).target == MTGT_PAN, "a knob aimed at from its own page");
     r.press("MOD"); r.press("FACE ON");
-    r.at("two more at its end");
-    r.turn("SOURCE", 60); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH is the last of them"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
+    r.at("has two more");
+    r.turn("SOURCE", 60); r.turn("SOURCE", -cap::kLanes); r.is(m(r.ui->movers().picked()).source == MSRC_TOUCH, "TOUCH comes before the lanes"); r.turn("SOURCE", -1); r.is(m(r.ui->movers().picked()).source == MSRC_WHEEL, "and WHEEL before it");
+    r.at("its hits move this sound");
+    r.turn("SOURCE", 2); r.is(m(r.ui->movers().picked()).source == MSRC_LANE && m(r.ui->movers().picked()).rate > 0, "the first lane's hits, with a fall in time");
+    r.turn("SOURCE", -5); r.turn("GLIDE", 4); r.is(m(r.ui->movers().picked()).source == MSRC_ZERO + 2 && m(r.ui->movers().picked()).fade > 0, "ENERGY, slowly");
     r.at("are at the far end of");
     r.press("FX"); r.turnTo("EFFECT", "CRUSH"); r.wait(500); r.press("MOD"); if (r.ui->movers().face() != MoversMode::ONE) r.press("FACE ON");
     r.turnTo("TO", "CRUSH"); r.is(isSlotTarget(m(r.ui->movers().picked()).target), "a mover on the lane's effect");

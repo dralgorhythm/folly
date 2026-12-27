@@ -2,9 +2,12 @@
 
 #include <math.h>
 
+#include <atomic>
+
 namespace audio {
 
 static constexpr int kAboveFor = 8;    // samples the input must be over the threshold: one tick of noise is not a sound
+static constexpr float kCutKeep = 0.97f;   // a cut in the take that goes round is gone in 3 ms
 static constexpr float kFullScale = 1.0f / 2147483648.0f;
 
 void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
@@ -20,18 +23,44 @@ void Recorder::start(int16_t* buffer, uint32_t capacity, const Config& c) {
     quiet_ = 0;
     clipped_ = false;
     decay_ = expf(-1.0f / (0.02f * (float)c.rate));   // the level falls in 20 ms
-    quietNeed_ = (uint32_t)(c.stopSeconds * (float)c.rate);
-    state_ = c.autoCapture ? Armed : Capturing;
+    quietNeed_ = c.bars ? 0 : (uint32_t)(c.stopSeconds * (float)c.rate);
+    due_ = -1;
+    top_ = playAt_ = turned_ = 0;
+    turning_ = false;
+    out_ = jump_ = 0.0f;
+    cut_ = false;
+    state_ = c.autoCapture || c.bars ? Armed : Capturing;
 }
 
 void Recorder::stop() {
     if (state_ == Armed) state_ = Idle;
-    else if (state_ == Capturing) state_ = Done;
+    else if (state_ == Capturing) { c_.bars = 0; state_ = Done; }
 }
 
 void Recorder::clear() {
     state_ = Idle;
     used_ = 0;
+}
+
+static void turnRound(int16_t* a, int16_t* b) { while (a < b) { const int16_t v = *a; *a++ = *--b; *b = v; } }
+
+void Recorder::fromTheTop() {
+    if (state_ != Done || !c_.bars || !top_ || top_ >= used_) return;
+    turning_ = true;
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    int16_t* const end = buffer_ + used_;
+    const float step = (float)end[-1] - buffer_[0];   // (its end and its beginning meet inside it now, without a click: as goRound)
+    turnRound(buffer_, buffer_ + top_);
+    turnRound(buffer_ + top_, end);
+    turnRound(buffer_, end);
+    int16_t* at = end - top_;
+    for (float left = step; at < end && fabsf(left) >= 1.0f; left *= kCutKeep, ++at) {
+        const float v = *at + left;
+        *at = (int16_t)(v > 32767.0f ? 32767.0f : v < -32768.0f ? -32768.0f : v);
+    }
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+    turned_ = top_;
+    top_ = 0;
 }
 
 inline void Recorder::take(float x) {
@@ -57,7 +86,7 @@ inline void Recorder::take(float x) {
         state_ = Capturing;
     }
     if (state_ != Capturing) return;
-    if (used_ >= capacity_) { state_ = Done; return; }
+    if (used_ >= capacity_) { c_.bars = 0; state_ = Done; return; }
     buffer_[used_] = v;
     used_ = used_ + 1;
     if (quietNeed_) {
@@ -66,8 +95,51 @@ inline void Recorder::take(float x) {
     }
 }
 
-void Recorder::block(const uint32_t* rx, float* left, float* right, int frames) {
+// What the song's bar lines say to a take in bars
+void Recorder::follow(const BarNow& now) {
+    if (state_ == Armed) {
+        if (!now.playing) due_ = -1;   // (STOP: it waits for the next PLAY)
+        else if (now.at >= 0) { due_ = now.at + c_.late; firstBar_ = lastBar_ = now.bar; }
+    } else if (state_ == Capturing) {
+        const bool lost = !now.playing || (now.at >= 0 && now.bar != lastBar_ + 1);   // STOP, or the song went elsewhere: what there is, in no bars
+        if (lost) { c_.bars = 0; state_ = Done; return; }
+        if (now.at < 0) return;
+        lastBar_ = now.bar;
+        if (now.bar == firstBar_ + c_.bars) due_ = now.at + c_.late;
+        else if (now.bar % c_.bars == 0) top_ = used_ + (uint32_t)(now.at + c_.late);
+    }
+}
+
+// The take, round and round from the line where it began
+void Recorder::goRound(float* left, float* right, int from, int frames, const BarNow& now) {
+    if (turned_) {   // the same place in it, and the same lines
+        if (playAt_ < used_) playAt_ = playAt_ < turned_ ? playAt_ + used_ - turned_ : playAt_ - turned_;
+        firstBar_ = 0;
+        turned_ = 0;
+        turning_ = false;
+        cut_ = true;
+    }
+    const bool instead = c_.source == Output && now.playing, aside = turning_;
+    const int line = now.playing && now.at >= from && (now.bar - firstBar_) % c_.bars == 0 ? now.at : -1;
+    uint32_t at = playAt_;
+    if (!now.playing && at < used_) { at = used_; cut_ = true; }
+    for (int i = from; i < frames; ++i) {
+        if (i == line && at) { at = 0; cut_ = true; }
+        const float v = aside ? (instead ? (left[i] + right[i]) * 0.5f : 0.0f) : at < used_ ? (float)buffer_[at] * (1.0f / 32767.0f) : 0.0f;
+        if (cut_ || (aside && !aside_)) { jump_ = out_ - v; cut_ = false; aside_ = aside; }
+        if (at < used_ && ++at == used_) cut_ = true;
+        out_ = v + jump_;
+        jump_ *= kCutKeep;
+        if (instead) left[i] = right[i] = out_;
+        else { left[i] += out_; right[i] += out_; }
+    }
+    playAt_ = at;
+}
+
+void Recorder::block(const uint32_t* rx, float* left, float* right, int frames, const BarNow& now) {
     if (!listening_ && state_ == Idle) return;
+    if (c_.bars) follow(now);
+    int round = state_ == Done && c_.bars ? 0 : -1;   // from here on the take goes round
     const bool line = source_ == Line;
     const float mon = line ? monitor_ : 0.0f;
     const bool taking = state_ == Armed || state_ == Capturing;
@@ -94,9 +166,14 @@ void Recorder::block(const uint32_t* rx, float* left, float* right, int frames) 
         const float m = fabsf(x);
         if (m > pk) pk = m;
         if ((fabsf(l) >= 0.999f || fabsf(r) >= 0.999f) && state_ != Idle) clipped_ = true;   // each side: L+R of one loud side would read half
-        if (taking) take(x);
+        if (taking && due_ >= 0 && due_-- == 0) {
+            if (state_ == Armed) state_ = Capturing;
+            else if (state_ == Capturing) { state_ = Done; playAt_ = c_.late; round = i; }
+        }
+        if (taking && (!c_.bars || state_ != Armed)) take(x);
     }
     peak_ = pk;
+    if (round >= 0) goRound(left, right, round, frames, now);
 }
 
 }  // namespace audio

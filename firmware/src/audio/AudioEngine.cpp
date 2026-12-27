@@ -75,7 +75,7 @@ void AudioEngine::renderBlock(const uint32_t* rx) {
     } else {
         for (int i = 0; i < I2S_BLOCK_SIZE; ++i) left_[i] = right_[i] = 0.0f;
     }
-    if (recorder_) recorder_->block(rx, left_, right_, I2S_BLOCK_SIZE);
+    if (recorder_) recorder_->block(rx, left_, right_, I2S_BLOCK_SIZE, renderer_ && recorder_->inBars() ? renderer_->barNow(I2S_BLOCK_SIZE) : BarNow{});
 }
 
 void AudioEngine::toCodec(uint32_t* out) const {

@@ -51,11 +51,11 @@ class WorldSlots {
 
     void start(core::Tick at);   // PLAY: every slot from the playing Ground's setup, on the step at `at`
 
-    // The block before `end`: each slot's ticks as they fall due, A before B (B may hear what A proposed this tick: coupling order), and each
-    // placed hit to `tap` (a plain function: the Sequencer's) before the next tick runs. One dear thing per block (worlds/WorldHost.h): a step's notes
-    // (`stepped`), slot A's tick or slot B's. A world tick due in a block that already placed a step or ran the other slot waits a block (0.7 ms;
-    // its hits keep their ticks, and land late by that only when the slot's lead is too small to absorb it). A shadowed slot's home copy (TEMP)
-    // is one more dear thing of its own, after its slot.
+    // The block of `frames` before `end`: the slots' ticks that have fallen due, and each placed hit to `tap` (a plain function: the Sequencer's) before the next
+    // tick runs. The slot whose World tick is earliest goes first (the lower one on a tie: coupling order), a slot after what is due of the World it hears,
+    // TEMP's home copies last: the notes are the same at any tempo and block size. A step's block (`stepped`) runs no World, any other so many ticks and no
+    // more; what is over waits for the blocks after it (its hits keep their ticks, and land late by that only when the lead is too small to absorb it).
+    // A lead that grows at once is the longest wait: PLAY, or a new Ground, with QUANTIZE at 1/4 has 49 ticks a slot to run before its first line is whole.
     struct Placed {
         worlds::TimedHit h;
         core::Tick at;     // where QUANTIZE put it (never before the transport tick it was due at)
@@ -63,7 +63,11 @@ class WorldSlots {
     };
     static constexpr int kRoom = cap::kWorldChannels * cap::kHitsPerChannelPerStep;
     using Tap = void (*)(void* ctx, int s, const Placed& p, uint8_t side, uint32_t nowMs);   // (direct to the Sequencer: never on the step path)
-    void run(uint64_t end, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs);
+    static constexpr int kShare = 32;          // the frames one share of ticks is for (the board's block); a longer block has as many more
+    static constexpr int kShareTicks = 5;      // World ticks a share runs at most ...
+    static constexpr int kSharePlacing = 2;    // ... and how many of them may place hits, which cost the most
+    static constexpr int kCatchUp = 2;         // while a slot is more than a share behind, shares are so many times bigger
+    void run(uint64_t end, int frames, bool stepped, bool running, Tap tap, void* ctx, uint32_t nowMs);
 
     // ---- TEMP's shadows (app/Temp.h). Each queued shadow hit names its slot and the shadow's parity (sideTag), so a new shadow never judges an
     // old one's hits.
@@ -89,7 +93,6 @@ class WorldSlots {
         core::Tick lastAt[cap::kWorldChannels] = {};   // where each channel's last hit was placed: a later one QUANTIZE pulls there merges away
         bool placed[cap::kWorldChannels] = {};
         uint32_t ticks = 0;
-        bool waited = false;          // its tick was due in a block another slot's world ran in, and waited for this one
     };
     // Where a slot's next tick falls in samples, kept until the tick or the tick clock's anchors change (clockGen_), so a block with no tick
     // due costs a compare, not a trip through the tick clock.
@@ -125,7 +128,10 @@ class WorldSlots {
         return d.at < end;
     }
     void shadows(int s, bool running);   // slot s's shadow: started when TEMP moved its knobs, kept or handed back (before the slot runs)
-    void tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs);   // home: the shadow's home copy of slot s, silent until the landing
+    static core::Tick dueTick(const Run& r) { return r.next > r.lead ? r.next - r.lead : 0; }   // the transport tick its next tick is due at
+    bool waits(const Run& r, int s, bool home) const;
+    int pick(uint64_t end);
+    bool tick(int s, bool home, Tap tap, void* ctx, uint32_t nowMs);   // home: the shadow's home copy of slot s, silent until the landing
     void placeOf(uint32_t gstep, int& gi, int& ps) const;
     int heardBy(int s, bool home, int li, core::Tick w, worlds::WorldHit* out, int cap);
     void probe(core::ProbeKind kind, core::Tick t, int a, int b, int c) const {
