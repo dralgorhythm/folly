@@ -114,6 +114,11 @@ static const char* waitsFor(UnitId engine, const engines::PageDef& pg, const int
     const uint8_t p = turning >= 0 && turning < cap::kPageKnobs ? pg.knob[turning] : engines::kNoParam;
     return d && d->needs && p < d->nParams ? d->needs(v, p) : nullptr;
 }
+// ... of the knobs in hand: while the knob key holds the page behind, the picture stays and the knob turned is one of that page's
+static const engines::PageDef& inHand(const Ui& ui, const engines::PageDef* pages, int np, const engines::PageDef& shown) {
+    const int at = enginePageOf(ui.knobsPage());
+    return at >= 0 && at < np ? pages[at] : shown;
+}
 static void drawNeeds(Canvas& cv, const char* what, uint32_t acc) {
     if (what) cv.text(F::kDisplay600_16, kWidth - 24, 95, Text().add("NEEDS ").add(what).c_str(), acc, Align::Right);
 }
@@ -135,7 +140,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (scene && pos < 0) ui.heardNow(v, engines::prism::kParams);
         inRange(so.engine, v, engines::prism::kParams);
         drawPrismFace(cv, pg, PrismFaceIn{v, cutoff, f.banks, f.plays, f.sounding, f.hitAgeMs, scene ? kPartHex[ui.part()] : acc, f.turnMs, f.turnWay, f.moves, f.chase, f.chaseWay, views::backdropOf(so.engine + kCast), swapOf(f, pg, so.engine)});
-        drawNeeds(cv, waitsFor(so.engine, pg, v, f.active), scene ? kPartHex[ui.part()] : acc);
+        drawNeeds(cv, waitsFor(so.engine, inHand(ui, pages, np, pg), v, f.active), scene ? kPartHex[ui.part()] : acc);
         return;
     }
     const char* waits = nullptr;
@@ -148,7 +153,7 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (enginePageOf(page) < np) {
             showLate(f, pages[enginePageOf(page)], v, nd);
             inRange(so.engine, v, nd);
-            waits = waitsFor(so.engine, pages[enginePageOf(page)], v, f.active);
+            waits = waitsFor(so.engine, inHand(ui, pages, np, pages[enginePageOf(page)]), v, f.active);
             const HitFaceIn in{so.engine, v, f.plays, f.sounding, f.hitAgeMs, acc, &ui.samples(), f.turnMs, f.turnWay, f.moves, views::backdropOf(so.engine + kCast), swapOf(f, pages[enginePageOf(page)], so.engine)};
             if (const SceneDraw scene = sceneOf(so.engine, pages[enginePageOf(page)])) {
                 if (pos < 0) ui.heardNow(v, nd);
@@ -174,6 +179,14 @@ static void drawDescFace(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32
         if (ui.part() == pj.fx.comp[kFxDuckSource]) v[col::DUCK] = 0;   // the source never ducks itself
         if (pos < 0) ui.easedColour(v);
         drawColour(cv, f, v, {(float)delayMs(pj.fx.delay[0], pj.fx.delay[1], bpmOf(pj, ui.pattern())), (float)pj.fx.comp[kFxDuckDepth] * 0.01f, kPartHex[clampi(pj.fx.comp[kFxDuckSource], 0, cap::kSounds - 1)]}, kPartHex[ui.part()]);
+        int nd = 0, np = 0;
+        engines::paramsOf(so.engine, &nd);
+        const engines::PageDef* const pages = enginePages(so.engine, &np);
+        if (const int hand = ui.knobsPage(); hand >= kFaceEngine && enginePageOf(hand) < np) {   // the knobs behind COLOUR are the engine's own (PRISM's GRIT)
+            int16_t own[cap::kSoundParams];
+            shownParams(ui.pattern(), pos, so, own, nd);
+            drawNeeds(cv, waitsFor(so.engine, pages[enginePageOf(hand)], own, f.active), kPartHex[ui.part()]);
+        }
         return;
     }
     {

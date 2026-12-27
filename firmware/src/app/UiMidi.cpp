@@ -169,6 +169,7 @@ void Ui::forget(int i) {
     say(Toast::ControllerForgot, learned_.at(i).cc);
     learned_.forget(i);
     learnedDue_ = true;
+    unkeptAt_ = undo_.undos() + 1;
 }
 
 void Ui::learnFrom(int cc, int channel) {
