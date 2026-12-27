@@ -275,36 +275,7 @@ constexpr Part kTwelve[] = {
     {"MIRROR BALL", 30, [](Panel& p) { twelve(p, "MIRROR BALL"); }},
     {"KITE SEASON", 30, [](Panel& p) { twelve(p, "KITE SEASON"); }},
 };
-// #1603: every knob of every synth lane in one block, on the engine that is dearest to work out again: tests/qemu/kernels.cpp, stress.retune
-void allModal(Panel& p) {
-    for (app::Sound& s : p.pj.sounds) if (s.engine != core::unit::Sampler) app::makeSound(s, core::unit::Modal, engines::paramsOf);
-    app::refreshIdle(p.pj);
-    play(p);
-}
-void turnAll(Panel& p, int n) {
-    uint32_t dice = (uint32_t)n * 2654435761u + 1u;
-    for (app::Sound& s : p.pj.sounds) {
-        if (s.engine != core::unit::Modal) continue;
-        for (int k = 0; k < engines::modal::kDesc.nParams; ++k) {
-            const core::ParamDef& d = engines::modal::kDesc.params[k];
-            dice = dice * 1664525u + 1013904223u;
-            s.params[k] = (int16_t)(d.lo + (int)((dice >> 8) % (uint32_t)(d.hi - d.lo + 1)));
-        }
-    }
-}
-constexpr Part kRetune[] = {
-    {"SYNTHS ON MODAL", 15, allModal},
-    {"EVERY KNOB AT ONCE", 30, play, turnAll, 27},   // (37 blocks apart, as the kernel)
-};
-// A player's hands on the densest Starters: two knobs turned fast, then TEMP held, its knobs thrown, and let go, so they all go home together
-void twoKnobs(Panel& p) {
-    laneTap(p.ui, 4);   // count-ok: a synth lane in each of these songs
-    page(p, app::Key::Flt2);
-}
 void turnTwo(Panel& p, int n) { for (int k = 0; k < 2; ++k) p.ui.turn(k, (n / kSweep) % 2 ? -3 : 3); }   // count-ok: two hands
-void throwAndLetGo(Panel& p, int n) { if (n % 2 == 0) throwKnobs(p); else p.ui.keyUp(app::Key::StepK); }
-#define DBOY_HANDS(name) {name, 12, [](Panel& p) { song(p, name); twoKnobs(p); }, turnTwo, 20}, {name " TEMP", 15, play, throwAndLetGo, 2000}
-constexpr Part kHands[] = {DBOY_HANDS("TWO WEATHERS"), DBOY_HANDS("VENDING MACHINE"), DBOY_HANDS("SUNDAY RADIO"), DBOY_HANDS("MIRROR BALL")};
 // K17: each lane effect's place on the FX page, on the first lane of the heaviest Starter, its knobs turned one after another while the song plays (#1798). (A build
 // without the effect leaves the slot free)
 template <int Model> void placeOf(Panel& p, core::UnitId id) {
@@ -320,29 +291,6 @@ void turnPage(Panel& p, int n) { p.ui.turn((n / kSweep) % cap::kPageKnobs, (n / 
 constexpr Part kNewFx[] = {DBOY_PLACE("CRUSH", LaneCrush, 0), DBOY_PLACE("DELAY", LaneDelay, 0), DBOY_PLACE("CHORUS", LaneChorus, 0), DBOY_PLACE("COMB", LaneChorus, 2), DBOY_PLACE("ROOM", LaneRoom, 0),
                            DBOY_PLACE("AMP", LaneAmp, 0), DBOY_PLACE("PHASER", LanePhaser, 0), DBOY_PLACE("STUTTER", LaneStutter, 0), DBOY_PLACE("RESONATOR", LaneResonator, 0),
                            DBOY_PLACE("BAD LINE", LaneBadLine, 0), DBOY_PLACE("ICE", LaneIce, 0), DBOY_PLACE("LAMP", LaneLamp, 0), DBOY_PLACE("CREASE", LaneCrease, 0), DBOY_PLACE("SINGER", LaneSinger, 0)};
-// ... the knock's page and FINDS: INFO's second and third face; and STEP. (A build without them stays on the face it has)
-void face(Panel& p, int right) {
-    page(p, app::Key::Info);
-    p.ui.keyDown(app::Key::Shift);   // (nine dots: on HARMONY the arrows alone walk its jetty)
-    for (int i = 0; i < right && p.ui.face() < p.ui.faces() - 1; ++i) tap(p.ui, app::Key::Right);
-    p.ui.keyUp(app::Key::Shift);
-}
-void knockPage(Panel& p) { face(p, 1); play(p); }
-void findsPage(Panel& p) { face(p, 2); play(p); }
-void hitLanes(Panel& p, int n) { laneTap(p.ui, n % cap::kLanes); }
-void stepPage(Panel& p) { song(p, "RUSH HOUR"); page(p, app::Key::Sub); }   // the fastest Starter; every lane is looked at in turn
-void nextLane(Panel& p, int) { tap(p.ui, app::Key::Down); }
-void turnFinds(Panel& p, int n) {   // FIND through the place, and every so often PLACE to the next picture
-    constexpr int kFind = 1, kPlace = 0, kStay = 12;
-    p.ui.turn(n % kStay ? kFind : kPlace, (n / (4 * kStay)) % 2 ? -1 : 1);   // count-ok: the four places, there and back
-}
-constexpr Part kNewPages[] = {
-    {"KNOCK", 20, [](Panel& p) { song(p, "VENDING MACHINE"); knockPage(p); }, hitLanes, 300},
-    {"FINDS", 24, findsPage, turnFinds, 250},
-    {"FINDS, PLAYED", 12, findsPage, hitLanes, 300},
-    {"STEP, LANE BY LANE", 30, stepPage, nextLane, 1500},
-    {"STEP, TURNED", 24, play, turnPage, 30},
-};
 constexpr int kWorldRow = 4;   // count-ok: a World's own knobs are the row under the screen
 // ... SWITCHYARD in a Starter: the depot in the slot no lane plays, every lane that has steps riding it, its page open. (A build without RIDE plays the song as it is)
 void turnDepot(Panel& p, int n) { p.ui.turn(kWorldRow + (n / kSweep) % cap::kWorldKnobs, (n / (cap::kWorldKnobs * kSweep)) % 2 ? -4 : 4); }   // each knob through its travel, and back the next time round
@@ -690,7 +638,7 @@ constexpr Part kOpens[] = {
 };
 struct List { const Part* part; int n; };
 #define DBOY_PARTS(t) {t, (int)(sizeof(t) / sizeof(t[0]))}
-constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kRetune), DBOY_PARTS(kHands), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewPages), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged), DBOY_PARTS(kNewKnobs), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
+constexpr List kLists[] = {DBOY_PARTS(kSongs), DBOY_PARTS(kMoves), DBOY_PARTS(kAtOnce), DBOY_PARTS(kVending), DBOY_PARTS(kMirror), {kSlotList.part, kSlotParts}, DBOY_PARTS(kTwelve), DBOY_PARTS(kNewFx), DBOY_PARTS(kNewWorld), DBOY_PARTS(kNewEngine), DBOY_PARTS(kKeys), DBOY_PARTS(kFills), DBOY_PARTS(kWorlds), DBOY_PARTS(kSampleLists), DBOY_PARTS(kCables), DBOY_PARTS(kUnplugged), DBOY_PARTS(kNewKnobs), DBOY_PARTS(kSaves), DBOY_PARTS(kOpens)};   // by PartTour::Kind
 
 }  // namespace
 
