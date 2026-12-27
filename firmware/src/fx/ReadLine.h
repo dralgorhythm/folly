@@ -22,7 +22,7 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
     float at = (float)whole - d;
     if (at >= 1.0f) { at -= 1.0f; --whole; }
     const int from = (w - whole) & mask;
-    if (fabsf(s) < 1.0f / 8.0f && from + m + 8 <= mask) {   // count-ok: a wobble; and the samples it can pass over in a block
+    if (fabsf(s) < 1.0f / 8.0f && from + m + 8 <= mask) {   // a wobble; and the samples it can pass over in a block
         const int16_t* p = ring + from;
         while (m > 0) {
             const int k = readRun(at, s, m);

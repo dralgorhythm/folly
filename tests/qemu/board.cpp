@@ -68,7 +68,7 @@ const char* load(int row) {
 // The strip's last three knobs on every lane, ROOM's DIFFUSION, a loop with LOOP IN on every sampled lane, and four gold Movers
 void allKnobs() {
     namespace col = engines::colour;
-    constexpr int kDiffusion = 8;   // count-ok: ROOM's ninth value (tests/core/ids/lane_fx.ids)
+    constexpr int kDiffusion = 8;   // ROOM's ninth value (tests/core/ids/lane_fx.ids)
     for (int p = 0; p < app::kSounds; ++p) {
         app::Sound& s = pj.sounds[p];
         s.colour[col::LOW_CUT] = (int16_t)(90 + 10 * p);
@@ -76,7 +76,7 @@ void allKnobs() {
         s.colour[col::WIDTH] = 140;
         for (auto& rec : s.slots.rec) if (rec.effect == core::unit::LaneRoom) rec.v[kDiffusion] = 500;
         if (s.engine != core::unit::Sampler) continue;
-        s.params[3] = 2;   // count-ok: SAMPLE's PLAY on LOOP
+        s.params[3] = 2;   // SAMPLE's PLAY on LOOP
         int16_t* const loop = audio::sounds::pagesOf(s)[app::lanePageIndex(app::PG_LOOP)];
         loop[app::LP_XFADE] = 30;
         loop[app::LP_IN] = 50;
@@ -141,7 +141,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
             deepest = rung > deepest ? rung : deepest;
             for (int p = 0; p < app::kSounds; ++p) ran += in->effects().lanes().cost(p);
         }
-        took[b] = (uint16_t)(cycles >> 4);   // count-ok: 16 cycles, so a block of up to a million fits
+        took[b] = (uint16_t)(cycles >> 4);   // 16 cycles, so a block of up to a million fits
     }
     const auto& now = in->sectionCycles();
     const auto& fx = in->effects().cycles();
@@ -219,7 +219,7 @@ bool playKits(const char* path, int blocks) {
                 app::StepCore& st = app::stepAt(g, 0, i);
                 app::setStepNotch(pj, g, 0, i, (int8_t)a);
                 app::setStepOn(st, true);
-                st.vel = 100;   // count-ok: a plain hit, as a Starter's x
+                st.vel = 100;   // a plain hit, as a Starter's x
                 st.gate = app::gateOf((kEvery - 1) * app::kGatePerStep);
             }
         }
@@ -247,7 +247,7 @@ extern "C" void onStack() {
 int main(int argc, char** argv) {
     if (argc == 2 && !strcmp(argv[1], "dump")) return enginedump::dump();
     if (argc > 3 && !strcmp(argv[1], "kits")) kits = argv[2];
-    if (argc < 4) { printf("%d\n", kRows); return 0; }   // count-ok: how many rows there are
+    if (argc < 4) { printf("%d\n", kRows); return 0; }   // how many rows there are
     first = atoi(argv[1]);
     last = atoi(argv[2]);
     blocks = atoi(argv[3]);

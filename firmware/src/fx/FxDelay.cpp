@@ -20,7 +20,7 @@ static const int kPitchStops = (int)(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]
 static_assert(sizeof(kPitchSteps) / sizeof(kPitchSteps[0]) == (size_t)kPitchStopCount, "INTERVAL's stops and their labels (fx/FxModels.h) must match");
 static constexpr float kMinRead = 2.0f;   // the interpolation's upper neighbour is always written
 // PITCH: the shifter's mean delay. Input is written this far ahead and the ring read this much nearer, so every repeat lands on TIME.
-static const int kPitchLag = 2 + 768;   // count-ok: kMinRead + kPitchWindow / 2, in whole samples
+static const int kPitchLag = 2 + 768;   // kMinRead + kPitchWindow / 2, in whole samples
 static_assert(kPitchLag == (int)kMinRead + (int)(kPitchWindow / 2.0f), "kPitchLag is the shifter's mean delay");
 
 static float onePole(float hz, float sr) { return 1.0f - expf(-6.2831853f * hz / sr); }
@@ -135,7 +135,7 @@ static __attribute__((noinline)) int reverseStep(FxDelay::RevSide& s, int target
     if (++s.posB >= s.lenB) {
         s.posB = 0;
         int len = s.lenA / 2 - s.posA;
-        while (len < s.lenA / 4) len += s.lenA;   // count-ok: at least a quarter of A's
+        while (len < s.lenA / 4) len += s.lenA;   // at least a quarter of A's
         s.lenB = len;
         s.invB = invFade / (float)len;
     }
@@ -153,7 +153,7 @@ static inline float reverseShare(const FxDelay::RevSide& s, int on) {
 static inline void reverseRead(FxDelay::RevSide& s, const int16_t* ring, int mask, int w, float young, float* y, int m) {
     // straight lines but for their corners: a divide every few samples is enough where a fade is long
     const float steep = fmaxf(s.invA, s.invB);
-    const int run = steep < 1.0f / 512.0f ? 32 : steep < 1.0f / 128.0f ? 8 : 1;   // count-ok: samples, and a fade of 16 such runs
+    const int run = steep < 1.0f / 512.0f ? 32 : steep < 1.0f / 128.0f ? 8 : 1;   // samples, and a fade of 16 such runs
     float g = reverseShare(s, 0);
     for (int i = 0; i < m;) {
         const int a = (w + i - ((int)kMinRead + 2 * (s.posA + i))) & mask, b = (w + i - ((int)kMinRead + 2 * (s.posB + i))) & mask;
@@ -202,7 +202,7 @@ static inline void pitchRead(const float* lineL, const float* lineR, int w, floa
 
 // Both echoes, `d` samples back and moving by `s` a sample. Older than `young` samples is another model's: silent.
 struct Back { float d, s; };
-static __attribute__((noinline)) void readSides(const int16_t* rl, const int16_t* rr, int mask, int w, Back l, Back r, float young, float (*ys)[32], int m) {   // count-ok: run()'s piece
+static __attribute__((noinline)) void readSides(const int16_t* rl, const int16_t* rr, int mask, int w, Back l, Back r, float young, float (*ys)[32], int m) {
     readLine16(rl, mask, w, l.d, l.s, ys[0], m);
     readLine16(rr, mask, w, r.d, r.s, ys[1], m);
     if (fmaxf(l.d, r.d) + (fmaxf(fabsf(l.s), fabsf(r.s)) + 1.0f) * (float)m < young) return;
@@ -259,10 +259,10 @@ __attribute__((noinline)) float FxDelay::run(const float* inL, const float* inR,
     int w = w_, apW = apW_;
     float peak = 0.0f, g = g0;
     // All a piece reads is written, no REVERSE head wraps in it and it does not cross the ring's end
-    constexpr int kPiece = 32;   // count-ok: the audio block
+    constexpr int kPiece = 32;   // the audio block
     const float nearest = fminf(fminf(aL, bL), fminf(aR, bR));
     const int most = M == REVERSE || nearest > (float)(kPiece + 1) ? kPiece : (int)nearest - 1;
-    float ys[2][kPiece], vs[2][kPiece];   // count-ok: left, right: what is read, and what goes round again
+    float ys[2][kPiece], vs[2][kPiece];   // left, right: what is read, and what goes round again
     for (int i0 = 0; i0 < n;) {
         int m = n - i0 < most ? n - i0 : most;
         if (mask + 1 - w < m) m = mask + 1 - w;

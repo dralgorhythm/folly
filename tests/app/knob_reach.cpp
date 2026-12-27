@@ -199,7 +199,7 @@ void engine(const engines::EngineDesc& d) {
         memcpy(f.pj.sounds[kTone].params, d.presets.values(i), d.nParams * sizeof(int16_t));
         from.push_back(std::move(f));
     }
-    bool seen[3] = {};   // count-ok: one a Group
+    bool seen[3] = {};   // one a Group
     for (int p = 0; p < d.nPages; ++p) {
         bool& s = seen[(int)d.pages[p].group];
         if (s || d.pages[p].group == engines::Group::Colour) continue;   // (COLOUR's first face is the host's)

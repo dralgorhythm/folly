@@ -46,7 +46,7 @@ void figure(gfx::Canvas& c, const FaceIn& in, const gfx::Figure& f, int x, int y
 }
 void block(gfx::Canvas& c, int x, int y, int w, int h, uint32_t col) { c.fill(x, y, w, h, col); }
 
-void light(gfx::Canvas& c, const FaceIn& in, const gfx::Figure (&f)[3], int cx, int cy, uint32_t col, float strength, int size = 256) {   // count-ok: three steps, brighter to the middle
+void light(gfx::Canvas& c, const FaceIn& in, const gfx::Figure (&f)[3], int cx, int cy, uint32_t col, float strength, int size = 256) {   // three steps, brighter to the middle
     const int a = (int)(strength * 87.0f);
     if (a < 4) return;
     for (const gfx::Figure& s : f) figure(c, in, s, cx - s.w * kPx * size / 512, cy - s.h * kPx * size / 512, col, col, a, size);
@@ -81,11 +81,11 @@ void draw(gfx::Canvas& c, const FaceIn& in, const Tram& t) {
 // How far out the playing tram is: a step back and out again with every piece
 float comesOut(const Heard& p, bool back, float loud) {
     const float out = kOut * (0.72f + 0.28f * loud);
-    const int piece = p.piece, in = p.into % piece, again = piece / 3 < 9 ? piece / 3 : 9;   // count-ok: ticks
+    const int piece = p.piece, in = p.into % piece, again = piece / 3 < 9 ? piece / 3 : 9;
     const float low = piece == kBeat ? 0.0f : piece > kBeat / 4 ? 4.0f : 8.0f;
     if (piece <= kStep / 2 && p.run >= piece) return out;   // too quick to step back
     float y = p.run <= in ? out * (1.0f - settling(p.run, kComes)) : low + (out - low) * (1.0f - settling(in, kComes < piece ? kComes : piece));
-    if (back) { const int end = piece * 3 / 5 < 26 ? piece * 3 / 5 : 26; if (piece - in < end) y *= (float)(piece - in) / (float)end; }   // count-ok: ticks
+    if (back) { const int end = piece * 3 / 5 < 26 ? piece * 3 / 5 : 26; if (piece - in < end) y *= (float)(piece - in) / (float)end; }
     else if ((piece < kBeat || p.held) && piece - in < again) y = low + (y - low) * (float)(piece - in) / (float)again;
     return y;
 }
@@ -170,7 +170,7 @@ void face(const FaceIn& in, gfx::Canvas& c, WorldRect) {
     if (home) light(c, in, kClockLight, kClockX * kPx + kPx / 2, kClockY * kPx + kPx / 2, kLamp, 0.4f);
     figure(c, in, kDial, (kClockX - 9) * kPx, (kClockY - 9) * kPx, home ? kDialLit : kDialDark, kDialLit);
     for (int r = 1; r < every; ++r) for (float out = 6.6f; out < 8.0f; out += 1.0f) dot(c, (float)r / (float)every, out, kMark);   // a mark for each round on the way
-    for (int q = 0; q < 14; ++q) dot(c, turn, (float)q * 0.5f, kHand);   // count-ok: half pixels along the hand
+    for (int q = 0; q < 14; ++q) dot(c, turn, (float)q * 0.5f, kHand);   // half pixels along the hand
     figure(c, in, kCat[in.pets && in.pets->wags()], 297 * kPx, 116 * kPx, kCatEye, kCatNose);
 }
 

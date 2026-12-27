@@ -47,8 +47,8 @@ static std::string label(const Cell& c) {
 // A place that differs from where the page's relatives have the same knob: a thing to look at, never a fault (it fails nothing, and nobody has to excuse it).
 // Effects are compared with effects and sound pages with sound pages, by the knob's name; Worlds and all other pages with nothing.
 static std::vector<std::string> unusualPlaces(const std::vector<Screen>& screens) {
-    constexpr size_t kLeast = 5;      // count-ok: so many other pages have the knob,
-    constexpr int kAgree = 80;        // count-ok: so many in a hundred of them in one place
+    constexpr size_t kLeast = 5;      // so many other pages have the knob,
+    constexpr int kAgree = 80;        // so many in a hundred of them in one place
     static const char* const kNth[] = {"first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"};
     std::vector<std::string> out;
     for (const bool effects : {true, false}) {
@@ -63,10 +63,10 @@ static std::vector<std::string> unusualPlaces(const std::vector<Screen>& screens
         }
         for (const Page& p : pages)
             for (size_t i = 0; i < p.knob.size(); ++i) {
-                size_t others = 0, at[8] = {};   // count-ok: the eight knobs
+                size_t others = 0, at[8] = {};   // the eight knobs
                 for (const Page& q : pages)
                     for (size_t k = 0; &q != &p && !p.knob[i].empty() && k < q.knob.size(); ++k) if (q.knob[k] == p.knob[i]) { ++others; ++at[k]; }
-                const size_t usual = (size_t)(std::max_element(at, at + 8) - at);   // count-ok: the eight knobs
+                const size_t usual = (size_t)(std::max_element(at, at + 8) - at);   // the eight knobs
                 if (others < kLeast || usual == i || at[usual] * 100 < others * kAgree) continue;
                 out.push_back(p.name + ": " + p.knob[i] + " is " + kNth[i] + "; " + std::to_string(at[usual]) + " of " + std::to_string(others) + " other " + (effects ? "effects" : "sound pages") + " have it " + kNth[usual]);
             }

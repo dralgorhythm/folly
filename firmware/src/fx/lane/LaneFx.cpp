@@ -255,7 +255,7 @@ float LaneChain::asleepCost() const {
 
 void LaneChain::process(float* l, float* r, int n, bool sounding, bool before) {
 #if DBOY_LOCKED_CHECK
-    if (n != 32 && n != kMost) __builtin_trap();   // count-ok: what LaneFx.h promises every effect. Host builds have no assert (NDEBUG)
+    if (n != 32 && n != kMost) __builtin_trap();   // what LaneFx.h promises every effect. Host builds have no assert (NDEBUG)
 #endif
     settle();
     bool in = sounding;

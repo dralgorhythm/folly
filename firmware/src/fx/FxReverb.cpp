@@ -239,7 +239,7 @@ float FxReverb::process(const float* in, float* outL, float* outR, int n) {
 }
 
 float FxReverb::lean(const float* in, float* outL, float* outR, int n, bool steady) {
-    constexpr int kBlock = 64;   // count-ok: the engines' scratch block (FxSection hands in 64)
+    constexpr int kBlock = 64;   // the engines' scratch block (FxSection hands in 64)
     float wl[kBlock], wr[kBlock];
     float peak = 0.0f;
     const float half = 0.5f * inputGain(n);   // 0.5 exactly unless FREEZE moved it, so the plain sum bit for bit

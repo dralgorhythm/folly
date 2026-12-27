@@ -78,7 +78,7 @@ struct Lane {
     void lay() { chain.set(s, song); }
     void block(float* l, float* r, bool sounding, int n = kBlock) {
         pool->step();
-        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing, hit, (uint32_t)at, {notes[0], notes[1], notes[2], notes[3]}};   // count-ok: Place::kNotes
+        pool->place = {(float)(std::fmod(at / kSr * song.bpm / 60.0, kPlaceBeats)), playing, hit, (uint32_t)at, {notes[0], notes[1], notes[2], notes[3]}};
 
         at += n;
         if (!chain.idle()) chain.process(l, r, n, sounding, was);
@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
             same = same && play(lane, DRUM, 0.5f).same;
         }
         Lane unknown;
-        unknown.s.rec[1].effect = 60000;   // count-ok: no unit has it
+        unknown.s.rec[1].effect = 60000;   // no unit has it
         unknown.s.rec[1].v[WET] = 1000;
         unknown.lay();
         ok(same && idle && unknown.chain.idle(), "WET at 0, and an effect this build lacks: the lane itself, bit for bit, and nothing runs");
@@ -355,7 +355,7 @@ int main(int argc, char** argv) {
                     float a = run(-1);
                     if (rich(d)) {
                         float own = -200.0f;
-                        for (int k = 0; k <= 8; ++k) own = std::max(own, run(d.params[p].lo + (d.params[p].hi - d.params[p].lo) * k / 8));   // count-ok: nine places of the knob
+                        for (int k = 0; k <= 8; ++k) own = std::max(own, run(d.params[p].lo + (d.params[p].hi - d.params[p].lo) * k / 8));   // nine places of the knob
                         printf("     %s %s: %.0f dB, held %.0f\n", name.c_str(), knob.c_str(), a, own);
                         if (a < own + (p == MODEL ? 8.0f : 2.0f)) continue;   // (halfway to another MODEL is a third sound)
                     }
@@ -370,7 +370,7 @@ int main(int argc, char** argv) {
         const auto run = [&](bool turned) {
             Lane lane;
             lane.put(0, find(core::unit::LaneDelay), 1000);
-            const int16_t lores = 2;   // count-ok: its place in the list
+            const int16_t lores = 2;   // its place in the list
             lane.s.rec[0].v[MODEL] = lores;
             lane.lay();
             return play(lane, SINE, 5.0f, [&](int b) {
@@ -399,7 +399,7 @@ int main(int argc, char** argv) {
         lane.put(0, find(core::unit::LaneAmp), 1000);
         lane.s.rec[0].v[MODEL] = 0;
         lane.lay();
-        const float jump = play(lane, SINE, 5.0f, [&](int b) { if (b > 400 && b % 300 == 0) { lane.s.rec[0].v[kOwn + 1] = b / 300 % 2 ? 120 : -120; lane.lay(); } }).jump;   // count-ok: its ends
+        const float jump = play(lane, SINE, 5.0f, [&](int b) { if (b > 400 && b % 300 == 0) { lane.s.rec[0].v[kOwn + 1] = b / 300 % 2 ? 120 : -120; lane.lay(); } }).jump;
         printf("     AMP's BASS thrown: %.4f\n", jump);
         ok(jump < 0.006f, "AMP's BASS glides");
     }
@@ -422,7 +422,7 @@ int main(int argc, char** argv) {
             Lane lane;
             lane.put(0, find(core::unit::LaneDelay), 1000);
             int16_t* const v = lane.s.rec[0].v;
-            v[MODEL] = 2;   // count-ok: LORES
+            v[MODEL] = 2;
             v[kOwn + 1] = 1000;
             v[kOwn + 6] = (int16_t)crush;
             lane.lay();
@@ -439,7 +439,7 @@ int main(int argc, char** argv) {
             const auto knob = [&](std::initializer_list<const char*> names) { for (int i = kOwn; i < d.nParams; ++i) for (const char* n : names) if (!std::strcmp(d.params[i].name, n)) return i; return 0; };
             const int keeps = knob({"FEEDBACK", "DECAY"}), depth = knob({"DEPTH"}), time = knob({"DELAY"});
             if (!keeps) continue;
-            for (int m = 0; m < d.nModels; ++m) for (int kind : {BASS, PAD}) for (int ends = 0; ends < 4; ++ends) {   // count-ok: DEPTH and DELAY at either end
+            for (int m = 0; m < d.nModels; ++m) for (int kind : {BASS, PAD}) for (int ends = 0; ends < 4; ++ends) {   // DEPTH and DELAY at either end
                 if ((!depth && (ends & 1)) || (!time && (ends & 2))) continue;
                 Lane lane;
                 lane.put(0, &d, 1000);
@@ -566,7 +566,7 @@ int main(int argc, char** argv) {
             Lane lane;
             lane.put(0, find(core::unit::LaneStutter), 1000);
             int16_t* v = lane.s.rec[0].v;
-            v[kOwn + 3] = (int16_t)speed; v[kOwn + 4] = (int16_t)fade; v[kOwn + 5] = 1000;   // count-ok: SPEED, FADE, TONE
+            v[kOwn + 3] = (int16_t)speed; v[kOwn + 4] = (int16_t)fade; v[kOwn + 5] = 1000;   // SPEED, FADE, TONE
             lane.playing = playing;
             lane.lay();
             Out o;
@@ -605,8 +605,8 @@ int main(int argc, char** argv) {
         };
         printf("     STUTTER repeats to %.4f, on a silent beat to %.4f\n", near(once, kCatch, kCatch), near(quiet, kBar + kCatch, kBar));
         ok(near(once, kCatch, kCatch) < 0.02f, "STUTTER plays the beat's first sixteenth again, in time");
-        double loud[3] = {};   // count-ok: the repeats
-        for (int k = 0; k < 3; ++k) for (int i = 200; i < kStep - 200; ++i) loud[k] += std::pow(fades.out[(size_t)(kCatch + (k + 1) * kStep + i)], 2);   // count-ok
+        double loud[3] = {};
+        for (int k = 0; k < 3; ++k) for (int i = 200; i < kStep - 200; ++i) loud[k] += std::pow(fades.out[(size_t)(kCatch + (k + 1) * kStep + i)], 2);
         ok(loud[1] < 0.2 * loud[0] && loud[2] < 0.2 * loud[1], "FADE takes from each repeat");
         double rise = 0, fall = 0;
         for (int i = 200; i < kStep / 2; ++i) { fall += std::pow(back.out[(size_t)(kCatch + kStep + i)], 2); rise += std::pow(back.out[(size_t)(kCatch + 2 * kStep - i)], 2); }
@@ -650,7 +650,7 @@ int main(int argc, char** argv) {
     }
     {   // RESONATOR rings the chord of the song's key, in every scale; RING is the time to -60 dB; a page can read each string
         const EffectDesc& d = *find(core::unit::LaneResonator);
-        const int kNote = kOwn, kChord = kOwn + 1, kRingAt = kOwn + 2, kCut = kOwn + 5, kSeventh = 5, kTriad = 4;   // count-ok: its values, two of its chords
+        const int kNote = kOwn, kChord = kOwn + 1, kRingAt = kOwn + 2, kCut = kOwn + 5, kSeventh = 5, kTriad = 4;   // its values, two of its chords
         alignas(8) unsigned char state[cap::kFxStateBytes];
         std::vector<uint32_t> line(cap::kFxLineBytes / sizeof(uint32_t));
         int16_t v[cap::kFxValues];
@@ -663,7 +663,7 @@ int main(int argc, char** argv) {
             uint32_t rng = 7;
             for (int b = 0; b < (int)(seconds * kSr) / kBlock; ++b) {
                 float l[kBlock], r[kBlock];
-                for (int i = 0; i < kBlock; ++i) { rng = rng * 1664525u + 1013904223u; l[i] = r[i] = b < 12 ? 0.3f * (float)(int32_t)rng * (1.0f / 2147483648.0f) : 0.0f; }   // count-ok: 9 ms
+                for (int i = 0; i < kBlock; ++i) { rng = rng * 1664525u + 1013904223u; l[i] = r[i] = b < 12 ? 0.3f * (float)(int32_t)rng * (1.0f / 2147483648.0f) : 0.0f; }   // 9 ms
                 d.process(state, line.data(), l, r, l, r, kBlock);
                 for (int i = 0; i < kBlock; ++i) out.push_back(0.5f * (l[i] + r[i]));
                 if (heard) for (int k = 0; k < kStrings; ++k) heard->push_back(d.level(state, k));
@@ -766,7 +766,7 @@ int main(int argc, char** argv) {
                     for (int b = 0; b < 9000; ++b) {
                         if (b == 8000) { lane.s.rec[fronts].v[WET] = 1000; lane.lay(); }
                         float l[kBlock] = {}, r[kBlock] = {};
-                        const bool plays = b % 8000 < 4;   // count-ok: a short hit, all attack
+                        const bool plays = b % 8000 < 4;   // a short hit, all attack
                         if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.8f * std::exp(-0.02f * (float)(b % 8000 * kBlock + i));
                         lane.block(l, r, plays);
                         if (b >= 8000) for (float v : l) sum += v * v;
@@ -905,11 +905,11 @@ int main(int argc, char** argv) {
                 for (int b = 0; b < bar; ++b) {
                     if (b == 0 || b == 100) { lane.s.rec[0].v[WET] = b ? 0 : 1000; lane.lay(); }
                     float l[kBlock] = {}, r[kBlock] = {};
-                    const bool plays = b < 4;   // count-ok: a short hit, all attack
+                    const bool plays = b < 4;   // a short hit, all attack
                     if (plays) for (int i = 0; i < kBlock; ++i) l[i] = r[i] = 0.8f * std::exp(-0.02f * (float)(b * kBlock + i));
                     lane.block(l, r, plays);
-                    if (b > 12 && b < 100) for (float v : l) top = std::max(top, std::fabs(v));   // count-ok: past the hit and before the lock's end
-                    if (b == bar - 1 && bar > 1000) still = still && lane.chain.idle();   // count-ok: past the half second it waits
+                    if (b > 12 && b < 100) for (float v : l) top = std::max(top, std::fabs(v));   // past the hit and before the lock's end
+                    if (b == bar - 1 && bar > 1000) still = still && lane.chain.idle();   // past the half second it waits
                 }
                 kept = kept && lane.pool->inUse() == 1;
                 if (!hit) first = top;
@@ -948,7 +948,7 @@ int main(int argc, char** argv) {
         for (int m = 0; m < amp->nModels; ++m) {
             const float own = std::max({run(0, m, none).jump, run(400, m, none).jump, run(1000, m, none).jump});
             const Heard knob = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 200 == 0) { l.s.rec[0].v[kOwn] = b % 400 ? 1000 : 0; l.lay(); } });
-            const Heard level = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 200 == 0) { l.s.rec[0].v[8] = b % 400 ? 60 : -240; l.lay(); } });   // count-ok: LEVEL's place
+            const Heard level = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 200 == 0) { l.s.rec[0].v[8] = b % 400 ? 60 : -240; l.lay(); } });
             const Heard lite = run(400, m, [&](Lane& l, int b) { if (b > 1400 && b % 400 == 0) l.chain.shed(0, b % 800 ? 1 : 0); });
             printf("     %-6s corner %.3f; DRIVE thrown %.3f, peak %.2f; LEVEL %.3f; LITE %.3f, %+.1f dB\n", amp->params[MODEL].list[m], own, knob.jump, knob.peak, level.jump, lite.jump, db(lite));
             clean = clean && knob.jump < 1.5f * own && level.jump < 2.2f * own && lite.jump < 1.5f * own && std::fabs(db(lite)) < 2.0f && knob.peak < 1.5f;
@@ -956,7 +956,7 @@ int main(int argc, char** argv) {
         ok(clean, "AMP: DRIVE, LEVEL and the governor's LITE move without a click");
         // no amp left: the lane plays on dry, and gets one when another lane lets go
         Lane lane;
-        lane.holder[0] = lane.holder[1] = lane.holder[2] = 5;   // count-ok: somebody's
+        lane.holder[0] = lane.holder[1] = lane.holder[2] = 5;
         lane.put(0, amp, 1000);
         lane.lay();
         const bool dry = play(lane, DRUM, 0.3f).same;
@@ -991,7 +991,7 @@ int main(int argc, char** argv) {
         const auto folded = [&](int unfold, float* soon, float* late) {
             Lane lane;
             lane.put(0, d, 1000);
-            lane.s.rec[0].v[kOwn] = 1000; lane.s.rec[0].v[kOwn + 1] = (int16_t)unfold; lane.s.rec[0].v[kOwn + 2] = 300;   // count-ok: FOLD, UNFOLD, TIME (0.12 s)
+            lane.s.rec[0].v[kOwn] = 1000; lane.s.rec[0].v[kOwn + 1] = (int16_t)unfold; lane.s.rec[0].v[kOwn + 2] = 300;   // FOLD, UNFOLD, TIME (0.12 s)
             lane.lay();
             play(lane, SINE, 1.0f, [&](int b) {
                 lane.hit = b == 700;
@@ -1008,19 +1008,19 @@ int main(int argc, char** argv) {
     if (const EffectDesc* d = find(core::unit::LaneSinger)) {   // a note that starts says the next vowel, with SAY back at 0 the mouth is VOWEL's again, and the voices sing in the song's scale
         Lane lane;
         lane.put(0, d, 1000);
-        lane.s.rec[0].v[kOwn + 3] = 500;   // count-ok: SAY, a vowel
+        lane.s.rec[0].v[kOwn + 3] = 500;   // SAY, a vowel
         lane.lay();
         float was = 0.0f;
         bool said = true;
         play(lane, PAD, 1.0f, [&](int b) {
             lane.hit = b % 200 == 100;
-            if (b % 200 == 0) { const float at = lane.chain.level(0, 4); said = said && (b == 0 || std::fabs(at - (was >= 0.79f ? 0.0f : was + 0.2f)) < 0.01f); was = at; }   // count-ok: how far VOWEL is, of five
+            if (b % 200 == 0) { const float at = lane.chain.level(0, 4); said = said && (b == 0 || std::fabs(at - (was >= 0.79f ? 0.0f : was + 0.2f)) < 0.01f); was = at; }   // how far VOWEL is, of five
         });
-        lane.s.rec[0].v[kOwn + 3] = 0;   // count-ok: SAY
+        lane.s.rec[0].v[kOwn + 3] = 0;
         lane.hit = false;
         lane.lay();
         play(lane, PAD, 0.5f);
-        const float home = lane.chain.level(0, 4);   // count-ok: the vowel
+        const float home = lane.chain.level(0, 4);
         ok(said && (home < 0.01f || home > 0.99f), "SINGER says the next vowel with every note that starts, and none with SAY down");
         // the harmony alone over a sound without pitch, by the notes the lane is said to play: how strong a note is among the sixteen semitones round it
         const auto sings = [&](std::vector<int> played, int harmony, std::vector<int> wanted) {
@@ -1029,7 +1029,7 @@ int main(int argc, char** argv) {
             choir.put(0, d, 1000);
             choir.s.rec[0].v[kOwn] = 1000;
             choir.s.rec[0].v[kOwn + 1] = (int16_t)harmony;
-            choir.s.rec[0].v[kOwn + 6] = 0;   // count-ok: BREATH
+            choir.s.rec[0].v[kOwn + 6] = 0;
             for (size_t i = 0; i < played.size(); ++i) choir.notes[i] = (uint8_t)played[i];
             choir.lay();
             uint32_t rng = 7;
@@ -1040,15 +1040,15 @@ int main(int argc, char** argv) {
                 choir.block(l, r, true);
                 for (int i = 0; b > 1000 && i < kBlock; ++i) out.push_back(l[i] + r[i]);
             }
-            for (size_t i = 0; i < 4; ++i) ok(std::lround(choir.chain.level(0, 6 + (int)i) * 128.0f) == (i < played.size() ? played[i] : 0), "SINGER tells its page the notes played");   // count-ok: as many as a chord has
+            for (size_t i = 0; i < 4; ++i) ok(std::lround(choir.chain.level(0, 6 + (int)i) * 128.0f) == (i < played.size() ? played[i] : 0), "SINGER tells its page the notes played");   // as many as a chord has
             float in = 1e9f, not_in = 0.0f;
-            for (int m = 45; m < 80; ++m) {   // count-ok: the notes looked at
+            for (int m = 45; m < 80; ++m) {   // the notes looked at
                 double a = 0, q = 0;
                 const double hz = 440.0 * std::pow(2.0, (m - 69) / 12.0);
                 for (size_t i = 0; i < out.size(); ++i) { const double h = 0.5 - 0.5 * std::cos(6.283185307 * i / out.size()), w = 6.283185307 * hz / kSr * i; a += h * out[i] * std::cos(w); q += h * out[i] * std::sin(w); }
                 const float e = (float)std::hypot(a, q);
                 bool want = false, harmonic = false;
-                for (int x : wanted) { want = want || x == m; harmonic = harmonic || m == x + 12 || m == x + 19 || m == x + 24 || m == x + 28; }   // count-ok: its harmonics
+                for (int x : wanted) { want = want || x == m; harmonic = harmonic || m == x + 12 || m == x + 19 || m == x + 24 || m == x + 28; }
                 if (want) in = std::min(in, e); else if (!harmonic) not_in = std::max(not_in, e);
             }
             const float over = 20.0f * std::log10(in / not_in);
@@ -1059,7 +1059,7 @@ int main(int argc, char** argv) {
         ok(lead && next && chord && drum, "SINGER's voices are a triad of the scale on the note played, a chord's own notes an octave up, and the key's chord on a drum");
     }
     {   // LAMP on a hot lane, as a chord on an organ is: DRIVE saturates it, and it stays as loud (every other loudness test here plays a lane that is not)
-        constexpr int kWeight = 3, kDepth = 5, kLampDrive = 7, kBlocks = 6000;   // count-ok: its values, four seconds
+        constexpr int kWeight = 3, kDepth = 5, kLampDrive = 7, kBlocks = 6000;   // its values, four seconds
         const auto loud = [&](int drive, int depth) {
             Lane lane;
             lane.put(0, find(core::unit::LaneLamp), 1000);
@@ -1154,7 +1154,7 @@ int main(int argc, char** argv) {
         const Sound gone = heard({700, 0, 2, 1000, 0, 1000, 1}, PAD, 8.0f), whole = heard({0, 0, 2, 1000, 0, 1000, 1}, PAD, 8.0f);
         int lost = 0, kept = 0;
         const int piece = (int)(kSr * 0.125f);
-        for (int k = 0; k < 64; ++k) {   // count-ok: four bars of sixteenths
+        for (int k = 0; k < 64; ++k) {   // four bars of sixteenths
             double a = 0, b = 0;
             for (int i = k * piece + piece / 4; i < k * piece + piece / 2; ++i) { a += gone[(size_t)i] * gone[(size_t)i]; b += whole[(size_t)i] * whole[(size_t)i]; }
             lost += a < 0.2 * b;   // (what is lost still leaves the floor under the lowest band)
@@ -1170,7 +1170,7 @@ int main(int argc, char** argv) {
             return bits;
         };
         std::set<int> hands;
-        for (int luck = 1; luck <= 16; ++luck) hands.insert(houses(500, 500, luck));   // count-ok: LUCK's own
+        for (int luck = 1; luck <= 16; ++luck) hands.insert(houses(500, 500, luck));
         ok(houses(0, 0, 1) == 0 && hands.size() > 8, "BAD LINE's deal: every band is whole with LOSS and REPEAT down, and each LUCK deals another hand");
         ok(lost > 20 && kept > 15 && lost + kept >= 60, "BAD LINE's TOGETHER: a piece is there or it is not");
     }
@@ -1178,7 +1178,7 @@ int main(int argc, char** argv) {
         const auto arrives = [&](float hz) {   // ms: how late the middle of a soft burst comes
             Lane lane;
             lane.put(0, ice, 1000);
-            lane.s.rec[0].v[kOwn + 2] = 0;   // count-ok: ECHO
+            lane.s.rec[0].v[kOwn + 2] = 0;
             lane.lay();
             double e = 0, t = 0, e0 = 0, t0 = 0;
             const float half = 0.04f * kSr;
@@ -1204,7 +1204,7 @@ int main(int argc, char** argv) {
             Lane lane;
             lane.put(0, comb, 1000);
             int16_t* const v = lane.s.rec[0].v;
-            v[MODEL] = kComb; v[2] = v[3] = v[6] = v[8] = 0; v[7] = 1000; v[FB] = (int16_t)fb; v[NOTE] = (int16_t)note;   // count-ok: RATE, DEPTH, WIDTH and LOW CUT down, TONE up
+            v[MODEL] = kComb; v[2] = v[3] = v[6] = v[8] = 0; v[7] = 1000; v[FB] = (int16_t)fb; v[NOTE] = (int16_t)note;   // RATE, DEPTH, WIDTH and LOW CUT down, TONE up
             lane.song.key = (uint8_t)key;
             lane.lay();
             std::vector<float> out;

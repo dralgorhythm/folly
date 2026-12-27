@@ -201,7 +201,7 @@ float liteCost(const int16_t* v) { return cost::ampCost((uint8_t)(v[MODEL] + 1),
 
 const Preset kPresets[] = {
     // WET, MODEL, DRIVE, BASS, MID, TREBLE, PRESENCE, CAB, LEVEL, GAIN
-    {"WARM COMBO", {1000, 0, 480, 20, 0, -20, 300, 1, 0, 0}},   // count-ok: values
+    {"WARM COMBO", {1000, 0, 480, 20, 0, -20, 300, 1, 0, 0}},
     {"PUSHED", {1000, 1, 380, 0, 20, 0, 450, 2, 0, 0}},
     {"KITCHEN RADIO", {1000, 1, 600, -120, 90, -40, 200, 1, 0, 0}},
     {"WALL OF AMPS", {1000, 2, 550, 30, -30, 20, 500, 3, 0, 0}},
@@ -214,7 +214,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kAmp;
 constexpr EffectDesc kAmp = {
     core::unit::LaneAmp, "AMP", kDefs, kParams, kPages, kModels, Mix::Blend, sizeof(State), 0, 0.5f,
-    {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},   // count-ok: mover reach
+    {{DRIVE, 1000}, {BASS, 240}, {TREBLE, 240}, {LEVEL, 240}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]), true, lite, liteCost, turn};
 static_assert(fitsCaps(kAmp), "AMP fits its unit");
 

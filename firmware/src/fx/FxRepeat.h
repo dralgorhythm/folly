@@ -16,7 +16,7 @@ namespace fx {
 class FxRepeat {
    public:
     static constexpr float kMaxSec = 1.5f;   // a quarter at 40 BPM
-    static constexpr int kFade = 64;         // count-ok: samples per crossfade (1.5 ms at 44.1 kHz)
+    static constexpr int kFade = 64;         // samples per crossfade (1.5 ms at 44.1 kHz)
     enum Stop { OFF = 0, QUARTER, EIGHTH, SIXTEENTH, THIRTYSECOND, STOPS };
 
     void prepare(float sampleRate);   // allocates the ring: boot only
@@ -53,12 +53,12 @@ class FxRepeat {
     int at(int i) const { return i < 0 ? i + size_ : i >= size_ ? i - size_ : i; }
     std::vector<int16_t> ring_;       // L, R interleaved
     // A running sum of squares at each bucket's start; it may wrap
-    static constexpr int kBucketBits = 7, kBuckets = 1024, kEvery = 4, kSumShift = 8;   // count-ok: 128 frames, more buckets than the ring holds, one frame in four
+    static constexpr int kBucketBits = 7, kBuckets = 1024, kEvery = 4, kSumShift = 8;   // 128 frames, more buckets than the ring holds, one frame in four
     std::vector<uint32_t> cum_;
     uint32_t acc_ = 0, rec_ = 0, run_ = 0, from_ = 0;   // the sum so far; frames recorded; frames since the grab; the slice's first frame, counted as rec_
-    static constexpr int kMarks = 32, kApart = 256;   // count-ok: the hits remembered, a power of two; closer than 6 ms they are one
+    static constexpr int kMarks = 32, kApart = 256;   // the hits remembered, a power of two; closer than 6 ms they are one
     uint32_t mark_[kMarks] = {}, nMarks_ = 0;
-    static constexpr int kPosted = 8;   // count-ok: starts told apart in one call
+    static constexpr int kPosted = 8;   // starts told apart in one call
     int16_t posted_[kPosted] = {};
     int nPosted_ = 0;
     float gain_ = 1.0f, oldGain_ = 1.0f;

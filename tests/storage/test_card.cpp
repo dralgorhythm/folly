@@ -51,7 +51,7 @@ size_t sdramHeapBytesFree() { return 8u * 1024 * 1024; }
 size_t sdramHeapBytesUsed() { return 0; }
 }
 
-constexpr int kCardPresets = 40 + 30;   // and the ones built into the firmware: the engines' 30 (count-ok: a test expectation)
+constexpr int kCardPresets = 40 + 30;   // and the ones built into the firmware: the engines' 30
 
 static SampleLib* lib;
 static Project* pj;
@@ -215,7 +215,7 @@ static void testSongRead() {
     }
     printf("  card: a song of %u bytes read in %ld transfers; each failing twice: %ld none, %ld the save before, %ld whole, %ld wrong\n", (unsigned)bytes, transfers, none, before, whole, wrong);
     CHECK(unsaid == 0);
-    CHECK(transfers < (long)bytes / 4096 + 24 && wrong == 0 && none + before + whole == transfers);   // count-ok: the looks at the slot's two files
+    CHECK(transfers < (long)bytes / 4096 + 24 && wrong == 0 && none + before + whole == transfers);   // the looks at the slot's two files
 }
 
 // A sector of the card is dead for good. The slot gives its newest save, or the one before it and says so (#2162).
@@ -254,7 +254,7 @@ static void testDeadSector() {
 static void testSaveFaults() {
     using Keep = board::Card::Keep;
     static Project got;
-    for (int kind = 0; kind < 5; ++kind) {   // count-ok: the saves
+    for (int kind = 0; kind < 5; ++kind) {
         const auto load = [&] {
             int missing = 0;
             WorkPlace at;
@@ -346,7 +346,7 @@ static void testSaveFaults() {
             sd::faults = sd::Faults{};
         }
         printf("  card: save %d loaded, each of %ld transfers failing: %ld found nothing\n", kind, reads, none);
-        CHECK(none <= 2);   // count-ok: the song's own file, opened and not answered
+        CHECK(none <= 2);   // the song's own file, opened and not answered
     }
 }
 
@@ -1959,7 +1959,7 @@ static void testPhrases() {
         loadPhrases(fresh, *scratch, *lib, 4, 1);
         return fresh.count() == bank.count() && !memcmp((const void*)freshMem, (const void*)mem, sizeof(app::Phrase) * (size_t)bank.count());
     };
-    for (int cut = 0; cut <= 4; ++cut) {   // count-ok: its .MID files, one of them damaged, and the .PHR after them
+    for (int cut = 0; cut <= 4; ++cut) {   // its .MID files, one of them damaged, and the .PHR after them
         bank.clear();
         loadPhrases(bank, *scratch, *lib, 9, 2);
         sd::resetCounts();
@@ -2269,7 +2269,7 @@ static void testLeft() {
     CHECK(start() && left(0) == 4 && loaded(0) == 9);
     // copied a part a call from where it lies: the same file, whoever cuts the copying short
     int half = 0;
-    for (int cut = 0; cut < 24; ++cut) {   // count-ok: past its last part
+    for (int cut = 0; cut < 24; ++cut) {   // past its last part
         project(cut % 2 ? 4 : 3);
         const std::unique_ptr<Project> stays(new Project(*pj));
         board::card.beginLeft(0, *stays, *lib, false, true);
@@ -2301,7 +2301,7 @@ static void testLeft() {
         project(5 + now);
         board::card.beginLeft(0, *pj, *lib);
         const long read = sd::stats.sectorsRead;
-        for (int i = 0; i < 5; ++i) CHECK(board::card.keepSome() == Keep::Idle);   // count-ok: a few passes
+        for (int i = 0; i < 5; ++i) CHECK(board::card.keepSome() == Keep::Idle);   // a few passes
         CHECK(sd::stats.sectorsRead == read && board::card.leftGoes());
         if (now) { CHECK(board::card.leftEnds(true) == Left::Kept && left(0) == 6); continue; }
         while (board::card.checkSome()) {}
@@ -2756,7 +2756,7 @@ static void testHandsComeAfterTheCables() {
     const board::SessionRun* r = board::sessionBegin(index, count, done);
     CHECK(r && index == 0 && r->parts == board::SessionParts::Cables && !(r->load & board::LoadByHand));
     try { board::sessionFinish(index, "", 0); } catch (const Restart&) {}
-    for (int start = 0; start < 3; ++start) {   // count-ok: the first, and two after a power cut
+    for (int start = 0; start < 3; ++start) {   // the first, and two after a power cut
         r = board::sessionBegin(index, count, done);
         CHECK(r && index == 1 && (r->load & board::LoadByHand) && r->secs > 0);
     }
@@ -2947,7 +2947,7 @@ static void testReadsOnePass() {
     std::vector<std::filesystem::path> own;
     for (const auto& e : std::filesystem::directory_iterator(DBOY_ENGINE_PRESETS)) if (e.path().extension() == ".PRS") own.push_back(e.path());
     std::sort(own.begin(), own.end());
-    int files = 40;   // (baseCard's; count-ok: its loop)
+    int files = 40;   // baseCard's
     for (const auto& p : own) { putFile(("MY FOLLY/PRESETS/" + p.filename().string()).c_str(), file(p)); ++files; }
     for (int i = 0; files < kShipped; ++i, ++files) {
         uint8_t body[kPresetSize];
@@ -3086,7 +3086,7 @@ static void testShippedFolder() {
     // the older release's files (baseCard's presets 100-139 among them) and the player's own, in the same folders
     baseCard();
     CHECK(f_mount(&fs, SDPath, 1) == FR_OK);
-    for (int i = 0; i < 40; ++i) fromComputer(("MY FOLLY/PRESETS/" + prs(100 + i, ("Preset " + std::to_string(i)).c_str()).first).c_str());   // count-ok: baseCard's presets
+    for (int i = 0; i < 40; ++i) fromComputer(("MY FOLLY/PRESETS/" + prs(100 + i, ("Preset " + std::to_string(i)).c_str()).first).c_str());
     const auto over = prs(105, "Preset 5"), kick = prs(1500, "Copied Kick");
     put("MY FOLLY/PRESETS/" + over.first, prs(105, "Mine Over 5").second, true);   // an older build let the player save over a library sound
     put("MY FOLLY/PRESETS/808 Kick.PRS", kick.second);                             // one they copied on, whose name starts with a number

@@ -18,8 +18,8 @@ const char* const kModelNames[] = {"CHOIR"};
 const char* const kHarmonyNames[] = {"OCTAVES", "THIRD", "FIFTH", "TRIAD", "SEVENTH", "BELOW"};
 constexpr int kOct = 7;
 // in steps of a seven-note scale, one a voice; and what each note of a chord moves by
-constexpr int8_t kSteps[][kSingers] = {{0, -7, 7, 0}, {2, -5, 0, -7}, {4, -3, 0, -7}, {0, 2, -3, -7}, {2, 4, 6, -7}, {-2, -5, -7, 0}};   // count-ok: as named
-constexpr int8_t kMoved[] = {7, 2, 4, 7, 6, -7};   // count-ok: the same
+constexpr int8_t kSteps[][kSingers] = {{0, -7, 7, 0}, {2, -5, 0, -7}, {4, -3, 0, -7}, {0, 2, -3, -7}, {2, 4, 6, -7}, {-2, -5, -7, 0}};
+constexpr int8_t kMoved[] = {7, 2, 4, 7, 6, -7};
 constexpr int kHarmonies = (int)(sizeof(kSteps) / sizeof(kSteps[0]));
 static_assert(kHarmonies == (int)(sizeof(kHarmonyNames) / sizeof(kHarmonyNames[0])) && kHarmonies == (int)sizeof(kMoved), "a name and a move for each");
 static_assert(Place::kNotes == kSingers, "a voice for each note of a chord");
@@ -27,7 +27,7 @@ const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 700, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
     {"VOICES", 0, 1000, 500, core::Display::Permille, core::kLive, nullptr},
-    {"HARMONY", 0, kHarmonies - 1, 3, core::Display::List, core::kLive, kHarmonyNames},   // count-ok: TRIAD
+    {"HARMONY", 0, kHarmonies - 1, 3, core::Display::List, core::kLive, kHarmonyNames},
     {"VOWEL", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
     {"SAY", 0, 1000, 0, core::Display::Permille, core::kLive, nullptr},
     {"OPEN", 0, 1000, 300, core::Display::Permille, core::kLive, nullptr},
@@ -54,16 +54,16 @@ static_assert(sizeof(State) <= cap::kFxStateBytes, "SINGER's state");
 DBOY_COLD void start(void* p, void*, float sr) { State& s = *(State*)p; s.sr = sr; s.noise = 22222; s.match.start(); for (int k = 0; k < kSingers; ++k) s.phase[k] = 0.23f * (float)k; }
 DBOY_COLD Real real(const int16_t* v, int k) { return k == HOLD ? Real{expo(v[HOLD], 30.0f, 3000.0f), In::Ms} : Real{}; }
 int stepped(int note, int steps, const Song& song) {   // a note between two steps stays as far over the lower
-    const int row = scaleRow(song), pc = (note + 120 - song.key) % 12, by = chordStep(row, steps < 0 ? steps + 2 * kOct : steps);   // count-ok: semitones, ten octaves
+    const int row = scaleRow(song), pc = (note + 120 - song.key) % 12, by = chordStep(row, steps < 0 ? steps + 2 * kOct : steps);   // semitones, ten octaves
     int at = 0;
     while (at < kOct - 1 && semis(row, at + 1) <= pc) ++at;
-    return note + semis(row, at + by) - semis(row, at) - (steps < 0 ? 24 : 0);   // count-ok: the two octaves again
+    return note + semis(row, at + by) - semis(row, at) - (steps < 0 ? 24 : 0);   // the two octaves again
 }
 int sung(int k, int harmony, const uint8_t* played, const Song& song) {
     int n = 0;
     while (n < Place::kNotes && played[n]) ++n;
-    int note = n > 1 ? stepped(played[k % n], kMoved[harmony], song) : stepped(n ? played[0] : kRootNote + 12 + song.key, kSteps[harmony][k], song);   // count-ok: an octave
-    while (note > 84) note -= 12;   // count-ok: a soprano's C, an octave
+    int note = n > 1 ? stepped(played[k % n], kMoved[harmony], song) : stepped(n ? played[0] : kRootNote + 12 + song.key, kSteps[harmony][k], song);
+    while (note > 84) note -= 12;   // a soprano's C, an octave
     return note;
 }
 void tune(State& s) {

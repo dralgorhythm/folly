@@ -28,7 +28,7 @@ template <class T, int N> constexpr int last(const T (&)[N]) { return N - 1; }
 const ParamDef kDefs[kParams] = {
     {"WET", 0, 1000, 1000, core::Display::Permille, core::kLive, nullptr},
     {"MODEL", 0, 0, 0, core::Display::List, 0, kModelNames},
-    {"SIZE", 0, last(kSizes), 3, core::Display::List, core::kLive, kSizes},   // count-ok: rows of the lists, here and below
+    {"SIZE", 0, last(kSizes), 3, core::Display::List, core::kLive, kSizes},   // rows of the lists, here and below
     {"EVERY", 0, last(kEverys), 2, core::Display::List, 0, kEverys},
     {"LENGTH", 0, last(kLengths), 1, core::Display::List, core::kLive, kLengths},
     {"SPEED", 0, last(kSpeeds), AS_IT_IS, core::Display::List, 0, kSpeeds},
@@ -55,7 +55,7 @@ struct State {
     uint32_t rec, mark, from;             // frames recorded; the last hit's first; the slice's first
     float markPeak, env, firstPeak;
     Head head, old;
-    float lp[2];   // count-ok: both sides
+    float lp[2];
     float next;                           // from the catch's start to the next repeat's
     int32_t at, end, len;                 // since the catch's start, its whole length, the slice's
     int32_t xf, tail;                     // samples left of the crossfade; of recording, once a slice is caught
@@ -294,7 +294,7 @@ float cost(const int16_t* v) { return v[SPEED] == FALL || v[SPEED] == RISE ? 0.7
 
 const Preset kPresets[] = {
     // WET, MODEL, SIZE, EVERY, LENGTH, SPEED, FADE, TONE, LUCK
-    {"LAST BEAT", {1000, 0, 3, 2, 1, AS_IT_IS, 150, 1000, 1000}},   // count-ok: values
+    {"LAST BEAT", {1000, 0, 3, 2, 1, AS_IT_IS, 150, 1000, 1000}},
     {"GLITCH", {1000, 0, 5, 1, 0, AS_IT_IS, 0, 1000, 1000}},
     {"TAPE FALL", {1000, 0, 3, 3, 3, FALL, 100, 800, 1000}},
     {"BACKWARDS", {1000, 0, 1, 2, 2, BACK, 0, 1000, 1000}},
@@ -306,7 +306,7 @@ const Preset kPresets[] = {
 extern const EffectDesc kStutter;
 constexpr EffectDesc kStutter = {
     core::unit::LaneStutter, "STUTTER", kDefs, kParams, kPages, 1, Mix::Blend, sizeof(State), kRing * 2 * sizeof(int16_t), 3.0f,
-    {{SIZE, last(kSizes)}, {LENGTH, last(kLengths)}, {FADE, 1000}, {TONE, 1000}, {LUCK, 1000}},   // count-ok: mover reach
+    {{SIZE, last(kSizes)}, {LENGTH, last(kLengths)}, {FADE, 1000}, {TONE, 1000}, {LUCK, 1000}},
     start, set, process, cost, kPresets, sizeof(kPresets) / sizeof(kPresets[0]),
     false, nullptr, nullptr, nullptr, sweep, real, place, level};
 static_assert(fitsCaps(kStutter), "STUTTER fits its unit");

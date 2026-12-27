@@ -26,7 +26,7 @@ constexpr int punchFilter(int amount) { return amount * 3 / 4; }
 
 inline constexpr const char* kPitchStopNames[] = {"-12", "-7", "-5", "0", "+5", "+7", "+12"};   // semitones (kPitchSteps in FxDelay.cpp)
 inline constexpr int kPitchStopCount = (int)(sizeof(kPitchStopNames) / sizeof(kPitchStopNames[0]));
-inline constexpr int kModKnob = 5;   // count-ok: the reverb's MOD, knob 5 of its eight (kReverb in app/FxParams.cpp)
+inline constexpr int kModKnob = 5;   // the reverb's MOD, knob 5 of its eight (kReverb in app/FxParams.cpp)
 
 // Projects store the row's number: append only. tests/core/ids/delay_models.ids holds the list.
 inline constexpr ModelDef kDelayModels[] = {

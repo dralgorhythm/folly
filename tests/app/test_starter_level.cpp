@@ -195,10 +195,10 @@ int main() {
         const bool steady = fabs(shed) <= kShed;
         pass &= steady;
         // (one with a card kit is held to its `loud` on that kit by tools/card_kits.py, and here on the kit it plays without the card)
-        const double told = (s.loud - v.heard) / 4.0;   // count-ok: quarter dB
+        const double told = (s.loud - v.heard) / 4.0;
         const bool tells = fabs(told) <= (s.cardKit ? kToldBare : kTold);
         pass &= tells;
-        if (!tells) printf("%-16s FAIL: it plays at %.2f dB, its brief's `loud` is %+.2f off\n", s.name, -v.heard / 4.0, -told);   // count-ok: quarter dB
+        if (!tells) printf("%-16s FAIL: it plays at %.2f dB, its brief's `loud` is %+.2f off\n", s.name, -v.heard / 4.0, -told);
         printf("%-16s %6.1f LUFS, side %6.1f dB under the middle, %+.1f dB with %d governor steps taken%s%s\n", s.name, v.loud, -v.width, shed, gRungs,
                wide ? "" : "  FAIL: close to mono", steady ? "" : "  FAIL: the governor moves its level");
     }
