@@ -213,13 +213,6 @@ void drawCables(Canvas& cv, const Ui& ui, const UiFrameState& f) {
     a.clear(); b.clear();
     a.add(when == app::wires::Never ? "no pulses" : when == app::wires::Always ? "pulses, always" : "pulses while it plays");
     say(cv, true, 222, "SYNC OUT", a, false, b);
-
-    // whose work this is and its licence (GPL-3.0 section 5d); the whole list is the site's credits page
-    const auto small = [&](bool right, int y, const char* s) { cv.text(F::kMono400_16, right ? kWidth - 92 : 92, y, s, kQuiet, right ? Align::Right : Align::Left); };
-    small(false, 337, "FOLLY, BUILT ON NEMESIS");
-    small(false, 357, "BY ULF SANDFROST");
-    small(true, 337, "GPL 3 OR LATER,");
-    small(true, 357, "NO WARRANTY");
 }
 
 }  // namespace gfx::page

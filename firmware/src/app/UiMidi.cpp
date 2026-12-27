@@ -228,6 +228,7 @@ void Ui::wireTurns(const Wires& was) {
     if (!wireTurned_ || wiresBack_ || now - wireAt_ >= 1000) wiresWere_ = was;
     wireTurned_ = true;
     wiresBack_ = false;
+    if (goneBack_) gone_ = Learned{}, goneBack_ = false;   // (what was undone before this is no longer REDO's)
     wireAt_ = now;
     unkeptAt_ = undo_.undos() + 1;
 }
@@ -273,6 +274,7 @@ void Ui::forget(int i) {
     gone_ = learned_.at(i);
     goneAt_ = i;
     goneBack_ = false;
+    if (wiresBack_) wireTurned_ = wiresBack_ = false;   // (as in wireTurns)
     learned_.forget(i);
     learnedDue_ = true;
     unkeptAt_ = undo_.undos() + 1;
