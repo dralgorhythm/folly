@@ -7,9 +7,9 @@
 
 namespace fx {
 
-static constexpr float kPeakMs = 8.0f;        // the source's level falls this fast between its cycles
-static constexpr float kForgetMs = 18000.0f;  // the loudest it has been is forgotten over this
-static constexpr float kFloor = 0.02f;        // and is never less than this (-34 dB): a lane's rustle is no kick
+static constexpr float kPeakMs = 8.0f;        // the source's level between its cycles
+static constexpr float kForgetMs = 18000.0f;  // how long the loudest is remembered
+static constexpr float kFloor = 0.02f;        // never less than this (-34 dB): a lane's rustle is no kick
 static constexpr float kFollowMs = 20.0f;
 
 DBOY_COLD void Duck::prepare(float sampleRate) {
@@ -36,7 +36,7 @@ void Duck::set(float releaseMs, float depth01, float follow01) {
 
 DBOY_COLD void Duck::shape(float attackMs, float holdMs) {
     holdLen_ = (int)((attackMs + holdMs) * 0.001f * sr_);
-    stayLen_ = (int)((holdMs - kHoldMs) * 0.001f * sr_);   // (at the foot FOLLOW lets go as the source does)
+    stayLen_ = (int)((holdMs - kHoldMs) * 0.001f * sr_);   // at the foot FOLLOW lets go as the source does
     if (attackMs == atkMs_) return;
     atkMs_ = attackMs;
     down_ = 1.0f - expf(-(float)kStep / (0.25f * attackMs * 0.001f * sr_));
@@ -49,7 +49,7 @@ void Duck::hit(int offset) {
 
 void Duck::aim(float t) {
     env_.set(t);
-    const bool up = t > env_.cur;   // up fast and smooth, down over RELEASE
+    const bool up = t > env_.cur;
     if (up != rising_) {
         rising_ = up;
         env_.setTime(up ? atkMs_ * 0.25f : relMs_, sr_);
@@ -62,7 +62,7 @@ bool Duck::followed(float* env, int base, int n, const float* keyL, const float*
     if (!any) for (int i = 0; i < n; ++i) env[i] = 0.0f;
     if (!heard(env, keyL, keyR, n) && !any) { level_ = 0.0f; return false; }
     level_ = env[n - 1];
-    if (!follows()) dip_ = 0.0f;   // (FOLLOW has glided to 0: the starts alone from here)
+    if (!follows()) dip_ = 0.0f;
     return true;
 }
 
@@ -95,8 +95,8 @@ __attribute__((noinline)) bool Duck::heard(float* env, const float* keyL, const 
 bool Duck::struck(float* env, int base, int n) {
     bool any = false;
     for (int k = 0; k < nHits_ && !any; ++k) any = hits_[k] >= base && hits_[k] < base + n;
-    if (!any && env_.held() && env_.cur == 0.0f) return false;   // at rest
-    // straight pieces of up to kCtl samples, cut where a start lands or the hold lets go (the one-pole is exact at each piece's end)
+    if (!any && env_.held() && env_.cur == 0.0f) return false;
+    // straight pieces, cut where a start lands or the hold lets go; the one-pole is exact at each piece's end
     int i = 0;
     while (i < n) {
         int m = n - i < kCtl ? n - i : kCtl;

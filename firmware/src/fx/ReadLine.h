@@ -1,4 +1,4 @@
-// Reading a delay line at a place that moves: what the shared DELAY and CHORUS and the lanes' own have in common.
+// Reads a delay line at a moving place.
 #pragma once
 #include <math.h>
 #include <stdint.h>
@@ -7,17 +7,16 @@
 
 namespace fx {
 
-// A read that lies `at` past a line's sample, 0 to 1, and falls back by s a sample: how many samples, at most `most`, until it lies between two others
+// A read lies `at` (0..1) past a line's sample and falls back by s a sample: how many samples, at most `most`, until it lies between two others
 inline int readRun(float at, float s, int most) {
     const float left = s > 0.0f ? at / s : s < 0.0f ? (at - 1.0f) / s : (float)most;
     const int k = left < (float)most ? (int)left + 1 : most;
     return k < most ? k : most;
 }
 
-// A block of a line's echoes: y[i], i under m, is what was written d + s * i samples before place w + i, between two of the line's samples.
-// All of it must be written: d + s * i >= m. The ring is mask + 1 samples long, a power of two.
-// At rest or on a slow wobble the read steps through the line one sample at a time, but for the odd one passed twice or passed over. The runs between
-// those are plain copies with a mix that slides.
+// y[i] is what was written d + s * i samples before place w + i, interpolated. All of it must be written: d + s * i >= m. The ring is mask + 1
+// samples, a power of two.
+// On a slow wobble the read steps one sample at a time but for the odd one, so the runs between are plain copies with a sliding mix.
 inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, int w, float d, float s, float* y, int m) {
     int whole = (int)d + 1;   // the read starts this far back, and `at` past there
     float at = (float)whole - d;
@@ -30,7 +29,7 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
             constexpr float unit = 1.0f / kStore16;
             const float fall = s * unit;
             float a = (float)*p, f = at * unit;
-            for (int i = k / 2; i > 0; --i) {   // (two a pass, so none of the line's samples is moved between registers)
+            for (int i = k / 2; i > 0; --i) {   // two a pass: no sample is moved between registers
                 const float b = (float)*++p;
                 *y++ = a * unit + f * (b - a);
                 a = (float)*++p;
@@ -48,7 +47,7 @@ inline __attribute__((noinline)) void readLine16(const int16_t* ring, int mask, 
     }
     const float step = 1.0f - s;
     int back = 0;
-    if (step < 0.0f) {   // (TIME turned up fast: the read runs backwards, so it is counted from its far end)
+    if (step < 0.0f) {   // TIME turned up fast: the read runs backwards
         back = (int)(-step * (float)m) + 1;
         at += (float)back;
     }
