@@ -116,7 +116,8 @@ void mpuSealPacked() {
     constexpr uint32_t ramD1 = 0x24000000;
     const uint32_t copied = (uint32_t)(uintptr_t)_ed1code - ramD1;
     cleanBeforeDma((const void*)ramD1, copied);   // (some of it is code, which is fetched past the D-cache)
-    setRegion(10, ramD1, 128 * 1024, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)(0xFF << copied / (16 * 1024)));   // (its whole eighths)
+    const uint32_t fast = (copied <= 64 * 1024 ? 64 : 128) * 1024;
+    setRegion(10, ramD1, fast, MPU_REGION_PRIV_RO_URO, MPU_TEX_LEVEL1, true, true, false, false, (uint8_t)(0xFF << copied / (fast / 8)));   // (its whole eighths)
 #ifdef DBOY_SOUND_IN_SRAM
     // Code lies there now (memory/Packed.cpp). It was written while neither was cached, so nothing of it waits in the D-cache. The first 2 KB of SRAM4 stay region 2's.
     __DSB();

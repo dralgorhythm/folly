@@ -211,7 +211,7 @@ last, for the card a release is cut from (`docs/RELEASE.md`). A list for ITCM pi
 
 ## Room that nobody uses yet
 
-- **Little SDRAM behind the packed code.** It has 1 MB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`), as long as what stays there (all but what is only copied on) is at most 1 MB: about 100 KB more. A card build has 32 KB more already. The samples pay nothing for a step when 16 KB more of what is only copied on (the code for ITCM and RAM_D1) stand before it: the heap has that part back. The other way is a table back in plain flash: fonts, the splash and the kits' tables went for 0.47 B of flash each byte (#1176), since they pack badly.
+- **Little SDRAM behind the packed code.** It has 1 MB and `tools/pack_image.py --check` says how much is used and warns at the last 8 KB. It grows by 16 KB at a time out of the samples' room (`PACKED_BYTES`, `firmware/CMakeLists.txt`), as long as what stays there (all but what is only copied on) is at most 1 MB: 176 KB more for a player's build (counted), 144 for a card's, which has 32 KB more already. The samples pay nothing for a step when 16 KB more of what is only copied on (the code for ITCM and RAM_D1) stand before it: the heap has that part back. The other way is a table back in plain flash: fonts, the splash and the kits' tables went for 0.47 B of flash each byte (#1176), since they pack badly.
 - **DTCM under the stack.** Free, but it is what a stack that runs over would hit.
 
 ## What nobody has measured

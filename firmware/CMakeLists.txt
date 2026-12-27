@@ -265,8 +265,12 @@ endif()
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, and what of it stays (all but what is only copied on) is at most the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
 set(PACKED_BYTES 1048576)   # 1 MB. How much of it is used: docs/PERFORMANCE.md
+option(DBOY_MORE_SOUND_IN_D1 "Run DRUM and six effects from RAM_D1, packed in flash: 11 KB of flash. OFF if a card says so (docs/board_checks/more-sound-in-ram.md)" ON)
+if(NOT DBOY_MORE_SOUND_IN_D1)
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} - 32768")
+endif()
 if(DBOY_BOARD_SESSION)
-    set(PACKED_BYTES 1081344)   # a card run brings 26 KB of its own; its samples pay, no player's
+    math(EXPR PACKED_BYTES "${PACKED_BYTES} + 32768")   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()
 set(_packed ${PLAT}/packed_code.ld ${PLAT}/packed_more.ld ${PLAT}/packed_song.ld ${PLAT}/packed_panel.ld)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_packed})
@@ -296,8 +300,7 @@ foreach(_ram d2 d3)
     endif()
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/${_ram}_code_choice.ld CONTENT "${_text}" @ONLY)
 endforeach()
-# RAM_D1: d1_code.ld always, and more of the sound's with the option, which is there to be turned off if a card says so (docs/board_checks/more-sound-in-ram.md)
-option(DBOY_MORE_SOUND_IN_D1 "Run DRUM and six effects from RAM_D1, packed in flash: 11 KB of flash" ON)
+# RAM_D1: d1_code.ld always, and more of the sound's with DBOY_MORE_SOUND_IN_D1
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PLAT}/d1_code.ld ${PLAT}/d1_more.ld)
 file(READ ${PLAT}/d1_code.ld _text)
 if(DBOY_MORE_SOUND_IN_D1)
