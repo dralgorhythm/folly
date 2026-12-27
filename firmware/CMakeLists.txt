@@ -74,9 +74,13 @@ set_property(SOURCE ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS} APPEND PROPE
 # DBOY_TIGHT: what the audio interrupt never runs also drops passes that trade size for speed, and those that leave code the packer
 # (tools/pack_image.py) finds less alike. Pages are drawn as fast without them (0.5%: 27 Starters on 16 pages in QEMU, 2026-12-23).
 # The list was picked by the whole image's size, packed and unpacked: a pass that makes one file smaller can make the image bigger (2026-12-26: tree-sra on, dominator-opts and forwprop off).
+# DBOY_PACKED, on top of it, is for the files packed whole (platform/packed_*.ld, below): plain code gets bigger by these (2026-12-27: 48 passes tried one by one). Not Ui.cpp, which
+# a held knob runs on every pass (hold.pedal), and never -mno-unaligned-access: 1.2 KB, but a copied lock goes byte by byte and that row doubles.
 # Not the app/ files the interrupt calls, the Worlds' ticks (TOMBOLA's a third dearer), the pixels' own files, nor what feeds the sampler.
 set(DBOY_TIGHT -fno-schedule-insns2 -fno-tree-loop-im -fno-move-loop-invariants -fno-reorder-blocks -fno-ipa-cp -fno-ipa-sra -fno-caller-saves
-    -fno-tree-dominator-opts -fno-tree-forwprop -fno-inline-functions-called-once -fno-code-hoisting -fno-tree-tail-merge -fno-optimize-sibling-calls)
+    -fno-tree-dominator-opts -fno-tree-forwprop -fno-inline-functions-called-once -fno-code-hoisting -fno-tree-tail-merge -fno-optimize-sibling-calls
+    -fno-if-conversion -fno-tree-switch-conversion)
+set(DBOY_PACKED -fno-cse-follow-jumps -fno-peephole2 -fno-tree-pta)
 set(_tight ${_cold} ${HAL_SRCS} ${PLAT_SRCS} ${FATFS_SRCS})
 set(_faces ${_cold})
 list(FILTER _faces INCLUDE REGEX "src/worlds/[A-Za-z]+Face\\.cpp")
@@ -266,7 +270,7 @@ endif()
 # What is packed in flash and unpacked to the end of the SDRAM at start-up (memory/Packed.h): texts, rarely read tables and the code that is copied to ITCM, always.
 # Also the code that only the main loop runs, run from there (K10, K12 and K13 passed). The sound's own code is not for SDRAM: a third of it there raised the peaks of songs by 9 to 18 points (K13). PACKED_BYTES is in steps of
 # 16 KB, up to the 1 MB that two regions of the memory protection unit can guard (memory/Mpu.cpp); the samples' room gives what it takes (Card::allocate), and tools/pack_image.py --check warns when it is nearly full.
-set(PACKED_BYTES 999424)   # 976 KB. How much of it is used: docs/PERFORMANCE.md
+set(PACKED_BYTES 1015808)   # 992 KB. How much of it is used: docs/PERFORMANCE.md
 if(DBOY_BOARD_SESSION)
     set(PACKED_BYTES 1048576)   # a card run brings 26 KB of its own; its samples pay, no player's
 endif()
@@ -299,6 +303,9 @@ foreach(_ram d2 d3)
     file(CONFIGURE OUTPUT ${CMAKE_BINARY_DIR}/${_ram}_code_choice.ld CONTENT "${_text}" @ONLY)
 endforeach()
 list(REMOVE_ITEM _all ${_last})
+set(_pages ${_last})
+list(FILTER _pages EXCLUDE REGEX "SampleFeed|/Ui\\.cpp")
+set_property(SOURCE ${_pages} APPEND PROPERTY COMPILE_OPTIONS ${DBOY_PACKED})
 set_property(TARGET dboy_cathode.elf PROPERTY SOURCES ${_all} ${_last})
 target_compile_definitions(dboy_cathode.elf PRIVATE DBOY_PACKED_BYTES=${PACKED_BYTES})
 target_link_options(dboy_cathode.elf PRIVATE -Wl,--defsym=PACKED_BYTES=${PACKED_BYTES})

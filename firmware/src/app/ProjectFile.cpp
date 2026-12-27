@@ -295,6 +295,21 @@ void getMeta(Cur& c, Project& pj) {
     if (c.in->steps > kStepsNow) c.in->ok = false;   // (written by a later build, whose steps mean something this one does not know)
 }
 // ---- KIT: one record per lane's sound
+// What a lane effect's record holds past the effect's own values. A knob an effect gets later finds it there, and starts where it leaves the sound as it was.
+constexpr int kNoValue = INT16_MIN;
+// Before kNoValue (up to main 0fa1fefe, whose records had kOldFxBytes) that place held 0, and four effects got a knob there that does not rest at 0.
+constexpr int kOldFxBytes = 22, kNinth = 8;   // count-ok: that build's, and ROOM DIFFUSION's, PHASER STAGES's, STUTTER LUCK's and ICE TONE's place
+constexpr bool ninthRestsUp(UnitId e) { return e == core::unit::LaneRoom || e == core::unit::LanePhaser || e == core::unit::LaneStutter || e == core::unit::LaneIce; }
+void getLaneEffect(Cur& r, int bytes, fx::lane::Record& rec, ParamsOf paramsOf) {
+    rec.effect = (UnitId)r.u16(core::kNoUnit);
+    int n = 0;
+    const core::ParamDef* defs = rec.effect != core::kNoUnit ? paramsOf(rec.effect, &n) : nullptr;
+    for (int k = 0; k < cap::kFxValues; ++k) {
+        int v = r.i16(kNoValue);
+        if (bytes <= kOldFxBytes && k == kNinth && ninthRestsUp(rec.effect)) v = kNoValue;
+        rec.v[k] = (int16_t)(v != kNoValue ? v : k < n ? defs[k].def : 0);
+    }
+}
 void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u16(s.engine);
     o.u16(s.preset);
@@ -318,8 +333,10 @@ void putSound(Out& o, const Sound& s, ParamsOf paramsOf) {
     o.u8(kSlotBytes);
     o.u8(s.slots.order);
     for (const fx::lane::Record& r : s.slots.rec) {
+        int n = cap::kFxValues;   // (an effect this build lacks keeps every value it came with)
+        if (r.effect != core::kNoUnit) paramsOf(r.effect, &n);
         o.u16(r.effect);
-        for (int v : r.v) o.u16(v);
+        for (int k = 0; k < cap::kFxValues; ++k) o.u16(k < n ? r.v[k] : kNoValue);
     }
 }
 void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
@@ -346,10 +363,7 @@ void getSound(Cur& c, Sound& s, ParamsOf paramsOf) {
     if (slots) s.slots.order = (uint8_t)c.u8(0);
     for (int i = 0; i < slots; ++i) {
         Cur r = c.sub((uint32_t)wide);
-        if (i < cap::kLaneFx) {
-            s.slots.rec[i].effect = (UnitId)r.u16(core::kNoUnit);
-            for (int16_t& v : s.slots.rec[i].v) v = r.i16(0);
-        }
+        if (i < cap::kLaneFx) getLaneEffect(r, wide, s.slots.rec[i], paramsOf);
         r.skip();
     }
 }

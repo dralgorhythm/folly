@@ -44,6 +44,7 @@ struct NoteStart {
     // A distance is never either constant: it stays inside one voiced chord (tests/app/test_chord_sound.cpp measures the widest).
     static constexpr int8_t kChordRoot = 127, kChordOther = -128;
     int8_t toRoot = 0;     // (beside `value`: one store clears both)
+    uint8_t hand = 0;      // 1: played by hand (a lane key, KEYS): many share a tick, so its dice go by when it was pressed (Transport::handAtMs)
     float vel01;
     int8_t slice;          // a sampler lane: the slice it plays, -1 the sample as ever
     uint8_t sliceRev;      // HIT_FLIPPED: this hit plays its slice the other way round (RND REV); HIT_LOOP_BACK

@@ -33,15 +33,18 @@ void drawPunched(Canvas& cv, const UiFrameState& f, const int16_t* v, uint32_t a
     const Moves& m = f.moves;
     const int amount = punchAmount(v[kPunchAmount]), model = v[kPunchModel];
     const auto share = [&](int i) { return (float)v[i] / 127.0f; };
-    const float drive = share(kPunchDrive);
-    Surface s{m, 0.0f, (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive), {drive, share(kPunchBits), share(kPunchRate)}, left};   // (as COLOUR wears them)
+    const float grit = share(kPunchGritMix), drive = share(kPunchDrive) * grit, keep = lowHz(kPunchKeepLow, v[kPunchKeepLow]);
+    Surface s{m, 0.0f, (8.0f + 14.0f * m.heard) * (1.0f + 0.9f * drive), {drive, share(kPunchBits) * grit, share(kPunchRate) * grit}, left};   // (as COLOUR wears them)
     const int stop = model ? fx::FxRepeat::stopOf(amount) : 0;
     const float all = (float)(kWidth - left);
     if (model == 1 && stop) s.slice = all / (float)((1 << (stop - 1)) * (amount < 0 ? 3 : 2));   // count-ok: REPEAT: a quarter to a thirty-second, triplets on the left
     if (model == 2 && amount < 0 && stop) s.stop = 0.9f * all / (float)(1 << (stop - 1));        // count-ok: TAPE: a half note is the width
     if (model == 2 && amount > 0) s.w.wow = 4.0f * (float)amount * 0.001f;                       // count-ok: ... and it sways
     const FilterShape open(model ? 0 : fx::punchFilter(amount), jr(fxReal(fxDef(FX_PUNCH, kPunchReso), v[kPunchReso]) * 10.0));
-    s.tone(open);
+    s.tone([&](float hz) {   // KEEP LOW: what is under it stands over the rest, and stays there
+        const float q = keep > 0.0f ? hz / keep : 0.0f, stays = keep > 0.0f ? 1.0f / (1.0f + q * q * q * q) : 0.0f, db = open.db(hz, 0.0f);
+        return db + (10.0f - db) * stays;   // count-ok: dB over the line
+    });
     s.shape();
     s.flames(cv, drive, kEmber);
     s.line(cv, 5, mix(kWhite, acc, 110), acc, 0x34);

@@ -74,7 +74,7 @@ static bool offers(Canvas& cv, const Project& pj, CardSlot slot, int x, int y, i
         if (at + lines * kLineH > y + h - 4) continue;   // whole, or not at all
         Str<4> no;
         no.num(i + 1);
-        cv.text(F::kMono600_18, x + 8, at - 1, no.c_str(), slotColour(slot));
+        cv.text(F::kMono600_18, x + (i < 9 ? 8 : 3), at - 1, no.c_str(), slotColour(slot));   // count-ok: 10 is two digits wide
         at += wrapText(cv, F::kMono400_16, x + kNoW, at, w - kNoW - 6, kLineH, lines, does, kInk, Align::Left) * kLineH + kGap;
         any = true;
     }

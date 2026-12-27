@@ -11,7 +11,7 @@ class FxComp {
    public:
     void prepare(float sampleRate);
     // control rate
-    void set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01, float scHpfHz);
+    void set(bool active, float threshDb, float ratio, float attackMs, float releaseMs, float makeupDb, float mix01, float scHpfHz, float mostDb = 1e9f);   // mostDb: the most it takes off
     bool running() const { return on_.tgt > 0.5f || on_.cur > 1e-4f; }
     void process(float* l, float* r, int n);   // in place
     void reset();
@@ -21,7 +21,7 @@ class FxComp {
     static constexpr int kStep = 8;   // count-ok: samples from one gain to the next
     float next(float peak);           // the gain kStep samples on
     float sr_ = 44100.0f;
-    float th_ = 1e9f, ra_ = 0, at_ = 0, re_ = 0, hp_ = 0;   // as set: only what moved is worked out again
+    float most_ = 1e9f, th_ = 1e9f, ra_ = 0, at_ = 0, re_ = 0, hp_ = 0;   // as set: only what moved is worked out again
     float slope_ = 0.0f, attack_ = 0.0f, release_ = 0.0f, fall_ = 0.0f;
     float b0_ = 1.0f, b1_ = 0.0f, b2_ = 0.0f, a1_ = 0.0f, a2_ = 0.0f;   // the detector's high pass
     float z_[2][2] = {};   // count-ok: two sides, a second-order filter

@@ -53,8 +53,8 @@ STARTER_MOST = 70          # % of a block on the Starter's card kit, no effect a
 # What a song may take instead, and why. KITE SEASON: cards K12 and K16 played it with twelve effects on top and no block was late. Most of its last point is
 # the movers' own code, since one may go by another lane's hits (#2069); with the load control on and twelve effects none of 37,000 blocks is late. All three have LAMP, CREASE or
 # SINGER in their kit (#1612) and leave 17 to 32% of every block with the sound made ahead (`room: ahead`), where one dear block borrows from the next.
-# RUSH HOUR's is one block in eight bars, where its four-bar tune begins again. With twelve effects on top (`--slots 4 --control --ahead`) none is late and the load control rests nothing.
-STARTER_MORE = {"KITE SEASON": 80, "RUSH HOUR": 88, "LEMON SODA": 73}
+# RUSH HOUR's is one block in eight bars, where its four-bar tune begins again; its stab leans 2 to stay out of that block (88% on the line). With twelve effects on top (`--slots 4 --control --ahead`) none is late and the load control rests nothing.
+STARTER_MORE = {"KITE SEASON": 80, "RUSH HOUR": 77, "LEMON SODA": 73}
 
 KIT_SONGS = ("S01", "S14")   # PORCH LIGHT and VENDING MACHINE: chords in every pad lane, and the most notes a second
 WATCHED = ("FULL MIX", "MIRROR BALL", "VENDING MACHINE", ("TAPE CHASE", "S17"))   # everything at once, two full Starters, and a card kit over its Starter
