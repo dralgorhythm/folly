@@ -6,32 +6,35 @@
 // CYCLE, Energy, QUANTIZE, merging hits, taps to lanes, TEMP.
 //
 // Rules, so that the board and the browser play the same:
-//  1. Integer only: the kernel ends its includes with `#pragma GCC poison float double`. Phases are unsigned; curves come from worlds/Q15Sine.h.
+//  1. Integer only: the kernel ends its includes with `#pragma GCC poison float double`. Phases are unsigned, and nothing
+//     signed may overflow. Curves come from worlds/Q15Sine.h, never libm.
 //  2. One tick() per tick, never a step's worth at once.
-//  3. All state is plain data of at most cap::kWorldBytes, with no pointers: CYCLE and TEMP memcpy it.
+//  3. All state is in the slot's bytes: plain data of at most cap::kWorldBytes, no pointers, no statics. CYCLE and TEMP memcpy it.
 //  4. Mischief is the only noise, drawn from rnd(seed, ...) by tick. At 0 the output depends only on state, knobs, tick and heard, so CYCLE loops exactly.
 //  5. A world never sees samples, seconds, BPM, the Project, Energy or another world's state.
 //  6. face() reads a published copy, never live state, and clamps every index it derives.
-//  7. Hits on one channel are at least kMinHitGap apart. The host drops any past cap::kHitsPerChannelPerStep.
+//  7. A world that rolls keeps one channel's hits at least kMinHitGap apart. The host drops any past cap::kHitsPerChannelPerStep.
 //
-// Input: `heard` is this tick's hits of the one lane the slot follows. A world never hears its own hits, and hears another slot only
-// if that slot's number is lower, so slots can't form a loop.
+// Input: `heard` is this tick's hits of the one lane the slot follows, on channel 0, with vel, value and rank as the lane played them. A world
+// never hears its own hits, and hears another slot only if that slot's number is lower, so slots can't form a loop.
 //
 // QUANTIZE can pull a hit earlier by half its grid, so the host runs a slot that far ahead of the transport; `tick` and `heard` are in that
-// world time. A key played live can't be known ahead and arrives up to that much late, so don't assume heard hits line up with the transport.
+// world time. A step's hit or a lower slot's arrives on its own tick. A key played live can't be known ahead and arrives up to that much late,
+// so don't assume heard hits line up with the transport. With QUANTIZE off the lead is 0.
+// The host's side: a slot that another slot hears runs at least as far ahead as its listener, and a lead changes on a bar line, never mid-bar.
 //
-// RIDE: a lane that rides a world plays its own steps in the order `ride` gives. The step named supplies the note, velocity, gate, locks and
-// slice; conditions, chance, card masks and chords stay with the clock.
+// RIDE: a lane that rides a world plays its own steps in the order `ride` gives. The step named says on or off, note, velocity, gate, locks
+// and slice; conditions, chance, card masks and chords stay with the clock.
 //  a. `ride` is pure and integer, proposes no hits, and runs in the audio interrupt with in.heard null.
 //  b. The host asks up to two steps ahead, so whatever decides step s is in the state by the last tick of step s - 2.
-//     The first two steps after a world starts play as written.
-//  c. Its slot runs with no lead.
+//     The first two steps after a world starts play as written. A step already read is not read again, but for e.
+//  c. Its slot runs with no lead, whatever QUANTIZE says.
 //  d. Rule 4 holds, with `hand` as one more input. `pressed` reaches only tick().
 //  e. The host may ask once more on a line that has begun, for a late key, and replays from there if the step or direction changed.
 //     How often it plays, or how long a piece is, waits for the next line.
 //
-// HANDS: the page has lane keys (WorldDesc::lights), eight held and two pressed. What is held is the host's, outside the state, so CYCLE
-// can't lose it. A press restarts CYCLE's loop from the next bar.
+// HANDS: the page has lane keys (WorldDesc::lights), the first eight held and the last two pressed. What is held is the host's, outside the
+// state, so CYCLE can't lose it or bring it back. A press restarts CYCLE's loop from the next bar.
 #pragma once
 #include <stdint.h>
 

@@ -6,7 +6,8 @@
 // HOLD 0: a wave every 32nd. HOLD N: the pile is dammed until the last beat of N bars, then released as one fill. Grains that land after it
 // goes unstable roll off, so each release is a single avalanche: mostly small, a few huge. While dammed, the kernel counts the waves on
 // a copy, kPlanWaves a tick, to spread the cost. The release uses the widest spacing that ends before the downbeat; past kMaxHits,
-// waves share a hit.
+// waves share a hit. A release never crosses the one. The phrase follows the transport, so with CYCLE and HOLD the loop is their least common
+// multiple.
 //
 // A release hit: channel = the avalanche's size so far (SLIP, SLIDE, SLUMP), rank = its number, value = the front's mean column (0 = left),
 // velocity = the cells it toppled, fading by half across the release.

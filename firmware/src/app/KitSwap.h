@@ -3,13 +3,16 @@
 //
 // Kept over a landing: each lane's MIDI channel, note and mute, the sound of a lane the kit has none for, and the offsets of cards on the
 // table. A lane whose engine changes loses its engine locks: the interrupt clears them in the playing and the next Ground, the main loop in
-// the rest (settleKitSwap). TEMP gives up its sounds and effects (tempVoid).
+// the rest (settleKitSwap), each under an AudioHold of its own. TEMP gives up its sounds and effects (tempVoid) but keeps the World knobs, the
+// master and the key.
 //
 // The song's kits: a row slot can name a factory kit, a card kit or a saved one (RowSlot::kit, Project::rowKits). It is staged ahead
 // (songKitStage) and lands on the slot's first bar line once ready. A missing kit plays the player's own sounds. Those wait in
 // SongKitLog::home and return in a slot without a kit, or after STOP or the song's end once the last notes have died away.
+// A knob turned meanwhile was turned on the song's kit, and reverts with it.
 // Saves write the player's own, and UNDO reaches them. While a song's kit plays, no other kit or preset loads over it, and the locks of a
 // lane whose engine it changed are not read.
+// Header-only: the landing half inlines into the sequencer.
 #pragma once
 #include <stdint.h>
 
