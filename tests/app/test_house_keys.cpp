@@ -22,6 +22,7 @@ struct Hands : Rig {
     void tap(int i) { down(i); wait(60); up(i); wait(60); }
     void wait(int ms) { for (int i = 0; i < ms; i += 20) { sv.now += 20; ui->tick(); } }
     void press(Key k) { key(k); wait(60); }
+    void marked(Key k) { ui->keyDown(k); wait(200); key(Key::Ok); ui->keyUp(k); wait(60); }   // held, and three bars
     void shifted(Key k) { shiftKey(k); wait(60); }
     void music(int blocks) { play(blocks, 512); }   // PLAY, or on
     bool on(int i, int l = -1) { return stepOn(st(l < 0 ? ui->sel() : l, i)); }
@@ -78,8 +79,8 @@ void editing() {
     h.down(0); h.down(1); h.press(Key::Clear); h.up(0); h.up(1); CHECK(!h.on(0) && !h.on(1), "two held, both go");
     // held first, the verbs are a lane's
     h.ui->keyDown(Key::Copy); h.wait(300); h.tap(0); h.ui->keyUp(Key::Copy); CHECK(h.says(Toast::LaneCopied), "C and a lane key: that lane");
-    h.tap(0); h.press(Key::Paste); CHECK(h.says(Toast::LaneIsCopied), "one clip: the lane is in it now");
-    h.press(Key::Copy); h.press(Key::Lane); h.press(Key::Paste); CHECK(h.says(Toast::StepIsCopied), "and a step is not put on HOME");
+    h.tap(0); h.marked(Key::Paste); CHECK(h.says(Toast::LaneIsCopied), "one clip: the lane is in it now");
+    h.marked(Key::Copy); h.press(Key::Lane); h.press(Key::Paste); CHECK(h.says(Toast::StepIsCopied), "and a step is not put on HOME");
     // knobs back to their start
     Hands r;
     r.st(0, 0).vel = 30;
@@ -99,7 +100,8 @@ void following() {
     const std::string was = h.steps();
     h.shifted(Key::Sub); CHECK(h.says(Toast::AlreadyFollows), "already with the music");
     h.press(Key::Stop); CHECK(h.ui->stepPage() == 3, "STOP: the page as PLAY was pressed (%d)", h.ui->stepPage());
-    for (const Key k : {Key::Clear, Key::Paste, Key::Ok}) {
+    {
+        const Key k = Key::Clear;
         h.music(200); h.shifted(Key::Sub);
         h.press(k); CHECK(h.steps() == was && !h.follows() && h.says(Toast::StepYours), "following, a key that takes away only stops");
     }
@@ -140,7 +142,7 @@ void faces() {
     Hands w;
     w.lane(0).under = SRC_FOLLOW;
     const std::string was = w.steps();
-    for (const Key k : {Key::Ok, Key::Clear, Key::Copy}) { w.press(k); CHECK(w.says(Toast::DotKeeps), "a lane that follows says what keeps it"); }
+    w.press(Key::Clear); CHECK(w.says(Toast::DotKeeps), "a lane that follows says what keeps it");
     w.tap(0); w.press(Key::Osc2); w.tap(0);
     CHECK(w.steps() == was && w.lane(0).under == SRC_FOLLOW, "and is not changed");
     Hands u;
@@ -198,11 +200,11 @@ void corners() {
     for (int i = 0; i < 8; ++i) { setStepOn(e.st(0, i), false); if (stepPlays(e.pj->grounds[0], 0, i, false)) hit = i; }
     e.down(hit); e.press(Key::Right); e.up(hit); CHECK(stepPlays(e.pj->grounds[0], 0, hit, false), "a rhythm's hit made longer still plays");
     Hands c;
-    c.press(Key::Right);
-    for (int i = 0; i < 400 && (c.ui->stepPage() == c.ui->cursor() / 8 || i < 50); ++i) c.music(2);
-    CHECK(c.follows() && c.ui->stepPage() != c.ui->cursor() / 8, "the note just heard is in the other eight");
-    c.press(Key::Copy);
-    CHECK(!c.follows() && c.ui->stepPage() == c.ui->cursor() / 8, "C while following shows the step it took");
+    c.music(100);
+    for (const Key k : {Key::Ok, Key::Copy, Key::Paste}) {
+        if (k == Key::Ok) c.press(k); else c.marked(k);
+        CHECK(c.follows() && c.says(Toast::PickAStep), "the step that happens to sound is nobody's pick");
+    }
     Hands f(0, 24);
     f.press(Key::Right);
     f.music(1);

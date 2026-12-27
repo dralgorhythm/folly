@@ -422,10 +422,13 @@ void copiesToAnotherLane() {
     p.press(Key::ModK);
     p.turn(0, 7);
     const fx::lane::Record amp = p.in(0);
-    p.press(Key::Copy);
+    p.r.markedKey(Key::Copy);
     p.tapLane(kOther);
     p.press(Key::Paste);
-    ok(!memcmp(&amp, &p.in(0, kOther), sizeof amp), "C and P take an effect to another lane");
+    ok(p.in(0, kOther).effect != amp.effect, "P alone is the lane, here too");
+    p.press(Key::SongK);
+    p.r.markedKey(Key::Paste);
+    ok(!memcmp(&amp, &p.in(0, kOther), sizeof amp), "C and P with three bars take an effect to another lane");
 }
 
 // MOD held + a knob: a mover on what it sets, for the effect in every place, and the knob stays where it is

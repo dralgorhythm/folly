@@ -72,9 +72,9 @@ one takes a reason in the pull request.
 | NEXT lanes | 132 | three lanes muted and asked back, once a bar, on the demo: the footer's NEXT comes, burns down a beat at a time (14 tiles in the row at most) and goes; the worst is the bar line at which the mutes land and HOME's three rows dim, 134 before there was a NEXT; mean 22 |
 | NEXT ground | 44 | a Ground queued on the demo: NEXT counts its bars, and the Ground lands |
 | HOUSE new song | 50 | STEPS, a house (its terms, #1690: a mean of 24 or less, no frame over 61): the light round a lantern comes on as one before it goes out; the playhead alone is 10 to 20; mean 20 |
-| HOUSE demo | 41 | the same on the demo, the next bar coming in included; mean 18 |
-| HOUSE full | 56 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
-| HOUSE stairs | 50 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
+| HOUSE demo | 42 | the same on the demo, the next bar coming in included; mean 18 |
+| HOUSE full | 58 | every lane plays every step, 64 of them in the open room, with chords: ten windows and a light at each step; mean 24 |
+| HOUSE stairs | 52 | the same with an arpeggio of three octaves and SLIDE in the open room; mean 22 |
 | HOUSE short | 51 | the same on a lane of eleven steps: the other lanes' windows move on behind an edge each time it begins again; mean 23 |
 | HOUSE slices | 46 | a sample that plays its slices by itself (SYNC), and hits of its own over it, their light a quarter of a second long; mean 20 |
 | HOUSE notes | 50 | NOTES: the same room under a keyboard; the notes that sound are named beside it |
@@ -132,7 +132,7 @@ one takes a reason in the pull request.
 | SAMPLER filter | 171 | the same beach at the edge of the water: the filter's curve is a wave as wide as the page and moves all the time, the surf, the fire and the kite with it (wide on purpose: the wave is the picture; about 29 ms at 0.15 ms a tile) |
 | SONG roll | 46 | the sheet being played: its bar crosses, its worlds punch their holes, and it turns a bar |
 | SOUNDS trial | 28 | the ring round the sound on trial opens with each note it plays; the field stays (mean 8); its record turns beside it |
-| SOUNDS turn | 122 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
+| SOUNDS turn | 125 | a hand on BRIGHT and LENGTH, four clicks a second: a click changes the sleeve, the name and the trail once (mean 18); what a click costs is how much of the two sleeves and names differs, so the row follows the shelf (#1466) |
 | MOD movers | 201 | four balloons at work, each going the whole of its reach, the picked one's streamer, light on the ice and cats |
 | MOD one mover | 57 | the mover opened: its balloon, and the bar as a line with a light going along it |
 | MOD mix movers | 243 | the same four in gold, for the whole mix: WIDTH's sides going out and in, a ring round REVERB's |

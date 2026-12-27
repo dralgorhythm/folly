@@ -514,20 +514,26 @@ bool RowMode::key(Key k) {
             cursor_ = (uint8_t)(n ? at + 1 : 0);
             p_.say(Toast::SlotAdded, cursor_ + 1);
             return true;
+        case Key::Copy:
+            if (p_.ps.shift || changes_) return false;   // (the Ground, as anywhere; a change is not copied)
+            if (!n) { p_.say(Toast::SongEmpty); return true; }
+            heldSlot_ = pj.row[at];
+            held_ = true;
+            p_.say(Toast::SlotCopied, at + 1);
+            return true;
+        case Key::Paste:   // the held slot, after this one
+            if (p_.ps.shift || changes_) return false;
+            if (!held_) { p_.say(Toast::NoSlotCopied); return true; }
+            p_.undoing().name("PASTE SLOT", true);
+            if (!insert(n ? at + 1 : 0, heldSlot_)) { p_.say(Toast::RowFull); return true; }
+            cursor_ = (uint8_t)(n ? at + 1 : 0);
+            p_.say(Toast::SlotAdded, cursor_ + 1);
+            return true;
         case Key::Add:   // (with nine dots: Ui::keyDown)
             dealRound();
             return true;
         case Key::Clear:
             if (!n) { p_.say(Toast::SongEmpty); return true; }
-            if (p_.ps.shift) {   // its changes only
-                Str<24> what;
-                what.add("SLOT ").num(at + 1).add(" CLEARED");
-                p_.undoing().name(what.c_str(), true);
-                const AudioHold hold(p_.engine());
-                rowSlotClear(pj, at);
-                p_.say(Toast::SlotCleared, at + 1);
-                return true;
-            }
             if (const RowItem it = picked(); it.at >= 0) {   // the change picked, and not the slot; the next one takes its place under the knob
                 Str<cap::kUndoName> what, of;
                 itemName(of, pj, it);

@@ -83,11 +83,11 @@ body.online{height:100dvh;min-height:0;overflow:hidden}
   .online #plate .bezel{grid-area:2/1/auto/-1;margin:0 -5px;aspect-ratio:16/9}
   .online #plate .enc[data-key^=T]{grid-row:1} .online #plate .enc[data-key^=B]{grid-row:3}
   .online #plate .enc[data-key$="1"]{grid-column:1/span 15} .online #plate .enc[data-key$="2"]{grid-column:16/span 15} .online #plate .enc[data-key$="3"]{grid-column:31/span 15} .online #plate .enc[data-key$="4"]{grid-column:46/span 15}
-  .online #plate :is([data-key=LEFT],[data-key=RIGHT],[data-key=MUTE],[data-key=UNDO]){display:flex}
-  .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT]){background:none;box-shadow:none;margin:0} .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT]) .nm{display:none}
-  .online #plate [data-key=LEFT]{grid-area:4/1/auto/span 9} .online #plate [data-key=RIGHT]{grid-area:4/26/auto/span 9}
-  .online #plate #pageName{display:grid;place-items:center;grid-area:4/10/auto/span 16;font:400 21px/1 var(--hand)}
-  .online #plate #allKeys{grid-area:4/42/auto/-1;margin:4px}
+  .online #plate :is([data-key=LEFT],[data-key=RIGHT],[data-key=UP],[data-key=DOWN],[data-key=MUTE],[data-key=UNDO]){display:flex}
+  .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT],[data-key=UP],[data-key=DOWN]){background:none;box-shadow:none;margin:0} .online #plate:not(.open) :is([data-key=LEFT],[data-key=RIGHT],[data-key=UP],[data-key=DOWN]) .nm{display:none}
+  .online #plate [data-key=LEFT]{grid-area:4/1/auto/span 8} .online #plate [data-key=RIGHT]{grid-area:4/21/auto/span 8} .online #plate [data-key=UP]{grid-area:4/29/auto/span 8} .online #plate [data-key=DOWN]{grid-area:4/37/auto/span 8}
+  .online #plate #pageName{display:grid;place-items:center;grid-area:4/9/auto/span 12;font:400 19px/1 var(--hand)}
+  .online #plate #allKeys{grid-area:4/45/auto/-1;margin:4px}
   .online #plate [data-key=KNOBS]{grid-area:5/1/auto/span 15} .online #plate [data-key=FILL]{grid-area:5/16/auto/span 15} .online #plate [data-key=TEMP]{grid-area:5/31/auto/span 15} .online #plate [data-key=MUTE]{grid-area:5/46/auto/span 15}
   .online #plate [data-key=SHIFT]{grid-area:6/1/auto/span 15} .online #plate [data-key=PLAY]{grid-area:6/16/auto/span 30} .online #plate [data-key=UNDO]{grid-area:6/46/auto/span 15}
   .online #plate:not(.open) [data-key=PLAY] svg{width:42px;height:42px}

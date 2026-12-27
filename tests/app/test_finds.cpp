@@ -81,6 +81,7 @@ void printed(Rig& r) {   // a World's pass on lane 1, kept as steps
 
 void playSong(Rig& r, double n) {   // the song's own page, PLAY, and `n` bars
     if (r.tp.playing) r.key(Key::Stop);
+    r.ui->debugFirstPages();
     r.key(Key::Glob);
     r.key(Key::Right);
     bars(r, n);
@@ -191,7 +192,7 @@ void does(Rig& r, int row) {
             static Kit staged;   // (main() gives it a place at start-up)
             r.tp.kit.staged = &staged;
             ok(r.ui->browseKits(), "KITS is left of all sounds");
-            r.key(Key::Down);
+            r.key(Key::Right);
             r.key(Key::Ok);
             break;
         }
@@ -301,6 +302,7 @@ void notForNothing() {
                 r->tp.pat = 5;
                 r->shiftKey(Key::Paste);
             } else {
+                r->ui->debugFirstPages();
                 if (what == "KEEP THAT") r->shiftKey(Key::Add);
                 else {
                     r->key(Key::Glob);

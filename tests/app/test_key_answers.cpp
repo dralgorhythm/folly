@@ -160,6 +160,8 @@ void ownKeys(Place place, int face, int lane) {
             Rig r;
             open(r, s);
             if (shift) r.ui->keyDown(Key::Shift);
+            if (!shift && (k == (int)Key::Copy || k == (int)Key::Paste)) continue;   // (alone they are the lane, on every page; the page's own with three bars)
+            if (!shift && k == (int)Key::Clear && r.ui->onChords()) continue;   // (and here the small ring)
             if (!r.ui->pageKey((Key)k)) continue;
             const bool arrow = k == (int)Key::Up || k == (int)Key::Down || k == (int)Key::Left || k == (int)Key::Right;
             if (shift && !rowAt(here, k, true, false)) {   // (SHIFT makes no difference: the plain row is the answer)

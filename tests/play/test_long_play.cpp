@@ -691,9 +691,9 @@ struct Player {
             tap(Key::Glob);
             for (int n = 0; n < cap::kHandSlots; ++n) if (pj->hand[n] >= kMintBase) { press(Key::Glob); lane(n, 15); lift(Key::Glob); break; }
             for (int n = a % 9; n > 0; --n) tap(Key::Down);
-            tap(Key::Copy);
+            press(Key::Copy); tap(Key::Ok); lift(Key::Copy);
             if (b % 3 == 0) { tap(Key::File); turn(4, c % 9 - 4); tap(Key::Ok); if (ui->asking()) tap(Key::Ok); tap(Key::Glob); }
-            tap(Key::Paste);
+            press(Key::Paste); tap(Key::Ok); lift(Key::Paste);
         }
         else if (kind < 143) {   // Another Drummer, or any card there is, down and lifted over what plays
             pj->hand[a % cap::kHandSlots] = kDeck[b % kDeckCards].id;

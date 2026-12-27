@@ -44,7 +44,8 @@ void goesThrough() {
     r.key(Key::Left);
     ok(r.ui->mixPages().page() == MixPages::LaneEq, "and the left one the other way");
     r.key(Key::Mixer); r.key(Key::Mixer);
-    ok(r.ui->mode() == Mode::Mixer && r.ui->face() == 0, "left on another page, MIX still opens on itself");
+    ok(r.ui->mode() == Mode::Mixer && r.ui->mixPages().page() == MixPages::LaneEq, "MIX opens again on the page it was left on");
+    r.key(Key::Right);
     for (const int page : kPages) {
         Open o(page);
         const std::string first = o.label(0);

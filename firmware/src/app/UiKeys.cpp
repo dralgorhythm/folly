@@ -312,9 +312,7 @@ bool Ui::turnSpent(int enc) {
 // ---- C, P, the small ring and the dot: a tap works on the lane picked, held they work on the lanes whose keys are pressed
 bool Ui::verbHere(Key k) const {
     if (ps.shift || ps.held.on || peek_ != Key::Count) return false;
-    if (k == Key::Add || k == Key::Clear) return !(k == Key::Add && temp_.byHand()) && ps.mode != Mode::Save && ps.mode != Mode::Record;   // (TEMP held: the dot keeps the turns, now)
-    if (ps.mode == Mode::Song || ps.mode == Mode::Browse || ps.mode == Mode::ProjectM || ps.mode == Mode::Save || ps.mode == Mode::Record) return false;   // (these keys have their own things there)
-    return true;
+    return !(k == Key::Add && temp_.byHand()) && ps.mode != Mode::Save && ps.mode != Mode::Record;   // (the same on every page; TEMP held, the dot keeps the turns, now)
 }
 const char* Ui::verbName() const {
     switch (holds_.verb) {
@@ -332,7 +330,7 @@ void Ui::verbKeyDown(Key k) {
     holds_.verbAt = clock_.nowMs();
     holds_.heardTo = k == Key::Add && status_.hitRing() ? status_.hitRing()->lastStep() : -1;
     holds_.verb = k;   // (the last one pressed has the lane keys; another still held does nothing more)
-    holds_.verbUsed = false;
+    holds_.verbUsed = holds_.marked = false;
     holds_.homed = 0;
     holds_.copied = -1;
     if (k == Key::Copy) pressKey(k);   // (it takes nothing away: at once)
@@ -341,6 +339,7 @@ void Ui::verbKeyDown(Key k) {
 void Ui::verbKeyUp(Key k) {
     if (k != holds_.verb) return;
     holds_.verb = Key::Count;
+    holds_.verbUp = clock_.nowMs();
     if (!holds_.verbUsed) sayCopied();   // (else that lane key's own message stands)
     holds_.copied = -1;
     const int rolled = holds_.rolled;
@@ -349,6 +348,14 @@ void Ui::verbKeyUp(Key k) {
     if (!holds_.verbUsed && k != Key::Copy && clock_.nowMs() - holds_.verbAt < feel::kThoughtMs) verbTap(k);
     holds_.heardTo = -1;
     if (rolled >= 0) layerDown(rolled);   // the verb was a tap, and the lane key came early: that lane, after it
+}
+// ... and with three bars, on what the page marks: its step, effect, card, slot, chord or song. Once in a hold
+void Ui::verbMarked() {
+    const Key k = holds_.verb;
+    if (holds_.marked || k == Key::Add) return;   // (the dot keeps lanes, and nothing else)
+    holds_.marked = true;
+    if (k == Key::Clear && ps.lockOn) clearStepLocks();
+    else if (!pageKey(k)) say(Toast::NothingMarked);
 }
 void Ui::sayCopied() {
     if (holds_.copied >= 0) say(Toast::LaneCopied, holds_.copied + 1);
@@ -367,7 +374,6 @@ void Ui::verbPress(int i) {
     if (const Key k = holds_.verb; stepMode_.house() && k != Key::Add && !holds_.verbDid && clock_.nowMs() - holds_.verbAt < feel::kTogetherMs && (stepMode_.sub() || i < 8)) {   // count-ok: the steps' keys
         holds_.verb = Key::Count;
         sayCopied();
-        if (stepMode_.sub() && k != Key::Copy) verbTap(k);   // (NOTES: the framed hit, then its next note)
         layerDown(i);
         if (stepMode_.holds(i)) { stepMode_.usedDown(); pressKey(k); }
         return;
@@ -387,28 +393,15 @@ void Ui::verbLane(int i) {
     holds_.verbUsed = true;
     holds_.heardTo = -1;   // (a lane's own press: what it has played by now)
     const int sel = ps.sel;
-    const bool fx = ps.mode == Mode::Fx && k != Key::Add && k != Key::Clear;
-    const int at = fx ? slotPages_.place() : 0;
     ps.sel = i;
     holds_.onLane = true;
-    if (fx) { slotPages_.setPlace(at); slotPages_.key(k); }   // the effect on show, in the same place of that lane
-    else if (k == Key::Copy) copyKey();
+    if (k == Key::Copy) copyKey();
     else if (k == Key::Paste) pasteKey();
     else if (k == Key::Add) addKey();
     else clearKey();
     holds_.onLane = false;
     ps.sel = sel;
-    if (fx) slotPages_.setPlace(at);
     fixPage();
-    dirty();
-}
-
-// The small ring held and three bars: what is marked on the page is taken out, once a hold
-void Ui::takeMarked() {
-    if (holds_.verbDid) return;
-    holds_.verbDid = holds_.verbUsed = true;
-    if (ps.lockOn) clearStepLocks();
-    else if (!(ps.mode == Mode::Song || ps.mode == Mode::ProjectM || ps.mode == Mode::Browse || ps.mode == Mode::Fx || ps.mode == Mode::Mixer || stepMode_.house()) || !pageKey(Key::Clear)) say(Toast::NothingMarked);
     dirty();
 }
 

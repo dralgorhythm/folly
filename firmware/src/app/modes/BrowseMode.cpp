@@ -191,7 +191,7 @@ void BrowseMode::clearKit() {
     if (ask_ != idx_ || (int32_t)(now - askUntil_) >= 0) {
         ask_ = idx_;
         askUntil_ = now + kAskMs;
-        p_.say(Toast::DeleteAgain, name);
+        p_.say(Toast::TakeAgain, name);
         p_.dirty();
         return;
     }
@@ -439,6 +439,13 @@ DBOY_COLD void BrowseMode::rest() {
 
 void BrowseMode::fix() {
     choosing();
+    if (p_.ps.mode == Mode::Browse && lane_ != p_.curSound()) {   // another lane, by whichever key: its own shelf
+        lane_ = (int8_t)p_.curSound();
+        const int was = heard(0), on = p_.trying_;
+        if (was >= 0 && on >= 0 && p_.project().sounds[on].preset != was) p_.say(Toast::NameNotKept, presetName(was));
+        if (alts_) { altOn_ = -1; idx_ = 0; }
+        else if (!kits_) open();
+    }
     const bool smp = p_.isSamplerPart(p_.curSound()), other = smp != smp_ && !kits_ && !alts_;   // presets and samples have other categories (KITS and ALTERNATES are every lane's)
     if (!other && p_.ps.mode != Mode::Browse) return;   // (every pass of the main loop asks, and to count is to read the whole library)
     if (other) open();
@@ -452,6 +459,7 @@ void BrowseMode::fix() {
 // opens on every engine's sounds for the job the lane does (its ROLE), on the one it plays when that is among them and the lane
 // has not changed it since, else on the first.
 void BrowseMode::open() {
+    lane_ = (int8_t)p_.curSound();
     smp_ = p_.isSamplerPart(p_.curSound());
     cat_ = 0;
     idx_ = 0;
@@ -492,15 +500,10 @@ void BrowseMode::catMove(int dir) {
     idx_ = sampleRow(cat_ && p_.samples().items[now].cat != cat_ ? p_.browser().lastIn(cat_) : now);
 }
 
-void BrowseMode::catStep(int dir) {
-    if (kits_ || alts_) return;
-    catMove(dir);
-    p_.say(Toast::Name, catName(cat_));
-}
-
 void BrowseMode::move(int dir) {
-    const int n = count();
-    idx_ = clampi(idx_ + dir, 0, n > 0 ? n - 1 : 0);
+    const int to = idx_ + dir;
+    if (to < 0 || to >= count()) { p_.say(to < 0 ? Toast::LineStart : Toast::LineEnd); return; }
+    idx_ = to;
     p_.dirty();
     preview();
 }
@@ -543,7 +546,7 @@ __attribute__((noinline)) static bool presetToLane(Panel& p, int it, int pi, boo
     return true;
 }
 
-// OK: the preset on the part, or the sample on the lane; then back to where the player came from
+// OK: the preset on the part, or the sample on the lane; the shelf stays
 void BrowseMode::load() {
     const int it = item(idx_);
     if (it < 0) { p_.say(!p_.isSamplerPart(p_.curSound()) ? Toast::NoPresetsHere : !p_.samples().count ? Toast::NoSamplesOnCard : Toast::ShiftForSynth); return; }
@@ -568,7 +571,7 @@ void BrowseMode::load() {
         if (trimmed) p_.say(Toast::VoicesCut, so.voices);   // (the effects need the CPU: that matters more than the name)
         else p_.say(Toast::ToLane, presetName(it), pi + 1);
     }
-    p_.goBack();   // loading returns you to where you came from
+    heardN_ = 0;   // (kept: the trial is over, and the shelf stays for the next one)
 }
 
 void BrowseMode::setBank(int to) {
@@ -671,8 +674,7 @@ bool BrowseMode::apply(const Bind& bd, int d) {
             }
             if (kits_) return true;
             p_.selectLane(clampi(p_.ps.sel + sg, 0, kLanes - 1));
-            if (alts_) { altOn_ = -1; idx_ = 0; return true; }   // (the next lane's alternates)
-            open();
+            fix();   // (its shelf)
             return true;
         case Instrument: {
             if (kits_ || alts_) return true;
@@ -719,14 +721,16 @@ bool BrowseMode::place(const Bind& bd, int& value, int& lo, int& hi) const {
     }
 }
 
-// the list: up and down move through it, left and right the categories, OK loads; its key again goes back (from another mode it opens BROWSE: Panel::pressKey)
+// the shelf: left and right move along it, OK keeps the sound on show; its key again goes back (from another mode it opens BROWSE: Panel::pressKey)
 bool BrowseMode::key(Key k) {
     if (k == viewOf(Place::File).key) { p_.goBack(); return true; }
     switch (k) {
-        case Key::Up: move(-1); return true;
-        case Key::Down: move(1); return true;
-        case Key::Left: catStep(-1); return true;
-        case Key::Right: catStep(1); return true;
+        case Key::Left: move(-1); return true;
+        case Key::Right: move(1); return true;
+        case Key::Up: case Key::Down:
+            if (!kits_) return false;   // (the lane, and the shelf goes with it: fix)
+            p_.say(Toast::KitIsAllLanes);
+            return true;
         case Key::Ok:
             if (alts_) loadAlt(p_.ps.shift);   // SHIFT means now
             else if (kits_) loadKit(p_.ps.shift);
