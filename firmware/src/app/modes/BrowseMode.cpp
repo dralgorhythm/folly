@@ -432,7 +432,8 @@ DBOY_COLD void BrowseMode::rest() {
     p_.undoing().more();
     p_.previewPending_ = -1;
     open();   // (and with it a sound on trial is over: Ui::tick)
-    if (typeOn_ == Mode::Sound && p_.ps.mode == Mode::Sound) p_.setMode(Mode::Sound, faceOf(Place::Excite, to, 0).page);   // (the new engine's first, whichever the old one was on)
+    if (typeOn_ == Mode::Sound) p_.ps.page = -1;   // (EXCITE's first, whichever the old engine was on)
+    p_.ensurePage();
     const char* const name = engineName(to);
     if (!all) p_.say(Toast::PatternLocksFull);
     else if ((to == core::unit::Sampler || core::playsSample(to)) && !p_.samples().count) p_.say(Toast::NoSamplesOnCard);

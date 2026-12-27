@@ -800,6 +800,7 @@ void Ui::ensurePage() {   // a sound page the lane's engine has not got: the sam
     Place p = placeOfAnyPage(ps.page);
     if (p == Place::Count) p = Place::Excite;
     ps.page = faceOf(p, e, 0).page;
+    holds_.front = -1;   // (the knob key held: what was in front went with the other engine)
 }
 
 Place Ui::place() const {   // its row's in FOLLY_MODES; a sound page's is its page's (Count on SAVE: no key opens it)
