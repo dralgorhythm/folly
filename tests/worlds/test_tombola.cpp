@@ -1,8 +1,5 @@
-// Tombola (W07): every preset inside TombolaBounds.h (density, a steady texture or a real scatter, BOUNCE between them),
-// SPIN still settles to silence and a heard hit shakes it, exact CYCLE loops at Mischief 0 and Mischief's passes differ,
-// the Energy subset rule, the seed only placing the beads, both faces on a garbled copy (and the scene's tiles a frame),
-// hit goldens (every preset x 3 seeds x 16 bars, Mischief 0 and 48) and the host cost per tick. The same binary runs
-// under WASM (node) against the same golden file.
+// Tombola inside TombolaBounds.h, SPIN still settles to silence, the seed only places the beads, and hit goldens. WASM (node) runs it against the
+// same file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,7 +66,7 @@ static int loudestIn(const Hits& h, int bar) {
         if ((int)(x.tick / kTicksPerBar) == bar) v = std::max(v, (int)x.vel);
     return v;
 }
-static int samePct(const Hits& h, int b0, int b1) {   // consecutive bar pairs in [b0, b1) sharing their 16th pattern
+static int samePct(const Hits& h, int b0, int b1) {   // bars that repeat the 16ths of the one before, in [b0, b1)
     int same = 0;
     for (int b = b0 + 1; b < b1; ++b) same += pattern16(h, b) == pattern16(h, b - 1);
     return b1 - b0 > 1 ? same * 100 / (b1 - b0 - 1) : 0;
@@ -166,7 +163,7 @@ static void testEnergySubset() {
         int used = 0;
         for (int x : ranks) used += x > 0;
         CHECK(used >= bounds::kRanksMin, "%s: only %d ranks", name(p), used);
-        // rank is a function of velocity alone (the host's Energy threshold relies on it)
+        // the host's Energy threshold relies on rank being a function of velocity alone
         for (const groove::Hit& a : r.hits)
             for (const groove::Hit& b : r.hits)
                 if (a.vel == b.vel) CHECK(a.rank == b.rank, "%s: vel %d has ranks %d and %d", name(p), a.vel, a.rank, b.rank);
@@ -201,8 +198,7 @@ static void testKnobMaps() {
     for (int e = 0; e < tombola::kEdges; ++e) CHECK(tombola::edgeValue(e) == e * 127 / 5, "edge value %d", e);
 }
 
-// Every world: each named reading moves at least kReadingMovePct of full scale over 8 bars in at
-// least one preset, or a LISTEN on it is dead.
+// A reading that never moves is dead to a LISTEN.
 static void testReadingsMove() {
     for (int r = 0; r < cap::kReadings; ++r) {
         int best = 0;
@@ -275,7 +271,7 @@ static void testFace() {
     }
     CHECK(lit > 0, "the face drew nothing");
 
-    // The scene while playing: tiles (32 x 20, the board's) whose signature moves from one frame to the next, at 30 fps and 120 BPM.
+    // tiles (32 x 20, the board's) that change from one frame to the next, at 30 fps
     constexpr int kTw = 32, kTh = 20, kTx = gfx::kWidth / kTw, kTy = gfx::kHeight / kTh;
     static uint32_t sigA[kTx * kTy], sigB[kTx * kTy];
     constexpr int kTicksPerFrame = 2 * kTicksPerBeat / 30;   // 120 BPM: two beats a second
@@ -304,7 +300,7 @@ static void testFace() {
     printf("  face: %zu B; tiles a frame while playing: %d mean, %d worst\n", scene, total / frames, worst);
 }
 
-static uint64_t hashOf(const Hits& hs) {   // FNV-1a over every hit of a run
+static uint64_t hashOf(const Hits& hs) {   // FNV-1a
     uint64_t x = 1469598103934665603ull;
     auto mix = [&](uint32_t v) { for (int i = 0; i < 4; ++i) { x ^= (v >> (8 * i)) & 255; x *= 1099511628211ull; } };
     for (const groove::Hit& h : hs) { mix(h.tick); mix((uint32_t)h.channel << 24 | h.vel << 16 | h.value << 8 | h.rank); }
@@ -338,7 +334,7 @@ static void testGoldens(const char* path) {
     CHECK(now == want, "hit goldens differ from %s; got:\n%s", path, now.c_str());
 }
 
-static void costPerTick() {   // the dearest preset: eight beads, every pair checked, gravity clicking each step
+static void costPerTick() {   // the dearest: eight beads, every pair checked
     uint8_t k[kKnobs];
     memcpy(k, preset(tombola::kDrift), kKnobs);
     k[tombola::kBalls] = 127;

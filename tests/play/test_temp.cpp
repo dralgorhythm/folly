@@ -1,10 +1,5 @@
-// TEMP (P02 #167, design L12): feel test 3, "TEMP is free: hold, wreck something, let go, and the groove is exactly where it would have been".
-// Each case plays the same script twice, once with a TEMP hold and once untouched, and holds the run with the hold to: the hits from the landing on
-// equal the untouched run's (a shadowed world hands its lanes back to the home copy), and the values TEMP moved are home from the first block after
-// the landing (PUNCH) or once the glide is over (GLIDE: the listen points glide over a beat, the rest jump). Cases: PUNCH and GLIDE at the 16th,
-// PUNCH at the bar, a second press before the landing (the hold goes on), TEMP + PRINT (the tweak stays), and a release while stopped.
-// Prints "feel 3 pass|fail".
-//   ctest --test-dir tests/build -R temp
+// TEMP: hold, wreck something, let go, and the groove is where it would have been. Each script runs with a hold and untouched: after the
+// landing the hits are equal and the values home, at once (PUNCH) or a beat later (GLIDE: listen points glide, the rest jump).
 #include <stdio.h>
 
 #include <string>
@@ -33,14 +28,14 @@ uint64_t scopeHash(const app::Project& pj) {
 struct Case {
     const char* name;
     uint8_t release, land;
-    bool rePress = false;   // TEMP pressed again before the release lands, let go a beat later
-    bool keep = false;      // ● while held: TEMP + PRINT keeps the tweak
+    bool rePress = false;   // TEMP pressed again before the landing, let go a beat later
+    bool keep = false;      // TEMP + PRINT
 };
 
 struct Result {
     std::vector<play::Hit> hits;
-    std::vector<uint64_t> scope;   // the scope's hash at the start of each block, before its audio
-    std::vector<int> listen;       // the glided value at the start of each block
+    std::vector<uint64_t> scope;   // at the start of each block, before its audio
+    std::vector<int> listen;       // as `scope`
     uint32_t landTick = ~0u;
     uint32_t pressBlock = 0;
     int listenHome = 0, listenTweak = 0;
@@ -50,14 +45,13 @@ struct Result {
     app::Project end;
 };
 
-// The script: worlds-coupled (Fireflies on A snapped to 8ths, Aftershock on B hearing A's lane), PLAY in bar 1, TEMP held from bar 2 to the
-// middle of bar 3's second beat. The INFO page is open on its SETUP face, so a turn of encoder 0 is
-// CLOCK; then DECK's HAND, where encoder 6 is TEMP RELEASE. Both are setup, and stay.
+// worlds-coupled, TEMP held from bar 2 to the middle of bar 3's second beat. Encoder 0 on INFO's SETUP face is CLOCK, encoder 6 on DECK's
+// HAND is TEMP RELEASE: setup, so they stay.
 std::string script(bool temp, const Case& c) {
     std::string s = "project worlds-coupled\nbars 8\n0.2.0 key Info tap\n0.2.0 key Shift down\n0.2.0 key Right tap\n0.2.0 key Shift up\n1.1.0 key Play down\n1.1.0 key Play up\n";
     if (!temp) return s;
     s += "2.1.0 key Step down\n2.1.8 turn 0 3\n2.1.12 key Glob tap\n";
-    s += c.release == app::TEMP_PUNCH ? "2.1.16 turn 6 -1\n" : "2.1.16 turn 6 1\n";   // TEMP RELEASE from the other value to the case's: a setup turn
+    s += c.release == app::TEMP_PUNCH ? "2.1.16 turn 6 -1\n" : "2.1.16 turn 6 1\n";   // from the other value to the case's
     if (c.keep) s += "3.1.0 key Add tap\n";
     s += "3.2.50 key Step up\n";
     if (c.rePress) s += "3.2.60 key Step down\n3.3.50 key Step up\n";
@@ -70,20 +64,20 @@ Result run(bool temp, const Case& c) {
     const bool ok = play::parseScript(script(temp, c), c.name, s, err);
     CHECK(ok, "%s", err.c_str());
     play::Runner r(s);
-    r.pj->tempRelease = temp ? (uint8_t)(1 - c.release) : c.release;   // (the script's setup turn makes it the case's)
+    r.pj->tempRelease = temp ? (uint8_t)(1 - c.release) : c.release;   // the script's turn makes it the case's
     r.pj->tempLand = c.land;
-    constexpr int lane = 3;   // a lane on B, with a LISTEN column reading world A
+    constexpr int lane = 3;   // a lane on B, with a mover reading world A
     app::Mover& col = r.pj->sounds[lane].movers[0];
     col.source = app::moverWorld(0, 0);
     col.depth = 200;
     Result out;
     out.listenHome = col.depth;
-    const uint32_t press = play::blockAt(2 * play::kTicksPerBar, 0, 0, r.pj->bpm) + 2;   // (a few blocks into the hold)
+    const uint32_t press = play::blockAt(2 * play::kTicksPerBar, 0, 0, r.pj->bpm) + 2;   // a few blocks into the hold
     out.pressBlock = press;
     uint32_t b = 0;
     r.around = [&](play::Runner& rr, const std::function<void()>& work) {
         work();
-        if (temp && b == press) {   // what a world page and the sound pages would turn: a world knob of A, MISCHIEF, a LISTEN depth, COLOUR LEVEL
+        if (temp && b == press) {
             const app::Temp::Edit e = rr.ui->temp().edit(*rr.pj, 0, [&] {
                 app::WorldSetup& w = rr.pj->grounds[0].worlds[kSlotA];
                 w.knobs[0] = (uint8_t)(w.knobs[0] < 64 ? 120 : 10);
@@ -95,8 +89,8 @@ Result run(bool temp, const Case& c) {
             out.listenTweak = rr.pj->sounds[lane].movers[0].depth;
         }
         if (temp && out.landBlock == ~0u && rr.tp.temp.landed == rr.tp.temp.posted && rr.tp.temp.posted && !rr.tp.temp.held) {
-            out.landBlock = b;                    // the release landed in the block before this one: its values are home here
-            out.landStep = (int)rr.tp.gstep;      // the step that block read last (the landing's, when it landed on the line's own block)
+            out.landBlock = b;                    // the block before this one had the landing
+            out.landStep = (int)rr.tp.gstep;      // the step that block read last
         }
         out.scope.push_back(scopeHash(*rr.pj));
         out.listen.push_back(rr.pj->sounds[lane].movers[0].depth);
@@ -131,11 +125,10 @@ bool feelThree(const Case& c, uint32_t wantLand) {
     CHECK(a.landTick != ~0u, "%s: the release landed", c.name);
     if (a.landTick == ~0u) return false;
     CHECK(a.landTick == wantLand, "%s: lands on tick %u, wanted %u", c.name, a.landTick, wantLand);
-    // the hits: the same up to the hold, different under it (the world was wrecked), the same from the landing on
     const uint32_t press = play::kTicksPerBar;   // bar 2, in ticks since PLAY
     CHECK(same(from(a.hits, 0, press), from(u.hits, 0, press)), "%s: hits before the hold", c.name);
     CHECK(!same(from(a.hits, press, a.landTick), from(u.hits, press, a.landTick)), "%s: the hold changed what played (the test has teeth)", c.name);
-    if (!same(from(a.hits, a.landTick), from(u.hits, a.landTick))) {   // (show where they part)
+    if (!same(from(a.hits, a.landTick), from(u.hits, a.landTick))) {
         const auto x = from(a.hits, a.landTick), y = from(u.hits, a.landTick);
         size_t i = 0;
         while (i < x.size() && i < y.size() && x[i].tick == y[i].tick && x[i].lane == y[i].lane && x[i].vel == y[i].vel) ++i;
@@ -145,7 +138,6 @@ bool feelThree(const Case& c, uint32_t wantLand) {
     }
     CHECK(same(from(a.hits, a.landTick), from(u.hits, a.landTick)), "%s: hits from the landing on equal the untouched run (%zu vs %zu)", c.name,
           from(a.hits, a.landTick).size(), from(u.hits, a.landTick).size());
-    // the values: home from the first block after the landing (PUNCH), the listen point gliding over a beat (GLIDE)
     const int bpm = a.bpm;
     const uint32_t lb = a.landBlock;
     CHECK(lb < a.scope.size(), "%s: the landing was seen", c.name);
@@ -154,7 +146,7 @@ bool feelThree(const Case& c, uint32_t wantLand) {
           a.landTick / play::kTicksPerStep);
     const uint32_t beat = (uint32_t)(play::kRate * 60 / bpm / play::kBlock) + 2;
     CHECK(a.scope.size() == u.scope.size(), "%s: same run length", c.name);
-    {   // (which scope bytes differ at the end, if any)
+    {
         const uint8_t* pa = reinterpret_cast<const uint8_t*>(&a.end);
         const uint8_t* pu = reinterpret_cast<const uint8_t*>(&u.end);
         int shown = 0;
@@ -178,7 +170,6 @@ bool feelThree(const Case& c, uint32_t wantLand) {
         for (size_t i = lb + beat; i < a.scope.size() && i < u.scope.size(); ++i)
             if (a.scope[i] != u.scope[i]) { CHECK(false, "%s: values not home a beat after the landing, block %zu", c.name, i); break; }
     }
-    // the setup turn under TEMP (TEMP RELEASE on the INFO page) stayed; KEY (TEMP's) went home
     CHECK(a.end.tempRelease == c.release, "%s: a setup turn under TEMP stays", c.name);
     CHECK(a.end.key == u.end.key, "%s: KEY went home", c.name);
     return fails == before;
@@ -193,9 +184,8 @@ void keepCase() {
     CHECK(!same(from(a.hits, 3 * play::kTicksPerBar), from(u.hits, 3 * play::kTicksPerBar)), "keep: the tweaked world plays on");
 }
 
-// A knob turned between the release and its landing (#1627): it stays where the hand left it, a world's too, and the ones nobody touched go home.
-// `again`: TEMP is pressed once more before the line and let go a beat later: the turn stays the song's, and what TEMP still holds goes home.
-// `by`: a turn, or a write that goes past TEMP (what CLEAR and a turn, a preset or a paste do)
+// `again`: TEMP is pressed once more before the line, let go a beat later. `by`: a turn, or a write that goes past TEMP, as a preset or a
+// paste does.
 enum class Late { Turn, Write };
 void lateTurnCase(uint8_t release, bool again, Late by) {
     const Case c{again ? "late turn, pressed again" : "late turn", release, app::TEMP_LAND_BAR, again, false};
@@ -224,7 +214,7 @@ void lateTurnCase(uint8_t release, bool again, Late by) {
             const app::Temp::Edit e = temp.edit(*rr.pj, 0, [&] { w.knobs[0] = 33; w.mischief = 90; level = -300; drive = 700; so.movers[0].depth = -800; so.movers[1].depth = 900; });
             CHECK(e == app::Temp::Taken, "%s: the edit is TEMP's", c.name);
         }
-        if (!turned && rr.tp.temp.posted && !rr.tp.temp.held && app::tempPending(rr.tp.temp)) {   // let go, and the bar line is still to come
+        if (!turned && rr.tp.temp.posted && !rr.tp.temp.held && app::tempPending(rr.tp.temp)) {
             turned = true;
             const auto late = [&] { level = -200; so.movers[0].depth = -500; w.knobs[0] = 44; };
             if (by == Late::Write) late();
@@ -237,7 +227,6 @@ void lateTurnCase(uint8_t release, bool again, Late by) {
     CHECK(drive == driveHome && so.movers[1].depth == 150 && w.mischief == mischiefHome, "%s: the others are home (%d, %d, %d)", c.name, drive, so.movers[1].depth, w.mischief);
 }
 
-// Off the panel: TEMP held and a knob thrown, let go, then CLEAR held and the same knob turned. It is at its start, and stays there; the knob beside it goes home (#1649).
 void lateClearCase() {
     const Case c{"late CLEAR", app::TEMP_PUNCH, app::TEMP_LAND_BAR, false, false};
     std::string err;
@@ -251,7 +240,7 @@ void lateClearCase() {
     app::Project before, thrown, cleared;
     r.around = [&](play::Runner& rr, const std::function<void()>& work) {
         work();
-        if (b == press / 2) for (const int enc : {0, 1}) rr.ui->turn(enc, 4);   // (away from their starts)
+        if (b == press / 2) for (const int enc : {0, 1}) rr.ui->turn(enc, 4);   // away from their starts
         if (b++ == press) {
             before = *rr.pj;
             for (const int enc : {0, 1}) rr.ui->turn(enc, 9);
@@ -280,7 +269,7 @@ void lateClearCase() {
     CHECK(stayed && home, "late CLEAR: one knob was sent to its start and one was not (%d, %d)", stayed, home);
 }
 
-// Stopped: the release puts everything home at once, in the main loop.
+// Stopped, the main loop puts everything home.
 void stoppedCase() {
     play::Script s;
     std::string err;
@@ -294,13 +283,12 @@ void stoppedCase() {
     r.ui->keyUp(app::Key::StepK);
     CHECK(r.pj->sounds[2].colour[engines::colour::LEVEL] == was, "stopped: home at once on release");
     CHECK(!app::tempPending(r.tp.temp), "stopped: nothing waits");
-    // a full log refuses the turn and leaves the project as it was
     r.ui->keyDown(app::Key::StepK);
     for (int i = 0; i < cap::kTempEdits; ++i) r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[i % app::kLanes].params[i / app::kLanes] ^= 1; });
     const int16_t before = r.pj->sounds[9].colour[0];
     CHECK(r.ui->temp().edit(*r.pj, 0, [&] { r.pj->sounds[9].colour[0] = (int16_t)(before + 7); }) == app::Temp::Full, "a full log refuses");
     CHECK(r.pj->sounds[9].colour[0] == before, "a refused turn is undone");
-    // room for one value and a turn that moves two, the first a world's knob: nothing of it is kept, the world's home copy neither
+    // room for one value, a turn that moves two
     app::TempLog& log = r.tp.temp;
     log.n = cap::kTempEdits - 1;
     uint8_t& knob = r.pj->grounds[0].worlds[0].knobs[0];
@@ -311,7 +299,6 @@ void stoppedCase() {
     r.ui->keyUp(app::Key::StepK);
 }
 
-// Every value of a run that differs, and no other, whatever the length, the width and the place
 void changedCase() {
     uint8_t was[40], now[40];
     uint32_t seed = 1;
@@ -332,8 +319,7 @@ void changedCase() {
 
 }  // namespace
 
-// Release review A18: TEMP takes every one of an engine's parameters and brings each home, 64 to 71 too (they were guarded as a GLOBAL page
-// no engine has); a sampler's GLOBAL page (its level, bend range, tuning) stays a setup move that TEMP keeps nothing of.
+// 64 to 71 too: only a sampler has a GLOBAL page there.
 void everyParamCase() {
     static app::Project pj;
     app::makeDefaultProject(pj);
@@ -377,7 +363,7 @@ int main() {
     ok &= feelThree(Case{"punch-16th", app::TEMP_PUNCH, app::TEMP_LAND_16TH}, next16);
     ok &= feelThree(Case{"glide-16th", app::TEMP_GLIDE, app::TEMP_LAND_16TH}, next16);
     ok &= feelThree(Case{"punch-bar", app::TEMP_PUNCH, app::TEMP_LAND_BAR}, nextBar);
-    // pressed again before the landing: the hold goes on, and only the second release lands (a beat later)
+    // a beat later
     ok &= feelThree(Case{"re-press", app::TEMP_PUNCH, app::TEMP_LAND_16TH, true}, ((release + play::kTicksPerBeat) / play::kTicksPerStep + 1) * play::kTicksPerStep);
     for (const uint8_t release : {app::TEMP_PUNCH, app::TEMP_GLIDE}) for (const bool again : {false, true}) for (const Late by : {Late::Turn, Late::Write}) lateTurnCase(release, again, by);
     lateClearCase();

@@ -1,6 +1,5 @@
-// The marks a listened knob shows (engines/ListenLaw.h) are where it sounds: every listen point of every engine, rendered with the listen on and
-// with its knobs turned by hand to where the law puts them, on every preset of the engine. The two must be much nearer to each other than to the
-// sound nobody moved.
+// The marks a listened knob shows (engines/ListenLaw.h) are where it sounds: every listen point of every preset, rendered with the listen on, is much nearer
+// to its knobs turned by hand to where the law puts them than to the sound nobody moved.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -13,8 +12,8 @@
 
 using namespace engines;
 
-// How far apart two sounds are, 0 (the same) up: the energy in third octaves in 25 ms frames, each sound at its own loudness, so that a phase that
-// started elsewhere or a level the engine evens out when it compiles is no difference.
+// 0 (the same) up: the energy in third octaves in 25 ms frames, each sound at its own loudness, so that a phase or a level the engine evens out is no
+// difference.
 static std::vector<double> picture(const std::vector<float>& x) {
     constexpr int kFrame = 1024;
     std::vector<double> out;
@@ -63,7 +62,7 @@ static void engine(const EngineDesc& d) {
             }
         printf("%-7s %-9s the turned knob misses the listen by %5.1f%% of what the listen moves; worst %5.1f%% (%s)\n", d.name, pt.name, 100 * miss / moved, 100 * worst, at.c_str());
         CHECK(moved > 0);
-        CHECK(miss < 0.35 * moved);   // (METAL SPREAD: a cluster that opens a moment after the hit beats differently from one struck open)
+        CHECK(miss < 0.35 * moved);   // METAL SPREAD: a cluster that opens a moment after the hit beats differently from one struck open
     }
 }
 

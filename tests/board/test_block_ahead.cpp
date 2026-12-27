@@ -1,5 +1,5 @@
-// The spare block (firmware/src/audio/BlockAhead.h) against a model of the I2S transfer: a DMA that goes round two halves whatever the CPU does, its
-// interrupt above the render's. Every block carries its number, so the model hears which block each half played, and which input each block was made from.
+// The spare block (firmware/src/audio/BlockAhead.h) against a model of the I2S DMA, which goes round two halves whatever the CPU does, its
+// interrupt above the render's.
 #include <stdio.h>
 
 #include <vector>
@@ -12,17 +12,17 @@ constexpr int kWords = 4;
 constexpr uint32_t kBudget = 1000;   // a block's time
 
 struct Run {
-    std::vector<uint32_t> played;   // the block each half played, 0: silence before the first
-    std::vector<int> input;         // the half of input each block was made from, -1: none
+    std::vector<uint32_t> played;   // by block number, 0: silence before the first
+    std::vector<int> input;         // the half each block was made from, -1: none
     uint32_t missed = 0;
 };
 
-// Hand-over k comes at k * kBudget and takes no time. Block n's render takes cost[n]; between a render's end and the next hand-over nothing else runs.
+// Hand-over k comes at k * kBudget and takes no time; block n's render takes cost[n].
 Run play(const std::vector<uint32_t>& cost, int halves) {
     audio::BlockAhead<kWords> ahead;
     uint32_t tx[2 * kWords] = {};
     Run r;
-    uint32_t end = 0;       // when the render under way is done
+    uint32_t end = 0;
     bool busy = false, had = false;
     uint32_t block = 0;     // the last one begun
     const auto begin = [&](uint32_t now) {
@@ -60,7 +60,6 @@ void check(bool ok, const char* what) {
     printf("FAIL %s\n", what);
 }
 
-// Every block once and in order, whatever was missed between them
 bool inOrder(const Run& r) {
     uint32_t last = 0;
     for (uint32_t p : r.played) {
@@ -86,7 +85,7 @@ int main() {
     r = play(c, 60);
     check(r.missed == 1 && inOrder(r), "one block of 210% is late once, and none is lost");
 
-    // a block's input is the half that came in just before its turn, also after blocks were missed
+    // Also after blocks were missed.
     r = play(std::vector<uint32_t>(60, 400), 60);
     check(r.input[0] == 0 && r.input[1] == -1 && r.input[2] == 1 && r.input[30] == 29, "each block hears its own half of the input");
     c[20] = 5300;
@@ -97,13 +96,13 @@ int main() {
     for (int k = 40; k < 58; ++k) if ((int)r.played[k] - r.input[r.played[k] - 1] != behind || r.input[r.played[k] - 1] != k - 2) ++wrong;
     check(wrong == 0, "input and output are as far apart after missed blocks as before");
 
-    // random loads against the plain rule: how far behind a block ends, with one block to spare
+    // The plain rule, with one block to spare.
     uint32_t seed = 1;
     int runs = 0, late = 0;
     for (int i = 0; i < 4000; ++i) {
         std::vector<uint32_t> x(80);
         for (uint32_t& v : x) { seed = seed * 1664525u + 1013904223u; v = 300 + (seed >> 16) % 500; if ((seed >> 8) % 12 == 0) v += (seed >> 20) % 1300; }
-        // block n (from the third) has its turn at (n - 1) blocks' time and must be there two later; the first two are made at the start
+        // From the third on, block n has its turn at (n - 1) blocks' time and must be there two later.
         bool rule = false;
         uint32_t at = 0;
         for (size_t n = 0; n < x.size() && !rule; ++n) {
@@ -117,7 +116,7 @@ int main() {
         if ((r.missed > 0) != rule || !inOrder(r)) { check(false, "a random run"); break; }
     }
     check(late > runs / 20 && late < runs * 19 / 20, "the random runs hold both kinds");
-    // the busy spell: two renders with only an interrupt's change between them are one spell, a real pause ends it, and the clock may wrap
+    // Renders with only an interrupt's change between them are one spell; the clock may wrap.
     audio::BusySpell busy;
     busy.begin(0xFFFFF000u); busy.end(0xFFFFFF00u);
     check(busy.max == 0xF00, "one render is a spell");

@@ -1,6 +1,5 @@
-// Knobs turned under a sounding note, every engine: the host compiles a new patch while the voice goes on, so render() meets voice memory that
-// start() set up for another one (a stage that was off, another model). Each knob alone, from the engine's defaults and from end to end, then
-// whole patches at random (a preset, TEMP). The sound stays finite and in bounds, and render() comes back.
+// Knobs turned under a sounding note: render() meets voice memory that start() set up for another patch, and must stay finite, in bounds,
+// and come back.
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -14,8 +13,8 @@ using namespace enginehost;
 
 namespace {
 
-// One knob: how much louder than the louder of the two patches played alone. All of them at once: a level no patch comes near (a slow attack cut
-// short is at full level while neither patch alone is yet, and a loud resonance rings on through the other's level for a moment).
+// kLouder: one knob, over the louder of the two patches alone. kRunaway: all at once, where a cut-short attack or a loud resonance passes
+// both for a moment.
 constexpr float kFloor = 1.5f, kLouder = 3.0f, kRunaway = 16.0f;
 uint32_t gSeed = 1;
 int draw(int lo, int hi) { gSeed = gSeed * 1664525u + 1013904223u; return lo + (int)((gSeed >> 8) % (uint32_t)(hi - lo + 1)); }
@@ -27,7 +26,7 @@ float peakAlone(const EngineDesc& d, const std::vector<int16_t>& v) {
     return pk;
 }
 
-// A note held on `a`, then the patch is `b`, `a` and `b` again, each from the middle of a control block on.
+// `a`, then `b`, `a` and `b` again, each from the middle of a control block on.
 bool under(const EngineDesc& d, const std::vector<int16_t>& a, const std::vector<int16_t>& b, float most) {
     Lane L(d, a.data());
     NoteEvent ev{};

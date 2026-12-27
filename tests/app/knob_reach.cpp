@@ -1,7 +1,5 @@
-// What each knob does to the ear, third by third (feedback gaps row 11: a picture that moves while the ear hears nothing). Every knob on a
-// key's first face, of every engine and of the sampler, and every effect value, is set at the ends and thirds of its travel, alone, from each
-// of several real sounds; neighbours are compared by how far apart they sound. Prints one row a knob; a report, not a gate.
-//   tests/build/knob_reach [name]       name: only the engine or effect whose name starts so
+// How far apart each knob's ends and thirds sound, alone, from several real sounds. A report, not a gate. [name]: only the engine or effect whose name
+// starts so
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -33,10 +31,10 @@ namespace col = engines::colour;
 namespace {
 constexpr double kRate = 44100.0;
 constexpr int kBlock = 32, kKick = 0, kTone = 1, kSamples = 96000, kFft = 1024, kHop = 512;   // 2 s: four notes, low and high, hard and soft
-constexpr int kBands = 26;            // thirds of an octave from 50 Hz
-constexpr double kRange = 60.0;       // dB under the loudest band: what is heard of a sound with the rest of a song around it
-constexpr double kHeard = 1.0;        // dB: the smallest change of level that is noticed
-constexpr int kStops = 4;             // the ends and the thirds
+constexpr int kBands = 26;   // thirds of an octave from 50 Hz
+constexpr double kRange = 60.0;   // dB under the loudest band: what is heard with the rest of a song around it
+constexpr double kHeard = 1.0;   // dB: the smallest change of level that is noticed
+constexpr int kStops = 4;
 
 using Picture = std::vector<float>;   // dB, [frame][side][band]
 
@@ -65,7 +63,7 @@ Picture picture(const std::vector<float>& l, const std::vector<float>& r) {
     Picture out;
     std::vector<double> re(kFft), im(kFft);
     for (size_t at = 0; at + kFft <= l.size(); at += kHop) {
-        for (int i = 0; i < kFft; ++i) { re[i] = l[at + i] * win[i]; im[i] = r[at + i] * win[i]; }   // (two real signals in one transform)
+        for (int i = 0; i < kFft; ++i) { re[i] = l[at + i] * win[i]; im[i] = r[at + i] * win[i]; }   // two real signals in one transform
         fft(re, im);
         double e[2][kBands] = {};
         for (int k = 1; k < kFft / 2; ++k) {
@@ -81,7 +79,7 @@ Picture picture(const std::vector<float>& l, const std::vector<float>& r) {
     return out;
 }
 
-// How far apart two renders sound: the RMS, in dB, over every moment and band either is heard in. 1.0 is the whole sound 1 dB louder.
+// The RMS, in dB, over every moment and band either is heard in
 double apart(const Picture& a, const Picture& b) {
     const double top = std::max(*std::max_element(a.begin(), a.end()), *std::max_element(b.begin(), b.end())), floorDb = top - kRange;
     double sum = 0;
@@ -122,7 +120,7 @@ void scene(Project& pj, core::UnitId engine) {
     makeSound(pj.sounds[kKick], core::unit::Drum, engines::paramsOf);
     pj.sounds[kKick].mute = 1;
     makeSound(pj.sounds[kTone], engine, engines::paramsOf);
-    pj.sounds[kTone].colour[col::LEVEL] = -120;   // (under the limiter)
+    pj.sounds[kTone].colour[col::LEVEL] = -120;
     pj.bpm = 120;
     Ground& g = pj.grounds[0];
     static const int8_t note[] = {-12, 0, -12, 12};
@@ -175,11 +173,11 @@ void param(Project& pj, int i, int v) { pj.sounds[kTone].params[i] = (int16_t)v;
 void samplerParam(Project& pj, int i, int v) { param(pj, lanePageIndex(i >> 8) * kParamsPerPage + (i & 0xFF), v); }
 void colour(Project& pj, int i, int v) { pj.sounds[kTone].colour[i] = (int16_t)v; }
 void fxValue(Project& pj, int i, int v) {
-    if ((i >> 8 == FX_DELAY || i >> 8 == FX_REVERB) && (i & 0xFF) == kFxModel) setFxModel(pj.fx, i >> 8, v);   // (CHARACTER goes to the model's own, as the panel does)
+    if ((i >> 8 == FX_DELAY || i >> 8 == FX_REVERB) && (i & 0xFF) == kFxModel) setFxModel(pj.fx, i >> 8, v);   // as the panel does
     else fxValues(pj.fx, i >> 8, kTone)[i & 0xFF] = (int16_t)v;
 }
 
-// Knobs that wait for another one: measured once as the presets stand, and once more ("+") with that one turned to where they matter.
+// Measured again ("+") with the knob they wait for turned to where they matter
 struct Partner { core::UnitId unit; int knob, with, at; };
 const Partner kPartners[] = {
     {core::unit::Drum, engines::drum::A_TIME, engines::drum::A_BEND, 240},     {core::unit::Drum, engines::drum::B_TIME, engines::drum::B_BEND, 240},
@@ -199,16 +197,16 @@ void engine(const engines::EngineDesc& d) {
         memcpy(f.pj.sounds[kTone].params, d.presets.values(i), d.nParams * sizeof(int16_t));
         from.push_back(std::move(f));
     }
-    bool seen[3] = {};   // one a Group
+    bool seen[3] = {};
     for (int p = 0; p < d.nPages; ++p) {
         bool& s = seen[(int)d.pages[p].group];
-        if (s || d.pages[p].group == engines::Group::Colour) continue;   // (COLOUR's first face is the host's)
+        if (s || d.pages[p].group == engines::Group::Colour) continue;
         s = true;
         for (const uint8_t i : d.pages[p].knob) {
             if (i == engines::kNoParam) continue;
             const core::ParamDef& q = d.params[i];
             const Knob k{std::string(d.name) + " " + d.pages[p].name, q.name, q.lo, q.hi, q.show == core::Display::List, &q, param, i};
-            if (q.show == core::Display::Bank || q.show == core::Display::Sample) continue;   // (a number of another sound, and the card's)
+            if (q.show == core::Display::Bank || q.show == core::Display::Sample) continue;   // another sound's, and the card's
             report(k, from);
             for (const Partner& w : kPartners) {
                 if (w.unit != d.id || w.knob != i) continue;
@@ -223,7 +221,7 @@ void engine(const engines::EngineDesc& d) {
     for (const int i : {(int)col::FILTER, (int)col::RESO, (int)col::ENV, (int)col::DRIVE, (int)col::LEVEL, (int)col::PAN, (int)col::DELAY, (int)col::REVERB}) {
         const core::ParamDef& q = col::kParamDefs[i];
         report({std::string(d.name) + " COLOUR", q.name, q.lo, q.hi, false, &q, colour, i}, from);
-        if (i != col::RESO && i != col::ENV) continue;   // (they shape the FILTER, so once more with it half closed)
+        if (i != col::RESO && i != col::ENV) continue;
         std::vector<From> closed = from;
         for (From& f : closed) f.pj.sounds[kTone].colour[col::FILTER] = -400;
         report({std::string(d.name) + " +FILTER", q.name, q.lo, q.hi, false, &q, colour, i}, closed);
@@ -247,12 +245,12 @@ void sampler() {
     for (const int page : {(int)PG_SMP, (int)PG_SFLT})
         for (int i = 0; i < kParamsPerPage; ++i) {
             const app::ParamDef& q = pageDef(page).p[i];
-            if (q.max <= q.min) continue;   // (no knob there, or SAMPLE: another sound)
+            if (q.max <= q.min) continue;
             const Knob k{std::string("SAMPLER ") + pageDef(page).title, q.name, q.min, q.max, q.list != nullptr, nullptr, samplerParam, page << 8 | i};
             report(k, from);
             if (page != PG_SFLT || !(!strcmp(q.name, "RESO") || !strcmp(q.name, "ENV AMT"))) continue;
             std::vector<From> closed = from;
-            for (From& f : closed) samplerParam(f.pj, PG_SFLT << 8 | 1, 60);   // CUTOFF
+            for (From& f : closed) samplerParam(f.pj, PG_SFLT << 8 | 1, 60);
             Knob again = k;
             again.name += " +CUTOFF";
             report(again, closed);

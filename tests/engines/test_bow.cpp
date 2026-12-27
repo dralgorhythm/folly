@@ -1,8 +1,5 @@
-// Host tests for the Bow engine (firmware/src/engines/Bow.cpp). The sound bounds (kBounds) come before the goldens; the render goldens may only
-// be pinned inside them.
-//   tests/build/engines_test_bow                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines_test_bow     rewrite tests/engines/golden/bow_*.wav (a change that MEANS to change the sound:
-//                                                         say why in the pull request)
+// Bow: in tune, speaking and click-free at every setting. A golden may only be pinned inside kBounds.
+//   DBOY_UPDATE_GOLDEN=1 tests/build/engines_test_bow     rewrites tests/engines/golden/bow_*.wav; say why in the pull request
 #include <algorithm>
 #include <cstdlib>
 
@@ -18,7 +15,7 @@ using engines::bow::kDesc;
 using engines::bow::kPresets;
 using engines::bow::kPresetCount;
 
-struct Values {   // the defaults, steady, with a few set
+struct Values {   // steady, with a few set
     int16_t v[bow::kParams];
     Values(std::initializer_list<std::pair<int, int>> set) {
         for (int i = 0; i < bow::kParams; ++i) v[i] = kDesc.params[i].def;
@@ -39,7 +36,7 @@ static std::vector<float> held(const Values& p, int note, double msLong) {
     return x;
 }
 static double hzOf(double note) { return 440.0 * std::pow(2.0, (note - 69.0) / 12.0); }
-// How much n samples from `a` are like themselves `lag` samples later, -1 to 1.
+// n samples from `a` against themselves `lag` samples later, -1 to 1.
 static double alike(const std::vector<float>& x, int a, int n, double lag) {
     const int whole = (int)lag;
     const double f = lag - whole;
@@ -50,7 +47,7 @@ static double alike(const std::vector<float>& x, int a, int n, double lag) {
     }
     return xy / std::sqrt(xx * yy + 1e-30);
 }
-// Cents off `hz`, by the lag of a few periods at which the sound is most like itself, within a semitone; 999: like itself at none.
+// Within a semitone; 999: like itself at none.
 static double centsOff(const std::vector<float>& x, int a, double hz) {
     const double period = kSr / hz, turns = std::fmax(1.0, std::floor(400.0 / period));
     double best = 0.5, at = 999;
@@ -118,8 +115,7 @@ static void testPreset(const Bound& b, bool update) {
     checkGolden(file, x, tail, update);
 }
 
-// Every hand plays the note it is asked for, over five octaves and all of what PRESS, PLACE and BRIGHT can do: in tune, on the note and not its octave,
-// speaking, and loud enough. This is what a driven string gets wrong first.
+// This is what a driven string gets wrong first.
 static void testPlays() {
     const char* const names[] = {"BOW", "REED", "FLUTE"};
     for (int hand = 0; hand < kHands; ++hand) {
@@ -133,7 +129,7 @@ static void testPlays() {
                         const double whole = alike(x, 30000, 4000, period), half = alike(x, 30000, 4000, period / 2), third = alike(x, 30000, 4000, period / 3);
                         const double loud = rms(x, 22050, 20000), db = dbfs(loud);
                         CHECK_IN(c, 0, hand == kFlute ? 17 : 13, "cents off the note");
-                        CHECK(half < 0.8 * whole && third < 0.8 * whole);   // the note, not a harmonic of it
+                        CHECK(half < 0.8 * whole && third < 0.8 * whole);   // not a harmonic of it
                         CHECK(allClean(x) && peakOf(x) < 1.0);
                         off = std::fmax(off, c); least = std::fmin(least, db); most = std::fmax(most, db);
                         int said = -1;   // the first period (or 5 ms) within 6 dB of what the note comes to
@@ -143,12 +139,11 @@ static void testPlays() {
                         slow = std::fmax(slow, said * 1000.0 / kSr);
                     }
         std::printf("  %-5s at most %4.1f cents off, speaks within %3.0f ms, %5.1f to %5.1f dBFS RMS\n", names[hand], off, slow, least, most);
-        CHECK_IN(slow, 0, hand == kBow ? 160 : 25, "ms until it speaks");   // (the bow's slowest: pressed hard, far from its bridge)
+        CHECK_IN(slow, 0, hand == kBow ? 160 : 25, "ms until it speaks");   // the bow's slowest: pressed hard, far from its bridge
         CHECK_IN(least, -26, 0, "the quietest setting, dBFS");
     }
 }
 
-// What a hand does, heard: each knob moves the tone its way, and VIBRATO waits before it comes in.
 static void testHands() {
     const auto bright = [](std::initializer_list<std::pair<int, int>> set) { return centroid(held(Values(set), 48, 600), ms(600), true); };
     CHECK(bright({{BRIGHT, 900}}) > 1.3 * bright({{BRIGHT, 200}}));
@@ -168,7 +163,7 @@ static void testHands() {
     CHECK_IN(early, 0, 12, "cents off before vibrato comes in");
 }
 
-// A line on one string: GLIDE slides, without it the note is there at once, and neither clicks. Under its longest string a note sounds an octave up.
+// Under its longest string a note sounds an octave up.
 static void testLines() {
     for (int hand = 0; hand < kHands; ++hand)
         for (int glide : {0, 60, 400}) {
@@ -187,8 +182,7 @@ static void testLines() {
     CHECK_IN(std::fabs(centsOff(held(Values({}), 24, 1200), 40000, hzOf(36))), 0, 10, "C1 on the bow sounds C2, cents off");
 }
 
-// HAND turned under a held note, each to each: the new hand plays the note on as it would have from its start, no louder on the way, and the next note speaks.
-// (The bow's string, left for a pipe to blow, once grew until the lane was silent for good.)
+// A bow's string left for a pipe to blow can grow until the lane is silent for good.
 static void testTurned() {
     for (int from = 0; from < kHands; ++from)
         for (int to = 0; to < kHands; ++to)
@@ -217,7 +211,6 @@ static void testTurned() {
                     }
 }
 
-// A held note stays, a released one goes in RELEASE, and a lane with no arena is silent.
 static void testStroke() {
     const Values p({{SUSTAIN, 700}, {DECAY, 100}, {RELEASE, 200}});
     enginehost::Lane L(kDesc, p.v);

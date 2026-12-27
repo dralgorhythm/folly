@@ -1,4 +1,4 @@
-// Host tests for firmware/src/midi/*: parser, queue, control map. No framework: a failed CHECK prints and counts.
+// firmware/src/midi/: parser, queue, control map
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -24,7 +24,7 @@ static std::vector<Event> parse(Parser& p, std::initializer_list<int> bytes) {
     std::vector<Event> out;
     for (int b : bytes) {
         Event e;
-        if (p.feed(static_cast<uint8_t>(b), e) && (e.type < Type::Clock || e.type == Type::SongPosition)) out.push_back(e);   // (real time has its own test)
+        if (p.feed(static_cast<uint8_t>(b), e) && (e.type < Type::Clock || e.type == Type::SongPosition)) out.push_back(e);
     }
     return out;
 }
@@ -52,13 +52,10 @@ static void testRunningStatus() {
     auto ev = parse(p, {0x90, 60, 100, 62, 90, 64, 80});
     CHECK(ev.size() == 3);
     CHECK(ev[1].data1 == 62 && ev[2].data1 == 64 && ev[2].data2 == 80);
-    // running status survives a real-time byte between messages
     ev = parse(p, {0x90, 60, 100, 0xF8, 62, 90});
     CHECK(ev.size() == 2);
-    // note-on velocity 0 is a note-off, with release velocity 64
     ev = parse(p, {0x90, 60, 0});
     CHECK(ev.size() == 1 && ev[0].type == Type::NoteOff && ev[0].data1 == 60 && ev[0].data2 == 64);
-    // running status after that carries over too
     ev = parse(p, {61, 0});
     CHECK(ev.size() == 1 && ev[0].type == Type::NoteOff && ev[0].data1 == 61);
 }
@@ -70,7 +67,7 @@ static void testRealtimeEvents() {
     CHECK(p.feed(0xFA, e) && e.type == Type::Start);
     CHECK(p.feed(0xFB, e) && e.type == Type::Continue);
     CHECK(p.feed(0xFC, e) && e.type == Type::Stop);
-    CHECK(!p.feed(0xFE, e));   // active sensing is not for anyone here
+    CHECK(!p.feed(0xFE, e));
     CHECK(!p.feed(0x90, e));
     CHECK(p.feed(0xF8, e) && e.type == Type::Clock);   // in the middle of a note, which goes on
     CHECK(!p.feed(60, e));
@@ -80,7 +77,7 @@ static void testRealtimeEvents() {
 
 static void testRealtimeInsideMessage() {
     Parser p;
-    auto ev = parse(p, {0x90, 0xF8, 60, 0xFE, 100});   // clock and active sensing inside a note-on
+    auto ev = parse(p, {0x90, 0xF8, 60, 0xFE, 100});
     CHECK(ev.size() == 1 && ev[0].type == Type::NoteOn && ev[0].data1 == 60 && ev[0].data2 == 100);
     ev = parse(p, {0xE0, 0x10, 0xFA, 0x20});
     CHECK(ev.size() == 1 && ev[0].type == Type::PitchBend && ev[0].data1 == 0x10 && ev[0].data2 == 0x20);
@@ -92,33 +89,33 @@ static void testSysexAndCommon() {
     CHECK(ev.empty());
     ev = parse(p, {0x90, 60, 100, 0xF0, 1, 2, 0xF7, 62, 90});   // sysex cancels running status
     CHECK(ev.size() == 1 && ev[0].data1 == 60);
-    ev = parse(p, {0x90, 60, 100, 0xF2, 5, 6, 62, 90});          // song position is read, and cancels it too
+    ev = parse(p, {0x90, 60, 100, 0xF2, 5, 6, 62, 90});   // song position is read, and cancels it too
     CHECK(ev.size() == 2 && ev[1].type == Type::SongPosition && ev[1].data1 == 5 && ev[1].data2 == 6);
     ev = parse(p, {0xF2, 5, 0xF8, 6, 7, 8, 0xF3, 1, 0xF1, 2});   // a clock inside it; no running status of its own; the other commons say nothing
     CHECK(ev.size() == 1 && ev[0].type == Type::SongPosition && ev[0].data1 == 5 && ev[0].data2 == 6);
-    ev = parse(p, {0x90, 60, 100, 0xF0, 0x90, 64, 100, 0xF7});   // a status byte inside sysex ends it (and is a new status)
+    ev = parse(p, {0x90, 60, 100, 0xF0, 0x90, 64, 100, 0xF7});   // a status byte inside sysex ends it, and is a new status
     CHECK(ev.size() == 2 && ev[1].data1 == 64);
 }
 
 static void testStrayAndPartial() {
     Parser p;
-    CHECK(parse(p, {60, 100, 20}).empty());                       // data bytes with no status
-    auto ev = parse(p, {0x90, 60, 0x91, 61, 100});                // partial note-on abandoned by a new status
+    CHECK(parse(p, {60, 100, 20}).empty());
+    auto ev = parse(p, {0x90, 60, 0x91, 61, 100});
     CHECK(ev.size() == 1 && ev[0].channel == 1 && ev[0].data1 == 61);
     ev = parse(p, {0x90, 60, 100});
     p.reset();
-    CHECK(parse(p, {62, 90}).empty());                            // reset() forgets running status
+    CHECK(parse(p, {62, 90}).empty());
 }
 
 static void testChannelFilter() {
     Parser p;
-    p.setChannel(3);   // channel 3 = wire channel 2
+    p.setChannel(3);   // wire channel 2
     CHECK(parse(p, {0x90, 60, 100}).empty());
     auto ev = parse(p, {0x92, 60, 100});
     CHECK(ev.size() == 1 && ev[0].channel == 2);
     p.setChannel(0);   // omni
     CHECK(parse(p, {0x90, 60, 100}).size() == 1);
-    p.setChannel(99);  // out of range falls back to omni
+    p.setChannel(99);
     CHECK(parse(p, {0x9F, 60, 100}).size() == 1);
 }
 
@@ -127,11 +124,11 @@ static void testQueue() {
     Event e;
     CHECK(!q.pop(e));
     for (int i = 0; i < 8; ++i) { Event x; x.data1 = i; CHECK(q.push(x)); }
-    { Event x; x.data1 = 99; CHECK(!q.push(x)); }       // full: newest dropped
+    { Event x; x.data1 = 99; CHECK(!q.push(x)); }   // full: newest dropped
     CHECK(q.dropped() == 1 && q.size() == 8);
     for (int i = 0; i < 8; ++i) { CHECK(q.pop(e)); CHECK(e.data1 == i); }
     CHECK(!q.pop(e));
-    for (int round = 0; round < 1000; ++round) {        // wrap-around, many times
+    for (int round = 0; round < 1000; ++round) {
         Event x; x.data1 = static_cast<uint8_t>(round);
         CHECK(q.push(x));
         CHECK(q.pop(e) && e.data1 == static_cast<uint8_t>(round));
@@ -149,7 +146,7 @@ static void testQueueTwoThreads() {
         for (;;) {
             if (q.pop(e)) {
                 const uint32_t v = static_cast<uint32_t>(e.data1) | (static_cast<uint32_t>(e.data2) << 8) | (static_cast<uint32_t>(e.channel) << 16);
-                if (v < expect) ++bad;          // sequence numbers must never go backwards
+                if (v < expect) ++bad;
                 expect = v + 1;
                 ++received;
             } else if (done.load()) {
@@ -167,13 +164,12 @@ static void testQueueTwoThreads() {
     done = true;
     consumer.join();
     CHECK(bad == 0);
-    CHECK(received == sent);                          // nothing lost except what the queue counted as dropped
+    CHECK(received == sent);   // nothing lost except what the queue counted as dropped
     CHECK(sent + q.dropped() == kTotal);
 }
 
 static Event ev(Type t, int d1, int d2) { Event e; e.type = t; e.data1 = static_cast<uint8_t>(d1); e.data2 = static_cast<uint8_t>(d2); return e; }
 
-// MIDI DIN control (#400): the fixed map, its edges, and that is() (the audio interrupt's test) covers everything map() takes
 static void testControlMap() {
     using CM = ControlMap;
     Control c;
@@ -189,19 +185,19 @@ static void testControlMap() {
     CHECK(CM::map(ev(Type::ControlChange, 87, 0), c) && c.value == 0);
     CHECK(CM::map(ev(Type::ControlChange, 20, 127), c) && c.what == Ctl::Throw && c.index == 0 && c.value == 1);
     CHECK(c.slot == 0 && CM::map(ev(Type::ControlChange, 52 + cap::kLanes - 1, 127), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.slot == 1);
-    CHECK(!CM::map(ev(Type::ControlChange, 52 + cap::kLanes, 127), c) && !CM::map(ev(Type::ControlChange, 84, 127), c) && !CM::map(ev(Type::ControlChange, 116, 127), c));   // (nothing at + 64)
+    CHECK(!CM::map(ev(Type::ControlChange, 52 + cap::kLanes, 127), c) && !CM::map(ev(Type::ControlChange, 84, 127), c) && !CM::map(ev(Type::ControlChange, 116, 127), c));   // nothing at + 64
     c = Control{};
     CHECK(CM::map(ev(Type::ControlChange, 20 + cap::kLanes - 1, 10), c) && c.what == Ctl::Throw && c.index == cap::kLanes - 1 && c.value == 0);
     CHECK(CM::map(ev(Type::ControlChange, 89, 33), c) && c.what == Ctl::Morph && c.value == 33);
     CHECK(CM::map(ev(Type::ControlChange, 102, 64), c) && c.what == Ctl::InsertOn && c.index == 0 && c.value == 1);
     CHECK(CM::map(ev(Type::ControlChange, 102 + cap::kLanes - 1, 0), c) && c.index == cap::kLanes - 1 && c.value == 0);
-    // a note in the control queue is a chord key (Instrument::chordNote puts it there); is() leaves notes to that
+    // a chord key, which Instrument::chordNote puts in the queue: is() leaves notes to that
     CHECK(CM::map(ev(Type::NoteOn, 61, 90), c) && c.what == Ctl::ChordKey && c.index == 61 && c.value == 90);
-    // the CCs a lane's notes answer never leave the interrupt; the neighbours of the map's ranges do (a learned knob may want them) and are not the map's
+    // A lane's own CCs never leave the interrupt; the map's neighbours do, as a learned knob may want them
     for (int cc : {1, 64, 120, 121, 123, 127}) CHECK(!CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
     for (int cc : {0, 7, 19, 101, 119, 88, 20 + cap::kLanes, 102 + cap::kLanes}) CHECK(CM::is(ev(Type::ControlChange, cc, 64)) && !CM::map(ev(Type::ControlChange, cc, 64), c));
     CHECK(!CM::is(ev(Type::NoteOn, 69, 100)) && !CM::is(ev(Type::PolyPressure, 85, 100)));
-    // is() is a cheap superset: everything map() takes, plus the out-of-range PC and CC69 values map() then drops
+    // is() is the interrupt's cheap test: map() drops out-of-range PC and CC69 values later
     for (int t = 0; t < 2; ++t)
         for (int d1 = 0; d1 < 128; ++d1)
             for (int d2 = 0; d2 < 128; d2 += 9) {
@@ -210,7 +206,7 @@ static void testControlMap() {
             }
 }
 
-// A producer that works ahead: what it puts in waits for its release, and a release that comes twice, or for less than is there, lets nothing else go
+// A release that comes twice, or for less than is there, lets nothing else go
 static void testOutRingHeld() {
     OutRing<16> r(0);
     uint8_t b = 0;

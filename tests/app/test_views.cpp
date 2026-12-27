@@ -1,8 +1,5 @@
-// The panel map (app/modes/Views.h, U01 #156, design section 11): one key opens one page, the key again goes to the page before, the arrows move a page's
-// faces, and docs/SCREENS.md is this table written out.
-//   tests/build/views_test                         check the map, drive every key through a real Ui, diff docs/SCREENS.md
-//   DBOY_UPDATE_GOLDEN=1 tests/build/views_test    rewrite docs/SCREENS.md (a change to the map is a change to that file, reviewed with it)
-// A key over the soft ceiling of faces (kFacesPerKey) is reported, not failed: design 11.2 lets it pass with a reason in the pull request.
+// The panel map (app/modes/Views.h): one key opens one page, the key again goes back, and docs/SCREENS.md is this table.
+// DBOY_UPDATE_GOLDEN=1 tests/build/views_test rewrites docs/SCREENS.md. More faces than kFacesPerKey is reported, not failed.
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -23,7 +20,6 @@ static void ok(bool c, const std::string& what) {
     if (!c) { ++fails; printf("FAIL %s\n", what.c_str()); }
 }
 
-// the kinds of lane the faces are built for: the sampler (today's pages), then every engine row in the registry
 static std::vector<std::pair<UnitId, std::string>> engineKinds() {
     std::vector<std::pair<UnitId, std::string>> k = {{core::unit::Sampler, "SAMPLER"}};
     for (int i = 0; i < engines::count(); ++i) k.push_back({engines::at(i)->id, engines::at(i)->name});
@@ -46,7 +42,7 @@ static std::string screensDoc() {
          "| Key (what is printed on it) | Page | Faces, synth lane | Faces, sampler lane | Face one is played | Built |\n"
          "|---|---|---|---|---|---|\n";
     const auto kinds = engineKinds();
-    std::set<std::string> screens;   // a screen is a place's face by name: the same face on two engines is one screen
+    std::set<std::string> screens;   // by name: the same face on two engines is one screen
     int deepest = 1;
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
@@ -96,7 +92,6 @@ static std::string screensDoc() {
 
 int main() {
     shippedPresets();
-    // the table: in Place order, one row per key, every page reachable by its key
     std::set<int> keys;
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
@@ -108,8 +103,7 @@ int main() {
     }
     for (Key k : {Key::Shift, Key::Fill, Key::StepK, Key::Spare, Key::SongK, Key::Play, Key::Stop, Key::Ok})
         ok(viewOfKey(k) == nullptr, std::string("a held or acting key is no page: ") + std::to_string((int)k));
-    // every sound face is a page of its engine, and one place holds it
-    // and COLOUR opens on the host's shared page on every lane (design L7, T12a: the same eight knobs everywhere)
+    // COLOUR opens on the host's shared page on every lane
     for (const auto& e : engineKinds()) {
         for (Place p : {Place::Excite, Place::Body, Place::Colour})
             for (int f = 0; f < facesOf(p, e.first); ++f) {
@@ -119,15 +113,14 @@ int main() {
         ok(faceOf(Place::Colour, e.first, 0).page == kFaceColour, e.second + ": COLOUR opens on the shared COLOUR page");
     }
 
-    // through a real Ui, on a synth lane, a sampler lane and a lane of every engine row: the key opens its page on face one, the arrows walk
-    // the faces and come round, the key again goes home; a page not built yet says so and leaves the screen alone
-    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Prism}, {7, core::unit::Sampler}};   // (lane 1: a new lane's PRISM)
+    // on every engine; a page not built yet says so and leaves the screen alone
+    std::vector<std::pair<int, UnitId>> lanes = {{0, core::unit::Prism}, {7, core::unit::Sampler}};   // lane 1: a new lane's PRISM
     for (int i = 0; i < engines::count(); ++i) if (engines::at(i)->id != core::unit::Prism) lanes.push_back({2, engines::at(i)->id});
     for (const auto& le : lanes) {
         const int lane = le.first;
         for (int i = 0; i < kViewCount; ++i) {
             const ViewRow& v = kViews[i];
-            if (v.place == Place::Home || v.place == Place::Rec) continue;   // (HOME is where the walk starts; REC is the recorder's own key)
+            if (v.place == Place::Home || v.place == Place::Rec) continue;   // HOME is where the walk starts; REC is the recorder's own key
             Rig r;
             if (r.sound(lane).engine != le.second) makeSound(r.sound(lane), le.second, engines::paramsOf);
             r.ui->layerDown(lane); r.ui->layerUp(lane);
@@ -136,7 +129,7 @@ int main() {
             if (!v.built) { ok(r.ui->mode() == Mode::Play && r.ui->toast(), at + ": not built, says so, stays home"); continue; }
             ok(r.ui->place() == v.place && r.ui->face() == 0, at + ": the key opens it on face one");
             const int n = r.ui->faces();
-            const bool walk = v.place == Place::Info;   // (HARMONY's arrows walk its jetty: nine dots + an arrow are INFO's pages)
+            const bool walk = v.place == Place::Info;   // HARMONY's arrows walk its jetty: nine dots + an arrow are INFO's pages
             const auto arrow = [&](Key k) { if (walk) r.shiftKey(k); else r.key(k); };
             for (int f = 1; f < n; ++f) { arrow(Key::Right); ok(r.ui->place() == v.place && r.ui->face() == f, at + ": RIGHT to face " + std::to_string(f + 1)); }
             if (n > 1) { arrow(Key::Right); ok(r.ui->face() == 0, at + ": and round"); arrow(Key::Left); ok(r.ui->face() == n - 1, at + ": LEFT goes back round"); }
@@ -145,11 +138,10 @@ int main() {
         }
     }
 
-    // Nine dots and a page's key: everything's half of that place, or the reason there is none
     for (int i = 0; i < kViewCount; ++i) {
         const ViewRow& v = kViews[i];
         const int n = wholeFacesOf(v.place), first = MixPages::wholeOf(v.place);
-        const bool wires = v.place == Place::Info, mod = v.place == Place::Movers || wires;   // (its own page, with the mix's four; INFO's: the MIDI pages, no mix)
+        const bool wires = v.place == Place::Info, mod = v.place == Place::Movers || wires;   // its own page, with the mix's four; INFO's: the MIDI pages, no mix
         ok((n > 0) == (first >= 0 || mod), std::string(v.name) + ": the names and the pages agree on whether it has a whole mix");
         if (!n) continue;
         Rig r;
@@ -161,7 +153,7 @@ int main() {
         r.shiftKey(v.key); r.shiftKey(v.key);
         ok(r.ui->mode() == Mode::Play, std::string(v.name) + ": the same twice goes back");
     }
-    for (const Key k : {Key::Osc1, Key::Flt1, Key::Flt2}) {   // (NOTES: KEYS, ctest play_keys)
+    for (const Key k : {Key::Osc1, Key::Flt1, Key::Flt2}) {   // NOTES: KEYS, ctest play_keys
         Rig r;
         r.shiftKey(k);
         ok(r.ui->mode() == Mode::Play && r.ui->toast() && strstr(r.ui->toast(), "NO WHOLE MIX"), std::string(viewOfKey(k)->name) + " says it has no whole mix");

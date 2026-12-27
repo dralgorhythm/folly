@@ -1,8 +1,5 @@
-// What the manual says about the instrument, read from the firmware's own tables: web/manual/facts.json. web/tools/make_manual_page.py fills the
-// manual's key names, pages, control tables and lists from it (and from docs/CONTROLS.md), so a renamed key or a new world reaches the manual by
-// regenerating, and a chapter that names something gone fails the check.
-//   tests/build/manual_facts_test                        diff web/manual/facts.json
-//   DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test   rewrite it (then: python3 web/tools/make_manual_page.py --check)
+// web/manual/facts.json, from which web/tools/make_manual_page.py fills the manual.
+// DBOY_UPDATE_GOLDEN=1 tests/build/manual_facts_test rewrites it (then: python3 web/tools/make_manual_page.py --check)
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -34,7 +31,7 @@ using namespace app::keymap;
 
 namespace {
 
-std::string q(const char* s) {   // a JSON string (the tables hold UTF-8 and no control characters)
+std::string q(const char* s) {   // the tables hold UTF-8 and no control characters
     if (!s) return "null";
     std::string o = "\"";
     for (; *s; ++s) { if (*s == '"' || *s == '\\') o += '\\'; o += *s; }
@@ -42,7 +39,7 @@ std::string q(const char* s) {   // a JSON string (the tables hold UTF-8 and no 
 }
 std::string b(bool v) { return v ? "true" : "false"; }
 
-// One `"name": [...]` or `{...}` section, a row a line, so a diff shows the row that changed
+// A row a line, so a diff shows the row that changed
 struct Section {
     std::ostringstream& o;
     char close;
@@ -97,12 +94,12 @@ std::string facts() {
         for (int i = 0; i < engines::count(); ++i) {
             const engines::EngineDesc& e = *engines::at(i);
             int n = 0;
-            while (n < cap::kListenPoints && e.listen[n].name) ++n;   // the named ones come first
+            while (n < cap::kListenPoints && e.listen[n].name) ++n;
             s.row() << q(e.name) << ": " << list(n, [&](int k) { return e.listen[k].name; });
         }
     }
     {
-        Section s(o, "lists", '{');   // every knob that picks from a list, by engine or effect and the table's own name for the knob
+        Section s(o, "lists", '{');
         for (int i = 0; i < engines::count(); ++i) {
             const engines::EngineDesc& e = *engines::at(i);
             for (int p = 0; p < e.nParams; ++p)
@@ -121,8 +118,7 @@ std::string facts() {
         s.row() << "\"ARP\": " << list(kArpModeCount, [](int k) { return kArpModes[k]; });
     }
     {
-        // Knobs that depend on what the page is showing, so docs/CONTROLS.md (each page as it opens) does not have them: STEPS by where the
-        // lane's hits come from, then pages in a state the screen goldens draw
+        // knobs that depend on what the page shows, which docs/CONTROLS.md does not have
         Section s(o, "screens", '{');
         const auto cells = [&](const std::string& name, Rig& r) {
             r.ui->settle();
@@ -134,7 +130,7 @@ std::string facts() {
         r.key(Key::Sub);
         r.ui->turn(0, -100);
         for (std::string last;; r.ui->turn(0, 1)) {
-            r.sv.now += 200;   // the hand rests, and the lane takes the pattern the knob is on
+            r.sv.now += 200;
             r.ui->tick();
             r.ui->settle();
             Cell c[8];
@@ -152,11 +148,11 @@ std::string facts() {
                 if (name == k.state) { Rig at; setup(at); cells(k.name, at); }
     }
     {
-        Section s(o, "laneEffects");   // what a lane can hold on FX
+        Section s(o, "laneEffects");
         for (int i = 0; i < fx::lane::count(); ++i) s.row() << q(fx::lane::at(i)->name);
     }
     {
-        Section s(o, "models", '{');   // an effect's models: the name and what CHARACTER is called there
+        Section s(o, "models", '{');   // the name, and what CHARACTER is called there
         const auto rows = [&](const char* name, const fx::ModelDef* d, int n) {
             s.row() << q(name) << ": [";
             for (int i = 0; i < n; ++i) o << (i ? ", " : "") << "[" << q(d[i].name) << ", " << q(d[i].character) << "]";

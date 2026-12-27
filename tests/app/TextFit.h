@@ -1,14 +1,13 @@
 #pragma once
-// Does every text on a frame have room? Reads the display list a page recorded (gfx/Canvas.h) and follows each text's ink through it, in the
-// order it is drawn. Nothing here knows the pages: a new one is held to the same rules.
-//
+// Does every text on a frame have room? Follows each text's ink through the recorded display list, in drawing order. It must not know any
+// page.
 //   hits     its ink touches another text's
-//   close    another text's ink is nearer than kGapX beside it or kGapY above or below it
-//   covered  something drawn later hides part of it (hidden whole, it is not on the screen; a toast may cover anything, it goes by itself)
+//   close    nearer than kGapX beside or kGapY above or below another's
+//   covered  something drawn later hides part of it (a toast may cover anything; hidden whole it is not on the screen)
 //   struck   a line drawn later goes through it
 //   outside  a clip or the glass's edge cuts it
-//   beside   its ink is nearer than kPad to a box it is not in
-//   tight    its ink is nearer than kPad to the edge of the box it is in, or crosses it
+//   beside   nearer than kPad to a box it is not in
+//   tight    nearer than kPad to the edge of its own box
 //   cut      it ends in an ellipsis
 #include <stdlib.h>
 #include <string.h>
@@ -32,7 +31,7 @@ struct TextFit {
         return f.found;
     }
 
-    static std::string words(const Canvas& cv) {   // every text the picture holds, a line each
+    static std::string words(const Canvas& cv) {
         std::string w;
         for (size_t pos = 0; pos < cv.len_;) {
             const Canvas::Cmd& c = *reinterpret_cast<const Canvas::Cmd*>(cv.arena_ + pos);
@@ -43,7 +42,7 @@ struct TextFit {
     }
 
     struct Mark { std::string text; Box at; int alpha; uint16_t c; };   // a text, or (with none) a fill or an outline
-    static std::vector<Mark> marks(const Canvas& cv, int top, int bottom) {   // all that starts between two lines of the glass, in the order it is drawn
+    static std::vector<Mark> marks(const Canvas& cv, int top, int bottom) {   // what starts between two lines of the glass, in drawing order
         std::vector<Mark> m;
         for (size_t pos = 0; pos < cv.len_;) {
             const Canvas::Cmd& c = *reinterpret_cast<const Canvas::Cmd*>(cv.arena_ + pos);
@@ -60,7 +59,7 @@ struct TextFit {
         return m;
     }
 
-    static int above(const Canvas& cv) {   // how many texts start above the clip they are drawn in: a line the page wrote and the glass never shows
+    static int above(const Canvas& cv) {   // texts that start above their clip: the page wrote a line the glass never shows
         int n = 0, top = 0;
         for (size_t pos = 0; pos < cv.len_;) {
             const Canvas::Cmd& c = *reinterpret_cast<const Canvas::Cmd*>(cv.arena_ + pos);
@@ -82,7 +81,7 @@ struct TextFit {
     std::vector<int16_t> owner;   // whose ink shows at each pixel, -1 none
     std::vector<Run> runs;
     std::vector<Found> found;
-    std::vector<Box> boxes;       // the fills and outlines so far that could hold a text
+    std::vector<Box> boxes;
 
     static Box meet(Box a, Box b) { return {std::max(a.x0, b.x0), std::max(a.y0, b.y0), std::min(a.x1, b.x1), std::min(a.y1, b.y1), 0}; }
     static std::string say(Box b) { return std::to_string(b.x0) + "," + std::to_string(b.y0) + " " + std::to_string(b.w()) + "x" + std::to_string(b.h()); }
@@ -94,7 +93,6 @@ struct TextFit {
         const int dx = x - cx, dy = y - cy, far = b.r - kPad + 1;
         return b.r <= kPad || dx * dx + dy * dy <= far * far;
     }
-    // The pixels of a text's glyphs that show as ink
     template <class F> static void ink(const Cmd& c, F&& f) {
         const Font& font = *c.font;
         const char* s = reinterpret_cast<const char*>(Canvas::payloadOf(c));
@@ -123,7 +121,7 @@ struct TextFit {
             }
     }
 
-    // What a clip leaves of a box; whole where it leaves it all, or its edge is off the glass anyway
+    // What a clip leaves of a box; an edge it cuts loses its round corners
     static Box shown(Box b, Box clip) {
         if (b.y0 < clip.y0) b.y0 = clip.y0, b.r = 0;
         if (b.y1 > clip.y1) b.y1 = clip.y1, b.r = 0;
@@ -131,7 +129,7 @@ struct TextFit {
         if (clip.x1 < kWidth && b.x1 > clip.x1) b.x1 = clip.x1, b.r = 0;
         return b;
     }
-    // Something a text could be in: not a hairline, nor a band right across the glass
+    // not a hairline, nor a band right across the glass
     void box(Box b) { if (b.w() >= 12 && b.h() >= 12 && b.w() < kWidth) { b.nth = ++nth; boxes.push_back(b); } }
     int nth = 0;
     void empty(const Box& in) {   // a box mostly under something opaque holds nothing now
@@ -147,17 +145,17 @@ struct TextFit {
             const Cmd& c = *reinterpret_cast<const Cmd*>(cv.arena_ + pos);
             const bool over = cv.under_ && pos >= cv.under_, edge = (int32_t)pos == cv.edge_;
             pos += c.size;
-            if (edge) continue;   // the edge of a page that opens runs over it once
+            if (edge) continue;
             const Box b{c.x, c.y, c.x + c.w, c.y + c.h, c.op == Op::Stroke ? c.radius : 0}, in = meet(b, clip);
-            constexpr int kHides = 110;   // of 255: less than this is a tint
-            constexpr int kLight = 30;    // a band of light that goes over the page is at most this deep
+            constexpr int kHides = 110;   // of 255: less is a tint
+            constexpr int kLight = 30;    // a band of light is at most this deep
             const int16_t* p = reinterpret_cast<const int16_t*>(Canvas::payloadOf(c));
             switch (c.op) {
                 case Op::Clip: clip = b; break;
                 case Op::Fill: case Op::Fills:
                     for (int i = 0; i < Canvas::fillsIn(c); ++i) {
                         const Canvas::Fill f = Canvas::fillAt(c, i);
-                        if (f.alpha < 255 && ((f.w == kWidth && f.h <= kLight) || (f.h == kHeight && f.w <= kLight))) continue;   // a light that goes over the page (gfx/Moments.h): it is gone in a moment
+                        if (f.alpha < 255 && ((f.w == kWidth && f.h <= kLight) || (f.h == kHeight && f.w <= kLight))) continue;   // a passing light (gfx/Moments.h)
                         if (f.alpha < kHides) continue;
                         const Box one{f.x, f.y, f.x + f.w, f.y + f.h, f.radius}, seen = meet(one, clip);
                         rub(seen, f.w <= 4 || f.h <= 4, over, "fill");
@@ -180,7 +178,7 @@ struct TextFit {
                     }
                     break;
                 case Op::Columns:
-                    for (int i = 0; i * c.a1 < c.w; ++i) rub(meet({c.x + i * c.a1, p[3 * i], c.x + (i + 1) * c.a1, p[3 * i + 1]}, clip), true, over, "wave");   // (a1: how wide each is)
+                    for (int i = 0; i * c.a1 < c.w; ++i) rub(meet({c.x + i * c.a1, p[3 * i], c.x + (i + 1) * c.a1, p[3 * i + 1]}, clip), true, over, "wave");   // a1: how wide each is
                     break;
                 case Op::Text: text(c, clip, over); break;
                 default: break;
@@ -210,7 +208,6 @@ struct TextFit {
         runs.push_back(r);
         if (on.empty()) return;
         if (lost) add("outside", runs.back(), say(clip), lost);
-        // what is already there: ink of another text in reach
         int nearest = 99, whose = -1;
         for (const auto& [x, y] : on)
             for (int dy = -kGapY; dy <= kGapY; ++dy)
@@ -229,14 +226,13 @@ struct TextFit {
             if (o >= 0) --runs[(size_t)o].kept;
             o = (int16_t)me;
         }
-        if (over) return;   // (a toast's words have its own room round them)
-        // the smallest box its middle is in
+        if (over) return;   // a toast's words have their own room round them
         const int mx = (r.ink.x0 + r.ink.x1) / 2, my = (r.ink.y0 + r.ink.y1) / 2;
         const Box* home = nullptr;
         for (const Box& b : boxes)
             if (mx >= b.x0 && mx < b.x1 && my >= b.y0 && my < b.y1 && (!home || b.w() * b.h() <= home->w() * home->h())) home = &b;
         if (home) {
-            int out = 0;   // the ink that is not kPad inside it, its round corners too
+            int out = 0;   // ink that is not kPad inside it, its round corners too
             for (const auto& [x, y] : on) out += !holds(*home, x, y);
             if (out) tights.push_back({me, *home, out});
             else runs.back().home = home->nth;
@@ -257,7 +253,7 @@ struct TextFit {
         for (const Run& r : runs)
             if (shown(r) && !r.toast)
                 for (const Box& b : boxes) {
-                    if (b.nth <= r.home) continue;   // under the box the text has to itself
+                    if (b.nth <= r.home) continue;   // under the text's own box
                     const int gx = std::max(b.x0 - r.ink.x1, r.ink.x0 - b.x1), gy = std::max(b.y0 - r.ink.y1, r.ink.y0 - b.y1), gap = std::max(gx, gy);
                     if (gap >= 0 && gap < kPad) { add("beside", r, say(b), gap); break; }
                 }

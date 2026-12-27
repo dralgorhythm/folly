@@ -1,8 +1,4 @@
-// Worlds driving lanes (W00, #144): the sequencer's host side of C2, on the sequencer alone (no UI, no audio). What the hit-list gate
-// (scripts/worlds-*.play) pins byte for byte, this holds to properties: taps play exactly the world's channel, COMBINE is the set algebra it
-// names, every world candidate ends as one Hit or one Silenced, the hits in ticks do not depend on the audio block size, QUANTIZE lands on its
-// grid, CYCLE loops, a slot never hears itself, ghost steps show the latest pass, world zero publishes its readings.
-//   ctest --test-dir tests/build -R world_lanes
+// Worlds driving lanes: the sequencer's side of worlds/World.h, held to properties; the hits byte for byte are scripts/worlds-*.play's.
 #include <stdio.h>
 #include <string.h>
 
@@ -36,10 +32,10 @@ struct Hit {
 struct Sink : app::NoteSink {
     std::vector<Hit> hits;
     std::vector<core::ProbeEvent> probes;
-    std::vector<int> pitch;   // each hit's note, in the order of `hits`
+    std::vector<int> pitch;
     int32_t n = 0;
     const app::Sequencer* seq = nullptr;
-    std::vector<uint64_t> at;   // the sample each hit starts on, in the order of `hits`
+    std::vector<uint64_t> at;   // the sample each hit starts on
     int32_t noteOn(const app::NoteStart& s, int offset) override {
         at.push_back(seq->sampleClock() + (uint64_t)offset);
         hits.push_back({s.tick, s.lane, (int)(s.vel01 * 127.0f + 0.5f), s.rank});
@@ -64,7 +60,6 @@ struct Run {
         seq->setProbe(Sink::probe, &sink);
     }
     ~Run() { delete seq; delete pj; }
-    // PLAY, then `bars` bars in blocks of `block` frames; `each` runs before every block
     template <class F> void play(int bars, int block, F each) {
         tp.playing = 1;
         tp.playGen = tp.playGen + 1;
@@ -85,7 +80,7 @@ struct Run {
     }
 };
 
-// The world on its own, as the host would run it with QUANTIZE off: its hits on channel `ch`, in ticks.
+// The world alone, as the host runs it with QUANTIZE off
 std::vector<worlds::TimedHit> worldHits(const app::WorldSetup& ws, int ch, uint32_t ticks) {
     worlds::Slot s;
     worlds::start(s, worlds::find(ws.type), ws.seed, ws.knobs);
@@ -113,7 +108,6 @@ void testTapsAndCombine() {
     const app::Ground& g = r.pj->grounds[0];
     const uint32_t played = r.sink.hits.empty() ? 0 : r.sink.hits.back().tick + 1;
     auto inRun = [&](const std::vector<worlds::TimedHit>& w) { std::vector<worlds::TimedHit> v; for (auto& h : w) if (h.tick < played) v.push_back(h); return v; };
-    // a world-only tap plays exactly its channel: same ticks, velocities and ranks
     for (int l = 0; l < 4; ++l) {
         const auto want = inRun(worldHits(g.worlds[0], l, bars * kBar));
         const auto have = r.lane(l);
@@ -121,7 +115,7 @@ void testTapsAndCombine() {
         for (size_t k = 0; k < have.size() && k < want.size(); ++k)
             CHECK(have[k].tick == want[k].tick && have[k].vel == want[k].vel && have[k].rank == want[k].rank, "lane %d hit %zu: tick %u vs %u", l, k, have[k].tick, want[k].tick);
     }
-    // COMBINE, against the lane's own steps where each hit falls (Ground 0 is the only Ground here: its step = tick / step % lane length)
+    // Ground 0 is the only Ground here, so its step is tick / step % lane length
     auto stepOn = [&](int l, uint32_t t) { const int ps = (int)(t / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar); return app::stepPlays(g, l, ps % g.lanes[l].len, false); };
     for (int l = 5; l <= 7; ++l) {
         const auto world = inRun(worldHits(g.worlds[0], g.lanes[l].channel, bars * kBar));
@@ -130,26 +124,23 @@ void testTapsAndCombine() {
             const bool on = stepOn(l, h.tick);
             if (g.lanes[l].combine == app::COMB_AGREE ? on : g.lanes[l].combine == app::COMB_STEPS_SILENCE ? !on : true) want.push_back(h.tick);
         }
-        for (const core::ProbeEvent& e : r.sink.probes)   // the lane's world hits, as the trace names them (BOTH also plays steps, origin Step)
+        for (const core::ProbeEvent& e : r.sink.probes)   // as the trace names them; BOTH also plays steps, origin Step
             if (e.kind == core::ProbeKind::Hit && e.a == l && e.b == (uint8_t)core::Origin::World) have.push_back(e.tick);
         if (g.lanes[l].combine == app::COMB_BOTH) CHECK(r.lane(l).size() > have.size(), "lane %d (BOTH) plays its own steps too", l);
         CHECK(have == want && !want.empty(), "lane %d (combine %d): %zu world hits through COMBINE, %zu expected", l, g.lanes[l].combine, have.size(), want.size());
-        // every candidate is accounted for: a Hit or a Silenced (Combine), one each
         CHECK(count(r.sink, core::ProbeKind::Hit, l) + count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::Combine) == (int)world.size(),
               "lane %d: %d hits + %d silenced for %zu candidates", l, count(r.sink, core::ProbeKind::Hit, l), count(r.sink, core::ProbeKind::Silenced, l), world.size());
     }
-    // the kick lane (steps) is untouched: no world candidates on it
     CHECK(count(r.sink, core::ProbeKind::Hit, 4) == 0 && !r.lane(4).empty(), "the step lane plays its own steps only");
 }
 
-// The lane's own pattern, whatever it is, stays as it is under a World: BOTH plays it as it plays alone, at its own SPEED, and a phrase stays in use
 void testOwnPatternUnderneath() {
     const char* const kinds[] = {"steps at half speed", "a EUCLID", "a phrase"};
     for (int kind = 0; kind < 3; ++kind) {
         std::vector<uint32_t> own[2];
         for (const int over : {0, 1}) {
             Run r(play::makeWorldsFireflies);
-            constexpr int l = 4;   // (its lane of steps)
+            constexpr int l = 4;
             app::LaneHead& h = r.pj->grounds[0].lanes[l];
             h.len = 16;
             if (kind == 0) app::setStepRate(h, app::PR_HALF);
@@ -180,12 +171,12 @@ void testBlockSizeInvariance() {
         std::vector<Hit> ref;
         for (int block : {32, 7, 256}) {
             Run r(build);
-            r.tp.nextPat = 1;   // (the coupled project lands Ground 1 after Ground 0's first pass; the others play Ground 1's empty bar)
+            r.tp.nextPat = 1;   // the coupled project lands Ground 1 after Ground 0's first pass; the others would play Ground 1's empty bar
             if (build != play::makeWorldsCoupled) r.tp.nextPat = -1;
             r.play(8, block);
             std::vector<Hit> h = r.sink.hits;
             std::sort(h.begin(), h.end());
-            // the last few hits may fall either side of the run's last block: compare the first 7 bars
+            // the last few hits may fall either side of the run's last block
             h.erase(std::remove_if(h.begin(), h.end(), [](const Hit& x) { return x.tick >= 7u * kBar; }), h.end());
             if (ref.empty()) ref = h;
             CHECK(!h.empty() && h == ref, "block %d: %zu hits, %zu at block 32", block, h.size(), ref.size());
@@ -199,12 +190,10 @@ void testQuantizeAndCoupling() {
     const auto a = r.lane(0);
     CHECK(!a.empty(), "fly 1 plays");
     for (const Hit& h : a) CHECK(h.tick % (2 * cap::kTicksPerStep) == 0, "QUANTIZE 100 to 8ths: tick %u", h.tick);
-    // Aftershock on B hears lane 1 (fly 1): its first shock comes on or after fly 1's first flash, not before
     std::vector<Hit> b;
     for (int l = 2; l <= 4; ++l) for (const Hit& h : r.lane(l)) b.push_back(h);
     std::sort(b.begin(), b.end());
     CHECK(!b.empty() && b.front().tick >= a.front().tick, "B's first hit %u, A's first flash %u", b.empty() ? 0 : b.front().tick, a.front().tick);
-    // with nothing to hear, Aftershock is quiet or different: the input bus is what drives it
     Run q(play::makeWorldsCoupled);
     q.pj->grounds[0].worlds[1].hear = app::kHearNone;
     q.play(2);
@@ -214,7 +203,6 @@ void testQuantizeAndCoupling() {
     CHECK(bq != b, "B hearing lane 1 plays otherwise than B hearing nothing");
 }
 
-// B's world hits (lanes 3-5), as the trace names them
 std::vector<std::pair<uint32_t, int>> worldHitsOf(const Run& r, int from, int to) {
     std::vector<std::pair<uint32_t, int>> v;
     for (const core::ProbeEvent& e : r.sink.probes)
@@ -223,11 +211,11 @@ std::vector<std::pair<uint32_t, int>> worldHitsOf(const Run& r, int from, int to
 }
 
 void testNeverHearsItself() {
-    // sanitize keeps `hear` off a lane that plays the slot itself; the host holds anyway. Aftershock on B hears lane 3, which taps B's FIRST and
-    // (BOTH) plays a step on each beat: B must hear the steps only, exactly as when the same steps sit on a lane of their own (lane 10).
+    // sanitize keeps `hear` off a lane that plays the slot; the host must hold without it. Aftershock on B hears lane 3, which taps B and
+    // plays a step a beat; in the other run those steps sit on lane 10.
     auto setup = [](app::Project& pj, bool own) {
         app::Ground& g = pj.grounds[0];
-        g.worlds[0].type = core::kNoUnit;   // (A off: B hears steps only)
+        g.worlds[0].type = core::kNoUnit;   // A off: B hears steps only
         for (int l = 0; l < 2; ++l) app::setSource(g.lanes[l], app::SRC_STEPS);
         app::Ground& h = pj.grounds[1];
         h = g;
@@ -247,7 +235,7 @@ void testNeverHearsItself() {
 }
 
 void testCycle() {
-    Run r(play::makeWorldsSandpile);   // CYCLE 4 bars, Mischief 0, hearing nothing: the world loops every 4 bars, QUANTIZE and lead included
+    Run r(play::makeWorldsSandpile);   // CYCLE 4 bars
     r.play(13);
     std::map<uint32_t, std::vector<Hit>> byCycle;
     for (const Hit& h : r.sink.hits) if (h.lane < 4 && h.tick < 12u * kBar) byCycle[h.tick / (4 * kBar)].push_back({h.tick % (4 * kBar), h.lane, h.vel, h.rank});
@@ -261,7 +249,7 @@ void testMuteAndEnergy() {
     r.play(2);
     CHECK(r.lane(0).empty() && count(r.sink, core::ProbeKind::Silenced, 0, (int)core::Why::Muted) > 0, "a muted lane's world candidates end as Silenced (Muted)");
     CHECK(!r.lane(1).empty(), "the other lanes play on");
-    // Energy (P03, app/Energy.h): the world builders rest at Peak, so no rank is cut; a Ground resting at Ground cuts world hits of a higher rank (Silenced, BelowEnergy)
+    // the world builders rest at Peak, so no rank is cut
     int peak = 0;
     for (int l = 0; l < app::kLanes; ++l) peak += count(r.sink, core::ProbeKind::Silenced, l, (int)core::Why::BelowEnergy);
     CHECK(r.seq->energyLevel() == app::EN_PEAK && peak == 0, "resting at Peak every rank sounds (%d cut)", peak);
@@ -281,10 +269,10 @@ void testGhostSteps() {
     for (int l = 0; l < 8; ++l) {
         const int len = g.lanes[l].len;
         uint64_t want = 0;
-        for (const Hit& h : r.lane(l))   // the world hits delivered in the lane's latest pass (its last `len` steps)
+        for (const Hit& h : r.lane(l))   // the world hits of the lane's latest pass (its last `len` steps)
             if (h.tick / cap::kTicksPerStep + len > lastStep && (l != 7 || h.rank || h.tick % cap::kTicksPerStep)) want |= 1ull << ((h.tick / cap::kTicksPerStep) % (g.bars * cap::kStepsPerBar) % len);
-        if (l == 4) want = 0;   // (steps are never ghosts)
-        if (l == 7) continue;   // (BOTH: a world hit on one of its own steps is a ghost too; the filter above cannot tell them apart)
+        if (l == 4) want = 0;   // steps are never ghosts
+        if (l == 7) continue;   // BOTH: a world hit on its own step is a ghost too, which the filter above cannot tell
         CHECK(r.ghostAtEnd[l] == want, "lane %d ghost row %llx, want %llx", l, (unsigned long long)r.ghostAtEnd[l], (unsigned long long)want);
     }
 }
@@ -300,13 +288,13 @@ void testWorldZero() {
     CHECK(r.seq->reading(0, 0) != 0 || r.seq->reading(0, 1) != 0, "slot A publishes Fireflies' readings");
 }
 
-// How run() shares the audio blocks out (app/WorldSlots.h): no World in a step's block, no more than a share of ticks in any other, twice that while a World
-// catches up. With a QUANTIZE that sends both Worlds two steps ahead at once (1/4: 49 ticks a slot at PLAY), and with Worlds that wake in empty slots on a line.
+// How run() shares the blocks out (app/WorldSlots.h): no World in a step's block, no more than a share of ticks in any other, twice that to
+// catch up. Scene 1: both Worlds two steps ahead at once (1/4: 49 ticks a slot at PLAY); scene 2: Worlds wake in empty slots on a line.
 void testABlocksShare() {
     for (const int what : {0, 1, 2}) {
         Run r(play::makeWorldsCoupled);
         app::Ground& g0 = r.pj->grounds[0];
-        r.pj->swing = 0;   // (so a tick's sample is plain to work out)
+        r.pj->swing = 0;   // so a tick's sample is plain to work out
         if (what == 1) for (app::WorldSetup& w : g0.worlds) { w.type = core::unit::Traffic; w.quantize = 100; w.grid = app::QG_4; }
         const core::UnitId a = g0.worlds[0].type, b = g0.worlds[1].type;
         if (what == 2) { g0.worlds[0].type = g0.worlds[1].type = core::kNoUnit; g0.worlds[0].quantize = 0; }
@@ -333,7 +321,7 @@ void testABlocksShare() {
     }
 }
 
-// As many Worlds as a Ground holds, all of them busy: each hears a lane of the one before it. (Two of them are makeWorldsCoupled, near enough)
+// Each World hears a lane of the one before it
 void makeFullHouse(app::Project& pj) {
     play::makeWorldsCoupled(pj);
     static const core::UnitId more[] = {core::unit::Traffic, core::unit::Aftershock};
@@ -345,8 +333,7 @@ void makeFullHouse(app::Project& pj) {
     }
 }
 
-// Coupled, every slot full, the home copies running (TEMP held): the notes of 60 BPM at 240, swung or not, and none of them later than the next block but one. With the
-// World heard far ahead of its listener (QUANTIZE), and with no lead at all to hide a late tick in.
+// With the home copies running (TEMP held). QUANTIZE 0 leaves no lead to hide a late tick in.
 void testInOrderAndOnTime() {
     for (const int quantize : {100, 0}) {
         std::vector<Hit> slow;
@@ -378,8 +365,7 @@ void testInOrderAndOnTime() {
     }
 }
 
-// A World hears each hit on its own tick from PLAY on, though the one it hears starts two steps ahead and QUANTIZE pulls its first hits back to the line:
-// the listener waits for them, whatever room the first blocks have
+// QUANTIZE pulls the heard World's first hits back to the line: the listener must wait for them.
 void testListenerWaits() {
     uint32_t late = 0, heard = 0;
     for (uint32_t seed = 1; seed <= 12; ++seed) {
@@ -395,7 +381,7 @@ void testListenerWaits() {
     CHECK(late == 0 && heard > 12, "%u hits heard late (%u answers)", late, heard);
 }
 
-// TEMP let go of on the World heard only: its listener, left alone, hears the home copy from the landing on, each hit on its own tick
+// TEMP on the World heard only: from the landing on its listener hears the home copy
 void testHeardAfterTemp() {
     uint32_t late = 0, blocks = 0;
     for (uint32_t seed = 1; seed <= 40; ++seed) {
@@ -427,9 +413,7 @@ void testHeardAfterTemp() {
     CHECK(late == 0 && blocks > 1000, "%u hits heard late after TEMP", late);
 }
 
-// Worlds to pitch (H05, design 14.4): Sandpile's values (a column across the pile) walk a KEY lane through the scale and a CHORD lane through the
-// chord, within RANGE of BASE; RANGE 0 plays BASE; FREE stays the root; a borrowed slot changes the chord; STRAY moves a note one notch, never
-// further; REACH widens RANGE while FILL is held; the notes do not depend on the audio block size.
+// Sandpile's values walk a KEY lane through the scale and a CHORD lane through the chord, within RANGE of BASE.
 constexpr int kKeyA = 9, kMinor = 2, kRootA3 = 57;
 int g_stray = 0, g_borrow = 0, g_sampler = 0;
 void makePitched(app::Project& pj) {
@@ -453,12 +437,12 @@ void makePitched(app::Project& pj) {
     }
 }
 bool inSet(int note, const std::vector<int>& allowed) { return std::find(allowed.begin(), allowed.end(), note) != allowed.end(); }
-std::vector<int> keyNotes(int lo, int hi) {   // A minor degrees lo..hi from A3
+std::vector<int> keyNotes(int lo, int hi) {
     std::vector<int> v;
     for (int d = lo; d <= hi; ++d) v.push_back(app::degreeNote(kRootA3, kMinor, d));
     return v;
 }
-std::vector<int> chordNotes(int lo, int hi, int scale) {   // tones lo..hi of the iv chord of `scale`, rooted on D4
+std::vector<int> chordNotes(int lo, int hi, int scale) {   // the iv chord of `scale`, rooted on D4
     int iv[app::kMaxChordNotes];
     const int n = app::diatonicChord(scale, 3, app::kTriad, iv);
     std::vector<int> v;
@@ -487,11 +471,11 @@ void testWorldPitch() {
     CHECK(distinct(free) == 1 && free[0] == kRootA3, "FREE lane plays its root (%d)", free[0]);
     CHECK(distinct(pinned) == 1 && pinned[0] == app::degreeNote(kRootA3, kMinor, 2), "RANGE 0 plays BASE (%d)", pinned[0]);
 
-    Run b(makePitched);   // the same run in blocks of 128: the same notes
+    Run b(makePitched);
     b.play(8, 128);
     CHECK(b.pitches(0) == key && b.pitches(1) == chord, "notes depend on the block size");
 
-    g_sampler = 1;   // C11b: on sampler lanes the same hits play the same notes as semitones over the tonic (A3); FREE plays the sample as it is
+    g_sampler = 1;   // semitones over the tonic; FREE plays the sample as it is
     Run smp(makePitched);
     smp.play(8, 32);
     std::vector<int> keyS = key, chordS = chord;
@@ -511,13 +495,13 @@ void testWorldPitch() {
     CHECK(bad == 0 && sharp > 0, "borrowed: %d notes off D major's tones, %d F#", bad, sharp);
     g_borrow = 0;
 
-    g_stray = 100;   // every note strays: one notch off a note the rule allows, never further
+    g_stray = 100;
     Run s(makePitched);
     s.play(8, 32);
     int far = 0, off = 0;
     for (int n : s.pitches(0)) { far += !inSet(n - 1, keyOk) && !inSet(n + 1, keyOk); off += !app::scaleHas(kMinor, app::mod(n - kKeyA, 12)); }
     CHECK(far == 0 && off > 0, "KEY strays a semitone: %d further, %d out of key", far, off);
-    const std::vector<int> wide = chordNotes(-4, 4, kMinor);   // a CHORD stray is the next scale note: between two chord tones
+    const std::vector<int> wide = chordNotes(-4, 4, kMinor);   // a CHORD stray is the next scale note, between two chord tones
     far = 0;
     for (int n : s.pitches(1)) {
         const bool scaleNote = app::scaleHas(kMinor, app::mod(n - kKeyA, 12));
@@ -526,13 +510,13 @@ void testWorldPitch() {
         far += !(scaleNote && near && !inSet(n, wide));
     }
     CHECK(far == 0, "CHORD strays to a passing scale note: %d not", far);
-    int marks = 0, wrong = 0;   // every stray is marked in the trace, with the note it left and how far it moved
+    int marks = 0, wrong = 0;
     for (const core::ProbeEvent& e : s.sink.probes) {
         if (e.kind != core::ProbeKind::Stray) continue;
         ++marks;
         const int moved = (int8_t)e.b;
         wrong += e.a == 1 ? !(moved != 0 && std::abs(moved) <= 2 && inSet(e.c, chordOk))
-               : e.a == 0 || e.a == 3 ? !(std::abs(moved) == 1 && inSet(e.c, e.a ? keyNotes(2, 2) : keyOk)) : 1;   // (FREE lane 2 never strays)
+               : e.a == 0 || e.a == 3 ? !(std::abs(moved) == 1 && inSet(e.c, e.a ? keyNotes(2, 2) : keyOk)) : 1;   // FREE lane 2 never strays
     }
     const size_t strayed = s.pitches(0).size() + s.pitches(1).size() + s.pitches(3).size();
     CHECK(marks == (int)strayed && wrong == 0, "stray marks: %d for %zu notes, %d wrong", marks, strayed, wrong);
@@ -545,8 +529,7 @@ void testWorldPitch() {
 }   // namespace
 
 void testHeardStepsOnTime() {
-    // X03b: a slot running ahead (QUANTIZE: lead) hears a step lane's hits on their own ticks, the step heard a step before its line, not late by
-    // the lead. Aftershock on B (snapped, so it runs ahead) hears lane 10's steps, a few of them off the line (timing offsets) and one by chance.
+    // Aftershock on B runs ahead and hears lane 10's steps, one of them off the line and one by chance.
     for (int q : {0, 1}) {
         Run r(play::makeWorldsCoupled);
         {
@@ -554,7 +537,7 @@ void testHeardStepsOnTime() {
             g.worlds[0].type = core::kNoUnit;
             g.worlds[1].hear = 9;
             g.worlds[1].quantize = (uint8_t)(q ? 64 : 0);
-            g.worlds[1].grid = app::QG_8;   // (lead: half an 8th, a step)
+            g.worlds[1].grid = app::QG_8;   // lead: half an 8th, a step
             app::setSource(g.lanes[9], app::SRC_STEPS);
             g.lanes[9].len = 16;
             for (int i = 0; i < 16; ++i) {
@@ -569,7 +552,6 @@ void testHeardStepsOnTime() {
     }
 }
 
-// A key played by hand on the lane a world follows (C2): the world answers it, from its next tick on. Lane 10 has no steps, so all it hears is the hand.
 void testHandHeard() {
     const auto setup = [](app::Project& pj, uint8_t quantize) {
         app::Ground& g = pj.grounds[0];
@@ -579,7 +561,7 @@ void testHandHeard() {
         g.worlds[1].quantize = quantize;
         g.worlds[1].grid = app::QG_8;
     };
-    const auto played = [&](Run& r, int lane, int at) {   // one hit of `lane`, as step `at` plays (-1: none)
+    const auto played = [&](Run& r, int lane, int at) {   // `at`: a step, -1 for no tap
         bool done = false;
         r.play(2, 32, [&](Run& x) { if (!done && at >= 0 && x.tp.gstep == at) { done = true; x.tp.live.push(app::LiveHit{(uint8_t)lane, 100}); } });
         return worldHitsOf(r, 2, 4);
@@ -594,8 +576,7 @@ void testHandHeard() {
     }
 }
 
-// A lane goes into a World, or comes out, on a bar line, whenever it was asked: up to there it plays as if it never would, from there as if it
-// always had, so beat 1 sounds once. Each run asks at another place of the second bar; a World that runs ahead of the clock (QUANTIZE) too.
+// Up to the bar line the lane plays as if it never would turn, from there as if it always had, so beat 1 sounds once.
 void testLaneTurnsOnTheBar() {
     constexpr int kLane = 8;
     static int quantize, asSteps, source, lean;
@@ -604,7 +585,7 @@ void testLaneTurnsOnTheBar() {
         app::Ground& g = pj.grounds[0];
         g.rest = app::EN_PEAK;
         play::setWorld(g, 0, core::unit::Fireflies, (uint8_t)quantize, app::QG_8);
-        play::tap(g, 0, 0, 1);   // (keeps the World going)
+        play::tap(g, 0, 0, 1);   // keeps the World going
         play::tap(g, kLane, 0, 0);
         play::steps(g, kLane, 1);
         app::stepAt(g, kLane, 5).micro = -8;
@@ -651,8 +632,7 @@ void testLaneTurnsOnTheBar() {
     }
 }
 
-// Lanes tapped in and out while the sine key is held wait for it, over bar lines too, and turn together on the first line after it is let go. One put
-// back as it was before that never moves.
+// They wait for the sine key to be let go, over bar lines too.
 void testHeldLanesTurnTogether() {
     Run r(play::makeWorldsFireflies);
     app::Ground& g = r.pj->grounds[0];
@@ -672,7 +652,7 @@ void testHeldLanesTurnTogether() {
     CHECK(firstOut[0] == 5 * cap::kStepsPerBar && firstOut[1] == firstOut[0], "held over bars 2 to 5: out on steps %d and %d", firstOut[0], firstOut[1]);
 }
 
-// Three Worlds hear three lanes of the first, whose hits are made far ahead (QUANTIZE): the ring of heard hits has room to spare, with TEMP held as well
+// Three Worlds hear three lanes of the first, whose hits are made far ahead: the most the ring has to hold
 void testHeardRing() {
     int most = 0;
     for (const core::UnitId heard : {core::unit::Fireflies, core::unit::Sandpile, core::unit::Tombola}) for (const int quantize : {50, 100}) for (const bool temp : {false, true}) for (uint32_t seed = 1; seed <= 4; ++seed) {

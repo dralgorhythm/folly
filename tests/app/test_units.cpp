@@ -1,7 +1,5 @@
-// Every engine and World this build knows has all its parts. The registries are walked, so a new row is held to this with nothing to edit
-// here; a failure names the unit, the part, and where the part goes. A part a unit does without on purpose is a row of kWithout, with why.
-// (An engine's cost sweep and a World's cost row are the ARM job's to miss: tests/qemu/costs.cpp, tools/qemu_kernels.py.)
-//   tests/build/units_test
+// Every engine and World this build knows has all its parts: the registries are walked, so a new row needs nothing here. A missing cost is
+// the ARM job's to catch (tools/qemu_kernels.py).
 #include <stdio.h>
 #include <string.h>
 
@@ -42,7 +40,6 @@ void has(bool there, core::UnitId unit, const char* name, Part part, const char*
     else printf("FAIL %s: %s\n", name, missing);
 }
 
-// Names a player can tell apart, none empty.
 bool distinct(int n, const std::function<const char*(int)>& name) {
     std::set<std::string> seen;
     for (int i = 0; i < n; ++i) if (!name(i) || !*name(i) || !seen.insert(name(i)).second) return false;
@@ -50,7 +47,7 @@ bool distinct(int n, const std::function<const char*(int)>& name) {
 }
 
 bool scene(const engines::EngineDesc& d, engines::Group group) {
-    for (int p = 0; p < d.nPages; ++p) if (d.pages[p].group == group) return gfx::hasScene(d.id, d.pages[p]);   // the key's first face
+    for (int p = 0; p < d.nPages; ++p) if (d.pages[p].group == group) return gfx::hasScene(d.id, d.pages[p]);
     return false;
 }
 bool browsed(core::UnitId engine) {
@@ -67,7 +64,7 @@ void engine(const engines::EngineDesc& d) {
     need(scene(d, engines::Group::Body), Part::BodyScene, "no scene behind the first face of BODY: a row in gfx/scenes/Scenes.cpp");
     need(browsed(d.id), Part::Browse, "BROWSE does not list it: rows of kEnginePresets in app/Params.cpp");
     ++checks;
-    if (d.presets.count && d.presets.rowBytes < sizeof(const char*) + d.nParams * sizeof(int16_t)) {   // (values() is read nParams long)
+    if (d.presets.count && d.presets.rowBytes < sizeof(const char*) + d.nParams * sizeof(int16_t)) {   // values() is read nParams long
         ++fails;
         printf("FAIL %s: a preset row is shorter than its %d parameters: size kPresets by kParams\n", d.name, d.nParams);
         return;
@@ -82,7 +79,7 @@ void engine(const engines::EngineDesc& d) {
         }
 }
 
-// A World as it plays by itself for `ticks`, struck on every bar line, and its page drawn over a flat ground.
+// By itself, struck on every bar line.
 constexpr int kArt = 3;
 worlds::SlotView played(const worlds::WorldDesc& d, int ticks) {
     worlds::SlotView v;
@@ -115,7 +112,7 @@ std::vector<uint16_t> picture(const worlds::WorldDesc& d, const worlds::SlotView
     return px;
 }
 
-// CHANNEL answers in the picture: a lane that hears another part of a World marks another part of its scene, by more than a speck.
+// A lane that hears another part of a World marks another part of its scene.
 void channelShows(const worlds::WorldDesc& d) {
     constexpr int kTop = 32 * kArt, kLines = 148 * kArt, kLeast = 100, kBars = 2;   // art px; what the page's own line covers does not count
     const worlds::SlotView v = played(d, kBars * (int)core::kTicksPerBar);
@@ -131,13 +128,12 @@ void channelShows(const worlds::WorldDesc& d) {
     }
 }
 
-// Still means still: stopped anywhere in a bar, a scene has come to rest by worlds::kRestTicks and does not move again (FaceIn::rest).
 void comesToRest(const worlds::WorldDesc& d) {
     constexpr int kStops = 4, kStop = 2 * (int)core::kTicksPerBar + 5, kApart = 41;
     for (int i = 0; i < kStops; ++i) {
         const worlds::SlotView v = played(d, kStop + i * kApart);
         const std::vector<uint16_t> still = picture(d, v, 0, worlds::kRestTicks);
-        for (const int later : {worlds::kRestTicks + 1, 2 * worlds::kRestTicks, 8 * worlds::kRestTicks}) {   // (8 beats: two seconds of the fastest song)
+        for (const int later : {worlds::kRestTicks + 1, 2 * worlds::kRestTicks, 8 * worlds::kRestTicks}) {   // 8 beats: two seconds of the fastest song
             ++checks;
             if (picture(d, v, 0, later) == still) continue;
             ++fails;
@@ -162,8 +158,7 @@ void world(const worlds::WorldDesc& d) {
 int main() {
     for (int i = 0; i < engines::count(); ++i) engine(*engines::at(i));
     for (int i = 0; i < worlds::count(); ++i) world(*worlds::at(i));
-    // A number no row has: every registry says "not in this build" and reads no table by it. These are the ends of the range kept for builds
-    // that are not main's and of its cast sheets' file numbers (tools/id_ranges.py), main's own cast numbers, and the last 16-bit id.
+    // the ends of the ranges kept for other builds and their cast sheets (tools/id_ranges.py), main's own cast numbers, and the last id
     for (const int id : {1000, 1999, 20000, 20999, 21000, 21999, 0xFFFF}) {
         const core::UnitId u = (core::UnitId)id;
         ++checks;

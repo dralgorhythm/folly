@@ -1,8 +1,5 @@
-// Host tests for PRISM, the macro oscillator (firmware/src/engines/Prism.cpp). The sound bounds are kBounds:
-// the goldens may only be pinned inside them.
-//   tests/build/engines/prism_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/prism_test     rewrite tests/engines/golden/prism_*.wav (a change that MEANS to change the sound:
-//                                                           say why in the pull request)
+// PRISM: pitch, aliasing, clicks and levels of every model and option. A golden may only be pinned inside kBounds.
+//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/prism_test     rewrites tests/engines/golden/prism_*.wav; say why in the pull request
 #include <algorithm>
 #include <cstdlib>
 
@@ -22,7 +19,7 @@ using prism::Param;
 static double cents(double a, double b) { return 1200.0 * std::log2(a / b); }
 static double tunedHz(const int16_t* v, int note = 60) { return 440.0 * std::pow(2.0, (v[prism::TUNE] * 0.1 + (note - 60) - 69.0) / 12.0); }
 
-// The strongest spectral peak (a local maximum over +-3 bins) in [loHz, hiHz) over the first n samples.
+// A local maximum over +-3 bins, in the first n samples.
 static double strongestHz(const std::vector<float>& x, int n, double loHz, double hiHz) {
     const Spectrum s = spectrum(x, n);
     double best = 0, at = 0;
@@ -35,7 +32,7 @@ static double strongestHz(const std::vector<float>& x, int n, double loHz, doubl
     }
     return at;
 }
-// Share of the energy (first n samples) within 40 cents of a harmonic of f0: what is left over is aliasing (fold-back) and noise.
+// Within 40 cents of a harmonic of f0; the rest is aliasing and noise.
 static double harmonicShare(const std::vector<float>& x, int n, double f0) {
     const Spectrum s = spectrum(x, n);
     double tot = 0, on = 0;
@@ -66,8 +63,7 @@ static const Bound kBounds[] = {
     {"CHOIR",    -16, -1,  200, 3000, 1300, 2400},
     {"PD KEYS",  -12, -1,  150, 3000, 400, 1200},
 };
-// Nine models share the engine's WAV budget (kGoldenBytesPerEngine, 170 KiB): each golden keeps its first 0.2 s, the attack and the body.
-// The exact tier (exact_engines.cpp) still hashes every preset's whole hit bit for bit.
+// Nine models share kGoldenBytesPerEngine; exact_engines.cpp hashes each whole hit.
 constexpr double kGoldenSec = 0.2;
 
 static float tailOf(const int16_t* v) {
@@ -91,7 +87,7 @@ static std::vector<int16_t> preset(const char* name) {
     CHECK(p != nullptr);
     return p ? std::vector<int16_t>(p, p + prism::kParams) : std::vector<int16_t>(prism::kParams, 0);
 }
-// A plain voice for measuring the oscillator alone: no sub, no noise, the low-pass wide open with no envelope, a held one-shot second.
+// No sub or noise, the low-pass wide open, a one-shot of a second.
 static std::vector<int16_t> plain(int model) {
     std::vector<int16_t> v(prism::kParams);
     for (int i = 0; i < prism::kParams; ++i) v[(size_t)i] = prism::kDesc.params[i].def;
@@ -118,7 +114,7 @@ static void testDescriptor() {
     CHECK_IN(prism::kDeclickMs, 1.0, 2.0, "declick ms");
     bool models[prism::kModelCount] = {};
     for (int i = 0; i < prism::kPresetCount; ++i) models[prism::kPresets[i].v[prism::MODEL]] = true;
-    for (bool m : models) CHECK(m);   // a preset per model, so every model has a golden
+    for (bool m : models) CHECK(m);   // so every model has a golden
 }
 
 static void testPreset(const Bound& b, bool update) {
@@ -135,15 +131,13 @@ static void testPreset(const Bound& b, bool update) {
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
     CHECK_IN(dec, 0.9 * tail, 1.1 * tail, "decay against the descriptor");
     checkHit(prism::kDesc, v, x, dec, tail, prism::kDeclickMs);
-    if (const char* dump = std::getenv("PRISM_DUMP")) {   // the raw float render, for comparing the host's with the WASM build's
+    if (const char* dump = std::getenv("PRISM_DUMP")) {   // to compare the host's render with the WASM build's
         if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
     }
     checkGolden(fileName(b.name), x, std::fmin(tail, kGoldenSec / 1.1), update);
 }
 
-// Every model plays the pitch it is given: the strongest peak of a plain voice sits on the tuned pitch, note +12 an octave up, and the detune
-// moves it by its cents. (SUPERSAW at the centre only; WAVETABLE on the GLASS bank's sine frame; FORMANT's strongest peak is the harmonic
-// nearest its first formant, so it is held to the nearest harmonic of the pitch.)
+// FORMANT's strongest peak is the harmonic nearest its first formant, not f0.
 static double offPitch(int model, double f, double f0) {
     const double k = model == prism::kFormant ? std::fmax(1.0, std::round(f / f0)) : 1.0;
     return cents(f, k * f0);
@@ -167,7 +161,7 @@ static void testTuning() {
     }
 }
 
-// The steps are band-limited: a bright high note keeps nearly all its energy on its harmonics (fold-back would land between them).
+// Fold-back lands between the harmonics.
 static void testBandLimit() {
     struct Case { int model; int16_t shape, timbre, morph; double min; const char* what; };
     const Case cases[] = {
@@ -189,7 +183,6 @@ static void testBandLimit() {
     }
 }
 
-// Every model at the ends of every macro and listen, with resonance and drive up, stays clean and under 0 dBFS; the macros move the sound.
 static void testMacros() {
     for (int m = 0; m < prism::kModelCount; ++m)
         for (int16_t s : {0, 500, 1000})
@@ -221,7 +214,7 @@ static void testMacros() {
         const std::vector<float> b = enginehost::hitOnce(prism::kDesc, v.data(), ms(300));
         const double ca = centroid(a, ms(250)), cb = centroid(b, ms(250));
         std::printf("  %-32s centroid %6.0f -> %6.0f Hz\n", mv.what, ca, cb);
-        if (mv.p == prism::SHAPE && mv.model == prism::kSupersaw) {   // spread: the same brightness, but no longer one clean harmonic series
+        if (mv.p == prism::SHAPE && mv.model == prism::kSupersaw) {   // as bright, but no longer one harmonic series
             CHECK(harmonicShare(b, ms(250), tunedHz(v.data())) < harmonicShare(a, ms(250), tunedHz(v.data())) - 0.05);
         } else {
             CHECK(cb > 1.15 * ca);
@@ -229,23 +222,22 @@ static void testMacros() {
     }
 }
 
-// The listen points move what they name; nothing breaks at their ends or while they move.
 static void testListens() {
     const std::vector<int16_t> gv = preset("GLASS");
     const int16_t* g = gv.data();
     const double c0 = centroid(enginehost::hitOnce(prism::kDesc, g, ms(200)), ms(150));
     {
         std::vector<int16_t> dark = gv;
-        dark[prism::CUTOFF] = 450;   // a darker GLASS, so opening the filter is heard
+        dark[prism::CUTOFF] = 450;
         const double cd = centroid(enginehost::hitOnce(prism::kDesc, dark.data(), ms(200)), ms(150));
-        enginehost::Lane open(prism::kDesc, dark.data());   // CUTOFF up: brighter
+        enginehost::Lane open(prism::kDesc, dark.data());
         open.mod.listen[2] = 0.5f;
         CHECK(centroid(enginehost::play(open, {{0, 127, 60}}, ms(200)), ms(150)) > 1.15 * cd);
     }
-    enginehost::Lane hi(prism::kDesc, g);     // TIMBRE to the top: a later frame, brighter
+    enginehost::Lane hi(prism::kDesc, g);
     hi.mod.listen[0] = 1.0f;
     CHECK(centroid(enginehost::play(hi, {{0, 127, 60}}, ms(200)), ms(150)) > 1.1 * c0);
-    enginehost::Lane shortD(prism::kDesc, g); // DECAY -1: an eighth of the time
+    enginehost::Lane shortD(prism::kDesc, g);
     shortD.mod.listen[3] = -1.0f;
     CHECK(decay60(enginehost::play(shortD, {{0, 127, 60}}, ms(2000))) < 0.3 * decay60(enginehost::hitOnce(prism::kDesc, g, ms(2000))));
     for (float e : {-1.0f, 1.0f})
@@ -256,7 +248,7 @@ static void testListens() {
             CHECK(allClean(x));
             CHECK_IN(lineDb(peakOf(x)), -80, 0, "peak with every listen at an end");
         }
-    for (int p = 0; p < prism::kPresetCount; ++p) {   // TIMBRE, MORPH and CUTOFF moving (Smooth) stay clean and step-free
+    for (int p = 0; p < prism::kPresetCount; ++p) {
         enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
         L.strike(127);
         std::vector<float> out((size_t)(ms(400) / enginehost::kSeg * enginehost::kSeg), 0.0f);
@@ -272,7 +264,6 @@ static void testListens() {
     }
 }
 
-// SUSTAIN above 0 holds a gated note until release(), which then falls over RELEASE; gate 0 (the engine decides) rings as a one-shot.
 static void testGate() {
     std::vector<int16_t> v = preset("PWM PAD");
     v[prism::SUSTAIN] = 600; v[prism::RELEASE] = 300; v[prism::DECAY] = 400;
@@ -291,11 +282,11 @@ static void testGate() {
     CHECK(idleAt > 0);
     CHECK_IN(idleAt * 1000.0 / kSr, 220, 500, "release to idle, ms (RELEASE 300)");
     CHECK(allClean(rel));
-    enginehost::Lane one(prism::kDesc, v.data());   // gate 0: a one-shot, idle after its decay even with SUSTAIN set
+    enginehost::Lane one(prism::kDesc, v.data());   // a one-shot, whatever SUSTAIN says
     strikeEv(one, 127, 60, 0);
     std::vector<float> os((size_t)ms(1500), 0.0f);
     CHECK(one.render(os.data(), (int)os.size()) == 0);
-    // SUSTAIN 0 with a long DECAY: RING ignores the gate-off (still sounding 300 ms on); GATE releases there, as CATHODE does
+    // RING ignores the gate-off, GATE releases there
     for (int g = 0; g < 2; ++g) {
         std::vector<int16_t> p = v;
         p[prism::SUSTAIN] = 0; p[prism::DECAY] = 3000; p[prism::RELEASE] = 20; p[prism::GATE] = (int16_t)g;
@@ -310,13 +301,12 @@ static void testGate() {
     }
 }
 
-// STACK: SUPERSAW as CATHODE's unison. A stack of three squares keeps a square's odd series (SUPERSAW's own saws would add the even
-// harmonics), and its detune beats: the 20 ms level swings, where an undetuned stack holds still.
+// SUPERSAW's own saws would add even harmonics.
 static void testStack() {
     std::vector<int16_t> v = plain(prism::kSupersaw);
     v[prism::STACK] = 3; v[prism::TIMBRE] = 667; v[prism::MORPH] = 1000; v[prism::SHAPE] = 0; v[prism::SUSTAIN] = 1000;
     v[prism::CUTOFF] = 1000;
-    auto swing = [&](const std::vector<int16_t>& p) {   // the largest step between neighbouring 20 ms levels (the one-shot's decay is slow)
+    auto swing = [&](const std::vector<int16_t>& p) {   // between neighbouring 20 ms levels
         enginehost::Lane L(prism::kDesc, p.data());
         const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(1000));
         double prev = 0, most = 0;
@@ -334,10 +324,9 @@ static void testStack() {
     auto at = [&](double hz) { return sp.mag[(size_t)std::lround(hz / sp.hzPerBin)]; };
     CHECK_IN(20.0 * std::log10(at(2 * f0) / at(f0)), -200.0, -30.0, "STACK of squares: the second harmonic under the first, dB");
     CHECK_IN(still.first, 0.0, 0.5, "STACK undetuned: the level holds, dB per 20 ms");
-    v[prism::SHAPE] = 300;   // 30 cents across the stack
+    v[prism::SHAPE] = 300;   // cents
     CHECK_IN(swing(v).first, 1.5, 100.0, "STACK detuned: the members beat, dB per 20 ms");
 }
-// STACK on WAVETABLE (STACK DET, STACK MIX): undetuned it holds still, detuned its reads of the table beat.
 static void testTableStack() {
     std::vector<int16_t> v = plain(prism::kWavetable);
     v[prism::STACK] = 4; v[prism::STACK_MIX] = 1000; v[prism::STACK_DET] = 0; v[prism::SUSTAIN] = 1000; v[prism::CUTOFF] = 1000;
@@ -358,7 +347,6 @@ static void testTableStack() {
     CHECK_IN(swing(v), 1.0, 100.0, "table STACK detuned: the members beat, dB per 20 ms");
 }
 
-// GAIN: make-up after everything else, so +6 dB is twice the output and nothing else moves.
 static void testGain() {
     std::vector<int16_t> v = plain(prism::kVa);
     enginehost::Lane A(prism::kDesc, v.data());
@@ -371,7 +359,7 @@ static void testGain() {
     CHECK_IN(d, 0.0, 1e-5, "GAIN 6 dB: the output times 1.995");
 }
 
-// O2 FINE: cents on top of O2 TUNE. TUNE 70 + FINE 10 is TUNE 71 (one tenth of a semitone); FINE 0 leaves TUNE alone.
+// TUNE is in tenths of a semitone, FINE in cents: 70 + 10 is TUNE 71.
 static void testO2Fine() {
     auto run = [](int tune, int fine) {
         std::vector<int16_t> v = plain(prism::kVa);
@@ -383,10 +371,10 @@ static void testO2Fine() {
     double ab = 0, cd = 0;
     for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); cd = std::fmax(cd, std::fabs((double)c[i] - d[i])); }
     CHECK_IN(ab, 0.0, 1e-3, "O2 FINE 10 cents = one O2 TUNE step");
-    CHECK(cd > 1e-3);   // O2 FINE 6 cents moves OSC 2
+    CHECK(cd > 1e-3);
 }
 
-// OSC LEVEL: -60 dB is the noise alone (no pitch left), -6.02 dB halves the oscillator, 0 leaves the patch as it was.
+// In tenths of a dB; -600 is off.
 static void testOscLevel() {
     auto run = [](int lvl, int noise) {
         std::vector<int16_t> v = plain(prism::kVa);
@@ -402,8 +390,7 @@ static void testOscLevel() {
     CHECK_IN(nz, 0.01, 2.0, "OSC LEVEL off, NOISE 1000: the noise alone");
 }
 
-// RING: a sine beside a sine a fifth up (ADDITIVE SHAPE 0 and O2 SHAPE -1000), fully rung, is their product: the sum and difference
-// tones (f0 x 2.5 and x 0.5) stand over the fundamental, which RING 0 leads.
+// Two sines a fifth apart: sum and difference tones, f0 x 2.5 and x 0.5.
 static void testRing() {
     auto run = [](int ring) {
         std::vector<int16_t> v = plain(prism::kAdditive);
@@ -421,7 +408,7 @@ static void testRing() {
     CHECK_IN(20.0 * std::log10(at(r1, f2) / at(r0, f2)), -1.0, 1.0, "RING: OSC 2 plays on beside the product, dB");
 }
 
-// SUB TUNE: tenths of a semitone past SUB OCT. SUB OCT 1 with SUB TUNE 120 is SUB OCT 0, to the sample's float; 0 changes nothing.
+// Tenths of a semitone past SUB OCT.
 static void testSubTune() {
     auto run = [](int oct, int tune) {
         std::vector<int16_t> v = plain(prism::kVa);
@@ -433,10 +420,9 @@ static void testSubTune() {
     double ab = 0, ac = 0;
     for (size_t i = 0; i < a.size(); ++i) { ab = std::fmax(ab, std::fabs((double)a[i] - b[i])); ac = std::fmax(ac, std::fabs((double)a[i] - c[i])); }
     CHECK_IN(ab, 0.0, 1e-3, "SUB TUNE +12 st under SUB OCT 1 = SUB OCT 0");
-    CHECK(ac > 1e-2);   // SUB TUNE a fifth moves the sub
+    CHECK(ac > 1e-2);
 }
 
-// SUB INV: the sub alone is the same sound turned over.
 static void testSubInv() {
     auto run = [](int inv) {
         std::vector<int16_t> v = plain(prism::kVa);
@@ -451,8 +437,6 @@ static void testSubInv() {
     CHECK_IN(sum / top, 0.0, 1e-3, "SUB INV: the sub upside down, share left when added to itself");
 }
 
-// FILTER 2: an LP two octaves under filter 1 in series darkens the voice; beside it (PARALLEL) with BAL 1000 the voice is filter 2's
-// alone, the same as in series when filter 1 is wide open; OFF changes nothing.
 static void testFilter2() {
     auto run = [](int type, int cut, int route, int bal, int cutoff) {
         std::vector<int16_t> v = plain(prism::kVa);
@@ -467,7 +451,6 @@ static void testFilter2() {
     CHECK_IN(centroid(par, ms(150)) / c1, 0.7, 1.4, "PARALLEL, BAL 1000: filter 2's colour");
 }
 
-// A chord is one voice per note (kChords): three voices of one lane render together, every one alive, the sum clean.
 static void testChord() {
     const std::vector<int16_t> hv = preset("HYPER");
     alignas(16) unsigned char patch[cap::kPatchBytes];
@@ -491,8 +474,7 @@ static void testChord() {
     CHECK_IN(dbfs(peakOf(out)), -12, -0.3, "a three-note chord's peak");
 }
 
-// The design's line is about 1.7 u for an average voice; slice one aims at 1.3 u or less for every preset. Shed rung 0 thins SUPERSAW and
-// the PWM ensemble, rung 1 swaps the ladder for the SVF; every note still sounds at its pitch.
+// Shed rung 0 thins SUPERSAW and the PWM ensemble, rung 1 swaps the ladder for the SVF.
 static void testCostAndShed() {
     for (int p = 0; p < prism::kPresetCount; ++p) {
         enginehost::Lane L(prism::kDesc, prism::kPresets[p].v);
@@ -502,7 +484,7 @@ static void testCostAndShed() {
         enginehost::Lane k(prism::kDesc, presetValues(prism::kDesc, "HYPER"));
         const float before = prism::kDesc.cost(k.patch);
         prism::kDesc.shed(k.patch, 1);
-        CHECK(prism::kDesc.cost(k.patch) < 0.92f * before);   // (a saw costs a sixtieth of a unit: it is a corner now and then in a sum)
+        CHECK(prism::kDesc.cost(k.patch) < 0.92f * before);   // a saw costs a sixtieth of a unit
         const std::vector<float> x = enginehost::play(k, {{0, 127, 60}}, ms(500));
         CHECK(allClean(x));
         CHECK_IN(lineDb(peakOf(x)), -15, -1, "HYPER after shed rung 0, peak");
@@ -516,8 +498,6 @@ static void testCostAndShed() {
     }
 }
 
-// Every model under every rung, on patches that run all PRISM's options: the note still sounds, near the level it had, and a rung taken or given
-// back under a held note puts no step into it (a wrong filter's state, or a stage's old one, reads as a step far over the signal).
 static void testShedUnderANote() {
     const int half = 8192;
     for (int model = 0; model < prism::kModelCount; ++model)
@@ -537,7 +517,7 @@ static void testShedUnderANote() {
                     engines::NoteEvent ev{};
                     ev.note = 48; ev.vel = 110; ev.gate = 0xFFFF; ev.ratchet = 1; ev.step = core::kNoStep;
                     std::vector<float> x((size_t)(2 * half), 0.0f);
-                    if (back) {   // (the full patch first, so the parts taken have old state to come back to)
+                    if (back) {   // the full patch first, so the parts taken have old state to come back to
                         std::memcpy(L.patch, more.patch, sizeof L.patch);
                         prism::kDesc.start(L.voice, L.patch, ev, L.ctx);
                         std::vector<float> lead(4096, 0.0f);
@@ -545,7 +525,7 @@ static void testShedUnderANote() {
                     }
                     std::memcpy(L.patch, back ? fewer.patch : more.patch, sizeof L.patch);
                     if (!back) prism::kDesc.start(L.voice, L.patch, ev, L.ctx);
-                    L.render(x.data(), half - 8);   // the change falls inside a control block, as a hit's offset can make it
+                    L.render(x.data(), half - 8);   // inside a control block, as a hit's offset can make it
                     std::memcpy(L.patch, back ? more.patch : fewer.patch, sizeof L.patch);
                     L.render(x.data() + half - 8, half + 8);
                     CHECK(allClean(x));
@@ -574,30 +554,26 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
-// The OSC 2 face: VA's second oscillator at its own interval and shape, the sub's octave, the low cut.
 static void testOsc2() {
     std::vector<int16_t> v = plain(prism::kVa);
-    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;           // a triangle alone: its own peak is the fundamental
-    v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = 0; v[prism::O2_TUNE] = 70; // a second triangle a fifth up
+    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;           // a triangle: its own peak is the fundamental
+    v[prism::O2_LEVEL] = 1000; v[prism::O2_SHAPE] = 0; v[prism::O2_TUNE] = 70; // a fifth up
     const double f0 = tunedHz(v.data());
     enginehost::Lane L(prism::kDesc, v.data());
     const std::vector<float> x = enginehost::play(L, {{0, 127, 60}}, ms(500));
     CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15, "O2 TUNE +7: a fifth up");
     CHECK_IN(std::fabs(cents(strongestHz(x, ms(500), f0 * 0.8, f0 * 1.2), f0)), 0, 15, "the first oscillator stays");
-    // beside another model (FOLD's sine): the added VA oscillator a fifth up
     std::vector<int16_t> fv = plain(prism::kFold);
     fv[prism::SHAPE] = 0; fv[prism::TIMBRE] = 0; fv[prism::MORPH] = 0;
     fv[prism::O2_LEVEL] = 1000; fv[prism::O2_SHAPE] = 0; fv[prism::O2_TUNE] = 70;
     enginehost::Lane F(prism::kDesc, fv.data());
     CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(F, {{0, 127, 60}}, ms(500)), ms(500), f0 * 1.3, f0 * 1.7), f0 * 1.4983)), 0, 15,
              "O2 beside FOLD: a fifth up");
-    // SUB OCT 1: two octaves under the oscillator
     std::vector<int16_t> s = plain(prism::kVa);
     s[prism::SHAPE] = 0; s[prism::TIMBRE] = 0; s[prism::MORPH] = 0; s[prism::SUB] = 1000; s[prism::SUB_OCT] = 1;
     enginehost::Lane S(prism::kDesc, s.data());
     CHECK_IN(std::fabs(cents(strongestHz(enginehost::play(S, {{0, 127, 60}}, ms(500)), ms(500), f0 * 0.15, f0 * 0.35), f0 * 0.25)), 0, 15,
              "SUB OCT 1: two octaves under");
-    // O2 SHAPE -1000: a pure sine an octave up beside ADDITIVE's lone fundamental: nothing at the third harmonic
     std::vector<int16_t> o = plain(prism::kAdditive);
     o[prism::SHAPE] = 0; o[prism::O2_LEVEL] = 500; o[prism::O2_SHAPE] = -1000; o[prism::O2_TUNE] = 120;
     enginehost::Lane O(prism::kDesc, o.data());
@@ -606,8 +582,8 @@ static void testOsc2() {
     auto atO = [&](double hz) { return spo.mag[(size_t)std::lround(hz / spo.hzPerBin)]; };
     CHECK_IN(20.0 * std::log10(atO(2 * f0) / atO(f0)), -12.0, 0.0, "O2 sine an octave up: its level, dB");
     CHECK_IN(20.0 * std::log10(atO(3 * f0) / atO(f0)), -200.0, -50.0, "O2 sine: no third harmonic, dB");
-    // OSC 2's level is CATHODE's sum: at O2 LEVEL 1000 as loud as ADDITIVE's lone partial (0.8), and at full level beside WAVETABLE
-    auto fifth = [&](int model) {   // the O2 sine a fifth up, and the lead's fundamental, dB
+    // OSC 2 at full level is 0.8 beside ADDITIVE, 1 beside WAVETABLE
+    auto fifth = [&](int model) {   // the O2 sine, and the lead's fundamental, dB
         std::vector<int16_t> p = plain(model);
         p[prism::SHAPE] = 0; p[prism::O2_LEVEL] = 1000; p[prism::O2_SHAPE] = -1000; p[prism::O2_TUNE] = 70;
         enginehost::Lane L(prism::kDesc, p.data());
@@ -618,7 +594,6 @@ static void testOsc2() {
     const auto add = fifth(prism::kAdditive), tab = fifth(prism::kWavetable);
     CHECK_IN(add.first - add.second, -0.7, 0.7, "O2 LEVEL 1000 beside ADDITIVE: level with its partial, dB");
     CHECK_IN(tab.first - add.first, 1.4, 2.5, "O2 LEVEL 1000 beside WAVETABLE: at 1, against 0.8 beside ADDITIVE, dB");
-    // LOW CUT 1000 Hz: the fundamental of a low saw drops by far more than its tenth harmonic
     std::vector<int16_t> c = plain(prism::kVa);
     c[prism::TUNE] = 360; c[prism::SHAPE] = 333; c[prism::TIMBRE] = 0; c[prism::MORPH] = 0;
     enginehost::Lane A(prism::kDesc, c.data());
@@ -632,7 +607,7 @@ static void testOsc2() {
     const double dropLow = 20.0 * std::log10(at(sc, fl) / at(so, fl)), dropHigh = 20.0 * std::log10(at(sc, 20 * fl) / at(so, 20 * fl));
     CHECK_IN(dropLow, -80.0, -20.0, "LOW CUT: the fundamental of a 65 Hz saw, dB");
     CHECK_IN(dropHigh, -3.0, 1.0, "LOW CUT: its twentieth harmonic, dB");
-    // it takes the oscillators and the sub, not the noise (CATHODE's HPF): with the oscillators off it changes nothing
+    // LOW CUT takes the oscillators and the sub, not the noise
     std::vector<int16_t> n = plain(prism::kVa);
     n[prism::OSC_LEVEL] = -600; n[prism::NOISE] = 1000; n[prism::SUB] = 0;
     enginehost::Lane N0(prism::kDesc, n.data());
@@ -642,7 +617,6 @@ static void testOsc2() {
     CHECK(hiss == enginehost::play(N1, {{0, 127, 60}}, ms(200)));
     double heard = 0; for (float q : hiss) heard += (double)q * q;
     CHECK(heard > 1e-4);
-    // HI CUT 10 kHz: an open saw keeps its third harmonic and loses the one nearest 15 kHz
     std::vector<int16_t> hc = plain(prism::kVa);
     hc[prism::CUTOFF] = 1000; hc[prism::TUNE] = 750;   // 622 Hz
     enginehost::Lane H0(prism::kDesc, hc.data());
@@ -656,13 +630,12 @@ static void testOsc2() {
     CHECK_IN(20.0 * std::log10(at(h1, top) / at(h0, top)), -200.0, -30.0, "HI CUT: the harmonic nearest 15 kHz, dB");
 }
 
-// Phase 2 of the CATHODE superset: the RC attack and the converter (GRIT).
 static void testCharacter() {
     auto rmsAt = [](const std::vector<float>& x, int at, int n) {
         double a = 0; for (int i = at; i < at + n; ++i) a += (double)x[(size_t)i] * x[(size_t)i];
         return std::sqrt(a / n);
     };
-    // ATK CURVE RC: a quarter into a 400 ms attack the charge is well past the line's quarter, and both arrive together
+    // a quarter into a 400 ms attack
     std::vector<int16_t> v = plain(prism::kVa);
     v[prism::ATTACK] = 400;
     enginehost::Lane lin(prism::kDesc, v.data());
@@ -673,7 +646,7 @@ static void testCharacter() {
     const double ql = rmsAt(xl, ms(95), ms(10)), qr = rmsAt(xr, ms(95), ms(10)), el = rmsAt(xl, ms(450), ms(50)), er = rmsAt(xr, ms(450), ms(50));
     CHECK_IN(qr / ql, 1.4, 2.0, "ATK CURVE RC: level a quarter into the attack over the line's");
     CHECK_IN(er / el, 0.97, 1.03, "ATK CURVE RC: the same level once the attack is done");
-    // GRIT: RATE 20 (2 kHz) holds a sine at 262 Hz, so its image at 2000 - f0 appears; BITS 1 squares it into odd harmonics
+    // RATE 20 is 2 kHz; BITS 1 squares the sine into odd harmonics
     std::vector<int16_t> g = plain(prism::kFold);
     g[prism::SHAPE] = 0; g[prism::TIMBRE] = 0; g[prism::MORPH] = 0;
     const double f0 = tunedHz(g.data());
@@ -695,14 +668,13 @@ static void testCharacter() {
     enginehost::Lane G3(prism::kDesc, g.data());
     const Spectrum s3 = spectrum(enginehost::play(G3, {{0, 127, 60}}, ms(500)), ms(500));
     CHECK_IN(std::fabs(10.0 * std::log10(upper(s3) / upper(s0))), 0.0, 0.5, "GRIT MIX 0: the converter is off, dB");
-    // ACID (CATHODE's three-pole ladder, saturated feedback): full resonance on a loud saw stays bounded and rings near its own cutoff
+    // on a loud saw
     std::vector<int16_t> a = plain(prism::kVa);
     a[prism::FTYPE] = prism::kAcid; a[prism::RESO] = 1000; a[prism::CUTOFF] = 500; a[prism::TUNE] = 360;
     enginehost::Lane AC(prism::kDesc, a.data());
     const std::vector<float> xa = enginehost::play(AC, {{0, 127, 60}}, ms(500));
     double pk = 0; for (float y : xa) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.0, "ACID at full resonance: peak");
-    // CLASSIC (CATHODE's stage-clipped ladder) at full resonance: bounded too
     std::vector<int16_t> cl = a; cl[prism::FTYPE] = prism::kClassic;
     enginehost::Lane CL(prism::kDesc, cl.data());
     double pc = 0; for (float y : enginehost::play(CL, {{0, 127, 60}}, ms(500))) pc = std::fmax(pc, std::fabs((double)y));
@@ -711,8 +683,7 @@ static void testCharacter() {
     CHECK_IN(std::fabs(cents(strongestHz(xa, ms(500), fcHz * 0.7, fcHz * 1.4), fcHz)), 0, 400, "ACID rings within a third of its cutoff");
 }
 
-// BANK: WAVETABLE reads a card bank through its Ref (audio/WaveBanks.h). A bank of pure third harmonics puts the note's energy there; when
-// the main loop lets the slot go, the next render plays the built-in tables; with no store, BANK changes nothing.
+// A card bank of pure third harmonics shows whose table is read.
 struct MemNpk : storage::NpkSource {
     std::vector<uint8_t> b;
     uint32_t size() override { return (uint32_t)b.size(); }
@@ -751,7 +722,7 @@ static void testBank() {
     CHECK(w.resident(id));
 
     std::vector<int16_t> v = plain(prism::kWavetable);
-    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;   // the built-in GLASS bank's sine frame
+    v[prism::SHAPE] = 0; v[prism::TIMBRE] = 0; v[prism::MORPH] = 0;   // the built-in GLASS bank's sine
     v[prism::BANK] = id;
     const double f0 = tunedHz(v.data());
     enginehost::Lane L(prism::kDesc, v.data());
@@ -763,7 +734,7 @@ static void testBank() {
     CHECK_IN(20.0 * std::log10(at(sp, 3 * f0) / at(sp, f0)), 30.0, 300.0, "BANK: the card's third-harmonic bank over the fundamental, dB");
     double pk = 0; for (float y : x) pk = std::fmax(pk, std::fabs((double)y));
     CHECK_IN(pk, 0.05, 1.5, "BANK: the card bank's level");
-    {   // O2 BANK: OSC 2 an octave up reads the card's third-harmonic bank beside the built-in sine frame (CATHODE's bank + bank)
+    {
         std::vector<int16_t> o = v;
         o[prism::BANK] = -1; o[prism::O2_LEVEL] = 1000; o[prism::O2_TUNE] = 120; o[prism::O2_SHAPE] = 0; o[prism::O2_BANK] = id;
         enginehost::Lane O(prism::kDesc, o.data());
@@ -778,7 +749,7 @@ static void testBank() {
     L.render(y.data(), ms(300));
     const Spectrum sb = spectrum(y, ms(300));
     CHECK_IN(20.0 * std::log10(at(sb, f0) / at(sb, 3 * f0)), 0.0, 300.0, "BANK let go: the built-in frame's fundamental leads again, dB");
-    // no store (the web's first boot, a host test): BANK is the built-in tables, bit for bit
+    // no store: the built-in tables, bit for bit
     std::vector<int16_t> b = v;
     b[prism::BANK] = -1;
     enginehost::Lane B0(prism::kDesc, b.data()), B1(prism::kDesc, v.data());
@@ -787,11 +758,10 @@ static void testBank() {
     delete &w;
 }
 
-// GRIT (engines/PrismGrit.h): CATHODE's COMPAND, DRIFT, LOOP ERR and WOW, measured against its maths.
 static void testGrit() {
     using namespace prism::grit;
     const float sr = 48000.0f;
-    // COMPAND: the converter against lean's libm mu-law (logf / expm1f, roundf), on a decaying sine at full rate
+    // against libm's mu-law, at full rate
     for (int bits : {8, 16}) {
         Coef c; compile(c, bits == 16 ? 0 : bits, 0, 1.0f, 1.0f, 0, 0, 0, sr);
         State st; start(st, 1, sr);
@@ -813,7 +783,7 @@ static void testGrit() {
         CHECK_IN(10.0 * std::log10(sig / (err + 1e-30)), bits == 8 ? 40.0 : 90.0, 400.0, "COMPAND vs lean's libm mu-law, dB signal over the difference");
         CHECK_IN((double)flips / 4800.0, 0.0, 0.02, "COMPAND: share of samples a quantiser step off lean's");
     }
-    // DRIFT and WOW: lean's wander, sample for sample (the same SlowNoise draws and formula), seeded per hit
+    // seeded per hit
     {
         Coef c; compile(c, 0, 0, 1.0f, 0, 1.0f, 0, 1.0f, sr);
         State a, b, o; start(a, 7, sr); start(b, 7, sr); start(o, 8, sr);
@@ -821,7 +791,7 @@ static void testGrit() {
         const uint32_t sd = 0x13579BDFu + 7u * 2654435761u;
         w.seed(sd, (int)(sr / 2.7f)); f.seed(sd ^ 0x9E3779B9u, (int)(sr / 11.0f)); l.seed(sd + 0x6D2B79F5u, (int)(sr / 1.3f));
         float prev = 0.7f * w.at() + 0.3f * f.at(), worst = 0, lo = 1e9f, hi = -1e9f, apart = 0;
-        for (int k = 0; k < 3000; ++k) {   // one second of control blocks
+        for (int k = 0; k < 3000; ++k) {   // one second
             const float st = control(a, c, 16, sr);
             const float wn = w.advance(16), mp = 0.7f * wn + 0.3f * f.advance(16);
             const float ref = 0.8f * wn + 17.312340f * (-(0.0012f * sr) * (mp - prev) / 16.0f);
@@ -837,7 +807,7 @@ static void testGrit() {
         Coef none; compile(none, 0, 0, 1.0f, 0, 0, 0, 0, sr);
         CHECK(!none.on && control(a, none, 16, sr) == 0.0f);
     }
-    // LOOP ERR: lean's seam on a sine at the note (one cycle a 48 samples): the same output
+    // a sine at the note, one cycle in 48 samples
     {
         Coef c; compile(c, 0, 0, 1.0f, 0, 0, 1.0f, 0, sr);
         State st; start(st, 1, sr); st.cyc = 1.0f / 48.0f;
@@ -852,7 +822,6 @@ static void testGrit() {
         }
         CHECK_IN(worst, 0.0, 1e-6, "LOOP ERR vs lean's seam");
     }
-    // In the engine: GRIT MIX 0 turns every one of them off (bit-identical), and each changes the sound when on
     auto run = [](int param, int value, int mix) {
         std::vector<int16_t> v = plain(prism::kVa);
         v[prism::GRIT_MIX] = (int16_t)mix; v[(size_t)param] = (int16_t)value;
@@ -865,15 +834,14 @@ static void testGrit() {
         const std::vector<float> wet = run(p, 1000, 1000);
         double d = 0, e = 0;
         for (size_t i = 0; i < dry.size(); ++i) { d += (wet[i] - dry[i]) * (wet[i] - dry[i]); e += dry[i] * dry[i]; }
-        CHECK_IN(10.0 * std::log10(e / (d + 1e-30)), -10.0, p == prism::COMPAND ? 100.0 : 60.0, prism::kDesc.params[p].name);   // COMPAND alone: 16 bits, near transparent (as lean's)
+        CHECK_IN(10.0 * std::log10(e / (d + 1e-30)), -10.0, p == prism::COMPAND ? 100.0 : 60.0, prism::kDesc.params[p].name);   // COMPAND alone is near transparent
     }
-    // WOW moves the pitch: the strongest peak over a late window sits within a semitone of the note, and is not exactly the dry one
     const double f0 = tunedHz(plain(prism::kVa).data());
     const std::vector<float> wow = run(prism::WOW, 1000, 1000);
     std::vector<float> late(wow.begin() + ms(200), wow.end());
     CHECK_IN(std::fabs(cents(strongestHz(late, (int)late.size(), f0 * 0.8, f0 * 1.25), f0)), 0.0, 100.0, "WOW: cents off the note");
 
-    // A note struck with GRIT off, then DRIFT and WOW turned up under it: the wanders have a clock (they once had none, and never came back)
+    // The wanders need a clock that ran from the start.
     std::vector<int16_t> v = plain(prism::kVa);
     v[prism::GRIT_MIX] = 1000;
     enginehost::Lane L(prism::kDesc, v.data());
@@ -888,8 +856,7 @@ static void testGrit() {
     CHECK(finite);
 }
 
-// MODEL turned (or a card, or a load) under a sounding note, in the middle of a control block: what the voice worked out for one model is never read as
-// another's. Every pair of models, bounded by full scale and a little (found by tests/play/test_long_play.cpp: a wavetable read through no table at all).
+// What a voice worked out for one model must never be read as another's.
 static void testModelUnderANote() {
     for (int from = 0; from < prism::kModelCount; ++from)
         for (int to = 0; to < prism::kModelCount; ++to) {
@@ -897,20 +864,20 @@ static void testModelUnderANote() {
             enginehost::Lane L(prism::kDesc, plain(from).data());
             strikeEv(L, 127, 60, 0);
             std::vector<float> x(840, 0.0f);
-            L.render(x.data(), 328);   // half way into a control block
+            L.render(x.data(), 328);   // inside a control block
             prism::kDesc.compile(plain(to).data(), L.ctx, L.patch);
             L.render(x.data() + 328, 512);
             CHECK(allClean(x) && peakOf(x) < 2.5f);
         }
 }
 
-// Where the host cuts a block changes nothing in a note: a control block is rendered whole and handed out in pieces (Voice::body).
+// A control block is rendered whole and handed out in pieces.
 static void testCuts() {
     for (int model = 0; model < prism::kModelCount; ++model)
         for (int rich = 0; rich < 2; ++rich) {
             std::vector<int16_t> v = plain(model);
             v[prism::MORPH] = 400;
-            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; }   // (not CLIP: its slope over a tiny step magnifies the envelope's last bit)
+            if (rich) { v[prism::SUB] = 400; v[prism::NOISE] = 200; v[prism::DRIVE] = 300; v[prism::O2_LEVEL] = 500; v[prism::RING] = 500; }   // not CLIP: its slope over a tiny step magnifies the envelope's last bit
             const auto play = [&](bool cut) {
                 enginehost::Lane L(prism::kDesc, v.data());
                 strikeEv(L, 110, 52, 0xffff);
@@ -931,7 +898,7 @@ static void testCuts() {
         }
 }
 
-// ADDITIVE works a low note out every second or fourth sample and runs ahead by a few: a bend that jumps over a limit lands without a click.
+// ADDITIVE works a low note out a few samples ahead, so a jump could click.
 static void testAdditiveJump() {
     std::vector<int16_t> v = plain(prism::kAdditive);
     v[prism::SHAPE] = 300; v[prism::TIMBRE] = 700; v[prism::CUTOFF] = 1000;

@@ -1,8 +1,5 @@
-// Host tests for the Modal engine (firmware/src/engines/Modal.cpp) and the shared exciter (engines/Exciter.h). The sound bounds are committed
-// before the goldens (kBounds); the render goldens may only be pinned inside them.
-//   tests/build/engines/modal_test                          check
-//   DBOY_UPDATE_GOLDEN=1 tests/build/engines/modal_test     rewrite tests/engines/golden/modal_*.wav (a change that MEANS to change the sound:
-//                                                           say why in the pull request)
+// The Modal engine (engines/Modal.cpp) and the shared exciter (engines/Exciter.h): sound bounds, and render goldens pinned inside them.
+// DBOY_UPDATE_GOLDEN=1 tests/build/engines/modal_test rewrites tests/engines/golden/modal_*.wav; the reason goes in the pull request.
 #include <algorithm>
 #include <cstdlib>
 #include <tuple>
@@ -18,7 +15,7 @@
 
 using namespace engines;
 
-// The strongest spectral peaks (local maxima over +-3 bins) in [loHz, hiHz), strongest first, over the first n samples.
+// Local maxima over +-3 bins, strongest first, over the first n samples
 static std::vector<double> peaksHz(const std::vector<float>& x, int n, double loHz, double hiHz, int count) {
     const Spectrum s = spectrum(x, n);
     std::vector<std::pair<double, double>> pk;
@@ -39,11 +36,11 @@ static double hzOf(int16_t tune) { return 440.0 * std::pow(2.0, (tune * 0.1 - 69
 
 struct Bound {
     const char* name;
-    double peakLo, peakHi;     // dBFS at velocity 127
-    double centLo, centHi;     // Hz, power-weighted, first 200 ms
+    double peakLo, peakHi;   // dBFS at velocity 127
+    double centLo, centHi;   // Hz, power-weighted, first 200 ms
     double pitchLo, pitchHi;   // Hz, the strongest spectral peak over the first 500 ms (0: not bounded)
     double decayLo, decayHi;   // ms to -60 dB
-    double peakMs;             // the peak lands within this many ms of the hit
+    double peakMs;   // within this many ms of the hit
 };
 static const Bound kBounds[] = {
     {"TOM",     -8,   -0.5, 100,  600,  80,  250,  200,  800, 5},
@@ -81,7 +78,7 @@ static void testDescriptor() {
     checkDescriptor(d);
     CHECK(d.nParams == modal::kParams);
     CHECK((d.flags & kOneObject) && (d.flags & kMono) && d.arenaBytes == 0);
-    // design §4: a body's structure is sampled per hit, never smooth
+    // a body's structure is sampled per hit, never smooth
     for (const ListenPoint& p : d.listen) CHECK(!p.name || !(p.modes & kSmooth));
     for (int i = 0; i < modal::kPresetCount; ++i)
         for (int k = 0; k < d.nParams; ++k) CHECK(d.params[k].lo <= modal::kPresets[i].v[k] && modal::kPresets[i].v[k] <= d.params[k].hi);
@@ -105,7 +102,7 @@ static void testPreset(const Bound& b, bool update) {
     CHECK_IN(dec * 1000.0, b.decayLo, b.decayHi, "decay ms");
     CHECK_IN(dec, 0.9 * tail, 1.1 * tail, "decay against the descriptor");
     if (b.pitchHi > 0) CHECK(!pk.empty() && pk[0] >= b.pitchLo && pk[0] <= b.pitchHi);
-    if (std::strcmp(b.name, "MARIMBA") == 0) {   // the bar is tuned: its strongest peak is the note, and note +12 moves it an octave
+    if (std::strcmp(b.name, "MARIMBA") == 0) {   // the bar is tuned: its strongest peak is the note
         const double tuned = hzOf(v[modal::TUNE]);
         CHECK(!pk.empty() && std::fabs(cents(pk[0], tuned)) <= 50);
         enginehost::Lane up(modal::kDesc, v);
@@ -113,35 +110,31 @@ static void testPreset(const Bound& b, bool update) {
         CHECK(!p2.empty() && std::fabs(cents(p2[0], 2 * tuned)) <= 50);
     }
     checkHit(modal::kDesc, v, x, dec, tail, 1.5f);
-    // MODAL_DUMP=prefix: the raw float render of each preset, for comparing the host's with the WASM build's
+    // MODAL_DUMP=prefix: each preset's raw float render, to compare the host's with the WASM build's
     if (const char* dump = std::getenv("MODAL_DUMP")) {
         if (FILE* f = std::fopen((std::string(dump) + "_" + fileName(b.name) + ".f32").c_str(), "wb")) { std::fwrite(x.data(), sizeof(float), x.size(), f); std::fclose(f); }
     }
     checkGolden(fileName(b.name), x, tail, update);
 }
 
-// The TOM's bend: the pitch starts above where it settles.
 static void testBend() {
-    // measured on one pitch (STRETCH 0 puts every mode on TUNE), where zero crossings read the pitch alone
+    // STRETCH 0 puts every mode on TUNE, so zero crossings read the pitch alone
     int16_t v[modal::kParams];
     std::memcpy(v, presetValues(modal::kDesc, "TOM"), sizeof v);
     v[modal::STRETCH] = 0;
     const std::vector<float> x = enginehost::hitOnce(modal::kDesc, v, ms(500));
     const double early = pitchHz(x, 0.002, 0.030), late = pitchHz(x, 0.200, 0.400);
     std::printf("  TOM pitch %.0f Hz in the first 30 ms, %.0f Hz from 200 ms\n", early, late);
-    CHECK(early > late * std::pow(2.0, 0.5 / 12.0));   // at least half a semitone of drop
+    CHECK(early > late * std::pow(2.0, 0.5 / 12.0));   // half a semitone
     CHECK_IN(late, 80, 250, "TOM settled pitch Hz");
     v[modal::BEND] = 0;
     const std::vector<float> y = enginehost::hitOnce(modal::kDesc, v, ms(500));
-    // the late window sits inside the tail: a hit ends at -60 dB (engines/EngineDsp.h kTailEnd), ~350 ms for this TOM
+    // inside the tail: a hit ends at -60 dB (engines/EngineDsp.h kTailEnd), ~350 ms for this TOM
     CHECK(std::fabs(cents(pitchHz(y, 0.002, 0.030), pitchHz(y, 0.150, 0.300))) < 25);
 }
 
-// Every listen point moves what it names, is sampled per hit (moving it mid-hit changes nothing), and is clean at the ends of its range.
-// A value from outside its knob's range must not hold the audio block for ever (a write torn by a kit landing can leave an engine one that
-// another engine's knob could hold). BEND far over its two octaves made the body turn faster than RISE's search for its rubs could count:
-// these three sounds, each from a song played with such values, never came back from their first hit. A hit that does not return is ended
-// by the clock, and the test with it.
+// A write torn by a kit landing can leave a value outside its knob's range; BEND far over made the body turn faster than RISE's search can count, and
+// these three never returned. The alarm ends such a hit.
 static void testRiseEnds() {
     static const int16_t kNeverEnded[][modal::kParams] = {
         {850, -52, 4, 144, 2, 500, 500, 110, 0, 36, 3050, 1000, 0, 193, 677, 168},
@@ -153,12 +146,11 @@ static void testRiseEnds() {
     int16_t v[modal::kParams];
     std::memcpy(v, presetValues(modal::kDesc, "WOOD"), sizeof v);
     v[modal::RISE] = 200;
-    for (const int bend : {241, 2400, 32767, -32768}) {   // (just past its range, and the ends of what a value can hold)
+    for (const int bend : {241, 2400, 32767, -32768}) {
         v[modal::BEND] = (int16_t)bend;
         CHECK(enginehost::hitOnce(modal::kDesc, v, ms(100)).size() == (size_t)ms(100));
     }
-    // ... and the search itself: a turn of no length, of less than none, of none at all, and one too short to count to. Its rubs then come a
-    // pulse's width apart, and a turn a body can have is counted as it always was.
+    // Turns of no length, less than none, NaN, and too short to count to get rubs a pulse's width apart
     exciter::Patch p;
     exciter::compile({500, 150, 10, 300, 0, 200, 0, 0}, kSr, p);
     for (const float period : {0.0f, -3.0f, std::nanf(""), 1e-9f, 1.0f / 2048.0f}) {
@@ -181,16 +173,16 @@ static void testRiseEnds() {
 static void testListens() {
     const int16_t* tom = presetValues(modal::kDesc, "TOM");
     const double d0 = decay60(enginehost::hitOnce(modal::kDesc, tom, ms(3000)));
-    CHECK(decay60(hitWith(tom, ms(3000), {{0, -1.0f}})) < 0.35 * d0);       // DECAY -1: a quarter
-    CHECK(decay60(hitWith(tom, ms(3000), {{0, 0.5f}})) > 1.5 * d0);         // DECAY +0.5: twice
+    CHECK(decay60(hitWith(tom, ms(3000), {{0, -1.0f}})) < 0.35 * d0);   // a quarter
+    CHECK(decay60(hitWith(tom, ms(3000), {{0, 0.5f}})) > 1.5 * d0);   // twice
     const double c0 = centroid(enginehost::hitOnce(modal::kDesc, tom, ms(200)), ms(200));
-    CHECK(centroid(hitWith(tom, ms(200), {{1, 1.0f}}), ms(200)) > 1.1 * c0);  // POSITION to the edge: thinner
-    CHECK(centroid(hitWith(tom, ms(200), {{2, 1.0f}}), ms(200)) > 1.1 * c0);  // HARDNESS up: brighter
-    CHECK(centroid(hitWith(tom, ms(200), {{2, -1.0f}}), ms(200)) < 0.9 * c0); // HARDNESS down: darker
+    CHECK(centroid(hitWith(tom, ms(200), {{1, 1.0f}}), ms(200)) > 1.1 * c0);   // to the edge: thinner
+    CHECK(centroid(hitWith(tom, ms(200), {{2, 1.0f}}), ms(200)) > 1.1 * c0);
+    CHECK(centroid(hitWith(tom, ms(200), {{2, -1.0f}}), ms(200)) < 0.9 * c0);
     const int16_t* mar = presetValues(modal::kDesc, "MARIMBA");
     const std::vector<double> up = peaksHz(hitWith(mar, ms(500), {{3, 1.0f}}), ms(500), 30, 20000, 1);
-    CHECK(!up.empty() && std::fabs(cents(up[0], 2 * hzOf(mar[modal::TUNE]))) <= 50);   // TUNE +1: an octave
-    // per hit: a listen that moves after the hit's first render leaves that hit as it was
+    CHECK(!up.empty() && std::fabs(cents(up[0], 2 * hzOf(mar[modal::TUNE]))) <= 50);   // an octave
+    // a listen that moves after the first render leaves that hit as it was
     {
         enginehost::Lane L(modal::kDesc, tom);
         L.strike(127);
@@ -204,14 +196,14 @@ static void testListens() {
     for (float e : {-1.0f, 1.0f})
         for (int p = 0; p < modal::kPresetCount; ++p) {
             enginehost::Lane L(modal::kDesc, modal::kPresets[p].v);
-            for (int i = 0; i < 4; ++i) L.mod.listen[i] = e;   // (BOUNCE brings more hits, each on the last one's ring: StrikeKnobs.h bounds those)
+            for (int i = 0; i < 4; ++i) L.mod.listen[i] = e;   // BOUNCE brings more hits, each on the last one's ring: StrikeKnobs.h bounds those
             const std::vector<float> y = enginehost::play(L, {{0, 127, 60}, {ms(100), 127, 96}}, ms(600));
             CHECK(allClean(y));
             CHECK_IN(peakOf(y), 0, 1.0, "peak with every other listen at an end");
         }
 }
 
-// A re-strike adds to the body that is still ringing (no declick, no cut), and the level stays bounded under a fast roll.
+// A re-strike adds to the body that is still ringing: no declick, no cut
 static void testRestrike() {
     for (int p = 0; p < modal::kPresetCount; ++p) {
         const int16_t* v = modal::kPresets[p].v;
@@ -224,10 +216,9 @@ static void testRestrike() {
         CHECK(allClean(roll));
         CHECK_IN(peakOf(roll) / peakOf(one), 0.9, 2.0, "roll peak over a single hit's");
         CHECK_IN(lineDb(peakOf(roll)), -120, -0.3, "roll peak dBFS (no clipping in a roll)");
-        // the body keeps ringing: just before the second hit, the roll equals the single hit
         CHECK(std::memcmp(roll.data(), one.data(), (size_t)step * sizeof(float)) == 0);
     }
-    // a re-strike that locks a higher TUNE (fewer modes under Nyquist) lets the old upper modes ring out cleanly
+    // a higher TUNE has fewer modes under Nyquist
     int16_t lo[modal::kParams], hi[modal::kParams];
     std::memcpy(lo, presetValues(modal::kDesc, "BELL"), sizeof lo);
     std::memcpy(hi, lo, sizeof hi);
@@ -242,7 +233,6 @@ static void testRestrike() {
     CHECK(allClean(y));
 }
 
-// Shed rungs lower cost() and stay clean; the cost model sits under the gate; two lanes' noise differs; stretch 0 is one pitch.
 static void testShedAndLanes() {
     for (int p = 0; p < modal::kPresetCount; ++p) {
         enginehost::Lane L(modal::kDesc, modal::kPresets[p].v);
@@ -284,7 +274,7 @@ static void testIdList() {
     CHECK(e.empty());
 }
 
-// NOISE TONE, with NOISE at half: each end moves the sound its own way by some 5 dB, heard against the other end
+// NOISE at half; each end is heard against the other
 static void testNoiseTone() {
     const auto tilt = [](const char* preset, int tone, double split, double top) {   // dB: what is over `split` Hz against what is under it
         std::vector<int16_t> v(engines::presetValues(modal::kDesc, preset), engines::presetValues(modal::kDesc, preset) + modal::kDesc.nParams);

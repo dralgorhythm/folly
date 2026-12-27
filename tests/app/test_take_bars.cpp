@@ -1,5 +1,4 @@
-// REC with BARS (docs/RECORDING.md): a take that begins and ends on the song's bar lines, goes round before it is kept, and comes back from its lane in time and as
-// loud as it was heard. The panel, the instrument and the recorder as the board runs them, with a line input that plays what the test says.
+// REC with BARS (docs/RECORDING.md): a take keeps the song's bar lines and comes back in time and as loud as it was heard.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +26,7 @@ static void ok(bool c, const std::string& m) {
 
 namespace {
 constexpr int kBlock = 32, kRate = 44100;
-constexpr int kLane = 9;   // the take's
+constexpr int kLane = 9;
 
 struct Services : HostServices {
     audio::Recorder recorder;
@@ -51,7 +50,7 @@ struct Services : HostServices {
         c.autoCapture = s.autoCapture != 0;
         c.bars = s.need ? kRecBars[s.bars] : 0;
         c.late = (uint8_t)late;
-        c.stopSeconds = 0.01f;   // AUTO STOP as it was left: it has no say in bars
+        c.stopSeconds = 0.01f;   // AUTO STOP has no say in bars
         c.rate = kRate;
         recorder.start(room.data(), (uint32_t)room.size(), c);
         return true;
@@ -92,7 +91,7 @@ struct Player {
     Services sv;
     std::unique_ptr<audio::Instrument> inst{new audio::Instrument};
     std::unique_ptr<Ui> ui;
-    std::vector<float> out;   // the left ear, everything since the start
+    std::vector<float> out;
     uint32_t samples = 0;
 
     explicit Player(int bpm = 100) {
@@ -152,14 +151,13 @@ double loud(const float* x, size_t n) {
     return 10.0 * log10(s / (double)n + 1e-20);
 }
 
-// Two bars of the song, taken, heard, kept, and heard again from the lane
 void twoBars(int main, int level, bool second = false, int swingAfter = 30, bool card = false) {
     Player p;
     p.pj->master = (uint8_t)main;
-    defaultFx(p.pj->fx);   // (what the song goes through it would go through twice)
+    defaultFx(p.pj->fx);   // what the song goes through it would go through twice
     p.pj->swing = 30;
     p.pj->sounds[kLane].colour[engines::colour::LEVEL] = (int16_t)level;
-    p.pj->sounds[kLane].colour[engines::colour::REVERB] = 600;   // the lane as another sound left it
+    p.pj->sounds[kLane].colour[engines::colour::REVERB] = 600;   // as another sound left it
     const int bar = kRate * 60 * 4 / 100;
     p.ui->keyDown(Key::Play);
     p.ui->keyUp(Key::Play);
@@ -179,10 +177,10 @@ void twoBars(int main, int level, bool second = false, int swingAfter = 30, bool
 
     const size_t done = p.out.size();
     p.run(10.0);
-    // the take sounds in place of the song, and the same again two bars later
+    // it sounds in place of the song, and the same again two bars later
     std::vector<int16_t> take(p.sv.room.begin(), p.sv.room.begin() + 2 * bar);
     const std::vector<int16_t> heard = take;
-    size_t line = done;   // its first frame: found by its sound
+    size_t line = done;   // its first frame, found by its sound
     double best = 1e9;
     for (size_t at = done - kBlock; at < done; ++at) {
         double d = 0.0;
@@ -206,7 +204,7 @@ void twoBars(int main, int level, bool second = false, int swingAfter = 30, bool
     const Sound& now = p.pj->sounds[kLane];
     ok(now.engine == core::unit::Sampler && audio::sounds::pagesOf(now)[lanePageIndex(PG_SLC)][SLC_MODE] == SLICE_SYNC, "three bars: the lane has it, on SYNC: " + p.said());
     ok(kSliceBeats[audio::sounds::pagesOf(now)[lanePageIndex(PG_SLC)][SLC_BEATS]] == 8, "as eight beats");
-    if (began % 32) std::rotate(take.begin(), take.begin() + bar, take.end());   // (it began on the loop's second bar)
+    if (began % 32) std::rotate(take.begin(), take.begin() + bar, take.end());   // it began on the loop's second bar
     ok(began % 32 == (second ? 16 : 0), "which bar it began on");
     ok(!now.mute && p.pj->sounds[0].mute, "the lanes that were in it are muted");
     p.pj->swing = (uint8_t)swingAfter;
@@ -229,7 +227,6 @@ void twoBars(int main, int level, bool second = false, int swingAfter = 30, bool
     if (!card) ok(!memcmp(&p.pj->sounds[kLane], &was, sizeof was) && !memcmp(&p.pj->grounds[1].lanes[kLane], &head, sizeof head), "one UNDO brings the old lane back");
 }
 
-// The song stops in the middle: what there is stays a take, and is in no bars
 void stopped() {
     Player p;
     p.key(Key::Play);
@@ -243,12 +240,11 @@ void stopped() {
     p.key(Key::Ok);
     ok(audio::sounds::pagesOf(p.pj->sounds[kLane])[lanePageIndex(PG_SLC)][SLC_MODE] != SLICE_SYNC, "and it is a sample like another");
 
-    // stopped, REC is as it was before BARS
     p.key(Key::Rec);
     ok(p.ui->recSettings().need == 0 && !p.sv.recorder.bars() && p.sv.recorder.state() == audio::Recorder::Capturing, "stopped, the sound starts the take: " + p.said());
 }
 
-// The line input comes late: the take begins and ends that much after the lines, and is heard on them
+// The line input comes late: the take is shifted by that much
 void lineIn() {
     Player p(120);
     p.sv.late = 96;
@@ -273,7 +269,6 @@ void lineIn() {
     p.key(Key::Rec);
     ok(p.sv.recorder.state() == audio::Recorder::Idle && p.said().find("FEWER BARS") != std::string::npos, "eight bars do not fit: " + p.said());
 
-    // BARS turned while it waits: the wait is for those
     p.ui->turn(7, -2);
     p.run(0.05);
     p.key(Key::Rec);
@@ -295,7 +290,6 @@ void lineIn() {
     ok(p.sv.recorder.state() == audio::Recorder::Idle && p.said() == "REC DISARMED", "HOME gives the wait up: " + p.said());
 }
 
-// One lane alone, taken: kept on another it plays alone in its place
 void solo() {
     Player p;
     p.key(Key::Play);
@@ -316,10 +310,10 @@ void solo() {
 }
 
 
-// Kept in the very moment between its end and the line where it begins again: it goes on, the recorder alone
+// Kept between its end and the line where it begins again: the recorder alone
 void turnedAtItsEnd() {
     static audio::Recorder r;
-    constexpr int kBars = 4 * kBlock;   // a bar of four blocks
+    constexpr int kBars = 4 * kBlock;   // four blocks
     static int16_t room[3 * kBars];
     audio::Recorder::Config c;
     c.source = audio::Recorder::Output;
@@ -330,10 +324,10 @@ void turnedAtItsEnd() {
         BarNow now;
         now.playing = true;
         if (b % 4 == 0) now.at = 0, now.bar = b / 4;
-        for (int i = 0; i < kBlock; ++i) l[i] = rr[i] = b / 4 % 2 ? 0.25f : 0.5f;   // each bar of the two its own
+        for (int i = 0; i < kBlock; ++i) l[i] = rr[i] = b / 4 % 2 ? 0.25f : 0.5f;   // the two bars differ
         r.block(nullptr, l, rr, kBlock, now);
     };
-    int b = 4;   // on the loop's second bar
+    int b = 4;
     while (r.state() != audio::Recorder::Done) block(b++);
     while (b % 8 != 4) block(b++);
     r.fromTheTop();
@@ -345,7 +339,6 @@ void turnedAtItsEnd() {
     ok(right, "kept at the very end of a round, it goes on from the next bar");
 }
 
-// Every slice map in use: the take is a plain sample, and the lane keeps its steps
 void mapsFull() {
     Player p;
     for (; p.lib->count < kSliceMaps; ++p.lib->count) p.lib->items[p.lib->count] = p.lib->items[0];
@@ -374,7 +367,7 @@ int main() {
     mapsFull();
     solo();
     twoBars(100, 0);
-    twoBars(127, -400, true);   // (a lane far down in the mix)
+    twoBars(127, -400, true);   // far down in the mix
     twoBars(100, 0, true, 0);   // SWING goes on moving it
     twoBars(100, 0, false, 30, true);   // a card on the table, which lifts
     stopped();

@@ -1,6 +1,5 @@
-// How many voices the instrument's real content asks of the shared pools (S03 #130): every factory project, DEMO V0 and the board's
-// stress project, 32 bars each from the top, on the voices as the board plays them. Prints each project's peak and fails if a pool ever
-// had to steal (a steal is an audible change from the per-part voices before the pools: it would need a reason).
+// How many voices real content asks of the shared pools: every factory project, DEMO V0 and the board's stress project, 32 bars each.
+// Prints each peak and fails if a pool had to steal, which is heard.
 #include <stdio.h>
 #include <string.h>
 

@@ -1,7 +1,5 @@
-// Traffic (W08): the stream's bounds (TrafficBounds.h) per preset over 3 seeds, the contract rules (channel gap, velocity,
-// Energy subset, CYCLE loops, Mischief re-rolls), the model's own rules (a car never runs into the one ahead, knob turns keep
-// the ring whole), the face and the scene on a garbled copy, hit goldens (every preset x Mischief 0 and 48 x 3 seeds x 16
-// bars) and the host cost per tick. The same binary runs under WASM (node) against the same golden file.
+// Traffic's bounds (TrafficBounds.h), contract, road model, face and hit goldens. WASM (node) runs the same binary's source against the
+// same golden file.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -30,7 +28,7 @@ static const uint8_t* preset(int p) { return traffic::kPreset[p].knobs; }
 static const char* name(int p) { return traffic::kPreset[p].name; }
 static const traffic::State& stateOf(const Slot& s) { return *reinterpret_cast<const traffic::State*>(s.state); }
 
-// The ring is whole: cars on distinct cells of the road, in order round it (the gaps add up to the free cells).
+// Cars on distinct cells, in order round the road: the gaps add up to the free cells.
 static bool ringWhole(const traffic::State& st) {
     if (st.n < 1 || st.n > traffic::kMaxCars || st.road < traffic::kMinRoad || st.road > traffic::kMaxRoad) return false;
     int free = 0;
@@ -74,8 +72,7 @@ static Run run(const uint8_t* knobs, uint32_t seed, int bars, uint8_t mischief =
 
 static int perFlagPerBar(const Run& r, int flags, int bars) { return (int)r.hits.size() / (flags * bars); }
 
-// "With no noise it is a fixed loop": the road's state repeats; the free-flowing presets loop from the start, in
-// ROAD / gcd(ROAD, LIMIT) steps.
+// With no noise the road repeats: the free-flowing presets from the start, in ROAD / gcd(ROAD, LIMIT) steps.
 static void testFixedLoop() {
     for (int p = 0; p < traffic::kPresets; ++p)
         for (uint32_t seed : kSeeds) {
@@ -176,7 +173,6 @@ static void testContract() {
     CHECK(traffic::kDesc.stateBytes <= cap::kWorldBytes && traffic::kDesc.channels <= cap::kWorldChannels, "caps");
 }
 
-// Turning every knob, every step, through its whole travel: the ring stays whole, nothing is dropped, cars keep the gap.
 static void testKnobSweep() {
     Slot s;
     start(s, &traffic::kDesc, kSeeds[2], preset(traffic::kRingRoad));
@@ -203,13 +199,12 @@ static void testKnobSweep() {
     for (int ch = 0; ch < traffic::kChannels; ++ch) CHECK(groove::minSameChannelGap(all, ch) >= bounds::kMinSameChannelGap, "sweep ch %d gap", ch);
 }
 
-// Energy: a pass's rank is its car's, so every rank sounds, and a lower Energy hears fewer of the same passes.
+// A hit's rank is its car's, so a lower Energy hears a subset of the same passes.
 static void testEnergySubset() {
     const Run r = run(preset(traffic::kRingRoad), kSeeds[1], bounds::kBars);
     int ranks[cap::kRanks] = {};
     for (const groove::Hit& h : r.hits) ++ranks[h.rank];
     for (int k = 0; k < cap::kRanks; ++k) CHECK(ranks[k] > 0, "no hits of rank %d", k);
-    // A hit's rank is a pure function of its car, so a lower Energy hears a subset of the same passes (the host's threshold).
 }
 
 static void testRingSilence() {
@@ -237,7 +232,6 @@ static void testCycleLoops() {
     CHECK(a != b, "Mischief 64 with CYCLE 2: loops identical");
 }
 
-// The demo deputy's additions (2026-12-21).
 static int span(const std::vector<uint16_t>& v, size_t a, size_t b) {
     const auto lo = std::min_element(v.begin() + a, v.begin() + b), hi = std::max_element(v.begin() + a, v.begin() + b);
     return (int)*hi - (int)*lo;
@@ -247,7 +241,6 @@ static void testDeputyAdditions() {
     constexpr size_t kWin = bounds::kReadingWindowBars * cap::kStepsPerBar;
     constexpr int kMove = bounds::kReadingMovePct * 65535 / 100;
     for (uint32_t seed : kSeeds) {
-        // Energy subset, exact: the hits at rank <= r are those at rank <= r + 1 less the rank r + 1 ones, same ticks and channels.
         const Run e = run(preset(traffic::kRushHour), seed, bounds::kBars, bounds::kJamMischief);
         for (int r = 0; r + 1 < cap::kRanks; ++r) {
             Hits lo, hi;
@@ -260,18 +253,15 @@ static void testDeputyAdditions() {
                 if (j < lo.size() && lo[j].tick == h.tick && lo[j].channel == h.channel) ++j;
             CHECK(j == lo.size() && lo.size() <= hi.size(), "seed %u: Energy %d is not a subset of %d", seed, r, r + 1);
         }
-        // Each reading moves >= 15% over 8 bars (Rush Hour with Mischief); SPREAD in every 8 bars.
         for (size_t w = 0; w + kWin <= e.tension.size(); w += kWin) {
             CHECK(span(e.spread, w, w + kWin) >= kMove, "Rush Hour seed %u: SPREAD moved %d in bars %zu..", seed, span(e.spread, w, w + kWin), w / 16);
             CHECK(span(e.tension, w, w + kWin) >= kMove, "Rush Hour seed %u: TENSION moved %d in bars %zu..", seed, span(e.tension, w, w + kWin), w / 16);
             CHECK(span(e.phase, w, w + kWin) >= kMove, "Rush Hour seed %u: PHASE moved %d in bars %zu..", seed, span(e.phase, w, w + kWin), w / 16);
         }
-        // Free flow at Mischief 0: TENSION exactly 0.
         for (int p : {(int)traffic::kLane, (int)traffic::kRingRoad}) {
             const Run f = run(preset(p), seed, bounds::kBars);
             CHECK(*std::max_element(f.tension.begin(), f.tension.end()) == 0, "%s seed %u: a car stopped in free flow", name(p), seed);
         }
-        // Velocity carries speed.
         uint8_t k[kKnobs];
         memcpy(k, preset(traffic::kRushHour), kKnobs);
         int mean[2] = {};
@@ -300,7 +290,7 @@ static void testFace() {
     gfx::Canvas c(arena, sizeof arena);
     uint8_t k[kKnobs];
     memcpy(k, preset(traffic::kRushHour), kKnobs);
-    k[traffic::kCars] = 127;   // the most cars: the dearest scene
+    k[traffic::kCars] = 127;
     Slot s;
     start(s, &traffic::kDesc, 3, k);
     s.mischief = 64;
@@ -333,7 +323,7 @@ static void testFace() {
         }
         CHECK(lit > 0, "the face drew nothing");
     }
-    // cars move inside a step, not once a step: a quarter of the way through it the scene has changed, with no flag, sheep or step in between
+    // cars move inside a step: a quarter of the way through, with no flag, sheep or step in between
     uint32_t sig[2][gfx::kHeight / 20 * (gfx::kWidth / 32)];
     k[traffic::kCars] = 0;   // one car
     start(s, &traffic::kDesc, 3, k);

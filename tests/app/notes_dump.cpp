@@ -1,23 +1,12 @@
-// Plays the songs the firmware ships through the sequencer on the host and writes down every note it starts: one line a note,
-//   lane tick pitch sampler
-// `tick` is the note's musical tick since PLAY (NoteStart::tick), `pitch` what the instrument is handed (a synth lane: the MIDI note, the
-// scale already applied; a sampler lane: semitones from the sample's pitch), `sampler` which of the two it is. The lines stand in the order
-// the sequencer hands the notes over.
-//   notes_dump <out dir> [scenario ...]      (no scenario: all of them)
-// writes <out dir>/<scenario>/<song>-g<ground>.notes for every song and each of its Grounds that plays anything (Ground 0 is the first), and
-// prints a line of counts for each file. Songs: the 35 Starters by their card number (as render_song's STARTER), then demo (DemoSet's
-// project, each Ground), demosong (the same as its song row, once through: demosong-row.notes), default, demov0, exact and stress.
-// Scenarios, each set before PLAY (kScenarios below): home, key+2, key+7, scale-swap, scale-pent, base+1, root+12, root+3, wander, fill.
-// Environment: ONLY=<song> one song; BARS=<n> how long a Ground plays (32); VIA=instrument the notes as the whole Instrument is handed
-// them, its audio rendered and thrown away (slow: a check that the sequencer alone plays the same, which it does).
-// The card: KITS=<folder> its kit files (content/made/kits, which the build target card_kit_files makes) and SAMPLES=<folder> its sample
-// packs (content/packs). With both, each Starter that names a card kit is played on it as well, as a device with the card plays it, its
-// loops cut into slices as the panel cuts them when the kit lands: <card number>k. And DEMO with the card's drums on it: demok, demosongk.
-//
-// Where the notes are taken: app::NoteSink::noteOn (app/Sequencer.h), the one door the sequencer hands every note start through, to the
-// instrument on the board and to a MIDI export's collector (app/MidiExport.cpp). Nothing here reads or writes a step: a project is built
-// by the firmware's own builders and only its key, scale, lane heads, progression and transport are touched, so this file compiles
-// whatever a step stores.
+// Plays the shipped songs through the sequencer on the host and writes every note it starts, one a line: lane tick pitch sampler
+//   `tick` since PLAY; `pitch` a MIDI note with the scale applied (a synth lane) or semitones from the sample's pitch (a sampler lane)
+//   notes_dump <out dir> [scenario ...]      (none: all of kScenarios)
+// writes <out dir>/<scenario>/<song>-g<ground>.notes for each Ground that plays anything (0 is the first) and prints a line of counts a file.
+// Songs: the Starters by card number (as render_song's STARTER), demo, demosong (its row once through), default, demov0, exact, stress.
+// Environment: ONLY=<song>; BARS=<n> how long a Ground plays (32); VIA=instrument the notes as the whole Instrument gets them (slow; the same).
+//   KITS=<folder> the card's kits (content/made/kits, build target card_kit_files) and SAMPLES=<folder> its packs (content/packs): with both, each
+// Starter that names a card kit is played on it too (<card number>k), and DEMO with the card's drums (demok, demosongk).
+// Nothing here reads or writes a step, so this file compiles whatever a step stores.
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -53,7 +42,7 @@ using namespace app;
 namespace {
 
 constexpr double kRate = 44100.0;
-constexpr int kBlock = 32;   // the board's block
+constexpr int kBlock = 32;
 constexpr int kRow = -1;     // the song row, not a Ground
 
 struct Note {
@@ -69,7 +58,7 @@ struct Tape {
     }
 };
 
-// The sequencer alone: every start is taken, and each gets an end of its own, as a voice gives it
+// Each start gets an end of its own, as a voice gives it.
 class Listener : public NoteSink {
    public:
     explicit Listener(Tape& t) : tape_(t) {}
@@ -85,7 +74,6 @@ class Listener : public NoteSink {
     int32_t next_ = 0;
 };
 
-// The whole instrument, with an ear at its door
 class Heard : public audio::Instrument {
    public:
     Tape* tape = nullptr;
@@ -95,17 +83,16 @@ class Heard : public audio::Instrument {
     }
 };
 
-// ---- the songs
 enum Kind { kStarter, kDemo, kDemoSong, kDefault, kDemoV0, kExact, kStress };
 struct Song {
     std::string id;
     Kind kind;
     uint16_t card;
     const char* name;
-    bool onCard = false;   // with the card's kits and samples
+    bool onCard = false;
 };
 
-SampleLib& factoryLib() {   // the samples a device with no card has
+SampleLib& factoryLib() {
     static SampleLib* lib = nullptr;
     static std::vector<int16_t> store;
     if (!lib) {
@@ -116,8 +103,8 @@ SampleLib& factoryLib() {   // the samples a device with no card has
     return *lib;
 }
 
-// The card's samples (SAMPLES): the built-in ones, then every WAV of every pack under <pack>/Sample/<folder>/, by its path on the card
-// (<folder>/<file>), sorted as the card's index is, each folder with its TAGS.TXT. As tests/app/KitSpec.h reads a file (16 bit, mono).
+// The card's samples (SAMPLES): the built-in ones, then every WAV of <pack>/Sample/<folder>/ by its path on the card, sorted as the card's index
+// is, each folder with its TAGS.TXT. 16 bit, mono.
 SampleLib* gCard = nullptr;
 std::vector<std::string> list(const std::string& dir) {
     std::vector<std::string> names;
@@ -153,7 +140,7 @@ void readSamples(const std::string& packs) {
         const std::vector<uint8_t> b = bytesOf(files[i].path);
         const auto rd = [&](size_t at, int n) { uint32_t v = 0; for (int k = 0; k < n && at + (size_t)k < b.size(); ++k) v |= (uint32_t)b[at + (size_t)k] << (8 * k); return v; };
         uint32_t rate = 0;
-        std::vector<int16_t>* x = new std::vector<int16_t>;   // (kept: the library points into it)
+        std::vector<int16_t>* x = new std::vector<int16_t>;   // kept: the library points into it
         for (size_t at = 12; at + 8 <= b.size(); at += 8 + rd(at + 4, 4) + (rd(at + 4, 4) & 1)) {
             if (!memcmp(&b[at], "fmt ", 4) && rd(at + 8, 2) == 1 && rd(at + 10, 2) == 1 && rd(at + 22, 2) == 16) rate = rd(at + 12, 4);
             if (!memcmp(&b[at], "data", 4)) for (size_t k = 0; k + 1 < rd(at + 4, 4); k += 2) x->push_back((int16_t)rd(at + 8 + k, 2));
@@ -170,7 +157,7 @@ void readSamples(const std::string& packs) {
             it.data = x->data();
             it.role = SampleLib::roleOfFolder(files[i].folder.substr(files[i].folder.rfind('/') + 1).c_str());
         }
-        if (i + 1 == files.size() || files[i + 1].folder != files[i].folder) {   // the folder's last: its tags
+        if (i + 1 == files.size() || files[i + 1].folder != files[i].folder) {
             const std::vector<uint8_t> t = bytesOf(files[i].folder + "/TAGS.TXT");
             if (!t.empty()) lib.applyTags((int)first, lib.count, (const char*)t.data(), t.size());
             first = (size_t)lib.count;
@@ -181,7 +168,7 @@ void readSamples(const std::string& packs) {
     if (lib.count == factoryLib().count) exit(2);
 }
 
-// As the panel cuts a sliced lane's sample when its kit lands (Ui::cutSlices; tests/app/card_kit.cpp cut)
+// As Ui::cutSlices does when a kit lands.
 void cut(Project& pj, const SampleLib& lib) {
     static SliceMap m;
     for (int l = 0; l < cap::kLanes; ++l) {
@@ -198,7 +185,6 @@ void cut(Project& pj, const SampleLib& lib) {
     }
 }
 
-// The card's kits (KITS), or none
 KitBank* gKits = nullptr;
 void readKits(const char* folder) {
     std::vector<std::string> names;
@@ -251,9 +237,9 @@ std::vector<Song> songs() {
 const SampleLib& libOf(const Song& s) { return s.onCard ? *gCard : factoryLib(); }
 
 bool made(const Song& s, Project& pj) {
-    setSampleLib(s.onCard ? gCard : nullptr);   // what a builder finds samples in (DEMO's card drums): none without the card, as render_song
+    setSampleLib(s.onCard ? gCard : nullptr);   // where a builder finds samples: none without the card, as render_song
     switch (s.kind) {
-        case kStarter:   // as render_song's STARTER and PROJECTS' row; on the card, with its kit (pj.kit: it took a factory kit after all)
+        case kStarter:   // as PROJECTS' row (pj.kit: it took a factory kit after all)
             makeNewProject(pj);
             if (!dealStarter(pj, s.card, 0, true, s.onCard ? gKits : nullptr) || (s.onCard && pj.kit)) return false;
             if (s.onCard) cut(pj, *gCard);
@@ -268,8 +254,7 @@ bool made(const Song& s, Project& pj) {
     return false;
 }
 
-// The song, built; with SAVE=<folder> also kept there as a song file, and with LOAD=<folder> read back from the file another build kept there:
-// what a song saved by that build plays in this one.
+// SAVE=<folder> also keeps the song as a file, LOAD=<folder> reads back what another build kept there.
 bool build(const Song& s, Project& pj) {
     if (!made(s, pj)) return false;
     static std::vector<uint8_t> file(1u << 20);
@@ -292,7 +277,6 @@ bool build(const Song& s, Project& pj) {
     return true;
 }
 
-// ---- the scenarios: what is changed before PLAY
 const char* const kScenarios[] = {"home", "key+2", "key+7", "scale-swap", "scale-pent", "base+1", "root+12", "root+3", "wander", "fill"};
 
 int scaleNamed(const char* name) {
@@ -317,11 +301,10 @@ void change(const std::string& sc, Project& pj) {
     else if (sc == "root+12") { for (Ground& g : pj.grounds) for (LaneHead& h : g.lanes) h.root = (uint8_t)clampTo(h.root + 12, lim::kRoot); }
     else if (sc == "root+3") { for (Ground& g : pj.grounds) for (LaneHead& h : g.lanes) h.root = (uint8_t)clampTo(h.root + 3, lim::kRoot); }
     else if (sc == "wander") { for (Ground& g : pj.grounds) g.prog.wander = 60; }
-    // home and fill change nothing here: FILL is held while it plays (Run::fill)
+    // home and fill change nothing here (Run::fill)
 }
 
-// FILL goes down so that it lands on the first step of bar 3 and up so that it lands on the first step of bar 5 (bars from 1): posted as
-// the FILL key posts it (Ui.cpp: a landing on the Step grid), once the step before has begun.
+// FILL lands on the first step of bar 3 and lifts on that of bar 5, posted as the key posts it (Ui.cpp) once the step before has begun.
 struct FillHand {
     bool on = false, down = false, up = false;
     void look(Transport& tp) {
@@ -331,24 +314,23 @@ struct FillHand {
     }
 };
 
-int rowBars(const Project& pj) {   // the song row once through
+int rowBars(const Project& pj) {
     int bars = 0;
     for (int s = 0; s < pj.rowLen; ++s) bars += pj.row[s].times * pj.grounds[pj.row[s].ground < kGrounds ? pj.row[s].ground : 0].bars;
     return bars;
 }
 
-// Plays `pj` from PLAY: Ground `ground` round and round, or the row (kRow), for `bars` bars and one more, so that what leans or strums
-// over the last line is in. What falls in the bars asked for is kept.
+// Ground `ground` round and round, or the row (kRow), for one bar more than `bars`, so what leans or strums over the last line is in.
 void play(Project& pj, const SampleLib& lib, int ground, int bars, bool fill, bool whole, Tape& tape) {
     tape.notes.clear();
     tape.end = (uint32_t)bars * core::kTicksPerBar;
     Transport* tp = new Transport;
-    if (ground == kRow) { tp->songPlaying = 1; tp->startRow = 0; }   // (as a MIDI export starts the row)
+    if (ground == kRow) { tp->songPlaying = 1; tp->startRow = 0; }   // as a MIDI export starts the row
     else tp->pat = (uint8_t)ground;
     FillHand hand;
     hand.on = fill;
     const int32_t last = (bars + 1) * cap::kStepsPerBar;
-    const long most = (long)((bars + 2) * 4 * 60.0 / lim::kBpm.lo * kRate / kBlock);   // the slowest tempo there is: nothing runs for ever
+    const long most = (long)((bars + 2) * 4 * 60.0 / lim::kBpm.lo * kRate / kBlock);   // at the slowest tempo there is: nothing runs for ever
     if (whole) {
         Heard* inst = new Heard;
         inst->tape = &tape;
@@ -364,7 +346,7 @@ void play(Project& pj, const SampleLib& lib, int ground, int bars, bool fill, bo
         delete inst;
     } else {
         Listener sink(tape);
-        HitRing* ring = new HitRing;   // (the instrument's sequencer has one: what a card that plays hits again reads)
+        HitRing* ring = new HitRing;   // a card that plays hits again reads it
         Sequencer* seq = new Sequencer(pj, *tp, sink);
         seq->setSampleRate(kRate);
         seq->setHitRing(ring);
@@ -398,7 +380,7 @@ int main(int argc, char** argv) {
         fprintf(stderr, "\n  ONLY=<song>  BARS=<n>  VIA=instrument  KITS=<content/made/kits> SAMPLES=<content/packs>\n");
         return 2;
     }
-    shippedPresets();   // the library, as the card would give it (render_song's first line)
+    shippedPresets();   // as the card would give it (render_song's first line)
     projectFileInit();
     slicerInit();
     if (!getenv("KITS") != !getenv("SAMPLES")) { fprintf(stderr, "KITS and SAMPLES go together: a card has both\n"); return 2; }
@@ -427,13 +409,12 @@ int main(int argc, char** argv) {
         for (const Song& s : songs()) {
             if (only && s.id != only) continue;
             if (!build(s, pj)) { fprintf(stderr, "%s: could not be built\n", s.id.c_str()); ok = false; continue; }
-            // its Grounds that play anything, before a scenario changes it; the row is one file
             std::vector<int> grounds;
             if (s.kind == kDemoSong) grounds.push_back(kRow);
             else for (int g = 0; g < kGrounds; ++g) if (!groundEmpty(pj, pj.grounds[g])) grounds.push_back(g);
             if (grounds.empty()) { fprintf(stderr, "%s: no Ground plays anything\n", s.id.c_str()); ok = false; }
             for (int g : grounds) {
-                build(s, pj);   // a new copy each time: a run may write the project (a card, a kit, the row)
+                build(s, pj);   // a run may write the project
                 change(sc, pj);
                 const int len = g == kRow ? rowBars(pj) : bars;
                 play(pj, libOf(s), g, len, sc == "fill", whole, tape);
@@ -448,7 +429,7 @@ int main(int argc, char** argv) {
                     lanes |= 1u << n.lane;
                 }
                 if (fclose(f) != 0) { perror(path.c_str()); return 1; }
-                char how[cap::kLanes + 1] = {};   // each lane's lens, by its id (a build from before the lens: its PITCH)
+                char how[cap::kLanes + 1] = {};   // each lane's lens, by its id
                 for (int l = 0; l < cap::kLanes; ++l) {
                     const app::LaneHead& h = pj.grounds[g == kRow ? 0 : g].lanes[l];
 #if __has_include("app/Spelling.h")

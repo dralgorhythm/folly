@@ -1,5 +1,5 @@
-// board::Knob (firmware/src/board/Knob.h) against a model of the panel's encoders: contacts that bounce, A and B unevenly apart, and an audio
-// interrupt that holds the sampling off for part of every block. A turn must arrive whole, never backwards.
+// board::Knob (firmware/src/board/Knob.h) against a model of the panel's encoders: contacts that bounce, A and B unevenly apart,
+// and an audio interrupt that holds the sampling off for part of every block.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -16,8 +16,8 @@ namespace {
 constexpr double kBlock = 32 / 44099.8;   // seconds: one audio block
 struct Edge { double at; int line; bool level; };
 
-// `turns` a second for a second, clockwise or not. `apart`: B's edge after A's, in cycles (0.25 = even). `bounce`: seconds a contact chatters at 1 turn/s;
-// it slides over its edge faster in a faster turn.
+// `turns` a second for a second. `apart`: B's edge after A's, in cycles (0.25 = even). `bounce`: seconds a contact chatters at
+// 1 turn/s, less in a faster turn.
 std::vector<Edge> spin(double turns, bool right, double apart, double bounce, unsigned seed) {
     std::mt19937 rng(seed);
     const auto in = [&](double lo, double hi) { return std::uniform_real_distribution<>(lo, hi)(rng); };
@@ -70,7 +70,7 @@ void turnsArriveWhole() {
         for (double load : {0., .35, .6, .9}) for (unsigned seed = 1; seed <= 8; ++seed) {
             const Got g = read(spin(turns, right, apart, bounce, seed), right, load);
             const int want = (int)(24 * turns) * (right ? 1 : -1);
-            // At 90% load the samples come 0.7 ms apart: past 6 turns a second that is slower than uneven contacts switch, and only the way matters
+            // At 90% load the samples come 0.7 ms apart: past 6 turns a second uneven contacts switch faster, and only the way matters.
             const int slack = load > .6 && turns > 6 ? std::abs(want) / 4 : 1;
             if (std::abs(g.sum - want) <= slack && g.back == 0) continue;
             if (++failures <= 20) std::printf("FAIL %.1f turns/s %s, B %.2f after A, bounce %.1f ms, audio %.0f%%, seed %u: %d detents of %d, %d backwards\n",
@@ -78,7 +78,7 @@ void turnsArriveWhole() {
         }
 }
 
-// Resting on an edge that chatters, for a second: nothing moves. Then one line dead: nothing moves, and the counts say which.
+// Resting on an edge that chatters, with the other line dead: the counts say which.
 void restAndDeadLine() {
     board::Knob k;
     k.start(2);

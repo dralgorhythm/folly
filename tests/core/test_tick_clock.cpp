@@ -1,5 +1,4 @@
-// core/TickClock.h: the one tick -> sample map. Swing stretches the even step and squeezes the odd one; a tempo change
-// at a step line is continuous and leaves the positions before it where they were.
+// core/TickClock.h: the one tick -> sample map.
 #include <math.h>
 
 #include "Check.h"
@@ -30,18 +29,18 @@ int main() {
     ok(order, "ticks stay in order through the swung steps");
 
     c.start(0, 0.0, L, 20);
-    c.setTempoAt(3, L / 2, 20);   // twice the tempo from step 3 (odd: it starts late, as the old map put it)
+    c.setTempoAt(3, L / 2, 20);   // twice the tempo from step 3 (odd: it starts late)
     ok(near(c.sampleOfStep(3), 3.2 * L) && near(c.sampleOfStep(4), 3.2 * L + 0.4 * L) && near(c.sampleOfStep(5), 3.2 * L + 0.4 * L + 0.6 * L),
        "a tempo change at a step line is continuous; the steps after it are at the new length");
     ok(near(c.sampleOf(at(2, 0.5)), 2 * L + 0.6 * L), "a position before the change keeps the old map (a note that started before it)");
-    c.setTempoAt(3, L / 4, 0);   // a second edit before step 3 plays: it replaces the first, the map before stays
+    c.setTempoAt(3, L / 4, 0);   // a second edit before step 3 plays
     ok(near(c.sampleOfStep(3), 3.2 * L) && near(c.sampleOf(at(2, 0.5)), 2.6 * L) && near(c.sampleOfStep(4), 3.2 * L + L / 4),
        "a second edit at the same step replaces the first");
     ok(c.anchorStep() == 3 && near(c.stepSamples(), L / 4) && c.swingPct() == 0, "the anchor in force");
 
     c.start(0, 0.0, L, 0);
     c.setTempoAt(4, L, 0);
-    c.setTempoAt(2, L / 2, 0);   // behind the anchor: clamped up to step 4, so nothing before it moves
+    c.setTempoAt(2, L / 2, 0);   // behind the anchor
     ok(c.anchorStep() == 4 && near(c.sampleOfStep(3), 3 * L) && near(c.sampleOfStep(5), 4 * L + L / 2), "a step behind the anchor is clamped up to it");
 
     c.start(100, 0.0, L, 10);

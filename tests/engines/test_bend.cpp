@@ -1,8 +1,4 @@
-// C3's bend (ModIn::bend, octaves; W100): the MIDI wheel's, and what a mover on PITCH adds. One test over every engine, by its kBends flag:
-//   - an engine without the flag changes no sample for any bend;
-//   - an engine with it moves a note that already sounds: the spectrum after the bend is the unbent one's, moved along by the bend, within
-//     25 cents;
-//   - a bend gliding between its ends, past what the wheel asks, stays clean on every preset.
+// ModIn::bend, in octaves, on every engine.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -17,9 +13,8 @@ using namespace enginehost;
 
 namespace {
 
-constexpr int kBefore = kSeg * 64, kAfter = 16384;   // the bend comes 23 ms into the note; what follows is what is measured
+constexpr int kBefore = kSeg * 64, kAfter = 16384;   // the bend comes 23 ms into the note; what follows is measured
 
-// A held note, bent by `oct` from kBefore on: what it plays from there.
 std::vector<float> bent(const EngineDesc& d, const int16_t* v, float oct) {
     Lane L(d, v);
     NoteEvent ev{};
@@ -32,7 +27,7 @@ std::vector<float> bent(const EngineDesc& d, const int16_t* v, float oct) {
     return x;
 }
 
-// The spectrum over log frequency, 10 cents a bin from 60 Hz, as the ear weighs it: the square root of the magnitude.
+// Log frequency, 10 cents a bin from 60 Hz; the square root of the magnitude, as the ear weighs it.
 constexpr double kLow = 60.0, kBinCents = 10.0;
 constexpr int kBins = 800;
 std::vector<double> logSpectrum(std::vector<float> x) {
@@ -50,7 +45,6 @@ std::vector<double> logSpectrum(std::vector<float> x) {
     return s;
 }
 
-// How far b lies above a, in cents: where the two spectra agree best.
 double movedCents(const std::vector<float>& a, const std::vector<float>& b) {
     const std::vector<double> A = logSpectrum(a), B = logSpectrum(b);
     double best = -1.0;
@@ -67,7 +61,7 @@ double movedCents(const std::vector<float>& a, const std::vector<float>& b) {
     return at * kBinCents;
 }
 
-// A preset of each engine with a pitch to follow.
+// One with a pitch to follow.
 const char* tuned(const EngineDesc& d) {
     static const struct { UnitId id; const char* preset; } kRows[] = {
         {core::unit::Drum, "TOM"}, {core::unit::Metal, "COWBELL"}, {core::unit::Fm, "BELL"}, {core::unit::Modal, "MARIMBA"},

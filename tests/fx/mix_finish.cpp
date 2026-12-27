@@ -1,5 +1,4 @@
-// The mix's own colour and the way from DELAY to REVERB (#1242): DRIVE, BITS and RATE (fx/MixGrit.h) off are bit for bit nothing, a knob turned fast
-// never clicks and DRIVE keeps the level; INTO REVERB off changes nothing, up it feeds REVERB with what DELAY gives back, and with no echo it costs none.
+// DRIVE, BITS, RATE (fx/MixGrit.h) and INTO REVERB: off they are bit for bit nothing, and a fast turn never clicks.
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -29,14 +28,14 @@ struct Rig {
     int at = 0;
     explicit Rig(bool delay) {
         app::defaultFx(f);
-        f.send[0][0] = delay ? 127 : 0;   // (send slot A holds DELAY)
+        f.send[0][0] = delay ? 127 : 0;   // send slot A holds DELAY
         s->setLaneLines(lines.data(), 1);
         s->init(kSr);
         for (float& g : gain) g = 1.0f;
         s->apply(f, 120);
     }
     void turn(int i, int to) { f.punch[i] = (int16_t)to; s->apply(f, 120); }
-    // a low tone (its own steps are small: a click stands out) for `sounding` seconds, then silence; both ears' samples one after the other
+    // a low tone (its own steps are small: a click stands out) for `sounding` seconds, then silence; both ears one after the other
     template <class Each> std::vector<float> play(float sounding, float seconds, float amp, Each each) {
         std::vector<float> out;
         const int blocks = (int)(seconds * kSr) / kBlock;
@@ -105,7 +104,6 @@ void testInto() {
     ok(turned < 1.2f * most, "INTO REVERB thrown between its ends never clicks");
 }
 
-// The rest of EQ, and FILTER's KEEP LOW and GRIT MIX: each does what it says, at rest nothing runs, and none clicks however fast it is turned
 struct Voice { float hz, side; };   // side: the right ear against the left, -1 all width
 std::vector<float> ring(Rig& g, Voice v, float seconds, const std::function<void(int)>& each = {}) {
     std::vector<float> out;
@@ -150,7 +148,7 @@ void testLows() {
         for (size_t i = late; i < a.size(); ++i) same &= n[i] == a[i], between &= std::fabs(h[i] - 0.5f * (a[i] + w[i])) < 0.004f;
         ok(same && between, "GRIT MIX at 0 is the sound without BITS, and half way is half of each");
     }
-    {   // all of it back at rest: the section has nothing to do
+    {
         Rig g(false);
         for (const int i : {kPunchLowCut, kPunchTilt, kPunchMonoLow, kPunchKeepLow}) g.turn(i, kTop);
         ring(g, {110.0f, 0.5f}, 0.2f);
@@ -171,7 +169,7 @@ void testLows() {
     }
 }
 
-// A lane's sample that is no sane number is left out of the mix, and only that one: the section asks four at a time.
+// Only the bad sample is left out of the mix, though the section asks four at a time.
 void testBadSamples() {
     constexpr int kN = 32, kP = fx::FxSection::kSounds;
     auto s = std::make_unique<fx::FxSection>();

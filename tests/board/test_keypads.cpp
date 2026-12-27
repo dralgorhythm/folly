@@ -1,6 +1,5 @@
-// The keys as the board reads them: board/Input.cpp itself, on a model of its three port expanders (MCP23017 data sheet: the first change on a port since it
-// was last read is held in INTF and INTCAP, the line goes low until INTCAP or GPIO is read), with main-loop passes of any length. A tap is a press and a
-// release however long the pass it falls in (#1626), and a key whose contacts bounce is one press and one release.
+// board/Input.cpp on a model of its MCP23017s: a tap is one press and one release, whatever the main-loop pass and the bounce. The first change on a
+// port since it was last read is held in INTF and INTCAP, and the line stays low until INTCAP or GPIO is read.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -19,7 +18,7 @@
 namespace {
 double now = 0;   // ms
 struct Change { double at; int pad, bit; bool down; };
-std::vector<Change> changes;   // by time
+std::vector<Change> changes;
 size_t next = 0;
 
 struct Expander {
@@ -32,7 +31,7 @@ struct Expander {
         const bool low = intf[0] | intf[1];
         intf[p] = m;
         intcap[p] = pins[p];
-        if (!low) board::input.onKeypadInterrupt(pad);   // (INTA and INTB are one line: only its fall is an interrupt)
+        if (!low) board::input.onKeypadInterrupt(pad);   // INTA and INTB are one line: only its fall is an interrupt
     }
     uint8_t read(int reg) {
         const int p = reg & 1;
@@ -52,7 +51,7 @@ void until(double t) {
 int fails = 0;
 }  // namespace
 
-// The bus itself never sticks on this model: freeing one is board/Recovery.cpp's, and ctest `recovery` holds that
+// the bus never sticks here: ctest `recovery` holds freeing one
 namespace board {
 RecoveryStats recoveryStats;
 bool i2cReady(I2cBus) { return true; }
@@ -69,7 +68,7 @@ HAL_StatusTypeDef HAL_I2C_Mem_Read(I2C_HandleTypeDef*, uint16_t addr, uint16_t r
 
 namespace {
 struct Lost { int unheard = 0, doubled = 0; };
-// `taps` taps of `held` ms, one every two seconds, in passes of `pass` ms; `bounce`: the contacts chatter for that long at each end
+// all in ms, a tap every two seconds; `bounce`: how long the contacts chatter at each end
 Lost play(double pass, double held, double bounce, int taps, uint32_t seed) {
     std::mt19937 rng(seed);
     const auto dice = [&](double most) { return most * (double)(rng() >> 8) / (double)(1u << 24); };
@@ -113,7 +112,7 @@ int main() {
     for (const double pass : {1.0, 8.0, 23.0, 69.0, 176.0, 449.0})
         for (const double held : {30.0, 50.0, 80.0, 120.0})
             for (const double bounce : {0.0, 6.0}) {
-                if (pass < 6 && bounce > 0) continue;   // (a loop faster than the contacts settle reads each of their edges)
+                if (pass < 6 && bounce > 0) continue;   // a loop faster than the contacts settle reads each of their edges
                 const Lost l = play(pass, held, bounce, 200, (uint32_t)(pass * 1000 + held + bounce));
                 if (!l.unheard && !l.doubled) continue;
                 ++fails;

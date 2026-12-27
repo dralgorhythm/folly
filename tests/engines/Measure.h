@@ -1,6 +1,5 @@
-// What the engine tests measure, shared by every tests/engines/test_<engine>.cpp: the checks, the sound measures its kBounds are written
-// in, and the 16-bit WAV goldens. Header-only: each test is its own executable.
-// Decay is the time to -60 dB from the peak. The centroid is weighted by power: by magnitude, a decaying tone's skirts pull it up.
+// What every tests/engines/test_<engine>.cpp shares: checks, the measures kBounds are written in, WAV goldens. Header-only: each test is
+// its own executable.
 #pragma once
 #include <cctype>
 #include <cmath>
@@ -30,19 +29,17 @@ static int gFail = 0, gChecks = 0;
         if (!(v_ >= (lo) && v_ <= (hi))) { ++gFail; std::printf("FAIL %s:%d  %s = %g, bound [%g, %g]\n", __FILE__, __LINE__, what, v_, (double)(lo), (double)(hi)); } \
     } while (0)
 
-// Files next to this source (the folder glob in tests/CMakeLists.txt passes no paths).
+// The folder glob in tests/CMakeLists.txt passes no paths.
 inline std::string here() {
-    std::string f = __FILE__;   // this header sits next to the tests
+    std::string f = __FILE__;
     const size_t k = f.find_last_of('/');
     return k == std::string::npos ? std::string(".") : f.substr(0, k);
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Measures
+// ---- measures
 inline int ms(double t) { return (int)std::lround(t * 0.001 * kSr); }
 inline double dbfs(double a) { return 20.0 * std::log10(a > 1e-12 ? a : 1e-12); }
-// The peak bounds are a velocity-127 hit's from when level followed velocity in a line; dsp::velGain puts such a hit this much higher, over a
-// normal one's unmoved level (floats: nothing clips before the master limiter), so the bounds are held against the hit less it.
+// kBounds' peaks are for a level that follows velocity in a line; velGain puts a velocity-127 hit this much higher.
 constexpr double kAccentGain = 1.27;   // dsp::velGain(127)
 inline double lineDb(double peak) { return dbfs(peak / kAccentGain); }
 inline double peakOf(const std::vector<float>& x, int* at = nullptr) {
@@ -56,7 +53,7 @@ inline double maxJump(const std::vector<float>& x, int from, int to) {
     for (int i = from < 1 ? 1 : from; i < to && i < (int)x.size(); ++i) j = std::fmax(j, std::fabs((double)x[i] - x[i - 1]));
     return j;
 }
-// Seconds until the last sample at or above 1e-3 of the peak (-60 dB).
+// Seconds from the start until the last sample within 60 dB of the peak.
 inline double decay60(const std::vector<float>& x) {
     const double thr = 1e-3 * peakOf(x);
     int last = 0;
@@ -85,8 +82,7 @@ inline void fft(std::vector<std::complex<double>>& a) {
     }
 }
 struct Spectrum { std::vector<double> mag; double hzPerBin; };
-// The window keeps the attack whole and fades the last quarter out (a cosine taper): cutting a hit that still sounds at the window's end
-// would add a broadband edge that is in the measurement, not in the sound.
+// Fades the last quarter out: cutting a hit that still sounds adds a broadband edge.
 inline Spectrum spectrum(const std::vector<float>& x, int n) {
     size_t N = 1;
     while (N < (size_t)n) N <<= 1;
@@ -102,9 +98,8 @@ inline Spectrum spectrum(const std::vector<float>& x, int n) {
     for (size_t i = 0; i < N / 2; ++i) s.mag[i] = std::abs(a[i]);
     return s;
 }
-// Spectral centroid over the first `n` samples, weighted by power (energy): where the sound's energy sits. The magnitude-weighted form is
-// printed beside it; it is not used as a gate, because the 1/f skirts of any decaying low tone pull it toward Nyquist (a pure 47 Hz kick body
-// reads about 300 Hz and a tom about 700 Hz that way).
+// Hz, weighted by power. By magnitude it is printed but no gate: a decaying low tone's 1/f skirts pull it up (a pure 47 Hz kick body reads
+// about 300 Hz).
 inline double centroid(const std::vector<float>& x, int n, bool byMagnitude = false) {
     const Spectrum s = spectrum(x, n);
     double num = 0, den = 0;
@@ -114,7 +109,7 @@ inline double centroid(const std::vector<float>& x, int n, bool byMagnitude = fa
     }
     return den > 0 ? num / den : 0;
 }
-// Share of the energy (power) below `lo` Hz and above `hi` Hz.
+// Shares of the energy, 0..1.
 inline void energySplit(const std::vector<float>& x, int n, double lo, double hi, double& below, double& above) {
     const Spectrum s = spectrum(x, n);
     double tot = 0, b = 0, a = 0;
@@ -124,7 +119,7 @@ inline void energySplit(const std::vector<float>& x, int n, double lo, double hi
     }
     below = b / tot; above = a / tot;
 }
-// Frequency from upward zero crossings in [t0, t1) seconds.
+// From upward zero crossings; t0, t1 in seconds.
 inline double pitchHz(const std::vector<float>& x, double t0, double t1) {
     const int a = (int)(t0 * kSr), b = (int)(t1 * kSr);
     int first = -1, last = -1, count = 0;
@@ -132,7 +127,7 @@ inline double pitchHz(const std::vector<float>& x, double t0, double t1) {
         if (x[i - 1] < 0.0f && x[i] >= 0.0f) { if (first < 0) first = i; last = i; ++count; }
     return count > 1 ? (count - 1) * (double)kSr / (double)(last - first) : 0.0;
 }
-// Peaks of the 1 ms envelope in the first `untilMs`: a frame louder than every frame within 3 ms of it and above a quarter of the peak.
+// A 1 ms frame louder than every frame within 3 ms of it and above a quarter of the peak.
 inline std::vector<double> peaksMs(const std::vector<float>& x, double untilMs) {
     const int fr = ms(1.0), nf = (int)(untilMs + 4);
     std::vector<double> env((size_t)nf, 0.0);
@@ -153,8 +148,7 @@ inline bool allClean(const std::vector<float>& x) {
     return true;
 }
 
-// ---------------------------------------------------------------------------------------------------------------------------------
-// Goldens: 16-bit mono WAV, so they can be listened to. Tolerance 1e-3 (contract C3 rule 7: float output is toleranced; FMA alone moves 3e-4).
+// ---- goldens: 16-bit mono WAV, so they can be listened to. Tolerance 1e-3: float output differs by compiler (FMA alone moves it 3e-4).
 constexpr double kGoldenTol = 1e-3;
 inline bool writeWav(const std::string& path, const std::vector<float>& x) {
     FILE* f = std::fopen(path.c_str(), "wb");
@@ -184,10 +178,8 @@ inline bool readWav(const std::string& path, std::vector<float>& x) {
 }
 
 
-// The rows every engine preset holds (kernel bounds, "Across all presets"): clean, no DC, idle in time, the same every hit, segment sizes do
-// not matter, velocity, and a declicked re-strike. x is the preset's single hit at velocity 127; dec its measured -60 dB time in seconds.
+// x: the preset's single hit at velocity 127; dec: its measured -60 dB time, seconds.
 inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::vector<float>& x, double dec, double tail, float declickMs) {
-    // Clean: no NaN or denormal, no DC in the tail, idle within 1.5 x the decay.
     CHECK(allClean(x));
     {
         const int a = (int)(dec * 0.5 * kSr), z = (int)(dec * kSr);
@@ -207,7 +199,6 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         CHECK(idleAt > 0);
         CHECK_IN(idleAt / (double)kSr, 0, 1.5 * dec, "idle seconds (1.5 x decay)");
     }
-    // Same every hit; identical second run; segment sizes do not matter.
     {
         const int gap = (int)(tail * 1.6 * kSr) + 1000;
         enginehost::Lane L(d, v);
@@ -222,7 +213,7 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         const std::vector<float> seg = enginehost::play(S, {{0, 127, 60}}, (int)x.size(), {1, 3, 16, 7, 2, 11, 5, 16, 9});
         CHECK(std::memcmp(seg.data(), bare.data(), bare.size() * sizeof(float)) == 0);
     }
-    // Velocity: 64 is 10 to 16 dB under 127 (12 by dsp::velGain, more where a soft hit is also a darker one), and the level rises with velocity.
+    // 12 dB by dsp::velGain, more where a soft hit is also darker
     {
         const double p127 = peakOf(enginehost::hitOnce(d, v, ms(300), 127));
         const double p64 = peakOf(enginehost::hitOnce(d, v, ms(300), 64));
@@ -236,7 +227,7 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
         }
         CHECK(rising);
     }
-    // Re-strike: every 16th at 140 BPM, while it still sounds. No jump at a retrigger over 1.5 x the largest inside an undisturbed hit.
+    // every 16th at 140 BPM, while it still sounds
     {
         const double clean = maxJump(x, 1, (int)x.size());
         const int step = (int)std::lround(60.0 / 140.0 / 4.0 * kSr);
@@ -251,9 +242,7 @@ inline void checkHit(const engines::EngineDesc& d, const int16_t* v, const std::
     }
 }
 
-// Each engine's WAV goldens (golden/<engine>_*.wav, the file name's prefix) hold at most this many bytes together: the folder grows with
-// the registry, a fixed budget per engine instead of one cap renegotiated with every new engine (integrator, 2026-12-20). The exact tier
-// (exact_engines.cpp) hashes every engine bit for bit; these WAVs are the toleranced cross-target check you can listen to.
+// Exact tests are exact_engines.cpp's; these WAVs are the toleranced check you can listen to.
 constexpr uintmax_t kGoldenBytesPerEngine = 170 * 1024;
 inline uintmax_t goldenBytes(const std::string& engine) {
     uintmax_t total = 0;
@@ -265,11 +254,11 @@ inline uintmax_t goldenBytes(const std::string& engine) {
     return total;
 }
 
-// The golden, pinned only once the bounds hold: the first min(0.5 s, 1.1 x tail) of x against tests/engines/golden/<file>.wav.
+// The first min(0.5 s, 1.1 x tail) of x.
 inline void checkGolden(const std::string& file, const std::vector<float>& x, double tail, bool update) {
-    const int len = (int)std::fmin(ms(500), std::ceil(tail * 1.1 * kSr));   // at most 0.5 s: see kGoldenBytesPerEngine
+    const int len = (int)std::fmin(ms(500), std::ceil(tail * 1.1 * kSr));   // 0.5 s: see kGoldenBytesPerEngine
     std::vector<float> g(x.begin(), x.begin() + len);
-    for (float& s : g) s /= (float)kAccentGain;   // (a 16-bit file holds up to full scale)
+    for (float& s : g) s /= (float)kAccentGain;   // a 16-bit file holds up to full scale
     const std::string path = here() + "/golden/" + file + ".wav";
     const std::string engine = file.substr(0, file.find('_'));
     if (update) {
@@ -287,13 +276,12 @@ inline void checkGolden(const std::string& file, const std::vector<float>& x, do
         }
     }
     const uintmax_t bytes = goldenBytes(engine);
-    CHECK(bytes > 0);   // the folder was read (a target that cannot list it would pass the budget unseen)
+    CHECK(bytes > 0);   // a target that cannot list the folder would pass the budget unseen
     CHECK_IN((double)bytes, 0, (double)kGoldenBytesPerEngine, (engine + "'s golden WAV bytes (kGoldenBytesPerEngine)").c_str());
 }
 
-// Depth is a bias, not a gate (design section 11): an engine over cap::kFacesPerKey on a key, or with a kLive parameter off its key's first
-// face, prints a DEPTH line for the slice report and passes only with a row here. Each row is one sentence of reason; adding one needs a
-// reason in the pull request.
+// Depth is a bias, not a gate: more than cap::kFacesPerKey faces, or a kLive parameter off its key's first, passes with a row here and its
+// reason.
 struct DepthWaiver { const char* engine; const char* reason; };
 constexpr DepthWaiver kDepthWaivers[] = {
     {"CATHODE", "it keeps all 72 of its values (full fidelity), so GLOBAL is a fourth BODY face until its MIDI CH and CLOCK move to the project"},
@@ -304,7 +292,7 @@ inline const char* depthWaiver(const char* engine) {
     return nullptr;
 }
 
-// A parameter that has left its engine's pages: a file still holds its value, and nobody can turn it. Its id stays, and it changes nothing.
+// A parameter that has left its engine's pages: files still hold its value, and its id stays.
 struct Retired { const char* engine; const char* param; const char* reason; };
 constexpr const char* kMoversDoIt = "the lane's movers do it (W100)";
 constexpr Retired kRetired[] = {
@@ -315,9 +303,8 @@ inline bool retired(const char* engine, const char* param) {
     return false;
 }
 
-// A listen point's place among its engine's is stored: a mover aims at it by its index, in songs, kits and presets (app/Mover.h), and the content files by
-// its name (tools/movers.py). So the points are held like the knobs, to tests/core/ids/points.ids, which check_ids.py holds to main's: a point is appended,
-// never moved, renamed or put before another. `unit`: the engine's name.
+// A point's index is stored (app/Mover.h) and content files name it (tools/movers.py): append-only, held to tests/core/ids/points.ids,
+// which check_ids.py holds to main's. `unit`: the engine's name.
 inline std::vector<IdRow> pointRows(const char* unit, const engines::ListenPoint* pt) {
     std::vector<IdRow> r;
     std::string key = unit;
@@ -337,9 +324,7 @@ inline void checkPoints(const char* unit, const engines::ListenPoint* pt) {
     for (int i = 1; i < cap::kListenPoints; ++i) CHECK(!pt[i].name || pt[i - 1].name);   // no gap: a new point is the next one
 }
 
-// C3's descriptor rules (frozen at S11): caps, ranges, list names, pages over real parameters, every parameter on exactly one page (hard; one in kRetired on none), and
-// the depth bias above (reported; fails without a waiver row). The host's shared COLOUR page is face one of the Colour key, so an engine's own
-// Colour pages are deeper faces.
+// engines/Engine.h's rules. The host's shared COLOUR page is face one of the Colour key, so an engine's own Colour pages are deeper faces.
 inline void checkDescriptor(const engines::EngineDesc& d) {
     using namespace engines;
     CHECK(fitsCaps(d));
@@ -352,7 +337,7 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         if (p.list) for (int k = 0; k <= p.hi - p.lo; ++k) CHECK(p.list[k] != nullptr);
     }
     std::vector<int> onPage((size_t)d.nParams, 0);
-    int faces[] = {0, 0, 1};   // Excite, Body, Colour (the host's page is the Colour key's face one)
+    int faces[] = {0, 0, 1};   // the host's page is the Colour key's face one
     static_assert(sizeof faces / sizeof faces[0] == (int)Group::Colour + 1, "a face count per Group");
     int deep = 0;
     for (int pg = 0; pg < d.nPages; ++pg) {
@@ -366,7 +351,7 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
         }
     }
     std::vector<int> named((size_t)d.nPages, 0);
-    for (int pg = 0; pg < d.nPages; ++pg) {   // the page behind: another of this group, on neither side twice, and a name keeps its place
+    for (int pg = 0; pg < d.nPages; ++pg) {   // the page behind: of this group, on neither side twice, and a name keeps its place
         const int to = d.pages[pg].behind;
         if (to == kNoPage) continue;
         CHECK(to < d.nPages && to != pg);
@@ -398,7 +383,7 @@ inline void checkDescriptor(const engines::EngineDesc& d) {
                 CHECK(v == now || v == p.def || d.chord.isWhole(v));
             }
     }
-    for (int k = 0; k < d.presets.count; ++k) {   // needs and nameNow answer for every knob, in every preset, in words
+    for (int k = 0; k < d.presets.count; ++k) {
         const int16_t* v = d.presets.values(k);
         for (int i = 0; i < d.nParams; ++i) {
             const char* waits = d.needs ? d.needs(v, i) : nullptr;

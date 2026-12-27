@@ -1,6 +1,5 @@
-// PRISM's card banks (audio/WaveBanks.h, storage/Npk.h; N-C5): the pack reader refuses damaged files, the store loads one bank a call into a
-// slot the project does not name, a Ref dies the moment its slot is rewritten or let go, and a bank that fails its CRC is never resident.
-//   wave_banks_test [BANKS.NPK WAVETABLE_DIR]   with a baked pack (tools/bake_banks.cpp): its banks read back as the source waves
+// PRISM's card banks (audio/WaveBanks.h, storage/Npk.h): damaged packs, banks and slots under change.
+// wave_banks_test [BANKS.NPK WAVETABLE_DIR] also holds a baked pack (tools/bake_banks.cpp) to its source waves.
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +28,7 @@ struct MemSource : storage::NpkSource {
     }
 };
 
-// A pack of banks with the given ids; bank id's samples are (id * 7 + k) & 0x7FFF.
+// Bank id's samples are (id * 7 + k) & 0x7FFF.
 std::vector<uint8_t> pack(const std::vector<int>& ids) {
     const uint32_t n = (uint32_t)ids.size(), table = storage::kNpkHeader + n * storage::kNpkEntry;
     std::vector<uint8_t> o(table + n * WaveBanks::kSectionBytes, 0);
@@ -125,7 +124,7 @@ void testSlots() {
     for (int i = 0; i <= WaveBanks::kSlots; ++i) res += w.resident(ids[i]);
     ok(res == WaveBanks::kSlots && w.refused() == 10 + WaveBanks::kSlots, "a bank past the slots is refused; the others are resident");
     const WaveBanks::Ref first = w.find(10), second = w.find(11);
-    ids[0] = (int16_t)(10 + WaveBanks::kSlots + 1);   // the project drops bank 10 and takes another
+    ids[0] = (int16_t)(10 + WaveBanks::kSlots + 1);
     drain(w, ids, WaveBanks::kSlots);
     ok(w.resident(ids[0]) && !w.resident(10), "a bank the project no longer names gives its slot to one it does");
     ok(!w.live(first) && w.live(second), "the evicted bank's Ref is dead; a named one's stays live");
@@ -133,8 +132,8 @@ void testSlots() {
     delete &w;
 }
 
-// The audio interrupt can come at any instruction of a load: here it "comes" inside every read the load makes. It must never be handed the
-// slot being written (find), and a Ref to what the slot held must be dead from the first byte written (live).
+// The audio interrupt can come at any instruction of a load: here it "comes" inside every read. It must never be handed the slot being
+// written (find), and a Ref to its old bank must be dead before the first byte (live).
 struct ProbeSource : MemSource {
     const WaveBanks* w = nullptr;
     WaveBanks::Ref old;
@@ -157,10 +156,10 @@ void testPreempt() {
     w.attach(&m);
     int16_t ids[WaveBanks::kSlots];
     for (int i = 0; i < WaveBanks::kSlots; ++i) ids[i] = (int16_t)i;
-    drain(w, ids, WaveBanks::kSlots);   // every slot full
+    drain(w, ids, WaveBanks::kSlots);
     m.w = &w;
     m.old = w.find(0);
-    ids[0] = (int16_t)WaveBanks::kSlots;   // bank 0 goes, the new one takes its slot
+    ids[0] = (int16_t)WaveBanks::kSlots;
     m.loading = WaveBanks::kSlots;
     drain(w, ids, WaveBanks::kSlots);
     ok(m.probes >= 2, "the load was interrupted (each of its reads)");
@@ -185,7 +184,7 @@ void testNames() {
     delete &w;
 }
 
-void testWanted() {   // the main loop's list: each PRISM sound's BANK and O2 BANK once, never a built-in (-1) or another engine's value
+void testWanted() {
     static app::Project pj;
     memset(&pj, 0, sizeof pj);
     for (int p = 0; p < app::kSounds; ++p) { pj.sounds[p].engine = core::unit::Prism; pj.sounds[p].params[engines::prism::BANK] = pj.sounds[p].params[engines::prism::O2_BANK] = -1; }
@@ -201,7 +200,7 @@ void testWanted() {   // the main loop's list: each PRISM sound's BANK and O2 BA
     ok(n == 3 && ids[0] == 12 && ids[1] == 40 && ids[2] == 7, "each PRISM sound's card bank once; built-ins and other engines' values are not banks");
 }
 
-void testFuzz() {   // damaged packs: never a crash, never a resident bank that is not what the pack meant
+void testFuzz() {
     WaveBanks& w = *new WaveBanks;
     const std::vector<uint8_t> good = pack({1, 2});
     uint32_t seed = 12345;
@@ -229,9 +228,8 @@ void testFuzz() {   // damaged packs: never a crash, never a resident bank that 
     delete &w;
 }
 
-// A baked pack (tools/bake_banks.cpp) against its sources: frame 0 and the last frame of each bank, differenced back to a wave, match the
-// source's harmonics 1..127 sampled at each step (the baker integrates by summing those samples): correlation >= 0.999 (int16 rounding only).
-// Printed too: the frames whose energy is mostly above harmonic 127 (noise-like banks), which 256 samples cannot hold. A frame whose energy is mostly above harmonic 127 (noise-like banks) cannot be held in 256 samples: counted and printed.
+// Two frames of each bank, differenced back to a wave, against the source's harmonics 1..127 sampled at each step, as the baker sums them;
+// 0.999 allows int16 rounding. A noise-like frame, mostly above harmonic 127, cannot be held in 256 samples: only counted.
 void testBaked(const char* path, const char* srcDir) {
     struct FileSource : storage::NpkSource {
         FILE* f = nullptr;
@@ -270,7 +268,7 @@ void testBaked(const char* path, const char* srcDir) {
         for (int which = 0; which < 2; ++which) {
             const int16_t* q = r.frames + (which ? WaveBanks::kFrames - 1 : 0) * WaveBanks::kStride;
             const int16_t* s = src.data() + (size_t)(which ? frames - 1 : 0) * L;
-            // the source's harmonics 1..kLen/2-1, and the wave they make over each step (the difference of the integral)
+            // the source's harmonics 1..kLen/2-1
             constexpr int H = WaveBanks::kLen / 2 - 1, N = WaveBanks::kLen;
             double re[H + 1], im[H + 1], all = 0, kept = 0, mean = 0;
             for (int k = 0; k < L; ++k) mean += s[k];
@@ -285,14 +283,14 @@ void testBaked(const char* path, const char* srcDir) {
             double sxy = 0, sxx = 0, syy = 0;
             for (int i = 0; i < N; ++i) {
                 const double y = (double)(q[i + 1] - q[i]) * r.unscale * N;   // the wave, back from its integral
-                double x = 0;   // the band-limited source at the step (the baker sums the samples, as gen_prism_tables.py does)
+                double x = 0;
                 for (int h = 1; h <= H; ++h) { const double t = 2.0 * M_PI * h * i / N; x += re[h] * cos(t) + im[h] * sin(t); }
                 sxy += x * y; sxx += x * x; syy += y * y;
             }
             const double db = 10.0 * log10((kept + 1e-30) / (all + 1e-30));
             if (db < -1.0) { ++lossy; printf("bank %d frame %s: %+.1f dB kept (content above harmonic %d)\n", id, which ? "last" : "0", db, H); }
             if (sxx < 1e-6) continue;   // a silent frame
-            if (db < -20.0) continue;   // next to nothing under harmonic 128: int16 at the bank's scale is all that is left
+            if (db < -20.0) continue;   // int16 at the bank's scale is all that is left
             const double corr = sxy / sqrt(sxx * syy + 1e-30);
             if (getenv("WB_DUMP")) printf("bank %d frame %d corr %.5f kept %.1f\n", id, which, corr, db);
             if (corr < worstCorr) { worstCorr = corr; worst = id; }

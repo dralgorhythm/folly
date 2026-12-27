@@ -1,5 +1,4 @@
-// Each lane effect with every knob at one end or the other, and one of them set to its neighbour and back a block or two later, in all twelve keys (#1578):
-// what starts a change and takes it back at once is what a mover does at the edge of a step. Built with the address and undefined-behaviour checks.
+// Each lane effect with a knob set to its neighbour and back a block or two later, as a mover does at the edge of a step: not loud, not out of bounds
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +27,7 @@ int main() {
     long turns = 0;
     for (int e = 0; e < count(); ++e) {
         fx_ = at(e);
-        if (fx_->usesAmp) continue;   // (AMP's sound is the section's own, and tests/fx plays it)
+        if (fx_->usesAmp) continue;   // AMP's sound is the section's own, and tests/fx plays it
         std::vector<uint8_t> state(fx_->stateBytes), line(fx_->lineBytes);
         for (key_ = 0; key_ < kKeys; ++key_) for (int mix = 0; mix < kMixes; ++mix) {
             Song song{};
@@ -47,7 +46,7 @@ int main() {
             };
             for (turned_ = 0; turned_ < fx_->nParams; ++turned_) for (int gap = 1; gap <= 2; ++gap) {
                 const int16_t was = v_[turned_];
-                std::fill(state.begin(), state.end(), (uint8_t)0);   // (afresh, as a slot starts one, so that everything is at rest when the knob goes)
+                std::fill(state.begin(), state.end(), (uint8_t)0);   // as a slot starts one: at rest when the knob goes
                 std::fill(line.begin(), line.end(), (uint8_t)0);
                 fx_->start(state.data(), line.data(), kRate);
                 fx_->set(state.data(), v_, song);

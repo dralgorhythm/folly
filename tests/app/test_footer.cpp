@@ -1,6 +1,4 @@
-// The footer tells the truth (issues #2011, #2012). NEXT: what is drawn is laid beside what lands and when, with a real sequencer under the panel.
-// The place seat: every page keeps its name with REC on and with REC armed, and REC says it writes exactly where a lane key does.
-// Run: ctest --test-dir tests/build -R footer
+// The footer tells the truth: NEXT against what lands and when, every page's name kept with REC on, and REC said to write exactly where a lane key does
 #include <map>
 
 #include "ScreenStates.h"
@@ -27,10 +25,10 @@ const gfx::Canvas& drawn(Rig& r) {
     return *cv;
 }
 
-// NEXT as an eye reads it: each token, and the time it stands over (0: the beats, so the bar line). "+n" stands with the bar line's.
+// The time each token stands over (0: the beats, so the bar line). "+n" stands with the bar line's.
 std::map<std::string, int> next(Rig& r) {
     Marks tokens;
-    std::map<int, int> times;   // where a time begins, and how many bars
+    std::map<int, int> times;
     for (const auto& m : gfx::TextFit::marks(drawn(r), kRowTop, kRowFoot)) {
         if (m.at.x0 < kNextX || m.at.x0 > kNextX + 220) continue;
         const bool low = m.at.y0 > 457;
@@ -52,7 +50,7 @@ std::string said(const std::map<std::string, int>& n) {
     return s;
 }
 
-struct Stage : Rig {   // the demo, playing its first Ground of four bars, with a second song that can wait beside it, as on the board
+struct Stage : Rig {
     Project other, song;
     Kit staged{}, yours{};
     Stage(bool row = false) {
@@ -75,7 +73,7 @@ struct Stage : Rig {   // the demo, playing its first Ground of four bars, with 
     void chord() { ui->keyDown(Key::Info); ui->layerDown(3); ui->layerUp(3); ui->keyUp(Key::Info); }
     void card() { ui->keyDown(Key::Glob); ui->layerDown(0); ui->layerUp(0); ui->keyUp(Key::Glob); }
     void load() { tp.wires.set(app::Wire::SongChange, 1); midi::Control c; c.what = midi::Ctl::LoadSlot; c.index = 3; c.value = 0; ui->midiControl(c); sv.now += 1500; ui->tick(); }
-    // How many bar lines from now `there` comes true: 0 the next one, as the beats say; -1 not in ten bars
+    // Bar lines from now until `there` comes true: 0 the next one, -1 not in ten bars
     int lands(const std::function<bool()>& there) {
         const int from = tp.gstep / cap::kStepsPerBar;
         for (int bar = 1; bar <= 10; ++bar) {
@@ -88,7 +86,7 @@ struct Stage : Rig {   // the demo, playing its first Ground of four bars, with 
 };
 
 void nextIsTrue() {
-    {   // a Ground and a chord: each over its own time, with the row free and beside the embers
+    {
         Stage r;
         r.play(1); r.to(5);
         r.ground(); r.chord();
@@ -100,7 +98,7 @@ void nextIsTrue() {
         ok(then.size() == 1 && then.count("G2") && then.at("G2") == 3, "and the Ground is left, three bars off: " + said(then));
         ok(r.lands([&] { return r.tp.pat == 1; }) == 3, "it lands three bar lines on");
     }
-    {   // the same and a mute, with a card on the table: the soonest stands over the beats, and what does not fit is counted, over nothing
+    {   // the narrow seat, beside a card on the table
         Stage r;
         r.pj->hand[0] = cardId("D01");
         r.play(1); r.to(5);
@@ -110,7 +108,7 @@ void nextIsTrue() {
         const auto n = next(r);
         ok(n.count("IV") && !n.at("IV") && n.count("G2") && n.at("G2") == 3, "in the narrow seat the mute goes, which has its ring on the lanes: " + said(n));
     }
-    {   // with the row free, a chord, a Ground and more mutes than fit
+    {
         Stage r;
         r.play(1); r.to(5);
         r.ground(); r.chord(); r.muteKeys({1, 2, 3, 4, 5, 6, 7});
@@ -118,7 +116,7 @@ void nextIsTrue() {
         const auto n = next(r);
         ok(n.count("IV") && n.count("G2") && n.at("G2") == 4 && n.rbegin()->first != "" && n.begin()->first[0] == '+' && !n.begin()->second, "mutes are counted, over the beats, and the Ground stays: " + said(n));
     }
-    {   // a card on the table, two mutes and a Ground (the narrow seat again)
+    {
         Stage r;
         r.pj->hand[0] = cardId("D01");
         r.play(1); r.to(5);
@@ -128,7 +126,7 @@ void nextIsTrue() {
         const auto n = next(r);
         ok(n.count("G2") && n.at("G2") == 3, "the Ground is the last to go: " + said(n));
     }
-    for (const bool table : {false, true}) {   // a song: it lands on the bar line, and the Ground, the mute and the chord asked for before it never do
+    for (const bool table : {false, true}) {
         const std::string in = table ? " (a card on the table)" : "";
         Stage r;
         r.pj->hand[0] = cardId("D01");
@@ -145,7 +143,7 @@ void nextIsTrue() {
         r.to(r.tp.gstep + 5 * cap::kStepsPerBar);
         ok(r.pj->sounds[1].mute == m1 && r.tp.pat == 0, "the mute and the Ground never came" + in);
     }
-    {   // a song picked in the last slot waits for the end; what lands before it stands over its own time
+    {
         Stage r(true);
         r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
         r.play(1); r.to(4 * cap::kStepsPerBar + 3);
@@ -159,7 +157,7 @@ void nextIsTrue() {
         ok(r.tp.nextPat < 0 || (r.ui->toast() && has(r.ui->toast(), "NEXT SONG")), "a Ground asked for now would come too late, and the press says so");
         ok(r.lands([&] { return r.named("BARE"); }) == 2, "it lands at the end");
     }
-    for (const bool in : {true, false}) {   // a lane goes into a World, or comes out: on the bar line, and its token says which
+    for (const bool in : {true, false}) {
         Stage r;
         constexpr int kLane = 6;
         Ground& g = r.pj->grounds[0];
@@ -172,14 +170,14 @@ void nextIsTrue() {
         const char* const t = in ? "7 IN" : "7 OUT";
         ok(n.size() == 1 && n.count(t) && !n.at(t), std::string("NEXT has ") + t + ": " + said(n));
         ok(r.lands([&] { return r.tp.seat[kLane] == in; }) == 0 && !r.ui->waiting().any(), "and it is there on the bar line");
-        r.to((r.tp.gstep / cap::kStepsPerBar + 1) * cap::kStepsPerBar - 1);   // too late for the coming line: the one after it, and NEXT says so
+        r.to((r.tp.gstep / cap::kStepsPerBar + 1) * cap::kStepsPerBar - 1);   // too late for the coming line: the one after it
         if (in) g.lanes[kLane].over = 0; else intoWorld(g.lanes[kLane], 0, 0);
         const char* const back = in ? "7 OUT" : "7 IN";
         const auto late = next(r);
         ok(late.size() == 1 && late.count(back) && late.at(back) == 2, std::string("asked in the bar's last step, NEXT has ") + back + " in two bars: " + said(late));
         ok(r.lands([&] { return r.tp.seat[kLane] != in; }) == 2, "and that is when it is there");
     }
-    {   // a Round, and a Ground asked for after it: the Ground comes at the end of the Round's first
+    {   // the Ground comes at the end of the Round's first
         Stage r;
         r.key(Key::Glob); if (!r.ui->onSong()) r.key(Key::Right);
         r.play(1); r.to(5);
@@ -193,12 +191,12 @@ void nextIsTrue() {
     }
 }
 
-// Every page and face, by its own key and the arrows; and with nine dots, the whole mix's
+// with nine dots, the whole mix's too
 template <class F> void everyPage(F&& f) {
     std::vector<std::pair<Key, bool>> ways;
     for (int p = 0; p < (int)Place::Count; ++p) {
         const Key k = viewOf((Place)p).key;
-        if (k == Key::Rec) continue;   // (with nine dots it is the recorder of sound; alone it is REC)
+        if (k == Key::Rec) continue;   // with nine dots it is the recorder of sound; alone it is REC
         for (const bool all : {false, true}) if (!all || k == Key::Grit || k == Key::ModK || k == Key::Mixer) ways.push_back({k, all});
     }
     for (const auto& [k, all] : ways) for (int right = 0; right < 4; ++right) f([k = k, all = all, right](Rig& r) {
@@ -222,19 +220,19 @@ void recIsTrue() {
         uint32_t got[2] = {};
         bool says = false, picked = false;
         std::string page, words;
-        for (const bool rec : {false, true}) {   // the same key with REC and without: what differs is what REC wrote
+        for (const bool rec : {false, true}) {   // what differs is what REC wrote
             Rig r;
             makeDemo(*r.pj);
-            for (int l = 0; l < kLanes; ++l) if (l == 4 || l == r.ui->sel()) { setSource(r.lane(l), SRC_STEPS); r.lane(l).len = 16; }   // (a tap never takes a lane off its World: it says so)
+            for (int l = 0; l < kLanes; ++l) if (l == 4 || l == r.ui->sel()) { setSource(r.lane(l), SRC_STEPS); r.lane(l).len = 16; }   // a tap never takes a lane off its World: it says so
             r.play(300);
             open(r);
             if (r.ui->place() == Place::Count || r.ui->hushed()) return;
             page = viewOf(r.ui->place()).name;
             if (rec) { r.key(Key::Rec); r.sv.now += 1500; r.ui->tick(); says = r.ui->recWritesHere(); words = seat(r); }
-            picked = r.ui->place() == Place::Notes && r.ui->stepMode().picked();   // (there a key gives the hit its note, REC or not)
+            picked = r.ui->place() == Place::Notes && r.ui->stepMode().picked();   // there a key gives the hit its note, REC or not
             const uint32_t before = written(r);
             r.ui->layerDown(4); r.play(20); r.ui->layerUp(4); r.play(400);
-            if (rec) r.key(Key::Rec);   // (a take is written when it ends)
+            if (rec) r.key(Key::Rec);   // a take is written when it ends
             r.play(400);
             got[rec] = written(r) != before;
         }
@@ -266,9 +264,9 @@ void placeStays() {
             whole(s, "the place,");
             ok(has(s, r.ui->onChords() ? "HARMONY" : viewOf(r.ui->keyPlace()).name), in + "the page is named: " + s);
             if (r.ui->place() == Place::Step && !full) ok(has(s, r.ui->noteKeys() ? "NOTES" : "STEPS"), in + "and what the keys are: " + s);
-            for (const Key k : {Key::Mute, Key::Copy, Key::ModK}) {   // (FX last: let go on its own page, it leaves it)
+            for (const Key k : {Key::Mute, Key::Copy, Key::ModK}) {   // FX last: let go on its own page, it leaves it
                 r.ui->keyDown(k); r.sv.now += 300; r.ui->tick();
-                if (k == Key::Copy && !r.ui->verbName()) { r.ui->keyUp(k); continue; }   // (a page that copies its own thing)
+                if (k == Key::Copy && !r.ui->verbName()) { r.ui->keyUp(k); continue; }   // a page that copies its own thing
                 const std::string h = seat(r);
                 whole(h, "a held key,");
                 ok(has(h, k == Key::Mute ? "MUTE" : k == Key::ModK ? "THROW" : "COPY"), in + "the held key's job is named: " + h);

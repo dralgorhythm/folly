@@ -7,9 +7,9 @@
 #include <string>
 #include <vector>
 
-// An independent look at a card image: shares no code with FatFs or the firmware, and reports what a computer's disk check would object to. A lost
-// cluster (allocated, in no file) is counted and is not a problem: it wastes room and hurts nothing. Nor is a chain longer than its file (`longer`), which a
-// disk check trims: FatFs writes the chain before the size, so a power cut while a file grows leaves one. Only the rebuildable preset index may ever show this.
+// What a computer's disk check would object to, sharing no code with FatFs or the firmware. Not problems: a lost cluster (allocated, in no
+// file), and a chain longer than its file (`longer`), which a power cut leaves as FatFs writes the chain before the size. Only the
+// rebuildable preset index may show the second.
 struct FatAudit {
     std::vector<std::string> problems;
     std::map<std::string, std::vector<uint8_t>> files;

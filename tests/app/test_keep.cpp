@@ -1,5 +1,4 @@
-// KEEP THAT (issue 1482, RowMode::keepThat): what every lane of a Ground just played becomes the next empty Ground. Each Starter plays, is kept, and what was
-// kept is played beside what was heard: the same hits, at the same ticks, as hard. Then what it says when it can't, and its one UNDO.
+// KEEP THAT (RowMode::keepThat): the Ground that is kept has the hits that were heard, at the same ticks, as hard
 #include <algorithm>
 
 #include "TakeRig.h"
@@ -15,7 +14,7 @@ namespace {
 
 constexpr int kTicksPerBar = cap::kStepsPerBar * cap::kTicksPerStep;
 
-// One time round of `bars` bars that ends with step `last` of the run, as heard, each hit at its place in the Ground.
+// The round that ends with step `last` of the run, each hit at its place in the Ground
 std::vector<Heard::Hit> pass(const Rig& r, int last, int bars) {
     std::vector<Heard::Hit> v;
     const long round = (long)bars * kTicksPerBar;
@@ -41,7 +40,7 @@ void starter(Rig& r, int s) {
     r.sv.ring = &r.ring;
 }
 
-void toWorldForDot(Rig& r, int lane) {   // a busy World on it
+void toWorldForDot(Rig& r, int lane) {
     WorldSetup& w = r.pj->grounds[0].worlds[0];
     w.type = core::unit::Fireflies;
     for (uint8_t& k : w.knobs) k = 100;
@@ -51,11 +50,10 @@ void toWorldForDot(Rig& r, int lane) {   // a busy World on it
     h.channel = 0;
 }
 
-// Plays `r`'s Ground twice round and a step, keeps it on the SONG page, and plays what was kept from its own PLAY to the same step.
 struct Kept {
     std::vector<Heard::Hit> heard, kept;
     std::string said;
-    int to = -1;   // the Ground it went to
+    int to = -1;
 };
 Kept keep(Rig& r, const Project& was) {
     Kept v;
@@ -70,10 +68,10 @@ Kept keep(Rig& r, const Project& was) {
     Rig k;
     starter(k, 0);
     *k.pj = *r.pj;
-    k.pj->grounds[from] = r.pj->grounds[v.to];   // (from where it was: the slots stay out of it)
+    k.pj->grounds[from] = r.pj->grounds[v.to];
     k.home();
     k.key(Key::Play);
-    k.to(last + 2);   // (the same step: a chord is voiced from the one before it, so passes may differ by an inversion)
+    k.to(last + 2);   // a chord is voiced from the one before it, so passes may differ by an inversion
     v.kept = pass(k, last, bars);
     return v;
 }
@@ -81,7 +79,7 @@ bool isIn(const std::vector<Heard::Hit>& v, const Heard::Hit& h) {
     for (const Heard::Hit& g : v) if (!(h < g) && !(g < h)) return true;
     return false;
 }
-int number(const std::string& said) {   // the first number it says
+int number(const std::string& said) {
     const size_t at = said.find_first_of("0123456789");
     return at == std::string::npos ? 0 : atoi(said.c_str() + at);
 }
@@ -106,14 +104,14 @@ void testStarters(bool peak) {
         for (const Heard::Hit& h : k.kept) more += !isIn(k.heard, h);
         const int told = has(k.said, "DOUBLES MERGED") ? number(k.said) : 0;
         ok(!more, in + std::to_string(more) + " hits that nobody heard: " + text(k.kept, 0));
-        int apart = 0;   // ... and at another tick than the hit that stands
+        int apart = 0;
         for (const Heard::Hit& h : gone) {
             bool there = false;
             for (const Heard::Hit& g : k.kept) there = there || (g.lane == h.lane && g.tick == h.tick);
             apart += !there;
         }
         ok(!apart == !told, in + std::to_string(gone.size()) + " hits gone, and it said: " + k.said + ": " + text(gone, 0));
-        for (const Heard::Hit& h : gone) {   // each fell into a step of its lane that holds another
+        for (const Heard::Hit& h : gone) {
             bool shared = false;
             for (const Heard::Hit& g : k.kept) shared = shared || (g.lane == h.lane && labs(g.tick / cap::kTicksPerStep - h.tick / cap::kTicksPerStep) <= 1);
             ok(shared, in + "a lost hit shared its step: " + std::to_string(h.tick) + " on lane " + std::to_string(h.lane + 1));
@@ -130,7 +128,7 @@ void testStarters(bool peak) {
     printf("keep that%s: %d hits heard, %d without a step of their own\n", peak ? ", FILL held" : "", all, cut);
 }
 
-// PRINT of one lane that a World plays, pressed as a step begins: that step's hit is still to come, so it is kept from the time round before.
+// Pressed as a step begins, that step's hit is still to come: it is kept from the time round before
 void testOneLane() {
     int lanes = 0, on = 0;
     for (int s = 0; s < kStarterCount; ++s) for (int l = 0; l < cap::kLanes; ++l) {
@@ -154,7 +152,7 @@ void testOneLane() {
         for (int j = 0; j < bars * cap::kStepsPerBar; ++j) {
             int n = 0;
             for (const Heard::Hit& h : heard) n += h.tick / cap::kTicksPerStep == j;
-            if (n && j && stepOn(stepAt(g, l, j - 1)) && ratchet(stepAt(g, l, j - 1)) > 1) continue;   // (the end of a roll)
+            if (n && j && stepOn(stepAt(g, l, j - 1)) && ratchet(stepAt(g, l, j - 1)) > 1) continue;   // the end of a roll
             if (stepOn(stepAt(g, l, j)) != (n != 0)) ok(false, in + "step " + std::to_string(j + 1) + (n ? " was heard and is not there" : " is there and was not heard"));
         }
         for (const Heard::Hit& h : heard) on += h.tick / cap::kTicksPerStep == 0;
@@ -164,7 +162,6 @@ void testOneLane() {
     ok(lanes >= 10 && on, std::to_string(lanes) + " lanes that a World plays, " + std::to_string(on) + " hits on the step it was pressed on");
 }
 
-// SLIDE: a line that glides from note to note glides at the same notes in the Ground that was kept, a step's own SLIDE too
 void testSlides() {
     Rig r;
     starter(r, 0);
@@ -208,7 +205,7 @@ void testLimits() {
     r.shiftKey(Key::Add);
     ok(has(r.toast(), "PLAY GROUND 1 ONCE") && same(), "not a whole pass yet: " + r.toast());
 
-    r.with(Key::Mute, 1, true);   // lane 2 muted: it was not heard, and stays as it is
+    r.with(Key::Mute, 1, true);   // lane 2: not heard, so it stays as it is
     r.to(3 * r.pj->grounds[0].bars * cap::kStepsPerBar + 1);
     r.shiftKey(Key::Add);
     ok(has(r.toast(), "KEPT") && slots(*r.pj) == slots(*was), "kept, and the song's slots stay: " + r.toast());
@@ -219,7 +216,7 @@ void testLimits() {
     ok(b.bars == a.bars && heardFrom(b.lanes[0]) == SRC_STEPS && b.lanes[0].len == a.bars * cap::kStepsPerBar, "the others are steps, as long as the Ground");
     r.key(Key::SongK);
 
-    for (const uint8_t rate : {(uint8_t)PR_HALF, (uint8_t)PR_DOUBLE}) {   // rolls on a lane at another SPEED: every hit of them on its tick
+    for (const uint8_t rate : {(uint8_t)PR_HALF, (uint8_t)PR_DOUBLE}) {   // rolls on a lane at another SPEED
         Rig l;
         starter(l, 4);
         Ground& g = l.pj->grounds[0];
@@ -236,11 +233,11 @@ void testLimits() {
         const std::string in = rate == PR_HALF ? "HALF: " : "DOUBLE: ";
         int kicks = 0, there = 0;
         for (const Heard::Hit& h : k.heard) if (!h.lane) { ++kicks; there += isIn(k.kept, h); }
-        ok(kicks >= 8 && (rate == PR_HALF ? there == kicks : 2 * there >= kicks), in + std::to_string(there) + " of " + std::to_string(kicks) + " hits of its rolls");   // (DOUBLE: two hits a step, and it says so)
+        ok(kicks >= 8 && (rate == PR_HALF ? there == kicks : 2 * there >= kicks), in + std::to_string(there) + " of " + std::to_string(kicks) + " hits of its rolls");   // DOUBLE: two hits a step, and it says so
         ok(rate == PR_HALF ? !has(k.said, "MERGED") : has(k.said, "MERGED"), in + k.said);
         l.stop();
     }
-    {   // longer than a lane's steps: the first four bars, and it says that the rest is cut
+    {
         Rig l;
         starter(l, 0);
         l.pj->grounds[0].bars = cap::kGroundBars;
@@ -264,7 +261,7 @@ void testLimits() {
     r.stop();
 }
 
-// The dot is one key: on every page a tap keeps the lane in hand, a lane key under it that lane, and nine dots the whole Ground (docs: PRINT)
+// On every page a tap keeps the lane in hand, a lane key under it that lane, and nine dots the whole Ground
 void testEveryPage() {
     const struct { const char* name; std::vector<Key> keys; } pages[] = {
         {"HOME", {}}, {"STEPS", {Key::Sub}}, {"NOTES", {viewOf(Place::Notes).key}}, {"WORLD", {viewOf(Place::World).key}}, {"EXCITE", {viewOf(Place::Excite).key}}, {"BODY", {viewOf(Place::Body).key}},
@@ -300,7 +297,6 @@ void testEveryPage() {
     }
 }
 
-// What the finger meant: the dot beside + and -, held while the music goes on, pressed twice
 void testDotSlips() {
     Rig r;
     starter(r, 0);
@@ -337,13 +333,13 @@ void testDotSlips() {
     const int at = r.ring.lastStep();
     const std::unique_ptr<Rig> late(new Rig);
     r.ui->keyDown(Key::Add);
-    for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 0;   // (what it plays from here on is something else)
+    for (uint8_t& k : r.pj->grounds[0].worlds[0].knobs) k = 0;
     r.to(at + 6);
     r.ui->keyUp(Key::Add);
     ok(heardFrom(r.pj->grounds[0].lanes[0]) == SRC_STEPS, "pressed for six steps, it keeps the lane: " + r.toast());
     const Ground kept = r.pj->grounds[0];
     r.stop();
-    starter(*late, 0);   // the same music, tapped at the step the finger went down on
+    starter(*late, 0);   // the same music, tapped at that step
     toWorldForDot(*late, 0);
     late->home();
     late->key(Key::Play);

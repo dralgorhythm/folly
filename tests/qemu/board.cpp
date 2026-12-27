@@ -1,11 +1,12 @@
-// What a block of a song costs on the board, for tools/board_cost.py: the stress song, the same as a full mix (every shared effect), the demo song
-// and every Starter, each lane sounding and the load control off. `board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD [KNOBS [FILL]]]]` plays rows FIRST..LAST-1
-// and writes, a row each, "song <name> <part cycles, the mean of a block>...", "blocks <cycles / 16, a block each>" and "control <the mean rung, in
-// tenths> <the deepest> <what of the lanes' own effects ran, their cost in thousandths of a voice, the mean of a block>".
-// A last line, "lane", has each lane's part cycles, the mean of a block.
-// LANES lanes hold the three effects (core/Id.h; 0: none), and the load control is on if LOAD is 1, fed as main.cpp feeds it, or as with
-// DBOY_AUDIO_AHEAD if it is 2. KNOBS 1: the knobs no Starter turns, all up (allKnobs).
-// FILL: the block in which the FILL key goes down, for 13 s, as in a card's SONGS part (board/SessionParts.cpp, fillHalf); 0: never.
+// What a block of a song costs on the board, for tools/board_cost.py: the stress song, the same as a full mix (every shared effect), the
+// demo song and every Starter, every lane sounding.
+//   board FIRST LAST BLOCKS [LANES UNIT UNIT UNIT [LOAD [KNOBS [FILL]]]]    plays rows FIRST..LAST-1
+// For each row it writes "song <name> <part cycles, the mean of a block>...", "blocks <cycles / 16, a block each>", "control <the mean rung,
+// in tenths> <the deepest> <the cost of the lanes' own effects that ran, in thousandths of a voice, the mean of a block>" and "lane <each
+// lane's part cycles, the mean of a block>".
+// LANES lanes hold the three effects (core/Id.h; 0: none). LOAD: the load control is 0 off, 1 fed as main.cpp feeds it, 2 as with
+// DBOY_AUDIO_AHEAD. KNOBS 1: allKnobs(). FILL: the block in which the FILL key goes down, for 13 s, as in a card's SONGS part
+// (board/SessionParts.cpp, fillHalf); 0: never.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,7 +34,7 @@ namespace {
 constexpr int kBlock = I2S_BLOCK_SIZE, kWarm = 600, kMost = 60000, kPlay = 300, kFillHeld = 17915;   // kWarm: blocks before the means start; kPlay: before PLAY, where the load control is on; kFillHeld: 13 s
 enum Row { STRESS, FULL_MIX, DEMO_SONG, STARTERS, kRows = STARTERS + cap::kStarters };
 
-// everything where main.cpp has it: the instrument in RAM_D1, the project and the samples in SDRAM
+// where main.cpp has it: the instrument in RAM_D1, the project and the samples in SDRAM
 app::SampleLib lib IN_SDRAM;
 app::Project pj IN_SDRAM;
 int16_t store[app::kFactoryFrames] IN_SDRAM;
@@ -51,7 +52,7 @@ alignas(audio::Instrument) unsigned char room[sizeof(audio::Instrument)];
 const char* load(int row) {
     if (row == DEMO_SONG) { app::makeDemo(pj); app::makeDemoSong(pj); return "DEMO SONG"; }
     if (row >= STARTERS) {
-        app::makeFactoryProject(2 + row - STARTERS, pj);   // (after DEMO and the empty song)
+        app::makeFactoryProject(2 + row - STARTERS, pj);   // after DEMO and the empty song
         for (app::Sound& s : pj.sounds) s.mute = 0;
         return pj.name;
     }
@@ -65,7 +66,7 @@ const char* load(int row) {
     return "FULL MIX";
 }
 
-// The strip's last three knobs on every lane, ROOM's DIFFUSION, a loop with LOOP IN on every sampled lane, and four gold Movers
+// The knobs no Starter turns, all up.
 void allKnobs() {
     namespace col = engines::colour;
     constexpr int kDiffusion = 8;   // ROOM's ninth value (tests/core/ids/lane_fx.ids)
@@ -120,7 +121,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
     int deepest = 0;
     for (int b = 0; b < blocks; ++b) {
         if (b == kWarm) { was = in->sectionCycles(); fxWas = in->effects().cycles(); }
-        // with the load control on a player presses PLAY on an instrument that runs: its very first block, cold, would thin the song for seconds
+        // with the load control on, a cold first block would thin the song for seconds
         if (b == (control ? kPlay : 0)) { tp.playing = 1; tp.playGen = tp.playGen + 1; }
         if (fill && b == fill) holdFill(true);
         if (fill && b == fill + kFillHeld) holdFill(false);
@@ -128,7 +129,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
         in->prebuild();
         boardMark();
         const uint32_t from = boardClock();
-        in->beginBlock();   // (the interrupt's as well: audio/AudioEngine.cpp)
+        in->beginBlock();   // the interrupt's as well
         in->render(outL, outR, kBlock);
         const uint32_t cycles = boardClock() - from;
         boardRest();
@@ -141,7 +142,7 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
             deepest = rung > deepest ? rung : deepest;
             for (int p = 0; p < app::kSounds; ++p) ran += in->effects().lanes().cost(p);
         }
-        took[b] = (uint16_t)(cycles >> 4);   // 16 cycles, so a block of up to a million fits
+        took[b] = (uint16_t)(cycles >> 4);   // so a block of up to a million fits
     }
     const auto& now = in->sectionCycles();
     const auto& fx = in->effects().cycles();
@@ -158,9 +159,9 @@ void play(const char* name, const app::SampleLib& lib, bool song, int blocks) {
     in->~Instrument();
 }
 
-// `board dump`: the engines as JSON. `board kits FILE BLOCKS`: FILE's lines (tests/app/KitSpec.h) and, after each kit's, `starter <card> <name>`: that Starter as a card with
-// this kit starts it, `demo 0 <name>`: the demo song with the samples named, `over <card> <name>`: that Starter with the kit chosen over it, or
-// `voice <note> <name>`: lane 1 alone, its one voice struck every two beats and held for all but the last step of them.
+// `board dump`: the engines as JSON. `board kits FILE BLOCKS`: FILE's lines (tests/app/KitSpec.h) and, after each kit's, `starter <card> <name>`:
+// that Starter as a card with this kit starts it, `demo 0 <name>`: the demo song with the samples named, `over <card> <name>`: that Starter
+// with the kit chosen over it, or `voice <note> <name>`: lane 1 alone, struck every two beats and held for all but the last step of them.
 void cutSlices(const app::SampleLib& lib) {   // as Ui::cutSlices
     for (const app::Sound& s : pj.sounds) {
         if (s.engine != core::unit::Sampler || s.params[0] < 0 || s.params[0] >= lib.count) continue;
@@ -193,7 +194,7 @@ bool playKits(const char* path, int blocks) {
         app::makeNewProject(pj);
         if (op == "demo") {
             app::makeDemo(pj);
-            if (fill) for (app::Sound& s : pj.sounds) s.mute = 0;   // (the set, every lane on: the card's DEMO part)
+            if (fill) for (app::Sound& s : pj.sounds) s.mute = 0;   // the set, every lane on: the card's DEMO part
             else app::makeDemoSong(pj);
         } else if (op == "starter") {
             app::KitBank bank;
@@ -214,7 +215,7 @@ bool playKits(const char* path, int blocks) {
             app::LaneHead& h = g.lanes[0];
             app::setSource(h, app::SRC_STEPS);
             h.len = cap::kStepsPerBar;
-            h.pitch = (uint8_t)app::Follow::InKey;   // (semitones over the root, on the scale's nearest note)
+            h.pitch = (uint8_t)app::Follow::InKey;   // semitones over the root, on the scale's nearest note
             for (int i = 0; i < cap::kStepsPerBar; i += kEvery) {
                 app::StepCore& st = app::stepAt(g, 0, i);
                 app::setStepNotch(pj, g, 0, i, (int8_t)a);
