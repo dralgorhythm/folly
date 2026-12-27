@@ -109,7 +109,7 @@ void Ui::homeKeyUp() {
     const int rolled = holds_.rolled;
     holds_.rolled = -1;
     dirty();
-    if (!holds_.typed) keysEnd();   // (L was for HOME, not for a Ground)
+    if (!holds_.typed) keysBack(holds_.mode != Mode::Notes);   // (L was for HOME, not for a Ground. The notes lit on NOTES play on there, as under every page)
     if (rolled >= 0) { layerDown(rolled); return; }   // L was a tap, and the next key came early: HOME, and that lane
     if (holds_.homeWaits && !holds_.typed && onSong()) pressKey(Key::Lane);
 }
@@ -196,7 +196,6 @@ void Ui::keysTick() {
     if (holds_.rolled >= 0 && holds_.verb != Key::Count) {
         if (clock_.nowMs() - holds_.verbAt >= feel::kGroundsMs) { const int i = holds_.rolled; holds_.rolled = -1; verbLane(i); }
     } else if (holds_.rolled >= 0 && groundsHeld()) { const int i = holds_.rolled; holds_.rolled = -1; groundKey(i); }
-    if (laneByPage() != holds_.lanes) { holds_.lanes = !holds_.lanes; dirty(); }
     if (groundsHeld() != holds_.shown) { holds_.shown = !holds_.shown; dirty(); }
 }
 
@@ -232,13 +231,14 @@ void Ui::goTo(const Spot& s) {
 // the page under it. PROJECTS and SOUNDS are not lent: a song or a sound loaded there belongs to no page that was before.
 bool Ui::borrowKeyDown(Key k) {
     const ViewRow* v = viewOfKey(k);
-    if (!v || (v->place == Place::Notes && ps.shift) || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Notes && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
+    if (!v || (v->place != Place::Mix && v->place != Place::World && v->place != Place::Notes && v->place != Place::Step && v->place != Place::Excite && v->place != Place::Body && v->place != Place::Colour)) return false;
     if (v->place == Place::World) {
         holds_.worldTaps = 0;
         ++holds_.worldHolds;
     }
-    // Held on its own page the key has the lane keys (WORLD: lanes in and out; STEPS, NOTES: that lane), so what a press does there waits for the release
-    holds_.ownPage = ps.mode == v->mode && (ps.mode == Mode::World || (stepMode_.house() && !ps.shift));
+    // Held on its own page the key has the lane keys (WORLD: lanes in and out; STEPS, NOTES: steps, notes), so what a press does there waits for the
+    // release. So does the fork on a page of the lane's sound: its notes, and that page's knobs
+    holds_.ownPage = (ps.mode == v->mode && (ps.mode == Mode::World || stepMode_.house())) || (k == Key::Osc2 && !ps.lockOn && keysFit(KeysAre::Notes));
     if (holds_.ownPage) { holds_.borrow = k; holds_.borrowUsed = false; holds_.borrowAt = clock_.nowMs(); return true; }
     const Spot under = spot(), back = holds_.back;
     const int was = spotShown();
@@ -256,6 +256,8 @@ void Ui::borrowKeyUp(Key k) {
     if (k != holds_.borrow) return;
     holds_.borrow = Key::Count;
     tp_.seatsHeld = 0;
+    dirty();
+    if (holds_.borrowUsed && k == Key::Sub) { ps.closeLock(); stepMode_.letGo(); }   // (a step still down is let go with it)
     if (holds_.ownPage) {
         holds_.ownPage = false;
         if (!holds_.borrowUsed) pressKey(k);

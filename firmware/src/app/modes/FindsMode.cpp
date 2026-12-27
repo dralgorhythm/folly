@@ -17,7 +17,7 @@ float eased(float s, float len) {
     if (s >= len) return len * 0.5f;
     return s * 0.5f - len / (4.0f * kPi) * sinf(2.0f * kPi * s / len);
 }
-// ... and `s` seconds after its key: at once at full speed, then softly to a stop
+// ... and `s` seconds after three bars: at once at full speed, then softly to a stop
 float struck(float s) {
     constexpr float kFull = 1.5f, kSlows = 1.5f;
     if (s <= kFull) return s;
@@ -69,6 +69,14 @@ bool FindsMode::apply(const Bind& b, int d) {
     if (b.id != Which) return false;
     const int first = onShore() ? 0 : firstOf((FindPlace)at);
     pick(clampi(row_ + d, first, first + (onShore() ? kFinds : kFindsAPlace) - 1));
+    return true;
+}
+
+bool FindsMode::key(Key k) {
+    if (k != Key::Ok || p_.ps.shift || onPorch()) return false;
+    if (onShore()) open(kFindRows[row_].place, p_.clock().nowMs());
+    else play(row_, p_.clock().nowMs());
+    p_.dirty();
     return true;
 }
 

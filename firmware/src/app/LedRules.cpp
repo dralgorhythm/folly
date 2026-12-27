@@ -13,7 +13,6 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     v.playing = tp.playing != 0;
     v.sel = ui.sel();
     v.hitAtMs = tp.hitAtMs;
-    v.stepGrid = PanelState::modeIsHouse(ui.mode());
     v.lockOnPage = ui.lockOpen() && PanelState::modeLocksOnPages(ui.mode());
     v.ground = &ui.pattern();
     v.stepPage = ui.stepPage();
@@ -34,22 +33,14 @@ LedView ledView(const Ui& ui, uint32_t ms) {
         if (laneMuted(ui.project(), tp, i)) v.muted |= (uint16_t)(1u << i);
         if (mutePending(tp, i)) v.flips |= (uint16_t)(1u << i);
     }
-    v.pickSolo = ui.mode() == Mode::Mixer && ui.shift();
-    v.solo = (uint16_t)tp.solo;
     v.fillHold = tp.fillLanded;
     v.rec = ui.recOn();
     v.landedAtMs = tp.landedAtMs;
     v.wait = ui.waiting();
     v.nextPat = v.playing ? tp.nextPat : -1;
     v.hand = ui.handHeld();
-    v.tableFace = ui.onTable();
-    v.chordFace = ui.onChords();
-    v.findsFace = ui.onFinds() && !ui.knocking();   // (there they are the lanes)
-    const int first = firstOf(kFindRows[ui.findsPage().picked()].place);
-    if (v.findsFace && ui.findsPage().onShore())
-        for (int k = 0; k < (int)FindPlace::Count; ++k) v.finds |= (uint16_t)((ui.finds().foundIn((FindPlace)k) > 0) << k);   // a place where something is
-    else
-        for (int k = 0; v.findsFace && k < kFindsAPlace; ++k) v.finds |= (uint16_t)(ui.finds().found(first + k) << k);
+    const KeysAre are = ui.shift() && ui.keysAre() != KeysAre::Notes ? KeysAre::Lanes : ui.keysAre();   // (nine dots: the lanes, or the sharps)
+    v.chordFace = are == KeysAre::Chords;
     v.world = ui.handLights(v.worldKeys);
     v.cards = ui.project().hand;
     for (int s = 0; s < kTableSlots; ++s) v.table[s] = tp.cards.idAt((CardSlot)s);
@@ -63,8 +54,8 @@ LedView ledView(const Ui& ui, uint32_t ms) {
     for (int g = 0; v.deck && g < kGrounds && g < cap::kLanes; ++g)
         for (int l = 0; l < cap::kLanes; ++l)
             if (lanePlaysOn(pj, pj.grounds[g], l)) { v.filled |= (uint16_t)(1u << g); break; }
-    v.pickLane = v.stepGrid && (ui.laneByPage() || (ui.shift() && !ui.keysOn()));
-    v.notes = v.stepGrid && ui.noteKeys();
+    v.stepGrid = are == KeysAre::Steps;
+    v.notes = are == KeysAre::Notes && ui.noteKeys() && !(ui.shift() && !ui.keysOn());
     if (v.notes && v.len > 0) {
         const int at = v.laneStep >= 0 && !ui.stepMode().picked() ? v.laneStep : v.cursor % v.len;
         const StepCore& st = stepAt(*v.ground, v.sel, at);
@@ -139,7 +130,6 @@ static uint16_t muteKeys(const LedView& v) {
     const uint16_t on = (uint16_t)(~v.muted & kAll);
     return (uint16_t)((on & ~v.flips) | (slow(v.ms) ? v.flips : 0));
 }
-static uint16_t soloKeys(const LedView& v) { return v.solo; }
 
 // FX held: a press throws the lane, or lets a latched one go
 static uint16_t throwKeys(const LedView& v) { return v.thrown; }
@@ -168,18 +158,13 @@ static uint16_t playKeys(const LedView& v) { return v.latch ? (uint16_t)(v.keysL
 static uint16_t moverKeys(const LedView& v) { return slow(v.ms) ? (uint16_t)(v.moved ^ 1u << v.sel) : v.moved; }
 
 static bool asksMutes(const LedView& v) { return v.mute; }
-static bool asksSolo(const LedView& v) { return v.pickSolo; }
 static bool asksHand(const LedView& v) { return v.hand; }
 static bool asksThrow(const LedView& v) { return v.fx; }
 static bool asksChord(const LedView& v) { return v.harmony; }
 static bool asksGrounds(const LedView& v) { return v.deck; }
-static bool asksTable(const LedView& v) { return v.tableFace; }
 static bool asksChordFace(const LedView& v) { return v.chordFace; }
-static bool asksFinds(const LedView& v) { return v.findsFace; }
-static uint16_t findKeys(const LedView& v) { return v.finds; }
 static bool asksWorld(const LedView& v) { return v.world; }
 static uint16_t worldKeys(const LedView& v) { return v.worldKeys; }
-static bool asksPick(const LedView& v) { return v.pickLane; }
 static bool asksNotes(const LedView& v) { return v.notes; }
 static bool asksKeys(const LedView& v) { return v.keys; }
 static bool asksMovers(const LedView& v) { return v.movers; }
@@ -200,13 +185,9 @@ static const LedRow kLedRows[] = {
     {"WHICH LANES ARE THROWN", asksThrow, throwKeys},
     {"WHICH CHORD", asksChord, chordKeys},
     {"WHICH GROUNDS", asksGrounds, groundKeys},
-    {"WHICH CARDS", asksTable, handKeys},
     {"WHICH CHORD", asksChordFace, chordKeys},
-    {"WHICH ARE FOUND", asksFinds, findKeys},
     {"WHAT THE WORLD SAYS", asksWorld, worldKeys},
-    {"WHICH LANE", asksPick, laneLights},
     {"WHICH NOTE", asksNotes, noteKeys},
-    {"WHICH LANES ARE SOLO", asksSolo, soloKeys},
     {"WHICH STEPS", asksSteps, gridKeys},
     {"WHICH STEP IS LOCKED", asksLock, lockKeys},
     {"WHICH LANES MOVE", asksMovers, moverKeys},

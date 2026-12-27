@@ -39,6 +39,9 @@ enum class Mode : uint8_t { FOLLY_MODES(X) Count };
 #undef X
 static_assert((int)Mode::Play == 0 && (int)Mode::Song == 6 && (int)Mode::Save == 8 && (int)Mode::Notes == 13, "a Mode's number is in saved web states: append only");
 
+// Whose the ten lane keys are. The lanes' on every page, until STEPS or the fork is held, or nine dots with one of four keys turns them (Ui::keysAre)
+enum class KeysAre : uint8_t { Lanes, Steps, Notes, Chords, Doors };   // Doors: the things of the World on show (worlds/World.h HANDS)
+
 enum class Key : uint8_t {
     Stop, Play, Rec, Up, Add, Down, Left, Ok, Right, Copy, Clear, Paste, Mute, Fill, StepK,   // left keypad
     File, PartK, Mixer, Osc1, Osc2, Sub, Flt1, Flt2, Grit, Amp, ModK, Glob, Lane, Info, SongK, Shift,   // right keypad
@@ -97,10 +100,7 @@ struct PanelState {
     static bool modeHoldsLock(Mode m) { return modeIsHouse(m) || modeLocksOnPages(m); }
     //  * modeIsHouse       {Step, Notes}: STEPS and NOTES, the two pages of a lane's steps (app/modes/StepMode.h).
     static bool modeIsHouse(Mode m) { return m == Mode::Step || m == Mode::Notes; }
-    //  * modePlaysLanes    {Play, Sound, Movers, Browse, Fx, Mixer}: HOME, MIX and the pages that shape a sound — a lane key plays the lane as it selects it. The
-    //    others (the lists) select in silence, so no hit strays into the song; so does MIX while the song plays (Ui::pressLayer).
-    static bool modePlaysLanes(Mode m) { return m == Mode::Play || m == Mode::Sound || m == Mode::Movers || m == Mode::Browse || m == Mode::Fx || m == Mode::Mixer; }
-    //  * modeHasKeys       {Sound, Movers, Fx, Browse}: the pages of one lane, where KEYS plays it (app/PlayKeys.h). NOTES is a keyboard by itself.
+    //  * modeHasKeys       {Sound, Movers, Fx, Browse}: with NOTES the pages of one lane, where its notes come along from one to the next (app/PlayKeys.h)
     static bool modeHasKeys(Mode m) { return m == Mode::Sound || m == Mode::Movers || m == Mode::Fx || m == Mode::Browse; }
     static bool modeLocksOnPages(Mode m) { return m == Mode::Sound || m == Mode::Fx || m == Mode::Mixer; }
 

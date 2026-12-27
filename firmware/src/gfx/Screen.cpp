@@ -74,6 +74,13 @@ static void drawWorldLanes(Canvas& cv, const Ui& ui, const UiFrameState& f) {
         if (turns && in && ui.lane().over) drawWeave(cv, ui);
         else page::note(cv, who.c_str());
     }
+    if (ui.doorsHere()) {
+        Text keys;
+        if (ui.keysAre() == KeysAre::Doors) keys.add("KEYS ARE DOORS" GLYPH_DOT "+ \xE2\x88\x92 NEXT LANE");
+        else keys.add(app::keymap::capOf(Key::Shift)).add(" + ").add(app::keymap::capOf(Key::Osc1)).add(": KEYS ARE DOORS");
+        page::footer(cv, keys.c_str());
+        return;
+    }
     if (ui.transport().playing && in) return;
     Text how;
     how.add("HOLD ").add(app::keymap::capOf(Key::Osc1)).add(" AND TAP LANES");
@@ -435,7 +442,6 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
-    else if (ui.laneByPage()) job("LANES", "LANE KEYS");       // STEPS' or NOTES' own key
     else if (ui.bigSteps()) job("KNOBS", "BIG STEPS");
     else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
@@ -467,9 +473,10 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
         // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): DECK's HAND (design 13.2), HARMONY (its shelf
         // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
-        const char* const are = ui.onTable() ? "CARDS" : ui.onChords() ? "CHORDS" : pl == Place::Step ? "STEPS" : pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
+        const KeysAre now = ui.keysAre();
+        const char* const are = now == KeysAre::Chords ? "CHORDS" : now == KeysAre::Doors ? "DOORS" : now == KeysAre::Steps ? "STEPS" : now == KeysAre::Notes && pl == Place::Notes && !ui.keysOn() ? "SLICES" : nullptr;
         what = are != nullptr;
-        if (pl == Place::Step) add("KEYS: STEPS", Word);   // (never STEPS · STEPS: with no room for all of it the page's name says it)
+        if (now == KeysAre::Steps) add("KEYS: STEPS", Word);   // (never STEPS · STEPS: with no room for all of it the page's name says it)
         else if (are) { add("KEYS: ", Word, false, true, true, n + 1); add(are, First); }
     } else {
         job(kModeViews[(int)ui.mode()].name);
@@ -510,14 +517,9 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
             if (parts[i].rank == rank && (parts[i].with < 0 || set >> parts[i].with & 1) && (rank == Always || wide(set | 1u << i) <= room)) set |= 1u << i;
     Str<48> words[2];   // whose it is, or what a held key is, in its colour; then the rest
     for (int i = 0, joins = 1; i < n; ++i) if (set >> i & 1) { words[!parts[i].own].add(parts[i].dot && !joins ? GLYPH_DOT : "").add(parts[i].t); joins = parts[i].glue; }
-    int marks = kLanes;
     // Seats (hints-and-state): the pill starts and ends at one x on every page, and the lanes stand at one x in it. The head is the place's
     // seat: its words are cut to it, never the other way round.
-    int lanes0 = kPillX + kHeadW;
-    if (ui.onFinds() && !ui.knocking()) {   // its lane keys are the places, or the place's things: fewer lamps, in the middle of the lanes' seat
-        marks = ui.findsPage().onShore() ? (int)FindPlace::Count : kFindsAPlace;
-        lanes0 += (kLanes - marks) * kPitch / 2;
-    }
+    const int lanes0 = kPillX + kHeadW;
     x0 = kPillX;
     x1 = kPillX + kHeadW + kLanes * kPitch + 8;
     const int w = x1 - x0;
@@ -549,7 +551,8 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (k == face) cv.fill(cx - 4, cy - 4, 8, 8, kCapInk, 255, 4);
         else cv.stroke(cx - 4, cy - 4, 8, 8, 1, kCapMute, false, 255, 4);
     }
-    for (int k = 0; plays && k < marks; ++k) {
+    if (!ui.keysLentOut() && !ui.shift() && ui.recWritesHere() && (ui.stepRecording() || ui.recWaits())) cv.stroke(lanes0 - 2, y0 + 1, kLanes * kPitch + 4, kPillH - 2, 2, kWarn, false, 255, 5);   // a press is recorded
+    for (int k = 0; plays && k < kLanes; ++k) {
         const int cx = lanes0 + kPitch / 2 + k * kPitch, note = ui.keyHeard(k);
         const bool down = (ui.keysDown() | ui.keysLit()) >> k & 1, home = k == 0 || k == app::PlayKeys::kNotes - 1;
         const char* t = k == app::PlayKeys::kDown ? "\xE2\x88\x92" "8" : k == app::PlayKeys::kUp ? "+8" : note < 0 ? "" : app::spelt(note, ui.project());
@@ -557,8 +560,15 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         if (ui.keysLit(true) >> k & 1) cv.fill(cx, y0 + kPillH - (down ? 7 : 5), kPitch / 2 - (down ? 6 : 2), 2, down ? kCapInk : acc);   // (lit, a semitone over it)
         cv.text(F::kDisplay600_16, cx, y0 + 5, t, down ? kScreenBg : home ? acc : k < app::PlayKeys::kNotes ? kCapInk : kCapMute, Align::Center, 0);
     }
-    for (int li = 0; !plays && li < marks; ++li) {
-        if (ui.onFinds() && !ui.knocking()) { findLamp(cv, ui, li, lanes0 + kPitch / 2 + li * kPitch, y0 + kPillH / 2, acc); continue; }
+    for (int k = 0; !plays && k < kLanes; ++k) {   // steps, chords, doors, cards, Grounds: each by its name
+        Ui::KeyName t;
+        if (!ui.keyName(k, t)) break;
+        const int cx = lanes0 + kPitch / 2 + k * kPitch;
+        if (t.on) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, acc, 255, 4);
+        cv.text(F::kDisplay600_16, cx, y0 + 5, t.name.c_str(), t.on ? kScreenBg : t.there ? kCapInk : kCapMute, Align::Center, 0);
+    }
+    Ui::KeyName lane;
+    for (int li = 0; !plays && !ui.keyName(0, lane) && li < kLanes; ++li) {
         const int cx = lanes0 + kPitch / 2 + li * kPitch, cy = y0 + kPillH / 2;
         if (li == ui.sel()) cv.fill(cx - kPitch / 2 + 2, y0 + 3, kPitch - 4, kPillH - 6, mix(kPartHex[li], kScreenBg, 41), 255, 4);
         laneMark(cv, cx, cy, heardFrom(pat.lanes[li]), kPartHex[li], f.voices[li] > 0, !ui.laneHeard(li));

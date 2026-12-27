@@ -227,7 +227,7 @@ struct Rig {
         if (row.place != Place::Home) key(row.key);
         if (face >= ui->faces()) {
             if ((face -= ui->faces()) >= wholeFacesOf(row.place)) return false;
-            shiftKey(row.key);
+            shiftKey(wholeKey(row));
         }
         while (face-- > 0) nextFace();
         return true;
@@ -241,7 +241,7 @@ struct Rig {
         fx::lane::defaults(d, to.v);
         if (d.nPresets) memcpy(to.v, d.presets[0].v, sizeof(int16_t) * d.nParams);
     }
-    void stepNext() { key(Key::Sub); }   // STEPS
+    void stepNext() { shiftKey(Key::Sub); }   // STEPS, and the lane keys its steps
     void nextFace() { if (ui->place() == Place::Info) shiftKey(Key::Right); else key(Key::Right); }   // the arrows move a page's faces, and on INFO they walk HARMONY: nine dots with them
     void soundPage(int pg) {
         const Place p = placeOfSoundPage(pg, ui->project().sounds[ui->sel()].engine);
@@ -614,10 +614,10 @@ inline const ScreenStateList& screenStates() {
              r.mixPage(MixPages::SendA); r.ui->turn(1, 40); r.ui->turn(3, 40); r.ui->turn(4, 60);
              r.struckLane(r.ui->part(), 530);
          }},
-        {"project-info", [](Rig& r) { r.shiftKey(Key::Info); r.ui->tick(); }},   // CABLES: how the four sockets are used
+        {"project-info", [](Rig& r) { r.shiftKey(Key::File); r.ui->tick(); }},   // CABLES: how the four sockets are used
         {"cables_led", [](Rig& r) {   // CABLES while another machine leads: its clock on the wire, the lamp on that pole, lanes in their windows, a key just in
              makeDemo(*r.pj); leader(r.tp, 1); r.tp.extBpm = 124; r.tp.wires.set(app::Wire::KeysPlay, 0);
-             r.shiftKey(Key::Info); r.tp.playing = 1; ++r.tp.playGen; r.tp.clockExt = 1; r.tp.gstep = r.tp.shownStep = 5; r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
+             r.shiftKey(Key::File); r.tp.playing = 1; ++r.tp.playGen; r.tp.clockExt = 1; r.tp.gstep = r.tp.shownStep = 5; r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
              for (int t = 0; t < 24 * 7; ++t) { r.tp.ticksOut = r.tp.ticksIn = app::Arrivals::more(r.tp.ticksIn, r.sv.now * app::Arrivals::kFine); if (t % 12 == 0) r.tp.pulsesOut = app::Arrivals::more(r.tp.pulsesOut, r.sv.now * app::Arrivals::kFine); r.sv.now += 20; if (t == 164) r.tp.hitAtMs[0] = r.tp.hitAtMs[6] = r.sv.now; r.ui->tick(); }
          }},
         {"clock_waits", [](Rig& r) { makeDemo(*r.pj); leader(r.tp, 2); r.tp.clockExt = 2; r.key(Key::Play); r.sv.now += 2000; r.ui->tick(); }},   // PLAY on SYNC, and no pulse has come: the toast is long gone
@@ -806,7 +806,7 @@ inline const ScreenStateList& screenStates() {
         }},
         {"project-midi", [](Rig& r) { 
              r.pj->sounds[6].out = {11, 0, app::PLAYS_OUT, 12}; r.pj->sounds[5].out.plays = app::PLAYS_HERE; r.pj->sounds[1].out.note = 39;
-             r.shiftKey(Key::Info); r.key(Key::Right); r.ui->layerDown(6); r.ui->layerUp(6);
+             r.shiftKey(Key::File); r.key(Key::Right); r.ui->layerDown(6); r.ui->layerUp(6);
              r.tp.heardNote = 1u << 16 | 7u << 8 | 40u; r.tp.notesHeard = 1;
              r.ui->tick();
          }},   // LANES: the bass plays another machine, and a key just came in for it
@@ -816,11 +816,11 @@ inline const ScreenStateList& screenStates() {
              knob(74, 1, 'V', 6, core::unit::Colour, engines::colour::FILTER); knob(71, 1, 'V', 6, core::unit::Prism, 2); knob(20, 1, 'V', 3, core::unit::Prism, 5); knob(16, 1, 'W', 0, 0, 1);
              knob(11, 1, 'T', 0, 0, 0); knob(7, 1, 'M', 0, 0, 0); knob(17, 2, 'N', 1, 0, 0); knob(18, 2, 'V', 0, core::unit::Modal, 3);
              r.ui->readControllers();
-             r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right);
+             r.shiftKey(Key::File); r.key(Key::Right); r.key(Key::Right);
              for (const auto& c : {std::pair<int, int>{74, 88}, {71, 30}, {16, 64}, {7, 100}, {74, 96}}) r.ui->midiIn({midi::Type::ControlChange, 0, (uint8_t)c.first, (uint8_t)c.second});
              r.ui->midiKnobs(); r.ui->tick();
          }},   // TAUGHT: the controller that just moved came to its row
-        {"taught_none", [](Rig& r) { r.shiftKey(Key::Info); r.key(Key::Right); r.key(Key::Right); r.ui->tick(); }},   // ... with nothing taught
+        {"taught_none", [](Rig& r) { r.shiftKey(Key::File); r.key(Key::Right); r.key(Key::Right); r.ui->tick(); }},   // ... with nothing taught
         {"home_out_only", [](Rig& r) { r.pj->sounds[6].out.plays = app::PLAYS_OUT; r.ui->layerDown(6); r.ui->layerUp(6); r.ui->tick(); }},   // the bass is another machine's: shutters, and its key says so
         {"save-new", [](Rig& r) {
              r.key(Key::PartK);

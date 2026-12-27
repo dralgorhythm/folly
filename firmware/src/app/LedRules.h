@@ -67,7 +67,7 @@ struct LedView {
     int sel = 0;                             // the selected lane
     const volatile uint32_t* hitAtMs = nullptr;   // when each lane last played (Transport::hitAtMs), cap::kLanes of them
     // the step keys
-    bool stepGrid = false;                   // STEPS or NOTES is on screen
+    bool stepGrid = false;                   // the keys are steps
     bool lockOnPage = false;                 // a lock is open on a sound or FX page
     const Ground* ground = nullptr;          // the Ground on screen
     int stepPage = 0, len = 0, cursor = 0;   // the selected lane's page of steps, its length, the cursor step
@@ -82,17 +82,12 @@ struct LedView {
     uint32_t landedAtMs = 0;                 // when a change of the player's last landed (Transport::landedAtMs), 0: none yet
     WaitingView wait;                        // ... and what still waits
     int nextPat = -1;                        // the Ground queued, -1 none
-    // the mutes and the solo
+    // the mutes
     bool mute = false;                       // M held
     uint16_t muted = 0, flips = 0;           // a bit a lane: muted now; a flip posted and not landed
-    bool pickSolo = false;                   // SHIFT held on MIX
-    uint16_t solo = 0;                       // the lanes a solo leaves, 0: no solo
     // the hand
     bool hand = false;                       // DECK's key held
-    bool findsFace = false;                  // FINDS is on screen
-    uint16_t finds = 0;                      // ... and which of its things have been found
-    bool tableFace = false;                  // DECK's HAND is on screen
-    bool world = false;                      // a World has the lane keys (Ui::handsOn)
+    bool world = false;                      // the keys are a World's (Ui::handsOn)
     uint16_t worldKeys = 0;                  // ... and its lights
     const uint16_t* cards = nullptr;         // the hand's card ids (Project::hand), cap::kHandSlots of them, 0 an empty slot
     uint16_t table[kTableSlots] = {};        // the table's When, What and Where cards (Transport::cards), 0 none
@@ -100,14 +95,13 @@ struct LedView {
     bool fx = false;                         // FX held
     uint16_t thrown = 0;                     // the lanes thrown into a send, held or latched
     bool harmony = false;                    // INFO held
-    bool chordFace = false;                  // HARMONY is on screen
+    bool chordFace = false;                  // the keys are chords
     int chord = 0;                           // the degree the band is on
     bool deck = false;                       // L held
     int pat = 0;                             // the Ground playing
     uint16_t filled = 0;                     // the Grounds something plays on (read only while L is held)
     // the pages whose lane keys are not lanes or steps
-    bool pickLane = false;                   // SHIFT on STEP
-    bool notes = false;                      // STEP on a lane that follows the harmony
+    bool notes = false;                      // the keys are notes
     int note = -1;                           // the note its keys show, in keys; -1 none
     bool keys = false;                       // KEYS: the lane keys play the lane
     bool latch = false;                      // ... or light them

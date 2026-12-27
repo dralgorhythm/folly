@@ -503,19 +503,21 @@ struct House {
         const auto say = [&](int q, const char* t) { cv.text(F::kDisplay600_16, (kX + q * kEach) * kPx, fl * kPx + 4, t, kFloorInk, Align::Center); };
         if (!steps) return;
         if (ui.stepSub()) {
-            say(kCols / 2, ui.stepMode().picked() ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
+            const bool notes = ui.keysAre() == app::KeysAre::Notes;
+            say(kCols / 2, ui.stepMode().picked() ? (notes ? "A KEY GIVES THIS STEP ITS NOTE. " GLYPH_FORK " THE WHOLE LANE" : "HOLD " GLYPH_FORK ": A KEY GIVES THIS STEP ITS NOTE") : !notes ? "HOLD " GLYPH_FORK ": KEYS ARE NOTES. " GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : GLYPH_LEFT " " GLYPH_RIGHT " PICK A HIT. KEYS PLAY, REC WRITES");
             return;
         }
+        const bool keys = ui.keysAre() == app::KeysAre::Steps;
         for (int q = half; q < half + kKeys && q < last; ++q) {
             const bool down = mine(from + q);
-            put(cv, down ? kWarm : 0x54405a, kX + q * kEach + 1, fl + 2, kEach - 3, 6);
+            put(cv, down ? kWarm : keys ? 0x54405a : 0x3f3048, kX + q * kEach + 1, fl + 2, kEach - 3, 6);
             Str<4> t;
             t.num(q - half + 1);
-            cv.text(F::kDisplay600_16, (kX + q * kEach + 7) * kPx, fl * kPx + 4, t.c_str(), down ? 0x241a10u : kFloorInk, Align::Center);
+            if (keys) cv.text(F::kDisplay600_16, (kX + q * kEach + 7) * kPx, fl * kPx + 4, t.c_str(), down ? 0x241a10u : kFloorInk, Align::Center);
         }
         const int there = kKeys - half;   // the other eight: the way to them, and what the knobs are
         if (last > there) cv.text(F::kDisplay600_16, (kX + (half ? 0 : kCols - 1) * kEach + 7) * kPx, fl * kPx + 4, half ? GLYPH_LEFT : GLYPH_RIGHT, kFloorInk, Align::Center);
-        say(there + kKeys / 2, ui.stepMode().picked() ? GLYPH_STEP " THE WHOLE LANE" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : "HOLD ONE: ITS KNOBS");
+        say(there + kKeys / 2, ui.stepMode().picked() ? GLYPH_STEP " THE WHOLE LANE" : own.rests && playsOwnSteps(own) ? "HOME'S THIN DIMS SOME" : keys ? "HOLD ONE: ITS KNOBS" : "HOLD " GLYPH_STEP ": KEYS ARE STEPS");
     }
 
     // one bar in every room; between two of them `y` is where the open one starts
@@ -609,7 +611,7 @@ struct House {
             } else if (int any = 0; !bare) {   // an empty room (as this page shows the lane: no lantern in any bar): the other way to fill it, which no page named
                 for (int i = 0; i < own.len && !any; ++i) any = stepOf(i).on;
                 if (!any)
-                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, ui.stepSub() ? "AN EMPTY ROOM. " GLYPH_STEP " WRITES STEPS" : "AN EMPTY ROOM. A KEY WRITES A STEP", kSoft, Align::Center);
+                    cv.text(F::kDisplay600_16, (kWall + kWide / 2) * kPx, (y + kOpen / 2) * kPx - 8, ui.stepSub() ? "AN EMPTY ROOM. " GLYPH_STEP " WRITES STEPS" : "AN EMPTY ROOM. HOLD " GLYPH_STEP " AND PRESS A KEY", kSoft, Align::Center);
             }
             y += kOpen;
         }

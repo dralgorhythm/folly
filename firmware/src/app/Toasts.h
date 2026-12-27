@@ -16,11 +16,14 @@
     X(StepOff, "STEP # OFF")                                \
     X(StepsSwitched, "# STEPS SWITCHED")                    \
     X(StepYours, "THIS STEP IS YOURS")                      \
-    X(WithTheMusic, "WITH THE MUSIC")                       \
-    X(AlreadyFollows, "ALREADY WITH THE MUSIC")             \
     X(PressPlayFirst, "PRESS PLAY FIRST")                   \
     X(KeysOn, "KEYS PLAY LANE #")                           \
-    X(KeysOff, "KEYS OFF")                                  \
+    X(KeysLanes, "KEYS ARE LANES")                          \
+    X(KeysSteps, "KEYS ARE STEPS")                          \
+    X(KeysChords, "KEYS ARE CHORDS")                        \
+    X(KeysDoors, "KEYS ARE DOORS")                          \
+    X(NoDoors, "NO DOORS HERE")                  \
+    X(NoChordThere, "CHORDS END AT EIGHT")               \
     X(LitOn, "LIT NOTES: TAP KEYS")                         \
     X(LitOff, "LIT NOTES OUT")                              \
     X(LitFull, "EIGHT LIT AT MOST")                         \
@@ -99,9 +102,6 @@
     X(LaneMuted, "LANE # MUTED")                            \
     X(LanesMuted, "# LANES MUTED")                          \
     X(LaneOn, "LANE # ON")                                  \
-    X(LaneSolo, "LANE # SOLO")                              \
-    X(LaneSoloOff, "LANE # SOLO OFF")                       \
-    X(SoloOff, "SOLO OFF")                                  \
     X(LaneStaysMuted, "LANE # STAYS MUTED")                 \
     X(LaneStaysOn, "LANE # STAYS ON")                       \
     X(TooManyWaiting, "TOO MANY CHANGES WAITING")           \
@@ -137,6 +137,7 @@
     X(RecOff, "REC OFF")                                    \
     X(RecWaits, "REC WAITS FOR PLAY")                       \
     X(RecByStep, "KEYS WRITE STEPS")                        \
+    X(RecByChord, "KEYS WRITE CHORDS")                      \
     X(TapsNotKept, "TAPS ARE NOT KEPT")                     \
     X(KitNotKept, "KIT IS NOT KEPT")                        \
     X(KnobNotKept, "KNOB IS NOT KEPT")                      \

@@ -145,6 +145,7 @@ void drawTable(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t acc) {
     CardDef own;
     const CardDef* d = cardOf(ui.project(), ui.project().hand[ui.handCursor()], own);
     constexpr int kX = 840, kW = 108;   // the margin right of the table's three places
+    if (!ui.handHeld()) wrapText(cv, F::kDisplay600_16, 24, 100, 100, 20, 4, "HOLD TOP M: KEYS ARE CARDS", kInk, Align::Left);
     Str<12> no;
     no.add("CARD ").num(ui.handCursor() + 1);
     cv.text(F::kDisplay600_16, kX, 100, no.c_str(), kDim, Align::Left, kLs04);

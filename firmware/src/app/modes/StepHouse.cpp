@@ -314,13 +314,6 @@ bool StepMode::houseKey(Key k) {
     const int dir = k == Key::Right || k == Key::Up ? 1 : -1;
     switch (k) {
         case Key::Sub: case Key::Osc2:   // the page's own key: the whole lane's knobs again (none picked: it goes back, as every page's does)
-            if (ps.shift && k == Key::Osc2) return false;
-            if (ps.shift) {
-                if (!p_.transport().playing) p_.say(Toast::PressPlayFirst);
-                else if (!away_) p_.say(Toast::AlreadyFollows);
-                else { unpick(); away_ = false; before_ = -1; follow(); p_.say(Toast::WithTheMusic); }
-                return true;
-            }
             if (!picked_ || (k == Key::Osc2) != (sub() == 1)) return false;
             unpick();
             return true;

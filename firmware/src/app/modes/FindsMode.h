@@ -19,6 +19,7 @@ class FindsMode final : public ModeController {
     bool describe(const Bind& b, int i, Cell& c) const override;
     bool apply(const Bind& b, int d) override;
     bool place(const Bind& b, int& value, int& lo, int& hi) const override;
+    bool key(Key k) override;                    // three bars: the marked one's place opens, or it moves
 
     void entered(uint32_t now);
     int picked() const { return row_; }          // of kFindRows
@@ -29,11 +30,11 @@ class FindsMode final : public ModeController {
     void porch(bool there) { porch_ = there; if (!there && onPorch()) at_ = At::Shore; }
     void toPorch() { at_ = At::Porch; }
     void open(FindPlace place, uint32_t now);    // from the shore
-    void play(int row, uint32_t now);            // its lane key: it moves at once
+    void play(int row, uint32_t now);            // three bars: it moves at once
     void turnedUp(int row, uint32_t now, bool seen);   // just told: it is the one picked, and comes up on the page (not `seen`: the next time it is opened)
 
     // A thing's own time in seconds. Two or three things move at a time: each for kMoves in every kRound, easing in and out, one after another; and at
-    // once when it turned up or its lane key was pressed. It never runs back.
+    // once when it turned up or three bars was pressed. It never runs back.
     float clockOf(int row, uint32_t now) const;
     float shown(int row, uint32_t now) const;    // 0..1: coming up, since it was told
     float fresh(int row, uint32_t now) const;    // 1..0: its light on the shore, new

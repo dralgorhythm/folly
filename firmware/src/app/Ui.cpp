@@ -436,17 +436,14 @@ int Ui::glowStep(int lane) const {
 }
 
 int Ui::handsOn() const {
-    if (ps.mode != Mode::World || !tp_.playing) return -1;
-    const int s = worldMode_.slot();
-    const worlds::WorldDesc* d = worlds::find(pattern().worlds[s].type);
-    return d && d->lights ? s : -1;
+    return keysAre() == KeysAre::Doors ? worldMode_.slot() : -1;
 }
 
 bool Ui::handLights(uint16_t& keys) const {
     worlds::SlotView w;
     int slot;
     uint8_t channel;
-    if (ps.shift || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
+    if (dotsHeld() || handsOn() < 0 || !worldView(w, slot, channel) || !w.desc || !w.desc->lights) return false;   // (nine dots held: they pick a lane. And another World may play on until its bar is over)
     keys = w.desc->lights(w.state, {w.ran(), w.knobs, 0, 0, nullptr, 0, &w.hand});
     return true;
 }
@@ -922,7 +919,6 @@ void Ui::openPlace(const ViewRow& v, bool whole) {
         say(Toast::NotBuilt, v.name);
         return;
     }
-    if (whole && v.place == Place::Notes) { keysKey(); return; }
     soundMode_.endEdit();
     turnBack();
     keepPage();
@@ -1110,7 +1106,7 @@ void Ui::keyDown(Key k) {
         if (gesture && k != Key::SongK) press();   // (what the key does next is another)
     }
     switch (k) {
-        case Key::Shift: ps.shift = true; shiftAt_ = clock_.nowMs(); shiftUsed_ = peeked == k; layers(); dirty(); return;   // (tapped again: its map goes)
+        case Key::Shift: ps.shift = true; turnSpent_ = false; shiftAt_ = clock_.nowMs(); shiftUsed_ = peeked == k; layers(); dirty(); return;   // (tapped again: its map goes)
         case Key::Fill:   // momentary: Energy lifts to the bar line while held; SHIFT + FILL drains it (app/Energy.h)
             tp_.fill = ps.shift ? 0 : 1;
             postFill(ps.shift ? FH_DRAIN : FH_FILL);
@@ -1149,9 +1145,9 @@ void Ui::keyDown(Key k) {
             dirty();
             return;
         case Key::Info:   // INFO: opens on its release, unless a lane key played a chord while held
+            if (ps.shift) { turnKeys(KeysAre::Chords); return; }
             infoDown_ = true;
             infoUsed_ = infoKnob_ = false;
-            infoWhole_ = ps.shift;
             holds_.infoAt = clock_.nowMs();
             dirty();
             return;
@@ -1190,6 +1186,8 @@ void Ui::keyDown(Key k) {
             else pressKey(k);
             return;
         default:
+            if (ps.shift && (k == Key::Sub || k == Key::Osc2 || k == Key::Osc1)) { turnKeys(k == Key::Sub ? KeysAre::Steps : k == Key::Osc2 ? KeysAre::Notes : KeysAre::Doors); return; }
+            if (ps.shift && k == Key::File) { openPlace(viewOf(Place::Info), true); return; }   // (the sockets, behind PROJECTS)
             if (lockHeldStep(k)) return;
             if (k == Key::Ok && !ps.shift && holds_.verb == Key::Count) { holds_.okWaits = true; holds_.okAt = clock_.nowMs(); return; }
             if (!borrowKeyDown(k)) pressKey(k);
@@ -1239,12 +1237,12 @@ void Ui::keyUp(Key k) {
         dirty();
         if (!recUsed_) {
             recLatched_ = true;
-            say(stepMode_.house() && !stepMode_.sub() ? Toast::RecOnNotes : tp_.playing ? Toast::RecOn : stepMode_.sub() ? Toast::RecByStep : Toast::RecWaits);
+            say(keysAre() == KeysAre::Steps ? Toast::RecOnNotes : tp_.playing ? Toast::RecOn : keysAre() == KeysAre::Chords ? Toast::RecByChord : ps.mode == Mode::Notes && keysAre() == KeysAre::Notes ? Toast::RecByStep : Toast::RecWaits);
         }
     }
     if (k == Key::Shift) {
         peeks(k, shiftAt_, shiftUsed_);
-        ps.shift = keys_.sharp = false;
+        ps.shift = keys_.sharp = turnSpent_ = false;
         layers();
         dirty();
     }
@@ -1413,22 +1411,13 @@ void Ui::rowKey(int key) {
     if (const int at = rowMode_.writeGround(key); at >= 0) say(Toast::SlotIsGround, at + 1, key + 1);
 }
 
-// HARMONY held (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again, 9 and 10 the key a fifth down and up.
+// I held, or the keys turned to chords on HARMONY (H04b, design 14.5): lane keys 1-7 are the scale's chords I-VII, 8 the last one again.
 // Playing, a chord lands on the next bar line (SHIFT: now) in place of the progression's, and with REC it is written into the slot it
-// replaced. Stopped, it is written at HARMONY's slot cursor, which moves on.
+// replaced. Stopped it is heard; with REC, on HARMONY where it can be seen, it is written at the slot cursor, which moves on.
 void Ui::chordKey(int key) {
-    constexpr int kDegrees = lim::kChordDegree.hi + 1, kAgain = kDegrees, kFifthDown = kDegrees + 1, kFifth = 7;
+    constexpr int kDegrees = lim::kChordDegree.hi + 1, kAgain = kDegrees;
     infoUsed_ = true;
-    if (ps.shift && !tp_.playing && onChords()) {   // HARMONY, nine dots, stopped: to that boat, the ninth and tenth too (playing: the chord lands now)
-        harmonyMode_.jump(key);
-        hearSlot();
-        return;
-    }
-    if (key > kAgain) {
-        pj_.key = (uint8_t)mod(pj_.key + (key == kFifthDown ? -kFifth : kFifth), 12);
-        say(Toast::Key, spelt(pj_.key, pj_));
-        return;
-    }
+    if (key > kAgain) { say(Toast::NoChordThere); return; }
     const int degree = key < kDegrees ? key : lastChord_;
     lastChord_ = (uint8_t)degree;
     playChord(degree, false, false, true, key);
@@ -1444,9 +1433,15 @@ void Ui::playChord(int degree, bool borrow, bool again, bool stays, int key) {
     name.add(chordName(degree));
     if (borrow) name.add(" BORROWED");
     lab.add("CHORD ").add(name.c_str());
+    if (!tp_.playing && !(recOn() && onChords())) {
+        if (!hearChord(degree, borrow, key, harmonyMode_.slot())) say(Toast::NameWrittenUnheard, name.c_str());
+        else if (!recSaid_ && onChords()) { recSaid_ = true; say(Toast::RecWritesThese); }
+        return;
+    }
     if (!again) undo_.name(lab.c_str());
     undo_.lands(lab.c_str());
     if (!tp_.playing) {
+        if (recHeld_) recUsed_ = true;
         const int slot = harmonyMode_.writeSlot(degree, borrow);
         if (slot < 0) say(Toast::NoBerthLeft);
         else say(hearChord(degree, borrow, key, slot) ? Toast::NameWritten : Toast::NameWrittenUnheard, name.c_str());
@@ -1588,7 +1583,7 @@ void Ui::pressKey(Key k) {
         case Key::Paste: pasteKey(); break;
         case Key::Clear: clearKey(); break;
         default:
-            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : k == Key::Amp ? modWhole_ : k == Key::Info ? infoWhole_ : ps.shift);
+            if (const ViewRow* v = viewOfKey(k)) openPlace(*v, k == Key::ModK ? fxWhole_ : k == Key::Amp ? modWhole_ : ps.shift);
             break;
     }
 }
@@ -1622,15 +1617,6 @@ void Ui::postFill(uint8_t hold) {
 
 // MUTE lands on the bar line, SHIFT + MUTE at the next step (design: "everything lands on the bar line; SHIFT means now"). The audio
 // interrupt flips it on its step line (core/Landing.h); stopped, it flips here and now.
-void Ui::soloLane(int l) {
-    solo_ ^= (uint16_t)(1u << l);
-    tp_.solo = soloHeard();
-    if (solo_ >> l & 1) say(Toast::LaneSolo, l + 1);
-    else if (solo_) say(Toast::LaneSoloOff, l + 1);
-    else say(Toast::SoloOff);
-    selectLane(l);
-}
-
 void Ui::soloTakes(uint16_t lanes, int l) {
     if (!solo_) return;
     solo_ = (uint16_t)((solo_ & ~lanes) | 1u << l);
@@ -1921,7 +1907,7 @@ bool Ui::confirmed(Ask what, int on, Toast question, const char* name) {
 // The project is another song: what the panel held of the last one goes.
 void Ui::otherSong() {
     keysRec_ = 0;
-    keys_.on = false;
+    turned_ = KeysAre::Lanes;
     memset(keys_.octave, 0, sizeof(keys_.octave));
     sourceMode_.otherSong();
     browser_.forget();
@@ -2491,18 +2477,12 @@ void Ui::toldLane(const Undo::Tag& t, bool again, const uint32_t* before) {
 // the bottom keys
 
 void Ui::pressLayer(int i) {
-    if (ps.mode == Mode::Mixer && ps.shift) { soloLane(i); return; }
-    if (onKnock()) { if (!ps.shift) knockKey(i); else selectLane(i); return; }
+    if (onKnock()) { if (!ps.shift) knockKey(i); selectLane(i); return; }
     const bool joins = ps.mode == Mode::Fx && !slotPages_.choosing() && !ps.lockOn && lanesHeld_ >> ps.sel & 1;   // (another key on top: the effect on show is the one they turn together)
     if (ps.mode == Mode::Mixer || ps.mode == Mode::Fx) lanesHeld_ |= (uint16_t)(1u << i);
-    if (PanelState::modePlaysLanes(ps.mode)) {   // (design L9) a lane key plays its sound and selects the lane; SHIFT + key selects it silently
-        if (!ps.shift && !(ps.mode == Mode::Mixer && tp_.playing)) playLane(i);   // (MIX: lanes are held to balance them, and that must not strike them over the song)
-        if (!joins) selectLane(i);
-        else if (!(slotPages_.holders() >> i & 1)) say(Toast::LaneHasNone, slotPages_.desc()->name, i + 1);
-        return;
-    }
-    if (onWires() && !onTaught() && !ps.shift && !tp_.playing) playLane(i);   // (is that cable in? While the song plays its own notes answer)
-    selectLane(i);
+    if (!ps.shift && !keysOnlyPick()) playLane(i);
+    if (!joins) selectLane(i);
+    else if (!(slotPages_.holders() >> i & 1)) say(Toast::LaneHasNone, slotPages_.desc()->name, i + 1);
 }
 
 bool Ui::noteLane() const {   // (a sampler lane too: KEY or CHORD plays its sample over the lane's tonic, C11b)
@@ -2532,9 +2512,13 @@ void Ui::ownSteps(Ground& g, int l) {
 // As layerDown sends a lane key, with nothing held: to playLane, noteKey, keysPress or chordKey, which write under REC, or to what does not.
 bool Ui::recWritesHere() const {
     if (keysHere()) return !keys_.latch;   // (a key that lights a note writes nothing)
-    if (onChords()) return true;
-    if (stepMode_.house()) return stepMode_.sub() && ownsSteps(lane());
-    return PanelState::modePlaysLanes(ps.mode) && !(ps.mode == Mode::Mixer && tp_.playing) && !(ps.lockOn && PanelState::modeLocksOnPages(ps.mode));
+    switch (keysAre()) {
+        case KeysAre::Chords: return true;
+        case KeysAre::Steps: case KeysAre::Doors: return false;
+        case KeysAre::Notes: return ownsSteps(lane());   // (its slices)
+        case KeysAre::Lanes: break;
+    }
+    return !keysOnlyPick() && !(ps.lockOn && PanelState::modeLocksOnPages(ps.mode));
 }
 
 // NOTES on a sliced lane: a key is one of its first ten slices
@@ -2613,28 +2597,89 @@ void Ui::keyPlays(int key, LiveHit h) {
 }
 
 // ---- KEYS (app/PlayKeys.h): the lane keys play the lane picked
-int Ui::keyOver(int i) const { return PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (ps.shift ? 1 : 0); }
+int Ui::keyOver(int i) const { return PlayKeys::step(pj_.scale, i) + 12 * keysOctave() + (dotsHeld() ? 1 : 0); }
 int Ui::keyNote(int i) const { return PlayKeys::step(pj_.scale, i) < 0 ? -1 : PlayKeys::tonic(lane(), sound().role, pj_.key, pj_.scale) + keyOver(i); }
 int Ui::keyHeard(int i) const {
     const int note = keyNote(i);
     return note < 0 || lensOf(pj_, lane(), ps.sel) != Follow::InKey ? note : pj_.key + lens::pulled(note - pj_.key, pj_.scale);
 }
 
-void Ui::keysKey() {
-    if (notesKeys()) { say(Toast::KeysOn, ps.sel + 1); return; }   // (NOTES is the keyboard already)
-    if (keysHere()) { keysEnd(); return; }
+bool Ui::keysFit(KeysAre k) const {
+    switch (k) {
+        case KeysAre::Lanes: return true;
+        case KeysAre::Steps: return ps.mode == Mode::Step;
+        case KeysAre::Notes: return ps.mode == Mode::Notes || (PanelState::modeHasKeys(ps.mode) && !wholeMix());
+        case KeysAre::Chords: return onChords();
+        case KeysAre::Doors: {
+            const worlds::WorldDesc* const d = ps.mode == Mode::World ? worlds::find(pattern().worlds[worldMode_.slot()].type) : nullptr;
+            return d && d->lights;
+        }
+    }
+    return false;
+}
+
+// Nine dots + STEPS, the fork, I or the wave: the lane keys stay that key's things, and both hands are free. The same again: lanes.
+void Ui::turnKeys(KeysAre to) {
+    static constexpr Toast kSays[] = {Toast::KeysLanes, Toast::KeysSteps, Toast::KeysOn, Toast::KeysChords, Toast::KeysDoors};
+    turnSpent_ = shiftUsed_ = true;
+    if (turned_ == to && keysFit(to)) { keysBack(true); return; }
     ps.closeLock();
-    if (!PanelState::modeHasKeys(ps.mode)) { openPlace(viewOf(Place::Notes)); return; }
-    keys_.on = true;
-    say(Toast::KeysOn, ps.sel + 1);
+    if (to == KeysAre::Chords && ps.mode == Mode::Info && !onWires()) harmonyMode_.open(HarmonyMode::HARMONY);   // (from FINDS: I alone goes back from there)
+    else if (to == KeysAre::Doors ? ps.mode != Mode::World : !keysFit(to))
+        openPlace(viewOf(to == KeysAre::Steps ? Place::Step : to == KeysAre::Notes ? Place::Notes : to == KeysAre::Chords ? Place::Info : Place::World));
+    turned_ = keysFit(to) ? to : KeysAre::Lanes;
+    say(turned_ == to ? kSays[(int)to] : Toast::NoDoors, ps.sel + 1);
     dirty();
 }
 
-void Ui::keysEnd() {
-    if (!keys_.on) return;
-    keys_.on = false;
-    lightsOut();
-    say(Toast::KeysOff);
+// In the order the keys themselves ask (layerDown)
+bool Ui::keyName(int i, KeyName& out) const {
+    if (muteDown_ || worldHeld() || holds_.verb != Key::Count) return false;
+    const KeysAre are = dotsHeld() ? KeysAre::Lanes : keysAre();
+    out = KeyName{};
+    const auto number = [&](int n, int of) { if (i < of) out.name.num(n + i + 1); };
+    if (handHeld()) {
+        const uint16_t id = i < cap::kHandSlots ? pj_.hand[i] : 0;
+        number(0, cap::kHandSlots);
+        out.there = id;
+        for (int s = 0; id && s < kTableSlots; ++s) out.on |= tp_.cards.idAt((CardSlot)s) == id;
+    } else if (fxDown_) return false;
+    else if (infoDown_ || (are == KeysAre::Chords && !groundsHeld())) {
+        if (i <= lim::kChordDegree.hi + 1) out.name.add(chordName(i <= lim::kChordDegree.hi ? i : lastChord_));   // (the eighth: the last one again)
+        out.there = i <= lim::kChordDegree.hi;
+        out.on = out.there && i == (tp_.playing ? tp_.chordDegree : -1);
+    } else if (groundsHeld()) {
+        number(0, kLanes);
+        out.there = !groundEmpty(pj_, pj_.grounds[i]);
+        out.on = i == tp_.pat;
+    } else if (are == KeysAre::Steps || (are == KeysAre::Notes && ps.mode == Mode::Notes)) {
+        const bool steps = are == KeysAre::Steps;
+        constexpr int kOnShow = 8;   // count-ok: the steps on show
+        const int first = steps ? ps.stepPage * kOnShow : 0;
+        if (!steps || first + i < lane().len) number(first, steps ? kOnShow : kLanes);
+        out.there = steps ? !out.name.empty() : true;
+        out.on = steps && out.there && stepPlays(pattern(), ps.sel, first + i, false);
+    } else if (are == KeysAre::Doors) {
+        uint16_t lit = 0;
+        number(0, kLanes);
+        out.there = true;
+        out.on = handLights(lit) && lit >> i & 1;
+    } else return false;
+    return true;
+}
+
+void Ui::keysBack(bool lightsToo) {
+    if (turned_ == KeysAre::Lanes) return;
+    if (turned_ == KeysAre::Notes && lightsToo) lightsOut();
+    turned_ = KeysAre::Lanes;
+    say(Toast::KeysLanes);
+    dirty();
+}
+
+void Ui::keysFollow() {
+    if (keysFit(turned_) || holds_.borrow != Key::Count || holds_.grounds) return;   // (a page borrowed, or HOME under L held: they come back to theirs)
+    if (turned_ == KeysAre::Doors && ps.mode == Mode::World) say(Toast::NoDoors);   // (another World took its place)
+    turned_ = KeysAre::Lanes;
     dirty();
 }
 
@@ -2674,7 +2719,7 @@ void Ui::lightKey(int note) {
 uint16_t Ui::keysLit(bool other) const {
     uint16_t bits = 0;
     for (int i = 0; i < PlayKeys::kNotes; ++i) {
-        const int at = PlayKeys::step(pj_.scale, i), by = !other ? 0 : ps.shift ? -1 : 1;
+        const int at = PlayKeys::step(pj_.scale, i), by = !other ? 0 : dotsHeld() ? -1 : 1;
         if (at < 0 || (by > 0 && i + 1 < PlayKeys::kNotes && PlayKeys::step(pj_.scale, i + 1) == at + 1)) continue;   // (that semitone is the next key)
         if (keys_.lit.find(keyOver(i) + by) >= 0) bits |= (uint16_t)(1u << i);
     }
@@ -2691,7 +2736,7 @@ void Ui::keysPress(int i) {
         else say(Toast::NoLower);
         return;
     }
-    if (ps.shift) keys_.sharp = true;
+    if (dotsHeld()) keys_.sharp = true;
     if (PlayKeys::step(pj_.scale, i) < 0) return;
     if (recHeld_) recUsed_ = true;
     if (keys_.latch) { lightKey(keyOver(i)); keysRest(); return; }
@@ -2717,7 +2762,7 @@ void Ui::keysRest() {
     uint16_t rests = 0;
     for (int k = 0; k < PlayKeys::kNotes; ++k) if (keys_.down >> k & 1) { rests |= (uint16_t)(1u << keys_.lane[k]); keys_.playedAt[keys_.lane[k]] = now; }
     if (keys_.lit.n) { rests |= (uint16_t)(1u << keys_.lit.lane); keys_.playedAt[keys_.lit.lane] = now; }
-    for (int l = 0; (keys_.on || notesKeys()) && tp_.playing && l < kLanes; ++l) if (tp_.rests >> l & 1 && now - keys_.playedAt[l] < bar) rests |= (uint16_t)(1u << l);
+    for (int l = 0; keysHere() && tp_.playing && l < kLanes; ++l) if (tp_.rests >> l & 1 && now - keys_.playedAt[l] < bar) rests |= (uint16_t)(1u << l);
     tp_.rests = stepRecording() ? 0 : rests;
 }
 
@@ -2901,6 +2946,13 @@ void Ui::layerDown(int i, uint32_t block, uint16_t frame) {
 }
 
 void Ui::layerDown(int i) {
+    if (holds_.borrow == Key::Sub ? keysAre() == KeysAre::Steps : holds_.borrow == Key::Osc2 && keysAre() == KeysAre::Notes) holds_.borrowUsed = true;
+    if (ps.shift && turnSpent_) {   // (nine dots turned the keys and is still down: the first of them counts at once)
+        ps.shift = turnSpent_ = false;
+        layerDown(i);
+        ps.shift = turnSpent_ = true;
+        return;
+    }
     if (ps.shift && keys_.sharp && !keysOn()) {   // (M, FX or another key held meanwhile has the lane keys: nine dots is still the sharp's)
         ps.shift = false;
         layerDown(i);
@@ -2935,30 +2987,27 @@ void Ui::layerDown(int i) {
         return;
     }
     if (worldHeld() && i < kLanes) { worldTap(i); return; }
-    if (laneByPage() && i < kLanes) { holds_.ownPage = holds_.borrowUsed = true; selectLane(i); return; }
     if (holds_.verb != Key::Count && i < kLanes) { verbPress(i); return; }   // C, P, the small ring or the dot held: that lane
     if (peek_ == Key::Shift) endPeek();
     if (plays) { keysPress(i); return; }
-    if (handHeld() && i < cap::kHandSlots) { deckUsed_ = true; handKey(i); return; }   // DECK held: the hand's cards
+    if (handHeld() && i < cap::kHandSlots) { deckUsed_ = true; if (onTable()) tableMode_.pick(i); handKey(i); return; }   // DECK held: the hand's cards
     if (fxDown_ && i < kLanes) { throwKey(i); return; }   // FX held: THROW
     if (infoDown_ && i < kLanes) { chordKey(i); return; }   // INFO held: chords
     if (groundsHeld() && i < kLanes) { groundKey(i); return; }
     if (holds_.grounds && i < kLanes) { rolledDown(i); return; }   // (L down a moment ago: which of the two comes up first says what was meant)
-    if (onTable() && i < cap::kHandSlots) { tableMode_.pick(i); handKey(i); return; }   // DECK's HAND on screen: the hand's cards, after every held key
-    if (onChords() && i < kLanes) { chordKey(i); return; }   // HARMONY on screen: its chords, with nothing held
-    if (findsKey(i)) return;
-    if (ps.mode == Mode::World && !ps.shift && i < kLanes) {   // a World that has the lane keys has them while it plays; stopped they pick lanes, and those still down at PLAY are its from there
-        handKeys();
-        pageKeys_ |= (uint16_t)(1u << i);
-        if (handSlot_ >= 0) { handPush(i, false); return; }
+    if (knocking() && !onKnock()) { if (!ps.shift) knockKey(i); selectLane(i); return; }   // FINDS' last shore: a lane, and it is answered
+    if (!ps.shift) switch (keysAre()) {   // (nine dots held: the lanes, on every page)
+        case KeysAre::Chords: chordKey(i); return;
+        case KeysAre::Steps: stepMode_.press(i); return;
+        case KeysAre::Notes: if (ps.mode == Mode::Notes) { noteKey(i); return; } break;   // (a sliced lane's; the rest went to keysPress)
+        case KeysAre::Doors:
+            handKeys();
+            pageKeys_ |= (uint16_t)(1u << i);
+            handPush(i, false);
+            return;
+        case KeysAre::Lanes: break;
     }
-    if (stepMode_.house()) {
-        if (ps.shift) selectLane(i);
-        else if (!stepMode_.sub()) stepMode_.press(i);
-        else noteKey(i);
-        return;
-    }
-    const bool lockedSound = ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
+    const bool lockedSound = !ps.shift && ps.lockOn && PanelState::modeLocksOnPages(ps.mode) && i < 8;
     if (!lockedSound) { pressLayer(i); return; }
     const int idx = ps.stepPage * 8 + i;
     if (idx >= lane().len) return;
@@ -3166,6 +3215,7 @@ DBOY_COLD void Ui::fitGround() {
 }
 
 void Ui::tick() {
+    keysFollow();
     if (voided_ != tp_.temp.voided) { voided_ = tp_.temp.voided; homeCount_ = 0; moversMode_.keepWoken(); if (temp_.byPedal()) morphTo(morphAt_); else say(Toast::KitTookTweak); }   // (a pedal sweeps the new one)
     temp_.lateWrites(pj_, groundNow());
     if (holds_.okWaits && clock_.nowMs() - holds_.okAt >= feel::kTogetherMs) okNow();

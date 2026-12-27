@@ -55,6 +55,7 @@ extern const ViewRow kViews[];
 extern const int kViewCount;
 const ViewRow* viewOfKey(Key k);       // the page a key opens, or nullptr (a held key, or a key that is not a page)
 const ViewRow& viewOf(Place p);
+inline Key wholeKey(const ViewRow& v) { return v.place == Place::Info ? Key::File : v.key; }   // with nine dots, what opens everything's half of it (I with nine dots is the chords)
 Place placeOfSoundPage(int page, UnitId engine);
 Place placeOfAnyPage(int page);                     // the same for whichever engine the page belongs to (a lane changed under it)   // the sound place a page belongs to (Excite, Body or Colour), Place::Count if none
 
