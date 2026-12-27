@@ -26,6 +26,7 @@
 #include "app/modes/MixerMode.h"
 #include "app/modes/PlayMode.h"
 #include "app/ChordKeys.h"
+#include "app/modes/CreditsMode.h"
 #include "app/modes/FindsMode.h"
 #include "app/modes/HarmonyMode.h"
 #include "app/modes/RowMode.h"
@@ -133,6 +134,8 @@ class Ui : public Panel, public ViewSource, private SongHost {
     const FindsMode& findsPage() const { return findsMode_; }
     uint32_t nowMs() const { return clock_.nowMs(); }
     bool onFinds() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::FINDS; }   // its page is on screen
+    bool onCredits() const { return ps.mode == Mode::Info && harmonyMode_.spot() == HarmonyMode::CREDITS; }   // the page after it
+    const CreditsMode& credits() const { return creditsMode_; }
     bool lastEvening() const { return onFinds() && findsMode_.onShore() && finds_.all() && !finds_.across(); }   // everything is found, and somebody knocks
     bool onPorch() const { return onFinds() && findsMode_.onPorch(); }
     void porchScene(gfx::PorchScene& s) const;
@@ -693,6 +696,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     // FINDS (app/Finds.h), nothing in a build without it
     Finds finds_;
     FindsMode findsMode_{*this};
+    CreditsMode creditsMode_{*this};
     void songCame() { finds_.songCame(pj_, lib_); }   // another song is in memory: loaded, landed, or brought back by UNDO
     void findsTick();
     bool lastTold_ = false;   // the last find was told just now: the shore is shown next

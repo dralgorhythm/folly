@@ -78,7 +78,7 @@ ITCM_KEPT = ("_ZN7engines5prism12_GLOBAL__N_16renderEPKPviPKvRKNS_5ModInEPfSA_i"
 # --order: how much of a song is played and looked at, how many orders are tried from how many starts
 ORDER_BLOCKS, ORDER_LOOKED, ORDER_TURNS, ORDER_SEEDS = 3000, 40, 300_000, 4
 CODE_ORDER = os.path.join(qk.ROOT, "firmware/platform/code_order.ld")
-RAM_CODE = ("_sd1code", "_ed1code", "d1_code.ld"), ("_sd2code", "_ed2code", "d2_code_choice.ld"), ("_sd3code", "_ed3code", "d3_code_choice.ld")
+RAM_CODE = ("_sd1code", "_ed1code", "d1_code_choice.ld"), ("_sd2code", "_ed2code", "d2_code_choice.ld"), ("_sd3code", "_ed3code", "d3_code_choice.ld")
 CACHE_WAY = 16384   # bytes: two addresses so far apart share a set of the instruction cache
 
 

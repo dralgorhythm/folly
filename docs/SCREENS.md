@@ -18,7 +18,7 @@ Do not edit by hand. The rule (design section 11): one key opens one page, the k
 | D | SOUNDS | SOUNDS | SOUNDS | no | yes |
 | M (top right row) | DECK | HAND, SONG, CHANGES | HAND, SONG, CHANGES | yes | yes |
 | F (top right row) | PROJECTS | PROJECTS | PROJECTS | no | yes |
-| I | INFO | HARMONY, EVENING, FINDS | HARMONY, EVENING, FINDS | yes | yes |
+| I | INFO | HARMONY, EVENING, FINDS, CREDITS | HARMONY, EVENING, FINDS, CREDITS | yes | yes |
 | large ring | REC | REC | REC | yes | yes |
 
 ## The whole mix: SHIFT and the page's key, in gold
@@ -68,4 +68,4 @@ table in Views.cpp.
 | GRAIN | CLOUD | BODY | COLOUR |
 | BOW | HAND | BODY | COLOUR |
 
-Screens: 49. Deepest key: 4 faces (soft ceiling 3).
+Screens: 50. Deepest key: 4 faces (soft ceiling 3).

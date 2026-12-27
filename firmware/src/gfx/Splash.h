@@ -42,6 +42,7 @@ constexpr int kWordRows = 13;          // the word's grid, rows of cells
 struct Word { int16_t x, y; uint8_t scale, cols; uint64_t rows[kWordRows]; };   // top left in art px, art px a cell; bit k of a row: cell k
 
 extern const Word kWord;
+void drawWord(Canvas& cv, int left, int top, int scale);   // in plain stone, lit from above and the right; art px
 extern const Span kPond[kPondRows];
 constexpr int kPhases = 256;   // the moon's phase is a byte
 extern const Stone kStones[kStoneCount];

@@ -166,7 +166,7 @@ The device's messages say what happened; this page says how. Every page key open
 | M (top right row) | SHIFT + | anywhere | + a lane key: the card lands or lifts on the next step |
 | L | press | anywhere | HOME |
 | L | hold | anywhere | Grounds: + lane keys 1-10 go to Ground 1-10 after the one playing, and the page you were on stays; on DECK SONG, stopped, write that Ground into the picked slot and move on |
-| I | press | anywhere | opens INFO (HARMONY, EVENING, FINDS); again: the page before |
+| I | press | anywhere | opens INFO (HARMONY, EVENING, FINDS, CREDITS); again: the page before |
 | I | hold | anywhere | HARMONY: + lane keys 1-7 play chords I-VII on the bar (SHIFT: now; REC: written into the slot, or into the song while it plays), 8 the last again, 9 and 10 the key a fifth down and up; stopped, they write the chord where you stand on HARMONY, and the lanes that play chords sound it while the key is down |
 | I | hold | anywhere | MIDI: + a turned knob, then move a controller: it turns that knob from now on (the small ring instead: its controller is forgotten); + TEMP instead of a knob: it is MORPH, a pedal into what the last TEMP hold turned |
 | I | SHIFT + | anywhere | CABLES, how the MIDI and SYNC sockets are used, LANES, what each lane hears and sends, and TAUGHT, which controller turns what |

@@ -7,7 +7,7 @@
 // What is packed in flash and used from SDRAM: every text, tables that are read when something is chosen or loaded, and
 // the pages and scenes and what the keys do on them. A pointer to it is an ordinary pointer: the linker places it where it is used
 // (.packed in platform/STM32H723ZGTX_FLASH.ld says what), and it is unpacked there once. The code that runs from ITCM is packed with it, and copied,
-// and so are the tables that the sound's interrupt reads (.tables) and more of the sound's code (platform/d1_code.ld), to RAM_D1.
+// and so are the tables that the sound's interrupt reads (.tables) and more of the sound's code (platform/d1_code.ld, d1_more.ld), to RAM_D1.
 namespace memory {
 
 constexpr uint32_t kPackedBytes = DBOY_PACKED_BYTES;   // the end of the SDRAM (firmware/CMakeLists.txt)
