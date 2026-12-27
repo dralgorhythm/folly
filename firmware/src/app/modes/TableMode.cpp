@@ -11,7 +11,7 @@
 namespace app {
 
 void TableMode::bindings(Bind b[8]) const {   // count-ok: ModeController's eight knobs
-    FxMode::bindBand(b);   // (as on HOME)
+    p_.ps.knobKey ? FxMode::bindBandBehind(b) : FxMode::bindBand(b);   // (as on HOME)
     setBind(b, 4, HandCard);
     setBind(b, 5, BD::Swing);
     setBind(b, 6, BD::TempRelease);   // how a held TEMP lets go, and on which line (design L12)

@@ -62,7 +62,7 @@ struct PanelState {
     int backPage = PG_OSC1;
     int sel = 0, stepPage = 0, cursor = 0;   // sel: the selected lane, whose sound every sound page edits (there is no PART state)
     bool shift = false;
-    bool knobKey = false;   // the knob key is held
+    bool knobKey = false;   // the knobs behind are on show: the knob key is held, or was tapped (Ui::knobKeyUp)
 
     // the open step lock (p-locks): the step at [lockPat][lockLane].st[lockIdx], edited while open
     bool lockOn = false, lockEdited = false;

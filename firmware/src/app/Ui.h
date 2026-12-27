@@ -120,7 +120,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     bool breaking() const { return tp_.breakWant | tp_.breakOut; }
     bool fxHeld() const { return fxDown_; }   // FX held: the lane keys throw their lanes
     bool modHeld() const { return modDown_; }     // MOD held: a turned knob is given to a mover
-    bool bigSteps() const { return coarse(); }    // the knob key held where nothing is above: every knob goes further a click
+    bool knobsBehind() const { return ps.knobKey && holds_.others; }   // the page shows knobs that lie behind its own
     bool muteHeld() const { return muteDown_; }   // M held: the lane keys mute their lanes
     bool handHeld() const { return handDown_; }   // HAND's key held: the lane keys are the hand's cards (design L15)
     void layerDown(int i);
@@ -278,7 +278,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     struct Line { int at = 0, n = 0; };   // what the arrows walk where a key has one page: the one marked, from 1 (0: none is; -1: they walk, and it is not one of the counted), of how many. n 0: nothing
     Line line() const;
     bool shift() const { return ps.shift; }
-    bool knobShift() const { return ps.knobKey; }   // the knobs show their other layer, or go further
     const char* upKey() const override { return GLYPH_KNOB; }   // the key that goes up a level, as it is printed
     bool fill() const { return tp_.fill != 0; }
     bool tempHeld() const { return temp_.held(); }
@@ -417,7 +416,6 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t shiftAt_ = 0;
     bool shiftUsed_ = false;
     bool shiftMap() const;
-    bool layers();   // MIX's theatre: which of its two layers each knob is on now
     TheatreKnobs* theatre() { return ps.mode == Mode::Mixer ? mixerMode_.theatre() : nullptr; }
     // SHIFT tapped and nothing else: its map stays up for kPeekMs, or until the next touch
     Key peek_ = Key::Count;
@@ -455,7 +453,9 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void turnLeft();
     void turnOver();
     void turnBack();
-    bool layered() const;   // the knob key held shows a second eight on this page
+    uint8_t othersHere();
+    void knobsFollow();
+    void knobsFront();      // the page's own knobs again
     void knobKeyUp();
     void homeKeyDown();
     void homeKeyUp();
@@ -486,17 +486,16 @@ class Ui : public Panel, public ViewSource, private SongHost {
     void keysTick();
     float valuesOf(int enc) const;
     bool standsIn(const Bind& b) const;
+    bool leaps(const Bind& b) const;
     bool stepped(int enc) const;     // its values are stops, not a glide
     float quickStep(int enc) const;  // ... a quick click: as bigStep, but for a tempo that plays
-    float bigStep(int enc) const;    // how many of its values a quick click, or one with the knob key held, is worth
-    bool farther(int enc) const { return bigStep(enc) >= 1.5f; }
+    float bigStep(int enc) const;    // how many of its values a quick click is worth
     bool byStops_ = false;
     bool groundsHeld() const;
    public:
     const char* verbName() const;    // the held verb whose lane keys wait, or null
     const char* verbMarks() const;   // and what three bars would give it here, null: the page marks nothing it takes
    private:
-    bool coarse() const { return ps.knobKey && !layered() && !(theatre() && !wholeMix()) && !levelAbove(); }   // every knob goes a twentieth of its travel a click
     // ---- the binding table: what each knob does in this mode. Every mode has a controller (modes/) that answers for itself; the knobs several modes share
     // (ROOT, FOLDER, LENGTH, HITS) are the one switch left in Ui.cpp; the knobs that only turn a number are rows of a table (app/Binding.h, Bindings.cpp).
     ModeController& controller();
@@ -727,7 +726,7 @@ class Ui : public Panel, public ViewSource, private SongHost {
     uint32_t learnedAt_ = 0;    // when a controller was last given a knob
     bool learnTurn(const Bind& bd, const char* name);
     KnobRef knobOf(const Bind& bd);   // the knob that turns this value. kind None: not one that can be named
-    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey && layered()) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold(enc) ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
+    uint32_t whichKnob(int enc) const { return (uint32_t)enc | (uint32_t)ps.mode << 3 | (uint32_t)(ps.mode == Mode::Sound ? ps.page & 63 : ps.knobKey) << 8 | (uint32_t)ps.sel << 14 | (uint32_t)(theatre() && theatre()->gold() ? MixPages::Whole : ps.mode == Mode::Mixer ? mixPages().page() : ps.mode == Mode::Movers ? moversMode_.spot() : ps.mode == Mode::Info ? harmonyMode_.spot() : face()) << 25; }   // one knob of one page of one lane
     void heldForKnob(const char* name);   // MOD or I held + a knob that only says why
     void aimTurn(int enc, const Bind& bd, int d, const char* name);   // MOD held + a knob (UiMovers.cpp)
     bool learnAsk(const char* name);

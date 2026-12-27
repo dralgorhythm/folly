@@ -17,9 +17,9 @@ std::vector<Kind> kinds() {
     return k;
 }
 
-constexpr int kMost = 999, kShort = 20, kATurn = 26, kHeld = 28;   // clicks: no end; a list this short goes one a click; a quick turn, and one with the first slow clicks of it
+constexpr int kMost = 999, kShort = 20, kATurn = 26;   // clicks: no end; a list this short goes one a click; a quick turn
 
-struct Page { const ViewRow* row; Kind kind; int face; bool gold, whole = false; };   // gold: the knob key held on MIX. whole: everything's half, its faces counted on from the key's own
+struct Page { const ViewRow* row; Kind kind; int face; bool whole = false; };   // whole: everything's half, its faces counted on from the key's own
 
 // The page as a player reaches it, on a fresh song
 void open(Rig& r, const Page& p) {
@@ -33,7 +33,6 @@ void open(Rig& r, const Page& p) {
         for (int i = 0; i < p.face; ++i) { r.sv.now += 300; r.ui->turn(0, 1); }
         r.sv.now += 1000; r.ui->tick(); r.key(Key::Ok);
     } else for (int f = 0; f < p.face; ++f) r.nextFace();
-    if (p.gold) r.ui->keyDown(Key::Spare);
     r.sv.now += 1000; r.ui->tick();
 }
 std::string look(Rig& r, int k) {
@@ -97,30 +96,26 @@ int main(int argc, char** argv) {
             if (!row.built || row.place == Place::Rec) continue;
             const bool sound = row.place == Place::Excite || row.place == Place::Body || row.place == Place::Colour;
             if (!sound && kind.id != core::unit::Prism && kind.id != core::unit::Sampler) continue;
-            int faces, own; { Rig r; open(r, {&row, kind, 0, false}); own = r.ui->faces(); faces = row.place == Place::Fx ? 1 + fx::lane::count() : own + (row.place == Place::Mix); }
+            int faces, own; { Rig r; open(r, {&row, kind, 0}); own = r.ui->faces(); faces = row.place == Place::Fx ? 1 + fx::lane::count() : own; }
             for (int f = 0; f < faces + wholeFacesOf(row.place); ++f) {
-                const bool gold = row.place == Place::Mix && f == faces - 1, whole = f >= faces;
-                const Page p{&row, kind, gold ? 0 : whole ? f - faces + own : f, gold, whole};
-                const std::string face = whole ? std::string("WHOLE ") + wholeFaceOf(row.place, f - faces).name : gold ? "GOLD" : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
-                // the knob key held goes to other knobs here (which effect, which World, the gold ones, another folder or shelf): not to bigger steps
-                const bool above = row.place == Place::World || row.place == Place::Fx || row.place == Place::Mix || row.place == Place::Home || row.place == Place::Deck || row.place == Place::Finds || row.place == Place::Song || row.place == Place::Wires || (row.place == Place::Movers && f == 0) || (row.place == Place::Info && f == 0) || whole
-                    || (sound && behindOf(row.place, kind.id, faceOf(row.place, kind.id, f).page) >= 0);   // (the knob behind each of them; HARMONY: the key and the whole Ground; CABLES: more of the sockets' settings)
+                const bool whole = f >= faces;
+                const Page p{&row, kind, whole ? f - faces + own : f, whole};
+                const std::string face = whole ? std::string("WHOLE ") + wholeFaceOf(row.place, f - faces).name : row.place == Place::Fx ? (f ? fx::lane::at(f - 1)->name : "EMPTY") : faceOf(row.place, kind.id, f).name;
+                bool other;   // the knob key brings other knobs here: how far those go is their own page's row
+                { Rig r; open(r, p); r.ui->keyDown(Key::Spare); r.ui->settle(); const char* t = r.ui->toast(); other = !t || !strstr(t, "NOTHING BEHIND"); }
                 for (int k = 0; k < 8; ++k) {
                     std::string name;
                     const int slow = travel(p, k, 300, false, &name);
                     if ((!sound || whole) && !seen.insert(face + name + row.name).second) continue;
                     if (!slow) continue;
-                    const int quick = travel(p, k, 33, false, &name), held = above ? 0 : travel(p, k, 300, true, &name);
+                    const int quick = travel(p, k, 33, false, &name), held = other ? 0 : travel(p, k, 300, true, &name);
                     ++knobs;
                     if (report) { printf("%s\t%s\t%s\t%d\t%s\t%d\t%d\t%d\t%s\n", row.name, face.c_str(), kind.name.c_str(), k + 1, name.c_str(), slow, quick, held, holds(p, k).c_str()); continue; }
                     const auto bad = [&](const char* what) { ++fails; printf("FAIL %s, %s, %s lane, %s: %s (%d clicks slow, %d quick, %d with the knob key held)\n", row.name, face.c_str(), kind.name.c_str(), name.c_str(), what, slow, quick, held); };
                     const bool round = slow >= kMost;   // it goes round: no end, so a quick turn is told by how far it got
-                    const bool other = name == "KICK" || name == "STEP SAMPLE" || name == "ROW" || (row.place == Place::Excite && k < (kind.id == core::unit::Sampler ? 2 : 1));   // (the knob key goes to the next folder, the next shelf; on EXCITE to TYPE, and the folder beside it)
                     if (slow <= kShort && quick != slow) bad("a short list goes one a click");
                     if (slow > kShort && !round && quick > kATurn) bad("a quick turn does not cross it");
-                    if (above || round || other) continue;
-                    if (slow <= kShort && held != slow) bad("a short list goes one a click with the knob key held too");
-                    if (slow > kShort && held > kHeld) bad("the knob key held does not cross it in a turn");
+                    if (!other && held != slow) bad("nothing lies behind, and the knob key changes how far it goes");
                 }
             }
         }

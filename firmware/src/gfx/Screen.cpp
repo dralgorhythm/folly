@@ -144,7 +144,6 @@ static void drawCell(Canvas& cv, const Cell& c, int i, uint32_t acc, bool active
             cv.fill(x + 14 + (gw < mid ? gw : mid), y + 4, gw < mid ? mid - gw : gw - mid, 3, col, a, 1);
             cv.fill(x + 14 + mid - 1, y + 2, 2, 7, col, a);
         } else cv.fill(x + 14, y + 4, gw > 2 ? gw : 2, 3, col, a, 1);
-        for (int k = 1; c.cuts && k < app::feel::kTurnSteps; ++k) cv.fill(x + 14 + k * kGw / (int)app::feel::kTurnSteps, y + 3, 2, 5, kCapFill, 255);   // the knob key held: a click is one of these
         if (live >= 0.0f) {   // a mover: from the knob's own place to where it sounds now
             const int at = jr(live * (kGw - 4)), from = at < gw ? at : gw, to = at < gw ? gw : at;
             if (!c.middle) cv.fill(x + 14 + from, y + 4, to - from, 3, kCapInk, kOpacity62, 1);
@@ -431,7 +430,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     // The seat's words, in the order they stand. The seat is one width: rank 0 is always there, and the others come in by rank while there is room
     struct Part { const char* t; uint8_t rank; bool own, dot, glue; int8_t with; int w; };   // `own`: in its owner's colour; `dot`: a dot before it; `glue`: none after it; `with`: only beside this one
     enum Rank : uint8_t { Always, First, Whose, Count, Face, Word, SoundName, Ranks };
-    constexpr int kSeatWords = 10;
+    constexpr int kSeatWords = 11;
     Part parts[kSeatWords];
     int n = 0;
     const auto add = [&](const char* t, Rank rank, bool own = false, bool dot = true, bool glue = false, int with = -1) {
@@ -453,7 +452,6 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
     else if (ui.handHeld()) job("HAND");                       // the lane keys are the hand's cards
     else if (ui.harmonyHeld()) job("CHORDS");                  // the lane keys are chords (H04b)
     else if (ui.modHeld()) job("MOD", "TURN A KNOB");
-    else if (ui.bigSteps()) job(app::SoundMode::onExcite(ui) ? "TOP LEFT: TYPE" : "KNOBS", "BIG STEPS");
     else if (ui.deckHeld()) job("GROUNDS");                    // the lane keys type Grounds into the song (design 13.1)
     else if (ui.lockOpen()) { name.add("LOCK L").num(ui.lockLane() + 1).add(" S").num(ui.lockIdx() + 1); nameC = kLock; job(name.c_str()); }
     else if (pl != Place::Count) {
@@ -482,6 +480,7 @@ static void drawPill(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t a
         const size_t keyLen = strlen(row.name);
         const bool counts = f.tp.playing && f.tp.songPlaying && !strcmp(face, "SONG");   // (then SONG 2/5 says it)
         if (strcmp(face, row.name) && !counts) add(!strncmp(face, row.name, keyLen) && face[keyLen] == ' ' ? face + keyLen + 1 : face, Face);   // (WORLD · A, not WORLD · WORLD A)
+        if (ui.knobsBehind()) add("KNOBS", First);   // (the knob key held, or tapped to stay: these are not the page's own eight)
         // what the lane keys do here, when they are not the lanes (H04c; K5: every control says what it is): HAND (design 13.2), HARMONY (its shelf
         // says whether a key writes or plays), STEPS, and NOTES on a sliced lane
         const KeysAre now = ui.keysAre();

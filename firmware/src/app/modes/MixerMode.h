@@ -14,7 +14,7 @@ class MixerMode final : public ModeController {
    public:
     // COMP's one amount: the compressor's MIX, and off at 0. The rest are the mix's own values, answered by FxMode
     enum Tag : int16_t { MixComp = B::Mode + 1 };   // (past FxMode::FxParam, which MIX binds too)
-    MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx), theatre_(p, fx) {}
+    MixerMode(Panel& p, FxMode& fx) : p_(p), fx_(fx), pages_(p, fx), theatre_(p, fx, pages_) {}
 
     void bindings(Bind out[8]) const override;
     bool describe(const Bind& b, int i, Cell& c) const override;
@@ -33,7 +33,7 @@ class MixerMode final : public ModeController {
     void step(int way) { pages_.step(way); }
     TheatreKnobs* theatre() { return pages_.beside() ? nullptr : &theatre_; }   // null: another page is on show
     const TheatreKnobs* theatre() const { return pages_.beside() ? nullptr : &theatre_; }
-    bool laneKnob(int i) const { return pages_.over() ? pages_.page() == MixPages::Eq : pages_.beside() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(i); }   // the lane's own: held lanes turn it together
+    bool laneKnob(int i) const { return pages_.over() ? pages_.page() == MixPages::Eq : pages_.beside() ? MixPages::laneKnob(pages_.page(), i) : !theatre_.gold(); }   // the lane's own: held lanes turn it together
     int sub() const { return 0; }   // (one view; the web state still reads it until X07)
 
    private:

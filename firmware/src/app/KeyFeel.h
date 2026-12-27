@@ -16,8 +16,7 @@ constexpr uint32_t kThoughtMs = 1000;  // a key that acts on its release, held t
 constexpr uint32_t kHandOpensMs = 150;  // three bars this soon after C, P or a dot let go belongs to that hand, and does nothing of its own
 
 // One feel for every knob on every page. A slow click is one step. A quick one is worth a twentieth of the knob, so that a quick turn (24 clicks) crosses
-// any knob from end to end, a tempo or a pan; a list of twenty or fewer goes one a click however quick. The knob key held on a page with no level above
-// makes every click a quick one.
+// any knob from end to end, a tempo or a pan; a list of twenty or fewer goes one a click however quick.
 constexpr float kTurnSteps = 20.0f;
 constexpr float kMostStep = 12.0f;     // ... in a list of hundreds: no more than this, or it could not be read as it goes by
 constexpr float kSlow = 12.0f, kFast = 28.0f;   // clicks a second: up to here one step each; from here all of the above (a turn in under a second)

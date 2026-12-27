@@ -580,7 +580,9 @@ inline const ScreenStateList& screenStates() {
         {"mix_eq", [](Rig& r) { makeDemo(*r.pj); r.mixPage(MixPages::Eq); r.ui->turn(2, -6); r.ui->turn(0, 5); }},
         // the knob key held: the knobs behind, on the scene that was there
         {"home_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Down); r.sound(1).colour[engines::colour::FILTER] = -300; r.ui->keyDown(Key::Spare); r.rests(); }},
-        {"fm_big_steps", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); r.ui->keyDown(Key::Spare); r.rests(); }},   // nothing behind: the pill and the bars say big steps before a turn
+        {"fm_type_behind", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt1, 0); r.key(Key::Spare); }},   // KNOBS tapped: the first knob is TYPE, and it says that they stay
+        {"mix_behind", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.ui->keyDown(Key::Spare); r.rests(); }},
+        {"knobs_none", [](Rig& r) { r.engine(core::unit::Fm, Key::Flt2, 0); r.ui->keyDown(Key::Spare); r.sv.now += 300; r.ui->tick(); }},   // nothing behind: it says so
         // HOME's FILTER with its RESO, and REVERB, on the lane picked: half, full, and full on a muted lane
         {"home_rings_half", [](Rig& r) { homeRings(r, 500, false); }},
         {"home_rings", [](Rig& r) { homeRings(r, 1000, false); }},
@@ -1019,7 +1021,7 @@ inline const ScreenStateList& screenStates() {
         {"lilt_ring", [](Rig& r) { r.lane(0).euK = 11; r.lane(0).accent = 80; r.play(20 * 8); r.key(Key::Sub); }},
         {"lilt_phrase", [](Rig& r) { phraseLane(r, 49); r.lane(0).accent = -90; r.key(Key::Sub); }},
         {"lilt_home", [](Rig& r) { makeDemo(*r.pj); for (int l = 0; l < app::kLanes; ++l) r.lane(l).accent = (int8_t)(l % 2 ? 90 : -90); r.play(6 * 375); }},
-        // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); the knob key and a turn: no map, big steps
+        // SHIFT held alone (C2): the panel map, on HOME and on STEP (their own SHIFT rows); the knob key and a turn: no map
         {"shift_map", [](Rig& r) { r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_step", [](Rig& r) { r.stepNext(); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
         {"shift_map_list", [](Rig& r) { r.key(viewOf(Place::Memory).key); r.ui->keyDown(Key::Shift); shiftMapUp(r); }},
@@ -1127,7 +1129,7 @@ inline const ScreenStateList& screenStates() {
         {"mark_ready", [](Rig&) {}},
         {"mark_new_moon", [](Rig&) {}},
         {"mark_nocard", [](Rig&) {}},
-        {"mix_everything", [](Rig& r) { makeDemo(*r.pj); r.key(Key::Mixer); r.ui->keyDown(Key::Spare); r.sv.now += 300; r.ui->tick(); }},   // KNOBS held: gold, the eight knobs are for everything (Last: the cats remember where they looked, and the pages after MIX were drawn without this one)
+        {"mix_everything", [](Rig& r) { makeDemo(*r.pj); r.shiftKey(Key::Mixer); r.sv.now += 300; r.ui->tick(); }},   // nine dots and MIX: gold, the eight knobs are for everything (Last: the cats remember where they looked, and the pages after MIX were drawn without this one)
         };
         // every engine that has a scene, 80 ms into a hit
         for (int i = 0; i < engines::count(); ++i) {

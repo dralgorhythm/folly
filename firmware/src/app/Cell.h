@@ -21,7 +21,6 @@ struct Cell {
     bool middle = false;   // the bar starts in its middle: a value with a side
     bool idle = false;     // dimmed (it has no effect in the patch as it stands) but still turnable
     bool pend = false;     // a sample on show that has not been picked yet (the folder knob has moved)
-    bool cuts = false;     // a click is a big step now (the knob key held): the bar is cut into them
     bool dis = false, ro = false, lock = false, warn = false, costTag = false;
 };
 

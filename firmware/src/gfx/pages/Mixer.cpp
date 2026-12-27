@@ -61,7 +61,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.lanes = lanes;
     w.picked = me;
     w.playing = f.tp.playing;
-    w.all = ui.knobShift() || ui.wholeMix();
+    w.all = ui.wholeMix();
     w.duck = f.duck;
     const float punch = (float)punchAmount(fx.punch[kPunchAmount]) / 1000.0f;   // -1..1
     (fx.punch[kPunchModel] == fx::FxPunch::REPEAT ? w.repeat : fx.punch[kPunchModel] == fx::FxPunch::TAPE ? w.tape : w.filter) = punch;
@@ -85,7 +85,7 @@ void drawMixer(Canvas& cv, const Ui& ui, const UiFrameState& f, uint32_t) {
     w.play.back[0] = backOf(ui, 0, (float)clampi(mine[engines::colour::DELAY], 0, 1000) * 0.001f);
     w.play.back[1] = backOf(ui, 1, (float)clampi(mine[engines::colour::REVERB], 0, 1000) * 0.001f);
     const int part = f.active == 2 ? 0 : f.active == 3 ? 2 : -1;   // count-ok: LOW's place and HIGH's, and the tone each is
-    (ui.theatre() && f.active >= 0 && ui.theatre()->gold(f.active) ? w.turned : w.play.turned) = part;
+    (ui.theatre() && f.active >= 0 && ui.wholeMix() ? w.turned : w.play.turned) = part;
 
     Ensemble ten(f.nowMs, db, f.tp.playing);
     uint8_t in[spectrum::kPitches];

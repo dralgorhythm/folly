@@ -1503,7 +1503,7 @@ static void testStepRecord() {   // design L9 (U03 #158): held REC writes what t
     ok(r.ui->mode() == Mode::Record || has(r.ui->toast() ? r.ui->toast() : "", "DEVICE ONLY"), "SHIFT + REC opens the audio recorder");
 }
 
-// MIX (#1188): eight knobs of the lane, and behind them, while nine dots is held, eight of everything
+// MIX (#1188): eight knobs of the lane, and with nine dots and MIX, eight of everything
 static void testTheatrePump() {   // a lane's PUMP says why when nothing would be heard of it
     Rig r;
     r.home();
@@ -1530,12 +1530,12 @@ static void testTheatrePump() {   // a lane's PUMP says why when nothing would b
     const auto length = [&] {
         r.sv.now += 5000;
         r.ui->tick();
-        r.ui->keyDown(Key::Spare);
-        r.ui->tick();
+        r.shiftKey(Key::Mixer);
         ok(r.label(5) == "PUMP LENGTH", "the gold one: " + r.label(5));
         r.ui->turn(5, r.pj->fx.comp[kFxDuckRelease] > 60 ? -2 : 2);
-        r.ui->keyUp(Key::Spare);
-        return r.toast();
+        const std::string t = r.toast();
+        r.key(Key::Mixer);
+        return t;
     };
     std::string said = length();
     ok(has(said, "PUMP'S PAGE: DEPTH 0"), "LENGTH with no DEPTH: " + said);
@@ -1569,40 +1569,37 @@ static void testTheatreLayers() {
     Rig r;
     r.home();
     r.key(Key::Mixer);
-    const auto gold = [&](int i) { return ((const Ui&)*r.ui).theatre()->gold(i); };
     const auto rests = [&] { r.sv.now += 301; r.ui->tick(); };
     ok(r.label(0) == "REVERB 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(7) == "LEVEL 1", "the lane's: " + r.labels(0) + "," + r.labels(4));
     const uint32_t lane = r.cell(0).col;
-    r.ui->keyDown(Key::Spare);
+    r.shiftKey(Key::Mixer);
     ok(r.label(0) == "ALL FILTER" && r.label(1) == "WIDTH" && r.label(2) == "LOW" && r.label(3) == "HIGH" && r.label(4) == "COMP" && r.label(5) == "PUMP LENGTH" && r.label(7) == "MAIN", "everything's: " + r.labels(0) + "," + r.labels(4));
-    ok(r.cell(0).col != lane && !r.cell(0).cuts, "in gold, and a click is one value");
+    ok(r.cell(0).col != lane, "in gold");
+    const int main = r.pj->master;
+    r.ui->turn(7, -1);
+    ok(r.pj->master == main - 1, "a click there is one value");
+    rests();
+    const int16_t filter = r.pj->fx.punch[kPunchAmount];
+    r.key(Key::Mixer);
+    r.ui->turn(0, 4);   // REVERB, then FILTER with the same knob: two gestures
+    rests();
+    const int16_t send = r.pj->sounds[0].colour[engines::colour::REVERB];
+    r.shiftKey(Key::Mixer);
+    r.turn(0, -6);
+    ok(r.pj->fx.punch[kPunchAmount] != filter, "FILTER turns");
+    r.key(Key::SongK);
+    ok(send && r.pj->fx.punch[kPunchAmount] == filter && r.pj->sounds[0].colour[engines::colour::REVERB] == send, "UNDO takes the gold turn alone");
+    rests();
+    r.turn(4, 2);   // COMP
+    rests();
+    r.key(Key::Mixer);
+    r.ui->keyDown(Key::Spare);
     r.sv.now += 2000;
     r.ui->tick();
     UiFrameState held;
     r.ui->frame(held);
     ok(!held.shiftMap, "the knob key held never draws the key map");
-    const int main = r.pj->master;
-    r.ui->turn(7, -1);
-    ok(r.pj->master == main - 1, "a click there is one value");
-    const int16_t level = r.pj->sounds[0].colour[engines::colour::LEVEL];
     r.ui->keyUp(Key::Spare);
-    ok(gold(7) && !gold(0) && r.label(7) == "MAIN", "the knob key let go too soon: the knob that turns stays what it is, the others go");
-    r.ui->turn(7, -1);
-    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::LEVEL] == level, "its last click is still MAIN's");
-    rests();
-    ok(!gold(7), "it rested: it is the lane's again");
-    r.ui->turn(7, 5);
-    ok(r.pj->master == main - 2 && r.pj->sounds[0].colour[engines::colour::LEVEL] != level, "and turns the lane's level");
-    rests();
-    r.ui->turn(0, 4);   // REVERB, then FILTER with the same knob: two gestures
-    rests();
-    const int16_t send = r.pj->sounds[0].colour[engines::colour::REVERB], filter = r.pj->fx.punch[kPunchAmount];
-    r.farTurn(0, -6);
-    ok(r.pj->fx.punch[kPunchAmount] != filter, "FILTER turns");
-    r.key(Key::SongK);
-    ok(send && r.pj->fx.punch[kPunchAmount] == filter && r.pj->sounds[0].colour[engines::colour::REVERB] == send, "UNDO takes the gold turn alone");
-    rests();
-    r.farTurn(4, 2);   // COMP
     rests();
     r.shiftKey(Key::Ok);
     ok(r.ui->mode() == Mode::Mixer && r.ui->face() == 0 && has(r.toast(), "SAVED TO SLOT"), "nine dots + three bars saves the song and goes nowhere: " + r.toast());
@@ -1631,16 +1628,11 @@ static void testTheatreLock() {
     const int16_t level = r.pj->sounds[2].colour[engines::colour::LEVEL];
     r.turn(0, -8);
     ok(r.pj->sounds[2].colour[engines::colour::LEVEL] == level && r.cell(0).lock, "LEVEL is the step's own");
-    const int main = r.pj->master;
     r.sv.now += 400;
     r.ui->tick();
-    r.farTurn(7, -3);
-    ok(r.pj->master == main && has(r.toast(), "NOT LOCKABLE"), "MAIN does not lock, and says so");
-    r.sv.now += 400;
-    r.ui->tick();
-    const int16_t filter = r.pj->fx.punch[kPunchAmount];
-    r.farTurn(0, -5);
-    ok(r.pj->fx.punch[kPunchAmount] == filter && r.pj->grounds[0].nLocks > 1, "FILTER is the step's own too");
+    const int16_t corner = r.pj->sounds[2].colour[engines::colour::LOW_FREQ];
+    r.farTurn(2, 5);
+    ok(r.pj->sounds[2].colour[engines::colour::LOW_FREQ] == corner && r.pj->grounds[0].nLocks > 1, "LOW FREQ, behind LOW, is the step's own too");
 }
 
 // B5, B8: a lane key plays on the pages that shape a sound, in silence elsewhere; M held, the lane keys mute their lanes
@@ -2171,7 +2163,8 @@ static void testCost() {
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Mixer && r.label(0) == "REVERB 1" && r.label(1) == "PAN 1" && r.label(5) == "PUMP 1" && r.label(6) == "DELAY 1" && r.label(7) == "LEVEL 1", "MIX: REVERB PAN LOW HIGH / COMP PUMP DELAY LEVEL, all the lane's: " + r.labels(0) + "," + r.labels(4));
     r.turn(1, 3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: LANE 1 PAN") && !has(r.toast(), "PAN 1"), "and UNDO names the lane once: " + r.toast());
     r.sv.now += 1000; r.ui->tick();
-    r.ui->keyDown(Key::Spare); r.turn(1, -3); r.ui->keyUp(Key::Spare); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: ALL WIDTH"), "a knob of everything's is named so: " + r.toast());
+    r.farTurn(3, -3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: LANE 1 HIGH FREQ"), "a knob behind is named by what it is: " + r.toast());
+    r.shiftKey(Key::Mixer); r.turn(1, -3); r.key(Key::SongK); ok(has(r.toast(), "UNDONE: ALL WIDTH"), "a knob of everything's is named so: " + r.toast()); r.key(Key::Mixer);
     r.key(Key::Mixer); ok(r.ui->mode() == Mode::Play, "MIX again goes home");
     {   // ... and only such a knob: another page's own knobs start at the same number as everything's (Binding.h), and are nobody's ALL
         Rig o;
@@ -5775,11 +5768,14 @@ static void testTypeOnExcite() {
             pass(r, 400);
         }
     }
-    {   // a tap of the knob key says what holding it has here
+    {   // tapped, the knob key leaves TYPE there, for as many turns as the player likes
         Rig r; open(r, core::unit::Fm);
-        r.key(Key::Spare); ok(has(r.toast(), "TOP LEFT IS TYPE"), "a tap on EXCITE: " + r.toast());
+        r.key(Key::Spare); ok(has(r.toast(), "STAYS") && r.label(0) == "TYPE", "a tap on EXCITE: " + r.toast());
+        const UnitId was = r.pj->sounds[kLane].engine;
+        r.turn(0, 1); pass(r, 1000); ok(r.pj->sounds[kLane].engine != was && r.label(0) == "TYPE", "a turn lands the next engine, and TYPE is still there");
+        r.key(Key::Spare); ok(r.label(0) != "TYPE" && hinted(r), "tapped again: the engine's own");
         r.home(); r.key(Key::Flt2); pass(r, 100);
-        r.key(Key::Spare); ok(!has(r.toast(), "TYPE"), "and on BODY nothing of it: " + r.toast());
+        r.key(Key::Spare); ok(has(r.toast(), "NOTHING BEHIND"), "and BODY says it has nothing: " + r.toast());
     }
     {   // a quick spin through them all while the lane plays: nothing changes on the way, one engine lands, one UNDO
         Rig r; open(r, core::unit::Prism);
@@ -5827,7 +5823,7 @@ static void testTypeOnExcite() {
             to(-kTypes); to(k + 1);
             const std::string at = engineName(presetEngineAt(k));
             ok(r.pj->sounds[kLane].engine == presetEngineAt(k), "(on " + at + ")");
-            if (held) r.ui->keyDown(Key::Spare);   // (big steps, on a page with nothing behind it)
+            if (held) r.ui->keyDown(Key::Spare);   // (it moves only TYPE)
             for (int i : {1, 2, 5}) { r.turn(i, 2); pass(r, 400); r.turn(i, -1); pass(r, 400); }
             const Project mine = *r.pj;
             if (k + way >= presetEngineCount()) continue;
@@ -8027,8 +8023,10 @@ static void testMixHold() {
         r.ui->settle();
     }
     r.sv.now += 400;
-    r.farTurn(7, -1);
-    ok(r.pj->master != master && level(1) == -120, "with the knob key held it is still the whole mix");
+    const auto corner = [&](int l) { return (int)r.pj->sounds[l].colour[engines::colour::HIGH_FREQ]; };
+    const int c1 = corner(1), c2 = corner(2), c4 = corner(4);
+    r.farTurn(3, -2);
+    ok(corner(1) != c1 && corner(4) != c4 && corner(2) == c2 && r.pj->master == master, "the knobs behind turn them together too, and never the whole mix");
     r.sv.now += 400;
     r.ui->layerUp(1);
     r.turn(7, -1);

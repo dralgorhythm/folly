@@ -303,11 +303,14 @@ int main() {
     ok(!play.key(Key::Down) && !play.key(Key::Up), "+ and - are the panel's on HOME, as on every page: the lane");
 
 
-    // MIX: the lane's eight knobs, and everything's behind them while SHIFT is held
+    // MIX: the lane's eight knobs, and everything's on the gold page
     ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LanePan && bindAt(mix, 5).bd == BD::LanePump && bindAt(mix, 6).bd == BD::SendA && bindAt(mix, 7).bd == BD::PartLevel,
        "MIX, the lane's: REVERB PAN . . / . PUMP DELAY LEVEL");
     ok(bindAt(mix, 2).bd == BD::LaneLow && bindAt(mix, 3).bd == BD::LaneHigh && bindAt(mix, 4).bd == BD::LaneComp, "and between them LOW, HIGH, COMP");
-    mix.theatre()->settle(0, true);
+    panel.ps.knobKey = true;
+    ok(bindAt(mix, 0).bd == BD::SendB && bindAt(mix, 1).bd == BD::LaneWidth && bindAt(mix, 2).bd == BD::LaneLowFreq && bindAt(mix, 3).bd == BD::LaneHighFreq && bindAt(mix, 7).bd == BD::PartLevel, "behind them: WIDTH, LOW FREQ, HIGH FREQ; the rest stay");
+    panel.ps.knobKey = false;
+    mix.open(MixPages::Whole);
     const auto fxAt = [&](int i, int16_t v) { return bindAt(mix, i).id == FxMode::FxParam && bindAt(mix, i).arg == v; };
     ok(fxAt(0, FxMode::pack(FX_PUNCH, kPunchAmount)) && fxAt(1, FxMode::pack(FX_PUNCH, kPunchWidth)) && fxAt(2, FxMode::pack(FX_PUNCH, kPunchLow)) && fxAt(3, FxMode::pack(FX_PUNCH, kPunchHigh)) &&
            bindAt(mix, 4).id == MixerMode::MixComp && fxAt(5, FxMode::pack(FX_COMP, kFxDuckRelease)) && fxAt(6, FxMode::pack(FX_PUNCH, kPunchInto)) && bindAt(mix, 7).bd == BD::Master,

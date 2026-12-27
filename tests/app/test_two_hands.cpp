@@ -5,6 +5,7 @@
 
 static int fails = 0;
 static void ok(bool is, const char* what) { if (!is) { ++fails; printf("FAIL %s\n", what); } }
+void ok(bool is, const std::string& what) { ok(is, what.c_str()); }
 
 namespace {
 void wait(Rig& r, int ms) { for (int i = 0; i < ms; i += 10) { r.sv.now += 10; r.ui->tick(); } }
@@ -33,14 +34,61 @@ void upALevel() {
     down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(knob(r, 0) != above, "held long and let go: down again");
     tap(r, Key::Ok); ok(knob(r, 0) != above, "three bars does not go up");
 }
-void gold() {
+void gold() {   // the whole mix is nine dots' and never the knob key's
     Rig r; start(r);
     r.key(Key::Mixer);
-    const std::string lanes = knob(r, 0);
-    down(r, Key::Shift); wait(r, 400); ok(knob(r, 0) == lanes, "nine dots leaves MIX's knobs alone"); up(r, Key::Shift);
-    down(r, Key::Spare); wait(r, 400); ok(knob(r, 0) != lanes, "the knob key held: the gold knobs"); up(r, Key::Spare); wait(r, 400);
-    ok(knob(r, 0) == lanes, "... and only while held");
-    tap(r, Key::Spare); wait(r, 400); ok(knob(r, 0) == lanes, "a tap does not leave them on");
+    down(r, Key::Shift); wait(r, 400); ok(knob(r, 1) == "PAN 1", "nine dots leaves MIX's knobs alone"); up(r, Key::Shift);
+    down(r, Key::Spare); wait(r, 400);
+    ok(knob(r, 0) == "REVERB 1" && knob(r, 1) == "WIDTH 1" && knob(r, 2) == "LOW FREQ 1" && knob(r, 3) == "HIGH FREQ 1" && knob(r, 7) == "LEVEL 1", "the knob key on MIX: the lane's own, behind PAN, LOW and HIGH");
+    const int corner = r.sound(0).colour[engines::colour::HIGH_FREQ], high = r.sound(0).colour[engines::colour::HIGH];
+    r.ui->turn(3, -1); up(r, Key::Spare); r.ui->turn(3, -1);
+    ok(r.sound(0).colour[engines::colour::HIGH_FREQ] != corner && r.sound(0).colour[engines::colour::HIGH] == high, "let go in the middle of the turn: the rest of it does not go to HIGH");
+    wait(r, 400); ok(knob(r, 1) == "PAN 1", "... and it is PAN again");
+    whole(r, Key::Mixer); const std::string gold = knob(r, 1); down(r, Key::Spare); ok(knob(r, 1) == gold && strstr(r.ui->toast(), "NOTHING BEHIND"), "the gold page has nothing behind it, and says so"); up(r, Key::Spare);
+}
+std::string eight(Rig& r) { std::string s; for (int k = 0; k < 8; ++k) s += knob(r, k) + "=" + (r.ui->onCredits() ? "" : value(r, k)) + "|"; return s; }   // (CREDITS' roll by)
+void everyPage() {   // held: while held. Tapped: until tapped again, or another page. Nothing behind: it says so and changes nothing
+    int have = 0, none = 0;
+    for (int v = 0; v < kViewCount; ++v) {
+        if (!kViews[v].built || kViews[v].place == Place::Rec) continue;
+        Rig probe; start(probe); probe.openRow(kViews[v]);
+        const int faces = probe.ui->faces() + wholeFacesOf(kViews[v].place);
+        for (int f = 0; f < faces; ++f) {
+            Rig r; start(r);
+            r.openFace(kViews[v], f);
+            wait(r, 6000);
+            const std::string name = std::string(kViews[v].name) + " " + std::to_string(f), own = eight(r);
+            const Mode m = r.ui->mode();
+            down(r, Key::Spare);
+            const std::string held = eight(r);
+            const bool says = r.ui->toast() && strstr(r.ui->toast(), "NOTHING BEHIND"), other = r.ui->knobsBehind();
+            wait(r, 600); up(r, Key::Spare); wait(r, 400);
+            ok(eight(r) == own && r.ui->mode() == m, name + ": held and let go, the page's own again: " + own + " / " + eight(r));
+            if (says) { ++none; ok(held == own, name + ": nothing behind changes nothing"); tap(r, Key::Spare); ok(eight(r) == own && !r.ui->ps.knobKey, name + ": ... tapped neither"); continue; }
+            if (!other) continue;   // (a level up: upALevel)
+            ++have;
+            tap(r, Key::Spare); wait(r, 1000);
+            ok(eight(r) == held && r.ui->knobsBehind(), name + ": a tap leaves the knobs behind on show: " + held + " / " + eight(r));
+            down(r, Key::Spare); wait(r, 600); up(r, Key::Spare); ok(eight(r) == held, name + ": held once more, they stay");
+            tap(r, Key::Spare); ok(eight(r) == own && !r.ui->ps.knobKey, name + ": a second tap brings the page's own back");
+            tap(r, Key::Spare); r.key(kViews[v].place == Place::Home ? Key::Mixer : Key::Lane); wait(r, 50);
+            ok(!r.ui->ps.knobKey, name + ": another page, and they are put away: " + held + " / " + eight(r));
+        }
+    }
+    ok(have >= 12 && none >= 6, "pages with knobs behind " + std::to_string(have) + ", with none " + std::to_string(none));
+    Rig r; start(r);
+    tap(r, Key::Spare); const std::string was = knob(r, 7);
+    r.key(Key::Down); ok(r.ui->knobsBehind() && knob(r, 0) == "SWING" && knob(r, 7) != was, "from lane to lane they stay: " + knob(r, 7));
+    down(r, Key::Shift); tap(r, Key::Spare); up(r, Key::Shift); ok(!r.ui->ps.knobKey, "nine dots changes no knob: the key does what it does alone");
+}
+void stays() {   // TEMP held: a knob that will not go home says so, once
+    Rig r; start(r);
+    down(r, Key::StepK); wait(r, 100);
+    r.ui->turn(0, 2); ok(r.ui->toast() && !strcmp(r.ui->toast(), "TEMPO STAYS"), std::string("TEMPO under TEMP: ") + (r.ui->toast() ? r.ui->toast() : ""));
+    wait(r, 6000); r.ui->turn(0, 1); ok(!r.ui->toast(), "... and not again while it turns");
+    r.ui->turn(2, -1); ok(r.ui->toast() && strstr(r.ui->toast(), "ENERGY STAYS"), "ENERGY too");
+    wait(r, 6000); r.ui->turn(7, -3); ok(!r.ui->toast() || !strstr(r.ui->toast(), "STAYS"), "LEVEL goes home, and says nothing of it");
+    up(r, Key::StepK);
 }
 void worldLook() {   // going up to look, and down again, gives no lane a World
     Rig r; start(r);
@@ -293,7 +341,7 @@ void behindTheKnobs() {   // the knob key held: each knob is the one behind it, 
     ok(p[engines::prism::F2_CUT] < cut2 && p[engines::prism::CUTOFF] == cut && knob(r, 3) == "DECAY", "... turned, and let go: the first again");
     r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] == cut, "what is left of the turn does not reach the first");
     wait(r, 400); r.ui->handTurn(0, -1); ok(p[engines::prism::CUTOFF] < cut, "... the next one does");
-    r.key(Key::Right); r.key(Key::Right); down(r, Key::Spare); ok(knob(r, 3) == "DECAY", "on FILTER 2 the first one's are behind"); up(r, Key::Spare);
+    r.key(Key::Right); r.key(Key::Right); down(r, Key::Spare); ok(knob(r, 3) == "DECAY", "on FILTER 2 the first one's are behind"); wait(r, 400); up(r, Key::Spare);
     // ... and the same the other way: the key goes down in the middle of a turn
     wait(r, 400); r.ui->handTurn(0, -1); const int left = p[engines::prism::F2_CUT], mine = p[engines::prism::CUTOFF];
     down(r, Key::Spare); r.ui->handTurn(0, -1); ok(p[engines::prism::F2_CUT] == left && p[engines::prism::CUTOFF] == mine, "the key in the middle of a turn: what is left of it reaches neither");
@@ -369,7 +417,7 @@ void knobHome() {
 int main() {
     shippedPresets();
     verbs(); eachLaneAtOnce(); borrowed(); borrowedUnderALock(); stepKept(); strip(); knobHome();
-    upALevel(); gold(); wholeMix(); behindTheKnobs(); oneNameOnePlace(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
+    upALevel(); gold(); everyPage(); stays(); wholeMix(); behindTheKnobs(); oneNameOnePlace(); worldLook(); nineDots(); cards(); grounds(); pages(); longHolds(); chordsOnTheirPage(); handKnobs(); thoughtBetter(); deadKnob(); worldFace(); ontoAnotherPage(); oneAtATime(); tempo();
     printf(fails ? "two hands: %d failed\n" : "two hands: ok\n", fails);
     return fails != 0;
 }

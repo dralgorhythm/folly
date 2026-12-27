@@ -18,6 +18,9 @@ struct KeyHolds {
     uint32_t knobAt = 0, groundsAt = 0, deckAt = 0;
     uint32_t infoAt = 0, muteAt = 0, modAt = 0, fxAt = 0;   // when I, M, MOD and FX went down
     int page = 0, soundPage = 0;      // where the knob key went down; the page L left
+    int knobPage = 0;                 // the page the knobs behind were tapped to stay on (Ui::spotShown)
+    bool knobDown = false, stayed = false;   // the knob key is down; the knobs behind were on show before it went down
+    uint8_t others = 0;                  // the knobs it changes on the page on show, a bit each
     Mode mode = Mode::Play;
     bool used = false, opened = false;   // something else was touched while the knob key was down; it opened the level above
     bool grounds = false, homeWaits = false, typed = false, shown = false;   // L is held; HOME comes when it is let go; a Ground was chosen
